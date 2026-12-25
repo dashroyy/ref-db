@@ -1,10 +1,12 @@
 ---
-// The heading of the home page: what the site is, the ways in, and a section of a solid motor whose parts link to their
-// topics. The drawing is schematic: the proportions are for legibility. The outlines come from motorSection.
+// The heading of the home page: what the site is, the search with examples, the three ways in (learn, calculate, look up), and a
+// section of a solid motor whose parts link to their topics. The drawing is schematic: the proportions are for legibility. The outlines come from motorSection.
 import Ico from './Ico.astro';
 import DrawDefs from '../DrawDefs.astro';
 import { motorSection, path as line, oRing, type Pt } from '../../lib/draw';
 import { route, hrefOf } from '../../data/zones.mjs';
+import { EXAMPLES, TOOLS } from '../../data/tools';
+import { MATERIALS } from '../../lib/materials';
 
 interface Props { id: string }
 const { id } = Astro.props;
@@ -17,6 +19,7 @@ const item = (key: string) => {
   return z;
 };
 const start = item('primer-srm');
+const calculators = TOOLS.filter((t) => !t.kind).length, to = (slug: string) => `${base.replace(/\/?$/, '/')}${slug}/`;
 
 const CY = 196, RO = 118, WALL = 8, xF = 180, xA = 630;
 const M = motorSection({ cy: CY, xF, xA, ro: RO, dome: 76, wall: WALL, rFwd: 30, rAft: 62, ins: [9, 7, 20], bore: [32, 41], xT: 764, rT: 21, xE: 902, rE: 82 });
@@ -41,14 +44,27 @@ const names: { key: string; part: string; x: number; y: number; to: Pt }[] = [
 <header class="home-hero">
   <h1 id={id}>Solid rocket motor design, from first principles to the signed drawing</h1>
   <p class="lead">
-    Learn the concept, see it, then run the numbers. The pages cover cases, grains, insulation, nozzles, seals and
-    materials. A newcomer can learn from them, and an engineer can use them.
+    A working reference for engineers and a course for students: {items.length} topics with their methods, {calculators} calculators,
+    and tables of threads, O-rings, fits and {MATERIALS.length} materials.
   </p>
-  <div class="ways">
-    <a class="go" href={hrefOf(start, base)}>Start with how a motor works<Ico name="arrow-right" /></a>
-    <button type="button" class="alt" data-open-search><Ico name="search" />Search<kbd>Ctrl K</kbd></button>
-    <a class="alt" href="#start-a-task">Start from a question</a>
+
+  <div class="ask">
+    <button type="button" class="field" data-open-search><Ico name="search" /><span>Search a value, a symbol<i>, a material or a word</i></span><kbd aria-hidden="true">/</kbd></button>
+    <p class="try" data-try><span>For example</span>{EXAMPLES.filter((_, i) => i !== 3 && i !== 4).map(([q]) => <button type="button" data-open-search data-q={q}>{q}</button>)}</p>
+    <script is:inline define:vars={{ base }}>
+      // a reader who comes back: the last pages, in place of the examples. The list is in this browser only (src/scripts/recent.ts).
+      try {
+        const last = JSON.parse(localStorage.getItem('refdb-recent') ?? '[]').filter((v) => v.u && v.t && v.u.startsWith(base)).slice(0, 4), line = document.querySelector('[data-try]');
+        if (last.length > 1) line.replaceChildren(Object.assign(document.createElement('span'), { textContent: 'Open again' }), ...last.map((v) => Object.assign(document.createElement('a'), { href: v.u, textContent: v.t })));
+      } catch { /* the examples stay */ }
+    </script>
   </div>
+
+  <ul class="ways">
+    <li><h2>Learn</h2><p>Start with <a href={hrefOf(start, base)}>how a solid motor works</a>, follow <a href="#the-route-through">the route</a>, or start from <a href="#start-a-task">a question</a>.</p></li>
+    <li><h2>Calculate</h2><p>Go to <a href={to('start/calculators')}>the calculators</a>. Save your cases, compare them, and share them by link.</p></li>
+    <li><h2>Look up</h2><p><a href={to('joints/thread-data')}>Threads</a>, <a href={to('seals/o-ring-data')}>O-rings</a>, <a href={to('drawing/fits-and-limits')}>fits</a>, <a href={to('materials/datasheet')}>materials</a> and <a href={to('drawing/standards')}>standards</a>.</p></li>
+  </ul>
 
   <figure class="motor">
     <svg viewBox="0 10 960 378" role="group" aria-labelledby="hero-motor">
@@ -116,9 +132,6 @@ const names: { key: string; part: string; x: number; y: number; to: Pt }[] = [
 </header>
 
 <script>
-  document.querySelectorAll('[data-open-search]').forEach((b) =>
-    b.addEventListener('click', () => document.querySelector<HTMLButtonElement>('site-search button[data-open-modal]')?.click()),
-  );
   // the part that a name points to stands out while the pointer or the focus is on the name
   document.querySelectorAll<SVGAElement>('.motor a[data-to]').forEach((a) => {
     const svg = a.closest('svg')!;
@@ -132,22 +145,29 @@ const names: { key: string; part: string; x: number; y: number; to: Pt }[] = [
 <style>
   .home-hero { padding: 1.25rem 0 0.25rem; }
   h1 {
-    margin: 0; max-width: 46rem; font-size: clamp(2rem, 4.6vw, 3.1rem); font-weight: 600; line-height: 1.08; letter-spacing: -0.028em;
+    margin: 0; max-width: 56rem; font-size: clamp(2rem, 4.2vw, 2.9rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.026em;
     color: var(--sl-color-white); text-wrap: balance;
   }
-  .lead { max-width: 40rem; margin: 1.1rem 0 0; font-size: 1.12rem; line-height: 1.6; color: var(--sl-color-gray-2); text-wrap: pretty; }
-  .ways { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1.6rem; }
-  .ways > * {
-    display: inline-flex; align-items: center; gap: 0.55rem; height: 2.75rem; padding: 0 1.1rem; margin: 0; border-radius: var(--r1);
-    font: 600 0.95rem var(--sl-font); text-decoration: none; cursor: pointer; transition: background-color 0.15s, border-color 0.15s;
+  .lead { max-width: 48rem; margin: 1rem 0 0; font-size: 1.1rem; line-height: 1.6; color: var(--sl-color-gray-2); text-wrap: pretty; }
+  .ask { margin-top: 1.5rem; }
+  .field {
+    display: flex; align-items: center; gap: 0.75rem; width: 100%; max-width: 40rem; height: 3.25rem; padding: 0 0.9rem 0 1rem; cursor: text;
+    font: 400 1.05rem/1 var(--sl-font); text-align: left; color: var(--sl-color-gray-3); background: var(--hud-raise); border: 1px solid var(--sl-color-gray-3); border-radius: var(--r2); transition: background-color 0.15s, border-color 0.15s;
   }
-  .ways > *:active { transform: translateY(1px); }
-  .go { color: #190603; background: var(--sl-color-accent); border: 1px solid transparent; }
-  .go:hover { background: color-mix(in srgb, var(--sl-color-accent) 86%, #fff); }
-  :global([data-theme='light']) .go { color: #fff; }
-  .alt { color: var(--sl-color-white); background: transparent; border: 1px solid var(--hud-edge-strong); }
-  .alt:hover { background: var(--hud-raise2); border-color: var(--sl-color-gray-3); }
-  kbd { font: 500 0.75rem var(--sl-font-mono); color: var(--sl-color-gray-3); border: 1px solid var(--hud-edge-strong); border-radius: 3px; padding: 0.1rem 0.35rem; }
+  .field:hover { background: var(--hud-raise2); border-color: var(--sl-color-gray-2); }
+  .field :global(.ico) { flex: none; width: 1.3rem; height: 1.3rem; color: var(--sl-color-accent); }
+  .field i { font-style: normal; }
+  .field span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  kbd { font: 500 0.8rem/1 var(--sl-font-mono); color: var(--sl-color-gray-2); background: var(--hud-raise2); border: 0; border-radius: var(--r1); padding: 0.35rem 0.5rem; }
+  .try { display: flex; flex-wrap: wrap; gap: 0.1rem 1.1rem; align-items: baseline; margin: 0.6rem 0 0; font-size: 0.92rem; color: var(--sl-color-gray-3); }
+  .try :global(:is(a, button)) { padding: 0.3rem 0; font: 500 0.92rem/1.4 var(--sl-font); color: var(--sl-color-white); text-decoration: underline; text-decoration-color: var(--hud-edge-strong); text-underline-offset: 0.3em; background: none; border: 0; cursor: pointer; }
+  .try :global(:is(a, button):hover) { text-decoration-color: var(--sl-color-accent); }
+  .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2rem; list-style: none; margin: 1.6rem 0 0; padding: 0; }
+  .ways li { padding-top: 0.8rem; border-top: 1px solid var(--hud-edge-strong); }
+  .ways h2 { margin: 0; font-size: 1.05rem; font-weight: 600; line-height: 1.4; color: var(--sl-color-white); }
+  .ways p { margin: 0.2rem 0 0; font-size: 0.95rem; line-height: 1.55; color: var(--sl-color-gray-2); }
+  .ways a { color: var(--sl-color-white); text-decoration-color: var(--sl-color-gray-3); text-underline-offset: 0.2em; }
+  .ways a:hover { text-decoration-color: var(--sl-color-accent); }
 
   .motor { margin: 2rem 0 0; }
   .motor svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -162,6 +182,9 @@ const names: { key: string; part: string; x: number; y: number; to: Pt }[] = [
   .motor a:focus-visible { outline: none; }
   .count { margin: 0.9rem 0 0; font-size: 0.875rem; color: var(--sl-color-gray-3); }
   @media (max-width: 50rem) {
+    .field { font-size: 1rem; padding-inline: 0.8rem; }
+    .field :is(kbd, i) { display: none; }
+    .ways { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
     .motor { overflow-x: auto; }
     .motor svg { min-width: 40rem; }
   }

@@ -7,8 +7,10 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
 
 - **Do you want to learn a topic?** Start at the top of a page and read down. All topics are written in the same
   sequence. When you have read one page, you know where to find all the items on the other pages.
-- **Do you need a number or a tool?** Push <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd> to search, or go directly to
-  the calculator from the table of contents of the page.
+- **Do you need a number or a tool?** Push <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd> to search. The search finds the
+  words of the pages, and it also gives values: type *M10 tap drill*, *6082-T6*, *25 H7/g6*, *60 ksi* or *K_IC*. The
+  [list of calculators](../calculators/) has every tool, and the **Calculator** button at the top of a page goes straight
+  to the one on that page.
 
 ## Finding your way
 
