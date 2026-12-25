@@ -7,7 +7,7 @@ import { cone15, soundProfile, wallOf, NEAR, OPENS, POINTS_LEAST, POINTS_MOST, S
 import { massOf } from './mass.ts';
 import { P_AMB, exitLoss, nozzleLoss, nozzlesOf, propOf, type MotorDesign } from './motor.ts';
 import { machFromArea, pressureRatio, separatedThrust } from '../nozzle.ts';
-import { NO_ANSWER, climbOf, flowOf, wallPressure, type NozzleFlow } from './nozzleflow.ts';
+import { NO_ANSWER, climbOf, flowOf, leavesAt, wallPressure, type NozzleFlow } from './nozzleflow.ts';
 import { bellOf, drawnShare, oneOf } from './nozzlepath.ts';
 import { overall } from './outline.ts';
 import { stepsOf } from './plan.ts';
@@ -119,4 +119,17 @@ export function nozzleLive(d: MotorDesign, pc: number, rough = false): NozzleLiv
   const e = drawnOn(d), P = propOf(d), flow = flowIn(e, rough), fault = d.profile ? (shapeFault(d) ?? flowFault(flow, sizesNow(d).rt)) : null, mass = massOf(d, 0), lambda = d.profile ? flow.lambda : exitLoss(d, flow.eps);
   // the thrust by the formula of the firing (thrustOf). While the way in is dragged the share comes from the coarse flow, so that nothing waits for the fine one
   const off = nozzleLoss(d), push = separatedThrust(P.gamma, flow.eps, pc, P_AMB, Number.isNaN(lambda) ? NO_ANSWER : lambda), bill = billOf(d, mass.parts, 0, 12).rows.find((q) => q.key === 'nozzle')!, s = sizesNow(d); return { d, flow, fault, climb: climbOf(flow).most, lambda, lost: 1 - lambda, cf: (1 - off.particles - off.wall) * Math.max(0, push.cf), ratio: (pc * pressureRatio(machFromArea(flow.eps, P.gamma), P.gamma)) / P_AMB, leaves: lipLeaves(flow), cone: s.len, length: overall(d).length, mass: mass.dry, throughput: flow.throat.mass, each: bill.each, once: bill.once, days: stepsOf(d, 12).find((q) => q.key === 'cone')?.days ?? 0, impulse: NaN };
+}
+
+/** What the shape does to the gas, in words, and what would help. `w`: the nozzle on the bench. */
+export function verdictOf(l: NozzleLive, w: NozzleLive): { good: boolean; head: string; say: string; how: string } {
+  if (l.fault) return { good: false, head: 'The calculation has no answer', say: l.fault.say, how: '' }; const pc = (v: number) => `${(100 * v).toFixed(1)}%`, at = leavesAt(l.flow), wall = Math.max(0, at[at.length - 1][1]), first = Math.atan(l.flow.wall.slopes[0][1]) / RAD, less = w.lost - l.lost, longer = l.cone / w.cone;
+  const as = Math.abs(less) < 5e-4 ? 'the same as on the bench' : `against ${pc(w.lost)} on the bench`, long = Math.abs(longer - 1) < 0.01 ? 'as long as the one on the bench' : `${Math.round(Math.abs(longer - 1) * 100)}% ${longer < 1 ? 'shorter' : 'longer'} than the one on the bench`;
+  return { good: less > 5e-4, head: `${pc(l.lost)} of the push goes to the sides`, say: `${wall < 1.5 ? 'The gas leaves nearly straight on, also at the wall.' : `On the axis the gas leaves straight on, and at the wall at ${wall.toFixed(0)}°.`} So ${pc(l.lost)} of the push is lost to the sides, ${as}. The cone is ${long}.`,
+    how: l.climb > CLIMB.warn ? `The pressure climbs on its way down the wall, by ${Math.round(100 * (l.climb - 1))}%. A real flow may leave the wall there. Turn the wall back more evenly.` : l.lost < 0.008 ? 'There is little left to win: each tenth of a per cent more costs length and mass.' : wall > 9 && first < 1.25 * wall ? 'To lose less, let it open faster behind the throat and turn back before the lip.' : wall > 9 ? 'To lose less, turn the wall back further before the lip, or make the cone longer.' : '' };
+}
+/** The one small step of a point that sends the least gas to the sides, for the same length and exit. Null when none helps. */
+export function betterStep(d: MotorDesign): { d: MotorDesign; words: string; i: number; from: number; to: number } | null {
+  if (shapeFault(d)) return null; const now = flowIn(d), P = pointsOf(d), k = d.caseOd / 200, most0 = Number.isNaN(now.lambda) ? 0 : now.lambda; let best: ReturnType<typeof betterStep> = null, most = most0 + 3e-4; if (!most0) return null;
+  for (let i = 0; i < P.length - 1; i++) for (const s of [-1.5, -0.5, 0.5, 1.5]) { const r = +(P[i][1] + s * k).toFixed(1), q = movePoint(d, i, P[i][0], r); if (q.stop || shapeFault(q.d)) continue; const f = flowIn(q.d); if (f.lambda > most && climbOf(f).most <= Math.max(CLIMB.warn, climbOf(now).most)) { most = f.lambda; best = { d: q.d, words: `point ${i + 1} ${s < 0 ? 'in' : 'out'} to ${r.toFixed(1)} mm`, i, from: 1 - most0, to: 1 - f.lambda }; } } return best;
 }

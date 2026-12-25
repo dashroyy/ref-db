@@ -132,3 +132,17 @@ export const wallPressure = (f: NozzleFlow) => { const w = f.m.wall, n = w.lengt
 export function climbOf(f: NozzleFlow): { most: number; x: number } { let low = Infinity, most = 1, x = 0; for (const v of f.m.wall) { low = Math.min(low, v.p); if (v.p / low > most) { most = v.p / low; x = v.x; } } return { most, x }; }
 /** Where the gas leaves the wall at a chamber and an outside pressure: the first place behind the throat with less than p_i = (2/3)·pa·(pa/pc)^0.2 (Kalt and Badal, in NASA SP-8039, as leavesWall of the firing). NaN: it stays on to the lip. */
 export function letsGo(f: NozzleFlow, pc: number, pa: number): number { const lim_ = ((2 / 3) * pa * (pa / pc) ** 0.2) / pc, w = wallPressure(f); for (let i = 1; i < w.length; i++) if (w[i].p < lim_) { const a = w[i - 1], b = w[i]; return a.p <= lim_ ? a.x : a.x + ((b.x - a.x) * (a.p - lim_)) / (a.p - b.p); } return NaN; }
+
+// ---- for the picture ----
+/** The columns of cells between the way in and the lip, each with the two surfaces beside it: first those round the throat, then those of the march. */
+export function columnsOf(f: NozzleFlow, most = 90): { a: Station; b: Station; W: Float64Array[] }[] {
+  const { cells, start } = f.throat, S = f.m.stations, out = cells.map((c, i) => ({ a: c, b: cells[i + 1] ?? start, W: c.W })), step = Math.max(1, Math.ceil(S.length / most)); for (let i = 0; i < S.length - 1; i += step) { const a = S[i], b = S[Math.min(S.length - 1, i + step)]; out.push({ a, b, W: a.W.map((q, k) => q.map((v, j) => (v + b.W[k][j]) / 2)) }); } return out;
+}
+export const machIn = (W: Float64Array[], j: number, g: number) => Math.sqrt((W[0][j] * (W[1][j] ** 2 + W[2][j] ** 2)) / (g * W[3][j]));
+/** Lines that the gas follows: between the axis and each of them flows this share of the gas. */
+export function linesOf(f: NozzleFlow, parts: number[]): [x: number, r: number][][] {
+  const all: Station[] = [...f.throat.cells.slice(1).map((c, i) => ({ x: c.x, r: c.r, W: c.W.map((q, k) => q.map((v, j) => (v + f.throat.cells[i].W[k][j]) / 2)) })), ...f.m.stations], out = parts.map((): [number, number][] => []);
+  for (const { x, r, W } of all) { const n = W[0].length, sum = [0]; for (let j = 0; j < n; j++) sum.push(sum[j] + W[0][j] * (W[1][j] * (r[j + 1] - r[j]) - W[2][j] * (x[j + 1] - x[j])) * ((r[j] + r[j + 1]) / 2)); parts.forEach((q, i) => { const want = q * sum[n]; let j = 0; while (j < n - 1 && sum[j + 1] < want) j++; const k = (want - sum[j]) / (sum[j + 1] - sum[j]), R = Math.sqrt(r[j] ** 2 + k * (r[j + 1] ** 2 - r[j] ** 2)), u = (R - r[j]) / (r[j + 1] - r[j]); out[i].push([x[j] + u * (x[j + 1] - x[j]), R]); }); } return out;
+}
+/** Where the gas goes at the lip: the angle to the axis against the way out from the axis to the wall, 0 to 1, degrees. */
+export const leavesAt = (f: NozzleFlow): [out: number, deg: number][] => { const s = f.m.stations[f.m.stations.length - 1], M = s.W[0].length; return Array.from({ length: M }, (_, j) => [(j + 0.5) / M, (Math.atan2(s.W[2][j], s.W[1][j]) * 180) / Math.PI]); };

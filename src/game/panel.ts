@@ -38,6 +38,7 @@ import { labelOf, makePicker, type Tried } from './picker.ts';
 import { makeCross } from './cross.ts';
 import { gridsOf, moveCorner, radiiOf, snapCorner } from '../lib/game/handport.ts';
 import { makeSketcher } from './sketcher.ts';
+import { makeNozzleBoard } from './nozzleboard.ts';
 import { icon, label } from './icons.ts';
 import { h, held, morph, off } from './dom.ts';
 import { cue, feel } from './sound/cue.ts';
@@ -351,10 +352,12 @@ export function makePanel(hooks: PanelHooks) {
     kids.push(h('h2', {}, 'Result'), h('dl', {}, ...facts.flatMap(([a, b]) => [h('dt', {}, ...term(a)), h('dd', {}, b)])), h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page'));
     morph(byId('part-t'), term(title, PARTS[part])); byId('cross').hidden = part !== 'charge'; if (part === 'charge' && cross.stale) cross.fresh(); const box = byId('props'), was = box.contains(document.activeElement); if (box.dataset.part !== part) { box.replaceChildren(); box.dataset.part = part; } morph(box, kids); if (was && !box.contains(document.activeElement)) (box.querySelector('select, input, .open') as HTMLElement | null)?.focus({ preventScroll: true });
   };
-  const picker = makePicker(byId('pick'), { now: () => ({ d: design, order: sandbox ? null : order, terms: hooks.batch(), mixes: mixes.all, past: had }), use: taken, draw: () => sketcher.open(), opened: () => { if (!phone()) hooks.tell?.('list'); /* there the list fills the screen, with its own keys to use or leave */ }, trial: hooks.trial, closed: (key, focus) => { if (depth.simple && !document.getElementById(`c-${key}`)) { asked.add(key); props(); } /* it was found by its name, or it is as plain as before: its row stays in sight */ cross.see(key); if (cross.stale) cross.fresh(); if (focus) (document.getElementById(`c-${key}`) ?? byId('props').querySelector<HTMLElement>('.open'))?.focus({ preventScroll: phone() ? false : true }); } });
+  const picker = makePicker(byId('pick'), { now: () => ({ d: design, order: sandbox ? null : order, terms: hooks.batch(), mixes: mixes.all, past: had }), use: taken, draw: (key) => (key === 'contour' ? bender : sketcher).open(), opened: () => { if (!phone()) hooks.tell?.('list'); /* there the list fills the screen, with its own keys to use or leave */ }, trial: hooks.trial, closed: (key, focus) => { if (depth.simple && !document.getElementById(`c-${key}`)) { asked.add(key); props(); } /* it was found by its name, or it is as plain as before: its row stays in sight */ cross.see(key); if (cross.stale) cross.fresh(); if (focus) (document.getElementById(`c-${key}`) ?? byId('props').querySelector<HTMLElement>('.open'))?.focus({ preventScroll: phone() ? false : true }); } });
 
   /** The board on which the port is drawn. What it gives back is one step, like the choice of a shape. */
   const sketcher = makeSketcher({ now: () => design, use: set, goals: (l) => { if (!lesson) return []; const s = seen(l.d, l.f, l.bb); return lesson.goals.map((g) => ({ label: g.label, now: g.now(s), ok: g.ok(s) })); } });
+  /** The board on which the nozzle is drawn. */
+  const bender = makeNozzleBoard({ now: () => design, use: set, goals: (d, f) => { if (!lesson) return []; const s = seen(d, f, f.bb); return lesson.goals.map((g) => ({ label: g.label, now: g.now(s), ok: g.ok(s) })); } });
   /** A corner that is dragged in the cross-section goes by the same rules as on the board: on a grid, and in line with its neighbours. */
   const corner = (i: number, share: number, r: number) => { drag((from) => { const [fine, step] = gridsOf(from), q = snapCorner(from, i, share, r, step, 1, 2 * fine); return moveCorner(from, i, q.share, q.r).d; }); const [lo, hi] = radiiOf(design); if (design.port.kind === 'drawn') feel(`h-pt${i}`, design.port.pts[i][1], lo, hi, gridsOf(design)[1]); };
   /** The hand feels the steps and the ends of a size that it drags by a handle. */
@@ -379,7 +382,7 @@ export function makePanel(hooks: PanelHooks) {
     show(p: Item, t: string, rows: [string, string][], pg: string) { part = p; title = t; facts = rows; page = pg; props(); },
     burned(b: BurnBack) { bb = b; cross.fresh(); }, picker, mixes,
     /** The drawing board of the port. */
-    sketcher,
+    sketcher, bender,
     /** Bring one size of the part that is shown to the hand. */
     toSize(key: string) { if (depth.simple && !document.getElementById(`f-${key}`)) { asked.add(key); props(); } const e = document.getElementById(`f-${key}`); const fold = e?.closest('details'); if (fold) fold.open = true; (e ?? byId('props').querySelector<HTMLElement>('.open'))?.focus(); (e as HTMLInputElement | null)?.select?.(); (e?.closest('.field') ?? e)?.scrollIntoView({ block: phone() ? 'center' : 'nearest' }); /* on a phone the keys lie over the foot of the page */ },
     /** The advice of a batch comes to the bench with its design. */
