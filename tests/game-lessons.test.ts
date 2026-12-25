@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
+import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, sizeThroat, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { handOf, moveCorner, setArms, splitOf, startFrom } from '../src/lib/game/handport.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
-import { choiceOf } from '../src/lib/game/options.ts';
+import { shareLost } from '../src/lib/game/making.ts';
+import { atSize, choiceOf } from '../src/lib/game/options.ts';
 import { overall } from '../src/lib/game/outline.ts';
 import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
 import { setMake } from '../src/lib/game/make.ts';
@@ -68,6 +69,38 @@ test('the lessons on the new choices: the numbers in their texts, and the easy w
   const four = of('cluster'), long = overall(four.start).length - 1130; assert.ok(long > 120 && long < 125, String(long)); for (const d of [setField(four.start, 'coneDeg', 24, true), setField(four.start, 'coneDeg', 30, true), set(four.start, 'contour', 'bell'), set(four.start, 'nozzles', '2')]) assert.equal(met('cluster', d)[0], false); const lost = 100 * (1 - look(four.answer).f.impulse / look(four.start).f.impulse); assert.ok(lost > 2 && lost < 3, String(lost));
   // two thicknesses: 2 mm without a look at the charge loses too many, and with X-ray it does not
   const zones = of('zones'), thin = { ...setField(zones.answer, 'insulation', 2, true), hotInsulation: 9 }; assert.deepEqual(met('zones', zones.start), [false, true, true, false]); assert.deepEqual(met('zones', thin), [true, true, false, true]); assert.deepEqual(met('zones', setMake(thin, { charge: 'xray' })), [true, true, true, true]); assert.ok(look(zones.answer).f.propMass > look(zones.start).f.propMass + 3);
+});
+test('the lessons on time, wear, checks, size, height and days: their numbers by hand from the formulas of the site, and the easy way out does not meet the goals', () => {
+  const of = (key: string) => LESSONS.find((q) => q.key === key)!, look = (d: MotorDesign) => { const { f, bb } = at(d); return seen(d, f, bb); }, met = (key: string, d: MotorDesign) => { const s = look(d); return of(key).goals.map((g) => g.ok(s)); }, num = (s: string, r: RegExp) => { const m = s.match(r); assert.ok(m, `${r} in ${s}`); return +m[1].replace(',', ''); }, size = (d: MotorDesign, o: Record<string, number>) => Object.entries(o).reduce((e, [k, v]) => setField(e, k, v, true), d), kns = (d: MotorDesign, outside?: number) => fire(d, { tempC: 20, holds: true, outside }, burnBackOf(d)).impulse / 1e3;
+  { // time: web ÷ rate, with the web of a star and of a stick by hand, and the rate a · pⁿ at the mean pressure
+    const l = of('push'), a = look(l.start), b = look(l.answer), star = l.start.port as { tipD: number }, stick = l.answer.port as { stickD: number; stickBore: number; sticks: number }, web = (grainOd(l.start) - star.tipD) / 2, thin = (stick.stickD - stick.stickBore) / 4, P = propOf(l.answer), S = stick.sticks * Math.PI * (stick.stickD + stick.stickBore) * l.answer.grainLength;
+    assert.equal(num(l.hint, /this star is (\d+) mm/), Math.round(web)); assert.equal(num(l.hint, /only (\d+) mm to go/), Math.round(thin)); near(b.bb.web, thin, 1e-6); near(b.bb.steps[0].burnArea, S, 0.001, 'the surface of the sticks'); assert.ok(thin / (P.a * 8.5 ** P.n) > 0.9 && thin / (P.a * 8.5 ** P.n) < 1.3); assert.ok(b.f.action > 1 && b.f.action < 1.5);
+    const mean = a.f.propMass / (P.rhoP * 1e-9) / web * (1 - a.bb.sliverFraction); assert.ok(S / mean > 3 && S / mean < 3.5, `more than three times the surface: ${S / mean}`); const throat = (l.answer.throatD / l.start.throatD) ** 2; assert.ok(throat > 3 && throat < 3.6); near(1 - b.f.propMass / a.f.propMass, 0.25, 0.05); near(a.f.impulse / a.f.action / 1e3, num(l.task, /with (\d+) kN/), 0.05); assert.ok(Math.abs(a.f.action - 6.5) < 0.1);
+    assert.deepEqual(met('push', setPort(l.start, 'sticks')), [true, true, false, true], 'the wall is still too thin'); assert.equal(met('push', sizeThroat(choose(l.start, 'propellant', 'e'), 8))[0], false, 'a fast propellant alone');
+  }
+  { // wear: the pressure follows the area of the throat to the power −1 ÷ (1 − n), and the insert gives its wear
+    const l = of('wear'), a = look(l.start), F = a.f.frames, open = (F[F.length - 1].throat / F[0].throat) ** 2, said = 1 + num(l.why, /grew by (\d+)%/) / 100, left = num(l.why, /leaves (\d+)% of the pressure/) / 100; near(open, said, 0.005); near(said ** (-1 / (1 - propOf(l.start).n)), left, 0.005); near(parseFloat(l.goals[1].now(a)), left, 0.015, 'the trace'); assert.match(l.why, /power −1\.54/); assert.ok(a.f.areaRatio < 1.01);
+    near(kns(l.answer), kns(l.start), 0.012, 'the impulse hardly changes'); const by = Object.fromEntries(choiceOf('insert').options.map((o) => [o.v, met('wear', choiceOf('insert').set(l.start, o.v))])); assert.deepEqual([by.graphite, by.fine].map((g) => g[1]), [false, false]); assert.deepEqual([by.cc, by.tungsten, by.pyro].map((g) => g[2]), [false, false, false], 'the best inserts are too dear'); assert.ok(by.wcu.every(Boolean) && by.moly.every(Boolean));
+  }
+  { // checks: what is lost is the charge, the X-ray of the charge finds it, and the checks of the case do not
+    const l = of('checks'), a = look(l.start).plan, b = look(l.answer).plan; near(shareLost(a), 1 / 30, 0.05); near(a.risk.by.charge, shareLost(a), 1e-9); near(a.risk.by.charge, num(l.why, /about (\d) of 100/) / 100, 0.12); assert.ok(b.risk.by.charge < a.risk.by.charge / 10 && b.missed! < b.critical!);
+    assert.equal(met('checks', setMake(l.start, { charge: 'xray' }))[1], false, 'one more check is too dear'); assert.equal(met('checks', setMake(l.start, { charge: 'bore', look: 'ut', proof: 0 }))[0], false, 'a camera in the port does not see the bond'); near(look(l.start).f.action, 9, 0.06);
+    const thick = setMake(setField(l.start, 'insulation', num(l.why, /([\d.]+) mm would last/), true), { look: 'ut', proof: 0 }), q = look(thick); assert.equal(q.plan.risk.by.charge, 0); near(look(l.start).f.propMass - q.f.propMass, 1.5, 0.08); assert.equal(met('checks', thick)[2], false);
+  }
+  { // size: mass with the cube, time with the size, thrust with the square; twice the rate, and then the throat and the port
+    const l = of('size'), a = look(l.start), two = atSize(l.start, 400), b = look(two), c = look(l.answer); near(b.f.propMass / a.f.propMass, 8, 0.04); near(b.f.impulse / a.f.impulse, 8, 0.07); near(b.f.action / a.f.action, 2, 0.02); near(b.f.impulse / b.f.action / (a.f.impulse / a.f.action), 4, 0.06); near(num(l.task, /needs (\d+) kN/) / (a.f.impulse / 1e3), 8, 0.01);
+    assert.deepEqual(met('size', two), [true, false, true, true]); near(propOf(l.answer).a / propOf(l.start).a, 2, 0.06); near((l.answer.throatD / l.start.throatD) ** 2, 8, 0.1); near(c.bb.portArea0 / a.bb.portArea0, 4, 0.001); assert.equal(met('size', setField(two, 'r7', 15, true))[3], false, 'the throat has to grow too'); for (const [r, key] of [[/case diameter to (\d+) mm/, 'caseOd'], [/Try (\d+) mm/, 'throatD'], [/exit of (\d+) mm/, 'exitD'], [/wall of ([\d.]+) mm/, 'wall']] as [RegExp, 'wall'][]) assert.equal(num(l.hint, r), l.answer[key]);
+  }
+  { // the wide cone: the share of the pressure that is left at the exit, from the area ratio and γ alone
+    const l = of('thinair'), g = propOf(l.start).gamma, e = (g + 1) / (2 * (g - 1)), area = (M: number) => ((2 / (g + 1)) * (1 + ((g - 1) / 2) * M * M)) ** e / M; let lo = 1, hi = 9; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (area(m) < 16) lo = m; else hi = m; } const share = (1 + ((g - 1) / 2) * lo * lo) ** (g / (g - 1)); near(share, num(l.why, /1\/(\d+) of the chamber/), 0.004); near(0.4 * 0.1013 * share, num(l.why, /takes (\d) MPa/), 0.01);
+    const half = setField(l.answer, 'exitD', l.answer.exitD / Math.SQRT2, true); near(100 * (1 - kns(l.answer) / kns(half)), num(l.why, /gives (\d)% less/), 0.35); near(100 * (kns(l.answer, 0) / kns(half, 0) - 1), num(l.why, /no air outside (\d)% more/), 0.1);
+    assert.deepEqual(met('thinair', setField(l.start, 'exitD', 171.6, true)), [true, false, true], 'the ratio of 16 without more pressure'); assert.deepEqual(met('thinair', size(l.start, { throatD: 40, exitD: 160 })), [true, true, false], 'and without more wall'); const s = look(l.start), jet = parseFloat(l.goals[1].now(s)), low = (jet * 0.1013 * 167.2); assert.ok(jet < (2 / 3) * (0.1013 / low) ** 0.2, 'off the wall by the rule of the page');
+  }
+  { // days: the longest chain adds up, and each change moves it
+    const l = of('dates'), chain = (d: MotorDesign) => { const p = look(d).plan, c = p.slots.filter((s) => s.critical); near(c.reduce((a, s) => a + s.days, 0), p.days, 1e-6); return { days: p.days, keys: c.map((s) => s.key) }; }, a = chain(l.start), mid = chain(choiceOf('insert').set(l.start, 'wcu')), b = chain(l.answer); assert.equal(Math.round(a.days), num(l.task, /take (\d+) working days/)); assert.ok(a.keys.includes('throat') && !a.keys.includes('case')); assert.ok(mid.keys.includes('case') && mid.keys.includes('cast')); assert.ok(!b.keys.includes('case') && b.keys.includes('cast'));
+    assert.equal(Math.round(a.days) - Math.round(mid.days), num(l.why, /Here (\d+) days/)); assert.equal(Math.round(mid.days) - Math.round(b.days), num(l.why, /and (\d+) from making/)); near(kns(l.start) - kns(l.answer), num(l.why, /take (\d) kN·s/), 0.08); assert.equal(num(l.hint, /wait (\d+) days/), look(l.start).plan.slots.find((s) => s.key === 'throat')!.days);
+    assert.deepEqual(met('dates', choiceOf('mount').set(l.start, 'loose')), [false, true, true], 'the loose charge first saves nothing'); near(chain(choiceOf('mount').set(l.start, 'loose')).days, a.days, 1e-6); assert.deepEqual(met('dates', choiceOf('mount').set(choiceOf('insert').set(l.start, 'graphite'), 'loose')), [true, false, true], 'graphite is there soon, and wears');
+  }
 });
 test('a goal that has the label of a row in the full results shows the same number', () => {
   const labels = new Set<string>(), cone = LESSONS.find((q) => q.key === 'cone')!, sizes = [112, 114, 120, 122].map((mm) => setField(cone.answer, 'exitD', mm, true)); for (const l of LESSONS) for (const d of [l.start, l.answer, ...(l === cone ? sizes : [])]) {
