@@ -19,7 +19,7 @@ export function floorPlan(narrow = false): FloorPlan {
     return { key, name, x, y, w, h, aisle: { x: x + PAD, y: y + PAD + tall, w: w - 2 * PAD, h: AISLE } };
   });
   const { xray, plate } = bays, sides = halls.flatMap((h) => [h.x, h.x + h.w]), ends = halls.flatMap((h) => [h.y, h.y + h.h]), only = (v: number[]) => [...new Set(v)].sort((a, b) => a - b);
-  return { w: narrow ? 360 : 624, h: narrow ? 606 : 364, halls, bays, room: { x: xray.x - 2, y: xray.y - 2, w: plate.x + plate.w - xray.x + 4, h: xray.h + 4 }, doors: halls.flatMap((h) => [h.x, h.x + h.w].map((x) => ({ x: x - 3, y: h.aisle.y + 2, w: 6, h: h.aisle.h - 4 }))), walls: { x: only(sides), y: only(ends) } };
+  return { w: narrow ? 360 : 624, h: narrow ? 606 : 364, halls, bays, room: { x: xray.x - 3, y: xray.y - 3, w: plate.x + plate.w - xray.x + 6, h: xray.h + 6 }, doors: halls.flatMap((h) => [h.x, h.x + h.w].map((x) => ({ x: x - 3, y: h.aisle.y + 2, w: 6, h: h.aisle.h - 4 }))), walls: { x: only(sides), y: only(ends) } };
 }
 
 /** A line of a drawing. `cut`: an outline, on paper colour; `thin`: what is seen; `axis`: a line of symmetry; `full`: a body that is cut or solid; `over`: what hangs above. */

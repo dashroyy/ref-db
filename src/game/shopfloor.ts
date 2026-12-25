@@ -6,7 +6,7 @@ import { booksOf, growthOf, SIZES } from '../lib/game/company.ts';
 import type { Career } from '../lib/game/career.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import type { Floor } from '../lib/game/floor.ts';
-import { changeOf, knownPlan, oneIn, planOf, pounds as tens, shareLost, type Terms } from '../lib/game/making.ts';
+import { knownPlan, oneIn, planOf, pounds as tens, shareLost, type Terms } from '../lib/game/making.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import type { Plan } from '../lib/game/plan.ts';
 import { floorPlan, lines, machineLines, type Box } from '../lib/game/shopplan.ts';
@@ -32,12 +32,12 @@ export function makeShopfloor(hooks: FloorHooks) {
   /** Before and after, if both plans are there. A machine that needs another is shown as if that one stood there. */
   const effect = (m: Machine) => { const own = shop().owned, base = m.needs && !own.includes(m.needs) ? [...own, m.needs] : own; try { return effectOn((f) => { const p = ready(f); if (!p) throw 0; return p; }, base, m.key); } catch { return null; } };
   /** In a few words, for the list. */
-  const brief = (m: Machine) => { const { d } = hooks.motor(), why = idleFor(m, d); if (why) return why; const e = effect(m); if (!e) return '…'; if (e.none) return 'It changes nothing that would show for this motor.'; const c = changeOf(e.without, e.with), was = lostIn(e.without); return [c.cost === 'same' ? '' : `${c.cost} for one`, c.days === 'same' ? '' : c.days, c.lost === was ? '' : `lost: ${was} → ${c.lost}`].filter(Boolean).join(', ') || 'Less than a pound or a day for this motor.'; };
+  const brief = (m: Machine) => { const { d } = hooks.motor(), why = idleFor(m, d); if (why) return why; const e = effect(m); if (!e) return '…'; if (e.none) return 'It changes nothing that would show for this motor.'; const less = (v: (p: Plan) => number, say: (v: number) => string) => { const by = v(e.without) - v(e.with); return by ? `${by > 0 ? '−' : '+'}${say(Math.abs(by))}` : ''; }, was = lostIn(e.without), is = lostIn(e.with); return [less((p) => 10 * Math.round(p.cost / 10), (v) => `${pounds(v)} for one`), less((p) => Math.round(p.days), (v) => many(v, 'day')), is === was ? '' : `lost: ${was} → ${is}`].filter(Boolean).join(', ') || 'Too little to show for this motor.'; }; // the difference of the two numbers as the card shows them
 
   // ---- buying and selling ----
   const result = () => booksOf(hooks.career()).result, focus = (sel: string) => box?.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
   const pick = (k: string, how: '' | 'plan' | 'list' = '') => { if (k !== at) said = ''; at = k; asks = ''; draw(); if (how === 'plan') focus(`.fl-plan [data-k='${k}']`); if (how === 'list') box!.querySelector('.fl-card')!.scrollIntoView({ block: 'nearest' }); job++; idle(() => step(job)); };
-  const settle = (what: Deal['what']) => { const m = machineOf(at)!, sum = what === 'buy' ? m.price : bringsNow(shop().all, at), why = refuse(shop().all, at, what, result()); asks = ''; const done = !why && shop().change((w) => deal(w, at, what, result())); said = done ? (what === 'buy' ? `Bought for ${pounds(sum)}. The ${low(m.name)} stands in the ${low(HALLS.find((q) => q.key === m.hall)!.name)}.` : `Sold for ${pounds(sum)}.`) : why || 'Nothing has changed.'; fresh(); focus('.fl-act button, .fl-card h3'); };
+  const settle = (what: Deal['what']) => { const m = machineOf(at)!, sum = what === 'buy' ? m.price : bringsNow(shop().all, at), why = refuse(shop().all, at, what, result()); asks = ''; const done = !why && shop().change((w) => deal(w, at, what, result())); said = done ? (what === 'buy' ? `Bought for ${pounds(sum)}. The ${low(m.name)}${m.key === 'jigs' ? ' stand' : ' stands'} in the ${low(HALLS.find((q) => q.key === m.hall)!.name)}.` : `Sold for ${pounds(sum)}.`) : why || 'Nothing has changed.'; fresh(); focus('.fl-act button, .fl-card h3'); };
   const act = (m: Machine): Node => {
     const w = shop().all, own = shop().owned.includes(m.key), what = own ? 'sell' : 'buy', why = refuse(w, m.key, what, result()), sum = own ? bringsNow(w, m.key) : m.price, cash = cashOf(result(), w), ask = (v: typeof asks) => { asks = v; said = ''; draw(); focus(v ? '#fl-no' : '#fl-go'); };
     if (asks === what && !why) return h('div', { className: 'fl-act fl-ask', role: 'group', 'aria-labelledby': 'fl-q', 'data-k': 'ask', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ask(''); } } }, h('p', { id: 'fl-q' }, h('b', {}, `${own ? 'Sell' : 'Buy'} the ${low(m.name)} for ${pounds(sum)}?`), own ? ` It cost ${pounds(m.price)}, and it brings back 60%.` : ` Then ${pounds(cash - sum)} stay in hand. Sold again, it brings back 60%.`),
