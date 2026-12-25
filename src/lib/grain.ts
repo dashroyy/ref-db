@@ -205,6 +205,7 @@ export function halfSector(port: Port): { S: number; circles: number[][]; edges:
   if (port.kind === 'rod') return { S: Math.PI, circles: [[0, 0, port.boreD / 2]], edges: [] }; // of the tube around it. The rod is propellant that stands free: freeAt
   if (port.kind === 'sticks') return { S: Math.PI, circles: [[0, 0, OPEN]], edges: [] }; // nothing is at the case: gas all the way, but for the tubes (freeAt)
   if (port.kind === 'drawn') {
+    const had = halves.get(port); if (had) return had;
     const S = Math.PI / port.arms, P = drawnCorners(port), n = P.length, f = port.curve ? 0 : (port.round ?? 0), mirror = ([x, y]: number[], a: number) => [x * Math.cos(2 * a) + y * Math.sin(2 * a), x * Math.sin(2 * a) - y * Math.cos(2 * a)];
     // Each corner with the ones beside it; past an axis that is the mirror image. A corner that reaches outward can be rounded: `cut` is how much of its edges the round takes, for a radius of 1
     const Q = P.map((p, i) => { const a = i ? P[i - 1] : mirror(P[1], 0), b = i < n - 1 ? P[i + 1] : mirror(P[n - 2], S), la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), ux = (p[0] - a[0]) / la, uy = (p[1] - a[1]) / la, vx = (b[0] - p[0]) / lb, vy = (b[1] - p[1]) / lb, turn = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy); return { p, ux, uy, vx, vy, la, lb, cut: turn > 1e-6 ? Math.tan(turn / 2) : 0, r: 0 }; });
@@ -215,11 +216,14 @@ export function halfSector(port: Port): { S: number; circles: number[][]; edges:
     const off = ([x, y]: number[], [a, b]: number[], [c, d]: number[]) => { const ex = c - a, ey = d - b, k = Math.min(1, Math.max(0, ((x - a) * ex + (y - b) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - a - k * ex, y - b - k * ey); };
     if (f) for (const q of Q) for (; q.r; q.r = q.r > 0.05 ? 0.85 * q.r : 0) { const c = [q.p[0] - q.ux * q.r * q.cut - q.uy * q.r, q.p[1] - q.uy * q.r * q.cut + q.ux * q.r]; if ([c, mirror(c, 0), mirror(c, S)].every((m) => P.every((p, i) => !i || off(m, P[i - 1], p) > q.r * (1 - 1e-6)))) break; }
     const from = Q.map((q) => [q.p[0] + q.vx * q.r * q.cut, q.p[1] + q.vy * q.r * q.cut]), to = Q.map((q) => [q.p[0] - q.ux * q.r * q.cut, q.p[1] - q.uy * q.r * q.cut]);
-    return { S, circles: Q.map((q, i) => (q.r ? [to[i][0] - q.uy * q.r, to[i][1] + q.ux * q.r, q.r] : [q.p[0], q.p[1], 0])), edges: P.slice(1).map((_, i) => [from[i][0], from[i][1], to[i + 1][0], to[i + 1][1]]) };
+    // The front of a corner is an arc from the normal of the edge before it to that of the edge after it, and a corner that reaches inward has none. In a list of six and more the last four numbers are these two directions
+    const fan = (q: (typeof Q)[number], i: number) => (q.cut ? [...(i ? [q.uy, -q.ux] : [1, 0]), ...(i < n - 1 ? [q.vy, -q.vx] : [Math.cos(S), Math.sin(S)])] : [0, 0, 0, 0]), none = undefined as unknown as number;
+    const half = { S, circles: Q.map((q, i) => [...(q.r ? [to[i][0] - q.uy * q.r, to[i][1] + q.ux * q.r, q.r] : [q.p[0], q.p[1], 0]), none, none, ...fan(q, i)]), edges: P.slice(1).map((_, i) => [from[i][0], from[i][1], to[i + 1][0], to[i + 1][1]]) }; halves.set(port, half); return half;
   }
   return { S: Math.PI, circles: [], edges: [] };
 }
 const OPEN = 1e6; // mm: the front of a port that is open to the case all round
+const halves = new WeakMap<Port, { S: number; circles: number[][]; edges: number[][] }>(); // of drawn ports: a burn-back asks for the same one some hundred times
 /** The most corners that a drawn port has in one half of an arm. */
 export const DRAWN_MOST = 12;
 
@@ -244,13 +248,16 @@ export type Part = ({ arc: true; x: number; y: number; r: number; a0?: number; a
 
 export function partsAt({ circles, edges }: { circles: number[][]; edges: number[][] }, y: number): Part[] {
   return [
-    ...circles.map(([cx, cy, r, a0, a1]): Part => (a1 === undefined ? { arc: true, x: cx, y: cy, r: r + y } : { arc: true, x: cx, y: cy, r: r + y, a0, a1 })),
+    ...(circles[0]?.length > 5 ? fans(circles, y) : circles.map(([cx, cy, r, a0, a1]): Part => (a1 === undefined ? { arc: true, x: cx, y: cy, r: r + y } : { arc: true, x: cx, y: cy, r: r + y, a0, a1 }))),
     ...edges.map(([x1, y1, x2, y2]): Part => {
       const l = Math.hypot(x2 - x1, y2 - y1) || 1, nx = (y2 - y1) / l, ny = (x1 - x2) / l;
       return { arc: false, nx, ny, d: nx * x1 + ny * y1 + y, a0: Math.atan2(y1 + y * ny, x1 + y * nx), a1: Math.atan2(y2 + y * ny, x2 + y * nx) };
     }),
   ];
 }
+
+/** The arcs of a drawn port, each only as wide as its corner makes it. With whole circles the front would be the same, but in a smooth line each of a hundred would lie over many others. */
+const fans = (circles: number[][], y: number) => circles.flatMap(([cx, cy, q, , , ax, ay, bx, by]): Part[] => { const r = q + y; return ax || ay ? [{ arc: true, x: cx, y: cy, r, a0: Math.atan2(cy + r * ay, cx + r * ax), a1: Math.atan2(cy + r * by, cx + r * bx) }] : []; });
 
 /** How far a part reaches along the ray with the cosine c and the sine s, from the axis outward. */
 function along(q: Part, c: number, s: number) {
