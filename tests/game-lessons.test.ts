@@ -1,15 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, sizeThroat, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
+import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { handOf, moveCorner, setArms, splitOf, startFrom } from '../src/lib/game/handport.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
-import { shareLost } from '../src/lib/game/making.ts';
-import { atSize, choiceOf } from '../src/lib/game/options.ts';
+import { choiceOf } from '../src/lib/game/options.ts';
 import { overall } from '../src/lib/game/outline.ts';
 import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
 import { setMake } from '../src/lib/game/make.ts';
 import { fire, grainOd, propOf, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
+
+// for the lessons on time, wear, checks, size, height and days
+import { sizeThroat } from '../src/lib/game/contract.ts';
+import { shareLost } from '../src/lib/game/making.ts';
+import { atSize } from '../src/lib/game/options.ts';
 
 const at = (d: MotorDesign) => { const bb = burnBackOf(d); return { d, bb, f: fire(d, { tempC: 20, holds: true }, bb) }; }, near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const page = (p: string) => existsSync(new URL(`../src/content/docs/${p}.mdx`, import.meta.url));
@@ -74,9 +78,9 @@ test('the lessons on time, wear, checks, size, height and days: their numbers by
   const of = (key: string) => LESSONS.find((q) => q.key === key)!, look = (d: MotorDesign) => { const { f, bb } = at(d); return seen(d, f, bb); }, met = (key: string, d: MotorDesign) => { const s = look(d); return of(key).goals.map((g) => g.ok(s)); }, num = (s: string, r: RegExp) => { const m = s.match(r); assert.ok(m, `${r} in ${s}`); return +m[1].replace(',', ''); }, size = (d: MotorDesign, o: Record<string, number>) => Object.entries(o).reduce((e, [k, v]) => setField(e, k, v, true), d), kns = (d: MotorDesign, outside?: number) => fire(d, { tempC: 20, holds: true, outside }, burnBackOf(d)).impulse / 1e3;
   { // time: web ÷ rate, with the web of a star and of a stick by hand, and the rate a · pⁿ at the mean pressure
     const l = of('push'), a = look(l.start), b = look(l.answer), star = l.start.port as { tipD: number }, stick = l.answer.port as { stickD: number; stickBore: number; sticks: number }, web = (grainOd(l.start) - star.tipD) / 2, thin = (stick.stickD - stick.stickBore) / 4, P = propOf(l.answer), S = stick.sticks * Math.PI * (stick.stickD + stick.stickBore) * l.answer.grainLength;
-    assert.equal(num(l.hint, /this star is (\d+) mm/), Math.round(web)); assert.equal(num(l.hint, /only (\d+) mm to go/), Math.round(thin)); near(b.bb.web, thin, 1e-6); near(b.bb.steps[0].burnArea, S, 0.001, 'the surface of the sticks'); assert.ok(thin / (P.a * 8.5 ** P.n) > 0.9 && thin / (P.a * 8.5 ** P.n) < 1.3); assert.ok(b.f.action > 1 && b.f.action < 1.5);
-    const mean = a.f.propMass / (P.rhoP * 1e-9) / web * (1 - a.bb.sliverFraction); assert.ok(S / mean > 3 && S / mean < 3.5, `more than three times the surface: ${S / mean}`); const throat = (l.answer.throatD / l.start.throatD) ** 2; assert.ok(throat > 3 && throat < 3.6); near(1 - b.f.propMass / a.f.propMass, 0.25, 0.05); near(a.f.impulse / a.f.action / 1e3, num(l.task, /with (\d+) kN/), 0.05); assert.ok(Math.abs(a.f.action - 6.5) < 0.1);
-    assert.deepEqual(met('push', setPort(l.start, 'sticks')), [true, true, false, true], 'the wall is still too thin'); assert.equal(met('push', sizeThroat(choose(l.start, 'propellant', 'e'), 8))[0], false, 'a fast propellant alone');
+    assert.equal(num(l.hint, /this star is (\d+) mm/), Math.round(web)); const first = setPort(l.start, 'sticks').port as typeof stick; assert.equal(num(l.hint, /only (\d+) mm to go/), Math.round((first.stickD - first.stickBore) / 4)); assert.equal(num(l.why, /web of (\d+) mm/), Math.round(thin)); assert.equal(num(l.hint, /bore of (\d+) mm/), stick.stickBore); assert.equal(num(l.hint, /throat of (\d+) mm/), l.answer.throatD); near(b.bb.web, thin, 1e-6); near(b.bb.steps[0].burnArea, S, 0.001, 'the surface of the sticks'); assert.ok(thin / (P.a * 8.5 ** P.n) > 0.9 && thin / (P.a * 8.5 ** P.n) < 1.3); assert.ok(b.f.action > 1 && b.f.action < 1.5);
+    const mean = a.f.propMass / (P.rhoP * 1e-9) / web * (1 - a.bb.sliverFraction); assert.ok(S / mean > 3 && S / mean < 3.5, `more than three times the surface: ${S / mean}`); const throat = (l.answer.throatD / l.start.throatD) ** 2; assert.ok(throat > 3 && throat < 4); const less = 1 - b.f.propMass / a.f.propMass; assert.ok(less > 0.25 && less < 0.3, `${less}`); near(a.f.impulse / a.f.action / 1e3, num(l.task, /with (\d+) kN/), 0.05); assert.ok(Math.abs(a.f.action - 6.5) < 0.1);
+    assert.deepEqual(met('push', setPort(l.start, 'sticks')), [true, true, true, false], 'with the throat of the shape the pressure is too high'); assert.deepEqual(met('push', sizeThroat(setPort(l.start, 'sticks'), a.f.peak)), [true, true, false, true], 'with that of the list, which keeps the peak, the port is too tight'); assert.equal(met('push', sizeThroat(choose(l.start, 'propellant', 'e'), 8))[0], false, 'a fast propellant alone');
   }
   { // wear: the pressure follows the area of the throat to the power −1 ÷ (1 − n), and the insert gives its wear
     const l = of('wear'), a = look(l.start), F = a.f.frames, open = (F[F.length - 1].throat / F[0].throat) ** 2, said = 1 + num(l.why, /grew by (\d+)%/) / 100, left = num(l.why, /leaves (\d+)% of the pressure/) / 100; near(open, said, 0.005); near(said ** (-1 / (1 - propOf(l.start).n)), left, 0.005); near(parseFloat(l.goals[1].now(a)), left, 0.015, 'the trace'); assert.match(l.why, /power −1\.54/); assert.ok(a.f.areaRatio < 1.01);

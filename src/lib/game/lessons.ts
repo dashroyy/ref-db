@@ -86,10 +86,10 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'push', title: 'All of it in a second and a half', part: 'charge', page: 'motor/propellant-grain', start: SANDBOX,
-    task: 'This motor pushes with 12 kN for six and a half seconds. The customer wants one short, hard push: at least 55 kN·s in no more than 1.5 s. The case has to stay strong enough, and within its limit.',
-    goals: [between('Action time', (s) => s.f.action, -Infinity, 1.5, ' s', 2), between('Total impulse', impulse, 55, Infinity, ' kN·s'), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), cool],
-    hint: 'The burn lasts as long as the flame needs to cross the web, and the web of this star is 34 mm. Pick the charge and choose the bundle of sticks as its port. The flame eats each stick from outside and inside, so it has only 10 mm to go. Then the case needs a little more wall.',
-    why: 'Burn time is web ÷ burn rate. A web of 10 mm in place of 34 is gone in about a second. Seven sticks have more than three times the burning surface of the star, and their gas needs a throat of more than three times the area. The price is a quarter of the propellant, because the gas needs room between the sticks, and a case wall that is bare from ignition.', answer: with_(setPort(SANDBOX, 'sticks'), { wall: 1.3 }),
+    task: 'This motor pushes with 12 kN for six and a half seconds. The customer wants one short, hard push: at least 55 kN·s in no more than 1.5 s. The gas still needs room to get out, and the case has to stay strong enough.',
+    goals: [between('Action time', (s) => s.f.action, -Infinity, 1.5, ' s', 2), between('Total impulse', impulse, 55, Infinity, ' kN·s'), between('Port ÷ throat area', J, 2, Infinity, '', 2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2)],
+    hint: 'The burn lasts as long as the flame needs to cross the web, and the web of this star is 34 mm. Pick the charge and choose the bundle of sticks as its port. The flame eats each stick from outside and inside, so it has only 10 mm to go. Then make room for the gas: a bore of 23 mm in each stick, and a throat of 84 mm.',
+    why: 'Burn time is web ÷ burn rate. A web of 9 mm in place of 34 is gone in about a second. Seven sticks have more than three times the burning surface of the star, and their gas needs a throat of more than three times the area. The price is more than a quarter of the propellant, because the gas needs room between the sticks. And the case wall is in the hot gas from ignition.', answer: tidy({ ...SANDBOX, port: { kind: 'sticks', sticks: 7, stickD: 59, stickBore: 23 }, throatD: 84, exitD: 196 }), // written out: setPort would work out a burn while the page loads
   },
   {
     key: 'cone', title: 'Match the exit cone', part: 'cone', page: 'motor/nozzle', start: with_(SANDBOX, { exitD: 88, coneDeg: 20 }),
@@ -106,7 +106,7 @@ export const LESSONS: Lesson[] = [
   {
     key: 'wear', title: 'The charge burns level, the pressure falls', part: 'charge', page: 'motor/nozzle', start: rod,
     task: 'Look at the trace. A rod stands in this charge: what the rod loses in burning surface, the bore round it gains. So the pressure should stay level, but it falls by a fifth. Something else changes during the burn. Find it, and bring the end of the trace to 0.95 of its start or more, for no more than £17,500 a motor in a batch of 12.',
-    goals: [between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.1, '', 2), between('Pressure at the end ÷ at the start', held, 0.95, 1.1, '', 2), dear(17500)],
+    goals: [between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.1, '', 2), between('Pressure at the end ÷ at the start', held, 0.95, Infinity, '', 2), dear(17500)],
     hint: 'The pressure follows the burning area ÷ the throat area. The first one is level, so look at the second. Pick the throat and compare its diameter before and after the burn: this cheap insert wears fast. Then compare the wear and the price of the others.',
     why: 'The area of the throat grew by 14%, and that to the power −1.54 leaves 82% of the pressure. So a trace that falls has two possible reasons, less burning surface or a wider throat, and a look at the throat after the firing says which. The impulse has hardly changed, because the same propellant left through nearly the same nozzle.', answer: pick(rod, { insert: 'wcu' }),
   },
@@ -142,7 +142,7 @@ export const LESSONS: Lesson[] = [
     key: 'size', title: 'Eight times the impulse, in the same time', part: 'motor', page: 'motor/propellant-grain', start: SANDBOX,
     task: 'A customer likes this motor, but needs 630 kN·s, eight times as much. It still has to be over in 7 seconds. Make it twice as large, and then see what else has to change.',
     goals: [between('Total impulse', impulse, 630, Infinity, ' kN·s'), between('Action time', (s) => s.f.action, -Infinity, 7, ' s'), between('Port ÷ throat area', J, 2, Infinity, '', 2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2)],
-    hint: 'Set the case diameter to 400 mm and scale the whole motor with it. The impulse is there, but the flame now has twice the way to go. So it has to be twice as fast: a burn rate of 15 mm/s at 7 MPa. Then the throat has to let out far more gas. Try 116 mm, an exit of 328 mm, and a wall of 2.6 mm.',
+    hint: 'Set the case diameter to 400 mm and scale the whole motor with it. The impulse is there, but the flame now has twice the way to go. So it has to be twice as fast: pick the propellant and set its burn rate to 15 mm/s at 7 MPa. Then the throat has to let out far more gas. Try 116 mm, an exit of 328 mm, and a wall of 2.6 mm.',
     why: 'Twice as large in every direction is eight times the propellant, and so eight times the impulse. But the web is twice as thick, so by itself the motor burns twice as long, with four times the thrust. To keep the time, the gas has to flow eight times as fast, and that takes a throat of nearly eight times the area. The port has only grown four times, so it is tight now: large motors that burn fast need wide ports.', answer: with_(atSize(SANDBOX, 400), { r7: 15, throatD: 116, exitD: 328, wall: 2.6 }),
   },
   {
@@ -182,7 +182,7 @@ export const LESSONS: Lesson[] = [
     key: 'dates', title: 'The step that sets the date', part: 'throat', page: 'make/process-and-am', make: true, start: waits,
     task: 'Twelve of these motors take 136 working days, and the customer waits no more than 75. The throat may not grow by more than 2.5%, and 72 kN·s have to stay. The Make tab shows each step as a bar. Only the steps that set the date count: a day saved on another one saves nothing. The parts themselves are changed in Design.',
     goals: [between('Working days', (s) => s.plan.days, -Infinity, 75, '', 0), between('Growth of the throat', opened, -Infinity, 2.5, '%'), between('Total impulse', impulse, 72, Infinity, ' kN·s')],
-    hint: 'All wait 110 days for the carbon-carbon insert. Pick the throat and take one that wears as little and comes sooner, such as tungsten-copper. Then look at the bars again: now the cases, their insulation and the charges set the date, one after the other. Make the charges beside the cases: pick the charge and have it held loose, in a sleeve.',
+    hint: 'All wait 110 days for the carbon-carbon insert. Pick the throat and take one that wears as little and comes sooner, such as tungsten-copper. Then look at the bars again: now the cases, their insulation and the charges set the date, one after the other. Make the charges beside the cases: pick the charge and have it held as a loose cartridge.',
     why: 'Steps that wait for each other add up, and steps side by side do not. The longest chain sets the date. Make it shorter and another chain takes its place, so look again after each change. Here 50 days came from another insert, and 13 from making two parts at the same time. The sleeve and its gap take 5 kN·s for that. All days are game values; real ones depend on the supplier.', answer: pick(waits, { insert: 'wcu', mount: 'loose' }),
   },
 ];
