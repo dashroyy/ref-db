@@ -10,6 +10,8 @@ import { drawingOf } from '../src/lib/game/drawing.ts';
 import { designOf } from '../src/lib/game/files.ts';
 import { BEGINNINGS, CLIMB, addPoint, beginAs, bentWords, betterStep, drawnOn, dropPoint, flowIn, movePoint, nozzleLive, pointsOf, randomWall, refusal, setLine, setSize, shapeFault, sizesNow, snapPoint, stepsAt, verdictOf, wallIn, wallNow, wallWords } from '../src/lib/game/handnozzle.ts';
 import { makeSteps } from '../src/lib/game/handport.ts';
+import { judge, motorFor, slotsOf } from '../src/lib/game/league.ts';
+import { makeOrder } from '../src/lib/game/orders.ts';
 import { linkOf, readLink } from '../src/lib/game/link.ts';
 import { massOf } from '../src/lib/game/mass.ts';
 import { exitLoss, fire, nozzleLoss, wearRate, type MotorDesign } from '../src/lib/game/motor.ts';
@@ -157,6 +159,14 @@ test('a link, a file and a saved design bring every point back, and the words na
   const c = choiceOf('contour'), d = c.set(SANDBOX, 'drawn'); assert.equal(c.now(d), 'drawn'); assert.equal(idOf(c.set(d, 'cone')), idOf(SANDBOX)); assert.equal(c.now(c.set(d, 'bell')), 'bell'); assert.equal(c.set(d, 'bell').profile, undefined); assert.equal(idOf(c.set(d, 'drawn')), idOf(d), 'the drawing stays when it is chosen again'); assert.match(aboutOf(d), /drawn nozzle/); assert.match(wallWords(D0), /smooth line/);
   const moved = movePoint(D0, 1, 33, 38).d; assert.equal(bentWords(D0, D0).length, 0); assert.match(bentWords(D0, moved)[0], /^Point 2 of the nozzle: /); assert.ok(wordsOf(D0, moved).some((w) => w.includes('Point 2'))); assert.match(bentWords(D0, dropPoint(D0, 1)!)[0], /5 to 4/); assert.match(bentWords(D0, setLine(D0, false))[0], /smooth to straight/); assert.ok(wordsOf(SANDBOX, d).some((w) => /Drawn by hand/.test(w)));
   const f = designOf(D0).filter((q) => /wall|lip/i.test(q.label)); assert.equal(f.filter((q) => /radius/.test(q.label)).length, 5); assert.ok(f.every((q) => q.v !== undefined && !Number.isNaN(q.v)));
+});
+
+test('on a contract the table takes a drawn nozzle as it was sent, and works its points out like those of any motor', () => {
+  const s = slotsOf('2026-12-21', Date.parse('2026-12-24T12:00Z'))[0], o = makeOrder(s.level, s.seed), good = o.rival.design, d = drawnOn(good), sent = JSON.parse(JSON.stringify(d)) as unknown, m = motorFor(o, sent); assert.ok(m, 'it fits the contract'); assert.equal(idOf(m!), idOf(d)); const p = judge(o, m!), was = judge(o, good); assert.ok(p > 0 && p <= was, `${p} points, against ${was} with the plain cone: the same thrust for more money`);
+  // like every size, those of the wall are brought into their range on the way in: nothing that is sent can ask for endless points or for no numbers
+  const wall = (v: unknown) => motorFor(o, { ...d, profile: { ...d.profile, ...(v as object) } })!.profile!, many = wall({ pts: Array.from({ length: 2000 }, (_, i) => [i / 2000, i / 2000]) }), odd = wall({ pts: [['a', 1], [0.3, 0.4], [0.5, 0.6]], deg: 1e9, len: -4 });
+  assert.ok(many.pts.length <= POINTS_MOST); assert.ok([odd.deg, odd.in, odd.out, odd.len, ...odd.pts.flat()].every(Number.isFinite)); assert.ok(odd.deg <= SPAN.deg[1] && odd.len >= SPAN.len[0]);
+  const steep = motorFor(o, { ...d, profile: { deg: 42, in: 2, out: 0.4, len: 0.5, pts: [[0.12, 0.3], [0.35, 0.62], [0.7, 0.85]], curve: true } })!; assert.ok(refusal(steep)); assert.ok(judge(o, steep) < p, 'a wall that the board refuses wins nothing by being sent past it');
 });
 
 test('the drawn nozzle is found, sketched, drawn and held like the others, and what-if moves its sizes', () => {
