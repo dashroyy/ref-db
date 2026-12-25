@@ -193,7 +193,9 @@ const either = (p: number[]) => 1 - p.reduce((q, v) => q * (1 - v), 1);
 export const chanceOf = (l: Look, f: Pick<CaseFlaw, 'a' | 'open'>, wall: number) => either(eyes(l).map((e) => eyeChance(e, f, wall)));
 const sees = (l: Look, f: CaseFlaw, wall: number) => eyes(l).some((e) => f.u[e] < eyeChance(e, f, wall)), seesLoss = (l: Look, c: CaseTruth) => c.loss > 0 && eyes(l).some((e) => c.u[e] < lossChance(e, c.loss));
 /** The depth of flaw that the inspection finds 9 times out of 10, mm, or the whole wall if nobody looks inside it. One in ten of that size is missed, and more of the smaller ones. Null for a wound case. */
-export function missedBy(d: MotorDesign, l: Look = makeOf(d).look) { if (isWound(d)) return null; const e = eyes(l).filter((q) => q !== 'pt'); return Math.min(d.wall, ...e.map((q) => a90(q, d.wall))); }
+export function missedBy(d: MotorDesign, l: Look = makeOf(d).look) { if (isWound(d)) return null; const e = eyes(l).filter((q) => q !== 'pt'); return Math.min(d.wall, ...(e.length > 1 ? [together(l, d.wall)] : e.map((q) => a90(q, d.wall)))); }
+/** The same for two inspections of one wall. What one misses the other may still find, so together they reach 9 in 10 at a smaller depth than the better of the two alone. */
+const together = (l: Look, wall: number) => { let lo = 0, hi = Math.min(...eyes(l).map((q) => a90(q, wall))); for (let i = 0; i < 40; i++) { const a = (lo + hi) / 2; if (chanceOf(l, { a, open: false }, wall) < 0.9) lo = a; else hi = a; } return hi; };
 export const usualShape = (m: Make) => (ROUTES[m.route].flat[0] + ROUTES[m.route].flat[1]) / 2;
 /** The depth, mm, at which a flaw of the usual shape fails this case at a pressure and temperature. The whole wall if none of up to 0.9 of the wall does. */
 function deepest(d: MotorDesign, m: Make, p: number, T: number) {

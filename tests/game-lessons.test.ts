@@ -26,6 +26,10 @@ test('segments hold the propellant that is left between the gaps, and burning en
   const s = segmentsOf(three.d), R = Math.sqrt(three.bb.caseArea / Math.PI); near(three.bb.steps[0].burnArea, 3 * (Math.PI * 80 * s.each + 2 * Math.PI * (R * R - 1600)), 0.001);
   assert.ok(seen(cut(3, 2), three.f, three.bb).bond.tube.peak > seen(round, one.f, one.bb).bond.tube.peak + 50); // the gaps leave the insulation bare
 });
+test('the lesson of the seam says what its drawing shows: with two inspections the flaw that is found comes below the one that bursts the case', () => {
+  const l = LESSONS.find((q) => q.key === 'seam')!, look = (d: MotorDesign) => { const { f, bb } = at(d); return seen(d, f, bb).plan; }; assert.match(l.hint, /The first has to come below the second\. Two inspections do it\./);
+  const two = look(setMake(l.start, { look: 'both' })), one = look(setMake(l.start, { look: 'ut' })); assert.ok(two.missed! < two.critical!, `${two.missed} ${two.critical}`); assert.ok(one.missed! > one.critical!); assert.ok(look(l.answer).missed! < look(l.answer).critical!);
+});
 test('the heat goals judge the case on the hottest day, against the limit of its own material', () => {
   const l = LESSONS.find((q) => q.key === 'insulation')!, goal = l.goals[0], look = (d: MotorDesign) => { const { f, bb } = at(d), s = seen(d, f, bb); return { now: goal.now(s), ok: goal.ok(s), peak: s.bond.peak }; };
   const steel = look(l.answer), wound = look(choose(l.answer, 'caseMat', 'carbon')); assert.match(steel.now, /^\d+ of 180 °C$/); assert.match(wound.now, /^\d+ of 120 °C$/); assert.ok(steel.ok && !wound.ok, JSON.stringify([steel, wound]));
