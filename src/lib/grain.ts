@@ -288,11 +288,21 @@ function meet(p: Part, q: Part): number[][] {
   return [[x - h * ny, y + h * nx], [x + h * ny, y - h * nx]];
 }
 
+/** A piece of a front in one half sector, from one point to the next: an arc with its centre and radius, or straight. For a drawing. `grows`: it is one of the round parts, which get longer as they burn. */
+export interface Piece { from: number[]; to: number[]; arc: boolean; x: number; y: number; r: number; grows: boolean }
+/**
+ * The front of a port after a web y, piece by piece. `round` and `side`, mm all the way round: the corners that reach outward open into arcs, which grow; the lines between them and the
+ * ridges get shorter. In a smooth line all that bulges outward counts as round.
+ */
+export function piecesAt(port: Port, y: number, R: number): { pieces: Piece[]; side: number; round: number; S: number } {
+  const half = halfSector(port), out = half.circles.map((c) => !!(c[5] || c[6])), smooth = port.kind === 'drawn' && !!port.curve, parts = partsAt(half, y), first = parts.length - half.edges.length, pieces: Piece[] = [];
+  const f = frontOf(parts.map((q, i) => ({ ...q, w: q.arc || (smooth && out[i - first] && out[i - first + 1]) ? 1 : 0 })), half.S, R, port.kind === 'drawn', pieces); return { pieces, side: f.perimeter - f.sweep, round: f.sweep, S: half.S };
+}
 /** The burning perimeter inside the case (mm) and the port area (mm²) after a web y has burned, in a case of radius R. Exact. */
 export function frontAt(port: Port, y: number, R: number): { perimeter: number; area: number } { const half = halfSector(port), f = frontOf(partsAt(half, y), half.S, R, port.kind === 'drawn'), free = freeAt(port, y); return free.web ? { perimeter: f.perimeter + free.perimeter, area: f.area - free.area } : f; }
 /** The same for parts that come from several ports, each after a web of its own. `sweep` is the perimeter with the weight w of each part: how fast the area grows. */
 /** `many`: a drawn port has a hundred parts and more, and each one shows only between two angles. Then only parts that share an angle are held against each other, which gives the same front in half the time. */
-export function frontOf(parts: Part[], S: number, R: number, many = false): { perimeter: number; area: number; sweep: number } {
+export function frontOf(parts: Part[], S: number, R: number, many = false, seen?: Piece[]): { perimeter: number; area: number; sweep: number } {
   const all: Part[] = [...parts, { arc: true, x: 0, y: 0, r: R }], span = many ? all.map((q): [number, number] => { if (q.a1 !== undefined) return [q.a0! - 1e-9, q.a1 + 1e-9]; const c = q as Extract<Part, { arc: true }>, l = Math.hypot(c.x, c.y), a = Math.atan2(c.y, c.x), w = c.r < l ? Math.asin(c.r / l) + 1e-9 : 7; return [a - w, a + w]; }) : [];
   // between two of these angles, the same part is the outermost one all the way
   const cuts = [0, S], cut = (a: number) => { if (a > 0 && a < S) cuts.push(a); };
@@ -311,6 +321,7 @@ export function frontOf(parts: Part[], S: number, R: number, many = false): { pe
     if (!q) continue;
     if (top >= R) { area += (R * R * (b - a)) / 2; continue; } // the flame is at the case here
     const [p1, p2] = [a, b].map((t) => { const c = Math.cos(t), s = Math.sin(t), r = along(q, c, s); return [r * c, r * s]; });
+    if (seen) seen.push({ from: p1, to: p2, grows: q.w === 1, ...(q.arc ? { arc: true, x: q.x, y: q.y, r: q.r } : { arc: false, x: 0, y: 0, r: 0 }) });
     area += (p1[0] * p2[1] - p1[1] * p2[0]) / 2;
     if (q.arc) {
       const [ux, uy, vx, vy] = [p1[0] - q.x, p1[1] - q.y, p2[0] - q.x, p2[1] - q.y], turn = Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy));

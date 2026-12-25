@@ -246,6 +246,8 @@ function pushed(port: Port, key: string, x: number, d: MotorDesign): Port {
   if (port.kind === 'sticks' && key === 'stickBore') port.stickD = Math.max(port.stickD, Math.ceil(2 * (x + 6 * (d.caseOd / 200)) - 1e-9) / 2);
   return port;
 }
+/** The radii between which the corners of a drawn port stay, mm: room for a core at the axis, and propellant left at the case. */
+export const cornerRange = (d: MotorDesign): [number, number] => [10 * (d.caseOd / 200), topOf(d) / 2];
 /** A drawn port with other corners: [share, radius in mm] each. They come out in order, inside the charge, and seen from the axis. */
 export const setCorners = (d: MotorDesign, pts: [number, number][], curve = d.port.kind === 'drawn' && !!d.port.curve): MotorDesign => (d.port.kind === 'drawn' ? tidy({ ...d, port: { ...d.port, pts: pts.map(([u, r]): [number, number] => [u, r1(r, 0.1)]), curve } }) : d);
 
