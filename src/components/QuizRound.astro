@@ -82,6 +82,8 @@ const json = JSON.stringify(data).replace(/(\d) (?=(?:K|°C|kg|g|t|mm|µm|m|km|M
   .qz-o.many .qz-k { border-radius: 3px; }
   .qz-o[aria-checked='true'] { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 10%, transparent); }
   .qz-o[aria-checked='true'] .qz-k { color: var(--rd-panel); background: var(--pc); border-color: var(--pc); }
+  .qz-o[data-s='ok'][aria-checked='true'] .qz-k { background: var(--rd-ok); border-color: var(--rd-ok); }
+  .qz-o[data-s='no'][aria-checked='true'] .qz-k { background: var(--rd-warn); border-color: var(--rd-warn); }
   .quiz button:disabled { cursor: default; color: var(--rd-ink); }
   [data-done] .qz-o:not([data-s]) { color: var(--rd-muted); border-color: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rd-line) 55%, transparent); }
   .qz-o[data-s='ok'] { border-color: var(--rd-ok); background: color-mix(in srgb, var(--rd-ok) 10%, transparent); }

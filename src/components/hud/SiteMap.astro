@@ -4,6 +4,7 @@
 import { getCollection } from 'astro:content';
 import Ico from './Ico.astro';
 import { PHASES, route, hrefOf, word } from '../../data/zones.mjs';
+import { hasQuiz, quizAt } from '../../lib/quiz/index';
 
 const base = import.meta.env.BASE_URL;
 const items = route();
@@ -34,6 +35,7 @@ const descs = new Map(docs.map((d) => [d.id === 'index' ? '' : d.id, d.data.desc
             </li>
           ))}
         </ol>
+        {hasQuiz(p.k) && <p class="smap-q"><a href={`${base.replace(/\/?$/, '/')}${quizAt(p.k)}`}>Quiz: {word(p.n)}</a></p>}
       </section>
     );
   })}
@@ -56,6 +58,7 @@ const descs = new Map(docs.map((d) => [d.id === 'index' ? '' : d.id, d.data.desc
     font-weight: 500; color: var(--sl-color-white);
   }
   .smap li a :global(.ico) { color: var(--pc); }
+  .smap-q { margin: 0.7rem 0 0 !important; font-size: var(--sl-text-sm); }
   .smap li a:hover .t { text-decoration: underline; }
   .smap .key {
     font-size: 0.72rem; color: var(--sl-color-gray-3); border: 1px solid var(--hud-edge-strong); border-radius: 3px; padding: 0 0.35rem;
