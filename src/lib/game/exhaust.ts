@@ -88,11 +88,11 @@ const STEP = 1.28, row = (k: number) => STEP ** k;
 /** `nozzle` is the distance from throat to exit, as drawn, and the length of the curve after the throat, mm. Several nozzles have one flow: that of a nozzle as large as all, which is √N times as long as one of them. A solved case holds for one outside pressure, so its key has it. The solver needs some air: 1 kPa is the least. */
 export interface FlowJob { key: string; p: number; c: FlowCase; tc: number; rgas: number }
 export function jobsFor(d: MotorDesign, peak: number, start: number, nozzle: { x: number; blend: number }, outside = P_AMB): FlowJob[] {
-  const P = propOf(d), rgas = gasConstant(P), air = Math.max(1e-3, outside), key = [d.throatD, d.exitD, d.contour ? `c${d.contour}` : d.coneDeg, P.gamma, P.cStar, P.tFlame, air].join('/'), long = nozzle.x * Math.sqrt(nozzlesOf(d));
+  const P = propOf(d), rgas = gasConstant(P), air = Math.max(1e-3, outside), key = [d.throatD, d.exitD, d.profile ? JSON.stringify(d.profile) : d.contour ? `c${d.contour}` : d.coneDeg, P.gamma, P.cStar, P.tFlame, air].join('/'), long = nozzle.x * Math.sqrt(nozzlesOf(d));
   const low = (0.42 * peak) / (jetOf(d, peak, d.throatD, air).exitRatio || 1), a = Math.log(Math.max(low, 0.12 * peak)) / Math.log(STEP), b = Math.log(peak) / Math.log(STEP), ks: number[] = [];
   for (let k = Math.ceil(a - 0.2); k <= Math.ceil(b - 0.25); k++) ks.push(k); if (!ks.length) return []; // the flow would leave the wall at every pressure
   const s = Math.log(Math.max(start, row(ks[0]))) / Math.log(STEP); ks.sort((i, j) => Math.abs(i - s) - Math.abs(j - s));
-  return ks.map((k) => { const p = row(k), pa = air / p; return { key, p, tc: P.tFlame, rgas, c: { gamma: P.gamma, rt: d.throatD / 2, re: d.exitD / 2, x: long, coneDeg: d.coneDeg, ...(d.contour ? { bell: d.contour } : {}), blend: nozzle.blend, pa, rhoA: (pa * rgas * P.tFlame) / (R_AIR * airTemp(air)) } }; });
+  return ks.map((k) => { const p = row(k), pa = air / p; return { key, p, tc: P.tFlame, rgas, c: { gamma: P.gamma, rt: d.throatD / 2, re: d.exitD / 2, x: long, coneDeg: d.coneDeg, ...(d.profile ? { hand: d.profile } : d.contour ? { bell: d.contour } : {}), blend: nozzle.blend, pa, rhoA: (pa * rgas * P.tFlame) / (R_AIR * airTemp(air)) } }; });
 }
 
 // ---- the results, packed ----
