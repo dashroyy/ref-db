@@ -21,10 +21,10 @@ export async function startSearch(el: HTMLElement) {
   let data: Lookup = { entries: [], materials: [], tables: [] };
   let pagefind: Promise<Pagefind | null> | undefined, rows: Promise<void> | undefined;
   const loadText = () => (pagefind ??= (import(/* @vite-ignore */ `${base}pagefind/pagefind.js`) as Promise<Pagefind>).then(async (p) => { await p.options({ ...pagefindUserConfig, baseUrl: base, excerptLength: 22 }); await p.init(); return p; }).catch(() => null));
-  // the rows of the reference tables: only a query with a number needs them
-  const loadRows = () => (rows ??= Promise.all(data.tables.map(async (t) => { t.list = await json<typeof t.list>(t.file); })).then(() => { if (/\d/.test(input.value)) direct(); }).catch(() => { rows = undefined; }));
+  // the rows of the reference tables: only a query with a number needs them. Before the list of the tables is there, there is nothing to load
+  const loadRows = () => data.tables.length && (rows ??= Promise.all(data.tables.map(async (t) => { t.list = await json<typeof t.list>(t.file); })).then(() => { if (/\d/.test(input.value)) direct(); }).catch(() => { rows = undefined; }));
 
-  let at = 0, turn = 0, wait = 0, found: Answer[] = [], text = '', more = 8;
+  let at = 0, turn = 0, wait = 0, found: Answer[] = [], text = '', more = 8, busy = true; // until the first words are found
   const options = () => [...list.querySelectorAll<HTMLElement>('[role=option]')];
   const mark = (i: number, move = true) => {
     const all = options(); at = Math.max(0, Math.min(all.length - 1, i));
@@ -35,7 +35,7 @@ export async function startSearch(el: HTMLElement) {
     `<${a.href ? `a href="${esc(a.href)}"` : `div data-copy="${esc(a.copy ?? '')}"`} class="f-r" role="option" id="find-${n}" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="${base}topic-icons.svg#${a.ico}"></use></svg><span class="t">${a.t}</span>${a.v ? `<span class="v">${esc(a.v)}</span>` : a.k ? `<span class="k">${a.k}</span>` : ''}${a.s ? `<span class="s">${a.s}</span>` : ''}</${a.href ? 'a' : 'div'}>`;
   const draw = (keep: boolean) => {
     const q = input.value.trim();
-    list.innerHTML = (found.length ? `<div role="group" aria-label="Answers">${found.map((a, i) => option(`a${i}`, { ico: ICON[a.k], href: a.u ? base + a.u : undefined, copy: a.v, t: esc(a.t).replace(/_(\w+)/, '<sub>$1</sub>') + (a.n ? `<span class="n">${esc(a.n)}</span>` : ''), v: a.v, k: KIND[a.k], s: a.k === 'unit' ? `${esc(a.s)}${a.s ? '. ' : ''}Enter copies the value.` : esc(a.s) })).join('')}</div>` : '') + text;
+    list.innerHTML = (found.length ? `<div role="group" aria-label="Answers">${found.map((a, i) => option(`a${i}`, { ico: ICON[a.k], href: a.u ? base + a.u : undefined, copy: a.v, t: esc(a.t).replace(/_(\w+)/, '<sub>$1</sub>') + (a.n ? `<span class="n">${esc(a.n)}</span>` : ''), v: a.v, k: KIND[a.k], s: a.k === 'unit' ? `${esc(a.s)}${a.s ? '. ' : ''}Enter copies the value.` : esc(a.s) })).join('')}</div>` : '') + (text || (busy && !found.length ? '<p class="f-none">Loading the search …</p>' : ''));
     list.hidden = !q; start.hidden = !!q; input.setAttribute('aria-expanded', String(!!q && options().length > 0));
     mark(keep ? at : 0, !keep);
   };
@@ -43,7 +43,7 @@ export async function startSearch(el: HTMLElement) {
 
   async function words() {
     const mine = ++turn, q = input.value.trim(); if (!q) { text = ''; return; }
-    const p = await loadText(), res = p && (await p.search(q)); if (mine !== turn) return;
+    const p = await loadText(), res = p && (await p.search(q)); if (mine !== turn) return; busy = false;
     const hits = res ? await Promise.all(res.results.slice(0, more).map((r) => r.data())) : []; if (mine !== turn) return;
     const best = (h: Hit) => h.sub_results.map((s) => ({ s, n: (s.weighted_locations ?? []).reduce((a, l) => a + l.balanced_score, 0) })).sort((a, b) => b.n - a.n)[0]?.s;
     text = hits.length ? `<div role="group" aria-label="In the text"><p class="f-h" aria-hidden="true">In the text <span class="n">${res!.results.length} ${res!.results.length === 1 ? 'page' : 'pages'}</span></p>${hits.map((h, i) => { const s = best(h), title = h.meta.title ?? ''; return option(`t${i}`, { ico: 'file-text', href: s?.url ?? h.url, t: esc(title) + (s && s.title !== title && s.url.includes('#') ? ` <span class="k">${esc(s.title)}</span>` : ''), s: s?.excerpt ?? h.excerpt }); }).join('')}${res!.results.length > more ? `<div class="f-r" role="option" id="find-more" data-more aria-selected="false" tabindex="-1"><span></span><span class="t">Show more pages</span></div>` : ''}</div>`
@@ -83,5 +83,5 @@ export async function startSearch(el: HTMLElement) {
   start.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-q]'); if (b) { input.value = b.dataset.q!; input.focus(); input.dispatchEvent(new Event('input')); } });
 
   loadText();
-  data = await json<Lookup>('lookup.json');
+  data = await json<Lookup>('lookup.json'); // then Search.astro asks again, for what was typed meanwhile
 }
