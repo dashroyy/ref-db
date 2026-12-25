@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shapeQ, nrF, surfaceK, folias, throughFailStress, throughCritical, irwinCritical, growToBreakthrough, minToughnessForLeak } from '../src/lib/lbb.ts';
+import { readFileSync } from 'node:fs';
 import { parisClassFor, PARIS_CLASSES } from '../src/lib/proof.ts';
+import { leastShown } from '../src/lib/factors.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -63,6 +65,16 @@ test('least toughness for leak before break: the change from break to leak', () 
   close(growToBreakthrough({ ...d6ac, kic: k }).cCrit / growToBreakthrough({ ...d6ac, kic: k }).c, 1, 0.005);
   assert.ok(Number.isNaN(minToughnessForLeak({ ...d6ac, a0: 2 }))); // flaw deeper than the wall
   assert.equal(minToughnessForLeak({ ...d6ac, flow: d6ac.sigma * 0.9 }), Infinity); // above the flow stress
+});
+
+test('the least toughness on the drawing is rounded up, so that a wall with it does leak first', () => {
+  const at = { ...d6ac, sigma: 10.2 * 150.6885 / 1.377 }; // MEOP 10.2 MPa: 83.47 MPa√m, which was shown as 83
+  const k = minToughnessForLeak(at);
+  close(k, 83.47, 0.05);
+  assert.equal(leastShown(k, 0), 84);
+  assert.equal(growToBreakthrough({ ...at, kic: 84 }).outcome, 'leak');
+  assert.notEqual(growToBreakthrough({ ...at, kic: 83 }).outcome, 'leak');
+  assert.match(readFileSync(new URL('../src/components/LbbCalc.astro', import.meta.url), 'utf8'), /leastShown\(kMin, 0\)/);
 });
 
 test('the crack path does not depend on the stress range; only the cycles do', () => {
