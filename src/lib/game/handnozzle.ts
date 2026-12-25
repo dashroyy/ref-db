@@ -3,11 +3,11 @@
 // contract, so the board holds only what a link can hold. The flow beside it is that of nozzleflow.ts, the same as in the firing.
 import { rangeOf, setField, tidy, FIELDS, LATER } from './contract.ts';
 import { billOf } from './cost.ts';
-import { cone15, soundProfile, wallOf, NEAR, OPENS, POINTS_LEAST, POINTS_MOST, SPAN, STEEP, type Profile, type Wall } from './profile.ts';
+import { cone15, soundProfile, steepOf, wallOf, NEAR, OPENS, POINTS_LEAST, POINTS_MOST, SPAN, STEEP, type Profile, type Wall } from './profile.ts';
 import { massOf } from './mass.ts';
 import { P_AMB, exitLoss, nozzleLoss, nozzlesOf, propOf, type MotorDesign } from './motor.ts';
 import { machFromArea, pressureRatio, separatedThrust } from '../nozzle.ts';
-import { NO_ANSWER, climbOf, flowOf, leavesAt, wallPressure, type NozzleFlow } from './nozzleflow.ts';
+import { MOST_CLIMB, NO_ANSWER, climbOf, flowOf, leavesAt, wallPressure, type NozzleFlow } from './nozzleflow.ts';
 import { bellOf, drawnShare, oneOf } from './nozzlepath.ts';
 import { overall } from './outline.ts';
 import { stepsOf } from './plan.ts';
@@ -93,13 +93,12 @@ export function bentWords(a: MotorDesign, b: MotorDesign): string[] {
 export const wallWords = (d: MotorDesign) => { const p = wallNow(d), { rt } = sizesNow(d), mm = (v: number) => v.toFixed(1); return `${nozzlesOf(d) > 1 ? 'Each nozzle' : 'Nozzle'}: the way in comes at ${p.deg}° and is rounded with R\u00a0${mm(p.in * rt)} in front of the throat. Behind it the wall has R\u00a0${mm(p.out * rt)}, and then ${p.curve ? 'a smooth line' : 'straight pieces'} through these points, in mm from the throat and from the axis:`; };
 
 // ---- what the calculation does not answer for ----
-/** GAME: a wall on which the pressure climbs again by this much is refused, and from the smaller number on the board warns. A real flow leaves the wall somewhere between. */
-export const CLIMB = { warn: 1.15, most: 2 };
+/** GAME: from this climb of the pressure on the board warns, and it refuses a wall with the larger one. A real flow leaves the wall somewhere between. */
+export const CLIMB = { warn: 1.15, most: MOST_CLIMB };
 const deg1 = (v: number) => `${v.toFixed(0)}°`;
 /** Why the shape alone cannot be calculated, or null. `at`: the piece of the wall behind that point, 0 at the throat. */
 export function shapeFault(d: MotorDesign): { say: string; at: number } | null {
-  const w = wallIn(d), P = wallNow(d).pts, first = Math.atan(w.slopes[0][1]) / RAD; if (w.knots.length < P.length + 2) return { say: 'Point 1 lies in the round behind the throat. Move it towards the exit, or make that radius smaller.', at: 0 };
-  let steep = 0, at = 0; w.knots.slice(0, -1).forEach(([x], i) => { const l = w.knots[i + 1][0] - x; for (let j = 0; j <= 12; j++) { const a = Math.atan(w.slope(x + 1e-6 * l + (l * j * 0.999999) / 12)) / RAD; if (a > steep) { steep = a; at = i; } } });
+  const w = wallIn(d), P = wallNow(d).pts, { steep, at, first } = steepOf(w); if (w.knots.length < P.length + 2) return { say: 'Point 1 lies in the round behind the throat. Move it towards the exit, or make that radius smaller.', at: 0 };
   if (steep > STEEP + 0.05) return { say: `The wall opens at ${deg1(Math.max(steep, STEEP + 1))} ${at ? `behind point ${at}` : 'behind the throat'}. Above ${STEEP}° the gas would leave such a wall, and the calculation takes it to stay on.`, at };
   return first < OPENS ? { say: `Behind the throat the wall opens by only ${first.toFixed(1)}°. The calculation starts where it has opened by ${OPENS}°, so give it more room there: point 1 further out, or nearer.`, at: 0 } : null;
 }

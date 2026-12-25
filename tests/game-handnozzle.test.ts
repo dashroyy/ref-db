@@ -133,6 +133,11 @@ test('the numbers that follow the hand are those of the full firing', () => {
   const good = beginAs(SANDBOX, 'long'), short = beginAs(SANDBOX, 'short'), I = (d: MotorDesign) => fire(d, { tempC: 20, holds: true }, burnBackOf(d)).impulse; near(I(good) / I(short), nozzleLive(good, 6).cf / nozzleLive(short, 6).cf, 0.004);
 });
 
+test('what the board refuses brings nothing in the firing, and what it takes counts there as the board says, also near the edge', () => {
+  const r = lcg(3); let ok = 0, no = 0, loose = 0; for (let i = 0; i < 400; i++) { const b = beginAs(SANDBOX, ['cone', 'bell', 'short', 'long'][Math.floor(4 * r())]), p = wallNow(b), d = tidy({ ...b, exitD: SANDBOX.throatD * Math.sqrt(3 + 9 * r()), profile: { ...p, len: p.len * (0.8 + 0.4 * r()), pts: p.pts.map(([u, w]): [number, number] => [u + 0.08 * (r() - 0.5), w + 0.22 * (r() - 0.5)]) } }), counts = exitLoss(d, (d.exitD / d.throatD) ** 2); if (refusal(d)) { no++; if (counts > NO_ANSWER + 1e-9) loose++; } else { ok++; near(counts, flowIn(d).lambda, 0.0015, JSON.stringify(d.profile)); } }
+  assert.ok(ok > 150 && no > 60, `${ok} taken, ${no} refused`); assert.ok(loose <= 0.03 * no, `${loose} of ${no} refused ones count as if they were not`);
+});
+
 test('the step that the board offers is a small one, keeps the length and the exit, and does what it says', () => {
   const d = drawnOn(setField(SANDBOX, 'coneDeg', 20, true)), s = betterStep(d)!; assert.ok(s); assert.match(s.words, /^point \d (in|out) to [\d.]+ mm$/); near(1 - flowIn(d).lambda, s.from, 1e-9); near(1 - flowIn(s.d).lambda, s.to, 1e-9); assert.ok(s.to < s.from - 3e-4); assert.equal(s.d.exitD, d.exitD); assert.equal(wallNow(s.d).len, wallNow(d).len); let q = d; for (let i = 0; i < 12; i++) q = betterStep(q)?.d ?? q; assert.ok(1 - flowIn(q).lambda < 0.021, 'step by step it comes to a contour'); assert.equal(refusal(q), null);
 });

@@ -39,6 +39,8 @@ import { makeCross } from './cross.ts';
 import { gridsOf, moveCorner, radiiOf, snapCorner } from '../lib/game/handport.ts';
 import { makeSketcher } from './sketcher.ts';
 import { makeNozzleBoard } from './nozzleboard.ts';
+import { refusal } from '../lib/game/handnozzle.ts';
+import { NO_ANSWER } from '../lib/game/nozzleflow.ts';
 import { icon, label } from './icons.ts';
 import { h, held, morph, off } from './dom.ts';
 import { cue, feel } from './sound/cue.ts';
@@ -292,12 +294,12 @@ export function makePanel(hooks: PanelHooks) {
     const row = (f: SizeRow, sub = false) => (f.shut ? fixed(f) : slider(f, sub)), of = (...keys: string[]) => keys.flatMap((k) => (['motor', 'charge', 'throat', 'cone', 'closure'] as const).flatMap((p) => sizesOf(p, design, sandbox).filter((f) => f.key === k))).map((f) => row(f));
     /** The choices of the part, the sizes of each right under it, then the other sizes, and the rare ones folded away. */
     const grid = (p: Item) => {
-      const sizes = sizesOf(p, design, sandbox), used = new Set<SizeRow>(), out: Node[] = []; for (const c of choicesOf(p, design)) { out.push(choice(c)); for (const f of sizes) if (!f.rare && optionOf(c, design).sizes?.includes(f.key) && !used.has(f)) { used.add(f); out.push(row(f, true)); } if (c.key === 'contour') out.push(bend()); }
+      const sizes = sizesOf(p, design, sandbox), used = new Set<SizeRow>(), out: Node[] = []; for (const c of choicesOf(p, design)) { out.push(choice(c)); for (const f of sizes) if (!f.rare && optionOf(c, design).sizes?.includes(f.key) && !used.has(f)) { used.add(f); out.push(row(f, true)); } if (c.key === 'contour') out.push(...bend()); }
       const rare = sizes.filter((f) => f.rare), other = rare.filter((f) => Math.abs(getField(design, f.key) - getField(began, f.key)) > 1e-6).length; out.push(...sizes.filter((f) => !f.rare && !used.has(f)).map((f) => row(f)));
       if (rare.length) out.push(h('details', { className: 'sec more', 'data-k': 'more', open: more, ontoggle: (e: Event) => { more = (e.currentTarget as HTMLDetailsElement).open; } }, h('summary', {}, `More sizes `, h('small', {}, `${rare.length}${other ? `, ${other} changed` : ''}`)), ...rare.map((f) => row(f)))); return out;
     };
     /** The board on which the nozzle is drawn, whatever its shape is now. */
-    const bend = () => wide(design.profile ? 'Change the drawing' : 'Draw the nozzle', () => bender.open(), 'bend');
+    const bend = () => { const no = design.profile ? refusal(design, true) : null; return [wide(design.profile ? 'Change the drawing' : 'Draw the nozzle', () => bender.open(), 'bend'), ...(no ? [h('p', { className: 'hint warn', 'data-k': 'bent' }, `${no} Until then ${Math.round(100 * (1 - NO_ANSWER))}% of the push counts as lost to the sides (a game value).`)] : [])]; };
     const wide = (text: string, go: () => void, key = text.slice(0, 12)) => h('button', { type: 'button', className: 'wide', textContent: text, 'data-k': key, onclick: go });
     // the look changes nothing that was checked
     const restyle = (d: MotorDesign) => { if (sameDesign(d, design)) return; if (checked?.d === design) checked = { ...checked, d }; if (usual?.d === design) usual = { ...usual, d }; if (note?.d === design) note = { ...note, d }; set(d); };
@@ -333,7 +335,7 @@ export function makePanel(hooks: PanelHooks) {
       if (all) {
         out.push(...rows('motor', ['caseOd']), ...rows('charge', ['grainLength']), follow()); head('Charge', ...rows('propellant', ['propellant']), ...rows('charge', ['port', ...Object.keys(FIRST)])); head('Case', ...rows('case', ['caseMat', 'wall']), ...rows('insulation', ['insulation'])); head('Nozzle', ...rows('throat', ['throatD']), ...rows('cone', ['exitD']), ...rows('closure', ['nozzles']), wide('Size the nozzle for 8 MPa', () => set(sizeThroat(design, 8, bb ?? undefined))));
         const everywhere = (keys: Iterable<string>) => { const k = under(keys); return partsOf('motor').flatMap((p) => rows(p, k)); }; head(sandbox ? 'For this lesson' : 'For this contract', ...everywhere(needs)); head('Looked up', ...everywhere(asked));
-      } else if (part === 'bolts' && design.joint !== 'thread') out.push(...jointRows()); else if (part === 'grid' && design.mount) out.push(...mountRows()); else { out.push(...rows(part)); if (part === 'cone') out.push(bend()); }
+      } else if (part === 'bolts' && design.joint !== 'thread') out.push(...jointRows()); else if (part === 'grid' && design.mount) out.push(...mountRows()); else { out.push(...rows(part)); if (part === 'cone') out.push(...bend()); }
       const more = beyond(part, design, sandbox, new Set([...wants, ...used, ...(part === 'bolts' || part === 'grid' ? ['joint', 'mount'] : [])])), names = setWords(more, design, labelOf), own = new Set(more.set.sizes.map((f) => f.key));
       if (names.length) { const inside: Node[] = []; for (const c of more.set.choices) { inside.push(choice(c, labelOf(c))); for (const f of more.set.sizes) if (own.has(f.key) && optionOf(c, design).sizes?.includes(f.key)) { own.delete(f.key); inside.push(row(f, true)); } } inside.push(...more.set.sizes.filter((f) => own.has(f.key)).map((f) => row(f))); out.push(h('details', { className: 'sec more', 'data-k': 'also', open: also, ontoggle: (e: Event) => { also = (e.currentTarget as HTMLDetailsElement).open; } }, h('summary', {}, h('span', {}, 'Also set '), h('small', {}, names.join(', '))), ...inside)); }
       const c = more.choices.length, n = more.sizes.length, count = (k: number, a: string) => `${k} ${a}${k === 1 ? '' : 's'}`, what = [c && count(c, 'more choice'), n && count(n, 'more size')].filter(Boolean).join(' and '); if (!out.length) out.push(h('p', { className: 'hint' }, part === 'bolts' ? 'The aft closure is screwed in with a thread, so there are no bolts.' : part === 'plug' ? 'The plug is made of the same metal as the aft closure.' : 'Simple has nothing to change on this part.'));

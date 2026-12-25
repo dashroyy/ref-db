@@ -58,3 +58,7 @@ export function soundProfile(v: unknown): Profile | null {
   const pts: [number, number][] = []; P.forEach(([u, w], i) => { const [a, b] = i ? pts[i - 1] : [0, 0]; pts.push([r4(clamp(u, a + NEAR, 1 - (n - i) * NEAR)), r4(clamp(w, b, 1))]); }); const of = (key: keyof typeof SPAN, was: number) => { const [lo, hi] = SPAN[key]; return r4(clamp(num(o[key]) ? (o[key] as number) : was, lo, hi)); };
   const p: Profile = { deg: of('deg', 42), in: of('in', 2), out: of('out', 0.382), len: of('len', 1), pts, ...(o.curve === true ? { curve: true } : {}) }; return JSON.stringify(p) === JSON.stringify(v) ? (v as Profile) : p;
 }
+/** The steepest place of a wall behind the round of the throat, degrees, and the piece that it is on: 0 for the one at the throat. `first`: at how many degrees the first piece starts. */
+export function steepOf(w: Pick<Wall, 'knots' | 'slopes' | 'slope'>): { steep: number; at: number; first: number } {
+  const D = 180 / Math.PI; let steep = 0, at = 0; w.knots.slice(0, -1).forEach(([x], i) => { const l = w.knots[i + 1][0] - x; for (let j = 0; j <= 12; j++) { const a = Math.atan(w.slope(x + 1e-6 * l + (l * j * 0.999999) / 12)) * D; if (a > steep) { steep = a; at = i; } } }); return { steep, at, first: Math.atan(w.slopes[0][1]) * D };
+}

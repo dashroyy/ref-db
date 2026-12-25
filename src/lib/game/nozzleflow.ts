@@ -4,7 +4,7 @@
 // The march is conservative: mass and momentum are the same at every station, less what the wall takes.
 // Units: throat radius, chamber pressure, chamber density, and √(p/ρ) of the chamber. Left out: the slow layer at the wall, particles, and gas that leaves the wall.
 import { f0, f1, f2, f3, hllc, lim } from './cfd.ts';
-import { cone15, wallOf, wayIn, type Profile, type Wall } from './profile.ts';
+import { OPENS, STEEP, cone15, steepOf, wallOf, wayIn, type Profile, type Wall } from './profile.ts';
 import { machFromArea, thrustCoefficient } from '../nozzle.ts';
 
 /** A surface across the flow: nodes from the axis to the wall, and between them density, velocity along the axis and outwards, and pressure. */
@@ -116,13 +116,19 @@ export interface NozzleFlow { p: Profile; eps: number; g: number; wall: Wall; th
 export function flowOf(p: Profile, eps: number, g: number, rough = false, share = p.len): NozzleFlow {
   const re = Math.sqrt(eps), wall = wallOf(p, 1, re, share * cone15(1, re)), throat = throatFor(p, g, rough), m = march(throat, wall, g), s = shareOf(m.flux, eps, g); return { p, eps, g, wall, throat, m, cf: s.cf, lambda: m.ok && s.lambda > 0.5 && s.lambda < 1 ? s.lambda : NaN };
 }
-/** GAME: what a nozzle keeps of its push along the axis where a shock stands across the flow and the solver has no answer. The drawing board takes no such shape, but another exit can make one of it. */
+/** GAME: what a nozzle keeps of its push along the axis where the solver has no answer. The drawing board takes no such shape, but a link or another exit can make one of it. */
 export const NO_ANSWER = 0.85;
-const STEP = 1.2, GAS = 0.04, shares = new Map<string, number>(), names = new WeakMap<Profile, string>();
+/** GAME: how far the pressure may climb again on its way down the wall. A real flow leaves the wall before that. */
+export const MOST_CLIMB = 2;
+/** The share for the firing, by the same rules as on the board: NaN for a wall that is too steep or too flat at the throat, and for one on which the pressure climbs. */
+const shareFor = (f: NozzleFlow) => { const { steep, first } = steepOf(f.wall); return steep > STEEP + 0.05 || first < OPENS || f.wall.knots.length < f.p.pts.length + 2 || climbOf(f).most > MOST_CLIMB ? NaN : f.lambda; };
+const STEP = 1.2, FINER = 1.02, GAS = 0.04, shares = new Map<string, number>(), names = new WeakMap<Profile, string>();
 /** The share along the axis for the firing: solved at fixed area ratios, and a straight line between them, because the throat wears and the firing asks for it at every step. The gas is taken at the next of 1.12, 1.16, 1.20 and so on, which moves it by less than 0.0004. */
 export function lambdaOf(p: Profile, g: number, eps: number, share = p.len): number {
-  let name = names.get(p); if (!name) names.set(p, (name = [p.deg, p.in, p.out, p.curve ? 1 : 0, ...p.pts.flat()].join())); const G = +(Math.round(g / GAS) * GAS).toFixed(2), at = (k: number) => { const key = `${name}|${share}|${G}|${k}`; return shares.get(key) ?? keep(shares, key, (([v]) => (Number.isNaN(v) ? NO_ANSWER : v))([flowOf(p, STEP ** k, G, false, share).lambda]), 5000); };
-  const x = Math.log(Math.max(1.2, eps)) / Math.log(STEP), k = Math.floor(x), f = x - k, a = at(k); return f < 1e-9 ? a : a + f * (at(k + 1) - a);
+  let name = names.get(p); if (!name) names.set(p, (name = [p.deg, p.in, p.out, p.curve ? 1 : 0, ...p.pts.flat()].join())); const G = +(Math.round(g / GAS) * GAS).toFixed(2), at = (r: number) => { const key = `${name}|${share}|${G}|${r.toFixed(4)}`; return shares.get(key) ?? keep(shares, key, shareFor(flowOf(p, r, G, false, share)), 5000); };
+  const both = (step: number) => { const x = Math.log(Math.max(1.2, eps)) / Math.log(step), k = Math.floor(x), f = x - k; return [at(step ** k), at(step ** (k + 1)), f]; }, [a, b, f] = both(STEP); if (!Number.isNaN(a) && !Number.isNaN(b)) return a + f * (b - a);
+  // near the edge of what it can answer the steps are finer, and the side that has an answer counts
+  const [c, e, h] = both(FINER); return Number.isNaN(c) ? (Number.isNaN(e) ? NO_ANSWER : e) : Number.isNaN(e) ? c : c + h * (e - c);
 }
 
 // ---- where the gas lets go of the wall ----
