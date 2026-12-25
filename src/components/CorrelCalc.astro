@@ -206,6 +206,8 @@ Root joint stiffness, 0.35, 50`;
     function runUncert(rows: Row[], notes: [string, string][]) {
       const u = uncertInputs();
       if (!Number.isFinite(u.e1) || !Number.isFinite(u.e2)) { notes.push(['bad', 'Enter the two principal strains at the gauge site.']); return null; }
+      const none = ([['u_ang', 'gauge angle'], ['u_gf', 'gauge factor tolerance'], ['u_kt', 'transverse sensitivity'], ['u_mis', 'misalignment'], ['u_pos', 'position error'], ['u_grad', 'strain gradient'], ['u_ins', 'instrumentation']] as const).filter(([k]) => !Number.isFinite(num(k))).map(([, t]) => t);
+      if (none.length) notes.push(['warn', `Taken as zero: ${none.join(', ')}. Enter a value, or 0 if it is zero.`]);
       const r = gaugeUncertainty(u);
       const names: Record<string, string> = { gaugeFactor: 'Gauge factor', transverse: 'Transverse sensitivity', misalignment: 'Misalignment', position: 'Position × gradient', instrument: 'Instrumentation' };
       rows.push({ dt: 'Reading', dd: `${f(r.reading, 0)} µε <small>± ${f(r.total, 0)} µε, ${pc(r.fraction).replace('+', '')}: root sum of squares</small>`, primary: true });

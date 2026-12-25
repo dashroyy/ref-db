@@ -11,6 +11,7 @@ test('a blank field that makes the result too good has a message', () => {
   assert.match(src('MarginCalc'), /Not in the report: row/);
   assert.match(src('FiringCalc'), /No uncertainty for: /);
   assert.match(src('FiringCalc'), /No value: \$\{blank\.join/);
+  assert.match(src('CorrelCalc'), /Taken as zero: /);
   assert.match(src('MassBudgetCalc'), /Counted as 0 kg: /);
   assert.match(src('BurnbackSim'), /\['n', 'pressure exponent'\]/);
   assert.match(src('NozzleCalc'), /const num = val;/);
