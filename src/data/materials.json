@@ -6569,7 +6569,7 @@
       "corrosion": 5,
       "machinability": 3,
       "pricePerKg": 120,
-      "spec": "ASTM R60804, reactor grade with low hafnium. Fuel cladding and reactor structure. Strip is strongly directional, so state the test direction.",
+      "spec": "UNS R60804, reactor grade with low hafnium. Fuel cladding and reactor structure. Strip is strongly directional, so state the test direction.",
       "E": 99.3,
       "k": 21.5,
       "cte": 6,
@@ -6924,7 +6924,7 @@
       "corrosion": 4,
       "machinability": 1,
       "pricePerKg": 50,
-      "spec": "AMS 5660/5661, BS HR 55. Discs, shafts, rings and hot bolts to about 600 °C. Mostly found on legacy engines.",
+      "spec": "AMS 5660/5661, BS HR 53. Discs, shafts, rings and hot bolts to about 600 °C. Mostly found on legacy engines.",
       "E": 201,
       "cte": 13.5,
       "cp": 431

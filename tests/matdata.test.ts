@@ -53,3 +53,49 @@ test('the chart of strength at temperature says what its source leaves open and 
   // and the page uses it
   assert.match(readFileSync(new URL('../src/components/DatasheetCalc.astro', import.meta.url), 'utf8'), /data-hotcap\]'\)!\.textContent = hotCaption\(/);
 });
+
+// ---------------------------------------------------------------------------------------------- designation numbers
+const RX = { enNo: /\b[123]\.\d{4}\b/g, uns: /\b[A-HJ-NP-Z]\d{5}\b/g };
+const nums = (s: string, f: 'enNo' | 'uns') => (/nearest/.test(s) ? [] : [...new Set(s.match(RX[f]) ?? [])]);
+/** Names for one alloy (or for a fastener class and its steel) that a program cannot see from the text. */
+const SAME = [['4140', 'ASTM A193 B7'], ['Brass CZ114', 'Manganese bronze C67500'], ['36NiCrMo16', '35NCD16'], ['304', 'A2-70'], ['316', 'A4-80'], ['Aluminium bronze AB2', 'Nickel aluminium bronze C95800']];
+
+test('one designation number belongs to one alloy', () => {
+  const by = new Map<string, string[]>();
+  for (const r of xref.rows) for (const f of ['enNo', 'uns'] as const) for (const n of nums(r[f], f)) by.set(n, [...(by.get(n) ?? []), r.name]);
+  const base = (n: string) => n.replace(/^(Aluminium|Stainless|Titanium|Magnesium|Copper) /, '').split(/[ ,(]/)[0].replace(/-(T|H|O|F)\d*$/, '');
+  for (const [n, names] of by) for (const a of names) for (const b of names) {
+    if (a === b || base(a) === base(b) || base(a).startsWith(`${base(b)}-`) || base(b).startsWith(`${base(a)}-`) || a.split(' (')[0].startsWith(b.split(' (')[0]) || b.split(' (')[0].startsWith(a.split(' (')[0])) continue;
+    if (/^(Inconel|Cu-15Ni)/.test(a) && a.split(/[ (]/)[1] === b.split(/[ (]/)[1]) continue;
+    assert.ok(SAME.some(([p, q]) => (a.includes(p) && b.includes(q)) || (a.includes(q) && b.includes(p))), `${n}: ${a} and ${b}`);
+  }
+});
+
+test('a specification sheet gives the numbers of the equivalence table', () => {
+  const sheets = [...specs.specs, ...Object.values(ti).flat()] as { name: string; family: string; base?: string }[];
+  let n = 0;
+  for (const s of sheets) for (const f of ['enNo', 'uns'] as const) {
+    const here = nums(s.base ?? '', f), there = xref.rows.filter((r) => sameAlloy(s, r) || sameAlloy(r, s)).flatMap((r) => nums(r[f], f));
+    if (!here.length || !there.length) continue;
+    n++;
+    assert.ok(here.some((x) => there.includes(x)), `${s.name}: ${here} on the sheet, ${there} in the table`);
+  }
+  assert.ok(n > 35, `${n} compared`);
+});
+
+test('numbers that were once given to the wrong alloy', () => {
+  assert.equal(row('Aluminium A356 / LM25').uns, 'A13560'); // A03560 is 356.0
+  assert.equal(row('Magnesium ZK61A-T5').uns, 'M16610');
+  assert.match(row('Ti-6Al-4V ELI (Grade 23)').uns, /R56407 \(Grade 23\)/);
+  assert.equal(row('15CDV6').uns, '—'); // K11562 is 1Cr-0.5Mo steel (ASTM A335 P12)
+  assert.equal(row('Structural steel S355').uns, '—');
+  assert.equal(row('Maraging 18Ni-300').en, 'X2NiCoMo18-9-5'); // X3NiCoMoTi18-9-5 is tool steel 1.2709
+  assert.match(row('Nimonic 901 / Incoloy 901').legacyBs, /HR 53/);
+  assert.match(row('Aluminium 2014A').uns, /nearest/);
+  const s = specs.specs.find((x) => x.name.includes('7010'))!;
+  assert.match(s.base, /3\.4394/); // 3.4144 is 7050
+  assert.ok(!JSON.stringify(specs).includes('K11562'));
+  // NASA, "Aluminum 2195 T8 Gore Development" (NTRS 20160008018): 2219 is the baseline of the SLS core stage
+  assert.ok(!/2195[^"]*SLS core barrel/.test(JSON.stringify(domains)));
+  assert.match(MATERIALS.find((m) => m.name.startsWith('Zircaloy-4'))!.spec ?? '', /UNS R60804/);
+});
