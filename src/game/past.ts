@@ -10,7 +10,8 @@ import { h, idle } from './dom.ts';
 
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], NAMES = DAYS.map((d) => d.slice(0, 3)), pts = (v: number) => v.toFixed(1);
 /** A motor of another company, with what is said of it. `mark` is its logo, still to be read. */
-export interface Guest { d: MotorDesign; tag: string; name: string; mark: unknown; code: string; level: number; day: string; points: number; place: number }
+export interface Guest { d: MotorDesign; tag: string; name: string; mark: unknown; code: string; level: number; day: string; points: number; place: number;
+  /** The other motor of a duel (duel.ts), which comes from a link and from no week: the way back to its report. */ duel?: () => void }
 /** `ask`: one question to the service; it throws a refusal in words. `changed`: something here is new, and the page has to be painted. */
 export interface PastHooks { ask<T>(what: string): Promise<T>; mark(v: unknown, size: number): Node; own(): string; watch(g: Guest): void; bench(g: Guest): void; changed(): void }
 
@@ -60,4 +61,4 @@ export function makePast(hooks: PastHooks) {
   };
 }
 /** What is said of a motor that stands at the range as a guest. */
-export const sayGuest = (g: Guest) => `Contract ${g.code}, level ${g.level}, of ${sayDay(g.day)}: ${pts(g.points)} points.`;
+export const sayGuest = (g: Guest) => (g.duel ? `Contract ${g.code}, in the duel: ${pts(g.points)} points.` : `Contract ${g.code}, level ${g.level}, of ${sayDay(g.day)}: ${pts(g.points)} points.`);

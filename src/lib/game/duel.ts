@@ -125,8 +125,8 @@ export const sayPaper = (q: Judged) => oneIn(q.lines.find((l) => l.key === 'reli
 
 export const DUELS_KEY = 'refdb-motor-duels', MOST_DUELS = 40;
 /** `role`: is the player `a`, who asked, or `b`, who answers? 'r' only reads: an answer came to a browser that knows nothing of the challenge. `me`, `them`: the two sides. `them` is null for a challenge that is still out; its answers stand in entries of their own, with the same `id`.
- * `open`: both motors may be seen, and from then on that of the player is fixed. `owe`: the other side has not got the player's motor yet. `points`: the player's and the other's, once they have been worked out. */
-export interface Duel { id: string; j: string; code: string; v: number; role: Side | 'r'; me: Party; them: Party | null; open: boolean; owe: boolean; when: string; points?: [number, number] }
+ * `open`: both motors may be seen, and from then on that of the player is fixed. `owe`: the other side has not got the player's motor yet. `points`: the player's and the other's, once they have been worked out. `title`: of the contract, '' until it has been drawn up. */
+export interface Duel { id: string; j: string; code: string; title: string; v: number; role: Side | 'r'; me: Party; them: Party | null; open: boolean; owe: boolean; when: string; points?: [number, number] }
 const isWhen = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v)), mine = (p: Party) => ({ n: p.name, m: p.mark, ...(p.d ? { d: p.d } : {}) });
 /** The list as text. */
 export const duelsText = (all: readonly Duel[]) => JSON.stringify(all.map(({ me, them, ...q }) => ({ ...q, me: mine(me), them: them && mine(them) })));
@@ -135,18 +135,18 @@ export function readDuels(text: string | null): Duel[] {
   let all: unknown; try { all = JSON.parse(text ?? '[]'); } catch { return []; } if (!Array.isArray(all)) return [];
   return all.slice(0, 200).flatMap((v: unknown): Duel[] => {
     const q = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, code = tidyCode(q.code), me = readParty(q.me), them = q.them === null ? null : readParty(q.them), p = q.points; if (!code || !ID.test(String(q.id)) || (q.j !== '' && !ID.test(String(q.j))) || !['a', 'b', 'r'].includes(q.role as string) || !me || me === 'unknown' || them === 'unknown' || (!them && (q.them !== null || q.role !== 'a')) || !isWhen(q.when)) return [];
-    const open = q.open === true && !!me.d && !!them?.d; return [{ id: String(q.id), j: String(q.j), code, v: versionOf(q), role: q.role as Duel['role'], me, them, open, owe: q.owe === true, when: new Date(q.when).toISOString(), ...(open && Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number' && n >= 0 && n <= 100) ? { points: [p[0], p[1]] as [number, number] } : {}) }];
+    const open = q.open === true && !!me.d && !!them?.d; return [{ id: String(q.id), j: String(q.j), code, title: typeof q.title === 'string' ? cleanName(q.title, 60) : '', v: versionOf(q), role: q.role as Duel['role'], me, them, open, owe: q.owe === true, when: new Date(q.when).toISOString(), ...(open && Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number' && n >= 0 && n <= 100) ? { points: [p[0], p[1]] as [number, number] } : {}) }];
   }).slice(0, MOST_DUELS);
 }
 export const sameDuel = (a: Pick<Duel, 'id' | 'j'>, b: Pick<Duel, 'id' | 'j'>) => a.id === b.id && a.j === b.j;
 const put = (all: readonly Duel[], q: Duel): Duel[] => { const i = all.findIndex((p) => sameDuel(p, q)); return i < 0 ? [q, ...all].slice(0, MOST_DUELS) : all.map((p, k) => (k === i ? q : p)); };
 /** A new challenge is on its way. */
-export const asked = (all: readonly Duel[], l: Letter, when: string): Duel[] => put(all, { id: l.id, j: '', code: l.code, v: l.v, role: 'a', me: l.a, them: null, open: false, owe: false, when });
+export const asked = (all: readonly Duel[], l: Letter, when: string, title = ''): Duel[] => put(all, { id: l.id, j: '', code: l.code, title, v: l.v, role: 'a', me: l.a, them: null, open: false, owe: false, when });
 /** What became of a letter. `at`: its duel. `own`: the player has opened a link of their own, which is meant for the other one. `odd`: the letter gives another motor as that of the player than the one that was sent, so that one counts. */
 export interface Arrival { all: Duel[]; at: Duel; own: boolean; odd: boolean }
 /** A letter comes in. `j`: the number for a new answer. `me`: the player as their company stands today. */
 export function arrived(all: readonly Duel[], l: Letter, j: string, me: Omit<Party, 'd'>, when: string): Arrival {
-  const out = (at: Duel, own = false, odd = false): Arrival => ({ all: put(all, at), at, own, odd }), base = { id: l.id, code: l.code, v: l.v, open: false, when };
+  const out = (at: Duel, own = false, odd = false): Arrival => ({ all: put(all, at), at, own, odd }), base = { id: l.id, code: l.code, title: all.find((q) => q.code === l.code && q.title)?.title ?? '', v: l.v, open: false, when };
   if (!l.b) { // a challenge
     const sent = all.find((q) => q.id === l.id && q.role === 'a' && !q.j); if (sent) return out(sent, true); const had = all.find((q) => q.id === l.id && q.role === 'b');
     if (had) return out(had.them?.d ? had : { ...had, them: l.a }); return out({ ...base, j, role: 'b', me: { ...me, d: null }, them: l.a, owe: true });
@@ -160,12 +160,17 @@ export function arrived(all: readonly Duel[], l: Letter, j: string, me: Omit<Par
 /** Both motors are seen now. From here on the player's own one is fixed, also in the other answers to the same challenge. */
 export function opened(all: readonly Duel[], q: Duel, d: MotorDesign, me: Omit<Party, 'd'> = q.me): Duel[] { const fix = (p: Duel): Duel => ({ ...p, me: { ...me, d } }); return all.map((p) => (sameDuel(p, q) ? { ...fix(p), open: true } : p.id === q.id && p.role === q.role && !p.me.d ? fix(p) : p)); }
 export const scored = (all: readonly Duel[], q: Duel, points: [number, number]): Duel[] => all.map((p) => (sameDuel(p, q) ? { ...p, points } : p));
+/** The contract has been drawn up, so its title is known. */
+export const titled = (all: readonly Duel[], code: string, title: string): Duel[] => all.map((p) => (p.code === code && p.title !== title ? { ...p, title } : p));
 /** The letter of the player has been copied. A motor that goes out is fixed, whether or not the other one has been seen. */
 export const sentOn = (all: readonly Duel[], q: Duel): Duel[] => all.map((p) => (sameDuel(p, q) ? { ...p, me: q.me, owe: false } : p));
 /** The letter that the player sends: the challenge, or the answer with both motors, so that the other page knows them even in another browser. */
 export const replyOf = (q: Duel): Letter => { const [a, b] = q.role === 'b' ? [q.them!, q.me] : [q.me, q.them]; return { id: q.id, j: q.j, code: q.code, v: q.v, a, b }; };
 /** How a duel stands, in one line for the list. `n`: the answers that have come to a challenge. */
 export const sayState = (q: Duel, n = 0): string => (!stands(q) ? 'From an earlier version of the orders' : !q.them ? (n ? `${n} ${n === 1 ? 'answer has' : 'answers have'} come` : 'Sent. No answer yet') : q.points && q.open ? (q.points[0] === q.points[1] ? `Level, ${tenth(q.points[0])} each` : `${q.points[0] > q.points[1] ? 'Won' : 'Lost'}, ${tenth(q.points[0])} to ${tenth(q.points[1])}`) : q.open ? 'Open' : q.them.d ? 'Their motor is here, and still closed' : 'Waiting for your motor');
+/** The challenge that went out for this contract with this motor, or without one: the same link serves for the next colleague. */
+export const sentBefore = (all: readonly Duel[], code: string, d: MotorDesign | null) => all.find((q) => q.role === 'a' && !q.j && q.code === code && stands(q) && q.v === GENERATOR && (d ? !!q.me.d && idOf(q.me.d) === idOf(d) : !q.me.d));
+export const without = (all: readonly Duel[], q: Duel): Duel[] => all.filter((p) => !sameDuel(p, q));
 /** The duels that a delivery for this contract could open now. */
 export const waitingFor = (all: readonly Duel[], code: string) => all.filter((q) => q.code === code && stands(q) && !q.open && !!q.them && q.role !== 'r');
 /** A number for a duel or an answer: seven signs. `dice`: 0 to 1. */
