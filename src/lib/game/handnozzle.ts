@@ -99,7 +99,7 @@ const deg1 = (v: number) => `${v.toFixed(0)}°`;
 /** Why the shape alone cannot be calculated, or null. `at`: the piece of the wall behind that point, 0 at the throat. */
 export function shapeFault(d: MotorDesign): { say: string; at: number } | null {
   const w = wallIn(d), P = wallNow(d).pts, { steep, at, first } = steepOf(w); if (w.knots.length < P.length + 2) return { say: 'Point 1 lies in the round behind the throat. Move it towards the exit, or make that radius smaller.', at: 0 };
-  if (steep > STEEP + 0.05) return { say: `The wall opens at ${deg1(Math.max(steep, STEEP + 1))} ${at ? `behind point ${at}` : 'behind the throat'}. Above ${STEEP}° the gas would leave such a wall, and the calculation takes it to stay on.`, at };
+  if (steep > STEEP + 0.05) return { say: `The wall opens at ${deg1(Math.max(steep, STEEP + 1))} ${at ? `behind point ${at}` : 'behind the throat'}. Above ${STEEP}° a real flow can leave such a wall, and the calculation takes it to stay on.`, at };
   return first < OPENS ? { say: `Behind the throat the wall opens by only ${first.toFixed(1)}°. The calculation starts where it has opened by ${OPENS}°, so give it more room there: point 1 further out, or nearer.`, at: 0 } : null;
 }
 /** And why the flow has no answer. */
