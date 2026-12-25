@@ -5,5 +5,5 @@ import { WHITE, glow } from './radiate.ts';
 export const hueOf = (K: number, tint: readonly number[] = [1, 1, 1]): [number, number, number] => { const g = glow(K), r = (g[0] / WHITE[0]) * tint[0]; return g.map((v, i) => ((v / WHITE[i]) * tint[i]) / r) as [number, number, number]; };
 
 /** Where the middle of the light is, as shares of the length of the flame: along it, and to the side and up. The bright folds run down the flame, so the middle of its light is never at rest, and the shadows that it throws are not either.
- * What the eye can follow, 1 to 6 swings in a second, is a game value: the folds of a real jet are faster than that. */
-export const wander = (t: number): [along: number, up: number, side: number] => [0.46 + 0.13 * Math.sin(8.3 * t) * Math.sin(3.1 * t + 1) + 0.07 * Math.sin(21.7 * t + 2), 0.02 + 0.03 * Math.sin(11.9 * t + 0.6) * Math.sin(5.3 * t), 0.07 * Math.sin(9.7 * t + 1.9) * Math.sin(4.1 * t + 0.4) + 0.03 * Math.sin(27.1 * t)];
+ * What the eye can follow, 1 to 6 swings in a second, and how far it swings, are game values: the folds of a real jet are faster than that. */
+export const wander = (t: number): [along: number, up: number, side: number] => [0.48 + 0.34 * Math.sin(8.3 * t) * Math.sin(3.1 * t + 1) + 0.12 * Math.sin(21.7 * t + 2), 0.02 + 0.06 * Math.sin(11.9 * t + 0.6) * Math.sin(5.3 * t), 0.24 * Math.sin(9.7 * t + 1.9) * Math.sin(4.1 * t + 0.4) + 0.08 * Math.sin(27.1 * t)];

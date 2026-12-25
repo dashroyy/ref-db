@@ -7,7 +7,7 @@ import type { Roof } from '../lib/game/site.ts';
 import { rng } from './materials.ts';
 
 /** Drops and splashes for the four picture qualities. */
-export const MANY = [[700, 0], [1600, 500], [3200, 1200], [5000, 2400]] as const;
+export const MANY = [[900, 0], [2200, 500], [5000, 1200], [9000, 2400]] as const;
 /** How fast drops of 1 to 3 mm fall in still air, m/s (Gunn and Kinzer, 1949: 4.0 and 8.1). */
 export const FALL = [4.0, 8.1] as const;
 
@@ -28,7 +28,7 @@ export function makeRain(air: Air) {
       vec3 p = o + mod(aS.xyz * B + v * uT - o, B); vQ = position.xy; vC = vec3(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // out of the picture
       float back = length(p.xz - cameraPosition.xz); vec3 f = p - vec3(uBody.x + clamp(p.x - uBody.x, 0.0, 2.0 * uBody.y), uBody.zw);
       if (p.y > 0.0 && back > 0.7 && !dry(p, v) && (uFlameI <= 0.0 || dot(f, f) > 0.004 * uBody.y * uBody.y)) { // in the flame a drop is steam
-        vec4 a = viewMatrix * vec4(p, 1.0), b = viewMatrix * vec4(p - v * uOpen, 1.0); vec2 d = b.xy / -b.z - a.xy / -a.z; d = length(d) > 1e-6 ? normalize(d) : vec2(0.0, 1.0); float px = -a.z * 2.0 / (projectionMatrix[1][1] * uTall), w0 = 0.0007 + 0.0011 * big, w = max(w0, 0.55 * px); vec4 c = mix(a, b, position.y * 0.5 + 0.5); c.xy += vec2(d.y, -d.x) * position.x * w; gl_Position = projectionMatrix * c;
+        vec4 a = viewMatrix * vec4(p, 1.0), b = viewMatrix * vec4(p - v * uOpen, 1.0); vec2 d = b.xy / -b.z - a.xy / -a.z; d = length(d) > 1e-6 ? normalize(d) : vec2(0.0, 1.0); float px = -a.z * 2.0 / (projectionMatrix[1][1] * uTall), w0 = 0.0006 + 0.0008 * big, w = max(w0, 0.55 * px); vec4 c = mix(a, b, position.y * 0.5 + 0.5); c.xy += vec2(d.y, -d.x) * position.x * w; gl_Position = projectionMatrix * c;
         float room = 0.5 * wide; vC = lit(p) * uAir * min(1.0, w0 / (0.55 * px) + 0.12) * smoothstep(room, 0.6 * room, back) * (wide > 10.0 ? smoothstep(3.0, 6.0, back) * 1.6 : 1.0); } }`,
     `uniform float uView; varying vec3 vC; varying vec2 vQ; void main(){ ${END} float a = max(0.0, 1.0 - vQ.x * vQ.x) * (0.35 + 0.65 * max(0.0, 1.0 - vQ.y * vQ.y)); gl_FragColor = vec4(vC * a, 1.0); }`));
   const splash = new THREE.Mesh(card(MANY[3][1]), look(/* glsl */ `attribute vec4 aS; uniform float uT, uTall; uniform vec3 uWind; varying vec3 vC; varying vec3 vQ; ${LIT}

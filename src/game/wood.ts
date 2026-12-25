@@ -48,11 +48,11 @@ export function crownStrip(blobs: readonly (readonly number[])[], trunks: readon
   for (let i = 0; i < out.length; i++) out[i] = 255 * Math.exp(-deep[i]); return out;
 }
 
-const LIGHT = /* glsl */ `uniform vec3 uSun, uSunC, uSkyC, uFog, uFireC; uniform vec4 uFire; uniform float uView, uDens; uniform sampler2D uCrowns; ${EDGE_GLSL} ${FAR_GLSL}
+const LIGHT = /* glsl */ `uniform vec3 uSun, uSunC, uSkyC, uFog, uFireC; uniform vec4 uFire; uniform float uView, uDens, uHard; uniform sampler2D uCrowns; ${EDGE_GLSL} ${FAR_GLSL}
   vec3 airy(vec3 c, float d){ float f = d * uDens; return mix(uFog, c, exp(-f * f)); }
   float crowns(vec3 p, float back){ vec3 q = uFire.xyz + (p - uFire.xyz) * back - vec3(${CX}.0, ${CY}, 0.0); vec4 t = textureLod(uCrowns, vec2(atan(q.z, q.x) / 6.28319, q.y / (length(q.xz) * ${UP})), 0.0); return back > 0.0 ? t.r : 1.0; } // what the front row lets through at the place where the light crosses it: when the flame moves, the shadows of the crowns and trunks move in the wood behind
   float passed(vec3 p){ vec2 c = p.xz - vec2(${CX}.0, 0.0); float R = length(c), in_ = R > 25.0 ? R - edgeAt(atan(c.y, c.x)) : 0.0; return mix(1.0, crowns(p, 1.0 - (in_ - 1.5) / R), smoothstep(2.5, 5.0, in_)) * mix(1.0, 0.22, smoothstep(9.0, 20.0, in_)); }
-  vec3 fire(vec3 p, vec3 N){ vec3 l = uFire.xyz - p; float d2 = dot(l, l), c = dot(N, l) / sqrt(d2); return uFireC * farLight(uFire.w, d2) * passed(p) * (0.07 + 0.93 * smoothstep(-0.35, 1.0, c)); } // the side of a crown that is turned away is dark: only a little comes through the leaves
+  vec3 fire(vec3 p, vec3 N){ vec3 l = uFire.xyz - p; float d2 = dot(l, l), c = dot(N, l) / sqrt(d2); return uFireC * farLight(uFire.w, d2) * (uHard > 0.5 ? 0.8 : passed(p)) * (0.07 + 0.93 * smoothstep(-0.35, 1.0, c)); } // the side of a crown that is turned away is dark: only a little comes through the leaves
   bool sensed(float T){ if (uView > 1.5) gl_FragColor = vec4(0.003, 0.002, 0.007, 1.0); else if (uView > 0.5) gl_FragColor = vec4(T, 0.0, 0.0, 1.0); return uView > 0.5; }`;
 
 const NONE = new Float64Array(0);
@@ -114,7 +114,7 @@ export function* woodSteps(tile: THREE.IUniform) {
         float back = max(-dot(normalize(cameraPosition - p), uSun), 0.0); // 1 where the sun stands behind the leaf: a leaf lets about as much light through as it throws back, most of it straight on
         vS = vec4(dot(A, uSun), dot(B, uSun), 0.55 * dot(F, uSun), up); vG = vec3(aL.x * mix(0.30 + 0.70 * smoothstep(-0.75, 0.60, dot(aN.xyz, uSun)), 1.0, up), 0.10 + 0.90 * aL.y, aL.x * (0.34 * back + 1.15 * back * back * back * back * back * back)); vY = vec3(A.y, B.y, mix(aN.y, 1.0, 0.75 * up)); // the sun as a spray sees it; what reaches the spray of sun, sky and light from behind; and which way is up
         float f = m.z * uDens; vF = exp(-f * f); vFire = uFire.w > 0.0 ? fire(p, aN.xyz) : vec3(0.0); if (uLamp > 0.0 && up > 0.5) { vec2 l = p.xz - vec2(8.0, 4.0); vFire += uLamp * vec3(0.30, 0.34, 0.38) * exp(-dot(l, l) / 120.0); } }`.replace('varying float vF;', 'varying float vF; varying vec3 vFire;'),
-    fragmentShader: /* glsl */ `uniform sampler2D uLeaf; uniform float uHard; varying vec4 vUv, vS; varying vec3 vC, vG, vY, vFire; varying float vF; ${LIGHT}
+    fragmentShader: /* glsl */ `uniform sampler2D uLeaf; varying vec4 vUv, vS; varying vec3 vC, vG, vY, vFire; varying float vF; ${LIGHT}
       void main(){ vec4 t = texture2D(uLeaf, vUv.xy, uHard > 0.5 ? 0.0 : -0.6); float a = uHard > 0.5 ? step(0.5, t.a) : clamp((t.a - 0.5) / max(1.7 * fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); /* finer than the size on the screen asks for, with a soft edge: leaves and no flakes */ if (a < 0.04) discard; if (sensed(10.5 + 2.2 * vG.x + 0.8 * t.r)) return;
         vec3 own = vec3(vUv.zw + 0.9 * (vec2(t.g, fract(t.g * 7.3)) - 0.5), 0.55); float nl = (own.x * vS.x + own.y * vS.y + vS.z) * inversesqrt(dot(own, own)), ny = clamp(vY.z + 0.6 * (own.x * vY.x + own.y * vY.y), -1.0, 1.0); // the crown is round, and so is each spray in it: both have a light side and a dark one
         float lit = vG.x * mix(0.16 + 1.10 * smoothstep(-0.45, 0.85, nl), 1.0, vS.w) * (0.42 + 0.95 * t.r) * (0.45 + 0.75 * t.b); vec3 alb = vC * (0.80 + 0.40 * fract(t.g * 3.7)) * mix(vec3(1.0), vec3(1.25, 1.02, 0.7), 0.5 * step(0.86, t.g));
