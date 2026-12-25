@@ -90,7 +90,7 @@ export function bentWords(a: MotorDesign, b: MotorDesign): string[] {
   if (!!p.curve !== !!q.curve) out.push(`Wall of the nozzle: ${p.curve ? 'smooth to straight pieces' : 'straight pieces to smooth'}`); return out;
 }
 /** With the table of the points, all that it takes to draw this nozzle again: for the data sheet. */
-export const wallWords = (d: MotorDesign) => { const p = wallNow(d), { rt } = sizesNow(d), mm = (v: number) => v.toFixed(1); return `${nozzlesOf(d) > 1 ? 'In each nozzle the' : 'The'} way in comes at ${p.deg}° and is rounded with R\u00a0${mm(p.in * rt)} in front of the throat. Behind it the wall has R\u00a0${mm(p.out * rt)}, and then ${p.curve ? 'a smooth line' : 'straight pieces'} through these points, from the throat:`; };
+export const wallWords = (d: MotorDesign) => { const p = wallNow(d), { rt } = sizesNow(d), mm = (v: number) => v.toFixed(1); return `${nozzlesOf(d) > 1 ? 'Each nozzle' : 'Nozzle'}: the way in comes at ${p.deg}° and is rounded with R\u00a0${mm(p.in * rt)} in front of the throat. Behind it the wall has R\u00a0${mm(p.out * rt)}, and then ${p.curve ? 'a smooth line' : 'straight pieces'} through these points, in mm from the throat and from the axis:`; };
 
 // ---- what the calculation does not answer for ----
 /** GAME: a wall on which the pressure climbs again by this much is refused, and from the smaller number on the board warns. A real flow leaves the wall somewhere between. */
