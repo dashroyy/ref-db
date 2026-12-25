@@ -5,7 +5,7 @@ import { atmosphere } from '../aeroheating.ts';
 import { expansionState, machFromArea, pressureRatio, throatShare } from '../nozzle.ts';
 import { FlowSolver, HEIGHT, LENGTH, SIZE, contour, type FlowCase, type FlowNumbers } from './cfd.ts';
 import { gasConstant } from './heat.ts';
-import { caseRi, each, insulOf, nozzlesOf, propOf, thrustOf, P_AMB, type MotorDesign } from './motor.ts';
+import { caseRi, insulOf, nozzlesOf, propOf, thrustOf, P_AMB, type MotorDesign } from './motor.ts';
 
 const T_AMB = 293, R_AIR = 287, RHO_AIR = 1.2;
 
@@ -48,10 +48,11 @@ export interface Noise { power: number; peakHz: number; core: number } // dB re 
 /**
  * Half a percent of the power of the jet becomes sound, and the loudest pitch is at a Strouhal number of 0.02. `core` is the length of the supersonic core, 3.45 (1 + 0.38 M)²
  * exit diameters: most of the sound comes from one to two core lengths down the jet. All from NASA SP-8072 (NTRS 19710023719), sections 2.1.1 to 2.1.4 and fig. 11.
- * Several nozzles have the same power, because they have the same thrust, but each jet is smaller by √N: the pitch is √N higher and the core √N shorter. That their jets grow together further down is left out.
+ * Several nozzles count as one with the exit area of all of them, `exitD`: they stand close together, so most of the noise comes from the flow that they join into, and the spectra of
+ * groups of 4 and of 16 fall on that of a single nozzle this way (section 2.1.2 with fig. 7, and eq. 3 on p. 28). What each small jet adds at a higher pitch is left out.
  */
 export function noiseOf(d: MotorDesign, jet: Jet): Noise {
-  const w = 0.005 * 0.5 * jet.thrust * jet.speed, De = each(d, d.exitD) / 1000; return { power: w > 0 ? 10 * Math.log10(w / 1e-12) : 0, peakHz: (0.02 * jet.speed) / De, core: 3.45 * De * (1 + 0.38 * jet.exitMach) ** 2 };
+  const w = 0.005 * 0.5 * jet.thrust * jet.speed, De = d.exitD / 1000; return { power: w > 0 ? 10 * Math.log10(w / 1e-12) : 0, peakHz: (0.02 * jet.speed) / De, core: 3.45 * De * (1 + 0.38 * jet.exitMach) ** 2 };
 }
 /** The direction in which a rocket is loudest, degrees from the direction of its jet: about 50° (SP-8072). The width of the lobe is a game value. */
 export const LOUDEST = 50;
