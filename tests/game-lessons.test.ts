@@ -4,9 +4,11 @@ import { existsSync } from 'node:fs';
 import { massOf } from '../src/lib/game/mass.ts';
 import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
+import { MISSIONS } from '../src/lib/game/missions.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
 import { overall } from '../src/lib/game/outline.ts';
 import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
+import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import { setMake } from '../src/lib/game/make.ts';
 import { fire, propOf, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
 
@@ -38,6 +40,13 @@ test('the numbers that the lessons and the results say are those of their motors
 test('the burn time in the results is no longer than the action time', () => {
   // the chamber of the stand empties a moment after that of the model. A round bore that burns out at once has no tail, so a burn time read off the stand came out as the longest of the three times
   const d = readDesign({ ...setPort(SANDBOX, 'circular'), caseOd: 303, caseMat: 'al2219', wall: 6.15, insulation: 7.3, endInsulation: 11.5, grainLength: 840, port: { kind: 'circular', d: 138 }, throatD: 44.8, exitD: 136.4, propellant: 'h', insert: 'fine' })!, { f, bb } = at(d), v = resultsOf({ d, f, bb, tempC: 20, dry: 20 }).find((r) => r.key === 'time')!.value, [burn, act, all] = v.match(/[\d.]+/g)!.map(Number); assert.ok(burn > 11 && burn <= act && act <= all, v);
+});
+test('a reader with a calculator gets the answer of a working from the numbers that it prints', () => {
+  // with one decimal each, 32.8 kN × 1.5 s stood for 50.7 kN·s, and the long burn of the ready-made motors said 0.7 kN × 54.3 s ≈ 35.3 kN·s
+  const RULES: [string, RegExp, (a: number, b: number) => number][] = [['impulse', /^Mean thrust ([\d.]+) kN × ([\d.]+) s ≈ ([\d.]+) kN·s/, (a, b) => a * b], ['isp', /^([\d.]+) kN·s ÷ \(([\d.]+) kg × 9\.81 m\/s²\) = (\d+) s\.$/, (a, b) => (a * 1000) / b / 9.81], ['flow', /^Check: ([\d.]+) kN ÷ \(([\d.]+) kg\/s × 9\.81 m\/s²\) = (\d+) s,/, (a, b) => (a * 1000) / b / 9.81]];
+  for (const [name, d] of [['sandbox', SANDBOX], ['mission 1', MISSIONS[0].chief], ['long', buildTemplate(TEMPLATES.find((q) => q.key === 'long')!)], ['small', setField(SANDBOX, 'caseOd', 80, true, true)]] as const) {
+    const { f, bb } = at(d), rows = resultsOf({ d, f, bb, tempC: 20, dry: 20 }); for (const [key, line, sum] of RULES) { const how = rows.find((r) => r.key === key)!.how.map((h) => line.exec(h)).find(Boolean); assert.ok(how, `${name} ${key}`); const [a, b, c] = how.slice(1).map(Number); near(sum(a, b), c, 0.01, `${name}: ${how[0]}`); }
+  }
 });
 test('the lesson of the seam says what its drawing shows: with two inspections the flaw that is found comes below the one that bursts the case', () => {
   const l = LESSONS.find((q) => q.key === 'seam')!, look = (d: MotorDesign) => { const { f, bb } = at(d); return seen(d, f, bb).plan; }; assert.match(l.hint, /The first has to come below the second\. Two inspections do it\./);
