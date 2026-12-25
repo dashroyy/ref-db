@@ -2,7 +2,7 @@
 // the ridge beside it, and the rest of the port is their mirror image. Every change goes through setCorners and setField of the contract, so the board holds only what a
 // link can hold. The numbers beside the drawing are those of the burn-back and the firing: a coarse one while a point is dragged, the full one when it rests.
 import { DRAWN_MOST, farOf, frontAt, frontRadii, halfSector, lastWeb, piecesAt, type BurnBack, type Port } from '../grain.ts';
-import { burnBackOf, cornerRange, setCorners, setField, sizeThroat, tidy } from './contract.ts';
+import { burnBackOf, cornerRange, drawnFrom, setCorners, setField, sizeThroat, tidy } from './contract.ts';
 import { PRICE, coreOf } from './cost.ts';
 import { burnBackFor, fire, grainOd, portToThroat, propOf, segmentsOf, type Firing, type MotorDesign } from './motor.ts';
 import { mainWeb } from './record.ts';
@@ -13,6 +13,8 @@ type Pt = [share: number, radius: number];
 export const LEAST = 0.0084;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)), r1 = (v: number) => +v.toFixed(1), r4 = (v: number) => +v.toFixed(4);
 export const handOf = (d: MotorDesign): Hand => { if (d.port.kind !== 'drawn') throw new Error('not a port drawn by hand'); return d.port; };
+/** Can the port of this motor be drawn as it is? A rod, sticks and an end burner cannot, and give a shape of their own to start from. */
+export const keepsPort = (d: MotorDesign) => JSON.stringify(drawnFrom(d)) !== JSON.stringify(drawnFrom({ ...d, port: { kind: 'end' } }));
 /** The angle of a corner from the axis of its arm, degrees, and back. */
 export const degOf = (p: Hand, share: number) => (share * 180) / p.arms;
 export const shareOf = (p: Hand, deg: number) => (deg * p.arms) / 180;
@@ -88,6 +90,22 @@ export function startFrom(d: MotorDesign, key: string): MotorDesign {
   const s = STARTS.find((q) => q.key === key), k = d.caseOd / 200; if (!s) return d; const { arms, pts, round, curve } = s.port;
   return tidy({ ...d, port: { kind: 'drawn', arms, pts: pts.map(([u, r]): Pt => [u, r1(r * k)]), ...(round ? { round: r1(round * k) } : {}), ...(curve ? { curve } : {}) } });
 }
+
+/** A port for a motor that is made at random: one of these shapes, a little other in its arms and corners, that burns sensibly. The throat keeps the peak pressure that the motor had. */
+export function randomHand(d: MotorDesign, r: () => number): MotorDesign {
+  const k = d.caseOd / 200, peak = fire(d, { tempC: 20, holds: true }, burnBackOf(d)).peak; let best = d, least = Infinity; for (let i = 0; i < 5 && least > 0; i++) {
+    let e = startFrom(d, STARTS[1 + Math.floor(r() * (STARTS.length - 1))].key); const by = 0.9 + 0.2 * r(), arms = handOf(e).arms + Math.round(2 * r() - 1), fine = 1 + 4 * r();
+    e = setCorners(setArms(e, arms), handOf(e).pts.map(([u, q]): Pt => [u, q * (by + 0.06 * r() - 0.03)])); if (!handOf(e).curve) e = setRound(e, fine * k); const v = look(handOf(e), grainOd(e) / 2), bad = Math.max(0, v.ratio - 1.5) + 3 * Math.max(0, v.left - 0.2); if (bad < least) { least = bad; best = e; }
+  } return sizeThroat(best, clamp(peak, 5, 10));
+}
+/** What is other in the points of two drawn ports, in words. The arms and the corner radius are sizes, and have words of their own. */
+export function movedWords(a: Hand, b: Hand): string[] {
+  const out: string[] = [], P = a.pts, Q = b.pts, moved = Q.map((_, i) => i).filter((i) => P[i] && (P[i][0] !== Q[i][0] || P[i][1] !== Q[i][1])), at = (p: Hand, i: number) => `${p.pts[i][1].toFixed(1)} mm at ${degOf(p, p.pts[i][0]).toFixed(1)}°`;
+  if (P.length !== Q.length) out.push(`Points of the port: ${P.length} to ${Q.length}`); else if (moved.length === 1) { const i = moved[0], [u, r] = P[i], [v, q] = Q[i]; out.push(`Point ${i + 1} of the port${u === v ? `, radius: ${r.toFixed(1)} to ${q.toFixed(1)} mm` : r === q ? `, angle: ${degOf(a, u).toFixed(1)}° to ${degOf(b, v).toFixed(1)}°` : `: ${at(a, i)} to ${at(b, i)}`}`); } else if (moved.length) out.push(`Points of the port: ${moved.length} moved`);
+  if (!!a.curve !== !!b.curve) out.push(`Line of the port: ${a.curve ? 'smooth to straight' : 'straight to smooth'}`); return out;
+}
+/** Everything that it takes to draw this port again, for the data sheet. */
+export const drawnWords = (p: Hand) => `Port: ${p.arms} arms alike, each its own mirror image. Points of half an arm, from its axis: ${p.pts.map((q, i) => `${i + 1}, R ${q[1].toFixed(1)} at ${degOf(p, q[0]).toFixed(1)}°`).join('; ')}. ${p.curve ? 'A smooth line joins them.' : `Straight lines join them${p.round ? `, and corners that reach into the charge have a radius of ${p.round} mm` : ''}.`}`;
 
 // ---- the numbers beside the drawing ----
 /** `web` mm until the flame first reaches the case, `left` the share of the propellant that is there then, `ratio` the largest ÷ the smallest burning area until then, `port` port ÷ throat area, `prop` kg, `core` £ and working days, once for a batch (game values). */

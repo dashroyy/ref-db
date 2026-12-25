@@ -34,13 +34,13 @@ function slotted(p: Extract<Port, { kind: 'slots' }>): Pt[] {
 export function runs(d: MotorDesign, c: Charge, s: 1 | -1): { cls: string; line: Pt[] }[] {
   const out: { cls: string; line: Pt[] }[] = [], split = d.rear ? d.grainLength * (1 - d.rear.share) - 1e-6 : Infinity;
   for (const p of c.pieces) { let run: { cls: string; inner: Pt[]; outer: Pt[] } | null = null; const done = () => { if (run) out.push({ cls: run.cls, line: [...run.inner, ...run.outer.reverse()].map(([x, r]): Pt => [x, s * r]) }); run = null; };
-    for (const l of p.lengths) { const S = l.port?.kind === 'star' ? Math.PI / l.port.points : l.port?.kind === 'slots' ? Math.PI / l.port.slots : 0, R = (l.od ?? c.od) / 2, e = Math.min(0.01, (l.to - l.from) / 4), r = (x: number) => Math.min(R, radii(c, p, x, 0, [s > 0 ? 0 : S])[0]), cls = l.from >= split ? 'k-prop2' : 'k-prop'; if (run && (run as { cls: string }).cls !== cls) done(); run ??= { cls, inner: [], outer: [] }; run.inner.push([l.from, r(l.from + e)], [l.to, r(l.to - e)]); run.outer.push([l.from, R], [l.to, R]); }
+    for (const l of p.lengths) { const S = l.port?.kind === 'drawn' ? Math.PI / l.port.arms : l.port?.kind === 'star' ? Math.PI / l.port.points : l.port?.kind === 'slots' ? Math.PI / l.port.slots : 0, R = (l.od ?? c.od) / 2, e = Math.min(0.01, (l.to - l.from) / 4), r = (x: number) => Math.min(R, radii(c, p, x, 0, [s > 0 ? 0 : S])[0]), cls = l.from >= split ? 'k-prop2' : 'k-prop'; if (run && (run as { cls: string }).cls !== cls) done(); run ??= { cls, inner: [], outer: [] }; run.inner.push([l.from, r(l.from + e)], [l.to, r(l.to - e)]); run.outer.push([l.from, R], [l.to, R]); }
     done(); } return out;
 }
 /** The port at a station after a web y, as a path. */
 function gas(c: Charge, x: number, y: number): string {
-  const q = placeAt(c, x), p = q.port; if (!y && !c.taper && p && (p.kind === 'slots' || (p.kind === 'star' && !p.open && !p.fillet)) && !q.p.lengths.some((l) => l.port !== p && Math.min(Math.abs(l.from - q.x), Math.abs(l.to - q.x)) < 1e-6)) return poly(p.kind === 'slots' ? slotted(p) : portOutline(p, 1.5)); // its corners, exactly
-  const n = p?.kind === 'star' ? p.points : p?.kind === 'slots' ? p.slots : 1, k = n > 1 ? 32 * n : 72, a = Array.from({ length: k }, (_, i) => (2 * Math.PI * i) / k), r = radii(c, q.p, q.x, y, a); return Math.max(...r) > 0 ? poly(a.map((t, i) => at(t, Math.min(c.od / 2, r[i])))) : '';
+  const q = placeAt(c, x), p = q.port; if (!y && !c.taper && p && (p.kind === 'slots' || p.kind === 'drawn' || (p.kind === 'star' && !p.open && !p.fillet)) && !q.p.lengths.some((l) => l.port !== p && Math.min(Math.abs(l.from - q.x), Math.abs(l.to - q.x)) < 1e-6)) return poly(p.kind === 'slots' ? slotted(p) : portOutline(p, 1.5)); // its corners, exactly
+  const n = p?.kind === 'drawn' ? p.arms : p?.kind === 'star' ? p.points : p?.kind === 'slots' ? p.slots : 1, k = n > 1 ? 32 * n : 72, a = Array.from({ length: k }, (_, i) => (2 * Math.PI * i) / k), r = radii(c, q.p, q.x, y, a); return Math.max(...r) > 0 ? poly(a.map((t, i) => at(t, Math.min(c.od / 2, r[i])))) : '';
 }
 /** One cut across the motor: case, insulation, propellant, port, and where the flame is later. `x`: mm from the front of the charge, by default the middle. `dx`: moves the drawing. */
 export function section(d: MotorDesign, x = 0.4 * d.grainLength, dx = 0): string {

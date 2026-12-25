@@ -26,6 +26,7 @@ import { logo } from './logo.ts';
 import { makeMixes } from './mixes.ts';
 import { labelOf, makePicker, type Tried } from './picker.ts';
 import { makeCross } from './cross.ts';
+import { gridsOf, moveCorner, radiiOf, snapCorner } from '../lib/game/handport.ts';
 import { makeSketcher } from './sketcher.ts';
 import { icon, label } from './icons.ts';
 import { h, held, morph, off } from './dom.ts';
@@ -247,10 +248,12 @@ export function makePanel(hooks: PanelHooks) {
   const picker = makePicker(byId('pick'), { now: () => ({ d: design, order: sandbox ? null : order, terms: hooks.batch(), mixes: mixes.all }), use: set, draw: () => sketcher.open(), trial: hooks.trial, closed: (key, focus) => { cross.see(key); if (cross.stale) cross.fresh(); if (focus) (document.getElementById(`c-${key}`) ?? byId('props').querySelector<HTMLElement>('.open'))?.focus({ preventScroll: phone() ? false : true }); } });
 
   /** The board on which the port is drawn. What it gives back is one step, like the choice of a shape. */
-  const sketcher = makeSketcher({ now: () => design, use: set, closed: () => { (document.activeElement as HTMLElement | null)?.closest('#cross') ?? document.getElementById('c-port')?.focus({ preventScroll: true }); } });
+  const sketcher = makeSketcher({ now: () => design, use: set });
+  /** A corner that is dragged in the cross-section goes by the same rules as on the board: on a grid, and in line with its neighbours. */
+  const corner = (i: number, share: number, r: number) => { drag((from) => { const [fine, step] = gridsOf(from), q = snapCorner(from, i, share, r, step, 1, 2 * fine); return moveCorner(from, i, q.share, q.r).d; }); const [lo, hi] = radiiOf(design); if (design.port.kind === 'drawn') feel(`h-pt${i}`, design.port.pts[i][1], lo, hi, gridsOf(design)[1]); };
   /** The hand feels the steps and the ends of a size that it drags by a handle. */
   const sense = (key: string) => { const f = fieldsOf(design, sandbox).find((q) => q.key === key); if (f) feel(`h-${key}`, getField(design, key), ...rangeOf(f, design), f.step); };
-  const cross = makeCross({ now: () => design, burned: () => bb, end: hooks.end, timeOf: hooks.timeOf, grab: () => { base = null; hooks.select('charge'); }, drag: (key, to) => { drag((from) => setField(from, key, to(from), sandbox)); sense(key); }, drop });
+  const cross = makeCross({ now: () => design, burned: () => bb, end: hooks.end, timeOf: hooks.timeOf, grab: () => { base = null; hooks.select('charge'); }, drag: (key, to) => { drag((from) => setField(from, key, to(from), sandbox)); sense(key); }, drop, corner, board: () => sketcher.open() });
 
   firm().on(() => { if (begun && part === 'motor') props(); });
   return {

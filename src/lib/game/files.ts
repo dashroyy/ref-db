@@ -38,6 +38,7 @@ export function designOf(d: MotorDesign): (Fact & { part: string })[] {
     for (const c of choicesOf(key, d)) add(c.label, nameOf(c, d)); for (const z of sizesOf(key, d, true)) add(z.label, readSize(d, z.key), z.unit);
     if (key === 'case') { add('Made by', ROUTES[m.route].name); add('Inspected by', LOOKS[m.look].name); add('Proof test ÷ hottest peak', m.proof ? +m.proof.toFixed(2) : 'none'); }
     if (key === 'charge') add('Inspected by', CHARGE_LOOKS[m.charge].name);
+    if (key === 'charge' && d.port.kind === 'drawn') { const p = d.port; add('Line between the points', p.curve ? 'smooth' : 'straight'); p.pts.forEach(([u, r], i) => { add(`Point ${i + 1} of half an arm, radius`, r, 'mm'); add(`Point ${i + 1} of half an arm, angle from its axis`, +((180 * u) / p.arms).toFixed(3), '°'); }); }
     if (key === 'bolts' && b && (d.joint ?? 'flange') === 'flange') { add('Number', b.n); add('Size', `M${b.size}`); add('Class', b.cls); }
     if (key === 'throat' && nozzlesOf(d) > 1) add('Note', 'the diameters of throat and exit are those of one nozzle with the area of all');
   }

@@ -2,10 +2,12 @@
 // the same all along has a station to choose: the cut is made there, with the web and the pace of the flame of that place.
 import { radiiAt, sectorOf, webAt, type Charge, type Piece } from '../lib/grain3d.ts';
 import { frontRadii, type BurnBack, type Port } from '../lib/grain.ts';
+import { repeatsOf } from '../lib/grain.ts';
 import { isPlain, chargeOf, grainOd, type MotorDesign } from '../lib/game/motor.ts';
 import { getField } from '../lib/game/contract.ts';
 import { motorSvg, motorSection } from '../lib/game/sketch.ts';
 import { bandOf, secs } from '../lib/game/view.ts';
+import { label } from './icons.ts';
 import { px as unit } from './size.ts';
 import { turbo } from './studio.ts';
 
@@ -14,12 +16,17 @@ export interface CrossHooks {
   /** The time at which this web has burned, s. `cell`: which length of a charge that changes along the way, or −1. */
   timeOf(web: number, cell: number): number;
   drag(key: string, to: (from: MotorDesign) => number): void; drop(): void; grab(): void;
+  /** A corner of a port drawn by hand goes to this share of the angle and this radius. And the board on which all of them are. */
+  corner(i: number, share: number, r: number): void; board(): void;
 }
 const byId = (id: string) => document.getElementById(id)!;
 interface Grip { key: string; r: number; a: number }
+/** Which corner of a port drawn by hand a handle is, or −1. */
+const cornerOf = (key: string) => (/^pt\d+$/.test(key) ? +key.slice(2) : -1);
 
 export function makeCross(hooks: CrossHooks) {
   const canvas = byId('section') as HTMLCanvasElement, ctx = canvas.getContext('2d')!, layer = document.createElement('canvas'), lc = layer.getContext('2d')!, box = byId('cross'), slider = byId('station') as HTMLInputElement, view = byId('side');
+  label(byId('b-draw'), 'Draw', 'draw'); // opens the board: from any shape, because every one of them can be drawn on
   let px = 1, S = 0, img!: ImageData, when = new Float32Array(0), far = new Float32Array(0), turn = new Float32Array(0), stale = true, time = 0, grip: { key: string; from: number } | null = null, share = 0.4, seen = ''; // stale: the picture is out of date, because nobody could see it. far, turn: where a point lies, seen from the axis. share: of the length, from the front
   /** The canvas has as many points as the screen shows of it, at every size of the interface. */
   const fit = () => {
@@ -52,8 +59,11 @@ export function makeCross(hooks: CrossHooks) {
   let port: (readonly [r: number, a: number])[] = [];
   const grips = (): Grip[] => {
     const d = hooks.now(), at = place(d), p = at.port, pre = at.rear ? 'rear.' : ''; if (!p) return []; const gap = p.kind === 'star' ? Math.PI / p.points : p.kind === 'slots' ? Math.PI / p.slots : 0, on = (key: string, a: number) => ({ key, r: radii(at, [a])[0], a });
+    if (p.kind === 'drawn' && !at.groove && !at.rear) return p.pts.map(([u, r], i) => { const a = (u * Math.PI) / p.arms; return { key: `pt${i}`, r: r + wider(at, p, a), a }; }); // the corners of half an arm
     return at.groove ? [on('grooves.d', 0)] : p.kind === 'star' ? [on(`${pre}tipD`, 0), on(`${pre}valleyD`, gap)] : p.kind === 'slots' ? [on(`${pre}slotD`, 0), on(`${pre}coreD`, gap)] : p.kind === 'circular' ? [on(`${pre}d`, 0)] : [];
   };
+  /** A tapered core is wider here than its corners say, mm. */
+  const wider = (at: ReturnType<typeof place>, p: Port, a: number) => radii(at, [a])[0] - frontRadii(p, 0, [a])[0];
   const xy = (r: number, a: number) => [S / 2 + r * Math.sin(a) * scale(), S / 2 - r * Math.cos(a) * scale()];
   const draw = () => {
     if (stale) return; const d = hooks.now(), end = hooks.end(), D = img.data, band = bandOf(end), bands = Math.max(1, end / band); byId('band').textContent = secs(band); byId('grab').hidden = d.port.kind === 'end';
@@ -86,9 +96,10 @@ export function makeCross(hooks: CrossHooks) {
   const fresh = () => { if (box.hidden || !box.getClientRects().length) { stale = true; return; } stale = false; const d = hooks.now(), is = long(d); box.classList.toggle('long', is); fit(); if (is) side(d); fill(); draw(); };
 
   const mouse = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * S, ((e.clientY - b.top) / b.height) * S]; }, radius = (e: PointerEvent, a: number) => { const [x, y] = mouse(e); return ((x - S / 2) * Math.sin(a) - (y - S / 2) * Math.cos(a)) / scale(); };
-  canvas.onpointerdown = (e) => { const [x, y] = mouse(e), near = grips().map((q) => { const [a, b] = xy(q.r, q.a); return { q, d: Math.hypot(a - x, b - y) }; }).sort((a, b) => a.d - b.d)[0]; if (!near || near.d > 22 * px) return; grip = { key: near.q.key, from: near.q.r - getField(hooks.now(), near.q.key) / 2 }; canvas.setPointerCapture(e.pointerId); hooks.grab(); }; // from: a tapered core is wider here than its size says
-  canvas.onpointermove = (e) => { const q = grip && grips().find((f) => f.key === grip!.key); if (!q || !grip) return; const v = 2 * (radius(e, q.a) - grip.from); hooks.drag(q.key, () => v); };
+  canvas.onpointerdown = (e) => { const [x, y] = mouse(e), near = grips().map((q) => { const [a, b] = xy(q.r, q.a); return { q, d: Math.hypot(a - x, b - y) }; }).sort((a, b) => a.d - b.d)[0]; if (!near || near.d > 22 * px) return; const pt = cornerOf(near.q.key), at = place(hooks.now()); grip = { key: near.q.key, from: pt < 0 ? near.q.r - getField(hooks.now(), near.q.key) / 2 : wider(at, at.port!, near.q.a) }; canvas.setPointerCapture(e.pointerId); hooks.grab(); }; // from: a tapered core is wider here than its size says
+  canvas.onpointermove = (e) => { const q = grip && grips().find((f) => f.key === grip!.key); if (!q || !grip) return; const i = cornerOf(q.key); if (i >= 0) { const [x, y] = mouse(e), a = Math.atan2(x - S / 2, S / 2 - y); hooks.corner(i, (a * repeatsOf(hooks.now().port)) / Math.PI, Math.hypot(x - S / 2, y - S / 2) / scale() - grip.from); return; } const v = 2 * (radius(e, q.a) - grip.from); hooks.drag(q.key, () => v); };
   canvas.onpointerup = canvas.onpointercancel = () => { if (!grip) return; grip = null; hooks.drop(); draw(); };
+  canvas.ondblclick = () => { if (hooks.now().port.kind !== 'end') hooks.board(); }; byId('b-draw').onclick = () => hooks.board();
   const move = (x: number) => { share = Math.max(0, Math.min(1, x / hooks.now().grainLength)); fresh(); };
   slider.oninput = () => move(+slider.value);
   view.onpointerdown = (e) => { view.setPointerCapture(e.pointerId); pull(e); }; view.onpointermove = (e) => { if (e.buttons) pull(e); }; const pull = (e: PointerEvent) => { const svg = view.firstElementChild as SVGSVGElement, m = svg?.getScreenCTM(); if (m) move((e.clientX - m.e) / m.a + hooks.now().grainLength / 2); };

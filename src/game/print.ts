@@ -8,6 +8,7 @@ import { coneOf, closureOf, grainOd, insertOf, insulationZones, chargeOf, metalO
 import { at200, scaledPort, sizeOf } from '../lib/game/size.ts';
 import { PAINTS } from '../lib/game/stock.ts';
 import type { Port } from '../lib/grain.ts';
+import { farOf } from '../lib/grain.ts';
 import { FULL, arcAt, sectionOf, type Arc } from './geometry.ts';
 import { chargeMesh } from './chargemesh.ts';
 import { CHARGE } from './materials.ts';
@@ -120,7 +121,7 @@ function chargeSolids(d: MotorDesign, arc: Arc, scale: number): Mesh[] {
 
 // ---- the motor for the printer ----
 
-const reach = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? Math.max(p.tipD, p.valleyD) : p.kind === 'slots' ? Math.max(p.coreD, Math.hypot(p.slotD, p.slotW)) : 0) / 2;
+const reach = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? Math.max(p.tipD, p.valleyD) : p.kind === 'slots' ? Math.max(p.coreD, Math.hypot(p.slotD, p.slotW)) : p.kind === 'drawn' ? 2 * farOf(p) : 0) / 2;
 /** The same motor with walls that a printer can make at this scale. They grow outwards, so that the charge and the nozzle keep their size. */
 function thicker(d: MotorDesign, scale: number, gap: number, rim = 0): { d: MotorDesign; notes: string[] } {
   const notes: string[] = [], wall = Math.max(d.wall, (THIN.wall + gap) / scale), ins = Math.max(d.insulation, (THIN.liner + gap) / scale), hot = d.hotInsulation && d.hotInsulation - ins > THIN.step / scale ? d.hotInsulation : undefined; if (wall > d.wall * 1.001 || ins > d.insulation * 1.001) notes.push('Walls that are too thin to print are drawn thicker.');
