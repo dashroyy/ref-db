@@ -13,6 +13,7 @@ import { CHARGE_LOOKS, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicA
 import { massOf } from './mass.ts';
 import { caseRi, fire, metalOf, strengths, type Firing, type MotorDesign } from './motor.ts';
 import { plan, type Choice, type Plan, type Slot } from './plan.ts';
+import { lookSay } from './freemake.ts';
 import { TOUGH } from './stock.ts';
 
 // ---- what the plan is for ----
@@ -49,7 +50,7 @@ export interface Item { value: Make[Choice]; name: string; about: string; page: 
 export function choicesOf(d: MotorDesign): Choosing[] {
   const now = makeOf(d), mat = d.caseMat ?? 'd6ac', of = <T extends Make[Choice]>(key: Choice, title: string, values: T[], words: (v: T) => { name: string; about: string; page: string }): Choosing => ({ key, title, options: values.map((value) => { const { name, about, page } = words(value), chosen = now[key] === value; return { value, name, about, page, chosen, design: chosen ? d : setMake(d, { [key]: value }) }; }) });
   return [of('route', 'Route of the case', routesFor(mat), (v) => ROUTES[v]), of('look', 'Inspection of the case', looksFor(now.route), (v) => LOOKS[v]),
-    of('proof', 'Proof test', [...new Set([...PROOFS.map((p) => p.factor), now.proof])].sort((x, y) => x - y), (v) => PROOFS.find((p) => p.factor === v) ?? { ...PROOFS[1], name: `${v.toFixed(2)} × the hottest peak` }), of('charge', 'Inspection of the charge', Object.keys(CHARGE_LOOKS) as ChargeLook[], (v) => CHARGE_LOOKS[v])];
+    of('proof', 'Proof test', [...new Set([...PROOFS.map((p) => p.factor), now.proof])].sort((x, y) => x - y), (v) => PROOFS.find((p) => p.factor === v) ?? { ...PROOFS[1], name: `${v.toFixed(2)} × the hottest peak` }), of('charge', 'Inspection of the charge', Object.keys(CHARGE_LOOKS) as ChargeLook[], (v) => ({ ...CHARGE_LOOKS[v], about: lookSay(d, v) ?? CHARGE_LOOKS[v].about }))];
 }
 /** Work out what the page shows, the present plan first. Each step takes some 10 to 40 ms. It skips what is known already. */
 export function* work(d: MotorDesign, bb: BurnBack, t: Terms): Generator<'plan' | 'option' | 'fit' | 'rest'> {
@@ -158,7 +159,7 @@ type AddRow<R> = (group: string, key: string, label: string, value: string, page
 export function makingRows<R>(d: MotorDesign, made: { p: Plan; t: Terms }, row: AddRow<R>): R[] {
   const { p, t } = made, m = makeOf(d), q = ROUTES[m.route], add = (key: string, label: string, value: string, page: string, say: string, how: string[]) => row('Making', key, label, value, page, say, how), whole = (v: number) => `£${Math.round(v).toLocaleString('en-GB')}`, seen = LOOKS[m.look];
   return [
-    add('made', 'Made by', q.name, q.page, `${madeBy(d)}. ${q.about}`, [`Inspection of the case: ${low(seen.name)}. ${seen.about}`, m.proof ? `Every case is tested with water at ${f2(m.proof)} × the hottest peak before it is filled.` : 'There is no proof test: the first full pressure is the firing.', `Inspection of the charge: ${low(CHARGE_LOOKS[m.charge].name)}. ${CHARGE_LOOKS[m.charge].about}`]),
+    add('made', 'Made by', q.name, q.page, `${madeBy(d)}. ${q.about}`, [`Inspection of the case: ${low(seen.name)}. ${seen.about}`, m.proof ? `Every case is tested with water at ${f2(m.proof)} × the hottest peak before it is filled.` : 'There is no proof test: the first full pressure is the firing.', `Inspection of the charge: ${low(CHARGE_LOOKS[m.charge].name)}. ${lookSay(d, m.charge) ?? CHARGE_LOOKS[m.charge].about}`]),
     add('one', `Cost of one, in a batch of ${t.qty}`, pounds(p.cost), 'make/cost', 'With its share of what is paid once, and what has to be done again on average.', [`(${whole(p.bill.once)} paid once + ${t.qty} × ${whole(p.bill.each)} + ${whole(p.bill.rework)} for work done again) ÷ ${t.qty} = ${whole(p.cost)}.`, ...p.bill.rows.filter((r) => r.once + r.each >= 0.5).map((r) => `${r.name}: ${r.once >= 0.5 ? `${whole(r.once)} once, and ` : ''}${whole(r.each)} for each motor.`)]),
     add('ready', 'Days for the batch', days(p.days), 'make/cost', 'Working days from the order to the delivery. Every number of days is a game value.', [`These steps follow each other without a gap, and so set the date: ${p.slots.filter((s) => s.critical).map((s) => `${s.name.toLowerCase()} ${Math.round(s.days)}`).join(', ')}.`]),
     add('gone', 'Motors lost', oneIn(shareLost(p), p.risk.n), 'verify/reliability', `Of ${p.risk.n.toLocaleString('en-GB')} motors that were made and fired on paper, from ${degrees(t.cold).replace(' °C', '')} to ${degrees(t.hot)}. The flaw rates are game values.`, [...causesOf(d, p).map((c) => `${c.name}: ${percent(c.share)}.`), `In a batch of ${t.qty} the chance to lose at least one is ${atLeastOne(p)}.`]),

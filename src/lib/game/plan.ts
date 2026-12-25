@@ -11,6 +11,8 @@ import { JOINT, LINING, NOZZLE, SHAPE, billOf, barStock, coreOf, sizeOf, stepsIn
 import { burnsOut } from './hotwall.ts';
 import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, criticalFlaw, isWound, jointEffOf, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
 import { wallStrengths, type MotorDesign } from './motor.ts';
+import { chargeReport, freeSteps, lookSay } from './freemake.ts';
+import { isLoose } from './free.ts';
 
 export const DAYS_NOTE = 'Every number of days is a game value, to compare choices. Real lead times depend on the supplier and the year.';
 
@@ -27,7 +29,8 @@ export function schedule(steps: Step[]): { slots: Slot[]; days: number } {
   for (const s of [...slots].reverse()) { const e = late.get(s.key)!; s.slack = Math.max(0, e - s.end); s.critical = s.slack < 1e-6; for (const k of s.after) late.set(k, Math.min(late.get(k) ?? days, e - s.days)); } return { slots, days };
 }
 /** The steps of a batch. `shop` is what had to be done again, and may be an expected (broken) number. */
-export function stepsOf(d: MotorDesign, qty: number, shop: Shop = noShop()): Step[] {
+export const stepsOf = (d: MotorDesign, qty: number, shop: Shop = noShop()): Step[] => (isLoose(d) ? freeSteps(d, Math.max(1, Math.round(qty)) * sizeOf(d), inOnePiece(d, qty, shop)) : inOnePiece(d, qty, shop));
+function inOnePiece(d: MotorDesign, qty: number, shop: Shop): Step[] {
   const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, Math.round(qty)), size = sizeOf(d), run = ([a, b]: [number, number]) => a + b * n * size, lead = (t: Record<string, number>, key: string | undefined, first: string) => t[key ?? first] ?? t[first];
   const each = m.route === 'bar' ? q.days[2] * size + barStock(d).hours / 8 : q.days[2] * size * tooThin(d, m.route), again = shop.repairs * REPAIR.days + shop.scrapped * (each + 1) + (shop.burst + shop.stretched) * (each + 3), made = m.proof ? 'proof' : m.look !== 'none' ? 'look' : 'case', cut = d.joint === 'thread' || d.joint === 'pins' ? JOINT.days[0] + JOINT.days[1] * n * (d.caseOd / 200) ** 2 : 0, core = coreOf(d), steps = stepsIn(d), lining = LINING[d.insul ?? 'epdm'] ?? LINING.epdm; // after a burst on the rig someone has to find out why; `cut`: the thread in the case, or the holes for the pins
   return [
@@ -63,7 +66,7 @@ export function warningsOf(d: MotorDesign, b: Basis): string[] {
   if (crit !== null && crit < 0.05) out.push('This case is too weak for its hottest peak even without a flaw. The wall has to come first.');
   else if (crit !== null && miss !== null && miss >= crit && (proofLeaves(d, b) ?? Infinity) > crit) out.push(m.look === 'none' ? `Nobody looks for flaws. One of ${f2(crit)} mm would burst the case.` : m.look === 'pt' ? `Penetrant shows only what reaches a surface. A hidden flaw of ${f2(crit)} mm would burst the case.` : `This inspection finds 9 in 10 flaws of ${f2(miss)} mm, and fewer of the smaller ones. One of ${f2(crit)} mm would burst the case.`);
   const last = b.walls.length - 1, hot = b.walls[last].sound; if (burnsOut(d, hot, b.hot, wallStrengths(d, { wall: 1, strength: realShare(d.caseMat ?? 'd6ac', m.route) / d.jointEff }), b.peak[last])) out.push('Even a sound motor burns through on the hottest day: the insulation is too thin.');
-  const hottest = Math.max(...b.bare), limit = b.limit; if (hottest > limit && m.charge !== 'both') out.push(`Behind a crack through the charge or a bad bond the case would reach ${hottest.toFixed(0)} °C. Its limit is ${limit} °C. ${m.charge === 'none' ? 'The charge is not inspected.' : m.charge === 'bore' ? 'A borescope does not show the bonds.' : 'X-ray misses fine cracks.'}`);
+  const hottest = Math.max(...b.bare), limit = b.limit; if (hottest > limit && m.charge !== 'both' && d.port.kind !== 'sticks') out.push(`Behind a crack through the charge or a bad bond the case would reach ${hottest.toFixed(0)} °C. Its limit is ${limit} °C. ${m.charge === 'none' ? 'The charge is not inspected.' : m.charge === 'bore' ? 'A borescope does not show the bonds.' : 'X-ray misses fine cracks.'}`);
   return out;
 }
 
@@ -71,7 +74,7 @@ export type Choice = keyof Make; type Value = Make[Choice];
 export interface Option { value: Value; name: string; about: string; page: string; chosen: boolean; design: MotorDesign; plan: Plan; cost: number; days: number; lost: number } // the last three: the change against the present choice
 /** Every option of one choice, with its plan. The wall stays as it is. */
 export function optionsOf(d: MotorDesign, b: Basis, mass: Masses, qty: number, what: Choice, o: PlanOptions = {}): Option[] {
-  const now = makeOf(d), base = plan(d, b, mass, qty, o), words = (v: Value): { name: string; about: string; page: string } => (what === 'route' ? ROUTES[v as Make['route']] : what === 'look' ? LOOKS[v as Look] : what === 'charge' ? CHARGE_LOOKS[v as ChargeLook] : PROOFS.find((p) => p.factor === v) ?? { name: `${(v as number).toFixed(2)} × the hottest peak`, about: PROOFS[1].about, page: PROOFS[1].page });
+  const now = makeOf(d), base = plan(d, b, mass, qty, o), words = (v: Value): { name: string; about: string; page: string } => (what === 'route' ? ROUTES[v as Make['route']] : what === 'look' ? LOOKS[v as Look] : what === 'charge' ? { ...CHARGE_LOOKS[v as ChargeLook], about: lookSay(d, v as ChargeLook) ?? CHARGE_LOOKS[v as ChargeLook].about } : PROOFS.find((p) => p.factor === v) ?? { name: `${(v as number).toFixed(2)} × the hottest peak`, about: PROOFS[1].about, page: PROOFS[1].page });
   const all: Value[] = what === 'route' ? routesFor(d.caseMat ?? 'd6ac') : what === 'look' ? looksFor(now.route) : what === 'charge' ? (Object.keys(CHARGE_LOOKS) as ChargeLook[]) : [...new Set([...PROOFS.map((p) => p.factor), now.proof])].sort((x, y) => x - y);
   return all.map((value) => { const chosen = value === now[what], design = chosen ? d : setMake(d, { [what]: value }), p = chosen ? base : plan(design, b, mass, qty, o), { name, about, page } = words(value); return { value, name, about, page, chosen, design, plan: p, cost: p.cost - base.cost, days: p.days - base.days, lost: p.lost - base.lost }; });
 }
@@ -87,6 +90,7 @@ function reportsOf(d: MotorDesign, b: Basis, units: Unit[], shop: Shop): string[
   const mended = units.filter((u) => u.shop.repairs).length, checked = n + shop.scrapped + shop.burst + shop.stretched;
   out.push(m.look === 'none' ? `The ${seam}s were not inspected.` : `${s(checked, seam)} ${how[m.look]}: ${shop.repairs ? `${s(shop.repairs, 'flaw')} found and repaired, in ${s(mended, 'motor')}` : shop.scrapped ? `${s(shop.scrapped, 'case')} with ${isWound(d) ? 'damage' : 'flaws'} scrapped and made again` : 'nothing found'}.`);
   if (m.proof) out.push(`Proof test at ${(m.proof * b.hotPeak).toFixed(1)} MPa: ${shop.burst || shop.stretched ? [shop.burst ? `${s(shop.burst, 'case')} burst` : '', shop.stretched ? `${s(shop.stretched, 'case')} stretched for good` : ''].filter(Boolean).join(' and ') + '. New ones were made and tested' : 'all cases held'}.`); else out.push('No proof test. The first full pressure is the firing.');
+  if (isLoose(d) && m.charge !== 'none') out.push(chargeReport(d, n, shop.recast, m.charge === 'bore' ? 'checked by borescope' : m.charge === 'xray' ? 'X-rayed' : 'checked by borescope and X-rayed')); else
   out.push(m.charge === 'none' ? 'The charges were not inspected.' : `${s(n + shop.recast, 'charge')} ${m.charge === 'bore' ? 'checked by borescope' : m.charge === 'xray' ? 'X-rayed' : 'checked by borescope and X-rayed'}: ${shop.recast ? `${s(shop.recast, 'charge')} rejected and cast again` : 'nothing found'}.`);
   const missing = units.filter((u) => !u.delivered).length; if (missing) out.push(`${s(missing, 'motor')} could not be delivered: none of the cases made for ${missing === 1 ? 'it' : 'them'} passed.`); return out;
 }
