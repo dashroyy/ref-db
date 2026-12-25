@@ -8,7 +8,7 @@ import { oneOf, wallAt } from '../lib/game/nozzlepath.ts';
 import { roomOn } from '../lib/game/livery.ts';
 import { bodiesOf } from '../lib/game/free.ts';
 import { holdersOf, lapped, type Holder } from '../lib/game/grid.ts';
-import { lettering } from './livery.ts';
+import { lettering, makerOf } from './livery.ts';
 import { burnable, type Materials } from './materials.ts';
 import { chargeMesh, webGrid } from './chargemesh.ts';
 import { freeMesh } from './freemesh.ts';
@@ -166,7 +166,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
   for (const h of holdersOf(d)) { const { g, faces } = barred(h, arc, U), m = new THREE.Mesh(g, M.grid); m.userData.faces = faces; put('grid', m); } parts.grid ??= Object.assign(new THREE.Group(), { name: 'grid' }); // empty round a charge that is bonded to its case
 
   // the company and the motor's own name, on both sides and clear of the clamps of the stand. They can be changed without building the motor again
-  const room = roomOn(real, stand), under = arc.from + 0.32, signs = lettering({ ...room, M, U, arc, put: (m) => put('case', m), drop: (m) => { parts.case.remove(m); }, // in a cutaway the near side is what is left of the wall below the cut. With six nozzles that is the underside, where nobody could read it
+  const room = roomOn(real, stand), under = arc.from + 0.32, signs = lettering({ ...room, M, U, arc, by: makerOf(real), put: (m) => put('case', m), drop: (m) => { parts.case.remove(m); }, // in a cutaway the near side is what is left of the wall below the cut. With six nozzles that is the underside, where nobody could read it
     fields: [...(arc === FULL ? [{ ...room, at: 1.2 }] : under < 2.35 ? [{ ...room, tall: 46, at: under }] : []), { ...room, at: TAU - 1.2, back: true }] });
   signs.letter(real.name, real.paint);
 

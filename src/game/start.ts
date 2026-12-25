@@ -2,19 +2,16 @@
 // thrust and its numbers. It opens in the sandbox, where Undo brings back the motor that was there.
 import { planOf, type Terms } from '../lib/game/making.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
-import { motorSection, trace } from '../lib/game/sketch.ts';
+import { toScale, trace } from '../lib/game/sketch.ts';
 import { factsOf } from '../lib/game/swap.ts';
 import { TEMPLATES, buildTemplate } from '../lib/game/templates.ts';
-import { h } from './dom.ts';
+import { h, idle } from './dom.ts';
 import { pounds } from './picker.ts';
 import { makeWindow } from './report.ts';
 import { MOST_SAVED, type Shelf } from './saved.ts';
 
 /** `terms`: the batch of the sandbox, which the costs are for. */
 export interface StartHooks { load(d: MotorDesign, head: string): void; shelf: Shelf; terms(): Terms }
-const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 300 }) : setTimeout(f, 16));
-/** The motor cut along its axis. All of the list are drawn to one scale, `span` mm wide, unless one is longer. */
-const drawn = (d: MotorDesign, span = 1620, tall = 360) => { const { svg, box: [x, y, w, t] } = motorSection(d), W = Math.max(span, w), H = Math.max(tall, t); return `<svg class="side" viewBox="${x} ${y - (H - t) / 2} ${W} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${svg}</svg>`; };
 const COLS = ['Motor', 'Cut open, all to one scale', 'Thrust', 'Size', 'Mass', 'Impulse', 'Burn', 'Peak thrust', 'Cost of one'];
 
 export function makeStart(hooks: StartHooks) {
@@ -22,7 +19,7 @@ export function makeStart(hooks: StartHooks) {
   /** One motor. Its pictures and numbers come when the page has a moment for them. */
   const row = (name: string, say: string, learn: string, of: () => MotorDesign, open: (d: MotorDesign) => void, more: Node[] = []) => {
     const cell = (c: string) => h('span', { className: c }), pic = cell('pic'), line = cell('curve'), nums = COLS.slice(3).map((t) => h('span', { className: 'n', 'data-t': t }, '…')), b = h('button', { type: 'button', className: 'mot', onclick: () => open(of()) }, h('span', { className: 'what' }, h('b', {}, name), ...(say ? [h('span', {}, say)] : []), ...(learn ? [h('small', {}, learn)] : [])), pic, line, ...nums);
-    return { li: h('li', {}, b, ...more), fill() { const d = of(), f = factsOf(d), T = 1.04 * f.f.burnTime; pic.innerHTML = drawn(d); line.innerHTML = trace(f.f, T, 1.1 * f.thrust, 80, 34); [`⌀ ${Math.round(d.caseOd)} × ${Math.round(f.length)} mm`, `${f.mass.toFixed(f.mass < 10 ? 1 : 0)} kg`, `${f.impulse.toFixed(f.impulse < 20 ? 1 : 0)} kN·s`, `${f.time.toFixed(1)} s`, `${f.thrust.toFixed(1)} kN`, pounds(planOf(d, f.bb, hooks.terms()).cost)].forEach((t, i) => { nums[i].textContent = t; }); } };
+    return { li: h('li', {}, b, ...more), fill() { const d = of(), f = factsOf(d), T = 1.04 * f.f.burnTime; pic.innerHTML = toScale(d); line.innerHTML = trace(f.f, T, 1.1 * f.thrust, 80, 34); [`⌀ ${Math.round(d.caseOd)} × ${Math.round(f.length)} mm`, `${f.mass.toFixed(f.mass < 10 ? 1 : 0)} kg`, `${f.impulse.toFixed(f.impulse < 20 ? 1 : 0)} kN·s`, `${f.time.toFixed(1)} s`, `${f.thrust.toFixed(1)} kN`, pounds(planOf(d, f.bb, hooks.terms()).cost)].forEach((t, i) => { nums[i].textContent = t; }); } };
   };
   const paint = (focus = false) => {
     // what is being used now gets the focus back when the list is new, and a name that is half typed stays

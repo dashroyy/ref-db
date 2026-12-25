@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { layoutOf, paintAt, type Layout, type Room } from '../lib/game/livery.ts';
 import { BLACK, FACES, LETTERS, PAPER, onTop, paintOf, type Mark } from '../lib/game/mark.ts';
+import type { MotorDesign } from '../lib/game/motor.ts';
 import { faceOf, fontOf, fontsOf, paintLogo, ready, spelt } from './logo.ts';
 import type { Materials } from './materials.ts';
 import { onCase } from './views.ts';
@@ -12,6 +13,8 @@ export interface Maker { name: string; mark: Mark }
 let maker: Maker | null = null, late: () => void = () => {};
 /** Whose name and logo stand on the motors: the player's company, or null. It holds for each motor that is built or lettered after this. */
 export const setMaker = (m: Maker | null) => { maker = m && m.name ? m : null; };
+/** Motors that another company has made: they carry its name and logo, on whatever range they stand. */
+const others = new WeakMap<MotorDesign, Maker>(); export const madeBy = (d: MotorDesign, m: Maker) => { others.set(d, m); return d; }, makerOf = (d: MotorDesign) => others.get(d);
 /** What to do when a font has come late and a motor got its letters only then. */
 export const whenLettered = (f: () => void) => { late = f; };
 
@@ -30,7 +33,7 @@ function write(g: CanvasRenderingContext2D, q: Layout, who: Maker | null, ground
 
 /** A place on a case of 200 mm, in mm: the middle and the length along the motor, the angle of its middle from the top, and the room round the case. `back`: read from the other side. */
 export interface Field { x: number; wide: number; at: number; tall: number; back?: boolean }
-export interface Side extends Pick<Room, 'r' | 'bare' | 'metal'> { M: Materials; U: number; arc: { from: number; to: number }; fields: Field[]; put(m: THREE.Mesh): void; drop(m: THREE.Mesh): void }
+export interface Side extends Pick<Room, 'r' | 'bare' | 'metal'> { M: Materials; U: number; arc: { from: number; to: number }; fields: Field[]; /** The company that made it, if it is not the player's. */ by?: Maker; put(m: THREE.Mesh): void; drop(m: THREE.Mesh): void }
 type How = 'paint' | 'plate' | 'band';
 /** How a company stands on a motor. Bare metal mirrors, so letters straight on it are lost where it is dark: there it gets a plate, unless the player has chosen something else. */
 const howOn = (who: Maker | null, paint: string | null, metal: boolean): How => { const w = who?.mark.wear; return w === 'band' || w === 'paint' || w === 'plate' ? w : !paint && metal ? 'plate' : 'paint'; };
@@ -60,7 +63,7 @@ function wrapped(x: number, w: number, r: number, a: number, b: number, U: numbe
 export function lettering(o: Side) {
   let on: THREE.Mesh[] = [], held: Strip[] = [], job = 0; const clear = () => { for (const m of on) { o.drop(m); m.geometry.dispose(); } for (const s of held) if (!--s.used && s.out) bin(s); on = []; held = []; }, add = (m: THREE.Mesh, how: How) => { m.userData.coat = how; o.put(m); m.castShadow = false; on.push(m); };
   const letter = (own: string | undefined, paint: string | undefined) => {
-    clear(); const mine = ++job; if (own === '') return; const who = maker?.mark.wear === 'none' ? null : maker; if (!who && !own) return; const wait = ready(fontsFor(who, own ?? '')); if (wait) return void wait.then(() => { if (mine === job) { letter(own, paint); late(); } });
+    clear(); const mine = ++job; if (own === '') return; const by = o.by ?? maker, who = by?.mark.wear === 'none' ? null : by; if (!who && !own) return; const wait = ready(fontsFor(who, own ?? '')); if (wait) return void wait.then(() => { if (mine === job) { letter(own, paint); late(); } });
     const painted = paintAt(paint), how = howOn(who, painted, o.metal), ground = how === 'band' ? paintOf(who!.mark.hue) : painted ?? o.bare; let band = 0;
     for (const f of o.fields) {
       const s = strip(who, own ?? '', how, ground, how === 'band' ? f.wide - Math.min(32, 0.15 * f.wide) : f.wide, f.tall); if (!s) continue; const half = Math.min(s.h / 2 / o.r, 1.2); s.used++; held.push(s); add(new THREE.Mesh(wrapped(f.x, s.w, o.r + 0.35, f.at - half, f.at + half, o.U, f.back), coat(s.worn, o.M, s.map, 0xffffff, 0.6, 2)), how); // a band is wider than its letters, and has a line at each end

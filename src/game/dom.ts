@@ -38,5 +38,7 @@ function adopt(a: Node, b: Node) {
   if (a instanceof HTMLInputElement) { const n = b as HTMLInputElement; if (a.type === 'checkbox' || a.type === 'radio') a.checked = n.checked; else if (fresh && !held.has(a) && a.value !== n.value) a.value = n.value; }
   if (a instanceof HTMLSelectElement && a.value !== (b as HTMLSelectElement).value) a.value = (b as HTMLSelectElement).value;
 }
+/** Does something when the page has a moment for it. */
+export const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 300 }) : setTimeout(f, 16));
 /** A button that has nothing to do now. It keeps the focus, which `disabled` would throw away. */
 export const off = (b: HTMLElement, v: boolean) => { if (v) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); };

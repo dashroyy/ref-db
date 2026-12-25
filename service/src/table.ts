@@ -4,7 +4,7 @@ import { drawOrder } from '../../src/lib/game/desk.ts';
 import { idOf, readDesign } from '../../src/lib/game/contract.ts';
 import type { Order } from '../../src/lib/game/contract.ts';
 import { GENERATOR, codeFor, dailyOf } from '../../src/lib/game/orders.ts';
-import { KEPT_WEEKS, LATER, NEVER, SHOWN, daysOf, endOf, judge, listed, motorFor, placed, slotNear, sumOf, type Here, type Place, type Present, type Row, type Slot, type Table, type Told } from '../../src/lib/game/league.ts';
+import { KEPT_WEEKS, LATER, NEVER, SHOWN, daysOf, endOf, judge, listed, motorFor, pastWeeks, placed, slotNear, sumOf, type Here, type Place, type Present, type Row, type Slot, type Table, type Told, type Visit } from '../../src/lib/game/league.ts';
 import { badMark, folded, mixed, rude } from './names.ts';
 
 export type Sql = (query: string, ...values: (string | number | null)[]) => Record<string, unknown>[];
@@ -16,8 +16,12 @@ const keyOf = (token: unknown) => { if (typeof token !== 'string' || !/^[0-9a-f]
 /** What stays of a company that was taken off by hand and has gone: only its tag and its name, in the form in which names are compared, so that the next one cannot bring it back. */
 const BARE = "UPDATE company SET key = 'gone ' || tag, name = '', mark = '{}', seen = 0 WHERE hidden = 1 AND name <> ''";
 
+const shown = (all: readonly Place[]) => all.slice(0, SHOWN.sent).map(({ at: _, ...r }) => r);
+/** The Monday of a week that is over and still kept. Any other is refused. */
+const overOf = (week: unknown, now: number): string => { if (typeof week !== 'string' || !pastWeeks(now).includes(week)) throw new No(404, 'That week is not over, or it is not kept any more.'); return week; };
+
 export class League {
-  sql: Sql; build: string; judged = new Map<string, number[]>(); held = new Map<string, Row[]>(); books: Map<string, { name: string; mark: unknown }> | null = null;
+  sql: Sql; build: string; judged = new Map<string, number[]>(); held = new Map<string, Row[]>(); books: Map<string, { name: string; mark: unknown }> | null = null; ended: { now: string; weeks: string[] } | null = null;
   /** `build`: the version of the service that runs. An order belongs to the code that drew it, so each version draws its own: the game that is published with it has the same. */
   constructor(sql: Sql, build = '') {
     this.sql = sql; this.build = build; // `key` is the hash of a secret that only the player's browser has. No address, no mail, nothing else about a person
@@ -50,11 +54,20 @@ export class League {
   }
   table(now: number): Table {
     const week = weekOf(dateOf(now)), before = dateOf(Date.parse(week) - 7 * DAY), all = placed(this.rows(week)), old = placed(this.rows(before)).filter((r) => r.place <= 3).slice(0, 5);
-    return { week, ends: endOf(week), count: all.length, rows: all.slice(0, SHOWN.sent).map(({ at: _, ...r }) => r), last: old.length ? { week: before, rows: old.map(({ place, name, mark, points, tag }) => ({ place, name, mark, points, tag })) } : null };
+    return { week, ends: endOf(week), count: all.length, rows: shown(all), before: (this.ended?.now === week ? this.ended : (this.ended = { now: week, weeks: pastWeeks(now).filter((w) => this.sql('SELECT 1 FROM result WHERE week = ? LIMIT 1', w).length) })).weeks, last: old.length ? { week: before, rows: old.map(({ place, name, mark, points, tag }) => ({ place, name, mark, points, tag })) } : null };
+  }
+
+  /** The table of a week that is over. */
+  past(week: unknown, now: number): Table { const w = overOf(week, now), all = placed(this.rows(w)); return { week: w, ends: endOf(w), count: all.length, rows: shown(all), last: null }; }
+  /** The motors of a company in a week that is over. Before that nobody sees them, so that nobody can copy one while its points still count. */
+  visit(week: unknown, tag: unknown, now: number): Visit {
+    const w = overOf(week, now), t = typeof tag === 'string' && /^[0-9a-f]{12}$/.test(tag) ? tag : '', c = t ? this.sql('SELECT key, name, mark FROM company WHERE key >= ? AND key < ? AND hidden = 0', t, `${t}g`)[0] : undefined; /* a tag is the start of the key, and no digit of a key comes after "f" */
+    const motors = c ? this.sql('SELECT m.day, m.design, r.points FROM motor m JOIN result r ON r.week = m.week AND r.key = m.key AND r.day = m.day WHERE m.week = ? AND m.key = ? ORDER BY m.day', w, String(c.key)) : []; if (!c || !motors.length) throw new No(404, 'This company has no motors here for that week.');
+    const p = placed(this.rows(w)).find((r) => r.tag === t); return { week: w, tag: t, name: String(c.name), mark: JSON.parse(String(c.mark)), place: p?.place ?? 0, points: p?.points ?? 0, motors: motors.map((m) => ({ day: Number(m.day), points: Number(m.points), design: JSON.parse(String(m.design)) as unknown })) };
   }
 
   /** What is held in memory is read again. */
-  forget() { this.held.clear(); this.books = null; }
+  forget() { this.held.clear(); this.books = this.ended = null; }
   /** The tag of the company behind a secret, if everyone may see it on the table. */
   async tagOf(token: unknown, now = Date.now()): Promise<string | null> { /* it is here, so its name is not given away */ const key = await keyOf(token), c = this.sql('SELECT tag, seen FROM company WHERE key = ? AND hidden = 0', key)[0]; if (c && Number(c.seen) < now - DAY) this.sql('UPDATE company SET seen = ? WHERE key = ?', now, key); return c ? String(c.tag) : null; }
   /** The companies behind some tags, as everyone may see them: first those with a place this week, then the others by name. One that has left or was taken off is not among them. */
@@ -69,7 +82,7 @@ export class League {
     if (!like) throw new No(422, 'The company needs a name with a letter or a number in it.'); if (mixed(name)) throw new No(422, 'A word of this name mixes the letters of two alphabets. Please write it in one.'); const letters = logo.art ? '' : logo.text; if (badMark(letters)) throw new No(422, 'The table takes letters and digits in a logo, and nothing else.'); if (rude(name) || rude(letters)) throw new No(422, 'The table does not take this name. Please choose another one.');
     if (this.sql('SELECT 1 FROM company WHERE folded = ? AND key <> ?', like, key).length) throw new No(409, 'Another company on the table has this name. Please choose another one.');
     if (known) this.sql('UPDATE company SET name = ?, folded = ?, mark = ?, seen = ? WHERE key = ?', name, like, mark, now, key); else this.sql('INSERT INTO company (key, tag, name, folded, mark, seen) VALUES (?, ?, ?, ?, ?, ?)', key, tag, name, like, mark, now);
-    if (!known) this.books = null; else if (known.name !== name || known.mark !== mark) this.forget(); /* a new company has no row yet */ return { key, tag };
+    if (!known) this.books = null; else if (known.name !== name || known.mark !== mark) { const now_ = { name, mark: JSON.parse(mark) as unknown }; for (const all of this.held.values()) for (const r of all) if (r.tag === tag) Object.assign(r, now_); if (this.books?.has(tag)) this.books.set(tag, now_); } /* a new company has no row yet. Of one with a new name the rows stay, so that nobody can use up the day by naming a company again and again */ return { key, tag };
   }
   /** A motor for one of the contracts of this week. The service works its points out itself and believes no number that is sent. */
   async result(q: Record<string, unknown>, now: number): Promise<Told> {

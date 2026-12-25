@@ -14,6 +14,8 @@ const dayAt = (t: number) => new Date(t).toISOString().slice(0, 10), DAY = 864e5
 export const daysOf = (week: string): string[] => Array.from({ length: 7 }, (_, i) => dayAt(Date.parse(week) + i * DAY));
 /** The Monday on which the week is over, as a time. */
 export const endOf = (week: string) => Date.parse(week) + 7 * DAY;
+/** The Mondays of the weeks that are over and still kept, the last one first. */
+export const pastWeeks = (now: number): string[] => Array.from({ length: KEPT_WEEKS - 1 }, (_, i) => dayAt(Date.parse(weekOf(dayAt(now))) - 7 * (i + 1) * DAY));
 export interface Slot { date: string; level: Level; seed: number; code: string; open: boolean }
 /** The seven contracts of a week. One opens on its own day, and stays open until the week is over. */
 export const slotsOf = (week: string, now: number): Slot[] => daysOf(week).map((date) => { const { level, seed } = dailyOf(date); return { date, level, seed, code: codeFor(level, seed), open: Date.parse(date) <= now && now < endOf(week) }; });
@@ -43,11 +45,13 @@ export function placed(rows: readonly Row[]): Place[] {
 }
 /** A row as everyone sees it. When its points came is nobody's business. */
 export type Shown = Omit<Place, 'at'>;
-/** What the service answers when it is asked for the table. `last`: the first three of the week before. */
-export interface Table { week: string; ends: number; count: number; rows: Shown[]; last: { week: string; rows: Pick<Place, 'place' | 'name' | 'mark' | 'points' | 'tag'>[] } | null }
+/** What the service answers when it is asked for the table. `last`: the first three of the week before. `before`: the weeks that are over and that somebody has points in, the last one first; only the table of this week says so. */
+export interface Table { week: string; ends: number; count: number; rows: Shown[]; before?: string[]; last: { week: string; rows: Pick<Place, 'place' | 'name' | 'mark' | 'points' | 'tag'>[] } | null }
 /** A company of the table that has the game open now, with its place of this week; 0 without points yet. `count`: everyone who has the game open, by name or not. */
 export interface Here { tag: string; name: string; mark: unknown; place: number; points: number }
 export interface Present { count: number; companies: number; rows: Here[] }
+/** The motors of a company in a week that is over, for everyone who wants to look at them. `day`: 0 for Monday. `design`: as it was sent, so the page reads it like any other design from outside. */
+export interface Visit { week: string; tag: string; name: string; mark: unknown; place: number; points: number; motors: { day: number; points: number; design: unknown }[] }
 /** What it answers to a result. `points`: of this motor. `best`: of this contract so far. */
 export interface Told { points: number; best: number; total: number; place: number; count: number }
 /** The status of a refusal says what becomes of a motor. 400: it will never be taken. Any other, or no answer at all: not now, so the page keeps the motor and sends it again. The first pages of the table keep it only for 429 and from 500 on, so the service says "not now" with one of these. */
