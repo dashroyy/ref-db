@@ -59,7 +59,7 @@ export const ROUTES: Record<RouteKey, Route> = {
 /** The inspections of the case. `days`: once and for each case. Prices and days are GAME: low enough that a look is worth it on some orders, and not on all. */
 export interface Method { name: string; about: string; page: string; cost: number; days: [number, number] }
 export const LOOKS: Record<Look, Method> = {
-  none: { name: 'None', about: 'Nothing is looked for. A weld then counts for less of the metal.', page: 'make/ndt', cost: 0, days: [0, 0] },
+  none: { name: 'None', about: 'Nothing is looked for. A weld or a wound case then counts for less of its strength.', page: 'make/ndt', cost: 0, days: [0, 0] },
   pt: { name: 'Penetrant', about: 'A dye shows flaws that are open to a surface, and no others. A weld still counts for less of the metal.', page: 'make/ndt', cost: 50, days: [1, 0.04] },
   rt: { name: 'X-ray', about: 'Finds a flaw by the share of the wall that it takes: at least 90% of those deeper than 0.7 of the wall. The better of the two in a thin wall, up to about 1.1 mm.', page: 'make/ndt', cost: 180, days: [2, 0.1] },
   ut: { name: 'Ultrasonic', about: 'Finds at least 90% of the flaws deeper than 0.76 mm, whatever the wall. The better of the two in a wall of more than about 1.1 mm.', page: 'make/ndt', cost: 160, days: [2, 0.08] },
@@ -105,7 +105,9 @@ const ETA: Record<Look, number> = { none: 0.65, pt: 0.65, rt: 0.9, ut: 0.9, both
  * entry, read as this loss × the 0.90 of an X-rayed joint (GAME reading). Thick aluminium bar cools slowly in the quench: 0.88 (GAME).
  */
 export const realShare = (mat: string, route: RouteKey) => (route === 'weld' ? CASE_METALS[mat].eff / 0.9 : route === 'bar' && familyOf(mat) === 'al' ? 0.88 : 1);
-export const jointEffOf = (mat: string, m: Make) => +(realShare(mat, m.route) * (m.route === 'weld' ? ETA[m.look] : 1)).toFixed(4);
+/** GAME: what the strength of a wound case counts for while nobody has looked inside it: a knock may hide in it. It works like the efficiency of a seam: an allowance on paper, and the real case has its whole strength, less a knock if it took one. */
+export const UNSEEN = 0.85;
+export const jointEffOf = (mat: string, m: Make) => +(realShare(mat, m.route) * (m.route === 'weld' ? ETA[m.look] : m.route === 'wound' && m.look === 'none' ? UNSEEN : 1)).toFixed(4);
 /** Change how the motor is made. The result is always legal for the material, and carries the joint efficiency of the route and its inspection. */
 export function setMake(d: MotorDesign, change: Partial<Make>): MotorDesign { const mat = matOf(d), make = legalMake(mat, { ...makeOf(d), ...change }); return { ...d, make, jointEff: jointEffOf(mat, make) }; }
 /** The wall, mm, at which the tube bursts at `factor` × a pressure (MPa), rounded up to 0.05. The outer diameter stays. */

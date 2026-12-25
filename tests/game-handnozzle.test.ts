@@ -8,7 +8,7 @@ import { SANDBOX, FIELDS, LATER, burnBackOf, getField, idOf, rangeOf, readDesign
 import { DRAWN_CONE, coneDays, costOf } from '../src/lib/game/cost.ts';
 import { drawingOf } from '../src/lib/game/drawing.ts';
 import { designOf } from '../src/lib/game/files.ts';
-import { BEGINNINGS, CLIMB, addPoint, beginAs, bentWords, betterStep, drawnOn, dropPoint, flowIn, movePoint, nozzleLive, pointsOf, randomWall, refusal, setLine, setSize, shapeFault, sizesNow, snapPoint, stepsAt, unanswered, verdictOf, wallIn, wallNow, wallWords } from '../src/lib/game/handnozzle.ts';
+import { BEGINNINGS, CLIMB, addPoint, beginAs, bentWords, betterStep, drawnOn, dropPoint, flowIn, followed, movePoint, nozzleLive, pointsOf, randomWall, refusal, setLine, setSize, shapeFault, sizesNow, snapPoint, stepsAt, unanswered, verdictOf, wallIn, wallNow, wallWords } from '../src/lib/game/handnozzle.ts';
 import { makeSteps } from '../src/lib/game/handport.ts';
 import { usualCheck } from '../src/lib/game/usual.ts';
 import { judge, motorFor, slotsOf } from '../src/lib/game/league.ts';
@@ -197,4 +197,10 @@ test('a drawn nozzle keeps its last answer while the throat wears: no step in th
   } assert.ok(crossed >= 3, `${crossed} wear past the edge`);
   // at the edge the board and the firing say the same of the nozzle on the bench
   for (let t = edge - 3; t <= edge + 2; t += 0.25) { const d = setField(beginAs(SANDBOX, 'bell'), 'throatD', t), l = nozzleLive(d, 6); if (l.fault) near(l.lost, 1 - exitLoss(d, (d.exitD / d.throatD) ** 2), 1e-9, `${t} mm`); assert.equal(unanswered(d) === null, l.lost < 0.14, `${t} mm`); }
+});
+test('a drawn nozzle goes along with a new throat or exit where it would lose its answer, in steps of any size, and stays as it is everywhere else', () => {
+  let went = 0; for (const { key } of BEGINNINGS) { const D = beginAs(SANDBOX, key); for (const [size, step, n] of [['throatD', 1.5, 24], ['throatD', 9, 4], ['throatD', 0.25, 110], ['exitD', -4, 18], ['exitD', -15, 5]] as const) {
+    let d = D; for (let i = 1; i <= n; i++) { const e = setField(d, size, D[size] + i * step), q = followed(d, e); assert.equal(unanswered(q), null, `${key}: ${size} ${e[size]}`); if (q !== e) { went++; assert.notEqual(unanswered(e), null, 'only where it has to'); assert.equal(q[size], e[size]); assert.equal(q.profile!.pts.length, D.profile!.pts.length); assert.deepEqual(readDesign(JSON.parse(JSON.stringify(q))), q); } d = q; }
+  } } assert.ok(went > 8, `${went} times`);
+  const D = beginAs(SANDBOX, 'bell'), e = setField(D, 'throatD', D.throatD + 2); assert.equal(followed(D, e), e, 'it still has an answer'); assert.equal(followed(SANDBOX, setField(SANDBOX, 'throatD', 70)).profile, undefined); const bad = setField(D, 'throatD', 80); assert.equal(followed(bad, setField(bad, 'throatD', 81)).profile, bad.profile, 'one without an answer before is left alone');
 });

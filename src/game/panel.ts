@@ -43,7 +43,7 @@ import { makeCross } from './cross.ts';
 import { gridsOf, moveCorner, radiiOf, snapCorner } from '../lib/game/handport.ts';
 import { makeSketcher } from './sketcher.ts';
 import { makeNozzleBoard } from './nozzleboard.ts';
-import { refusal } from '../lib/game/handnozzle.ts';
+import { followed, refusal } from '../lib/game/handnozzle.ts';
 import { NO_ANSWER } from '../lib/game/nozzleflow.ts';
 import { icon, label } from './icons.ts';
 import { h, held, morph, off } from './dom.ts';
@@ -125,9 +125,11 @@ export function makePanel(hooks: PanelHooks) {
   const keep = (d: MotorDesign) => { const q = here(); if (q.past[q.past.length - 1] !== d) q.past.push(d); if (q.past.length > 100) q.past.shift(); q.future = []; };
   const put = (d: MotorDesign, dragging = false) => { had.changed(design, d); design = here().d = d; own.add(which()); if (dragging) loose = true; else save(); update(dragging); }; // the end of a drag saves: see drop()
   /** One change, and one step to undo. A change that changes nothing is none. */
-  const set = (d: MotorDesign) => { base = null; if (sameDesign(d, design)) { if (loose) save(); return; } keep(design); put(d); };
+  /** A drawn nozzle goes along with a new throat or exit, where it would lose its answer otherwise, and the card says so. */
+  const along = (from: MotorDesign, to: MotorDesign) => { const d = followed(from, to); if (d !== to) note = { d, head: 'The drawn nozzle went along.', text: 'At the new size its first point would have come too near to the round behind the throat. The points moved with that round, and the wall between it and the lip kept its form.' }; return d; };
+  const set = (to: MotorDesign) => { const d = along(design, to); base = null; if (sameDesign(d, design)) { if (loose) save(); return; } keep(design); put(d); };
   /** One moment of a drag, or of an arrow key that is held. Each starts from the design before it, so that rounding does not add up, and all of it is one step to undo. */
-  const drag = (to: (from: MotorDesign) => MotorDesign) => { base ??= design; const d = to(base); if (sameDesign(d, design)) return; keep(base); put(d, true); };
+  const drag = (to: (from: MotorDesign) => MotorDesign) => { base ??= design; const d = along(base, to(base)); if (sameDesign(d, design)) return; keep(base); put(d, true); };
   const drop = () => { const from = base; base = null; if (!from || design === from) return; const q = here(); if (sameDesign(design, from)) { if (q.past[q.past.length - 1] === from) q.past.pop(); design = q.d = from; } save(); update(false); };
   const step = (from: 'past' | 'future', to: 'past' | 'future') => { const q = here(), d = q[from].pop(); if (!d) return; base = null; note = null; /* it spoke of the step that goes */ q[to].push(design); put(d); }, undo = () => step('past', 'future'), redo = () => step('future', 'past');
   /** The hand has left the sliders, or the key is up. A slider that is back where it started sends no event of its own. */

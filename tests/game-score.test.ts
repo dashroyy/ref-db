@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CALL_SPAN, CONTRACT, bidOf, choose, review, setField, setMetal, setPort, type Extra, type Order } from '../src/lib/game/contract.ts';
-import { looksFor, makeOf, setMake, type ChargeLook, type Make } from '../src/lib/game/make.ts';
+import { CALL_SPAN, CONTRACT, bidOf, burnBackOf, callScore, choose, deliver, fireOne, firstOf, review, setField, setMetal, setPort, type Extra, type Order } from '../src/lib/game/contract.ts';
+import { UNSEEN, isWound, jointEffOf, looksFor, makeOf, setMake, type ChargeLook, type Make } from '../src/lib/game/make.ts';
 import { oneIn } from '../src/lib/game/making.ts';
-import type { MotorDesign } from '../src/lib/game/motor.ts';
+import { fire, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
+import { strayOf } from '../src/lib/game/stray.ts';
 import { startFor } from '../src/lib/game/orders.ts';
 import { overall } from '../src/lib/game/outline.ts';
-import { CALL_SHARE, LOST, MEDALS, RULES, SPAN, accepted, compare, fullAt, kept, mayLose, medalFor, pointsOf, sayLine, scoreOf, tally, worstOf, type LineKey, type Score } from '../src/lib/game/score.ts';
+import { CALL_SHARE, LOST, MEDALS, RULES, SPAN, accepted, compare, faulty, fullAt, kept, mayLose, medalFor, pointsOf, sayLine, scoreOf, tally, worstOf, type LineKey, type Score } from '../src/lib/game/score.ts';
 import { CAREER_KEY, RANKS, dayOf, linkTo, newCareer, rankOf, readCareer, record, resultOf, shareText, streakOn, type Career, type Done } from '../src/lib/game/career.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`), o = CONTRACT, v = o.rival, KEYS = Object.keys(o.weights) as LineKey[];
@@ -34,7 +35,7 @@ test('a design that misses a line, or a batch that is sent back, has no points b
 test('medals, shares and rules are said in plain words', () => {
   assert.deepEqual(MEDALS.map((m) => medalFor(m.from)), MEDALS.map((m) => m.key)); assert.equal(medalFor(0), 'bronze'); assert.equal(medalFor(100), 'platinum'); assert.equal(medalFor(MEDALS[1].from - 1), 'silver');
   assert.equal(oneIn(1 / 80), '1 in 80'); assert.equal(oneIn(0.0123), '1 in 81'); assert.equal(oneIn(0.004), '1 in 250'); assert.equal(oneIn(1 / 1234), '1 in 1,200'); assert.equal(oneIn(0), 'fewer than 1 in 830'); assert.equal(oneIn(1), 'all of them'); assert.equal(oneIn(0.4), '1 in 2.5'); assert.equal(sayLine('cost', 8309), '£8,310'); assert.equal(sayLine('days', 93.9), '94 days'); assert.equal(sayLine('mass', NaN), '–'); assert.equal(sayLine('reliability', 0.0125), '1 in 80 lost'); assert.deepEqual([sayLine('reliability', 0), sayLine('reliability', 1), sayLine('reliability', 0.41)], ['fewer than 1 in 830 lost', 'all of them lost', '41 in 100 lost']); // the same words as on the Make page
-  assert.equal(compare(o, v)[3].name, 'Motors lost'); assert.match(RULES[4], new RegExp(`100 points when it is exact, and none when it is ${100 * CALL_SPAN}% off`));
+  assert.equal(compare(o, v)[3].name, 'Motors lost'); assert.match(RULES[4], new RegExp(`100 points when it is exact, and none at ${100 * CALL_SPAN}% off.*fault from the shop, the drawing counts`));
   assert.ok(RULES.length >= 4 && RULES.length <= 6); for (const r of RULES) assert.ok(r.length > 40 && r.length < 260 && /\.$/.test(r) && !/undefined|NaN/.test(r), r); assert.match(RULES[5], new RegExp(`Silver: ${MEDALS[2].from}.*Gold: ${MEDALS[1].from}.*Platinum: ${MEDALS[0].from}`));
 });
 
@@ -151,4 +152,19 @@ test('only an accepted batch is a result, and the text to share is three short l
 
 test('days are scored as they are shown, in whole days', () => {
   const q = { ...o, rival: { ...v, days: 76.7 } }, line = (days: number) => compare(q, { ...v, days }).find((l) => l.key === 'days')!; assert.equal(line(77.2).points, 50, 'both say 77 days'); assert.equal(line(77.2).said.yours, line(77.2).said.rivals); assert.ok(line(76.4).points > 50);
+});
+
+test('a first motor with a fault from the shop: the call counts against the drawing, and otherwise against what was measured', () => {
+  // batches of the first contract, whose first motor is: sound; read far off by a crack; burst by a flaw; burned through by a bad bond, once far off and once not
+  const o = CONTRACT, d = o.rival.design, bb = burnBackOf(d); for (const [seed, end, bad, isFar] of [[0, 'good', false, false], [2, 'good', false, false], [228, 'good', true, true], [30, 'burst', true, true], [1, 'burned', true, true], [73, 'burned', true, false]] as const) {
+    const lot = deliver(d, o, bb, seed), q = fireOne(lot, firstOf(lot)), r = q.result!, drawn = fire(d, { tempC: q.tempC, holds: true }, bb), far = strayOf(d, drawn.peak, r.firing.peak); assert.deepEqual([q.end, faulty(d, q.unit, r, lot.basis, far), !!far], [end, bad, isFar], `batch ${seed}`);
+    const exact = (f: typeof drawn) => ({ peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }), against = bad ? drawn : r.firing; near(callScore(exact(against), against), 100, 1e-6); const s = scoreOf(o, d, exact(against), seed), none = scoreOf(o, d, null, seed); if (s.state === 'accepted') near(s.total - none.total, 100 * CALL_SHARE, 1, `batch ${seed}: an exact call has all of its points`);
+  }
+  // a wall that is too thin is the player's own: then the burst counts
+  const thin = setField(d, 'wall', 0.4, true), lot = deliver(thin, o, burnBackOf(thin), 3), q = fireOne(lot, firstOf(lot)); if (q.result?.lost === 'burst') assert.equal(faulty(thin, q.unit, q.result, lot.basis, strayOf(thin, fire(thin, { tempC: q.tempC, holds: true }).peak, q.result.firing.peak)), false); else assert.fail('it was to burst');
+});
+
+test('a wound case that nobody inspects counts for 0.85 of its strength, any inspection gives all of it, and a metal one with no weld is as before', () => {
+  const of = (mat: string, look: Make['look']) => jointEffOf(mat, { ...makeOf({ ...CONTRACT.rival.design, ...setMetal(CONTRACT.rival.design, mat) } as MotorDesign), look }); for (const mat of ['carbon', 'aramid']) { assert.equal(of(mat, 'none'), UNSEEN); for (const l of looksFor('wound').filter((x) => x !== 'none')) assert.equal(of(mat, l), 1, `${mat} ${l}`); }
+  const w = setMetal(CONTRACT.rival.design, 'carbon') as MotorDesign; assert.ok(isWound(w)); const f = (l: Make['look']) => strengths(setMake(w, { look: l })).case; near(f('none') / f('ut'), UNSEEN, 1e-6); // the closure keeps its strength assert.equal(setMake(w, { look: 'none' }).jointEff, UNSEEN); assert.equal(setMake(setMake(w, { look: 'none' }), { look: 'ut' }).jointEff, 1);
 });

@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { holds, rankOf, readCareer, record, sayBest, type Done } from '../src/lib/game/career.ts';
 import { CONTRACT, SANDBOX, bidOf, burnBackOf, deliver, fireOne, firstOf, readDesign, review, setField, tempOf, toContract } from '../src/lib/game/contract.ts';
 import { AGAIN, MOST_JOBS, aboutOf, callOf, demandsOf, drawOrder, isOld, joined, lockCall, readCall, readDesk, readDraw, tidyCode, turnTo, versionOf, type Desk, type First, type Job } from '../src/lib/game/desk.ts';
-import { fire } from '../src/lib/game/motor.ts';
+import { UNSEEN, isWound } from '../src/lib/game/make.ts';
+import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { GENERATOR, LEVELS, codeFor, makeOrder, type Level, draftFor, startFor } from '../src/lib/game/orders.ts';
 import { shortStory } from '../src/game/rack.ts';
 
@@ -51,8 +52,10 @@ test('two tabs: a call that is locked in one can not be made again in the other'
 /** What the page wrote with version 1 and with version 2 of the orders, each made by its own code: four orders with the rival's design, its call, and the medal for its batch. For version 2 also what the motor did when it was fired. */
 interface Stored { desk: Record<string, unknown> & { contract: unknown; code: string; jobs: Job[]; calls: Record<string, First> }; career: { done: Done[] }; orders: { code: string; impulse: number; rival: { mass: number; cost: number; days: number; lost: number }; fired?: { peak: number; impulse: number; action: number } }[] }
 const [V1, V2] = [1, 2].map((v) => JSON.parse(readFileSync(new URL(`./game-desk-v${v}.json`, import.meta.url), 'utf8')) as Stored);
+/** Since version 5 a wound case that nobody inspects counts for less. */
+const since5 = (d: MotorDesign): MotorDesign => (isWound(d) && d.make?.look === 'none' ? { ...d, jointEff: UNSEEN } : d);
 for (const [version, V] of [[1, V1], [2, V2]] as const) test(`a desk of version ${version}: every design loads, and no old call and no old draw counts for the order as it is now`, () => {
-  const s = V.desk, old = readDesk(s); assert.ok(GENERATOR > version); assert.equal(old.code, s.code); assert.deepEqual(old.jobs, s.jobs); assert.equal(old.jobs.length, 3); assert.deepEqual(readDesign(s.contract), s.contract); assert.equal((s.draw as { v: number }).v, version); assert.equal(versionOf(s), version); assert.equal(readDraw(s.draw), 1, 'the draw that worked then does not count');
+  const s = V.desk, old = readDesk(s); assert.ok(GENERATOR > version); assert.equal(old.code, s.code); assert.deepEqual(old.jobs, s.jobs.map((j) => ({ ...j, d: since5(j.d) }))); assert.equal(old.jobs.length, 3); assert.deepEqual(readDesign(s.contract), since5(s.contract as MotorDesign)); assert.equal((s.draw as { v: number }).v, version); assert.equal(versionOf(s), version); assert.equal(readDraw(s.draw), 1, 'the draw that worked then does not count');
   assert.ok(isOld(s)); assert.ok(!isOld({ ...s, v: GENERATOR })); for (const v of [null, undefined, 3, {}, { code: '1-00001' }]) assert.ok(!isOld(v), 'nothing was kept, so there is nothing to tell'); assert.match(AGAIN.text, /designs are all here.*medals stay.*bids are new/);
   let desk = old; assert.equal(Object.keys(desk.calls).length, 4); for (const { code } of V.orders) { assert.equal(versionOf(desk.calls[code]), version); assert.equal(callOf(desk, code), null, `${code}: the call was for another motor`); } assert.deepEqual(readDesk(JSON.parse(JSON.stringify(desk))), desk);
   desk = lockCall(desk, s.code, { call: s.calls[s.code].call, was: s.calls[s.code].was, points: 12 }); assert.equal(callOf(desk, s.code)!.points, 12, 'a new call is locked'); assert.equal(callOf(lockCall(desk, s.code, first(99)), s.code)!.points, 12); assert.equal(callOf(readDesk(JSON.parse(JSON.stringify(desk))), s.code)!.points, 12);

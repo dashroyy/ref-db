@@ -153,10 +153,10 @@ test('the plan: tools pay back in a big batch, bar is quick in a small one, and 
   assert.equal(P.optionsOf(K.setMake(d, { proof: 1.4 }), B0, m, 12, 'proof', { n: 50 }).length, 4); const p = P.plan(d, B0, m, 12); near(p.any, 1 - (1 - p.lost / 12) ** 12, 1e-9); assert.ok(p.critical! < p.missed!); assert.ok(p.warnings.some((w) => /finds 9 in 10 flaws of .* mm, and fewer of the smaller ones/.test(w)));
 });
 
-test('no way of making the motor is the cheapest, the quickest and the safest at once', () => {
+test('no way of making the motor is the cheapest, the quickest, the safest and the lightest at once', () => {
   for (const mat of ['d6ac', 's4130', 'titanium', 'maraging', 'aluminium', 'carbon']) {
-    const ways = K.routesFor(mat).flatMap((route) => K.looksFor(route).flatMap((look) => [0, 1.1].map((proof) => { const d = made(mat, { route, look, proof }), r = K.robustness(d, B0, { n: 1200 }); return { d, r, id: `${route} ${look} ${proof}` }; })));
-    for (const n of [4, 12, 50]) { const q = ways.map(({ d, r, id }) => { const shop = Object.fromEntries(Object.entries(r.shop).map(([k, v]) => [k, v * n])) as unknown as K.Shop; return { id, cost: billOf(d, massOf(d), B0.charge, n, shop).one, days: P.schedule(P.stepsOf(d, n, shop)).days, lost: r.lost + r.undelivered }; }), low = (k: 'cost' | 'days' | 'lost') => Math.min(...q.map((w) => w[k])); assert.deepEqual(q.filter((w) => w.cost < low('cost') + 1 && w.days < low('days') + 0.01 && w.lost < low('lost') + 1e-4).map((w) => w.id), [], `${mat} ${n}`); }
+    const ways = K.routesFor(mat).flatMap((route) => K.looksFor(route).flatMap((look) => [0, 1.1].map((proof) => { const d = made(mat, { route, look, proof }), r = K.robustness(d, B0, { n: 1200 }); return { d, r, mass: massOf(d).total, id: `${route} ${look} ${proof}` }; }))); // a wound case that nobody inspects is the cheapest and the quickest, and its thicker wall holds: it pays in mass
+    for (const n of [4, 12, 50]) { const q = ways.map(({ d, r, mass, id }) => { const shop = Object.fromEntries(Object.entries(r.shop).map(([k, v]) => [k, v * n])) as unknown as K.Shop; return { id, cost: billOf(d, massOf(d), B0.charge, n, shop).one, days: P.schedule(P.stepsOf(d, n, shop)).days, lost: r.lost + r.undelivered, mass }; }), low = (k: 'cost' | 'days' | 'lost' | 'mass') => Math.min(...q.map((w) => w[k])); assert.deepEqual(q.filter((w) => w.cost < low('cost') + 1 && w.days < low('days') + 0.01 && w.lost < low('lost') + 1e-4 && w.mass < low('mass') + 0.01).map((w) => w.id), [], `${mat} ${n}`); }
   }
 });
 

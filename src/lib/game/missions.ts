@@ -40,7 +40,7 @@ const WRITTEN: Written[] = [
     bid: [32.39, 15037, 106.3, 0.0096], rival: { caseOd: 180, caseMat: 'glass', make: { charge: 'xray' }, propellant: 'e', wall: 2.7, insul: 'nbr', insulation: 2.3, endInsulation: 6.6, grainLength: 755, port: slots(8, 72, 9, 117), throatD: 55.4, exitD: 165.6, coneMat: 'gphen' },
     bench: 'On the bench is a first draft in D6AC steel, the metal that the shop uses for most of its cases. It meets every line of the order.',
     draft: { caseOd: 180, make: { charge: 'xray' }, propellant: 'e', wall: 2.25, insulation: 0.6, endInsulation: 1.3, grainLength: 700, port: slots(8, 72, 9, 117), throatD: 52.7, exitD: 165.6 },
-    chief: { caseOd: 180, caseMat: 'aramid', make: { look: 'none', charge: 'both' }, propellant: 'e', wall: 2.6, insulation: 1.8, endInsulation: 5.5, grainLength: 735, port: slots(8, 72, 9, 117), throatD: 54.7, exitD: 165.6 },
+    chief: { caseOd: 180, caseMat: 'aramid', make: { look: 'ut', charge: 'both' }, propellant: 'e', wall: 2.6, insulation: 1.8, endInsulation: 5.5, grainLength: 735, port: slots(8, 72, 9, 117), throatD: 54.7, exitD: 165.6 },
     before: [page('materials/trade-study', 'Trade study', 'Musts and wants'), page('materials/selection', 'Material selection', 'The idea: a performance index')],
     after: [page('motor/composite-cases', 'Composite cases', 'Temperature, moisture and the resin'), page('materials/selection', 'Material selection', 'Worked example: choosing a case material')] },
 

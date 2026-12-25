@@ -9,7 +9,7 @@
 
 import { HELD, JOINT, LINING, SHAPE, billOf, barStock, coneDays, coreOf, sizeOf, stepsIn, type Bill, type Masses } from './cost.ts';
 import { burnsOut } from './hotwall.ts';
-import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, criticalFlaw, isWound, jointEffOf, longShape, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
+import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, UNSEEN, criticalFlaw, isWound, jointEffOf, longShape, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
 import { wallStrengths, type MotorDesign } from './motor.ts';
 import { chargeReport, freeSteps, lookSay } from './freemake.ts';
 import { isLoose } from './free.ts';
@@ -72,6 +72,7 @@ export function warningsOf(d: MotorDesign, b: Basis): string[] {
   else if (m.proof && lim.yields <= m.proof * 1.08) out.push(`The proof test at ${f2(m.proof)} is close to the yield of the case, at ${f2(lim.yields)}. Some cases will stretch and be scrapped.`);
   if (d.wall < thin) out.push(`A wall of ${f2(d.wall)} mm is thin for this route: below ${f2(thin)} mm it scatters more and takes ${tooThin(d, m.route).toFixed(1)} times the work.`);
   if (m.route === 'weld' && jointEffOf(d.caseMat ?? 'd6ac', { ...m, look: 'rt' }) > d.jointEff) out.push(`Without X-ray or ultrasonic a seam counts for ${f2(d.jointEff)} of the metal instead of ${f2(jointEffOf(d.caseMat ?? 'd6ac', { ...m, look: 'rt' }))}, so the burst factor on paper is lower.`);
+  if (m.route === 'wound' && m.look === 'none') out.push(`Nobody looks inside this wound case. A knock may hide in it, so its strength counts for ${f2(UNSEEN)} (game value), and the burst factor on paper is lower.`);
   if (crit !== null && crit < 0.05) out.push('This case is too weak for its hottest peak even without a flaw. The wall has to come first.');
   else if (bad !== null && bad < d.wall && miss !== null && miss >= bad && (proofLeaves(d, b, shape) ?? Infinity) > bad) out.push(m.look === 'none' ? `Nobody looks for flaws. ${one} ${deep}` : m.look === 'pt' ? `Penetrant shows only what reaches a surface. ${shape ? 'A long hidden flaw,' : 'A hidden flaw of'} ${deep}`
     : `${miss >= d.wall ? 'In a wall this thin the inspection can miss a flaw of any depth.' : `This inspection finds 9 in 10 flaws of ${f2(miss)} mm, and fewer of the smaller ones.`} ${one} ${deep}`);

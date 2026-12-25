@@ -214,8 +214,8 @@ function draft(level: Level, seed: number, go: number): Order | null {
   return null;
 }
 /** The version of the generator. A page keeps the number of the draw that worked together with it, so raise it by one with every change, here or in the model, after which any order comes from another draw. A test counts the draws of sixty orders. With a new version the same code gives another
- * order: designs that were kept for the old one still load (desk.ts), its medal stays in the career (career.ts), and its bid and its call count no more. Version 2: thrust, c*, throat wear and the heat of the case as they are since December 2026. Version 3: a batch is judged by the limit of the customer, also for a motor without a flaw. Version 4: the prices of December 2026, above all that of tungsten; flat ends of segments that burn at the rate of still gas; and no gas where the thicker insulation of two stands. */
-export const GENERATOR = 4;
+ * order: designs that were kept for the old one still load (desk.ts), its medal stays in the career (career.ts), and its bid and its call count no more. Version 2: thrust, c*, throat wear and the heat of the case as they are since December 2026. Version 3: a batch is judged by the limit of the customer, also for a motor without a flaw. Version 4: the prices of December 2026, above all that of tungsten; flat ends of segments that burn at the rate of still gas; and no gas where the thicker insulation of two stands. Version 5: a wound case that nobody inspects counts for less. */
+export const GENERATOR = 5;
 /** Makes an order one draw at a time. It yields the number of draws so far, and returns the order. `from`: the first draw to make, for a page that knows which one worked. */
 export function* orderSteps(level: Level, seed: number, from = 1): Generator<number, Order> { for (let go = from; level; go++) { const o = draft(level, seed, go); if (o) return o; yield go; } return missionAt(seed)?.order ?? CONTRACT; }
 /** The order of a level and a seed, always the same. Level 0 is the demonstration, or the mission with this seed. */

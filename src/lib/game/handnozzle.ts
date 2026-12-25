@@ -115,6 +115,17 @@ export const refusal = (d: MotorDesign, rough = false): string | null => (shapeF
 /** The firing counts a drawn nozzle for which the calculation has no answer as one that loses `NO_ANSWER`. It is said wherever the motor is judged, because a new throat or exit can bring it about without a look at the drawing. Null while there is an answer. */
 export const unanswered = (d: MotorDesign): string | null => (d.profile && exitLoss(d, (d.exitD / d.throatD) ** 2) === NO_ANSWER ? `The calculation has no answer for the drawn nozzle at this throat and exit, so ${Math.round(100 * (1 - NO_ANSWER))}% of the push counts as lost. ${refusal(d, true) ?? ''}`.trim() : null);
 
+/** Another throat or exit moves the end of the round behind the throat, and a point can come to lie in it. So where a drawn nozzle would lose its answer by a change of size, its points go along: they keep their
+ * place between the end of the round and the lip. The same design again where nothing has to move or nothing helps. */
+export function followed(was: MotorDesign, d: MotorDesign): MotorDesign {
+  if (!d.profile || !was.profile || d === was || JSON.stringify(was.profile.pts) !== JSON.stringify(d.profile.pts) || unanswered(d) === null || unanswered(was) !== null) return d;
+  const from = wallIn(was), [x0, r0] = from.knots[0], a = sizesNow(was), b = sizesNow(d), k = Math.atan(from.slopes[0][1]), rd = d.profile.out * b.rt, x1 = rd * Math.sin(k), r1 = b.rt + rd * (1 - Math.cos(k)), whole = from.knots.length === d.profile.pts.length + 2 && x1 < b.len && r1 < b.re;
+  const P = whole ? pointsOf(was).slice(0, -1).map(([x, r]): Pt => [(x1 + ((x - x0) * (b.len - x1)) / (a.len - x0)) / b.len, (r1 + ((r - r0) * (b.re - r1)) / (a.re - r0) - b.rt) / (b.re - b.rt)]) : d.profile.pts, [[u, w], [u2, w2]] = P;
+  // where that alone does not do it, the first point moves towards the next one, by the least that helps, or a little further out
+  for (const t of [0, 0.1, 0.2, 0.35, 0.5, 0.7]) for (const out of [0, 0.01, 0.02, 0.04]) { const q = put(d, { pts: [[r4(u + t * (u2 - u)), r4(Math.min(w2, w + t * (w2 - w) + out))], ...P.slice(1).map(([x, y]): Pt => [r4(x), r4(y)])] }); if (!shapeFault(q) && unanswered(q) === null) return q; }
+  return d;
+}
+
 // ---- the numbers beside the drawing ----
 /** The nozzle at one chamber pressure. `lost`: the share of the push that goes to the sides. `cf`: thrust ÷ (pressure · throat area), with all losses of the game. `ratio`: mean pressure at the exit ÷ outside. `lip`: the pressure at the wall there ÷ chamber pressure, `leaves`: the chamber pressure below which the gas leaves the wall at the lip, MPa. `cone`: throat to lip, `length`: the whole motor, mm. `mass`: without propellant, kg. `each`, `once`: £, `days`: working days of the exit cone. `impulse`: kN·s, only in the full answer. */
 export interface NozzleLive { d: MotorDesign; flow: NozzleFlow; fault: { say: string; at: number } | null; climb: number; lambda: number; lost: number; cf: number; ratio: number; leaves: number; cone: number; length: number; mass: number; throughput: number; each: number; once: number; days: number; impulse: number }

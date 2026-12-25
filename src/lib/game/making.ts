@@ -9,7 +9,7 @@ import { hoopLame } from '../pv.ts';
 import type { BurnBack } from '../grain.ts';
 import { roughly } from './cost.ts';
 import { CONTRACT, FIELDS, burnBackOf, caseLimit, degrees, maxExpected, rangeOf, review, setField, type Order } from './contract.ts';
-import { CHARGE_LOOKS, KNOCK_MOST, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
+import { CHARGE_LOOKS, KNOCK_MOST, LOOKS, PROOFS, ROUTES, UNSEEN, basisOf, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
 import { massOf } from './mass.ts';
 import { caseRi, fire, metalOf, strengths, type Firing, type MotorDesign } from './motor.ts';
 import { plan, type Choice, type Plan, type Slot } from './plan.ts';
@@ -46,16 +46,16 @@ export function soundOf(d: MotorDesign, bb: BurnBack, t: Terms): Sound {
 export const knownPlan = (d: MotorDesign, t: Terms) => plans.get(planKey(d, t)), knownSound = (d: MotorDesign, t: Terms) => sounds.get(soundKey(d, t));
 export function planOf(d: MotorDesign, bb: BurnBack, t: Terms): Plan { const k = planKey(d, t), old = plans.get(k); if (old) return old; const s = soundOf(d, bb, t); /* the mass goes with the route: a case without a seam holds more, its closure is made for that, and so it is heavier and dearer */ return plans.put(k, plan(d, madeIn(s.b, t.floor), massOf(d, s.b.charge).parts, t.qty, { impulse: t.impulse })); }
 
-/** What an inspection of the case does, for the way in which the case is made: only a weld counts for less when nobody looks inside it, and a wound case has knocks and no cracks. */
-const aboutLook = (route: RouteKey, l: Look): string => (route === 'weld' ? LOOKS[l].about : l === 'none' ? 'Nothing is looked for.' : l === 'pt' ? 'A dye shows flaws that are open to a surface, and no others.' : route !== 'wound' ? LOOKS[l].about : l === 'rt' ? 'Finds 9 in 10 of the cases that lost a quarter of their strength to a knock (game value).' : l === 'ut' ? 'Finds 9 in 10 of the cases that lost a tenth of their strength to a knock (game value).' : LOOKS[l].about);
+/** What an inspection of the case does, for the way in which the case is made: a weld and a wound case count for less when nobody looks inside them, and a wound case has knocks and no cracks. */
+const aboutLook = (route: RouteKey, l: Look): string => (route === 'weld' ? LOOKS[l].about : l === 'none' ? (route === 'wound' ? `Nothing is looked for. A knock may hide in the case, so its strength counts for ${f2(UNSEEN)} (game value).` : 'Nothing is looked for.') : l === 'pt' ? 'A dye shows flaws that are open to a surface, and no others.' : route !== 'wound' ? LOOKS[l].about : l === 'rt' ? 'Finds 9 in 10 of the cases that lost a quarter of their strength to a knock (game value).' : l === 'ut' ? 'Finds 9 in 10 of the cases that lost a tenth of their strength to a knock (game value).' : LOOKS[l].about);
 /**
  * What an inspection of a wound case can save here, beside its options. With the burst factors that orders ask for, the largest knock of the game leaves enough strength, so every inspection shows the
  * same losses; the page says why, and from which factor down it pays. Empty for a case that is not wound, or while its firing is not worked out yet.
  */
 export function sayKnock(d: MotorDesign, t: Terms): string {
-  const s = isWound(d) ? knownSound(d, t) : undefined; if (!s) return ''; const q = strengths(d), has = Math.min(q.case, q.dome) / s.most, left = has * (1 - KNOCK_MOST), down = (v: number) => f2(Math.floor(100 * v + 1e-9) / 100), most = Math.round(100 * KNOCK_MOST), p = knownPlan(d, t), gone = p?.risk.by.flaw ?? 0;
-  const start = `A knock takes at most ${most}% of the strength of a wound case. This one holds ${down(has)} × the maximum expected pressure, so the largest knock leaves ${down(left)} ×.`, pays = f2(Math.ceil(100 / (1 - KNOCK_MOST)) / 100);
-  if (left >= 1 && !gone) return `${start} It holds all the same: here an inspection or a proof test costs money and days, and saves no motor. ${t.factor * (1 - KNOCK_MOST) >= 0.96 ? `It pays only when a case holds less than ${pays} ×, and ${t.order ? 'this order' : 'the check'} asks for at least ${f2(t.factor)}.` : `It pays when a case holds less than ${pays} ×.`}`;
+  const s = isWound(d) ? knownSound(d, t) : undefined; if (!s) return ''; const q = strengths(d), none = makeOf(d).look === 'none', has = Math.min(q.case, q.dome) / d.jointEff / s.most /* a sound case: the allowance for what nobody has seen is on paper only */, left = has * (1 - KNOCK_MOST), down = (v: number) => f2(Math.floor(100 * v + 1e-9) / 100), most = Math.round(100 * KNOCK_MOST), p = knownPlan(d, t), gone = p?.risk.by.flaw ?? 0;
+  const start = `A knock takes at most ${most}% of the strength of a wound case. ${none ? 'A sound one of this wall' : 'This one'} holds ${down(has)} × the maximum expected pressure, so the largest knock leaves ${down(left)} ×.`;
+  if (left >= 1 && !gone) return `${start} It holds all the same, so an inspection saves no motor here. What it saves is wall: ${none ? `without one the strength counts for only ${f2(UNSEEN)} (a game value), and the wall has to make up for that` : `without it the strength would count for only ${f2(UNSEEN)} (a game value), and the wall would have to be thicker`}.`;
   return `${start} So a large knock can burst it${gone ? `, and ${oneIn(gone, p!.risk.n)} is lost to that` : ''}. ${makeOf(d).look === 'none' ? 'An inspection finds most of them before the firing. So does more wall, which needs no inspection.' : 'The inspection finds most of them before the firing.'}`;
 }
 
@@ -106,7 +106,7 @@ export function* fitSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<voi
 const f2 = (v: number) => v.toFixed(2);
 /** What the wall has to do with the choice, in one or two sentences. */
 export function sayFit(d: MotorDesign, f: Fit, t: Terms): string {
-  const m = makeOf(d), share = jointEffOf(d.caseMat ?? 'd6ac', m), counts = m.route === 'weld' ? `The seam counts for ${f2(d.jointEff)} of the metal${m.look === 'none' || m.look === 'pt' ? ', because nobody has looked inside it' : ''}.` : m.route === 'wound' ? 'A wound case has no seam.' : `Without a seam the wall counts in full${share < 1 ? `, less what the thick bar loses in the heat treatment: ${f2(share)}` : ''}.`;
+  const m = makeOf(d), share = jointEffOf(d.caseMat ?? 'd6ac', m), counts = m.route === 'weld' ? `The seam counts for ${f2(d.jointEff)} of the metal${m.look === 'none' || m.look === 'pt' ? ', because nobody has looked inside it' : ''}.` : m.route === 'wound' ? (share < 1 ? `Nobody looks inside this wound case, so its strength counts for ${f2(share)}.` : 'A wound case has no seam.') : `Without a seam the wall counts in full${share < 1 ? `, less what the thick bar loses in the heat treatment: ${f2(share)}` : ''}.`;
   const has = f2(f.factor < t.factor ? Math.floor(100 * f.factor + 1e-9) / 100 : f.factor), now = `The case holds ${has} × the maximum expected pressure`, asks = `${f2(t.factor)} is asked for`; // a factor that falls short is never rounded up to the one that is asked for
   if (f.weak === 'closure' && f.factor < t.factor) return `${counts} The closure is the weakest part, at ${has} × the maximum expected pressure. ${asks}, and no wall helps with that: ${d.joint === 'thread' ? 'lower the pressure' : d.joint === 'pins' ? 'use more or thicker pins' : 'change its bolts'} in Design.`;
   if (f.end) return `${counts} ${now}, and ${asks}. No wall in the range gives that: use a stronger material or lower the pressure.`;
