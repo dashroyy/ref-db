@@ -18,6 +18,12 @@ export const PARTS: Record<string, string> = {
   plug: 'It closes the front end. On the stand, the motor pushes through it on the load cell.',
 };
 
+/** Two choices of the design pane whose names mean something else in a table: there the propellant is a mass. */
+export const CHOICE_WORDS: Record<string, string> = {
+  propellant: 'What the charge is made of. It decides how much energy there is, how fast it burns, how hot the gas is and how much smoke it makes. All of them are invented for this game.',
+  caseMat: 'What the case is made of. A stronger material holds the same pressure with a thinner wall. Some cost more, and some take less heat.',
+};
+
 const IMPULSE = 'Thrust multiplied by the time that it lasts: the whole push of the motor. Without drag and weight, 1 kN·s makes 100 kg faster by 10 m/s.';
 const AT_20 = 'The hottest that the case gets here when the motor starts at 20 °C, like every number of the summary. An order asks about the hottest day. The motor starts warmer then, so the case gets hotter than this.';
 const BEHIND = 'The hottest that the case wall gets under the insulation. It often comes long after the burn, while the heat soaks through.';

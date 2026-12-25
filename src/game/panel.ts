@@ -22,7 +22,7 @@ import { FAILURES, failureAt, lessonAt } from '../lib/game/failures.ts';
 import { seen } from '../lib/game/lessons.ts';
 import { linkOf, readLink, sameDesign } from '../lib/game/link.ts';
 import { idOf } from '../lib/game/contract.ts';
-import { PARTS } from '../lib/game/words.ts';
+import { CHOICE_WORDS, PARTS } from '../lib/game/words.ts';
 import { QTY, readQty, type Terms } from '../lib/game/making.ts';
 import { PANEL } from '../lib/game/mark.ts';
 import { lessonDone } from './learn.ts';
@@ -50,7 +50,8 @@ import { h, held, morph, off } from './dom.ts';
 import { cue, feel } from './sound/cue.ts';
 import { cureBox, makeAdviser } from './advise.ts';
 import { rich, term, tied } from './words.ts';
-import { figureBox, fillFigures } from './figures.ts';
+import { figureBox, fillFigures, films } from './figures.ts';
+import { film } from './words.ts';
 import { nowOf } from '../lib/game/figureof.ts';
 import { phone, tight } from './size.ts';
 import { stepOf } from '../lib/game/span.ts';
@@ -214,6 +215,8 @@ export function makePanel(hooks: PanelHooks) {
   };
   /** The bid of a design that has been checked: its mass and its plan. Worked out once, about 30 ms. */
   let bidder: { d: MotorDesign; o: Order; f?: string; b: Bid } | null = null; const bidNow = () => { const floor = shop().floorFor(order.code); if (bidder?.d !== design || bidder.o !== order || bidder.f !== floor?.key) bidder = { d: design, o: order, f: floor?.key, b: bidOf(design, order, bb ?? undefined, undefined, undefined, floor) }; return bidder.b; };
+  /** One line under the lines of the order, until a picture has been opened for the first time. */
+  const filmHint = () => h('p', { className: 'film-hint', 'data-k': 'film-hint' }, film(), phone() || matchMedia('(pointer: coarse)').matches ? ' Press this sign: a picture shows what the word means.' : ' Point at a word with this sign: a picture shows what it means.'); films.onMet(() => { if (begun && !sandbox) card(); });
   const low = tight; // little room: what is not needed is folded
   const lying = () => document.documentElement.classList.contains('low'); // a phone on its side: the foot lies over the page
   const flag = (v: string, d = false) => (folds.has(v) ? true : folds.has(`-${v}`) ? false : d), turnFlag = (v: string, d: boolean) => { const to = !flag(v, d); folds.delete(v); folds.delete(`-${v}`); folds.add(to ? v : `-${v}`); card(); };
@@ -260,6 +263,7 @@ export function makePanel(hooks: PanelHooks) {
       ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, mission?.bench ?? 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : []), // the one sentence that a first visit needs: never folded
       ...nozzleBox(design, hooks.lead), // above the lines: it is why they are missed
       h('div', { className: `checks lines${low() && !now ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, old ? 'Last check' : 'Design'), h('span', {}, 'Order')), ...burstFirst(now ? miss : lines, cut).flatMap((l) => [lineRow(l, of(l), before(l), now ? endsHot(now) : old ? endsHot(old) : false), ...(now ? under(l, cut, () => [adviser.row(l, curesFor(l, now), design, order)]) : old && !before(l)?.pass ? under(l, cut, () => cureRow(l, old)) : [])]), ...(met.length ? [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'met', 'aria-expanded': String(all), onclick: () => turnFlag('met', shown) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '✓'), miss.length ? `${met.length} of ${lines.length} lines met` : `All ${lines.length} lines met`), ...(all ? met.map((l) => lineRow(l, of(l))) : [])] : [])),
+      ...(films.met ? [] : [filmHint()]),
       ...(now ? sealBox(design, order, hooks.lead) : []),
       bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !!old), ...(lying() && now?.pass ? [...mostBox(bid!), ...riskBox()] : [])],
       !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), ' On paper this bid is worth ', h('b', { className: 'n' }, worth), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`, ...(lying() ? [] : [...mostBox(bid!), ...riskBox()])] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
@@ -285,7 +289,7 @@ export function makePanel(hooks: PanelHooks) {
   const mixes = makeMixes(), stale = () => { const m = design.mixName ? mixOf(design) : null, was = m && mixes.all.find((q) => q.name === m.name); return !!was && !sameMix(was, m!); }; // the numbers have changed since it was kept
   mixes.changed(() => { if (begun && part === 'propellant') props(); });
   const props = () => {
-    const name = (id: string, text: string, shown = text) => { const q = term(text)[1]; return h('div', { className: 'lab' }, h('label', { htmlFor: id, className: q ? 't' : '' }, tied(shown)), ...(q ? [q] : [])); }; // shown: shorter than the word that is explained
+    const name = (id: string, text: string, shown = text) => { const own = CHOICE_WORDS[id.slice(2)], q = own ? term(id === 'c-caseMat' ? 'Case material' : text, own)[1] : term(text)[1]; return h('div', { className: 'lab' }, h('label', { htmlFor: id, className: q ? 't' : '' }, tied(shown)), ...(q ? [q] : [])); }; // shown: shorter than the word that is explained
     const began = start(), pick = (id: string, text: string, options: [string, string][], value: string, to: (v: string) => void, first = value) => h('div', { className: `field pick${first === value ? '' : ' changed'}`, 'data-k': `k-${id}` }, name(id, text), h('select', { id, onchange: (e: Event) => to((e.currentTarget as HTMLSelectElement).value) }, ...options.map(([v, t]) => h('option', { value: v, selected: v === value }, t))));
     /** The row of one choice: what the motor has now. It opens the picker, in the place of this grid. */
     const choice = (c: Choice, text = c.label.replace('at the nozzle', 'at nozzle')) => { const id = `c-${c.key}`, o = optionOf(c, design), was = optionOf(c, began), is = `${nameOf(c, design)}${c.key === 'propellant' && stale() ? ', changed' : ''}`; return h('div', { className: `field pick${o === was ? '' : ' changed'}`, 'data-k': `k-${id}` }, name(id, c.label, text), h('button', { type: 'button', id, className: 'open', 'aria-haspopup': 'listbox', 'aria-label': `${text}: ${is}. Change it`, title: `${o === was ? '' : `It was: ${was.name}. `}${c.ask}`, onclick: () => picker.open(c.key) }, h('span', {}, is), h('i', { 'aria-hidden': 'true' }, '…'))); };

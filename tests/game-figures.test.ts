@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTRACT, linesOf, review, type Extra } from '../src/lib/game/contract.ts';
-import { LINE_FIGURES, figureOf, nowOf, placeOf } from '../src/lib/game/figureof.ts';
+import { CONTRACT, FIELDS, LATER, OPENING, bidOf, linesOf, review, type Extra } from '../src/lib/game/contract.ts';
+import { FIRST } from '../src/lib/game/depth.ts';
+import { CHOICES } from '../src/lib/game/options.ts';
+import { accepted, compare } from '../src/lib/game/score.ts';
+import { CHOICE_WORDS, wordFor } from '../src/lib/game/words.ts';
+import { LINE_FIGURES, OTHER_FIGURES, SIZE_FIGURES, figureOf, nowOf, placeOf, scoreNow } from '../src/lib/game/figureof.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import { idOf } from '../src/lib/game/contract.ts';
 import { sceneOf, hasFigure } from '../src/game/figures.ts';
@@ -23,7 +27,7 @@ function paper() {
 }
 (globalThis as Record<string, unknown>).document ??= { createElement: () => ({ getContext: () => paper().g }) };
 function plays(name: string, s: Scene) {
-  for (let i = 0; i <= 12; i++) { const q = paper(), t = (s.seconds * i) / 12; s.draw(pens(q.g, t, s.seconds)); assert.deepEqual(q.bad.slice(0, 3), [], `${name} at ${t.toFixed(1)} s draws something that is no number`); assert.equal(q.depth, 0, `${name}: save and restore go in pairs`); assert.ok(q.marks > 3, `${name} at ${t.toFixed(1)} s is empty`); }
+  for (let i = 0; i <= 12; i++) { const q = paper(), t = (s.seconds * i) / 12; s.draw(pens(q.g, t, s.seconds)); assert.deepEqual(q.bad.slice(0, 3), [], `${name} at ${t.toFixed(1)} s draws something that is no number`); assert.equal(q.depth, 0, `${name}: save and restore go in pairs`); if (i < 12) assert.ok(q.marks > 3, `${name} at ${t.toFixed(1)} s is empty`); /* at the very end it may have gone, before it starts again */ }
   assert.ok(s.still > 0 && s.still < s.seconds, `${name}: the still is a moment of it`); assert.ok(s.alt.length > 40 && !/[!]/.test(s.alt), `${name} has words for somebody who does not see it`);
   const q = paper(); s.draw(pens(q.g, s.still, s.seconds)); return q.words;
 }
@@ -51,3 +55,18 @@ test('the box with a picture never lies on the row that it explains', () => {
     const r = { left, right, top, bottom: top + 30 }, at = placeBeside(r, box, v), h = Math.min(box.h, at.most ?? Infinity), y = at.over ? r.top - 8 - h : at.y; assert.ok(at.x + box.w <= r.left || at.x >= r.right || y >= r.bottom || y + h <= r.top, JSON.stringify({ v, r, at })); assert.ok(at.x >= 0 && at.x + box.w <= v.w && y >= -1 && y + h <= v.h + 1, JSON.stringify({ v, r, at }));
   }
 });
+
+test('every row that Simple can show has a picture and words', () => {
+  const size = (k: string) => [...FIELDS, ...LATER].find((f) => f.key === k), keyOf: Record<string, string> = { port: 'shape' };
+  for (const k of Object.keys(FIRST)) { const f = size(k), c = CHOICES.find((q) => q.key === k), label = f?.label ?? (k === 'caseMat' ? 'Case material' : c!.label); assert.equal(figureOf(label), keyOf[k] ?? k, label); assert.ok(wordFor(label) ?? CHOICE_WORDS[k], label); }
+  assert.deepEqual(new Set(Object.keys(FIRST).map((k) => keyOf[k] ?? k)), new Set(SIZE_FIGURES));
+});
+test('the pictures of the sizes, the score, the call and the batch draw at every moment and say few words', () => {
+  for (const k of [...SIZE_FIGURES, ...OTHER_FIGURES]) { const words = plays(k, sceneOf(k)).join(' '); assert.ok(words.split(' ').length <= 18, `${k}: ${words}`); assert.doesNotMatch(words, /undefined|NaN|!/); }
+  const bid = bidOf(OPENING), lines = compare(CONTRACT, bid); for (const lit of [undefined, 'mass', 'reliability']) for (const call of [null, 0, 88]) plays('score', sceneOf('score', scoreNow(lines, call, lit)));
+  plays('score', sceneOf('score', { rows: [], lit: 'cost' }));
+});
+test('the picture of the score shows the points of the score', () => {
+  const lines = compare(CONTRACT, bidOf(OPENING)), words = plays('score', sceneOf('score', scoreNow(lines, 50))); for (const l of lines) assert.ok(words.includes(String(Math.round(l.points))), `${l.key} ${l.points}`);
+});
+test('of eight motors a customer takes one lost and not two, as the picture says', () => { const s = sceneOf('batch'), at = (t: number) => { const q = paper(); s.draw(pens(q.g, t, s.seconds)); return q.words.join(' '); }; assert.match(at(5.6), /1 lost the customer takes the batch/); assert.match(at(12.1), /2 lost the batch comes back/); assert.ok(accepted({ qty: 8 }, 1) && !accepted({ qty: 8 }, 2)); });

@@ -1,7 +1,6 @@
 // What the small figures of the words share, so that all of them look like one hand drew them. They are shown about 290 px wide, under half the size of the sheet, so their words are large and few, and
 // their lines are thick. The upper part (to FLOOR) shows the thing; the foot shows the limit of the order and, once it has been checked, the value of the player's motor.
-import { frontRadii, type Port } from '../../lib/grain.ts';
-import { sticksAt } from '../../lib/grain.ts';
+import { frontRadii, sticksAt, type Port } from '../../lib/grain.ts';
 import { OPENING } from '../../lib/game/contract.ts';
 import { placeOf, type Now } from '../../lib/game/figureof.ts';
 import type { Pt } from '../../lib/game/outline.ts';
@@ -51,7 +50,7 @@ export function section(p: Pens, port: Port, s: { x: number; y: number; k: numbe
   const gas = (path: () => void) => { path(); g.fillStyle = '#0d0e0f'; g.fill('evenodd'); if (glow > 0.01) { const G = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.R * k); G.addColorStop(0, `rgba(255,226,170,${0.9 * glow})`); G.addColorStop(1, `rgba(255,120,40,${0.6 * glow})`); g.fillStyle = G; g.fill('evenodd'); } };
   p.at(s.hush ?? 1, () => { disc(s.R + s.ins + s.wall); g.fillStyle = STEEL; g.fill(); disc(s.R + s.ins); g.fillStyle = RUBBER; g.fill(); }); const paint = () => { const G = g.createLinearGradient(0, s.y - s.R * k, 0, s.y + s.R * k); G.addColorStop(0, '#cf8d50'); G.addColorStop(1, '#8f5a2c'); g.fillStyle = G; };
   if (port.kind === 'end') { disc(s.R); paint(); g.fill(); if (glow > 0.01) { gas(() => disc(s.R)); fire(() => disc(s.R - 1)); } return; } // the whole face burns at once
-  if (port.kind === 'sticks') { gas(() => disc(s.R)); for (const [x, y] of sticksAt(port, s.R)) { const ro = port.stickD / 2 - b, ri = port.stickBore / 2 + b; if (ro <= ri) continue; const ring = (r: number) => () => { g.beginPath(); g.arc(s.x + x * k, s.y - y * k, r * k, 0, 7); }; g.beginPath(); g.arc(s.x + x * k, s.y - y * k, ro * k, 0, 7); g.arc(s.x + x * k, s.y - y * k, ri * k, 0, 7, true); paint(); g.fill('evenodd'); fire(ring(ro), 0.8); fire(ring(ri), 0.8); } return; }
+  if (port.kind === 'sticks') { gas(() => disc(s.R)); for (const [x, y] of sticksAt(port, s.R)) { const ro = port.stickD / 2 - b, ri = port.stickBore / 2 + b; if (ro <= ri) continue; const ring = (r: number) => () => { g.beginPath(); g.arc(s.x + x * k, s.y - y * k, r * k, 0, 7); }; g.beginPath(); g.arc(s.x + x * k, s.y - y * k, ro * k, 0, 2 * Math.PI); g.closePath(); g.moveTo(s.x + (x + ri) * k, s.y - y * k); g.arc(s.x + x * k, s.y - y * k, ri * k, 0, 2 * Math.PI, true); paint(); g.fill('evenodd'); fire(ring(ro), 0.8); fire(ring(ri), 0.8); } return; }
   const free = port.kind === 'rod', line = free ? HOLE.map(() => Math.min(s.R, port.boreD / 2 + b)) : frontRadii(port, b, HOLE).map((r) => Math.min(s.R, r)), out = () => p.path(line.map((r, i) => X(r, HOLE[i]))); disc(s.R); paint(); g.fill(); gas(out); fire(out);
   if (free && port.rodD / 2 > b) { disc(port.rodD / 2 - b); paint(); g.fill(); fire(() => disc(port.rodD / 2 - b)); }
 }

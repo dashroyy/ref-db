@@ -10,11 +10,19 @@ import { h } from './dom.ts';
 import { makePlayer, type Scene } from './scene.ts';
 import { actionTime, boost, burning, impulse, sustain, thrust } from './scenes/linecurves.ts';
 import { ash, length, nozzle, port, tail } from './scenes/lineflow.ts';
+import { batch, call, score } from './scenes/linescore.ts';
 import { burst, heat, skin, wear } from './scenes/linewalls.ts';
+import { arms, boreD, d, points, rodD, shape, slotD, slots, stickD, sticks, tipD } from './scenes/sizeholes.ts';
+import { caseMat, caseOd, exitD, grainLength, insulation, nozzles, propellant, throatD, wall } from './scenes/sizeparts.ts';
 
-const SCENES: Partial<Record<FigureKey, (now?: never) => Scene>> = { impulse, area: burning, burst, heat, nozzle, port, length, ash, burnMin: actionTime('burnMin'), burnMax: actionTime('burnMax'), wear, skin, boost, sustain, tail, thrust };
+const SCENES: Record<FigureKey, (now?: never) => Scene> = { impulse, area: burning, burst, heat, nozzle, port, length, ash, burnMin: actionTime('burnMin'), burnMax: actionTime('burnMax'), wear, skin, boost, sustain, tail, thrust,
+  propellant, shape, points, tipD, d, slots, slotD, rodD, boreD, sticks, stickD, arms, grainLength, caseOd, caseMat, wall, insulation, throatD, exitD, nozzles, score, call, batch };
 export const hasFigure = (key: string | undefined): key is FigureKey => !!key && Object.hasOwn(SCENES, key);
-export const sceneOf = (key: FigureKey, now?: unknown): Scene => SCENES[key]!(now as never);
+export const sceneOf = (key: FigureKey, now?: unknown): Scene => SCENES[key](now as never);
+
+/** Until the first picture has been opened in this browser, one line on the card says how. */
+const KEY = 'refdb-motor-films'; let met = (() => { try { return !!localStorage.getItem(KEY); } catch { return false; } })(); const seeing = new Set<() => void>();
+export const films = { get met() { return met; }, onMet(f: () => void) { seeing.add(f); }, meet() { if (met) return; met = true; try { localStorage.setItem(KEY, '1'); } catch { /* private window */ } for (const f of seeing) f(); } };
 
 const ROUNDS = 3; let quiet = false; // quiet: the player has stopped a picture, so the others stay still too
 /** `focus`: can the button of it be reached with the keyboard? In the box of a word it cannot, because that box never takes the focus. */
