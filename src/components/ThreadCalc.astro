@@ -93,6 +93,8 @@ import { GRADES } from '../lib/bolts';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
+  // a length that is needed rounds up, so the length shown is never too short
+  const up = (v: number, d: number) => f(Math.ceil(v * 10 ** d - 1e-9) / 10 ** d, d);
   const kN = (v: number) => f(v / 1000, v < 10000 ? 2 : 1);
 
   document.querySelectorAll<HTMLElement>('[data-thcalc]').forEach((root) => {
@@ -167,7 +169,7 @@ import { GRADES } from '../lib/bolts';
       const spec = threadSpec(field('th').value), dc = spec ? defaultClasses(spec) : null;
       const e0 = spec && dc ? extLimits(spec, dc[0]) : undefined, i0 = spec && dc ? intLimits(spec, dc[1]) : undefined;
       const balDef = e0 && i0 ? balAt({ dMin: e0.dmin, d2Min: e0.d2min, D1Max: i0.D1max, D2Max: i0.D2max }) : NaN;
-      r('bal').innerHTML = `${f(bal, 1)} mm <small>${f(bal / t.d, 2)} d · ${f(bal / t.P, 1)} threads, ${basis}${dc && Number.isFinite(balDef) ? ` · basic ${f(balAt({}), 1)} mm, ${dc[0]}/${dc[1]} ${f(balDef, 1)} mm` : ''}</small>`;
+      r('bal').innerHTML = `${up(bal, 1)} mm <small>${up(bal / t.d, 2)} d · ${up(bal / t.P, 1)} threads, ${basis}${dc && Number.isFinite(balDef) ? ` · basic ${up(balAt({}), 1)} mm, ${dc[0]}/${dc[1]} ${up(balDef, 1)} mm` : ''}</small>`;
 
       if (first !== 'bolt') notes.push(['bad', `${names[first][0].toUpperCase() + names[first].slice(1)} before the bolt breaks. NASA-STD-5020B §4.7.4 asks for enough complete threads that the bolt fails in tension first: engage more thread, fit an insert, or use a bolt no stronger than the threads need.`]);
       if (!Object.keys(lim).length && kind !== 'nut') notes.push(['', 'Basic-size shear areas are an upper bound: real threads at their tolerance limits have less, nuts dilate and threads bend. That is why practice engages about 1.5–2 d in aluminium alloys; enter minimum-material diameters, or use VDI 2230\'s full method, for a design value.']);
@@ -225,7 +227,7 @@ import { GRADES } from '../lib/bolts';
       svg.append(el('text', { x: Math.max(half + 2, Math.min(W - half - 2, xe)), y: T - 8, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: 'var(--rd-ok)' }, mine));
       if (hasBal) {
         // the length of equal strength: a dot on the bolt line, dropped to the axis
-        const xb = X(bal), from = `from ${f(bal, 1)} mm`, left = xb - from.length * 7.3 - 30 > L;
+        const xb = X(bal), from = `from ${up(bal, 1)} mm`, left = xb - from.length * 7.3 - 30 > L;
         svg.append(el('line', { x1: xb, x2: xb, y1: Y(bolt), y2: H - B, stroke: 'var(--rd-ink)', 'stroke-width': 0.9 }));
         svg.append(el('circle', { cx: xb, cy: Y(bolt), r: 4.5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2 }));
         svg.append(el('text', { x: xb + (left ? -6 : 6), y: H - B - 8, 'text-anchor': left ? 'end' : 'start', 'font-size': 12, fill: 'var(--rd-ink)', ...halo }, from));
