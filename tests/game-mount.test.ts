@@ -20,14 +20,14 @@ import { printSet } from '../src/game/print.ts';
 import { CONTRACT, review } from '../src/lib/game/contract.ts';
 
 const C = choiceOf('mount'), WAYS = ['loose', 'potted'] as const, has = (d: MotorDesign, v: string) => C.set(d, v), near = (a: number, b: number, rel = 1e-9) => assert.ok(Math.abs(a - b) <= rel * Math.max(1, Math.abs(a), Math.abs(b)), `${a} and ${b}`);
-const big = setField(OPENING, 'caseOd', 320, true, true);
+const big = setField(OPENING, 'caseOd', 320, true, true); const ENDS = [40, 70, 1000].map((D) => setField(SANDBOX, 'caseOd', D, true, true)); // the ends of the sandbox
 
 test('a charge that is bonded in has nothing round it, and its design says nothing of it', () => {
   for (const d of [SANDBOX, OPENING, big]) { assert.equal(C.now(d), 'bonded'); assert.equal(grainOd(d), liningOd(d)); assert.ok(!('mount' in d) && !('mount' in has(has(d, 'loose'), 'bonded')) && !('mount' in readDesign(d)!)); assert.equal(idOf(has(has(d, 'potted'), 'bonded')), idOf(d)); }
 });
 
 test('the sleeve and its gap, or the filler, take their room from the charge, in every size of motor', () => {
-  for (const d0 of [SANDBOX, OPENING, big, setField(SANDBOX, 'caseOd', 110, true, true)]) for (const v of WAYS) {
+  for (const d0 of [SANDBOX, OPENING, big, setField(SANDBOX, 'caseOd', 110, true, true), ...ENDS]) for (const v of WAYS) {
     const d = has(d0, v), m = d.mount!, around = m.kind === 'loose' ? m.sleeve + m.gap : m.fill, k = d.caseOd / 200; near(liningOd(d) - grainOd(d), 2 * around); near(liningOd(d), liningOd(d0)); const e = at200(d); near(grainOd(d), grainOd(e) * k);
     const from = MOUNTS[v] as unknown as Record<string, number>; for (const [key, x] of Object.entries(m)) if (key !== 'kind') assert.ok(Math.abs(x - from[key] * k) < 0.06, `${key} ${x}`);
     // what is drawn is what is weighed, and it fills the ring
@@ -79,7 +79,7 @@ test('such a charge cracks less in the cold and is easier to look at, but a thin
 });
 
 test('what the game says of it follows from its sizes', () => {
-  for (const d0 of [SANDBOX, OPENING, big, setField(SANDBOX, 'caseOd', 110, true, true)]) for (const v of WAYS) {
+  for (const d0 of [SANDBOX, OPENING, big, setField(SANDBOX, 'caseOd', 110, true, true), ...ENDS]) for (const v of WAYS) {
     const d = has(d0, v), k = d.caseOd / 200; near(roomLost(d), 1 - (grainOd(d) / liningOd(d)) ** 2); const { rows } = mountPart(d, 1.5), say = mountSays(d, -40, 60), said = [say.value, say.say, ...say.how, ...rows.flat()].join(' '); assert.doesNotMatch(said, /NaN|undefined|Infinity/); assert.ok(said.includes(`${(100 * roomLost(d)).toFixed(1)}%`) && said.includes('1.50 kg'));
     if (v === 'potted') { assert.ok(!say.close); continue; }
     // propellant grows by 100 millionths for each degree, and the case takes its own share of that back: the gap is widest in the cold and gone when it was too narrow for the heat
