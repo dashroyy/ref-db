@@ -25,11 +25,13 @@ export function holdersOf(real: MotorDesign, least = 0): Holder[] {
     const s = SIZE[end], way = end === 'aft' ? 1 : -1, wall = (g: number) => R - Math.max(0, drop[end]) * ease((g - 1) / 22); // the inside of the insulation beside the charge, `g` away from it, as in solidsOf()
     let deep = s.deep; while (deep > 4 && wall(GAP + deep) < R - 3.2) deep -= 0.5; if (end === 'aft' && d.submerged) deep = Math.min(deep, 66 - 200 * d.submerged - GAP - 2); // clear of the insulation where it closes in, and of the lip of a nozzle that reaches into the case
     // the hoop is thinner where the sticks leave little room beside them, because there it would stand in the way of the gas
-    const bodies = bodiesOf(d), q = bodies[bodies.length - 1], ring = Math.hypot(q.y, q.z), beside = p.kind === 'sticks' ? R - ring - q.r : 9, rim = Math.max(least, held(beside + 1.2, 1.6, s.rim)), low = Math.min(deep, s.hoop), X = (g: number) => way * (L + g), box = (a: number, b: number, r0: number, r1: number, slant = r1): Pt[] => [[X(a), r0], [X(b), r0], [X(b), slant], [X(a), r1]];
+    const bodies = bodiesOf(d), q = bodies[bodies.length - 1], ring = Math.hypot(q.y, q.z), beside = p.kind === 'sticks' ? R - ring - q.r : 9, tw = q.r - q.b, w = Math.min(Math.max(least, Math.min(s.seat, 0.45 * tw)), 0.9 * tw), c = (q.r + q.b) / 2, under = () => Math.min(c + w / 2, wall(GAP + deep) - GAP - ring); // tw, w, c: the wall of a stick, and the width and the middle of the ring under it. under: its outside, clear of the insulation
+    if (p.kind === 'sticks') while (deep > 2 && under() - (c - w / 2) < Math.max(least, w / 2)) deep -= 0.5; // where the insulation closes in right behind a thin stick, a shallow ring and not a sliver of one
+    const rim = Math.max(least, held(beside + 1.2, 1.6, s.rim)), low = Math.min(deep, s.hoop), X = (g: number) => way * (L + g), box = (a: number, b: number, r0: number, r1: number, slant = r1): Pt[] => [[X(a), r0], [X(b), r0], [X(b), slant], [X(a), r1]];
     const Ro = wall(GAP) - GAP, Rb = wall(GAP + low) - GAP, Rin = Math.min(Ro, Rb) - rim, rings: Holder['rings'] = [{ outline: box(GAP, GAP + low, Rin, Ro, Rb) }], bars: Bar[] = [], wide = Math.max(least, s.bar);
     if (p.kind === 'sticks') {
-      const tw = q.r - q.b, w = Math.min(Math.max(least, Math.min(s.seat, 0.45 * tw)), 0.9 * tw), c = (q.r + q.b) / 2, r0 = c - w / 2, r1 = Math.min(c + w / 2, wall(GAP + deep) - GAP - ring), n = p.sticks === 7 ? 6 : p.sticks, seat = box(GAP, GAP + deep, r0, r1);
-      if (n < 2) { rings.push({ outline: seat }); for (let i = 0; i < 4; i++) bars.push({ th: (i * Math.PI) / 2, from: r1, to: Rin }); }
+      const r0 = c - w / 2, r1 = under(), n = p.sticks === 7 ? 6 : p.sticks, seat = box(GAP, GAP + deep, r0, r1);
+      if (n < 2) { rings.push({ outline: seat }); if (Rin > r1) for (let i = 0; i < 4; i++) bars.push({ th: (i * Math.PI) / 2, from: r1, to: Rin }); }
       else {
         const hub = p.sticks === 7 ? r1 : held((ring - q.r) / 2, Math.max(3, 0.6 * least), 8); rings.push({ outline: seat, n, at: ring }, { outline: p.sticks === 7 ? seat : box(GAP, GAP + deep, 0, hub) });
         for (let i = 0; i < n; i++) { const th = (2 * Math.PI * i) / n; if (ring - r1 > hub) bars.push({ th, from: hub, to: ring - r1 }); if (Rin > ring + r1) bars.push({ th, from: ring + r1, to: Rin }); }
