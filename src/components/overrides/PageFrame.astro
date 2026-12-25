@@ -5,6 +5,7 @@ import Default from '@astrojs/starlight/components/PageFrame.astro';
 import SpaceSky from '../hud/SpaceSky.astro';
 import BlackHole from '../hud/BlackHole.astro';
 import CalcCases from '../CalcCases.astro';
+import PrintPage from '../PrintPage.astro';
 import { PHASES, route, toSlug } from '../../data/zones.mjs';
 
 const tokens =
@@ -24,6 +25,7 @@ const pc = here ? `var(--ph-${here.phase})` : 'var(--sl-color-accent)';
   <slot />
 </Default>
 <CalcCases />
+<PrintPage />
 
 <script>
   const bar = document.querySelector<HTMLElement>('#scrollTelemetry i');

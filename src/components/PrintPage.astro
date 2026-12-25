@@ -1,0 +1,37 @@
+---
+// A page on paper: the light colours, whatever the theme on the screen is, and a line with the address and the date above the
+// title. A calculator that the reader has not used prints as one line with its link, not as a page of empty boxes. The rules for
+// paper are in src/styles/print.css.
+---
+
+<script>
+  const root = document.documentElement, here = `${location.host}${location.pathname}`;
+  const used = new WeakSet<Element>();
+  for (const ev of ['input', 'change', 'click']) addEventListener(ev, (e) => { const c = e.isTrusted && (e.target as Element).closest('.sl-markdown-content .calc'); if (c) used.add(c); }, true);
+  const line = (name: string, html: string) => { const p = document.createElement('p'); p.className = name; p.innerHTML = html; return p; };
+
+  let back: (() => void) | undefined;
+  addEventListener('beforeprint', () => {
+    if (back) return;
+    const theme = root.dataset.theme, undo: (() => void)[] = [];
+    const head = line('print-head', '<span><b>REF·DB</b> <span></span></span><span></span>');
+    head.querySelector('span > span')!.textContent = here;
+    head.lastElementChild!.textContent = `Printed ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+    document.querySelector('main .sl-container')?.prepend(head); undo.push(() => head.remove());
+    const opened = new URLSearchParams(location.search).get('calc');
+    document.querySelectorAll<HTMLElement>('.sl-markdown-content .calc').forEach((calc) => {
+      const id = [...calc.classList].find((c) => !['calc', 'stacked', 'viz'].includes(c));
+      if (!id || used.has(calc) || id === opened || !calc.querySelector('.cc-bar, canvas')) return; // a table prints as it stands
+      const p = line('print-calc', '<b></b> <span></span>'), block = calc.closest<HTMLElement>('[data-adv-block]');
+      p.firstElementChild!.textContent = calc.querySelector('.calc-head > span')?.textContent?.trim() ?? 'Calculator';
+      p.lastElementChild!.textContent = `${here}?calc=${id}`;
+      (block && !root.classList.contains('adv') ? block : calc).before(p); calc.dataset.unused = '';
+      undo.push(() => { p.remove(); delete calc.dataset.unused; });
+    });
+    // text that is folded away is part of the page
+    document.querySelectorAll<HTMLDetailsElement>('.sl-markdown-content details:not([open])').forEach((d) => { d.open = true; undo.push(() => (d.open = false)); });
+    root.dataset.theme = 'light'; undo.push(() => { if (theme) root.dataset.theme = theme; });
+    back = () => { undo.forEach((f) => f()); back = undefined; };
+  });
+  addEventListener('afterprint', () => back?.());
+</script>
