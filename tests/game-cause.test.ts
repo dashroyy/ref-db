@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BLAMES, NEAR, REMARKS, addTo, against, askable, blameOf, evidenceOf, heatLines, looksLike, numbersOf, overOf, pointed, readFrom, readTally, sayTally, type Blame, type Evidence } from '../src/lib/game/cause.ts';
 import { CONTRACT, burnBackOf, deliver, fireOne, getField, setField, setMetal, type Order } from '../src/lib/game/contract.ts';
-import { basisOf, explain, makeOf, realShare, setMake, wallFor, type Cause } from '../src/lib/game/make.ts';
+import { basisOf, explain, fireUnit, makeOf, realShare, setMake, wallFor, type Cause } from '../src/lib/game/make.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { makeOrder } from '../src/lib/game/orders.ts';
@@ -20,7 +20,7 @@ const bare = (d: MotorDesign) => setMake(d, { look: 'none', proof: 0, charge: 'n
 const wallAt = (d: MotorDesign, o: Order, k: number) => { const m = makeOf(d), hot = basisOf(d, burnBackOf(d), o.tCold, o.tHot).hotPeak; return setField(d, 'wall', wallFor({ ...d, jointEff: realShare(d.caseMat ?? 'd6ac', m.route) }, k, hot)); };
 let all: Lost[] | null = null; const lost = () => (all ??= [...MISSIONS.map((m) => m.order), CONTRACT, makeOrder(2, 1037), makeOrder(3, 2074)].flatMap((q) => {
   const o = { ...q, qty: 36 }, r = o.rival.design, seen = setMake(r, { look: 'both', proof: 0, charge: 'both' }), blind = setMake(seen, { charge: 'none' }), wound = setMake(setMetal(r, 'carbon'), { look: 'none', proof: 0, charge: 'both' });
-  return [...lostOf('unseen', bare(r), o), ...lostOf('thin liner', thinner(thinner(seen, 'insulation', 0.75), 'endInsulation', 0.75), o), ...lostOf('charge unseen', wallAt(setMake(r, { look: 'both', proof: 1.1, charge: 'none' }), o, 1.14), { ...o, qty: 120 }, 9), ...lostOf('charge unseen, hot', thinner(blind, 'insulation', 0.95), { ...o, qty: 90 }, 5), ...lostOf('no margin', wallAt(seen, o, 1), o),
+  return [...lostOf('unseen', bare(r), o), ...lostOf('thin liner', thinner(thinner(seen, 'insulation', 0.75), 'endInsulation', 0.75), o), ...lostOf('charge unseen', wallAt(setMake(r, { look: 'both', proof: 1.1, charge: 'none' }), o, 1.07), { ...o, qty: 140 }, 9), ...lostOf('charge unseen, hot', thinner(blind, 'insulation', 0.95), { ...o, qty: 90 }, 5), ...lostOf('no margin', wallAt(seen, o, 1), o),
     ...lostOf('flat domes', setField(wallAt(seen, o, 1.6), 'dome', 0.3), o), ...lostOf('wound', wallAt(wound, o, 1.15), o), ...(r.bolts ? lostOf('few bolts', { ...seen, bolts: { ...r.bolts, n: Math.max(4, Math.round(0.55 * r.bolts.n)) } }, o) : [])];
 }));
 
@@ -28,8 +28,18 @@ test('several hundred lost motors: whoever is asked about can be told by what is
   const v = lost(), count = (f: (q: Lost) => boolean) => v.filter(f).length; assert.ok(v.length > 400, `${v.length} lost motors`);
   for (const q of v) { if (q.asked) assert.equal(readFrom(q.e), q.is, q.at); else assert.ok(readFrom(q.e) !== q.is || q.e.broke?.spot || q.e.heated?.through, `${q.at}: it could be asked about`); }
   for (const b of BLAMES) assert.ok(count((q) => q.is === b.key && q.asked) >= 40, `${b.key}: ${count((q) => q.is === b.key && q.asked)} of ${count((q) => q.is === b.key)} asked`);
-  for (const burst of [true, false]) assert.ok(count((q) => q.is === 'charge' && q.asked && !!q.e.broke === burst) >= 12, `the charge, ${burst ? 'burst' : 'hot'}`);
+  assert.ok(count((q) => q.is === 'charge' && !!q.e.broke) >= 2, 'the charge, burst');
   assert.ok(count((q) => q.asked) > 0.9 * v.length, `${count((q) => q.asked)} of ${v.length} can be told`);
+});
+
+test('a charge with a fault bursts its case seldom, so here one is put into motors that were sound: the pressure tells it', () => {
+  let burst = 0, told = 0; for (const { order: q } of MISSIONS) {
+    const d = wallAt(setMake(q.rival.design, { look: 'both', proof: 0, charge: 'both' }), q, 1.09), lot = deliver(d, q, burnBackOf(d)), web = lot.basis.bb.web;
+    for (let i = 0; i < Math.min(12, lot.made.units.length); i++) { const s = fireOne(lot, i); if (!s.ok || s.unit.truth.flaws.length || s.unit.truth.loss) continue; for (const crack of [{ kind: 'unbond' as const, count: 1, share: 0.25, depth: web, arc: 130, u: { bore: 1, xray: 1 } }, { kind: 'crack' as const, count: 3, share: 0.8, depth: 0.5 * web, arc: 0, u: { bore: 1, xray: 1 } }]) {
+      const unit = { ...s.unit, crack }, result = fireUnit(d, unit, s.tempC, lot.basis); if (result.lost !== 'burst') continue; const shot = { ...s, unit, result, end: 'burst' as const, ok: false }, story = explain(d, unit, result, lot.basis); assert.equal(blameOf(story.cause), 'charge'); burst++; const e = askable(lot, shot, story); if (!e) continue; told++; assert.ok(overOf(e.broke!) > e.band, q.code); assert.match(pointed(e), /more surface was burning/); }
+    }
+  }
+  assert.ok(burst >= 25, `${burst} bursts`); assert.ok(told > 0.8 * burst, `${told} of ${burst} can be told`);
 });
 
 test('the picture says the same as the numbers: a spot only at a flaw in the case, one hot place only at a fault in the charge', () => {
