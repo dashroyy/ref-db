@@ -25,6 +25,7 @@ import { overall } from './outline.ts';
 import { schedule, stepsOf, type Plan } from './plan.ts';
 import { stayTime } from './portburn.ts';
 import { CASE_METALS, CLOSURES, CONES, INSERTS, PROPELLANTS, TOUGH } from './stock.ts';
+import type { Floor } from './floor.ts';
 
 export type LineKey = keyof Weights;
 /** How much better than the rival a value has to be for 100 points, as a share of the rival's: about as far as a very good design gets. */
@@ -129,8 +130,8 @@ function lossHint({ plan, basis, d, o }: Known): string {
 }
 const without = (d: MotorDesign, key: 'nozzles' | 'hotInsulation' | 'grooves' | 'contour'): MotorDesign => { const e = { ...d }; delete e[key]; return e; };
 /** The step that holds up the date most: for every part that could be got or made sooner, the days that the whole batch gains by it. Only what the order allows counts. */
-function slowest(d: MotorDesign, plan: Plan, o?: Order) {
-  const days = (e: MotorDesign) => schedule(stepsOf(e, plan.qty)).days, now = days(d), wear = limitOf(o, 'wear'), worn = () => { const f = fire(d, { tempC: T_REF, holds: true }, burnBackOf(d)); return (100 * ((f.frames[f.frames.length - 1].throat / d.throatD) ** 2 - 1)) / INSERTS[d.insert ?? 'graphite'].wear; }, soft = wear === undefined ? 0 : worn(), round = roundOf(d, o);
+function slowest(d: MotorDesign, plan: Plan, o?: Order, floor?: Floor) {
+  const days = (e: MotorDesign) => schedule(stepsOf(e, plan.qty, undefined, floor)).days, now = days(d), wear = limitOf(o, 'wear'), worn = () => { const f = fire(d, { tempC: T_REF, holds: true }, burnBackOf(d)); return (100 * ((f.frames[f.frames.length - 1].throat / d.throatD) ** 2 - 1)) / INSERTS[d.insert ?? 'graphite'].wear; }, soft = wear === undefined ? 0 : worn(), round = roundOf(d, o);
   const ways: [string[], MotorDesign[]][] = [[['stock', 'tool', 'case'], Object.keys(CASE_METALS).flatMap((mat) => routesFor(mat).map((route) => setMake(setMetal(d, mat), { route })))], [['look'], [setMake(d, { look: 'none' })]], [['proof'], [setMake(d, { proof: 0 })]], [['chargeLook'], [setMake(d, { charge: 'none' })]], [['core'], round ? [round] : []],
     [['nozzle'], [without(d, 'nozzles')]], [['line'], [without(d, 'hotInsulation')]], [['cast'], [without(d, 'grooves')]], [['throat'], Object.keys(INSERTS).filter((k) => wear === undefined || soft * INSERTS[k].wear <= wear).map((insert) => ({ ...d, insert }))], [['cone'], Object.keys(CONES).flatMap((coneMat) => [{ ...d, coneMat }, { ...without(d, 'contour'), coneMat }])], [['blank'], Object.keys(CLOSURES).map((closureMat) => ({ ...d, closureMat }))]];
   return ways.map(([keys, to]) => ({ step: plan.slots.filter((s) => s.critical && keys.includes(s.key)).sort((a, b) => b.days - a.days)[0], gain: now - Math.min(now, ...to.map(days)) })).filter((w) => w.step && w.gain >= 1).sort((a, b) => b.gain - a.gain)[0]?.step;
@@ -146,10 +147,10 @@ function hint(key: LineKey, k: Known): string {
   }
   if (key === 'cost') {
     const rows = plan ? [...plan.bill.rows.filter((r) => r.key !== 'assembly').map((r) => ({ name: r.name.toLowerCase(), one: r.each + r.once / plan.qty })), { name: 'work done again', one: plan.bill.rework / plan.qty }].sort((a, b) => b.one - a.one) : []; // the assembly goes with the size of the motor alone
-    const round = d && roundOf(d, o), core = (e: MotorDesign) => billOf(e, NOTHING, basis?.charge ?? 0, plan!.qty).one, simple = !d || (round && (!plan || core(d) - core(round) > 0.02 * plan.cost)); // in a large batch the core costs next to nothing
+    const round = d && roundOf(d, o), core = (e: MotorDesign) => billOf(e, NOTHING, basis?.charge ?? 0, plan!.qty, undefined, basis?.floor).one, simple = !d || (round && (!plan || core(d) - core(round) > 0.02 * plan.cost)); // in a large batch the core costs next to nothing
     return `What usually moves it: ${rows.length ? `the largest parts of your bill, here the ${rows[0].name} (${sayLine('cost', rows[0].one)} for each motor) and the ${rows[1].name} (${sayLine('cost', rows[1].one)})` : 'a cheaper route for the case'}${simple ? `, and a round bore${d?.rear || d?.grooves ? ' from end to end' : ''}, because its core is simple` : ''}.`;
   }
-  const s = d && plan && slowest(d, plan, o), aside = d && plan && !d.mount && !d.hotInsulation && !isFree(d.port) ? schedule(stepsOf(d, plan.qty)).days - Math.min(...Object.values(MOUNTS).map((m) => schedule(stepsOf({ ...d, mount: scaledMount(m, d.caseOd / 200) }, plan.qty)).days)) : 0, beside = aside >= 3 ? ` A charge that is made beside the case, loose or potted, would save up to ${Math.floor(aside)} days, and take some room from the propellant.` : '';
+  const s = d && plan && slowest(d, plan, o, basis?.floor), aside = d && plan && !d.mount && !d.hotInsulation && !isFree(d.port) ? schedule(stepsOf(d, plan.qty, undefined, basis?.floor)).days - Math.min(...Object.values(MOUNTS).map((m) => schedule(stepsOf({ ...d, mount: scaledMount(m, d.caseOd / 200) }, plan.qty, undefined, basis?.floor)).days)) : 0, beside = aside >= 3 ? ` A charge that is made beside the case, loose or potted, would save up to ${Math.floor(aside)} days, and take some room from the propellant.` : '';
   return s ? `What usually moves it: the step that the date waits for, here the ${s.name[0].toLowerCase()}${s.name.slice(1)} (${Math.round(s.days)} days).${beside}` : `What usually moves it: all the steps that set the date together, because no single one does. The Make tab shows them.${beside}`;
 }
 /** Where the most was left to win for this customer, and what usually moves it. The call is locked after the first firing, so the best of the four lines always comes with it. */
@@ -159,9 +160,9 @@ export function adviceOf(lines: ScoreLine[], call: number, k: Known = {}): strin
   return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the peak and to the action time.${rest && ` After that, the ${rest}`}`;
 }
 /** Review, plan, make and fire a design for an order. The first motor that left the shop is the acceptance firing that `call` was made for. About 3 ms for each motor, and 50 ms besides. */
-export function scoreOf(o: Order, d: Bid['design'], call: Call | null, seed = o.seed): Score {
-  const bb = burnBackOf(d), r = review(d, bb, o), bid = bidOf(d, o, bb); if (!r.pass) return tally(o, { pass: false, bid, call: 0 });
-  const shots = batch(d, seed, bb, o), first = shots.find((s) => s.result)?.result; return tally(o, { pass: true, bid, call: call && first ? callScore(call, first.firing) : 0, ended: { lost: shots.filter((s) => !s.ok).length, qty: o.qty } });
+export function scoreOf(o: Order, d: Bid['design'], call: Call | null, seed = o.seed, floor?: Floor): Score {
+  const bb = burnBackOf(d), r = review(d, bb, o), bid = bidOf(d, o, bb, undefined, undefined, floor); if (!r.pass) return tally(o, { pass: false, bid, call: 0 });
+  const shots = batch(d, seed, bb, o, floor), first = shots.find((s) => s.result)?.result; return tally(o, { pass: true, bid, call: call && first ? callScore(call, first.firing) : 0, ended: { lost: shots.filter((s) => !s.ok).length, qty: o.qty } });
 }
 
 const pct = (v: number) => `${Math.round(100 * v)}%`;

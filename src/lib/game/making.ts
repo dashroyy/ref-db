@@ -9,19 +9,20 @@ import { hoopLame } from '../pv.ts';
 import type { BurnBack } from '../grain.ts';
 import { roughly, type Masses } from './cost.ts';
 import { CONTRACT, FIELDS, burnBackOf, caseLimit, degrees, maxExpected, rangeOf, review, setField, type Order } from './contract.ts';
-import { CHARGE_LOOKS, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicAt, looksFor, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Make } from './make.ts';
+import { CHARGE_LOOKS, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Make } from './make.ts';
 import { massOf } from './mass.ts';
 import { caseRi, fire, metalOf, strengths, type Firing, type MotorDesign } from './motor.ts';
 import { plan, type Choice, type Plan, type Slot } from './plan.ts';
 import { lookSay } from './freemake.ts';
 import { TOUGH } from './stock.ts';
+import type { Floor } from './floor.ts';
 
 // ---- what the plan is for ----
 
-/** `factor`: burst ÷ maximum expected pressure. `impulse`: the least impulse, N·s; the sandbox has none. A case is lost to heat at the limit of its material, as in a delivered batch, not at the lower one that a customer may ask for. `order`: the lines that the wall has to leave as they are; the sandbox has none. */
-export interface Terms { qty: number; factor: number; cold: number; hot: number; impulse?: number; order?: Order }
+/** `factor`: burst ÷ maximum expected pressure. `impulse`: the least impulse, N·s; the sandbox has none. A case is lost to heat at the limit of its material, as in a delivered batch, not at the lower one that a customer may ask for. `order`: the lines that the wall has to leave as they are; the sandbox has none. `floor`: the machines of the player's workshop; without it the standard shop makes the batch. */
+export interface Terms { qty: number; factor: number; cold: number; hot: number; impulse?: number; order?: Order; floor?: Floor }
 /** The only place where the Make page reads the order. `qty` null: the contract. A number: a batch of that size in the sandbox. */
-export const termsOf = (qty: number | null, c: Order = CONTRACT): Terms => ({ qty: qty ?? c.qty, factor: c.burstFactor, cold: c.tCold, hot: c.tHot, ...(qty === null ? { impulse: c.impulse, order: c } : {}) });
+export const termsOf = (qty: number | null, c: Order = CONTRACT, floor?: Floor): Terms => ({ qty: qty ?? c.qty, factor: c.burstFactor, cold: c.tCold, hot: c.tHot, ...(qty === null ? { impulse: c.impulse, order: c } : {}), ...(floor ? { floor } : {}) });
 /** The batch of the sandbox. */
 export const QTY = { min: 1, max: 200, start: 12 }, readQty = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(QTY.max, Math.max(QTY.min, Math.round(v))) : QTY.start);
 
@@ -42,7 +43,7 @@ export function soundOf(d: MotorDesign, bb: BurnBack, t: Terms): Sound {
   return sounds.put(k, { b, most: maxExpected(d, { peak: b.peak[2] } as Firing).p, mass: massOf(d, b.charge).parts }); // of the hot firing only its peak is used
 }
 export const knownPlan = (d: MotorDesign, t: Terms) => plans.get(planKey(d, t)), knownSound = (d: MotorDesign, t: Terms) => sounds.get(soundKey(d, t));
-export function planOf(d: MotorDesign, bb: BurnBack, t: Terms): Plan { const k = planKey(d, t), old = plans.get(k); if (old) return old; const s = soundOf(d, bb, t); return plans.put(k, plan(d, s.b, s.mass, t.qty, { impulse: t.impulse })); }
+export function planOf(d: MotorDesign, bb: BurnBack, t: Terms): Plan { const k = planKey(d, t), old = plans.get(k); if (old) return old; const s = soundOf(d, bb, t); return plans.put(k, plan(d, madeIn(s.b, t.floor), s.mass, t.qty, { impulse: t.impulse })); }
 
 export interface Choosing { key: Choice; title: string; options: Item[] }
 export interface Item { value: Make[Choice]; name: string; about: string; page: string; chosen: boolean; design: MotorDesign }

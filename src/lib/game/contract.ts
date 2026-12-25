@@ -14,7 +14,8 @@ import { inWords } from './freewords.ts';
 import { hotWall, strengthLeft } from './hotwall.ts';
 import { massOf, type Mass } from './mass.ts';
 import { MOUNTS, isLooseIn, isPotted, type Mount } from './mount.ts';
-import { basisOf, fireUnit, setMake, stream, type Basis, type Make, type Result, type Unit } from './make.ts';
+import type { Floor } from './floor.ts';
+import { basisOf, fireUnit, madeIn, setMake, stream, type Basis, type Make, type Result, type Unit } from './make.ts';
 import type { BriefKey, CustomerKey } from './orders.ts';
 import { cleanName } from './naming.ts';
 import { exitMax, setOf, special, throatMax } from './nozzlepath.ts';
@@ -499,15 +500,15 @@ export function startOf(d: MotorDesign, f: Firing, bb: BurnBack, c: FiringCondit
 export const SCATTER: Built = { rate: 0.01, area: 0.003, throat: 0.003, wall: 0.015, strength: 0.02 };
 
 /** What a design comes to as a bid for an order: its mass, and the plan of the batch with cost, days and the share of motors lost (burst, burned through, short of impulse or not delivered). It does not say whether the lines are met. */
-export function bidOf(d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), basis: Basis = basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), n?: number): Bid & { plan: Plan; basis: Basis } {
-  const m = massOf(d, basis.charge), p = plan(d, basis, m.parts, o.qty, { impulse: o.impulse, ...(n ? { n } : {}) }); return { design: d, mass: m.total, cost: p.cost, days: p.days, lost: p.risk.lost + p.risk.short + p.risk.undelivered, plan: p, basis };
+export function bidOf(d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), sound: Basis = basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), n?: number, floor?: Floor): Bid & { plan: Plan; basis: Basis } {
+  const basis = madeIn(sound, floor), m = massOf(d, basis.charge), p = plan(d, basis, m.parts, o.qty, { impulse: o.impulse, ...(n ? { n } : {}) }); return { design: d, mass: m.total, cost: p.cost, days: p.days, lost: p.risk.lost + p.risk.short + p.risk.undelivered, plan: p, basis };
 }
 /** A batch from the shop: how each motor was made, with what is hidden in it. `basis` is the sound motor, for explain() of make.ts. */
 export interface Lot { design: MotorDesign; order: Order; seed: number; basis: Basis; made: Batch }
 /** One motor of a batch on the stand. `short`: it held, but gave too little impulse. `undelivered`: no case that was made for it passed. */
 export interface Shot { i: number; unit: Unit; tempC: number; result: Result | null; end: 'good' | 'short' | 'burst' | 'burned' | 'undelivered'; ok: boolean }
 /** Make the batch of an order. The seed belongs to the order, so everyone has the same luck: a flaw waits in the same motor until an inspection looks for it. */
-export const deliver = (d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), seed = o.seed): Lot => { const basis = basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)); return { design: d, order: o, seed, basis, made: manufacture(d, basis, massOf(d, basis.charge).parts, seed, o.qty) }; };
+export const deliver = (d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), seed = o.seed, floor?: Floor): Lot => { const basis = madeIn(basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), floor); return { design: d, order: o, seed, basis, made: manufacture(d, basis, massOf(d, basis.charge).parts, seed, o.qty) }; };
 /**
  * The temperature of motor `i` on the stand, in whole °C. The first one is the acceptance firing: from the cold or the hot third of the range, and never within 20 K
  * of the 20 °C that every prediction is made for. The others are spread evenly over the range.
@@ -524,7 +525,7 @@ export function fireOne(lot: Lot, i: number): Shot {
   const result = fireUnit(lot.design, unit, tempC, lot.basis), end = result.lost || (result.firing.impulse < lot.order.impulse ? 'short' : 'good'); return { i, unit, tempC, result, end, ok: end === 'good' };
 }
 /** Make the batch and fire all of it, about 5 ms for each motor. A page that has to stay alive calls deliver() and fires one at a time. */
-export const batch = (d: MotorDesign, seed?: number, bb?: BurnBack, o: Order = CONTRACT): Shot[] => { const lot = deliver(d, o, bb, seed); return lot.made.units.map((_, i) => fireOne(lot, i)); };
+export const batch = (d: MotorDesign, seed?: number, bb?: BurnBack, o: Order = CONTRACT, floor?: Floor): Shot[] => { const lot = deliver(d, o, bb, seed, floor); return lot.made.units.map((_, i) => fireOne(lot, i)); };
 
 export interface Call { peak: number; time: number; impulse: number } // MPa, s, kN·s
 export const CALL_SPAN = 0.08; // the error at which a prediction is worth nothing
