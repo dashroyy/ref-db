@@ -4,7 +4,7 @@
 //
 //   makeSound()        launch(), frame(), land() and lost() for the range; at() says where the player is; volumes and calm are settings
 //   cue('tab')         a small sound of the page, from any file (sound/cue.ts)
-import { AIR, HOLDS, LEAD, SIREN, SIRENS, amp, blast, endOf, flutter, hush, ignition, jetMix, lastGas, loudest, puffs, pushAt, sirenUnder, slowed, swell, ticks, type Volumes } from '../lib/game/acoustics.ts';
+import { AIR, HOLDS, LEAD, SIREN, SIRENS, amp, bang, blast, chuffing, endOf, flutter, hush, ignition, jetMix, lastGas, loudest, puffs, pushAt, sirenUnder, slowed, swell, ticks, type Volumes } from '../lib/game/acoustics.ts';
 import type { Mode } from '../lib/game/chamber.ts';
 import type { Firing } from '../lib/game/motor.ts';
 import { cuesTo, type Cue, type CueHow } from './sound/cue.ts';
@@ -62,7 +62,7 @@ export function makeSound(volumes: Volumes) {
       if (deaf) { if (c) { t = m.t; lit ||= t >= 0; dark ||= m.hit || m.gone; } return; } // what nobody hears is over when the sound comes back. A siren that would still wail is heard from there on
       const { ctx } = desk, now = ctx.currentTime, real = Math.min(0.1, Math.max(0, now - was)), at = now + m.dist / AIR, slow = slowed(m.speed), near = Math.min(1, 3 / Math.max(1, m.dist)); was = now; place.world(hour, wind); place.step(); if (!c || !end) return; const { f, rise } = c, before = t, dt = Math.min(1, Math.max(0, m.t - before)); t = m.t;
       siren.turn(t, calm, sirenUnder(c.loud)); if (t < 0) return;
-      if (!lit) { lit = true; const i = ignition(rise, calm), g = amp(jetLoud(m)); if (!(f.burst && f.burst.t < 0.02)) { desk.play('crack', { at, gain: 0.62 * g * i.crack, rate: slow, pan: 0.5 * m.pan, echo: 0.55 }); desk.play('thump', { at: at + 0.35 * rise / m.speed, gain: 0.62 * g * i.thump, rate: (i.hz / 100) * slow, pan: 0.3 * m.pan, echo: 0.35 }); } }
+      if (!lit) { lit = true; const i = ignition(rise, calm), g = amp(jetLoud(m)); if (!(f.burst && f.burst.t < 0.02)) { desk.play('crack', { at, gain: 0.62 * g * i.crack, rate: slow, pan: 0.5 * m.pan, echo: 0.55 }); desk.play('thump', { at: at + 0.35 * rise / m.speed, gain: 0.62 * g * i.thump * Math.min(1, (330 / m.hz) ** 0.5), rate: (i.hz / 100) * slow, pan: 0.3 * m.pan, echo: 0.35 }); } }
       if (m.hit) { burst(m, at); return; }
       if (m.gone) return;
       // the jet. The pressure of the curve starts at once, so its rise is laid over it here
@@ -71,7 +71,7 @@ export function makeSound(volumes: Volumes) {
       const two = loudest(m.modes), on = share > 0.02 && since < 0; waves = [0, 1].map((i) => (on && two[i] ? swell(waves[i], two[i].rate, dt) : waves[i] * Math.exp(-dt * 9)));
       // what is heard after the thrust is as loud as this motor was, not as the noise of a jet that is no longer there
       if (over < 7 && !dark) jet.set({ mix, gas: lastGas(f, t) * near ** 0.5 * amp(0.5 * last), wobble, pan: m.pan, dist: m.dist, slow, tones: two.map((w, i) => ({ f: w.f, a: waves[i] })) }, t < 2.5 * rise ? 0.010 : falls ? 0.018 : 0.045); else if (jet.on) { dark = true; jet.stop(at, 0.2); }
-      const puff = puffs(over); if (falls && p < HOLDS && puff.g && t >= chuffAt) { if (chuffAt) desk.play('chuff', { at, gain: 0.26 * puff.g * amp(last) * (0.6 + 0.6 * Math.random()), rate: (0.8 + 0.35 * Math.random()) * slow, pan: 0.5 * m.pan, echo: 0.4 }); chuffAt = t + puff.wait[0] + (puff.wait[1] - puff.wait[0]) * Math.random(); }
+      const puff = puffs(over), size = chuffing(c.core); if (falls && p < HOLDS && puff.g && t >= chuffAt) { if (chuffAt) desk.play('chuff', { at, gain: 0.26 * puff.g * size.g * amp(last) * (0.6 + 0.6 * Math.random()), rate: (0.8 + 0.35 * Math.random()) * size.rate * slow, pan: 0.5 * m.pan, echo: 0.4 }); chuffAt = t + size.rare * (puff.wait[0] + (puff.wait[1] - puff.wait[0]) * Math.random()); }
       if (since < 8) place.hush(now + hush(false)); if (since > 0 && !f.burst) { if (Math.random() < Math.min(ticks(since) * dt, 6 * real)) desk.play('tick', { at, gain: 0.07 * near * (0.25 + 0.75 * Math.random() ** 2), rate: 0.8 + 0.5 * Math.random(), pan: 0.6 * m.pan - 0.35 * Math.random(), echo: 0.05 }); }
     },
     /** A piece of the motor comes down: how fast (m/s of the motor's time), how far from the camera, and on what. */
@@ -82,8 +82,8 @@ export function makeSound(volumes: Volumes) {
   function jetLoud(m: Moment) { const x = jetMix({ dB: m.dB, hz: m.hz, core: c!.core, dist: m.dist, share: 1, slow: 1, humidity: m.wet, inside: false }); return 20 * Math.log10(Math.hypot(x.soft, x.torn)); }
   /** The wave of the burst first, then the gas that rolls out, steel that tears, and after it nothing: even the breeze holds back for a moment. */
   function burst(m: Moment, at: number) {
-    const d = desk!, b = blast(c!.f.burst!.p, c!.litres, m.dist, c!.gamma), k = (calm ? 0.2 : 1) * Math.min(1.15, Math.max(0.6, 0.86 + 0.12 * Math.log10(b.tnt / 0.1))) * Math.min(1, 9 / Math.max(5, m.dist)) ** 0.35, slow = Math.max(0.7, slowed(m.speed)), pan = 0.35 * m.pan; jet.stop(at, 0.006); dark = true;
-    d.play('front', { at, gain: 1.5 * k, rate: Math.min(1.6, Math.max(0.45, FRONT / b.plus)) * slow, pan, echo: 0.75 }); d.play('rolling', { at: at + 0.008, gain: 2.1 * k, rate: slow, pan, echo: 0.42 }); d.play('ripped', { at: at + 0.012, gain: 0.55 * k, rate: slow, pan, echo: 0.35, low: 9000 });
+    const d = desk!, b = blast(c!.f.burst!.p, c!.litres, m.dist, c!.gamma), { k: loud, long } = bang(b, m.dist), k = (calm ? 0.2 : 1) * loud, slow = Math.max(0.7, slowed(m.speed)), pan = 0.35 * m.pan; jet.stop(at, 0.006); dark = true;
+    d.play('front', { at, gain: 1.5 * k, rate: Math.min(1.6, Math.max(0.45, FRONT / b.plus)) * slow, pan, echo: 0.75 }); d.play('rolling', { at: at + 0.008, gain: 2.1 * k, rate: slow / long, pan, echo: 0.42 }); d.play('ripped', { at: at + 0.012, gain: 0.55 * k, rate: slow / Math.sqrt(long), pan, echo: 0.35, low: 9000 });
     d.airTo(0.0001, at, 0.08); d.airTo(1, at + 4.5, 2.6); place.hush(d.ctx.currentTime + hush(true));
     if (!calm) { const o = d.ctx.createOscillator(), g = d.gain(0, d.near); o.frequency.value = 4150; o.connect(g); d.free(o, g); d.once(o, g); g.gain.setTargetAtTime(0.0045, at + 0.9, 0.35); g.gain.setTargetAtTime(0, at + 2.2, 0.8); o.start(at + 0.5); o.stop(at + 7); }
   }

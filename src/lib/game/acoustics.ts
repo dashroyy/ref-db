@@ -92,6 +92,8 @@ export function lastGas(f: Firing, t: number) {
 }
 /** The puffs of a charge that goes out and lights again, `over` s after the last thrust: how strong, 0–1, and the shortest and the longest wait for the next one, s. They grow weaker and rarer. */
 export const puffs = (over: number) => (over < 0 ? { g: 1, wait: [0.10, 0.34] } : { g: over < 2.2 ? Math.exp(-over / 0.6) : 0, wait: [0.18 + 0.25 * over, 0.45 + 0.35 * over] });
+/** The same for the size of the motor, by the length of the core of its jet, m: how strong they are, their pitch, and how much rarer. A chamber chuffs when it is small for its throat: a big one empties slowly, and hardly does it. */
+export const chuffing = (core: number) => { const s = Math.max(0.1, core) / 2.2; return { g: Math.min(1.2, s ** -0.7), rate: clamp(s ** -0.3, 0.5, 1.5), rare: clamp(s ** 0.5, 0.7, 3) }; };
 
 // ---- ignition ----
 /**
@@ -123,6 +125,12 @@ export function blast(p: number, V: number, dist: number, gamma = 1.2): Blast {
   const tnt = Math.max(1e-4, (0.5 * p * 1e6 * V * 1e-3) / (gamma - 1) / 4.5e6), Z = Math.max(0.6, dist / Math.cbrt(tnt)), kPa = 100 * Math.max(0.004, 0.975 / Z + 1.455 / Z ** 2 + 5.85 / Z ** 3 - 0.019);
   return { tnt, kPa, plus: 1.35e-3 * tnt ** (1 / 6) * Math.sqrt(Math.max(0.5, dist)), dB: 20 * Math.log10((kPa * 1000) / 2e-5) };
 }
+/**
+ * How a burst is played: how strong, and how long and how low its gas rolls out and its steel tears. The length of a blast grows with the cube root of its energy, and half of that is played: the
+ * charge of a 40 mm motor gives a sharp bang, that of a metre rolls for five seconds. How strong follows the distance measured in the same root, for that is what sets the pressure.
+ */
+export const bang = (b: Blast, dist: number) => { const Z = dist / Math.cbrt(b.tnt); return { k: clamp(0.86 + 0.12 * Math.log10(b.tnt / 0.1), 0.5, 1.15) * Math.min(1, 20 / Z) ** 0.35, long: clamp((b.tnt / 0.07) ** (1 / 6), 0.6, 1.9) }; };
+
 // ---- after the burn ----
 /** Ticks of the case per second, `since` s after the burn: the steel first grows with the heat that soaks out and then shrinks. */
 export const ticks = (since: number) => (since < 1.2 ? 0 : 2.6 * ease(1.2, 5, since) * Math.exp(-(since - 1.2) / 26));

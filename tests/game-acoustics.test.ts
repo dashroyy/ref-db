@@ -104,6 +104,11 @@ test('the siren goes with the motor from 40 mm to a metre', () => {
   const [small, mid, big] = SIZES.map((s) => { const firing = A.loudOf(A.jetMix(heard(s))); return { firing, siren: A.FULL + A.sirenUnder(firing) }; }); assert.equal(small.siren, A.FULL + A.LEAST); near(mid.siren, mid.firing - A.GAP, 0.01, 'just under a motor of 200 mm'); assert.equal(big.siren, A.FULL); assert.ok(small.siren < mid.siren && mid.siren < big.siren && big.siren < big.firing);
 });
 
+test('a small chamber chuffs and a big one hardly does; a small burst bangs and a big one rolls', () => {
+  const c = SIZES.map((s) => A.chuffing(s.core)); assert.deepEqual(A.chuffing(2.2), { g: 1, rate: 1, rare: 1 }); assert.ok(c[0].g > 1 && c[2].g < 0.3 && c[0].rate > 1 && c[2].rate < 0.7 && c[0].rare < 1 && c[2].rare > 2);
+  const of = (p: number, V: number, dist: number) => A.bang(A.blast(p, V, dist), dist), small = of(6.8, 0.06, 1.1), mid = of(7.6, 16, 4.1), big = of(5.8, 1530, 32); rising([small.k, mid.k, big.k], 'stronger'); rising([small.long, mid.long, big.long], 'longer'); assert.ok(small.long < 0.7 && mid.long > 0.9 && mid.long < 1.1 && big.long > 1.7); assert.ok(of(7.6, 16, 40).k < 0.75 * mid.k, 'weaker from far away'); for (const [p, V, d] of [[0, 0, 0], [30, 1e5, 0.1], [1, 1, 1e4]]) for (const v of Object.values(of(p, V, d))) assert.ok(Number.isFinite(v) && v > 0);
+});
+
 test('volumes that were kept are read back, and nonsense is not', () => {
   for (const t of [null, '', 'x', '[]', 'null', '7', '{"all":"loud","range":null,"on":3}']) assert.deepEqual(A.readVolumes(t), A.VOLUMES, String(t)); const v = { on: false, all: 0, range: 35, place: 5, tools: 100 }; assert.deepEqual(A.readVolumes(JSON.stringify(v)), v); assert.equal(A.readVolumes('{"all":900,"tools":-4}').all, 100); assert.equal(A.readVolumes('{"all":900,"tools":-4}').tools, 0);
   assert.equal(A.gainOf(0), 0); assert.equal(A.gainOf(100), 1); rising([0, 10, 40, 70, 100].map(A.gainOf), 'gain'); assert.ok(A.VOLUMES.tools < A.VOLUMES.place && A.VOLUMES.place < A.VOLUMES.range);
