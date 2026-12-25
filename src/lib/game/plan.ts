@@ -13,6 +13,7 @@ import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, criticalFlaw, isWou
 import { wallStrengths, type MotorDesign } from './motor.ts';
 import { chargeReport, freeSteps, lookSay } from './freemake.ts';
 import { isLoose } from './free.ts';
+import { by, looking, seeing, type Floor } from './floor.ts';
 
 export const DAYS_NOTE = 'Every number of days is a game value, to compare choices. Real lead times depend on the supplier and the year.';
 
@@ -28,11 +29,17 @@ export function schedule(steps: Step[]): { slots: Slot[]; days: number } {
   const end = new Map<string, number>(), slots: Slot[] = steps.map((s) => { const start = Math.max(0, ...s.after.map((k) => end.get(k) ?? 0)); end.set(s.key, start + s.days); return { ...s, start, end: start + s.days, slack: 0, critical: false }; }), days = Math.max(0, ...slots.map((s) => s.end)), late = new Map(slots.map((s) => [s.key, days]));
   for (const s of [...slots].reverse()) { const e = late.get(s.key)!; s.slack = Math.max(0, e - s.end); s.critical = s.slack < 1e-6; for (const k of s.after) late.set(k, Math.min(late.get(k) ?? days, e - s.days)); } return { slots, days };
 }
-/** The steps of a batch. `shop` is what had to be done again, and may be an expected (broken) number. */
-export const stepsOf = (d: MotorDesign, qty: number, shop: Shop = noShop()): Step[] => (isLoose(d) ? freeSteps(d, Math.max(1, Math.round(qty)) * sizeOf(d), inOnePiece(d, qty, shop)) : inOnePiece(d, qty, shop));
-function inOnePiece(d: MotorDesign, qty: number, shop: Shop): Step[] {
+/** The steps of a batch. `shop` is what had to be done again, and may be an expected (broken) number. `floor`: the machines that make it, or none for the standard shop. */
+export function stepsOf(d: MotorDesign, qty: number, shop: Shop = noShop(), floor?: Floor): Step[] {
+  const steps = isLoose(d) ? freeSteps(d, Math.max(1, Math.round(qty)) * sizeOf(d), inOnePiece(d, qty, shop, floor)) : inOnePiece(d, qty, shop, floor); if (!floor) return steps;
+  const m = makeOf(d), load = Math.max(1, Math.round(qty)) * sizeOf(d), took = (q: { days: [number, number] }) => q.days[0] + q.days[1] * load, factor = (s: Step): number => { switch (s.key) {
+    case 'tool': return by(floor, 'd.tools') * by(floor, `d.tool.${m.route}`); case 'case': return by(floor, `d.case.${m.route}`); case 'stock': case 'blank': case 'core': case 'line': case 'cast': case 'fit': case 'proof': return by(floor, `d.${s.key}`);
+    case 'look': return looking(floor, 'd.look', m.look, 1, (l) => took(LOOKS[l])); case 'chargeLook': return seeing(floor, 'd.look', m.charge, 1, (l) => took(CHARGE_LOOKS[l])); default: return 1; } };
+  return steps.map((s) => ({ ...s, days: s.days * factor(s) }));
+}
+function inOnePiece(d: MotorDesign, qty: number, shop: Shop, floor?: Floor): Step[] {
   const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, Math.round(qty)), size = sizeOf(d), run = ([a, b]: [number, number]) => a + b * n * size, lead = (t: Record<string, number>, key: string | undefined, first: string) => t[key ?? first] ?? t[first];
-  const each = m.route === 'bar' ? q.days[2] * size + barStock(d).hours / 8 : q.days[2] * size * tooThin(d, m.route), again = shop.repairs * REPAIR.days + shop.scrapped * (each + 1) + (shop.burst + shop.stretched) * (each + 3), made = m.proof ? 'proof' : m.look !== 'none' ? 'look' : 'case', cut = d.joint === 'thread' || d.joint === 'pins' ? JOINT.days[0] + JOINT.days[1] * n * (d.caseOd / 200) ** 2 : 0, core = coreOf(d), steps = stepsIn(d), held = d.mount && HELD[d.mount.kind], lining = LINING[d.insul ?? 'epdm'] ?? LINING.epdm; // after a burst on the rig someone has to find out why; `cut`: the thread in the case, or the holes for the pins
+  const each = m.route === 'bar' ? q.days[2] * size + barStock(d).hours / 8 : q.days[2] * size * tooThin(d, m.route), again = shop.repairs * REPAIR.days * by(floor, 'd.repair') + shop.scrapped * (each + 1) + (shop.burst + shop.stretched) * (each + 3), made = m.proof ? 'proof' : m.look !== 'none' ? 'look' : 'case', cut = d.joint === 'thread' || d.joint === 'pins' ? JOINT.days[0] + JOINT.days[1] * n * (d.caseOd / 200) ** 2 : 0, core = coreOf(d), steps = stepsIn(d), held = d.mount && HELD[d.mount.kind], lining = LINING[d.insul ?? 'epdm'] ?? LINING.epdm; // after a burst on the rig someone has to find out why; `cut`: the thread in the case, or the holes for the pins
   return [
     { key: 'draw', name: 'Drawings and orders', days: 5, after: [] }, { key: 'stock', name: 'Case material', days: lead(LEAD.case, d.caseMat, 'd6ac'), after: ['draw'] }, { key: 'tool', name: 'Case tooling', days: q.days[0], after: ['draw'] },
     { key: 'case', name: `Cases: ${q.name.toLowerCase()}`, days: q.days[1] + each * n ** (1 + Math.log2(q.lr)) + again + cut, after: ['stock', 'tool'] },
@@ -53,12 +60,12 @@ export interface Plan { make: Make; qty: number; cost: number; bill: Bill; days:
 export interface PlanOptions { n?: number; impulse?: number }
 const times = (s: Shop, k: number): Shop => ({ repairs: s.repairs * k, scrapped: s.scrapped * k, burst: s.burst * k, stretched: s.stretched * k, recast: s.recast * k });
 export function plan(d: MotorDesign, b: Basis, mass: Masses, qty: number, o: PlanOptions = {}): Plan {
-  const make = makeOf(d), risk = robustness(d, b, o), shop = times(risk.shop, qty), bill = billOf(d, mass, b.charge, qty, shop), { slots, days } = schedule(stepsOf(d, qty, shop)), all = risk.lost + risk.short + risk.undelivered;
-  return { make, qty, cost: bill.one, bill, days, slots, risk, lost: all * qty, any: 1 - (1 - Math.min(1, all)) ** qty, missed: missedBy(d), critical: criticalFlaw(d, b), long: criticalFlaw(d, b, longShape(make)), leaves: proofLeaves(d, b), warnings: warningsOf(d, b) };
+  const make = makeOf(d), risk = robustness(d, b, o), shop = times(risk.shop, qty), bill = billOf(d, mass, b.charge, qty, shop, b.floor), { slots, days } = schedule(stepsOf(d, qty, shop, b.floor)), all = risk.lost + risk.short + risk.undelivered;
+  return { make, qty, cost: bill.one, bill, days, slots, risk, lost: all * qty, any: 1 - (1 - Math.min(1, all)) ** qty, missed: missedBy(d, undefined, b.floor), critical: criticalFlaw(d, b), long: criticalFlaw(d, b, longShape(make)), leaves: proofLeaves(d, b), warnings: warningsOf(d, b) };
 }
 /** What an engineer would say about this choice, in plain words. Nothing here depends on luck. */
 export function warningsOf(d: MotorDesign, b: Basis): string[] {
-  const m = makeOf(d), out: string[] = [], lim = proofLimits(d, b), thin = thinnest(d, m.route), miss = missedBy(d), crit = criticalFlaw(d, b), f2 = (v: number) => v.toFixed(2);
+  const m = makeOf(d), out: string[] = [], lim = proofLimits(d, b), thin = thinnest(d, m.route), miss = missedBy(d, undefined, b.floor), crit = criticalFlaw(d, b), f2 = (v: number) => v.toFixed(2);
   const shape = crit !== null && crit >= d.wall ? longShape(m) : undefined, bad = shape ? criticalFlaw(d, b, shape) : crit, one = shape ? 'A long one,' : 'One of', deep = `${bad === null ? '' : f2(bad)} mm${shape ? ' deep,' : ''} would burst the case.`; // where no flaw of the usual shape bursts the wall, a long one still can
   if (m.proof && lim.bursts <= m.proof) out.push(`The proof test at ${f2(m.proof)} would burst a sound case: it holds ${f2(lim.bursts)} × the hottest peak.`);
   else if (m.proof && lim.yields <= m.proof) out.push(`The proof test at ${f2(m.proof)} would stretch every case for good: this one yields at ${f2(lim.yields)} × the hottest peak.`);
@@ -86,7 +93,7 @@ export function optionsOf(d: MotorDesign, b: Basis, mass: Masses, qty: number, w
 export interface Batch { units: Unit[]; delivered: number; shop: Shop; bill: Bill; slots: Slot[]; days: number; extra: { cost: number; days: number }; reports: string[] }
 export function manufacture(d: MotorDesign, b: Basis, mass: Masses, seed: number, qty: number): Batch {
   const units = Array.from({ length: qty }, (_, i) => makeUnit(d, b, seed, i)), shop = noShop(); for (const u of units) for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k];
-  const bill = billOf(d, mass, b.charge, qty, shop), { slots, days } = schedule(stepsOf(d, qty, shop)); return { units, delivered: units.filter((u) => u.delivered).length, shop, bill, slots, days, extra: { cost: bill.rework, days: days - schedule(stepsOf(d, qty)).days }, reports: reportsOf(d, b, units, shop) };
+  const bill = billOf(d, mass, b.charge, qty, shop, b.floor), { slots, days } = schedule(stepsOf(d, qty, shop, b.floor)); return { units, delivered: units.filter((u) => u.delivered).length, shop, bill, slots, days, extra: { cost: bill.rework, days: days - schedule(stepsOf(d, qty, undefined, b.floor)).days }, reports: reportsOf(d, b, units, shop) };
 }
 function reportsOf(d: MotorDesign, b: Basis, units: Unit[], shop: Shop): string[] {
   const m = makeOf(d), n = units.length, s = (k: number, one: string, more = `${one}s`) => `${k} ${k === 1 ? one : more}`, seam = m.route === 'weld' ? 'seam' : 'case', out: string[] = [], how: Record<Look, string> = { none: '', pt: 'checked with penetrant', rt: 'X-rayed', ut: 'checked by ultrasonic', both: 'X-rayed and checked by ultrasonic' };

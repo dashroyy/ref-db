@@ -9,19 +9,20 @@ import { hoopLame } from '../pv.ts';
 import type { BurnBack } from '../grain.ts';
 import { roughly, type Masses } from './cost.ts';
 import { CONTRACT, FIELDS, burnBackOf, caseLimit, degrees, maxExpected, rangeOf, review, setField, type Order } from './contract.ts';
-import { CHARGE_LOOKS, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicAt, looksFor, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Make } from './make.ts';
+import { CHARGE_LOOKS, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Make } from './make.ts';
 import { massOf } from './mass.ts';
 import { caseRi, fire, metalOf, strengths, type Firing, type MotorDesign } from './motor.ts';
 import { plan, type Choice, type Plan, type Slot } from './plan.ts';
 import { lookSay } from './freemake.ts';
 import { TOUGH } from './stock.ts';
+import type { Floor } from './floor.ts';
 
 // ---- what the plan is for ----
 
-/** `factor`: burst ÷ maximum expected pressure. `impulse`: the least impulse, N·s; the sandbox has none. A case is lost to heat at the limit of its material, as in a delivered batch, not at the lower one that a customer may ask for. `order`: the lines that the wall has to leave as they are; the sandbox has none. */
-export interface Terms { qty: number; factor: number; cold: number; hot: number; impulse?: number; order?: Order }
+/** `factor`: burst ÷ maximum expected pressure. `impulse`: the least impulse, N·s; the sandbox has none. A case is lost to heat at the limit of its material, as in a delivered batch, not at the lower one that a customer may ask for. `order`: the lines that the wall has to leave as they are; the sandbox has none. `floor`: the machines of the player's workshop; without it the standard shop makes the batch. */
+export interface Terms { qty: number; factor: number; cold: number; hot: number; impulse?: number; order?: Order; floor?: Floor }
 /** The only place where the Make page reads the order. `qty` null: the contract. A number: a batch of that size in the sandbox. */
-export const termsOf = (qty: number | null, c: Order = CONTRACT): Terms => ({ qty: qty ?? c.qty, factor: c.burstFactor, cold: c.tCold, hot: c.tHot, ...(qty === null ? { impulse: c.impulse, order: c } : {}) });
+export const termsOf = (qty: number | null, c: Order = CONTRACT, floor?: Floor): Terms => ({ qty: qty ?? c.qty, factor: c.burstFactor, cold: c.tCold, hot: c.tHot, ...(qty === null ? { impulse: c.impulse, order: c } : {}), ...(floor ? { floor } : {}) });
 /** The batch of the sandbox. */
 export const QTY = { min: 1, max: 200, start: 12 }, readQty = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(QTY.max, Math.max(QTY.min, Math.round(v))) : QTY.start);
 
@@ -42,7 +43,7 @@ export function soundOf(d: MotorDesign, bb: BurnBack, t: Terms): Sound {
   return sounds.put(k, { b, most: maxExpected(d, { peak: b.peak[2] } as Firing).p, mass: massOf(d, b.charge).parts }); // of the hot firing only its peak is used
 }
 export const knownPlan = (d: MotorDesign, t: Terms) => plans.get(planKey(d, t)), knownSound = (d: MotorDesign, t: Terms) => sounds.get(soundKey(d, t));
-export function planOf(d: MotorDesign, bb: BurnBack, t: Terms): Plan { const k = planKey(d, t), old = plans.get(k); if (old) return old; const s = soundOf(d, bb, t); return plans.put(k, plan(d, s.b, s.mass, t.qty, { impulse: t.impulse })); }
+export function planOf(d: MotorDesign, bb: BurnBack, t: Terms): Plan { const k = planKey(d, t), old = plans.get(k); if (old) return old; const s = soundOf(d, bb, t); return plans.put(k, plan(d, madeIn(s.b, t.floor), s.mass, t.qty, { impulse: t.impulse })); }
 
 export interface Choosing { key: Choice; title: string; options: Item[] }
 export interface Item { value: Make[Choice]; name: string; about: string; page: string; chosen: boolean; design: MotorDesign }
@@ -161,6 +162,7 @@ export function makingRows<R>(d: MotorDesign, made: { p: Plan; t: Terms }, row: 
   const { p, t } = made, m = makeOf(d), q = ROUTES[m.route], add = (key: string, label: string, value: string, page: string, say: string, how: string[]) => row('Making', key, label, value, page, say, how), whole = (v: number) => `£${Math.round(v).toLocaleString('en-GB')}`, seen = LOOKS[m.look];
   return [
     add('made', 'Made by', q.name, q.page, `${madeBy(d)}. ${q.about}`, [`Inspection of the case: ${low(seen.name)}. ${seen.about}`, m.proof ? `Every case is tested with water at ${f2(m.proof)} × the hottest peak before it is filled.` : 'There is no proof test: the first full pressure is the firing.', `Inspection of the charge: ${low(CHARGE_LOOKS[m.charge].name)}. ${lookSay(d, m.charge) ?? CHARGE_LOOKS[m.charge].about}`]),
+    ...(t.floor ? [add('shop', 'Made in', 'Your own workshop', 'make/cost', `${t.floor.key.split(',').length === 1 ? 'One machine' : `${t.floor.key.split(',').length} machines`} of your own shop changed the cost, the days and the motors lost below. What a machine changes is a game value.`, ['The page “Workshop”, in Contracts, shows for each machine what it does to this motor.'])] : []),
     add('one', `Cost of one, in a batch of ${t.qty}`, pounds(p.cost), 'make/cost', 'With its share of what is paid once, and what has to be done again on average.', [`(${whole(p.bill.once)} paid once + ${t.qty} × ${whole(p.bill.each)} + ${whole(p.bill.rework)} for work done again) ÷ ${t.qty} = ${whole(p.cost)}.`, ...p.bill.rows.filter((r) => r.once + r.each >= 0.5).map((r) => `${r.name}: ${r.once >= 0.5 ? `${whole(r.once)} once, and ` : ''}${whole(r.each)} for each motor.`)]),
     add('ready', 'Days for the batch', days(p.days), 'make/cost', 'Working days from the order to the delivery. Every number of days is a game value.', [`These steps follow each other without a gap, and so set the date: ${p.slots.filter((s) => s.critical).map((s) => `${s.name.toLowerCase()} ${Math.round(s.days)}`).join(', ')}. Each is rounded to a whole day.`]),
     add('gone', 'Motors lost', oneIn(shareLost(p), p.risk.n), 'verify/reliability', `Of ${p.risk.n.toLocaleString('en-GB')} motors that were made and fired on paper, from ${degrees(t.cold).replace(' °C', '')} to ${degrees(t.hot)}. The flaw rates are game values.`, [...causesOf(d, p).map((c) => `${c.name}: ${percent(c.share)}.`), `In a batch of ${t.qty} the chance to lose at least one is ${atLeastOne(p)}.`]),
