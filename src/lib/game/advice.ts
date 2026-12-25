@@ -1,26 +1,27 @@
-// "How can I meet it?" For a line of the order that a design misses: up to three single changes that meet it. None is a guess. Each size goes step by
-// step until the line is met, each choice of the stock is put in and fired, and review(), the judge of the check, has the last word. A change that costs
-// another line says which one. It is help to pass, not to win: the least change comes first, and what it costs in the bid stands beside it.
+// "Is one change enough?" For a line of the order that a design misses: up to three rows of the pane, each of which can meet it alone. None is a guess. Each size goes step by
+// step until the line is met, each choice of the stock is put in and fired, and review(), the judge of the check, has the last word. A change that costs another line says which
+// one. The page names the rows and the lines, never the direction or the amount: to find those is the game.
 //
 //   adviceSteps(d, o, key)  the search in small jobs, for a worker or for the page between two pictures. Each step gives what is known by then
 //   adviceFor(d, o, key)    all of it at once
+//   wayOf(d, advice)        what the page says of one change: its rows, and what else happens
 //   measure(d, o, key)      the number of one line without the rest of the review, because the search asks for it some hundred times
 import type { BurnBack } from '../grain.ts';
-import { bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, fieldsOf, getField, maxExpected, rangeOf, review, setBolts, setField, twoLevels, weakJet, type Bid, type Check, type Order, type Review } from './contract.ts';
+import { rowAt, type Cure } from './begin.ts';
+import { boltRoom, boltSizes, burnBackOf, caseLimit, fieldsOf, getField, maxExpected, rangeOf, review, setBolts, setField, twoLevels, weakJet, type Check, type Order, type Review } from './contract.ts';
 import { costOf } from './cost.ts';
 import { hotWall } from './hotwall.ts';
 import { looksFor, makeOf, routesFor, setMake } from './make.ts';
-import { more, oneIn, pounds } from './making.ts';
 import { T_REF, fire, portToThroat, propOf, type MotorDesign } from './motor.ts';
-import { choiceOf, offered, wordsOf } from './options.ts';
+import { PART_NAMES, choiceOf, offered, wordsOf, type Part } from './options.ts';
 import { overall } from './outline.ts';
-import { amount, stepOf } from './span.ts';
+import { stepOf } from './span.ts';
 import { swap } from './swap.ts';
 
-/** Another line of the order, with what it would read after the change. */
-export interface Lost { key: string; label: string; value: string; limit: string }
-/** One change. `kind`: what was moved. `value`: the line with it, as the card writes it. `breaks`: lines that were met and would not be. `worse`: lines that were missed and would be further off. `meets`: lines that were missed and would be met too. The rest is the difference in the bid: kg and £ for each motor, days for the batch, and the share of motors lost, before and after. */
-export interface Advice { d: MotorDesign; kind: string; words: string; value: string; breaks: Lost[]; worse: Lost[]; meets: string[]; mass: number; cost: number; days: number; lost: [number, number] }
+/** Another line of the order. */
+export interface Lost { key: string; label: string }
+/** One change. `kind`: what was moved. `d`: the motor with it, for the tests; the page never shows it. `breaks`: lines that were met and would not be. `worse`: lines that were missed and would be further off. `meets`: lines that were missed and would be met too. */
+export interface Advice { d: MotorDesign; kind: string; breaks: Lost[]; worse: Lost[]; meets: string[] }
 /** The change that comes nearest, if no single one meets the line. `stop`: the line that one step more would lose; null: the size ends there, or there is no step more. */
 export interface Near extends Advice { stop: Lost | null }
 /** `burst`: the motor bursts in one of the firings, and that alone cuts this line short. So the line of the burst comes first. */
@@ -77,13 +78,6 @@ const offBy = (c: Check) => Math.min(9, Math.max(0, gapOf(c.is, c)) / (Math.abs(
 const FAMILY: Record<string, string> = { grainLength: 'length', throatD: 'nozzle', endInsulation: 'cover', insulation: 'cover', hotInsulation: 'cover', 'pins.n': 'bolts', 'pins.size': 'bolts', boltSize: 'bolts' };
 const familyOf = (kind: string) => FAMILY[kind] ?? kind;
 
-/** What differs, as the card says it: "Wall 1.2 → 1.4 mm". A nozzle that was only sized with the change is named in short. */
-export function sayChange(a: MotorDesign, b: MotorDesign, kind = ''): string {
-  const w = wordsOf(a, b).map((t) => t.replace(/^(.*?): (.*) to (.*)$/, (_, what: string, x: string, y: string) => (/^[−\d.]+$/.test(x) ? `${what} ${x} → ${y}` : what === 'Propellant' ? `${x} → ${y.replace('Propellant ', '')}` : `${what}: ${x} → ${y}`)).replace('Insulation, thickness', 'Insulation').replace('Case, material', 'Case material')).map((t, _, all) => (all.length > 1 ? t.replace(/^Route of the case: .* → (.)/, (_m, c: string) => c.toLowerCase()) : t)), own = (t: string) => !/^(Throat|Exit) diameter /.test(t);
-  const main = ['nozzle', 'throatD', 'exitD'].includes(kind) ? w : w.filter(own), rest = w.length - main.length; if (!main.length) return w.join(', ');
-  return `${main.length > 3 ? `${main.slice(0, 2).join(', ')}, and ${main.length - 2} more sizes` : main.join(', ').replace(/(Insulation .*), Insulation /, '$1, ')}${!rest ? '' : kind === 'nozzles' ? ', sized to suit' : ', with a nozzle to suit'}`;
-}
-
 /** `late`: is the time up? Then the search ends with what it has. */
 export function* adviceSteps(d: MotorDesign, o: Order, key: string, late: () => boolean = () => false): Generator<Found, Found> {
   const bb = burnBackOf(d), was = review(d, bb, o), line = was.checks.find((c) => c.key === key), list: Advice[] = []; let shown: Advice | null = null;
@@ -91,16 +85,16 @@ export function* adviceSteps(d: MotorDesign, o: Order, key: string, late: () => 
   const bursts = !!(was.hot.burst || was.cold.burst); if (key === 'impulse' && bursts) { const I = [o.tCold, o.tHot].map((tempC) => fire(d, { tempC, holds: true }, bb).impulse); if (Math.min(...I) >= o.impulse) return tell({ burst: true, done: true }); }
   const day = was.hot.impulse < was.cold.impulse ? o.tHot : o.tCold; // of the two days the one that counts now. The search looks at that one, and the full check at both
   const gap = (e: MotorDesign) => gapOf(key === 'impulse' ? fire(e, { tempC: day }, burnBackOf(e)).impulse / 1e3 : measure(e, o, key), key === 'heat' ? { ...line, need: caseLimit(e, o) } : line), start = gapOf(line.is, line);
-  const bid = bidOf(d, o, bb), W = o.weights, price = (r: Review, e: MotorDesign) => costOf(e, r.mass.parts, r.nominal.propMass, o.qty).total, cost = price(was, d), up = (now: number, to: number) => Math.max(0, to / now - 1);
+  const W = o.weights, price = (r: Review, e: MotorDesign) => costOf(e, r.mass.parts, r.nominal.propMass, o.qty).total, cost = price(was, d), up = (now: number, to: number) => Math.max(0, to / now - 1);
   /** How much of a motor a change touches: the sizes by their share, a choice as a whole. */
   const moved = (e: MotorDesign, kind: string) => { const size = Object.hasOwn(e, kind) || kind in FAMILY || ['length', 'nozzle', 'cover'].includes(kind); return size ? Math.min(1, wordsOf(d, e).reduce((s, t) => { const n = t.match(/: ([\d.]+) to ([\d.]+)/); return s + (n ? Math.abs(+n[1] - +n[2]) / Math.max(+n[1], +n[2], 1e-9) : 0.5); }, 0)) : 0.6; };
   /** The full check of a motor, against that of the design. Rank, the least first: what it loses, how far it takes what is missed already, what it takes from the bid, how much it touches, and to its credit what else it meets. */
   const judge = (c: Candidate): Sure => {
-    const r = review(c.d, burnBackOf(c.d), o), old = new Map(was.checks.map((q) => [q.key, q])), lost = (q: Check): Lost => ({ key: q.key, label: q.label, value: q.value, limit: q.limit }), others = r.checks.filter((q) => q.key !== key), off = others.filter((q) => !q.pass && old.get(q.key)?.pass !== false), further = others.filter((q) => !q.pass && old.get(q.key)?.pass === false && offBy(q) > offBy(old.get(q.key)!) + 0.02), meets = others.filter((q) => q.pass && old.get(q.key)?.pass === false);
+    const r = review(c.d, burnBackOf(c.d), o), old = new Map(was.checks.map((q) => [q.key, q])), lost = (q: Check): Lost => ({ key: q.key, label: q.label }), others = r.checks.filter((q) => q.key !== key), off = others.filter((q) => !q.pass && old.get(q.key)?.pass !== false), further = others.filter((q) => !q.pass && old.get(q.key)?.pass === false && offBy(q) > offBy(old.get(q.key)!) + 0.02), meets = others.filter((q) => q.pass && old.get(q.key)?.pass === false);
     off.sort((a, b) => Number(b.key === 'burst') - Number(a.key === 'burst')); // a motor that bursts gives no impulse either: the burst is the news
     return { c, r, breaks: off.map(lost), worse: further.map(lost), meets: meets.map((q) => q.label), rank: off.reduce((s, q) => s + 1 + 5 * offBy(q), 0) + further.reduce((s, q) => s + 3 * (offBy(q) - offBy(old.get(q.key)!)), 0) + (W.mass * up(was.mass.total, r.mass.total)) / 12 + ((W.cost + W.days) * up(cost, price(r, c.d))) / 20 + 0.2 * moved(c.d, c.kind) - 0.12 * meets.length };
   };
-  const advise = (v: Sure): Advice => { const e = v.c.d, b: Bid = bidOf(e, o, burnBackOf(e)); return { d: e, kind: v.c.kind, words: sayChange(d, e, v.c.kind), value: v.r.checks.find((q) => q.key === key)!.value, breaks: v.breaks, worse: v.worse, meets: v.meets, mass: b.mass - bid.mass, cost: b.cost - bid.cost, days: b.days - bid.days, lost: [bid.lost, b.lost] }; };
+  const advise = (v: Sure): Advice => ({ d: v.c.d, kind: v.c.kind, breaks: v.breaks, worse: v.worse, meets: v.meets });
   const sure: Sure[] = [], reach: { c: Candidate; gap: number }[] = [], confirm = (c: Candidate) => { const v = judge(c); if (v.r.checks.find((q) => q.key === key)?.pass) sure.push(v); };
   const best = () => { const v = sure.sort((a, b) => a.rank - b.rank)[0]; if (!shown && v && !v.breaks.length && v.rank < 0.35) shown = advise(v); }; // only one that will still be good when all is known
 
@@ -159,12 +153,18 @@ export async function look(d: MotorDesign, o: Order, key: string, q: { slice: nu
 }
 
 // ---- in words ----
-const kilos = (v: number) => (v < 0.95 ? `${Number(v.toPrecision(1))} kg` : `${amount(v)} kg`); // under a kilogram one digit is enough, and it is all that the search is good for
-/** What a change does to the bid: "+0.5 kg, +£20, +2 days". What stays the same is not named, unless all of it does. More motors lost are named only if it is a good many more. */
-export function sayPrice(a: Pick<Advice, 'mass' | 'cost' | 'days' | 'lost'>): string {
-  const w = [more(a.mass, kilos), more(a.cost, pounds), more(a.days, (v) => `${Math.round(v)} day${Math.round(v) === 1 ? '' : 's'}`)].filter((t) => t !== 'same'), [was, is] = a.lost; if (is > 1.3 * was && is - was > 0.003) w.push(`${oneIn(is)} lost, not ${oneIn(was)}`);
-  return w.length ? w.join(', ') : 'Mass, cost and days stay the same';
+/** A row to go to: of the design pane, or a group of the Make pane. */
+export type Row = Cure & { make?: 'route' | 'look' };
+const SAME: Record<string, string[]> = { length: ['grainLength'], nozzle: ['throatD'], cover: ['insulation', 'endInsulation', 'hotInsulation'], bolts: ['bolts'], boltSize: ['bolts'] }, PANE: Part[] = ['case', 'insulation', 'charge', 'propellant', 'closure', 'throat', 'cone', 'plug', 'seal', 'motor'];
+/** The rows that a change belongs to. More than one only where several have to go together. */
+export function rowsOf(kind: string, d: MotorDesign): Row[] {
+  if (kind === 'route' || kind === 'look') return [{ key: kind, part: 'case', choice: true, label: kind === 'route' ? 'Route of the case' : 'Inspection of the case', now: '', make: kind }];
+  return (SAME[kind] ?? [kind]).flatMap((k): Row[] => { if (k === 'bolts') return [{ key: k, part: 'bolts', choice: false, label: 'Bolts', now: `${d.bolts!.n} × M${d.bolts!.size}` }]; for (const part of PANE) { const r = rowAt(part, k, d); if (r) return [{ ...r, label: r.label === 'Material' ? `${PART_NAMES[part]} material` : r.label === 'Shape' ? 'Cone shape' : r.label }]; } return []; }); // here the row stands without its part
 }
-const lineIn = (q: Lost) => `${q.label}, ${q.value} (${q.limit})`, all = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
-/** What it does to the other lines of the order, a sentence for each kind. `bad`: a line is lost. */
-export const sayOthers = (a: Advice): { text: string; bad: boolean }[] => [...(a.meets.length ? [{ text: `${all(a.meets)} ${a.meets.length > 1 ? 'are' : 'is'} met too.`, bad: false }] : []), ...(a.breaks.length ? [{ text: `Then not met: ${a.breaks.map(lineIn).join('; ')}.`, bad: true }] : []), ...(a.worse.length ? [{ text: `Further off: ${a.worse.map(lineIn).join('; ')}.`, bad: true }] : [])];
+/** One way in the answer: its rows, and what else happens, in words. Never the direction or the amount: to find those is the game. */
+export interface Way { rows: Row[]; note: string }
+const all = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`), named = (q: Lost[]) => all(q.map((v) => `“${v.label}”`));
+export function wayOf(d: MotorDesign, a: Advice): Way {
+  const own = ['nozzle', 'throatD', 'exitD'].includes(a.kind), sized = a.d.throatD !== d.throatD || a.d.exitD !== d.exitD, w = [...(own ? (a.kind === 'nozzle' ? ['with the exit in step'] : []) : sized ? ['with the nozzle sized to it'] : []), ...(a.breaks.length ? [`but then ${named(a.breaks)} ${a.breaks.length > 1 ? 'are' : 'is'} missed`] : []), ...(a.worse.length ? [`${named(a.worse)} ${a.worse.length > 1 ? 'get' : 'gets'} further off`] : []), ...(a.meets.length ? [`meets ${all(a.meets.map((q) => `“${q}”`))} too`] : [])];
+  return { rows: rowsOf(a.kind, d), note: w.join(', ') };
+}
