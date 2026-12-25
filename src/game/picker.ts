@@ -14,6 +14,7 @@ import { h } from './dom.ts';
 import { makePlot } from './pickchart.ts';
 import { phone } from './size.ts';
 import { term } from './words.ts';
+import { amount } from '../lib/game/span.ts';
 
 /** A motor that is tried. */
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
@@ -87,7 +88,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   /** On a phone the sheet covers the page, so it has the trace, four numbers and the two keys. A tablet has the keys only. */
   const keys = (e: Entry) => {
     const a = now().facts, b = e.facts, use = foot.querySelector<HTMLButtonElement>('.main')!; use.textContent = e === now() ? 'In use now' : `Use ${e.o.made || !/^[A-Z][a-z]/.test(e.o.name) ? e.o.name : e.o.name[0].toLowerCase() + e.o.name.slice(1)}`; if (e.no || e === now()) use.setAttribute('aria-disabled', 'true'); else use.removeAttribute('aria-disabled');
-    if (!a || !b || !phone()) return; const four: [string, number, number, (v: number) => string][] = [['Total mass', b.mass, a.mass, (v) => `${v.toFixed(1)} kg`], ['Cost of one', e.plan?.cost ?? b.cost, (e.plan && now().plan?.cost) || a.cost, pounds], ['Action time', b.time, a.time, (v) => `${v.toFixed(1)} s`], ['Peak thrust', b.thrust, a.thrust, (v) => `${v.toFixed(1)} kN`]];
+    if (!a || !b || !phone()) return; const four: [string, number, number, (v: number) => string][] = [['Total mass', b.mass, a.mass, (v) => `${amount(v)} kg`], ['Cost of one', e.plan?.cost ?? b.cost, (e.plan && now().plan?.cost) || a.cost, pounds], ['Action time', b.time, a.time, (v) => `${v.toFixed(1)} s`], ['Peak thrust', b.thrust, a.thrust, (v) => `${amount(v)} kN`]];
     foot.querySelector('.four')!.replaceChildren(...four.map(([t, v, w, f]) => h('div', {}, h('dt', {}, t), h('dd', {}, f(v)), h('dd', { className: 'ch' }, e === now() ? '' : signed(v - w, f))))); foot.querySelector('.big')!.innerHTML = both(a.f, b.f, e === now());
   };
   /** The thrust of the motor as it is, dashed, and with the option. */

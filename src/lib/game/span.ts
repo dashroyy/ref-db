@@ -35,3 +35,6 @@ export const threadsFor = (D: number, all: number[]) => (D < SMALL ? all.filter(
 /** The sizes of a pin, mm, and the most pins, where the case is not of the usual size. `Ri`: its bore, mm. Eight have to find room, 2.5 diameters apart (pinRoom). */
 export const pinSpan = (D: number, Ri: number): [number, number] => (D < SMALL ? [2, Math.max(2, Math.floor((2 * Math.PI * Ri) / 10) / 2)] : [Math.ceil(0.0125 * D), Math.min(Math.floor(0.05 * D), Math.floor((2 * Math.PI * Ri) / 20))]);
 export const pinsMost = (D: number) => (D > LARGE ? 2 * Math.floor((0.12 * D) / 2) : 48);
+
+/** An amount as the tables write it, with `k` digits after the point. A very small one gets more of them, and one from a thousand on none, with a comma in the thousands. */
+export const amount = (v: number, k = 1) => (!Number.isFinite(v) ? '–' : Math.abs(v) >= 999.95 ? Math.round(v).toLocaleString('en-GB') : v.toFixed(v && Math.abs(v) < 0.1 ? k + 2 : Math.abs(v) < 0.95 && v ? k + 1 : k)).replace(/^-/, '−');

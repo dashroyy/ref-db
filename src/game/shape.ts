@@ -5,6 +5,7 @@ import { chargeOf, grainOd, nozzlesOf, type MotorDesign } from '../lib/game/moto
 import { oneOf } from '../lib/game/nozzlepath.ts';
 import { domeOf, nozzlePath, sizeOf } from './geometry.ts';
 import { h } from './panel.ts';
+import { stepOf } from '../lib/game/span.ts';
 
 interface Grip { key: string; at: [number, number]; along: boolean; inner?: boolean; value(from: MotorDesign, moved: number): number } // at: x and radius, mm. moved: mm along the axis, or away from it. inner: it is seen only in the open motor
 const sine = Math.SQRT1_2;
@@ -38,6 +39,7 @@ export function makeShape(box: HTMLElement, on: {
 }) {
   let busy: string | null = null; const els = new Map<string, HTMLButtonElement>();
   const text = (key: string) => { const f = fieldOf(on.design(), key), v = getField(on.design(), key); return `${NAME[key]} ${+v.toFixed(2)}${f?.unit === '°' ? '°' : f?.unit ? ` ${f.unit}` : ''}`; };
+  const stepAt = (d: MotorDesign, key: string) => { const f = fieldOf(d, key); return f ? stepOf(f, d) : 1; };
   const make = (key: string) => {
     const b = h('button', { type: 'button', className: 'grip' }, h('i'), h('span')); b.dataset.key = key; els.set(key, b); box.append(b);
     let from: [number, number] = [0, 0], unit = new THREE.Vector2(), first = true;
@@ -47,7 +49,7 @@ export function makeShape(box: HTMLElement, on: {
     };
     b.onpointermove = (e) => { if (busy !== key) return; const moved = ((e.clientX - from[0]) * unit.x + (e.clientY - from[1]) * unit.y) / unit.lengthSq(), g = gripsOf(on.design()).find((q) => q.key === key)!; if (first && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 2) return; on.move(key, (d) => g.value(d, moved), first); first = false; };
     b.onpointerup = b.onpointercancel = () => { if (busy !== key) return; busy = null; b.classList.remove('on'); on.hold(false); if (!first) on.drop(); };
-    b.onkeydown = (e) => { const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!s) return; e.preventDefault(); e.stopPropagation(); on.move(key, (d) => getField(d, key) + s * (fieldOf(d, key)?.step ?? 1) * (e.shiftKey ? 10 : 1), true); on.drop(); };
+    b.onkeydown = (e) => { const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!s) return; e.preventDefault(); e.stopPropagation(); on.move(key, (d) => getField(d, key) + s * stepAt(d, key) * (e.shiftKey ? 10 : 1), true); on.drop(); };
     return b;
   };
   return {
