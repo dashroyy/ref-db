@@ -12,6 +12,7 @@ export interface Detail {
   /** element, minimum, maximum in wt% (null: no limit); [element, 'bal', null] is the balance */ comp?: Comp[];
   ht?: string;
   /** [°C, yield MPa, ultimate MPa], in ascending temperature, from one source */ hot?: [number, number | null, number | null][];
+  /** what the source of the hot strengths does not say, for example the time at heat */ hotNote?: string;
   /** resistance to stress corrosion cracking: tables I, II and III of MSFC-STD-3029 */ scc?: 'high' | 'moderate' | 'low'; sccNote?: string;
   /** stress MPa, cycles, stress ratio, surface */ fat?: [number, number, number | null, string];
   note?: string; src: string[];
@@ -38,4 +39,27 @@ export function strengthAt(d: Pick<Detail, 'hot'>, T: number) {
   const i = Math.max(1, h.findIndex((p) => p[0] >= T)), a = h[i - 1], b = h[i], u = (T - a[0]) / (b[0] - a[0]);
   const mix = (p: number | null, q: number | null) => (p === null || q === null ? undefined : p + u * (q - p));
   return { Fty: mix(a[1], b[1]), Ftu: mix(a[2], b[2]) };
+}
+
+/** A curve of the strength-temperature chart, with the yield and ultimate that the table above the chart prints. */
+export interface HotSet { name: string; tag?: string; d: Pick<Detail, 'basis' | 'hot' | 'hotNote'>; Fty?: number; Ftu?: number }
+
+/** The point of a curve at room temperature (15 to 30 °C), if yield or ultimate is more than 5% away from the table. */
+export function hotOffset({ d, Fty, Ftu }: HotSet) {
+  const p = d.hot?.find((q) => q[0] >= 15 && q[0] <= 30);
+  const off = (v: number | null, w?: number) => v !== null && !!w && Math.abs(v / w - 1) > 0.05;
+  return p && (off(p[1], Fty) || off(p[2], Ftu)) ? p : undefined;
+}
+
+/** The caption of the chart. It says "short time at heat" only when no source leaves the time open, and it tells the
+ *  reader when a curve does not start from the strength in the table. */
+export function hotCaption(sets: HotSet[]) {
+  const names = sets.map((s) => `${s.name}${sets.length > 1 && s.tag ? ` (${s.tag})` : ''}`).join(' and ');
+  const notes = [...new Set(sets.map((s) => s.d.hotNote).filter(Boolean))];
+  const offs = sets.map((s) => ({ s, p: hotOffset(s) })).filter((x) => x.p).map(({ s, p }) => {
+    const why = s.d.basis === 'typ' ? 'comes from another source' : `gives the ${BASIS_TEXT[s.d.basis].replace(/^.*: the /, '')}`;
+    return `The curve of ${s.name} is at ${p![1] ?? '—'}/${p![2] ?? '—'} MPa (yield/ultimate) at ${p![0]} °C, not at the ${s.Fty ?? '—'}/${s.Ftu ?? '—'} MPa of the table. The table ${why}, so use the shape of the curve, not its level.`;
+  });
+  return [`Strength at temperature${notes.length ? '' : ' after a short time at heat'}: ${names}.`, ...notes, ...offs,
+    'Long exposure can lower it further. The points are published values, and the lines only join them.'].join(' ');
 }

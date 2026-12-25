@@ -268,7 +268,7 @@
   {
    "name": "Stainless 304 / 304L",
    "cat": "ss",
-   "rho": 8,
+   "rho": 7.9,
    "use": "General austenitic"
   },
   {
@@ -280,7 +280,7 @@
   {
    "name": "Stainless 321 / 347",
    "cat": "ss",
-   "rho": 8,
+   "rho": 7.9,
    "use": "Stabilised for welded hot parts"
   },
   {
@@ -460,13 +460,13 @@
   {
    "name": "GRX-810 (NiCoCr ODS)",
    "cat": "ni",
-   "rho": 8.2,
+   "rho": 8.44,
    "use": "NASA printable ODS superalloy"
   },
   {
    "name": "NASA HR-1",
    "cat": "ni",
-   "rho": 7.98,
+   "rho": 8.07,
    "use": "Hydrogen-resistant Fe-Ni superalloy"
   },
   {
@@ -688,7 +688,7 @@
   {
    "name": "Stainless 301 (full hard)",
    "cat": "ss",
-   "rho": 8,
+   "rho": 7.9,
    "use": "Work-hardening cryogenic sheet"
   },
   {
@@ -724,7 +724,7 @@
   {
    "name": "Beryllium copper C17200",
    "cat": "cu",
-   "rho": 8.25,
+   "rho": 8.36,
    "use": "Low-spark tools, springs"
   },
   {

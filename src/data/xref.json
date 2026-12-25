@@ -17,7 +17,7 @@
       "en": "EN AW-2014A / AlCu4SiMg",
       "enNo": "3.1255",
       "legacyBs": "HE15 / H15 / HP15 / HT15",
-      "uns": "A92014",
+      "uns": "A92014 (nearest)",
       "aero": "BS L168 (bar T6511)",
       "note": "High-strength forgings. Legacy UK 'L' spec still on heritage drawings."
     },
@@ -117,9 +117,9 @@
       "en": "EN AC-42100 / AlSi7Mg0.3",
       "enNo": "—",
       "legacyBs": "BS 1490 LM25",
-      "uns": "A03560",
+      "uns": "A13560",
       "aero": "EN 1706",
-      "note": "The general-purpose casting alloy."
+      "note": "The general-purpose casting alloy. A13560 is A356.0. A03560 is 356.0, which allows more iron and copper."
     },
     {
       "name": "AlSi10Mg (L-PBF)",
@@ -156,7 +156,7 @@
       "family": "mg",
       "en": "No EN 1753 designation: wrought",
       "enNo": "3.5312",
-      "legacyBs": "BS 3370 MAG-S-1101",
+      "legacyBs": "BS 3370 MAG-S-1110",
       "uns": "M11311",
       "aero": "ASTM B90 (sheet) / B107 (extrusion)",
       "note": "EN 1753 covers ingots and castings only, so wrought AZ31 has no EN-MB/MC number. Procure to the ASTM product standards."
@@ -247,9 +247,9 @@
       "en": "TiAl6V4 ELI",
       "enNo": "3.7165 (see note)",
       "legacyBs": "—",
-      "uns": "R56401",
+      "uns": "R56407 (Grade 23) / R56401 (ASTM F136)",
       "aero": "AMS 4907 / ISO 5832-3",
-      "note": "Fracture-critical and cryogenic grade. UNS R56401 distinguishes it from Grade 5."
+      "note": "Fracture-critical and cryogenic grade. ASTM Grade 23 is UNS R56407. R56401 is the ELI number for surgical implants (ASTM F136). Grade 5 is R56400."
     },
     {
       "name": "Ti-3Al-2.5V (Grade 9)",
@@ -317,7 +317,7 @@
       "en": "S355J2+N (EN 10025-2)",
       "enNo": "1.0577",
       "legacyBs": "BS 4360 50D",
-      "uns": "K12043",
+      "uns": "—",
       "aero": "EN 10025-2",
       "note": "Rigs, frames, tooling. Never flight hardware."
     },
@@ -357,9 +357,9 @@
       "en": "15CrMoV6",
       "enNo": "1.7734",
       "legacyBs": "—",
-      "uns": "K11562",
+      "uns": "—",
       "aero": "AIR 9160C",
-      "note": "Weldable case steel: no post-weld heat treatment needed."
+      "note": "Weldable case steel: no post-weld heat treatment needed. No UNS number is known for it: K11562 is a 1Cr-0.5Mo pressure-vessel steel."
     },
     {
       "name": "D6AC",
@@ -394,12 +394,12 @@
     {
       "name": "Maraging 18Ni-300",
       "family": "steel",
-      "en": "X3NiCoMoTi18-9-5",
-      "enNo": "1.6354",
+      "en": "X2NiCoMo18-9-5",
+      "enNo": "1.6358 / 1.6354",
       "legacyBs": "—",
       "uns": "K93120",
       "aero": "AMS 6514",
-      "note": "The 300 ksi maraging grade; also a tooling powder for laser powder-bed printing."
+      "note": "The 300 ksi maraging grade; also a tooling powder for laser powder-bed printing. Tool steel 1.2709 (X3NiCoMoTi18-9-5) is the nearest tooling grade."
     },
     {
       "name": "AerMet 100",
@@ -2347,7 +2347,7 @@
       "en": "—",
       "enNo": "—",
       "legacyBs": "—",
-      "uns": "M16611",
+      "uns": "M16610",
       "aero": "AMS 4444",
       "note": "High-strength zinc and zirconium casting alloy."
     },
@@ -2886,10 +2886,10 @@
       "family": "ni",
       "en": "—",
       "enNo": "2.4662",
-      "legacyBs": "BS HR 55",
+      "legacyBs": "BS HR 53",
       "uns": "N09901",
       "aero": "AMS 5660 / 5661",
-      "note": "Legacy disc and bolt alloy."
+      "note": "Legacy disc and bolt alloy. One producer sheet prints BS HR 55, which is the number of PE16."
     },
     {
       "name": "Nimonic PK33",
@@ -2909,7 +2909,7 @@
       "legacyBs": "BS HR 55 / HR 207",
       "uns": "—",
       "aero": "BS HR 207 (sheet)",
-      "note": "Age-hardened Ni-Fe sheet and tube. BS HR 55 is listed by the producer for both PE16 and 901."
+      "note": "Age-hardened Ni-Fe sheet and tube. One producer sheet also prints BS HR 55 for 901, whose number is BS HR 53."
     },
     {
       "name": "Hastelloy C-22",

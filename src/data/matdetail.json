@@ -12437,6 +12437,124 @@
         "comppoly-tpub",
         "comppoly-nz_tpu"
       ]
+    },
+    "Al 7075-T6": {
+      "form": "T6 and T651 products",
+      "basis": "typ",
+      "el": 11,
+      "src": [
+        "nasa-7075"
+      ]
+    },
+    "Al 6061-T6": {
+      "form": "T6 products",
+      "basis": "typ",
+      "el": 17,
+      "src": [
+        "nasa-6061"
+      ]
+    },
+    "Al 2014A-T6": {
+      "basis": "typ",
+      "el": 13,
+      "note": "The strengths are the typical values of US 2014-T6, the nearest alloy.",
+      "src": [
+        "nasa-2014"
+      ]
+    },
+    "Ti-6Al-4V (Gr 5)": {
+      "form": "annealed",
+      "basis": "typ",
+      "el": 12,
+      "note": "Aged metal is stronger: see the STA entry.",
+      "src": [
+        "nasa-ti64"
+      ]
+    },
+    "Inconel 718": {
+      "form": "solution treated and aged",
+      "basis": "typ",
+      "note": "The minimum is lower: 1276/1034 MPa along the grain for aged bar and forgings (AMS 5662 and 5663), and 1241/1034 MPa for sheet and plate (AMS 5596).",
+      "src": [
+        "nasa-718"
+      ]
+    },
+    "A286 (Fe-Ni-Cr)": {
+      "form": "solution treated at 982 °C and aged",
+      "basis": "typ",
+      "el": 24,
+      "note": "The S-basis minimum of sheet, strip and plate is 965/655 MPa.",
+      "src": [
+        "nasa-a286"
+      ]
+    },
+    "301 stainless (full hard)": {
+      "form": "sheet and strip, full hard",
+      "basis": "min",
+      "el": 8,
+      "note": "Half hard has a minimum of 1034/758 MPa with 15% elongation.",
+      "src": [
+        "nasa-301"
+      ]
+    },
+    "17-4PH (H1025)": {
+      "form": "bar to 203 mm",
+      "basis": "min",
+      "el": 12,
+      "src": [
+        "ss-ssa174"
+      ]
+    },
+    "13-8Mo PH (H1000)": {
+      "form": "bar",
+      "basis": "min",
+      "el": 10,
+      "src": [
+        "ss-ssa138"
+      ]
+    },
+    "S355 structural steel": {
+      "form": "S355J2+N plate, 3 to 16 mm",
+      "basis": "min",
+      "note": "The UTS range is 470 to 630 MPa. Yield falls with thickness: 345 MPa from 16 to 40 mm and 315 MPa from 80 to 100 mm.",
+      "src": [
+        "steel-s355"
+      ]
+    },
+    "4140 (42CrMo4)": {
+      "form": "quenched and tempered bar, 16 to 40 mm",
+      "basis": "min",
+      "el": 12,
+      "note": "The UTS range is 1000 to 1200 MPa. Bar of 40 to 80 mm has 900/650 MPa minimum.",
+      "src": [
+        "steel-s42cr"
+      ]
+    },
+    "CP Ti Grade 2": {
+      "form": "annealed sheet",
+      "basis": "min",
+      "el": 20,
+      "src": [
+        "tiref-t50",
+        "tiref-am4902"
+      ]
+    },
+    "NARloy-Z (Cu-3Ag-0.5Zr)": {
+      "form": "solution treated and aged",
+      "basis": "typ",
+      "el": 31,
+      "src": [
+        "cucc-cr134806"
+      ]
+    },
+    "AMZIRC (Cu-0.15Zr)": {
+      "form": "half hard",
+      "basis": "typ",
+      "el": 25,
+      "note": "Annealed metal has only 241/46 MPa.",
+      "src": [
+        "cucc-cr134806"
+      ]
     }
   },
   "sources": {
@@ -14008,6 +14126,54 @@
       "t": "NETZSCH polymer property page, TPU (read as search text only)",
       "u": "https://analyzing-testing.netzsch.com/en/polymers-netzsch-com/thermoplastic-elastomers/tpu-thermoplastic-urethane-elastomer",
       "conf": "search"
+    },
+    "nasa-7075": {
+      "t": "NASA, Materials data handbook, aluminum alloy 7075 (1972), NTRS 19720022809",
+      "u": "https://ntrs.nasa.gov/citations/19720022809"
+    },
+    "nasa-6061": {
+      "t": "NASA, Materials data handbook, aluminum alloy 6061 (1972), NTRS 19720022808",
+      "u": "https://ntrs.nasa.gov/citations/19720022808"
+    },
+    "nasa-2014": {
+      "t": "NASA, Materials data handbook, aluminum alloy 2014 (1972), NTRS 19720023885",
+      "u": "https://ntrs.nasa.gov/citations/19720023885"
+    },
+    "nasa-ti64": {
+      "t": "NASA, Materials data handbook, Ti-6Al-4V (1972), NTRS 19720022814",
+      "u": "https://ntrs.nasa.gov/citations/19720022814"
+    },
+    "nasa-718": {
+      "t": "NASA, Materials data handbook, Inconel 718 (1972), NTRS 19720022810",
+      "u": "https://ntrs.nasa.gov/citations/19720022810"
+    },
+    "nasa-a286": {
+      "t": "NASA, Materials data handbook, A-286 (1972), NTRS 19720022813",
+      "u": "https://ntrs.nasa.gov/citations/19720022813"
+    },
+    "nasa-301": {
+      "t": "NASA, Materials data handbook, type 301 (1972), NTRS 19720022812, table 7.121",
+      "u": "https://ntrs.nasa.gov/citations/19720022812"
+    },
+    "ss-ssa174": {
+      "t": "SSA data sheet 17-4PH, AMS 5643 minimum values (search result text only)",
+      "u": "https://www.ssa-corp.com/documents/Data%20Sheet%2017-4-Stainless-Steel-AMS-5643-UNSS17400.pdf"
+    },
+    "ss-ssa138": {
+      "t": "SSA data sheet 13-8PH, AMS 5629 minimum values (search result text only)",
+      "u": "https://www.ssa-corp.com/documents/Data%20Sheet%2013-8PH-AMS5629.pdf"
+    },
+    "steel-s355": {
+      "t": "SSAB S355J2+N page, EN 10025-2 (search result text only)",
+      "u": "https://www.ssab.com/en/brands-and-products/ssab-zero/s355j2-plus-n-zero"
+    },
+    "steel-s42cr": {
+      "t": "Swiss Steel 42CrMoS4 datasheet (search result text only)",
+      "u": "https://swisssteel-group.com/content-media/documents/Data-Sheets/Engineering-Steel/42CrMoS4_en.pdf"
+    },
+    "tiref-am4902": {
+      "t": "Aircraft Materials, titanium Grade 2, AMS 4902 (search result text only)",
+      "u": "https://aircraftmaterials.com/data/titanium/cpgr2.html"
     }
   }
 }

@@ -67,7 +67,8 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
   </div>
   <script type="application/json" data-ds set:html={JSON.stringify(DATA)}></script>
   <div class="calc-foot">
-    Typical room-temperature values from the material library, for screening and comparison: not allowables. Family
+    Room-temperature values from the material library, for screening and comparison: not allowables. Most strengths are
+    typical values and some are specification minima: “Condition and basis” says which, where it is known. Family
     defaults are marked. Derived figures: specific strength F<sub>ty</sub>/ρ, specific stiffness E/ρ, diffusivity
     k/ρc<sub>p</sub>, thermal stress for 100 K in a bar fixed at both ends EαΔT (uniaxial) and in a plate fixed in its
     plane EαΔT/(1−ν) (isotropic materials, not composites), thermal-shock parameter F<sub>ty</sub>(1−ν)/Eα, critical surface crack at 60% of yield with
@@ -113,7 +114,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
 </style>
 
 <script>
-  import { BASIS_TEXT, SCC_TEXT, compText, type Detail, type Source } from '../lib/matdetail-text';
+  import { BASIS_TEXT, SCC_TEXT, compText, hotCaption, type Detail, type Source } from '../lib/matdetail-text';
   type Rec = Omit<Detail, 'src'> & { src: Source[] };
   const NS = 'http://www.w3.org/2000/svg';
   type P = Record<string, number | undefined>;
@@ -174,7 +175,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
       const box = root.querySelector<HTMLElement>('[data-detail]')!, fig = root.querySelector<HTMLElement>('[data-hotfig]')!;
       const da = DET?.[aKey], db = b ? DET?.[bKey] : undefined;
       if (!DET) { box.innerHTML = `<p class="hint">${failed ? 'The composition and temperature data did not load. Reload the page.' : 'Loading the composition and temperature data…'}</p>`; fig.hidden = true; return; }
-      if (!da) { box.innerHTML = '<p class="hint">No composition, heat treatment or temperature data for this material yet.</p>'; fig.hidden = true; return; }
+      if (!da) { box.innerHTML = '<p class="hint">No composition, heat treatment or temperature data for this material yet. The library does not record whether its strengths are typical values or specification minima.</p>'; fig.hidden = true; return; }
       const row = (label: string, f: (d: Rec) => string | undefined) => {
         const va = f(da), vb = db ? f(db) : undefined;
         if (!va && !vb) return '';
@@ -203,7 +204,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
     // strength against temperature: yield solid, ultimate dashed; the second material in blue
     function hotChart(a: M, da: Rec, b: M | null, db: Rec | undefined) {
       const fig = root.querySelector<HTMLElement>('[data-hotfig]')!, sv = root.querySelector<SVGSVGElement>('[data-hot]')!;
-      const sets = [{ m: a, h: da.hot, c: 'var(--rd-accent)' }, { m: b, h: db?.hot, c: 'var(--rd-blue)' }].filter((x) => x.m && x.h && x.h.length > 1);
+      const sets = [{ m: a, d: da, h: da.hot, c: 'var(--rd-accent)' }, { m: b, d: db, h: db?.hot, c: 'var(--rd-blue)' }].filter((x) => x.m && x.h && x.h.length > 1);
       fig.hidden = !sets.length;
       if (!sets.length) return;
       const W = Math.round(Math.min(900, Math.max(280, sv.clientWidth || 520))), H = 300, L = 52, R = 18, Tp = 34, B = 44;
@@ -221,7 +222,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
       o.push(`<line x1="${L}" x2="${L + 26}" y1="14" y2="14" stroke="var(--rd-ink)" stroke-width="2.2"/><text x="${L + 32}" y="18" font-size="12" fill="var(--rd-ink)">yield</text><line x1="${L + 82}" x2="${L + 108}" y1="14" y2="14" stroke="var(--rd-ink)" stroke-width="2.2" stroke-dasharray="6 4"/><text x="${L + 114}" y="18" font-size="12" fill="var(--rd-ink)">ultimate</text>`);
       o.push(`<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="var(--rd-ink)">temperature, °C</text><text x="13" y="${(Tp + H - B) / 2}" text-anchor="middle" font-size="12" fill="var(--rd-ink)" transform="rotate(-90 13 ${(Tp + H - B) / 2})">strength, MPa</text>`);
       sv.setAttribute('viewBox', `0 0 ${W} ${H}`); sv.innerHTML = o.join('');
-      root.querySelector('[data-hotcap]')!.textContent = `Strength at temperature after a short time at heat: ${sets.map((s) => `${s.m!.name}${sets.length > 1 ? (s.m === a ? ' (red)' : ' (blue)') : ''}`).join(' and ')}. Long exposure can lower it further. The points are published values, and the lines only join them.`;
+      root.querySelector('[data-hotcap]')!.textContent = hotCaption(sets.map((s) => ({ name: s.m!.name, tag: s.m === a ? 'red' : 'blue', d: s.d!, Fty: s.m!.p.Fty, Ftu: s.m!.p.Ftu })));
     }
 
     function run() {
@@ -293,7 +294,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
       if (a.d.critCrack !== undefined) notes.push([a.d.critCrack < 2 ? 'warn' : '', `At 60% of yield, a surface crack of ${sig(a.d.critCrack, 2)} mm is critical. ${a.d.critCrack < 2 ? 'That is near the limit of routine NDT, which must find a crack well below this size: use proof testing or a lower working stress (see Proof testing and Leak before break).' : 'Routine NDT can usually find a crack of half this size.'}`]);
       if (b && a.galv && b.galv && Math.abs(a.galv.index - b.galv.index) > 0.25) notes.push(['warn', `The two materials are ${Math.abs(a.galv.index - b.galv.index).toFixed(2)} V apart on the anodic index: more than the usual 0.25 V for a sheltered environment. Isolate them if they touch (see Galvanic corrosion).`]);
       if (a.kind !== 'metal') notes.push(['', `${a.familyName}: the strength values are a different kind of value from metal yield (for example the fibre-direction strength of a laminate, or a failure stress). Compare like with like.`]);
-      notes.push(['', 'Typical values for screening and comparison, not allowables. Design values come from MMPDS, the material specification or your own test data (see Allowables).']);
+      notes.push(['', 'Values for screening and comparison, not allowables: most strengths are typical and some are specification minima. Design values come from MMPDS, the material specification or your own test data (see Allowables).']);
       root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
 
       // profile chart: where the material sits among the library materials that have each property
