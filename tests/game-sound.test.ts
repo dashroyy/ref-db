@@ -22,7 +22,7 @@ const motor = fire(LOOK_MOTOR, { tempC: 20 }), burst = { ...motor, frames: motor
 function range(f = motor) {
   const c = clock(), sound = makeSound({ ...VOLUMES }); sound.use(c.ctx); sound.at(true); let t = -1e9, was = false;
   const run = (secs: number) => { for (let i = 0; i < secs * 60; i++) { c.to(c.now + 1 / 60); t += 1 / 60; const gone = !!f.burst && t >= f.burst.t, m: Moment = { t, speed: 1, dist: 7, dB: t < f.burnTime ? 146 : 0, hz: 400, pan: 0, wet: 50, modes: [], inside: false, hit: gone && !was, gone }; was = gone; sound.frame(m); } };
-  return { c, sound, run, fire(from = -LEAD) { t = from; was = false; sound.launch({ f, rise: 0.02, litres: 6, gamma: 1.2, loud: -21 }, t); }, away() { t = -1e9; }, to(v: number) { t = v; }, single: () => c.playing().filter((s) => !s.loop && s.buffer) };
+  return { c, sound, run, fire(from = -LEAD) { t = from; was = false; sound.launch({ f, rise: 0.02, litres: 6, gamma: 1.2, loud: -21, core: 2.2 }, t); }, away() { t = -1e9; }, to(v: number) { t = v; }, single: () => c.playing().filter((s) => !s.loop && s.buffer) };
 }
 
 test('the jet stops when the motor is taken off the stand while it burns', () => {

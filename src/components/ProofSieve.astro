@@ -33,10 +33,10 @@ const wall = `M${L},${T} H${R} V${Y0} H${L} Z`;
     <desc id="ps-desc">
       A cut across the 1.38 mm wall of the example case, with the gas side at the bottom and a depth scale in millimetres.
       The hoop stress pulls the wall to the left and to the right. The first part of the wall has no crack, as in most
-      cases. Then three cracks start at the gas side. The first is 0.86 mm deep: the deepest crack that can be in a case
-      that passed the proof test. The second is 1.04 mm deep: it breaks the case at MEOP. The third is 1.27 mm deep: the
+      cases. Then three long cracks start at the gas side. The first is 0.86 mm deep: the deepest long crack that can be in
+      a case that passed the proof test. The second is 1.04 mm deep: it breaks the case at MEOP. The third is 1.27 mm deep: the
       crack that the NDE method of this example can miss. A band between 0.86 and 1.04 mm is the growth that is available in
-      service. A case with a crack deeper than 0.86 mm breaks on the test stand.
+      service. A case with a long crack deeper than 0.86 mm breaks on the test stand.
     </desc>
     <DrawDefs id="ps" />
 
@@ -92,8 +92,9 @@ const wall = `M${L},${T} H${R} V${Y0} H${L} Z`;
   </svg>
   <figcaption>
     A cut across the wall of the example case, with cracks that start at the gas side. Most cases have no crack that
-    matters, and they pass. A pass rules out every crack deeper than 0.86 mm, also the cracks that no inspection could
-    find. The life analysis of a motor case still starts from the crack that NDE can miss (SMC-S-006). An NDE method that
+    matters, and they pass. A pass rules out every long crack deeper than 0.86 mm, also the cracks that no inspection could
+    find. A short crack has a lower stress intensity at the same depth, so a deeper one can pass: here, a crack of 1.1 mm
+    that is twice as long as it is deep. The life analysis of a motor case still starts from the crack that NDE can miss (SMC-S-006). An NDE method that
     finds cracks reliably only above 1.27 mm cannot clear this case. That crack is deeper than the 1.04 mm critical depth at
     MEOP. The depths are to scale, and the widths of the cracks are exaggerated.
   </figcaption>

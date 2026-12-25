@@ -43,15 +43,18 @@ export function revolve(outline: Pt[], arc: Arc = FULL, seg = 160, unit = MM): T
   // outward normal of each edge of an anticlockwise outline
   const en = pts.map((p, i) => { const q = pts[(i + 1) % n], dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1; return new THREE.Vector2(dy / l, -dx / l); });
   const smooth = (a: THREE.Vector2, b: THREE.Vector2) => (a.dot(b) > 0.82 ? a.clone().add(b).normalize() : a);
-  const round = Math.max(1, Math.round(8 * TAU * Math.max(...pts.map((p) => p.y)))) / TAU, turn = Array.from({ length: k + 1 }, (_, j) => { const th = arc.from + ((arc.to - arc.from) * j) / k; return [th, Math.cos(th), Math.sin(th)]; }); // whole tiles round the part, so that there is no seam
-  const size = 2 * n * (k + 1) + (open ? 2 * n : 0), pos = new Float64Array(3 * size), nor = new Float64Array(3 * size), uv = new Float32Array(2 * size), near = new Float32Array(2 * size), idx: number[] = [], hard = pts.map((_, i) => { const a = en[(i + n - 1) % n], b = en[i]; return a.dot(b) <= 0.82 && a.x * b.y - a.y * b.x > 0; });
-  let s = 0, o = 0; const put = (x: number, y: number, z: number, a: number, b: number, c: number, u: number, v: number) => { pos[3 * o] = x; pos[3 * o + 1] = y; pos[3 * o + 2] = z; nor[3 * o] = a; nor[3 * o + 1] = b; nor[3 * o + 2] = c; uv[2 * o] = u; uv[2 * o + 1] = v; o++; };
-  for (let i = 0; i < n; i++) {
+  const round = Math.max(1, Math.round(8 * TAU * Math.max(...pts.map((p) => p.y)))) / TAU, turnT = new Float64Array(k + 1), turnC = new Float64Array(k + 1), turnS = new Float64Array(k + 1); for (let j = 0; j <= k; j++) { const th = arc.from + ((arc.to - arc.from) * j) / k; turnT[j] = th * round; turnC[j] = Math.cos(th); turnS[j] = Math.sin(th); } // whole tiles round the part, so that there is no seam
+  const size = 2 * n * (k + 1) + (open ? 2 * n : 0), pos = new Float64Array(3 * size), nor = new Float64Array(3 * size), uv = new Float32Array(2 * size), near = new Float32Array(2 * size), idx = new Uint32Array(6 * n * k + (open ? 6 * n : 0)), hard = pts.map((_, i) => { const a = en[(i + n - 1) % n], b = en[i]; return a.dot(b) <= 0.82 && a.x * b.y - a.y * b.x > 0; });
+  let s = 0, o = 0, m = 0; const put = (x: number, y: number, z: number, a: number, b: number, c: number, u: number, v: number) => { pos[3 * o] = x; pos[3 * o + 1] = y; pos[3 * o + 2] = z; nor[3 * o] = a; nor[3 * o + 1] = b; nor[3 * o + 2] = c; uv[2 * o] = u; uv[2 * o + 1] = v; o++; };
+  for (let i = 0; i < n; i++) { // nearly all of the time goes into this loop, so nothing is allocated in the inner one
     const a = pts[i], b = pts[(i + 1) % n], len = a.distanceTo(b);
     if (len < 1e-9 || (a.y < 1e-9 && b.y < 1e-9)) continue;
-    const ea = hard[i] ? 1 : 0, eb = hard[(i + 1) % n] ? 1 : 0, na = smooth(en[i], en[(i + n - 1) % n]), nb = smooth(en[i], en[(i + 1) % n]), base = o;
-    for (const [th, c, z] of turn) { near.set([ea, eb && 1 - len, ea && 1 - len, eb], 2 * o); put(a.x, a.y * c, a.y * z, na.x, na.y * c, na.y * z, th * round, s * 8); put(b.x, b.y * c, b.y * z, nb.x, nb.y * c, nb.y * z, th * round, (s + len) * 8); }
-    for (let j = 0; j < k; j++) { const q = base + 2 * j; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+    const ea = hard[i] ? 1 : 0, eb = hard[(i + 1) % n] ? 1 : 0, na = smooth(en[i], en[(i + n - 1) % n]), nb = smooth(en[i], en[(i + 1) % n]), base = o, ax = a.x, ay = a.y, bx = b.x, by = b.y, nax = na.x, nay = na.y, nbx = nb.x, nby = nb.y, toB = eb && 1 - len, toA = ea && 1 - len, va = s * 8, vb = (s + len) * 8;
+    for (let j = 0; j <= k; j++) {
+      const c = turnC[j], z = turnS[j], u = turnT[j], e = 2 * o; near[e] = ea; near[e + 1] = toB; near[e + 2] = toA; near[e + 3] = eb;
+      put(ax, ay * c, ay * z, nax, nay * c, nay * z, u, va); put(bx, by * c, by * z, nbx, nby * c, nby * z, u, vb);
+    }
+    for (let j = 0; j < k; j++) { const q = base + 2 * j; idx[m++] = q; idx[m++] = q + 2; idx[m++] = q + 1; idx[m++] = q + 1; idx[m++] = q + 2; idx[m++] = q + 3; }
     s += len;
   }
   if (open) {
@@ -59,19 +62,19 @@ export function revolve(outline: Pt[], arc: Arc = FULL, seg = 160, unit = MM): T
     for (const [th, dir] of [[arc.from, -1], [arc.to, 1]] as const) {
       const c = Math.cos(th), z = Math.sin(th), base = o;
       for (const p of pts) put(p.x, p.y * c, p.y * z, 0, -z * dir, c * dir, p.x * 8, p.y * 8);
-      for (const t of tri) dir < 0 ? idx.push(base + t[0], base + t[1], base + t[2]) : idx.push(base + t[2], base + t[1], base + t[0]);
+      for (const t of tri) { idx[m++] = base + t[dir < 0 ? 0 : 2]; idx[m++] = base + t[1]; idx[m++] = base + t[dir < 0 ? 2 : 0]; }
     }
   }
-  const g = solid(pos.subarray(0, 3 * o), nor.subarray(0, 3 * o), uv.slice(0, 2 * o), idx); g.setAttribute('aEdge', new THREE.BufferAttribute(near.slice(0, 2 * o), 2)); return g;
+  const g = solid(pos.subarray(0, 3 * o), nor.subarray(0, 3 * o), uv.subarray(0, 2 * o), idx.subarray(0, m)); g.setAttribute('aEdge', new THREE.BufferAttribute(near.slice(0, 2 * o), 2)); return g;
 }
-const solid = (pos: ArrayLike<number>, nor: ArrayLike<number>, uv: ArrayLike<number>, idx: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(uv), 2)); g.setIndex(orient(idx, pos, nor)); return g; };
+const solid = (pos: ArrayLike<number>, nor: ArrayLike<number>, uv: ArrayLike<number>, idx: ArrayLike<number>) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(new THREE.BufferAttribute(orient(idx, pos, nor), 1)); return g; };
 
 /** Order each triangle so that it faces along its vertex normals, and leave out those without an area. */
-function orient(idx: number[], p: ArrayLike<number>, n: ArrayLike<number>) {
-  const out: number[] = []; for (let t = 0; t < idx.length; t += 3) {
-    const a = 3 * idx[t], b = 3 * idx[t + 1], c = 3 * idx[t + 2], ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-    if (x * x + y * y + z * z < 1e-22) continue; if (x * (n[a] + n[b] + n[c]) + y * (n[a + 1] + n[b + 1] + n[c + 1]) + z * (n[a + 2] + n[b + 2] + n[c + 2]) >= 0) out.push(idx[t], idx[t + 1], idx[t + 2]); else out.push(idx[t], idx[t + 2], idx[t + 1]);
-  } return out;
+function orient(idx: ArrayLike<number>, p: ArrayLike<number>, n: ArrayLike<number>) {
+  const out = new Uint32Array(idx.length); let o = 0, most = 0; for (let t = 0; t < idx.length; t += 3) {
+    const i = idx[t], j = idx[t + 1], k = idx[t + 2], a = 3 * i, b = 3 * j, c = 3 * k, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    if (x * x + y * y + z * z < 1e-22) continue; const along = x * (n[a] + n[b] + n[c]) + y * (n[a + 1] + n[b + 1] + n[c + 1]) + z * (n[a + 2] + n[b + 2] + n[c + 2]) >= 0; out[o++] = i; out[o++] = along ? j : k; out[o++] = along ? k : j; most = Math.max(most, i, j, k);
+  } return most < 65535 ? new Uint16Array(out.subarray(0, o)) : out.slice(0, o); // short numbers wherever they do, as three.js has it
 }
 
 /** The arc of one nozzle about its own axis, when it stands at the angle `th` of the motor: whole, half where a cut goes through it, or null where the cutaway has taken it off. */

@@ -87,6 +87,11 @@ export function motorSection(d: MotorDesign, on = ''): { svg: string; box: [numb
 export const motorSvg = (d: MotorDesign, cls = 'side') => { const m = motorSection(d); return svg(m.box, m.svg, cls); };
 /** The motor cut along its axis, for a list in which all are drawn to one scale: `span` mm wide, unless one is longer. */
 export const toScale = (d: MotorDesign, span = 1620, tall = 360) => { const { svg: s, box: [x, y, w, t] } = motorSection(d), W = Math.max(span, w), H = Math.max(tall, t); return `<svg class="side" viewBox="${x} ${y - (H - t) / 2} ${W} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${s}</svg>`; };
+/** Motors that stand side by side in equal boxes. `one`: all to one scale, so that the longer one looks longer. Else each fills its box, and `times` says how much larger it is drawn than at the common scale. `wide`: width ÷ height of a box. */
+export function sideBySide(all: MotorDesign[], one = true, wide = 4): { svg: string; times: number }[] {
+  const cuts = all.map((d) => motorSection(d)), W = Math.max(...cuts.map((c) => c.box[2])), H = Math.max(...cuts.map((c) => c.box[3]));
+  return cuts.map(({ svg: s, box: [x, y, w, t] }) => { const fill = Math.max(w, wide * t), common = Math.max(W, wide * H), v = one ? common : fill, tall = v / wide; return { svg: `<svg class="side" viewBox="${x + w - v} ${y - (tall - t) / 2} ${v} ${tall}" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">${s}</svg>`, times: common / v }; });
+}
 /** The nozzle end of that cut, from the end of the charge on. `upper`: only above the axis, close by. */
 function tailEnd(d: MotorDesign, upper = false): string { const m = motorSection(d), k = sizeOf(d), x = d.grainLength / 2 - 20 * k, [x0, y0, w, h] = m.box, w1 = x0 + w - x, side = Math.max(w1, h); return upper ? svg([x + 36 * k, -128 * k, 62 * k, 62 * k], m.svg) : svg([x, y0 - (side - h) / 2, side, side], m.svg); }
 /** The end of the motor from behind: the case, and every throat and exit at its size and place. */

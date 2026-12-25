@@ -156,6 +156,7 @@ const TABS = [{ key: 'socket', name: 'Socket' }, { key: 'wrench', name: 'Wrench'
       $('[data-cap]').textContent = 'Plan view along the fastener axis, to scale. The tool on the middle fastener must clear the wall and the head of the next fastener.';
       const notes: [string, string][] = [];
       if (!pitchOk) notes.push(['bad', 'The tool on one fastener hits the next one. Increase the pitch, use a thinner-wall socket or a ring spanner, or change to socket-head cap screws in counterbores.']);
+      if (head === 'shcs' && (Number.isFinite(pAct) ? pAct : pNeed) <= h.cbore + 1e-9) notes.push(['bad', `At a pitch of ${f1(Number.isFinite(pAct) ? pAct : pNeed)} mm the ⌀${h.cbore} counterbores touch or overlap. Add the wall that must stay between them.`]);
       if (!wallOk) notes.push(['bad', 'The tool does not fit against the wall. Move the fastener, put a slot or a scallop in the wall for the tool, or change the access direction.']);
       notes.push(['', 'Check the tool along its whole length: the socket, the extension and the wrench head, not only the part of the socket that touches the fastener. Model the critical tools as solids in the assembly.']);
       $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');

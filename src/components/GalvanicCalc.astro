@@ -91,7 +91,7 @@ const opts = (sel: string, blank = false) => [
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–');
-  const g3 = (v: number) => (Math.abs(v) >= 100 ? f(v, 0) : Math.abs(v) >= 10 ? f(v, 1) : Math.abs(v) >= 1 ? f(v, 2) : Math.abs(v) >= 0.01 ? f(v, 3) : v.toExponential(1));
+  const g3 = (v: number) => (v === 0 ? '0' : Math.abs(v) >= 100 ? f(v, 0) : Math.abs(v) >= 10 ? f(v, 1) : Math.abs(v) >= 1 ? f(v, 2) : Math.abs(v) >= 0.01 ? f(v, 3) : v.toExponential(1));
   const short = (k: string) => metal(k)?.short ?? k;
   type Row = { dt: string; dd: string; cls?: string; primary?: boolean };
 
@@ -179,7 +179,7 @@ const opts = (sel: string, blank = false) => [
 
     function runRate(rows: Row[], notes: [string, string][]) {
       const an = field('r_an').value, wet = num('r_wet') / 100, years = num('r_y'), t = num('r_t');
-      if (!(wet >= 0 && wet <= 1) || !(years >= 0)) { notes.push(['bad', 'Enter the two wetted areas, the current density, the time of wetness (0 to 100%) and the exposure.']); return null; }
+      if (!(wet >= 0 && wet <= 1) || !(years >= 0) || !(num('r_ic') >= 0)) { notes.push(['bad', 'Enter the two wetted areas, the current density, the time of wetness (0 to 100%) and the exposure.']); return null; }
       const r = galvanicAttack({ anode: an, cathodeArea: num('r_ac'), anodeArea: num('r_aa'), ic: num('r_ic'), wet, years });
       if (!r || !Number.isFinite(r.rate)) { notes.push(['bad', 'Enter the two wetted areas, the current density, the time of wetness (0 to 100%) and the exposure.']); return null; }
       const share = t > 0 ? r.depth / t : NaN;

@@ -136,8 +136,14 @@ export function splitOf(p: Port, R: number, n = 40): Split {
   return { y, round: all.map((q) => q.round), side: all.map((q) => q.side), gain, loss: all.map((q, i) => all[0].round + all[0].side + gain[i] - q.round - q.side), web, around: 2 * Math.PI * R };
 }
 export type Way = 'level' | 'climbs' | 'falls' | 'dips' | 'humps';
-/** What the edge does until the flame reaches the case, and why, in words. */
-export function whyOf(q: Split): { way: Way; ratio: number; head: string; say: string; how: string } {
+/** With more than this share of the propellant left when the flame reaches the case, a level edge until then is no level burn. */
+const MOST_LEFT = 1 / 3;
+/** What the edge does until the flame reaches the case, and why, in words. `left`: the share of the propellant that is there then. */
+export function whyOf(q: Split, left = 0): { way: Way; ratio: number; head: string; say: string; how: string } {
+  const w = wayOf(q); if (w.ratio > 1.25 || left <= MOST_LEFT) return w;
+  return { ...w, way: 'falls', head: 'Level only at first', say: `The edge stays level for only ${q.web.toFixed(1)} mm of burning. Then the flame reaches the case, and ${Math.round(100 * left)}% of the propellant is still there: it burns with less and less edge, so the thrust falls.`, how: 'For a level burn leave more propellant between the arms and the case: pull the outer points in.' };
+}
+function wayOf(q: Split): { way: Way; ratio: number; head: string; say: string; how: string } {
   const on = q.y.map((_, i) => i).filter((i) => q.y[i] <= q.web), sum = on.map((i) => q.round[i] + q.side[i]), last = on.length - 1, a = sum[0], b = sum[last], hi = Math.max(...sum), lo = Math.min(...sum), ratio = hi / lo, mm = (v: number) => `${Math.round(v).toLocaleString('en-GB')} mm`, gain = q.gain[last], loss = Math.max(0, q.loss[last]), none = loss < 0.03 * gain;
   const way: Way = ratio <= 1.1 ? 'level' : lo < 0.95 * Math.min(a, b) ? 'dips' : hi > 1.05 * Math.max(a, b) ? 'humps' : b > a ? 'climbs' : 'falls', low = q.y[sum.indexOf(lo)], top = q.y[sum.indexOf(hi)], both = `The round parts gain ${mm(gain)}, and the ridges between the arms take ${mm(loss)} away`;
   return {

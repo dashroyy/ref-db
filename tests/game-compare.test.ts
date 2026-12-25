@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CHOICES } from '../src/lib/game/options.ts';
 import { factsOf, swap } from '../src/lib/game/swap.ts';
+import { MOST_DELIVERED, allDelivered, putDelivered, readDelivered } from '../src/lib/game/delivered.ts';
+import { sameDesign } from '../src/lib/game/link.ts';
+import { overall } from '../src/lib/game/outline.ts';
+import { sideBySide } from '../src/lib/game/sketch.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
 const page = readFileSync(new URL('../src/content/docs/materials/trade-study.mdx', import.meta.url), 'utf8');
@@ -24,4 +28,17 @@ test('trade study: what the text says of them', () => {
   for (const s of [more(asIs, 2), more(fair, 2), more(fair, 3)]) assert.ok(page.includes(s), s);
   // the same basis: one peak pressure and one strength
   for (const [, k, v] of FOUR) { const { f } = motor(k, v, true), was = factsOf(base); assert.ok(Math.abs(f.peak / was.peak - 1) < 0.01 && f.hold / was.hold > 0.999 && f.hold / was.hold < 1.02); }
+});
+
+test('side by side, all motors are drawn to one scale, or each says how much larger it is drawn', () => {
+  const all = [buildTemplate(TEMPLATES.find((t) => t.key === 'bench')!), base, buildTemplate(TEMPLATES.find((t) => t.key === 'giant')!)], box = (s: string) => /viewBox="([^"]+)"/.exec(s)![1].split(' ').map(Number);
+  for (const wide of [2, 4, 9]) {
+    const one = sideBySide(all, true, wide), each = sideBySide(all, false, wide); assert.equal(new Set(one.map((c) => box(c.svg)[2].toFixed(6))).size, 1); assert.ok(one.every((c) => c.times === 1));
+    each.forEach((c, i) => { const [x, , W, H] = box(c.svg), d = all[i], long = overall(d); assert.ok(Math.abs(W / H - wide) < 1e-9); assert.ok(Math.abs(c.times - box(one[i].svg)[2] / W) < 1e-9); assert.ok(W >= long.length && H >= d.caseOd && (W < 1.3 * long.length || H < 1.6 * d.caseOd), `${i}`); assert.ok(x <= long.head && x + W >= long.exitX - 1e-6); }); assert.ok(each[0].times > 10 && each[2].times === 1);
+  }
+});
+test('the motors that customers took are kept once for each order, the better one, and read back', () => {
+  const m = (code: string, total: number, d = base) => ({ code, title: 'A motor', total, d }), a = putDelivered(putDelivered([], m('c-1', 60)), m('1-abc', 70)); assert.deepEqual(putDelivered(a, m('c-1', 50)), a); const b = putDelivered(a, m('c-1', 80)); assert.deepEqual(b.map((q) => [q.code, q.total]), [['1-abc', 70], ['c-1', 80]]);
+  const back = readDelivered(JSON.stringify(b)); assert.equal(back.length, 2); assert.ok(sameDesign(back[1].d, base)); assert.deepEqual(readDelivered('nonsense'), []); assert.deepEqual(readDelivered(JSON.stringify([null, 3, { code: 'x' }, { code: 'x', total: 1, d: {} }])), []); let many = b; for (let i = 0; i < 40; i++) many = putDelivered(many, m(`2-${i}`, 60)); assert.equal(many.length, MOST_DELIVERED); assert.equal(many[many.length - 1].code, '2-39');
+  const list = allDelivered(b, [{ code: 'c-1', title: 'A', total: 80 }, { code: 'c-2', title: 'B', total: 61 }, { code: 'c-3', title: 'C', total: 62 }], [{ code: 'c-2', d: base }, { code: 'c-1', d: base }]); assert.deepEqual(list.map((q) => [q.code, !!q.left]), [['c-2', true], ['1-abc', false], ['c-1', false]]);
 });

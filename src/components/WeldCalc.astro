@@ -148,6 +148,9 @@ const TABS = [{ key: 'pre', name: 'Preheat' }, { key: 'cool', name: 'Cooling and
       const w = weld(), hd = num('hd');
       const comp = { C: num('C'), Mn: num('Mn') || 0, Cr: num('Cr') || 0, Mo: num('Mo') || 0, V: num('V') || 0, Ni: num('Ni') || 0, Cu: num('Cu') || 0 };
       if (!w.ok || !(comp.C >= 0) || !(hd > 0)) { notes.push(['bad', 'Enter the weld values, the carbon content and the diffusible hydrogen.']); return null; }
+      const noVal = (['Mn', 'Cr', 'Mo', 'Ni', 'Cu'] as const).filter((e) => !Number.isFinite(num(e)));
+      if (noVal.length) notes.push(['warn', `No value for ${noVal.join(', ')}: a blank counts as 0%, so the preheat can be too low. Take the composition from the certificate.`]);
+      if (Object.values(comp).some((v) => v < 0)) { notes.push(['bad', 'A content must not be negative.']); return null; }
       const C = cet(comp), r = preheat({ cet: C, d: w.d, hd, q: w.q });
       rows.push({ dt: 'Minimum preheat and interpass', dd: `${r.tp <= 20 ? 'none above 20' : f(r.tp)} °C <small>${r.valid ? 'EN 1011-2 method B' : `outside method B: ${r.outside.join(', ')}`}</small>`, primary: true, cls: r.valid ? '' : 'warn' });
       rows.push(heatRow(w));
@@ -191,7 +194,7 @@ const TABS = [{ key: 'pre', name: 'Preheat' }, { key: 'cool', name: 'Cooling and
 
     // ---- cooling and shrinkage ----
     function runCool(rows: Row[], notes: [string, string][]) {
-      const w = weld(), t0 = num('t0'), j = joint(field('jt').value), ang = num('ang'), gap = num('gap') || 0, rf = num('rf') || 0;
+      const w = weld(), t0 = num('t0'), j = joint(field('jt').value), ang = num('ang'), gap = num('gap'), rf = num('rf');
       if (!w.ok || !(t0 >= 0 && t0 < 450)) { notes.push(['bad', 'Enter the weld values and a preheat or interpass temperature below 450 °C.']); return null; }
       const c = t85({ q: w.q, d: w.d, t0, f2: j.f2, f3: j.f3 });
       const tmin = readFactor(field('tmin').value, 0), tmax = readFactor(field('tmax').value, 0);
@@ -202,7 +205,8 @@ const TABS = [{ key: 'pre', name: 'Preheat' }, { key: 'cool', name: 'Cooling and
       rows.push({ dt: 'Transition thickness', dd: `${f(c.dt, 1)} mm <small>thinner plate cools more slowly; above it the thickness does not matter</small>` });
       if (have) rows.push({ dt: 'Heat input for the window', dd: `${f(heatForT85(tmin!, { d: w.d, t0, f2: j.f2, f3: j.f3 }), 2)} to ${f(heatForT85(tmax!, { d: w.d, t0, f2: j.f2, f3: j.f3 }), 2)} kJ/mm <small>at ${f(t0)} °C</small>` });
       else { rows.push({ dt: 'Heat input for the window', dd: '<small>needs t8/5 minimum and maximum</small>' }); notes.push(['warn', awaitingMessage(['t8/5 minimum', 't8/5 maximum'], 'whether the cooling time is inside the window, and the heat input that gives it')]); }
-      if (ang >= 0 && w.d > rf) {
+      if (!(ang >= 0 && ang < 180 && gap >= 0 && rf >= 0 && rf < w.d)) notes.push(['bad', 'For the shrinkage, enter the groove angle, the root gap and a root face smaller than the plate. Enter 0 for no gap or no root face.']);
+      else {
         const A = vGrooveArea(w.d, ang, gap, rf), s = transverseShrinkage(A, w.d, gap);
         rows.push({ dt: 'Transverse shrinkage', dd: `${f(s, 2)} mm <small>single-V groove of ${f(A, 0)} mm² · steel butt weld</small>` });
         notes.push(['', `A girth weld makes the part ${f(s, 1)} mm shorter, and pulls the diameter in at the weld. Add the shrinkage to the cut length, or machine the datums after welding.`]);
@@ -244,8 +248,8 @@ const TABS = [{ key: 'pre', name: 'Preheat' }, { key: 'cool', name: 'Cooling and
 
     // ---- fatigue ----
     function runFat(rows: Row[], notes: [string, string][]) {
-      const w = weld(), ds = num('ds'), e = num('e') || 0;
-      if (!(w.d > 0 && ds > 0)) { notes.push(['bad', 'Enter the plate thickness and the stress range at the weld.']); return null; }
+      const w = weld(), ds = num('ds'), e = num('e');
+      if (!(w.d > 0 && ds > 0 && e >= 0)) { notes.push(['bad', 'Enter the plate thickness, the stress range at the weld and the axial offset (0 for none).']); return null; }
       const gam = readFactor(field('gam').value, 1), nReq = readFactor(field('nreq').value, 1);
       const r = fatigue({ cls: field('cls').value, ds, e, t: w.d, gamma: gam ?? 1, nReq: nReq ?? undefined });
       const ok = gam !== null && nReq !== null;

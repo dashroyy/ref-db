@@ -84,17 +84,6 @@
 .hud-btn:hover { background: var(--hud-raise2); color: var(--sl-color-white); }
 .hud-btn:active { transform: translateY(1px); }
 .hud-btn[aria-expanded='true'] { background: var(--hud-raise2); border-color: var(--hud-edge-strong); }
-site-search button[data-open-modal] {
-  border: 1px solid var(--hud-edge-strong);
-  border-radius: var(--r2);
-  background: var(--hud-raise);
-  color: var(--sl-color-gray-3);
-  font-family: var(--sl-font);
-  font-size: 0.9rem;
-  transition: background-color 0.15s, border-color 0.15s;
-}
-site-search button[data-open-modal]:hover { background: var(--hud-raise2); border-color: var(--sl-color-gray-3); color: var(--sl-color-gray-1); }
-
 /* ---------- how far down the page you are ---------- */
 #scrollTelemetry {
   position: fixed;
@@ -116,6 +105,7 @@ site-search button[data-open-modal]:hover { background: var(--hud-raise2); borde
    unlayered rules win. */
 @media (min-width: 72rem) and (max-width: 109.99rem) {
   :root { --sl-mobile-toc-height: 3rem; }
+  html:root { scroll-padding-top: calc(1.5rem + var(--sl-nav-height) + var(--sl-mobile-toc-height)); } /* a heading that a link goes to stops below the bar, not behind it */
   div:has(> .right-sidebar-container) { display: block; }
   .right-sidebar-container, .right-sidebar { position: static; width: auto; height: auto; padding-top: 0; border: 0; overflow: visible; }
   .right-sidebar .lg\:sl-hidden { display: block; }
@@ -152,6 +142,7 @@ mobile-starlight-toc .display-current { color: var(--sl-color-gray-3); }
   margin-bottom: 3rem; padding-bottom: 2.25rem; border-bottom: 1px solid var(--hud-edge); border-radius: 0 0 var(--r3) var(--r3);
 }
 @media (max-width: 50rem) {
+  .main-pane .content-panel { padding-inline: 0 !important; } /* the sheet uses the whole width of a phone */
   .main-pane .content-panel > .sl-container { border-inline: 0; border-radius: 0 !important; }
   .main-pane .content-panel:first-of-type > .sl-container { margin-top: 0; border-top: 0; }
 }
@@ -286,6 +277,17 @@ mobile-starlight-toc .display-current { color: var(--sl-color-gray-3); }
 .sl-markdown-content :is(th, td) { border-bottom: 1px solid var(--hud-edge); }
 .sl-markdown-content th { font-weight: 600; color: var(--sl-color-white); border-bottom-color: var(--hud-edge-strong); }
 
+/* a heading that sorts, and the button under a table (src/scripts/tables.ts) */
+.sl-markdown-content :is(th, .calc th) .th-sort { position: relative; display: inline; min-height: 0; margin: 0; padding: 0; font: inherit; color: inherit; text-align: inherit; background: none; border: 0; cursor: pointer; }
+.th-sort:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
+.th-dir { display: none; position: absolute; width: 0; height: 0; margin: 0.5em 0 0 0.35rem; border: 0.26rem solid transparent; } /* takes no room, so a heading does not wrap for it */
+th[aria-sort] .th-dir { display: inline; }
+.reft th:not(.l) .th-dir { right: 100%; margin: 0.5em 0.35rem 0 0; } /* a column of numbers ends at the right edge, where the next heading would cover the arrow */
+th[aria-sort='ascending'] .th-dir { border-bottom-color: currentColor; transform: translateY(-0.2rem); }
+th[aria-sort='descending'] .th-dir { border-top-color: currentColor; transform: translateY(0.05rem); }
+.sl-markdown-content .tbl-copy { display: block; margin: 0.35rem 0 0 auto; padding: 0.3rem 0.5rem; font: 500 0.82rem/1.2 var(--sl-font); color: var(--sl-color-gray-3); background: none; border: 0; border-radius: var(--r1); cursor: pointer; }
+.sl-markdown-content .tbl-copy:hover { color: var(--sl-color-white); background: var(--hud-raise2); }
+
 /* ---------- the end of the page: next topic and the rest of the phase ---------- */
 .route-foot { display: grid; gap: 1.5rem; margin-top: 3.5rem; }
 .rf-meta { font-size: 0.85rem; color: var(--sl-color-gray-3); }
@@ -352,9 +354,24 @@ html.motion-off .flow { animation: none !important; }
    before first paint (ThemeProvider); the lists in zones.mjs decide which items carry adv-only.
    ===================================================================== */
 html:not(.adv) .adv-only, html.adv .core-only { display: none !important; }
-/* narrow desktops: the search button keeps only its icon, so that the header controls fit */
-@media (min-width: 50rem) and (max-width: 56rem) {
-  site-search button[data-open-modal] > :is(span, kbd) { display: none !important; }
+/* calculators under a thumb: a field below 16 px makes an iPhone zoom the page at each tap, a slider needs a target of its own, and
+   the main result stays in view while the inputs change (src/scripts/calcstrip.ts) */
+@media (max-width: 50rem) {
+  .sl-markdown-content .calc :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea), .sl-markdown-content .cc-wrap input { min-height: 2.6rem; font-size: 1rem !important; }
+  .sl-markdown-content .calc .row2 { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+  .sl-markdown-content :is(.calc, .ex-bar) input[type='range'] { height: 2.25rem; }
+  .sl-markdown-content .calc label:has(> :is([type='checkbox'], [type='radio'])) { padding-block: 0.5rem; }
+  .sl-markdown-content .th-sort::after { content: ''; position: absolute; inset: -0.5rem 0; }
+}
+.cc-strip { display: none; }
+@media (max-width: 50rem) {
+  .sl-markdown-content .calc .cc-strip:not([hidden]) {
+    position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; align-items: center; min-height: 3.4rem; margin: 0; padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom)); text-align: left; cursor: pointer;
+    font: 400 0.82rem/1.35 var(--sl-font); color: var(--rd-muted); background: var(--hud-solid); border: 0; border-top: 1px solid var(--hud-edge-strong); border-radius: 0;
+  }
+  .cc-strip b { grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 1.15rem/1.3 var(--sl-font-mono); color: var(--rd-ink); }
+  .cc-strip.bad b { color: var(--rd-accent); } .cc-strip.warn b { color: var(--rd-warn); } .cc-strip.ok b { color: var(--rd-ok); }
+  .cc-strip i { grid-area: 1 / 2 / 3; font-style: normal; font-weight: 500; color: var(--rd-ink); }
 }
 /* the phone menu footer: every control keeps its own height when the row wraps */
 .mobile-preferences { align-items: center; row-gap: 0.5rem; }

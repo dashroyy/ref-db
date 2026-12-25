@@ -160,8 +160,17 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
       r('pre').innerHTML = `${kN(tp.F)} kN <small>nominal · K = ${f(tp.K, 3)}${FZ > 0 ? ` · embedding −${kN(FZ)} kN (${f((100 * FZ) / tp.F, 1)}%)` : ''}${gam !== null ? ` · ${kN(Fmin)}–${kN(Fmax)} kN with scatter, losses and temperature` : ''}</small>`;
       r('phi').innerHTML = `${f(phi, 3)} <small>k<sub>b</sub> ${f(kb / 1000, 0)} · k<sub>m</sub> ${f(km / 1000, 0)} kN/mm</small>`;
 
+      // a blank or impossible value must not pass as zero without a word
+      const blank = (n: string) => !Number.isFinite(num(n));
+      if (blank('pr') !== blank('sd')) notes.push(['warn', 'The pressure load is not included: enter both the pressure and the seal diameter.']);
+      if (num('pr') < 0 || num('sd') < 0) notes.push(['bad', 'The pressure and the seal diameter must not be negative.']);
+      if (num('pr') > 0 && num('sd') > 0 && !(num('nb') >= 1)) notes.push(['bad', 'Enter the number of bolts. The result here is for one bolt that carries all the load.']);
+      if (gam !== null && !(+gamRaw >= 0 && +gamRaw <= 80)) notes.push(['bad', `A preload scatter of ${gamRaw}% is outside 0 to 80%: the result uses ${f(100 * gam, 0)}%.`]);
+      if (num('loss') < 0 || num('fz') < 0) notes.push(['bad', 'The preload loss and the embedding must not be negative: the result uses zero.']);
+      if (mm.alpha !== bm.alpha && (blank('tmin') || blank('tmax'))) notes.push(['warn', 'A blank temperature change counts as no change. Enter the cold and the hot value: the bolt and the members expand differently.']);
+
       // load per bolt
-      const closure = num('pr') * Math.PI * (num('sd') / 2) ** 2, nb = Math.max(1, Math.round(num('nb') || 1));
+      const closure = num('pr') < 0 || num('sd') < 0 ? NaN : num('pr') * Math.PI * (num('sd') / 2) ** 2, nb = Math.max(1, Math.round(num('nb') || 1));
       const P = (Number.isFinite(closure) ? closure / nb : 0) + (num('px') || 0) * 1000;
       r('load').innerHTML = `${kN(P)} kN <small>${Number.isFinite(closure) && closure > 0 ? `${f(closure / 1000, 0)} kN over ${nb} bolts` : 'extra load only'}</small>`;
 

@@ -58,3 +58,10 @@ test('worked example: the inert mass budget', () => {
   close(r.current, 26.61, 1e-9, 'the hardware page'); close(r.predicted, 29.82, 0.01); close(r.marginNow, 1.89, 1e-9); close(r.margin, -1.32, 0.01);
   close(r.growth, 3.21, 0.01);
 });
+
+test('an item with a value and no name counts in the budget', () => {
+  // it was left out without a message: a 5 kg item with no name turned −3 kg into +2 kg
+  const r = budget([{ name: 'Case', value: 20, growth: 0 }, { name: '', value: 5, growth: 0 }, { name: '', value: NaN, growth: 0 }], 22, 0);
+  assert.equal(r.rows.length, 2); assert.equal(r.rows[1].name, 'Item 2');
+  close(r.predicted, 25, 1e-12); close(r.margin, -3, 1e-12);
+});

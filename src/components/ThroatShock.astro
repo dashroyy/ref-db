@@ -162,7 +162,8 @@ const hTicks = [0, 2, 4, 6, 8];
   <Fragment slot="caption">
     The illustrative 50 mm throat of the <a href="#worked-example-the-300-mm-motors-nozzle">worked example</a>, with a
     20 mm wall of graphite, as a long cylinder with an adiabatic outside. The properties are those of bulk graphite in
-    the materials library, constant, with ν = 0.2. The gas at {INSERT.Tg} °C with h = {INSERT.h / 1000} kW/m²·K is for
+    the materials library, constant, with ν = 0.2. Only the specific heat is a warm mean value, {INSERT.cp} J/kg·K,
+    because the library value is for room temperature. The gas at {INSERT.Tg} °C with h = {INSERT.h / 1000} kW/m²·K is for
     illustration only: get h from the Bartz correlation, and use properties that change with temperature. Thermal
     stresses only (Timoshenko and Goodier); the pressure and the fit of the insert are not included.
   </Fragment>

@@ -44,7 +44,7 @@ const SKY = /* glsl */ `precision highp float; uniform float uView, uHour, uFine
     if (uHour > 1.5) { c = mix(vec3(0.150, 0.330, 0.640), vec3(0.052, 0.178, 0.490), smoothstep(0.02, 0.30, y)); c = mix(c, vec3(0.026, 0.090, 0.310), smoothstep(0.25, 0.95, y)); c += vec3(0.30, 0.34, 0.36) * exp(-y * 16.0) + vec3(0.9, 0.8, 0.6) * (0.16 * pow(sd, 8.0) + 6.0 * smoothstep(0.99990, 0.99996, sd)); }
     else if (uHour > 0.5) { c = mix(vec3(0.62, 0.30, 0.15), vec3(0.055, 0.085, 0.19), smoothstep(0.0, 0.42, y)) * (0.42 + 0.58 * sd) + vec3(1.5, 0.56, 0.16) * pow(sd, 16.0) * exp(-y * 3.6) + vec3(1.3, 0.52, 0.15) * pow(sd, 700.0) + vec3(9.0, 5.2, 2.2) * smoothstep(0.99988, 0.99994, sd); }
     else { c = mix(vec3(0.020, 0.028, 0.046), vec3(0.0022, 0.0034, 0.0075), pow(y, 0.45)) + vec3(0.045, 0.026, 0.012) * exp(-y * 9.0) * (0.45 + 0.55 * d.x); // the glow of a town behind the hills, stars, and the moon
-      vec3 g = floor(d * 210.0), f = fract(d * 210.0) - 0.5; float s = h(g); c += step(0.9972, s) * smoothstep(0.35, 0.0, length(f)) * smoothstep(0.06, 0.35, y) * vec3(0.75, 0.85, 1.0) * (0.25 + 0.9 * fract(s * 7919.0)); c += vec3(0.8, 0.9, 1.0) * (1.6 * smoothstep(0.99985, 0.99990, sd) + 0.03 * pow(sd, 60.0)); }
+      vec3 g = floor(d * 210.0), f = fract(d * 210.0) - 0.5; float s = h(g), m = fract(s * 7919.0); m *= m * m; c += step(0.985, s) * smoothstep(0.24 + 0.14 * m, 0.0, length(f)) * smoothstep(0.06, 0.35, y) * mix(vec3(1.0, 0.86, 0.70), vec3(0.72, 0.84, 1.0), fract(s * 3571.0)) * (0.05 + 0.95 * m * m); /* many faint ones and a few bright ones */ c += vec3(0.8, 0.9, 1.0) * (1.6 * smoothstep(0.99985, 0.99990, sd) + 0.03 * pow(sd, 60.0)); }
     gl_FragColor = vec4(c * (1.0 - k.a) + k.rgb, 1.0); }`;
 
 /** `sizes` are the widths of the picture of the clouds, px, for the four picture qualities. */
@@ -72,6 +72,8 @@ export function makeSky(renderer: THREE.WebGLRenderer, tile: THREE.IUniform, wea
     mesh, u,
     /** Take the sky of an hour. The first time it is worked out. */
     set(l: SkyLook) { look = l; u.uHour.value = l.hour; u.uSun.value.copy(l.sun); u.uClouds.value = clouds(l).texture; },
+    /** The graphics card has lost all that was worked out here. What is needed is made again. */
+    forget() { bakes.clear(); envs.clear(); },
     /** The width of the picture of the clouds, px. A new one is made only when the picture quality asks for a finer sky. */
     size(w: number) { w = weak ? Math.min(w, 1536) : Math.min(w, renderer.capabilities.maxTextureSize); if (w <= width) return; width = w; if (look) this.set(look); },
     /** What paint and steel at the stand reflect: this sky, and what `round` adds to it (land, wood, roof and lamps). */

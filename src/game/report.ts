@@ -11,7 +11,7 @@ import { rich, term } from './words.ts';
 import { RIG, reportRows } from '../lib/game/record.ts';
 import type { HotWall } from '../lib/game/hotwall.ts';
 import { explained, marksOf, pathOf, spanOf, whyApart, windowOf, type Look, type Stand } from './trace.ts';
-import { makeCompare } from './compare.ts';
+import { makeCompare, type CompareHooks } from './compare.ts';
 import { makeOverTemp } from './overtemp.ts';
 import { apartOf, type Apart } from '../lib/game/apart.ts';
 import { QUANTITIES } from '../lib/game/sweep.ts';
@@ -23,9 +23,9 @@ import { firm } from './company.ts';
 
 export type Tab = 'test' | 'results' | 'temps' | 'losses' | 'what' | 'compare';
 /** `plan` and `taken`: the record of the drawn motor, and that of the firing on the stand if there is one. `outside`: MPa. `motor`: which one it was. `src`: the same for a file, and `no` its number in the batch or 0. `burn`: what the heat did to its case. */
-export interface Now extends Of { when: string; sandbox: boolean; checked: boolean; called: boolean; // called: the first firing has locked the call, or there is none
+export interface Now extends Of { when: string; sandbox: boolean; checked: boolean; called: boolean; /** The batch of the order has not been fired, so what is wrong with a motor is not told yet. */ sealed?: boolean; // called: the first firing has locked the call, or there is none
   mass: Record<string, number>; plan: Stand; taken: Stand | null; outside: number; motor: string; save(): void; src: Source; no: number; burn: HotWall | null }
-export interface ReportHooks { site: string; now(): Now; /** The data sheet, in a window of its own. */ sheet(): void; load(d: MotorDesign): void; pinned(p: { name: string; f: Firing } | null): void; shelf: Shelf }
+export interface ReportHooks { site: string; now(): Now; /** The data sheet, in a window of its own. */ sheet(): void; load(d: MotorDesign, head: string): void; delivered: CompareHooks['delivered']; pinned(p: { name: string; f: Firing } | null): void; shelf: Shelf }
 
 const TABS: [Tab, string][] = [['test', 'Test report'], ['results', 'Results'], ['temps', 'Temperature'], ['losses', 'Losses'], ['what', 'What if'], ['compare', 'Compare']];
 
@@ -49,7 +49,7 @@ export function makeReport(hooks: ReportHooks) {
     const text = () => [`${n.d.name ?? 'Motor'}: ${n.when}`, ...rows.map((r) => `${r.label}: ${r.value}`)].join('\n'), copy = h('button', { type: 'button', textContent: 'Copy as text', onclick: async () => { try { await navigator.clipboard.writeText(text()); copy.textContent = 'Copied'; } catch { prompt('Copy these results', text()); } setTimeout(() => (copy.textContent = 'Copy as text'), 2500); } });
     const all = h('button', { type: 'button', textContent: 'Open all', onclick: () => { const v = all.textContent === 'Open all'; for (const d of win.body.querySelectorAll('details')) d.open = v; all.textContent = v ? 'Close all' : 'Open all'; } });
     win.body.append(h('div', { className: 'lead' }, h('p', {}, `${n.when}${n.taken ? ', as the model has it. What the gauges read is in the test report' : ''}. Open a line to see what it means and how it is worked out.${rows.some((r) => r.hidden) ? ' In a contract the margins show once you have checked the design.' : bad.length ? ` ${bad.length === 1 ? 'One line needs' : `${bad.length} lines need`} attention.` : ''}`), h('div', { className: 'row end' }, h('button', { type: 'button', id: 'b-data', textContent: 'Data sheet', title: 'Two pages to print, or to keep as a PDF', onclick: hooks.sheet }), table(n), all, copy)),
-      h('div', { className: 'groups' }, ...groups.map((g) => h('section', {}, h('h3', {}, g), h('div', { className: 'checks' }, ...rows.filter((r) => r.group === g).map((r) => h('details', { className: r.mark === 'note' ? '' : (r.mark ?? ''), open: r.mark === 'bad' || r.mark === 'warn' || r === rows[0] },
+      h('div', { className: 'groups' }, ...groups.map((g) => h('section', {}, h('h3', {}, g), h('div', { className: 'checks' }, ...rows.filter((r) => r.group === g).map((r) => h('details', { className: r.mark === 'note' ? '' : (r.mark ?? ''), 'data-row': r.key, open: r.mark === 'bad' || r.mark === 'warn' || r === rows[0] },
         h('summary', {}, h('span', { className: 'ck', textContent: r.mark === 'ok' ? '✓' : r.mark === 'bad' ? '✕' : r.mark === 'warn' ? '!' : '', ...(r.mark === 'ok' || r.mark === 'bad' || r.mark === 'warn' ? { role: 'img', 'aria-label': r.mark === 'ok' ? 'good' : 'needs attention' } : {}) }), h('span', {}, r.label), h('span', { className: 'n' }, minus(r.sure?.[0] ?? r.value), ...(r.sure ? [h('small', {}, r.sure[1])] : []))), ...(r.hidden ? [h('p', {}, 'Check the design first.')] : [h('p', { className: 'say' }, ...rich(r.say)), ...r.how.map((w) => h('p', {}, ...rich(minus(w))))]), link(r.page))))))));
   };
 
@@ -65,11 +65,11 @@ export function makeReport(hooks: ReportHooks) {
     kids.push(svg('path', { d: `M${l} ${top}V${y1}H${W - r}`, class: 'axis' })); return svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Pressure against time, ${look}` }, ...kids);
   };
   // ---- predicted against measured: a step for each reason ----
-  const parted = new WeakMap<Stand, Apart>();
+  const parted = new WeakMap<Stand, Apart>(), closed = new WeakMap<Stand, Apart>(); // closed: before the batch is fired
   /** Works them out one firing at a time while `alive` says so, or takes them from the last time. Null if there is no whole firing to compare. */
   const partOf = (n: Now, alive: () => boolean, done: (a: Apart | null) => void) => {
-    const m = n.taken; if (!m || !n.cond || n.f.burst || m.report.burst) return done(null); const had = parted.get(m); if (had) return done(had);
-    const work = apartOf(n.d, n.bb, n.f, n.cond, m.report), next = () => { if (!alive()) return; const r = work.next(); if (!r.done) return void setTimeout(next); if (r.value) parted.set(m, r.value); done(r.value); }; setTimeout(next);
+    const m = n.taken; if (!m || !n.cond || n.f.burst || m.report.burst) return done(null); const kept = n.sealed ? closed : parted, had = kept.get(m); if (had) return done(had);
+    const work = apartOf(n.d, n.bb, n.f, n.cond, m.report, n.sealed), next = () => { if (!alive()) return; const r = work.next(); if (!r.done) return void setTimeout(next); if (r.value) kept.set(m, r.value); done(r.value); }; setTimeout(next);
   };
   const tight = (s: string) => s.replace(/ (°C)/g, '\u00a0$1').replace(/± /g, '±\u00a0'); // no break between a number and its unit, or between ± and its value
   const steps = (n: Now): HTMLElement[] => {
@@ -126,11 +126,11 @@ export function makeReport(hooks: ReportHooks) {
   const warm = makeOverTemp(() => win.box.open && tab === 'temps', (steps) => { const { src } = hooks.now(); saveFile(fileName(src, 'temperature'), warmFile(src, steps)); }), temps = (n: Now) => warm.paint(win.body, { d: n.d, bb: n.bb, order: terms, sandbox: n.sandbox, checked: n.checked, called: n.called });
 
   // ---- saved designs ----
-  const sides = makeCompare(win.body, { shelf: hooks.shelf, load: (d) => { win.close(); hooks.load(d); }, pinned: hooks.pinned }), compare = (n: Now) => sides.paint({ d: n.d, mass: n.mass, bb: n.bb, order: terms, terms: n.made?.t ?? termsOf(12), hide: !n.sandbox && !n.checked });
+  const sides = makeCompare(win.body, { shelf: hooks.shelf, delivered: hooks.delivered, load: (d, head) => { win.close(); hooks.load(d, head); }, pinned: hooks.pinned }), compare = (n: Now) => sides.paint({ d: n.d, mass: n.mass, bb: n.bb, order: terms, terms: n.made?.t ?? termsOf(12), hide: !n.sandbox && !n.checked });
 
   const paint = () => {
     job++; const n = hooks.now(); terms = n.order ?? CONTRACT; sides.stop(); warm.stop(); const at = (document.activeElement as HTMLElement | null)?.dataset?.tab; if (tab !== 'compare' || page !== tab) win.body.replaceChildren(); page = tab; win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => { const b = h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => { tab = k; paint(); win.body.scrollTop = 0; } }); b.dataset.tab = k; return b; })));
     ({ test, results, temps, losses: lost, what, compare })[tab](n); if (at) win.top.querySelector<HTMLElement>(`[data-tab=${at}]`)?.focus();
   };
-  return { open(t: Tab) { tab = t; win.open(); paint(); }, get isOpen() { return win.box.open; } };
+  return { /** `row`: the line of the results to open there. */ open(t: Tab, row?: string) { tab = t; win.open(); paint(); const e = row && win.body.querySelector<HTMLDetailsElement>(`details[data-row=${row}]`); if (e) { e.open = true; e.scrollIntoView({ block: 'center' }); e.querySelector('summary')!.focus({ preventScroll: true }); } }, get isOpen() { return win.box.open; } };
 }

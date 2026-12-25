@@ -101,7 +101,7 @@ const EVENTS = [
 
 <script>
   import { lifeCycle, rainflow, rainflowTable, rainflowTsv, histogram, equivalent, reversals, parseSeries, drop, tauFor, type Cycle } from '../lib/duty';
-  import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
+  import { readFactor, awaitingMessage, wireWorkedExample, leastShown } from '../lib/factors';
   import { placer, clearGrid, type Pt, type Place } from '../lib/chartlabels';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -139,7 +139,9 @@ const EVENTS = [
     function runLife(rows: Row[], notes: [string, string][]) {
       const ref = num('ref'), m = num('m');
       if (!(ref > 0 && m >= 1)) { notes.push(['bad', 'Enter the reference level (MEOP) and an S–N slope of 1 or more.']); return null; }
-      const ev = EVENTS.map(([k, name]) => ({ name, level: num(`${k}L`), n: num(`${k}N`) })).filter((e) => e.level > 0 && e.n > 0);
+      const all = EVENTS.map(([k, name]) => ({ name, level: num(`${k}L`), n: num(`${k}N`) })), ev = all.filter((e) => e.level > 0 && e.n > 0);
+      const half = all.filter((e) => (e.level > 0 && Number.isNaN(e.n)) || (e.n > 0 && Number.isNaN(e.level))).map((e) => e.name);
+      if (half.length) notes.push(['warn', `Not counted: ${half.join(', ')}. Enter both the peak and the count.`]);
       if (!ev.length) { notes.push(['bad', 'Enter at least one event with a peak and a count.']); return null; }
       const r = lifeCycle(ev, ref, m), sf = readFactor(field('sf').value, 1), yr = num('yr');
       rows.push({ dt: 'Equivalent MEOP cycles', dd: `${sig(r.total)} <small>from ${f(r.count)} pressure cycles, slope ${f(m, 1)}</small>`, primary: true });
@@ -228,7 +230,7 @@ const EVENTS = [
       rows.push({ dt: 'Impact speed and velocity change', dd: `${f(d.v, 2)} and ${f(d.dv, 2)} m/s <small>rebound ${f(e, 2)}</small>` });
       rows.push({ dt: 'Equivalent static load', dd: `${f(d.F / 1000, 1)} kN <small>${f(mass, 1)} kg × ${f(d.g, 1)} g, on the supports</small>` });
       if (gl === null || gl === 0) { rows.push({ dt: 'Pulse for the allowed level', dd: '<small>needs allowed acceleration</small>' }); notes.push(['warn', awaitingMessage(['allowed acceleration'], 'whether the drop is acceptable and the cushion it needs', true)]); }
-      else { const t2 = tauFor(gl, h, e), s = drop({ h, tau: t2, e, mass }); rows.push({ dt: 'Pulse for the allowed level', dd: `${f(t2 * 1000, 1)} ms <small>stroke of a linear cushion approximately ${f(s.stroke * 1000)} mm</small>`, cls }); }
+      else { const t2 = tauFor(gl, h, e), s = drop({ h, tau: t2, e, mass }); rows.push({ dt: 'Pulse for the allowed level', dd: `${f(leastShown(t2 * 1000, 1), 1)} ms <small>stroke of a linear cushion approximately ${f(s.stroke * 1000)} mm</small>`, cls }); }
       notes.push(['', 'The peak depends on the pulse duration, which the surface and the packaging set, as much as on the height. Softer support gives a longer pulse, a lower peak and more stroke.']);
       notes.push(['', 'A component on a resonant mount can see more than the input peak. Compare the pulse with its natural frequency (shock response spectrum).']);
       return () => {

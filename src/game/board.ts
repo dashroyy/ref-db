@@ -6,7 +6,8 @@
 //   badge, medal, bidTable  the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
 
 import { CONTRACT, degrees, linesOf, type Bid, type Order } from '../lib/game/contract.ts';
-import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
+import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, keepDraft, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
+import type { MotorDesign } from '../lib/game/motor.ts';
 import { MEDALS, RULES, sayLine, type Medal } from '../lib/game/score.ts';
 import { CAMPAIGN_KEY, campaignOf, withCampaign } from '../lib/game/campaign.ts';
 import { knownTo, milestonesOf } from '../lib/game/next.ts';
@@ -14,6 +15,7 @@ import { CAREER_KEY, RANKS, dayOf, holds, linkTo, rankOf, readCareer, record, sa
 import { aboutOf, tidyCode } from '../lib/game/desk.ts';
 import { MISSIONS, missionOf } from '../lib/game/missions.ts';
 import { campaignPage, letterOf } from './campaign.ts';
+import { WEIGHED } from '../lib/game/begin.ts';
 import { h, svg } from './dom.ts';
 import { makeWindow } from './report.ts';
 import { firm, type FirmHooks, type FirmTab } from './company.ts';
@@ -24,6 +26,7 @@ import type { Guest } from './past.ts';
 import { SERVICE } from '../data/league.ts';
 import { readMark } from '../lib/game/company.ts';
 import { payOf, pounds } from '../lib/game/company.ts';
+import { makeShopfloor, type FloorHooks } from './shopfloor.ts';
 
 // ---- small drawings ----
 /** The mark of a customer: two letters on its colour. */
@@ -38,11 +41,11 @@ export function medal(key: Medal | null, size = 48) {
 export const nameOf = (m: Medal) => MEDALS.find((q) => q.key === m)!.name;
 
 /** What each line counts, and what the rival offers for it, side by side. With `yours` the bid of the player stands above that of the rival. */
-export function bidTable(o: Pick<Order, 'weights' | 'rival'>, yours?: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'> | null) {
+export function bidTable(o: Pick<Order, 'weights' | 'rival'>, yours?: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'> | null, before = false) { // before: that of the design as it was checked last
   const say = (b: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'>) => [sayLine('mass', b.mass), sayLine('cost', b.cost), sayLine('days', b.days), sayLine('reliability', b.lost).replace(' lost', '').replace('fewer than ', '< ')], w = o.weights, rival = say(o.rival), mine = yours ? say(yours) : null, better = yours ? [yours.mass < 0.999 * o.rival.mass, yours.cost < 0.999 * o.rival.cost, yours.days < 0.999 * o.rival.days, yours.lost < 0.999 * o.rival.lost] : [];
-  const head = (name: string, share: number) => { const bar = h('i'); bar.style.width = `${Math.min(100, 2 * share)}%`; return h('th', { scope: 'col' }, `${name} ${share}%`, h('div', { className: 'mini', 'aria-hidden': 'true' }, bar)); }; // half of all fills the bar
+  const head = (name: string, share: number) => { const bar = h('i'); bar.style.width = `${Math.min(100, 2 * share)}%`; return h('th', { scope: 'col', 'data-word': `${name} counts ${share}%`, 'data-say': WEIGHED[name === 'Lost' ? 'reliability' : (name.toLowerCase() as 'mass')] }, `${name} ${share}%`, h('div', { className: 'mini', 'aria-hidden': 'true' }, bar)); }; // half of all fills the bar
   return h('table', { className: 'bid' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Bid')), head('Mass', w.mass), head('Cost', w.cost), head('Days', w.days), head('Lost', w.reliability)),
-    ...(mine ? [h('tr', { className: 'mine' }, h('th', { scope: 'row' }, ...firm().tag()), ...mine.map((t, i) => h('td', { className: better[i] ? 'ok' : '' }, t)))] : []), h('tr', {}, h('th', { scope: 'row' }, 'Rival'), ...rival.map((t) => h('td', {}, t))));
+    ...(mine ? [h('tr', { className: before ? 'before' : 'mine' }, h('th', { scope: 'row' }, ...(before ? ['Before'] : firm().tag())), ...mine.map((t, i) => h('td', { className: better[i] && !before ? 'ok' : '' }, t)))] : []), h('tr', {}, h('th', { scope: 'row' }, 'Rival'), ...rival.map((t) => h('td', {}, t))));
 }
 /** The rules of the score, as a list. */
 export const rulesList = () => h('ol', { className: 'rules' }, ...RULES.map((r) => h('li', {}, r)));
@@ -57,7 +60,7 @@ function startOrders() {
   const here = (q: { level: Level; seed: number }) => { const steps = orderSteps(q.level, q.seed); let n = 1; const step = () => { const s = steps.next(); if (s.done) done(s.value, n); else { n = s.value + 1; setTimeout(step, 20); } }; setTimeout(step, 20); };
   const next = () => {
     if (busy) return; const q = queue.shift(); if (!q) return; if (known.has(codeFor(q.level, q.seed))) return next(); busy = true;
-    if (worker === undefined) try { worker = new Worker(new URL('./orders.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e: MessageEvent<{ o: Order; n: number }>) => done(e.data.o, e.data.n); } catch { worker = null; }
+    if (worker === undefined) try { worker = new Worker(new URL('./orders.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e: MessageEvent<{ o: Order; n: number } | { code: string; d: MotorDesign }>) => { const v = e.data; if ('o' in v) return done(v.o, v.n); const o = known.get(v.code); if (o) keepDraft(o, v.d); /* the first draft comes after it */ }; } catch { worker = null; }
     if (!worker) return here(q); worker.onerror = () => { worker!.terminate(); worker = null; here(q); }; worker.postMessage(q);
   };
   return {
@@ -72,10 +75,10 @@ function startOrders() {
 }
 
 // ---- the board ----
-export type BoardTab = 'contracts' | 'campaign' | 'career' | 'online' | FirmTab;
+export type BoardTab = 'contracts' | 'campaign' | 'career' | 'online' | 'workshop' | FirmTab;
 /** `take` puts an order on the bench. `has`: is there a design of the player for this code? `site`: where the pages of the site begin. */
-export interface BoardHooks { site: string; orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean; codes(): string[]; bench: FirmHooks['bench']; /** The motor of another company, from a week that is over: at the range, or on the player's own bench. */ watch(g: Guest): void; copy(g: Guest): void }
-const MOST_MILES = 8, OFFERS = 'refdb-motor-offers', TABS: [BoardTab, string][] = [['contracts', 'Contracts'], ['campaign', 'Campaign'], ['career', 'Career'], ['accounts', 'Accounts'], ['week', 'This week'], ...(SERVICE ? [['online', 'Online now'] as [BoardTab, string]] : [])], blank = (w: number) => { const s = h('span', { className: 'blank' }); s.style.width = `${w / 10}rem`; return s; };
+export interface BoardHooks { site: string; orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean; codes(): string[]; bench: FirmHooks['bench']; /** The motor on the bench, for the page of the workshop. */ motor: FloorHooks['motor']; /** The motor of another company, from a week that is over: at the range, or on the player's own bench. */ watch(g: Guest): void; copy(g: Guest): void }
+const MOST_MILES = 8, OFFERS = 'refdb-motor-offers', TABS: [BoardTab, string][] = [['contracts', 'Contracts'], ['campaign', 'Campaign'], ['career', 'Career'], ['accounts', 'Accounts'], ['workshop', 'Workshop'], ['week', 'This week'], ...(SERVICE ? [['online', 'Online now'] as [BoardTab, string]] : [])], blank = (w: number) => { const s = h('span', { className: 'blank' }); s.style.width = `${w / 10}rem`; return s; };
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 export function makeBoard(hooks: BoardHooks) {
@@ -92,6 +95,8 @@ export function makeBoard(hooks: BoardHooks) {
   const league = makeLeague({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark }), found: (then) => firm().edit(then), mark: (v, size) => logo(readMark(v), size), take: (s, done) => hooks.orders.ask(s.level, s.seed, (o) => { done(); if (win.box.open) take(o); }, true), best: (code) => career().done.find((d) => d.code === code && holds(d))?.total ?? null, watch: (g) => { win.close(); hooks.watch(g); }, bench: (g) => { win.close(); hooks.copy(g); } });
   /** Which companies of that table have the game open now. */
   const present = makePresent({ service: SERVICE, own: () => member().tag, mark: (v, size) => logo(readMark(v), size), join: () => turn('week') });
+  /** The machines of the company, on a floor plan (shopfloor.ts). */
+  const floor = makeShopfloor({ career, motor: hooks.motor });
   /** The card of an order. What the code tells stands there at once; the rest follows. An order of the campaign brings its whole letter. */
   const deal = (q: { level: Level; seed: number }, kind: 'wide' | 'offer', over = '', first = false) => {
     const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], box = h('article', { className: `deal sheet ${kind}${missionOf(code) ? ' letter' : ''}`, 'data-code': code, 'aria-busy': 'true' }), done = career().done.find((r) => r.code === code && holds(r)) ?? career().done.find((r) => r.code === code), mission = missionOf(code), cell = (name: string, value: Node | string) => h('div', {}, h('dt', {}, name), h('dd', {}, value));
@@ -139,7 +144,7 @@ export function makeBoard(hooks: BoardHooks) {
   const rows = new Set<string>(), campaign = () => campaignPage(win.body, { career: career(), now: hooks.now().code, open: rows, has: hooks.has, paper: (m) => deal({ level: 0, seed: m.order.seed }, 'wide') });
   const turn = (k: BoardTab) => { tab = k; if (k === 'week') league.now(); paint(); win.body.scrollTop = 0; (win.top.querySelector('[aria-pressed=true]') as HTMLElement | null)?.focus(); };
   const paint = () => {
-    firm().head(win.box, 'Contracts'); win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => turn(k) })))); if (tab === 'contracts') contracts(); else if (tab === 'campaign') campaign(); else if (tab === 'career') careerPage(); else if (tab === 'online') { const s = h('section', { id: 'online' }); win.body.replaceChildren(s); present.show(s); } else firm().page(tab, win.body); if (tab === 'week') league.show(document.getElementById('league')!);
+    firm().head(win.box, 'Contracts'); win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => turn(k) })))); if (tab === 'contracts') contracts(); else if (tab === 'campaign') campaign(); else if (tab === 'career') careerPage(); else if (tab === 'workshop') { const s = h('section', { id: 'workshop' }); win.body.replaceChildren(s); floor.paint(s); } else if (tab === 'online') { const s = h('section', { id: 'online' }); win.body.replaceChildren(s); present.show(s); } else firm().page(tab, win.body); if (tab === 'week') league.show(document.getElementById('league')!);
   };
   const tick = () => { const now = dayOf(), c = document.getElementById('board-clock'); if (now !== day) { day = now; if (tab === 'contracts' || tab === 'week') paint(); } else if (c && c.textContent !== left()) c.textContent = left(); };
   win.box.addEventListener('close', () => { clearInterval(timer); hooks.orders.drop(); }); firm().on(() => { if (win.box.open) paint(); void league.renamed(); });

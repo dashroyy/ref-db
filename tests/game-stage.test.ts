@@ -71,6 +71,14 @@ test('the picture quality steps down when it helps, and only then', () => {
   const p = makePace('high'); for (let i = 0; i < 2000; i++) { p.frame(i % 60 < 20 ? 400 : 16); } assert.equal(p.step, 'high'); // a few slow frames are no reason
 });
 
+test('a computer that is far too slow for the quality does not wait for sixty frames', () => {
+  const secs = (ms: number, more: (p: ReturnType<typeof makePace>, i: number) => void = () => {}) => { const p = makePace('ultra'); let t = 0; for (let i = 0; i < 500 && p.step === 'ultra'; i++) { more(p, i); p.frame(ms); t += ms / 1000; } return t; };
+  assert.ok(secs(120) < 3); assert.ok(secs(500) < 9); assert.ok(secs(2000) < 15); assert.ok(secs(40) < 3); // sixty of half a second are 35 s
+  assert.ok(secs(500, (p, i) => { if (i % 5 === 4) p.rest(2, true); }) < 16); assert.ok(secs(500, (p, i) => { if (i % 5 === 4) p.rest(2); }) > 100); // short looks at the bench, with pauses between them, count together. A new motor begins again
+  const p = makePace('ultra'); for (let i = 0; i < 30; i++) p.frame(16); for (let i = 0; i < 20; i++) p.frame(400); assert.equal(p.step, 'ultra'); // it was smooth: a hold-up is no reason
+  const again = makePace('medium', 60, 'ultra'); assert.equal(again.step, 'medium'); assert.equal(again.first, 'ultra');
+});
+
 test('the burn-back is kept as long as the charge stays the same', () => {
   const d = SANDBOX, a = burnBackOf(d); for (const e of [setField(d, 'throatD', 45, true), setField(d, 'exitD', 130, true), paintIt(nameIt(d, 'Test'), 'white'), { ...d, dome: 0.8 }]) assert.equal(burnBackOf(e), a);
   for (const e of [setField(d, 'grainLength', 800, true, false), setField(d, 'wall', 2, true), { ...d, ends: 1 as const }]) { const b = burnBackOf(e); assert.notEqual(b, a); assert.deepEqual(b, burnBack(grainOf(e), 160, 240)); }

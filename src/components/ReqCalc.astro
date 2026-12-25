@@ -21,7 +21,7 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
     <form data-form onsubmit="return false">
       <fieldset data-panel="lint">
         <legend>Requirements, one for each line</legend>
-        <textarea name="rq" rows="8" spellcheck="false">{REQS}</textarea>
+        <textarea name="rq" aria-label="Requirements, one on each line" rows="8" spellcheck="false">{REQS}</textarea>
         <p class="hint">The check looks for words that make a requirement unverifiable. It cannot tell if the number is the right one: that is the review.</p>
         <button type="button" class="chip" data-copy-cm>Copy as compliance matrix</button>
       </fieldset>
@@ -232,7 +232,9 @@ const REQS = `1. The nozzle shall be suitable for the motor environment.
       const items = Array.from({ length: 5 }, (_, k) => ({ name: field(`bn${k}`).value.trim(), value: num(`bv${k}`), growth: (num(`bg${k}`) || 0) / 100 }));
       const al = readFactor(field('al').value, 0), rs = readFactor(field('rs').value, 0);
       const r = budget(items, al ?? 0, rs ?? 0);
-      if (!r.rows.length) { notes.push(['bad', 'Enter at least one item with a name and a value.']); return null; }
+      if (!r.rows.length) { notes.push(['bad', 'Enter at least one item with a value.']); return null; }
+      const empty = items.filter((i) => i.name && Number.isNaN(i.value)).map((i) => i.name.replace(/[&<>"]/g, ''));
+      if (empty.length) notes.push(['warn', `No value: ${empty.join(', ')}. The totals leave this out.`]);
       if (al === null || rs === null) {
         rows.push({ dt: 'Predicted total', dd: `${f(r.predicted, 2)} <small>current ${f(r.current, 2)} + growth ${f(r.growth, 2)}</small>`, primary: true });
         notes.push(['warn', awaitingMessage([...(al === null ? ['allowable total'] : []), ...(rs === null ? ['reserve'] : [])], 'the margin of the budget')]);

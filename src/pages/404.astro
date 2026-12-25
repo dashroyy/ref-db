@@ -1,0 +1,45 @@
+---
+// The page for an address that does not exist. It guesses from the words of the address, and it offers the search and the main
+// ways in. GitHub Pages serves it for every wrong address, so its links start at the root of the site.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { BRIEFING, route } from '../data/zones.mjs';
+import { TOOLS } from '../data/tools';
+
+export const prerender = true;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'), here = (slug: string) => `${base}${slug}/`;
+// [address, name, words that find it]: the pages, with the titles of their calculators as extra words
+const pages = [...route().filter((z) => z.slug), ...BRIEFING].map((z) => [z.slug, z.label, TOOLS.filter((t) => t.page === z.slug).map((t) => t.title).join(' ')]);
+---
+
+<StarlightPage frontmatter={{ title: 'Page not found', description: 'There is no page at this address. Search the site, or start from the list of topics.', pagefind: false, tableOfContents: false, lastUpdated: false }}>
+  <div data-no-visit data-lost data-base={base}>
+    <p>There is no page at <code data-path>this address</code>. It may have moved, or the address may have an error.</p>
+    <div class="guess" hidden><h2>You may be looking for</h2><ul></ul></div>
+    <h2>Other ways in</h2>
+    <ul>
+      <li><button type="button" class="find-b" data-open-search>Search</button> for a value, a symbol, a material or a word. The key <kbd>/</kbd> does the same.</li>
+      <li><a href={here('start/calculators')}>Calculators</a>: every calculator and table in one list.</li>
+      <li><a href={here('start/site-map')}>Site map</a>: every topic, phase by phase.</li>
+      <li><a href={base}>The home page</a>.</li>
+    </ul>
+  </div>
+</StarlightPage>
+
+<script type="application/json" id="lost-pages" set:html={JSON.stringify(pages).replace(/</g, '\\u003c')} />
+<script>
+  import { guess } from '../lib/lost';
+  const box = document.querySelector<HTMLElement>('[data-lost]')!, base = box.dataset.base!;
+  const path = decodeURIComponent(location.pathname); box.querySelector('[data-path]')!.textContent = path;
+  const words = path.replace(base, '').replace(/\.html?$/, '');
+  const found = guess(words, JSON.parse(document.getElementById('lost-pages')!.textContent!));
+  if (found.length) {
+    const list = box.querySelector('.guess')!;
+    for (const [slug, label] of found) { const li = document.createElement('li'), a = document.createElement('a'); a.href = `${base}${slug}/`; a.textContent = label; li.append(a); list.querySelector('ul')!.append(li); }
+    (list as HTMLElement).hidden = false;
+  }
+  const last = words.split('/').filter(Boolean).pop()?.replace(/[-_+]+/g, ' ').trim(); if (last) box.querySelector<HTMLElement>('[data-open-search]')!.dataset.q = last;
+</script>
+
+<style>
+  .find-b { padding: 0; font: inherit; color: var(--sl-color-text-accent); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+</style>

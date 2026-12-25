@@ -170,6 +170,9 @@ export interface PortMarch {
 /** √(R·T0/γ), m/s: the scale of speed in φ(M) = (ṁ/F)·√(R·T0/γ). */
 export const portSpeed = (cStar: number, g: number) => Math.sqrt(rt0(cStar, g) / g);
 
+/** Logarithm of the largest step of the area, where a wide port runs into a narrow one. */
+const NARROWS = Math.log(1.15);
+
 /**
  * March from the head end at a head-end pressure pH (MPa). Each length adds ρp·r·S of gas with no axial momentum, at the
  * mean of its inlet and outlet states (predictor, corrector), and a step in area between two lengths takes p·ΔA into the
@@ -181,8 +184,10 @@ export function marchPort(pH: number, c: PortMarch, rates: number[] | Float64Arr
   const { N, A: area, S, dh, rhoP, a, n, gamma: g, cg, mu, law } = c, floor = c.floor ?? 0;
   let p = pH, M = 0, mdot = 0, A = area[0], F = p * A; // F in N (MPa·mm²), ṁ in kg/s
   for (let i = 0; i < N; i++) {
-    if (area[i] !== A) {
-      const F0 = F, was = p, step = area[i] - A; A = area[i];
+    // A port that narrows a lot is taken in small steps. In one step the mean of the two pressures does not hold, and below a third of the area the loop does not settle.
+    const steps = A > 1.6 * area[i] ? Math.ceil(Math.log(A / area[i]) / NARROWS) : 1, by = steps > 1 ? (area[i] / A) ** (1 / steps) : 1;
+    for (let q = area[i] === A ? steps : 0; q < steps; q++) {
+      const F0 = F, was = p, to = q === steps - 1 ? area[i] : A * by, step = to - A; A = to;
       let pm = p;
       for (let k = 0; k < 3; k++) {
         F = F0 + pm * step;

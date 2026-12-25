@@ -6,7 +6,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
-import { makeBloom } from './bloom.ts';
+import { GLOW, makeBloom } from './bloom.ts';
 import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
 import { makeStress } from './stress.ts';
@@ -30,12 +30,16 @@ import type { Tried } from './picker.ts';
 import { makeShelf } from './saved.ts';
 import { makeStart } from './start.ts';
 import { makeGuide } from './guide.ts';
+import { makeHowto, point as showAt } from './howto.ts';
+import { makeTips } from './tips.ts';
+import type { Way } from '../lib/game/begin.ts';
 import { makeReport } from './report.ts';
 import { doneLessons, makeLearn } from './learn.ts';
 import { makeSince } from './since.ts';
 import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
 import { LESSONS, seen, type Seen } from '../lib/game/lessons.ts';
-import { makeRange } from './range.ts';
+import { rangeSteps } from './range.ts';
+import type { Steps } from './steps.ts';
 import { following, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
 import { makePrintBox } from './printbox.ts';
@@ -52,7 +56,7 @@ import { makeFall } from './sound/fall.ts';
 import { LAST, LEAD, LONG, paceAt, VOLUME_KEY, jetMix, loudOf, readVolumes, riseTime, type Volumes } from '../lib/game/acoustics.ts';
 import { makeFlow } from './flow.ts';
 import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
-import { airAt, jetOf, loudness, noiseOf, smokeOf } from '../lib/game/exhaust.ts';
+import { airAt, jetOf, loudness, noiseOf, pitchTo, smokeOf } from '../lib/game/exhaust.ts';
 import { domeOf, nozzlePath, nozzleStations, overall, piecesOf, wallAt, type PartKey } from './geometry.ts';
 import { madeBy, setMaker, whenLettered } from './livery.ts';
 import { sayGuest, type Guest } from './past.ts';
@@ -69,8 +73,11 @@ import { explain as explainLoss } from '../lib/game/make.ts';
 import { CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
 import { makeShade, type Shade } from './shade.ts';
 import { TONE_GLSL } from '../lib/game/tone.ts';
-import { sayLine, tally } from '../lib/game/score.ts';
+import { CALL_SHARE, compare, sayLine, scoreOf, tally, weighed as pointsOf } from '../lib/game/score.ts';
 import { dayOf, holds, resultOf, sentOf, shareText } from '../lib/game/career.ts';
+import { shop } from './workshop.ts';
+import { missionOf } from '../lib/game/missions.ts';
+import type { Plan } from '../lib/game/plan.ts';
 import { growthOf, moneyOf, sayWeek, weekOf } from '../lib/game/company.ts';
 import { readMark } from '../lib/game/mark.ts';
 import { roomOn } from '../lib/game/livery.ts';
@@ -82,8 +89,14 @@ import { SERVICE } from '../data/league.ts';
 import { member } from './league.ts';
 import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
+import type { Place as Goal } from '../lib/game/places.ts';
+import { callHelp, callIs } from './callhelp.ts';
+import { besideGauges, heatPairs, lowerSay } from './twonumbers.ts';
+import { sayFar, sayKinds, strayOf } from '../lib/game/stray.ts';
 import { LOOKS, axisOf, explained, foreseen, gapOf, lastOf, lineOf, marksOf, meterAt, pathOf, readFor, runs, spanOf, standOf, whyApart, windowOf, type Line, type Look, type Stand as Taken } from './trace.ts';
 import { fileName, traceFile, type Source } from '../lib/game/files.ts';
+import { sealOutside } from '../lib/game/usual.ts';
+import { DELIVERED_KEY, allDelivered, putDelivered, readDelivered, type Delivered } from '../lib/game/delivered.ts';
 import { saveFile } from './savefile.ts';
 import { lotReport, lotRows } from '../lib/game/lot.ts';
 import { hotWall, sayLost, type HotWall } from '../lib/game/hotwall.ts';
@@ -98,6 +111,7 @@ const QUALITY = {
   ultra: { px: 2, samples: 8, bloom: true, ao: true, mirror: true, mirrorSize: 1600, steps: 80, density: 1.3, fireShadow: true, shadow: true },
 };
 type Q = keyof typeof QUALITY;
+type Yard = ReturnType<typeof rangeSteps> extends Steps<infer T> ? T : never; // the range
 
 // The end of the picture: the air shakes behind and above the jet (uA to uB is the jet on the screen), a soft vignette, the tone curve (tone.ts) and a little grain
 const FINISH = {
@@ -116,12 +130,21 @@ function start() {
   THREE.ColorManagement.enabled = true;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.NoToneMapping; /* the last pass does it */ renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.debug.checkShaderErrors = manual; // to ask each of some hundred programs for its errors makes the page wait for the graphics card, at the first picture of the bench and of the range. The tests with `#still` ask
   const M = makeMaterials(), env = studioEnvironment(renderer), studio = makeStudio(LOOK_MOTOR, M, env), sound = makeSound(readVolumes((() => { try { return localStorage.getItem(VOLUME_KEY); } catch { return null; } })())), stress = makeStress(studio.root, $('marks'));
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', weak = /swiftshader|llvmpipe|basic render/i.test(gpu) || innerWidth < 800;
-  // the range is built when something first asks for it, or while the player rests at the bench
-  let yard: ReturnType<typeof makeRange> | null = null;
-  const theRange = () => { if (!yard) { yard = makeRange(shotDesign(), M, renderer, weak); yard.smoke.bake(renderer, weak ? 96 : 256); yard.setOpen(opened); yard.quality(QUALITY[q]); signIt(); world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready(); } return yard; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
-  const range = new Proxy({} as ReturnType<typeof makeRange>, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
+  // the range is built when something first asks for it, or bit by bit while the player rests at the bench: all of it at once holds the page for half a second on a good computer, and for some seconds on a phone
+  let yard: Yard | null = null, ready = false, working = false, rising: Steps<void> | null = null; // ready: all of it stands. working: one of its steps is running, and may ask for the range itself
+  const raise = function* (): Steps<void> {
+    const y = yard = yield* rangeSteps(shotDesign(), M, renderer, weak); yield; y.smoke.bake(renderer, weak ? 96 : 256); yield; y.setOpen(opened); y.quality(QUALITY[q]); signIt(); yield; world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready();
+  };
+  const raiseMore = () => { working = true; try { ready = (rising ??= raise()).next().done!; } catch (e) { rising = yard = null; throw e; } finally { working = false; } };
+  const theRange = () => { while (!ready && !working) raiseMore(); return yard!; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
+  /** The range cannot be built without the graphics card. The message over the picture says what is wrong. */
+  const noCard = () => !ready && gl.isContextLost();
+  /** Its shaders, one object after the other, for the graphics card to compile beside the page. Objects with a lamp in them are left for the first picture, or the lamp would count twice. */
+  const compiling = function* (): Steps<void> { const { scene } = theRange(); for (const o of [...scene.children]) { let lamp = false; o.traverse((q) => { lamp ||= (q as THREE.Light).isLight; }); if (lamp) continue; renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, cam, scene); renderer.setRenderTarget(null); yield; } }; let compiled: Steps<void> | null = null, done = false;
+  const range = new Proxy({} as Yard, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(34, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
   // frame a second is drawn in any case. What the player does, and what moves by itself, asks without help.
@@ -137,7 +160,7 @@ function start() {
   const WEAK: Record<Weak, string> = { case: 'case', dome: 'front dome', closure: 'aft closure' }, went = (f: Firing) => ({ case: 'The case burst', dome: 'The front dome burst', closure: 'The aft closure blew off' })[f.weakest], when = (f: Firing) => (f.burst!.t < 0.01 ? 'ignition' : `${f.burst!.t.toFixed(2)} s`);
   /** The highest pressure of the hottest firing of this design, which the case has to hold. */
   /** Whose temperatures and limits count: those of the order that is worked on, and in a lesson or the sandbox those of the demonstration. */
-  const terms = (): Order => (panel.sandbox ? CONTRACT : panel.order); let hottest = { d: null as MotorDesign | null, T: 0, p: 0 }; const hotPeak = () => { const T = terms().tHot; if (hottest.d !== D || hottest.T !== T) hottest = { d: D, T, p: fire(D, { tempC: T, holds: true }, bb).frames.reduce((m, g) => Math.max(m, g.pHead), 0) }; return hottest.p; };
+  const terms = (): Order => (panel.sandbox ? panel.asked?.order ?? CONTRACT : panel.order); let hottest = { d: null as MotorDesign | null, T: 0, p: 0 }; const hotPeak = () => { const T = terms().tHot; if (hottest.d !== D || hottest.T !== T) hottest = { d: D, T, p: fire(D, { tempC: T, holds: true }, bb).frames.reduce((m, g) => Math.max(m, g.pHead), 0) }; return hottest.p; };
   let known: Seen | null = null; const seenNow = () => (known?.d === D ? known : (known = seen(D, ref, bb)));
   solve();
 
@@ -153,7 +176,11 @@ function start() {
   const topF = (f: Firing) => Math.max(1, ...f.frames.map((v) => v.F)), sampleF = topF(at20), Fref = () => (shot === 'own' ? topF(ref) : shot === 'guest' ? topF(sample('guest', 20)) : sampleF);
   const val = (id: string) => +$<HTMLInputElement>(id).value;
   /** The batch of the order, as the shop made it for this design. The acceptance firing is that of the first motor that was delivered, and after it any other can be watched. `unit` is the one on the stand. */
-  let made: Lot | null = null, watched: number | null = null, unit: Fired | null = null; const lot = () => (made?.design === D && made.order === panel.order ? made : (made = makeBatch(D, panel.order, bb)));
+  let made: Lot | null = null, watched: number | null = null, unit: Fired | null = null; const lot = () => (made?.design === D && made.order === panel.order && made.basis.floor?.key === ownFloor()?.key ? made : (made = makeBatch(D, panel.order, bb, undefined, ownFloor())));
+  /** For the page of the workshop: the motor on the bench, and where the machines do not work for it. */
+  const benchMotor = () => { const t = batchOf(), o = panel.order, lesson = panel.lesson; return { d: D, bb, t, what: lesson ? `The motor of the lesson, ${t.qty} of them` : panel.sandbox ? `${D.name ? `“${D.name}”` : 'The motor'} in the sandbox, ${t.qty} of them` : `${o.title}, ${t.qty} motors`, note: lesson || (!panel.sandbox && missionOf(o.code)) ? `${lesson ? 'A lesson is' : 'The campaign is'} worked out in the standard shop. In other contracts the machine would do this.` : '', points: !panel.sandbox && panel.misses === 0 ? (p: Plan) => (1 - CALL_SHARE) * pointsOf(compare(o, { mass: massOf(D, 0).total + ref.propMass, cost: p.cost, days: p.days, lost: p.risk.lost + p.risk.short + p.risk.undelivered })) : null }; };
+  /** The machines of the player that make the motors of the order on the bench (workshop.ts). */
+  const ownFloor = () => shop().floorFor(panel.order.code);
   /** The air round the stand. In the sandbox the player chooses the height that it belongs to, km; everywhere else it is that of sea level. */
   const height = () => { const v = $<HTMLSelectElement>('x-air').value; return v === 'any' ? val('x-km') : +v; }, air = () => (shot === 'own' && panel.sandbox ? airAt(height()).p : P_AMB), aired = new WeakMap<Firing, number>(), airOf = (f: Firing) => aired.get(f) ?? P_AMB, inAir = (c: FiringConditions) => { const f = fire(D, c, bb); aired.set(f, c.outside ?? P_AMB); return f; };
   const sandboxFiring = (): FiringConditions => ({ tempC: temp(), outside: air(), cracks: val('x-cracks') ? { count: val('x-cracks'), depth: val('x-depth') } : undefined, weldFlaw: (val('x-weld') / 100) * D.wall, wear: val('x-wear'), erosion: val('x-erosion') });
@@ -171,6 +198,7 @@ function start() {
   let taken: Taken | null = null, plan: Taken | null = null, burn: HotWall | null = null, shots = 0; const gone = () => (burn?.lost?.how === 'through' ? burn.lost : null);
   const measure = (f: Firing) => {
     const own_ = shot === 'own', b = bbOf(), d = shotDesign(), outside = airOf(f); taken = { ...standOf(d, f, b, { seed: unit ? 1000 * panel.order.seed + unit.i + 1 : ++shots, outside }), drawn: own_ ? panel.sandbox && !cond.cracks && !cond.weldFlaw && val('x-wear') === +$<HTMLInputElement>('x-wear').defaultValue && val('x-erosion') === 1 : shot === 'sound' || shot === 'guest' }; plan = standOf(d, drawnSo(), b, { outside });
+    taken.far = strayOf(d, plan.report.peak.v, taken.report.peak.v); taken.meant = !unit;
     const open = !!cond.cracks && cond.cracks.depth >= 0.999 * bb.web; /* a crack through to the insulation leaves it bare from ignition */ burn = !own_ || f.burst || f.burnTime < 0.05 ? null : ((unit?.result?.heat as { wall?: HotWall } | null | undefined)?.wall ?? hotWall(D, f, open ? bb.web : 0, caseLimit(D, terms()), strengths(D, cond.built, cond.weldFlaw ?? 0)));
   };
   let mode: 'studio' | 'range' = 'studio', q: Q = 'high', shot: Shot = 'own', t = -1e9, firing: Firing | null = null, speed = 1, speedTo = 1, shake = 0, clock = 0, expo = 1, calm = reduce, playing = false, webT = 0;
@@ -181,21 +209,35 @@ function start() {
   // The quality of the picture: chosen by the player and remembered, or automatic. Then it starts high and steps down while the frames are slow
   const Q_KEY = 'refdb-motor-picture', kept_ = (() => { try { return localStorage.getItem(Q_KEY); } catch { return null; } })(), names = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
   let pace: ReturnType<typeof makePace> | null = null;
+  // What Automatic has come down to on this graphics card is where the next visit begins, or each one would start with some slow seconds. After two weeks it tries again from the top, and so it does when the player chooses Automatic, or with a much larger or smaller window
+  const LOW_KEY = 'refdb-motor-pace', span_ = () => Math.round(Math.log2(Math.max(1, innerWidth * innerHeight * devicePixelRatio ** 2))), noteLow = (v: Q | null) => { try { if (v) localStorage.setItem(LOW_KEY, JSON.stringify({ q: v, rough, gpu, wide: span_(), at: Date.now() })); else localStorage.removeItem(LOW_KEY); } catch { /* private window */ } };
+  const lowered = (): Q | null => { try { const s = JSON.parse(localStorage.getItem(LOW_KEY) ?? 'null'); if (!s || !(s.q in QUALITY) || s.gpu !== gpu || s.wide !== span_() || Math.abs(Date.now() - s.at) > 14 * 864e5) return null; rough = !!s.rough; return s.q as Q; } catch { return null; } };
+  // The picture of a phone is small, and at one pixel to a point it is blurred three times over. So Automatic gives a small picture more pixels, up to what the lowest quality draws in a laptop's window. rough: that was too much for this one
+  let rough = false; const SMALL = 5e5, sharp = (w: number, h: number, most: number) => Math.min(devicePixelRatio || 1, pace && !rough ? Math.max(most, Math.min(2, Math.sqrt(SMALL / Math.max(1, w * h)))) : most);
   const tellQuality = () => { $<HTMLSelectElement>('quality').value = pace ? 'auto' : q; num('q-auto', pace ? `Automatic (${names[q]})` : 'Automatic'); num('q-note', !pace ? 'Your choice is kept for the next visit.' : pace.heldAt ? `Your screen draws about ${Math.round(1000 / pace.heldAt)} pictures a second, whatever the quality.` : q !== pace.first ? `Lowered from ${names[pace.first]}, because the picture was not smooth. Choose another quality to keep it.` : 'Automatic lowers the quality when the picture is not smooth.'); };
-  const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; pace = own_ || manual ? null : makePace(weak ? 'low' : 'ultra'); q = own_ ? (v as Q) : weak ? 'low' : 'ultra'; if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
+  const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; const top: Q = weak ? 'low' : 'ultra', low = own_ || remember ? null : lowered(); if (remember) { noteLow(null); rough = false; } pace = own_ || manual ? null : makePace(low ?? top, 60, top); q = own_ ? (v as Q) : manual ? top : (low ?? top); if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
   /** Shade close to things (shade.ts), for the two higher qualities: at the bench the contact only, at the range the soft shadows too. */
   const shades: { studio?: Shade; range?: Shade } = {}, shadeOf = (m: typeof mode): Shade | null => { const on = QUALITY[q].ao; if (on) shades[m] ??= m === 'studio' ? makeShade(studio.scene) : makeShade(theRange().scene, theRange()); for (const s of Object.values(shades)) s.setOn(on); return on ? shades[m]! : null; };
+  // The buffers and the effects of the picture are made once and stay. At Ultra on a wide screen one set takes several hundred MB on the graphics card, so nothing of it may be left behind when the tab, the size or the quality changes.
+  // Only the scene is drawn with several samples for each pixel and with depth. What comes after it covers the whole picture, so its buffer (the first of the two) has neither
+  const effects = { finish: new ShaderPass(FINISH), sensor: new ShaderPass(SENSOR), bloom: makeBloom(8, 8), smaa: new SMAAPass(8, 8) }; let madeFor = '';
+  const buffers = (w: number, h: number, px: number, samples: number) => {
+    const key = [w, h, px, samples].join(); if (key === madeFor) return; madeFor = key; renderer.setPixelRatio(px); renderer.setSize(w, h, false);
+    composer ??= new EffectComposer(renderer, new THREE.WebGLRenderTarget(8, 8)); for (const p of Object.values(effects)) p.setSize(8, 8); /* frees their buffers. One that is used gets its size when it is added */ composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); const kind = { type: THREE.HalfFloatType };
+    composer.renderTarget1 = new THREE.WebGLRenderTarget(w * px, h * px, { ...kind, depthBuffer: false }); composer.renderTarget2 = new THREE.WebGLRenderTarget(w * px, h * px, { ...kind, samples, resolveDepthBuffer: false }); composer.passes = []; composer.setPixelRatio(px); composer.setSize(w, h);
+  };
+  /** Draws all passes. The composer changes its two buffers over after each effect, and an uneven number of them would leave the scene the wrong one next time. */
+  const compose = () => { composer.writeBuffer = composer.renderTarget1; composer.readBuffer = composer.renderTarget2; composer.render(); };
   const build = () => {
-    const c = QUALITY[q], w = stage.clientWidth, h = stage.clientHeight, px = Math.min(devicePixelRatio || 1, c.px);
-    composer?.dispose();
-    renderer.setPixelRatio(px); renderer.setSize(w, h, false); eye.size(w, h); stale = true; pace?.rest(); refit();
-    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * px, h * px, { type: THREE.HalfFloatType, samples: c.samples })); composer.setPixelRatio(px); composer.setSize(w, h);
-    const scene = mode === 'studio' ? studio.scene : range.scene; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
+    const c = QUALITY[q], w = stage.clientWidth, h = stage.clientHeight, px = sharp(w, h, c.px);
+    buffers(w, h, px, c.samples); eye.size(w, h); stale = true; pace?.rest(); refit();
+    const scene = mode === 'studio' ? studio.scene : range.scene; composer.passes = []; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
     shade = shadeOf(mode); shade?.size(w * px, h * px, q === 'ultra', mode === 'studio' ? 0.14 : 0.5); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); shade?.ready();
-    finish = new ShaderPass(FINISH); finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
-    if (view !== 'normal') { sensor = new ShaderPass(SENSOR); sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
-    if (c.bloom) composer.addPass((bloom = makeBloom(w, h))); // the range sets its own, by the time of day
-    composer.addPass(finish); if (c.samples) composer.addPass(new SMAAPass(w * px, h * px));
+    finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
+    if (view !== 'normal') { sensor = effects.sensor; sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
+    if (c.bloom) composer.addPass((bloom = Object.assign(effects.bloom, GLOW))); // the range sets its own, by the time of day
+    composer.addPass(finish); if (c.samples) composer.addPass(effects.smaa);
+    if (gl.isContextLost()) return; // it is built again when the card is back
     // compile every effect now, the hidden ones too, so that nothing stutters at ignition
     renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, cam); renderer.setRenderTarget(null);
   };
@@ -248,16 +290,18 @@ function start() {
     if (seat === 'range.auto') { const n = autoOf(); if (n !== autoWas) { const first = !autoWas; autoWas = n; eye.go(viewOf(n), first ? 0 : n === 'range.wide' ? 0.9 : calm ? 3 : 2); fitSoon = false; } } else autoWas = '';
     if (fitSoon && !eye.held && !shape?.busy) { fitSoon = false; if (seat) { const p = viewOf(seat); if (eye.off(p) > 0.012) eye.go(p, 0.45); } }
   };
+  const tips = makeTips();
   // Make is the bench with other panes round it: the motor is closed there and without paint, so that the seam or the marks of the route can be seen
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: '' } : D);
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name || firm().name) studio.restyle(worn()); select(v ? null : item); };
   const go = (tab: typeof mode | 'make') => {
+    if (tab === 'range' && noCard()) return;
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
-    setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; making_.show(making); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
+    setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; tips.close(); making_.show(making); if (making) setTimeout(() => tips.tell('make'), 400); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
 
   // ---- panels ----
@@ -276,8 +320,8 @@ function start() {
     return {
       grid: D.mount ? mountPart(D, studio.mass.grid ?? 0) : gridPart(D, studio.mass.grid ?? 0),
       motor: { name: 'Whole motor', page: 'motor/charge-design', rows: [['Case diameter', mm(D.caseOd, 0)], [`Widest, at the ${widest(o.dia)}`, mm(o.dia, 0)], ['Overall length', mm(o.length, 0)], ['Propellant share', `${((100 * ref.propMass) / total).toFixed(0)}%`], ['Weakest part', `${WEAK[ref.weakest]}, ${mpa(ref.burstPressure)}`]] },
-      case: { name: 'Case', page: metal.look === 'wound' ? 'motor/composite-cases' : 'motor/case-sizing', rows: [[metal.look === 'wound' ? 'Strength round the case' : 'Ultimate strength', `${D.uts} MPa`], ['Joint efficiency', String(D.jointEff)], ['Hoop stress at peak', `${max.toFixed(0)} MPa`], ['Tube bursts at', mpa(S.case)], ['Domes burst at', mpa(S.dome)], ...(stress.on && stress.first ? [[metal.look === 'wound' ? 'First fibres break at' : 'First yield at', mpa(stress.first.p)]] as [string, string][] : []), ['Mass', kg(studio.mass.case)]] },
-      insulation: { name: 'Insulation', page: 'motor/insulation', rows: [['Inner diameter', mm(liningOd(D))], ['Case behind the charge', `${bench.bond.tube.peak.toFixed(0)} °C`], ['Case at the ends', `${bench.bond.ends.peak.toFixed(0)} °C`], ...(panel.sandbox || panel.checked ? [[`Hottest case, at ${degrees(terms().tHot)}`, `${(panel.sandbox ? seenNow().bond.peak : panel.review().checks.find((c) => c.key === 'heat')!.is).toFixed(0)} °C`]] as [string, string][] : []), ['Limit for the case', `${caseLimit(D, terms())} °C`], ['Charred behind the charge', mm(bench.char)], ['Charred at the ends', mm(bench.bond.ends.char)], ['Mass', kg(studio.mass.insulation)]] },
+      case: { name: 'Case', page: metal.look === 'wound' ? 'motor/composite-cases' : 'motor/case-sizing', rows: [[metal.look === 'wound' ? 'Strength round the case' : 'Ultimate strength', `${D.uts} MPa`], ['Joint efficiency', String(D.jointEff)], ['Hoop stress at peak', `${max.toFixed(0)} MPa`], ['Tube bursts at', mpa(S.case)], ['Domes burst at', mpa(S.dome)], ['Case tube', kg(tubeMass(D, 0).shell)], ...(stress.on && stress.first ? [[metal.look === 'wound' ? 'First fibres break at' : 'First yield at', mpa(stress.first.p)]] as [string, string][] : []), ['Mass, with domes and ends', kg(studio.mass.case)]] },
+      insulation: { name: 'Insulation', page: 'motor/insulation', rows: [['Inner diameter', mm(liningOd(D))], ...heatPairs(bench.bond, panel.sandbox ? seenNow().bond.peak : panel.checked ? panel.review().checks.find((c) => c.key === 'heat')!.is : null, terms().tHot, caseLimit(D, terms())), ['Charred behind the charge', mm(bench.char)], ['Charred at the ends', mm(bench.bond.ends.char)], ...(D.hotInsulation ? [] : [['Insulation on the tube', kg(tubeMass(D, 0).liner)] as [string, string]]), ['Mass, with the ends', kg(studio.mass.insulation)]] },
       charge: { name: 'Charge', page: 'motor/propellant-grain', rows: [...(segs.n > 1 ? [['Each segment', mm(segs.each, 0)]] as [string, string][] : []), ['Web', mm(bb.web)], ['Mass', kg(ref.propMass)], ['Burning area, max ÷ min', ref.areaRatio.toFixed(2)]] },
       propellant: { name: 'Propellant', page: 'motor/propellant', rows: [['Peak pressure', mpa(ref.peak)], ['Burn law measured', `${P.range[0]} to ${P.range[1]} MPa`], ['Note', 'Invented for this game']] },
       throat: { name: 'Nozzle throat', page: 'motor/nozzle', rows: [['After the burn', mm(ref.frames[ref.frames.length - 1].throat, 2)], ['Wear, graphite is 1', String(insertOf(D).wear)], ['Mass', kg(studio.mass.throat)]] },
@@ -300,19 +344,21 @@ function start() {
     stats.querySelector('summary')!.firstChild!.textContent = `${D.name ?? 'Motor summary'} `;
     stats.querySelector('dl')!.replaceChildren(...rows.flatMap(([a, v, f], i) => { const was = from ? f(from[i]) : f(v), text = f(v), up = num(text) - num(was), places = /\.(\d+)/.exec(text)?.[1].length ?? 0, by = text[0] === '£' ? f(Math.abs(up)) : Math.abs(up).toLocaleString('en-GB', { minimumFractionDigits: places, maximumFractionDigits: places }); return [h('div', {}, h('dt', {}, a), h('dd', {}, text), h('dd', { className: 'ch' }, was === text ? '' : `${up > 0 ? '+' : '−'}${by}`))]; }));
     if (settled && !own) { last = now; base = null; } for (const e of stats.querySelectorAll('dt')) explain(e); told_ = false; tellStats();
+    if (settled && !own && stats.querySelector('dd.ch:not(:empty)')) { tips.done('missed'); if (tips.on === 'changed') tips.done('changed'); /* read, or not wanted */ else setTimeout(() => tips.tell('changed'), 500); }
   };
   // Over the range the same box tells how the firing went, once it has ended. At the bench it warns of a peak that the motor cannot hold
   let told_ = false;
   const tellStats = () => {
     const f = mode === 'range' && shot === 'own' && ended() ? firing : null, m = f && taken!.report, w = f && plan!.report, head = stats.querySelector('summary')!, dl = stats.querySelector('dl')!, small = head.querySelector('small')!, title = (a: string, b: string) => { head.firstChild!.textContent = `${a} `; small.textContent = b; };
-    svg.setAttribute('aria-label', `Chamber pressure and thrust against time. ${f ? 'This firing' : 'Predicted at 20 °C'}: peak ${(m?.peak.v ?? ref.peak).toFixed(1)} MPa, ${f?.burst ? `burst after ${f.burst.t.toFixed(2)}` : (m?.action.v ?? ref.action).toFixed(1)} s, ${(m?.impulse.v ?? ref.impulse / 1000).toFixed(1)} kN·s.`);
+    svg.setAttribute('aria-label', `Chamber pressure and thrust against time. ${f ? 'This firing' : 'Predicted at 20 °C'}: peak ${(m?.peak.v ?? ref.peak).toFixed(1)} MPa, ${f?.burst ? `burst after ${f.burst.t.toFixed(2)}` : (m?.action.v ?? ref.action).toFixed(1)} s, ${amount(m?.impulse.v ?? ref.impulse / 1000)} kN·s.`);
     if (f && m && w) {
       const row = (a: string, v: string, was: string, bad = false) => h('div', { className: bad ? 'bad' : '' }, h('dt', {}, a), h('dd', {}, v), h('dd', { className: 'ch' }, was)), burned = burnedMass(D, f), s = (v: number) => `${v.toFixed(v < 1 ? 2 : 1)} s`;
       title('This firing', `measured at ${firedSo()}`); dl.replaceChildren(row('Impulse', `${amount(m.impulse.v)} kN·s`, `predicted ${amount(w.impulse.v)}`), row('Peak pressure', `${m.peak.v.toFixed(1)} MPa`, `predicted ${w.peak.v.toFixed(1)}`, !!f.burst), f.burst || !Number.isFinite(m.action.v) ? row('Burst after', s(f.burst?.t ?? 0), `burn time predicted ${w.action.v.toFixed(1)}`, true) : row('Action time', s(m.action.v), `predicted ${w.action.v.toFixed(1)}`),
         row('Specific impulse', !f.burst ? `${m.isp.v.toFixed(0)} s` : burned > 0 ? `${(f.impulse / burned / 9.80665).toFixed(0)} s` : '–', f.burst ? 'of what burned' : `predicted ${w.isp.v.toFixed(0)}`), row('Throat', mm(m.dPost.v, 2), `new ${m.dPre.v.toFixed(2)}`), row('Holds, as built', `${f.burstPressure.toFixed(1)} MPa`, `drawn ${ref.burstPressure.toFixed(1)}`)); told_ = true; for (const e of stats.querySelectorAll('dt')) explain(e); return;
     }
     if (told_) { summary(true); return; } // the box still holds a firing
-    if (!f) title(D.name ?? 'Motor summary', own ? 'and the change from now' : mode === 'range' ? 'predicted at 20 °C' : 'at 20 °C');
+    besideGauges(dl, mode === 'range' && !own ? standOf(D, ref, bb).report : null);
+    if (!f) title(D.name ?? 'Motor summary', own ? 'and the change from now' : mode === 'range' ? 'at 20 °C, and on the gauges' : 'at 20 °C');
     const peak = [...dl.children].find((e) => /^Peak/.test(e.firstChild!.textContent!)); peak?.classList.toggle('bad', panel.sandbox && burstAt !== null); if (peak && panel.sandbox && burstAt !== null) peak.lastChild!.textContent = burstAt < 0.01 ? 'Bursts at ignition' : `Bursts at ${burstAt.toFixed(1)} s`;
   };
   /** The parts as they hang together: what stands under a part is held by it. */
@@ -328,9 +374,12 @@ function start() {
   /** The player picks a part. One that lies inside the case opens the motor. */
   const pick = (k: Item | null) => { if (k && ['charge', 'propellant', 'insulation', 'grid'].includes(k) && !studio.section) setSection(true); select(k); };
   const select = (k: Item | null) => {
-    panel.picker.leave(); item = k ?? 'motor'; studio.select(item === 'motor' ? null : item === 'propellant' ? 'charge' : item); const p = parts()[item]; listParts(); showSizes(); panel.show(item, p.name, p.rows, p.page);
+    panel.picker.leave(); item = k ?? 'motor'; studio.select(item === 'motor' ? null : item === 'propellant' ? 'charge' : item); const p = parts()[item]; listParts(); showSizes(); panel.show(item, p.name, p.rows, p.page); $('to-rows').replaceChildren(h('small', {}, p.name), h('span', {}, 'Choices and sizes'));
   };
-  $('tree').append(...ITEMS.map(([k, deep], i) => { const b = h('button', { type: 'button', onclick: () => pick(item === k ? null : k) }, icon(`p-${k}`), h('span'), h('small'), h('em')), li = h('li', {}, b), rest = ITEMS.slice(i + 1), next = rest.findIndex((q) => q[1] <= deep), more = next >= 0 && rest[next][1] === deep; b.style.setProperty('--d', String(deep)); b.dataset.part = k; b.dataset.say = PARTS[k]; if (deep && !more) li.className = 'last'; if (deep > 1 && rest.some((q) => q[1] === 1)) li.dataset.run = ''; return li; }));
+  /** On a phone the rows of a part lie a screen under the list of parts, so a tap on a part goes there. `quiet`: without the focus, for what opens next. */
+  const toRows = (quiet = false) => { if (!phone()) return; document.querySelector('.right-pane.studio')!.scrollIntoView({ block: 'start' }); if (!quiet) $('part-t').focus({ preventScroll: true }); };
+  $('part-t').tabIndex = -1; $('to-parts').onclick = () => { $('model').scrollIntoView({ block: 'start' }); ($('model') as HTMLDetailsElement).open = true; document.querySelector<HTMLElement>('#tree [aria-pressed=true]')?.focus({ preventScroll: true }); };
+  $('tree').append(...ITEMS.map(([k, deep], i) => { const b = h('button', { type: 'button', onclick: () => { pick(item === k && !phone() ? null : k); toRows(); } }, icon(`p-${k}`), h('span'), h('small'), h('em')), li = h('li', {}, b), rest = ITEMS.slice(i + 1), next = rest.findIndex((q) => q[1] <= deep), more = next >= 0 && rest[next][1] === deep; b.style.setProperty('--d', String(deep)); b.dataset.part = k; b.dataset.say = PARTS[k]; if (deep && !more) li.className = 'last'; if (deep > 1 && rest.some((q) => q[1] === 1)) li.dataset.run = ''; return li; }));
   // the list is one stop of the Tab key, and the arrow keys go from part to part
   const partKeys = () => [...document.querySelectorAll<HTMLButtonElement>('#tree button')].filter((b) => !b.parentElement!.hidden), stopAt = (at: HTMLElement) => { for (const b of partKeys()) b.tabIndex = b === at ? 0 : -1; }; $('tree').setAttribute('aria-label', 'Parts of the motor. The arrow keys move from one to the next.'); $('tree').addEventListener('focusin', (e) => stopAt(e.target as HTMLElement));
   $('tree').addEventListener('keydown', (e) => { const all = partKeys(), i = all.indexOf(e.target as HTMLButtonElement), to = all[{ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key] ?? -1]; if (!to) return; e.preventDefault(); e.stopPropagation(); to.focus(); });
@@ -402,7 +451,7 @@ function start() {
       const [low, high] = propOf(ranged ? shotDesign() : D).range, wild = !first || part ? '' : cur.peak < 1 ? 'Too low: a real motor may not keep burning' : cur.peak > high ? `Above ${high} MPa the burn law is a guess` : cur.peak < low ? `Below ${low} MPa the burn law is a guess` : '';
       if (wild) { const at = cur.peak > high ? [y0, Y(high)] : [Math.max(y0, Y(Math.max(1, low))), y1]; el('rect', { x: x0, y: at[0], width: w, height: Math.max(0, at[1] - at[0]), class: 'beyond' });
         const yb = cur.burstPressure > pMax ? y0 - 5 : Y(cur.burstPressure), from = tMax * (1 - (5.4 * wild.length) / w), free = (y: number) => (y < yb - (yb + 14 > y1 ? 16 : 0) || y > yb + 27) && !all.some((f) => f.frames.some((g) => g.t > from && Math.abs(Y(q.of(g)) - y + 4) < 10)); /* the first height that is clear of the burst line, its label and the curves */ let y = y0 + 13; while (y < y1 - 7 && !free(y)) y += 7; if (y >= y1 - 7) y = yb + 14 > y1 ? yb - 20 : yb + 27 > y1 - 7 ? yb - 6 : y1 - 7; /* or else clear of the line and its label */ el('text', { x: x0 + w - 8, y, 'text-anchor': 'end', class: 'limit-t' }, wild); }
-      if (first && !part) { const over = cur.burstPressure > pMax, yb = over ? y0 : Y(cur.burstPressure); if (!over) el('line', { x1: x0, x2: x0 + w, y1: yb, y2: yb, class: 'limit' }); el('text', { x: x0 + w - 8, y: over ? y0 + 13 : yb + 14 > y1 ? yb - 5 : yb + 14, 'text-anchor': 'end', class: 'limit-t' }, `${ranged && shot === 'weld' ? 'Strength of the case as built' : `The ${WEAK[cur.weakest]} fails ${over ? 'at' : 'here'}`}${over ? ` ${cur.burstPressure.toFixed(0)} MPa, above this chart` : !ranged && burstAt !== null ? `, at ${burstAt.toFixed(1)} s` : ''}`); }
+      if (first && !part) { const over = cur.burstPressure > pMax, yb = over ? y0 : Y(cur.burstPressure); if (!over) el('line', { x1: x0, x2: x0 + w, y1: yb, y2: yb, class: 'limit' }); el('text', { x: x0 + w - 8, y: over ? y0 + 13 : yb + 14 > y1 ? yb - 5 : yb + 14, 'text-anchor': 'end', class: 'limit-t' }, `${ranged && shot === 'weld' ? 'Strength of the case as built' : `${ranged && unit && firing ? 'As built, the' : 'The'} ${WEAK[cur.weakest]} fails ${over ? 'at' : 'here'}`}${over ? ` ${cur.burstPressure.toFixed(0)} MPa, above this chart` : !ranged && burstAt !== null ? `, at ${burstAt.toFixed(1)} s` : ''}`); }
       if (plain) { // what the fast gas adds at the start
         el('path', { d: d(plain), class: 'cond' }); const a = ref.frames[0], b = plain.frames[0], up = ref.frames.findIndex((g) => q.of(g) <= q.of(frameAt(plain, g.t))), n = up < 0 ? ref.frames.length : up;
         if (first && n > 1) { const part = ref.frames.slice(0, n), T = part[n - 1].t; el('path', { d: `${part.map((g, j) => `${j ? 'L' : 'M'}${X(g.t).toFixed(1)} ${Y(g.pHead).toFixed(1)}`).join('')}${plain.frames.filter((g) => g.t <= T).reverse().map((g) => `L${X(g.t).toFixed(1)} ${Y(g.pHead).toFixed(1)}`).join('')}Z`, class: 'jump' });
@@ -427,7 +476,7 @@ function start() {
       const f = ranged ? (firing ?? cond) : ref, stop = got ? lastOf(got.record) : f.burnTime, seen = !ranged || !firing || t > stop ? stop : Math.max(0, t), v = over !== null && over <= seen ? over : Math.min(at, got ? stop : Infinity), on = v >= tA && v <= Math.min(stop, tB) && !fan.length && !(done && over === null), g = frameAt(f, Math.min(Math.max(v, 0), Math.max(0, f.burnTime - 1e-6))), m = got && on ? meterAt(got.record, v) : null;
       for (const q of plots) {
         const now = q.gap ? (() => { const i = Math.round(v * got!.record.hz), a = Math.max(0, i - 10), z = q.gap.v.slice(a, i + 11); return z.length ? Math.max(1.05 * -q.max, z.reduce((x, y) => x + y, 0) / z.length) : 0; })() : m ? m[q.v] * q.by : q.of(g); for (const e of [q.line, q.spot]) (e as SVGElement).style.display = on ? '' : 'none'; if (on) { q.line.setAttribute('x1', String(q.X(v))); q.line.setAttribute('x2', String(q.X(v))); q.spot.setAttribute('cx', String(q.X(v))); q.spot.setAttribute('cy', String(q.Y(now))); } if (ranged && got) { q.shown.setAttribute('width', String(Math.max(0, Math.min(w, q.X(Math.min(at, stop)) - q.x0 + (at >= stop ? w : 0))))); for (const e of q.hole) (e as SVGElement).style.display = at >= gone()!.t ? '' : 'none'; }
-        const top_ = ranged ? null : f.frames.reduce((m, c) => (q.of(c) > q.of(m) ? c : m)), r_ = done ? got!.report : null, s = on && over !== null && v === over ? `${now.toFixed(q.gap ? 1 : m && q.v === 'p' && q.by === 1 ? 2 : q.k).replace('-', '−')} ${q.unit} at ${v.toFixed(part && tMax < 0.6 ? 3 : 2)} s` : r_ && !part ? (q.gap ? '' : q.v === 'F' ? `Peak ${amount(r_.thrustPeak.v)} kN` : `Peak ${(r_.peak.v * q.by).toFixed(q.by === 1 ? 2 : 0)} MPa at ${got!.record.t[r_.read.iMax].toFixed(1)} s`) : top_ ? `Peak ${q.of(top_).toFixed(q.k)} ${q.unit} at ${top_.t.toFixed(1)} s` : ''; if (q.note.textContent !== s) q.note.textContent = s;
+        const top_ = ranged ? null : f.frames.reduce((m, c) => (q.of(c) > q.of(m) ? c : m)), r_ = done ? got!.report : null, s = on && over !== null && v === over ? `${now.toFixed(q.gap ? 1 : m && q.v === 'p' && q.by === 1 ? 2 : q.k).replace('-', '−')} ${q.unit} at ${v.toFixed(part && tMax < 0.6 ? 3 : 2)} s` : r_ && !part ? (q.gap ? '' : q.v === 'F' ? `Peak ${amount(r_.thrustPeak.v)} kN` : `Peak ${(r_.peak.v * q.by).toFixed(q.by === 1 ? 2 : 0)} MPa at ${got!.record.t[r_.read.iMax].toFixed(1)} s`) : top_ ? `Peak ${q.v === 'F' ? amount(q.of(top_)) : q.of(top_).toFixed(q.k)} ${q.unit} at ${top_.t.toFixed(1)} s` : ''; if (q.note.textContent !== s) q.note.textContent = s;
       }
     };
     chart.tick(mode === 'range' ? t : webT); if (svg.clientHeight !== tallAt && !twice) { twice = true; chart(); twice = false; } // the words under the plots have changed how much room is left for them
@@ -482,7 +531,7 @@ function start() {
   const setExplode = press('b-explode', (v) => { studio.setExplode(v, reduce || manual); exploded = v; if (v && layer !== 'none') setLayer('none'); showSizes(); const keep = seat === 'studio.iso' || seat === 'studio.side' ? seat : 'studio.here'; if (mode === 'studio') aimAt(keep, 0.9); });
   const setView = (v: View, rebuild = true) => {
     if (v !== 'normal' && cfd) setCfd(null); if (v !== 'normal' && inside.see !== 'gas') setSee('gas');
-    if (v !== view) { applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 }); if (yard) applyView(range.scene, 'normal', range.field, { ground: 14, lamp: 20 }); view = v; studio.setTrace(v === 'ir'); dev = 0; if (v !== 'normal' && layer !== 'none') setLayer('none'); if (v === 'lamp') setSection(false); if (rebuild) build(); }
+    if (v !== view) { applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 }); if (ready) applyView(range.scene, 'normal', range.field, { ground: 14, lamp: 20 }); view = v; studio.setTrace(v === 'ir'); dev = 0; if (v !== 'normal' && layer !== 'none') setLayer('none'); if (v === 'lamp') setSection(false); if (rebuild) build(); }
     menus(); legend(); showSizes(); refit();
   };
   press('b-sizes', (v) => { sizes = v; if (v) { setExplode(false); if (layer !== 'none') setLayer('none'); if (view !== 'normal') setView('normal'); } showSizes(); refit(); }, true);
@@ -490,7 +539,7 @@ function start() {
   let person: boolean | null = null, personWas = '', sizedFor: MotorDesign | null = null, large = false; const personOn = () => { const d = mode === 'range' ? shotDesign() : D; if (d !== sizedFor) { sizedFor = d; large = wantsFigure(d.caseOd, overall(d).length / 1000); } return person ?? large; };
   const tellPerson = () => {
     const on = personOn(), seen = on && view === 'normal' && !making && !stress.on && !(mode === 'range' && firing) && !/^studio\.(nozzle|dome|joint)$/.test(seat), s = `${mode} ${on} ${seen} ${!!yard}`; if (s === personWas) return; personWas = s;
-    for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(on)); studio.setFigure(mode === 'studio' && seen, reduce || manual); if (yard) range.setFigure(mode === 'range' && seen); showSizes(); tellBar(); refit();
+    for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(on)); studio.setFigure(mode === 'studio' && seen, reduce || manual); if (ready) range.setFigure(mode === 'range' && seen); showSizes(); tellBar(); refit();
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
@@ -627,14 +676,15 @@ function start() {
   const redesign = (text: string, part: Item | null = null) => h('button', { type: 'button', className: `wide${part ? ' main' : ''}`, textContent: text, onclick: () => { go('studio'); if (part) pick(part); } });
   const verdict = (title: string, text: string | Node, ...more: Node[]) => { endLost(); $('b-batch').classList.toggle('main', !title); /* the next step stands in the report while it is open */ const v = $('verdict'), had = document.activeElement; v.replaceChildren(); v.hidden = !title; if (title) v.append(h('h2', {}, title), typeof text === 'string' ? h('p', {}, text) : text, ...more); if (title) toStage(); if (had !== document.body && !had?.getClientRects().length) $('b-fire').focus({ preventScroll: true }); /* the button that had the focus has gone */ refit(); };
   /** On a phone the page goes to the picture. */
-  const toStage = () => { if (!phone() || manual) return; const r = stage.getBoundingClientRect(); if (r.top < -4 || r.top > innerHeight * 0.25) scrollTo({ top: scrollY + r.top, behavior: reduce ? 'auto' : 'smooth' }); };
+  const toStage = () => { if (!phone() || manual) return; const r = stage.getBoundingClientRect(), head = document.querySelector('header')!, over = getComputedStyle(head).position === 'fixed' ? head.offsetHeight : 0; if (r.top < over - 4 || r.top > innerHeight * 0.25) scrollTo({ top: scrollY + r.top - over, behavior: reduce ? 'auto' : 'smooth' }); };
   const pageLink = (p: string, text: string) => h('a', { href: `${site}${p}/`, target: '_blank', rel: 'noopener' }, text);
   let again_ = false, rush = false, borrowed = false, cond: FiringConditions = { tempC: 20 }; // borrowed: the slow replay of a burst has taken the camera from its automatic place
   let locking: Firing | null = null, pending = ''; // the firing that the call was made for, and its order until that firing has come to its end: who leaves during the count has measured nothing yet
   /** The motor of the order that goes on the stand: the one that is watched, or else the first one that was delivered. Null if the shop delivered none. */
   const onStand = (): Fired | null => { const l = lot(), i = watched ?? firstOf(l); return i < 0 ? null : fireOne(l, i); };
-  /** How loud a firing is at its highest thrust, from where the wide view stands, LUFS. The siren goes by it. */
-  const loudAhead = (d: MotorDesign, f: Firing) => { const g = f.frames.reduce((a, b) => (b.F > a.F ? b : a)), n = noiseOf(d, jetOf(d, Math.max(0.3, g.p), g.throat)), v = new THREE.Vector3(...viewOf('range.wide')[0]).sub(range.exit), dist = Math.max(0.3, v.length()); return loudOf(jetMix({ dB: loudness(n, dist, (Math.acos(v.x / dist) * 180) / Math.PI), hz: n.peakHz, dist, share: 1, slow: 1, humidity: val('w-wet'), inside: false })); };
+  /** How loud a firing is at its highest thrust, from where the wide view stands, LUFS, which the siren goes by, and how long the core of its jet is, m. */
+  const loudAhead = (d: MotorDesign, f: Firing) => { const g = f.frames.reduce((a, b) => (b.F > a.F ? b : a)), n = noiseOf(d, jetOf(d, Math.max(0.3, g.p), g.throat)), v = new THREE.Vector3(...viewOf('range.wide')[0]).sub(range.exit), dist = Math.max(0.3, v.length()), angle = (Math.acos(v.x / dist) * 180) / Math.PI;
+    return { core: n.core, loud: loudOf(jetMix({ dB: loudness(n, dist, angle), hz: n.peakHz * pitchTo(angle), core: n.core, dist, share: 1, slow: 1, humidity: val('w-wet'), inside: false })) }; };
   /** A long burn is run through at the pace that `paceAt` gives. The button is there while it burns. */
   const setRush = (v: boolean) => { rush = v; if (!v && !skip && !range.burst) speedTo = 1; $('b-hurry').setAttribute('aria-pressed', String(v)); label($('b-hurry'), v ? 'Back to normal speed' : 'Run through the burn'); };
   const rushable = () => !!firing && firing.burnTime > LONG && t > 0 && t < firing.burnTime - 2 && !range.burst;
@@ -651,7 +701,7 @@ function start() {
     heat = heatOfFiring(shotDesign(), firing); setProbes(shotDesign());
     { const q = gone(), p = q && probes[q.where === 'ends' ? 4 : bareCase(D) ? 1 : 0]; range.leak(q && p ? { t: q.t, at: new THREE.Vector3(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)) } : null); }
     if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; borrowed ||= seat === 'range.auto'; aimAt('range.close', 0); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -lead; speed = speedTo = again && firing.burnTime <= LONG ? 0.25 : 1; if (borrowed) { borrowed = false; aimAt('range.auto'); } }
-    { const d = shotDesign(), b = bbOf(); sound.launch({ f: firing, rise: riseTime(d, portAt(b, 0)), litres: (portAt(b, firing.burst?.y ?? 0) * d.grainLength) / 1e6, gamma: propOf(d).gamma, loud: loudAhead(d, firing) }, t); }
+    { const d = shotDesign(), b = bbOf(); sound.launch({ f: firing, rise: riseTime(d, portAt(b, 0)), litres: (portAt(b, firing.burst?.y ?? 0) * d.grainLength) / 1e6, gamma: propOf(d).gamma, ...loudAhead(d, firing) }, t); }
     chart(); $<HTMLButtonElement>('b-replay').disabled = true; tellStats(); tellCall(); toStage(); if (firing.burst && shot === 'own') setTimeout(reason, 400); // worked out during the countdown, where nothing moves
   };
   /** Why the player's motor burst, and what would hold. Worked out once for each firing. */
@@ -665,12 +715,12 @@ function start() {
   const setShot = (v: Shot) => { shot = v; $<HTMLInputElement>(`s-${v}`).checked = true; $('guest-more').hidden = v !== 'guest'; $('own').hidden = v !== 'own'; stats.hidden = mode === 'range' && v !== 'own'; setTemp(temps[whose()]); clear(); };
   /** A motor of another company comes to the range, under its maker's name, and the countdown begins. It stays on the list of motors until the next one comes. */
   const invite = (g: Guest) => {
-    for (const k of [...cache.keys()]) if (k.startsWith('guest')) cache.delete(k); const d = madeBy({ ...g.d }, { name: g.name, mark: readMark(g.mark) }); guest = { ...g, d, bb: burnBackOf(d) }; temps.guest = 20; $('guest').hidden = false; $('guest-name').textContent = g.name; $('guest-as').textContent = `${g.place ? `Place ${g.place}, ` : ''}week of ${sayWeek(weekOf(g.day))}`; $('guest-say').textContent = sayGuest(g);
+    if (noCard()) return; for (const k of [...cache.keys()]) if (k.startsWith('guest')) cache.delete(k); const d = madeBy({ ...g.d }, { name: g.name, mark: readMark(g.mark) }); guest = { ...g, d, bb: burnBackOf(d) }; temps.guest = 20; $('guest').hidden = false; $('guest-name').textContent = g.name; $('guest-as').textContent = `${g.place ? `Place ${g.place}, ` : ''}week of ${sayWeek(weekOf(g.day))}`; $('guest-say').textContent = sayGuest(g);
     setShot('guest'); if (mode !== 'range') go('range'); else autoWas = ''; /* the picture is set up anew for a motor of another size */ launch(); $('b-fire').focus({ preventScroll: true });
   };
   const guestText = (f: Firing) => {
     const g = guest!, m = taken!.report; if (f.burst) return verdict('Motor lost', `At ${f.burst.t.toFixed(2)} s the pressure reached ${f.burst.p.toFixed(1)} MPa, more than the ${WEAK[f.weakest]} can take.${temp() === 20 ? '' : ` It was fired at ${deg(temp())}. At 20 °C the motor holds.`}`, pageLink('verify/static-firing', 'Static firing'));
-    verdict('Firing complete', `Peak ${m.peak.v.toFixed(1)} MPa and ${m.impulse.v.toFixed(1)} kN·s in ${m.action.v.toFixed(1)} s. ${g.name} took ${g.points.toFixed(1)} points with this motor.`, pageLink('verify/static-firing', 'Static firing'));
+    verdict('Firing complete', `Peak ${m.peak.v.toFixed(1)} MPa and ${amount(m.impulse.v)} kN·s in ${m.action.v.toFixed(1)} s. ${g.name} took ${g.points.toFixed(1)} points with this motor.`, pageLink('verify/static-firing', 'Static firing'));
   };
   const copyGuest = (g: Guest) => { panel.toSandbox({ ...g.d }, `This is a motor of ${g.name}, from contract ${g.code}.`); if (mode !== 'studio' || making) go('studio'); select(null); };
   $('b-guest-copy').onclick = () => guest && copyGuest(guest); $('b-guest-list').onclick = () => guest && board.visit(guest);
@@ -694,27 +744,33 @@ function start() {
   // ---- the call of an order: three numbers before its first firing, and then what became of them ----
   const boxes: [id: string, name: string, unit: string][] = [['c-peak', 'Peak', 'MPa'], ['c-time', 'Action time', 's'], ['c-imp', 'Impulse', 'kN·s']], callNow = () => { const v = (id: string) => readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? ''); return { peak: v('c-peak'), time: v('c-time'), impulse: v('c-imp') }; };
   /** The prediction as the stand would read it, which is what a call is scored on. A little below the numbers of the design, because the chamber has to fill and to empty. */
-  const stood = () => { const q = standOf(D, ref, bb).report; return `At 20 °C this motor should read ${q.peak.v.toFixed(1)} MPa, ${q.action.v.toFixed(2)} s and ${q.impulse.v.toFixed(1)} kN·s on the stand. `; };
+  const stood = () => { const q = standOf(D, ref, bb).report; return `At 20 °C the gauges should read ${q.peak.v.toFixed(1)} MPa, ${q.action.v.toFixed(2)} s and ${amount(q.impulse.v)} kN·s. ${lowerSay(ref.peak, q.peak.v)}`; };
   const callNote = () => { const e = document.getElementById('call-note'); if (!e) return; const empty = boxes.filter(([id]) => !readCall($<HTMLInputElement>(id).value)).length, m = panel.misses; e.className = empty || m !== 0 ? 'caution' : ''; e.textContent = `${empty ? `${empty === 3 ? 'The boxes are' : empty === 2 ? 'Two boxes are' : 'One box is'} empty, and score${empty > 1 ? '' : 's'} nothing. ` : ''}${stood()}Only the first firing of this order counts.${m === null ? ' The design is not checked yet.' : m ? ` The design misses ${m} ${m === 1 ? 'line' : 'lines'} of the order.` : ''}`; };
   /** Where Enter goes from a box: to the next empty one, and from a box that is filled also back to one before it. After that to the Fire button, which it never presses. */
   const nextBox = (id: string) => { const all = boxes.map(([k]) => k), i = all.indexOf(id), empty = (k: string) => !readCall($<HTMLInputElement>(k).value); return all.slice(i + 1).find(empty) ?? (empty(id) ? null : all.slice(0, i).find(empty)) ?? 'b-fire'; };
+  /** What the gauges read of the first motor of the design on the desk, once it was fired. */
+  let reading: { code: string; d: MotorDesign; q: Taken['report'] } | null = null;
   const tellCall = () => {
     if (firing && firing === locking && t >= firing.burnTime) pending = '';
     const own_ = shot === 'own' && !panel.sandbox, o = panel.order, T = tempOf(o, 0), c = own_ ? panel.call : null, first = !!c && pending === o.code, fire_ = $('b-fire'), all = $('b-batch'), box = $('call'), wait = (counted = counting()), ours = !c || (wait && watched === null) || (first && !firing); box.hidden = !own_; all.hidden = ours || rack.on; fire_.classList.toggle('main', ours); label(fire_, wait ? 'Fire now' : !own_ ? 'Fire' : c && !(first && !firing) ? 'Fire the first motor again' : 'Fire the first motor'); if (c) label(all, rack.holds(lot()) ? 'See the batch again' : `Deliver the batch of ${o.qty}`);
-    $('temp-free').hidden = own_; $('air-free').hidden = whose() !== 'sandbox'; $('temp-set').hidden = !own_; if (!own_) return; const mean = Math.abs(T - 20);
+    $('temp-free').hidden = own_; $('air-free').hidden = whose() !== 'sandbox'; $('temp-set').hidden = !own_; $('call-help').hidden = true; if (!own_) return; const mean = Math.abs(T - 20);
     if (watched !== null && unit) return $('temp-set').replaceChildren(h('b', {}, `Motor ${watched + 1} of the batch`), `, fired at ${degrees(unit.tempC)}.`);
-    $('temp-set').replaceChildren(h('b', {}, ...term('Acceptance firing')), ': the customer has set it to ', h('b', {}, degrees(T)), `. The predictions are for 20 °C${mean ? `, so work out what ${mean} ${mean === 1 ? 'degree' : 'degrees'} ${T < 20 ? 'less' : 'more'} will do` : ' too'}. The rest of the batch is fired from ${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}.`);
+    $('temp-set').replaceChildren(h('b', {}, ...term('Acceptance firing')), ': the customer has set it to ', h('b', {}, degrees(T)), `. The predictions are for 20 °C${mean ? `. Your call has to count in what ${mean} ${mean === 1 ? 'degree' : 'degrees'} ${T < 20 ? 'less' : 'more'} will do` : ' too'}. The rest of the batch is fired from ${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}.`);
     if (!c) {
-      if (box.dataset.state === o.code) return callNote(); box.dataset.state = o.code; box.replaceChildren(h('h2', {}, ...term('Your call'), h('span', { className: 'n' }, `at ${degrees(T)}`)), h('div', { className: 'boxes' }, ...boxes.map(([id, name, unit_]) => h('div', {}, h('label', { htmlFor: id }, `${name}, ${unit_}`), h('input', { type: 'text', id, inputMode: 'decimal', autocomplete: 'off', oninput: callNote, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) $(nextBox(id)).focus(); } } })))), h('p', { id: 'call-note', role: 'status' })); callNote(); return;
+      const help = $('call-help'), key = `${o.code} ${panel.checked} ${D.propellant}`; help.hidden = false; if (help.dataset.state !== key) { help.dataset.state = key; help.replaceChildren(...callHelp(D, site, panel.checked, () => report.open('results', 'temp'))); }
+      if (box.dataset.state === o.code) return callNote(); box.dataset.state = o.code; box.replaceChildren(h('h2', {}, ...term('Your call'), h('span', { className: 'n' }, `at ${degrees(T)}`)), callIs(), h('div', { className: 'boxes' }, ...boxes.map(([id, name, unit_]) => h('div', {}, h('label', { htmlFor: id }, `${name}, ${unit_}`), h('input', { type: 'text', id, inputMode: 'decimal', autocomplete: 'off', oninput: callNote, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) $(nextBox(id)).focus(); } } })))), h('p', { id: 'call-note', role: 'status' })); callNote(); return;
     }
     const was_ = box.querySelector('details'), key = `${o.code} locked`, open = box.dataset.state === key && was_ ? was_.open : !phone(); box.dataset.state = key; /* on a phone the numbers are folded, since these buttons stay over the page */ const said = (v: number, k: number) => (v > 0 ? v.toFixed(k) : '–'), k = [1, 2, 1], call = [c.call.peak, c.call.time, c.call.impulse], was = [c.was.peak, c.was.time, c.was.impulse];
-    box.replaceChildren(h('details', { open }, h('summary', {}, h('b', {}, 'Your call'), h('span', { className: 'n' }, first ? 'locked' : `${c.points.toFixed(0)} of 100`)), table(['', 'Called', 'Measured'], boxes.map(([, name, unit_], i) => [`${name}, ${unit_}`, said(call[i], k[i]), first ? '–' : was[i].toFixed(k[i])])), h('p', {}, first ? 'It is locked. The points come when the firing is over.' : 'Locked at the first firing of this order. A call inside the ± of a reading counts as exact. To fire again, or to change the design, does not change it.')));
+    // the first motor may be another one by now: then the page says which firing each number is from
+    if (!first && watched === null && unit && firing && !firing.burst && ended()) reading = { code: o.code, d: D, q: taken!.report };
+    const reads = !first && reading?.code === o.code && reading.d === D ? reading.q : null, other = !!reads && reads.peak.v !== c.was.peak;
+    box.replaceChildren(h('details', { open }, h('summary', {}, h('b', {}, 'Your call'), h('span', { className: 'n' }, first ? 'locked' : `${c.points.toFixed(0)} of 100`)), table(['', 'Called', other ? 'Read then' : 'Measured'], boxes.map(([, name, unit_], i) => [`${name}, ${unit_}`, said(call[i], k[i]), first ? '–' : was[i].toFixed(k[i])])), h('p', {}, first ? 'It is locked. The points come when the firing is over.' : 'Locked at the first firing of this order. A call inside the ± of a reading counts as exact. To fire again, or to change the design, does not change it.'), ...(other ? [h('p', { className: 'then' }, `That was an earlier design. The first motor of this one reads ${reads!.peak.v.toFixed(1)} MPa, ${reads!.action.v.toFixed(2)} s and ${amount(reads!.impulse.v)} kN·s.`)] : [])));
   };
   $('x-temp').addEventListener('input', () => { setTemp(null); if (firing) clear(); else chart(); }); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-temp]')) b.onclick = () => { setTemp(+b.dataset.temp!); clear(); };
   for (const id of ['w-hour', 'w-wind']) $(id).addEventListener('input', world); for (const id of ['x-cracks', 'x-depth', 'x-weld', 'x-wear', 'x-erosion']) $(id).addEventListener('change', () => { if (firing) clear(); });
   const kmText = showBox('x-km', 1), airText = () => { const p = airAt(height()).p; $('air-any').hidden = $<HTMLSelectElement>('x-air').value !== 'any'; num('air-says', `${p < 0.01 ? (1000 * p).toFixed(p < 0.001 ? 2 : 1) + ' kPa' : `${p.toFixed(3)} MPa`} outside.${height() ? ' The jet swells and the thrust grows. A real stand does this in a chamber that is pumped down. The picture around it stays the same.' : ''}`); }; kmText(); airText(); document.querySelector('label[for=x-air]')!.replaceChildren(...term('Outside pressure', 'The pressure of the air around the motor. High up it is lower, so the jet pushes harder and spreads wider. The chamber pressure hardly changes.'));
   $('x-air').addEventListener('change', () => { airText(); if (firing) clear(); else { chart(); tellStats(); } }); $('x-km').addEventListener('input', () => { airText(); if (firing) clear(); else chart(); });
-  $('b-range').onclick = () => { go('range'); setShot('own'); cameAt = performance.now(); toStage(); };
+  $('b-range').onclick = () => { if (noCard()) return; go('range'); setShot('own'); cameAt = performance.now(); toStage(); };
   $<HTMLSelectElement>('quality').onchange = (e) => { setQuality((e.target as HTMLSelectElement).value, true); build(); acc = n = 0; };
   // the motor comes to the stand whole, with the name of its maker on it. Whoever wants to see into it presses Section, and finds it open the next time too
   const OPEN_KEY = 'refdb-motor-open'; setOpen((() => { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; } })()); $('b-open').addEventListener('click', () => { try { localStorage.setItem(OPEN_KEY, opened ? '1' : '0'); } catch { /* private window */ } });
@@ -729,7 +785,7 @@ function start() {
   const finishText = () => {
     const f = firing!; chart(); tellCall(); $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat || unit?.end === 'burned'; label($('b-replay'), f.burnTime > LONG && !f.burst ? 'Replay' : 'Replay in slow motion'); tellStats();
     if (shot === 'own') return ownText(f); if (shot === 'guest') return guestText(f);
-    const T = temp(), m = taken!.report, w = plan!.report, sum = `${m.peak.v.toFixed(1)} MPa and ${m.impulse.v.toFixed(1)} kN·s in ${m.action.v.toFixed(1)} s`;
+    const T = temp(), m = taken!.report, w = plan!.report, sum = `${m.peak.v.toFixed(1)} MPa and ${amount(m.impulse.v)} kN·s in ${m.action.v.toFixed(1)} s`;
     if (f.burst) { const why = shot === 'weld' ? `the strength of the wall left under a 0.65\u00a0mm weld flaw. The seam was not X-rayed or proof tested.` : `more than the ${WEAK[f.weakest]} can take. ${shot === 'cracked' ? 'The cracks added burning surface, and a warm charge burns faster still.' : ''}`; verdict('Motor lost', `At ${f.burst.t.toFixed(2)} s the pressure reached ${f.burst.p.toFixed(1)} MPa, ${why}`, shot === 'weld' ? pageLink('make/ndt', 'NDT') : pageLink('make/grain-flaws', 'Grain flaws')); }
     else if (shot === 'sound') verdict('Firing complete', `Peak ${sum}.${T === 20 ? ' The curve followed the prediction.' : ` At 20 °C the peak is ${at20.peak.toFixed(1)} MPa in ${at20.action.toFixed(1)} s: a ${T < 20 ? 'cold charge burns slower' : 'warm charge burns faster'}.`}`, pageLink('verify/static-firing', 'Static firing'));
     else if (shot === 'cracked') verdict('It held, but only on margin', `Cracks in the charge added burning surface: the peak was ${m.peak.v.toFixed(1)} MPa, not the ${w.peak.v.toFixed(1)} MPa expected at ${deg(T)}. The burst factor saved the case.`, pageLink('make/grain-flaws', 'Grain flaws'));
@@ -737,7 +793,7 @@ function start() {
   };
   const table = (head: string[], rows: string[][]) => h('table', {}, h('tr', {}, ...head.map((c) => h('th', {}, c))), ...rows.map((r) => h('tr', {}, ...r.map((c, i) => h('td', { className: i ? 'n' : '' }, c)))));
   /** A remark when the motor was fired outside the usual range of its O-ring. The firing itself does not depend on it. */
-  const cold = () => { const s = sealOf(D), T = val('x-temp'); return T < s.min || T > s.max ? ` At ${T} °C the ${s.name.split(' ')[0]} O-ring was outside its usual range. That is not simulated, but a real one could have leaked.`.replace('-', '−') : ''; };
+  const cold = () => { const s = sealOf(D), T = val('x-temp'); return sealOutside(D, T) ? ` At ${T} °C the ${s.name.split(' ')[0]} O-ring was outside its usual range. That is not simulated, but a real one could have leaked.`.replace('-', '−') : ''; };
   const PAGES: Record<string, string> = { 'motor/case-sizing': 'Case sizing', 'motor/composite-cases': 'Composite cases', 'motor/closures': 'Closures', 'make/grain-flaws': 'Grain flaws', 'make/ndt': 'NDT' };
   const ownText = (f: Firing) => {
     const was = f.burst ? `${went(f)} at ${when(f)}, at ${f.burst.p.toFixed(1)} MPa.` : `${gone() ? 'As if the case had held' : 'Measured'}: a peak of ${taken!.report.peak.v.toFixed(1)} MPa and ${amount(taken!.report.impulse.v)} kN·s in ${taken!.report.action.v.toFixed(1)} s.`;
@@ -746,13 +802,18 @@ function start() {
     if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : held, `${was}${heatSays}${more ? ` ${sayWhy(more)}` : heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)}\u00a0mm, and ${heat.char.toFixed(1)} of ${D.insulation}\u00a0mm of insulation charred.` : ''}${cold()}`, h('div', { className: 'row' }, ...(more ? [page!] : []), h('button', { type: 'button', textContent: 'Test report', onclick: () => report.open('test') }), h('button', { type: 'button', textContent: 'Full results', onclick: () => report.open('results') }), h('button', { type: 'button', textContent: 'Losses', onclick: () => report.open('losses') }), ...(more ? [redesign('Change the design', more.part)] : [])));
     // a motor of the order: the first one with the call, or another one of the batch that is watched again
     const u = unit!, end = u.end, i = u.i + 1, l = lot(), c = panel.call, ended = rack.holds(l), story = u.result!.lost ? explainLoss(D, u.unit, u.result!, l.basis) : null, thin = story && ['thin', 'dome', 'closure'].includes(story.cause), name = end === 'burst' ? 'Case burst' : end === 'good' ? held : ENDS[end][0];
+    // a motor that is far from its drawing is looked into: that is not the fault of the call, and no scatter. Which cause it was is not told before the batch
+    const out = f.burst ? null : taken!.far, far = out ? [h('p', {}, h('b', {}, 'This motor is not like its drawing. '), `${sayFar(out, u.tempC)} ${sayKinds(out)} ${ended ? 'The batch report says what it was.' : 'A test engineer would look into this motor first. The batch report will say what it was.'}`)] : [];
+    const sure = out && c && c.was.peak === taken!.report.peak.v ? callScore(c.call, readFor(c.call, drawnSo(), plan!.report).scored) : 0, asDrawn = sure > (c?.points ?? 0) + 2 ? ` For the motor as drawn it would be ${sure.toFixed(0)}: this motor took the rest, not your sums.` : '';
     const on = h('button', { type: 'button', className: ended || (end === 'good' && !(panel.checked && !panel.review().pass)) ? 'main' : '', textContent: ended ? 'Back to the batch' : `Deliver the batch of ${l.order.qty}`, onclick: () => deliver() }), back = redesign('Change the design', more ? more.part : 'motor'); back.className = on.className ? '' : 'main';
-    verdict(watched === null ? name : `Motor ${i}: ${name.toLowerCase()}`, `${watched === null ? '' : `Fired at ${degrees(u.tempC)}. `}${was}${end === 'good' ? heatSays : end === 'short' ? ` ${shortStory(l, u)[0]}${heatSays}` : end === 'burned' ? heatSays || ' The case was lost to the heat.' : ''}${cold()}`, ...(watched === null && c ? [h('p', {}, 'Your call is worth ', h('b', {}, `${c.points.toFixed(0)} of 100 points`), '. It was locked at the first firing of this order.')] : []),
+    verdict(watched === null ? name : `Motor ${i}: ${name.toLowerCase()}`, `${watched === null ? '' : `Fired at ${degrees(u.tempC)}. `}${was}${end === 'good' ? heatSays : end === 'short' ? ` ${shortStory(l, u)[0]}${heatSays}` : end === 'burned' ? heatSays || ' The case was lost to the heat.' : ''}${cold()}`, ...far, ...(watched === null && c ? [h('p', {}, 'Your call is worth ', h('b', {}, `${c.points.toFixed(0)} of 100 points`), `. It was locked at the first firing of this order.${asDrawn}`)] : []),
       ...(story ? [...storyNodes({ ...story, what: story.what.filter((w) => !w.startsWith('It burst')) }, site, true), ...(thin ? [h('p', {}, sayWhy(more!, true, l.order.burstFactor))] : [])] : []), h('div', { className: 'row' }, on, back));
   };
   /** Nothing of the batch left the shop, so nothing can be fired. */
   const noneToFire = () => { const o = lot(); verdict('No motor to fire', 'None of the cases that were made for this batch passed, so the shop has nothing to deliver.', ...o.made.reports.map((r) => h('p', {}, r)), redesign('Change the design', 'case')); };
   // ---- the batch: every motor is fired, and then the customer decides ----
+  /** The motors that customers have taken, for Compare. */
+  const readTaken = () => { try { return readDelivered(localStorage.getItem(DELIVERED_KEY)); } catch { return []; } }, keepTaken = (m: Delivered) => { try { localStorage.setItem(DELIVERED_KEY, JSON.stringify(putDelivered(readTaken(), m))); } catch { /* private window */ } };
   const deliver = () => {
     sound.still(); if (rack.holds(lot())) { if (counting()) clear(); /* or it would go on without its siren when the player comes back */ return rack.show(); } const r = panel.review(), o = panel.order, who = CUSTOMERS[o.customer as CustomerKey].name; clear();
     if (!r.pass) { // a gate: nothing is made, and nothing is scored
@@ -761,18 +822,19 @@ function start() {
     }
     const bid = panel.bid(), points = panel.call?.points ?? 0, batch = lot(), own = D, back = bb, side = { ...bid, d: own, r, plan: planOf(own, back, batchOf()), basis: batch.basis }; pending = ''; // the design as it was delivered: the player can change it while the motors are still being fired
     rack.run(batch, (all) => {
-      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); greet.shut(); tellFirm();
-      if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */ tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, score.lines) : null, mission: lessonOf(o.code, side, all, site),
+      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); if (done) keepTaken({ code: o.code, title: o.title, total: done.total, d: own }); greet.shut(); tellFirm();
+      if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */
+      const one = all[firstOf(batch)]; if (one?.result && !one.result.firing.burst) reading = { code: o.code, d: own, q: standOf(own, one.result.firing, back, { seed: 1000 * o.seed + one.i + 1 }).report }; tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name, side.basis.floor?.key.split(',').length) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, side.basis.floor ? () => { const s = scoreOf(o, own, null); return s.state === 'accepted' ? s.lines : null; } : score.lines) : null, mission: lessonOf(o.code, side, all, site),
         moments: momentsOf(past, career, done, money), next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
     });
   };
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
-  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), watch: invite, copy: copyGuest }); $('b-board').onclick = () => board.open();
+  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest }); $('b-board').onclick = () => board.open();
   watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }, () => member().token); // in the bar along the foot, and in words above the weekly table
   /** Go where the next step leads: to the design, a lesson, the campaign, or the board with today's order. */
   const follow = (s: Step) => { if (s.go === 'improve') { go('studio'); $('order-t').focus({ preventScroll: true }); } else if (s.go === 'lesson') { go('studio'); panel.learn(s.key!); } else board.open(s.go === 'campaign' ? 'campaign' : 'contracts', s.go === 'daily' ? s.key : ''); };
   const greet = makeSince($('since'), { career: board.career, code: () => panel.order.code, follow, moved: () => { refit(); wake(4); } });
-  const rack = makeRack($('batch'), { site, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); $('b-batch').focus({ preventScroll: true }); }, design: () => { go('studio'); $('order-t').focus({ preventScroll: true }); }, next: (s) => (s ? follow(s) : board.open()), sheet: () => sheet.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); tellBar(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
+  const rack = makeRack($('batch'), { site, read: (l, s) => { if (!s.result || s.result.firing.burst) return null; const q = standOf(l.design, s.result.firing, burnBackOf(l.design), { seed: 1000 * l.order.seed + s.i + 1 }).report; return { q, first: panel.call?.was.peak === q.peak.v, earlier: !!panel.call && panel.call.was.peak !== q.peak.v && s.i === firstOf(l) }; }, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); $('b-batch').focus({ preventScroll: true }); }, design: (advice, to) => { if (to) { panel.advise(advice); return lead(to); } go('studio'); panel.advise(advice, true); $('order-t').focus({ preventScroll: true }); }, next: (s) => (s ? follow(s) : board.open()), sheet: () => sheet.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); tellBar(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
   // ---- the exhaust: flow, smoke and noise, from the motor on the stand ----
   const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, low, top, ends) => { const u = range.cutU; u.uOf.value = CODE[of]; u.uLow.value = low; u.uTop.value = top; if (ends.join() !== cfdEnds.join() || vr.value !== `cfd-${of}`) { cfdEnds = ends; if (cfd) { menus(); legend(); } } }, inside.root), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;
   $('b-cut').onclick = () => { const on = !cfd; setCfd(on ? exhaust.quantity : null); setView('normal'); };
@@ -801,7 +863,7 @@ function start() {
     held = top && (cfd || inside.see !== 'gas') ? top : null; range.hold(held); TO.copy(cam.position).sub(range.exit); const dist = Math.max(0.3, TO.length()), angle = (Math.acos(Math.max(-1, Math.min(1, TO.x / dist))) * 180) / Math.PI;
     if (Math.abs(clock - shownAt) > 0.12 || shownAt < 0) { shownAt = clock; exhaust.show(g.p, live && range.power > 0.05, jet, sm, noise, { dist, angle }, !!firing && t > 0 && !live, top ? `The burn is over. The picture holds the flow at the highest pressure, ${sayTop(top)}.` : ''); if (live) lastLive = g; const after = !live && t > 0 ? firing : null, last = after?.burst ? after.frames[after.frames.length - 1] : top ?? (after && lastLive); range.profile(inside.show(last || g, live, live ? '' : after?.burst ? `Just before the burst at ${when(after)}` : top ? `The burn is over. This is the highest pressure, ${sayTop(top)}` : last ? 'The motor has burned out' : `Just after ignition${firing ? '' : `, as predicted at ${deg(f.tempC)}`}`, !!last && !after?.burst && !top), PROFILE); range.gasU.uLow.value = inside.low; range.gasU.uTop.value = inside.top; range.gasU.uSide.value = inside.mode.alpha ? (inside.mode.m % 2 ? -1 : 1) : 0; }
     range.gasU.uPhase.value = Math.cos(2 * Math.PI * beat() * clock); if (cfd) readFlow(g.p, !firing || live || !!held); else if (inside.see !== 'gas') readInside(!firing);
-    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null, g.p, out, val('w-wet')); range.cutU.uGain.value = 1 / Math.max(0.3, expo); range.gasU.uGain.value = range.cutU.uGain.value; return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz, pan: panOf(range.exit), wet: val('w-wet'), modes: inside.modes };
+    range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null, g.p, out, val('w-wet')); range.cutU.uGain.value = 1 / Math.max(0.3, expo); range.gasU.uGain.value = range.cutU.uGain.value; return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz * pitchTo(angle), pan: panOf(range.exit), wet: val('w-wet'), modes: inside.modes };
   };
   /** Another order: its temperature, and a call of its own. */
   let orderIs = ''; const newOrder = () => { const o = panel.order; temps.contract = tempOf(o, 0); watched = null; if (o.code === orderIs) return; orderIs = o.code; $('call').dataset.state = ''; rack.clear(); if (whose() === 'contract') setTemp(temps.contract); };
@@ -842,7 +904,7 @@ function start() {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, sky: mode === 'studio' ? 20 : -5, lamp: 70, read: asRead ? camE : 0 });
       const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
     }
-    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } composer.render(); drawTags(); tellBar(); if (mode === 'studio') { cube.turn(cam); drawDims(); drawNames(); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
+    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } compose(); drawTags(); tellBar(); if (mode === 'studio') { cube.turn(cam); drawDims(); drawNames(); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
   const tick = () => {
@@ -850,10 +912,22 @@ function start() {
     const now = performance.now(), ms = now - was, dt = Math.min(0.1, ms / 1000), run = drew; was = now; drew = false; if (document.hidden) { pace?.rest(); return; }
     drew = frame(dt, null); num('fps-now', drew ? '' : ', resting now');
     // only pictures that follow each other tell how fast this computer draws them
-    if (drew && run) { acc += dt; n++; if (acc >= 1) { fps = n / acc; acc = n = 0; num('fps', `${fps.toFixed(0)} fps`); tellBar(); } if (pace) { const held = pace.heldAt, to = pace.frame(ms); if (to) { q = to; build(); } if (to || pace.heldAt !== held) tellQuality(); } } else pace?.rest(2);
-    if (!yard && !soon && now - touched > 2500) { soon = true; rest_(() => { soon = false; if (yard || performance.now() - touched < 1500 || document.hidden) return; renderer.setRenderTarget(composer.renderTarget1); void renderer.compileAsync(theRange().scene, cam); renderer.setRenderTarget(null); pace?.rest(); was = performance.now(); }); }
+    if (drew && run) { acc += dt; n++; if (acc >= 1) { fps = n / acc; acc = n = 0; num('fps', `${fps.toFixed(0)} fps`); tellBar(); } if (pace) { const held = pace.heldAt, to = pace.frame(ms); if (to) { q = to; noteLow(q === pace.first ? null : q); build(); } else if (q === 'low' && pace.done && !pace.heldAt && !rough) { rough = true; noteLow(q); build(); } if (to || pace.heldAt !== held) tellQuality(); } } else pace?.rest(2, true);
+    if (!done && !soon && mode === 'studio' && !gl.isContextLost() && now - touched > (rising ? 700 : 2500)) { soon = true; rest_((d) => { soon = false; do { if (performance.now() - touched < 400 || document.hidden) return; if (!ready) raiseMore(); else done = (compiled ??= compiling()).next().done!; pace?.rest(10, true); } while (!done && d && d.timeRemaining() > 10); was = performance.now(); }); }
   };
-  let drew = false, soon = false; const rest_ = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f) : setTimeout(f, 200));
+  // The graphics card can take the picture away: when its driver has hung, when a laptop wakes, or when a phone needs the memory. The browser gives it back, mostly within a second, but empty. three.js loads what it knows again. What was worked out on the card itself is made here
+  let losses = 0, waits = 0; const sorry = h('div', { id: 'gone', role: 'status', hidden: true }); stage.append(sorry);
+  canvas.addEventListener('webglcontextlost', () => {
+    losses++; clearTimeout(waits); sorry.hidden = false; sorry.replaceChildren(h('p', {}, 'The graphics card has stopped the picture. It should be back in a moment. Your design is kept.'));
+    waits = window.setTimeout(() => sorry.append(h('button', { type: 'button', textContent: 'Load the page again', onclick: () => location.reload() })), 5000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(waits); sorry.hidden = true; for (const s of Object.values(shades)) s.setOn(false); studio.scene.environment = studioEnvironment(renderer);
+    if (ready) { range.forget(); range.smoke.bake(renderer, weak ? 96 : 256); world(); } else rising = yard = null; compiled = null;
+    if (losses > 1 && pace && q !== 'low') { const steps = Object.keys(QUALITY) as Q[]; q = steps[steps.indexOf(q) - 1]; pace = makePace(q, 60, pace.first as Q); tellQuality(); } // twice in one visit: this quality is too much for it
+    build(); was = performance.now(); wake(20);
+  });
+  let drew = false, soon = false; const rest_ = (f: (d?: IdleDeadline) => void) => ('requestIdleCallback' in window ? requestIdleCallback(f) : setTimeout(f, 30)); // Safari has no idle time to ask for
   let sized = ''; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; if (s === sized || !stage.clientWidth || !stage.clientHeight) return; const first = !sized; sized = s; if (!first) { build(); showSizes(); chart(); } }).observe(stage);
   const resized = () => { named.fresh(); lines_.fresh(); showSizes(); panel.resized(); making_.update(); chart(); legend(); refit(); wake(20); }; startSize(resized); void document.fonts?.ready.then(resized); // what is drawn by code follows the size, and the letters when they have come
   $('b-copy').onclick = async () => { const text = `Rocket Design Simulator: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
@@ -880,7 +954,8 @@ function start() {
   const panel = makePanel({
     site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: () => learn.open(), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
     mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-sandbox').hidden = !v; if (!v) newOrder(); num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); },
-    trial, batch: () => batchOf(), say, start: () => start_.open(),
+    trial, lead: (to) => lead(to), facts: () => { const p = parts()[item]; panel.show(item, p.name, p.rows, p.page); }, batch: () => batchOf(), say, start: (t) => start_.open(t),
+    look: (quiet) => toRows(quiet), tell: (k, done) => (done ? tips.done(k) : tips.tell(k)),
     change: (d, dragging) => {
       const was = turned; if (own) { untry(); $('trying').hidden = true; turned = false; } // was: the model still shows the motor that was tried
       // another name or paint leaves the motor, the firing and every number as they are. So does another way to make it, if its joint efficiency (a number of its own in the design) is the same
@@ -889,32 +964,45 @@ function start() {
     },
   });
   // the Make tab. In a lesson the batch is that of the contract
-  const batchOf = () => termsOf(panel.sandbox ? (panel.lesson ? QTY.start : panel.qty) : null, terms()), making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit() });
+  const benchFloor = () => (!panel.sandbox ? ownFloor() : panel.lesson ? undefined : shop().floorFor('sandbox')), batchOf = () => termsOf(panel.sandbox ? (panel.lesson ? QTY.start : panel.qty) : null, terms(), benchFloor()) /* a draft of the helper is planned for the days that it was asked for */, making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit() });
   // saved designs, the motors to start from, and the search
-  const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty), load: (d, head) => { panel.toSandbox(d, head); if (mode !== 'studio' || making) go('studio'); select(null); } });
+  const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty, undefined, shop().floorFor('sandbox')), now: () => panel.design, order: () => panel.order, sandbox: () => panel.sandbox, site, load: (d, head, asked) => { panel.toSandbox(d, head, asked); if (mode !== 'studio' || making) go('studio'); select(null); } });
   $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); say(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };
   const print = makePrintBox(() => D); $('b-print').onclick = () => print.open();
   // the data sheet shows no more than the page does: in a contract the margins come with the check, and the cold and the hot firing with the call
-  const sheet = makeSheet({ growth: () => growthOf(board.career()), now: () => ({ d: D, bb, order: terms(), sandbox: panel.sandbox, review: panel.sandbox ? review(D, bb, CONTRACT) : panel.checked ? panel.review() : null, called: panel.sandbox || !!panel.call, shots: !panel.sandbox && rack.holds(lot()) ? rack.shots : null }) });
-  makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order, mixes: panel.mixes.all }), go: (hit) => { if (hit.print) return print.open(); if (hit.sheet) return sheet.open(); if (hit.firm) return firm().edit(); if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.draw) return panel.sketcher.open(); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
+  const sheet = makeSheet({ growth: () => growthOf(board.career()), now: () => ({ d: D, bb, order: terms(), sandbox: panel.sandbox, review: panel.sandbox ? review(D, bb, terms()) : panel.checked ? panel.review() : null, called: panel.sandbox || !!panel.call, shots: !panel.sandbox && rack.holds(lot()) ? rack.shots : null }) });
+  /** To the choice, the size or the page that a piece of advice speaks of. */
+  const lead = (to: Goal) => {
+    if (to.call) return void (mode !== 'range' && go('range')); if (to.make) { if (mode !== 'studio' || !making) go('make'); const page = to.make === 'plan' || to.make === 'dates', e = document.querySelector<HTMLDetailsElement>(page ? `#${to.make}` : `.choice[data-k=${to.make}]`); if (!e) return; if (page) { if (to.make === 'plan') e.tabIndex = -1; (e.querySelector<SVGElement>('.gantt') ?? e).focus({ preventScroll: true }); } else { e.open = true; e.querySelector('summary')?.focus({ preventScroll: true }); } e.scrollIntoView({ block: phone() ? 'start' : 'nearest' }); return; }
+    if (mode !== 'studio' || making) go('studio'); if (to.part) pick(to.part); if (to.choice) panel.picker.open(to.choice); else if (to.size) panel.toSize(to.size);
+  };
+  makeFind({ now: () => ({ d: panel.design, order: panel.sandbox ? null : panel.order, mixes: panel.mixes.all }), go: (hit) => { if (hit.helper) return start_.open('helper'); if (hit.print) return print.open(); if (hit.sheet) return sheet.open(); if (hit.firm) return firm().edit(); if (mode !== 'studio' || making) go('studio'); pick(hit.part); if (hit.draw) return panel.sketcher.open(); if (hit.choice) panel.picker.open(hit.choice, hit.v); else if (hit.size) panel.toSize(hit.size); else document.querySelector<HTMLElement>(`#tree [data-part=${hit.part}]`)?.focus(); } });
   // the full results: of the firing that has just ended, or else of the prediction
   const report = makeReport({
-    site, load: (d) => { panel.toSandbox(d, 'This is one of your saved designs.'); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); }, sheet: () => sheet.open(),
-    now: () => { const own_ = mode === 'range' && shot === 'own' && ended() ? firing : null, mass = { ...studio.mass }, as_ = own_ ? plan! : standOf(D, ref, bb); return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, cond: own_ ? cond : undefined, order: terms(), dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${firedSo()}` : 'Predicted at 20 °C', plan: as_, report: as_.report, taken: own_ ? taken : null, outside: own_ ? airOf(own_) : P_AMB, motor: unit && own_ ? `No. ${unit.i + 1} of the batch, as built` : own_ ? 'As built in the sandbox' : 'As drawn', save: saveTrace, src: sourceOf(own_), no: unit && own_ ? unit.i + 1 : 0, burn: own_ ? burn : null, sandbox: panel.sandbox, checked: panel.checked, called: panel.sandbox || !!panel.call, made: { p: planOf(D, bb, batchOf()), t: batchOf() } }; },
+    site, delivered: () => allDelivered(readTaken(), board.career().done, panel.jobs()), load: (d, head) => { panel.toSandbox(d, head); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); }, sheet: () => sheet.open(),
+    now: () => { const own_ = mode === 'range' && shot === 'own' && ended() ? firing : null, mass = { ...studio.mass }, as_ = own_ ? plan! : standOf(D, ref, bb); return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, cond: own_ ? cond : undefined, order: terms(), dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${firedSo()}` : 'Predicted at 20 °C', plan: as_, report: as_.report, taken: own_ ? taken : null, outside: own_ ? airOf(own_) : P_AMB, motor: unit && own_ ? `No. ${unit.i + 1} of the batch, as built` : own_ ? 'As built in the sandbox' : 'As drawn', save: saveTrace, src: sourceOf(own_), no: unit && own_ ? unit.i + 1 : 0, burn: own_ ? burn : null, sandbox: panel.sandbox, checked: panel.checked, called: panel.sandbox || !!panel.call, sealed: !!unit && !!own_ && !rack.holds(lot()), made: { p: planOf(D, bb, batchOf()), t: batchOf() } }; },
   }), learn = makeLearn((key) => { if (mode !== 'studio') go('studio'); panel.learn(key); });
+  shop().on(() => { known = null; panel.priced(); summary(true); making_.update(); if (mode === 'range') tellCall(); }); // a machine more or less, or the switch in the sandbox: another price, other days, the same motor
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
-  const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio' || making) go('studio'); }, () => start_.open('ready', true)); $('b-guide').onclick = () => guide.open();
+  // the first visit: the tour, then the bench with its order and one blue key. The hints come later, one at a time, each at its place
+  const toBench = () => { $('settings').removeAttribute('open'); panel.picker.leave(); if (mode !== 'studio' || making) go('studio'); };
+  const guide = makeGuide(toBench, () => panel.sandbox, () => tips.begin()), at = (sel: string, block: ScrollLogicalPosition = 'nearest') => { const e = document.querySelector<HTMLElement>(sel); e?.scrollIntoView({ block: phone() ? 'center' : block }); e?.focus({ preventScroll: true }); showAt(e); };
+  const ways: Record<Way, () => void> = {
+    order: () => { toBench(); if (panel.sandbox) $('m-contract').click(); $('card').scrollIntoView({ block: 'start' }); $('order-t').focus({ preventScroll: true }); showAt($('card')); }, check: () => { toBench(); if (panel.sandbox) $('m-contract').click(); at('#b-check'); },
+    part: () => { toBench(); pick('case'); toRows(); if (!phone()) $('props').querySelector<HTMLElement>('input, .open')?.focus({ preventScroll: true }); showAt($('props')); }, port: () => { toBench(); pick('charge'); toRows(true); panel.picker.open('port'); }, inside: () => { toBench(); at('#v-studio'); }, make: () => go('make'), range: () => go('range'),
+    numbers: () => report.open('results'), start: () => start_.open(), board: () => board.open(), learn: () => learn.open(), find: () => { toBench(); at('#find'); }, tour: () => guide.open(),
+  }, howto = makeHowto((way) => ways[way]()); $('b-guide').onclick = () => howto.open();
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
-  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { tellFirm(); setMaker(c?.name ? c : null); if (yard) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
+  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { tellFirm(); setMaker(c?.name ? c : null); signIt(); /* the range is not made only for this */ studio.restyle(worn()); wake(); });
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   greet.look();
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

@@ -26,7 +26,7 @@ FEA and CFD software, choose how it is made and inspected, and then watch it fir
 | Score | Hard requirements are pass or fail; then the design stands against a rival's bid, with the weights of the customer |
 | Money | Pounds, to match the cost page. Everything costs twice its material, hours and tools (`PRICE` in `cost.ts`), for the rival too |
 | Customers | Fictional missile manufacturers |
-| Motor size | About 100 to 500 mm diameter |
+| Motor size | 40 to 1,000 mm diameter in the sandbox; the customer sets it in a contract |
 | Devices | Desktop first, with quality settings for ordinary laptops |
 | Leaderboard | A shared weekly table of companies that starts again every Monday, invented names only, no account |
 | Company | The player names and runs a rocket motor company. It grows with its record, and nothing is ever locked |
@@ -67,8 +67,33 @@ One screen, laid out like the software these engineers use every day.
 | Thermal | FEA | Temperature through the insulation and wall, with a time slider |
 | Flow | CFD | Streamlines, Mach and pressure colour, burn-back animation |
 
+Rules for the first ten minutes:
+
+- Five short cards, then the bench with the order, the draft and one blue key. No window opens by itself. Blue is always the next step: check, then repair, then range.
+- The rest is told once at its place (`tips.ts`). Guide is a list of things to do, each with a way there (`howto.ts`). The words are in `src/lib/game/begin.ts`, and tests hold them to the page.
+- A missed line names the rows that move it, never the direction or the amount. How it is scored is a table (`scored.ts`), with the rules behind it.
+
+After a delivery the report ends with one line and one button for the next step (`src/lib/game/next.ts`): the campaign, the contract of the day, the lesson about what most motors were lost to, or the design again. On a later day a quiet
+line under the toolbar says what is new since the last visit (`src/game/since.ts`). Milestones of the company stand in the report and on the career page.
+
+Rules for a phone on its side (`<html class="low">`): one row of head, call and keys beside the picture. No solid box over the full width of the picture there: Chromium left the rest of the picture empty.
+
 Rules for the results:
 
+- The sandbox has a check without an order (`src/lib/game/usual.ts`): the limits of the demonstration order and of the results, never an impulse and never a score.
+- Usual figures are game values from the design helper (`src/lib/game/usualbands.ts`): the middle four fifths of its sound drafts, for 16 pairs of diameter and burn time. `scripts/usual-bands.ts` works them out again
+  when the helper, prices or materials change.
+- One quantity with two honest numbers is named at both places (`src/game/twonumbers.ts`): the heat of the case at 20 °C and on the hottest day, and the design and the gauges.
+- An option that is taken again brings back the motor of before (`src/lib/game/goback.ts`). A metal that cannot be welded moves the route only while it is there. The offer to scale belongs to a diameter that was changed by hand.
+- A draft of the design helper keeps its question (`refdb-motor-asked`): check, price, plan and results use it until "Take the usual limits".
+- A line on heat names its place. No advice for thinner insulation while a heat line is missed. A ratio shows its length in mm, and a rounded number says its steps.
+- Motors that customers took are kept for Compare (`src/lib/game/delivered.ts`, `refdb-motor-delivered`: the best for each order, 24 at most). Compare draws all to one scale, or each as large as it fits with the factor written under it.
+- The check remarks when the O-ring is outside its usual range on the days of the order. It is no line: the game has no leak.
+- A first motor more than 3 standard deviations (motors and gauge) from its prediction is called unlike its drawing (`src/lib/game/stray.ts`). The cause stays sealed until the batch is fired.
+- The hint about a loss before the range (`src/lib/game/risk.ts`) comes from a chance of 50%, or from 25% when one new motor costs more than the contract leaves.
+- Before the call the page Temperature shows only the coldest and the hottest day. Sandbox, lessons and the time after the call are open.
+- The report of a batch says first what happened, then what it proves. "Read then" marks the reading of an earlier design. Lessons that weigh the tube say "tube".
+- A new phrase in the advice of `score.ts` needs its place in `src/lib/game/places.ts`; a test fails if an advice leads nowhere.
 - Contour plots always show a legend, units and the load case.
 - The flow view states that it is a 1D solution drawn in 3D. It is not CFD, and engineers will notice if we claim it is.
 - Stress at a sharp corner depends on the mesh. The game shows this, because it is a real lesson
@@ -92,7 +117,7 @@ that the 3D view never stutters. `burn1D` still has to be timed with valid input
 | Burn-back | Exact front of a tube, star or slot at any depth, in place of a grid | Closed forms; burned volume against area |
 | Erosive burning | Pressure and speed along the port at each moment | The model of the erosive burning page |
 | Case stress | Finite elements over the length of the case, domes and closure (`fem.ts`, `shell.ts`) | Thick-cylinder and thin-shell theory |
-| Heat | Conduction through insulation and wall, at the tube and at the ends, up to 300 s after the burn | One-dimensional conduction |
+| Heat | Conduction through insulation and wall, at the tube and at the ends, for 300 s after the burn, and longer behind thick insulation | One-dimensional conduction |
 | As-built motor | Real sizes, properties and hidden flaws from the route and the inspections (`make.ts`) | The same seed gives the same motor |
 | Batch, cost and days | Every motor of a batch, with work done again; a network of steps, whose longest path sets the date (`plan.ts`, `cost.ts`) | Worked examples by hand |
 | Contracts | Made backwards from a rival whose design meets every line (`orders.ts`) | A test makes orders of every level and checks the rival |
@@ -160,7 +185,10 @@ Reading the website never costs points.
 - **Logo:** one of 72 symbols or two letters, 19 frames, 11 finishes, two colours of 20, ten letterings, and suggestions that fit the
   name. Name and logo stand on every motor by themselves, on both sides, and on the boards of the range.
 - **Career:** medals and five ranks, kept in the browser.
-- **Sandbox** and fifteen **lessons**.
+- **Workshop:** fourteen machines, each a set of factors on numbers that exist: cost, days, flaws, scatter. They are bought from what the contracts brought in, never on
+  credit, and sold for 60%. Nothing is unlocked by them. The rival, the weekly table, the campaign and the lessons always have the standard shop. In the code the floor is an
+  optional value in `Terms`: without it every number is that of the standard shop to the last bit, and a link, a design or a code never carries one.
+- **Sandbox** and twenty-two **lessons**.
 - **Campaign:** nine contracts written by hand. Eight follow the phases of the site: Select, Design, Size, Join, Verify, Detail, Make and
   Release. Each turns on one decision of its phase, and the finale needs all of them. They can be played in any order. The debrief says what
   decided the order, what a chief engineer would have done, and where to read on.
@@ -171,7 +199,8 @@ Reading the website never costs points.
   and full sharpness when working.
 - **Range:** a clear day in a wooded valley: blue sky, white clouds, a dense wood behind a concrete apron, an open shelter. By day the
   jet is short, white and very bright, with little smoke unless the propellant makes it. At night the plume is the main light.
-- **Firing effects:** layered plume with shock diamonds, rolling smoke lit from inside, sparks, heat shimmer, nozzle glow,
+- **Firing effects:** the flame runs from a white core to an orange rim and ends in its own smoke, which it lights; smoke is never brighter than the flame; puddles show the flame, and the noise of a large motor makes them glitter.
+  Also: layered plume with shock diamonds, rolling smoke lit from inside, sparks, heat shimmer, nozzle glow,
   dust, camera shake and sound that arrives late from distance.
 - **Light:** the flame lights the place as a glowing line. Its light diffuses in the smoke (computed). Shafts and halos follow the humidity,
   with a strength set by eye. Hot parts glow by their computed temperature and the emissivity of their surface.
@@ -264,17 +293,22 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `motor.ts`, `chamber.ts`, `portburn.ts` | Motor design, firing with erosive burning, throat wear, defects, resonance |
 | `stock.ts` | 21 case materials, 6 insulations, 9 throat inserts, 6 exit cones, 7 closures, 7 O-ring rubbers and twelve invented propellants. A test compares the values with the site's library, and a number that the library does not give is marked as a game value |
 | `outline.ts`, `mass.ts` | The outline of every part. The picture, the mass and the mesh all use it |
-| `heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s after it |
+| `heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s or more after it |
 | `fem.ts`, `shell.ts` | The finite-element model of the case, domes and closure |
 | `cfd.ts`, `exhaust.ts` | The flow solver for the nozzle and the jet; smoke and noise |
 | `make.ts`, `plan.ts`, `cost.ts`, `making.ts` | Routes, inspections, hidden flaws, proof test; the batch, its bill and its days; what the Make tab shows |
 | `contract.ts`, `orders.ts`, `score.ts`, `career.ts`, `desk.ts` | The lines of an order and their checks; the generator; the score; the career; the designs kept for each order |
 | `results.ts`, `repair.ts`, `words.ts` | Every result with its meaning and working; why a case burst and what would mend it; the explained words |
 | `lessons.ts`, `view.ts`, `link.ts` | The lessons, camera places, the link that holds a design |
+| `helper.ts` | The design helper: from what a motor should do to at most five drafts that differ. It sizes them with `sizeMotor`, as the orders are, and checks them with `review` |
 | `options.ts`, `nozzleset.ts`, `nozzlepath.ts`, `pins.ts`, `templates.ts` | The choices of the motor with their prices, several nozzles, the bell and the tube, the pinned joint, the motors to start from |
 | `company.ts`, `league.ts` | The player's company and its books; the rules of the weekly table, which the service runs too |
 | `naming.ts`, `mark.ts`, `signs.ts`, `livery.ts` | Names that people type; the logo as data and the layers to draw; its symbols; where name and logo stand on a motor |
 | `mount.ts`, `mountwords.ts` | How the charge is held in the case, and the words for it |
+| `depth.ts` | What Simple shows of the properties, with a line for each row; what is set beyond it; what a lesson or an order needs. The switch itself is `src/game/depth.ts` |
+| `span.ts`, `site.ts` | The two ends of the sandbox: the rules for motors under 80 mm and over 400 mm, the steps and the smallest sizes; the place on the range for a motor of each size, and when the figure of a person shows by itself |
+| `free.ts`, `grid.ts`, `freemake.ts`, `freewords.ts` | A charge in pieces, a rod in a tube or a bundle of sticks: where each piece stands and what is left of it; the grid that holds it; tools, work, days and flaws; the words for it |
+| `handport.ts` | The rules of the drawing board: points in order and in range, snapping, undo, shapes to start from, the live numbers, why a shape burns level |
 | `threemf.ts` | The file for a 3D printer |
 | `missions.ts`, `campaign.ts` | The nine orders of the campaign; what the debrief says about the decision on which each one turned |
 | `sure.ts`, `apart.ts`, `sweep.ts` | How sure each result is; where a firing and its prediction part; the motor from its coldest to its hottest day |
@@ -287,11 +321,17 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 |---|---|
 | `looktest.ts` | The page: tabs, quality levels, chart, sensors, the firing |
 | `panel.ts`, `makepage.ts`, `board.ts`, `rack.ts` | The Design pane, the Make tab, the contract board, the batch with its debrief |
-| `report.ts`, `learn.ts`, `guide.ts`, `words.ts` | Results and Compare, the lessons, the guide for a first visit, the small ? |
+| `report.ts`, `learn.ts`, `words.ts` | Results and Compare, the lessons, the small ? |
+| `guide.ts`, `howto.ts`, `tips.ts`, `scored.ts` | The tour of a first visit, the list behind Guide, the hints that come once, how it is scored |
 | `picker.ts`, `cross.ts`, `find.ts`, `start.ts`, `saved.ts`, `compare.ts` | The list of options tried live, the section, the search, the window to start from, saved designs, the comparison |
+| `helper.ts`, `helper.worker.ts` | The design helper in that window: its form, its drafts, and the search beside the page |
 | `company.ts`, `league.ts`, `past.ts` | The company's windows and papers, the weekly table, its weeks that are over and their motors |
 | `maker.ts`, `logo.ts`, `livery.ts` | The window that makes a logo; the logo as SVG and on a canvas; name and logo on the motors and the boards |
+| `steps.ts`, `kept.ts` | Long building work in steps: the range is made while the player rests at the bench, and long loops stand in functions of their own, or they are slow. The order on the desk as worked out, kept for the same build only |
 | `online.ts` | How many people have the game open now, counted by the service |
+| `sketcher.ts` | The window "Draw the port": the section with one arm picked out, its points, the burn in steps, the numbers against the motor on the bench |
+| `freemesh.ts`, `freeprint.ts` | The skins of a rod and of sticks, moved with the flame; their pieces and holders in the display model |
+| `figure.ts`, `site.ts` | The figure of a person that shows how large a motor is; the thrust block, the bench and the lamps of the range for very small and very large motors |
 | `print.ts`, `printbox.ts` | The motor as a printable display model, never above half size, behind a small button by the summary |
 | `studio.ts`, `geometry.ts`, `chargemesh.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
 | `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts` | The range, the stand, and what comes out of the motor |
@@ -302,7 +342,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `flow.worker.ts`, `orders.worker.ts` | Solving the flow and making the orders beside the page |
 | `camera.ts`, `icons.ts`, `dom.ts`, `flow.ts`, `flowpanel.ts`, `insidepanel.ts` | Camera, icons, small helpers, the panels beside the range |
 
-- **Learn:** fifteen lessons at the bench. Each opens a motor with a fault in the sandbox and measures the goals while the player
+- **Learn:** twenty-two lessons at the bench, from the throat and the port to throat wear read from the trace, which check finds what, size, a wide cone at sea level, and the chain of steps that sets the date. Each opens a motor with a fault in the sandbox and measures the goals while the player
   works. The player's own design is kept and comes back.
 - **Full results:** each number opens to its meaning, its working and the page of the site. Then the losses, from a perfect
   nozzle at the peak pressure down to this motor; what 5% more on each size does; and up to four of 24 saved designs side by
@@ -319,6 +359,15 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   of every part. Each choice opens a list that tries an option live on the motor and says what it costs. The
   materials and the propellants also stand on a chart with two axes that the player picks, among them the mass and the cost of this motor with
   each. A search over many orders holds that none always wins. Left out: a ring joint.
+- **A charge in pieces:** a rod in a tube, or a bundle of up to seven sticks, between a grid at the nozzle and a spider in front. The gas passes the bare wall through the
+  room that the sticks leave, so it wears the insulation there as it does at the ends. Sticks are made beside the cases. A stick can crack but has no bond to fail, and only
+  the cracked one is made again. The sizes and the price of the grid are game values; its strength, its heating and its loss of pressure are not worked out, and the page says so.
+- **Drawing board:** the player draws one half of an arm of the port, and the rest is its mirror image. The window opens from the choice "Port shape", the section, the pencil
+  on the charge and the search. It shows the flame fronts, the burning edge and the thrust while a point moves, and says why the shape burns level or not: the round parts gain
+  edge, the ridges between the arms lose it, and at the end the flame runs once round the case. The price and the days of a drawn core are game values (`HAND` in `cost.ts`).
+- **Simple and Expert:** a switch over the properties. Simple shows the twelve or so rows that decide most of a motor, each with a line on what it does; which ones was
+  measured (`depth.ts`). What a motor has set beyond them stands there by name, and what a lesson, an order or the search needs gets its row. Expert shows everything. A new visitor
+  starts in Simple, whoever has played before in Expert. The motor, the check, links and Undo know nothing of the switch.
 - **How the charge is held:** cast in the case; loose in a sleeve of its own, with a gap round it, between two rings; or potted, with a soft filler round it. The
   last two are made beside the case, so they save days and lose propellant. What they do to heat, cracks, inspection, cost and days are game values (`HOLD` in
   `mount.ts`), and the page says so. What the rings, the filler or the bond have to carry is not worked out.
@@ -333,8 +382,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   story: what broke, which decision let it through, what would have found it, and the page about it. Any motor can be watched in 3D.
 - **Failure:** a burst plays in slow motion, the picture turns grey and "Motor lost" appears with the time and the pressure. The card
   that follows says why.
-- **Sandbox:** everything can be changed. Size: case diameter 80 to 400 mm and charge length; the nozzle can follow, to
-  keep the pressure. Handles on the motor change its shape by dragging: diameter, length, dome, throat, exit and cone.
+- **Sandbox:** everything can be changed. Size: case diameter 40 to 1,000 mm and charge length; the nozzle can follow, to
+  keep the pressure. A figure of a person beside the motor says how large it is. Fifteen ready-made motors show what can be built. Handles on the motor change its shape by dragging: diameter, length, dome, throat, exit and cone.
   The contract has every handle but the diameter. A design sent there from another diameter is scaled, and its charge gets
   the length that holds the same propellant. Case: sixteen metals and five wound composites, wall, dome depth,
   a bolted or threaded closure, number, size and class of the bolts. Materials of the insulation (6), throat (9), cone (6), closures (7)
@@ -358,14 +407,16 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Section on the range:** the motor comes to the stand whole, with the name of its maker on it, and the page remembers who likes it open. It is cut on the upright plane, and stays cut through the firing and the replay. The
   charge burns back in it. The space inside shows the hot gas (drawn), the pressure, or a resonance.
 - **Traces:** pressure and thrust against time, with the prediction at 20 °C dashed and the prediction at the chosen
-  temperature dotted. Pointing reads a value, and a finished trace can be saved as CSV. The thrust is one-dimensional,
-  and is set to 0 below four times the outside pressure.
+  temperature dotted. Pointing reads a value, and a finished trace can be saved as CSV. The thrust is one-dimensional.
+  At a low pressure the jet leaves the wall of the cone (Kalt and Badal, in NASA SP-8039), and it pushes until the pressure is that outside.
 - **Conditioning:** every motor can be fired from −60 to 80 °C. The burn rate changes by the temperature coefficient of
   the propellant; the strength of the charge and of the case does not change. A contract starts at the temperature that
   the customer asks for, and its prediction at that temperature is not drawn, because calling it is the game.
 - **Pressure in the chamber:** gas added evenly along a port of constant area, no friction, then isentropic to the throat
   (the model of the erosive burning page). The front of a tight port sees more than the nozzle. The case is checked at the
   front pressure, and the charge burns faster where the gas is fast (erosive burning).
+  The flat ends of segments burn as fast as the bore beside them, although hardly any gas streams over them: 3 to 6% too
+  much pressure at ignition in the usual motors with burning ends, more in a short one with a very tight port.
 - **Resonance:** the three first waves along the chamber, with the real lengths and port area, and 1T, 2T and 1R for a round
   port of the same area. Linear growth: fed by the burning surface with a two-parameter response function (A = 14,
   B = 0.8, the same for every propellant), lost at a short nozzle, in flow turning and to particles of one size. The
@@ -373,14 +424,16 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   change the firing. The wave is drawn at full size and slowed down.
 - **Smoke:** particles from the propellant, droplets in air above 50% humidity, and soot from the charred insulation. The
   shares of each propellant are game values. The optical depth across the jet sets how much the drawn smoke hides.
-- **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 55° from the jet and the
-  loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound.
-- **Drawn only:** soot, baked concrete, blown leaves and the bending of the trees, the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
+- **Loudness:** 0.5% of the power of the jet as sound, spread over hard ground, with a lobe at 50° from the jet and the
+  loudest pitch at a Strouhal number of 0.02. Good to about 5 dB. It also drives the sound. Beside the motor the loudest pitch is up to 1.6 times higher than down the range (game value).
+  The noise of the jet is made at 75, 300 and 1,200 Hz and the nearest is played, so that a big motor keeps its shocks. A larger motor is played louder: about 8 LU from 40 mm to a metre.
+  The siren stands 1 LU under a firing of 200 mm and 3 LU under one of a metre.
+- **Drawn only:** the streaks and tongues of the flame, the lumps of the smoke, the rooms behind the windows, soot, baked concrete, blown leaves and the bending of the trees, the ragged edge of the plume and the heat where it burns with the air, the drift of the smoke, the exhaust and the ground in infrared, all of the ultraviolet view,
   the debris, and the O-ring, which only has its usual temperature range as a remark.
 - **Simple checks:** a dome flatter than 2:1 loses strength in proportion (membrane theory); bolts in tension, and a thread by
   its shear and by the ring round it (net section), without bending, prying or preload; a wound case as one strength from netting
   analysis. The stress view adds bending and prying, and takes no points.
-- **Heat:** the motor starts at the temperature of its conditioning, and the contract judges the case at +60 °C, at the
+- **Heat:** the motor starts at the temperature of its conditioning, and an order judges the case on its hottest day, at the
   hotter of two places: behind the charge, and at the ends, where the insulation is bare from ignition. The insulation wears
   at the rate of the material library, a quarter of it along the tube (illustrative). Insulation behind the charge meets the
   flame in the last 2% of the burn at the latest (a game value), and then the chamber empties.

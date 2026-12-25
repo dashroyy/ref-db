@@ -44,6 +44,17 @@ export function tLame(p: number, ri: number, sigma: number) {
 export const pLame = (sigma: number, ri: number, ro: number) =>
   (sigma * (ro * ro - ri * ri)) / (ro * ro + ri * ri);
 
+/** Von Mises stress at the bore of a closed thick cylinder: (√3/2)·(σθ − σr), with σr = −p at the bore and σz midway
+ * between the two. Above t/r ≈ 0.17 it is larger than the hoop stress, because the gas also squeezes the wall radially. */
+export const misesLame = (p: number, ri: number, ro: number) =>
+  (Math.sqrt(3) * p * ro * ro) / (ro * ro - ri * ri);
+
+/** Wall so that the bore does not yield by von Mises. Infinity if √3·p ≥ sigma: then the bore yields in any wall. */
+export function tMises(p: number, ri: number, sigma: number) {
+  const q = Math.sqrt(3) * p;
+  return q >= sigma ? Infinity : ri * Math.sqrt(sigma / (sigma - q)) - ri;
+}
+
 /**
  * Irwin leak-before-break check. A through-crack of half-length equal to the
  * wall (2c = 2t, the crack that has just broken through) is stable if
@@ -65,7 +76,8 @@ export function sizeCase(i: CaseInputs) {
 
   // Two requirements: no yield at proof, no rupture below design burst.
   const tForBurst = tLame(pBurst, ri, sUlt);
-  const tForProof = tLame(pProof, ri, sYld);
+  // In a thick wall the bore yields before its hoop stress gets to the yield strength, so von Mises governs there.
+  const tForProof = Math.max(tLame(pProof, ri, sYld), tMises(pProof, ri, sYld));
   const tReq = Math.max(tForBurst, tForProof);
   const governs: 'burst' | 'proof' = tForBurst >= tForProof ? 'burst' : 'proof';
   const t = i.tMm && i.tMm > 0 ? i.tMm : tReq;
@@ -78,7 +90,7 @@ export function sizeCase(i: CaseInputs) {
   const hoopMeop = hoopLame(i.meop, ri, ro);
   const hoopProof = hoopLame(pProof, ri, ro);
   const predictedBurst = pLame(sUlt, ri, ro);
-  const predictedYield = pLame(sYld, ri, ro);
+  const predictedYield = Math.min(pLame(sYld, ri, ro), sYld / misesLame(1, ri, ro));
 
   // Mass. Hemispherical heads carry half the membrane stress → half the wall.
   const rho = m.density * 1e-6; // kg/mm³
@@ -110,7 +122,9 @@ export function sizeCase(i: CaseInputs) {
   return {
     ri, ro, t, tReq, governs, tForBurst, tForProof,
     tThinReq, tOverR: t / ri, thinWallOk: t / ri < 0.1,
-    pProof, pBurst, hoopMeop, hoopProof, axialMeop: hoopMeop / 2,
+    pProof, pBurst, hoopMeop, hoopProof,
+    // the force on the end, p·πri², over the area of the wall: half the thin-wall hoop stress, uniform through the wall
+    axialMeop: (i.meop * ri * ri) / (ro * ro - ri * ri),
     predictedBurst, predictedYield,
     msBurst: marginOfSafety(predictedBurst, pBurst),
     msProof: marginOfSafety(predictedYield, pProof),

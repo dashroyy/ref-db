@@ -117,13 +117,13 @@ those pages in the third figure.
    approximately 30 m/s. ([Rocket motor](../../motor/hardware/))
 8. **Buckling.** A vacuum leak check on the empty case puts 0.101 MPa on the outside. The design length is the
    1000 mm cylinder plus one third of the depth of each dome, 1100 mm (ASME VIII-1 UG-28). The allowable pressure is
-   0.115 MPa, and the pressure on the closures adds a little axial load. The reserve is 1.13, so with the factor of
-   1.25 the margin is **−0.10. This is a fail.** A ring at mid-length gives two bays of 550 mm and a margin of +0.79,
-   if the ring is stiff enough to keep the case round. ([Shell buckling](../../verify/shell-buckling/))
+   0.154 MPa, and the pressure on the closures adds a little axial load. The reserve is 1.51, so with the factor of
+   1.25 the margin is **+0.21**. A ring at mid-length gives two bays of 550 mm and a margin of +1.38, if the ring is
+   stiff enough to keep the case round. ([Shell buckling](../../verify/shell-buckling/))
 9. **Leak before break.** A 0.25 mm surface flaw grows for approximately 1800 cycles. At 92% of the wall it is 3.29 mm
    long, and its ends get to $K_{IC}$. The longest stable through crack is 2.58 mm, so the crack runs along the case.
    The case breaks before it leaks. ([Leak before break](../../verify/leak-before-break/))
-10. **Proof test.** At 1204 MPa (83% of yield), the test leaves no crack deeper than 0.86 mm. The critical flaw at MEOP
+10. **Proof test.** At 1204 MPa (83% of yield), the test leaves no long crack deeper than 0.86 mm. The critical flaw at MEOP
     is 1.04 mm. Growth from 0.86 to 1.04 mm takes 105 cycles, and 4.04 are necessary: the margin on life is +24.9.
     ([Proof testing](../../verify/proof-testing/))
 11. **Ageing.** If 75% of the strain capability is left at the end of life, the grain margin decreases from +0.64 to
@@ -133,17 +133,19 @@ those pages in the third figure.
 13. **NDT.** The critical surface flaw ($a/c = 0.4$) is 0.88 mm deep. Eddy current, penetrant and ultrasonic find
     smaller flaws, with 309, 165 and 70 cycles of growth to critical. All three are more than the 9.0 cycles
     necessary. Magnetic particle and radiography miss flaws that are larger than critical. ([NDT](../../make/ndt/))
-14. **Drawing notes.** The chain writes nine notes for the case drawing: the material, the minimum walls, the welds,
-    the proof test, the NDT, the leak test, the insulation, a caution against a vacuum in the empty case, and the
-    closure torque. Push **Copy drawing notes**. ([Drawing frame & notes](../../drawing/drawing-frame/))
+14. **Drawing notes.** The chain writes eight notes for the case drawing: the material, the minimum walls, the welds,
+    the proof test, the NDT, the leak test, the insulation and the closure torque. If the empty case fails the vacuum
+    check, a ninth note says that you must not evacuate it. Push **Copy drawing notes**.
+    ([Drawing frame & notes](../../drawing/drawing-frame/))
 
 </Adv>
 
 ### What the example shows
 
-- **The lowest margin is not in the load case that sized the wall.** The wall was sized for pressure from inside. Its
-  lowest margin is for one atmosphere from outside, during a leak check on the empty case. Vent the case, support it
-  on a mandrel, or add a ring at mid-length.
+- **A small load from outside gets close to the one that sized the wall.** The wall was sized to hold 12.5 MPa from
+  inside. One atmosphere from outside, during a leak check on the empty case, leaves a margin of only +0.21. With a
+  stronger alloy the wall is thinner, and the check fails. Then vent the case, support it on a mandrel, or add a ring
+  at mid-length.
 - **The alloy decides who carries the fracture case.** D6AC breaks before it leaks, so NDT carries the fracture case
   for it: three NDT methods find the critical flaw. The proof limit is a second check, with a large margin on life.
 - **A thin case costs insulation.** The bondline sets the dome insulation, not the char. The extra 1.7 kg costs
@@ -160,14 +162,12 @@ Open **Compare case alloys** with the example factors. Each alloy gets its own w
 - **D6AC with its handbook minimum yield** (1310 MPa) needs a 1.41 mm wall. Proof yield then governs, not burst. The
   case is 0.25 kg heavier, and each conclusion below stays the same.
 - **15CDV6** has a 2.34 mm wall and leaks first, with a margin of 1.9 on crack length. The case is 8.2 kg heavier, so
-  Δv decreases by 130 m/s to 1941 m/s. Its buckling margin is +2.36.
+  Δv decreases by 130 m/s to 1941 m/s. Its buckling margin is +3.47.
 - **HP 9-4-30** is almost as strong as D6AC and much tougher. Its 1.41 mm wall leaks first, with a margin of 2.8 on
-  length. It gives only 4 m/s less Δv, but it also fails the vacuum check, with a margin of −0.07. A ring at
-  mid-length gives +0.84.
+  length. It gives only 4 m/s less Δv, and it passes the vacuum check with a margin of +0.24.
 - **AerMet 100 and maraging 18Ni-250** give more Δv (2115 and 2090 m/s), and both leak first. But their walls are so
-  thin that the empty case fails the vacuum check by a large amount (−0.54 and −0.40). One ring at mid-length is
-  enough for maraging (+0.19) but not for AerMet 100 (−0.10). They need rings, or a leak check that does not put a
-  vacuum in the case.
+  thin that the empty case fails the vacuum check (−0.39 and −0.20). One ring at mid-length is enough for both (+0.20
+  and +0.58). Without a ring, they need a leak check that does not put a vacuum in the case.
 - **Ti-6Al-4V** gives 2091 m/s and leaks first. The titanium case contracts less in the cold and stretches more at
   ignition, so the grain margin decreases to +0.56.
 - **The aluminium alloys** have thick walls that do not buckle, but they break before they leak. A thick wall stores

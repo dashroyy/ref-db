@@ -14,7 +14,7 @@ import { SEEN, air as airAt, flameLight } from '../lib/game/seen.ts';
 import { makeGround } from './ground.ts';
 import { makeTrace, sooty } from './leftover.ts';
 import { makeSky } from './sky.ts';
-import { makeWood } from './wood.ts';
+import { woodSteps } from './wood.ts';
 import { FAR, makePlace } from './place.ts';
 import { benchParts, makeSite, plateOf } from './site.ts';
 import { makeFigure } from './figure.ts';
@@ -34,8 +34,8 @@ import { boardReady, paintBoard, type Maker } from './livery.ts';
 // (THIN: a sheet without a back of its own. Where light only grazes the top of a wave, the shadow map just misses the sheet, and the dark side would show a bright thread on every wave)
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', '\n#ifdef THIN\ndirectLight.color *= smoothstep( 0.0, THIN, dot( geometryNormal, directLight.direction ) );\n#endif\nif ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) RE_Direct( directLight,');
 
-/** `weak`: a computer without a graphics card of its own, which gets a coarser sky. */
-export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE.WebGLRenderer, weak = false) {
+/** Builds the range in steps (steps.ts). `weak`: a computer without a graphics card of its own, which gets a coarser sky. */
+export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THREE.WebGLRenderer, weak = false) {
   const field = makeField(), M = ownMaterials(shared); radiating(M, field); faces(M, 0.035); let design = first;
   const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0a0e15, 0.021);
   const rand = rng(9), add = <T extends THREE.Object3D>(o: T, p?: [number, number, number], shadow = true) => { if (p) o.position.set(...p); if (shadow) o.traverse((q) => { q.castShadow = q.receiveShadow = true; }); scene.add(o); return o; };
@@ -45,12 +45,13 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   const rod = (r: number, l: number, m: THREE.Material) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 16), m);
 
   // Land, sky and wood
-  const { mirror, u: land, world: landLook, far, foot, quality: fineGround } = makeGround(scene), sky = makeSky(renderer, land.uTile, weak), wood = makeWood(land.uTile), place = makePlace(scene, M); add(sky.mesh, undefined, false); wood.tufts(place.grass, place.shrubs); scene.add(wood.group); far(FAR);
+  const { mirror, u: land, world: landLook, far, foot, quality: fineGround } = makeGround(scene); yield; const sky = makeSky(renderer, land.uTile, weak); yield; const wood = yield* woodSteps(land.uTile); yield; const place = makePlace(scene, M); yield; add(sky.mesh, undefined, false); wood.tufts(place.grass, place.shrubs); scene.add(wood.group); far(FAR);
   const trace = makeTrace(scene, land); for (const m of [M.cone, M.closure]) sooty(m, trace.smut); // what the firings leave behind
   { const seen = mirror.onBeforeRender, at = new THREE.Matrix4(), film = new THREE.Matrix4(); let kept = 0;
     mirror.onBeforeRender = (...a) => { // the wet ground does without the wood, which is dark at that hour. While nothing burns or flies and the camera stands still, one picture in six is enough
       const c = a[2]; if (stir < 1 && power + flashK < 0.01 && !veil.count() && ++kept < 6 && at.equals(c.matrixWorld) && film.equals(c.projectionMatrix) && pieces.every((p) => p.rest)) return; kept = 0; at.copy(c.matrixWorld); film.copy(c.projectionMatrix); wood.group.visible = false; seen.apply(mirror, a); wood.group.visible = true; }; }
 
+  yield;
   // The stand: a thrust block, a load cell, and a painted frame of beams (stand.ts)
   let open = false, hidden: string[] = [], motor: Motor = buildMotor(design, M, FULL, 128, true); motor.group.position.set(0, AXIS, 0); scene.add(motor.group);
   const exit = new THREE.Vector3(motor.exitX, AXIS, 0);
@@ -71,13 +72,15 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
     const key = JSON.stringify(who); if (key === owned) return; owned = key; owners.visible = !!who; motor.letter(design.name, design.paint); stir = 4; if (!who) return; const draw = () => { if (owned !== key) return; paintBoard(plaque, who); plaqueT.needsUpdate = true; stir = 4; }, wait = boardReady(who); if (wait) void wait.then(draw); else draw();
   };
   const under = new THREE.Group(); scene.add(under); // what the bed stands on, and the cables on the ground: as large as they are, while the stand is drawn in its own units and scaled
-  const standFor = (d: MotorDesign, at: number) => {
+  let stands: unknown[] = []; const standFor = (d: MotorDesign, at: number) => {
+    const as = [d, at, open, up]; if (as.every((v, i) => v === stands[i])) return; stands = as; // the same stand for the same motor: a visit to the range must not build it again
     for (const g of [stand, under]) { dropView(g); g.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); g.clear(); } const s = site.s, put = (g: THREE.Group, o: THREE.Mesh, p: [number, number, number]) => { o.position.set(...p); o.castShadow = o.receiveShadow = true; g.add(o); }; stand.scale.setScalar(s);
     const R = d.caseOd / 2000 / s, L = d.grainLength / 2000 / s, axis = AXIS / s, x0 = at / s, from = hx / s - 0.42, q = standSize(axis, from, x0, L, R), stem = Math.max(from + 0.7, x0 - 0.10 * L), over = q.end - stem, top = q.plinth * s, wide = (2 * q.half + (site.bench ? 0.5 : 0.34)) * s;
     if (site.bench) { const x1 = Math.max(hx + 0.75, q.end * s + 0.14); for (const [k, g] of Object.entries(benchParts(top, Math.min(hx - 0.66, hx - 1.05 * s - 0.03), x1, 0.3, hx - 0.39 * s, AXIS, s))) put(under, new THREE.Mesh(g, kitM[k]), [0, 0, 0]); foot(0, [0, 0, -1, -1]); if (top > 0.8) put(under, new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2625, 0.004), boardM), [hx - 0.3, 0.74, 0.262]); }
     else { put(under, slab((stem - from) * s, top, wide), [((from + stem) * s) / 2, top / 2, 0]); foot(0, [((from + stem) * s) / 2, 0, ((stem - from) * s) / 2, wide / 2]); if (over > 1) put(under, slab(0.5 * s, top, wide), [(q.end - 0.5) * s, top / 2, 0]); if (top > 0.45) put(under, new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2625, 0.004), boardM), [(stem - 0.28) * s, top * 0.56, wide / 2 + 0.003]); } // the bed reaches out past the plinth, and a long one gets a pier
     const c = around.cabinet; for (const [k, g] of Object.entries(standParts(axis, from, x0, L, R, open, [c[0] / s, c[1] / s, c[2] / s], s === 1))) { const o = new THREE.Mesh(g, kitM[k]); if (k === 'lead') leads = o; put(stand, o, [0, 0, 0]); } put(under, new THREE.Mesh(trunkLine(c), kitM.soft), [0, 0, 0]); stir = 4;
   };
+  yield;
   // Floodlights with visible beams
   const beamM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uK: { value: 1 } },
     vertexShader: 'varying float vL; varying vec3 vN, vV; void main(){ vL = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vV = normalize(-p.xyz); vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * p; }',
@@ -108,15 +111,16 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   };
   lamps[0].castShadow = true; lamps[0].shadow.mapSize.set(2048, 2048); lamps[0].shadow.bias = -0.0004; lamps[0].shadow.normalBias = 0.02; lamps[0].shadow.camera.near = 4; lamps[0].shadow.camera.far = 30; lamps[0].shadow.autoUpdate = false;
 
+  yield;
   // The exhaust and its light
   let K = 1, run = 44, flameL = 2.8, prop = propOf(first), air = () => airAt(hour); // K: size of the exhaust against that of the sample motor. run: length of the flame, exit radii
   const lightOf = (k: number) => (k < 0.4 ? 0.4 ** 1.2 * (k / 0.4) ** 2 : k ** 1.2); // a small flame is as far from its stand as it is long, and lights it no more than another
-  const plume = makePlume(design.exitD / 2000);
+  const plume = makePlume(design.exitD / 2000); yield;
   plume.mesh.position.copy(exit); scene.add(plume.mesh, plume.cut);
   const fire = makeFire(); scene.add(fire.light);
   const flash = new THREE.PointLight(0xffb070, 0, 0, 2); flash.position.set(0, AXIS + 0.2, 0.3); scene.add(flash);
   const ember = makeEmber(field, flash); // hot parts in the picture, and the light of the hot nozzle after the burn
-  const veil = makeVeil(), smoke = makeSmoke(1800, { ...veil.deep, ...veil.inside }), sparks = makeSparks(1200), grit = makeGrit(110), trails = makeTrails(24, smoke.u); scene.add(veil.mesh, veil.shade, smoke.mesh, sparks.mesh, grit.mesh, trails.mesh); // veil: the smoke of the burn; smoke: puffs that are small or on fire
+  const veil = makeVeil(); yield; const smoke = makeSmoke(1800, { ...veil.deep, ...veil.inside }), sparks = makeSparks(1200), grit = makeGrit(110), trails = makeTrails(24, smoke.u); scene.add(veil.mesh, veil.shade, smoke.mesh, sparks.mesh, grit.mesh, trails.mesh); // veil: the smoke of the burn; smoke: puffs that are small or on fire
   const blaze = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uK: { value: 0 }, uSize: { value: 1 } }, vertexShader: 'uniform float uSize; varying vec2 v; void main(){ v = position.xy; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += v * uSize; gl_Position = projectionMatrix * c; }', fragmentShader: 'uniform float uK; varying vec2 v; void main(){ float r = dot(v, v), a = max(0.0, 1.0 - r); gl_FragColor = vec4(vec3(1.0, 0.86, 0.62) * uK * a * a * exp(-r * 6.0), 1.0); }' })); blaze.visible = false; blaze.renderOrder = 7; scene.add(blaze); // the white flash of a burst, as the lens sees it: over everything
   smoke.u.uFrom.value.copy(exit);
   smoke.u.uFlashAt.value.copy(flash.position); for (const k of ['uL1', 'uC1', 'uC2', 'uSky', 'uFrom', 'uGlow', 'uFlash', 'uFlashAt', 'uAir'] as const) (veil.u as Record<string, unknown>)[k] = smoke.u[k]; // both kinds of smoke stand in the same light
@@ -176,7 +180,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
     person.position.set(motor.group.position.x + motor.exitX + 0.5 + d.caseOd / 10000, 0, -0.45 - d.caseOd / 2000);
     exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(8, Math.max(0.12, d.exitD / 121.4)); scorch.scale.setScalar(site.s); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; { const c = crowdOf(d), o = c.n > 1 ? oneOf(d) : null, k = d.caseOd / 200, leg = o ? o.path.slice(o.lip).map(([x, r]): Pt => [x * k, r * k]) : []; lips = o ? leg[0][0] - 0.1 : Infinity; plume.size(d.exitD / 2000 / K, roomOf(0), c, fromExit(leg)); } lanes(0); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; plume.u.uClean.value = Math.max(0, 1 - prop.ash / 0.12); plume.u.uHot.value = 2500 + 0.45 * (prop.tFlame - 3100); run = 51 * prop.glow ** 0.3; const clean = plume.u.uClean.value; plume.u.uThin.value = 6 + 9 * clean; plume.u.uTint.value.set(...((prop as { flame?: readonly [number, number, number] }).flame ?? [1, 1 - 0.03 * clean, 1 - 0.16 * clean])); /* a propellant may name the colour of its flame; without one, bare gas burns a little yellower than bright oxide */ flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x); smoke.u.uFrom.value.copy(exit); land.uJet.value.set(exit.x, motor.group.position.x, 0, K);
   };
-  dress(M, first); setDesign(first);
+  yield; dress(M, first); setDesign(first); yield;
   // time of day: sky, sun, haze, floodlights and the light on the smoke
   // sun: its strength, colour c and place p (at night the moon). cl, cs, cc: light and shade of the clouds, and how clear the sky is. wc, ws: sun and sky on the leaves
   const HOURS = [
@@ -208,11 +212,13 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   return {
     /** The figure of a person: it goes before a motor is fired. */
     setFigure(v: boolean) { if (v !== person.visible) { person.visible = v; stir = 4; } }, get person() { return person.visible ? person.position : null; },
+    /** After the graphics card has lost everything: the next setWorld works out the sky and what it lights again. */
+    forget() { sky.forget(); veil.forget(); },
     scene, field, setDesign, setWorld, /** The boards of the range: whose it is. Null takes them down. */ sign, /** Something looks different now, such as letters whose font has come late. */ touch() { stir = 4; }, setExhaust, /** A case that burns through at time t, at a place on the motor, m. */ leak(v: { t: number; at: THREE.Vector3 } | null) { leakAt = v; }, /** After the burn: the moment of the firing that the section goes on showing, or null. */ hold(v: Frame | null) { held = v; }, cut: plume.section, cutU: plume.cutU, gasU: plume.gasU, see: plume.see, profile: plume.profile, setOpen, bore: (up: boolean) => motor.bore(open ? (up ? 1 : 0) : up ? 0 : 0.5), get size() { return K; }, get exposure() { return SEEN[hour].expo; }, get adapt() { return SEEN[hour].adapt; }, get lens() { const l = SEEN[hour]; return { vignette: l.vignette, bloom: { ...l.bloom, threshold: l.bloom.threshold * air() } }; }, /** Length of the flame, m. */ get reach() { return flameL; }, exit, smoke: { ...smoke, bake(r: THREE.WebGLRenderer, px: number) { smoke.bake(r, px); veil.warm(r); } }, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
     sun, lamp: lamps[0], // shade.ts makes the shadows of these two on high and ultra
     quality(q: { mirror: boolean; mirrorSize: number; steps: number; density: number; fireShadow: boolean; shadow: boolean }) {
       const level = q.density >= 1.3 ? 3 : q.fireShadow ? 2 : q.mirror ? 1 : 0; wood.quality(level); fineGround(level); sky.size([2048, 3072, 4096, 6144][level]); sky.u.uFine.value = level ? 1 : 0; const map = level > 2 ? 4096 : 2048; if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null; } stir = 4;
-      mirrors = q.mirror; mirror.visible = mirrors && land.uDamp.value > 0.2; mirror.getRenderTarget().setSize(...((n: number): [number, number] => [n, Math.round((n * 9) / 16)])(level === 1 ? 448 : q.mirrorSize)); plume.u.uSteps.value = Math.round(q.steps * 0.85); /* the steps are closer together where the flame is, so fewer do */ density = q.density; veil.quality(q.steps > 60 ? 3 : q.steps > 36 ? 2 : q.steps > 20 ? 1 : 0); fire.light.castShadow = q.fireShadow; beaming(); lamps[0].castShadow = q.shadow;
+      mirrors = q.mirror; mirror.visible = mirrors && land.uDamp.value > 0.2; mirror.getRenderTarget().setSize(...((n: number): [number, number] => [n, Math.round((n * 9) / 16)])(level === 1 ? 448 : q.mirrorSize)); plume.quality(Math.round(q.steps * 0.85)); /* the steps are closer together where the flame is, so fewer do */ density = q.density; veil.quality(q.steps > 60 ? 3 : q.steps > 36 ? 2 : q.steps > 20 ? 1 : 0); fire.light.castShadow = q.fireShadow; beaming(); lamps[0].castShadow = q.shadow;
     },
     /**
      * Advance by dt (s of motor time) to the time t after ignition, following a computed firing. Returns true at the instant of a burst. `real`: the time that has passed for the player, s. When a long burn is run through, dt is
@@ -234,13 +240,13 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
       const see = SEEN[hour], weak = t < 0.4 ? 0 : now && t < f!.burnTime ? Math.min(1, Math.max(0, (1.6 - now.p) / 1.2)) : 1;
       U.uCool.value = weak * 0.8; U.uRag.value = 1 + 1.1 * weak; U.uGrow.value = Math.max(0.1, power) ** 0.4 * (calm ? 1 : 1 + 0.03 * Math.sin(at * 53) + 0.22 * weak * Math.sin(at * 47) * Math.sin(at * 29.3)); const bright = flameLight(hour, U.uClean.value, calm); U.uGain.value = bright.gain; U.uKeep.value = bright.keep; U.uWarm.value = see.warm; U.uAir.value = air(); smoke.u.uAir.value = air() * see.lit; flameL = (U.uReach.value * U.uGrow.value * design.exitD) / 2000; veil.u.uReach.value = Math.max(0.4, flameL); veil.shadeU.uK.value = see.shade; sparks.u.uGain.value = see.spark * air();
       // after a boost a low thrust that holds its level is a whole flame, only a smaller one. One that falls away gets thin
-      const part = (x: number) => Math.min(1, Math.max(0, x)); high = Math.max(high, power); steady += (power - steady) * (1 - Math.exp(-dt / 0.5)); const holds = now && on && now.p > 1.5 && steady > 0 ? part((power / steady - 0.85) / 0.12) * part((0.75 - power / high) / 0.15) : 0; plume.set(power, at + 20, !f || (!!held && t >= f.burnTime), Math.max(power, 0.5 * holds)); fire.light.intensity = 105 * lightOf(K) * prop.glow * power * flick * see.light;
+      const part = (x: number) => Math.min(1, Math.max(0, x)); high = Math.max(high, power); steady += (power - steady) * (1 - Math.exp(-dt / 0.5)); const holds = now && on && now.p > 1.5 && steady > 0 ? part((power / steady - 0.85) / 0.12) * part((0.75 - power / high) / 0.15) : 0; plume.set(power, at + 20, !f || (!!held && t >= f.burnTime), Math.max(power, 0.5 * holds)); land.uShake.value = Math.min(1, power * Math.max(0, K - 0.8) / 3.2); fire.light.intensity = 105 * lightOf(K) * prop.glow * power * flick * see.light;
       flashK *= Math.exp(-dt * 16); flash.intensity = (calm ? 160 : 420) * flashK; smoke.u.uFlash.value = (calm ? 3 : 6) * flashK;
       ember.step(own, hour, power, see.gain * air(), see.expo, flashK < 0.001 && !burstDone, exit, K, flameL);
       blaze.visible = flashK > 0.01; (blaze.material as THREE.ShaderMaterial).uniforms.uK.value = (calm ? 7 : 34) * flashK * air(); (blaze.material as THREE.ShaderMaterial).uniforms.uSize.value = sizeOf(design) * (3.6 - 0.8 * flashK); smoke.u.uGlow.value = power * flick * see.smoke; { const a = veil.air; a.uFlameI.value = fire.light.intensity; a.uFlameC.value.copy(fire.light.color); a.uBody.value.set(exit.x + 0.06 * flameL, Math.max(0.05, 0.86 * flameL), exit.y, exit.z); } beamM.uniforms.uK.value = beams * (1 + 0.6 * Math.min(1, veil.count() / 300));
       if (power > 0.03) {
         // where the flame ends, what is left of it is smoke. It is thin while it is fast, and gathers further down the range
-        emitV += thick > 0.02 ? own * 56 : 0; while (emitV > 1) { emitV--; const x = Math.max(0.5, flameL / K) * (0.64 + 1.6 * (seat = (seat + 0.618034) % 1)), w = 0.06 + 0.055 * x; veil.add({ x: exit.x + x * K, y: AXIS + g(w * K), z: g(w * K), vx: 34 / (1 + 0.26 * x) + g(5), vy: g(1.8) - 0.5, vz: g(2.2), r: (0.12 + 0.085 * x + 0.12 * rand()) * K, grow: (0.7 + 0.8 * rand()) * Math.sqrt(K), m: (0.42 * thick ** 0.65 * K * Math.min(1, power * 1.6, 0.05 + t / 0.35)) * (0.5 + rand()), life: 7 + rand() * 9, soot: 0 }); }
+        emitV += thick > 0.02 ? own * 56 : 0; while (emitV > 1) { emitV--; const x = Math.max(0.5, flameL / K) * (0.66 + 0.9 * (seat = (seat + 0.618034) % 1) ** 1.5), w = 0.06 + 0.055 * x; veil.add({ x: exit.x + x * K, y: AXIS + g(w * K), z: g(w * K), vx: 34 / (1 + 0.26 * x) + g(5), vy: g(1.8) - 0.5, vz: g(2.2), r: (0.12 + 0.085 * x + 0.12 * rand()) * K, grow: (0.7 + 0.8 * rand()) * Math.sqrt(K), m: (0.42 * thick ** 0.65 * K * Math.min(1, power * 1.6, 0.05 + t / 0.35)) * (0.5 + rand()), life: 7 + rand() * 9, soot: 0 }); }
         if (!lit) { lit = true; veil.stand(exit, K, wind); // the puff of the igniter, and what the first blow of the jet lifts from the ground
           for (let i = 0; i < 26; i++) { const a = rand() * 6.283, v = rand() * 3; veil.add({ x: exit.x + (0.2 + rand() * 0.8) * K, y: AXIS, z: 0, vx: 3 + 26 * rand() ** 1.5, vy: Math.cos(a) * v, vz: Math.sin(a) * v, r: (0.14 + rand() * 0.14) * K, grow: 1.1 + rand(), m: (0.06 + 0.16 * rand()) * K, life: 2 + rand() * 3, soot: 0.12 * rand() }); }
           for (let i = 0; i < 100 * Math.min(1, density); i++) { const s = 0.003 + 0.010 * rand() ** 2; grit.add(exit.x + (0.8 + 4.6 * rand()) * K, 0.006, g(0.55) * K, 1.5 + rand() * 9, 0.5 + 4.2 * rand() ** 2, g(2.4), s); } }

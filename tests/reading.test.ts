@@ -73,7 +73,10 @@ test('citations are found in the text of the pages that cite them', () => {
 });
 
 test('the numbers that the page states', () => {
-  assert.equal(SOURCES.length, 120, 'the page says 120 sources');
+  const page = readFileSync(join(DOCS, 'fundamentals/reading.mdx'), 'utf8').replace(/\s+/g, ' ');
+  assert.equal(SOURCES.length, 120);
+  assert.equal(+page.match(/searches the list: (\d+) sources in ten subjects/)![1], SOURCES.length, 'the page gives the number of sources');
+  assert.equal(+page.match(/This list has (\d+) in ten subjects/)![1], SOURCES.length);
   assert.equal(CATS.length, 10, 'in ten subjects');
   assert.equal(SOURCES.filter((s) => s.start && s.free).length, 2, 'two of the start set are free');
   const casePath = PATHS.find((p) => p.key === 'case')!;

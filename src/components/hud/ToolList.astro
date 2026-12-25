@@ -1,0 +1,75 @@
+---
+// The page "Calculators": every calculator, table and viewer (src/data/tools.ts), phase by phase, with a filter. A link opens
+// the page at the tool, with ADVANCED on if the tool needs it.
+import Ico from './Ico.astro';
+import { TOOLS, linkOf } from '../../data/tools';
+import { PHASES, route, word } from '../../data/zones.mjs';
+
+const base = import.meta.env.BASE_URL, zone = new Map(route().map((z) => [z.slug, z]));
+const plain = TOOLS.filter((t) => !t.kind).length, total = `${plain} calculators, ${TOOLS.length - plain} tables and viewers`; // the home page names the first number too
+const groups = PHASES.map((p) => ({ p, list: TOOLS.filter((t) => zone.get(t.page)!.phase === p.k) })).filter((g) => g.list.length);
+---
+
+<div class="tl not-content" data-tool-list data-pagefind-ignore>
+  <div class="tl-top">
+    <Ico name="search" />
+    <input type="search" aria-label="Filter the list of calculators" placeholder="Filter: torque, buckling, o-ring …" autocomplete="off" spellcheck="false" />
+    <p role="status" data-count data-total={total}>{total}</p>
+  </div>
+  {groups.map(({ p, list }) => (
+    <section style={`--pc: var(--ph-${p.k})`} aria-labelledby={`tl-${p.k}`}>
+      <h2 id={`tl-${p.k}`}><Ico name={p.ico} />{word(p.n)}<span>{p.sub}</span></h2>
+      <ul>
+        {list.map((t) => (
+          <li data-words={t.words}>
+            <a href={linkOf(t, base)}><b>{t.title}</b><span class="d">{t.does}</span></a>
+            <span class="p">{t.kind === 'table' && 'Table on '}{t.kind === 'view' && 'Viewer on '}<a href={`${base.replace(/\/?$/, '/')}${t.page}/`}>{zone.get(t.page)!.label}</a></span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+  <p class="tl-none" hidden>No calculator has all these words. <button type="button" data-open-search>Search the whole site</button></p>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-tool-list]').forEach((root) => {
+    const input = root.querySelector('input')!, count = root.querySelector<HTMLElement>('[data-count]')!, none = root.querySelector<HTMLElement>('.tl-none')!, all = [...root.querySelectorAll('li')];
+    const text = new Map(all.map((li) => [li, ` ${`${li.textContent} ${li.dataset.words ?? ''}`.toLowerCase().replace(/[^\p{L}\p{N}./&*-]+/gu, ' ')} `]));
+    const run = () => {
+      // each word starts a word of the entry; "bolts" also finds bolt
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
+      for (const li of all) { const t = text.get(li)!, on = words.every((w) => t.includes(` ${w}`) || (w.length > 3 && w.endsWith('s') && t.includes(` ${w.slice(0, -1)}`))); li.hidden = !on; n += +on; }
+      root.querySelectorAll<HTMLElement>('section').forEach((s) => { s.hidden = !s.querySelector('li:not([hidden])'); });
+      count.textContent = words.length ? `${n} of ${all.length}` : count.dataset.total!; none.hidden = n > 0;
+      none.querySelector<HTMLElement>('button')!.dataset.q = input.value;
+    };
+    input.addEventListener('input', () => { run(); try { history.replaceState(null, '', input.value ? `?q=${encodeURIComponent(input.value)}` : location.pathname); } catch { /* the list works without it */ } });
+    const q = new URLSearchParams(location.search).get('q'); if (q) { input.value = q; run(); }
+  });
+</script>
+
+<style>
+  .tl { margin-top: 1.75rem; }
+  .tl-top { position: sticky; top: calc(var(--sl-nav-height) + 0.75rem); z-index: 2; display: flex; align-items: center; gap: 0.75rem; padding: 0 1rem; background: var(--hud-solid); border: 1px solid var(--hud-edge-strong); border-radius: var(--r2); }
+  .tl-top:focus-within { border-color: var(--rd-blue); }
+  .tl-top :global(.ico) { flex: none; width: 1.15rem; height: 1.15rem; color: var(--sl-color-gray-3); }
+  .tl-top input { flex: 1; min-width: 0; height: 3rem; padding: 0; font: 400 1rem/1.2 var(--sl-font); color: var(--sl-color-white); background: none; border: 0; outline: 0; appearance: none; }
+  .tl-top input::placeholder { color: var(--sl-color-gray-3); opacity: 1; }
+  .tl-top p { margin: 0; font-size: 0.85rem; white-space: nowrap; color: var(--sl-color-gray-3); }
+  h2 { display: flex; align-items: center; gap: 0.6rem; margin: 2.25rem 0 0.25rem; font-size: 1.2rem; font-weight: 600; color: var(--sl-color-white); }
+  h2 :global(.ico) { width: 1.3rem; height: 1.3rem; color: var(--pc); }
+  h2 span { font-size: 0.9rem; font-weight: 400; color: var(--sl-color-gray-3); }
+  ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hud-edge-strong); }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) 12.5rem; gap: 0 1.5rem; align-items: baseline; border-bottom: 1px solid var(--hud-edge); }
+  li[hidden] { display: none; }
+  li > a { display: grid; gap: 0.15rem; padding: 0.7rem 0; text-decoration: none; }
+  li b { font-weight: 600; color: var(--sl-color-white); }
+  li .d { max-width: 44rem; font-size: 0.92rem; line-height: 1.5; color: var(--sl-color-gray-2); }
+  li > a:hover b { text-decoration: underline; text-decoration-color: var(--sl-color-accent); text-underline-offset: 0.25em; }
+  .p { font-size: 0.86rem; color: var(--sl-color-gray-3); }
+  .p a { color: inherit; }
+  .tl-none { margin: 2rem 0; color: var(--sl-color-gray-2); }
+  .tl-none button { padding: 0; font: inherit; color: var(--sl-color-text-accent); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+  @media (max-width: 50rem) { li { grid-template-columns: minmax(0, 1fr); padding-bottom: 0.7rem; } li > a { padding-bottom: 0.15rem; } .tl-top { top: calc(var(--sl-nav-height) + 0.4rem); } }
+</style>

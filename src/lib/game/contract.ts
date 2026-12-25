@@ -14,12 +14,14 @@ import { inWords } from './freewords.ts';
 import { hotWall, strengthLeft } from './hotwall.ts';
 import { massOf, type Mass } from './mass.ts';
 import { MOUNTS, isLooseIn, isPotted, type Mount } from './mount.ts';
-import { basisOf, fireUnit, setMake, stream, type Basis, type Make, type Result, type Unit } from './make.ts';
+import type { Floor } from './floor.ts';
+import { basisOf, fireUnit, madeIn, setMake, stream, type Basis, type Make, type Result, type Unit } from './make.ts';
 import type { BriefKey, CustomerKey } from './orders.ts';
 import { cleanName } from './naming.ts';
 import { exitMax, setOf, special, throatMax } from './nozzlepath.ts';
 import { overall } from './outline.ts';
 import { pinRoom } from './pins.ts';
+import { mainWeb, webTimes } from './record.ts';
 import { manufacture, plan, type Batch, type Plan } from './plan.ts';
 import { COUNTS, scaled, scaledPort } from './size.ts';
 import { DIAMETERS, LARGER, finely, fineRange, gridOf, isFine, large, pinSpan, pinsMost, threadsFor } from './span.ts';
@@ -295,7 +297,7 @@ export function toContract(d: MotorDesign, o: Order = CONTRACT): { design: Motor
   if (d.caseOd !== D) {
     const want = d.grainLength * (d.caseOd / D) ** 2; c = setField(d, 'caseOd', D, true, true); c = setField(c, 'grainLength', want, true, true);
     const held = Math.abs(c.grainLength / want - 1) < 0.05 ? 'for about the same propellant' : c.grainLength < want ? 'the longest that is allowed, and holds less propellant' : 'the shortest that is allowed, and holds more propellant';
-    kept.push(`Diameter: ${D} mm, not ${d.caseOd} mm, because the customer needs that. The motor was scaled, and its charge is now ${c.grainLength} mm long instead of ${d.grainLength} mm, ${held}.`);
+    kept.push(`Diameter: ${D} mm, not ${d.caseOd} mm, because the customer needs that. The motor was scaled, and its charge ${c.grainLength === d.grainLength ? `stays ${c.grainLength} mm long` : `is now ${c.grainLength} mm long instead of ${d.grainLength} mm`}, ${held}.`);
   }
   if (d.burn || d.mix) { c = { ...c }; delete c.burn; delete c.mix; delete c.mixName; kept.push(`Propellant: ${propOf(c).name} with its stock values. A contract allows only the listed ones, so ${d.mixName ? `“${d.mixName}” stays` : 'your changed values stay'} in the sandbox.`); }
   return { design: c.make ? setMake(c, {}) : c, kept };
@@ -389,9 +391,10 @@ const burns = new Map<string, BurnBack>();
 /**
  * The burn-back of a design. `n` is only the fineness of its picture: the curve is exact. `nodes`: the steps of a charge whose shape changes along the way, 32 while a size is dragged. The last few are
  * kept, by the charge as cast (chargeOf): a new nozzle, material, name or paint leaves it as it was. The result is shared, so do not write into it.
+ * A charge whose shape changes has no picture: with n under 100, as the orders ask, burnBackFor gives it the quick march of 32 steps, whose peak is up to 1.7% low. It is kept under a name of its own. Under that of the full march, whoever asks next for the same charge would be given the quick one.
  */
 export const burnBackOf = (d: MotorDesign, n = 240, nodes = 96): BurnBack => {
-  const plain = isPlain(d), c = chargeOf(d), key = `${plain ? n : `z${nodes}`} ${JSON.stringify(c)}`, b = burns.get(key) ?? (plain || nodes >= 96 ? burnBackFor(d, 160, n) : burnBack3(c, 12, nodes)); burns.delete(key); burns.set(key, b); if (burns.size > 8) burns.delete(burns.keys().next().value!); return b;
+  const plain = isPlain(d), c = chargeOf(d), key = `${plain ? n : `z${n < 100 ? 32 : nodes}`} ${JSON.stringify(c)}`, b = burns.get(key) ?? (plain || nodes >= 96 ? burnBackFor(d, 160, n) : burnBack3(c, 12, nodes)); burns.delete(key); burns.set(key, b); if (burns.size > 8) burns.delete(burns.keys().next().value!); return b;
 };
 
 /** Mass of the case tube, its insulation and the charge, kg, for the lessons. The domes, closures and nozzle are left out: massOf has them all. */
@@ -445,6 +448,7 @@ export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d), o: Order = 
   const f = (v: number, k = 1) => v.toFixed(k), P = propOf(d), eps = (d.exitD / d.throatD) ** 2, At = (Math.PI * d.throatD ** 2) / 4;
   const low = Math.min(hot.impulse, cold.impulse), held = hot.burst ? fire(d, { tempC: o.tHot, holds: true }, bb) : hot, most = maxExpected(d, held), factor = hot.burstPressure / most.p, still = nominal.burst ? fire(d, { tempC: T_REF, holds: true }, bb) : nominal, fast = startOf(d, still, bb), ri = caseRi(d), ro = d.caseOd / 2;
   const jet = weakJet(d, cold, bb), J = portToThroat(d, bb), holds = strengths(d), weak = hot.weakest, tMax = caseLimit(d, o);
+  const web = mainWeb(bb), gone = webTimes(still, web).first; // the same web and time as in the results: the action time is longer, with the tail in it
   const bond = hotWall(d, held, 0, tMax), wound = metalOf(d).look === 'wound', end = bond.burnEnd, spot = bond[bond.hot], loaded = Math.max(bond.tube.most, bond.ends.most), later = spot.when - end; // as if it held, when it bursts
   const found: Record<string, () => [is: number, decimals: number, unit: string, working: string[]]> = {
     impulse: () => [low / 1e3, 1, ' kN·s', ['Impulse is the area under the thrust curve: I = ∫ F dt, with F = C_F · p · A_t. The wear of the throat is included.', `At ${COLD}: ${f(cold.impulse / 1e3)} kN·s. At ${HOT}: ${f(hot.impulse / 1e3)} kN·s. The lower one counts.`, `The charge holds ${f(nominal.propMass)} kg.`]],
@@ -461,8 +465,8 @@ export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d), o: Order = 
     burnMin: () => [still.action, 2, ' s', time], burnMax: () => [still.action, 2, ' s', time],
     wear: () => { const end = still.frames[still.frames.length - 1].throat, worn = wearRate(d, still.frames[0].p, each(d, d.throatD)); return [100 * ((end / d.throatD) ** 2 - 1), 1, '%', [`${nozzlesOf(d) > 1 ? 'Each throat' : 'The throat'} opens from ${f(each(d, d.throatD), 2)} to ${f(each(d, end), 2)} mm in a firing at +20 °C, and its area grows with the square of that.`, `The rate of wear is an illustrative value of the nozzle page for graphite. It goes with the pressure to the power 0.8, and a small throat wears faster (D^−0.2). It also goes with the insert, here × ${f(worn.insert, 2)}, and with the gas of the propellant, here × ${f(worn.gas, 2)} (a game value).`]]; },
     skin: () => { const at = bond.tube.skin > bond.ends.skin ? 'behind the charge' : 'at the ends'; return [Math.max(bond.tube.skin, bond.ends.skin), 0, ' °C', [`Behind the charge the outside reaches ${f(bond.tube.skin, 0)} °C, at the ends ${f(bond.ends.skin, 0)} °C. The hotter one counts: ${at}.`, 'The same heat flow as for the case behind the insulation, read at the outside of the wall. The air outside is still, at 20 °C, and the case radiates.', ...(wound ? ['Heat crosses a wound wall slowly, so the outside stays cooler than the inside.'] : ['Metal carries heat well, so the outside is nearly as hot as the inside.']), 'Left out: heat along the wall, wind and sun.']]; },
-    thrust: () => { const top = Math.max(...held.frames.map((q) => q.F)) / 1e3; return [top, 1, ' kN', [`F = C_F · p · A_t, at its highest in the firing at ${HOT}.`, `The mean over that burn is ${f(held.impulse / held.action / 1e3)} kN, for about ${f(held.action)} s.`]]; },
-  }, time = [`The time while the pressure is above a tenth of its peak, at +20 °C: ${f(still.action, 2)} s.`, `The web is ${f(bb.web)} mm, so the surface moves back at ${f(bb.web / still.action)} mm/s on average. The last slivers burn on a little longer.`];
+    thrust: () => { const top = Math.max(...held.frames.map((q) => q.F)) / 1e3; return [top, 1, ' kN', [`F = C_F · p · A_t, at its highest in the firing at ${HOT}.`, `The mean over that burn is about ${f(held.impulse / held.action / 1e3)} kN, for ${f(held.action)} s.`]]; },
+  }, time = [`The time while the pressure is above a tenth of its peak, at +20 °C: ${f(still.action, 2)} s.`, `The web is ${f(web)} mm and has burned after ${f(gone, 2)} s, so the surface moves back at ${f(web / gone)} mm/s on average.${still.action > gone + 0.005 ? ' What is left then burns on, and that counts here until the pressure is down to a tenth of its peak.' : ''}`];
   if (isFree(d.port)) inWords(d, found);
   const two = twoLevels(still), checks = linesOf(o, d).map((q): Check => { const [is, k, unit, working] = found[q.key](); return { ...q, is, value: q.key === 'port' && is === Infinity ? 'no port' : shown(is, q, k, unit), pass: q.better === 'more' ? is >= q.need : is <= q.need, working }; }); // a value that is no number fails
   return { checks, pass: checks.every((c) => c.pass), nominal, hot, cold, mass: massOf(d, nominal.propMass) };
@@ -499,15 +503,15 @@ export function startOf(d: MotorDesign, f: Firing, bb: BurnBack, c: FiringCondit
 export const SCATTER: Built = { rate: 0.01, area: 0.003, throat: 0.003, wall: 0.015, strength: 0.02 };
 
 /** What a design comes to as a bid for an order: its mass, and the plan of the batch with cost, days and the share of motors lost (burst, burned through, short of impulse or not delivered). It does not say whether the lines are met. */
-export function bidOf(d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), basis: Basis = basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), n?: number): Bid & { plan: Plan; basis: Basis } {
-  const m = massOf(d, basis.charge), p = plan(d, basis, m.parts, o.qty, { impulse: o.impulse, ...(n ? { n } : {}) }); return { design: d, mass: m.total, cost: p.cost, days: p.days, lost: p.risk.lost + p.risk.short + p.risk.undelivered, plan: p, basis };
+export function bidOf(d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), sound: Basis = basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), n?: number, floor?: Floor): Bid & { plan: Plan; basis: Basis } {
+  const basis = madeIn(sound, floor), m = massOf(d, basis.charge), p = plan(d, basis, m.parts, o.qty, { impulse: o.impulse, ...(n ? { n } : {}) }); return { design: d, mass: m.total, cost: p.cost, days: p.days, lost: p.risk.lost + p.risk.short + p.risk.undelivered, plan: p, basis };
 }
 /** A batch from the shop: how each motor was made, with what is hidden in it. `basis` is the sound motor, for explain() of make.ts. */
 export interface Lot { design: MotorDesign; order: Order; seed: number; basis: Basis; made: Batch }
 /** One motor of a batch on the stand. `short`: it held, but gave too little impulse. `undelivered`: no case that was made for it passed. */
 export interface Shot { i: number; unit: Unit; tempC: number; result: Result | null; end: 'good' | 'short' | 'burst' | 'burned' | 'undelivered'; ok: boolean }
 /** Make the batch of an order. The seed belongs to the order, so everyone has the same luck: a flaw waits in the same motor until an inspection looks for it. */
-export const deliver = (d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), seed = o.seed): Lot => { const basis = basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)); return { design: d, order: o, seed, basis, made: manufacture(d, basis, massOf(d, basis.charge).parts, seed, o.qty) }; };
+export const deliver = (d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), seed = o.seed, floor?: Floor): Lot => { const basis = madeIn(basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), floor); return { design: d, order: o, seed, basis, made: manufacture(d, basis, massOf(d, basis.charge).parts, seed, o.qty) }; };
 /**
  * The temperature of motor `i` on the stand, in whole °C. The first one is the acceptance firing: from the cold or the hot third of the range, and never within 20 K
  * of the 20 °C that every prediction is made for. The others are spread evenly over the range.
@@ -524,7 +528,7 @@ export function fireOne(lot: Lot, i: number): Shot {
   const result = fireUnit(lot.design, unit, tempC, lot.basis), end = result.lost || (result.firing.impulse < lot.order.impulse ? 'short' : 'good'); return { i, unit, tempC, result, end, ok: end === 'good' };
 }
 /** Make the batch and fire all of it, about 5 ms for each motor. A page that has to stay alive calls deliver() and fires one at a time. */
-export const batch = (d: MotorDesign, seed?: number, bb?: BurnBack, o: Order = CONTRACT): Shot[] => { const lot = deliver(d, o, bb, seed); return lot.made.units.map((_, i) => fireOne(lot, i)); };
+export const batch = (d: MotorDesign, seed?: number, bb?: BurnBack, o: Order = CONTRACT, floor?: Floor): Shot[] => { const lot = deliver(d, o, bb, seed, floor); return lot.made.units.map((_, i) => fireOne(lot, i)); };
 
 export interface Call { peak: number; time: number; impulse: number } // MPa, s, kN·s
 export const CALL_SPAN = 0.08; // the error at which a prediction is worth nothing

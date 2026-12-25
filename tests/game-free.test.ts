@@ -26,6 +26,7 @@ import { billOf, coreOf } from '../src/lib/game/cost.ts';
 import { ROWS } from '../src/lib/game/company.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import { entriesOf } from '../src/game/find.ts';
+import { PRINT, printSet } from '../src/game/print.ts';
 
 const M = makeMaterials(), random = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, TAU = 2 * Math.PI;
 const near = (a: number, b: number, share: number, say: string) => assert.ok(Math.abs(a - b) <= share * Math.max(Math.abs(b), 1e-12), `${say}: ${a} against ${b}`);
@@ -44,6 +45,8 @@ function weigh(geos: { g: THREE.BufferGeometry; at: THREE.Vector3 }[]) {
   } return { open: [...e.values()].filter((n) => n !== 0).length, vol };
 }
 const share = (arc: Arc) => (arc.to - arc.from) / TAU;
+/** The volume of a mesh of the display model, mm³. */
+const weighed = ({ v, t }: { v: number[]; t: number[] }) => { let vol = 0; for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [0, 1, 2].map((j) => new THREE.Vector3(v[3 * t[i + j]], v[3 * t[i + j] + 1], v[3 * t[i + j] + 2])); vol += a.dot(b.cross(c)) / 6; } return vol; };
 
 test('every body is a closed skin during the whole burn, and the drawn charge holds what the calculation says', () => {
   for (const [name, d] of SHAPES) { const k = sizeOf(d), e = at200(d), R = grainOd(e) / 2, web = freeAt(d.port, 0).web, ends = d.ends ?? 0; for (const arc of [FULL, HALF, sectionOf(d)]) {
@@ -144,4 +147,17 @@ test('the list of changes moves the sizes of these charges, says what gave way, 
 
 test('"Random" draws rods that leave the gas room', () => {
   const r = random(9); let rods = 0; for (let i = 0; i < 700; i++) { const d = randomMotor(r); if (d.port.kind !== 'rod') continue; rods++; const { boreD, rodD } = d.port, thin = rangeOf(LATER.find((f) => f.key === 'rodD')!, d)[0]; assert.ok(rodD <= thin + 1 || (boreD ** 2 - rodD ** 2) / d.throatD ** 2 > 1.9, `${i}: bore ${boreD}, rod ${rodD}, throat ${d.throatD}`); } assert.ok(rods > 25, String(rods));
+});
+
+test('the display model holds every piece of these charges and both holders, in the right number and size', () => {
+  for (const [name, d] of [['seven', sticks(7, 59, 20)], ['three', sticks(3, 80, 30)], ['one', sticks(1, 160, 60)], ['rod', rod(120, 68)]] as [string, MotorDesign][]) {
+    const s = printSet(d, { ...PRINT, cut: false }), names = s.parts.map((p) => p.name), count = (key: string) => s.parts.filter((p) => p.key === key).reduce((n, p) => n + (p.n ?? 1), 0); assert.deepEqual(names.filter((n) => /grid|Ring in/.test(n)), ['Ring in front', 'Support grid'], name); assert.ok(names.indexOf('Ring in front') < names.findIndex((n) => /tick|Charge/.test(n)) && names.indexOf('Support grid') < names.indexOf('Aft closure'), 'in the order in which they go in');
+    if (d.port.kind === 'sticks') assert.equal(count('stick'), d.port.sticks, name); else assert.deepEqual([count('tube'), count('rod')], [1, 1]);
+    const V = s.parts.filter((p) => ['stick', 'tube', 'rod'].includes(p.key)).reduce((v, p) => v + p.meshes.reduce((w, m) => w + weighed(m), 0), 0) / s.scale ** 3; const real = burnBackOf(d, 40, 32).propVolume; assert.ok(V < real && V > 0.93 * real, `${name}: ${V} of ${real}`); assert.ok(s.scale <= 0.5); // every piece has a tenth of a millimetre of play on each side, at the size of the model
+  }
+  assert.ok(!printSet(SANDBOX, PRINT).parts.some((p) => ['grid', 'stick', 'tube', 'rod'].includes(p.key)));
+});
+
+test('one stick that nearly fills the bore: the grid leaves nothing of the port, and never less than nothing', () => {
+  const d = { caseOd: 280, wall: 4.2, uts: 655, jointEff: 0.9, caseRho: 7850, insulation: 5.7, grainLength: 995, port: { kind: 'sticks', sticks: 1, stickD: 254, stickBore: 9 }, throatD: 75.6, exitD: 211.7, coneDeg: 15, dome: 0.8, joint: 'flange', bolts: { n: 35, size: 12, cls: '12.9' }, insul: 'nbr', insert: 'cc', coneMat: 'cotton', closureMat: 'ti', sealMat: 'fvmq', propellant: 'f', caseMat: 's4130', domeWall: 1, submerged: 0.1 } as MotorDesign, o = openOf(d)!; assert.ok(o.port > 0 && o.open >= 0 && o.ratio >= 0, JSON.stringify(o)); assert.equal(review(d).pass, false);
 });

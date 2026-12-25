@@ -69,7 +69,8 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
             <option value="1">1.00: seamless, no weld in the pressure boundary</option>
             <option value="0.9" selected>0.90: full-penetration weld, fully radiographed</option>
             <option value="0.85">0.85: full-penetration weld, spot radiographed</option>
-            <option value="0.7">0.70: single-sided weld, no radiography</option>
+            <option value="0.7">0.70: full-penetration weld, no radiography</option>
+            <option value="0.65">0.65: single-sided weld on a backing strip, no radiography</option>
           </select>
         </label>
         <label>Check an as-designed wall (mm, optional)
@@ -293,8 +294,10 @@ const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0
       drawRing(res);
 
       const notes: [string, string][] = [];
-      if (!Number.isFinite(res.t)) notes.push(['bad', 'Design pressure exceeds the allowable stress: no wall thickness works. Pick a stronger material or lower MEOP.']);
-      if (!res.thinWallOk) notes.push(['warn', `t/r = ${f(res.tOverR, 3)} ≥ 0.1: thin-wall theory is unconservative here. The sizing above already uses Lamé, which is exact for the cylinder away from its ends.`]);
+      if (!Number.isFinite(res.t)) notes.push(['bad', Number.isFinite(res.tForBurst)
+        ? 'The proof pressure is more than 0.577 (1/√3) of the yield strength with the weld efficiency: by von Mises the bore yields at proof in any wall. Pick a stronger material or lower MEOP.'
+        : 'Design pressure exceeds the allowable stress: no wall thickness works. Pick a stronger material or lower MEOP.']);
+      if (!res.thinWallOk) notes.push(['warn', `t/r = ${f(res.tOverR, 3)} ≥ 0.1: thin-wall theory is unconservative here. The sizing above already uses Lamé, which is exact for the cylinder away from its ends.${res.ro / res.ri > 1.1688 ? ' In a wall this thick, the bore yields before its hoop stress gets to the yield strength, so the yield check uses von Mises.' : ''}`]);
       if (hot) notes.push(['', hot]);
       if (lbbOk && res.leakBeforeBreak === false) notes.push(['bad', `A crack that has just broken through the wall would run unstably at MEOP (critical ½-length ${f(res.cMeop, 2)} mm < wall ${f(res.t, 2)} mm). Expect burst without a warning leak. Safety then rests on NDT finding cracks reliably, and on the proof test, which fails any through-crack longer than about ${f(2 * res.cProof, 1)} mm on the test stand instead of in service.`]);
       if (m.kicIsFamilyDefault) notes.push(['warn', 'Fracture toughness for this alloy is a family default: treat the fracture result as a rough indication only.']);

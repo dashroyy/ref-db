@@ -5,6 +5,8 @@ import {
   acceptance, defectiveAt, meanFromMinimum,
 } from '../src/lib/reliability.ts';
 import { podLowerBound, minTrials } from '../src/lib/ndt.ts';
+import { leastShown, mostShown } from '../src/lib/factors.ts';
+import { readFileSync } from 'node:fs';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const rel = (a: number, b: number, tol: number, msg?: string) => close(a / b, 1, tol, msg);
@@ -84,4 +86,18 @@ test('a capability given as a minimum k standard deviations below the mean', () 
   close(meanFromMinimum(12.5, 0.03, 0, 'lognormal'), 12.5 * Math.sqrt(1 + 0.03 ** 2), 1e-12);
   assert.equal(meanFromMinimum(12.5, 0.03, 0, 'normal'), 12.5);
   assert.ok(Number.isNaN(meanFromMinimum(1, 0.5, 2, 'normal')));
+});
+
+test('the factors of the page and of the calculator do meet the share: a least value is rounded up', () => {
+  const page = readFileSync(new URL('../src/content/docs/verify/reliability.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const [, a, b, c] = page.match(/A central factor of ([\d.]+) meets the share.*?then a factor of ([\d.]+) is enough\. With normal scatter instead of lognormal, the factor would have to be ([\d.]+):/)!.map(Number);
+  const share = 1 - allocate(0.99, 8);
+  for (const [k, vS, d] of [[a, 0.2, 'lognormal'], [b, 0.1, 'lognormal'], [c, 0.2, 'normal']] as const) {
+    assert.ok(interference(1, 0.1, k, vS, d).pf <= share, `a factor of ${k} meets the share`);
+    assert.ok(interference(1, 0.1, k - 0.01, vS, d).pf > share, `${k} is the least one with two decimals`);
+    assert.equal(leastShown(factorForBeta(betaFor(share), 0.1, vS, d)), k, 'as the calculator shows it');
+  }
+  // 229 firings are one short of 99% at 90% confidence: 98.9996% is not shown as 99%
+  assert.equal(mostShown(100 * lowerBound(229, 0, 0.9), 1), 98.9); assert.ok(mostShown(100 * lowerBound(230, 0, 0.9), 3) >= 99);
+  assert.equal(mostShown(100 * (1 - phi(-5)), 4), 99.9999); assert.equal(mostShown(82.5, 1), 82.5); assert.equal(leastShown(Infinity), Infinity);
 });

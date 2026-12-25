@@ -121,6 +121,7 @@ import { FEATURES } from '../lib/locking';
       if (![dw, dh, mut, muh, num('mui'), num('tmin'), num('tmax')].every((v) => v > 0) || dw <= t.d || num('tmax') < num('tmin')) {
         notes.push(['bad', 'Fill in the torque range, friction (thread, head and interface) and bearing face (larger than the thread).']); clear(); say(); return;
       }
+      if (field('ft').value === 'prevailing' && !(num('run') >= 0)) notes.push(['warn', 'Enter the maximum running torque of the locking feature. A blank or negative value counts as zero, so the preload shown is too high.']);
       const above = checked('above'), run = Math.max(0, num('run') || 0), brk = Math.max(0, num('brk') || 0);
       const eff = effectiveTorque(num('tmin') * 1000, num('tmax') * 1000, above, run * 1000, brk * 1000);
       r('eff').innerHTML = `${f(eff.min / 1000, 1)}–${f(eff.max / 1000, 1)} N·m <small>${above ? 'specified above running torque' : `running torque ${f(run, 1)} N·m comes off the minimum`}</small>`;

@@ -108,9 +108,9 @@ export function standingOf(c: Career, key: CustomerKey): Standing {
 /** All customers, the best standing first. */
 export const standings = (c: Career) => (Object.keys(CUSTOMERS) as CustomerKey[]).map((k) => standingOf(c, k)).sort((a, b) => b.level - a.level || b.n - a.n || b.back - a.back);
 
-/** Five sizes, by the contracts that were accepted and the customers that they were for. A size changes the words and the letterhead. Everything may be built from the first day. */
+/** Five sizes, by the contracts that were accepted and the customers that they were for. A size changes the words and the letterhead. Everything may be built from the first day. The size is worked out from the contracts each time and never stored, so its name can change; “Workshop” is the page with the player's machines. */
 export const SIZES = [
-  { name: 'Workshop', from: 0, who: 0, trade: 'Rocket motors made to order', place: 'One bench, one stand, one kettle' }, { name: 'Works', from: 3, who: 2, trade: 'Rocket motor works', place: 'Case shop and test stand' }, { name: 'Supplier', from: 8, who: 4, trade: 'Solid rocket motors', place: 'Case shop, casting house and test stand' },
+  { name: 'Small firm', from: 0, who: 0, trade: 'Rocket motors made to order', place: 'One bench, one stand, one kettle' }, { name: 'Works', from: 3, who: 2, trade: 'Rocket motor works', place: 'Case shop and test stand' }, { name: 'Supplier', from: 8, who: 4, trade: 'Solid rocket motors', place: 'Case shop, casting house and test stand' },
   { name: 'Main supplier', from: 20, who: 6, trade: 'Solid rocket motors, single and in series', place: 'Works, casting house and test range' }, { name: 'Group', from: 45, who: 8, trade: 'A group of companies', place: 'Cases, Charges, Nozzles, Test Range, Catering' },
 ];
 export interface Growth { index: number; name: string; trade: string; place: string; contracts: number; customers: number; next: { name: string; contracts: number; customers: number } | null; supplies: string[] }

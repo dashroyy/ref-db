@@ -3,7 +3,8 @@
 // contract (sizeThroat) and of the shop (wallFor), so there is no second one here.
 import { burnBackOf, getField, idOf, review, setField, sizeThroat, twoLevels, type Order, type Review } from './contract.ts';
 import { costOf } from './cost.ts';
-import { makeOf, thinnest, wallFor } from './make.ts';
+import { makeOf, setMake, thinnest, wallFor, type Make } from './make.ts';
+import { routeWords } from './goback.ts';
 import { planOf, termsOf } from './making.ts';
 import { massOf } from './mass.ts';
 import { fire, portToThroat, strengths, type Firing, type MotorDesign } from './motor.ts';
@@ -30,9 +31,15 @@ export function sizeWall(d: MotorDesign, hold: number): MotorDesign {
   let e = d; for (let i = 0, want = hold; i < 4; i++) { e = setField(d, 'wall', Math.max(wallFor(e, 1, want), Math.ceil(thinnest(e, makeOf(e).route) / 0.05 - 1e-6) * 0.05), true); const now = holds(e); if (now >= hold * (1 - 1e-9)) break; want *= (hold / now) * 1.002; } return e; // the dome can be the weaker of the two
 }
 const n1 = (v: number) => String(+v.toFixed(1)), n2 = (v: number) => String(+v.toFixed(2));
-/** An option put into a motor. `fair`: with the same peak pressure or the same strength. `said`: what was sized with it, in words, or null. */
-export function swap(d: MotorDesign, c: Choice, v: string, fair = true, nodes = 96): { design: MotorDesign; said: string | null } {
-  const e = c.set(d, v); if (!fair || !c.fit || e === d) return { design: e, said: null };
+/** Another metal for the case, made as the player wants it if this metal allows that. */
+export const withMetal = (d: MotorDesign, c: Choice, v: string, want?: Make) => { const e = c.set(d, v); return want && e !== d && e.make ? setMake(e, want) : e; };
+/** An option put into a motor. `fair`: with the same peak pressure or the same strength. `said`: what was sized with it, in words, or null. `way`: how the case is made now, if a metal changes that. `want`: how the player wants it made, where a material has forced another way on it: the next one takes it up again if it can. */
+export function swap(d: MotorDesign, c: Choice, v: string, fair = true, nodes = 96, want?: Make): { design: MotorDesign; said: string | null; way: string } {
+  if (c.key === 'caseMat') { const r = fit(d, withMetal(d, c, v, want), c, fair, nodes); return { ...r, way: routeWords(d, r.design, want) }; }
+  return { ...fit(d, c.set(d, v), c, fair, nodes), way: '' };
+}
+function fit(d: MotorDesign, e: MotorDesign, c: Choice, fair: boolean, nodes: number): { design: MotorDesign; said: string | null } {
+  if (!fair || !c.fit || e === d) return { design: e, said: null };
   if (c.fit === 'strength') { const hold = holds(d), q = sizeWall(e, hold), now = holds(q); return { design: q, said: q.wall === d.wall ? null : `Wall ${n2(d.wall)} to ${n2(q.wall)} mm, ${now < 0.98 * hold ? `the most there is: the case holds ${n1(now)} MPa, not ${n1(hold)}` : now > 1.1 * hold ? 'as thin as this route makes it well' : `so that the case still holds ${n1(hold)} MPa`}.` }; }
   const was = factsOf(d, nodes).peak, q = sizeThroat(e, was, burnBackOf(e, 240, nodes)), now = factsOf(q, nodes).peak;
   return { design: q, said: q.throatD === d.throatD ? null : `Throat ${n1(getField(d, 'throatD'))} to ${n1(q.throatD)} mm, ${Math.abs(now / was - 1) > 0.02 ? `as far as it goes: the peak is ${n1(now)} MPa, not ${n1(was)}` : `for the same peak of ${n1(was)} MPa`}.` };

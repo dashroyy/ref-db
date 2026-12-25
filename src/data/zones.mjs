@@ -232,6 +232,7 @@ export const CORE = [
 /** Briefing pages outside the route. */
 export const BRIEFING = [
   { slug: 'start/how-to-use', label: 'How to use' },
+  { slug: 'start/calculators', label: 'Calculators' },
   { slug: 'start/site-map', label: 'Site map' },
 ];
 

@@ -8,7 +8,7 @@ import { h } from './dom.ts';
 import { labelOf } from './picker.ts';
 
 /** Where a hit leads: to a part, and there to the list of a choice (on one option of it), or to a size. */
-export interface Hit { part: Part; choice?: string; v?: string; size?: string; print?: true; sheet?: true; firm?: true; draw?: true }
+export interface Hit { part: Part; choice?: string; v?: string; size?: string; print?: true; sheet?: true; firm?: true; draw?: true; helper?: true }
 interface Entry extends Hit { name: string; at: string; words: string }
 /** Other words for the same thing. */
 const ALSO: Record<string, string> = { port: 'grain core bore hole', insul: 'liner rubber', hotInsulation: 'liner', insulation: 'liner', contour: 'bell', caseMat: 'metal steel alloy', closureMat: 'metal alloy', throatD: 'nozzle', exitD: 'nozzle', coneDeg: 'nozzle angle', insert: 'nozzle', segments: 'grain pieces', grainLength: 'grain', nozzles: 'cluster', joint: 'thread flange pins bolts', wall: 'thickness', charge: 'grain', seal: 'gasket', mount: 'retained hold held cast casting cartridge potting case bonded free sleeve filler liner' };
@@ -18,6 +18,7 @@ const MOST = 12;
 export function entriesOf(d: MotorDesign, order: Order | null, mixes: OwnMix[] = []): Entry[] {
   const e = (hit: Hit, name: string, at: string, key: string): Entry => ({ ...hit, name, at, words: `${name} ${at} ${ALSO[key] ?? ''}`.toLowerCase() }), parts = (Object.entries(PART_NAMES) as [Part, string][]).filter(([p]) => p !== 'grid' || isLoose(d));
   return [...parts.map(([part, name]) => e({ part }, name, 'Part', part)), { ...e({ part: 'motor', print: true }, 'Print this motor', 'every part as a 3MF file', ''), words: 'print this motor 3d 3mf stl model download' }, { ...e({ part: 'motor', sheet: true }, 'Data sheet', 'two pages to print or to keep as a PDF', ''), words: 'data sheet datasheet pdf print drawing section specification report' }, { ...e({ part: 'motor', firm: true }, 'Company name and logo', 'on every motor, bid and report', ''), words: 'company name and logo mark brand firm lettering colour paint sticker' },
+    { ...e({ part: 'motor', helper: true }, 'Design helper', 'say what the motor has to do, and get drafts', ''), words: 'design helper draft suggest proposal target requirement wizard find a motor for me start from' },
     { ...e({ part: 'charge', draw: true }, 'Draw the port', 'a board to draw its shape on', ''), words: 'draw the port sketch drawing board shape profile core grain points by hand' },
     ...CHOICES.filter((c) => !c.shown || c.shown(d)).map((c) => e({ part: c.part, choice: c.key }, labelOf(c), `now: ${nameOf(c, d)}`, c.key)),
     ...CHOICES.map((c) => (order ? c : withMixes(c, mixes, d))).flatMap((c) => offered(c, d, order ?? undefined).map(({ option: o, no }) => e({ part: c.part, choice: c.key, v: o.v }, o.name, c.shown && !c.shown(d) ? 'not for this port' : no ? `${labelOf(c)}, not now` : optionOf(c, d) === o ? `${labelOf(c)}, in use` : labelOf(c), c.key))),
@@ -39,7 +40,7 @@ export function makeFind(hooks: { now(): { d: MotorDesign; order: Order | null; 
     list.replaceChildren(...(hits.length ? hits.map((e, i) => h('li', { id: `hit-${i}`, role: 'option' }, h('b', {}, e.name), h('small', {}, e.at))) : [h('li', { className: 'none' }, 'Nothing has this name.')])); mark();
     const r = box.getBoundingClientRect(); list.style.left = `${Math.max(0, Math.min(r.left, innerWidth - list.offsetWidth - 4))}px`; list.style.top = `${r.bottom + 2}px`;
   };
-  const take = (e?: Entry) => { if (!e) return; box.value = ''; shut(); if (!e.print && !e.firm) box.blur(); hooks.go(e); }; // a window gives the focus back to where it was, so the field keeps it for one
+  const take = (e?: Entry) => { if (!e) return; box.value = ''; shut(); if (!e.print && !e.firm && !e.helper) box.blur(); hooks.go(e); }; // a window gives the focus back to where it was, so the field keeps it for one
   box.addEventListener('focus', () => { all = null; if (box.value) show(); }); box.addEventListener('input', show); box.addEventListener('blur', () => { shut(); });
   box.addEventListener('keydown', (e) => {
     const n = hits.length, to = { ArrowDown: at + 1, ArrowUp: at - 1 }[e.key]; e.stopPropagation(); if (to !== undefined && n) { e.preventDefault(); at = (to + n) % n; mark(); } else if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) take(hits[at]); }

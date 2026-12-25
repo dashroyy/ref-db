@@ -102,7 +102,7 @@ test('the best five of the week and of all time', () => {
 });
 
 test('the size of the company grows with its record, and standing with the medals', () => {
-  assert.equal(SIZES.length, 5); assert.equal(growthOf(newCareer()).name, 'Workshop'); let c = newCareer(), last = 0; const keys = Object.keys(CUSTOMERS); for (let i = 0; i < 60; i++) { c = record(c, done(codeFor(1, i), 75, { customer: keys[i % keys.length] })); const g = growthOf(c); assert.ok(g.index >= last); last = g.index; assert.equal(g.next === null, g.index === 4); if (g.next) assert.ok(g.next.contracts + g.next.customers > 0); assert.ok(g.supplies.length <= 3); } assert.equal(last, 4);
+  assert.equal(SIZES.length, 5); assert.equal(growthOf(newCareer()).name, 'Small firm'); let c = newCareer(), last = 0; const keys = Object.keys(CUSTOMERS); for (let i = 0; i < 60; i++) { c = record(c, done(codeFor(1, i), 75, { customer: keys[i % keys.length] })); const g = growthOf(c); assert.ok(g.index >= last); last = g.index; assert.equal(g.next === null, g.index === 4); if (g.next) assert.ok(g.next.contracts + g.next.customers > 0); assert.ok(g.supplies.length <= 3); } assert.equal(last, 4);
   let one = newCareer(); for (let i = 0; i < 60; i++) one = record(one, done(codeFor(1, i), 75)); assert.equal(growthOf(one).index, 0, 'one customer does not make a works'); assert.equal(standingOf(one, 'corrow').say, STANDINGS.at(-1)!.say); assert.equal(standingOf(one, 'halden').say, STANDINGS[0].say); assert.equal(standings(one)[0].key, 'corrow');
 });
 

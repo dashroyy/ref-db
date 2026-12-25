@@ -218,8 +218,8 @@ added to the drawing:
 
 1. **Nominal and worst case.** The nominal squeeze is 0.989 mm. The worst case is **0.767 mm**, which is 14.75% of the
    smallest ring and agrees with the GD&T page. The requirement in this example is 0.74 mm. At this value, the stretch,
-   the −40 °C temperature and the 20% compression set of the O-ring page leave its 10% minimum. The worst case passes,
-   by 0.027 mm.
+   the −40 °C temperature and the 20% compression set of the O-ring page leave 9.9%, almost its 10% minimum (the full
+   10% needs 0.746 mm). The worst case passes, by 0.027 mm.
 2. **RSS.** The band is ±0.139 mm, so the low end is **0.850 mm**. The section of the O-ring itself is **88% of the
    variance**. If you halve all four machined tolerances, the result changes by less than 0.01 mm. A ring with a section
    tolerance of ±0.08 changes it by approximately 0.05 mm. The machining does not control this stack.
@@ -228,8 +228,10 @@ added to the drawing:
 4. **A possible cost saving.** Change the runout to the general tolerance of 0.2. The worst case is then **0.692 mm**.
    This is 9.2% at the end of life, which is below the minimum. RSS gives 0.819 mm, which passes. Nobody measures a
    general tolerance, thus use a uniform distribution for the runout (“-0.1, 0.1, u”). The runout is then 74% of the
-   variance and the Cpk of the assembly decreases to 1.23. The Monte Carlo finds 1 assembly in 100,000 below the minimum.
-   The normal estimate gives 1 in 10,000. A uniform part has no tails, and the normal approximation does not show this.
+   variance and the Cpk of the assembly decreases to 1.23. The normal estimate gives 1 assembly in 10,000 below the
+   minimum. The Monte Carlo of 100,000 assemblies finds one, by chance: the calculated rate is about 1 in 4 million. A
+   uniform part has no tails, and the normal approximation does not show this. One hit in a sample tells almost nothing
+   about so small a rate.
 5. **Decision: use the worst case and keep the 0.05.** At assembly, you cannot see a seal that has too little squeeze.
    Its failure causes a burn-through, and the quantity made is small. The statistics would accept a risk that the
    programme must not accept. The runout has no cost if the groove and the pilot are machined in one setup.

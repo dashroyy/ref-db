@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   combine, asPart, shellCylinder, tube, domeShell, discLessCircle, grainAt, webOf, throughBurn, trimAngle, weighTwo,
   flip180, filar, filarPeriod, compound, filarMotor, G0, type Part, type Grain,
@@ -126,4 +127,14 @@ test('part offsets combine with the bore offset: a payload 0.5 mm off the axis o
   const big = throughBurn(INERT, { ...GRAIN, e: 20 }, { payload: PAYLOAD });
   assert.ok(big.peak.y > big.web && big.peak.burned > big.webOut.burned);
   close(big.peak.burned * 100, 77.1, 0.1); close(big.webOut.burned * 100, 72.0, 0.1);
+});
+
+// The formula of the page for the largest offset: the mass is that of the motor when the web burns through, sliver included.
+// With the burnout mass of the example (26.61 kg) it would give 2.33 mm, not the 2.26 mm of the page.
+test('the offset at web burnout: the formula of the page, with the mass that it names', () => {
+  const page = readFileSync(new URL('../src/content/docs/motor/mass-properties.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(page.includes('{m_\\text{web}} $$ where $m_\\text{web}$ is the mass of the motor at that moment, with the sliver still in it.'));
+  const g = { ...GRAIN, e: 0.5 }, w = throughBurn(INERT, g).webOut, moment = g.rho * 1e-9 * g.L * Math.PI * (g.R - g.e) ** 2 * g.e;
+  close(moment / w.motor.m, Math.abs(w.motor.y), 1e-9); close(moment / w.motor.m, 2.264, 0.001);
+  close(moment / combine(INERT).m, 2.335, 0.001);
 });

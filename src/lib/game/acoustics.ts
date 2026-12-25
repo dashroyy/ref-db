@@ -10,9 +10,9 @@ export const amp = (dB: number) => 10 ** (dB / 20);
 export const AIR = 343; // speed of sound, m/s
 
 // ---- how loud ----
-/** The sample motor at the usual place, dB. */
-export const REF = 147;
-/** What is played for a real loudness. No speaker gives 147 dB: 2 dB of the real difference become 1, and above the sample motor even less, so that the largest motor is never more than 6 dB louder. */
+/** The loudness that is played as it is, dB. The sample motor at the usual place, to the side of its nozzle, has about 136. */
+export const REF = 142;
+/** What is played for a real loudness. No speaker gives 142 dB: 2 dB of the real difference become 1, and above the sample motor even less, so that the largest motor is never more than 6 dB louder. */
 export const played = (dB: number) => { const x = dB - REF; return x <= 0 ? Math.max(-34, x / 2) : 6 * (1 - Math.exp(-x / 16)); };
 
 // ---- on the way through the air ----
@@ -22,8 +22,8 @@ export function airLoss(f: number, humidity = 50, tempC = 20) {
   const O = 24 + 4.04e4 * h * ((0.02 + h) / (0.391 + h)), N = (9 + 280 * h * Math.exp(-4.17 * (k ** (-1 / 3) - 1))) / Math.sqrt(k); // where oxygen and nitrogen take the most, Hz
   return 8.686 * f * f * (1.84e-11 * Math.sqrt(k) + k ** -2.5 * ((0.01275 * Math.exp(-2239.1 / T)) / (O + (f * f) / O) + (0.1068 * Math.exp(-3352 / T)) / (N + (f * f) / N)));
 }
-/** The range is small, so what the distance does to the treble is played four times as strong as it is. */
-const STRETCH = 4;
+/** The range is small, so what the distance does to the treble is played twice as strong as it is. */
+const STRETCH = 2;
 /** Above this pitch a sound has lost 6 dB to the air on its way, Hz. */
 export function brightTo(dist: number, humidity = 50) { let a = Math.log(700), b = Math.log(17000); if (airLoss(17000, humidity) * dist * STRETCH < 6) return 17000; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (airLoss(Math.exp(m), humidity) * dist * STRETCH < 6) a = m; else b = m; } return Math.exp(a); }
 /** Time is slowed for the picture. The sound goes down with it, but not all the way: at an eighth of the speed nothing would be left to hear. */
@@ -43,22 +43,25 @@ const seen = new WeakMap<Firing, { key: string; all: [number, number][] }>();
 export function paceAt(f: Firing, t: number, more: number[] = []): number { const key = more.join(); let s = seen.get(f); if (s?.key !== key) seen.set(f, (s = { key, all: sights(f, more) })); return s!.all.some(([a, b]) => t > a - 1.5 && t < b) ? 1 : RUSH; }
 
 // ---- the jet ----
-/** What the camera hears at one moment. `share`: thrust now ÷ the highest of the firing. `slow`: speed of the time, 1 or less. `inside`: the motor is cut open. */
-export interface Heard { dB: number; hz: number; dist: number; share: number; slow: number; humidity: number; inside: boolean }
+/** What the camera hears at one moment. `core`: length of the core of the jet, m, which says how large the jet is. `share`: thrust now ÷ the highest of the firing. `slow`: speed of the time, 1 or less. `inside`: the motor is cut open. */
+export interface Heard { dB: number; hz: number; core: number; dist: number; share: number; slow: number; humidity: number; inside: boolean }
 /** Gains (1 is the sample motor at the usual place), pitches in Hz, how wide the jet stands between the speakers, 0–1, and how strong the valley answers against the jet itself: it hears the same firing wherever the camera is. */
 export interface JetMix { soft: number; torn: number; tear: number; low: number; hiss: number; peak: number; lowTo: number; bright: number; wide: number; echo: number }
 /** How far the waves of a jet have steepened into shocks, 0–1. It follows the loudness at one metre: a small motor roars, a big one tears. */
-export const crackle = (dB: number, dist: number) => ease(146, 163, dB + 20 * Math.log10(Math.max(1, dist)));
+export const crackle = (dB: number, dist: number) => ease(141, 158, dB + 20 * Math.log10(Math.max(1, dist)));
 export function jetMix(h: Heard): JetMix {
-  const slow = slowed(h.slow), d = Math.max(0.5, h.dist), near = 1 - ease(2, 14, d), share = clamp(h.share, 0, 1.2), full = h.inside ? 1 : near; // full: close to the nozzle, or inside the motor
-  // the ear is keener on a high pitch than on a low one, so a small motor would sound as loud as a big one: `even` takes that back. And half
+  const slow = slowed(h.slow), d = Math.max(0.3, h.dist), held = 2 * Math.max(0.1, h.core), at = (4.4 * d) / held, near = 1 - ease(2, 14, at), share = clamp(h.share, 0, 1.2), full = h.inside ? 1 : near, from = Math.max(1, d, held), dB = h.dB + Math.max(0, 10 * Math.log10((1.9 * held) / d)); // at: the distance as it would be with the sample motor, for a jet three times as wide is close by from three times as far. full: close to the nozzle, or inside the motor. from: where the number of the model holds
+  // Nearer than `held`, two lengths of the core, the model keeps its number (`loudness` in exhaust.ts). The sound comes from all along the jet there, so it grows with 1 ÷ distance and not with its square. That is added
+  // here, from a little further out, so that there is no step: who walks up to a jet does not hear it get softer.
+  // the ear is keener on a high pitch than on a low one, and the camera stands closer to a small motor, so that both fill the picture and both have about 137 dB there. A motor of
+  // half a kilogram would sound as loud as one of ten tonnes: `even` takes that back. And half
   // of the fall in loudness is in the dB already. The other half is played too, because within one firing the ear should hear all of it.
   // Close up the jet is fuller, brighter and wider, but hardly louder: a burst still has to stand out from it
-  const even = clamp((400 / clamp(h.hz, 45, 1600)) ** 0.4, 0.5, 1.3), a = share > 0 ? amp(played(h.dB)) * even * share ** 0.25 * ease(0, 0.03, share) * (1 - 0.24 * near) : 0, k = crackle(h.dB, d), calm = h.slow < 1 ? 0.75 : 1, peak = clamp(h.hz, 45, 1600) * slow;
+  const pitch = clamp(h.hz, 45, 3200), even = clamp((400 / pitch) ** 0.4, 0.55, 1.8), a = share > 0 ? amp(played(dB)) * even * share ** 0.25 * ease(0, 0.03, share) * (1 - 0.13 * near) : 0, k = crackle(h.dB, from), calm = h.slow < 1 ? 0.75 : 1, peak = pitch * slow;
   return {
     soft: a * calm * Math.sqrt(1 - 0.96 * k), torn: a * calm * Math.sqrt(0.96 * k), tear: a * k * (0.35 + 0.65 * full) * (h.slow < 1 ? 0.25 : 1),
-    low: a * calm * clamp((330 / clamp(h.hz, 90, 900)) ** 0.6, 0.35, 1.7) * (1 + 0.5 * full), hiss: a * (0.35 + 0.65 * near) * (h.slow < 1 ? 0.2 : 1),
-    peak, lowTo: clamp(0.4 * peak, 40, 170), bright: Math.max(900, brightTo(d, h.humidity) * slow), wide: 0.25 + 0.65 * (1 - ease(2, 24, d)), echo: clamp(amp(played(h.dB + 20 * Math.log10(d / 25)) - played(h.dB)), 0.1, 3),
+    low: a * calm * (pitch < 330 ? (pitch / 330) ** 0.25 : 330 / pitch) * (1 + 0.5 * full), hiss: a * (0.35 + 0.65 * near) * (h.slow < 1 ? 0.2 : 1),
+    peak, lowTo: clamp(0.4 * peak, 40, 170), bright: Math.max(900, brightTo(d, h.humidity) * slow), wide: 0.25 + 0.65 * (1 - ease(2, 24, at)), echo: clamp(amp(played(dB + 20 * Math.log10(from / 25)) - played(dB)), 0.1, 3),
   };
 }
 /** Below this pressure in the chamber the flame does not hold: it goes out, lights again and puffs, MPa. */
@@ -89,6 +92,8 @@ export function lastGas(f: Firing, t: number) {
 }
 /** The puffs of a charge that goes out and lights again, `over` s after the last thrust: how strong, 0–1, and the shortest and the longest wait for the next one, s. They grow weaker and rarer. */
 export const puffs = (over: number) => (over < 0 ? { g: 1, wait: [0.10, 0.34] } : { g: over < 2.2 ? Math.exp(-over / 0.6) : 0, wait: [0.18 + 0.25 * over, 0.45 + 0.35 * over] });
+/** The same for the size of the motor, by the length of the core of its jet, m: how strong they are, their pitch, and how much rarer. A chamber chuffs when it is small for its throat: a big one empties slowly, and hardly does it. */
+export const chuffing = (core: number) => { const s = Math.max(0.1, core) / 2.2; return { g: Math.min(1.2, s ** -0.7), rate: clamp(s ** -0.3, 0.5, 1.5), rare: clamp(s ** 0.5, 0.7, 3) }; };
 
 // ---- ignition ----
 /**
@@ -120,6 +125,11 @@ export function blast(p: number, V: number, dist: number, gamma = 1.2): Blast {
   const tnt = Math.max(1e-4, (0.5 * p * 1e6 * V * 1e-3) / (gamma - 1) / 4.5e6), Z = Math.max(0.6, dist / Math.cbrt(tnt)), kPa = 100 * Math.max(0.004, 0.975 / Z + 1.455 / Z ** 2 + 5.85 / Z ** 3 - 0.019);
   return { tnt, kPa, plus: 1.35e-3 * tnt ** (1 / 6) * Math.sqrt(Math.max(0.5, dist)), dB: 20 * Math.log10((kPa * 1000) / 2e-5) };
 }
+/**
+ * How a burst is played: how strong, and how long and how low its gas rolls out and its steel tears. The length of a blast grows with the cube root of its energy, and half of that is played: the
+ * charge of a 40 mm motor gives a sharp bang, that of a metre rolls for five seconds. How strong follows the distance measured in the same root, for that is what sets the pressure.
+ */
+export const bang = (b: Blast, dist: number) => { const Z = dist / Math.cbrt(b.tnt); return { k: clamp(0.86 + 0.12 * Math.log10(b.tnt / 0.1), 0.5, 1.15) * Math.min(1, 20 / Z) ** 0.35, long: clamp((b.tnt / 0.07) ** (1 / 6), 0.6, 1.9) }; };
 
 // ---- after the burn ----
 /** Ticks of the case per second, `since` s after the burn: the steel first grows with the heat that soaks out and then shrinks. */
@@ -145,9 +155,9 @@ export const LEAD = 6, LAST = 1;
 /** How soon the motor of the siren brings the rotor up when the count is cut short, s. It has only that last second to find its voice. */
 export const HASTE = 0.4;
 /** How loud a firing is, LUFS at full volume, where the loudest three seconds of it are what `mix` says. */
-export const loudOf = (mix: JetMix) => 20 * Math.log10(Math.hypot(mix.soft, mix.torn, 1e-3)) - 21;
-/** The siren is the alarm for this firing, so it goes with it: `GAP` LU softer than the firing in the wide view, never louder than its full voice, `FULL` LUFS, and never more than `LEAST` dB under that, for a small motor needs a strong siren too. */
-export const FULL = -21, GAP = 1, LEAST = -3, sirenUnder = (firing: number) => clamp(firing - GAP - FULL, LEAST, 0);
+export const loudOf = (mix: JetMix) => 20 * Math.log10(Math.hypot(mix.soft, mix.torn, 1e-3)) - 17.5;
+/** The siren is the alarm for this firing, so it goes with it: `GAP` LU softer than the firing in the wide view, never louder than its full voice, `FULL` LUFS, and never more than 5 dB under that (`LEAST`), for a small motor needs a strong siren too. Both were measured over three seconds. */
+export const FULL = -18, GAP = 1, LEAST = -5, sirenUnder = (firing: number) => clamp(firing - GAP - FULL, LEAST, 0);
 /**
  * The warning siren. A motor turns a rotor, and the ports in it chop the air: each rotor has rows of ports, and a row with n of them
  * gives n puffs in one turn. `hz`: pitch of the first row of the first rotor at full speed. `loud`: gain, which makes one siren as loud as

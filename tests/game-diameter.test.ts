@@ -137,6 +137,9 @@ test('the figure of a person is closed, as tall as it says, and no ray of the mo
 test('the figure has a button in the studio and one on the range, both say their state, and it goes before a firing', () => {
   const page = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'), code = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), all = [...page.matchAll(/<button[^>]*data-person[^>]*>/g)].map((m) => m[0]); assert.equal(all.length, 2); for (const b of all) assert.ok(/title="Person: [^"]*1\.75 m/.test(b) && /aria-pressed="false"/.test(b) && /data-icon="person"/.test(b));
   assert.match(code, /!\(mode === 'range' && firing\)/); assert.match(readFileSync(new URL('../src/game/icons.ts', import.meta.url), 'utf8'), /\n {2}person: '/);
+  // It steps aside for the views close to one end, and the status bar then has no person to name: it asks the studio whether the figure is there
+  const close = /&& !\/(\^studio[^/]*)\/\.test\(seat\), s =/.exec(code); assert.ok(close, 'the views without the figure'); const shut = new RegExp(close[1]), views = [...page.matchAll(/data-view="(studio\.[a-z]+)"/g)].map((q) => q[1]);
+  assert.deepEqual([...new Set(views)].filter((v) => shut.test(v)).sort(), ['studio.dome', 'studio.joint', 'studio.nozzle']); assert.ok(views.includes('studio.iso') && views.includes('studio.side')); assert.match(code, /!!yard && !!range\.person : studio\.person;/);
 });
 
 test('the grid under the motor has lines that can be counted, at every size', () => {

@@ -72,6 +72,8 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
    * so a step on logarithms nearly lands on it: two marches are usual. `behind`: the pressure at the nozzle that gets a flow through the throat.
    */
   const sonic = q.held ? q.floor / throatPressureRatio(q.gamma) : 0, behind = (mdot: number, At: number) => { const p = (mdot * cs) / At / keep; return p >= sonic ? p : chamberFor(q.gamma, p, q.floor); };
+  /** Burn rate ÷ that of still gas at the very end of the charge: `eta` holds the middle of each length, and the gas is faster at the end of the last one than in its middle. */
+  const middle = (j: number) => (many ? (many[j].to - many[j].from) / 2 : 1), tip = (j: number) => (j && !first[j] && port.S[j - 1] > 0 ? Math.max(1, eta[j] + ((eta[j] - eta[j - 1]) * middle(j)) / (middle(j) + middle(j - 1))) : eta[j]);
   let keep = 1, cs = q.cStar, slope = 1 - q.n; const solve = (At: number, guess: number, rates: Float64Array) => {
     let x = Math.max(guess, sonic && q.floor), low = 0, high = Infinity, r = marchPort(x, port, rates, eta); for (let i = 0, up = 0.005; i < 80 && !r; i++) { low = x; x *= 1 + (up = Math.min(0.5, 2 * up)); r = marchPort(x, port, rates, eta); } if (!r) return null;
     for (let i = 0; i < 40; i++) {
@@ -87,7 +89,7 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
   for (let s = 0; s < 12 * STEPS && all > 0; s++) {
     const free = (q.space ?? 0) + burned, cEff = q.cEff ? q.cEff(stayTime(free - (q.hurried ?? 0), throat(D), q.cStar, q.gamma)) : 1; cs = q.cStar * cEff; port.cg = portSpeed(cs, q.gamma); if (q.pipe) keep = 1 - q.pipe(D);
     const now = solve(throat(D), x, r1); if (!now) break; x = now.x; const p = behind(now.mdot, throat(D)); // what the throat passes sets the pressure at the nozzle, also when the port chokes
-    let aft = N - 1; while (aft && !(port.S[aft] > 0)) aft--; if (see({ t, y: Math.min(out, y[0]), yAft: Math.min(out, y[N - 1]), p: p * keep, pHead: Math.max(p, x), eta: eta[aft], throat: D, mdot: now.mdot, free, cEff, ...(many ? { webs: y } : {}) })) return;
+    let aft = N - 1; while (aft && !(port.S[aft] > 0)) aft--; if (see({ t, y: Math.min(out, y[0]), yAft: Math.min(out, y[N - 1]), p: p * keep, pHead: Math.max(p, x), eta: tip(aft), throat: D, mdot: now.mdot, free, cEff, ...(many ? { webs: y } : {}) })) return;
     // the fastest length moves one step, or an edge of a length comes to the case, to the end of its charge or to the last full step before that
     let step = Infinity; for (let j = 0; j < N; j++) step = Math.min(step, pace(y[j]) / r1[j]); let dt = step;
     for (let k = many ? 0 : N - 1; k < 2 * N; k++) { const j = k < N ? k : k - N, v = k < N ? el[many ? j : 0] : er[j], r = r1[many ? j : k < N ? 0 : Math.min(j + 1, N - 1)]; for (const end of tab[j].marks) { const left = end - v; if (left > 1e-9 * out) dt = Math.min(dt, Math.max(left / r, 0.1 * step)); } }

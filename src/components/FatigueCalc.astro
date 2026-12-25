@@ -212,6 +212,8 @@ const ROWS = [
       const curve = snCurve(uts, m.se, base.nE, base.limit, f3);
       const coupon = snCurve(uts, sePrime, base.nE, base.limit, fBend);
       const crit = field('crit').value as Criterion;
+      const given = (n: string) => field(n).value.trim() !== '';
+      const half = [0, 1, 2, 3, 4].filter((k) => given(`a${k}`) !== given(`n${k}`)).map((k) => esc(field(`b${k}`).value.trim() || `Block ${k + 1}`));
       const blocks = [0, 1, 2, 3, 4].map((k) => ({ label: field(`b${k}`).value.trim() || `Block ${k + 1}`, sa: num(`a${k}`), sm: num(`s${k}`), n: num(`n${k}`), raw: field(`a${k}`).value.trim() }))
         .filter((b) => b.raw !== '' && b.sa > 0 && b.n > 0);
       const res = miner(blocks, kf, uts, sy, crit, curve);
@@ -243,6 +245,7 @@ const ROWS = [
         : '';
 
       const out: [string, string][] = [];
+      if (half.length) out.push(['warn', `Not in the damage: ${half.join(', ')}. Enter both the amplitude and the cycles.`]);
       if (rows.length) {
         const top = [...rows].sort((a, b) => b.d - a.d)[0];
         if (res.D > 0) out.push(['', `${esc(top.label)} does ${f((top.d / res.D) * 100, 0)}% of the damage in ${cyc(top.n)} cycles. ${rows.some((x) => x.d === 0) ? 'Blocks below the endurance limit do none at all: ' : ''}${base.limit ? 'a few large cycles matter far more than many small ones.' : ''}`]);

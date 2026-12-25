@@ -22,7 +22,9 @@ export const flatLength = (legs: number[], b: Bend) => legs.reduce((s, l) => s +
 export const BEND_CLASSES = [
   { key: 'soft', name: 'Soft aluminium and mild steel (1050A, 5251-H22, 5083-O, DC01, S275)', rMin: 1, rOk: 1 },
   { key: 'ss', name: 'Austenitic stainless, annealed (304L, 316L)', rMin: 1, rOk: 1.5 },
-  { key: 'hard', name: 'Heat-treated aluminium (6082-T6, 6061-T6, 2024-T3, 7075-T6)', rMin: 2, rOk: 4 },
+  { key: 'hard', name: 'Heat-treated aluminium (6082-T6, 6061-T6)', rMin: 2, rOk: 4 },
+  { key: '2024', name: 'Aluminium 2024-T3', rMin: 4, rOk: 5 },
+  { key: '7075', name: 'Aluminium 7075-T6', rMin: 4.5, rOk: 7 }, // EN 485-2 lists 4.5t to 6.5t up to 3 mm, US charts 5t to 7t
 ];
 
 /** The makeability checks for a bent part: radius, the shortest flange, and how close a hole may sit to a bend. */

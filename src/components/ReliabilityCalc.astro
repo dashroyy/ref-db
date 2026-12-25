@@ -116,10 +116,12 @@
 
 <script>
   import { lowerBound, trialsNeeded, interference, factorForBeta, betaFor, allocate, acceptance, defectiveAt, meanFromMinimum, type Dist } from '../lib/reliability';
-  import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
+  import { readFactor, leastShown, mostShown, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-/, '−') : '—');
-  const pct = (R: number) => `${(R * 100).toLocaleString('en-GB', { maximumFractionDigits: R >= 0.9999 ? 4 : R >= 0.99 ? 3 : 1 })}%`;
+  const digits = (R: number) => (R >= 0.9999 ? 4 : R >= 0.99 ? 3 : 1);
+  const pct = (R: number) => `${(R * 100).toLocaleString('en-GB', { maximumFractionDigits: digits(R) })}%`;
+  const pctDown = (R: number) => pct(mostShown(R * 100, digits(R)) / 100); // a result: 98.9996% is not 99%, and 99.99997% is not 100%
   const sup = (e: number) => String(e).replace('-', '−').split('').map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c] ?? (c === '−' ? '⁻' : c)).join('');
   const sci = (v: number) => {
     if (!(v > 0)) return '0';
@@ -183,7 +185,7 @@
       } else {
         const rl = lowerBound(n, fl, C);
         r('rl').innerHTML = fl >= n ? '<small>nothing: every firing failed</small>'
-          : `${pct(rl)} <small>at ${f(C * 100, 0)}% confidence: the firings rule out only failure rates above ${f((1 - rl) * 1000, (1 - rl) * 1000 < 10 ? 1 : 0)} in 1000</small>`;
+          : `${pctDown(rl)} <small>at ${f(C * 100, 0)}% confidence: the firings rule out only failure rates above ${f((1 - rl) * 1000, (1 - rl) * 1000 < 10 ? 1 : 0)} in 1000</small>`;
         if (R !== null) {
           box.className = `readout primary ${rl >= R ? 'ok' : 'bad'}`;
           const need = [0, 1, 2].map((k) => trialsNeeded(R, C, k));
@@ -270,12 +272,12 @@
       const it = vL === 0 && vS === 0 ? { beta: muS > muL ? Infinity : -Infinity, pf: muS > muL ? 0 : 1, R: muS > muL ? 1 : 0, central: muS / muL } : interference(muL, vL, muS, vS, dist);
       const tiny = it.pf < 1e-12;
       r('pf').innerHTML = tiny ? `below 10<sup>−12</sup> <small>no measurable chance: the tails of the distributions decide, and no test reaches them</small>`
-        : `${sci(it.pf)} <small>about 1 in ${oneIn(it.pf)} fails · a reliability of ${pct(1 - it.pf)}</small>`;
+        : `${sci(it.pf)} <small>about 1 in ${oneIn(it.pf)} fails · a reliability of ${pctDown(1 - it.pf)}</small>`;
       r('beta').innerHTML = `${Number.isFinite(it.beta) ? f(it.beta, 2) : '∞'} <small>standard deviations of the combined scatter between the load and the capability</small>`;
       const g3 = (v: number) => Number(v.toPrecision(3)).toLocaleString('en-GB');
       r('cf').innerHTML = `${f(it.central, 2)} <small>mean capability ÷ mean load${kS > 0 ? ` · mean capability ${g3(muS)} from the minimum ${g3(muSin!)} at ${f(kS, kS % 1 ? 1 : 0)} standard deviations (${dist})` : ''}</small>`;
       if (target !== null) {
-        const k = factorForBeta(betaT!, vL, vS, dist);
+        const k = leastShown(factorForBeta(betaT!, vL, vS, dist)); // rounded up, so that this factor does meet the share
         const ok = it.pf <= 1 - target;
         box.className = `readout primary ${ok ? 'ok' : 'bad'}`;
         r('alloc').innerHTML = `${pct(target)} <small>for each of ${m} mode${m === 1 ? '' : 's'}: β of ${f(betaT!, 2)}, a central factor of ${Number.isFinite(k) ? f(k, 2) : 'more than any'} with these scatters</small>`;

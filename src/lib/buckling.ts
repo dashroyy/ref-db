@@ -27,13 +27,21 @@ export function lateralPressure(E: number, t: number, r: number, L: number, nu: 
   return { Z, pLong, pMod, p: Math.max(pLong, pMod), long: pLong >= pMod };
 }
 
+/**
+ * The factors that SP-8007 puts on the classical pressure (section 4.2.3): √γ = 0.75, that is γ = 0.5625, for a cylinder
+ * that buckles into more than two lobes (eqs. 15 to 17 and 20), and γ = 0.90 for a long tube that goes oval (eqs. 19, 21).
+ */
+export const KD_PRESSURE = { lobes: 0.75, oval: 0.9 };
+/** The larger of the two applies: ends that are held round never make a tube weaker than a long one. */
+export const pressureLimit = (lat: { pMod: number; pLong: number }) => Math.max(KD_PRESSURE.lobes * lat.pMod, KD_PRESSURE.oval * lat.pLong);
+
 export interface BucklingInputs {
   E: number; nu: number; yieldStrength: number; // MPa
   r: number; t: number; L: number; // mean radius, wall, unsupported length — mm
   P: number; M: number; q: number; // axial compression N, bending N·mm, external pressure MPa
   endPressure: boolean; // pressure also acts on the end closures (a sealed case): adds q π r² of axial load
-  gammaP: number; // knockdown on the classical lateral-pressure buckling pressure
   gammaA?: number; gammaB?: number; // overrides for the SP-8007 axial and bending knockdowns
+  gammaP?: number; // override for the SP-8007 factor on the classical pressure
 }
 
 export function bucklingCheck(i: BucklingInputs) {
@@ -46,18 +54,20 @@ export function bucklingCheck(i: BucklingInputs) {
   const sB = Math.min(gB * sCl, i.yieldStrength);
   const lat = lateralPressure(i.E, i.t, i.r, i.L, i.nu);
   const pYield = (i.yieldStrength * i.t) / i.r; // hoop yield
-  const pA = Math.min(i.gammaP * lat.p, pYield);
+  const pShell = i.gammaP === undefined ? pressureLimit(lat) : i.gammaP * lat.p;
+  const long = i.gammaP === undefined ? KD_PRESSURE.oval * lat.pLong >= KD_PRESSURE.lobes * lat.pMod : lat.long;
+  const pA = Math.min(pShell, pYield);
   const axialLoad = i.P + (i.endPressure ? i.q * Math.PI * i.r * i.r : 0);
   // Bending buckles the compression side for either sign of the moment.
   const Mabs = Math.abs(i.M);
   const Ra = axialLoad / area / sA, Rb = Mabs / Z / sB, Rp = i.q / pA;
   const sum = Ra + Rb + Rp;
   return {
-    rt: i.r / i.t, phi: phi(i.r, i.t), sClassical: sCl, gammaA: gA, gammaB: gB,
+    rt: i.r / i.t, phi: phi(i.r, i.t), sClassical: sCl, gammaA: gA, gammaB: gB, gammaP: pShell / lat.p,
     axial: { stress: axialLoad / area, allow: sA, capacity: sA * area, load: axialLoad, R: Ra,
       governs: sA === sColumn ? 'column' : sA === i.yieldStrength ? 'yield' : 'shell' },
     bending: { stress: Mabs / Z, allow: sB, capacity: sB * Z, R: Rb, governs: sB === i.yieldStrength ? 'yield' : 'shell' },
-    pressure: { ...lat, allow: pA, R: Rp, governs: pA === pYield ? 'yield' : 'shell' },
+    pressure: { ...lat, long, allow: pA, R: Rp, governs: pA === pYield ? 'yield' : 'shell' },
     elasticToYield: (gA * sCl) / i.yieldStrength,
     sum, // linear interaction (SP-8007 for axial + bending and axial + lateral pressure)
     reserve: sum > 0 ? 1 / sum : Infinity, // the factor the loads could be multiplied by before buckling

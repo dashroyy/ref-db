@@ -90,7 +90,7 @@ export const STRUCTURES: Record<Structure, { name: string; slip: string; systems
     consequence: 'Close-packed planes slip easily at any temperature: no ductile-to-brittle transition, so these metals stay tough at cryogenic temperature.',
   },
   hcp: {
-    name: 'Hexagonal close-packed', slip: 'Basal (0001) plane, ⟨11-20⟩ directions; prism and pyramidal planes are harder', systems: '3 easy (basal) systems',
+    name: 'Hexagonal close-packed', slip: 'Basal (0001) plane, ⟨11-20⟩ directions in Mg and Zn; in α-titanium the prism planes are the easy ones', systems: '3 easy systems',
     metals: 'α-titanium, magnesium, beryllium, zinc, α-cobalt',
     consequence: 'Few easy slip systems: properties depend on direction (texture) in plate, bar and forgings, and ductility at room temperature is lower.',
   },

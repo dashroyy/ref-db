@@ -6,7 +6,7 @@ import { grainOd, segmentsOf, type MotorDesign } from './motor.ts';
 
 /** Is a part of the charge, or all of it, free in the gas? Then a grid holds it (grid.ts). */
 export const isLoose = (d: MotorDesign) => isFree(d.port);
-/** One body: where its axis stands, and its radii as cast. `solid`: a rod, without a bore. */
+/** One body: where its axis stands, and its radii before the burn. `solid`: a rod, without a bore. */
 export interface Body { y: number; z: number; r: number; b: number; solid: boolean }
 export function bodiesOf(d: MotorDesign): Body[] {
   const p = d.port; if (p.kind === 'rod') return [{ y: 0, z: 0, r: p.rodD / 2, b: 0, solid: true }];

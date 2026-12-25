@@ -5,9 +5,9 @@ import { tone } from './tone.ts';
 
 /** At night it closes for the flame, and the cells and folds in it show. By day it is set for the sun, and the flame, a hundred times brighter than the ground, runs into white with a thin rim of yellow: so there most of its light is not held back (`keep`), or it would come out as cream. */
 export const SEEN = [ // expo, adapt: exposure, and how much it closes for the flame; gain, spark: how bright flame and sparks are; keep: how much of the light and dark inside the flame is kept instead of running into white; thin: how much less light a clean flame gives, by day only, so that its cells still show; warm: the light of the flame on its own smoke; long: the share of its length that is seen, for the dim end of it is lost in daylight; light, smoke: what the flame throws on the ground and on the smoke; lit: how bright the smoke is beside the concrete; shade: its shadow; shutter: s
-  { expo: 1.35, adapt: 1, gain: 20, keep: 0.7, thin: 0, warm: 1, long: 1, light: 1, smoke: 1, lit: 1, shade: 0.2, shutter: 1 / 60, spark: 0.8, vignette: 0.75, bloom: { threshold: 1.2, strength: 0.2, radius: 0.6 } },
-  { expo: 1.05, adapt: 0.5, gain: 28, keep: 0.85, thin: 0, warm: 1.4, long: 1, light: 0.5, smoke: 0.5, lit: 1, shade: 0.3, shutter: 1 / 80, spark: 0.9, vignette: 0.6, bloom: { threshold: 2.2, strength: 0.13, radius: 0.45 } },
-  { expo: 1.95, adapt: 0.15, gain: 160, keep: 0.45, thin: 0.6, warm: 2, long: 0.74, light: 0.08, smoke: 0.12, lit: 1.1, shade: 0.42, shutter: 1 / 320, spark: 0.3, vignette: 0.35, bloom: { threshold: 5, strength: 0.11, radius: 0.4 } },
+  { expo: 1.35, adapt: 1, gain: 20, keep: 0.7, thin: 0, warm: 3.6, long: 1, light: 1, smoke: 1.7, lit: 1, shade: 0.2, shutter: 1 / 60, spark: 0.8, vignette: 0.75, bloom: { threshold: 1.2, strength: 0.2, radius: 0.6 } },
+  { expo: 1.05, adapt: 0.5, gain: 28, keep: 0.85, thin: 0, warm: 5.04, long: 1, light: 0.5, smoke: 0.5, lit: 1, shade: 0.3, shutter: 1 / 80, spark: 0.9, vignette: 0.6, bloom: { threshold: 2.2, strength: 0.13, radius: 0.45 } },
+  { expo: 1.95, adapt: 0.15, gain: 160, keep: 0.45, thin: 0.6, warm: 7, long: 0.74, light: 0.08, smoke: 0.12, lit: 1.1, shade: 0.42, shutter: 1 / 320, spark: 0.3, vignette: 0.35, bloom: { threshold: 5, strength: 0.11, radius: 0.4 } },
 ];
 const JUDGED = [1.35, 1.05, 0.78];
 /** All that is drawn here (flame, smoke, sparks) was matched at the exposures of JUDGED. Set `expo` to what the place needs, and it follows. */

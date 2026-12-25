@@ -1,0 +1,85 @@
+/* Paper: what the browser prints. src/components/PrintPage.astro switches to the light colours first, so a page prints the same
+   from both themes, and it puts the address and the date above the title. */
+@page {
+  margin: 14mm 14mm 16mm;
+  @bottom-right { content: counter(page) ' / ' counter(pages); font: 8pt 'IBM Plex Sans', sans-serif; color: #5a6b75; }
+}
+:is(.print-head, .print-calc, .calc-sheet) { display: none; }
+
+@media print {
+  :root { font-size: 12.5px; } /* all sizes are in rem: this sets the text to 9.4 pt */
+  :root, body { background: #fff !important; }
+  .header, .sidebar, mobile-starlight-toc, .right-sidebar-container, .sl-anchor-link,
+  .zone-bar, .adv-gate, .ex-bar, .tbl-copy, .cc-strip, .route-foot :is(.rf-pager, .rf-phase, .rf-visits), .calc .cc-bar { display: none !important; }
+
+  .print-head {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 2rem; margin: 0 0 1rem !important; padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--rd-line); font-size: 0.85rem; color: var(--rd-muted);
+  }
+  .print-head b { color: var(--rd-ink); }
+  .print-calc { display: block; margin: 1rem 0 !important; padding: 0.55rem 0.8rem; border: 1px solid var(--rd-line); border-radius: var(--r1); font-size: 0.88rem; color: var(--rd-muted); break-inside: avoid; }
+  .print-calc b { margin-right: 0.6rem; color: var(--rd-ink); }
+  .calc[data-unused] { display: none; }
+
+  /* the sheet: no plate, no shadow, the full width of the paper */
+  .main-pane .content-panel > .sl-container { margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; max-width: none; }
+  .main-pane .content-panel > .sl-container::before { display: none; }
+  .page-title { margin: 0 0 0.6rem !important; font-size: 2.1rem; }
+  .sl-markdown-content > :is(p, ul, ol, dl, blockquote, .katex-display), .sl-markdown-content > .adv-block > :is(p, ul, ol, dl, blockquote, .katex-display) { max-width: none; }
+  .sl-markdown-content > .sl-heading-wrapper.level-h2:not(:first-child), .sl-markdown-content > .adv-block > .sl-heading-wrapper.level-h2 { margin-top: 1.7rem; padding-top: 0.9rem; }
+  .sl-heading-wrapper { break-after: avoid; }
+  .route-foot { margin-top: 1.5rem; gap: 0.6rem; }
+
+  /* figures: whole, and not taller than half a page */
+  .viz { margin: 1.1rem 0; padding: 0.8rem 0.9rem; print-color-adjust: exact; }
+  .viz svg { max-height: 118mm; }
+  .viz-scroll { overflow: visible; background: none; }
+  .viz-scroll > svg { min-width: 0; }
+  .ex-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.75rem; margin-top: 0.6rem; }
+  .ex-steps li, .ex-steps li[aria-current] { padding: 0.3rem 0.4rem; color: var(--rd-ink); background: none; }
+  .ex-steps li[aria-current] .ex-num { color: var(--rd-ink) !important; background: none; border-color: var(--rd-line); }
+
+  /* tools: the inputs and the results without the buttons, and lists at their full length */
+  .calc { print-color-adjust: exact; }
+  .calc button:not([aria-selected='true'], .th-sort) { display: none !important; }
+  .calc :is(.reft-wrap, .xr-wrap, .dm-scroll, .de-scroll, .os-scroll, .rd-scroll, .sr-scroll, .cc-wrap, pre) { max-height: none !important; overflow: visible !important; }
+  .calc th, .calc td, .cc-wrap tbody th { position: static !important; }
+  .reft .calc-body, .reft-out { display: block !important; } /* a long table in a grid prints over the text below it */
+  .reft-out > * { margin: 0 0 0.6rem !important; }
+  .calc :is(.readout, fieldset, .verdict, .pv-notes li) { break-inside: avoid; }
+
+  table { break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  .katex-display { overflow: visible !important; }
+
+  /* the address of a source is worth more on paper than its underline */
+  .sl-markdown-content :is(li, .reft) a[href^='http']::after { content: ' (' attr(href) ')'; font-size: 0.88em; color: var(--rd-muted); overflow-wrap: anywhere; }
+}
+
+/* ---- one calculation (src/scripts/calcsheet.ts): the sheet prints alone ---- */
+@media print {
+  html[data-sheet] body > :not(.calc-sheet) { display: none !important; }
+  .calc-sheet { display: block; padding: 0; color: var(--rd-ink); font-size: 0.95rem; line-height: 1.45; }
+  .calc-sheet > * + * { margin-top: 1.1rem !important; }
+  .calc-sheet header { display: flex; justify-content: space-between; padding-bottom: 0.45rem; border-bottom: 1px solid var(--rd-ink); }
+  .calc-sheet :is(header, .cs-end, .cs-from) p, .calc-sheet .cs-from { margin: 0 !important; color: var(--rd-muted); } .calc-sheet header b { color: var(--rd-ink); margin-right: 0.5rem; }
+  .calc-sheet h1 { font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
+  .calc-sheet h2 { margin: 0 0 0.4rem !important; font-size: 1.1rem; font-weight: 600; break-after: avoid; }
+  .calc-sheet h3 { margin: 0.5rem 0 0 !important; font-size: 0.9rem; font-weight: 600; color: var(--rd-muted); break-after: avoid; }
+  .cs-by { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2rem; }
+  .calc-sheet :is(.cs-by, .cs-math) > div { margin: 0 !important; }
+  .cs-by dt { font-size: 0.82rem; font-weight: 400; color: var(--rd-muted); } .cs-by dd { height: 1.7rem; margin: 0 !important; border-bottom: 1px solid var(--rd-line); }
+  .cs-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; align-items: start; }
+  .calc-sheet .cs-two > section { margin: 0 !important; }
+  .calc-sheet .cs-from a { overflow-wrap: anywhere; }
+  .calc-sheet .cs-end { break-inside: avoid; }
+  .calc-sheet table { display: table; width: 100%; margin: 0 !important; font-size: 0.9rem; border-collapse: collapse; border-top: 1px solid var(--rd-line); }
+  .calc-sheet :is(th, td) { padding: 0.28rem 0.5rem 0.28rem 0 !important; text-align: left; vertical-align: top; border: 0; border-bottom: 1px solid var(--rd-line); }
+  .calc-sheet tbody th { font-weight: 400; color: var(--rd-muted); } .calc-sheet td { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .calc-sheet .cs-two td { width: 46%; overflow-wrap: anywhere; } .calc-sheet td small { display: block; font-weight: 400; color: var(--rd-muted); } .cs-no { font-weight: 400; color: var(--rd-muted); }
+  .calc-sheet ul { margin: 0; padding-left: 1.1rem; } .calc-sheet li.bad { color: var(--rd-accent); }
+  .cs-fig { display: flex; flex-wrap: wrap; gap: 1rem 2rem; print-color-adjust: exact; } .cs-fig svg { flex: 0 1 auto; width: auto; max-width: 100%; height: auto; max-height: 48mm; margin: 0 !important; break-inside: avoid; }
+  .cs-math { columns: 2; column-gap: 2rem; font-size: 0.86rem; } .cs-math h2 { column-span: all; } .cs-math div { break-inside: avoid; padding-bottom: 0.5rem; } .calc-sheet .cs-math h3 { margin: 0 !important; } .cs-math .katex-display { margin: 0.35rem 0 !important; text-align: left; } .cs-math .katex-display > .katex { text-align: left; white-space: normal; }
+  .cs-end { padding-top: 0.7rem; border-top: 1px solid var(--rd-line); font-size: 0.85rem; } .cs-end p + p { margin-top: 0.35rem !important; } .cs-end a { overflow-wrap: anywhere; }
+}
