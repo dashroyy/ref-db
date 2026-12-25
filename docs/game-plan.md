@@ -421,8 +421,8 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Pressure in the chamber:** gas added evenly along a port of constant area, no friction, then isentropic to the throat
   (the model of the erosive burning page). The front of a tight port sees more than the nozzle. The case is checked at the
   front pressure, and the charge burns faster where the gas is fast (erosive burning).
-  The flat ends of segments burn as fast as the bore beside them, although hardly any gas streams over them: 3 to 6% too
-  much pressure at ignition in the usual motors with burning ends, more in a short one with a very tight port.
+  The flat ends of segments burn at the rate of still gas, because hardly any gas streams over them (until version 4 of the orders
+  they burned as fast as the bore, 3 to 6% too much pressure at ignition). The thicker insulation of two takes its room from the gas.
 - **Resonance:** the three first waves along the chamber, with the real lengths and port area, and 1T, 2T and 1R for a round
   port of the same area. Linear growth: fed by the burning surface with a two-parameter response function (A = 14,
   B = 0.8, the same for every propellant), lost at a short nozzle, in flow turning and to particles of one size. The

@@ -28,6 +28,7 @@ export interface PortBurn {
   held?: boolean; // the chamber does not fall below the outside pressure either: where the throat no longer chokes, a subsonic jet carries the gas out
   pipe?: (D: number) => number; // share of the pressure lost between the charge and the throat
   space?: number; hurried?: number; cEff?: (stay: number) => number; // free volume at ignition, mm³; the part of it that the gas hurries through, which gives it no time to burn out; delivered c* ÷ that of the table, from the time that the gas stays, s
+  faces?: number; // flat end faces that burn, of all segments together. A charge that changes along the way has them in its lengths
   lengths?: number; steps?: number; // of the port, and over the web
 }
 /** Viscosity of the gas in the erosive law, Pa·s: the illustrative value of /motor/erosive-burning/. heat.ts estimates about 7.5e-5 from the flame temperature, which would change the flux in the law by under 2%. */
@@ -42,11 +43,13 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
     for (let i = 0; i <= m; i++) { const s = S[i], eq = 2 * Math.sqrt((P[i] = Math.max(s.portArea, i ? P[i - 1] : 1e-3)) / Math.PI); Y[i] = s.y; B[i] = i < m ? q.area(s, cell) : 0; H[i] = s.perimeter > 0 ? Math.min(eq, (4 * P[i]) / s.perimeter) : eq; }
     if (!many && !(B[0] > 0)) B[0] = B[1]; for (let i = 1; i <= m; i++) C[i] = C[i - 1] + ((B[i] + B[i - 1]) / 2) * (Y[i] - Y[i - 1]); return { m, Y, B, C, P, H, out: Y[m], marks: [bb.web, Y[m - 1], Y[m]] };
   });
+  // The share of the burning area that the gas sweeps, over the same webs. No gas runs along a flat end face that burns, so it keeps the rate of still gas. The web of a length goes at the mean rate of its area, so the gas made stays the charge that has gone
+  const swept = T.map(({ m }, cell) => { const bb = many ? many[cell] : q.bb, S = bb.steps, len = many ? many[cell].to - many[cell].from : 0; return Float64Array.from({ length: m + 1 }, (_, i) => { const s = S[Math.min(i, m - 1)]; return !(s.burnArea > 0) ? 1 : Math.min(1, Math.max(0, many ? (s.perimeter * len) / s.burnArea : 1 - ((q.faces ?? 0) * (bb.caseArea - s.portArea)) / s.burnArea)); }); });
   const out = Math.max(...T.map((t) => t.out)), y = new Float64Array(N), ahead = new Float64Array(N), at = new Int32Array(3 * N), r1 = new Float64Array(N), r2 = new Float64Array(N), eta = new Float64Array(N), tab = Array.from({ length: N }, (_, j) => T[many ? j : 0]);
   // the web runs straight between neighbours, but not over a step of the port: there each side goes on by itself. `el`, `er`: the webs at the two edges of a length; `share`: of the table
   const el = new Float64Array(N), er = new Float64Array(N), share = many ? 1 : 1 / N, first = Array.from({ length: N }, (_, j) => !j || (!!many && (many[j].from !== many[j - 1].to || many[j].length !== many[j - 1].length))), lead = first.map((_, j) => j === N - 1 || first[j + 1]);
   const rings = many ? many.flatMap((c, j) => (c.groove && j && j < N - 1 ? [j] : [])) : [];
-  const port = { N, A: new Float64Array(N), S: new Float64Array(N), dh: new Float64Array(N), rhoP: q.rhoP, a: q.a, n: q.n, gamma: q.gamma, cg: portSpeed(q.cStar, q.gamma), mu: MU, law: q.erosion > 0 ? { ...MUKUNDA_PAUL, K1: MUKUNDA_PAUL.K1 * q.erosion } : null, floor: q.floor } satisfies PortMarch;
+  const port = { N, A: new Float64Array(N), S: new Float64Array(N), dh: new Float64Array(N), along: new Float64Array(N), rhoP: q.rhoP, a: q.a, n: q.n, gamma: q.gamma, cg: portSpeed(q.cStar, q.gamma), mu: MU, law: q.erosion > 0 ? { ...MUKUNDA_PAUL, K1: MUKUNDA_PAUL.K1 * q.erosion } : null, floor: q.floor } satisfies PortMarch;
   /** The place of a web in the table of a length. Each reader keeps its last place, because the webs move slowly. */
   const seek = (k: number, w: number, { m, Y }: (typeof T)[number]) => { let i = at[k]; while (i < m - 1 && Y[i + 1] <= w) i++; while (i > 0 && Y[i] > w) i--; at[k] = i; return i; };
   const sum = (k: number, w: number, t: (typeof T)[number]) => { const { m, Y, B, C } = t; if (w >= t.out) return C[m]; const i = seek(k, w, t), f = (w - Y[i]) / (Y[i + 1] - Y[i]); return C[i] + (B[i] + (f * (B[i + 1] - B[i])) / 2) * (w - Y[i]); };
@@ -57,6 +60,7 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
       const t = tab[j], { Y, B, C, P, H } = t; if (many || !j) was = sum(j, el[j], t); const next = sum(N + j, er[j], t), wide = er[j] - el[j], v = w[j], i = seek(2 * N + j, v, t), f = Math.min(1, (v - Y[i]) / (Y[i + 1] - Y[i]));
       port.S[j] = (Math.abs(wide) > 1e-4 * out ? Math.max(0, (next - was) / wide) : v >= t.out ? 0 : B[i] + f * (B[i + 1] - B[i])) * share; port.A[j] = P[i] + f * (P[i + 1] - P[i]); port.dh[j] = H[i] + f * (H[i + 1] - H[i]); all += port.S[j]; was = next; burned += (C[i] + (B[i] + (f * (B[i + 1] - B[i])) / 2) * f * (Y[i + 1] - Y[i])) * share;
     }
+    for (let j = 0; j < N; j++) { const U = swept[many ? j : 0], { m, Y } = tab[j], i = Math.min(m - 1, at[2 * N + j]), f = Math.min(1, Math.max(0, (w[j] - Y[i]) / (Y[i + 1] - Y[i]))); port.along[j] = U[i] + f * (U[i + 1] - U[i]); }
     if (many) { // an end burner has no port: its gas leaves over the whole bore behind the face. And a jet runs straight over a groove that is shorter than three times its depth
       if (many[N - 1].portArea0 < 1) { port.A[N - 1] = many[N - 1].caseArea; port.dh[N - 1] = 2 * Math.sqrt(many[N - 1].caseArea / Math.PI); } for (let j = N - 2; j >= 0; j--) if (many[j].portArea0 < 1 && port.A[j] < port.A[j + 1]) { port.A[j] = port.A[j + 1]; port.dh[j] = port.dh[j + 1]; }
       for (const g of rings) { // the whole hollow round a groove: the lengths that are wider than the narrowest place beside it

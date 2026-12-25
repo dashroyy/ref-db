@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { equilibriumPressure } from '../src/lib/ballistics.ts';
-import { MUKUNDA_PAUL, burn1D, constantPort, section } from '../src/lib/erosive.ts';
-import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burnLaw, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, leavesWall, nozzleLoss, propOf, strengths, thrustOf, wearRate, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
+import { MUKUNDA_PAUL, burn1D, constantPort, mukundaPaul, portSpeed, section } from '../src/lib/erosive.ts';
+import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burnLaw, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, leavesWall, nozzleLoss, propOf, segmentsOf, strengths, thrustOf, wearRate, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
 import { MU, burnPort, stayTime } from '../src/lib/game/portburn.ts';
 import { airAt } from '../src/lib/game/exhaust.ts';
 import { CONTRACT, PORTS, SANDBOX, burnBackOf, choose, fieldsOf, maxExpected, randomDesign, rangeOf, review, setField, sizeThroat, startOf } from '../src/lib/game/contract.ts';
@@ -36,6 +36,16 @@ test('how much faster the end of the charge burns is read at its end, not in the
     const P = propOf(d), fine = burn1D({ od: grainOd(d), length: d.grainLength, port: d.port, prop: { ...P }, gas: { gamma: P.gamma, cStar: P.cStar, mu: MU }, law: MUKUNDA_PAUL, throatD: d.throatD, sec: section(grainOd(d), d.grainLength, d.port, 240) }); assert.ok(fine.ok);
     near(fire(d, { tempC: T_REF, wear: 0, holds: true, off: ['combustion'] }, burnBackOf(d)).frames[0].eta - 1, fine.trace[0].etaMax - 1, 0.04, name); // it was 9% to 12% short
   }
+});
+
+test('the gas sweeps the bore and not the burning ends: a motor of segments starts at the pressure of a march of its own', () => {
+  const d: MotorDesign = { ...SANDBOX, port: { kind: 'circular', d: 76 }, segments: 4, ends: 2, grainLength: 1200, throatD: 48, exitD: 135 }, P = propOf(d), g = P.gamma, s = segmentsOf(d), A = (Math.PI * 76 ** 2) / 4, face = (Math.PI * grainOd(d) ** 2) / 4 - A, At = (Math.PI * 48 ** 2) / 4, still = (p: number) => P.a * p ** P.n, cut = 60, dx = s.each / cut;
+  // p (1 + g M²) stays the same along the port, and the flow is p M √(1 + (g − 1) M²/2) times a constant: M for a flow by halving
+  const speed = portSpeed(P.cStar, g), machAt = (m: number, F: number) => { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const M = (lo + hi) / 2; if ((M * Math.sqrt(1 + ((g - 1) / 2) * M * M)) / (1 + g * M * M) < (m * speed) / F) lo = M; else hi = M; } return lo; };
+  const made = (pH: number) => { let m = 0; const p = () => pH / (1 + g * machAt(m, pH * A) ** 2), end = () => { m += 1e-9 * P.rhoP * face * still(p()); }; for (let k = 0; k < s.n; k++) { end(); for (let i = 0; i < cut; i++) { const q = p(), r = still(q), e = m > 0 ? mukundaPaul(m / (A * 1e-6), P.rhoP, r / 1000, 0.076, MU, MUKUNDA_PAUL).eta : 1; m += 1e-9 * P.rhoP * Math.PI * 76 * dx * r * e; } end(); }
+    const M = machAt(m, pH * A); return { m, p0: (pH / (1 + g * M * M)) * (1 + ((g - 1) / 2) * M * M) ** (g / (g - 1)) }; };
+  let lo = 1, hi = 20; for (let i = 0; i < 40; i++) { const x = (lo + hi) / 2, q = made(x); if ((q.m * P.cStar) / At > q.p0) lo = x; else hi = x; }
+  near(fire(d, { tempC: T_REF, wear: 0, holds: true, off: ['combustion'] }, burnBackOf(d)).frames[0].pHead, lo, 0.01, 'at the front, MPa'); // with the rate of the bore on the ends it was 6% more
 });
 
 test('with no erosive law, and a wide port, the firing is the uniform-pressure model', () => {
