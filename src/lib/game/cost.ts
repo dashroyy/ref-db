@@ -4,7 +4,7 @@
 // every motor, and material does not. What comes out is doubled: see PRICE.
 import { cumulativeCost, stockMass } from '../cost.ts';
 import { CHARGE_LOOKS, LOOKS, PROOF, REPAIR, ROUTES, makeOf, noShop, tooThin, type Shop } from './make.ts';
-import { isFree, type Port } from '../grain.ts';
+import { farOf, isFree, nearOf, type Port } from '../grain.ts';
 import { closeFit } from './mount.ts';
 import { gridCost, piecesOf, toolsOf, workOf } from './freemake.ts';
 import { insulationZones, nozzlesOf, pinsOf, type MotorDesign } from './motor.ts';
@@ -36,13 +36,17 @@ export const SHAPE = { wide: 1.15, two: 900, twoDays: 6, apart: 3, ring: 700, gr
 /** GAME. A charge that is put in whole (mount.ts): £ once for its jig, and for each motor of 200 mm for the sleeve and rings or the filler; the days until the sleeves are there; and the days to put a batch in, for the set-up and for each motor. */
 export const HELD = { loose: { once: 300, each: 240, lead: 12, days: [1, 0.1] as [number, number] }, potted: { once: 250, each: 220, lead: 0, days: [5, 0.3] as [number, number] } };
 /** Room inside a port for the core of another one, and what the core of a port takes: diameters, mm. */
-const inner = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? p.valleyD : p.kind === 'slots' ? p.coreD : 0), outer = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? Math.max(p.tipD, p.valleyD) : p.kind === 'slots' ? Math.hypot(p.slotD, p.slotW) : 0);
+const inner = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? p.valleyD : p.kind === 'slots' ? p.coreD : p.kind === 'drawn' ? 2 * nearOf(p) : 0), outer = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? Math.max(p.tipD, p.valleyD) : p.kind === 'slots' ? Math.hypot(p.slotD, p.slotW) : p.kind === 'drawn' ? 2 * farOf(p) : 0);
 /** Can the core of `a` be drawn out through `b`? Yes if it fits in the round part of b, or if both have the same points or slots and those of a are the smaller ones. */
 const passes = (a: Port, b: Port) => outer(a) <= inner(b) || (a.kind === 'star' && b.kind === 'star' && a.points === b.points && a.tipD <= b.tipD && a.valleyD <= b.valleyD && (a.open ?? 0) <= (b.open ?? 0)) || (a.kind === 'slots' && b.kind === 'slots' && a.slots === b.slots && a.slotD <= b.slotD && a.slotW <= b.slotW && a.coreD <= b.coreD);
+/** The core for a port drawn by hand. GAME: £ for a motor of 200 mm, and working days: for the first cut, for each arm, and for each corner round the core. Corners sharper than `round` mm need a small cutter: `fine` of the price more, and `fineDays`. A smooth line has none. */
+export const HAND = { base: 4200, arm: 100, corner: 30, round: 3, fine: 0.2, days: 38, armDays: 0.5, cornerDays: 0.05, fineDays: 4 };
+const handCore = (p: Extract<Port, { kind: 'drawn' }>, k: number): [number, number] => { const corners = 2 * p.arms * (p.pts.length - 1), fine = p.curve ? 0 : Math.max(0, 1 - (p.round ?? 0) / (HAND.round * k)); return [(HAND.base + HAND.arm * p.arms + HAND.corner * corners) * (1 + HAND.fine * fine), Math.round(HAND.days + HAND.armDays * p.arms + HAND.cornerDays * corners + HAND.fineDays * fine)]; };
 /** The tooling for the port: £ for a motor of 200 mm, the days until it is there, and if a front and a rear core have to come out at two ends. A charge that burns from one end has none. */
 export function coreOf(d: MotorDesign): { cost: number; days: number; apart: boolean } {
   if (isFree(d.port)) return toolsOf(d);
   const one = (p: Port): [number, number] => (p.kind === 'end' ? [0, 0] : p.kind === 'circular' ? [CORE.round, 15] : [CORE.shaped * (p.kind === 'star' && (p.open || p.fillet) ? SHAPE.wide : 1), 35]), a = one(d.port), r = d.port.kind !== 'end' && d.rear?.port, b = r ? one(r) : null, apart = !!r && !passes(d.port, r) && !passes(r, d.port);
+  if (d.port.kind === 'drawn') [a[0], a[1]] = handCore(d.port, d.caseOd / 200);
   return { cost: a[0] + (b ? b[0] + SHAPE.two : 0) + (d.grooves?.n ?? 0) * SHAPE.ring + (d.draft ? SHAPE.draft : 0), days: Math.max(a[1], b?.[1] ?? 0) + (b ? SHAPE.twoDays : 0) + (apart ? SHAPE.apart : 0), apart };
 }
 /** How often the insulation changes its thickness along the tube. */

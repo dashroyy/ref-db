@@ -7,6 +7,8 @@ import { oneOf } from '../lib/game/nozzlepath.ts';
 import { domeOf, nozzlePath, sizeOf } from './geometry.ts';
 import { h } from './panel.ts';
 import { stepOf } from '../lib/game/span.ts';
+import { frontRadii, isFree } from '../lib/grain.ts';
+import { icon } from './icons.ts';
 
 interface Grip { key: string; at: [number, number]; along: boolean; inner?: boolean; value(from: MotorDesign, moved: number): number } // at: x and radius, mm. moved: mm along the axis, or away from it. inner: it is seen only in the open motor
 const sine = Math.SQRT1_2;
@@ -32,6 +34,8 @@ export function gripsOf(d: MotorDesign): Grip[] {
     ...more,
   ];
 }
+/** The edge of the port above the axis, mm: there the pencil is. 0 for a charge without a port that a pencil could change. */
+export const penAt = (d: MotorDesign) => (d.port.kind === 'end' || isFree(d.port) ? 0 : frontRadii(d.port, 0, [0])[0]);
 const NAME: Record<string, string> = { caseOd: 'Case diameter', grainLength: 'Charge length', dome: 'Dome depth ÷ radius', throatD: 'Throat', exitD: 'Exit', coneDeg: 'Cone half-angle', 'rear.share': 'Share of the second port', 'grooves.d': 'Groove', contour: 'Length ÷ 15° cone', tubeL: 'Blast tube ÷ case',
   boreD: 'Bore around the rod', rodD: 'Rod', stickD: 'Stick', stickBore: 'Bore of a stick' };
 const fieldOf = (d: MotorDesign, key: string) => fieldsOf(d, true).find((q) => q.key === key);
@@ -40,9 +44,12 @@ export function makeShape(box: HTMLElement, on: {
   design(): MotorDesign; can(key: string): boolean; inside(): boolean; hold(v: boolean): void;
   move(key: string, value: (from: MotorDesign) => number, first: boolean): void; drop(): void;
   screen(x: number, r: number): [number, number]; // px in the box, from mm on the motor
+  draw(): void; canDraw(): boolean;
   seen(x: number, along: boolean): boolean; // false when the eye looks almost along the way of a handle, so that a drag would mean nothing, or when the other end of the motor hides it
 }) {
   let busy: string | null = null; const els = new Map<string, HTMLButtonElement>();
+  // this one moves nothing: it opens the board on which the port is drawn
+  const pen = h('button', { type: 'button', className: 'grip pen', onclick: () => on.draw() }, h('i', {}, icon('draw')), h('span', {}, 'Draw the port')); pen.setAttribute('aria-label', 'Draw the port'); box.append(pen);
   const text = (key: string) => { const f = fieldOf(on.design(), key), v = getField(on.design(), key); return `${NAME[key]} ${+v.toFixed(2)}${f?.unit === '°' ? '°' : f?.unit ? ` ${f.unit}` : ''}`; };
   const stepAt = (d: MotorDesign, key: string) => { const f = fieldOf(d, key); return f ? stepOf(f, d) : 1; };
   const make = (key: string) => {
@@ -61,6 +68,7 @@ export function makeShape(box: HTMLElement, on: {
     get busy() { return busy; },
     /** Put the handles where the motor is now. One that is inside needs the motor to be open. A handle is made when a design first has its size. */
     place(W: number, H: number) {
+      const e = on.design(), edge = penAt(e), show = edge > 0 && on.canDraw() && on.inside() && on.seen(0.1 * e.grainLength, false), [px, py] = on.screen(0.1 * e.grainLength, edge); pen.style.display = show && px > 0 && py > 0 && px < W && py < H ? '' : 'none'; pen.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`; pen.classList.toggle('left', px > W * 0.5);
       const d = on.design(), all = gripsOf(d); for (const [k, b] of els) if (!all.some((g) => g.key === k)) b.style.display = 'none'; for (const g of all) {
         const b = els.get(g.key) ?? make(g.key), show = on.can(g.key) && (!g.inner || on.inside()) && on.seen(g.at[0], g.along), [x, y] = on.screen(...g.at); b.style.display = show && x > 0 && y > 0 && x < W && y < H ? '' : 'none'; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.classList.toggle('left', x > W * 0.5);
         const t = text(g.key); if (b.lastChild!.textContent !== t) { b.lastChild!.textContent = t; b.setAttribute('aria-label', `${t}. Drag, or use the arrow keys.`); } const a = on.screen(g.at[0] + (g.along ? 40 : 0), g.at[1] + (g.along ? 0 : 40)), turn = `rotate(${Math.atan2(a[1] - y, a[0] - x).toFixed(3)}rad)`; (b.firstChild as HTMLElement).style.transform = turn;

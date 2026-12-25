@@ -42,9 +42,9 @@ export function freeAt(port: Port, y: number): { perimeter: number; area: number
 /** The corners of a drawn port in one half sector, [x, y], from the axis of an arm to the axis of the gap beside it. */
 export function drawnCorners(port: Extract<Port, { kind: 'drawn' }>): [number, number][] {
   const S = Math.PI / port.arms, P = port.pts, at = (u: number, r: number): [number, number] => [r * Math.cos(u * S), r * Math.sin(u * S)]; if (!port.curve || P.length < 2) return P.map(([u, r]) => at(u, r));
-  // a smooth line that never swings past its points: cubics with the slopes of Fritsch and Carlson, and level at both axes, where the mirror image goes on
+  // a smooth line that never swings past its points: cubics with the slopes of Fritsch and Carlson, and level at both axes, where the mirror image goes on. It is drawn in short pieces, shorter at the points, where it turns the most
   const h = P.slice(1).map((p, i) => p[0] - P[i][0]), s = P.slice(1).map((p, i) => (p[1] - P[i][1]) / h[i]), m = P.map((_, i) => (!i || i === P.length - 1 || s[i - 1] * s[i] <= 0 ? 0 : (3 * (h[i - 1] + h[i])) / ((2 * h[i] + h[i - 1]) / s[i - 1] + (h[i] + 2 * h[i - 1]) / s[i])));
-  return P.flatMap(([u, r], i) => { if (i === P.length - 1) return [at(u, r)]; const n = Math.max(4, Math.min(10, Math.ceil(24 * h[i]))); return Array.from({ length: n }, (_, k) => { const t = k / n, a = t * t; return at(u + t * h[i], r + t * h[i] * m[i] + a * (3 * (P[i + 1][1] - r) - h[i] * (2 * m[i] + m[i + 1])) + a * t * (h[i] * (m[i] + m[i + 1]) - 2 * (P[i + 1][1] - r))); }); });
+  return P.flatMap(([u, r], i) => { if (i === P.length - 1) return [at(u, r)]; const n = Math.max(5, Math.min(14, Math.ceil(30 * h[i]))); return Array.from({ length: n }, (_, k) => { const t = 0.5 * (k / n) + 0.25 * (1 - Math.cos((Math.PI * k) / n)), a = t * t; return at(u + t * h[i], r + t * h[i] * m[i] + a * (3 * (P[i + 1][1] - r) - h[i] * (2 * m[i] + m[i + 1])) + a * t * (h[i] * (m[i] + m[i + 1]) - 2 * (P[i + 1][1] - r))); }); });
 }
 
 /** True if (x, y) lies inside the initial port (gas) region. */
@@ -205,6 +205,7 @@ export function halfSector(port: Port): { S: number; circles: number[][]; edges:
   if (port.kind === 'rod') return { S: Math.PI, circles: [[0, 0, port.boreD / 2]], edges: [] }; // of the tube around it. The rod is propellant that stands free: freeAt
   if (port.kind === 'sticks') return { S: Math.PI, circles: [[0, 0, OPEN]], edges: [] }; // nothing is at the case: gas all the way, but for the tubes (freeAt)
   if (port.kind === 'drawn') {
+    const had = halves.get(port); if (had) return had;
     const S = Math.PI / port.arms, P = drawnCorners(port), n = P.length, f = port.curve ? 0 : (port.round ?? 0), mirror = ([x, y]: number[], a: number) => [x * Math.cos(2 * a) + y * Math.sin(2 * a), x * Math.sin(2 * a) - y * Math.cos(2 * a)];
     // Each corner with the ones beside it; past an axis that is the mirror image. A corner that reaches outward can be rounded: `cut` is how much of its edges the round takes, for a radius of 1
     const Q = P.map((p, i) => { const a = i ? P[i - 1] : mirror(P[1], 0), b = i < n - 1 ? P[i + 1] : mirror(P[n - 2], S), la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), ux = (p[0] - a[0]) / la, uy = (p[1] - a[1]) / la, vx = (b[0] - p[0]) / lb, vy = (b[1] - p[1]) / lb, turn = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy); return { p, ux, uy, vx, vy, la, lb, cut: turn > 1e-6 ? Math.tan(turn / 2) : 0, r: 0 }; });
@@ -215,11 +216,14 @@ export function halfSector(port: Port): { S: number; circles: number[][]; edges:
     const off = ([x, y]: number[], [a, b]: number[], [c, d]: number[]) => { const ex = c - a, ey = d - b, k = Math.min(1, Math.max(0, ((x - a) * ex + (y - b) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - a - k * ex, y - b - k * ey); };
     if (f) for (const q of Q) for (; q.r; q.r = q.r > 0.05 ? 0.85 * q.r : 0) { const c = [q.p[0] - q.ux * q.r * q.cut - q.uy * q.r, q.p[1] - q.uy * q.r * q.cut + q.ux * q.r]; if ([c, mirror(c, 0), mirror(c, S)].every((m) => P.every((p, i) => !i || off(m, P[i - 1], p) > q.r * (1 - 1e-6)))) break; }
     const from = Q.map((q) => [q.p[0] + q.vx * q.r * q.cut, q.p[1] + q.vy * q.r * q.cut]), to = Q.map((q) => [q.p[0] - q.ux * q.r * q.cut, q.p[1] - q.uy * q.r * q.cut]);
-    return { S, circles: Q.map((q, i) => (q.r ? [to[i][0] - q.uy * q.r, to[i][1] + q.ux * q.r, q.r] : [q.p[0], q.p[1], 0])), edges: P.slice(1).map((_, i) => [from[i][0], from[i][1], to[i + 1][0], to[i + 1][1]]) };
+    // The front of a corner is an arc from the normal of the edge before it to that of the edge after it, and a corner that reaches inward has none. In a list of six and more the last four numbers are these two directions
+    const fan = (q: (typeof Q)[number], i: number) => (q.cut ? [...(i ? [q.uy, -q.ux] : [1, 0]), ...(i < n - 1 ? [q.vy, -q.vx] : [Math.cos(S), Math.sin(S)])] : [0, 0, 0, 0]), none = undefined as unknown as number;
+    const half = { S, circles: Q.map((q, i) => [...(q.r ? [to[i][0] - q.uy * q.r, to[i][1] + q.ux * q.r, q.r] : [q.p[0], q.p[1], 0]), none, none, ...fan(q, i)]), edges: P.slice(1).map((_, i) => [from[i][0], from[i][1], to[i + 1][0], to[i + 1][1]]) }; halves.set(port, half); return half;
   }
   return { S: Math.PI, circles: [], edges: [] };
 }
 const OPEN = 1e6; // mm: the front of a port that is open to the case all round
+const halves = new WeakMap<Port, { S: number; circles: number[][]; edges: number[][] }>(); // of drawn ports: a burn-back asks for the same one some hundred times
 /** The most corners that a drawn port has in one half of an arm. */
 export const DRAWN_MOST = 12;
 
@@ -244,13 +248,16 @@ export type Part = ({ arc: true; x: number; y: number; r: number; a0?: number; a
 
 export function partsAt({ circles, edges }: { circles: number[][]; edges: number[][] }, y: number): Part[] {
   return [
-    ...circles.map(([cx, cy, r, a0, a1]): Part => (a1 === undefined ? { arc: true, x: cx, y: cy, r: r + y } : { arc: true, x: cx, y: cy, r: r + y, a0, a1 })),
+    ...(circles[0]?.length > 5 ? fans(circles, y) : circles.map(([cx, cy, r, a0, a1]): Part => (a1 === undefined ? { arc: true, x: cx, y: cy, r: r + y } : { arc: true, x: cx, y: cy, r: r + y, a0, a1 }))),
     ...edges.map(([x1, y1, x2, y2]): Part => {
       const l = Math.hypot(x2 - x1, y2 - y1) || 1, nx = (y2 - y1) / l, ny = (x1 - x2) / l;
       return { arc: false, nx, ny, d: nx * x1 + ny * y1 + y, a0: Math.atan2(y1 + y * ny, x1 + y * nx), a1: Math.atan2(y2 + y * ny, x2 + y * nx) };
     }),
   ];
 }
+
+/** The arcs of a drawn port, each only as wide as its corner makes it. With whole circles the front would be the same, but in a smooth line each of a hundred would lie over many others. */
+const fans = (circles: number[][], y: number) => circles.flatMap(([cx, cy, q, , , ax, ay, bx, by]): Part[] => { const r = q + y; return ax || ay ? [{ arc: true, x: cx, y: cy, r, a0: Math.atan2(cy + r * ay, cx + r * ax), a1: Math.atan2(cy + r * by, cx + r * bx) }] : []; });
 
 /** How far a part reaches along the ray with the cosine c and the sine s, from the axis outward. */
 function along(q: Part, c: number, s: number) {
@@ -281,11 +288,22 @@ function meet(p: Part, q: Part): number[][] {
   return [[x - h * ny, y + h * nx], [x + h * ny, y - h * nx]];
 }
 
+/** A piece of a front in one half sector, from one point to the next: an arc with its centre and radius, or straight. For a drawing. `grows`: it is one of the round parts, which get longer as they burn. */
+export interface Piece { from: number[]; to: number[]; arc: boolean; x: number; y: number; r: number; grows: boolean }
+/**
+ * The front of a port after a web y, piece by piece. `round` and `side`, mm all the way round: the corners that reach outward open into arcs, and the lines between them get shorter where
+ * two meet at a ridge. In a smooth line all that bulges outward counts as round. `open`: the angle of all arcs together, which is how fast they grow, mm for each mm of web.
+ */
+export function piecesAt(port: Port, y: number, R: number): { pieces: Piece[]; side: number; round: number; open: number; S: number } {
+  const half = halfSector(port), out = half.circles.map((c) => !!(c[5] || c[6])), smooth = port.kind === 'drawn' && !!port.curve, parts = partsAt(half, y), first = parts.length - half.edges.length, pieces: Piece[] = [];
+  const f = frontOf(parts.map((q, i) => ({ ...q, w: q.arc || (smooth && out[i - first] && out[i - first + 1]) ? 1 : 0 })), half.S, R, port.kind === 'drawn', pieces), open = pieces.reduce((s, q) => (q.arc && q.r > 0 ? s + 2 * Math.asin(Math.min(1, Math.hypot(q.to[0] - q.from[0], q.to[1] - q.from[1]) / 2 / q.r)) : s), 0);
+  return { pieces, side: f.perimeter - f.sweep, round: f.sweep, open: (open * 2 * Math.PI) / half.S, S: half.S };
+}
 /** The burning perimeter inside the case (mm) and the port area (mm²) after a web y has burned, in a case of radius R. Exact. */
 export function frontAt(port: Port, y: number, R: number): { perimeter: number; area: number } { const half = halfSector(port), f = frontOf(partsAt(half, y), half.S, R, port.kind === 'drawn'), free = freeAt(port, y); return free.web ? { perimeter: f.perimeter + free.perimeter, area: f.area - free.area } : f; }
 /** The same for parts that come from several ports, each after a web of its own. `sweep` is the perimeter with the weight w of each part: how fast the area grows. */
 /** `many`: a drawn port has a hundred parts and more, and each one shows only between two angles. Then only parts that share an angle are held against each other, which gives the same front in half the time. */
-export function frontOf(parts: Part[], S: number, R: number, many = false): { perimeter: number; area: number; sweep: number } {
+export function frontOf(parts: Part[], S: number, R: number, many = false, seen?: Piece[]): { perimeter: number; area: number; sweep: number } {
   const all: Part[] = [...parts, { arc: true, x: 0, y: 0, r: R }], span = many ? all.map((q): [number, number] => { if (q.a1 !== undefined) return [q.a0! - 1e-9, q.a1 + 1e-9]; const c = q as Extract<Part, { arc: true }>, l = Math.hypot(c.x, c.y), a = Math.atan2(c.y, c.x), w = c.r < l ? Math.asin(c.r / l) + 1e-9 : 7; return [a - w, a + w]; }) : [];
   // between two of these angles, the same part is the outermost one all the way
   const cuts = [0, S], cut = (a: number) => { if (a > 0 && a < S) cuts.push(a); };
@@ -304,6 +322,7 @@ export function frontOf(parts: Part[], S: number, R: number, many = false): { pe
     if (!q) continue;
     if (top >= R) { area += (R * R * (b - a)) / 2; continue; } // the flame is at the case here
     const [p1, p2] = [a, b].map((t) => { const c = Math.cos(t), s = Math.sin(t), r = along(q, c, s); return [r * c, r * s]; });
+    if (seen) seen.push({ from: p1, to: p2, grows: q.w === 1, ...(q.arc ? { arc: true, x: q.x, y: q.y, r: q.r } : { arc: false, x: 0, y: 0, r: 0 }) });
     area += (p1[0] * p2[1] - p1[1] * p2[0]) / 2;
     if (q.arc) {
       const [ux, uy, vx, vy] = [p1[0] - q.x, p1[1] - q.y, p2[0] - q.x, p2[1] - q.y], turn = Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy));

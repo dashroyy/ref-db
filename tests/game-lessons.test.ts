@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
+import { handOf, moveCorner, setArms, splitOf, startFrom } from '../src/lib/game/handport.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
 import { overall } from '../src/lib/game/outline.ts';
 import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
 import { setMake } from '../src/lib/game/make.ts';
-import { fire, propOf, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
+import { fire, grainOd, propOf, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
 
 const at = (d: MotorDesign) => { const bb = burnBackOf(d); return { d, bb, f: fire(d, { tempC: 20, holds: true }, bb) }; }, near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const page = (p: string) => existsSync(new URL(`../src/content/docs/${p}.mdx`, import.meta.url));
@@ -50,6 +51,12 @@ test('the numbers in the texts of the lessons are those of the model, and what a
   const seam = of('seam'), q = at(seam.start), lost = seen(seam.start, q.f, q.bb).plan.risk.lost; near(lost, 0.1, 0.15, 'one motor in ten'); assert.match(seam.task, /One motor in ten.*below 1 in 200.*£16,200 a motor in a batch of 12/); assert.deepEqual(met('seam', setMake(seam.start, { look: 'both' })).slice(0, 1), [true], 'two inspections do it');
   // the bands stand for the same time of burning, whatever it is, and the steel of the metal lesson is the low-alloy one
   assert.match(of('port').hint, /each one is the same time of burning/); assert.equal(of('metal').start.caseMat, 's4130'); assert.match(of('metal').task, /low-alloy steel/);
+});
+test('the lesson on the drawing board: its numbers are those of the board, its hint does it, and neither the star as it comes nor a bore that is only wide is enough', () => {
+  const l = LESSONS.find((q) => q.key === 'draw')!, look = (d: MotorDesign) => { const { f, bb } = at(d), s = seen(d, f, bb); return l.goals.map((g) => g.ok(s)); }, R = grainOd(l.start) / 2, q = splitOf(handOf(l.start), R), at_ = (i: number) => q.round.at(i)! + q.side.at(i)!, [a, b] = [...l.task.matchAll(/(\d+) mm/g)].map((m) => +m[1]);
+  near(at_(0), a, 0.004, 'the edge at the start'); near(q.around, b, 0.002, 'once round the case'); near(at_(q.y.findIndex((v) => v > q.web * 0.999)), b, 0.004, 'and there it ends');
+  const star = startFrom(l.start, 'star'), left = seen(star, at(star).f, at(star).bb).bb.sliverFraction; assert.equal(Math.round(100 * left), +l.hint.match(/(\d+)% of it/)![1]); assert.deepEqual(look(star), [true, true, false, true]); const [from, to] = l.hint.match(/from (\d+) to (\d+) mm/)!.slice(1).map(Number); assert.equal(handOf(star).pts[0][1], from); assert.deepEqual(look(moveCorner(star, 0, 0, to).d), [true, true, true, true]); assert.deepEqual(look(setArms(star, 9)).slice(2, 3), [true], 'more arms leave less');
+  assert.deepEqual(look(moveCorner(moveCorner(l.start, 0, 0, 86).d, 1, 1, 86).d), [true, true, true, false], 'hardly any web');
 });
 test('the lessons on the new choices: the numbers in their texts, and the easy way out does not meet the goals', () => {
   const of = (key: string) => LESSONS.find((q) => q.key === key)!, look = (d: MotorDesign) => { const { f, bb } = at(d); return seen(d, f, bb); }, met = (key: string, d: MotorDesign) => { const s = look(d); return of(key).goals.map((g) => g.ok(s)); }, set = (d: MotorDesign, key: string, v: string) => choiceOf(key).set(d, v);

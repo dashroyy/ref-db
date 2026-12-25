@@ -4,6 +4,7 @@
 // the option that means the same deletes the field. So every old design, link and order still reads, compares and fires the same.
 import { CHOICES as STOCK, FIELDS, LATER, choose, fieldsOf, getField, heldMount, idOf, isWide, randomDesign, rangeOf, rearPort, setField, setPort, tidy, type ChoiceKey, type Order } from './contract.ts';
 import { isFree } from '../grain.ts';
+import { movedWords, randomHand } from './handport.ts';
 import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { caseRi, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { MOUNTS, scaledMount } from './mount.ts';
@@ -78,7 +79,7 @@ const TABLE: Choice[] = [
       { v: 'end', name: 'End burner', why: 'No port at all: a full case that burns for a very long time.', price: 'Low thrust. The bare wall needs thick insulation.', can: (d) => onePiece(d) },
       { v: 'rod', name: 'Rod in a tube', why: 'A level push from two plain shapes: one grows, the other shrinks.', price: 'A grid has to hold the rod, and it weighs something.', sizes: sizesOfPort('rod'), can: oneShape },
       { v: 'sticks', name: 'Bundle of sticks', why: 'Two or three times the surface: a very hard, very short push.', price: 'Less propellant, and all of the wall is in the hot gas.', sizes: sizesOfPort('sticks'), can: oneShape },
-      { v: 'drawn', name: 'Drawn by hand', why: 'Your own shape: it starts as the one you have now.', price: 'A core of its own is dearer, and takes longer to make.', sizes: sizesOfPort('drawn') }],
+      { v: 'drawn', name: 'Drawn by hand', why: 'Opens a drawing board, and starts from the port you have now.', price: 'A core of its own is dearer, and takes longer to make.', sizes: sizesOfPort('drawn') }],
   },
   {
     key: 'tips', part: 'charge', label: 'Points of the star', ask: 'Sharp points, or wide ones?', page: 'motor/propellant-grain', look: 'port', fit: 'pressure', shown: (d) => d.port.kind === 'star' || d.rear?.port.kind === 'star', now: (d) => (isWide(d.port) || isWide(d.rear?.port) ? 'wide' : 'sharp'),
@@ -165,6 +166,7 @@ const said = (v: number, unit: string) => `${String(v).replace('-', '−')}${uni
 export function wordsOf(a: MotorDesign, b: MotorDesign): string[] {
   const out: string[] = []; for (const c of CHOICES) { const own = c.key === 'propellant' && a.mixName !== b.mixName, p = own ? nameOf(c, a) : optionOf(c, a).name, q = own ? nameOf(c, b) : optionOf(c, b).name; if (p !== q) out.push(`${c.look === 'stock' && c.label === 'Material' ? `${PART_NAMES[c.part]}, material` : c.label}: ${p} to ${q}`); }
   const fresh = a.propellant !== b.propellant; for (const part of Object.keys(PART_NAMES) as Part[]) { if (part === 'propellant' && fresh) continue; const mine = new Set(sizesOf(part, a, true).map((r) => r.key)); for (const r of sizesOf(part, b, true)) { if (!mine.has(r.key)) continue; const x = getField(a, r.key), y = getField(b, r.key); if (x !== y) out.push(`${part === 'insulation' ? `Insulation, ${r.label[0].toLowerCase()}${r.label.slice(1)}` : r.label}: ${said(x, '')} to ${said(y, r.unit)}`); } }
+  if (a.port.kind === 'drawn' && b.port.kind === 'drawn') out.push(...movedWords(a.port, b.port));
   const p = a.bolts, q = b.bolts, m = makeOf(a), n = makeOf(b); if (p && q && (b.joint ?? 'flange') === 'flange' && (p.n !== q.n || p.size !== q.size || p.cls !== q.cls)) out.push(`Bolts: ${p.n} × M${p.size}, ${p.cls} to ${q.n} × M${q.size}, ${q.cls}`);
   if (m.route !== n.route) out.push(`Route of the case: ${ROUTES[m.route].name} to ${ROUTES[n.route].name}`); if (m.look !== n.look) out.push(`Inspection of the case: ${LOOKS[m.look].name} to ${LOOKS[n.look].name}`); if (m.proof !== n.proof) out.push(`Proof test: ${m.proof ? `${m.proof.toFixed(2)} ×` : 'none'} to ${n.proof ? `${n.proof.toFixed(2)} ×` : 'none'}`); if (m.charge !== n.charge) out.push(`Inspection of the charge: ${CHARGE_LOOKS[m.charge].name} to ${CHARGE_LOOKS[n.charge].name}`);
   return out;
@@ -178,5 +180,5 @@ export function atSize(d: MotorDesign, D: number): MotorDesign {
 export function randomMotor(r: () => number): MotorDesign {
   let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour', 'mount']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d)), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
   d = atSize(d, Math.round(DIAMETERS[0] * (DIAMETERS[1] / DIAMETERS[0]) ** r()));
-  for (const f of LATER) if (f.has!(d)) { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); } return d;
+  for (const f of LATER) if (f.has!(d) && f.port !== 'drawn') { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); } return d.port.kind === 'drawn' ? randomHand(d, r) : d;
 }

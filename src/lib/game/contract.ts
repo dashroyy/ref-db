@@ -134,9 +134,10 @@ export function setPort(d: MotorDesign, kind: Port['kind']): MotorDesign {
   for (const key of ['insulation', 'grainLength', 'throatD', 'exitD']) num(e)[key] = hold(e, key, num(e)[key]); const q = tidy(e), P = propOf(q), A = kind === 'end' ? (Math.PI / 4) * grainOd(q) ** 2 : Math.max(...burnBackOf(q, 160).steps.map((s) => s.burnArea));
   const throat = hold(q, 'throatD', Math.sqrt((4 * A) / knFor(P, 7) / Math.PI)); return tidy({ ...q, throatD: throat, exitD: hold(q, 'exitD', 2.8 * throat) });
 }
-/** What a player starts to draw from: the port that the motor has, with the same corners. A round bore and a charge without a port of that kind give the shape of PORTS. */
+/** What a player starts to draw from: the port that the motor has, with the same corners. A charge without a port of that kind gives the shape of PORTS. */
 export function drawnFrom(d: MotorDesign): Port {
   const p = d.port, r = (v: number) => +v.toFixed(1); if (p.kind === 'drawn') return p;
+  if (p.kind === 'circular') return { kind: 'drawn', arms: 6, pts: [[0, r(p.d / 2)], [1, r(p.d / 2)]], curve: true }; // a round bore: a smooth line through two points as far out as each other
   if (p.kind === 'star') return { kind: 'drawn', arms: p.points, pts: [[0, r(p.tipD / 2)], ...(p.open ? [[p.open, r(p.tipD / 2)] as [number, number]] : []), [1, r(p.valleyD / 2)]], ...(p.fillet ? { round: p.fillet } : {}) };
   if (p.kind === 'slots') { const S = Math.PI / p.slots, L = p.slotD / 2, w = p.slotW / 2, c = p.coreD / 2, foot = Math.asin(Math.min(1, w / c)) / S, tip = Math.atan2(w, L) / S; if (foot < 0.98) return { kind: 'drawn', arms: Math.max(2, p.slots), pts: [[0, r(L)], [tip, r(Math.hypot(L, w))], [foot, r(c)], ...[1, 2].map((i): [number, number] => [foot + ((1 - foot) * i) / 3, r(c)]), [1, r(c)]] }; }
   return scalePort(PORTS.drawn, d.caseOd / 200);
@@ -273,6 +274,8 @@ function pushed(port: Port, key: string, x: number, d: MotorDesign): Port {
   if (port.kind === 'sticks' && key === 'stickBore') port.stickD = Math.max(port.stickD, Math.ceil(2 * (x + 6 * (d.caseOd / 200)) - 1e-9) / 2);
   return port;
 }
+/** The radii between which the corners of a drawn port stay, mm: room for a core at the axis, and propellant left at the case. */
+export const cornerRange = (d: MotorDesign): [number, number] => [10 * (d.caseOd / 200), topOf(d) / 2];
 /** A drawn port with other corners: [share, radius in mm] each. They come out in order, inside the charge, and seen from the axis. */
 export const setCorners = (d: MotorDesign, pts: [number, number][], curve = d.port.kind === 'drawn' && !!d.port.curve): MotorDesign => (d.port.kind === 'drawn' ? tidy({ ...d, port: { ...d.port, pts: pts.map(([u, r]): [number, number] => [u, r1(r, isFine(d) ? 0.01 : 0.1)]), curve } }) : d);
 

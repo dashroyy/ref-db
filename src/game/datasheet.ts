@@ -10,6 +10,7 @@
 import { degrees } from '../lib/game/contract.ts';
 import { UNNAMED, type Company, type Growth } from '../lib/game/company.ts';
 import { SCALES, acrossOf, drawingOf, type Drawing } from '../lib/game/drawing.ts';
+import { degOf, drawnWords, type Hand } from '../lib/game/handport.ts';
 import { T_REF, type MotorDesign } from '../lib/game/motor.ts';
 import { kg, sheetOf, type Asked, type Fact, type Run, type Sheet } from '../lib/game/sheet.ts';
 import { minus } from '../lib/game/words.ts';
@@ -66,9 +67,14 @@ const section = (q: Drawing, say: string) => inside(svg('svg', { viewBox: `0 0 $
 const cutScale = (d: MotorDesign, q: Drawing) => SCALES.find((s) => s >= q.scale && d.caseOd / s <= (q.cuts.length > 1 ? 21 : 43)) ?? 50; // mm of paper for the case, and never larger than the section
 function cuts(d: MotorDesign, q: Drawing): HTMLElement {
   const scale = cutScale(d, q);
-  return h('figure', { className: 'ds-cuts' }, h('div', {}, ...q.cuts.map((c) => { const a = acrossOf(d, c.x, scale); return h('div', {}, inside(svg('svg', { viewBox: `0 0 ${a.size.toFixed(2)} ${a.size.toFixed(2)}`, style: `width: calc(${a.size.toFixed(2)} * var(--u)); height: calc(${a.size.toFixed(2)} * var(--u))`, role: 'img', 'aria-label': `Cut ${c.name}–${c.name} across the charge` }), a.svg), h('b', {}, `${c.name}–${c.name}, 1:${scale}`)); })), h('figcaption', {}, d.port.kind === 'end' ? 'The charge has no port. It burns from the end at the nozzle.' : 'Dashed: the burning surface after a third and two thirds of the web.'));
+  return h('figure', { className: 'ds-cuts' }, h('div', {}, ...q.cuts.map((c) => { const a = acrossOf(d, c.x, scale); return h('div', {}, inside(svg('svg', { viewBox: `0 0 ${a.size.toFixed(2)} ${a.size.toFixed(2)}`, style: `width: calc(${a.size.toFixed(2)} * var(--u)); height: calc(${a.size.toFixed(2)} * var(--u))`, role: 'img', 'aria-label': `Cut ${c.name}–${c.name} across the charge` }), a.svg), h('b', {}, `${c.name}–${c.name}, 1:${scale}`)); })), h('figcaption', {}, d.port.kind === 'end' ? 'The charge has no port. It burns from the end at the nozzle.' : 'Dashed: the burning surface after a third and two thirds of the web.'), ...(d.port.kind === 'drawn' ? pointsOf(d.port) : []));
 }
 
+/** The points of a drawn port as a drawing gives them: a table, in two halves where it is long. */
+function pointsOf(p: Hand): HTMLElement[] {
+  const row = ([u, r]: Hand['pts'][number], i: number) => h('tr', {}, h('th', { scope: 'row', className: 'n' }, String(i + 1)), h('td', { className: 'n' }, r.toFixed(1)), h('td', { className: 'n' }, degOf(p, u).toFixed(1))), n = p.pts.length > 5 ? Math.ceil(p.pts.length / 2) : p.pts.length, rows = p.pts.map(row);
+  return [h('p', {}, drawnWords(p)), h('div', { className: 'ds-pts' }, ...[rows.slice(0, n), rows.slice(n)].filter((q) => q.length).map((q) => h('table', { className: 'ds-t' }, h('thead', {}, h('tr', {}, ...['Point', 'Radius', 'Angle, °'].map((t) => h('th', { scope: 'col', className: 'n' }, t)))), h('tbody', {}, ...q))))];
+}
 // ---- the pages ----
 const table = (rows: Fact[], cls = '') => h('table', { className: `ds-t ${cls}` }, h('tbody', {}, ...rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', { className: 'n' }, r.v), h('td', {}, r.unit)))));
 /** A table in two halves, side by side. */

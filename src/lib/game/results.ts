@@ -183,14 +183,16 @@ export function whatIfSteps(d: MotorDesign, sandbox: boolean, tempC = T_REF, by 
     const was = (base ??= run(d)), q = run(e, T), pct = (k: Effect) => (was.v[k] > 0 ? 100 * (q.v[k] / was.v[k] - 1) : NaN), limit: Change['limit'] = {}; for (const k of Object.keys(q.ok) as Effect[]) if (q.ok[k] !== was.ok[k]) limit[k] = q.ok[k] ? 'meets' : 'breaks';
     return { key, label, from, to, limit, peak: pct('peak'), impulse: pct('impulse'), mass: pct('mass'), time: pct('time'), burst: pct('burst'), port: pct('port'), bond: q.v.bond - was.v.bond };
   };
-  const skip = ['caseOd', 'dome', 'domeWall', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma', 'open', 'rear.open', 'pins.n', 'pins.size'], whole = (f: { key: string }) => /^(rear\.)?(points|slots)$|^grooves\.n$/.test(f.key), less = by < 0 ? -1 : 1, out = fieldsOf(d, sandbox).filter((f) => !skip.includes(f.key) && !(whole(f) && getField(d, f.key) + less < rangeOf(f, d)[0])).map((f) => () => {
+  const skip = ['caseOd', 'dome', 'domeWall', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma', 'open', 'rear.open', 'pins.n', 'pins.size'], whole = (f: { key: string }) => /^(rear\.)?(points|slots)$|^grooves\.n$|^arms$/.test(f.key), less = by < 0 ? -1 : 1, out = fieldsOf(d, sandbox).filter((f) => !skip.includes(f.key) && !(whole(f) && getField(d, f.key) + less < rangeOf(f, d)[0])).map((f) => () => {
     const v = getField(d, f.key), to = whole(f) ? v + less : v * (1 + by), show = (x: number) => `${+x.toFixed(whole(f) ? 0 : 2)}${f.unit ? (f.unit === '°' ? '°' : ` ${f.unit}`) : ''}`;
     return row(f.key, f.key === 'endInsulation' ? 'Insulation at the ends' : f.key === 'hotInsulation' ? 'Insulation where the flame is early' : f.part === 'insulation' ? 'Insulation' : f.label, show(v), show(to), put(d, f.key, to));
   });
+  const p = d.port; if (p.kind === 'drawn') out.push(() => row('pts', 'Size of the drawn port', '100%', `${Math.round(100 * (1 + by))}%`, { ...d, port: { ...p, pts: p.pts.map(([u, r]): [number, number] => [u, r * (1 + by)]) } }));
   return [...out, () => row('temp', 'Temperature of the motor', `${tempC} °C`, `${tempC + 20 * less} °C`, d, tempC + 20 * less)];
 }
 /** Set a dimension as it is, without its range or step. */
 function put(d: MotorDesign, key: string, v: number): MotorDesign {
+  if (d.port.kind === 'drawn' && (key === 'arms' || key === 'round')) return { ...d, port: { ...d.port, [key]: v } };
   if (LATER.some((q) => q.key === key)) { const [a, b] = key.split('.'); return tidy(key === 'open' || key === 'fillet' ? { ...d, port: { ...d.port, [key]: v } as MotorDesign['port'] } : !b ? { ...d, [key]: v } : a === 'rear' ? { ...d, rear: { ...d.rear!, ...(b === 'share' ? { share: v } : { port: { ...d.rear!.port, [b]: v } as MotorDesign['port'] }) } } : { ...d, [a]: { ...(d as unknown as Record<string, object>)[a], [b]: v } }); }
   const f = FIELDS.find((q) => q.key === key)!; if (f.port) return { ...d, port: { ...d.port, [key]: v } as MotorDesign['port'] };
   if (f.within === 'burn') return { ...d, burn: { r7: getField(d, 'r7'), n: getField(d, 'n'), [key]: v } }; return { ...d, [key]: v };

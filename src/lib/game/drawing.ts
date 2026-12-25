@@ -9,6 +9,7 @@
 // A motor that is too long for the paper is broken inside its charge, as drawings do. The scale holds on both sides of the break, and a dimension across it is the true one.
 // Features that stand in a circle (nozzles, holes, bolts, pins) are turned into the plane of the cut, also when their number is odd.
 import { frontRadii } from '../grain.ts';
+import type { Port } from '../grain.ts';
 import { radiiAt } from '../grain3d.ts';
 import { caseRi, chargeOf, grainOd, liningOd, nozzlesOf, type MotorDesign } from './motor.ts';
 import { bodiesOf, circlesOf, isLoose, lastWebOf } from './free.ts';
@@ -141,6 +142,13 @@ function acrossFree(d: MotorDesign, scale: number): { svg: string; size: number;
   const out = [fill(move(at(Ro), true) + move(at(Ri), true), '#fff'), stroke(hatch([at(Ro), at(Ri)], 45, 1).map((q) => move(q)).join(''), thin), fill(move(at(Ri), true) + move(at(R), true), '#8a8a8a'), dotted(solid, web / scale < 3 ? 1.2 : 2.4), ...[1 / 3, 2 / 3].map((g) => stroke(of(web * g).map((r) => move(r, true)).join(''), '.13', ' stroke-dasharray="1.1 .7"')), ...[at(Ro), at(Ri), at(R), ...of(0)].map((r) => stroke(move(r, true), line)), stroke(move([[m - e, m], [m + e, m]]) + move([[m, m - e], [m, m + e]]), dims, ' stroke-dasharray="5 .9 .7 .9"')];
   return { svg: out.join(''), size, web };
 }
+/** The points of half an arm of a drawn port, with their numbers. The table of their radii and angles stands below the cut. Where both sides are taken a number is left out. */
+function pointsOn(p: Extract<Port, { kind: 'drawn' }>, m: number, scale: number): string[] {
+  const out: string[] = [], last: number[][] = [], P = p.pts, S = Math.PI / p.arms; P.forEach(([u, r], i) => { // a number stands in the propellant, square to the line, or on the other side of it
+    const a = S * u, on = i > 0 && i < P.length - 1, up = on ? r * S * (P[i + 1][0] - P[i - 1][0]) : 1, by = on ? P[i - 1][1] - P[i + 1][1] : 0, k = 1.6 / Math.hypot(up, by), x = m + (r / scale) * Math.sin(a), y = m - (r / scale) * Math.cos(a), free = [k, -k].map((q) => [x + q * (up * Math.sin(a) + by * Math.cos(a)), y - q * (up * Math.cos(a) - by * Math.sin(a))]).find(([v, w]) => last.every(([g, h]) => Math.hypot(g - v, h - w) > 1.3)); out.push(`<circle cx="${f2(x)}" cy="${f2(y)}" r=".38" fill="#000"/>`);
+    if (free) { last.push(free); out.push(text(free[0], free[1] + 0.7, String(i + 1), 2, ' stroke="#fff" stroke-width=".7" paint-order="stroke" stroke-linejoin="round"')); }
+  }); return out;
+}
 /** The charge and the case cut across, 1:scale, with the burning surface after a third and two thirds of the web. */
 export function acrossOf(d: MotorDesign, x: number, scale: number): { svg: string; size: number; web: number } {
   if (isLoose(d)) return acrossFree(d, scale);
@@ -148,5 +156,6 @@ export function acrossOf(d: MotorDesign, x: number, scale: number): { svg: strin
   const front = (y: number) => radiiAt(c, p, x, y, angles, frontRadii), port = front(0), most = Math.max(...port), web = R - most, solid = most <= 0, Ro = d.caseOd / 2, Ri = caseRi(d), h = d.mount, Rl = h ? liningOd(d) / 2 : R, Rs = h?.kind === 'loose' ? R + h.sleeve : Rl, out: string[] = []; // Rl: inside of the insulation. Rs: outside of the sleeve or of the filler
   out.push(fill(move(at(Ro), true) + move(at(Ri), true), '#fff'), stroke(hatch([at(Ro), at(Ri)], 45, 1).map((q) => move(q)).join(''), thin), fill(move(at(Ri), true) + move(at(Rl), true), '#8a8a8a'), ...(h?.kind === 'loose' ? [stroke(hatch([at(Rs), at(R)], 0, LOOKS.sleeve.gap!).map((q) => move(q)).join(''), thin)] : h ? [dotted([at(Rs), at(R)], LOOKS.filler.dots!)] : []), dotted(solid ? [at(R)] : [at(R), at(port)], l.port && d.rear && x > d.grainLength * (1 - d.rear.share) ? 1.7 : 2.4));
   if (!solid) for (const g of [1 / 3, 2 / 3]) out.push(stroke(move(at(front(web * g)), true), '.13', ' stroke-dasharray="1.1 .7"')); for (const r of [at(Ro), at(Ri), at(R), ...(h ? [at(Rl)] : []), ...(Rs < Rl ? [at(Rs)] : []), ...(solid ? [] : [at(port)])]) out.push(stroke(move(r, true), line, ' stroke-linejoin="round"'));
-  const e = Ro / scale + 2.5; out.push(stroke(move([[m - e, m], [m + e, m]]) + move([[m, m - e], [m, m + e]]), dims, ' stroke-dasharray="5 .9 .7 .9"')); return { svg: out.join(''), size, web: solid ? d.grainLength : web };
+  const e = Ro / scale + 2.5; out.push(stroke(move([[m - e, m], [m + e, m]]) + move([[m, m - e], [m, m + e]]), dims, ' stroke-dasharray="5 .9 .7 .9"'));
+  if (l.port?.kind === 'drawn' && !(d.rear && x > d.grainLength * (1 - d.rear.share))) out.push(...pointsOn(l.port, m, scale)); return { svg: out.join(''), size, web: solid ? d.grainLength : web };
 }
