@@ -1,4 +1,4 @@
-// Ten motors to start from. Each is a short recipe on the table of choices and not a stored design, so it follows the rules of the game when they change.
+// The motors to start from. Each is a short recipe on the table of choices and not a stored design, so it follows the rules of the game when they change.
 import { CONTRACT, caseLimit, burnBackOf, rangeOf, FIELDS, LATER, SANDBOX, setField, sizeThroat, type Order } from './contract.ts';
 import { bondOf } from './heat.ts';
 import { setMake, type Make } from './make.ts';
@@ -19,6 +19,8 @@ export const TEMPLATES: Template[] = [
   { key: 'shop', name: 'Shop-floor special', say: 'A small aluminium tube turned from bar: nothing welded, nothing exotic.', learn: 'What is cheap to make when only a few are ordered.', set: { port: 'circular', caseMat: 'aluminium', joint: 'thread', coneMat: 'gphen', insul: 'nbr' }, size: { caseOd: 100, d: 38, grainLength: 500, insulation: 4, endInsulation: 10.7 }, peak: 6, hold: 2.1, ratio: 5.5, make: { route: 'bar', look: 'none' } },
   { key: 'four', name: 'Four nozzles', say: 'Short and wide, with four small nozzles, for a space that is not deep.', learn: 'Four nozzles make the cones half as long, and wear faster.', set: { port: 'slots', nozzles: '4', propellant: 'd', insert: 'cc' }, size: { caseOd: 320, grainLength: 520, dome: 0.75, slots: 6, slotD: 200, coreD: 90, slotW: 12, insulation: 6 }, peak: 7, hold: 1.95, ratio: 8 },
   { key: 'pencil', name: 'Pencil', say: 'Long and thin, with gas that races through a narrow port.', learn: 'Watch the pressure at the start: that is erosive burning.', set: {}, size: { caseOd: 110, grainLength: 950, points: 6, tipD: 70, valleyD: 36, insulation: 4.6 }, peak: 9, hold: 2, ratio: 7 },
+  { key: 'rod', name: 'Rod and tube', say: 'A round bore with a rod standing in it: the same push from the first moment to the last.', learn: 'One surface grows while the other shrinks. A grid has to hold the rod.', set: { port: 'rod' }, size: { grainLength: 900, boreD: 118, rodD: 72, insulation: 4 }, peak: 8, hold: 1.95, ratio: 8 },
+  { key: 'sticks', name: 'Seven sticks', say: 'Seven loose tubes of propellant, burning outside and inside: a hard push for a second.', learn: 'Two or three times the surface, less propellant, and a wall that is bare from the start.', set: { port: 'sticks' }, size: { grainLength: 700, sticks: 7, stickD: 56, stickBore: 20, insulation: 4 }, peak: 8, hold: 1.95, ratio: 6 },
 ];
 const made = new Map<string, MotorDesign>(), top = (d: MotorDesign, key: string) => rangeOf([...FIELDS, ...LATER].find((f) => f.key === key)!, d)[1];
 /** Builds a motor to start from: its choices, its sizes, the throat for its pressure, the wall for its strength, and as much insulation as keeps the case cool. The recipe says what that comes to, so mostly one round is enough. */
