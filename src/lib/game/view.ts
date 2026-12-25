@@ -122,3 +122,5 @@ export function makePace(at: Step, n = 60, first: Step = at) {
     },
   };
 }
+/** How far the axis of a second motor lies above that of the first one, mm, when both stand in one picture: between them is a third of the wider one. */
+export const heightOf = (dia: number, above: number) => (dia + above) / 2 + Math.max(dia, above) / 3;
