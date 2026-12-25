@@ -9,7 +9,8 @@ structure of [`src/content/docs/motor/case-sizing.mdx`](src/content/docs/motor/c
 4. **The physics** — equations in KaTeX (`$…$`, `$$…$$`), every symbol defined in words.
 5. **Tool** — an interactive component in `src/components/`, calling pure functions in `src/lib/`.
 6. **Worked example** — the tool's default inputs, solved by hand step by step. The same numbers are asserted in
-   `tests/`.
+   `tests/`. Some pages have problems to solve after it (`src/lib/problems/`): the answer comes from the function of the
+   tool, and `tests/problems.test.ts` checks the steps over 200 sets of numbers.
 7. **Where this stops** — the method's limits and the classic mistakes.
 8. **On the drawing** — how the result is specified and verified.
 9. **References** — open literature first, then the governing standards.

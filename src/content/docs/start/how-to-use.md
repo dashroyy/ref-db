@@ -49,6 +49,7 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
 4. **The physics:** the equations, each one explained in words.
 5. **The tool:** an interactive calculator that uses the same equations. *Copy link* shares your exact inputs.
 6. **Worked example:** the result of the tool calculated by hand, step by step, so that you can check the two.
+   Ten pages have [problems to solve](../problems/) next to it, with new numbers each time and a check of your answer.
 7. **Where this stops:** the limits of the method, and the errors that experienced engineers look for.
 8. **On the drawing:** how to specify and verify the result.
 9. **References:** open literature and the standards that control the real design.

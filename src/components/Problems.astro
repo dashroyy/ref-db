@@ -1,0 +1,171 @@
+---
+// Problems to solve: three for a page, with new numbers each time. The text, the answer, the hint and the steps are in
+// src/lib/problems/, and the answer comes from the function that the calculator of the page uses. Here is only how they look and
+// what the buttons do. The first set of numbers is in the page itself; the script then draws a new one, when the reader comes near.
+import katex from 'katex';
+import { material } from '../lib/materials';
+import { LOAD, anchor } from '../lib/problems/index';
+import { sayOf, setOf, within } from '../lib/problems/core';
+import { ALLOYS } from '../lib/problems/selection';
+
+interface Props { page: string }
+const { page } = Astro.props, base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const data = page === 'selection' ? Object.entries(ALLOYS).map(([key, name]) => { const m = material(key)!; return { name, rho: m.rho, Fty: m.Fty, E: m.E, kic: m.kic }; }) : undefined;
+const list = (await LOAD[page]()).problems(data);
+const tex = (t: string) => katex.renderToString(t, { throwOnError: true, strict: 'ignore' }).replace(/<annotation[\s\S]*?<\/annotation>/g, '');
+---
+
+<section class="probs not-content" data-probs={page} aria-label="Problems to solve">
+  <p class="pb-lead">
+    Three problems, with new numbers each time. Your answer is compared with the calculation of this site, and the steps come after your first try.{' '}
+    <a href={`${base}start/problems/`}>All problems</a>
+  </p>
+  {list.map((p, i) => { const v = setOf(p, 1); return (
+    <details class="pb" id={anchor(p.id)} data-pb={p.id} open={i === 0}>
+      <summary><span class="pb-n" aria-hidden="true">{i + 1}</span><span class="pb-t">{p.title}</span><span class="pb-m" data-mark></span></summary>
+      <div class="pb-in">
+        <p class="pb-text"><span data-text set:html={p.text(v)} /> <b>{p.ask}</b></p>
+        <form data-form novalidate>
+          <label class="pb-a"><span>{p.name}</span><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="30" name="answer" aria-describedby={`pb-w-${p.id}`} /></label>
+          {p.units.length > 1 ? <label class="pb-u"><span>Unit</span><select name="unit"><option value="-1">Choose</option>{p.units.map((u, k) => <option value={k}>{u.u}</option>)}</select></label>
+            : p.units[0].u && <span class="pb-fix">{p.units[0].u}</span>}
+          <button type="submit" class="pb-go">Check</button>
+          <span class="pb-w" id={`pb-w-${p.id}`}>Counts as right: {within(p)}</span>
+        </form>
+        <p class="pb-say" role="status" data-say></p>
+        <div class="pb-bar">
+          <button type="button" data-do="hint" aria-expanded="false" aria-controls={`pb-h-${p.id}`}>Hint</button>
+          <button type="button" data-do="steps" aria-expanded="false" aria-controls={`pb-s-${p.id}`} disabled title="After your first try">Steps</button>
+          <button type="button" data-do="new">New numbers</button>
+          <button type="button" data-do="link" class="pb-set" title="Copy a link to this problem with these numbers">Set <span data-set>1</span></button>
+        </div>
+        <p class="pb-hint" id={`pb-h-${p.id}`} data-hint hidden data-pagefind-ignore><b>Hint.</b> <Fragment set:html={p.hint} /></p>
+        <ol class="pb-steps" id={`pb-s-${p.id}`} data-steps hidden data-pagefind-ignore>
+          {p.steps.map((s) => (
+            <li><p data-step-say set:html={sayOf(s, v)} />{s.tex && <div class="pb-tex" set:html={tex(s.tex)} />}<p class="pb-work" data-step-work set:html={s.work(v)} /></li>
+          ))}
+        </ol>
+      </div>
+    </details>
+  ); })}
+  {data && <script type="application/json" data-alloys set:html={JSON.stringify(data)}></script>}
+</section>
+
+<script>
+  import { LOAD, anchor } from '../lib/problems/index';
+  import { anySet, check, readSet, sayOf, setOf, type Problem } from '../lib/problems/core';
+  import { WORD, after, load, save } from '../lib/problems/progress';
+
+  const q = new URLSearchParams(location.search), wanted = q.get('problem'), wantedSet = readSet(q.get('n'));
+  document.querySelectorAll<HTMLElement>('[data-probs]').forEach((root) => {
+    const page = root.dataset.probs!, cards = [...root.querySelectorAll<HTMLDetailsElement>('[data-pb]')];
+    const mark = () => { const p = load(); for (const c of cards) { const m = p[`${page}/${c.dataset.pb}`], el = c.querySelector<HTMLElement>('[data-mark]')!; el.textContent = m ? WORD[m.s] : ''; el.dataset.s = m?.s ?? ''; } };
+    mark(); addEventListener('storage', mark); addEventListener('pageshow', (e) => { if (e.persisted) mark(); });
+
+    const start = (list: Problem[]) => cards.forEach((card) => {
+      const p = list.find((x) => x.id === card.dataset.pb)!, $ = <T extends HTMLElement>(s: string) => card.querySelector<T>(s)!;
+      const form = $<HTMLFormElement>('[data-form]'), answer = form.elements.namedItem('answer') as HTMLInputElement, unit = form.elements.namedItem('unit') as HTMLSelectElement | null;
+      const say = $('[data-say]'), hint = $('[data-hint]'), steps = $('[data-steps]'), btn = (k: string) => $<HTMLButtonElement>(`[data-do="${k}"]`);
+      let n = 1, v: any, seen = false, timer = 0; // seen: the steps of this set have been open, so an answer no longer shows that the reader can do it
+      const tell = (t: string, kind = '') => { say.textContent = t; say.dataset.kind = kind; };
+      const open = (el: HTMLElement, b: HTMLButtonElement, on: boolean) => { el.hidden = !on; b.setAttribute('aria-expanded', String(on)); };
+      const draw = (to: number) => {
+        n = to; v = setOf(p, n); seen = false; answer.value = ''; if (unit) unit.value = '-1'; tell('');
+        $('[data-text]').innerHTML = p.text(v); $('[data-set]').textContent = String(n);
+        card.querySelectorAll('[data-step-say]').forEach((el, i) => (el.innerHTML = sayOf(p.steps[i], v))); card.querySelectorAll('[data-step-work]').forEach((el, i) => (el.innerHTML = p.steps[i].work(v)));
+        open(hint, btn('hint'), false); open(steps, btn('steps'), false); btn('steps').disabled = true; btn('steps').title = 'After your first try';
+      };
+      draw(wanted === p.id && wantedSet ? wantedSet : anySet());
+      form.addEventListener('submit', (e) => {
+        e.preventDefault(); const r = check(p, v, answer.value, unit ? +unit.value : 0);
+        if (r.kind === 'none') { tell(r.say, 'ask'); (answer.value.trim() && unit && +unit.value < 0 && !/read/.test(r.say) ? unit : answer).focus(); return; }
+        btn('steps').disabled = false; btn('steps').title = '';
+        if (r.ok && seen) tell(`${r.say} You had the steps open. Take new numbers to solve it alone.`, 'ok'); else tell(r.say, r.ok ? 'ok' : 'no');
+        save(after(load(), `${page}/${p.id}`, r.ok && !seen, new Date().toISOString().slice(0, 10))); mark();
+        if (r.ok) open(steps, btn('steps'), true);
+      });
+      card.addEventListener('click', async (e) => {
+        const b = (e.target as Element).closest<HTMLButtonElement>('[data-do]'); if (!b) return;
+        if (b.dataset.do === 'hint') open(hint, b, hint.hidden);
+        if (b.dataset.do === 'steps') { open(steps, b, steps.hidden); seen = true; }
+        if (b.dataset.do === 'new') { draw(anySet()); tell('New numbers.'); answer.focus({ preventScroll: true }); }
+        if (b.dataset.do === 'link') {
+          const url = `${location.origin}${location.pathname}?problem=${p.id}&n=${n}#${anchor(p.id)}`; let t = 'Link copied. It opens this problem with these numbers.';
+          try { await navigator.clipboard.writeText(url); } catch { try { history.replaceState(null, '', url); t = 'The link is in the address bar.'; } catch { t = url; } }
+          const [was, kind] = [say.textContent ?? '', say.dataset.kind ?? '']; clearTimeout(timer); tell(t); timer = window.setTimeout(() => { if (say.textContent === t) tell(was, kind); }, 4000);
+        }
+      });
+    });
+    let going = false;
+    const go = async () => { if (going) return; going = true; const data = root.querySelector('[data-alloys]')?.textContent; start((await LOAD[page]()).problems(data ? JSON.parse(data) : undefined)); };
+    // a link to one problem opens it, also below a tool that still takes its size
+    const aim = () => { const c = cards.find((x) => `#${x.id}` === location.hash || (!location.hash && x.dataset.pb === wanted)); if (!c) return; c.open = true; go(); [0, 200, 600].forEach((ms) => setTimeout(() => c.scrollIntoView({ block: 'start' }), ms)); };
+    aim(); addEventListener('hashchange', aim);
+    new IntersectionObserver((seen, io) => { if (seen.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '1200px 0px' }).observe(root);
+    root.addEventListener('focusin', go, { once: true });
+  });
+</script>
+
+<style is:global>
+  .probs { margin: 1.25rem 0 1.75rem; border: 1px solid var(--rd-line); border-radius: var(--r3); background: var(--rd-panel); font-size: 0.95rem; line-height: 1.55; color: var(--rd-ink); }
+  .probs p { margin: 0; }
+  .probs [hidden] { display: none !important; }
+  .pb-lead { padding: 0.95rem 1.25rem; font-size: 0.88rem; color: var(--rd-muted); }
+  .pb-lead a { color: var(--sl-color-text-accent); white-space: nowrap; }
+  .pb { border-top: 1px solid var(--rd-line); scroll-margin-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height) + 0.5rem); }
+  .pb > summary { display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1.25rem; cursor: pointer; list-style: none; font-weight: 600; }
+  .pb > summary::-webkit-details-marker { display: none; }
+  .pb > summary::after { content: ''; flex: none; width: 0.45rem; height: 0.45rem; margin: 0 0.2rem 0.2rem 0; border: solid var(--rd-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 0.15s; }
+  .pb[open] > summary::after { transform: translateY(0.2rem) rotate(-135deg); }
+  .pb > summary:hover { background: color-mix(in srgb, var(--rd-ink) 4%, transparent); }
+  .pb > summary:focus-visible { outline-offset: -2px; }
+  .pb:last-of-type > summary:last-child, .pb:last-of-type:not([open]) > summary { border-radius: 0 0 var(--r3) var(--r3); }
+  .pb-n { flex: none; min-width: 0.7rem; font-weight: 400; color: var(--rd-muted); font-variant-numeric: tabular-nums; }
+  .pb-t { flex: 1; min-width: 0; }
+  .pb-m { flex: none; font-size: 0.82rem; font-weight: 500; color: var(--rd-muted); }
+  .pb-m[data-s='solved'] { color: var(--rd-ok); }
+  .pb-m[data-s='solved']::before { content: '✓ '; }
+  .pb-in { display: grid; gap: 0.95rem; padding: 0.1rem 1.25rem 1.25rem 2.7rem; }
+  .pb-text { max-width: 44rem; font-variant-numeric: tabular-nums; }
+  .pb-text b { font-weight: 600; }
+  .pb sub, .pb sup { font-size: 0.75em; line-height: 0; }
+  .pb form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; }
+  .pb label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--rd-muted); }
+  .pb label.pb-a { flex: 0 1 13rem; }
+  .pb :is(input, select) {
+    height: 2.4rem; min-width: 0; width: 100%; margin: 0; padding: 0 0.6rem; font: 400 1rem/1.2 var(--sl-font); font-variant-numeric: tabular-nums; color: var(--rd-ink);
+    background: color-mix(in srgb, var(--rd-panel) 40%, var(--rd-panel2)); border: 1px solid color-mix(in srgb, var(--rd-muted) 45%, var(--rd-line)); border-radius: var(--r1);
+  }
+  .pb :is(input, select):hover { border-color: var(--rd-muted); }
+  .pb :is(input, select):focus-visible { outline: 2px solid var(--rd-blue); outline-offset: 1px; }
+  .pb-fix { padding-bottom: 0.45rem; color: var(--rd-muted); }
+  .pb button { height: 2.1rem; padding: 0 0.8rem; font: 500 0.875rem/1 var(--sl-font); color: var(--rd-ink); background: transparent; border: 1px solid var(--rd-line); border-radius: var(--r1); cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+  .pb button:hover:not(:disabled) { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 7%, transparent); }
+  .pb button:active:not(:disabled) { transform: translateY(1px); }
+  .pb button:disabled { color: var(--rd-muted); opacity: 0.6; cursor: default; }
+  .pb button[aria-expanded='true'] { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 7%, transparent); }
+  .pb button.pb-go { height: 2.4rem; padding: 0 1.1rem; font-weight: 600; color: var(--rd-panel); background: var(--rd-ink); border-color: var(--rd-ink); }
+  .pb button.pb-go:hover { background: color-mix(in srgb, var(--rd-ink) 86%, var(--rd-panel)); }
+  .pb-w { padding-bottom: 0.6rem; font-size: 0.82rem; color: var(--rd-muted); }
+  .pb-say:empty { display: none; }
+  .pb-say { max-width: 44rem; padding: 0.65rem 0.85rem; border-radius: var(--r2); border: 1px solid var(--rd-line); }
+  .pb-say[data-kind='ok'] { border-color: color-mix(in srgb, var(--rd-ok) 45%, var(--rd-line)); background: color-mix(in srgb, var(--rd-ok) 9%, transparent); }
+  .pb-say[data-kind='no'] { border-color: color-mix(in srgb, var(--rd-warn) 45%, var(--rd-line)); background: color-mix(in srgb, var(--rd-warn) 9%, transparent); }
+  .pb-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .pb button.pb-set { margin-left: auto; color: var(--rd-muted); border-color: transparent; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .pb-hint { max-width: 44rem; padding-left: 0.9rem; border-left: 2px solid var(--rd-blue); }
+  .pb-hint b { font-weight: 600; }
+  .pb-steps { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  .pb-steps li { position: relative; display: grid; gap: 0.35rem; padding-left: 1.9rem; counter-increment: s; }
+  .pb-steps li::before { content: counter(s); position: absolute; left: 0; color: var(--rd-muted); font-variant-numeric: tabular-nums; }
+  .pb-tex { overflow-x: auto; overflow-y: hidden; padding: 0.15rem 0; }
+  .pb-work { font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; }
+  @media (max-width: 50rem) {
+    .pb-lead, .pb > summary { padding-inline: 1rem; }
+    .pb-in { padding-inline: 1rem; }
+    .pb :is(button, input, select), .pb button.pb-go { height: 2.75rem; }
+    .pb label.pb-a { flex: 1 1 9rem; } .pb label.pb-u { flex: 0 1 8.5rem; }
+    .pb-w { flex: 1 0 100%; padding: 0; }
+  }
+  @media print { .pb-bar, .pb-go, .pb-say, .pb-u, .pb-lead a { display: none !important; } .pb { break-inside: avoid; } .pb-a { width: 14rem; } }
+</style>
