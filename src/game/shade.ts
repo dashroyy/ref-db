@@ -87,10 +87,11 @@ export function makeShade(scene: THREE.Scene, lights: { sun: THREE.DirectionalLi
   /** The maps of the sun and of the floodlight. */
   const maps = (r: THREE.WebGLRenderer) => {
     const { sun, lamp } = lights!, fine = ultra ? 3072 : 2048; if (!S || S.fine.width !== fine) { if (S) for (const t of Object.values(S)) t.dispose(); S = { fine: target(fine, fine, true, THREE.RedFormat), wide: target(2048, 1593, true, THREE.RedFormat), row: target(2048, 1593, false), least: target(2048, 1593, false), lamp: target(2048, 2048, true, THREE.RedFormat) }; }
+    { const q = sun.shadow.camera; if (q.right !== wideC.right || q.top !== wideC.top) Object.assign(wideC, { left: q.left, right: q.right, top: q.top, bottom: q.bottom }); } // a large motor needs a wider map
     if (day) { const dir = sun.position.clone().sub(sun.target.position).normalize(), place = (c: THREE.OrthographicCamera, at: THREE.Vector3, M: THREE.Matrix4) => { c.position.copy(at).addScaledVector(dir, 32); c.lookAt(at); c.updateProjectionMatrix(); c.updateMatrixWorld(); M.multiplyMatrices(BIAS, c.projectionMatrix).multiply(c.matrixWorldInverse); };
-      const k = middle.w; Object.assign(fineC, { left: -k, right: k, top: k, bottom: -k }); place(wideC, sun.target.position, u.uWideM.value); place(fineC, new THREE.Vector3(middle.x, middle.y, middle.z), u.uFineM.value); u.uSunK.value.set(55, 18 / 2048, (2 * k) / fine, 0.0093); // the sun is 0.53° wide
+      const k = middle.w; Object.assign(fineC, { left: -k, right: k, top: k, bottom: -k }); place(wideC, sun.target.position, u.uWideM.value); place(fineC, new THREE.Vector3(middle.x, middle.y, middle.z), u.uFineM.value); u.uSunK.value.set(55, (wideC.right - wideC.left) / 2048, (2 * k) / fine, 0.0093); // the sun is 0.53° wide
       cover(r, casters, deep, wideC, S.wide); cover(r, casters, deep, fineC, S.fine); leastU.tZ.value = S.wide.depthTexture; leastU.tRow.value = null; /* it still holds the picture that is drawn now, and a card refuses to read what it writes: the shadows would stay those of the first time */ leastU.uSide.value = 0; run(r, least, S.row); leastU.tRow.value = S.row.texture; leastU.uSide.value = 1; run(r, least, S.least); u.uSunFine.value = S.fine.depthTexture; u.uSunWide.value = S.least.texture; }
-    if (lamp.visible && lamp.intensity > 0) { lampC.position.copy(lamp.position); lampC.lookAt(lamp.target.position); lampC.updateMatrixWorld(); cover(r, casters, deep, lampC, S.lamp); seenU.uLampM.value.multiplyMatrices(BIAS, lampC.projectionMatrix).multiply(lampC.matrixWorldInverse); seenU.tLamp.value = S.lamp.depthTexture; }
+    if (lamp.visible && lamp.intensity > 0) { lampC.fov = Math.max(42, 1 + (360 * lamp.angle) / Math.PI); lampC.updateProjectionMatrix(); lampC.position.copy(lamp.position); lampC.lookAt(lamp.target.position); lampC.updateMatrixWorld(); cover(r, casters, deep, lampC, S.lamp); seenU.uLampM.value.multiplyMatrices(BIAS, lampC.projectionMatrix).multiply(lampC.matrixWorldInverse); seenU.tLamp.value = S.lamp.depthTexture; }
   };
   return {
     u, get on() { return on; }, setOn, /** The middle of the finer map, m, and how far it reaches to each side. */ round(x: number, y: number, z: number, reach: number) { if (middle.x === x && middle.y === y && middle.z === z && middle.w === reach) return; middle.set(x, y, z, reach); stale = true; },
@@ -105,7 +106,7 @@ export function makeShade(scene: THREE.Scene, lights: { sun: THREE.DirectionalLi
       if (lights && stale) maps(r); stale = false;
       if (contact) {
       cover(r, solids, slope, cam, T.pre); seenU.tN.value = T.pre.texture; seenU.tZ.value = T.pre.depthTexture; seenU.uProj.value.copy(cam.projectionMatrix); seenU.uInv.value.copy(cam.projectionMatrixInverse); seenU.uCam.value.copy(cam.matrixWorld); seenU.uPx.value.set(1 / w, 1 / h);
-      const lamp = lights?.lamp; if (lamp?.visible && lamp.intensity > 0 && S) seenU.uLamp.value.set(1, 1 - 4 / 30, 0.022, 0.9 / (4 * Math.tan((21 * Math.PI) / 180) * 4)); else seenU.uLamp.value.x = 0; // two heads side by side, some 0.9 m across
+      const lamp = lights?.lamp; if (lamp?.visible && lamp.intensity > 0 && S) seenU.uLamp.value.set(1, 1 - 4 / 30, 0.022, 0.9 / (4 * Math.tan((lampC.fov * Math.PI) / 360) * 4)); else seenU.uLamp.value.x = 0; // two heads side by side, some 0.9 m across
       run(r, seen, T.raw); meanU.tSeen.value = T.raw.texture; run(r, mean, T.mean); u.uSeen.value = T.mean.texture; }
       stage.children = []; r.setRenderTarget(was); r.autoClear = clear; r.setClearColor(C, al); r.shadowMap.needsUpdate = auto;
     },

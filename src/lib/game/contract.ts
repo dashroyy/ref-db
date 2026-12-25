@@ -22,6 +22,7 @@ import { overall } from './outline.ts';
 import { pinRoom } from './pins.ts';
 import { manufacture, plan, type Batch, type Plan } from './plan.ts';
 import { COUNTS, scaled, scaledPort } from './size.ts';
+import { DIAMETERS, LARGER, finely, fineRange, gridOf, isFine, large, pinSpan, pinsMost, threadsFor } from './span.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
 import { burnBackFor, burnLaw, caseRi, chargeOf, domeWallOf, each, endInsulOf, fire, grainOd, insulOf, isPlain, liningOd, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, startPressure, strengths, wearRate, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 
@@ -53,7 +54,7 @@ export const setMetal = (d: MotorDesign, key: string): MotorDesign => { if (!Obj
 export type FieldPart = 'motor' | 'case' | 'insulation' | 'charge' | 'propellant' | 'throat' | 'cone' | 'closure';
 export interface Field { key: string; part: FieldPart; label: string; unit: string; min: number; max: number; step: number; wide?: [number, number]; scales?: boolean; port?: Port['kind']; sandbox?: boolean; within?: 'burn' | 'mix'; has?(d: MotorDesign): boolean; grid?: number }
 export const FIELDS: Field[] = [
-  { key: 'caseOd', part: 'motor', label: 'Case diameter', unit: 'mm', min: 80, max: 400, step: 1, sandbox: true },
+  { key: 'caseOd', part: 'motor', label: 'Case diameter', unit: 'mm', min: 80, max: 400, step: 1, wide: DIAMETERS, sandbox: true },
   { key: 'wall', part: 'case', label: 'Wall', unit: 'mm', min: 0.6, max: 3, step: 0.05, wide: [0.4, 8], scales: true },
   { key: 'dome', part: 'case', label: 'Dome depth ÷ radius', unit: '', min: 0.3, max: 1, step: 0.05 },
   { key: 'domeWall', part: 'case', label: 'Dome wall ÷ tube wall', unit: '', min: 1, max: 2, step: 0.05 },
@@ -128,6 +129,7 @@ export const PORTS: Record<Exclude<Port['kind'], 'end'>, Port> = { star: { kind:
  * way to it and back the sizes are held to the ranges of the new kind, and the throat is drawn for 7 MPa.
  */
 export function setPort(d: MotorDesign, kind: Port['kind']): MotorDesign {
+  if (isFine(d)) return refine(tidy(finely(d, (q) => setPort(q, kind))));
   const far = (k: Port['kind']) => k === 'end' || k === 'sticks', e: MotorDesign = { ...d, port: kind === 'end' ? { kind } : kind === 'drawn' ? drawnFrom(d) : scalePort(PORTS[kind], d.caseOd / 200) }; if (!far(kind) && !far(d.port.kind)) return tidy(e); if (kind === d.port.kind) return d;
   for (const key of ['insulation', 'grainLength', 'throatD', 'exitD']) num(e)[key] = hold(e, key, num(e)[key]); const q = tidy(e), P = propOf(q), A = kind === 'end' ? (Math.PI / 4) * grainOd(q) ** 2 : Math.max(...burnBackOf(q, 160).steps.map((s) => s.burnArea));
   const throat = hold(q, 'throatD', Math.sqrt((4 * A) / knFor(P, 7) / Math.PI)); return tidy({ ...q, throatD: throat, exitD: hold(q, 'exitD', 2.8 * throat) });
@@ -159,19 +161,22 @@ const shut = (d: MotorDesign, key: string) => (key === 'segments' ? d.port.kind 
 /** The sizes of a motor, with those of its choices. */
 export const fieldsOf = (d: MotorDesign, sandbox: boolean) => [...FIELDS.filter((f) => (!f.port || f.port === d.port.kind) && (sandbox || !f.sandbox) && !shut(d, f.key)), ...LATER.filter((f) => f.has!(d))];
 export function rangeOf(f: Field, d?: MotorDesign): [number, number] {
+  if (d && isFine(d) && f.scales) return fineRange(f, rangeOf(f, large(d)), d);
   const [a, b] = (d?.port.kind === 'end' && FOR_END[f.key]) || (d?.port.kind === 'sticks' && FOR_STICKS[f.key]) || (f.wide ?? [f.min, f.max]), k = f.scales && d ? d.caseOd / 200 : 1, down = (v: number, step: number) => +(Math.floor(v / step + 1e-9) * step).toFixed(4);
-  const [lo, hi] = k === 1 ? [a, b] : [+(Math.ceil((a * k) / f.step - 1e-9) * f.step).toFixed(4), +(Math.floor((b * k) / f.step + 1e-9) * f.step).toFixed(4)]; if (!d) return [lo, hi];
+  const g = f.grid ?? f.step, [lo, hi] = k === 1 ? [a, b] : [+(Math.ceil((a * k) / g - 1e-9) * g).toFixed(4), +(Math.floor((b * k) / g + 1e-9) * g).toFixed(4)]; if (!d) return [lo, hi]; // to the finest that a value is kept to, or a corner that was scaled comes out over its own limit
   if (f.key === 'throatD' && d.port.kind === 'sticks') return [lo, Math.max(lo, Math.min(hi, down(throatMax(d), 0.1)))]; // the closure has to have room round it
   if (f.key === 'exitD' && nozzlesOf(d) > 1) return [lo, Math.min(hi, down(exitMax(d), 0.1))]; // the ring of exits stays behind the case
   if ((f.key === 'points' || f.key === 'slots') && countOf(d.port) && countOf(d.rear?.port)) return [3, 10]; // a number that both ports can have
   if (f.key === 'hotInsulation') return [d.insulation, Math.max(hi, d.insulation)]; if (f.key === 'draft') return [0.5, Math.max(0.5, hi)];
   if (f.key === 'grooves.d') { const top = Math.min(hi, topOf(d)); return [Math.min(top, Math.ceil((d.port.kind === 'circular' ? d.port.d : lo) + 20 * (d.caseOd / 200) - 1e-9)), top]; }
+  if (f.key === 'pins.size' && (d.caseOd < 80 || d.caseOd > 400)) return pinSpan(d.caseOd, caseRi(d));
+  if (f.key === 'pins.n' && d.caseOd > 400) return [lo, Math.max(lo, Math.min(pinsMost(d.caseOd), 2 * Math.floor(pinRoom(caseRi(d), pinsOf(d).size) / 2)))];
   if (f.key === 'pins.size') return [lo, Math.max(lo, Math.min(hi, Math.floor((2 * Math.PI * caseRi(d)) / 20)))]; // so that 8 pins find room (pinRoom)
   if (f.key === 'pins.n') return [lo, Math.max(lo, Math.min(hi, 2 * Math.floor(pinRoom(caseRi(d), pinsOf(d).size) / 2)))];
   return [lo, hi];
 }
 /** A value of a size, in the range of this motor and in whole steps. */
-const hold = (d: MotorDesign, key: string, v: number) => { const f = fieldOf(key.replace(/^rear\.(?!share)/, '')), [lo, hi] = rangeOf(f, d), step = f.grid ?? f.step; return +(Math.round(Math.min(hi, Math.max(lo, v)) / step) * step).toFixed(4); };
+const hold = (d: MotorDesign, key: string, v: number) => { const f = fieldOf(key.replace(/^rear\.(?!share)/, '')), [lo, hi] = rangeOf(f, d), step = gridOf(f, d); return +(Math.round(Math.min(hi, Math.max(lo, v)) / step) * step).toFixed(4); };
 export function getField(d: MotorDesign, key: string): number {
   if (key === 'n') return +burnLaw(d).n.toFixed(4);
   if (key === 'r7') { const b = burnLaw(d); return +(b.a * 7 ** b.n).toFixed(2); }
@@ -200,6 +205,7 @@ const NEW = ['rear', 'grooves', 'draft', 'hotInsulation', 'nozzles', 'contour', 
  * a second port over grooves, both over segments, several nozzles over a submerged one, and that over a blast tube. A charge that is put in whole needs a smooth bore, so it goes over two thicknesses of insulation. What goes with a choice goes when the choice does.
  */
 export function tidy(d: MotorDesign): MotorDesign {
+  if (isFine(d)) return fitPins(finely(d, tidy), pinsOf(d));
   const k = d.caseOd / 200, exit = (v: number) => Math.max(v, +(d.throatD + 18.4 * k).toFixed(1)); if (d.port.kind !== 'end' && !(isFree(d.port) && d.segments) && d.joint !== 'pins' && !NEW.some((q) => d[q] !== undefined)) return { ...d, port: inside(d.port, topOf(d), k), ...(d.port.kind === 'sticks' ? { throatD: Math.min(d.throatD, rangeOf(fieldOf('throatD'), d)[1]) } : {}), exitD: exit(d.exitD) };
   const e: MotorDesign = { ...d }, drop = (...keys: (keyof MotorDesign)[]) => { for (const q of keys) delete e[q]; }, on = (v?: number) => v !== undefined && v > 0;
   if (e.port.kind === 'end') drop('rear', 'grooves', 'draft', 'hotInsulation', 'segments', 'ends'); if (isFree(e.port)) drop('rear', 'grooves', 'draft', 'hotInsulation', 'segments'); if (e.rear) drop('grooves', 'segments'); if (e.grooves && (e.port.kind !== 'circular' || !(e.grooves.n >= 1))) drop('grooves'); if (e.grooves) drop('segments');
@@ -218,6 +224,7 @@ export function tidy(d: MotorDesign): MotorDesign {
  * of an end burner does not grow with its length, so then its nozzle stays as it is.
  */
 export function setField(d: MotorDesign, key: string, v: number, sandbox = false, steady = false): MotorDesign {
+  if (Number.isFinite(v) && (key === 'caseOd' ? sandbox && isFine(d, hold(d, key, v)) : isFine(d) && (fieldOf(key)?.port || key.startsWith('rear.')))) return setFine(d, key, v, sandbox, steady);
   const f = fieldsOf(d, sandbox).find((q) => q.key === key);
   if (!f || !Number.isFinite(v)) return d;
   const x = hold(d, key, v);
@@ -230,6 +237,7 @@ export function setField(d: MotorDesign, key: string, v: number, sandbox = false
     if (k !== 1 && isFree(e.port)) for (const f of LATER) if (f.port === e.port.kind) e = { ...e, port: { ...e.port, [f.key]: hold(e, f.key, num(e.port)[f.key]) } as Port };
     if (k !== 1) { // the sizes of the choices: what scales is said in size.ts
       const s = scaled(d, k); if (s.rear) e.rear = { ...s.rear, port: scalePort(d.rear!.port, k) }; if (s.grooves) e.grooves = { n: s.grooves.n, width: hold(e, 'grooves.width', s.grooves.width), d: r1(s.grooves.d, 1) };
+      e.port = cornered(e, e.port); if (e.rear) e.rear = { ...e.rear, port: cornered(e, e.rear.port) };
       if (s.draft) e.draft = hold(e, 'draft', s.draft); if (s.hotInsulation) e.hotInsulation = held('hotInsulation', s.hotInsulation, e); if (s.mount) e.mount = heldMount(e, s.mount); if (d.pins) e.pins = { ...d.pins, size: Math.round(d.pins.size * k) };
     }
     if (k !== 1 && d.bolts) { const sizes = boltSizes(e); e = setBolts(e, { size: sizes.find((q) => q >= d.bolts!.size * k - 0.6) ?? sizes[sizes.length - 1] }); }
@@ -242,6 +250,18 @@ export function setField(d: MotorDesign, key: string, v: number, sandbox = false
   if (!f.port) return tidy({ ...d, [key]: x });
   return tidy({ ...d, port: pushed({ ...d.port, [key]: x } as Port, key, x, d) });
 }
+/** A star whose corners stay in their range: rounded up with the rest, they could come out a tenth over it, and a link would then give another motor. */
+const cornered = (d: MotorDesign, p: Port): Port => (p.kind === 'star' && p.fillet ? { ...p, fillet: hold(d, 'fillet', p.fillet) } : p);
+/** A size of a port, or a diameter, of a motor that is thinner than 80 mm or becomes one: on ten times its size (span.ts). Its bolts and pins are chosen at its own. */
+function setFine(d: MotorDesign, key: string, v: number, sandbox: boolean, steady: boolean): MotorDesign {
+  const f = fieldsOf(d, sandbox).find((q) => q.key === key); if (!f) return d; const x = hold(d, key, v), p = pinsOf(d);
+  const k = key === 'caseOd' ? x / d.caseOd : 1, e = fitPins(finely(d, (q) => setField(q, key, f.scales || key === 'caseOd' ? x * LARGER : x, sandbox, steady)), { n: p.n, size: p.size * k }); if (k === 1) return e; if (!d.bolts) return refine(e);
+  const sizes = boltSizes(e); return setBolts(refine(e), { size: sizes.find((q) => q >= d.bolts!.size * k - 0.6) ?? sizes[sizes.length - 1] });
+}
+/** Every size of a small motor inside its own range and on its own steps: what is ten times as large does not know what is the least that can be made. */
+const refine = (d: MotorDesign): MotorDesign => fieldsOf(d, true).filter((f) => f.scales).reduce((e, f) => { const v = getField(e, f.key), x = hold(e, f.key, v); return !Number.isFinite(v) || x === v || (f.key === 'endInsulation' && d.endInsulation === undefined) ? e : setFine(e, f.key, x, true, false); }, d);
+/** The pins of a joint that has them, at sizes and in a number that find room. */
+function fitPins(d: MotorDesign, p: { n: number; size: number }): MotorDesign { if (d.joint !== 'pins') return d; const size = hold({ ...d, pins: { n: 8, size: 2 } }, 'pins.size', p.size); return { ...d, pins: { n: hold({ ...d, pins: { n: 8, size } }, 'pins.n', p.n), size } }; }
 /** A sleeve and its gap, or a filler, with sizes that this motor can have. */
 export const heldMount = (d: MotorDesign, m: Mount): Mount => { const e = { ...d, mount: m }, of = (key: string, v: number) => hold(e, `mount.${key}`, v); return m.kind === 'loose' ? { kind: 'loose', sleeve: of('sleeve', m.sleeve), gap: of('gap', m.gap) } : { kind: 'potted', fill: of('fill', m.fill) }; };
 /** A port of which one size has just been set: the other one gives way. */
@@ -254,7 +274,7 @@ function pushed(port: Port, key: string, x: number, d: MotorDesign): Port {
   return port;
 }
 /** A drawn port with other corners: [share, radius in mm] each. They come out in order, inside the charge, and seen from the axis. */
-export const setCorners = (d: MotorDesign, pts: [number, number][], curve = d.port.kind === 'drawn' && !!d.port.curve): MotorDesign => (d.port.kind === 'drawn' ? tidy({ ...d, port: { ...d.port, pts: pts.map(([u, r]): [number, number] => [u, r1(r, 0.1)]), curve } }) : d);
+export const setCorners = (d: MotorDesign, pts: [number, number][], curve = d.port.kind === 'drawn' && !!d.port.curve): MotorDesign => (d.port.kind === 'drawn' ? tidy({ ...d, port: { ...d.port, pts: pts.map(([u, r]): [number, number] => [u, r1(r, isFine(d) ? 0.01 : 0.1)]), curve } }) : d);
 
 /** Size the throat, and the exit with it, for a peak pressure (MPa) at 20 °C, as far as the ranges allow. */
 export function sizeThroat(d: MotorDesign, peak: number, bb = burnBackOf(d)): MotorDesign {
@@ -270,8 +290,9 @@ export function sizeThroat(d: MotorDesign, peak: number, bb = burnBackOf(d)): Mo
 export function toContract(d: MotorDesign, o: Order = CONTRACT): { design: MotorDesign; kept: string[] } {
   const kept: string[] = [], D = o.od; let c = d;
   if (d.caseOd !== D) {
-    c = setField(d, 'caseOd', D, true, true); c = setField(c, 'grainLength', d.grainLength * (d.caseOd / D) ** 2, true, true);
-    kept.push(`Diameter: ${D} mm, not ${d.caseOd} mm, because the customer needs that. The motor was scaled, and its charge is now ${c.grainLength} mm long instead of ${d.grainLength} mm, for about the same propellant.`);
+    const want = d.grainLength * (d.caseOd / D) ** 2; c = setField(d, 'caseOd', D, true, true); c = setField(c, 'grainLength', want, true, true);
+    const held = Math.abs(c.grainLength / want - 1) < 0.05 ? 'for about the same propellant' : c.grainLength < want ? 'the longest that is allowed, and holds less propellant' : 'the shortest that is allowed, and holds more propellant';
+    kept.push(`Diameter: ${D} mm, not ${d.caseOd} mm, because the customer needs that. The motor was scaled, and its charge is now ${c.grainLength} mm long instead of ${d.grainLength} mm, ${held}.`);
   }
   if (d.burn || d.mix) { c = { ...c }; delete c.burn; delete c.mix; delete c.mixName; kept.push(`Propellant: ${propOf(c).name} with its stock values. A contract allows only the listed ones, so ${d.mixName ? `“${d.mixName}” stays` : 'your changed values stay'} in the sandbox.`); }
   return { design: c.make ? setMake(c, {}) : c, kept };
@@ -288,7 +309,7 @@ export function choose(d: MotorDesign, key: ChoiceKey | 'caseMat' | 'joint', v: 
 }
 /** Most bolts that fit round the flange, at 2.2 diameters apart. */
 export const boltRoom = (d: MotorDesign, size: number) => Math.max(4, Math.floor((Math.PI * (d.caseOd + 19 * (d.caseOd / 200))) / (2.2 * size)));
-export const boltSizes = (d: MotorDesign) => Object.keys(BOLT_AREA).map(Number).filter((s) => s <= Math.max(6, 0.062 * d.caseOd)); // the head has to fit on the flange
+export const boltSizes = (d: MotorDesign) => threadsFor(d.caseOd, Object.keys(BOLT_AREA).map(Number)); // the head has to fit on the flange
 export function setBolts(d: MotorDesign, b: Partial<NonNullable<MotorDesign['bolts']>>): MotorDesign {
   const q = { ...(d.bolts ?? SANDBOX.bolts!), ...b }, sizes = boltSizes(d); if (!sizes.includes(q.size)) q.size = sizes[sizes.length - 1]; if (!Object.hasOwn(BOLT_CLASS, q.cls)) q.cls = '10.9';
   return { ...d, bolts: { n: Math.max(4, Math.min(boltRoom(d, q.size), Math.round(q.n) || 4)), size: q.size, cls: q.cls } };

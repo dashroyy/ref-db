@@ -40,6 +40,8 @@ import { makePrintBox } from './printbox.ts';
 import { makeSheet } from './datasheet.ts';
 import { makeDims } from './dims.ts';
 import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
+import { nearer, standScale, wantsFigure } from '../lib/game/site.ts';
+import { amount } from '../lib/game/span.ts';
 import { sayWhy, whyItBurst, type Why } from '../lib/game/repair.ts';
 import { burnedMass } from '../lib/game/results.ts';
 import { makeSound } from './sound.ts';
@@ -199,14 +201,14 @@ function start() {
   /** Camera and target of each view. For a view that is fitted (see `shown`) only the direction counts. */
   const angleOf = (name: string): [number[], number[]] => {
     const range = name.startsWith('range') ? theRange() : { exit: new THREE.Vector3(0.711, 1.24, 0), size: 1 }; // the views of the bench do without the range
-    const { throatX } = nozzlePath(D), nx = studio.axisAt(throatX), nk = Math.max(0.4, (D.caseOd / 200) * studio.fitTo), dx = range.exit.x - 0.711, k = Math.min(3, Math.max(0.8, (range.exit.x + 0.6) / 1.31, range.size)), Lm = overall(shotDesign()).length / 1000, wide_ = 1.02 * Lm + 0.35 * (shotDesign().caseOd / 200), near = Math.min(2.2, Math.max(0.65, shotDesign().caseOd / 200, (range.exit.x + 0.6) / 2.6));
+    const { throatX } = nozzlePath(D), nx = studio.axisAt(throatX), nk = Math.max(0.4, (D.caseOd / 200) * studio.fitTo), dx = range.exit.x - 0.711, hy = range.exit.y, tiny = nearer(shotDesign().caseOd), Lm = overall(shotDesign()).length / 1000, k = Math.min(3, Math.max(0.8 * tiny, (Lm + 0.058) / 1.31, range.size)), wide_ = 1.02 * Lm + 0.35 * (shotDesign().caseOd / 200), near = Math.min(2.2, Math.max(0.65 * tiny, shotDesign().caseOd / 200, (Lm + 0.058) / 2.6));
     const tubeR = (D.caseOd / 2000) * studio.fitTo, domeAt = studio.axisAt(domeOf(D).x), jointAt = studio.axisAt(D.grainLength / 2 + 0.24 * D.caseOd);
     return ({
       'studio.iso': [[-0.62, 0.66, 1.5], [0.03, -0.03, 0]], 'studio.side': [[0.02, 0.3, 2.05], [0.02, -0.02, 0]], 'studio.nozzle': [[nx - 0.015 + 0.51 * nk, -0.01 + 0.43 * nk, 0.78 * nk], [nx - 0.015, -0.01, 0]],
       'studio.case': [[-0.18, 0.66, 1.3], [0, 0, 0]], 'studio.seam': [[-0.1 * nk, 0.2 * nk + 0.557 * tubeR, 0.3 * nk + 0.83 * tubeR], [0, 0.557 * tubeR, 0.83 * tubeR]],
       'studio.dome': [[domeAt - 0.13 * nk, 0.2 * nk, 0.38 * nk], [domeAt - 0.012 * nk, 0.066 * nk, 0]], 'studio.joint': [[jointAt + 0.13 * nk, 0.21 * nk, 0.34 * nk], [jointAt + 0.02 * nk, 0.082 * nk, 0]],
-      'range.wide': [[1.55 + dx - 2.05 * k, 1.42 + 0.08 * k, 5.6 * k], [1.55 + dx, 1.42, 0]], 'range.motor': [[range.exit.x - 0.46 * Lm, range.exit.y + 0.2 * wide_, 1.28 * wide_], [range.exit.x - 0.46 * Lm, range.exit.y - 0.02 * Lm, 0]], 'range.close': [[0.72 + dx - 1.07 * near, 1.24 + 0.36 * near, 2.3 * near], [0.72 + dx, 1.24, 0]], 'range.down': [[0.3 + dx + 7.9 * k, 0.95, 4 * k], [0.3 + dx, 1.5, 0]], 'range.far': [[5.5 + dx - 9 * k, 2.6, 17 * k], [5.5 + dx, 3.4, 0]],
-      'studio.map': [[1.25, 0.62, 1.15], [0, 0, 0]], 'range.stand': [[range.exit.x - 0.46 * Lm - 0.5, range.exit.y + 0.12, 1.28 * wide_ + 1], [range.exit.x - 0.46 * Lm, range.exit.y - 0.1, 0]], 'range.after': [[2.2 + dx - 3.4 * k, 2.1, 9.4 * k], [2.2 + dx, 1.5, 0]],
+      'range.wide': [[1.55 + dx - 2.05 * k, hy + 0.17 + 0.08 * k, 5.6 * k], [1.55 + dx, hy + 0.17, 0]], 'range.motor': [[range.exit.x - 0.46 * Lm, range.exit.y + 0.2 * wide_, 1.28 * wide_], [range.exit.x - 0.46 * Lm, range.exit.y - 0.02 * Lm, 0]], 'range.close': [[0.72 + dx - 1.07 * near, hy + 0.36 * near, 2.3 * near], [0.72 + dx, hy, 0]], 'range.down': [[0.3 + dx + 7.9 * k, hy - 0.3 * tiny, 4 * k], [0.3 + dx, hy + 0.25 * tiny, 0]], 'range.far': [[5.5 + dx - 9 * k, 2.6, 17 * k], [5.5 + dx, 3.4, 0]],
+      'studio.map': [[1.25, 0.62, 1.15], [0, 0, 0]], 'range.stand': [[range.exit.x - 0.46 * Lm - 0.5, range.exit.y + 0.12, 1.28 * wide_ + 1], [range.exit.x - 0.46 * Lm, range.exit.y - 0.1, 0]], 'range.after': [[2.2 + dx - 3.4 * k, hy + 0.85, 9.4 * k], [2.2 + dx, hy + 0.25, 0]],
     } as Record<string, [number[], number[]]>)[name];
   };
   const eye = makeCamera(cam, ctl, { wake: () => { turning = 2; }, taken: () => { seat = ''; marks(); }, back: () => refit(), jump: reduce || manual });
@@ -220,8 +222,8 @@ function start() {
     if (/^studio.(iso|side|here)$/.test(name)) return { points: studio.around(out, null, lines ? toward : null), room: out ? all(small ? 30 : 52, small ? 12 : 30) : lines ? { l: px(52), r: px(58), t: px(30), b: px(24) } : all(small ? 16 : 34) };
     if (!/^range.(motor|close)$/.test(name)) return null;
     const R = d.caseOd / 2000, x1 = range.exit.x, x0 = x1 - overall(d).length / 1000, y = range.exit.y, K = range.size, ring = (x: number, r: number): V3[] => Array.from({ length: 8 }, (_, i) => [x, y + r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]);
-    if (name === 'range.close') return { points: [...ring(x1 - 0.42 * Math.max(0.5, d.caseOd / 200), R * 1.18), ...ring(x1 + 0.55 * K, 0.16 * K)], room: all(small ? 8 : 20) };
-    const motor = [...ring(x0 - 0.06, R * 0.6), ...ring(x0 + 0.1, R), ...ring(x1, Math.max(R, d.exitD / 2000))]; if (name === 'range.motor') return { points: motor, room: all(small ? 14 : 34) };
+    if (name === 'range.close') return { points: [...ring(x1 - 0.42 * Math.max(0.5 * Math.min(1, d.caseOd / 100), d.caseOd / 200), R * 1.18), ...ring(x1 + 0.55 * K, 0.16 * K)], room: all(small ? 8 : 20) };
+    const sz = standScale(d.caseOd), motor = [...ring(x0 - 0.06 * sz, R * 0.6), ...ring(x0 + 0.1 * sz, R), ...ring(x1, Math.max(R, d.exitD / 2000))]; if (name === 'range.motor') return { points: motor, room: all(small ? 14 : 34) };
     const floor = Math.max(0.05, y - Math.max(0.95 * (x1 - x0), K)); return { points: [...motor, [x0 - Math.min(0.35, 0.3 * (x1 - x0)), floor, 0.3], [x1, floor, 0.3], ...(name === 'range.wide' ? ring(x1 + 3.3 * K, 0.42 * K) : [])], room: all(small ? 8 : 24) };
   };
   /** The cards that lie over the picture now, px. */
@@ -229,7 +231,7 @@ function start() {
   /** Where the camera must stand for a view, with the motor as large as the free part of the picture allows. */
   const viewOf = (name: string): Place => {
     if (name === 'range.auto') name = autoOf(); const [p, to] = name === 'studio.here' ? [hereDir, [0, 0, 0]] : angleOf(name), W = stage.clientWidth, H = stage.clientHeight, free = freeParts(W, H, cards()), see = shown(name, [p[0] - to[0], p[1] - to[1], p[2] - to[2]]), mid = (q: Inset) => [(q.l - q.r) / 2, (q.t - q.b) / 2];
-    if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); const d = shotDesign(); return (name.startsWith('range') ? rangePlace(name, { exit: range.exit, head: range.exit.x - overall(d).length / 1000, R: d.caseOd / 2000, K: range.size }, cam.fov, W, H, q) : null) ?? [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
+    if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); const d = shotDesign(); return (name.startsWith('range') ? rangePlace(name, { exit: range.exit, head: range.exit.x - overall(d).length / 1000, R: d.caseOd / 2000, K: range.size, near: nearer(d.caseOd), also: range.person ? [0, 1.75].flatMap((y) => [-0.3, 0.3].map((x): V3 => [range.person!.x + x, y, range.person!.z])) : [] }, cam.fov, W, H, q) : null) ?? [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
     const fits = free.map((q) => { const keep = { l: q.l + see.room.l, r: q.r + see.room.r, t: q.t + see.room.t, b: q.b + see.room.b }; return { keep, ...fitView(see.points, [p[0] - to[0], p[1] - to[1], p[2] - to[2]], cam.fov, W, H, keep) }; }), best = fits.reduce((a, b) => (b.size > a.size ? b : a));
     return [best.pos, best.target, mid(best.keep)];
   };
@@ -250,7 +252,7 @@ function start() {
   const go = (tab: typeof mode | 'make') => {
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
-    ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45; ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
+    ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
     setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; making_.show(making); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
@@ -290,7 +292,7 @@ function start() {
   let again = 1; const costNow = (settled: boolean) => { const quick = costOf(D, masses(), ref.propMass, batchOf().qty).total; if (settled) again = planOf(D, bb, batchOf()).cost / quick; return quick * again; };
   const summary = (settled: boolean) => {
     const sb = panel.sandbox, total = Object.values(masses()).reduce((a, b) => a + b, 0) + ref.propMass, g = 9.80665, two = (v: number) => v.toFixed(Math.abs(v) < 10 ? 2 : 1), money = (v: number) => sayLine('cost', v), num = (t: string) => +t.replace(/[^\d.]/g, ''); // a change is the difference of the two numbers as they stand on the screen
-    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${two(v)} kg`], ...(panel.lesson === 'whole' ? [['Tube, liner, charge', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]] : []), ['Cost of one', Math.round((tried ? (tried.cost ?? costNow(false)) : costNow(settled)) / 10) * 10, money], ['Impulse', ref.impulse / 1e3, (v) => `${v.toFixed(1)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ['Action time', ref.action, (v) => `${v.toFixed(1)} s`]];
+    const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${v < 1000 ? two(v) : amount(v)} kg`], ...(panel.lesson === 'whole' ? [['Tube, liner, charge', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]] : []), ['Cost of one', Math.round((tried ? (tried.cost ?? costNow(false)) : costNow(settled)) / 10) * 10, money], ['Impulse', ref.impulse / 1e3, (v) => `${amount(v)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ['Action time', ref.action, (v) => `${v.toFixed(1)} s`]];
     const now = rows.map((r) => r[1]); if (sandboxWas !== sb) { last = base = null; sandboxWas = sb; }
     if (!own && last && now.some((v, i) => Math.abs(v - last![i]) > 1e-9 * Math.abs(v))) base ??= last; const from = own ? last : base; // a motor that is tried stands against the one on the bench
     stats.querySelector('summary')!.firstChild!.textContent = `${D.name ?? 'Motor summary'} `;
@@ -304,7 +306,7 @@ function start() {
     svg.setAttribute('aria-label', `Chamber pressure and thrust against time. ${f ? 'This firing' : 'Predicted at 20 °C'}: peak ${(m?.peak.v ?? ref.peak).toFixed(1)} MPa, ${f?.burst ? `burst after ${f.burst.t.toFixed(2)}` : (m?.action.v ?? ref.action).toFixed(1)} s, ${(m?.impulse.v ?? ref.impulse / 1000).toFixed(1)} kN·s.`);
     if (f && m && w) {
       const row = (a: string, v: string, was: string, bad = false) => h('div', { className: bad ? 'bad' : '' }, h('dt', {}, a), h('dd', {}, v), h('dd', { className: 'ch' }, was)), burned = burnedMass(D, f), s = (v: number) => `${v.toFixed(v < 1 ? 2 : 1)} s`;
-      title('This firing', `measured at ${firedSo()}`); dl.replaceChildren(row('Impulse', `${m.impulse.v.toFixed(1)} kN·s`, `predicted ${w.impulse.v.toFixed(1)}`), row('Peak pressure', `${m.peak.v.toFixed(1)} MPa`, `predicted ${w.peak.v.toFixed(1)}`, !!f.burst), f.burst || !Number.isFinite(m.action.v) ? row('Burst after', s(f.burst?.t ?? 0), `burn time predicted ${w.action.v.toFixed(1)}`, true) : row('Action time', s(m.action.v), `predicted ${w.action.v.toFixed(1)}`),
+      title('This firing', `measured at ${firedSo()}`); dl.replaceChildren(row('Impulse', `${amount(m.impulse.v)} kN·s`, `predicted ${amount(w.impulse.v)}`), row('Peak pressure', `${m.peak.v.toFixed(1)} MPa`, `predicted ${w.peak.v.toFixed(1)}`, !!f.burst), f.burst || !Number.isFinite(m.action.v) ? row('Burst after', s(f.burst?.t ?? 0), `burn time predicted ${w.action.v.toFixed(1)}`, true) : row('Action time', s(m.action.v), `predicted ${w.action.v.toFixed(1)}`),
         row('Specific impulse', !f.burst ? `${m.isp.v.toFixed(0)} s` : burned > 0 ? `${(f.impulse / burned / 9.80665).toFixed(0)} s` : '–', f.burst ? 'of what burned' : `predicted ${w.isp.v.toFixed(0)}`), row('Throat', mm(m.dPost.v, 2), `new ${m.dPre.v.toFixed(2)}`), row('Holds, as built', `${f.burstPressure.toFixed(1)} MPa`, `drawn ${ref.burstPressure.toFixed(1)}`)); told_ = true; for (const e of stats.querySelectorAll('dt')) explain(e); return;
     }
     if (told_) { summary(true); return; } // the box still holds a firing
@@ -423,7 +425,7 @@ function start() {
       const f = ranged ? (firing ?? cond) : ref, stop = got ? lastOf(got.record) : f.burnTime, seen = !ranged || !firing || t > stop ? stop : Math.max(0, t), v = over !== null && over <= seen ? over : Math.min(at, got ? stop : Infinity), on = v >= tA && v <= Math.min(stop, tB) && !fan.length && !(done && over === null), g = frameAt(f, Math.min(Math.max(v, 0), Math.max(0, f.burnTime - 1e-6))), m = got && on ? meterAt(got.record, v) : null;
       for (const q of plots) {
         const now = q.gap ? (() => { const i = Math.round(v * got!.record.hz), a = Math.max(0, i - 10), z = q.gap.v.slice(a, i + 11); return z.length ? Math.max(1.05 * -q.max, z.reduce((x, y) => x + y, 0) / z.length) : 0; })() : m ? m[q.v] * q.by : q.of(g); for (const e of [q.line, q.spot]) (e as SVGElement).style.display = on ? '' : 'none'; if (on) { q.line.setAttribute('x1', String(q.X(v))); q.line.setAttribute('x2', String(q.X(v))); q.spot.setAttribute('cx', String(q.X(v))); q.spot.setAttribute('cy', String(q.Y(now))); } if (ranged && got) { q.shown.setAttribute('width', String(Math.max(0, Math.min(w, q.X(Math.min(at, stop)) - q.x0 + (at >= stop ? w : 0))))); for (const e of q.hole) (e as SVGElement).style.display = at >= gone()!.t ? '' : 'none'; }
-        const top_ = ranged ? null : f.frames.reduce((m, c) => (q.of(c) > q.of(m) ? c : m)), r_ = done ? got!.report : null, s = on && over !== null && v === over ? `${now.toFixed(q.gap ? 1 : m && q.v === 'p' && q.by === 1 ? 2 : q.k).replace('-', '−')} ${q.unit} at ${v.toFixed(part && tMax < 0.6 ? 3 : 2)} s` : r_ && !part ? (q.gap ? '' : q.v === 'F' ? `Peak ${r_.thrustPeak.v.toFixed(1)} kN` : `Peak ${(r_.peak.v * q.by).toFixed(q.by === 1 ? 2 : 0)} MPa at ${got!.record.t[r_.read.iMax].toFixed(1)} s`) : top_ ? `Peak ${q.of(top_).toFixed(q.k)} ${q.unit} at ${top_.t.toFixed(1)} s` : ''; if (q.note.textContent !== s) q.note.textContent = s;
+        const top_ = ranged ? null : f.frames.reduce((m, c) => (q.of(c) > q.of(m) ? c : m)), r_ = done ? got!.report : null, s = on && over !== null && v === over ? `${now.toFixed(q.gap ? 1 : m && q.v === 'p' && q.by === 1 ? 2 : q.k).replace('-', '−')} ${q.unit} at ${v.toFixed(part && tMax < 0.6 ? 3 : 2)} s` : r_ && !part ? (q.gap ? '' : q.v === 'F' ? `Peak ${amount(r_.thrustPeak.v)} kN` : `Peak ${(r_.peak.v * q.by).toFixed(q.by === 1 ? 2 : 0)} MPa at ${got!.record.t[r_.read.iMax].toFixed(1)} s`) : top_ ? `Peak ${q.of(top_).toFixed(q.k)} ${q.unit} at ${top_.t.toFixed(1)} s` : ''; if (q.note.textContent !== s) q.note.textContent = s;
       }
     };
     chart.tick(mode === 'range' ? t : webT); if (svg.clientHeight !== tallAt && !twice) { twice = true; chart(); twice = false; } // the words under the plots have changed how much room is left for them
@@ -439,7 +441,7 @@ function start() {
   const num = (id: string, v: string) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
   /** Is the record of the firing on the stand complete? The chamber empties for a moment after the last of the charge. */
   const ended = () => !!firing && !!taken && t >= Math.max(firing.burnTime, lastOf(taken.record));
-  const readout = (p: number, F: number, hoop: number) => { num('r-p', p.toFixed(1)); num('r-f', (F / 1000).toFixed(1)); num('r-h', hoop.toFixed(0)); }, resetReadout = () => { readout(0, 0, 0); num('count', ''); };
+  const readout = (p: number, F: number, hoop: number) => { num('r-p', p.toFixed(1)); num('r-f', amount(F / 1000)); num('r-h', hoop.toFixed(0)); }, resetReadout = () => { readout(0, 0, 0); num('count', ''); };
 
   // ---- controls ----
   const press = (id: string, on: (v: boolean) => void, v = false) => { const b = $<HTMLButtonElement>(id); b.setAttribute('aria-pressed', String(v)); b.onclick = () => { const n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(n)); on(n); }; return (n: boolean) => { b.setAttribute('aria-pressed', String(n)); on(n); }; };
@@ -482,6 +484,13 @@ function start() {
     menus(); legend(); showSizes(); refit();
   };
   press('b-sizes', (v) => { sizes = v; if (v) { setExplode(false); if (layer !== 'none') setLayer('none'); if (view !== 'normal') setView('normal'); } showSizes(); refit(); }, true);
+  // The figure of a person: beside a large motor by itself, beside any motor when it is asked for. It goes before a firing, and other cameras and the stress model do without it
+  let person: boolean | null = null, personWas = '', sizedFor: MotorDesign | null = null, large = false; const personOn = () => { const d = mode === 'range' ? shotDesign() : D; if (d !== sizedFor) { sizedFor = d; large = wantsFigure(d.caseOd, overall(d).length / 1000); } return person ?? large; };
+  const tellPerson = () => {
+    const on = personOn(), seen = on && view === 'normal' && !making && !stress.on && !(mode === 'range' && firing), s = `${mode} ${on} ${seen} ${!!yard}`; if (s === personWas) return; personWas = s;
+    for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(on)); studio.setFigure(mode === 'studio' && seen, reduce || manual); if (yard) range.setFigure(mode === 'range' && seen); showSizes(); tellBar(); refit();
+  };
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sensors]')) b.onclick = () => toggleSensors(!sensors);
   /** The colours of a scale in steps, as a post-processor prints them. A camera has a scale without steps. */
@@ -549,6 +558,7 @@ function start() {
   const tellBar = () => {
     if (phone()) return; const turn = 'Drag to turn, scroll to zoom, right-drag to move.', o = panel.order, own_ = mode === 'studio' || shot === 'own';
     num('st-hint', (spoken.until > performance.now() ? spoken.s : panel.picker.trying ? `Trying ${panel.picker.trying}. Click or press Enter to use it, Esc to go back.` : panel.picker.key ? 'Rest the pointer on an option to try it, or use the arrow keys. Click or press Enter to use it.' : '') || hinted || (rack.on ? 'Choose a motor to read what became of it. The arrow keys go to the next one.' : '') || onPart || (making ? 'Choose how the case is made and what is inspected. The plan and the schedule follow.' : mode === 'range' ? (firing && t < firing.burnTime ? `Firing at ${deg(firing.tempC)}.` : `Space bar: fire. ${turn}`) : stress.on ? `Point at the wall to read the stress. ${turn}` : layer === 'map' ? `The colour is the time at which the flame arrives. ${turn}` : plain() ? `Drag a white handle to change a size, or beside the motor to turn it. Scroll to zoom, right-drag to move.` : `${turn} Click a part to select it.`));
+    { const g = studio.grid, there = mode === 'range' ? !!yard && !!range.person : personOn() && !making && !stress.on && view === 'normal'; num('st-scale', rack.on ? '' : [mode === 'studio' && !stress.on ? `Grid ${g < 1000 ? `${g} mm` : `${g / 1000} m`}` : '', there ? 'Person 1.75 m' : ''].filter(Boolean).join(' · ')); }
     num('st-run', rack.on ? `Batch of ${o.qty}` : mode === 'range' ? (exhaust.solved ? 'Flow solved' : 'Solving the flow') : stress.on ? 'Finite elements, linear' : 'Pressure model: 20 °C, case held'); num('st-pic', `${names[q]}${fps ? `, ${fps.toFixed(0)} fps` : ''}`); num('st-kept', !keeps ? 'Private window: nothing is saved' : panel.full || !room ? 'Nothing is saved now' : 'Saved in this browser');
     const [a, b] = !own_ && shot === 'guest' ? [guest!.name, `Contract ${guest!.code}, ${guest!.points.toFixed(1)} points`] : !own_ ? ['Sample motor', shot === 'sound' ? 'as designed' : shot === 'cracked' ? 'cracked charge' : 'missed weld flaw'] : panel.lesson ? [LESSONS.find((l) => l.key === panel.lesson)?.title ?? '', 'Lesson'] : panel.sandbox ? [D.name ?? 'Sandbox motor', 'Sandbox'] : [o.title, `Order ${o.code}${D.name ? `, ${D.name}` : ''}`], doc = $('doc'); if (doc.dataset.s !== a + b) { doc.dataset.s = a + b; doc.replaceChildren(h('b', {}, a), b); }
   };
@@ -726,7 +736,7 @@ function start() {
   const cold = () => { const s = sealOf(D), T = val('x-temp'); return T < s.min || T > s.max ? ` At ${T} °C the ${s.name.split(' ')[0]} O-ring was outside its usual range. That is not simulated, but a real one could have leaked.`.replace('-', '−') : ''; };
   const PAGES: Record<string, string> = { 'motor/case-sizing': 'Case sizing', 'motor/composite-cases': 'Composite cases', 'motor/closures': 'Closures', 'make/grain-flaws': 'Grain flaws', 'make/ndt': 'NDT' };
   const ownText = (f: Firing) => {
-    const was = f.burst ? `${went(f)} at ${when(f)}, at ${f.burst.p.toFixed(1)} MPa.` : `${gone() ? 'As if the case had held' : 'Measured'}: a peak of ${taken!.report.peak.v.toFixed(1)} MPa and ${taken!.report.impulse.v.toFixed(1)} kN·s in ${taken!.report.action.v.toFixed(1)} s.`;
+    const was = f.burst ? `${went(f)} at ${when(f)}, at ${f.burst.p.toFixed(1)} MPa.` : `${gone() ? 'As if the case had held' : 'Measured'}: a peak of ${taken!.report.peak.v.toFixed(1)} MPa and ${amount(taken!.report.impulse.v)} kN·s in ${taken!.report.action.v.toFixed(1)} s.`;
     const T = f.burst ? 0 : (heat?.bond.peak ?? 0), limit = caseLimit(D, terms()), hot = T > limit ? ` The case ${heat!.bond.at === 'ends' ? 'at the ends' : 'behind the charge'} reached ${T.toFixed(0)}\u00a0°C. Its limit is ${limit}\u00a0°C.` : '', through = gone() ? sayLost(burn!)! : null, told = !f.burst && burn ? sayLost(burn) : null, held = told ? told.title : hot ? 'It held, but the case got too hot' : 'Firing complete', heatSays = through ? ` ${through.say} The pressure and the thrust on the plots run on as if the case had held, and in 3D only a glow marks the place.` : told ? ` ${told.say}` : hot;
     const more = f.burst ? reason() : null, page = more && pageLink(more.page, PAGES[more.page] ?? 'Read more');
     if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : held, `${was}${heatSays}${more ? ` ${sayWhy(more)}` : heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)}\u00a0mm, and ${heat.char.toFixed(1)} of ${D.insulation}\u00a0mm of insulation charred.` : ''}${cold()}`, h('div', { className: 'row' }, ...(more ? [page!] : []), h('button', { type: 'button', textContent: 'Test report', onclick: () => report.open('test') }), h('button', { type: 'button', textContent: 'Full results', onclick: () => report.open('results') }), h('button', { type: 'button', textContent: 'Losses', onclick: () => report.open('losses') }), ...(more ? [redesign('Change the design', more.part)] : [])));
@@ -794,7 +804,7 @@ function start() {
   let drawn = 0, since = 0;
   /** One step of everything, and the picture of it. With `draw` null the picture is left as it is when nothing in it has changed. Returns true if it was drawn. */
   const frame = (dt: number, draw: boolean | null = true): boolean => {
-    clock += dt; ctl.update(); stepLost(dt); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
+    tellPerson(); clock += dt; ctl.update(); stepLost(dt); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'studio') {
       if (aimed) { toRay(aimed); stress.point(ray); aimed = null; }

@@ -13,6 +13,7 @@ import { h, morph, svg } from './dom.ts';
 import { labelOf } from './picker.ts';
 import { MOST_SAVED, type Saved, type Shelf } from './saved.ts';
 import { phone } from './size.ts';
+import { amount } from '../lib/game/span.ts';
 import { term } from './words.ts';
 
 /** `hide`: in a contract that is not checked, its burst factor stays covered. `bb`: the burn-back of the motor on the bench, which is known already. */
@@ -29,8 +30,9 @@ export function makeCompare(body: HTMLElement, hooks: CompareHooks) {
     const id = idOf(s), old = facts.get(id); if (old) return old; const at = side!; bb ??= burnBackOf(s.d); const f = fire(s.d, { tempC: 20, holds: true }, bb), all = sum(s.mass) + f.propMass, burst = review(s.d, bb, at.order).checks.find((c) => c.key === 'burst'), plan = planOf(s.d, bb, at.terms);
     const k: Facts = { f, rows: [all, f.propMass, overall(s.d).length, Math.round(plan.cost / 10) * 10, plan.days, f.impulse / 1e3, f.impulse / 1e3 / all, f.impulse / f.propMass / 9.80665, Math.max(...f.frames.map((q) => q.F)) / 1e3, action(f).F / 1e3, f.peak, f.action, burst ? parseFloat(burst.value) : NaN, madeBy(s.d)] }; if (facts.size > 60) facts.clear(); facts.set(id, k); return k;
   };
-  const show = (v: number | string | undefined, i: number) => { const [, unit, k] = LINES[i]; return v === undefined ? '…' : typeof v === 'string' ? v : !Number.isFinite(v) ? '–' : unit === '£' ? `£${v.toLocaleString('en-GB')}` : `${v.toFixed(k)}${unit ? ` ${unit}` : ''}`; };
-  const num = (v: number, i: number) => +v.toFixed(LINES[i][2]); // a difference is that of the two numbers as they stand in the table
+  const show = (v: number | string | undefined, i: number) => { const [, unit, k] = LINES[i]; return v === undefined ? '…' : typeof v === 'string' ? v : !Number.isFinite(v) ? '–' : unit === '£' ? `£${v.toLocaleString('en-GB')}` : `${heavy(i) ? amount(v, k) : v.toFixed(k)}${unit ? ` ${unit}` : ''}`; };
+  const heavy = (i: number) => /^k(g|N|N·s)$/.test(LINES[i][1]); // masses, forces and impulses go over six powers of ten
+  const num = (v: number, i: number) => (heavy(i) ? +amount(v, LINES[i][2]).replace(/,/g, '').replace('−', '-') : +v.toFixed(LINES[i][2])); // a difference is that of the two numbers as they stand in the table
 
   /** The thrust of all of them on one pair of axes. */
   const chart = (all: { cls: string; name: string; f: Firing }[]) => {

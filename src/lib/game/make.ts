@@ -30,6 +30,7 @@ import { LOST_AFTER, NO_JET, bothWalls, burnsOut, counts, getsWarm, hotWall, say
 import { aheadOf, areasWith, caseRi, closureStrength, endInsulOf, fire, grainOd, metalOf, strengths, wallStrengths, T_REF, type Built, type Cracks, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 import { CASE_METALS, FIBRE_E, TOUGH, familyOf } from './stock.ts';
 import { crackNote, stickCrack } from './freemake.ts';
+import { SMALL } from './span.ts';
 
 export type RouteKey = 'weld' | 'flow' | 'bar' | 'wound';
 export type Look = 'none' | 'pt' | 'rt' | 'ut' | 'both';
@@ -107,7 +108,7 @@ export function setMake(d: MotorDesign, change: Partial<Make>): MotorDesign { co
 /** The wall, mm, at which the tube bursts at `factor` × a pressure (MPa), rounded up to 0.05. The outer diameter stays. */
 export function wallFor(d: MotorDesign, factor: number, pressure: number) { const s = d.uts * d.jointEff, q = Math.min(0.9 * s, factor * pressure), ro = d.caseOd / 2; return +(Math.ceil((ro - ro * Math.sqrt((s - q) / (s + q))) / 0.05 - 1e-6) * 0.05).toFixed(2); }
 /** The thinnest wall that a route makes well, mm. A thinner one can be ordered: it scatters more and takes longer. */
-export const thinnest = (d: MotorDesign, route: RouteKey) => ROUTES[route].thin * d.caseOd;
+export const thinnest = (d: MotorDesign, route: RouteKey) => ROUTES[route].thin * (route === 'bar' ? d.caseOd : Math.max(SMALL, d.caseOd)); // sheet, rollers and fibre get no thinner for a small tube; what is turned from bar does
 export const tooThin = (d: MotorDesign, route: RouteKey) => Math.max(1, thinnest(d, route) / d.wall);
 
 // ---- the sound motor, once for a design ----

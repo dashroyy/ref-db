@@ -9,6 +9,7 @@ import { h, idle } from './dom.ts';
 import { pounds } from './picker.ts';
 import { makeWindow } from './report.ts';
 import { MOST_SAVED, type Shelf } from './saved.ts';
+import { amount } from '../lib/game/span.ts';
 
 /** `terms`: the batch of the sandbox, which the costs are for. */
 export interface StartHooks { load(d: MotorDesign, head: string): void; shelf: Shelf; terms(): Terms }
@@ -19,7 +20,7 @@ export function makeStart(hooks: StartHooks) {
   /** One motor. Its pictures and numbers come when the page has a moment for them. */
   const row = (name: string, say: string, learn: string, of: () => MotorDesign, open: (d: MotorDesign) => void, more: Node[] = []) => {
     const cell = (c: string) => h('span', { className: c }), pic = cell('pic'), line = cell('curve'), nums = COLS.slice(3).map((t) => h('span', { className: 'n', 'data-t': t }, '…')), b = h('button', { type: 'button', className: 'mot', onclick: () => open(of()) }, h('span', { className: 'what' }, h('b', {}, name), ...(say ? [h('span', {}, say)] : []), ...(learn ? [h('small', {}, learn)] : [])), pic, line, ...nums);
-    return { li: h('li', {}, b, ...more), fill() { const d = of(), f = factsOf(d), T = 1.04 * f.f.burnTime; pic.innerHTML = toScale(d); line.innerHTML = trace(f.f, T, 1.1 * f.thrust, 80, 34); [`⌀ ${Math.round(d.caseOd)} × ${Math.round(f.length)} mm`, `${f.mass.toFixed(f.mass < 10 ? 1 : 0)} kg`, `${f.impulse.toFixed(f.impulse < 20 ? 1 : 0)} kN·s`, `${f.time.toFixed(1)} s`, `${f.thrust.toFixed(1)} kN`, pounds(planOf(d, f.bb, hooks.terms()).cost)].forEach((t, i) => { nums[i].textContent = t; }); } };
+    return { li: h('li', {}, b, ...more), fill() { const d = of(), f = factsOf(d), T = 1.04 * f.f.burnTime; pic.innerHTML = toScale(d); line.innerHTML = trace(f.f, T, 1.1 * f.thrust, 80, 34); [`⌀ ${Math.round(d.caseOd)} × ${Math.round(f.length)} mm`, `${amount(f.mass, f.mass < 10 ? 1 : 0)} kg`, `${amount(f.impulse, f.impulse < 20 ? 1 : 0)} kN·s`, `${f.time.toFixed(1)} s`, `${amount(f.thrust)} kN`, pounds(planOf(d, f.bb, hooks.terms()).cost)].forEach((t, i) => { nums[i].textContent = t; }); } };
   };
   const paint = (focus = false) => {
     // what is being used now gets the focus back when the list is new, and a name that is half typed stays

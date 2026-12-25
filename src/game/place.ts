@@ -6,29 +6,32 @@ import { corrugated, makeKit, tinted, weather } from './kit.ts';
 import { ISLES } from './ground.ts';
 import { edgeAt } from './wood.ts';
 import { rng, type Materials } from './materials.ts';
+import type { Roof } from '../lib/game/site.ts';
 
-export const ROOF = { x0: -7.9, x1: 0.32, z: 3.55, low: 2.72, high: 3.2 } as const; // the shelter: ends along the axis, half width, height of the roof at the back and at the mouth
 /** Buildings that stand outside the shadow map: [x, z, half width, half depth, height]. */
 export const FAR = [[-2.5, -31.5, 6.4, 2.8, 2.5], [-13.6, -33.4, 3.6, 2.6, 3.1], [-20.4, -30.4, 1.8, 1.6, 2.1], [21.6, -7.6, 1.15, 0.55, 1.45], [-12.2, -9.6, 1.9, 1.5, 2.5]] as const;
 
 export function makePlace(scene: THREE.Scene, M: Materials) {
-  const kit = makeKit(), { put, box, rod, beam } = kit, r = rng(41), WHITE = 0xe9e8e2, OFF = 0xd9d6cc, STEEL = 0xcfd2cf, SHEET = 0xb9bfc2, DARK = 0x23282b;
+  const kit = makeKit(), { put, box, rod } = kit, r = rng(41), WHITE = 0xe9e8e2, OFF = 0xd9d6cc, STEEL = 0xcfd2cf, SHEET = 0xb9bfc2, DARK = 0x23282b;
 
-  // ---- the shelter: posts, braces, beams and a corrugated roof that rises to the mouth. The bay beside the motor is open towards the cameras ----
-  const roofAt = (x: number) => ROOF.low + ((x - ROOF.x0) / (ROOF.x1 - ROOF.x0)) * (ROOF.high - ROOF.low), zp = ROOF.z - 0.28, back = -7.5, bays = [back, -5.0, -2.5];
-  for (const s of [-1, 1]) {
-    const xs = s < 0 ? [...bays, 0.02] : bays; beam('steel', STEEL, [ROOF.x0 + 0.1, roofAt(ROOF.x0) - 0.17, s * zp], [ROOF.x1 - 0.06, roofAt(ROOF.x1) - 0.17, s * zp], 0.2, 0.1);
-    for (const x of xs) { beam('steel', STEEL, [x, 0.02, s * zp], [x, roofAt(x) - 0.27, s * zp], 0.15, 0.15); box('steel', 0x8a8f90, 0.3, 0.025, 0.3, [x, 0.0125, s * zp]); for (const e of [-1, 1]) if (x + e * 0.75 > back - 0.1 && x + e * 0.75 < ROOF.x1) rod('steel', STEEL, [x, roofAt(x) - 0.95, s * zp], [x + e * 0.62, roofAt(x + e * 0.62) - 0.26, s * zp], 0.028); }
-    for (let i = 1; i < xs.length; i++) if (s < 0 || i === 1) { const a = xs[i - 1], b = xs[i]; for (const [p, q] of [[0.16, 1], [1, 0.16]]) rod('steel', STEEL, [a, p === 1 ? roofAt(a) - 0.45 : p, s * zp + 0.03 * p], [b, q === 1 ? roofAt(b) - 0.45 : q, s * zp + 0.03 * p], 0.022); }
-    if (s > 0) rod('steel', STEEL, [-2.5, 1.55, zp], [-0.7, roofAt(-0.7) - 0.27, zp], 0.045); // the roof reaches out over the open bay on this side
-  }
-  for (let x = ROOF.x0 + 0.1; x < ROOF.x1; x += 1.2) beam('steel', 0xa9adab, [x, roofAt(x) - 0.085, -ROOF.z + 0.05], [x, roofAt(x) - 0.085, ROOF.z - 0.05], 0.1, 0.05);
-  beam('steel', 0xa9adab, [ROOF.x1 - 0.05, roofAt(ROOF.x1) - 0.085, -ROOF.z + 0.05], [ROOF.x1 - 0.05, roofAt(ROOF.x1) - 0.085, ROOF.z - 0.05], 0.1, 0.05);
-  beam('steel', 0xc8a02a, [-7.6, 2.42, 0.55], [-0.35, 2.72, 0.55], 0.18, 0.09); box('steel', 0xc8a02a, 0.34, 0.2, 0.2, [-5.6, 2.36, 0.55]); rod('steel', DARK, [-5.6, 2.3, 0.55], [-5.6, 1.75, 0.55], 0.008); // a crane rail with its hoist
-  const slope = Math.atan2(ROOF.high - ROOF.low, ROOF.x1 - ROOF.x0), long = Math.hypot(ROOF.high - ROOF.low, ROOF.x1 - ROOF.x0) + 0.1; put('sheet', corrugated(long, 2 * ROOF.z), SHEET, [(ROOF.x0 + ROOF.x1) / 2 - 0.03, (ROOF.low + ROOF.high) / 2, 0], [0, 0, slope]);
-  put('sheet', corrugated(0.78, 2 * ROOF.z + 0.06), 0xd3d7d7, [ROOF.x1 + 0.05, ROOF.high + 0.27, 0], [0, 0, Math.PI / 2]); // boards of sheet over the mouth and along the side
-  for (const s of [-1, 1]) { const m = (ROOF.x0 + ROOF.x1) / 2; put('sheet', corrugated(0.55, long).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), 0xcdd1d1, [m, (ROOF.low + ROOF.high) / 2 + 0.17, s * (ROOF.z + 0.02)], [0, 0, slope]); }
-  put('sheet', corrugated(1.9, 5.1), SHEET, [-5.05, 1.35, -ROOF.z + 0.12], [Math.PI / 2, Math.PI / 2, 0]); put('sheet', corrugated(1.9, 2 * zp), SHEET, [back - 0.12, 1.35, 0], [0, 0, Math.PI / 2]); // cladding on the back and on the far side
+  /** The shelter: posts, braces, beams and a corrugated roof that rises to the mouth. The bay beside the motor is open towards the cameras. `rolled`: it stands on rails, back from the motor. */
+  const shelter = (kit: ReturnType<typeof makeKit>, ROOF: Roof, rolled: boolean) => {
+    const { put, box, rod, beam } = kit, roofAt = (x: number) => ROOF.low + ((x - ROOF.x0) / (ROOF.x1 - ROOF.x0)) * (ROOF.high - ROOF.low), zp = ROOF.z - 0.28, back = ROOF.x0 + 0.4, last = ROOF.x1 - 2.82, many = Math.round((last - back) / 2.5), bays = Array.from({ length: many + 1 }, (_, i) => back + ((last - back) * i) / many), thick = rolled ? 1.4 : 1, clad = ROOF.low - 0.82;
+    for (const s of [-1, 1]) {
+      const xs = s < 0 ? [...bays, ROOF.x1 - 0.3] : bays; beam('steel', STEEL, [ROOF.x0 + 0.1, roofAt(ROOF.x0) - 0.17, s * zp], [ROOF.x1 - 0.06, roofAt(ROOF.x1) - 0.17, s * zp], 0.2 * thick, 0.1 * thick);
+      for (const x of xs) { beam('steel', STEEL, [x, 0.02, s * zp], [x, roofAt(x) - 0.27, s * zp], 0.15 * thick, 0.15 * thick); box('steel', 0x8a8f90, 0.3 * thick, 0.025, 0.3 * thick, [x, 0.0125, s * zp]); for (const e of [-1, 1]) if (x + e * 0.75 > back - 0.1 && x + e * 0.75 < ROOF.x1) rod('steel', STEEL, [x, roofAt(x) - 0.95, s * zp], [x + e * 0.62, roofAt(x + e * 0.62) - 0.26, s * zp], 0.028); }
+      for (let i = 1; i < xs.length; i++) if (s < 0 || i === 1) { const a = xs[i - 1], b = xs[i]; for (const [p, q] of [[0.16, 1], [1, 0.16]]) rod('steel', STEEL, [a, p === 1 ? roofAt(a) - 0.45 : p, s * zp + 0.03 * p], [b, q === 1 ? roofAt(b) - 0.45 : q, s * zp + 0.03 * p], 0.022 * thick); }
+      if (s > 0) rod('steel', STEEL, [last, 0.57 * ROOF.low, zp], [last + 1.8, roofAt(last + 1.8) - 0.27, zp], 0.045 * thick); // the roof reaches out over the open bay on this side
+      if (rolled) { box('steel', 0x6d6a64, ROOF.x1 - ROOF.x0 + 9, 0.05, 0.07, [(ROOF.x0 + ROOF.x1 + 9) / 2, 0.025, s * zp]); beam('steel', STEEL, [ROOF.x0 + 0.1, 0.3, s * zp], [ROOF.x1 - 0.1, 0.3, s * zp], 0.2, 0.14); for (const x of xs) for (const e of [-0.24, 0.24]) put('steel', new THREE.CylinderGeometry(0.12, 0.12, 0.07, 18).rotateX(Math.PI / 2), DARK, [x + e, 0.17, s * zp]); } // the rails that it runs on, its sill and its wheels
+    }
+    for (let x = ROOF.x0 + 0.1; x < ROOF.x1; x += 1.2) beam('steel', 0xa9adab, [x, roofAt(x) - 0.085, -ROOF.z + 0.05], [x, roofAt(x) - 0.085, ROOF.z - 0.05], 0.1, 0.05);
+    beam('steel', 0xa9adab, [ROOF.x1 - 0.05, roofAt(ROOF.x1) - 0.085, -ROOF.z + 0.05], [ROOF.x1 - 0.05, roofAt(ROOF.x1) - 0.085, ROOF.z - 0.05], 0.1, 0.05);
+    { const y = ROOF.low - 0.3, h = ROOF.x0 + 2.3; beam('steel', 0xc8a02a, [ROOF.x0 + 0.3, y, 0.55], [ROOF.x1 - 0.67, ROOF.high - 0.48, 0.55], 0.18 * thick, 0.09 * thick); box('steel', 0xc8a02a, 0.34 * thick, 0.2 * thick, 0.2 * thick, [h, y - 0.06, 0.55]); rod('steel', DARK, [h, y - 0.12, 0.55], [h, y - 0.67, 0.55], 0.008 * thick); } // a crane rail with its hoist
+    const slope = Math.atan2(ROOF.high - ROOF.low, ROOF.x1 - ROOF.x0), long = Math.hypot(ROOF.high - ROOF.low, ROOF.x1 - ROOF.x0) + 0.1; put('sheet', corrugated(long, 2 * ROOF.z), SHEET, [(ROOF.x0 + ROOF.x1) / 2 - 0.03, (ROOF.low + ROOF.high) / 2, 0], [0, 0, slope]);
+    put('sheet', corrugated(0.78, 2 * ROOF.z + 0.06), 0xd3d7d7, [ROOF.x1 + 0.05, ROOF.high + 0.27, 0], [0, 0, Math.PI / 2]); // boards of sheet over the mouth and along the side
+    for (const s of [-1, 1]) { const m = (ROOF.x0 + ROOF.x1) / 2; put('sheet', corrugated(0.55, long).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), 0xcdd1d1, [m, (ROOF.low + ROOF.high) / 2 + 0.17, s * (ROOF.z + 0.02)], [0, 0, slope]); }
+    { const far = last - back + 0.1; put('sheet', corrugated(clad, far), SHEET, [ROOF.x0 + 0.3 + far / 2, 0.4 + clad / 2, -ROOF.z + 0.12], [Math.PI / 2, Math.PI / 2, 0]); put('sheet', corrugated(clad, 2 * zp), SHEET, [back - 0.12, 0.4 + clad / 2, 0], [0, 0, Math.PI / 2]); } // cladding on the back and on the far side
+  };
 
   // ---- the buildings ----
   const house = ([x, z, w, d, h]: readonly number[], doors: number[], panes: [number, number][], lip = 0.16) => {
@@ -65,7 +68,8 @@ export function makePlace(scene: THREE.Scene, M: Materials) {
     steel = tinted(new THREE.MeshStandardMaterial({ map: rusty, roughness: 0.55, metalness: 0.05 })), pane = tinted(new THREE.MeshStandardMaterial({ roughness: 0.08, metalness: 0, emissive: 0xffb45e, emissiveIntensity: 0 })),
     sheet = more(tinted(Object.assign(new THREE.MeshStandardMaterial({ map: clean, roughness: 0.5, metalness: 0.25, side: THREE.DoubleSide }), { defines: { STANDARD: '', THIN: '0.3' } })), 'sheet', '', '{ float under = smoothstep(0.2, 0.8, -inverseTransformDirection(normal, viewMatrix).y); reflectedLight.indirectDiffuse *= 1.0 - 0.62 * under; reflectedLight.indirectSpecular *= 1.0 - 0.75 * under; }',
       'vec3 out_ = inverseTransformDirection(normal, viewMatrix); if (dot(out_ * vFace, cameraPosition - vAt) < 0.0) { normal = -normal; out_ = -out_; } if (vFace.y > 0.5 && cameraPosition.y < vAt.y) normal = normalize((viewMatrix * vec4(mix(vec3(0.0, -1.0, 0.0), out_, 0.25), 0.0)).xyz);'); // which side of a wave is seen follows from where the camera stands: for a wave seen edge-on the computer guesses, and it glitters. From below the waves are drawn flatter, or lamps that stand higher than the roof would light their flanks.
-  add(g.wall, wall, false); add(g.steel, steel); add(g.sheet, sheet).customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); add(g.pane, pane, false); // a thin sheet would throw a shadow on itself
+  add(g.wall, wall, false); add(g.steel, steel); add(g.pane, pane, false); const thinDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); // a thin sheet would throw a shadow on itself
+  let over: THREE.Mesh[] = [];
 
   // the wind sock: five rings of cloth that hang when it is calm and stand out in a wind
   const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.27, 1.9, 12, 10, true).rotateZ(Math.PI / 2).translate(-0.95, 0, 0), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 })); sock.position.set(27.5, 5.05, -14.6); scene.add(sock); const flat = sock.geometry.attributes.position.array.slice() as Float32Array;
@@ -77,6 +81,8 @@ export function makePlace(scene: THREE.Scene, M: Materials) {
   for (let i = 0; i < 110; i++) { const a = r() < 0.5, k = Math.floor(r() * 8), x = a ? -10.05 + 4.25 * k : -10 + 34 * r(), z = a ? -4.4 + 13 * r() : -4.4 + 4.3333 * Math.floor(r() * 4); if (Math.hypot(x - 1, z) > 3.2 && !(x > 0 && Math.abs(z) < 3)) grass.push([x + 0.02 * (r() - 0.5), z + 0.02 * (r() - 0.5), 0.05 + 0.08 * r() ** 2, 0.8 * r()]); }
   return {
     wall, steel, sheet, grass, shrubs,
+    /** Puts the shelter up, in the size and at the place that the motor on the stand needs. */
+    shelter(roof: Roof, rolled: boolean) { for (const o of over) { scene.remove(o); o.geometry.dispose(); } const k = makeKit(); shelter(k, roof, rolled); const q = k.done(); over = [add(q.steel, steel), add(q.sheet, sheet)]; over[1].customDepthMaterial = thinDepth; },
     /** Lights behind the windows, 0–1. */
     lit(k: number) { pane.emissiveIntensity = 2.2 * k; },
     /** Turn the wind sock into the wind, m/s. */
