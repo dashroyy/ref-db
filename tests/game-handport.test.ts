@@ -116,6 +116,12 @@ test('the shapes to start from burn as their words say, and the board says why',
   for (const s of STARTS) for (const od of [80, 400]) { const q = at(s.key, setField(HAND0, 'caseOd', od, true, true)); close(q.why.ratio, all[s.key].why.ratio, 0.05, `${s.key} at ${od}`); } assert.equal(startFrom(HAND0, 'nothing'), HAND0);
 });
 
+test('a port that reaches the case at once does not burn level, however level its edge is until then', () => {
+  const of = (r: number) => { const d = tidy({ ...HAND0, port: { kind: 'drawn', arms: 8, pts: [[0, r], [1, 26]] } }), l = liveOf(d); return { l, w: whyOf(splitOf(handOf(d), grainOd(d) / 2), l.left) }; }, far = of(92), good = of(62);
+  assert.ok(far.l.web < 2.5 && far.l.left > 0.8 && far.l.ratio < 1.05); assert.notEqual(far.w.way, 'level'); assert.equal(far.w.head, 'Level only at first'); assert.match(far.w.say, /only 2\.0 mm .* 89% of the propellant/); assert.equal(good.w.head, 'It burns level');
+  for (const s of STARTS) { const d = startFrom(HAND0, s.key), q = splitOf(handOf(d), grainOd(d) / 2); assert.deepEqual(whyOf(q, liveOf(d).left), whyOf(q), s.key); }
+});
+
 test('the advice levels the burn: each step that is offered does, and so does what the words say', () => {
   let n = 0; for (const s of STARTS.filter((q) => ['cross', 'wheel'].includes(q.key))) { let d = startFrom(HAND0, s.key), was = whyOf(splitOf(handOf(d), R)).ratio; const first = was; for (let i = 0; i < 8; i++) { const q = levelStep(d); if (!q) break; const now = whyOf(splitOf(handOf(q.d), R)).ratio; assert.ok(now < was && q.to < q.from && /^(point \d+ (in|out) to [\d.]+ mm|\d+ arms instead of \d+)$/.test(q.words), q.words); d = q.d; was = now; n++; } assert.ok(was < 1.12 && was < 0.85 * first, `${s.key}: ${first} to ${was}`); }
   assert.ok(n > 3); assert.equal(levelStep(startFrom(HAND0, 'star')), null); // more arms, or a ridge that reaches further in, make the start longer
