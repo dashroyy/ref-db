@@ -114,6 +114,8 @@
         const join = /\d$/.test(v) && isUnit(u) && !tidy(small[0]?.nextSibling?.textContent);
         return { k: part(r.querySelector('dt'), 'small'), v: join ? `${v} ${u}` : v, d: join ? d.slice(u.length).replace(/^\s*·\s*/, '').trim() : d };
       });
+      // results that stand in a table (data-cc-table): the name of the row, its first value, and the other columns with their heads
+      calc.querySelectorAll<HTMLTableElement>('table[data-cc-table]').forEach((t) => { if (!shown(t)) return; const heads = [...t.querySelectorAll('thead th')].map(flat); t.querySelectorAll('tbody tr').forEach((r) => { const c = [...r.children].map(flat); list.push({ k: c[0], v: c[1], d: c.slice(2).map((x, i) => (/^[—–-]?$/.test(x) ? '' : `${heads[i + 2]} ${x}`)).filter(Boolean).join(' · ') }); }); });
       if (!list.length) list.push(...[...calc.querySelectorAll('[data-head] > div')].map((d) => ({ k: tidy(d.querySelector('span')?.textContent).replace(/^[a-z]/, (x) => x.toUpperCase()), v: tidy(d.querySelector('b')?.textContent), d: '' })));
       return list.filter((r) => r.k && r.v).map((r) => { const n = (seen.get(r.k) ?? 0) + 1; seen.set(r.k, n); return n > 1 ? { ...r, k: `${r.k} [${n}]` } : r; });
     };

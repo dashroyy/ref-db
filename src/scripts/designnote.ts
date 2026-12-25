@@ -63,7 +63,7 @@ export function startNote(root: HTMLElement) {
     let same = 0, other = 0; const lost: number[] = [], all = n.sheets.map((s) => s.id);
     for (const [i, id] of all.entries()) {
       tell(`Working out sheet ${i + 1} of ${all.length}`); const s = n.sheets.find((x) => x.id === id); if (!s) continue;
-      const now = await again(s); if (!now) { lost.push(i + 1); continue; }
+      const now = await again(s); if (!now || !(s.results.length + now.results.length)) { lost.push(i + 1); continue; } // a sheet with only a drawing has nothing to compare
       const diff = differ(s.results, now.results); if (diff.length) other++; else same++; put(id, (x) => ({ ...x, checked: { at: now.at, diff } })); keep(); draw();
     }
     tell([same ? `${same} ${same === 1 ? 'sheet gives' : 'sheets give'} the same results.` : '', other ? `${other} ${other === 1 ? 'sheet gives' : 'sheets give'} other results.` : '', lost.length ? `Not worked out: sheet ${lost.join(', ')}. Open it in its calculator.` : ''].filter(Boolean).join(' '));
