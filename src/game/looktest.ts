@@ -69,6 +69,7 @@ import { caseOf } from '../lib/game/shell.ts';
 import { makeShape } from './shape.ts';
 import { makeInsidePanel, portAt, swing, PROFILE, type See } from './insidepanel.ts';
 import { makeMaking } from './makepage.ts';
+import { makeHallView } from './hall/view.ts';
 import { makeOf } from '../lib/game/make.ts';
 import { QTY, planOf, termsOf } from '../lib/game/making.ts';
 import { termsFor } from '../lib/game/helper.ts';
@@ -231,7 +232,7 @@ function start() {
   const tellQuality = () => { $<HTMLSelectElement>('quality').value = pace ? 'auto' : q; num('q-auto', pace ? `Automatic (${names[q]})` : 'Automatic'); num('q-note', !pace ? 'Your choice is kept for the next visit.' : pace.heldAt ? `Your screen draws about ${Math.round(1000 / pace.heldAt)} pictures a second, whatever the quality.` : q !== pace.first ? `Lowered from ${names[pace.first]}, because the picture was not smooth. Choose another quality to keep it.` : 'Automatic lowers the quality when the picture is not smooth.'); };
   const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; const top: Q = weak ? 'low' : 'ultra', low = own_ || remember ? null : lowered(); if (remember) { noteLow(null); rough = false; } pace = own_ || manual ? null : makePace(low ?? top, 60, top); q = own_ ? (v as Q) : manual ? top : (low ?? top); if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
   /** Shade close to things (shade.ts), for the two higher qualities: at the bench the contact only, at the range the soft shadows too. */
-  const shades: { studio?: Shade; range?: Shade } = {}, shadeOf = (m: typeof mode): Shade | null => { const on = QUALITY[q].ao; if (on) shades[m] ??= m === 'studio' ? makeShade(studio.scene) : makeShade(theRange().scene, theRange()); for (const s of Object.values(shades)) s.setOn(on); return on ? shades[m]! : null; };
+  const shades: { studio?: Shade; range?: Shade; hall?: Shade } = {}, shadeOf = (m: typeof mode | 'hall'): Shade | null => { const on = QUALITY[q].ao; if (on) shades[m] ??= m === 'hall' ? makeShade(hallView.hall!.scene, hallView.hall!) : m === 'studio' ? makeShade(studio.scene) : makeShade(theRange().scene, theRange()); for (const s of Object.values(shades)) s.setOn(on); return on ? shades[m]! : null; };
   // The buffers and the effects of the picture are made once and stay. At Ultra on a wide screen one set takes several hundred MB on the graphics card, so nothing of it may be left behind when the tab, the size or the quality changes.
   // Only the scene is drawn with several samples for each pixel and with depth. What comes after it covers the whole picture, so its buffer (the first of the two) has neither
   const effects = { finish: new ShaderPass(FINISH), sensor: new ShaderPass(SENSOR), bloom: makeBloom(8, 8), smaa: new SMAAPass(8, 8) }; let madeFor = '';
@@ -245,8 +246,8 @@ function start() {
   const build = () => {
     const c = QUALITY[q], w = stage.clientWidth, h = stage.clientHeight, px = sharp(w, h, c.px);
     buffers(w, h, px, c.samples); eye.size(w, h); stale = true; pace?.rest(); refit();
-    const scene = mode === 'studio' ? studio.scene : range.scene; composer.passes = []; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
-    shade = shadeOf(mode); shade?.size(w * px, h * px, q === 'ultra', mode === 'studio' ? 0.14 : 0.5); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); shade?.ready();
+    const inHall = hallView.on, scene = inHall ? hallView.hall!.scene : mode === 'studio' ? studio.scene : range.scene; if (inHall) hallView.hall!.quality(c); composer.passes = []; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
+    shade = shadeOf(inHall ? 'hall' : mode); shade?.size(w * px, h * px, q === 'ultra', mode === 'studio' && !inHall ? 0.14 : 0.5); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); shade?.ready();
     finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
     if (view !== 'normal') { sensor = effects.sensor; sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
     if (c.bloom) composer.addPass((bloom = Object.assign(effects.bloom, GLOW))); // the range sets its own, by the time of day
@@ -288,6 +289,7 @@ function start() {
   const cards = (all = '#legend, #verdict, #wall, #beside'): Rect[] => { const s = stage.getBoundingClientRect(); return [...document.querySelectorAll<HTMLElement>(all)].flatMap((e) => { if (e.offsetParent === null) return []; const r = e.getBoundingClientRect(); return r.height && r.top < s.bottom - 4 && r.bottom > s.top + 4 && r.left < s.right && r.right > s.left ? [{ x0: r.left - s.left, x1: r.right - s.left, y0: r.top - s.top, y1: r.bottom - s.top }] : []; }); };
   /** Where the camera must stand for a view, with the motor as large as the free part of the picture allows. */
   const viewOf = (name: string): Place => {
+    if (name.startsWith('hall.')) { const W = stage.clientWidth, H = stage.clientHeight, all = freeParts(W, H, cards()), q = all.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), e = px(10); return hallView.hall!.place(name === 'hall.close' ? 'close' : name === 'hall.wide' ? 'wide' : 'near', cam.fov, W, H, { l: q.l + e, r: q.r + e, t: q.t + e, b: q.b + e }); }
     if (name === 'range.auto') name = autoOf(); const [p, to] = name === 'studio.here' ? [hereDir, [0, 0, 0]] : angleOf(name), W = stage.clientWidth, H = stage.clientHeight, free = freeParts(W, H, cards()), see = shown(name, [p[0] - to[0], p[1] - to[1], p[2] - to[2]]), mid = (q: Inset) => [(q.l - q.r) / 2, (q.t - q.b) / 2];
     if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); const d = shotDesign(); return (name.startsWith('range') ? rangePlace(name, { exit: range.exit, head: range.exit.x - overall(d).length / 1000, R: d.caseOd / 2000, K: range.size, near: nearer(d.caseOd), also: range.person ? [0, 1.75].flatMap((y) => [-0.3, 0.3].map((x): V3 => [range.person!.x + x, y, range.person!.z])) : [] }, cam.fov, W, H, q) : null) ?? [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
     const fits = free.map((q) => { const keep = { l: q.l + see.room.l, r: q.r + see.room.r, t: q.t + see.room.t, b: q.b + see.room.b }; return { keep, ...fitView(see.points, [p[0] - to[0], p[1] - to[1], p[2] - to[2]], cam.fov, W, H, keep) }; }), best = fits.reduce((a, b) => (b.size > a.size ? b : a));
@@ -306,6 +308,10 @@ function start() {
   };
   const tips = makeTips();
   // Make is the bench with other panes round it: the motor is closed there and without paint, so that the seam or the marks of the route can be seen
+  // The machine hall of the page Make (hall/view.ts). It is built when Make is opened for the first time
+  const hallView = makeHallView({ renderer, materials: M, design: () => D, making: () => making && mode === 'studio', calm: reduce, changed: (on) => { limits(on); build(); if (!on && making && mode === 'studio') aimAt('studio.case', 0); wake(20); }, aim: (time, view = 'near') => aimAt(`hall.${view}`, time), plan: () => making_.shown, mark: (day) => making_.mark(day), moved: refit,
+    compile: function* (hall) { hall.quality(QUALITY[q]); for (const o of [...hall.scene.children]) { let lamp = false; o.traverse((v) => { lamp ||= (v as THREE.Light).isLight; }); if (lamp || (o as THREE.Object3D & { camera?: unknown }).camera) continue; for (const part of o.children.length ? [...o.children] : [o]) { renderer.setRenderTarget(composer.renderTarget1); renderer.compile(part, cam, hall.scene); renderer.setRenderTarget(null); yield; } } } });
+  const limits = (on: boolean) => { if (mode !== 'studio') return; ctl.minDistance = on ? 0.45 : stress.on ? 0.07 : 0.25; ctl.maxDistance = on ? 16 : 9; ctl.maxPolarAngle = Math.PI * (on ? 0.495 : 0.62); };
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: '' } : D);
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name || firm().name) studio.restyle(worn()); select(v ? null : item); };
   const go = (tab: typeof mode | 'make') => {
@@ -315,7 +321,7 @@ function start() {
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     if (m === 'range') { warned = null; sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
-    setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; tips.close(); making_.show(making); if (making) setTimeout(() => tips.tell('make'), 400); aimAt(making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
+    setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; tips.close(); making_.show(making); hallView.tell(); hallView.follow(); limits(hallView.on); if (making) setTimeout(() => tips.tell('make'), 400); aimAt(hallView.on ? 'hall.near' : making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
 
   // ---- panels ----
@@ -512,7 +518,7 @@ function start() {
   const press = (id: string, on: (v: boolean) => void, v = false) => { const b = $<HTMLButtonElement>(id); b.setAttribute('aria-pressed', String(v)); b.onclick = () => { const n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(n)); on(n); }; return (n: boolean) => { b.setAttribute('aria-pressed', String(n)); on(n); }; };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.onclick = () => go(b.dataset.go as typeof mode | 'make');
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.onclick = () => { borrowed = false; aimAt(b.dataset.view!); };
-  canvas.addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === '0') aimAt(making ? 'studio.case' : mode === 'studio' ? 'studio.iso' : 'range.auto'); else if (!eye.key(e.key, e.shiftKey && e.key.startsWith('Arrow') ? 3 : 1)) return; e.preventDefault(); });
+  canvas.addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === '0') aimAt(hallView.on ? 'hall.near' : making ? 'studio.case' : mode === 'studio' ? 'studio.iso' : 'range.auto'); else if (!eye.key(e.key, e.shiftKey && e.key.startsWith('Arrow') ? 3 : 1)) return; e.preventDefault(); });
   // one layer at a time on the cutaway, and one camera at a time
   const setLayer = (v: typeof layer) => { layer = v; if (v !== 'none') { setSection(true); if (view !== 'normal') setView('normal'); if (v !== 'wear' && $('b-explode').getAttribute('aria-pressed') === 'true') setExplode(false); } studio.setFlow(v === 'flow'); studio.setBurnMap(v === 'map'); studio.setWear(v === 'wear'); setStress(v === 'stress'); if (v === 'flow') studio.refreshFlow(); menus(); legend(); showSizes(); setBurn(webT); refit(); };
   const setStress = (v: boolean) => { if (v === stress.on) return; studio.setBare(v); document.body.dataset.fea = v ? 'yes' : ''; if (mode === 'studio') ctl.minDistance = v ? 0.07 : 0.25; if (v && !stress.show(true)) { setLayer('none'); return; } if (!v) { stress.show(false); if (/dome|joint/.test(seat)) aimAt('studio.iso'); } if (v && item === 'motor') select('case'); };
@@ -912,7 +918,8 @@ function start() {
   const frame = (dt: number, draw: boolean | null = true): boolean => {
     tellPerson(); clock += dt; ctl.update(); stepLost(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
     if (mode === 'range' && !firing) range.field.rest(temp());
-    if (mode === 'studio') {
+    if (making && hallView.raise()) { busy = true; since = 0; }
+    if (hallView.on) { hallView.follow(); hallView.tick(dt); if (hallView.hall!.step(dt)) busy = true; if (Math.abs(1 - expo) > 2e-3) { expo += (1 - expo) * 0.2; busy = true; } } else if (mode === 'studio') {
       if (aimed) { toRay(aimed); stress.point(ray); aimed = null; }
       if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; label($('b-play'), 'Play', 'play'); } setBurn(v); }
       if (studio.step(dt)) busy = true; if (Math.abs(1.05 - expo) > 2e-3) { expo += (1.05 - expo) * 0.2; busy = true; }
@@ -935,12 +942,13 @@ function start() {
       A.copy(range.exit).project(cam); B.copy(range.exit).add(off.clone().set(range.reach, 0, 0)).project(cam); finish.uniforms.uA.value.set(A.x / 2 + 0.5, A.y / 2 + 0.5); finish.uniforms.uB.value.set(B.x / 2 + 0.5, B.y / 2 + 0.5);
     }
     finish.uniforms.uHaze.value = mode === 'range' && !calm && A.z < 1 && B.z < 1 ? range.power : 0; finish.uniforms.uT.value = (mode === 'range' ? t + 60 : clock) % 100; finish.uniforms.uExp.value = expo; /* no dark corners and no haze of light over false colours: they are to be read against a legend */ if (mode === 'studio') { const plain = layer === 'none' || layer === 'wear'; finish.uniforms.uVig.value = plain ? 0.75 : 0; if (bloom) bloom.enabled = plain; } if (mode === 'range') { const l = range.lens; const plain = !cfd && inside.see === 'gas'; finish.uniforms.uVig.value = plain ? l.vignette : 0; if (bloom) { Object.assign(bloom, l.bloom); bloom.enabled = plain; } }
+    if (hallView.on) { finish.uniforms.uVig.value = 0.42; if (bloom) Object.assign(bloom, { strength: 0.16, radius: 0.7, threshold: 1.9, enabled: true }); } else if (mode === 'studio' && bloom) Object.assign(bloom, { strength: GLOW.strength, radius: GLOW.radius, threshold: GLOW.threshold });
     since += dt; draw ??= mode === 'range' || busy || asked > 0 || turning > 0 || (view !== 'normal' && dev < 1) || since > 1;
     if (view !== 'normal' && draw) {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, sky: mode === 'studio' ? 20 : -5, lamp: 70, read: asRead ? camE : 0 });
       const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
     }
-    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } compose(); drawTags(); tellBar(); if (mode === 'studio') { cube.turn(cam); drawDims(); drawNames(); chief_.label(studio.beside, studio.body.x0, D.caseOd / 2000, (x, y) => onScreen(x, y, 0)); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
+    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (hallView.on) hallView.hall!.draw(renderer, cam); if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } compose(); drawTags(); tellBar(); if (mode === 'studio' && !hallView.on) { cube.turn(cam); drawDims(); drawNames(); chief_.label(studio.beside, studio.body.x0, D.caseOd / 2000, (x, y) => onScreen(x, y, 0)); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
   const tick = () => {
@@ -958,7 +966,7 @@ function start() {
     waits = window.setTimeout(() => sorry.append(h('button', { type: 'button', textContent: 'Load the page again', onclick: () => location.reload() })), 5000);
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    clearTimeout(waits); sorry.hidden = true; for (const s of Object.values(shades)) s.setOn(false); studio.scene.environment = studioEnvironment(renderer);
+    clearTimeout(waits); sorry.hidden = true; for (const s of Object.values(shades)) s.setOn(false); studio.scene.environment = studioEnvironment(renderer); hallView.hall?.relight(renderer);
     if (ready) { range.forget(); range.smoke.bake(renderer, weak ? 96 : 256); world(); } else rising = yard = null; compiled = null;
     if (losses > 1 && pace && q !== 'low') { const steps = Object.keys(QUALITY) as Q[]; q = steps[steps.indexOf(q) - 1]; pace = makePace(q, 60, pace.first as Q); tellQuality(); } // twice in one visit: this quality is too much for it
     build(); was = performance.now(); wake(20);
@@ -1041,7 +1049,7 @@ function start() {
   greet.look();
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink() && !duel.link()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

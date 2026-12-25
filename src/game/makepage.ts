@@ -113,14 +113,14 @@ export function makeMaking(hooks: MakeHooks) {
 
   // ---- foot: the dates ----
   const head = h('div', { className: 'plot-t' }), svg = draw('svg', { tabindex: 0, class: 'gantt' }) as SVGSVGElement, line = h('p', { className: 'step', role: 'status' }), table = h('div', { className: 'sr away' }); foot.append(head, svg, line, table);
-  let over = -1, slots: Slot[] = [], rowAt = (_y: number) => -1;
+  let over = -1, slots: Slot[] = [], rowAt = (_y: number) => -1, toX = (_day: number) => 0; const today = draw('path', { class: 'today' });
   const dates = () => {
     if (!shown || !on) return; slots = shown.p.slots; const total = shown.p.days, W = Math.max(280, svg.clientWidth / px(1) || 700), n = slots.length, rh = small() ? 24 : Math.max(12.5, Math.min(19, (0.28 * (innerHeight / px(1)) - 22) / n)), slim = W < 620, names = slim ? 132 : Math.min(200, 0.27 * W), x0 = names + 10, x1 = W - 14, H = n * rh + 22, X = (v: number) => x0 + ((x1 - x0) * v) / total, Y = (i: number) => (i + 0.5) * rh, bar = Math.min(10, rh - 4);
     const gap = [1, 2, 5, 10, 20, 50, 100].find((v) => total / v <= (slim ? 5 : 11)) ?? 200, out: Node[] = [];
     for (let v = 0; v <= total + 1e-6; v += gap) out.push(draw('line', { x1: X(v), x2: X(v), y1: 0, y2: n * rh, class: 'grid' }), ...(X(total) - X(v) > 34 ? [draw('text', { x: X(v), y: H - 6, 'text-anchor': 'middle' }, v ? String(v) : 'Day 0')] : [])); out.push(draw('text', { x: x1, y: H - 6, 'text-anchor': 'end', class: 'end' }, String(Math.round(total))), draw('line', { x1: X(total), x2: X(total), y1: 0, y2: n * rh, class: 'goal' }));
     slots.forEach((s, i) => { for (const k of s.after) { const j = slots.findIndex((q) => q.key === k), a = slots[j]; if (a && s.critical && a.critical && Math.abs(a.end - s.start) < 1e-6) out.push(draw('path', { d: `M${X(a.end) - 0.75} ${Y(j)}V${Y(i)}`, class: 'tie' })); } });
     slots.forEach((s, i) => { const y = Y(i), a = X(s.start), b = Math.max(a + 2, X(s.end)); out.push(draw('g', { class: `row${s.critical ? ' path' : ''}${i === over ? ' on' : ''}`, 'data-i': i }, draw('rect', { x: 0, y: y - rh / 2, width: W, height: rh, class: 'hit' }), draw('text', { x: names, y: y + 4, 'text-anchor': 'end' }, slim ? short(s.name) : s.name), ...(s.slack > 0.5 ? [draw('path', { d: `M${b} ${y}H${X(s.end + s.slack)}m0 -3v6`, class: 'slack' })] : []), draw('rect', { x: a, y: y - bar / 2, width: b - a, height: bar, class: 'bar' }))); });
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = `${H / 10}rem`; svg.classList.toggle('dense', rh < 14.5); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Schedule: ${days(total)}. These steps set the date: ${slots.filter((s) => s.critical).map((s) => s.name).join(', ')}. The arrow keys read each step.`); svg.replaceChildren(...out); rowAt = (y) => { const i = Math.floor((y * H) / (svg.clientHeight || H) / rh); return i >= 0 && i < n ? i : -1; };
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = `${H / 10}rem`; svg.classList.toggle('dense', rh < 14.5); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Schedule: ${days(total)}. These steps set the date: ${slots.filter((s) => s.critical).map((s) => s.name).join(', ')}. The arrow keys read each step.`); svg.replaceChildren(...out); toX = X; rowAt = (y) => { const i = Math.floor((y * H) / (svg.clientHeight || H) / rh); return i >= 0 && i < n ? i : -1; };
     const batch = shown.t.qty; morph(head, [h('b', {}, `${days(total)} for ${batch > 1 ? `${batch} motors` : 'one motor'}`), h('span', { className: 'hint' }, h('span', { className: 'up' }, 'Sets the date'), h('span', { className: 'rest' }, 'Has time to spare'), h('span', { className: 'thin' }, 'The time to spare'))]);
     morph(table, [h('table', {}, h('caption', {}, `Schedule in working days, ${days(total)} in all`), h('tr', {}, ...['Step', 'From day', 'To day', 'Days to spare'].map((s) => h('th', { scope: 'col' }, s))), ...slots.map((s) => h('tr', { 'data-k': s.key }, h('td', {}, s.name), h('td', {}, String(Math.round(s.start))), h('td', {}, String(Math.round(s.end))), h('td', {}, s.critical ? 'none, it sets the date' : String(Math.round(s.slack))))))]); tell();
   };
@@ -132,6 +132,7 @@ export function makeMaking(hooks: MakeHooks) {
 
   return {
     update, /** Open or leave the tab. */ show(v: boolean) { if (v === on) return; on = v; if (v) { before = null; painted = false; update(); } else stop(); }, get open() { return on; },
+    /** The plan that is on the page now. */ get shown() { return shown; }, /** A line at this day of the schedule, or none. */ mark(day: number | null) { if (day === null) { today.remove(); return; } today.setAttribute('d', `M${toX(day)} 0V${svg.viewBox.baseVal.height - 22}`); if (!today.isConnected) svg.append(today); },
     /** Do all that is waiting at once: for the tests of the page. */ finish() { while (job) step(); },
   };
 }
