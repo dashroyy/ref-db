@@ -15,7 +15,7 @@ const onPage = (sel: string) => { for (const [, kind, name] of sel.matchAll(/([.
 test('the tour has at most five cards, in both modes, each short and beside something that is on the page', () => {
   for (const sandbox of [false, true]) {
     const all = tourOf(sandbox), words = all.map((c) => c.text).join(' ').split(/\s+/).length; assert.ok(all.length <= 5 && words <= 180, `${all.length} cards, ${words} words`); assert.ok(all[0].text.includes(`${['', 'One', 'Two', 'Three', 'Four'][all.length - 1]} short cards`));
-    for (const c of all) { if (c.at) onPage(c.at); assert.ok(c.text.length < 210 && /[.]$/.test(c.text) && !/half a minute|small arrow|undefined/.test(c.text), c.text); assert.ok(!/\bclick\b/i.test(forTouch(c.text)), 'a finger does not click'); }
+    for (const c of all) { if (c.at) onPage(c.at); assert.ok(c.text.length < 210 && /[.]$/.test(c.text) && !/half a minute|small arrow|undefined/.test(c.text), c.text); assert.ok(!/\bclick\b|the left|the right/i.test(forTouch(c.text, true)), 'a finger does not click, and a phone has one column'); }
   }
   assert.ok(HOWTO.find((q) => q.way === 'tour')!.how.startsWith('Five')); assert.match(panel, /h\('i', \{ 'aria-hidden': 'true' \}, '…'\)/); // the sign that the third card speaks of
 });
@@ -27,6 +27,7 @@ test('Skip is on every card but the last, which ends the tour itself, and no win
 
 test('every line of Guide says how, once, and the page knows the way', () => {
   assert.equal(new Set(HOWTO.map((q) => q.way)).size, HOWTO.length); const ways = /const ways: Record<Way, \(\) => void> = \{(.*?)\n  \}, howto/s.exec(look)![1];
+  for (const q of HOWTO) assert.ok(!/click|key \/|the left|the right/i.test(forTouch(q.how, true)), `${q.want} on a phone`);
   for (const q of HOWTO) { assert.ok(q.want.length < 45 && q.how.length < 150 && q.how.endsWith('.'), q.want); assert.match(ways, new RegExp(`\\b${q.way}: \\(\\) =>`)); }
 });
 

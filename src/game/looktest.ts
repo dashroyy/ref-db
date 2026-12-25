@@ -309,7 +309,7 @@ function start() {
     stats.querySelector('summary')!.firstChild!.textContent = `${D.name ?? 'Motor summary'} `;
     stats.querySelector('dl')!.replaceChildren(...rows.flatMap(([a, v, f], i) => { const was = from ? f(from[i]) : f(v), text = f(v), up = num(text) - num(was), places = /\.(\d+)/.exec(text)?.[1].length ?? 0, by = text[0] === '£' ? f(Math.abs(up)) : Math.abs(up).toLocaleString('en-GB', { minimumFractionDigits: places, maximumFractionDigits: places }); return [h('div', {}, h('dt', {}, a), h('dd', {}, text), h('dd', { className: 'ch' }, was === text ? '' : `${up > 0 ? '+' : '−'}${by}`))]; }));
     if (settled && !own) { last = now; base = null; } for (const e of stats.querySelectorAll('dt')) explain(e); told_ = false; tellStats();
-    if (settled && !own && stats.querySelector('dd.ch:not(:empty)')) { tips.done('missed'); setTimeout(() => tips.tell('changed'), 500); }
+    if (settled && !own && stats.querySelector('dd.ch:not(:empty)')) { tips.done('missed'); if (tips.on === 'changed') tips.done('changed'); /* read, or not wanted */ else setTimeout(() => tips.tell('changed'), 500); }
   };
   // Over the range the same box tells how the firing went, once it has ended. At the bench it warns of a peak that the motor cannot hold
   let told_ = false;

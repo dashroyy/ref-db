@@ -6,7 +6,7 @@ import { phone } from './size.ts';
 
 const KEY = 'refdb-motor-guide';
 /** On a touch screen there is no click. */
-const touch = () => matchMedia('(pointer: coarse)').matches || phone(), words = (s: string) => (touch() ? forTouch(s) : s);
+const touch = () => matchMedia('(pointer: coarse)').matches || phone(), words = (s: string) => (touch() ? forTouch(s, phone()) : s);
 
 /** `before`: brings the bench into sight. `sandbox`: which cards. `first`: after the tour of a first visit, or when it was skipped. */
 export function makeGuide(before: () => void, sandbox: () => boolean, first: () => void) {
@@ -29,7 +29,7 @@ export function makeGuide(before: () => void, sandbox: () => boolean, first: () 
     i = n; const s = STEPS[n], last = n === STEPS.length - 1, next = h('button', { type: 'button', className: 'main', textContent: last ? 'Start' : 'Next', onclick: () => (last ? close() : show(n + 1)) });
     card.replaceChildren(h('h2', { id: 'g-title' }, s.title), h('p', {}, words(s.text)), h('div', { className: 'row' }, h('span', { className: 'n' }, `${n + 1} of ${STEPS.length}`), ...(last ? [] : [h('button', { type: 'button', className: 'quiet', textContent: 'Skip', onclick: close })]), ...(n ? [h('button', { type: 'button', textContent: 'Back', onclick: () => show(n - 1) })] : []), next));
     // on a phone the target goes to the top of the page, so that the card finds room under it and above the buttons that stay there
-    const e = s.at ? document.querySelector(s.at) : null; if (e && narrow()) { if (!bar.contains(e)) scrollTo(0, Math.max(0, scrollY + e.getBoundingClientRect().top - 12)); } else e?.scrollIntoView({ block: 'nearest' }); place(); next.focus({ preventScroll: true });
+    const e = s.at ? document.querySelector(s.at) : null; if (e && narrow()) { if (!bar.contains(e)) scrollTo(0, Math.max(0, scrollY + (s.at === '#card' ? document.getElementById('modes')! : e).getBoundingClientRect().top - 12)); /* the card speaks of both tabs over it */ } else e?.scrollIntoView({ block: 'nearest' }); place(); next.focus({ preventScroll: true });
   };
   const open = () => { before(); STEPS = tourOf(sandbox()); back = document.activeElement as HTMLElement | null; was = { roll: roll.scrollTop, page: scrollY }; veil.hidden = false; addEventListener('resize', place); show(0); };
   veil.addEventListener('keydown', (e) => {

@@ -23,8 +23,8 @@ export const tourOf = (sandbox: boolean): Card[] => [
     : { at: '#b-check', title: 'Check it', text: 'This sets your motor against every line of the order. A line that it misses turns red, and says what to change. Check as often as you like.' },
   { at: '#b-range', title: 'Fire it', text: 'Watch the motor burn on the range. When it meets every line of its order, deliver the batch: each motor is fired, and you get your points. Guide, at the top, has the rest.' },
 ];
-/** The same words for a finger, and for a page in one column. */
-export const forTouch = (s: string) => s.replace('Click', 'Tap').replace('in the list on the left', 'in the list of parts');
+/** The same words for a finger. `column`: the page stands in one column, as on a phone, so there is no left and no right. */
+export const forTouch = (s: string, column = false) => { const t = s.replace('Click', 'Tap').replace(' The key / goes there.', ''); return !column ? t : t.replace('in the list on the left', 'in the list of parts').replace('in the left column, over the parts of the motor', 'under the picture, over the list of parts').replace('in the right column', 'under the list of parts'); };
 
 export type Way = 'order' | 'check' | 'part' | 'port' | 'inside' | 'make' | 'range' | 'numbers' | 'start' | 'board' | 'learn' | 'find' | 'tour';
 export const HOWTO: { way: Way; want: string; how: string }[] = [

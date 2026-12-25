@@ -330,7 +330,7 @@ export function makePanel(hooks: PanelHooks) {
     /** The drawing board of the port. */
     sketcher,
     /** Bring one size of the part that is shown to the hand. */
-    toSize(key: string) { if (depth.simple && !document.getElementById(`f-${key}`)) { asked.add(key); props(); } const e = document.getElementById(`f-${key}`); const fold = e?.closest('details'); if (fold) fold.open = true; (e ?? byId('props').querySelector<HTMLElement>('.open'))?.focus(); (e as HTMLInputElement | null)?.select?.(); (e?.closest('.field') ?? e)?.scrollIntoView({ block: 'nearest' }); },
+    toSize(key: string) { if (depth.simple && !document.getElementById(`f-${key}`)) { asked.add(key); props(); } const e = document.getElementById(`f-${key}`); const fold = e?.closest('details'); if (fold) fold.open = true; (e ?? byId('props').querySelector<HTMLElement>('.open'))?.focus(); (e as HTMLInputElement | null)?.select?.(); (e?.closest('.field') ?? e)?.scrollIntoView({ block: phone() ? 'center' : 'nearest' }); /* on a phone the keys lie over the foot of the page */ },
     resized() { cross.resized(); card(); }, /** The workshop has changed, and with it the bid. */ priced() { if (begun) card(); }, at: cross.at, set,
     /** Another way to make it. What was checked stays checked, as long as no number of the check changes. */
     remake(d: MotorDesign) { if (checked?.d === design && d.jointEff === design.jointEff && d.wall === design.wall) checked = { ...checked, d }; set(d); },
