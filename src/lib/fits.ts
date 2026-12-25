@@ -84,6 +84,8 @@ export function holeDeviations(d: number, letter: string, grade: number) {
   // K to S: ES = −ei of the shaft letter, plus Δ = ITn − IT(n−1) for the finer grades
   const delta = d <= 3 || grade < 2 ? 0 : t - itValue(d, grade - 1);
   let ES: number;
+  // ISO/R 286:1962 has K holes above IT8 only up to 3 mm, and ISO 286-2 keeps K9 to K18 as a group of its own
+  if (letter === 'K' && grade > 8 && d > 3) throw new RangeError('ISO 286 has no K hole above grade 8 for sizes over 3 mm: use K8 or finer, or JS');
   if (letter === 'K') ES = grade <= 8 ? -(EI_SHAFT.k[step(MAIN, d)]) + delta : 0;
   else if (letter === 'M') {
     ES = -EI_SHAFT.m[step(MAIN, d)] + (grade <= 8 ? delta : 0);

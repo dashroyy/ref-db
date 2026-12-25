@@ -9,7 +9,8 @@ structure of [`src/content/docs/motor/case-sizing.mdx`](src/content/docs/motor/c
 4. **The physics** — equations in KaTeX (`$…$`, `$$…$$`), every symbol defined in words.
 5. **Tool** — an interactive component in `src/components/`, calling pure functions in `src/lib/`.
 6. **Worked example** — the tool's default inputs, solved by hand step by step. The same numbers are asserted in
-   `tests/`.
+   `tests/`. Some pages have problems to solve after it (`src/lib/problems/`): the answer comes from the function of the
+   tool, and `tests/problems.test.ts` checks the steps over 200 sets of numbers.
 7. **Where this stops** — the method's limits and the classic mistakes.
 8. **On the drawing** — how the result is specified and verified.
 9. **References** — open literature first, then the governing standards.
@@ -20,6 +21,9 @@ structure of [`src/content/docs/motor/case-sizing.mdx`](src/content/docs/motor/c
 - Every published worked example has a matching test in `tests/`. Run `npm test` before committing.
 - Material data comes from `src/data/materials.json`. Regenerate it from v1 with `npm run extract:legacy`; once v1 is
   retired, edit the JSON directly and cite the source of each change in the commit message.
+- A corrected number, formula or statement gets an entry in `src/data/changes.ts` in the same commit: what the page
+  showed before, what is right, and on which side the old value was. The page *What changed* and the foot of the page
+  come from it.
 - Label screening values as screening values. Fracture toughness is always "indicative".
 - Prefer SI units (MPa, mm, kg, °C). Show bar/psi as secondary where engineers expect them.
 

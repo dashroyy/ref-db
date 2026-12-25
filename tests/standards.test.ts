@@ -47,7 +47,10 @@ test('the reference checker', () => {
   assert.ok(by('ISO 4287').issues.some((i) => /21920-2/.test(i.text)));
   assert.ok(by('AS9102C').issues.every((i) => i.level === 'ok'), 'a revision letter dates it');
   assert.equal(by('Widget').issues[0].level, 'info');
-  assert.ok(checkRefs('ISO 2768-m:1989').lines[0].issues.every((i) => i.level === 'ok'), 'part 1 class, dated');
+  assert.ok(checkRefs('ISO 2768-m:2026').lines[0].issues.every((i) => i.level === 'ok'), 'class of the sizes, dated');
+  // ISO 2768:2026 replaced ISO 2768-1:1989 in November 2026
+  const old = checkRefs('ISO 2768-m:1989').lines[0].issues;
+  assert.deepEqual(old.map((i) => i.level), ['warn']); assert.match(old[0].text, /ISO 2768:2026/);
   // class K comes from ISO 2768-2, which ISO 22081 replaced: the checker must not let it pass silently
   const k = checkRefs('ISO 2768-mK:1989').lines[0].issues;
   assert.deepEqual(k.map((i) => i.level), ['warn']); assert.match(k[0].text, /ISO 22081/);
@@ -57,5 +60,24 @@ test('the reference checker', () => {
 test('the corrected list passes, apart from the ISO 2768-2 class to confirm', () => {
   const r = checkRefs('BS 8888:2020\nISO 2768-mK:1989\nAMS 6431 rev K\nMMPDS-17\nISO 21920-2:2021 Ra 1.6\nBS EN 10204:2004 type 3.1\nASTM E1444/E1444M-22\nAS9102C');
   assert.equal(r.mix, false); assert.equal(r.bad, 0); assert.equal(r.warn, 1);
-  assert.equal(checkRefs('BS 8888:2020\nISO 2768-m:1989\nAMS 6431 rev K').warn, 0);
+  assert.equal(checkRefs('BS 8888:2020\nISO 2768-m:2026\nAMS 6431 rev K').warn, 0);
+});
+
+test('replaced standards are found by every name that a drawing gives them', () => {
+  for (const [line, now] of [
+    ['ISO 2768-1:1989', 'ISO 2768:2026'], ['BS EN 22768-1:1993', 'ISO 2768:2026'], ['BS EN 22768-2:1993', 'ISO 22081'], ['ISO 4288:1996', 'ISO 21920-3'],
+    ['MIL-A-8625F Type III', 'MIL-PRF-8625'], ['DEF STAN 00-250', 'DEF STAN 00-251'], ['Def Stan 00-250 issue 1', 'DEF STAN 00-251'], ['BS 1806:1989', 'BS ISO 3601-1 and -2'],
+    ['MS33649C', 'SAE AS5202'], ['MS33656J', 'SAE AS4395'], ['MIL-B-8831B', 'NASM8831'], ['MIL-I-8846C', 'NASM8846'], ['ISO 9001:2015', 'ISO 9001:2026'],
+  ]) {
+    const i = checkRefs(line).lines[0].issues;
+    assert.ok(i.some((x) => x.level === 'bad' && x.text.includes(`use ${now}.`)), `${line}: ${i.map((x) => x.text).join(' ')}`);
+  }
+  for (const line of ['MIL-PRF-8625F Type III', 'DEF STAN 00-251 issue 1', 'BS ISO 3601-1:2012', 'NASM8831 rev 2', 'BS EN ISO 22081:2021', 'ISO 2768-m:2026'])
+    assert.equal(checkRefs(line).bad, 0, line);
+});
+
+test('the register names the present documents', () => {
+  const has = (ref: string) => STANDARDS.some((s) => s.ref === ref);
+  for (const ref of ['ISO 2768', 'BS ISO 261 / ISO 965', 'DEF STAN 00-251', 'MIL-A-8625 / MIL-PRF-8625']) assert.ok(has(ref), ref);
+  assert.ok(!STANDARDS.some((s) => /BS EN ISO 261|DEF STAN 00-250/.test(s.ref)), 'BS EN ISO 261 does not exist; DEF STAN 00-250 was replaced');
 });

@@ -1,0 +1,24 @@
+---
+title: Formulas
+description: The display formulas of REF·DB in one list, with the meaning and the unit of each letter, the page, and the calculator. Find one by its symbol, its name, or by what you know. Copy it for a spreadsheet, as Python or as LaTeX.
+tableOfContents: false
+---
+
+import FormulaList from '../../../components/hud/FormulaList.astro';
+
+Search for a symbol, a name or a word. Or say what you look for and what you know, and the formulas that lead there come
+first. Each formula is copied for a spreadsheet and for Python with the names, the units and an example that you can check.
+
+<FormulaList />
+
+## How the texts are made and checked
+
+- **The formulas come from the pages.** When a page changes, this list changes with it.
+- **The units go with the formula.** With the units beside the letters, a formula needs no hidden factor. Some come in the
+  units of a finite-element model (tonne, mm, s, N, MPa). Angles are in radians.
+- **The texts are calculated.** Each text for a spreadsheet and for Python is worked out by a test and compared with the
+  function of the calculator. Where a formula cannot be turned into text with certainty (a sum, an integral, a value on
+  both sides), or where no calculator has it, you can copy only its LaTeX.
+- **In a spreadsheet,** paste into the cell that you name. The functions have their English names, and a point is the
+  decimal sign, as in an English version of Excel, LibreOffice or Google Sheets. Replace the example values with yours.
+- **A formula has limits.** Read the page of the formula before you use it. All values are for screening and early design.

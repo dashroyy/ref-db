@@ -12,6 +12,7 @@ import FitsCalc from '../../../components/FitsCalc.astro';
 import GeneralTolCalc from '../../../components/GeneralTolCalc.astro';
 import ShrinkWindow from '../../../components/ShrinkWindow.astro';
 import Adv from '../../../components/Adv.astro';
+import Problems from '../../../components/Problems.astro';
 
 <div class="glance">
   <div><b>In one line</b>A fit is the clearance or interference between two toleranced parts. ISO 286 gives each part a letter for position and a grade for width. Together they decide if the parts slide, locate or grip, at all the temperatures that they will see.</div>
@@ -164,10 +165,14 @@ The starting values of the calculator are the first and the last of these fits.
 
 </Adv>
 
+## Problems to solve
+
+<Problems page="fits" />
+
 ## General tolerances (ISO 2768)
 
 Most dimensions on a drawing have no tolerance next to them. A general tolerance in the title block applies to these
-dimensions. ISO 2768-1 gives the linear and angular tolerances in four classes: f (fine), m (medium), c (coarse) and
+dimensions. ISO 2768-1:1989 gives the linear and angular tolerances in four classes: f (fine), m (medium), c (coarse) and
 v (very coarse). ISO 2768-2 gives straightness, flatness, perpendicularity, symmetry and circular runout in three
 classes: H, K and L. The note "ISO 2768-mK" applies class m of part 1 and class K of part 2.
 
@@ -178,6 +183,11 @@ classes: H, K and L. The note "ISO 2768-mK" applies class m of part 1 and class 
 - **Broken edges** (external radii and chamfer heights) have their own, larger tolerances.
 - **ISO 22081 replaced ISO 2768-2.** It gives a general profile tolerance to stated datums instead of the H, K and L
   classes. Many drawings still use ISO 2768, so check which standard your programme uses.
+- **ISO 2768:2026 replaced part 1 in November 2026.** The values of classes f, m, c and v are the same. But the new
+  edition is only for sizes, such as a diameter or a thickness. It does not cover distances, steps, edge radii and
+  chamfers. Thus **write the year in the note:** "ISO 2768-m:1989" covers all linear and angular dimensions, as this
+  page shows. With the 2026 edition, give the distances and the edges a tolerance in a different way, for example with
+  ISO 22081 and ISO 13715. (Read in published summaries of the new edition, not in its text.)
 - **It is not a reason to stop tolerancing.** Give each functional dimension its own tolerance. Make sure that the shop
   can hold the general class on all the other dimensions, because each one is a requirement.
 - **Compare it with a fit.** A general tolerance is much wider than a fit. Class m at
@@ -214,6 +224,8 @@ classes: H, K and L. The note "ISO 2768-mK" applies class m of part 1 and class 
 - ISO 1, *Standard reference temperature for geometrical product specification*.
 - ISO 3601-2, *Fluid power systems — O-rings — Housing dimensions for general applications*.
 - ISO 14405-1, *Dimensional tolerancing — Linear sizes*.
+- ISO 2768-1:1989 and ISO 2768-2:1989, *General tolerances* (the tables of this page). They are replaced by
+  ISO 2768:2026, *Tolerance limits for general specification of linear and angular sizes*, and ISO 22081:2021.
 - ISO 2338 and ISO 8734, *Parallel pins*; ISO 492, *Rolling bearings — Radial bearings — Geometrical product
   specifications and tolerance values*.
 - DIN 7190, *Interference fits — Calculation and design rules*.

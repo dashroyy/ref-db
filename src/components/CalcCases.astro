@@ -8,6 +8,10 @@
   .sl-markdown-content .calc .cc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 !important; padding: 0.8rem 1.25rem; border-top: 1px solid var(--rd-line); }
   .sl-markdown-content .calc :is(.cc-bar, .cc-act) > * { margin: 0 !important; }
   .sl-markdown-content .calc .cc-say { font-size: var(--sl-text-xs); color: var(--rd-muted); }
+  .sl-markdown-content .calc .cc-wrong { min-height: 0; padding: 0.3rem 0.5rem; font: 500 0.82rem/1.2 var(--sl-font); color: var(--rd-muted); background: none; border: 0; border-radius: var(--r1); cursor: pointer; }
+  .sl-markdown-content .calc .cc-wrong:hover { color: var(--rd-ink); background: var(--rd-panel2); }
+  .sl-markdown-content .calc .cc-bar .cc-wrong { margin-left: auto !important; }
+  .sl-markdown-content .calc .cc-alone { display: block; margin: 0 0.75rem 0.75rem auto !important; }
   .cc-panel { margin: 0 !important; padding: 0 1.25rem 1.1rem; }
   .cc-panel > * { margin: 0 !important; }
   .cc-wrap { overflow-x: auto; border: 1px solid var(--rd-line); border-radius: var(--r1); }
@@ -26,6 +30,7 @@
   .cc-panel h5 { font-size: 0.95rem; }
   .cc-panel .cc-out { font-size: var(--sl-text-sm); }
   .cc-panel[data-cc-study] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+  .sl-markdown-content .calc .cc-note { flex-basis: 100%; font-size: var(--sl-text-xs); color: var(--rd-muted); }
   .cc-panel[hidden], .sl-markdown-content .calc .cc-bar [hidden] { display: none; }
   .cc-panel[data-cc-study] h5 ~ h5 { padding-top: 0.6rem; }
   .cc-bars { position: relative; display: block; height: 1.1rem; min-width: 9rem; }
@@ -51,7 +56,7 @@
 
   tools.forEach((calc) => {
     const id = idOf(calc);
-    if (!calc.querySelector('form') || !calc.querySelector('.readout, .readouts, [data-head]')) return; // a list or a viewer has no case to save
+    const plainTool = !calc.querySelector('form') || !calc.querySelector('.readout, .readouts, [data-head]'); // a list or a viewer has no case to save
     const store = `refdb-cases:${location.pathname}:${id}`;
 
     // ---- read and set the state
@@ -113,17 +118,30 @@
         const join = /\d$/.test(v) && isUnit(u) && !tidy(small[0]?.nextSibling?.textContent);
         return { k: part(r.querySelector('dt'), 'small'), v: join ? `${v} ${u}` : v, d: join ? d.slice(u.length).replace(/^\s*·\s*/, '').trim() : d };
       });
+      // results that stand in a table (data-cc-table): the name of the row, its first value, and the other columns with their heads
+      calc.querySelectorAll<HTMLTableElement>('table[data-cc-table]').forEach((t) => { if (!shown(t)) return; const heads = [...t.querySelectorAll('thead th')].map(flat); t.querySelectorAll('tbody tr').forEach((r) => { const c = [...r.children].map(flat); list.push({ k: c[0], v: c[1], d: c.slice(2).map((x, i) => (/^[—–-]?$/.test(x) ? '' : `${heads[i + 2]} ${x}`)).filter(Boolean).join(' · ') }); }); });
       if (!list.length) list.push(...[...calc.querySelectorAll('[data-head] > div')].map((d) => ({ k: tidy(d.querySelector('span')?.textContent).replace(/^[a-z]/, (x) => x.toUpperCase()), v: tidy(d.querySelector('b')?.textContent), d: '' })));
       return list.filter((r) => r.k && r.v).map((r) => { const n = (seen.get(r.k) ?? 0) + 1; seen.set(r.k, n); return n > 1 ? { ...r, k: `${r.k} [${n}]` } : r; });
     };
     const title = part(calc.querySelector('.calc-head > span'), 'small');
+    // "Report an error": the name of the tool, the page and what is filled in, in a box that the reader sees and can change
+    const report = async (link?: string) => {
+      const asked = [...calc.querySelectorAll<HTMLInputElement>('input[type="search"]')].filter((f) => shown(f) && f.value.trim()).map((f) => ({ k: label(f), v: f.value.trim() }));
+      const r = { kind: 'Calculator' as const, name: title, page: `${location.origin}${location.pathname}`, link, values: [['Filled in', [...inputs(), ...asked]], ['Results', results()]] as [string, Reading[]][] };
+      (await import('../scripts/report')).openReport(r);
+    };
+    if (plainTool) {
+      if (!title) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'cc-wrong cc-alone'; b.textContent = 'Report an error'; b.setAttribute('aria-haspopup', 'dialog');
+      b.addEventListener('click', () => report()); calc.append(b); return;
+    }
 
     // ---- the bar
     const start = state();
     const bar = document.createElement('div'); bar.className = 'cc-bar';
     const own = (k: string) => !!calc.querySelector(`.calc-head [${k}]`);
-    bar.innerHTML = `<button type="button" class="chip" data-cc="save">Save this case</button><button type="button" class="chip" data-cc="study" aria-expanded="false">Find what matters</button><button type="button" class="chip" data-cc="copy">Copy inputs and results</button>${own('data-share') ? '' : '<button type="button" class="chip" data-cc="link">Copy link</button>'}<button type="button" class="chip" data-cc="reset">Start again</button><p class="cc-say" role="status"></p>`;
-    bar.querySelector('[data-cc="copy"]')!.insertAdjacentHTML('afterend', '<button type="button" class="chip" data-cc="print" title="Inputs, results, formulas and link on a sheet to print or to save as a PDF">Print sheet</button>');
+    bar.innerHTML = `<button type="button" class="chip" data-cc="save">Save this case</button><button type="button" class="chip" data-cc="study" aria-expanded="false">Find what matters</button><button type="button" class="chip" data-cc="copy">Copy inputs and results</button>${own('data-share') ? '' : '<button type="button" class="chip" data-cc="link">Copy link</button>'}<button type="button" class="chip" data-cc="reset">Start again</button><p class="cc-say" role="status"></p><button type="button" class="cc-wrong" data-cc="report" aria-haspopup="dialog">Report an error</button>`;
+    bar.querySelector('[data-cc="copy"]')!.insertAdjacentHTML('afterend', '<button type="button" class="chip" data-cc="print" title="Inputs, results, formulas and link on a sheet to print or to save as a PDF">Print sheet</button><button type="button" class="chip" data-cc="note" title="Collect the sheets of a design and print them as one document">Add to design note</button>');
     const panel = document.createElement('div'); panel.className = 'cc-panel'; panel.hidden = true;
     const foot = calc.querySelector(':scope > .calc-foot, :scope > details:last-child');
     const study = document.createElement('div'); study.className = 'cc-panel'; study.dataset.ccStudy = ''; study.hidden = true;
@@ -149,6 +167,7 @@
     const apply = (s: State) => {
       const left = write({ ...start, ...s }); touched = performance.now();
       say(left.length ? `${left.length} input${left.length > 1 ? 's' : ''} of this case could not be set. Check the inputs before you use the results.` : 'The inputs of this case are set.', left.length ? 0 : 5000);
+      return left.length;
     };
     panel.addEventListener('click', (e) => {
       const b = (e.target as Element).closest<HTMLElement>('[data-open], [data-drop]'); if (!b) return;
@@ -176,6 +195,9 @@
       await new Promise((ok) => setTimeout(ok, wait));
       for (let n = 0, a = ''; n < 60; n++) { const b = JSON.stringify(results()); if (a === b) return; a = b; await new Promise((ok) => setTimeout(ok, 40)); }
     };
+    // for a sheet of the design note (src/scripts/notesheet.ts). The note asks for it too, from a frame, to work a sheet out again.
+    const reads = async () => { await ready(); const l = link(); return { calc: id, link: l.url.slice(location.origin.length), left: nameOf(l.left), state: state(), title, inputs: inputs(), results: results() }; };
+    calc.addEventListener('refdb:sheet', (e) => { (e as CustomEvent).detail.sheet = import('../scripts/notesheet').then((m) => m.read(calc, reads)); });
     const copy = async (t: string, ok: string) => { try { await navigator.clipboard.writeText(t); say(ok); } catch { say('The browser did not permit the copy.'); } };
     bar.addEventListener('click', async (e) => {
       const k = (e.target as Element).closest<HTMLElement>('[data-cc]')?.dataset.cc;
@@ -191,7 +213,9 @@
         copy(asText(title, { inputs: inputs(), results: results() }, [...calc.querySelectorAll('[data-notes] li')].filter(shown).map(flat).concat(warn), l.url), 'Copied as text.');
       }
       if (k === 'print') { await ready(); const sheet = { title, url: link().url, inputs: inputs(), results: results(), cases }; (await import('../scripts/calcsheet')).printSheet(calc, sheet); }
+      if (k === 'note') (await import('../scripts/notesheet')).add(calc, bar, reads, say);
       if (k === 'link') { const l = link(); copy(l.url, l.left.length ? `Link copied. It does not carry: ${nameOf(l.left)}. It is too long.` : 'Link copied. It opens this tool with these inputs.'); }
+      if (k === 'report') { await ready(); report(link().url); }
       if (k === 'reset') { const l = write(start); touched = performance.now(); say(l.length ? `Not set again: ${nameOf(l)}. Load the page again to clear them.` : 'The tool is as it was when the page opened. Saved cases stay.', l.length ? 0 : 5000); }
     });
     draw();
@@ -251,7 +275,7 @@
     };
     calc.addEventListener('input', cutIn, true); calc.addEventListener('click', cutIn, true);
     // the other functions wait: during a run the inputs are not those of the reader
-    const others = (off: boolean) => calc.querySelectorAll<HTMLButtonElement>('[data-cc="save"], [data-cc="copy"], [data-cc="print"], [data-cc="link"], [data-cc="reset"], [data-open], [data-share], [data-copy]').forEach((b) => (b.disabled = off));
+    const others = (off: boolean) => calc.querySelectorAll<HTMLButtonElement>('[data-cc="save"], [data-cc="copy"], [data-cc="print"], [data-cc="note"], .cc-note button, [data-cc="link"], [data-cc="report"], [data-cc="reset"], [data-open], [data-share], [data-copy]').forEach((b) => (b.disabled = off));
     const during = async (b: HTMLButtonElement, work: (base: State) => Promise<void>) => {
       if (busy) { if (b.hasAttribute('aria-busy')) halt = true; return; } // a second click stops the run and keeps what it found
       busy = true; stop = false; halt = false; const t = b.textContent, base = state(); b.setAttribute('aria-busy', 'true'); running = base; others(true);
@@ -301,9 +325,13 @@
     if (raw('calc') === id) {
       const s = decode(raw('set') ?? '');
       const lost = (raw('left') ?? '').split('.').map((k) => { try { return decodeURIComponent(k); } catch { return ''; } }).filter(Boolean);
+      // a sheet of the design note: its inputs are in this browser, so that none is too long for the address. In a frame, the note works the sheet out again.
+      const from = raw('note'), framed = self !== top;
+      if (from) setTimeout(async () => { const m = await import('../scripts/notesheet'), t = m.stateOf(from, raw('values') === 'new'); calc.dataset.set = String(t ? apply(t) : -1); if (t && !framed) m.follow(calc, bar, from, reads); }, 60);
       const go = () => { if (Object.keys(s).length) apply(s); if (lost.length) say(`This link does not carry: ${nameOf(lost) || 'one input'}. Enter it before you use the results.`, 0); [0, 150, 450].forEach((ms) => setTimeout(() => calc.scrollIntoView({ block: 'start' }), ms)); };
       const block = calc.closest<HTMLElement>('[data-adv-block]');
-      if (block && !document.documentElement.classList.contains('adv')) document.dispatchEvent(new CustomEvent('refdb:show', { detail: calc }));
+      if (framed) document.documentElement.classList.add('adv'); // only here: the choice of the reader stays
+      else if (block && !document.documentElement.classList.contains('adv')) document.dispatchEvent(new CustomEvent('refdb:show', { detail: calc }));
       setTimeout(go, 60); // after the tool has drawn itself
     }
   });

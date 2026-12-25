@@ -694,7 +694,7 @@
       "name": "15CDV6",
       "designation": "15CDV6",
       "family": "steel",
-      "base": "15CrMoV6 · 1.7734 · UNS K11562 · AIR 9160C",
+      "base": "15CrMoV6 · 1.7734 · AIR 9160C",
       "composition": "AIR 9160C · DIN 65389/65390 (sheet/plate) · DIN 65035 (forging billet)",
       "forms": [
         {
@@ -931,7 +931,7 @@
       "name": "Aluminium 7010",
       "designation": "EN AW-7010",
       "family": "al",
-      "base": "EN AW-7010 / AlZn6MgCu · 3.4144 · legacy DTD 5120/5636",
+      "base": "EN AW-7010 / AlZn6MgCu · 3.4394 · legacy DTD 5120/5636",
       "composition": "BS EN 573-3 · BS EN 515 · AMS 4205 (T7451 plate)",
       "forms": [
         {

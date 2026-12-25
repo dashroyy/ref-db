@@ -50,7 +50,7 @@ export const SPECS_TI = [
     name: 'Ti-3Al-2.5V (Gr 9)',
     designation: 'Ti-3Al-2.5V (UNS R56320)',
     family: 'ti',
-    base: 'Ti-3Al-2.5V · ASTM Grade 9 · UNS R56320 · 3.7194 · near-alpha, sometimes called half 6-4',
+    base: 'Ti-3Al-2.5V · ASTM Grade 9 · UNS R56320 · 3.7195 · near-alpha, sometimes called half 6-4',
     composition: 'AMS 4944 (hydraulic tube, cold worked and stress relieved) · AMS 4943 (hydraulic tube, annealed) · ASTM B338 (tube) · ASTM B265 (sheet and strip) · ASTM B348 (bar)',
     forms: [
       { form: 'Seamless hydraulic tube', standard: 'AMS 4944 / AMS 4943', note: 'AMS 4944 is cold worked and stress relieved: the usual high-pressure hydraulic tube. AMS 4943 is annealed, for tube that you bend or flare more.' },

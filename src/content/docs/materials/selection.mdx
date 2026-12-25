@@ -10,6 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import IndexShapes from '../../../components/IndexShapes.astro';
 import MaterialChart from '../../../components/MaterialChart.astro';
 import Adv from '../../../components/Adv.astro';
+import Problems from '../../../components/Problems.astro';
 
 <div class="glance">
   <div><b>In one line</b>Rank materials by the combination of properties that the function needs (a performance index), not by the largest number on a datasheet.</div>
@@ -119,8 +120,8 @@ row) to make it the reference for the guideline. Hover to see the values.
 - **Cost indices** rank by strength or by stiffness for each pound spent: for tooling, fixtures, rigs and ground
   equipment, where cost and not mass is the driver. The prices are indicative only: pounds for each kilogram, without tax,
   for an order of some hundred kilograms. One metre from a stockist often costs two to three times as much for each
-  kilogram. The prices of metals move a lot. Those of copper and brass, tantalum, hafnium and rhenium were set again in
-  December 2026.
+  kilogram. The prices of metals move a lot. Those of copper and brass, tungsten, tantalum, hafnium and rhenium were set
+  again in December 2026.
 - **Heat conduction** ranks on k, for a cooled liner or a heat sink. Yield is on the other axis, so that you can keep
   only the materials that are strong enough.
 - **The detail card** of a material also gives its domain (space, defence, both, or ground equipment) where REF·DB v1
@@ -174,6 +175,10 @@ temperature of at least 150 °C, and metallic (for this example). **Free variabl
 
 </Adv>
 
+## Problems to solve
+
+<Problems page="selection" />
+
 ## Space, defence and ground equipment
 
 The same material class can be the correct choice in one domain and the incorrect one in another, because the drivers
@@ -193,7 +198,7 @@ are different. REF·DB v1 sorted the library into four domains:
 ## Where this stops
 
 <Aside type="caution" title="Screening data, not allowables">
-  The chart uses typical room-temperature values from REF·DB v1. Designs are sized with statistically based allowables
+  The chart uses room-temperature screening values from REF·DB v1: most are typical, and some are specification minima. Designs are sized with statistically based allowables
   (for example MMPDS A-basis or B-basis) for the specific product form, thickness, grain direction and temperature, from
   the approved data of your organisation.
 </Aside>

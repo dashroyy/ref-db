@@ -589,7 +589,7 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
         trs.push(`<tr><td>${hasCpk ? `Parts at Cpk ${f(cpk, 2)}` : 'With uniform parts'}</td><td>${f(st.cpkMin)} to ${f(st.cpkMax)}</td><td>± ${f(st.cpkBand)}</td>${hasLim ? `<td class="${inside(st.cpkMin, st.cpkMax) ? 'ok' : 'bad'}">Cpk ${f(c.cpk, 2)}</td>` : '<td>—</td>'}</tr>`);
       }
       trs.push(`<tr><td>Monte Carlo, ${N.toLocaleString('en-GB')} assemblies, 99.73%</td><td>${f(mc.quantile(0.00135))} to ${f(mc.quantile(0.99865))}</td><td>± ${f((mc.quantile(0.99865) - mc.quantile(0.00135)) / 2)}</td>${hasLim ? `<td class="${outside > 0 ? 'warn' : 'ok'}">${outside > 0 ? pct(outside) + ' out' : 'none out'}</td>` : '<td>—</td>'}</tr>`);
-      table.innerHTML = `<table><thead><tr><th>Method</th><th>Range</th><th>Band</th><th>Limit</th></tr></thead><tbody>${trs.join('')}</tbody></table>`;
+      table.innerHTML = `<table data-cc-table><thead><tr><th>Method</th><th>Range</th><th>Band</th><th>Limit</th></tr></thead><tbody>${trs.join('')}</tbody></table>`;
       if (!hasLim) out.push({ dt: 'Requirement', dd: criterion('limits on the result', 'check each method against them') });
       if (!hasCpk && !uniform) out.push({ dt: 'Cpk-based', dd: '<small>Enter the parts’ process Cpk (from measured process data) to base the statistics on it.</small>' });
 

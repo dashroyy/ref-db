@@ -23,7 +23,7 @@
     }
   },
   "materials": {
-    "Al-Li 2195": ["space", "The alloy of the Shuttle External Tank and the SLS core barrel. Cryogenic tankage with a weight saving that pays only when mass is the currency. Friction stir welding is effectively mandatory."],
+    "Al-Li 2195": ["space", "The alloy of the later Shuttle External Tank. The SLS core stage uses 2219. Cryogenic tankage with a weight saving that pays only when mass is the currency. Friction stir welding is effectively mandatory."],
     "Al 2219-T87": ["space", "The classic weldable cryogenic tank alloy (Saturn, Shuttle, Delta). It keeps its toughness at LH2 temperature and it fusion welds, which Al-Li mostly does not."],
     "Al-Li 2050 / 2099": ["space", "Modern damage-tolerant Al-Li plate for machined launch-vehicle structure."],
     "GRCop-42 (Cu-4Cr-2Nb)": ["space", "Developed by NASA for printed, regeneratively cooled chamber liners. A launch-vehicle material: no tactical motor is regeneratively cooled."],

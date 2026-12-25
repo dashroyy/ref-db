@@ -86,10 +86,10 @@
    "why": "Every fit callout. Tables of numeric limits per size band."
   },
   {
-   "ref": "ISO 2768-1/-2",
-   "title": "General tolerances (linear/angular + geometry), e.g. \"ISO 2768-mK\"",
+   "ref": "ISO 2768",
+   "title": "General tolerances for linear and angular sizes: classes f, m, c and v",
    "cat": "gps",
-   "why": "Legacy but still everywhere. Part 2 is withdrawn in favour of ISO 22081: don't mix regimes on one drawing."
+   "why": "ISO 2768:2026 replaced ISO 2768-1:1989 in November 2026. The classes keep their values, but the new edition is only for sizes: it does not cover distances, steps, edge radii and chamfers. The K in \"ISO 2768-mK\" is from part 2, which ISO 22081 replaced."
   },
   {
    "ref": "ISO 22081",
@@ -101,7 +101,7 @@
    "ref": "ISO 21920 series",
    "title": "Surface texture: symbols, parameters (Ra, Rz), rules",
    "cat": "gps",
-   "why": "Current surface-finish callout rules (replaces ISO 1302/4287: old drawings still cite those)."
+   "why": "Current surface-finish callout rules (replaces ISO 1302, ISO 4287 and ISO 4288: old drawings still cite those)."
   },
   {
    "ref": "ISO 10579",
@@ -155,7 +155,7 @@
    "ref": "BS 1806 / BS 4518",
    "title": "O-rings: imperial (BS 1806) & UK metric (BS 4518): legacy",
    "cat": "hardware",
-   "why": "Heritage UK drawings; BS 4518 grooves differ from ISO 3601: don't mix."
+   "why": "Heritage UK drawings. BS 1806 was withdrawn in 2008: BS ISO 3601-1 and -2 replaced it. BS 4518 is current, and its grooves differ from ISO 3601: don't mix."
   },
   {
    "ref": "AS568",
@@ -221,7 +221,7 @@
    "ref": "AS9100",
    "title": "Aerospace quality management system",
    "cat": "quality",
-   "why": "Why every change needs a paper trail; supplier approval questions."
+   "why": "Why every change needs a paper trail; supplier approval questions. IA9100:2026, its successor, was published in December 2026: use the one that your contract names."
   },
   {
    "ref": "AS9102",
@@ -257,7 +257,7 @@
    "ref": "JSP 520",
    "title": "MOD safety & environmental management of Ordnance, Munitions and Explosives (OME)",
    "cat": "env",
-   "why": "The UK MoD governance framework for anything explosive-related, across the whole Manufacture-to-Target-or-Disposal sequence. Sets the safety case, review panel and clearance expectations your hardware sits inside. Note the published parts are being replaced: always confirm the current issue with your safety authority."
+   "why": "The UK MoD governance framework for anything explosive-related, across the whole Manufacture-to-Target-or-Disposal sequence. Sets the safety case, review panel and clearance expectations your hardware sits inside. It is now issued as DSA 03.OME Part 1, and codes of practice (DCOP) replace it part by part: always confirm the current issue with your safety authority."
   },
   {
    "ref": "DEF STAN 07-085",
@@ -327,9 +327,9 @@
   },
   {
    "ref": "AMS 2644 / ASTM E1417",
-   "title": "Fluorescent penetrant inspection",
+   "title": "Fluorescent penetrant inspection: the materials (AMS 2644) and the practice (E1417)",
    "cat": "process",
-   "why": "The everyday NDT callout for surface flaw detection on machined and welded parts. State the penetrant sensitivity level on the drawing."
+   "why": "The everyday NDT callout for surface flaw detection on machined and welded parts. Call up E1417 for the inspection. AMS 2644 classifies the penetrant materials and their sensitivity levels: state the level on the drawing."
   },
   {
    "ref": "ASTM E1444 / E1742",
@@ -542,10 +542,10 @@
    "why": "Hard to mitigate by case design alone; relaxed to Type III or better."
   },
   {
-   "ref": "BS EN ISO 261 / ISO 965",
+   "ref": "BS ISO 261 / ISO 965",
    "title": "Metric screw threads: general plan and tolerances",
    "cat": "hardware",
-   "why": "The series (which pitches exist) and the tolerance system (what 6H/6g means). The pair behind every metric thread callout."
+   "why": "The series (which pitches exist) and the tolerance system (what 6H/6g means). The pair behind every metric thread callout. ISO 965-1 has a new edition from April 2026."
   },
   {
    "ref": "ASME B1.1 / SAE AS8879",
@@ -569,13 +569,13 @@
    "ref": "BS EN 22768-1 (ISO 2768-1)",
    "title": "General tolerances: linear and angular dimensions",
    "cat": "gps",
-   "why": "Classes f/m/c/v. The tolerance that applies to every dimension you did not tolerance individually."
+   "why": "Classes f/m/c/v. The tolerance that applies to every dimension you did not tolerance individually. ISO 2768:2026 replaced it, with the same values, for sizes only."
   },
   {
    "ref": "BS EN 22768-2 (ISO 2768-2)",
    "title": "General geometrical tolerances for features without individual indication",
    "cat": "gps",
-   "why": "Classes H/K/L for straightness, flatness, perpendicularity, symmetry and runout. Superseded by ISO 22081 but still widely used."
+   "why": "Classes H/K/L for straightness, flatness, perpendicularity, symmetry and runout. Withdrawn in 2021: BS EN ISO 22081 replaced it. Many drawings still name it."
   },
   {
    "ref": "BS EN ISO 22081",
@@ -728,10 +728,10 @@
    "why": "Removes free iron after machining so that the oxide film forms. Call it up for every machined stainless part."
   },
   {
-   "ref": "MIL-A-8625",
+   "ref": "MIL-A-8625 / MIL-PRF-8625",
    "title": "Anodic coatings for aluminium (Type I, II, III)",
    "cat": "process",
-   "why": "Chromic, sulphuric and hard anodising: state the type, the class (dyed or not) and the thickness, and mask the features that must stay bare."
+   "why": "Chromic, sulphuric and hard anodising: state the type, the class (dyed or not) and the thickness, and mask the features that must stay bare. MIL-PRF-8625F replaced MIL-A-8625F in November 2020."
   },
   {
    "ref": "ASME Y14.35",
@@ -782,10 +782,10 @@
    "why": "Aerospace practice for keeping 3D data readable for the life of the product plus its retention period."
   },
   {
-   "ref": "DEF STAN 00-250",
-   "title": "Human factors for designers of systems",
+   "ref": "DEF STAN 00-251",
+   "title": "Human factors integration for defence systems",
    "cat": "env",
-   "why": "Reach, force, posture and access for maintenance: the UK source for the human-factors limits of a task."
+   "why": "Reach, force, posture and access for maintenance: the UK source for the human-factors limits of a task. It replaced DEF STAN 00-250 in 2016."
   },
   {
    "ref": "MIL-STD-1472",
@@ -845,7 +845,7 @@
    "ref": "ASME B31.12",
    "title": "Hydrogen piping and pipelines",
    "cat": "design",
-   "why": "Material and strength limits for hydrogen piping, including which steels may be used and at what strength."
+   "why": "Material and strength limits for hydrogen piping, including which steels may be used and at what strength. ASME plans to move its contents into B31.3 and B31.8: check the ASME list before you cite it."
   },
   {
    "ref": "BS EN 13906-1",
@@ -855,7 +855,7 @@
   },
   {
    "ref": "BS EN 15800",
-   "title": "Cylindrical helical springs made from round wire: quality specifications",
+   "title": "Cylindrical helical springs made from round wire: quality specifications for cold coiled compression springs",
    "cat": "hardware",
    "why": "The tolerance grades (1, 2, 3) for coil diameter, free length, load and the squareness of a spring. Name the grade on the drawing."
   },

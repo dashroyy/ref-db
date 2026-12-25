@@ -213,6 +213,7 @@ const READINGS = '0.31, 0.29, 0.36, 0.42, 0.33, 0.30\n0.34, 0.28, 0.32, 0.35, 0.
         const tail = lower ? 'write the cut depth c and its reference level in place of (c), in the form of the standard on the drawing' : `add the cutoff ${cutoffFor(lim, par as 'Ra' | 'Rz')} mm if the standard on the drawing does not set it`;
         rows.push({ dt: 'Callout', dd: `<code>MRR ${call.join(' · ')}</code> <small>${fn.lay ? `lay ${LAY[fn.lay] ?? fn.lay}` : 'no lay requirement'}; ${tail}</small>` });
       } else rows.push({ dt: 'Acceptance', dd: '<small>Enter the drawing limit: your requirement, from the seal maker, the bearing maker or your programme. Or push “Load worked example”.</small>' });
+      notes.push(['', 'The rule without a sign on the callout is the 16% rule on a drawing to ISO 1302, and the max rule on a drawing to ISO 21920-1 (2021), which writes Tmax or T16%. “Ra max” is the ISO 1302 form.']);
       notes.push(['', `The 16% rule follows the ISO 4288 sequence. A first value at or below 70% of an upper limit accepts. Three values inside the limit accept. So do six values with not more than one ${side} it. Otherwise take twelve values: not more than two can be ${side} the limit. The max rule accepts no value ${side} the limit. Check which default the standard on your drawing uses, because ISO 21920 changed some defaults of ISO 1302 and ISO 4288.`]);
       return () => {
         svg.replaceChildren();
