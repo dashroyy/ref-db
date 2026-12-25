@@ -5,11 +5,11 @@
 import type { Order } from './contract.ts';
 import type { Lesson } from './lessons.ts';
 import type { MotorDesign } from './motor.ts';
-import { CHOICES, choiceOf, choicesOf, nameOf, optionOf, readSize, sizesOf, type Choice, type Part, type SizeRow } from './options.ts';
+import { CHOICES, choicesOf, nameOf, optionOf, readSize, sizesOf, type Choice, type Part, type SizeRow } from './options.ts';
 
 /** The keys of the choices and sizes that Simple shows, and the line under each: 70 signs at most. */
 export const FIRST: Record<string, string> = {
-  propellant: 'How much energy, how fast it burns, and how much smoke it makes.',
+  propellant: 'How much energy, how fast it burns, how much smoke.',
   port: 'The shape of the hole. It decides how the thrust runs.',
   points: 'More points burn on more area: a harder, shorter push.',
   tipD: 'How far out the points reach. Further out burns shorter.',
@@ -17,18 +17,18 @@ export const FIRST: Record<string, string> = {
   slots: 'More slots burn on more area: a harder start.',
   slotD: 'How far out the slots reach. Further out starts harder.',
   rodD: 'Thicker burns longer, and leaves less room for the gas.',
-  boreD: 'Wider leaves more room for the gas, and a thinner tube to burn.',
+  boreD: 'Wider: more room for the gas, a thinner tube to burn.',
   sticks: 'More sticks burn on more area: a harder, shorter push.',
-  stickD: 'Thicker sticks burn longer, and leave less room for the gas.',
+  stickD: 'Thicker burns longer, and leaves less room for the gas.',
   arms: 'How often the shape that you drew goes round the core.',
-  grainLength: 'Longer holds more propellant: more thrust, and more pressure.',
+  grainLength: 'Longer: more propellant, thrust and pressure.',
   caseOd: 'Wider holds more propellant, and needs a thicker wall.',
-  caseMat: 'A stronger one needs less wall: a lighter case, for more money.',
+  caseMat: 'Stronger needs less wall: lighter, for more money.',
   wall: 'Thicker holds more pressure, and weighs more.',
-  insulation: 'Thicker keeps the case cooler, and leaves less room to burn.',
-  throatD: 'Smaller raises the pressure and the thrust. Wider lowers both.',
-  exitD: 'Wider gets more push out of the same gas, up to a point.',
-  nozzles: 'Several small nozzles make a shorter tail, and cost more.',
+  insulation: 'Thicker keeps the case cooler, but takes up room.',
+  throatD: 'Smaller raises pressure and thrust, wider lowers them.',
+  exitD: 'Wider gets more push from the gas, up to a point.',
+  nozzles: 'Several small ones make a shorter tail, and cost more.',
 };
 export const isFirst = (key: string) => Object.hasOwn(FIRST, key);
 
@@ -41,10 +41,13 @@ const PARTS: Part[] = ['propellant', 'charge', 'case', 'insulation', 'throat', '
 export const partsOf = (p: Part): Part[] => (p === 'motor' ? PARTS : [p]);
 const odd = (d: MotorDesign, key: string) => (key === 'endInsulation' ? Math.abs(readSize(d, key) - 2 * d.insulation) > 0.11 && d.port.kind !== 'end' : key in USUAL ? Math.abs(readSize(d, key) - USUAL[key]) > 1e-6 : ['r7', 'n'].includes(key) ? !!d.burn : ['rhoP', 'cStar', 'tFlame', 'gamma'].includes(key) ? !!d.mix : false);
 
+/** Expert shows some choices on a second part too: the metal of the plug is that of the closure, the bolts belong to the joint, the grid or sleeve to the way the charge is held. */
+const ALSO_ON: Partial<Record<Part, string>> = { plug: 'closureMat', bolts: 'joint', grid: 'mount' };
 /** What a pane of Simple leaves out, and what of it this motor has set: `set` is shown there all the same, folded, so that nothing of a motor is ever hidden without a word. */
 export interface Beyond { choices: Choice[]; sizes: SizeRow[]; set: { choices: Choice[]; sizes: SizeRow[] } }
 export function beyond(p: Part, d: MotorDesign, sandbox: boolean, shown: ReadonlySet<string> = new Set()): Beyond {
   const choices: Choice[] = [], sizes: SizeRow[] = [], out: Beyond = { choices, sizes, set: { choices: [], sizes: [] } }, seen = new Set<string>();
+  const guest = CHOICES.find((c) => c.key === ALSO_ON[p]); if (guest && !shown.has(guest.key) && (!guest.shown || guest.shown(d))) { choices.push(guest); if (guest.now(d) !== PLAIN[guest.key]) out.set.choices.push(guest); }
   for (const part of partsOf(p)) {
     const rows = sizesOf(part, d, sandbox).filter((f) => !isFirst(f.key) && !shown.has(f.key)); for (const c of choicesOf(part, d)) if (!isFirst(c.key) && !shown.has(c.key)) { choices.push(c); if (c.now(d) !== PLAIN[c.key]) { out.set.choices.push(c); for (const f of rows) if (optionOf(c, d).sizes?.includes(f.key) && !seen.has(f.key)) { seen.add(f.key); out.set.sizes.push(f); } } }
     for (const f of rows) { sizes.push(f); if (!seen.has(f.key) && odd(d, f.key)) { seen.add(f.key); out.set.sizes.push(f); } }
@@ -61,6 +64,6 @@ export function lessonNeeds(l: Lesson): string[] {
   const a = l.start, b = l.answer, sizes = (d: MotorDesign) => new Map(PARTS.flatMap((p) => sizesOf(p, d, true)).map((f) => [f.key, readSize(d, f.key)])), x = sizes(a), y = sizes(b);
   return [...CHOICES.filter((c) => c.now(a) !== c.now(b)).map((c) => c.key), ...[...y].filter(([k, v]) => x.get(k) === undefined || Math.abs(x.get(k)! - v) > 1e-6).map(([k]) => k)].filter((k) => !isFirst(k) && !(k === 'endInsulation' && !odd(b, k)));
 }
-/** What an order turns on: a hard start and then a steady push need a second port. Every other line can be met with what Simple shows. */
-export const orderNeeds = (o: Pick<Order, 'extra'>): string[] => ((o.extra ?? []).some((e) => e.key === 'boost' || e.key === 'sustain') ? ['rear', ...['share', 'points', 'tipD', 'valleyD', 'd', 'slots', 'coreD', 'slotD', 'slotW'].map((k) => `rear.${k}`)] : []);
-export { choiceOf };
+/** What an order turns on, beyond the rows of Simple: a hard start and then a steady push need a second port, little growth of the throat a harder insert, a slim tail a tube. Every other line can be met with the usual rows (a search over the campaign and 48 orders). */
+const TURNS: Partial<Record<Order['extra'][number]['key'], string>> = { boost: 'rear', sustain: 'rear', wear: 'insert', tail: 'seat' };
+export const orderNeeds = (o: Pick<Order, 'extra'>): string[] => [...new Set(o.extra.map((e) => TURNS[e.key]).filter((k): k is string => !!k))];

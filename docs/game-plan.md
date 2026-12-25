@@ -275,6 +275,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `company.ts`, `league.ts` | The player's company and its books; the rules of the weekly table, which the service runs too |
 | `naming.ts`, `mark.ts`, `signs.ts`, `livery.ts` | Names that people type; the logo as data and the layers to draw; its symbols; where name and logo stand on a motor |
 | `mount.ts`, `mountwords.ts` | How the charge is held in the case, and the words for it |
+| `depth.ts` | What Simple shows of the properties, with a line for each row; what is set beyond it; what a lesson or an order needs. The switch itself is `src/game/depth.ts` |
 | `span.ts`, `site.ts` | The two ends of the sandbox: the rules for motors under 80 mm and over 400 mm, the steps and the smallest sizes; the place on the range for a motor of each size, and when the figure of a person shows by itself |
 | `free.ts`, `grid.ts`, `freemake.ts`, `freewords.ts` | A charge in pieces, a rod in a tube or a bundle of sticks: where each piece stands and what is left of it; the grid that holds it; tools, work, days and flaws; the words for it |
 | `handport.ts` | The rules of the drawing board: points in order and in range, snapping, undo, shapes to start from, the live numbers, why a shape burns level |
@@ -331,6 +332,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Drawing board:** the player draws one half of an arm of the port, and the rest is its mirror image. The window opens from the choice "Port shape", the section, the pencil
   on the charge and the search. It shows the flame fronts, the burning edge and the thrust while a point moves, and says why the shape burns level or not: the round parts gain
   edge, the ridges between the arms lose it, and at the end the flame runs once round the case. The price and the days of a drawn core are game values (`HAND` in `cost.ts`).
+- **Simple and Expert:** a switch over the properties. Simple shows the twelve or so rows that decide most of a motor, each with a line on what it does; which ones was
+  measured (`depth.ts`). What a motor has set beyond them stands there by name, and what a lesson, an order or the search needs gets its row. Expert shows everything. A new visitor
+  starts in Simple, whoever has played before in Expert. The motor, the check, links and Undo know nothing of the switch.
 - **How the charge is held:** cast in the case; loose in a sleeve of its own, with a gap round it, between two rings; or potted, with a soft filler round it. The
   last two are made beside the case, so they save days and lose propellant. What they do to heat, cracks, inspection, cost and days are game values (`HOLD` in
   `mount.ts`), and the page says so. What the rings, the filler or the bond have to carry is not worked out.
