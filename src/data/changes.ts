@@ -21,6 +21,8 @@ export const CHANGES: Change[] = [
   { date: D25, pages: ['materials/datasheet', 'materials/selection'], title: 'Prices of tungsten, two phenolics and 7068 aluminium',
     before: 'The library had £80/kg for tungsten, £130 for tungsten-copper, £120 for tungsten heavy alloy, £90 for glass phenolic, £20 for cotton phenolic and £25 for 7068.',
     now: 'The prices of December 2026: £300, £270, £250, £30, £40 and £14. The metal in a kilogram of tungsten alone is worth about £270.' },
+  { date: D25, side: 'unsafe', pages: ['joints/differential-expansion'], title: 'Titanium inside steel when it gets hot',
+    before: 'The page said that titanium inside steel becomes tighter when hot.', now: 'It becomes looser, because titanium grows less than steel. It becomes tighter when the titanium is the outer part.' },
   { date: D25, pages: ['motor/insulation'], title: 'Impulse of the motor with two thicknesses of insulation',
     before: 'The comparison gave 85.4 kN·s, because the thicker insulation counted as free volume for the gas.', now: '85.2 kN·s, with each part of the insulation at its own thickness.' },
   { date: D25, pages: ['materials/datasheet'], title: 'Reference numbers that belong to another alloy',
