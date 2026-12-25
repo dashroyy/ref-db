@@ -20,8 +20,9 @@ function pierced(p: Part, ring: number, n: number): Pt[][] | null {
 function drawing(s: PrintSet): string {
   const f = (v: number) => v.toFixed(2), all = s.parts.flatMap((p) => p.o.map(([x, r]): Pt => [x, r + p.ring])), x0 = Math.min(...all.map((q) => q[0])), x1 = Math.max(...all.map((q) => q[0])), R = Math.max(...all.map((q) => q[1])), pad = R * 0.12;
   const outline = new Map(s.parts.map((p) => [p, opened(p)])), line = (p: Part, up: 1 | -1, mid: number, side: 1 | -1) => `<path d="M${outline.get(p)!.map(([x, r]) => `${f(x)} ${f(-up * (mid + side * r))}`).join('L')}Z" fill="${p.color}"/>`;
-  const many = s.parts.find((p) => p.n > 1), path = (o: Pt[], fill: string) => `<path d="M${o.map(([x, r]) => `${f(x)} ${f(-r)}`).join('L')}Z" fill="${fill}"/>`, ways = many && many.n % 2 ? [1] : [1, -1];
+  const many = s.parts.find((p) => p.n > 1 && p.inside === 'closure'), path = (o: Pt[], fill: string) => `<path d="M${o.map(([x, r]) => `${f(x)} ${f(-r)}`).join('L')}Z" fill="${fill}"/>`, ways = many && many.n % 2 ? [1] : [1, -1];
   const shapes = s.parts.map((p) => {
+    if (p.shown) return p.shown.flatMap((o) => [1, -1].map((up) => path(o.map(([x, r]): Pt => [x, up * r]), p.color))).join('');
     if (p.n > 1) return ([1, -1] as const).flatMap((side) => (p.n % 2 ? [line(p, 1, p.ring, side)] : [line(p, 1, p.ring, side), line(p, -1, p.ring, side)])).join('');
     const plate = many && pierced(p, many.ring, many.n), house = plate && p.key === 'closure' ? p.own[1] : null; // the closure of several nozzles has a plate, and a housing for each
     return (plate && p.key !== 'closure' ? '' : line(p, 1, 0, 1) + line(p, -1, 0, 1)) + (plate ?? []).map((o) => path(o, p.color)).join('') + (house ? ways.flatMap((up) => [1, -1].map((side) => path(house.map(([x, r]): Pt => [x, up * (many!.ring + side * r)]), p.color))).join('') : '');

@@ -10,6 +10,8 @@ import { PAINTS } from '../lib/game/stock.ts';
 import type { Port } from '../lib/grain.ts';
 import { FULL, arcAt, sectionOf, type Arc } from './geometry.ts';
 import { chargeMesh } from './chargemesh.ts';
+import { loosePieces } from './freeprint.ts';
+import { isLoose } from '../lib/game/free.ts';
 import { CHARGE } from './materials.ts';
 
 export interface Printing { longest: number; cut: boolean; gap: number; together: boolean } // the longest part and the gap between two parts, mm; a quarter cut out; put together, or lying side by side for the printer
@@ -19,7 +21,7 @@ export const MOST = 0.5, THIN = { wall: 1.4, liner: 1.2, web: 1.6, step: 0.6, sh
 
 type Mesh = { v: number[]; t: number[] };
 /** One printed part. `o`: its outline in the axes of the motor, or of its nozzle if there are `n` of them on a circle of radius `ring`. `from`: the end of the motor from which it slides in. mm of the model. */
-export interface Part { key: string; name: string; color: string; o: Pt[]; n: number; ring: number; meshes: Mesh[]; from: 'front' | 'rear' | ''; inside: '' | 'case' | 'closure'; main: Pt[][]; own: Pt[][]; make?: (o: Pt[]) => Mesh[]; outline?: Pt[]; raw?: Pt[] } // `meshes`: with `n` each is a copy, otherwise they are one solid together. `inside`: what it slides into. `main` and `own`: what stands in the way of others that slide along the axis of the motor, and along that of a nozzle
+export interface Part { key: string; name: string; color: string; o: Pt[]; n: number; ring: number; meshes: Mesh[]; from: 'front' | 'rear' | ''; inside: '' | 'case' | 'closure'; main: Pt[][]; own: Pt[][]; make?: (o: Pt[]) => Mesh[]; outline?: Pt[]; raw?: Pt[]; shown?: Pt[][] } // `meshes`: with `n` each is a copy, otherwise they are one solid together. `inside`: what it slides into. `main` and `own`: what stands in the way of others that slide along the axis of the motor, and along that of a nozzle. `shown`: what a flat drawing shows of it above the axis, if that is not its outline
 export interface PrintSet { parts: Part[]; scale: number; notes: string[]; thinnest: { mm: number; name: string }; size: number }
 
 const TAU = 2 * Math.PI, EPS = 1e-6;
@@ -120,13 +122,14 @@ function chargeSolids(d: MotorDesign, arc: Arc, scale: number): Mesh[] {
 
 // ---- the motor for the printer ----
 
-const reach = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? Math.max(p.tipD, p.valleyD) : p.kind === 'slots' ? Math.max(p.coreD, Math.hypot(p.slotD, p.slotW)) : 0) / 2;
+const reach = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'rod' ? p.boreD : p.kind === 'star' ? Math.max(p.tipD, p.valleyD) : p.kind === 'slots' ? Math.max(p.coreD, Math.hypot(p.slotD, p.slotW)) : 0) / 2;
 /** The same motor with walls that a printer can make at this scale. They grow outwards, so that the charge and the nozzle keep their size. */
 function thicker(d: MotorDesign, scale: number, gap: number, rim = 0): { d: MotorDesign; notes: string[] } {
   const notes: string[] = [], wall = Math.max(d.wall, (THIN.wall + gap) / scale), ins = Math.max(d.insulation, (THIN.liner + gap) / scale), hot = d.hotInsulation && d.hotInsulation - ins > THIN.step / scale ? d.hotInsulation : undefined; if (wall > d.wall * 1.001 || ins > d.insulation * 1.001) notes.push('Walls that are too thin to print are drawn thicker.');
   let e: MotorDesign = { ...d, caseOd: d.caseOd + 2 * (wall - d.wall + ins - d.insulation + rim), wall, uts: (d.uts * d.wall) / wall, insulation: ins, endInsulation: Math.max(d.endInsulation ?? 2 * d.insulation, ins), ...(d.domeWall ? { domeWall: 1 + ((d.domeWall - 1) * d.wall) / wall } : {}) }; if (hot) e.hotInsulation = hot; else delete e.hotInsulation; // `uts`: as strong as before, so the closure keeps its thickness
   // a thick length of insulation between two thin ones in one piece of the charge could never be put in
   if (hot && chargeOf(e).pieces.some((p) => { const od = p.lengths.map((l) => l.od ?? Infinity).filter((v, i, q) => !i || v !== q[i - 1]); return od.some((v, i) => i > 0 && i < od.length - 1 && v < od[i - 1] && v < od[i + 1]); })) { delete e.hotInsulation; notes.push('The insulation has one thickness here, or the charge could not be put in.'); }
+  if (e.port.kind === 'sticks') { const { stickD, stickBore } = e.port, most = Math.max(0.2 * stickD, stickD - (2 * (THIN.web + gap)) / scale); if (stickBore > most) { e = { ...e, port: { ...e.port, stickBore: most } }; notes.push('The bores of the sticks are drawn smaller, to leave a wall that prints.'); } }
   const room = grainOd(e) / 2 - (e.hotInsulation ? e.hotInsulation - ins : 0) - (THIN.web + gap) / scale, most = Math.max(reach(e.port) + (e.draft ?? 0), e.rear ? reach(e.rear.port) + (e.draft ?? 0) : 0, (e.grooves?.d ?? 0) / 2), k = Math.min(1, room / most);
   if (rim) { // room round the holes of several nozzles: a little more in the case, until the plate that they go through has a rim that prints
     const q = solidsOf(e).find((p) => p.holes), u = scale * sizeOf(e), left = q ? Math.max(...q.outline.map((p) => p[1])) * u - (q.holes!.at + q.holes!.r) * u - gap : 1; if (left < THIN.rim && rim < 20 / scale) return thicker(d, scale, gap, rim + (THIN.rim - left + 0.05) / scale);
@@ -155,8 +158,10 @@ export function printSet(real: MotorDesign, o: Printing = PRINT): PrintSet {
 
   // the insulation comes in lengths, so that the charge can go in between them
   const rubber = all.find((p) => p.part === 'insulation')!.outline, zones = insulationZones(q), lens = zones.map((z, i): [number, number, string] => [i ? z.from - L : -Infinity, z.to - L, i ? `Insulation ${i + 1}` : 'Insulation, front']); lens.push([L, Infinity, 'Insulation, rear']); const sleeves = lens.map(([a, b, name]) => ({ name, x: Math.max(a, -L - 1), o: small(between(rubber, a, b)) }));
-  const blocks = chargeSolids({ ...d, insulation: d.insulation + o.gap / scale, ...(d.hotInsulation ? { hotInsulation: d.hotInsulation + o.gap / scale } : {}) }, arc, scale), Rg = (grainOd(q) / 2) * u - o.gap, c = chargeOf(q);
+  const loose = isLoose(d) ? loosePieces(d, u, o.gap, (THIN.wall + o.gap) / u, arc, { small, turned, each: (n, at_) => (p) => each(n, at_)(p), arcAt }) : []; // propellant that stands free, and what holds it
+  const blocks = isLoose(d) ? [] : chargeSolids({ ...d, insulation: d.insulation + o.gap / scale, ...(d.hotInsulation ? { hotInsulation: d.hotInsulation + o.gap / scale } : {}) }, arc, scale), Rg = (grainOd(q) / 2) * u - o.gap, c = chargeOf(q);
   const load: { x: number; put(): void }[] = [...sleeves.map((v) => ({ x: v.x, put: () => void add('insulation', v.name, colors.insulation, v.o) })), ...blocks.map((b, i) => ({ x: c.pieces[i].from - L - 0.01, put: () => { const p = c.pieces[i], x0 = (p.from - L) * u, x1 = (p.to - L) * u, o_: Pt[] = p.lengths.flatMap((l): Pt[] => { const r = l.od ? (l.od / 2) * u - o.gap : Rg; return [[(l.from - L) * u, r], [(l.to - L) * u, r]]; }); add('charge', blocks.length > 1 ? `Charge ${i + 1}` : 'Charge', colors.charge, clean([[x1, 0], ...o_.reverse(), [x0, 0]]), { make: () => [b] }); } }))];
+  for (const v of loose) load.push({ x: v.x, put: () => void add(v.key, v.name, v.steel ? 0x7f8a94 : colors.charge, v.o, { n: v.n, ring: v.ring, make: v.make, ...(v.shown ? { shown: v.shown } : {}) }) });
   // a sleeve goes in before the piece of charge that starts in it, and after the one that ends in it
   load.sort((a, b) => a.x - b.x).forEach((v) => v.put());
 
