@@ -26,6 +26,8 @@ const crisp = (s: Sheet, v: number) => (Math.round(v * s.k) + 0.5) / s.k, box = 
 const hatch = (s: Sheet, x: number, y: number, w: number, h: number, c: string, by = 6, lw = 1) => { if (w <= 0 || h <= 0) return; const g = s.g; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.beginPath(); for (let q = Math.floor((x + y) / by) * by; q < x + y + w + h; q += by) { g.moveTo(q - y, y); g.lineTo(q - y - h, y + h); } g.strokeStyle = c; g.lineWidth = lw; g.stroke(); g.restore(); };
 /** Round values from `lo` to `hi`, `n` or fewer steps apart. */
 export function ticksOf(lo: number, hi: number, n: number): { v: number[]; k: number } { const span = hi - lo || Math.abs(hi) || 1, e = 10 ** Math.floor(Math.log10(span / n)), m = [1, 2, 2.5, 5, 10].find((q) => span / (q * e) <= n) ?? 10, st = m * e, v: number[] = []; for (let q = Math.ceil(lo / st - 1e-9); q * st <= hi + 1e-9 * st; q++) v.push(+(q * st).toPrecision(12)); return { v, k: Math.max(0, -Math.floor(Math.log10(st) + 1e-9) + (m === 2.5 && e <= 1 ? 1 : 0)) }; }
+/** The same for the height of a small chart: at least two of them if there is room, and whole ones for a number of things. */
+export function ticksUp(lo: number, hi: number, n: number, whole: boolean): { v: number[]; k: number } { let t = ticksOf(lo, hi, n); for (let q = n + 1; t.v.length < 2 && q < n + 4; q++) t = ticksOf(lo, hi, q); return whole && t.k > 0 ? { v: t.v.filter(Number.isInteger), k: 0 } : t; }
 const fixed = (v: number, k: number) => { const s = v.toFixed(k); return Number(s) === 0 ? s.replace('-', '') : s.replace('-', '−'); }, thousands = (v: number, k: number) => (Math.abs(v) >= 1e4 ? `${v < 0 ? '−' : ''}${Math.abs(Math.round(v)).toLocaleString('en-GB')}` : fixed(v, k));
 const mix = (a: string, b: string, k: number) => { const h = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), p = h(a), q = h(b); return `rgb(${p.map((v, i) => Math.round(v + k * (q[i] - v))).join(', ')})`; };
 /** From the first step to the last, dark to light. */
@@ -64,7 +66,7 @@ export function drawOne(s: Sheet, v: OneView, at = placeOne(v, s.W, s.H)): OneAt
   const dots = (at.cols[0].x1 - at.cols[0].x0) / xs.length > 9 || knob.whole, fails = (m: (number | undefined)[]) => failsAt(xs, m, knob.whole);
   for (const p of at.panels) {
     const c = at.cols.findIndex((q) => q.x0 === p.x0), X = (q: number) => at.X(c, q), { r } = p, col = colourOf(t, r); box(s, p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0, t.plot);
-    const zero = p.Y(0), one = p.Y(1) - zero, ty = ticksOf((p.y1 - zero) / one, (p.y0 - zero) / one, Math.max(2, Math.floor((p.y1 - p.y0) / 24)));
+    const zero = p.Y(0), one = p.Y(1) - zero, ty = ticksUp((p.y1 - zero) / one, (p.y0 - zero) / one, Math.max(2, Math.floor((p.y1 - p.y0) / 24)), r.k === 0);
     for (const q of ty.v) { const y = crisp(s, p.Y(q)); line(s, [[p.x0, y], [p.x1, y]], t.grid); if (y > p.y0 + 5 && y < p.y1 - 1) text(s, thousands(q, ty.k), p.x0 - 6, y + 4, { a: 'right', n: 11.5 }); } for (const q of ticksOf(lo, hi, Math.floor((p.x1 - p.x0) / 76)).v) { const x = crisp(s, X(q)); line(s, [[x, p.y0], [x, p.y1]], t.grid); }
     // where a line that limits this result is missed: hatched, and the curve in the colour of a miss
     const bad = r.lines.flatMap((k) => fails(steps.map((q) => markOf(q, k)?.m))); s.g.save(); s.g.beginPath(); s.g.rect(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0); s.g.clip(); for (const [a, b] of bad) hatch(s, X(a) - (a === b ? 3 : 0), p.y0, X(b) - X(a) + (a === b ? 6 : 0), p.y1 - p.y0, t.hatch);

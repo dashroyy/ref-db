@@ -11,7 +11,7 @@ import { CALL_SHARE, compare, weighed } from '../src/lib/game/score.ts';
 import { factsOf, swap } from '../src/lib/game/swap.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import { usualCheck } from '../src/lib/game/usual.ts';
-import { failsAt, ticksOf, bandsOf } from '../src/game/studydraw.ts';
+import { failsAt, ticksOf, ticksUp, bandsOf } from '../src/game/studydraw.ts';
 import { studyFile, type Source } from '../src/lib/game/files.ts';
 import { entriesOf } from '../src/game/find.ts';
 import { readFileSync } from 'node:fs';
@@ -129,6 +129,7 @@ test('the table of a study has every motor on a line, with a unit in every head 
 
 test('the axes have round numbers, a map at most twelve bands, and a number of things has nothing between two steps', () => {
   for (const [a, b] of [[0, 1], [42.3, 61.7], [-40, 60], [16950, 17230], [0.0012, 0.0019], [1.0000, 1.0001]]) { const B = bandsOf(a, b, 2); assert.ok(B.n >= 5 && B.n <= 12, `${a} to ${b}: ${B.n}`); assert.ok(B.from <= a + 1e-9 && B.from + B.n * B.step >= b - 1e-9); const T = ticksOf(a, b, 6); assert.ok(T.v.length >= 2 && T.v.length <= 7); for (const v of T.v) assert.ok(v >= a - 1e-9 && v <= b + 1e-9 && Math.abs(Number(v.toFixed(T.k)) - v) < 1e-9 * Math.max(1, Math.abs(v)), `${v} with ${T.k} places`); }
+  assert.deepEqual(ticksUp(76.8, 81.2, 2, true).v.filter((v) => !Number.isInteger(v)), []); assert.ok(ticksUp(51.1, 53.9, 2, false).v.length >= 2);
   assert.ok(bandsOf(5, 5, 1).n >= 1); assert.deepEqual(failsAt([1, 2, 3, 4], [-1, -0.1, 0.2, -1], true), [[1, 2.5], [3.5, 4]]); assert.deepEqual(failsAt([1, 2, 3], [undefined, 1, 0], true), []); assert.deepEqual(failsAt([0, 1], [-1, 1], false), [[0, 0.5]]);
 });
 
