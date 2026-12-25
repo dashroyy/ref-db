@@ -7,7 +7,7 @@ import type { Roof } from '../lib/game/site.ts';
 import { rng } from './materials.ts';
 
 /** Drops and splashes for the four picture qualities. */
-export const MANY = [[700, 0], [1600, 260], [3200, 700], [5000, 1200]] as const;
+export const MANY = [[700, 0], [1600, 500], [3200, 1200], [5000, 2400]] as const;
 /** How fast drops of 1 to 3 mm fall in still air, m/s (Gunn and Kinzer, 1949: 4.0 and 8.1). */
 export const FALL = [4.0, 8.1] as const;
 
@@ -28,13 +28,13 @@ export function makeRain(air: Air) {
       vec3 p = o + mod(aS.xyz * B + v * uT - o, B); vQ = position.xy; vC = vec3(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // out of the picture
       float back = length(p.xz - cameraPosition.xz); vec3 f = p - vec3(uBody.x + clamp(p.x - uBody.x, 0.0, 2.0 * uBody.y), uBody.zw);
       if (p.y > 0.0 && back > 0.7 && !dry(p, v) && (uFlameI <= 0.0 || dot(f, f) > 0.004 * uBody.y * uBody.y)) { // in the flame a drop is steam
-        vec4 a = viewMatrix * vec4(p, 1.0), b = viewMatrix * vec4(p - v * uOpen, 1.0); vec2 d = b.xy / -b.z - a.xy / -a.z; d = length(d) > 1e-6 ? normalize(d) : vec2(0.0, 1.0); float px = -a.z * 2.0 / (projectionMatrix[1][1] * uTall), w0 = 0.0007 + 0.0011 * big, w = max(w0, 0.55 * px); vec4 c = mix(a, b, position.y * 0.5 + 0.5); c.xy += vec2(-d.y, d.x) * position.x * w; gl_Position = projectionMatrix * c;
+        vec4 a = viewMatrix * vec4(p, 1.0), b = viewMatrix * vec4(p - v * uOpen, 1.0); vec2 d = b.xy / -b.z - a.xy / -a.z; d = length(d) > 1e-6 ? normalize(d) : vec2(0.0, 1.0); float px = -a.z * 2.0 / (projectionMatrix[1][1] * uTall), w0 = 0.0007 + 0.0011 * big, w = max(w0, 0.55 * px); vec4 c = mix(a, b, position.y * 0.5 + 0.5); c.xy += vec2(d.y, -d.x) * position.x * w; gl_Position = projectionMatrix * c;
         float room = 0.5 * wide; vC = lit(p) * uAir * min(1.0, w0 / (0.55 * px) + 0.12) * smoothstep(room, 0.6 * room, back) * (wide > 10.0 ? smoothstep(3.0, 6.0, back) * 1.6 : 1.0); } }`,
     `uniform float uView; varying vec3 vC; varying vec2 vQ; void main(){ ${END} float a = max(0.0, 1.0 - vQ.x * vQ.x) * (0.35 + 0.65 * max(0.0, 1.0 - vQ.y * vQ.y)); gl_FragColor = vec4(vC * a, 1.0); }`));
   const splash = new THREE.Mesh(card(MANY[3][1]), look(/* glsl */ `attribute vec4 aS; uniform float uT, uTall; uniform vec3 uWind; varying vec3 vC; varying vec3 vQ; ${LIT}
     void main(){ float t = uT * (4.5 + 2.0 * aS.w) + aS.z * 17.0, n = floor(t), age = t - n; vec2 h = fract(vec2(aS.x + n * 0.754877, aS.y + n * 0.569840)); float R = 3.0 + 15.0 * aS.z; vec3 fwd = -vec3(viewMatrix[0][2], 0.0, viewMatrix[2][2]); fwd = normalize(fwd + vec3(1e-4, 0.0, 0.0)); vec2 at = cameraPosition.xz + fwd.xz * R * 0.7 + (h - 0.5) * 2.0 * R; // each lives for a fifth of a second, and then comes up somewhere else before the camera
       bool top = fract(aS.w * 91.0) < 0.22; if (top) at = vec2(mix(uRoof.x, uRoof.y, h.x), (2.0 * h.y - 1.0) * uRoof.z); vec3 p = vec3(at.x, top ? roofAt(at.x) + 0.03 : 0.004, at.y); vC = vec3(0.0); vQ = vec3(position.xy, age); gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-      if (top || !dry(p + vec3(0.0, 0.02, 0.0), vec3(uWind.x * 0.9, -7.0, uWind.z * 0.9))) { vec4 c = viewMatrix * vec4(p, 1.0); float px = -c.z * 2.0 / (projectionMatrix[1][1] * uTall), s = (0.012 + 0.030 * aS.w) * (0.4 + age), w = max(s, 0.8 * px); c.xyz += viewMatrix[1].xyz * (position.y + 1.0) * w * 0.8; c.x += position.x * w; gl_Position = projectionMatrix * c; vC = lit(p) * uAir * (1.0 - age) * min(1.0, s / (0.8 * px)) * 0.8; } }`,
+      if (top || !dry(p + vec3(0.0, 0.02, 0.0), vec3(uWind.x * 0.9, -7.0, uWind.z * 0.9))) { vec4 c = viewMatrix * vec4(p, 1.0); float px = -c.z * 2.0 / (projectionMatrix[1][1] * uTall), s = (0.004 + 0.011 * aS.w * aS.w) * (0.5 + age), w = max(s, 0.7 * px); c.xyz += viewMatrix[1].xyz * (position.y + 1.0) * w * 0.8; c.x += position.x * w; gl_Position = projectionMatrix * c; vC = lit(p) * uAir * (1.0 - age) * min(1.0, 0.15 + s / (0.7 * px)) * 0.9; } }`,
     `uniform float uView; varying vec3 vC; varying vec3 vQ; void main(){ ${END} float x = abs(vQ.x), y = 0.5 * (vQ.y + 1.0), rim = 0.25 + 0.65 * vQ.z, wall = smoothstep(0.30, 0.05, abs(x - rim * (0.7 + 0.4 * y))) * smoothstep(1.0, 0.35, y + 0.5 * vQ.z), foot = smoothstep(0.25, 0.0, y) * smoothstep(rim + 0.2, rim - 0.2, x); gl_FragColor = vec4(vC * (0.8 * wall + 0.6 * foot), 1.0); }`)); // a small crown of water, seen from the side
   for (const m of [drops, splash]) { m.frustumCulled = false; m.renderOrder = 6.8; m.visible = false; } const group = new THREE.Group(); group.add(drops, splash); group.visible = false; let level = 3;
   return {

@@ -119,7 +119,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
   // The exhaust and its light
   let K = 1, run = 44, flameL = 2.8, prop = propOf(first), air = () => airAt(hour); // K: size of the exhaust against that of the sample motor. run: length of the flame, exit radii
   const lightOf = (k: number) => (k < 0.4 ? 0.4 ** 1.2 * (k / 0.4) ** 2 : k ** 1.2); // a small flame is as far from its stand as it is long, and lights it no more than another
-  let ball = { R: 1, time: 1 }; const BALL = 3.4; // the fire of a burst (fireball.ts), and how much more light it gives than the flame of its motor at its brightest: a game value
+  let ball = { R: 1, time: 1 }; const BALL = 2.4; // the fire of a burst (fireball.ts), and how much more light it gives than the flame of its motor at its brightest: a game value
   const shine = new THREE.Vector3(), base = new THREE.Color();
   const tinge = () => { const h = hueOf(plume.u.uHot.value, (prop as { flame?: readonly number[] }).flame); fire.light.color.setRGB(base.r * h[0], Math.min(1, base.g * h[1]), Math.min(1, base.b * h[2])); smoke.u.uHue.value.set(...h); }; // the light of this propellant's flame on everything round it
   const plume = makePlume(design.exitD / 2000); yield;
@@ -164,7 +164,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
       const p: Piece = { mesh, v: new THREE.Vector3(g(9) + (loose ? 16 : 2), Math.abs(Math.cos(a)) * v * 0.9 + 1.5, Math.sin(a) * v), w: new THREE.Vector3(g(30), g(30), g(30)), r: 0.02, hot: 3 + rand() * 5, rest: false }; pieces.push(p); chunks.push({ p, m, life: p.hot, R });
     }
     { const from = mid + (loose ? L / 1000 : 0), at = new THREE.Vector3(from + (loose ? 0.6 * ball.R : 0), AXIS, 0); blaze.position.copy(flash.position); veil.stand(at, K, wind, at.x, ball.R); for (const q of lumpsOf(rand, mid, AXIS, (2 * L) / 1000, design.caseOd, loose)) veil.add(q); // the fire, the soot and the dust (fireball.ts), as one body of smoke that glows by its heat (veil.ts)
-      veil.rolls({ x: at.x, y: AXIS + 0.25 * ball.R, z: 0, R: 0.60 * ball.R, spin: 2.5 * ball.R ** 1.5 }, ball.time, 4.2 * Math.sqrt(ball.R)); }
+      veil.rolls({ x: at.x, y: AXIS + 0.25 * ball.R, z: 0, R: 0.60 * ball.R, spin: 2.5 * ball.R ** 1.5 }, ball.time, 6.6 * (ball.R / 2.5) ** 0.8); }
     for (let i = 0; i < 520 * density; i++) { const a = rand() * 2 * Math.PI, v = 8 + rand() * 38; sparks.add(mid + (loose ? L / 1000 : g(L / 750)), AXIS, 0, g(18) + (loose ? 14 : 0), Math.cos(a) * v * 0.8 + 4, Math.sin(a) * v, 0.5 + rand() * 1.8, 0.002 + rand() * 0.004); }
     for (const [i, p] of pieces.filter((q) => !q.rest).entries()) if (i % 2 === 0) trails.follow(p.mesh.position, 0.7 + rand() * 1.2);
   };
@@ -218,7 +218,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
   };
   /** What comes out now: the flow, and the smoke worked out from the motor and the air. */
   const setExhaust = (f: { a: Level; b: Level; k: number; shift: number } | null, s: Smoke | null, p: number, outside = P_AMB, humidity = 50) => {
-    veil.air.uMist.value = hour < 2 ? 4 * hazeOf(humidity) : 0; // four times what is computed, because the lamps of the scene are set for the ground and are weaker than such lamps are; by day the haze over the land is that of the scene (fog)
+    veil.air.uMist.value = hour < 2 ? (rains ? 2.4 : 4) * hazeOf(humidity) : 0; // four times what is computed, because the lamps of the scene are set for the ground and are weaker than such lamps are; by day the haze over the land is that of the scene (fog)
     plume.u.uOut.value = outside / P_AMB; plume.chamber(Math.log(p / outside), prop.tFlame / 1000, motor.bore(open ? 1 : 0) / K, motor.bore(open ? 0 : 0.5) / K); if (f) plume.flow(f.a, f.b, f.k, f.shift); if (!s || !(s.total > 0)) { thick = 0; return; }
     const m = Math.max(1e-6, s.solids / Math.max(1e-6, prop.ash)), tone = 0.8 - 0.62 * Math.min(1, s.dark * 1.4); // m: the flow of gas, kg/s
     thick = s.depth * Math.sqrt(Math.min(1, outside / P_AMB)); /* the same smoke, in a jet that is wider by the root of the pressures */ veil.u.uCoarse.value = Math.min(1, s.depth / 5); plume.u.uVeil.value = (4.5 * Math.min(8, s.depth)) / K; plume.u.uHaze.value = (3000 * K * s.haze) / m; plume.u.uSoot.value = (5000 * K * s.soot) / m; plume.u.uTone.value.set(tone, tone * 0.985, tone * 0.97); smoke.tint.copy(plume.u.uTone.value); veil.u.uTone.value.copy(plume.u.uTone.value);

@@ -14,7 +14,7 @@ export const AIR = /* glsl */ `uniform vec3 uLampP[3], uLampD[3], uLampC, uFlame
       float D = sqrt(max(dot(w, w) - wd * wd, 0.0) + 0.05), u0 = atan((way.x + wd) / D), du = (atan((way.y + wd) / D) - u0) * 0.25, sum = 0.0;
       for (int k = 0; k < 4; k++){ float u = u0 + (float(k) + 0.5) * du, s = sin(u), r = D / max(cos(u), 1e-3); sum += smoothstep(uCone.x, uCone.y, (wa + (r * s - wd) * da) / r) * droplets(-s); }
       lamps += uLampI[i] * sum * du / D; }
-    vec3 o = eye - vec3(uBody.x, uBody.zw); float s = sqrt(max(dot(d.yz, d.yz), 2e-3)), tc = -dot(o.yz, d.yz) / (s * s); vec2 e = o.yz + d.yz * tc; float D = sqrt(dot(e, e) + 0.02), v0 = clamp(asinh(-tc * s / D), -3.0, 3.0), dv = (clamp(asinh((far - tc) * s / D), -3.0, 3.0) - v0) / 6.0, flame = 0.0; // the same for a line of light: by the angle along the line first, and then along the line of sight
+    vec3 o = eye - vec3(uBody.x, uBody.zw); float s = sqrt(max(dot(d.yz, d.yz), 2e-3)), tc = -dot(o.yz, d.yz) / (s * s); vec2 e = o.yz + d.yz * tc; float D = sqrt(dot(e, e) + 0.02 + 0.01 * uBody.y * uBody.y) /* a wide flame is no thin line: without this the haze beside its end stays dark */, v0 = clamp(asinh(-tc * s / D), -3.0, 3.0), dv = (clamp(asinh((far - tc) * s / D), -3.0, 3.0) - v0) / 6.0, flame = 0.0; // the same for a line of light: by the angle along the line first, and then along the line of sight
     if (uFlameI > 0.0) for (int k = 0; k < 6; k++){ float v = v0 + (float(k) + 0.5) * dv, h = D * cosh(v), x = o.x + d.x * (tc + D * sinh(v) / s); flame += atan(h * uBody.y, h * h + x * (x - uBody.y)) * droplets(-tanh(v) * s); }
     return uMist * (uLampC * lamps + uFlameC * uFlameI * flame * dv / (s * uBody.y)); }`;
 

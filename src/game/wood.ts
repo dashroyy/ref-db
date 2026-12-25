@@ -36,7 +36,9 @@ function sprays() {
 
 /** The front row of the wood as it stands before a light at (CX, CY, 0): for each direction, the share of light that its crowns and trunks let through. 2,048 directions round, and up to a slope of UP. */
 /** How much stronger a flame shines on the wood than it does on the concrete beside it. Matched by eye: near the flame its light is held back, or the concrete would be white, and to an eye that has closed for the flame the wood is as bright as this. */
-export const FAR_LIGHT = 38;
+export const FAR_LIGHT = 66;
+/** GLSL: the light of a flame of w cd at the distance √d2, m, on what stands far from it. It does not grow without end: a large fire closes the eye, too. */
+export const FAR_GLSL = `float farLight(float w, float d2){ float e = w * mix(1.6, ${FAR_LIGHT.toFixed(1)}, smoothstep(14.0, 48.0, sqrt(d2))) / (9.0 + d2); return e / (1.0 + 0.32 * e); }`;
 const CX = 4, CY = 1.5, UP = 0.36, AROUND = 2048, HIGH = 64;
 export function crownStrip(blobs: readonly (readonly number[])[], trunks: readonly (readonly number[])[], along = AROUND, high = HIGH) {
   const deep = new Float32Array(along * high), out = new Uint8Array(along * high), step = (2 * Math.PI) / along, row = UP / high;
@@ -46,11 +48,11 @@ export function crownStrip(blobs: readonly (readonly number[])[], trunks: readon
   for (let i = 0; i < out.length; i++) out[i] = 255 * Math.exp(-deep[i]); return out;
 }
 
-const LIGHT = /* glsl */ `uniform vec3 uSun, uSunC, uSkyC, uFog, uFireC; uniform vec4 uFire; uniform float uView, uDens; uniform sampler2D uCrowns; ${EDGE_GLSL}
+const LIGHT = /* glsl */ `uniform vec3 uSun, uSunC, uSkyC, uFog, uFireC; uniform vec4 uFire; uniform float uView, uDens; uniform sampler2D uCrowns; ${EDGE_GLSL} ${FAR_GLSL}
   vec3 airy(vec3 c, float d){ float f = d * uDens; return mix(uFog, c, exp(-f * f)); }
   float crowns(vec3 p, float back){ vec3 q = uFire.xyz + (p - uFire.xyz) * back - vec3(${CX}.0, ${CY}, 0.0); vec4 t = textureLod(uCrowns, vec2(atan(q.z, q.x) / 6.28319, q.y / (length(q.xz) * ${UP})), 0.0); return back > 0.0 ? t.r : 1.0; } // what the front row lets through at the place where the light crosses it: when the flame moves, the shadows of the crowns and trunks move in the wood behind
   float passed(vec3 p){ vec2 c = p.xz - vec2(${CX}.0, 0.0); float R = length(c), in_ = R > 25.0 ? R - edgeAt(atan(c.y, c.x)) : 0.0; return mix(1.0, crowns(p, 1.0 - (in_ - 1.5) / R), smoothstep(2.5, 5.0, in_)) * mix(1.0, 0.22, smoothstep(9.0, 20.0, in_)); }
-  vec3 fire(vec3 p, vec3 N){ vec3 l = uFire.xyz - p; float d2 = dot(l, l), c = dot(N, l) / sqrt(d2); return uFireC * uFire.w * mix(2.0, ${FAR_LIGHT}.0, smoothstep(14.0, 48.0, sqrt(d2))) * passed(p) * (0.07 + 0.93 * smoothstep(-0.35, 1.0, c)) / (9.0 + d2); } // the side of a crown that is turned away is dark: only a little comes through the leaves
+  vec3 fire(vec3 p, vec3 N){ vec3 l = uFire.xyz - p; float d2 = dot(l, l), c = dot(N, l) / sqrt(d2); return uFireC * farLight(uFire.w, d2) * passed(p) * (0.07 + 0.93 * smoothstep(-0.35, 1.0, c)); } // the side of a crown that is turned away is dark: only a little comes through the leaves
   bool sensed(float T){ if (uView > 1.5) gl_FragColor = vec4(0.003, 0.002, 0.007, 1.0); else if (uView > 0.5) gl_FragColor = vec4(T, 0.0, 0.0, 1.0); return uView > 0.5; }`;
 
 const NONE = new Float64Array(0);
