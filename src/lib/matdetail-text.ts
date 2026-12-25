@@ -57,8 +57,8 @@ export function hotCaption(sets: HotSet[]) {
   const names = sets.map((s) => `${s.name}${sets.length > 1 && s.tag ? ` (${s.tag})` : ''}`).join(' and ');
   const notes = [...new Set(sets.map((s) => s.d.hotNote).filter(Boolean))];
   const offs = sets.map((s) => ({ s, p: hotOffset(s) })).filter((x) => x.p).map(({ s, p }) => {
-    const why = s.d.basis === 'typ' ? 'which come from another source' : `which are the ${BASIS_TEXT[s.d.basis].replace(/^.*: the /, '')}`;
-    return `The curve of ${s.name} is at ${p![1] ?? '—'}/${p![2] ?? '—'} MPa (yield/ultimate) at ${p![0]} °C, not at the ${s.Fty ?? '—'}/${s.Ftu ?? '—'} MPa of the table, ${why}: use the shape of the curve, not its level.`;
+    const why = s.d.basis === 'typ' ? 'comes from another source' : `gives the ${BASIS_TEXT[s.d.basis].replace(/^.*: the /, '')}`;
+    return `The curve of ${s.name} is at ${p![1] ?? '—'}/${p![2] ?? '—'} MPa (yield/ultimate) at ${p![0]} °C, not at the ${s.Fty ?? '—'}/${s.Ftu ?? '—'} MPa of the table. The table ${why}, so use the shape of the curve, not its level.`;
   });
   return [`Strength at temperature${notes.length ? '' : ' after a short time at heat'}: ${names}.`, ...notes, ...offs,
     'Long exposure can lower it further. The points are published values, and the lines only join them.'].join(' ');

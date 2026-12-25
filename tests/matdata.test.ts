@@ -79,7 +79,7 @@ test('the chart of strength at temperature says what its source leaves open and 
   }
   assert.match(hotCaption([set('Stainless 316')]), /^Strength at temperature after a short time at heat: Stainless 316\. Long/);
   // minimum in the table, typical in the curve
-  assert.match(hotCaption([set('17-4PH (H1150)', 'red'), set('Stainless 316', 'blue')]), /17-4PH \(H1150\) \(red\) and Stainless 316 \(blue\).*924\/1021 MPa.*not at the 724\/930 MPa of the table, which are the specification minimum/);
+  assert.match(hotCaption([set('17-4PH (H1150)', 'red'), set('Stainless 316', 'blue')]), /17-4PH \(H1150\) \(red\) and Stainless 316 \(blue\).*924\/1021 MPa.*not at the 724\/930 MPa of the table\. The table gives the specification minimum, so/);
   assert.equal(hotOffset(set('Inconel 725 (aged)')), undefined);
   // and the page uses it
   assert.match(readFileSync(new URL('../src/components/DatasheetCalc.astro', import.meta.url), 'utf8'), /data-hotcap\]'\)!\.textContent = hotCaption\(/);
