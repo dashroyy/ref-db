@@ -197,6 +197,7 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
       const i = screenInputs();
       if (!i) { notes.push(['bad', 'Enter the toughness, the stress, the wall, a flaw shape a/c between 0.1 and 1 and the stress range.']); return null; }
       const s = screen(i);
+      if (!(num('n') >= 1)) notes.push(['bad', 'Enter the number of pressurisations after the inspection. The required life here is for one only.']);
       rows.push({ dt: 'Critical flaw depth', dd: `${f(s.aCrit, 2)} mm <small>${s.through ? 'the flaw reaches the back face first: see Leak before break' : `${f((100 * s.aCrit) / i.t, 0)}% of the wall`}</small>`, primary: true });
       rows.push({ dt: 'Required life', dd: s.required === null ? '<small>needs life factor</small>' : `${f(s.required, 0)} <small>cycles: ${i.serviceCycles} × life factor ${i.lifeFactor}</small>` });
       for (const r of s.rows.filter((x) => x.key !== 'vt' && x.key !== 'lt')) {
