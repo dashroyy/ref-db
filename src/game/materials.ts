@@ -152,6 +152,8 @@ const BREAK = /* glsl */ `{ vec3 px = -dFdx(vViewPosition), py = -dFdy(vViewPosi
 
 type Face = { uCut: { value: THREE.Color }; uHatch: { value: THREE.Vector4 }; uLit: { value: number }; uSeam?: { value: THREE.Vector4 } };
 const FACES = new WeakMap<THREE.Material, Face>();
+/** Where the seam of a case lies: from x, to x, radius (m), and how it looks (see SEAM). The machine hall moves its end with the torch (hall/work.ts). */
+export const seamOf = (m: THREE.Material) => FACES.get(m)?.uSeam;
 /** Section colours for the cut faces of a set of materials. `lit` is the share of its colour that a face shows without light, so that a section can always be read. */
 export function faces(M: Materials, lit: number) {
   const WAY = 'vRound = normalMatrix * vec3(0.0, -position.z, position.y);', metal = [1, 0.0032, 0, 0.72], back = [-1, 0.0032, 0, 0.72], rubber = [1, 0.0026, 1, 1.75], ply = [0, 0.0022, 0, 0.72];
