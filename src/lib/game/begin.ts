@@ -67,6 +67,7 @@ export function curesOf(key: string, d: MotorDesign, weak: Weak = 'case'): Cure[
     const c = choicesOf(part, d).find((q) => q.key === k), f = c ? null : sizesOf(part, d, false).find((q) => q.key === k && !q.shut); if (!c && !f) continue;
     out.push(c ? { key: k, part, choice: true, label: k === 'insert' ? 'Throat insert' : k === 'joint' ? 'Closure joint' : k === 'rear' ? 'Port at the nozzle end' : choiceOf(k).label, now: nameOf(c, d) } : { key: k, part, choice: false, label: k === 'insulation' ? 'Insulation' : k === 'endInsulation' ? 'Insulation at the ends' : k === 'throatD' ? 'Throat' : f!.label, now: `${readSize(d, k)} ${f!.unit}`.trim() });
   }
+  if (key === 'boost' && !out.length) return curesOf('area', d); // a rod, sticks or a charge without a port have no second shape at the nozzle end, so the port itself has to change
   return out;
 }
 

@@ -4,7 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DRAWN_MOST, burnBack, drawnCorners, farOf, freeAt, frontAt, frontRadii, halfSector, inPort, lastWeb, nearOf, portOutline, repeatsOf, soundPort, stickRoom, sticksAt, webTo, type Port } from '../src/lib/grain.ts';
 import { FIELDS, LATER, PORTS, SANDBOX, burnBackOf, choose, fieldsOf, getField, idOf, rangeOf, readDesign, review, setCorners, setField, setPort, tidy, toContract } from '../src/lib/game/contract.ts';
-import { choiceOf, offered } from '../src/lib/game/options.ts';
+import { CHOICES, choiceOf, choicesOf, listOf, offered } from '../src/lib/game/options.ts';
+import { curesOf } from '../src/lib/game/begin.ts';
+import { moversOf } from '../src/lib/game/places.ts';
+import { readFileSync } from 'node:fs';
 import { fire, grainOd, isPlain, type MotorDesign } from '../src/lib/game/motor.ts';
 import { scaled, scaledPort } from '../src/lib/game/size.ts';
 import { factsOf } from '../src/lib/game/swap.ts';
@@ -86,4 +89,11 @@ test('a wide port in front of a narrow one fires: the pressure is a number at ev
   // two motors of a search over 3,000: a star and a drawn port, each with a bore of a seventh of its area behind it
   const star: MotorDesign = { caseOd: 146, wall: 4.15, uts: 310, jointEff: 0.65, caseRho: 2700, insulation: 3.2, grainLength: 785, port: { kind: 'star', points: 5, tipD: 103, valleyD: 32, open: 0.45, fillet: 5.3 }, throatD: 31.7, exitD: 89.8, coneDeg: 15, dome: 0.7, joint: 'flange', bolts: { n: 27, size: 6, cls: '8.8' }, insul: 'nbr', insert: 'wcu', coneMat: 'sphen', closureMat: 'ti', sealMat: 'nbr', propellant: 'd', caseMat: 'al6061', endInsulation: 7.1, domeWall: 1.05, rear: { share: 0.63, port: { kind: 'circular', d: 31 } }, draft: 1, mount: { kind: 'potted', fill: 2.4 } }, drawn = { caseOd: 48, wall: 0.26, uts: 1280, jointEff: 1, caseRho: 1956, insulation: 2.1, grainLength: 186, port: { kind: 'drawn', arms: 7, pts: [[0, 15.13], [0.4, 14.59], [1, 7.41]], curve: true }, throatD: 11.33, exitD: 26.25, coneDeg: 15, dome: 0.9, joint: 'flange', insul: 'silicone', insert: 'moly', coneMat: 'cotton', closureMat: 'mg', sealMat: 'epdm', propellant: 'c', caseMat: 'glass', endInsulation: 4.48, domeWall: 1, rear: { share: 0.45, port: { kind: 'circular', d: 10.4 } }, nozzles: 3, bolts: { n: 25, size: 3, cls: '10.9' } } as MotorDesign;
   for (const [d, peak] of [[star, 4.43], [drawn, 6.37]] as const) { const bb = burnBackOf(d), f = fire(d, { tempC: 20 }, bb); close(f.peak, peak, 0.01, 'peak'); for (const T of [-60, 60]) { const q = fire(d, { tempC: T }, bb); assert.ok(q.frames.length > 90 && q.frames.every((v) => v.p >= 0 && v.p <= v.pHead + 1e-9 && v.F >= 0), `${d.port.kind} at ${T} °C`); } const isp = f.impulse / f.propMass / 9.80665; assert.ok(isp > 170 && isp < 260, `specific impulse ${isp}`); }
+});
+
+test('whatever leads to a choice opens a list that this port has', () => {
+  // the search box, the links under a missed line and the advice of the last batch all name choices, and some belong to certain ports: a bundle of sticks is never cast in, loose or potted
+  for (const v of ['rod', 'sticks', 'end', 'drawn', 'slots', 'circular', 'star']) { const d = choiceOf('port').set(SANDBOX, v); for (const c of CHOICES) { const to = listOf(c.key, d); assert.ok(choicesOf(to.part, d).includes(to), `${c.key} of ${v}`); assert.equal(to === c, !c.shown || c.shown(d)); }
+    for (const key of ['impulse', 'area', 'heat', 'port', 'boost', 'sustain', 'steady']) for (const q of [...moversOf(key, d).map((m) => m.to.choice ?? ''), ...curesOf(key, d).map((c) => (c.choice ? c.key : ''))]) if (q) assert.equal(listOf(q, d).key, q, `${key} of ${v}`); assert.ok(curesOf('boost', d).length, v); }
+  assert.equal(listOf('mount', choiceOf('port').set(SANDBOX, 'sticks')).key, 'port'); assert.match(readFileSync(new URL('../src/game/picker.ts', import.meta.url), 'utf8'), /const c0 = listOf\(key, at\.d\)/);
 });

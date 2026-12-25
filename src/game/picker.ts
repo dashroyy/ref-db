@@ -5,7 +5,7 @@
 import { type Order, type Review } from '../lib/game/contract.ts';
 import { planOf, type Terms } from '../lib/game/making.ts';
 import type { Firing, MotorDesign } from '../lib/game/motor.ts';
-import { PART_NAMES, choiceOf, offered, type Choice, type Option } from '../lib/game/options.ts';
+import { PART_NAMES, listOf, offered, type Choice, type Option } from '../lib/game/options.ts';
 import { STAR, numbers, sketch, trace } from '../lib/game/sketch.ts';
 import { withMixes, type OwnMix } from '../lib/game/ownmix.ts';
 import { factsOf, linesFor, swap, type Facts } from '../lib/game/swap.ts';
@@ -144,7 +144,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
 
   const open = (key: string, v = '') => {
     if (hooks.opened) setTimeout(hooks.opened, 300);
-    if (c) leave(); at = hooks.now(); const q = at.order ? choiceOf(key) : withMixes(choiceOf(key), at.mixes, at.d); c = q; charted = plot.on(q); T = F = 0; finger = false; box.hidden = false; document.body.dataset.pick = key; const back = PART_NAMES[q.part];
+    if (c) leave(); at = hooks.now(); const c0 = listOf(key, at.d); if (c0.key !== key) { key = c0.key; v = ''; } const q = at.order ? c0 : withMixes(c0, at.mixes, at.d); c = q; charted = plot.on(q); T = F = 0; finger = false; box.hidden = false; document.body.dataset.pick = key; const back = PART_NAMES[q.part];
     head.replaceChildren(h('h2', {}, h('button', { type: 'button', className: 'to', title: 'Back, and change nothing (Esc)', onclick: () => leave(true) }, `‹ ${back}`), h('span', { id: 'pick-t' }, ...term(q.label)), ...(axesOf(q).length > 1 ? [how()] : [])), h('p', { className: 'ask' }, q.ask, h('small', { className: 'star', hidden: true }, STAR), ...(key === 'propellant' ? [h('small', {}, at.order ? 'Contracts and the weekly table allow only these, with these numbers.' : 'Change the numbers of one, and you can keep it as your own.')] : [])), ...(q.fit ? [h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'pick-fair', checked: fair, onchange: (e: Event) => { fair = (e.currentTarget as HTMLInputElement).checked; fill(); } }), h('span', {}, q.fit === 'pressure' ? 'Resize the throat to keep the peak pressure' : 'Resize the wall to keep the strength'))] : []));
     for (const l of [list, plot.plot]) l.setAttribute('aria-label', q.ask); if (phone() || document.documentElement.classList.contains('touch')) foot.replaceChildren(...(phone() ? [h('div', { className: 'big' }), h('dl', { className: 'four' })] : []), h('button', { type: 'button', textContent: 'Back', onclick: () => leave(true) }), h('button', { type: 'button', className: 'main', onclick: () => { if (near) use(near); } }));
     fill(); const e = entry(v) ?? now(); stop(e); if (charted) plot.focus(e.o.v); else { e.row.focus({ preventScroll: true }); e.row.scrollIntoView({ block: 'nearest' }); } if (v && e !== now()) attempt(e);

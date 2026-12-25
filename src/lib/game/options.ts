@@ -146,6 +146,8 @@ export const optionOf = (c: Choice, d: MotorDesign) => c.options.find((o) => o.v
 export const nameOf = (c: Choice, d: MotorDesign) => { const o = optionOf(c, d).name; return c.key !== 'propellant' || !(d.burn || d.mix) ? o : (d.mixName ?? `${o}, changed`); };
 /** The choices of a part of this motor. */
 export const choicesOf = (part: Part, d: MotorDesign) => CHOICES.filter((c) => c.part === part && (!c.shown || c.shown(d)));
+/** The choice whose list opens for a key. Some choices belong to certain ports: a bundle of sticks is never cast in, loose or potted. For another port the list of the ports opens in their place, because that is what has to change first. */
+export const listOf = (key: string, d: MotorDesign): Choice => { const c = choiceOf(key); return c.shown && !c.shown(d) ? choiceOf('port') : c; };
 /** The options to show for a choice, each with the reason if it cannot be had now. `o`: the order that the motor is for; the sandbox has none. */
 export const offered = (c: Choice, d: MotorDesign, o?: Order): { option: Option; no: string | null }[] => c.options.filter((q) => !q.only || q.only(d, o)).map((option) => ({ option, no: c.now(d) === option.v ? null : (option.can?.(d) ?? null) }));
 /** Options without words, as 'choice.option'. */
