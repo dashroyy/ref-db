@@ -12,7 +12,9 @@ import { threadedClosure } from '../closures.ts';
 import { burnPort, type PortBurn } from './portburn.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, ELASTIC, INSERTS, INSULATION, PROPELLANTS, SEALS, type Propellant } from './stock.ts';
 import type { Make } from './make.ts';
-import { special, entranceSet } from './nozzlepath.ts';
+import { drawnShare, special, entranceSet } from './nozzlepath.ts';
+import { lambdaOf } from './nozzleflow.ts';
+import type { Profile } from './profile.ts';
 import { caseRi, grainOd, liningOd } from './size.ts';
 import { gapVolume, type Mount } from './mount.ts';
 import { pinHolds, pinRing, type PinJoint } from './pins.ts';
@@ -38,6 +40,7 @@ export interface MotorDesign {
   joint?: 'flange' | 'thread' | 'pins'; bolts?: { n: number; size: number; cls: string }; // how the aft closure is held
   nozzles?: number; // several nozzles side by side: 2, 3, 4 or 6. `throatD` and `exitD` are those of ONE nozzle as large as all of them, so the burn does not hang on the number
   contour?: number; // a contoured cone: its length against a straight cone of 15 degrees, 0.6 to 1. Without it the cone is straight, at `coneDeg`
+  profile?: Profile; // a nozzle that the player has drawn: its way in and the points on its wall (profile.ts). It takes the place of `contour` and `coneDeg`
   submerged?: number; // how far the nozzle reaches into the case, as a share of the outside diameter, 0.1 to 0.3
   tubeL?: number; tubeA?: number; // a blast tube between the charge and the nozzle: its length in outside diameters, 0.5 to 2, and its area against that of the throat, 1.5 to 4
   pins?: { n: number; size: number }; // of a pinned joint: how many, and their diameter, mm
@@ -241,8 +244,8 @@ export const nozzlesOf = (d: MotorDesign) => d.nozzles ?? 1;
 export const each = (d: MotorDesign, D: number) => D / Math.sqrt(nozzlesOf(d));
 export const SUBMERGED = 0.01; // GAME: share of the thrust lost by a submerged nozzle with 30% of particles
 export const nozzleLoss = (d: MotorDesign) => ({ particles: Math.min(0.15, 0.04 * (propOf(d).ash / 0.3) * Math.sqrt(50 / each(d, d.throatD))), wall: 0.01 + (d.submerged ? SUBMERGED * (propOf(d).ash / 0.3) * Math.min(1, d.submerged / 0.1) : 0) });
-/** Share of the momentum thrust along the axis of a nozzle. A contoured cone, by its length against a 15 degree cone: fitted to the published fits and to the flow solver of the game (bell.ts), good to 0.002 for 0.7 to 1 and area ratios 5 to 20. */
-export const exitLoss = (d: MotorDesign, eps: number) => (d.contour ? 1 - 0.015 * Math.exp(-5.5 * (d.contour - 0.8)) * (0.45 + 4.4 / eps) : divergence(d.coneDeg));
+/** Share of the momentum thrust along the axis of a nozzle. A contoured cone, by its length against a 15 degree cone: fitted to the published fits and to the flow solver of the game (bell.ts), good to 0.002 for 0.7 to 1 and area ratios 5 to 20. A nozzle that the player has drawn: from the flow solver itself (nozzleflow.ts). */
+export const exitLoss = (d: MotorDesign, eps: number) => (d.profile ? lambdaOf(d.profile, propOf(d).gamma, eps, drawnShare(d)) : d.contour ? 1 - 0.015 * Math.exp(-5.5 * (d.contour - 0.8)) * (0.45 + 4.4 / eps) : divergence(d.coneDeg));
 /** Total pressure lost in a blast tube, as a share: Fanno flow at the Mach number that the throat sets, with a friction factor of 0.004. */
 export function tubeLoss(d: MotorDesign, throatD = d.throatD) {
   if (!d.tubeL) return 0; const g = propOf(d).gamma, a = Math.max(1.02, (d.tubeA ?? 3) * (d.throatD / throatD) ** 2), M = machFromArea(a, g, false), LD = (d.tubeL * d.caseOd) / (d.throatD * Math.sqrt(d.tubeA ?? 3)), fan = (m: number) => (1 - m * m) / (g * m * m) + ((g + 1) / (2 * g)) * Math.log(((g + 1) * m * m) / (2 + (g - 1) * m * m)), want = fan(M) + 4 * 0.004 * LD; let lo = 1e-3, hi = M;
@@ -270,9 +273,11 @@ export const COMBUSTION = { loss: 0.07, tau: 12 };
 /** Delivered c* ÷ that of the table, for gas that stays `ms` milliseconds. */
 export const burnedShare = (P: Pick<Propellant, 'ash'>, ms: number) => 1 - COMBUSTION.loss * Math.min(1.2, P.ash / 0.3) * Math.exp(-ms / COMBUSTION.tau);
 
+/** The heat at the throat against that of today's nozzle, whose wall has a radius of two throat radii in front of it: the Bartz correlation has (throat diameter ÷ that radius)^0.1. Only for a nozzle that is drawn. */
+export const bendOf = (d: MotorDesign) => (d.profile ? (2 / d.profile.in) ** 0.1 : 1);
 /** Radial wear of the throat, mm/s, and its parts as ratios. It goes with the heat transfer at the throat, p^0.8 ÷ D^0.2 (nozzle.ts), and with what the insert is made of; `gas` is a game value of each propellant. */
 export function wearRate(d: MotorDesign, p: number, throatD = d.throatD, rate = THROAT_WEAR.rate) {
-  const insert = insertOf(d).wear, gas = propOf(d).attack, size = throatHeatScaling(1, throatD, 1, THROAT_WEAR.dRef), pressure = throatHeatScaling(p, 1, THROAT_WEAR.pRef, 1); return { rate: rate * insert * gas * size * pressure, insert, gas, size, pressure };
+  const insert = insertOf(d).wear, gas = propOf(d).attack, size = throatHeatScaling(1, throatD, 1, THROAT_WEAR.dRef) * bendOf(d), pressure = throatHeatScaling(p, 1, THROAT_WEAR.pRef, 1); return { rate: rate * insert * gas * size * pressure, insert, gas, size, pressure };
 }
 
 /**

@@ -12,6 +12,7 @@
 // chamber. The flow in the nozzle is then the same at any chamber pressure, and only the outside pressure changes.
 
 import { bellOf } from './nozzlepath.ts';
+import { wallOf, wayIn, type Profile } from './profile.ts';
 
 export interface FlowCase {
   gamma: number;
@@ -19,6 +20,7 @@ export interface FlowCase {
   x: number; // throat to exit
   coneDeg: number;
   bell?: number; // a contoured cone in place of the straight one: its length against a cone of 15 degrees. The wall is then that of bellOf in nozzlepath.ts
+  hand?: Profile; // a wall that the player has drawn, with its way in: that of profile.ts
   blend: number; // throat to the start of the straight cone, about
   pa: number; // outside pressure ÷ chamber pressure
   rhoA: number; // outside density ÷ chamber density
@@ -42,6 +44,7 @@ const id = (i: number, j: number) => i * NJ + j;
 
 /** The wall of the nozzle for the solver: arcs round the throat, and a straight cone or a contoured one. x = 0 at the exit, in exit radii. */
 export function contour(c: FlowCase) {
+  if (c.hand) { const s = 1 / c.re, rt = c.rt * s, xt = -c.x * s, top = Math.min(2.3 * rt, rt + 1.2), front = wayIn(c.hand, rt), back = wallOf(c.hand, rt, 1, c.x * s); return { wall: (x: number) => (x >= xt ? back.wall(x - xt) : Math.min(top, front.wall(x - xt))), xt, x0: xt + front.at(top) - 0.6 * rt }; }
   const s = 1 / c.re, rt = c.rt * s, xt = -c.x * s, th = (c.coneDeg * Math.PI) / 180, up = 2 * rt, a = (42 * Math.PI) / 180, top = Math.min(2.3 * rt, rt + 1.2);
   const rd = Math.min((c.blend * s) / Math.sin(th), Math.max(0.5 * rt, 1.4 * rt)), x1 = xt + rd * Math.sin(th), r1 = rt + rd * (1 - Math.cos(th));
   const xa = xt - up * Math.sin(a), ra = rt + up * (1 - Math.cos(a)), x0 = xa - Math.max(0, top - ra) / Math.tan(a) - 0.6 * rt;
@@ -50,11 +53,11 @@ export function contour(c: FlowCase) {
 }
 
 /** Limited value at the face between b and c, from the side of b (van Albada). */
-const lim = (a: number, b: number, c: number) => { const d = c - b, e = b - a, s = d * e; return s > 0 ? b + (0.5 * s * (d + e)) / (d * d + e * e) : b; };
-let f0 = 0, f1 = 0, f2 = 0, f3 = 0, f4 = 0; // the flux through the last face
+export const lim = (a: number, b: number, c: number) => { const d = c - b, e = b - a, s = d * e; return s > 0 ? b + (0.5 * s * (d + e)) / (d * d + e * e) : b; };
+export let f0 = 0, f1 = 0, f2 = 0, f3 = 0, f4 = 0; // the flux through the last face
 
 /** HLLC flux through a face with the unit normal (nx, nr), from the state l to the state q. */
-function hllc(g: number, nx: number, nr: number, rl: number, ul: number, vl: number, pl: number, yl: number, rr: number, ur: number, vr: number, pr: number, yr: number) {
+export function hllc(g: number, nx: number, nr: number, rl: number, ul: number, vl: number, pl: number, yl: number, rr: number, ur: number, vr: number, pr: number, yr: number) {
   const ql = ul * nx + vl * nr, qr = ur * nx + vr * nr, al = Math.sqrt((g * pl) / rl), ar = Math.sqrt((g * pr) / rr), sl = Math.min(ql - al, qr - ar), sr = Math.max(ql + al, qr + ar);
   const sm = (pr - pl + rl * ql * (sl - ql) - rr * qr * (sr - qr)) / (rl * (sl - ql) - rr * (sr - qr)), left = sm >= 0;
   const r = left ? rl : rr, u = left ? ul : ur, v = left ? vl : vr, p = left ? pl : pr, y = left ? yl : yr, q = left ? ql : qr, s = left ? sl : sr, E = p / (g - 1) + 0.5 * r * (u * u + v * v);

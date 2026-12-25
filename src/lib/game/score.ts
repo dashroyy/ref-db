@@ -128,12 +128,12 @@ function lossHint({ plan, basis, d, o }: Known): string {
     case 'undelivered': return `Here most losses are motors that the shop cannot deliver, because no case passes its tests. ${usually} ${either(thicker, m.proof > 1.1 ? 'a milder proof test' : m.proof > 0 && 'no proof test')}.`;
   }
 }
-const without = (d: MotorDesign, key: 'nozzles' | 'hotInsulation' | 'grooves' | 'contour'): MotorDesign => { const e = { ...d }; delete e[key]; return e; };
+const without = (d: MotorDesign, key: 'nozzles' | 'hotInsulation' | 'grooves' | 'contour' | 'profile'): MotorDesign => { const e = { ...d }; delete e[key]; return e; };
 /** The step that holds up the date most: for every part that could be got or made sooner, the days that the whole batch gains by it. Only what the order allows counts. */
 function slowest(d: MotorDesign, plan: Plan, o?: Order, floor?: Floor) {
   const days = (e: MotorDesign) => schedule(stepsOf(e, plan.qty, undefined, floor)).days, now = days(d), wear = limitOf(o, 'wear'), worn = () => { const f = fire(d, { tempC: T_REF, holds: true }, burnBackOf(d)); return (100 * ((f.frames[f.frames.length - 1].throat / d.throatD) ** 2 - 1)) / INSERTS[d.insert ?? 'graphite'].wear; }, soft = wear === undefined ? 0 : worn(), round = roundOf(d, o);
   const ways: [string[], MotorDesign[]][] = [[['stock', 'tool', 'case'], Object.keys(CASE_METALS).flatMap((mat) => routesFor(mat).map((route) => setMake(setMetal(d, mat), { route })))], [['look'], [setMake(d, { look: 'none' })]], [['proof'], [setMake(d, { proof: 0 })]], [['chargeLook'], [setMake(d, { charge: 'none' })]], [['core'], round ? [round] : []],
-    [['nozzle'], [without(d, 'nozzles')]], [['line'], [without(d, 'hotInsulation')]], [['cast'], [without(d, 'grooves')]], [['throat'], Object.keys(INSERTS).filter((k) => wear === undefined || soft * INSERTS[k].wear <= wear).map((insert) => ({ ...d, insert }))], [['cone'], Object.keys(CONES).flatMap((coneMat) => [{ ...d, coneMat }, { ...without(d, 'contour'), coneMat }])], [['blank'], Object.keys(CLOSURES).map((closureMat) => ({ ...d, closureMat }))]];
+    [['nozzle'], [without(d, 'nozzles')]], [['line'], [without(d, 'hotInsulation')]], [['cast'], [without(d, 'grooves')]], [['throat'], Object.keys(INSERTS).filter((k) => wear === undefined || soft * INSERTS[k].wear <= wear).map((insert) => ({ ...d, insert }))], [['cone'], Object.keys(CONES).flatMap((coneMat) => [{ ...d, coneMat }, { ...without(without(d, 'contour'), 'profile'), coneMat }])], [['blank'], Object.keys(CLOSURES).map((closureMat) => ({ ...d, closureMat }))]];
   return ways.map(([keys, to]) => ({ step: plan.slots.filter((s) => s.critical && keys.includes(s.key)).sort((a, b) => b.days - a.days)[0], gain: now - Math.min(now, ...to.map(days)) })).filter((w) => w.step && w.gain >= 1).sort((a, b) => b.gain - a.gain)[0]?.step;
 }
 const NOTHING = { case: 0, insulation: 0, throat: 0, cone: 0, closure: 0, plug: 0 } satisfies Masses;

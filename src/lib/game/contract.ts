@@ -20,6 +20,7 @@ import type { BriefKey, CustomerKey } from './orders.ts';
 import { cleanName } from './naming.ts';
 import { exitMax, setOf, special, throatMax } from './nozzlepath.ts';
 import { overall } from './outline.ts';
+import { SPAN, soundProfile } from './profile.ts';
 import { pinRoom } from './pins.ts';
 import { mainWeb, webTimes } from './record.ts';
 import { manufacture, plan, type Batch, type Plan } from './plan.ts';
@@ -113,6 +114,10 @@ export const LATER: Field[] = [
   { key: 'mount.fill', part: 'charge', label: 'Filler', unit: 'mm', min: 1, max: 10, step: 0.1, scales: true, has: isPotted },
   { key: 'hotInsulation', part: 'insulation', label: 'Thickness where the flame is early', unit: 'mm', min: 0.5, max: 14, step: 0.1, scales: true, has: (d) => !!d.hotInsulation },
   { key: 'contour', part: 'cone', label: 'Length ÷ straight 15° cone', unit: '', min: 0.6, max: 1, step: 0.05, has: (d) => !!d.contour },
+  { key: 'profile.len', part: 'cone', label: 'Length of the drawn cone ÷ 15° cone', unit: '', min: SPAN.len[0], max: SPAN.len[1], step: 0.05, grid: 0.001, has: (d) => !!d.profile },
+  { key: 'profile.out', part: 'cone', label: 'Radius behind the throat ÷ throat radius', unit: '', min: SPAN.out[0], max: SPAN.out[1], step: 0.05, grid: 0.001, has: (d) => !!d.profile },
+  { key: 'profile.in', part: 'throat', label: 'Radius before the throat ÷ throat radius', unit: '', min: SPAN.in[0], max: SPAN.in[1], step: 0.1, grid: 0.01, has: (d) => !!d.profile },
+  { key: 'profile.deg', part: 'throat', label: 'Angle of the way in', unit: '°', min: SPAN.deg[0], max: SPAN.deg[1], step: 1, has: (d) => !!d.profile },
   { key: 'submerged', part: 'closure', label: 'Nozzle inside the case ÷ diameter', unit: '', min: 0.1, max: 0.3, step: 0.05, has: (d) => !!d.submerged },
   { key: 'tubeL', part: 'closure', label: 'Tube length ÷ diameter', unit: '', min: 0.5, max: 2, step: 0.05, has: (d) => !!d.tubeL },
   { key: 'tubeA', part: 'closure', label: 'Tube area ÷ throat area', unit: '', min: 1.5, max: 4, step: 0.1, has: (d) => !!d.tubeL },
@@ -160,7 +165,7 @@ const num = (o: object) => o as unknown as Record<string, number>, r1 = (v: numb
 /** A port of another size, in whole steps. What scales is said in size.ts. */
 const scalePort = (p: Port, k: number): Port => { const q = num(scaledPort(p, k)), was = num(p); return Object.fromEntries(Object.entries(q).map(([a, v]) => [a, a === 'pts' ? (v as unknown as [number, number][]).map(([u, w]) => [u, r1(w, 0.5)]) : typeof v === 'number' && !COUNTS.includes(a) && was[a] !== undefined ? r1(v, a === 'slotW' || a === 'stickD' || a === 'stickBore' ? 0.5 : a === 'fillet' || a === 'round' ? 0.1 : 1) : v])) as unknown as Port; };
 /** Sizes that a motor cannot have, because of a choice. */
-const shut = (d: MotorDesign, key: string) => (key === 'segments' ? d.port.kind === 'end' || isFree(d.port) || !!d.rear || !!d.grooves : key === 'ends' ? d.port.kind === 'end' : key === 'coneDeg' && !!d.contour);
+const shut = (d: MotorDesign, key: string) => (key === 'segments' ? d.port.kind === 'end' || isFree(d.port) || !!d.rear || !!d.grooves : key === 'ends' ? d.port.kind === 'end' : key === 'coneDeg' && (!!d.contour || !!d.profile));
 /** The sizes of a motor, with those of its choices. */
 export const fieldsOf = (d: MotorDesign, sandbox: boolean) => [...FIELDS.filter((f) => (!f.port || f.port === d.port.kind) && (sandbox || !f.sandbox) && !shut(d, f.key)), ...LATER.filter((f) => f.has!(d))];
 export function rangeOf(f: Field, d?: MotorDesign): [number, number] {
@@ -187,6 +192,7 @@ export function getField(d: MotorDesign, key: string): number {
   if (FIELDS.some((f) => f.key === key && f.within === 'mix')) return num(propOf(d))[key];
   if (key.startsWith('pins.')) return num(pinsOf(d))[key.slice(5)]; if (key === 'tubeA') return d.tubeA ?? 3; if (key === 'open' || key === 'fillet') return star(d.port)?.[key] ?? 0; if (key === 'round') return d.port.kind === 'drawn' ? (d.port.round ?? 0) : NaN; if (key === 'rear.share') return d.rear?.share ?? NaN;
   if (key.startsWith('rear.')) return d.rear ? (num(d.rear.port)[key.slice(5)] ?? (d.rear.port.kind === 'star' ? 0 : NaN)) : NaN; if (key.startsWith('grooves.')) return d.grooves ? num(d.grooves)[key.slice(8)] : NaN; if (key.startsWith('mount.')) return d.mount ? (num(d.mount)[key.slice(6)] ?? NaN) : NaN;
+  if (key.startsWith('profile.')) return d.profile ? num(d.profile)[key.slice(8)] : NaN;
   return key in d.port ? num(d.port)[key] : num(d)[key];
 }
 /** The widest port that leaves propellant at the case, mm: under the thicker of two insulations, and at the end where the core is thickest. */
@@ -202,7 +208,7 @@ function inside(p: Port, top: number, k: number): Port {
   if (port.kind === 'drawn') { const q = soundPort({ ...port, pts: port.pts.map(([u, r]): [number, number] => [u, Math.min(top / 2, Math.max(10 * k, r))]) }) as typeof port; if (!q.round) delete q.round; if (!q.curve) delete q.curve; return q; }
   return port;
 }
-const NEW = ['rear', 'grooves', 'draft', 'hotInsulation', 'nozzles', 'contour', 'submerged', 'tubeL', 'tubeA', 'pins', 'mount'] as const;
+const NEW = ['rear', 'grooves', 'draft', 'hotInsulation', 'nozzles', 'contour', 'submerged', 'tubeL', 'tubeA', 'pins', 'mount', 'profile'] as const;
 /**
  * Keep a design drawable: the ports stay inside the charge, and the cone opens after the throat. Of two choices that exclude each other the first one stays: an end burner over all shapes of a port,
  * a second port over grooves, both over segments, several nozzles over a submerged one, and that over a blast tube. A charge that is put in whole needs a smooth bore, so it goes over two thicknesses of insulation. What goes with a choice goes when the choice does.
@@ -214,6 +220,7 @@ export function tidy(d: MotorDesign): MotorDesign {
   if (e.port.kind === 'end') drop('rear', 'grooves', 'draft', 'hotInsulation', 'segments', 'ends'); if (isFree(e.port)) drop('rear', 'grooves', 'draft', 'hotInsulation', 'segments'); if (e.rear) drop('grooves', 'segments'); if (e.grooves && (e.port.kind !== 'circular' || !(e.grooves.n >= 1))) drop('grooves'); if (e.grooves) drop('segments');
   if (!on(e.draft) || (e.segments ?? 1) > 1) drop('draft'); if (!on(e.hotInsulation) || !((e.segments ?? 1) > 1 || e.ends || e.rear || e.grooves)) drop('hotInsulation');
   if (!(nozzlesOf(e) > 1)) drop('nozzles'); if (e.nozzles || !on(e.submerged)) drop('submerged'); if (e.nozzles || e.submerged || !on(e.tubeL)) drop('tubeL', 'tubeA'); if (!on(e.contour)) drop('contour'); if (e.joint !== 'pins') drop('pins');
+  if (e.profile) { const p = soundProfile(e.profile); if (p) { e.profile = p; drop('contour'); } else drop('profile'); }
   if (isFree(e.port)) drop('mount'); if (e.mount) drop('hotInsulation'); if (e.hotInsulation) e.hotInsulation = Math.max(e.hotInsulation, e.insulation); const n = countOf(e.port) && countOf(e.rear?.port) ? Math.min(10, Math.max(3, countOf(e.port))) : 0, same = (p: Port): Port => (!n ? p : p.kind === 'star' ? { ...p, points: n } : p.kind === 'slots' ? { ...p, slots: n } : p), top = topOf(e);
   if (e.grooves && e.port.kind === 'circular') { const most = Math.min(Math.floor(176 * k + 1e-9), top), g = Math.min(most, Math.max(e.grooves.d, Math.ceil(e.port.d + 20 * k - 1e-9))); e.grooves = { ...e.grooves, d: g }; e.port = { ...e.port, d: Math.min(e.port.d, Math.floor(g - 20 * k + 1e-9)) }; }
   e.port = inside(same(e.port), top, k); if (e.rear) e.rear = { ...e.rear, port: inside(same(e.rear.port), top, k) };
@@ -249,6 +256,7 @@ export function setField(d: MotorDesign, key: string, v: number, sandbox = false
   }
   if (key === 'open' || key === 'fillet') return tidy({ ...d, port: { ...d.port, [key]: x } as Port }); if (key === 'rear.share') return { ...d, rear: { ...d.rear!, share: x } };
   if (key.startsWith('rear.')) return tidy({ ...d, rear: { ...d.rear!, port: pushed({ ...d.rear!.port, [key.slice(5)]: x } as Port, key.slice(5), x, d) } }); if (key.startsWith('grooves.')) return tidy({ ...d, grooves: { ...d.grooves!, [key.slice(8)]: x } }); if (key.startsWith('mount.')) return tidy({ ...d, mount: { ...d.mount!, [key.slice(6)]: x } as Mount });
+  if (key.startsWith('profile.')) return tidy({ ...d, profile: { ...d.profile!, [key.slice(8)]: x } });
   if (key.startsWith('pins.')) { const { n, size } = pinsOf(d); return tidy({ ...d, pins: { n, size, [key.slice(5)]: x } }); }
   if (!f.port) return tidy({ ...d, [key]: x });
   return tidy({ ...d, port: pushed({ ...d.port, [key]: x } as Port, key, x, d) });
@@ -345,6 +353,7 @@ export function readDesign(v: unknown): MotorDesign | null {
   if (is(cut.n) && cut.n >= 1) d = { ...d, grooves: { n: of('grooves.n', cut.n, 1), width: of('grooves.width', cut.width, 10 * (d.caseOd / 200)), d: of('grooves.d', cut.d, 0.75 * d.caseOd) } };
   const m = group('mount'), usual = (v: unknown, was: number) => (is(v) ? v : was * (d.caseOd / 200)); if (m.kind === 'loose') d = { ...d, mount: heldMount(d, { kind: 'loose', sleeve: usual(m.sleeve, MOUNTS.loose.sleeve), gap: usual(m.gap, MOUNTS.loose.gap) }) }; else if (m.kind === 'potted') d = { ...d, mount: heldMount(d, { kind: 'potted', fill: usual(m.fill, MOUNTS.potted.fill) }) };
   for (const key of ['draft', 'hotInsulation', 'contour', 'submerged', 'tubeL'] as const) if (is(o[key]) && (o[key] as number) > 0) d = { ...d, [key]: hold(d, key, o[key] as number), ...(key === 'tubeL' ? { tubeA: of('tubeA', o.tubeA, 3) } : {}) };
+  { const p = soundProfile(o.profile); if (p) d = { ...d, profile: p }; }
   d = tidy(d);
   const own = (d.burn || d.mix) && cleanName(o.mixName); if (own) d = { ...d, mixName: own }; if (typeof o.name === 'string') d = nameIt(d, o.name); if (typeof o.paint === 'string') d = paintIt(d, o.paint);
   const b = group('bolts'), pins = group('pins'); if (d.joint === 'pins') { d = tidy({ ...d, pins: { n: 8, size: of('pins.size', pins.size, 0.05 * d.caseOd) } }); d = tidy({ ...d, pins: { ...d.pins!, n: of('pins.n', pins.n, 12) } }); }

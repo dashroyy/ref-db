@@ -8,10 +8,10 @@ import { h } from './dom.ts';
 import { labelOf } from './picker.ts';
 
 /** Where a hit leads: to a part, and there to the list of a choice (on one option of it), or to a size. */
-export interface Hit { part: Part; choice?: string; v?: string; size?: string; print?: true; sheet?: true; firm?: true; draw?: true; helper?: true }
+export interface Hit { part: Part; choice?: string; v?: string; size?: string; print?: true; sheet?: true; firm?: true; draw?: 'port' | 'nozzle'; helper?: true }
 interface Entry extends Hit { name: string; at: string; words: string }
 /** Other words for the same thing. */
-const ALSO: Record<string, string> = { port: 'grain core bore hole', insul: 'liner rubber', hotInsulation: 'liner', insulation: 'liner', contour: 'bell', caseMat: 'metal steel alloy', closureMat: 'metal alloy', throatD: 'nozzle', exitD: 'nozzle', coneDeg: 'nozzle angle', insert: 'nozzle', segments: 'grain pieces', grainLength: 'grain', nozzles: 'cluster', joint: 'thread flange pins bolts', wall: 'thickness', charge: 'grain', seal: 'gasket', mount: 'retained hold held cast casting cartridge potting case bonded free sleeve filler liner' };
+const ALSO: Record<string, string> = { port: 'grain core bore hole', insul: 'liner rubber', hotInsulation: 'liner', insulation: 'liner', contour: 'bell drawn by hand draw', caseMat: 'metal steel alloy', closureMat: 'metal alloy', throatD: 'nozzle', exitD: 'nozzle', coneDeg: 'nozzle angle', insert: 'nozzle', segments: 'grain pieces', grainLength: 'grain', nozzles: 'cluster', joint: 'thread flange pins bolts', wall: 'thickness', charge: 'grain', seal: 'gasket', mount: 'retained hold held cast casting cartridge potting case bonded free sleeve filler liner' };
 const MOST = 12;
 
 /** All that can be found for this motor. `mixes`: the player's own propellants, which an order does not allow. */
@@ -19,7 +19,8 @@ export function entriesOf(d: MotorDesign, order: Order | null, mixes: OwnMix[] =
   const e = (hit: Hit, name: string, at: string, key: string): Entry => ({ ...hit, name, at, words: `${name} ${at} ${ALSO[key] ?? ''}`.toLowerCase() }), parts = (Object.entries(PART_NAMES) as [Part, string][]).filter(([p]) => p !== 'grid' || isLoose(d));
   return [...parts.map(([part, name]) => e({ part }, name, 'Part', part)), { ...e({ part: 'motor', print: true }, 'Print this motor', 'every part as a 3MF file', ''), words: 'print this motor 3d 3mf stl model download' }, { ...e({ part: 'motor', sheet: true }, 'Data sheet', 'two pages to print or to keep as a PDF', ''), words: 'data sheet datasheet pdf print drawing section specification report' }, { ...e({ part: 'motor', firm: true }, 'Company name and logo', 'on every motor, bid and report', ''), words: 'company name and logo mark brand firm lettering colour paint sticker' },
     { ...e({ part: 'motor', helper: true }, 'Design helper', 'say what the motor has to do, and get drafts', ''), words: 'design helper draft suggest proposal target requirement wizard find a motor for me start from' },
-    { ...e({ part: 'charge', draw: true }, 'Draw the port', 'a board to draw its shape on', ''), words: 'draw the port sketch drawing board shape profile core grain points by hand' },
+    { ...e({ part: 'charge', draw: 'port' }, 'Draw the port', 'a board to draw its shape on', ''), words: 'draw the port sketch drawing board shape profile core grain points by hand' },
+    { ...e({ part: 'cone', draw: 'nozzle' }, 'Draw the nozzle', 'a board to draw its wall on, with the gas in it', ''), words: 'draw the nozzle sketch drawing board shape contour profile bell cone throat points by hand flow mach' },
     ...CHOICES.filter((c) => !c.shown || c.shown(d)).map((c) => e({ part: c.part, choice: c.key }, labelOf(c), `now: ${nameOf(c, d)}`, c.key)),
     ...CHOICES.map((c) => (order ? c : withMixes(c, mixes, d))).flatMap((c) => offered(c, d, order ?? undefined).map(({ option: o, no }) => e({ part: c.part, choice: c.key, v: o.v }, o.name, c.shown && !c.shown(d) ? 'not for this port' : no ? `${labelOf(c)}, not now` : optionOf(c, d) === o ? `${labelOf(c)}, in use` : labelOf(c), c.key))),
     ...parts.flatMap(([part, name]) => sizesOf(part, d, !order).map((s) => e({ part, size: s.key }, s.label, `${name}, ${s.shut ? 'locked' : 'size'}`, s.key)))];

@@ -14,6 +14,7 @@ import { caseRi, chargeOf, grainOd, insulationZones, liningOd, nozzlesOf, type F
 import { circlesOf, cutOf, isLoose, lastWebOf } from './free.ts';
 import { barsUp, holdersOf } from './grid.ts';
 import { oneOf, setOf } from './nozzlepath.ts';
+import { pointsOf, sizesNow } from './handnozzle.ts';
 import { sizeOf } from './size.ts';
 import { overall, solidsOf, type Piece } from './outline.ts';
 import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS, isGame, type Stock } from './stock.ts';
@@ -99,8 +100,10 @@ function behind(d: MotorDesign): string { const o = oneOf(d), k = sizeOf(d), n =
 /** The inside of a nozzle from the throat to the exit, over that of the other shape. */
 function cones(d: MotorDesign, other: MotorDesign): string {
   const k = sizeOf(d), line = (e: MotorDesign) => { const p = setOf(e); return p.path.filter((q) => q[0] >= p.throatX - 20 * k).map(([x, r]): Pt => [x - p.throatX, r]); }, a = line(d), b = line(other), X = Math.max(a[a.length - 1][0], b[b.length - 1][0]), r = d.exitD / 2 + 16 * k, t = 12 * k, down = (p: Pt[]) => p.map(([x, v]): Pt => [x, -v]), wall = [...a, ...a.map(([x, v]): Pt => [x, v + t]).reverse()], side = Math.max(X + 24 * k, 2 * r);
-  return svg([-20 * k - (side - X - 24 * k) / 2, -side / 2, side, side], path('k-cone', poly(wall) + poly(down(wall))) + path('k-ghost', poly(b, false) + poly(down(b), false)));
+  return svg([-20 * k - (side - X - 24 * k) / 2, -side / 2, side, side], path('k-cone', poly(wall) + poly(down(wall))) + path('k-ghost', poly(b, false) + poly(down(b), false)) + (d.profile ? path('k-gas', pointsOf(d).map(([x, r]) => disc(0.045 * side, x * wide_(d), r * wide_(d))).join('')) : '')); // a drawn wall shows its points
 }
+/** The sketch shows one nozzle as large as all of them together. */
+const wide_ = (d: MotorDesign) => d.exitD / 2 / sizesNow(d).re;
 const bars = (...v: number[]) => svg([0, 0, 56, 56], v.map((q, i) => `<rect class="k-ins" x="0" y="${17 + i * 14}" width="56" height="7"/><rect class="${i ? 'k-bar2' : 'k-bar'}" x="0" y="${17 + i * 14}" width="${f1(Math.max(1, 56 * Math.min(1, q)))}" height="7"/>`).join('')), share = <T>(list: Record<string, T>, v: string, of: (s: T) => number) => of(list[v]) / Math.max(...Object.values(list).map(of));
 
 /** The drawing of an option. `d` is the motor with this option in it, `was` the motor now. */
@@ -108,7 +111,7 @@ export function sketch(c: Choice, v: string, d: MotorDesign, was: MotorDesign): 
   const end = 0.98 * d.grainLength;
   if (c.key === 'port') return across(d); if (c.key === 'tips') return across(d, d.port.kind === 'star' ? undefined : end); if (c.key === 'zones') return along(d, true); if (c.key === 'grooves' || c.key === 'draft') return along(d); if (c.key === 'mount') return wedge(d);
   if (c.key === 'rear') { const r = d.caseOd / 2 + 2, w = d.caseOd * 1.08; return svg([-r, -r, 2 * r + w, 2 * r], section(d, 0.02 * d.grainLength) + section(d, end, w)); }
-  if (c.key === 'nozzles') return behind(d); if (c.key === 'joint') return tailEnd(d, true); if (c.key === 'seat') return tailEnd(d); if (c.key === 'contour') { const { contour: _, ...plain } = d; return cones(d, v === 'cone' ? (was.contour ? was : { ...d, contour: 0.8 }) : { ...plain, coneDeg: 15 }); }
+  if (c.key === 'nozzles') return behind(d); if (c.key === 'joint') return tailEnd(d, true); if (c.key === 'seat') return tailEnd(d); if (c.key === 'contour') { const { contour: _, profile: _p, ...plain } = d; return cones(d, v === 'cone' ? (was.contour || was.profile ? was : { ...d, contour: 0.8 }) : { ...plain, coneDeg: 15 }); }
   if (c.key === 'caseMat') { const s = CASE_METALS[v], w = (d.wall / sizeOf(d)) * 5; return svg([0, 0, 56, 56], `<path class="k-ins" d="M0 0h56v56H0z"/><path fill="${hex(s.color)}" d="M0 ${f1(28 - w / 2)}h56v${f1(w)}H0z"/>${s.look === 'wound' ? `<path class="k-weave" d="${Array.from({ length: 12 }, (_, i) => `M${-6 + i * 6} ${f1(28 + w / 2)}l${f1(w)} ${f1(-w)}`).join('')}"/>` : ''}`); }
   if (c.key === 'propellant') { const P = lawOf(c, v), X = (p: number) => 4 + (50 * Math.log(p)) / Math.log(20), Y = (r: number) => 52 - (46 * Math.log(r / 1.5)) / Math.log(30); /* both axes in logarithms, 1 to 20 MPa and 1.5 to 45 mm/s: a burn law is a straight line there, and its slope is the exponent */ return svg([0, 0, 56, 56], `<path class="k-axis" d="M4 2V52H56"/><path class="k-rate" d="M${Array.from({ length: 20 }, (_, i) => { const p = P.range[0] + ((P.range[1] - P.range[0]) * i) / 19; return `${f1(X(p))} ${f1(Y(P.a * p ** P.n))}`; }).join('L')}"/>`); }
   if (c.key === 'closureMat') return bars(share(CLOSURES, v, (s) => s.uts), share(CLOSURES, v, (s) => s.heat.rho)); if (c.key === 'insul') return bars(share(INSULATION, v, (s) => s.erosion), share(INSULATION, v, (s) => s.heat.k));

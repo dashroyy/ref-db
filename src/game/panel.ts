@@ -38,6 +38,9 @@ import { labelOf, makePicker, type Tried } from './picker.ts';
 import { makeCross } from './cross.ts';
 import { gridsOf, moveCorner, radiiOf, snapCorner } from '../lib/game/handport.ts';
 import { makeSketcher } from './sketcher.ts';
+import { makeNozzleBoard } from './nozzleboard.ts';
+import { refusal } from '../lib/game/handnozzle.ts';
+import { NO_ANSWER } from '../lib/game/nozzleflow.ts';
 import { icon, label } from './icons.ts';
 import { h, held, morph, off } from './dom.ts';
 import { cue, feel } from './sound/cue.ts';
@@ -294,10 +297,12 @@ export function makePanel(hooks: PanelHooks) {
     const row = (f: SizeRow, sub = false) => (f.shut ? fixed(f) : slider(f, sub)), of = (...keys: string[]) => keys.flatMap((k) => (['motor', 'charge', 'throat', 'cone', 'closure'] as const).flatMap((p) => sizesOf(p, design, sandbox).filter((f) => f.key === k))).map((f) => row(f));
     /** The choices of the part, the sizes of each right under it, then the other sizes, and the rare ones folded away. */
     const grid = (p: Item) => {
-      const sizes = sizesOf(p, design, sandbox), used = new Set<SizeRow>(), out: Node[] = []; for (const c of choicesOf(p, design)) { out.push(choice(c)); for (const f of sizes) if (!f.rare && optionOf(c, design).sizes?.includes(f.key) && !used.has(f)) { used.add(f); out.push(row(f, true)); } }
+      const sizes = sizesOf(p, design, sandbox), used = new Set<SizeRow>(), out: Node[] = []; for (const c of choicesOf(p, design)) { out.push(choice(c)); for (const f of sizes) if (!f.rare && optionOf(c, design).sizes?.includes(f.key) && !used.has(f)) { used.add(f); out.push(row(f, true)); } if (c.key === 'contour') out.push(...bend()); }
       const rare = sizes.filter((f) => f.rare), other = rare.filter((f) => Math.abs(getField(design, f.key) - getField(began, f.key)) > 1e-6).length; out.push(...sizes.filter((f) => !f.rare && !used.has(f)).map((f) => row(f)));
       if (rare.length) out.push(h('details', { className: 'sec more', 'data-k': 'more', open: more, ontoggle: (e: Event) => { more = (e.currentTarget as HTMLDetailsElement).open; } }, h('summary', {}, `More sizes `, h('small', {}, `${rare.length}${other ? `, ${other} changed` : ''}`)), ...rare.map((f) => row(f)))); return out;
     };
+    /** The board on which the nozzle is drawn, whatever its shape is now. */
+    const bend = () => { const no = design.profile ? refusal(design, true) : null; return [wide(design.profile ? 'Change the drawing' : 'Draw the nozzle', () => bender.open(), 'bend'), ...(no ? [h('p', { className: 'hint warn', 'data-k': 'bent' }, `${no} Until then ${Math.round(100 * (1 - NO_ANSWER))}% of the push counts as lost to the sides (a game value).`)] : [])]; };
     const wide = (text: string, go: () => void, key = text.slice(0, 12)) => h('button', { type: 'button', className: 'wide', textContent: text, 'data-k': key, onclick: go });
     // the look changes nothing that was checked
     const restyle = (d: MotorDesign) => { if (sameDesign(d, design)) return; if (checked?.d === design) checked = { ...checked, d }; if (usual?.d === design) usual = { ...usual, d }; if (note?.d === design) note = { ...note, d }; set(d); };
@@ -333,7 +338,7 @@ export function makePanel(hooks: PanelHooks) {
       if (all) {
         out.push(...rows('motor', ['caseOd']), ...rows('charge', ['grainLength']), follow()); head('Charge', ...rows('propellant', ['propellant']), ...rows('charge', ['port', ...Object.keys(FIRST)])); head('Case', ...rows('case', ['caseMat', 'wall']), ...rows('insulation', ['insulation'])); head('Nozzle', ...rows('throat', ['throatD']), ...rows('cone', ['exitD']), ...rows('closure', ['nozzles']), wide('Size the nozzle for 8 MPa', () => set(sizeThroat(design, 8, bb ?? undefined))));
         const everywhere = (keys: Iterable<string>) => { const k = under(keys); return partsOf('motor').flatMap((p) => rows(p, k)); }; head(sandbox ? 'For this lesson' : 'For this contract', ...everywhere(needs)); head('Looked up', ...everywhere(asked));
-      } else if (part === 'bolts' && design.joint !== 'thread') out.push(...jointRows()); else if (part === 'grid' && design.mount) out.push(...mountRows()); else out.push(...rows(part));
+      } else if (part === 'bolts' && design.joint !== 'thread') out.push(...jointRows()); else if (part === 'grid' && design.mount) out.push(...mountRows()); else { out.push(...rows(part)); if (part === 'cone') out.push(...bend()); }
       const more = beyond(part, design, sandbox, new Set([...wants, ...used, ...(part === 'bolts' || part === 'grid' ? ['joint', 'mount'] : [])])), names = setWords(more, design, labelOf), own = new Set(more.set.sizes.map((f) => f.key));
       if (names.length) { const inside: Node[] = []; for (const c of more.set.choices) { inside.push(choice(c, labelOf(c))); for (const f of more.set.sizes) if (own.has(f.key) && optionOf(c, design).sizes?.includes(f.key)) { own.delete(f.key); inside.push(row(f, true)); } } inside.push(...more.set.sizes.filter((f) => own.has(f.key)).map((f) => row(f))); out.push(h('details', { className: 'sec more', 'data-k': 'also', open: also, ontoggle: (e: Event) => { also = (e.currentTarget as HTMLDetailsElement).open; } }, h('summary', {}, h('span', {}, 'Also set '), h('small', {}, names.join(', '))), ...inside)); }
       const c = more.choices.length, n = more.sizes.length, count = (k: number, a: string) => `${k} ${a}${k === 1 ? '' : 's'}`, what = [c && count(c, 'more choice'), n && count(n, 'more size')].filter(Boolean).join(' and '); if (!out.length) out.push(h('p', { className: 'hint' }, part === 'bolts' ? 'The aft closure is screwed in with a thread, so there are no bolts.' : part === 'plug' ? 'The plug is made of the same metal as the aft closure.' : 'Simple has nothing to change on this part.'));
@@ -354,10 +359,12 @@ export function makePanel(hooks: PanelHooks) {
     kids.push(h('h2', {}, 'Result'), h('dl', {}, ...facts.flatMap(([a, b]) => [h('dt', {}, ...term(a)), h('dd', {}, b)])), h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page'));
     morph(byId('part-t'), term(title, PARTS[part])); byId('cross').hidden = part !== 'charge'; if (part === 'charge' && cross.stale) cross.fresh(); const box = byId('props'), was = box.contains(document.activeElement); if (box.dataset.part !== part) { box.replaceChildren(); box.dataset.part = part; } morph(box, kids); if (was && !box.contains(document.activeElement)) (box.querySelector('select, input, .open') as HTMLElement | null)?.focus({ preventScroll: true });
   };
-  const picker = makePicker(byId('pick'), { now: () => ({ d: design, order: sandbox ? null : order, terms: hooks.batch(), mixes: mixes.all, past: had }), use: taken, draw: () => sketcher.open(), opened: () => { if (!phone()) hooks.tell?.('list'); /* there the list fills the screen, with its own keys to use or leave */ }, trial: hooks.trial, closed: (key, focus) => { if (depth.simple && !document.getElementById(`c-${key}`)) { asked.add(key); props(); } /* it was found by its name, or it is as plain as before: its row stays in sight */ cross.see(key); if (cross.stale) cross.fresh(); if (focus) (document.getElementById(`c-${key}`) ?? byId('props').querySelector<HTMLElement>('.open'))?.focus({ preventScroll: phone() ? false : true }); } });
+  const picker = makePicker(byId('pick'), { now: () => ({ d: design, order: sandbox ? null : order, terms: hooks.batch(), mixes: mixes.all, past: had }), use: taken, draw: (key) => (key === 'contour' ? bender : sketcher).open(), opened: () => { if (!phone()) hooks.tell?.('list'); /* there the list fills the screen, with its own keys to use or leave */ }, trial: hooks.trial, closed: (key, focus) => { if (depth.simple && !document.getElementById(`c-${key}`)) { asked.add(key); props(); } /* it was found by its name, or it is as plain as before: its row stays in sight */ cross.see(key); if (cross.stale) cross.fresh(); if (focus) (document.getElementById(`c-${key}`) ?? byId('props').querySelector<HTMLElement>('.open'))?.focus({ preventScroll: phone() ? false : true }); } });
 
   /** The board on which the port is drawn. What it gives back is one step, like the choice of a shape. */
   const sketcher = makeSketcher({ now: () => design, use: set, goals: (l) => { if (!lesson) return []; const s = seen(l.d, l.f, l.bb); return lesson.goals.map((g) => ({ label: g.label, now: g.now(s), ok: g.ok(s) })); } });
+  /** The board on which the nozzle is drawn. */
+  const bender = makeNozzleBoard({ now: () => design, use: set, goals: (d, f) => { if (!lesson) return []; const s = seen(d, f, f.bb); return lesson.goals.map((g) => ({ label: g.label, now: g.now(s), ok: g.ok(s) })); } });
   /** A corner that is dragged in the cross-section goes by the same rules as on the board: on a grid, and in line with its neighbours. */
   const corner = (i: number, share: number, r: number) => { drag((from) => { const [fine, step] = gridsOf(from), q = snapCorner(from, i, share, r, step, 1, 2 * fine); return moveCorner(from, i, q.share, q.r).d; }); const [lo, hi] = radiiOf(design); if (design.port.kind === 'drawn') feel(`h-pt${i}`, design.port.pts[i][1], lo, hi, gridsOf(design)[1]); };
   /** The hand feels the steps and the ends of a size that it drags by a handle. */
@@ -382,7 +389,7 @@ export function makePanel(hooks: PanelHooks) {
     show(p: Item, t: string, rows: [string, string][], pg: string) { part = p; title = t; facts = rows; page = pg; props(); },
     burned(b: BurnBack) { bb = b; cross.fresh(); }, picker, mixes,
     /** The drawing board of the port. */
-    sketcher,
+    sketcher, bender,
     /** Bring one size of the part that is shown to the hand. */
     toSize(key: string) { if (depth.simple && !document.getElementById(`f-${key}`)) { asked.add(key); props(); } const e = document.getElementById(`f-${key}`); const fold = e?.closest('details'); if (fold) fold.open = true; (e ?? byId('props').querySelector<HTMLElement>('.open'))?.focus(); (e as HTMLInputElement | null)?.select?.(); (e?.closest('.field') ?? e)?.scrollIntoView({ block: phone() ? 'center' : 'nearest' }); /* on a phone the keys lie over the foot of the page */ },
     /** To one line of the order on its card: open, with its numbers and what moves it. */

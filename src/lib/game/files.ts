@@ -12,6 +12,7 @@
 // A name may begin with "+", "-", "=" or "@". A spreadsheet would run that as a formula, so in the table it gets an apostrophe before it. Numbers stay numbers, with the digits of the page.
 import type { Apart } from './apart.ts';
 import { linkOf } from './link.ts';
+import { pointsOf } from './handnozzle.ts';
 import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { THROAT_WEAR, T_REF, exitLoss, nozzlesOf, propOf, type FiringConditions, type MotorDesign } from './motor.ts';
 import { PART_NAMES, choicesOf, nameOf, readSize, sizesOf, type Part } from './options.ts';
@@ -39,6 +40,7 @@ export function designOf(d: MotorDesign): (Fact & { part: string })[] {
     if (key === 'case') { add('Made by', ROUTES[m.route].name); add('Inspected by', LOOKS[m.look].name); add('Proof test ÷ hottest peak', m.proof ? +m.proof.toFixed(2) : 'none'); }
     if (key === 'charge') add('Inspected by', CHARGE_LOOKS[m.charge].name);
     if (key === 'charge' && d.port.kind === 'drawn') { const p = d.port; add('Line between the points', p.curve ? 'smooth' : 'straight'); p.pts.forEach(([u, r], i) => { add(`Point ${i + 1} of half an arm, radius`, r, 'mm'); add(`Point ${i + 1} of half an arm, angle from its axis`, +((180 * u) / p.arms).toFixed(3), '°'); }); }
+    if (key === 'cone' && d.profile) { add('Wall between the points', d.profile.curve ? 'smooth' : 'straight'); pointsOf(d).forEach(([x, r], i, all) => { const name = i === all.length - 1 ? 'Lip' : `Point ${i + 1} of the wall`; add(`${name}, behind the throat`, +x.toFixed(2), 'mm'); add(`${name}, radius`, +r.toFixed(2), 'mm'); }); }
     if (key === 'bolts' && b && (d.joint ?? 'flange') === 'flange') { add('Number', b.n); add('Size', `M${b.size}`); add('Class', b.cls); }
     if (key === 'throat' && nozzlesOf(d) > 1) add('Note', 'the diameters of throat and exit are those of one nozzle with the area of all');
   }

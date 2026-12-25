@@ -22,7 +22,7 @@ import { amount } from '../lib/game/span.ts';
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
 /** The motor on the bench. `order`: in a contract, the order whose lines count. `terms`: the batch that the price is for. `mixes`: the player's own propellants, for the sandbox. */
 export interface Bench { d: MotorDesign; order: Order | null; terms: Terms; mixes: OwnMix[]; past?: ReturnType<typeof makeMemory> } // past: what the player had before, for an option that they go back to
-export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string, key: string, said: string): void; /** Opens the board on which a port is drawn: nothing changes until something is drawn there. */ draw(): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void; /** The list is open. */ opened?(): void }
+export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string, key: string, said: string): void; /** Opens the board on which a port is drawn: nothing changes until something is drawn there. */ draw(key: string): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void; /** The list is open. */ opened?(): void }
 interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesign; said?: string | null; facts?: Facts; plan?: { cost: number; days: number }; lines?: Review }
 
 /** Fewer lengths of a charge that changes along the way than in the finished design: every number on the screen comes out the same, in half the time. */
@@ -89,8 +89,8 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
       ...(e !== now() && e.plan && Math.round(days) ? [h('p', { className: 'm' }, `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(Math.round(days))} ${days > 0 ? 'more' : 'fewer'} than now.`)] : []));
     if (foot.childElementCount) keys(e);
   };
-  /** This option opens the board on which the port is drawn. */
-  const board = (e: Entry) => c!.key === 'port' && e.o.v === 'drawn';
+  /** This option opens the board on which the port or the nozzle is drawn. */
+  const board = (e: Entry) => (c!.key === 'port' || c!.key === 'contour') && e.o.v === 'drawn';
   /** On a phone the sheet covers the page, so it has the trace, four numbers and the two keys. A tablet has the keys only. */
   const keys = (e: Entry) => {
     const a = now().facts, b = e.facts, use = foot.querySelector<HTMLButtonElement>('.main')!; use.textContent = e === now() ? 'In use now' : `Use ${e.o.made || !/^[A-Z][a-z]/.test(e.o.name) ? e.o.name : e.o.name[0].toLowerCase() + e.o.name.slice(1)}`; if (e.no || e === now()) use.setAttribute('aria-disabled', 'true'); else use.removeAttribute('aria-disabled');
@@ -120,7 +120,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const soon = (e: Entry) => { want = e; clearTimeout(timer); timer = window.setTimeout(() => attempt(e), REST); };
   const use = (e: Entry | null) => {
     if (!c || !e || e.no) return; facts(e); const d = e.d!, key = c.key, words = `${labelOf(c)}: ${e.o.name}`, note = c.key === 'caseMat' ? routeWords(at!.d, d, at!.past?.makeFor(at!.d)) : '', same = e === now(), drawn = board(e); tried = null; shut(); // the design that was tried is the one that is taken, to the last figure
-    if (drawn) { hooks.trial(null); hooks.closed(key, true); hooks.draw(); return; }
+    if (drawn) { hooks.trial(null); hooks.closed(key, true); hooks.draw(key); return; }
     if (same) hooks.trial(null); else hooks.use(d, words, key, note); hooks.closed(key, true);
   };
   const shut = () => { clearTimeout(timer); clearTimeout(late); run++; want = null; c = null; at = null; all = []; near = null; box.hidden = true; delete document.body.dataset.pick; list.replaceChildren(); plot.shut(); strip.replaceChildren(); foot.replaceChildren(); };

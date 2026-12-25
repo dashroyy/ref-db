@@ -5,6 +5,7 @@
 import { CHOICES as STOCK, FIELDS, LATER, choose, fieldsOf, getField, heldMount, idOf, isWide, randomDesign, rangeOf, rearPort, setField, setPort, tidy, type ChoiceKey, type Order } from './contract.ts';
 import { isFree } from '../grain.ts';
 import { movedWords, randomHand } from './handport.ts';
+import { bentWords, drawnOn, randomWall } from './handnozzle.ts';
 import { rodRoom } from './free.ts';
 import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { caseRi, fire, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
@@ -129,8 +130,9 @@ const TABLE: Choice[] = [
   stock('sealMat', 'seal', 'Material', 'Which rubber for the O-ring?', 'motor/o-rings'),
   stock('insert', 'throat', 'Insert', 'What is the throat made of?', 'motor/nozzle'),
   {
-    key: 'contour', part: 'cone', label: 'Shape', ask: 'A straight cone, or a contoured one?', page: 'motor/nozzle', look: 'contour', now: (d) => (d.contour ? 'bell' : 'cone'), set: (d, v) => (v === 'bell' ? tidy({ ...d, contour: 0.8 }) : without(d, 'contour')),
-    options: [{ v: 'cone', name: 'Straight cone', short: '', why: 'Quick to turn and easy to check.', price: 'Long, or it wastes push at the sides.' }, { v: 'bell', name: 'Contoured cone', short: 'contoured', why: 'The same push from a cone that is a fifth shorter.', price: 'Costlier to cut, and it wears a little more.', sizes: ['contour'] }],
+    key: 'contour', part: 'cone', label: 'Shape', ask: 'A straight cone, a contoured one, or one that you draw?', page: 'motor/nozzle', look: 'contour', now: (d) => (d.profile ? 'drawn' : d.contour ? 'bell' : 'cone'), set: (d, v) => (v === 'bell' ? tidy({ ...without(d, 'profile'), contour: 0.8 }) : v === 'drawn' ? drawnOn(d) : without(d, 'contour', 'profile')),
+    options: [{ v: 'cone', name: 'Straight cone', short: '', why: 'Quick to turn and easy to check.', price: 'Long, or it wastes push at the sides.' }, { v: 'bell', name: 'Contoured cone', short: 'contoured', why: 'The same push from a cone that is a fifth shorter.', price: 'Costlier to cut, and it wears a little more.', sizes: ['contour'] },
+      { v: 'drawn', name: 'Drawn by hand', short: 'drawn', why: 'Opens a drawing board, and starts from the nozzle you have now.', price: 'Dearer to turn and to check, and it takes longer.', sizes: ['profile.len', 'profile.out', 'profile.in', 'profile.deg'] }],
   },
   stock('coneMat', 'cone', 'Material', 'What is the cone made of?', 'motor/nozzle'),
 ];
@@ -179,6 +181,7 @@ export function wordsOf(a: MotorDesign, b: MotorDesign): string[] {
   const out: string[] = []; for (const c of CHOICES) { const own = c.key === 'propellant' && a.mixName !== b.mixName, p = own ? nameOf(c, a) : optionOf(c, a).name, q = own ? nameOf(c, b) : optionOf(c, b).name; if (p !== q) out.push(`${c.look === 'stock' && c.label === 'Material' ? `${PART_NAMES[c.part]}, material` : c.label}: ${p} to ${q}`); }
   const fresh = a.propellant !== b.propellant; for (const part of Object.keys(PART_NAMES) as Part[]) { if (part === 'propellant' && fresh) continue; const mine = new Set(sizesOf(part, a, true).map((r) => r.key)); for (const r of sizesOf(part, b, true)) { if (!mine.has(r.key)) continue; const x = getField(a, r.key), y = getField(b, r.key); if (x !== y) out.push(`${part === 'insulation' ? `Insulation, ${r.label[0].toLowerCase()}${r.label.slice(1)}` : r.label}: ${said(x, '')} to ${said(y, r.unit)}`); } }
   if (a.port.kind === 'drawn' && b.port.kind === 'drawn') out.push(...movedWords(a.port, b.port));
+  if (a.profile && b.profile) out.push(...bentWords(a, b));
   const p = a.bolts, q = b.bolts, m = makeOf(a), n = makeOf(b); if (p && q && (b.joint ?? 'flange') === 'flange' && (p.n !== q.n || p.size !== q.size || p.cls !== q.cls)) out.push(`Bolts: ${p.n} × M${p.size}, ${p.cls} to ${q.n} × M${q.size}, ${q.cls}`);
   if (m.route !== n.route) out.push(`Route of the case: ${ROUTES[m.route].name} to ${ROUTES[n.route].name}`); if (m.look !== n.look) out.push(`Inspection of the case: ${LOOKS[m.look].name} to ${LOOKS[n.look].name}`); if (m.proof !== n.proof) out.push(`Proof test: ${m.proof ? `${m.proof.toFixed(2)} ×` : 'none'} to ${n.proof ? `${n.proof.toFixed(2)} ×` : 'none'}`); if (m.charge !== n.charge) out.push(`Inspection of the charge: ${CHARGE_LOOKS[m.charge].name} to ${CHARGE_LOOKS[n.charge].name}`);
   return out;
@@ -190,10 +193,12 @@ export function atSize(d: MotorDesign, D: number): MotorDesign {
 }
 /** A random motor for the sandbox, with any of the choices and of any diameter that it takes: as many between 40 and 80 mm as between 400 and 800. For the tests, and for a page that asks for more than randomDesign gives. */
 export function randomMotor(r: () => number): MotorDesign {
-  let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour', 'mount']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d)), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
+  let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour', 'mount']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d) && !(key === 'contour' && o.v === 'drawn')), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
   d = atSize(d, Math.round(DIAMETERS[0] * (DIAMETERS[1] / DIAMETERS[0]) ** r()));
   for (const f of LATER) if (f.has!(d) && f.port !== 'drawn') { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); }
-  return d.port.kind === 'drawn' ? randomHand(d, r) : d.port.kind === 'rod' && d.port.rodD > rodRoom(d) ? setField(d, 'rodD', rodRoom(d), true) : d; // the gas has to get past the rod
+  d = d.port.kind === 'drawn' ? randomHand(d, r) : d.port.kind === 'rod' && d.port.rodD > rodRoom(d) ? setField(d, 'rodD', rodRoom(d), true) : d; // the gas has to get past the rod
+  // a nozzle drawn by hand comes last, for one motor in four, with numbers made from the motor itself: so all the rest of the motor, and the next one, are those that `r` gave before there was a drawing board
+  let s = 1; for (const c of idOf(d)) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const own = () => (s = (s * 16807) % 2147483647) / 2147483647; own(); return own() < 0.25 ? randomWall(d, own) : d;
 }
 /** For the button in the sandbox: a random motor that can be fired. One in nine of the others bursts at once at 20 °C, and a few make a pressure at which the burn law is a guess. It takes the first good one of ten. */
 export function goodMotor(r: () => number): MotorDesign {
