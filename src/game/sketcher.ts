@@ -1,12 +1,11 @@
 // The drawing board for the port: the cross-section of the motor with one arm picked out, whose corners are dragged, stepped or typed, and beside it what the shape does
 // when it burns. It works on a copy of the design: only "Use this port" gives it to the bench, as one step of Undo, and Cancel leaves everything as it was.
 // What a corner may do, the shapes to start from and the numbers are in lib/game/handport.ts.
-import { evaluate, tidy } from '../lib/game/contract.ts';
+import { evaluate } from '../lib/game/contract.ts';
 import { HAND } from '../lib/game/cost.ts';
-import { STARTS, addCorner, besides, degOf, dropCorner, gridsOf, guideWords, handOf, keepsPort, levelStep, liveOf, makeSteps, moveCorner, radiiOf, roughOf, setArms, setCurve, setRound, shareOf, sharpOf, snapCorner, splitOf, startFrom, whyOf, type Guide, type Hand, type Live, type Split, type Stop } from '../lib/game/handport.ts';
+import { STARTS, addCorner, besides, broughtTo, degOf, dropCorner, gridsOf, guideWords, handOf, keepsPort, levelStep, liveOf, makeSteps, moveCorner, radiiOf, roughOf, setArms, setCurve, setRound, shareOf, sharpOf, snapCorner, splitOf, startFrom, whyOf, type Guide, type Hand, type Live, type Split, type Stop } from '../lib/game/handport.ts';
 import { grainOd, isPlain, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 import { choiceOf } from '../lib/game/options.ts';
-import { scaledPort } from '../lib/game/size.ts';
 import { amount } from '../lib/game/span.ts';
 import { DRAWN_MOST, farOf, lastWeb, piecesAt, type Port } from '../lib/grain.ts';
 import { h, morph, off, svg } from './dom.ts';
@@ -266,7 +265,7 @@ export function makeSketcher(hooks: SketchHooks) {
   let base: MotorDesign = hooks.now(); const mini = (p: Hand, R: number) => { const q = lineOf(p, 0, R), s = Math.PI / p.arms, k = 19 / R, d: string[] = []; for (let n = 0; n < p.arms; n++) for (const v of [...q.map((c) => [2 * s * n + c[0], c[1]]), ...[...q].reverse().map((c) => [2 * s * (n + 1) - c[0], c[1]])]) d.push(`${(20 + k * v[1] * Math.sin(v[0])).toFixed(1)} ${(20 - k * v[1] * Math.cos(v[0])).toFixed(1)}`); return svg('svg', { viewBox: '0 0 40 40', 'aria-hidden': 'true' }, svg('circle', { cx: 20, cy: 20, r: 19, class: 'k-prop' }), svg('path', { d: `M${d.join('L')}Z`, class: 'k-gas' })); };
   /** Made when the board opens. After that only the one that is on the drawing changes. */
   let shapes: { key: string; name: string; say: string; d: MotorDesign }[] = []; const starts = () => {
-    shapes = [...(keepsPort(hooks.now()) ? [{ key: 'now', name: hooks.now().port.kind === 'drawn' ? 'Your port' : 'From your port', say: 'The port on the bench, with its corners as points.', d: base }] : []), ...STARTS.map((s) => ({ ...s, d: startFrom(base, s.key) })), ...(left ? [{ key: 'left', name: 'Last drawing', say: 'The drawing that you left with Cancel.', d: tidy({ ...base, port: scaledPort(handOf(left), base.caseOd / left.caseOd) }) }] : [])];
+    shapes = [...(keepsPort(hooks.now()) ? [{ key: 'now', name: hooks.now().port.kind === 'drawn' ? 'Your port' : 'From your port', say: 'The port on the bench, with its corners as points.', d: base }] : []), ...STARTS.map((s) => ({ ...s, d: startFrom(base, s.key) })), ...(left ? [{ key: 'left', name: 'Last drawing', say: 'The drawing that you left with Cancel.', d: broughtTo(base, left) }] : [])];
     begin.replaceChildren(...shapes.map((s) => h('button', { type: 'button', title: s.say, onclick: () => { sel = 0; arm = 0; take(s.d, `${s.name}. ${s.say}`); if (fitTo === 'arm') { fit(); refresh(); } } }, mini(handOf(s.d), Rg()), h('span', {}, s.name))));
   }, marked = () => { const on = shapes.findIndex((s) => same(s.d, cur)); [...begin.children].forEach((e, i) => e.setAttribute('aria-pressed', String(i === on))); const t = on >= 0 ? shapes[on].say : 'Take one, and change it.'; if (hint.textContent !== t) hint.textContent = t; };
 

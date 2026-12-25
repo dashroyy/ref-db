@@ -9,10 +9,10 @@ import { aboutOf, chargeWords } from '../src/lib/game/sheet.ts';
 import { whatIf } from '../src/lib/game/results.ts';
 import { entriesOf, search } from '../src/game/find.ts';
 import { penAt } from '../src/game/shape.ts';
-import { DRAWN_MOST, frontAt, frontOf, frontRadii, halfSector, lastWeb, partsAt, piecesAt, soundPort, type Port } from '../src/lib/grain.ts';
+import { DRAWN_MOST, burnBack, frontAt, frontOf, frontRadii, halfSector, lastWeb, partsAt, piecesAt, soundPort, type Port } from '../src/lib/grain.ts';
 import { FIELDS, PORTS, SANDBOX, burnBackOf, cornerRange, idOf, rangeOf, readDesign, setCorners, setField, setPort, sizeThroat, tidy } from '../src/lib/game/contract.ts';
 import { HAND, coreOf } from '../src/lib/game/cost.ts';
-import { LEAST, STARTS, addCorner, besides, degOf, drawnWords, dropCorner, gridsOf, guideWords, handOf, keepsPort, levelStep, liveOf, makeSteps, moveCorner, radiiOf, randomHand, roughOf, setArms, setCurve, setRound, shareOf, sharpOf, snapCorner, splitOf, startFrom, whyOf } from '../src/lib/game/handport.ts';
+import { LEAST, STARTS, addCorner, besides, broughtTo, degOf, drawnWords, dropCorner, gridsOf, guideWords, handOf, keepsPort, levelStep, liveOf, makeSteps, moveCorner, radiiOf, randomHand, roughOf, setArms, setCurve, setRound, shareOf, sharpOf, snapCorner, splitOf, startFrom, whyOf } from '../src/lib/game/handport.ts';
 import { chargeOf, fire, grainOd, type MotorDesign } from '../src/lib/game/motor.ts';
 import { factsOf, swap } from '../src/lib/game/swap.ts';
 import { choiceOf, randomMotor, wordsOf } from '../src/lib/game/options.ts';
@@ -176,4 +176,14 @@ test('the rest of the game has words, sizes and drawings for a drawn port', () =
 
 test('a link brings every point of a drawn port back', () => {
   const r = lcg(23); for (let i = 0; i < 80; i++) { const d = anyMotor(r), e = readDesign(JSON.parse(JSON.stringify(d)))!; assert.deepEqual(e.port, d.port); assert.deepEqual(setCorners(d, handOf(d).pts).port, d.port); } assert.ok(PORTS.drawn); assert.equal(fire(HAND0, { tempC: 20, holds: true }, burnBackOf(HAND0)).burst, null);
+});
+
+test('a round bore that is drawn burns like a round bore, up to the moment when the flame is at the case', () => {
+  for (const od of [56.4, 141, 188, 235, 310.2]) { const of = (port: Port) => burnBack({ od, length: 900, segments: 1, burningEnds: 0, port }).steps, d = 0.42 * od, top = (s: { burnArea: number }[]) => Math.max(...s.map((q) => q.burnArea)); close(top(of({ kind: 'drawn', arms: 6, pts: [[0, d / 2], [1, d / 2]], curve: true })), top(of({ kind: 'circular', d })), 5e-4, `${od} mm`); }
+});
+
+test('the last drawing comes back on a motor of another size with whole steps, and a link keeps it', () => {
+  const from = (D: number, pts: [number, number][], round: number) => { const d = setPort(setField(SANDBOX, 'caseOd', D, true, true), 'drawn'); return setRound(setCorners(d, pts, false), round); };
+  for (const [D, to] of [[333, 457], [400, 80], [200, 47], [63, 1000]]) { const k = D / 200, was = from(D, [[0, 66 * k], [0.4, 61.3 * k], [1, 27.7 * k]], 6.7 * k), d = broughtTo(setField(SANDBOX, 'caseOd', to, true, true), was), p = handOf(d), q = handOf(was);
+    for (const v of [...p.pts.map((c) => c[1]), p.round!]) assert.ok(String(v).length <= 6, `${D} to ${to}: ${v}`); assert.equal(idOf(readDesign(JSON.parse(JSON.stringify(d)))!), idOf(d), `${D} to ${to}`); p.pts.forEach((c, i) => assert.ok(Math.abs(c[1] - (q.pts[i][1] * to) / D) <= 0.051, `${D} to ${to}, point ${i + 1}`)); }
 });

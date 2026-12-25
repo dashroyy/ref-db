@@ -6,6 +6,7 @@ import { burnBackOf, cornerRange, drawnFrom, setCorners, setField, sizeThroat, t
 import { PRICE, coreOf } from './cost.ts';
 import { burnBackFor, fire, grainOd, portToThroat, propOf, segmentsOf, type Firing, type MotorDesign } from './motor.ts';
 import { mainWeb } from './record.ts';
+import { scaledPort } from './size.ts';
 
 export type Hand = Extract<Port, { kind: 'drawn' }>;
 type Pt = [share: number, radius: number];
@@ -90,6 +91,9 @@ export function startFrom(d: MotorDesign, key: string): MotorDesign {
   const s = STARTS.find((q) => q.key === key), k = d.caseOd / 200; if (!s) return d; const { arms, pts, round, curve } = s.port;
   return tidy({ ...d, port: { kind: 'drawn', arms, pts: pts.map(([u, r]): Pt => [u, r1(r * k)]), ...(round ? { round: r1(round * k) } : {}), ...(curve ? { curve } : {}) } });
 }
+
+/** The drawing of another motor, as large as this one needs it. Every size comes out on the steps of the board, so the boxes show no long tail of digits and a link gives the same motor. */
+export function broughtTo(d: MotorDesign, was: MotorDesign): MotorDesign { const p = scaledPort(handOf(was), d.caseOd / was.caseOd) as Hand, e = setCorners({ ...d, port: p }, p.pts); return p.round ? setRound(e, p.round) : e; }
 
 /** A port for a motor that is made at random: one of these shapes, a little other in its arms and corners, that burns sensibly. The throat keeps the peak pressure that the motor had. */
 export function randomHand(d: MotorDesign, r: () => number): MotorDesign {

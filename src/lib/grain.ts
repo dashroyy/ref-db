@@ -484,8 +484,8 @@ export function burnBack(g: GrainGeometry, steps = 160, n = 400): BurnBack {
     if (k < 0) ys.push(web); else if (ys[k] < web + 1e-6 * dy) ys[k] = web; else ys.splice(k, 0, web);
   }
   const out = ys.map(at), end = at(burnout * (1 - 1e-9));
-  // The round ends of wide star points come to the case all at once, and the area drops there: the step at the first contact is the one before the drop.
-  if (((port.kind === 'star' && port.open) || port.kind === 'rod') && web < burnout) { const k = out.findIndex((s) => s.y === web); out.splice(k, 1, { ...at(web * (1 - 1e-9)), y: web }, at(web * (1 + 1e-9))); }
+  // The round ends of wide star points come to the case all at once, and so does a round stretch of a drawn port. The area drops there: the step at the first contact is the one before the drop.
+  if (((port.kind === 'star' && port.open) || port.kind === 'rod' || port.kind === 'drawn') && web < burnout) { const k = out.findIndex((s) => s.y === web); out.splice(k, 1, { ...at(web * (1 - 1e-9)), y: web }, at(web * (1 + 1e-9))); }
   // A tube burns through everywhere at once, and so does a segment whose ends meet: the area is still there a hair before the end.
   if (end.burnArea > 1e-3 * out[0].burnArea) out.push(end);
   out.push({ y: burnout, perimeter: 0, portArea: frontAt(port, burnout, R).area, burnArea: 0 });
