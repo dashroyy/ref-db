@@ -37,10 +37,12 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
 - **The orbit map** at the top of the rail shows the phases as planets, with the icon of your current topic in the
   sun. Select a planet to go to that phase in the list.
 - **The topic banner** at the top of each page shows your location. When ADVANCED is off, it shows the number of the
-  key topic, for example *SIZE · KEY TOPIC 16 OF 42*, and **PREV / NEXT** go through the key topics. When ADVANCED is
-  on, it shows the phase and the step, for example *PHASE 4 OF 9 · SIZE · STEP 1 OF 8*, and **PREV / NEXT** go
+  key topic, for example *Size · Key topic 16 of 42*, and **Previous / Next** go through the key topics. When ADVANCED is
+  on, it shows the phase and the topic, for example *Size · Topic 1 of 8*, and **Previous / Next** go
   through all the pages. The same links are also at the bottom of each page.
-- **STAR MAP** shows the route as a solar system, with the same topics as the rail.
+- **The star map** shows the route as a solar system, with the same topics as the rail. Open it with the planet at the
+  top of the page.
+- **Motor game**, at the top of the page, opens the Rocket Design Simulator: design a motor, have it made and fire it.
 - **MODE** changes between the dark mission view (the default) and a light drawing-office view. **PAUSE MOTION** stops
   the background and all animations. The site remembers your selection, and it always obeys the reduced-motion setting
   of your system.
