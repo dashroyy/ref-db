@@ -37,8 +37,10 @@ export function playIn(box: HTMLElement, key: FigureKey, now: unknown, focus = t
 type Playing = { of: string; now: string; p: ReturnType<typeof playIn> }; const playing = new Map<HTMLElement, Playing>();
 export const figureBox = (key: string, now?: unknown): Node[] => (hasFigure(key) ? [h('div', { className: 'fig', 'data-k': `fig-${key}`, 'data-own': '', 'data-fig': key, 'data-now': now === undefined ? '' : JSON.stringify(now) })] : []);
 const parse = (s: string | undefined) => (s ? (JSON.parse(s) as Now) : undefined);
-/** Gives every frame in `root` that is in sight its picture, brings the numbers of the others up to date, and ends those whose frame has gone. */
+/** Can the frame be seen? The contents of a folded line have a size too (the browser only skips them), so that has to be asked for by itself. */
+export const inSight = (e: Pick<Element, 'closest' | 'getClientRects'>) => !e.closest('details:not([open])') && e.getClientRects().length > 0;
+/** Gives every frame in `root` that is in sight its picture, brings the numbers of the others up to date, and ends those whose frame has gone or lies in a line that is folded. */
 export function fillFigures(root: ParentNode) {
-  for (const [e, q] of playing) if (!e.isConnected) { q.p.shut(); playing.delete(e); }
-  for (const e of root.querySelectorAll<HTMLElement>('.fig[data-fig]')) { const of = e.dataset.fig!, now = e.dataset.now ?? '', q = playing.get(e); if (q && q.of === of) { if (q.now !== now) { q.now = now; q.p.tell(parse(now)); } continue; } if (!e.getClientRects().length) continue; q?.p.shut(); playing.set(e, { of, now, p: playIn(e, of as FigureKey, parse(now)) }); }
+  for (const [e, q] of playing) if (!e.isConnected || e.closest('details:not([open])')) { q.p.shut(); playing.delete(e); }
+  for (const e of root.querySelectorAll<HTMLElement>('.fig[data-fig]')) { const of = e.dataset.fig!, now = e.dataset.now ?? '', q = playing.get(e); if (q && q.of === of) { if (q.now !== now) { q.now = now; q.p.tell(parse(now)); } continue; } if (!inSight(e)) continue; q?.p.shut(); playing.set(e, { of, now, p: playIn(e, of as FigureKey, parse(now)) }); }
 }

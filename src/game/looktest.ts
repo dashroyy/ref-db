@@ -105,7 +105,7 @@ import { member } from './league.ts';
 import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
 import type { Place as Goal } from '../lib/game/places.ts';
-import { callFilm, callHelp, callIs } from './callhelp.ts';
+import { callFilm, callHelp, callIs, tellRule } from './callhelp.ts';
 import { callSays, tempSays } from '../lib/game/callrule.ts';
 import { fillFigures } from './figures.ts';
 import { besideGauges, heatPairs, lowerSay } from './twonumbers.ts';
@@ -776,7 +776,7 @@ function start() {
   const boxes: [id: string, name: string, unit: string][] = [['c-peak', 'Peak', 'MPa'], ['c-time', 'Action time', 's'], ['c-imp', 'Impulse', 'kN·s']], callNow = () => { const v = (id: string) => readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? ''); return { peak: v('c-peak'), time: v('c-time'), impulse: v('c-imp') }; };
   /** The prediction as the stand would read it, which is what a call is scored on. A little below the numbers of the design, because the chamber has to fill and to empty. */
   const stood = () => { const q = standOf(D, ref, bb).report; return `At 20 °C the gauges should read ${q.peak.v.toFixed(1)} MPa, ${q.action.v.toFixed(2)} s and ${amount(q.impulse.v)} kN·s. ${lowerSay(ref.peak, q.peak.v)}`; };
-  const callNote = () => { const e = document.getElementById('call-note'); if (!e) return; const empty = boxes.filter(([id]) => !readCall($<HTMLInputElement>(id).value)).length; e.className = empty ? 'caution' : ''; e.textContent = `${empty ? `${empty === 3 ? 'The boxes are' : empty === 2 ? 'Two boxes are' : 'One box is'} empty, and score${empty > 1 ? '' : 's'} nothing. ` : ''}${stood()}Only the first firing of this order counts.`; warnCall(); };
+  const callNote = () => { const e = document.getElementById('call-note'); if (!e) return; tellRule($('call'), D, bb, tempOf(panel.order, 0)); const empty = boxes.filter(([id]) => !readCall($<HTMLInputElement>(id).value)).length; e.className = empty ? 'caution' : ''; e.textContent = `${empty ? `${empty === 3 ? 'The boxes are' : empty === 2 ? 'Two boxes are' : 'One box is'} empty, and score${empty > 1 ? '' : 's'} nothing. ` : ''}${stood()}Only the first firing of this order counts.`; warnCall(); };
   /** Over the Fire button, until the call is locked: which lines the design misses, each with its way there. */
   const warnCall = () => { const box = $('call-warn'), r = panel.checked ? panel.review() : null, miss = r && panel.missed(), w = warnOf(miss, r?.checks.length ?? 0, warned === D), key = JSON.stringify([w, miss?.map((c) => [c.key, c.value])]); box.hidden = !w; label($('b-fire'), counting() ? 'Fire now' : (w?.fire ?? 'Fire the first motor')); $('b-fire').classList.toggle('wary', !!miss?.length); if (box.dataset.state === key) return; box.dataset.state = key; box.replaceChildren(...(w ? [h('h3', {}, w.title), ...(miss ? [missedList(miss)] : []), h('p', {}, w.text), ...(miss ? [] : [h('button', { type: 'button', textContent: 'Check it now', onclick: () => { cue(panel.review().pass ? 'pass' : 'fail'); tellCall(); $(panel.misses ? 'call-warn' : 'b-fire').focus({ preventScroll: true }); } })])] : [])); };
   /** The lines that a check found missing. Each name leads to its line on the card of the order. */

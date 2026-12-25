@@ -21,5 +21,5 @@ export const ruleSays = (r: CallRule): [string, string] => [
 ];
 /** Which way it goes, for the words beside the boxes. */
 export const tempSays = (tempC: number): string => { const n = Math.abs(tempC - T_REF), warm = tempC > T_REF; return `${n} degrees ${warm ? 'warmer' : 'colder'} the charge burns ${warm ? 'faster' : 'more slowly'}: the peak is ${warm ? 'higher' : 'lower'}, the burn is ${warm ? 'shorter' : 'longer'}, and the impulse stays about the same.`; };
-/** The words in the box of the call, for its own temperature. */
-export const callSays = (tempC: number): string => `Say what the gauges will read. The predictions are for ${T_REF} °C. ${tempSays(tempC)} A number that is exact has 100 points, one that is ${Math.round(100 * CALL_SPAN)}% off has none.`;
+/** The words in the box of the call, for its own temperature. `rule`: that of this motor. */
+export const callSays = (tempC: number, rule?: CallRule): string => `Say what the gauges will read. The predictions are for ${T_REF}\u00a0°C. ${tempSays(tempC)}${rule ? ` A rule of thumb for this motor, for each ${ruleSays(rule)[0]}` : ''} An exact number has 100 points, one that is ${Math.round(100 * CALL_SPAN)}% off has none.`;

@@ -31,5 +31,5 @@ test('the rule is in whole per cent and says so', () => {
   assert.deepEqual(ruleSays({ warm: true, degrees: 24, times: 2.4, peak: 2, time: -2, impulse: 0 }), ['10 degrees warmer: peak about 2% higher, action time about 2% shorter, impulse about the same.', 'This firing is 24 degrees warmer than the predictions, so count that 2.4 times.']);
   assert.deepEqual(ruleSays({ warm: false, degrees: 40, times: 4, peak: -4, time: 4, impulse: -1 }), ['10 degrees colder: peak about 4% lower, action time about 4% longer, impulse about 1% lower.', 'This firing is 40 degrees colder than the predictions, so count that 4 times.']);
   for (const [o, d] of CASES) { const r = callRule(d, tempOf(o, 0)); for (const v of [r.peak, r.time, r.impulse]) assert.ok(Number.isInteger(v) && !Object.is(v, -0)); }
-  assert.ok(callSays(44).length < 330 && !/!/.test(callSays(44)));
+  const r = callRule(OPENING, 44), say = callSays(44, r); assert.ok(say.length < 420 && !/!/.test(say)); assert.ok(say.includes(ruleSays(r)[0]), say);
 });
