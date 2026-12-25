@@ -11,6 +11,8 @@
 import { frontRadii } from '../grain.ts';
 import { radiiAt } from '../grain3d.ts';
 import { caseRi, chargeOf, grainOd, nozzlesOf, type MotorDesign } from './motor.ts';
+import { bodiesOf, circlesOf, isLoose, lastWebOf } from './free.ts';
+import { barsUp, holdersOf } from './grid.ts';
 import { oneOf } from './nozzlepath.ts';
 import { boltsOf, caseWall, oringOf, overall, pinsAt, solidsOf, type PartKey, type Pt } from './outline.ts';
 import { sizeOf } from './size.ts';
@@ -43,7 +45,8 @@ function dotted(rings: Pt[][], gap: number): string { let s = ''; for (const [[x
 
 type Look = { lines?: number[]; gap?: number; grey?: string; dots?: number };
 /** How each stuff is hatched. Two that touch never have the same lines. */
-const LOOKS: Record<string, Look> = { case: { lines: [45], gap: 1 }, closure: { lines: [-45], gap: 1.3 }, insulation: { grey: '#8a8a8a' }, wrap: { lines: [0], gap: 0.75 }, insert: { lines: [45, -45], gap: 0.95 }, backing: { lines: [-45], gap: 0.6 }, cone: { lines: [75], gap: 0.8 }, 'k-prop': { dots: 2.4 }, 'k-prop2': { dots: 1.7 }, bolt: {}, seal: { grey: '#000' } };
+const LOOKS: Record<string, Look> = { case: { lines: [45], gap: 1 }, closure: { lines: [-45], gap: 1.3 }, insulation: { grey: '#8a8a8a' }, wrap: { lines: [0], gap: 0.75 }, insert: { lines: [45, -45], gap: 0.95 }, backing: { lines: [-45], gap: 0.6 }, cone: { lines: [75], gap: 0.8 }, 'k-prop': { dots: 2.4 }, 'k-prop2': { dots: 1.7 }, bolt: {}, seal: { grey: '#000' },
+  grid: { grey: '#000' } }; // thin sections are black, as on a drawing by hand
 
 /** The largest scale at which the motor fits into the paper, and how much of its charge has to be left out for that, mm. A motor is broken only if it would be a thin strip without the break. */
 export function scaleFor(len: number, dia: number, charge: number, W: number, H: number, od = dia): { scale: number; gone: number } {
@@ -83,12 +86,16 @@ export function drawingOf(d: MotorDesign, W = 180, H = 80): Drawing {
   const up = runs(d, c, 1), down = runs(d, c, -1); for (const q of [...up, ...down]) body([q.line.map(([x, r]): Pt => [x - L / 2, r])], LOOKS[q.cls]);
   // edges that are seen behind the cut: the ends of each piece of the charge, and the steps of its port
   const edge = (x: number, a: number, b: number) => { if (a - b > 1e-6 && !(x > A && x < B)) out.push(stroke(move([at([x, a]), at([x, b])]), line)); }, inner = (q: { line: Pt[] }) => q.line.slice(0, q.line.length / 2);
-  up.forEach((q, i) => { const a = inner(q), b = inner(down[i]); a.forEach(([x, r], j) => { const other = a[j % 2 ? j + 1 : j - 1], low = -b[j][1]; if (!other) edge(x - L / 2, r, -low); else if (other[1] - r > 0.4) edge(x - L / 2, r, -low); }); });
+  const free = bodiesOf(d), ringR = Math.max(0, ...free.map((q) => q.y)), holders = holdersOf(d); // of propellant that stands free, all of its ends are seen, and the tube round a rod
+  if (free.length) { const p = d.port, far = p.kind === 'rod' ? p.boreD / 2 : ringR + free[0].r; for (const x of [-L / 2, L / 2]) if (p.kind === 'sticks' && p.sticks === 2) for (const m of [ringR, -ringR]) edge(x, m + free[0].r, m - free[0].r); else edge(x, far, -far); }
+  else up.forEach((q, i) => { const a = inner(q), b = inner(down[i]); a.forEach(([x, r], j) => { const other = a[j % 2 ? j + 1 : j - 1], low = -b[j][1]; if (!other) edge(x - L / 2, r, -low); else if (other[1] - r > 0.4) edge(x - L / 2, r, -low); }); });
   for (const s of solids) {
     const m = (s.at ?? 0) * k, mids = s.n && s.n > 1 ? [m, -m] : [0], look = LOOKS[s.stuff], halves = mids.flatMap((v) => [1, -1].map((g) => s.outline.map(([x, r]): Pt => [x * k, v + g * r * k]))), h = s.holes, rings = h ? halves.flatMap((r) => { const g = Math.sign(r.reduce((p, q) => p + q[1], 0)), lo = (h.at - h.r) * k, hi = (h.at + h.r) * k; return [keep(r, 1, g * lo, -g as 1 | -1), keep(r, 1, g * hi, g as 1 | -1)].filter((q) => q.length > 2); }) : halves;
     const same = s.part === 'closure' ? solids.filter((q) => q !== s && q.part === 'closure').flatMap((q) => { const v = (q.at ?? 0) * k; return (q.n && q.n > 1 ? [v, -v] : [0]).flatMap((w) => [1, -1].map((g) => q.outline.map(([x, r]): Pt => [x * k, w + g * r * k]))); }) : [];
     for (const r of rings) body([r], look, same); const own = rings.filter((r) => r.some((p) => p[1] > 0)), was = targets.get(s.part), p = s.part === 'case' || s.part === 'insulation' || (s.part === 'throat' && s.stuff !== 'insert') ? null : own.map((r) => middle(r, 0.8 * S, s.part === 'plug' ? 30 * k : 0.88 * R)).sort((a, b) => b[1] - a[1])[0]; if (p && (!was || p[1] > was.good)) targets.set(s.part, { p: p[0], good: p[1] });
   }
+  // the bars of the grid lie in the plane of the cut, so they are not hatched
+  for (const h of holders) for (const [x0, x1, r0, r1] of barsUp(h)) { for (const g of [1, -1]) body([[[x0 * k, g * r0 * k], [x1 * k, g * r0 * k], [x1 * k, g * r1 * k], [x0 * k, g * r1 * k]]], {}); if (h.end === 'aft') point('grid', ((x0 + x1) / 2) * k, ((r0 + r1) / 2) * k); }
   const ring = oringOf(d); for (const g of [1, -1]) out.push(`<circle cx="${f2(X(ring.x * k))}" cy="${f2(Y(g * ring.r * k))}" r="${f2(Math.max(0.3, (ring.section * k) / S))}" fill="#000"/>`); point('seal', ring.x * k, ring.r * k);
   const screw = (x: number, y: number, dia: number, long: number, dir: number) => { const w = dia / 2; body([[[x, y - w], [x, y + w], [x - dir * long, y + w], [x - dir * long, y - w]]], {}); body([[[x, y - 1.56 * w], [x, y + 1.56 * w], [x + dir * dia, y + 1.56 * w], [x + dir * dia, y - 1.56 * w]]], {}); };
   for (const b of boltsOf(d)) { for (const g of [1, -1]) screw(b.x * k, g * b.pcd * k, b.dia * k, b.length * k, b.dir); if (b.part === 'bolts') point('bolts', (b.x + 0.5 * b.dir * b.dia) * k, b.pcd * k); }
@@ -108,7 +115,8 @@ export function drawingOf(d: MotorDesign, W = 180, H = 80): Drawing {
   right(rt, yn, throatX, throatX, `${many}Ø ${dim(2 * rt)}`, 0); right(re, yn, exitX, exitX, `${many}Ø ${dim(2 * re)}`, 1); if (wide) right(all.dia / 2, 0, exitX, all.dia / 2 > d.caseOd / 2 + 0.4 && wall.fw > 0 ? wall.fx * k : exitX, `Ø ${dim(all.dia)}`, 2);
   // ---- the item numbers, in a row above, in the order of their places so that no two leaders cross ----
   const room = gone ? a0 : front, short = room / S < 32, along_ = (u: number) => find(u * room, 0, room), on = (part: PartKey, u: number, r: number) => { const x = along_(u); point(part, x - L / 2, r); }, bore = (x: number) => Math.max(0, inner(up.find((q) => { const a = inner(q); return x >= a[0][0] && x <= a[a.length - 1][0]; }) ?? up[0]).find(([v]) => v >= x)?.[1] ?? 0), body_ = grainOd(d) / 2, xc = along_(short ? 0.42 : 0.6);
-  on('case', short ? 0.08 : 0.16, (R + caseRi(d)) / 2); on('insulation', short ? 0.24 : 0.38, (caseRi(d) + body_) / 2); point('charge', xc - L / 2, bore(xc) + 0.55 * (body_ - bore(xc)));
+  if (free.length) { const q = up[up.length - 1].line; point('charge', xc - L / 2, (q[0][1] + q[2][1]) / 2); } // the outermost wall
+  on('case', short ? 0.08 : 0.16, (R + caseRi(d)) / 2); on('insulation', short ? 0.24 : 0.38, (caseRi(d) + body_) / 2); if (!free.length) point('charge', xc - L / 2, bore(xc) + 0.55 * (body_ - bore(xc)));
   const list = [...targets].map(([part, q]) => ({ part, p: at(q.p) })).sort((p, q) => p.p[0] - q.p[0]), gap = 6.2, slot = list.map((q) => q.p[0]), row = y0 - half - 8.6; for (let i = 0; i < 200; i++) { for (let j = 1; j < slot.length; j++) { const by = gap - slot[j] + slot[j - 1]; if (by > 0) { slot[j - 1] -= by / 2; slot[j] += by / 2; } } slot[0] = Math.max(slot[0], 3.2); slot[slot.length - 1] = Math.min(slot[slot.length - 1], W - 3.2); }
   const meet = (i: number, j: number) => { const [a, b, u, v] = [[slot[i], row], list[i].p, [slot[j], row], list[j].p], side_ = (p: number[], q: number[], r: number[]) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return side_(a, b, u) !== side_(a, b, v) && side_(u, v, a) !== side_(u, v, b); }, cost = () => list.reduce((s, q, i) => s + Math.abs(q.p[0] - slot[i]) + list.reduce((m, _, j) => m + (j < i && meet(i, j) ? 100 : 0), 0), 0);
   for (let pass = 0, now = cost(); pass < 4; pass++) for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { [list[i], list[j]] = [list[j], list[i]]; const next = cost(); if (next < now - 1e-6) now = next; else [list[i], list[j]] = [list[j], list[i]]; }
@@ -127,8 +135,15 @@ function middle(r: Pt[], enough: number, top: number): [Pt, number] {
   for (let i = 1; i < 32; i++) for (let j = 1; j < 24; j++) { const x = x0 + ((x1 - x0) * i) / 32, y = y0 + ((y1 - y0) * j) / 24, m = y > top ? -1 : far(x, y), v = m < 0 ? -1 : Math.min(m, enough) / enough + (0.3 * y) / top; if (v > best[1]) best = [[x, y], v]; } return best;
 }
 
+/** The same for propellant that stands free: circles, and the flame on both sides of each wall. */
+function acrossFree(d: MotorDesign, scale: number): { svg: string; size: number; web: number } {
+  const size = d.caseOd / scale + 6.2, m = size / 2, at = (r: number, y = 0, z = 0): Pt[] => Array.from({ length: 240 }, (_, i): Pt => { const t = (i * Math.PI) / 120; return [m + (z + r * Math.sin(t)) / scale, m - (y + r * Math.cos(t)) / scale]; }), R = grainOd(d) / 2, Ro = d.caseOd / 2, Ri = caseRi(d), web = lastWebOf(d), of = (y: number) => circlesOf(d, y).filter((q, i) => i || q[2] < R - 1e-6).map(([u, v, r]) => at(r, u, v)), solid = [...(d.port.kind === 'rod' ? [at(R)] : []), ...of(0)], e = Ro / scale + 2.5;
+  const out = [fill(move(at(Ro), true) + move(at(Ri), true), '#fff'), stroke(hatch([at(Ro), at(Ri)], 45, 1).map((q) => move(q)).join(''), thin), fill(move(at(Ri), true) + move(at(R), true), '#8a8a8a'), dotted(solid, web / scale < 3 ? 1.2 : 2.4), ...[1 / 3, 2 / 3].map((g) => stroke(of(web * g).map((r) => move(r, true)).join(''), '.13', ' stroke-dasharray="1.1 .7"')), ...[at(Ro), at(Ri), at(R), ...of(0)].map((r) => stroke(move(r, true), line)), stroke(move([[m - e, m], [m + e, m]]) + move([[m, m - e], [m, m + e]]), dims, ' stroke-dasharray="5 .9 .7 .9"')];
+  return { svg: out.join(''), size, web };
+}
 /** The charge and the case cut across, 1:scale, with the burning surface after a third and two thirds of the web. */
 export function acrossOf(d: MotorDesign, x: number, scale: number): { svg: string; size: number; web: number } {
+  if (isLoose(d)) return acrossFree(d, scale);
   const c = chargeOf(d), p = c.pieces.find((q) => x <= q.to) ?? c.pieces[c.pieces.length - 1], l = p.lengths.find((q) => x <= q.to) ?? p.lengths[p.lengths.length - 1], R = (l.od ?? c.od) / 2, N = 720, angles = Array.from({ length: N }, (_, i) => (2 * Math.PI * i) / N), size = d.caseOd / scale + 6.2, m = size / 2, at = (r: number[] | number): Pt[] => angles.map((t, i): Pt => { const v = (typeof r === 'number' ? r : Math.min(R, r[i])) / scale; return [m + v * Math.sin(t), m - v * Math.cos(t)]; });
   const front = (y: number) => radiiAt(c, p, x, y, angles, frontRadii), port = front(0), most = Math.max(...port), web = R - most, solid = most <= 0, Ro = d.caseOd / 2, Ri = caseRi(d), out: string[] = [];
   out.push(fill(move(at(Ro), true) + move(at(Ri), true), '#fff'), stroke(hatch([at(Ro), at(Ri)], 45, 1).map((q) => move(q)).join(''), thin), fill(move(at(Ri), true) + move(at(R), true), '#8a8a8a'), dotted(solid ? [at(R)] : [at(R), at(port)], l.port && d.rear && x > d.grainLength * (1 - d.rear.share) ? 1.7 : 2.4));

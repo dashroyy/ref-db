@@ -16,6 +16,12 @@ export function bodiesOf(d: MotorDesign): Body[] {
 export function leftOf(q: Body, y: number): [inside: number, outside: number] | null { const o = q.r - y, b = q.solid ? 0 : q.b + y; return o - b > 1e-6 * q.r ? [b, o] : null; }
 /** From where to where the free bodies reach, mm from the middle of the charge. A burning end makes them shorter, and the gas pushes what is left back onto the grid. null when nothing is left of the length. */
 export function reachOf(d: MotorDesign, y: number): [from: number, to: number] | null { const L = d.grainLength / 2, a = -L + segmentsOf(d).ends * y; return L - a > 1e-6 * L ? [a, L] : null; }
+/** The burning surfaces across the charge after a web y, as circles: y, z and radius, mm. The first one bounds the gas outside; with the even-odd rule all of them together fill the gas. */
+export function circlesOf(d: MotorDesign, y = 0): [y: number, z: number, r: number][] {
+  const R = grainOd(d) / 2, p = d.port, out: [number, number, number][] = [[0, 0, p.kind === 'rod' ? Math.min(R, p.boreD / 2 + y) : R]]; for (const q of bodiesOf(d)) { const l = leftOf(q, y); if (l) { out.push([q.y, q.z, l[1]]); if (l[0]) out.push([q.y, q.z, l[0]]); } } return out;
+}
+/** The web that burns before the last of the charge is gone, mm: the sticks burn from two sides, and in a rod motor it is the thicker one of the tube and the rod. */
+export const lastWebOf = (d: MotorDesign) => { const p = d.port; return p.kind === 'rod' ? Math.max(grainOd(d) / 2 - p.boreD / 2, p.rodD / 2) : p.kind === 'sticks' ? (p.stickD - p.stickBore) / 4 : 0; };
 /** A circle about a point, on the half plane from the axis at the angle `th`: from which radius to which it is cut, and the hole in it. A ring that the plane only passes gives nothing. */
 export function chord(q: { y: number; z: number }, inside: number, outside: number, th: number): [number, number][] {
   const c = Math.cos(th), s = Math.sin(th), at = q.y * c + q.z * s, off = Math.abs(q.z * c - q.y * s); if (off >= outside * (1 - 1e-9)) return []; const h = Math.sqrt(outside * outside - off * off), g = off < inside ? Math.sqrt(inside * inside - off * off) : 0;

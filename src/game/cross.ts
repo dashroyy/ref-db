@@ -1,7 +1,8 @@
 // The cut across the charge beside its sizes. Colour is the time at which the flame arrives, and the white points change the port. A charge that is not
 // the same all along has a station to choose: the cut is made there, with the web and the pace of the flame of that place.
 import { radiiAt, sectorOf, webAt, type Charge, type Piece } from '../lib/grain3d.ts';
-import { frontRadii, type BurnBack, type Port } from '../lib/grain.ts';
+import { frontRadii, webTo, type BurnBack, type Port } from '../lib/grain.ts';
+import { bodiesOf, circlesOf, isLoose, lastWebOf } from '../lib/game/free.ts';
 import { isPlain, chargeOf, grainOd, type MotorDesign } from '../lib/game/motor.ts';
 import { getField } from '../lib/game/contract.ts';
 import { motorSvg, motorSection } from '../lib/game/sketch.ts';
@@ -16,7 +17,7 @@ export interface CrossHooks {
   drag(key: string, to: (from: MotorDesign) => number): void; drop(): void; grab(): void;
 }
 const byId = (id: string) => document.getElementById(id)!;
-interface Grip { key: string; r: number; a: number }
+interface Grip { key: string; r: number; a: number; y?: number } // y: how far above the axis of the motor the stick stands that it belongs to
 
 export function makeCross(hooks: CrossHooks) {
   const canvas = byId('section') as HTMLCanvasElement, ctx = canvas.getContext('2d')!, layer = document.createElement('canvas'), lc = layer.getContext('2d')!, box = byId('cross'), slider = byId('station') as HTMLInputElement, view = byId('side');
@@ -38,8 +39,8 @@ export function makeCross(hooks: CrossHooks) {
 
   // up in the picture is +y of the motor, which is +x of the port; +z is to the right
   const fill = () => {
-    const d = hooks.now(), bb = hooks.burned(); if (!bb) return; const at = place(d), k = scale(), R = (at.p.lengths.find((l) => at.x <= l.to)?.od ?? at.c.od) / 2, half = sectorOf(at.p), A = 72, N = 90;
-    // the web is worked out on a grid of angles and radii, over half a sector, and the points of the picture read it from there
+    const d = hooks.now(), bb = hooks.burned(); if (!bb) return; if (isLoose(d)) { apart(d); return; } const at = place(d), k = scale(), R = (at.p.lengths.find((l) => at.x <= l.to)?.od ?? at.c.od) / 2, half = sectorOf(at.p), A = 72, N = 90;
+    round = []; // the web is worked out on a grid of angles and radii, over half a sector, and the points of the picture read it from there
     const web = new Float32Array((A + 1) * (N + 1)); let most = 0; for (let i = 0; i <= A; i++) { const a = (half * i) / A, c = Math.cos(a), s = Math.sin(a); for (let j = 0; j <= N; j++) { const r = (R * j) / N, v = webAt(at.c, at.p, at.x, r * c, r * s); web[i * (N + 1) + j] = v; if (v > most && Number.isFinite(v)) most = v; } }
     const M = 400, times = Float32Array.from({ length: M + 2 }, (_, i) => hooks.timeOf((most * i) / M, at.cell)), timeOf = (v: number) => { const u = Math.min(M, (v / (most || 1)) * M), i = Math.floor(u); return times[i] + (u - i) * (times[i + 1] - times[i]); };
     for (let q = 0; q < when.length; q++) {
@@ -49,12 +50,19 @@ export function makeCross(hooks: CrossHooks) {
     // the port as it was cast has a sharp edge, so it is drawn as an outline
     const n = at.port ? Math.round((2 * Math.PI) / half) * 48 : 0, all = Array.from({ length: n }, (_, i) => (2 * Math.PI * i) / n); port = n ? radii(at, all).map((r, i) => [Math.min(R, r), all[i]] as const) : []; if (Math.max(0, ...port.map((q) => q[0])) <= 0) port = [];
   };
-  let port: (readonly [r: number, a: number])[] = [];
+  let port: (readonly [r: number, a: number])[] = [], round: [y: number, z: number, r: number][] = [];
+  /** Propellant that stands free: a table of times against the web, and the web of each point from the nearest surface. */
+  const apart = (d: MotorDesign) => {
+    const at = place(d), k = scale(), R = grainOd(d) / 2, web = webTo(d.port, R), most = lastWebOf(d), M = 400, times = Array.from({ length: M + 2 }, (_, i) => hooks.timeOf((most * i) / M, at.cell)); port = []; round = circlesOf(d);
+    for (let j = 0, q = 0; j < S; j++) for (let i = 0; i < S; i++, q++) { if (far[q] >= R * k) { when[q] = -1; continue; } const u = Math.min(M, (web((S / 2 - j - 0.5) / k, (i + 0.5 - S / 2) / k) / most) * M), n = Math.floor(u); when[q] = Math.max(1e-3, times[n] + (u - n) * (times[n + 1] - times[n])); }
+  };
   const grips = (): Grip[] => {
-    const d = hooks.now(), at = place(d), p = at.port, pre = at.rear ? 'rear.' : ''; if (!p) return []; const gap = p.kind === 'star' ? Math.PI / p.points : p.kind === 'slots' ? Math.PI / p.slots : 0, on = (key: string, a: number) => ({ key, r: radii(at, [a])[0], a });
+    const d = hooks.now(), at = place(d), p = at.port, pre = at.rear ? 'rear.' : ''; if (!p) return []; if (p.kind === 'rod') return [{ key: 'boreD', r: p.boreD / 2, a: 0 }, { key: 'rodD', r: p.rodD / 2, a: Math.PI / 2 }];
+    if (p.kind === 'sticks') { const y = Math.max(...bodiesOf(d).map((q) => q.y)); return [{ key: 'stickD', r: p.stickD / 2, a: Math.PI / 2, y }, { key: 'stickBore', r: p.stickBore / 2, a: -Math.PI / 2, y }]; } // on the uppermost stick, to its sides: there they stay while the ring of sticks finds its new place
+    const gap = p.kind === 'star' ? Math.PI / p.points : p.kind === 'slots' ? Math.PI / p.slots : 0, on = (key: string, a: number) => ({ key, r: radii(at, [a])[0], a });
     return at.groove ? [on('grooves.d', 0)] : p.kind === 'star' ? [on(`${pre}tipD`, 0), on(`${pre}valleyD`, gap)] : p.kind === 'slots' ? [on(`${pre}slotD`, 0), on(`${pre}coreD`, gap)] : p.kind === 'circular' ? [on(`${pre}d`, 0)] : [];
   };
-  const xy = (r: number, a: number) => [S / 2 + r * Math.sin(a) * scale(), S / 2 - r * Math.cos(a) * scale()];
+  const xy = (r: number, a: number, y = 0) => [S / 2 + r * Math.sin(a) * scale(), S / 2 - (y + r * Math.cos(a)) * scale()];
   const draw = () => {
     if (stale) return; const d = hooks.now(), end = hooks.end(), D = img.data, band = bandOf(end), bands = Math.max(1, end / band); byId('band').textContent = secs(band); byId('grab').hidden = d.port.kind === 'end';
     for (let i = 0; i < when.length; i++) {
@@ -68,14 +76,17 @@ export function makeCross(hooks: CrossHooks) {
     }
     lc.putImageData(img, 0, 0); ctx.clearRect(0, 0, S, S); ctx.drawImage(layer, 0, 0);
     if (port.length) { ctx.beginPath(); for (const [r, a] of port) { const [x, y] = xy(r, a); ctx.lineTo(x, y); } ctx.closePath(); ctx.fillStyle = time > 0 ? '#1f1a18' : '#121212'; ctx.fill(); }
+    if (round.length) { ctx.beginPath(); for (const [y, z, r] of round) { const [u, v] = xy(z, Math.PI / 2, y), q = r * scale(); ctx.moveTo(u + q, v); ctx.arc(u, v, q, 0, 7); } ctx.fillStyle = time > 0 ? '#1f1a18' : '#121212'; ctx.fill('evenodd'); }
     const k = scale(), ring = (r: number, w: number, c: string) => { ctx.beginPath(); ctx.arc(S / 2, S / 2, r * k, 0, 7); ctx.lineWidth = Math.max(px, w * k); ctx.strokeStyle = c; ctx.stroke(); }, at = place(d), R = (at.p.lengths.find((l) => at.x <= l.to)?.od ?? grainOd(d)) / 2, Ri = d.caseOd / 2 - d.wall;
     ring((R + Ri) / 2, Ri - R, '#4a4d50'); ring(d.caseOd / 2 - d.wall / 2, d.wall, '#c9cbcc');
     // the time beside every fifth line, along the longest way that the flame has. Of ways as long, the one nearest to straight down, where the numbers stand clear of each other
     const read = (r: number, a: number) => { const [x, y] = xy(r, a); return when[Math.min(S - 1, Math.round(y)) * S + Math.min(S - 1, Math.round(x))]; }, ways = Array.from({ length: 72 }, (_, q) => { const a = (q * Math.PI) / 36; return { a, v: read(R - 2, a) }; }), best = 0.97 * Math.max(...ways.map((w) => w.v)), way = ways.filter((w) => w.v >= best).reduce((p, w) => (Math.cos(w.a) < Math.cos(p.a) - 1e-6 ? w : p), ways[36]).a; let was = [-99, -99];
+    const beside = (from: number, to: number, a: number, down = 0) => { const s = Math.sign(to - from); for (let i = 0, last = 0; i * 0.5 / k < Math.abs(to - from); i++) { const r = from + (s * i * 0.5) / k, [x, y] = xy(r, a, -down), v = when[Math.min(S - 1, Math.round(y)) * S + Math.min(S - 1, Math.round(x))], n = Math.floor(v / (5 * band)); if (v > 0 && n > last && n * 5 * band > time && (Math.abs(x - was[0]) > 32 * px || Math.abs(y - was[1]) > 13 * px)) { was = [x, y]; say(secs(n * 5 * band), x, y); } last = Math.max(last, n); } };
     ctx.font = `600 ${12 * px}px 'Barlow Semi Condensed', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3 * px; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.fillStyle = '#fff'; const say = (s: string, x: number, y: number) => { ctx.strokeText(s, x, y); ctx.fillText(s, x, y); };
-    if (!port.length) say(`Burns at ${secs(+read(R / 2, 0).toFixed(1))}`, S / 2, S / 2); // the flame of an end burner comes to the whole cut at once
-    else for (let r = 1, last = 0; r < R - 5 / k; r += 0.5 / k) { const [x, y] = xy(r, way), v = read(r, way), n = Math.floor(v / (5 * band)); if (v > 0 && n > last && n * 5 * band > time && (Math.abs(x - was[0]) > 32 * px || Math.abs(y - was[1]) > 13 * px)) { was = [x, y]; say(secs(n * 5 * band), x, y); } last = Math.max(last, n); }
-    for (const q of grips()) { const [x, y] = xy(q.r, q.a), a = 5 * px; ctx.beginPath(); ctx.rect(x - a, y - a, 2 * a, 2 * a); ctx.fillStyle = grip?.key === q.key ? '#83bcec' : '#fff'; ctx.lineWidth = 3 * px; ctx.strokeStyle = '#0d0e0f'; ctx.stroke(); ctx.fill(); }
+    if (round.length) { const y0 = Math.min(...round.slice(1).map((q) => q[0])), b = d.port.kind === 'sticks' ? d.port : null, m = b ? (b.stickD + b.stickBore) / 4 : 0; for (const [from, to] of d.port.kind === 'rod' ? [[d.port.rodD / 2, 0], [d.port.boreD / 2, R]] : b && (b.stickD - b.stickBore) * k > 100 * px ? [[b.stickD / 2, m], [b.stickBore / 2, m]] : []) beside(from, to, Math.PI, -y0); } // straight down, from each burning face inward; the walls of thin sticks have no room for words
+    else if (!port.length) say(`Burns at ${secs(+read(R / 2, 0).toFixed(1))}`, S / 2, S / 2); // the flame of an end burner comes to the whole cut at once
+    else beside(1, R - 5 / k, way);
+    for (const q of grips()) { const [x, y] = xy(q.r, q.a, q.y), a = 5 * px; ctx.beginPath(); ctx.rect(x - a, y - a, 2 * a, 2 * a); ctx.fillStyle = grip?.key === q.key ? '#83bcec' : '#fff'; ctx.lineWidth = 3 * px; ctx.strokeStyle = '#0d0e0f'; ctx.stroke(); ctx.fill(); }
   };
   /** The motor from the side, with the line where it is cut. */
   const side = (d: MotorDesign) => {
@@ -86,7 +97,7 @@ export function makeCross(hooks: CrossHooks) {
   const fresh = () => { if (box.hidden || !box.getClientRects().length) { stale = true; return; } stale = false; const d = hooks.now(), is = long(d); box.classList.toggle('long', is); fit(); if (is) side(d); fill(); draw(); };
 
   const mouse = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * S, ((e.clientY - b.top) / b.height) * S]; }, radius = (e: PointerEvent, a: number) => { const [x, y] = mouse(e); return ((x - S / 2) * Math.sin(a) - (y - S / 2) * Math.cos(a)) / scale(); };
-  canvas.onpointerdown = (e) => { const [x, y] = mouse(e), near = grips().map((q) => { const [a, b] = xy(q.r, q.a); return { q, d: Math.hypot(a - x, b - y) }; }).sort((a, b) => a.d - b.d)[0]; if (!near || near.d > 22 * px) return; grip = { key: near.q.key, from: near.q.r - getField(hooks.now(), near.q.key) / 2 }; canvas.setPointerCapture(e.pointerId); hooks.grab(); }; // from: a tapered core is wider here than its size says
+  canvas.onpointerdown = (e) => { const [x, y] = mouse(e), near = grips().map((q) => { const [a, b] = xy(q.r, q.a, q.y); return { q, d: Math.hypot(a - x, b - y) }; }).sort((a, b) => a.d - b.d)[0]; if (!near || near.d > 22 * px) return; grip = { key: near.q.key, from: near.q.r - getField(hooks.now(), near.q.key) / 2 }; canvas.setPointerCapture(e.pointerId); hooks.grab(); }; // from: a tapered core is wider here than its size says
   canvas.onpointermove = (e) => { const q = grip && grips().find((f) => f.key === grip!.key); if (!q || !grip) return; const v = 2 * (radius(e, q.a) - grip.from); hooks.drag(q.key, () => v); };
   canvas.onpointerup = canvas.onpointercancel = () => { if (!grip) return; grip = null; hooks.drop(); draw(); };
   const move = (x: number) => { share = Math.max(0, Math.min(1, x / hooks.now().grainLength)); fresh(); };

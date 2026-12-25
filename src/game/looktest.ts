@@ -552,7 +552,7 @@ function start() {
     lines_.place(lined() ? sizeLines(studio.body, [E.x, E.y, E.z]) : [], (k) => { const o = overall(D); return k === 'length' ? mm(o.length, 0) : k === 'case' ? `case ⌀ ${mm(D.caseOd, 0)}` : `${widest(o.dia)} ⌀ ${mm(o.dia, 0)}`; }, (p) => at(...(p as [number, number, number])), W, H);
   };
   // on a phone the handles would lie over each other, so only those of the chosen part are there
-  const GRIPS: Partial<Record<Item, string[]>> = { motor: ['caseOd', 'grainLength'], case: ['caseOd', 'dome'], charge: ['grainLength', 'rear.share', 'grooves.d'], throat: ['throatD'], cone: ['exitD', 'coneDeg', 'contour'], closure: ['tubeL'] };
+  const OF_CHARGE = ['boreD', 'rodD', 'stickD', 'stickBore'], GRIPS: Partial<Record<Item, string[]>> = { motor: ['caseOd', 'grainLength'], case: ['caseOd', 'dome'], charge: ['grainLength', 'rear.share', 'grooves.d', ...OF_CHARGE], throat: ['throatD'], cone: ['exitD', 'coneDeg', 'contour'], closure: ['tubeL'] };
   // ---- the names beside the exploded motor, and the times on the lines of the burn map ----
   const CALLED: Partial<Record<PartKey, string>> = { plug: 'Front plug', case: 'Case', insulation: 'Insulation', charge: 'Charge', grid: 'Support grid', seal: 'O-ring', throat: 'Throat insert', closure: 'Aft closure', bolts: 'Bolts', cone: 'Exit cone' }, named = makeNames($('names'), (k) => pick(k as Item)), timeEls: HTMLElement[] = [];
   const onScreen = (x: number, y: number, z: number): [number, number] => { at3.set(x, y, z); studio.toWorld(at3).project(cam); return [(at3.x / 2 + 0.5) * stage.clientWidth, (0.5 - at3.y / 2) * stage.clientHeight]; };

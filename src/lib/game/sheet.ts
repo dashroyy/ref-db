@@ -10,6 +10,7 @@ import { massOf, type Mass } from './mass.ts';
 import { T_REF, closureOf, coneOf, domeWallOf, endInsulOf, fire, insertOf, insulOf, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, sealOf, type Firing, type MotorDesign } from './motor.ts';
 import { oringOf, overall, type PartKey } from './outline.ts';
 import { ITEMS } from './drawing.ts';
+import { isLoose } from './free.ts';
 import { RIG, mainWeb, onTheStand } from './record.ts';
 import { G0, action } from './results.ts';
 import { sizeOf } from './size.ts';
@@ -33,12 +34,13 @@ const fix = (v: number, k = 1) => (Number.isFinite(v) ? v.toFixed(k).replace(/^-
 
 /** The shape of the charge in a few words: "Star, 6 points". `long`: with what changes along the way. */
 export function chargeWords(d: MotorDesign, long = true): string {
+  if (d.port.kind === 'rod') return 'Rod in a tube'; if (d.port.kind === 'sticks') return some(d.port.sticks, 'tubular stick');
   const of = (p: MotorDesign['port']) => (p.kind === 'star' ? `Star, ${p.points} ${p.open ? 'wide ' : ''}points` : p.kind === 'slots' ? `${p.slots} slots` : p.kind === 'end' ? 'End burner' : 'Round bore'), n = d.segments ?? 1;
   return [of(d.port), ...(long && d.rear ? [`${d.rear.port.kind === 'circular' ? 'wide bore' : low(of(d.rear.port))} at the nozzle end`] : []), ...(long && d.grooves?.n ? [some(d.grooves.n, 'groove')] : []), ...(n > 1 ? [`${n} segments`] : [])].join(', ');
 }
 /** The whole motor in one sentence. */
 export function aboutOf(d: MotorDesign): string {
-  const m = metalOf(d), p = d.port, n = nozzlesOf(d), charge = p.kind === 'star' ? `${p.points}-point star charge` : p.kind === 'slots' ? `charge with ${p.slots} slots` : p.kind === 'end' ? 'charge that burns from its end' : 'charge with a round bore', make = ROUTES[makeOf(d).route].name.toLowerCase(), name = m.name.replace(/, no weld| \(T700\)/g, '');
+  const m = metalOf(d), p = d.port, n = nozzlesOf(d), charge = p.kind === 'star' ? `${p.points}-point star charge` : p.kind === 'slots' ? `charge with ${p.slots} slots` : p.kind === 'end' ? 'charge that burns from its end' : p.kind === 'rod' ? 'rod-and-tube charge' : p.kind === 'sticks' ? `charge of ${some(p.sticks, 'tubular stick')}` : 'charge with a round bore', make = ROUTES[makeOf(d).route].name.toLowerCase(), name = m.name.replace(/, no weld| \(T700\)/g, '');
   const more = [...(d.rear ? [`${d.rear.port.kind === 'circular' ? 'wide bore' : low(chargeWords({ ...d, port: d.rear.port, segments: 1 }, false))} at the nozzle end`] : []), ...(d.grooves?.n ? [some(d.grooves.n, 'groove')] : []), ...((d.segments ?? 1) > 1 ? [`${d.segments} segments`] : [])];
   const shape = d.contour ? 'contoured nozzle' : 'nozzle', where = d.submerged ? ' that reaches into the case' : d.tubeL ? ' behind a blast tube' : '';
   return `Solid rocket motor of ${mm(d.caseOd)} mm. A${/^(8|11)-/.test(charge) ? 'n' : ''} ${charge}${more.length ? ` (${more.join(', ')})` : ''} in a ${m.look === 'wound' ? `case of ${low(name)}` : makeOf(d).route === 'bar' ? `case of ${low(name).replace(/^inconel/, 'Inconel')}, machined from bar` : `${make} case of ${low(name).replace(/^inconel/, 'Inconel')}`}, with a ${d.joint === 'thread' ? 'threaded' : d.joint === 'pins' ? 'pinned' : 'bolted'} closure and ${n > 1 ? `${COUNT[n] ?? n} ${shape}s` : `one ${shape}`}${where}.`;
@@ -60,6 +62,7 @@ function itemsOf(d: MotorDesign, m: Mass): Item[] {
     item('case', 'Case', clean(metalOf(d).name), `${ROUTES[makeOf(d).route].name}, wall ${+d.wall.toFixed(2)} mm${dome > d.wall + 0.005 ? `, domes ${+dome.toFixed(2)} mm` : ''}`),
     item('insulation', 'Insulation', insulOf(d).name, `${mm(d.insulation)} mm${d.hotInsulation && d.port.kind !== 'end' ? `, ${mm(d.hotInsulation)} mm where the flame is early` : ''}, ${mm(endInsulOf(d))} mm at the ends`),
     item('charge', 'Charge', clean(propOf(d).name), chargeWords(d)),
+    ...(isLoose(d) ? [item('grid', 'Support grid', 'Steel', 'Behind the charge, with a ring in front of it')] : []),
     item('plug', 'Front plug', clean(closureOf(d).name), 'With 8 bolts'),
     item('closure', 'Aft closure', clean(closureOf(d).name), d.joint === 'thread' ? 'Threaded ring' : d.joint === 'pins' ? 'Held by a row of pins' : 'Bolted flange'),
     item('throat', n > 1 ? 'Throat inserts' : 'Throat insert', clean(insertOf(d).name), `${d.insert === 'tungsten' ? 'Sleeve in graphite, seated' : 'Seated'} in ${cone.name.toLowerCase()}`),
