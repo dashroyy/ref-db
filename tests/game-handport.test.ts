@@ -2,13 +2,20 @@
 // full calculation, what a shape costs, and that a link brings every point back.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { runs } from '../src/lib/game/sketch.ts';
+import { acrossOf } from '../src/lib/game/drawing.ts';
+import { designOf } from '../src/lib/game/files.ts';
+import { aboutOf, chargeWords } from '../src/lib/game/sheet.ts';
+import { whatIf } from '../src/lib/game/results.ts';
+import { entriesOf, search } from '../src/game/find.ts';
+import { penAt } from '../src/game/shape.ts';
 import { DRAWN_MOST, frontAt, frontOf, frontRadii, halfSector, lastWeb, partsAt, piecesAt, soundPort, type Port } from '../src/lib/grain.ts';
-import { PORTS, SANDBOX, burnBackOf, cornerRange, idOf, readDesign, setCorners, setField, setPort, sizeThroat, tidy } from '../src/lib/game/contract.ts';
+import { FIELDS, PORTS, SANDBOX, burnBackOf, cornerRange, idOf, rangeOf, readDesign, setCorners, setField, setPort, sizeThroat, tidy } from '../src/lib/game/contract.ts';
 import { HAND, coreOf } from '../src/lib/game/cost.ts';
-import { LEAST, STARTS, addCorner, degOf, dropCorner, gridsOf, guideWords, handOf, levelStep, liveOf, makeSteps, moveCorner, radiiOf, roughOf, setArms, setCurve, setRound, shareOf, sharpOf, snapCorner, splitOf, startFrom, whyOf } from '../src/lib/game/handport.ts';
-import { fire, grainOd, type MotorDesign } from '../src/lib/game/motor.ts';
+import { LEAST, STARTS, addCorner, degOf, drawnWords, dropCorner, gridsOf, guideWords, handOf, keepsPort, levelStep, liveOf, makeSteps, moveCorner, radiiOf, randomHand, roughOf, setArms, setCurve, setRound, shareOf, sharpOf, snapCorner, splitOf, startFrom, whyOf } from '../src/lib/game/handport.ts';
+import { chargeOf, fire, grainOd, type MotorDesign } from '../src/lib/game/motor.ts';
 import { factsOf, swap } from '../src/lib/game/swap.ts';
-import { choiceOf } from '../src/lib/game/options.ts';
+import { choiceOf, randomMotor, wordsOf } from '../src/lib/game/options.ts';
 
 type Drawn = Extract<Port, { kind: 'drawn' }>;
 const R = 96, lcg = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647, close = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.max(1e-9, Math.abs(b)), `${m} ${a} against ${b}`);
@@ -63,7 +70,7 @@ test('a corner goes to the grid, and lines up with its neighbours when it is nea
   q = snapCorner(d, 1, 0.4, 59.7, 1, 1, 0.8); assert.ok(q.guides.some((g) => g.kind === 'ring') && q.r === 60); assert.match(guideWords(q.guides[0]), /As far out as point 1/);
   // an arm with parallel sides: point 2 as far from the axis of the arm as point 3. And the end of the arm, square to its axis
   const y3 = xy(0.6, 25)[1], u = Math.asin(y3 / 52) / S; q = snapCorner(d, 1, u + 0.004, 52.2, 1, 1, 1); assert.deepEqual(q.guides.map((g) => [g.kind, g.of]), [['side', 'arm']]); close(xy(q.share, q.r)[1], y3, 1e-6); assert.match(guideWords(q.guides[0]), /parallel to the axis of the arm/);
-  const sq = snapCorner(d, 1, 0.2, 60 / Math.cos(0.2 * S) + 0.2, 1, 1, 0.5), end = sq.guides.find((g) => g.kind === 'end'); assert.ok(end && end.of === 'arm'); close(xy(sq.share, sq.r)[0], 60, 1e-6); assert.match(guideWords(end), /Square/);
+  const sq = snapCorner(d, 1, 0.2, 60 / Math.cos(0.2 * S) + 0.2, 1, 1, 0.5), end = sq.guides.find((g) => g.kind === 'end'); assert.ok(end && end.of === 'arm'); close(xy(sq.share, sq.r)[0], 60, 1e-6); assert.ok(Math.abs(degOf(p, sq.share) - degOf(p, 0.2)) <= 0.5, 'along the end the point stays at the angle of the hand: the radius follows from it'); assert.match(guideWords(end), /Square/);
   // the ridge: its two sides parallel, and its end flat. A corner on an axis moves along it only
   const flat = snapCorner(d, 2, 0.6, ridge(1, 25)[0] / Math.cos(0.4 * S) + 0.1, 1, 1, 0.4); assert.ok(flat.guides.some((g) => g.kind === 'ring' || g.of === 'ridge')); const first = snapCorner(d, 0, 0.3, 60.3, 1, 1, 0.5); assert.equal(first.share, 0); assert.equal(first.r, 60); assert.equal(snapCorner(d, 3, 0.3, 40.2, 2, 1, 0.5).share, 1);
   const r = lcg(4); for (let i = 0; i < 500; i++) { const e = anyMotor(r), P = handOf(e).pts, j = Math.floor(P.length * r()), v = snapCorner(e, j, r(), 10 + 80 * r(), gridsOf(e)[i % 4], 1, 3 * r()); assert.ok(Number.isFinite(v.share + v.r) && v.r > 0, JSON.stringify([P, j, v])); const at = moveCorner(e, j, v.share, v.r); assert.ok(handOf(at.d).pts.length === P.length); }
@@ -92,6 +99,13 @@ test('the edge is made of round parts that grow and sides that get shorter, and 
   const round = { kind: 'drawn', arms: 6, pts: [[0, 38], [1, 38]], curve: true } as Drawn; assert.equal(piecesAt(round, 0, R).side, 0); close(piecesAt(round, 10, R).round - piecesAt(round, 0, R).round, 2 * Math.PI * 10, 1e-6);
 });
 
+test('the edge is what it was at the start, and what the round parts gain, less what the ridges take', () => {
+  const r = lcg(31); for (let i = 0; i < 60; i++) { const p = anyDrawn(r), q = splitOf(p, R, 60), sum = q.y.map((_, j) => q.round[j] + q.side[j]); q.y.forEach((_, j) => close(sum[0] + q.gain[j] - q.loss[j], sum[j], 1e-9)); assert.ok(q.gain.every((v, j) => !j || v >= q.gain[j - 1] - 1e-9), 'a round part never shrinks by itself'); }
+  // a round port has no ridges: it gains 2π for each mm. The arms of a star turn by twice the angle between a flank and the square to the axis, for as long as the flanks last
+  const round = splitOf({ kind: 'drawn', arms: 6, pts: [[0, 38], [1, 38]], curve: true }, R), n = round.y.findIndex((v) => v >= round.web * (1 - 1e-5)); close(round.gain[n], 2 * Math.PI * round.web, 1e-3); assert.ok(round.loss.slice(0, n + 1).every((v) => Math.abs(v) < 0.01 * round.gain[n]));
+  const star = { kind: 'drawn', arms: 8, pts: [[0, 62], [1, 26]] } as Drawn, S = Math.PI / 8, a = Math.atan2(26 * Math.sin(S), 62 - 26 * Math.cos(S)); close(piecesAt(star, 3, R).open, 16 * (Math.PI / 2 - a), 1e-9); assert.equal(piecesAt(star, 0, R).pieces.filter((q) => q.arc && q.r > 0).length, 0);
+});
+
 test('the shapes to start from burn as their words say, and the board says why', () => {
   const at = (key: string, d = HAND0) => { const e = startFrom(d, key), q = splitOf(handOf(e), grainOd(e) / 2); return { d: e, live: liveOf(e, 7.3), why: whyOf(q), q }; }, all = Object.fromEntries(STARTS.map((s) => [s.key, at(s.key)]));
   for (const s of STARTS) { const q = all[s.key]; assert.ok(handOf(q.d).pts.every(([u, r], i) => Math.abs(u - s.port.pts[i][0]) < 1e-9 && r === s.port.pts[i][1]), 'nothing of it is cut off'); assert.ok(q.live.port >= 2 && q.live.web > 20 && Math.abs(q.live.peak - 7.3) < 0.1, `${s.key}: ${q.live.port}`); assert.ok(s.say.length < 95 && !/[!—]/.test(s.say)); close(q.why.ratio, q.live.ratio, 0.04, s.key); }
@@ -115,6 +129,36 @@ test('a core of your own is dearer than any other, and more so with many arms, m
   const more: [string, Partial<Drawn>, Partial<Drawn>][] = [['arms', { arms: 6 }, { arms: 9 }], ['corners', { pts: [[0, 60], [1, 30]] }, { pts: [[0, 60], [0.3, 58], [0.6, 32], [1, 30]] }], ['a smaller radius', { round: 3 }, { round: 1 }], ['a sharp line against a smooth one', { curve: true }, { curve: false }]]; for (const [what, a, b] of more) { const p = of(a), q = of(b); assert.ok(q.cost > p.cost && q.days >= p.days, what); }
   assert.equal(of({ round: 3 }).cost, of({ round: 8 }).cost); close(star.cost, (HAND.base + 6 * HAND.arm + 12 * HAND.corner) * (1 + HAND.fine), 1e-9); assert.equal(star.days, Math.round(HAND.days + 3 + 0.6 + 4)); const most = of({ arms: 12, pts: Array.from({ length: 12 }, (_, i): [number, number] => [i / 11, i % 2 ? 40 : 60]) }); assert.ok(most.cost < 5 * plain.cost && most.days < 65 && Number.isInteger(most.days));
   close(factsOf(HAND0).cost - factsOf(SANDBOX).cost, (2 * (star.cost - plain.cost)) / 12, 1e-6); close(liveOf(HAND0).core.cost, 2 * star.cost, 1e-9); // paid once, and shared by a batch of twelve
+});
+
+test('a round bore, a star and slots start on the board as they are, and what has no such port starts from another shape', () => {
+  for (const kind of ['circular', 'star', 'slots'] as const) { const d = setPort(SANDBOX, kind), e = setPort(d, 'drawn'), f = factsOf(d), g = factsOf(e); assert.ok(keepsPort(d) && keepsPort(e)); for (const k of ['peak', 'impulse', 'time'] as const) close(g[k], f[k], 0.012, `${kind} ${k}`); assert.equal(idOf(setPort(e, 'drawn')), idOf(e)); }
+  assert.deepEqual(handOf(setPort(setField(setPort(SANDBOX, 'circular'), 'd', 86, true), 'drawn')).pts, [[0, 43], [1, 43]]); for (const kind of ['end', 'rod', 'sticks'] as const) assert.ok(!keepsPort(setPort(SANDBOX, kind)), kind);
+  assert.equal(penAt(SANDBOX), 60); close(penAt(startFrom(HAND0, 'flower')), 66, 1e-6); for (const kind of ['end', 'rod', 'sticks'] as const) assert.equal(penAt(setPort(SANDBOX, kind)), 0, 'no pencil in the charge'); // the pencil on the edge of the port
+});
+
+test('a port drawn at random burns sensibly, whatever the motor', () => {
+  const r = lcg(77), seen = new Set<string>(); for (let i = 0; i < 24; i++) {
+    const d = { ...setField(SANDBOX, 'caseOd', 100 + 220 * r(), true, true) }, e = randomHand(d, r), l = liveOf(e), p = handOf(e), say = JSON.stringify(p); seen.add(say); assert.deepEqual(tidy(e).port, p, 'as it stands it can go into a link'); assert.ok(l.ratio < 1.9 && l.left < 0.26 && l.port > 1.2 && l.web > 0.09 * e.caseOd, `${say}: ${l.ratio}, ${l.left}, ${l.port}`); if (e.throatD < rangeOf(FIELDS.find((f) => f.key === 'throatD')!, e)[1] - 0.2) assert.ok(l.peak > 4.8 && l.peak < 10.2, `${say}: ${l.peak} MPa`);
+  } assert.ok(seen.size > 20); assert.equal(JSON.stringify(randomHand(SANDBOX, lcg(5))), JSON.stringify(randomHand(SANDBOX, lcg(5))));
+  const m = lcg(7); let n = 0; for (let i = 0; i < 260 && n < 3; i++) { const d = randomMotor(m); if (d.port.kind !== 'drawn') continue; n++; assert.ok(STARTS.some((s) => s.port.pts.length === handOf(d).pts.length)); } assert.equal(n, 3);
+});
+
+test('the rest of the game has words, sizes and drawings for a drawn port', () => {
+  const d = startFrom(HAND0, 'flower'), p = handOf(d), one = (pts: Drawn['pts'], more: Partial<Drawn> = {}) => wordsOf(d, tidy({ ...d, port: { ...p, pts, ...more } }));
+  // what Undo and Compare call a change
+  assert.deepEqual(one(p.pts), []); assert.deepEqual(one([[0, 64], [0.4, 62], [1, 32]]), ['Point 1 of the port, radius: 66.0 to 64.0 mm']); assert.deepEqual(one([[0, 66], [0.5, 62], [1, 32]]), ['Point 2 of the port, angle: 12.0° to 15.0°']); assert.deepEqual(one([[0, 66], [0.5, 60], [1, 32]]), ['Point 2 of the port: 62.0 mm at 12.0° to 60.0 mm at 15.0°']);
+  assert.deepEqual(one([[0, 64], [0.4, 62], [1, 30]]), ['Points of the port: 2 moved']); assert.deepEqual(one([[0, 66], [1, 32]]), ['Points of the port: 3 to 2']); assert.deepEqual(one(p.pts, { curve: false }), ['Line of the port: smooth to straight']); assert.deepEqual(one(p.pts, { arms: 7 }), ['Arms: 6 to 7']);
+  // the what-if table: an arm more is a whole arm, a wider port is one with every point further out, and each of them does something
+  const rows = Object.fromEntries(whatIf(setRound(startFrom(HAND0, 'star'), 4), true).map((q) => [q.key, q])), less = whatIf(startFrom(HAND0, 'star'), true, 20, -0.05).find((q) => q.key === 'arms')!; assert.deepEqual([rows.arms.from, rows.arms.to, less.to], ['8', '9', '7']); assert.ok(less.peak < -5 && [rows.arms, rows.round].every((q) => Math.abs(q.time) > 0.3 && Math.abs(q.peak) > 0.05), 'the row changes the port, and not a size that this motor does not have'); assert.equal(rows.pts.to, '105%'); assert.ok(rows.pts.port > 5 && rows.pts.port < 12 && rows.pts.mass < -0.5);
+  // the data sheet and the files
+  assert.equal(chargeWords(d), 'Drawn port, 6 arms'); assert.match(aboutOf(d), /A charge with a drawn port of 6 arms in a/); assert.match(drawnWords(p), /6 arms alike.*A smooth line through the points/); assert.match(drawnWords(handOf(setRound(HAND0, 4))), /Straight lines through the points of half an arm, and R 4 at the corners/);
+  const file = designOf(d), of = (label: string) => file.find((q) => q.part === 'Charge' && q.label === label)?.v; assert.deepEqual([of('point 2 of half an arm, radius'), of('point 2 of half an arm, angle from its axis'), of('line between the points'), of('arms')], [62, 12, 'smooth', 6]); assert.equal(file.filter((q) => /^point \d of half/.test(q.label)).length, 6);
+  const numbers = (e: MotorDesign) => [...acrossOf(e, 0.4 * e.grainLength, 5).svg.matchAll(/>(\d+)<\/text>/g)].map((m) => +m[1]); assert.deepEqual(numbers(d), [1, 2, 3]); assert.deepEqual(numbers(SANDBOX), []); assert.deepEqual(new Set(numbers(startFrom(HAND0, 'wheel'))), new Set([1, 2, 3, 4]));
+  // the cut along the axis goes through an arm above it, and through a ridge below: as for the star that it was drawn from
+  for (const s of [1, -1] as const) assert.deepEqual(runs(HAND0, chargeOf(HAND0), s).flatMap((q) => q.line.map((v) => v.map(Math.round))), runs(SANDBOX, chargeOf(SANDBOX), s).flatMap((q) => q.line.map((v) => v.map(Math.round))));
+  // the search opens the board
+  assert.ok(['draw', 'sketch', 'drawing board'].every((q) => search(entriesOf(SANDBOX, null), q)[0].draw));
 });
 
 test('a link brings every point of a drawn port back', () => {

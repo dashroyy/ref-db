@@ -100,6 +100,8 @@ export const WORDS: Record<string, string> = {
   Core: 'The tool that leaves the port in the charge. With draught it is a little thicker at the nozzle end.',
   'Draught at the nozzle end': 'How much further out the port is at the nozzle end than at the front, on each side. The charge there is thinner, so it burns out first.',
   Web: 'The thickness that burns: the shortest way of the flame from the port to the case, or to the middle of a segment if both of its ends burn.',
+  'Slivers at the case': 'What is left between the arms when the flame first reaches the case. It burns on with less and less surface, so the thrust has a long tail that pushes little.',
+  'Burning edge': 'How long the flame is in a cut across the charge. Times the length of the charge that is the burning surface, which sets the pressure and the thrust.',
   'Burning area, max ÷ min': 'How much the burning surface changes during the burn. Close to 1 the pressure stays level, and the case is used well all the time.',
   'Port ÷ throat area': 'A port that is small for its throat makes the gas fast, and fast gas makes the charge burn faster near the nozzle. A usual first screen asks for 2 or more.',
   // the propellant
