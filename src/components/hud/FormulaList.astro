@@ -43,9 +43,9 @@ const text = FORMULA_LIST.filter((f) => f.offers.length).length;
         <article id={f.id}>
           <h3>{f.name}</h3>
           <p class="fx-from"><a href={base + f.link}>{f.under || f.topic}</a></p>
-          <div class="fx-tex" tabindex="0" role="group" aria-label={`Formula: ${f.name}`} set:html={math(f.tex, true)} />
+          <div class="fx-tex" role="group" aria-label={`Formula: ${f.name}`} set:html={math(f.tex, true)} />
           {f.say && <p class="fx-say">{f.say}</p>}
-          <dl>{f.syms.map((s, i) => <div data-sym={i}><dt set:html={letter(s.tex)} /><dd>{s.is}{s.unit && <span>{s.unit}</span>}</dd></div>)}</dl>
+          <dl>{f.syms.map((s, i) => <div data-sym={i} class:list={[{ wide: plainSym(s.tex).length > 7 && !s.tex.startsWith('\\frac') }]}><dt set:html={letter(s.tex)} /><dd>{s.is}{s.unit && <span>{s.unit}</span>}</dd></div>)}</dl>
           <p class="fx-need" hidden></p>
           <div class="fx-act">
             <div class="fx-copy" role="group" aria-label="Copy" hidden>
@@ -94,7 +94,7 @@ const text = FORMULA_LIST.filter((f) => f.offers.length).length;
   .fx-from { margin: 0; font-size: 0.86rem; text-align: right; } .fx-from a { color: var(--sl-color-gray-2); }
   .fx-from a:hover { color: var(--sl-color-white); }
   .fx-tex { grid-column: 1 / 3; margin: 0.5rem 0 0.4rem; padding: 0.15rem 0; overflow-x: auto; overflow-y: hidden; color: var(--sl-color-white); }
-  .fx-tex .katex-display { margin: 0; padding: 0.35rem 0; text-align: left; } .fx-tex .katex-display > .katex { text-align: left; }
+  .fx .fx-tex .katex-display { margin: 0; padding: 0.35rem 0; overflow: visible; text-align: left; } .fx-tex .katex-display > .katex { text-align: left; }
   .fx-say, .fx-need { grid-column: 1 / 3; margin: 0 0 0.45rem; font-size: 0.92rem; line-height: 1.5; color: var(--sl-color-gray-2); }
   .fx-need { margin: 0.4rem 0 0; color: var(--sl-color-white); }
   .fx dl { grid-column: 1 / 3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; margin: 0; }

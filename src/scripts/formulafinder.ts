@@ -63,7 +63,9 @@ export async function startFinder(root: HTMLElement) {
 
   try { rows = await (await fetch(root.dataset.src!)).json() as Row[]; } catch { return; } // the list is complete without it
   root.querySelectorAll<HTMLElement>('.fx-copy').forEach((c) => { c.hidden = false; });
-  root.querySelectorAll<HTMLElement>('dt').forEach((d) => { if (d.scrollWidth > d.clientWidth + 1) d.parentElement!.classList.add('wide'); });
+  // the Tab key stops at a formula only where it is wider than its place; one that is far from the screen is not measured
+  const near = new IntersectionObserver((l) => l.forEach(({ target: t, isIntersecting }) => { if (isIntersecting) { if (t.scrollWidth > t.clientWidth + 1) (t as HTMLElement).tabIndex = 0; else t.removeAttribute('tabindex'); } }), { rootMargin: '100% 0px' });
+  root.querySelectorAll('.fx-tex').forEach((t) => near.observe(t));
   draw();
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
