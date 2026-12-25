@@ -20,15 +20,17 @@ const OF: Record<Quantity, (r: Report) => Num> = { peak: (r) => r.peak, thrust: 
 const pc = (v: number) => { const s = (100 * Math.abs(v)).toFixed(1); return `${s === '0.0' ? '' : v > 0 ? '+' : '−'}${s}%`; }, some = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** `f`: the firing as it was, `c`: its conditions, `read`: the report of the gauges. Null after a burst, because then there is no whole firing to compare. */
-export function* apartOf(d: MotorDesign, bb: BurnBack, f: Firing, c: FiringConditions, read: Report): Generator<void, Apart | null> {
+/** `sealed`: a motor of an order whose batch is not fired yet. Then how it was made is one step, with no word on a flaw: the player finds out with the batch. */
+export function* apartOf(d: MotorDesign, bb: BurnBack, f: Firing, c: FiringConditions, read: Report, sealed = false): Generator<void, Apart | null> {
   if (f.burst || read.burst) return null;
   const out = c.outside ?? P_AMB, steps: { key: Line['key']; label: string; why: string; c: FiringConditions }[] = [], add = (key: Line['key'], label: string, why: string, more: FiringConditions | Partial<FiringConditions>) => { steps.push({ key, label, why, c: (now = { ...now, ...more }) }); }; let now: FiringConditions = { tempC: T_REF, holds: true };
   add('bench', `Predicted at ${degrees(T_REF)}`, 'As drawn, on a stand at sea level that makes no errors.', {});
   if (c.tempC !== T_REF) add('temp', `Motor at ${degrees(c.tempC)}`, `At one pressure the charge burns ${(100 * Math.abs(Math.exp(propOf(d).sigmaP * (c.tempC - T_REF)) - 1)).toFixed(1)}% ${c.tempC > T_REF ? 'faster' : 'more slowly'}.`, { tempC: c.tempC });
   if (Math.abs(out - P_AMB) > 1e-6) add('air', 'Air outside', `${out < 0.01 ? `${(1000 * out).toPrecision(2)} kPa` : `${out.toFixed(3)} MPa`} instead of ${P_AMB.toFixed(3)} MPa, so ${out < P_AMB ? 'less' : 'more'} air pushes back on the nozzle.`, { outside: out });
   const drawn = steps.length; // so many of the steps belong to the prediction
-  if (c.built) add('built', 'Scatter of the build', `Against the drawing: burn rate ${pc(c.built.rate - 1)}, burning area ${pc(c.built.area - 1)}, throat area ${pc(c.built.throat - 1)}.`, { built: c.built });
-  if (c.cracks?.count) add('flaw', 'Flaw in the charge', `${Number.isInteger(c.cracks.count) ? `${some(c.cracks.count, 'crack')}, ${+c.cracks.depth.toFixed(1)} mm deep. ` : ''}More surface burns at first, and that propellant is missing later.`, { cracks: c.cracks });
+  if (sealed && c.built) add('built', 'This motor, as it was made', 'Burn rate, burning area and throat are never quite as drawn, and there may be a flaw in the charge. The report of the batch tells them apart.', { built: c.built, cracks: c.cracks });
+  else if (c.built) add('built', 'Scatter of the build', `Against the drawing: burn rate ${pc(c.built.rate - 1)}, burning area ${pc(c.built.area - 1)}, throat area ${pc(c.built.throat - 1)}.`, { built: c.built });
+  if (c.cracks?.count && !sealed) add('flaw', 'Flaw in the charge', `${Number.isInteger(c.cracks.count) ? `${some(c.cracks.count, 'crack')}, ${+c.cracks.depth.toFixed(1)} mm deep. ` : ''}More surface burns at first, and that propellant is missing later.`, { cracks: c.cracks });
   if (c.wear !== undefined && Math.abs(c.wear - THROAT_WEAR.rate) > 1e-9) add('wear', 'Wear of the throat', `Set on the stand: ${+c.wear.toFixed(2)} mm/s of graphite at 7 MPa, instead of ${THROAT_WEAR.rate.toFixed(2)}.`, { wear: c.wear });
   if (c.erosion !== undefined && Math.abs(c.erosion - 1) > 1e-9) add('erosion', 'Erosive burning', `Set on the stand: ${+c.erosion.toFixed(1)} times that of the model.`, { erosion: c.erosion });
 
@@ -48,7 +50,7 @@ export function* apartOf(d: MotorDesign, bb: BurnBack, f: Firing, c: FiringCondi
   if (own) notes.push('On a real stand you have the two lines “Predicted for this firing” and “Measured”, and nothing in between. The steps come from the model, which knows how this motor was made.');
   if (c.built) notes.push('A higher burn rate, more burning area and a smaller throat all raise the pressure and shorten the burn. One trace cannot tell them apart. The throat can be measured before and after the firing. For the other two it takes more motors.');
   else if (steps.length > drawn + 1) notes.push('Several things were changed at once. To see what one of them does, fire again with only that one.');
-  if (c.weldFlaw) notes.push('This case has a flaw in its wall. It held, so it is in none of these lines: a trace does not show it, only an inspection does.');
+  if (c.weldFlaw && !sealed) notes.push('This case has a flaw in its wall. It held, so it is in none of these lines: a trace does not show it, only an inspection does.');
   if (steps.length > 2) notes.push('Each step is worked out on top of the ones before it. In another order they would come out a little different, because the pressure goes with the power 1 ÷ (1 − n).');
   return { lines, notes };
 }

@@ -1,0 +1,37 @@
+// What the page says about a result: is a motor that is far from its drawing told apart from scatter, and does no word give away what is found out only with the batch?
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { apart } from '../src/lib/game/apart.ts';
+import { CONTRACT, SANDBOX, SCATTER, burnBackOf, deliver, fireOne, type Order } from '../src/lib/game/contract.ts';
+import { explain, setMake } from '../src/lib/game/make.ts';
+import { fire, propOf, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
+import { onTheStand } from '../src/lib/game/record.ts';
+import { FAR, sayBand, sayFar, sayKinds, strayOf } from '../src/lib/game/stray.ts';
+import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
+
+const long = setMake(buildTemplate(TEMPLATES.find((t) => t.name === 'Long burn')!), { charge: 'none' }), longBB = burnBackOf(long);
+/** The motors of a batch with the peak that the stand reads and the one that is predicted for the same day. */
+const lot = (d: MotorDesign, bb = burnBackOf(d), qty = 24) => { const l = deliver(d, { ...CONTRACT, qty } as Order, bb); return Array.from({ length: qty }, (_, i) => fireOne(l, i)).filter((s) => s.result && !s.result.firing.burst).map((s) => { const r = s.result!, c = r.conditions, read = onTheStand(d, r.firing, bb, { seed: s.i + 1 }).report, plan = onTheStand(d, fire(d, { tempC: c.tempC, holds: true }, bb), bb).report; return { s, r, c, read, far: strayOf(d, plan.peak.v, read.peak.v), basis: l.basis }; }); };
+
+test('scatter alone never reads as a motor that is not like its drawing, and cracks that matter do', () => {
+  let sound = 0; for (const d of [setMake(SANDBOX, { charge: 'none' }), long]) for (const m of lot(d)) if (!m.c.cracks?.count) { sound++; assert.equal(m.far, null, `motor ${m.s.i} is sound`); }
+  assert.ok(sound > 35, String(sound)); const flawed = lot(long, longBB, 40).filter((m) => m.c.cracks?.count), out = flawed.filter((m) => m.far); assert.ok(out.length > 0 && out.every((m) => m.far!.times > FAR), `${out.length} of ${flawed.length} read far outside`);
+  const sd = Math.hypot(SCATTER.rate, SCATTER.area, SCATTER.throat) / (1 - propOf(long).n); assert.equal(strayOf(long, 7, 7 * (1 + 2.9 * sd)), null); assert.ok(strayOf(long, 7, 7 * (1 - 3.3 * Math.hypot(sd, 0.005)))!.off < 0); assert.equal(strayOf(long, 7, NaN), null);
+});
+
+test('the words say how far outside, and name kinds of cause but not the one', () => {
+  const up = strayOf(long, 5.8, 6.33)!, down = strayOf(long, 5.8, 5.2)!; assert.match(sayFar(up, -15), /9\.1% above the prediction for −15\u00a0°C, and scatter with the error of the gauge explains no more than ±5\.\d%\./); assert.match(sayFar(down, 44), /10% below the prediction for \+44\u00a0°C/); assert.match(sayBand(up), /±5\.\d% \(three standard deviations\), and this is 5\.\d of them/);
+  for (const s of [up, down]) assert.match(sayKinds(s), /crack.*throat.*propellant/); assert.match(sayKinds(up), /too small/); assert.match(sayKinds(down), /too wide/);
+});
+
+test('before the batch the steps from the prediction to the reading tell no flaw, and they still add up', () => {
+  const c: FiringConditions = { tempC: 44, built: { rate: 1.01, area: 1, throat: 0.997, wall: 1, strength: 1 }, cracks: { count: 3, depth: 4 }, weldFlaw: 0.02 }, f = fire(long, c, longBB), read = onTheStand(long, f, longBB, { seed: 5 }).report, open = apart(long, longBB, f, c, read)!, shut = apart(long, longBB, f, c, read, true)!, said = JSON.stringify([shut.lines.map((l) => [l.label, l.why]), shut.notes]);
+  assert.deepEqual(shut.lines.map((l) => l.key), ['bench', 'temp', 'plan', 'built', 'gauge', 'read']); assert.deepEqual(open.lines.map((l) => l.key), ['bench', 'temp', 'plan', 'built', 'flaw', 'gauge', 'read']); assert.doesNotMatch(said, /crack|3 |mm deep|flaw in its wall/); assert.match(said, /there may be a flaw/);
+  const of = (a: typeof open, k: string) => a.lines.find((l) => l.key === k)!.v.peak; assert.ok(Math.abs(of(shut, 'built') - of(open, 'built') - of(open, 'flaw')) < 1e-9); assert.equal(of(shut, 'read'), of(open, 'read'));
+  const sound: FiringConditions = { tempC: 44, built: c.built }, g = fire(long, sound, longBB), same = apart(long, longBB, g, sound, onTheStand(long, g, longBB, { seed: 5 }).report, true)!; assert.equal(same.lines.find((l) => l.key === 'built')!.why, shut.lines.find((l) => l.key === 'built')!.why, 'a sound motor reads the same, so the words give nothing away');
+});
+
+test('after the batch the story of a motor that held says what its cracks did to the peak', () => {
+  let told = 0; for (const m of lot(long, longBB, 40)) { if (m.r.lost || !m.s.unit.crack) continue; const without = fire(long, { ...m.c, cracks: undefined }, longBB).peak, by = Math.round(100 * (m.r.firing.peak / without - 1)), what = explain(long, m.s.unit, m.r, m.basis).what.join(' '); if (by > 0) { told++; assert.ok(what.includes(`raised the peak by ${by}%`), what); } else if (by < 0) assert.ok(what.includes(`${-by}% lower`), what); }
+  assert.ok(told > 0);
+});

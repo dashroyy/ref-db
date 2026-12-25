@@ -23,7 +23,7 @@ import { firm } from './company.ts';
 
 export type Tab = 'test' | 'results' | 'temps' | 'losses' | 'what' | 'compare';
 /** `plan` and `taken`: the record of the drawn motor, and that of the firing on the stand if there is one. `outside`: MPa. `motor`: which one it was. `src`: the same for a file, and `no` its number in the batch or 0. `burn`: what the heat did to its case. */
-export interface Now extends Of { when: string; sandbox: boolean; checked: boolean; called: boolean; // called: the first firing has locked the call, or there is none
+export interface Now extends Of { when: string; sandbox: boolean; checked: boolean; called: boolean; /** The batch of the order has not been fired, so what is wrong with a motor is not told yet. */ sealed?: boolean; // called: the first firing has locked the call, or there is none
   mass: Record<string, number>; plan: Stand; taken: Stand | null; outside: number; motor: string; save(): void; src: Source; no: number; burn: HotWall | null }
 export interface ReportHooks { site: string; now(): Now; /** The data sheet, in a window of its own. */ sheet(): void; load(d: MotorDesign): void; pinned(p: { name: string; f: Firing } | null): void; shelf: Shelf }
 
@@ -65,11 +65,11 @@ export function makeReport(hooks: ReportHooks) {
     kids.push(svg('path', { d: `M${l} ${top}V${y1}H${W - r}`, class: 'axis' })); return svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Pressure against time, ${look}` }, ...kids);
   };
   // ---- predicted against measured: a step for each reason ----
-  const parted = new WeakMap<Stand, Apart>();
+  const parted = new WeakMap<Stand, Apart>(), closed = new WeakMap<Stand, Apart>(); // closed: before the batch is fired
   /** Works them out one firing at a time while `alive` says so, or takes them from the last time. Null if there is no whole firing to compare. */
   const partOf = (n: Now, alive: () => boolean, done: (a: Apart | null) => void) => {
-    const m = n.taken; if (!m || !n.cond || n.f.burst || m.report.burst) return done(null); const had = parted.get(m); if (had) return done(had);
-    const work = apartOf(n.d, n.bb, n.f, n.cond, m.report), next = () => { if (!alive()) return; const r = work.next(); if (!r.done) return void setTimeout(next); if (r.value) parted.set(m, r.value); done(r.value); }; setTimeout(next);
+    const m = n.taken; if (!m || !n.cond || n.f.burst || m.report.burst) return done(null); const kept = n.sealed ? closed : parted, had = kept.get(m); if (had) return done(had);
+    const work = apartOf(n.d, n.bb, n.f, n.cond, m.report, n.sealed), next = () => { if (!alive()) return; const r = work.next(); if (!r.done) return void setTimeout(next); if (r.value) kept.set(m, r.value); done(r.value); }; setTimeout(next);
   };
   const tight = (s: string) => s.replace(/ (°C)/g, '\u00a0$1').replace(/± /g, '±\u00a0'); // no break between a number and its unit, or between ± and its value
   const steps = (n: Now): HTMLElement[] => {
