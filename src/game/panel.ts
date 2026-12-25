@@ -41,6 +41,7 @@ import { makeSketcher } from './sketcher.ts';
 import { icon, label } from './icons.ts';
 import { h, held, morph, off } from './dom.ts';
 import { cue, feel } from './sound/cue.ts';
+import { cureBox, makeAdviser } from './advise.ts';
 import { rich, term, tied } from './words.ts';
 import { phone, tight } from './size.ts';
 import { stepOf } from '../lib/game/span.ts';
@@ -151,7 +152,7 @@ export function makePanel(hooks: PanelHooks) {
   const leave = () => { turn(true, null); byId('m-sandbox').focus({ preventScroll: true }); };
   /** Another order comes on the bench. The design for the one before it is put away, and one that was left for this order comes back. */
   const bring = (o: Order, head = '', text = '') => {
-    sandbox = false; base = null; if (o.code !== order.code) { join(); const r = turnTo(desk, o.code, own.has('contract') ? on.contract.d : (saved.contract ?? on.contract.d)); own.delete('contract'); saved.contract = null; desk = r.desk; order = o; keepOrder(o, orders.draws.get(o.code) ?? 1); fresh = !r.back; on.contract = slot(toContract(r.back ?? startFor(o), o).design); folds.clear(); checked = null; if (r.back && !head) head = 'This is the design that you left here.'; }
+    sandbox = false; base = null; if (o.code !== order.code) { join(); const r = turnTo(desk, o.code, own.has('contract') ? on.contract.d : (saved.contract ?? on.contract.d)); own.delete('contract'); saved.contract = null; desk = r.desk; order = o; keepOrder(o, orders.draws.get(o.code) ?? 1); fresh = !r.back; on.contract = slot(toContract(r.back ?? startFor(o), o).design); folds.clear(); adviser.shut(); checked = null; if (r.back && !head) head = 'This is the design that you left here.'; }
     design = here().d; note = head ? { d: design, head, text } : null;
   };
   const take = (o: Order) => { if (waiting) { waiting = ''; clear(); } bring(o); hooks.bench(); turn(false); toCard(); byId('order-t').focus({ preventScroll: true }); };
@@ -212,7 +213,7 @@ export function makePanel(hooks: PanelHooks) {
       h('p', { className: 'say' }, `${l.say}`), h('p', {}, `${!sandbox ? 'The order' : askedFor() ? 'The limit' : 'The usual limit'}: ${l.limit}, ${l.when}.`), ...(c ? c.working.map((w) => h('p', {}, ...rich(w))) : []), ...(l.key === 'heat' ? [h('p', {}, 'The results of the insulation also show the case in a firing at 20 °C. It is cooler there, because the motor starts cooler.')] : []), ...moversRow(l.key, design, hooks.lead, ends), h('a', { href: `${hooks.site}${l.page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page'));
   };
   /** Under a line that is missed: the rows that move it. A press goes to the row. */
-  const cureRow = (l: Line, r: Review): Node[] => { const c0 = r.checks.find((c) => c.key === l.key), all = curesOf(l.key, design, r.hot.weakest, c0 && hotAtEnds(c0)); return all.length ? [h('div', { className: 'cure', 'data-k': `cure-${l.key}` }, h('span', {}, 'Change'), ...all.map((c) => h('button', { type: 'button', className: 'textual', 'data-k': `cure-${l.key}-${c.key}`, title: c.choice ? 'Opens the list of its options' : 'Goes to its row', onclick: () => toRow(c) }, h('span', {}, c.label), ...(c.choice ? [] : [h('small', {}, c.now)]))))] : []; };
+  const curesFor = (l: Line, r: Review) => { const c0 = r.checks.find((c) => c.key === l.key); return curesOf(l.key, design, r.hot.weakest, c0 && hotAtEnds(c0)); }, cureRow = (l: Line, r: Review): Node[] => { const all = curesFor(l, r); return all.length ? [cureBox(l.key, 'Change', all, toRow)] : []; };
   /** Bring a row of the pane to the hand. A finger does not get the keyboard at once: it covers half of a phone, and the slider may be what is wanted. */
   const toRow = (c: Pick<Cure, 'key' | 'part' | 'choice'>) => {
     hooks.tell?.('missed', true); hooks.select(c.part as Item); if (c.choice) { hooks.look(true); return picker.open(c.key); } if (depth.simple && (!document.getElementById(`f-${c.key}`) || c.key === 'endInsulation')) { asked.add(c.key); props(); } /* the insulation at the ends gets a row of its own, and then no longer goes with the other */
@@ -227,6 +228,8 @@ export function makePanel(hooks: PanelHooks) {
     }
     return risk.r ? [h('p', { className: 'risk', 'data-k': 'risk' }, ...adviceBits(risk.r.text, hooks.lead))] : [];
   };
+  /** After a check the row can also say which of its names is enough alone. */
+  const adviser = makeAdviser({ go: (r) => (r.make ? hooks.lead({ make: r.make }) : toRow(r)), again: () => { if (begun && !sandbox) card(); }, say: hooks.say, learn: (key) => learn(key) });
   const contractCard = (): [Node[], (Node | string)[]] => {
     const now = checked?.d === design ? checked.r : null, lines = linesOf(order, design), of = (l: Line) => now?.checks.find((q) => q.key === l.key), miss = lines.filter((l) => now && !of(l)?.pass), met = lines.filter((l) => of(l)?.pass), bid = now ? bidNow() : null, points = bid && now!.pass ? Math.round((1 - CALL_SHARE) * weighed(compare(order, bid))) : null;
     if (bid && now) lastBid = { r: now, b: bid }; const old = !now && checked ? checked.r : null, before = (l: Line) => old?.checks.find((q) => q.key === l.key);
@@ -237,7 +240,7 @@ export function makePanel(hooks: PanelHooks) {
       h('div', { className: 'order-links' }, link('about', 'The order', fresh && !low()), h('button', { type: 'button', className: 'textual', 'data-k': 't-rules', textContent: 'How it is scored', 'aria-haspopup': 'dialog', onclick: () => scored.open() }), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
       ...(about ? [h('div', { className: 'told', 'data-k': 'about' }, h('p', {}, order.text.join(' ')), ...(began ? [] : [h('button', { type: 'button', textContent: 'Start again from the first draft', onclick: () => set(startFor(order)) })]), ...(mission ? [reads('Read first', mission.before, hooks.site)] : []))] : []),
       ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, mission?.bench ?? 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : []), // the one sentence that a first visit needs: never folded
-      h('div', { className: `checks lines${low() && !now ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, old ? 'Last check' : 'Design'), h('span', {}, 'Order')), ...(now ? miss : lines).flatMap((l) => [lineRow(l, of(l), before(l), now ? endsHot(now) : old ? endsHot(old) : false), ...(now ? cureRow(l, now) : old && !before(l)?.pass ? cureRow(l, old) : [])]), ...(met.length ? [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'met', 'aria-expanded': String(all), onclick: () => turnFlag('met', shown) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '✓'), miss.length ? `${met.length} of ${lines.length} lines met` : `All ${lines.length} lines met`), ...(all ? met.map((l) => lineRow(l, of(l))) : [])] : [])),
+      h('div', { className: `checks lines${low() && !now ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, old ? 'Last check' : 'Design'), h('span', {}, 'Order')), ...(now ? miss : lines).flatMap((l) => [lineRow(l, of(l), before(l), now ? endsHot(now) : old ? endsHot(old) : false), ...(now ? [adviser.row(l, curesFor(l, now), design, order)] : old && !before(l)?.pass ? cureRow(l, old) : [])]), ...(met.length ? [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'met', 'aria-expanded': String(all), onclick: () => turnFlag('met', shown) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '✓'), miss.length ? `${met.length} of ${lines.length} lines met` : `All ${lines.length} lines met`), ...(all ? met.map((l) => lineRow(l, of(l))) : [])] : [])),
       ...(now ? sealBox(design, order, hooks.lead) : []),
       bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !!old), ...(lying() && now?.pass ? riskBox() : [])],
       !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), ' On paper this bid is worth ', h('b', { className: 'n' }, `${points} points`), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`, ...(lying() ? [] : riskBox())] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
