@@ -100,6 +100,10 @@ test('how loud the siren is, the birds and the clicks of a slider', () => {
   assert.equal(A.detent(5, 5, 0, 10, 1), ''); assert.equal(A.detent(5, 6, 0, 10, 1), 'step'); assert.equal(A.detent(9, 10, 0, 10, 1), 'stop'); assert.equal(A.detent(1, 0, 0, 10, 1), 'stop'); assert.equal(A.detent(10, 9, 0, 10, 1), 'step'); assert.equal(A.detent(12, 13, 0, 100, 1), ''); assert.equal(A.detent(19, 21, 0, 100, 1), 'step'); assert.equal(A.detent(1, 2, 3, 3, 1), '');
 });
 
+test('the siren goes with the motor from 40 mm to a metre', () => {
+  const [small, mid, big] = SIZES.map((s) => { const firing = A.loudOf(A.jetMix(heard(s))); return { firing, siren: A.FULL + A.sirenUnder(firing) }; }); assert.equal(small.siren, A.FULL + A.LEAST); near(mid.siren, mid.firing - A.GAP, 0.01, 'just under a motor of 200 mm'); assert.equal(big.siren, A.FULL); assert.ok(small.siren < mid.siren && mid.siren < big.siren && big.siren < big.firing);
+});
+
 test('volumes that were kept are read back, and nonsense is not', () => {
   for (const t of [null, '', 'x', '[]', 'null', '7', '{"all":"loud","range":null,"on":3}']) assert.deepEqual(A.readVolumes(t), A.VOLUMES, String(t)); const v = { on: false, all: 0, range: 35, place: 5, tools: 100 }; assert.deepEqual(A.readVolumes(JSON.stringify(v)), v); assert.equal(A.readVolumes('{"all":900,"tools":-4}').all, 100); assert.equal(A.readVolumes('{"all":900,"tools":-4}').tools, 0);
   assert.equal(A.gainOf(0), 0); assert.equal(A.gainOf(100), 1); rising([0, 10, 40, 70, 100].map(A.gainOf), 'gain'); assert.ok(A.VOLUMES.tools < A.VOLUMES.place && A.VOLUMES.place < A.VOLUMES.range);

@@ -5,7 +5,7 @@ import { HASTE, LEAD, amp, driven, chopped, rotorAt, throws, type SirenVoice } f
 import { rng } from './make.ts';
 import type { Desk } from './desk.ts';
 
-const LEVEL = 0.06, CALM = 0.45, PAN = -0.35, ECHO = 0.32, RUSH = 0.35, SHAKE = 9, HUNT = 2.5, KICK = 0.2; // HUNT: a rotor never keeps its speed quite even. KICK: the speed that the motor gives it at once
+const LEVEL = 0.083, CALM = 0.45, PAN = -0.35, ECHO = 0.32, RUSH = 0.35, SHAKE = 9, HUNT = 2.5, KICK = 0.2; // HUNT: a rotor never keeps its speed quite even. KICK: the speed that the motor gives it at once
 /**
  * How it makes room for the crack of the ignition: from when, s, how loud it is and how much of it goes out into the valley, and how soon. The valley answers for more than a second, so
  * nothing more is sent there from early on, and the siren itself swells to make up for that. Then it steps back, and when the crack is over it is let up again.
