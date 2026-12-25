@@ -35,6 +35,10 @@ the website or the build of the service fail. Then their rules can differ. Each 
 again later. If the page is the older one, it tells the player to load it again and to deliver the batch once more. So if players write
 that the table “is being updated” for more than an hour, look at the last build of `motor-table` in the dashboard.
 
+A build of the service can fail although nothing is wrong with it: it happened twice in December 2026. On GitHub the commit then has a red
+cross at “Workers Builds: motor-table”. To see whether the service itself is at fault, run `npm ci` and `npm run try` in this folder: it
+builds the service without publishing it. If that works, press **Retry build** in the dashboard, or wait for the next push to `main`.
+
 ## How it counts
 
 - The browser sends the design, never a score. The service draws up the same contract, checks that the motor is allowed in it, builds
