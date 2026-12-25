@@ -5,7 +5,7 @@ import type { BurnBack } from '../lib/grain.ts';
 import { degrees } from '../lib/game/contract.ts';
 import { GAME_NOTE, makeOf, setMake, usualShape, isWound, type Make } from '../lib/game/make.ts';
 import { DAYS_NOTE, type Choice, type Plan, type Slot } from '../lib/game/plan.ts';
-import { QTY, atLeastOne, causesOf, changeOf, choicesOf, first, knownFit, knownPlan, knownSound, madeBy, oneIn, percent, pounds, readQty, sayFit, sayKnock, sayLeak, sayStep, sayWall, shareLost, work, type Terms } from '../lib/game/making.ts';
+import { QTY, atLeastOne, causesOf, changeOf, choicesOf, first, knownFit, knownPlan, madeBy, oneIn, percent, pounds, readQty, sayFit, sayKnock, sayLeak, sayStep, sayWall, shareLost, soundOf, work, type Terms } from '../lib/game/making.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { spread } from '../lib/game/view.ts';
 import { h, held, morph, off } from './dom.ts';
@@ -13,9 +13,13 @@ import { phone, px } from './size.ts';
 import { term } from './words.ts';
 import { shop } from './workshop.ts';
 import { sharper } from '../lib/game/workshop.ts';
+import { bidFrom, breaks, points, sayWorth, worthOf } from '../lib/game/worth.ts';
+import { linesFor } from '../lib/game/swap.ts';
+import { massOf } from '../lib/game/mass.ts';
+import { idOf } from '../lib/game/contract.ts';
 
 /** `now`: the motor on the bench, and the batch that it is planned for; `own`: the player chooses the batch. `set`: one change, one step to undo. `moved`: the card over the picture has another size. */
-export interface MakeHooks { site: string; now(): { d: MotorDesign; bb: BurnBack; t: Terms; own: boolean }; set(d: MotorDesign): void; setQty(n: number): void; moved(): void }
+export interface MakeHooks { site: string; now(): { d: MotorDesign; bb: BurnBack; t: Terms; own: boolean; /** The propellant in the motor, kg, while its design is checked and meets every line of the order: then each option shows its points. */ charge?: number }; set(d: MotorDesign): void; setQty(n: number): void; moved(): void }
 
 const byId = (id: string) => document.getElementById(id)!, NS = 'http://www.w3.org/2000/svg';
 const draw = (n: string, a: Record<string, string | number>, ...kids: (Node | string)[]) => { const e = document.createElementNS(NS, n); for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v)); e.append(...kids); return e; };
@@ -31,7 +35,12 @@ export function makeMaking(hooks: MakeHooks) {
   // ---- the jobs ----
   const stop = () => { clearTimeout(timer); clearTimeout(late); job = null; };
   /** The motor, the batch or the order has changed. What is known shows at once; the rest follows in jobs of some 10 to 40 ms. `other`: another motor comes to the bench. It is not there yet, and the call without `other` follows with it: to work out the one that leaves would put it up as “Before”. */
-  const update = (other = false) => { stop(); if (other) { shown = before = null; return; } if (!on) return; const { d, bb } = hooks.now(); job = work(d, bb, terms()); refresh(); late = window.setTimeout(() => grey(true), 140); timer = window.setTimeout(step, 0); };
+  const update = (other = false) => { stop(); if (other) { shown = before = null; return; } if (!on) return; const { d, bb } = hooks.now(); job = all(d, bb, terms()); refresh(); late = window.setTimeout(() => grey(true), 140); timer = window.setTimeout(step, 0); };
+  /** After the plans the lines of the order, where an option changes the strength of the case: one that breaks a line has no points. */
+  function* all(d: MotorDesign, bb: BurnBack, t: Terms): ReturnType<typeof work> { yield* work(d, bb, t); if (hooks.now().charge === undefined || !t.order) return; for (const c of choicesOf(d)) for (const o of c.options) if (broken(d, o.design, t) === undefined) { bad.set(key(o.design, t), breaks(linesFor(o.design, t.order))); yield 'option'; } }
+  const bad = new Map<string, string | null>(), key = (d: MotorDesign, t: Terms) => `${t.order?.code} ${t.order?.seed} ${idOf(d)}`;
+  /** What an option breaks, null when it breaks nothing, undefined while that is not known. The rest of a choice on this page leaves the lines as they are, as in `remake` of panel.ts. */
+  const broken = (d: MotorDesign, to: MotorDesign, t: Terms) => (to.jointEff === d.jointEff && to.wall === d.wall ? null : bad.get(key(to, t)));
   const step = () => { if (!job) return; const from = performance.now(); let done = false, news = false; while (!done && performance.now() - from < 10) { const s = job.next(); done = !!s.done; if (!s.done && s.value !== 'rest') news = true; } if (done) stop(); if (news || done) refresh(); if (!done) timer = window.setTimeout(step, 0); };
   const grey = (v: boolean) => { for (const e of [right, foot, card]) e.classList.toggle('old', v); };
   const refresh = () => {
@@ -46,13 +55,14 @@ export function makeMaking(hooks: MakeHooks) {
   const lost = (l: string) => (l === '…' ? l : l === 'same' ? 'same losses' : `${l.replace('fewer than', '<')} lost`);
   const link = (page: string, text: string) => h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, text);
   const choices = () => {
-    const { d, t, own } = hooks.now(), qty = t.qty, now = knownPlan(d, t), fit = knownFit(d, t), knock = sayKnock(d, t);
+    const { d, t, own, charge } = hooks.now(), qty = t.qty, now = knownPlan(d, t), fit = knownFit(d, t), knock = sayKnock(d, t);
     const groups = choicesOf(d).map((c) => {
       const chosen = c.options.find((o) => o.chosen)!, rows = c.options.map((o) => {
         const key = `${c.key}-${o.value}`, to = knownPlan(o.design, t); if (now && to) said.set(key, changeOf(now, to)); const say = said.get(key), fresh = !!(now && to), id = `m-${key}`, p = shown?.p;
         const [a, b, l] = o.chosen ? (p ? [pounds(p.cost), days(p.days), oneIn(shareLost(p), p.risk.n)] : ['…', '…', '…']) : say ? [say.cost, say.days, say.lost] : ['…', '…', '…'], words = o.chosen ? `Now: ${a} for one, ${b}, motors lost: ${l}.` : `Change: ${a} for one, ${b}. Motors lost: ${p ? `${oneIn(shareLost(p), p.risk.n)} now, then ` : ''}${l}.`;
+        const no = broken(d, o.design, t), bid = (e: MotorDesign, q: Plan) => bidFrom(massOf(e, charge!).total, q), worth = charge === undefined || !t.order ? null : !now || !to || no === undefined ? '…' : o.chosen ? points(worthOf(t.order, bid(d, now))) : (no ?? sayWorth(t.order, bid(d, now), bid(o.design, to)).short); // the route moves the mass a little
         return h('label', { className: `opt${o.chosen ? ' on' : ''}`, htmlFor: id, 'data-k': key }, h('input', { type: 'radio', id, name: `m-${c.key}`, value: String(o.value), checked: o.chosen, 'aria-describedby': `${id}-s`, onchange: () => pick(c.key, o.value) }),
-          h('span', { className: 'what' }, h('b', {}, o.name), h('small', {}, `${o.chosen ? o.about : first(o.about)}${c.key === 'look' && t.floor && !isWound(d) && sharper(String(o.value), t.floor) ? ` ${sharper(String(o.value), t.floor)}` : ''}`)), h('span', { className: `by n${(o.chosen ? !now : !fresh) ? ' old' : ''}`, 'aria-hidden': 'true' }, h('i', {}, a === 'same' ? 'same cost' : a), h('i', {}, b === 'same' ? 'same days' : b), h('i', {}, lost(l))), h('span', { className: 'sr', id: `${id}-s` }, words));
+          h('span', { className: 'what' }, h('b', {}, o.name), h('small', {}, `${o.chosen ? o.about : first(o.about)}${c.key === 'look' && t.floor && !isWound(d) && sharper(String(o.value), t.floor) ? ` ${sharper(String(o.value), t.floor)}` : ''}`)), h('span', { className: `by n${(o.chosen ? !now : !fresh) ? ' old' : ''}`, 'aria-hidden': 'true' }, h('i', {}, a === 'same' ? 'same cost' : a), h('i', {}, b === 'same' ? 'same days' : b), h('i', {}, lost(l)), ...(worth ? [h('i', { className: `pts${no ? ' bad' : ''}` }, worth)] : [])), h('span', { className: 'sr', id: `${id}-s` }, `${words}${worth && worth !== '…' ? ` ${no ? `It ${no} of the order.` : `${o.chosen ? 'Worth' : 'In the bid'}: ${worth}.`}` : ''}`));
       });
       return h('details', { className: 'part choice', 'data-k': c.key, open: !shut.includes(c.key), ontoggle: (e: Event) => { const v = (e.currentTarget as HTMLDetailsElement).open; shut = shut.filter((k) => k !== c.key); if (!v) shut.push(c.key); } }, h('summary', {}, h('h2', {}, c.title), h('small', {}, chosen.name)), h('fieldset', { role: 'radiogroup', 'aria-label': c.title }, ...rows), ...(c.key === 'look' && knock ? [h('p', { className: 'hint', 'data-k': 'knock' }, knock)] : []), link(chosen.page, 'Read about it'));
     });
@@ -86,7 +96,7 @@ export function makeMaking(hooks: MakeHooks) {
   // ---- middle: the wall, drawn to scale ----
   const pic = draw('svg', { role: 'img', class: 'section' }) as SVGSVGElement, text = h('div', { className: 'say' }); card.append(h('div', { className: 'in' }, pic, text)); card.addEventListener('toggle', () => { if (on) hooks.moved(); if (card.open) wall(); });
   const wall = () => {
-    if (!shown || !on) return; const { d, t, p } = shown, sound = knownSound(d, t); if (!sound) return; const b = sound.b, wound = isWound(d), seam = makeOf(d).route === 'weld', weak = p.critical !== null && p.critical < 0.05; card.querySelector('summary small')!.textContent = wound ? 'a knock, as an example' : `${mm(d.wall)}, drawn to scale`;
+    if (!shown || !on) return; const { d, t, p } = shown, b = soundOf(d, hooks.now().bb, t).b, /* it is known, unless a list has tried many motors since */ wound = isWound(d), seam = makeOf(d).route === 'weld', weak = p.critical !== null && p.critical < 0.05; card.querySelector('summary small')!.textContent = wound ? 'a knock, as an example' : `${mm(d.wall)}, drawn to scale`;
     morph(text, [h('p', {}, `${sayWall(d, p, b)} ${sayLeak(d, b, p.critical)}`), h('p', { className: 'links' }, link(wound ? 'motor/composite-cases' : 'make/ndt', wound ? 'Composite cases' : 'NDT'), link('verify/proof-testing', 'Proof testing'), link('verify/leak-before-break', 'Leak before break'))]);
     if (!card.open) return; const W = Math.max(260, pic.clientWidth / px(1) || 420), below = W < 480 && !wound, side = below ? 6 : Math.min(190, 0.5 * W), x0 = 30, x1 = W - side, mid = (x0 + x1) / 2, ac = usualShape(makeOf(d)), deepest = Math.max(p.critical ?? 0, p.missed ?? 0, p.leaves ?? 0, 0.25 * d.wall), tall = small() || innerHeight >= px(850) ? 72 : innerHeight < px(750) ? 38 : 46, k = wound ? tall / d.wall : Math.min(tall / d.wall, (0.94 * (x1 - x0)) / ((2 * deepest) / ac)), T = k * d.wall, top = 20, y1 = top + T, H = below ? top + T + 26 + 19 * [p.missed, p.critical !== null && p.critical < d.wall && !weak ? 1 : null, p.leaves].filter((v) => v !== null).length : Math.max(top + T + 21, 74);
     pic.setAttribute('viewBox', `0 0 ${W} ${H}`); pic.style.height = `${H / 10}rem`; const out: Node[] = [draw('defs', {}, draw('pattern', { id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, draw('line', { x1: 0, x2: 0, y1: 0, y2: 7, class: 'ruled' }))), draw('rect', { x: x0, y: top, width: x1 - x0, height: T, class: 'metal' }), draw('rect', { x: x0, y: top, width: x1 - x0, height: T, fill: 'url(#hatch)' }),

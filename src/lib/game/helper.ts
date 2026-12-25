@@ -2,6 +2,7 @@
 // propellant is for each burn rate, the thickness gives the port, the impulse gives the length. Then sizeMotor, which also makes the contracts, sizes throat, cone, wall and liner, and the lines
 // of an order (review) say whether the motor does what was asked. The page takes one step after the other in a worker, so the first drafts are there while it still looks for better ones.
 // The answers are drafts with some room in them, not the best there is. Every material and price is that of the game.
+import { apart, tens, wholes } from './shown.ts';
 import { CONTRACT, burnBackOf, degrees, review, type Check, type Extra, type Order } from './contract.ts';
 import { smokeOf, jetOf } from './exhaust.ts';
 import { QTY, planOf, termsOf } from './making.ts';
@@ -141,7 +142,7 @@ export const nameOfDraft = (f: Family): string => ({ star: 'Star draft', slots: 
 /** One line on what a draft is, beside the others. It is the best of a few dozen that were tried, and one click in a list may beat it: so it says what it is the best of. */
 export function headOf(a: Answer): string { const w = a.best.map((b) => WANTS[b].best); return w.length ? `The ${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0]} of those tried` : 'Another way'; }
 export function besideOf(a: Answer, all: Answer[], q: Ask): string {
-  const to = all.find((b) => b !== a && b.best.includes('cheap')) ?? all.find((b) => b !== a && b.best.includes(q.want)); if (!to) return ''; const x = a.draft, y = to.draft, bits: string[] = [], kg = x.mass - y.mass, c = x.cost - y.cost, t = Math.round(x.days - y.days);
+  const to = all.find((b) => b !== a && b.best.includes('cheap')) ?? all.find((b) => b !== a && b.best.includes(q.want)); if (!to) return ''; const x = a.draft, y = to.draft, bits: string[] = [], kg = x.mass - y.mass, c = apart(x.cost, y.cost, tens), t = apart(x.days, y.days, wholes);
   if (Math.abs(kg) > 0.02 * y.mass) bits.push(`${amount(Math.abs(kg), Math.abs(kg) < 10 ? 1 : 0)} kg ${kg < 0 ? 'lighter' : 'heavier'}`); if (Math.abs(c) > 0.02 * y.cost) bits.push(`${pounds(Math.abs(c))} ${c < 0 ? 'cheaper' : 'dearer'}`); if (Math.abs(t) > 1) bits.push(`${Math.abs(t)} days ${t < 0 ? 'sooner' : 'later'}`); const the = to.best.includes('cheap') ? 'cheapest' : WANTS[q.want].best;
   return bits.length ? `Against the ${the}: ${bits.length > 1 ? `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}` : bits[0]}.` : `Much like the ${the} in mass, price and days.`;
 }

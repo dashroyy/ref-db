@@ -1,0 +1,17 @@
+// The motors of the chief engineer, for the player to open beside their own: those of the campaign, and each only when a customer has taken a batch of the player's for it. Before that the motor would
+// give the answer away.
+import type { Order } from './contract.ts';
+import { MISSIONS } from './missions.ts';
+import type { MotorDesign } from './motor.ts';
+import { changesOf, type Change } from './options.ts';
+
+/** `no`: which contract of the campaign it is. `order`: the batch, the limits and the days are those of the same order. */
+export interface Chief { code: string; no: number; name: string; order: Order; d: MotorDesign }
+type Won = readonly { code: string }[];
+/** Those that may be shown now. `done`: the orders that customers have taken, out of the career. */
+export const chiefsOf = (done: Won): Chief[] => MISSIONS.filter((m) => done.some((q) => q.code === m.code)).map((m) => ({ code: m.code, no: m.n, name: m.name, order: m.order, d: m.chief }));
+export const chiefFor = (code: string, done: Won): Chief | null => chiefsOf(done).find((q) => q.code === code) ?? null;
+/** What the chief engineer decided otherwise: what was chosen and how it is made, and then the sizes. */
+export const otherwise = (you: MotorDesign, chief: MotorDesign): { choices: Change[]; sizes: Change[] } => { const all = changesOf(you, chief); return { choices: all.filter((q) => !q.size), sizes: all.filter((q) => q.size) }; };
+/** The same as a heading: "5 choices and 3 sizes". */
+export const sayOtherwise = (q: { choices: Change[]; sizes: Change[] }) => { const some = (n: number, one: string) => (n ? [`${n} ${one}${n === 1 ? '' : 's'}`] : []); return [...some(q.choices.length, 'choice'), ...some(q.sizes.length, 'size')].join(' and ') || 'nothing'; };
