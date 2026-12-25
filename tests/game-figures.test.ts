@@ -8,7 +8,8 @@ import { CHOICE_WORDS, wordFor } from '../src/lib/game/words.ts';
 import { LINE_FIGURES, OTHER_FIGURES, SIZE_FIGURES, figureOf, nowOf, placeOf, scoreNow } from '../src/lib/game/figureof.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import { idOf } from '../src/lib/game/contract.ts';
-import { sceneOf, hasFigure } from '../src/game/figures.ts';
+import { readFileSync } from 'node:fs';
+import { sceneOf, hasFigure, inSight } from '../src/game/figures.ts';
 import { TWO_LEVELS } from '../src/game/scenes/linecurves.ts';
 import { pens, type Scene } from '../src/game/scene.ts';
 import { placeBeside } from '../src/game/words.ts';
@@ -55,6 +56,10 @@ test('the box with a picture never lies on the row that it explains', () => {
     const r = { left, right, top, bottom: top + 30 }, at = placeBeside(r, box, v), h = Math.min(box.h, at.most ?? Infinity), y = at.over ? r.top - 8 - h : at.y; assert.ok(at.x + box.w <= r.left || at.x >= r.right || y >= r.bottom || y + h <= r.top, JSON.stringify({ v, r, at })); assert.ok(at.x >= 0 && at.x + box.w <= v.w && y >= -1 && y + h <= v.h + 1, JSON.stringify({ v, r, at }));
   }
 });
+test('in a wide table the box of a word lies on no other word of it', () => {
+  for (const h of [90, 270]) for (let top = 60; top < 780; top += 13) { const r = { left: 90, right: 1190, top, bottom: top + 28 }, at = placeBeside(r, { w: 320, h }, { w: 1280, h: 800 }, 260), y = at.y; assert.ok(at.x >= 260 && at.x + 320 <= 1272, JSON.stringify(at)); assert.ok(y >= r.bottom || y + h <= r.top); assert.ok(y >= 0 && y + h <= 800); }
+  assert.equal(placeBeside({ left: 0, right: 295, top: 100, bottom: 130 }, { w: 320, h: 90 }, { w: 1280, h: 800 }, 200).x, 305); // beside the list, if there is room
+});
 
 test('every row that Simple can show has a picture and words', () => {
   const size = (k: string) => [...FIELDS, ...LATER].find((f) => f.key === k), keyOf: Record<string, string> = { port: 'shape' };
@@ -70,3 +75,22 @@ test('the picture of the score shows the points of the score', () => {
   const lines = compare(CONTRACT, bidOf(OPENING)), words = plays('score', sceneOf('score', scoreNow(lines, 50))); for (const l of lines) assert.ok(words.includes(String(Math.round(l.points))), `${l.key} ${l.points}`);
 });
 test('of eight motors a customer takes one lost and not two, as the picture says', () => { const s = sceneOf('batch'), at = (t: number) => { const q = paper(); s.draw(pens(q.g, t, s.seconds)); return q.words.join(' '); }; assert.match(at(5.6), /1 lost the customer takes the batch/); assert.match(at(12.1), /2 lost the batch comes back/); assert.ok(accepted({ qty: 8 }, 1) && !accepted({ qty: 8 }, 2)); });
+test('the picture of the call shows what the temperature does, on the side of the order, and then the points', () => {
+  const at = (now: object | undefined, t: number) => { const s = sceneOf('call', now), q = paper(); s.draw(pens(q.g, t, s.seconds)); return q.words.join(' '); };
+  for (const [now, side, all] of [[undefined, 'warmer', ['higher', 'shorter']], [{ tempC: 44 }, 'warmer', ['higher', 'shorter']], [{ tempC: -25 }, 'colder', ['lower', 'longer']]] as const) { plays('call', sceneOf('call', now)); const s = at(now, sceneOf('call', now).still); for (const w of [side, ...all, 'about the same']) assert.ok(s.includes(w), `${w} in: ${s}`); assert.ok(sceneOf('call', now).alt.includes(side)); assert.match(at(now, 13.7), /100 points/); }
+  plays('call', sceneOf('call', { only: 'score' })); assert.match(at({ only: 'score' }, 2.8), /22 points/); assert.doesNotMatch(at({ only: 'score' }, 0.5), /warmer/);
+});
+test('a frame in a folded line gets no picture, though the browser gives it a size', () => {
+  const e = (folded: boolean, rects: number) => ({ closest: (q: string) => (folded && q === 'details:not([open])' ? {} : null), getClientRects: () => Array(rects) }) as never; assert.ok(!inSight(e(true, 1))); assert.ok(!inSight(e(false, 0))); assert.ok(inSight(e(false, 1)));
+});
+test('the sign of a picture has room of its own, so that it lies over no neighbour', () => {
+  const css = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'), rem = (rule: RegExp) => { const m = css.match(rule); assert.ok(m, String(rule)); return +m[1]; };
+  // with a mouse: the sign is as wide as it is drawn to the left of the end of the label, and the label ends with at least that much room
+  const wide = rem(/\n {2}\.q\.q\.q\.has-film \{[^}]*\} \.q\.has-film svg \{[^}]*? width: ([\d.]+)rem/), back = rem(/\n {2}\.q\.q\.q\.has-film \{[^}]*\} \.q\.has-film svg \{[^}]*margin-left: -([\d.]+)rem/), room = rem(/html:not\(\.phone, \.touch\) \.t:has\(\+ \.has-film\) \{ padding-right: ([\d.]+)rem/); assert.equal(back, wide); assert.ok(room >= wide + 0.3, `${room} rem for ${wide}`);
+  // with a finger: the same with a larger sign
+  const touch = (rule: string) => rem(new RegExp(`:is\\(\\.touch, \\.phone\\) ${rule}: -?([\\d.]+)rem`)), big = touch('\\.q\\.has-film svg \\{ width'); assert.equal(touch('\\.q\\.q\\.q\\.has-film \\{[^}]*margin-left'), big); assert.ok(touch('\\.t:has\\(\\+ \\.has-film\\) \\{ padding-right') >= big + 0.3);
+  // and its class is its own: a picture of the Compare table once shared it, and drew the sign as large as itself
+  for (const m of css.matchAll(/([^{}]*\.has-film[^{}]*)\{/g)) for (const one of m[1].split(/,(?![^(]*\))/)) if (one.includes('.has-film')) assert.match(one, /\.q\.(q\.q\.)?has-film|#tip\.has-film|\.t:has\(\+ \.has-film\)|\.word:has\(> \.has-film\)/, one);
+  // a line of the order has a number beside its label: there the sign is cut off, or stands at the end of the second line
+  assert.match(css, /\.lines \.word:has\(> \.has-film\) \{[^}]*overflow: clip;/); assert.match(css, /\.lines :is\(\.bad, [^{]*\) \.word \.q\.q\.q\.has-film \{ position: absolute; right: var\(--pad\);/);
+});

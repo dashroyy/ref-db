@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CONTRACT, OPENING, burnBackOf, callScore, tempOf, type Call, type Order } from '../src/lib/game/contract.ts';
+import { callRule, callSays, ruleSays, tempSays, type CallRule } from '../src/lib/game/callrule.ts';
+import { MISSIONS } from '../src/lib/game/missions.ts';
+import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
+import { readFor, standOf } from '../src/game/trace.ts';
+
+/** The demonstration with the motor that lies on its bench, and orders of the campaign with a motor that meets them: other propellants, warm and cold. */
+const CASES: [Order, MotorDesign][] = [[CONTRACT, OPENING], ...[0, 2, 4, 5].map((i): [Order, MotorDesign] => [MISSIONS[i].order, MISSIONS[i].order.rival.design])];
+const signs = (r: CallRule) => [r.peak, r.time].map(Math.sign);
+
+test('a call that follows the rule of thumb brings most of the points, and it is not the answer', () => {
+  assert.ok(CASES.some(([o]) => tempOf(o, 0) < 20) && CASES.some(([o]) => tempOf(o, 0) > 20), 'warm and cold firings are among them'); assert.ok(new Set(CASES.map(([, d]) => d.propellant)).size >= 3);
+  for (const [o, d] of CASES) {
+    const T = tempOf(o, 0), bb = burnBackOf(d), r = callRule(d, T, bb), at20 = standOf(d, fire(d, { tempC: 20 }, bb), bb).report, f = fire(d, { tempC: T }, bb), q = standOf(d, f, bb, { seed: 1000 * o.seed + 1 }).report;
+    // what a player does: the numbers as the page writes them, the per cent of the rule, as often as it says
+    const [rule, often] = ruleSays(r), said = [/peak about (\d+)%/, /action time about (\d+)%/].map((k) => +(rule.match(k)?.[1] ?? 0) / 100), n = +often.match(/count that ([\d.]+) times/)![1], s = r.warm ? 1 : -1;
+    const base: Call = { peak: +at20.peak.v.toFixed(1), time: +at20.action.v.toFixed(2), impulse: +at20.impulse.v.toFixed(1) }, call: Call = { peak: +(base.peak * (1 + s * n * said[0])).toFixed(1), time: +(base.time * (1 - s * n * said[1])).toFixed(2), impulse: base.impulse };
+    const worth = (c: Call) => callScore(c, readFor(c, f, q).scored), points = worth(call); assert.ok(points > 70 && points < 100, `${o.code}: ${points.toFixed(1)} points`); assert.ok(points > worth(base) + 15, `${o.code}: better than the numbers of 20 °C, ${worth(base).toFixed(1)}`);
+  }
+});
+test('the words say which way the numbers go, as the firings do', () => {
+  for (const [o, d] of CASES) {
+    const T = tempOf(o, 0), bb = burnBackOf(d), a = fire(d, { tempC: 20, holds: true }, bb), b = fire(d, { tempC: T, holds: true }, bb), up = T > 20, r = callRule(d, T, bb); assert.deepEqual(signs(r), up ? [1, -1] : [-1, 1]);
+    assert.equal(b.peak > a.peak, up); assert.equal(b.action < a.action, up); assert.ok(Math.abs(b.impulse / a.impulse - 1) < 0.02, `${o.code}: the impulse stays about the same`);
+    for (const say of [tempSays(T), callSays(T)]) assert.match(say, up ? /warmer .*the peak is higher, the burn is shorter/ : /colder .*the peak is lower, the burn is longer/); assert.ok(tempSays(T).startsWith(`${Math.abs(T - 20)} degrees`));
+  }
+});
+test('the rule is in whole per cent and says so', () => {
+  assert.deepEqual(ruleSays({ warm: true, degrees: 24, times: 2.4, peak: 2, time: -2, impulse: 0 }), ['10 degrees warmer: peak about 2% higher, action time about 2% shorter, impulse about the same.', 'This firing is 24 degrees warmer than the predictions, so count that 2.4 times.']);
+  assert.deepEqual(ruleSays({ warm: false, degrees: 40, times: 4, peak: -4, time: 4, impulse: -1 }), ['10 degrees colder: peak about 4% lower, action time about 4% longer, impulse about 1% lower.', 'This firing is 40 degrees colder than the predictions, so count that 4 times.']);
+  for (const [o, d] of CASES) { const r = callRule(d, tempOf(o, 0)); for (const v of [r.peak, r.time, r.impulse]) assert.ok(Number.isInteger(v) && !Object.is(v, -0)); }
+  const r = callRule(OPENING, 44), say = callSays(44, r); assert.ok(say.length < 420 && !/!/.test(say)); assert.ok(say.includes(ruleSays(r)[0]), say);
+});
