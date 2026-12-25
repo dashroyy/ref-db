@@ -70,9 +70,10 @@ const drawn = (w: Work, v: number, since: number) => { const mem: Record<string,
 test('each of the six pictures can be drawn everywhere in its range, on every page, moving and as a still', () => {
   for (const w of WORKS) for (const [name, unit] of SIZES) for (let i = 0; i <= 10; i++) { const v = w.picks ? Math.min(w.to, w.from + i) : +(w.from + ((w.to - w.from) * i) / 10).toFixed(2); for (const since of [Infinity, 0, 0.3, 1.5, 4, 9]) assert.deepEqual(faults(drawn(w, v, since), 11 + i, 3600, unit), [], `${w.key} at ${v}, ${since} s, on ${name}`); }
 });
+// The film of the opening is held by game-open.test.ts: there one paper slides over another on purpose.
 test('every chapter has a picture of its own, drawn at every moment on every page', () => {
-  const seen = new Map<string, string>(), wrong: string[] = []; for (const { way } of HOWTO) { const s: Scene = sceneFor(way); assert.ok(!seen.has(s.key), `${way} has the picture of ${seen.get(s.key)}`); seen.set(s.key, way); assert.ok(s.seconds >= 6 && s.seconds <= 16 && s.still > 0 && s.still < s.seconds && s.alt.length > 50 && !/click|!/i.test(s.alt), way);
-    for (const [name, unit] of SIZES) for (let t = 0; t <= s.seconds; t += unit === 1 ? 0.5 : 0.25) wrong.push(...faults((p) => s.draw(p), t, s.seconds, unit).map((q) => `${way} at ${t} s on ${name}: ${q}`)); }
+  const seen = new Map<string, string>(), wrong: string[] = []; for (const { way } of HOWTO) { const s: Scene = sceneFor(way); assert.ok(!seen.has(s.key), `${way} has the picture of ${seen.get(s.key)}`); seen.set(s.key, way); assert.ok(s.seconds >= 6 && s.seconds <= (way === 'film' ? 30 : 16) && s.still > 0 && s.still < s.seconds && s.alt.length > 50 && !/click|!/i.test(s.alt), way);
+    if (way !== 'film') for (const [name, unit] of SIZES) for (let t = 0; t <= s.seconds; t += unit === 1 ? 0.5 : 0.25) wrong.push(...faults((p) => s.draw(p), t, s.seconds, unit).map((q) => `${way} at ${t} s on ${name}: ${q}`)); }
   assert.deepEqual(wrong, []);
 });
 test('the window is wired: a pause on every picture, no focus for a canvas, and nothing plays behind a closed window', () => {

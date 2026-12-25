@@ -233,11 +233,14 @@ export function makePanel(hooks: PanelHooks) {
   /** What stands under a missed line of a motor that bursts: the burst itself is the news, and a line that is missed only because of it names nothing to change. `rows`: what stands there otherwise. */
   const under = (l: Line, cut: Burst | null, rows: () => Node[]): Node[] => { const say = (t: string) => cureBox(`${l.key}-burst`, '', [], toRow, h('p', {}, t)); return !cut ? rows() : l.key === 'burst' ? [say(cut.says), ...rows()] : cut.only.includes(l.key) ? [say(ONLY)] : cut.also.includes(l.key) ? [say(ALSO), ...rows()] : rows(); };
   /** Bring a row of the pane to the hand. A finger does not get the keyboard at once: it covers half of a phone, and the slider may be what is wanted. */
-  const toRow = (c: Pick<Cure, 'key' | 'part' | 'choice'>) => {
-    hooks.tell?.('missed', true); hooks.select(c.part as Item); if (c.choice) { hooks.look(true); return picker.open(c.key); } if (depth.simple && (!document.getElementById(`f-${c.key}`) || c.key === 'endInsulation')) { asked.add(c.key); props(); } /* the insulation at the ends gets a row of its own, and then no longer goes with the other */
+  const toRow = (c: Pick<Cure, 'key' | 'part' | 'choice'> & { label?: string }) => {
+    atRow = { d: design, part: c.part as Item, key: c.key, label: c.label ?? c.key }; hooks.tell?.('missed', true); hooks.select(c.part as Item); if (c.choice) { hooks.look(true); return picker.open(c.key); } if (depth.simple && (!document.getElementById(`f-${c.key}`) || c.key === 'endInsulation')) { asked.add(c.key); props(); } /* the insulation at the ends gets a row of its own, and then no longer goes with the other */
     const e = document.getElementById(`f-${c.key}`) as HTMLInputElement | null, row = e?.closest('.field'); if (!e || !row) return; const fold = row.closest('details'); if (fold) fold.open = true; row.scrollIntoView({ block: phone() ? 'center' : 'nearest' }); if (!phone() && !matchMedia('(pointer: coarse)').matches) { e.focus({ preventScroll: true }); e.select(); } point(row);
   };
   const scored = makeScored(() => ({ order, bid: bidNow(), misses: checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null, call: callOf(desk, order.code)?.points ?? null }));
+  /** For the strip that says what to do now (path.ts): the row that a missed line has led to, and what the last check found, the first line to read first. */
+  let atRow: { d: MotorDesign; part: Item; key: string; label: string } | null = null; const missing = new WeakMap<Review, { key: string; label: string }[]>();
+  const found = () => { if (!checked) return null; const { d, r } = checked; let m = missing.get(r); if (!m) missing.set(r, (m = (d === design ? missedOf(design, bb ?? burnBackOf(design), order, r) : r.checks.filter((c) => !c.pass)).map((c) => ({ key: c.key, label: c.label })))); return { id: r, missed: m, stale: d !== design }; };
   /** What the losses would cost in this batch, worked out between two pictures after a check that is met. The words of the hint lead to what they name. */
   let risk: { d: MotorDesign; t: string; r: Risky | null | undefined } | null = null;
   const riskBox = (): Node[] => {
@@ -397,6 +400,7 @@ export function makePanel(hooks: PanelHooks) {
     /** The review of the current design, made now if it has not been. */
     /** How many lines of the order the design misses, or null before the check. */
     get misses() { return checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; },
+    get found() { return found(); }, get row() { return atRow && atRow.d === design && atRow.part === part ? { key: atRow.key, label: atRow.label } : null; },
     /** The missed lines in the order in which to read them: a burst first. */
     missed() { const r = this.review(); return missedOf(design, bb ?? burnBackOf(design), order, r); },
     review() { if (checked?.d !== design) { checked = { d: design, r: review(design, bb ?? undefined, order) }; card(); } return checked!.r; },

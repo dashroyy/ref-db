@@ -35,6 +35,7 @@ import { makeGuide } from './guide.ts';
 import { makeHowto, point as showAt } from './howto.ts';
 import { mayFire, warnOf } from '../lib/game/beforefire.ts';
 import { makeTips } from './tips.ts';
+import { makePath } from './path.ts';
 import type { Way } from '../lib/game/begin.ts';
 import { makeReport } from './report.ts';
 import { doneLessons, makeLearn } from './learn.ts';
@@ -953,7 +954,7 @@ function start() {
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
   const tick = () => {
-    if (rack.on) { tellBar(); was = performance.now(); drew = false; pace?.rest(); return; } // the batch covers the picture
+    if (rack.on || guide.film.on) { tellBar(); was = performance.now(); drew = false; pace?.rest(); return; } // the batch covers the picture
     const now = performance.now(), ms = now - was, dt = Math.min(0.1, ms / 1000), run = drew; was = now; drew = false; if (document.hidden) { pace?.rest(); return; }
     drew = frame(dt, null); num('fps-now', drew ? '' : ', resting now');
     // only pictures that follow each other tell how fast this computer draws them
@@ -1034,13 +1035,26 @@ function start() {
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
   // the first visit: the tour, then the bench with its order and one blue key. The hints come later, one at a time, each at its place
   const toBench = () => { $('settings').removeAttribute('open'); panel.picker.leave(); if (mode !== 'studio' || making) go('studio'); };
-  const guide = makeGuide(toBench, () => panel.sandbox, () => tips.begin()), at = (sel: string, block: ScrollLogicalPosition = 'nearest') => { const e = document.querySelector<HTMLElement>(sel); e?.scrollIntoView({ block: phone() ? 'center' : block }); e?.focus({ preventScroll: true }); showAt(e); };
+  // while the tour is open, the motor does what the card speaks of. Afterwards the picture is as the player had it
+  let toured: { apart: boolean; cut: boolean; web: number } | null = null, soonWhole = 0;
+  const live = (k: 'apart' | 'burn' | null | undefined) => {
+    clearTimeout(soonWhole); if (!k && !toured) return; toured ??= { apart: exploded, cut: studio.section, web: webT }; playing = false; label($('b-play'), 'Play', 'play');
+    if (k && layer !== 'none') setLayer('none'); if (k && !studio.section) setSection(true); if ((k === 'apart') !== exploded) setExplode(k === 'apart'); if (k === 'apart') { setBurn(0); if (!reduce) soonWhole = window.setTimeout(() => setExplode(false), 5200); } if (k === 'burn') { setBurn(reduce ? 0.45 * ref.burnTime : 0); if (!reduce) $('b-play').click(); }
+    if (!k) { const w = toured; toured = null; if (exploded !== w.apart) setExplode(w.apart); if (studio.section !== w.cut) setSection(w.cut); setBurn(w.web); } wake(20);
+  };
+  const guide = makeGuide(toBench, () => panel.sandbox, () => { tips.begin(); setTimeout(() => path.show(), 700); }, live, () => board.career().done.length > 0), at = (sel: string, block: ScrollLogicalPosition = 'nearest') => { const e = document.querySelector<HTMLElement>(sel); e?.scrollIntoView({ block: phone() ? 'center' : block }); e?.focus({ preventScroll: true }); showAt(e); };
   const ways: Record<Way, () => void> = {
     order: () => { toBench(); if (panel.sandbox) $('m-contract').click(); $('card').scrollIntoView({ block: 'start' }); $('order-t').focus({ preventScroll: true }); showAt($('card')); }, check: () => { toBench(); if (panel.sandbox) $('m-contract').click(); at('#b-check'); },
     part: () => { toBench(); pick('case'); toRows(); if (!phone()) $('props').querySelector<HTMLElement>('input, .open')?.focus({ preventScroll: true }); showAt($('props')); }, port: () => { toBench(); pick('charge'); toRows(true); panel.picker.open('port'); }, inside: () => { toBench(); at('#v-studio'); }, make: () => go('make'), range: () => go('range'),
-    study: () => study.open('move'), numbers: () => report.open('results'), start: () => start_.open(), board: () => board.open(), learn: () => learn.open(), find: () => { toBench(); at('#find'); }, tour: () => guide.open(),
+    study: () => study.open('move'), numbers: () => report.open('results'), start: () => start_.open(), board: () => board.open(), learn: () => learn.open(), find: () => { toBench(); at('#find'); }, tour: () => guide.open(), film: () => guide.film.open(), path: () => { toBench(); path.open(); },
     works: () => toBench(), shop: () => board.open('workshop'), duel: () => duel.open(),
   }, howto = makeHowto((way) => ways[way](), { site, lesson: toLesson }); $('b-guide').onclick = () => howto.open();
+  // the strip that says what to do now. It reads how the game stands, and never presses anything
+  const path = makePath($('path'), { found: () => (panel.sandbox ? null : panel.found), code: () => panel.order.code, delivered: () => board.career().done.length, moved: () => { refit(); wake(4); }, say, now: () => {
+    const o = panel.order, on = mode === 'range' && !!firing, f = firing, over = on && (range.burst || t >= (f!.burst?.t ?? Math.max(f!.burnTime, taken ? lastOf(taken.record) : 0)));
+    return { tab: mode === 'range' ? 'fire' : making ? 'make' : 'design', bench: !panel.sandbox ? 'contract' : panel.lesson ? 'lesson' : 'sandbox', goals: !!panel.lesson && $('b-check').classList.contains('main'), who: CUSTOMERS[o.customer as CustomerKey].name, qty: o.qty, lines: $('card').querySelectorAll('.lines details').length, row: panel.row && { ...panel.row, told: !!document.getElementById(`d-${panel.row.key}`) }, list: !!document.body.dataset.pick, own: shot === 'own',
+      call: panel.call ? 'locked' : boxes.map(([id]) => id).filter((id) => !readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? '')), gone: !on ? 'no' : counting() ? 'count' : !over ? 'burning' : f!.burst || (unit && unit.end !== 'good' && unit.end !== 'short') || gone() ? 'lost' : 'held', batch: !rack.on ? null : !rack.done ? 'firing' : $('debrief').classList.contains('won') ? 'taken' : 'back' };
+  } }); tips.hush = () => path.on;
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
@@ -1049,9 +1063,10 @@ function start() {
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   greet.look();
+  if (!manual && !location.hash) guide.first(); // the film begins at once, and the workshop is prepared behind it
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink() && !duel.link()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

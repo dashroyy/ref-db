@@ -14,12 +14,12 @@ import { compare, weighed } from '../src/lib/game/score.ts';
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), page = src('pages/game/index.astro'), look = src('game/looktest.ts'), panel = src('game/panel.ts'), guide = src('game/guide.ts');
 const onPage = (sel: string) => { for (const [, kind, name] of sel.matchAll(/([.#])([\w-]+)/g)) assert.ok(kind === '#' ? page.includes(`id="${name}"`) : new RegExp(`class="[^"]*\\b${name}\\b|className: '[^']*\\b${name}\\b`).test(page + panel), `${sel}: ${kind}${name}`); };
 
-test('the tour has at most five cards, in both modes, each short and beside something that is on the page', () => {
+test('the tour has three cards, in both modes, each of a few words beside something that is on the page, and the motor shows the first two', () => {
   for (const sandbox of [false, true]) {
-    const all = tourOf(sandbox), words = all.map((c) => c.text).join(' ').split(/\s+/).length; assert.ok(all.length <= 5 && words <= 180, `${all.length} cards, ${words} words`); assert.ok(all[0].text.includes(`${['', 'One', 'Two', 'Three', 'Four'][all.length - 1]} short cards`));
-    for (const c of all) { if (c.at) onPage(c.at); assert.ok(c.text.length < 210 && /[.]$/.test(c.text) && !/half a minute|small arrow|undefined/.test(c.text), c.text); assert.ok(!/\bclick\b|the left|the right/i.test(forTouch(c.text, true)), 'a finger does not click, and a phone has one column'); }
+    const all = tourOf(sandbox), words = all.map((c) => c.text.split(/\s+/).length); assert.ok(all.length === 3 && Math.max(...words) <= 17, `${all.length} cards, ${words} words`); assert.deepEqual(all.map((c) => c.live), ['apart', 'burn', undefined]);
+    for (const c of all) { onPage(c.at); if (c.to) onPage(c.to); assert.ok(c.text.length < 210 && /[.]$/.test(c.text) && !/half a minute|small arrow|undefined/.test(c.text), c.text); assert.ok(!/\bclick\b|the left|the right/i.test(forTouch(c.text, true)), 'a finger does not click, and a phone has one column'); }
   }
-  assert.ok(!/\b(two|three|four|five|six|\d+)\b/i.test(HOWTO.find((q) => q.way === 'tour')!.how), 'Guide gives no number of cards that could be wrong'); assert.match(panel, /h\('i', \{ 'aria-hidden': 'true' \}, '…'\)/); // the sign that the third card speaks of
+  assert.ok(HOWTO.find((q) => q.way === 'tour')!.how.startsWith('Three')); assert.match(look, /w\.apart\).*w\.cut\).*setBurn\(w\.web\)/); // and afterwards the picture is as it was assert.match(panel, /h\('i', \{ 'aria-hidden': 'true' \}, '…'\)/);
 });
 
 test('Skip is on every card but the last, which ends the tour itself, and no window opens after it', () => {
