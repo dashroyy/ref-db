@@ -292,8 +292,10 @@ export function endSpaces(d: MotorDesign): [front: number, aft: number] {
   const bore = liningOd(d) / 2, dome = 0.05 * d.caseOd + domeRoom(d) - endsOf(d); let aft = 0, x = 0, r = bore; for (const [X, R] of entranceOf(d)) { aft += (Math.PI / 3) * (X - x) * (r * r + r * R + R * R); x = X; r = R; }
   return [(2 / 3) * dome * Math.PI * bore * bore, aft];
 }
+/** What the thicker insulation of two takes from the bore, mm³: beside gaps, burning ends, grooves and slots it stands where the gas would. Nothing for one thickness. */
+const thickRoom = (d: MotorDesign) => { const R = grainOd(d) / 2; return d.hotInsulation ? insulationZones(d).reduce((s, z) => s + Math.PI * (R ** 2 - (R + d.insulation - z.t) ** 2) * (z.to - z.from), 0) : 0; };
 /** The free volume before ignition, mm³: the port, the gaps between segments, the gap round a loose charge, and the two ends. No gas gets past the charge of an end burner, so the space in front of it does not count. */
-export const freeSpace = (d: MotorDesign, bb: BurnBack) => { const [front, aft] = endSpaces(d); return (d.port.kind === 'end' ? 0 : front) + aft + (Math.PI / 4) * grainOd(d) ** 2 * d.grainLength - bb.propVolume + gapVolume(d, liningOd(d)); };
+export const freeSpace = (d: MotorDesign, bb: BurnBack) => { const [front, aft] = endSpaces(d); return (d.port.kind === 'end' ? 0 : front) + aft + (Math.PI / 4) * grainOd(d) ** 2 * d.grainLength - thickRoom(d) - bb.propVolume + gapVolume(d, liningOd(d)); };
 
 /** The action time of a trace: when the pressure at the front first and last crosses a tenth of its peak, s. */
 export function actionOf(frames: Frame[], peak = frames.reduce((m, f) => Math.max(m, f.pHead), 0)): [number, number] {
@@ -309,6 +311,7 @@ function burnOf(d: MotorDesign, c: FiringConditions, bb: BurnBack): PortBurn {
     bb, area: (s, cell) => tables[cell].get(s)!,
     rhoP: pr.rhoP, a: pr.a * as.rate * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar, gamma: pr.gamma, erosion: c.erosion ?? 1,
     throatD: d.throatD * Math.sqrt(as.throat), wear: (p, D) => rate * throatHeatScaling(p, on('wear') ? D / N : THROAT_WEAR.dRef, THROAT_WEAR.pRef, THROAT_WEAR.dRef), floor: c.outside ?? P_AMB, held: on('floor'),
+    faces: segmentsOf(d).n * segmentsOf(d).ends,
     space: freeSpace(d, bb), hurried: d.tubeL ? (Math.PI / 4) * d.throatD ** 2 * (d.tubeA ?? 3) * d.tubeL * d.caseOd : 0, pipe: d.tubeL ? (D) => tubeLoss(d, D) : undefined, cEff: on('combustion') ? (stay) => burnedShare(pr, 1000 * stay) : undefined,
   };
 }

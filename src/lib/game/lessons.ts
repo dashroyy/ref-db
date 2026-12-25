@@ -98,8 +98,8 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'wear', title: 'The charge burns level, the pressure falls', part: 'charge', page: 'motor/nozzle', start: rod,
-    task: 'Look at the trace. A rod stands in this charge: what the rod loses in burning surface, the bore round it gains. So the pressure should stay level, but it falls by a fifth. Something else changes during the burn. Find it, and bring the end of the trace to 0.95 of its start or more, for no more than £17,500 a motor in a batch of 12.',
-    goals: [between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.1, '', 2), between('Pressure at the end ÷ at the start', held, 0.95, Infinity, '', 2), dear(17500)],
+    task: 'Look at the trace. A rod stands in this charge: what the rod loses in burning surface, the bore round it gains. So the pressure should stay level, but it falls by a fifth. Something else changes during the burn. Find it, and bring the end of the trace to 0.95 of its start or more, for no more than £18,500 a motor in a batch of 12.',
+    goals: [between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.1, '', 2), between('Pressure at the end ÷ at the start', held, 0.95, Infinity, '', 2), dear(18500)],
     hint: 'The pressure follows the burning area ÷ the throat area. The first one is level, so look at the second. Pick the throat and compare its diameter before and after the burn: this cheap insert wears fast. Then compare the wear and the price of the others.',
     why: 'The area of the throat grew by 14%, and that to the power −1.54 leaves 82% of the pressure. So a trace that falls has two possible reasons, less burning surface or a wider throat, and a look at the throat after the firing says which. The impulse has hardly changed, because the same propellant left through nearly the same nozzle.', answer: pick(rod, { insert: 'wcu' }),
   },

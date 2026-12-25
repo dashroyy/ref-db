@@ -18,6 +18,13 @@ export interface Change {
 const D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: D25, pages: ['materials/datasheet', 'materials/selection'], title: 'Prices of tungsten, two phenolics and 7068 aluminium',
+    before: 'The library had £80/kg for tungsten, £130 for tungsten-copper, £120 for tungsten heavy alloy, £90 for glass phenolic, £20 for cotton phenolic and £25 for 7068.',
+    now: 'The prices of December 2026: £300, £270, £250, £30, £40 and £14. The metal in a kilogram of tungsten alone is worth about £270.' },
+  { date: D25, side: 'unsafe', pages: ['joints/differential-expansion'], title: 'Titanium inside steel when it gets hot',
+    before: 'The page said that titanium inside steel becomes tighter when hot.', now: 'It becomes looser, because titanium grows less than steel. It becomes tighter when the titanium is the outer part.' },
+  { date: D25, pages: ['motor/insulation'], title: 'Impulse of the motor with two thicknesses of insulation',
+    before: 'The comparison gave 85.4 kN·s, because the thicker insulation counted as free volume for the gas.', now: '85.2 kN·s, with each part of the insulation at its own thickness.' },
   { date: D25, pages: ['materials/datasheet'], title: 'Reference numbers that belong to another alloy',
     before: 'Ten numbers in the equivalence table were wrong or named another alloy: UNS K11562 for 15CDV6, K12043 for S355, A03560 for A356, M16611 for ZK61A, only R56401 for Ti-6Al-4V ELI, 3.4144 for 7010, 3.7194 for Ti-3Al-2.5V, 1.6354 with the name X3NiCoMoTi18-9-5 for maraging 300, MAG-S-1101 for AZ31B and BS HR 55 for alloy 901.',
     now: 'No UNS number for 15CDV6 and S355, A13560 for A356, M16610 for ZK61A, R56407 for Ti-6Al-4V ELI (R56401 is the number of the surgical grade), 3.4394 for 7010, 3.7195 for Ti-3Al-2.5V, 1.6358 or 1.6354 with the name X2NiCoMo18-9-5 for maraging 300, MAG-S-1110 for AZ31B and BS HR 53 for alloy 901.' },
