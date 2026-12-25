@@ -240,7 +240,7 @@ const READINGS = '0.31, 0.29, 0.36, 0.42, 0.33, 0.30\n0.34, 0.28, 0.32, 0.35, 0.
     // ---- press fit ----
     function runFit(rows: Row[], notes: [string, string][]) {
       const rzi = num('f_rzi'), rzo = num('f_rzo'), mn = num('f_min'), mx = num('f_max');
-      if (![rzi, rzo, mn, mx].every(Number.isFinite)) { notes.push(['bad', 'Enter the two Rz values and the interference range.']); return null; }
+      if (!(rzi >= 0 && rzo >= 0 && mx >= mn)) { notes.push(['bad', 'Enter the two Rz values (not negative) and the interference range, smallest first.']); return null; }
       const loss = smoothingLoss(rzi, rzo), emn = mn - loss, emx = mx - loss;
       rows.push(
         { dt: 'Interference lost', dd: `${f(loss, 1)} µm <small>0.8 × (Rz inner + Rz outer), DIN 7190-1</small>`, primary: true },
