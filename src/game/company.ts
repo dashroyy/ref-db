@@ -9,6 +9,7 @@
 //   page(tab, body)     the pages of the board: 'accounts' and 'week'
 //   line(order, money)  what a delivery came to, for the debrief, with a button for its statement
 import { dayOf, holds, type Career } from '../lib/game/career.ts';
+import { knownTo } from '../lib/game/next.ts';
 import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, growthOf, ideaFor, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money } from '../lib/game/company.ts';
 import type { Order } from '../lib/game/contract.ts';
 import type { Room } from '../lib/game/livery.ts';
@@ -35,7 +36,7 @@ const copyKey = (text: () => string, name: string) => h('button', { type: 'butto
 let one: ReturnType<typeof makeFirm> | null = null; export const firm = () => (one ??= makeFirm());
 function makeFirm() {
   // read again before each change, because another tab may have changed it too
-  let co: Company | null = null, hooks: FirmHooks | null = null; const told: ((c: Company | null) => void)[] = [], read = () => { try { const s = localStorage.getItem(COMPANY_KEY); if (s !== null) co = readCompany(s) ?? co; } catch { /* private window: the company lives as long as the page */ } return co; }, tell = () => { for (const f of told) f(co); };
+  let co: Company | null = null, hooks: FirmHooks | null = null, seenAt = -1e9, seenIn: Career | null = null; const told: ((c: Company | null) => void)[] = [], read = () => { try { const s = localStorage.getItem(COMPANY_KEY); if (s !== null) co = readCompany(s) ?? co; } catch { /* private window: the company lives as long as the page */ } return co; }, tell = () => { for (const f of told) f(co); };
   const put = (c: Company) => { co = c; try { localStorage.setItem(COMPANY_KEY, JSON.stringify(c)); } catch { /* private window */ } tell(); }; read(); addEventListener('storage', (e) => { if (e.key === COMPANY_KEY) { read(); tell(); } });
   const career = (): Career => hooks?.career() ?? { done: [], streak: { n: 0, best: 0, last: '' } }, window_ = (id: string, title: string) => { document.body.append(h('dialog', { id, className: 'win' })); return makeWindow(id, title); };
 
@@ -101,6 +102,12 @@ function makeFirm() {
     head(box: HTMLElement, title: string) { const c = read(), h2 = box.querySelector('.win-t h2')!; h2.classList.add('co-head'); h2.replaceChildren(...(c?.name ? [logo(c.mark, 24, PANEL), bdi(c.name), h('small', {}, growthOf(career()).trade), h('span', { className: 'sr' }, `: ${title}`)] : [title])); let b = box.querySelector<HTMLElement>('.co-edit'); if (!b) { b = h('button', { type: 'button', className: 'co-edit', onclick: () => ask(false) }); h2.after(b); } b.textContent = c?.name ? 'Name and logo' : 'Name your company'; },
     /** The player's side in a narrow table: the mark, or "Yours". With `wide` the name stands beside it. */
     tag(wide = false): (Node | string)[] { const c = read(); return c?.name ? [h('span', { className: 'co-tag', title: c.name }, logo(c.mark, 20), wide ? bdi(c.name) : h('span', { className: 'sr' }, `Yours, ${c.name}`))] : ['Yours']; },
+    /** What a customer thinks of the company, for the card of an order, or ''. The card is drawn with every step of a drag, so the career is read once a second at most. */
+    known(key: string) { if (performance.now() - seenAt > 1000) { seenAt = performance.now(); seenIn = career(); } return knownTo(seenIn!, key); },
+    /** The company in the bar along the foot: its size, its contracts and what they have earned. */
+    foot(): (Node | string)[] { const c = read(), q = career(), n = q.done.length; if (!c?.name) return []; return [bdi(c.name), `: ${growthOf(q).name.toLowerCase()}, ${n ? `${n} ${n === 1 ? 'contract' : 'contracts'}, ${pounds(booksOf(q).result)}` : 'no contract yet'}`]; },
+    /** The logo alone, for a line about the company. */
+    logo: (size: number) => logo(read()?.mark ?? readMark(null), size),
     letterhead: () => { const c = read(); return c?.name ? paper(c) : null; }, line, page: (tab: FirmTab, body: HTMLElement) => (tab === 'week' ? week : accounts)(body),
   };
 }

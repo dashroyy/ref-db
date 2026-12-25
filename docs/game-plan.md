@@ -73,6 +73,9 @@ Rules for the first ten minutes:
 - The rest is told once at its place (`tips.ts`). Guide is a list of things to do, each with a way there (`howto.ts`). The words are in `src/lib/game/begin.ts`, and tests hold them to the page.
 - A missed line names the rows that move it, never the direction or the amount. How it is scored is a table (`scored.ts`), with the rules behind it.
 
+After a delivery the report ends with one line and one button for the next step (`src/lib/game/next.ts`): the campaign, the contract of the day, the lesson about what most motors were lost to, or the design again. On a later day a quiet
+line under the toolbar says what is new since the last visit (`src/game/since.ts`). Milestones of the company stand in the report and on the career page.
+
 Rules for a phone on its side (`<html class="low">`): one row of head, call and keys beside the picture. No solid box over the full width of the picture there: Chromium left the rest of the picture empty.
 
 Rules for the results:
