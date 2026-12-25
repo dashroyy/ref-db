@@ -1,6 +1,7 @@
 // Tables that a reader can use: a click on a heading sorts by that column (up, down, then as written), and a table can be copied
 // into a spreadsheet. For the tables in the text, and for the reference tables (RefTables.astro calls sortable after it draws one).
 import { sortedOrder } from '../lib/tablesort';
+import type { Report } from '../lib/report';
 
 const text = (el: Element) => { const c = el.cloneNode(true) as Element; c.querySelectorAll('.katex-html, .th-dir').forEach((x) => x.remove()); return (c.textContent ?? '').replace(/\s+/g, ' ').trim(); };
 
@@ -30,6 +31,14 @@ const copyButton = (table: HTMLTableElement) => {
     try { await navigator.clipboard.writeText(rows); b.textContent = 'Copied'; } catch { b.textContent = 'The browser did not permit the copy'; }
     setTimeout(() => (b.textContent = 'Copy table'), 1800);
   });
-  table.after(b);
+  // what the table is: the heading above it and its columns
+  const wrong = document.createElement('button'); wrong.type = 'button'; wrong.className = 'tbl-copy'; wrong.textContent = 'Report an error'; wrong.setAttribute('aria-haspopup', 'dialog');
+  wrong.addEventListener('click', async () => {
+    const above = [...document.querySelectorAll('.sl-markdown-content :is(h2, h3, h4)')].filter((h) => h.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
+    const page = `${location.origin}${location.pathname}`, name = text(above ?? document.querySelector('h1')!), cols = [...(table.tHead?.rows[0]?.cells ?? [])].map(text).filter(Boolean).join(', ');
+    const r: Report = { kind: 'Table', name, detail: cols, page: `${page}${above?.id ? `#${above.id}` : ''}` };
+    (await import('./report')).openReport(r);
+  });
+  const acts = document.createElement('div'); acts.className = 'tbl-acts'; acts.append(wrong, b); table.after(acts);
 };
 export const textTables = () => document.querySelectorAll<HTMLTableElement>('.sl-markdown-content table').forEach((t) => { if (t.closest('.calc, .not-content, .viz') || (t.tBodies[0]?.rows.length ?? 0) < 4) return; sortable(t); copyButton(t); });

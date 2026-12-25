@@ -53,6 +53,7 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
 4. **The physics:** the equations, each one explained in words.
 5. **The tool:** an interactive calculator that uses the same equations. *Copy link* shares your exact inputs.
 6. **Worked example:** the result of the tool calculated by hand, step by step, so that you can check the two.
+   Ten pages have [problems to solve](../problems/) next to it, with new numbers each time and a check of your answer.
 7. **Where this stops:** the limits of the method, and the errors that experienced engineers look for.
 8. **On the drawing:** how to specify and verify the result.
 9. **References:** open literature and the standards that control the real design.
@@ -69,6 +70,9 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
 - **Material data** are typical or minimum published data for early design, the same as in REF·DB v1. Fracture
   toughness ($K_{IC}$) changes much with heat treatment, orientation, thickness and temperature. The site always shows
   it as indicative.
+- **Corrections.** [What changed](../changes/) lists each number, formula or statement that was corrected, with the old
+  value. A page with corrections has a link to them at its foot. If you find an error, use **Report an error** at the
+  calculator, the table or the foot of the page: it opens a text on GitHub that you can read and change before you send it.
 
 :::caution[Screening values, not design allowables]
 All the content is for learning and early sizing. Before you build anything, verify against the current issue of the

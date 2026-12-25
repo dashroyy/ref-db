@@ -10,7 +10,7 @@
   :root { font-size: 12.5px; } /* all sizes are in rem: this sets the text to 9.4 pt */
   :root, body { background: #fff !important; }
   .header, .sidebar, mobile-starlight-toc, .right-sidebar-container, .sl-anchor-link,
-  .zone-bar, .adv-gate, .ex-bar, .tbl-copy, .cc-strip, .route-foot :is(.rf-pager, .rf-phase, .rf-visits), .calc .cc-bar { display: none !important; }
+  .zone-bar, .adv-gate, .ex-bar, .tbl-acts, .cc-strip, .cc-wrong, .rf-wrong, .route-foot :is(.rf-pager, .rf-phase, .rf-visits), .calc .cc-bar { display: none !important; }
 
   .print-head {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 2rem; margin: 0 0 1rem !important; padding-bottom: 0.45rem;

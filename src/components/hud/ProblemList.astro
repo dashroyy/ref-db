@@ -1,0 +1,70 @@
+---
+// The page "Problems to solve": the ten pages with their three problems each, what the reader has solved, and the next one to try.
+// The record is in this browser only (src/lib/problems/progress.ts).
+import Ico from './Ico.astro';
+import { LOAD, PROBLEM_PAGES, anchor } from '../../lib/problems/index';
+import { route } from '../../data/zones.mjs';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'), zone = new Map(route().map((z) => [z.slug, z]));
+const pages = await Promise.all(PROBLEM_PAGES.map(async (x) => ({ ...x, z: zone.get(x.page)!, list: (await LOAD[x.key]()).problems([]) })));
+const total = pages.reduce((n, x) => n + x.list.length, 0);
+---
+
+<div class="pl not-content" data-problem-list>
+  <div class="pl-top">
+    <p role="status" data-count data-total={total}>{total} problems</p>
+    <a class="pl-next" data-next href={`${base}${pages[0].page}/#${anchor(pages[0].list[0].id)}`}>Start with the first</a>
+    <button type="button" data-clear hidden>Clear my progress</button>
+  </div>
+  {pages.map((x) => (
+    <section style={`--pc: var(--ph-${x.z.phase})`} aria-labelledby={`pl-${x.key}`}>
+      <h2 id={`pl-${x.key}`}><Ico name={x.z.ico} />{x.topic}<span>on the page <a href={`${base}${x.page}/`}>{x.z.label}</a></span></h2>
+      <ul>
+        {x.list.map((p) => <li><a href={`${base}${x.page}/#${anchor(p.id)}`} data-key={`${x.key}/${p.id}`}><b>{p.title}</b><span class="m" data-mark></span></a></li>)}
+      </ul>
+    </section>
+  ))}
+</div>
+
+<script>
+  import { STORE, WORD, load } from '../../lib/problems/progress';
+  const root = document.querySelector<HTMLElement>('[data-problem-list]');
+  if (root) {
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('[data-key]')], count = root.querySelector<HTMLElement>('[data-count]')!, next = root.querySelector<HTMLAnchorElement>('[data-next]')!, clear = root.querySelector<HTMLButtonElement>('[data-clear]')!;
+    let sure = false;
+    const draw = () => {
+      const p = load(); let done = 0;
+      for (const a of links) { const m = p[a.dataset.key!], el = a.querySelector<HTMLElement>('[data-mark]')!; el.textContent = m ? WORD[m.s] : ''; el.dataset.s = m?.s ?? ''; done += +(m?.s === 'solved'); }
+      const any = links.some((a) => p[a.dataset.key!]), open = links.find((a) => p[a.dataset.key!]?.s !== 'solved');
+      count.textContent = any ? `${done} of ${links.length} solved` : `${links.length} problems`;
+      next.hidden = !open; if (open) { next.href = open.href; next.textContent = any ? `Go on with “${open.querySelector('b')!.textContent}”` : 'Start with the first'; }
+      clear.hidden = !any; clear.textContent = 'Clear my progress'; sure = false;
+    };
+    clear.addEventListener('click', () => { if (!sure) { sure = true; clear.textContent = 'Push again to clear it'; return; } try { localStorage.removeItem(STORE); } catch { /* there is none */ } draw(); next.focus(); });
+    clear.addEventListener('blur', () => { if (sure) draw(); });
+    draw(); addEventListener('storage', draw); addEventListener('pageshow', (e) => { if (e.persisted) draw(); });
+  }
+</script>
+
+<style>
+  .pl { margin-top: 1.75rem; }
+  .pl [hidden] { display: none; }
+  .pl-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.7rem 1rem; border: 1px solid var(--hud-edge-strong); border-radius: var(--r2); background: var(--hud-raise); }
+  .pl-top p { flex: 1 1 8rem; margin: 0; font-weight: 600; color: var(--sl-color-white); font-variant-numeric: tabular-nums; }
+  .pl-top :is(a, button) { display: inline-flex; align-items: center; min-height: 2.2rem; padding: 0 0.85rem; font: 500 0.9rem/1.25 var(--sl-font); border: 1px solid var(--hud-edge-strong); border-radius: var(--r1); background: none; color: var(--sl-color-white); text-decoration: none; cursor: pointer; }
+  .pl-top .pl-next { color: var(--sl-color-black); background: var(--sl-color-white); border-color: var(--sl-color-white); font-weight: 600; }
+  .pl-top button { color: var(--sl-color-gray-2); border-color: transparent; }
+  .pl-top button:hover { border-color: var(--hud-edge-strong); }
+  h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 2rem 0 0.25rem; font-size: 1.15rem; font-weight: 600; color: var(--sl-color-white); }
+  h2 :global(.ico) { align-self: center; width: 1.25rem; height: 1.25rem; color: var(--pc); }
+  h2 span { font-size: 0.88rem; font-weight: 400; color: var(--sl-color-gray-3); }
+  h2 span a { color: var(--sl-color-gray-2); }
+  ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hud-edge); }
+  li { border-bottom: 1px solid var(--hud-edge); }
+  li a { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.25rem; color: var(--sl-color-gray-1); text-decoration: none; }
+  li a:hover { background: var(--hud-raise); color: var(--sl-color-white); }
+  li b { font-weight: 500; }
+  .m { flex: none; font-size: 0.84rem; color: var(--sl-color-gray-3); }
+  .m[data-s='solved'] { color: var(--rd-ok); }
+  .m[data-s='solved']::before { content: '✓ '; }
+</style>
