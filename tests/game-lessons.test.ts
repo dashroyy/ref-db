@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { massOf } from '../src/lib/game/mass.ts';
 import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
@@ -8,7 +9,6 @@ import { overall } from '../src/lib/game/outline.ts';
 import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
 import { setMake } from '../src/lib/game/make.ts';
 import { fire, propOf, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
-import { massOf } from '../src/lib/game/mass.ts';
 
 const at = (d: MotorDesign) => { const bb = burnBackOf(d); return { d, bb, f: fire(d, { tempC: 20, holds: true }, bb) }; }, near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const page = (p: string) => existsSync(new URL(`../src/content/docs/${p}.mdx`, import.meta.url));
