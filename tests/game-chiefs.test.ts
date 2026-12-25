@@ -37,3 +37,8 @@ test('the page asks the career before it shows the motor, in the report, in Comp
   const read = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8'), side = read('chiefside.ts'), page = read('looktest.ts');
   assert.match(side, /open\(code: string\) \{ const c = chiefFor\(code, hooks\.done\(\)\); if \(!c\) return;/); assert.match(side, /if \(!to\.won\) return/); assert.match(page, /chiefs: \(\) => chiefsOf\(board\.career\(\)\.done\)/); assert.match(page, /won: career\.done\.some\(\(q\) => q\.code === o\.code\)/);
 });
+
+test('an open line can be read on paper, and a size line comes back with its number', () => {
+  const page = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'), dims = readFileSync(new URL('../src/game/dims.ts', import.meta.url), 'utf8');
+  assert.ok(page.indexOf('.sheet .checks details[open] { background: none; }') > page.indexOf('.checks details[open] { background: #232425;'), 'the dark ground of an open line would hide the dark letters of a sheet'); assert.match(dims, /e\.text\.hidden = false; e\.lines\.style\.display = e\.heads\.style\.display = ''/);
+});

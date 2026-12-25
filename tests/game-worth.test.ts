@@ -1,4 +1,5 @@
 // The points beside an option are those of the score: the same as the bid of that very motor would bring, and they fit the number on the card.
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bidOf, burnBackOf, review } from '../src/lib/game/contract.ts';
@@ -32,3 +33,5 @@ test('an option with which a line would be missed has no points', () => {
 test('the plan of Make is that of the bid, whichever option was worked out first', () => {
   const m = missionOf('c-3')!, o = m.order, d = m.draft, bb = burnBackOf(d), t = termsOf(null, o); for (const q of choicesOf(d)[0].options) { const p = planOf(q.design, bb, t), b = bidOf(q.design, o, bb); assert.equal(p.cost, b.cost, q.name); assert.equal(p.days, b.days, q.name); }
 });
+
+test('the wall on Make is drawn also when a list has tried many motors since', () => { assert.doesNotMatch(readFileSync(new URL('../src/game/makepage.ts', import.meta.url), 'utf8'), /knownSound/, 'only the last few are remembered, so the page asks for it to be worked out'); });
