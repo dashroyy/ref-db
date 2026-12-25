@@ -54,8 +54,12 @@ export interface Noise { power: number; peakHz: number; core: number } // dB re 
 export function noiseOf(d: MotorDesign, jet: Jet): Noise {
   const w = 0.005 * 0.5 * jet.thrust * jet.speed, De = d.exitD / 1000; return { power: w > 0 ? 10 * Math.log10(w / 1e-12) : 0, peakHz: (0.02 * jet.speed) / De, core: 3.45 * De * (1 + 0.38 * jet.exitMach) ** 2 };
 }
-/** The direction in which a rocket is loudest, degrees from the direction of its jet: about 50° (SP-8072). The width of the lobe is a game value. */
+/** The direction in which a rocket is loudest, degrees from the direction of its jet: about 50° (SP-8072, fig. 9). */
 export const LOUDEST = 50;
+/** Sound pressure ÷ that on the loudest side, by degrees from the jet: the curve for chemical rockets in fig. 9 of SP-8072, read off the figure. Nearer to the axis than 8° one stands in the jet. */
+const LOBE: [deg: number, share: number][] = [[8, 0.29], [19, 0.42], [30, 0.6], [38, 0.78], [45, 0.93], [50, 1], [58, 0.9], [62, 0.81], [73, 0.61], [88, 0.41], [92, 0.38], [119, 0.22], [148, 0.15], [180, 0.11]];
+/** The lobe in dB against sound that goes the same way in all directions: 5 dB on the loudest side, where the sum over all directions gives 5.5, and 19 dB less than there behind the motor. */
+export function lobe(deg: number) { let i = 1; while (i < LOBE.length - 1 && LOBE[i][0] < deg) i++; const [a, p] = LOBE[i - 1], [b, q] = LOBE[i], k = Math.min(1, Math.max(0, (deg - a) / (b - a))), dB = (v: number) => 20 * Math.log10(v); return 5 + dB(p) + k * (dB(q) - dB(p)); }
 /** Nearer to the nozzle than two core lengths the sound comes from all round, and one source says nothing: print TOO_CLOSE and not a number. */
 export const tooClose = (n: Noise, dist: number) => dist < 2 * n.core;
 export const TOO_CLOSE = 'too close to say';
@@ -65,7 +69,7 @@ export const TOO_CLOSE = 'too close to say';
  */
 export function loudness(n: Noise, dist: number, angle: number) {
   if (n.power <= 0) return 0; const D = Math.max(1, 2 * n.core, dist), t = (angle * Math.PI) / 180, x = D * Math.cos(t) - 1.5 * n.core, y = D * Math.sin(t), r = Math.hypot(x, y), a = (Math.abs(Math.atan2(y, x)) * 180) / Math.PI;
-  return Math.max(0, n.power - 10 * Math.log10(2 * Math.PI * r * r) + 5 * Math.exp(-(((a - LOUDEST) / 30) ** 2)) - 7 * Math.min(1, Math.max(0, (a - 80) / 100)) - 0.004 * r);
+  return Math.max(0, n.power - 10 * Math.log10(2 * Math.PI * r * r) + lobe(a) - 0.004 * r);
 }
 /** The noise of a motor at a chamber pressure (MPa) and a throat (mm), and how loud it is 100 m away on its loudest side, dB. */
 export const at100 = (d: MotorDesign, p: number, throatD: number, outside = P_AMB, cEff = 1) => { const noise = noiseOf(d, jetOf(d, p, throatD, outside, cEff)); return { noise, dB: loudness(noise, 100, LOUDEST) }; };
