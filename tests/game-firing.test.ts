@@ -146,6 +146,9 @@ test('no row of the results or of the reports has a hole in it, and each leads t
     for (const s of losses(o.d, o.f, o.cond.outside).steps) assert.ok(Number.isFinite(s.isp) && !/NaN|undefined/.test(s.say), `${name}: ${s.label}`);
   }
   assert.equal(resultsOf({ ...motors.good, report: undefined, read: undefined }).filter((r) => r.key.startsWith('r-')).length, 0, 'the report comes only with a record');
+  // the throat before the burn is the one that was built, not the one that was drawn, so the growth is that of the firing
+  const wide = at(SANDBOX, { holds: true, built: { rate: 1, area: 1, throat: 1.02, wall: 1, strength: 1 } }), row = resultsOf(wide).find((r) => r.key === 'wear')!, first = wide.f.frames[0].throat, last = wide.f.frames.at(-1)!.throat, close = (text: string, to: number) => assert.ok(Math.abs(+text - to) <= 0.0501, `${text} vs ${to}`);
+  assert.ok(first > 1.005 * SANDBOX.throatD); const [was, is] = row.value.match(/[\d.]+/g)!; close(was, first); close(is, last); close(row.how[0].match(/[\d.]+/)![0], 100 * ((last / first) ** 2 - 1));
 });
 
 test('the full results judge the design: the made motor is only told, the jet is taken at its weakest, and the prying takes no points', () => {

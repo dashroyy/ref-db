@@ -63,8 +63,9 @@ function plot(runs: Run[], key: 'p' | 'F', name: string, unit: string, tall: num
 // ---- the drawings ----
 const inside = (e: SVGElement, s: string) => { e.innerHTML = s; return e; }; // `s` is only what drawing.ts made out of numbers
 const section = (q: Drawing, say: string) => inside(svg('svg', { viewBox: `0 0 ${q.w} ${q.h.toFixed(2)}`, role: 'img', 'aria-label': say, class: 'ds-section', style: `aspect-ratio: ${q.w} / ${q.h.toFixed(2)}` }), q.svg);
+const cutScale = (d: MotorDesign, q: Drawing) => SCALES.find((s) => s >= q.scale && d.caseOd / s <= (q.cuts.length > 1 ? 21 : 43)) ?? 50; // mm of paper for the case, and never larger than the section
 function cuts(d: MotorDesign, q: Drawing): HTMLElement {
-  const room = q.cuts.length > 1 ? 21 : 43, scale = SCALES.find((s) => s >= q.scale && d.caseOd / s <= room) ?? 50; // mm of paper for the case, and never larger than the section
+  const scale = cutScale(d, q);
   return h('figure', { className: 'ds-cuts' }, h('div', {}, ...q.cuts.map((c) => { const a = acrossOf(d, c.x, scale); return h('div', {}, inside(svg('svg', { viewBox: `0 0 ${a.size.toFixed(2)} ${a.size.toFixed(2)}`, style: `width: calc(${a.size.toFixed(2)} * var(--u)); height: calc(${a.size.toFixed(2)} * var(--u))`, role: 'img', 'aria-label': `Cut ${c.name}–${c.name} across the charge` }), a.svg), h('b', {}, `${c.name}–${c.name}, 1:${scale}`)); })), h('figcaption', {}, d.port.kind === 'end' ? 'The charge has no port. It burns from the end at the nozzle.' : 'Dashed: the burning surface after a third and two thirds of the web.'));
 }
 
@@ -81,7 +82,7 @@ export function pagesOf(d: MotorDesign, s: Sheet, head: Head, tall = 440): HTMLE
   const q = drawingOf(d), c = head.company, name = head.name || 'Solid rocket motor', owner = c?.name || UNNAMED, mark = () => (c?.name ? [logo(c.mark, 36, '#ffffff')] : []), own = () => (c?.name ? named(c.name, c.mark) : owner);
   const top = (small: boolean) => h('div', { className: small ? 'ds-head small' : 'ds-head' }, ...mark(), h('div', {}, h('b', {}, own()), ...(small ? [] : [h('span', {}, head.trade)])), h('div', { className: 'ds-name' }, h('h3', {}, h('bdi', {}, name)), h('span', {}, small ? 'Data sheet, continued' : `Data sheet, ${head.day}`)));
   const cell = (label: string, ...v: (Node | string)[]) => h('div', {}, h('small', {}, label), h('span', {}, ...v));
-  const block = (n: number) => h('div', { className: 'ds-block' }, cell('Owner', ...mark(), own()), cell('Title', h('bdi', {}, name)), cell('Document', 'Data sheet'), cell('Sheet', `${n} of 2`), cell('Status', s.status), cell('Order', head.order), cell('Date', head.day), cell('Scale', `1:${q.scale}`), h('p', {}, 'Made with the Rocket Design Simulator, rocketengdatabase.com/game'), h('p', {}, 'Dimensions in mm. Do not scale the print.'));
+  const block = (n: number) => h('div', { className: 'ds-block' }, cell('Owner', ...mark(), own()), cell('Title', h('bdi', {}, name)), cell('Document', 'Data sheet'), cell('Sheet', `${n} of 2`), cell('Status', s.status), cell('Order', head.order), cell('Date', head.day), cell('Scale', `1:${n > 1 ? cutScale(d, q) : q.scale}`), h('p', {}, 'Made with the Rocket Design Simulator, rocketengdatabase.com/game'), h('p', {}, 'Dimensions in mm. Do not scale the print.'));
   const page = (n: number, ...kids: (Node | string)[]) => h('article', { className: 'ds', 'aria-label': `Data sheet, sheet ${n} of 2` }, h('div', {}, ...kids, block(n)));
   const temps = s.runs.map((r) => degrees(r.tempC)), key = s.runs.length < 2 ? [] : [h('p', { className: 'ds-key' }, ...s.runs.map((r) => h('span', {}, svg('svg', { viewBox: '0 0 110 20', 'aria-hidden': 'true' }, svg('path', { d: 'M0 10H110', class: 'ds-l', ...dash(r) })), degrees(r.tempC))))];
   const cutsAt = q.cuts.map((v) => `${v.name}–${v.name}`).join(' and ');
