@@ -1,0 +1,39 @@
+// The parts of the card that answer "is it good, and why": the figures of a motor without an order beside what is usual, what moves a line of a
+// check, the advice of the last batch with links to what it speaks of, and what sending a sandbox motor to a contract will change.
+import { toContract, type Order } from '../lib/game/contract.ts';
+import type { MotorDesign } from '../lib/game/motor.ts';
+import { moversOf, placesIn, type Place } from '../lib/game/places.ts';
+import { factsOf } from '../lib/game/swap.ts';
+import { amount } from '../lib/game/span.ts';
+import type { Usual } from '../lib/game/usual.ts';
+import { h } from './dom.ts';
+import { term } from './words.ts';
+
+export type Go = (to: Place) => void;
+/** A link in the middle of a sentence. It is no <button>, because that does not break over two lines like the words round it. */
+export const textLink = (word: string, act: () => void) => h('span', { className: 'to', role: 'button', tabIndex: 0, textContent: word, onclick: act, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } } });
+const link = (word: string, to: Place, go: Go) => textLink(word, () => go(to));
+/** Under a line of a check: the choices and sizes that move it most. */
+export const moversRow = (key: string, d: MotorDesign, go: Go, ends = false): Node[] => { const all = moversOf(key, d, ends); return all.length ? [h('p', { className: 'movers' }, 'What moves it: ', ...all.flatMap((m, i) => [...(i ? [', '] : []), link(m.word, m.to, go)]), '.')] : []; };
+/** A piece of advice with a link on each phrase that names a choice, a size or a page. */
+export const adviceBits = (text: string, go: Go): (Node | string)[] => placesIn(text).map((b) => (b.to ? link(b.t, b.to, go) : b.t));
+
+const seconds = (t: number) => `${t < 10 ? t.toFixed(1) : t.toFixed(0)} s`, MARK = { below: 'below', usual: 'usual', above: 'above' };
+/** Four figures beside what is usual for a motor of this diameter and burn time, and why they are as they are. */
+export function figuresBox(u: Usual, d: MotorDesign, go: Go): Node[] {
+  const kind = `⌀ ${d.caseOd} mm, ${seconds(u.at.time)}`, notes = u.notes.map((n) => { const i = n.word && n.to ? n.text.indexOf(n.word) : -1; return h('p', {}, ...(i < 0 ? [n.text] : [n.text.slice(0, i), link(n.word!, n.to!, go), n.text.slice(i + n.word!.length)])); });
+  return [h('section', { className: 'usual', 'data-k': 'usual' }, ...(u.figures.length ? [h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, kind), h('th', { scope: 'col' }, 'Design'), h('th', { scope: 'col' }, 'Usual'), h('th', { scope: 'col', 'aria-label': 'Where it lies' }))),
+    h('tbody', {}, ...u.figures.map((f) => h('tr', {}, h('th', { scope: 'row' }, ...term(f.label)), h('td', { className: 'n' }, `${f.is.toFixed(f.places)}${f.unit}`), h('td', { className: 'n' }, `${f.lo.toFixed(f.places)} to ${f.hi.toFixed(f.places)}${f.unit}`), h('td', { className: f.state }, MARK[f.state])))))] : [h('p', { className: 'hint' }, `For ${kind} there is no usual motor to set beside this one: it burns far shorter or longer than others of its diameter.`)]),
+    ...notes, ...(u.figures.length ? [h('p', { className: 'hint' }, 'Usual: where four in five of the motors lie that the design helper draws for this diameter and burn time (game values).')] : []))];
+}
+
+/** Before a sandbox motor goes to the contract: what will change, and the way to leave it alone. */
+export function sendBox(d: MotorDesign, o: Order, send: () => void, stay: () => void): Node {
+  const { design: e, kept } = toContract(d, o), a = factsOf(d), b = factsOf(e), mm = (v: number) => `${Math.round(v).toLocaleString('en-GB')} mm`, rows: [string, string, string][] = [['Case diameter', mm(d.caseOd), mm(e.caseOd)], ['Whole length', mm(a.length), mm(b.length)], ['Charge length', mm(d.grainLength), mm(e.grainLength)], ['Total mass', `${amount(a.mass)} kg`, `${amount(b.mass)} kg`], ['Impulse', `${amount(a.impulse)} kN·s`, `${amount(b.impulse)} kN·s`], ['Peak pressure', `${a.peak.toFixed(1)} MPa`, `${b.peak.toFixed(1)} MPa`], ['Action time', `${a.time.toFixed(1)} s`, `${b.time.toFixed(1)} s`]];
+  return h('section', { className: 'note sending', 'data-k': 'sending', role: 'group', 'aria-labelledby': 'sending-t' }, h('p', {}, h('b', { id: 'sending-t', tabIndex: -1 }, `Contract ${o.code} would change this motor.`)),
+    h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Size')), h('th', { scope: 'col' }, 'Now'), h('th', { scope: 'col' }, 'There'))), h('tbody', {}, ...rows.map(([name, x, y]) => h('tr', { className: x === y ? '' : 'moved' }, h('th', { scope: 'row' }, name), h('td', { className: 'n' }, x), h('td', { className: 'n' }, y))))),
+    ...kept.map((k) => h('p', {}, k)), ...(b.peak > 1.15 * a.peak ? [h('p', {}, 'The peak goes up because a longer, thinner charge has more burning surface for its throat. The nozzle needs a new size there.')] : []), h('p', {}, 'The motor in the sandbox stays as it is. Check it here to see if it is sound without a contract.'),
+    h('div', { className: 'row' }, h('button', { type: 'button', className: 'main', textContent: 'Stay in the sandbox', onclick: stay }), h('button', { type: 'button', textContent: 'Send it, changed', onclick: send })));
+}
+/** Does the contract take the motor as it is? */
+export const goesAsItIs = (d: MotorDesign, o: Order) => !toContract(d, o).kept.length;

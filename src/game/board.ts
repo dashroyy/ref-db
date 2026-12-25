@@ -38,11 +38,11 @@ export function medal(key: Medal | null, size = 48) {
 export const nameOf = (m: Medal) => MEDALS.find((q) => q.key === m)!.name;
 
 /** What each line counts, and what the rival offers for it, side by side. With `yours` the bid of the player stands above that of the rival. */
-export function bidTable(o: Pick<Order, 'weights' | 'rival'>, yours?: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'> | null) {
+export function bidTable(o: Pick<Order, 'weights' | 'rival'>, yours?: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'> | null, before = false) { // before: that of the design as it was checked last
   const say = (b: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'>) => [sayLine('mass', b.mass), sayLine('cost', b.cost), sayLine('days', b.days), sayLine('reliability', b.lost).replace(' lost', '').replace('fewer than ', '< ')], w = o.weights, rival = say(o.rival), mine = yours ? say(yours) : null, better = yours ? [yours.mass < 0.999 * o.rival.mass, yours.cost < 0.999 * o.rival.cost, yours.days < 0.999 * o.rival.days, yours.lost < 0.999 * o.rival.lost] : [];
   const head = (name: string, share: number) => { const bar = h('i'); bar.style.width = `${Math.min(100, 2 * share)}%`; return h('th', { scope: 'col' }, `${name} ${share}%`, h('div', { className: 'mini', 'aria-hidden': 'true' }, bar)); }; // half of all fills the bar
   return h('table', { className: 'bid' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Bid')), head('Mass', w.mass), head('Cost', w.cost), head('Days', w.days), head('Lost', w.reliability)),
-    ...(mine ? [h('tr', { className: 'mine' }, h('th', { scope: 'row' }, ...firm().tag()), ...mine.map((t, i) => h('td', { className: better[i] ? 'ok' : '' }, t)))] : []), h('tr', {}, h('th', { scope: 'row' }, 'Rival'), ...rival.map((t) => h('td', {}, t))));
+    ...(mine ? [h('tr', { className: before ? 'before' : 'mine' }, h('th', { scope: 'row' }, ...(before ? ['Before'] : firm().tag())), ...mine.map((t, i) => h('td', { className: better[i] && !before ? 'ok' : '' }, t)))] : []), h('tr', {}, h('th', { scope: 'row' }, 'Rival'), ...rival.map((t) => h('td', {}, t))));
 }
 /** The rules of the score, as a list. */
 export const rulesList = () => h('ol', { className: 'rules' }, ...RULES.map((r) => h('li', {}, r)));
