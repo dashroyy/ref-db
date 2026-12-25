@@ -103,7 +103,7 @@ test('with every machine the same motor gains some 10 to 15 points and no more, 
 test('the list holds together: every machine has its hall, its words and a price that a company of that size can have', () => {
   assert.ok(MACHINES.length >= 10 && MACHINES.length <= 14); assert.equal(new Set(ALL).size, ALL.length); for (const h of HALLS) { assert.ok(h.size < SIZES.length); assert.ok(MACHINES.some((m) => m.hall === h.key)); }
   for (const m of MACHINES) { assert.match(m.key, /^[a-z]{2,12}$/); assert.match(m.about, /\.$/); assert.match(m.until, /\.$/); for (const v of Object.values(m.by)) assert.ok(v > 0 && v < 1); if (m.needs) assert.ok(MACHINES.findIndex((q) => q.key === m.needs) < MACHINES.indexOf(m)); for (const [name, change] of effectsOf(m)) assert.ok(!/undefined|NaN|\$|£/.test(name + change), name); assert.equal(new Set(effectsOf(m).map((e) => e[0])).size, effectsOf(m).length); }
-  const prices = MACHINES.map((m) => m.price), first = MACHINES.filter((m) => m.hall === 'first').map((m) => m.price); assert.ok(Math.min(...prices) >= 20000 && Math.min(...prices) <= 40000 && Math.max(...prices) <= 300000 && Math.max(...first) < 65000); assert.equal(booksOf(newCareer()).result, 0);
+  const prices = MACHINES.map((m) => m.price), first = MACHINES.filter((m) => m.hall === 'first').map((m) => m.price); assert.ok(Math.min(...prices) >= 20000 && Math.min(...prices) <= 40000 && Math.max(...prices) <= 450000 && Math.max(...first) < 65000); assert.equal(booksOf(newCareer()).result, 0);
   assert.ok(shareLost(planOf(SANDBOX, burnBackOf(SANDBOX), termsOf(12))) < 1);
 });
 

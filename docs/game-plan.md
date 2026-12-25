@@ -160,7 +160,10 @@ Reading the website never costs points.
 - **Logo:** one of 72 symbols or two letters, 19 frames, 11 finishes, two colours of 20, ten letterings, and suggestions that fit the
   name. Name and logo stand on every motor by themselves, on both sides, and on the boards of the range.
 - **Career:** medals and five ranks, kept in the browser.
-- **Sandbox** and sixteen **lessons**.
+- **Workshop:** fourteen machines, each a set of factors on numbers that exist: cost, days, flaws, scatter. They are bought from what the contracts brought in, never on
+  credit, and sold for 60%. Nothing is unlocked by them. The rival, the weekly table, the campaign and the lessons always have the standard shop. In the code the floor is an
+  optional value in `Terms`: without it every number is that of the standard shop to the last bit, and a link, a design or a code never carries one.
+- **Sandbox** and twenty-two **lessons**.
 - **Campaign:** nine contracts written by hand. Eight follow the phases of the site: Select, Design, Size, Join, Verify, Detail, Make and
   Release. Each turns on one decision of its phase, and the finale needs all of them. They can be played in any order. The debrief says what
   decided the order, what a chief engineer would have done, and where to read on.
@@ -311,7 +314,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `flow.worker.ts`, `orders.worker.ts` | Solving the flow and making the orders beside the page |
 | `camera.ts`, `icons.ts`, `dom.ts`, `flow.ts`, `flowpanel.ts`, `insidepanel.ts` | Camera, icons, small helpers, the panels beside the range |
 
-- **Learn:** sixteen lessons at the bench. Each opens a motor with a fault in the sandbox and measures the goals while the player
+- **Learn:** twenty-two lessons at the bench, from the throat and the port to throat wear read from the trace, which check finds what, size, a wide cone at sea level, and the chain of steps that sets the date. Each opens a motor with a fault in the sandbox and measures the goals while the player
   works. The player's own design is kept and comes back.
 - **Full results:** each number opens to its meaning, its working and the page of the site. Then the losses, from a perfect
   nozzle at the peak pressure down to this motor; what 5% more on each size does; and up to four of 24 saved designs side by
