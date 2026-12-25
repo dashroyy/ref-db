@@ -14,7 +14,7 @@ export const QUIZ: Quiz = { phase: 'detail', questions: [
     art: 'frame', alt: 'A drawing of a flange with a spigot: six holes with their size and a frame for the position tolerance, two datums, a boxed bolt circle and a title block.',
     spots: [
       { x: 8.8, y: 60, name: 'the boxed diameter of the bolt circle', no: 'An exact dimension puts the centre of the zone in its place. It has no tolerance, and it gives none.' },
-      { x: 75.5, y: 12, name: 'the size of the holes', no: 'It says how large a hole may be. Without a modifier in the frame, a larger hole earns nothing.' },
+      { x: 57.5, y: 10.4, name: 'the size of the holes', no: 'It says how large a hole may be. Without a modifier in the frame, a larger hole earns nothing.' },
       { x: 69.8, y: 33.3, name: 'the letter M after the tolerance', right: true },
       { x: 90, y: 33.3, name: 'the datum B', no: 'A datum of its own size could let the whole pattern shift, but only with an M beside it. It does not enlarge the zone of a hole.' },
     ],

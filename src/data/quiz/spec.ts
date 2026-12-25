@@ -88,7 +88,7 @@ export const QUIZ: Quiz = { phase: 'spec', questions: [
     spots: [
       { x: 8.8, y: 60, name: 'the boxed diameter of the bolt circle', no: 'A dimension in a box is exact. It says where a tolerance zone lies, and has no tolerance itself.' },
       { x: 60.5, y: 33.3, name: 'the ⌀0.2 in the frame', no: 'This is the zone for the axis of a hole, and for nothing else on the part.' },
-      { x: 36.5, y: 44, name: 'the texture symbol', no: 'It says how rough the spigot may be, not how long it is.' },
+      { x: 39.8, y: 44.3, name: 'the texture symbol', no: 'It says how rough the spigot may be, not how long it is.' },
       { x: 77, y: 76.7, name: 'the title block', right: true },
     ],
     why: 'The general tolerances in the title block apply to every dimension without a tolerance of its own. They are for features without a function. On a seal groove or a pilot, they are a requirement that nobody decided.',
