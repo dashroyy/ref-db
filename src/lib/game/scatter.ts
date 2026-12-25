@@ -41,6 +41,8 @@ export function makeSpread(nx: number, ny: number, nz: number) {
     grid(g: Grid) { G = g; widths(wx, g.X); widths(wy, g.Y); widths(wz, g.Z); },
     /** The two halves of the work of a new state, `trace` and `join`. The straight light: how much smoke lies between each cell and the nearest point of the flame, found from cell to cell outwards (upwind), and what is scattered for the first time. Then the exchange between the cells. */
     reach(s: Glow) { this.trace(s); this.join(); },
+    /** Instead of `trace`, for smoke that burns: what each cell sends out by itself, its volume counted in. There is no line of light then, and nothing comes straight from one. */
+    burn(s: Float32Array) { for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const c = i + nx * (j + ny * k); first[c] = s[c] / this.volume(i, j, k); depth[c] = 30; } }, volume: (i: number, j: number, k: number) => wx[i] * wy[j] * wz[k],
     trace(s: Glow) {
       const { X, Y, Z } = G!, len = Math.max(0.05, s.x1 - s.x0); let k0 = 0, j0 = 0; while (k0 < nz - 1 && Math.abs(Z[k0 + 1] - s.z) < Math.abs(Z[k0] - s.z)) k0++; while (j0 < ny - 1 && Math.abs(Y[j0 + 1] - s.y) < Math.abs(Y[j0] - s.y)) j0++;
       let ia = 0; while (ia < nx - 1 && X[ia] < s.x0) ia++; let ib = ia; while (ib < nx - 1 && X[ib + 1] <= s.x1) ib++; // the cells beside the flame
