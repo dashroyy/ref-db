@@ -138,10 +138,11 @@ site already teaches. Proof testing screens large flaws but uses some life.
 5. **Medals.** Bronze for an accepted batch, silver from 60 points, gold from 80, platinum from 94.
 
 The seed belongs to the order, so everyone has the same luck: a flaw waits in the same motor until an inspection looks for it.
-Balance was searched on 120 orders. Of the best designs, 49% had a case of aluminium 6061 and none of the other metals and composites
-more than 13%; 63% were turned from bar; 41% had a slotted bore and 39% a round one; 40% had more than one nozzle, and 13% a nozzle
-inside the case. Clear favourites are left: an aluminium closure, a graphite insert and a nitrile seal. Inconel, aged titanium,
-carbon-carbon parts and a titanium closure won nothing, and stay for the sandbox.
+Balance is searched each time the stock grows. The last count was over 60 orders with everything that can be chosen, one pass over all
+choices from the best design of an older search, so it is no proven optimum. A case of aluminium 6061 is in 43% of the best designs, EPDM
+insulation in 47%, a graphite throat in 53%, propellant A in 33% and a closure of 7075 in 63%. No material that came later is in more than 27%
+(the cotton phenolic tube). A few win nothing, such as 300M, aluminium-lithium 2195 and carbon/bismaleimide. They stay as tempting choices, and
+their words say what they cost. A test holds 27 best designs with the options that win and lose in them.
 
 Reading the website never costs points.
 
@@ -207,7 +208,20 @@ graphics server for each player.
 of 30 MB. If the game outgrows that, move the large files or the whole site to a host with a bigger allowance.
 
 **Weekly table.** The browser sends the design, never the score. The service runs the same code and works out the points
-itself, which stops most cheating. The names of companies are filtered, and no email address or other personal detail is kept.
+itself, which stops most cheating. No email address or other personal detail is kept.
+
+- **Nothing is lost on the way.** A delivered motor goes on a waiting list in the browser first (`waiting.ts`). It leaves the list only when the
+  service has taken it or says never. The page tries again every 15 minutes until the week is over, and “This week” names what will never be taken.
+- **What the service answers.** Status 400 means never, everything else means later. The site and the service are published apart. If the page is
+  newer, with a higher `GENERATOR` or a material that the service does not know, the motor waits. A page that is older is told to load again. So
+  publish the service whenever the page is published.
+- **Names.** `service/src/names.ts` refuses obscene names, with a short list of its own for moved letters and a list of exceptions. Names that look
+  alike count as one. Greek letters may stand as symbols. The owner hides the rest by hand (`service/README.md`). A refused name stops no motor, and
+  a company on the books keeps its name until the table takes a new one.
+- **How long things stay.** A company without results goes after a week, results after five weeks, the host's backups after 30 days.
+- **Limits.** 60 calls in ten minutes for each address (IPv6 by its /64). The service sends 200 rows; the page shows 50 and the player's own.
+
+**No code from other hosts.** `tests/outside.test.ts` holds that no page of the site loads a script, a frame, a style sheet or a module from another host.
 
 **Visits.** A small count of the visits of the last seven days at the foot of each page, by GoatCounter, without cookies. It
 is off until its site code stands in `src/data/visits.ts`.
@@ -246,7 +260,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | File in `src/lib/game/` | Holds |
 |---|---|
 | `motor.ts`, `chamber.ts`, `portburn.ts` | Motor design, firing with erosive burning, throat wear, defects, resonance |
-| `stock.ts` | The materials and the invented propellants to choose from; a test compares the values with the site's library |
+| `stock.ts` | 21 case materials, 6 insulations, 9 throat inserts, 6 exit cones, 7 closures, 7 O-ring rubbers and twelve invented propellants. A test compares the values with the site's library, and a number that the library does not give is marked as a game value |
 | `outline.ts`, `mass.ts` | The outline of every part. The picture, the mass and the mesh all use it |
 | `heat.ts` | Temperatures of the case and the nozzle, in the burn and for 300 s after it |
 | `fem.ts`, `shell.ts` | The finite-element model of the case, domes and closure |
@@ -264,7 +278,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `sheet.ts`, `drawing.ts`, `files.ts` | The data sheet, its drawing to scale, the tables that can be saved |
 | `ownmix.ts`, `ashby.ts` | A propellant with the player's own numbers; the options of a list as points on a chart |
 | `radiate.ts`, `nozzleread.ts`, `scatter.ts`, `tone.ts`, `seen.ts`, `leftover.ts` | Glow and emissivity, reading the nozzle's temperatures, light in smoke and haze, the tone curve, the camera of the range, what a firing leaves behind |
-| `waiting.ts` | Motors on their way to the weekly table |
+| `waiting.ts` | Motors on their way to the weekly table, until the service has taken them or says that it never will |
 
 | File in `src/game/` | Holds |
 |---|---|
@@ -299,8 +313,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   start, and the heat model takes that into account. The resonance and the gas speed still use one port.
 - **Ways to build it:** a second port shape at the nozzle end, grooves, a tapered core, open or rounded star tips, zones of insulation,
   bolts, a thread or a row of pins, one to six nozzles, a nozzle inside the case, a bell, a slim tail tube, and the materials
-  of every part. Each choice opens a list that tries an option live on the motor and says what it costs. A search over many
-  orders holds that none always wins. Left out: a charge that is potted or loose, and a ring joint.
+  of every part. Each choice opens a list that tries an option live on the motor and says what it costs. The
+  materials and the propellants also stand on a chart with two axes that the player picks, among them the mass and the cost of this motor with
+  each. A search over many orders holds that none always wins. Left out: a charge that is potted or loose, and a ring joint.
 - **Look:** nine paints, and a name for the motor. The name and the logo of the company stand on the case, straight on the paint, on a
   plate where the metal is bare, or on a band in the company's colour. The motor's own name stands under them in small.
 - **Contract:** the lines of the order, checked with their working on demand. The customer sets the diameter; the shape, the
@@ -317,9 +332,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   The contract has every handle but the diameter. A design sent there from another diameter is scaled, and its charge gets
   the length that holds the same propellant. Case: sixteen metals and five wound composites, wall, dome depth,
   a bolted or threaded closure, number, size and class of the bolts. Materials of the insulation (6), throat (9), cone (6), closures (7)
-  and O-ring (7). Twelve invented propellants, described by performance numbers only. Each number can be changed, and the changed
-  propellant can be kept under a name. Every list of materials opens as a chart too, with two properties as its axes. On the
-  range: temperature, cracks, a flaw in the case, wear, time of day, wind, humidity. A random design, and a link that holds
+  and O-ring (7). Twelve invented propellants, described by performance numbers only. Each number can be changed, and the set can be
+  kept under a name of the player's own, at most twelve in this browser. It travels with a saved design and a link. Contracts and the weekly
+  table allow only the listed ones. On the range: temperature, cracks, a flaw in the case, wear, time of day, wind, humidity. A random design, and a link that holds
   the design.
 - **Studio layers:** stress, burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn 8 times too large,
   infrared, sensors, and a UV lamp with penetrant.
@@ -378,7 +393,10 @@ GoatCounter (`CODE` in `src/data/visits.ts`). Both are switched off until then.
 Not yet looked at: Firefox and Safari, a real phone, a slow laptop, a screen reader.
 
 Ideas, not agreed: events in the middle of a contract (a late supplier, a part out of tolerance), a failure-investigation mode, drawing
-sign-off, a chart of mass against cost.
+sign-off.
+
+Left out: a propellant whose rate hardly changes between two pressures. The site's functions for the port and the chamber, and the reduction of
+the test record, all assume one power law.
 
 ## Risks
 
