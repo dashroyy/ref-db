@@ -11,6 +11,8 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
   words of the pages, and it also gives values: type *M10 tap drill*, *6082-T6*, *25 H7/g6*, *60 ksi* or *K_IC*. The
   [list of calculators](../calculators/) has every tool, and the **Calculator** button at the top of a page goes straight
   to the one on that page.
+- **Do you need a formula?** The [formula finder](../formulas/) has the display formulas of the pages. Search for a symbol
+  or a name, or say what you look for and what you know. It copies a formula for a spreadsheet, as Python or as LaTeX.
 
 ## Finding your way
 

@@ -4,7 +4,7 @@
 import { isMinMax, norm, search, shown, type Cell, type RefTable } from './reftables.ts';
 import { isoFit, HOLE_LETTERS, SHAFT_LETTERS, GRADES } from './fits.ts';
 
-export type Kind = 'tool' | 'topic' | 'symbol' | 'standard' | 'alloy' | 'game';
+export type Kind = 'tool' | 'topic' | 'formula' | 'symbol' | 'standard' | 'alloy' | 'game';
 /** A thing with a name: the kind, the title, the second line, the link, a second name, and other words that find it. */
 export interface Entry { k: Kind; t: string; s: string; u?: string; n?: string; w?: string }
 /** A material: the name, its key, the family, then the properties in the order of PROPS (null: not in the library). */
@@ -61,7 +61,7 @@ export function score(words: string[], title: string, more = '', sentence = ''):
   return sum / words.length + 3 * Math.min(1, words.length / Math.max(1, a.n));
 }
 
-const WEIGHT: Record<Kind, number> = { game: 6, topic: 3, tool: 2.5, symbol: 0, standard: 0, alloy: -1 };
+const WEIGHT: Record<Kind, number> = { game: 6, topic: 3, tool: 2.5, formula: 0.5, symbol: 0, standard: 0, alloy: -1 };
 /** Where an entry leads, when the entry does not say it: the lists that a reader can search on their own page. */
 const listUrl = (e: Entry) => (e.k === 'standard' ? `drawing/standards/?calc=stcalc2&q=${encodeURIComponent(e.t.split(' / ')[0])}` : `materials/designations/?calc=xref&q=${encodeURIComponent(e.t)}`);
 export const entries = (list: Entry[], q: string): Answer[] => {
@@ -186,7 +186,7 @@ export function answers(q: string, data: Lookup, most = 8): Answer[] {
   const find = (q: string) => {
     const mats = materials(data.materials, q), e = entries(data.entries, q), t = data.tables.flatMap((x) => rows(x.list, x.page, q)).sort((x, y) => y.score - x.score), some = (k: Kind, n: number) => e.filter((x) => x.k === k).slice(0, n);
     // no kind of answer pushes the others off the list
-    return [...some('game', 1), ...t.slice(0, 5), ...mats.slice(0, 5), ...some('tool', 4), ...some('topic', 3), ...some('symbol', 3), ...some('standard', 3), ...(mats.length ? [] : some('alloy', 3))];
+    return [...some('game', 1), ...t.slice(0, 5), ...mats.slice(0, 5), ...some('tool', 4), ...some('topic', 3), ...some('formula', 3), ...some('symbol', 3), ...some('standard', 3), ...(mats.length ? [] : some('alloy', 3))];
   };
   const one = [unit(q), fit(q)].filter((a): a is Answer => !!a), words = wordsOf(q);
   let all = find(q);

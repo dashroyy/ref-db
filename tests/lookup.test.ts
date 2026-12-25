@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { answers, cells, fit, unit, wordsOf, type Lookup } from '../src/lib/lookup.ts';
 import { anchor, lookupData } from '../src/lib/lookupdata.ts';
+import { formulaEntries, formulaList } from '../src/lib/formulalist.ts';
 import { SYMBOLS } from '../src/data/symbols.ts';
 import { THREAD_TABLES } from '../src/lib/threadtables.ts';
 import { ORING_TABLES } from '../src/lib/oringtables.ts';
@@ -13,7 +14,8 @@ const root = new URL('../src/content/docs/', import.meta.url);
 const pages = new Map(readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => /\.mdx?$/.test(f)).map((f) => [f.replace(/\\/g, '/').replace(/\.mdx?$/, ''), readFileSync(new URL(f.replace(/\\/g, '/'), root), 'utf8')]));
 const field = (t: string, k: string) => (new RegExp(`^${k}: *(.+)$`, 'm').exec(t)?.[1] ?? '').replace(/^(['"])(.*)\1$/, '$2');
 const data: Lookup = JSON.parse(JSON.stringify(lookupData(new Map([...pages].map(([k, t]) => [k, { title: field(t, 'title'), description: field(t, 'description') }])))));
-const full: Lookup = { ...data, tables: data.tables.map((t) => ({ ...t, list: t.file === 'thread-tables.json' ? THREAD_TABLES : ORING_TABLES })) }; // as when the rows are loaded
+const formulas = formulaEntries(formulaList(pages));
+const full: Lookup = { ...data, entries: [...data.entries, ...formulas], tables: data.tables.map((t) => ({ ...t, list: t.file === 'thread-tables.json' ? THREAD_TABLES : ORING_TABLES })) }; // as when the rows are loaded
 const ask = (q: string) => answers(q, full), first = (q: string) => ask(q)[0];
 
 test('a thread size with a word finds the value itself', () => {
@@ -53,6 +55,13 @@ test('a symbol, a calculator, a topic and a standard', () => {
   assert.match(first('ISO 286').t, /^ISO 286/);
   assert.equal(first('4340 heat treatment').t, 'Steel heat treatment'); // nothing holds all the words: the nearest things
   assert.deepEqual(ask(''), []); assert.deepEqual(ask('of the'), []); assert.deepEqual(ask('zzqx'), []);
+});
+
+test('a formula is found by its name and by its letters, after the calculator that works it out', () => {
+  const at = (q: string, t: string) => ask(q).findIndex((a) => a.k === 'formula' && a.t === t);
+  for (const [q, t] of [['tightening torque and preload', 'Tightening torque and preload'], ['saint robert', 'Burn rate against pressure (Saint-Robert’s law)'], ['peak acceleration drop', 'Peak acceleration of a drop'], ['formula hoop stress', 'Hoop stress and axial stress of a thin cylinder']]) assert.ok(at(q, t) >= 0, `${q}: ${ask(q).map((a) => a.t).join(' | ')}`);
+  assert.equal(first('hoop stress').k === 'formula', false); assert.ok(ask('hoop stress').some((a) => a.k === 'formula'));
+  assert.ok(formulas.every((f) => /^start\/formulas\/#f-[a-z0-9-]+$/.test(f.u!) && !/[\\{}]/.test(f.s + f.w))); assert.ok(JSON.stringify(formulas).length < 60_000);
 });
 
 test('an ISO fit has the same limits as the calculator of the page', () => {

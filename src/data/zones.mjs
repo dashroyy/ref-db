@@ -233,6 +233,7 @@ export const CORE = [
 export const BRIEFING = [
   { slug: 'start/how-to-use', label: 'How to use' },
   { slug: 'start/calculators', label: 'Calculators' },
+  { slug: 'start/formulas', label: 'Formulas' },
   { slug: 'start/site-map', label: 'Site map' },
 ];
 

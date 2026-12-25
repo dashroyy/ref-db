@@ -1,11 +1,11 @@
 // The search box while it is in use: the direct answers (src/lib/lookup.ts) at each key, then the text of the pages (Pagefind).
 // src/components/overrides/Search.astro loads this file when the box opens for the first time.
 import { pagefindUserConfig } from 'virtual:starlight/pagefind-config';
-import { answers, type Answer, type Lookup } from '../lib/lookup';
+import { answers, type Answer, type Entry, type Lookup } from '../lib/lookup';
 import { visits } from './recent';
 
-const ICON: Record<Answer['k'], string> = { game: 'flame', tool: 'calculator', topic: 'file-text', symbol: 'math-function', standard: 'list-details', alloy: 'atom', material: 'atom', row: 'table', table: 'table', fit: 'ruler-measure', unit: 'ruler-measure' };
-const KIND: Record<Answer['k'], string> = { game: 'Game', tool: 'Calculator', topic: 'Topic', symbol: 'Symbol', standard: 'Standard', alloy: 'Other names', material: 'Material', row: 'Table', table: 'Table', fit: 'Fit', unit: 'Copy' };
+const ICON: Record<Answer['k'], string> = { game: 'flame', tool: 'calculator', topic: 'file-text', formula: 'math-function', symbol: 'math-function', standard: 'list-details', alloy: 'atom', material: 'atom', row: 'table', table: 'table', fit: 'ruler-measure', unit: 'ruler-measure' };
+const KIND: Record<Answer['k'], string> = { game: 'Game', tool: 'Calculator', topic: 'Topic', formula: 'Formula', symbol: 'Symbol', standard: 'Standard', alloy: 'Other names', material: 'Material', row: 'Table', table: 'Table', fit: 'Fit', unit: 'Copy' };
 interface Hit { url: string; excerpt: string; meta: { title?: string }; sub_results: { title: string; url: string; excerpt: string; weighted_locations?: { balanced_score: number }[] }[] }
 interface Pagefind { options(o: object): Promise<void>; init(): Promise<void>; search(q: string): Promise<{ results: { data(): Promise<Hit> }[] }> }
 
@@ -84,4 +84,5 @@ export async function startSearch(el: HTMLElement) {
 
   loadText();
   data = await json<Lookup>('lookup.json');
+  json<Entry[]>('lookup-formulas.json').then((l) => { data.entries.push(...l); if (input.value.trim()) { found = answers(input.value, data); draw(true); } }).catch(() => { /* the other answers work without the formulas */ });
 }
