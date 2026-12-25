@@ -7,7 +7,7 @@ import type { MotorDesign } from './motor.ts';
 import type { Part } from './options.ts';
 
 /** One place of the page: a choice or a size of a part, a group of the Make tab (`plan`: its bill and its dates), or the range. */
-export interface Place { part?: Part; choice?: string; size?: string; make?: 'route' | 'look' | 'proof' | 'charge' | 'plan'; call?: boolean }
+export interface Place { part?: Part; choice?: string; size?: string; make?: 'route' | 'look' | 'proof' | 'charge' | 'plan' | 'dates'; call?: boolean }
 
 /** The phrases of the advice, the longer ones before those that are a part of them. */
 const PHRASES: [RegExp, Place][] = [
@@ -23,7 +23,8 @@ const PHRASES: [RegExp, Place][] = [
   [/an inspection of the case|a better inspection/, { make: 'look' }],
   [/a milder proof test|no proof test|a proof test/, { make: 'proof' }],
   [/a cheaper route for the case/, { make: 'route' }],
-  [/the largest parts of your bill|the step that the date waits for|The Make tab shows them/, { make: 'plan' }],
+  [/the largest parts of your bill/, { make: 'plan' }],
+  [/the step that the date waits for|The Make tab shows them/, { make: 'dates' }],
   [/your call/, { call: true }],
 ];
 export interface Bit { t: string; to?: Place }
@@ -34,8 +35,8 @@ export function placesIn(text: string): Bit[] {
   const out: Bit[] = []; let at = 0; for (const f of found.sort((a, b) => a.at - b.at)) { if (f.at > at) out.push({ t: text.slice(at, f.at) }); out.push({ t: f.t, to: f.to }); at = f.at + f.t.length; }
   if (at < text.length) out.push({ t: text.slice(at) }); return out;
 }
-/** What a design has at a place, to see whether the advice has been taken. The bill and the call are nothing that a design has. */
-export const valueAt = (d: MotorDesign, to: Place): string => (to.choice ? choiceOf(to.choice).now(d) : to.size ? String(getField(d, to.size)) : to.make && to.make !== 'plan' ? String(makeOf(d)[to.make]) : '');
+/** What a design has at a place, to see whether the advice has been taken. The bill, the schedule and the call are nothing that a design has. */
+export const valueAt = (d: MotorDesign, to: Place): string => (to.choice ? choiceOf(to.choice).now(d) : to.size ? String(getField(d, to.size)) : to.make && to.make !== 'plan' && to.make !== 'dates' ? String(makeOf(d)[to.make]) : '');
 export const valuesOf = (d: MotorDesign, text: string): string[] => placesIn(text).flatMap((b) => (b.to ? [valueAt(d, b.to)] : []));
 
 /** What moves a line of a check most, the first one first. `ends`: the case is hottest at the ends and not behind the charge. */

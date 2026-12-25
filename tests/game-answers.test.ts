@@ -67,6 +67,7 @@ test('every advice leads somewhere, and its words stay as they are', () => {
     assert.equal(bits.map((q) => q.t).join(''), text); const to = bits.filter((q) => q.to); for (const q of to) { real(q.to!); seen.add(JSON.stringify(q.to)); } if (/bad luck|nothing left to win/.test(text)) continue; assert.ok(to.length, text); linked++; assert.equal(valuesOf(d, text).length, to.length);
   } } assert.ok(linked > 200); assert.ok(seen.size >= 9, [...seen].join(' '));
   const loose = placesIn('A charge that is made beside the case, loose or potted, would save up to 8 days, and take some room from the propellant.'); assert.deepEqual(loose[1], { t: 'made beside the case, loose or potted', to: { part: 'charge', choice: 'mount' } });
+  assert.deepEqual([...placesIn('What usually moves it: the step that the date waits for, here the case material (25 days).'), ...placesIn('What usually moves it: the largest parts of your bill, here the case (£2,670 for each motor).')].flatMap((q) => (q.to ? [q.to] : [])), [{ make: 'dates' }, { make: 'plan' }]); // the date leads to the schedule, and the cost to the bill
   const was = valuesOf(theirs, 'made beside the case, loose or potted'); assert.notDeepEqual(valuesOf(choiceOf('mount').set(theirs, 'loose'), 'made beside the case, loose or potted'), was); // the advice has been taken
 });
 
