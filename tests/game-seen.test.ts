@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { glow } from '../src/lib/game/radiate.ts';
 import { CAUGHT_GLSL, SEEN, air, caught, flameLight, flameOnScreen } from '../src/lib/game/seen.ts';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'), at = (hour: number, K: number, clean = 0) => flameOnScreen(hour, K, clean).map((v) => Math.round(255 * v));
@@ -23,4 +24,8 @@ test('with reduced motion the folds are fainter, and more light is never darker'
 });
 test('the shader of the flame has the same numbers', () => {
   const plume = read('src/game/plume.ts'); assert.match(CAUGHT_GLSL, /mix\(14\.000 \* \(1\.0 - exp\(-L \/ 14\.000\)\), 0\.960 \* log\(1\.0 \+ L \/ 1\.250\), keep\)/); assert.ok(plume.includes('${CAUGHT_GLSL}') && plume.includes('gl_FragColor = caught(L, T, uKeep); gl_FragColor.rgb *= uAir;')); assert.ok(read('src/game/range.ts').includes('flameLight(hour, U.uClean.value, calm)'));
+});
+test('smoke that the flame lights is never brighter than the flame', () => {
+  const veil = read('src/game/veil.ts'), cap = Number(/const CAP = ([\d.]+);/.exec(veil)?.[1]), warm = [1, 0.52, 0.22]; assert.ok(cap > 0.5, 'there is a limit'); assert.ok(veil.includes('/ (1.0 + uGlow * ${(GLOW / CAP).toFixed(2)} * (direct + spread))'), 'and the shader keeps it');
+  for (const h of [0, 1]) { const { gain, keep } = flameLight(h, 0), flame = caught(glow(2300).map((v) => v * gain), keep); flame.forEach((v, i) => assert.ok(cap * warm[i] < v, `hour ${h}, colour ${i}: ${(cap * warm[i]).toFixed(2)} against ${v.toFixed(2)}`)); assert.ok(SEEN[h].warm < glow(2300)[0] * gain, 'nor is the smoke at its tip'); }
 });
