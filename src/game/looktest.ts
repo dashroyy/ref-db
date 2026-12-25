@@ -104,7 +104,8 @@ import { member } from './league.ts';
 import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
 import type { Place as Goal } from '../lib/game/places.ts';
-import { callHelp, callIs } from './callhelp.ts';
+import { callFilm, callHelp, callIs } from './callhelp.ts';
+import { fillFigures } from './figures.ts';
 import { besideGauges, heatPairs, lowerSay } from './twonumbers.ts';
 import { sayFar, sayKinds, strayOf } from '../lib/game/stray.ts';
 import { LOOKS, axisOf, explained, foreseen, gapOf, lastOf, lineOf, marksOf, meterAt, pathOf, readFor, runs, spanOf, standOf, whyApart, windowOf, type Line, type Look, type Stand as Taken } from './trace.ts';
@@ -789,8 +790,8 @@ function start() {
     if (watched !== null && unit) return $('temp-set').replaceChildren(h('b', {}, `Motor ${watched + 1} of the batch`), `, fired at ${degrees(unit.tempC)}.`);
     $('temp-set').replaceChildren(h('b', {}, ...term('Acceptance firing')), ': the customer has set it to ', h('b', {}, degrees(T)), `. The predictions are for 20 °C${mean ? `. Your call has to count in what ${mean} ${mean === 1 ? 'degree' : 'degrees'} ${T < 20 ? 'less' : 'more'} will do` : ' too'}. The rest of the batch is fired from ${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}.`);
     if (!c) {
-      const help = $('call-help'), key = `${o.code} ${panel.checked} ${D.propellant}`; help.hidden = false; if (help.dataset.state !== key) { help.dataset.state = key; help.replaceChildren(...callHelp(D, site, panel.checked, () => report.open('results', 'temp'))); }
-      if (box.dataset.state === o.code) return callNote(); box.dataset.state = o.code; box.replaceChildren(h('h2', {}, ...term('Your call'), h('span', { className: 'n' }, `at ${degrees(T)}`)), callIs(), h('div', { className: 'boxes' }, ...boxes.map(([id, name, unit_]) => h('div', {}, h('label', { htmlFor: id }, `${name}, ${unit_}`), h('input', { type: 'text', id, inputMode: 'decimal', autocomplete: 'off', oninput: callNote, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) $(nextBox(id)).focus(); } } })))), h('p', { id: 'call-note', role: 'status' }), h('div', { id: 'call-warn', role: 'group', 'aria-label': 'Before you fire', tabIndex: -1, hidden: true })); callNote(); return;
+      const help = $('call-help'), key = `${o.code} ${panel.checked} ${D.propellant}`; help.hidden = false; if (help.dataset.state !== key) { help.dataset.state = key; help.replaceChildren(...callHelp(D, site, panel.checked, () => report.open('results', 'temp'))); fillFigures(help); }
+      if (box.dataset.state === o.code) return callNote(); box.dataset.state = o.code; box.replaceChildren(h('h2', {}, ...term('Your call'), h('span', { className: 'n' }, `at ${degrees(T)}`)), callIs(), h('div', { className: 'boxes', ...callFilm(!board.career().done.length) }, ...boxes.map(([id, name, unit_]) => h('div', {}, h('label', { htmlFor: id }, `${name}, ${unit_}`), h('input', { type: 'text', id, inputMode: 'decimal', autocomplete: 'off', oninput: callNote, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) $(nextBox(id)).focus(); } } })))), h('p', { id: 'call-note', role: 'status' }), h('div', { id: 'call-warn', role: 'group', 'aria-label': 'Before you fire', tabIndex: -1, hidden: true })); callNote(); return;
     }
     const was_ = box.querySelector('details'), key = `${o.code} locked`, open = box.dataset.state === key && was_ ? was_.open : !phone(); box.dataset.state = key; /* on a phone the numbers are folded, since these buttons stay over the page */ const said = (v: number, k: number) => (v > 0 ? v.toFixed(k) : '–'), k = [1, 2, 1], call = [c.call.peak, c.call.time, c.call.impulse], was = [c.was.peak, c.was.time, c.was.impulse], aim = !first && c.drawn ? [c.drawn.peak, c.drawn.time, c.drawn.impulse] : null;
     // the first motor may be another one by now: then the page says which firing each number is from

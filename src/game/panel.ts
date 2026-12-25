@@ -22,7 +22,7 @@ import { FAILURES, failureAt, lessonAt } from '../lib/game/failures.ts';
 import { seen } from '../lib/game/lessons.ts';
 import { linkOf, readLink, sameDesign } from '../lib/game/link.ts';
 import { idOf } from '../lib/game/contract.ts';
-import { PARTS } from '../lib/game/words.ts';
+import { CHOICE_WORDS, PARTS } from '../lib/game/words.ts';
 import { QTY, readQty, type Terms } from '../lib/game/making.ts';
 import { PANEL } from '../lib/game/mark.ts';
 import { lessonDone } from './learn.ts';
@@ -50,6 +50,9 @@ import { h, held, morph, off } from './dom.ts';
 import { cue, feel } from './sound/cue.ts';
 import { cureBox, makeAdviser } from './advise.ts';
 import { rich, term, tied } from './words.ts';
+import { figureBox, fillFigures, films } from './figures.ts';
+import { film } from './words.ts';
+import { nowOf } from '../lib/game/figureof.ts';
 import { phone, tight } from './size.ts';
 import { stepOf } from '../lib/game/span.ts';
 import { atSize, lengthOf, typedWords } from '../lib/game/options.ts';
@@ -212,14 +215,16 @@ export function makePanel(hooks: PanelHooks) {
   };
   /** The bid of a design that has been checked: its mass and its plan. Worked out once, about 30 ms. */
   let bidder: { d: MotorDesign; o: Order; f?: string; b: Bid } | null = null; const bidNow = () => { const floor = shop().floorFor(order.code); if (bidder?.d !== design || bidder.o !== order || bidder.f !== floor?.key) bidder = { d: design, o: order, f: floor?.key, b: bidOf(design, order, bb ?? undefined, undefined, undefined, floor) }; return bidder.b; };
+  /** One line under the lines of the order, until a picture has been opened for the first time. */
+  const filmHint = () => h('p', { className: 'film-hint', 'data-k': 'film-hint' }, film(), phone() || matchMedia('(pointer: coarse)').matches ? ' Press this sign: a picture shows what the word means.' : ' Point at a word with this sign: a picture shows what it means.'); films.onMet(() => { if (begun && !sandbox) card(); });
   const low = tight; // little room: what is not needed is folded
   const lying = () => document.documentElement.classList.contains('low'); // a phone on its side: the foot lies over the page
   const flag = (v: string, d = false) => (folds.has(v) ? true : folds.has(`-${v}`) ? false : d), turnFlag = (v: string, d: boolean) => { const to = !flag(v, d); folds.delete(v); folds.delete(`-${v}`); folds.add(to ? v : `-${v}`); card(); };
   /** A line of the order. It opens before the check too, and then tells what the line means. */
   const lineRow = (l: Line, c?: Review['checks'][number], was?: Review['checks'][number], ends = false) => { // was: the value of the last check, of the design before it was changed
-    const k = !c || !Number.isFinite(c.is) ? 0 : Math.max(0, Math.min(1, (0.7 * c.is) / c.need)), fill = h('i'); fill.style.width = `${100 * k}%`; // the mark of the need stands at 70% of the bar
-    return h('details', { className: c ? (c.pass ? 'ok' : 'bad') : was ? 'todo was' : 'todo', 'data-k': l.key, open: open.has(l.key), ontoggle: (e: Event) => { if ((e.currentTarget as HTMLDetailsElement).open) open.add(l.key); else open.delete(l.key); } },
-      h('summary', {}, h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', role: 'img', 'aria-label': c ? (c.pass ? 'met' : 'not met') : was ? `not checked since the change. Before it: ${was.pass ? 'met' : 'not met'}` : 'not checked' }), h('span', { className: 'word' }, ...term(l.label)), h('span', { className: 'n' }, c ? c.value : (was?.value ?? '–')), h('span', { className: 'limit', title: `${l.label}: ${l.limit}, ${l.when}` }, l.limit), h('small', { className: 'when' }, l.key === 'heat' && (c ?? was) ? l.when.replace('its hottest', `its hottest, ${hotAtEnds(c ?? was) ? 'at the ends' : 'behind the charge'}`) : l.when)), ...(c ? [h('div', { className: `gauge ${l.better}`, 'aria-hidden': 'true' }, fill)] : []),
+    const now = nowOf(l, c, sandbox ? 'Limit' : 'Order'), k = !c || !Number.isFinite(c.is) ? 0 : Math.max(0, Math.min(1, (0.7 * c.is) / c.need)), fill = h('i'); fill.style.width = `${100 * k}%`; // the mark of the need stands at 70% of the bar
+    return h('details', { className: c ? (c.pass ? 'ok' : 'bad') : was ? 'todo was' : 'todo', 'data-k': l.key, open: open.has(l.key), ontoggle: (e: Event) => { const q = e.currentTarget as HTMLDetailsElement; if (q.open) open.add(l.key); else open.delete(l.key); if (q.open) fillFigures(q); } },
+      h('summary', {}, h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', role: 'img', 'aria-label': c ? (c.pass ? 'met' : 'not met') : was ? `not checked since the change. Before it: ${was.pass ? 'met' : 'not met'}` : 'not checked' }), h('span', { className: 'word' }, ...term(l.label, undefined, now)), h('span', { className: 'n' }, c ? c.value : (was?.value ?? '–')), h('span', { className: 'limit', title: `${l.label}: ${l.limit}, ${l.when}` }, l.limit), h('small', { className: 'when' }, l.key === 'heat' && (c ?? was) ? l.when.replace('its hottest', `its hottest, ${hotAtEnds(c ?? was) ? 'at the ends' : 'behind the charge'}`) : l.when)), ...(c ? [h('div', { className: `gauge ${l.better}`, 'aria-hidden': 'true' }, fill)] : []), ...figureBox(l.key, now),
       ...(was && !c ? [h('p', {}, `${was.value} belongs to the design of the last check, before you changed it. Check again to see what it is now.`)] : []),
       h('p', { className: 'say' }, `${l.say}`), h('p', {}, `${!sandbox ? 'The order' : askedFor() ? 'The limit' : 'The usual limit'}: ${l.limit}, ${l.when}.`), ...(c ? c.working.map((w) => h('p', {}, ...rich(w))) : []), ...(l.key === 'heat' ? [h('p', {}, 'The results of the insulation also show the case in a firing at 20 °C. It is cooler there, because the motor starts cooler.')] : []), ...moversRow(l.key, design, hooks.lead, ends), h('a', { href: `${hooks.site}${l.page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page'));
   };
@@ -258,6 +263,7 @@ export function makePanel(hooks: PanelHooks) {
       ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, mission?.bench ?? 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : []), // the one sentence that a first visit needs: never folded
       ...nozzleBox(design, hooks.lead), // above the lines: it is why they are missed
       h('div', { className: `checks lines${low() && !now ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, old ? 'Last check' : 'Design'), h('span', {}, 'Order')), ...burstFirst(now ? miss : lines, cut).flatMap((l) => [lineRow(l, of(l), before(l), now ? endsHot(now) : old ? endsHot(old) : false), ...(now ? under(l, cut, () => [adviser.row(l, curesFor(l, now), design, order)]) : old && !before(l)?.pass ? under(l, cut, () => cureRow(l, old)) : [])]), ...(met.length ? [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'met', 'aria-expanded': String(all), onclick: () => turnFlag('met', shown) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '✓'), miss.length ? `${met.length} of ${lines.length} lines met` : `All ${lines.length} lines met`), ...(all ? met.map((l) => lineRow(l, of(l))) : [])] : [])),
+      ...(films.met ? [] : [filmHint()]),
       ...(now ? sealBox(design, order, hooks.lead) : []),
       bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !!old), ...(lying() && now?.pass ? [...mostBox(bid!), ...riskBox()] : [])],
       !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), ' On paper this bid is worth ', h('b', { className: 'n' }, worth), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`, ...(lying() ? [] : [...mostBox(bid!), ...riskBox()])] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
@@ -267,7 +273,7 @@ export function makePanel(hooks: PanelHooks) {
   byId('to-card').onclick = () => { toCard('card'); point(byId('card').querySelector('.order h2, #lesson-t')); }; byId('to-rows').onclick = () => hooks.look();
   const card = () => {
     const box = byId('card'), was = box.contains(document.activeElement); byId('m-contract').setAttribute('aria-pressed', String(!sandbox)); byId('m-sandbox').setAttribute('aria-pressed', String(sandbox));
-    const inLesson = sandbox && !!lesson, [kids, state] = inLesson ? lessonCard(lesson!) : sandbox ? sandboxCard() : contractCard(); morph(box, kids); morph(byId('state'), state); byId('b-range').classList.toggle('main', !inLesson); // blue is the next step, and in a lesson that is the next lesson
+    const inLesson = sandbox && !!lesson, [kids, state] = inLesson ? lessonCard(lesson!) : sandbox ? sandboxCard() : contractCard(); morph(box, kids); fillFigures(box); morph(byId('state'), state); byId('b-range').classList.toggle('main', !inLesson); // blue is the next step, and in a lesson that is the next lesson
     if (!sandbox) { const now = checked?.d === design ? checked.r : null; act.classList.toggle('main', !now); byId('b-range').classList.toggle('main', !!now?.pass); } // on an order it is the check, then what the check says, and then the range
     jump(inLesson);
     if (was && !box.contains(document.activeElement)) act.focus({ preventScroll: true }); // the button that was pressed has gone
@@ -283,7 +289,7 @@ export function makePanel(hooks: PanelHooks) {
   const mixes = makeMixes(), stale = () => { const m = design.mixName ? mixOf(design) : null, was = m && mixes.all.find((q) => q.name === m.name); return !!was && !sameMix(was, m!); }; // the numbers have changed since it was kept
   mixes.changed(() => { if (begun && part === 'propellant') props(); });
   const props = () => {
-    const name = (id: string, text: string, shown = text) => { const q = term(text)[1]; return h('div', { className: 'lab' }, h('label', { htmlFor: id, className: q ? 't' : '' }, tied(shown)), ...(q ? [q] : [])); }; // shown: shorter than the word that is explained
+    const name = (id: string, text: string, shown = text) => { const own = CHOICE_WORDS[id.slice(2)], q = own ? term(id === 'c-caseMat' ? 'Case material' : text, own)[1] : term(text)[1]; return h('div', { className: 'lab' }, h('label', { htmlFor: id, className: q ? 't' : '' }, tied(shown)), ...(q ? [q] : [])); }; // shown: shorter than the word that is explained
     const began = start(), pick = (id: string, text: string, options: [string, string][], value: string, to: (v: string) => void, first = value) => h('div', { className: `field pick${first === value ? '' : ' changed'}`, 'data-k': `k-${id}` }, name(id, text), h('select', { id, onchange: (e: Event) => to((e.currentTarget as HTMLSelectElement).value) }, ...options.map(([v, t]) => h('option', { value: v, selected: v === value }, t))));
     /** The row of one choice: what the motor has now. It opens the picker, in the place of this grid. */
     const choice = (c: Choice, text = c.label.replace('at the nozzle', 'at nozzle')) => { const id = `c-${c.key}`, o = optionOf(c, design), was = optionOf(c, began), is = `${nameOf(c, design)}${c.key === 'propellant' && stale() ? ', changed' : ''}`; return h('div', { className: `field pick${o === was ? '' : ' changed'}`, 'data-k': `k-${id}` }, name(id, c.label, text), h('button', { type: 'button', id, className: 'open', 'aria-haspopup': 'listbox', 'aria-label': `${text}: ${is}. Change it`, title: `${o === was ? '' : `It was: ${was.name}. `}${c.ask}`, onclick: () => picker.open(c.key) }, h('span', {}, is), h('i', { 'aria-hidden': 'true' }, '…'))); };
