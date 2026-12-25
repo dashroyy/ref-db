@@ -1,4 +1,5 @@
 // What is usual for a motor, by its diameter and its burn time: the table behind the figures of usual.ts. Every value is a game value.
+// scripts/usual-bands.ts works its lines out anew.
 // It holds what the design helper (helper.ts) draws. For each diameter (mm) and burn time it was asked for motors whose charge is about 3 and about 7 diameters long, at the wish
 // "cheap", with a burst factor of 1.5 from −40 to +60 °C, and gave up to five for each: the cheapest, the lightest, the soonest and so on. Of those that meet every line, the
 // middle four fifths count. `step` is the burn time in seconds for 200 mm: a burn time grows with the diameter, so the same step is the same shape of motor.

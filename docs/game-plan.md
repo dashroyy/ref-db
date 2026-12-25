@@ -75,6 +75,11 @@ Rules for the first ten minutes:
 
 Rules for the results:
 
+- The sandbox has a check without an order (`src/lib/game/usual.ts`): the limits of the demonstration order and of the results, never an impulse and never a score.
+- Usual figures are game values from the design helper (`src/lib/game/usualbands.ts`): the middle four fifths of its sound drafts, for 16 pairs of diameter and burn time. `scripts/usual-bands.ts` works them out again
+  when the helper, prices or materials change.
+- One quantity with two honest numbers is named at both places (`src/game/twonumbers.ts`): the heat of the case at 20 °C and on the hottest day, and the design and the gauges.
+- A new phrase in the advice of `score.ts` needs its place in `src/lib/game/places.ts`; a test fails if an advice leads nowhere.
 - Contour plots always show a legend, units and the load case.
 - The flow view states that it is a 1D solution drawn in 3D. It is not CFD, and engineers will notice if we claim it is.
 - Stress at a sharp corner depends on the mesh. The game shows this, because it is a real lesson
