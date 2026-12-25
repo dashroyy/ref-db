@@ -1,0 +1,122 @@
+---
+// The search: one box for values, names and text. It answers directly: a thread, a material, a fit, a unit, a symbol, a
+// calculator. Below the answers it finds words in the pages. The page loads none of this: the code (src/scripts/search.ts) and
+// its data come with the first opening. Ctrl+K and / open it from anywhere, and an element with data-open-search opens it with
+// the words in its data-q.
+import Ico from '../hud/Ico.astro';
+import { EXAMPLES } from '../../data/tools';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<site-search class={Astro.props.class} data-base={base}>
+  <button type="button" data-open-modal aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="Control+K /">
+    <Ico name="search" /><span aria-hidden="true">Search</span><kbd aria-hidden="true">Ctrl K</kbd>
+  </button>
+  <dialog class="find" aria-label="Search">
+    <div class="f-box">
+      <div class="f-top">
+        <Ico name="search" />
+        <input type="search" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list" aria-label="Search the site"
+          placeholder="Value, symbol, material, word" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+        <button type="button" data-close>Close</button>
+      </div>
+      <p class="sr-only" role="status" data-say></p>
+      <div class="f-scroll">
+        <div id="find-list" role="listbox" aria-label="Results" hidden></div>
+        <div class="f-start" data-start>
+          <div data-recent hidden><p class="f-h">Open again</p><ul></ul></div>
+          <div>
+            <p class="f-h">For example</p>
+            <ul class="f-ex">{EXAMPLES.map(([q, what]) => <li><button type="button" data-q={q}><b>{q}</b><span>{what}</span></button></li>)}</ul>
+          </div>
+        </div>
+      </div>
+      <p class="f-keys" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> to choose</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></p>
+    </div>
+  </dialog>
+</site-search>
+
+<script is:inline>
+  // before the first paint: the key as it is on this keyboard
+  if (/(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) document.querySelectorAll('site-search [data-open-modal] kbd').forEach((k) => { k.textContent = '⌘ K'; k.parentElement.setAttribute('aria-keyshortcuts', 'Meta+K /'); });
+</script>
+
+<script>
+  import { recordVisit } from '../../scripts/recent';
+
+  const el = document.querySelector<HTMLElement>('site-search')!, dialog = el.querySelector('dialog')!, input = el.querySelector('input')!;
+  let code: Promise<void> | undefined;
+  const show = (q?: string) => {
+    if (!dialog.open) dialog.showModal();
+    if (q !== undefined) input.value = q;
+    input.focus(); input.select();
+    code ??= import('../../scripts/search').then((m) => m.startSearch(el));
+    code.then(() => input.dispatchEvent(new Event('input'))).catch(() => { code = undefined; });
+  };
+  el.querySelector('[data-open-modal]')!.addEventListener('click', () => show());
+  el.querySelector('[data-close]')!.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // the dark area round the box
+  document.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-open-search]'); if (b) show(b.dataset.q); });
+  addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase(), typing = (e.target as Element).closest?.('input, textarea, select, [contenteditable]');
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && k === 'k') { e.preventDefault(); if (dialog.open) dialog.close(); else show(); }
+    else if (k === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) { e.preventDefault(); show(); }
+  });
+  recordVisit();
+</script>
+
+<style is:global>
+  site-search { display: contents; }
+  site-search button[data-open-modal] {
+    display: flex; align-items: center; gap: 0.6rem; width: 100%; max-width: 22rem; height: 2.4rem; padding: 0 0.5rem 0 0.75rem; cursor: pointer;
+    font: 400 0.9rem/1 var(--sl-font); color: var(--sl-color-gray-3); background: var(--hud-raise); border: 1px solid var(--hud-edge-strong); border-radius: var(--r2);
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+  site-search button[data-open-modal]:hover { background: var(--hud-raise2); border-color: var(--sl-color-gray-3); color: var(--sl-color-gray-1); }
+  site-search button[data-open-modal] kbd { margin-inline-start: auto; padding: 0.25rem 0.4rem; font: 500 0.75rem/1 var(--sl-font); color: var(--sl-color-gray-2); background: var(--hud-raise2); border: 0; border-radius: var(--r1); }
+  site-search .ico { flex: none; width: 1.15rem; height: 1.15rem; }
+  @media (max-width: 56rem) { site-search button[data-open-modal] > :is(span, kbd) { display: none; } site-search button[data-open-modal] { justify-content: center; width: 2.75rem; padding: 0; } }
+
+  .find { width: min(46rem, calc(100vw - 2rem)); max-width: none; max-height: none; margin: 4.5rem auto 0; padding: 0; color: var(--sl-color-white); background: var(--hud-solid); border: 1px solid var(--hud-edge-strong); border-radius: var(--r3); box-shadow: 0 40px 120px -20px rgba(0, 0, 0, 0.75); overflow: hidden; }
+  .find::backdrop { background: rgba(2, 5, 9, 0.62); }
+  .f-box { display: flex; flex-direction: column; max-height: min(44rem, calc(100dvh - 9rem)); }
+  .f-top { display: flex; align-items: center; gap: 0.75rem; padding: 0 0.75rem 0 1.1rem; border-bottom: 1px solid var(--hud-edge); }
+  .f-top .ico { color: var(--sl-color-gray-3); }
+  .f-top input { flex: 1; min-width: 0; height: 3.5rem; padding: 0; font: 400 1.1rem/1.2 var(--sl-font); color: var(--sl-color-white); background: none; border: 0; outline: 0; appearance: none; }
+  .f-top input::placeholder { color: var(--sl-color-gray-3); opacity: 1; }
+  .f-top input::-webkit-search-cancel-button { display: none; }
+  .f-top button { height: 2.25rem; padding: 0 0.7rem; cursor: pointer; font: 500 0.85rem/1 var(--sl-font); color: var(--sl-color-gray-2); background: none; border: 1px solid var(--hud-edge-strong); border-radius: var(--r1); }
+  .f-top button:hover { color: var(--sl-color-white); background: var(--hud-raise2); }
+  .f-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem; }
+  .f-h { margin: 0; padding: 0.75rem 0.75rem 0.35rem; font-size: 0.82rem; font-weight: 600; color: var(--sl-color-gray-3); }
+  .f-h .n { font-weight: 400; }
+  .find ul { list-style: none; margin: 0; padding: 0; }
+  .f-r, .f-start li > :is(a, button) { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; align-items: baseline; gap: 0.1rem 0.6rem; width: 100%; padding: 0.55rem 0.75rem; text-align: left; font: inherit; font-size: 0.98rem; line-height: 1.4; color: var(--sl-color-white); text-decoration: none; background: none; border: 0; border-radius: var(--r2); cursor: pointer; }
+  .f-r:hover, .f-start li > :is(a, button):hover { background: var(--hud-raise); }
+  .f-r[aria-selected='true'] { background: var(--hud-raise2); box-shadow: inset 2px 0 0 var(--sl-color-accent); }
+  .f-r .ico { grid-row: 1 / 3; align-self: start; margin-top: 0.15rem; color: var(--sl-color-gray-3); }
+  .f-r .t { font-weight: 500; }
+  .f-r .t sub { font-size: 0.75em; }
+  .f-r .n { margin-inline-start: 0.6rem; font-weight: 400; }
+  .f-r .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .f-r .k { font-size: 0.8rem; color: var(--sl-color-gray-3); }
+  .f-r .s { grid-column: 2 / 4; font-size: 0.86rem; color: var(--sl-color-gray-2); overflow-wrap: anywhere; }
+  .f-r mark { color: var(--sl-color-white); background: none; font-weight: 600; text-decoration: underline; text-decoration-color: var(--sl-color-accent); text-underline-offset: 0.2em; }
+  .f-none { margin: 0; padding: 1rem 0.75rem; color: var(--sl-color-gray-2); }
+  .f-start li > :is(a, button) { grid-template-columns: 10.5rem minmax(0, 1fr); }
+  .f-start [data-recent] li > a { grid-template-columns: minmax(0, 1fr) auto; }
+  .f-start b { font-weight: 500; }
+  .f-start span { font-size: 0.86rem; color: var(--sl-color-gray-3); }
+  .f-keys { display: flex; gap: 1.4rem; margin: 0; padding: 0.55rem 1.1rem; font-size: 0.8rem; color: var(--sl-color-gray-3); border-top: 1px solid var(--hud-edge); }
+  .f-keys kbd { margin-inline-end: 0.3rem; padding: 0.1rem 0.35rem; font: 500 0.75rem/1.3 var(--sl-font); color: var(--sl-color-gray-2); background: var(--hud-raise2); border: 0; border-radius: 3px; }
+  @media (hover: none) { .f-keys { display: none; } }
+  @media (max-width: 50rem) {
+    .find { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+    .f-box { max-height: none; height: 100%; }
+    .f-r { grid-template-columns: 1.6rem minmax(0, 1fr); padding-block: 0.7rem; }
+    .f-r .ico { grid-row: 1 / 4; }
+    .f-r :is(.v, .k, .s) { grid-column: 2; }
+    .f-r .k { display: none; }
+    .f-start li > :is(a, button) { grid-template-columns: 9rem minmax(0, 1fr); padding-block: 0.75rem; }
+  }
+</style>

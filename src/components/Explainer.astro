@@ -18,7 +18,7 @@ const name1 = t.charAt(0).toUpperCase() + t.slice(1);
 <figure class="viz ex" data-ex={name}>
   <p class="viz-title">{/^Animation · /.test(title) && <span class="kind">Animation</span>}{name1}</p>
   <slot />
-  <div class="ex-bar not-content">
+  <div class="ex-bar not-content" data-pagefind-ignore>
     <button type="button" class="ex-btn" data-ex-back aria-label="Back one step"><span aria-hidden="true">◀</span> Back</button>
     <button type="button" class="ex-btn ex-play" data-ex-play aria-label="Replay">▶ Replay</button>
     <button type="button" class="ex-btn" data-ex-next aria-label="Next step" disabled>Next <span aria-hidden="true">▶</span></button>

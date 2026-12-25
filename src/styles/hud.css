@@ -84,17 +84,6 @@
 .hud-btn:hover { background: var(--hud-raise2); color: var(--sl-color-white); }
 .hud-btn:active { transform: translateY(1px); }
 .hud-btn[aria-expanded='true'] { background: var(--hud-raise2); border-color: var(--hud-edge-strong); }
-site-search button[data-open-modal] {
-  border: 1px solid var(--hud-edge-strong);
-  border-radius: var(--r2);
-  background: var(--hud-raise);
-  color: var(--sl-color-gray-3);
-  font-family: var(--sl-font);
-  font-size: 0.9rem;
-  transition: background-color 0.15s, border-color 0.15s;
-}
-site-search button[data-open-modal]:hover { background: var(--hud-raise2); border-color: var(--sl-color-gray-3); color: var(--sl-color-gray-1); }
-
 /* ---------- how far down the page you are ---------- */
 #scrollTelemetry {
   position: fixed;
@@ -354,9 +343,5 @@ html.motion-off .flow { animation: none !important; }
    before first paint (ThemeProvider); the lists in zones.mjs decide which items carry adv-only.
    ===================================================================== */
 html:not(.adv) .adv-only, html.adv .core-only { display: none !important; }
-/* narrow desktops: the search button keeps only its icon, so that the header controls fit */
-@media (min-width: 50rem) and (max-width: 56rem) {
-  site-search button[data-open-modal] > :is(span, kbd) { display: none !important; }
-}
 /* the phone menu footer: every control keeps its own height when the row wraps */
 .mobile-preferences { align-items: center; row-gap: 0.5rem; }
