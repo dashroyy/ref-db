@@ -2,7 +2,7 @@
 // score means. No page in here, so that the tests can hold every word to what the game does. The pages are guide.ts (tour), howto.ts (list), tips.ts (hints) and scored.ts (score).
 //
 //   tourOf(sandbox)       the cards of the tour. With an order on the bench, and without one
-//   HOWTO                 the rows of Guide: what somebody wants to do, how it is done, and the key by which the page knows where to go
+//   HOWTO                 the chapters of Guide: what somebody wants to do, how it is done, and the key by which the page knows where to go
 //   TIPS                  one hint for each place
 //   curesOf(key, d, weak) the choices and sizes that move a line of the order. It names them, and leaves the direction and the amount to the player
 //   scoreRows(o, bid)     the score as a table: the player's number beside that of the rival, and a sentence for each
@@ -27,22 +27,30 @@ export const tourOf = (sandbox: boolean): Card[] => [
 /** The same words for a finger. `column`: the page stands in one column, as on a phone, so there is no left and no right. */
 export const forTouch = (s: string, column = false) => { const t = s.replace('Click', 'Tap').replace(' The key / goes there.', ''); return !column ? t : t.replace('in the list on the left', 'in the list of parts').replace('in the left column, over the parts of the motor', 'under the picture, over the list of parts').replace('in the right column', 'under the list of parts'); };
 
-export type Way = 'order' | 'check' | 'part' | 'port' | 'inside' | 'make' | 'range' | 'numbers' | 'study' | 'start' | 'board' | 'learn' | 'find' | 'tour';
-export const HOWTO: { way: Way; want: string; how: string }[] = [
-  { way: 'order', want: 'See what the customer wants', how: 'The lines to meet stand in the left column, over the parts of the motor.' },
-  { way: 'check', want: 'Find out what a design misses', how: 'Check the design turns each missed line red and says what to change. Open the line to see how it was worked out.' },
-  { way: 'part', want: 'Change a size or a material', how: 'Pick a part in the list or on the motor. Its rows stand in the right column. Simple has the few that decide most, Expert has all.' },
-  { way: 'port', want: 'Change how the thrust runs', how: 'The shape of the hole in the charge decides it. The list shows the thrust of each shape in your motor.' },
-  { way: 'inside', want: 'Look inside the motor', how: 'Show, over the picture, draws the burn map, the gas flow, the wear, the stress or the heat on it.' },
-  { way: 'make', want: 'Say how it is made and inspected', how: 'Make shows what each choice costs, how many days it takes, and how many motors would be lost.' },
-  { way: 'range', want: 'Fire it and deliver the batch', how: 'The first motor is fired with your call. Then the whole batch is fired, and the customer gives the points.' },
-  { way: 'numbers', want: 'See every number and its working', how: 'Full results has them all, what a small change of each size would do, and saved designs side by side.' },
-  { way: 'study', want: 'Find out what to change first', how: 'Study runs through one size, two sizes or a list of options, and shows which size moves a result most.' },
-  { way: 'start', want: 'Start from another motor', how: 'Ready-made motors, drafts from the design helper, and the designs that you saved. They open in the sandbox.' },
-  { way: 'board', want: 'Take another order', how: 'Contracts has the campaign, a new order each day, offers at three levels, and your company.' },
-  { way: 'learn', want: 'Learn what each part does', how: 'Short lessons, each with a motor to put right and goals that are measured as you work.' },
-  { way: 'find', want: 'Find a choice or a size by its name', how: 'Type a part of the name in the box over the picture. The key / goes there.' },
-  { way: 'tour', want: 'Take the tour of the screen', how: 'Five short cards.' },
+export type Way = 'works' | 'order' | 'check' | 'part' | 'port' | 'inside' | 'make' | 'range' | 'numbers' | 'study' | 'start' | 'board' | 'shop' | 'duel' | 'learn' | 'find' | 'tour';
+/** The three groups of Guide, in the order of the page. */
+export const GROUPS = ['Your first motor', 'Design and understand', 'Everything else'] as const;
+/** What goes deeper: a lesson of Learn by its key, and a page of the website. */
+export interface More { lesson?: string; page?: [slug: string, title: string] }
+/** The chapters of Guide. `want`: what somebody wants to do. `how`: two short sentences beside the picture (src/game/scenes/how.ts). `way`: where the page goes. `also`: words that the search finds it by. */
+export const HOWTO: { way: Way; group: 0 | 1 | 2; want: string; how: string; also?: string; more?: More }[] = [
+  { way: 'works', group: 0, want: 'How a motor works', how: 'Six pictures, and in each of them you move one thing. Start here if this is your first motor.', also: 'parts charge burn port shape thrust throat pressure nozzle speed heat insulation propellant basics' },
+  { way: 'order', group: 0, want: 'See what the customer wants', how: 'Each order has a few lines that the motor has to meet. A rival bids for it too, and you win with the better motor.', also: 'contract requirements limits rival score bid' },
+  { way: 'check', group: 0, want: 'Find out what a design misses', how: 'Check the design goes down the lines of the order. What is missed turns red and names the rows that move it.', also: 'red line margin burst review' },
+  { way: 'part', group: 0, want: 'Change a size or a material', how: 'Pick a part in the list or on the motor. Change one of its rows, and the motor and its numbers follow at once.', also: 'wall metal steel simple expert row undo', more: { lesson: 'hot', page: ['motor/case-sizing', 'Case sizing'] } },
+  { way: 'make', group: 0, want: 'Say how it is made and inspected', how: 'Each way to make the case has its price, its days and its risk. An inspection finds flaws that would lose a motor.', also: 'weld cost days x-ray proof test flaw route', more: { lesson: 'seam', page: ['make/ndt', 'NDT'] } },
+  { way: 'range', group: 0, want: 'Fire it and deliver the batch', how: 'First you say what the gauges will read: that is your call. Then the motors of the batch are fired, one after the other.', also: 'call launch test stand range points score medal', more: { page: ['verify/static-firing', 'Static firing'] } },
+  { way: 'port', group: 1, want: 'Change how the thrust runs', how: 'The shape of the hole in the charge decides it. The list shows the curve of each shape in your own motor.', also: 'port star slots curve trace level', more: { lesson: 'port', page: ['motor/charge-design', 'Charge design'] } },
+  { way: 'inside', group: 1, want: 'Look inside the motor', how: 'Show, over the picture, draws the burn, the gas, the stress or the heat on your motor. Play runs through the firing.', also: 'burn map flow stress heat temperature infrared show', more: { page: ['motor/transient-thermal', 'Transient thermal'] } },
+  { way: 'numbers', group: 1, want: 'See every number and its working', how: 'Full results has them all, and each opens to show its sum. It also says how sure each number is.', also: 'results formula what if compare data sheet losses', more: { lesson: 'cone', page: ['motor/nozzle', 'Nozzle design'] } },
+  { way: 'study', group: 1, want: 'Find out what to change first', how: 'Study fires your motor again and again while one size grows. The curves show what that size buys and what it costs.', also: 'sensitivity sweep map tornado curves', more: { lesson: 'whole' } },
+  { way: 'learn', group: 1, want: 'Learn what each part does', how: 'Short lessons, each with a motor to put right. The goals are measured as you work.', also: 'lessons lost motors fault' },
+  { way: 'start', group: 2, want: 'Start from another motor', how: 'Ready-made motors, drafts from the design helper, and the designs that you saved. They open in the sandbox.', also: 'template saved helper sandbox random' },
+  { way: 'board', group: 2, want: 'Take another order', how: 'Contracts has a campaign of nine orders, a new one each day, and offers at three levels.', also: 'campaign daily contract career medal week table' },
+  { way: 'shop', group: 2, want: 'Buy machines for your workshop', how: 'Orders earn money for your company. A machine of your own makes the same motor cheaper, sooner or surer.', also: 'workshop company money hall machine' },
+  { way: 'duel', group: 2, want: 'Challenge a colleague', how: 'Send a link to the same contract. When both of you have delivered, the two motors stand side by side.', also: 'duel link friend' },
+  { way: 'find', group: 2, want: 'Find a choice or a size by its name', how: 'Type a part of the name in the box over the picture. The key / goes there.', also: 'search' },
+  { way: 'tour', group: 2, want: 'Take the tour of the screen', how: 'Short cards say what stands where, one after the other. You can leave them at any time.', also: 'screen help first' },
 ];
 
 export type Tip = 'missed' | 'changed' | 'list' | 'make';
