@@ -6,7 +6,8 @@
 //   badge, medal, bidTable  the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
 
 import { CONTRACT, degrees, linesOf, type Bid, type Order } from '../lib/game/contract.ts';
-import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
+import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, keepDraft, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
+import type { MotorDesign } from '../lib/game/motor.ts';
 import { MEDALS, RULES, sayLine, type Medal } from '../lib/game/score.ts';
 import { CAMPAIGN_KEY, campaignOf, withCampaign } from '../lib/game/campaign.ts';
 import { CAREER_KEY, RANKS, dayOf, holds, linkTo, rankOf, readCareer, record, sayBest, streakOn, type Career, type Done, type Sent } from '../lib/game/career.ts';
@@ -56,7 +57,7 @@ function startOrders() {
   const here = (q: { level: Level; seed: number }) => { const steps = orderSteps(q.level, q.seed); let n = 1; const step = () => { const s = steps.next(); if (s.done) done(s.value, n); else { n = s.value + 1; setTimeout(step, 20); } }; setTimeout(step, 20); };
   const next = () => {
     if (busy) return; const q = queue.shift(); if (!q) return; if (known.has(codeFor(q.level, q.seed))) return next(); busy = true;
-    if (worker === undefined) try { worker = new Worker(new URL('./orders.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e: MessageEvent<{ o: Order; n: number }>) => done(e.data.o, e.data.n); } catch { worker = null; }
+    if (worker === undefined) try { worker = new Worker(new URL('./orders.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e: MessageEvent<{ o: Order; n: number } | { code: string; d: MotorDesign }>) => { const v = e.data; if ('o' in v) return done(v.o, v.n); const o = known.get(v.code); if (o) keepDraft(o, v.d); /* the first draft comes after it */ }; } catch { worker = null; }
     if (!worker) return here(q); worker.onerror = () => { worker!.terminate(); worker = null; here(q); }; worker.postMessage(q);
   };
   return {

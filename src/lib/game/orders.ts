@@ -231,7 +231,7 @@ const SLIPS: Slip[][] = [['wall', 'heat'], ['heat', 'short'], ['wall', 'short'],
  * What the player starts from: a motor of the right diameter that somebody sized in a hurry. A plain steel case, propellant A, a slotted charge and a closure that is screwed in. Then the usual slips
  * of a first draft: a wall that is sized for a mild day, thin insulation, a charge that is too short. The insulation is only a little too thin: a case past its limit is a lost motor, and a first plan that loses all of them teaches nothing. It misses two or three lines of the order by a clear step, and every one can be put right.
  */
-export function startFor(o: Order): MotorDesign {
+export function draftFor(o: Order): MotorDesign {
   const mission = missionOf(o.code); if (mission) return mission.draft; // written by hand, like its order
   const coolest = Math.min(o.tCase, o.extra.find((e) => e.key === 'skin')?.limit ?? 999), r = stream(o.seed, o.level, 9), slots = (n: number, coreD: number, slotD: number): Pick<Idea, 'port'> => ({ port: { kind: 'slots', slots: n, coreD, slotW: 10, slotD } });
   const task: Task = { od: o.od, impulse: 1.05 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.04 * o.burstFactor, tCase: 0.92 * coolest, exit: 0.6, liner: 0.0075 * o.od }, idea = { caseMat: 'd6ac', joint: 'thread' as const, make: { route: 'weld', look: 'rt' } as Partial<Make>, propellant: 'a', p20: 7 };
@@ -246,3 +246,10 @@ export function startFor(o: Order): MotorDesign {
   } }
   return best?.d ?? put({ ...OPENING }, 'caseOd', o.od);
 }
+/** The draft for the demonstration, which every new player sees first. It is written down here, because to work it out holds the first visit up by a third of a second, and by more than one on a phone. A test works it out and compares. */
+const FIRST: MotorDesign = { caseOd: 200, wall: 0.8, uts: 1520, jointEff: 0.9, caseRho: 7850, insulation: 1.2, grainLength: 925, port: { kind: 'slots', slots: 8, coreD: 70, slotW: 10, slotD: 115 }, throatD: 47.9, exitD: 148.1, coneDeg: 15, dome: 0.5, joint: 'thread', bolts: { n: 24, size: 8, cls: '10.9' }, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', make: { route: 'weld', look: 'rt', proof: 0, charge: 'none' }, segments: 1, ends: 0, endInsulation: 6.5 };
+const drafts = new WeakMap<Order, MotorDesign>([[CONTRACT, FIRST]]);
+/** The first draft of an order (draftFor), worked out once. */
+export function startFor(o: Order): MotorDesign { let d = drafts.get(o); if (!d) drafts.set(o, (d = draftFor(o))); return d; }
+/** Remember a draft that was worked out elsewhere: beside the page, or on an earlier visit. */
+export const keepDraft = (o: Order, d: MotorDesign) => { drafts.set(o, d); };
