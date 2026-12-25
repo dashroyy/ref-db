@@ -69,6 +69,10 @@ export const WORDS: Record<string, string> = {
   Case: 'The hottest that the case gets behind the insulation, against the limit for its material.',
   'Case good to': 'The limit used here for this case. Above it the metal, or the resin of a wound case, loses too much strength.',
   // the charge
+  'How it is held': 'What joins the charge to the case. It decides how much propellant fits, what the wall feels in the burn, and which jobs in the shop can go on side by side.',
+  Sleeve: 'The thin shell that a loose charge comes in. It keeps the outside of the charge from burning, and it takes room from the propellant.',
+  'Gap round the sleeve': 'Room to slide the charge in, on the radius. Warm gas stands in it from ignition, so the insulation begins to heat before the flame gets there.',
+  Filler: 'The soft layer that closes the ring round a potted charge. In the heat it counts for half its thickness of insulation: a game value.',
   Port: 'The hole through the charge. Its shape sets how the burning surface changes, and with it the thrust over time.',
   'Star points': 'Each point adds burning surface at the start. The points then burn away while the bore grows, and the two can balance.',
   'Tip diameter': 'Across the outer ends of the star. The propellant between them and the case is the web: when it has burned the flame is at the case, and only the slivers are left.',

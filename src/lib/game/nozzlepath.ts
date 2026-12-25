@@ -1,7 +1,7 @@
 // The gas path of the nozzles: today's straight cone, and those that are not one: several nozzles, a contoured cone, a submerged nozzle, a blast tube. It imports only sizes and types,
 // because motor.ts reads it: the solid parts and the heat stations, which need motor.ts, stand in nozzleset.ts.
 import type { MotorDesign } from './motor.ts';
-import { at200, caseRi, grainOd, nozzlesOf, sizeOf } from './size.ts';
+import { at200, caseRi, liningOd, nozzlesOf, sizeOf } from './size.ts';
 export type Pt = [x: number, r: number]; // mm
 export const special = (d: MotorDesign) => nozzlesOf(d) > 1 || !!d.contour || !!d.submerged || !!d.tubeL;
 /** Is only the cone another one? Then all in front of it, and the closure, stays today's. */
@@ -35,9 +35,9 @@ const WIDE = 34; // half of the widest throat that today's closure has room for,
 /** How much further out the insert, its sleeve and the closure round it stand for a throat that is wider than that, of a 200 mm case. Only a bundle of sticks makes so much gas, and only one plain nozzle or a contoured one can be so wide. */
 export const wideOf = (d: MotorDesign) => (nozzlesOf(d) > 1 ? 0 : Math.max(0, d.throatD / 2 / sizeOf(d) - WIDE));
 /** The widest throat for which the closure still has room, mm. */
-export const throatMax = (real: MotorDesign) => { const d = at200(real); return 2 * (nozzlesOf(d) > 1 || d.submerged || d.tubeL ? WIDE : Math.max(WIDE, Math.min(56, caseRi(d) - 35, grainOd(d) / 2 - 26))) * sizeOf(real); };
+export const throatMax = (real: MotorDesign) => { const d = at200(real); return 2 * (nozzlesOf(d) > 1 || d.submerged || d.tubeL ? WIDE : Math.max(WIDE, Math.min(56, caseRi(d) - 35, liningOd(d) / 2 - 26))) * sizeOf(real); };
 /** Where the insulation behind the charge ends, as in today's nozzle: with room for the seal groove. `d` is a 200 mm motor. */
-const startOf = (d: MotorDesign) => { const ends = Math.min(d.endInsulation ?? 2 * d.insulation, d.insulation + 0.1 * grainOd(d), 100 * (d.dome ?? 0.5) - ((d.domeWall ?? 1) - 1) * d.wall - 4); return Math.min(grainOd(d) / 2 - Math.max(4, ends - d.insulation), caseRi(d) - 9); };
+const startOf = (d: MotorDesign) => { const ends = Math.min(d.endInsulation ?? 2 * d.insulation, d.insulation + 0.1 * liningOd(d), 100 * (d.dome ?? 0.5) - ((d.domeWall ?? 1) - 1) * d.wall - 4); return Math.min(liningOd(d) / 2 - Math.max(4, ends - d.insulation), caseRi(d) - 9); };
 
 /**
  * One real nozzle of a 200 mm motor, whatever its kind, in real radii about its own axis. `lip` and `after` are the places in the path where the insert starts and ends, and `q` its size against one nozzle as large as all.
@@ -45,7 +45,7 @@ const startOf = (d: MotorDesign) => { const ends = Math.min(d.endInsulation ?? 2
  */
 export interface One { path: Pt[]; q: number; throatX: number; exitX: number; lip: number; after: number; n: number; pitch: number; ins(x: number): number; sleeve(x: number): number; out(x: number): number; liner: number; bore: number; hole: number; tube: [number, number] | null }
 export function oneOf(real: MotorDesign): One {
-  const d = at200(real), n = nozzlesOf(d), q = 1 / Math.sqrt(n), L = d.grainLength / 2, rt = (d.throatD / 2) * q, re = (d.exitD / 2) * q, Ri = grainOd(d) / 2, S = 200 * (d.submerged ?? 0), long = 200 * (d.tubeL ?? 0), bore = (d.throatD / 2) * Math.sqrt(d.tubeA ?? 3), s = Math.sin(Math.PI / n), t1 = lipOf(q);
+  const d = at200(real), n = nozzlesOf(d), q = 1 / Math.sqrt(n), L = d.grainLength / 2, rt = (d.throatD / 2) * q, re = (d.exitD / 2) * q, Ri = liningOd(d) / 2, S = 200 * (d.submerged ?? 0), long = 200 * (d.tubeL ?? 0), bore = (d.throatD / 2) * Math.sqrt(d.tubeA ?? 3), s = Math.sin(Math.PI / n), t1 = lipOf(q);
   // a wide blast tube comes together in front of the insert, over 16 mm
   const neck = long && bore > 50 ? 16 : 0, r3 = long ? (neck ? Math.max(50, rt + 7) : bore) : n > 1 ? Math.min(rt + 19 * q, 50 * q) : Math.max(Ri * 0.43, rt + 7), r2 = Math.max(Ri * 0.66, r3 + 5), T = n > 1 ? L + FACE + 36 * q : L + 106 - S + long, lipX = T - 36 * q, r1 = rt + 4.2 * q;
   // the length of a contoured cone is a share of that of the ideal cone of 15 degrees with the same arc behind the throat, as in the published fits; a very short one still has to get past the insert

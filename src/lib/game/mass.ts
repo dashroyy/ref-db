@@ -4,10 +4,11 @@ import { boltsOf, oringOf, pinsAt, sizeOf, solidsOf, volumeOfPiece, type PartKey
 import { closureOf, coneOf, insertOf, insulOf, type MotorDesign } from './motor.ts';
 import { INSERTS } from './stock.ts';
 import { barsVolume, holdersOf } from './grid.ts';
+import { HOLD } from './mount.ts';
 
 const RUBBER = 1850, STEEL = 7850; // kg/m³: an O-ring of about any rubber (it weighs grams), and bolts and pins
 /** Density of a solid, kg/m³. */
-export const densityOf = (d: MotorDesign, s: Stuff) => ({ case: d.caseRho, closure: closureOf(d).heat.rho, insulation: insulOf(d).heat.rho, wrap: coneOf(d).heat.rho, insert: insertOf(d).heat.rho, backing: INSERTS.graphite.heat.rho, cone: coneOf(d).heat.rho, grid: STEEL })[s];
+export const densityOf = (d: MotorDesign, s: Stuff) => ({ case: d.caseRho, closure: closureOf(d).heat.rho, insulation: insulOf(d).heat.rho, wrap: coneOf(d).heat.rho, insert: insertOf(d).heat.rho, backing: INSERTS.graphite.heat.rho, cone: coneOf(d).heat.rho, grid: STEEL, sleeve: HOLD.rho.sleeve, filler: HOLD.rho.filler })[s];
 
 export interface Mass { parts: Record<PartKey, number>; dry: number; total: number } // kg
 /** The mass of every part, of the motor without its charge, and of the loaded motor. The charge comes from its burn-back, as `propMass` of the firing. */

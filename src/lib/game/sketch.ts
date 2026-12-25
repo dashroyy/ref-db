@@ -10,7 +10,7 @@
 import { frontRadii, portOutline, type Port } from '../grain.ts';
 import { radiiAt, type Charge, type Piece as Block } from '../grain3d.ts';
 import type { Choice } from './options.ts';
-import { caseRi, chargeOf, grainOd, insulationZones, nozzlesOf, type Firing, type MotorDesign } from './motor.ts';
+import { caseRi, chargeOf, grainOd, insulationZones, liningOd, nozzlesOf, type Firing, type MotorDesign } from './motor.ts';
 import { oneOf, setOf } from './nozzlepath.ts';
 import { sizeOf } from './size.ts';
 import { overall, solidsOf, type Piece } from './outline.ts';
@@ -42,26 +42,31 @@ function gas(c: Charge, x: number, y: number): string {
   const q = placeAt(c, x), p = q.port; if (!y && !c.taper && p && (p.kind === 'slots' || (p.kind === 'star' && !p.open && !p.fillet)) && !q.p.lengths.some((l) => l.port !== p && Math.min(Math.abs(l.from - q.x), Math.abs(l.to - q.x)) < 1e-6)) return poly(p.kind === 'slots' ? slotted(p) : portOutline(p, 1.5)); // its corners, exactly
   const n = p?.kind === 'star' ? p.points : p?.kind === 'slots' ? p.slots : 1, k = n > 1 ? 32 * n : 72, a = Array.from({ length: k }, (_, i) => (2 * Math.PI * i) / k), r = radii(c, q.p, q.x, y, a); return Math.max(...r) > 0 ? poly(a.map((t, i) => at(t, Math.min(c.od / 2, r[i])))) : '';
 }
+/** What lies between the insulation and a charge that was put in whole, from outside to inside: class, inner and outer radius, mm. A thin ring is drawn a little thicker than it is, so that it can be seen. */
+const around = (d: MotorDesign): [cls: string, inside: number, outside: number][] => { const m = d.mount, R = grainOd(d) / 2, to = liningOd(d) / 2; return !m ? [] : m.kind === 'potted' ? [['k-fill', R, to]] : [['k-gas', to - m.gap, to], ['k-sleeve', R, R + m.sleeve]]; };
 /** One cut across the motor: case, insulation, propellant, port, and where the flame is later. `x`: mm from the front of the charge, by default the middle. `dx`: moves the drawing. */
 export function section(d: MotorDesign, x = 0.4 * d.grainLength, dx = 0): string {
   const c = chargeOf(d), q = placeAt(c, x), Ri = caseRi(d), R = (q.p.lengths.find((l) => q.x <= l.to)?.od ?? c.od) / 2, web = q.port ? R - Math.max(...radii(c, q.p, q.x, 0, Array.from({ length: 360 }, (_, i) => (i * Math.PI) / 180))) : 0;
-  return `<g transform="translate(${f1(dx)} 0)">${path('k-case', disc(d.caseOd / 2) + disc(Ri))}${path('k-ins', disc(Ri) + disc(R))}${path('k-prop', disc(R))}${path('k-gas', gas(c, x, 0))}${web > 0 ? [0.33, 0.66, 0.97].map((k) => path('k-front', gas(c, x, web * k))).join('') : ''}</g>`;
+  return `<g transform="translate(${f1(dx)} 0)">${path('k-case', disc(d.caseOd / 2) + disc(Ri))}${path('k-ins', disc(Ri) + disc(d.mount ? liningOd(d) / 2 : R))}${around(d).map(([cls, a, b]) => path(cls, disc(b) + disc(a))).join('')}${path('k-prop', disc(R))}${path('k-gas', gas(c, x, 0))}${web > 0 ? [0.33, 0.66, 0.97].map((k) => path('k-front', gas(c, x, web * k))).join('') : ''}</g>`;
 }
 /** The charge cut along its axis, in the frame of a picker: the length is squeezed, the thickness of the insulation is to scale. Upper half through a point, lower half between two. */
 function along(d: MotorDesign, half = false): string {
   const c = chargeOf(d), W = 56, X = (x: number) => (x / d.grainLength) * W, k = (half ? 52 : 26) / (d.caseOd / 2), out: string[] = [];
   const both = (f: (s: 1 | -1) => string) => f(1) + (half ? '' : f(-1)), Ri = caseRi(d) * k; out.push(path('k-gas', box(0, half ? 0 : -Ri, W, Ri)), path('k-case', both((s) => box(0, s * Ri, W, (s * d.caseOd * k) / 2))));
   for (const z of insulationZones(d)) out.push(path('k-ins', both((s) => box(X(z.from), s * Ri, X(z.to), s * (Ri - z.t * k)))));
+  for (const [cls, a, b] of around(d)) out.push(path(cls, both((s) => box(0, s * a * k, W, s * b * k))));
   for (const q of (half ? [1] as const : [1, -1] as const).flatMap((s) => runs(d, c, s))) out.push(path(q.cls, poly(q.line.map(([x, r]): Pt => [X(x), r * k]))));
   return svg(half ? [0, -54, W, 54] : [0, -28, W, 56], out.join(''));
 }
+/** The same cut from close by: the wall of the case and what is between it and the charge, over a small part of the way round. */
+const wedge = (d: MotorDesign) => { const r = d.caseOd / 2, w = 0.17 * d.caseOd; return svg([-w, -r - 0.02 * d.caseOd, 2 * w, 2 * w], section(d)); };
 /** An end burner says nothing from the front, so it is drawn from the side, with its flame on the way to the front. */
-const endOn = (d: MotorDesign) => { const Ro = 26, k = Ro / (d.caseOd / 2), Ri = caseRi(d) * k, R = (grainOd(d) / 2) * k; return svg([0, -28, 56, 56], path('k-gas', box(0, -Ri, 56, Ri)) + path('k-case', box(0, Ri, 56, Ro) + box(0, -Ro, 56, -Ri)) + path('k-ins', box(0, R, 56, Ri) + box(0, -Ri, 56, -R)) + path('k-prop', box(0, -R, 44, R)) + [11, 22, 33].map((x) => path('k-front', poly([[x, -R], [x, R]], false))).join('') + path('k-hot', poly([[44, -R], [44, R]], false))); };
+const endOn = (d: MotorDesign) => { const Ro = 26, k = Ro / (d.caseOd / 2), Ri = caseRi(d) * k, R = (grainOd(d) / 2) * k; return svg([0, -28, 56, 56], path('k-gas', box(0, -Ri, 56, Ri)) + path('k-case', box(0, Ri, 56, Ro) + box(0, -Ro, 56, -Ri)) + path('k-ins', box(0, (liningOd(d) / 2) * k, 56, Ri) + box(0, -Ri, 56, (-liningOd(d) / 2) * k)) + around(d).map(([cls, a, b]) => path(cls, box(0, a * k, 56, b * k) + box(0, -b * k, 56, -a * k))).join('') + path('k-prop', box(0, -R, 44, R)) + [11, 22, 33].map((x) => path('k-front', poly([[x, -R], [x, R]], false))).join('') + path('k-hot', poly([[44, -R], [44, R]], false))); };
 const across = (d: MotorDesign, x?: number) => { if (d.port.kind === 'end') return endOn(d); const r = d.caseOd / 2 + 2; return svg([-r, -r, 2 * r, 2 * r], section(d, x)); };
 
 /** The cut along the axis of the whole motor, front at the left. `on`: the part that is chosen. The charge is cut through a point of the port above the axis, and between two below it. */
 export function motorSection(d: MotorDesign, on = ''): { svg: string; box: [number, number, number, number] } {
-  const k = sizeOf(d), o = overall(d), L = d.grainLength / 2, c = chargeOf(d), out: string[] = [], colour: Record<string, number> = { case: (CASE_METALS[d.caseMat ?? 'd6ac'] ?? CASE_METALS.d6ac).color, closure: (CLOSURES[d.closureMat ?? 'al'] ?? CLOSURES.al).color, insulation: 0x4a4d50, wrap: 0x7d6a4d, insert: (INSERTS[d.insert ?? 'graphite'] ?? INSERTS.graphite).color, backing: 0x3a3d42, cone: (CONES[d.coneMat ?? 'cphen'] ?? CONES.cphen).color };
+  const k = sizeOf(d), o = overall(d), L = d.grainLength / 2, c = chargeOf(d), out: string[] = [], colour: Record<string, number> = { case: (CASE_METALS[d.caseMat ?? 'd6ac'] ?? CASE_METALS.d6ac).color, closure: (CLOSURES[d.closureMat ?? 'al'] ?? CLOSURES.al).color, insulation: 0x4a4d50, wrap: 0x7d6a4d, insert: (INSERTS[d.insert ?? 'graphite'] ?? INSERTS.graphite).color, backing: 0x3a3d42, cone: (CONES[d.coneMat ?? 'cphen'] ?? CONES.cphen).color, sleeve: 0xc9b27a, filler: 0x8fb3c4 };
   const add = (part: string, how: string, p: string) => out.push(`<path data-part="${part}"${how} fill-rule="evenodd" d="${p}"${part === on ? ' data-on=""' : ''}/>`); let y = o.dia / 2;
   for (const q of [...runs(d, c, 1), ...runs(d, c, -1)]) add('charge', ` class="${q.cls}"`, poly(q.line.map(([x, r]): Pt => [x - L, r])));
   // a solid stands once on the axis, or several times on a circle; with three of them, two lie behind each other below the axis
@@ -86,7 +91,7 @@ const bars = (...v: number[]) => svg([0, 0, 56, 56], v.map((q, i) => `<rect clas
 /** The drawing of an option. `d` is the motor with this option in it, `was` the motor now. */
 export function sketch(c: Choice, v: string, d: MotorDesign, was: MotorDesign): string {
   const end = 0.98 * d.grainLength;
-  if (c.key === 'port') return across(d); if (c.key === 'tips') return across(d, d.port.kind === 'star' ? undefined : end); if (c.key === 'zones') return along(d, true); if (c.key === 'grooves' || c.key === 'draft') return along(d);
+  if (c.key === 'port') return across(d); if (c.key === 'tips') return across(d, d.port.kind === 'star' ? undefined : end); if (c.key === 'zones') return along(d, true); if (c.key === 'grooves' || c.key === 'draft') return along(d); if (c.key === 'mount') return wedge(d);
   if (c.key === 'rear') { const r = d.caseOd / 2 + 2, w = d.caseOd * 1.08; return svg([-r, -r, 2 * r + w, 2 * r], section(d, 0.02 * d.grainLength) + section(d, end, w)); }
   if (c.key === 'nozzles') return behind(d); if (c.key === 'joint') return tailEnd(d, true); if (c.key === 'seat') return tailEnd(d); if (c.key === 'contour') { const { contour: _, ...plain } = d; return cones(d, v === 'cone' ? (was.contour ? was : { ...d, contour: 0.8 }) : { ...plain, coneDeg: 15 }); }
   if (c.key === 'caseMat') { const s = CASE_METALS[v], w = (d.wall / sizeOf(d)) * 5; return svg([0, 0, 56, 56], `<path class="k-ins" d="M0 0h56v56H0z"/><path fill="${hex(s.color)}" d="M0 ${f1(28 - w / 2)}h56v${f1(w)}H0z"/>${s.look === 'wound' ? `<path class="k-weave" d="${Array.from({ length: 12 }, (_, i) => `M${-6 + i * 6} ${f1(28 + w / 2)}l${f1(w)} ${f1(-w)}`).join('')}"/>` : ''}`); }

@@ -15,11 +15,12 @@
 
 import type { BurnBack, Port } from '../grain.ts';
 import { areaRatio, machFromPressure } from '../nozzle.ts';
-import { CONTRACT, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, degrees, isWide, maxExpected, rangeOf, review, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
+import { CONTRACT, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, degrees, heldMount, isWide, maxExpected, rangeOf, review, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
 import { bondOf } from './heat.ts';
 import { bothWalls } from './hotwall.ts';
 import { basisOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
 import { fire, grainOd, isPlain, metalOf, pinsOf, portToThroat, propOf, ringOf, P_AMB, type Firing, type MotorDesign } from './motor.ts';
+import { scaledMount, type Mount } from './mount.ts';
 import { pinHolds, pinRoom } from './pins.ts';
 import { missionAt, missionOf } from './missions.ts';
 import { LOST, compare, weighed } from './score.ts';
@@ -98,7 +99,7 @@ export function offersOf(seed: number): { level: Level; seed: number }[] {
 
 /** What a motor is made of and what it looks like inside, before it has sizes. The ports, the grooves and the draught are drawn for a case of 200 mm. `p20`: the peak at 20 °C, MPa. `two`: the insulation may be thicker where the flame comes early. The rest is as in the design. */
 export interface Idea { caseMat: string; make: Partial<Make>; propellant: string; port: Port; p20: number; insert?: string; segments?: number; ends?: number; coneDeg?: number; joint?: 'flange' | 'thread' | 'pins'; closureMat?: string; insul?: string; coneMat?: string; sealMat?: string; dome?: number;
-  rear?: NonNullable<MotorDesign['rear']>; grooves?: NonNullable<MotorDesign['grooves']>; draft?: number; two?: boolean; nozzles?: number; contour?: number; submerged?: number; tubeL?: number; tubeA?: number }
+  rear?: NonNullable<MotorDesign['rear']>; grooves?: NonNullable<MotorDesign['grooves']>; draft?: number; two?: boolean; nozzles?: number; contour?: number; submerged?: number; tubeL?: number; tubeA?: number; mount?: Mount } // mount: no rival has it
 /** What it has to do. `impulse` counts in the worse of the cold and the hot firing, `tCase` is the hottest that the case may get. `exit`: exit ÷ outside pressure in the cold. `liner`: the thinnest insulation to use, mm. */
 export interface Task { od: number; impulse: number; tCold: number; tHot: number; burstFactor: number; tCase: number; exit: number; liner?: number }
 const put = (d: MotorDesign, key: string, v: number) => setField(d, key, v, true), FINE = 40; // cells of the picture of a burn-back that nobody looks at
@@ -125,7 +126,7 @@ export function sizeMotor(i: Idea, q: Task, rounds = 4): MotorDesign | null {
   for (const key of ['joint', 'closureMat', 'insul', 'coneMat', 'sealMat'] as const) if (i[key]) d = choose(d, key, i[key]); if (i.dome) d = put(d, 'dome', i.dome); d = put(d, 'coneDeg', i.coneDeg ?? 15);
   const early = 11 * Math.sqrt(k), end = i.port.kind === 'end', inks = (p: Port, pre: string) => { for (const [key, v] of Object.entries(p)) if (typeof v === 'number') d = put(d, pre + key, v * (['points', 'slots', 'open'].includes(key) ? 1 : k)); }; // `early`: about what a place that is bare from ignition needs, mm. An end burner has other ranges, and one throat for every length
   if (end) d = setPort(d, 'end'); else { d = { ...d, port: { ...i.port }, segments: i.segments ?? 1, ends: (i.ends ?? 0) as 0 | 1 | 2, ...(i.rear ? { rear: { share: i.rear.share, port: { ...i.rear.port } } } : {}) }; if (i.rear) { inks(i.rear.port, 'rear.'); d = put(d, 'insulation', i.two ? 1.6 * k : early); } inks(i.port, ''); if (i.grooves) d = { ...d, grooves: { n: i.grooves.n, width: i.grooves.width * k, d: i.grooves.d * k } }; if (i.draft) d = { ...d, draft: i.draft * k }; }
-  if (i.two && !end) d = { ...d, hotInsulation: early }; if (i.nozzles && i.nozzles > 1) d = { ...d, nozzles: i.nozzles }; if (i.contour) d = { ...d, contour: i.contour }; if (i.submerged) d = { ...d, submerged: i.submerged }; if (i.tubeL) d = { ...d, tubeL: i.tubeL, tubeA: i.tubeA ?? 3 }; if (i.rear || i.grooves || i.draft || i.two || i.nozzles || i.contour || i.submerged || i.tubeL || isWide(i.port)) d = tidy(d);
+  if (i.two && !end) d = { ...d, hotInsulation: early }; if (i.nozzles && i.nozzles > 1) d = { ...d, nozzles: i.nozzles }; if (i.contour) d = { ...d, contour: i.contour }; if (i.submerged) d = { ...d, submerged: i.submerged }; if (i.tubeL) d = { ...d, tubeL: i.tubeL, tubeA: i.tubeA ?? 3 }; if (i.mount) d = { ...d, mount: heldMount(d, scaledMount(i.mount, k)) }; if (i.mount || i.rear || i.grooves || i.draft || i.two || i.nozzles || i.contour || i.submerged || i.tubeL || isWide(i.port)) d = tidy(d);
   const P = propOf(d), [short, long] = rangeOf(FIELDS.find((f) => f.key === 'grainLength')!, d), held = Math.min(q.tCase, 0.97 * metalOf(d).maxT); d = put(d, 'wall', wallFor(d, q.burstFactor, 1.25 * i.p20)); let bb = quick(d);
   // the first throat from the largest burning area, and a length for the impulse of the first firing
   const kn = (i.p20 * 1e6) ** (1 - P.n) / (P.rhoP * (P.a / 1000 / 1e6 ** P.n) * P.cStar), first = (e: MotorDesign, b: BurnBack) => Math.sqrt((4 * Math.max(...b.steps.map((s) => s.burnArea))) / kn / Math.PI);

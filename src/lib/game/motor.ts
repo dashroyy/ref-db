@@ -13,6 +13,8 @@ import { burnPort, type PortBurn } from './portburn.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, ELASTIC, INSERTS, INSULATION, PROPELLANTS, SEALS, type Propellant } from './stock.ts';
 import type { Make } from './make.ts';
 import { special, entranceSet } from './nozzlepath.ts';
+import { caseRi, grainOd, liningOd } from './size.ts';
+import { gapVolume, type Mount } from './mount.ts';
 import { pinHolds, pinRing, type PinJoint } from './pins.ts';
 
 export const GAME_PROPELLANT = PROPELLANTS.a;
@@ -45,6 +47,7 @@ export interface MotorDesign {
   rear?: { port: Port; share: number }; // another port at the nozzle end, and the share of the length that it takes, 0.1 to 0.8
   grooves?: { n: number; width: number; d: number }; // rings cut into the bore, evenly spaced: how many, width and diameter, mm
   draft?: number; // the core is this much thicker at the nozzle end, mm on the radius, so that it comes out
+  mount?: Mount; // how the charge is held: loose in a sleeve, or potted (mount.ts). Without it the charge is bonded to the insulation
   name?: string; paint?: string; // for the look only: words on the case, and a key of PAINTS
   burn?: { r7: number; n: number }; // burn rate at 7 MPa (mm/s) and pressure exponent, in place of the propellant's own
   mixName?: string; // the player's name for the changed numbers in `mix` and `burn` (ownmix.ts). Only with one of them, and it changes no result
@@ -153,10 +156,9 @@ export const LOOK_MOTOR: MotorDesign = {
   throatD: 42.9, exitD: 121.4, coneDeg: 15,
 };
 
-export const caseRi = (d: MotorDesign) => d.caseOd / 2 - d.wall;
+export { caseRi, grainOd, liningOd };
 /** Insulation on the domes and behind the charge, mm. Without a value of its own it is twice that of the tube. */
 export const endInsulOf = (d: MotorDesign) => d.endInsulation ?? 2 * d.insulation, domeWallOf = (d: MotorDesign) => d.domeWall ?? 1;
-export const grainOd = (d: MotorDesign) => 2 * (caseRi(d) - d.insulation);
 
 /**
  * Burning area added by the cracks at a web y. The port surface and the crack tip advance together, so the depth stays
@@ -279,19 +281,19 @@ export function wearRate(d: MotorDesign, p: number, throatD = d.throatD, rate = 
  */
 export function entranceOf(d: MotorDesign): [x: number, r: number][] {
   if (special(d)) return entranceSet(d);
-  const k = d.caseOd / 200, rt = d.throatD / 2, Ri = grainOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, endsOf(d) - d.insulation), caseRi(d) - 9 * k), r3 = Math.max(Ri * 0.43, rt + 7 * k), r2 = Math.max(Ri * 0.66, r3 + 5 * k);
+  const k = d.caseOd / 200, rt = d.throatD / 2, Ri = liningOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, endsOf(d) - d.insulation), caseRi(d) - 9 * k), r3 = Math.max(Ri * 0.43, rt + 7 * k), r2 = Math.max(Ri * 0.66, r3 + 5 * k);
   return [[24 * k, start], [34 * k, Math.min(start - 3 * k, Ri - 12 * k)], [50 * k, r2], [70 * k, r3], [88 * k, rt + 4.4 * k], [98 * k, rt + 0.7 * k], [106 * k, rt]];
 }
 const domeRoom = (d: MotorDesign) => d.caseOd * 0.5 * (d.dome ?? 0.5) - (domeWallOf(d) - 1) * d.wall; // depth of the dome inside its metal
-const endsOf = (d: MotorDesign) => Math.min(endInsulOf(d), d.insulation + 0.1 * grainOd(d), domeRoom(d) - 0.02 * d.caseOd); // insulation of the ends as drawn
+const endsOf = (d: MotorDesign) => Math.min(endInsulOf(d), d.insulation + 0.1 * liningOd(d), domeRoom(d) - 0.02 * d.caseOd); // insulation of the ends as drawn
 export { endsOf };
 /** The free volumes in front of the charge (a round dome) and behind it, up to the throat, mm³. The model of the chamber (`spaces` in chamber.ts) has the same two, and a test compares them; this file cannot take them from there, because that one starts from here. */
 export function endSpaces(d: MotorDesign): [front: number, aft: number] {
-  const bore = grainOd(d) / 2, dome = 0.05 * d.caseOd + domeRoom(d) - endsOf(d); let aft = 0, x = 0, r = bore; for (const [X, R] of entranceOf(d)) { aft += (Math.PI / 3) * (X - x) * (r * r + r * R + R * R); x = X; r = R; }
+  const bore = liningOd(d) / 2, dome = 0.05 * d.caseOd + domeRoom(d) - endsOf(d); let aft = 0, x = 0, r = bore; for (const [X, R] of entranceOf(d)) { aft += (Math.PI / 3) * (X - x) * (r * r + r * R + R * R); x = X; r = R; }
   return [(2 / 3) * dome * Math.PI * bore * bore, aft];
 }
-/** The free volume before ignition, mm³: the port, the gaps between segments and the two ends. No gas gets past the charge of an end burner, so the space in front of it does not count. */
-export const freeSpace = (d: MotorDesign, bb: BurnBack) => { const [front, aft] = endSpaces(d); return (d.port.kind === 'end' ? 0 : front) + aft + (Math.PI / 4) * grainOd(d) ** 2 * d.grainLength - bb.propVolume; };
+/** The free volume before ignition, mm³: the port, the gaps between segments, the gap round a loose charge, and the two ends. No gas gets past the charge of an end burner, so the space in front of it does not count. */
+export const freeSpace = (d: MotorDesign, bb: BurnBack) => { const [front, aft] = endSpaces(d); return (d.port.kind === 'end' ? 0 : front) + aft + (Math.PI / 4) * grainOd(d) ** 2 * d.grainLength - bb.propVolume + gapVolume(d, liningOd(d)); };
 
 /** The action time of a trace: when the pressure at the front first and last crosses a tenth of its peak, s. */
 export function actionOf(frames: Frame[], peak = frames.reduce((m, f) => Math.max(m, f.pHead), 0)): [number, number] {

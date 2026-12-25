@@ -12,7 +12,8 @@ import type { BurnBack } from '../grain.ts';
 import { expansionState, optimumAreaRatio, thrustCoefficient } from '../nozzle.ts';
 import { spaces } from './chamber.ts';
 import { massOf } from './mass.ts';
-import { P_AMB, T_REF, burnLaw, caseRi, exitLoss, grainOd, portToThroat, propOf, thrustOf, type Firing, type Frame, type MotorDesign } from './motor.ts';
+import { gapVolume } from './mount.ts';
+import { P_AMB, T_REF, burnLaw, caseRi, exitLoss, grainOd, liningOd, portToThroat, propOf, thrustOf, type Firing, type Frame, type MotorDesign } from './motor.ts';
 import { spaceOf } from './outline.ts';
 import { MU } from './portburn.ts';
 import type { Row } from './results.ts';
@@ -50,7 +51,7 @@ export interface Drive {
 export function driveOf(d: MotorDesign, f: Firing, outside = P_AMB, rig: Rig = RIG): Drive {
   const P = propOf(d), a = f.frames as (Frame & { mdot?: number; free?: number; cEff?: number })[], cStar = a.map((q) => P.cStar * (q.cEff || a[0].cEff || 1)), made = a.map((q, i) => q.mdot ?? (q.p * disc(q.throat)) / cStar[i]);
   // the empty chamber, up to the throat, less the propellant that is left; the ends of a dome keep their volume in spaces()
-  const empty = spaces(spaceOf(d), disc(grainOd(d))).reduce((v, [l, A]) => v + l * A, 0) * 1e-9; let V = empty - f.propMass / P.rhoP;
+  const empty = spaces(spaceOf(d), disc(grainOd(d))).reduce((v, [l, A]) => v + l * A, gapVolume(d, liningOd(d))) * 1e-9; let V = empty - f.propMass / P.rhoP;
   const free = a.map((q, i) => { if (i) V += ((made[i] + made[i - 1]) / 2) * ((q.t - a[i - 1].t) / P.rhoP); return q.free ? q.free * 1e-9 : V; });
   const spread = rig.first + d.grainLength / 1000 / rig.flame, N = a.length - 1, t = a.map((q) => q.t), p = a.map((q) => q.p), pHead = a.map((q) => q.pHead), throat = a.map((q) => q.throat);
   // a burst at ignition or just after it: the charge goes on as in its last frame until the chamber has had the time to fill, or the case would open at a pressure that it holds easily

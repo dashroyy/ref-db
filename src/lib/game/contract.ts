@@ -12,6 +12,7 @@ import { expansionState, machFromArea, pressureRatio } from '../nozzle.ts';
 import { LATE, bareCase } from './heat.ts';
 import { hotWall, strengthLeft } from './hotwall.ts';
 import { massOf, type Mass } from './mass.ts';
+import { MOUNTS, isLooseIn, isPotted, type Mount } from './mount.ts';
 import { basisOf, fireUnit, setMake, stream, type Basis, type Make, type Result, type Unit } from './make.ts';
 import type { BriefKey, CustomerKey } from './orders.ts';
 import { cleanName } from './naming.ts';
@@ -21,7 +22,7 @@ import { pinRoom } from './pins.ts';
 import { manufacture, plan, type Batch, type Plan } from './plan.ts';
 import { COUNTS, scaled, scaledPort } from './size.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
-import { burnBackFor, burnLaw, caseRi, chargeOf, domeWallOf, each, endInsulOf, fire, grainOd, insulOf, isPlain, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, startPressure, strengths, wearRate, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { burnBackFor, burnLaw, caseRi, chargeOf, domeWallOf, each, endInsulOf, fire, grainOd, insulOf, isPlain, liningOd, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, startPressure, strengths, wearRate, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 
 /**
  * A special line of an order. length: the whole motor, mm, at most. ash: the solid share of the exhaust, at most. burnMin, burnMax: the action time at 20 °C, s.
@@ -103,6 +104,9 @@ export const LATER: Field[] = [
   { key: 'grooves.width', part: 'charge', label: 'Groove width', unit: 'mm', min: 8, max: 25, step: 1, scales: true, has: (d) => !!d.grooves },
   { key: 'grooves.d', part: 'charge', label: 'Groove diameter', unit: 'mm', min: 60, max: 176, step: 1, scales: true, has: (d) => !!d.grooves },
   { key: 'draft', part: 'charge', label: 'Draught at the nozzle end', unit: 'mm', min: 0.5, max: 6, step: 0.5, scales: true, has: (d) => !!d.draft },
+  { key: 'mount.sleeve', part: 'charge', label: 'Sleeve', unit: 'mm', min: 1, max: 5, step: 0.1, scales: true, has: isLooseIn },
+  { key: 'mount.gap', part: 'charge', label: 'Gap round the sleeve', unit: 'mm', min: 0.5, max: 5, step: 0.1, scales: true, has: isLooseIn },
+  { key: 'mount.fill', part: 'charge', label: 'Filler', unit: 'mm', min: 1, max: 10, step: 0.1, scales: true, has: isPotted },
   { key: 'hotInsulation', part: 'insulation', label: 'Thickness where the flame is early', unit: 'mm', min: 0.5, max: 14, step: 0.1, scales: true, has: (d) => !!d.hotInsulation },
   { key: 'contour', part: 'cone', label: 'Length ÷ straight 15° cone', unit: '', min: 0.6, max: 1, step: 0.05, has: (d) => !!d.contour },
   { key: 'submerged', part: 'closure', label: 'Nozzle inside the case ÷ diameter', unit: '', min: 0.1, max: 0.3, step: 0.05, has: (d) => !!d.submerged },
@@ -173,7 +177,7 @@ export function getField(d: MotorDesign, key: string): number {
   if (key === 'dome') return d.dome ?? 0.5; if (key === 'domeWall') return domeWallOf(d); if (key === 'segments') return d.segments ?? 1; if (key === 'ends') return d.ends ?? 0; if (key === 'endInsulation') return +endInsulOf(d).toFixed(2);
   if (FIELDS.some((f) => f.key === key && f.within === 'mix')) return num(propOf(d))[key];
   if (key.startsWith('pins.')) return num(pinsOf(d))[key.slice(5)]; if (key === 'tubeA') return d.tubeA ?? 3; if (key === 'open' || key === 'fillet') return star(d.port)?.[key] ?? 0; if (key === 'round') return d.port.kind === 'drawn' ? (d.port.round ?? 0) : NaN; if (key === 'rear.share') return d.rear?.share ?? NaN;
-  if (key.startsWith('rear.')) return d.rear ? (num(d.rear.port)[key.slice(5)] ?? (d.rear.port.kind === 'star' ? 0 : NaN)) : NaN; if (key.startsWith('grooves.')) return d.grooves ? num(d.grooves)[key.slice(8)] : NaN;
+  if (key.startsWith('rear.')) return d.rear ? (num(d.rear.port)[key.slice(5)] ?? (d.rear.port.kind === 'star' ? 0 : NaN)) : NaN; if (key.startsWith('grooves.')) return d.grooves ? num(d.grooves)[key.slice(8)] : NaN; if (key.startsWith('mount.')) return d.mount ? (num(d.mount)[key.slice(6)] ?? NaN) : NaN;
   return key in d.port ? num(d.port)[key] : num(d)[key];
 }
 /** The widest port that leaves propellant at the case, mm: under the thicker of two insulations, and at the end where the core is thickest. */
@@ -189,10 +193,10 @@ function inside(p: Port, top: number, k: number): Port {
   if (port.kind === 'drawn') { const q = soundPort({ ...port, pts: port.pts.map(([u, r]): [number, number] => [u, Math.min(top / 2, Math.max(10 * k, r))]) }) as typeof port; if (!q.round) delete q.round; if (!q.curve) delete q.curve; return q; }
   return port;
 }
-const NEW = ['rear', 'grooves', 'draft', 'hotInsulation', 'nozzles', 'contour', 'submerged', 'tubeL', 'tubeA', 'pins'] as const;
+const NEW = ['rear', 'grooves', 'draft', 'hotInsulation', 'nozzles', 'contour', 'submerged', 'tubeL', 'tubeA', 'pins', 'mount'] as const;
 /**
  * Keep a design drawable: the ports stay inside the charge, and the cone opens after the throat. Of two choices that exclude each other the first one stays: an end burner over all shapes of a port,
- * a second port over grooves, both over segments, several nozzles over a submerged one, and that over a blast tube. What goes with a choice goes when the choice does.
+ * a second port over grooves, both over segments, several nozzles over a submerged one, and that over a blast tube. A charge that is put in whole needs a smooth bore, so it goes over two thicknesses of insulation. What goes with a choice goes when the choice does.
  */
 export function tidy(d: MotorDesign): MotorDesign {
   const k = d.caseOd / 200, exit = (v: number) => Math.max(v, +(d.throatD + 18.4 * k).toFixed(1)); if (d.port.kind !== 'end' && !(isFree(d.port) && d.segments) && d.joint !== 'pins' && !NEW.some((q) => d[q] !== undefined)) return { ...d, port: inside(d.port, topOf(d), k), ...(d.port.kind === 'sticks' ? { throatD: Math.min(d.throatD, rangeOf(fieldOf('throatD'), d)[1]) } : {}), exitD: exit(d.exitD) };
@@ -200,7 +204,7 @@ export function tidy(d: MotorDesign): MotorDesign {
   if (e.port.kind === 'end') drop('rear', 'grooves', 'draft', 'hotInsulation', 'segments', 'ends'); if (isFree(e.port)) drop('rear', 'grooves', 'draft', 'hotInsulation', 'segments'); if (e.rear) drop('grooves', 'segments'); if (e.grooves && (e.port.kind !== 'circular' || !(e.grooves.n >= 1))) drop('grooves'); if (e.grooves) drop('segments');
   if (!on(e.draft) || (e.segments ?? 1) > 1) drop('draft'); if (!on(e.hotInsulation) || !((e.segments ?? 1) > 1 || e.ends || e.rear || e.grooves)) drop('hotInsulation');
   if (!(nozzlesOf(e) > 1)) drop('nozzles'); if (e.nozzles || !on(e.submerged)) drop('submerged'); if (e.nozzles || e.submerged || !on(e.tubeL)) drop('tubeL', 'tubeA'); if (!on(e.contour)) drop('contour'); if (e.joint !== 'pins') drop('pins');
-  if (e.hotInsulation) e.hotInsulation = Math.max(e.hotInsulation, e.insulation); const n = countOf(e.port) && countOf(e.rear?.port) ? Math.min(10, Math.max(3, countOf(e.port))) : 0, same = (p: Port): Port => (!n ? p : p.kind === 'star' ? { ...p, points: n } : p.kind === 'slots' ? { ...p, slots: n } : p), top = topOf(e);
+  if (isFree(e.port)) drop('mount'); if (e.mount) drop('hotInsulation'); if (e.hotInsulation) e.hotInsulation = Math.max(e.hotInsulation, e.insulation); const n = countOf(e.port) && countOf(e.rear?.port) ? Math.min(10, Math.max(3, countOf(e.port))) : 0, same = (p: Port): Port => (!n ? p : p.kind === 'star' ? { ...p, points: n } : p.kind === 'slots' ? { ...p, slots: n } : p), top = topOf(e);
   if (e.grooves && e.port.kind === 'circular') { const most = Math.min(Math.floor(176 * k + 1e-9), top), g = Math.min(most, Math.max(e.grooves.d, Math.ceil(e.port.d + 20 * k - 1e-9))); e.grooves = { ...e.grooves, d: g }; e.port = { ...e.port, d: Math.min(e.port.d, Math.floor(g - 20 * k + 1e-9)) }; }
   e.port = inside(same(e.port), top, k); if (e.rear) e.rear = { ...e.rear, port: inside(same(e.rear.port), top, k) };
   if (e.joint === 'pins') { const p = pinsOf(e), size = hold({ ...e, pins: { n: 8, size: 5 } }, 'pins.size', p.size); e.pins = { size, n: 8 }; e.pins = { n: hold(e, 'pins.n', p.n), size }; }
@@ -225,18 +229,20 @@ export function setField(d: MotorDesign, key: string, v: number, sandbox = false
     if (k !== 1 && isFree(e.port)) for (const f of LATER) if (f.port === e.port.kind) e = { ...e, port: { ...e.port, [f.key]: hold(e, f.key, num(e.port)[f.key]) } as Port };
     if (k !== 1) { // the sizes of the choices: what scales is said in size.ts
       const s = scaled(d, k); if (s.rear) e.rear = { ...s.rear, port: scalePort(d.rear!.port, k) }; if (s.grooves) e.grooves = { n: s.grooves.n, width: hold(e, 'grooves.width', s.grooves.width), d: r1(s.grooves.d, 1) };
-      if (s.draft) e.draft = hold(e, 'draft', s.draft); if (s.hotInsulation) e.hotInsulation = held('hotInsulation', s.hotInsulation, e); if (d.pins) e.pins = { ...d.pins, size: Math.round(d.pins.size * k) };
+      if (s.draft) e.draft = hold(e, 'draft', s.draft); if (s.hotInsulation) e.hotInsulation = held('hotInsulation', s.hotInsulation, e); if (s.mount) e.mount = heldMount(e, s.mount); if (d.pins) e.pins = { ...d.pins, size: Math.round(d.pins.size * k) };
     }
     if (k !== 1 && d.bolts) { const sizes = boltSizes(e); e = setBolts(e, { size: sizes.find((q) => q >= d.bolts!.size * k - 0.6) ?? sizes[sizes.length - 1] }); }
     const g = d.port.kind === 'end' ? k : Math.sqrt((k * e.grainLength) / d.grainLength), s = steady ? g : 1;
     return tidy({ ...e, throatD: held('throatD', d.throatD * s, e), exitD: held('exitD', d.exitD * s, e) });
   }
   if (key === 'open' || key === 'fillet') return tidy({ ...d, port: { ...d.port, [key]: x } as Port }); if (key === 'rear.share') return { ...d, rear: { ...d.rear!, share: x } };
-  if (key.startsWith('rear.')) return tidy({ ...d, rear: { ...d.rear!, port: pushed({ ...d.rear!.port, [key.slice(5)]: x } as Port, key.slice(5), x, d) } }); if (key.startsWith('grooves.')) return tidy({ ...d, grooves: { ...d.grooves!, [key.slice(8)]: x } });
+  if (key.startsWith('rear.')) return tidy({ ...d, rear: { ...d.rear!, port: pushed({ ...d.rear!.port, [key.slice(5)]: x } as Port, key.slice(5), x, d) } }); if (key.startsWith('grooves.')) return tidy({ ...d, grooves: { ...d.grooves!, [key.slice(8)]: x } }); if (key.startsWith('mount.')) return tidy({ ...d, mount: { ...d.mount!, [key.slice(6)]: x } as Mount });
   if (key.startsWith('pins.')) { const { n, size } = pinsOf(d); return tidy({ ...d, pins: { n, size, [key.slice(5)]: x } }); }
   if (!f.port) return tidy({ ...d, [key]: x });
   return tidy({ ...d, port: pushed({ ...d.port, [key]: x } as Port, key, x, d) });
 }
+/** A sleeve and its gap, or a filler, with sizes that this motor can have. */
+export const heldMount = (d: MotorDesign, m: Mount): Mount => { const e = { ...d, mount: m }, of = (key: string, v: number) => hold(e, `mount.${key}`, v); return m.kind === 'loose' ? { kind: 'loose', sleeve: of('sleeve', m.sleeve), gap: of('gap', m.gap) } : { kind: 'potted', fill: of('fill', m.fill) }; };
 /** A port of which one size has just been set: the other one gives way. */
 function pushed(port: Port, key: string, x: number, d: MotorDesign): Port {
   const gap = Math.ceil(6 * (d.caseOd / 200) - 1e-9);
@@ -310,6 +316,7 @@ export function readDesign(v: unknown): MotorDesign | null {
   d = { ...d, port: wide(d.port, port) }; const rear = group('rear'), aft = (rear.port && typeof rear.port === 'object' ? rear.port : {}) as Record<string, unknown>, cut = group('grooves');
   if (kind !== 'end' && !isFree(d.port) && (aft.kind === 'star' || aft.kind === 'circular' || aft.kind === 'slots')) { const p = rearPort(d, aft.kind); d = { ...d, rear: { share: of('rear.share', rear.share, 0.25), port: wide(Object.fromEntries(Object.entries(p).map(([a, v]) => [a, a === 'kind' ? v : of(`rear.${a}`, aft[a], v as number)])) as unknown as Port, aft) } }; }
   if (is(cut.n) && cut.n >= 1) d = { ...d, grooves: { n: of('grooves.n', cut.n, 1), width: of('grooves.width', cut.width, 10 * (d.caseOd / 200)), d: of('grooves.d', cut.d, 0.75 * d.caseOd) } };
+  const m = group('mount'), usual = (v: unknown, was: number) => (is(v) ? v : was * (d.caseOd / 200)); if (m.kind === 'loose') d = { ...d, mount: heldMount(d, { kind: 'loose', sleeve: usual(m.sleeve, MOUNTS.loose.sleeve), gap: usual(m.gap, MOUNTS.loose.gap) }) }; else if (m.kind === 'potted') d = { ...d, mount: heldMount(d, { kind: 'potted', fill: usual(m.fill, MOUNTS.potted.fill) }) };
   for (const key of ['draft', 'hotInsulation', 'contour', 'submerged', 'tubeL'] as const) if (is(o[key]) && (o[key] as number) > 0) d = { ...d, [key]: hold(d, key, o[key] as number), ...(key === 'tubeL' ? { tubeA: of('tubeA', o.tubeA, 3) } : {}) };
   d = tidy(d);
   const own = (d.burn || d.mix) && cleanName(o.mixName); if (own) d = { ...d, mixName: own }; if (typeof o.name === 'string') d = nameIt(d, o.name); if (typeof o.paint === 'string') d = paintIt(d, o.paint);
@@ -364,7 +371,7 @@ export const burnBackOf = (d: MotorDesign, n = 240, nodes = 96): BurnBack => {
 
 /** Mass of the case tube, its insulation and the charge, kg, for the lessons. The domes, closures and nozzle are left out: massOf has them all. */
 export function tubeMass(d: MotorDesign, propMass: number) {
-  const ro = d.caseOd / 2, ri = caseRi(d), rg = grainOd(d) / 2, L = d.grainLength;
+  const ro = d.caseOd / 2, ri = caseRi(d), rg = liningOd(d) / 2, L = d.grainLength;
   const shell = Math.PI * (ro * ro - ri * ri) * L * 1e-9 * d.caseRho, liner = Math.PI * (ri * ri - rg * rg) * L * 1e-9 * insulOf(d).heat.rho;
   return { shell, liner, propMass, total: shell + liner + propMass };
 }

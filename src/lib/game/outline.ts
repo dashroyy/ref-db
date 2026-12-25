@@ -4,10 +4,11 @@
 //
 // The motor is drawn for a case of 200 mm, and everything that has no dimension of its own grows with the diameter. Where
 // it says "of a 200 mm case", the lengths are those of that drawing: multiply them by sizeOf(d).
+import { farOf } from '../grain.ts';
 import { heatRatio } from '../nozzle.ts';
 import type { Space } from './chamber.ts';
 import { STATIONS, type Station } from './heat.ts';
-import { caseRi, domeWallOf, endInsulOf, grainOd, insulationZones, metalOf, segmentsOf, type MotorDesign } from './motor.ts';
+import { caseRi, domeWallOf, endInsulOf, grainOd, insulationZones, liningOd, metalOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { setOf, special, volumeOf, wallAt, type Pt } from './nozzlepath.ts';
 import { closurePlateOf, closureShape, jointOf, solidsAft, stationsAft, wearing, type Joint } from './nozzleset.ts';
 import { at200, nozzlesOf, sizeOf } from './size.ts';
@@ -71,7 +72,7 @@ function drawn(w: CaseWall) {
 /** The gas path of the nozzle, from the closure to the exit plane (mm). With several nozzles it has the radii of one as large as all of them, and the places of the real ones; `oneOf` has one real nozzle. */
 export function nozzlePath(d: MotorDesign): { path: Pt[]; throatX: number; exitX: number } {
   if (special(d)) return setOf(d);
-  const k = sizeOf(d), L = d.grainLength / 2, rt = d.throatD / 2, re = d.exitD / 2, tan = Math.tan((d.coneDeg * Math.PI) / 180), Ri = grainOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, (endsOf(at200(d)) - at200(d).insulation) * k), caseRi(d) - 9 * k); // it starts where the insulation behind the charge ends, and leaves room for the seal groove
+  const k = sizeOf(d), L = d.grainLength / 2, rt = d.throatD / 2, re = d.exitD / 2, tan = Math.tan((d.coneDeg * Math.PI) / 180), Ri = liningOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, (endsOf(at200(d)) - at200(d).insulation) * k), caseRi(d) - 9 * k); // it starts where the insulation behind the charge ends, and leaves room for the seal groove
   const throatX = L + 106 * k, x1 = throatX + 24 * k, r1 = rt + 4.2 * k, exitX = x1 + (re - r1) / tan, r3 = Math.max(Ri * 0.43, rt + 7 * k), r2 = Math.max(Ri * 0.66, r3 + 5 * k); // never tighter than the throat
   return {
     throatX, exitX,
@@ -89,11 +90,11 @@ export function nozzleStations(d: MotorDesign): Station[] { const { path, throat
 
 // ---- the free space, and the whole motor ----
 /** Insulation on the domes and behind the charge as drawn, of a 200 mm case. Very thick insulation stops where there is no more room for it. */
-const endsOf = (d: MotorDesign) => Math.min(endInsulOf(d), d.insulation + 0.1 * grainOd(d), domeDepth(d) - (domeWallOf(d) - 1) * d.wall - 4);
+const endsOf = (d: MotorDesign) => Math.min(endInsulOf(d), d.insulation + 0.1 * liningOd(d), domeDepth(d) - (domeWallOf(d) - 1) * d.wall - 4);
 /** The bare inside of the front dome: its depth from the end of the tube. */
 const hollow = (d: MotorDesign) => domeDepth(d) - (domeWallOf(d) - 1) * d.wall - endsOf(d);
 /** The free space inside the motor, for the model of the chamber (mm). */
-export const spaceOf = (d: MotorDesign): Space => ({ dome: (10 + hollow(at200(d))) * sizeOf(d), length: d.grainLength, bore: grainOd(d) / 2, path: nozzlePath(d).path });
+export const spaceOf = (d: MotorDesign): Space => ({ dome: (10 + hollow(at200(d))) * sizeOf(d), length: d.grainLength, bore: liningOd(d) / 2, path: nozzlePath(d).path });
 /** Where each segment lies after a web y has burned (mm), head end first. A burning end moves inwards. */
 export function piecesOf(d: MotorDesign, y = 0): [from: number, to: number][] {
   const s = segmentsOf(d); return Array.from({ length: s.n }, (_, i): [number, number] => { const x = -d.grainLength / 2 + i * (s.each + s.gap); return [x + (s.ends === 2 ? y : 0), x + s.each - (s.ends ? y : 0)]; }).filter(([a, b]) => b > a);
@@ -110,11 +111,16 @@ export function overall(d: MotorDesign) {
 }
 
 /** What a solid is made of, for its colour and its density. */
-export type Stuff = 'case' | 'closure' | 'insulation' | 'wrap' | 'insert' | 'backing' | 'cone' | 'grid';
+export type Stuff = 'case' | 'closure' | 'insulation' | 'wrap' | 'insert' | 'backing' | 'cone' | 'grid' | 'sleeve' | 'filler';
 /** A piece with `n` stands n times, with its axis on a circle of radius `at`: the first one at the angle 0 of the picture. One with `holes`, a flat plate, has n of them of radius r on such a circle. */
 export interface Piece { part: PartKey; stuff: Stuff; outline: Pt[]; n?: number; at?: number; holes?: { n: number; r: number; at: number } }
 /** The volume of a piece, all of its copies, less its holes, mm³ of a 200 mm case. */
 export const volumeOfPiece = (p: Piece) => { const x = p.outline.map((q) => q[0]); return (p.n ?? 1) * volumeOf(p.outline) - (p.holes ? p.holes.n * Math.PI * p.holes.r ** 2 * (Math.max(...x) - Math.min(...x)) : 0); };
+/** What is round a charge that was put in whole (mount.ts), of a 200 mm case: the sleeve of each segment, with a ring in front of the first and behind the last one, or the filler. The sizes of the rings are game values. */
+function heldBy(d: MotorDesign): { stuff: Stuff; outline: Pt[] }[] {
+  const m = d.mount; if (!m) return []; const R = grainOd(d) / 2, L = d.grainLength / 2, all = piecesOf(d), tube = (a: number, b: number, r: number, to: number): Pt[] => [[a, r], [b, r], [b, to], [a, to]]; if (m.kind === 'potted') return all.map(([a, b]) => ({ stuff: 'filler', outline: tube(a, b, R, R + m.fill) }));
+  const far = Math.max(farOf(d.port), d.rear ? farOf(d.rear.port) : 0) + (d.draft ?? 0), inner = Math.max(R - 7, Math.min(R - 1, far + 0.5)), outer = R + m.sleeve - 0.6; return [...all.map(([a, b]) => ({ stuff: 'sleeve' as const, outline: tube(a, b, R, R + m.sleeve) })), { stuff: 'grid', outline: tube(-L - 6, -L - 0.5, inner, outer) }, { stuff: 'grid', outline: tube(L + 0.5, L + 5, inner, outer) }];
+}
 /** Every solid of the motor that is a body of revolution, of a 200 mm case. The charge, the bolts and the O-ring are made elsewhere. */
 export function solidsOf(real: MotorDesign): Piece[] {
   const d = at200(real), w = caseWall(real), { L, Ri, Ro, x0, fx, bx } = w, isWound = metalOf(d).look === 'wound', at = drawn(w), out: Piece[] = [], add = (part: PartKey, stuff: Stuff, outline: Pt[]) => { out.push({ part, stuff, outline }); };
@@ -133,6 +139,7 @@ export function solidsOf(real: MotorDesign): Piece[] {
   add('plug', 'closure', [[bx - PLUG, 0], [bx - PLUG, 44], [bx - 32, 46], [bx - 20.2, 46], [bx - 20.2, BORE - 0.2], [bx + 8, BORE - 0.2], [bx + 8, 0]]);
 
   for (const h of holdersOf(d)) for (const r of h.rings) out.push({ part: 'grid', stuff: 'grid', ...r }); // the rings of what holds propellant that stands free. Its bars are no bodies of revolution: grid.ts has them
+  for (const q of heldBy(d)) out.push({ part: 'grid', ...q });
   out.push(...solidsAft(real)); return out;
 }
 /** The O-ring of a 200 mm case: the middle of its section and its radius. */

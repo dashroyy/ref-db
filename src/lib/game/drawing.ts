@@ -10,7 +10,7 @@
 // Features that stand in a circle (nozzles, holes, bolts, pins) are turned into the plane of the cut, also when their number is odd.
 import { frontRadii } from '../grain.ts';
 import { radiiAt } from '../grain3d.ts';
-import { caseRi, chargeOf, grainOd, nozzlesOf, type MotorDesign } from './motor.ts';
+import { caseRi, chargeOf, grainOd, liningOd, nozzlesOf, type MotorDesign } from './motor.ts';
 import { oneOf } from './nozzlepath.ts';
 import { boltsOf, caseWall, oringOf, overall, pinsAt, solidsOf, type PartKey, type Pt } from './outline.ts';
 import { sizeOf } from './size.ts';
@@ -43,7 +43,7 @@ function dotted(rings: Pt[][], gap: number): string { let s = ''; for (const [[x
 
 type Look = { lines?: number[]; gap?: number; grey?: string; dots?: number };
 /** How each stuff is hatched. Two that touch never have the same lines. */
-const LOOKS: Record<string, Look> = { case: { lines: [45], gap: 1 }, closure: { lines: [-45], gap: 1.3 }, insulation: { grey: '#8a8a8a' }, wrap: { lines: [0], gap: 0.75 }, insert: { lines: [45, -45], gap: 0.95 }, backing: { lines: [-45], gap: 0.6 }, cone: { lines: [75], gap: 0.8 }, 'k-prop': { dots: 2.4 }, 'k-prop2': { dots: 1.7 }, bolt: {}, seal: { grey: '#000' } };
+const LOOKS: Record<string, Look> = { case: { lines: [45], gap: 1 }, closure: { lines: [-45], gap: 1.3 }, insulation: { grey: '#8a8a8a' }, wrap: { lines: [0], gap: 0.75 }, insert: { lines: [45, -45], gap: 0.95 }, backing: { lines: [-45], gap: 0.6 }, cone: { lines: [75], gap: 0.8 }, sleeve: { lines: [0], gap: 0.5 }, filler: { dots: 1.1 }, 'k-prop': { dots: 2.4 }, 'k-prop2': { dots: 1.7 }, bolt: {}, seal: { grey: '#000' } };
 
 /** The largest scale at which the motor fits into the paper, and how much of its charge has to be left out for that, mm. A motor is broken only if it would be a thin strip without the break. */
 export function scaleFor(len: number, dia: number, charge: number, W: number, H: number, od = dia): { scale: number; gone: number } {
@@ -108,7 +108,7 @@ export function drawingOf(d: MotorDesign, W = 180, H = 80): Drawing {
   right(rt, yn, throatX, throatX, `${many}Ø ${dim(2 * rt)}`, 0); right(re, yn, exitX, exitX, `${many}Ø ${dim(2 * re)}`, 1); if (wide) right(all.dia / 2, 0, exitX, all.dia / 2 > d.caseOd / 2 + 0.4 && wall.fw > 0 ? wall.fx * k : exitX, `Ø ${dim(all.dia)}`, 2);
   // ---- the item numbers, in a row above, in the order of their places so that no two leaders cross ----
   const room = gone ? a0 : front, short = room / S < 32, along_ = (u: number) => find(u * room, 0, room), on = (part: PartKey, u: number, r: number) => { const x = along_(u); point(part, x - L / 2, r); }, bore = (x: number) => Math.max(0, inner(up.find((q) => { const a = inner(q); return x >= a[0][0] && x <= a[a.length - 1][0]; }) ?? up[0]).find(([v]) => v >= x)?.[1] ?? 0), body_ = grainOd(d) / 2, xc = along_(short ? 0.42 : 0.6);
-  on('case', short ? 0.08 : 0.16, (R + caseRi(d)) / 2); on('insulation', short ? 0.24 : 0.38, (caseRi(d) + body_) / 2); point('charge', xc - L / 2, bore(xc) + 0.55 * (body_ - bore(xc)));
+  on('case', short ? 0.08 : 0.16, (R + caseRi(d)) / 2); on('insulation', short ? 0.24 : 0.38, caseRi(d) / 2 + liningOd(d) / 4); point('charge', xc - L / 2, bore(xc) + 0.55 * (body_ - bore(xc)));
   const list = [...targets].map(([part, q]) => ({ part, p: at(q.p) })).sort((p, q) => p.p[0] - q.p[0]), gap = 6.2, slot = list.map((q) => q.p[0]), row = y0 - half - 8.6; for (let i = 0; i < 200; i++) { for (let j = 1; j < slot.length; j++) { const by = gap - slot[j] + slot[j - 1]; if (by > 0) { slot[j - 1] -= by / 2; slot[j] += by / 2; } } slot[0] = Math.max(slot[0], 3.2); slot[slot.length - 1] = Math.min(slot[slot.length - 1], W - 3.2); }
   const meet = (i: number, j: number) => { const [a, b, u, v] = [[slot[i], row], list[i].p, [slot[j], row], list[j].p], side_ = (p: number[], q: number[], r: number[]) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return side_(a, b, u) !== side_(a, b, v) && side_(u, v, a) !== side_(u, v, b); }, cost = () => list.reduce((s, q, i) => s + Math.abs(q.p[0] - slot[i]) + list.reduce((m, _, j) => m + (j < i && meet(i, j) ? 100 : 0), 0), 0);
   for (let pass = 0, now = cost(); pass < 4; pass++) for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { [list[i], list[j]] = [list[j], list[i]]; const next = cost(); if (next < now - 1e-6) now = next; else [list[i], list[j]] = [list[j], list[i]]; }

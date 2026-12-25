@@ -2,10 +2,11 @@
 // all read it, so a new option is one entry here. How a design is read, held and sized is in contract.ts.
 // Rules of the data: a choice of the first games is stored as it was. Each later one is an optional field: absent means the motor without it, and
 // the option that means the same deletes the field. So every old design, link and order still reads, compares and fires the same.
-import { CHOICES as STOCK, FIELDS, LATER, choose, fieldsOf, getField, idOf, isWide, randomDesign, rangeOf, rearPort, setField, setPort, tidy, type ChoiceKey, type Order } from './contract.ts';
+import { CHOICES as STOCK, FIELDS, LATER, choose, fieldsOf, getField, heldMount, idOf, isWide, randomDesign, rangeOf, rearPort, setField, setPort, tidy, type ChoiceKey, type Order } from './contract.ts';
 import { isFree } from '../grain.ts';
 import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { caseRi, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
+import { MOUNTS, scaledMount } from './mount.ts';
 import { exitMax, throatMax, wideOf } from './nozzlepath.ts';
 import { pinRoom } from './pins.ts';
 import { CASE_METALS, familyOf, type Family, type Propellant } from './stock.ts';
@@ -54,6 +55,7 @@ const stock = (key: ChoiceKey, part: Part, label: string, ask: string, page: str
 
 // Why a choice cannot be had. Each line says what would make room for it
 const onePiece = (d: MotorDesign) => (segmentsOf(d).n > 1 ? `It needs a charge in one piece. This one has ${segmentsOf(d).n} segments.` : null), noPort = (d: MotorDesign) => (d.port.kind === 'end' ? 'An end burner has no port.' : isFree(d.port) ? `It needs a port in one charge. This is ${d.port.kind === 'rod' ? 'a rod in a tube' : 'a bundle of sticks'}.` : null), oneShape = (d: MotorDesign) => (d.rear || d.grooves ? 'It needs one shape all the way. Take the second port or the grooves out first.' : onePiece(d)), tooWide = (d: MotorDesign) => (wideOf(d) > 0 ? `Only one plain or contoured nozzle can have a throat of more than ${+(throatMax({ ...d, nozzles: 2 })).toFixed(1)} mm.` : null), oneNozzle = (d: MotorDesign) => (nozzlesOf(d) > 1 ? 'It needs one nozzle. This motor has more.' : tooWide(d));
+const putIn = (d: MotorDesign) => (d.hotInsulation ? 'It needs a smooth bore. This insulation has two thicknesses.' : null);
 const secondPort = (kind: 'star' | 'slots' | 'circular', is: string) => (d: MotorDesign) => noPort(d) ?? (kind !== 'circular' && d.port.kind === kind ? `The whole charge ${is} already.` : onePiece(d));
 const ringRoom = (n: number) => (d: MotorDesign) => { const wide = tooWide(d); if (wide) return wide; const most = exitMax({ ...d, nozzles: n }); return most < d.throatD + 18.4 * k200(d) ? `${n} throats of this size leave no room for their cones. Make the throat smaller.` : null; };
 const nozzles = (n: number, why: string, price: string): Option => ({ v: String(n), name: n === 1 ? 'One nozzle' : `${['', '', 'Two', 'Three', 'Four', '', 'Six'][n]} nozzles`, short: n === 1 ? '' : `${n} nozzles`, why, price, ...(n > 1 ? { can: ringRoom(n) } : {}) });
@@ -65,7 +67,7 @@ const TABLE: Choice[] = [
   {
     key: 'zones', part: 'insulation', label: 'Where it is thick', ask: 'The same thickness everywhere?', page: 'motor/insulation', look: 'stock', shown: (d) => d.port.kind !== 'end', now: (d) => (d.hotInsulation ? 'two' : 'one'), set: (d, v) => (v === 'two' ? held({ ...d, hotInsulation: 2 * d.insulation }, 'hotInsulation') : without(d, 'hotInsulation')),
     options: [{ v: 'one', name: 'One thickness', short: '', why: 'The same all along: quick to lay up.', price: 'The place that is bare first sets it everywhere.' },
-      { v: 'two', name: 'Two thicknesses', short: 'two thicknesses', why: 'Thick only where the flame comes early: more propellant.', price: 'More work. Behind a bad bond, the thin part burns through.', sizes: ['hotInsulation'], can: (d) => noPort(d) ?? (segmentsOf(d).n > 1 || segmentsOf(d).ends > 0 || d.rear || d.grooves ? null : 'No place is bare early in this charge. Segments, a second port or grooves make one.') }],
+      { v: 'two', name: 'Two thicknesses', short: 'two thicknesses', why: 'Thick only where the flame comes early: more propellant.', price: 'More work. Behind a bad bond, the thin part burns through.', sizes: ['hotInsulation'], can: (d) => noPort(d) ?? (d.mount ? 'A charge that is put in whole needs one thickness all the way.' : segmentsOf(d).n > 1 || segmentsOf(d).ends > 0 || d.rear || d.grooves ? null : 'No place is bare early in this charge. Segments, a second port or grooves make one.') }],
   },
   {
     key: 'port', part: 'charge', label: 'Port shape', ask: 'What shape is the hole in the charge?', page: 'motor/propellant-grain', look: 'port', fit: 'pressure', now: (d) => d.port.kind, set: (d, v) => setPort(d, v as MotorDesign['port']['kind']),
@@ -98,7 +100,12 @@ const TABLE: Choice[] = [
     key: 'draft', part: 'charge', label: 'Core', ask: 'A straight core, or a tapered one?', page: 'motor/propellant-grain', look: 'port', fit: 'pressure', shown: (d) => d.port.kind !== 'end', now: (d) => (d.draft ? 'taper' : 'straight'), set: (d, v) => (v === 'taper' ? held({ ...d, draft: 2 * k200(d) }, 'draft') : without(d, 'draft')),
     options: [{ v: 'straight', name: 'Straight core', short: '', why: 'The most propellant.', price: 'It holds on hard when it is pulled out.' }, { v: 'taper', name: 'Core with draught', short: 'draught', why: 'Comes out easily, and gives the gas room at the nozzle.', price: 'A longer tail: the thin end burns out first.', sizes: ['draft'], can: (d) => noPort(d) ?? (segmentsOf(d).n > 1 ? 'The short cores of segments come out without it.' : null) }],
   },
-  // Free place: `hold`, how the charge is held in the case. Today it is always bonded.
+  {
+    key: 'mount', part: 'charge', label: 'How it is held', ask: 'How is the charge held in the case?', page: 'motor/charge-design', look: 'port', shown: (d) => !isFree(d.port), now: (d) => d.mount?.kind ?? 'bonded', set: (d, v) => tidy(v === 'bonded' ? without(d, 'mount') : { ...d, mount: heldMount(d, scaledMount(MOUNTS[v as keyof typeof MOUNTS], k200(d))) }),
+    options: [{ v: 'bonded', name: 'Bonded into the case', short: '', why: 'The most propellant, and it covers the wall until late.', price: 'The charge has to wait until the case is ready for it.' },
+      { v: 'loose', name: 'Loose cartridge', short: 'loose cartridge', why: 'Made beside the case, seen from all sides, then slid in.', price: 'A sleeve and a gap take room. Warm gas stands in the gap.', sizes: ['mount.sleeve', 'mount.gap'], can: putIn },
+      { v: 'potted', name: 'Potted', short: 'potted', why: 'Made beside the case. A soft filler then closes the ring round it.', price: 'The filler takes room, and days to set.', sizes: ['mount.fill'], can: putIn }],
+  },
   stock('propellant', 'propellant', 'Propellant', 'Which propellant?', 'motor/propellant-grain', 'pressure'),
   {
     key: 'joint', part: 'closure', label: 'Joint', ask: 'How is the aft closure held?', page: 'motor/closures', look: 'stock', now: (d) => d.joint ?? 'flange', set: (d, v) => choose(d, 'joint', v),
@@ -162,6 +169,6 @@ export function wordsOf(a: MotorDesign, b: MotorDesign): string[] {
 
 /** A random motor for the sandbox, with any of the choices. For the tests, and for a page that asks for more than randomDesign gives. */
 export function randomMotor(r: () => number): MotorDesign {
-  let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d)), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
+  let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour', 'mount']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d)), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
   for (const f of LATER) if (f.has!(d)) { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); } return d;
 }

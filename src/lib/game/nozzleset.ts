@@ -4,7 +4,7 @@
 import { closurePlate } from '../closures.ts';
 import type { Station } from './heat.ts';
 import { closureOf, coneOf, insertOf, pinsOf, ringOf, strengths, type MotorDesign } from './motor.ts';
-import { at200, caseRi, grainOd, sizeOf } from './size.ts';
+import { at200, caseRi, liningOd, sizeOf } from './size.ts';
 import { bellOnly, oneOf, special, volumeOf, wallAt, wideOf, type One, type Pt } from './nozzlepath.ts';
 import type { Piece } from './outline.ts';
 import { EDGE } from './pins.ts';
@@ -58,7 +58,7 @@ const inletR = (d: MotorDesign) => Math.min(91, caseRi(d) - 6), kneeOf = (d: Mot
 /** The metal of the aft closure of a 200 mm motor with one nozzle behind it: the line that carries the nozzle parts, the line outside it, and the plate. */
 export function closureShape(real: MotorDesign) {
   const d = at200(real), j = jointOf(real), { throatX: T, exitX, out: cone } = oneOf(real), t = closurePlateOf(real), f = t / 14, end = Math.min(T + 64, exitX), mid = Math.min(T + 34, (T + 24 + end) / 2), start = d.grainLength / 2 + 24.4, Ri = caseRi(d), wide = wideOf(d), knee = kneeOf(d);
-  const inner: Pt[] = [[start, Math.min(grainOd(d) / 2 - 0.2, Ri - 7)], [T - 64, inletR(d)], [T - 50, knee], [T - 36, 61 + wide], [T + 24, cone(T + 24)], [end, cone(end)]];
+  const inner: Pt[] = [[start, Math.min(liningOd(d) / 2 - 0.2, Ri - 7)], [T - 64, inletR(d)], [T - 50, knee], [T - 36, 61 + wide], [T + 24, cone(T + 24)], [end, cone(end)]];
   const outer: Pt[] = [[T - 50 + 16 * f, wide ? Math.min(100, knee + 9 * f) : 77 + 9 * f], [T - 36 + 18 * f, wide ? Math.min(99, 61 + wide + 9 * f) : 61 + 9 * f], [Math.max(mid, T - 34 + 18 * f), 0], [end, cone(end) + 7.8 * f]]; outer[2][1] = Math.max(cone(outer[2][0]) + 6.5 * f, cone(T + 24) + 5 * f);
   if (j.kind !== 'pins') return { t, inner, outer, start, rim: [topOf(j, t), j.kind === 'thread' ? Math.max(Ri - 8, outer[0][1] + 1) : 102] as Pt }; // the end face, down to where the plate turns into the housing
   outer[0][1] = Math.min(outer[0][1], Ri - 2); const r = held(outer[0][1] + 1, Ri - j.pin!.skirt, Ri - 1), x = start + 29.6 + 8 * f, rim: Pt = [Math.max(x, j.pin!.back), r]; return { t, inner, outer: rim[0] > x ? [[x, r] as Pt, ...outer] : outer, start, rim }; // the skirt round the pins stands behind the plate
@@ -109,7 +109,7 @@ export function solidsAft(real: MotorDesign): Piece[] {
   } else {
     // the funnel of today's closure, the tube, and a cup at its end that holds the insert
     const f = t0 / 14, tw = tubeWall(real), r = o.bore + o.liner, xe = L + 70, w = Math.max(77, r + 6), tp = Math.max(5, 6 * f), top = j.kind === 'pins' ? Math.max(L + 54 + 8 * f, j.pin!.back) : topOf(j, t0), wide = r >= sleeve(F), rim = held(w + 9 * f + 1, Ri - 8, Ri - 1), x0 = L + 56 + 16 * f;
-    const funnel: Pt[] = [[L + 24.4, Math.min(grainOd(d) / 2 - 0.2, Ri - 7)], [L + 42, inletR(d)], [L + 56, w], [xe, r], [F, r], [F + 0.1, sleeve(F)]], cup = housing(wide ? F + tp : F - tp, f), back = Math.max(xe + 18 * f + 9 * f, x0 + 12); if (!wide) cup[0][1] = sleeve(F) + 9 * f;
+    const funnel: Pt[] = [[L + 24.4, Math.min(liningOd(d) / 2 - 0.2, Ri - 7)], [L + 42, inletR(d)], [L + 56, w], [xe, r], [F, r], [F + 0.1, sleeve(F)]], cup = housing(wide ? F + tp : F - tp, f), back = Math.max(xe + 18 * f + 9 * f, x0 + 12); if (!wide) cup[0][1] = sleeve(F) + 9 * f;
     const outside: Pt[] = [[x0, Math.min(w + 9 * f, Ri - 2)], [Math.max(x0 + 2, xe + 18 * f), r + Math.max(tw, 9 * f)], [back, r + tw], [cup[0][0], r + tw], ...cup];
     add('closure', 'closure', [...funnel, ...within(F + 0.2).slice(1), ...outside.reverse(), ...(j.kind === 'flange' ? [[top, 102]] : j.kind === 'thread' ? [[top, Math.max(Ri - 8, Math.min(w + 9 * f, Ri - 2) + 1)]] : [[Math.min(top, L + 54 + 8 * f), rim], [top, rim]]) as Pt[], ...edgeOf(real, j, top), [L + 24.4, Ri - 0.1]]);
     add('throat', 'wrap', [...path.slice(0, lip + 1), [F, r - 0.1], ...funnel.slice(0, 4).reverse()]); add('throat', 'wrap', [[F, ins(F) + 0.1], [A, ins(A) + 0.1], [A, sleeve(A) - 0.1], [F + 0.1, sleeve(F) - 0.1]]);
@@ -120,7 +120,7 @@ export function solidsAft(real: MotorDesign): Piece[] {
 /** The wall behind the gas at places along one nozzle, for the heat model: rings round the gas, one of them at the throat. `count`: how many places. */
 export function stationsAft(real: MotorDesign, path: Pt[], throatX: number, exitX: number, count: number): Station[] {
   const k = sizeOf(real), d = at200(real), o = oneOf(real), g = Math.sqrt(o.n), insert = insertOf(d).heat, wrap = coneOf(d).heat, metal = closureOf(d).heat, x0 = path[0][0], share = liningOf(d, o), atThroat = Math.round(((throatX - x0) / (exitX - x0)) * (count - 1)), plain = !special(d) || bellOnly(d), long = 60 * o.q * k;
-  const Rg = grainOd(real) / 2, back: Pt[] = [[x0, Rg], [throatX - 64 * k, inletR(d) * k], [throatX - 50 * k, kneeOf(d) * k], [throatX - 36 * k, (61 + wideOf(d)) * k], [throatX + 24 * k, o.out(o.throatX + 24 * o.q) * k]];
+  const Rg = liningOd(real) / 2, back: Pt[] = [[x0, Rg], [throatX - 64 * k, inletR(d) * k], [throatX - 50 * k, kneeOf(d) * k], [throatX - 36 * k, (61 + wideOf(d)) * k], [throatX + 24 * k, o.out(o.throatX + 24 * o.q) * k]];
   return Array.from({ length: count }, (_, i) => {
     const x = special(d) && i === atThroat ? throatX : x0 + ((exitX - x0) * i) / (count - 1), u = x / k, wide = wallAt(path, x), nose = u >= o.throatX - 36 * o.q - 1e-9, r = nose ? wide / g : wide, carbon = nose && u <= o.throatX + 24 * o.q + 1e-9;
     // behind the gas in front of the insert: today's funnel, or 10 mm of phenolic on the closure, or the liner of the tube on its wall
