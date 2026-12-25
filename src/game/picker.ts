@@ -6,6 +6,7 @@ import { type Order, type Review } from '../lib/game/contract.ts';
 import { planOf, type Terms } from '../lib/game/making.ts';
 import { isWound } from '../lib/game/make.ts';
 import type { Firing, MotorDesign } from '../lib/game/motor.ts';
+import type { Plan } from '../lib/game/plan.ts';
 import { PART_NAMES, listOf, offered, type Choice, type Option } from '../lib/game/options.ts';
 import { STAR, numbers, sketch, trace } from '../lib/game/sketch.ts';
 import { backWords, routeWords, type makeMemory } from '../lib/game/goback.ts';
@@ -17,13 +18,16 @@ import { makePlot } from './pickchart.ts';
 import { phone } from './size.ts';
 import { term } from './words.ts';
 import { amount } from '../lib/game/span.ts';
+import { apart, tenths, wholes } from '../lib/game/shown.ts';
+import { bidFrom, breaks, points, sayWorth, worthOf } from '../lib/game/worth.ts';
+import { changeOf, more } from '../lib/game/making.ts';
 
 /** A motor that is tried. */
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
 /** The motor on the bench. `order`: in a contract, the order whose lines count. `terms`: the batch that the price is for. `mixes`: the player's own propellants, for the sandbox. */
-export interface Bench { d: MotorDesign; order: Order | null; terms: Terms; mixes: OwnMix[]; past?: ReturnType<typeof makeMemory> } // past: what the player had before, for an option that they go back to
+export interface Bench { d: MotorDesign; order: Order | null; terms: Terms; mixes: OwnMix[]; past?: ReturnType<typeof makeMemory>; /** The design is checked and meets every line of its order: then each option shows what it does to the bid. */ bids?: boolean } // past: what the player had before, for an option that they go back to
 export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string, key: string, said: string): void; /** Opens the board on which a port is drawn: nothing changes until something is drawn there. */ draw(): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void; /** The list is open. */ opened?(): void }
-interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesign; said?: string | null; facts?: Facts; plan?: { cost: number; days: number }; lines?: Review }
+interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesign; said?: string | null; facts?: Facts; plan?: Plan; lines?: Review }
 
 /** Fewer lengths of a charge that changes along the way than in the finished design: every number on the screen comes out the same, in half the time. */
 const NODES = 32, REST = 70, BACK = 250;
@@ -31,6 +35,8 @@ const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCa
 /** What a choice is called outside its part: 'Case material', not 'Material'. */
 export const labelOf = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'Where it is thick': 'Insulation thickness', 'Port at the nozzle end': 'Port at nozzle end', Insert: 'Throat insert', Shape: 'Cone shape', Joint: 'Closure joint' })[c.label] ?? c.label;
 const signed = (v: number, of: (v: number) => string) => { const s = of(Math.abs(v)); return /[1-9]/.test(s) ? `${v > 0 ? '+' : '−'}${s}` : ''; };
+/** The number in a text with its unit. */
+const figure = (s: string) => +s.replace(/[^\d.−]/g, '').replace('−', '-');
 export const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}`;
 
 export function makePicker(box: HTMLElement, hooks: PickHooks) {
@@ -41,11 +47,18 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
 
   // ---- what an option is worth. Each step is worked out once, when it is asked for or when the page has nothing else to do ----
   const facts = (e: Entry) => { if (!e.facts) { if (e.o.v === c!.now(at!.d)) { e.d = at!.d; e.said = null; } else { const m = at!.past, p = fair || !c!.fit ? m?.before(at!.d, c!, e.o.v) : null, r = p ? { design: p, said: backWords(at!.d, p, c!), way: '' } : swap(at!.d, c!, e.o.v, fair, NODES, m?.makeFor(at!.d)); e.d = r.design; e.said = [r.way, r.said].filter(Boolean).join(' ') || null; } e.facts = factsOf(e.d, NODES); draw(e); } return e.facts; };
-  const plan = (e: Entry) => { if (!e.plan) { const p = planOf(e.d!, facts(e).bb, at!.terms); e.plan = { cost: p.cost, days: p.days }; } return e.plan; };
+  const plan = (e: Entry) => { if (!e.plan) { e.plan = planOf(e.d!, facts(e).bb, at!.terms); bids(e); } return e.plan; };
   const lines = (e: Entry) => (!at!.order ? undefined : (e.lines ??= (facts(e), linesFor(e.d!, at!.order, NODES))));
+  /** Under an option, in the bid of a design that meets its order: mass, cost and days against now, and the points that come of it. The points wait for the lines, because an option that breaks one has none. */
+  const bids = (e: Entry) => {
+    const q = e.row.querySelector('.bids'), n = now(); if (!q || !e.plan || !n.plan) return; const o = at!.order!, a = bidFrom(n.facts!.mass, n.plan), b = bidFrom(e.facts!.mass, e.plan), own = e === n, by = changeOf(n.plan, e.plan), kg = more(apart(b.mass, a.mass, tenths), (v) => `${v.toFixed(1)} kg`), bad = e.lines && breaks(e.lines);
+    q.replaceChildren(h('span', {}, own ? `${a.mass.toFixed(1)} kg, ${pounds(a.cost)}, ${Math.round(a.days)} days` : [[kg, 'mass'], [by.cost, 'cost'], [by.days, 'days']].map(([v, w]) => (v === 'same' ? `same ${w}` : v)).join(', ')), h('b', { className: bad ? 'bad' : '' }, own ? points(worthOf(o, a)) : !e.lines ? '…' : (bad ?? sayWorth(o, a, b).short)));
+  };
   /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
   const work = () => {
-    const mine = ++run, left = all.filter((e) => !e.no), jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), frame, ...left.map((e) => () => { plan(e); if (e === near) told(e); else if (!near && e === now()) say(); /* the foot shows the motor in use until one is tried */ if (charted) plot.fresh(); }), tags, ...(at!.order ? left.map((e) => () => { lines(e); if (e === near) say(); }) : [])];
+    const price = (e: Entry) => () => { plan(e); if (e === near) told(e); else if (!near && e === now()) say(); /* the foot shows the motor in use until one is tried */ if (charted) plot.fresh(); }, check = (e: Entry) => () => { lines(e); bids(e); if (e === near) say(); };
+    const mine = ++run, left = all.filter((e) => !e.no), seen = (e: Entry) => { const r = e.row.getBoundingClientRect(), q = list.getBoundingClientRect(); return r.bottom > q.top && r.top < q.bottom; }, first = at!.bids ? [now(), ...left.filter((e) => e !== now() && seen(e)), ...left.filter((e) => e !== now() && !seen(e))] : left; // every change is against the motor in use, so that one comes first, and then what is in sight
+    const jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), frame, ...first.flatMap((e) => [price(e), ...(at!.bids ? [check(e)] : [])]), tags, ...(at!.order && !at!.bids ? left.map(check) : [])];
     const next = () => { if (mine !== run) return; if (want && want !== near) { if (!want.no) facts(want); idle(next); return; } /* the pointer is on its way to be answered: only that option counts now */ const job = jobs.shift(); if (!job) return; job(); idle(next); }; idle(next);
   };
 
@@ -67,7 +80,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const way = (v: string) => { if (c!.key !== 'caseMat') return ''; const want = at!.past?.makeFor(at!.d), to = withMetal(at!.d, c!, v, want); return isWound(to) ? '' : ` ${routeWords(at!.d, to, want)}`.trimEnd(); };
   const row = ({ option: o, no }: { option: Option; no: string | null }): Entry => {
     const is = c!.now(at!.d) === o.v, num = numbers(c!, o.v);
-    return { o, no, row: h('div', { className: `opt ${c!.look}`, role: 'option', id: `o-${o.v}`, 'data-v': o.v, tabIndex: -1, 'aria-selected': String(is), ...(no ? { 'aria-disabled': 'true' } : {}) }, h('span', { className: 'pic', 'aria-hidden': 'true' }), h('div', { className: 'name' }, h('b', {}, o.name), ...(is ? [h('span', { className: 'now' }, 'now')] : [])), ...(curves() ? [h('span', { className: 'curve', 'aria-hidden': 'true' })] : []), h('p', {}, no ?? `${o.why}${way(o.v)}`), h('p', { className: 'num' }, num), h('span', { className: 'lead' })) };
+    return { o, no, row: h('div', { className: `opt ${c!.look}`, role: 'option', id: `o-${o.v}`, 'data-v': o.v, tabIndex: -1, 'aria-selected': String(is), ...(no ? { 'aria-disabled': 'true' } : {}) }, h('span', { className: 'pic', 'aria-hidden': 'true' }), h('div', { className: 'name' }, h('b', {}, o.name), ...(is ? [h('span', { className: 'now' }, 'now')] : [])), ...(curves() ? [h('span', { className: 'curve', 'aria-hidden': 'true' })] : []), h('p', {}, no ?? `${o.why}${way(o.v)}`), h('p', { className: 'num' }, num), h('span', { className: 'lead' }), ...(at!.bids && !no ? [h('p', { className: 'bids' }, '…')] : [])) };
   };
   /** The rows, each under the heading of its group if the options have one. */
   const grouped = (rows: Entry[]) => { const out: HTMLElement[] = []; for (const e of rows) { const g = e.o.group, last = out[out.length - 1]; if (!g) out.push(e.row); else if (last?.dataset.g === g) last.append(e.row); else out.push(h('div', { role: 'group', 'aria-label': g, 'data-g': g }, h('div', { className: 'opt-g', 'aria-hidden': 'true' }, g), e.row)); } return out; };
@@ -83,10 +96,11 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const say = () => {
     const e = near ?? now(); if (!e || !at) return; const bad: string[] = [], good: string[] = [], was = lines(now()), is = e.no || e === now() ? null : e.lines;
     if (was && is) for (const q of is.checks) { const p = was.checks.find((v) => v.key === q.key); if (p && p.pass !== q.pass) (q.pass ? good : bad).push(`${q.label.toLowerCase()} ${q.value}`); }
-    const missed = is?.checks.filter((q) => !q.pass).length ?? 0, days = e.plan && now().plan ? e.plan.days - now().plan!.days : 0, n = at.terms.qty;
+    const missed = is?.checks.filter((q) => !q.pass).length ?? 0, days = e.plan && now().plan ? apart(e.plan.days, now().plan!.days, wholes) : 0, n = at.terms.qty;
     strip.replaceChildren(charted && !e.no ? h('p', {}, h('b', {}, e.o.name), `. ${e.o.why} ${e.o.price}`) : h('p', {}, h('b', {}, `${e.o.name}: `), e.no ?? `${e.o.price[0].toLowerCase()}${e.o.price.slice(1)}`),
-      ...(e.said ? [h('p', { className: 'm' }, e.said)] : []), ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`)] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the order stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the order is still met.')] : []),
-      ...(e !== now() && e.plan && Math.round(days) ? [h('p', { className: 'm' }, `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(Math.round(days))} ${days > 0 ? 'more' : 'fewer'} than now.`)] : []));
+      ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`)] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the order stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the order is still met.')] : []),
+      ...(at.bids && is && !missed && e.plan && now().plan ? [h('p', {}, sayWorth(at.order!, bidFrom(now().facts!.mass, now().plan!), bidFrom(e.facts!.mass, e.plan)).text)] : []), ...(e.said ? [h('p', { className: 'm' }, e.said)] : []),
+      ...(!at.bids && e !== now() && e.plan && days ? [h('p', { className: 'm' }, `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(days)} ${days > 0 ? 'more' : 'fewer'} than now.`)] : [])); // beside the points the row has the days already
     if (foot.childElementCount) keys(e);
   };
   /** This option opens the board on which the port is drawn. */
@@ -96,7 +110,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
     const a = now().facts, b = e.facts, use = foot.querySelector<HTMLButtonElement>('.main')!; use.textContent = e === now() ? 'In use now' : `Use ${e.o.made || !/^[A-Z][a-z]/.test(e.o.name) ? e.o.name : e.o.name[0].toLowerCase() + e.o.name.slice(1)}`; if (e.no || e === now()) use.setAttribute('aria-disabled', 'true'); else use.removeAttribute('aria-disabled');
     if (board(e) && !e.no) { use.textContent = e === now() ? 'Change the drawing' : 'Draw it'; use.removeAttribute('aria-disabled'); }
     if (!a || !b || !phone()) return; const four: [string, number, number, (v: number) => string][] = [['Total mass', b.mass, a.mass, (v) => `${amount(v)} kg`], ['Cost of one', e.plan?.cost ?? b.cost, (e.plan && now().plan?.cost) || a.cost, pounds], ['Action time', b.time, a.time, (v) => `${v.toFixed(1)} s`], ['Peak thrust', b.thrust, a.thrust, (v) => `${amount(v)} kN`]];
-    foot.querySelector('.four')!.replaceChildren(...four.map(([t, v, w, f]) => h('div', {}, h('dt', {}, t), h('dd', {}, f(v)), h('dd', { className: 'ch' }, e === now() ? '' : signed(v - w, f))))); foot.querySelector('.big')!.innerHTML = both(a.f, b.f, e === now());
+    foot.querySelector('.four')!.replaceChildren(...four.map(([t, v, w, f]) => h('div', {}, h('dt', {}, t), h('dd', {}, f(v)), h('dd', { className: 'ch' }, e === now() ? '' : signed(apart(v, w, (x) => figure(f(x))), f))))); foot.querySelector('.big')!.innerHTML = both(a.f, b.f, e === now());
   };
   /** The thrust of the motor as it is, dashed, and with the option. */
   const both = (a: Firing, b: Firing, same: boolean) => {
@@ -115,7 +129,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const attempt = (e: Entry) => {
     clearTimeout(timer); clearTimeout(late); want = e; if (!c || (near === e && (tried === e || !!e.no || e === now()))) return; near = e; mark();
     if (e.no || e === now()) { if (tried) { tried = null; hooks.trial(null); } } else show(e);
-    say(); if (!e.no && (!e.plan || (at!.order && !e.lines))) late = window.setTimeout(() => { if (near !== e) return; const had = !!e.plan; plan(e); lines(e); if (had) say(); else told(e); }, 60); // the price and the order a moment after the picture
+    say(); if (!e.no && (!e.plan || (at!.order && !e.lines))) late = window.setTimeout(() => { if (near !== e) return; const had = !!e.plan; plan(e); lines(e); bids(e); if (had) say(); else told(e); }, 60); // the price and the order a moment after the picture
   };
   const soon = (e: Entry) => { want = e; clearTimeout(timer); timer = window.setTimeout(() => attempt(e), REST); };
   const use = (e: Entry | null) => {
