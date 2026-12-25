@@ -5,6 +5,7 @@ import { apart } from '../src/lib/game/apart.ts';
 import { CONTRACT, SANDBOX, SCATTER, burnBackOf, deliver, fireOne, setMetal, tempOf, type Order } from '../src/lib/game/contract.ts';
 import { KNOCK_MOST, explain, setMake, type Make } from '../src/lib/game/make.ts';
 import { fire, propOf, strengths, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
+import { lotReport, lotRows } from '../src/lib/game/lot.ts';
 import { choicesOf, percent, planOf, pounds, sayKnock, shareLost, soundOf, termsOf } from '../src/lib/game/making.ts';
 import { onTheStand } from '../src/lib/game/record.ts';
 import { placesIn } from '../src/lib/game/places.ts';
@@ -73,4 +74,11 @@ test('the hint comes when a loss is likely, or when a single one takes more than
 test('every hint leads somewhere, also when the design itself is the reason', () => {
   const bad: [MotorDesign, string][] = [[{ ...SANDBOX, insulation: 0.8 }, 'heat'], [{ ...SANDBOX, grainLength: SANDBOX.grainLength - 25 }, 'short'], [setMake(SANDBOX, { look: 'none' }), 'flaw'], [setMake(SANDBOX, { charge: 'none' }), 'charge']];
   for (const [d, cause] of bad) { const r = riskOf(d, burnBackOf(d), order)!; assert.ok(r, cause); assert.equal(r.cause, cause); assert.ok(placesIn(r.text).some((b) => b.to), r.text); assert.doesNotMatch(r.text, /NaN|undefined|−/); }
+});
+
+test('the report of a batch says first what happened, and then what so few firings can prove', () => {
+  const d = setMake(SANDBOX, { charge: 'both' }), bb = burnBackOf(d), l = deliver(d, CONTRACT, bb), shots = Array.from({ length: CONTRACT.qty }, (_, i) => fireOne(l, i)), rows = (o: Order, most: number) => lotRows(lotReport(shots, o, most)), of = (all: ReturnType<typeof rows>, k: string) => all.find((r) => r.key === k)!;
+  assert.ok(shots.every((s) => s.ok)); const least = Math.min(...shots.map((s) => s.result!.firing.impulse)), tight = rows({ ...CONTRACT, impulse: least - 1 }, 1.0001 * Math.max(...shots.map((s) => s.result!.firing.peak))), wide = rows({ ...CONTRACT, impulse: 0.8 * least }, 99);
+  assert.match(of(tight, 'l-push').say, /^No motor of this batch fell short\. .* and not yet the .* of the order: with more firings/); assert.match(of(tight, 'l-load').say, /^No case of this batch burst\. /); assert.match(of(tight, 'l-push').value, /^at least \d/); assert.match(of(tight, 'l-load').value, /^at most \d/);
+  assert.match(of(wide, 'l-push').say, /on the coldest day, and the order asks for/); assert.doesNotMatch(of(wide, 'l-push').say + of(wide, 'l-load').say, /not yet/);
 });

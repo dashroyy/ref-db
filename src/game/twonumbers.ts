@@ -24,5 +24,6 @@ export function besideGauges(dl: Element, q: Report | null) {
 }
 
 /** Under the figures of one motor of the batch: which numbers those are, and what the gauges read. `first`: that was the firing that the call was scored on. */
-export interface Read { q: Report; first: boolean }
-export const gaugeLine = (r: Read | null): string => `These are the numbers inside the motor, and the order is judged by them.${r ? ` ${r.first ? 'This is the motor that you fired first. The' : 'The'} gauges of the stand read ${r.q.peak.v.toFixed(1)} MPa, ${r.q.impulse.v.toFixed(1)} kN·s and ${r.q.action.v.toFixed(2)} s: they miss the sharp top of a start, and are good to 1%.` : ''}`;
+/** `earlier`: this is the first motor, but the call was scored on that of an earlier design. */
+export interface Read { q: Report; first: boolean; earlier?: boolean }
+export const gaugeLine = (r: Read | null): string => `These are the numbers inside the motor, and the order is judged by them.${r ? ` ${r.first ? 'This is the motor that you fired first. The' : 'The'} gauges of the stand read ${r.q.peak.v.toFixed(1)} MPa, ${r.q.impulse.v.toFixed(1)} kN·s and ${r.q.action.v.toFixed(2)} s: they miss the sharp top of a start, and are good to 1%.${r.earlier ? ' Your call was scored on an earlier firing of this order, with another design, so its numbers are not these.' : ''}` : ''}`;
