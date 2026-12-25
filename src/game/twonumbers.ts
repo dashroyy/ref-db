@@ -2,6 +2,7 @@
 //   the heat of the case   in a firing at 20 °C, like the rest of the summary, and on the hottest day, which the order asks about
 //   peak, time, impulse    as the design works them out, and as the gauges of the stand read them. The chamber has to fill and to empty, so
 //                          the gauges miss the sharp top of a start (record.ts). A call is scored on the gauges, an order on the design.
+import { degrees } from '../lib/game/contract.ts';
 import type { Report } from '../lib/game/record.ts';
 import type { Bond } from '../lib/game/heat.ts';
 
@@ -10,7 +11,7 @@ const beside = (v: number, limit: number) => { let n = 0; while (n < 3 && +v.toF
 /** The rows of the insulation. `hot`: the case on the hottest day, °C, or null if the player has not checked the design. */
 export const heatPairs = (at20: Pick<Bond, 'tube' | 'ends'>, hot: number | null, tHot: number, limit: number): [string, string][] => [
   ['Behind the charge, fired at 20 °C', `${at20.tube.peak.toFixed(0)} °C`], ['At the ends, fired at 20 °C', `${at20.ends.peak.toFixed(0)} °C`],
-  ['Hottest, on the hottest day', hot === null ? 'not checked' : `${beside(hot, limit)} °C at ${tHot > 0 ? '+' : ''}${tHot}`.replace('-', '−')], ['Limit, on the hottest day', `${limit} °C`]];
+  ['Hottest, on the hottest day', hot === null ? 'not checked' : `${beside(hot, limit)} °C at ${degrees(tHot)}`], ['Limit, on the hottest day', `${limit} °C`]];
 
 /** Why the gauge reads less, for the line under the boxes of the call. Nothing if the two look the same. */
 export const lowerSay = (design: number, gauge: number): string => (design.toFixed(1) === gauge.toFixed(1) ? '' : `The design says ${design.toFixed(1)} MPa for the peak: the gauge reads ${gauge < design ? 'less' : 'more'}, because the chamber takes a moment to fill. `);
