@@ -51,3 +51,7 @@ test('the words say which route a metal forces, and what comes back', () => {
   assert.equal(wordsOf(d, e).some((w) => /^Route/.test(w)), true); const al = metal.options.find((o) => o.v === 'aluminium')!; assert.ok(!/bar/.test(al.why) || routesFor('aluminium')[0] === 'bar', 'the words of 7075 name the way in which it is made');
   for (const t of TEMPLATES) if (/from bar/.test(t.say)) assert.equal(makeOf(buildTemplate(t)).route, 'bar', t.key);
 });
+test('the question of a draft goes on with the motor, and not to another one', () => {
+  const q = { qty: 24, od: 200, impulse: 80, time: 5, longest: null, cold: -30, hot: 50, factor: 1.4, want: 'light' as const }, m = makeMemory(), d = nameIt(SANDBOX, 'Draft'); assert.equal(m.ask(d), null); m.askFor(d, q);
+  const e = setField(d, 'wall', 1.6, true); m.changed(d, e); assert.equal(m.ask(e), q); const al = pick(m, e, 'caseMat', 'aluminium'); assert.equal(m.ask(al), q); const other = buildTemplate(TEMPLATES[2]); m.start(other); m.changed(al, other); assert.equal(m.ask(other), null); m.askFor(al, null); assert.equal(m.ask(al), null); assert.equal(m.ask(e), q);
+});

@@ -181,6 +181,7 @@ export const WORDS: Record<string, string> = {
   'Slim tail behind the case': 'Something has to fit round the back of the motor. A blast tube sets the nozzle that far behind the case, and is much thinner than the case.',
   // the range
   // the order, the call and the score
+  'What you asked for': 'The numbers that you gave the design helper: impulse, time, days and burst factor. The draft was drawn for them, so it is checked against them. The rest are first screens of the site, as for any motor.',
   'Usual limits, no order': 'What this game asks of any motor. There is no customer and no score. The burst factor, the 180 °C and the range from −40 to +60 °C are those of the demonstration order, and the rest are first screens of the topic pages. How much it should push is up to you.',
   'Peak ÷ mean pressure': 'How far the highest pressure lies above the mean over the action time. The case is built for the peak, so a level burn uses it best: 1 would be perfectly level.',
   'Space filled': 'Propellant ÷ the room inside the insulation, over the length of the charge. The rest is the port.',

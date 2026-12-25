@@ -1,8 +1,9 @@
 // The design helper: its drafts do what was asked or say what they miss, they differ, and the same question gives the same answers.
+import { usualCheck } from '../src/lib/game/usual.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FIELDS, LATER, SANDBOX, bidOf, burnBackOf, getField, rangeOf, review } from '../src/lib/game/contract.ts';
-import { answersOf, askOf, askOfOrder, besideOf, draftOf, FAMILY, headOf, LIMITS, nameOfDraft, obstacle, orderOf, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Want } from '../src/lib/game/helper.ts';
+import { answersOf, askOf, askOfOrder, askWords, readAsk, besideOf, draftOf, FAMILY, headOf, LIMITS, nameOfDraft, obstacle, orderOf, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Want } from '../src/lib/game/helper.ts';
 import { PROPELLANTS } from '../src/lib/game/stock.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
 import { factsOf } from '../src/lib/game/swap.ts';
@@ -57,3 +58,15 @@ test('a draft comes back from the browser as it went in, with its name', () => {
   for (const f of Object.keys(FAMILY) as (keyof typeof FAMILY)[]) assert.equal(readLink(linkOf({ ...SANDBOX, name: nameOfDraft(f) }))!.name, nameOfDraft(f));
   for (const q of [base, { ...base, od: 60, impulse: 1.5, time: 2 }]) { const all = run(q); assert.ok(all.length); for (const a of all) { const d = { ...a.draft.d, name: nameOfDraft(a.draft.family) }; assert.ok(sameDesign(readLink(linkOf(d))!, d), a.draft.family); } }
 });
+
+test('a draft does at the check what it was asked for, days, factor and batch', () => {
+  const q: Ask = { ...base, qty: 24, od: 150, impulse: 40, time: 7.5, cold: -30, hot: 50, factor: 1.4 }, all = run(q, 3), fit = all.filter((a) => !a.draft.misses.length); assert.ok(fit.length > 1);
+  for (const { draft: a } of fit) { const u = usualCheck(a.d, burnBackOf(a.d), q); assert.ok(u.pass, u.checks.filter((c) => !c.pass).map((c) => `${c.label} ${c.value}`).join()); assert.equal(u.asked, q); assert.match(u.checks.find((c) => c.key === 'heat')!.when, /fired at \+50/); assert.equal(u.checks.find((c) => c.key === 'burst')!.need, 1.4); assert.ok(u.checks.some((c) => c.key === 'impulse' && c.need === 40)); assert.equal(new Set(u.checks.map((c) => c.key)).size, u.checks.length); }
+  assert.ok(fit.some((a) => !usualCheck(a.draft.d).pass), 'the usual limits are other ones'); assert.equal(usualCheck(SANDBOX).asked, null); assert.ok(!usualCheck(SANDBOX).checks.some((c) => c.key === 'impulse'));
+  const one = fit[0].draft.d, f = fit[0].draft.family, many = draftOf(one, q, f), few = draftOf(one, { ...q, qty: 3 }, f); assert.ok(few.cost > many.cost && few.days < many.days); assert.equal(draftOf(one, { ...q, qty: undefined }, f).cost, draftOf(one, { ...q, qty: 12 }, f).cost);
+});
+test('a question asks for as many motors as the contract, and is read back from the store', () => {
+  const o = drawOrder(2, 2).o, q = askOfOrder(o, startFor(o)); assert.equal(q.qty, o.qty); assert.deepEqual(readAsk(JSON.parse(JSON.stringify(q))), q); assert.equal(askWords({ ...base, qty: 24, cold: -30, hot: 50, factor: 1.4 }), '24 motors from −30 to +50 °C, with a burst factor of 1.4');
+  for (const bad of [null, 3, {}, { ...q, od: 'x' }, { ...q, qty: 0 }, { ...q, qty: 9e9 }, { ...q, want: 'toString' }, { ...q, rest: {} }, { ...q, rest: { ...q.rest, extra: [{ key: 'none', limit: 1 }] } }]) assert.equal(readAsk(bad), null, JSON.stringify(bad)); assert.equal(wrong({ ...base, qty: 201 })?.key, 'qty'); assert.equal(wrong({ ...base, qty: undefined }), null);
+});
+test('a rank says what it is the best of', () => { const all = run({ ...base, od: 160, impulse: 40, time: 4 }, 2); for (const a of all) if (a.best.length) assert.match(headOf(a), /^The .* of those tried$/); });

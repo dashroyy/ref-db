@@ -8,18 +8,19 @@ import { factsOf } from '../lib/game/swap.ts';
 import { TEMPLATES, buildTemplate } from '../lib/game/templates.ts';
 import { h, idle } from './dom.ts';
 import { makeHelper } from './helper.ts';
+import type { Ask } from '../lib/game/helper.ts';
 import { pounds } from './picker.ts';
 import { makeWindow } from './report.ts';
 import { MOST_SAVED, type Shelf } from './saved.ts';
 import { amount } from '../lib/game/span.ts';
 
 /** `terms`: the batch of the sandbox, which the costs are for. */
-export interface StartHooks { load(d: MotorDesign, head: string): void; shelf: Shelf; terms(): Terms; now(): MotorDesign; order(): Order; sandbox(): boolean; site: string }
+export interface StartHooks { load(d: MotorDesign, head: string, asked?: Ask): void; shelf: Shelf; terms(): Terms; now(): MotorDesign; order(): Order; sandbox(): boolean; site: string }
 export type StartTab = 'ready' | 'helper' | 'saved';
 const COLS = ['Motor', 'Cut open, all to one scale', 'Thrust', 'Size', 'Mass', 'Impulse', 'Burn', 'Peak thrust', 'Cost of one'];
 
 export function makeStart(hooks: StartHooks) {
-  const win = makeWindow('start', 'Start from'); let tab: StartTab = 'ready', run = 0; const helper = makeHelper({ now: hooks.now, order: hooks.order, sandbox: hooks.sandbox, site: hooks.site, load: (d, head) => { win.close(); hooks.load(d, head); } });
+  const win = makeWindow('start', 'Start from'); let tab: StartTab = 'ready', run = 0; const helper = makeHelper({ now: hooks.now, order: hooks.order, sandbox: hooks.sandbox, site: hooks.site, batch: () => { const t = hooks.terms(); return { qty: t.qty, floor: t.floor }; }, load: (d, head, q) => { win.close(); hooks.load(d, head, q); } });
   /** One motor. Its pictures and numbers come when the page has a moment for them. */
   const row = (name: string, say: string, learn: string, of: () => MotorDesign, open: (d: MotorDesign) => void, more: Node[] = []) => {
     const cell = (c: string) => h('span', { className: c }), pic = cell('pic'), line = cell('curve'), nums = COLS.slice(3).map((t) => h('span', { className: 'n', 'data-t': t }, '…')), b = h('button', { type: 'button', className: 'mot', onclick: () => open(of()) }, h('span', { className: 'what' }, h('b', {}, name), ...(say ? [h('span', {}, say)] : []), ...(learn ? [h('small', {}, learn)] : [])), pic, line, ...nums);

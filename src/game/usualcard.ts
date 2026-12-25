@@ -1,6 +1,6 @@
 // The parts of the card that answer "is it good, and why": the figures of a motor without an order beside what is usual, what moves a line of a
 // check, the advice of the last batch with links to what it speaks of, and what sending a sandbox motor to a contract will change.
-import { toContract, type Order } from '../lib/game/contract.ts';
+import { CONTRACT, toContract, type Order } from '../lib/game/contract.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { moversOf, placesIn, type Place } from '../lib/game/places.ts';
 import { factsOf } from '../lib/game/swap.ts';
@@ -19,12 +19,14 @@ export const moversRow = (key: string, d: MotorDesign, go: Go, ends = false): No
 export const adviceBits = (text: string, go: Go): (Node | string)[] => placesIn(text).map((b) => (b.to ? link(b.t, b.to, go) : b.t));
 
 const seconds = (t: number) => `${t < 10 ? t.toFixed(1) : t.toFixed(0)} s`;
+/** The table of usual figures was made for harder days or a larger factor than this motor was asked for. */
+const milder = (u: Usual) => !!u.asked && (u.asked.factor < CONTRACT.burstFactor || u.asked.hot < CONTRACT.tHot) && u.figures.some((f) => f.key === 'share' && whereOf(f) !== 'usual' && f.is > f.hi);
 /** Four figures beside what is usual for a motor of this diameter and burn time, and why they are as they are. */
 export function figuresBox(u: Usual, d: MotorDesign, go: Go): Node[] {
   const kind = `⌀ ${d.caseOd} mm, ${seconds(u.at.time)}`, notes = u.notes.map((n) => { const i = n.word && n.to ? n.text.indexOf(n.word) : -1; return h('p', {}, ...(i < 0 ? [n.text] : [n.text.slice(0, i), link(n.word!, n.to!, go), n.text.slice(i + n.word!.length)])); });
   return [h('section', { className: 'usual', 'data-k': 'usual' }, ...(u.figures.length ? [h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, kind), h('th', { scope: 'col' }, 'Design'), h('th', { scope: 'col' }, 'Usual'), h('th', { scope: 'col', 'aria-label': 'Where it lies' }))),
     h('tbody', {}, ...u.figures.map((f) => h('tr', {}, h('th', { scope: 'row' }, ...term(f.label)), h('td', { className: 'n' }, `${f.is.toFixed(f.places)}${f.unit}`), h('td', { className: 'n' }, `${f.lo.toFixed(f.places)} to ${f.hi.toFixed(f.places)}${f.unit}`), h('td', { className: f.state === 'usual' || (f.state === 'above') === (f.better === 'more') ? '' : 'off' }, whereOf(f))))))] : [h('p', { className: 'hint' }, `For ${kind} there is no usual motor to set beside this one: it burns far shorter or longer than others of its diameter.`)]),
-    ...notes, ...(u.figures.length ? [h('p', { className: 'hint' }, 'Usual: where four in five of the motors lie that the design helper draws for this diameter and burn time (game values).')] : []))];
+    ...notes, ...(u.figures.length ? [h('p', { className: 'hint' }, `Usual: where four in five of the motors lie that the design helper draws for this diameter and burn time, for −40 to +60 °C and a burst factor of 1.5 (game values). One in five lies outside.${milder(u) ? ' You asked for less than that, so this motor needs less wall and insulation, and more of it is propellant.' : ''}`)] : []))];
 }
 
 /** Before a sandbox motor goes to the contract: what will change, and the way to leave it alone. */

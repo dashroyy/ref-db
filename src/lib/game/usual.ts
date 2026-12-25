@@ -6,13 +6,14 @@ import type { BurnBack } from '../grain.ts';
 import { hotWall } from './hotwall.ts';
 import { massOf } from './mass.ts';
 import type { Place } from './places.ts';
+import { orderOf, type Ask } from './helper.ts';
 import { endInsulOf, T_REF, fire, liningOd, propOf, strengths, type MotorDesign } from './motor.ts';
 import { action, puffing, rangeNote } from './results.ts';
 import { BANDS, SPANS } from './usualbands.ts';
 
 /** How the joint at the back is called. */
 const JOINT: Record<string, string> = { flange: 'Closure bolts', thread: 'Closure thread', pins: 'Closure pins' };
-export interface Usual { checks: Check[]; pass: boolean; review: Review; figures: Figure[]; notes: Note[]; at: { od: number; time: number; known: boolean } }
+export interface Usual { checks: Check[]; pass: boolean; review: Review; figures: Figure[]; notes: Note[]; /** The question to the design helper whose limits were used, or null for the usual ones. */ asked: Ask | null; at: { od: number; time: number; known: boolean } }
 /** One of the figures: this motor, and from where to where most of its kind lie. `is`, `lo` and `hi` in the unit that is shown. */
 export interface Figure { key: keyof typeof SPANS; label: string; is: number; lo: number; hi: number; unit: string; places: number; state: 'below' | 'usual' | 'above'; better: 'more' | 'less' | null }
 /** Where a figure lies, in a word that agrees with the numbers beside it as they are shown. A little outside is no reason for a sentence, but it is not inside. */
@@ -20,14 +21,17 @@ export const whereOf = (f: Figure): string => { const v = (x: number) => +x.toFi
 /** A sentence on why the motor is as good as it is. `word`: the words in it that lead to a choice or a size, `to`. */
 export interface Note { text: string; word?: string; to?: Place }
 
+/** The lines that both checks have, each at its place below. */
+const SAME = new Set(['burst', 'heat', 'port', 'nozzle']);
 /** Four lines of review() ask nothing of a customer: burst, heat, port and nozzle. The impulse and the evenness of the push are wishes, so they are no limits here. The rest are lines of the results with a limit. */
-export function usualCheck(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Usual {
-  const o = CONTRACT, r = review(d, bb, o), n = (v: number, k = 1) => v.toFixed(k).replace('-', '−'), held = r.hot.burst ? fire(d, { tempC: o.tHot, holds: true }, bb) : r.hot, still = r.nominal.burst ? fire(d, { tempC: T_REF, holds: true }, bb) : r.nominal;
+/** `asked`: a draft of the design helper is held to what it was asked for, days, factor and all, and not to the usual limits. */
+export function usualCheck(d: MotorDesign, bb: BurnBack = burnBackOf(d), asked: Ask | null = null): Usual {
+  const o = asked ? orderOf(asked) : CONTRACT, r = review(d, bb, o), n = (v: number, k = 1) => v.toFixed(k).replace('-', '−'), held = r.hot.burst ? fire(d, { tempC: o.tHot, holds: true }, bb) : r.hot, still = r.nominal.burst ? fire(d, { tempC: T_REF, holds: true }, bb) : r.nominal;
   const most = maxExpected(d, held), S = strengths(d), wall = hotWall(d, held, 0, caseLimit(d, o)), [lo, hi] = propOf(d).range, puff = puffing(d, still), of = (key: string) => r.checks.find((c) => c.key === key)!;
   const line = (key: string, label: string, is: number, need: number, better: Check['better'], value: string, limit: string, when: string, page: string, say: string, working: string[], pass = better === 'more' ? is >= need : is <= need): Check => ({ key, label, is, need, better, value, limit, when, page, say, working, pass });
-  const closure = S.closure / most.p, checks: Check[] = [of('burst'),
+  const closure = S.closure / most.p, checks: Check[] = [...(asked ? r.checks.filter((c) => !SAME.has(c.key)) : []), of('burst'),
     ...(Number.isFinite(S.closure) ? [line('closure', `${JOINT[d.joint ?? 'flange'] ?? 'Closure'} ÷ maximum expected`, closure, o.burstFactor, 'more', n(closure, 2), `≥ ${o.burstFactor.toFixed(2)}`, `in the hottest firing, at ${degrees(o.tHot)}`, 'motor/closures', 'How much more pressure the joint at the back holds than the highest to expect. It is a part of the line above, which takes the weakest place of the motor.', [`The joint holds ${n(S.closure)} MPa, and the maximum expected pressure is ${n(most.p)} MPa.`])] : []),
-    { ...of('heat'), say: 'The hottest that the case gets under its insulation, behind the charge or at the ends, in the burn or after it. The limit is that of the demonstration order, or that of the case material if it is lower.' }, line('hotwall', 'Hot case: strength ÷ pressure', wall.least, 1, 'more', n(wall.least, 2), '≥ 1.00', `its lowest, fired at ${degrees(o.tHot)}`, 'motor/insulation', 'What the case holds at its temperature of the moment, against the pressure on it. Below 1 it gives way while the pressure is on.', [`The lowest value comes ${n(wall.at.t)} s after ignition, with the case at ${n(wall.at.temp, 0)} °C.`]),
+    { ...of('heat'), say: `The hottest that the case gets under its insulation, behind the charge or at the ends, in the burn or after it. The limit is that of ${asked?.rest ? `contract ${asked.rest.code}` : 'the demonstration order'}, or that of the case material if it is lower.` }, line('hotwall', 'Hot case: strength ÷ pressure', wall.least, 1, 'more', n(wall.least, 2), '≥ 1.00', `its lowest, fired at ${degrees(o.tHot)}`, 'motor/insulation', 'What the case holds at its temperature of the moment, against the pressure on it. Below 1 it gives way while the pressure is on.', [`The lowest value comes ${n(wall.at.t)} s after ignition, with the case at ${n(wall.at.temp, 0)} °C.`]),
     of('port'), of('nozzle'),
     line('range', 'Peak pressure', still.peak, hi, 'less', `${n(still.peak)} MPa`, `${lo} to ${hi}`, 'fired at +20 °C', 'motor/propellant', 'The burn law of a propellant holds only in the range in which it was measured. Outside it every number of this motor is a guess.', [rangeNote(d, still.peak) ?? 'It is inside the range of this propellant (a game value).'], still.peak >= lo && still.peak <= hi),
     ...(puff ? [line('steady', 'Margin against puffing', puff.margin, 1, 'more', n(puff.margin, 1), '≥ 1.0', 'at its lowest in the burn', 'motor/combustion-instability', 'In a small chamber at a low pressure the burning and the outflow can swing against each other. The motor then burns in puffs, or goes out.', [`At the worst moment L* is ${n(puff.lStar)} m, and ${n(puff.lStarNeeded)} m would be enough.`])] : [])];
@@ -39,7 +43,7 @@ export function usualCheck(d: MotorDesign, bb: BurnBack = burnBackOf(d)): Usual 
   if (factor >= 1.4 * o.burstFactor) notes.push({ word: 'thinner wall', to: { part: 'case', size: 'wall' }, text: `The case holds ${n(factor)} times the highest pressure to expect, and ${o.burstFactor} is enough. A thinner wall would make the motor lighter.` });
   if (cool.length) notes.push({ word: 'Thinner insulation', to: { part: 'insulation', size: cool.length === 1 && cool[0] === 'ends' ? 'endInsulation' : 'insulation' }, text: `The case gets only to ${n(Math.max(...cool.map((k) => wall[k].peak)), 0)} °C ${cool.length > 1 ? '' : cool[0] === 'ends' ? 'at the ends ' : 'behind the charge '}on the hottest day, and ${limit} °C is allowed. Thinner insulation ${cool.length === 1 && cool[0] === 'ends' ? 'there would make it lighter' : 'would leave more room for propellant'}.` });
   for (const f of figures) if (f.state !== 'usual') { const t = SPANS[f.key][f.state]; if (t) notes.push({ text: t, ...(f.key === 'share' ? {} : f.key === 'isp' ? { word: 'exit cone', to: { part: 'cone', size: 'exitD' } } : { word: 'port shape', to: { part: 'charge', choice: 'port' } }) }); }
-  return { checks, pass: checks.every((c) => c.pass), review: r, figures, notes, at };
+  return { checks, pass: checks.every((c) => c.pass), review: r, figures, notes, at, asked };
 }
 
 /** How far beyond the last point of the table it still counts: 0.35 of the logarithm is a factor of 1.4. */

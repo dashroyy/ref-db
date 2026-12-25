@@ -2,35 +2,37 @@
 // propellant is for each burn rate, the thickness gives the port, the impulse gives the length. Then sizeMotor, which also makes the contracts, sizes throat, cone, wall and liner, and the lines
 // of an order (review) say whether the motor does what was asked. The page takes one step after the other in a worker, so the first drafts are there while it still looks for better ones.
 // The answers are drafts with some room in them, not the best there is. Every material and price is that of the game.
-import { CONTRACT, burnBackOf, review, type Check, type Extra, type Order } from './contract.ts';
+import { CONTRACT, burnBackOf, degrees, review, type Check, type Extra, type Order } from './contract.ts';
 import { smokeOf, jetOf } from './exhaust.ts';
-import { planOf, termsOf } from './making.ts';
+import { QTY, planOf, termsOf } from './making.ts';
 import { LOOK_MOTOR as CASE, P_AMB, metalOf, type MotorDesign } from './motor.ts';
 import { choiceOf, optionOf } from './options.ts';
 import { sizeMotor, type Idea } from './orders.ts';
+import type { Floor } from './floor.ts';
 import { PROPELLANTS } from './stock.ts';
 import { factsOf } from './swap.ts';
 import { amount } from './span.ts';
 
 export type Want = 'light' | 'cheap' | 'soon' | 'smoke' | 'short' | 'sure';
 /** mm, kN·s, s, mm, °C. `longest`: the whole motor, or null. `rest`: the lines of a contract that the form has no field for. */
-export interface Ask { od: number; impulse: number; time: number; longest: number | null; cold: number; hot: number; factor: number; want: Want; rest?: { code: string; tCase: number; area: number; extra: Extra[] } }
+/** `qty`: how many are made, 12 if it is not said. `floor`: the machines of the player's own workshop, where the sandbox uses them. */
+export interface Ask { qty?: number; floor?: Floor; od: number; impulse: number; time: number; longest: number | null; cold: number; hot: number; factor: number; want: Want; rest?: { code: string; tCase: number; area: number; extra: Extra[] } }
 /** Lines of a contract that need more than a plain draft: they are left to the player, and the helper says so. */
 const OWN = new Set(['boost', 'sustain', 'skin', 'tail', 'thrust']);
 /** What a contract asks for. If it has no line for the time, it is that of the motor on the bench. */
 export function askOfOrder(o: Order, d: MotorDesign): Ask {
   const x = (k: Extra['key']) => o.extra.find((e) => e.key === k)?.limit, lo = x('burnMin'), hi = x('burnMax'), time = lo && hi ? (lo + hi) / 2 : lo ? 1.1 * lo : hi ? 0.9 * hi : askOf(d).time;
-  return { od: o.od, impulse: +(o.impulse / 1e3).toPrecision(4), time: +time.toPrecision(3), longest: x('length') ?? null, cold: o.tCold, hot: o.tHot, factor: o.burstFactor, want: x('ash') ? 'smoke' : 'cheap', rest: { code: o.code, tCase: o.tCase, area: o.areaRatio, extra: o.extra.filter((e) => !['burnMin', 'burnMax', 'length'].includes(e.key)) } };
+  return { qty: o.qty, od: o.od, impulse: +(o.impulse / 1e3).toPrecision(4), time: +time.toPrecision(3), longest: x('length') ?? null, cold: o.tCold, hot: o.tHot, factor: o.burstFactor, want: x('ash') ? 'smoke' : 'cheap', rest: { code: o.code, tCase: o.tCase, area: o.areaRatio, extra: o.extra.filter((e) => !['burnMin', 'burnMax', 'length'].includes(e.key)) } };
 }
 export const WANTS: Record<Want, { name: string; best: string }> = {
   light: { name: 'Light', best: 'lightest' }, cheap: { name: 'Cheap', best: 'cheapest' }, soon: { name: 'Soon', best: 'soonest' }, smoke: { name: 'Little smoke', best: 'cleanest' }, short: { name: 'Short', best: 'shortest' }, sure: { name: 'Few motors lost', best: 'surest' },
 };
 /** What the form takes. The time and the impulse have to be numbers that some motor of the sandbox can do at all. */
-export const LIMITS = { od: [40, 1000], impulse: [0.02, 60000], time: [0.2, 200], longest: [60, 14000], cold: [-60, 20], hot: [20, 80], factor: [1.1, 3] } as const;
-const NAMES: Record<keyof typeof LIMITS, [string, string]> = { od: ['The case diameter', 'mm'], impulse: ['The total impulse', 'kN·s'], time: ['The burn time', 's'], longest: ['The longest that it may be', 'mm'], cold: ['The coldest day', '°C'], hot: ['The hottest day', '°C'], factor: ['The burst factor', ''] };
+export const LIMITS = { od: [40, 1000], impulse: [0.02, 60000], time: [0.2, 200], longest: [60, 14000], cold: [-60, 20], hot: [20, 80], factor: [1.1, 3], qty: [QTY.min, QTY.max] } as const;
+const NAMES: Record<keyof typeof LIMITS, [string, string]> = { od: ['The case diameter', 'mm'], impulse: ['The total impulse', 'kN·s'], time: ['The burn time', 's'], longest: ['The longest that it may be', 'mm'], cold: ['The coldest day', '°C'], hot: ['The hottest day', '°C'], factor: ['The burst factor', ''], qty: ['The number of motors', ''] };
 /** What is wrong with a question, or null. */
 export function wrong(q: Ask): { key: keyof typeof LIMITS; text: string } | null {
-  for (const [key, [lo, hi]] of Object.entries(LIMITS) as [keyof typeof LIMITS, readonly [number, number]][]) { const v = q[key], [name, unit] = NAMES[key], u = unit && ` ${unit}`; if (key === 'longest' && v === null) continue; if (typeof v !== 'number' || !Number.isFinite(v)) return { key, text: `${name} needs a number.` }; if (v < lo || v > hi) return { key, text: `${name} goes from ${amount(lo).replace('-', '−')} to ${amount(hi)}${u}.` }; } return null;
+  for (const [key, [lo, hi]] of Object.entries(LIMITS) as [keyof typeof LIMITS, readonly [number, number]][]) { const v = q[key], [name, unit] = NAMES[key], u = unit && ` ${unit}`; if ((key === 'longest' && v === null) || (key === 'qty' && v === undefined)) continue; if (typeof v !== 'number' || !Number.isFinite(v)) return { key, text: `${name} needs a number.` }; if (v < lo || v > hi) return { key, text: `${name} goes from ${amount(lo).replace('-', '−')} to ${amount(hi)}${u}.` }; } return null;
 }
 
 export interface Draft { d: MotorDesign; family: Family; mass: number; cost: number; days: number; lost: number; length: number; peak: number; impulse: number; time: number; solids: number; smoke: string; port: number; misses: Miss[]; left: Miss[] }
@@ -98,7 +100,7 @@ export const orderOf = (q: Ask): Order => ({ ...CONTRACT, od: q.od, impulse: q.i
 const missOf = (c: Check): Miss => ({ key: c.key, label: c.label, is: c.value, limit: c.limit, by: c.is / c.need });
 /** What a motor is worth to this question. */
 export function draftOf(d: MotorDesign, q: Ask, family: Family): Draft {
-  const f = factsOf(d), o = orderOf(q), r = review(d, f.bb, o), p = planOf(d, f.bb, { ...termsOf(12), factor: q.factor, cold: q.cold, hot: q.hot }), off = (own: boolean) => r.checks.filter((c) => !c.pass && OWN.has(c.key) === own).map(missOf), P = PROPELLANTS[d.propellant ?? 'a'], s = smokeOf(d, jetOf(d, f.mean > 0 ? f.f.peak * 0.8 : 1, d.throatD, P_AMB), 50, 0, f.time);
+  const f = factsOf(d), o = orderOf(q), r = review(d, f.bb, o), p = planOf(d, f.bb, { ...termsOf(Math.round(q.qty ?? QTY.start), CONTRACT, q.floor), factor: q.factor, cold: q.cold, hot: q.hot }), off = (own: boolean) => r.checks.filter((c) => !c.pass && OWN.has(c.key) === own).map(missOf), P = PROPELLANTS[d.propellant ?? 'a'], s = smokeOf(d, jetOf(d, f.mean > 0 ? f.f.peak * 0.8 : 1, d.throatD, P_AMB), 50, 0, f.time);
   return { d, family, mass: f.mass, cost: p.cost, days: p.days, lost: p.risk.lost, length: f.length, peak: f.peak, impulse: f.impulse, time: f.time, solids: P.ash + 0.5 * P.vapour, smoke: s.word, port: f.port, misses: off(false), left: off(true) };
 }
 /** Sizes one trial. A draft that misses a line by a little is sized again, with another web for the time, more room for heat or impulse, or a shorter cone. */
@@ -136,8 +138,8 @@ const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleString('en-
 export const FAMILY: Record<Family, string> = { star: 'star', slots: 'slotted port', bore: 'round bore', rod: 'rod in a tube', sticks: 'bundle of sticks', end: 'end burner' };
 /** What is painted on the case of a draft, in signs that a name may have (nameIt): else the design would come back from the browser with another name than it went in with. */
 export const nameOfDraft = (f: Family): string => ({ star: 'Star draft', slots: 'Slotted draft', bore: 'Round bore draft', rod: 'Rod draft', sticks: 'Sticks draft', end: 'End burner draft' })[f];
-/** One line on what a draft is, beside the others. */
-export function headOf(a: Answer): string { const w = a.best.map((b) => WANTS[b].best); return w.length ? `The ${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0]}` : 'Another way'; }
+/** One line on what a draft is, beside the others. It is the best of a few dozen that were tried, and one click in a list may beat it: so it says what it is the best of. */
+export function headOf(a: Answer): string { const w = a.best.map((b) => WANTS[b].best); return w.length ? `The ${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0]} of those tried` : 'Another way'; }
 export function besideOf(a: Answer, all: Answer[], q: Ask): string {
   const to = all.find((b) => b !== a && b.best.includes('cheap')) ?? all.find((b) => b !== a && b.best.includes(q.want)); if (!to) return ''; const x = a.draft, y = to.draft, bits: string[] = [], kg = x.mass - y.mass, c = x.cost - y.cost, t = Math.round(x.days - y.days);
   if (Math.abs(kg) > 0.02 * y.mass) bits.push(`${amount(Math.abs(kg), Math.abs(kg) < 10 ? 1 : 0)} kg ${kg < 0 ? 'lighter' : 'heavier'}`); if (Math.abs(c) > 0.02 * y.cost) bits.push(`${pounds(Math.abs(c))} ${c < 0 ? 'cheaper' : 'dearer'}`); if (Math.abs(t) > 1) bits.push(`${Math.abs(t)} days ${t < 0 ? 'sooner' : 'later'}`); const the = to.best.includes('cheap') ? 'cheapest' : WANTS[q.want].best;
@@ -164,3 +166,13 @@ export function obstacle(q: Ask): { text: string; od: number | null } {
 }
 /** The question that the motor on the bench is an answer to. */
 export function askOf(d: MotorDesign, want: Want = 'cheap'): Ask { const f = factsOf(d), r = review(d, f.bb, CONTRACT), u = 10 ** (Math.floor(Math.log10(f.impulse)) - 2), I = Math.min(f.impulse, r.cold.impulse / 1e3, r.hot.impulse / 1e3); return { od: d.caseOd, impulse: +(Math.floor(I / u) * u).toPrecision(3), time: +f.time.toPrecision(3), longest: null, cold: CONTRACT.tCold, hot: CONTRACT.tHot, factor: CONTRACT.burstFactor, want }; }
+
+// ---- the question goes to the bench with its draft ----
+/** What a draft was made for, in words: '24 motors from −30 to +50 °C, with a burst factor of 1.4'. */
+export const askWords = (q: Ask) => `${(q.qty ?? QTY.start) === 1 ? 'one motor' : `${q.qty ?? QTY.start} motors`} from ${degrees(q.cold).replace(' °C', '')} to ${degrees(q.hot)}, with a burst factor of ${q.factor}`;
+/** A question from the store of the browser, or null if it is none. The machines of the workshop are not kept with it: the page knows them. */
+export function readAsk(v: unknown): Ask | null {
+  if (!v || typeof v !== 'object') return null; const { floor: _f, ...q } = v as Ask, r = q.rest as Ask['rest'] | undefined, num = (x: unknown) => typeof x === 'number' && Number.isFinite(x); if (wrong(q) || !Object.hasOwn(WANTS, String(q.want))) return null;
+  if (r !== undefined && !(r && typeof r.code === 'string' && num(r.tCase) && num(r.area) && Array.isArray(r.extra) && r.extra.every((e) => e && EXTRAS.has(e.key) && num(e.limit)))) return null; return q;
+}
+const EXTRAS = new Set<string>(['length', 'ash', 'burnMin', 'burnMax', 'wear', 'skin', 'thrust', 'boost', 'sustain', 'tail'] satisfies Extra['key'][]);

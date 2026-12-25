@@ -5,6 +5,7 @@ import { setField } from './contract.ts';
 import { sameDesign } from './link.ts';
 import { ROUTES, LOOKS, makeOf, routesFor, type Make } from './make.ts';
 import type { MotorDesign } from './motor.ts';
+import type { Ask } from './helper.ts';
 import { PART_NAMES, wordsOf, type Choice } from './options.ts';
 
 /** From this step on the length of the motor often no longer fits its diameter: a tenth. */
@@ -20,17 +21,20 @@ export function widerFrom(past: readonly MotorDesign[], d: MotorDesign): MotorDe
 const KEYS = ['route', 'look', 'proof', 'charge'] as const, body = ({ name: _n, paint: _p, ...d }: MotorDesign) => d as MotorDesign;
 /** Which motor came from which. */
 export function makeMemory() {
-  const came = new WeakMap<MotorDesign, { from: MotorDesign; key: string }>(), wish = new WeakMap<MotorDesign, Make>(), seen = new WeakSet<MotorDesign>();
+  const came = new WeakMap<MotorDesign, { from: MotorDesign; key: string }>(), wish = new WeakMap<MotorDesign, Make>(), asks = new WeakMap<MotorDesign, Ask>(), seen = new WeakSet<MotorDesign>();
   const wants = (d: MotorDesign, m: Make) => { const now = makeOf(d); if (KEYS.some((k) => m[k] !== now[k])) wish.set(d, m); };
   /** How the player wants it made: as it is, but for what a material has forced since. */
   const makeFor = (d: MotorDesign): Make => wish.get(d) ?? makeOf(d);
+  const asked = (from: MotorDesign, d: MotorDesign) => { const q = asks.get(from); if (q) asks.set(d, q); };
   return {
-    makeFor,
+    makeFor, /** Another motor altogether: nothing of the one before it goes on. */ start(d: MotorDesign) { seen.add(d); },
+    /** The question to the design helper that this motor, or the draft it began as, is an answer to. */
+    ask: (d: MotorDesign) => asks.get(d) ?? null, askFor(d: MotorDesign, q: Ask | null) { if (q) asks.set(d, q); else asks.delete(d); },
     /** `d` came out of the list of a choice while `from` was on the bench. */
-    took(from: MotorDesign, d: MotorDesign, key: string) { seen.add(from); if (seen.has(d)) return; seen.add(d); came.set(d, { from, key }); if (from.make || wish.has(from) || !routesFor(d.caseMat ?? 'd6ac').includes(makeOf(from).route)) wants(d, makeFor(from)); /* the usual way of a metal is no wish of the player */ },
+    took(from: MotorDesign, d: MotorDesign, key: string) { seen.add(from); if (seen.has(d)) return; seen.add(d); asked(from, d); came.set(d, { from, key }); if (from.make || wish.has(from) || !routesFor(d.caseMat ?? 'd6ac').includes(makeOf(from).route)) wants(d, makeFor(from)); /* the usual way of a metal is no wish of the player */ },
     /** `d` came from `from` in any other way. What the player chose for the making counts from now on, and what a material forced does not. */
     changed(from: MotorDesign, d: MotorDesign) {
-      seen.add(from); if (seen.has(d)) return; seen.add(d); if (from.caseMat !== d.caseMat) return;
+      seen.add(from); if (seen.has(d)) return; seen.add(d); asked(from, d); if (from.caseMat !== d.caseMat) return;
       const a = makeOf(from), b = makeOf(d); wants(d, { ...makeFor(from), ...Object.fromEntries(KEYS.filter((k) => a[k] !== b[k]).map((k) => [k, b[k]])) }); if (came.has(from) && sameDesign(body(from), body(d))) came.set(d, came.get(from)!); // another name or paint
     },
     /** The motor that the player had with this option, if nothing but this choice has changed since. It keeps the name and the paint of now. */
