@@ -396,7 +396,7 @@ const ZONES = Object.fromEntries(STEPS.map((s) => {
             kv: [
               ['<span class="lc">r / t</span>', fx(b.rt, 0)],
               [b.ring ? 'Bay length' : 'Design length', `${fx(b.length, 0)} <small>mm, ${b.ring ? 'half the cylinder' : 'the cylinder'} + 1/3 of the dome depth${b.ring ? '' : ' at each end'} (ASME VIII-1 UG-28)</small>`],
-              ['Allowable outside pressure', `${fx(b.pressure.allow, 3)} <small>MPa, γ ${EXAMPLE.gammaP}</small>`],
+              ['Allowable outside pressure', `${fx(b.pressure.allow, 3)} <small>MPa, ${fx(b.gammaP, 2)} of the classical value</small>`],
               ['Reserve', `${fx(b.reserve, 2)} <small>pressure and the load on the closures</small>`],
               ['MS', sg(b.ms), msCls(b.ms)],
             ],

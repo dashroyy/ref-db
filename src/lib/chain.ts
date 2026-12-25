@@ -145,7 +145,7 @@ export const EXAMPLE = {
   bulkK: 3500, bond: 0.7, rhoP: 1770, cStar: 1540, cf: 1.5, // propellant: bulk modulus, bond strength (MPa), density, c*, C_F
   insulator: EPDM, erosion: EPDM.erosion * 0.25, exposure: 20, tSurface: 1200, t0: 20, hOut: 10, soak: 300, minGauge: 1, liner: 2,
   nozzle: 6, other: 4, payload: 50, // kg
-  vacuum: 0.101, gammaP: 0.56, // MPa outside the evacuated case; SP-8007 lateral-pressure correlation
+  vacuum: 0.101, // MPa outside the evacuated case
   lbbA0: 0.25, lbbAc: 0.5, proofY: 1.12, ndtAc: 0.4,
   sealD: 260, bolts: 30, thread: M10, grade: G129, boltMat: BOLT, torque: 60, mu: 0.12, grip: 24, shank: 16, dw: 15, dh: 11, tAssembly: 20,
 } as const;
@@ -286,7 +286,7 @@ export function runChain(i: ChainInputs, insulate: Insulate = domeInsulation) {
   // support on a head is at 1/3 of its depth); a ring at mid-length makes two bays of half the cylinder plus one third.
   const ring = !!i.ring, buckL = ring ? i.lengthMm / 2 + domeDepth(i.idMm) / 3 : designLength(i.lengthMm, i.idMm);
   const bk = sized ? bucklingCheck({ E: i.mat.E, nu: i.mat.nu, yieldStrength: i.mat.yld, r: R, t, L: buckL, P: 0, M: 0,
-    q: EXAMPLE.vacuum, endPressure: true, gammaP: EXAMPLE.gammaP }) : null;
+    q: EXAMPLE.vacuum, endPressure: true }) : null;
   const buckling = bk && { ...bk, length: buckL, ring, ms: f.buck === null ? null : clean(bk.reserve / f.buck - 1) };
 
   // VERIFY: leak before break: grow a small surface flaw at MEOP until it breaks through

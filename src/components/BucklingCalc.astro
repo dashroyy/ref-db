@@ -48,10 +48,10 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
         <div class="row2">
           <label>γ axial<input name="ga" type="number" min="0.05" max="1" step="0.01" placeholder="SP-8007" /></label>
           <label>γ bending<input name="gb" type="number" min="0.05" max="1" step="0.01" placeholder="SP-8007" /></label>
-          <label>γ external pressure<input name="gp" type="number" min="0.05" max="1" step="0.01" value="0.56" /></label>
+          <label>Factor, external pressure<input name="gp" type="number" min="0.05" max="1" step="0.01" placeholder="SP-8007" /></label>
           <label>Buckling factor of safety<input name="fs" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
         </div>
-        <p class="hint">Knockdowns turn the perfect-shell answer into a lower bound on test data; leave the axial and bending ones blank to use SP-8007's. The factor of safety comes from your programme's requirements, not from this site.</p>
+        <p class="hint">Knockdowns turn the perfect-shell answer into a lower bound on test data. Leave them blank to use those of SP-8007. On the external pressure these are 0.75, and 0.90 for a long tube that goes oval. The factor of safety comes from your programme's requirements, not from this site.</p>
       </fieldset>
     </form>
     <div>
@@ -107,7 +107,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
 
 <script>
   import { bucklingCheck, kdAxial, kdBending, wallForSum, lengthForSum } from '../lib/buckling';
-  import { readFactor, awaitingMessage } from '../lib/factors';
+  import { readFactor, awaitingMessage, leastShown, mostShown } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -138,13 +138,13 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
       const i = {
         E: num('E') * 1000, nu: num('nu'), yieldStrength: num('y'), r: rMean, t, L: num('L'),
         P: num('P') * 1000, M: num('M') * 1e6, q: num('q'), endPressure: field('ends').checked,
-        gammaP: num('gp'), gammaA: opt('ga'), gammaB: opt('gb'),
+        gammaA: opt('ga'), gammaB: opt('gb'), gammaP: opt('gp'),
       };
       const kdOk = (g: number | undefined) => g === undefined || (g > 0 && g <= 1);
       const bad = !(i.E > 0 && i.t > 0 && i.r > i.t && i.L > 0 && i.yieldStrength > 0 && i.nu >= 0 && i.nu < 0.5)
         ? 'Check the inputs: E, wall, diameter, length and yield must be positive, and Poisson\'s ratio from 0 to 0.49.'
         : !(i.P >= 0 && i.q >= 0 && Number.isFinite(i.M)) ? 'Enter compression and external pressure as positive values. Tension and internal pressure are not modelled.'
-        : !(kdOk(i.gammaA) && kdOk(i.gammaB) && i.gammaP > 0 && i.gammaP <= 1) ? 'Knockdowns must be above 0 and not more than 1.'
+        : !(kdOk(i.gammaA) && kdOk(i.gammaB) && kdOk(i.gammaP)) ? 'Knockdowns must be above 0 and not more than 1.'
         : null;
       if (bad) {
         // Blank every result and its badge, and clear the charts.
@@ -171,17 +171,18 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
         const ms = 1 / (fs * b.sum) - 1;
         r('ms').textContent = `${ms >= 0 ? '+' : ''}${f(ms, 2)}`;
         cls('ms', ms < 0 ? 'bad' : ms < 0.1 ? 'warn' : 'ok');
-        // The wall (diameter held) and the ring spacing that give FS × sum = 1, each with every other input held.
+        // The wall (diameter held) and the ring spacing that give FS × sum = 1, each with every other input held. The wall
+        // is rounded up and the length down, so that each one passes when it is entered.
         const tMin = wallForSum(i, num('id') / 2, 1 / fs), lMax = lengthForSum(i, 1 / fs);
-        r('tmin').innerHTML = Number.isFinite(tMin) ? `${f(tMin, 3)} <small>mm · this wall ${f(t, 3)} mm</small>` : 'none <small>no wall works</small>';
-        r('lmax').innerHTML = lMax === Infinity ? '<small>any length</small>' : lMax > 0 ? `${big(lMax)} <small>mm · now ${big(i.L)} mm</small>` : 'none <small>fails at any length</small>';
+        r('tmin').innerHTML = Number.isFinite(tMin) ? `${f(leastShown(tMin, 3), 3)} <small>mm · this wall ${f(t, 3)} mm</small>` : 'none <small>no wall works</small>';
+        r('lmax').innerHTML = lMax === Infinity ? '<small>any length</small>' : lMax > 0 ? `${big(mostShown(lMax, lMax >= 100 ? 0 : 1))} <small>mm · now ${big(i.L)} mm</small>` : 'none <small>fails at any length</small>';
         if (lMax > 0 && Number.isFinite(lMax) && bucklingCheck({ ...i, L: lMax }).pressure.Z < 100)
           out0.push(['warn', 'At the longest unsupported length, Batdorf Z is below 100. The pressure formula over-predicts for short panels, so treat that length as an upper limit.']);
       }
       const mode = (g: string) => (g === 'shell' ? '' : ` · ${g} governs`);
       r('ax').innerHTML = `${big(b.axial.capacity / 1000)} <small>kN${mode(b.axial.governs)}</small>`;
       r('bd').innerHTML = `${big(b.bending.capacity / 1e6)} <small>kN·m${mode(b.bending.governs)}</small>`;
-      r('pr').innerHTML = `${f(b.pressure.allow, 3)} <small>MPa · ${b.pressure.long ? 'long tube' : 'moderate length'}${mode(b.pressure.governs)}</small>`;
+      r('pr').innerHTML = `${f(b.pressure.allow, 3)} <small>MPa · ${b.pressure.long ? 'long tube' : 'moderate length'}, ${f(b.gammaP, 2)} of the classical value${mode(b.pressure.governs)}</small>`;
       r('rt').textContent = f(b.rt, 1);
       r('scl').innerHTML = `${f(b.sClassical, 0)} <small>MPa</small>`;
       r('g').textContent = `${f(b.gammaA, 3)} · ${f(b.gammaB, 3)}`;
@@ -200,7 +201,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { E: +(m.E! / 1000).to
       if (b.pressure.R > 0.5) out.push(['', `External pressure is the weak spot. Buckling pressure grows as t^2.5 for this length (a 10% thicker wall gives ${f((1.1 ** 2.5 - 1) * 100, 0)}% more) and doubles if a ring halves the unsupported length.`]);
       out.push(...out0);
       notes.innerHTML = out.map(([c, x]) => `<li class="${c}">${x}</li>`).join('');
-      kdChart(b.rt, b.gammaA, b.gammaB, i.gammaP);
+      kdChart(b.rt, b.gammaA, b.gammaB, b.gammaP);
       intChart(b.axial.R + b.bending.R, b.pressure.R, fs);
       root.querySelector('[data-intcap]')!.textContent = fs === null
         ? 'Linear interaction. Below the line the shell stands. Enter a factor of safety to add its line.'

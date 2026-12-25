@@ -46,7 +46,7 @@ $$
 \sigma_\text{cl} = \frac{E\,t}{r\sqrt{3\,(1-\nu^2)}} \;\approx\; 0.605\,\frac{E\,t}{r} \qquad (\nu = 0.3)
 $$
 
-Real cylinders in axial compression buckle much below this value. Thin cylinders buckle at a quarter of it or less. The
+Real cylinders in axial compression buckle much below this value. Very thin cylinders can buckle at a quarter of it. The
 cause is **imperfections**: out-of-roundness, weld shrinkage, thickness variation, small dents, load eccentricity and
 imperfect end supports. Axial compression is the worst case, because the buckling of the perfect shell is *unstable*.
 When it starts, the load that the shell can carry decreases quickly. A small initial dent puts the shell directly onto
@@ -110,8 +110,10 @@ $p_\text{cl} = E\,(t/r)^3 / \left(4(1-\nu^2)\right)$. There are three results:
 - **The wall thickness has the largest effect.** The buckling pressure increases as $t^{2.5}$ to $t^3$, not as $t$.
 - **The length is important.** If you halve the distance between the features that hold the shell round, the buckling
   pressure doubles. A stiffening ring does this.
-- **It is less sensitive to imperfections** than axial compression. SP-8007 applies one correlation factor, 0.56, to
-  lateral pressure.
+- **It is less sensitive to imperfections** than axial compression. SP-8007 recommends 0.75 of the classical pressure
+  for a cylinder of moderate length, and 0.90 for a long tube that becomes oval. The monograph writes the first factor
+  as $\sqrt{\gamma} = 0.75$, because its $\gamma$ (0.56) stands with $Z$, under the root. Do not put 0.56 on the
+  pressure.
 
 <Analogy title="The crushed tank car">
   A steel rail tank car that is cleaned with steam and sealed while it is still hot can collapse when the steam inside
@@ -171,19 +173,19 @@ yield is 1450 MPa. The mean radius is $r = 150 + 1.377/2 = 150.69$ mm.
    one atmosphere outside, 0.101 MPa. The domes hold the cylinder round, but they are not rigid. ASME VIII-1 UG-28
    puts the line of support at one third of the depth of each dome, so the design length is
    $L = 1000 + 2 \times 150/3 = 1100$ mm. $Z = \frac{1100^2}{150.69 \times 1.377}\sqrt{0.916} = 5581$ (moderate
-   length), so $p_\text{cl} = 0.205$ MPa. With the 0.56 correlation factor, $p_\text{allow} = 0.115$ MPa. Thus
-   $R_p = 0.101 / 0.115 = 0.88$. The pressure on the closures adds 7.2 kN of axial load ($R_a = 0.009$). The total is
-   0.89. The loads could increase only **1.13 times** before the case buckles. With the cylinder length of 1000 mm
-   alone, the reserve would be 1.24: 9% too high.
+   length), so $p_\text{cl} = 0.205$ MPa. With the factor of 0.75, $p_\text{allow} = 0.154$ MPa. Thus
+   $R_p = 0.101 / 0.154 = 0.66$. The pressure on the closures adds 7.2 kN of axial load ($R_a = 0.009$). The total is
+   0.67. The loads could increase only **1.50 times** before the case buckles. With the cylinder length of 1000 mm
+   alone, the reserve would be 1.65: 10% too high.
 
-The case that holds 12.5 MPa from inside has a reserve of only 1.13 against 0.1 MPa from outside. If this passes
-depends on the buckling factor of safety of your programme. Any factor above 1.13 fails. The solutions, in the
+The case that holds 12.5 MPa from inside has a reserve of only 1.50 against 0.1 MPa from outside. If this passes
+depends on the buckling factor of safety of your programme. Any factor above 1.50 fails. The solutions, in the
 calculator:
 
 - **Vent the case.** Never put a vacuum in, or seal and cool, a thin empty case before you check this load case.
 - **Add a ring at mid-length.** Each bay is then 500 mm of cylinder plus one third of a dome depth, $L = 550$ mm.
-  This doubles the buckling pressure, and the reserve becomes 2.23.
-- **Make the wall 10% thicker.** The buckling pressure increases by 27%, and the reserve becomes 1.43. But this adds
+  This doubles the buckling pressure, and the reserve becomes 2.96.
+- **Make the wall 10% thicker.** The buckling pressure increases by 27%, and the reserve becomes 1.90. But this adds
   mass everywhere.
 
 When you enter your factor of safety, the calculator also gives the least wall and the longest unsupported length

@@ -44,8 +44,9 @@ test('the worked example reproduces the numbers of the zone pages', () => {
   near(c.mass!.dv, 2071, 1, 'Δv');
   near(c.mass!.fraction, 0.807, 0.001, 'mass fraction');
   near(c.buckling!.length, 1100, 1e-9, 'ASME UG-28 design length: 1000 + 2 × 150/3');
-  near(c.buckling!.reserve, 1.131, 0.003, 'buckling reserve');
-  assert.ok(c.buckling!.ms! < 0, 'the empty case fails the vacuum check with a factor of 1.25');
+  near(c.buckling!.pressure.allow, 0.154, 0.0005, 'allowable outside pressure (0.75 of the classical value: SP-8007)');
+  near(c.buckling!.reserve, 1.51, 0.003, 'buckling reserve');
+  near(c.buckling!.ms!, 0.21, 0.005, 'the empty case passes the vacuum check with a factor of 1.25');
   assert.equal(c.lbb!.outcome, 'runs');
   near(c.lbb!.through, 3.29, 0.02, 'crack length when it runs');
   near(c.proof!.aScreen, 0.858, 0.003, 'proof-screened flaw');
@@ -57,12 +58,22 @@ test('the worked example reproduces the numbers of the zone pages', () => {
   near(c.closure.ms, 0.51, 0.005, 'separation margin');
   near(c.ndt!.aCrit, 0.877, 0.003, 'NDT critical flaw');
   assert.deepEqual(c.ndt!.clear.map((r) => r.short).sort(), ['ET', 'PT', 'UT']);
-  assert.equal(c.lowest!.step, 'buckling');
+  assert.equal(c.lowest!.step, 'case');
   const v = verdicts(c);
-  assert.equal(v.buckling, 'bad');
+  assert.equal(v.buckling, 'ok');
   assert.equal(v.lbb, 'warn');
   assert.equal(v.grain, 'ok');
-  assert.equal(drawingNotes(c).length, 9);
+  assert.equal(drawingNotes(c).length, 8);
+});
+
+test('an empty case that fails the vacuum check gets a caution on the drawing', () => {
+  const thin = runChain({ ...baseInputs(F), mat: mat('aermet-100') });
+  near(thin.buckling!.ms!, -0.39, 0.005, 'AerMet 100: the wall is 1.07 mm');
+  assert.equal(thin.lowest!.step, 'buckling');
+  assert.equal(verdicts(thin).buckling, 'bad');
+  const notes = drawingNotes(thin);
+  assert.equal(notes.length, 9);
+  assert.ok(notes.some((s) => s.includes('DO NOT EVACUATE THE EMPTY CASE')));
 });
 
 test('blank factors: the steps that need them wait, the others still answer', () => {
@@ -87,7 +98,7 @@ test('changing the alloy moves the chain as the Leak before break page says', ()
   assert.ok(cdv.buckling!.ms! > 0);
   assert.ok(cdv.mass!.dv < 2071 - 100, 'the heavier case costs Δv');
   assert.equal(cdv.mass!.dv.toFixed(0), '1941');
-  near(cdv.buckling!.ms!, 2.36, 0.01, '15CDV6 buckling margin');
+  near(cdv.buckling!.ms!, 3.47, 0.01, '15CDV6 buckling margin');
   const d6 = runChain({ ...baseInputs(F), mat: mat('d6ac-ams-6431') });
   near(d6.case!.t, 1.409, 0.001, 'D6AC with its handbook minimum yield');
   assert.equal(d6.case!.governs, 'proof');
@@ -148,15 +159,20 @@ test('vacuum buckling over the ASME VIII-1 UG-28 design length, and a ring at mi
   const c = runChain(baseInputs(F)), b = c.buckling!;
   // the same check by hand: SP-8007 at L = 1100 mm on the sized wall
   const t = c.case!.t, R = 150 + t / 2, mat = baseInputs(F).mat;
-  const h = bucklingCheck({ E: mat.E, nu: mat.nu, yieldStrength: mat.yld, r: R, t, L: 1100, P: 0, M: 0, q: 0.101, endPressure: true, gammaP: 0.56 });
+  const h = bucklingCheck({ E: mat.E, nu: mat.nu, yieldStrength: mat.yld, r: R, t, L: 1100, P: 0, M: 0, q: 0.101, endPressure: true });
   near(b.reserve, h.reserve, 1e-12, 'reserve at the design length');
   near(b.ms!, h.reserve / 1.25 - 1, 1e-12, 'margin');
-  // a longer length is weaker: the old cylinder-only length gave 1.243, the design length 1.131
-  assert.ok(b.reserve < 1.243);
-  // one ring: two bays of 500 + 50 mm; the D6AC case then passes, AerMet 100 still fails
+  // a longer length is weaker: the cylinder alone would give 1.66
+  near(bucklingCheck({ E: mat.E, nu: mat.nu, yieldStrength: mat.yld, r: R, t, L: 1000, P: 0, M: 0, q: 0.101, endPressure: true }).reserve, 1.66, 0.005, 'cylinder only');
+  assert.ok(b.reserve < 1.6);
+  // one ring: two bays of 500 + 50 mm
   const rg = runChain({ ...baseInputs(F), ring: true }).buckling!;
   assert.equal(rg.length, 550); assert.equal(rg.ring, true);
-  assert.ok(rg.ms! > 0.75 && rg.ms! < 0.85, `ring margin ${rg.ms}`);
-  const aer = CASE_MATERIALS.find((m) => m.name === 'AerMet 100')!;
-  assert.ok(runChain({ ...baseInputs(F), mat: aer, ring: true }).buckling!.ms! < 0);
+  near(rg.ms!, 1.38, 0.005, 'ring margin');
+  // the page: the thinnest walls fail without a ring and pass with one
+  for (const [name, ms, ringMs] of [['AerMet 100', -0.39, 0.2], ['Maraging 18Ni-250', -0.2, 0.58], ['HP 9-4-30', 0.24, 1.45]] as const) {
+    const one = CASE_MATERIALS.find((m) => m.name === name)!;
+    near(runChain({ ...baseInputs(F), mat: one }).buckling!.ms!, ms, 0.005, name);
+    near(runChain({ ...baseInputs(F), mat: one, ring: true }).buckling!.ms!, ringMs, 0.005, `${name}, one ring`);
+  }
 });
