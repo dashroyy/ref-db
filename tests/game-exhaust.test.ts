@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FlowSolver } from '../src/lib/game/cfd.ts';
-import { airAt, airTemp, between, jetOf, jobsFor, loudness, noiseOf, pack, smokeOf, tooClose, JET, LOUDEST, TOO_CLOSE } from '../src/lib/game/exhaust.ts';
+import { airAt, airTemp, between, jetOf, jobsFor, loudness, noiseOf, pitchTo, pack, smokeOf, tooClose, JET, LOUDEST, TOO_CLOSE } from '../src/lib/game/exhaust.ts';
 import { SANDBOX, burnBackOf, choose } from '../src/lib/game/contract.ts';
 import { divergence, thrustCoefficient } from '../src/lib/nozzle.ts';
 import { P_AMB, fire, propOf } from '../src/lib/game/motor.ts';
@@ -56,6 +56,10 @@ test('beside and behind the motor the noise falls as the source says', () => {
   // NASA SP-8072, fig. 9: the curve of a chemical rocket, r.m.s. pressure ÷ the highest, read off at 60, 90, 120 and 180 degrees from the jet
   const n = { ...noiseOf(SANDBOX, jetOf(SANDBOX, 7)), core: 0 }, top = loudness(n, 100, LOUDEST); for (const [a, share] of [[60, 0.86], [90, 0.39], [120, 0.22], [180, 0.11]]) assert.ok(Math.abs(loudness(n, 100, a) - top - 20 * Math.log10(share)) < 1, `${a}°: ${loudness(n, 100, a) - top}`);
   let all = 0; for (let a = 0.5; a < 180; a++) all += 10 ** ((loudness(n, 1000, a) - n.power + 10 * Math.log10(2 * Math.PI * 1e6) + 4) / 10) * Math.sin((a * Math.PI) / 180) * (Math.PI / 360); assert.ok(Math.abs(10 * Math.log10(all)) < 1, `the power in all directions is that of the jet: ${all}`);
+});
+
+test('the deep part of the noise goes down the range, so beside the motor the loudest pitch is higher', () => {
+  assert.equal(pitchTo(0), 1); assert.equal(pitchTo(LOUDEST), 1); assert.ok(pitchTo(75) > 1.2 && pitchTo(90) >= 1.4 && pitchTo(90) <= 4 && pitchTo(180) === pitchTo(90)); for (let a = 1; a <= 180; a++) assert.ok(pitchTo(a) >= pitchTo(a - 1) && pitchTo(a) - pitchTo(a - 1) < 0.05, `${a}°`);
 });
 
 test('the jet of the flow panel is the jet of the firing', () => {

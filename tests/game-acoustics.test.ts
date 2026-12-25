@@ -7,7 +7,7 @@ import { LOOK_MOTOR, fire, type MotorDesign } from '../src/lib/game/motor.ts';
 
 const near = (a: number, b: number, share: number, what: string) => assert.ok(Math.abs(a / b - 1) < share, `${what}: ${a}, not ${b}`);
 const rising = (v: number[], what: string) => v.slice(1).forEach((x, i) => assert.ok(x >= v[i], `${what}: ${v.map((q) => q.toPrecision(4)).join(' ')}`)), all = <T,>(g: Made<T>): T => { let q = g.next(); while (!q.done) q = g.next(); return q.value; };
-const heard = (o: Partial<A.Heard> = {}): A.Heard => ({ dB: 147, hz: 400, dist: 6, share: 1, slow: 1, humidity: 50, inside: false, ...o });
+const heard = (o: Partial<A.Heard> = {}): A.Heard => ({ dB: 147, hz: 400, core: 2.2, dist: 6, share: 1, slow: 1, humidity: 50, inside: false, ...o });
 const SR = 24000, rms = (d: Float32Array, a = 0, b = d.length) => { let s = 0; for (let i = a; i < b; i++) s += d[i] * d[i]; return Math.sqrt(s / (b - a)); };
 /** Strength of one pitch in a row of samples (Goertzel, over many short pieces). */
 const tone = (d: Float32Array, f: number, n = 2048) => { let all = 0, m = 0; const k = 2 * Math.cos((2 * Math.PI * f) / SR); for (let i = 0; i + n < d.length; i += n) { let a = 0, b = 0; for (let j = 0; j < n; j++) { const c = d[i + j] * (0.5 - 0.5 * Math.cos((2 * Math.PI * j) / n)) + k * a - b; b = a; a = c; } all += a * a + b * b - k * a * b; m++; } return all / m; };
@@ -28,6 +28,14 @@ test('a small motor roars, a big one tears, and a large nozzle is heard lower', 
   assert.ok(A.jetMix(heard({ hz: 150 })).low > A.jetMix(heard({ hz: 900 })).low && A.jetMix(heard({ hz: 1200 })).torn < 0.7 * A.jetMix(heard({ hz: 400 })).torn); assert.equal(A.jetMix(heard({ hz: 400 })).peak, 400); // the pitch of the model is the pitch that is played
   assert.ok(A.jetMix(heard({ dist: 8, inside: true })).tear > A.jetMix(heard({ dist: 8 })).tear);
   const loud = (o: Partial<A.Heard>) => { const m = A.jetMix(heard(o)); return 20 * Math.log10(Math.hypot(m.soft, m.torn)); }, close = loud({ dB: 164, dist: 1 }) - loud({ dB: 147, dist: 7 }); assert.ok(close > 0 && close < 3, `${close}`); // close up it is louder, but a burst still has room above it
+});
+
+/** Three motors as the wide view hears them: 40 mm, 200 mm and a metre. The camera stands so that each fills the picture, and the loudness there is almost the same. */
+const SIZES = [{ dB: 137, hz: 4014, core: 0.29, dist: 1.1 }, { dB: 138, hz: 544, core: 2.2, dist: 4.4 }, { dB: 137, hz: 79, core: 15.6, dist: 32.4 }];
+test('a larger motor is played louder, and nobody hears it get softer on the way to the nozzle', () => {
+  const loud = (o: Partial<A.Heard>) => { const m = A.jetMix(heard(o)); return 20 * Math.log10(Math.hypot(m.soft, m.torn)); }, [small, mid, big] = SIZES.map(loud); assert.ok(mid > small + 1.5 && big > mid + 2.5, `${small} ${mid} ${big}`);
+  for (const s of SIZES) { const at = (k: number) => loud({ ...s, dist: s.dist * k }), full = A.jetMix(heard({ ...s, dist: s.dist / 3 })), far = A.jetMix(heard({ ...s, dB: s.dB - 12, dist: s.dist * 4 })); rising([1, 0.7, 0.5, 0.3, 0.2].map(at), `${s.dist} m`); assert.ok(at(0.2) - at(1) < 4, 'and there is room for a burst'); assert.ok(full.wide > far.wide + 0.2 && full.low / full.soft > far.low / far.soft, 'close by is measured by the size of the jet'); }
+  assert.ok(A.jetMix(heard(SIZES[2])).tear > A.jetMix(heard(SIZES[1])).tear && A.jetMix(heard(SIZES[0])).low < 0.2 * A.jetMix(heard(SIZES[1])).low, 'a big one tears, and a tiny one has nothing that could rumble');
 });
 
 test('slow time is heard lower, and never faster than it is', () => {

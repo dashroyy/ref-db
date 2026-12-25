@@ -6,7 +6,7 @@ import type { Desk, Roam } from './desk.ts';
 
 /** What the jet does now. `gas`: the hiss without thrust, 0–1. `wobble`: a factor on the jet that shakes near the end of the burn. `tones`: the waves, with their pitch and strength. */
 export interface JetNow { mix: JetMix; gas: number; wobble: number; pan: number; dist: number; slow: number; tones: { f: number; a: number }[] }
-const LEVEL = { soft: 0.39, torn: 0.375, tear: 0.165, low: 0.9, hiss: 0.034, gas: 0.10, tone: 0.064, band: 1.2, echo: 0.36 }; // the jet leaves room above it: the ignition and a burst have to stand out
+const LEVEL = { soft: 0.437, torn: 0.42, tear: 0.185, low: 1.0, hiss: 0.038, gas: 0.10, tone: 0.072, band: 1.35, echo: 0.36 }; // the jet leaves room above it: the ignition and a burst have to stand out
 
 export function makeJet(desk: Desk) {
   const { ctx, gain } = desk; let live: ReturnType<typeof start> | null = null, wave: PeriodicWave | null = null;

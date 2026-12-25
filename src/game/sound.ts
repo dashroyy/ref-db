@@ -18,8 +18,8 @@ import { work } from './sound/work.ts';
 
 /** One moment on the range: the time of the motor, how fast it runs, and what reaches the camera from the nozzle. `pan`: −1 left, 1 right. `hit`: it burst just now. `gone`: it has burst. */
 export interface Moment { t: number; speed: number; dist: number; dB: number; hz: number; pan: number; wet: number; modes: Mode[]; inside: boolean; hit: boolean; gone: boolean }
-/** What a firing needs beside its curve: how long the pressure takes to rise (s), the gas that a burst sets free (litres), and how loud it will be in the wide view (LUFS), which the siren goes by. */
-export interface Charge { f: Firing; rise: number; litres: number; gamma: number; loud: number }
+/** What a firing needs beside its curve: how long the pressure takes to rise (s), the gas that a burst sets free (litres), how loud it will be in the wide view (LUFS), which the siren goes by, and how long the core of its jet is (m). */
+export interface Charge { f: Firing; rise: number; litres: number; gamma: number; loud: number; core: number }
 
 /** How loud each small sound is, and how long the same one has to wait, ms. The motors of a batch have the volume of the range, the rest that of the tools. */
 const CUES: Record<Cue, [gain: number, wait: number, batch?: boolean]> = { tab: [0.34, 120], step: [0.26, 75], stop: [0.34, 160], pass: [0.38, 200], fail: [0.40, 200], lock: [0.42, 300], good: [0.13, 22, true], short: [0.17, 30, true], burned: [0.10, 45, true], burst: [0.26, 45, true], undelivered: [0.15, 40, true], accepted: [0.32, 400, true], returned: [0.33, 400, true], medal: [0.055, 400, true] };
@@ -67,7 +67,7 @@ export function makeSound(volumes: Volumes) {
       if (m.gone) return;
       // the jet. The pressure of the curve starts at once, so its rise is laid over it here
       const { p, share } = pushAt(f, t), since = t - f.burnTime, over = t - end.gone, up = 1 - Math.exp((-2.2 * t) / rise), q = flutter(p), falls = t > 0.4 && p < HOLDS * 2 && (since > 0 || p < end.drop);
-      const mix = jetMix({ dB: over < 0 ? m.dB : loud - far, hz: over < 0 ? m.hz : pitch, dist: m.dist, share: over < 0 ? share * up : 0, slow: m.speed, humidity: m.wet, inside: m.inside }), last = t > end.fades || p < HOLDS ? jetLoud({ ...m, dB: loud - far, hz: pitch }) : 0, breath = 1 + 0.07 * Math.sin(now * 5.3) * Math.sin(now * 3.1 + 1), wobble = breath * (falls ? 1 - q.depth * (0.5 + 0.5 * Math.sin(now * 6.28 * q.rate * slow + 2.2 * Math.sin(now * 7.7))) * (0.6 + 0.4 * Math.random()) : 1);
+      const mix = jetMix({ dB: over < 0 ? m.dB : loud - far, hz: over < 0 ? m.hz : pitch, core: c.core, dist: m.dist, share: over < 0 ? share * up : 0, slow: m.speed, humidity: m.wet, inside: m.inside }), last = t > end.fades || p < HOLDS ? jetLoud({ ...m, dB: loud - far, hz: pitch }) : 0, breath = 1 + 0.07 * Math.sin(now * 5.3) * Math.sin(now * 3.1 + 1), wobble = breath * (falls ? 1 - q.depth * (0.5 + 0.5 * Math.sin(now * 6.28 * q.rate * slow + 2.2 * Math.sin(now * 7.7))) * (0.6 + 0.4 * Math.random()) : 1);
       const two = loudest(m.modes), on = share > 0.02 && since < 0; waves = [0, 1].map((i) => (on && two[i] ? swell(waves[i], two[i].rate, dt) : waves[i] * Math.exp(-dt * 9)));
       // what is heard after the thrust is as loud as this motor was, not as the noise of a jet that is no longer there
       if (over < 7 && !dark) jet.set({ mix, gas: lastGas(f, t) * near ** 0.5 * amp(0.5 * last), wobble, pan: m.pan, dist: m.dist, slow, tones: two.map((w, i) => ({ f: w.f, a: waves[i] })) }, t < 2.5 * rise ? 0.010 : falls ? 0.018 : 0.045); else if (jet.on) { dark = true; jet.stop(at, 0.2); }
@@ -79,7 +79,7 @@ export function makeSound(volumes: Volumes) {
     /** The motor is lost, and the title says so. */
     lost() { if (desk && here) desk.play('lost', { gain: 0.17, echo: 0.12 }); },
   };
-  function jetLoud(m: Moment) { const x = jetMix({ dB: m.dB, hz: m.hz, dist: m.dist, share: 1, slow: 1, humidity: m.wet, inside: false }); return 20 * Math.log10(Math.hypot(x.soft, x.torn)); }
+  function jetLoud(m: Moment) { const x = jetMix({ dB: m.dB, hz: m.hz, core: c!.core, dist: m.dist, share: 1, slow: 1, humidity: m.wet, inside: false }); return 20 * Math.log10(Math.hypot(x.soft, x.torn)); }
   /** The wave of the burst first, then the gas that rolls out, steel that tears, and after it nothing: even the breeze holds back for a moment. */
   function burst(m: Moment, at: number) {
     const d = desk!, b = blast(c!.f.burst!.p, c!.litres, m.dist, c!.gamma), k = (calm ? 0.2 : 1) * Math.min(1.15, Math.max(0.6, 0.86 + 0.12 * Math.log10(b.tnt / 0.1))) * Math.min(1, 9 / Math.max(5, m.dist)) ** 0.35, slow = Math.max(0.7, slowed(m.speed)), pan = 0.35 * m.pan; jet.stop(at, 0.006); dark = true;
