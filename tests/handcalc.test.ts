@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { leastShown } from '../src/lib/factors.ts';
 import { section, weakAxisSection, shearStress, beam, BEAM_CASES, circularPlate, rectCoefficients, rectPlate, flexuralRigidity, shell, lugChecks, column, secantStress, secantLoadAt } from '../src/lib/handcalc.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -133,4 +135,25 @@ test('columns buckle about the weaker axis: a flat bar is the same capacity eith
   const t = weakAxisSection('tube', 25, 2.5)!;
   assert.equal(t.weak, false); close(column(t, 600, 1, 205000, 355).Pcr, 47270, 1);
   assert.equal(weakAxisSection('rhs', 20, 60, 12), null);
+});
+
+test('the least thickness of the blanking plate is rounded up, and the page gives the numbers of the calculator', () => {
+  const read = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const page = read('content/docs/fundamentals/hand-calcs.mdx'), calc = read('components/HandCalc.astro');
+  const at = (t: number) => circularPlate('ss', 11, 142.5, t, 205000, 0.29).sigma;
+  const need = 25 * Math.sqrt(Math.max((1.1 * at(25)) / 655, (1.25 * at(25)) / 860)); // 21.51 mm, which was shown as 21.5
+  const shown = +page.match(/typical values\), it needs ([\d.]+) mm/)![1];
+  assert.equal(shown, leastShown(need, 1));
+  assert.ok(655 / (1.1 * at(shown)) >= 1 && 655 / (1.1 * at(21.5)) < 1);
+  assert.match(calc, /least3\(need\)/);
+  // the edge bending, as a multiple of the hoop stress, with one Poisson's ratio for both kinds of end
+  const [, open, closed] = page.match(/This is ([\d.]+) times the hoop stress with open ends, and ([\d.]+) times with closed ends/)!.map(Number);
+  for (const [v, ends] of [[open, false], [closed, true]] as const) {
+    const s = shell(10, 150.69, 1.377, 205000, 0.29, ends);
+    close(s.edgeBend / s.hoop, v, 0.005);
+  }
+  // the axial stress on the case-sizing page is the exact one
+  const ro = 150 + 1.377, exact = (10 * 150 ** 2) / (ro ** 2 - 150 ** 2);
+  assert.equal(+page.match(/exact axial stress is (\d+) MPa/)![1], Math.round(exact));
+  assert.match(read('content/docs/motor/case-sizing.mdx'), new RegExp(`approximately ${Math.round(exact)} MPa axial`));
 });
