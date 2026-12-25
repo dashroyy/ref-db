@@ -1,16 +1,16 @@
 // The page "Temperature" of the results: peak pressure, mean thrust, action time and impulse against the temperature of the motor, one chart under the other. src/lib/game/sweep.ts works it out.
 // Each chart has one scale. All four span the same shares of the value at +20 °C, so their slopes can be compared by eye. The charts together are one slider: the pointer or the arrow
 // keys pick a temperature, and all four values and the line of the table follow.
-import { degrees, type Order } from '../lib/game/contract.ts';
+import { degrees, tempOf, type Order } from '../lib/game/contract.ts';
 import { T_REF, type MotorDesign } from '../lib/game/motor.ts';
-import { QUANTITIES, WHY, burstLine, digitsFor, keeps, limitsOf, spreadOf, stepAt, tempsOf, viewOf, type Limit, type Quantity, type Step } from '../lib/game/sweep.ts';
+import { QUANTITIES, WHY, beforeCall, burstLine, digitsFor, keeps, limitsOf, spreadOf, stepAt, tempsOf, viewOf, type Limit, type Quantity, type Step } from '../lib/game/sweep.ts';
 import { minus } from '../lib/game/words.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { h, svg } from './dom.ts';
 import { phone } from './size.ts';
 import { rich } from './words.ts';
 
-/** `called`: the first firing of the order has locked the call of the player. Until then this page would answer it. */
+/** `called`: the first firing of the order has locked the call of the player. Until then the page shows the coldest and the hottest day alone, or it would answer the call. */
 export interface Subject { d: MotorDesign; bb: BurnBack; order: Order; sandbox: boolean; checked: boolean; called: boolean }
 type Known = Subject & { steps: Step[]; limits: Limit[] };
 
@@ -63,10 +63,20 @@ export function makeOverTemp(alive: () => boolean, save: (steps: Step[]) => void
     move(nearest(at));
   };
 
+  /** Before the call: the two days that size the design, and what the rest is worked out with. */
+  const two = (box: HTMLElement, n: Subject) => {
+    const T = tempOf(n.order, 0), ends = beforeCall(n.order, T), steps = ends.map((e) => stepAt(n.d, n.bb, e.tempC)), spread = spreadOf(n.d, steps), pc = (v: number) => `+${(100 * v).toFixed(2)} %/K`, near = ends.some((e) => e.shut.length);
+    const row = (s: Step, i: number) => h('tr', {}, h('th', { scope: 'row' }, degrees(s.tempC)), ...QUANTITIES.map(({ key }) => h('td', { className: 'n' }, ends[i].shut.includes(key) ? 'your call' : s.burst && key !== 'peak' ? 'burst' : say(s[key], digitsFor(s[key])))));
+    box.replaceChildren(h('p', { className: 'tp-say' }, spread.bursts ? h('b', {}, `${spread.bursts} `) : '', spread.words), h('div', { className: 'tp-t tp-ends' },
+      h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Motor at'), ...QUANTITIES.map((q) => h('th', { scope: 'col' }, q.name, h('small', {}, q.unit))))), h('tbody', {}, ...steps.map(row))),
+      h('p', {}, h('b', {}, `The days between open with the first firing of this order. `), ...rich(`It is at ${degrees(T)}, and what the gauges read there is your call to make: work it out from the figures at ${degrees(T_REF)}, from ${near ? 'this table' : 'these two days'} and from the change of the pressure for each degree, σ_p ÷ (1 − n). The action time goes the other way.`)),
+      h('table', { className: 'tp-f' }, h('tbody', {}, ...[['Change of the burn rate, σ_p', pc(spread.sigma)], ['Change of the pressure, σ_p ÷ (1 − n)', pc(spread.pi)]].map(([a, b]) => h('tr', {}, h('th', { scope: 'row' }, ...rich(a)), h('td', { className: 'n' }, b))))),
+      ...limitsOf(n.d, n.bb, n.order).map((l) => h('p', { className: 'hint' }, l.say)), h('p', { className: 'hint' }, 'In the sandbox this page is always open.')));
+  };
   const paint = (body: HTMLElement, n: Subject) => {
     const mine = ++job;
-    if (!n.sandbox && (!n.called || !n.checked)) return void body.append(h('p', {}, n.called ? 'Check the design first. This page shows how near to its limits the motor comes.' : 'This page opens after the first firing of the order. Until then it would answer your call. In the sandbox it is always open.'));
-    const box = h('div', {}); body.append(box); if (known && known.d === n.d && known.order === n.order && known.sandbox === n.sandbox && known.steps.length === tempsOf(n.order).length) return show(box, known);
+    if (!n.sandbox && !n.checked) return void body.append(h('p', {}, `Check the design first. This page shows how near to its limits the motor comes.${n.called ? '' : ' Before the first firing of the order it has the coldest and the hottest day, and after it all the days between.'}`));
+    const box = h('div', {}); body.append(box); if (!n.sandbox && !n.called) return two(box, n); if (known && known.d === n.d && known.order === n.order && known.sandbox === n.sandbox && known.steps.length === tempsOf(n.order).length) return show(box, known);
     // one firing at a time, with a breath between them, so that the page never stops
     const temps = tempsOf(n.order), steps: Step[] = [], note = h('p', { className: 'hint', role: 'status' }, `Firing the motor from ${degrees(temps[0])} to ${degrees(temps[temps.length - 1])}…`), bar = h('progress', { max: temps.length, value: 0, 'aria-label': 'Firings done' }); box.append(note, bar);
     const next = () => {

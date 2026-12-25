@@ -5,8 +5,9 @@ import { onTheStand, RIG, type Num, type Recording, type Report } from '../lib/g
 import { P_AMB, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 import type { Call } from '../lib/game/contract.ts';
 import type { BurnBack } from '../lib/grain.ts';
+import { sayBand, type Stray } from '../lib/game/stray.ts';
 
-export interface Stand { record: Recording; report: Report; drawn?: boolean } // drawn: the motor on the stand was made exactly as it is drawn
+export interface Stand { record: Recording; report: Report; drawn?: boolean; /** The motor reads far outside the scatter of its drawing (stray.ts). */ far?: Stray | null; /** That was set on the stand, or belongs to a sample. */ meant?: boolean } // drawn: the motor on the stand was made exactly as it is drawn
 /** How a firing goes on the stand. `seed`: of the gauges; without it the record is the prediction. `outside`: MPa. */
 export interface Asked { seed?: number; outside?: number }
 const kept = { measured: new WeakMap<Firing, Stand>(), predicted: new WeakMap<Firing, Stand>() };
@@ -85,9 +86,10 @@ export function explained(q: Report): [n: string, name: string, says: string][] 
 }
 /** Why the measured line is not the drawn one, for each part of the trace. */
 export function whyApart(look: Look, m: Stand, p: Stand, third = false): string { // third: the plot of the gap is on the screen too
-  const q = m.report, r = m.record, off = q.peak.v / p.report.peak.v - 1, gap = `${Math.abs(100 * off).toFixed(1)}% ${off < 0 ? 'below' : 'above'}`, noise = RIG.noise * r.range.p, cause = `the gauge is good to ±${(200 * RIG.uP).toFixed(0)}%, and ${m.drawn ? 'this motor was made exactly as drawn' : 'no motor is quite as drawn'}`;
+  const q = m.report, r = m.record, off = q.peak.v / p.report.peak.v - 1, gap = `${Math.abs(100 * off).toFixed(1)}% ${off < 0 ? 'below' : 'above'}`, noise = RIG.noise * r.range.p, cause = `the gauge is good to ±${(200 * RIG.uP).toFixed(0)}%, and ${m.drawn ? 'this motor was made exactly as drawn' : 'no motor is quite as drawn'}`, far = m.drawn ? null : m.far;
   if (look === 'rise') return `Rise: the flame takes ${ms(r.spread)} to cover the charge, and the chamber answers in ${ms(r.tau[0])}. The jolt sets the stand ringing at ${r.stand.hz[0].toFixed(0)} Hz, which only the load cell feels. The flame and the damping are game values.`;
-  if (look === 'main') return `Main burn, near enough to see the gauges at work. The rough line is their noise, ${noise.toPrecision(2)} MPa for one reading (a game value). It lies beside the drawn line because ${cause}.`;
+  if (look === 'main') return `Main burn, near enough to see the gauges at work. The rough line is their noise, ${noise.toPrecision(2)} MPa for one reading (a game value). It lies beside the drawn line because ${far ? `${m.meant ? 'of what was set for this firing' : 'this motor is not like its drawing'}, far more than because of the gauge` : cause}.`;
   if (look === 'tail') return `Tail-off: the last slivers burn at a falling pressure, and then the chamber empties by blow-down, ${ms(r.tau[1])} for each fall to 37%.`;
+  if (far && look === 'whole') return `The peak was read ${gap} the prediction. ${sayBand(far)} ${m.meant ? 'What was set for this firing makes the difference.' : 'So this motor is not like its drawing.'}${third ? ' The third plot shows when they part.' : ''}`;
   return `The peak was read ${gap} the prediction: ${cause}. ${third ? `The third plot shows the gap. Its roughness is the noise of the gauge. ${m.drawn ? 'Its height is the error of the calibration, which grows with the pressure.' : 'Its height is that of the calibration and of the motor, and where the pressure moves fast, a small shift in time makes it large.'}` : 'The measured line is rough from the noise of the gauge.'}`;
 }

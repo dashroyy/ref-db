@@ -2,6 +2,7 @@
 // The values are those of the Results page and of the lines of an order. Pure, and one firing at a time (5 to 20 ms), so that a page can work it out in small steps.
 //
 //   tempsOf(order)              the temperatures: every 5 K, with both ends and +20 °C
+//   beforeCall(order, T)       the two days that a design needs, with what stays shut on them until the first firing of the order is called
 //   stepAt(d, bb, tempC)        one firing
 //   limitsOf(d, bb, order)      what the order says about peak pressure, action time and impulse. Not for eyes that may not see the margins yet
 //   spreadOf(d, steps)          the sensitivity of the propellant, what the firings show, and the sentence for the head of the page
@@ -21,6 +22,11 @@ export const digitsFor = (v: number) => (!(v > 0) || v >= 1000 ? 0 : v < 1 ? 3 :
 export function tempsOf(o: Pick<Order, 'tCold' | 'tHot'>): number[] {
   const out = new Set([o.tCold, o.tHot, ...(o.tCold < T_REF && o.tHot > T_REF ? [T_REF] : [])]); for (let t = Math.ceil(o.tCold / 5) * 5; t < o.tHot; t += 5) if (t - o.tCold >= 3 && o.tHot - t >= 3) out.add(t); return [...out].sort((a, b) => a - b);
 }
+/**
+ * Until the first firing of an order, at `T`, is called, only its coldest and its hottest day are open: the design is sized by them, and the days between would answer the call. If the firing is at one of
+ * the two, or within 3 K of it, what the design does not need stays shut there as well. The peak and the impulse do not: the results and the lines of the order show them.
+ */
+export const beforeCall = (o: Pick<Order, 'tCold' | 'tHot'>, T: number): { tempC: number; shut: Quantity[] }[] => [o.tCold, o.tHot].map((tempC) => ({ tempC, shut: Math.abs(tempC - T) <= 3 ? ['thrust', 'time'] : [] }));
 export function stepAt(d: MotorDesign, bb: BurnBack, tempC: number): Step {
   const f = fire(d, { tempC }, bb); if (f.burst) return { tempC, burst: true, peak: f.peak, thrust: NaN, time: NaN, impulse: NaN }; const a = action(f); return { tempC, burst: false, peak: f.peak, thrust: a.F / 1e3, time: a.time, impulse: f.impulse / 1e3 };
 }

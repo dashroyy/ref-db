@@ -51,6 +51,7 @@ import { makeDepth } from './depth.ts';
 import { hotAtEnds, usualCheck, type Usual } from '../lib/game/usual.ts';
 import { askWords, orderOf, readAsk, type Ask } from '../lib/game/helper.ts';
 import { valuesOf, type Place } from '../lib/game/places.ts';
+import { riskSteps, type Risky } from '../lib/game/risk.ts';
 import { adviceBits, figuresBox, goesAsItIs, moversRow, sealBox, sendBox } from './usualcard.ts';
 
 export { h };
@@ -200,6 +201,7 @@ export function makePanel(hooks: PanelHooks) {
   /** The bid of a design that has been checked: its mass and its plan. Worked out once, about 30 ms. */
   let bidder: { d: MotorDesign; o: Order; f?: string; b: Bid } | null = null; const bidNow = () => { const floor = shop().floorFor(order.code); if (bidder?.d !== design || bidder.o !== order || bidder.f !== floor?.key) bidder = { d: design, o: order, f: floor?.key, b: bidOf(design, order, bb ?? undefined, undefined, undefined, floor) }; return bidder.b; };
   const low = tight; // little room: what is not needed is folded
+  const lying = () => document.documentElement.classList.contains('low'); // a phone on its side: the foot lies over the page
   const flag = (v: string, d = false) => (folds.has(v) ? true : folds.has(`-${v}`) ? false : d), turnFlag = (v: string, d: boolean) => { const to = !flag(v, d); folds.delete(v); folds.delete(`-${v}`); folds.add(to ? v : `-${v}`); card(); };
   /** A line of the order. It opens before the check too, and then tells what the line means. */
   const lineRow = (l: Line, c?: Review['checks'][number], was?: Review['checks'][number], ends = false) => { // was: the value of the last check, of the design before it was changed
@@ -217,6 +219,14 @@ export function makePanel(hooks: PanelHooks) {
     const e = document.getElementById(`f-${c.key}`) as HTMLInputElement | null, row = e?.closest('.field'); if (!e || !row) return; const fold = row.closest('details'); if (fold) fold.open = true; row.scrollIntoView({ block: phone() ? 'center' : 'nearest' }); if (!phone() && !matchMedia('(pointer: coarse)').matches) { e.focus({ preventScroll: true }); e.select(); } point(row);
   };
   const scored = makeScored(() => ({ order, bid: bidNow(), misses: checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null, call: callOf(desk, order.code)?.points ?? null }));
+  /** What the losses would cost in this batch, worked out between two pictures after a check that is met. The words of the hint lead to what they name. */
+  let risk: { d: MotorDesign; t: string; r: Risky | null | undefined } | null = null;
+  const riskBox = (): Node[] => {
+    if (!bb) return []; const t = hooks.batch(), key = `${order.code} ${t.floor?.key ?? ''}`; if (risk?.d !== design || risk.t !== key) {
+      const mine = (risk = { d: design, t: key, r: undefined as Risky | null | undefined }), work = riskSteps(design, bb, t); const step = () => { if (risk !== mine || sandbox) return; const s = work.next(); if (!s.done) return void setTimeout(step); mine.r = s.value; if (s.value && checked?.d === design) card(); }; setTimeout(step, 30);
+    }
+    return risk.r ? [h('p', { className: 'risk', 'data-k': 'risk' }, ...adviceBits(risk.r.text, hooks.lead))] : [];
+  };
   const contractCard = (): [Node[], (Node | string)[]] => {
     const now = checked?.d === design ? checked.r : null, lines = linesOf(order, design), of = (l: Line) => now?.checks.find((q) => q.key === l.key), miss = lines.filter((l) => now && !of(l)?.pass), met = lines.filter((l) => of(l)?.pass), bid = now ? bidNow() : null, points = bid && now!.pass ? Math.round((1 - CALL_SHARE) * weighed(compare(order, bid))) : null;
     if (bid && now) lastBid = { r: now, b: bid }; const old = !now && checked ? checked.r : null, before = (l: Line) => old?.checks.find((q) => q.key === l.key);
@@ -229,8 +239,8 @@ export function makePanel(hooks: PanelHooks) {
       ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, mission?.bench ?? 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : []), // the one sentence that a first visit needs: never folded
       h('div', { className: `checks lines${low() && !now ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, old ? 'Last check' : 'Design'), h('span', {}, 'Order')), ...(now ? miss : lines).flatMap((l) => [lineRow(l, of(l), before(l), now ? endsHot(now) : old ? endsHot(old) : false), ...(now ? cureRow(l, now) : old && !before(l)?.pass ? cureRow(l, old) : [])]), ...(met.length ? [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'met', 'aria-expanded': String(all), onclick: () => turnFlag('met', shown) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '✓'), miss.length ? `${met.length} of ${lines.length} lines met` : `All ${lines.length} lines met`), ...(all ? met.map((l) => lineRow(l, of(l))) : [])] : [])),
       ...(now ? sealBox(design, order, hooks.lead) : []),
-      bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !!old)],
-      !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), ' On paper this bid is worth ', h('b', { className: 'n' }, `${points} points`), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
+      bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !!old), ...(lying() && now?.pass ? riskBox() : [])],
+      !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), ' On paper this bid is worth ', h('b', { className: 'n' }, `${points} points`), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`, ...(lying() ? [] : riskBox())] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
   };
   /** A phone shows the picture first. Two keys under it say that there is an order, and what is picked, and go there. */
   const jump = (inLesson: boolean) => { const a = byId('to-card'), n = checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; a.hidden = sandbox && !inLesson; morph(a, [h('small', {}, inLesson ? 'The lesson' : 'The order'), h('span', {}, inLesson ? lesson!.title : n === null ? `${linesOf(order, design).length} lines to meet` : n ? `${n} of ${checked!.r.checks.length} lines missed` : 'Every line is met')]); };

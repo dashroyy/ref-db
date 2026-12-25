@@ -5,7 +5,7 @@ import type { BurnBack } from '../lib/grain.ts';
 import { degrees } from '../lib/game/contract.ts';
 import { GAME_NOTE, makeOf, setMake, usualShape, isWound, type Make } from '../lib/game/make.ts';
 import { DAYS_NOTE, type Choice, type Plan, type Slot } from '../lib/game/plan.ts';
-import { QTY, atLeastOne, causesOf, changeOf, choicesOf, first, knownFit, knownPlan, knownSound, madeBy, oneIn, percent, pounds, readQty, sayFit, sayLeak, sayStep, sayWall, shareLost, work, type Terms } from '../lib/game/making.ts';
+import { QTY, atLeastOne, causesOf, changeOf, choicesOf, first, knownFit, knownPlan, knownSound, madeBy, oneIn, percent, pounds, readQty, sayFit, sayKnock, sayLeak, sayStep, sayWall, shareLost, work, type Terms } from '../lib/game/making.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { spread } from '../lib/game/view.ts';
 import { h, held, morph, off } from './dom.ts';
@@ -30,8 +30,8 @@ export function makeMaking(hooks: MakeHooks) {
 
   // ---- the jobs ----
   const stop = () => { clearTimeout(timer); clearTimeout(late); job = null; };
-  /** The motor, the batch or the order has changed. What is known shows at once; the rest follows in jobs of some 10 to 40 ms. `other`: another motor is on the bench, with no change to show. */
-  const update = (other = false) => { stop(); if (other) shown = before = null; if (!on) return; const { d, bb } = hooks.now(); job = work(d, bb, terms()); refresh(); late = window.setTimeout(() => grey(true), 140); timer = window.setTimeout(step, 0); };
+  /** The motor, the batch or the order has changed. What is known shows at once; the rest follows in jobs of some 10 to 40 ms. `other`: another motor comes to the bench. It is not there yet, and the call without `other` follows with it: to work out the one that leaves would put it up as “Before”. */
+  const update = (other = false) => { stop(); if (other) { shown = before = null; return; } if (!on) return; const { d, bb } = hooks.now(); job = work(d, bb, terms()); refresh(); late = window.setTimeout(() => grey(true), 140); timer = window.setTimeout(step, 0); };
   const step = () => { if (!job) return; const from = performance.now(); let done = false, news = false; while (!done && performance.now() - from < 10) { const s = job.next(); done = !!s.done; if (!s.done && s.value !== 'rest') news = true; } if (done) stop(); if (news || done) refresh(); if (!done) timer = window.setTimeout(step, 0); };
   const grey = (v: boolean) => { for (const e of [right, foot, card]) e.classList.toggle('old', v); };
   const refresh = () => {
@@ -46,7 +46,7 @@ export function makeMaking(hooks: MakeHooks) {
   const lost = (l: string) => (l === '…' ? l : l === 'same' ? 'same losses' : `${l.replace('fewer than', '<')} lost`);
   const link = (page: string, text: string) => h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, text);
   const choices = () => {
-    const { d, t, own } = hooks.now(), qty = t.qty, now = knownPlan(d, t), fit = knownFit(d, t);
+    const { d, t, own } = hooks.now(), qty = t.qty, now = knownPlan(d, t), fit = knownFit(d, t), knock = sayKnock(d, t);
     const groups = choicesOf(d).map((c) => {
       const chosen = c.options.find((o) => o.chosen)!, rows = c.options.map((o) => {
         const key = `${c.key}-${o.value}`, to = knownPlan(o.design, t); if (now && to) said.set(key, changeOf(now, to)); const say = said.get(key), fresh = !!(now && to), id = `m-${key}`, p = shown?.p;
@@ -54,7 +54,7 @@ export function makeMaking(hooks: MakeHooks) {
         return h('label', { className: `opt${o.chosen ? ' on' : ''}`, htmlFor: id, 'data-k': key }, h('input', { type: 'radio', id, name: `m-${c.key}`, value: String(o.value), checked: o.chosen, 'aria-describedby': `${id}-s`, onchange: () => pick(c.key, o.value) }),
           h('span', { className: 'what' }, h('b', {}, o.name), h('small', {}, `${o.chosen ? o.about : first(o.about)}${c.key === 'look' && t.floor && !isWound(d) && sharper(String(o.value), t.floor) ? ` ${sharper(String(o.value), t.floor)}` : ''}`)), h('span', { className: `by n${(o.chosen ? !now : !fresh) ? ' old' : ''}`, 'aria-hidden': 'true' }, h('i', {}, a === 'same' ? 'same cost' : a), h('i', {}, b === 'same' ? 'same days' : b), h('i', {}, lost(l))), h('span', { className: 'sr', id: `${id}-s` }, words));
       });
-      return h('details', { className: 'part choice', 'data-k': c.key, open: !shut.includes(c.key), ontoggle: (e: Event) => { const v = (e.currentTarget as HTMLDetailsElement).open; shut = shut.filter((k) => k !== c.key); if (!v) shut.push(c.key); } }, h('summary', {}, h('h2', {}, c.title), h('small', {}, chosen.name)), h('fieldset', { role: 'radiogroup', 'aria-label': c.title }, ...rows), link(chosen.page, 'Read about it'));
+      return h('details', { className: 'part choice', 'data-k': c.key, open: !shut.includes(c.key), ontoggle: (e: Event) => { const v = (e.currentTarget as HTMLDetailsElement).open; shut = shut.filter((k) => k !== c.key); if (!v) shut.push(c.key); } }, h('summary', {}, h('h2', {}, c.title), h('small', {}, chosen.name)), h('fieldset', { role: 'radiogroup', 'aria-label': c.title }, ...rows), ...(c.key === 'look' && knock ? [h('p', { className: 'hint', 'data-k': 'knock' }, knock)] : []), link(chosen.page, 'Read about it'));
     });
     const size = !own ? h('p', { className: 'hint', 'data-k': 'size' }, `${t.impulse ? 'The contract asks for' : 'This lesson plans'} ${t.qty} motors that work from ${degrees(t.cold).replace(' °C', '')} to ${degrees(t.hot)}.`) : h('div', { className: 'field', 'data-k': 'size' }, h('div', { className: 'lab' }, h('label', { htmlFor: 'm-qty' }, 'Motors in the batch')),
       h('input', { type: 'text', id: 'm-qty', inputMode: 'numeric', autocomplete: 'off', defaultValue: String(qty), onchange: (e: Event) => { const q = e.currentTarget as HTMLInputElement, n = Number(q.value.trim() || NaN); if (!Number.isFinite(n)) { q.setAttribute('aria-invalid', 'true'); return; } q.removeAttribute('aria-invalid'); batch(readQty(n)); q.value = q.defaultValue = String(readQty(n)); } }), h('span', {}, ''), range(qty));

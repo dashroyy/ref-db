@@ -91,7 +91,7 @@ export function refuse(w: Workshop, key: string, what: Deal['what'], result: num
   const m = machineOf(key), at = ownedOf(w); if (!m) return 'There is no such machine.';
   if (what === 'sell') { const on = MACHINES.find((q) => q.needs === key && at.includes(q.key)); return !at.includes(key) ? 'It is not yours.' : on ? `The ${on.name.toLowerCase()} works with it. Sell that first.` : ''; }
   if (at.includes(key)) return 'It stands in your workshop already.'; const need = m.needs && !at.includes(m.needs) ? machineOf(m.needs)! : null, cash = cashOf(result, w);
-  return need ? `It works with the ${need.name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}. Buy that first.` : cash < m.price ? `${pounds(m.price - Math.max(0, cash))} more is needed.` : '';
+  return need ? `It works with the ${need.name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}. Buy that first.` : cash < m.price ? `${pounds(m.price - cash)} more is needed${cash < 0 ? `: ${pounds(m.price)} for the machine, and ${pounds(-cash)} to get the company out of the red` : ''}.` : '';
 }
 /** The workshop after a purchase or a sale, or the same one if that cannot be done. */
 export function deal(w: Workshop, key: string, what: Deal['what'], result: number, when: Date | number = Date.now()): Workshop {
