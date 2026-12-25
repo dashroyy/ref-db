@@ -36,9 +36,11 @@ import { makeTips } from './tips.ts';
 import type { Way } from '../lib/game/begin.ts';
 import { makeReport } from './report.ts';
 import { doneLessons, makeLearn } from './learn.ts';
+import { makeFiles } from './failcard.ts';
+import { failureAt, lessonAt } from '../lib/game/failures.ts';
 import { makeSince } from './since.ts';
 import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
-import { LESSONS, seen, type Seen } from '../lib/game/lessons.ts';
+import { seen, type Seen } from '../lib/game/lessons.ts';
 import { rangeSteps } from './range.ts';
 import type { Steps } from './steps.ts';
 import { following, makeCamera, rangePlace, type Place } from './camera.ts';
@@ -161,7 +163,7 @@ function start() {
   const WEAK: Record<Weak, string> = { case: 'case', dome: 'front dome', closure: 'aft closure' }, went = (f: Firing) => ({ case: 'The case burst', dome: 'The front dome burst', closure: 'The aft closure blew off' })[f.weakest], when = (f: Firing) => (f.burst!.t < 0.01 ? 'ignition' : `${f.burst!.t.toFixed(2)} s`);
   /** The highest pressure of the hottest firing of this design, which the case has to hold. */
   /** Whose temperatures and limits count: those of the order that is worked on, and in a lesson or the sandbox those of the demonstration. */
-  const terms = (): Order => (panel.sandbox ? panel.asked?.order ?? CONTRACT : panel.order); let hottest = { d: null as MotorDesign | null, T: 0, p: 0 }; const hotPeak = () => { const T = terms().tHot; if (hottest.d !== D || hottest.T !== T) hottest = { d: D, T, p: fire(D, { tempC: T, holds: true }, bb).frames.reduce((m, g) => Math.max(m, g.pHead), 0) }; return hottest.p; };
+  const terms = (): Order => (panel.sandbox ? failureAt(panel.lesson)?.order ?? panel.asked?.order ?? CONTRACT : panel.order); let hottest = { d: null as MotorDesign | null, T: 0, p: 0 }; const hotPeak = () => { const T = terms().tHot; if (hottest.d !== D || hottest.T !== T) hottest = { d: D, T, p: fire(D, { tempC: T, holds: true }, bb).frames.reduce((m, g) => Math.max(m, g.pHead), 0) }; return hottest.p; };
   let known: Seen | null = null; const seenNow = () => (known?.d === D ? known : (known = seen(D, ref, bb)));
   solve();
 
@@ -179,7 +181,7 @@ function start() {
   /** The batch of the order, as the shop made it for this design. The acceptance firing is that of the first motor that was delivered, and after it any other can be watched. `unit` is the one on the stand. */
   let made: Lot | null = null, watched: number | null = null, unit: Fired | null = null; const lot = () => (made?.design === D && made.order === panel.order && made.basis.floor?.key === ownFloor()?.key ? made : (made = makeBatch(D, panel.order, bb, undefined, ownFloor())));
   /** For the page of the workshop: the motor on the bench, and where the machines do not work for it. */
-  const benchMotor = () => { const t = batchOf(), o = panel.order, lesson = panel.lesson; return { d: D, bb, t, what: lesson ? `The motor of the lesson, ${t.qty} of them` : panel.sandbox ? `${D.name ? `“${D.name}”` : 'The motor'} in the sandbox, ${t.qty} of them` : `${o.title}, ${t.qty} motors`, note: lesson || (!panel.sandbox && missionOf(o.code)) ? `${lesson ? 'A lesson is' : 'The campaign is'} worked out in the standard shop. In other contracts the machine would do this.` : '', points: !panel.sandbox && panel.misses === 0 ? (p: Plan) => (1 - CALL_SHARE) * pointsOf(compare(o, { mass: massOf(D, 0).total + ref.propMass, cost: p.cost, days: p.days, lost: p.risk.lost + p.risk.short + p.risk.undelivered })) : null }; };
+  const benchMotor = () => { const t = batchOf(), o = panel.order, lesson = panel.lesson; return { d: D, bb, t, what: lesson ? `The motor of the ${failureAt(lesson) ? 'file' : 'lesson'}, ${t.qty} of them` : panel.sandbox ? `${D.name ? `“${D.name}”` : 'The motor'} in the sandbox, ${t.qty} of them` : `${o.title}, ${t.qty} motors`, note: lesson || (!panel.sandbox && missionOf(o.code)) ? `${lesson ? 'A lesson is' : 'The campaign is'} worked out in the standard shop. In other contracts the machine would do this.` : '', points: !panel.sandbox && panel.misses === 0 ? (p: Plan) => (1 - CALL_SHARE) * pointsOf(compare(o, { mass: massOf(D, 0).total + ref.propMass, cost: p.cost, days: p.days, lost: p.risk.lost + p.risk.short + p.risk.undelivered })) : null }; };
   /** The machines of the player that make the motors of the order on the bench (workshop.ts). */
   const ownFloor = () => shop().floorFor(panel.order.code);
   /** The air round the stand. In the sandbox the player chooses the height that it belongs to, km; everywhere else it is that of sea level. */
@@ -617,7 +619,7 @@ function start() {
     num('st-hint', (spoken.until > performance.now() ? spoken.s : panel.picker.trying ? `Trying ${panel.picker.trying}. Click or press Enter to use it, Esc to go back.` : panel.picker.key ? 'Rest the pointer on an option to try it, or use the arrow keys. Click or press Enter to use it.' : '') || hinted || (rack.on ? 'Choose a motor to read what became of it. The arrow keys go to the next one.' : '') || onPart || (making ? 'Choose how the case is made and what is inspected. The plan and the schedule follow.' : mode === 'range' ? (firing && t < firing.burnTime ? `Firing at ${deg(firing.tempC)}.` : `Space bar: fire. ${turn}`) : stress.on ? `Point at the wall to read the stress. ${turn}` : layer === 'map' ? `The colour is the time at which the flame arrives. ${turn}` : plain() ? `Drag a white handle to change a size, or beside the motor to turn it. Scroll to zoom, right-drag to move.` : `${turn} Click a part to select it.`));
     { const g = studio.grid, there = mode === 'range' ? !!yard && !!range.person : studio.person; num('st-scale', rack.on ? '' : [mode === 'studio' && !stress.on ? `Grid ${g < 1000 ? `${g} mm` : `${g / 1000} m`}` : '', there ? 'Person 1.75 m' : ''].filter(Boolean).join(' · ')); }
     num('st-run', rack.on ? `Batch of ${o.qty}` : mode === 'range' ? (exhaust.solved ? 'Flow solved' : 'Solving the flow') : stress.on ? 'Finite elements, linear' : 'Pressure model: 20 °C, case held'); num('st-pic', `${names[q]}${fps ? `, ${fps.toFixed(0)} fps` : ''}`); num('st-kept', !keeps ? 'Private window: nothing is saved' : panel.full || !room ? 'Nothing is saved now' : 'Saved in this browser');
-    const [a, b] = !own_ && shot === 'guest' ? [guest!.name, `Contract ${guest!.code}, ${guest!.points.toFixed(1)} points`] : !own_ ? ['Sample motor', shot === 'sound' ? 'as designed' : shot === 'cracked' ? 'cracked charge' : 'missed weld flaw'] : panel.lesson ? [LESSONS.find((l) => l.key === panel.lesson)?.title ?? '', 'Lesson'] : panel.sandbox ? [D.name ?? 'Sandbox motor', 'Sandbox'] : [o.title, `Order ${o.code}${D.name ? `, ${D.name}` : ''}`], doc = $('doc'); if (doc.dataset.s !== a + b) { doc.dataset.s = a + b; doc.replaceChildren(h('b', {}, a), b); }
+    const [a, b] = !own_ && shot === 'guest' ? [guest!.name, `Contract ${guest!.code}, ${guest!.points.toFixed(1)} points`] : !own_ ? ['Sample motor', shot === 'sound' ? 'as designed' : shot === 'cracked' ? 'cracked charge' : 'missed weld flaw'] : panel.lesson ? [lessonAt(panel.lesson)?.title ?? '', failureAt(panel.lesson) ? 'File of a lost motor' : 'Lesson'] : panel.sandbox ? [D.name ?? 'Sandbox motor', 'Sandbox'] : [o.title, `Order ${o.code}${D.name ? `, ${D.name}` : ''}`], doc = $('doc'); if (doc.dataset.s !== a + b) { doc.dataset.s = a + b; doc.replaceChildren(h('b', {}, a), b); }
   };
   let shape: ReturnType<typeof makeShape> | null = null, exploded = false; const lines_ = makeDims($('dims')), eyeAt = new THREE.Vector3();
   const drawDims = () => {
@@ -963,7 +965,7 @@ function start() {
   };
   const bare = ({ name: _n, paint: _p, make: _m, ...d }: MotorDesign) => JSON.stringify(d);
   const panel = makePanel({
-    site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: () => learn.open(), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
+    site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: (to) => learn.open(to ? 'files' : 'lessons'), file: (key) => files.open(key), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
     mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-sandbox').hidden = !v; if (!v) newOrder(); num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); },
     trial, lead: (to) => lead(to), facts: () => { const p = parts()[item]; panel.show(item, p.name, p.rows, p.page); }, batch: () => batchOf(), say, start: (t) => start_.open(t),
     look: (quiet) => toRows(quiet), tell: (k, done) => (done ? tips.done(k) : tips.tell(k)),
@@ -975,7 +977,7 @@ function start() {
     },
   });
   // the Make tab. In a lesson the batch is that of the contract
-  const benchFloor = () => (!panel.sandbox ? ownFloor() : panel.lesson ? undefined : shop().floorFor('sandbox')), batchOf = () => termsOf(panel.sandbox ? (panel.lesson ? QTY.start : panel.qty) : null, terms(), benchFloor()) /* a draft of the helper is planned for the days that it was asked for */, making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit() });
+  const benchFloor = () => (!panel.sandbox ? ownFloor() : panel.lesson ? undefined : shop().floorFor('sandbox')), batchOf = () => termsOf(panel.sandbox && !failureAt(panel.lesson) ? (panel.lesson ? QTY.start : panel.qty) : null, terms(), benchFloor()) /* a draft of the helper is planned for the days that it was asked for */, making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit() });
   // saved designs, the motors to start from, and the search
   const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty, undefined, shop().floorFor('sandbox')), now: () => panel.design, order: () => panel.order, sandbox: () => panel.sandbox, site, load: (d, head, asked) => { panel.toSandbox(d, head, asked); if (mode !== 'studio' || making) go('studio'); select(null); } });
   $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); tell(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };
@@ -992,7 +994,7 @@ function start() {
   const report = makeReport({
     site, delivered: () => allDelivered(readTaken(), board.career().done, panel.jobs()), load: (d, head) => { panel.toSandbox(d, head); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); }, sheet: () => sheet.open(),
     now: () => { const own_ = mode === 'range' && shot === 'own' && ended() ? firing : null, mass = { ...studio.mass }, as_ = own_ ? plan! : standOf(D, ref, bb); return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, cond: own_ ? cond : undefined, order: terms(), dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${firedSo()}` : 'Predicted at 20 °C', plan: as_, report: as_.report, taken: own_ ? taken : null, outside: own_ ? airOf(own_) : P_AMB, motor: unit && own_ ? `No. ${unit.i + 1} of the batch, as built` : own_ ? 'As built in the sandbox' : 'As drawn', save: saveTrace, src: sourceOf(own_), no: unit && own_ ? unit.i + 1 : 0, burn: own_ ? burn : null, sandbox: panel.sandbox, checked: panel.checked, called: panel.sandbox || !!panel.call, sealed: !!unit && !!own_ && (!rack.holds(lot()) || rack.sealed(unit.i)), made: { p: planOf(D, bb, batchOf()), t: batchOf() } }; },
-  }), learn = makeLearn((key) => { if (mode !== 'studio') go('studio'); panel.learn(key); });
+  }), toLesson = (key: string) => { if (mode !== 'studio') go('studio'); panel.learn(key); }, files = makeFiles({ bench: toLesson }), learn = makeLearn(toLesson, files.open);
   shop().on(() => { known = null; panel.priced(); summary(true); making_.update(); if (mode === 'range') tellCall(); }); // a machine more or less, or the switch in the sandbox: another price, other days, the same motor
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
   // the first visit: the tour, then the bench with its order and one blue key. The hints come later, one at a time, each at its place

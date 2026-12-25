@@ -66,7 +66,7 @@ export const FAILURES: Failure[] = [
     why: 'The end of a case sees the flame for the whole burn, so its insulation is worked out by itself. All that was saved here is a tenth of a kilogram.',
   }),
   failure({
-    key: 'bolts', title: 'The nozzle left first', part: 'closure', page: 'motor/closures', client: 'Oxcombe Winches', from: 'Hester Quill, test stand', seed: 3, no: 0, blame: 'strength', wrong: 'bolts',
+    key: 'bolts', title: 'The nozzle left first', part: 'bolts', page: 'motor/closures', client: 'Oxcombe Winches', from: 'Hester Quill, test stand', seed: 3, no: 0, blame: 'strength', wrong: 'bolts',
     letter: ['The motor ran for four seconds, said one loud word, and put its nozzle into the sand bank.', 'Everybody was in the bunker. The kettle from the shed has not been found.', 'The tube looks as good as new. It would make a fine umbrella stand, but we would rather know what happened.'],
     good: made('d6ac', 1.2, { route: 'weld', look: 'both', charge: 'xray' }, { caseOd: 240, insulation: 5.4, endInsulation: 8.9, grainLength: 1100, port: { kind: 'star', points: 6, tipD: 150, valleyD: 77 }, throatD: 55.8, exitD: 170, propellant: 'a', joint: 'flange', bolts: { n: 15, size: 8, cls: '10.9' } }),
     changes: [
@@ -75,7 +75,7 @@ export const FAILURES: Failure[] = [
       { key: 'bolts', name: 'Bolts of the closure', was: { bolts: { n: 15, size: 8, cls: '10.9' } }, now: { bolts: { n: 15, size: 6, cls: '10.9' } }, say: (d) => `${d.bolts!.n} × M${d.bolts!.size}, class ${d.bolts!.cls}`, why: 'The larger ones were late. These have the same class, and there are just as many of them.', after: 'The class says how strong the steel is, and not how much of it there is. In an M6 bolt little more than half as much steel carries the load as in an M8.' },
       { key: 'throat', name: 'Throat', was: { insert: 'fine' }, now: { insert: 'graphite' }, say: throat, why: 'The usual one does it as well.', after: '' },
     ],
-    asked: { od: 240, long: 1590, impulse: 129, mass: 93.5, oneIn: 100 }, task: 'This is their motor as it was fired. Mend the closure, so that the motor holds 1.5 times the highest pressure to be expected, and the rest of it stays as good as it was.', hint: 'Pick the closure. The strength of the weakest part is what counts, and here that is the bolts together: their number, their size and their class.',
+    asked: { od: 240, long: 1590, impulse: 129, mass: 93.5, oneIn: 100 }, task: 'This is their motor as it was fired. Mend the closure, so that the motor holds 1.5 times the highest pressure to be expected, and the rest of it stays as good as it was.', hint: 'Pick the closure bolts. The strength of the weakest part is what counts, and here that is the bolts together: their number, their size and their class.',
     why: 'The gas pushes on the whole closure, and the bolts share that load. A motor is as strong as its weakest part, so a sound tube says nothing about the closure.',
   }),
   failure({
@@ -123,7 +123,7 @@ export const FAILURES: Failure[] = [
     good: made('d6ac', 0.95, { route: 'weld', look: 'both', charge: 'both' }, { caseOd: 170, insulation: 2.7, endInsulation: 12.5, grainLength: 710, port: { kind: 'slots', slots: 8, coreD: 63, slotW: 8.5, slotD: 102 }, throatD: 42, exitD: 150, propellant: 'b', closureMat: 'ti' }),
     changes: [
       { key: 'exit', name: 'Exit of the nozzle', was: { exitD: 150 }, now: { exitD: 156.4 }, say: (d) => `${d.exitD} mm`, why: 'A little more push at no cost.', after: '' },
-      { key: 'case', name: 'Case', was: metal('d6ac', 0.95, { route: 'weld', look: 'both' }), now: metal('glass', 0.95, { route: 'wound', look: 'ut' }), say: (d) => `${nameOf(choiceOf('caseMat'), d)}, ${ROUTES[makeOf(d).route].name.toLowerCase()}`, why: 'To save weight. All the other sizes stayed as they were.', after: 'Steel does not mind such a temperature. A wound case is lighter, so it takes up less heat and gets hotter, and its resin softens at 130 °C. No number on the drawing was changed for the worse. The one that should have changed was not.' },
+      { key: 'case', name: 'Material of the case', was: metal('d6ac', 0.95, { route: 'weld', look: 'both' }), now: metal('glass', 0.95, { route: 'wound', look: 'ut' }), say: (d) => `${nameOf(choiceOf('caseMat'), d)}, ${ROUTES[makeOf(d).route].name.toLowerCase()}`, why: 'To save weight. All the other sizes stayed as they were.', after: 'Steel does not mind such a temperature. A wound case is lighter, so it takes up less heat and gets hotter, and its resin softens at 130 °C. No number on the drawing was changed for the worse. The one that should have changed was not.' },
       { key: 'closure', name: 'Material of the closure', was: { closureMat: 'ti' }, now: { closureMat: 'al' }, say: closure, why: 'It costs less.', after: '' },
       { key: 'throat', name: 'Throat', was: { insert: 'graphite' }, now: { insert: 'fine' }, say: throat, why: 'It keeps its size better.', after: '' },
     ],
