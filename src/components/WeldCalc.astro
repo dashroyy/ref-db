@@ -148,6 +148,9 @@ const TABS = [{ key: 'pre', name: 'Preheat' }, { key: 'cool', name: 'Cooling and
       const w = weld(), hd = num('hd');
       const comp = { C: num('C'), Mn: num('Mn') || 0, Cr: num('Cr') || 0, Mo: num('Mo') || 0, V: num('V') || 0, Ni: num('Ni') || 0, Cu: num('Cu') || 0 };
       if (!w.ok || !(comp.C >= 0) || !(hd > 0)) { notes.push(['bad', 'Enter the weld values, the carbon content and the diffusible hydrogen.']); return null; }
+      const noVal = (['Mn', 'Cr', 'Mo', 'Ni', 'Cu'] as const).filter((e) => !Number.isFinite(num(e)));
+      if (noVal.length) notes.push(['warn', `No value for ${noVal.join(', ')}: a blank counts as 0%, so the preheat can be too low. Take the composition from the certificate.`]);
+      if (Object.values(comp).some((v) => v < 0)) { notes.push(['bad', 'A content must not be negative.']); return null; }
       const C = cet(comp), r = preheat({ cet: C, d: w.d, hd, q: w.q });
       rows.push({ dt: 'Minimum preheat and interpass', dd: `${r.tp <= 20 ? 'none above 20' : f(r.tp)} °C <small>${r.valid ? 'EN 1011-2 method B' : `outside method B: ${r.outside.join(', ')}`}</small>`, primary: true, cls: r.valid ? '' : 'warn' });
       rows.push(heatRow(w));

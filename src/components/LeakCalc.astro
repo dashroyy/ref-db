@@ -147,13 +147,17 @@ const TABS = [{ key: 'decay', name: 'Pressure decay' }, { key: 'hood', name: 'He
     function runDecay(rows: Row[], notes: [string, string][]) {
       const V = num('V') * 1e-6, pAbs = num('pg') * 1000 + P_ATM, t = num('t'), dp = num('dp'), dT = num('dT') || 0, T = (Number.isFinite(num('T')) ? num('T') : 20) + 273.15, resP = num('rp') || 0, resT = num('rt') || 0;
       if (!(V > 0 && pAbs > 0 && t > 0 && Number.isFinite(dp))) { notes.push(['bad', 'Enter the volume, the test pressure, the hold time and the measured pressure drop.']); return null; }
+      const noRes = !Number.isFinite(num('rp')) || !Number.isFinite(num('rt')); // a blank resolution must not give a pass
+      if (noRes) notes.push(['warn', 'Enter the pressure and the temperature resolution. A blank counts as zero, so the uncertainty shown is too small.']);
+      if (!Number.isFinite(num('dT'))) notes.push(['warn', 'No change of gas temperature is entered: the leak rate has no temperature correction.']);
       const d = decay({ V, pAbs, t, dp, dT, T, resP, resT }), a = allowSI();
       let cls = '', verdict = '';
       // a pressurised part cannot leak inwards: a rate below zero by more than its uncertainty shows a wrong measurement
       const wrong = d.Q + d.dQ < 0;
       if (wrong) { cls = 'bad'; verdict = 'not valid: below zero by more than its uncertainty'; }
       else if (a !== null) {
-        if (Math.max(d.Q, 0) + d.dQ <= a) { cls = 'ok'; verdict = 'pass: below the allowable with its uncertainty'; }
+        if (noRes && Math.max(d.Q, 0) + d.dQ <= a) { cls = 'warn'; verdict = 'no verdict: the uncertainty is not complete'; }
+        else if (Math.max(d.Q, 0) + d.dQ <= a) { cls = 'ok'; verdict = 'pass: below the allowable with its uncertainty'; }
         else if (d.Q - d.dQ > a) { cls = 'bad'; verdict = 'fail: above the allowable with its uncertainty'; }
         else { cls = 'warn'; verdict = d.dQ > a ? 'inconclusive: the uncertainty is larger than the allowable' : 'inconclusive: the uncertainty covers the allowable'; }
       }

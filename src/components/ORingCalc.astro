@@ -345,14 +345,14 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       ['ae', 'elastomer CTE'], ['sw', 'volume swell'], ['cset', 'compression set'],
     ];
     // Invalid input: name the fields, no numbers, no colours, no drawings.
-    function invalid(missing: string[]) {
+    function invalid(missing: string[], text = `Fill in the ${missing.join(', ')}.`, title = 'an input is missing') {
       last = null;
       const head = root.querySelector<HTMLElement>('[data-head]')!;
       head.className = 'or-head';
-      head.innerHTML = '<p class="v">No result: an input is missing</p><div><b>—</b><span>nominal squeeze</span></div><div><b>—</b><span>worst-case range</span></div><div><b>—</b><span>worst fill</span></div>';
+      head.innerHTML = '<p class="v">No result: ' + title + '</p><div><b>—</b><span>nominal squeeze</span></div><div><b>—</b><span>worst-case range</span></div><div><b>—</b><span>worst fill</span></div>';
       root.querySelector('[data-chips]')!.innerHTML = '';
       const p = root.querySelector<HTMLElement>('[data-chiptext]')!;
-      p.className = 'or-checktext bad'; p.textContent = `Fill in the ${missing.join(', ')}.`;
+      p.className = 'or-checktext bad'; p.textContent = text;
       root.querySelector<SVGSVGElement>('[data-gland]')!.replaceChildren();
       root.querySelector<SVGSVGElement>('[data-vsvg]')!.replaceChildren();
       root.querySelector('[data-vhtml]')!.innerHTML = '';
@@ -364,6 +364,12 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       labels();
       const missing = required().filter(([n]) => !Number.isFinite(num(n))).map(([, l]) => l);
       if (missing.length) { invalid(missing); return; }
+      // limits the wrong way round, or a size or tolerance below zero, give numbers that mean nothing
+      const swapped = required().filter(([n, l]) => l.endsWith(' min') && num(n) > num(n.replace(/Min$/, 'Max'))).map(([, l]) => l.replace(/ min$/, ''));
+      if (num('tMin') > num('tMax')) swapped.push('temperature');
+      const anySign = ['tMin', 'tMax', 'ae', 'sw'], zeroOk = ['csTol', 'idTol', 'p', 'cset', 'gapMin', 'gapMax'];
+      const wrong = required().filter(([n]) => !anySign.includes(n) && !(zeroOk.includes(n) ? num(n) >= 0 : num(n) > 0)).map(([, l]) => l);
+      if (swapped.length || wrong.length) { invalid([], [swapped.length ? `The minimum is above the maximum: ${swapped.join(', ')}.` : '', wrong.length ? `Not possible: ${wrong.join(', ')}. Enter a positive value.` : ''].filter(Boolean).join(' '), 'check the inputs'); return; }
       const i = inputs(), g = analyseGland(i);
       const fam = data.compounds.find((c: any) => c.code === val('cmp')), gr = grade(), med = val('med');
       // a named compound replaces the limits of its family; a medium that its data does not give stays at the family value

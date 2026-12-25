@@ -249,7 +249,8 @@ const TABS = [{ key: 'bonus', name: 'Bonus tolerance' }, { key: 'fast', name: 'F
 
     // ---- seal gland ----
     function runGland(rows: Row[], notes: [string, string][]) {
-      const g = { boreMin: num('g_bmin'), boreMax: num('g_bmax'), plugMin: num('g_pmin'), plugMax: num('g_pmax'), rootMin: num('g_rmin'), rootMax: num('g_rmax'), runout: num('g_run') || 0, csMin: num('g_cmin'), csMax: num('g_cmax') };
+      const g = { boreMin: num('g_bmin'), boreMax: num('g_bmax'), plugMin: num('g_pmin'), plugMax: num('g_pmax'), rootMin: num('g_rmin'), rootMax: num('g_rmax'), runout: num('g_run'), csMin: num('g_cmin'), csMax: num('g_cmax') };
+      if (!(g.runout >= 0)) { notes.push(['bad', 'Enter the groove runout to the pilot. With no runout on the drawing, use the general tolerance.']); return null; }
       if (!(g.boreMax >= g.boreMin && g.plugMax >= g.plugMin && g.rootMax >= g.rootMin && g.csMax >= g.csMin && g.boreMin > g.plugMax && g.plugMin > g.rootMax && g.csMin > 0)) { notes.push(['bad', 'Check the limits: bore larger than pilot, pilot larger than groove root, smallest below largest.']); return null; }
       const r = glandRange(g), r0 = glandRange({ ...g, runout: 0 });
       rows.push(
