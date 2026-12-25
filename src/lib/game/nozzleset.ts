@@ -5,7 +5,7 @@ import { closurePlate } from '../closures.ts';
 import type { Station } from './heat.ts';
 import { closureOf, coneOf, insertOf, pinsOf, ringOf, strengths, type MotorDesign } from './motor.ts';
 import { at200, caseRi, grainOd, sizeOf } from './size.ts';
-import { bellOnly, oneOf, special, volumeOf, wallAt, type One, type Pt } from './nozzlepath.ts';
+import { bellOnly, oneOf, special, volumeOf, wallAt, wideOf, type One, type Pt } from './nozzlepath.ts';
 import type { Piece } from './outline.ts';
 import { EDGE } from './pins.ts';
 import { INSERTS, metalWord } from './stock.ts';
@@ -54,12 +54,12 @@ export function plateByHand(real: MotorDesign): { t: number; left: number; p: nu
 /** The wall of a blast tube, of a 200 mm motor: as strong as the case, in the metal of the closure, and at least 1.5 mm in the real size. */
 export const tubeWall = (real: MotorDesign) => { const d = at200(real), o = oneOf(real), S = strengths(real), p = Math.min(S.case, S.dome), r = o.bore + o.liner; return Math.max(1.5 / sizeOf(real), r * (Math.exp(p / closureOf(d).uts) - 1)); };
 
-const inletR = (d: MotorDesign) => Math.min(91, caseRi(d) - 6);
+const inletR = (d: MotorDesign) => Math.min(91, caseRi(d) - 6), kneeOf = (d: MotorDesign) => Math.max(77, Math.min(inletR(d), 67 + wideOf(d))); // the funnel in front of the insert: at its mouth, and where it bends. A very wide throat pushes the metal round it outwards
 /** The metal of the aft closure of a 200 mm motor with one nozzle behind it: the line that carries the nozzle parts, the line outside it, and the plate. */
 export function closureShape(real: MotorDesign) {
-  const d = at200(real), j = jointOf(real), { throatX: T, exitX, out: cone } = oneOf(real), t = closurePlateOf(real), f = t / 14, end = Math.min(T + 64, exitX), mid = Math.min(T + 34, (T + 24 + end) / 2), start = d.grainLength / 2 + 24.4, Ri = caseRi(d);
-  const inner: Pt[] = [[start, Math.min(grainOd(d) / 2 - 0.2, Ri - 7)], [T - 64, inletR(d)], [T - 50, 77], [T - 36, 61], [T + 24, cone(T + 24)], [end, cone(end)]];
-  const outer: Pt[] = [[T - 50 + 16 * f, 77 + 9 * f], [T - 36 + 18 * f, 61 + 9 * f], [Math.max(mid, T - 34 + 18 * f), 0], [end, cone(end) + 7.8 * f]]; outer[2][1] = Math.max(cone(outer[2][0]) + 6.5 * f, cone(T + 24) + 5 * f);
+  const d = at200(real), j = jointOf(real), { throatX: T, exitX, out: cone } = oneOf(real), t = closurePlateOf(real), f = t / 14, end = Math.min(T + 64, exitX), mid = Math.min(T + 34, (T + 24 + end) / 2), start = d.grainLength / 2 + 24.4, Ri = caseRi(d), wide = wideOf(d), knee = kneeOf(d);
+  const inner: Pt[] = [[start, Math.min(grainOd(d) / 2 - 0.2, Ri - 7)], [T - 64, inletR(d)], [T - 50, knee], [T - 36, 61 + wide], [T + 24, cone(T + 24)], [end, cone(end)]];
+  const outer: Pt[] = [[T - 50 + 16 * f, wide ? Math.min(100, knee + 9 * f) : 77 + 9 * f], [T - 36 + 18 * f, wide ? Math.min(99, 61 + wide + 9 * f) : 61 + 9 * f], [Math.max(mid, T - 34 + 18 * f), 0], [end, cone(end) + 7.8 * f]]; outer[2][1] = Math.max(cone(outer[2][0]) + 6.5 * f, cone(T + 24) + 5 * f);
   if (j.kind !== 'pins') return { t, inner, outer, start, rim: [topOf(j, t), j.kind === 'thread' ? Math.max(Ri - 8, outer[0][1] + 1) : 102] as Pt }; // the end face, down to where the plate turns into the housing
   outer[0][1] = Math.min(outer[0][1], Ri - 2); const r = held(outer[0][1] + 1, Ri - j.pin!.skirt, Ri - 1), x = start + 29.6 + 8 * f, rim: Pt = [Math.max(x, j.pin!.back), r]; return { t, inner, outer: rim[0] > x ? [[x, r] as Pt, ...outer] : outer, start, rim }; // the skirt round the pins stands behind the plate
 }
@@ -85,7 +85,7 @@ export function solidsAft(real: MotorDesign): Piece[] {
   const hot = () => { const h = wearing(real, () => 0); add('throat', 'insert', h.insert, many); if (h.backing) add('throat', 'backing', h.backing, many); add('cone', 'cone', h.cone, many); };
   if (!special(d) || bellOnly(d)) {
     const c = closureShape(real); add('closure', 'closure', [...c.outer.slice().reverse(), c.rim, ...edgeOf(real, j, c.rim[0]), [c.start, Ri - 0.1], ...c.inner]);
-    add('throat', 'wrap', [...path.slice(0, 4), ...c.inner.slice(0, 4).reverse()]); add('throat', 'wrap', [[F, ins(F) + 0.1], [A, ins(A) + 0.1], [A, sleeve(A)], [F, 60.8]]); hot(); return list;
+    add('throat', 'wrap', [...path.slice(0, 4), ...c.inner.slice(0, 4).reverse()]); add('throat', 'wrap', [[F, ins(F) + 0.1], [A, ins(A) + 0.1], [A, sleeve(A)], [F, 60.8 + wideOf(d)]]); hot(); return list;
   }
   const end = Math.min(T + 64 * q, X), start = path[0][1], front: Pt[] = [[L + 24.4, start], [L + 24.4, Ri - 0.3], [L + 29.9, Ri - 0.3]]; // `front`: the phenolic between the insulation and the seal
   /** Metal round the sleeve and the first part of the cone, f of 9 mm thick there, and never into the next nozzle. */
@@ -120,7 +120,7 @@ export function solidsAft(real: MotorDesign): Piece[] {
 /** The wall behind the gas at places along one nozzle, for the heat model: rings round the gas, one of them at the throat. `count`: how many places. */
 export function stationsAft(real: MotorDesign, path: Pt[], throatX: number, exitX: number, count: number): Station[] {
   const k = sizeOf(real), d = at200(real), o = oneOf(real), g = Math.sqrt(o.n), insert = insertOf(d).heat, wrap = coneOf(d).heat, metal = closureOf(d).heat, x0 = path[0][0], share = liningOf(d, o), atThroat = Math.round(((throatX - x0) / (exitX - x0)) * (count - 1)), plain = !special(d) || bellOnly(d), long = 60 * o.q * k;
-  const Rg = grainOd(real) / 2, back: Pt[] = [[x0, Rg], [throatX - 64 * k, inletR(d) * k], [throatX - 50 * k, 77 * k], [throatX - 36 * k, 61 * k], [throatX + 24 * k, o.out(o.throatX + 24 * o.q) * k]];
+  const Rg = grainOd(real) / 2, back: Pt[] = [[x0, Rg], [throatX - 64 * k, inletR(d) * k], [throatX - 50 * k, kneeOf(d) * k], [throatX - 36 * k, (61 + wideOf(d)) * k], [throatX + 24 * k, o.out(o.throatX + 24 * o.q) * k]];
   return Array.from({ length: count }, (_, i) => {
     const x = special(d) && i === atThroat ? throatX : x0 + ((exitX - x0) * i) / (count - 1), u = x / k, wide = wallAt(path, x), nose = u >= o.throatX - 36 * o.q - 1e-9, r = nose ? wide / g : wide, carbon = nose && u <= o.throatX + 24 * o.q + 1e-9;
     // behind the gas in front of the insert: today's funnel, or 10 mm of phenolic on the closure, or the liner of the tube on its wall

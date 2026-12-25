@@ -12,6 +12,9 @@ export type Port =
   | { kind: 'circular'; d: number }
   | { kind: 'star'; points: number; tipD: number; valleyD: number; open?: number; fillet?: number } // open: share of the pitch that the round end of a point takes, 0 is a sharp point. fillet: its corner radius, mm
   | { kind: 'slots'; slots: number; coreD: number; slotW: number; slotD: number }
+  | { kind: 'rod'; boreD: number; rodD: number } // a round bore with a rod of propellant that stands free in its middle
+  | { kind: 'sticks'; sticks: number; stickD: number; stickBore: number } // loose tubes side by side, burning inside and outside: how many, their outside diameter and their bore
+  | { kind: 'drawn'; arms: number; pts: [share: number, radius: number][]; round?: number; curve?: boolean } // drawn by hand: `arms` equal parts, two or more, each its own mirror image. pts: the corners of half a part, in order. share: of the angle of that half, 0 to 1. radius: mm. round: radius of the corners that reach outward, mm. curve: a smooth line through the points
   | { kind: 'end' }; // end burner: no port, burns from one face
 
 export interface GrainGeometry {
@@ -20,6 +23,28 @@ export interface GrainGeometry {
   segments: number;
   burningEnds: 0 | 1 | 2; // per segment
   port: Port;
+}
+
+/** Where the loose tubes of a bundle stand, mm from the axis: up to six on one ring, and a seventh in the middle. In a case of radius R the ring lies in the middle of the room that it has, so the gas finds a way on both sides. */
+export function sticksAt(port: Extract<Port, { kind: 'sticks' }>, R = 0): [number, number][] {
+  const n = port.sticks === 7 ? 6 : port.sticks, r = port.stickD / 2, least = n > 1 ? Math.max(r / Math.sin(Math.PI / n), port.sticks === 7 ? 2 * r : 0) : 0, ring = n > 1 ? least + Math.max(0, R - r - least) / 2 : 0;
+  return [...(port.sticks === 7 ? [[0, 0] as [number, number]] : []), ...Array.from({ length: n }, (_, i): [number, number] => { const a = (2 * Math.PI * i) / n; return [ring * Math.cos(a), ring * Math.sin(a)]; })];
+}
+/** The widest tubes of a bundle that find room side by side in a case of radius R, mm. */
+export const stickRoom = (sticks: number, R: number) => { const n = sticks === 7 ? 6 : sticks; return n < 2 ? 2 * R : (2 * R) / (1 + Math.max(1 / Math.sin(Math.PI / n), sticks === 7 ? 2 : 0)); };
+/** Propellant that stands free in the gas: its burning perimeter and its area after a web y, and the web that it has. */
+export function freeAt(port: Port, y: number): { perimeter: number; area: number; web: number } {
+  if (port.kind === 'rod') { const r = Math.max(0, port.rodD / 2 - y); return { perimeter: 2 * Math.PI * r, area: Math.PI * r * r, web: port.rodD / 2 }; }
+  if (port.kind === 'sticks') { const o = port.stickD / 2 - y, b = port.stickBore / 2 + y, web = (port.stickD - port.stickBore) / 4; return o > b ? { perimeter: 2 * Math.PI * port.sticks * (o + b), area: Math.PI * port.sticks * (o * o - b * b), web } : { perimeter: 0, area: 0, web }; }
+  return { perimeter: 0, area: 0, web: 0 };
+}
+
+/** The corners of a drawn port in one half sector, [x, y], from the axis of an arm to the axis of the gap beside it. */
+export function drawnCorners(port: Extract<Port, { kind: 'drawn' }>): [number, number][] {
+  const S = Math.PI / port.arms, P = port.pts, at = (u: number, r: number): [number, number] => [r * Math.cos(u * S), r * Math.sin(u * S)]; if (!port.curve || P.length < 2) return P.map(([u, r]) => at(u, r));
+  // a smooth line that never swings past its points: cubics with the slopes of Fritsch and Carlson, and level at both axes, where the mirror image goes on
+  const h = P.slice(1).map((p, i) => p[0] - P[i][0]), s = P.slice(1).map((p, i) => (p[1] - P[i][1]) / h[i]), m = P.map((_, i) => (!i || i === P.length - 1 || s[i - 1] * s[i] <= 0 ? 0 : (3 * (h[i - 1] + h[i])) / ((2 * h[i] + h[i - 1]) / s[i - 1] + (h[i] + 2 * h[i - 1]) / s[i])));
+  return P.flatMap(([u, r], i) => { if (i === P.length - 1) return [at(u, r)]; const n = Math.max(4, Math.min(10, Math.ceil(24 * h[i]))); return Array.from({ length: n }, (_, k) => { const t = k / n, a = t * t; return at(u + t * h[i], r + t * h[i] * m[i] + a * (3 * (P[i + 1][1] - r) - h[i] * (2 * m[i] + m[i + 1])) + a * t * (h[i] * (m[i] + m[i + 1]) - 2 * (P[i + 1][1] - r))); }); });
 }
 
 /** True if (x, y) lies inside the initial port (gas) region. */
@@ -54,6 +79,12 @@ export function inPort(port: Port, x: number, y: number): boolean {
       }
       return false;
     }
+    case 'rod':
+      return r <= port.boreD / 2 && r >= port.rodD / 2;
+    case 'sticks':
+      return !sticksAt(port).some(([u, v]) => { const q = Math.hypot(x - u, y - v); return q < port.stickD / 2 && q > port.stickBore / 2; });
+    case 'drawn':
+      return webTo(port)(x, y) === 0;
     case 'end':
       return false;
   }
@@ -110,6 +141,20 @@ export function portOutline(port: Port, ds: number): [number, number][] {
       }
       break;
     }
+    case 'rod':
+      circle(port.boreD / 2); circle(port.rodD / 2);
+      break;
+    case 'sticks':
+      for (const [u, v] of sticksAt(port)) for (const r of [port.stickD / 2, port.stickBore / 2]) { const from = pts.length; circle(r); for (let i = from; i < pts.length; i++) pts[i] = [pts[i][0] + u, pts[i][1] + v]; }
+      break;
+    case 'drawn': {
+      const { S, circles, edges } = halfSector(port), half: [number, number][] = []; // arcs and edges in the order of the angle
+      for (const [x1, y1, x2, y2] of edges) { const k = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / ds)); for (let i = 0; i <= k; i++) half.push([x1 + ((x2 - x1) * i) / k, y1 + ((y2 - y1) * i) / k]); }
+      for (const [cx, cy, r, a0, a1] of circles) if (r > 0) { const k = Math.max(2, Math.ceil((2 * Math.PI * r) / ds)); for (let i = 0; i < k; i++) { const a = (2 * Math.PI * i) / k, x = cx + r * Math.cos(a), y = cy + r * Math.sin(a), t = Math.atan2(y, x); if (t >= 0 && t <= S && (a1 === undefined || (t >= a0 && t <= a1)) && frontRadii(port, 0, [t])[0] <= Math.hypot(x, y) + 1e-6) half.push([x, y]); } }
+      half.sort((p, q) => Math.atan2(p[1], p[0]) - Math.atan2(q[1], q[0]));
+      for (let k = 0; k < port.arms; k++) { const c = Math.cos(2 * S * k), s = Math.sin(2 * S * k); for (const [x, y] of half) pts.push([x * c - y * s, x * s + y * c]); for (let i = half.length - 2; i > 0; i--) { const [x, y] = half[i], c2 = Math.cos(2 * S * (k + 1)), s2 = Math.sin(2 * S * (k + 1)); pts.push([x * c2 + y * s2, x * s2 - y * c2]); } }
+      break;
+    }
     case 'end':
       break;
   }
@@ -157,14 +202,38 @@ export function halfSector(port: Port): { S: number; circles: number[][]; edges:
     }
     return { S, circles, edges };
   }
+  if (port.kind === 'rod') return { S: Math.PI, circles: [[0, 0, port.boreD / 2]], edges: [] }; // of the tube around it. The rod is propellant that stands free: freeAt
+  if (port.kind === 'sticks') return { S: Math.PI, circles: [[0, 0, OPEN]], edges: [] }; // nothing is at the case: gas all the way, but for the tubes (freeAt)
+  if (port.kind === 'drawn') {
+    const S = Math.PI / port.arms, P = drawnCorners(port), n = P.length, f = port.curve ? 0 : (port.round ?? 0), mirror = ([x, y]: number[], a: number) => [x * Math.cos(2 * a) + y * Math.sin(2 * a), x * Math.sin(2 * a) - y * Math.cos(2 * a)];
+    // Each corner with the ones beside it; past an axis that is the mirror image. A corner that reaches outward can be rounded: `cut` is how much of its edges the round takes, for a radius of 1
+    const Q = P.map((p, i) => { const a = i ? P[i - 1] : mirror(P[1], 0), b = i < n - 1 ? P[i + 1] : mirror(P[n - 2], S), la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), ux = (p[0] - a[0]) / la, uy = (p[1] - a[1]) / la, vx = (b[0] - p[0]) / lb, vy = (b[1] - p[1]) / lb, turn = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy); return { p, ux, uy, vx, vy, la, lb, cut: turn > 1e-6 ? Math.tan(turn / 2) : 0, r: 0 }; });
+    if (f) for (const q of Q) if (q.cut) q.r = f;
+    // two rounds on one edge share it, and one alone may take nearly all of it
+    if (f) for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) { const q = Q[i], left = (j: number, l: number) => { const o = Q[j < 0 ? 1 : j >= n ? n - 2 : j]; return o.cut ? Math.max(0.5 * l, 0.98 * l - o.r * o.cut) : 0.98 * l; }; if (q.r) q.r = Math.min(q.r, left(i - 1, q.la) / q.cut, left(i + 1, q.lb) / q.cut); }
+    // and no round reaches through another edge: beside a short edge it gets smaller until it lies inside all of them, and inside their mirror images
+    const off = ([x, y]: number[], [a, b]: number[], [c, d]: number[]) => { const ex = c - a, ey = d - b, k = Math.min(1, Math.max(0, ((x - a) * ex + (y - b) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - a - k * ex, y - b - k * ey); };
+    if (f) for (const q of Q) for (; q.r; q.r = q.r > 0.05 ? 0.85 * q.r : 0) { const c = [q.p[0] - q.ux * q.r * q.cut - q.uy * q.r, q.p[1] - q.uy * q.r * q.cut + q.ux * q.r]; if ([c, mirror(c, 0), mirror(c, S)].every((m) => P.every((p, i) => !i || off(m, P[i - 1], p) > q.r * (1 - 1e-6)))) break; }
+    const from = Q.map((q) => [q.p[0] + q.vx * q.r * q.cut, q.p[1] + q.vy * q.r * q.cut]), to = Q.map((q) => [q.p[0] - q.ux * q.r * q.cut, q.p[1] - q.uy * q.r * q.cut]);
+    return { S, circles: Q.map((q, i) => (q.r ? [to[i][0] - q.uy * q.r, to[i][1] + q.ux * q.r, q.r] : [q.p[0], q.p[1], 0])), edges: P.slice(1).map((_, i) => [from[i][0], from[i][1], to[i + 1][0], to[i + 1][1]]) };
+  }
   return { S: Math.PI, circles: [], edges: [] };
 }
+const OPEN = 1e6; // mm: the front of a port that is open to the case all round
+/** The most corners that a drawn port has in one half of an arm. */
+export const DRAWN_MOST = 12;
 
 /**
  * A star that can be drawn. The round corner may take at most 0.8 of the flank, and has to touch it at least 1 degree before the ridge. Where the sizes do not allow that
- * the corner gets smaller, and if a sharp one does not fit either, the point gets narrower. Any other port comes back as it is.
+ * the corner gets smaller, and if a sharp one does not fit either, the point gets narrower. A port drawn by hand gets its corners in order, from one axis to the other, with
+ * room between them: no edge may run straight outward, because the axis has to see all of it. Any other port comes back as it is.
  */
 export function soundPort(port: Port): Port {
+  if (port.kind === 'drawn') {
+    const least = 1 / 120, p = port.pts.map(([u, r]): [number, number] => [Math.min(1, Math.max(0, u)), r]).sort((a, b) => a[0] - b[0]).slice(0, DRAWN_MOST), n = p.length; if (n < 2) return { ...port, arms: Math.max(2, port.arms), pts: [[0, p[0]?.[1] ?? 1], [1, p[0]?.[1] ?? 1]] };
+    p[0][0] = 0; for (let i = 1; i < n; i++) p[i][0] = Math.max(p[i][0], p[i - 1][0] + least); p[n - 1][0] = 1; for (let i = n - 2; i > 0; i--) p[i][0] = Math.min(p[i][0], p[i + 1][0] - least);
+    return { ...port, arms: Math.max(2, port.arms), pts: p.map(([u, r]): [number, number] => [+u.toFixed(4), r]) };
+  }
   if (port.kind !== 'star' || !(port.open || port.fillet)) return port; let open = Math.max(0, port.open ?? 0), fillet = Math.max(0, port.fillet ?? 0);
   const fits = () => { const { S, circles, edges: [[x, y, u, v]] } = halfSector({ ...port, open, fillet }), c = circles[circles.length - 2], l = Math.hypot(u - c[0], v - c[1]); return fillet <= 0.8 * l && Math.atan2(y, x) <= S - Math.PI / 180 && x * v - y * u > 0; };
   while (fillet > 0 && !fits()) fillet = Math.max(0, +(fillet - 0.1).toFixed(2)); while (open > 0 && !fits()) open = Math.max(0, +(open - 0.05).toFixed(2)); return { ...port, open, fillet };
@@ -213,16 +282,17 @@ function meet(p: Part, q: Part): number[][] {
 }
 
 /** The burning perimeter inside the case (mm) and the port area (mm²) after a web y has burned, in a case of radius R. Exact. */
-export function frontAt(port: Port, y: number, R: number): { perimeter: number; area: number } { const half = halfSector(port); return frontOf(partsAt(half, y), half.S, R); }
+export function frontAt(port: Port, y: number, R: number): { perimeter: number; area: number } { const half = halfSector(port), f = frontOf(partsAt(half, y), half.S, R, port.kind === 'drawn'), free = freeAt(port, y); return free.web ? { perimeter: f.perimeter + free.perimeter, area: f.area - free.area } : f; }
 /** The same for parts that come from several ports, each after a web of its own. `sweep` is the perimeter with the weight w of each part: how fast the area grows. */
-export function frontOf(parts: Part[], S: number, R: number): { perimeter: number; area: number; sweep: number } {
-  const all: Part[] = [...parts, { arc: true, x: 0, y: 0, r: R }];
+/** `many`: a drawn port has a hundred parts and more, and each one shows only between two angles. Then only parts that share an angle are held against each other, which gives the same front in half the time. */
+export function frontOf(parts: Part[], S: number, R: number, many = false): { perimeter: number; area: number; sweep: number } {
+  const all: Part[] = [...parts, { arc: true, x: 0, y: 0, r: R }], span = many ? all.map((q): [number, number] => { if (q.a1 !== undefined) return [q.a0! - 1e-9, q.a1 + 1e-9]; const c = q as Extract<Part, { arc: true }>, l = Math.hypot(c.x, c.y), a = Math.atan2(c.y, c.x), w = c.r < l ? Math.asin(c.r / l) + 1e-9 : 7; return [a - w, a + w]; }) : [];
   // between two of these angles, the same part is the outermost one all the way
   const cuts = [0, S], cut = (a: number) => { if (a > 0 && a < S) cuts.push(a); };
   for (let i = 0; i < all.length; i++) {
     const q = all[i];
     if (q.a1 !== undefined) { cut(q.a0!); cut(q.a1); }
-    for (let j = 0; j < i; j++) for (const [px, py] of meet(all[j], q)) cut(Math.atan2(py, px));
+    for (let j = 0; j < i; j++) { if (many && (span[i][0] > span[j][1] || span[i][1] < span[j][0])) continue; for (const [px, py] of meet(all[j], q)) cut(Math.atan2(py, px)); }
   }
   cuts.sort((a, b) => a - b);
   let perimeter = 0, area = 0, sweep = 0;
@@ -230,7 +300,7 @@ export function frontOf(parts: Part[], S: number, R: number): { perimeter: numbe
     const a = cuts[i - 1], b = cuts[i], m = (a + b) / 2;
     if (b - a < 1e-12) continue;
     let top = 0, q: Part | null = null;
-    for (const w of parts) { const r = reach(w, m, Math.cos(m), Math.sin(m)); if (r > top) { top = r; q = w; } }
+    const cm = Math.cos(m), sm = Math.sin(m); for (let j = 0; j < parts.length; j++) { if (many && (m < span[j][0] || m > span[j][1])) continue; const w = parts[j], r = reach(w, m, cm, sm); if (r > top) { top = r; q = w; } }
     if (!q) continue;
     if (top >= R) { area += (R * R * (b - a)) / 2; continue; } // the flame is at the case here
     const [p1, p2] = [a, b].map((t) => { const c = Math.cos(t), s = Math.sin(t), r = along(q, c, s); return [r * c, r * s]; });
@@ -259,8 +329,10 @@ export function frontRadii(port: Port, y: number, angles: number[]): number[] {
   });
 }
 
-/** Gives the distance from a point (x, y) of the cross-section to the port as cast, mm: the web that burns before the flame gets there. 0 in the port. */
-export function webTo(port: Port): (x: number, y: number) => number {
+/** Gives the distance from a point (x, y) of the cross-section to the port as cast, mm: the web that burns before the flame gets there. 0 in the port. R: radius of the case, which says where the tubes of a bundle stand. */
+export function webTo(port: Port, R = 0): (x: number, y: number) => number {
+  if (port.kind === 'rod') return (x, y) => { const r = Math.hypot(x, y); return Math.max(0, port.rodD / 2 - r, r - port.boreD / 2); };
+  if (port.kind === 'sticks') { const at = sticksAt(port, R); return (x, y) => { let d = 0; for (const [u, v] of at) { const q = Math.hypot(x - u, y - v); d = Math.max(d, Math.min(port.stickD / 2 - q, q - port.stickBore / 2)); } return d; }; }
   const { S, circles, edges } = halfSector(port), cast = partsAt({ circles, edges }, 0);
   return (x, y) => {
     const rho = Math.hypot(x, y), a = fold(Math.atan2(y, x), S), c = Math.cos(a), s = Math.sin(a), px = rho * c, py = rho * s;
@@ -284,7 +356,7 @@ export interface BurnMap {
 
 /** The same distance in every cell of a grid, for a picture of the burn. */
 export function burnMap(od: number, port: Port, n = 400): BurnMap {
-  const R = od / 2, h = od / n, dist = new Float64Array(n * n), web = webTo(port);
+  const R = od / 2, h = od / n, dist = new Float64Array(n * n), web = webTo(port, R);
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const x = -R + (i + 0.5) * h, y = -R + (j + 0.5) * h;
@@ -318,6 +390,7 @@ export interface BurnBack {
 
 /** The web at the last propellant. It is at the case, because the flame moves outward along every ray from the axis. */
 export function lastWeb(port: Port, R: number) {
+  if (port.kind === 'rod') return Math.max(R - port.boreD / 2, port.rodD / 2); if (port.kind === 'sticks') return freeAt(port, 0).web;
   const { S } = halfSector(port), web = webTo(port), at = (a: number) => web(R * Math.cos(a), R * Math.sin(a));
   let k = 0;
   for (let i = 1; i <= 64; i++) if (at((S * i) / 64) > at((S * k) / 64)) k = i;
@@ -326,6 +399,36 @@ export function lastWeb(port: Port, R: number) {
   for (let i = 0; i < 40; i++) { const u = 0.381966 * (hi - lo); if (at(lo + u) < at(hi - u)) lo += u; else hi -= u; }
   return Math.max(at((S * k) / 64), at((lo + hi) / 2));
 }
+
+/** The outermost point of a port as cast, mm from the axis: the bore, a tip of the star, a corner of a slot, or of a drawn port. */
+export function farOf(port: Port): number {
+  switch (port.kind) {
+    case 'circular': return port.d / 2;
+    case 'star': return Math.max(port.tipD, port.valleyD) / 2;
+    case 'slots': return Math.max(port.coreD / 2, Math.hypot(port.slotD, port.slotW) / 2);
+    case 'rod': return port.boreD / 2;
+    case 'sticks': return OPEN;
+    case 'drawn': return Math.max(...halfSector(port).circles.map(([x, y, r]) => Math.hypot(x, y) + r));
+    case 'end': return 0;
+  }
+}
+
+/** The innermost point of a port as cast, mm from the axis. */
+export function nearOf(port: Port): number {
+  switch (port.kind) {
+    case 'circular': return port.d / 2;
+    case 'star': return Math.min(port.tipD, port.valleyD) / 2;
+    case 'slots': return port.coreD / 2;
+    case 'rod': return port.boreD / 2;
+    case 'sticks': return OPEN;
+    case 'drawn': { const { circles, edges } = halfSector(port); let near = Infinity; for (const [x, y, r] of circles) if (!r) near = Math.min(near, Math.hypot(x, y)); for (const [x1, y1, x2, y2] of edges) { const ex = x2 - x1, ey = y2 - y1, k = Math.min(1, Math.max(0, -(x1 * ex + y1 * ey) / (ex * ex + ey * ey || 1))); near = Math.min(near, Math.hypot(x1 + k * ex, y1 + k * ey)); } return near; }
+    case 'end': return 0;
+  }
+}
+/** Into how many equal parts a port repeats itself: its points, slots or arms, and 1 where it is round. */
+export const repeatsOf = (p?: Port | null): number => (p?.kind === 'star' ? p.points : p?.kind === 'slots' ? p.slots : p?.kind === 'drawn' ? p.arms : 1);
+/** A charge that stands free in the gas, in part or as a whole: no port along a case-bonded charge describes it. */
+export const isFree = (p?: Port | null): boolean => p?.kind === 'rod' || p?.kind === 'sticks';
 
 /** `n`: cells per side of the picture. The curve does not depend on it. */
 export function burnBack(g: GrainGeometry, steps = 160, n = 400): BurnBack {
@@ -347,8 +450,8 @@ export function burnBack(g: GrainGeometry, steps = 160, n = 400): BurnBack {
 
   const port = g.port, ends = g.burningEnds;
   // the outermost point of the port as cast: the bore, a tip of the star, or a corner of a slot
-  const far = port.kind === 'circular' ? port.d / 2 : port.kind === 'star' ? Math.max(port.tipD, port.valleyD) / 2 : Math.max(port.coreD / 2, Math.hypot(port.slotD, port.slotW) / 2);
-  const touch = Math.max(0, R - far), last = port.kind === 'circular' ? touch : Math.max(touch, lastWeb(port, R));
+  const far = farOf(port);
+  const touch = port.kind === 'sticks' ? lastWeb(port, R) : Math.max(0, R - far), last = port.kind === 'circular' ? touch : Math.max(touch, lastWeb(port, R)); // a bundle has nothing at the case: its web is that of its tubes
   const burnout = ends > 0 ? Math.min(last, g.length / ends) : last, web = Math.min(touch, burnout), dy = burnout / steps;
   const at = (y: number): BurnStep => {
     const f = frontAt(port, y, R), len = Math.max(0, g.length - ends * y);
@@ -363,7 +466,7 @@ export function burnBack(g: GrainGeometry, steps = 160, n = 400): BurnBack {
   }
   const out = ys.map(at), end = at(burnout * (1 - 1e-9));
   // The round ends of wide star points come to the case all at once, and the area drops there: the step at the first contact is the one before the drop.
-  if (port.kind === 'star' && port.open && web < burnout) { const k = out.findIndex((s) => s.y === web); out.splice(k, 1, { ...at(web * (1 - 1e-9)), y: web }, at(web * (1 + 1e-9))); }
+  if (((port.kind === 'star' && port.open) || port.kind === 'rod') && web < burnout) { const k = out.findIndex((s) => s.y === web); out.splice(k, 1, { ...at(web * (1 - 1e-9)), y: web }, at(web * (1 + 1e-9))); }
   // A tube burns through everywhere at once, and so does a segment whose ends meet: the area is still there a hair before the end.
   if (end.burnArea > 1e-3 * out[0].burnArea) out.push(end);
   out.push({ y: burnout, perimeter: 0, portArea: frontAt(port, burnout, R).area, burnArea: 0 });

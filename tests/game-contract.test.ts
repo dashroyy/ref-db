@@ -55,7 +55,7 @@ test('dimension boxes accept sums, and nothing else', () => {
 
 test('fields stay in range, on their step, and make a port that can be drawn', () => {
   for (const sandbox of [false, true]) for (const port of Object.values(PORTS)) for (const f of fieldsOf({ ...D, port }, sandbox)) for (const v of [-1e6, 0, 57.123, 1e6]) {
-    const d = setField({ ...D, port }, f.key, v, sandbox), [min, max] = rangeOf(f), got = getField(d, f.key);
+    const d = setField({ ...D, port }, f.key, v, sandbox), [min, max] = rangeOf(f, { ...D, port }), got = getField(d, f.key);
     assert.ok(got >= min - 0.06 && got <= max + 1e-9, `${f.key} ${got}`);
     if (d.port.kind === 'star') assert.ok(d.port.tipD >= d.port.valleyD + 6); if (d.port.kind === 'slots') assert.ok(d.port.slotD >= d.port.coreD + 6 && d.port.slotW * d.port.slots < Math.PI * d.port.coreD);
   }

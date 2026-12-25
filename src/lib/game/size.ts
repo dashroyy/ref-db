@@ -4,8 +4,9 @@ import type { Port } from '../grain.ts';
 
 export const caseRi = (d: MotorDesign) => d.caseOd / 2 - d.wall, grainOd = (d: MotorDesign) => 2 * (caseRi(d) - d.insulation), nozzlesOf = (d: MotorDesign) => d.nozzles ?? 1;
 export const sizeOf = (d: MotorDesign) => d.caseOd / 200;
-/** A port of another size. Numbers of points and slots stay, and so does `open`, which is a share. */
-export const scaledPort = (p: Port, k: number): Port => Object.fromEntries(Object.entries(p).map(([a, v]) => [a, typeof v === 'number' && !['points', 'slots', 'open'].includes(a) ? v * k : v])) as unknown as Port;
+/** A port of another size. Numbers of points, slots, arms and sticks stay, and so do `open` and the first number of each corner of a drawn port, which are shares. */
+export const scaledPort = (p: Port, k: number): Port => Object.fromEntries(Object.entries(p).map(([a, v]) => [a, a === 'pts' ? (v as [number, number][]).map(([u, r]) => [u, r * k]) : typeof v === 'number' && !COUNTS.includes(a) ? v * k : v])) as unknown as Port;
+export const COUNTS = ['points', 'slots', 'open', 'arms', 'sticks'];
 /** The same motor, `k` times as large. The only list of what scales: bolts and pins keep their own size, and shares and numbers stay. */
 export function scaled(d: MotorDesign, k: number): MotorDesign {
   const more = (v: number | undefined, key: keyof MotorDesign) => (v === undefined ? {} : { [key]: v * k });

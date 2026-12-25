@@ -5,7 +5,7 @@
 // those is seen whole from the axis, and so is their union: the exact front of grain.ts takes them all at once. The area grows at a
 // fixed station by the perimeter × y/√(y² − dz²), which is the slope of the burning surface, so the burning area needs no differences.
 // All lengths with points or slots share their number, so one half sector is enough. Units: mm.
-import { burnBack, frontOf, halfSector, lastWeb, partsAt, webTo, type BurnBack, type BurnStep, type Part, type Port } from './grain.ts';
+import { burnBack, farOf, frontOf, halfSector, lastWeb, nearOf, partsAt, webTo, type BurnBack, type BurnStep, type Part, type Port } from './grain.ts';
 
 /** One length of the charge, from its front end. `port: null` has no port: the end burner, which is solid all through. */
 export interface Length { from: number; to: number; port: Port | null; od?: number; groove?: boolean } // groove: a ring cut into the bore, always one length of the march, because the gas runs straight over it. od: of this length, where the insulation has another thickness
@@ -35,7 +35,7 @@ export function stationAt(c: Charge, p: Piece, x: number, y: number, ring?: Leng
     for (const q of partsAt(halfOf(l.port!), e + cut(c, l, x))) { if (dz) q.w = y / Math.max(1e-9, e); if (q.arc && !q.x && !q.y && q.a1 === undefined) { if (!bore || q.r > (bore as typeof q).r) bore = q; } else parts.push(q); } // of the round fronts about the axis only the widest shows
   }
   if (bore && !parts.length) { const q = bore as Extract<Part, { arc: true }>, R = od / 2; return q.r >= R ? { ...NONE, area: Math.PI * R * R } : { perimeter: 2 * Math.PI * q.r, area: Math.PI * q.r * q.r, sweep: 2 * Math.PI * q.r * (q.w ?? 1) }; } // round, as most stations are
-  if (bore) parts.push(bore); return parts.length ? frontOf(parts, sectorOf(p), od / 2) : NONE;
+  if (bore) parts.push(bore); return parts.length ? frontOf(parts, sectorOf(p), od / 2, p.lengths.some((l) => l.port?.kind === 'drawn')) : NONE;
 }
 /** The distance from the axis to the burning surface at a station and at each angle, not cut at the case. 0 where the charge is still solid. */
 export function radiiAt(c: Charge, p: Piece, x: number, y: number, angles: number[], radii: (port: Port, y: number, angles: number[]) => number[]): number[] {
@@ -52,7 +52,7 @@ const webs = new WeakMap<Port, (x: number, y: number) => number>(), webOf = (p: 
 const G2 = [[-0.5773502692, 1], [0.5773502692, 1]], G5 = [[-0.9061798459, 0.2369268851], [-0.5384693101, 0.4786286705], [0, 0.5688888889], [0.5384693101, 0.4786286705], [0.9061798459, 0.2369268851]];
 
 /** The outermost and the innermost radius of a port as cast, mm. */
-const spanOf = (p: Port): [number, number] => (p.kind === 'circular' ? [p.d / 2, p.d / 2] : p.kind === 'star' ? [Math.max(p.tipD, p.valleyD) / 2, Math.min(p.tipD, p.valleyD) / 2] : p.kind === 'slots' ? [Math.max(p.coreD / 2, Math.hypot(p.slotD, p.slotW) / 2), p.coreD / 2] : [0, 0]);
+const spanOf = (p: Port): [number, number] => [farOf(p), nearOf(p)];
 /** How far from its end the front of a length bends: where it has just come, where it meets the case, and where it falls behind the front of another length. */
 function reaches(c: Charge, p: Piece, l: Length, y: number): number[] {
   const out = [y], ods = [...new Set([c.od, ...p.lengths.map((k) => k.od ?? c.od)])], at = (r: number, to: number) => { const e = to - r; if (e > 0 && e < y) out.push(Math.sqrt(y * y - e * e)); }, t = c.taper ?? 0;

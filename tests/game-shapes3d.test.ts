@@ -7,9 +7,9 @@ import { FULL, HALF, buildMotor, closureMetal, gasWall, sectionOf, type Arc } fr
 import { chargeMesh, webField, webGrid, type Block } from '../src/game/chargemesh.ts';
 import { gripsOf } from '../src/game/shape.ts';
 import type { Materials } from '../src/game/materials.ts';
-import { SANDBOX, getField } from '../src/lib/game/contract.ts';
+import { SANDBOX, getField, setField, setPort } from '../src/lib/game/contract.ts';
 import { radialPins } from '../src/lib/closures.ts';
-import { oneOf } from '../src/lib/game/nozzlepath.ts';
+import { oneOf, throatMax, wallAt } from '../src/lib/game/nozzlepath.ts';
 import { plateByHand } from '../src/lib/game/nozzleset.ts';
 import { PIN, EDGE } from '../src/lib/game/pins.ts';
 import { randomMotor } from '../src/lib/game/options.ts';
@@ -88,6 +88,13 @@ test('every part of an aft end is closed, cut open or not, and holds the metal t
 
 test('forty random motors are drawn without an open edge', () => {
   const r = random(41); for (let i = 0; i < 40; i++) { const d = randomMotor(r), arc = [sectionOf(d), HALF, FULL][i % 3], say = `random ${i} ${JSON.stringify(d)}`, near = 3e-6 * Math.max(1, sizeOf(d)); parts(d, arc, say); if (isPlain(d)) continue; const bb = burnBackFor(d, 100, 60), m = chargeMesh(d, arc); for (const k of [0, 0.35, 0.8]) { m.move(k * bb.web); for (const b of m.blocks) if (b.there) assert.equal(weigh(both(b), near).open, 0, `${say} at ${k}`); } }
+});
+
+test('a very wide throat has its insert, its sleeve and its closure round it', () => {
+  const base = setPort(SANDBOX, 'sticks'); let widest = 0; for (const wall of [1.2, 6]) for (const insulation of [2, 10]) for (const joint of ['bolts', 'thread', 'pins'] as const) for (const contour of [0, 0.8]) for (const throat of [68, 80, 112]) {
+    let d = { ...setField(setField(base, 'wall', wall, true), 'insulation', insulation, true), ...(contour ? { contour } : {}), ...(joint === 'bolts' ? {} : { joint }) } as MotorDesign; d = setField(d, 'throatD', throat, true); const say = JSON.stringify({ wall, insulation, joint, contour, throat: d.throatD }), o = oneOf(d); widest = Math.max(widest, d.throatD); assert.ok(d.throatD <= throatMax(d) + 1e-9 && d.exitD > d.throatD, say); parts(d, FULL, say);
+    for (const x of [o.throatX - 36, o.throatX, o.throatX + 24]) assert.ok(o.ins(x) - wallAt(o.path, x) > 0.4 && o.sleeve(x) < 91, `${say} at ${x - o.throatX}`);
+  } assert.equal(widest, 112);
 });
 
 test('a motor with everything on is built within 40 ms, and nothing is built while it burns', () => {

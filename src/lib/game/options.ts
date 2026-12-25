@@ -3,9 +3,10 @@
 // Rules of the data: a choice of the first games is stored as it was. Each later one is an optional field: absent means the motor without it, and
 // the option that means the same deletes the field. So every old design, link and order still reads, compares and fires the same.
 import { CHOICES as STOCK, FIELDS, LATER, choose, fieldsOf, getField, idOf, isWide, randomDesign, rangeOf, rearPort, setField, setPort, tidy, type ChoiceKey, type Order } from './contract.ts';
+import { isFree } from '../grain.ts';
 import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { caseRi, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
-import { exitMax } from './nozzlepath.ts';
+import { exitMax, throatMax, wideOf } from './nozzlepath.ts';
 import { pinRoom } from './pins.ts';
 import { CASE_METALS, familyOf, type Family, type Propellant } from './stock.ts';
 
@@ -35,7 +36,7 @@ export interface Choice {
 const without = (d: MotorDesign, ...keys: (keyof MotorDesign)[]): MotorDesign => { const e = { ...d }; for (const k of keys) delete e[k]; return e; };
 /** Puts sizes that were drawn for a 200 mm motor into the ranges and steps of this one. */
 const held = (d: MotorDesign, ...keys: string[]) => keys.reduce((e, k) => setField(e, k, getField(e, k), true), tidy(d));
-const sizesOfPort = (kind: string, pre = '') => FIELDS.filter((f) => f.port === kind).map((f) => pre + f.key), k200 = (d: MotorDesign) => d.caseOd / 200;
+const sizesOfPort = (kind: string, pre = '') => [...FIELDS, ...LATER].filter((f) => f.port === kind).map((f) => pre + f.key), k200 = (d: MotorDesign) => d.caseOd / 200;
 
 /** For stock: when to take it, and its price. An entry of stock.ts that is not here still works, without words; the tests ask for them (wordless). */
 const WORDS: Record<ChoiceKey | 'caseMat', Record<string, [why: string, price: string]>> = {
@@ -52,9 +53,9 @@ const fromStock = (key: ChoiceKey | 'caseMat', list: Record<string, { name: stri
 const stock = (key: ChoiceKey, part: Part, label: string, ask: string, page: string, fit?: Choice['fit']): Choice => ({ key, part, label, ask, page, look: 'stock', fit, now: (d) => d[key] ?? Object.keys(STOCK[key])[0], set: (d, v) => choose(d, key, v), options: fromStock(key, STOCK[key]) });
 
 // Why a choice cannot be had. Each line says what would make room for it
-const onePiece = (d: MotorDesign) => (segmentsOf(d).n > 1 ? `It needs a charge in one piece. This one has ${segmentsOf(d).n} segments.` : null), noPort = (d: MotorDesign) => (d.port.kind === 'end' ? 'An end burner has no port.' : null), oneNozzle = (d: MotorDesign) => (nozzlesOf(d) > 1 ? 'It needs one nozzle. This motor has more.' : null);
+const onePiece = (d: MotorDesign) => (segmentsOf(d).n > 1 ? `It needs a charge in one piece. This one has ${segmentsOf(d).n} segments.` : null), noPort = (d: MotorDesign) => (d.port.kind === 'end' ? 'An end burner has no port.' : isFree(d.port) ? `It needs a port in one charge. This is ${d.port.kind === 'rod' ? 'a rod in a tube' : 'a bundle of sticks'}.` : null), oneShape = (d: MotorDesign) => (d.rear || d.grooves ? 'It needs one shape all the way. Take the second port or the grooves out first.' : onePiece(d)), tooWide = (d: MotorDesign) => (wideOf(d) > 0 ? `Only one plain or contoured nozzle can have a throat of more than ${+(throatMax({ ...d, nozzles: 2 })).toFixed(1)} mm.` : null), oneNozzle = (d: MotorDesign) => (nozzlesOf(d) > 1 ? 'It needs one nozzle. This motor has more.' : tooWide(d));
 const secondPort = (kind: 'star' | 'slots' | 'circular', is: string) => (d: MotorDesign) => noPort(d) ?? (kind !== 'circular' && d.port.kind === kind ? `The whole charge ${is} already.` : onePiece(d));
-const ringRoom = (n: number) => (d: MotorDesign) => { const most = exitMax({ ...d, nozzles: n }); return most < d.throatD + 18.4 * k200(d) ? `${n} throats of this size leave no room for their cones. Make the throat smaller.` : null; };
+const ringRoom = (n: number) => (d: MotorDesign) => { const wide = tooWide(d); if (wide) return wide; const most = exitMax({ ...d, nozzles: n }); return most < d.throatD + 18.4 * k200(d) ? `${n} throats of this size leave no room for their cones. Make the throat smaller.` : null; };
 const nozzles = (n: number, why: string, price: string): Option => ({ v: String(n), name: n === 1 ? 'One nozzle' : `${['', '', 'Two', 'Three', 'Four', '', 'Six'][n]} nozzles`, short: n === 1 ? '' : `${n} nozzles`, why, price, ...(n > 1 ? { can: ringRoom(n) } : {}) });
 
 const GROUPS: Record<Family, string> = { steel: 'Steels', ss: 'Steels', ti: 'Titanium', al: 'Aluminium and magnesium', mg: 'Aluminium and magnesium', ni: 'Nickel', wound: 'Wound fibre' };
@@ -71,7 +72,10 @@ const TABLE: Choice[] = [
     options: [{ v: 'circular', name: 'Round bore', why: 'The plainest core. The thrust climbs through the burn.', price: 'It starts weak, and the web is thick.', sizes: sizesOfPort('circular') },
       { v: 'star', name: 'Star', why: 'A level push with a thick web. The usual first choice.', price: 'Slivers at the end, with a long tail of thrust.', sizes: sizesOfPort('star') },
       { v: 'slots', name: 'Slotted', why: 'More area at the start, for a hard kick that fades.', price: 'The case behind the slots is bare early.', sizes: sizesOfPort('slots') },
-      { v: 'end', name: 'End burner', why: 'No port at all: a full case that burns for a very long time.', price: 'Low thrust. The bare wall needs thick insulation.', can: (d) => onePiece(d) }],
+      { v: 'end', name: 'End burner', why: 'No port at all: a full case that burns for a very long time.', price: 'Low thrust. The bare wall needs thick insulation.', can: (d) => onePiece(d) },
+      { v: 'rod', name: 'Rod in a tube', why: 'A level push from two plain shapes: one grows, the other shrinks.', price: 'A grid has to hold the rod, and it weighs something.', sizes: sizesOfPort('rod'), can: oneShape },
+      { v: 'sticks', name: 'Bundle of sticks', why: 'Two or three times the surface: a very hard, very short push.', price: 'Less propellant, and all of the wall is in the hot gas.', sizes: sizesOfPort('sticks'), can: oneShape },
+      { v: 'drawn', name: 'Drawn by hand', why: 'Your own shape: it starts as the one you have now.', price: 'A core of its own is dearer, and takes longer to make.', sizes: sizesOfPort('drawn') }],
   },
   {
     key: 'tips', part: 'charge', label: 'Points of the star', ask: 'Sharp points, or wide ones?', page: 'motor/propellant-grain', look: 'port', fit: 'pressure', shown: (d) => d.port.kind === 'star' || d.rear?.port.kind === 'star', now: (d) => (isWide(d.port) || isWide(d.rear?.port) ? 'wide' : 'sharp'),

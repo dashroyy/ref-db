@@ -31,6 +31,11 @@ export function bellOf(rt: number, re: number, len: number, share: number): Bell
 const INS = 53.8, SLEEVE = 7, FACE = 28; // of a 200 mm case with one nozzle: outside of the insert at its front, the phenolic round it, and where the inner face of a closure with several nozzles stands behind the charge
 /** The hole in such a closure for one nozzle, at least: the sleeve of the insert where it goes through. */
 const holeOf = (q: number) => (INS + SLEEVE) * q - 2.5, lipOf = (q: number) => Math.max(3, 5.5 * q); // and the thickness of a cone at its lip
+const WIDE = 34; // half of the widest throat that today's closure has room for, of a 200 mm case
+/** How much further out the insert, its sleeve and the closure round it stand for a throat that is wider than that, of a 200 mm case. Only a bundle of sticks makes so much gas, and only one plain nozzle or a contoured one can be so wide. */
+export const wideOf = (d: MotorDesign) => (nozzlesOf(d) > 1 ? 0 : Math.max(0, d.throatD / 2 / sizeOf(d) - WIDE));
+/** The widest throat for which the closure still has room, mm. */
+export const throatMax = (real: MotorDesign) => { const d = at200(real); return 2 * (nozzlesOf(d) > 1 || d.submerged || d.tubeL ? WIDE : Math.max(WIDE, Math.min(56, caseRi(d) - 35, grainOd(d) / 2 - 26))) * sizeOf(real); };
 /** Where the insulation behind the charge ends, as in today's nozzle: with room for the seal groove. `d` is a 200 mm motor. */
 const startOf = (d: MotorDesign) => { const ends = Math.min(d.endInsulation ?? 2 * d.insulation, d.insulation + 0.1 * grainOd(d), 100 * (d.dome ?? 0.5) - ((d.domeWall ?? 1) - 1) * d.wall - 4); return Math.min(grainOd(d) / 2 - Math.max(4, ends - d.insulation), caseRi(d) - 9); };
 
@@ -46,7 +51,7 @@ export function oneOf(real: MotorDesign): One {
   // the length of a contoured cone is a share of that of the ideal cone of 15 degrees with the same arc behind the throat, as in the published fits; a very short one still has to get past the insert
   const cone15 = (re - rt + 0.382 * rt * (1 / Math.cos(15 * RAD) - 1)) / T15, X = T + (d.contour ? Math.max(d.contour * cone15, 26 * q) : 24 * q + (re - r1) / Math.tan(d.coneDeg * RAD));
   // a contoured cone opens faster at first, and a wide throat leaves little insert behind it: the insert, its sleeve and the start of the cone are that much wider there. Today's nozzle stays as it is
-  const bell = d.contour ? bellOf(rt, re, X - T, d.contour) : null, extra = special(d) ? Math.max(0, (bell ? bell.wall(24 * q) : r1) - 36 * q) : 0, hole = holeOf(q) + extra / 6, pitch = n > 1 ? (Math.max(re + t1, hole) + GAP / 2) / s : 0;
+  const bell = d.contour ? bellOf(rt, re, X - T, d.contour) : null, wide = wideOf(d), extra = special(d) ? Math.max(0, (bell ? bell.wall(24 * q) : r1) - 36 * q - wide) : 0, hole = holeOf(q) + extra / 6 + wide, pitch = n > 1 ? (Math.max(re + t1, hole) + GAP / 2) / s : 0;
   const start = n > 1 ? Math.min(caseRi(d) - 9, Math.max(startOf(d), pitch + r3 + 2)) : S ? Math.max(startOf(d), 70) : startOf(d); // the insulation never stands in front of an inlet, or against the nose
   const front: Pt[] = n > 1 || S > 0 ? [[Math.min(L + 1, lipX - 9 * q), start], [lipX - 1, start]] : [[L + 24, start], [L + 34, Math.min(start - 3, Ri - 12)], ...(long ? [[L + 50, Math.max(r2, bore + 6)], [L + 70, bore], ...(neck ? [[lipX - neck, bore]] : [])] : [[L + 50, r2]]) as Pt[]];
   const path: Pt[] = [...front, [lipX, r3], [T - 18 * q, rt + 4.4 * q], [T - 8 * q, rt + 0.7 * q], [T, rt]], lip = front.length;
@@ -56,7 +61,7 @@ export function oneOf(real: MotorDesign): One {
     pts.splice(j, pts[j][0] - cut < 1e-9 ? 1 : 0, [cut, wallAt(pts, cut)]); for (const [x, r] of pts) path.push([T + x, r]);
   }
   // the outside of the cone: straight as far as the closure holds it, and then it follows the gas, thinner and thinner
-  const after = path.findIndex(([x]) => x >= T + 24 * q - 1e-9), A = T + 24 * q, out0 = 46 * q + extra, E = Math.min(T + 64 * q, X), t0 = Math.max(3, out0 - path[after][1]), follow = (x: number) => wallAt(path, x) + t0 + ((x - A) * (t1 - t0)) / (X - A), ins = (x: number) => INS * q - ((x - T + 36 * q) * (15 - extra / q)) / 60;
+  const after = path.findIndex(([x]) => x >= T + 24 * q - 1e-9), A = T + 24 * q, out0 = 46 * q + extra + wide, E = Math.min(T + 64 * q, X), t0 = Math.max(3, out0 - path[after][1]), follow = (x: number) => wallAt(path, x) + t0 + ((x - A) * (t1 - t0)) / (X - A), ins = (x: number) => INS * q + wide - ((x - T + 36 * q) * (15 - extra / q)) / 60;
   return { path, q, throatX: T, exitX: X, lip, after, n, pitch, bore, liner: 8, hole, tube: long ? [L + 70, lipX - neck] : null, ins, sleeve: (x) => ins(x) + SLEEVE * q, out: bell ? (x) => (x < E ? out0 + ((x - A) * (follow(E) - out0)) / (E - A) : follow(x)) : (x) => out0 + ((x - A) * (re + t1 - out0)) / (X - A) };
 }
 /** The gas path with the radii of one nozzle as large as all, in the real size: what the chamber, the Mach numbers and the ratios of the heat read. The places along the axis are the real ones. */

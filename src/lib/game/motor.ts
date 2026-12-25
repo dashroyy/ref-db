@@ -4,7 +4,7 @@
 // The propellant is invented for the game, with the textbook-level values of the site's worked example.
 
 import { burnBack3, type Charge, type Length } from '../grain3d.ts';
-import { burnBack, frontRadii, type BurnBack, type GrainGeometry, type Port } from '../grain.ts';
+import { burnBack, farOf, frontRadii, type BurnBack, type GrainGeometry, type Port } from '../grain.ts';
 import { hoopLame, pLame } from '../pv.ts';
 import { thrustCoefficient, separatedThrust, separationStart, throatHeatScaling, divergence, machFromArea } from '../nozzle.ts';
 import { constantPort } from '../erosive.ts';
@@ -62,7 +62,7 @@ export function grainOf(d: MotorDesign): GrainGeometry { const s = segmentsOf(d)
 /** Does the port change along the charge? If not, the burn-back of one section is enough, as it always was. */
 export const isPlain = (d: MotorDesign) => !d.rear && !d.grooves?.n && !d.draft && !d.hotInsulation && d.port.kind !== 'end';
 /** The shortest way from a port to the case, mm. */
-const webIn = (p: Port, R: number) => R - (p.kind === 'circular' ? p.d : p.kind === 'star' ? Math.max(p.tipD, p.valleyD) : p.kind === 'slots' ? Math.max(p.coreD, Math.hypot(p.slotD, p.slotW)) : 0) / 2;
+const webIn = (p: Port, R: number) => R - farOf(p);
 /** The charge as cast, piece by piece and length by length, mm from its front end. The ports, the grooves, the gaps between segments and the two thicknesses of insulation come together only here. */
 export function chargeOf(d: MotorDesign): Charge {
   const s = segmentsOf(d), L = d.grainLength, main: Port | null = d.port.kind === 'end' ? null : d.port, rear = main && d.rear, back = rear ? L * (1 - rear.share) : L, G = main && d.grooves, R = grainOd(d) / 2, hot = main && d.hotInsulation ? 2 * (caseRi(d) - d.hotInsulation) : 0;
