@@ -1,7 +1,7 @@
 // The design helper in the window "Start from": what the motor has to do, and drafts that do it in different ways. Each draft is a row like those of the ready-made motors, with what
 // it misses and why it looks like it does. It opens in the sandbox, and from there it can be sent to the contract.
 import type { Order } from '../lib/game/contract.ts';
-import { askOf, askOfOrder, besideOf, burnWords, doesAll, FAMILY, headOf, LIMITS, nameOfDraft, obstacle, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Want } from '../lib/game/helper.ts';
+import { askOf, askOfOrder, besideOf, burnWords, doesAll, FAMILY, headOf, LIMITS, nameOfDraft, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Step, type Want } from '../lib/game/helper.ts';
 import { QTY, oneIn, pounds } from '../lib/game/making.ts';
 import type { Floor } from '../lib/game/floor.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
@@ -20,16 +20,16 @@ const FIELDS: [keyof typeof LIMITS, string, string, string][] = [
   ['cold', 'Coldest day', '°C', 'In the cold it burns slower.'], ['hot', 'Hottest day', '°C', 'In the heat the pressure is highest.'], ['factor', 'Burst factor', '×', 'What the case must hold ÷ the highest pressure it will see.'], ['qty', 'Motors', '', 'How many are made. Tools and drawings are shared by all of them, so a larger batch is cheaper for each.'],
 ];
 export function makeHelper(hooks: HelperHooks) {
-  let ask: Ask | null = null, answers: Answer[] = [], asked: Ask | null = null, state: 'new' | 'busy' | 'done' | 'stopped' = 'new', done = 0, of = 1, bad: { key: string; text: string } | null = null, worker: Worker | null = null, run = 0;
+  let ask: Ask | null = null, answers: Answer[] = [], asked: Ask | null = null, state: 'new' | 'busy' | 'done' | 'stopped' = 'new', done = 0, of = 1, bad: { key: string; text: string } | null = null, worker: Worker | null = null, run = 0, why: Step['why'] | null = null, wider = 0;
   const box = h('div', { className: 'help' }), typed = new Map<string, string>();
   const stop = (to: typeof state = 'stopped') => { run++; worker?.terminate(); worker = null; if (state === 'busy') state = to; };
-  const got = (m: { done: number; of: number; answers: Answer[] } | null) => { if (!m) { state = 'done'; worker = null; } else ({ done, of, answers } = m); paint(); };
+  const got = (m: Step | null) => { if (!m) { state = 'done'; worker = null; } else ({ done, of, answers, why = null, wider = 0 } = m); paint(); };
   /** On the page, in small steps, where there is no worker. */
   const here = (q: Ask, mine: number) => { const s = search(q), step = () => { if (mine !== run) return; const n = s.next(); got(n.done ? null : n.value); if (!n.done) setTimeout(step, 20); }; setTimeout(step, 20); };
   const find = () => {
     const q = { ...ask!, floor: hooks.batch().floor }; for (const [k, t] of typed) (q as Record<string, unknown>)[k] = !t.trim() && k === 'longest' ? null : t.trim() ? Number(t.replace(/[\s,](?=\d{3}(\D|$))/g, '').replace(',', '.').replace('−', '-')) : NaN;
     q.qty = q.qty === undefined || Number.isNaN(q.qty) ? q.qty : Math.round(q.qty); bad = wrong(q) ?? (q.longest !== null && q.longest < 1.5 * q.od ? { key: 'longest', text: 'A motor is at least one and a half times as long as it is wide.' } : null); if (bad) { paint(); box.querySelector<HTMLElement>(`#hp-${bad.key}`)?.focus(); return; }
-    typed.clear(); ask = q; stop(); asked = q; answers = []; done = 0; state = 'busy'; const mine = ++run; paint(); if (phone()) box.querySelector('.ask-s')?.scrollIntoView({ block: 'start' }); // on a phone the form fills the window
+    typed.clear(); ask = q; stop(); asked = q; answers = []; done = 0; why = null; wider = 0; state = 'busy'; const mine = ++run; paint(); if (phone()) box.querySelector('.ask-s')?.scrollIntoView({ block: 'start' }); // on a phone the form fills the window
     try { worker = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { if (mine === run) got(e.data); }; worker.onerror = () => { if (mine !== run) return; worker?.terminate(); worker = null; here(q, mine); }; worker.postMessage(q); } catch { worker = null; here(q, mine); }
   };
   /** The numbers of the motor on the bench, for as many as the sandbox makes. */
@@ -56,10 +56,11 @@ export function makeHelper(hooks: HelperHooks) {
   const say = () => {
     if (bad) return [h('p', { id: 'hp-bad', className: 'bad', role: 'alert', 'data-k': 'bad' }, bad.text)]; if (state === 'new') return [h('p', { className: 'hint', 'data-k': 'say' }, 'Say what the motor has to do. The helper sizes about thirty motors with the rules of the game, looks further where none of them does it, and shows up to five that differ. They are drafts with some room in them: there is work left for you. They open in the sandbox, and Send to the contract takes one from there.')];
     const plain = answers.filter((a) => !a.draft.misses.length), fit = plain.filter((a) => doesAll(a.draft)).length, n = answers.length;
+    if (state === 'busy' && wider) return [h('p', { className: 'hint busy', 'data-k': 'say' }, h('progress', { 'aria-label': 'Looking for a diameter' }), ` None of the ${done} motors does it. Looking for a diameter at which one does: ${whole(wider)} mm.`)];
     if (state === 'busy') return [h('p', { className: 'hint busy', 'data-k': 'say' }, h('progress', { max: of, value: done, 'aria-label': 'Motors tried' }), ` Motor ${Math.min(done + 1, of)} of ${of}. ${n ? 'You can take one now, or wait for better ones.' : ''}`)];
     const on = `${state === 'stopped' ? `Stopped after ${done} motors. ` : ''}`; if (fit) return [h('p', { className: 'hint', role: 'status', 'data-k': 'say' }, `${on}${fit === 1 ? 'One draft does' : `${fit} drafts do`} what you asked. Click one to put it on the bench. They are the best of the ${done} tried and not the best there is: another metal or another size may still beat them.`)]; if (state === 'stopped') return [h('p', { className: 'hint', role: 'status', 'data-k': 'say' }, `${on}None of them does what you asked yet.`)];
     if (plain.length) return [h('p', { className: 'lead', role: 'status', 'data-k': 'say' }, `${plain.length === 1 ? 'One draft does' : `${plain.length} drafts do`} all but what stands under them as left to you. None of the ${done} motors that were tried does that too.`)];
-    const ob = obstacle(asked!, answers[0]?.draft); return [h('p', { className: 'lead', role: 'status', 'data-k': 'say' }, `None of the ${done} motors that were tried does all of this${n ? '. The nearest are below' : ''}. ${ob.text}`), ...(ob.od ? [h('button', { type: 'button', id: 'hp-try', 'data-k': 'try', onclick: () => { typed.clear(); ask = { ...asked!, od: ob.od! }; find(); } }, `Try ${whole(ob.od)} mm`)] : [])];
+    const ob = why ?? { text: '', od: null }; return [h('p', { className: 'lead', role: 'status', 'data-k': 'say' }, `None of the ${done} motors that were tried does all of this${n ? '. The nearest are below' : ''}. ${ob.text}`), ...(ob.od ? [h('button', { type: 'button', id: 'hp-try', 'data-k': 'try', onclick: () => { typed.clear(); ask = { ...asked!, od: ob.od! }; find(); } }, `Try ${whole(ob.od)} mm`)] : [])];
   };
   const paint = () => { ask ??= ofBench(); morph(box, [form(), h('div', { className: 'ask-s', 'data-k': 'ask-s' }, ...say()), ...(answers.length ? [h('div', { className: 'mot-h drafts-h', 'aria-hidden': 'true', 'data-k': 'cols' }, ...COLS.map((c) => h('span', {}, c === 'Batch' ? batchOf(asked!) : c))), rows()] : [])]); };
   return { box, open() { if (state === 'new' && !typed.size) ask = hooks.sandbox() ? ofBench(ask?.want) : askOfOrder(hooks.order(), hooks.now()); paint(); }, close: () => stop() };

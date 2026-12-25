@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { burnBackOf, review } from '../src/lib/game/contract.ts';
-import { askOfOrder, burnOf, burnWords, doesAll, obstacle, orderOf, readAsk, search, type Ask, type Draft } from '../src/lib/game/helper.ts';
+import { askOfOrder, burnOf, burnWords, doesAll, obstacle, orderOf, readAsk, search, type Ask, type Draft, type Step } from '../src/lib/game/helper.ts';
 import { AFTS, ideas, paper, shapesFor, type Aim } from '../src/lib/game/helpdeep.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
@@ -37,6 +37,17 @@ test('on paper a motor is what it is in the firing: time and length to a tenth, 
 });
 test('nozzles that save length are tried only where the length is asked for', () => {
   const q: Aim = { od: 200, impulse: 80, time: [4, 5], longest: Infinity, cold: -20, hot: 50, factor: 1.5, ash: 9, area: Infinity, boost: 0, sustain: Infinity, thrust: Infinity, tail: 0 }, keys = (g: Aim) => new Set(ideas(g, 188).map((v) => v.aft.key)); assert.deepEqual([...keys(q)], ['plain']); assert.equal(keys({ ...q, longest: 1300 }).size, AFTS.length); assert.ok(!keys({ ...q, longest: 1300, tail: 100 }).has('four'), 'behind a blast tube there is one nozzle');
+});
+const long = (od: number, time: number, impulse: number): Ask => ({ od, time, impulse, longest: null, cold: -40, hot: 60, factor: 1.5, want: 'cheap' });
+test('for a very long burn the diameter that is right on paper has a motor that passes', () => {
+  for (const [od, time, impulse] of [[200, 60, 300], [100, 30, 60], [200, 40, 400], [160, 40, 300], [120, 20, 80], [300, 90, 2000], [150, 120, 500], [80, 60, 40]]) {
+    const q = long(od, time, impulse), ob = obstacle(q), at = { ...q, od: ob.od! }; assert.match(ob.text, /burns for .* About \d+ mm of diameter would do\.$/, `${od} mm, ${time} s`); const { draft, n } = firstOf(at); assert.ok(draft && passes(draft.d, at), `${od} mm, ${time} s, ${impulse} kN·s: nothing at ${ob.od} mm in ${n} motors`);
+  }
+  const never = obstacle(long(900, 200, 60000)); assert.equal(never.od, null); assert.match(never.text, /no diameter up to 1,000 mm does it/);
+});
+test('the search itself ends with a diameter only after a motor of that diameter did it, and else it says how many were tried', () => {
+  const last = (q: Ask) => { let s: Step | null = null; for (const v of search(q)) s = v; return s!; };
+  for (const q of [long(60, 20, 10), long(50, 15, 3)]) { const { why, answers } = last(q); assert.ok(answers.every((a) => a.draft.misses.length)); if (why!.od) { assert.match(why!.text, new RegExp(`${why!.od} mm`)); assert.ok(firstOf({ ...q, od: why!.od }).draft, `${q.od} mm: nothing at ${why!.od} mm`); } else assert.match(why!.text, /more motors between .* did not do it either\.$/); }
 });
 test('where nothing fits, the page says what the nearest motor misses, and not that there is none', () => {
   const q: Ask = { od: 200, impulse: 80, time: 5, longest: 1000, cold: -40, hot: 60, factor: 1.5, want: 'cheap' }, miss = { key: 'length', label: 'Length of the motor', is: '1034 mm', limit: '≤ 1000 mm', by: 1.03 }, near = { misses: [miss] } as Draft, roomy = { ...q, longest: null }; assert.match(obstacle(roomy, near).text, /misses only one line: length of the motor \(1034 mm, asked ≤ 1000 mm\)/); assert.match(obstacle(roomy, { misses: [miss, { ...miss, key: 'burnMax', label: 'Action time, at most', is: '3.1 s', limit: '≤ 3.0 s' }] } as Draft).text, /pulls against each other: length of the motor .* and burn time \(3.1 s, asked ≤ 3.0 s\)/);

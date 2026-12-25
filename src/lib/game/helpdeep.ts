@@ -71,9 +71,11 @@ export function paper(s: Shape, propellant: string, p20: number, q: Aim): Paper 
   const exit = Math.min(0.92 * q.od, dt * Math.sqrt(areaRatio(machFromPressure(Math.min(0.5, (0.46 * P_AMB) / (least * hotter(P, q.cold - 20))), P.gamma), P.gamma))), cone = (exit - dt) / 2 / Math.tan(Math.PI / 12), up = hotter(P, q.hot - 20);
   return { time: t[last], charge: L, length: L + 1.03 * q.od + cone + q.tail, cone, port: J, boost: (0.25 / x.t) / (0.5 / (e.t - b.t)), sustain: Math.max(...mid) / Math.min(...mid), thrust: ((I / all) * p20 * up) / 1e3, level: Math.max(...main(a)) / Math.min(...main(a)), hot: p20 * up };
 }
-/** An end burner: its length is its time. */
+/** An end burner: its length is its time. The side of its case lies bare behind the flame, so its liner grows with the time: about 5.4 mm and 0.11 mm for each second, in any diameter. A low pressure gives less thrust for the same gas. Both are read off motors that the game sized. */
 export function paperEnd(D: number, propellant: string, p20: number, q: Aim): Paper {
-  const P = PROPELLANTS[propellant], k = q.od / 200, L = (q.impulse * 1e3) / (P.rhoP * 1e-9 * round(D) * k * k * P.cStar * CF * 0.98), time = L / (P.a * p20 ** P.n), up = hotter(P, q.hot - 20); return { time, charge: L, length: L + 1.2 * q.od + q.tail, cone: 0, port: Infinity, boost: 1, sustain: 1, thrust: (q.impulse / time) * up * 1.03, level: 1, hot: p20 * up };
+  const P = PROPELLANTS[propellant], full = (d: number) => ((11 / p20) ** 0.16 * 0.94 * q.impulse * 1e3) / (P.rhoP * 1e-9 * round(d) * P.cStar * CF), up = hotter(P, q.hot - 20); let L = 0, time = 0, d = (D * q.od) / 200;
+  for (let i = 0; i < 4; i++) { L = full(d); time = (1.02 * L) / (P.a * p20 ** P.n); d = Math.max(0.5 * q.od, 0.988 * q.od - 2 * (5.4 + 0.11 * time)); }
+  return { time, charge: L, length: L + 1.2 * q.od + q.tail, cone: 0, port: Infinity, boost: 1, sustain: 1, thrust: (q.impulse / time) * up * 1.03, level: 1, hot: p20 * up };
 }
 /** The same motor with another nozzle: only its length changes. */
 const withAft = (m: Paper, od: number, aft: Aft): Paper => ({ ...m, length: m.length - m.cone * (1 - aft.cone) - aft.less * od });
@@ -83,7 +85,17 @@ export const NO_OFF: Off = { time: 1, port: 1, boost: 1, sustain: 1, thrust: 1, 
 /** How far a motor on paper is from the question: 0 if it should do all of it with some room, because the paper is only good to a few parts in a hundred. A length that is missed is worse than a time, because a change of the pressure mends the time. */
 export function farFrom(g: Guess, q: Aim, o: Off = NO_OFF): number {
   const m = g.is, over = (is: number, most: number, room: number) => (Number.isFinite(most) ? Math.max(0, Math.log(is / most) + room) : 0), time = m.time * o.time, [lo, hi] = q.time, slack = lo > 0 ? Math.min(0.06, Math.log(hi / lo) / 3) : 0.06, max = PROPELLANTS[g.propellant].range[1], slim = m.charge / q.od;
-  return over(time, hi, slack) + (lo > 0 ? over(lo, time, slack) : 0) + 2 * over(m.length + o.length, q.longest, 0.01) + 1.2 * over(2, m.port * o.port, 0.1) + (q.boost ? 1.5 * over(q.boost, m.boost * o.boost, 0.03) + over(m.sustain * o.sustain, q.sustain, 0.03) : 0) + over(m.thrust * o.thrust, q.thrust, 0.04) + 0.5 * over(m.level * o.level, q.area, 0.03) + 1.5 * over(m.hot, max, 0) + 1.5 * over(slim, g.shape.kind === 'sticks' ? 7 : 8.5, 0) + over(0.8, slim, 0);
+  return over(time, hi, slack) + (lo > 0 ? over(lo, time, slack) : 0) + 2 * over(m.length + o.length, q.longest, 0.01) + 1.2 * over(2, m.port * o.port, 0.1) + (q.boost ? 1.5 * over(q.boost, m.boost * o.boost, 0.03) + over(m.sustain * o.sustain, q.sustain, 0.03) : 0) + over(m.thrust * o.thrust, q.thrust, 0.04) + 0.5 * over(m.level * o.level, q.area, 0.03) + 1.5 * over(m.hot, max, 0) + 1.5 * over(slim, g.shape.kind === 'sticks' ? 7 : g.shape.kind === 'end' ? 2.35 /* its charge may be 2.5 diameters long */ : 8.5, 0) + over(0.8, slim, 0);
+}
+/** The narrowest case, mm, in which a burn as long as this can be made, or null. Only what burns long is looked at, a round bore in pieces and an end burner, and `sure` is how far on paper it has to be on the safe side. `room`: the charge in a case, on the diameter of one of 200 mm. */
+export function widerFor(q: Aim, room: (od: number) => number, sure = 0.04): number | null {
+  const keys = Object.keys(PROPELLANTS).filter((k) => PROPELLANTS[k].ash <= q.ash), least = q.time[0] * (1 + sure), end: Shape = { kind: 'end', port: { kind: 'end' }, web: 0, tables: [], segments: 1, ends: 0 }, aft = AFTS[0], ok = (shape: Shape, propellant: string, p: number, is: Paper, at: Aim) => farFrom({ shape, propellant, p, aft, is }, at) <= 0;
+  for (let od = 10 * Math.ceil((1.05 * q.od) / 10); od <= 1000; od += 10) {
+    const D = room(od), at: Aim = { ...q, od, time: [least, q.time[1] / (1 + sure)] }; for (const key of keys) for (const p of [4.5, 5.5, 7, 8.5, 10, 12.5]) {
+      const P = PROPELLANTS[key]; if (p < P.range[0] || p > P.range[1]) continue; if (ok(end, key, p, paperEnd(D, key, p, at), at)) return od;
+      for (const w of [0.34, 0.3, 0.26, 0.22]) { if ((w * D * od) / 200 / (P.a * p ** P.n) < 0.8 * least) break; const d = D * (1 - 2 * w), s: Shape = { kind: 'bore', port: { kind: 'circular', d }, web: w * D, tables: [{ of: boreTable(d, D), share: 1 }], segments: 2, ends: 2 }; if (ok(s, key, p, paper(s, key, p, at), at)) return od; }
+    }
+  } return null;
 }
 /** Everything that is looked at for a question. `D`: the charge in a case of 200 mm. */
 export function ideas(q: Aim, D: number): Guess[] {

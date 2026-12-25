@@ -6,7 +6,7 @@ import { CONTRACT, burnBackOf, degrees, review, type Check, type Extra, type Ord
 import { smokeOf, jetOf } from './exhaust.ts';
 import { QTY, planOf, termsOf } from './making.ts';
 import { LOOK_MOTOR as CASE, P_AMB, grainOd, metalOf, type MotorDesign } from './motor.ts';
-import { harder, type Aim, type Built, type Guess, type Kind } from './helpdeep.ts';
+import { harder, widerFor, type Aim, type Built, type Guess, type Kind } from './helpdeep.ts';
 import { choiceOf, optionOf } from './options.ts';
 import { sizeMotor, type Idea } from './orders.ts';
 import type { Floor } from './floor.ts';
@@ -161,20 +161,34 @@ export function answersOf(all: Draft[], q: Ask, most = 5): Answer[] {
 
 /** A draft that meets every line, those too that a plain draft leaves to the player. */
 export const doesAll = (a: Draft) => !a.misses.length && !a.left.length;
+/** One step of the search. `why`: at the end, where nothing did it: what stands in the way, and a diameter at which a motor does it, if one was found. `wider`: it is looking for that diameter now, mm. */
+export interface Step { done: number; of: number; answers: Answer[]; why?: { text: string; od: number | null }; wider?: number }
+/** How far it looks for a wider case: these times the diameter that looks right on paper, and so many motors at each. */
+const WIDER = { by: [1, 1.1, 1.25, 1.45, 1.8], most: 16 };
 /**
- * The whole search, one motor at each step: first the plain drafts for each wish, and if none of the first six meets every line, the search on paper. `tries`: how many plain drafts it
- * sizes for each wish, and one and a half times that for the one that matters most. The same question always gives the same motors.
+ * The whole search, one motor at each step. Where none of them does what is asked, it looks for a diameter at which one does, so that the page never names one that has not been tried. With the numbers of a contract the customer has set the diameter.
+ * `tries`: how many plain drafts it sizes for each wish, and one and a half times that for the one that matters most. The same question always gives the same motors.
  */
-export function* search(q: Ask, tries = 5): Generator<{ done: number; of: number; answers: Answer[] }> {
+export function* search(q: Ask, tries = 5): Generator<Step> {
+  let last: Step | null = null; for (const s of tried(q, tries)) yield (last = s); if (!last || last.answers.some((a) => !a.draft.misses.length)) return;
+  const ob = obstacle(q, last.answers[0]?.draft), { done, answers } = last; let n = done; if (!ob.od || q.rest) { yield { done, of: done, answers, why: { text: q.rest ? ob.reason : ob.text, od: null } }; return; }
+  const ladder = [...new Set(WIDER.by.map((k) => Math.min(1000, Math.max(40, 10 * Math.round((ob.od! > q.od ? k * ob.od! : ob.od! / k) / 10)))))].filter((od) => od !== q.od), of = done + ladder.length * WIDER.most;
+  for (const od of ladder) for (const s of tried({ ...q, od }, tries)) { yield { done, of, answers, wider: od }; n++; if (s.answers.some((a) => doesAll(a.draft))) { yield { done, of: done, answers, why: { text: `${ob.reason} ${ob.end(od) || `At ${amount(od, 0)} mm of diameter one does it.`}`, od } }; return; } if (s.done >= WIDER.most) break; }
+  yield { done, of: done, answers, why: { text: `${ob.reason} ${amount(n - done, 0)} more motors between ${amount(Math.min(...ladder), 0)} and ${amount(Math.max(...ladder), 0)} mm of diameter did not do it either.`, od: null } };
+}
+/** First the plain drafts for each wish, and if none of the first six meets every line, the search on paper (helpdeep.ts). */
+function* tried(q: Ask, tries: number): Generator<Step> {
   const two = !!limitOf(q, 'boost'), roles: Want[] = [q.want, ...(Object.keys(WANTS) as Want[]).filter((w) => w !== q.want)], lists = roles.map((r, i) => trialsFor(r, q).slice(0, two ? 1 : Math.round(tries * (i ? 1 : 1.5)))), of = lists.reduce((s, l) => s + l.length, 0), all: Draft[] = [], seen = new Set<string>(); let done = 0;
-  for (let i = 0; i < Math.max(...lists.map((l) => l.length)); i++) for (const l of lists) { const t = l[i]; if (!t || (done >= HARD.after && !all.some(doesAll))) continue; done++; const id = JSON.stringify([t.propellant, t.p, t.family, t.stuff]); if (seen.has(id)) continue; seen.add(id); const a = build(t, q); if (a) all.push(a); yield { done, of, answers: answersOf(all, q) }; }
-  if (all.some(doesAll)) return;
+  const row = Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat(), near: (Built<MotorDesign> & { family: Family })[] = [], show = (most: number) => ({ done, of: most, answers: answersOf([...all, ...near.map((b) => draftOf(b.it, q, b.family))], q) });
+  const plain = function* (from: number, to: number, most: number) { for (const t of row.slice(from, to)) { done++; const id = JSON.stringify([t.propellant, t.p, t.family, t.stuff]); if (seen.has(id)) continue; seen.add(id); const a = build(t, q); if (a) all.push(a); yield show(most); } };
+  yield* plain(0, HARD.after, of); if (all.some(doesAll)) { yield* plain(HARD.after, row.length, of); return; }
   // on paper: what is found in plain steel is then dressed for each wish
-  const end = done + HARD.most + 2 * roles.length, on = paperOf(q), found: Guess[] = [], near: (Built<MotorDesign> & { family: Family })[] = [], show = () => ({ done, of: end, answers: answersOf([...all, ...near.map((b) => draftOf(b.it, q, b.family))], q) }); let last: Guess | null = null;
+  const end = done + HARD.most + 2 * roles.length, on = paperOf(q), found: Guess[] = []; let last: Guess | null = null;
   for (const b of harder(on.aim, on.D, (g) => { last = g; return on.make(g); }, HARD.most, HARD.enough, on.taste)) {
-    done++; const c = b as (Built<MotorDesign> & { family: Family }) | null; if (c && !c.far) { found.push(last!); all.push(draftOf(c.it, q, c.family)); near.length = 0; } else if (c && !found.length) { near.push(c); near.sort((x, y) => x.far - y.far); near.length = Math.min(near.length, 3); } yield show();
+    done++; const c = b as (Built<MotorDesign> & { family: Family }) | null; if (c && !c.far) { found.push(last!); all.push(draftOf(c.it, q, c.family)); near.length = 0; } else if (c && !found.length) { near.push(c); near.sort((x, y) => x.far - y.far); near.length = Math.min(near.length, 3); } yield show(end);
   }
-  for (const w of roles) for (const g of found.slice(0, 2)) { done++; const c = on.make(g, TRY[w].stuff[0]); if (c && !c.far) all.push(draftOf(c.it, q, c.family)); yield show(); }
+  for (const w of roles) for (const g of found.slice(0, 2)) { done++; const c = on.make(g, TRY[w].stuff[0]); if (c && !c.far) all.push(draftOf(c.it, q, c.family)); yield show(end); }
+  if (!all.some((v) => !v.misses.length) && all.length + near.length < 5) yield* plain(HARD.after, row.length, done + row.length - HARD.after); // hardly any motor came out at all, so the rest of the plain ones shows at least what is near
 }
 
 // ---- words ----
@@ -197,18 +211,20 @@ export function sizesFor(d: MotorDesign, family: Family) {
 /** Why such a motor looks like this: the shape, the propellant and the case, each in the words that the lists of the game have for it, with the page that explains it. */
 export const whyOf = (d: MotorDesign) => (['port', 'propellant', 'caseMat'] as const).map((k) => { const c = choiceOf(k), o = optionOf(c, d); return { name: o.name, why: o.why, page: c.page }; });
 const listed = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
-/** What stands in the way when nothing fits, and a diameter that should do, mm, if another one would help. `nearest`: of the motors that were tried. Its misses are what is known for certain. */
-export function obstacle(q: Ask, nearest?: Draft): { text: string; od: number | null } {
+/** What stands in the way when nothing fits, and a diameter that should do on paper, mm, if another one would help; search() tries it. `text` is the `reason` with its `end` for that diameter. `nearest`: of the motors that were tried. Its misses are what is known for certain. */
+export function obstacle(q: Ask, nearest?: Draft): { text: string; od: number | null; reason: string; end(od: number): string } {
   const D = (roomOf(q.od) / 200) * q.od, area = (Math.PI * D * D) / 4, keys = Object.keys(PROPELLANTS), slow = Math.min(...keys.map((k) => rate(k, PROPELLANTS[k].range[0] + 2))), fast = Math.max(...keys.map((k) => rate(k, 11))), longest = (WEB.bore[1] * D) / slow, briefest = (WEB.sticks[0] * D) / fast, thrust = q.impulse / q.time;
   const ends = Math.max(...keys.flatMap((k) => [5, 10].map((p) => (area * PROPELLANTS[k].rhoP * 1e-9 * rate(k, p) * PROPELLANTS[k].cStar * CF) / 1e3))), n = (v: number) => amount(v, v < 10 ? 1 : 0), full = (q.impulse * 1e12) / (1800 * 1560 * CF * 0.75 * area), lean = full / q.od; // full: the length of a well-filled charge, mm
-  const at = (v: number) => { const od = Math.min(1000, Math.max(40, Math.ceil(v / 10) * 10)); return od === q.od ? null : od; }, say = (text: string, v: number, end: (od: number) => string) => { const od = at(v); return { text: od ? `${text} ${end(od)}` : text, od }; };
-  if (q.time > longest && thrust > ends) return say(`In a case of ${n(q.od)} mm a charge with a port burns for ${n(longest)} s at most, and one that burns from its end pushes with ${n(ends)} kN at most. You ask for ${n(thrust)} kN for ${n(q.time)} s.`, q.od * Math.max(1.1, Math.min((1.2 * q.time) / longest, Math.sqrt((1.25 * thrust) / ends))), (od) => `About ${n(od)} mm of diameter would do.`);
+  const at = (v: number) => { const od = Math.min(1000, Math.max(40, Math.ceil(v / 10) * 10)); return od === q.od ? null : od; }, told = (reason: string, od: number | null, end: (od: number) => string = () => '', none = '') => ({ reason, end, od, text: `${reason} ${od ? end(od) : none}`.trim() }), say = (reason: string, v: number, end: (od: number) => string) => told(reason, at(v), end), wide = (od: number) => `About ${n(od)} mm of diameter would do.`;
+  if (q.time > longest && thrust > ends) { // the diameter is the first one that has a motor on paper: a rule of thumb named some at which none passes
+    return told(`In a case of ${n(q.od)} mm a charge with a port burns for ${n(longest)} s at most, and one that burns from its end pushes with ${n(ends)} kN at most. You ask for ${n(thrust)} kN for ${n(q.time)} s.`, widerFor(aimOf(q), roomOf), wide, 'On paper no diameter up to 1,000 mm does it either: ask for a shorter burn, or for less impulse.');
+  }
   if (q.time < briefest) return say(`The thinnest sticks that fit a case of ${n(q.od)} mm burn for about ${n(briefest)} s.`, (0.8 * q.od * q.time) / briefest, (od) => `A case of about ${n(od)} mm would do.`);
-  if (lean > 9.5) return say(`So much impulse needs a charge ${n(lean)} times as long as it is wide, and 10 is the most here.`, q.od * (lean / 7) ** (1 / 3), (od) => `About ${n(od)} mm of diameter would do.`);
+  if (lean > 9.5) return say(`So much impulse needs a charge ${n(lean)} times as long as it is wide, and 10 is the most here.`, q.od * (lean / 7) ** (1 / 3), wide);
   if (lean < 0.8) return say(`So little impulse fills only a slice of a case of ${n(q.od)} mm.`, q.od * (lean / 2.5) ** (1 / 3), (od) => `About ${n(od)} mm of diameter would fit it.`);
-  if (q.longest && full + 1.8 * q.od > q.longest) return { text: `The propellant alone takes about ${n(full)} mm, and dome, closure and nozzle about ${n(1.8 * q.od)} mm more. That is longer than the ${n(q.longest)} mm you have. A wider case may be shorter.`, od: at(1.15 * q.od) };
-  if (nearest?.misses.length) { const m = nearest.misses, a = m.map((x) => `${x.label.toLowerCase().replace(/^action time, .*/, 'burn time')} (${x.is}, asked ${x.limit})`); return { text: `${m.length > 1 ? 'What the nearest one misses pulls against each other' : 'The nearest one misses only one line'}: ${listed(a)}. More time, more length or a wider case would each make it easier.`, od: at(1.15 * q.od) }; }
-  return { text: 'These numbers pull against each other: the port gets too tight for the gas, or the wall too thick. Give the burn a little more time, or the case a little more width.', od: at(1.15 * q.od) };
+  if (q.longest && full + 1.8 * q.od > q.longest) return told(`The propellant alone takes about ${n(full)} mm, and dome, closure and nozzle about ${n(1.8 * q.od)} mm more. That is longer than the ${n(q.longest)} mm you have.`, at(1.15 * q.od), (od) => `A wider case may be shorter: ${n(od)} mm, for one.`);
+  if (nearest?.misses.length) { const m = nearest.misses, a = m.map((x) => `${x.label.toLowerCase().replace(/^action time, .*/, 'burn time')} (${x.is}, asked ${x.limit})`); return told(`${m.length > 1 ? 'What the nearest one misses pulls against each other' : 'The nearest one misses only one line'}: ${listed(a)}. More time, more length or a wider case would each make it easier.`, at(1.15 * q.od)); }
+  return told('These numbers pull against each other: the port gets too tight for the gas, or the wall too thick. Give the burn a little more time, or the case a little more width.', at(1.15 * q.od));
 }
 /** The question that the motor on the bench is an answer to. */
 export function askOf(d: MotorDesign, want: Want = 'cheap'): Ask { const f = factsOf(d), r = review(d, f.bb, CONTRACT), u = 10 ** (Math.floor(Math.log10(f.impulse)) - 2), I = Math.min(f.impulse, r.cold.impulse / 1e3, r.hot.impulse / 1e3); return { od: d.caseOd, impulse: +(Math.floor(I / u) * u).toPrecision(3), time: +f.time.toPrecision(3), longest: null, cold: CONTRACT.tCold, hot: CONTRACT.tHot, factor: CONTRACT.burstFactor, want }; }
