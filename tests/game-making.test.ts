@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { CONTRACT, SANDBOX, burnBackOf, choose, maxExpected, randomDesign, review, setBolts, setField, setMetal, setPort, type ChoiceKey, type Order, readDesign } from '../src/lib/game/contract.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
 import { looksFor, makeOf, routesFor, setMake, wallFor, type Make } from '../src/lib/game/make.ts';
+import { chanceOf } from '../src/lib/game/make.ts';
 import { QTY, atLeastOne, causesOf, changeOf, choicesOf, fitSteps, knownFit, knownPlan, knownSound, madeBy, more, oneIn, percent, planOf, pounds, readQty, sayFit, sayLeak, sayStep, sayWall, shareLost, soundOf, termsOf, throughCrack, work, type Fit, type Terms } from '../src/lib/game/making.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
@@ -97,6 +98,18 @@ test('the words fit the numbers for every kind of motor', () => {
   }
   const deep = look(made(wall(SANDBOX, 1.2), { look: 'none', proof: 1.25 })); assert.match(sayWall(deep.d, deep.p, deep.b), new RegExp(`^A flaw of ${deep.p.critical!.toFixed(2)} mm bursts.*more than ${deep.p.leaves!.toFixed(2)} mm would already fail`));
   const weak = look(wall(metal('al2219'), 1.2)); assert.ok(weak.p.warnings.some((w) => /too weak/.test(w))); assert.match(sayWall(weak.d, weak.p, weak.b), /too weak/); assert.equal(oneIn(shareLost(weak.p)), 'all of them');
+});
+
+test('what is said about flaws holds for thick walls, thin walls and every inspection', () => {
+  const row = (d: MotorDesign, key: string) => { const { bb, p, t } = look(d), f = fire(d, { tempC: 20, holds: true }, bb); return resultsOf({ d, f, bb, tempC: 20, dry: 18, made: { p, t } }).find((r) => r.key === key)!; };
+  // a thick wall: no flaw of the usual shape bursts it, but a long one does, and the plan loses one motor in about fifty to it. The page must not call it safe, nor warn of a flaw as deep as the wall
+  const thick = made(wall(SANDBOX, 3.5), { look: 'none' }), { p, b } = look(thick); assert.ok(p.critical === thick.wall && p.long! < 0.7 * thick.wall && p.risk.by.flaw > 0.01, `${p.critical} ${p.long} ${p.risk.by.flaw}`);
+  assert.match(sayWall(thick, p, b), /^No flaw of the usual shape .* A long one does, from a depth of 2\.0\d mm\.$/); assert.ok(p.warnings.some((w) => /^Nobody looks for flaws\. A long one, 2\.0\d mm deep, would burst the case\.$/.test(w)), p.warnings.join()); assert.match(row(thick, 'deadly').value, /^Only a long one, 2\.0\d mm deep$/);
+  for (const w of [2.4, 3, 4, 6]) for (const m of [{ look: 'none' }, { look: 'pt' }, { look: 'none', proof: 1.1 }] as Partial<Make>[]) { const q = look(made(wall(SANDBOX, w), m)); if (/^No flaw that stays/.test(sayWall(q.d, q.p, q.b))) assert.equal(q.p.risk.by.flaw, 0, `${w} ${JSON.stringify(m)}`); for (const v of q.p.warnings) { const at = /([\d.]+) mm(?: deep,)? would burst the case/.exec(v); if (at) assert.ok(+at[1] < q.d.wall, `${w} ${v}`); } }
+  // a wall thinner than the 0.76 mm that ultrasonic finds 9 times out of 10: there is no depth that it finds so often
+  const thin = made(wall(SANDBOX, 0.7), { look: 'ut' }), u = look(thin); assert.ok(chanceOf('ut', { a: thin.wall, open: false }, thin.wall) < 0.87); assert.equal(row(thin, 'found').value, 'None reliably'); assert.ok(u.p.warnings.some((w) => /^In a wall this thin the inspection can miss a flaw of any depth\. One of 0\.\d\d mm/.test(w)), u.p.warnings.join());
+  // wherever a depth is said to be found 9 times out of 10, it is
+  let said = 0; for (const w of [0.6, 0.8, 1.2, 2, 3]) for (const l of ['rt', 'ut', 'both'] as const) { const d = made(wall(SANDBOX, w), { look: l }), q = look(d); for (const v of [row(d, 'found').value, ...q.p.warnings.map((x) => /9 in 10 flaws of ([\d.]+ mm)/.exec(x)?.[1] ?? '')]) { const at = /^([\d.]+) mm$/.exec(v); if (at) { said++; near(chanceOf(l, { a: +at[1], open: false }, d.wall), 0.9, 0.01, `${w} ${l} ${v}`); } } } assert.ok(said > 16, String(said));
 });
 
 test('numbers in words', () => {

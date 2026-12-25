@@ -197,15 +197,17 @@ export function missedBy(d: MotorDesign, l: Look = makeOf(d).look) { if (isWound
 /** The same for two inspections of one wall. What one misses the other may still find, so together they reach 9 in 10 at a smaller depth than the better of the two alone. */
 const together = (l: Look, wall: number) => { let lo = 0, hi = Math.min(...eyes(l).map((q) => a90(q, wall))); for (let i = 0; i < 40; i++) { const a = (lo + hi) / 2; if (chanceOf(l, { a, open: false }, wall) < 0.9) lo = a; else hi = a; } return hi; };
 export const usualShape = (m: Make) => (ROUTES[m.route].flat[0] + ROUTES[m.route].flat[1]) / 2;
-/** The depth, mm, at which a flaw of the usual shape fails this case at a pressure and temperature. The whole wall if none of up to 0.9 of the wall does. */
-function deepest(d: MotorDesign, m: Make, p: number, T: number) {
-  const ri = caseRi(d), s = d.uts * realShare(matOf(d), m.route), sf = hoopLame(p, ri, ri + d.wall), k = kicAt(d, m, T), ac = usualShape(m), fails = (a: number) => flawStress(a, ac, d.wall, ri, s, k) <= sf;
+/** The longest flaw that a route leaves, depth ÷ half-length. It bursts a wall sooner than one of the usual shape, and also a wall that no flaw of the usual shape bursts. */
+export const longShape = (m: Make) => ROUTES[m.route].flat[0];
+/** The depth, mm, at which a flaw of the shape `ac` fails this case at a pressure and temperature. The whole wall if none of up to 0.9 of the wall does. */
+function deepest(d: MotorDesign, m: Make, p: number, T: number, ac = usualShape(m)) {
+  const ri = caseRi(d), s = d.uts * realShare(matOf(d), m.route), sf = hoopLame(p, ri, ri + d.wall), k = kicAt(d, m, T), fails = (a: number) => flawStress(a, ac, d.wall, ri, s, k) <= sf;
   if (!fails(0.9 * d.wall)) return d.wall; let lo = 0, hi = 0.9 * d.wall; for (let i = 0; i < 30; i++) { const a = (lo + hi) / 2; if (fails(a)) hi = a; else lo = a; } return hi;
 }
 /** The smallest flaw that would burst this case in a firing, cold or hot, mm. Null for a wound case, which has no single crack. */
-export const criticalFlaw = (d: MotorDesign, b: Basis) => (isWound(d) ? null : Math.min(...b.temps.map((T, i) => deepest(d, makeOf(d), b.peak[i], T))));
+export const criticalFlaw = (d: MotorDesign, b: Basis, ac?: number) => (isWound(d) ? null : Math.min(...b.temps.map((T, i) => deepest(d, makeOf(d), b.peak[i], T, ac))));
 /** The largest flaw that can pass the proof test, mm. Null without a test, and for a wound case. */
-export const proofLeaves = (d: MotorDesign, b: Basis) => { const m = makeOf(d); return m.proof && !isWound(d) ? deepest(d, m, m.proof * b.hotPeak, T_REF) : null; };
+export const proofLeaves = (d: MotorDesign, b: Basis, ac?: number) => { const m = makeOf(d); return m.proof && !isWound(d) ? deepest(d, m, m.proof * b.hotPeak, T_REF, ac) : null; };
 /** The proof factor at which a nominal case would be stretched for good (SITE: Fty of the library against the Lamé stress at the bore), and at which it, or its domes, would burst. */
 export function proofLimits(d: MotorDesign, b: Basis) {
   const m = makeOf(d), q = TOUGH[matOf(d)], ri = caseRi(d), s = { wall: 1, strength: realShare(matOf(d), m.route) / d.jointEff }, w = wallStrengths(d, s); return { yields: q ? pLame(q.fty * realShare(matOf(d), m.route), ri, ri + d.wall) / b.hotPeak : Infinity, bursts: Math.min(w.case, w.dome) / b.hotPeak };
