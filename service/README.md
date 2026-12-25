@@ -59,6 +59,13 @@ because only they have agreed to it; everyone else is a number. The page of such
 for the company behind it and keeps only its public tag, for as long as the line is open. `GET /online` puts name, logo, place and points to
 the tags, so a company that has left the table, or was taken off, is not shown even while its page is still open.
 
+## A week that is over
+
+From Monday 00:00 UTC everyone can look at the motors of the week before, watch them fire under the name of their maker, and open them on
+their own bench. `GET /week?of=2026-12-21` gives the table of that week as it ended, and `GET /motors?week=2026-12-21&tag=…` the motors of one
+company in it. While a week still runs, both answer 404, so nobody can copy a motor whose points still count. A company that has left or was
+taken off is gone from the old weeks too.
+
 ## What it keeps
 
 - The name and the logo of the company, its points for each day, the motor behind them, and a short code that tells one motor from

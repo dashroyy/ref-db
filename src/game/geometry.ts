@@ -6,7 +6,7 @@ import { massOf } from '../lib/game/mass.ts';
 import { at200, boltsOf, caseWall, hotParts, nozzlePath, oringOf, pinsAt, sizeOf, solidsOf, type PartKey, type Piece, type Pt, type Stuff } from '../lib/game/outline.ts';
 import { oneOf, wallAt } from '../lib/game/nozzlepath.ts';
 import { roomOn } from '../lib/game/livery.ts';
-import { lettering } from './livery.ts';
+import { lettering, makerOf } from './livery.ts';
 import { burnable, type Materials } from './materials.ts';
 import { chargeMesh, webGrid } from './chargemesh.ts';
 import { joints, type Face } from './joints.ts';
@@ -146,7 +146,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
   for (const s of solidsOf(real)) for (const { g, own, y, z, faces } of standing(s, arc, seg, small, U)) { const m = new THREE.Mesh(g, made[s.stuff]); m.position.set(0, y, z); if (faces) m.userData.faces = faces; if (s.stuff === 'insert' || s.stuff === 'cone') wearing.push({ stuff: s.stuff, own, m }); put(s.part, m); }
 
   // the company and the motor's own name, on both sides and clear of the clamps of the stand. They can be changed without building the motor again
-  const room = roomOn(real, stand), under = arc.from + 0.32, signs = lettering({ ...room, M, U, arc, put: (m) => put('case', m), drop: (m) => { parts.case.remove(m); }, // in a cutaway the near side is what is left of the wall below the cut. With six nozzles that is the underside, where nobody could read it
+  const room = roomOn(real, stand), under = arc.from + 0.32, signs = lettering({ ...room, M, U, arc, by: makerOf(real), put: (m) => put('case', m), drop: (m) => { parts.case.remove(m); }, // in a cutaway the near side is what is left of the wall below the cut. With six nozzles that is the underside, where nobody could read it
     fields: [...(arc === FULL ? [{ ...room, at: 1.2 }] : under < 2.35 ? [{ ...room, tall: 46, at: under }] : []), { ...room, at: TAU - 1.2, back: true }] });
   signs.letter(real.name, real.paint);
 

@@ -1,4 +1,4 @@
-// The service behind the weekly table (Cloudflare Workers). GET /week: the table. GET /online: the companies that have the game open. POST /result, /company, /leave: from the game. POST /hide: for the owner. A WebSocket to /here: how many people have the game open.
+// The service behind the weekly table (Cloudflare Workers). GET /week: the table. GET /week?of=MONDAY: that of a week that is over, and GET /motors?week=MONDAY&tag=TAG: the motors of a company in it. GET /online: the companies that have the game open. POST /result, /company, /leave: from the game. POST /hide: for the owner. A WebSocket to /here: how many people have the game open.
 // All of the table runs in one Durable Object, because an ordinary request of the free plan has 10 ms of computing time and one batch of motors takes some hundred.
 import { DurableObject } from 'cloudflare:workers';
 import { NEVER } from '../../src/lib/game/league.ts';
@@ -26,7 +26,7 @@ export class League extends DurableObject<Env> {
   /** `from`: the line of the caller. */
   async ask(what: string, text: string, from: string): Promise<{ status: number; text: string }> {
     const now = Date.now(), done = (body: unknown, status = 200) => ({ status, text: JSON.stringify(body) }); try {
-      if (what === 'week' || what === 'online') { clearTimeout(this.watched); this.watched = setTimeout(() => {}, 6e4); /* whoever looks asks again soon: until then the object stays awake and does not read all the books anew */ return done(what === 'week' ? this.books.table(now) : this.books.here(JSON.parse(text) as string[], now)); }
+      if (what === 'week' || what === 'online') { clearTimeout(this.watched); this.watched = setTimeout(() => {}, 6e4); /* whoever looks asks again soon: until then the object stays awake and does not read all the books anew */ if (what === 'online') return done(this.books.here(JSON.parse(text) as string[], now)); const { of, tag } = JSON.parse(text || '{}') as { of?: string; tag?: string }; return done(tag !== undefined ? this.books.visit(of, tag, now) : of !== undefined ? this.books.past(of, now) : this.books.table(now)); }
       let q: Record<string, unknown> | null = null; try { const v = JSON.parse(text); if (v && typeof v === 'object' && !Array.isArray(v)) q = v; } catch { /* it is told below */ }
       const owner = what === 'hide' && !!this.env.ADMIN && q?.admin === this.env.ADMIN; if (!owner) this.brake(from, now); /* so whoever guesses the password is braked */ if (!q) throw new No(NEVER, 'The service could not read this.');
       if (what === 'result') return done(await this.books.result(q, now));
@@ -72,6 +72,9 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url), what = url.pathname.slice(1), origin = request.headers.get('Origin') ?? '', known = env.ORIGINS.split(' ').includes(origin), head: Record<string, string> = { 'Content-Type': 'application/json; charset=utf-8', Vary: 'Origin', ...(known ? { 'Access-Control-Allow-Origin': origin } : {}) };
     const say = (status: number, body: unknown, more = {}) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { ...head, 'Cache-Control': 'no-store', ...more } }), books = () => env.LEAGUE.get(env.LEAGUE.idFromName('one')), room = () => env.ROOM.get(env.ROOM.idFromName('one'));
+    const query = url.searchParams, of = query.get(what === 'motors' ? 'week' : 'of'); if (request.method === 'GET' && (what === 'motors' || (what === 'week' && of !== null))) { // nothing changes there any more, unless a company goes
+      const a = await books().ask('week', JSON.stringify({ of: of ?? '', ...(what === 'motors' ? { tag: query.get('tag') ?? '' } : {}) }), ''); return say(a.status, a.text, a.status === 200 ? { 'Cache-Control': 'public, max-age=60' } : {});
+    }
     if (request.method === 'GET' && what === 'week') {
       if (!kept || Date.now() - kept.at > 30_000 || /no-cache/.test(request.headers.get('Cache-Control') ?? '')) /* a player who has just changed something asks past the copy */ { const a = await books().ask('week', '', ''); if (a.status !== 200) return say(a.status, a.text); kept = { at: Date.now(), text: a.text }; }
       return say(200, kept.text, { 'Cache-Control': 'public, max-age=30' });

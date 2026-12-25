@@ -153,7 +153,8 @@ Reading the website never costs points.
 - **Contract of the day:** the same for everyone, changed at 00:00 UTC, with a streak.
 - **Weekly table:** the seven contracts of the day of a week, the best five count, empty again every Monday. It needs the small service in
   `service/`, whose address stands in `src/data/league.ts`. Without an address the game shows neither the table nor the count. The page “Online now” beside it shows
-  which companies of the table have the game open.
+  which companies of the table have the game open. Once a week is over, a click on a company shows its motors: each can be watched at the range,
+  with the name and the logo of its maker on it, or opened in the sandbox.
 - **People online:** the bar along the foot and the page “This week” say how many people have the game open now. The same service counts them.
 - **Company:** a name and a logo, a fixed price for each order, accounts, a standing with each customer, five sizes.
 - **Logo:** one of 72 symbols or two letters, 19 frames, 11 finishes, two colours of 20, ten letterings, and suggestions that fit the
@@ -287,7 +288,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `panel.ts`, `makepage.ts`, `board.ts`, `rack.ts` | The Design pane, the Make tab, the contract board, the batch with its debrief |
 | `report.ts`, `learn.ts`, `guide.ts`, `words.ts` | Results and Compare, the lessons, the guide for a first visit, the small ? |
 | `picker.ts`, `cross.ts`, `find.ts`, `start.ts`, `saved.ts`, `compare.ts` | The list of options tried live, the section, the search, the window to start from, saved designs, the comparison |
-| `company.ts`, `league.ts` | The company's windows and papers, the weekly table |
+| `company.ts`, `league.ts`, `past.ts` | The company's windows and papers, the weekly table, its weeks that are over and their motors |
 | `maker.ts`, `logo.ts`, `livery.ts` | The window that makes a logo; the logo as SVG and on a canvas; name and logo on the motors and the boards |
 | `online.ts` | How many people have the game open now, counted by the service |
 | `print.ts`, `printbox.ts` | The motor as a printable display model, never above half size, behind a small button by the summary |

@@ -19,6 +19,7 @@ import { firm, type FirmHooks, type FirmTab } from './company.ts';
 import { logo } from './logo.ts';
 import { makeLeague, member } from './league.ts';
 import { makePresent } from './online.ts';
+import type { Guest } from './past.ts';
 import { SERVICE } from '../data/league.ts';
 import { readMark } from '../lib/game/company.ts';
 import { payOf, pounds } from '../lib/game/company.ts';
@@ -72,7 +73,7 @@ function startOrders() {
 // ---- the board ----
 export type BoardTab = 'contracts' | 'campaign' | 'career' | 'online' | FirmTab;
 /** `take` puts an order on the bench. `has`: is there a design of the player for this code? `site`: where the pages of the site begin. */
-export interface BoardHooks { site: string; orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean; codes(): string[]; bench: FirmHooks['bench'] }
+export interface BoardHooks { site: string; orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean; codes(): string[]; bench: FirmHooks['bench']; /** The motor of another company, from a week that is over: at the range, or on the player's own bench. */ watch(g: Guest): void; copy(g: Guest): void }
 const OFFERS = 'refdb-motor-offers', TABS: [BoardTab, string][] = [['contracts', 'Contracts'], ['campaign', 'Campaign'], ['career', 'Career'], ['accounts', 'Accounts'], ['week', 'This week'], ...(SERVICE ? [['online', 'Online now'] as [BoardTab, string]] : [])], blank = (w: number) => { const s = h('span', { className: 'blank' }); s.style.width = `${w / 10}rem`; return s; };
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -87,7 +88,7 @@ export function makeBoard(hooks: BoardHooks) {
   const take = (o: Order) => { win.close(); hooks.take(o); };
   firm().wire({ career, orders: hooks.orders, codes: hooks.codes, kept: () => kept, bench: hooks.bench });
   /** The table that all companies share. It stands on the page "This week", if there is a service for it. */
-  const league = makeLeague({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark }), found: (then) => firm().edit(then), mark: (v, size) => logo(readMark(v), size), take: (s, done) => hooks.orders.ask(s.level, s.seed, (o) => { done(); if (win.box.open) take(o); }, true), best: (code) => career().done.find((d) => d.code === code && holds(d))?.total ?? null });
+  const league = makeLeague({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark }), found: (then) => firm().edit(then), mark: (v, size) => logo(readMark(v), size), take: (s, done) => hooks.orders.ask(s.level, s.seed, (o) => { done(); if (win.box.open) take(o); }, true), best: (code) => career().done.find((d) => d.code === code && holds(d))?.total ?? null, watch: (g) => { win.close(); hooks.watch(g); }, bench: (g) => { win.close(); hooks.copy(g); } });
   /** Which companies of that table have the game open now. */
   const present = makePresent({ service: SERVICE, own: () => member().tag, mark: (v, size) => logo(readMark(v), size), join: () => turn('week') });
   /** The card of an order. What the code tells stands there at once; the rest follows. An order of the campaign brings its whole letter. */
@@ -132,7 +133,7 @@ export function makeBoard(hooks: BoardHooks) {
       h('p', { className: 'hint' }, kept ? 'The career is kept in this browser only.' : 'This browser window keeps nothing, so the career ends when the page is closed.'));
   };
   const rows = new Set<string>(), campaign = () => campaignPage(win.body, { career: career(), now: hooks.now().code, open: rows, has: hooks.has, paper: (m) => deal({ level: 0, seed: m.order.seed }, 'wide') });
-  const turn = (k: BoardTab) => { tab = k; paint(); win.body.scrollTop = 0; (win.top.querySelector('[aria-pressed=true]') as HTMLElement | null)?.focus(); };
+  const turn = (k: BoardTab) => { tab = k; if (k === 'week') league.now(); paint(); win.body.scrollTop = 0; (win.top.querySelector('[aria-pressed=true]') as HTMLElement | null)?.focus(); };
   const paint = () => {
     firm().head(win.box, 'Contracts'); win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => turn(k) })))); if (tab === 'contracts') contracts(); else if (tab === 'campaign') campaign(); else if (tab === 'career') careerPage(); else if (tab === 'online') { const s = h('section', { id: 'online' }); win.body.replaceChildren(s); present.show(s); } else firm().page(tab, win.body); if (tab === 'week') league.show(document.getElementById('league')!);
   };
@@ -142,6 +143,7 @@ export function makeBoard(hooks: BoardHooks) {
   return {
     /** While an order of the campaign is on the bench, the window opens at the campaign. */
     open(to: BoardTab = missionOf(hooks.now().code) ? 'campaign' : 'contracts') { tab = to; day = dayOf(); typed = null; rows.clear(); paint(); win.open(); if (tab === 'campaign') win.body.querySelector('.stage[open]')?.scrollIntoView({ block: 'nearest' }); clearInterval(timer); timer = window.setInterval(tick, 5000); firm().first(() => win.body.querySelector<HTMLElement>('.deal button:not(:disabled)')?.focus({ preventScroll: true })); },
+    /** The page from which a motor came to the range. */ visit(g: Guest) { this.open('week'); league.visit(g); },
     close: win.close, career, keep, /** Sends a delivered motor to the weekly table. The words for the debrief, or null. */ league: league.deliver,
     /** The date of the daily contract that a code is, if it is that of today or, just after midnight, of yesterday. */
     dailyDate(code: string) { for (const t of [Date.now(), Date.now() - 864e5]) { const d = dayOf(t), q = dailyOf(d); if (codeFor(q.level, q.seed) === tidyCode(code)) return d; } return undefined; },

@@ -72,6 +72,8 @@ export function motorSection(d: MotorDesign, on = ''): { svg: string; box: [numb
   y += 4 * k; return { svg: out.join(''), box: [o.head - 6 * k, -y, o.length + 12 * k, 2 * y] };
 }
 export const motorSvg = (d: MotorDesign, cls = 'side') => { const m = motorSection(d); return svg(m.box, m.svg, cls); };
+/** The motor cut along its axis, for a list in which all are drawn to one scale: `span` mm wide, unless one is longer. */
+export const toScale = (d: MotorDesign, span = 1620, tall = 360) => { const { svg: s, box: [x, y, w, t] } = motorSection(d), W = Math.max(span, w), H = Math.max(tall, t); return `<svg class="side" viewBox="${x} ${y - (H - t) / 2} ${W} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${s}</svg>`; };
 /** The nozzle end of that cut, from the end of the charge on. `upper`: only above the axis, close by. */
 function tailEnd(d: MotorDesign, upper = false): string { const m = motorSection(d), k = sizeOf(d), x = d.grainLength / 2 - 20 * k, [x0, y0, w, h] = m.box, w1 = x0 + w - x, side = Math.max(w1, h); return upper ? svg([x + 36 * k, -128 * k, 62 * k, 62 * k], m.svg) : svg([x, y0 - (side - h) / 2, side, side], m.svg); }
 /** The end of the motor from behind: the case, and every throat and exit at its size and place. */
