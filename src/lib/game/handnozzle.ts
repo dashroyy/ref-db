@@ -77,10 +77,10 @@ export const BEGINNINGS: Beginning[] = [
 export const beginAs = (d: MotorDesign, key: string): MotorDesign => { const s = BEGINNINGS.find((q) => q.key === key); return s ? withProfile(d, s.of(d)) : d; };
 /** The motor with the nozzle that it has, to draw on. */
 export const drawnOn = (d: MotorDesign): MotorDesign => (d.profile ? d : withProfile(d, profileFrom(d)));
-/** A drawn nozzle for a motor that is made at random: a shape between those above, that the calculation can answer for. */
+/** A drawn nozzle for a motor that is made at random: a shape between those above, that the calculation can answer for. The way in goes in wide steps, so that many random motors share a few throats. */
 export function randomWall(d: MotorDesign, r: () => number): MotorDesign {
-  const base = tidy({ ...d, profile: undefined } as MotorDesign), kind = Math.floor(3 * r()), p = kind ? bellAs(base, 0.65 + 0.4 * r()) : coneOf_(base, 11 + 12 * r(), 0.5 + 0.9 * r()), odd = [r(), r(), r(), r()], e = { ...p, deg: Math.round(25 + 25 * r()), in: +(0.8 + 1.7 * r()).toFixed(1) }, way = withProfile(base, e);
-  const q = withProfile(base, { ...e, pts: e.pts.map(([u, w], i): Pt => [u, r4(clamp(w + 0.03 * (odd[i % 4] - 0.5), 0, 1))]) }); return refusal(q) ? (refusal(way) ? base : way) : q;
+  const base = tidy({ ...d, profile: undefined } as MotorDesign), kind = Math.floor(3 * r()), p = kind ? bellAs(base, 0.65 + 0.4 * r()) : coneOf_(base, 11 + 12 * r(), 0.4 * (1 + Math.floor(3 * r()))), odd = [r(), r(), r(), r()], e = { ...p, deg: 30 + 15 * Math.floor(2 * r()), in: 1 + Math.floor(2 * r()) }, way = withProfile(base, e);
+  const q = withProfile(base, { ...e, pts: e.pts.map(([u, w], i): Pt => [u, r4(clamp(w + 0.03 * (odd[i % 4] - 0.5), 0, 1))]) }); return refusal(q, true) ? (refusal(way, true) ? base : way) : q;
 }
 
 /** What is other in the points of two drawn nozzles, in words. Its length, its radii and the way in are sizes, and have words of their own. */
@@ -110,8 +110,8 @@ export function flowFault(f: NozzleFlow, k: number): { say: string; at: number }
   return c.most > CLIMB.most ? { say: `On the way down the wall the pressure climbs again, to ${c.most.toFixed(1)} times what it was, ${(c.x * k).toFixed(0)} mm behind the throat. A real flow would leave the wall there, and the calculation leaves that out. Turn the wall back more evenly.`, at: at(c.x) } : null;
 }
 export const flowIn = (d: MotorDesign, rough = false) => flowOf(wallNow(d), (d.exitD / d.throatD) ** 2, propOf(d).gamma, rough, drawnShare(d));
-/** Why this nozzle cannot be used, or null. */
-export const refusal = (d: MotorDesign): string | null => (shapeFault(d) ?? flowFault(flowIn(d), sizesNow(d).rt))?.say ?? null;
+/** Why this nozzle cannot be used, or null. `rough`: from a coarse throat, ten times as fast, where one of many shapes is picked. */
+export const refusal = (d: MotorDesign, rough = false): string | null => (shapeFault(d) ?? flowFault(flowIn(d, rough), sizesNow(d).rt))?.say ?? null;
 
 // ---- the numbers beside the drawing ----
 /** The nozzle at one chamber pressure. `lost`: the share of the push that goes to the sides. `cf`: thrust ÷ (pressure · throat area), with all losses of the game. `ratio`: mean pressure at the exit ÷ outside. `lip`: the pressure at the wall there ÷ chamber pressure, `leaves`: the chamber pressure below which the gas leaves the wall at the lip, MPa. `cone`: throat to lip, `length`: the whole motor, mm. `mass`: without propellant, kg. `each`, `once`: £, `days`: working days of the exit cone. `impulse`: kN·s, only in the full answer. */
