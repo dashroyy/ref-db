@@ -189,3 +189,12 @@ test('a drawn nozzle without an answer says so wherever the motor is judged, and
   const text = unanswered(bad)!; assert.match(text, /^The calculation has no answer for the drawn nozzle .* so 15% of the push counts as lost\. .+\.$/); near(nozzleLive(bad, 6).lost, 0.15, 1e-9, 'the board'); near(1 - exitLoss(bad, (bad.exitD / bad.throatD) ** 2), 0.15, 1e-9, 'the firing');
   assert.ok(!usualCheck(bad).notes.some((n) => /specific impulse is low/.test(n.text)), 'one reason, and the right one');
 });
+test('a drawn nozzle keeps its last answer while the throat wears: no step in the push where the drawing would have none for a new nozzle of that size', () => {
+  const D = beginAs(SANDBOX, 'bell'), size = (t: number) => setField(D, 'throatD', t); let edge = D.throatD, crossed = 0; while (unanswered(size(edge + 0.25)) === null && edge < D.throatD + 20) edge += 0.25; assert.ok(edge < D.throatD + 20);
+  for (const insert of [undefined, 'moulded']) for (const less of [0, 0.5, 1]) {
+    const d = { ...size(edge - less), ...(insert ? { insert } : {}) } as MotorDesign, f = fire(d, { tempC: 20, holds: true }, burnBackOf(d)), share = f.frames.map((v) => exitLoss(d, (d.exitD / v.throat) ** 2)), most = Math.max(...share.slice(1).map((v, i) => Math.abs(v - share[i])));
+    assert.ok(most < 0.003, `${insert} ${d.throatD} mm: a step of ${most}`); assert.ok(Math.min(...share) > 0.95); if (f.frames[f.frames.length - 1].throat > edge + 0.5) crossed++;
+  } assert.ok(crossed >= 3, `${crossed} wear past the edge`);
+  // at the edge the board and the firing say the same of the nozzle on the bench
+  for (let t = edge - 3; t <= edge + 2; t += 0.25) { const d = setField(beginAs(SANDBOX, 'bell'), 'throatD', t), l = nozzleLive(d, 6); if (l.fault) near(l.lost, 1 - exitLoss(d, (d.exitD / d.throatD) ** 2), 1e-9, `${t} mm`); assert.equal(unanswered(d) === null, l.lost < 0.14, `${t} mm`); }
+});

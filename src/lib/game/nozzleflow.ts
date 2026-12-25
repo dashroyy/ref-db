@@ -123,12 +123,14 @@ export const MOST_CLIMB = 2;
 /** The share for the firing, by the same rules as on the board: NaN for a wall that is too steep or too flat at the throat, and for one on which the pressure climbs. */
 const shareFor = (f: NozzleFlow) => { const { steep, first } = steepOf(f.wall); return steep > STEEP + 0.05 || first < OPENS || f.wall.knots.length < f.p.pts.length + 2 || climbOf(f).most > MOST_CLIMB ? NaN : f.lambda; };
 const STEP = 1.2, FINER = 1.02, GAS = 0.04, shares = new Map<string, number>(), names = new WeakMap<Profile, string>();
-/** The share along the axis for the firing: solved at fixed area ratios, and a straight line between them, because the throat wears and the firing asks for it at every step. The gas is taken at the next of 1.12, 1.16, 1.20 and so on, which moves it by less than 0.0004. */
-export function lambdaOf(p: Profile, g: number, eps: number, share = p.len): number {
+/** `from`: the area ratio of the new throat. The wear takes the round behind the throat with it, so where the drawing has no answer for a worn throat, its last answer goes on.
+ * The share along the axis for the firing: solved at fixed area ratios, and a straight line between them, because the throat wears and the firing asks for it at every step. The gas is taken at the next of 1.12, 1.16, 1.20 and so on, which moves it by less than 0.0004. */
+export function lambdaOf(p: Profile, g: number, eps: number, share = p.len, from = eps): number {
   let name = names.get(p); if (!name) names.set(p, (name = [p.deg, p.in, p.out, p.curve ? 1 : 0, ...p.pts.flat()].join())); const G = +(Math.round(g / GAS) * GAS).toFixed(2), at = (r: number) => { const key = `${name}|${share}|${G}|${r.toFixed(4)}`; return shares.get(key) ?? keep(shares, key, shareFor(flowOf(p, r, G, false, share)), 5000); };
   const both = (step: number) => { const x = Math.log(Math.max(1.2, eps)) / Math.log(step), k = Math.floor(x), f = x - k; return [at(step ** k), at(step ** (k + 1)), f]; }, [a, b, f] = both(STEP); if (!Number.isNaN(a) && !Number.isNaN(b)) return a + f * (b - a);
   // near the edge of what it can answer the steps are finer, and the side that has an answer counts
-  const [c, e, h] = both(FINER); return Number.isNaN(c) ? (Number.isNaN(e) ? NO_ANSWER : e) : Number.isNaN(e) ? c : c + h * (e - c);
+  const [c, e, h] = both(FINER); if (Number.isNaN(c) && Number.isNaN(e)) { const n = (r: number) => Math.log(Math.max(1.2, r)) / Math.log(FINER); for (let k = Math.floor(n(eps)) + 2; k <= Math.floor(n(from)) + 1; k++) { const v = at(FINER ** k); if (!Number.isNaN(v)) return v; } return NO_ANSWER; }
+  return Number.isNaN(c) ? e : Number.isNaN(e) ? c : c + h * (e - c);
 }
 
 // ---- where the gas lets go of the wall ----

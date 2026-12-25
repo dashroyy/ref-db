@@ -70,6 +70,7 @@ import { makeInsidePanel, portAt, swing, PROFILE, type See } from './insidepanel
 import { makeMaking } from './makepage.ts';
 import { makeOf } from '../lib/game/make.ts';
 import { QTY, planOf, termsOf } from '../lib/game/making.ts';
+import { termsFor } from '../lib/game/helper.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, liningOd, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
 import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBatch, evaluate, fireOne, firstOf, maxExpected, review, tempOf, tubeMass, type Lot, type Order, type Review, type Shot as Fired } from '../lib/game/contract.ts';
@@ -992,7 +993,7 @@ function start() {
     },
   });
   // the Make tab. In a lesson the batch is that of the contract
-  const benchFloor = () => (!panel.sandbox ? ownFloor() : panel.lesson ? undefined : shop().floorFor('sandbox')), batchOf = () => termsOf(panel.sandbox && !failureAt(panel.lesson) ? (panel.lesson ? QTY.start : panel.qty) : null, terms(), benchFloor()) /* a draft of the helper is planned for the days that it was asked for */, making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson, ...(!panel.sandbox && panel.misses === 0 ? { charge: ref.propMass } : {}) }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit() });
+  const benchFloor = () => (!panel.sandbox ? ownFloor() : panel.lesson ? undefined : shop().floorFor('sandbox')), batchOf = () => (panel.asked ? termsFor(panel.asked.q, panel.qty, benchFloor()) /* a draft of the helper is planned for what it was asked for */ : termsOf(panel.sandbox && !failureAt(panel.lesson) ? (panel.lesson ? QTY.start : panel.qty) : null, terms(), benchFloor())), making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson, ...(!panel.sandbox && panel.misses === 0 ? { charge: ref.propMass } : {}) }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit() });
   // saved designs, the motors to start from, and the search
   const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty, undefined, shop().floorFor('sandbox')), now: () => panel.design, order: () => panel.order, sandbox: () => panel.sandbox, site, load: (d, head, asked) => { panel.toSandbox(d, head, asked); if (mode !== 'studio' || making) go('studio'); select(null); } });
   $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); tell(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };

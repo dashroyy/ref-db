@@ -5,7 +5,7 @@
 import { apart, tens, wholes } from './shown.ts';
 import { CONTRACT, burnBackOf, degrees, review, type Check, type Extra, type Order } from './contract.ts';
 import { smokeOf, jetOf } from './exhaust.ts';
-import { QTY, planOf, termsOf } from './making.ts';
+import { QTY, planOf, shareLost, termsOf, type Terms } from './making.ts';
 import { LOOK_MOTOR as CASE, P_AMB, grainOd, metalOf, type MotorDesign } from './motor.ts';
 import { harder, widerFor, type Aim, type Built, type Guess, type Kind } from './helpdeep.ts';
 import { choiceOf, optionOf } from './options.ts';
@@ -107,10 +107,12 @@ export function burnWords(q: Ask): string | null { const b = q.rest?.burn; if (!
 export const orderOf = (q: Ask): Order => ({ ...CONTRACT, od: q.od, impulse: q.impulse * 1e3, tCold: q.cold, tHot: q.hot, burstFactor: q.factor, areaRatio: q.rest?.area ?? 9, tCase: q.rest?.tCase ?? CONTRACT.tCase, extra: [...(q.rest?.extra ?? []), ...(['burnMin', 'burnMax'] as const).flatMap((key, i) => { const limit = burnOf(q)[i]; return limit === null ? [] : [{ key, limit }]; }), ...(q.longest ? [{ key: 'length' as const, limit: q.longest }] : [])] });
 /** `by`: what it is ÷ what it should be. */
 const missOf = (c: Check): Miss => ({ key: c.key, label: c.label, is: c.value, limit: c.limit, by: c.is / c.need });
+/** What a batch of drafts is planned for. The numbers of a contract: as the contract itself plans it, with its limit for the case and its impulse. Others: the days and the factor of the form. */
+export const termsFor = (q: Ask, qty: number, floor?: Floor, o = orderOf(q)): Terms => (q.rest ? { ...termsOf(null, o, floor), qty } : { ...termsOf(qty, CONTRACT, floor), factor: q.factor, cold: q.cold, hot: q.hot });
 /** What a motor is worth to this question. */
 export function draftOf(d: MotorDesign, q: Ask, family: Family): Draft {
-  const f = factsOf(d), o = orderOf(q), r = review(d, f.bb, o), p = planOf(d, f.bb, q.rest ? { ...termsOf(null, o, q.floor), qty: Math.round(q.qty ?? QTY.start) } /* as the contract itself plans it, with its limit for the case */ : { ...termsOf(Math.round(q.qty ?? QTY.start), CONTRACT, q.floor), factor: q.factor, cold: q.cold, hot: q.hot }), off = (own: boolean) => r.checks.filter((c) => !c.pass && OWN.has(c.key) === own).map(missOf), P = PROPELLANTS[d.propellant ?? 'a'], s = smokeOf(d, jetOf(d, f.mean > 0 ? f.f.peak * 0.8 : 1, d.throatD, P_AMB), 50, 0, f.time);
-  return { d, family, mass: f.mass, cost: p.cost, days: p.days, lost: p.risk.lost, length: f.length, peak: f.peak, impulse: f.impulse, time: f.time, solids: P.ash + 0.5 * P.vapour, smoke: s.word, port: f.port, misses: off(false), left: off(true) };
+  const f = factsOf(d), o = orderOf(q), r = review(d, f.bb, o), p = planOf(d, f.bb, termsFor(q, Math.round(q.qty ?? QTY.start), q.floor, o)), off = (own: boolean) => r.checks.filter((c) => !c.pass && OWN.has(c.key) === own).map(missOf), P = PROPELLANTS[d.propellant ?? 'a'], s = smokeOf(d, jetOf(d, f.mean > 0 ? f.f.peak * 0.8 : 1, d.throatD, P_AMB), 50, 0, f.time);
+  return { d, family, mass: f.mass, cost: p.cost, days: p.days, lost: shareLost(p), length: f.length, peak: f.peak, impulse: f.impulse, time: f.time, solids: P.ash + 0.5 * P.vapour, smoke: s.word, port: f.port, misses: off(false), left: off(true) };
 }
 const limitOf = (q: Ask, key: Extra['key']) => q.rest?.extra.find((e) => e.key === key)?.limit;
 /** The blast tube that a contract asks for, and the hottest that the case may get if its outside has a limit too. */
@@ -217,7 +219,7 @@ export const whyOf = (d: MotorDesign) => (['port', 'propellant', 'caseMat'] as c
 const listed = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
 /** What stands in the way when nothing fits, and a diameter that should do on paper, mm, if another one would help; search() tries it. `text` is the `reason` with its `end` for that diameter. `nearest`: of the motors that were tried. Its misses are what is known for certain. */
 export function obstacle(q: Ask, nearest?: Draft): { text: string; od: number | null; reason: string; end(od: number): string } {
-  const D = (roomOf(q.od) / 200) * q.od, area = (Math.PI * D * D) / 4, keys = Object.keys(PROPELLANTS), slow = Math.min(...keys.map((k) => rate(k, PROPELLANTS[k].range[0] + 2))), fast = Math.max(...keys.map((k) => rate(k, 11))), longest = (WEB.bore[1] * D) / slow, briefest = (WEB.sticks[0] * D) / fast, thrust = q.impulse / q.time, slowly = q.time > Math.sqrt(briefest * longest); // nearer to the longest burn of this case than to the shortest
+  const D = (roomOf(q.od) / 200) * q.od, area = (Math.PI * D * D) / 4, keys = Object.keys(PROPELLANTS), slow = Math.min(...keys.map((k) => rate(k, PROPELLANTS[k].range[0] + 2))), fast = Math.max(...keys.map((k) => rate(k, 11))), longest = (WEB.bore[1] * D) / slow, briefest = (WEB.sticks[0] * D) / fast, thrust = q.impulse / q.time, slowly = q.time > 0.5 * longest;
   const ends = Math.max(...keys.flatMap((k) => [5, 10].map((p) => (area * PROPELLANTS[k].rhoP * 1e-9 * rate(k, p) * PROPELLANTS[k].cStar * CF) / 1e3))), n = (v: number) => amount(v, v < 10 ? 1 : 0), full = (q.impulse * 1e12) / (1800 * 1560 * CF * 0.75 * area), lean = full / q.od; // full: the length of a well-filled charge, mm
   const at = (v: number) => { const od = Math.min(1000, Math.max(40, Math.ceil(v / 10) * 10)); return od === q.od ? null : od; }, told = (reason: string, od: number | null, end: (od: number) => string = () => '', none = '') => ({ reason, end, od, text: `${reason} ${od ? end(od) : none}`.trim() }), say = (reason: string, v: number, end: (od: number) => string) => told(reason, at(v), end), wide = (od: number) => `About ${n(od)} mm of diameter would do.`;
   if (q.time > longest && thrust > ends) { // the diameter is the first one that has a motor on paper: a rule of thumb named some at which none passes
