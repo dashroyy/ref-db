@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CALL_SAYS, HOWTO, TIPS, curesOf, forTouch, scoreRows, tourOf } from '../src/lib/game/begin.ts';
-import { CONTRACT, SANDBOX, bidOf, linesOf, review, setBolts, setField, type Extra, type Order } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, bidOf, caseLimit, linesOf, review, setBolts, setField, setPort, type Extra, type Order } from '../src/lib/game/contract.ts';
+import type { MotorDesign } from '../src/lib/game/motor.ts';
+import { moversOf } from '../src/lib/game/places.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { choiceOf, choicesOf, nameOf, readSize, sizesOf, writeSize } from '../src/lib/game/options.ts';
 import { startFor } from '../src/lib/game/orders.ts';
@@ -66,4 +68,11 @@ test('the table of the score adds up to the points of the panel, and shows the w
 
 test('the offer to scale a motor takes the place of a line, so that no row under it moves', () => {
   assert.match(panel, /h\('p', \{ className: 'does', id: `d-\$\{key\}`[^\n]*key === 'caseOd' \? grown\(\) : \[FIRST\[key\]\]/); assert.ok(!/\.\.\.grown\(\), \.\.\./.test(panel), 'the offer is a row of its own again');
+});
+
+test('a case that is hot where the flame comes early leads to the insulation there', () => {
+  // its thickness is a size of its own: more insulation everywhere else leaves that place as hot as it was
+  const slots = choiceOf('zones').set(choiceOf('rear').set(setPort(SANDBOX, 'circular'), 'slots'), 'two'), d = setField(setField(setField(slots, 'insulation', 3, true), 'hotInsulation', 5, true), 'endInsulation', 14, true), hot = (e: MotorDesign) => review(e, undefined, CONTRACT).checks.find((c) => c.key === 'heat')!.is;
+  const was = hot(d), all = curesOf('heat', d).filter((c) => !c.choice); assert.ok(was > caseLimit(d)); assert.ok(all.some((c) => c.key === 'hotInsulation')); assert.ok(was - hot(setField(d, 'insulation', 4, true)) < 5, 'the usual thickness hardly counts there'); assert.ok(was - hot(setField(d, 'hotInsulation', 7, true)) > 30);
+  assert.equal(moversOf('heat', d)[0].to.size, 'hotInsulation'); assert.ok(!moversOf('heat', d, true).some((m) => m.to.size === 'hotInsulation')); assert.ok(!curesOf('heat', SANDBOX).some((c) => c.key === 'hotInsulation'));
 });
