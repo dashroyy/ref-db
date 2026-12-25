@@ -28,7 +28,7 @@ export function readDesk(v: unknown): Desk {
 }
 /** Was this store written with an earlier version of the orders? The designs in it all load, but the lines, the rivals and their bids are new. The page says so once (AGAIN), and writes `v: GENERATOR` with its state from then on. */
 export const isOld = (v: unknown) => { const s = v && typeof v === 'object' ? (v as Record<string, unknown>) : null; return !!s && versionOf(s) < GENERATOR && (!!readDesign(s.contract) || readDesk(s).jobs.length > 0); };
-export const AGAIN = { head: 'The orders have been drawn up again.', text: 'Your designs are all here, and your medals stay. But the lines, the rivals and their bids are new, so check each design again.' };
+export const AGAIN = { head: 'The orders have been drawn up again.', text: 'Your designs are all here, and your medals stay. But the lines, the rivals and their bids are new, and a wound case that nobody inspects now counts for less strength. So check each design again.' };
 /**
  * The desk of this tab together with what the store holds now (`v`), which another tab may have written. This tab can have older copies of all but the order on its desk, so for every other order the stored design
  * counts, and so does every stored call, unless it is one of an earlier version of the orders. `back`: the design that the store has for the order on this desk, on the other desk or put away there. It is the newer one as long as this tab has not changed its own.
@@ -57,8 +57,10 @@ export function turnTo(desk: Desk, code: string, d: MotorDesign): { desk: Desk; 
 }
 /** The first call of an order is kept for good: a second one changes nothing, whatever the design. A call that was made for an earlier version of the order was for another motor, so it makes way. */
 export function lockCall(desk: Desk, code: string, first: First): Desk { return callOf(desk, code) ? desk : { ...desk, calls: Object.fromEntries([...Object.entries(desk.calls).filter(([k]) => k !== code), [code, { ...first, v: GENERATOR }] as const].slice(-MOST_CALLS)) }; }
+/** The demonstration and the campaign are written by hand, and have been the same contracts since this version. */
+const BY_HAND = 4;
 /** The locked call of an order as it is now. */
-export const callOf = (desk: Desk, code: string): First | null => (Object.hasOwn(desk.calls, code) && versionOf(desk.calls[code]) === GENERATOR ? desk.calls[code] : null);
+export const callOf = (desk: Desk, code: string): First | null => (Object.hasOwn(desk.calls, code) && (versionOf(desk.calls[code]) === GENERATOR || (readCode(code)?.level === 0 && versionOf(desk.calls[code]) >= BY_HAND)) ? desk.calls[code] : null);
 /** What a player typed in a box of the call: a number, with a point or a comma. 0 stands for an empty box. */
 export const readCall = (text: string) => { const v = parseFloat(String(text).trim().replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : 0; };
 

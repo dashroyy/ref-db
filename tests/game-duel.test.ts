@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONTRACT, SANDBOX, idOf, setPort, toContract } from '../src/lib/game/contract.ts';
-import { arrived, asked, duelsText, fits, judged, letterText, message, newId, opened, readDuels, readLetter, replyOf, sayLuck, sayOut, sayState, sayTrouble, sayWhy, scored, sentBefore, sentOn, shared, stands, titled, versus, waitingFor, without, wrapped, type Duel, type Judged, type Letter, type Party, type Versus } from '../src/lib/game/duel.ts';
+import { arrived, asked, duelsText, fits, judged, letterText, message, newId, onList, opened, readDuels, readLetter, replyOf, sayLuck, sayOut, sayState, sayTrouble, sayWhy, scored, sentBefore, sentOn, shared, stands, titled, versus, waitingFor, without, wrapped, type Duel, type Judged, type Letter, type Party, type Versus } from '../src/lib/game/duel.ts';
 import { randomWall } from '../src/lib/game/handnozzle.ts';
 import { DRAWN_MOST } from '../src/lib/grain.ts';
 import { addCorner, randomHand } from '../src/lib/game/handport.ts';
@@ -115,7 +115,29 @@ test('why it was won: the line that decides it, and what goes the other way if i
 test('the page: a motor is shown only when the duel is open, names go in as text, and nothing leaves the browser by itself', () => {
   const page = readFileSync(new URL('../src/game/duel.ts', import.meta.url), 'utf8'), looks = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8');
   assert.match(page, /const turnTo = \(q: Duel\) => \(q\.open \? report\(q\) : closed\(q\)\)/); assert.match(page, /keep\(opened\(/); assert.doesNotMatch(page, /fetch\(|WebSocket|sendBeacon|insertAdjacentHTML|outerHTML/); assert.deepEqual(page.match(/\w+\.innerHTML = \w+/g), ['e.innerHTML = inside'], 'only the drawings of motorSection and section');
-  assert.match(looks, /holds\(q\)\), m = r && readTaken\(\)/, 'only a motor that a customer has taken'); assert.doesNotMatch(looks.slice(looks.indexOf('const duel = makeDuel('), looks.indexOf('const greet = ')), /board\.keep|league\./, 'a duel brings nothing to the career or the weekly table');
+  assert.match(looks, /motor: \(code\) => \{ const m = readTaken\(\)/, 'only a motor that a customer has taken'); assert.match(looks, /if \(done\) keepTaken\(/); assert.doesNotMatch(looks.slice(looks.indexOf('const duel = makeDuel('), looks.indexOf('const greet = ')), /board\.keep|league\./, 'a duel brings nothing to the career or the weekly table');
 });
 
 test('the sandbox motor of today goes through a link as well', () => assert.equal(idOf(read(letter(party('X', SANDBOX))).a.d!), idOf(SANDBOX)));
+
+const D2 = { ...first.chief, wall: first.chief.wall + 0.3 };
+test('a duel that is taken off the list keeps the fixed motor of the player: the same link cannot be answered again with a better one', () => {
+  const l = read(letter()), b = arrived([], l, 'p2m8vd1', party('Quernby', null), WHEN), seen = opened(b.all, b.at, first.chief), off = readDuels(duelsText(without(seen, seen[0]))); assert.equal(onList(off).length, 0); assert.equal(off.length, 1);
+  const again = arrived(off, l, 'another', party('Quernby', null), WHEN); assert.equal(again.at.j, 'p2m8vd1'); assert.equal(idOf(again.at.me.d!), idOf(first.chief)); assert.equal(again.at.open, true); assert.equal(onList(again.all).length, 1);
+  assert.equal(without(b.all, b.at).length, 0, 'without a motor of the player nothing is kept'); const sent = asked([], letter(), WHEN); assert.equal(sentBefore(without(sent, sent[0]), first.code, D2), undefined, 'a challenge that was taken off is not used again');
+});
+
+test('an answer to the same challenge from somebody else does not open the motor of the challenger for a player who has not delivered', () => {
+  const l = read(letter()), cora = arrived([], l, 'c0c0c0c', party('Cora', null), WHEN), ben = arrived([], l, 'p2m8vd1', party('Ben', null), WHEN), sent = opened(ben.all, ben.at, first.chief), got = read(replyOf(sent[0])), at = arrived(cora.all, got, '', party('Cora', null), WHEN);
+  assert.equal(at.of?.name, 'Ben'); assert.equal(at.at.j, 'c0c0c0c'); assert.equal(at.at.open, false); assert.equal(at.all.length, 1); const after = arrived(opened(cora.all, cora.at, first.chief), got, '', party('Cora', null), WHEN); assert.equal(after.at.role, 'r', 'once hers is open it is a duel of two others');
+});
+
+test('what is as good in print can still decide, and whoever lost fewer motors has the better of the line', () => {
+  const j = judged(first.order, first.chief), line = (k: string, c: object) => j.lines.map((l) => (l.key === k ? { ...l, ...c } : l)), near = { ...j, lines: line('mass', { yours: j.lines[0].yours + 0.01, points: j.lines[0].points - 0.5 }), points: j.points - 0.2 }, v = versus(j, near); assert.equal(v.rows[0].by, 'less than 0.1 kg lighter'); assert.equal(v.rows[0].won, 'a'); assert.match(sayWhy(v), /^The mass decides it: less than 0\.1 kg lighter, worth 0\.2 points\.$/);
+  const none = { ...j, lines: line('reliability', { points: 0 }) }, worse = { ...none, lines: none.lines.map((l) => (l.key === 'reliability' ? { ...l, yours: 0.2 } : l)), ended: { lost: 1, qty: j.ended.qty } }, w = versus(none, worse).rows.find((r) => r.key === 'reliability')!; assert.deepEqual([w.won, w.by, w.gain], ['a', '1 motor fewer lost', 0]);
+});
+
+test('a forged letter is turned away, and all that a worker sends back can be sent', () => {
+  for (const i of [{ toString: null }, 5, null, ['abcd']]) assert.equal(readLetter(wrapped({ i, c: first.code, v: GENERATOR, a: { n: 'X', m: {}, d: D2 } })).is, 'changed'); assert.equal(readLetter(wrapped({ i: 'abcdefg', j: { toString: null }, c: first.code, v: GENERATOR, a: { n: 'X', m: {}, d: D2 }, b: { n: 'Y', m: {}, d: D2 } })).is, 'changed');
+  const long = `1${(40000).toString(36).padStart(3, '0')}${'a'.repeat(39996)}`, t0 = performance.now(); assert.equal(readLetter(`#duel=${long}`).is, 'changed'); assert.ok(performance.now() - t0 < 50); const j = judged(first.order, first.chief); assert.deepEqual(structuredClone(j), j);
+});

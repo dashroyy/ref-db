@@ -45,11 +45,13 @@ export const letterText = (l: Letter): string => wrapped({ i: l.id, ...(l.j ? { 
 /** `none`: no link to a duel. `cut`: only `got` of its `of` signs came. `changed`: it is not what was sent. `newer`: a newer page has made it. `old`: its contract is drawn otherwise today. */
 export type Read = { is: 'none' } | { is: 'cut'; got: number; of: number } | { is: 'changed' } | { is: 'newer' } | { is: 'old'; letter: Letter } | { is: 'ok'; letter: Letter };
 const ID = /^[0-9a-z]{4,12}$/;
+/** No letter that this page writes is nearly as long. */
+export const MOST_SIGNS = 6000;
 export function readLetter(hash: string): Read {
   const m = /^#duel(?:=([0-9A-Za-z]*))?/i.exec(hash); if (!m) return { is: 'none' }; const all = m[1] ?? '', of = parseInt(all.slice(1, 4), 36); if (all && all[0] !== FORM) return { is: /[2-9]/.test(all[0]) ? 'newer' : 'changed' };
-  if (all.length < 4 || all.length < of) return { is: 'cut', got: all.length, of: all.length < 4 ? 0 : of }; const s = all.slice(0, of); /* what a chat has glued to its end does not count */ if (of < 12 || sum(s.slice(0, -7)) !== s.slice(-7)) return { is: 'changed' };
+  if (all.length < 4 || all.length < of) return { is: 'cut', got: all.length, of: all.length < 4 ? 0 : of }; const s = all.slice(0, of); /* what a chat has glued to its end does not count */ if (of < 12 || of > MOST_SIGNS || sum(s.slice(0, -7)) !== s.slice(-7)) return { is: 'changed' };
   let o: Record<string, unknown>; try { o = JSON.parse(unpack(s.slice(4, -7), PRIMER) ?? ''); } catch { return { is: 'changed' }; } if (!o || typeof o !== 'object') return { is: 'changed' };
-  const v = versionOf(o), code = tidyCode(o.c), id = String(o.i), j = o.j === undefined ? '' : String(o.j), party = (q: unknown) => readParty(q, true); if (v > GENERATOR) return { is: 'newer' }; if (!code || !ID.test(id) || (j && !ID.test(j))) return { is: 'changed' };
+  const v = versionOf(o), code = tidyCode(o.c), sign = (q: unknown) => (typeof q === 'string' ? q : ''), id = sign(o.i), j = o.j === undefined ? '' : sign(o.j) || '?', party = (q: unknown) => readParty(q, true); if (v > GENERATOR) return { is: 'newer' }; if (!code || !ID.test(id) || (j && !ID.test(j))) return { is: 'changed' };
   const a = party(o.a), b = o.b === undefined ? null : party(o.b); if (a === 'unknown' || b === 'unknown') return { is: 'newer' }; if (!a || (o.b !== undefined && (!b || !b.d || !j))) return { is: 'changed' };
   const letter: Letter = { id, j, code, v, a, b }; return { is: stands(letter) ? 'ok' : 'old', letter };
 }
@@ -81,7 +83,8 @@ export function* judging(o: Order, d: MotorDesign): Generator<number, Judged> {
 }
 export const judged = (o: Order, d: MotorDesign): Judged => { const g = judging(o, d); for (;;) { const s = g.next(); if (s.done) return s.value; } };
 /** Can the motor of a link stand for its contract? 'other': it is none that the contract allows. 'misses': it does not meet its lines. Either way nobody has delivered it like this. About 60 ms. */
-export const fits = (o: Order, d: MotorDesign): 'ok' | 'other' | 'misses' => (!motorFor(o, d) ? 'other' : review(d, burnBackOf(d), o).pass ? 'ok' : 'misses');
+export type Fit = 'ok' | 'other' | 'misses';
+export const fits = (o: Order, d: MotorDesign): Fit => (!motorFor(o, d) ? 'other' : review(d, burnBackOf(d), o).pass ? 'ok' : 'misses');
 
 export type Side = 'a' | 'b';
 /** One line for both. `said`: the two values. `won`: who has the better one, or '' if they are as good. `by`: how much better, in words. `points`: 0 to 100 for each. `gain`: what the line gives `a` more than `b` in the end, in points of the total. */
@@ -89,20 +92,22 @@ export interface Row { key: LineKey; name: string; weight: number; said: Record<
 /** `lead`: the points of `a` less those of `b`, as they stand on the page. The gains of the rows add up to it. */
 export interface Versus { rows: Row[]; points: Record<Side, number>; lead: number; won: Side | '' }
 const shortly = (l: ScoreLine) => l.said.yours.replace(' lost', '').replace('fewer than ', '< '), one = (v: number, what: string) => `${v} ${what}${v === 1 ? '' : 's'}`;
-/** How much better the smaller value of a line is. Both as they are printed, or a player who takes one from the other finds the page wrong. */
-function better(key: LineKey, a: number, b: number): { won: Side | ''; by: string } {
-  const by = key === 'mass' ? apart(b, a, tenths) : key === 'cost' ? apart(b, a, tens) : key === 'days' ? apart(b, a, wholes) : apart(1000 * b, 1000 * a, wholes), won: Side | '' = by > 0 ? 'a' : by < 0 ? 'b' : '', n = Math.abs(by);
+/** Two values that look the same in print, and still differ in the points. */
+const HAIR: Record<LineKey, string> = { mass: 'less than 0.1 kg lighter', cost: 'less than £10 cheaper', days: 'less than a day sooner', reliability: 'fewer lost, by less than 1 in 1,000' };
+/** How much better the smaller value of a line is. Both as they are printed, or a player who takes one from the other finds the page wrong. `gain`: what the line gives `a` in the end. */
+function better(key: LineKey, a: number, b: number, gain: number): { won: Side | ''; by: string } {
+  const by = key === 'mass' ? apart(b, a, tenths) : key === 'cost' ? apart(b, a, tens) : key === 'days' ? apart(b, a, wholes) : apart(1000 * b, 1000 * a, wholes), won: Side | '' = by > 0 ? 'a' : by < 0 ? 'b' : '', n = Math.abs(by); if (!by && gain) return { won: gain > 0 ? 'a' : 'b', by: HAIR[key] };
   return { won, by: !won ? 'the same' : key === 'mass' ? `${n.toFixed(1)} kg lighter` : key === 'cost' ? `£${n.toLocaleString('en-GB')} cheaper` : key === 'days' ? `${one(n, 'day')} sooner` : `${n} fewer lost in 1,000` };
 }
-/** Where one side has lost more motors of the batch than the other, the points say who has the better of the line. `more`: how many more `a` lost. */
-const byChance = (a: ScoreLine, b: ScoreLine, more: number): { won: Side | ''; by: string } => { const won: Side | '' = a.points > b.points ? 'a' : a.points < b.points ? 'b' : '', fewer = won === 'a' ? more < 0 : more > 0; return { won, by: !won ? 'the same' : fewer ? `${one(Math.abs(more), 'motor')} fewer lost` : 'fewer lost on paper' }; };
+/** Where one side has lost more motors of the batch than the other, the points say who has the better of the line, and if both have the same (as none at all), whoever lost fewer. `more`: how many more `a` lost, never 0. */
+const byChance = (a: ScoreLine, b: ScoreLine, more: number): { won: Side; by: string } => { const won: Side = a.points > b.points ? 'a' : a.points < b.points ? 'b' : more < 0 ? 'a' : 'b'; return { won, by: (won === 'a') === more < 0 ? `${one(Math.abs(more), 'motor')} fewer lost` : 'fewer lost on paper' }; };
 /** Rounds to a tenth so that the parts still add up to the whole. */
 export function shared(parts: number[], whole: number): number[] {
   const out = parts.map((v) => Math.round(10 * v)); let left = Math.round(10 * whole) - out.reduce((a, b) => a + b, 0); while (left) { const s = Math.sign(left), i = parts.map((v, k) => (v ? s * (10 * v - out[k]) : -9)).reduce((best, v, k, all) => (v > all[best] ? k : best), 0); out[i] += s; left -= s; } return out.map((v) => v / 10 + 0);
 }
 export function versus(a: Judged, b: Judged): Versus {
   const lead = tenths(a.points - b.points), counts = a.state === 'accepted' && b.state === 'accepted', gains = counts ? shared(a.lines.map((l, i) => (l.weight * (l.points - b.lines[i].points)) / 100), lead) : a.lines.map(() => 0);
-  const rows = a.lines.map((l, i): Row => { const m = b.lines[i]; return { key: l.key, name: l.name, weight: l.weight, said: { a: shortly(l), b: shortly(m) }, ...(counts && l.key === 'reliability' && a.ended.lost !== b.ended.lost ? byChance(l, m, a.ended.lost - b.ended.lost) : better(l.key, l.yours, m.yours)), points: { a: l.points, b: m.points }, gain: gains[i] }; });
+  const rows = a.lines.map((l, i): Row => { const m = b.lines[i]; return { key: l.key, name: l.name, weight: l.weight, said: { a: shortly(l), b: shortly(m) }, ...(counts && l.key === 'reliability' && a.ended.lost !== b.ended.lost ? byChance(l, m, a.ended.lost - b.ended.lost) : better(l.key, l.yours, m.yours, gains[i])), points: { a: l.points, b: m.points }, gain: gains[i] }; });
   return { rows, points: { a: a.points, b: b.points }, lead, won: lead > 0 ? 'a' : lead < 0 ? 'b' : '' };
 }
 const LINE: Record<LineKey, string> = { mass: 'mass', cost: 'cost', days: 'date', reliability: 'reliability' }, tenth = (v: number) => Math.abs(v).toFixed(1);
@@ -125,8 +130,9 @@ export const sayPaper = (q: Judged) => oneIn(q.lines.find((l) => l.key === 'reli
 
 export const DUELS_KEY = 'refdb-motor-duels', MOST_DUELS = 40;
 /** `role`: is the player `a`, who asked, or `b`, who answers? 'r' only reads: an answer came to a browser that knows nothing of the challenge. `me`, `them`: the two sides. `them` is null for a challenge that is still out; its answers stand in entries of their own, with the same `id`.
- * `open`: both motors may be seen, and from then on that of the player is fixed. `owe`: the other side has not got the player's motor yet. `points`: the player's and the other's, once they have been worked out. `title`: of the contract, '' until it has been drawn up. */
-export interface Duel { id: string; j: string; code: string; title: string; v: number; role: Side | 'r'; me: Party; them: Party | null; open: boolean; owe: boolean; when: string; points?: [number, number] }
+ * `open`: both motors may be seen, and from then on that of the player is fixed. `owe`: the other side has not got the player's motor yet. `points`: the player's and the other's, once they have been worked out. `title`: of the contract, '' until it has been drawn up.
+ * `gone`: the player has taken it off the list. It is kept as long as it holds a fixed motor of theirs, so that the same link cannot be answered again with a better one. */
+export interface Duel { id: string; j: string; code: string; title: string; v: number; role: Side | 'r'; me: Party; them: Party | null; open: boolean; owe: boolean; when: string; points?: [number, number]; gone?: true }
 const isWhen = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v)), mine = (p: Party) => ({ n: p.name, m: p.mark, ...(p.d ? { d: p.d } : {}) });
 /** The list as text. */
 export const duelsText = (all: readonly Duel[]) => JSON.stringify(all.map(({ me, them, ...q }) => ({ ...q, me: mine(me), them: them && mine(them) })));
@@ -135,15 +141,18 @@ export function readDuels(text: string | null): Duel[] {
   let all: unknown; try { all = JSON.parse(text ?? '[]'); } catch { return []; } if (!Array.isArray(all)) return [];
   return all.slice(0, 200).flatMap((v: unknown): Duel[] => {
     const q = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, code = tidyCode(q.code), me = readParty(q.me), them = q.them === null ? null : readParty(q.them), p = q.points; if (!code || !ID.test(String(q.id)) || (q.j !== '' && !ID.test(String(q.j))) || !['a', 'b', 'r'].includes(q.role as string) || !me || me === 'unknown' || them === 'unknown' || (!them && (q.them !== null || q.role !== 'a')) || !isWhen(q.when)) return [];
-    const open = q.open === true && !!me.d && !!them?.d; return [{ id: String(q.id), j: String(q.j), code, title: typeof q.title === 'string' ? cleanName(q.title, 60) : '', v: versionOf(q), role: q.role as Duel['role'], me, them, open, owe: q.owe === true, when: new Date(q.when).toISOString(), ...(open && Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number' && n >= 0 && n <= 100) ? { points: [p[0], p[1]] as [number, number] } : {}) }];
-  }).slice(0, MOST_DUELS);
+    const open = q.open === true && !!me.d && !!them?.d; return [{ id: String(q.id), j: String(q.j), code, title: typeof q.title === 'string' ? cleanName(q.title, 60) : '', v: versionOf(q), role: q.role as Duel['role'], me, them, open, owe: q.owe === true, when: new Date(q.when).toISOString(), ...(open && Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number' && n >= 0 && n <= 100) ? { points: [p[0], p[1]] as [number, number] } : {}), ...(q.gone === true && me.d ? { gone: true as const } : {}) }];
+  }).filter(kept());
 }
+/** Both the list and what was taken off it end somewhere. */
+const kept = () => { const n = [0, 0]; return (q: Duel) => ++n[+!!q.gone] <= MOST_DUELS; };
+export const onList = (all: readonly Duel[]) => all.filter((q) => !q.gone);
 export const sameDuel = (a: Pick<Duel, 'id' | 'j'>, b: Pick<Duel, 'id' | 'j'>) => a.id === b.id && a.j === b.j;
-const put = (all: readonly Duel[], q: Duel): Duel[] => { const i = all.findIndex((p) => sameDuel(p, q)); return i < 0 ? [q, ...all].slice(0, MOST_DUELS) : all.map((p, k) => (k === i ? q : p)); };
+const put = (all: readonly Duel[], { gone: _, ...q }: Duel): Duel[] => { const i = all.findIndex((p) => sameDuel(p, q)); return i < 0 ? [q, ...all].filter(kept()) : all.map((p, k) => (k === i ? q : p)); };
 /** A new challenge is on its way. */
 export const asked = (all: readonly Duel[], l: Letter, when: string, title = ''): Duel[] => put(all, { id: l.id, j: '', code: l.code, title, v: l.v, role: 'a', me: l.a, them: null, open: false, owe: false, when });
-/** What became of a letter. `at`: its duel. `own`: the player has opened a link of their own, which is meant for the other one. `odd`: the letter gives another motor as that of the player than the one that was sent, so that one counts. */
-export interface Arrival { all: Duel[]; at: Duel; own: boolean; odd: boolean }
+/** What became of a letter. `at`: its duel. `own`: the player has opened a link of their own, which is meant for the other one. `odd`: the letter gives another motor as that of the player than the one that was sent, so that one counts. `of`: it is the answer of this other player to a challenge that the player has not answered yet, and both motors are in it, so it stays closed. `at` is then the player's own duel. */
+export interface Arrival { all: Duel[]; at: Duel; own: boolean; odd: boolean; of?: Party }
 /** A letter comes in. `j`: the number for a new answer. `me`: the player as their company stands today. */
 export function arrived(all: readonly Duel[], l: Letter, j: string, me: Omit<Party, 'd'>, when: string): Arrival {
   const out = (at: Duel, own = false, odd = false): Arrival => ({ all: put(all, at), at, own, odd }), base = { id: l.id, code: l.code, title: all.find((q) => q.code === l.code && q.title)?.title ?? '', v: l.v, open: false, when };
@@ -155,6 +164,7 @@ export function arrived(all: readonly Duel[], l: Letter, j: string, me: Omit<Par
   if (had?.role === 'b') return had.them?.d || !l.a.d ? out(had, true) : out({ ...had, them: l.a }); // the last letter of a duel that began without the motor of the one who asked
   if (had) return out(had, false, !!l.a.d && !!had.me.d && idOf(l.a.d) !== idOf(had.me.d));
   if (sent) return out({ ...base, j: l.j, role: 'a', me: sent.me, them: l.b, owe: !l.a.d }, false, !!l.a.d && !!sent.me.d && idOf(l.a.d) !== idOf(sent.me.d));
+  const mine = all.find((q) => q.id === l.id && q.role === 'b' && !q.me.d); if (mine && l.a.d) return { ...out(mine), of: l.b };
   return out({ ...base, j: l.j, role: 'r', me: l.a, them: l.b, owe: !l.a.d });
 }
 /** Both motors are seen now. From here on the player's own one is fixed, also in the other answers to the same challenge. */
@@ -169,9 +179,9 @@ export const replyOf = (q: Duel): Letter => { const [a, b] = q.role === 'b' ? [q
 /** How a duel stands, in one line for the list. `n`: the answers that have come to a challenge. */
 export const sayState = (q: Duel, n = 0): string => (!stands(q) ? 'From an earlier version of the orders' : !q.them ? (n ? `${n} ${n === 1 ? 'answer has' : 'answers have'} come` : 'Sent. No answer yet') : q.role === 'r' ? (q.points && q.open ? `${tenth(q.points[0])} to ${tenth(q.points[1])}` : 'A duel of two others') : q.points && q.open ? (q.points[0] === q.points[1] ? `Level, ${tenth(q.points[0])} each` : `${q.points[0] > q.points[1] ? 'Won' : 'Lost'}, ${tenth(q.points[0])} to ${tenth(q.points[1])}`) : q.open ? 'Open' : q.them.d ? 'Their motor is here, and still closed' : 'Waiting for your motor');
 /** The challenge that went out for this contract with this motor, or without one: the same link serves for the next colleague. */
-export const sentBefore = (all: readonly Duel[], code: string, d: MotorDesign | null) => all.find((q) => q.role === 'a' && !q.j && q.code === code && stands(q) && q.v === GENERATOR && (d ? !!q.me.d && idOf(q.me.d) === idOf(d) : !q.me.d));
-export const without = (all: readonly Duel[], q: Duel): Duel[] => all.filter((p) => !sameDuel(p, q));
+export const sentBefore = (all: readonly Duel[], code: string, d: MotorDesign | null) => all.find((q) => q.role === 'a' && !q.j && !q.gone && q.code === code && stands(q) && q.v === GENERATOR && (d ? !!q.me.d && idOf(q.me.d) === idOf(d) : !q.me.d));
+export const without = (all: readonly Duel[], q: Duel): Duel[] => all.flatMap((p) => (!sameDuel(p, q) ? [p] : p.me.d ? [{ ...p, gone: true as const }] : []));
 /** The duels that a delivery for this contract could open now. */
-export const waitingFor = (all: readonly Duel[], code: string) => all.filter((q) => q.code === code && stands(q) && !q.open && !!q.them && q.role !== 'r');
+export const waitingFor = (all: readonly Duel[], code: string) => all.filter((q) => !q.gone && q.code === code && stands(q) && !q.open && !!q.them && q.role !== 'r');
 /** A number for a duel or an answer: seven signs. `dice`: 0 to 1. */
 export const newId = (dice: () => number = Math.random) => Array.from({ length: 7 }, () => Math.floor(36 * dice()).toString(36)).join('');

@@ -35,7 +35,7 @@ test('a design that misses a line, or a batch that is sent back, has no points b
 test('medals, shares and rules are said in plain words', () => {
   assert.deepEqual(MEDALS.map((m) => medalFor(m.from)), MEDALS.map((m) => m.key)); assert.equal(medalFor(0), 'bronze'); assert.equal(medalFor(100), 'platinum'); assert.equal(medalFor(MEDALS[1].from - 1), 'silver');
   assert.equal(oneIn(1 / 80), '1 in 80'); assert.equal(oneIn(0.0123), '1 in 81'); assert.equal(oneIn(0.004), '1 in 250'); assert.equal(oneIn(1 / 1234), '1 in 1,200'); assert.equal(oneIn(0), 'fewer than 1 in 830'); assert.equal(oneIn(1), 'all of them'); assert.equal(oneIn(0.4), '1 in 2.5'); assert.equal(sayLine('cost', 8309), '£8,310'); assert.equal(sayLine('days', 93.9), '94 days'); assert.equal(sayLine('mass', NaN), '–'); assert.equal(sayLine('reliability', 0.0125), '1 in 80 lost'); assert.deepEqual([sayLine('reliability', 0), sayLine('reliability', 1), sayLine('reliability', 0.41)], ['fewer than 1 in 830 lost', 'all of them lost', '41 in 100 lost']); // the same words as on the Make page
-  assert.equal(compare(o, v)[3].name, 'Motors lost'); assert.match(RULES[4], new RegExp(`100 points when it is exact, and none at ${100 * CALL_SPAN}% off.*fault from the shop, the drawing counts`));
+  assert.equal(compare(o, v)[3].name, 'Motors lost'); assert.match(RULES[4], new RegExp(`100 points when it is exact, and none at ${100 * CALL_SPAN}% off.*fault from the shop was in its charge or ended it, the drawing counts`));
   assert.ok(RULES.length >= 4 && RULES.length <= 6); for (const r of RULES) assert.ok(r.length > 40 && r.length < 260 && /\.$/.test(r) && !/undefined|NaN/.test(r), r); assert.match(RULES[5], new RegExp(`Silver: ${MEDALS[2].from}.*Gold: ${MEDALS[1].from}.*Platinum: ${MEDALS[0].from}`));
 });
 
@@ -155,8 +155,8 @@ test('days are scored as they are shown, in whole days', () => {
 });
 
 test('a first motor with a fault from the shop: the call counts against the drawing, and otherwise against what was measured', () => {
-  // batches of the first contract, whose first motor is: sound; read far off by a crack; burst by a flaw; burned through by a bad bond, once far off and once not
-  const o = CONTRACT, d = o.rival.design, bb = burnBackOf(d); for (const [seed, end, bad, isFar] of [[0, 'good', false, false], [2, 'good', false, false], [228, 'good', true, true], [30, 'burst', true, true], [1, 'burned', true, true], [73, 'burned', true, false]] as const) {
+  // batches of the first contract, whose first motor is: sound; cracked, and still read as usual; read far off by a crack; burst by a flaw; burned through by a bad bond, once far off and once not
+  const o = CONTRACT, d = o.rival.design, bb = burnBackOf(d); for (const [seed, end, bad, isFar] of [[0, 'good', false, false], [2, 'good', true, false], [228, 'good', true, true], [30, 'burst', true, true], [1, 'burned', true, true], [73, 'burned', true, false]] as const) {
     const lot = deliver(d, o, bb, seed), q = fireOne(lot, firstOf(lot)), r = q.result!, drawn = fire(d, { tempC: q.tempC, holds: true }, bb), far = strayOf(d, drawn.peak, r.firing.peak); assert.deepEqual([q.end, faulty(d, q.unit, r, lot.basis, far), !!far], [end, bad, isFar], `batch ${seed}`);
     const exact = (f: typeof drawn) => ({ peak: f.peak, time: f.action, impulse: f.impulse / 1e3 }), against = bad ? drawn : r.firing; near(callScore(exact(against), against), 100, 1e-6); const s = scoreOf(o, d, exact(against), seed), none = scoreOf(o, d, null, seed); if (s.state === 'accepted') near(s.total - none.total, 100 * CALL_SHARE, 1, `batch ${seed}: an exact call has all of its points`);
   }

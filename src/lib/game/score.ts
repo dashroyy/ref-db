@@ -170,8 +170,8 @@ export function adviceOf(lines: ScoreLine[], call: number, k: Known = {}): strin
 }
 /** The causes of a burst that came from the shop. The others lie in the drawing. */
 const SHOP: Cause[] = ['flaw', 'damage', 'crack', 'unbond'];
-/** Did the first motor have a fault, so that its call counts against the motor as drawn? One that was lost: if the cause came from the shop. One that burned to its end: also if it reads further from its drawing than scatter and the gauge explain (`far`, stray.ts); a burst cuts its curve short, so that says nothing there. */
-export const faulty = (d: Bid['design'], u: Unit, r: Result, b: Basis, far: Stray | null): boolean => (r.lost !== 'burst' && !!far) || (!!r.lost && SHOP.includes(explain(d, u, r, b).cause));
+/** Did the first motor have a fault, so that its call counts against the motor as drawn? A crack or a bad bond in its charge is one. One that was lost: if the cause came from the shop. One that burned to its end: also if it reads further from its drawing than scatter and the gauge explain (`far`, stray.ts); a burst cuts its curve short, so that says nothing there. */
+export const faulty = (d: Bid['design'], u: Unit, r: Result, b: Basis, far: Stray | null): boolean => !!u.crack || (r.lost !== 'burst' && !!far) || (!!r.lost && SHOP.includes(explain(d, u, r, b).cause));
 /** Review, plan, make and fire a design for an order. The first motor that left the shop is the acceptance firing that `call` was made for. About 3 ms for each motor, and 50 ms besides. */
 export function scoreOf(o: Order, d: Bid['design'], call: Call | null, seed = o.seed, floor?: Floor): Score {
   const bb = burnBackOf(d), r = review(d, bb, o), bid = bidOf(d, o, bb, undefined, undefined, floor); if (!r.pass) return tally(o, { pass: false, bid, call: 0 });
@@ -187,6 +187,6 @@ export const RULES = [
   'Then your bid stands against that of a rival, on mass, cost, days and reliability. As good as the rival is 50 points, and the customer says how much each of them counts.',
   `100 points take ${pct(SPAN.mass)} less mass, ${pct(SPAN.cost)} less cost, ${pct(SPAN.days)} fewer days, or a plan that loses no more than ${oneIn(LOST.best)}, or half as many as the rival if that is fewer.`,
   `The whole batch is fired. The customer takes one lost motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one takes its share of the points for reliability, and one more than that sends the batch back.`,
-  `Your call of the first firing is ${pct(CALL_SHARE)} of the total. Each of its three numbers has 100 points when it is exact, and none at ${pct(CALL_SPAN)} off. That firing counts as it was measured, a burst too. If the motor had a fault from the shop, the drawing counts instead.`,
+  `Your call of the first firing is ${pct(CALL_SHARE)} of the total. Each of its three numbers has 100 points when it is exact, and none at ${pct(CALL_SPAN)} off. The firing counts as measured, a burst too. If a fault from the shop was in its charge or ended it, the drawing counts instead.`,
   `Bronze: a batch that was accepted. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,
 ];
