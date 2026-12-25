@@ -140,3 +140,20 @@ test('the density register gives the density of the library for the same metal',
   }
   assert.ok(n > 35, `${n} compared`);
 });
+
+test('the basis of the strengths that readers use most is on record, and it fits the values', () => {
+  const basis: Record<string, string> = {
+    'Al 7075-T6': 'typ', 'Al 6061-T6': 'typ', 'Ti-6Al-4V (Gr 5)': 'typ', 'Inconel 718': 'typ', 'A286 (Fe-Ni-Cr)': 'typ',
+    'S355 structural steel': 'min', '4140 (42CrMo4)': 'min', 'CP Ti Grade 2': 'min', '17-4PH (H1025)': 'min', '13-8Mo PH (H1000)': 'min', '301 stainless (full hard)': 'min',
+  };
+  for (const [n, b] of Object.entries(basis)) assert.equal(DETAIL[n]?.basis, b, n);
+  // [entry, yield, ultimate] in ksi, from the sources of the records; the library rounds to 5 MPa or 1%
+  for (const [n, y, u] of [['Al 7075-T6', 73, 83], ['Al 6061-T6', 40, 45], ['Ti-6Al-4V (Gr 5)', 128, 138], ['A286 (Fe-Ni-Cr)', 95, 145], ['17-4PH (H1025)', 145, 155],
+    ['13-8Mo PH (H1000)', 190, 205], ['301 stainless (full hard)', 140, 185], ['CP Ti Grade 2', 40, 50]] as [string, number, number][]) {
+    assert.ok(Math.abs(mat(n).Fty! / (y * 6.89476) - 1) < 0.011, `${n}: yield`);
+    assert.ok(Math.abs(mat(n).Ftu! / (u * 6.89476) - 1) < 0.011, `${n}: ultimate`);
+  }
+  // SSAB prints the EN 10025-2 range as 470 to 630 MPa up to 100 mm; the library gave 510, which is no limit of it
+  assert.equal(mat('S355 structural steel').Ftu, 470);
+  assert.equal(mat('S355 structural steel').Fty, 355);
+});

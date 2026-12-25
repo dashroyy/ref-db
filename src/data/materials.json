@@ -864,7 +864,7 @@
       "summary": "Fabrication / rig steel",
       "family": "steel",
       "density": 7.85,
-      "uts": 510,
+      "uts": 470,
       "yield": 355,
       "maxServiceTemp": 300,
       "weldable": true,
