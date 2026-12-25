@@ -153,10 +153,17 @@ function hint(key: LineKey, k: Known): string {
   const s = d && plan && slowest(d, plan, o, basis?.floor), aside = d && plan && !d.mount && !d.hotInsulation && !isFree(d.port) ? schedule(stepsOf(d, plan.qty, undefined, basis?.floor)).days - Math.min(...Object.values(MOUNTS).map((m) => schedule(stepsOf({ ...d, mount: scaledMount(m, d.caseOd / 200) }, plan.qty, undefined, basis?.floor)).days)) : 0, beside = aside >= 3 ? ` A charge that is made beside the case, loose or potted, would save up to ${Math.floor(aside)} days, and take some room from the propellant.` : '';
   return s ? `What usually moves it: the step that the date waits for, here the ${s.name[0].toLowerCase()}${s.name.slice(1)} (${Math.round(s.days)} days).${beside}` : `What usually moves it: all the steps that set the date together, because no single one does. The Make tab shows them.${beside}`;
 }
+/** The points of the total that a line still leaves open, and the line that leaves most. The check and the report after the batch both ask here, so they name the same one. */
+export const leftIn = (q: Pick<ScoreLine, 'weight' | 'points'>) => ((1 - CALL_SHARE) * q.weight * (100 - q.points)) / 100;
+export const mostIn = (lines: ScoreLine[]) => [...lines].sort((a, b) => leftIn(b) - leftIn(a))[0];
+/** The name of a line in the middle of a sentence, with the two values. */
+export const sayIn = (l: ScoreLine) => `${l.key === 'days' ? 'time' : l.key}${l.key === 'reliability' ? '' : l.said.yours === l.said.rivals ? ` (${l.said.yours}, as the rival)` : ` (${l.said.yours}, the rival ${l.said.rivals})`}`;
+/** What usually moves a line of this design, in the words of the advice. most.ts takes only the places out of it. */
+export const movesIt = (key: LineKey, k: Known) => hint(key, k);
 /** Where the most was left to win for this customer, and what usually moves it. The call is locked after the first firing, so the best of the four lines always comes with it. */
 export function adviceOf(lines: ScoreLine[], call: number, k: Known = {}): string {
-  const left = (q: ScoreLine) => ((1 - CALL_SHARE) * q.weight * (100 - q.points)) / 100, l = [...lines].sort((a, b) => left(b) - left(a))[0], more = left(l), calls = CALL_SHARE * (100 - call); if (Math.max(more, calls) < 0.5) return 'There is nothing left to win on this order.';
-  const rest = more < 0.5 ? '' : `most to win is in the ${l.key === 'days' ? 'time' : l.key}${l.key === 'reliability' ? '' : l.said.yours === l.said.rivals ? ` (${l.said.yours}, as the rival)` : ` (${l.said.yours}, the rival ${l.said.rivals})`}. ${hint(l.key, k)}`;
+  const l = mostIn(lines), more = leftIn(l), calls = CALL_SHARE * (100 - call); if (Math.max(more, calls) < 0.5) return 'There is nothing left to win on this order.';
+  const rest = more < 0.5 ? '' : `most to win is in the ${sayIn(l)}. ${hint(l.key, k)}`;
   return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the peak and to the action time.${rest && ` After that, the ${rest}`}`;
 }
 /** Review, plan, make and fire a design for an order. The first motor that left the shop is the acceptance firing that `call` was made for. About 3 ms for each motor, and 50 ms besides. */

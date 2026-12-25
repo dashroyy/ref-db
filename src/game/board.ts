@@ -16,6 +16,9 @@ import { aboutOf, tidyCode } from '../lib/game/desk.ts';
 import { MISSIONS, missionOf } from '../lib/game/missions.ts';
 import { campaignPage, letterOf } from './campaign.ts';
 import { WEIGHED } from '../lib/game/begin.ts';
+import { sayTally } from '../lib/game/cause.ts';
+import { tally } from './causecard.ts';
+import { dayLine } from './daycard.ts';
 import { h, svg } from './dom.ts';
 import { makeWindow } from './report.ts';
 import { firm, type FirmHooks, type FirmTab } from './company.ts';
@@ -77,7 +80,7 @@ function startOrders() {
 // ---- the board ----
 export type BoardTab = 'contracts' | 'campaign' | 'career' | 'online' | 'workshop' | FirmTab;
 /** `take` puts an order on the bench. `has`: is there a design of the player for this code? `site`: where the pages of the site begin. */
-export interface BoardHooks { site: string; orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean; codes(): string[]; bench: FirmHooks['bench']; /** The motor on the bench, for the page of the workshop. */ motor: FloorHooks['motor']; /** The motor of another company, from a week that is over: at the range, or on the player's own bench. */ watch(g: Guest): void; copy(g: Guest): void }
+export interface BoardHooks { site: string; orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean; codes(): string[]; bench: FirmHooks['bench']; /** The motor on the bench, for the page of the workshop. */ motor: FloorHooks['motor']; /** The motor of another company, from a week that is over: at the range, or on the player's own bench. */ watch(g: Guest): void; copy(g: Guest): void; /** The drawing board with the thrust curve of this day. */ curve(date: string): void }
 const MOST_MILES = 8, OFFERS = 'refdb-motor-offers', TABS: [BoardTab, string][] = [['contracts', 'Contracts'], ['campaign', 'Campaign'], ['career', 'Career'], ['accounts', 'Accounts'], ['workshop', 'Workshop'], ['week', 'This week'], ...(SERVICE ? [['online', 'Online now'] as [BoardTab, string]] : [])], blank = (w: number) => { const s = h('span', { className: 'blank' }); s.style.width = `${w / 10}rem`; return s; };
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -120,6 +123,7 @@ export function makeBoard(hooks: BoardHooks) {
     win.body.replaceChildren(
       h('p', {}, 'Take an order, design a motor that meets every line, and then beat the bid of a rival on the four things that the customer weighs. New here? Begin with ', h('button', { type: 'button', className: 'textual', textContent: 'the campaign', onclick: () => turn('campaign') }), '. ', h('button', { type: 'button', className: 'textual', textContent: 'How it is scored', onclick: () => win.body.querySelector('#board-rules')!.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) })),
       ...(career().done.length ? [] : first), h('div', { className: 'lead' }, h('h3', {}, 'Contract of the day'), h('p', { className: 'hint' }, won ? 'Delivered. ' : '', clock)), deal(daily, 'wide', '', true),
+      ...dayLine(day, () => { win.close(); hooks.curve(day); }),
       h('div', { className: 'lead' }, h('h3', {}, 'Offers'), h('button', { type: 'button', textContent: 'Other offers', id: 'board-other', onclick: () => { newOffers(); hooks.orders.drop(); contracts(); win.body.querySelector<HTMLElement>('#board-other')?.focus({ preventScroll: true }); } })), h('div', { className: 'deals' }, ...offersOf(offers).map((q) => deal(q, 'offer'))),
       ...(career().done.length ? first : []),
       h('div', { className: 'lead' }, h('h3', {}, 'Open a contract by its code')), h('form', { className: 'save', onsubmit: (e: Event) => { e.preventDefault(); show(); } }, h('label', { htmlFor: 'board-code' }, 'Code or link'), box, h('button', { type: 'submit' }, 'Open')), said, spot,
@@ -138,6 +142,7 @@ export function makeBoard(hooks: BoardHooks) {
       h('section', { className: 'rank sheet' }, h('div', {}, h('small', {}, 'Your rank'), h('b', {}, r.name), h('div', { className: 'meter', role: 'img', 'aria-label': r.next ? `${r.count} of ${r.next.from} contracts at silver or better` : 'The highest rank' }, bar), h('p', { className: 'hint' }, r.next ? `${r.next.left} more ${r.next.left === 1 ? 'contract' : 'contracts'} at silver or better for the rank of ${r.next.name.toLowerCase()}.` : 'There is no higher rank.')),
         h('ul', { className: 'medals' }, ...[...MEDALS].reverse().map((m) => { const k = c.done.filter((d) => d.medal === m.key).length; return h('li', { className: k ? '' : 'none' }, medal(k ? m.key : null, 40), h('b', { className: 'n' }, String(k)), h('small', {}, m.name)); })),
         h('div', {}, h('small', {}, 'Contracts of the day, in a row'), h('b', {}, days(n)), h('p', { className: 'hint' }, `${c.streak.best > n ? `Your best is ${days(c.streak.best)}. ` : ''}It counts when the batch is accepted on the day of the contract (UTC).`))),
+      ...(tally().named ? [h('p', { className: 'causes-of' }, h('b', {}, sayTally(tally())), ' of motors that were lost, before the report told them. It brings no points, only practice.')] : []),
       ...milestones(c), h('h3', {}, 'Finished contracts'), all.length ? h('ul', { className: 'finished' }, ...all.map((d) => h('li', {}, medal(d.medal, 28), h('div', {}, h('b', {}, d.title), h('small', {}, `${CUSTOMERS[d.customer as CustomerKey]?.name ?? 'Customer'}. ${kindOf(d)}, ${dateOf(d.when)}${d.daily ? ', contract of the day' : ''}`)), h('span', {}, h('b', { className: 'n' }, String(d.total)), h('small', {}, nameOf(d.medal))), h('div', { className: 'acts' }, again(d), copy(d))))) : h('p', { className: 'hint' }, 'None yet. When a customer accepts a batch, its contract stands here with your best score.'),
       h('p', { className: 'hint' }, kept ? 'The career is kept in this browser only.' : 'This browser window keeps nothing, so the career ends when the page is closed.'));
   };

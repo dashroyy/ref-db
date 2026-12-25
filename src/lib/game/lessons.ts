@@ -136,7 +136,7 @@ export const LESSONS: Lesson[] = [
     task: 'Now the whole motor. Meet every goal at once. Each change moves more than one of them.',
     goals: [between('Impulse at −40 °C', (s) => s.cold.impulse / 1e3, 75, Infinity, ' kN·s'), between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.5, '', 2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), cool, between('Port ÷ throat area', J, 2, Infinity, '', 2), between('Tube, liner, charge', (s) => tubeMass(s.d, s.f.propMass).total, -Infinity, 42, ' kg')],
     hint: 'Go in this order: port, throat, wall, insulation. Then take off mass where a goal has room to spare. "What if" in the full results shows which size does what.',
-    why: 'This is how a motor is really designed: round and round, because everything pulls on everything else. You are ready for the contract.', answer: with_(SANDBOX, { wall: 1.05, insulation: 4, grainLength: 855, throatD: 42 }),
+    why: 'This is how a motor is really designed: round and round, because everything pulls on everything else. You are ready for the first contract. The lessons after this one go with the later ones: a bigger motor, two levels of thrust, a long burn, little room, thin air, a date to keep.', answer: with_(SANDBOX, { wall: 1.05, insulation: 4, grainLength: 855, throatD: 42 }),
   },
   {
     key: 'size', title: 'Eight times the impulse, in the same time', part: 'motor', page: 'motor/propellant-grain', start: SANDBOX,
