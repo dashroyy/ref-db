@@ -164,6 +164,7 @@ const BAD = `1. Break all sharp edges.
       copyText = ['TITLE BLOCK', ...tb.map((r) => `${r.field}: ${r.value}`), '', 'GENERAL NOTES', ...built].join('\n');
       const out: [string, string][] = [];
       if (i.genTol === 'iso2768') out.push(['warn', 'ISO 2768 suits features without a function. Tolerance every functional feature explicitly: seal grooves, pilots, bores, hole patterns. ISO 2768-2 has been replaced by ISO 22081; check which your programme uses.']);
+      if (i.genTol === 'iso2768') out.push(['warn', 'Write the year after ISO 2768. The 2026 edition replaced part 1 of 1989: the class values are the same, but it is only for sizes, not for distances, steps and broken edges.']);
       if (i.std === 'iso' && !envAll) out.push(['', 'Under ISO, a pilot or a seal bore that must be round inside its size needs Ⓔ on the feature, or a form tolerance.']);
       if (i.criticality !== 'none' && i.marking === 'dotpeen') out.push(['warn', 'Dot peen makes an impression. On a critical part, use etch or laser marking, or show where dot peen is permitted.']);
       if (i.criticality !== 'none' && i.ndt === 'none') out.push(['warn', 'A critical part usually needs an NDT method and acceptance class on the drawing.']);

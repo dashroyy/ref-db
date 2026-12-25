@@ -126,8 +126,10 @@ is approximately 1.1 to 1.25 × Ra. Rz cannot be converted exactly: approximatel
   70% of the limit accepts. Three values below the limit accept. Otherwise, take six values: not more than one can be
   above the limit. If two are above it, take twelve values: not more than two can be above the limit. For a lower
   limit, such as Rmr, count the values below it. The **max rule** ("Ra max 0.4") accepts no value above the limit.
-  ISO 21920, which replaced ISO 1302, ISO 4287 and ISO 4288, changed some defaults. It also selects the default cutoff
-  from the tolerance value. Thus write the rule, and the cutoff where it is important, on the drawing. Do not depend on
+- **The default changed in 2021.** ISO 21920 replaced ISO 1302, ISO 4287 and ISO 4288. On a drawing to ISO 21920-1 the
+  **max rule is the default**: "Ra 0.4" with no other sign accepts no value above 0.4. The 16% rule applies only if
+  the callout has the symbol T16%. The symbol of the max rule is Tmax, and the "max" of ISO 1302 is no longer
+  defined. The new standard also selects the default cutoff from the tolerance value. Thus write the rule, and the cutoff where it is important, on the drawing. Do not depend on
   a default that the supplier can read differently.
 - **Other methods.** Optical areal methods (ISO 25178, parameters such as Sa and Sz) measure an area and do not touch
   the surface. Comparison specimens are sufficient for a quick check on the shop floor, but not for acceptance of a
@@ -234,7 +236,8 @@ that need it, and use the general default for all other surfaces.
 - **The symbol** points to the surface, or to an extension line from it. The bar means that material removal is
   required (MRR). The circle means that material removal is not permitted (NMR).
 - **Position a** gives the requirement: the parameter, the rule if it is not the default, and the value. "Ra max 0.4"
-  uses the max rule. "Ra 0.4" uses the default rule of the standard on the drawing.
+  is the form of ISO 1302 for the max rule; ISO 21920-1 has the symbols Tmax and T16% instead. "Ra 0.4" uses the
+  default rule of the standard on the drawing: 16% in ISO 1302, max in ISO 21920-1.
 - **An upper and a lower limit** use U and L: "U Ra 0.8" and "L Ra 0.2".
 - **The filter** can be given before the parameter, for example "0.0025-0.8/Ra 0.4" for λs 2.5 µm and λc 0.8 mm.
 - **Position c** gives the process (for example "ground"), and **position d** gives the lay: = parallel to the plane
@@ -298,8 +301,8 @@ example only**. Push **Load worked example** to apply it.
   Rvk) describe some surfaces better, especially plateau-honed and run-in surfaces.
 - **Typical values for functions.** They are screening values. The seal maker, the bearing maker, the adhesive
   specification and your programme give the real limits.
-- **Standards change.** ISO 21920 replaced ISO 1302, ISO 4287 and ISO 4288, and some defaults changed. Check the
-  edition that your drawing refers to.
+- **Standards change.** ISO 21920 replaced ISO 1302, ISO 4287 and ISO 4288, and the default acceptance
+  rule changed from the 16% rule to the max rule. Check the edition that your drawing refers to.
 
 ## On the drawing
 
