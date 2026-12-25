@@ -195,6 +195,7 @@
       if (k === 'reset') { const l = write(start); touched = performance.now(); say(l.length ? `Not set again: ${nameOf(l)}. Load the page again to clear them.` : 'The tool is as it was when the page opened. Saved cases stay.', l.length ? 0 : 5000); }
     });
     draw();
+    if (matchMedia('(max-width: 50rem)').matches) import('../scripts/calcstrip').then((m) => m.resultStrip(calc)).catch(() => { /* the tool is complete without it */ });
 
     // ---- which inputs drive a result, and which input value gives a target. Both put values in the inputs of the tool and read its results.
     const q = <T extends HTMLElement>(k: string) => study.querySelector<T>(`[data-${k}]`)!;

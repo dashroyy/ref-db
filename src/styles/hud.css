@@ -354,5 +354,24 @@ html.motion-off .flow { animation: none !important; }
    before first paint (ThemeProvider); the lists in zones.mjs decide which items carry adv-only.
    ===================================================================== */
 html:not(.adv) .adv-only, html.adv .core-only { display: none !important; }
+/* calculators under a thumb: a field below 16 px makes an iPhone zoom the page at each tap, a slider needs a target of its own, and
+   the main result stays in view while the inputs change (src/scripts/calcstrip.ts) */
+@media (max-width: 50rem) {
+  .sl-markdown-content .calc :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea), .sl-markdown-content .cc-wrap input { min-height: 2.6rem; font-size: 1rem !important; }
+  .sl-markdown-content .calc .row2 { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+  .sl-markdown-content :is(.calc, .ex-bar) input[type='range'] { height: 2.25rem; }
+  .sl-markdown-content .calc label:has(> :is([type='checkbox'], [type='radio'])) { padding-block: 0.5rem; }
+  .sl-markdown-content .th-sort::after { content: ''; position: absolute; inset: -0.5rem 0; }
+}
+.cc-strip { display: none; }
+@media (max-width: 50rem) {
+  .sl-markdown-content .calc .cc-strip:not([hidden]) {
+    position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; align-items: center; min-height: 3.4rem; margin: 0; padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom)); text-align: left; cursor: pointer;
+    font: 400 0.82rem/1.35 var(--sl-font); color: var(--rd-muted); background: var(--hud-solid); border: 0; border-top: 1px solid var(--hud-edge-strong); border-radius: 0;
+  }
+  .cc-strip b { grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 1.15rem/1.3 var(--sl-font-mono); color: var(--rd-ink); }
+  .cc-strip.bad b { color: var(--rd-accent); } .cc-strip.warn b { color: var(--rd-warn); } .cc-strip.ok b { color: var(--rd-ok); }
+  .cc-strip i { grid-area: 1 / 2 / 3; font-style: normal; font-weight: 500; color: var(--rd-ink); }
+}
 /* the phone menu footer: every control keeps its own height when the row wraps */
 .mobile-preferences { align-items: center; row-gap: 0.5rem; }
