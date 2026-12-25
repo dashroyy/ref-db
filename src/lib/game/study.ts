@@ -112,9 +112,11 @@ export interface Result { key: string; label: string; unit: string; group: strin
 /** The lines whose value is a result already, and the unit of the others. */
 const SAME: Record<string, string> = { length: 'length', burnMin: 'time', burnMax: 'time', range: 'peak', area: 'even' }, UNIT: Record<string, string> = { impulse: 'kN·s', heat: '°C', skin: '°C', tail: 'mm', ash: '%', wear: '%', thrust: 'kN' }, NOTE: Record<string, string> = { impulse: 'least of cold and hot', thrust: 'hottest day', heat: 'hottest day', skin: 'hottest day', burst: 'hottest day' };
 const PLACES: Record<string, number> = { impulse: 1, heat: 0, skin: 0, tail: 0, ash: 1, wear: 1, thrust: 1, steady: 1 };
-/** The results of a study of this motor. `checks`: its lines, as the bench checks them now. */
-export function resultsFor(a: Pick<Ask, 'sandbox' | 'terms'>, checks: Pick<Check, 'key' | 'label' | 'better'>[]): Result[] {
-  const has = new Set(checks.map((c) => c.key)), of = (key: string) => Object.entries(SAME).filter(([l, k]) => k === key && has.has(l)).map(([l]) => l), r = (group: string, key: string, label: string, unit: string, k: number, better?: Result['better'], plan?: true): Result => ({ key, label, unit, group, k, lines: of(key), ...(better ? { better } : {}), ...(plan ? { plan } : {}) });
+/** Places after the point for results that go from a motor for a bench to one of ten tonnes: three or four digits that count. `d`: the present motor. */
+export function placesFor(d: MotorDesign): Record<string, number> { const f = factsOf(d), at = (v: number, digits: number) => (v > 0 ? Math.max(0, Math.min(3, digits - 1 - Math.floor(Math.log10(v)))) : 2); return { thrust: at(f.thrust, 4), mean: at(f.mean, 4), total: at(f.impulse, 3), mass: at(f.mass, 4), prop: at(f.prop, 4) }; }
+/** The results of a study of this motor. `checks`: its lines, as the bench checks them now. `places`: those of placesFor. */
+export function resultsFor(a: Pick<Ask, 'sandbox' | 'terms'>, checks: Pick<Check, 'key' | 'label' | 'better'>[], places: Record<string, number> = {}): Result[] {
+  const has = new Set(checks.map((c) => c.key)), of = (key: string) => Object.entries(SAME).filter(([l, k]) => k === key && has.has(l)).map(([l]) => l), r = (group: string, key: string, label: string, unit: string, k: number, better?: Result['better'], plan?: true): Result => ({ key, label, unit, group, k: places[key] ?? k, lines: of(key), ...(better ? { better } : {}), ...(plan ? { plan } : {}) });
   return [
     r('Firing at 20 °C', 'peak', 'Peak pressure', 'MPa', 2), r('Firing at 20 °C', 'thrust', 'Peak thrust', 'kN', 2), r('Firing at 20 °C', 'mean', 'Mean thrust', 'kN', 2), r('Firing at 20 °C', 'total', 'Impulse', 'kN·s', 1, 'more'), r('Firing at 20 °C', 'time', 'Action time', 's', 2), r('Firing at 20 °C', 'isp', 'Specific impulse', 's', 1, 'more'), r('Firing at 20 °C', 'even', 'Burning area, max ÷ min', '', 2, 'less'),
     ...checks.filter((c) => !(c.key in SAME)).map((c): Result => ({ key: `c.${c.key}`, label: c.label, ...(NOTE[c.key] ? { about: NOTE[c.key] } : {}), unit: UNIT[c.key] ?? '', group: 'Lines of the check', k: PLACES[c.key] ?? 2, lines: [c.key], better: c.better })),
@@ -127,7 +129,7 @@ export const FIRST_TICKS = ['peak', 'total', 'c.burst', 'c.heat', 'mass', 'cost'
 /** A result as it is read. The motors lost are a share, and small shares read better as one in so many. */
 export function say(r: Pick<Result, 'key' | 'unit' | 'k'>, v: number | undefined, unit = true): string {
   if (v === undefined || Number.isNaN(v)) return '–'; if (v === Infinity) return r.key === 'c.port' ? 'no port' : '∞'; if (r.key === 'cost') return pounds(v); if (r.key === 'lost') return v > 0 ? `${v.toFixed(v < 9.95 ? 1 : 0)}%${unit ? `, ${oneIn(v / 100)}` : ''}` : unit ? 'none in 2,500' : '0%';
-  const s = v.toFixed(r.k), n = Number(s) === 0 ? s.replace('-', '') : s.replace('-', '−'); return !unit || !r.unit ? n : r.unit === '%' ? `${n}%` : `${n} ${r.unit}`;
+  const s = Math.abs(v) >= 1e4 ? v.toLocaleString('en-GB', { minimumFractionDigits: r.k, maximumFractionDigits: r.k }) : v.toFixed(r.k), n = Number(s) === 0 ? s.replace('-', '') : s.replace('-', '−'); return !unit || !r.unit ? n : r.unit === '%' ? `${n}%` : `${n} ${r.unit}`;
 }
 
 const marked = (c: Check, d: MotorDesign): Mark => { const n = Math.abs(c.need) || 1, low = c.key === 'range' ? propOf(d).range[0] : null, m = !Number.isFinite(c.is) ? (c.pass ? 9 : -9) : Math.max(-9, Math.min(9, low !== null ? Math.min(c.need - c.is, c.is - low) / n : (c.better === 'more' ? c.is - c.need : c.need - c.is) / n)); return { key: c.key, is: c.is, need: c.need, m: c.pass ? Math.max(0, m) : Math.min(-1e-9, m), pass: c.pass, value: c.value, limit: c.limit }; };

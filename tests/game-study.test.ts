@@ -9,12 +9,13 @@ import { choiceOf } from '../src/lib/game/options.ts';
 import { startFor } from '../src/lib/game/orders.ts';
 import { CALL_SHARE, compare, weighed } from '../src/lib/game/score.ts';
 import { factsOf, swap } from '../src/lib/game/swap.ts';
+import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import { usualCheck } from '../src/lib/game/usual.ts';
 import { failsAt, ticksOf, bandsOf } from '../src/game/studydraw.ts';
 import { studyFile, type Source } from '../src/lib/game/files.ts';
 import { entriesOf } from '../src/game/find.ts';
 import { readFileSync } from 'node:fs';
-import { BASE, alsoOf, barsOf, bestOf, blocky, checkAt, contourOf, drawnMargin, failsOf, filled, holdsFor, knobsOf, listsOf, motorAt, planAt, resultsFor, runsOf, say, sayOne, sayTwo, spanFor, spotsOf, stepsBy, tableOf, throughNow, turnedOf, valuesOf, type Ask, type Step } from '../src/lib/game/study.ts';
+import { BASE, alsoOf, barsOf, bestOf, blocky, checkAt, contourOf, drawnMargin, failsOf, filled, holdsFor, knobsOf, listsOf, placesFor, motorAt, planAt, resultsFor, runsOf, say, sayOne, sayTwo, spanFor, spotsOf, stepsBy, tableOf, throughNow, turnedOf, valuesOf, type Ask, type Step } from '../src/lib/game/study.ts';
 
 const ask = (d: MotorDesign, sandbox: boolean, q: Partial<Ask>, order: Order = CONTRACT): Ask => ({ kind: 'one', d, sandbox, order, asked: null, terms: termsOf(sandbox ? 12 : null, order), mixes: [], hold: 'none', ...q });
 const knob = (d: MotorDesign, key: string, sandbox = true) => knobsOf(d, sandbox, { temp: true, qty: 12 }).find((k) => k.key === key)!;
@@ -134,4 +135,10 @@ test('the axes have round numbers, a map at most twelve bands, and a number of t
 test('the search and the page lead to it, and the window never says which way a missed line is met', () => {
   const page = readFileSync('src/pages/game/index.astro', 'utf8'), look = readFileSync('src/game/looktest.ts', 'utf8'), win = readFileSync('src/game/study.ts', 'utf8'); assert.equal(entriesOf(SANDBOX, null).filter((e) => e.study).length, 1); for (const w of ['sensitivity', 'carpet', 'sweep', 'design study']) assert.ok(entriesOf(DRAFT, CONTRACT).find((e) => e.study)!.words.includes(w), w); assert.match(page, /id="b-study"/); assert.match(look, /\$\('b-study'\)\.onclick/);
   assert.doesNotMatch(win, /would meet|rival/i); const ids = [...win.matchAll(/id: '([\w-]+)'/g)].map((m) => m[1]); for (const id of ids) assert.ok(!page.includes(`id="${id}"`), `${id} is on the page already`); // two elements with one id: the wrong one answers
+});
+
+test('a small motor and a giant read with three or four digits that count', () => {
+  const of = (v: number, d: MotorDesign, key: string) => say(resultsFor(ask(d, true, {}), [], placesFor(d)).find((r) => r.key === key)!, v), at = (i: number) => buildTemplate(TEMPLATES.find((t) => t.name === ['Bench size', 'Workhorse', 'Giant'][i])!);
+  for (const [i, key, lo, hi] of [[0, 'total', 3, 3], [1, 'total', 3, 3], [2, 'total', 3, 5], [0, 'thrust', 3, 4], [1, 'thrust', 4, 4], [2, 'thrust', 4, 4], [0, 'mass', 3, 4], [1, 'mass', 4, 4], [2, 'mass', 4, 4]] as const) { const d = at(i), f = factsOf(d), v = key === 'total' ? f.impulse : f[key], n = of(v, d, key).replace(/ .*$/, ''), digits = n.replace(/^0\.0*|[.,]/g, '').length; assert.ok(digits >= lo && digits <= hi, `${key} ${n}`); }
+  assert.equal(say({ key: 'total', unit: 'kN·s', k: 0 }, 17100.4), '17,100 kN·s');
 });

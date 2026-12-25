@@ -8,7 +8,7 @@ import { sameDesign } from '../lib/game/link.ts';
 import type { Terms } from '../lib/game/making.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import type { OwnMix } from '../lib/game/ownmix.ts';
-import { FIRST_TICKS, alsoOf, bestOf, holdsFor, knobsOf, listsOf, resultsFor, say, sayOne, sayTwo, spanFor, stepsBy, tableOf, throughNow, turnedOf, valuesOf, withUnit, type Ask, type Hold, type Kind, type Knob, type List, type Result, type Step } from '../lib/game/study.ts';
+import { FIRST_TICKS, alsoOf, bestOf, holdsFor, knobsOf, listsOf, placesFor, resultsFor, say, sayOne, sayTwo, spanFor, stepsBy, tableOf, throughNow, turnedOf, valuesOf, withUnit, type Ask, type Hold, type Kind, type Knob, type List, type Result, type Step } from '../lib/game/study.ts';
 import { usualCheck } from '../lib/game/usual.ts';
 import { h, morph, off } from './dom.ts';
 import { label } from './icons.ts';
@@ -20,7 +20,8 @@ import { makeRunner, stepOf, type Run } from './studyrun.ts';
 
 /** What is on the bench. `called`: the days between the coldest and the hottest are open (sweep.ts). */
 export interface Bench { d: MotorDesign; sandbox: boolean; order: Order; asked: Asked | null; terms: Terms; mixes: OwnMix[]; called: boolean }
-export interface StudyHooks { now(): Bench; use(d: MotorDesign, said: string): void; source(): Source }
+/** `done`: a study has ended while its window was shut. */
+export interface StudyHooks { now(): Bench; use(d: MotorDesign, said: string): void; source(): Source; done(said: string): void }
 
 const KINDS: [Kind, string, string][] = [['one', 'One size', 'Curves over one size'], ['two', 'Two sizes', 'A map of two sizes, with the window of motors that pass'], ['list', 'A choice', 'The options of a list, side by side'], ['move', 'What moves it', 'A small step of every size, the strongest first']];
 const HOLDS: Record<Hold, [name: string, about: string]> = { none: ['Nothing else changes', 'Only what is varied changes.'], peak: ['Keep the peak pressure', 'The throat is sized again for each motor, so that all of them have the peak pressure of the present one.'], strength: ['Keep the strength of the case', 'The wall is sized again for each motor, so that all of them hold as much pressure as the present one.'] };
@@ -47,7 +48,7 @@ export function makeStudy(hooks: StudyHooks) {
   win.top.append(h('div', { className: 'seg', role: 'group', 'aria-label': 'Kind of study' }, ...tabs)); win.body.append(h('div', { className: 'st' }, h('div', { className: 'seg st-tabs' }, ...page), l, mid, r, h('div', { className: 'st-e' }, state, prog, csv, pic, use)), live); turn(0);
 
   // ---- running ----
-  let due = 0, last = 0; const soon = (r_: Run) => { if (due) return; const wait = r_.state === 'going' ? Math.max(0, (r_.ask.kind === 'two' ? 350 : 120) - (performance.now() - last)) : 0; due = window.setTimeout(() => { due = 0; last = performance.now(); if (!win.box.open) return; if (cur()?.run === r_) paint(); foot_(); }, wait); };
+  let due = 0, last = 0; const soon = (r_: Run) => { if (due) return; const wait = r_.state === 'going' ? Math.max(0, (r_.ask.kind === 'two' ? 350 : 120) - (performance.now() - last)) : 0; due = window.setTimeout(() => { due = 0; last = performance.now(); if (!win.box.open) { if (r_.state === 'done') { const e = kept.find((q) => q.run === r_); if (e) hooks.done(e.name); } return; } if (cur()?.run === r_) paint(); foot_(); }, wait); };
   const runner = makeRunner(soon), going = () => cur()?.run.state === 'going';
   /** The question as it is set now, or null with the reason in `bad`. */
   const asking = (): Ask => {
@@ -128,7 +129,7 @@ export function makeStudy(hooks: StudyHooks) {
       h('table', { className: 'st-t', 'data-k': 'tab' }, h('thead', {}, head), ...[...new Set(e.results.map((z) => z.group))].map((g) => h('tbody', { 'data-k': `b-${g}` }, h('tr', { className: 'g' }, h('th', { colSpan: 5, scope: 'rowgroup' }, g)), ...rows(g))))]);
     const u = px(1), W = Math.floor(traces.parentElement!.clientWidth / u), H = Math.floor(traces.parentElement!.clientHeight / u); if (W > 60 && H > 60) drawTraces(pens(traces, W, H), { run: e.run, what: see.what, at: mv ? null : (s ?? null), knob: a.kind === 'one' ? knob(a.x!.key, e.knobs) : null, stacked: see.stacked, two: pair }); aria(e, s); foot_();
   };
-  let saidLast = '', speak = 0; const aria = (e: Entry, s: Step | undefined) => { const w = `${where(e)}: ${s?.d ? `${s.pass ? 'meets every line' : `misses ${s.lines.filter((q) => !q.pass).map((q) => low(e.labels[q.key] ?? q.key)).join(', ')}`}. ${(e.run.ask.kind === 'two' ? [res(e, see.colour), ...(see.lines ? [res(e, see.lines)] : [])] : e.run.ask.kind === 'move' ? [] : picked(e)).map((q) => `${low(q.label)} ${sayOf(q, s)}`).join(', ')}` : e.run.ask.kind === 'move' ? '' : (s?.no ?? 'not worked out')}`; view.setAttribute('aria-valuetext', w); if (w !== saidLast && document.activeElement === view) { saidLast = w; clearTimeout(speak); speak = window.setTimeout(() => { live.textContent = w; }, 500); } };
+  let saidLast = '', speak = 0; const aria = (e: Entry, s: Step | undefined) => { const w = `${where(e)}: ${s?.d ? `${s.pass ? 'meets every line' : `misses ${s.lines.filter((q) => !q.pass).map((q) => low(e.labels[q.key] ?? q.key)).join(', ')}`}. ${(e.run.ask.kind === 'two' ? [res(e, see.colour), ...(see.lines ? [res(e, see.lines)] : [])] : e.run.ask.kind === 'move' ? [] : picked(e)).map((q) => `${low(q.label)} ${sayOf(q, s)}`).join(', ')}` : e.run.ask.kind === 'move' ? '' : (s?.no ?? 'not worked out')}`; const n = e.run.ask.kind === 'one' ? e.run.ask.x!.values.length : e.run.ask.kind === 'list' ? e.run.ask.options!.length : e.run.ask.kind === 'move' ? e.run.ask.knobs!.length : 0; if (n) { view.setAttribute('aria-valuemin', '1'); view.setAttribute('aria-valuemax', String(n)); view.setAttribute('aria-valuenow', String((at(e)?.i ?? 0) + 1)); } else for (const k of ['min', 'max', 'now']) view.removeAttribute(`aria-value${k}`); view.setAttribute('aria-valuetext', w); if (w !== saidLast && document.activeElement === view) { saidLast = w; clearTimeout(speak); speak = window.setTimeout(() => { live.textContent = w; }, 500); } };
 
   // ---- the foot ----
   const canUse = (e: Entry | null): string | null => { if (!e) return 'Run a study first.'; if (e.run.ask.kind === 'move') return null; const s = e.at && stepOf(e.run, e.at.i, e.at.j); if (!s?.d) return 'There is no motor at this place.'; if (e.bench.sandbox !== bench.sandbox || e.bench.order !== bench.order) return 'This study was made for another order.'; return sameDesign(s.d, bench.d) ? 'This is the motor on the bench.' : null; };
@@ -178,7 +179,7 @@ export function makeStudy(hooks: StudyHooks) {
 
   /** What can be asked of the motor on the bench. A range that was set stays as long as the motor can have it. */
   const load = () => {
-    bench = hooks.now(); knobs = knobsOf(bench.d, bench.sandbox, { temp: bench.sandbox || bench.called, ...(bench.sandbox ? { qty: bench.terms.qty } : {}) }); lists = listsOf(bench.d, bench.sandbox ? null : bench.order, bench.mixes); const lines = bench.sandbox ? usualCheck(bench.d, burnBackOf(bench.d), bench.asked).checks : linesOf(bench.order, bench.d); results = resultsFor(bench, lines); labels = Object.fromEntries(lines.map((q) => [q.key, q.label])); limits = new Map(lines.map((q) => [q.key, q.limit]));
+    bench = hooks.now(); knobs = knobsOf(bench.d, bench.sandbox, { temp: bench.sandbox || bench.called, ...(bench.sandbox ? { qty: bench.terms.qty } : {}) }); lists = listsOf(bench.d, bench.sandbox ? null : bench.order, bench.mixes); const lines = bench.sandbox ? usualCheck(bench.d, burnBackOf(bench.d), bench.asked).checks : linesOf(bench.order, bench.d); results = resultsFor(bench, lines, placesFor(bench.d)); labels = Object.fromEntries(lines.map((q) => [q.key, q.label])); limits = new Map(lines.map((q) => [q.key, q.limit]));
     const has = (key: string) => knobs.some((k) => k.key === key), ax = (key: string): Axis => { const [from, to] = spanFor(knob(key)); return { key, from, to }; }, first = (...keys: string[]) => keys.find(has) ?? knobs[0].key; const fresh = !set || !setFor || !sameDesign(setFor, bench.d);
     if (!set) set = { one: { ...ax(first('throatD')), n: 25, hold: 'none' }, two: { x: ax(first('throatD')), y: ax(first('grainLength', 'wall')), n: 17, hold: 'none' }, list: { key: lists.find((q) => q.key === 'propellant')?.key ?? lists[0].key, fair: true }, move: { by: 0.05, hold: 'none' } };
     else if (fresh) { const again = (a: Axis, or: string) => { const k = has(a.key) ? knob(a.key) : null; if (!k) Object.assign(a, ax(first(or))); else if (k.now < a.from || k.now > a.to || a.from < k.min || a.to > k.max) Object.assign(a, ax(a.key)); }; again(set.one, 'throatD'); again(set.two.x, 'throatD'); again(set.two.y, 'wall'); if (set.two.x.key === set.two.y.key) set.two.y = ax(first(set.two.x.key === 'wall' ? 'throatD' : 'wall')); if (!lists.some((q) => q.key === set.list.key)) set.list.key = lists[0].key; } setFor = bench.d;
