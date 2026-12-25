@@ -2,12 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apart } from '../src/lib/game/apart.ts';
-import { CONTRACT, SANDBOX, SCATTER, burnBackOf, deliver, fireOne, setMetal, type Order } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, SCATTER, burnBackOf, deliver, fireOne, setMetal, tempOf, type Order } from '../src/lib/game/contract.ts';
 import { KNOCK_MOST, explain, setMake } from '../src/lib/game/make.ts';
 import { fire, propOf, strengths, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
 import { choicesOf, planOf, sayKnock, shareLost, soundOf, termsOf } from '../src/lib/game/making.ts';
 import { onTheStand } from '../src/lib/game/record.ts';
 import { FAR, sayBand, sayFar, sayKinds, strayOf } from '../src/lib/game/stray.ts';
+import { beforeCall } from '../src/lib/game/sweep.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
 const long = setMake(buildTemplate(TEMPLATES.find((t) => t.name === 'Long burn')!), { charge: 'none' }), longBB = burnBackOf(long);
@@ -52,4 +53,9 @@ test('a wound case with less to spare is lost to knocks, and then an inspection 
 
 test('the words of an inspection fit the case: a weld is named only where there is one', () => {
   const says = (d: MotorDesign) => choicesOf(d).find((c) => c.key === 'look')!.options.map((o) => o.about).join(' '); assert.match(says(setMake(SANDBOX, { route: 'weld' })), /weld then counts for less/); assert.doesNotMatch(says(setMake(SANDBOX, { route: 'flow' })), /weld/); assert.doesNotMatch(says(wound(1)), /weld|deeper than|flaw/i); assert.match(says(wound(1)), /a tenth of their strength/);
+});
+
+test('before the call only the two days that size the design are open, and neither answers it', () => {
+  let near = 0; for (let seed = 1; seed <= 200; seed++) { const o = { ...CONTRACT, seed }, T = tempOf(o, 0), ends = beforeCall(o, T); assert.deepEqual(ends.map((e) => e.tempC), [o.tCold, o.tHot]); for (const e of ends) { const by = Math.abs(e.tempC - T) <= 3; if (by) near++; assert.deepEqual(e.shut, by ? ['thrust', 'time'] : []); } }
+  assert.ok(near > 3 && near < 60, `${near} of 200 first firings are at one of the two days`);
 });
