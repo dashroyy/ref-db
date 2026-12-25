@@ -148,3 +148,14 @@ test('sizes that must be in order: clearance holes, heads, and screw heads in th
   for (const r of R.socketHeads as Any[]) { assert.equal(r.kMax, r.d, `M${r.d}: the head is as high as the thread`); assert.ok(r.dwMin < r.dkMax && r.socket < r.dkMax, `M${r.d}`); if (r.d > 1.6) assert.equal(r.bRef, 2 * r.d + 12, `M${r.d}`); }
   for (const r of R.hexHeads as Any[]) near(r.eMin, 1.13 * (r.grade === 'A' ? r.sMinA : r.sMinB), 0.011, `M${r.d} across corners`);
 });
+
+test('the same value in two places: fastener heads, and O-ring tolerances', async () => {
+  const { HEADS } = await import('../src/lib/access.ts'), { bs4518IdTol, BS4518 } = await import('../src/lib/oringdb.ts'), { CS_TOL } = await import('../src/lib/oring.ts');
+  for (const d in HEADS) {
+    const h = HEADS[d], s = (R.socketHeads as Any[]).find((r) => r.d === +d)!, x = (R.hexHeads as Any[]).find((r) => r.d === +d)!;
+    assert.deepEqual([h.shcsDk, h.shcsKey, h.hexAF, h.hexK], [s.dkMax, s.socket, x.s, x.k], `M${d}`);
+    assert.ok(h.cbore > s.dkMax + 0.33, `M${d}: a knurled head (up to 0.33 mm larger) goes into the counterbore`);
+  }
+  for (const r of BS4518) { assert.equal(bs4518IdTol(r.id), r.idTol, `BS 4518 ${r.dash}`); assert.equal(CS_TOL[r.cs.toFixed(2)], r.csTol, `BS 4518 ${r.dash} section`); }
+  for (const r of AS568.rings as Any[]) if (CS_TOL[r.cs.toFixed(2)] !== undefined) assert.equal(CS_TOL[r.cs.toFixed(2)], r.csTol, `${r.dash} section`);
+});
