@@ -222,6 +222,8 @@ export interface ChargeFlaw { kind: 'crack' | 'unbond'; count: number; share: nu
 export const skinOf = (d: MotorDesign) => (isLooseIn(d) ? 'its sleeve' : isPotted(d) ? 'its filler' : 'the case');
 const BOND = 0.03, KT = 1.8; // GAME: the share of charges with a bad bond, and the strain at the tips of a star or slots ÷ that of a round bore
 const equalBore = (b: Basis) => 2 * Math.sqrt(b.bb.portArea0 / Math.PI), expand = (d: MotorDesign) => TOUGH[matOf(d)]?.alpha ?? 2e-6; // 2e-6: SITE, the wound case of the library
+/** The gap round a loose charge at a temperature, mm on the radius. SITE: it is made at 20 °C, and propellant grows and shrinks several times as much as the case round it. */
+export const gapAt = (d: MotorDesign, T: number) => (d.mount?.kind === 'loose' ? d.mount.gap - (grainOd(d) / 2) * (1e-4 - expand(d)) * (T - T_REF) : 0);
 /** Bore strain of the coldest day. SITE: strain, expansion, stress-free at 60 °C and strain capability of the propellant-grain page. */
 export function coldStrain(d: MotorDesign, b: Basis) {
   const dT = Math.min(0, b.cold - 60), strain = thermalBoreStrain({ boreD: equalBore(b), od: grainOd(d), alphaP: 1e-4, alphaC: expand(d), dT } as GrainStructInputs) * (d.port.kind === 'circular' ? 1 : KT); return { strain, capability: strainCapability(b.cold, PROPELLANT_CLASSES[0]) / 100 };

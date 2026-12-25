@@ -12,6 +12,7 @@
 // All points are game values.
 
 import { CALL_SPAN, FIELDS, batch, bidOf, burnBackOf, callScore, caseLimit, rangeOf, review, setMetal, setPort, type Bid, type Call, type Extra, type Order, type Weights } from './contract.ts';
+import { isFree } from '../grain.ts';
 import { thrustCoefficient } from '../nozzle.ts';
 import { billOf, type Masses } from './cost.ts';
 import { bondOf } from './heat.ts';
@@ -19,6 +20,7 @@ import { isWound, routesFor, setMake, wallHeat, type Basis } from './make.ts';
 import { oneIn } from './making.ts';
 import { massOf } from './mass.ts';
 import { P_AMB, T_REF, burnedShare, exitLoss, fire, insulationZones, metalOf, nozzleLoss, propOf, type MotorDesign } from './motor.ts';
+import { MOUNTS, scaledMount } from './mount.ts';
 import { overall } from './outline.ts';
 import { schedule, stepsOf, type Plan } from './plan.ts';
 import { stayTime } from './portburn.ts';
@@ -147,7 +149,8 @@ function hint(key: LineKey, k: Known): string {
     const round = d && roundOf(d, o), core = (e: MotorDesign) => billOf(e, NOTHING, basis?.charge ?? 0, plan!.qty).one, simple = !d || (round && (!plan || core(d) - core(round) > 0.02 * plan.cost)); // in a large batch the core costs next to nothing
     return `What usually moves it: ${rows.length ? `the largest parts of your bill, here the ${rows[0].name} (${sayLine('cost', rows[0].one)} for each motor) and the ${rows[1].name} (${sayLine('cost', rows[1].one)})` : 'a cheaper route for the case'}${simple ? `, and a round bore${d?.rear || d?.grooves ? ' from end to end' : ''}, because its core is simple` : ''}.`;
   }
-  const s = d && plan && slowest(d, plan, o); return s ? `What usually moves it: the step that the date waits for, here the ${s.name[0].toLowerCase()}${s.name.slice(1)} (${Math.round(s.days)} days).` : 'What usually moves it: all the steps that set the date together, because no single one does. The Make tab shows them.';
+  const s = d && plan && slowest(d, plan, o), aside = d && plan && !d.mount && !d.hotInsulation && !isFree(d.port) ? schedule(stepsOf(d, plan.qty)).days - Math.min(...Object.values(MOUNTS).map((m) => schedule(stepsOf({ ...d, mount: scaledMount(m, d.caseOd / 200) }, plan.qty)).days)) : 0, beside = aside >= 3 ? ` A charge that is made beside the case, loose or potted, would save up to ${Math.floor(aside)} days, and take some room from the propellant.` : '';
+  return s ? `What usually moves it: the step that the date waits for, here the ${s.name[0].toLowerCase()}${s.name.slice(1)} (${Math.round(s.days)} days).${beside}` : `What usually moves it: all the steps that set the date together, because no single one does. The Make tab shows them.${beside}`;
 }
 /** Where the most was left to win for this customer, and what usually moves it. The call is locked after the first firing, so the best of the four lines always comes with it. */
 export function adviceOf(lines: ScoreLine[], call: number, k: Known = {}): string {
