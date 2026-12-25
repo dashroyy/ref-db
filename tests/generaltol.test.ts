@@ -57,3 +57,11 @@ test('feature control frames: the usual errors', () => {
   assert.ok(levels(f({ char: 'concentricity', mod: '' })).includes('warn'), 'removed from ASME 2018');
   assert.ok(levels(f({ char: 'circularity', dia: false, mod: '', datums: [], projected: 10 })).includes('bad'), 'projected zone on circularity');
 });
+
+test('the page and the two tools say that ISO 2768:2026 replaced part 1, and to write the year', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['content/docs/drawing/fits-and-limits.mdx', 'content/docs/drawing/drawing-frame.mdx', 'components/GeneralTolCalc.astro', 'components/DrawingNotesCalc.astro']) {
+    const t = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+    assert.match(t, /2026/, f); assert.match(t, /[Ww]rite the year/, f);
+  }
+});
