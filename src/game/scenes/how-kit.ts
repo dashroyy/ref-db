@@ -46,3 +46,26 @@ export function away(line: Pt[], x: number, y: number) {
   let inside = false, best = Infinity; for (let i = 0, j = line.length - 1; i < line.length; j = i++) { const [x1, y1] = line[i], [x0, y0] = line[j]; if (y1 > y !== y0 > y && x < ((x0 - x1) * (y - y1)) / (y0 - y1) + x1) inside = !inside; const dx = x1 - x0, dy = y1 - y0, u = Math.min(1, Math.max(0, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1))); best = Math.min(best, Math.hypot(x - x0 - u * dx, y - y0 - u * dy)); }
   return inside ? 0 : best;
 }
+
+// ---- the page, drawn small ----
+export const once = <T,>(f: () => T) => { let v: T | undefined; return () => (v ??= f()); };
+/** A pane with a title strip. Gives back where its rows begin. */
+export function pane(p: Pens, title: string, x: number, y: number, w: number, h_: number, k: number) { const g = p.g, s = title ? 21 * k : 0; g.fillStyle = '#2a2b2c'; g.fillRect(x, y, w, h_); g.fillStyle = '#37393a'; g.fillRect(x, y, w, s); g.strokeStyle = '#4b4e50'; g.lineWidth = 1; g.strokeRect(x, y, w, h_); if (title) p.text(title, x + 9, y + 15 * k, { size: 13.5 * k, title: true }); return y + s; }
+export interface Row { k: number; lit?: number; mark?: 'ok' | 'bad' | 'open' | null; tone?: string; h?: number; box?: boolean; paper?: boolean; under?: boolean }
+/** A row of a pane or of a paper: name, value. `lit` 0 to 1: how much it is picked out. `box`: the value stands in a field. */
+export function row(p: Pens, name: string, value: string, x: number, y: number, w: number, o: Row) {
+  const g = p.g, k = o.k, H_ = o.h ?? 23 * k, base = y + H_ / 2 + 4.6 * k, mark = o.mark !== undefined ? 20 * k : 0; if (o.lit) p.at(o.lit, () => { g.fillStyle = o.paper ? '#c5d6e6' : '#2b659c'; g.fillRect(x + 1, y, w - 2, H_); });
+  if (o.mark === 'open') { g.strokeStyle = o.paper ? '#77746c' : '#8d9194'; g.lineWidth = 1.2; g.strokeRect(x + 9, y + H_ / 2 - 4.5, 9, 9); } else if (o.mark) p.tick(x + 13, y + H_ / 2, o.mark === 'ok', 5); if (o.box) { g.fillStyle = '#1f2021'; g.fillRect(x + w - 84 * k, y + 2, 82 * k, H_ - 4); g.strokeStyle = '#797c7f'; g.lineWidth = 1; g.strokeRect(x + w - 84 * k, y + 2, 82 * k, H_ - 4); }
+  p.text(name, x + 9 + mark, base, { size: 13.5 * k, tone: o.under ? INK.acc : o.mark === 'bad' ? INK.bad : o.paper ? '#1c1d1e' : INK.ink }); if (o.under) { g.fillStyle = INK.acc; g.fillRect(x + 9 + mark, base + 2.5, g.measureText(name).width, 1); } if (value) p.text(value, x + w - 10, base, { size: 13.5 * k, align: 'right', bold: true, tone: o.tone ?? (o.paper ? '#1c1d1e' : INK.ink) });
+  g.fillStyle = o.paper ? '#c9c5ba' : '#424446'; g.fillRect(x + 1, y + H_ - 1, w - 2, 1); return y + H_;
+}
+/** A key of the page. `down` 0 to 1 while it is pressed. */
+export function key(p: Pens, s: string, x: number, y: number, w: number, k: number, o: { kind?: 'main' | 'fire'; down?: number } = {}) { const g = p.g, H_ = 27 * k, d = o.down ? Math.sin(Math.PI * Math.min(1, o.down)) : 0; g.fillStyle = o.kind === 'fire' ? blend('#c93a1f', '#8a2611', d) : o.kind === 'main' ? blend('#2b659c', '#1f4c74', d) : blend('#3b3d3f', '#292b2c', d); g.fillRect(x, y, w, H_); g.strokeStyle = o.kind === 'fire' ? '#e8765f' : o.kind === 'main' ? '#5b8fbf' : '#797c7f'; g.lineWidth = 1; g.strokeRect(x, y, w, H_); p.text(s, x + w / 2, y + H_ / 2 + 4.6 * k, { size: 13.5 * k, bold: true, align: 'center', tone: '#fff' }); return [x + w / 2, y + H_ / 2 + 4] as const; }
+/** The sheet of an order. */
+export function paper(p: Pens, x: number, y: number, w: number, h_: number) { const g = p.g; g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + 3, y + 4, w, h_); g.fillStyle = '#eeece6'; g.fillRect(x, y, w, h_); }
+/** The pointer on its way: [second, x, y] for each place, soft from one to the next. It presses at the seconds in `at`. When its way ends at the foot of the picture, it fades out there. */
+export function walk(p: Pens, way: [t: number, x: number, y: number][], at: number[] = []) { const t = p.t; if (t < way[0][0] - 0.5) return; let i = 0; while (i < way.length - 1 && way[i + 1][0] <= t) i++; const a = way[i], b = way[Math.min(way.length - 1, i + 1)], u = a === b ? 0 : (t - a[0]) / (b[0] - a[0]), e = u <= 0 ? 0 : u * u * (3 - 2 * u), hit = at.find((v) => t >= v && t < v + 0.5); const end = way[way.length - 1], left = end[2] > 339 ? Math.min(1, Math.max(0, (end[0] - t) / 0.5)) : 1; if (left > 0) p.at(Math.min(1, (t - way[0][0] + 0.5) / 0.4) * left, () => p.hand(mix(a[1], b[1], e), mix(a[2], b[2], e), hit === undefined ? 0 : (t - hit) / 0.5)); }
+/** How far a press at `at` has gone, 0 to 1, or 0. */
+export const pressed = (t: number, at: number) => (t >= at && t < at + 0.5 ? (t - at) / 0.5 : 0);
+/** A number that is on its way through these places: [second, value]. */
+export const through = (t: number, way: [number, number][]) => { let i = 0; while (i < way.length - 1 && way[i + 1][0] <= t) i++; const a = way[i], b = way[Math.min(way.length - 1, i + 1)], u = a === b ? 0 : Math.max(0, (t - a[0]) / (b[0] - a[0])); return mix(a[1], b[1], u * u * (3 - 2 * u)); };
