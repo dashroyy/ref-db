@@ -43,7 +43,7 @@ export function makeAdviser(hooks: AdviserHooks) {
   return {
     row(l: Line, cures: Cure[], d: MotorDesign, o: Order): HTMLElement {
       const base = `${o.code} ${o.seed} ${idOf(d)} `, id = base + l.key, is = open.has(l.key), f = known.get(id);
-      if (!is) return cureBox(l.key, 'Change', cures, goto, h('button', { type: 'button', className: 'textual ask', 'data-k': `ask-${l.key}`, title: 'Tries every row on this motor. It costs nothing', onclick: () => { open.add(l.key); hooks.again(); const box = document.querySelector<HTMLElement>(`#card [data-k='cure-${l.key}']`); if (box) box.focus({ preventScroll: true }); } }, 'Is one change enough?'));
+      if (!is) return cureBox(l.key, 'Change', cures, goto, h('button', { type: 'button', className: 'textual ask', 'data-k': `ask-${l.key}`, title: 'Tries one row after another on this motor. It costs nothing', onclick: () => { open.add(l.key); hooks.again(); const box = document.querySelector<HTMLElement>(`#card [data-k='cure-${l.key}']`); if (box) box.focus({ preventScroll: true }); } }, 'Is one change enough?'));
       drop(base); if (!f?.done && now?.id !== id && !queue.some((q) => q.id === id)) { queue.push({ id, d, o, l }); queueMicrotask(next); }
       return f && (f.done || f.list.length) ? answer(l, d, cures, f) : cureBox(l.key, 'Change', cures, goto, said('more', 'Trying one change after another…'));
     },
