@@ -20,6 +20,7 @@ const PHRASES: [RegExp, Place][] = [
   [/a (?:tougher metal|case with more strength for its weight|case that stands more heat)/, { part: 'case', choice: 'caseMat' }],
   [/a (?:slightly )?thicker wall|more margin in the wall|no more wall/, { part: 'case', size: 'wall' }],
   [/an X-ray of the charge|a borescope besides the X-ray/, { make: 'charge' }],
+  [/a look into the port with a borescope/, { make: 'charge' }],
   [/an inspection of the case|a better inspection/, { make: 'look' }],
   [/a milder proof test|no proof test|a proof test/, { make: 'proof' }],
   [/a cheaper route for the case/, { make: 'route' }],

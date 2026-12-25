@@ -3,10 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apart } from '../src/lib/game/apart.ts';
 import { CONTRACT, SANDBOX, SCATTER, burnBackOf, deliver, fireOne, setMetal, tempOf, type Order } from '../src/lib/game/contract.ts';
-import { KNOCK_MOST, explain, setMake } from '../src/lib/game/make.ts';
+import { KNOCK_MOST, explain, setMake, type Make } from '../src/lib/game/make.ts';
 import { fire, propOf, strengths, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
-import { choicesOf, planOf, sayKnock, shareLost, soundOf, termsOf } from '../src/lib/game/making.ts';
+import { choicesOf, percent, planOf, pounds, sayKnock, shareLost, soundOf, termsOf } from '../src/lib/game/making.ts';
 import { onTheStand } from '../src/lib/game/record.ts';
+import { placesIn } from '../src/lib/game/places.ts';
+import { DEAR, EVEN, riskOf } from '../src/lib/game/risk.ts';
 import { FAR, sayBand, sayFar, sayKinds, strayOf } from '../src/lib/game/stray.ts';
 import { beforeCall } from '../src/lib/game/sweep.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
@@ -58,4 +60,17 @@ test('the words of an inspection fit the case: a weld is named only where there 
 test('before the call only the two days that size the design are open, and neither answers it', () => {
   let near = 0; for (let seed = 1; seed <= 200; seed++) { const o = { ...CONTRACT, seed }, T = tempOf(o, 0), ends = beforeCall(o, T); assert.deepEqual(ends.map((e) => e.tempC), [o.tCold, o.tHot]); for (const e of ends) { const by = Math.abs(e.tempC - T) <= 3; if (by) near++; assert.deepEqual(e.shut, by ? ['thrust', 'time'] : []); } }
   assert.ok(near > 3 && near < 60, `${near} of 200 first firings are at one of the two days`);
+});
+
+// ---- what the losses would cost, before the range ----
+test('the hint comes when a loss is likely, or when a single one takes more than the contract leaves, and it says from the plan what helps', () => {
+  const at = (make: Partial<Make>) => { const d = setMake(SANDBOX, make), bb = burnBackOf(d); return { d, p: planOf(d, bb, order), r: riskOf(d, bb, order) }; }, blind = at({ charge: 'none' }), seen = at({ charge: 'xray' }), open = at({ look: 'none', charge: 'both' });
+  assert.ok(blind.p.any > DEAR && blind.p.any < EVEN); const r = blind.r!; assert.equal(r.cause, 'charge'); assert.ok(r.each > r.leaves && Math.abs(r.each - blind.p.bill.each) < 1e-9); assert.deepEqual([r.fix!.key, r.fix!.value], ['charge', 'xray']); assert.ok(Math.abs(r.fix!.one - (seen.p.cost - blind.p.cost)) < 1e-9); assert.equal(r.fix!.days, Math.round(seen.p.days) - Math.round(blind.p.days));
+  for (const v of [percent(blind.p.any), pounds(r.each), pounds(r.leaves), pounds(r.fix!.one), `${r.fix!.days} days`, percent(seen.p.any)]) assert.ok(r.text.includes(v), `${v} in: ${r.text}`); assert.ok(shareLost(seen.p) > 0); assert.equal(seen.r, null, 'a small loss is not worth a hint'); assert.equal(open.r!.cause, 'flaw'); assert.ok(open.p.any > EVEN); assert.equal(riskOf(SANDBOX, burnBackOf(SANDBOX), termsOf(12)), null, 'no order, no hint');
+  const rich = { ...order, order: { ...CONTRACT, rival: { ...CONTRACT.rival, cost: 3 * CONTRACT.rival.cost } } }; assert.equal(riskOf(blind.d, burnBackOf(blind.d), rich), null, 'one new motor is no matter for a contract that leaves far more');
+});
+
+test('every hint leads somewhere, also when the design itself is the reason', () => {
+  const bad: [MotorDesign, string][] = [[{ ...SANDBOX, insulation: 0.8 }, 'heat'], [{ ...SANDBOX, grainLength: SANDBOX.grainLength - 25 }, 'short'], [setMake(SANDBOX, { look: 'none' }), 'flaw'], [setMake(SANDBOX, { charge: 'none' }), 'charge']];
+  for (const [d, cause] of bad) { const r = riskOf(d, burnBackOf(d), order)!; assert.ok(r, cause); assert.equal(r.cause, cause); assert.ok(placesIn(r.text).some((b) => b.to), r.text); assert.doesNotMatch(r.text, /NaN|undefined|−/); }
 });
