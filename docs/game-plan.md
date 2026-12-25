@@ -271,6 +271,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `contract.ts`, `orders.ts`, `score.ts`, `career.ts`, `desk.ts` | The lines of an order and their checks; the generator; the score; the career; the designs kept for each order |
 | `results.ts`, `repair.ts`, `words.ts` | Every result with its meaning and working; why a case burst and what would mend it; the explained words |
 | `lessons.ts`, `view.ts`, `link.ts` | The lessons, camera places, the link that holds a design |
+| `helper.ts` | The design helper: from what a motor should do to at most five drafts that differ. It sizes them with `sizeMotor`, as the orders are, and checks them with `review` |
 | `options.ts`, `nozzleset.ts`, `nozzlepath.ts`, `pins.ts`, `templates.ts` | The choices of the motor with their prices, several nozzles, the bell and the tube, the pinned joint, the motors to start from |
 | `company.ts`, `league.ts` | The player's company and its books; the rules of the weekly table, which the service runs too |
 | `naming.ts`, `mark.ts`, `signs.ts`, `livery.ts` | Names that people type; the logo as data and the layers to draw; its symbols; where name and logo stand on a motor |
@@ -293,6 +294,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `panel.ts`, `makepage.ts`, `board.ts`, `rack.ts` | The Design pane, the Make tab, the contract board, the batch with its debrief |
 | `report.ts`, `learn.ts`, `guide.ts`, `words.ts` | Results and Compare, the lessons, the guide for a first visit, the small ? |
 | `picker.ts`, `cross.ts`, `find.ts`, `start.ts`, `saved.ts`, `compare.ts` | The list of options tried live, the section, the search, the window to start from, saved designs, the comparison |
+| `helper.ts`, `helper.worker.ts` | The design helper in that window: its form, its drafts, and the search beside the page |
 | `company.ts`, `league.ts`, `past.ts` | The company's windows and papers, the weekly table, its weeks that are over and their motors |
 | `maker.ts`, `logo.ts`, `livery.ts` | The window that makes a logo; the logo as SVG and on a canvas; name and logo on the motors and the boards |
 | `online.ts` | How many people have the game open now, counted by the service |

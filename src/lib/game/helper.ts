@@ -5,7 +5,7 @@
 import { CONTRACT, burnBackOf, review, type Check, type Extra, type Order } from './contract.ts';
 import { smokeOf, jetOf } from './exhaust.ts';
 import { planOf, termsOf } from './making.ts';
-import { LOOK_MOTOR as CASE, P_AMB, type MotorDesign } from './motor.ts';
+import { LOOK_MOTOR as CASE, P_AMB, metalOf, type MotorDesign } from './motor.ts';
 import { choiceOf, optionOf } from './options.ts';
 import { sizeMotor, type Idea } from './orders.ts';
 import { PROPELLANTS } from './stock.ts';
@@ -43,13 +43,13 @@ const rate = (p: string, MPa: number) => PROPELLANTS[p].a * MPa ** PROPELLANTS[p
 /** Inside of the liner, for a case of 200 mm: heat goes in with the root of time, so a small motor needs more liner for its size. */
 const roomOf = (od: number) => 200 - 2 * (1.2 + 4.8 * Math.sqrt(200 / od));
 /** The thinnest and thickest propellant that each shape can have, as a share of that. Outside it the port is too tight for the gas, or hardly anything is left to burn. */
-const WEB: Record<Exclude<Family, 'end'>, [number, number]> = { star: [0.09, 0.29], slots: [0.1, 0.25], bore: [0.14, 0.36], rod: [0.09, 0.2], sticks: [0.03, 0.058] };
+const WEB: Record<Exclude<Family, 'end'>, [number, number]> = { star: [0.06, 0.29], slots: [0.07, 0.25], bore: [0.14, 0.36], rod: [0.09, 0.2], sticks: [0.03, 0.058] };
 /** Of a few stars or slotted ports with a web, the one whose burning area changes least on the way to the case, and leaves least behind there. mm of a case of 200 mm. */
 const evens = new Map<string, Idea['port']>();
 function evenPort(kind: 'star' | 'slots', web: number, od: number): Idea['port'] {
   const D = roomOf(od), tip = Math.round(D - 2 * web), k = `${kind} ${tip} ${Math.round(D)}`, old = evens.get(k); if (old) return old; const all: Idea['port'][] = [];
   if (kind === 'star') { for (const points of [5, 6, 8]) for (const s of [0.36, 0.44, 0.52, 0.62]) all.push({ kind, points, tipD: tip, valleyD: Math.max(24, s * tip) }); } else for (const slots of [5, 6, 8]) for (const s of [0.36, 0.46, 0.58]) all.push({ kind, slots, slotD: tip, coreD: Math.max(28, s * tip), slotW: 11 });
-  let best = all[0], least = Infinity; for (const port of all) { const bb = burnBackOf({ ...CASE, segments: 1, ends: 0, insulation: (200 - 2 * CASE.wall - D) / 2, port }, 40, 32), a = bb.steps.filter((v) => v.y <= 0.985 * bb.web).map((v) => v.burnArea), swing = Math.max(...a) / Math.min(...a) + 1.5 * bb.sliverFraction; if (swing < least) { least = swing; best = port; } }
+  let best = all[0], least = Infinity; for (const port of all) { const bb = burnBackOf({ ...CASE, segments: 1, ends: 0, insulation: (200 - 2 * CASE.wall - D) / 2, port }, 40, 32), a = bb.steps.filter((v) => v.y <= 0.985 * bb.web).map((v) => v.burnArea), swing = Math.max(...a) / Math.min(...a) + 3 * bb.sliverFraction; if (swing < least) { least = swing; best = port; } }
   evens.set(k, best); return best;
 }
 interface Shape { family: Family; web: number; port: Idea['port']; area: number; open: number; segments: number; ends: number }
@@ -81,12 +81,14 @@ function lengthFor(s: Shape, propellant: string, p: number, q: Ask) {
   const P = PROPELLANTS[propellant], k = q.od / 200, L = (q.impulse * 1e3) / (P.rhoP * 1e-9 * s.area * k * k * P.cStar * CF), throat = (q.impulse * 1e3) / q.time / (CF * p), ratio = s.family === 'end' ? 9 : (s.open * k * k) / throat, shape = L / q.od, whole = L + 1.8 * q.od;
   const far = Math.max(0, Math.log(shape / 9.5), Math.log(0.85 / shape)) + 2 * Math.max(0, Math.log(2.3 / ratio)) + (q.longest ? 2 * Math.max(0, Math.log(whole / q.longest)) : 0); return { L, far };
 }
+/** About how much liner a case needs, mm: heat goes in with the root of time, and a case that may only get warm needs more. Gas reaches the liner at every gap of a charge in pieces. */
+const linerFor = (caseMat: string, family: Family, q: Ask) => (Math.min(q.rest?.tCase ?? 180, metalOf({ ...CASE, caseMat }).maxT) < 150 ? 1.5 + 4.5 * Math.sqrt(q.time) : 1 + 3 * Math.sqrt(q.time)) * (family === 'bore' ? 1.2 : 1);
 /** All trials for a wish, those that should fit first, and of each propellant and family one before the second of any. */
 function trialsFor(role: Want, q: Ask): Trial[] {
   const t = TRY[role], ash = (q.rest?.extra.find((e) => e.key === 'ash')?.limit ?? 9), out: (Trial & { turn: number })[] = [];
   t.stuff.forEach((stuff, si) => [...t.propellants].forEach((propellant, i) => t.p.forEach((p, j) => t.families.forEach((family, f) => {
     if (!within(p, ...PROPELLANTS[propellant].range) || PROPELLANTS[propellant].ash > ash) return; const w = family === 'end' ? { web: 0, far: 0 } : webFor(family, propellant, p, q), s = shapeOf(family, w.web, q.od), l = lengthFor(s, propellant, p, q);
-    const far = w.far + l.far + (family === 'end' ? Math.abs(Math.log(l.L / rate(propellant, p) / q.time)) : 0) + (family === 'bore' && (q.rest?.tCase ?? 180) < 150 ? 0.5 : 0); /* gas reaches the liner at every gap, and this case has to stay cool */ out.push({ role, propellant, p, family, stuff, far, turn: i + 1.5 * j + 1.2 * f + 2 * si });
+    const far = w.far + l.far + (family === 'end' ? Math.abs(Math.log(l.L / rate(propellant, p) / q.time)) : 0) + 1.5 * Math.max(0, Math.log(linerFor(stuff.caseMat ?? 'd6ac', family, q) / (0.07 * q.od))); out.push({ role, propellant, p, family, stuff, far, turn: i + 1.5 * j + 1.2 * f + 2 * si });
   })))); return out.sort((a, b) => Math.round(8 * a.far) - Math.round(8 * b.far) || a.turn - b.turn);
 }
 
@@ -105,8 +107,8 @@ function build(t: Trial, q: Ask): Draft | null {
   const throat = end || q.time > 12 ? { insert: q.time > 25 ? 'tungsten' : 'cc' } : q.rest?.extra.some((e) => e.key === 'wear') ? { insert: t.role === 'cheap' || t.role === 'soon' ? 'fine' : 'cc' } : {}; // graphite does not live through a long burn
   for (let i = 0; i < 5; i++) {
     const s = shapeOf(t.family, end ? 0 : webFor(t.family as Exclude<Family, 'end'>, t.propellant, t.p, q, web).web, q.od), L = lengthFor(s, t.propellant, t.p, q).L, segments = t.family === 'bore' ? Math.min(6, Math.max(1, Math.round(L / (1.75 * q.od)))) : 1;
-    const d = sizeMotor({ caseMat: 'd6ac', make: {}, joint: 'thread', closureMat: 'al', ...t.stuff, ...throat, propellant: t.propellant, p20: t.p, port: s.port, segments, ends: s.ends }, { od: q.od, impulse: q.impulse * 1e3 * more, tCold: q.cold, tHot: q.hot, burstFactor: q.factor * ROOM.factor, tCase: o.tCase - heat, exit }); if (!d) break;
-    const f = factsOf(d), long = q.time / f.time; if (i < 2 && !end && Math.abs(Math.log(long)) > 0.06) { web *= long; best ??= d; continue; }
+    const d = sizeMotor({ caseMat: 'd6ac', make: {}, joint: 'thread', closureMat: 'al', ...t.stuff, ...throat, propellant: t.propellant, p20: t.p, port: s.port, segments, ends: s.ends }, { od: q.od, impulse: q.impulse * 1e3 * more, tCold: q.cold, tHot: q.hot, burstFactor: q.factor * ROOM.factor, tCase: o.tCase - heat, exit }, i ? 4 : 2); if (!d) break; // the first is only to see how long it burns
+    const f = factsOf(d), long = q.time / f.time; if (!end && (!i || (i < 3 && Math.abs(Math.log(long)) > 0.06))) { web *= long; best ??= d; continue; }
     const miss = review(d, f.bb, o).checks.filter((c) => !c.pass && !OWN.has(c.key)).map(missOf), far = miss.reduce((a, m) => a + 0.2 + Math.abs(Math.log(m.by)), 0), by = (key: string) => miss.find((m) => m.key === key)?.by; if (far < least) { least = far; best = d; } if (!miss.length || far > 0.98 * was) break; was = far;
     const I = by('impulse'), h = by('heat'), e = by('nozzle'); if (miss.some((m) => !['impulse', 'heat', 'nozzle', 'burnMin', 'burnMax'].includes(m.key))) break; if (I) more *= 1.005 / I; if (h) heat += (h - 1) * o.tCase + 5; if (e) exit += 0.12; if (!end && (by('burnMin') || by('burnMax'))) web *= long;
   } return best && draftOf(best, q, t.family);

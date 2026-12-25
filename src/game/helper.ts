@@ -8,6 +8,7 @@ import { toScale, trace } from '../lib/game/sketch.ts';
 import { amount } from '../lib/game/span.ts';
 import { factsOf } from '../lib/game/swap.ts';
 import { h, morph } from './dom.ts';
+import { phone } from './size.ts';
 
 export interface HelperHooks { now(): MotorDesign; order(): Order; sandbox(): boolean; load(d: MotorDesign, head: string): void; site: string }
 const whole = (v: number) => Math.round(v).toLocaleString('en-GB');
@@ -26,7 +27,7 @@ export function makeHelper(hooks: HelperHooks) {
   const find = () => {
     const q = { ...ask! }; for (const [k, t] of typed) (q as Record<string, unknown>)[k] = !t.trim() && k === 'longest' ? null : t.trim() ? Number(t.replace(/[\s,](?=\d{3}(\D|$))/g, '').replace(',', '.').replace('−', '-')) : NaN;
     bad = wrong(q) ?? (q.longest !== null && q.longest < 1.5 * q.od ? { key: 'longest', text: 'A motor is at least one and a half times as long as it is wide.' } : null); if (bad) { paint(); box.querySelector<HTMLElement>(`#hp-${bad.key}`)?.focus(); return; }
-    typed.clear(); ask = q; stop(); asked = q; answers = []; done = 0; state = 'busy'; const mine = ++run; paint();
+    typed.clear(); ask = q; stop(); asked = q; answers = []; done = 0; state = 'busy'; const mine = ++run; paint(); if (phone()) box.querySelector('.ask-s')?.scrollIntoView({ block: 'start' }); // on a phone the form fills the window
     try { worker = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { if (mine === run) got(e.data); }; worker.onerror = () => { if (mine !== run) return; worker?.terminate(); worker = null; here(q, mine); }; worker.postMessage(q); } catch { worker = null; here(q, mine); }
   };
   const fill = (q: Ask) => { typed.clear(); bad = null; ask = q; paint(); };
