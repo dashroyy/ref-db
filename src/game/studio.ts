@@ -14,6 +14,8 @@ import { clock, dress, faces, ownMaterials, type Materials } from './materials.t
 import { boresAt, gasAt } from '../lib/game/chamber.ts';
 import { caseWall } from '../lib/game/outline.ts';
 import { oneOf } from '../lib/game/nozzlepath.ts';
+import { gridFor } from '../lib/game/site.ts';
+import { makeFigure, PERSON } from './figure.ts';
 import { endInsulOf, frameAt, grainOd, isPlain, machAt, nozzlesOf, portRadii, propOf, caseRi, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 
 /** Light for the reflections: soft boxes in a dark room, made into an environment map. */
@@ -54,7 +56,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
 
   // The background is the same in every view: neutral grey, a little lighter at the foot of the picture, as in drawing software. The floor has
   // the same colours and takes no light, so of it only a faint grid and the soft shadow of the motor are seen. The grid: 100 mm, and a
-  // clearer line each 500 mm. The lines keep their width, and fade before they run together
+  // clearer line each 500 mm; finer or coarser for a very small or a very large motor. The lines keep their width, and fade before they run together
   const gridU = { value: 1 }, backU = { uTop: { value: untone(BACK[0]) }, uFoot: { value: untone(BACK[1]) } }, BACK_GLSL = 'uniform vec3 uTop, uFoot; varying vec2 vClip; vec3 back(){ return mix(uFoot, uTop, smoothstep(-1.0, 0.7, vClip.x / vClip.y)); }';
   const floorM = new THREE.MeshLambertMaterial({ color: 0 }); floorM.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, backU, { uGrid: gridU }); q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlat, vClip;').replace('#include <project_vertex>', '#include <project_vertex>\nvFlat = position.xy; vClip = gl_Position.yw;');
@@ -192,8 +194,9 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     if (design.rear) more.push({ key: 'rear', x0: (L - 2 * L * design.rear.share) / 1000, x1: L / 1000, text: `second port ${mm(2 * L * design.rear.share)}` }); if (one.tube) more.push({ key: 'tube', x0: (one.tube[0] * k) / 1000, x1: (one.tube[1] * k) / 1000, text: `tube ${mm((one.tube[1] - one.tube[0]) * k)}` });
     return { x0: o.head / 1000, x1: end / 1000, tail: end > o.exitX + 1e-6 ? o.dia / 2000 : (off + re) / 1000 + 0.006 * k, wide: { x: Math.abs(o.dia - design.exitD - 11 * k) < 1e-6 ? o.exitX / 1000 : pinned ? (j.fx * k) / 1000 : (L + 50 * k) / 1000, r: o.dia / 2000 }, case: { x: domeOf(design).x / 1000, r: design.caseOd / 2000 }, k, ...(more.length ? { more } : {}), ...(off ? { circle: { x: o.exitX / 1000, r: off / 1000, text: `circle ⌀ ${mm(2 * off)}` } } : {}), ...(pinned && end > 0 ? { ring: `ring ⌀ ${mm(o.dia)}` } : {}) };
   };
-  // any size of motor fills the same part of the picture, and the squares of the grid stay 100 mm
-  let fit = 1, fitTo = 1, mid = 0, held = false; const middle = () => { const o = overall(design); return (o.head + o.exitX) / 2000; }, place = () => { root.scale.setScalar(fit); gridU.value = fit; root.position.x = -0.0155 - fit * mid; };
+  // any size of motor fills the same part of the picture, and the squares of the grid stay as large as they say. A person beside the motor stands on the floor, which is never further below the axis than 1.25 m
+  const person = makeFigure(); root.add(person); const standBy = () => { person.position.set(personAt(active().spans(explode)), floor.position.y / fit, 0); }, personAt = (s: ReturnType<Motor['spans']>) => Math.min(...Object.values(s).map((q) => q.x0)) - 0.62 - design.caseOd / 4000 /* clear of the size line of the case */, fitOf = (d: MotorDesign) => { const o = overall(d); return Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000), person.visible ? 1.3 / PERSON : Infinity); };
+  let fit = 1, fitTo = 1, mid = 0, held = false; const middle = () => { const o = overall(design); return (o.head + o.exitX) / 2000; }, place = () => { root.scale.setScalar(fit); gridU.value = (fit * gridFor(fitTo)) / 100; root.position.x = -0.0155 - fit * mid; floor.position.y = -floorAt(fit); if (person.visible) standBy(); }, floorAt = (k: number) => Math.max(Math.min(0.36, 1.25 * k), (k * design.caseOd) / 2000 + 0.06);
 
   let selected: PartKey | null = null, explode = 0, explodeTo = 0, section = true, web = 0, webs: ArrayLike<number> | undefined, bare = false; // bare: the stress view takes the place of the motor
   const made = (): Motor[] => [cut, whole].filter((m) => !!m);
@@ -220,8 +223,8 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const show = () => { const m = active(); for (const q of made()) q.group.visible = q === m && !bare; for (const k of NOZZLE) m.parts[k].visible = !mapMesh.visible; fresh = true; mark(); };
   const load = (d: MotorDesign) => {
     const start = !cut && !whole; design = d; for (const m of made()) { dropView(m.group); root.remove(m.group); m.dispose(); } cut = whole = null;
-    const o = overall(d); fitTo = Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000)); if (start) { fit = fitTo; mid = middle(); } place(); dress(M, d);
-    firing = null; axes(); web = burning = 0; webs = undefined; active();
+    fitTo = fitOf(d); if (start) { fit = fitTo; mid = middle(); } dress(M, d);
+    firing = null; axes(); web = burning = 0; webs = undefined; active(); place();
     field.skin(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, d); updateFlow(0); setWear(); mark3(); show();
   };
   // One station of the charge, for a panel that shows its cross-section: a line on both cut faces and round the case, and the edge of the port there
@@ -245,7 +248,8 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     /** Points round the motor in the scene, as it will stand after the zoom to its size: all of it, or some of its parts; whole or exploded; with its size lines, as they stand for a camera that looks from `toward`, or without. */
     around(k: number, only: PartKey[] | null, toward: V3 | null): V3[] {
       const s = active().spans(k), m = middle(), to = (x: number, y: number, z: number): V3 => [-0.0155 + fitTo * (x - m), fitTo * y, fitTo * z];
-      return [...Object.entries(s).filter(([p]) => !only || only.includes(p as PartKey)).flatMap(([, q]) => [q.x0, q.x1].flatMap((x) => Array.from({ length: 12 }, (_, i) => to(x, q.r * Math.cos((i * Math.PI) / 6), q.r * Math.sin((i * Math.PI) / 6))))), ...(toward ? sizeLines(body(), [1e3 * toward[0], 1e3 * toward[1], 1e3 * toward[2]]).filter((q) => !only || q.key === 'dia').flatMap((q) => [q.a, q.b, ...q.ext.map((e) => e[1])]).map((e) => to(...(e as [number, number, number]))) : [])];
+      const at = personAt(s), foot = -floorAt(fitTo) / fitTo, by: V3[] = person.visible && !only ? [-0.29, 0.29].flatMap((x) => [0, PERSON].map((y) => to(at + x, foot + y, 0.1))) : [];
+      return [...by, ...Object.entries(s).filter(([p]) => !only || only.includes(p as PartKey)).flatMap(([, q]) => [q.x0, q.x1].flatMap((x) => Array.from({ length: 12 }, (_, i) => to(x, q.r * Math.cos((i * Math.PI) / 6), q.r * Math.sin((i * Math.PI) / 6))))), ...(toward ? sizeLines(body(), [1e3 * toward[0], 1e3 * toward[1], 1e3 * toward[2]]).filter((q) => !only || q.key === 'dia').flatMap((q) => [q.a, q.b, ...q.ext.map((e) => e[1])]).map((e) => to(...(e as [number, number, number]))) : [])];
     },
     /** Draw the edges of the parts in the infrared view. */
     setTrace(v: boolean) { tracing = v; if (v) trace(active()); },
@@ -259,7 +263,9 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     pickable: () => active().group,
     /** The highlight is bright at first and then almost goes, so that the material of the part can be seen. */
     select(p: PartKey | null) { if (p !== selected) hi.opacity = 0.32; selected = p; mark(); }, get selected() { return selected; },
-    setSection(v: boolean) { section = v; mark3(); if (!v) { flow.visible = mapMesh.visible = false; wearOn = false; setWear(); } show(); }, get section() { return section; }, setExplode(v: boolean, jump = false) { explodeTo = v ? 1 : 0; if (jump) { explode = explodeTo; for (const m of made()) m.explode(explode); show(); } },
+    setSection(v: boolean) { section = v; mark3(); if (!v) { flow.visible = mapMesh.visible = false; wearOn = false; setWear(); } show(); }, get section() { return section; }, setExplode(v: boolean, jump = false) { explodeTo = v ? 1 : 0; if (jump) { explode = explodeTo; for (const m of made()) m.explode(explode); if (person.visible) standBy(); show(); } },
+    /** The figure of a person beside the head end (figure.ts). `jump`: the motor takes its new size in the picture at once. */
+    setFigure(v: boolean, jump = false) { if (v === person.visible) return; person.visible = v; fitTo = fitOf(design); if (jump) { fit = fitTo; mid = middle(); } place(); fresh = true; }, /** The squares of the grid, mm. */ get grid() { return gridFor(fitTo); },
     setFlow(v: boolean) { flow.visible = v; if (v) { section = true; show(); } }, get machMax() { return machMax; }, get mach() { return { X, mach }; },
     /** Burned web (mm), whether it burns, and the web of each length (`webs` of the frame). The glow is dimmed under the coloured layers, so that they can be read. */
     setWeb(y: number, b: number, of?: ArrayLike<number>) { web = y; webs = of; burning = b; active(); fresh = true; if (flow.visible) updateFlow(y); },
@@ -270,7 +276,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
       clock.value = (clock.value + dt) % 600;
       let busy = flow.visible || hi.opacity > 0.004; hi.opacity += (0 - hi.opacity) * (1 - Math.exp(-2.2 * dt));
       const m = middle(); if (!held && Math.abs(fit / fitTo - 1) + Math.abs(mid - m) > 1e-4) { const k = 1 - Math.exp(-7 * dt); fit += (fitTo - fit) * k; mid += (m - mid) * k; place(); busy = fresh = true; }
-      if (Math.abs(explode - explodeTo) > 1e-4) { explode += (explodeTo - explode) * (1 - Math.exp(-5 * dt)); for (const q of made()) q.explode(explode); if (selected) outline.position.copy(active().parts[selected].position); busy = fresh = true; }
+      if (Math.abs(explode - explodeTo) > 1e-4) { explode += (explodeTo - explode) * (1 - Math.exp(-5 * dt)); for (const q of made()) q.explode(explode); if (person.visible) standBy(); if (selected) outline.position.copy(active().parts[selected].position); busy = fresh = true; }
       if (flow.visible) {
         const p = lineGeo.attributes.position.array as Float32Array;
         streak.forEach((k, i) => {

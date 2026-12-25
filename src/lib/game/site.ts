@@ -24,3 +24,8 @@ export function siteFor(D: number, long: number): Site {
 }
 /** Two motors that need the same place. */
 export const sameSite = (a: Site, b: Site) => a.s === b.s && a.axis === b.axis && a.head === b.head;
+
+/** The figure of a person stands beside a motor by itself where the size would not be seen otherwise. `long`: the whole motor, m. */
+export const wantsFigure = (D: number, long: number) => D >= 500 || long >= 3;
+/** The squares of the grid under the motor, mm, with a clearer line every fifth one. `fit`: how many times its real size the motor is drawn. */
+export const gridFor = (fit: number) => (fit > 6 ? 10 : fit > 3 ? 20 : fit > 0.3 ? 100 : fit > 0.15 ? 200 : 1000);

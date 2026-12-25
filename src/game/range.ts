@@ -17,6 +17,7 @@ import { makeSky } from './sky.ts';
 import { makeWood } from './wood.ts';
 import { FAR, makePlace } from './place.ts';
 import { benchParts, makeSite, plateOf } from './site.ts';
+import { makeFigure } from './figure.ts';
 import { HOME, sameSite, siteFor, type Site } from '../lib/game/site.ts';
 import { overall } from '../lib/game/outline.ts';
 import { metres, tinted } from './kit.ts';
@@ -120,6 +121,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   // where a case burned through with the pressure still on: a glow at that place, with sparks and smoke. The jet, and what it would tear open, are not computed and not drawn
   const spotC = document.createElement('canvas'); { spotC.width = spotC.height = 64; const c = spotC.getContext('2d')!, r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.16, 'rgba(255,220,170,.85)'); r.addColorStop(0.42, 'rgba(255,130,50,.24)'); r.addColorStop(1, 'rgba(255,90,20,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }
   const leak = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(spotC), color: new THREE.Color(7, 3.2, 1.2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); leak.visible = false; scene.add(leak); let leakAt: { t: number; at: THREE.Vector3 } | null = null;
+  const person = makeFigure(); scene.add(person); // beside the nozzle, on the far side
   const wind = new THREE.Vector3(0.9, 0, -0.35); let density = 1, lit = false, emitS = 0, emitK = 0, emitL = 0, flashK = 0, power = 0, burstDone = false, fieldT = -1, chunks: { p: Piece; m: THREE.MeshStandardMaterial; life: number; R: number }[] = [], pieces: Piece[] = [];
   let drawn = 0; // see `stir`
   let thick = 0, emitV = 0, emitD = 0, seat = 0, steady = 0, high = 0, ahead = 0; // thick: optical depth across the jet, from the motor (exhaust.ts). steady: the thrust of the last half second. high: the highest so far. ahead: how far the clock of a run through has got ahead of the player
@@ -168,6 +170,7 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
   const setDesign = (d: MotorDesign) => {
     reset(); raise(d); if (d !== design) { design = d; dress(M, d); mount(); } else motor.group.position.set(hx - motor.headX, AXIS, 0); web = -1;
     const { path, exitX } = nozzlePath(d); field.skin(d); field.shape(grainOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, d);
+    person.position.set(motor.group.position.x + motor.exitX + 0.5 + d.caseOd / 10000, 0, -0.45 - d.caseOd / 2000);
     exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(8, Math.max(0.12, d.exitD / 121.4)); scorch.scale.setScalar(site.s); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; { const c = crowdOf(d), o = c.n > 1 ? oneOf(d) : null, k = d.caseOd / 200, leg = o ? o.path.slice(o.lip).map(([x, r]): Pt => [x * k, r * k]) : []; lips = o ? leg[0][0] - 0.1 : Infinity; plume.size(d.exitD / 2000 / K, roomOf(0), c, fromExit(leg)); } plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; plume.u.uClean.value = Math.max(0, 1 - prop.ash / 0.12); plume.u.uHot.value = 2500 + 0.45 * (prop.tFlame - 3100); run = 51 * prop.glow ** 0.3; const clean = plume.u.uClean.value; plume.u.uThin.value = 6 + 9 * clean; plume.u.uTint.value.set(...((prop as { flame?: readonly [number, number, number] }).flame ?? [1, 1 - 0.03 * clean, 1 - 0.16 * clean])); /* a propellant may name the colour of its flame; without one, bare gas burns a little yellower than bright oxide */ flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x); smoke.u.uFrom.value.copy(exit); land.uJet.value.set(exit.x, motor.group.position.x, 0, K);
   };
   dress(M, first); setDesign(first);
@@ -200,6 +203,8 @@ export function makeRange(first: MotorDesign, shared: Materials, renderer: THREE
     thick = s.depth * Math.sqrt(Math.min(1, outside / P_AMB)); /* the same smoke, in a jet that is wider by the root of the pressures */ veil.u.uCoarse.value = Math.min(1, s.depth / 5); plume.u.uVeil.value = (4.5 * Math.min(8, s.depth)) / K; plume.u.uHaze.value = (3000 * K * s.haze) / m; plume.u.uSoot.value = (5000 * K * s.soot) / m; plume.u.uTone.value.set(tone, tone * 0.985, tone * 0.97); smoke.tint.copy(plume.u.uTone.value); veil.u.uTone.value.copy(plume.u.uTone.value);
   };
   return {
+    /** The figure of a person: it goes before a motor is fired. */
+    setFigure(v: boolean) { if (v !== person.visible) { person.visible = v; stir = 4; } }, get person() { return person.visible ? person.position : null; },
     scene, field, setDesign, setWorld, /** The boards of the range: whose it is. Null takes them down. */ sign, /** Something looks different now, such as letters whose font has come late. */ touch() { stir = 4; }, setExhaust, /** A case that burns through at time t, at a place on the motor, m. */ leak(v: { t: number; at: THREE.Vector3 } | null) { leakAt = v; }, /** After the burn: the moment of the firing that the section goes on showing, or null. */ hold(v: Frame | null) { held = v; }, cut: plume.section, cutU: plume.cutU, gasU: plume.gasU, see: plume.see, profile: plume.profile, setOpen, bore: (up: boolean) => motor.bore(open ? (up ? 1 : 0) : up ? 0 : 0.5), get size() { return K; }, get exposure() { return SEEN[hour].expo; }, get adapt() { return SEEN[hour].adapt; }, get lens() { const l = SEEN[hour]; return { vignette: l.vignette, bloom: { ...l.bloom, threshold: l.bloom.threshold * air() } }; }, /** Length of the flame, m. */ get reach() { return flameL; }, exit, smoke: { ...smoke, bake(r: THREE.WebGLRenderer, px: number) { smoke.bake(r, px); veil.warm(r); } }, reset, toWorld: (p: THREE.Vector3) => motor.group.localToWorld(p), get burst() { return burstDone; }, get power() { return power; }, get flash() { return flashK; },
     sun, lamp: lamps[0], // shade.ts makes the shadows of these two on high and ultra
     quality(q: { mirror: boolean; mirrorSize: number; steps: number; density: number; fireShadow: boolean; shadow: boolean }) {
