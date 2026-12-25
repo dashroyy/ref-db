@@ -20,6 +20,10 @@ test('sheet metal: bend allowance, setback, deduction and the flat length', () =
   const c = bendChecks(b, [25, 40, 25], BEND_CLASSES[0]);
   assert.equal(c.radius, 'ok'); assert.equal(c.flange, 'ok'); near(c.flangeMin, 8, 1e-12); near(c.holeMin, 5.75, 1e-12);
   assert.equal(bendChecks({ ...b, R: 1.5 }, [25, 40, 25], BEND_CLASSES[2]).radius, 'bad', 'R = t is too tight for 6082-T6');
+  // 7075-T6 sheet needs 4.5 to 7 times its thickness, 2024-T3 4 to 5 times: more than 6082-T6
+  const cls = (k: string) => BEND_CLASSES.find((c) => c.key === k)!;
+  assert.equal(bendChecks({ ...b, R: 6 }, [25, 40, 25], cls('hard')).radius, 'ok'); assert.equal(bendChecks({ ...b, R: 6 }, [25, 40, 25], cls('7075')).radius, 'bad');
+  assert.equal(bendChecks({ ...b, R: 6 }, [25, 40, 25], cls('2024')).radius, 'warn');
   assert.equal(bendChecks(b, [6, 40, 25], BEND_CLASSES[0]).flange, 'bad', 'a 6 mm flange will not clear the die');
 });
 
