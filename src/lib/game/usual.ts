@@ -15,6 +15,8 @@ const JOINT: Record<string, string> = { flange: 'Closure bolts', thread: 'Closur
 export interface Usual { checks: Check[]; pass: boolean; review: Review; figures: Figure[]; notes: Note[]; at: { od: number; time: number; known: boolean } }
 /** One of the figures: this motor, and from where to where most of its kind lie. `is`, `lo` and `hi` in the unit that is shown. */
 export interface Figure { key: keyof typeof SPANS; label: string; is: number; lo: number; hi: number; unit: string; places: number; state: 'below' | 'usual' | 'above'; better: 'more' | 'less' | null }
+/** Where a figure lies, in a word that agrees with the numbers beside it as they are shown. A little outside is no reason for a sentence, but it is not inside. */
+export const whereOf = (f: Figure): string => { const v = (x: number) => +x.toFixed(f.places), out = v(f.is) < v(f.lo) ? 'below' : v(f.is) > v(f.hi) ? 'above' : ''; return f.state !== 'usual' ? f.state : out ? `just ${out}` : 'usual'; };
 /** A sentence on why the motor is as good as it is. `word`: the words in it that lead to a choice or a size, `to`. */
 export interface Note { text: string; word?: string; to?: Place }
 

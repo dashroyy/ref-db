@@ -12,7 +12,7 @@ import { onTheStand } from '../src/lib/game/record.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
 import { tally, type LineKey } from '../src/lib/game/score.ts';
 import { moversOf, placesIn, valuesOf, type Place } from '../src/lib/game/places.ts';
-import { bandFor, usualCheck } from '../src/lib/game/usual.ts';
+import { bandFor, usualCheck, whereOf, type Figure } from '../src/lib/game/usual.ts';
 import { BANDS, PER_CELL, SPANS } from '../src/lib/game/usualbands.ts';
 import { wordFor } from '../src/lib/game/words.ts';
 import { gaugeLine, heatPairs, lowerSay } from '../src/game/twonumbers.ts';
@@ -25,7 +25,7 @@ test('one quantity, two numbers: each of the three pairs is two things, and the 
   // the heat of the case: at 20 °C, and on the hottest day, which the order asks about
   const d = theirs, bb = burnBackOf(d), ref = fire(d, { tempC: 20 }, bb), hot = review(d, bb).checks.find((c) => c.key === 'heat')!, at20 = hotWall(d, ref), rows = heatPairs(at20, hot.is, 60, 180);
   assert.ok(Math.max(at20.tube.peak, at20.ends.peak) < hot.is - 10); assert.equal(hotWall(d, fire(d, { tempC: 60, holds: true }, bb), 0, 180).peak, hot.is); // the same model, another start
-  assert.deepEqual(rows.map((r) => r[1]), [`${at20.tube.peak.toFixed(0)} °C`, `${at20.ends.peak.toFixed(0)} °C`, `${hot.is.toFixed(0)} °C at +60`, '180 °C']); assert.equal(heatPairs(at20, null, 60, 180)[2][1], 'not checked'); for (const [name] of rows) assert.ok(wordFor(name), name);
+  assert.deepEqual(rows.map((r) => r[1]), [`${at20.tube.peak.toFixed(0)} °C`, `${at20.ends.peak.toFixed(0)} °C`, `${hot.is.toFixed(0)} °C at +60`, '180 °C']); assert.equal(heatPairs(at20, null, 60, 180)[2][1], 'not checked'); assert.deepEqual([180.3, 179.8, 184.4].map((v) => heatPairs(at20, v, 60, 180)[2][1]), ['180.3 °C at +60', '180 °C at +60', '184 °C at +60']); for (const [name] of rows) assert.ok(wordFor(name), name);
   // the peak: of the design, and as the gauges read it
   const q = onTheStand(d, ref, bb).report; assert.equal(ref.peak.toFixed(1), '6.7'); assert.equal(q.peak.v.toFixed(1), '6.5'); assert.match(lowerSay(ref.peak, q.peak.v), /The design says 6\.7 MPa.*reads less/); assert.equal(lowerSay(6.71, 6.69), '');
   // the first firing and motor 1 of the batch are one motor: 6.9 MPa inside, 6.7 on the gauge
@@ -52,7 +52,7 @@ test('what is usual lies between the points of the table, and nothing is said ou
   assert.ok(PER_CELL >= 4); for (const b of BANDS) for (const k of Object.keys(SPANS) as (keyof typeof SPANS)[]) assert.ok(b[k][0] < b[k][1] && b[k][0] > 0, `${b.od} ${b.step} ${k}`);
   const at = BANDS.find((b) => b.od === 320 && b.step === 5)!, near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`); for (const k of Object.keys(SPANS) as (keyof typeof SPANS)[]) for (const i of [0, 1]) near(bandFor(320, 8)![k][i], at[k][i]);
   const mid = bandFor(230, 6)!; assert.ok(mid.share[0] > 45 && mid.share[1] < 85); assert.equal(bandFor(200, 0.05), null); assert.equal(bandFor(200, 900), null); assert.ok(bandFor(1000, 25) && bandFor(40, 1));
-  const none = usualCheck(setField(OPENING, 'grainLength', 300)); assert.ok(none.checks.length >= 7);
+  const f = (is: number, state: Figure['state']): Figure => ({ key: 'isp', label: '', is, lo: 214, hi: 227, unit: ' s', places: 0, state, better: 'more' }); assert.deepEqual([f(210, 'usual'), f(213.8, 'usual'), f(229, 'usual'), f(190, 'below')].map(whereOf), ['just below', 'usual', 'just above', 'below']); // 210 beside "214 to 227" is not called usual
 });
 
 test('forty motors of any kind get an answer without a hole in it', () => {
