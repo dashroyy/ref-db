@@ -13,6 +13,8 @@ import { backWords, routeWords, type makeMemory } from '../lib/game/goback.ts';
 import { withMixes, type OwnMix } from '../lib/game/ownmix.ts';
 import { factsOf, linesFor, swap, withMetal, type Facts } from '../lib/game/swap.ts';
 import { axesOf, type Axis } from '../lib/game/ashby.ts';
+import { curesOf } from '../lib/game/begin.ts';
+import { hotAtEnds } from '../lib/game/usual.ts';
 import { h } from './dom.ts';
 import { makePlot } from './pickchart.ts';
 import { phone } from './size.ts';
@@ -51,7 +53,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const lines = (e: Entry) => (!at!.order ? undefined : (e.lines ??= (facts(e), linesFor(e.d!, at!.order, NODES))));
   /** Under an option, in the bid of a design that meets its order: mass, cost and days against now, and the points that come of it. The points wait for the lines, because an option that breaks one has none. */
   const bids = (e: Entry) => {
-    const q = e.row.querySelector('.bids'), n = now(); if (!q || !e.plan || !n.plan) return; const o = at!.order!, a = bidFrom(n.facts!.mass, n.plan), b = bidFrom(e.facts!.mass, e.plan), own = e === n, by = changeOf(n.plan, e.plan), kg = more(apart(b.mass, a.mass, tenths), (v) => `${v.toFixed(1)} kg`), bad = e.lines && breaks(e.lines);
+    const q = e.row.querySelector('.bids'), n = now(); if (!q || !e.plan || !n.plan) return; const o = at!.order!, a = bidFrom(n.facts!.mass, n.plan), b = bidFrom(e.facts!.mass, e.plan), own = e === n, by = changeOf(n.plan, e.plan), kg = more(apart(b.mass, a.mass, tenths), (v) => `${v.toFixed(1)} kg`), off = e.lines?.checks.filter((l) => !l.pass) ?? [], bad = off.length === 1 ? `breaks “${off[0].label.toLowerCase()}”` : e.lines && breaks(e.lines);
     q.replaceChildren(h('span', {}, own ? `${a.mass.toFixed(1)} kg, ${pounds(a.cost)}, ${Math.round(a.days)} days, ${oneIn(shareLost(n.plan), n.plan.risk.n)} lost` : [...[[kg, 'mass'], [by.cost, 'cost'], [by.days, 'days']].map(([v, w]) => (v === 'same' ? `same ${w}` : v)), ...(sayWorth(o, a, b).lost ? [`${by.lost} lost`] : []) /* only where it moves the points */].join(', ')), h('b', { className: bad ? 'bad' : '' }, own ? points(worthOf(o, a)) : !e.lines ? '…' : (bad ?? sayWorth(o, a, b).short)));
   };
   /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
@@ -94,11 +96,11 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
 
   // ---- what the option at hand costs, and what it does to the order ----
   const say = () => {
-    const e = near ?? now(); if (!e || !at) return; const bad: string[] = [], good: string[] = [], was = lines(now()), is = e.no || e === now() ? null : e.lines;
-    if (was && is) for (const q of is.checks) { const p = was.checks.find((v) => v.key === q.key); if (p && p.pass !== q.pass) (q.pass ? good : bad).push(`${q.label.toLowerCase()} ${q.value}`); }
+    const e = near ?? now(); if (!e || !at) return; const bad: string[] = [], good: string[] = [], mend = new Set<string>(), was = lines(now()), is = e.no || e === now() ? null : e.lines;
+    if (was && is) for (const q of is.checks) { const p = was.checks.find((v) => v.key === q.key); if (!p || p.pass === q.pass) continue; (q.pass ? good : bad).push(`${q.label.toLowerCase()} ${q.value}`); if (!q.pass) for (const w of curesOf(q.key, e.d!, is.hot.weakest, hotAtEnds(q))) if (w.key !== c!.key) mend.add(w.label.toLowerCase()); }
     const missed = is?.checks.filter((q) => !q.pass).length ?? 0, days = e.plan && now().plan ? apart(e.plan.days, now().plan!.days, wholes) : 0, n = at.terms.qty;
     strip.replaceChildren(charted && !e.no ? h('p', {}, h('b', {}, e.o.name), `. ${e.o.why} ${e.o.price}`) : h('p', {}, h('b', {}, `${e.o.name}: `), e.no ?? `${e.o.price[0].toLowerCase()}${e.o.price.slice(1)}`),
-      ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`)] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the order stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the order is still met.')] : []),
+      ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`), ...(mend.size ? [h('p', { className: 'm' }, `This can often be put right afterwards. What moves ${bad.length > 1 ? 'these lines' : 'this line'}: ${[...mend].join(', ')}.`)] : [])] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the order stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the order is still met.')] : []),
       ...(at.bids && is && !missed && e.plan && now().plan ? [h('p', {}, sayWorth(at.order!, bidFrom(now().facts!.mass, now().plan!), bidFrom(e.facts!.mass, e.plan)).text)] : []), ...(e.said ? [h('p', { className: 'm' }, e.said)] : []),
       ...(!at.bids && e !== now() && e.plan && days ? [h('p', { className: 'm' }, `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(days)} ${days > 0 ? 'more' : 'fewer'} than now.`)] : [])); // beside the points the row has the days already
     if (foot.childElementCount) keys(e);

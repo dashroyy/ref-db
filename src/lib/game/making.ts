@@ -149,7 +149,7 @@ export const first = (s: string) => /^.*?[.](?= |$)/.exec(s)?.[0] ?? s;
 /** The name of a choice inside a sentence: "X-ray" keeps its capital. */
 const low = (s: string) => (/^X-/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
 /** How a motor is made, in one line. */
-export const madeBy = (d: MotorDesign) => { const m = makeOf(d); return `${ROUTES[m.route].name}, ${m.look === 'none' ? 'not inspected' : low(LOOKS[m.look].name)}, ${m.proof ? `proof test ${f2(m.proof)}` : 'no proof test'}`; };
+export const madeBy = (d: MotorDesign) => { const m = makeOf(d); return `${ROUTES[m.route].name}, case ${m.look === 'none' ? 'not inspected' : `inspected by ${low(LOOKS[m.look].name)}`}, ${m.proof ? `proof test ${f2(m.proof)}` : 'no proof test'}`; };
 /** A step of the schedule in words. */
 export const sayStep = (s: Slot) => `${s.name}: day ${Math.round(s.start)} to day ${Math.round(s.end)}, ${days(apart(s.end, s.start, wholes))}. ${s.critical ? 'It sets the date: a day more here is a day more for the batch.' : `It can slip ${days(s.slack)} without moving the date.`}`;
 export interface CauseRow { key: string; name: string; share: number }
