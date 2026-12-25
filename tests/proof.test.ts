@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { surfaceK } from '../src/lib/lbb.ts';
 import {
-  stressIntensity, criticalDepth, parisCycles, proofScreen, minProofFactor, parisClassFor, martensiticStainless, PARIS_CLASSES,
+  stressIntensity, criticalDepth, parisCycles, proofScreen, minProofFactor, leastShown, parisClassFor, martensiticStainless, PARIS_CLASSES,
   vesselCompliance, membraneStrains, storedEnergy, liquidEnergy, gasEnergy, holdDrift, expansion, MEDIA,
 } from '../src/lib/proof.ts';
 
@@ -102,6 +104,13 @@ test('least proof factor for a required life inverts the Paris integral', () => 
   const R8 = minProofFactor(base, 8); // page example: 2 cycles × life factor 4
   close(proofScreen({ ...base, proofFactor: R8 }).cyclesFromProof, 8, 1e-6);
   close(R8, 1.0074, 1e-3);
+  // the value on the screen is rounded up: 1.0037 is not shown as 1.00, which gives no life at all
+  for (const need of [4, 8, 60, 400]) {
+    const shown = leastShown(minProofFactor(base, need));
+    assert.ok(proofScreen({ ...base, proofFactor: shown }).cyclesFromProof >= need, `${shown} gives ${need} cycles`);
+    assert.ok(shown - minProofFactor(base, need) < 0.01);
+  }
+  assert.equal(leastShown(1.1), 1.1);
   // m = 2: a0 = a1·exp(−N k), so R = √(a1/a0)·(K_P/K_S) = exp(N k / 2)
   const m2 = { ...base, m: 2 };
   const k2 = base.C * (1.12 * 1094.4 * Math.sqrt(Math.PI)) ** 2;
@@ -132,4 +141,18 @@ test('membrane strains for the strain gauges: the D6AC case at 11 MPa', () => {
   close(s.axial * 1e6, 1227, 1);
   // the volumetric strain matches the compliance used for the expansion and the hold drift
   close(2 * s.hoop + s.axial, vesselCompliance(150, 1.377, E, nu) * 11, 1e-12);
+});
+
+test('the proof limit of the page is for a long crack: a short crack that is deeper than it passes the proof test', () => {
+  const page = readFileSync(new URL('../src/content/docs/verify/proof-testing.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const [, a, len, K] = page.match(/that is ([\d.]+) mm deep and ([\d.]+) mm long gives (\d+) MPa√m at the proof stress/)!.map(Number);
+  const k = surfaceK(base.sigmaOp * base.proofFactor, a, len / 2, base.wall), worst = Math.max(k.KA, k.KC);
+  assert.ok(a > proofScreen(base).aScreen, 'it is deeper than the proof limit');
+  assert.ok(worst < base.kProof, `K ${worst} does not reach the toughness`);
+  assert.equal(Math.round(worst), K);
+  // the drawings and the calculator make the same statement: a pass limits the long cracks, not every crack
+  for (const f of ['ProofSieve', 'ProofCeiling', 'ProofScreenCalc']) {
+    const src = readFileSync(new URL(`../src/components/${f}.astro`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+    assert.doesNotMatch(src, /every crack deeper than 0|has no crack deeper than/, f);
+  }
 });

@@ -102,7 +102,7 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
 </style>
 
 <script>
-  import { proofScreen, minProofFactor, parisClassFor, PARIS_CLASSES, stressIntensity, type ScreenInputs } from '../lib/proof';
+  import { proofScreen, minProofFactor, leastShown, parisClassFor, PARIS_CLASSES, stressIntensity, type ScreenInputs } from '../lib/proof';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
   import { DEFAULTS } from '../lib/materials';
 
@@ -184,12 +184,12 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
       const ndeNote = `The NDE crack (${f(i.ndtDepth, 2)} mm) is deeper than the critical crack at MEOP (${f(s.aCrit, 2)} mm). A life analysis from the NDE crack (SMC-S-006) cannot clear this case.`;
       if (reqN === null) { r('rmin').innerHTML = need('life factor'); cls('rmin', ''); }
       else {
-        const Rm = minProofFactor(i, reqN), py = (Rm * i.sigmaOp) / i.yieldStrength;
+        const Rm = minProofFactor(i, reqN), py = (Rm * i.sigmaOp) / i.yieldStrength, shown = f(leastShown(Rm), 2); // rounded up
         if (!Number.isFinite(Rm)) { r('rmin').innerHTML = 'none <small>no proof factor gives this life</small>'; cls('rmin', 'bad'); }
         else {
-          r('rmin').innerHTML = `${f(Rm, 2)} <small>${Rm <= 1 ? 'a proof at MEOP already gives the life · ' : ''}proof stress ÷ yield ${f(py, 2)}</small>`;
+          r('rmin').innerHTML = `${shown} <small>${Rm <= 1 ? 'a proof at MEOP already gives the life · ' : ''}proof stress ÷ yield ${f(py, 2)}</small>`;
           cls('rmin', py >= 1 ? 'bad' : py > 0.9 ? 'warn' : '');
-          if (py >= 1) notes.push(['bad', `By proof-test logic, the required life needs a proof factor of at least ${f(Rm, 2)}. That proof stress is above yield, so no proof test can give this life here.`]);
+          if (py >= 1) notes.push(['bad', `By proof-test logic, the required life needs a proof factor of at least ${shown}. That proof stress is above yield, so no proof test can give this life here.`]);
         }
       }
       if (R === null) {
@@ -227,7 +227,7 @@ const metals = MATERIALS.filter((m) => FAM.includes(m.family) && m.kic && m.Fty!
 
       if (lf === null) notes.push(['warn', `Cycles to failure are shown. ${awaitingMessage(['life factor'], 'whether that meets the required life')}`]);
       if (!s.screenWorks) notes.push(['bad', `The proof test screens nothing useful: the largest flaw that survives proof (${f(s.aScreen, 2)} mm) is bigger than the flaw that fails at MEOP in service (${f(s.aCrit, 2)} mm). Usually this is lower toughness in service than at the proof temperature: proof cold, or show the toughness does not fall.`]);
-      else notes.push(['', `Every case that survives proof has no crack deeper than ${f(s.aScreen, 2)} mm, whether or not anyone could find it. The ratio of critical to screened size is (proof factor)² × (K_service/K_proof)² = ${f(s.ratio, 2)}.`]);
+      else notes.push(['', `Every case that survives proof has no crack of this shape (your Y) deeper than ${f(s.aScreen, 2)} mm, whether or not anyone could find it. The ratio of critical to screened size is (proof factor)² × (K_service/K_proof)² = ${f(s.ratio, 2)}.`]);
       if (s.proofToYield >= 1) notes.push(['bad', 'Proof stress exceeds yield: the test would permanently deform the vessel. Lower the proof factor or rethink the wall.']);
       else if (s.proofToYield > 0.9) notes.push(['warn', 'Proof stress is within 10% of yield: little room for local stress raisers, weld peaking or a low-strength heat.']);
       if (s.deepCrack > 0.5) notes.push(['warn', `The critical crack is ${f(s.deepCrack * 100, 0)}% of the wall. A constant Y underestimates K for deep cracks (the back face matters), so these sizes are optimistic. Use a surface-crack solution such as Newman–Raju, and check leak-before-break on the case-sizing page.`]);
