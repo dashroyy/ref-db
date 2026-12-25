@@ -62,7 +62,7 @@ export class League {
   }
   /** A motor for one of the contracts of this week. The service works its points out itself and believes no number that is sent. */
   async result(q: Record<string, unknown>, now: number): Promise<Told> {
-    if (q.v !== GENERATOR) throw Number(q.v) > GENERATOR ? new No(LATER, 'The table is being updated now.') /* the page was published first */ : new No(NEVER, 'The game has been updated since this motor was made. Load the page again, and deliver the batch once more.');
+    if (q.v !== GENERATOR) throw typeof q.v === 'number' && q.v > GENERATOR ? new No(LATER, 'The table is being updated now.') /* the page was published first */ : new No(NEVER, 'The game has been updated since this motor was made. Load the page again, and deliver the batch once more.');
     const slot = slotNear(q.code, now); if (!slot) throw new No(NEVER, 'This contract is not one of this week.'); if (!slot.open) throw Date.parse(slot.date) > now ? new No(LATER, 'This contract is not open yet.') /* a clock that is ahead */ : new No(NEVER, 'The week of this contract is over.');
     if (readDesign(q.design) && !listed(q.design)) throw new No(LATER, 'The table is being updated now.'); // a material that is on no list here: the page was published first, too
     const o = this.order(slot), d = motorFor(o, q.design); if (!d) throw new No(NEVER, 'This motor does not fit the contract.');

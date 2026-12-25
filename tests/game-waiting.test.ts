@@ -123,6 +123,14 @@ test('who joins in a new week hears nothing of the motors of the last one', { sk
 test('who leaves the table leaves it: a motor on its way arrives before, not after', { skip }, async () => {
   const { net, p } = await joined('2027-01-01T12:00Z'), going = p.deliver(FRI, two(FRI)[0].d); p.find((e) => e.id === 'lg-leave')[0].onclick!({}); await going; await net.rest(); assert.deepEqual(net.asked.filter((a) => a !== 'week'), ['result', 'leave']); assert.deepEqual(net.table(), []); assert.equal(net.L.sql('SELECT * FROM company').length + net.L.sql('SELECT * FROM result').length, 0); assert.deepEqual([p.kept().joined, p.waits], [false, 0]);
 });
+test('two tabs: one leaves the table while the other one is still sending, and leaves it again', { skip }, async () => {
+  const { net, co, p } = await joined('2027-01-01T12:00Z'), q = visit(net, co); await q.open(); net.cut = true; await p.deliver(FRI, two(FRI)[0].d); await p.deliver(3, two(3)[0].d); net.cut = false; assert.equal(p.waits, 2); net.asked.length = 0;
+  const real = globalThis.fetch; let go: (() => void) | null = null; globalThis.fetch = (async (...a: Parameters<typeof fetch>) => { const r = await real(...a); if (String(a[0]).endsWith('/result') && !go) await new Promise<void>((f) => { go = f; }); return r; }) as typeof fetch;
+  void p.league.renamed(); while (!go) await new Promise((r) => setImmediate(r)); await q.press('lg-leave'); (go as () => void)(); await net.rest(); await p.open(); await q.open();
+  assert.deepEqual(net.asked.filter((a) => a !== 'week'), ['result', 'leave'], 'the second motor is not sent without a key'); assert.deepEqual(net.table(), []); assert.deepEqual([p.said(), q.said()], ['', '']); assert.deepEqual(p.kept().lost, []);
+  // a tab that still shows the button of a company that has left
+  await p.press('lg-join'); await q.open(); const old = q.find((e) => e.id === 'lg-leave')[0]; await p.press('lg-leave'); net.asked.length = 0; old.onclick!({}); await net.rest(); assert.deepEqual(net.asked, ['week']); assert.equal(q.said(), ''); assert.equal(q.find((e) => e.id === 'lg-join').length, 1);
+});
 test('the page says it where a screen reader hears it, keeps the focus, and shows names as they are', { skip }, async () => {
   const { net, p } = await start('2027-01-01T12:00Z', 'מנועי דרום'), speaks = p.find((e) => e.getAttribute('role') === 'status')[0], button = p.find((e) => e.id === 'lg-join')[0]; button.focus(); button.onclick!({}); assert.equal(button.getAttribute('aria-disabled'), 'true'); assert.equal(browser.activeElement, button, 'a button that waits keeps the focus'); await net.rest(); assert.equal(browser.activeElement?.id, 'lg-leave');
   const slot = p.find((e) => e.tagName === 'BUTTON')[2]; slot.focus(); net.cut = true; await p.deliver(FRI, two(FRI)[0].d); await p.league.renamed(); assert.equal(browser.activeElement, slot); assert.equal(p.find((e) => e.getAttribute('role') === 'status')[0], speaks, 'the same element, or nothing is read out'); assert.match(speaks.textContent, /waits to be sent/); net.cut = false; await p.league.renamed();
@@ -130,4 +138,9 @@ test('the page says it where a screen reader hears it, keeps the focus, and show
 });
 test('on Monday the page does not stay with a copy of the old week', { skip }, async () => {
   const { net, p } = await joined('2027-01-03T23:59Z'), old = net.L.table(clock.service); set('2027-01-04T00:00:10Z'); net.says = (what, _q, cache) => (what === 'week' && cache !== 'reload' ? { status: 200, body: old } : null); await p.open(); assert.match(p.box.textContent, /in 7 days 0 h/); assert.equal(p.find((e) => e.className === 'shut').length, 6, 'Monday is open'); assert.equal(net.asked.filter((a) => a === 'week').length, 2);
+});
+test('a clock that is some seconds ahead on Monday: the page asks again until the new week is there, and not for ever', { skip }, async () => {
+  const { net, p } = await joined('2027-01-03T23:59:50Z', 20_000), pass = async (s: number) => { clock.service += 1000 * s; clock.player += 1000 * s; mock.timers.tick(1000 * s); await net.rest(); }, asked = () => net.asked.filter((a) => a === 'week').length; await p.open(); assert.match(p.box.textContent, /in 0 min/); const n = asked(); await pass(30); assert.equal(asked(), n);
+  await pass(31); assert.match(p.box.textContent, /in 6 days 23 h/); assert.equal(p.find((e) => e.className === 'shut').length, 6, 'Monday is open'); assert.equal(asked(), n + 1); await pass(3600); assert.equal(asked(), n + 1, 'then it is quiet');
+  clock.player += 2 * 7 * 864e5; await p.open(); const m = asked(); for (let i = 0; i < 60; i++) await pass(60); assert.ok(asked() - m >= 5 && asked() - m <= 8, `a clock that is weeks ahead: ${asked() - m} in an hour`);
 });

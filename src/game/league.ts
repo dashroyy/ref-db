@@ -35,10 +35,12 @@ export function makeLeague(hooks: LeagueHooks) {
   /** What changes the table goes one after the other, so that no motor arrives after its company has left. */
   let last: Promise<unknown> = Promise.resolve(); const inTurn = <T>(f: () => Promise<T>): Promise<T> => { const p = last.then(f); last = p.catch(() => {}); return p; };
   const who = () => { const c = hooks.company(); return { token: mine().token, name: c.name, mark: c.mark }; }, looks = () => { const c = hooks.company(); return JSON.stringify([c.name, c.mark]); }, words = (no: Refusal) => `${no.message}${no.looks ? ' The button “Name and logo” is at the top of this window.' : ''}`;
-  const load = async (fresh = false) => {
+  /** The clock here can be ahead: then the week in the answer is over already. The page asks again after 1, 2, 4 … minutes, and at most every 15, for as long as the table is looked at. */
+  let early = 0, wake: ReturnType<typeof setTimeout> | undefined; const load = async (fresh = false) => {
     if (on && (fresh || !table || now() - at >= 6e4)) {
       const n = ++nth; let got: Table | null = null, no = ''; try { got = await ask<Table>('week', undefined, fresh); if (!fresh && got.ends <= now()) got = await ask<Table>('week', undefined, true); /* that was a copy from before Monday */ } catch (e) { no = (e as Error).message; }
       if (n !== nth) return; /* a later question has the newer answer */ wrong = no; if (got) { table = got; at = now(); }
+      clearTimeout(wake); if (!got || got.ends > now()) early = 0; else wake = setTimeout(() => { if (box?.isConnected && !box.hidden) void load(true); }, 6e4 * Math.min(15, 2 ** early++));
     } paint();
   };
 
@@ -52,6 +54,7 @@ export function makeLeague(hooks: LeagueHooks) {
   const flush = (joining = false) => inTurn(async () => {
     let halt: Refusal | null = null, news = false; later = ''; clearTimeout(timer);
     for (const w of mine().joined ? mine().wait : []) {
+      if (!mine().joined) break; // another tab has left the table meanwhile, and nothing waits any more
       const a: Told | Refusal = halt ?? await ask<Told>('result', { ...who(), code: w.code, v: w.v, design: w.design }).catch((e: Refusal) => e), no: Refusal | null = a instanceof Error ? a : null, text = JSON.stringify(w), here = asked.get(text) === null;
       if (here) asked.set(text, a); if (no?.stop) halt = no; if (no && !no.never) { later = words(no); continue; } news ||= !no;
       keep({ wait: drop(mine().wait, w), lost: [...mine().lost, ...(no && !here && (!joining || slotNear(w.code, now())?.open) ? [`Your ${motors([w])} is not on the table. ${no.message}`] : [])] });
@@ -82,7 +85,7 @@ export function makeLeague(hooks: LeagueHooks) {
     try { await inTurn(async () => { const as = looks(), { tag } = await ask<{ tag: string }>('company', who()); keep({ joined: true, tag, as }); }); await flush(true); await load(true); } catch (e) { refused = words(e as Refusal); } busy = false; paint();
   };
   const leave = async () => {
-    if (busy || !confirm(`Leave the weekly table? Your company and all of its points are deleted there${mine().wait.length ? ', and the motors that wait are not sent' : ''}. Your career here stays.`)) return; busy = true; paint();
+    if (!busy && !mine().joined) { refused = later = ''; told = []; clearTimeout(timer); return void load(true); } /* another tab has left already */ if (busy || !confirm(`Leave the weekly table? Your company and all of its points are deleted there${mine().wait.length ? ', and the motors that wait are not sent' : ''}. Your career here stays.`)) return; busy = true; paint();
     try { await inTurn(async () => { await ask('leave', { token: mine().token }); keep({ token: '', tag: '', as: '', joined: false, wait: [], lost: [] }); }); refused = later = ''; told = []; clearTimeout(timer); await load(true); } catch (e) { refused = (e as Error).message; } busy = false; paint();
   };
 
@@ -101,5 +104,5 @@ export function makeLeague(hooks: LeagueHooks) {
     if (here && !box.contains(document.activeElement)) box.querySelector<HTMLElement>('#lg-leave, #lg-join')?.focus({ preventScroll: true }); // the other one of the two has come
   };
   const week0 = (w: Slot[]) => Date.parse(w[0].date), weekNow = () => { const t = now(), d = (Math.floor(t / DAY) + 3) % 7; return new Date((Math.floor(t / DAY) - d) * DAY).toISOString().slice(0, 10); };
-  return { on, deliver, renamed: update, /** Show it in this section, which stays hidden if there is no service. */ show(into: HTMLElement) { box = into; taking.clear(); /* the board forgets them when it is closed */ if (!on) return; const { lost } = mine(); if (lost.length) { told = [...told, ...lost].slice(-ROOM); keep({ lost: [] }); } if (table && table.ends <= now()) table = null; paint(); void load(); void update(); } };
+  return { on, deliver, renamed: update, /** Show it in this section, which stays hidden if there is no service. */ show(into: HTMLElement) { box = into; early = 0; taking.clear(); /* the board forgets them when it is closed */ if (!on) return; const { lost } = mine(); if (lost.length) { told = [...told, ...lost].slice(-ROOM); keep({ lost: [] }); } if (table && table.ends <= now()) table = null; paint(); void load(); void update(); } };
 }
