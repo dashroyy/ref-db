@@ -11,6 +11,8 @@ import { spread } from '../lib/game/view.ts';
 import { h, held, morph, off } from './dom.ts';
 import { phone, px } from './size.ts';
 import { term } from './words.ts';
+import { shop } from './workshop.ts';
+import { sharper } from '../lib/game/workshop.ts';
 
 /** `now`: the motor on the bench, and the batch that it is planned for; `own`: the player chooses the batch. `set`: one change, one step to undo. `moved`: the card over the picture has another size. */
 export interface MakeHooks { site: string; now(): { d: MotorDesign; bb: BurnBack; t: Terms; own: boolean }; set(d: MotorDesign): void; setQty(n: number): void; moved(): void }
@@ -50,7 +52,7 @@ export function makeMaking(hooks: MakeHooks) {
         const key = `${c.key}-${o.value}`, to = knownPlan(o.design, t); if (now && to) said.set(key, changeOf(now, to)); const say = said.get(key), fresh = !!(now && to), id = `m-${key}`, p = shown?.p;
         const [a, b, l] = o.chosen ? (p ? [pounds(p.cost), days(p.days), oneIn(shareLost(p), p.risk.n)] : ['…', '…', '…']) : say ? [say.cost, say.days, say.lost] : ['…', '…', '…'], words = o.chosen ? `Now: ${a} for one, ${b}, motors lost: ${l}.` : `Change: ${a} for one, ${b}. Motors lost: ${p ? `${oneIn(shareLost(p), p.risk.n)} now, then ` : ''}${l}.`;
         return h('label', { className: `opt${o.chosen ? ' on' : ''}`, htmlFor: id, 'data-k': key }, h('input', { type: 'radio', id, name: `m-${c.key}`, value: String(o.value), checked: o.chosen, 'aria-describedby': `${id}-s`, onchange: () => pick(c.key, o.value) }),
-          h('span', { className: 'what' }, h('b', {}, o.name), h('small', {}, o.chosen ? o.about : first(o.about))), h('span', { className: `by n${(o.chosen ? !now : !fresh) ? ' old' : ''}`, 'aria-hidden': 'true' }, h('i', {}, a === 'same' ? 'same cost' : a), h('i', {}, b === 'same' ? 'same days' : b), h('i', {}, lost(l))), h('span', { className: 'sr', id: `${id}-s` }, words));
+          h('span', { className: 'what' }, h('b', {}, o.name), h('small', {}, `${o.chosen ? o.about : first(o.about)}${c.key === 'look' && t.floor && !isWound(d) && sharper(String(o.value), t.floor) ? ` ${sharper(String(o.value), t.floor)}` : ''}`)), h('span', { className: `by n${(o.chosen ? !now : !fresh) ? ' old' : ''}`, 'aria-hidden': 'true' }, h('i', {}, a === 'same' ? 'same cost' : a), h('i', {}, b === 'same' ? 'same days' : b), h('i', {}, lost(l))), h('span', { className: 'sr', id: `${id}-s` }, words));
       });
       return h('details', { className: 'part choice', 'data-k': c.key, open: !shut.includes(c.key), ontoggle: (e: Event) => { const v = (e.currentTarget as HTMLDetailsElement).open; shut = shut.filter((k) => k !== c.key); if (!v) shut.push(c.key); } }, h('summary', {}, h('h2', {}, c.title), h('small', {}, chosen.name)), h('fieldset', { role: 'radiogroup', 'aria-label': c.title }, ...rows), link(chosen.page, 'Read about it'));
     });
@@ -58,7 +60,7 @@ export function makeMaking(hooks: MakeHooks) {
       h('input', { type: 'text', id: 'm-qty', inputMode: 'numeric', autocomplete: 'off', defaultValue: String(qty), onchange: (e: Event) => { const q = e.currentTarget as HTMLInputElement, n = Number(q.value.trim() || NaN); if (!Number.isFinite(n)) { q.setAttribute('aria-invalid', 'true'); return; } q.removeAttribute('aria-invalid'); batch(readQty(n)); q.value = q.defaultValue = String(readQty(n)); } }), h('span', {}, ''), range(qty));
     const wallBox = h('div', { className: 'fit', 'data-k': 'fit' }, h('h2', {}, 'The wall'), h('p', {}, fit ? sayFit(d, fit, t) : 'Working out the wall.'), h('button', { type: 'button', className: 'wide', id: 'm-fit', onclick: () => { const q = hooks.now().d, f = knownFit(q, terms()); if (f && f.to !== f.from) hooks.set(f.design); } }, fit ? (fit.to === fit.from ? (fit.factor < t.factor ? 'No other wall helps' : `The wall fits: ${mm(fit.from)}`) : `Fit the wall: ${fit.from.toFixed(2)} → ${mm(fit.to)}`) : 'Fit the wall'));
     off(wallBox.querySelector('button')!, !fit || fit.to === fit.from);
-    morph(left, [size, ...groups.slice(0, 2), wallBox, ...groups.slice(2)]);
+    morph(left, [size, ...shop().choice(own ? 'sandbox' : t.order?.code ?? ''), ...groups.slice(0, 2), wallBox, ...groups.slice(2)]);
   };
   let soon = 0; const batch = (n: number) => { clearTimeout(soon); hooks.setQty(n); update(); };
   const range = (qty: number) => {
@@ -71,7 +73,7 @@ export function makeMaking(hooks: MakeHooks) {
     const { d, t, p } = shown!, share = shareLost(p), was = before, tile = (name: string, value: string) => h('div', { 'data-k': name }, h('span', {}, ...term(name)), h('b', { className: 'n' }, value));
     const causes = causesOf(d, p), top = Math.max(0.004, ...causes.map((c) => c.share)), rows = p.bill.rows.filter((r) => r.once + r.each >= 0.5), again = p.bill.rework / t.qty, big = Math.max(again, ...rows.map((r) => r.each + r.once / t.qty));
     const cells = (key: string, name: string, once: number, each: number) => h('tr', { 'data-k': key }, h('td', {}, name, h('div', { className: 'two-bar', 'aria-hidden': 'true' }, h('i', { className: 'each', style: `width:${(100 * each) / big}%` }), h('i', { className: 'once', style: `width:${(100 * once) / t.qty / big}%` }))), h('td', { className: 'n' }, once >= 0.5 ? tens(once) : ''), h('td', { className: 'n' }, tens(each)));
-    morph(right, [h('h2', {}, 'The plan'), h('p', { className: 'hint' }, `${madeBy(d)}.`),
+    morph(right, [h('h2', {}, 'The plan'), h('p', { className: 'hint' }, `${madeBy(d)}${t.floor ? ', in your own workshop' : ''}.`),
       h('div', { className: 'tiles' }, tile('Cost of one motor', pounds(p.cost)), tile('Working days', String(Math.round(p.days))), tile('Motors lost', oneIn(share, p.risk.n).replace('fewer than', '<'))), h('p', { className: 'was', 'data-k': 'was' }, was ? `Before: ${pounds(was.cost)}, ${days(was.days)}, ${lost(oneIn(shareLost(was), was.risk.n))}` : ''),
       ...p.warnings.map((w, i) => h('p', { className: 'caution', 'data-k': `w${i}` }, w)),
       h('h2', {}, 'What motors are lost to'), h('ul', { className: 'bars' }, ...causes.map((c) => h('li', { 'data-k': c.key }, h('b', {}, c.name), h('span', { className: 'n' }, percent(c.share)), h('div', {}, h('i', { style: `width:${Math.max(c.share > 0 ? 1 : 0, (100 * c.share) / top)}%` }))))),

@@ -17,6 +17,9 @@ import { manufacture, plan } from '../src/lib/game/plan.ts';
 import { compare, scoreOf, weighed } from '../src/lib/game/score.ts';
 import { newCareer } from '../src/lib/game/career.ts';
 import { rng } from '../src/lib/stack.ts';
+import { floorPlan, lines, machineLines, type Box } from '../src/lib/game/shopplan.ts';
+import { resultOf, shareText } from '../src/lib/game/career.ts';
+import { missionOf } from '../src/lib/game/missions.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 
 const ALL = MACHINES.map((m) => m.key), pick = <T,>(r: () => number, v: readonly T[]) => v[Math.floor(r() * v.length)];
@@ -102,4 +105,18 @@ test('the list holds together: every machine has its hall, its words and a price
   for (const m of MACHINES) { assert.match(m.key, /^[a-z]{2,12}$/); assert.match(m.about, /\.$/); assert.match(m.until, /\.$/); for (const v of Object.values(m.by)) assert.ok(v > 0 && v < 1); if (m.needs) assert.ok(MACHINES.findIndex((q) => q.key === m.needs) < MACHINES.indexOf(m)); for (const [name, change] of effectsOf(m)) assert.ok(!/undefined|NaN|\$|£/.test(name + change), name); assert.equal(new Set(effectsOf(m).map((e) => e[0])).size, effectsOf(m).length); }
   const prices = MACHINES.map((m) => m.price), first = MACHINES.filter((m) => m.hall === 'first').map((m) => m.price); assert.ok(Math.min(...prices) >= 20000 && Math.min(...prices) <= 40000 && Math.max(...prices) <= 300000 && Math.max(...first) < 65000); assert.equal(booksOf(newCareer()).result, 0);
   assert.ok(shareLost(planOf(SANDBOX, burnBackOf(SANDBOX), termsOf(12))) < 1);
+});
+
+test('the floor plan has a bay for every machine, inside its hall and beside the others, and every machine is drawn inside its bay', () => {
+  const inside = (a: Box, b: Box, room = 0) => a.x >= b.x - room && a.y >= b.y - room && a.x + a.w <= b.x + b.w + room && a.y + a.h <= b.y + b.h + room, apart = (a: Box, b: Box) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+  for (const narrow of [false, true]) {
+    const p = floorPlan(narrow); assert.deepEqual(Object.keys(p.bays).sort(), [...ALL].sort()); assert.deepEqual(p.halls.map((q) => q.key), HALLS.map((q) => q.key));
+    for (const m of MACHINES) { const b = p.bays[m.key], hall = p.halls.find((q) => q.key === m.hall)!; assert.ok(inside(b, hall), m.key); assert.ok(b.w >= (narrow ? 88 : 80) && b.h >= 44, `${m.key} is too small for a finger: ${b.w} × ${b.h}`); for (const k of ALL) if (k !== m.key) assert.ok(apart(b, p.bays[k]), `${m.key} and ${k}`); for (const l of lines(m.name, b.w - 10)) assert.ok(l.length * 5 <= b.w, `${m.name}: ${l}`);
+      const all = machineLines(m.key, b); assert.ok(all.length > 3, m.key); let at = [0, 0]; for (const s of all) { assert.ok(!/NaN|undefined/.test(s.d)); for (const [, c, v] of s.d.matchAll(/([MLHVhvlQqa])([^MLHVhvlQqaz]*)/g)) { const q = v.trim().split(/[ ,]+|(?=-)/).filter(Boolean).map(Number); at = c === 'M' || c === 'L' ? [q[0], q[1]] : c === 'H' ? [q[0], at[1]] : c === 'V' ? [at[0], q[0]] : c === 'h' ? [at[0] + q[0], at[1]] : c === 'v' ? [at[0], at[1] + q[0]] : c === 'Q' ? [q[2], q[3]] : c === 'a' ? [at[0] + q[5], at[1] + q[6]] : at; assert.ok(at[0] >= b.x - 1 && at[0] <= b.x + b.w + 1 && at[1] >= b.y && at[1] <= b.y + b.h + 1, `${m.key} leaves its bay: ${s.d}`); } } }
+    for (const [i, a] of p.halls.entries()) { assert.ok(inside(a, { x: 0, y: 0, w: p.w, h: p.h })); for (const b of p.halls.slice(i + 1)) assert.ok(apart(a, b)); } assert.ok(inside(p.bays.xray, p.room) && inside(p.bays.plate, p.room));
+  }
+});
+
+test('the words to share say when machines helped, and an order of the campaign is known as one', () => {
+  const o = makeOrder(1, 1000), s = scoreOf(o, o.rival.design, null), r = resultOf(o, { ...s, state: 'accepted', total: 60, medal: 'silver' }, 1.7e12, '2023-11-14')!; assert.equal(shareText(r, s, '', 0), shareText(r, s)); assert.ok(!/workshop/.test(shareText(r, s))); assert.match(shareText(r, s, 'Skerrow Motors', 3), /Made with 3 machines of my own workshop\nhttps/); assert.match(shareText(r, s, '', 1), /with a machine of/); assert.ok(missionOf('c-3') && !missionOf('0-demo'));
 });
