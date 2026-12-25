@@ -2,7 +2,7 @@
 
 Status: December 2026. Live at `/game/`. Steps 0 to 6 of the build order have a first full version: design, stress view, making and
 inspection, contracts at three levels with a rival's bid, a contract of the day, a campaign, firing, batch and debrief. The weekly
-table is built too, and switched off until its service has an address.
+table of companies and the count of the people online run on Cloudflare.
 
 ## The idea
 
@@ -151,8 +151,8 @@ Reading the website never costs points.
 - **Contracts:** eight invented customers, each with a kind of motor of its own, at three levels. The code of an order, or a link with
   `#c=`, gives the same order to everyone.
 - **Contract of the day:** the same for everyone, changed at 00:00 UTC, with a streak.
-- **Weekly table:** the seven contracts of the day of a week, the best five count, empty again every Monday. It is built and
-  switched off: it needs the small service in `service/`, and the steps are in `service/README.md`.
+- **Weekly table:** the seven contracts of the day of a week, the best five count, empty again every Monday. It needs the small service in
+  `service/`, whose address stands in `src/data/league.ts`. Without an address the game shows neither the table nor the count.
 - **People online:** the bar along the foot and the page “This week” say how many people have the game open now. The same service counts them.
 - **Company:** a name and a logo, a fixed price for each order, accounts, a standing with each customer, five sizes.
 - **Logo:** one of 72 symbols or two letters, 19 frames, 11 finishes, two colours of 20, ten letterings, and suggestions that fit the
@@ -387,8 +387,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 
 ## Next
 
-Only the owner can give two things: the address of the weekly table's service (`SERVICE` in `src/data/league.ts`) and the site code of
-GoatCounter (`CODE` in `src/data/visits.ts`). Both are switched off until then.
+Only the owner can give the site code of GoatCounter (`CODE` in `src/data/visits.ts`). The count of visits is off until then.
 
 Not yet looked at: Firefox and Safari, a real phone, a slow laptop, a screen reader.
 
