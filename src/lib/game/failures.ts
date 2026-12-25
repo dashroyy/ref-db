@@ -146,9 +146,11 @@ export function fileOf(f: Failure): File {
 }
 /** For the middle of a sentence. A name like D6AC or X-ray stays as it is. */
 const low = (s: string) => (/^[A-Z][a-z]/.test(s) ? `${s[0].toLowerCase()}${s.slice(1)}` : s);
-/** The same motor, of the same batch and on the same day, with one change taken back. `lost`: is it lost again? */
+/** The design with one change taken back. */
+export const without = (f: Failure, c: Change): MotorDesign => tidy(put(f.start, c.was));
+/** The same motor, of the same batch and on the same day, made that way. `lost`: is it lost again? */
 export function again(f: Failure, c: Change): { d: MotorDesign; shot: Shot; lost: boolean; say: string } {
-  const d = tidy(put(f.start, c.was)), lot = lotOf(f, d, burnBackOf(d)), shot = fireOne(lot, f.no), r = shot.result, lost = !r || !!r.lost, at = degrees(shot.tempC), hot = r && Math.round(r.heat?.wall.peak ?? hotWall(d, r.firing, 0, lot.basis.limit).peak);
+  const d = without(f, c), lot = lotOf(f, d, burnBackOf(d)), shot = fireOne(lot, f.no), r = shot.result, lost = !r || !!r.lost, at = degrees(shot.tempC), hot = r && Math.round(r.heat?.wall.peak ?? hotWall(d, r.firing, 0, lot.basis.limit).peak);
   const how = r?.firing.burst ? `it bursts again, at ${r.firing.burst.p.toFixed(1)} MPa` : lost ? `the case gets too hot again, ${hot} °C` : `it holds, with ${r!.firing.peak.toFixed(1)} MPa at the most and a case of ${hot} °C`, found = !lost && shot.unit.notes.length ? ` The shop has a new note: “${shot.unit.notes[0]}”` : '';
   return { d, shot, lost, say: `The same motor on the same day, at ${at}, with ${low(c.say(d))} as before: ${how}.${found}` };
 }

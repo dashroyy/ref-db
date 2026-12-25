@@ -2,7 +2,7 @@
 // the same motor again. The mending is done at the bench, like a lesson. Everything here follows from the model; this file only shows it.
 import { type Blame, type Tally } from '../lib/game/cause.ts';
 import { ITEMS, drawingOf } from '../lib/game/drawing.ts';
-import { FAILURES, FAILURES_KEY, addDone, again, failureAt, fileOf, papersOf, readDone, type Failure } from '../lib/game/failures.ts';
+import { FAILURES, FAILURES_KEY, addDone, again, failureAt, fileOf, papersOf, readDone, without, type Failure } from '../lib/game/failures.ts';
 import { minus } from '../lib/game/words.ts';
 import { causeCard, count, verdictOf } from './causecard.ts';
 import { h, svg } from './dom.ts';
@@ -30,7 +30,7 @@ export function makeFiles(hooks: { bench(key: string): void }) {
   const changes = (f: Failure): Node[] => {
     const all = tried.get(f.key) ?? new Map<string, { lost: boolean; say: string }>(), found = all.has(f.wrong), right = f.changes.find((c) => c.key === f.wrong)!;
     return [h('h3', {}, 'What had been changed since the last good batch'), h('p', {}, 'Four things. Press one to take it back: the same motor is made once more, and fired on the same day.'),
-      h('div', { className: 'causes undo' }, ...f.changes.map((c) => { const v = all.get(c.key), old = again(f, c).d; return h('div', { className: v ? (v.lost ? 'gone' : 'held') : '' }, h('button', { type: 'button', 'data-back': c.key, onclick: () => { all.set(c.key, again(f, c)); tried.set(f.key, all); paint(f, `[data-back="${c.key}"]`); } }, h('b', {}, `${c.name}: ${minus(c.say(f.start))}`), h('small', {}, `Before: ${minus(c.say(old))}. “${c.why}”`)), h('p', { role: 'status' }, v ? minus(v.say) : '')); })),
+      h('div', { className: 'causes undo' }, ...f.changes.map((c) => { const v = all.get(c.key), old = without(f, c); return h('div', { className: v ? (v.lost ? 'gone' : 'held') : '' }, h('button', { type: 'button', 'data-back': c.key, onclick: () => { all.set(c.key, again(f, c)); tried.set(f.key, all); paint(f, `[data-back="${c.key}"]`); } }, h('b', {}, `${c.name}: ${minus(c.say(f.start))}`), h('small', {}, `Before: ${minus(c.say(old))}. “${c.why}”`)), h('p', { role: 'status' }, v ? minus(v.say) : '')); })),
       ...(found ? [h('div', { className: 'named yes', id: 'file-why' }, h('h4', {}, `It was this one: ${right.name.toLowerCase()}`), h('p', {}, minus(right.after)))] : []),
       h('div', { className: 'row' }, h('button', { type: 'button', id: 'file-bench', className: found ? 'main' : '', onclick: () => { win.close(); hooks.bench(f.key); } }, 'Mend it at the bench'), h('span', { className: 'hint' }, found ? 'Taking the change back is one way. The bench shows whether the motor then does all that it has to.' : 'You can go there before you have found it. The goals are the same.'))];
   };
