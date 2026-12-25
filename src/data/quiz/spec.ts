@@ -75,20 +75,20 @@ export const QUIZ: Quiz = { phase: 'spec', questions: [
     ask: 'A pin slides in its aluminium bore. The bore then gets a hard anodised layer of 50 µm, and the pin does not go in any more. What should the drawing have said?',
     options: [
       { t: 'That the layer must not grow into the bore', no: 'It always does. About half of the thickness grows outward, whatever the note says.' },
-      { t: 'If the size applies before or after the treatment', right: true },
+      { t: 'Whether the size applies before or after the treatment', right: true },
       { t: 'That the pin must be anodised in the same bath', no: 'Then the pin is larger as well, and it fits even less.' },
       { t: 'That the bore must be reamed after the treatment', no: 'This takes off the hard layer that you wanted. Leave room for it before the treatment.' },
     ],
-    why: 'About 25 µm grow out of each side of the bore, so its diameter gets smaller by about 50 µm. No sliding fit has this in reserve. The note also names the masking and the specification.',
+    why: 'About 25 µm grow out of each side of the bore, so its diameter gets smaller by about 50 µm. A close sliding fit usually has less than this in reserve. The note also names the masking and the specification.',
   },
   {
     id: 'r-no-tolerance-given', kind: 'spot', page: 'drawing', at: 'general-tolerances', level: 1,
-    ask: 'A length on this drawing has no tolerance beside it. Which place says how far it may be off?',
+    ask: 'On the full drawing, the thickness of the flange has no tolerance beside it. Which place here says how far it may be off?',
     art: 'frame', alt: 'A drawing of a flange with a spigot: six holes with their size and a frame for the position tolerance, two datums, a boxed bolt circle, a texture symbol and a title block.',
     spots: [
       { x: 8.8, y: 60, name: 'the boxed diameter of the bolt circle', no: 'A dimension in a box is exact. It says where a tolerance zone lies, and has no tolerance itself.' },
       { x: 60.5, y: 33.3, name: 'the ⌀0.2 in the frame', no: 'This is the zone for the axis of a hole, and for nothing else on the part.' },
-      { x: 39.8, y: 44.3, name: 'the texture symbol', no: 'It says how rough the spigot may be, not how long it is.' },
+      { x: 39.8, y: 44.3, name: 'the texture symbol', no: 'It says how rough the spigot may be, not how large the part is.' },
       { x: 77, y: 76.7, name: 'the title block', right: true },
     ],
     why: 'The general tolerances in the title block apply to every dimension without a tolerance of its own. They are for features without a function. On a seal groove or a pilot, they are a requirement that nobody decided.',
@@ -107,10 +107,10 @@ export const QUIZ: Quiz = { phase: 'spec', questions: [
   },
   {
     id: 'r-bent-shaft', kind: 'one', page: 'drawing', at: 'iso-and-asme-read-size-differently', level: 2,
-    ask: 'Every diameter of a shaft is inside its limits. But the shaft is so bent that it does not go through a perfect ring of the largest permitted size. The drawing gives only the size. Does the shaft pass?',
+    ask: 'Every diameter of a shaft is inside its limits. But the shaft is so bent that it does not go through a perfect tube of its own length, with the largest permitted size as its bore. The drawing gives only the size. Does the shaft pass?',
     options: [
       { t: 'No, in both systems: a shaft must be straight', no: 'It should be. But by ISO, a size is only a size, and the drawing did not ask for more.' },
-      { t: 'Yes, in both systems: every diameter is in size', no: 'By ASME, the size also limits the form. The shaft must fit into the perfect ring.' },
+      { t: 'Yes, in both systems: every diameter is in size', no: 'By ASME, the size also limits the form. The shaft must fit into the perfect tube.' },
       { t: 'Yes by ASME, no by ISO, which is the stricter one', no: 'It is the other way round: Rule #1, which ties the form to the size, is the one of ASME.' },
       { t: 'Yes by ISO, no by ASME, so the title block decides', right: true },
     ],
@@ -133,7 +133,7 @@ export const QUIZ: Quiz = { phase: 'spec', questions: [
     options: [
       { t: 'A note gets clearer, and the part stays the same', right: true },
       { t: 'The part is now of another steel, just as strong', no: 'Usually not. Strength is only one property, and as long as you are not sure, the answer is no.' },
-      { t: 'A tolerance gets wider, and all parts still fit', right: true },
+      { t: 'A tolerance gets wider, and all parts still fit and work', right: true },
       { t: 'The part has a new boss for a sensor', no: 'The new part can replace the old one, but not the other way round. It must work in both directions.' },
     ],
     why: 'A part number is a promise that every part with this number fits and works wherever it is called up. A change that keeps the promise is a revision. One that breaks it needs a new number.',
@@ -147,7 +147,7 @@ export const QUIZ: Quiz = { phase: 'spec', questions: [
       ['Manufacturing', 'The process and the tools can make it'],
       ['Quality', 'Every requirement can be measured'],
     ],
-    extra: ['Somebody else has looked at it'],
+    extra: ['The price is inside the budget'],
     why: 'If two people check the same thing, some other thing has no check. And each of them must sign the release copy, not the live CAD model, because the shop gets the copy.',
   },
   {

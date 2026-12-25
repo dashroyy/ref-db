@@ -46,7 +46,7 @@ export const QUIZ: Quiz = {
     },
     {
       id: 'orient-point', page: 'reqs', at: 'interface-loads', level: 2, kind: 'one',
-      ask: 'The ICD gives 65 kN axial and 0.9 kN lateral for the nozzle joint, signed by both teams. What do you still need before you size the bolts?',
+      ask: 'The ICD gives 65 kN axial and 0.88 kN lateral for the nozzle joint, signed by both teams. What do you still need before you size the bolts?',
       why: 'The same force at another point has another moment. In the example of the page, the side load acts 120 mm aft of the joint and puts 106 N·m on it. Without the point, that moment can be any size.',
       options: [
         { t: 'The point at which these two loads act', right: true },
@@ -113,7 +113,7 @@ export const QUIZ: Quiz = {
     },
     {
       id: 'orient-few', page: 'fatigue', at: 'worked-example-an-actuator-bracket', level: 3, kind: 'one',
-      ask: 'A steel bracket sees 5 million vibration cycles of ±90 MPa, 20,000 firing cycles of ±180 MPa and 2,000 lifts from zero to 500 MPa. Its fillet has K<sub>t</sub> = 1.8. What uses most of its life?',
+      ask: 'A bracket in 1280 MPa steel sees 5 million vibration cycles (±90 MPa on a mean of 50 MPa), 20,000 firing cycles (±180 on 60 MPa) and 2,000 lifts from zero to 500 MPa. Its machined fillet has K<sub>t</sub> = 1.8. What uses most of its life?',
       why: 'The lifts do 84% of the damage. Damage goes with a high power of the stress, so count the large events first. They are often the ones that nobody calls a load case.',
       options: [
         { t: 'The 2,000 lifts', right: true },
@@ -160,7 +160,7 @@ export const QUIZ: Quiz = {
     {
       id: 'orient-vacuum', page: 'worked', at: 'what-the-example-shows', level: 3, kind: 'one',
       ask: 'You change the case of a 300 mm motor to a stronger steel and size the wall again: thinner and lighter. Which check is the most likely to fail now?',
-      why: 'The empty case holds 125 bar from inside and hardly 1 bar from outside. With the first steel, the margin on buckling was +0.21, and buckling does not care about strength. Vent the case, support it, or add a ring.',
+      why: 'The empty case holds 125 bar from inside but only about 1.5 bar from outside. With the first steel, the margin on buckling was +0.21, and buckling does not care about strength. Vent the case, support it, or add a ring.',
       options: [
         { t: 'The leak check that puts a vacuum in the empty case', right: true },
         { t: 'The proof test that puts 1.1 × MEOP in the case', no: 'The new wall was sized for this pressure, with the strength of the new steel.' },

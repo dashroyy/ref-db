@@ -6,13 +6,13 @@ export const QUIZ: Quiz = {
   questions: [
     {
       id: 'select-index', page: 'materials', at: 'shape-changes-the-index', level: 2, kind: 'match',
-      ask: 'Four parts, each to be as light as possible. By which number do you rank the materials?',
+      ask: 'Four parts. By which number do you rank the materials for each?',
       why: 'The index comes from the job, not from the datasheet. In bending, a thicker section pays so well that the density counts more and the modulus less. So a stiff panel likes light materials.',
       pairs: [
-        ['A pressure vessel that must not yield', 'σ<sub>y</sub>/ρ'],
-        ['A square beam that must be stiff', 'E<sup>1/2</sup>/ρ'],
-        ['A panel of fixed width that must be stiff', 'E<sup>1/3</sup>/ρ'],
-        ['A vessel that must leak before it breaks', 'K<sub>IC</sub><sup>2</sup>/σ<sub>y</sub>'],
+        ['A light pressure vessel that must not yield', 'σ<sub>y</sub>/ρ'],
+        ['A light square beam that must be stiff', 'E<sup>1/2</sup>/ρ'],
+        ['A light panel of fixed width that must be stiff', 'E<sup>1/3</sup>/ρ'],
+        ['A thick vessel that must leak before it breaks', 'K<sub>IC</sub><sup>2</sup>/σ<sub>y</sub>'],
       ],
     },
     {
@@ -20,7 +20,7 @@ export const QUIZ: Quiz = {
       ask: 'By strength for each kilogram, D6AC is not among the first ten metals, and it is not very tough either. Why are so many large motor cases made of it?',
       why: 'Large forgings can be bought, the welding and the heat treatment are well known, and many years of test data stand behind it. An index ranks. It does not decide.',
       options: [
-        { t: 'It is easy to buy, to forge and to weld, and it is cheap', right: true },
+        { t: 'Large forgings exist, its welding is proven, and it costs less', right: true },
         { t: 'It leaks before it breaks, which the chart does not show', no: 'It does not. At yield it tolerates a crack of 0.7 mm, less than most of the first ten.' },
         { t: 'It keeps its strength better than the others in the heat', no: 'The insulation keeps the heat of the burn away from the case. That is not where cases are compared.' },
         { t: 'Nobody ranked by strength and mass when it was chosen', no: 'They did, and with a slide rule. They also asked who could forge and weld it.' },
@@ -39,7 +39,7 @@ export const QUIZ: Quiz = {
     },
     {
       id: 'select-reversal', page: 'trade', at: 'rank-reversal', level: 3, kind: 'one',
-      ask: 'In your matrix, carbon/epoxy is just ahead of D6AC. Somebody adds a cheap steel as a third option, and now D6AC is ahead of carbon/epoxy. No score and no weight of the two has changed. How can that be?',
+      ask: 'In your matrix, carbon/epoxy is just ahead of D6AC. Somebody adds a cheap steel as a third option, and now D6AC is ahead of carbon/epoxy. Nothing about the two has changed, and no weight either. How can that be?',
       why: 'Scores from 0 to 1 are set by the best and the worst option in the list. A new extreme moves all the others. So fix the list before you score, and throw out first what fails a must.',
       options: [
         { t: 'The new option has moved the ends of the scales', right: true },
@@ -50,7 +50,7 @@ export const QUIZ: Quiz = {
     },
     {
       id: 'select-held-bar', page: 'sheet', at: 'worked-example-d6ac-or-titanium-for-the-300-mm-case', level: 2, kind: 'guess',
-      ask: 'A steel bar and a titanium bar are held at both ends and heated by 100 K. How large is the stress in the titanium, as a share of the stress in the steel?',
+      ask: 'A D6AC steel bar and a Ti-6Al-4V bar are held at both ends and heated by 100 K. How large is the stress in the titanium, as a share of the stress in the steel?',
       why: '98 MPa against 271 MPa. Titanium has a much lower modulus and also expands less, and the stress is the product of the two. The strength of the bar has no part in it.',
       from: 0, to: 200, unit: '%', answer: 36, within: 14,
     },
@@ -106,7 +106,7 @@ export const QUIZ: Quiz = {
       pairs: [
         ['EN AW-6082-T6', 'Wrought aluminium, with its temper'],
         ['X2CrNiMo17-12-2', 'A stainless steel, with its composition in the name'],
-        ['1.4404', 'A steel by its catalogue number, without a clue to what is in it'],
+        ['1.4404', 'A steel by its catalogue number: look it up to see what is in it'],
         ['BS L168', 'A specification: alloy, form, condition and acceptance'],
       ],
     },
@@ -129,8 +129,8 @@ export const QUIZ: Quiz = {
     },
     {
       id: 'select-potted', page: 'elast', at: 'potting-at-the-cold-limit', level: 3, kind: 'guess',
-      ask: 'A soft silicone (E = 2 MPa) fills an aluminium box right up to the lid, and holds on to all its walls. The box cools by 65 K. How high does the tension in the silicone get?',
-      why: 'It cannot shrink in any direction, so its bulk modulus of about 1 GPa counts, not its softness. It tears or lets go of the wall. With a free surface, the same silicone carries 0.065 MPa: leave some air under the lid.',
+      ask: 'A soft silicone (E = 2 MPa) fills an aluminium box right up to the lid, and holds on to all its walls. The box cools by 65 K. How high would the tension in the silicone get, if it neither tore nor let go?',
+      why: 'It cannot shrink in any direction, so its bulk modulus of about 1 GPa counts, not its softness. It tears or lets go of the wall long before that. With a free surface, the same silicone carries 0.065 MPa: leave some air under the lid.',
       from: 0.01, to: 1000, log: true, unit: 'MPa', answer: 50, by: 2.5,
     },
     {

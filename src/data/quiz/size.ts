@@ -29,7 +29,7 @@ export const QUIZ: Quiz = {
     },
     {
       kind: 'one', id: 'size-stronger-steel', page: 'pv', at: 'leak-before-break', level: 3,
-      ask: 'You change a case to a stronger steel and make the wall thinner, for the same burst pressure. As usual, the stronger steel is less tough. What have you given up?',
+      ask: 'You change a case to a stronger steel and make the wall thinner, for the same burst pressure. As usual, the stronger steel is less tough. What is the most serious thing that you have given up?',
       options: [
         { t: 'Nothing: the margin on burst is the same as before', no: 'It is, for a wall without a crack. With a crack, the stress is higher and the toughness is lower, and both count against you.' },
         { t: 'A little stiffness: the case grows more under pressure', no: 'It does grow more, and the seals and the grain feel it. But you have lost something that you would miss more.' },
@@ -114,7 +114,7 @@ export const QUIZ: Quiz = {
     {
       kind: 'guess', id: 'size-socket', page: 'access', at: 'check-every-fastener-for', level: 1,
       ask: 'The hex head of an M10 bolt measures 16 mm across its flats. How wide is the typical socket that has to go over it?',
-      from: 16, to: 40, unit: 'mm', answer: 24, within: 2,
+      from: 16, to: 40, unit: 'mm', answer: 24, within: 3,
       why: 'The socket, not the head, sets the distance to the wall and to the next bolt. The CAD model shows only the head, so put the tool in the model too. It takes ten minutes.',
     },
     {
@@ -131,7 +131,7 @@ export const QUIZ: Quiz = {
     },
     {
       kind: 'guess', id: 'size-flat-plate', page: 'handcalc', at: 'worked-example-hand-checks-for-the-300-mm-motors-test-campaign', level: 2,
-      ask: 'For a proof test at 11 MPa, a steel hemisphere of 285 mm diameter would need a wall of 1.3 mm. You use a flat plate of the same steel. How thick does it have to be?',
+      ask: 'For a proof test at 11 MPa, a steel hemisphere of 285 mm diameter would need a wall of 1.3 mm. You use a flat plate of the same steel. Its edge is free to turn. How thick does it have to be?',
       from: 1, to: 100, log: true, unit: 'mm', answer: 21.6, by: 1.6,
       why: 'A dome carries the pressure as tension in its wall, a plate only by bending. So a flat end needs ten to twenty times the thickness. That is why pressure vessels have domed heads.',
     },
@@ -168,7 +168,7 @@ export const QUIZ: Quiz = {
         { t: 'It stays as it is, as both rings are equally warm', no: 'Equally warm, but aluminium grows almost twice as much as steel for each degree.' },
         { t: 'It gets a little looser, but 40 °C is too little to matter', no: 'On 310 mm, 40 °C makes a difference of 0.14 mm. There was only 0.10 mm to lose.' },
       ],
-      why: 'The mismatch is 3.4 µm for each degree here, so 0.10 mm of interference turns into 0.04 mm of clearance. In the cold, the same ring grips three times as hard. Let the fit centre the part, and let pins or bolts carry the load.',
+      why: 'The mismatch is 3.4 µm for each degree here, so 0.10 mm of interference turns into 0.04 mm of clearance. At −40 °C, the same ring grips three times as hard. Let the fit centre the part, and let pins or bolts carry the load.',
     },
     {
       kind: 'many', id: 'size-bond-ends', page: 'diffexp', at: 'bonded-joints', level: 2,

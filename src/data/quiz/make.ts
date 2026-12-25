@@ -56,7 +56,7 @@ export const QUIZ: Quiz = { phase: 'make', questions: [
       { t: 'A longer neck, which moves the weld away from the flange', right: true },
       { t: 'A ground and peened weld toe, for the same position', no: 'This is good against cracks from the toe. A crack from the root does not notice it.' },
     ],
-    why: 'Only the stress range and the detail count, and near the flange the wall also bends. In the example of the page, a weld 60 mm away with an inspected root lasts 124 times as long. On the drawing, this costs nothing.',
+    why: 'Only the stress range and the detail count, and near the flange the wall also bends. In the example of the page, a weld 60 mm away with an inspected root lasts 124 times as long. On the drawing, this is one dimension.',
   },
   {
     id: 'm-almen-strip', kind: 'one', page: 'residual', at: 'shot-peening-intensity-and-coverage', level: 2,
@@ -70,7 +70,7 @@ export const QUIZ: Quiz = { phase: 'make', questions: [
     why: 'The strip measures how hard the shot hits. If the dents cover the part, only a look at the part can tell. So the drawing gives two numbers, the intensity and the coverage.',
   },
   {
-    id: 'm-compression', kind: 'many', page: 'residual', at: 'where-it-comes-from', level: 1,
+    id: 'm-compression', kind: 'many', page: 'residual', at: 'where-it-comes-from', level: 2,
     ask: 'Which of these leave the surface in compression, which is good against fatigue cracks?',
     options: [
       { t: 'Shot peening', right: true },
@@ -140,7 +140,7 @@ export const QUIZ: Quiz = { phase: 'make', questions: [
     why: '1 mbar·L/s is 1 cm³ of gas at 1 bar in each second, and a million seconds are 12 days. Every seal leaks at some rate. So a requirement is a number with its gas and its pressure, and not “no leaks”.',
   },
   {
-    id: 'm-finest-leak', kind: 'order', page: 'leak', at: 'the-methods', level: 2,
+    id: 'm-finest-leak', kind: 'order', page: 'leak', at: 'the-methods', level: 1,
     ask: 'Four leak tests. Sort them by the smallest leak that they can show.',
     ends: ['Only large leaks', 'The smallest leaks'],
     items: ['Bubbles in a water bath', 'A helium sniffer along the joint', 'Helium collected under a hood', 'Helium into a vacuum'],

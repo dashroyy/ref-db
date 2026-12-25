@@ -77,18 +77,18 @@ test('the How to use guide gives the current banner numbers', () => {
   const r = route();
   const core = r.filter((z) => z.core);
   const md = readFileSync(join(DOCS, 'start/how-to-use.md'), 'utf8');
-  const keyEx = [...md.matchAll(/\*([A-Z]+) · KEY TOPIC (\d+) OF (\d+)\*/g)];
+  const keyEx = [...md.matchAll(/\*([A-Z][a-z]+) · Key topic (\d+) of (\d+)\*/g)];
   assert.ok(keyEx.length > 0, 'the guide has an example of the key-topic banner');
   for (const [, phase, at, of] of keyEx) {
     const z = core[Number(at) - 1];
-    assert.equal(PHASES.find((p) => p.k === z.phase)!.n, phase, `update the key-topic example in how-to-use.md`);
+    assert.equal(PHASES.find((p) => p.k === z.phase)!.n.toLowerCase(), phase.toLowerCase(), `update the key-topic example in how-to-use.md`);
     assert.equal(Number(of), core.length);
   }
-  const stepEx = [...md.matchAll(/\*PHASE (\d+) OF (\d+) · ([A-Z]+) · STEP (\d+) OF (\d+)\*/g)];
+  const stepEx = [...md.matchAll(/\*([A-Z][a-z]+) · Topic (\d+) of (\d+)\*/g)];
   assert.ok(stepEx.length > 0, 'the guide has an example of the ADVANCED banner');
-  for (const [, at, of, name, step, steps] of stepEx) {
-    const ph = PHASES[Number(at) - 1];
-    assert.deepEqual([ph.n, Number(of)], [name, PHASES.length]);
+  for (const [, name, step, steps] of stepEx) {
+    const ph = PHASES.find((p) => p.n.toLowerCase() === name.toLowerCase())!;
+    assert.ok(ph, name);
     assert.equal(Number(steps), r.filter((z) => z.phase === ph.k).length);
     assert.ok(Number(step) >= 1 && Number(step) <= Number(steps));
   }

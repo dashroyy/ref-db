@@ -57,7 +57,7 @@ export const QUIZ: Quiz = {
       ask: 'Two batches of bolts have the same steel, strength and thread. Batch A was rolled before the heat treatment, batch B after it. Does that matter?',
       options: [
         { t: 'Yes: batch B lasts longer in fatigue', right: true },
-        { t: 'Yes: in batch A, the heat heals the cold work', no: 'It is, and the compression at the root goes with it. That was the useful part.' },
+        { t: 'Yes: batch A lasts longer, as the heat heals the cold work', no: 'The heat does undo the cold work, and the compression at the root goes with it. That was the useful part.' },
         { t: 'No: the heat treatment alone sets the strength', no: 'For one pull, yes. In fatigue, the stress that is locked into the root counts as well.' },
         { t: 'No: the inspection would show a difference', no: 'The order leaves no trace on the part. If you need it, it has to stand on the drawing.' },
       ],
@@ -90,7 +90,7 @@ export const QUIZ: Quiz = {
       kind: 'match', id: 'join-what-a-lock-does', page: 'locking', at: 'what-locking-features-actually-do', level: 2,
       ask: 'All of these are sold as locks. What does each one do when the joint starts to slip?',
       pairs: [
-        ['Safety wire', 'Lets the part turn until it is tight, then stops it'],
+        ['Safety wire', 'Lets the part turn a little, then stops it'],
         ['Thread locker, well cured', 'Holds the preload better than the others'],
         ['Insert with prevailing torque', 'Keeps the screw captive, but not its preload'],
         ['Jam nut', 'Works only as long as its own preload lasts'],

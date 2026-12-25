@@ -38,7 +38,7 @@ export const QUIZ: Quiz = { phase: 'detail', questions: [
       { t: 'It fails: a seal groove must run true to its pilot', no: 'It should. But the inspector checks the drawing, not what the designer had in mind.' },
       { t: 'It fails: the runout must stay within the size tolerance', no: 'This is the rule for roundness. Runout has a value of its own in the table.' },
       { t: 'It passes: without a tolerance, the runout is free', no: 'It is not free: the title block covers it. But the limit is a generous one.' },
-      { t: 'It passes: the title block permits 0.2 mm on it', right: true },
+      { t: 'It passes: the title block permits even more than this', right: true },
     ],
     why: 'Class K permits 0.2 mm on any round feature. In the example of the page, this takes the squeeze from 10.7% to 9.2%, below its minimum, on a part that passes every dimension of the drawing.',
   },
@@ -63,7 +63,7 @@ export const QUIZ: Quiz = { phase: 'detail', questions: [
   {
     id: 'd-no-tolerance', kind: 'guess', page: 'fits', at: 'general-tolerances-iso-2768', level: 2,
     ask: 'A diameter of 150 mm has no tolerance on the drawing, and the title block says ISO 2768-m. How wide is the band in which it passes, from the smallest to the largest?',
-    from: 0.01, to: 10, log: true, unit: 'mm', answer: 1, by: 2,
+    from: 0.01, to: 10, log: true, unit: 'mm', answer: 1, by: 1.8,
     why: 'Class m gives ±0.5 mm here. An IT7 fit of the same size has 0.04 mm, which is 25 times less. A general tolerance is good for all that the function does not need.',
   },
   {
@@ -91,7 +91,7 @@ export const QUIZ: Quiz = { phase: 'detail', questions: [
       { t: 'About half of the scatter, as four of the five tolerances get better', no: 'The number of them does not count. RSS adds squares, and four small squares stay small.' },
       { t: 'About 12% of the scatter, which is the share of the machining', no: '12% is the share of the variance, and the scatter is its root. Half a tolerance also leaves a quarter of its variance.' },
       { t: 'Less than 0.01 mm of the scatter, and a larger invoice', right: true },
-      { t: 'Enough that you can buy a cheaper O-ring with a coarser section', no: 'The other way round. A ring with ±0.08 mm in place of ±0.13 mm gains five times as much as the whole shop.' },
+      { t: 'Enough that you can buy a cheaper O-ring with a coarser section', no: 'The other way round. A ring with ±0.08 mm in place of ±0.13 mm gains about seven times as much as the whole shop.' },
     ],
     why: 'In a sum of squares, the largest term is nearly everything. Before you tighten a tolerance, look at the share of each one. Here the money belongs to the O-ring.',
   },
@@ -122,9 +122,9 @@ export const QUIZ: Quiz = { phase: 'detail', questions: [
     id: 'd-good-ra-leaks', kind: 'one', page: 'surf', at: 'seal-faces', level: 1,
     ask: 'The face of a gas seal has Ra 0.3 µm, where 0.4 µm is permitted. It leaks. What do you look for first?',
     options: [
-      { t: 'A finer finish, near Ra 0.1 µm', no: 'Finer is not always better. Ra 0.2 to 0.4 µm is usual for gas, and the ring fills such small valleys.' },
+      { t: 'A finer finish, near Ra 0.1 µm', no: 'Finer is not always better. Ra 0.4 µm or finer is enough for gas, and the ring fills such small valleys.' },
       { t: 'Marks that run round in circles', no: 'This is the lay that you want. A circle never crosses the seal.' },
-      { t: 'A face that is too smooth', no: 'A very smooth face can let the ring slide. But 0.3 µm is in the middle of the usual range.' },
+      { t: 'A face that is too smooth', no: 'A very smooth face can let the ring slide. But 0.3 µm is far from that.' },
       { t: 'A scratch from inside to outside', right: true },
     ],
     why: 'Ra is an average, and one scratch hardly moves an average. But across the seal it is a channel. This is why the drawing also needs the lay and the note “no radial scratches”.',
@@ -164,7 +164,7 @@ export const QUIZ: Quiz = { phase: 'detail', questions: [
     ask: 'A bore may be up to 150.063 mm. You read 150.061 mm, with an uncertainty of ±5 µm. The contract says that the supplier must prove conformance. What do you do with the part?',
     options: [
       { t: 'Accept it: the value is inside the limits', no: 'This is simple acceptance. It shares the risk with the customer, so it must be agreed before.' },
-      { t: 'Do not accept it: this value proves nothing', right: true },
+      { t: 'Do not accept it: this value does not prove it', right: true },
       { t: 'Accept it: the error can go either way', no: 'It can, and this is the trouble. The bore can be 150.066 mm.' },
       { t: 'Read it five times, and take the mean', no: 'This makes the scatter smaller. The error of the setting ring and of the temperature stays.' },
     ],
