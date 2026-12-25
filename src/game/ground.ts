@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { noise, normalMap, rng, texture } from './materials.ts';
 import { TRACE_GLSL } from './leftover.ts';
-import { EDGE_GLSL } from './wood.ts';
+import { EDGE_GLSL, FAR_GLSL } from './wood.ts';
 
 const X0 = -10.05, X1 = 23.95, Z0 = -4.4, Z1 = 8.6, SX = 4.25, SZ = 4.3333; // the apron and its slabs, m
 export const ISLES = [{ x: 16.5, z: -12.4, w: 10.4, d: 1.0, r: 1.5 }, { x: 15.8, z: 9.1, w: 8.4, d: 1.8, r: 1.9 }] as const; // two strips of grass: middle, half sizes of the core, and the round of the ends
@@ -17,23 +17,24 @@ export function makeGround(scene: THREE.Scene) {
   const S = 512, fine = noise(S, 40, 3, 32), broad = noise(S, 5, 5, 31);
   const nor = normalMap(fine, S, 1.3), n8 = nor.image.data as Uint8Array, tile = texture(S, (i) => [broad[i], fine[i], n8[4 * i] / 255, n8[4 * i + 1] / 255]); nor.dispose(); tile.anisotropy = 6; // wide patches, fine grain, and the slope of the grain, in one read
   const v4 = (n: number) => ({ value: Array.from({ length: n }, () => new THREE.Vector4(0, 0, -1, 0)) });
-  const u = { uTile: { value: tile }, uJet: { value: new THREE.Vector4(0.71, 0, 0, 1) }, uTrace: { value: new THREE.Vector4(0, 0, 0, 0.71) }, uDamp: { value: 1 }, uShake: { value: 0 }, uGlass: { value: 1 }, uSunS: { value: new THREE.Vector3(0, 0, 0) }, uBox: v4(N), uTall: { value: new Array(N).fill(0) }, uFoot: v4(2), uRoof: { value: new THREE.Vector4(0, 0, 1, 1) } }; // uJet: x of the exit, x of the middle of the motor, burn mark of a burst, size of the jet. uSunS: way along the ground of a shadow for each metre of height, and how dark it is
-  const LAND = /* glsl */ `uniform sampler2D uTile; uniform float uDamp;
+  const u = { uTile: { value: tile }, uJet: { value: new THREE.Vector4(0.71, 0, 0, 1) }, uTrace: { value: new THREE.Vector4(0, 0, 0, 0.71) }, uDamp: { value: 1 }, uShake: { value: 0 }, uGlass: { value: 1 }, uRain: { value: 0 }, uTime: { value: 0 }, uFar: { value: new THREE.Vector4() }, uFarC: { value: new THREE.Color() }, uSunS: { value: new THREE.Vector3(0, 0, 0) }, uBox: v4(N), uTall: { value: new Array(N).fill(0) }, uFoot: v4(2), uRoof: { value: new THREE.Vector4(0, 0, 1, 1) } }; // uJet: x of the exit, x of the middle of the motor, burn mark of a burst, size of the jet. uSunS: way along the ground of a shadow for each metre of height, and how dark it is
+  const LAND = /* glsl */ `uniform sampler2D uTile; uniform float uDamp, uRain, uTime;
+    vec2 rings(vec2 p){ vec2 s = vec2(0.0); for (int i = 0; i < 2; i++) { vec2 q = (i == 0 ? p : mat2(0.6, 0.8, -0.8, 0.6) * p + 7.3) / 0.27, c = floor(q); float h = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453), t = uTime * 1.9 + h * 9.0, n = floor(t), a = t - n; vec2 o = 0.3 + 0.4 * fract(vec2(h * 57.0 + n * 0.7549, h * 91.0 + n * 0.5698)), d = fract(q) - o; float r = length(d) + 1e-4, w = r - 0.36 * a; s += d / r * sin(w * 46.0) * exp(-w * w * 260.0) * (1.0 - a) * smoothstep(0.5, 0.3, max(abs(fract(q.x) - 0.5), abs(fract(q.y) - 0.5))); } return s; } // rings that the drops draw in a puddle: two in each square of 27 cm, one after the other
     float onApron(vec2 p){ vec2 a = min(p - vec2(${X0}, ${Z0}), vec2(${X1}, ${Z1}) - p); return min(a.x, a.y); } // m inside the edge of the concrete
     float isle(vec2 p){ float o = 99.0; ${ISLES.map((i) => `{ vec2 q = abs(p - vec2(${i.x}, ${i.z})) - vec2(${i.w}, ${i.d.toFixed(2)}); o = min(o, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - ${i.r}); }`).join(' ')} return o; } // m outside the strips of grass
-    float patch_, soak_; float puddle(vec2 p){ patch_ = texture2D(uTile, mat2(0.8, 0.6, -0.6, 0.8) * p / 9.3 + 0.41).r; float n = 0.6 * texture2D(uTile, p / 12.7).r + 0.4 * patch_; soak_ = smoothstep(-0.110, 0.045, n - 0.622 + 0.060 * uDamp); /* the slab round a puddle is damp far past its edge */ return smoothstep(0.0, 0.10, n - 0.622 + 0.060 * uDamp) * smoothstep(0.05, 0.45, uDamp); }`;
+    float patch_, soak_; float puddle(vec2 p){ patch_ = texture2D(uTile, mat2(0.8, 0.6, -0.6, 0.8) * p / 9.3 + 0.41).r; float n = 0.6 * texture2D(uTile, p / 12.7).r + 0.4 * patch_; soak_ = smoothstep(-0.110, 0.045, n - 0.622 + 0.060 * uDamp + 0.005 * uRain); /* the slab round a puddle is damp far past its edge */ return smoothstep(0.0, 0.10, n - 0.622 + 0.060 * uDamp + 0.005 * uRain) * smoothstep(0.05, 0.45, uDamp); }`;
   const groundM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   groundM.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, u);
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = vec2(position.x, -position.y);');
     q.fragmentShader = q.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
-      varying vec2 vLand; uniform float uGlass, uShake; uniform vec4 uJet, uTrace, uBox[${N}], uFoot[2], uRoof; uniform float uTall[${N}]; uniform vec3 uSunS; ${LAND} ${EDGE_GLSL}
+      varying vec2 vLand; uniform float uGlass, uShake; uniform vec4 uJet, uTrace, uBox[${N}], uFoot[2], uRoof; uniform float uTall[${N}]; uniform vec3 uSunS, uFarC; uniform vec4 uFar; ${LAND} ${EDGE_GLSL} ${FAR_GLSL}
       float any2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float line(float d, float w, float px){ return (1.0 - smoothstep(w - 0.5 * px, w + 0.8 * px, d)) * min(1.0, 2.0 * w / px); }
       #define LEAF(many) { vec2 g = P / 0.105, c = floor(g), h = vec2(any2(c), any2(c + 5.0)), f = fract(g) - 0.5 - 0.5 * (h - 0.5); float a = h.y * 6.28, on = step(1.0 - 0.13 * many * smoothstep(0.35, 0.75, patch_ + 0.5 * exp(-abs(green - 0.3) * 0.7)), fract(h.x * 91.7)) * smoothstep(0.035, 0.012, px); f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f; on *= smoothstep(0.36, 0.28, length(f * vec2(1.0, 1.9 + 0.8 * sin(f.x * 9.0)))); col = mix(col, mix(vec3(0.24, 0.12, 0.022), vec3(0.13, 0.055, 0.016), h.x), on); }
       float boxOff(vec2 p, vec4 b){ vec2 q = abs(p - b.xy) - b.zw; return length(max(q, 0.0)); }`)
       .replace('#include <map_fragment>', /* glsl */ `
-      vec2 P = vLand, gx = dFdx(P), gy = dFdy(P); float away = length(vViewPosition), px = max(length(gx), length(gy)) + 1e-5, inside = onApron(P), green = isle(P), rough = 1.0, sheen = 0.0, lawn = 0.0, shade = 1.0, open_ = 1.0, gloss = 1.0; vec2 tilt = vec2(0.0);
+      vec2 P = vLand, gx = dFdx(P), gy = dFdy(P); float away = length(vViewPosition), px = max(length(gx), length(gy)) + 1e-5, inside = onApron(P), green = isle(P), rough = 1.0, sheen = 0.0, lawn = 0.0, meadow = 0.0, shade = 1.0, open_ = 1.0, gloss = 1.0; vec2 tilt = vec2(0.0);
       vec4 near_ = texture2D(uTile, P / 2.3); float wide = texture2D(uTile, mat2(0.6, -0.8, 0.8, 0.6) * P / 19.0).r; vec3 col; float wet = puddle(P);
       vec2 e4 = (P - vec2(5.0, -4.0)) / vec2(40.0, 29.0); e4 *= e4; float hard = 1.0 - sqrt(sqrt(dot(e4, e4))); // above 0 on the hard ground
       float rim = length(P - vec2(4.0, 0.0)), wood = rim > 25.0 ? rim - edgeAt(atan(P.y, P.x - 4.0)) : -40.0; // m inside the wood
@@ -61,7 +62,7 @@ export function makeGround(scene: THREE.Scene) {
         LEAF(0.25) // leaves from the wood
         gloss = 0.35 + 1.1 * (0.6 * near_.r + 0.4 * wide); /* where it is worn it shines more */ tilt = (stone.ba - 0.5) * 0.7 * exp(-away * 0.07); sheen = smoothstep(0.55, 0.9, wet); col *= 1.0 - 0.45 * uDamp - 0.10 * soak_; rough = mix(0.86 - 0.22 * uDamp, 0.30, sheen); tilt *= 1.0 - sheen;
       } else { // grass: short in the strip, rough and full of leaves towards the wood
-        vec4 blade = texture2D(uTile, P / vec2(0.71, 0.93)); float far_ = green > 0.0 ? 1.0 : 0.0, dry = smoothstep(0.42, 0.66, wide * 0.6 + near_.r * 0.4 + 0.05 * far_), clump = 0.45 + 0.75 * blade.g + 0.35 * (near_.g - 0.5);
+        vec4 blade = texture2D(uTile, P / vec2(0.71, 0.93)); float far_ = green > 0.0 ? 1.0 : 0.0; meadow = far_; float dry = smoothstep(0.42, 0.66, wide * 0.6 + near_.r * 0.4 + 0.05 * far_), clump = 0.45 + 0.75 * blade.g + 0.35 * (near_.g - 0.5);
         col = mix(vec3(0.082, 0.124, 0.016), vec3(0.118, 0.128, 0.026), dry) * clump * (0.75 + 0.5 * near_.r); col = mix(col, vec3(0.105, 0.062, 0.020) * clump, 0.75 * smoothstep(-13.0, -1.0, wood + 7.0 * (near_.r - 0.5)) * far_); // fallen leaves near the trees
         col = mix(col, vec3(0.105, 0.085, 0.055) * (0.6 + 0.8 * blade.g), smoothstep(0.14, 0.02, far_ > 0.5 ? hard * -30.0 + 0.3 * (near_.r - 0.3) : -green + 0.05) * 0.8); tilt = (blade.ba - 0.5) * 1.5 * exp(-away * 0.03); col *= 1.0 - 0.35 * uDamp; gloss = 0.14; { vec2 to = vec2(4.0, 0.0) - P; tilt += 1.2 * uDamp * to / (length(to) + 1.0); lawn = 0.55 * uDamp * uDamp; } /* where the lamps and the flame are the only light it comes in low, and the blades catch it as the tufts do (wood.ts): a flat lawn was black under bright tufts */ // blades stand up and shade each other, so a low sun makes no sheet of light on them as it does on the asphalt
       }
@@ -73,23 +74,23 @@ export function makeGround(scene: THREE.Scene) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(tilt.x, 1.0, tilt.y, 0.0)).xyz);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= mix(0.30, 1.0, max(sheen * sheen, 0.5 * uDamp));')
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.directDiffuse *= shade; if (lawn > 0.0) { vec2 l = P - vec2(8.0, 4.0); reflectedLight.directDiffuse += lawn * diffuseColor.rgb * vec3(0.30, 0.34, 0.38) * exp(-dot(l, l) / 120.0); } reflectedLight.directSpecular *= shade * gloss * (1.0 - mix(0.94, 1.0, uGlass * smoothstep(0.0, 2.5, min(min(P.x - (${MX0}.0), ${MX1}.0 - P.x), min(P.y - (${MZ0}), ${MZ1}.0 - P.y)))) * smoothstep(0.0, 0.30, sheen) * (1.0 - 0.3 * uShake)); /* shaken by the noise of a large motor, the water glitters as the wet slab does */ /* cut before the ground gets smooth, or the lamp draws a white line round every wet patch */ /* a puddle shows the lamp as a small glint, which the mirror draws, and not as a white sheet: any rest of that sheet left a dark line along the edge of the water */ reflectedLight.indirectDiffuse *= open_; reflectedLight.indirectSpecular *= open_ * mix(gloss, 1.0, 0.3);`);
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.directDiffuse *= shade; if (lawn > 0.0) { vec2 l = P - vec2(8.0, 4.0); reflectedLight.directDiffuse += lawn * diffuseColor.rgb * vec3(0.30, 0.34, 0.38) * exp(-dot(l, l) / 120.0); } if (meadow > 0.0 && uFar.w > 0.0) { vec2 l = P - uFar.xz; float d2 = dot(l, l); reflectedLight.directDiffuse += diffuseColor.rgb * uFarC * farLight(uFar.w, d2) * smoothstep(14.0, 40.0, sqrt(d2)) * 0.22; } /* the rough grass before the wood, in the same light as the wood (wood.ts) */ reflectedLight.directSpecular *= shade * gloss * (1.0 - mix(0.94, 1.0, uGlass * smoothstep(0.0, 2.5, min(min(P.x - (${MX0}.0), ${MX1}.0 - P.x), min(P.y - (${MZ0}), ${MZ1}.0 - P.y)))) * smoothstep(0.0, 0.30, sheen) * (1.0 - 0.3 * uShake)); /* shaken by the noise of a large motor, the water glitters as the wet slab does */ /* cut before the ground gets smooth, or the lamp draws a white line round every wet patch */ /* a puddle shows the lamp as a small glint, which the mirror draws, and not as a white sheet: any rest of that sheet left a dark line along the edge of the water */ reflectedLight.indirectDiffuse *= open_; reflectedLight.indirectSpecular *= open_ * mix(gloss, 1.0, 0.3);`);
   };
   const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 72), groundM); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 1; scene.add(ground); // ground, hills and sky are drawn last, near to far, so that nothing hidden is worked out
 
   const mirror = new Reflector(new THREE.PlaneGeometry(MX1 - MX0, MZ1 - MZ0), {
     textureWidth: 960, textureHeight: 540, clipBias: 0.002, multisample: 0,
     shader: {
-      name: 'WetGround', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uTile: u.uTile, uDamp: u.uDamp, uShake: u.uShake },
+      name: 'WetGround', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uTile: u.uTile, uDamp: u.uDamp, uShake: u.uShake, uRain: u.uRain, uTime: u.uTime },
       vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv = textureMatrix * vec4(position, 1.0); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */ `uniform sampler2D tDiffuse; uniform float uShake; varying vec4 vUv; varying vec3 vW; ${LAND}
         void main(){ vec2 rim = min(vW.xz - vec2(${MX0}.0, ${MZ0}), vec2(${MX1}.0, ${MZ1}.0) - vW.xz); float p = puddle(vW.xz), w = smoothstep(0.55, 0.9, p), d = length(cameraPosition - vW), F = 0.03 + 0.97 * pow(1.0 - max((cameraPosition.y - vW.y) / d, 0.0), 5.0), k0 = F * mix(0.15 * uDamp, 1.0, smoothstep(0.48, 0.68, p) /* before the lamps have faded from the ground, or each puddle has a black line round it */) * exp(-d * 0.028) * smoothstep(0.0, 2.5, min(rim.x, rim.y)) * step(0.0, isle(vW.xz)); if (k0 < 0.002) discard;
-          vec2 n = texture2D(uTile, vW.xz / 1.7).ba - 0.5, uv = vUv.xy / vUv.w; float rough = mix(0.055, 0.004 + 0.016 * uShake, w); /* the noise of a large motor shakes the water */ vec3 c = vec3(0.0); float s = 0.0;
+          vec2 n = texture2D(uTile, vW.xz / 1.7).ba - 0.5, uv = vUv.xy / vUv.w; float rough = mix(0.055, 0.004 + 0.016 * uShake, w); /* the noise of a large motor shakes the water */ if (uRain > 0.0) { uv += rings(vW.xz) * 0.030 * w * smoothstep(22.0, 6.0, d); rough += 0.010 * uRain; } vec3 c = vec3(0.0); float s = 0.0;
           for (int i = -2; i <= 2; i++){ float f = float(i) / 2.0, k = 1.0 - 0.6 * f * f; c += k * min(texture2D(tDiffuse, uv + n * rough * 1.6 + vec2(f * 0.25, f) * rough).rgb, vec3(24.0)); s += k; }
           gl_FragColor = vec4(c / s * k0, 1.0); }`,
     },
   });
-  const mm = mirror.material as THREE.ShaderMaterial; mm.transparent = true; mm.blending = THREE.AdditiveBlending; mm.depthWrite = false; mm.uniforms.uTile = u.uTile; mm.uniforms.uDamp = u.uDamp; mm.uniforms.uShake = u.uShake; // the reflector copies its uniforms
+  const mm = mirror.material as THREE.ShaderMaterial; mm.transparent = true; mm.blending = THREE.AdditiveBlending; mm.depthWrite = false; mm.uniforms.uTile = u.uTile; mm.uniforms.uDamp = u.uDamp; mm.uniforms.uShake = u.uShake; mm.uniforms.uRain = u.uRain; mm.uniforms.uTime = u.uTime; // the reflector copies its uniforms
   mirror.rotation.x = -Math.PI / 2; mirror.position.set((MX0 + MX1) / 2, 0.004, (MZ0 + MZ1) / 2); mirror.renderOrder = 1; scene.add(mirror);
 
   // Hills over the wood, each one higher and closer to the colour of the sky. They are highest down the range, where the valley opens

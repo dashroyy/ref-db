@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 /** The light of one hour: where the sun (at night the moon) stands, and the colours of the sky and of the clouds. */
-export interface SkyLook { hour: number; sun: THREE.Vector3; lit: readonly number[]; shade: readonly number[]; cover: number }
+export interface SkyLook { hour: number; sun: THREE.Vector3; lit: readonly number[]; shade: readonly number[]; cover: number; /** Rain: one grey cover of cloud, in this colour. */ grey?: readonly number[] }
 const v3 = (a: readonly number[] = [0, 0, 0]) => ({ value: new THREE.Vector3(a[0], a[1], a[2]) }), QUAD_V = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 // How the picture of the clouds lies on the sky: 360° across, and most of its height for the lowest 40°, where a camera on the ground looks
@@ -33,10 +33,12 @@ const CLOUDS = /* glsl */ `precision highp float; precision highp sampler3D; uni
       t += dt; }
     float A = 1.0 - T; if (A < 0.004) { gl_FragColor = vec4(0.0); return; } gl_FragColor = vec4(L, A) * exp(-max(0.0, far / A - 3.0) / 21.0); }`; // air in front of a distant cloud: it runs into the colour of the sky
 
-const SKY = /* glsl */ `precision highp float; uniform float uView, uHour, uFine; uniform vec3 uSun; uniform sampler2D uClouds, uTile; varying vec3 v; ${LAYOUT}
+const SKY = /* glsl */ `precision highp float; uniform float uView, uHour, uFine, uRain, uWood; uniform vec3 uSun, uGrey, uTrees; uniform sampler2D uClouds, uTile; varying vec3 v; ${LAYOUT}
   float h(vec3 p){ p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   void main(){ vec3 d = normalize(v); float y = max(d.y, 0.0), sd = max(dot(d, uSun), 0.0);
     if (uView > 1.5) { gl_FragColor = vec4(0.004, 0.003, 0.010, 1.0); return; }
+    if (uWood > 0.5 && d.y < 0.150 + 0.030 * sin(7.0 * atan(d.z, d.x)) + 0.05 * texture2D(uTile, vec2(atan(d.z, d.x) * 2.3, 0.4)).r) { gl_FragColor = vec4(uTrees, 1.0); return; } // the picture in wet ground is drawn without the wood: there the lowest sky takes its colour
+    if (uRain > 0.5) { if (uView > 0.5) { gl_FragColor = vec4(6.0, 0.0, 0.0, 1.0); return; } vec2 q = d.xz / (y + 0.16); float n = 0.6 * texture2D(uTile, q * 0.055).r + 0.4 * texture2D(uTile, q * vec2(0.16, 0.21) + 0.3).r; gl_FragColor = vec4(uGrey * (0.45 + 0.75 * y) * (0.62 + 0.76 * n) + (uHour < 0.5 ? vec3(0.045, 0.026, 0.012) * exp(-y * 9.0) * (0.45 + 0.55 * d.x) : vec3(0.0)), 1.0); return; } // a closed cover is brightest overhead
     vec2 uv = vec2(atan(d.z, d.x) / PI2, vOf(asin(min(y, 1.0)))); vec4 k = texture2D(uClouds, uv);
     if (uView > 0.5) { gl_FragColor = vec4(mix(6.0 - 30.0 * sqrt(y), 2.0, k.a), 0.0, 0.0, 1.0); return; } // clouds are warmer than the clear sky
     vec2 n = texture2D(uTile, uv * vec2(46.0, 11.0)).rg; float e = clamp(k.a + (n.g - 0.5) * 1.1 * k.a * (1.0 - k.a) * uFine, 0.0, 1.0); k *= mix(1.0, smoothstep(0.02, 0.60, e) * e / max(k.a, 0.02), step(0.004, k.a)); k.rgb = min(k.rgb, vec3(k.a * 1.6)); // fine wisps at the edge, finer than the picture of the clouds
@@ -49,7 +51,7 @@ const SKY = /* glsl */ `precision highp float; uniform float uView, uHour, uFine
 
 /** `sizes` are the widths of the picture of the clouds, px, for the four picture qualities. */
 export function makeSky(renderer: THREE.WebGLRenderer, tile: THREE.IUniform, weak: boolean) {
-  const u = { uView: { value: 0 }, uHour: { value: 2 }, uFine: { value: 1 }, uSun: v3([0, 1, 0]), uClouds: { value: null as THREE.Texture | null }, uTile: tile };
+  const u = { uView: { value: 0 }, uHour: { value: 2 }, uFine: { value: 1 }, uRain: { value: 0 }, uWood: { value: 0 }, uTrees: v3(), uGrey: v3(), uSun: v3([0, 1, 0]), uClouds: { value: null as THREE.Texture | null }, uTile: tile };
   const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKY });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(180, 48, 24), mat); mesh.renderOrder = 3;
   const bakes = new Map<number, { t: THREE.WebGLRenderTarget; w: number }>(), envs = new Map<number, THREE.WebGLRenderTarget>(); let width = weak ? 1536 : 4096, look: SkyLook | null = null;
@@ -71,14 +73,14 @@ export function makeSky(renderer: THREE.WebGLRenderer, tile: THREE.IUniform, wea
   return {
     mesh, u,
     /** Take the sky of an hour. The first time it is worked out. */
-    set(l: SkyLook) { look = l; u.uHour.value = l.hour; u.uSun.value.copy(l.sun); u.uClouds.value = clouds(l).texture; },
+    set(l: SkyLook) { look = l; u.uHour.value = l.hour; u.uSun.value.copy(l.sun); u.uRain.value = l.grey ? 1 : 0; if (l.grey) u.uGrey.value.set(l.grey[0], l.grey[1], l.grey[2]); else u.uClouds.value = clouds(l).texture; },
     /** The graphics card has lost all that was worked out here. What is needed is made again. */
     forget() { bakes.clear(); envs.clear(); },
     /** The width of the picture of the clouds, px. A new one is made only when the picture quality asks for a finer sky. */
     size(w: number) { w = weak ? Math.min(w, 1536) : Math.min(w, renderer.capabilities.maxTextureSize); if (w <= width) return; width = w; if (look) this.set(look); },
     /** What paint and steel at the stand reflect: this sky, and what `round` adds to it (land, wood, roof and lamps). */
     env(round: (s: THREE.Scene) => void) {
-      const at = look!.hour, known = envs.get(at); if (known) return known.texture; const s = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), mat), view = u.uView.value; s.add(dome); round(s); u.uView.value = 0;
+      const at = look!.hour + (look!.grey ? 3 : 0), known = envs.get(at); if (known) return known.texture; const s = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), mat), view = u.uView.value; s.add(dome); round(s); u.uView.value = 0;
       const g = new THREE.PMREMGenerator(renderer), sh = renderer.shadowMap.needsUpdate, t = g.fromScene(s, 0, 0.1, 100); g.dispose(); renderer.shadowMap.needsUpdate = sh; u.uView.value = view; s.traverse((o) => { const q = o as THREE.Mesh; q.geometry?.dispose(); if (q.material && q.material !== mat) (q.material as THREE.Material).dispose(); }); envs.set(at, t); return t.texture;
     },
   };

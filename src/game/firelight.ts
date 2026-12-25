@@ -15,7 +15,7 @@ export const DISC = 2.001;
 /** The flame, as a light that the range can put into its scene. */
 export function makeFire() {
   const l = new THREE.PointLight(0xff9c4c, 0, 0, -1); l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.004; l.shadow.normalBias = 0.03; l.shadow.camera.near = 0.15; l.shadow.camera.far = 22; l.shadow.autoUpdate = false;
-  return { light: l, /** Where the flame lies: the exit of the nozzle, and its length, m. */ lie(exit: THREE.Vector3, long: number) { const w = 0.86 * long; l.position.set(exit.x + 0.06 * long + 0.5 * w, exit.y, exit.z); l.decay = -Math.max(0.05, w); } };
+  return { light: l, /** Where the flame lies: the exit of the nozzle, and its length, m. */ lie(exit: THREE.Vector3, long: number) { const w = 0.86 * long; l.position.set(exit.x + 0.06 * long + 0.5 * w, exit.y, exit.z); l.decay = -Math.max(0.05, w); }, /** The fire of a burst in its place: its middle, and its radius, m. */ at(p: { x: number; y: number; z: number }, r: number) { l.position.set(p.x, p.y, p.z); l.decay = -Math.max(0.05, 1.2 * r); } };
 }
 
 C.lights_pars_begin = `${C.lights_pars_begin}

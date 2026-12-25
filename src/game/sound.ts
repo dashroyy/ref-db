@@ -26,7 +26,7 @@ const CUES: Record<Cue, [gain: number, wait: number, batch?: boolean]> = { tab: 
 
 export function makeSound(volumes: Volumes) {
   let desk: Desk | null = null, jet!: ReturnType<typeof makeJet>, place!: ReturnType<typeof makePlace>, siren!: ReturnType<typeof makeSiren>, real: AudioContext | null = null, calm = false, here = false, vol = volumes, stopShop = () => {}, bed = 0;
-  let c: Charge | null = null, t = -1e9, lit = false, dark = false, chuffAt = 0, waves: number[] = [0, 0], loud = -99, pitch = 300, was = 0, hour = 2, wind = 1; const lastCue = new Map<Cue, number>(); // `loud` and `pitch`: the most that this firing has reached, dB at 1 m and Hz
+  let c: Charge | null = null, t = -1e9, lit = false, dark = false, chuffAt = 0, waves: number[] = [0, 0], loud = -99, pitch = 300, was = 0, hour = 2, wind = 1, wet = false; const lastCue = new Map<Cue, number>(); // `loud` and `pitch`: the most that this firing has reached, dB at 1 m and Hz
   /** With the sound off, the page hidden, or an audio device that the browser holds back, nothing is played: it would wait, and come all at once later. */
   const rests = () => document.hidden || !vol.on, heard = () => (!real || real.state === 'running') && !rests();
   const equip = (ctx: BaseAudioContext, voice = SIREN) => { desk = makeDesk(ctx, heard); jet = makeJet(desk); place = makePlace(desk); siren = makeSiren(desk, SIRENS[voice]); desk.open(here, 0.001); desk.volumes(vol, 0.02); };
@@ -53,14 +53,14 @@ export function makeSound(volumes: Volumes) {
     set calm(v: boolean) { calm = v; }, get volumes() { return vol; }, set volumes(v: Volumes) { const was = vol.on; vol = v; if (v.on) wake(); desk?.volumes(vol); if (was !== v.on) doze(); },
     /** Where the player is: only on the range is the range heard. */
     at(range: boolean) { if (range === here) return; here = range; if (!range) still(0.03); if (!desk) return; desk.open(range); if (!range) place.stop(); },
-    world(h: number, w: number) { hour = h; wind = w; },
+    world(h: number, w: number, rain = false) { hour = h; wind = w; wet = rain; },
     /** A firing begins, or its replay, at the time `from` of the motor (below 0: with the countdown). */
     launch(charge: Charge, from: number) { still(0.03); c = charge; t = from - 1e-6; lit = from > 0.02; chuffAt = 0; if (desk) place.hush(desk.ctx.currentTime + LEAD + 9); },
     frame(m: Moment) {
       if (!desk || !here) return; if (c && m.t < -1e8) still(); // the motor was taken off the stand
       const deaf = !heard(), end = c && endOf(c.f), far = 20 * Math.log10(Math.max(1, m.dist)); if (end && m.t >= 0 && m.t < end.gone && m.dB + far > loud) { loud = m.dB + far; pitch = m.hz; }
       if (deaf) { if (c) { t = m.t; lit ||= t >= 0; dark ||= m.hit || m.gone; } return; } // what nobody hears is over when the sound comes back. A siren that would still wail is heard from there on
-      const { ctx } = desk, now = ctx.currentTime, real = Math.min(0.1, Math.max(0, now - was)), at = now + m.dist / AIR, slow = slowed(m.speed), near = Math.min(1, 3 / Math.max(1, m.dist)); was = now; place.world(hour, wind); place.step(); if (!c || !end) return; const { f, rise } = c, before = t, dt = Math.min(1, Math.max(0, m.t - before)); t = m.t;
+      const { ctx } = desk, now = ctx.currentTime, real = Math.min(0.1, Math.max(0, now - was)), at = now + m.dist / AIR, slow = slowed(m.speed), near = Math.min(1, 3 / Math.max(1, m.dist)); was = now; place.world(hour, wind, wet); place.step(); if (!c || !end) return; const { f, rise } = c, before = t, dt = Math.min(1, Math.max(0, m.t - before)); t = m.t;
       siren.turn(t, calm, sirenUnder(c.loud)); if (t < 0) return;
       if (!lit) { lit = true; const i = ignition(rise, calm), g = amp(jetLoud(m)); if (!(f.burst && f.burst.t < 0.02)) { desk.play('crack', { at, gain: 0.62 * g * i.crack, rate: slow, pan: 0.5 * m.pan, echo: 0.55 }); desk.play('thump', { at: at + 0.35 * rise / m.speed, gain: 0.62 * g * i.thump * Math.min(1, (330 / m.hz) ** 0.5), rate: (i.hz / 100) * slow, pan: 0.3 * m.pan, echo: 0.35 }); } }
       if (m.hit) { burst(m, at); return; }
