@@ -28,6 +28,37 @@ test('strength, stiffness and density of every entry are possible', () => {
   }
 });
 
+// Standard atomic weights (g/mol) and densities of the elements at room temperature (g/cm³)
+const EL: Record<string, [number, number]> = {
+  Al: [26.98, 2.70], Mg: [24.31, 1.74], Ti: [47.87, 4.51], Fe: [55.85, 7.87], Ni: [58.69, 8.91], Cr: [52.0, 7.19], Co: [58.93, 8.90], Cu: [63.55, 8.96],
+  Mo: [95.95, 10.22], W: [183.84, 19.25], Ta: [180.95, 16.65], Nb: [92.91, 8.57], V: [50.94, 6.11], Zr: [91.22, 6.51], Hf: [178.49, 13.31], Zn: [65.38, 7.14],
+  Sn: [118.71, 7.29], Pb: [207.2, 11.34], Mn: [54.94, 7.3], Si: [28.09, 2.33], Li: [6.94, 0.534], Be: [9.01, 1.85], Ag: [107.87, 10.49], C: [12.01, 2.26],
+};
+/** Middle of the composition range, normalised on the balance element; null when an element or the balance is unknown. */
+function mix(comp: Comp[]) {
+  const mid = comp.filter((c) => c[1] !== 'bal').map(([e, lo, hi = null]) => [e, lo === null ? (hi ?? 0) / 2 : hi === null ? (lo as number) : ((lo as number) + hi) / 2] as [string, number]);
+  const bal = comp.find((c) => c[1] === 'bal'), rest = 100 - mid.reduce((n, x) => n + x[1], 0);
+  if (!bal || rest < 0) return null;
+  const all = [...mid, [bal[0], rest] as [string, number]].filter(([, w]) => w >= 0.3);
+  if (all.some(([e]) => !EL[e])) return null;
+  const sum = all.reduce((n, [, w]) => n + w, 0);
+  return { rho: sum / all.reduce((n, [e, w]) => n + w / EL[e][1], 0), M: sum / all.reduce((n, [e, w]) => n + w / EL[e][0], 0) };
+}
+
+test('density and specific heat agree with the composition', () => {
+  let n = 0;
+  for (const m of LIB) {
+    const d = DETAIL[m.name], x = d?.comp && mix(d.comp);
+    if (!x || !METAL.has(m.family)) continue;
+    n++;
+    // The rule of mixtures leaves out the change of volume on alloying: up to 6% for an aluminium bronze.
+    assert.ok(Math.abs(m.rho! / 1000 / x.rho - 1) < 0.065, `${m.name}: ${m.rho} against ${(x.rho * 1000).toFixed(0)} from the composition`);
+    // Dulong and Petit: 3R per mole of atoms
+    if (m.cp) assert.ok(Math.abs(m.cp / (3 * 8314.5 / x.M) - 1) < 0.2, `${m.name}: cp ${m.cp} against ${(3 * 8314.5 / x.M).toFixed(0)} from 3R/M`);
+  }
+  assert.ok(n > 120, `${n} compositions read`);
+});
+
 test('the detail records are in order: melting range, service temperature, fatigue strength, sources', () => {
   for (const [name, d] of Object.entries(DETAIL)) {
     const m = mat(name);
@@ -98,4 +129,14 @@ test('numbers that were once given to the wrong alloy', () => {
   // NASA, "Aluminum 2195 T8 Gore Development" (NTRS 20160008018): 2219 is the baseline of the SLS core stage
   assert.ok(!/2195[^"]*SLS core barrel/.test(JSON.stringify(domains)));
   assert.match(MATERIALS.find((m) => m.name.startsWith('Zircaloy-4'))!.spec ?? '', /UNS R60804/);
+});
+
+test('the density register gives the density of the library for the same metal', () => {
+  let n = 0;
+  for (const r of REGISTER) for (const m of LIB) {
+    if (!METAL.has(m.family) || r.name.replace(/^(Aluminium|Magnesium) /, '').split(' (')[0] !== m.name.replace(/^(Al|Mg) /, '').split(' (')[0]) continue;
+    n++;
+    assert.ok(Math.abs(m.rho! / 1000 / r.rho - 1) < 0.01, `${r.name}: ${r.rho} in the register, ${m.rho! / 1000} in the library`);
+  }
+  assert.ok(n > 35, `${n} compared`);
 });
