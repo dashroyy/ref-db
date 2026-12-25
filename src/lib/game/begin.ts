@@ -1,7 +1,7 @@
 // The first ten minutes in words: the short tour, the list behind Guide, the hints that come once at their place, what to change for a line of the order that is missed, and what each line of the
 // score means. No page in here, so that the tests can hold every word to what the game does. The pages are guide.ts (tour), howto.ts (list), tips.ts (hints) and scored.ts (score).
 //
-//   tourOf(sandbox)       the cards of the tour. With an order on the bench, and without one
+//   tourOf(sandbox)       the three cards of the tour. With an order on the bench, and without one
 //   HOWTO                 the rows of Guide: what somebody wants to do, how it is done, and the key by which the page knows where to go
 //   TIPS                  one hint for each place
 //   curesOf(key, d, weak) the choices and sizes that move a line of the order. It names them, and leaves the direction and the amount to the player
@@ -13,21 +13,18 @@ import { choiceOf, choicesOf, nameOf, readSize, sizesOf, lengthOf, type Part } f
 import { levelRows, pieceRows } from './places.ts';
 import { CALL_SHARE, compare, weighed, type LineKey, type ScoreLine } from './score.ts';
 
-/** `at`: what the card stands beside, as the page finds it. '' is the middle of the window. */
-export interface Card { at: string; title: string; text: string }
+/** `at`: what the card stands beside, as the page finds it. `to`: on a wide screen, what else has the light. `live`: what the motor on the bench does meanwhile. */
+export interface Card { at: string; to?: string; title: string; text: string; live?: 'apart' | 'burn' }
 export const tourOf = (sandbox: boolean): Card[] => [
-  { at: '', title: 'Rocket Design Simulator', text: 'Design a solid rocket motor for a customer, fire it on the range and deliver the batch. Four short cards show where things are.' },
-  sandbox ? { at: '#card', title: 'Contract or sandbox', text: 'This is the sandbox: no order and no limits. Contract, beside it, holds an order from a customer, with the lines that the motor has to meet and the bid of a rival to beat.' }
-    : { at: '#card', title: 'What the customer wants', text: 'This is the order: the lines that the motor has to meet, and the bid of a rival to beat. Sandbox, beside Contract, has no order and no limits.' },
-  { at: '.right-pane', title: 'Change the motor', text: 'Click a part in the list on the left, or on the motor itself. Its choices and sizes are here. A row that ends in … opens a list. Undo takes every change back.' },
-  sandbox ? { at: '#m-contract', title: 'Check it', text: 'On a contract, Check the design sets your motor against every line of the order. A line that it misses turns red, and says what to change.' }
-    : { at: '#b-check', title: 'Check it', text: 'This sets your motor against every line of the order. A line that it misses turns red, and says what to change. Check as often as you like.' },
-  { at: '#b-range', title: 'Fire it', text: 'Watch the motor burn on the range. When it meets every line of its order, deliver the batch: each motor is fired, and you get your points. Guide, at the top, has the rest.' },
+  { at: '#stage', live: 'apart', title: 'Your motor', text: 'A case, a charge with a hole through it, a nozzle. Click a part to change it.' },
+  { at: '#stage', to: '#chart', live: 'burn', title: 'How it burns', text: 'From the hole outwards. The curves show the pressure inside and the thrust.' },
+  sandbox ? { at: '#card', title: 'Contract or sandbox', text: 'This is the sandbox: no order, no limits. Contract, beside it, holds an order.' }
+    : { at: '#card', title: 'What the customer wants', text: 'The lines that your motor has to meet, and under them the rival’s bid to beat.' },
 ];
 /** The same words for a finger. `column`: the page stands in one column, as on a phone, so there is no left and no right. */
 export const forTouch = (s: string, column = false) => { const t = s.replace('Click', 'Tap').replace(' The key / goes there.', ''); return !column ? t : t.replace('in the list on the left', 'in the list of parts').replace('in the left column, over the parts of the motor', 'under the picture, over the list of parts').replace('in the right column', 'under the list of parts'); };
 
-export type Way = 'order' | 'check' | 'part' | 'port' | 'inside' | 'make' | 'range' | 'numbers' | 'study' | 'start' | 'board' | 'learn' | 'find' | 'tour';
+export type Way = 'order' | 'check' | 'part' | 'port' | 'inside' | 'make' | 'range' | 'numbers' | 'study' | 'start' | 'board' | 'learn' | 'find' | 'tour' | 'film' | 'path';
 export const HOWTO: { way: Way; want: string; how: string }[] = [
   { way: 'order', want: 'See what the customer wants', how: 'The lines to meet stand in the left column, over the parts of the motor.' },
   { way: 'check', want: 'Find out what a design misses', how: 'Check the design turns each missed line red and says what to change. Open the line to see how it was worked out.' },
@@ -42,7 +39,9 @@ export const HOWTO: { way: Way; want: string; how: string }[] = [
   { way: 'board', want: 'Take another order', how: 'Contracts has the campaign, a new order each day, offers at three levels, and your company.' },
   { way: 'learn', want: 'Learn what each part does', how: 'Short lessons, each with a motor to put right and goals that are measured as you work.' },
   { way: 'find', want: 'Find a choice or a size by its name', how: 'Type a part of the name in the box over the picture. The key / goes there.' },
-  { way: 'tour', want: 'Take the tour of the screen', how: 'Five short cards.' },
+  { way: 'path', want: 'See what to do next', how: 'A strip over the picture names the next step, and Show me points at its button.' },
+  { way: 'tour', want: 'Take the tour of the screen', how: 'Three short cards, while the motor comes apart and burns.' },
+  { way: 'film', want: 'Watch the opening', how: 'The whole game in half a minute.' },
 ];
 
 export type Tip = 'missed' | 'changed' | 'list' | 'make';
