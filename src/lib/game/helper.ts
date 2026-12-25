@@ -108,8 +108,8 @@ function build(t: Trial, q: Ask): Draft | null {
   for (let i = 0; i < 5; i++) {
     const s = shapeOf(t.family, end ? 0 : webFor(t.family as Exclude<Family, 'end'>, t.propellant, t.p, q, web).web, q.od), L = lengthFor(s, t.propellant, t.p, q).L, segments = t.family === 'bore' ? Math.min(6, Math.max(1, Math.round(L / (1.75 * q.od)))) : 1;
     const d = sizeMotor({ caseMat: 'd6ac', make: {}, joint: 'thread', closureMat: 'al', ...t.stuff, ...throat, propellant: t.propellant, p20: t.p, port: s.port, segments, ends: s.ends }, { od: q.od, impulse: q.impulse * 1e3 * more, tCold: q.cold, tHot: q.hot, burstFactor: q.factor * ROOM.factor, tCase: o.tCase - heat, exit }, i ? 4 : 2); if (!d) break; // the first is only to see how long it burns
-    const f = factsOf(d), long = q.time / f.time; if (!end && (!i || (i < 3 && Math.abs(Math.log(long)) > 0.06))) { web *= long; best ??= d; continue; }
-    const miss = review(d, f.bb, o).checks.filter((c) => !c.pass && !OWN.has(c.key)).map(missOf), far = miss.reduce((a, m) => a + 0.2 + Math.abs(Math.log(m.by)), 0), by = (key: string) => miss.find((m) => m.key === key)?.by; if (far < least) { least = far; best = d; } if (!miss.length || far > 0.98 * was) break; was = far;
+    const f = factsOf(d), long = q.time / f.time, rich = f.impulse / q.impulse; if (!end && (!i || (i < 3 && Math.abs(Math.log(long)) > 0.06))) { web *= long; best ??= d; continue; }
+    const miss = review(d, f.bb, o).checks.filter((c) => !c.pass && !OWN.has(c.key)).map(missOf), far = miss.reduce((a, m) => a + 0.2 + Math.abs(Math.log(m.by)), 0) + Math.max(0, rich - 1.08), by = (key: string) => miss.find((m) => m.key === key)?.by; if (far < least) { least = far; best = d; } if (!far || far > 0.98 * was) break; was = far; if (!miss.length) { more *= 1.03 / rich; continue; }
     const I = by('impulse'), h = by('heat'), e = by('nozzle'); if (miss.some((m) => !['impulse', 'heat', 'nozzle', 'burnMin', 'burnMax'].includes(m.key))) break; if (I) more *= 1.005 / I; if (h) heat += (h - 1) * o.tCase + 5; if (e) exit += 0.12; if (!end && (by('burnMin') || by('burnMax'))) web *= long;
   } return best && draftOf(best, q, t.family);
 }
