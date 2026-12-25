@@ -19,7 +19,7 @@ const walk = (what: string, t: Troop, rects: ReturnType<typeof makeRange>['rects
     was[i] = { x, z }; if (!indoor(x, z)) { for (const r of rects) assert.ok(!inside([x, z], r, 0.2), `${say()} stands in ${r}`); seen.forEach((o, k) => { if (k < i && o.seen && !indoor(o.m.x, o.m.z)) least = Math.min(least, Math.hypot(o.m.x - x, o.m.z - z)); }); }
   }); } return least;
 };
-const outside = (t: Troop, at: number) => PEOPLE.filter((_, i) => { const q = t.now(i, at); return q.seen; }).length;
+const outside = (t: Troop, at: number) => PEOPLE.filter((_, i) => { const q = t.now(i, at); return q.seen && !indoor(q.m.x, q.m.z); }).length;
 
 test('the round: nobody in a wall, a post or the stand, nobody jumps, and they keep apart, for motors of every size', () => {
   for (const { name, r } of made) { const least = walk(name, r.round(), r.rects, 0, 2 * ROUND + 3, 0.1); assert.ok(least > 0.8, `${name}: two of them come within ${least.toFixed(2)} m`); for (const l of r.lines) l.pieces.forEach((p, k) => assert.ok(p.b > p.a && (!k || p.a === l.pieces[k - 1].b), `${name}: the pieces of a round follow each other`)); }
