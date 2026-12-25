@@ -277,6 +277,17 @@ mobile-starlight-toc .display-current { color: var(--sl-color-gray-3); }
 .sl-markdown-content :is(th, td) { border-bottom: 1px solid var(--hud-edge); }
 .sl-markdown-content th { font-weight: 600; color: var(--sl-color-white); border-bottom-color: var(--hud-edge-strong); }
 
+/* a heading that sorts, and the button under a table (src/scripts/tables.ts) */
+.sl-markdown-content :is(th, .calc th) .th-sort { position: relative; display: inline; min-height: 0; margin: 0; padding: 0; font: inherit; color: inherit; text-align: inherit; background: none; border: 0; cursor: pointer; }
+.th-sort:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
+.th-dir { display: none; position: absolute; width: 0; height: 0; margin: 0.5em 0 0 0.35rem; border: 0.26rem solid transparent; } /* takes no room, so a heading does not wrap for it */
+th[aria-sort] .th-dir { display: inline; }
+.reft th:not(.l) .th-dir { right: 100%; margin: 0.5em 0.35rem 0 0; } /* a column of numbers ends at the right edge, where the next heading would cover the arrow */
+th[aria-sort='ascending'] .th-dir { border-bottom-color: currentColor; transform: translateY(-0.2rem); }
+th[aria-sort='descending'] .th-dir { border-top-color: currentColor; transform: translateY(0.05rem); }
+.sl-markdown-content .tbl-copy { display: block; margin: 0.35rem 0 0 auto; padding: 0.3rem 0.5rem; font: 500 0.82rem/1.2 var(--sl-font); color: var(--sl-color-gray-3); background: none; border: 0; border-radius: var(--r1); cursor: pointer; }
+.sl-markdown-content .tbl-copy:hover { color: var(--sl-color-white); background: var(--hud-raise2); }
+
 /* ---------- the end of the page: next topic and the rest of the phase ---------- */
 .route-foot { display: grid; gap: 1.5rem; margin-top: 3.5rem; }
 .rf-meta { font-size: 0.85rem; color: var(--sl-color-gray-3); }

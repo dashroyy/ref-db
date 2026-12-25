@@ -28,6 +28,8 @@ const pc = here ? `var(--ph-${here.phase})` : 'var(--sl-color-accent)';
 <PrintPage />
 
 <script>
+  import { textTables } from '../../scripts/tables';
+  textTables();
   const bar = document.querySelector<HTMLElement>('#scrollTelemetry i');
   const update = () => {
     if (!bar) return;

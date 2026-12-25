@@ -10,7 +10,7 @@
   :root { font-size: 12.5px; } /* all sizes are in rem: this sets the text to 9.4 pt */
   :root, body { background: #fff !important; }
   .header, .sidebar, mobile-starlight-toc, .right-sidebar-container, .sl-anchor-link,
-  .zone-bar, .adv-gate, .ex-bar, .route-foot :is(.rf-pager, .rf-phase, .rf-visits), .calc .cc-bar { display: none !important; }
+  .zone-bar, .adv-gate, .ex-bar, .tbl-copy, .cc-strip, .route-foot :is(.rf-pager, .rf-phase, .rf-visits), .calc .cc-bar { display: none !important; }
 
   .print-head {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 2rem; margin: 0 0 1rem !important; padding-bottom: 0.45rem;
@@ -41,7 +41,7 @@
 
   /* tools: the inputs and the results without the buttons, and lists at their full length */
   .calc { print-color-adjust: exact; }
-  .calc button:not([aria-selected='true']) { display: none !important; }
+  .calc button:not([aria-selected='true'], .th-sort) { display: none !important; }
   .calc :is(.reft-wrap, .xr-wrap, .dm-scroll, .de-scroll, .os-scroll, .rd-scroll, .sr-scroll, .cc-wrap, pre) { max-height: none !important; overflow: visible !important; }
   .calc th, .calc td, .cc-wrap tbody th { position: static !important; }
   .reft .calc-body, .reft-out { display: block !important; } /* a long table in a grid prints over the text below it */
