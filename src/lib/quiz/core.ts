@@ -6,10 +6,11 @@ import type { Guess, Many, Pair, Question, Quiz, Row } from './types.ts';
 
 export const SIZE = 8, LAST = 9999;
 
+const known = new Map<string, number>(); // the next round looks at some hundred others
+const plain = (text: string) => { let h = known.get(text); if (h === undefined) { h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); known.set(text, h); } return h; };
 /** A number that a text and the number of a round always give: the order of everything that is shuffled. */
 export function hash(n: number, text: string): number {
-  let h = 2166136261 ^ Math.imul(n, 2654435761);
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  let h = plain(text) ^ Math.imul(n, 2654435761);
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   return (h ^ (h >>> 16)) >>> 0;
 }
@@ -18,23 +19,32 @@ const mixed = <T>(n: number, list: readonly T[], key: (x: T, i: number) => strin
 /** The number of a round from an address or from the storage: a whole number from 1 to 9999, or undefined. */
 export const readRound = (s: unknown) => { const n = Number(s); return s !== null && s !== '' && Number.isInteger(n) && n >= 1 && n <= LAST ? n : undefined; };
 
+const QUOTA = [0, 3, 3, 2];
+/** One way to fill a round. The rules are given up one after the other, the least important first. */
+function fill(all: Question[], size: number, each: number, twice: boolean, places: number[]): Question[] {
+  const out: Question[] = [], have = (test: (q: Question) => boolean) => out.filter(test).length;
+  const rules = [
+    (q: Question) => have((x) => x.level === q.level) < QUOTA[q.level], (q: Question) => q.kind !== 'one' || have((x) => x.kind === 'one') < size / 2, (q: Question) => { const n = have((x) => x.page === q.page); return n < each || (twice && n === 1 && new Set(out.map((x) => x.page)).size === out.length); },
+  ];
+  const take = (list: Question[], skip: number, most = size) => { for (const q of list) if (most > 0 && out.length < size && !out.includes(q) && rules.slice(skip).every((ok) => ok(q))) { out.push(q); most--; } };
+  for (const l of places) take(all.filter((q) => q.level === l), 0, 1);
+  for (let skip = 0; skip <= rules.length; skip++) take(all, skip);
+  return out;
+}
 /**
- * The round with the number n: three questions of level 1, three of level 2 and two of level 3, each from another page while there are enough
- * pages, and not more than half of them of the kind "one". A new question in the file changes only the rounds that it comes into.
+ * The round with the number n: three questions of level 1, three of level 2 and two of level 3, from at least seven pages where there are so many,
+ * and not more than half of them of the kind "one". One page may come twice: without that, some questions would never come up. The first try that keeps all of this is the round; if none does, the one that is nearest to it.
  */
 export function round(quiz: Quiz, n: number): Question[] {
-  const all = mixed(n, quiz.questions, (q) => q.id), size = Math.min(SIZE, all.length), pages = new Set(all.map((q) => q.page)).size;
-  const quota = [0, 3, 3, 2], each = Math.ceil(size / Math.max(1, pages)), out: Question[] = [];
-  const have = (test: (q: Question) => boolean) => out.filter(test).length;
-  // the rules are given up one after the other, the least important first
-  const rules = [
-    (q: Question) => have((x) => x.level === q.level) < quota[q.level], (q: Question) => q.kind !== 'one' || have((x) => x.kind === 'one') < size / 2, (q: Question) => have((x) => x.page === q.page) < each,
-  ], take = (list: Question[], skip: number, most = size) => { for (const q of list) if (most > 0 && out.length < size && !out.includes(q) && rules.slice(skip).every((ok) => ok(q))) { out.push(q); most--; } };
-  // one place after the other, each for a level: a hard question first, because there are the fewest, then in a mixed order. Otherwise the pages of the first level were always taken when the next one chose.
-  for (const l of [3, ...mixed(n, [1, 1, 1, 2, 2, 2, 3], (l, i) => `place ${l} ${i}`)]) take(all.filter((q) => q.level === l), 0, 1);
-  for (let skip = 0; skip <= rules.length; skip++) take(all, skip);
+  const size = Math.min(SIZE, quiz.questions.length), pages = Math.min(size, new Set(quiz.questions.map((q) => q.page)).size), each = Math.ceil(size / Math.max(1, pages)), twice = each === 1;
+  let best: Question[] = [], least = Infinity;
+  for (let k = 0; k < 16 && least > 0; k++) {
+    const out = fill(mixed(n + k * 65537, quiz.questions, (q) => q.id), size, each, twice, mixed(n + k * 65537, [1, 1, 1, 2, 2, 2, 3, 3], (l, i) => `place ${l} ${i}`));
+    const off = [1, 2, 3].reduce((a, l) => a + Math.max(0, QUOTA[l] - out.filter((q) => q.level === l).length), 0) + 2 * Math.max(0, out.filter((q) => q.kind === 'one').length - size / 2) + (each > 1 ? 0 : 2 * Math.max(0, pages - +twice - new Set(out.map((q) => q.page)).size));
+    if (off < least) { best = out; least = off; }
+  }
   // from easy to hard, without two of one kind or one page in a row where that is possible
-  const row: Question[] = [], rest = out.slice();
+  const row: Question[] = [], rest = best.slice();
   while (rest.length) {
     const last = row.at(-1), cost = (q: Question) => q.level * 2 + (last?.kind === q.kind ? 3 : 0) + (last?.page === q.page ? 4 : 0);
     const next = rest.reduce((a, b) => (cost(b) < cost(a) ? b : a)); row.push(next); rest.splice(rest.indexOf(next), 1);
@@ -52,7 +62,7 @@ export function nextRound(quiz: Quiz, had: Record<string, Had>, rounds: number, 
   const worth = (q: Question) => { const h = had[q.id]; return (q.page === page ? 6 : 0) + (!h ? 4 : !h.ok ? 3 : Math.min(1, (rounds - h.at) / 6)); };
   const score = new Map(quiz.questions.map((q) => [q, worth(q)]));
   let best = 1, most = -1;
-  for (let i = 0; i < 600; i++) { const n = 1 + Math.floor(r() * LAST), s = round(quiz, n).reduce((a, q) => a + score.get(q)!, 0); if (s > most) { best = n; most = s; } }
+  for (let i = 0; i < 240; i++) { const n = 1 + Math.floor(r() * LAST), s = round(quiz, n).reduce((a, q) => a + score.get(q)!, 0); if (s > most) { best = n; most = s; } }
   return best;
 }
 

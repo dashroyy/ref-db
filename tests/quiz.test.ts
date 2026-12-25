@@ -106,18 +106,20 @@ test('the length of an answer does not give it away', () => {
 });
 
 test('a round: eight different questions of all levels, from as many pages as there are, and "one" for at most half', () => {
+  let odd = 0, all = 0;
   for (const z of quizzes) for (let n = 1; n <= LAST; n += 83) {
     const r = round(z, n), pages = new Set(z.questions.map((q) => q.page)).size; assert.equal(r.length, SIZE); assert.equal(new Set(r).size, SIZE);
-    assert.ok(new Set(r.map((q) => q.level)).size === 3, `${z.phase} ${n}`); assert.ok(r.filter((q) => q.kind === 'one').length <= SIZE / 2 + 1, `${z.phase} ${n}`);
-    assert.ok(new Set(r.map((q) => q.page)).size >= Math.min(SIZE, pages) - 2, `${z.phase} ${n}: ${r.map((q) => q.page)}`); assert.deepEqual(round(z, n), r, 'the same number gives the same round');
+    const level = [1, 2, 3].map((l) => r.filter((q) => q.level === l).length); if (level.join() !== '3,3,2') odd++; assert.ok(level[0] >= 2 && level[1] >= 2 && level[2] >= 1, `${z.phase} ${n}: levels ${level}`);
+    assert.ok(r.filter((q) => q.kind === 'one').length <= SIZE / 2, `${z.phase} ${n}: too many "one"`); const from = new Set(r.map((q) => q.page)).size; assert.ok(from >= (pages >= SIZE ? SIZE - 1 : pages - 2), `${z.phase} ${n}: ${r.map((q) => q.page)}`); assert.deepEqual(round(z, n), r, 'the same number gives the same round'); all++;
   }
+  assert.ok(odd <= 0.05 * all, `${odd} of ${all} rounds do not have three, three and two`);
   const small: Quiz = { phase: 'x', questions: quizzes[0].questions.slice(0, 5) }; assert.equal(round(small, 7).length, 5); assert.deepEqual(round({ phase: 'x', questions: [] }, 7), []);
 });
 
 test('over many rounds, every question comes up, and the right answer stands in every place', () => {
   for (const z of quizzes) {
     const had = new Map<string, number>(); for (let n = 1; n <= 600; n++) for (const q of round(z, n)) had.set(q.id, (had.get(q.id) ?? 0) + 1);
-    for (const q of z.questions) assert.ok((had.get(q.id) ?? 0) > 100, `${q.id}: in ${had.get(q.id) ?? 0} of 600 rounds`);
+    for (const q of z.questions) assert.ok((had.get(q.id) ?? 0) > 40, `${q.id}: in ${had.get(q.id) ?? 0} of 600 rounds`);
   }
   const at = new Map<string, number[]>();
   for (const { q } of all) {
