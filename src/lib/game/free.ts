@@ -22,6 +22,8 @@ export function circlesOf(d: MotorDesign, y = 0): [y: number, z: number, r: numb
 }
 /** The web that burns before the last of the charge is gone, mm: the sticks burn from two sides, and in a rod motor it is the thicker one of the tube and the rod. */
 export const lastWebOf = (d: MotorDesign) => { const p = d.port; return p.kind === 'rod' ? Math.max(grainOd(d) / 2 - p.boreD / 2, p.rodD / 2) : p.kind === 'sticks' ? (p.stickD - p.stickBore) / 4 : 0; };
+/** The thickest rod that leaves the gas twice the area of the throat beside it, as the review asks, mm. A random motor takes no thicker one. */
+export const rodRoom = (d: MotorDesign) => (d.port.kind === 'rod' ? Math.sqrt(Math.max(0, d.port.boreD ** 2 - 2 * d.throatD ** 2)) : 0);
 /** A circle about a point, on the half plane from the axis at the angle `th`: from which radius to which it is cut, and the hole in it. A ring that the plane only passes gives nothing. */
 export function chord(q: { y: number; z: number }, inside: number, outside: number, th: number): [number, number][] {
   const c = Math.cos(th), s = Math.sin(th), at = q.y * c + q.z * s, off = Math.abs(q.z * c - q.y * s); if (off >= outside * (1 - 1e-9)) return []; const h = Math.sqrt(outside * outside - off * off), g = off < inside ? Math.sqrt(inside * inside - off * off) : 0;

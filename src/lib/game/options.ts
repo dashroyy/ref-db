@@ -4,6 +4,7 @@
 // the option that means the same deletes the field. So every old design, link and order still reads, compares and fires the same.
 import { CHOICES as STOCK, FIELDS, LATER, choose, fieldsOf, getField, idOf, isWide, randomDesign, rangeOf, rearPort, setField, setPort, tidy, type ChoiceKey, type Order } from './contract.ts';
 import { isFree } from '../grain.ts';
+import { rodRoom } from './free.ts';
 import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { caseRi, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { exitMax, throatMax, wideOf } from './nozzlepath.ts';
@@ -165,5 +166,6 @@ export function wordsOf(a: MotorDesign, b: MotorDesign): string[] {
 /** A random motor for the sandbox, with any of the choices. For the tests, and for a page that asks for more than randomDesign gives. */
 export function randomMotor(r: () => number): MotorDesign {
   let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d)), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
-  for (const f of LATER) if (f.has!(d)) { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); } return d;
+  for (const f of LATER) if (f.has!(d)) { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); }
+  return d.port.kind === 'rod' && d.port.rodD > rodRoom(d) ? setField(d, 'rodD', rodRoom(d), true) : d; // the gas has to get past the rod
 }
