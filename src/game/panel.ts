@@ -53,7 +53,8 @@ import { hotAtEnds, usualCheck, type Usual } from '../lib/game/usual.ts';
 import { askWords, orderOf, readAsk, type Ask } from '../lib/game/helper.ts';
 import { valuesOf, type Place } from '../lib/game/places.ts';
 import { riskSteps, type Risky } from '../lib/game/risk.ts';
-import { adviceBits, figuresBox, goesAsItIs, moversRow, sealBox, sendBox } from './usualcard.ts';
+import { mostOf, type Most } from '../lib/game/most.ts';
+import { adviceBits, figuresBox, goesAsItIs, moversRow, sealBox, sendBox, textLink } from './usualcard.ts';
 
 export { h };
 /** What can be picked in the list: the drawn parts, and two that are not one part. */
@@ -228,6 +229,8 @@ export function makePanel(hooks: PanelHooks) {
     }
     return risk.r ? [h('p', { className: 'risk', 'data-k': 'risk' }, ...adviceBits(risk.r.text, hooks.lead))] : [];
   };
+  /** Where the points are, once every line is met: which of the four things leaves most to win, and the rows that move it. Worked out once for each bid. */
+  const mosts = new WeakMap<Bid, Most | null>(), mostBox = (bid: Bid): Node[] => { let m = mosts.get(bid); if (m === undefined) mosts.set(bid, (m = mostOf(order, bid, design))); return m ? [h('p', { className: 'most', 'data-k': 'most' }, m.text, ...(m.rows.length ? [' What moves it: ', ...m.rows.flatMap((q, i) => [...(i ? [', '] : []), textLink(q.word, () => hooks.lead(q.to))]), '.'] : []))] : []; };
   /** After a check the row can also say which of its names is enough alone. */
   const adviser = makeAdviser({ go: (r) => (r.make ? hooks.lead({ make: r.make }) : toRow(r)), again: () => { if (begun && !sandbox) card(); }, say: hooks.say, learn: (key) => learn(key) });
   const contractCard = (): [Node[], (Node | string)[]] => {
@@ -242,8 +245,8 @@ export function makePanel(hooks: PanelHooks) {
       ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, mission?.bench ?? 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : []), // the one sentence that a first visit needs: never folded
       h('div', { className: `checks lines${low() && !now ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, old ? 'Last check' : 'Design'), h('span', {}, 'Order')), ...(now ? miss : lines).flatMap((l) => [lineRow(l, of(l), before(l), now ? endsHot(now) : old ? endsHot(old) : false), ...(now ? [adviser.row(l, curesFor(l, now), design, order)] : old && !before(l)?.pass ? cureRow(l, old) : [])]), ...(met.length ? [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'met', 'aria-expanded': String(all), onclick: () => turnFlag('met', shown) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '✓'), miss.length ? `${met.length} of ${lines.length} lines met` : `All ${lines.length} lines met`), ...(all ? met.map((l) => lineRow(l, of(l))) : [])] : [])),
       ...(now ? sealBox(design, order, hooks.lead) : []),
-      bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !!old), ...(lying() && now?.pass ? riskBox() : [])],
-      !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), ' On paper this bid is worth ', h('b', { className: 'n' }, `${points} points`), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`, ...(lying() ? [] : riskBox())] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
+      bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !!old), ...(lying() && now?.pass ? [...mostBox(bid!), ...riskBox()] : [])],
+      !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), ' On paper this bid is worth ', h('b', { className: 'n' }, `${points} points`), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`, ...(lying() ? [] : [...mostBox(bid!), ...riskBox()])] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
   };
   /** A phone shows the picture first. Two keys under it say that there is an order, and what is picked, and go there. */
   const jump = (inLesson: boolean) => { const a = byId('to-card'), n = checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; a.hidden = sandbox && !inLesson; morph(a, [h('small', {}, inLesson ? 'The lesson' : 'The order'), h('span', {}, inLesson ? lesson!.title : n === null ? `${linesOf(order, design).length} lines to meet` : n ? `${n} of ${checked!.r.checks.length} lines missed` : 'Every line is met')]); };
