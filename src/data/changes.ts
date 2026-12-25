@@ -18,6 +18,10 @@ export interface Change {
 const D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: D25, side: 'unsafe', pages: ['drawing/design-guides'], title: 'Surface finish against an O-ring in the short guide',
+    before: 'The guide gave Ra 1.6 µm for a static seal and 0.4 to 0.8 µm for a dynamic one.', now: 'Ra 0.8 µm or finer for a static seal, 0.4 µm for gas and vacuum, and 0.1 to 0.4 µm for a dynamic one, as on the page about surface finish.' },
+  { date: D25, side: 'unsafe', pages: ['make/ndt'], title: 'What the proof test can replace',
+    before: 'The example of the D6AC case ended with the proof test in place of the inspection for cracks.', now: 'The inspection sets the crack size for the life. The proof test is a second check, and it replaces the inspection only where the fracture-control plan accepts it.' },
   { date: D25, pages: ['materials/datasheet'], title: 'Reference numbers that belong to another alloy',
     before: 'Ten numbers in the equivalence table were wrong or named another alloy: UNS K11562 for 15CDV6, K12043 for S355, A03560 for A356, M16611 for ZK61A, only R56401 for Ti-6Al-4V ELI, 3.4144 for 7010, 3.7194 for Ti-3Al-2.5V, 1.6354 with the name X3NiCoMoTi18-9-5 for maraging 300, MAG-S-1101 for AZ31B and BS HR 55 for alloy 901.',
     now: 'No UNS number for 15CDV6 and S355, A13560 for A356, M16610 for ZK61A, R56407 for Ti-6Al-4V ELI (R56401 is the number of the surgical grade), 3.4394 for 7010, 3.7195 for Ti-3Al-2.5V, 1.6358 or 1.6354 with the name X2NiCoMo18-9-5 for maraging 300, MAG-S-1110 for AZ31B and BS HR 53 for alloy 901.' },

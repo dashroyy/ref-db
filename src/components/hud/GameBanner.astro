@@ -1,0 +1,29 @@
+---
+// The way into Rocket Design Simulator from the home page: a real picture of a firing in the game, at night, in both themes.
+import still from '../../assets/game-firing.webp';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<a class="gb" href={`${base}game/`}>
+  <img src={still.src} width={still.width} height={still.height} alt="" decoding="async" />
+  <span class="gb-in">
+    <strong>Rocket Design Simulator</strong>
+    <span class="gb-t">Design a solid motor in 3D, have it made, and fire it on the stand. Then see whether the customer takes it.</span>
+    <span class="gb-go">Play in your browser</span>
+  </span>
+</a>
+
+<style>
+  .gb { position: relative; display: block; overflow: hidden; margin-top: 1.75rem; border: 1px solid var(--hud-edge-strong); border-radius: var(--r3); background: #0b0d10; color: #fff; text-decoration: none; isolation: isolate; }
+  img { position: absolute; inset: 0 0 0 auto; z-index: -1; width: 66%; height: 100%; margin: 0; object-fit: cover; object-position: 12% 50%; mask-image: linear-gradient(90deg, transparent 0, #000 16%); }
+  .gb-in { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 15rem; max-width: 38%; padding: 1.4rem 0 1.4rem 1.6rem; }
+  strong { font-size: 1.6rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; }
+  .gb-t { margin-top: 0.5rem; font-size: 1rem; line-height: 1.5; color: #dfe3e6; text-wrap: pretty; }
+  .gb-go { margin-top: 1.1rem; padding: 0.7rem 1.1rem; border-radius: var(--r1); font-size: 0.98rem; font-weight: 600; line-height: 1; background: #c2361a; transition: background-color 0.15s; }
+  .gb:hover .gb-go { background: #d8431f; }
+  @media (max-width: 68rem) {
+    img { display: block; position: static; width: 100%; height: clamp(10.5rem, 26vw, 15rem); mask-image: none; }
+    .gb-in { min-height: 0; max-width: none; padding: 1rem 1.1rem 1.2rem; }
+    strong { font-size: 1.35rem; }
+  }
+</style>

@@ -2,6 +2,7 @@
 // The heading of the home page: what the site is, the search with examples, the three ways in (learn, calculate, look up), and a
 // section of a solid motor whose parts link to their topics. The drawing is schematic: the proportions are for legibility. The outlines come from motorSection.
 import Ico from './Ico.astro';
+import GameBanner from './GameBanner.astro';
 import DrawDefs from '../DrawDefs.astro';
 import { motorSection, path as line, oRing, type Pt } from '../../lib/draw';
 import { route, hrefOf } from '../../data/zones.mjs';
@@ -59,6 +60,8 @@ const names: { key: string; part: string; x: number; y: number; to: Pt }[] = [
       } catch { /* the examples stay */ }
     </script>
   </div>
+
+  <GameBanner />
 
   <ul class="ways">
     <li><h2>Learn</h2><p>Start with <a href={hrefOf(start, base)}>how a solid motor works</a>, follow <a href="#the-route-through">the route</a>, or start from <a href="#start-a-task">a question</a>.</p></li>

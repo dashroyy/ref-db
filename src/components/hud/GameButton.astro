@@ -1,9 +1,14 @@
 ---
-// Rocket Design Simulator (/game/): an icon beside the star map, easy to miss on purpose while it is a test.
+// Rocket Design Simulator (/game/): the one filled button of the header. The home page has its picture as well (GameBanner.astro).
 import Ico from './Ico.astro';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
 
-<a class="hud-btn" href={`${base}game/`} title="Rocket Design Simulator: design and fire a motor in 3D">
-  <Ico name="flame" /><span class="sr-only">Rocket Design Simulator</span>
+<a class="hud-btn text game" href={`${base}game/`} title="Rocket Design Simulator: design and fire a motor in 3D">
+  <Ico name="flame" /><span>Motor game</span>
 </a>
+
+<style>
+  .hud-btn.text.game { color: #fff; background: #c2361a; border-color: #c2361a; }
+  .hud-btn.text.game:hover { color: #fff; background: #d8431f; border-color: #d8431f; }
+</style>
