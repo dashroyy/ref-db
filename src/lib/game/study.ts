@@ -9,6 +9,7 @@
 //   filled, contourOf                 the grid of a map while it still has holes, and the lines through it
 //   barsOf                            the bars of what moves a result
 import { CHOICES, PART_NAMES, atSize, changesOf, choiceOf, offered, sizesOf, type Part } from './options.ts';
+import { followed } from './handnozzle.ts';
 import { SANDBOX, boltRoom, burnBackOf, getField, setBolts, setField, sizeThroat, type Check, type Order } from './contract.ts';
 import { withMixes, type OwnMix } from './ownmix.ts';
 import type { Ask as Asked } from './helper.ts';
@@ -38,7 +39,7 @@ export function knobsOf(d: MotorDesign, sandbox: boolean, o: { temp: boolean; qt
 }
 /** The value that a motor has. The size of a motor that is scaled as a whole is its diameter. */
 export const readKnob = (d: MotorDesign, key: string) => (key === 'whole' ? d.caseOd : key === 'bolts.n' ? (d.bolts ?? SANDBOX.bolts!).n : getField(d, key));
-const setKnob = (d: MotorDesign, key: string, v: number, sandbox: boolean): MotorDesign => (key === 'whole' ? atSize(d, v) : key === 'bolts.n' ? setBolts(d, { n: v }) : setField(d, key, v, sandbox));
+const setKnob = (d: MotorDesign, key: string, v: number, sandbox: boolean): MotorDesign => followed(d, key === 'whole' ? atSize(d, v) : key === 'bolts.n' ? setBolts(d, { n: v }) : setField(d, key, v, sandbox)); // a drawn nozzle goes along with the throat and the exit, as on the bench
 const onGrid = (v: number, grid: number) => +(Math.round(v / grid) * grid).toFixed(4), held = (v: number, k: Pick<Knob, 'min' | 'max'>) => Math.min(k.max, Math.max(k.min, v));
 /** The values from one end to the other in `n` even steps, on the grid of the size and in its range. Two that come out the same are one. */
 export function valuesOf(k: Knob, from: number, to: number, n: number): number[] {
@@ -100,7 +101,7 @@ export function motorAt(a: Ask, s: Spot): Made {
   const set: [string, number][] = a.kind === 'move' ? (() => { const k = a.knobs![s.i], v = s.j ? k.more : k.less; return v === null ? [] : [[k.key, v] as [string, number]]; })() : [[a.x!.key, a.x!.values[s.i]], ...(a.kind === 'two' ? [[a.y!.key, a.y!.values[s.j]] as [string, number]] : [])]; if (!set.length) return { ...base, d: null, no: 'This size is at the end of its range.' };
   const put = (order: [string, number][]) => order.reduce((e, [k, v]) => (k === 'tempC' || k === 'qty' ? e : setKnob(e, k, v, a.sandbox)), a.d), sits = (e: MotorDesign) => set.every(([k, v]) => k === 'tempC' || k === 'qty' || Math.abs(readKnob(e, k) - v) < 1e-6), of = (k: string) => set.find((q) => q[0] === k)?.[1];
   let d = put(set); if (!sits(d) && set.length > 1) d = put([...set].reverse()); const day = { tempC: of('tempC') ?? T_REF, qty: of('qty') ?? a.terms.qty }; if (!sits(d)) return { d: null, no: 'The other sizes of this motor leave no room for it.', ...day };
-  if (a.hold === 'none' || d === a.d) return { d, ...day }; const was = d; d = a.hold === 'peak' ? sizeThroat(d, factsOf(a.d).peak, burnBackOf(d)) : sizeWall(d, factsOf(a.d).hold); if (!sits(d)) return { d: null, no: 'Sized again, it cannot keep this value.', ...day }; const said = changesOf(was, d).map((c) => `${c.what} ${c.bare ?? c.from} to ${c.to}`).join(', '); return { d, said: said && `${said}.`, ...day };
+  if (a.hold === 'none' || d === a.d) return { d, ...day }; const was = d; d = a.hold === 'peak' ? followed(d, sizeThroat(d, factsOf(a.d).peak, burnBackOf(d))) : sizeWall(d, factsOf(a.d).hold); if (!sits(d)) return { d: null, no: 'Sized again, it cannot keep this value.', ...day }; const said = changesOf(was, d).map((c) => `${c.what} ${c.bare ?? c.from} to ${c.to}`).join(', '); return { d, said: said && `${said}.`, ...day };
 }
 /** What can stay the same while these sizes change: a size that is varied cannot also follow. */
 export const holdsFor = (keys: string[]): Hold[] => (['none', 'peak', 'strength'] as Hold[]).filter((h) => h === 'none' || !keys.some((k) => k === 'tempC' || k === 'qty' || (h === 'peak' ? k === 'throatD' || k === 'exitD' : k === 'wall')));

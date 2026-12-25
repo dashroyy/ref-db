@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CONTRACT, OPENING, SANDBOX, bidOf, burnBackOf, getField, linesOf, review, setBolts, setField, setPort, sizeThroat, type Order } from '../src/lib/game/contract.ts';
+import { beginAs, followed, unanswered } from '../src/lib/game/handnozzle.ts';
 import { planOf, shareLost, termsOf } from '../src/lib/game/making.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { massOf } from '../src/lib/game/mass.ts';
@@ -142,4 +143,9 @@ test('a small motor and a giant read with three or four digits that count', () =
   const of = (v: number, d: MotorDesign, key: string) => say(resultsFor(ask(d, true, {}), [], placesFor(d)).find((r) => r.key === key)!, v), at = (i: number) => buildTemplate(TEMPLATES.find((t) => t.name === ['Bench size', 'Workhorse', 'Giant'][i])!);
   for (const [i, key, lo, hi] of [[0, 'total', 3, 3], [1, 'total', 3, 3], [2, 'total', 3, 5], [0, 'thrust', 3, 4], [1, 'thrust', 4, 4], [2, 'thrust', 4, 4], [0, 'mass', 3, 4], [1, 'mass', 4, 4], [2, 'mass', 4, 4]] as const) { const d = at(i), f = factsOf(d), v = key === 'total' ? f.impulse : f[key], n = of(v, d, key).replace(/ .*$/, ''), digits = n.replace(/^0\.0*|[.,]/g, '').length; assert.ok(digits >= lo && digits <= hi, `${key} ${n}`); }
   assert.equal(say({ key: 'total', unit: 'kN·s', k: 0 }, 17100.4), '17,100 kN·s');
+});
+
+test('in a study of the throat or the exit a drawn nozzle goes along, as it does on the bench, so no step loses its answer', () => {
+  const d = beginAs(SANDBOX, 'bell'); let went = 0; for (const [key, lo, hi] of [['throatD', 40, 75], ['exitD', 70, 140]] as const) { const a = ask(d, true, { x: { key, values: Array.from({ length: 8 }, (_, i) => Math.round(lo + ((hi - lo) * i) / 7)) } });
+    a.x!.values.forEach((x, i) => { const s = checkAt(a, { i, j: 0 }), e = setField(d, key, x, true), q = followed(d, e); if (!s.d) { assert.ok(s.no, `${key} ${x}: a step without a motor says why`); return; } assert.deepEqual(s.d, q, `${key} ${x}`); if (q !== e) went++; if (unanswered(e) !== null) assert.equal(unanswered(s.d!), null, `${key} ${x}`); }); } assert.ok(went > 0);
 });
