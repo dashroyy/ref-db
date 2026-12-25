@@ -135,6 +135,8 @@ function start() {
   };
   const raiseMore = () => { working = true; try { ready = (rising ??= raise()).next().done!; } catch (e) { rising = yard = null; throw e; } finally { working = false; } };
   const theRange = () => { while (!ready && !working) raiseMore(); return yard!; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
+  /** The range cannot be built without the graphics card. The message over the picture says what is wrong. */
+  const noCard = () => !ready && gl.isContextLost();
   /** Its shaders, one object after the other, for the graphics card to compile beside the page. Objects with a lamp in them are left for the first picture, or the lamp would count twice. */
   const compiling = function* (): Steps<void> { const { scene } = theRange(); for (const o of [...scene.children]) { let lamp = false; o.traverse((q) => { lamp ||= (q as THREE.Light).isLight; }); if (lamp) continue; renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, cam, scene); renderer.setRenderTarget(null); yield; } }; let compiled: Steps<void> | null = null, done = false;
   const range = new Proxy({} as Yard, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
@@ -287,7 +289,7 @@ function start() {
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: '' } : D);
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name || firm().name) studio.restyle(worn()); select(v ? null : item); };
   const go = (tab: typeof mode | 'make') => {
-    if (tab === 'range' && !ready && gl.isContextLost()) return; // the range cannot be built without the graphics card. The message over the picture says what is wrong
+    if (tab === 'range' && noCard()) return;
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
@@ -705,7 +707,7 @@ function start() {
   const setShot = (v: Shot) => { shot = v; $<HTMLInputElement>(`s-${v}`).checked = true; $('guest-more').hidden = v !== 'guest'; $('own').hidden = v !== 'own'; stats.hidden = mode === 'range' && v !== 'own'; setTemp(temps[whose()]); clear(); };
   /** A motor of another company comes to the range, under its maker's name, and the countdown begins. It stays on the list of motors until the next one comes. */
   const invite = (g: Guest) => {
-    for (const k of [...cache.keys()]) if (k.startsWith('guest')) cache.delete(k); const d = madeBy({ ...g.d }, { name: g.name, mark: readMark(g.mark) }); guest = { ...g, d, bb: burnBackOf(d) }; temps.guest = 20; $('guest').hidden = false; $('guest-name').textContent = g.name; $('guest-as').textContent = `${g.place ? `Place ${g.place}, ` : ''}week of ${sayWeek(weekOf(g.day))}`; $('guest-say').textContent = sayGuest(g);
+    if (noCard()) return; for (const k of [...cache.keys()]) if (k.startsWith('guest')) cache.delete(k); const d = madeBy({ ...g.d }, { name: g.name, mark: readMark(g.mark) }); guest = { ...g, d, bb: burnBackOf(d) }; temps.guest = 20; $('guest').hidden = false; $('guest-name').textContent = g.name; $('guest-as').textContent = `${g.place ? `Place ${g.place}, ` : ''}week of ${sayWeek(weekOf(g.day))}`; $('guest-say').textContent = sayGuest(g);
     setShot('guest'); if (mode !== 'range') go('range'); else autoWas = ''; /* the picture is set up anew for a motor of another size */ launch(); $('b-fire').focus({ preventScroll: true });
   };
   const guestText = (f: Firing) => {
@@ -755,7 +757,7 @@ function start() {
   for (const id of ['w-hour', 'w-wind']) $(id).addEventListener('input', world); for (const id of ['x-cracks', 'x-depth', 'x-weld', 'x-wear', 'x-erosion']) $(id).addEventListener('change', () => { if (firing) clear(); });
   const kmText = showBox('x-km', 1), airText = () => { const p = airAt(height()).p; $('air-any').hidden = $<HTMLSelectElement>('x-air').value !== 'any'; num('air-says', `${p < 0.01 ? (1000 * p).toFixed(p < 0.001 ? 2 : 1) + ' kPa' : `${p.toFixed(3)} MPa`} outside.${height() ? ' The jet swells and the thrust grows. A real stand does this in a chamber that is pumped down. The picture around it stays the same.' : ''}`); }; kmText(); airText(); document.querySelector('label[for=x-air]')!.replaceChildren(...term('Outside pressure', 'The pressure of the air around the motor. High up it is lower, so the jet pushes harder and spreads wider. The chamber pressure hardly changes.'));
   $('x-air').addEventListener('change', () => { airText(); if (firing) clear(); else { chart(); tellStats(); } }); $('x-km').addEventListener('input', () => { airText(); if (firing) clear(); else chart(); });
-  $('b-range').onclick = () => { go('range'); setShot('own'); cameAt = performance.now(); toStage(); };
+  $('b-range').onclick = () => { if (noCard()) return; go('range'); setShot('own'); cameAt = performance.now(); toStage(); };
   $<HTMLSelectElement>('quality').onchange = (e) => { setQuality((e.target as HTMLSelectElement).value, true); build(); acc = n = 0; };
   // the motor comes to the stand whole, with the name of its maker on it. Whoever wants to see into it presses Section, and finds it open the next time too
   const OPEN_KEY = 'refdb-motor-open'; setOpen((() => { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; } })()); $('b-open').addEventListener('click', () => { try { localStorage.setItem(OPEN_KEY, opened ? '1' : '0'); } catch { /* private window */ } });
@@ -970,7 +972,7 @@ function start() {
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
-  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { setMaker(c?.name ? c : null); if (ready) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
+  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { setMaker(c?.name ? c : null); signIt(); /* the range is not made only for this */ studio.restyle(worn()); wake(); });
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
