@@ -12,11 +12,12 @@ import { CALL_SHARE, compare, weighed } from '../src/lib/game/score.ts';
 import { factsOf, swap } from '../src/lib/game/swap.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import { usualCheck } from '../src/lib/game/usual.ts';
-import { failsAt, ticksOf, ticksUp, bandsOf } from '../src/game/studydraw.ts';
+import { failsAt, placeTag, scaleOf, ticksOf, ticksUp, bandsOf } from '../src/game/studydraw.ts';
+import { makeRunner, type Run } from '../src/game/studyrun.ts';
 import { studyFile, type Source } from '../src/lib/game/files.ts';
 import { entriesOf } from '../src/game/find.ts';
 import { readFileSync } from 'node:fs';
-import { BASE, alsoOf, barsOf, bestOf, blocky, checkAt, contourOf, drawnMargin, failsOf, filled, holdsFor, knobsOf, listsOf, placesFor, motorAt, planAt, resultsFor, runsOf, say, sayOne, sayTwo, spanFor, spotsOf, stepsBy, tableOf, throughNow, turnedOf, valuesOf, type Ask, type Step } from '../src/lib/game/study.ts';
+import { BASE, alsoOf, barsOf, bestOf, blocky, checkAt, contourOf, drawnMargin, failsOf, filled, fullName, gapsOf, goneOf, headsOf, holdsFor, knobsOf, listsOf, marginsOf, noneHas, placesFor, shortName, motorAt, planAt, resultsFor, runsOf, say, sayOne, sayTwo, spanFor, spotsOf, stepsBy, tableOf, throughNow, turnedOf, valuesOf, type Ask, type Step } from '../src/lib/game/study.ts';
 
 const ask = (d: MotorDesign, sandbox: boolean, q: Partial<Ask>, order: Order = CONTRACT): Ask => ({ kind: 'one', d, sandbox, order, asked: null, terms: termsOf(sandbox ? 12 : null, order), mixes: [], hold: 'none', ...q });
 const knob = (d: MotorDesign, key: string, sandbox = true) => knobsOf(d, sandbox, { temp: true, qty: 12 }).find((k) => k.key === key)!;
@@ -118,12 +119,12 @@ test('the present motor is one of the steps, and the ends stay', () => {
 
 test('a motor that bursts on the hottest day draws no limit of its impulse, but its line stays missed', () => {
   const o = ask(DRAFT, false, { x: { key: 'wall', values: [0.4] } }), s = checkAt(o, { i: 0, j: 0 }); assert.ok(s.broke, 'it bursts'); assert.equal(s.lines.find((l) => l.key === 'burst')!.pass, false); const l = s.lines.find((q) => q.key === 'impulse')!; assert.equal(l.pass, false);
-  close(drawnMargin(s, 'impulse')!, (s.v.total - l.need) / l.need, 1e-12, 'as of a case that holds'); assert.equal(drawnMargin(s, 'burst'), s.lines.find((q) => q.key === 'burst')!.m); assert.equal(drawnMargin(s, 'none'), undefined); const whole = checkAt(ask(DRAFT, false, { x: { key: 'wall', values: [3] } }), { i: 0, j: 0 }); assert.ok(!whole.broke); for (const q of whole.lines) assert.equal(drawnMargin(whole, q.key), q.m);
+  const least = Math.min(...[CONTRACT.tHot, CONTRACT.tCold].map((tempC) => fire(s.d!, { tempC, holds: true }, burnBackOf(s.d!)).impulse)) / 1e3; close(drawnMargin(s, 'impulse')!, (least - l.need) / l.need, 1e-12, 'as of a case that holds, on the worse of the two days'); assert.equal(drawnMargin(s, 'burst'), s.lines.find((q) => q.key === 'burst')!.m); assert.equal(drawnMargin(s, 'none'), undefined); const whole = checkAt(ask(DRAFT, false, { x: { key: 'wall', values: [3] } }), { i: 0, j: 0 }); assert.ok(!whole.broke); for (const q of whole.lines) assert.equal(drawnMargin(whole, q.key), q.m);
 });
 
 test('the table of a study has every motor on a line, with a unit in every head that has one', () => {
   const k = knobsOf(DRAFT, false), a = ask(DRAFT, false, { kind: 'two', x: { key: 'throatD', values: [44, 48] }, y: { key: 'wall', values: [0.8, 1] } }), base = { ...checkAt(a, BASE) }, steps = [[1, 1], [0, 0], [1, 0], [0, 1]].map(([i, j]) => { const s = checkAt(a, { i, j }); return { ...s, v: { ...s.v, ...planAt(a, { i, j }, s) } }; }), lines = linesOf(CONTRACT, DRAFT), rs = resultsFor(a, lines), t = tableOf(a, k, rs, Object.fromEntries(lines.map((l) => [l.key, l.label])), base, steps);
-  assert.equal(t.rows.length, 5); for (const r of t.rows) assert.equal(r.length, t.head.length); assert.deepEqual(t.rows.slice(1).map((r) => r.slice(0, 2)), [[44, 0.8], [48, 0.8], [44, 1], [48, 1]]); assert.deepEqual(t.head.slice(0, 3), ['Throat diameter (mm)', 'Wall (mm)', 'peak pressure (MPa)']); assert.equal(t.rows[2][2], +steps[2].v.peak.toPrecision(8)); assert.ok(t.head.includes('cost of one (GBP)'));
+  assert.equal(t.rows.length, 5); for (const r of t.rows) assert.equal(r.length, t.head.length); assert.deepEqual(t.rows.slice(1).map((r) => r.slice(0, 2)), [[44, 0.8], [48, 0.8], [44, 1], [48, 1]]); assert.deepEqual(t.head.slice(0, 3), ['Throat diameter (mm)', 'Wall (mm)', 'peak pressure at 20 °C (MPa)']); assert.equal(t.rows[2][2], +steps[2].v.peak.toPrecision(8)); assert.ok(t.head.includes('cost of one (GBP)'));
   const src: Source = { d: DRAFT, motor: '=cmd(1), "x"', company: 'A; B', whose: '0-demo, Boost', which: 'As drawn', day: '2026-12-01', site: 'https://example.org/', tempC: 20, outside: 0.101325 } as Source, text = studyFile(src, 'Throat × wall', { ...t, rows: [...t.rows, ['=1+1, "a"\nb', ...t.rows[1].slice(1)]] }), body = text.trimEnd().split('\n').filter((l) => !l.startsWith('#')); assert.equal(body.length, 7); for (const l of text.split('\n').filter((q) => q.startsWith('#'))) assert.doesNotMatch(l, /[,;"]/, l);
   for (const l of body) { assert.equal(l.replace(/"(?:[^"]|"")*"/g, 'q').split(',').length, t.head.length, l); assert.doesNotMatch(l, /^"?[=@+]/, 'no spreadsheet runs it'); }
 });
@@ -148,4 +149,68 @@ test('a small motor and a giant read with three or four digits that count', () =
 test('in a study of the throat or the exit a drawn nozzle goes along, as it does on the bench, so no step loses its answer', () => {
   const d = beginAs(SANDBOX, 'bell'); let went = 0; for (const [key, lo, hi] of [['throatD', 40, 75], ['exitD', 70, 140]] as const) { const a = ask(d, true, { x: { key, values: Array.from({ length: 8 }, (_, i) => Math.round(lo + ((hi - lo) * i) / 7)) } });
     a.x!.values.forEach((x, i) => { const s = checkAt(a, { i, j: 0 }), e = setField(d, key, x, true), q = followed(d, e); if (!s.d) { assert.ok(s.no, `${key} ${x}: a step without a motor says why`); return; } assert.deepEqual(s.d, q, `${key} ${x}`); if (q !== e) went++; if (unanswered(e) !== null) assert.equal(unanswered(s.d!), null, `${key} ${x}`); }); } assert.ok(went > 0);
+});
+
+test('one study runs at a time: a second one stops the first, which is heard and can be run again', async () => {
+  const k = knob(OPENING, 'throatD'), of = (values: number[]) => ask(OPENING, true, { x: { key: k.key, values } }), told: Run[] = [], ends = new Map<Run, () => void>(), runner = makeRunner((r) => { told.push(r); if (r.state !== 'going') ends.get(r)?.(); }), over = (r: Run) => new Promise<void>((ok) => { if (r.state !== 'going') ok(); else ends.set(r, ok); });
+  const first = runner.go(of([40, 42, 44, 46, 48, 50])); await new Promise((ok) => setTimeout(ok, 60)); const second = runner.go(of([45, 47])); assert.equal(first.state, 'stopped'); assert.equal(first.ousted, true); assert.ok(told.includes(first), 'the page hears of it'); const had = first.steps.size; assert.ok(had < 6);
+  await over(second); assert.equal(second.state, 'done'); assert.equal(second.done, second.todo); assert.equal(second.steps.size, 2); assert.ok(second.base); assert.equal(first.steps.size, had, 'nothing of the second goes into the first'); assert.equal(second.ousted, undefined);
+  const again = runner.go(first.ask); assert.equal(second.state, 'done', 'one that has ended stays as it is'); await over(again); assert.equal(again.steps.size, 6); assert.ok([...again.steps.values()].every((s) => Number.isFinite(s.v.cost))); const last = runner.go(of([41, 43])); runner.stop(); assert.equal(last.state, 'stopped'); assert.equal(last.ousted, undefined);
+});
+
+test('a map draws the limits of a case that bursts where they are for one that holds: no line reads a firing that the burst cut short', () => {
+  // a motor and the same with a wall that is far too thick to burst differ in nothing that the jet, the push and the impulse are read from. So their margins on the map are the same
+  const o: Order = { ...CONTRACT, extra: [{ key: 'thrust', limit: 25 }, { key: 'burnMin', limit: 3 }, { key: 'burnMax', limit: 6 }] }, bell = beginAs(SANDBOX, 'bell'), strong = (d: MotorDesign): MotorDesign => ({ ...d, uts: 1e5, joint: 'flange', bolts: { n: 60, size: 30, cls: '12.9' } }); let cut = 0;
+  for (const [d, sandbox, x, y] of [[bell, true, [20, 26], [100, 150]], [{ ...DRAFT, wall: 0.6 }, false, [30, 38], [90, 120]]] as const) {
+    const a = ask(d, sandbox, { kind: 'two', x: { key: 'throatD', values: [...x] }, y: { key: 'exitD', values: [...y] } }, sandbox ? CONTRACT : o); for (const s of spotsOf(a).slice(1).map((q) => checkAt(a, q))) {
+      if (!s.d) continue; assert.ok(s.broke, `${s.i} ${s.j} bursts`); const whole = sandbox ? usualCheck(strong(s.d)).checks : review(strong(s.d), burnBackOf(s.d), o).checks; assert.equal(whole.find((c) => c.key === 'burst')!.pass, true);
+      for (const key of ['impulse', 'nozzle', 'thrust', 'burnMin', 'burnMax', 'area', 'port', 'range']) { const w = whole.find((c) => c.key === key), l = s.lines.find((c) => c.key === key); if (!w || !l || !Number.isFinite(w.is) || key === 'range') continue; const m = ((w.better === 'more' ? 1 : -1) * (w.is - w.need)) / w.need; close(drawnMargin(s, key)!, Math.max(-9, Math.min(9, m)), 1e-9, key); if (Math.abs(l.m - m) > 0.05) cut++; }
+    }
+  } assert.ok(cut > 0, 'the burst cuts some of them short');
+});
+
+test('an option of a list is the motor that the bench would make of it: a drawn nozzle goes along there too', () => {
+  const d = { ...beginAs(SANDBOX, 'bell') }, wide = setField(setField(d, 'throatD', 50, true), 'exitD', 160, true), was = followed(d, wide); let went = 0;
+  for (const l of listsOf(was, null)) { const a = ask(was, true, { kind: 'list', list: l.key, options: l.options.filter((o) => !o.no).map((o) => o.v), hold: 'peak' }); if (!l.fair) continue; a.options!.forEach((v, i) => { const m = motorAt(a, { i, j: 0 }).d!, raw = swap(was, choiceOf(l.key), v).design; assert.deepEqual(m, followed(was, raw), `${l.key} ${v}`); assert.deepEqual(followed(was, m), m, 'and the bench changes nothing more'); if (unanswered(was) === null && unanswered(raw) !== null) { went++; assert.equal(unanswered(m), null, `${l.key} ${v}`); assert.match(motorAt(a, { i, j: 0 }).said!, /The drawn nozzle goes along\.$/); } }); }
+  assert.ok(went > 0, 'there are such options');
+});
+
+test('a column of a list draws a limit only where it lies, and says it of one that lies beyond its scale', () => {
+  const l = listsOf(OPENING, null).find((q) => q.key === 'propellant')!, a = ask(OPENING, true, { kind: 'list', list: l.key, options: l.options.filter((o) => !o.no).map((o) => o.v), hold: 'peak' }), steps = a.options!.map((_, i) => checkAt(a, { i, j: 0 })), run = { ask: a, base: checkAt(a, BASE), steps: new Map(steps.map((s) => [s.i, s])) } as unknown as Run, rs = resultsFor(a, usualCheck(OPENING).checks);
+  let out = 0; for (const r of rs.filter((q) => q.lines.length && !q.plan)) { const s = scaleOf(run, r, steps); if (!s.has) continue; for (const q of [run.base!, ...steps]) { const v = q.v[r.key]; if (Number.isFinite(v)) assert.ok(v >= s.lo && v <= s.hi, `${r.key} ${v}`); const m = q.lines.find((z) => r.lines.includes(z.key))!; if (r.key === 'peak' || !Number.isFinite(m.need)) continue; const beyond = m.need > s.hi ? 'above' : m.need < s.lo ? 'below' : ''; assert.equal(s.beyond.some((w) => w.endsWith(`, ${beyond} this scale`)), beyond !== '', `${r.key} ${m.need}`); if (beyond) out++; } }
+  assert.ok(out > 0, 'some lie beyond'); const p = scaleOf(run, rs.find((r) => r.key === 'peak')!, steps); assert.deepEqual(p.beyond.map((w) => w.replace(/[\d.]+(?: to [\d.]+)?/, 'n')), ['≤ n, above this scale', '≥ n, below this scale']);
+  assert.deepEqual(scaleOf(run, { ...rs[0], key: 'points' }, steps), { lo: 0, hi: 1, has: false, beyond: [] });
+});
+
+test('the name of a limit stands on its own line or has a leader to it, and no other limit runs through it', () => {
+  const room = (x: number, y: number) => x - 60 > 0 && x + 60 < 700 && y - 9 > 0 && y + 9 < 600, up = (x: number, lean = 0) => Array.from({ length: 13 }, (_, i) => [x + lean * i * 50, 600 - i * 50]), inBox = (l: number[][], t: { x: number; y: number }) => { for (let i = 1; i < l.length; i++) for (let k = 0; k <= 50; k++) { const x = l[i - 1][0] + (k / 50) * (l[i][0] - l[i - 1][0]), y = l[i - 1][1] + (k / 50) * (l[i][1] - l[i - 1][1]); if (Math.abs(x - t.x) < 60 && Math.abs(y - t.y) < 9) return true; } return false; };
+  assert.deepEqual(placeTag(up(300), [], 120, 18, room), { x: 300, y: 300, foot: null }); assert.deepEqual(placeTag(up(300), [up(500)], 120, 18, room), { x: 300, y: 300, foot: null });
+  for (const [own, others] of [[up(300), [up(330)]], [up(330), [up(300)]], [up(300), [up(300)]], [up(300), [up(280), up(320), up(420)]], [up(200, 0.4), [up(230, 0.4)]], [up(30), [up(60)]]]) { const t = placeTag(own, others, 120, 18, room)!; assert.ok(t.foot, 'a leader'); assert.ok(own.some((_, i) => i > 0 && Math.abs(Math.hypot(own[i][0] - own[i - 1][0], own[i][1] - own[i - 1][1]) - Math.hypot(t.foot![0] - own[i][0], t.foot![1] - own[i][1]) - Math.hypot(t.foot![0] - own[i - 1][0], t.foot![1] - own[i - 1][1])) < 1e-6), 'it ends on its own line'); assert.ok(room(t.x, t.y)); for (const l of [own, ...others]) assert.equal(inBox(l, t), false); }
+  assert.equal(placeTag(up(300), [], 120, 18, () => false), null);
+});
+
+test('every result has a name of its own that says on which day it is read, and what is varied is not named by one value', () => {
+  const o: Order = { ...CONTRACT, extra: [{ key: 'thrust', limit: 40 }, { key: 'skin', limit: 90 }, { key: 'boost', limit: 1.5 }, { key: 'wear', limit: 9 }] }, lines = linesOf(o, DRAFT), a = ask(DRAFT, false, {}, o), rs = resultsFor(a, lines), names = rs.map(fullName); assert.equal(new Set(names).size, names.length); assert.equal(new Set(rs.map((r) => `${r.group} ${shortName(r)}`)).size, rs.length);
+  for (const [key, name] of [['thrust', 'Peak thrust at 20 °C'], ['c.thrust', 'Peak thrust on the hottest day'], ['total', 'Impulse at 20 °C'], ['c.impulse', 'Total impulse on its worst day'], ['c.nozzle', 'Exit ÷ outside pressure on the coldest day'], ['mass', 'Mass']]) assert.equal(fullName(rs.find((r) => r.key === key)!), name); assert.equal(shortName(rs.find((r) => r.key === 'c.thrust')!), 'Peak thrust on the hottest day');
+  const day = resultsFor(a, lines, {}, ['tempC']), lot = resultsFor(a, lines, {}, ['throatD', 'qty']); assert.ok(!day.some((r) => r.group.includes('20 °C') || (!r.key.startsWith('c.') && fullName(r).includes('20 °C')))); assert.ok(day.some((r) => r.group === `Batch of ${a.terms.qty}`)); assert.ok(!lot.some((r) => r.group === `Batch of ${a.terms.qty}`)); assert.ok(lot.some((r) => r.group === 'Firing at 20 °C')); assert.deepEqual(headsOf([], 12), { fire: 'Firing at 20 °C', batch: 'Batch of 12' }); assert.deepEqual(day.map((r) => [r.key, r.lines]), rs.map((r) => [r.key, r.lines]));
+  assert.equal(noneHas(rs.find((r) => r.key === 'points')!, 'motor of this map'), 'No motor of this map meets every line, so none has points on paper.'); assert.equal(noneHas(rs.find((r) => r.key === 'c.port')!, 'step'), 'No step has a number for port ÷ throat area at ignition.');
+});
+
+test('the scale of a small chart has two numbers at least, with room for each', () => {
+  for (const k of [0, 1, 2, 3]) for (const mid of [0.02, 0.7, 1.95, 8.52, 47.3, 80.1, 199.9, 1799, 17063, 217770]) for (const n of [2, 3, 5, 8]) for (const share of [0.04, 0.07, 0.3, 1.4]) for (const off of [0, 0.13, 0.41, 0.77]) {
+    const span = Math.max(share * mid, 4 * 10 ** -k), all = 1.16 * span, lo = mid - (0.2 + 0.6 * off) * all, a = lo + (2 / 48) * all, b = lo + (42 / 48) * all, t = ticksUp(a, b, n, k === 0); assert.ok(t.v.length >= 2, `${a} to ${b}, ${n}: ${t.v}`); assert.ok(t.v.length <= Math.max(n + 1, 5), `${a} to ${b}, ${n}: ${t.v}`); for (const v of t.v) { assert.ok(v >= a - 1e-6 * span && v <= b + 1e-6 * span); if (k === 0) assert.ok(Number.isInteger(v)); }
+  }
+});
+
+test('a step that cannot be built meets no line and misses none, and draws no edge', () => {
+  assert.deepEqual(failsOf([0, 1, 2, 3], [null, 1, -1, -1]), [[1.5, 3]]); assert.deepEqual(failsOf([0, 1, 2], [-1, null, -1]), [[0, 0], [2, 2]]); assert.deepEqual(failsOf([0, 1, 2], [null, null, 1]), []); assert.deepEqual(failsAt([1, 2, 3], [null, -1, 1], true), [[1.5, 2.5]]);
+  assert.deepEqual(gapsOf([0, 1, 2, 3, 4], [null, null, 1, -1, null]), [[0, 2], [3, 4]]); assert.deepEqual(gapsOf([0, 1, 2], [undefined, null, undefined]), [[1, 1]]); assert.deepEqual(gapsOf([1, 2, 3], [1, null, 1], true), [[1.5, 2.5]]); assert.deepEqual(gapsOf([1, 2], [1, -1]), []);
+  const d = beginAs(SANDBOX, 'bell'), k = knob(d, 'exitD'), a = ask(d, true, { x: { key: 'exitD', values: [k.min, k.min + 20, k.min + 50, 170] } }), steps = a.x!.values.map((_, i) => checkAt(a, { i, j: 0 })); assert.equal(steps[0].d, null); assert.ok(steps[1].d && steps[0].no);
+  for (const key of [undefined, ...steps[1].lines.map((l) => l.key)]) { const m = marginsOf(steps, key); assert.equal(m[0], null); assert.ok(failsOf(a.x!.values, m).every(([from]) => from >= a.x!.values[1]), `${key}`); assert.deepEqual(gapsOf(a.x!.values, m), [[a.x!.values[0], a.x!.values[1]]]); }
+  assert.equal(goneOf(k, a.x!.values, steps), `${k.min} mm`); const said = sayOne(k, a.x!.values, steps); assert.ok(said.endsWith(` ${k.min} mm cannot be built.`), said); assert.match(sayTwo(steps), /^\d of 3 motors meet every line\. 1 more cannot be built\.$|^None of 3 motors .* 1 more cannot be built\.$/);
+});
+
+test('the heads of a saved table have their unit without a gap, and say the day', () => {
+  const k = knobsOf(OPENING, true, { temp: true }), a = ask(OPENING, true, { x: { key: 'tempC', values: [-40, 60] } }), lines = usualCheck(OPENING).checks, t = tableOf(a, k, resultsFor(a, lines, {}, ['tempC']), Object.fromEntries(lines.map((l) => [l.key, l.label])), checkAt(a, BASE), [0, 1].map((i) => checkAt(a, { i, j: 0 }))), src: Source = { d: OPENING, motor: '', company: '', whose: 'Sandbox', which: 'As drawn', day: '2026-12-01', site: 'https://example.org/', tempC: 20, outside: 0.101325 } as Source, head = studyFile(src, 'Temperature', t).split('\n').find((l) => !l.startsWith('#'))!;
+  assert.doesNotMatch(head, /\( |°/); assert.match(head, /^Temperature of the motor \(deg C\),peak pressure at each temperature \(MPa\),/); assert.match(head, /case behind insulation on the hottest day \(deg C\)/);
 });

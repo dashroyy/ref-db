@@ -83,7 +83,7 @@ export function warmFile(s: Source, steps: Step[]): string {
 
 /** A design study (study.ts): the present motor and every step on a line of its own, under lines of text with the motor that it began from. */
 export function studyFile(s: Source, what: string, t: { head: string[]; rows: (string | number)[][] }): string {
-  const put = (v: string | number) => { const q = ASCII.reduce((w, [a, b]) => w.replace(a, b), safe(String(v))).replace(/[\r\n\t]+/g, ' ').replace(/;/g, ' -'); return /[",]/.test(q) ? `"${q.replace(/"/g, '""')}"` : q; };
+  const put = (v: string | number) => { const q = ASCII.reduce((w, [a, b]) => w.replace(a, b), safe(String(v))).replace(/\( /g, '(').replace(/[\r\n\t]+/g, ' ').replace(/;/g, ' -'); return /[",]/.test(q) ? `"${q.replace(/"/g, '""')}"` : q; };
   return `${[...above(s, `a design study - ${what}`, false), '# COLUMNS', note('Each line is one motor as drawn, fired at 20 °C unless its temperature is varied, and checked on the coldest and the hottest day. The first line is the present motor'), note(COMMAS), ...[t.head, ...t.rows].map((r) => r.map(put).join(','))].join('\n')}\n`;
 }
 
