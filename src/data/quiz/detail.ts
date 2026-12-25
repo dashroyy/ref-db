@@ -26,7 +26,7 @@ export const QUIZ: Quiz = { phase: 'detail', questions: [
     options: [
       { t: 'A finer position tolerance for the holes of the closure', no: 'It costs money and does not stop a thread that leans. The bolt still moves aside over the height of the closure.' },
       { t: 'A projected tolerance zone on the threaded holes', right: true },
-      { t: 'An M after the position tolerance of the threaded holes', no: 'It would give the threads more room, not less.' },
+      { t: 'An M after the position tolerance of the threaded holes', no: 'It would give the threads more tolerance, not less.' },
       { t: 'A third datum, which clocks the pattern of the holes', no: 'Then all the bolts would be off in the same direction. Here each hole leans in its own way.' },
     ],
     why: 'The bolt follows the lean of its thread, over the whole thickness of the closure. A projected zone puts the tolerance above the face, where the bolt is.',

@@ -40,7 +40,7 @@ export const QUIZ: Quiz = { phase: 'verify', questions: [
   {
     id: 'v-three-db', kind: 'guess', page: 'vibration', at: 'fatigue-steinbergs-three-bands', level: 3,
     ask: 'By mistake, the shaker ran 3 dB above the specified level, for the correct time. The S-N line of the part is steep: life goes with stress to the power of 12. How many times the planned fatigue damage has the part had?',
-    from: 1, to: 1000, log: true, unit: 'times', answer: 64, by: 2,
+    from: 1, to: 1000, log: true, unit: '×', answer: 64, by: 2,
     why: '3 dB doubles the ASD, so the stress is 1.41 times as high, and 1.41<sup>12</sup> is 64. Twice the test time would only have doubled the damage. This is why test levels are controlled in dB.',
   },
   {

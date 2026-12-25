@@ -123,6 +123,17 @@ export const QUIZ: Quiz = { phase: 'make', questions: [
     why: 'An opening at the end of the bond lets the gas in from the start. The grain then burns from both sides, and the insulation behind it sees the gas for the whole burn. This is why the limits for flaws are set by place.',
   },
   {
+    id: 'm-no-flaw-at-all', kind: 'one', page: 'primer-flaws', at: 'why-this-matters', level: 2,
+    ask: 'Somebody wants to write into the specification: reject every loaded motor whose radiographs show any flaw at all. What is wrong with this?',
+    options: [
+      { t: 'Nothing: with a motor, nobody can be too careful', no: 'You can. A limit that is too strict costs good motors, and it makes none of the others better.' },
+      { t: 'It is not strict enough: radiographs miss some flaws', no: 'They do. But a stricter limit does not find what the inspection cannot see.' },
+      { t: 'It scraps good motors: some flaws make no difference', right: true },
+      { t: 'It must say how many flaws are permitted in all', no: 'The number says little. It counts where a flaw is, and what it does there.' },
+    ],
+    why: 'A small void deep in the grain does nothing, and the same void beside the bore can crack the grain. So the limits go by place and by effect, and they must be written before the first motor is there to be judged.',
+  },
+  {
     id: 'm-one-cubic-cm', kind: 'guess', page: 'leak', at: 'leak-rate-units', level: 1,
     ask: 'A joint leaks 10<sup>−6</sup> mbar·L/s. How long does it take until 1 cm³ of gas, at 1 bar, is lost?',
     from: 0.1, to: 1000, log: true, unit: 'days', answer: 12, by: 2.5,
