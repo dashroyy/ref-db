@@ -94,8 +94,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
   <script type="application/json" data-mats set:html={JSON.stringify(MATS)}></script>
 </div>
 
-<style is:global>
-  .lb-fig { margin: 0.9rem 0 0 !important; }
+<style is:global>  .lb-fig { margin: 0.9rem 0 0 !important; }
   .lb-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .lb-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
   .lb-cmp { padding: 0 1rem 1rem; }
