@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as A from '../src/lib/game/acoustics.ts';
-import { SOUNDS, BIRDS, JET_HZ, jetNoise, valley, type Made } from '../src/game/sound/make.ts';
+import { SOUNDS, BIRDS, JETS, JET_HZ, jetFor, jetNoise, valley, type Made } from '../src/game/sound/make.ts';
 import { burnBackOf } from '../src/lib/game/contract.ts';
 import { LOOK_MOTOR, fire, type MotorDesign } from '../src/lib/game/motor.ts';
 
@@ -102,6 +102,13 @@ test('the noise of the jet has its peak where it should, and the loud one tears'
   for (const d of [soft, torn]) { near(rms(d), 0.2, 0.05, 'loudness'); const at = (f: number) => tone(d, f) + tone(d, f * 1.06) + tone(d, f * 0.94), top = at(JET_HZ); assert.ok(top > 4 * at(JET_HZ / 8) && top > 4 * at(JET_HZ * 8), `${at(JET_HZ / 8)} ${top} ${at(JET_HZ * 8)}`); }
   // crackle is heard when the skewness of the slope of the pressure is above 3 or so: sudden fronts, slow falls
   assert.ok(Math.abs(fronts(soft)) < 0.3 && fronts(torn) > 3, `${fronts(soft)} ${fronts(torn)}`);
+});
+
+test('a big motor keeps the sudden shocks and a small one does not go round in circles: the noise is made at three pitches', () => {
+  assert.ok(JETS.includes(JET_HZ)); assert.deepEqual([49, 79, 340, 786, 2600].map(jetFor), [75, 75, 300, 300, 1200]); for (let hz = 60; hz < 3300; hz *= 1.1) assert.ok(hz / jetFor(hz) >= 0.8 && hz / jetFor(hz) < 4, `${hz} Hz is played at ${hz / jetFor(hz)} times the speed`); // slower than that the treble is gone, and faster the same noise is back within a second
+  const dB = (d: Float32Array, f: number) => 10 * Math.log10((tone(d, f, 4096) + tone(d, f * 1.06, 4096) + tone(d, f * 0.94, 4096)) / 3); for (const hz of JETS) { const d = all(jetNoise(SR, 3, 2, 12, hz)); near(rms(d), 0.2, 0.05, 'loudness'); assert.ok(dB(d, hz) > dB(d, hz / 5) + 3 && dB(d, hz) > dB(d, hz * 5) + 3, `${hz} Hz is the peak`); }
+  // behind the peak the strength falls with the square of the pitch, as measured: from 75 Hz to 3 kHz that is 32 dB
+  const big = all(jetNoise(SR, 3, 2, 12, 75)), falls = dB(big, 75) - dB(big, 3000); assert.ok(falls > 26 && falls < 38, `${falls} dB`);
 });
 
 test('every single sound starts and ends without a click', () => {

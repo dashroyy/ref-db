@@ -25,24 +25,32 @@ function single(d: Float32Array, sr: number, fade = 0.012) { const a = Math.roun
 /** The noise of the jet is made with its peak here, Hz, and played faster or slower for another motor. */
 export const JET_HZ = 300;
 /**
+ * It is made for a big motor and for a small one too, for a noise can only be played so much slower or faster: at a sixth of its speed the fronts of
+ * its shocks are six times as long and nothing is left above 2 kHz, and a big motor sounds as if it stood behind a wall. In a real one the roar gets lower with
+ * the size, but the shocks stay almost as sudden. At nine times its speed the noise would come round again in less than a second.
+ */
+export const JETS = [75, JET_HZ, 1200];
+/** Which of them is played for a pitch, Hz: the highest that need not be slowed down by more than a fifth. */
+export const jetFor = (hz: number) => JETS.filter((v) => hz >= 0.8 * v).pop() ?? JETS[0];
+/**
  * Noise of a jet. The spectrum is a broad hump: it rises with f² to the peak and falls with f² after it, as measured for large jets.
  * With `steep` 0 that is all. Above it, the wave travels as a loud wave does: its crests run faster than its troughs, until fronts
  * stand up like shocks and the noise tears. That is the equation of Burgers without losses, solved exactly: the time at which a point of the
  * wave set out is the best of all parabolas (Hopf and Lax), and those are found in one run over the samples.
  */
-export function* jetNoise(sr: number, secs: number, steep: number, seed: number): Made {
-  const n = Math.round(sr * secs), N = n + Math.round(sr * 0.08), r = rng(seed), hump = filter('band', JET_HZ * (steep ? 1.32 : 0.92), 0.55, sr), swell = filter('low', JET_HZ / 14, 0.6, sr), out = new Float32Array(N), u = new Float64Array(N);
+export function* jetNoise(sr: number, secs: number, steep: number, seed: number, hz = JET_HZ): Made {
+  const n = Math.round(sr * secs), N = n + Math.round(sr * 0.08), r = rng(seed), hump = filter('band', hz * (steep ? 1.32 : 0.92), hz < 150 ? 0.36 : 0.55, sr), swell = filter('low', hz / 14, 0.6, sr), out = new Float32Array(N), u = new Float64Array(N);
   for (let i = 0; i < N; i++) { const s = clamp(swell(bell(r)) * 11, -2.2, 2.2); u[i] = hump(bell(r)) * Math.exp((steep ? 0.42 : 0.16) * s); if (!(i & PART)) yield; } // louder and softer spells, a few waves long
   let k = 0; yield* each(N, (i) => { k += u[i] * u[i]; }); k = 1 / Math.sqrt(k / N); yield* each(N, (i) => { u[i] *= k; });
   if (!steep) { out.set(u); } else {
     yield* each(N, (i) => { u[i] += 0.07 * (u[i] * u[i] - 1); }); // more push than pull, as in a loud jet
-    const sig = (steep * sr) / (TAU * JET_HZ), phi = new Float64Array(N), v = new Int32Array(N), z = new Float64Array(N + 1); let c = 0; for (let i = 0; i < N; i++) { c += u[i]; phi[i] = -c; if (!(i & PART)) yield; } // the parabolas are widest at `sig` samples for one unit of pressure
+    const sig = (steep * sr) / (TAU * hz), phi = new Float64Array(N), v = new Int32Array(N), z = new Float64Array(N + 1); let c = 0; for (let i = 0; i < N; i++) { c += u[i]; phi[i] = -c; if (!(i & PART)) yield; } // the parabolas are widest at `sig` samples for one unit of pressure
     let m = 0; z[0] = -Infinity; z[1] = Infinity;
     for (let q = 1; q < N; q++) { let s = 0; for (;;) { const p = v[m]; s = ((phi[q] - phi[p]) / (q - p)) * sig + (q + p) / 2; if (s > z[m]) break; m--; } m++; v[m] = q; z[m] = s; z[m + 1] = Infinity; if (!(q & PART)) yield; }
     for (let i = 0, j = 0; i < N; i++) { while (z[j + 1] < i) j++; let at = v[j]; // to a part of a sample: the wave keeps its value along the way
       for (const a of [at - 1, at]) { if (a < 0 || a + 1 >= N) continue; const u0 = u[a], du = u[a + 1] - u0, x = (i + sig * u0 - a) / (1 - sig * du); if (x >= 0 && x <= 1) { at = a + x; break; } } out[i] = (at - i) / sig; if (!(i & PART)) yield; }
   }
-  const soft = filter('low', 13500, 0.6, sr), deep = filter('high', 22, 0.7, sr); for (let i = 0; i < N; i++) { out[i] = deep(soft(out[i])); if (!(i & PART)) yield; }
+  const soft = filter('low', hz < 150 ? 8000 : 13500, 0.6, sr), deep = filter('high', 22, 0.7, sr); for (let i = 0; i < N; i++) { out[i] = deep(soft(out[i])); if (!(i & PART)) yield; }
   let e = 0; yield* each(N, (i) => { e += out[i] * out[i]; }); const g = 0.2 / Math.sqrt(e / N); yield* each(N, (i) => { out[i] *= g; }); return yield* looped(out, n);
 }
 /** Even noise, for all that hisses, and through a filter for all that rumbles. */
