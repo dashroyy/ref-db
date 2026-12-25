@@ -54,5 +54,6 @@ export function startWords() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && of) { e.preventDefault(); e.stopPropagation(); hide(); } }, true); // only the box: the window behind it stays
   addEventListener('scroll', () => { if (of?.matches(':focus-visible')) show(of, pinned); else if (of) hide(); }, true); // Tab may have scrolled the word into view
   addEventListener('resize', hide);
+  tip.addEventListener('mousedown', (e) => e.preventDefault()); // the focus stays on the word when Pause is pressed, or the box would close
   for (const e of document.querySelectorAll('aside.range h2, aside.range label[for], .read small')) explain(e);
 }
