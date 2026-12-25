@@ -562,6 +562,10 @@ function start() {
     for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(on)); studio.setFigure(mode === 'studio' && seen, reduce || manual); if (ready) range.setFigure(mode === 'range' && seen); showSizes(); tellBar(); refit();
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
+  // The people in the background (people.ts): a tick in Settings, fewer where the picture is small or simple, and none where it is too slow
+  const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { return localStorage.getItem(FOLK_KEY) !== 'no'; } catch { return true; } })();
+  const folkMany = () => (!folk || rough ? 0 : phone() ? 3 : { low: 4, medium: 5, high: 6, ultra: 6 }[q]);
+  press('b-people', (v) => { folk = v; try { localStorage.setItem(FOLK_KEY, v ? 'yes' : 'no'); } catch { /* private window */ } wake(20); }, folk);
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sensors]')) b.onclick = () => toggleSensors(!sensors);
   /** The colours of a scale in steps, as a post-processor prints them. A camera has a scale without steps. */
@@ -918,6 +922,7 @@ function start() {
   const frame = (dt: number, draw: boolean | null = true): boolean => {
     tellPerson(); clock += dt; ctl.update(); stepLost(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
     if (mode === 'range' && !firing) range.field.rest(temp());
+    if (mode === 'range') { range.people.many = folkMany(); range.people.quiet = reduce && calm; }
     if (making && hallView.raise()) { busy = true; since = 0; }
     if (hallView.on) { hallView.follow(); hallView.tick(dt); if (hallView.hall!.step(dt)) busy = true; if (Math.abs(1 - expo) > 2e-3) { expo += (1 - expo) * 0.2; busy = true; } } else if (mode === 'studio') {
       if (aimed) { toRay(aimed); stress.point(ray); aimed = null; }

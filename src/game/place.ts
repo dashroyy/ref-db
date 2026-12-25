@@ -3,13 +3,13 @@
 // All pieces of one material are one mesh, with their colours in the vertices. Lengths are in metres.
 import * as THREE from 'three';
 import { corrugated, makeKit, tinted, weather } from './kit.ts';
-import { ISLES } from './ground.ts';
 import { edgeAt } from './wood.ts';
 import { rng, type Materials } from './materials.ts';
 import type { Roof } from '../lib/game/site.ts';
+import { DOOR, DOORS, HOUSES, ISLES, type Head } from '../lib/game/crew.ts';
 
 /** Buildings that stand outside the shadow map: [x, z, half width, half depth, height]. */
-export const FAR = [[-2.5, -31.5, 6.4, 2.8, 2.5], [-13.6, -33.4, 3.6, 2.6, 3.1], [-20.4, -30.4, 1.8, 1.6, 2.1], [21.6, -7.6, 1.15, 0.55, 1.45], [-12.2, -9.6, 1.9, 1.5, 2.5]] as const;
+export const FAR = HOUSES;
 
 export function makePlace(scene: THREE.Scene, M: Materials) {
   const kit = makeKit(), { put, box, rod } = kit, r = rng(41), WHITE = 0xe9e8e2, OFF = 0xd9d6cc, STEEL = 0xcfd2cf, SHEET = 0xb9bfc2, DARK = 0x23282b;
@@ -35,8 +35,11 @@ export function makePlace(scene: THREE.Scene, M: Materials) {
 
   // ---- the buildings ----
   const house = ([x, z, w, d, h]: readonly number[], doors: number[], panes: [number, number][], lip = 0.16) => {
-    box('wall', WHITE, 2 * w, h, 2 * d, [x, h / 2, z]); box('wall', 0xb4b3ab, 2 * w + 2 * lip, 0.17, 2 * d + 2 * lip, [x, h + 0.085, z]); box('wall', 0x8f8d85, 2 * w + 0.05, 0.28, 2 * d + 0.05, [x, 0.14, z]); const f = z + d;
-    for (const t of doors) { box('steel', 0x4f5f63, 0.95, 2.02, 0.06, [x + t, 1.05, f + 0.01]); box('steel', 0x9a9d99, 1.09, 0.07, 0.1, [x + t, 2.1, f + 0.02]); box('steel', DARK, 0.05, 0.14, 0.05, [x + t + 0.36, 1.02, f + 0.06]); }
+    box('wall', 0xb4b3ab, 2 * w + 2 * lip, 0.17, 2 * d + 2 * lip, [x, h + 0.085, z]); const f = z + d, open = DOORS.some((q) => HOUSES[q.house][0] === x), back = open ? DOOR.deep + 0.2 : 0; box('wall', WHITE, 2 * w, h, 2 * d - back, [x, h / 2, z - back / 2]); box('wall', 0x8f8d85, 2 * w + 0.05, 0.28, 2 * d + 0.025 - back, [x, 0.14, z - 0.0125 - back / 2 + (open ? 0 : 0.025)]);
+    if (open) { // a front with holes for the doors, and a passage behind it: people walk in, and aside (lib/game/crew.ts)
+      const edge = [x - w, ...[...doors].sort((a, b) => a - b).flatMap((t) => [x + t - 0.475, x + t + 0.475]), x + w]; for (let i = 0; i < edge.length; i += 2) { const a = edge[i], b = edge[i + 1], m = (a + b) / 2; box('wall', WHITE, b - a, h, 0.2, [m, h / 2, f - 0.1]); box('wall', 0x8f8d85, b - a + (i && i + 2 < edge.length ? 0 : 0.025), 0.28, 0.025, [m + (!i ? -0.0125 : i + 2 < edge.length ? 0 : 0.0125), 0.14, f + 0.0125]); }
+      for (const t of doors) box('wall', WHITE, 0.95, h - 2.06, 0.2, [x + t, (h + 2.06) / 2, f - 0.1]); for (const e of [-1, 1]) { box('wall', WHITE, 0.16, h, DOOR.deep, [x + e * (w - 0.08), h / 2, f - 0.2 - DOOR.deep / 2]); box('wall', 0x8f8d85, 0.025, 0.28, DOOR.deep + 0.2, [x + e * (w + 0.0125), 0.14, f - 0.1 - DOOR.deep / 2]); } }
+    for (const t of doors) { if (!open) box('steel', 0x4f5f63, 0.95, 2.02, 0.06, [x + t, 1.05, f + 0.01]); box('steel', 0x9a9d99, 1.09, 0.07, 0.1, [x + t, 2.1, f + 0.02]); if (!open) box('steel', DARK, 0.05, 0.14, 0.05, [x + t + 0.36, 1.02, f + 0.06]); else { box('steel', 0x9a9d99, 0.34, 0.05, 0.2, [x + t, 2.36, f + 0.1]); box('wall', WHITE, 0.24, 0.05, 0.12, [x + t, 2.31, f + 0.11]); } }
     for (const [t, wide] of panes) { box('steel', 0x9a9d99, wide + 0.12, 0.66, 0.05, [x + t, h - 0.86, f + 0.01]); box('pane', 0x0c1114, wide, 0.54, 0.03, [x + t, h - 0.86, f + 0.035]); }
     rod('steel', 0x9a9d99, [x + w - 0.18, 0.2, f + 0.06], [x + w - 0.18, h, f + 0.06], 0.045);
   };
@@ -62,18 +65,23 @@ export function makePlace(scene: THREE.Scene, M: Materials) {
 
   const g = kit.done(), add = (geo: THREE.BufferGeometry, m: THREE.Material, cast = true) => { const o = new THREE.Mesh(geo, m); o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); return o; };
   const clean = weather(0), rusty = weather(1); clean.repeat.set(0.5, 0.5);
+  // by night a small lamp burns over each door that people use: it lights the wall round it, and its own glass
+  const porch = { value: 0 }, porchLight = /* glsl */ `if (uPorch > 0.0) { ${DOORS.map((q) => `{ vec3 l = vAt - vec3(${q.x.toFixed(2)}, 2.27, ${(q.z + 0.3).toFixed(2)}); float d2 = dot(l, l) + 0.02; reflectedLight.directDiffuse += uPorch * (step(abs(l.x), 0.13) * step(abs(l.y - 0.04), 0.03) * step(-0.27, l.z) * vec3(5.0, 4.0, 2.6) + diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * smoothstep(0.12, -0.30, l.y) * 0.30 / (d2 * sqrt(d2) + 0.10)); }`).join(' ')} }`;
   const more = <T extends THREE.MeshStandardMaterial>(m: T, key: string, code: string, end = '', side = ''): T => { const was = m.onBeforeCompile; m.onBeforeCompile = (s, q) => { was.call(m, s, q); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt, vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vFace = abs(normal); vFace = step(max(vFace.x, max(vFace.y, vFace.z)), vFace);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt, vFace;').replace('diffuseColor.rgb *= vTint;', `diffuseColor.rgb *= vTint; ${code}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${side}`).replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${end}`); }; m.customProgramCacheKey = () => key; return m; };
   const wall = more(tinted(new THREE.MeshStandardMaterial({ map: clean, roughness: 0.9, normalMap: M.maps.gritN, normalScale: new THREE.Vector2(0.10, 0.10) })), 'wall', /* glsl */ `{ float run = texture2D(map, vec2((vAt.x + vAt.z) * 0.61, vAt.y * 0.035 + 0.3)).r, spot = texture2D(map, vAt.xy * 0.13 + vAt.z * 0.07).r, up = vFace.y, low = smoothstep(0.60 + 1.5 * (spot - 0.85), 0.0, vAt.y) * (1.0 - up);
-      diffuseColor.rgb *= 1.0 - 0.30 * smoothstep(0.96, 0.74, run) * (1.0 - up); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.60, 0.48), low); }`), // rain runs down it in streaks, and the foot of a wall is dirty and green
+      diffuseColor.rgb *= 1.0 - 0.30 * smoothstep(0.96, 0.74, run) * (1.0 - up); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.60, 0.48), low); }`, porchLight), // rain runs down it in streaks, and the foot of a wall is dirty and green
     steel = tinted(new THREE.MeshStandardMaterial({ map: rusty, roughness: 0.55, metalness: 0.05 })), pane = tinted(new THREE.MeshStandardMaterial({ roughness: 0.08, metalness: 0, emissive: 0xffb45e, emissiveIntensity: 0 })), paneWas = pane.onBeforeCompile,
     sheet = more(tinted(Object.assign(new THREE.MeshStandardMaterial({ map: clean, roughness: 0.5, metalness: 0.25, side: THREE.DoubleSide }), { defines: { STANDARD: '', THIN: '0.3' } })), 'sheet', '', '{ float under = smoothstep(0.2, 0.8, -inverseTransformDirection(normal, viewMatrix).y); reflectedLight.indirectDiffuse *= 1.0 - 0.62 * under; reflectedLight.indirectSpecular *= 1.0 - 0.75 * under; }',
       'vec3 out_ = inverseTransformDirection(normal, viewMatrix); if (dot(out_ * vFace, cameraPosition - vAt) < 0.0) { normal = -normal; out_ = -out_; } if (vFace.y > 0.5 && cameraPosition.y < vAt.y) normal = normalize((viewMatrix * vec4(mix(vec3(0.0, -1.0, 0.0), out_, 0.25), 0.0)).xyz);'); // which side of a wave is seen follows from where the camera stands: for a wave seen edge-on the computer guesses, and it glitters. From below the waves are drawn flatter, or lamps that stand higher than the roof would light their flanks.
   { const p = g.pane.attributes.position, t = g.pane.attributes.uv; for (let i = 0; i < p.count; i += 36) { const b = new THREE.Box3(); for (let k = i; k < i + 36; k++) b.expandByPoint(new THREE.Vector3().fromBufferAttribute(p, k)); for (let k = i; k < i + 36; k++) t.setXY(k, (p.getX(k) - b.min.x) / (b.max.x - b.min.x), (p.getY(k) - b.min.y) / (b.max.y - b.min.y) + 0.5 + i / 18); } } // 0 to 1 across each pane and up it, and which pane it is: a box has 36 corners
+  const heads = { value: Array.from({ length: 6 }, () => new THREE.Vector4(-9, 0, 0, 0)) }; // who stands behind a pane and looks out: which pane, m from its middle, the top of the head, m, and 1 with a hard hat
   // what is seen through a lit window: a lamp under the ceiling, the wall behind it, dark things in front of that, a bar in the middle, and a blind that hangs lower in some than in others
-  pane.onBeforeCompile = (s, q) => { paneWas.call(pane, s, q); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoom;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoom = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoom;').replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
+  pane.onBeforeCompile = (s, q) => { paneWas.call(pane, s, q); s.uniforms.uHeads = heads; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoom;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoom = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoom; uniform vec4 uHeads[6];').replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
       { float id = floor(vRoom.y * 0.5), drop = id < 0.5 ? 0.66 : id < 1.5 ? 1.10 : id < 2.5 ? 0.36 : 0.80, x = vRoom.x, y = vRoom.y - 2.0 * id - 0.5, px = fwidth(y) + 1e-4, room = (0.16 + 0.50 * smoothstep(0.1, 0.95, y)) * (0.65 + 0.55 * sin(2.6 * x + 1.7 * id));
         room = mix(room, 0.03, smoothstep(px, -px, y - (0.20 + 0.16 * step(0.55, fract(1.7 * x + 0.37 * id)) + 0.05 * step(0.6, fract(5.3 * x))))); room += 1.9 * smoothstep(0.045 + px, 0.03, abs(y - 0.90)) * step(abs(x - 0.45), 0.27);
+        for (int i = 0; i < 6; i++) { vec4 h = uHeads[i]; if (abs(h.x - id) > 0.25) continue; vec2 q = vec2((x - 0.5) * (id < 1.5 ? 1.6 : id < 2.5 ? 1.2 : 1.5) - h.y, 1.37 + 0.54 * y - h.z); float e = 0.54 * px / 0.09, a = length((q + vec2(0.0, 0.112)) / vec2(0.078, 0.112)), b = length((q + vec2(0.0, 0.53)) / vec2(0.235, 0.23)), c = max(abs(q.x) / 0.054, abs(q.y + 0.26) / 0.08), d = h.w > 0.5 ? max(length((q + vec2(0.0, 0.075)) / vec2(0.10, 0.10)), (-q.y - 0.075) / 0.075 + 1.0) : 9.0; room *= 1.0 - 0.95 * smoothstep(1.0 + e, 1.0 - e, min(min(a, b), min(c, d))); }
         float slat = mix(0.62, 0.45 + 0.35 * sin(y * 130.0), smoothstep(0.03, 0.012, px)); room = mix(room, slat * (0.42 + 0.25 * y), smoothstep(-px, px, y - drop)); room *= 1.0 - 0.95 * smoothstep(0.018 + px, 0.012, abs(x - 0.5)); totalEmissiveRadiance *= room; }`); }; pane.customProgramCacheKey = () => 'pane';
+  { const was = wall.onBeforeCompile; wall.onBeforeCompile = (s, q) => { was.call(wall, s, q); s.uniforms.uPorch = porch; s.fragmentShader = s.fragmentShader.replace('varying vec3 vAt, vFace;', 'uniform float uPorch;\nvarying vec3 vAt, vFace;'); }; }
   add(g.wall, wall, false); add(g.steel, steel); add(g.pane, pane, false); const thinDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); // a thin sheet would throw a shadow on itself
   let over: THREE.Mesh[] = [];
 
@@ -89,8 +97,10 @@ export function makePlace(scene: THREE.Scene, M: Materials) {
     wall, steel, sheet, grass, shrubs,
     /** Puts the shelter up, in the size and at the place that the motor on the stand needs. */
     shelter(roof: Roof, rolled: boolean) { for (const o of over) { scene.remove(o); o.geometry.dispose(); } const k = makeKit(); shelter(k, roof, rolled); const q = k.done(); over = [add(q.steel, steel), add(q.sheet, sheet)]; over[1].customDepthMaterial = thinDepth; },
-    /** Lights behind the windows, 0–1. */
-    lit(k: number) { pane.emissiveIntensity = 1.9 * k; },
+    /** Lights behind the windows, 0–1, and the lamps over the doors. */
+    lit(k: number) { pane.emissiveIntensity = 1.9 * k; porch.value = k > 0.5 ? k * k : 0; }, porch,
+    /** Who looks out of the windows. */
+    look(list: readonly Head[]) { heads.value.forEach((v, i) => { const q = list[i]; if (q) v.set(q.pane, q.x, q.who.tall - q.down, q.who.hat); else v.x = -9; }); },
     /** Turn the wind sock into the wind, m/s. */
     wind(v: THREE.Vector3) {
       const w = Math.hypot(v.x, v.z), rise = Math.min(1, w / 7), p = sock.geometry.attributes.position; let y = 0, x = 0; const at: [number, number, number][] = []; for (let i = 0; i <= 10; i++) { const sag = -(1 - rise) * 1.45 * Math.min(1, 0.35 + i / 9); at.push([x, y, sag]); x += 0.19 * Math.cos(sag); y += 0.19 * Math.sin(sag); }

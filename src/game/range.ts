@@ -22,6 +22,7 @@ import { woodSteps } from './wood.ts';
 import { FAR, makePlace } from './place.ts';
 import { benchParts, makeSite, plateOf } from './site.ts';
 import { makeFigure } from './figure.ts';
+import { makePeople } from './people.ts';
 import { HOME, sameSite, siteFor, type Site } from '../lib/game/site.ts';
 import { overall } from '../lib/game/outline.ts';
 import { metres, tinted } from './kit.ts';
@@ -51,9 +52,10 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
   // Land, sky and wood
   const { mirror, u: land, world: landLook, far, foot, quality: fineGround } = makeGround(scene); yield; const sky = makeSky(renderer, land.uTile, weak); yield; const wood = yield* woodSteps(land.uTile); yield; const place = makePlace(scene, M); yield; add(sky.mesh, undefined, false); wood.tufts(place.grass, place.shrubs); scene.add(wood.group); far(FAR);
   const trace = makeTrace(scene, land); for (const m of [M.cone, M.closure]) sooty(m, trace.smut); // what the firings leave behind
+  land.uPorch = place.porch; let people: ReturnType<typeof makePeople> | null = null;
   { const seen = mirror.onBeforeRender, at = new THREE.Matrix4(), film = new THREE.Matrix4(); let kept = 0;
     mirror.onBeforeRender = (...a) => { // the wet ground does without the wood, which is dark at that hour. While nothing burns or flies and the camera stands still, one picture in six is enough
-      const c = a[2]; if (!rain.on && stir < 1 && power + flashK < 0.01 && !veil.count() && ++kept < 6 && at.equals(c.matrixWorld) && film.equals(c.projectionMatrix) && pieces.every((p) => p.rest)) return; kept = 0; at.copy(c.matrixWorld); film.copy(c.projectionMatrix); wood.group.visible = false; sky.u.uWood.value = 1; const wet = rain.group.visible; rain.group.visible = false; seen.apply(mirror, a); rain.group.visible = wet; sky.u.uWood.value = 0; wood.group.visible = true; }; }
+      const c = a[2]; if (!rain.on && stir < 1 && power + flashK < 0.01 && !veil.count() && ++kept < 6 && at.equals(c.matrixWorld) && film.equals(c.projectionMatrix) && pieces.every((p) => p.rest)) return; kept = 0; at.copy(c.matrixWorld); film.copy(c.projectionMatrix); wood.group.visible = false; sky.u.uWood.value = 1; const wet = rain.group.visible; rain.group.visible = false; people?.under(false); seen.apply(mirror, a); people?.under(true); rain.group.visible = wet; sky.u.uWood.value = 0; wood.group.visible = true; }; }
 
   yield;
   // The stand: a thrust block, a load cell, and a painted frame of beams (stand.ts)
@@ -170,6 +172,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
   };
 
   const reset = () => {
+    people?.mark();
     land.uJet.value.z = 0; scorch.visible = false; trace.clean();
     smoke.clear(); sparks.clear(); veil.clear(); grit.clear(); trails.clear(); blaze.visible = false; veil.stand(exit, K, wind); for (const p of pieces) { dropView(p.mesh); scene.remove(p.mesh); p.mesh.traverse((o) => { if (p.mesh.type !== 'Group') (o as THREE.Mesh).geometry?.dispose(); }); } for (const c of chunks) c.m.dispose();
     pieces = []; chunks = []; burstDone = false; leakAt = null; leak.visible = false; flashK = power = steady = high = ahead = emitS = emitK = emitL = emitV = emitD = 0; lit = false; fieldT = -1; hidden = []; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
@@ -185,9 +188,10 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
     reset(); raise(d); veil.round(solidsOf(site, longOf(d), FAR)); if (d !== design) { design = d; dress(M, d); mount(); } else motor.group.position.set(hx - motor.headX, AXIS, 0); web = -1;
     const { path, exitX } = nozzlePath(d); field.skin(d); field.shape(liningOd(d) / 2, d.caseOd / 2, caseRi(d) - endInsulOf(d), domeOf(d).x, path[0][0], exitX, domeOf(d).depth, d);
     person.position.set(motor.group.position.x + motor.exitX + 0.5 + d.caseOd / 10000, 0, -0.45 - d.caseOd / 2000);
-    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(8, Math.max(0.12, d.exitD / 121.4)); scorch.scale.setScalar(site.s); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; { const c = crowdOf(d), o = c.n > 1 ? oneOf(d) : null, k = d.caseOd / 200, leg = o ? o.path.slice(o.lip).map(([x, r]): Pt => [x * k, r * k]) : []; lips = o ? leg[0][0] - 0.1 : Infinity; plume.size(d.exitD / 2000 / K, roomOf(0), c, fromExit(leg)); } lanes(0); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; plume.u.uClean.value = Math.max(0, 1 - prop.ash / 0.12); plume.u.uHot.value = 2500 + 0.45 * (prop.tFlame - 3100); run = 51 * prop.glow ** 0.3; const clean = plume.u.uClean.value; plume.u.uThin.value = 6 + 9 * clean; plume.u.uTint.value.set(...((prop as { flame?: readonly [number, number, number] }).flame ?? [1, 1 - 0.03 * clean, 1 - 0.16 * clean])); /* a propellant may name the colour of its flame; without one, bare gas burns a little yellower than bright oxide */ flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x); tinge(); smoke.u.uFrom.value.copy(exit); land.uJet.value.set(exit.x, motor.group.position.x, 0, K);
+    exit.set(motor.group.position.x + motor.exitX, AXIS, 0); people?.place({ site, exit: exit.x, R: d.caseOd / 2000 }, site.roof);
+    plume.mesh.position.copy(exit); plume.cut.position.copy(exit); prop = propOf(d); K = Math.min(8, Math.max(0.12, d.exitD / 121.4)); scorch.scale.setScalar(site.s); plume.mesh.scale.setScalar(K); plume.cut.scale.setScalar(K); roomAt = 0; { const c = crowdOf(d), o = c.n > 1 ? oneOf(d) : null, k = d.caseOd / 200, leg = o ? o.path.slice(o.lip).map(([x, r]): Pt => [x * k, r * k]) : []; lips = o ? leg[0][0] - 0.1 : Infinity; plume.size(d.exitD / 2000 / K, roomOf(0), c, fromExit(leg)); } lanes(0); plume.u.uFlame.value = prop.glow; plume.u.uAsh.value = 900 * prop.ash * K; plume.u.uClean.value = Math.max(0, 1 - prop.ash / 0.12); plume.u.uHot.value = 2500 + 0.45 * (prop.tFlame - 3100); run = 51 * prop.glow ** 0.3; const clean = plume.u.uClean.value; plume.u.uThin.value = 6 + 9 * clean; plume.u.uTint.value.set(...((prop as { flame?: readonly [number, number, number] }).flame ?? [1, 1 - 0.03 * clean, 1 - 0.16 * clean])); /* a propellant may name the colour of its flame; without one, bare gas burns a little yellower than bright oxide */ flash.position.set(motor.group.position.x, AXIS + 0.2, 0.3); smoke.u.uFlashAt.value.copy(flash.position); standFor(d, motor.group.position.x); tinge(); smoke.u.uFrom.value.copy(exit); land.uJet.value.set(exit.x, motor.group.position.x, 0, K);
   };
-  yield; dress(M, first); setDesign(first); yield;
+  yield; people = makePeople(scene, place.steel, lamps, place.look); yield; dress(M, first); setDesign(first); yield;
   // time of day: sky, sun, haze, floodlights and the light on the smoke
   // sun: its strength, colour c and place p (at night the moon). cl, cs, cc: light and shade of the clouds, and how clear the sky is. wc, ws: sun and sky on the leaves
   const HOURS = [
@@ -214,9 +218,11 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
     look.hour = hour; look.sun.set(...v(q.p)).normalize(); look.lit = q.cl; look.shade = q.cs; look.cover = q.cc; look.grey = q.g; sky.set(look); rain.set(rains, q.dr ?? [0, 0, 0], wind); land.uRain.value = rains ? 1 : 0; sky.u.uTrees.value.set(...v([0, 1, 2].map((i) => [0.050, 0.075, 0.020][i] * (0.35 * q.wc[i] + 0.55 * q.ws[i])))); sun.intensity = q.sun; sun.color.set(q.c); sun.position.copy(look.sun).multiplyScalar(32).add(sun.target.position); sun.castShadow = hour > 0 && !rains;
     (scene.fog as THREE.FogExp2).color.set(q.fog); (scene.fog as THREE.FogExp2).density = q.dens; scene.environment = sky.env(round(q)); scene.environmentIntensity = q.env; for (const l of lamps) { l.intensity = l.userData.full * q.lamp; l.visible = q.lamp > 0; } lampsIn(veil.air, lamps); beaming(); lampM.color.setRGB(11 * q.lamp + 0.3, 13 * q.lamp + 0.3, 16 * q.lamp + 0.3); beams = q.beam; base.set([0xff9c4c, 0xff9c4c, 0xffc48a][hour]); tinge(); /* beside blue sky light the orange of the night looks pink on concrete */ landLook(q.hill, q.damp, look.sun, hour && !rains ? 0.94 : 0); // by day the lamps are off, and a lamp that is off costs as much as one that is on
     wood.light(look.sun, q.wc, q.ws, (scene.fog as THREE.FogExp2).color, q.dens, q.lamp); place.lit([1, 0.7, 0][hour]); tubeM.color.setRGB(...v([[2.6, 3.0, 3.2], [1.5, 1.7, 1.8], [0.5, 0.52, 0.52]][hour])); mirror.visible = mirrors && q.damp > 0.2; stir = 4;
+    lightPeople(q, sun.color);
     smoke.u.uL1.value.set(...v(q.l1)); smoke.u.uC1.value.set(...v(q.c1)); smoke.u.uC2.value.set(...v(q.c2)); smoke.u.uSky.value.set(...v(q.s)); plume.u.uAmb.value.set(...(q.c1.map((c, i) => 0.55 * c + 0.3 * q.c2[i] + q.s[i]) as [number, number, number]));
   };
   /** What comes out now: the flow, and the smoke worked out from the motor and the air. */
+  const lightPeople = (q: (typeof HOURS)[number], v: THREE.Color) => { people?.world({ sun: look.sun, color: sun.color, power: q.sun, sky: q.s.map((c) => 1.1 * c), low: v.toArray().map((c, i) => 0.10 * q.sun * c + 0.45 * q.s[i]), night: q.lamp, rain: rains, fog: (scene.fog as THREE.FogExp2).color, dens: q.dens }); };
   const setExhaust = (f: { a: Level; b: Level; k: number; shift: number } | null, s: Smoke | null, p: number, outside = P_AMB, humidity = 50) => {
     veil.air.uMist.value = hour < 2 ? (rains ? 2.4 : 4) * hazeOf(humidity) : 0; // four times what is computed, because the lamps of the scene are set for the ground and are weaker than such lamps are; by day the haze over the land is that of the scene (fog)
     plume.u.uOut.value = outside / P_AMB; plume.chamber(Math.log(p / outside), prop.tFlame / 1000, motor.bore(open ? 1 : 0) / K, motor.bore(open ? 0 : 0.5) / K); if (f) plume.flow(f.a, f.b, f.k, f.shift); if (!s || !(s.total > 0)) { thick = 0; return; }
@@ -224,6 +230,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
     thick = s.depth * Math.sqrt(Math.min(1, outside / P_AMB)); /* the same smoke, in a jet that is wider by the root of the pressures */ veil.u.uCoarse.value = Math.min(1, s.depth / 5); plume.u.uVeil.value = (4.5 * Math.min(8, s.depth)) / K; plume.u.uHaze.value = (3000 * K * s.haze) / m; plume.u.uSoot.value = (5000 * K * s.soot) / m; plume.u.uTone.value.set(tone, tone * 0.985, tone * 0.97); smoke.tint.copy(plume.u.uTone.value); veil.u.uTone.value.copy(plume.u.uTone.value);
   };
   return {
+    /** The people in the background (people.ts). */ people: people!,
     /** The figure of a person: it goes before a motor is fired. */
     setFigure(v: boolean) { if (v !== person.visible) { person.visible = v; stir = 4; } }, get person() { return person.visible ? person.position : null; },
     /** After the graphics card has lost everything: the next setWorld works out the sky and what it lights again. */
@@ -286,6 +293,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
       smoke.step(own, wind); veil.step(own, wind); sparks.step(own); grit.step(own); trails.step(own, wind);
       if (rains) rain.group.visible = !plume.cut.visible; /* the colours of the flow are to be read */ if (rain.on) { const fall = calm ? 0 : own; /* who asked for less movement sees the rain as in a photograph */ rain.step(fall, air()); land.uTime.value = (land.uTime.value + fall) % 600; }
       const armed = !!f && t < f.burnTime + 3, blink = armed && Math.sin(at * 7) > 0; beacon.intensity = blink ? [5, 2.4, 0.25][hour] : 0; /* in the sun a lamp colours nothing round it */ beaconM.color.setRGB(blink ? 9 : 0.12, blink ? 0.7 : 0.01, blink ? 0.3 : 0.01);
+      people!.step(dt, t, f, real);
       return hit;
     },
     draw(cam: THREE.Camera, tall = 540) { if (rain.on) rain.draw(tall, SEEN[hour].shutter); veil.draw(cam); smoke.draw(cam); sparks.u.uTall.value = tall; sparks.draw(SEEN[hour].shutter); },

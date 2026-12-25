@@ -5,16 +5,16 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 export const PERSON = 1.75;
 /** One ellipse of a limb: how far along it, where its middle lies across (two numbers), and its two half widths. */
-type Ring = readonly [at: number, u: number, v: number, a: number, b: number];
+export type Ring = readonly [at: number, u: number, v: number, a: number, b: number];
 const ROUND = 18, BETWEEN = 3;
 /** A closed skin over the rings, smooth between them. `lying`: along z (a foot), otherwise upwards. */
-function limb(rings: readonly Ring[], lying = false): THREE.BufferGeometry {
+export function limb(rings: readonly Ring[], lying = false, round = ROUND, between = BETWEEN): THREE.BufferGeometry {
   const curve = (k: number, i: number, t: number) => { const q = (j: number) => rings[Math.min(rings.length - 1, Math.max(0, j))][k], a = q(i - 1), b = q(i), c = q(i + 1), d = q(i + 2); return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); };
-  const all: Ring[] = []; for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < BETWEEN; j++) { const t = j / BETWEEN, r = [0, 1, 2, 3, 4].map((k) => curve(k, i, t)); all.push([r[0], r[1], r[2], Math.max(1e-3, r[3]), Math.max(1e-3, r[4])]); } all.push(rings[rings.length - 1]);
+  const all: Ring[] = []; for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < between; j++) { const t = j / between, r = [0, 1, 2, 3, 4].map((k) => curve(k, i, t)); all.push([r[0], r[1], r[2], Math.max(1e-3, r[3]), Math.max(1e-3, r[4])]); } all.push(rings[rings.length - 1]);
   const pos: number[] = [], idx: number[] = [], put = (at: number, u: number, v: number) => (lying ? pos.push(u, v, at) : pos.push(u, at, v)), n = all.length;
-  for (const [at, u, v, a, b] of all) for (let j = 0; j < ROUND; j++) { const w = (2 * Math.PI * j) / ROUND; put(at, u + a * Math.cos(w), v + b * Math.sin(w)); }
+  for (const [at, u, v, a, b] of all) for (let j = 0; j < round; j++) { const w = (2 * Math.PI * j) / round; put(at, u + a * Math.cos(w), v + b * Math.sin(w)); }
   put(all[0][0], all[0][1], all[0][2]); put(all[n - 1][0], all[n - 1][1], all[n - 1][2]); const face = (a: number, b: number, c: number) => (lying ? idx.push(a, b, c) : idx.push(a, c, b));
-  for (let j = 0; j < ROUND; j++) { const k = (j + 1) % ROUND; for (let i = 0; i + 1 < n; i++) { const a = i * ROUND + j, b = i * ROUND + k; face(a, b, b + ROUND); face(a, b + ROUND, a + ROUND); } face(n * ROUND, k, j); face(n * ROUND + 1, (n - 1) * ROUND + j, (n - 1) * ROUND + k); }
+  for (let j = 0; j < round; j++) { const k = (j + 1) % round; for (let i = 0; i + 1 < n; i++) { const a = i * round + j, b = i * round + k; face(a, b, b + round); face(a, b + round, a + round); } face(n * round, k, j); face(n * round + 1, (n - 1) * round + j, (n - 1) * round + k); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 /** Head, neck and body, and for each side a leg, a foot and an arm. */

@@ -1,0 +1,59 @@
+// The people at the range in the picture (lib/game/crew.ts says where they are at each moment): their light, the doors that they open, the room behind these, and who looks out of the windows.
+import * as THREE from 'three';
+import { makeCrew, type Lit } from './crew.ts';
+import { makeKit } from './kit.ts';
+import { makeRange, DOOR, DOORS, HOUSES, MOST, SIREN, type Fired, type Ground, type Head, type RangeCrew, type Troop } from '../lib/game/crew.ts';
+import { PARTS, smooth } from '../lib/game/gait.ts';
+import type { Firing } from '../lib/game/motor.ts';
+import { sameSite, type Roof } from '../lib/game/site.ts';
+
+const FIRST = 21, STILL = 34, FADE = 0.3; // s of the round at which the range is first seen, and at which they stand where it looks best; s in which a figure comes or goes when the clock has jumped
+/** `steel`: the paint of the doors. `lamps`: the posts. `look`: tells the windows who stands behind them. */
+export function makePeople(scene: THREE.Scene, steel: THREE.Material, lamps: readonly THREE.SpotLight[], look: (list: readonly Head[]) => void) {
+  const crew = makeCrew(2 * MOST); crew.group.position.set(0, 0, 0); scene.add(crew.group);
+  // the leaves are one piece of geometry, whose corners go round their hinges when a door moves
+  const kit = makeKit(); for (const { x, z } of DOORS) { kit.box('leaf', 0x4f5f63, DOOR.wide, 2.02, 0.06, [x, 1.05, z + 0.01]); kit.box('leaf', 0x23282b, 0.05, 0.14, 0.05, [x + 0.36, 1.02, z + 0.06]); } const leaf = kit.done().leaf, rest = leaf.attributes.position.array.slice() as Float32Array, flat = leaf.attributes.normal.array.slice() as Float32Array, each = rest.length / 3 / DOORS.length, leaves = new THREE.Mesh(leaf, steel); leaves.receiveShadow = true; leaves.matrixAutoUpdate = false; leaves.frustumCulled = false; scene.add(leaves);
+  const swing = (d: number, k: number) => { const p = leaf.attributes.position as THREE.BufferAttribute, n = leaf.attributes.normal as THREE.BufferAttribute, a = -1.75 * k, c = Math.cos(a), s = Math.sin(a), hx = DOORS[d].x - DOOR.wide / 2, hz = DOORS[d].z + 0.04; for (let i = d * each; i < (d + 1) * each; i++) { const x = rest[3 * i] - hx, z = rest[3 * i + 2] - hz, u = flat[3 * i], w = flat[3 * i + 2]; p.setXYZ(i, hx + x * c + z * s, rest[3 * i + 1], hz + z * c - x * s); n.setXYZ(i, u * c + w * s, flat[3 * i + 1], w * c - u * s); } p.needsUpdate = n.needsUpdate = true; };
+  // the passage behind the front: only there while a door is open
+  const room = new THREE.Group(), glow = { value: 0 }, sky = { value: new THREE.Color() }, roomM = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uGlow: glow, uSky: sky }, vertexShader: 'varying vec3 vP, vN; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; vN = -normal; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }', fragmentShader: `uniform float uGlow; uniform vec3 uSky; varying vec3 vP, vN; void main(){ float e = 0.0, s = 0.0; ${DOORS.map((d) => `{ vec3 l = vec3(${(d.x + 0.5).toFixed(2)}, 2.3, ${(d.z - 0.85).toFixed(2)}) - vP; float d2 = dot(l, l) + 0.05; e += max(dot(l, vN), 0.0) / (d2 * sqrt(d2) + 0.2) + 0.05 / d2; vec3 o = vec3(${d.x.toFixed(2)}, 1.0, ${d.z.toFixed(2)}) - vP; s += 1.0 / (1.0 + 2.5 * dot(o, o)); }`).join(' ')} vec3 c = (vN.y > 0.5 ? vec3(0.16, 0.15, 0.14) : vec3(0.42, 0.40, 0.36)); gl_FragColor = vec4(c * (uGlow * vec3(1.0, 0.70, 0.36) * (0.5 * e + 0.12) + uSky * 0.5 * s), 1.0); }` });
+  for (const h of new Set(DOORS.map((d) => d.house))) { const [x, z, w, d] = HOUSES[h], b = new THREE.Mesh(new THREE.BoxGeometry(2 * w - 0.32, 2.42, DOOR.deep), roomM); b.position.set(x, 1.215, z + d - 0.2 - DOOR.deep / 2); room.add(b); } room.visible = false; scene.add(room); room.updateMatrixWorld(true); for (const b of room.children) b.matrixAutoUpdate = false;
+
+  let ground: Ground | null = null, plan: RangeCrew | null = null, roof: Roof | null = null, src: Troop | null = null, fired: Fired | null = null, at = FIRST, was: Firing | null = null, fresh = false, many = MOST, shut = true, cut = false, calm = false, clock = 0, shown = false; const opened = DOORS.map(() => -1);
+  const J = new Float32Array(PARTS.many * MOST), ghosts = new Float32Array(PARTS.many * MOST), there = new Array<boolean>(MOST).fill(false), gone = new Array<boolean>(MOST).fill(false); let fade = 1;
+  const lit: Lit = { key: new THREE.Color(), way: new THREE.Vector3(), patch: 0.6 }, sun = { way: new THREE.Vector3(0, 1, 0), color: new THREE.Color(), hard: false }, C = new THREE.Color(), v = new THREE.Vector3(), aim = new THREE.Vector3(); let night = 0;
+  /** The light on somebody who stands at x, z: the sun, unless the roof is over them, the lamps on the posts and those over the doors. */
+  const light = (x: number, z: number) => {
+    let shade = 0; if (roof) { const k = 1.6 / Math.max(0.15, sun.way.y), rx = x + sun.way.x * k, rz = z + sun.way.z * k; shade = smooth(-0.3, 0.3, Math.min(rx - roof.x0, roof.x1 - rx, rz + roof.z, roof.z - rz)); }
+    lit.key.copy(sun.color).multiplyScalar(1 - 0.95 * shade); lit.way.copy(sun.way).multiplyScalar(lit.key.g + 1e-4); lit.patch = (sun.hard ? 0.82 : 0.6) * (1 - (sun.hard ? 0.8 : 0) * shade);
+    if (night > 0) { for (const l of lamps) { if (!l.visible) continue; v.copy(l.position).sub(aim.set(x, 1.1, z)); const d = v.length(), side = v.dot(aim.copy(l.position).sub(l.target.position).normalize()) / d, e = (l.intensity * smooth(Math.cos(l.angle), Math.cos(l.angle * (1 - l.penumbra)), side)) / (d * d); if (e < 0.01) continue; lit.key.add(C.copy(l.color).multiplyScalar(e)); lit.way.addScaledVector(v, e / d); }
+      for (const q of DOORS) { v.set(q.x - x, 1.2, q.z + 0.3 - z); const d2 = v.lengthSq() + 0.3, e = (9 * night) / d2; if (e < 0.02) continue; lit.key.add(C.setRGB(1, 0.72, 0.42).multiplyScalar(e)); lit.way.addScaledVector(v, e / Math.sqrt(d2)); } }
+    lit.way.normalize(); return lit;
+  };
+  return {
+    group: crew.group, crew, /** What stands on the range now. The ways are laid out again only when it is another place. */
+    place(g: Ground, r: Roof) { roof = r; if (ground && Math.abs(ground.exit - g.exit) < 0.01 && Math.abs(ground.R - g.R) < 0.01 && sameSite(ground.site, g.site)) return; ground = g; plan = null; },
+    /** A motor will be fired, or the one that was is taken off the stand. */ mark() { fresh = true; },
+    /** How many of them there are. */ set many(n: number) { if (n === many) return; many = n; cut = shown; }, get many() { return many; }, /** They stand where they are: for somebody who asked for less movement. */ set quiet(v: boolean) { if (v !== calm) { calm = v; shut = true; cut = shown; } },
+    /** Night, dusk or day: the sun, the light of the sky, how much the lamps give, and the haze. */
+    world(q: { sun: THREE.Vector3; color: THREE.Color; power: number; sky: readonly number[]; low: readonly number[]; night: number; rain: boolean; fog: THREE.Color; dens: number }) { sun.way.copy(q.sun); sun.color.copy(q.color).multiplyScalar(q.power); sun.hard = !q.rain && q.power > 1; night = q.night; const u = crew.u; u.uTone.value.setRGB(0.036, 0.040, 0.046).multiplyScalar(q.night > 0.9 ? 1 : q.night > 0 ? 0.8 : 0.5); /* by day the eye is set for the bright concrete */ u.uSky.value.setRGB(q.sky[0], q.sky[1], q.sky[2]); u.uLow.value.setRGB(q.low[0], q.low[1], q.low[2]); u.uFog.value.copy(q.fog); u.uDens.value = q.dens; glow.value = q.night > 0.5 ? 1.6 * q.night : 0; sky.value.setRGB(q.sky[0], q.sky[1], q.sky[2]); },
+    /** The picture in the wet ground does without what lies on it. */ under(v: boolean) { crew.under(v); },
+    /** `dt`: s of the firing since the last step, `t`: its time, `real`: s of the player. */
+    step(dt: number, t: number, f: Firing | null, real: number) {
+      if (many < 1 || !ground) { if (shown || cut) { crew.begin(); crew.done(null); look([]); shown = cut = false; there.fill(false); opened.forEach((_, d) => swing(d, 0)); opened.fill(0); room.visible = false; } fresh = false; if (f) was = null; return; }
+      if (!plan) { plan = makeRange(ground); if (fired && was) fired = null; if (!fired) { src = plan.round(); at = src && at > 1e6 ? FIRST : at; } else { src = plan.round(); fired = null; at = FIRST; } cut ||= shown; }
+      const round = !fired; if (!calm) clock = (clock + Math.min(real, 0.1)) % 3600;
+      if (f && (fresh || f !== was)) { fired = plan.fire(src!, at, t, f.burst ? f.burst.t : f.burnTime, !!f.burst); src = fired; cut ||= t > SIREN + 0.25; at = t; }
+      else if (f && fired) { if (Math.abs(t - at - dt) > 0.15) cut = true; at = t; }
+      else if (fired) { at += real; if (at > -0.3 && at < fired.opens - 1) at = fired.opens - 1; /* the motor was taken off the stand before its firing was over: they are all inside, and come out */ } else if (round) at += real;
+      was = f; fresh = false; if (fired && at > SIREN + 2 && at < 0) fired.settle(); shown = true;
+      // somebody who asked for less movement sees them stand, and nobody while a motor is fired
+      const out = !fired || at < SIREN + 0.6 || at > fired.opens + 3; if (calm && out !== shut) { shut = out; cut = true; }
+      if (cut) { ghosts.set(J); for (let i = 0; i < MOST; i++) gone[i] = there[i] && fade > 0.5; fade = 0; cut = false; } fade = Math.min(1, fade + real / FADE);
+      crew.begin(); const still_ = calm ? plan.round() : null; let any = false;
+      for (let i = 0; i < MOST; i++) { const seen = i < many && (calm ? out && still_!.draw(J, PARTS.many * i, i, STILL, 0) : src!.draw(J, PARTS.many * i, i, at, clock)); there[i] = seen; if (seen) { const o = PARTS.many * i; crew.add(J, o, fade < 1 ? fade : 1, light(J[o], J[o + PARTS.z])); } if (fade < 1 && gone[i]) { const o = PARTS.many * i; crew.add(ghosts, o, 1 - fade, light(ghosts[o], ghosts[o + PARTS.z])); } }
+      crew.done(sun.hard ? sun.way : null);
+      for (let d = 0; d < DOORS.length; d++) { const k = calm ? 0 : src!.door(d, at, many); if (k > 0) any = true; if (Math.abs(k - opened[d]) > 1e-3 || (k === 0 && opened[d] !== 0)) { opened[d] = k; swing(d, k); } } room.visible = any; look(fired ? fired.heads(calm ? (out ? -9 : Math.max(at, SIREN + 5)) : at, many) : []);
+    },
+    /** For the tests with pictures. */ get now() { return { at, fired: !!fired, joins: fired?.joins, opens: fired?.opens, count: crew.count, opened: [...opened] }; }, set clock(v: number) { at = v; fired = null; src = plan?.round() ?? null; cut = true; },
+  };
+}
