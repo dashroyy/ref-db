@@ -39,7 +39,7 @@ const orbits = [
 <div class="rail">
   <!-- the switch stays in one place: the links that only ADVANCED shows go on a row of their own -->
   <div class="rail-brief">
-    {BRIEFING.slice(0, 3).map((b) => (
+    {BRIEFING.slice(0, 4).map((b) => (
       <a href={`${base}${b.slug}/`} aria-current={slug === b.slug ? 'page' : undefined}>{b.label}</a>
     ))}
     <button type="button" class="rail-adv" data-adv-switch aria-pressed="false"
@@ -50,7 +50,7 @@ const orbits = [
       <span class="track" aria-hidden="true"></span>
     </button>
     <div class="rail-brief-more adv-only">
-      {BRIEFING.slice(3).map((b) => (
+      {BRIEFING.slice(4).map((b) => (
         <a href={`${base}${b.slug}/`} aria-current={slug === b.slug ? 'page' : undefined}>{b.label}</a>
       ))}
       <a href={`${base}legacy/`} title="The complete v1 reference, all 64 zones">v1 archive</a>

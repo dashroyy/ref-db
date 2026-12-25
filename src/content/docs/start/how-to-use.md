@@ -13,6 +13,8 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
   to the one on that page.
 - **Do you need a formula?** The [formula finder](../formulas/) has the display formulas of the pages. Search for a symbol
   or a name, or say what you look for and what you know. It copies a formula for a spreadsheet, as Python or as LaTeX.
+- **Do you write a report?** **Add to design note**, below each calculator, collects the calculations. The
+  [design note](../design-note/) puts them in order and prints one document with a contents page and all the margins.
 
 ## Finding your way
 
