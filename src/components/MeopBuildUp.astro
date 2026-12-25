@@ -33,6 +33,7 @@
           <label>Other allowance (+%)<input name="vo" type="number" min="0" max="100" step="0.1" value="0" /></label>
         </div>
         <p class="hint">Enter each at the probability level your programme defines MEOP at. "Other" is for effects measured on firings: ignition spike, erosive burning. Variations are illustrative.</p>
+        <p class="hint">As a guide: one standard deviation of the burn rate was typically 2.0% in small test motors (NASA SP-8039, table III).</p>
       </fieldset>
     </form>
     <div>
@@ -59,6 +60,7 @@
     Constant K<sub>n</sub>, one burn-rate law over the whole pressure range, temperature sensitivity exponential in
     temperature, and the three manufacturing variations independent of each other. Real MEOP derivations also cover
     ignition transients, erosive burning, grain deformation under pressure and the programme's own statistical method.
+    An error of the nominal pressure itself is not in the variations.
   </div>
 </div>
 
@@ -71,6 +73,7 @@
 
 <script>
   import { meopBuildUp } from '../lib/propellant';
+  import { REAL_MOTORS } from '../lib/spread';
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -112,6 +115,8 @@
       const rise = m.meop - i.pNom, fromHot = m.pHot - i.pNom;
       if (rise > 0) out.push(['', `MEOP sits ${f(rise)} MPa above nominal; the hot day is ${f((fromHot / rise) * 100, 0)}% of that. Each 1% of burn-rate scatter becomes ${f(m.amplification, 2)}% in pressure.`]);
       out.push(['', `The hottest motor burns ${f((1 - m.burnTimeHot) * 100, 1)}% faster than at ${deg(i.tRef)} and the coldest ${f((m.burnTimeCold - 1) * 100, 1)}% slower. Size the case to the hot motor; check thrust, ignition and minimum pressure on the cold one.`]);
+      // how much of the scatter of real motors the entered variations cover
+      if (m.rssHi > 0) { const k = m.rssHi / REAL_MOTORS.pressure; out.push([k < 2 ? 'warn' : '', `The variations make ${pct(m.rssHi)} together. Full-scale motors of one design typically scatter by ${f(100 * REAL_MOTORS.pressure, 1)}% in pressure (one standard deviation, NASA SP-8039), so this covers ${f(k, 1)} standard deviations of them.${k < 2 ? ' That is little: ask which firings the variations come from.' : ''}`]); }
       if (i.n > 0.6) out.push(['warn', `n = ${f(i.n, 2)} amplifies every variation ${f(m.amplification, 1)}×. High exponents make MEOP very sensitive to manufacturing spread.`]);
       if (i.other === 0) out.push(['', 'No allowance entered for ignition spike or erosive burning. Those come from firing data, and on long, narrow bores erosive burning can add more than everything above.']);
       notes.innerHTML = out.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
@@ -156,7 +161,7 @@
       });
       svg.append(el('line', { x1: L, x2: W - R, y1: yEnd + 4, y2: yEnd + 4, stroke: 'var(--rd-line)' }));
       svg.append(el('text', { x: L, y: yEnd + 19, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, f(lo, 1)));
-      svg.append(el('text', { x: L - 10, y: yEnd + 35, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, 'pressure, MPa'));
+      svg.append(el('text', { x: L - 18, y: yEnd + 19, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--rd-muted)' }, 'pressure, MPa')); // beside the scale: on a phone the line below belongs to the worst case
       for (let p = Math.ceil(lo + 0.3 * tick(hi - lo)), k = 0; p < hi && k < 40; p += tick(hi - lo), k++) {
         svg.append(el('line', { x1: X(p), x2: X(p), y1: yEnd + 4, y2: yEnd + 8, stroke: 'var(--rd-muted)' }));
         if (X(p) - L > 26) svg.append(el('text', { x: X(p), y: yEnd + 19, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--rd-muted)' }, String(p)));

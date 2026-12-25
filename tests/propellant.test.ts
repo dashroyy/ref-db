@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { piK, amplified, meopBuildUp, wlfLogShift, reducedTime, relaxModulus } from '../src/lib/propellant.ts';
+import { REAL_MOTORS } from '../src/lib/spread.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -27,6 +29,14 @@ test('worked example: hot day, variations, MEOP and the cold minimum', () => {
   close(m.pMin, 7.410, 0.001);
   close(m.burnTimeHot, 0.9231, 0.0001);
   close(m.burnTimeCold, 1.1275, 0.0001);
+});
+
+test('the MEOP of the example against the scatter of real motors, and an error of the prediction', () => {
+  const read = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').replace(/\s+/g, ' '), text = read('content/docs/motor/propellant.mdx'), has = (s: string) => assert.ok(text.includes(s), s), m = meopBuildUp(ex), one = m.rssHi / 3, wide = m.pHot * (1 + 3 * REAL_MOTORS.pressure);
+  has(`stands for three standard deviations, one is ${(100 * one).toFixed(1)}%`); has(`for full-scale motors is ${(100 * REAL_MOTORS.pressure).toFixed(1)}%`); has(`$${m.pHot.toFixed(2)} \\times (1 + 3 \\times ${REAL_MOTORS.pressure.toFixed(3)}) = ${wide.toFixed(2)}$ MPa, ${(100 * (wide / m.meop - 1)).toFixed(1)}% higher`);
+  // 5 to 7% in the burn rate from small test motors to full size (SP-8039, p. 45) moves the pressure by more than all the variations together
+  const [a, b] = [1.05, 1.07].map((r) => 100 * (amplified(r, ex.n) - 1)); has(`With $n = 0.35$ this is ${a.toFixed(0)} to ${b.toFixed(0)}% in the pressure`); assert.ok(a > 100 * m.rssHi);
+  assert.ok(read('content/docs/verify/reliability.mdx').includes(`a scatter of ${(100 * one).toFixed(1)}%: the 5.14% of the [MEOP build-up]`)); assert.match(read('components/MeopBuildUp.astro'), /REAL_MOTORS\.pressure/); assert.ok(read('components/MeopBuildUp.astro').includes(`burn rate was typically ${(100 * REAL_MOTORS.rate).toFixed(1)}% in small test motors`));
 });
 
 test('total impulse is unchanged by temperature: pressure × burn time is constant', () => {

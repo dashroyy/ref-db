@@ -161,7 +161,7 @@ of 0.99 at 90% confidence, and the DFMEA lists 8 critical failure modes. Push **
 2. **The shares.** Over 8 modes, each needs 99.874%: a β of 3.02.
 3. **The case at burst.** At the hot limit, the peak pressure has a mean of 9.53 MPa and a scatter of 1.7%: the 5.14%
    of the [MEOP build-up](../../motor/propellant/#worked-example-building-the-10-mpa-meop), taken as three standard
-   deviations. The design burst of 12.5 MPa ([Case sizing](../../motor/case-sizing/#worked-example)) is a minimum.
+   deviations. NASA SP-8039 gives 2.0% as typical for full-scale motors. The design burst of 12.5 MPa ([Case sizing](../../motor/case-sizing/#worked-example)) is a minimum.
    For this example only, take it as 2.5 standard deviations below the mean, with a scatter of 3%. Enter 12.5 as the
    capability and 2.5 as k: the mean burst is about 8% higher, 13.5 MPa. Then β is approximately 10, and the case
    does not fail by burst.
@@ -208,6 +208,8 @@ of 0.99 at 90% confidence, and the DFMEA lists 8 critical failure modes. Push **
 - P. D. T. O'Connor & A. Kleyner, *Practical Reliability Engineering*, 5th ed., Wiley (2012).
 - US Department of Defense, MIL-HDBK-338B, *Electronic Reliability Design Handbook* (1998).
 - ANSI/ASQ Z1.4, *Sampling Procedures and Tables for Inspection by Attributes* (current edition).
+- NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971) (free on NTRS, 19720011135) (the scatter of
+  motors: table III, p. 53).
 - NASA-STD-5001, *Structural Design and Test Factors of Safety for Spaceflight Hardware* (current revision).
 
 <Aside type="note">

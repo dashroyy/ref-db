@@ -41,7 +41,7 @@
           <label>Throat area (%)<input name="ut" type="number" min="0" max="40" step="any" value="0.3" /></label>
           <label>C<sub>F</sub> (%)<input name="uf" type="number" min="0" max="40" step="any" value="0.2" /></label>
         </div>
-        <p class="hint">Burn rate, propellant mass and C<sub>F</sub> are those of real motors in NASA SP-8039, table III. The throat is illustrative.</p>
+        <p class="hint">Typical values of NASA SP-8039, table III: the burn rate of small test motors, and the propellant mass and the specific impulse (here for C<sub>F</sub>) of full-scale ones. The throat is illustrative.</p>
       </fieldset>
       <fieldset>
         <legend>The gauges (1<span class="nc">σ</span>)</legend>
@@ -82,8 +82,9 @@
   .pr-fig svg { width: 100%; height: auto; display: block; font-family: var(--sl-font-mono); }
   .pr-scroll { overflow-x: auto; margin-top: 0.9rem !important; }
   .prcalc table { width: 100%; display: table; margin: 0 !important; font-size: var(--sl-text-xs); }
-  .prcalc th, .prcalc td { padding: 0.25rem 0.35rem; border-bottom: 1px solid var(--rd-line); text-align: right; white-space: nowrap; }
-  .prcalc th:first-child, .prcalc td:first-child { text-align: left; }
+  .prcalc caption { caption-side: bottom; padding-top: 0.45rem; text-align: left; color: var(--rd-muted); }
+  .prcalc th, .prcalc td { padding: 0.25rem 0.3rem; border-bottom: 1px solid var(--rd-line); text-align: right; white-space: nowrap; }
+  .prcalc th:first-child, .prcalc td:first-child { text-align: left; white-space: normal; }
   .prcalc td.out { color: var(--rd-accent); font-weight: 700; }
 </style>
 
@@ -120,7 +121,7 @@
       r('next').innerHTML = `${pm(q.next.p)} <small>with the corrected inputs, after ${c.fired} firing${c.fired === 1 ? '' : 's'}; ${pm(q.rows[0].all)} before the first</small>`;
       r('nextI').innerHTML = `${pm(q.next.I)} <small>${pm(q.rows[4].all)} before the first</small>`;
       const W = Math.round(Math.min(760, Math.max(300, svg.clientWidth || 480))), b = bandsSvg(q.rows.map((x) => ({ name: x.name, motors: 200 * x.motors, all: 200 * x.all, seen: 100 * (x.ratio - 1), gauge: 200 * x.gauge, ok: x.ok })), W); svg.setAttribute('viewBox', `0 0 ${W} ${b.H}`); svg.innerHTML = b.body;
-      $('[data-table]').innerHTML = `<table><thead><tr><th scope="col">Result</th><th scope="col">Difference</th><th scope="col">Allowed ±</th><th scope="col">Model</th><th scope="col">Motors</th><th scope="col">Gauges</th></tr></thead><tbody>${q.rows.map((x) => `<tr><td>${x.name}</td><td class="${x.ok ? '' : 'out'}">${diff(x.ratio)}</td>${[x.all, x.model, x.motors, x.gauge].map((v) => `<td>${f(200 * v)}%</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      $('[data-table]').innerHTML = `<table><caption>All in %. Allowed: ± two standard deviations. The last three columns are its parts, and they add up as the root of the sum of their squares.</caption><thead><tr><th scope="col">Result</th><th scope="col">Off by</th><th scope="col">Allowed</th><th scope="col">Model</th><th scope="col">Motors</th><th scope="col">Gauges</th></tr></thead><tbody>${q.rows.map((x) => `<tr><td>${x.name}</td><td class="${x.ok ? '' : 'out'}">${diff(x.ratio).replace('%', '')}</td>${[x.all, x.model, x.motors, x.gauge].map((v) => `<td>${f(200 * v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
       if (q.ok) notes.push(['', `The firing agrees with the prediction. That does not show that the model is exact: any pressure up to ${f(200 * q.rows[0].all, 0)}% off would have passed too.`]);
       for (const k of found) notes.push([q.ok ? '' : 'warn', SAY[k]]);
       if (!found.length) notes.push(['', 'The gauges show no difference in the inputs, so there is nothing to correct.']);
