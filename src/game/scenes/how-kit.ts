@@ -48,7 +48,8 @@ export function away(line: Pt[], x: number, y: number) {
 }
 
 // ---- the page, drawn small ----
-export const once = <T,>(f: () => T) => { let v: T | undefined; return () => (v ??= f()); };
+/** Worked out when it is first asked for, and then kept. */
+export const each = <T,>(f: (i: number) => T) => { const all: T[] = []; return (i: number) => (all[i] ??= f(i)); }, once = <T,>(f: () => T) => { const g = each(f); return () => g(0); };
 /** A pane with a title strip. Gives back where its rows begin. */
 export function pane(p: Pens, title: string, x: number, y: number, w: number, h_: number, k: number) { const g = p.g, s = title ? 21 * k : 0; g.fillStyle = '#2a2b2c'; g.fillRect(x, y, w, h_); g.fillStyle = '#37393a'; g.fillRect(x, y, w, s); g.strokeStyle = '#4b4e50'; g.lineWidth = 1; g.strokeRect(x, y, w, h_); if (title) p.text(title, x + 9, y + 15 * k, { size: 13.5 * k, title: true }); return y + s; }
 export interface Row { k: number; lit?: number; mark?: 'ok' | 'bad' | 'open' | null; tone?: string; h?: number; box?: boolean; paper?: boolean; under?: boolean }
