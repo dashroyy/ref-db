@@ -144,8 +144,8 @@ export const CHANGES: Change[] = [
   { date: '2026-12-01', side: 'unsafe', pages: ['verify/proof-testing', 'motor/case-sizing', 'make/ndt', 'fundamentals/worked-example'], title: 'What the proof test is for',
     before: 'The site treated the proof test as the check that finds the cracks.', now: 'It is the acceptance test of each case, and it shows the workmanship and the material. The life analysis starts from the crack that inspection can miss (90% detection at 95% confidence), with a life factor of 4.' },
   { date: '2026-11-25', pages: ['materials/specification', 'materials/designations'], title: 'Numbers of specifications',
-    before: 'Some sheets named a specification that is for another product, or that cannot be found: BS EN ISO 2081 for zinc-nickel, BS 7864, BS L100, DEF STAN 03-38, DTD 5212, AMS 4144 for 7010, AMS 4095 for 2219 plate, AMS 5934 for 13-8Mo plate, AMS 7005 for printed 718, and AMS 4204 for 7010-T7451.',
-    now: 'BS EN ISO 19598 for zinc-nickel, ASTM B209 for 2219 plate, ASTM A693 for 13-8Mo plate, ASTM F3055 for printed 718, and AMS 4205 for 7010-T7451. The numbers that cannot be found are gone.' },
+    before: 'Some sheets named a specification that is for another product, or one that cannot be found: for zinc-nickel plating, shot peening, 2618A, FV520B, Jethete, 2219 plate, 13-8Mo plate (AMS 5934), printed 718 and 7010 (AMS 4144, and AMS 4204 for 7010-T7451).',
+    now: 'BS EN ISO 19598 for zinc-nickel, AMS 2430 for shot peening, ASTM B209 for 2219 plate, ASTM A693 for 13-8Mo plate, ASTM F3055 for printed 718, and AMS 4205 for 7010-T7451. If your drawing has another number for one of these, check it.' },
 ];
 
 /** The newest correction of a page and how many there are, or undefined. */

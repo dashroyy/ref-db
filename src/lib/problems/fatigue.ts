@@ -59,7 +59,7 @@ const weeks: Problem<Weeks> = {
     const a = v.n1 / v.N1, b = v.n2 / v.N2;
     return a / b > 0.3 && a / b < 3;
   }),
-  text: (v) => `Each week, the arm of a test rig takes ${num(v.n1)} cycles of a high load and ${num(v.n2)} cycles of a low load. The S-N curve of the arm gives a life of ${num(v.N1)} cycles at the high load and ${num(v.N2)} cycles at the low load.`,
+  text: (v) => `Each week, the arm of a test rig takes ${num(v.n1)} cycles of a high load and ${num(v.n2)} cycles of a low load. The S‑N curve of the arm gives a life of ${num(v.N1)} cycles at the high load and ${num(v.N2)} cycles at the low load.`,
   ask: 'After how many weeks does Miner’s rule predict a failure?',
   answer: (v) => week(v).lives,
   slips: [
