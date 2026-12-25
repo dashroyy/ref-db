@@ -51,7 +51,7 @@ test('mass is the sum of three tubes', () => {
 });
 
 test('dimension boxes accept sums, and nothing else', () => {
-  for (const [s, v] of [['12.5', 12.5], ['120 + 2*1.5', 123], ['(200-2×1,2)/2', 98.8], ['-3+5', 2], ['60 mm', 60], ['2*-3', -6]] as const) near(evaluate(s), v, 1e-12, s);
+  for (const [s, v] of [['12.5', 12.5], ['120 + 2*1.5', 123], ['(200-2×1,2)/2', 98.8], ['-3+5', 2], ['60 mm', 60], ['2*-3', -6], ['1,000', 1000], ['2*1,250 mm', 2500], ['0,125', 0.125], ['46,6', 46.6], ['1,25', 1.25]] as const) near(evaluate(s), v, 1e-12, s);
   for (const s of ['', 'abc', '1+', '(1', '1)', '1/0', 'alert(1)', '2**3', '1 2x']) assert.ok(Number.isNaN(evaluate(s)), `"${s}" gave ${evaluate(s)}`);
 });
 

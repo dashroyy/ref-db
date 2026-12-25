@@ -371,9 +371,9 @@ export function randomDesign(r: () => number, all = false): MotorDesign {
   d = setField(d, 'domeWall', Math.max(1, 0.6 + r()), true); d = setBolts(d, { size: pick(boltSizes(d)), cls: pick(Object.keys(BOLT_CLASS)) }); return setBolts(d, { n: boltRoom(d, d.bolts!.size) * (0.4 + 0.6 * r()) });
 }
 
-/** A sum typed into a dimension box: numbers with + − * / and brackets. NaN if it is anything else. */
+/** A sum typed into a dimension box: numbers with + − * / and brackets. NaN if it is anything else. A comma is a decimal point, but before three digits it stands in the thousands, as the tables write them: 1,000 is a thousand and not 1. */
 export function evaluate(text: string): number {
-  const s = text.replace(/,/g, '.').replace(/[×x]/g, '*').replace(/[−–]/g, '-').replace(/÷/g, '/').replace(/\s*(mm|°)\s*$/, '').replace(/\s+/g, '');
+  const s = text.replace(/(?<![\d.,])([1-9]\d{0,2}),(?=\d{3}(?![\d,]))/g, '$1').replace(/,/g, '.').replace(/[×x]/g, '*').replace(/[−–]/g, '-').replace(/÷/g, '/').replace(/\s*(mm|°)\s*$/, '').replace(/\s+/g, '');
   let i = 0;
   const atom = (): number => {
     if (s[i] === '-') { i++; return -atom(); }
