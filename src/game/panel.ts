@@ -50,6 +50,8 @@ import { h, held, morph, off } from './dom.ts';
 import { cue, feel } from './sound/cue.ts';
 import { cureBox, makeAdviser } from './advise.ts';
 import { rich, term, tied } from './words.ts';
+import { figureBox, fillFigures } from './figures.ts';
+import { nowOf } from '../lib/game/figureof.ts';
 import { phone, tight } from './size.ts';
 import { stepOf } from '../lib/game/span.ts';
 import { atSize, lengthOf, typedWords } from '../lib/game/options.ts';
@@ -217,9 +219,9 @@ export function makePanel(hooks: PanelHooks) {
   const flag = (v: string, d = false) => (folds.has(v) ? true : folds.has(`-${v}`) ? false : d), turnFlag = (v: string, d: boolean) => { const to = !flag(v, d); folds.delete(v); folds.delete(`-${v}`); folds.add(to ? v : `-${v}`); card(); };
   /** A line of the order. It opens before the check too, and then tells what the line means. */
   const lineRow = (l: Line, c?: Review['checks'][number], was?: Review['checks'][number], ends = false) => { // was: the value of the last check, of the design before it was changed
-    const k = !c || !Number.isFinite(c.is) ? 0 : Math.max(0, Math.min(1, (0.7 * c.is) / c.need)), fill = h('i'); fill.style.width = `${100 * k}%`; // the mark of the need stands at 70% of the bar
-    return h('details', { className: c ? (c.pass ? 'ok' : 'bad') : was ? 'todo was' : 'todo', 'data-k': l.key, open: open.has(l.key), ontoggle: (e: Event) => { if ((e.currentTarget as HTMLDetailsElement).open) open.add(l.key); else open.delete(l.key); } },
-      h('summary', {}, h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', role: 'img', 'aria-label': c ? (c.pass ? 'met' : 'not met') : was ? `not checked since the change. Before it: ${was.pass ? 'met' : 'not met'}` : 'not checked' }), h('span', { className: 'word' }, ...term(l.label)), h('span', { className: 'n' }, c ? c.value : (was?.value ?? '–')), h('span', { className: 'limit', title: `${l.label}: ${l.limit}, ${l.when}` }, l.limit), h('small', { className: 'when' }, l.key === 'heat' && (c ?? was) ? l.when.replace('its hottest', `its hottest, ${hotAtEnds(c ?? was) ? 'at the ends' : 'behind the charge'}`) : l.when)), ...(c ? [h('div', { className: `gauge ${l.better}`, 'aria-hidden': 'true' }, fill)] : []),
+    const now = nowOf(l, c, sandbox ? 'Limit' : 'Order'), k = !c || !Number.isFinite(c.is) ? 0 : Math.max(0, Math.min(1, (0.7 * c.is) / c.need)), fill = h('i'); fill.style.width = `${100 * k}%`; // the mark of the need stands at 70% of the bar
+    return h('details', { className: c ? (c.pass ? 'ok' : 'bad') : was ? 'todo was' : 'todo', 'data-k': l.key, open: open.has(l.key), ontoggle: (e: Event) => { const q = e.currentTarget as HTMLDetailsElement; if (q.open) open.add(l.key); else open.delete(l.key); if (q.open) fillFigures(q); } },
+      h('summary', {}, h('span', { className: 'ck', textContent: c ? (c.pass ? '✓' : '✕') : '·', role: 'img', 'aria-label': c ? (c.pass ? 'met' : 'not met') : was ? `not checked since the change. Before it: ${was.pass ? 'met' : 'not met'}` : 'not checked' }), h('span', { className: 'word' }, ...term(l.label, undefined, now)), h('span', { className: 'n' }, c ? c.value : (was?.value ?? '–')), h('span', { className: 'limit', title: `${l.label}: ${l.limit}, ${l.when}` }, l.limit), h('small', { className: 'when' }, l.key === 'heat' && (c ?? was) ? l.when.replace('its hottest', `its hottest, ${hotAtEnds(c ?? was) ? 'at the ends' : 'behind the charge'}`) : l.when)), ...(c ? [h('div', { className: `gauge ${l.better}`, 'aria-hidden': 'true' }, fill)] : []), ...figureBox(l.key, now),
       ...(was && !c ? [h('p', {}, `${was.value} belongs to the design of the last check, before you changed it. Check again to see what it is now.`)] : []),
       h('p', { className: 'say' }, `${l.say}`), h('p', {}, `${!sandbox ? 'The order' : askedFor() ? 'The limit' : 'The usual limit'}: ${l.limit}, ${l.when}.`), ...(c ? c.working.map((w) => h('p', {}, ...rich(w))) : []), ...(l.key === 'heat' ? [h('p', {}, 'The results of the insulation also show the case in a firing at 20 °C. It is cooler there, because the motor starts cooler.')] : []), ...moversRow(l.key, design, hooks.lead, ends), h('a', { href: `${hooks.site}${l.page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page'));
   };
@@ -267,7 +269,7 @@ export function makePanel(hooks: PanelHooks) {
   byId('to-card').onclick = () => { toCard('card'); point(byId('card').querySelector('.order h2, #lesson-t')); }; byId('to-rows').onclick = () => hooks.look();
   const card = () => {
     const box = byId('card'), was = box.contains(document.activeElement); byId('m-contract').setAttribute('aria-pressed', String(!sandbox)); byId('m-sandbox').setAttribute('aria-pressed', String(sandbox));
-    const inLesson = sandbox && !!lesson, [kids, state] = inLesson ? lessonCard(lesson!) : sandbox ? sandboxCard() : contractCard(); morph(box, kids); morph(byId('state'), state); byId('b-range').classList.toggle('main', !inLesson); // blue is the next step, and in a lesson that is the next lesson
+    const inLesson = sandbox && !!lesson, [kids, state] = inLesson ? lessonCard(lesson!) : sandbox ? sandboxCard() : contractCard(); morph(box, kids); fillFigures(box); morph(byId('state'), state); byId('b-range').classList.toggle('main', !inLesson); // blue is the next step, and in a lesson that is the next lesson
     if (!sandbox) { const now = checked?.d === design ? checked.r : null; act.classList.toggle('main', !now); byId('b-range').classList.toggle('main', !!now?.pass); } // on an order it is the check, then what the check says, and then the range
     jump(inLesson);
     if (was && !box.contains(document.activeElement)) act.focus({ preventScroll: true }); // the button that was pressed has gone
