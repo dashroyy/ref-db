@@ -15,7 +15,7 @@ import { moversOf, placesIn, valuesOf, type Place } from '../src/lib/game/places
 import { bandFor, usualCheck, whereOf, type Figure } from '../src/lib/game/usual.ts';
 import { BANDS, PER_CELL, SPANS } from '../src/lib/game/usualbands.ts';
 import { wordFor } from '../src/lib/game/words.ts';
-import { gaugeLine, heatPairs, lowerSay } from '../src/game/twonumbers.ts';
+import { besideGauges, gaugeLine, heatPairs, lowerSay } from '../src/game/twonumbers.ts';
 
 const stream = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 /** The motor of the visitor: the first draft with a thicker wall and liner, a shorter charge and an X-ray of it. */
@@ -83,4 +83,9 @@ test('a motor of another diameter is changed by a contract, and one that fits go
 
 test('the help for the call leads to a section that is there', () => {
   assert.match(readFileSync(new URL('../src/content/docs/motor/propellant.mdx', import.meta.url), 'utf8'), /^### Temperature: why the hot day sets MEOP$/m); assert.match(readFileSync(new URL('../src/game/callhelp.ts', import.meta.url), 'utf8'), /#temperature-why-the-hot-day-sets-meop/);
+});
+
+test('the gauges stand beside the design in the same digits, for a motor of 40 mm and for one of a metre', () => {
+  const rows = ['Impulse', 'Peak pressure', 'Action time'].map((textContent) => ({ querySelector: () => ({ textContent }), firstElementChild: null, lastElementChild: { textContent: '', dataset: {} as Record<string, string> } })), dl = { children: rows } as unknown as Element, say = (impulse: number) => { besideGauges(dl, { impulse: { v: impulse }, peak: { v: 7 }, action: { v: 1.3 } } as unknown as Parameters<typeof besideGauges>[1]); return rows[0].lastElementChild.textContent; };
+  assert.equal(say(17087.6), 'gauge 17,088'); assert.equal(say(0.372), 'gauge 0.37'); assert.equal(say(88.31), 'gauge 88.3'); assert.equal(rows[1].lastElementChild.textContent, 'gauge 7.0'); besideGauges(dl, null); assert.equal(rows[0].lastElementChild.textContent, '');
 });

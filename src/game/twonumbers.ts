@@ -5,6 +5,7 @@
 import { degrees } from '../lib/game/contract.ts';
 import type { Report } from '../lib/game/record.ts';
 import type { Bond } from '../lib/game/heat.ts';
+import { amount } from '../lib/game/span.ts';
 
 /** A temperature beside its limit, with one more digit where rounding would hide on which side it lies: 180.3 °C against 180 °C, as in the line of the check. */
 const beside = (v: number, limit: number) => { let n = 0; while (n < 3 && +v.toFixed(n) > limit !== v > limit) n++; return v.toFixed(n); };
@@ -18,7 +19,7 @@ export const lowerSay = (design: number, gauge: number): string => (design.toFix
 
 /** In the summary over the range, before a firing: beside each number of the design what the gauges should read. At the bench the changes come back. */
 export function besideGauges(dl: Element, q: Report | null) {
-  const said: Record<string, string> = q ? { 'Impulse': q.impulse.v.toFixed(1), 'Peak pressure': q.peak.v.toFixed(1), 'Action time': q.action.v.toFixed(1) } : {};
+  const said: Record<string, string> = q ? { 'Impulse': amount(q.impulse.v), 'Peak pressure': q.peak.v.toFixed(1), 'Action time': q.action.v.toFixed(1) } : {};
   for (const row of dl.children) { const ch = row.lastElementChild as HTMLElement, name = (row.querySelector('.t') ?? row.firstElementChild!).textContent!; if (q) { ch.dataset.was ??= ch.textContent!; ch.textContent = said[name] ? `gauge ${said[name]}` : ''; } else if (ch.dataset.was !== undefined) { ch.textContent = ch.dataset.was; delete ch.dataset.was; } }
 }
 
