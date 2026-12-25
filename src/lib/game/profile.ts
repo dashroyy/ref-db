@@ -43,3 +43,18 @@ export function wallOf(p: Pick<Profile, 'out' | 'pts' | 'curve'>, rt: number, re
 export function wayIn(p: Pick<Profile, 'deg' | 'in'>, rt: number) {
   const a = p.deg * RAD, R = p.in * rt, x = -R * Math.sin(a), r = rt + R * (1 - Math.cos(a)), tan = Math.tan(a); return { end: x, wall: (q: number) => (q >= x ? rt + R - Math.sqrt(Math.max(0, R * R - q * q)) : r + (x - q) * tan), at: (radius: number) => x - (radius - r) / tan };
 }
+
+// ---- what a drawn wall may be ----
+/** The points between the throat and the lip: at least and at most. With the lip they are three to six. NEAR: the least step between two along the wall, as a share of its length. */
+export const POINTS_LEAST = 2, POINTS_MOST = 5, NEAR = 0.03;
+/** The ranges of its sizes. Game values, and as far as the flow solver has been checked. */
+export const SPAN = { deg: [15, 60], in: [0.5, 3], out: [0.3, 1.5], len: [0.5, 1.6] } as const;
+/** How steep the wall may stand anywhere, degrees, and how far it has to open right behind the throat: there the calculation starts. */
+export const STEEP = 45, OPENS = 8.5;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)), r4 = (v: number) => +v.toFixed(4), num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** A drawn wall from anywhere, with every number in its range, the points in their order, and none of them nearer to the axis than the one before. Null if there are too few. The same object again where nothing has to change. */
+export function soundProfile(v: unknown): Profile | null {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; if (!Array.isArray(o.pts)) return null; const P = (o.pts as unknown[]).filter((q): q is [number, number] => Array.isArray(q) && num(q[0]) && num(q[1])).slice(0, POINTS_MOST).map(([u, w]): [number, number] => [u, w]).sort((a, b) => a[0] - b[0]), n = P.length; if (n < POINTS_LEAST) return null;
+  const pts: [number, number][] = []; P.forEach(([u, w], i) => { const [a, b] = i ? pts[i - 1] : [0, 0]; pts.push([r4(clamp(u, a + NEAR, 1 - (n - i) * NEAR)), r4(clamp(w, b, 1))]); }); const of = (key: keyof typeof SPAN, was: number) => { const [lo, hi] = SPAN[key]; return r4(clamp(num(o[key]) ? (o[key] as number) : was, lo, hi)); };
+  const p: Profile = { deg: of('deg', 42), in: of('in', 2), out: of('out', 0.382), len: of('len', 1), pts, ...(o.curve === true ? { curve: true } : {}) }; return JSON.stringify(p) === JSON.stringify(v) ? (v as Profile) : p;
+}
