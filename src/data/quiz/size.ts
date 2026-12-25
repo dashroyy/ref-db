@@ -97,7 +97,7 @@ export const QUIZ: Quiz = {
     {
       kind: 'guess', id: 'size-end-load', page: 'loadpath', at: 'follow-the-pressure', level: 1,
       ask: 'A motor has a case bore of 300 mm, a throat of 50 mm and a thrust coefficient of 1.5. How many times the thrust is the force of the pressure on its front dome?',
-      from: 1, to: 1000, log: true, unit: 'times', answer: 24, by: 1.6,
+      from: 1, to: 1000, log: true, unit: '×', answer: 24, by: 1.6,
       why: 'The bore has 36 times the area of the throat, and the thrust coefficient of 1.5 takes that down to 24. The two ends pull against each other through the case wall, so the vehicle never feels it. The closure joint does.',
     },
     {

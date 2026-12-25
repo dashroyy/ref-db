@@ -9,7 +9,7 @@ export const QUIZ: Quiz = {
       kind: 'guess', id: 'join-torque-share', page: 'bolts', at: 'worked-example-the-aft-closure', level: 1,
       ask: 'You tighten an M10 bolt with a little oil on it. Which share of your torque stretches the bolt?',
       from: 0, to: 100, unit: '%', answer: 15, within: 7,
-      why: 'About 15%. The rest goes into the friction of the thread and of the head. So a little more or less friction moves the preload a lot. The drawing needs both, the torque and the lubricant.',
+      why: 'The rest goes into the friction of the thread and of the head. So a little more or less friction moves the preload a lot. The drawing needs both, the torque and the lubricant.',
     },
     {
       kind: 'spot', id: 'join-where-it-opens', page: 'bolts', at: 'prying-the-flange-opens-and-levers', level: 2,
@@ -176,7 +176,7 @@ export const QUIZ: Quiz = {
     {
       kind: 'guess', id: 'join-swap-the-areas', page: 'galvanic', at: 'worked-example-the-closure-bolts-and-the-composite-skirt', level: 2,
       ask: 'A steel bolt head of 1 cm² sits in 100 cm² of wet aluminium. Now swap the metals: an aluminium rivet head of 1 cm² in 100 cm² of steel. How many times faster is the aluminium eaten away?',
-      from: 1, to: 1000000, log: true, unit: 'times', answer: 10000, by: 5,
+      from: 1, to: 1000000, log: true, unit: '×', answer: 10000, by: 5,
       why: 'About ten thousand times. The large cathode collects a hundred times the current, and the small anode takes it on a hundredth of the area. So a small part should never be the less noble one.',
     },
     {

@@ -76,7 +76,7 @@ export const QUIZ: Quiz = {
         ['Wagon wheel with deep slots', 'Starts very high and falls'],
         ['No bore, burns on its end face', 'Level, low and very long'],
       ],
-      why: 'A round bore only gets larger. In a star, the points shrink while the round part grows, and a sliver stays behind. Slots start with a large area that goes as they open. An end face keeps its area.',
+      why: 'A round bore only gets larger. In a star, the points shrink while the round part grows, and a sliver stays behind. Slots start with a large area that goes as they open, and an end face keeps its area.',
     },
     {
       kind: 'many', id: 'motor-loose-charge', page: 'primer-charge', at: 'three-ways-to-build-it', level: 2,
