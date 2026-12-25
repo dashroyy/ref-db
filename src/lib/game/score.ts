@@ -18,6 +18,7 @@ import { billOf, type Masses } from './cost.ts';
 import { bondOf } from './heat.ts';
 import { isWound, routesFor, setMake, wallHeat, type Basis } from './make.ts';
 import { oneIn } from './making.ts';
+import { adds } from './borescope.ts';
 import { massOf } from './mass.ts';
 import { P_AMB, T_REF, burnedShare, exitLoss, fire, insulationZones, metalOf, nozzleLoss, propOf, type MotorDesign } from './motor.ts';
 import { MOUNTS, scaledMount } from './mount.ts';
@@ -120,7 +121,7 @@ function lossHint({ plan, basis, d, o }: Known): string {
   switch (worstOf(plan.risk)) {
     case null: return `On paper this plan loses ${oneIn(0, plan.risk.n)}, so what was lost was bad luck.`;
     case 'flaw': { const kic = TOUGH[d.caseMat ?? 'd6ac']?.kic; return `Here most losses start at ${wound ? 'damage' : 'flaws'} in the case. ${usually} ${either(m.look === 'none' ? 'an inspection of the case' : m.look !== 'both' && 'a better inspection', !m.proof && 'a proof test', !wound && Object.values(TOUGH).some((q) => q.kic > kic) && 'a tougher metal', thicker)}.`; }
-    case 'charge': { const burns = !basis || Math.max(...basis.bare) > basis.limit; return `Here most losses start in the charge${burns && d.hotInsulation ? ', where a crack or a bad bond lays the thin insulation bare' : ''}. ${usually} ${either(m.charge === 'xray' ? 'a borescope besides the X-ray' : m.charge !== 'both' && 'an X-ray of the charge', !burns ? thicker : d.hotInsulation ? 'thick insulation everywhere' : !basis || shields(d, o, basis) ? 'insulation that holds even behind a crack' : metalOf(d).maxT < 400 && 'a case that stands more heat') || 'more insulation and a thicker wall'}.`; }
+    case 'charge': { const burns = !basis || Math.max(...basis.bare) > basis.limit; return `Here most losses start in the charge${burns && d.hotInsulation ? ', where a crack or a bad bond lays the thin insulation bare' : ''}. ${usually} ${either(m.charge === 'xray' ? (!basis || adds(d, basis)) && 'a borescope besides the X-ray' : m.charge !== 'both' && 'an X-ray of the charge', !burns ? thicker : d.hotInsulation ? 'thick insulation everywhere' : !basis || shields(d, o, basis) ? 'insulation that holds even behind a crack' : metalOf(d).maxT < 400 && 'a case that stands more heat') || 'more insulation and a thicker wall'}.`; }
     case 'heat': { const last = basis?.walls[basis.walls.length - 1].sound, ends = last?.hot === 'ends', wound = isWound(d), limit = basis?.limit ?? Infinity;
       if (last && last.when > last.burnEnd) return `Here sound motors are lost after the burn: heat soaks through the insulation${ends ? ' at the ends' : ' behind the charge'}, and the case passes its limit of ${limit} °C. ${usually} ${either(`thicker insulation there, to stay ${Math.round(100 * (1 - CALM))}% under it on hot days`, metalOf(d).maxT <= limit && metalOf(d).maxT < (o?.tCase ?? 200) && 'a case that stands more heat')}. No check of the case finds this.`; return `Here sound motors burn through on hot days: the heat comes through the insulation${basis ? (ends ? ' at the ends' : ' behind the charge') : ''} while the pressure is on${wound ? `, and the resin of a wound case stands only ${metalOf(d).maxT} °C` : ''}. ${usually} ${either('thicker insulation there', metalOf(d).maxT < 200 && 'a case that stands more heat')}. No check of the case finds this.`; }
     case 'design': return `Here sound motors fail too. ${usually} more margin in the wall and in the closure.`;
@@ -128,12 +129,12 @@ function lossHint({ plan, basis, d, o }: Known): string {
     case 'undelivered': return `Here most losses are motors that the shop cannot deliver, because no case passes its tests. ${usually} ${either(thicker, m.proof > 1.1 ? 'a milder proof test' : m.proof > 0 && 'no proof test')}.`;
   }
 }
-const without = (d: MotorDesign, key: 'nozzles' | 'hotInsulation' | 'grooves' | 'contour'): MotorDesign => { const e = { ...d }; delete e[key]; return e; };
+const without = (d: MotorDesign, key: 'nozzles' | 'hotInsulation' | 'grooves' | 'contour' | 'profile'): MotorDesign => { const e = { ...d }; delete e[key]; return e; };
 /** The step that holds up the date most: for every part that could be got or made sooner, the days that the whole batch gains by it. Only what the order allows counts. */
 function slowest(d: MotorDesign, plan: Plan, o?: Order, floor?: Floor) {
   const days = (e: MotorDesign) => schedule(stepsOf(e, plan.qty, undefined, floor)).days, now = days(d), wear = limitOf(o, 'wear'), worn = () => { const f = fire(d, { tempC: T_REF, holds: true }, burnBackOf(d)); return (100 * ((f.frames[f.frames.length - 1].throat / d.throatD) ** 2 - 1)) / INSERTS[d.insert ?? 'graphite'].wear; }, soft = wear === undefined ? 0 : worn(), round = roundOf(d, o);
   const ways: [string[], MotorDesign[]][] = [[['stock', 'tool', 'case'], Object.keys(CASE_METALS).flatMap((mat) => routesFor(mat).map((route) => setMake(setMetal(d, mat), { route })))], [['look'], [setMake(d, { look: 'none' })]], [['proof'], [setMake(d, { proof: 0 })]], [['chargeLook'], [setMake(d, { charge: 'none' })]], [['core'], round ? [round] : []],
-    [['nozzle'], [without(d, 'nozzles')]], [['line'], [without(d, 'hotInsulation')]], [['cast'], [without(d, 'grooves')]], [['throat'], Object.keys(INSERTS).filter((k) => wear === undefined || soft * INSERTS[k].wear <= wear).map((insert) => ({ ...d, insert }))], [['cone'], Object.keys(CONES).flatMap((coneMat) => [{ ...d, coneMat }, { ...without(d, 'contour'), coneMat }])], [['blank'], Object.keys(CLOSURES).map((closureMat) => ({ ...d, closureMat }))]];
+    [['nozzle'], [without(d, 'nozzles')]], [['line'], [without(d, 'hotInsulation')]], [['cast'], [without(d, 'grooves')]], [['throat'], Object.keys(INSERTS).filter((k) => wear === undefined || soft * INSERTS[k].wear <= wear).map((insert) => ({ ...d, insert }))], [['cone'], Object.keys(CONES).flatMap((coneMat) => [{ ...d, coneMat }, { ...without(without(d, 'contour'), 'profile'), coneMat }])], [['blank'], Object.keys(CLOSURES).map((closureMat) => ({ ...d, closureMat }))]];
   return ways.map(([keys, to]) => ({ step: plan.slots.filter((s) => s.critical && keys.includes(s.key)).sort((a, b) => b.days - a.days)[0], gain: now - Math.min(now, ...to.map(days)) })).filter((w) => w.step && w.gain >= 1).sort((a, b) => b.gain - a.gain)[0]?.step;
 }
 const NOTHING = { case: 0, insulation: 0, throat: 0, cone: 0, closure: 0, plug: 0 } satisfies Masses;
@@ -153,10 +154,17 @@ function hint(key: LineKey, k: Known): string {
   const s = d && plan && slowest(d, plan, o, basis?.floor), aside = d && plan && !d.mount && !d.hotInsulation && !isFree(d.port) ? schedule(stepsOf(d, plan.qty, undefined, basis?.floor)).days - Math.min(...Object.values(MOUNTS).map((m) => schedule(stepsOf({ ...d, mount: scaledMount(m, d.caseOd / 200) }, plan.qty, undefined, basis?.floor)).days)) : 0, beside = aside >= 3 ? ` A charge that is made beside the case, loose or potted, would save up to ${Math.floor(aside)} days, and take some room from the propellant.` : '';
   return s ? `What usually moves it: the step that the date waits for, here the ${s.name[0].toLowerCase()}${s.name.slice(1)} (${Math.round(s.days)} days).${beside}` : `What usually moves it: all the steps that set the date together, because no single one does. The Make tab shows them.${beside}`;
 }
+/** The points of the total that a line still leaves open, and the line that leaves most. The check and the report after the batch both ask here, so they name the same one. */
+export const leftIn = (q: Pick<ScoreLine, 'weight' | 'points'>) => ((1 - CALL_SHARE) * q.weight * (100 - q.points)) / 100;
+export const mostIn = (lines: ScoreLine[]) => [...lines].sort((a, b) => leftIn(b) - leftIn(a))[0];
+/** The name of a line in the middle of a sentence, with the two values. */
+export const sayIn = (l: ScoreLine) => `${l.key === 'days' ? 'time' : l.key}${l.key === 'reliability' ? '' : l.said.yours === l.said.rivals ? ` (${l.said.yours}, as the rival)` : ` (${l.said.yours}, the rival ${l.said.rivals})`}`;
+/** What usually moves a line of this design, in the words of the advice. most.ts takes only the places out of it. */
+export const movesIt = (key: LineKey, k: Known) => hint(key, k);
 /** Where the most was left to win for this customer, and what usually moves it. The call is locked after the first firing, so the best of the four lines always comes with it. */
 export function adviceOf(lines: ScoreLine[], call: number, k: Known = {}): string {
-  const left = (q: ScoreLine) => ((1 - CALL_SHARE) * q.weight * (100 - q.points)) / 100, l = [...lines].sort((a, b) => left(b) - left(a))[0], more = left(l), calls = CALL_SHARE * (100 - call); if (Math.max(more, calls) < 0.5) return 'There is nothing left to win on this order.';
-  const rest = more < 0.5 ? '' : `most to win is in the ${l.key === 'days' ? 'time' : l.key}${l.key === 'reliability' ? '' : l.said.yours === l.said.rivals ? ` (${l.said.yours}, as the rival)` : ` (${l.said.yours}, the rival ${l.said.rivals})`}. ${hint(l.key, k)}`;
+  const l = mostIn(lines), more = leftIn(l), calls = CALL_SHARE * (100 - call); if (Math.max(more, calls) < 0.5) return 'There is nothing left to win on this order.';
+  const rest = more < 0.5 ? '' : `most to win is in the ${sayIn(l)}. ${hint(l.key, k)}`;
   return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the peak and to the action time.${rest && ` After that, the ${rest}`}`;
 }
 /** Review, plan, make and fire a design for an order. The first motor that left the shop is the acceptance firing that `call` was made for. About 3 ms for each motor, and 50 ms besides. */

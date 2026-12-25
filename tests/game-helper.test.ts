@@ -3,7 +3,8 @@ import { usualCheck } from '../src/lib/game/usual.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FIELDS, LATER, SANDBOX, bidOf, burnBackOf, getField, rangeOf, review } from '../src/lib/game/contract.ts';
-import { answersOf, askOf, askOfOrder, askWords, readAsk, besideOf, draftOf, FAMILY, headOf, LIMITS, nameOfDraft, obstacle, orderOf, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Want } from '../src/lib/game/helper.ts';
+import { answersOf, askOf, askOfOrder, askWords, readAsk, besideOf, draftOf, FAMILY, headOf, LIMITS, nameOfDraft, obstacle, orderOf, search, sizesFor, termsFor, WANTS, whyOf, wrong, type Answer, type Ask, type Draft, type Want } from '../src/lib/game/helper.ts';
+import { planOf, shareLost, termsOf } from '../src/lib/game/making.ts';
 import { PROPELLANTS } from '../src/lib/game/stock.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
 import { factsOf } from '../src/lib/game/swap.ts';
@@ -70,3 +71,13 @@ test('a question asks for as many motors as the contract, and is read back from 
   for (const bad of [null, 3, {}, { ...q, od: 'x' }, { ...q, qty: 0 }, { ...q, qty: 9e9 }, { ...q, want: 'toString' }, { ...q, rest: {} }, { ...q, rest: { ...q.rest, extra: [{ key: 'none', limit: 1 }] } }]) assert.equal(readAsk(bad), null, JSON.stringify(bad)); assert.equal(wrong({ ...base, qty: 201 })?.key, 'qty'); assert.equal(wrong({ ...base, qty: undefined }), null);
 });
 test('a rank says what it is the best of', () => { const all = run({ ...base, od: 160, impulse: 40, time: 4 }, 2); for (const a of all) if (a.best.length) assert.match(headOf(a), /^The .* of those tried$/); });
+test('a draft for a contract loses as many motors as the contract counts, with its own limit for the case', () => {
+  let own = 0, short = 0; for (const [level, seed] of [[2, 2], [2, 77]]) { const o = drawOrder(level, seed).o, q = askOfOrder(o, startFor(o)), all = run(q, 3); assert.ok(all.length > 1);
+    for (const { draft: x } of all) { const bb = burnBackOf(x.d), p = planOf(x.d, bb, termsOf(null, o)); assert.equal(x.lost, shareLost(p)); assert.equal(x.cost, p.cost); assert.equal(x.days, p.days); assert.deepEqual(planOf(x.d, bb, termsFor(q, o.qty)).risk, p.risk, 'and so does Make, before it is sent to the contract'); if (planOf(x.d, bb, { ...termsOf(o.qty), factor: o.burstFactor, cold: o.tCold, hot: o.tHot }).risk.lost !== p.risk.lost) own++; if (p.risk.short) short++; } }
+  assert.ok(own && short, `the limit for the case counts in ${own}, the impulse in ${short}`);
+});
+test('what would make it easier goes the way of what is missed: a shorter burn for one that is too long, a longer one for one that is too short', () => {
+  const miss = (key: string, label: string) => ({ misses: [{ key, label, is: '1 s', limit: '2 s', by: 0.5 }] }) as unknown as Draft, says = (q: Partial<Ask>, m?: Draft) => obstacle({ ...base, ...q }, m).text;
+  assert.match(says({ time: 40 }, miss('burnMin', 'Action time, at least')), /burn time .*\. A shorter burn or a wider case/); assert.match(says({ time: 0.6 }, miss('burnMax', 'Action time, at most')), /\. A longer burn would/); assert.match(says({ time: 60 }, miss('heat', 'Case temperature')), /A shorter burn/);
+  assert.match(says({}, miss('burst', 'Burst')), /More time, more length/); assert.match(says({ time: 60 }), /Ask for a shorter one/); assert.match(says({}), /a little more time/); assert.match(says({ od: 100, impulse: 16, time: 0.7 }), /a little more time/); assert.ok(![40, 60, 0.6].some((time) => /\.\./.test(says({ time }, miss('burnMin', 'Action time')))));
+});

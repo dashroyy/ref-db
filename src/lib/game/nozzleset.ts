@@ -5,7 +5,7 @@ import { closurePlate } from '../closures.ts';
 import type { Station } from './heat.ts';
 import { closureOf, coneOf, insertOf, pinsOf, ringOf, strengths, type MotorDesign } from './motor.ts';
 import { at200, caseRi, liningOd, sizeOf } from './size.ts';
-import { bellOnly, oneOf, special, volumeOf, wallAt, wideOf, type One, type Pt } from './nozzlepath.ts';
+import { bellOnly, oneOf, shaped, special, volumeOf, wallAt, wideOf, type One, type Pt } from './nozzlepath.ts';
 import type { Piece } from './outline.ts';
 import { EDGE } from './pins.ts';
 import { INSERTS, metalWord } from './stock.ts';
@@ -75,7 +75,7 @@ function liningOf(d: MotorDesign, o: One) {
 /** The parts of one nozzle that wear, of a 200 mm motor. `worn`: how much the wall has gone back at a place along the axis, mm. `backing` is there for a lined insert only. */
 export function wearing(real: MotorDesign, worn: (x: number) => number): { insert: Pt[]; backing: Pt[] | null; cone: Pt[] } {
   const d = at200(real), o = oneOf(real), { path, throatX: T, exitX: X, lip, after, q: k, ins, out } = o, A = T + 24 * k, share = liningOf(d, o), q = path.map(([x, r]): Pt => [x, Math.min(r + worn(x), (x > A + 0.1 * k ? out(x) : ins(x)) - 0.8 * k)]), line = path.slice(lip, after + 1).reverse().map(([x, r]): Pt => [x, r + share * (ins(x) - r)]), rim: Pt[] = [[A, ins(A)], [T - 36 * k, ins(T - 36 * k)]];
-  const back: Pt[] = d.contour ? path.slice(after + 1).filter(([x]) => x > A + 0.5 * k).reverse().map(([x]): Pt => [x, out(x)]) : [[X, out(X)]]; return { insert: [...q.slice(lip, after + 1), ...(share < 1 ? line : rim)], backing: share < 1 ? [...line.slice().reverse(), ...rim] : null, cone: [...q.slice(after), ...back, [A + 0.2 * k, out(A)]] };
+  const back: Pt[] = shaped(d) ? path.slice(after + 1).filter(([x]) => x > A + 0.5 * k).reverse().map(([x]): Pt => [x, out(x)]) : [[X, out(X)]]; return { insert: [...q.slice(lip, after + 1), ...(share < 1 ? line : rim)], backing: share < 1 ? [...line.slice().reverse(), ...rim] : null, cone: [...q.slice(after), ...back, [A + 0.2 * k, out(A)]] };
 }
 
 /** The solid parts behind the case: the closure, the phenolic, the insert and the cone. */

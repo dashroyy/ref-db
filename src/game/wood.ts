@@ -34,9 +34,25 @@ function sprays() {
   const t = new THREE.DataTexture(d, W, H); t.mipmaps = maps as unknown as ImageData[]; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 2; t.needsUpdate = true; return t;
 }
 
-const LIGHT = /* glsl */ `uniform vec3 uSun, uSunC, uSkyC, uFog; uniform vec4 uFire; uniform float uView, uDens;
+/** The front row of the wood as it stands before a light at (CX, CY, 0): for each direction, the share of light that its crowns and trunks let through. 2,048 directions round, and up to a slope of UP. */
+/** How much stronger a flame shines on the wood than it does on the concrete beside it. Matched by eye: near the flame its light is held back, or the concrete would be white, and to an eye that has closed for the flame the wood is as bright as this. */
+export const FAR_LIGHT = 66;
+/** GLSL: the light of a flame of w cd at the distance √d2, m, on what stands far from it. It does not grow without end: a large fire closes the eye, too. */
+export const FAR_GLSL = `float farLight(float w, float d2){ float e = w * mix(1.6, ${FAR_LIGHT.toFixed(1)}, smoothstep(14.0, 48.0, sqrt(d2))) / (9.0 + d2); return e / (1.0 + 0.32 * e); }`;
+const CX = 4, CY = 1.5, UP = 0.36, AROUND = 2048, HIGH = 64;
+export function crownStrip(blobs: readonly (readonly number[])[], trunks: readonly (readonly number[])[], along = AROUND, high = HIGH) {
+  const deep = new Float32Array(along * high), out = new Uint8Array(along * high), step = (2 * Math.PI) / along, row = UP / high;
+  const lay = (x: number, y: number, z: number, wide: number, tall: number, thick: (i: number, j: number) => number) => { const X = x - CX, R = Math.hypot(X, z), a = Math.atan2(z, X) / step - 0.5, v = (y - CY) / R / row - 0.5, w = wide / R / step, h = tall / R / row; for (let j = Math.max(0, Math.ceil(v - h)); j <= Math.min(high - 1, Math.floor(v + h)); j++) for (let i = Math.ceil(a - w); i <= Math.floor(a + w); i++) deep[j * along + (((i % along) + along) % along)] += thick((i - a) / w, (j - v) / h); };
+  for (const [x, y, z, r] of blobs) lay(x, y, z, r, 0.78 * r, (i, j) => 0.8 * r * Math.sqrt(Math.max(0, 1 - i * i - j * j))); // half of a clump is air, seen edge-on more
+  for (const [x, z, h, r] of trunks) lay(x, 0.35 * h, z, Math.max(r, 0.09), 0.35 * h, () => 2.5);
+  for (let i = 0; i < out.length; i++) out[i] = 255 * Math.exp(-deep[i]); return out;
+}
+
+const LIGHT = /* glsl */ `uniform vec3 uSun, uSunC, uSkyC, uFog, uFireC; uniform vec4 uFire; uniform float uView, uDens, uHard; uniform sampler2D uCrowns; ${EDGE_GLSL} ${FAR_GLSL}
   vec3 airy(vec3 c, float d){ float f = d * uDens; return mix(uFog, c, exp(-f * f)); }
-  vec3 fire(vec3 p, vec3 N){ vec3 l = uFire.xyz - p; float d2 = dot(l, l); return vec3(1.0, 0.46, 0.17) * uFire.w * (0.3 + 0.7 * max(dot(N, l) / sqrt(d2), 0.0)) / (30.0 + d2); }
+  float crowns(vec3 p, float back){ vec3 q = uFire.xyz + (p - uFire.xyz) * back - vec3(${CX}.0, ${CY}, 0.0); vec4 t = textureLod(uCrowns, vec2(atan(q.z, q.x) / 6.28319, q.y / (length(q.xz) * ${UP})), 0.0); return back > 0.0 ? t.r : 1.0; } // what the front row lets through at the place where the light crosses it: when the flame moves, the shadows of the crowns and trunks move in the wood behind
+  float passed(vec3 p){ vec2 c = p.xz - vec2(${CX}.0, 0.0); float R = length(c), in_ = R > 25.0 ? R - edgeAt(atan(c.y, c.x)) : 0.0; return mix(1.0, crowns(p, 1.0 - (in_ - 1.5) / R), smoothstep(2.5, 5.0, in_)) * mix(1.0, 0.22, smoothstep(9.0, 20.0, in_)); }
+  vec3 fire(vec3 p, vec3 N){ vec3 l = uFire.xyz - p; float d2 = dot(l, l), c = dot(N, l) / sqrt(d2); return uFireC * farLight(uFire.w, d2) * (uHard > 0.5 ? 0.8 : passed(p)) * mix(mix(0.38, 0.07, smoothstep(14.0, 48.0, sqrt(d2))), 1.0, smoothstep(-0.35, 1.0, c)); } // the side of a crown that is turned away is dark: only a little comes through the leaves. A bush close to the flame is thin, and glows through
   bool sensed(float T){ if (uView > 1.5) gl_FragColor = vec4(0.003, 0.002, 0.007, 1.0); else if (uView > 0.5) gl_FragColor = vec4(T, 0.0, 0.0, 1.0); return uView > 0.5; }`;
 
 const NONE = new Float64Array(0);
@@ -45,7 +61,7 @@ interface Card { x: number; y: number; z: number; s: number; n: [number, number,
 
 /** Builds the wood in steps (steps.ts). */
 export function* woodSteps(tile: THREE.IUniform) {
-  const r = rng(2024), g = () => r() + r() + r() - 1.5, U = { uLeaf: { value: sprays() }, uTile: tile, uT: { value: 0 }, uSway: { value: 1 }, uGrow: { value: 1 }, uLamp: { value: 0 }, uHard: { value: 0 }, uView: { value: 0 }, uSun: { value: new THREE.Vector3(0.45, 0.7, 0.55) }, uSunC: { value: new THREE.Vector3(1, 1, 1) }, uSkyC: { value: new THREE.Vector3(0.2, 0.25, 0.3) }, uFog: { value: new THREE.Color(0) }, uDens: { value: 0 }, uFire: { value: new THREE.Vector4() }, uBlow: { value: 0 } };
+  const r = rng(2024), g = () => r() + r() + r() - 1.5, U = { uLeaf: { value: sprays() }, uTile: tile, uT: { value: 0 }, uSway: { value: 1 }, uGrow: { value: 1 }, uLamp: { value: 0 }, uHard: { value: 0 }, uView: { value: 0 }, uSun: { value: new THREE.Vector3(0.45, 0.7, 0.55) }, uSunC: { value: new THREE.Vector3(1, 1, 1) }, uSkyC: { value: new THREE.Vector3(0.2, 0.25, 0.3) }, uFog: { value: new THREE.Color(0) }, uDens: { value: 0 }, uFire: { value: new THREE.Vector4() }, uFireC: { value: new THREE.Vector3(1, 0.44, 0.125) }, uCrowns: { value: null as THREE.Texture | null }, uBlow: { value: 0 } };
   const cards: Card[][] = Array.from({ length: 10 }, () => []), near: Card[] = [], group = new THREE.Group();
 
   yield;
@@ -63,6 +79,7 @@ export function* woodSteps(tile: THREE.IUniform) {
     t.crown = [t.x, t.y + (0.52 + 0.4 * foot) * t.h, t.z, 0.5 * w + 0.27 * t.h];
     for (let i = 0; i < n; i++) { const f = ((i * 0.618) % 1) * 0.94 + 0.06 * r(), up = foot + (0.93 - foot) * f, round = Math.sin(Math.PI * Math.min(1, 0.20 + 0.70 * f)) ** 0.75, a = i * 2.4 + r() * 0.9, off = w * round * (0.50 + 0.55 * Math.sqrt(r())) * (1 + 0.22 * Math.cos(a - lop)); t.blobs.push([t.x + off * Math.cos(a) + lean[0] * f, t.y + up * t.h, t.z + off * Math.sin(a) + lean[1] * f, (0.17 * w + 0.52) * (0.62 + 0.76 * r())]); }
   }
+  { const front = trees.filter((t) => !t.row), t = new THREE.DataTexture(crownStrip(front.flatMap((q) => q.blobs), front.map((q) => [q.x, q.z, q.h, q.h * 0.02])), AROUND, HIGH, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; U.uCrowns.value = t; }
   const grid = new Map<string, typeof trees>(), cellOf = (x: number, z: number) => `${Math.floor(x / 9)} ${Math.floor(z / 9)}`; for (const t of trees) { const k = cellOf(t.x, t.z); if (!grid.has(k)) grid.set(k, []); grid.get(k)!.push(t); }
   const about = (x: number, z: number): Blob[] => { const o: Blob[] = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of grid.get(cellOf(x + 9 * i, z + 9 * j)) ?? []) if (Math.hypot(t.x - x, t.z - z) < 8.5) o.push(...t.blobs); return o; };
   const sector = (a: number) => cards[Math.floor((((a / (2 * Math.PI)) % 1) + 1) % 1 * cards.length)];
@@ -97,11 +114,11 @@ export function* woodSteps(tile: THREE.IUniform) {
         float back = max(-dot(normalize(cameraPosition - p), uSun), 0.0); // 1 where the sun stands behind the leaf: a leaf lets about as much light through as it throws back, most of it straight on
         vS = vec4(dot(A, uSun), dot(B, uSun), 0.55 * dot(F, uSun), up); vG = vec3(aL.x * mix(0.30 + 0.70 * smoothstep(-0.75, 0.60, dot(aN.xyz, uSun)), 1.0, up), 0.10 + 0.90 * aL.y, aL.x * (0.34 * back + 1.15 * back * back * back * back * back * back)); vY = vec3(A.y, B.y, mix(aN.y, 1.0, 0.75 * up)); // the sun as a spray sees it; what reaches the spray of sun, sky and light from behind; and which way is up
         float f = m.z * uDens; vF = exp(-f * f); vFire = uFire.w > 0.0 ? fire(p, aN.xyz) : vec3(0.0); if (uLamp > 0.0 && up > 0.5) { vec2 l = p.xz - vec2(8.0, 4.0); vFire += uLamp * vec3(0.30, 0.34, 0.38) * exp(-dot(l, l) / 120.0); } }`.replace('varying float vF;', 'varying float vF; varying vec3 vFire;'),
-    fragmentShader: /* glsl */ `uniform sampler2D uLeaf; uniform float uHard; varying vec4 vUv, vS; varying vec3 vC, vG, vY, vFire; varying float vF; ${LIGHT}
+    fragmentShader: /* glsl */ `uniform sampler2D uLeaf; varying vec4 vUv, vS; varying vec3 vC, vG, vY, vFire; varying float vF; ${LIGHT}
       void main(){ vec4 t = texture2D(uLeaf, vUv.xy, uHard > 0.5 ? 0.0 : -0.6); float a = uHard > 0.5 ? step(0.5, t.a) : clamp((t.a - 0.5) / max(1.7 * fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); /* finer than the size on the screen asks for, with a soft edge: leaves and no flakes */ if (a < 0.04) discard; if (sensed(10.5 + 2.2 * vG.x + 0.8 * t.r)) return;
         vec3 own = vec3(vUv.zw + 0.9 * (vec2(t.g, fract(t.g * 7.3)) - 0.5), 0.55); float nl = (own.x * vS.x + own.y * vS.y + vS.z) * inversesqrt(dot(own, own)), ny = clamp(vY.z + 0.6 * (own.x * vY.x + own.y * vY.y), -1.0, 1.0); // the crown is round, and so is each spray in it: both have a light side and a dark one
         float lit = vG.x * mix(0.16 + 1.10 * smoothstep(-0.45, 0.85, nl), 1.0, vS.w) * (0.42 + 0.95 * t.r) * (0.45 + 0.75 * t.b); vec3 alb = vC * (0.80 + 0.40 * fract(t.g * 3.7)) * mix(vec3(1.0), vec3(1.25, 1.02, 0.7), 0.5 * step(0.86, t.g));
-        vec3 c = alb * (uSunC * (lit + vG.z * t.b * vec3(1.5, 1.7, 0.6)) + uSkyC * vG.y * (0.60 + 0.40 * ny) * (0.35 + 0.85 * t.b) + vFire * (0.3 + 0.7 * t.r)); gl_FragColor = vec4(mix(uFog, c, vF), a); }`,
+        vec3 c = alb * (uSunC * (lit + vG.z * t.b * vec3(1.5, 1.7, 0.6)) + uSkyC * vG.y * (0.60 + 0.40 * ny) * (0.35 + 0.85 * t.b) + vFire * (0.25 + 0.75 * t.r) * (0.4 + 0.8 * t.b)); gl_FragColor = vec4(mix(uFog, c, vF), a); }`,
   });
   const quad = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], meshes: { m: THREE.Mesh; list: Card[]; main: number; L: THREE.InstancedBufferAttribute }[] = [];
   const mesh = (list: Card[], from: [number, number]) => {
@@ -121,7 +138,7 @@ export function* woodSteps(tile: THREE.IUniform) {
   const LITTER = [0.052, 0.048, 0.018], BLACK = [0.034, 0.044, 0.016]; ring([[-7, -0.03, [0.060, 0.074, 0.016], 0.9], [-3, 0.0, [0.058, 0.066, 0.016], 0.8], [0, bank(0), LITTER, 0.4], [5, bank(5), BLACK, 0], [9, bank(9), BLACK, 0]]); ring([[8.5, 0, BLACK, 0], [9.5, 6.2, BLACK, 0]]); ring([[17, 2, BLACK, 0], [18, 9.2, BLACK, 0]]);
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); bg.setAttribute('aC', new THREE.Float32BufferAttribute(col, 4)); bg.setIndex(idx);
   const plain = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, vertexShader: 'attribute vec4 aC; varying vec4 vC; varying vec3 vN, vW; varying float vD; void main(){ vC = aC; vN = normal; vW = position; vec4 m = viewMatrix * vec4(position, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; }',
-    fragmentShader: `uniform sampler2D uTile; varying vec4 vC; varying vec3 vN, vW; varying float vD; ${LIGHT} void main(){ if (sensed(9.0 + 2.0 * vC.a)) return; vec3 N = normalize(vN); vec4 t = texture2D(uTile, vW.xz / 3.1 + vW.y * 0.21); float k = 0.45 + 1.1 * t.g; gl_FragColor = vec4(airy(vC.rgb * k * (uSunC * vC.a * smoothstep(-0.2, 1.0, dot(N, uSun)) + uSkyC * (0.30 + 0.5 * vC.a) + fire(vW, N)), vD), 1.0); }` });
+    fragmentShader: `uniform sampler2D uTile; varying vec4 vC; varying vec3 vN, vW; varying float vD; ${LIGHT} void main(){ if (sensed(9.0 + 2.0 * vC.a)) return; vec3 N = normalize(vN); vec4 t = texture2D(uTile, vW.xz / 3.1 + vW.y * 0.21); float k = 0.45 + 1.1 * t.g; gl_FragColor = vec4(airy(vC.rgb * k * (uSunC * vC.a * smoothstep(-0.2, 1.0, dot(N, uSun)) + uSkyC * (0.30 + 0.5 * vC.a) + fire(vW, N) * (0.25 + 0.75 * step(0.05, vC.a))), vD), 1.0); }` });
   const body = new THREE.Mesh(bg, plain); body.renderOrder = 0.6; body.matrixAutoUpdate = false; group.add(body);
 
   let tufts: THREE.Mesh | null = null; const known = new THREE.Vector3(); // the sun for which the shade in the crowns was worked out
@@ -138,7 +155,7 @@ export function* woodSteps(tile: THREE.IUniform) {
     },
     /** 0 low, 1 medium, 2 high, 3 ultra: how many of the cards are drawn, and whether they move. */
     quality(level: number) { for (const q of meshes) (q.m.geometry as THREE.InstancedBufferGeometry).instanceCount = level > 1 ? q.list.length : q.main; U.uGrow.value = level > 1 ? 1 : 1.22; U.uHard.value = level ? 0 : 1; mat.alphaToCoverage = level > 0; U.uSway.value = level > 0 ? 1 : 0; if (tufts) tufts.visible = level > 0; },
-    /** How strong the wind is that the trees show, 0–1, and the light of the jet, whose blow reaches the trees behind it some seconds later. */
-    step(dt: number, sway: number, x: number, y: number, power: number) { U.uT.value = (U.uT.value + dt) % 1000; if (U.uSway.value > 0) U.uSway.value = Math.max(0.02, sway); U.uFire.value.set(x, y, 0, power); U.uBlow.value += (Math.min(1, power / 260) - U.uBlow.value) * (1 - Math.exp(-dt / 1.6)); },
+    /** How strong the wind is that the trees show, 0–1, how hard the jet blows, 0–1 (its blow reaches the trees behind it some seconds later), and what burns: where it is now, its light, cd, and its colour. */
+    step(dt: number, sway: number, blow: number, at: THREE.Vector3, light: number, hue: THREE.Color) { U.uT.value = (U.uT.value + dt) % 1000; if (U.uSway.value > 0) U.uSway.value = Math.max(0.02, sway); U.uFire.value.set(at.x, at.y, at.z, light); U.uFireC.value.set(hue.r, hue.g, hue.b); U.uBlow.value += (blow - U.uBlow.value) * (1 - Math.exp(-dt / 1.6)); },
   };
 }

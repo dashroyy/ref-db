@@ -19,6 +19,7 @@ export function gripsOf(d: MotorDesign): Grip[] {
   if (d.rear) more.push({ key: 'rear.share', at: [L - 2 * L * d.rear.share, 0.36 * grainOd(d)], along: true, inner: true, value: (f, m) => (f.rear?.share ?? 0.25) - m / f.grainLength });
   if (d.grooves) { const g = chargeOf(d).pieces.flatMap((p) => p.lengths).filter((l) => l.groove).at(-1); if (g) more.push({ key: 'grooves.d', at: [(g.from + g.to) / 2 - L, d.grooves.d / 2], along: false, inner: true, value: (f, m) => (f.grooves?.d ?? 0) + 2 * m }); }
   if (d.contour) more.push({ key: 'contour', at: [exitX, off - re - 4 * k], along: true, value: (f, m) => { const v = (f.exitD - f.throatD) / 2 / Math.sqrt(nozzlesOf(f)); return (f.contour ?? 0.8) + m / Math.max(1, v / Math.tan((15 * Math.PI) / 180)); } });
+  if (d.profile) more.push({ key: 'profile.len', at: [exitX, off - re - 4 * k], along: true, value: (f, m) => { const v = (f.exitD - f.throatD) / 2 / Math.sqrt(nozzlesOf(f)); return (f.profile?.len ?? 0.8) + m / Math.max(1, v / Math.tan((15 * Math.PI) / 180)); } });
   if (d.tubeL && one.tube) more.push({ key: 'tubeL', at: [((one.tube[0] + one.tube[1]) / 2) * k, -(one.bore + one.liner + 5) * k], along: true, value: (f, m) => (f.tubeL ?? 1) + m / f.caseOd });
   const p = d.port; if (p.kind === 'rod') more.push({ key: 'boreD', at: [0.14 * L, p.boreD / 2], along: false, inner: true, value: (f, m) => getField(f, 'boreD') + 2 * m }, { key: 'rodD', at: [-0.14 * L, p.rodD / 2], along: false, inner: true, value: (f, m) => getField(f, 'rodD') + 2 * m });
   // on the uppermost stick. The ring of sticks moves inward when they grow, so its outer side moves less than its radius
@@ -36,7 +37,7 @@ export function gripsOf(d: MotorDesign): Grip[] {
 }
 /** The edge of the port above the axis, mm: there the pencil is. 0 for a charge without a port that a pencil could change. */
 export const penAt = (d: MotorDesign) => (d.port.kind === 'end' || isFree(d.port) ? 0 : frontRadii(d.port, 0, [0])[0]);
-const NAME: Record<string, string> = { caseOd: 'Case diameter', grainLength: 'Charge length', dome: 'Dome depth ÷ radius', throatD: 'Throat', exitD: 'Exit', coneDeg: 'Cone half-angle', 'rear.share': 'Share of the second port', 'grooves.d': 'Groove', contour: 'Length ÷ 15° cone', tubeL: 'Blast tube ÷ case',
+const NAME: Record<string, string> = { caseOd: 'Case diameter', grainLength: 'Charge length', dome: 'Dome depth ÷ radius', throatD: 'Throat', exitD: 'Exit', coneDeg: 'Cone half-angle', 'rear.share': 'Share of the second port', 'grooves.d': 'Groove', contour: 'Length ÷ 15° cone', 'profile.len': 'Length ÷ 15° cone', tubeL: 'Blast tube ÷ case',
   boreD: 'Bore around the rod', rodD: 'Rod', stickD: 'Stick', stickBore: 'Bore of a stick' };
 const fieldOf = (d: MotorDesign, key: string) => fieldsOf(d, true).find((q) => q.key === key);
 
@@ -44,12 +45,13 @@ export function makeShape(box: HTMLElement, on: {
   design(): MotorDesign; can(key: string): boolean; inside(): boolean; hold(v: boolean): void;
   move(key: string, value: (from: MotorDesign) => number, first: boolean): void; drop(): void;
   screen(x: number, r: number): [number, number]; // px in the box, from mm on the motor
-  draw(): void; canDraw(): boolean;
+  draw(): void; canDraw(): boolean; bend(): void; canBend(): boolean; // the two boards: of the port, and of the nozzle
   seen(x: number, along: boolean): boolean; // false when the eye looks almost along the way of a handle, so that a drag would mean nothing, or when the other end of the motor hides it
 }) {
   let busy: string | null = null; const els = new Map<string, HTMLButtonElement>();
   // this one moves nothing: it opens the board on which the port is drawn
   const pen = h('button', { type: 'button', className: 'grip pen', onclick: () => on.draw() }, h('i', {}, icon('draw')), h('span', {}, 'Draw the port')); pen.setAttribute('aria-label', 'Draw the port'); box.append(pen);
+  const nib = h('button', { type: 'button', className: 'grip pen', onclick: () => on.bend() }, h('i', {}, icon('draw')), h('span', {}, 'Draw the nozzle')); nib.setAttribute('aria-label', 'Draw the nozzle'); box.append(nib);
   const text = (key: string) => { const f = fieldOf(on.design(), key), v = getField(on.design(), key); return `${NAME[key]} ${+v.toFixed(2)}${f?.unit === '°' ? '°' : f?.unit ? ` ${f.unit}` : ''}`; };
   const stepAt = (d: MotorDesign, key: string) => { const f = fieldOf(d, key); return f ? stepOf(f, d) : 1; };
   const make = (key: string) => {
@@ -69,6 +71,7 @@ export function makeShape(box: HTMLElement, on: {
     /** Put the handles where the motor is now. One that is inside needs the motor to be open. A handle is made when a design first has its size. */
     place(W: number, H: number) {
       const e = on.design(), edge = penAt(e), show = edge > 0 && on.canDraw() && on.inside() && on.seen(0.1 * e.grainLength, false), [px, py] = on.screen(0.1 * e.grainLength, edge); pen.style.display = show && px > 0 && py > 0 && px < W && py < H ? '' : 'none'; pen.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`; pen.classList.toggle('left', px > W * 0.5);
+      { const { throatX, exitX } = nozzlePath(e), k = sizeOf(e), n = nozzlesOf(e), off = n > 1 ? oneOf(e).pitch * k : 0, x = (throatX + 2 * exitX) / 3, [nx, ny] = on.screen(x, off + ((e.throatD + 2 * e.exitD) / 6 / Math.sqrt(n)) * (on.inside() ? 0.75 : 1.1)); nib.style.display = on.canBend() && on.seen(x, false) && nx > 0 && ny > 0 && nx < W && ny < H ? '' : 'none'; nib.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)`; nib.classList.toggle('left', nx > W * 0.5); }
       const d = on.design(), all = gripsOf(d); for (const [k, b] of els) if (!all.some((g) => g.key === k)) b.style.display = 'none'; for (const g of all) {
         const b = els.get(g.key) ?? make(g.key), show = on.can(g.key) && (!g.inner || on.inside()) && on.seen(g.at[0], g.along), [x, y] = on.screen(...g.at); b.style.display = show && x > 0 && y > 0 && x < W && y < H ? '' : 'none'; b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.classList.toggle('left', x > W * 0.5);
         const t = text(g.key); if (b.lastChild!.textContent !== t) { b.lastChild!.textContent = t; b.setAttribute('aria-label', `${t}. Drag, or use the arrow keys.`); } const a = on.screen(g.at[0] + (g.along ? 40 : 0), g.at[1] + (g.along ? 0 : 40)), turn = `rotate(${Math.atan2(a[1] - y, a[0] - x).toFixed(3)}rad)`; (b.firstChild as HTMLElement).style.transform = turn;

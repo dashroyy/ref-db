@@ -11,7 +11,7 @@ import { basisOf, robustness, type ChargeLook } from '../src/lib/game/make.ts';
 import { caseRi, exitLoss, fire, grainOd, isPlain, metalOf, portToThroat, propOf, type Firing, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
 import { burnBackFor } from '../src/lib/game/motor.ts';
 import { exitMax } from '../src/lib/game/nozzlepath.ts';
-import { CHOICES, PART_NAMES, choiceOf, choicesOf, offered, optionOf, randomMotor, sizesOf, wordless, wordsOf, writeSize, type Part } from '../src/lib/game/options.ts';
+import { CHOICES, PART_NAMES, choiceOf, choicesOf, goodMotor, offered, optionOf, randomMotor, sizesOf, wordless, wordsOf, writeSize, type Part } from '../src/lib/game/options.ts';
 import { GENERATOR, makeOrder } from '../src/lib/game/orders.ts';
 import { mainWeb, onTheStand } from '../src/lib/game/record.ts';
 import { resultsOf, whatIf } from '../src/lib/game/results.ts';
@@ -166,4 +166,15 @@ test('the insulation page: one thickness or two, and the price', () => {
   const of = (d: MotorDesign) => { const bb = burnBackOf(d), hot = fire(d, { tempC: 50, holds: true }, bb), cold = fire(d, { tempC: 20, holds: true }, bb), b = bondOf(d, hot); return { gap: b.early?.peak ?? b.tube.peak, thin: b.tube.peak, kg: cold.propMass, I: cold.impulse / 1e3, t: hot.action }; }, a = of(one), b = of(two);
   has(`| 9.5 mm everywhere | ${a.gap.toFixed(0)} °C | cooler than at the gap | ${a.kg.toFixed(1)} kg | ${a.I.toFixed(1)} kN·s |`); has(`| 10.2 mm there, 1.6 mm elsewhere | ${b.gap.toFixed(0)} °C | ${b.thin.toFixed(0)} °C | ${b.kg.toFixed(1)} kg | ${b.I.toFixed(1)} kN·s |`); assert.equal((100 * (b.I / a.I - 1)).toFixed(0), '15'); assert.equal((100 * (b.kg / a.kg - 1)).toFixed(0), '15'); near(b.t - a.t, 1, 0.12);
   const lost = (d: MotorDesign, charge: ChargeLook) => { const e: MotorDesign = { ...d, make: { route: 'weld', look: 'rt', proof: 0, charge } }, q = basisOf(e, burnBackOf(e), -40, 50); assert.equal(q.limit, 400); return { bare: Math.max(...q.bare), share: robustness(e, q, { n: 2500 }).by.charge }; }, none = lost(two, 'none'); assert.ok(none.bare > 550 && lost(one, 'none').bare < 151); assert.equal(lost(one, 'none').share, 0); has(`${(100 * none.share).toFixed(1)}% of the motors without an X-ray inspection, and of ${(100 * lost(two, 'xray').share).toFixed(1)}% with it`);
+});
+
+test('the button Random gives a motor that can be fired', () => {
+  let s = 7; const r = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648); for (let i = 0; i < 40; i++) { const f = fire(goodMotor(r), { tempC: 20 }); assert.equal(f.burst, null); assert.ok(f.peak <= 15, String(f.peak)); }
+});
+
+test('"What if" has no line for a size that cannot take the step', () => {
+  // the core of these slots cannot grow: 38 of this draw, where the page said "32 mm to 33.6 mm" and nothing changed
+  let s = 5; const r = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648); let d = randomMotor(r); for (let i = 0; i < 37; i++) d = randomMotor(r); assert.equal(d.rear?.port.kind, 'slots');
+  const up = whatIf(d, true), down = whatIf(d, true, 20, -0.05); assert.ok(!up.some((c) => c.key === 'rear.coreD')); assert.ok(down.some((c) => c.key === 'rear.coreD'));
+  for (const c of [...up, ...down]) assert.ok(c.from !== c.to && [c.peak, c.impulse, c.mass, c.time, c.burst, c.port, c.bond].some((v) => Math.abs(v) > 0), `${c.label}: ${c.from} to ${c.to}`);
 });

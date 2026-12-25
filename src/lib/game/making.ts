@@ -7,7 +7,7 @@
 import { throughCritical } from '../lbb.ts';
 import { hoopLame } from '../pv.ts';
 import type { BurnBack } from '../grain.ts';
-import { roughly, type Masses } from './cost.ts';
+import { roughly } from './cost.ts';
 import { CONTRACT, FIELDS, burnBackOf, caseLimit, degrees, maxExpected, rangeOf, review, setField, type Order } from './contract.ts';
 import { CHARGE_LOOKS, KNOCK_MOST, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
 import { massOf } from './mass.ts';
@@ -16,6 +16,7 @@ import { plan, type Choice, type Plan, type Slot } from './plan.ts';
 import { lookSay } from './freemake.ts';
 import { TOUGH } from './stock.ts';
 import type { Floor } from './floor.ts';
+import { apart, tens, wholes } from './shown.ts';
 
 // ---- what the plan is for ----
 
@@ -29,7 +30,7 @@ export const QTY = { min: 1, max: 200, start: 12 }, readQty = (v: unknown) => (t
 // ---- the plans, each worked out once ----
 
 /** The numbers that need the firing. `most`: the maximum expected pressure, MPa. They stay as they are when only the make changes. */
-interface Sound { b: Basis; most: number; mass: Masses }
+interface Sound { b: Basis; most: number }
 const looks = ({ name: _n, paint: _p, ...d }: MotorDesign) => d, body = (d: MotorDesign) => { const { make: _m, jointEff: _j, ...q } = looks(d); return q; };
 /** Keeps the last `most` values that were asked for, so that nothing of the page on the screen can fall out. */
 const memo = <T>(most: number) => { const m = new Map<string, T>(); return { get: (k: string) => { const v = m.get(k); if (v !== undefined) { m.delete(k); m.set(k, v); } return v; }, put: (k: string, v: T) => { if (m.size >= most) m.delete(m.keys().next().value!); m.set(k, v); return v; } }; };
@@ -40,10 +41,10 @@ const soundKey = (d: MotorDesign, t: Terms) => JSON.stringify([body(d), t.cold, 
 const fitKey = (d: MotorDesign, t: Terms) => { const o = t.order; return planKey(d, { ...t, qty: 0 }) + (o ? JSON.stringify([o.areaRatio, o.tCase, o.extra]) : ''); }; // a plan does not need the other lines of the order, but the wall does
 export function soundOf(d: MotorDesign, bb: BurnBack, t: Terms): Sound {
   const k = soundKey(d, t), old = sounds.get(k); if (old) return old; const b = basisOf(d, bb, t.cold, t.hot, limitFor(d, t));
-  return sounds.put(k, { b, most: maxExpected(d, { peak: b.peak[2] } as Firing).p, mass: massOf(d, b.charge).parts }); // of the hot firing only its peak is used
+  return sounds.put(k, { b, most: maxExpected(d, { peak: b.peak[2] } as Firing).p }); // of the hot firing only its peak is used
 }
 export const knownPlan = (d: MotorDesign, t: Terms) => plans.get(planKey(d, t)), knownSound = (d: MotorDesign, t: Terms) => sounds.get(soundKey(d, t));
-export function planOf(d: MotorDesign, bb: BurnBack, t: Terms): Plan { const k = planKey(d, t), old = plans.get(k); if (old) return old; const s = soundOf(d, bb, t); return plans.put(k, plan(d, madeIn(s.b, t.floor), s.mass, t.qty, { impulse: t.impulse })); }
+export function planOf(d: MotorDesign, bb: BurnBack, t: Terms): Plan { const k = planKey(d, t), old = plans.get(k); if (old) return old; const s = soundOf(d, bb, t); /* the mass goes with the route: a case without a seam holds more, its closure is made for that, and so it is heavier and dearer */ return plans.put(k, plan(d, madeIn(s.b, t.floor), massOf(d, s.b.charge).parts, t.qty, { impulse: t.impulse })); }
 
 /** What an inspection of the case does, for the way in which the case is made: only a weld counts for less when nobody looks inside it, and a wound case has knocks and no cracks. */
 const aboutLook = (route: RouteKey, l: Look): string => (route === 'weld' ? LOOKS[l].about : l === 'none' ? 'Nothing is looked for.' : l === 'pt' ? 'A dye shows flaws that are open to a surface, and no others.' : route !== 'wound' ? LOOKS[l].about : l === 'rt' ? 'Finds 9 in 10 of the cases that lost a quarter of their strength to a knock (game value).' : l === 'ut' ? 'Finds 9 in 10 of the cases that lost a tenth of their strength to a knock (game value).' : LOOKS[l].about);
@@ -142,7 +143,7 @@ export const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleStri
 /** A change with its sign. What rounds to nothing is "same". */
 export const more = (v: number, to: (v: number) => string) => { const s = to(Math.abs(v)); return /[1-9]/.test(s) ? `${v < 0 ? '−' : '+'}${s}` : 'same'; };
 const days = (v: number) => `${Math.round(v)} day${Math.round(v) === 1 ? '' : 's'}`;
-export const changeOf = (now: Plan, to: Plan) => ({ cost: more(to.cost - now.cost, pounds), days: more(to.days - now.days, days), lost: oneIn(shareLost(to), to.risk.n) });
+export const changeOf = (now: Plan, to: Plan) => ({ cost: more(apart(to.cost, now.cost, tens), pounds), days: more(apart(to.days, now.days, wholes), days), lost: oneIn(shareLost(to), to.risk.n) });
 /** The first sentence, for a row with little room. */
 export const first = (s: string) => /^.*?[.](?= |$)/.exec(s)?.[0] ?? s;
 /** The name of a choice inside a sentence: "X-ray" keeps its capital. */
@@ -150,7 +151,7 @@ const low = (s: string) => (/^X-/.test(s) ? s : s[0].toLowerCase() + s.slice(1))
 /** How a motor is made, in one line. */
 export const madeBy = (d: MotorDesign) => { const m = makeOf(d); return `${ROUTES[m.route].name}, ${m.look === 'none' ? 'not inspected' : low(LOOKS[m.look].name)}, ${m.proof ? `proof test ${f2(m.proof)}` : 'no proof test'}`; };
 /** A step of the schedule in words. */
-export const sayStep = (s: Slot) => `${s.name}: day ${Math.round(s.start)} to day ${Math.round(s.end)}, ${days(s.end - s.start)}. ${s.critical ? 'It sets the date: a day more here is a day more for the batch.' : `It can slip ${days(s.slack)} without moving the date.`}`;
+export const sayStep = (s: Slot) => `${s.name}: day ${Math.round(s.start)} to day ${Math.round(s.end)}, ${days(apart(s.end, s.start, wholes))}. ${s.critical ? 'It sets the date: a day more here is a day more for the batch.' : `It can slip ${days(s.slack)} without moving the date.`}`;
 export interface CauseRow { key: string; name: string; share: number }
 /** What the motors are lost to. The last three rows come only when there is something to say. */
 export function causesOf(d: MotorDesign, p: Plan): CauseRow[] {

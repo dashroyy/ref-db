@@ -18,6 +18,7 @@ import { caseWall } from '../lib/game/outline.ts';
 import { oneOf } from '../lib/game/nozzlepath.ts';
 import { gridFor } from '../lib/game/site.ts';
 import { makeFigure, PERSON } from './figure.ts';
+import { makeBeside } from './beside.ts';
 import { endInsulOf, frameAt, grainOd, isPlain, liningOd, machAt, nozzlesOf, portRadii, propOf, caseRi, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 
 /** Light for the reflections: soft boxes in a dark room, made into an environment map. */
@@ -234,8 +235,10 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return; if (m.userData.coat && (m.material as THREE.Material).transparent) { m.renderOrder = 4; return; } /* a plate and letters are drawn over the mark, or they turn blue with the case */ const c = (m as THREE.InstancedMesh).isInstancedMesh ? m.clone() : new THREE.Mesh(m.geometry); c.position.copy(m.position); (c as THREE.Mesh).material = hi; c.castShadow = false; c.renderOrder = 3; outline.add(c); });
     outline.position.copy(g.position);
   };
+  // the motor of the chief engineer over the one on the bench, while the page asks for it
+  const beside = makeBeside(root, shared); let pair = false; const stand = () => beside.place(design, section, pair && !bare);
   const NOZZLE: PartKey[] = ['closure', 'throat', 'cone', 'seal', 'bolts', 'grid']; // the grid would hide the end of the charge
-  const show = () => { const m = active(); for (const q of made()) q.group.visible = q === m && !bare; for (const k of NOZZLE) m.parts[k].visible = !mapMesh.visible; fresh = true; mark(); };
+  const show = () => { const m = active(); for (const q of made()) q.group.visible = q === m && !bare; for (const k of NOZZLE) m.parts[k].visible = !mapMesh.visible; fresh = true; mark(); stand(); };
   const load = (d: MotorDesign) => {
     const start = !cut && !whole; design = d; for (const m of made()) { dropView(m.group); root.remove(m.group); m.dispose(); } cut = whole = null;
     fitTo = fitOf(d); if (start) { fit = fitTo; mid = middle(); } dress(M, d);
@@ -264,6 +267,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     around(k: number, only: PartKey[] | null, toward: V3 | null): V3[] {
       const s = active().spans(k), m = middle(), to = (x: number, y: number, z: number): V3 => [-0.0155 + fitTo * (x - m), fitTo * y, fitTo * z];
       const at = personAt(s), foot = -floorAt(fitTo) / fitTo, by: V3[] = person.visible && !only ? [-0.29, 0.29].flatMap((x) => [0, PERSON].map((y) => to(at + x, foot + y, 0.1))) : [];
+      const o = only ? null : beside.over; if (o) by.push(...[o.x0, o.x1].flatMap((x) => Array.from({ length: 12 }, (_, i) => to(x, o.y + o.r * Math.cos((i * Math.PI) / 6), o.r * Math.sin((i * Math.PI) / 6)))));
       return [...by, ...Object.entries(s).filter(([p]) => !only || only.includes(p as PartKey)).flatMap(([, q]) => [q.x0, q.x1].flatMap((x) => Array.from({ length: 12 }, (_, i) => to(x, q.r * Math.cos((i * Math.PI) / 6), q.r * Math.sin((i * Math.PI) / 6))))), ...(toward ? sizeLines(body(), [1e3 * toward[0], 1e3 * toward[1], 1e3 * toward[2]]).filter((q) => !only || q.key === 'dia').flatMap((q) => [q.a, q.b, ...q.ext.map((e) => e[1])]).map((e) => to(...(e as [number, number, number]))) : [])];
     },
     /** Draw the edges of the parts in the infrared view. */
@@ -284,6 +288,8 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     setFlow(v: boolean) { flow.visible = v; if (v) { section = true; show(); } }, get machMax() { return machMax; }, get mach() { return { X, mach }; },
     /** Burned web (mm), whether it burns, and the web of each length (`webs` of the frame). The glow is dimmed under the coloured layers, so that they can be read. */
     setWeb(y: number, b: number, of?: ArrayLike<number>) { web = y; webs = of; burning = b; active(); fresh = true; if (flow.visible) updateFlow(y); },
+    /** The motor of the chief engineer (beside.ts): which one, whether the picture shows it now, how far it has burned, and where it stands. */
+    setBeside(d: MotorDesign | null) { beside.set(d); stand(); fresh = true; }, pairUp(v: boolean) { if (v === pair) return false; pair = v; stand(); fresh = true; return true; }, burnBeside: beside.burn, get beside() { return beside.over; },
     refreshFlow() { updateFlow(web); },
     /** One step of what moves by itself: the zoom, the explosion, the highlight and the flow. Returns true while something does. */
     step(dt: number): boolean {

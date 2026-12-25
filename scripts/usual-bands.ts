@@ -23,5 +23,6 @@ for (const od of ODS) for (const step of STEPS) {
   }
   const all = [...found.values()], band = (k: 'share' | 'isp' | 'load' | 'level', places: number) => `${k}: [${[0.1, 0.9].map((p) => Number(at(all.map((x) => x[k]), p).toFixed(places))).join(', ')}]`;
   if (all.length < FEWEST) console.error(`${od} mm, step ${step}: only ${all.length} motors, left out`);
+  else if ((['share', 'isp', 'load', 'level'] as const).some((k) => at(all.map((x) => x[k]), 0.9) - at(all.map((x) => x[k]), 0.1) < 0.01)) console.error(`${od} mm, step ${step}: ${all.length} motors, but all alike, left out`); // four times the same end burner is no range
   else console.log(`  { od: ${od}, step: ${step}, ${band('share', 1)}, ${band('isp', 0)}, ${band('load', 0)}, ${band('level', 2)} },`);
 }

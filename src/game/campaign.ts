@@ -4,6 +4,7 @@
 //   letterOf(mission, site, …)        the text on that paper: what the customer writes, the first draft, and what to read
 //   reads(word, pages, site)          links to sections of the site, also for the card in the panel (panel.ts)
 //   lessonOf(code, side, shots, site) the debrief of a batch, for its report (rack.ts), or null for an order that is not of the campaign
+import { leadTo, type Lead } from './chiefside.ts';
 import { debriefOf, stagesOf, type Debrief, type Side, type Stage } from '../lib/game/campaign.ts';
 import type { Career } from '../lib/game/career.ts';
 import type { Shot } from '../lib/game/contract.ts';
@@ -34,10 +35,10 @@ export function campaignPage(body: HTMLElement, q: CampaignHooks) {
 }
 
 /** What decided it, the numbers that show it, how a chief engineer would have done it, and the pages to read. */
-export const lessonOf = (code: string, you: Side, shots: Shot[], site: string): Node[] | null => { const m = missionOf(code); return m && nodesOf(debriefOf(m, you, shots), m, site); };
-function nodesOf(d: Debrief, m: Mission, site: string): Node[] {
+export const lessonOf = (code: string, you: Side, shots: Shot[], site: string, lead?: Lead): Node[] | null => { const m = missionOf(code); return m && nodesOf(debriefOf(m, you, shots), m, site, lead ? leadTo(you.d, m.chief, lead) : []); };
+function nodesOf(d: Debrief, m: Mission, site: string, lead: Node[]): Node[] {
   const asked = d.facts.some((f) => f.need), row = (f: Debrief['facts'][number]) => h('tr', { className: f.key ? 'turn' : '' }, h('th', { scope: 'row' }, ...(f.ok === undefined ? [] : [h('span', { className: `ck ${f.ok ? 'ok' : 'bad'}`, role: 'img', 'aria-label': f.ok ? 'stands' : 'still open' }, f.ok ? '✓' : '✕'), ' ']), f.name, ...(f.about ? [h('small', {}, f.about)] : [])), h('td', {}, f.yours), h('td', {}, f.chief), ...(asked ? [h('td', {}, f.need)] : []));
   return [h('section', { className: 'lesson', 'aria-labelledby': 'mission-t' }, h('div', { className: 'num' }, h('span', {}, `Campaign, ${m.n} of ${MISSIONS.length}: ${m.name}`), h('span', { className: d.answered ? 'ok' : 'bad' }, d.answered ? '✓ Answered' : 'Still open')), h('h3', { id: 'mission-t' }, `What decided it: ${d.what}`), ...d.said.map((t) => h('p', {}, t)),
     h('table', { className: `facts${asked ? ' asked' : ''}` }, h('thead', {}, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Number')), h('th', { scope: 'col' }, ...firm().tag()), h('th', { scope: 'col' }, 'Chief engineer'), ...(asked ? [h('th', { scope: 'col' }, 'Asked')] : []))), h('tbody', {}, ...d.facts.map(row))),
-    h('h4', {}, 'How a chief engineer would have done it'), ...d.chief.map((t) => h('p', {}, t)), reads('Read on', d.pages, site), h('p', { className: 'hint' }, 'Costs, days and what counts as answered are game values. The other numbers are worked out from the two designs.'))];
+    h('h4', {}, 'How a chief engineer would have done it'), ...d.chief.map((t) => h('p', {}, t)), ...lead, reads('Read on', d.pages, site), h('p', { className: 'hint' }, 'Costs, days and what counts as answered are game values. The other numbers are worked out from the two designs.'))];
 }

@@ -42,3 +42,11 @@ test('the motors that customers took are kept once for each order, the better on
   const back = readDelivered(JSON.stringify(b)); assert.equal(back.length, 2); assert.ok(sameDesign(back[1].d, base)); assert.deepEqual(readDelivered('nonsense'), []); assert.deepEqual(readDelivered(JSON.stringify([null, 3, { code: 'x' }, { code: 'x', total: 1, d: {} }])), []); let many = b; for (let i = 0; i < 40; i++) many = putDelivered(many, m(`2-${i}`, 60)); assert.equal(many.length, MOST_DELIVERED); assert.equal(many[many.length - 1].code, '2-39');
   const list = allDelivered(b, [{ code: 'c-1', title: 'A', total: 80 }, { code: 'c-2', title: 'B', total: 61 }, { code: 'c-3', title: 'C', total: 62 }], [{ code: 'c-2', d: base }, { code: 'c-1', d: base }]); assert.deepEqual(list.map((q) => [q.code, !!q.left]), [['c-2', true], ['1-abc', false], ['c-1', false]]);
 });
+
+test('a delivered motor keeps the batch that it was delivered in, and an older one takes the number from the books', () => {
+  const made = { qty: 4, cost: 10068.4, days: 71 }, m = (code: string, more = {}) => ({ code, title: 'A motor', total: 70, d: base, ...more }), list = [m('c-7', { made }), m('c-8')];
+  assert.deepEqual(readDelivered(JSON.stringify(list)).map((q) => q.made), [made, undefined]);
+  for (const bad of [{ qty: 4 }, { ...made, cost: null }, { ...made, days: -1 }, 'four']) assert.equal(readDelivered(JSON.stringify([m('c-7', { made: bad })]))[0].made, undefined, 'half a batch is none');
+  const done = ['c-7', 'c-8', 'c-9'].map((code, i) => ({ code, title: 'A motor', total: 70, money: { qty: [99, 10, 30][i] } })), all = allDelivered(list, done, [{ code: 'c-9', d: base }]);
+  assert.deepEqual(all.map((q) => [q.code, q.made?.qty, q.qty]), [['c-9', undefined, 30], ['c-7', 4, undefined], ['c-8', undefined, 10]]);
+});

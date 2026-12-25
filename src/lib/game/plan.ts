@@ -7,7 +7,7 @@
 //
 // Every number of days is a game value: the site has no lead times. DAYS_NOTE says so for the page.
 
-import { HELD, JOINT, LINING, NOZZLE, SHAPE, billOf, barStock, coreOf, sizeOf, stepsIn, type Bill, type Masses } from './cost.ts';
+import { HELD, JOINT, LINING, SHAPE, billOf, barStock, coneDays, coreOf, sizeOf, stepsIn, type Bill, type Masses } from './cost.ts';
 import { burnsOut } from './hotwall.ts';
 import { CHARGE_LOOKS, LOOKS, PROOF, PROOFS, REPAIR, ROUTES, criticalFlaw, isWound, jointEffOf, longShape, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
 import { wallStrengths, type MotorDesign } from './motor.ts';
@@ -46,7 +46,7 @@ function inOnePiece(d: MotorDesign, qty: number, shop: Shop, floor?: Floor): Ste
     ...(m.look === 'none' ? [] : [{ key: 'look', name: 'Inspection of the cases', days: run(LOOKS[m.look].days), after: ['case'] }]), ...(m.proof ? [{ key: 'proof', name: 'Proof tests', days: run(PROOF.days), after: [m.look === 'none' ? 'case' : 'look'] }] : []),
     { key: 'rubber', name: 'Insulation material', days: 12, after: ['draw'] }, ...(core.days ? [{ key: 'core', name: d.rear ? 'Cores for the ports' : 'Core for the port', days: core.days, after: ['draw'] }] : []), { key: 'line', name: 'Insulate the cases', days: lining[0] + lining[1] * n * size + SHAPE.stepDays * steps, after: [made, 'rubber'] },
     ...(held?.lead ? [{ key: 'sleeve', name: 'Sleeves for the charges', days: held.lead, after: ['draw'] }] : []), { key: 'cast', name: 'Cast the charges', days: 12 + (0.5 + (d.grooves?.n ? SHAPE.grooveDays : 0) - ((d.draft ?? 0) >= SHAPE.draftFrom ? SHAPE.draftDays : 0)) * n * size * Math.sqrt(d.segments ?? 1) + 10 * Math.min(1, shop.recast) + 0.5 * shop.recast, after: held ? ['draw', 'core', 'sleeve'] : ['line', 'core'] }, ...(m.charge === 'none' ? [] : [{ key: 'chargeLook', name: 'Inspection of the charges', days: run(CHARGE_LOOKS[m.charge].days), after: ['cast'] }]), ...(held ? [{ key: 'load', name: d.mount!.kind === 'loose' ? 'Load the charges' : 'Pot the charges', days: run(held.days), after: ['line', m.charge === 'none' ? 'cast' : 'chargeLook'] }] : []),
-    { key: 'throat', name: 'Throat insert', days: lead(LEAD.insert, d.insert, 'graphite'), after: ['draw'] }, { key: 'cone', name: 'Exit cone', days: lead(LEAD.cone, d.coneMat, 'cphen') + (d.contour ? NOZZLE.contourDays : 0), after: ['draw'] }, { key: 'nozzle', name: 'Nozzles', days: 4 + 0.4 * n * size * Math.sqrt(d.nozzles ?? 1), after: ['throat', 'cone'] },
+    { key: 'throat', name: 'Throat insert', days: lead(LEAD.insert, d.insert, 'graphite'), after: ['draw'] }, { key: 'cone', name: 'Exit cone', days: lead(LEAD.cone, d.coneMat, 'cphen') + coneDays(d), after: ['draw'] }, { key: 'nozzle', name: 'Nozzles', days: 4 + 0.4 * n * size * Math.sqrt(d.nozzles ?? 1), after: ['throat', 'cone'] },
     { key: 'blank', name: 'Closure material', days: lead(LEAD.closure, d.closureMat, 'al'), after: ['draw'] }, { key: 'closure', name: 'Closures', days: 3 + 0.3 * n * size, after: ['blank'] }, { key: 'fit', name: 'Assemble', days: 2 + 0.5 * n * size, after: [held ? 'load' : m.charge === 'none' ? 'cast' : 'chargeLook', 'nozzle', 'closure'] }, { key: 'papers', name: 'Papers and delivery', days: 4, after: ['fit'] },
   ];
 }
