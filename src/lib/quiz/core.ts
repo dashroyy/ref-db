@@ -33,14 +33,14 @@ function fill(all: Question[], size: number, each: number, twice: boolean, place
 }
 /**
  * The round with the number n: three questions of level 1, three of level 2 and two of level 3, from at least seven pages where there are so many,
- * and not more than half of them of the kind "one". One page may come twice: without that, some questions would never come up. The first try that keeps all of this is the round; if none does, the one that is nearest to it.
+ * not more than half of them of the kind "one", and two guesses at most. One page may come twice: without that, some questions would never come up. The first try that keeps all of this is the round; if none does, the one that is nearest to it.
  */
 export function round(quiz: Quiz, n: number): Question[] {
   const size = Math.min(SIZE, quiz.questions.length), pages = Math.min(size, new Set(quiz.questions.map((q) => q.page)).size), each = Math.ceil(size / Math.max(1, pages)), twice = each === 1;
   let best: Question[] = [], least = Infinity;
   for (let k = 0; k < 16 && least > 0; k++) {
     const out = fill(mixed(n + k * 65537, quiz.questions, (q) => q.id), size, each, twice, mixed(n + k * 65537, [1, 1, 1, 2, 2, 2, 3, 3], (l, i) => `place ${l} ${i}`));
-    const off = [1, 2, 3].reduce((a, l) => a + Math.max(0, QUOTA[l] - out.filter((q) => q.level === l).length), 0) + 2 * Math.max(0, out.filter((q) => q.kind === 'one').length - size / 2) + (each > 1 ? 0 : 2 * Math.max(0, pages - +twice - new Set(out.map((q) => q.page)).size));
+    const off = [1, 2, 3].reduce((a, l) => a + Math.max(0, QUOTA[l] - out.filter((q) => q.level === l).length), 0) + 2 * Math.max(0, out.filter((q) => q.kind === 'one').length - size / 2) + Math.max(0, out.filter((q) => q.kind === 'guess').length - 2) + (each > 1 ? 0 : 2 * Math.max(0, pages - +twice - new Set(out.map((q) => q.page)).size));
     if (off < least) { best = out; least = off; }
   }
   // from easy to hard, without two of one kind or one page in a row where that is possible
@@ -130,11 +130,11 @@ export function check(q: Question, a: Answer): Verdict {
     const mine = a as number[], n = q.items.length, good = mine.filter((x, i) => x === i).length;
     if (good === n) return right;
     if (mine.every((x, i) => x === n - 1 - i)) return no('The other way round: the order is right, but it starts at the wrong end.');
-    return no(good ? `Not quite. ${good} of ${n} are in their place.` : 'Not right. None of them is in its place.');
+    return no(good ? `Not quite. ${good} of ${n} ${good === 1 ? 'is in its place' : 'are in their places'}.` : 'Not right. None of them is in its place.');
   }
   if (q.kind === 'match') {
     const mine = a as number[], n = q.pairs.length, good = q.pairs.filter((p, i) => rights(q)[mine[i]] === p[1]).length;
-    return good === n ? right : no(good ? `Not quite. ${good} of ${n} pairs are right.` : 'Not right. None of the pairs belong together.');
+    return good === n ? right : no(good ? `Not quite. ${good} of ${n} pairs ${good === 1 ? 'is' : 'are'} right.` : 'Not right. None of the pairs belong together.');
   }
   const v = a as number, [lo, hi] = band(q), is = withUnit(q.answer, q.unit);
   if (v >= lo * (1 - 1e-9) - 1e-12 && v <= hi * (1 + 1e-9) + 1e-12) return { ...right, say: `Right. The value is ${is}.` };

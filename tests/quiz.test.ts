@@ -110,7 +110,7 @@ test('a round: eight different questions of all levels, from as many pages as th
   for (const z of quizzes) for (let n = 1; n <= LAST; n += 83) {
     const r = round(z, n), pages = new Set(z.questions.map((q) => q.page)).size; assert.equal(r.length, SIZE); assert.equal(new Set(r).size, SIZE);
     const level = [1, 2, 3].map((l) => r.filter((q) => q.level === l).length); if (level.join() !== '3,3,2') odd++; assert.ok(level[0] >= 2 && level[1] >= 2 && level[2] >= 1, `${z.phase} ${n}: levels ${level}`);
-    assert.ok(r.filter((q) => q.kind === 'one').length <= SIZE / 2, `${z.phase} ${n}: too many "one"`); const from = new Set(r.map((q) => q.page)).size; assert.ok(from >= (pages >= SIZE ? SIZE - 1 : pages - 2), `${z.phase} ${n}: ${r.map((q) => q.page)}`); assert.deepEqual(round(z, n), r, 'the same number gives the same round'); all++;
+    assert.ok(r.filter((q) => q.kind === 'one').length <= SIZE / 2, `${z.phase} ${n}: too many "one"`); assert.ok(r.filter((q) => q.kind === 'guess').length <= 3, `${z.phase} ${n}: too many guesses`); const from = new Set(r.map((q) => q.page)).size; assert.ok(from >= (pages >= SIZE ? SIZE - 1 : pages - 2), `${z.phase} ${n}: ${r.map((q) => q.page)}`); assert.deepEqual(round(z, n), r, 'the same number gives the same round'); all++;
   }
   assert.ok(odd <= 0.05 * all, `${odd} of ${all} rounds do not have three, three and two`);
   const small: Quiz = { phase: 'x', questions: quizzes[0].questions.slice(0, 5) }; assert.equal(round(small, 7).length, 5); assert.deepEqual(round({ phase: 'x', questions: [] }, 7), []);
@@ -145,7 +145,7 @@ test('every right answer counts, and every wrong one gets its remark', () => {
     if (q.kind === 'one') q.options.forEach((o, i) => { if (!o.right) { const w = check(q, i); assert.ok(!w.ok); assert.equal(w.remarks[0].say, o.no); } });
     if (q.kind === 'spot') q.spots.forEach((s, i) => { if (!s.right) { const w = check(q, i); assert.ok(!w.ok); assert.equal(w.remarks[0].of, s.name); } });
     if (q.kind === 'many') { const g = good(q) as number[]; assert.ok(!check(q, g.length > 1 ? g.slice(1) : [q.options.findIndex((o) => !o.right)]).ok); const w = check(q, q.options.map((_, i) => i)); assert.ok(!w.ok); assert.equal(w.remarks.length, q.options.length - g.length); assert.equal(missing(q, []), 'Choose at least one.'); }
-    if (q.kind === 'order') { assert.match(check(q, (good(q) as number[]).slice().reverse()).say, /^The other way round/); const s = good(q) as number[], x = [s[1], s[0], ...s.slice(2)]; assert.equal(check(q, x).say, `Not quite. ${s.length - 2} of ${s.length} are in their place.`); }
+    if (q.kind === 'order') { assert.match(check(q, (good(q) as number[]).slice().reverse()).say, /^The other way round/); const s = good(q) as number[], x = [s[1], s[0], ...s.slice(2)]; assert.equal(check(q, x).say, `Not quite. ${s.length - 2} of ${s.length} ${s.length === 3 ? 'is in its place' : 'are in their places'}.`); }
     if (q.kind === 'match') { const s = good(q) as number[]; assert.ok(!check(q, [s[1], s[0], ...s.slice(2)]).ok); assert.equal(missing(q, [-1, ...s.slice(1)]), 'One line has no letter yet.'); }
     if (q.kind === 'guess') { const [lo, hi] = band(q); assert.ok(check(q, lo).ok && check(q, hi).ok, q.id); if (q.to > hi) assert.match(check(q, q.to).say, /^Too high/); if (q.from < lo) assert.match(check(q, q.from).say, /^Too low/); assert.ok(check(q, valueAt(q, placeOf(q, q.answer))).ok, `${q.id}: the slider can reach it`); }
     else assert.notEqual(missing(q, undefined), '');

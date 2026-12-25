@@ -26,13 +26,15 @@ const data = {
   places: Object.fromEntries(arts.map((a) => [a, Object.fromEntries((PLACES[a] ?? []).map((p) => [`${p.x},${p.y}`, [p.nx, p.ny]]))])),
 };
 const size = Math.min(SIZE, questions.length);
+/** A number and its unit stay on one line. */
+const json = JSON.stringify(data).replace(/(\d) (?=(?:K|°C|kg|g|t|mm|µm|m|km|MPa|GPa|bar|N|kN|Nm|N·m|kHz|Hz|s|ms|h|MJ|kJ|W)(?![\w²³/·]))/g, '$1\u00a0');
 ---
 
 <section class="quiz not-content" data-quiz={s.k} style={`--pc: var(--ph-${s.k})`} aria-label={`Quiz: ${s.name}`}>
   <div class="qz-top"><p data-at>Question 1 of {size}</p><ol class="qz-bar" data-bar aria-hidden="true">{Array.from({ length: size }, () => <li></li>)}</ol><p class="lv" data-level></p></div>
   <div class="qz-card" data-card><noscript><p>The quiz needs JavaScript. The pages below have all the answers without it.</p></noscript></div>
   <p class="qz-live" role="status" data-live></p>
-  <script type="application/json" data-questions set:html={JSON.stringify(data).replace(/</g, '\\u003c')}></script>
+  <script type="application/json" data-questions set:html={json.replace(/</g, '\\u003c')}></script>
   {arts.includes('motor') && <template data-art="motor"><Motor /></template>}
   {arts.includes('joint') && <template data-art="joint"><Joint /></template>}
   {arts.includes('gland') && <template data-art="gland"><Gland /></template>}
@@ -75,7 +77,7 @@ const size = Math.min(SIZE, questions.length);
   .qz-o > span:not(.qz-k) { flex: 1; min-width: 0; overflow-wrap: break-word; }
   .qz-o > i { flex: none; font-size: 0.85rem; font-weight: 500; }
   .qz-o > i:empty { display: none; }
-  .qz-o:hover:not(:disabled) { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 5%, transparent); }
+  @media (hover: hover) { .qz-o:hover:not(:disabled) { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 5%, transparent); } }
   .qz-o.many .qz-k { border-radius: 3px; }
   .qz-o[aria-checked='true'] { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 10%, transparent); }
   .qz-o[aria-checked='true'] .qz-k { color: var(--rd-panel); background: var(--pc); border-color: var(--pc); }
@@ -101,7 +103,7 @@ const size = Math.min(SIZE, questions.length);
   .qz-grip svg { width: 10px; height: 16px; stroke: var(--rd-muted); stroke-width: 2.4; stroke-linecap: round; }
   .qz-ud { flex: none; display: flex; gap: 0.25rem; }
   .qz-ud button { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin: 0; padding: 0; background: none; border: 1px solid var(--rd-line); border-radius: var(--r1); cursor: pointer; }
-  .qz-ud button:hover { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 6%, transparent); }
+  @media (hover: hover) { .qz-ud button:hover { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 6%, transparent); } }
   .qz-ud svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .qz-ud button + button svg { transform: rotate(180deg); }
   .qz-row > li:first-child [data-go='-1'], .qz-row > li:last-child [data-go='1'] { visibility: hidden; }
@@ -118,7 +120,7 @@ const size = Math.min(SIZE, questions.length);
   .qz-line:first-child { border-top: 0; padding-top: 0.1rem; }
   .qz-line .abc { display: flex; flex-wrap: wrap; gap: 0.3rem; }
   .qz-line .abc button { width: 2.35rem; height: 2.35rem; margin: 0; padding: 0; font: 500 0.95rem/1 var(--sl-font-mono); background: none; border: 1px solid var(--rd-line); border-radius: var(--r1); cursor: pointer; }
-  .qz-line .abc button:hover:not(:disabled, [aria-checked='true']) { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 6%, transparent); }
+  @media (hover: hover) { .qz-line .abc button:hover:not(:disabled, [aria-checked='true']) { border-color: var(--rd-muted); background: color-mix(in srgb, var(--rd-ink) 6%, transparent); } }
   .qz-line .abc button[data-used] { color: var(--rd-muted); border-style: dashed; }
   .qz-line .abc button[aria-checked='true'] { color: var(--rd-panel); background: var(--pc); border-color: var(--pc); font-weight: 600; }
   .qz-line .was { display: none; }
@@ -160,7 +162,7 @@ const size = Math.min(SIZE, questions.length);
   .qz-art .lead circle { fill: var(--rd-ink); stroke: var(--rd-panel); stroke-width: 2.5; }
   .qz-pin { position: absolute; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0; padding: 0; transform: translate(-50%, -50%); background: none; border: 0; border-radius: 50%; cursor: pointer; }
   .qz-pin span { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; font: 600 0.95rem/1 var(--sl-font-mono); color: var(--rd-panel); background: var(--rd-ink); border-radius: 50%; box-shadow: 0 0 0 3px var(--rd-panel); }
-  .qz-pin:hover:not(:disabled) span { background: var(--pc); }
+  @media (hover: hover) { .qz-pin:hover:not(:disabled) span { background: var(--pc); } }
   [data-done] .qz-pin:not([data-s]) span { color: var(--rd-muted); background: var(--rd-panel); box-shadow: inset 0 0 0 1.5px var(--rd-muted), 0 0 0 3px var(--rd-panel); }
   .qz-pin[data-s='ok'] span { background: var(--rd-ok); }
   .qz-pin[data-s='no'] span { color: var(--rd-warn); background: var(--rd-panel); box-shadow: inset 0 0 0 2px var(--rd-warn), 0 0 0 3px var(--rd-panel); }
