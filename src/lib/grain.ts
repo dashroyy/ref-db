@@ -42,9 +42,9 @@ export function freeAt(port: Port, y: number): { perimeter: number; area: number
 /** The corners of a drawn port in one half sector, [x, y], from the axis of an arm to the axis of the gap beside it. */
 export function drawnCorners(port: Extract<Port, { kind: 'drawn' }>): [number, number][] {
   const S = Math.PI / port.arms, P = port.pts, at = (u: number, r: number): [number, number] => [r * Math.cos(u * S), r * Math.sin(u * S)]; if (!port.curve || P.length < 2) return P.map(([u, r]) => at(u, r));
-  // a smooth line that never swings past its points: cubics with the slopes of Fritsch and Carlson, and level at both axes, where the mirror image goes on
+  // a smooth line that never swings past its points: cubics with the slopes of Fritsch and Carlson, and level at both axes, where the mirror image goes on. It is drawn in short pieces, shorter at the points, where it turns the most
   const h = P.slice(1).map((p, i) => p[0] - P[i][0]), s = P.slice(1).map((p, i) => (p[1] - P[i][1]) / h[i]), m = P.map((_, i) => (!i || i === P.length - 1 || s[i - 1] * s[i] <= 0 ? 0 : (3 * (h[i - 1] + h[i])) / ((2 * h[i] + h[i - 1]) / s[i - 1] + (h[i] + 2 * h[i - 1]) / s[i])));
-  return P.flatMap(([u, r], i) => { if (i === P.length - 1) return [at(u, r)]; const n = Math.max(4, Math.min(10, Math.ceil(24 * h[i]))); return Array.from({ length: n }, (_, k) => { const t = k / n, a = t * t; return at(u + t * h[i], r + t * h[i] * m[i] + a * (3 * (P[i + 1][1] - r) - h[i] * (2 * m[i] + m[i + 1])) + a * t * (h[i] * (m[i] + m[i + 1]) - 2 * (P[i + 1][1] - r))); }); });
+  return P.flatMap(([u, r], i) => { if (i === P.length - 1) return [at(u, r)]; const n = Math.max(5, Math.min(14, Math.ceil(30 * h[i]))); return Array.from({ length: n }, (_, k) => { const t = 0.5 * (k / n) + 0.25 * (1 - Math.cos((Math.PI * k) / n)), a = t * t; return at(u + t * h[i], r + t * h[i] * m[i] + a * (3 * (P[i + 1][1] - r) - h[i] * (2 * m[i] + m[i + 1])) + a * t * (h[i] * (m[i] + m[i + 1]) - 2 * (P[i + 1][1] - r))); }); });
 }
 
 /** True if (x, y) lies inside the initial port (gas) region. */
@@ -291,12 +291,13 @@ function meet(p: Part, q: Part): number[][] {
 /** A piece of a front in one half sector, from one point to the next: an arc with its centre and radius, or straight. For a drawing. `grows`: it is one of the round parts, which get longer as they burn. */
 export interface Piece { from: number[]; to: number[]; arc: boolean; x: number; y: number; r: number; grows: boolean }
 /**
- * The front of a port after a web y, piece by piece. `round` and `side`, mm all the way round: the corners that reach outward open into arcs, which grow; the lines between them and the
- * ridges get shorter. In a smooth line all that bulges outward counts as round.
+ * The front of a port after a web y, piece by piece. `round` and `side`, mm all the way round: the corners that reach outward open into arcs, and the lines between them get shorter where
+ * two meet at a ridge. In a smooth line all that bulges outward counts as round. `open`: the angle of all arcs together, which is how fast they grow, mm for each mm of web.
  */
-export function piecesAt(port: Port, y: number, R: number): { pieces: Piece[]; side: number; round: number; S: number } {
+export function piecesAt(port: Port, y: number, R: number): { pieces: Piece[]; side: number; round: number; open: number; S: number } {
   const half = halfSector(port), out = half.circles.map((c) => !!(c[5] || c[6])), smooth = port.kind === 'drawn' && !!port.curve, parts = partsAt(half, y), first = parts.length - half.edges.length, pieces: Piece[] = [];
-  const f = frontOf(parts.map((q, i) => ({ ...q, w: q.arc || (smooth && out[i - first] && out[i - first + 1]) ? 1 : 0 })), half.S, R, port.kind === 'drawn', pieces); return { pieces, side: f.perimeter - f.sweep, round: f.sweep, S: half.S };
+  const f = frontOf(parts.map((q, i) => ({ ...q, w: q.arc || (smooth && out[i - first] && out[i - first + 1]) ? 1 : 0 })), half.S, R, port.kind === 'drawn', pieces), open = pieces.reduce((s, q) => (q.arc && q.r > 0 ? s + 2 * Math.asin(Math.min(1, Math.hypot(q.to[0] - q.from[0], q.to[1] - q.from[1]) / 2 / q.r)) : s), 0);
+  return { pieces, side: f.perimeter - f.sweep, round: f.sweep, open: (open * 2 * Math.PI) / half.S, S: half.S };
 }
 /** The burning perimeter inside the case (mm) and the port area (mm²) after a web y has burned, in a case of radius R. Exact. */
 export function frontAt(port: Port, y: number, R: number): { perimeter: number; area: number } { const half = halfSector(port), f = frontOf(partsAt(half, y), half.S, R, port.kind === 'drawn'), free = freeAt(port, y); return free.web ? { perimeter: f.perimeter + free.perimeter, area: f.area - free.area } : f; }

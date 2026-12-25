@@ -26,6 +26,7 @@ import { logo } from './logo.ts';
 import { makeMixes } from './mixes.ts';
 import { labelOf, makePicker, type Tried } from './picker.ts';
 import { makeCross } from './cross.ts';
+import { makeSketcher } from './sketcher.ts';
 import { icon, label } from './icons.ts';
 import { h, held, morph, off } from './dom.ts';
 import { cue, feel } from './sound/cue.ts';
@@ -243,8 +244,10 @@ export function makePanel(hooks: PanelHooks) {
     kids.push(h('h2', {}, 'Result'), h('dl', {}, ...facts.flatMap(([a, b]) => [h('dt', {}, ...term(a)), h('dd', {}, b)])), h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page'));
     morph(byId('part-t'), term(title, PARTS[part])); byId('cross').hidden = part !== 'charge'; if (part === 'charge' && cross.stale) cross.fresh(); const box = byId('props'), was = box.contains(document.activeElement); if (box.dataset.part !== part) { box.replaceChildren(); box.dataset.part = part; } morph(box, kids); if (was && !box.contains(document.activeElement)) (box.querySelector('select, input, .open') as HTMLElement | null)?.focus({ preventScroll: true });
   };
-  const picker = makePicker(byId('pick'), { now: () => ({ d: design, order: sandbox ? null : order, terms: hooks.batch(), mixes: mixes.all }), use: set, trial: hooks.trial, closed: (key, focus) => { cross.see(key); if (cross.stale) cross.fresh(); if (focus) (document.getElementById(`c-${key}`) ?? byId('props').querySelector<HTMLElement>('.open'))?.focus({ preventScroll: phone() ? false : true }); } });
+  const picker = makePicker(byId('pick'), { now: () => ({ d: design, order: sandbox ? null : order, terms: hooks.batch(), mixes: mixes.all }), use: set, draw: () => sketcher.open(), trial: hooks.trial, closed: (key, focus) => { cross.see(key); if (cross.stale) cross.fresh(); if (focus) (document.getElementById(`c-${key}`) ?? byId('props').querySelector<HTMLElement>('.open'))?.focus({ preventScroll: phone() ? false : true }); } });
 
+  /** The board on which the port is drawn. What it gives back is one step, like the choice of a shape. */
+  const sketcher = makeSketcher({ now: () => design, use: set, closed: () => { (document.activeElement as HTMLElement | null)?.closest('#cross') ?? document.getElementById('c-port')?.focus({ preventScroll: true }); } });
   /** The hand feels the steps and the ends of a size that it drags by a handle. */
   const sense = (key: string) => { const f = fieldsOf(design, sandbox).find((q) => q.key === key); if (f) feel(`h-${key}`, getField(design, key), ...rangeOf(f, design), f.step); };
   const cross = makeCross({ now: () => design, burned: () => bb, end: hooks.end, timeOf: hooks.timeOf, grab: () => { base = null; hooks.select('charge'); }, drag: (key, to) => { drag((from) => setField(from, key, to(from), sandbox)); sense(key); }, drop });
@@ -266,6 +269,8 @@ export function makePanel(hooks: PanelHooks) {
     start() { begun = true; if (isOld(saved.s) && !note) { note = { d: design, ...AGAIN }; save(); } hooks.mode(sandbox); hooks.change(design, false); card(); buttons(); },
     show(p: Item, t: string, rows: [string, string][], pg: string) { part = p; title = t; facts = rows; page = pg; props(); },
     burned(b: BurnBack) { bb = b; cross.fresh(); }, picker, mixes,
+    /** The drawing board of the port. */
+    sketcher,
     /** Bring one size of the part that is shown to the hand. */
     toSize(key: string) { const e = document.getElementById(`f-${key}`); const fold = e?.closest('details'); if (fold) fold.open = true; (e ?? byId('props').querySelector<HTMLElement>('.open'))?.focus(); (e as HTMLInputElement | null)?.select?.(); (e?.closest('.field') ?? e)?.scrollIntoView({ block: 'nearest' }); },
     resized() { cross.resized(); card(); }, at: cross.at, set,

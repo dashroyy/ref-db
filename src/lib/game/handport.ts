@@ -49,16 +49,15 @@ export const guideWords = (g: Guide) => (g.kind === 'ring' ? `As far out as poin
 export function snapCorner(d: MotorDesign, i: number, share: number, r: number, grid: number, turn: number, near: number): { share: number; r: number; guides: Guide[] } {
   const p = handOf(d), P = p.pts, n = P.length, S = Math.PI / p.arms, free = i > 0 && i < n - 1, a = (free ? share : P[i][0]) * S, guides: Guide[] = [], from = (of: 'arm' | 'ridge', u: number) => (of === 'arm' ? u * S : S - u * S), back = (of: 'arm' | 'ridge', q: number) => (of === 'arm' ? q : S - q) / S;
   const step = (v: number, g: number) => (g ? r4(Math.round(v / g) * g) : v), angled = (u: number) => (turn ? shareOf(p, step(degOf(p, u), turn)) : u);
-  let ring: Guide | null = null, line: Guide | null = null, best = near; P.forEach((q, j) => { const off = Math.abs(q[1] - r); if (j !== i && off < best) { best = off; ring = { kind: 'ring', of: 'arm', at: q[1], to: j }; } }); best = near;
+  let ring: Guide | null = null, line: Guide | null = null, dRing = near, dLine = near; P.forEach((q, j) => { const off = Math.abs(q[1] - r); if (j !== i && off < dRing) { dRing = off; ring = { kind: 'ring', of: 'arm', at: q[1], to: j }; } });
   for (const j of [i - 1, i + 1]) if (P[j]) for (const ax of ['arm', 'ridge'] as const) { // an end lies on the half beside its own axis
-    const b = from(ax, P[j][0]), c = from(ax, a / S), x = P[j][1] * Math.cos(b), y = P[j][1] * Math.sin(b); if (free && y > 1e-6 && Math.abs(r * Math.sin(c) - y) < best && r > y) { best = Math.abs(r * Math.sin(c) - y); line = { kind: 'side', of: ax, at: y, to: j }; }
-    if ((free || Math.abs(c) < 1e-9) && Math.max(b, c) < 0.6 * S && Math.abs(r * Math.cos(c) - x) < best) { best = Math.abs(r * Math.cos(c) - x); line = { kind: 'end', of: ax, at: x, to: j }; }
+    const b = from(ax, P[j][0]), c = from(ax, a / S), x = P[j][1] * Math.cos(b), y = P[j][1] * Math.sin(b), side = Math.abs(r * Math.sin(c) - y), end = Math.abs(r * Math.cos(c) - x);
+    if (free && y > 1e-6 && r > y && side < dLine) { dLine = side; line = { kind: 'side', of: ax, at: y, to: j }; } if ((free || Math.abs(c) < 1e-9) && Math.max(b, c) < 0.6 * S && end < dLine) { dLine = end; line = { kind: 'end', of: ax, at: x, to: j }; }
   }
   const G = ring as Guide | null, L = line as Guide | null, angle = (q: Guide, v: number) => { const s = q.at / v; return s > 1 ? NaN : back(q.of, q.kind === 'side' ? Math.asin(s) : Math.acos(s)); };
-  let u = angled(share), v = step(r, grid);
-  if (!free) { if (G) { v = G.at; guides.push(G); } else if (L) { v = L.at; guides.push(L); } return { share: P[i][0], r: v, guides }; }
+  let u = angled(share), v = step(r, grid); if (!free) { const g = G && (!L || dRing <= dLine) ? G : L; if (g) { v = g.at; guides.push(g); } return { share: P[i][0], r: v, guides }; }
   if (G && L && Math.abs(angle(L, G.at) - share) * S * r < 1.6 * near) { u = angle(L, G.at); v = G.at; guides.push(G, L); } // both at once: where the ring meets the line
-  else if (L) { const w = Math.max(v, L.kind === 'side' ? L.at * 1.0001 : L.at), at = angle(L, w); if (Number.isFinite(at)) { u = at; v = w; guides.push(L); } }
+  else if (L && (!G || dLine < dRing)) { if (L.kind === 'side') { v = Math.max(v, 1.0001 * L.at); u = angle(L, v); } else v = L.at / Math.cos(from(L.of, u)); guides.push(L); } // along a side the radius is on the grid, and along an end the angle is
   else if (G) { v = G.at; guides.push(G); }
   return { share: u, r: v, guides };
 }
@@ -78,7 +77,7 @@ export function makeSteps<T>(first: T) {
 export interface Start { key: string; name: string; say: string; port: Omit<Hand, 'kind'> }
 export const STARTS: Start[] = [
   { key: 'round', name: 'Round', say: 'All of its edge is round, so it can only grow, and the thrust climbs.', port: { arms: 6, pts: [[0, 38], [1, 38]], curve: true } },
-  { key: 'star', name: 'Star', say: 'The sides lose as much as the round parts gain, so it burns level.', port: { arms: 8, pts: [[0, 62], [1, 26]] } },
+  { key: 'star', name: 'Star', say: 'The ridges lose as much as the round parts gain, so it burns level.', port: { arms: 8, pts: [[0, 62], [1, 26]] } },
   { key: 'cross', name: 'Cross', say: 'The flame reaches the case at four places only, and leaves much between them.', port: { arms: 4, pts: [[0, 66], [0.229, 67], [1, 17]] } },
   { key: 'flower', name: 'Flower', say: 'A smooth line with no sharp corner. It burns nearly level.', port: { arms: 6, pts: [[0, 66], [0.4, 62], [1, 32]], curve: true } },
   { key: 'wheel', name: 'Wagon wheel', say: 'Thin spokes give a long edge: a hard push at the start, and less after it.', port: { arms: 6, pts: [[0, 66], [0.6, 66], [0.72, 24], [1, 22]] } },
@@ -106,26 +105,29 @@ export function roughOf(d: MotorDesign, keep = 0, was?: Live): Live {
 }
 
 // ---- why it burns level, or not ----
-/** The burning edge in one section against the web y, mm: how much of it is round and grows, and how much is straight and gets shorter. `around`: once round the case, which is about what every port ends with. */
-export interface Split { y: number[]; round: number[]; side: number[]; web: number; around: number }
+/**
+ * The burning edge in one section against the web y, mm: how much of it is round, and how much is straight. `gain`: what the round parts have grown by since the start, and `loss`: what the ridges
+ * between the arms have taken away, where two fronts meet. The edge is what it was at the start, and the one, less the other. `around`: once round the case, which is about what every port ends with.
+ */
+export interface Split { y: number[]; round: number[]; side: number[]; gain: number[]; loss: number[]; web: number; around: number }
 export function splitOf(p: Port, R: number, n = 40): Split {
-  const end = lastWeb(p, R), web = Math.min(end, R - farOf(p)), at = [...new Set([...Array.from({ length: n + 1 }, (_, i) => (end * i) / n), web * (1 - 1e-6)])].sort((a, b) => a - b), all = at.map((y) => piecesAt(p, Math.min(y, end * (1 - 1e-6)), R)); return { y: at, round: all.map((q) => q.round), side: all.map((q) => q.side), web, around: 2 * Math.PI * R };
+  const end = lastWeb(p, R), web = Math.min(end, R - farOf(p)), y = [...new Set([...Array.from({ length: n + 1 }, (_, i) => (end * i) / n), web * (1 - 1e-6)])].sort((a, b) => a - b), all = y.map((v) => piecesAt(p, Math.min(v || 1e-4, end * (1 - 1e-6)), R)), gain = [0]; for (let i = 1; i < y.length; i++) gain.push(gain[i - 1] + ((all[i].open + all[i - 1].open) / 2) * (y[i] - y[i - 1]));
+  return { y, round: all.map((q) => q.round), side: all.map((q) => q.side), gain, loss: all.map((q, i) => all[0].round + all[0].side + gain[i] - q.round - q.side), web, around: 2 * Math.PI * R };
 }
 export type Way = 'level' | 'climbs' | 'falls' | 'dips' | 'humps';
 /** What the edge does until the flame reaches the case, and why, in words. */
 export function whyOf(q: Split): { way: Way; ratio: number; head: string; say: string; how: string } {
-  const on = q.y.map((_, i) => i).filter((i) => q.y[i] <= q.web), sum = on.map((i) => q.round[i] + q.side[i]), a = sum[0], b = sum[sum.length - 1], hi = Math.max(...sum), lo = Math.min(...sum), last = on.length - 1, ratio = hi / lo, mm = (v: number) => `${Math.round(v).toLocaleString('en-GB')} mm`;
-  const way: Way = ratio <= 1.1 ? 'level' : lo < 0.95 * Math.min(a, b) ? 'dips' : hi > 1.05 * Math.max(a, b) ? 'humps' : b > a ? 'climbs' : 'falls', low = q.y[sum.indexOf(lo)], top = q.y[sum.indexOf(hi)];
-  const gain = q.round[last] - q.round[0], loss = q.side[0] - q.side[last], round = q.side[0] < 0.05 * a;
+  const on = q.y.map((_, i) => i).filter((i) => q.y[i] <= q.web), sum = on.map((i) => q.round[i] + q.side[i]), last = on.length - 1, a = sum[0], b = sum[last], hi = Math.max(...sum), lo = Math.min(...sum), ratio = hi / lo, mm = (v: number) => `${Math.round(v).toLocaleString('en-GB')} mm`, gain = q.gain[last], loss = Math.max(0, q.loss[last]), none = loss < 0.03 * gain;
+  const way: Way = ratio <= 1.1 ? 'level' : lo < 0.95 * Math.min(a, b) ? 'dips' : hi > 1.05 * Math.max(a, b) ? 'humps' : b > a ? 'climbs' : 'falls', low = q.y[sum.indexOf(lo)], top = q.y[sum.indexOf(hi)], both = `The round parts gain ${mm(gain)}, and the ridges between the arms take ${mm(loss)} away`;
   return {
-    way, ratio, head: { level: 'It burns level', climbs: 'The thrust climbs', falls: 'The thrust falls', dips: 'The thrust falls, then climbs', humps: 'The thrust climbs, then falls' }[way],
-    say: way === 'level' ? `The round parts gain ${mm(gain)}, and the straight sides lose ${mm(loss)}. One makes up for the other.` : way === 'climbs' ? (round ? `All of the edge is round, so it can only grow: from ${mm(a)} to ${mm(b)}.` : `The edge starts with ${mm(a)} and ends with ${mm(b)}, about once round the case. The sides lose too little to make up for what the round parts gain.`)
-      : way === 'falls' ? `The edge starts with ${mm(a)}, longer than once round the case, and ends with ${mm(b)}. The sides lose more than the round parts gain.` : way === 'dips' ? `After ${mm(low)} the edge is down from ${mm(a)} to ${mm(lo)}: the sides are eaten up faster than the round parts grow. From there on it grows.` : `The edge grows from ${mm(a)} to ${mm(hi)} after ${mm(top)}. Then the sides go faster than the round parts grow.`,
-    how: way === 'level' ? '' : way === 'climbs' && round ? 'Pull a point towards the axis: straight sides appear, and they get shorter as they burn.' : a < 0.93 * b ? 'For a level burn it needs a longer edge at the start: more arms, or ridges that reach further in.' : a > 1.07 * b ? 'For a level burn it needs a shorter edge at the start: fewer arms, or ridges that reach in less.' : way === 'dips' ? 'Start and end are right. Thicker ridges have sides that last longer.' : '',
+    way, ratio, head: ratio > 1.1 && ratio <= 1.25 ? 'Nearly level' : { level: 'It burns level', climbs: 'The thrust climbs', falls: 'The thrust falls', dips: 'The thrust falls, then climbs', humps: 'The thrust climbs, then falls' }[way],
+    say: none ? `All of the edge is round, so it can only grow: from ${mm(a)} to ${mm(b)}.` : way === 'level' ? `${both}. One makes up for the other.` : way === 'climbs' ? `${both}, which is too little. So the edge grows from ${mm(a)} to ${mm(b)}, about once round the case.` : way === 'falls' ? `${both}, which is too much. So the edge gets shorter, from ${mm(a)} to ${mm(b)}.`
+      : way === 'dips' ? `At first the ridges take more away than the round parts gain: after ${mm(low)} the edge is down from ${mm(a)} to ${mm(lo)}. Then the ridges are gone or thin, and it grows.` : `At first the round parts gain more than the ridges take away: after ${mm(top)} the edge is up from ${mm(a)} to ${mm(hi)}. Then it gets shorter.`,
+    how: way === 'level' ? '' : none ? 'Pull a point towards the axis: a ridge appears between two arms, and the flame eats it from both sides.' : a < 0.93 * b ? 'For a level burn it needs a longer edge at the start: more arms, or ridges that reach further in.' : a > 1.07 * b ? 'For a level burn it needs a shorter edge at the start: fewer arms, or ridges that reach in less.' : way === 'dips' ? 'Start and end are right. Thicker ridges last longer.' : '',
   };
 }
 /** The largest ÷ the smallest burning edge until the flame reaches the case, the web, and the share that is left. A quick look, for trying many shapes. */
-function look(p: Hand, R: number) { const web = R - farOf(p), all = Array.from({ length: 13 }, (_, i) => frontAt(p, (0.98 * web * i) / 12, R).perimeter), full = Math.PI * R * R, a0 = frontAt(p, 0, R).area; return { ratio: Math.max(...all) / Math.min(...all), web, left: (full - frontAt(p, web, R).area) / (full - a0), a0 }; }
+function look(p: Hand, R: number) { const web = R - farOf(p), all = Array.from({ length: 13 }, (_, i) => frontAt(p, ((1 - 1e-6) * web * i) / 12, R).perimeter), full = Math.PI * R * R, a0 = frontAt(p, 0, R).area; return { ratio: Math.max(...all) / Math.min(...all), web, left: (full - frontAt(p, web, R).area) / (full - a0), a0 }; }
 /** The one small step that levels a port the most: a corner in or out, or an arm more or less. A thinner web and more slivers count against it. Null when none helps. */
 export function levelStep(d: MotorDesign): { d: MotorDesign; words: string; from: number; to: number } | null {
   const p = handOf(d), R = grainOd(d) / 2, k = d.caseOd / 200, now = look(p, R), tries: { d: MotorDesign; words: string }[] = [];

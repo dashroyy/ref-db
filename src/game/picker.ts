@@ -19,7 +19,7 @@ import { term } from './words.ts';
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
 /** The motor on the bench. `order`: in a contract, the order whose lines count. `terms`: the batch that the price is for. `mixes`: the player's own propellants, for the sandbox. */
 export interface Bench { d: MotorDesign; order: Order | null; terms: Terms; mixes: OwnMix[] }
-export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void }
+export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string): void; /** Opens the board on which a port is drawn: nothing changes until something is drawn there. */ draw(): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void }
 interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesign; said?: string | null; facts?: Facts; plan?: { cost: number; days: number }; lines?: Review }
 
 /** Fewer lengths of a charge that changes along the way than in the finished design: every number on the screen comes out the same, in half the time. */
@@ -112,6 +112,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const soon = (e: Entry) => { want = e; clearTimeout(timer); timer = window.setTimeout(() => attempt(e), REST); };
   const use = (e: Entry | null) => {
     if (!c || !e || e.no) return; facts(e); const d = e.d!, key = c.key, words = `${labelOf(c)}: ${e.o.name}`, same = e === now(); tried = null; shut(); // the design that was tried is the one that is taken, to the last figure
+    if (key === 'port' && e.o.v === 'drawn') { hooks.trial(null); hooks.closed(key, true); hooks.draw(); return; }
     if (same) hooks.trial(null); else hooks.use(d, words); hooks.closed(key, true);
   };
   const shut = () => { clearTimeout(timer); clearTimeout(late); run++; want = null; c = null; at = null; all = []; near = null; box.hidden = true; delete document.body.dataset.pick; list.replaceChildren(); plot.shut(); strip.replaceChildren(); foot.replaceChildren(); };
