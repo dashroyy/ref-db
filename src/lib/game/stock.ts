@@ -110,7 +110,8 @@ export const SEALS: Record<string, Stock & { min: number; max: number; color: nu
   hnbr: { name: 'HNBR (hydrogenated nitrile)', code: 'HNBR', min: -30, max: 150, color: 0x2f5b46 }, fvmq: { name: 'Fluorosilicone (FVMQ)', code: 'FVMQ', min: -60, max: 175, color: 0x3f6fa8 }, ffkm: { name: 'Perfluoroelastomer (FFKM)', code: 'FFKM', min: -15, max: 275, color: 0x16181a },
 };
 /** Tensile stress area of coarse metric threads, mm², and the strength of the bolt classes, MPa (ISO 898-1). */
-export const BOLT_AREA: Record<number, number> = { 5: 14.2, 6: 20.1, 8: 36.6, 10: 58, 12: 84.3, 16: 157, 20: 245, 24: 353 };
+export const BOLT_AREA: Record<number, number> = { 5: 14.2, 6: 20.1, 8: 36.6, 10: 58, 12: 84.3, 16: 157, 20: 245, 24: 353,
+  3: 5.03, 4: 8.78, 30: 561, 36: 817, 42: 1120, 48: 1470, 56: 2030 }; // for cases under 80 mm and over 400 mm (threadsFor in span.ts)
 export const BOLT_CLASS: Record<string, number> = { '8.8': 800, '10.9': 1040, '12.9': 1220 };
 
 /** Stiffness (MPa), Poisson's ratio and yield strength (MPa) of the metals, for the stress view. The keys are those of CASE_METALS and CLOSURES. */

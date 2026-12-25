@@ -29,10 +29,10 @@ const put = (d: MotorDesign, o: Record<string, string>) => Object.entries(o).red
 const NEW: Record<string, MotorDesign> = { wide: put(SANDBOX, { tips: 'wide' }), end: put(SANDBOX, { port: 'end' }), slots: slotted, star: put(round, { rear: 'star' }), bore: put(round, { rear: 'circular' }), grooves: put(round, { grooves: 'cut' }), draft: put(SANDBOX, { draft: 'taper' }), two: put(slotted, { zones: 'two' }), four: put(SANDBOX, { nozzles: '4' }), bell: put(SANDBOX, { contour: 'bell' }), inside: put(SANDBOX, { seat: 'inside' }), tube: put(SANDBOX, { seat: 'tube' }), pins: put(SANDBOX, { joint: 'pins' }) };
 
 test('designs from before the choices read as they did, byte for byte', () => {
-  // the digest was taken with the code before the table of choices, over the same 3000 designs
+  // the digest was taken with the code before the table of choices, over the same 3000 designs. That code cut a diameter to 80 to 400 mm. The sandbox now goes further, so the cut is made here
   const r = lcg(7), out: string[] = []; for (let i = 0; i < 3000; i++) {
     const d = randomDesign(r), x = JSON.parse(J(d)); out.push(J(d)); if (i % 2) { x.segments = 1 + Math.floor(5 * r()); x.ends = Math.floor(3 * r()); } if (i % 3 === 0) x.name = 'Ab c';
-    for (const q of ['wall', 'throatD', 'insulation', 'grainLength', 'caseOd', 'exitD']) if (r() < 0.2) x[q] *= 0.2 + 3 * r(); if (r() < 0.2) x.burn = { r7: 3 + 9 * r(), n: r() }; if (r() < 0.2) x.make = { route: 'weld', look: 'rt', proof: 1.1, charge: 'none' }; out.push(J(readDesign(x)));
+    for (const q of ['wall', 'throatD', 'insulation', 'grainLength', 'caseOd', 'exitD']) if (r() < 0.2) x[q] *= 0.2 + 3 * r(); x.caseOd = Math.min(400, Math.max(80, x.caseOd)); if (r() < 0.2) x.burn = { r7: 3 + 9 * r(), n: r() }; if (r() < 0.2) x.make = { route: 'weld', look: 'rt', proof: 1.1, charge: 'none' }; out.push(J(readDesign(x)));
   } assert.equal(digest(out), 'a586c39238f3dca1');
   for (const p of ['star', 'circular', 'slots'] as const) { const d = setPort(SANDBOX, p); assert.ok(isPlain(d)); assert.deepEqual(fieldsOf(d, true), FIELDS.filter((f) => !f.port || f.port === p)); }
 });

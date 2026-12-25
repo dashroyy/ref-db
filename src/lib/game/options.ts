@@ -8,6 +8,7 @@ import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
 import { caseRi, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { exitMax, throatMax, wideOf } from './nozzlepath.ts';
 import { pinRoom } from './pins.ts';
+import { stepOf } from './span.ts';
 import { CASE_METALS, familyOf, type Family, type Propellant } from './stock.ts';
 
 export type Part = 'motor' | 'plug' | 'case' | 'insulation' | 'charge' | 'propellant' | 'closure' | 'bolts' | 'seal' | 'throat' | 'cone';
@@ -144,7 +145,7 @@ const RARE = ['dome', 'domeWall', 'endInsulation', 'segments', 'ends', 'rhoP', '
 /** The sizes of a part, in the order of the grid. Read one with readSize, and set it with writeSize. */
 export function sizesOf(part: Part, d: MotorDesign, sandbox: boolean): SizeRow[] {
   const all = fieldsOf(d, true).filter((f) => f.part === part); for (const [key, after] of Object.entries(AFTER)) { const i = all.findIndex((f) => f.key === key); if (i < 0) continue; const [f] = all.splice(i, 1); all.splice(all.findIndex((q) => q.key === after) + 1, 0, f); }
-  return all.map((f) => { const [min, max] = rangeOf(f, d); return { key: f.key, label: f.label, unit: f.unit, min, max, step: f.step, rare: RARE.includes(f.key), ...(f.sandbox && !sandbox ? { shut: f.key === 'caseOd' ? 'The customer fixed it' : 'Stock values in a contract' } : {}) }; });
+  return all.map((f) => { const [min, max] = rangeOf(f, d); return { key: f.key, label: f.label, unit: f.unit, min, max, step: stepOf(f, d), rare: RARE.includes(f.key), ...(f.sandbox && !sandbox ? { shut: f.key === 'caseOd' ? 'The customer fixed it' : 'Stock values in a contract' } : {}) }; });
 }
 export { getField as readSize, idOf };
 /** Sets a size, held to its range and step. A new diameter or length takes the nozzle with it. */
