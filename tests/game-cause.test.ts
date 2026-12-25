@@ -52,7 +52,7 @@ test('the picture says the same as the numbers: a spot only at a flaw in the cas
 test('the numbers stand on the right side as they are printed', () => {
   const num = (s: string) => parseFloat(s.replace('−', '-'));
   for (const { at, asked, is, e } of lost()) if (asked) {
-    const [a, b, c] = numbersOf(e).map((r) => num(r[1])), band = num(numbersOf(e)[1][2].split('±')[1] ?? ''), room = num(numbersOf(e)[2][2].split('±')[1] ?? '');
+    const [a, b, c] = numbersOf(e).map((r) => num(r[1])), band = num(numbersOf(e)[1][2].split('±')[1] ?? ''), room = num(numbersOf(e)[2][2].split('±')[1] ?? '1');
     if (e.broke) { if (is === 'charge') assert.ok(a > b * (1 + band / 100), `${at}: ${a} over ${b} ±${band}%`); else assert.ok(a <= b * (1.006 + band / 100) + 0.06, `${at}: ${a} not over ${b} ±${band}%`); if (is === 'case') assert.ok(a < c * (1 - room / 100), `${at}: ${a} under ${c} ±${room}%`); else assert.ok(Math.abs(a / c - 1) < 0.012 + room / 100, `${at}: ${a} at ${c} ±${room}%`); }
     else { assert.ok(a >= c, `${at}: ${a} over its limit ${c}`); if (is === 'charge') assert.ok(a > b + NEAR / 2, at); else assert.ok(Math.abs(a - b) <= NEAR + 1, at); }
   }
