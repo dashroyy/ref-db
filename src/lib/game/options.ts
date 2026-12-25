@@ -193,9 +193,10 @@ export function atSize(d: MotorDesign, D: number): MotorDesign {
 }
 /** A random motor for the sandbox, with any of the choices and of any diameter that it takes: as many between 40 and 80 mm as between 400 and 800. For the tests, and for a page that asks for more than randomDesign gives. */
 export function randomMotor(r: () => number): MotorDesign {
-  let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour', 'mount']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d)), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
+  let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour', 'mount']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d) && !(key === 'contour' && o.v === 'drawn')), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
   d = atSize(d, Math.round(DIAMETERS[0] * (DIAMETERS[1] / DIAMETERS[0]) ** r()));
   for (const f of LATER) if (f.has!(d) && f.port !== 'drawn') { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); }
-  if (d.profile) d = randomWall(d, r);
-  return d.port.kind === 'drawn' ? randomHand(d, r) : d.port.kind === 'rod' && d.port.rodD > rodRoom(d) ? setField(d, 'rodD', rodRoom(d), true) : d; // the gas has to get past the rod
+  d = d.port.kind === 'drawn' ? randomHand(d, r) : d.port.kind === 'rod' && d.port.rodD > rodRoom(d) ? setField(d, 'rodD', rodRoom(d), true) : d; // the gas has to get past the rod
+  // a nozzle drawn by hand comes last, for one motor in four, with numbers made from the motor itself: so all the rest of the motor, and the next one, are those that `r` gave before there was a drawing board
+  let s = 1; for (const c of idOf(d)) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const own = () => (s = (s * 16807) % 2147483647) / 2147483647; own(); return own() < 0.25 ? randomWall(d, own) : d;
 }
