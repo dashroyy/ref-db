@@ -285,7 +285,7 @@ function start() {
   const cards = (all = '#legend, #verdict, #wall, #beside'): Rect[] => { const s = stage.getBoundingClientRect(); return [...document.querySelectorAll<HTMLElement>(all)].flatMap((e) => { if (e.offsetParent === null) return []; const r = e.getBoundingClientRect(); return r.height && r.top < s.bottom - 4 && r.bottom > s.top + 4 && r.left < s.right && r.right > s.left ? [{ x0: r.left - s.left, x1: r.right - s.left, y0: r.top - s.top, y1: r.bottom - s.top }] : []; }); };
   /** Where the camera must stand for a view, with the motor as large as the free part of the picture allows. */
   const viewOf = (name: string): Place => {
-    if (name.startsWith('hall.')) { const W = stage.clientWidth, H = stage.clientHeight, all = freeParts(W, H, cards()), q = all.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), e = px(10); return hallView.hall!.place(name === 'hall.close', cam.fov, W, H, { l: q.l + e, r: q.r + e, t: q.t + e, b: q.b + e }); }
+    if (name.startsWith('hall.')) { const W = stage.clientWidth, H = stage.clientHeight, all = freeParts(W, H, cards()), q = all.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), e = px(10); return hallView.hall!.place(name === 'hall.close' ? 'close' : name === 'hall.wide' ? 'wide' : 'near', cam.fov, W, H, { l: q.l + e, r: q.r + e, t: q.t + e, b: q.b + e }); }
     if (name === 'range.auto') name = autoOf(); const [p, to] = name === 'studio.here' ? [hereDir, [0, 0, 0]] : angleOf(name), W = stage.clientWidth, H = stage.clientHeight, free = freeParts(W, H, cards()), see = shown(name, [p[0] - to[0], p[1] - to[1], p[2] - to[2]]), mid = (q: Inset) => [(q.l - q.r) / 2, (q.t - q.b) / 2];
     if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); const d = shotDesign(); return (name.startsWith('range') ? rangePlace(name, { exit: range.exit, head: range.exit.x - overall(d).length / 1000, R: d.caseOd / 2000, K: range.size, near: nearer(d.caseOd), also: range.person ? [0, 1.75].flatMap((y) => [-0.3, 0.3].map((x): V3 => [range.person!.x + x, y, range.person!.z])) : [] }, cam.fov, W, H, q) : null) ?? [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
     const fits = free.map((q) => { const keep = { l: q.l + see.room.l, r: q.r + see.room.r, t: q.t + see.room.t, b: q.b + see.room.b }; return { keep, ...fitView(see.points, [p[0] - to[0], p[1] - to[1], p[2] - to[2]], cam.fov, W, H, keep) }; }), best = fits.reduce((a, b) => (b.size > a.size ? b : a));
@@ -305,7 +305,8 @@ function start() {
   const tips = makeTips();
   // Make is the bench with other panes round it: the motor is closed there and without paint, so that the seam or the marks of the route can be seen
   // The machine hall of the page Make (hall/view.ts). It is built when Make is opened for the first time
-  const hallView = makeHallView({ renderer, materials: M, design: () => D, making: () => making && mode === 'studio', calm: reduce, changed: (on) => { limits(on); build(); wake(20); }, aim: (time) => aimAt('hall.near', time) });
+  const hallView = makeHallView({ renderer, materials: M, design: () => D, making: () => making && mode === 'studio', calm: reduce, changed: (on) => { limits(on); build(); wake(20); }, aim: (time, view = 'near') => aimAt(`hall.${view}`, time), plan: () => making_.shown, mark: (day) => making_.mark(day), moved: refit,
+    compile: function* (hall) { hall.quality(QUALITY[q]); for (const o of [...hall.scene.children]) { let lamp = false; o.traverse((v) => { lamp ||= (v as THREE.Light).isLight; }); if (lamp || (o as THREE.Object3D & { camera?: unknown }).camera) continue; for (const part of o.children.length ? [...o.children] : [o]) { renderer.setRenderTarget(composer.renderTarget1); renderer.compile(part, cam, hall.scene); renderer.setRenderTarget(null); yield; } } } });
   const limits = (on: boolean) => { if (mode !== 'studio') return; ctl.minDistance = on ? 0.45 : stress.on ? 0.07 : 0.25; ctl.maxDistance = on ? 16 : 9; ctl.maxPolarAngle = Math.PI * (on ? 0.495 : 0.62); };
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: '' } : D);
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name || firm().name) studio.restyle(worn()); select(v ? null : item); };
@@ -910,7 +911,7 @@ function start() {
     tellPerson(); clock += dt; ctl.update(); stepLost(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (making && hallView.raise()) { busy = true; since = 0; }
-    if (hallView.on) { hallView.follow(); if (hallView.hall!.step(dt)) busy = true; if (Math.abs(1 - expo) > 2e-3) { expo += (1 - expo) * 0.2; busy = true; } } else if (mode === 'studio') {
+    if (hallView.on) { hallView.follow(); hallView.tick(dt); if (hallView.hall!.step(dt)) busy = true; if (Math.abs(1 - expo) > 2e-3) { expo += (1 - expo) * 0.2; busy = true; } } else if (mode === 'studio') {
       if (aimed) { toRay(aimed); stress.point(ray); aimed = null; }
       if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; label($('b-play'), 'Play', 'play'); } setBurn(v); }
       if (studio.step(dt)) busy = true; if (Math.abs(1.05 - expo) > 2e-3) { expo += (1.05 - expo) * 0.2; busy = true; }
@@ -957,7 +958,7 @@ function start() {
     waits = window.setTimeout(() => sorry.append(h('button', { type: 'button', textContent: 'Load the page again', onclick: () => location.reload() })), 5000);
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    clearTimeout(waits); sorry.hidden = true; for (const s of Object.values(shades)) s.setOn(false); studio.scene.environment = studioEnvironment(renderer);
+    clearTimeout(waits); sorry.hidden = true; for (const s of Object.values(shades)) s.setOn(false); studio.scene.environment = studioEnvironment(renderer); hallView.hall?.relight(renderer);
     if (ready) { range.forget(); range.smoke.bake(renderer, weak ? 96 : 256); world(); } else rising = yard = null; compiled = null;
     if (losses > 1 && pace && q !== 'low') { const steps = Object.keys(QUALITY) as Q[]; q = steps[steps.indexOf(q) - 1]; pace = makePace(q, 60, pace.first as Q); tellQuality(); } // twice in one visit: this quality is too much for it
     build(); was = performance.now(); wake(20);
