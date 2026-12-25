@@ -329,9 +329,10 @@ const burns = new Map<string, BurnBack>();
 /**
  * The burn-back of a design. `n` is only the fineness of its picture: the curve is exact. `nodes`: the steps of a charge whose shape changes along the way, 32 while a size is dragged. The last few are
  * kept, by the charge as cast (chargeOf): a new nozzle, material, name or paint leaves it as it was. The result is shared, so do not write into it.
+ * A charge whose shape changes has no picture: with n under 100, as the orders ask, burnBackFor gives it the quick march of 32 steps, whose peak is up to 1.7% low. It is kept under a name of its own. Under that of the full march, whoever asks next for the same charge would be given the quick one.
  */
 export const burnBackOf = (d: MotorDesign, n = 240, nodes = 96): BurnBack => {
-  const plain = isPlain(d), c = chargeOf(d), key = `${plain ? n : `z${nodes}`} ${JSON.stringify(c)}`, b = burns.get(key) ?? (plain || nodes >= 96 ? burnBackFor(d, 160, n) : burnBack3(c, 12, nodes)); burns.delete(key); burns.set(key, b); if (burns.size > 8) burns.delete(burns.keys().next().value!); return b;
+  const plain = isPlain(d), c = chargeOf(d), key = `${plain ? n : `z${n < 100 ? 32 : nodes}`} ${JSON.stringify(c)}`, b = burns.get(key) ?? (plain || nodes >= 96 ? burnBackFor(d, 160, n) : burnBack3(c, 12, nodes)); burns.delete(key); burns.set(key, b); if (burns.size > 8) burns.delete(burns.keys().next().value!); return b;
 };
 
 /** Mass of the case tube, its insulation and the charge, kg, for the lessons. The domes, closures and nozzle are left out: massOf has them all. */
