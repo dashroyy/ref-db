@@ -46,11 +46,11 @@ test('after the batch the story of a motor that held says what its cracks did to
 
 // ---- the inspection of a wound case ----
 const wound = (wall: number): MotorDesign => ({ ...setMake(setMetal(SANDBOX, 'carbon'), { route: 'wound', look: 'none' }), wall, insulation: 6 }), order = termsOf(null);
-const planned = (d: MotorDesign) => { const bb = burnBackOf(d), p = planOf(d, bb, order), s = strengths(d); return { p, has: Math.min(s.case, s.dome) / soundOf(d, bb, order).most, says: sayKnock(d, order) }; };
+const planned = (d: MotorDesign) => { const bb = burnBackOf(d), p = planOf(d, bb, order), s = strengths(d); return { p, has: Math.min(s.case, s.dome) / d.jointEff /* what the real case holds: the allowance for one that nobody looked at is on paper only */ / soundOf(d, bb, order).most, says: sayKnock(d, order) }; };
 
 test('a wound case that keeps enough strength after the largest knock: no inspection saves a motor, and the page says so', () => {
   const { p, has, says } = planned(wound(1.05)); assert.ok(has * (1 - KNOCK_MOST) > 1, String(has)); assert.equal(p.risk.by.flaw, 0); for (const look of ['rt', 'ut', 'both'] as const) { const d = setMake(wound(1.05), { look }); assert.equal(shareLost(planOf(d, burnBackOf(d), order)), shareLost(p), `${look} shows the same losses`); }
-  assert.match(says, /at most 35% of the strength/); assert.ok(says.includes(`holds ${(Math.floor(100 * has) / 100).toFixed(2)} ×`) && says.includes('saves no motor') && says.includes('less than 1.54 ×'), says);
+  assert.match(says, /at most 35% of the strength/); assert.ok(says.includes(`holds ${(Math.floor(100 * has) / 100).toFixed(2)} ×`) && says.includes('saves no motor') && says.includes('the strength counts for only 0.85'), says); const seen = setMake(wound(1.05), { look: 'ut' }); assert.match(sayKnock(seen, order), /without it the strength would count for only 0\.85 .*thicker/); assert.ok(sayKnock(seen, order).includes(`holds ${(Math.floor(100 * has) / 100).toFixed(2)} ×`), 'the same case with an inspection holds as much');
 });
 
 test('a wound case with less to spare is lost to knocks, and then an inspection pays', () => {
@@ -58,7 +58,7 @@ test('a wound case with less to spare is lost to knocks, and then an inspection 
 });
 
 test('the words of an inspection fit the case: a weld is named only where there is one', () => {
-  const says = (d: MotorDesign) => choicesOf(d).find((c) => c.key === 'look')!.options.map((o) => o.about).join(' '); assert.match(says(setMake(SANDBOX, { route: 'weld' })), /weld then counts for less/); assert.doesNotMatch(says(setMake(SANDBOX, { route: 'flow' })), /weld/); assert.doesNotMatch(says(wound(1)), /weld|deeper than|flaw/i); assert.match(says(wound(1)), /a tenth of their strength/);
+  const says = (d: MotorDesign) => choicesOf(d).find((c) => c.key === 'look')!.options.map((o) => o.about).join(' '); assert.match(says(setMake(SANDBOX, { route: 'weld' })), /A weld or a wound case then counts for less/); assert.doesNotMatch(says(setMake(SANDBOX, { route: 'flow' })), /weld/); assert.doesNotMatch(says(wound(1)), /weld|deeper than|flaw/i); assert.match(says(wound(1)), /a tenth of their strength/); assert.match(says(wound(1)), /its strength counts for 0\.85 \(game value\)/);
 });
 
 test('before the call only the two days that size the design are open, and neither answers it', () => {

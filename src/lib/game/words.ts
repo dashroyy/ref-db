@@ -200,7 +200,7 @@ export const WORDS: Record<string, string> = {
   'Usual limits, no order': 'What this game asks of any motor. There is no customer and no score. The burst factor, the 180 °C and the range from −40 to +60 °C are those of the demonstration order, and the rest are first screens of the topic pages. How much it should push is up to you.',
   'Peak ÷ mean pressure': 'How far the highest pressure lies above the mean over the action time. The case is built for the peak, so a level burn uses it best: 1 would be perfectly level.',
   'Space filled': 'Propellant ÷ the room inside the insulation, over the length of the charge. The rest is the port.',
-  'Your call': `What you expect from the first motor: peak pressure, action time and impulse. Each of the three numbers has 100 points when it is exact, and none when it is ${Math.round(100 * CALL_SPAN)}% off. It is 10% of the score, and only the first firing of an order counts.`,
+  'Your call': `What you expect from the first motor: peak pressure, action time and impulse. Each has 100 points when it is exact, and none when it is ${Math.round(100 * CALL_SPAN)}% off. It is 10% of the score. Only the first firing counts, or the drawing if the shop left a fault in that motor.`,
   Rival: 'Another maker with a sound design for the same order. A line that is as good as the rival has 50 points, and a better one has up to 100.',
   Points: 'From 0 to 100 for each line. The customer has said how much each line counts, and the weighted points make the total.',
   Cost: 'The bill of the batch divided by its motors: material, tools, work, checks, and what the shop has to make again. The prices of work and propellant are game values.',
