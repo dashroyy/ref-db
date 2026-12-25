@@ -285,7 +285,8 @@ th[aria-sort] .th-dir { display: inline; }
 .reft th:not(.l) .th-dir { right: 100%; margin: 0.5em 0.35rem 0 0; } /* a column of numbers ends at the right edge, where the next heading would cover the arrow */
 th[aria-sort='ascending'] .th-dir { border-bottom-color: currentColor; transform: translateY(-0.2rem); }
 th[aria-sort='descending'] .th-dir { border-top-color: currentColor; transform: translateY(0.05rem); }
-.sl-markdown-content .tbl-copy { display: block; margin: 0.35rem 0 0 auto; padding: 0.3rem 0.5rem; font: 500 0.82rem/1.2 var(--sl-font); color: var(--sl-color-gray-3); background: none; border: 0; border-radius: var(--r1); cursor: pointer; }
+.sl-markdown-content .tbl-acts { display: flex; justify-content: flex-end; gap: 0.25rem; margin: 0.35rem 0 0; }
+.sl-markdown-content .tbl-copy { margin: 0; padding: 0.3rem 0.5rem; font: 500 0.82rem/1.2 var(--sl-font); color: var(--sl-color-gray-3); background: none; border: 0; border-radius: var(--r1); cursor: pointer; }
 .sl-markdown-content .tbl-copy:hover { color: var(--sl-color-white); background: var(--hud-raise2); }
 
 /* ---------- the end of the page: next topic and the rest of the phase ---------- */
@@ -293,6 +294,7 @@ th[aria-sort='descending'] .th-dir { border-top-color: currentColor; transform: 
 .rf-meta { display: flex; flex-wrap: wrap; gap: 0.3rem 1.5rem; font-size: 0.85rem; color: var(--sl-color-gray-3); }
 .rf-meta > * { margin: 0; }
 .rf-meta a { color: var(--sl-color-text-accent); }
+.rf-meta .rf-wrong { color: inherit; }
 .rf-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 @media (max-width: 40rem) { .rf-pager { grid-template-columns: 1fr; } .rf-pager > span:empty { display: none; } }
 .rf-card {

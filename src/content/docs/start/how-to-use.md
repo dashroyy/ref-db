@@ -67,7 +67,8 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
   toughness ($K_{IC}$) changes much with heat treatment, orientation, thickness and temperature. The site always shows
   it as indicative.
 - **Corrections.** [What changed](../changes/) lists each number, formula or statement that was corrected, with the old
-  value. A page with corrections has a link to them at its foot.
+  value. A page with corrections has a link to them at its foot. If you find an error, use **Report an error** at the
+  calculator, the table or the foot of the page: it opens a text on GitHub that you can read and change before you send it.
 
 :::caution[Screening values, not design allowables]
 All the content is for learning and early sizing. Before you build anything, verify against the current issue of the

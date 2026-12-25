@@ -45,6 +45,7 @@ const tex = (t: string) => katex.renderToString(t, { throwOnError: true, strict:
             <li><p data-step-say set:html={sayOf(s, v)} />{s.tex && <div class="pb-tex" set:html={tex(s.tex)} />}<p class="pb-work" data-step-work set:html={s.work(v)} /></li>
           ))}
         </ol>
+        <button type="button" data-do="report" class="pb-wrong" aria-haspopup="dialog">Report an error</button>
       </div>
     </details>
   ); })}
@@ -88,6 +89,10 @@ const tex = (t: string) => katex.renderToString(t, { throwOnError: true, strict:
         const b = (e.target as Element).closest<HTMLButtonElement>('[data-do]'); if (!b) return;
         if (b.dataset.do === 'hint') open(hint, b, hint.hidden);
         if (b.dataset.do === 'steps') { open(steps, b, steps.hidden); seen = true; }
+        if (b.dataset.do === 'report') {
+          const page = `${location.origin}${location.pathname}`, told = unit && +unit.value >= 0 ? ` ${p.units[+unit.value].u}` : p.units[0].u && !unit ? ` ${p.units[0].u}` : '';
+          (await import('../scripts/report')).openReport({ kind: 'Problem', name: card.querySelector('.pb-t')!.textContent!, page: `${page}#${anchor(p.id)}`, link: `${page}?problem=${p.id}&n=${n}#${anchor(p.id)}`, values: [['Problem', [{ k: `Set ${n}`, v: $('.pb-text').textContent!, d: '' }, { k: 'My answer', v: answer.value.trim() ? `${answer.value.trim()}${told}` : '', d: '' }]]] });
+        }
         if (b.dataset.do === 'new') { draw(anySet()); tell('New numbers.'); answer.focus({ preventScroll: true }); }
         if (b.dataset.do === 'link') {
           const url = `${location.origin}${location.pathname}?problem=${p.id}&n=${n}#${anchor(p.id)}`; let t = 'Link copied. It opens this problem with these numbers.';
@@ -153,6 +158,8 @@ const tex = (t: string) => katex.renderToString(t, { throwOnError: true, strict:
   .pb-say[data-kind='no'] { border-color: color-mix(in srgb, var(--rd-warn) 45%, var(--rd-line)); background: color-mix(in srgb, var(--rd-warn) 9%, transparent); }
   .pb-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .pb button.pb-set { margin-left: auto; color: var(--rd-muted); border-color: transparent; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .pb button.pb-wrong { justify-self: end; padding: 0 0.5rem; color: var(--rd-muted); border-color: transparent; font-size: 0.82rem; }
+  .pb-steps[hidden] + .pb-wrong { display: none !important; }
   .pb-hint { max-width: 44rem; padding-left: 0.9rem; border-left: 2px solid var(--rd-blue); }
   .pb-hint b { font-weight: 600; }
   .pb-steps { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; counter-reset: s; }
@@ -167,5 +174,5 @@ const tex = (t: string) => katex.renderToString(t, { throwOnError: true, strict:
     .pb label.pb-a { flex: 1 1 9rem; } .pb label.pb-u { flex: 0 1 8.5rem; }
     .pb-w { flex: 1 0 100%; padding: 0; }
   }
-  @media print { .pb-bar, .pb-go, .pb-say, .pb-u, .pb-lead a { display: none !important; } .pb { break-inside: avoid; } .pb-a { width: 14rem; } }
+  @media print { .pb-bar, .pb-wrong, .pb-go, .pb-say, .pb-u, .pb-lead a { display: none !important; } .pb { break-inside: avoid; } .pb-a { width: 14rem; } }
 </style>

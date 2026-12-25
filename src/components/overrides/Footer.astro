@@ -9,6 +9,7 @@ import Count from '../Count.astro';
 import Visits from '../Visits.astro';
 import { PHASES, route, around, hrefOf, toSlug, word } from '../../data/zones.mjs';
 import { day, lastChecked } from '../../data/changes';
+import { bodyOf, issueUrl } from '../../lib/report';
 
 const base = import.meta.env.BASE_URL;
 const slug = toSlug(Astro.url.pathname, base);
@@ -24,6 +25,8 @@ const ph = here ? PHASES.find((p) => p.k === here.phase)! : null;
 const phaseRest = here ? items.filter((z) => z.phase === here.phase && z.key !== here.key) : [];
 const hidden = phaseRest.filter((z) => !z.core).length;
 const checked = lastChecked(slug); // a page with a correction: when it was last checked, and what was wrong
+// the values of a tool never go in here: the calculators, the tables and the problems have a report button of their own
+const wrong = { kind: 'Page' as const, name: Astro.locals.starlightRoute?.entry.data.title ?? slug, page: new URL(Astro.url.pathname, Astro.site).href };
 const phaseOfItem = (k: string) => PHASES.find((p) => p.k === k)!;
 ---
 
@@ -31,6 +34,7 @@ const phaseOfItem = (k: string) => PHASES.find((p) => p.k === k)!;
   <div class="rf-meta">
     <LastUpdated />
     {checked && <p class="rf-checked">Last checked: <time datetime={checked.date}>{day(checked.date)}</time>. <a href={`${base.replace(/\/?$/, '/')}start/changes/?page=${slug}`}>{checked.n === 1 ? 'One correction' : `${checked.n} corrections`}</a></p>}
+    <a class="rf-wrong" href={issueUrl(`Error: ${wrong.name}`, bodyOf(wrong)).url} target="_blank" rel="noopener noreferrer" title="Opens a new issue on GitHub that you can read and change before you submit it">Report an error on this page</a>
   </div>
   {navs.filter((n) => n.prev || n.next).map(({ cls, what, prev, next }) => (
     <nav class={`rf-pager ${cls}`} aria-label={`Previous and next ${what ? 'key topic' : 'on the route'}`}>
