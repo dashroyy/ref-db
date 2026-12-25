@@ -166,7 +166,7 @@ const STUDY = makeStudy({ parts: 10, trials: 3, partSd: 12, repSd: 1.2, bias: [0
     let draw: (() => void) | null = null;
 
     // an acceptance limit rounds into the tolerance: up at the lower limit, down at the upper one
-    const inward = (v: number, dir: 1 | -1) => { const p = 10 ** (2 - Math.floor(Math.log10(Math.abs(v) || 1))); return g3((dir > 0 ? Math.ceil(v * p - 1e-9) : Math.floor(v * p + 1e-9)) / p); };
+    const inward = (v: number, dir: 1 | -1) => { const p = Math.abs(v) >= 100 ? 1 : Math.abs(v) >= 10 ? 10 : 100; return g3((dir > 0 ? Math.ceil(v * p - 1e-9) : Math.floor(v * p + 1e-9)) / p); };
 
     // ---- uncertainty and decision ----
     function runUnc(rows: Row[], notes: [string, string][]) {
