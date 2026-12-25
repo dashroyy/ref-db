@@ -1,15 +1,16 @@
 // The numbers behind "How a motor works", the first chapter of Guide (src/game/works.ts shows it, src/game/scenes/works.ts draws it). One small motor of fixed sizes, and every number from the functions
 // that the bench uses. No page and no canvas in here.
 //   SMALL            a round hole in one piece: scenes 1, 2, 5 and 6
-//   SHAPES           the same case with four shapes of the hole, each with the throat that brings it to 7 MPa: scene 3
+//   SHAPES           the same case and the same length of charge with four shapes of the hole, each with the throat that brings it to 7 MPa: scene 3
 //   settleAt(D)      what the pressure comes to with a throat of D mm, and whether the case holds it: scene 4
 //   alongNozzle(d)   Mach number, speed, pressure and temperature from the closure to the exit: scene 5
+//   cutAt(u)         the thrust with the cone cut off after a share of its length: scene 5
 //   behind(t)        the case behind t mm of insulation, during the burn and while it cools: scene 6
 //   doesOf(part)     what a part is for, in a dozen words, with its own number where there is one: scene 1
 import { gasConstant, machFromArea, pressureRatio } from '../nozzle.ts';
 import { burnBackOf, caseLimit, setField } from './contract.ts';
 import { endsRun, gasTemp } from './heat.ts';
-import { P_AMB, fire, grainOd, metalOf, propOf, type Firing, type MotorDesign } from './motor.ts';
+import { P_AMB, fire, grainOd, metalOf, propOf, thrustOf, type Firing, type MotorDesign } from './motor.ts';
 import { nozzlePath, wallAt, type PartKey } from './outline.ts';
 
 const CASE = { caseOd: 200, wall: 1.2, uts: 1520, jointEff: 0.9, caseRho: 7850, insulation: 4.8, grainLength: 560, coneDeg: 15, dome: 0.5, joint: 'thread', bolts: { n: 24, size: 8, cls: '10.9' } } satisfies Partial<MotorDesign>;
@@ -19,10 +20,10 @@ export const SMALL: MotorDesign = { ...CASE, endInsulation: 8, port: { kind: 'ci
 export const EVEN: MotorDesign = { ...SMALL, segments: 2, ends: 2, throatD: 30.2, exitD: 85.4 };
 export type Shape = 'round' | 'star' | 'slots' | 'end';
 export const SHAPES: Record<Shape, MotorDesign> = {
-  round: SMALL,
-  star: { ...SMALL, port: { kind: 'star', points: 6, tipD: 120, valleyD: 60, open: 0.4, fillet: 4 }, throatD: 35.1, exitD: 99.3 },
-  slots: { ...SMALL, port: { kind: 'slots', slots: 8, coreD: 50, slotW: 8, slotD: 164 }, throatD: 51.9, exitD: 146.8 },
-  end: { ...SMALL, grainLength: 500, port: { kind: 'end' }, throatD: 10.4, exitD: 29.1, insert: 'tungsten' },
+  round: { ...SMALL, insert: 'tungsten', throatD: 35.7, exitD: 101 }, // the same insert in all four: the tiny throat of the last one would wear away in graphite
+  star: { ...SMALL, insert: 'tungsten', port: { kind: 'star', points: 6, tipD: 120, valleyD: 60, open: 0.4, fillet: 4 }, throatD: 35.9, exitD: 101.5 },
+  slots: { ...SMALL, insert: 'tungsten', port: { kind: 'slots', slots: 8, coreD: 50, slotW: 8, slotD: 164 }, throatD: 51.9, exitD: 146.8 },
+  end: { ...SMALL, insert: 'tungsten', port: { kind: 'end' }, throatD: 10.4, exitD: 29.4 },
 };
 const keep = <A, B>(f: (a: A) => B) => { const all = new Map<string, B>(); return (a: A) => { const k = JSON.stringify(a); let v = all.get(k); if (!v) all.set(k, (v = f(a))); return v; }; };
 /** A firing at 20 °C. Without `holds` the case can burst. */
@@ -54,6 +55,14 @@ export const alongNozzle = keep((d: MotorDesign): { at: Along[]; throat: number;
 });
 /** The same at any share of the way. */
 export function placeAt(d: MotorDesign, u: number): Along { const { at } = alongNozzle(d), q = Math.min(1, Math.max(0, u)) * (at.length - 1), i = Math.min(at.length - 2, Math.floor(q)), a = at[i], b = at[i + 1], m = (n: keyof Along) => a[n] + (q - i) * (b[n] - a[n]); return { x: m('x'), r: m('r'), u, M: m('M'), v: m('v'), p: m('p'), T: m('T') }; }
+
+/** The motor at the moment of its highest thrust, with only the share u of its cone behind the throat. `F`: N. `r`: radius of the wall there, mm. `v`: speed of the gas where the cone ends, m/s. `gain`: the thrust against that of the throat alone. */
+export interface Cut { d: MotorDesign; r: number; F: number; M: number; v: number; p: number; gain: number }
+const most = keep((d: MotorDesign) => shotOf(d).frames.reduce((a, q) => (q.F > a.F ? q : a)));
+export const cutAt = keep((u: number): Cut => {
+  const q = most(SMALL), P = propOf(SMALL), exitD = SMALL.throatD + u * (SMALL.exitD - SMALL.throatD), d = { ...SMALL, exitD }, M = u > 0 ? machFromArea((exitD / SMALL.throatD) ** 2, P.gamma, true) : 1, F = thrustOf(d, q.p, q.throat);
+  return { d, r: exitD / 2, F, M, v: M * Math.sqrt(P.gamma * gasConstant(P) * (gasTemp(M, P) + 273)), p: q.p * pressureRatio(M, P.gamma), gain: F / thrustOf({ ...SMALL, exitD: SMALL.throatD }, q.p, q.throat) - 1 };
+});
 
 /** The range of the insulation in scene 6, mm. */
 export const RUBBER = { from: 2, to: 12, step: 0.5, start: 8 };

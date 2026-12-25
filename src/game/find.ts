@@ -52,4 +52,5 @@ export function makeFind(hooks: { now(): { d: MotorDesign; order: Order | null; 
   list.addEventListener('pointerdown', (e) => e.preventDefault()); /* the field keeps the focus */ list.addEventListener('click', (e) => take(hits[[...list.children].indexOf((e.target as Element).closest('li')!)]));
   // the key: not where a text is typed, because a size takes a sum such as 120/2
   addEventListener('keydown', (e) => { if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input:not([type=radio], [type=checkbox], [type=range]), select, dialog, #guide') || !box.getClientRects().length) return; e.preventDefault(); back = document.activeElement as HTMLElement; box.focus(); box.select(); });
+  return hooks.go; // Guide leads to the place of a word in the same way
 }

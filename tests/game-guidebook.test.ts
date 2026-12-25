@@ -3,14 +3,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { GROUPS, HOWTO } from '../src/lib/game/begin.ts';
-import { burnBackOf, review, sizeThroat } from '../src/lib/game/contract.ts';
-import { bondOf } from '../src/lib/game/heat.ts';
+import { FIELDS, LATER, burnBackOf, caseLimit, review, sizeThroat } from '../src/lib/game/contract.ts';
+import { endOf, type Stand } from '../src/lib/game/ends.ts';
+import { glossary, lookFor } from '../src/lib/game/glossary.ts';
+import { bondOf, gasTemp } from '../src/lib/game/heat.ts';
+import { CHOICES, PART_NAMES } from '../src/lib/game/options.ts';
+import { WORDS } from '../src/lib/game/words.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import { fire, metalOf, propOf } from '../src/lib/game/motor.ts';
-import { EVEN, RUBBER, SHAPES, SHOWN, SMALL, THROAT, alongNozzle, behind, crossing, doesOf, placeAt, settleAt, shotOf } from '../src/lib/game/works.ts';
+import { EVEN, RUBBER, SHAPES, SHOWN, SMALL, THROAT, alongNozzle, behind, crossing, cutAt, doesOf, placeAt, settleAt, shotOf } from '../src/lib/game/works.ts';
 import { H, W, pens, type Scene } from '../src/game/scene.ts';
 import { WORKS, type Held, type Work } from '../src/game/scenes/works.ts';
 import { sceneFor } from '../src/game/scenes/how.ts';
+import { pictureOf } from '../src/game/scenes/howwords.ts';
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), words = (s: string) => s.split(/\s+/).length;
 const near = (a: number, b: number, by: number, say = '') => assert.ok(Math.abs(a - b) <= by, `${say} ${a} against ${b}`);
@@ -29,11 +34,39 @@ test('the six pictures have one thing to move each, few words, and an answer in 
   for (const [k, name] of SHOWN) { assert.ok(words(doesOf(k)) <= 21, `${name}: ${words(doesOf(k))} words`); assert.ok(!/NaN|undefined|!/.test(doesOf(k))); }
 });
 
+// ---- the words and units that the box finds ----
+test('what a beginner did not know is found first, by its name and by its short form', () => {
+  for (const [name, ...typed] of [['MPa', 'mpa', 'megapascal'], ['kN', 'kn', 'kilonewton'], ['kN·s', 'kNs', 'kn s', 'kN·s'], ['°C', 'C', '°c', 'celsius'], ['Port', 'port', 'hole'], ['Nozzle throat', 'throat'], ['Burst ÷ maximum expected', 'burst', 'max expected', 'maximum expected', 'burst ÷ maximum expected'], ['Hoop stress at peak', 'hoop stress', 'hoop'], ['Pressure exponent', 'exponent', 'n', 'pressure exp'], ['Erosive burning', 'erosive'], ['Borescope', 'borescope', 'boresc'], ['FKM', 'fkm', 'viton'], ['EPDM', 'epdm'], ['D6AC', 'd6ac', 'd6ac steel'], ['Resonance', 'resonance', 'resonan'], ['1L', '1l', '1 L'], ['2T', '2t']])
+    for (const q of [name, ...typed]) { const f = lookFor(q); assert.equal(f.words[0]?.name, name, `“${q}”`); assert.ok(f.word, `“${q}” opens a chapter before the word`); }
+  assert.deepEqual(lookFor('resonance').words.map((w) => w.name), ['Resonance', '1L', '2T']); for (const q of ['MPa', 'kN', 'n']) assert.ok(!lookFor(q).ways.includes('shop'), `“${q}” offers the workshop`); // it was found inside “company”
+});
+test('a chapter is still found by its name and by its other words, before a word that only speaks of it', () => { for (const q of HOWTO) { const f = lookFor(q.want); assert.equal(f.ways[0], q.way, q.want); } for (const [q, way] of [['duel', 'duel'], ['tour', 'tour'], ['score', 'order'], ['save', 'start'], ['machines', 'shop']] as const) { const f = lookFor(q); assert.equal(f.ways[0], way, q); assert.ok(!f.word, q); } assert.equal(lookFor(' ').ways.length, HOWTO.length); assert.deepEqual(lookFor('xyzzy'), { ways: [], words: [], word: false }); });
+test('every word has a meaning, a picture and a place that is in the game', () => {
+  const all = glossary(), page = src('pages/game/index.astro') + src('game/panel.ts'), says = new Set(all.map((w) => w.say)), sizes = new Set<string>([...FIELDS, ...LATER].map((q) => q.key)); assert.equal(new Set(all.map((w) => w.name.toLowerCase())).size, all.length); for (const [name, say] of Object.entries(WORDS)) assert.ok(says.has(say) || all.some((w) => w.name === name), `${name} is not found`);
+  for (const w of all) { assert.ok(w.say.length > 10 && !/!|undefined|NaN/.test(w.say), `${w.name}: ${w.say}`); assert.ok(!/undefined/.test(w.place.text) && /^(In|On|Under|Among) /.test(w.place.text), w.place.text); const s = pictureOf(w.pic); assert.ok(s && s.alt.length > 40 && s.still > 0, `${w.name}: ${w.pic}`); const { hit, way, at } = w.place; assert.ok(hit || way || at, w.name); if (hit) assert.ok(hit.part in PART_NAMES); if (way) assert.ok(HOWTO.some((q) => q.way === way)); if (at) for (const [, id] of at.matchAll(/#([\w-]+)/g)) assert.ok(page.includes(`id="${id}"`), at); if (at?.startsWith('#card')) assert.ok(page.includes(/data-k=([\w-]+)/.exec(at)![1]), at); if (hit?.size) assert.ok(sizes.has(hit.size), hit.size); if (hit?.choice) { const c = CHOICES.find((q) => q.key === hit.choice); assert.ok(c, hit.choice); if (hit.v) assert.ok(c.options.some((o) => o.v === hit.v), `${w.name}: ${hit.v}`); } }
+});
+test('a unit is set against things that are as large as it says', () => {
+  const g = 9.80665, say = (n: string) => glossary().find((w) => w.name === n)!.say, f = shotOf(SMALL), F = Math.max(...f.frames.map((q) => q.F)); near((10 * g) / 1e-4 / 1e6, 1, 0.03, '10 kg on 1 cm²'); near(1 / 0.101325, 10, 0.2, 'the air'); near((1025 * g * 1000) / 1e6, 10.1, 0.1, 'the sea'); near(1000 / g, 100, 3, '1 kN'); near(1000 / 100, 10, 1e-9, '1 kN·s on 100 kg'); near(f.peak, +/to ([\d.]+) MPa/.exec(say('MPa'))![1], 0.5); near(F / 1000, +/to ([\d.]+) kN/.exec(say('kN'))![1], 0.5); near(F / g, 1060, 60, 'a small car'); near(gasTemp(0, propOf(SMALL)), +/pictures has ([\d,]+)/.exec(say('°C'))![1].replace(',', ''), 50); assert.ok(say('°C').includes(`${caseLimit(SMALL)} °C`) && say('D6AC').includes(`${SMALL.uts.toLocaleString('en-GB')} MPa`));
+});
+
+// ---- where a chapter ends ----
+test('each way ends at something that can be done or seen now, whatever the motor stands like', () => {
+  const page = src('pages/game/index.astro') + src('game/panel.ts') + src('game/looktest.ts'), stands: [string, Stand][] = (['contract', 'sandbox', 'lesson'] as const).flatMap((bench) => [null, { missed: [], stale: false }, { missed: [1], stale: false }, { missed: [], stale: true }].flatMap((found) => [false, true].map((done): [string, Stand] => [`${bench} ${JSON.stringify(found)} ${done}`, { bench, found, done }])));
+  const own = ['film', 'path', 'port', 'numbers', 'study', 'learn', 'start', 'board', 'shop', 'duel', 'find', 'tour']; // a window, a film, a list or a field that opens says it all by itself
+  for (const [name, s] of stands) for (const { way } of HOWTO) { const e = endOf(way, s); if (own.includes(way)) { assert.equal(e, null); continue; } if (!e) { assert.ok(way === 'order' || way === 'part' || (way === 'check' && s.bench !== 'contract'), `${way}, ${name}: nothing is said`); continue; } assert.ok(e.at.length && words(e.say) <= 26 && !/!|more |less |thick|wide|narrow|higher|lower/.test(e.say), `${way}, ${name}: ${e.say}`); for (const at of e.at) { const id = /^#([\w-]+)/.exec(at)![1]; assert.ok(page.includes(`id="${id}"`) || page.includes(`id: '${id}'`), at); } }
+  const met: Stand = { bench: 'contract', found: { missed: [], stale: false }, done: false }, red: Stand = { ...met, found: { missed: [1], stale: false } }; for (const s of [met, { ...met, done: true }]) { assert.ok(!endOf('works', s)!.at.includes('#b-check'), 'the grey button'); assert.match(endOf('check', s)!.say, /nothing to repair/); assert.match(endOf('check', s)!.open!, /all-met/); } assert.deepEqual(endOf('works', { ...met, done: true })!.at, ['#b-board']); assert.match(endOf('works', red)!.at[0], /\.bad/); assert.deepEqual(endOf('works', { ...met, found: null })!.at, ['#b-check']);
+});
+
 // ---- the numbers ----
 test('the motors of the chapter are drawn for the same pressure, and their curves have the shape that the words say', () => {
   for (const [k, d] of Object.entries(SHAPES)) { near(sizeThroat(d, 7).throatD, d.throatD, 0.31, k); near(shotOf(d).peak, 7, 0.08, k); } const F = (d: typeof SMALL) => { const f = shotOf(d), at = (u: number) => f.frames.reduce((a, q) => (Math.abs(q.t - u * f.action) < Math.abs(a.t - u * f.action) ? q : a)).F, top = Math.max(...f.frames.map((q) => q.F)); return [0.03, 0.3, 0.55, 0.8].map((u) => at(u) / top); };
   const r = F(SHAPES.round), s = F(SHAPES.star), c = F(SHAPES.slots), e = F(SHAPES.end); assert.ok(r[0] < 0.35 && r[0] < r[1] && r[1] < r[2] && r[2] < r[3], `round ${r}`); assert.ok(Math.min(...s) > 0.75, `star ${s}`); assert.ok(c[0] > 0.8 && c[3] < 0.5, `slots ${c}`); assert.ok(Math.min(...e) > 0.8 && shotOf(SHAPES.end).action > 6 * shotOf(SMALL).action, `end ${e}`);
   const parts = review(SMALL).checks.filter((q) => ['burst', 'heat', 'port'].includes(q.key)); assert.ok(parts.length === 3 && parts.every((q) => q.pass), 'the small motor holds together');
+});
+test('the four shapes differ in their hole and in the nozzle that goes with it, and in nothing else', () => { const { port: _, throatD: __, exitD: ___, ...rest } = SHAPES.round; for (const [k, d] of Object.entries(SHAPES)) { const { port, throatD, exitD, ...own } = d; assert.deepEqual(own, rest, k); near((exitD / throatD) ** 2, 8, 0.06, k); } assert.match(WORKS[2].words, /one charge length/i); assert.match(WORKS[2].words, /throat that brings it to 7 MPa/); });
+test('what the cone adds is what the bench says for a motor with that cone', () => {
+  const thrust = (exitD: number) => Math.max(...shotOf({ ...SMALL, exitD }).frames.map((q) => q.F)); let last = 0; for (const u of [0, 0.1, 0.35, 0.6, 0.8, 1]) { const c = cutAt(u); near(c.F, thrust(c.d.exitD), 1e-6 * c.F, `${u}`); near(c.gain, c.F / thrust(SMALL.throatD) - 1, 1e-6); assert.ok(c.F > last && c.r * 2 === c.d.exitD); last = c.F; }
+  assert.equal(cutAt(0).M, 1); assert.equal(cutAt(0).gain, 0); near(cutAt(1).v, placeAt(SMALL, 1).v, 2); near(cutAt(1).gain, 1 / 3, 0.01, 'a third, as the picture says'); const w = WORKS.find((q) => q.key === 'nozzle')!; assert.match(w.alt, /a third more/); assert.match(w.read(1), new RegExp(`${(cutAt(1).F / 1000).toFixed(1)} kN, ${Math.round(100 * cutAt(1).gain)}% more`)); assert.match(w.read(0), new RegExp(`${(cutAt(0).F / 1000).toFixed(1)} kN`));
 });
 test('the pressure settles where the two lines cross, as the firing says, and a narrow throat bursts the case', () => {
   for (let D = THROAT.from; D <= THROAT.to; D += 1) { const s = settleAt(D), f = fire(s.d, { tempC: 20 }, burnBackOf(s.d)); assert.equal(s.d.throatD, D); assert.equal(s.burst, !!f.burst); near(s.holds, f.burstPressure, 1e-9); const p = crossing(s); near(s.made(p), s.out(p), 1e-9 * s.made(p)); if (!s.burst) { near(s.p, f.peak, 1e-9); near(p / s.p, 1, 0.025, `${D} mm`); } else { near(s.p, s.holds, 1e-9); assert.ok(p > 0.97 * s.holds); } }
@@ -76,6 +109,20 @@ test('every chapter has a picture of its own, drawn at every moment on every pag
     if (way !== 'film') for (const [name, unit] of SIZES) for (let t = 0; t <= s.seconds; t += unit === 1 ? 0.5 : 0.25) wrong.push(...faults((p) => s.draw(p), t, s.seconds, unit).map((q) => `${way} at ${t} s on ${name}: ${q}`)); }
   assert.deepEqual(wrong, []);
 });
+// the small pictures of the page (fig:) are held by their own tests
+test('the pictures of the words can be drawn, and those of their own at every moment on every page', () => {
+  const wrong: string[] = []; for (const pic of new Set(glossary().map((w) => w.pic))) { if (/^(fig|way):/.test(pic)) continue; const s = pictureOf(pic), own = pic.startsWith('own:'); for (const [name, unit] of SIZES) for (let t = 0; t <= s.seconds; t += own ? 0.25 : s.seconds / 5) wrong.push(...faults((p) => s.draw(p), t, s.seconds, unit).map((q) => `${pic} at ${t} s on ${name}: ${q}`)); } assert.deepEqual([...new Set(wrong)], []);
+});
+const says = (s: Scene, t: number) => { const k = slate(1); s.draw(pens(k.g, t, s.seconds)); return k.said.map((v) => v.s); };
+test('the picture of the lessons has the goal of the lesson that it names', () => {
+  const l = LESSONS[0], s = sceneFor('learn'), [a, b] = /([\d.]+) to ([\d.]+)/.exec(l.goals[0].label)!.slice(1).map(Number); assert.ok(says(s, s.still).includes(l.title)); const at = (t: number) => +/^([\d.]+) MPa$/.exec(says(s, t).find((q) => /^[\d.]+ MPa$/.test(q))!)![1]; assert.ok(at(s.still) >= a && at(s.still) <= b, `${at(s.still)} MPa at the end`); assert.ok(at(4) > b && at(7.8) < a, 'it is tried on both sides'); assert.ok(shotOf(l.answer).peak >= a && shotOf(l.answer).peak <= b); });
+test('the time in the picture of the heat is a time after ignition, not a length of the burn', () => { const w = WORKS.find((q) => q.key === 'heat')!; for (const since of [0.5, 3, 8, Infinity]) { const k = slate(1); drawn(w, w.start, since)(pens(k.g, 20, 3600)); const all = k.said.map((q) => q.s); assert.ok(all.includes('After ignition') && !all.some((q) => /burn is over/i.test(q)), all.join(', ')); } });
+test('a press on the motor finds the part that was drawn there, also while the parts still move', () => {
+  const w = WORKS[0], lit = SHOWN.findIndex(([k]) => k === 'plug'), at = (u: number) => { const all = SHOWN.map(() => [0, 0, 0]), q: Held = { v: lit, soft: lit, since: 1, held: false, mem: { u } }; for (let x = 4; x < 640; x += 6) for (let y = 60; y < 300; y += 6) { const n = w.pull!(x, y, q, [x, y]); if (n !== null && n >= 0) { all[n][0]++; all[n][1] += x; all[n][2] += y; } } return all.map(([n, x]) => (n ? x / n : NaN)); };
+  const apart = at(0), shut = at(1); SHOWN.forEach(([, name], i) => assert.ok(Number.isFinite(apart[i]) && (name === 'Seal' || Number.isFinite(shut[i])), `${name} cannot be pressed`)); const i = SHOWN.findIndex(([k]) => k === 'throat'), c = SHOWN.findIndex(([k]) => k === 'cone'); assert.ok(Math.abs(apart[i] - shut[i]) > 20 && shut[c] > shut[i], 'the throat moves with the motor'); const mem: Record<string, number> = {}, q: Held = { v: i, soft: i, since: 0, held: false, mem }; w.draw(pens(slate(1).g, 10, 3600), { ...q, v: -1, since: 9 }); w.draw(pens(slate(1).g, 10.05, 3600), q); assert.ok(mem.u < 0.5, 'the moment that was drawn is kept');
+  assert.match(src('game/works.ts'), /free && !quiet && over\) from \+= dt/); // it waits under the pointer
+});
 test('the window is wired: a pause on every picture, no focus for a canvas, and nothing plays behind a closed window', () => {
   const how = src('game/howto.ts'), works = src('game/works.ts'); assert.match(how, /Pause the picture/); assert.match(works, /Pause the picture/); assert.ok(!/tabindex|tabIndex/.test(how + works + src('game/scene.ts')), 'a picture takes focus'); assert.match(how, /addEventListener\('close', \(\) => \{ drop\(\); view\?\.player\.stop\(\); six\?\.stop\(\); \}\)/); assert.match(works, /aria-valuetext/);
+  assert.match(how, /role: 'status'/); const css = src('pages/game/index.astro'); assert.match(css, /:is\(#once, #arrived\) \{ position: fixed/); assert.match(css, /@media \(orientation: landscape\)[^@]*\.phone \.wk \{ display: grid/); // on a phone on its side the picture stands beside what moves it
 });
