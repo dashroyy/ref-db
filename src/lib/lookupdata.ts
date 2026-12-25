@@ -27,7 +27,7 @@ export function lookupData(pages: Map<string, { title: string; description?: str
     { k: 'game', t: 'Rocket Design Simulator', s: 'Design a motor, make it and fire it on a test stand, in 3D', u: 'game/', w: 'game play simulator simulation' },
     ...TOOLS.map((t): Entry => ({ k: 'tool', t: t.title, s: t.does, u: linkOf(t, '/').slice(1), w: [t.words, label.get(t.page), t.kind ? '' : 'calculator'].filter(Boolean).join(' ') })),
     ...zones.map((z): Entry => ({ k: 'topic', t: z.label, s: brief(pages.get(z.slug!)?.description ?? '') || phase(z.phase), u: `${z.slug}/`, w: z.key })),
-    ...BRIEFING.map((b): Entry => ({ k: 'topic', t: b.label, s: 'Guide', u: `${b.slug}/` })),
+    ...BRIEFING.map((b): Entry => ({ k: 'topic', t: b.label, s: 'Guide', u: `${b.slug}/`, ...(b.slug === 'start/quiz' ? { w: 'quizzes test questions check what you know' } : {}) })),
     ...SYMBOLS.map((s): Entry => ({ k: 'symbol', t: s.s, n: s.name, s: `${s.unit ? `In ${s.unit}. ` : ''}Explained in ${label.get(s.page)}`, u: `${s.page}/${s.at ? `#${anchor(s.at)}` : ''}`, w: s.w })),
     ...standards.standards.map((s): Entry => ({ k: 'standard', t: s.ref, s: s.title })),
     ...(xref.rows as Row[]).map((r): Entry => ({ k: 'alloy', t: r.name, s: names(r) })),

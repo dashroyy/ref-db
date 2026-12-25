@@ -7,7 +7,7 @@ export const ISSUES = 'https://github.com/dashroyy/ref-db/issues/new';
 export const LONGEST = 6000;
 
 export interface Report {
-  kind: 'Calculator' | 'Table' | 'Problem' | 'Page';
+  kind: 'Calculator' | 'Table' | 'Problem' | 'Question' | 'Page';
   name: string;
   /** What else names it in the text, such as the columns of a table. */
   detail?: string;

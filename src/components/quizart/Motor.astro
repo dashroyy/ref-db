@@ -1,0 +1,40 @@
+---
+// Drawing "motor" for the quizzes: a case-bonded motor in section, the front on the left, without names. Its places for questions: `motor` in places.ts.
+import DrawDefs from '../DrawDefs.astro';
+import { motorSection, path as line, type Pt } from '../../lib/draw';
+const CY = 300, RO = 150, xF = 210, xA = 640;
+const M = motorSection({ cy: CY, xF, xA, ro: RO, dome: 96, wall: 12, rFwd: 40, rAft: 80, ins: [11, 9, 26], bore: [42, 54], xT: 805, rT: 27, xE: 940, rE: 104 });
+const { xN } = M, path = (pts: Pt[]) => line(pts.map(([x, r]) => [x, CY - r]));
+const gas = [M.chamber, M.turnGas, M.nozzleGas].join(' ');
+---
+
+<svg viewBox="0 0 1000 600" aria-hidden="true" focusable="false">
+  <DrawDefs id="qm" />
+  <defs>
+    <linearGradient id="qm-gas" gradientUnits="userSpaceOnUse" x1="140" x2="940" y1="0" y2="0">
+      <stop offset="0" stop-color="var(--rd-hot)" stop-opacity="0.25"></stop><stop offset="0.8" stop-color="var(--rd-hot)" stop-opacity="0.8"></stop><stop offset="1" stop-color="var(--rd-hot)" stop-opacity="0.45"></stop>
+    </linearGradient>
+  </defs>
+  <path d={gas} fill="var(--rd-panel2)"></path><path d={gas} fill="url(#qm-gas)"></path>
+  <path d={M.boreBack} fill="var(--rd-propellant)" fill-opacity="0.4"></path>
+  {[undefined, M.mirror].map((t) => (
+    <g transform={t} stroke="var(--rd-ink)" stroke-opacity="0.5" stroke-width="1" stroke-linejoin="round">
+      <g fill="var(--rd-steel)">
+        <path d={path([[xF + 10, RO], [xF + 10, RO + 9], [96, RO + 9], [96, RO - 16], [106, RO - 16], [106, RO]])}></path>
+        <path d={path([[xA - 10, RO], [xA - 10, RO + 9], [752, RO + 9], [752, RO - 16], [742, RO - 16], [742, RO]])}></path>
+      </g>
+      <path d={M.insulation} fill="var(--rd-insul)"></path><path d={M.turn} fill="var(--rd-insul)"></path>
+      <path d={M.grain} fill="var(--rd-propellant)"></path><path d={M.grain} fill="url(#qm-cut)" stroke="none"></path>
+      {[M.fwdDome, M.cylinder, M.aftDome].map((d) => <path d={d} fill="var(--rd-steel)"></path>)}
+      <g fill="var(--rd-steel)">
+        <path d={path([[xN - 13, M.rAft - 5], [xN - 13, 113], [xN + 10, 113], [xN + 10, 97], [xN, 97], [xN, M.rAft - 5]])}></path>
+        <path d={M.housing}></path>
+        <path d={path([[xN - 20, 100], [xN - 20, 108], [xN + 19, 108], [xN + 19, 100]])} fill="var(--rd-ink)" fill-opacity="0.8"></path>
+        <path d={path([[94, 0], [94, 58], [114, 58], [120, 40], [120, 0]])}></path>
+      </g>
+      <path d={M.entrance} fill="var(--rd-insul)"></path><path d={M.insert} fill="var(--rd-char)"></path>
+      <path d={M.exitLiner} fill="var(--rd-insul)"></path><path d={M.exitShell} fill="var(--rd-steel)"></path>
+    </g>
+  ))}
+  <line x1="60" x2="985" y1={CY} y2={CY} stroke="var(--rd-ink)" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="22 5 4 5"></line>
+</svg>

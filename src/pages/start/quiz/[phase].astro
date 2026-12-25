@@ -1,0 +1,19 @@
+---
+// The quiz of one section. There is a page for each section that has questions (src/lib/quiz/index.ts).
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import QuizRound from '../../../components/QuizRound.astro';
+import { QUIZZES } from '../../../lib/quiz/index';
+import { route } from '../../../data/zones.mjs';
+
+export const prerender = true;
+export const getStaticPaths = () => QUIZZES.map((q) => ({ params: { phase: q.k }, props: { k: q.k } }));
+const { k } = Astro.props, base = import.meta.env.BASE_URL.replace(/\/?$/, '/'), s = QUIZZES.find((q) => q.k === k)!;
+const from = new Set(s.quiz.questions.map((q) => q.page)), pages = route().filter((z) => from.has(z.key));
+---
+
+<StarlightPage frontmatter={{ title: `Quiz: ${s.name}`, description: `${s.sub}: a quiz of eight questions on ${pages.slice(0, 4).map((z) => z.label).join(', ')} and more. Each answer gets its reason at once, and a link to the page.`, tableOfContents: false, lastUpdated: false }}>
+  <p class="qz-in">Eight of {s.quiz.questions.length} questions on {s.name}. Each answer gets its reason at once. <a href={`${base}start/quiz/`}>All sections</a></p>
+  <QuizRound phase={k} />
+  <h2>Where the questions come from</h2>
+  <ul>{pages.map((z) => <li><a href={`${base}${z.slug}/`}>{z.label}</a></li>)}</ul>
+</StarlightPage>
