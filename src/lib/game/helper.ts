@@ -161,8 +161,8 @@ export function answersOf(all: Draft[], q: Ask, most = 5): Answer[] {
 
 /** A draft that meets every line, those too that a plain draft leaves to the player. */
 export const doesAll = (a: Draft) => !a.misses.length && !a.left.length;
-/** One step of the search. `why`: at the end, where nothing did it: what stands in the way, and a diameter at which a motor does it, if one was found. `wider`: it is looking for that diameter now, mm. */
-export interface Step { done: number; of: number; answers: Answer[]; why?: { text: string; od: number | null }; wider?: number }
+/** One step of the search. `done` counts up with every motor. `why`: at the end, where nothing did it: what stands in the way, and a diameter at which a motor does it, if one was found. `wider`: it is looking for that diameter now, mm, after `own` motors of the one that was asked for. */
+export interface Step { done: number; of: number; answers: Answer[]; why?: { text: string; od: number | null }; wider?: number; own?: number }
 /** How far it looks for a wider case: these times the diameter that looks right on paper, and so many motors at each. */
 const WIDER = { by: [1, 1.1, 1.25, 1.45, 1.8], most: 16 };
 /**
@@ -170,11 +170,14 @@ const WIDER = { by: [1, 1.1, 1.25, 1.45, 1.8], most: 16 };
  * `tries`: how many plain drafts it sizes for each wish, and one and a half times that for the one that matters most. The same question always gives the same motors.
  */
 export function* search(q: Ask, tries = 5): Generator<Step> {
-  let last: Step | null = null; for (const s of tried(q, tries)) yield (last = s); if (!last || last.answers.some((a) => !a.draft.misses.length)) return;
-  const ob = obstacle(q, last.answers[0]?.draft), { done, answers } = last; let n = done; if (!ob.od) { yield { done, of: done, answers, why: { text: ob.text, od: null } }; return; }
-  const ladder = [...new Set(WIDER.by.map((k) => Math.min(1000, Math.max(40, 10 * Math.round((ob.od! > q.od ? k * ob.od! : ob.od! / k) / 10)))))].filter((od) => od !== q.od), of = done + ladder.length * WIDER.most;
-  for (const od of ladder) for (const s of tried({ ...q, od }, tries)) { yield { done, of, answers, wider: od }; n++; if (s.answers.some((a) => doesAll(a.draft))) { yield { done, of: done, answers, why: { text: `${ob.reason} ${ob.end(od) || `At ${amount(od, 0)} mm of diameter one does it.`}`, od } }; return; } if (s.done >= WIDER.most) break; }
-  yield { done, of: done, answers, why: { text: `${ob.reason} ${amount(n - done, 0)} more motors between ${amount(Math.min(...ladder), 0)} and ${amount(Math.max(...ladder), 0)} mm of diameter did not do it either.`, od: null } };
+  // a step without a motor that passes waits for the next one, because the last of them carries the reason
+  let last: Step | null = null, held: Step | null = null; const passes = (s: Step) => s.answers.some((a) => !a.draft.misses.length);
+  for (const s of tried(q, tries)) { if (held) yield held; held = null; last = s; if (passes(s)) yield s; else held = s; }
+  if (!last || !held) return; const ob = obstacle(q, last.answers[0]?.draft), { done: own, answers } = last, ends = (done: number, text: string, od: number | null): Step => ({ done, of: done, own, answers, why: { text, od } });
+  const ladder = ob.od ? [...new Set(WIDER.by.map((k) => Math.min(1000, Math.max(40, 10 * Math.round((ob.od! > q.od ? k * ob.od! : ob.od! / k) / 10)))))].filter((od) => od !== q.od) : [], of = own + ladder.length * WIDER.most; if (!ladder.length) { yield ends(own, ob.text, null); return; }
+  let n = own; held = { done: n, of, own, answers, wider: ladder[0] };
+  for (const od of ladder) for (const s of tried({ ...q, od }, tries)) { yield held; n++; if (s.answers.some((a) => doesAll(a.draft))) { yield ends(n, `${ob.reason} ${ob.end(od) || `At ${amount(od, 0)} mm of diameter one does it.`}`, od); return; } held = { done: n, of, own, answers, wider: od }; if (s.done >= WIDER.most) break; }
+  yield ends(n, `${ob.reason} ${amount(n - own, 0)} more motors between ${amount(Math.min(...ladder), 0)} and ${amount(Math.max(...ladder), 0)} mm of diameter did not do it either.`, null);
 }
 /** First the plain drafts for each wish, and if none of the first six meets every line, the search on paper (helpdeep.ts). */
 function* tried(q: Ask, tries: number): Generator<Step> {
