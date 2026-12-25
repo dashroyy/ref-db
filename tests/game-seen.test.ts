@@ -15,7 +15,7 @@ test('by day the middle of the flame is white, and its rim is yellow', () => {
 test('at night and at dusk the flame is as it was before the daylight was set anew', () => {
   const want = { 0: [[1800, [162, 76, 14]], [2300, [247, 234, 192]], [2700, [251, 249, 240]]], 1: [[1800, [179, 94, 20]], [2300, [246, 235, 202]], [2700, [250, 247, 240]]] } as Record<number, [number, number[]][]>;
   for (const [hour, all] of Object.entries(want)) for (const [K, c] of all) assert.deepEqual(at(+hour, K), c, `hour ${hour}, ${K} K`);
-  for (const h of [0, 1]) { assert.equal(flameLight(h, 1).gain, SEEN[h].gain); assert.equal(SEEN[h].long, 1); assert.ok(Math.abs(SEEN[h].warm - 0.05 * SEEN[h].gain) < 1e-12); assert.ok(Math.abs(air(h) - 1) < 1e-12); }
+  for (const h of [0, 1]) { assert.equal(flameLight(h, 1).gain, SEEN[h].gain); assert.equal(SEEN[h].long, 1); assert.ok(Math.abs(SEEN[h].warm - 0.18 * SEEN[h].gain) < 1e-12); /* 0.05 until the smoke that leaves the flame was lit by it as strongly as smoke beside it: it looked like a gap */ assert.ok(Math.abs(air(h) - 1) < 1e-12); }
 });
 test('with reduced motion the folds are fainter, and more light is never darker', () => {
   for (const h of [0, 1, 2]) for (const clean of [0, 1]) assert.ok(flameLight(h, clean, true).keep === 0.5 * flameLight(h, clean).keep);
