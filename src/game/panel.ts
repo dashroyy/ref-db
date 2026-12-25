@@ -165,7 +165,7 @@ export function makePanel(hooks: PanelHooks) {
     sandbox = false; base = null; if (o.code !== order.code) { join(); const r = turnTo(desk, o.code, own.has('contract') ? on.contract.d : (saved.contract ?? on.contract.d)); own.delete('contract'); saved.contract = null; desk = r.desk; order = o; keepOrder(o, orders.draws.get(o.code) ?? 1); fresh = !r.back; on.contract = slot(toContract(r.back ?? startFor(o), o).design); folds.clear(); adviser.shut(); checked = null; if (r.back && !head) head = 'This is the design that you left here.'; }
     design = here().d; note = head ? { d: design, head, text } : null;
   };
-  const take = (o: Order) => { if (waiting) { waiting = ''; clear(); } bring(o); hooks.bench(); turn(false); toCard(); byId('order-t').focus({ preventScroll: true }); };
+  const take = (o: Order, head = '', text = '') => { if (waiting) { waiting = ''; clear(); } bring(o, head, text); hooks.bench(); turn(false); toCard(); byId('order-t').focus({ preventScroll: true }); };
   const clear = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the address stays */ } }, CAME = 'This contract came with the link.';
   const arrive = (o: Order) => { if (waiting !== o.code) return; if (down || base) return void setTimeout(() => arrive(o), 200); waiting = ''; clear(); bring(o, CAME); hooks.bench(); turn(false); toCard(); }; // not in the middle of a click or a drag
   /** A contract in the address opens, and a design in it goes to the sandbox. Both leave the address: a reload would bring them back over the player's changes. A contract that has to be made first is made beside the page. */
