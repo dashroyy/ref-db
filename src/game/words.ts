@@ -4,7 +4,7 @@
 // (figures.ts) shows the sign of a film in the place of the "?", on every screen, and its box has the picture over the words. That box never
 // covers the row of its word: it stands beside the row, or on a small screen under or over it.
 import { pieces, wordFor } from '../lib/game/words.ts';
-import { figureOf, type Now } from '../lib/game/figureof.ts';
+import { figureOf, type CallNow, type Now } from '../lib/game/figureof.ts';
 import { h, svg } from './dom.ts';
 import { phone } from './size.ts';
 import { films, hasFigure, playIn, sceneOf } from './figures.ts';
@@ -12,10 +12,10 @@ import { films, hasFigure, playIn, sceneOf } from './figures.ts';
 /** A label that does not part a number from its sign or its unit at the end of a line. */
 export const tied = (s: string) => s.replace(/([\d≤≥]) (?=\S)/g, '$1\u00a0');
 /** A label, with a "?" behind it if there is something to explain. `now`: the limit of a line and the value of this motor, for the foot of its picture. */
-export const term = (label: string, say = wordFor(label), now?: Now): (Node | string)[] => (say ? [h('span', { className: 't' }, tied(label)), mark(label, say, now)] : [tied(label)]); // .t has the dotted line
+export const term = (label: string, say = wordFor(label), now?: Now | CallNow): (Node | string)[] => (say ? [h('span', { className: 't' }, tied(label)), mark(label, say, now)] : [tied(label)]); // .t has the dotted line
 /** The sign of a word that has a picture. */
 export const film = () => svg('svg', { viewBox: '0 0 16 12', 'aria-hidden': 'true' }, svg('path', { d: 'M.6.6h14.800v10.800H.6zM6 3.200v5.600l4.800-2.800z' }));
-const mark = (label: string, say: string, now?: Now, fig = figureOf(label)) => { const b = h('button', { type: 'button', className: 'q', textContent: '?', 'data-word': label, 'data-say': say, 'aria-label': `${label}: ${say}` }); if (!hasFigure(fig)) return b; b.classList.add('pic'); b.replaceChildren(film()); b.dataset.fig = fig; if (now) b.dataset.now = JSON.stringify(now); b.setAttribute('aria-description', `Picture: ${sceneOf(fig).alt}`); return b; };
+const mark = (label: string, say: string, now?: Now | CallNow, fig = figureOf(label)) => { const b = h('button', { type: 'button', className: 'q', textContent: '?', 'data-word': label, 'data-say': say, 'aria-label': `${label}: ${say}` }); if (!hasFigure(fig)) return b; b.classList.add('pic'); b.replaceChildren(film()); b.dataset.fig = fig; if (now) b.dataset.now = JSON.stringify(now); b.setAttribute('aria-description', `Picture: ${sceneOf(fig).alt}`); return b; };
 /** The same for a label that is on the page already. The "?" stands beside the label of a box, not in it, or it would become a part of its name. */
 export function explain(e: Element) {
   const label = e.textContent?.trim() ?? '', say = wordFor(label); if (!say || e.querySelector('.q')) return;

@@ -27,6 +27,8 @@ export const nowOf = (l: Line, c?: Check, by = 'Order'): Now => ({ by, limit: l.
 export const LIMIT_AT = { more: 0.45, less: 0.6 };
 export const placeOf = (n: Pick<Now, 'need' | 'better'>, v: number) => Math.min(1, Math.max(0, (LIMIT_AT[n.better] * v) / (n.need || 1)));
 
+/** What the picture of the call has to know: the temperature of the firing, so that it shows the warmer or the colder motor. `only`: just how a call is scored, as beside the table of the score. */
+export interface CallNow { tempC?: number; only?: 'score' }
 /** What the picture of the score has to know: for each of the four things the player's value ÷ that of the rival, what it counts in %, and its points. `call`: the points of the first firing, or null before it. `lit`: the one that is asked about. `own`: these are the numbers of the player's bid, not an example. */
 export interface ScoreNow { rows: { key: string; ratio: number; counts: number; points: number }[]; call?: number | null; own?: boolean; lit?: string }
 export const scoreNow = (lines: { key: string; yours: number; rivals: number; weight: number; points: number }[], call: number | null = null, lit?: string): ScoreNow => ({ rows: lines.map((l) => ({ key: l.key, ratio: Number.isFinite(l.yours / l.rivals) ? +(l.yours / l.rivals).toFixed(4) : 1, counts: l.weight, points: +l.points.toFixed(1) })), call, own: true, ...(lit ? { lit } : {}) });

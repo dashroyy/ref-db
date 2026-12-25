@@ -70,3 +70,8 @@ test('the picture of the score shows the points of the score', () => {
   const lines = compare(CONTRACT, bidOf(OPENING)), words = plays('score', sceneOf('score', scoreNow(lines, 50))); for (const l of lines) assert.ok(words.includes(String(Math.round(l.points))), `${l.key} ${l.points}`);
 });
 test('of eight motors a customer takes one lost and not two, as the picture says', () => { const s = sceneOf('batch'), at = (t: number) => { const q = paper(); s.draw(pens(q.g, t, s.seconds)); return q.words.join(' '); }; assert.match(at(5.6), /1 lost the customer takes the batch/); assert.match(at(12.1), /2 lost the batch comes back/); assert.ok(accepted({ qty: 8 }, 1) && !accepted({ qty: 8 }, 2)); });
+test('the picture of the call shows what the temperature does, on the side of the order, and then the points', () => {
+  const at = (now: object | undefined, t: number) => { const s = sceneOf('call', now), q = paper(); s.draw(pens(q.g, t, s.seconds)); return q.words.join(' '); };
+  for (const [now, side, all] of [[undefined, 'warmer', ['higher', 'shorter']], [{ tempC: 44 }, 'warmer', ['higher', 'shorter']], [{ tempC: -25 }, 'colder', ['lower', 'longer']]] as const) { plays('call', sceneOf('call', now)); const s = at(now, sceneOf('call', now).still); for (const w of [side, ...all, 'about the same']) assert.ok(s.includes(w), `${w} in: ${s}`); assert.ok(sceneOf('call', now).alt.includes(side)); assert.match(at(now, 13.7), /100 points/); }
+  plays('call', sceneOf('call', { only: 'score' })); assert.match(at({ only: 'score' }, 2.8), /22 points/); assert.doesNotMatch(at({ only: 'score' }, 0.5), /warmer/);
+});
