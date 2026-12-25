@@ -5,6 +5,7 @@ import { makeOf, moneyOf, playAt, scenesOf, spentBy, stationOf, PLAY, type Scene
 import type { MotorDesign } from '../../lib/game/motor.ts';
 import type { Plan } from '../../lib/game/plan.ts';
 import { h } from '../dom.ts';
+import { phone } from '../size.ts';
 import type { Materials } from '../materials.ts';
 import type { Steps } from '../steps.ts';
 import { hallSteps, type Hall } from './scene.ts';
@@ -18,7 +19,7 @@ const KEY = 'refdb-motor-hall', NAMES: Record<StationKey, string> = { weld: 'Rol
 const money = (v: number) => `£${(Math.round(v / 100) * 100).toLocaleString('en-GB')}`, byId = (id: string) => document.getElementById(id)!;
 export function makeHallView(hooks: HallHooks) {
   let want = (() => { try { return localStorage.getItem(KEY) !== 'no'; } catch { return true; } })(), hall: Hall | null = null, rising: Steps<Hall> | null = null, was: MotorDesign | null = null, shown = false, rest = 30, closed = false, first = true; // rest: frames until the next of the machines that only stand there is built
-  const wall = byId('wall') as HTMLDetailsElement, button = byId('b-days') as HTMLButtonElement, list = byId('h-at') as HTMLSelectElement, name = h('b', {}), line = h('span', {}), date = h('p', { className: 'n', hidden: true }), box = h('div', { id: 'hall-say', className: 'make' }, h('p', {}, name, line), date), read = h('p', { className: 'sr', role: 'status' }); byId('stage').append(box, read);
+  const wall = byId('wall') as HTMLDetailsElement, button = byId('b-days') as HTMLButtonElement, list = byId('h-at') as HTMLSelectElement, name = h('b', {}), line = h('span', {}), date = h('p', { className: 'n', hidden: true }), halt = h('button', { type: 'button', hidden: true, onclick: () => stop() }, 'Stop'), box = h('div', { id: 'hall-say', className: 'make' }, h('p', {}, name, ' ', line), date, halt), read = h('p', { className: 'sr', role: 'status' }); byId('stage').append(box, read);
   const active = () => want && hooks.making() && !!hall, body = document.body.dataset, set = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
   const tell = () => {
     const on = active(), here = hooks.making(); body.hall = want && here ? 'yes' : ''; body.hallReady = on ? 'yes' : ''; if (!here) stop(); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-hall-want]')) b.setAttribute('aria-pressed', String((b.dataset.hallWant === 'yes') === want)); if (here && want && !hall) { set(name, 'Opening the workshop'); set(line, ''); }
@@ -29,9 +30,9 @@ export function makeHallView(hooks: HallHooks) {
 
   // ---- "Play the plan" ----
   let play: { t: number; i: number; near: boolean; p: Plan; scenes: Scene[]; money: Map<string, number> } | null = null, waiting = false;
-  const label = () => { button.textContent = play || waiting ? 'Stop' : 'Play the plan'; button.classList.toggle('on', !!play || waiting); body.playing = play || waiting ? 'yes' : ''; };
+  const label = () => { button.textContent = play || waiting ? 'Stop' : 'Play the plan'; button.classList.toggle('on', !!play || waiting); body.playing = play || waiting ? 'yes' : ''; halt.hidden = !(phone() && (play || waiting)); };
   const stop = (ended = false) => { if (!play && !waiting) return; const p = play?.p; play = null; waiting = false; if (hall) hall.pace = 1; hooks.mark(null); date.hidden = !ended; if (ended && p) read.textContent = `The plan has run: ${Math.round(p.days)} days and ${money(p.bill.total)} for ${p.qty > 1 ? `${p.qty} motors` : 'one motor'}.`; else read.textContent = ''; label(); };
-  const start = () => { const s = hooks.plan(); if (!s) return; if (!want) choose(true); wall.open = false; if (!hall) { waiting = true; label(); return; } waiting = false; const scenes = scenesOf(s.p); play = { t: 0, i: -1, near: true, p: s.p, scenes, money: moneyOf(s.p) }; date.hidden = false; label(); };
+  const start = () => { const s = hooks.plan(); if (!s) return; if (!want) choose(true); if (phone() && !play) byId('stage').scrollIntoView({ block: 'center', behavior: hooks.calm ? 'auto' : 'smooth' }); wall.open = false; if (!hall) { waiting = true; label(); return; } waiting = false; const scenes = scenesOf(s.p); play = { t: 0, i: -1, near: true, p: s.p, scenes, money: moneyOf(s.p) }; date.hidden = false; label(); };
   const tick = (dt: number) => {
     if (waiting && hall) start(); if (!play) { words(); return; } if (hooks.plan()?.p !== play.p) { stop(); words(); return; } const { scenes, p } = play; play.t += dt; const { i, part, day } = playAt(scenes, play.t), s = scenes[i];
     if (i !== play.i) { play.i = i; play.near = true; const last = hall!.now, to = s.station === 'hall' ? last : s.station; closed = s.closed; hall!.go(to, s.closed); hall!.time = 0; const st = hall!.station; hall!.pace = st ? Math.min(2.4, Math.max(1, (0.92 * st.time) / s.secs)) : 1; if (hooks.calm) hall!.still(true); hooks.aim(hooks.calm ? 0 : 1.2, s.station === 'hall' ? 'wide' : 'near'); list.value = `${to}${s.closed ? '!' : ''}`; read.textContent = `Day ${Math.round(s.from)}: ${s.name}.`; }
@@ -41,7 +42,7 @@ export function makeHallView(hooks: HallHooks) {
   const choose = (v: boolean) => { const from = wall.open; want = v; try { localStorage.setItem(KEY, v ? 'yes' : 'no'); } catch { /* private window */ } if (!v) stop(); wall.open = !v; tell(); if (from !== wall.open) hooks.moved(); };
   button.onclick = () => (play || waiting ? stop() : start()); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-hall-want]')) b.onclick = () => choose(b.dataset.hallWant === 'yes');
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && (play || waiting) && !e.defaultPrevented) { stop(); } });
-  const go = (to: StationKey, shut = false, time = 1.1) => { if (!hall?.go(to, shut)) return; closed = shut; rest = 40; list.value = `${to}${shut ? '!' : ''}`; if (active()) hooks.aim(time); }; list.onchange = () => { stop(); go(list.value.replace('!', '') as StationKey, list.value.endsWith('!')); };
+  const go = (to: StationKey, shut = false, time = 1.1) => { if (!hall?.go(to, shut)) return; closed = shut; rest = 40; if (!play) date.hidden = true; list.value = `${to}${shut ? '!' : ''}`; if (active()) hooks.aim(time); }; list.onchange = () => { stop(); go(list.value.replace('!', '') as StationKey, list.value.endsWith('!')); };
   return {
     get on() { return active(); }, get hall() { return hall; }, get wanted() { return want; }, get playing() { return play; }, start, stop,
     /** Choose what the picture of Make shows. */ want: choose, /** Make was opened or left. */ tell, tick, go,

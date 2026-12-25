@@ -56,7 +56,7 @@ export function weldStation(q: Shop): Station {
       const next = !on && e > 0.55, w = q.work.torch.value; w.x = next ? -9 : on ? x : to; w.y = on ? 1 : cool; w.w = 1; q.work.seam().y = next ? -9 : on ? x : to; tube.position.x = next ? 0 : 0;
       const live = on ? 1 : 0; arc.mesh.visible = sparks.mesh.visible = live > 0; wisp.mesh.visible = true; group.localToWorld(at3.set(run.position.x, seam + 0.006 * s, 0)); arc.mesh.position.set(run.position.x, seam + 0.006 * s, 0); arc.u.uT.value = clock; sparks.set(clock, at3.toArray(), (to - from) / TIME * live, live); const f = 0.82 + 0.18 * Math.sin(clock * 61) * Math.sin(clock * 37.7);
       wisp.u.uT.value = clock; wisp.u.uFrom.value.copy(at3); wisp.u.uDrift.value = ((to - from) / TIME) * live; wisp.u.uK.value = 0.16 * (on ? Math.min(1, t / 1.5) : cool); wisp.u.uLit.value.setRGB(0.75, 0.80, 0.88).multiplyScalar(0.75 + 0.35 * live);
-      q.lamp.at.set(at3.x, at3.y + 0.13 * s, at3.z + 0.05); q.lamp.color.setRGB(0.66, 0.80, 1); q.lamp.power = live * f * 2.6 * s;
+      q.lamp.at.set(at3.x, at3.y + 0.13 * s, at3.z + 0.05); q.lamp.color.setRGB(0.66, 0.80, 1); q.lamp.power = live * f * 1.7 * s;
     },
     hide() { for (const o of [arc, sparks, wisp]) o.mesh.visible = false; },
     say: () => `Seam ${Math.round(100 * done)}%`, paint: (g, w, h) => sheet(g, w, h, 'Seam welder', [['Diameter', mm(2 * R)], ['Wall', mm(q.work.size.wall, 1)], ['Length', mm(L)], ['Seam done', `${Math.round(100 * done)}%`]], done),

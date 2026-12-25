@@ -7,7 +7,7 @@ import { dress, faces, ownMaterials, seamOf, type Materials } from '../materials
 import type { Surface } from './surface.ts';
 
 export interface Sizes { /** Outer radius, wall and length of the tube, m. */ R: number; wall: number; L: number; /** Size of tools against those for a case of 200 mm. */ s: number; /** Height of the axis of the work over the floor, m. */ Y: number; rho: number }
-export function sizesOf(d: MotorDesign): Sizes { const R = d.caseOd / 2000, k = d.caseOd / 200; return { R, wall: d.caseOd / 2000 - caseRi(d) / 1000, L: (d.grainLength + 60 * k) / 1000, s: Math.min(3.2, Math.max(0.55, k ** 0.6)), Y: Math.max(1.06, 0.74 + 1.05 * R), rho: metalOf(d).heat.rho }; }
+export function sizesOf(d: MotorDesign): Sizes { const R = d.caseOd / 2000, k = d.caseOd / 200; return { R, wall: d.caseOd / 2000 - caseRi(d) / 1000, L: (d.grainLength + 60 * k) / 1000, s: Math.min(3.2, Math.max(0.55, k ** 0.6)), Y: Math.max(1.06, 0.74 + 1.5 * R), rho: metalOf(d).heat.rho }; }
 
 const HOT = /* glsl */ `vec3 hot_(float t){ return vec3(1.0, 0.0, 0.0) * smoothstep(0.02, 0.45, t) * 1.3 + vec3(0.6, 0.55, 0.0) * smoothstep(0.25, 0.75, t) * 2.2 + vec3(1.4, 2.0, 2.4) * smoothstep(0.62, 1.0, t) * 2.2; }`;
 export function makeWork(shared: Materials, S: Surface, first: MotorDesign) {
