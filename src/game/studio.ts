@@ -5,6 +5,8 @@ import { buildMotor, domeOf, gasWall, nozzlePath, overall, piecesOf, sectionOf, 
 import { chargeMesh, webField, webGrid, type ChargeMesh, type Cut } from './chargemesh.ts';
 import { bandOf, sizeLines, type Body, type V3 } from '../lib/game/view.ts';
 import type { BurnMap } from '../lib/grain.ts';
+import { cutOf, gapsIn, gasOf, isLoose, type Patch } from '../lib/game/free.ts';
+import { holdersOf, metalAt } from '../lib/game/grid.ts';
 import { BENCH, dropView, makeField, radiating } from './views.ts';
 import { gasTemp } from '../lib/game/heat.ts';
 import { TONE_GLSL, untone as lightOf } from '../lib/game/tone.ts';
@@ -77,6 +79,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const axes = () => {
     ({ path, throatX, exitX } = nozzlePath(design)); L = design.grainLength / 2; const arc = sectionOf(design), o = oneOf(design), k = sizeOf(design); TH = [arc.from, arc.to]; bell = gasWall(design); off = o.n > 1 ? o.pitch * k : 0; lipX = off ? o.path[o.lip][0] * k : -Infinity;
     through = TH.map((th) => !off || Array.from({ length: o.n }, (_, i) => (i * 2 * Math.PI) / o.n).some((a) => Math.abs(Math.sin((a - th) / 2)) < 1e-6)); skin = isPlain(design) ? null : chargeMesh(design, arc); aft = Array.from({ length: 91 }, (_, i) => path[0][0] + 0.01 + ((exitX - path[0][0] - 0.01) * i) / 90); if (off) aft = [...aft, lipX - 0.01, lipX + 0.01].sort((a, b) => a - b); X = [...Array.from({ length: 71 }, (_, i) => -L + (2 * L * i) / 70), ...aft];
+    if (isLoose(design)) { const g = holdersOf(design)[1].x1 * k + 0.02; aft = [g, ...aft.filter((x) => x > g)]; X = [...X.slice(0, 71), g - 0.01, ...aft]; } // the gas goes round propellant that stands free and through the grid behind it: see `lanes`
   };
   axes();
   const wall = (x: number) => wallAt(path, x);
@@ -86,6 +89,15 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   const flow = new THREE.Group(), sheet = new THREE.Mesh(flowGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true })); sheet.renderOrder = 1;
   const S = 220, lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(S * 6), 3));
   const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })); lines.frustumCulled = false; lines.renderOrder = 2;
+  const lanes = new THREE.Mesh(new THREE.BufferGeometry(), sheet.material); lanes.renderOrder = 1; let ways: Patch[][] | null = null; flow.add(lanes);
+  /** Beside propellant that stands free the gas has several ways at once: a strip on the cut faces for each of them, and for each opening of the grid. */
+  const layLanes = (y: number) => {
+    const k = sizeOf(design), g = holdersOf(design)[1], R = grainOd(design) / 2; ways = TH.map((th) => gasOf(design, y, th)); const p: number[] = [], c: number[] = [], ix: number[] = [];
+    TH.forEach((th, e) => { for (const q of [...ways![e], ...gapsIn(metalAt(g, th), g.hoop[0]).map(([r0, r1]): Patch => ({ x0: L, x1: g.x1 * k, r0: r0 * k, r1: Math.min(R, r1 * k) }))]) { const m = Math.max(1, Math.round((40 * (q.x1 - q.x0)) / (2 * L))); for (let i = 0; i <= m; i++) { const x = q.x0 + ((q.x1 - q.x0) * i) / m, v = untone(turbo(tint(lookup(mach, Math.min(x, L))))), o = p.length / 3; for (const r of [q.r0 + (q.r0 ? 0.3 : 0), q.r1 - 0.3]) { p.push(x / 1000, (r / 1000) * Math.cos(th), (r / 1000) * Math.sin(th)); c.push(v.x, v.y, v.z); } if (i) { if (e) ix.push(o - 2, o - 1, o, o - 1, o + 1, o); else ix.push(o - 2, o, o - 1, o - 1, o, o + 1); } } } });
+    lanes.geometry.dispose(); lanes.geometry = new THREE.BufferGeometry(); lanes.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); lanes.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); lanes.geometry.setIndex(ix);
+  };
+  /** Where a streak runs that would be at the radius r: in the way beside it, if propellant is there. */
+  const inLane = (e: 0 | 1, x: number, r: number) => { let best = r, far = Infinity; for (const q of ways![e]) { if (x < q.x0 || x > q.x1) continue; const v = Math.min(q.r1 - 1, Math.max(q.r0 && q.r0 + 1, r)), w = Math.abs(v - r); if (w < far) { far = w; best = v; } } return best; };
   flow.add(sheet, lines); flow.visible = false; root.add(flow);
   const streak = Array.from({ length: S }, (_, i) => ({ x: X[0] + ((exitX - X[0]) * ((i * 0.618) % 1)), s: 0.06 + 0.88 * ((i * 0.377) % 1), e: i % 2 as 0 | 1 }));
   let mach: number[] = [], rad: number[][] = [], low: number[][] = [], machMax = 3, of: FlowOf = 'mach';
@@ -101,7 +113,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     const R = grainOd(design) / 2, A = Array.from({ length: 360 }, (_, i) => (i * Math.PI) / 180), rs = portRadii(design.port, y, A, R, 1), portArea = rs.reduce((s, r) => s + (r * r * Math.PI) / 360, 0);
     const ends = portRadii(design.port, y, TH, R, 1);
     mach = X.map((x) => (x <= L ? machAt(design, { portArea, f: (x + L) / (2 * L) }) : machAt(design, { area: Math.PI * wall(x) ** 2, downstream: x > throatX })));
-    rad = TH.map((_, e) => X.slice(0, X.length - aft.length).map(() => ends[e] - 0.4));
+    rad = TH.map((_, e) => X.slice(0, X.length - aft.length).map(() => (isLoose(design) ? 0 : ends[e] - 0.4)));
     }
     // behind the lip of a set of nozzles the gas is in the nozzle that the cut goes through, about its own axis
     low = rad.map((r, e) => [...r.map(() => 0), ...aft.map((x) => (x > lipX && off ? (through[e] ? off - bell(x) + 0.4 : 0) : 0))]); rad = rad.map((r, e) => [...r, ...aft.map((x) => (x > lipX && off ? (through[e] ? off + bell(x) - 0.4 : 0) : wall(x) - 0.4))]); machMax = Math.max(...mach);
@@ -111,6 +123,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
       [low[e][i], rad[e][i]].forEach((r, v) => { const q = ((e * n + j) * 2 + v) * 3; p.set([X[i] / 1000, (r / 1000) * Math.cos(th), (r / 1000) * Math.sin(th)], q); c.set([c1.x, c1.y, c1.z], q); });
     } });
     flowGeo.attributes.position.needsUpdate = flowGeo.attributes.color.needsUpdate = true; flowGeo.computeBoundingSphere();
+    lanes.visible = isLoose(design); if (lanes.visible) layLanes(y); else ways = null;
   };
 
   // Burn map: the two cut faces of the charge, coloured by the time at which the flame arrives
@@ -122,7 +135,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
       float web(vec2 p){ ivec2 n = textureSize(uDist, 0) - 1; vec2 q = clamp((p + uR) / uCell - 0.5, vec2(0.0), vec2(n)); ivec2 i = ivec2(floor(q)), j = min(i + 1, n); vec2 f = fract(q); return mix(mix(texelFetch(uDist, i, 0).r, texelFetch(uDist, ivec2(j.x, i.y), 0).r, f.x), mix(texelFetch(uDist, ivec2(i.x, j.y), 0).r, texelFetch(uDist, j, 0).r, f.x), f.y); }
       float at(float u, int row){ float x = clamp(u, 0.0, 1.0) * 255.0; int i = int(floor(x)); return mix(texelFetch(uTimes, ivec2(i, row), 0).r, texelFetch(uTimes, ivec2(min(i + 1, 255), row), 0).r, fract(x)); }
       vec3 turbo(float t){ vec4 a = vec4(1.0, t, t * t, t * t * t); vec2 b = a.zw * a.z; return clamp(vec3(dot(a, vec4(0.1357, 4.6154, -42.6603, 132.1311)) + dot(b, vec2(-152.9424, 59.2864)), dot(a, vec4(0.0914, 2.1942, 4.843, -14.185)) + dot(b, vec2(4.2773, 2.8296)), dot(a, vec4(0.1067, 12.6419, -60.582, 110.3628)) + dot(b, vec2(-89.9031, 27.3482))), 0.0, 1.0); }
-      void main(){ float t = at(vR.x, vR.y > 0.5 ? 1 : 0), e = min(vE.x, vE.y); if (t > 0.0 && e < 1.0) t = min(t, max(1e-3, at(e, 2))); // the flame comes from the port, or from a burning end
+      void main(){ float t = at(vR.x, vR.y > 1.5 ? 2 : vR.y > 0.5 ? 1 : 0), e = min(vE.x, vE.y); if (t > 0.0 && e < 1.0) t = min(t, max(1e-3, at(e, 2))); // the flame comes from the port, or from a burning end
         if (uZone > 0.5 && uFace < 0.5) t = max(1e-3, when(vR, vE.x)); // a charge that changes along its length: a table of times over each cut face
         if (uFace > 0.5) { float y = web(vR); t = y <= 0.02 ? 0.0 : max(1e-3, at(y / uR, 2)); }
         if (t < uNow || t <= 0.0) discard; float s = t / uBand, w = max(fwidth(s), 1e-4), n = floor(s + 0.5), d = abs(s - n) / w, thick = mod(n, 5.0) < 0.5 ? 0.55 : 0.0; vec3 c = untoned(turbo(0.06 + 0.88 * (floor(s) + 0.5) / max(1.0, uEnd / uBand))) / 1.05; // every fifth line is thicker, and it has its time beside it
@@ -141,6 +154,8 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     for (let i = 0; i < 256; i++) a[512 + i] = timeOf((R * i) / 255);
     times.needsUpdate = true; mapU.uEnd.value = end; const p: number[] = [], q: number[] = [], w: number[] = [], ix: number[] = [], cuts = piecesOf(design), ends = design.ends ?? 0;
     TH.forEach((th, e) => cuts.forEach(([x0, x1]) => { const o = p.length / 3; [x0, x1].forEach((x) => [0, R - 0.2].forEach((r) => { p.push(x / 1000, (r / 1000) * Math.cos(th), (r / 1000) * Math.sin(th)); q.push(r / R, e); w.push(ends === 2 ? (x - x0) / R : 1e3, ends ? (x1 - x) / R : 1e3); })); ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }));
+    // propellant that stands free: the web grows from both sides toward the middle of its wall, or toward the axis of a rod
+    if (isLoose(design)) TH.forEach((th) => { for (const c of cutOf(design, 0, th)) { if (!c.free) continue; const rod = design.port.kind === 'rod', m = rod ? c.r0 : (c.r0 + c.r1) / 2, rows: [number, number][] = [...(rod ? [] : [[c.r0, 0] as [number, number]]), [m, c.r1 - m], [c.r1, 0]]; rows.forEach(([r, y], i) => { const o = p.length / 3; for (const x of [c.x0, c.x1]) { p.push(x / 1000, (r / 1000) * Math.cos(th), (r / 1000) * Math.sin(th)); q.push(y / R, 2); w.push(ends === 2 ? (x - c.x0) / R : 1e3, ends ? (c.x1 - x) / R : 1e3); } if (i) ix.push(o - 2, o - 1, o, o - 1, o + 1, o); }); } });
     mapGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); mapGeo.setAttribute('aR', new THREE.Float32BufferAttribute(q, 2)); mapGeo.setAttribute('aE', new THREE.Float32BufferAttribute(w, 2)); mapGeo.setIndex(ix); mapGeo.computeBoundingSphere();
     marks = []; face.visible = !!map && !ends; if (!map || ends) return; endFace(map, timeOf, cuts[cuts.length - 1][1] + 0.3);
   };
@@ -205,7 +220,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   // For the infrared camera, where a motor that is still cold is as dark as the room: the edges of the parts, a little warmer than what is behind them
   const edgeM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uView: { value: 0 } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z -= 4e-4 * gl_Position.w; }', fragmentShader: 'uniform float uView; void main(){ if (abs(uView - 1.0) > 0.5) discard; gl_FragColor = vec4(60.0, 0.0, 0.0, 1.0); }' }); // the picture of that camera holds °C
   let tracing = false; const traced = new WeakSet<Motor>(), trace = (m: Motor) => {
-    if (traced.has(m)) return; traced.add(m); for (const k of ['case', 'closure', 'throat', 'cone', 'plug'] as PartKey[]) for (const q of [...m.parts[k].children] as THREE.Mesh[]) if (q.isMesh && !q.userData.coat && !(q as THREE.InstancedMesh).isInstancedMesh && !(q.material as THREE.Material).transparent) { // a band of colour is no edge of a part
+    if (traced.has(m)) return; traced.add(m); for (const k of ['case', 'closure', 'throat', 'cone', 'plug', 'grid'] as PartKey[]) for (const q of [...m.parts[k].children] as THREE.Mesh[]) if (q.isMesh && !q.userData.coat && !(q as THREE.InstancedMesh).isInstancedMesh && !(q.material as THREE.Material).transparent) { // a band of colour is no edge of a part
       const l = new THREE.LineSegments(new THREE.EdgesGeometry(q.geometry, 38), edgeM); l.position.copy(q.position); l.raycast = () => {}; m.parts[k].add(l); }
   };
   let burning = 0; const dim = () => (wearOn || flow.visible || mapMesh.visible ? 0.06 : 1);
@@ -216,7 +231,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return; if (m.userData.coat && (m.material as THREE.Material).transparent) { m.renderOrder = 4; return; } /* a plate and letters are drawn over the mark, or they turn blue with the case */ const c = (m as THREE.InstancedMesh).isInstancedMesh ? m.clone() : new THREE.Mesh(m.geometry); c.position.copy(m.position); (c as THREE.Mesh).material = hi; c.castShadow = false; c.renderOrder = 3; outline.add(c); });
     outline.position.copy(g.position);
   };
-  const NOZZLE: PartKey[] = ['closure', 'throat', 'cone', 'seal', 'bolts'];
+  const NOZZLE: PartKey[] = ['closure', 'throat', 'cone', 'seal', 'bolts', 'grid']; // the grid would hide the end of the charge
   const show = () => { const m = active(); for (const q of made()) q.group.visible = q === m && !bare; for (const k of NOZZLE) m.parts[k].visible = !mapMesh.visible; fresh = true; mark(); };
   const load = (d: MotorDesign) => {
     const start = !cut && !whole; design = d; for (const m of made()) { dropView(m.group); root.remove(m.group); m.dispose(); } cut = whole = null;
@@ -276,7 +291,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
         streak.forEach((k, i) => {
           const v = 130 + 900 * lookup(mach, k.x); k.x += v * dt * 0.55; if (k.x > exitX) k.x = X[0];
           const x2 = Math.min(exitX, k.x + v * 0.016), th = TH[k.e], off = 0.0008;
-          [k.x, x2].forEach((x, j) => { const a = lookup(low[k.e], x), r = (a + k.s * (lookup(rad[k.e], x) - a)) / 1000, s = k.e ? 1 : -1; p.set([x / 1000, r * Math.cos(th) + s * -Math.sin(th) * off, r * Math.sin(th) + s * Math.cos(th) * off], i * 6 + j * 3); });
+          [k.x, x2].forEach((x, j) => { const a = lookup(low[k.e], x), r = (ways && x < L ? inLane(k.e, x, k.s * grainOd(design) / 2) : a + k.s * (lookup(rad[k.e], x) - a)) / 1000, s = k.e ? 1 : -1; p.set([x / 1000, r * Math.cos(th) + s * -Math.sin(th) * off, r * Math.sin(th) + s * Math.cos(th) * off], i * 6 + j * 3); });
         });
         lineGeo.attributes.position.needsUpdate = true;
       }

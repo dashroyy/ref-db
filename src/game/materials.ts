@@ -170,13 +170,14 @@ export function lump(m: THREE.MeshStandardMaterial) {
     diffuseColor.rgb *= mix(0.05, 0.35, gap); totalEmissiveRadiance *= mix(vec3(0.022, 0.012, 0.008), vec3(1.5, 1.7, 1.9), gap * gap * gap) * (0.55 + 0.45 * abs(dot(normal, normalize(vViewPosition)))); }`); return m;
 }
 /** The charge: fine grain that stays in place as the surface moves back, with no texture coordinates, and the fire. On the
- * `front` (the burning surface) flames lie over it. On the body the front is a thin bright line, at the distance `aFront` (m). */
-export function burnable(m: THREE.MeshStandardMaterial, M: Materials, front: boolean, ahead?: { map: THREE.DataTexture; x: number; length: number; r: number }) {
-  const fire = { value: 0 }, u = { uSpeck: { value: M.maps.speck }, uClock: clock, uFire: fire, ...(ahead ? { uAhead: { value: ahead.map }, uGrid: { value: new THREE.Vector3(ahead.x, ahead.length, ahead.r) } } : {}) };
-  const head = 'uniform sampler2D uSpeck; uniform float uClock, uFire;';
+ * `front` (the burning surface) flames lie over it. On the body the front is a thin bright line, at the distance `aFront` (m).
+ * `way`: the flames of a round body that stands free change round it too, and start somewhere else on each: a shift along the axis (m), and a direction across it. */
+export function burnable(m: THREE.MeshStandardMaterial, M: Materials, front: boolean, ahead?: { map: THREE.DataTexture; x: number; length: number; r: number }, way = new THREE.Vector3()) {
+  const fire = { value: 0 }, u = { uSpeck: { value: M.maps.speck }, uClock: clock, uFire: fire, uWay: { value: way }, ...(ahead ? { uAhead: { value: ahead.map }, uGrid: { value: new THREE.Vector3(ahead.x, ahead.length, ahead.r) } } : {}) };
+  const head = 'uniform sampler2D uSpeck; uniform float uClock, uFire; uniform vec3 uWay;';
   if (front) patch(m, 'front', u, head, /* glsl */ `vec2 w2 = vObjN.yz * vObjN.yz; bool endF = abs(vObjN.x) > 0.6; float gr = endF ? texture2D(uSpeck, vObj.yz * 9.0).r : (texture2D(uSpeck, vObj.xz * 9.0).r * w2.x + texture2D(uSpeck, vObj.xy * 9.0).r * w2.y) / max(w2.x + w2.y, 1e-4);
     diffuseColor.rgb *= (0.62 + 0.42 * gr) * (1.0 - 0.75 * uFire);
-    if (uFire > 0.001) { float s = endF ? vObj.y : vObj.y * vObjN.z - vObj.z * vObjN.y, x = endF ? vObj.z : vObj.x, a = texture2D(uSpeck, vec2(x * 5.0 - uClock * 1.9, s * 8.0)).g, b = texture2D(uSpeck, vec2(x * 13.0 - uClock * 4.1, s * 19.0 + 0.4)).g, n = smoothstep(0.25, 0.75, 0.45 * a + 0.55 * b), g = 1.0 - abs(dot(normal, normalize(vViewPosition))), form = 0.72 + 0.5 * dot(vObjN, vec3(0.0, 0.5, 0.85));
+    if (uFire > 0.001) { float s = (endF ? vObj.y : vObj.y * vObjN.z - vObj.z * vObjN.y) + dot(vObj.yz, uWay.yz), x = (endF ? vObj.z : vObj.x) + uWay.x, a = texture2D(uSpeck, vec2(x * 5.0 - uClock * 1.9, s * 8.0)).g, b = texture2D(uSpeck, vec2(x * 13.0 - uClock * 4.1, s * 19.0 + 0.4)).g, n = smoothstep(0.25, 0.75, 0.45 * a + 0.55 * b), g = 1.0 - abs(dot(normal, normalize(vViewPosition))), form = 0.72 + 0.5 * dot(vObjN, vec3(0.0, 0.5, 0.85));
       totalEmissiveRadiance = uFire * form * (vec3(1.0, 0.19, 0.018) * (0.42 + 0.40 * n + 0.8 * g * g) + vec3(1.0, 0.40, 0.07) * 0.8 * n * n * n * (0.5 + g)); } else totalEmissiveRadiance = vec3(0.0);`);
   else patch(m, ahead ? 'grain3' : 'grain', u, `${head} varying vec3 vFront;${ahead ? AHEAD : ''}`, /* glsl */ `float rO = length(vObj.yz); bool cutF = abs(dot(vObjN.yz, vec2(-vObj.z, vObj.y))) > 0.7 * rO; vec2 q = cutF ? vec2(vObj.x, rO) : abs(vObjN.x) > 0.6 ? vObj.yz : vec2(vObj.x, atan(vObj.z, vObj.y) * rO);
     diffuseColor.rgb *= 0.72 + 0.56 * texture2D(uSpeck, q * 9.0).r;

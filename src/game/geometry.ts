@@ -204,13 +204,19 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
   oring.translate(o.x * U, 0, 0);
   put('seal', new THREE.Mesh(oring, M.seal));
 
-  const flame = burnable(M.burning.clone(), M, true); let solid_: ReturnType<typeof burnable>, setWeb: Motor['setWeb'], bore: Motor['bore'], early: ReturnType<typeof setTimeout> | undefined;
-  /** Propellant that stands free in the gas, from freemesh.ts: two meshes for each body, what burns and what does not. */
+  const flame = burnable(M.burning.clone(), M, true, undefined, d.port.kind === 'rod' ? new THREE.Vector3(0.31, 0.7, 0.5) : undefined); let solid_: ReturnType<typeof burnable>, setWeb: Motor['setWeb'], bore: Motor['bore'], early: ReturnType<typeof setTimeout> | undefined;
+  /** Propellant that stands free in the gas, from freemesh.ts: two meshes for each body, what burns and what does not. Each has flames of its own, or the same bands would run across all of them. */
   const loose = () => {
-    const q = freeMesh(real, arc, arcAt, Math.max(40, Math.round(seg * Math.sqrt(bodiesOf(d)[0].r / Rg)))), sets = q.shapes.map((s) => ([[s.skin, solid_.m], [s.fire, flame.m]] as const).filter(([k]) => k.index.length).map(([k, mat]) => { const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', k.pos], ['normal', k.nor], ['aFront', k.front]] as const) g.setAttribute(n, new THREE.BufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(k.index, 1)); g.boundingSphere = new THREE.Sphere(); return { g, on: s.at.map(([y, z]) => { const m = new THREE.Mesh(g, mat); m.position.set(0, y, z); put('charge', m); return m; }) }; }));
-    let last = NaN; const go = (mm: number) => { if (Math.abs(mm - last) < 1e-4 * size) return; last = mm; q.move(mm); q.shapes.forEach((s, i) => { for (const { g, on } of sets[i]) { for (const m of on) m.visible = s.there; if (!s.there) continue; g.attributes.position.needsUpdate = g.attributes.aFront.needsUpdate = true; g.boundingBox = null; g.boundingSphere!.set(new THREE.Vector3((s.x0 + s.x1) / 2, 0, 0), Math.hypot((s.x1 - s.x0) / 2, s.r)); } }); }; go(0); return go;
-  };
-  if (d.port.kind === 'sticks') { solid_ = burnable(M.charge.clone(), M, false); const go = loose(); bore = () => Rg * U; setWeb = (mm, burning) => { flame.fire.value = solid_.fire.value = burning; go(mm); }; }
+    const q = freeMesh(real, arc, arcAt, Math.max(40, Math.round(seg * Math.sqrt(bodiesOf(d)[0].r / Rg)))), fires: ReturnType<typeof burnable>[] = [], sets = q.shapes.map((s) => [s.skin, s.fire].filter((k) => k.index.length).map((k) => {
+      const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', k.pos], ['normal', k.nor], ['aFront', k.front]] as const) g.setAttribute(n, new THREE.BufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(k.index, 1)); g.boundingSphere = new THREE.Sphere();
+      return { g, on: s.at.map(([y, z]) => { let mat = solid_.m; if (k === s.fire) { const i = fires.length, f = burnable(M.burning.clone(), M, true, undefined, new THREE.Vector3(0.137 * i, 0.9 * Math.cos(2.4 * i), 0.9 * Math.sin(2.4 * i))); fires.push(f); mat = f.m; } const m = new THREE.Mesh(g, mat); m.position.set(0, y, z); put('charge', m); return m; }) };
+    }));
+    let last = NaN; own.push(...fires); return (mm: number, burning: number) => {
+      for (const f of fires) f.fire.value = burning; if (Math.abs(mm - last) < 1e-4 * size) return; last = mm; q.move(mm);
+      q.shapes.forEach((s, i) => { for (const { g, on } of sets[i]) { for (const m of on) m.visible = s.there; if (!s.there) continue; g.attributes.position.needsUpdate = g.attributes.aFront.needsUpdate = true; g.boundingBox = null; g.boundingSphere!.set(new THREE.Vector3((s.x0 + s.x1) / 2, 0, 0), Math.hypot((s.x1 - s.x0) / 2, s.r)); } });
+    };
+  }, own: { m: THREE.Material }[] = [];
+  if (d.port.kind === 'sticks') { solid_ = burnable(M.charge.clone(), M, false); const go = loose(); bore = () => Rg * U; setWeb = (mm, burning) => { solid_.fire.value = burning; go(mm, burning); }; setWeb(0, 0); }
   else if (!isPlain(d)) {
     // A charge that changes along its length, from chargemesh.ts. The bright line of the flame on the cut faces reads the web that burns before it comes there: a small table, made a moment after the motor, or at ignition
     const q = chargeMesh(real, arc), nx = 512, nr = 64, grid = new THREE.DataTexture(new Float32Array(nx * nr * 2).fill(9), nx, nr * 2, THREE.RedFormat, THREE.FloatType); grid.minFilter = grid.magFilter = THREE.NearestFilter;
@@ -287,7 +293,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
   };
   setWeb(0, 0);
   }
-  if (d.port.kind === 'rod') { const tube = setWeb, go = loose(); setWeb = (mm, burning, webs) => { tube(mm, burning, webs); go(mm); }; } // the tube round the rod is a charge as any other
+  if (d.port.kind === 'rod') { const tube = setWeb, go = loose(); setWeb = (mm, burning, webs) => { tube(mm, burning, webs); go(mm, burning); }; go(0, 0); } // the tube round the rod is a charge as any other
 
   if (arc.to - arc.from < TAU - 1e-6) joints(parts, U);
 
@@ -303,6 +309,6 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
   return {
     letter: signs.letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear, bore,
     explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = (pins && p === 'bolts' ? 0 : v!) * k * far; pull(k); draw(k); },
-    dispose: () => { clearTimeout(early); signs.stop(); solid_.dispose(); group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); flame.m.dispose(); solid_.m.dispose(); },
+    dispose: () => { clearTimeout(early); signs.stop(); solid_.dispose(); group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); flame.m.dispose(); solid_.m.dispose(); for (const f of own) f.m.dispose(); },
   };
 }
