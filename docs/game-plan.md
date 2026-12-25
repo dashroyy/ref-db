@@ -100,6 +100,8 @@ Rules for the results:
 - With a line missed, the first press on Fire names the lines and the second fires (`src/lib/game/beforefire.ts`), because a locked call cannot be taken back.
 - The thrust curve of the day stands on the drawing board (`src/lib/game/daycurve.ts`, `src/game/daycard.ts`). The day is that of UTC. Throat, length and propellant are fixed. A change of the shapes in `STARTS`, of the sandbox motor or of the burn model changes the curves. A result can be copied; its link (`#curve=date`) opens the curve of that day.
 - Random gives a motor that does not burst at 20 °C and stays below 15 MPa (`goodMotor` in `options.ts`). The curves of a batch are drawn only at the range. The foot shows what is in hand after the machines.
+- The flame lights the wood, the bushes and the meadow in the colour of its temperature, and the first row of trees throws moving shadows (`src/lib/game/flamelamp.ts`). Smoke goes with the wind that is set and round the shelter and the stand (`around.ts`).
+- It can rain at the range (`src/game/rain.ts`): wet concrete, steam under the jet, a quieter wood. Rain sets the humidity to 95 % for the smoke and changes nothing in the motor.
 - Contour plots always show a legend, units and the load case.
 - The flow view states that it is a 1D solution drawn in 3D. It is not CFD, and engineers will notice if we claim it is.
 - Stress at a sharp corner depends on the mesh. The game shows this, because it is a real lesson
@@ -386,7 +388,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   bursts it, and the schedule with its longest path.
 - **Batch:** every motor of the order is fired at its own temperature and stands in a rack with its result. A lost motor opens to its
   story: what broke, which decision let it through, what would have found it, and the page about it. Any motor can be watched in 3D.
-- **Failure:** a burst plays in slow motion, the picture turns grey and "Motor lost" appears with the time and the pressure. The card
+- **Failure:** a burst is a body of fire that cools, darkens, rolls up and lights the range until it is out (`fireball.ts`). It plays in slow motion, the picture turns grey and "Motor lost" appears with the time and the pressure. The card
   that follows says why.
 - **Sandbox:** everything can be changed. Size: case diameter 40 to 1,000 mm and charge length; the nozzle can follow, to
   keep the pressure. A figure of a person beside the motor says how large it is. Fifteen ready-made motors show what can be built. Handles on the motor change its shape by dragging: diameter, length, dome, throat, exit and cone.
