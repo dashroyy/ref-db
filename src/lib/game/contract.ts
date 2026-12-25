@@ -18,6 +18,7 @@ import { cleanName } from './naming.ts';
 import { exitMax, setOf, special } from './nozzlepath.ts';
 import { overall } from './outline.ts';
 import { pinRoom } from './pins.ts';
+import { mainWeb, webTimes } from './record.ts';
 import { manufacture, plan, type Batch, type Plan } from './plan.ts';
 import { scaled, scaledPort } from './size.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
@@ -386,6 +387,7 @@ export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d), o: Order = 
   const f = (v: number, k = 1) => v.toFixed(k), P = propOf(d), eps = (d.exitD / d.throatD) ** 2, At = (Math.PI * d.throatD ** 2) / 4;
   const low = Math.min(hot.impulse, cold.impulse), held = hot.burst ? fire(d, { tempC: o.tHot, holds: true }, bb) : hot, most = maxExpected(d, held), factor = hot.burstPressure / most.p, still = nominal.burst ? fire(d, { tempC: T_REF, holds: true }, bb) : nominal, fast = startOf(d, still, bb), ri = caseRi(d), ro = d.caseOd / 2;
   const jet = weakJet(d, cold, bb), J = portToThroat(d, bb), holds = strengths(d), weak = hot.weakest, tMax = caseLimit(d, o);
+  const web = mainWeb(bb), gone = webTimes(still, web).first; // the same web and time as in the results: the action time is longer, with the tail in it
   const bond = hotWall(d, held, 0, tMax), wound = metalOf(d).look === 'wound', end = bond.burnEnd, spot = bond[bond.hot], loaded = Math.max(bond.tube.most, bond.ends.most), later = spot.when - end; // as if it held, when it bursts
   const found: Record<string, () => [is: number, decimals: number, unit: string, working: string[]]> = {
     impulse: () => [low / 1e3, 1, ' kN·s', ['Impulse is the area under the thrust curve: I = ∫ F dt, with F = C_F · p · A_t. The wear of the throat is included.', `At ${COLD}: ${f(cold.impulse / 1e3)} kN·s. At ${HOT}: ${f(hot.impulse / 1e3)} kN·s. The lower one counts.`, `The charge holds ${f(nominal.propMass)} kg.`]],
@@ -402,8 +404,8 @@ export function review(d: MotorDesign, bb: BurnBack = burnBackOf(d), o: Order = 
     burnMin: () => [still.action, 2, ' s', time], burnMax: () => [still.action, 2, ' s', time],
     wear: () => { const end = still.frames[still.frames.length - 1].throat, worn = wearRate(d, still.frames[0].p, each(d, d.throatD)); return [100 * ((end / d.throatD) ** 2 - 1), 1, '%', [`${nozzlesOf(d) > 1 ? 'Each throat' : 'The throat'} opens from ${f(each(d, d.throatD), 2)} to ${f(each(d, end), 2)} mm in a firing at +20 °C, and its area grows with the square of that.`, `The rate of wear is an illustrative value of the nozzle page for graphite. It goes with the pressure to the power 0.8, and a small throat wears faster (D^−0.2). It also goes with the insert, here × ${f(worn.insert, 2)}, and with the gas of the propellant, here × ${f(worn.gas, 2)} (a game value).`]]; },
     skin: () => { const at = bond.tube.skin > bond.ends.skin ? 'behind the charge' : 'at the ends'; return [Math.max(bond.tube.skin, bond.ends.skin), 0, ' °C', [`Behind the charge the outside reaches ${f(bond.tube.skin, 0)} °C, at the ends ${f(bond.ends.skin, 0)} °C. The hotter one counts: ${at}.`, 'The same heat flow as for the case behind the insulation, read at the outside of the wall. The air outside is still, at 20 °C, and the case radiates.', ...(wound ? ['Heat crosses a wound wall slowly, so the outside stays cooler than the inside.'] : ['Metal carries heat well, so the outside is nearly as hot as the inside.']), 'Left out: heat along the wall, wind and sun.']]; },
-    thrust: () => { const top = Math.max(...held.frames.map((q) => q.F)) / 1e3; return [top, 1, ' kN', [`F = C_F · p · A_t, at its highest in the firing at ${HOT}.`, `The mean over that burn is ${f(held.impulse / held.action / 1e3)} kN, for about ${f(held.action)} s.`]]; },
-  }, time = [`The time while the pressure is above a tenth of its peak, at +20 °C: ${f(still.action, 2)} s.`, `The web is ${f(bb.web)} mm, so the surface moves back at ${f(bb.web / still.action)} mm/s on average. The last slivers burn on a little longer.`];
+    thrust: () => { const top = Math.max(...held.frames.map((q) => q.F)) / 1e3; return [top, 1, ' kN', [`F = C_F · p · A_t, at its highest in the firing at ${HOT}.`, `The mean over that burn is about ${f(held.impulse / held.action / 1e3)} kN, for ${f(held.action)} s.`]]; },
+  }, time = [`The time while the pressure is above a tenth of its peak, at +20 °C: ${f(still.action, 2)} s.`, `The web is ${f(web)} mm and has burned after ${f(gone, 2)} s, so the surface moves back at ${f(web / gone)} mm/s on average.${still.action > gone + 0.005 ? ' What is left then burns on, and that counts here until the pressure is down to a tenth of its peak.' : ''}`];
   const two = twoLevels(still), checks = linesOf(o, d).map((q): Check => { const [is, k, unit, working] = found[q.key](); return { ...q, is, value: q.key === 'port' && is === Infinity ? 'no port' : shown(is, q, k, unit), pass: q.better === 'more' ? is >= q.need : is <= q.need, working }; }); // a value that is no number fails
   return { checks, pass: checks.every((c) => c.pass), nominal, hot, cold, mass: massOf(d, nominal.propMass) };
 }

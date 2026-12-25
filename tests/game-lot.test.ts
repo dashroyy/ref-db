@@ -5,6 +5,7 @@ import { noncentralTCdf, normalQuantile, toleranceFactor } from '../src/lib/allo
 import { lowerBound, trialsNeeded } from '../src/lib/reliability.ts';
 import { CONTRACT, batch, burnBackOf, type Shot } from '../src/lib/game/contract.ts';
 import { fitLine, lineFactor, lotReport, lotRows } from '../src/lib/game/lot.ts';
+import { oneIn } from '../src/lib/game/making.ts';
 
 const near = (a: number, b: number, tol: number, m = '') => assert.ok(Math.abs(a - b) <= tol, `${m}: ${a}, not ${b}`);
 const page = (p: string) => existsSync(new URL(`../src/content/docs/${p}.mdx`, import.meta.url)), clean = (rows: unknown) => assert.doesNotMatch(JSON.stringify(rows), /NaN|undefined|Infinity|null/);
@@ -40,6 +41,11 @@ test('95 of 100 such limits hold for 99% of the motors: 400 batches drawn on pap
 test('motors that were lost count against the lot, and those that never left the shop do not count', () => {
   const r = lotReport([...eight, shot('burst'), shot('undelivered'), shot('undelivered')], ORDER, 8.53); assert.deepEqual([r.fired, r.undelivered, r.held, r.lost], [9, 2, 8, 1]); assert.equal(r.by.burst, 1); near(r.shown, lowerBound(9, 1, 0.9), 1e-12); near(r.peak!.at(20), 7.447, 1e-3, 'a burst does not go into the line');
   const s = lotReport([...eight.slice(0, 7), shot('short', FIRED[7])], ORDER); assert.deepEqual([s.held, s.lost], [8, 1], 'a motor with too little impulse held'); const rows = lotRows(r, 0.014); clean(rows); assert.match(rows[0].say, /9 motors fired, 1 lost \(1 burst\)/); assert.match(rows[0].how.join(' '), /1 in 71/); assert.match(rows[0].how.join(' '), /2 motors did not leave the shop/);
+});
+
+test('what the plan expects reads the same here as in the plan', () => {
+  // 1 ÷ 0.0036 is 278, and every other place of the game says 1 in 280
+  for (const plan of [0.0036, 0.0136, 0.016, 0.0943]) assert.ok(lotRows(lotReport(eight, ORDER), plan)[0].how.join(' ').includes(oneIn(plan)), `${oneIn(plan)}: ${lotRows(lotReport(eight, ORDER), plan)[0].how.join(' ')}`);
 });
 
 test('with fewer than five motors that held there is the bound and no line', () => {

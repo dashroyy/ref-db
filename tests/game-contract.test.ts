@@ -8,6 +8,8 @@ import { overall } from '../src/lib/game/outline.ts';
 import { CUSTOMERS } from '../src/lib/game/orders.ts';
 import { GRAPHITE, heatOf } from '../src/lib/game/heat.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
+import { setPort } from '../src/lib/game/contract.ts';
+import { resultsOf } from '../src/lib/game/results.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const bb = burnBackOf(D), r = review(D, bb);
@@ -111,6 +113,13 @@ test('the special demands read what the model says, and stand after the usual li
   near(is.thrust, Math.max(...r.hot.frames.map((f) => f.F)) / 1e3, 1e-9); const end = r.nominal.frames.at(-1)!.throat; near(is.wear, 100 * ((end / D.throatD) ** 2 - 1), 1e-9); assert.ok(is.skin > 60 && is.skin <= is.heat + 1e-6, `${is.skin} ${is.heat}`);
   // a wound wall keeps the heat inside, a metal wall passes it on; a better insert wears less; thicker insulation keeps the outside cooler
   const skin = (d: typeof D) => { const c = Object.fromEntries(review(d, undefined, WIDE).checks.map((v) => [v.key, v.is])); return [c.skin, c.heat, c.wear]; }, wound = skin(setMetal(D, 'carbon')); assert.ok(is.heat - is.skin < 3 && wound[1] - wound[0] > 3); assert.ok(skin({ ...D, insert: 'tungsten' })[2] < is.wear); assert.ok(skin({ ...D, insulation: 7, endInsulation: 12 })[0] < is.skin);
+});
+
+test('the web and its mean burn rate are the same in the workings of an order as in the results', () => {
+  // the rate is the web ÷ the time until the flame is at the case. Divided by the action time, which has the tail in it, it would come out a third too low for a star
+  const said = (d: typeof D) => { const b = burnBackOf(d), q = review(d, b, WIDE), f = fire(d, { tempC: 20, holds: true }, b), [, web, rate] = /^The web is ([\d.]+) mm and has burned after [\d.]+ s, so the surface moves back at ([\d.]+) mm\/s on average\./.exec(q.checks.find((c) => c.key === 'burnMin')!.working[1])!; return { web, rate, row: resultsOf({ d, f, bb: b, tempC: 20, dry: 20 }).find((r) => r.key === 'web')!.value, say: q.checks.find((c) => c.key === 'burnMin')!.working[1], f }; };
+  for (const d of [D, setPort(D, 'circular'), setPort(D, 'end'), { ...setPort(D, 'circular'), segments: 3, ends: 2 as const, hotInsulation: 11 }]) { const s = said(d); assert.ok(s.row.endsWith(`${s.web} mm at ${s.rate} mm/s`), `${s.say} ${s.row}`); }
+  assert.ok(+said(D).rate > 1.3 * (+said(D).web / said(D).f.action)); assert.doesNotMatch(said(setPort(D, 'end')).say, /burns on/); // nothing is left of an end burner
 });
 
 test('the lines of an order say their limit, unit and condition before anything is fired, and shown values stand on their side of the limit', () => {

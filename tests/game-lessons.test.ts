@@ -8,6 +8,7 @@ import { overall } from '../src/lib/game/outline.ts';
 import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
 import { setMake } from '../src/lib/game/make.ts';
 import { fire, propOf, segmentsOf, type MotorDesign } from '../src/lib/game/motor.ts';
+import { massOf } from '../src/lib/game/mass.ts';
 
 const at = (d: MotorDesign) => { const bb = burnBackOf(d); return { d, bb, f: fire(d, { tempC: 20, holds: true }, bb) }; }, near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const page = (p: string) => existsSync(new URL(`../src/content/docs/${p}.mdx`, import.meta.url));
@@ -25,6 +26,18 @@ test('segments hold the propellant that is left between the gaps, and burning en
   // the first area of a tube with burning ends, by hand: bores and faces
   const s = segmentsOf(three.d), R = Math.sqrt(three.bb.caseArea / Math.PI); near(three.bb.steps[0].burnArea, 3 * (Math.PI * 80 * s.each + 2 * Math.PI * (R * R - 1600)), 0.001);
   assert.ok(seen(cut(3, 2), three.f, three.bb).bond.tube.peak > seen(round, one.f, one.bb).bond.tube.peak + 50); // the gaps leave the insulation bare
+});
+test('the numbers that the lessons and the results say are those of their motors', () => {
+  const of = (k: string) => LESSONS.find((q) => q.key === k)!, show = (d: MotorDesign) => { const { f, bb } = at(d); return seen(d, f, bb); };
+  // the goal weighs the insulation of the tube alone. The panel weighs that of the ends as well, and shows more
+  const cool = of('insulation'), s = show(cool.answer), goal = cool.goals.find((g) => g.label.startsWith('Insulation'))!; assert.ok(massOf(cool.answer, s.f.propMass).parts.insulation > 1.1 * parseFloat(goal.now(s))); assert.match(goal.label, /on the tube/); assert.match(cool.task, /no more than 3 kg of insulation on the tube\./);
+  const slow = of('endburner'), times = show(slow.answer).f.action / show(slow.start).f.action; assert.ok(times > 4.5 && times < 6, String(times)); assert.match(slow.hint, /has to last five times as long/);
+  // what the row of the maximum expected pressure multiplies out is what it shows
+  for (const { v: k } of choiceOf('propellant').options) for (const throat of [40, 44, 48]) { const d = setField(choose(SANDBOX, 'propellant', k), 'throatD', throat, true), { f, bb } = at(d), how = resultsOf({ d, f, bb, tempC: 20, dry: 20 }).find((r) => r.key === 'most')!.how[0], [, hot, sigma, most] = /^Hot peak ([\d.]+) MPa × \(1 \+ 3 × ([\d.]+)%\) = ([\d.]+) MPa\.$/.exec(how)!.map(Number); assert.ok(Math.abs(hot * (1 + 0.03 * sigma) - most) < 0.0051 * 1.06 + 0.005 + 0.00015 * hot, how); }
+});
+test('the burn time in the results is no longer than the action time', () => {
+  // the chamber of the stand empties a moment after that of the model. A round bore that burns out at once has no tail, so a burn time read off the stand came out as the longest of the three times
+  const d = readDesign({ ...setPort(SANDBOX, 'circular'), caseOd: 303, caseMat: 'al2219', wall: 6.15, insulation: 7.3, endInsulation: 11.5, grainLength: 840, port: { kind: 'circular', d: 138 }, throatD: 44.8, exitD: 136.4, propellant: 'h', insert: 'fine' })!, { f, bb } = at(d), v = resultsOf({ d, f, bb, tempC: 20, dry: 20 }).find((r) => r.key === 'time')!.value, [burn, act, all] = v.match(/[\d.]+/g)!.map(Number); assert.ok(burn > 11 && burn <= act && act <= all, v);
 });
 test('the lesson of the seam says what its drawing shows: with two inspections the flaw that is found comes below the one that bursts the case', () => {
   const l = LESSONS.find((q) => q.key === 'seam')!, look = (d: MotorDesign) => { const { f, bb } = at(d); return seen(d, f, bb).plan; }; assert.match(l.hint, /The first has to come below the second\. Two inspections do it\./);
