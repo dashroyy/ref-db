@@ -44,6 +44,7 @@ import { rich, term, tied } from './words.ts';
 import { phone, tight } from './size.ts';
 import { stepOf } from '../lib/game/span.ts';
 import { atSize } from '../lib/game/options.ts';
+import { makeMemory, widerFrom } from '../lib/game/goback.ts';
 import { FIRST, beyond, isFirst, lessonNeeds, orderNeeds, partsOf, setWords } from '../lib/game/depth.ts';
 import { makeDepth } from './depth.ts';
 import { usualCheck, type Usual } from '../lib/game/usual.ts';
@@ -102,14 +103,17 @@ export function makePanel(hooks: PanelHooks) {
   addEventListener('pointercancel', () => { const from = base, q = here(); if (!held.size || !from) return; held.clear(); base = null; if (q.past[q.past.length - 1] === from) q.past.pop(); put(from); }, true);
   addEventListener('click', pay, true); // before the handler of the button, so that it finds the new design everywhere
 
+  const had = makeMemory(); // what the player had before a choice took it along
+  /** An option of a list is taken. Another metal can have the case made in another way: then the card says it too, because the list has gone. */
+  const taken = (d: MotorDesign, _words: string, key: string, said: string) => { had.took(design, d, key); if (said) note = { d, head: said, text: 'How it is made stands on Make, with its price and its days.' }; set(d); };
   const keep = (d: MotorDesign) => { const q = here(); if (q.past[q.past.length - 1] !== d) q.past.push(d); if (q.past.length > 100) q.past.shift(); q.future = []; };
-  const put = (d: MotorDesign, dragging = false) => { design = here().d = d; own.add(which()); if (dragging) loose = true; else save(); update(dragging); }; // the end of a drag saves: see drop()
+  const put = (d: MotorDesign, dragging = false) => { had.changed(design, d); design = here().d = d; own.add(which()); if (dragging) loose = true; else save(); update(dragging); }; // the end of a drag saves: see drop()
   /** One change, and one step to undo. A change that changes nothing is none. */
   const set = (d: MotorDesign) => { base = null; if (sameDesign(d, design)) { if (loose) save(); return; } keep(design); put(d); };
   /** One moment of a drag, or of an arrow key that is held. Each starts from the design before it, so that rounding does not add up, and all of it is one step to undo. */
   const drag = (to: (from: MotorDesign) => MotorDesign) => { base ??= design; const d = to(base); if (sameDesign(d, design)) return; keep(base); put(d, true); };
   const drop = () => { const from = base; base = null; if (!from || design === from) return; const q = here(); if (sameDesign(design, from)) { if (q.past[q.past.length - 1] === from) q.past.pop(); design = q.d = from; } save(); update(false); };
-  const step = (from: 'past' | 'future', to: 'past' | 'future') => { const q = here(), d = q[from].pop(); if (!d) return; base = null; q[to].push(design); put(d); }, undo = () => step('past', 'future'), redo = () => step('future', 'past');
+  const step = (from: 'past' | 'future', to: 'past' | 'future') => { const q = here(), d = q[from].pop(); if (!d) return; base = null; note = null; /* it spoke of the step that goes */ q[to].push(design); put(d); }, undo = () => step('past', 'future'), redo = () => step('future', 'past');
   /** The hand has left the sliders, or the key is up. A slider that is back where it started sends no event of its own. */
   const letGo = () => { if (!held.size) return; held.clear(); keyed = false; drop(); props(); };
   /** What differs between two motors, in one line. */
@@ -285,7 +289,10 @@ export function makePanel(hooks: PanelHooks) {
     const mountRows = (): Node[] => [choice(choiceOf('mount')), ...sizesOf('charge', design, sandbox).filter((f) => f.key.startsWith('mount.')).map((f) => row(f, true))];
     const follow = () => h('label', { className: 'tick', 'data-k': 'steady' }, h('input', { type: 'checkbox', id: 'p-steady', checked: steady, onchange: (e: Event) => { steady = field(e).checked; } }), h('span', {}, 'Resize the nozzle too, to keep the pressure'));
     /** The line under the diameter. Right after a large step of it the length is as it was, and often the whole motor was meant: then the offer to scale it stands in the place of the line, so that no row moves while a hand is on its way to it. */
-    const grown = (): (Node | string)[] => { const q = here().past, was = q[q.length - 1]; if (!sandbox || base || !was || Math.abs(Math.log(design.caseOd / was.caseOd)) < 0.25) return [FIRST.caseOd]; return [h('button', { type: 'button', className: 'textual', 'data-k': 'scale', title: 'So far only the diameter has changed. This takes the length and all the other sizes along', onclick: () => set(atSize(was, design.caseOd)) }, `Scale the whole motor from ${was.caseOd} to ${design.caseOd} mm`)]; };
+    const grown = (): (Node | string)[] => {
+      const was = sandbox && !base ? widerFrom(here().past, design) : null; if (!was) return [FIRST.caseOd]; // only after the hand has changed the diameter and nothing else: any other step has another motor before it
+      return [h('button', { type: 'button', className: 'textual', 'data-k': 'scale', title: 'So far only the diameter has changed. This takes the length and all the other sizes along', onclick: () => set(atSize(was, design.caseOd)) }, `Scale the whole motor from ${was.caseOd} to ${design.caseOd} mm`)];
+    };
     /** The line under a row that says what it does. */
     const says = (e: HTMLElement, key: string) => { if (FIRST[key]) { e.append(h('p', { className: 'does', id: `d-${key}`, ...(key === 'caseOd' && sandbox ? { role: 'status' } : {}) }, ...(key === 'caseOd' ? grown() : [FIRST[key]]))); e.querySelector('input, .open')?.setAttribute('aria-describedby', `d-${key}`); } return e; };
     const look = (): Node[] => [h('h2', {}, 'Look'), owner(), words(), pick('p-paint', 'Paint', Object.entries(PAINTS).map(([k, q]) => [k, q.name]), design.paint ?? 'bare', (v) => restyle(paintIt(design, v)))];
@@ -319,7 +326,7 @@ export function makePanel(hooks: PanelHooks) {
     kids.push(h('h2', {}, 'Result'), h('dl', {}, ...facts.flatMap(([a, b]) => [h('dt', {}, ...term(a)), h('dd', {}, b)])), h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, 'Open the topic page'));
     morph(byId('part-t'), term(title, PARTS[part])); byId('cross').hidden = part !== 'charge'; if (part === 'charge' && cross.stale) cross.fresh(); const box = byId('props'), was = box.contains(document.activeElement); if (box.dataset.part !== part) { box.replaceChildren(); box.dataset.part = part; } morph(box, kids); if (was && !box.contains(document.activeElement)) (box.querySelector('select, input, .open') as HTMLElement | null)?.focus({ preventScroll: true });
   };
-  const picker = makePicker(byId('pick'), { now: () => ({ d: design, order: sandbox ? null : order, terms: hooks.batch(), mixes: mixes.all }), use: set, draw: () => sketcher.open(), opened: () => { if (!phone()) hooks.tell?.('list'); /* there the list fills the screen, with its own keys to use or leave */ }, trial: hooks.trial, closed: (key, focus) => { if (depth.simple && !document.getElementById(`c-${key}`)) { asked.add(key); props(); } /* it was found by its name, or it is as plain as before: its row stays in sight */ cross.see(key); if (cross.stale) cross.fresh(); if (focus) (document.getElementById(`c-${key}`) ?? byId('props').querySelector<HTMLElement>('.open'))?.focus({ preventScroll: phone() ? false : true }); } });
+  const picker = makePicker(byId('pick'), { now: () => ({ d: design, order: sandbox ? null : order, terms: hooks.batch(), mixes: mixes.all, past: had }), use: taken, draw: () => sketcher.open(), opened: () => { if (!phone()) hooks.tell?.('list'); /* there the list fills the screen, with its own keys to use or leave */ }, trial: hooks.trial, closed: (key, focus) => { if (depth.simple && !document.getElementById(`c-${key}`)) { asked.add(key); props(); } /* it was found by its name, or it is as plain as before: its row stays in sight */ cross.see(key); if (cross.stale) cross.fresh(); if (focus) (document.getElementById(`c-${key}`) ?? byId('props').querySelector<HTMLElement>('.open'))?.focus({ preventScroll: phone() ? false : true }); } });
 
   /** The board on which the port is drawn. What it gives back is one step, like the choice of a shape. */
   const sketcher = makeSketcher({ now: () => design, use: set, goals: (l) => { if (!lesson) return []; const s = seen(l.d, l.f, l.bb); return lesson.goals.map((g) => ({ label: g.label, now: g.now(s), ok: g.ok(s) })); } });

@@ -4,11 +4,13 @@
 // points on a chart (pickchart.ts), as the player likes: trying, using and leaving are the same for both.
 import { type Order, type Review } from '../lib/game/contract.ts';
 import { planOf, type Terms } from '../lib/game/making.ts';
+import { isWound } from '../lib/game/make.ts';
 import type { Firing, MotorDesign } from '../lib/game/motor.ts';
 import { PART_NAMES, listOf, offered, type Choice, type Option } from '../lib/game/options.ts';
 import { STAR, numbers, sketch, trace } from '../lib/game/sketch.ts';
+import { backWords, routeWords, type makeMemory } from '../lib/game/goback.ts';
 import { withMixes, type OwnMix } from '../lib/game/ownmix.ts';
-import { factsOf, linesFor, swap, type Facts } from '../lib/game/swap.ts';
+import { factsOf, linesFor, swap, withMetal, type Facts } from '../lib/game/swap.ts';
 import { axesOf, type Axis } from '../lib/game/ashby.ts';
 import { h } from './dom.ts';
 import { makePlot } from './pickchart.ts';
@@ -19,8 +21,8 @@ import { amount } from '../lib/game/span.ts';
 /** A motor that is tried. */
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
 /** The motor on the bench. `order`: in a contract, the order whose lines count. `terms`: the batch that the price is for. `mixes`: the player's own propellants, for the sandbox. */
-export interface Bench { d: MotorDesign; order: Order | null; terms: Terms; mixes: OwnMix[] }
-export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string): void; /** Opens the board on which a port is drawn: nothing changes until something is drawn there. */ draw(): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void; /** The list is open. */ opened?(): void }
+export interface Bench { d: MotorDesign; order: Order | null; terms: Terms; mixes: OwnMix[]; past?: ReturnType<typeof makeMemory> } // past: what the player had before, for an option that they go back to
+export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string, key: string, said: string): void; /** Opens the board on which a port is drawn: nothing changes until something is drawn there. */ draw(): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void; /** The list is open. */ opened?(): void }
 interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesign; said?: string | null; facts?: Facts; plan?: { cost: number; days: number }; lines?: Review }
 
 /** Fewer lengths of a charge that changes along the way than in the finished design: every number on the screen comes out the same, in half the time. */
@@ -38,7 +40,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   let charted = false; const hit = (ev: MouseEvent) => of(ev.target) ?? (charted ? entry(plot.hit(ev)) : null); // beside the points of a chart the nearest one is meant
 
   // ---- what an option is worth. Each step is worked out once, when it is asked for or when the page has nothing else to do ----
-  const facts = (e: Entry) => { if (!e.facts) { if (e.o.v === c!.now(at!.d)) { e.d = at!.d; e.said = null; } else { const r = swap(at!.d, c!, e.o.v, fair, NODES); e.d = r.design; e.said = r.said; } e.facts = factsOf(e.d, NODES); draw(e); } return e.facts; };
+  const facts = (e: Entry) => { if (!e.facts) { if (e.o.v === c!.now(at!.d)) { e.d = at!.d; e.said = null; } else { const m = at!.past, p = fair || !c!.fit ? m?.before(at!.d, c!, e.o.v) : null, r = p ? { design: p, said: backWords(at!.d, p, c!), way: '' } : swap(at!.d, c!, e.o.v, fair, NODES, m?.makeFor(at!.d)); e.d = r.design; e.said = [r.way, r.said].filter(Boolean).join(' ') || null; } e.facts = factsOf(e.d, NODES); draw(e); } return e.facts; };
   const plan = (e: Entry) => { if (!e.plan) { const p = planOf(e.d!, facts(e).bb, at!.terms); e.plan = { cost: p.cost, days: p.days }; } return e.plan; };
   const lines = (e: Entry) => (!at!.order ? undefined : (e.lines ??= (facts(e), linesFor(e.d!, at!.order, NODES))));
   /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
@@ -61,9 +63,11 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
     best('lightest', (f) => f.mass, true); best('cheapest', (_f, e) => plan(e).cost, true); best('most impulse', (f) => f.impulse); best('longest burn', (f) => f.time); best('most thrust', (f) => f.thrust); best('shortest', (f) => f.length, true);
     for (const e of got) e.row.querySelector('.lead')!.textContent = (words.get(e) ?? []).slice(0, c!.look === 'stock' ? 1 : 2).join(', ');
   };
+  /** Where a metal has the case made in another way than now, its row says so before it is tried. That a case of fibre is wound says its name. */
+  const way = (v: string) => { if (c!.key !== 'caseMat') return ''; const want = at!.past?.makeFor(at!.d), to = withMetal(at!.d, c!, v, want); return isWound(to) ? '' : ` ${routeWords(at!.d, to, want)}`.trimEnd(); };
   const row = ({ option: o, no }: { option: Option; no: string | null }): Entry => {
     const is = c!.now(at!.d) === o.v, num = numbers(c!, o.v);
-    return { o, no, row: h('div', { className: `opt ${c!.look}`, role: 'option', id: `o-${o.v}`, 'data-v': o.v, tabIndex: -1, 'aria-selected': String(is), ...(no ? { 'aria-disabled': 'true' } : {}) }, h('span', { className: 'pic', 'aria-hidden': 'true' }), h('div', { className: 'name' }, h('b', {}, o.name), ...(is ? [h('span', { className: 'now' }, 'now')] : [])), ...(curves() ? [h('span', { className: 'curve', 'aria-hidden': 'true' })] : []), h('p', {}, no ?? o.why), h('p', { className: 'num' }, num), h('span', { className: 'lead' })) };
+    return { o, no, row: h('div', { className: `opt ${c!.look}`, role: 'option', id: `o-${o.v}`, 'data-v': o.v, tabIndex: -1, 'aria-selected': String(is), ...(no ? { 'aria-disabled': 'true' } : {}) }, h('span', { className: 'pic', 'aria-hidden': 'true' }), h('div', { className: 'name' }, h('b', {}, o.name), ...(is ? [h('span', { className: 'now' }, 'now')] : [])), ...(curves() ? [h('span', { className: 'curve', 'aria-hidden': 'true' })] : []), h('p', {}, no ?? `${o.why}${way(o.v)}`), h('p', { className: 'num' }, num), h('span', { className: 'lead' })) };
   };
   /** The rows, each under the heading of its group if the options have one. */
   const grouped = (rows: Entry[]) => { const out: HTMLElement[] = []; for (const e of rows) { const g = e.o.group, last = out[out.length - 1]; if (!g) out.push(e.row); else if (last?.dataset.g === g) last.append(e.row); else out.push(h('div', { role: 'group', 'aria-label': g, 'data-g': g }, h('div', { className: 'opt-g', 'aria-hidden': 'true' }, g), e.row)); } return out; };
@@ -115,9 +119,9 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   };
   const soon = (e: Entry) => { want = e; clearTimeout(timer); timer = window.setTimeout(() => attempt(e), REST); };
   const use = (e: Entry | null) => {
-    if (!c || !e || e.no) return; facts(e); const d = e.d!, key = c.key, words = `${labelOf(c)}: ${e.o.name}`, same = e === now(), drawn = board(e); tried = null; shut(); // the design that was tried is the one that is taken, to the last figure
+    if (!c || !e || e.no) return; facts(e); const d = e.d!, key = c.key, words = `${labelOf(c)}: ${e.o.name}`, note = c.key === 'caseMat' ? routeWords(at!.d, d, at!.past?.makeFor(at!.d)) : '', same = e === now(), drawn = board(e); tried = null; shut(); // the design that was tried is the one that is taken, to the last figure
     if (drawn) { hooks.trial(null); hooks.closed(key, true); hooks.draw(); return; }
-    if (same) hooks.trial(null); else hooks.use(d, words); hooks.closed(key, true);
+    if (same) hooks.trial(null); else hooks.use(d, words, key, note); hooks.closed(key, true);
   };
   const shut = () => { clearTimeout(timer); clearTimeout(late); run++; want = null; c = null; at = null; all = []; near = null; box.hidden = true; delete document.body.dataset.pick; list.replaceChildren(); plot.shut(); strip.replaceChildren(); foot.replaceChildren(); };
   const leave = (focus = false) => { if (!c) return; const key = c.key; if (tried) { tried = null; hooks.trial(null); } shut(); hooks.closed(key, focus); };
