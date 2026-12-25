@@ -58,7 +58,7 @@ const straight = (rt: number, re: number, len: number, out: number, us = [0.35, 
 /** The nozzle that a motor has, as a drawn one: the same length and, to a few hundredths of a millimetre, the same wall behind the arc of the throat. */
 export function profileFrom(d: MotorDesign): Profile {
   if (d.profile) return d.profile; const { rt, re, len } = sizesNow(d), share = clamp(+(len / cone15(rt, re)).toFixed(3), SPAN.len[0], SPAN.len[1]);
-  if (d.contour) { const b = bellOf(rt, re, len, d.contour); return { deg: 42, in: 2, out: 0.382, len: share, pts: [0.1, 0.25, 0.45, 0.7].map((u): Pt => [u, r4((b.wall(u * len) - rt) / (re - rt))]), curve: true }; }
+  if (d.contour) { const b = bellOf(rt, re, len, d.contour); return { deg: 42, in: 2, out: 0.382, len: share, pts: [Math.max(0.1, r4((1.35 * b.arc.x) / len)) /* clear of the round of the throat */, 0.25, 0.45, 0.7].map((u): Pt => [u, r4((b.wall(u * len) - rt) / (re - rt))]), curve: true }; }
   // a straight cone starts where the insert ends, and has a slight corner there. Where the corner is too sharp for the calculation, that point moves out by the least that helps
   const o = oneOf(d), k = sizeOf(d), [x0, r0] = o.path[o.path.length - 2], x1 = (x0 - o.throatX) * k, r1 = r0 * k, long = share * cone15(rt, re), of = (v: number): Profile => ({ deg: 42, in: 2, out: 1.4, len: share, pts: [[r4(x1 / long), r4((v - rt) / (re - rt))], [r4((x1 + long) / 2 / long), r4(((v + re) / 2 - rt) / (re - rt))]] });
   if (x1 > NEAR * long && x1 < 0.8 * long) for (let i = 0; i < 25; i++) { const q = of(r1 + 0.01 * i * (re - rt)); if (soundProfile(q) === q && !shapeFault({ ...d, contour: undefined, profile: q } as MotorDesign)) return q; }
