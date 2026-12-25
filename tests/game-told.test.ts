@@ -2,9 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apart } from '../src/lib/game/apart.ts';
-import { CONTRACT, SANDBOX, SCATTER, burnBackOf, deliver, fireOne, type Order } from '../src/lib/game/contract.ts';
-import { explain, setMake } from '../src/lib/game/make.ts';
-import { fire, propOf, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
+import { CONTRACT, SANDBOX, SCATTER, burnBackOf, deliver, fireOne, setMetal, type Order } from '../src/lib/game/contract.ts';
+import { KNOCK_MOST, explain, setMake } from '../src/lib/game/make.ts';
+import { fire, propOf, strengths, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
+import { choicesOf, planOf, sayKnock, shareLost, soundOf, termsOf } from '../src/lib/game/making.ts';
 import { onTheStand } from '../src/lib/game/record.ts';
 import { FAR, sayBand, sayFar, sayKinds, strayOf } from '../src/lib/game/stray.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
@@ -34,4 +35,21 @@ test('before the batch the steps from the prediction to the reading tell no flaw
 test('after the batch the story of a motor that held says what its cracks did to the peak', () => {
   let told = 0; for (const m of lot(long, longBB, 40)) { if (m.r.lost || !m.s.unit.crack) continue; const without = fire(long, { ...m.c, cracks: undefined }, longBB).peak, by = Math.round(100 * (m.r.firing.peak / without - 1)), what = explain(long, m.s.unit, m.r, m.basis).what.join(' '); if (by > 0) { told++; assert.ok(what.includes(`raised the peak by ${by}%`), what); } else if (by < 0) assert.ok(what.includes(`${-by}% lower`), what); }
   assert.ok(told > 0);
+});
+
+// ---- the inspection of a wound case ----
+const wound = (wall: number): MotorDesign => ({ ...setMake(setMetal(SANDBOX, 'carbon'), { route: 'wound', look: 'none' }), wall, insulation: 6 }), order = termsOf(null);
+const planned = (d: MotorDesign) => { const bb = burnBackOf(d), p = planOf(d, bb, order), s = strengths(d); return { p, has: Math.min(s.case, s.dome) / soundOf(d, bb, order).most, says: sayKnock(d, order) }; };
+
+test('a wound case that keeps enough strength after the largest knock: no inspection saves a motor, and the page says so', () => {
+  const { p, has, says } = planned(wound(1.05)); assert.ok(has * (1 - KNOCK_MOST) > 1, String(has)); assert.equal(p.risk.by.flaw, 0); for (const look of ['rt', 'ut', 'both'] as const) { const d = setMake(wound(1.05), { look }); assert.equal(shareLost(planOf(d, burnBackOf(d), order)), shareLost(p), `${look} shows the same losses`); }
+  assert.match(says, /at most 35% of the strength/); assert.ok(says.includes(`holds ${(Math.floor(100 * has) / 100).toFixed(2)} ×`) && says.includes('saves no motor') && says.includes('less than 1.54 ×'), says);
+});
+
+test('a wound case with less to spare is lost to knocks, and then an inspection pays', () => {
+  const { p, has, says } = planned(wound(0.7)); assert.ok(has * (1 - KNOCK_MOST) < 0.9 && p.risk.by.flaw > 0.02); const d = setMake(wound(0.7), { look: 'ut' }); assert.ok(planOf(d, burnBackOf(d), order).risk.by.flaw < p.risk.by.flaw / 5); assert.match(says, /can burst it, and 1 in \d+ is lost to that\. An inspection finds most/); assert.equal(sayKnock(setMake(SANDBOX, { look: 'none' }), order), '');
+});
+
+test('the words of an inspection fit the case: a weld is named only where there is one', () => {
+  const says = (d: MotorDesign) => choicesOf(d).find((c) => c.key === 'look')!.options.map((o) => o.about).join(' '); assert.match(says(setMake(SANDBOX, { route: 'weld' })), /weld then counts for less/); assert.doesNotMatch(says(setMake(SANDBOX, { route: 'flow' })), /weld/); assert.doesNotMatch(says(wound(1)), /weld|deeper than|flaw/i); assert.match(says(wound(1)), /a tenth of their strength/);
 });

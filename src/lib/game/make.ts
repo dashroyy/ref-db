@@ -78,6 +78,8 @@ export const CHARGE_LOOKS: Record<ChargeLook, Method> = {
   xray: { name: 'X-ray', about: 'Finds places where the charge came away from the case, and deep cracks. Misses fine ones.', page: 'make/grain-flaws', cost: 260, days: [2, 0.12] },
   both: { name: 'Borescope and X-ray', about: 'Together they find cracks and bad bonds.', page: 'make/grain-flaws', cost: 340, days: [3, 0.16] },
 };
+/** The most of its strength that a knock takes from a wound case. SITE: damage that is barely visible leaves 0.65 of it. */
+export const KNOCK_MOST = 0.35;
 const KNOCK = 0.15; // GAME: the share of wound cases that take a knock
 /** GAME. A repair of a weld: £, days, and the chance that it leaves a new flaw ("a repair weld is a new weld"). */
 export const REPAIR = { cost: 600, days: 1.5, again: 0.1 };
@@ -172,7 +174,7 @@ const flawFrom = (r: () => number, q: Route, t: number): CaseFlaw => ({ a: Math.
 /** One case as it comes from the shop, before anyone has looked at it. A better machine leaves some of the same flaws out, so the luck of a batch stays the same: it never adds one. */
 export function newCase(d: MotorDesign, m: Make, seed: number, unit: number, go: number, floor?: Floor): CaseTruth {
   const r = stream(seed, SUBJECT.case, unit, go), q = ROUTES[m.route], wound = m.route === 'wound', fewer = by(floor, `flaws.${m.route}`), wall = 1 + wallSd(d, m.route) * by(floor, `scatter.${m.route}`) * g3(r), k = 1 + (wound ? 0.03 : 0.02) * g3(r); // 0.03: SITE, the delivered strength of 0.70 to 0.85 as ±3σ; 0.02 as in SCATTER
-  const u = { pt: r(), rt: r(), ut: r() }, knock = r() < KNOCK * fewer, loss = wound && knock ? Math.min(0.35, q.med * Math.exp(q.sd * g3(r))) : 0; // GAME; the cap is SITE: damage that is barely visible leaves 0.65 of the strength
+  const u = { pt: r(), rt: r(), ut: r() }, knock = r() < KNOCK * fewer, loss = wound && knock ? Math.min(KNOCK_MOST, q.med * Math.exp(q.sd * g3(r))) : 0; // GAME, up to the cap
   const f = stream(seed, SUBJECT.flaws, unit, go), flaws = Array.from({ length: wound ? 0 : poisson(f, (q.per * d.grainLength) / 1000) }, () => flawFrom(f, q, d.wall * wall)), left = () => { const luck = stream(seed, SUBJECT.spared, unit, go); return flaws.filter(() => luck() < fewer); };
   return { wall, strength: (realShare(matOf(d), m.route) / d.jointEff) * k * (1 - loss), flaws: fewer < 1 ? left() : flaws, loss, u }; // the joint efficiency is an allowance for flaws that nobody knows. The flaws are here, so the allowance is taken out again
 }

@@ -9,7 +9,7 @@ import { hoopLame } from '../pv.ts';
 import type { BurnBack } from '../grain.ts';
 import { roughly, type Masses } from './cost.ts';
 import { CONTRACT, FIELDS, burnBackOf, caseLimit, degrees, maxExpected, rangeOf, review, setField, type Order } from './contract.ts';
-import { CHARGE_LOOKS, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Make } from './make.ts';
+import { CHARGE_LOOKS, KNOCK_MOST, LOOKS, PROOFS, ROUTES, basisOf, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, routesFor, setMake, usualShape, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
 import { massOf } from './mass.ts';
 import { caseRi, fire, metalOf, strengths, type Firing, type MotorDesign } from './motor.ts';
 import { plan, type Choice, type Plan, type Slot } from './plan.ts';
@@ -45,12 +45,25 @@ export function soundOf(d: MotorDesign, bb: BurnBack, t: Terms): Sound {
 export const knownPlan = (d: MotorDesign, t: Terms) => plans.get(planKey(d, t)), knownSound = (d: MotorDesign, t: Terms) => sounds.get(soundKey(d, t));
 export function planOf(d: MotorDesign, bb: BurnBack, t: Terms): Plan { const k = planKey(d, t), old = plans.get(k); if (old) return old; const s = soundOf(d, bb, t); return plans.put(k, plan(d, madeIn(s.b, t.floor), s.mass, t.qty, { impulse: t.impulse })); }
 
+/** What an inspection of the case does, for the way in which the case is made: only a weld counts for less when nobody looks inside it, and a wound case has knocks and no cracks. */
+const aboutLook = (route: RouteKey, l: Look): string => (route === 'weld' ? LOOKS[l].about : l === 'none' ? 'Nothing is looked for.' : l === 'pt' ? 'A dye shows flaws that are open to a surface, and no others.' : route !== 'wound' ? LOOKS[l].about : l === 'rt' ? 'Finds 9 in 10 of the cases that lost a quarter of their strength to a knock (game value).' : l === 'ut' ? 'Finds 9 in 10 of the cases that lost a tenth of their strength to a knock (game value).' : LOOKS[l].about);
+/**
+ * What an inspection of a wound case can save here, beside its options. With the burst factors that orders ask for, the largest knock of the game leaves enough strength, so every inspection shows the
+ * same losses; the page says why, and from which factor down it pays. Empty for a case that is not wound, or while its firing is not worked out yet.
+ */
+export function sayKnock(d: MotorDesign, t: Terms): string {
+  const s = isWound(d) ? knownSound(d, t) : undefined; if (!s) return ''; const q = strengths(d), has = Math.min(q.case, q.dome) / s.most, left = has * (1 - KNOCK_MOST), down = (v: number) => f2(Math.floor(100 * v + 1e-9) / 100), most = Math.round(100 * KNOCK_MOST), p = knownPlan(d, t), gone = p?.risk.by.flaw ?? 0;
+  const start = `A knock takes at most ${most}% of the strength of a wound case. This one holds ${down(has)} × the maximum expected pressure, so the largest knock leaves ${down(left)} ×.`, pays = f2(Math.ceil(100 / (1 - KNOCK_MOST)) / 100);
+  if (left >= 1 && !gone) return `${start} It holds all the same: here an inspection or a proof test costs money and days, and saves no motor. ${t.factor * (1 - KNOCK_MOST) >= 0.96 ? `It pays only when a case holds less than ${pays} ×, and ${t.order ? 'this order' : 'the check'} asks for at least ${f2(t.factor)}.` : `It pays when a case holds less than ${pays} ×.`}`;
+  return `${start} So a large knock can burst it${gone ? `, and ${oneIn(gone, p!.risk.n)} is lost to that` : ''}. ${makeOf(d).look === 'none' ? 'An inspection finds most of them before the firing. So does more wall, which needs no inspection.' : 'The inspection finds most of them before the firing.'}`;
+}
+
 export interface Choosing { key: Choice; title: string; options: Item[] }
 export interface Item { value: Make[Choice]; name: string; about: string; page: string; chosen: boolean; design: MotorDesign }
 /** The four choices with the options that this motor has, and the design that each option gives. */
 export function choicesOf(d: MotorDesign): Choosing[] {
   const now = makeOf(d), mat = d.caseMat ?? 'd6ac', of = <T extends Make[Choice]>(key: Choice, title: string, values: T[], words: (v: T) => { name: string; about: string; page: string }): Choosing => ({ key, title, options: values.map((value) => { const { name, about, page } = words(value), chosen = now[key] === value; return { value, name, about, page, chosen, design: chosen ? d : setMake(d, { [key]: value }) }; }) });
-  return [of('route', 'Route of the case', routesFor(mat), (v) => ROUTES[v]), of('look', 'Inspection of the case', looksFor(now.route), (v) => LOOKS[v]),
+  return [of('route', 'Route of the case', routesFor(mat), (v) => ROUTES[v]), of('look', 'Inspection of the case', looksFor(now.route), (v) => ({ ...LOOKS[v], about: aboutLook(now.route, v) })),
     of('proof', 'Proof test', [...new Set([...PROOFS.map((p) => p.factor), now.proof])].sort((x, y) => x - y), (v) => PROOFS.find((p) => p.factor === v) ?? { ...PROOFS[1], name: `${v.toFixed(2)} × the hottest peak` }), of('charge', 'Inspection of the charge', Object.keys(CHARGE_LOOKS) as ChargeLook[], (v) => ({ ...CHARGE_LOOKS[v], about: lookSay(d, v) ?? CHARGE_LOOKS[v].about }))];
 }
 /** Work out what the page shows, the present plan first. Each step takes some 10 to 40 ms. It skips what is known already. */
@@ -161,13 +174,13 @@ type AddRow<R> = (group: string, key: string, label: string, value: string, page
 export function makingRows<R>(d: MotorDesign, made: { p: Plan; t: Terms }, row: AddRow<R>): R[] {
   const { p, t } = made, m = makeOf(d), q = ROUTES[m.route], add = (key: string, label: string, value: string, page: string, say: string, how: string[]) => row('Making', key, label, value, page, say, how), whole = (v: number) => `£${Math.round(v).toLocaleString('en-GB')}`, seen = LOOKS[m.look];
   return [
-    add('made', 'Made by', q.name, q.page, `${madeBy(d)}. ${q.about}`, [`Inspection of the case: ${low(seen.name)}. ${seen.about}`, m.proof ? `Every case is tested with water at ${f2(m.proof)} × the hottest peak before it is filled.` : 'There is no proof test: the first full pressure is the firing.', `Inspection of the charge: ${low(CHARGE_LOOKS[m.charge].name)}. ${lookSay(d, m.charge) ?? CHARGE_LOOKS[m.charge].about}`]),
+    add('made', 'Made by', q.name, q.page, `${madeBy(d)}. ${q.about}`, [`Inspection of the case: ${low(seen.name)}. ${aboutLook(m.route, m.look)}`, m.proof ? `Every case is tested with water at ${f2(m.proof)} × the hottest peak before it is filled.` : 'There is no proof test: the first full pressure is the firing.', `Inspection of the charge: ${low(CHARGE_LOOKS[m.charge].name)}. ${lookSay(d, m.charge) ?? CHARGE_LOOKS[m.charge].about}`]),
     ...(t.floor ? [add('shop', 'Made in', 'Your own workshop', 'make/cost', `${t.floor.key.split(',').length === 1 ? 'One machine' : `${t.floor.key.split(',').length} machines`} of your own shop changed the cost, the days and the motors lost below. What a machine changes is a game value.`, ['The page “Workshop”, in Contracts, shows for each machine what it does to this motor.'])] : []),
     add('one', `Cost of one, in a batch of ${t.qty}`, pounds(p.cost), 'make/cost', 'With its share of what is paid once, and what has to be done again on average.', [`(${whole(p.bill.once)} paid once + ${t.qty} × ${whole(p.bill.each)} + ${whole(p.bill.rework)} for work done again) ÷ ${t.qty} = ${whole(p.cost)}.`, ...p.bill.rows.filter((r) => r.once + r.each >= 0.5).map((r) => `${r.name}: ${r.once >= 0.5 ? `${whole(r.once)} once, and ` : ''}${whole(r.each)} for each motor.`)]),
     add('ready', 'Days for the batch', days(p.days), 'make/cost', 'Working days from the order to the delivery. Every number of days is a game value.', [`These steps follow each other without a gap, and so set the date: ${p.slots.filter((s) => s.critical).map((s) => `${s.name.toLowerCase()} ${Math.round(s.days)}`).join(', ')}. Each is rounded to a whole day.`]),
     add('gone', 'Motors lost', oneIn(shareLost(p), p.risk.n), 'verify/reliability', `Of ${p.risk.n.toLocaleString('en-GB')} motors that were made and fired on paper, from ${degrees(t.cold).replace(' °C', '')} to ${degrees(t.hot)}. The flaw rates are game values.`, [...causesOf(d, p).map((c) => `${c.name}: ${percent(c.share)}.`), `In a batch of ${t.qty} the chance to lose at least one is ${atLeastOne(p)}.`]),
     add('found', 'Smallest flaw found', p.missed === null ? 'No single size' : m.look === 'none' ? 'Not inspected' : m.look === 'pt' ? 'At the surface only' : p.missed >= d.wall ? 'None reliably' : `${f2(p.missed)} mm`, 'make/ndt', p.missed === null ? 'In a wound case an inspection looks for damage over an area, not for a crack of one depth.' : `The depth of a flaw that the chosen inspection finds 9 times out of 10.${m.look !== 'none' && m.look !== 'pt' && p.missed >= d.wall ? ' This wall is thinner than that, so it can miss a flaw of any depth here.' : ''}`,
-      [seen.about]),
+      [aboutLook(m.route, m.look)]),
     add('deadly', 'Critical flaw', p.critical === null ? 'No single size' : p.critical < TINY ? 'Too weak without one' : p.critical < d.wall ? `${f2(p.critical)} mm` : p.long! < d.wall ? `Only a long one, ${f2(p.long!)} mm deep` : 'None inside the wall', 'verify/leak-before-break', 'The depth of the smallest flaw that bursts this case in the worst firing, cold or hot.', p.critical === null ? ['Broken fibres take away strength, and there is no crack that grows.'] : ['The flaw has the usual shape for this route. It fails by fracture (Newman and Raju) or when the metal under it gives way (NG-18), whichever comes first.', ...(p.leaves !== null ? [p.leaves >= d.wall ? 'No flaw of the usual shape that stays inside the wall would fail the proof test.' : `A flaw of the usual shape deeper than ${f2(p.leaves)} mm would fail the proof test.`] : [])]),
   ];
 }
