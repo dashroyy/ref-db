@@ -123,7 +123,7 @@ void main(){
 
 /** The section: a flat cut through the chamber, the nozzle and the jet, in the false colours of the flow panel. In the chamber the state of the gas changes along the axis only.
  * `uSee` 1 draws the pressure in the chamber on its own scale, 2 a sound wave, and 3 the hot gas as the eye might see it. */
-const CUT = /* glsl */ `${TONE_GLSL} uniform float uOf, uLow, uTop, uOn, uIn, uShift, uGain; uniform float uSee, uHead, uPhase, uSide, uClock; uniform vec3 uRoom; uniform vec2 uPort; uniform float uHeat; uniform sampler2D nA, nB, tRoom; varying vec3 vP; varying vec2 vS; ${FIELD}
+const CUT = /* glsl */ `${TONE_GLSL} uniform float uOf, uLow, uTop, uOn, uIn, uShift, uGain; uniform float uSee, uHead, uPhase, uSide, uClock; uniform vec3 uRoom; uniform vec2 uPort; uniform float uHeat, uWide; uniform sampler2D nA, nB, tRoom; varying vec3 vP; varying vec2 vS; ${FIELD}
 ${JOINED}
 vec3 turbo(float t){ t = clamp(t, 0.0, 1.0); vec4 a = vec4(1.0, t, t * t, t * t * t); vec2 b = a.zw * a.z; return clamp(vec3(dot(a, vec4(0.1357, 4.6154, -42.6603, 132.1311)) + dot(b, vec2(-152.9424, 59.2864)), dot(a, vec4(0.0914, 2.1942, 4.843, -14.185)) + dot(b, vec2(4.2773, 2.8296)), dot(a, vec4(0.1067, 12.6419, -60.5820, 110.3628)) + dot(b, vec2(-89.9031, 27.3482))), 0.0, 1.0); }
 float h1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -137,7 +137,8 @@ void main(){ vec4 f, room = texture2D(tRoom, vec2(1.0 - vP.x / uHead, 0.25)); fl
     vec3 c = mix(vec3(1.0, 0.25, 0.035), vec3(1.0, 0.56, 0.19), clamp(st * 0.6 + choke, 0.0, 1.0)) * (0.10 + 0.34 * st + 0.10 * skin + 1.25 * choke * (0.55 + 0.7 * s)) * (0.45 + 0.55 * deep);
     gl_FragColor = vec4(c * al * uGain * uHeat, al * (0.07 + 0.13 * st + 0.40 * choke)); return; }
   if (uSee > 0.5) { vec3 c; if (uSee < 1.5) { c = turbo(clamp((exp(room.y) - uLow) / (uTop - uLow), 0.015, 0.985)); al *= smoothstep(-1.5, -0.4, (exp(room.y) - uLow) / (uTop - uLow)) * 0.96 + 0.04; }
-    else c = swing(room.w * uPhase * (uSide != 0.0 ? texture2D(tRoom, vec2(rho, 0.75)).x * (uSide < 0.0 ? sign(vS.y) : 1.0) : 1.0));
+    else { float side = vS.y; if (uWide > 0.0 && vP.x > uPort.x && vP.x < uPort.y) { rho = min(1.0, abs(vP.y) / uWide); side = vP.y; } // between loose bodies the place in the case counts, not that in the gap
+      c = swing(room.w * uPhase * (uSide != 0.0 ? texture2D(tRoom, vec2(rho, 0.75)).x * (uSide < 0.0 ? sign(side) : 1.0) : 1.0)); }
     gl_FragColor = vec4(untoned(c) * al * uGain, al); return; }
   if (uIn < 0.5) { vec2 j = uJets > 1.5 ? joined(vP / uR0) : vec2(vP.x, length(vP.yz)) / uR0; f = field(j.x, j.y); al *= max(smoothstep(0.05, 0.3, f.a), smoothstep(0.05, 0.25, abs(f.y))) * smoothstep(1.0, 0.85, vP.x / (40.0 * uR0)); }
   else if (vS.x < 0.0) f = vec4(room.x, uRoom.x + room.y, uRoom.y * room.z, 1.0);
@@ -163,7 +164,7 @@ export function makePlume(exitR: number) {
     mat.side = inside ? THREE.BackSide : THREE.FrontSide; mat.depthTest = !inside;
     mat.uniformsNeedUpdate = true;
   };
-  const cutU = { ...shared, uOf: { value: 0 }, uLow: { value: 0 }, uTop: { value: 4 }, uOn: { value: 1 }, uIn: { value: 0 }, uShift: { value: 0 }, uGain: { value: 1 }, uRoom: { value: new THREE.Vector3() }, uSee: { value: 0 }, uHead: { value: -1 }, uPhase: { value: 0 }, uSide: { value: 0 }, uClock: { value: 0 }, uPort: { value: new THREE.Vector2(-1, 0) }, uHeat: { value: 1 }, tRoom: { value: none as THREE.Texture }, nA: { value: none as THREE.Texture }, nB: { value: none as THREE.Texture } };
+  const cutU = { ...shared, uOf: { value: 0 }, uLow: { value: 0 }, uTop: { value: 4 }, uOn: { value: 1 }, uIn: { value: 0 }, uShift: { value: 0 }, uGain: { value: 1 }, uRoom: { value: new THREE.Vector3() }, uSee: { value: 0 }, uHead: { value: -1 }, uPhase: { value: 0 }, uSide: { value: 0 }, uClock: { value: 0 }, uPort: { value: new THREE.Vector2(-1, 0) }, uHeat: { value: 1 }, uWide: { value: 0 }, tRoom: { value: none as THREE.Texture }, nA: { value: none as THREE.Texture }, nB: { value: none as THREE.Texture } };
   const cutM = new THREE.ShaderMaterial({ uniforms: cutU, vertexShader: 'attribute vec2 side; varying vec3 vP; varying vec2 vS; void main(){ vP = position; vS = side; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: CUT, transparent: true, premultipliedAlpha: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
   const insideM = cutM.clone(); insideM.uniforms = { ...cutU, uIn: { value: 1 } }; const gasM = cutM.clone(), gasU = { ...cutU, uIn: { value: 1 }, uSee: { value: 0 }, uLow: { value: 0 }, uTop: { value: 1 }, uOn: { value: 1 }, uGain: { value: 1 } }; gasM.uniforms = gasU;
   const jetCut = new THREE.Mesh(new THREE.BufferGeometry(), cutM), inner = new THREE.Mesh(new THREE.BufferGeometry(), insideM), gas = new THREE.Mesh(new THREE.BufferGeometry(), gasM), cut = new THREE.Group(); cut.add(jetCut, inner, gas); cut.visible = false; let showCut = false, ready = false, walls: Level | null = null, room: [number, number][] = [], leg: [number, number][] = [], crowd: Crowd = { n: 1, at: 0, own: 1, join: 1 }, bore = 0, under = 0, see = 0;
@@ -174,13 +175,20 @@ export function makePlume(exitR: number) {
     mesh.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('side', new THREE.Float32BufferAttribute(side, 2)); g.setIndex(idx); mesh.geometry = g;
   };
   const outline = (upTo: number, of = room) => of.filter(([x]) => x < upTo).map(([x, r]): Row => (r < 0 ? [x, bore, under, -1] : [x, r, r, -1]));
+  let lanes: [x0: number, x1: number, y0: number, y1: number][] = [], held: [from: number, to: number] = [0, 0]; // held: from the front of the spider to the back of the grid
+  /** The chamber up to a place, and what follows it. Beside propellant that stands free, and through its grid, the gas has several ways: each is a strip of its own, with its own middle and its own walls. */
+  const chamber = (upTo: number, then: Row[] = []): { y: number; pts: Row[] }[] => {
+    const all = outline(upTo); if (!lanes.length) return [{ y: 0, pts: [...all, ...then] }]; const [a, b] = held, wall = room.filter(([, r]) => r >= 0), at = (x: number): Row => { const i = Math.max(1, wall.findIndex((p) => p[0] >= x)), [p, q] = [wall[i - 1], wall[i]], r = p[1] + ((q[1] - p[1]) * (x - p[0])) / Math.max(1e-9, q[0] - p[0]); return [x, r, r, -1]; };
+    const n = then.findIndex((p) => p[0] > b), [p, q] = [then[n - 1], then[n]], t = p && q ? (b - p[0]) / (q[0] - p[0]) : 0, join = p && q && p[3] >= 0 ? [p.map((v, i) => v + t * (q[i] - v)) as Row] : []; // a wide throat has its solved flow begin beside the charge: it is shown from the grid on
+    return [{ y: 0, pts: [...all.filter((p) => p[0] < a), at(a)] }, ...lanes.map(([x0, x1, y0, y1]) => { const h = (y1 - y0) / 2; return { y: (y0 + y1) / 2, pts: [[x0, h, h, -1], [x1, h, h, -1]] as Row[] }; }), { y: 0, pts: [at(b), ...all.filter((p) => p[0] > b), ...join, ...then.filter((p) => p[0] > b)] }];
+  };
   /** The inside of the motor as a strip of columns: the chamber as it is cut on the upright plane, then the solved nozzle. */
   const line = () => {
     const port = room.filter(([, r]) => r < 0); if (port.length) cutU.uPort.value.set(port[0][0], port[port.length - 1][0]);
     const own = shared.uR0.value * crowd.own, l = walls, solved: Row[] = []; if (l) { const n = l.x.length - 1; solved.push([l.x[0] * own, l.r[0] * own, l.r[0] * own, -1]); for (let i = 0; i <= n; i++) solved.push([l.x[i] * own, l.r[i] * own, l.r[i] * own, i / n]); }
-    if (crowd.n < 2) { strip(gas, { y: 0, pts: outline(Infinity) }); if (l) strip(inner, { y: 0, pts: [...outline(l.x[0] * own - 1e-4), ...solved] }); return; }
-    const y = crowd.at * shared.uR0.value, axes = crowd.n % 2 ? [y] : [y, -y], start = { y: 0, pts: outline(Infinity) }; // the upright plane cuts the nozzle at the top, and with an even number the one at the bottom too
-    strip(gas, start, ...axes.map((y) => ({ y, pts: outline(Infinity, leg) }))); if (l) strip(inner, start, ...axes.map((y) => ({ y, pts: [...outline(l.x[0] * own - 1e-4, leg), ...solved] })));
+    if (crowd.n < 2) { strip(gas, ...chamber(Infinity)); if (l) strip(inner, ...chamber(l.x[0] * own - 1e-4, solved)); return; }
+    const y = crowd.at * shared.uR0.value, axes = crowd.n % 2 ? [y] : [y, -y], start = chamber(Infinity); // the upright plane cuts the nozzle at the top, and with an even number the one at the bottom too
+    strip(gas, ...start, ...axes.map((y) => ({ y, pts: outline(Infinity, leg) }))); if (l) strip(inner, ...start, ...axes.map((y) => ({ y, pts: [...outline(l.x[0] * own - 1e-4, leg), ...solved] })));
   };
   // The stand-in of the solver keeps a core of 22 exit radii, where a solved jet has mixed after about 10, and it has no long shoulders: the flame would open like a cone until the first case is solved. So its mixing is drawn again here, after the solved ones
   const drafts = new WeakMap<Float32Array, Float32Array>(), mixed = (l: Level) => {
@@ -196,6 +204,8 @@ export function makePlume(exitR: number) {
       shared.uR0.value = r0; crowd = c; leg = one; shared.uJets.value = c.n; shared.uOwn.value = c.own; shared.uJoin.value = c.join; shared.uAxes.value.forEach((v, k) => v.set(Math.cos((2 * Math.PI * k) / c.n), Math.sin((2 * Math.PI * k) / c.n)).multiplyScalar(c.at)); u.uFlare.value = Math.max(1.7, c.at + 1.7 * c.own); u.uBody.value = 1.3 * Math.max(1, c.at + c.own); room = chamber; walls = null; gasU.uHead.value = cutU.uHead.value = chamber[0][0]; line(); jetCut.geometry.dispose(); jetCut.geometry = new THREE.PlaneGeometry(40 * r0, 14 * r0).translate(20 * r0, 0, 0); },
     /** The outline of the chamber again, when the ends of the charge have burned back. */
     room(chamber: [number, number][]) { room = chamber; line(); },
+    /** The ways of the gas beside propellant that stands free: x from the exit, and y from the axis. `wide`: the radius of the charge. `span`: from where to where these ways reach. None for a port in one body. */
+    lanes(all: [number, number, number, number][], wide: number, span: [number, number]) { if (!all.length && !lanes.length) return; lanes = all; held = span; gasU.uWide.value = all.length ? wide : 0; line(); },
     /** The state of the chamber: ln(p ÷ outside), temperature in 1000 K, and the radius of the bore above and below the axis. */
     chamber(lnp: number, T: number, r: number, s: number) { cutU.uRoom.value.set(lnp, T, 0); if (Math.abs(r - bore) + Math.abs(s - under) > 0.0003) { bore = r; under = s; line(); } },
     /** The gas along the axis: Mach number, ln(p ÷ p at the nozzle), temperature ÷ flame and the shape of the wave; then the wave across the port. */

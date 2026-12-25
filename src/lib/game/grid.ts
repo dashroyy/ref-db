@@ -4,7 +4,7 @@
 // Units: mm of a 200 mm case, x along the axis from the middle of the charge with the nozzle at +x. No DOM and no three.js.
 import { sticksAt, webTo } from '../grain.ts';
 import { endsOf, entranceOf, grainOd, type MotorDesign } from './motor.ts';
-import { bodiesOf, chord, isLoose } from './free.ts';
+import { bodiesOf, chord, gapsIn, gasOf, isLoose } from './free.ts';
 import { at200, sizeOf } from './size.ts';
 import type { Pt } from './nozzlepath.ts';
 
@@ -23,16 +23,16 @@ export function holdersOf(real: MotorDesign, least = 0): Holder[] {
   if (!isLoose(real)) return []; const d = at200(real), p = d.port, L = d.grainLength / 2, R = grainOd(d) / 2, start = entranceOf(d)[0][1], drop = { aft: R - start, front: endsOf(d) - d.insulation };
   return (['front', 'aft'] as const).map((end): Holder => {
     const s = SIZE[end], way = end === 'aft' ? 1 : -1, wall = (g: number) => R - Math.max(0, drop[end]) * ease((g - 1) / 22); // the inside of the insulation beside the charge, `g` away from it, as in solidsOf()
-    let deep = s.deep; while (deep > 4 && wall(GAP + deep) < R - 3.2) deep -= 0.5; if (end === 'aft' && d.submerged) deep = Math.min(deep, 70 - 200 * d.submerged - GAP - 2); // clear of the insulation where it closes in, and of the lip of a nozzle that reaches into the case
+    let deep = s.deep; while (deep > 4 && wall(GAP + deep) < R - 3.2) deep -= 0.5; if (end === 'aft' && d.submerged) deep = Math.min(deep, 66 - 200 * d.submerged - GAP - 2); // clear of the insulation where it closes in, and of the lip of a nozzle that reaches into the case
     // the hoop is thinner where the sticks leave little room beside them, because there it would stand in the way of the gas
     const bodies = bodiesOf(d), q = bodies[bodies.length - 1], ring = Math.hypot(q.y, q.z), beside = p.kind === 'sticks' ? R - ring - q.r : 9, rim = Math.max(least, held(beside + 1.2, 1.6, s.rim)), low = Math.min(deep, s.hoop), X = (g: number) => way * (L + g), box = (a: number, b: number, r0: number, r1: number, slant = r1): Pt[] => [[X(a), r0], [X(b), r0], [X(b), slant], [X(a), r1]];
     const Ro = wall(GAP) - GAP, Rb = wall(GAP + low) - GAP, Rin = Math.min(Ro, Rb) - rim, rings: Holder['rings'] = [{ outline: box(GAP, GAP + low, Rin, Ro, Rb) }], bars: Bar[] = [], wide = Math.max(least, s.bar);
     if (p.kind === 'sticks') {
-      const tw = q.r - q.b, w = Math.min(Math.max(least, Math.min(s.seat, 0.45 * tw)), 0.9 * tw), c = (q.r + q.b) / 2, r0 = c - w / 2, r1 = c + w / 2, n = p.sticks === 7 ? 6 : p.sticks, seat = box(GAP, GAP + deep, r0, r1);
+      const tw = q.r - q.b, w = Math.min(Math.max(least, Math.min(s.seat, 0.45 * tw)), 0.9 * tw), c = (q.r + q.b) / 2, r0 = c - w / 2, r1 = Math.min(c + w / 2, wall(GAP + deep) - GAP - ring), n = p.sticks === 7 ? 6 : p.sticks, seat = box(GAP, GAP + deep, r0, r1);
       if (n < 2) { rings.push({ outline: seat }); for (let i = 0; i < 4; i++) bars.push({ th: (i * Math.PI) / 2, from: r1, to: Rin }); }
       else {
         const hub = p.sticks === 7 ? r1 : held((ring - q.r) / 2, Math.max(3, 0.6 * least), 8); rings.push({ outline: seat, n, at: ring }, { outline: p.sticks === 7 ? seat : box(GAP, GAP + deep, 0, hub) });
-        for (let i = 0; i < n; i++) { const th = (2 * Math.PI * i) / n; bars.push({ th, from: hub, to: ring - r1 }); if (Rin > ring + r1) bars.push({ th, from: ring + r1, to: Rin }); }
+        for (let i = 0; i < n; i++) { const th = (2 * Math.PI * i) / n; if (ring - r1 > hub) bars.push({ th, from: hub, to: ring - r1 }); if (Rin > ring + r1) bars.push({ th, from: ring + r1, to: Rin }); }
       }
     } else { const hub = held(0.35 * q.r, 4, 11); rings.push({ outline: box(GAP, GAP + deep, 0, hub) }); for (let i = 0; i < 4; i++) bars.push({ th: (i * Math.PI) / 2, from: hub, to: Rin }); }
     const [b0, b1] = [X(GAP + s.edge), X(GAP + deep - s.edge)].sort((a, b) => a - b); return { end, x0: Math.min(X(GAP), X(GAP + deep)), x1: Math.max(X(GAP), X(GAP + deep)), b0, b1, wide, rings, bars, hoop: [Rin, Ro] };
@@ -46,6 +46,12 @@ export const barsUp = (h: Holder): [x0: number, x1: number, r0: number, r1: numb
 export function metalAt(h: Holder, th: number): [number, number][] {
   const all = [...h.rings.flatMap((r) => { const [r0, r1] = [r.outline[0][1], Math.max(r.outline[2][1], r.outline[3][1])]; return Array.from({ length: r.n ?? 1 }, (_, i) => { const a = r.n ? (2 * Math.PI * i) / r.n : 0; return chord({ y: (r.at ?? 0) * Math.cos(a), z: (r.at ?? 0) * Math.sin(a) }, r0, r1, th); }).flat(); }), ...h.bars.filter((b) => Math.abs(Math.sin((b.th - th) / 2)) < 1e-6).map((b): [number, number] => [b.from, b.to])].sort((a, b) => a[0] - b[0]);
   const out: [number, number][] = []; for (const [a, b] of all) { const l = out[out.length - 1]; if (l && a <= l[1] + 1e-6) l[1] = Math.max(l[1], b); else out.push([a, b]); } return out;
+}
+/** The ways of the gas on the upright plane through the axis after a web y, mm in the real size: between the bodies of the charge, and through the openings of the two holders. x from and to, then y from and to; the way on the axis is one piece. */
+export function waysOf(real: MotorDesign, y: number): [x0: number, x1: number, y0: number, y1: number][] {
+  if (!isLoose(real)) return []; const k = sizeOf(real), L = real.grainLength / 2, hold = holdersOf(real), half = (th: number) => [...gasOf(real, y, th), ...hold.flatMap((h) => gapsIn(metalAt(h, th), h.hoop[0]).map(([r0, r1]) => ({ x0: h.end === 'front' ? h.x0 * k : L, x1: h.end === 'front' ? -L : h.x1 * k, r0: r0 * k, r1: r1 * k })))];
+  const up = half(0), down = half(Math.PI), out: [number, number, number, number][] = []; for (const q of up) { const twin = q.r0 < 1e-6 ? down.findIndex((p) => p.r0 < 1e-6 && Math.abs(p.x0 - q.x0) + Math.abs(p.x1 - q.x1) < 1e-6) : -1; out.push([q.x0, q.x1, twin < 0 ? q.r0 : -down.splice(twin, 1)[0].r1, q.r1]); }
+  return [...out, ...down.map((q): [number, number, number, number] => [q.x0, q.x1, -q.r1, -q.r0])];
 }
 /** The volume of the bars of a holder, mm³. The rings are bodies of revolution, and are weighed with the others. */
 export const barsVolume = (h: Holder) => h.bars.reduce((s, b) => s + (b.to - b.from) * h.wide * (h.b1 - h.b0), 0);
