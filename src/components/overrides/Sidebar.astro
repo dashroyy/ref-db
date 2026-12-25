@@ -34,7 +34,7 @@ const orbits = [
 ---
 
 <!-- on a phone the map button also heads the menu, where it is found without scrolling the whole rail -->
-<div class="md:sl-hidden rail-map"><StarMapButton /><GameButton /></div>
+<div class="md:sl-hidden rail-map"><GameButton /><StarMapButton /></div>
 
 <div class="rail">
   <!-- the switch stays in one place: the links that only ADVANCED shows go on a row of their own -->
@@ -132,7 +132,7 @@ const orbits = [
 <style>
   /* stays in view: the rail scrolls itself to the current zone */
   .rail-map { display: flex; gap: 0.4rem; position: sticky; top: 0; z-index: 2; margin: 0 0 0.8rem; padding: 0.4rem 0; background: var(--sl-color-bg-sidebar, var(--sl-color-black)); }
-  .rail-map :global(.map-switch) { flex: 1; justify-content: center; }
+  .rail-map :global(.game) { flex: 1; justify-content: center; }
   /* the phone menu only. The framework's own class for that is weaker than the rules above, so the bar floated over the desktop rail. */
   @media (min-width: 50rem) { .rail-map { display: none; } }
 </style>
