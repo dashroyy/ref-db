@@ -116,7 +116,7 @@ export const QUIZ: Quiz = { phase: 'detail', questions: [
       { t: 'The bolts lose preload, because they carry the weight', no: 'The nozzle has moved before the wrench arrives. The bolts then hold it exactly where it lies.' },
       { t: 'The position tolerances apply only to an upright part', no: 'They apply to the part in every position. The parts have not changed, only the way they come together.' },
     ],
-    why: 'Upright, the clearances point in random directions and partly cancel. Lying down, all of them point to the floor and add up. In the example of the page the stack then fails, and no part has changed.',
+    why: 'Upright, the clearances point in random directions and partly cancel. Lying down, all of them point to the floor and add up. In the worked example the stack then fails, and no part has changed.',
   },
   {
     id: 'd-good-ra-leaks', kind: 'one', page: 'surf', at: 'seal-faces', level: 1,
@@ -138,7 +138,7 @@ export const QUIZ: Quiz = { phase: 'detail', questions: [
       { t: 'One measured along the marks', right: true },
       { t: 'One gave CLA, the other Ra', no: 'CLA is only the old British name for Ra. The number is the same.' },
     ],
-    why: 'A cutoff that is too long counts waviness as roughness, and a stylus that runs along the marks hardly sees them. In the example of the page, the cutoff alone doubles the value of a good bore. So write it on the drawing.',
+    why: 'A cutoff that is too long counts waviness as roughness, and a stylus that runs along the marks hardly sees them. In the worked example, the cutoff alone doubles the value of a good bore. So write it on the drawing.',
   },
   {
     id: 'd-smooth-to-rough', kind: 'order', page: 'surf', at: 'what-each-process-can-give', level: 1,

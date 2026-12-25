@@ -21,7 +21,7 @@ export const QUIZ: Quiz = { phase: 'verify', questions: [
   },
   {
     id: 'v-vacuum-inside', kind: 'order', page: 'buckling', at: 'external-pressure-is-a-different-problem', level: 2,
-    ask: 'An empty case has too little reserve against a vacuum inside. How much does each change raise the outside pressure at which it buckles?',
+    ask: 'An empty case has too little reserve against a vacuum inside. Sort these changes by how much they raise the outside pressure at which it buckles.',
     ends: ['Changes nothing', 'Raises it most'],
     items: ['A steel with twice the yield strength', 'A wall that is 10% thicker', 'A stiffening ring at mid-length', 'A wall that is twice as thick'],
     why: 'Buckling asks for stiffness, and all steels have about the same. The pressure goes with t<sup>2.5</sup> or more: 10% more wall gives 27%, twice the wall more than five times. The ring halves the free length and doubles the pressure, for very little mass.',
@@ -33,7 +33,7 @@ export const QUIZ: Quiz = { phase: 'verify', questions: [
       { t: 'On the stand, for a case in its hydrostatic proof test', right: true },
       { t: 'In flight, for the case of a motor that burns', no: 'What leaks here is hot combustion gas. It usually burns through the wall and stops the flight.' },
       { t: 'On a gas bottle whose leak harms nobody', right: true },
-      { t: 'In a store that nobody visits for a year', no: 'A leak is a warning, and a warning needs somebody who finds it in time.' },
+      { t: 'On a pressure line in a room that nobody enters', no: 'A leak is a warning, and a warning needs somebody who finds it in time.' },
     ],
     why: 'The leak must be harmless, and somebody must notice it. Water on the floor of the proof stand is both.',
   },
