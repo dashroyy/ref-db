@@ -7,7 +7,7 @@ import { outlineOf, spaceOf } from '../src/game/geometry.ts';
 import { constantPort } from '../src/lib/erosive.ts';
 import { gasConstant } from '../src/lib/game/heat.ts';
 import { longitudinal, soundSpeed, transverse } from '../src/lib/instability.ts';
-import { endSpaces, entranceOf, fire, freeSpace, frameAt, propOf, TERMS } from '../src/lib/game/motor.ts';
+import { burnBackFor, endSpaces, entranceOf, fire, freeSpace, frameAt, propOf, TERMS } from '../src/lib/game/motor.ts';
 
 const near = (a: number, b: number, share: number, what: string) => assert.ok(Math.abs(a - b) <= share * Math.abs(b), `${what}: ${a}, not ${b}`);
 const s = spaceOf(SANDBOX), At = (Math.PI * SANDBOX.throatD ** 2) / 4, P = propOf(SANDBOX), now = { p: 7, throat: SANDBOX.throatD, portArea: 7000 };
@@ -63,6 +63,15 @@ test('the free volumes at the ends of the charge are those of the drawn chamber'
   for (const d of [SANDBOX, setField(SANDBOX, 'dome', 0.3, true), setField(SANDBOX, 'endInsulation', 14, true), setField(SANDBOX, 'throatD', 68, true), choose(SANDBOX, 'caseMat', 'carbon'), ...Array.from({ length: 60 }, () => randomDesign(r))]) {
     const v = spaceOf(d), bb = burnBackOf(d, 160), t = spaces(v, bb.portArea0), [front, aft] = endSpaces(d), m = JSON.stringify(d); near(front, t[0][0] * t[0][1], 1e-9, `front ${m}`); near(aft, t[2][0] * t[2][1], 1e-9, `aft ${m}`);
     entranceOf(d).forEach(([x, rad], i) => { near(d.grainLength / 2 + x, v.path[i][0], 1e-9, 'x'); near(rad, v.path[i][1], 1e-9, 'r'); }); if ((d.segments ?? 1) === 1) near(freeSpace(d, bb), t.reduce((q, [l, a]) => q + l * a, 0), 0.002, m);
+  }
+});
+
+test('insulation in two thicknesses: what the thicker part fills is not gas', () => {
+  const T: MotorDesign = { ...SANDBOX, insulation: 2, grainLength: 1100, port: { kind: 'circular', d: 60 } }, slots = { kind: 'slots', slots: 10, coreD: 60, slotW: 11, slotD: 150 } as const;
+  for (const [name, d] of [['rear slots', { ...T, rear: { port: slots, share: 0.3 } }], ['segments', { ...T, segments: 3, ends: 2 }], ['grooves', { ...T, grooves: { n: 2, width: 14, d: 130 } }]] as [string, MotorDesign][]) {
+    // the bore of the case inside its insulation, length by length, and the gaps between the segments, where the case has the thick insulation as well
+    const two = { ...d, hotInsulation: 9 }, bb = burnBackFor(two), [front, aft] = endSpaces(two), charge = bb.cells!.reduce((v, c) => v + c.caseArea * (c.to - c.from), 0), gaps = bb.cells!.reduce((v, c, i, all) => v + (i ? c.from - all[i - 1].to : 0), 0) * Math.PI * (two.caseOd / 2 - two.wall - 9) ** 2;
+    near(freeSpace(two, bb), front + aft + charge + gaps - bb.propVolume, 1e-9, name);
   }
 });
 
