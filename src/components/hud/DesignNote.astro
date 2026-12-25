@@ -1,0 +1,83 @@
+---
+// The design note of the reader (src/lib/designnote.ts): the data of the document, the list of its sheets, and the tables that
+// compare them. src/scripts/designnote.ts fills it from the storage of this browser and prints it.
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<div class="dn not-content" data-design-note data-pagefind-ignore>
+  <noscript><p>The design note needs JavaScript, because it is kept in your browser.</p></noscript>
+  <form class="dn-head" autocomplete="off" hidden>
+    <label class="w">Title<input name="title" maxlength="300" placeholder="Motor case, 300 mm: sizing" /></label>
+    <label>Reference<input name="ref" maxlength="100" /></label>
+    <label>Revision<input name="rev" maxlength="40" /></label>
+    <label>Author<input name="author" maxlength="200" autocomplete="name" /></label>
+    <label class="all">Remarks<textarea name="remarks" rows="3" maxlength="20000" placeholder="Purpose, assumptions, sources of the loads"></textarea></label>
+  </form>
+  <div class="dn-bar" role="group" aria-label="Design note" hidden>
+    <button type="button" class="main" data-do="print">Print the note</button>
+    <button type="button" data-do="check">Work out again</button>
+    <button type="button" data-do="save">Save a copy</button>
+    <button type="button" data-do="open">Open a copy</button>
+    <button type="button" data-do="new">New note</button>
+    <span class="dn-with"><label><input type="checkbox" name="figures" />Drawings</label><label><input type="checkbox" name="formulas" />Formulas</label></span>
+    <input type="file" accept=".json,application/json" hidden />
+  </div>
+  <p class="dn-say" role="status"></p>
+  <div class="dn-none" hidden>
+    <p>The note has no sheet yet. Open a calculator, enter your values, and select <b>Add to design note</b> below its results.</p>
+    <p><a href={`${base}start/calculators/`}>List of calculators</a></p>
+  </div>
+  <ol class="dn-list" aria-label="Sheets"></ol>
+  <section data-margins hidden><h2>Margins</h2><div class="dn-t" tabindex="0" role="region" aria-label="Margins"></div></section>
+  <section data-unequal hidden><h2>One name, more than one value</h2><p>These inputs have the same name and not the same value in all sheets. Make sure that this is correct.</p><div class="dn-t" tabindex="0" role="region" aria-label="One name, more than one value"></div></section>
+</div>
+
+<script>
+  import { startNote } from '../../scripts/designnote';
+  document.querySelectorAll<HTMLElement>('[data-design-note]').forEach(startNote);
+</script>
+
+<style is:global>
+  .dn { margin-top: 1.75rem; }
+  .dn [hidden] { display: none !important; }
+  .dn-head { display: grid; grid-template-columns: 2.4fr 1fr 0.7fr 1.3fr; gap: 0; border: 1px solid var(--hud-edge-strong); border-radius: var(--r2); }
+  .dn-head label { display: block; padding: 0.5rem 0.8rem 0.45rem; font-size: 0.78rem; color: var(--sl-color-gray-3); border-left: 1px solid var(--hud-edge); }
+  .dn-head label:is(.w, .all) { border-left: 0; } .dn-head .all { grid-column: 1 / -1; border-top: 1px solid var(--hud-edge); }
+  .dn-head :is(input, textarea) { display: block; width: 100%; margin: 0.1rem 0 0; padding: 0.25rem 0; font: 400 1rem/1.5 var(--sl-font); color: var(--sl-color-white); background: none; border: 0; outline: 0; }
+  .dn-head textarea { min-height: 4.4rem; resize: vertical; } .dn-head .w input { font-weight: 600; }
+  .dn-head label:focus-within { box-shadow: inset 0 0 0 2px var(--rd-blue); border-radius: var(--r1); }
+  .dn-head ::placeholder, .dn-list ::placeholder { font-weight: 400; color: var(--sl-color-gray-3); opacity: 1; }
+  .dn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.9rem; }
+  .dn button { height: 2.15rem; padding: 0 0.75rem; font: 500 0.88rem/1 var(--sl-font); color: var(--sl-color-white); background: var(--hud-raise); border: 1px solid var(--hud-edge-strong); border-radius: var(--r1); cursor: pointer; }
+  .dn button:hover:not(:disabled) { background: var(--hud-raise2); border-color: var(--sl-color-gray-3); } .dn button:disabled { opacity: 0.45; cursor: default; }
+  .dn button.main { font-weight: 600; color: var(--hud-solid); background: var(--sl-color-white); border-color: var(--sl-color-white); }
+  .dn button.main:hover:not(:disabled) { background: color-mix(in srgb, var(--sl-color-white) 86%, var(--hud-solid)); }
+  .dn-with { display: flex; gap: 1rem; margin-left: auto; font-size: 0.88rem; color: var(--sl-color-gray-2); } .dn-with label { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; } .dn-with input { width: 1rem; height: 1rem; accent-color: var(--sl-color-accent); }
+  .dn-say { min-height: 1.4rem; margin: 0.6rem 0 0; font-size: 0.88rem; color: var(--sl-color-gray-2); } .dn-say button { height: 1.7rem; margin-left: 0.5rem; }
+  .dn-none { margin-top: 0.6rem; padding: 1.1rem 0; color: var(--sl-color-gray-2); border-top: 1px solid var(--hud-edge); } .dn-none p { margin: 0 0 0.5rem; }
+  .dn-list { margin: 0.4rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--hud-edge-strong); }
+  .dn-list > li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; gap: 0 0.6rem; align-items: start; margin: 0; padding: 0.8rem 0; border-bottom: 1px solid var(--hud-edge); }
+  .dn-list .n { padding-top: 0.1rem; font-variant-numeric: tabular-nums; color: var(--sl-color-gray-3); }
+  .dn-list h3 { margin: 0; font-size: 1.02rem; font-weight: 600; line-height: 1.4; color: var(--sl-color-white); }
+  .dn-list .from { margin: 0; font-size: 0.86rem; color: var(--sl-color-gray-3); }
+  .dn-list .act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; } .dn-list .act button { height: 1.95rem; padding: 0 0.6rem; font-size: 0.84rem; } .dn-list .act button[data-by] { width: 2rem; padding: 0; }
+  .dn-list .act a { display: inline-flex; align-items: center; height: 1.95rem; padding: 0 0.6rem; font-size: 0.84rem; font-weight: 500; color: var(--sl-color-white); text-decoration: none; background: var(--hud-raise); border: 1px solid var(--hud-edge-strong); border-radius: var(--r1); } .dn-list .act a:hover { background: var(--hud-raise2); }
+  .dn-list .now { margin: 0.45rem 0 0; font-size: 0.89rem; color: var(--sl-color-gray-2); } .dn-list .now.bad, .dn td small.bad { color: var(--rd-warn); } .dn-list .now button { height: 1.8rem; margin: 0.25rem 0.4rem 0 0; font-size: 0.84rem; }
+  .dn-list details { margin-top: 0.4rem; } .dn-list summary { width: fit-content; font-size: 0.86rem; color: var(--sl-color-gray-2); cursor: pointer; }
+  .dn-list .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 2rem; margin-top: 0.5rem; } .dn-list h4 { margin: 0 0 0.15rem; font-size: 0.86rem; font-weight: 600; color: var(--sl-color-white); }
+  .dn-list textarea { display: block; width: 100%; min-height: 2.3rem; margin-top: 0.5rem; padding: 0.4rem 0.6rem; font: 400 0.92rem/1.5 var(--sl-font); color: var(--sl-color-white); background: var(--hud-raise); border: 1px solid var(--hud-edge-strong); border-radius: var(--r1); resize: vertical; field-sizing: content; }
+  .dn h2 { margin: 2.2rem 0 0.5rem; font-size: 1.2rem; font-weight: 600; color: var(--sl-color-white); } .dn section > p { margin: 0 0 0.5rem; font-size: 0.92rem; color: var(--sl-color-gray-2); }
+  .dn-t { overflow-x: auto; }
+  .dn table { width: 100%; margin: 0; border-collapse: collapse; font-size: 0.9rem; } .dn :is(th, td) { padding: 0.36rem 0.8rem 0.36rem 0; text-align: left; vertical-align: top; border: 0; border-bottom: 1px solid var(--hud-edge); }
+  .dn thead th { font-size: 0.82rem; font-weight: 500; color: var(--sl-color-gray-3); border-color: var(--hud-edge-strong); } .dn tbody th { font-weight: 400; color: var(--sl-color-gray-2); } .dn td { font-variant-numeric: tabular-nums; color: var(--sl-color-white); }
+  .dn td small { margin-left: 0.6rem; color: var(--sl-color-gray-3); } .dn .two td small { display: block; margin: 0; } .dn tr.bad td:last-child, .dn tr.bad td:last-child small { font-weight: 600; color: var(--rd-accent); }
+  .nd-m :is(th, td):first-child { width: 3.6rem; } .nd-u td span { display: inline-block; margin-right: 1.4rem; }
+  .dn :is(button, a, summary, .dn-list textarea, .dn-t):focus-visible { outline: 2px solid var(--rd-blue); outline-offset: 2px; }
+  .dn-frame { position: fixed; left: -2000px; top: 0; width: 1200px; height: 900px; border: 0; }
+  @media (max-width: 50rem) {
+    .dn-head { grid-template-columns: 1fr 1fr; } .dn-head .w { grid-column: 1 / -1; } .dn-head label:not(.w, .all) { border-top: 1px solid var(--hud-edge); } .dn-head label:nth-child(2) { border-left: 0; } .dn-head label:nth-child(4) { grid-column: 1 / -1; border-left: 0; }
+    .dn button { height: 2.6rem; } .dn-bar button.main { flex-basis: 100%; } .dn-with { width: 100%; margin: 0.3rem 0 0; } .dn-with label { min-height: 2.2rem; }
+    .dn-list > li { grid-template-columns: 1.4rem minmax(0, 1fr); } .dn-list .act { grid-column: 2; justify-content: flex-start; margin-top: 0.6rem; } .dn-list .act :is(button, a) { height: 2.5rem; } .dn-list .act button[data-by] { width: 2.6rem; }
+    .dn-list .two { grid-template-columns: minmax(0, 1fr); } .dn-list textarea { font-size: 1rem; }
+  }
+</style>

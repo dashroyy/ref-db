@@ -1,0 +1,133 @@
+---
+// The formula finder: every display formula of the pages (src/lib/formulalist.ts), page by page, with its letters. The page is
+// complete without a script; src/scripts/formulafinder.ts adds the search and the copies.
+import katex from 'katex';
+import Ico from './Ico.astro';
+import { FORMULA_LIST } from '../../lib/formulapages';
+import type { Formula } from '../../lib/formulalist';
+import { plainSym } from '../../lib/formula';
+import { PHASES, word } from '../../data/zones.mjs';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const math = (tex: string, displayMode = false) => katex.renderToString(tex, { displayMode, throwOnError: true, strict: false }).replace(/<annotation[^]*?<\/annotation>/g, '');
+// a letter is drawn without the hidden copy for a screen reader, which would double the page: the plain text says it
+const seen = new Map<string, string>(), letter = (tex: string) => { if (!seen.has(tex)) seen.set(tex, `<span class="sr-only">${plainSym(tex).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>${katex.renderToString(tex, { output: 'html', strict: false })}`); return seen.get(tex)!; };
+const topics: { page: string; topic: string; phase: string; list: Formula[] }[] = [];
+for (const f of FORMULA_LIST) { const t = topics.at(-1); if (t?.page === f.page) t.list.push(f); else topics.push({ page: f.page, topic: f.topic, phase: f.phase, list: [f] }); }
+// the quantities that stand in several formulas are offered while the reader types
+const count = new Map<string, number>();
+for (const f of FORMULA_LIST) for (const w of new Set(f.syms.map((s) => s.is.split(/[,:(]/)[0].trim()))) count.set(w, (count.get(w) ?? 0) + 1);
+const common = [...count].filter(([w, n]) => n > 1 && w.length < 34).map(([w]) => w).sort((a, b) => a.localeCompare(b));
+const text = FORMULA_LIST.filter((f) => f.offers.length).length;
+---
+
+<div class="fx not-content" data-formulas data-src={`${base}formulas.json`} data-pagefind-ignore>
+  <form class="fx-ask" role="search" aria-label="Find a formula">
+    <label class="fx-q"><span>Symbol, name or word</span><input name="q" type="search" placeholder="K_IC, torque, thin cylinder" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+    <label><span>I look for</span><input name="for" type="text" list="fx-things" placeholder="wall thickness" autocomplete="off" spellcheck="false" /></label>
+    <div class="fx-know">
+      <label for="fx-know">I know</label>
+      <div class="fx-box"><span data-known></span><input id="fx-know" name="know" type="text" list="fx-things" placeholder="pressure" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="fx-hint" /></div>
+      <p id="fx-hint">Enter adds a quantity.</p>
+    </div>
+    <p class="fx-n"><span role="status" data-count data-total={`${FORMULA_LIST.length} formulas, ${text} with text to copy`}>{FORMULA_LIST.length} formulas, {text} with text to copy</span><button type="reset" hidden>Clear</button></p>
+  </form>
+  <noscript><style is:inline>.fx-ask { display: none !important; }</style></noscript>
+  <datalist id="fx-things">{common.map((w) => <option value={w}></option>)}</datalist>
+
+  <div data-best hidden></div>
+  {topics.map((t) => (
+    <section style={`--pc: var(--ph-${t.phase})`} aria-labelledby={`fx-${t.page.replace('/', '-')}`}>
+      <h2 id={`fx-${t.page.replace('/', '-')}`}>{t.topic}<span>{word(PHASES.find((p) => p.k === t.phase)!.n)}</span></h2>
+      {t.list.map((f) => (
+        <article id={f.id}>
+          <h3>{f.name}</h3>
+          <p class="fx-from"><a href={base + f.link}>{f.under || f.topic}</a></p>
+          <div class="fx-tex" role="group" aria-label={`Formula: ${f.name}`} set:html={math(f.tex, true)} />
+          {f.say && <p class="fx-say">{f.say}</p>}
+          <dl>{f.syms.map((s, i) => <div data-sym={i} class:list={[{ wide: plainSym(s.tex).length > 7 && !s.tex.startsWith('\\frac') }]}><dt set:html={letter(s.tex)} /><dd>{s.is}{s.unit && <span>{s.unit}</span>}</dd></div>)}</dl>
+          <p class="fx-need" hidden></p>
+          <div class="fx-act">
+            <div class="fx-copy" role="group" aria-label="Copy" hidden>
+              {f.offers.length > 1 && <select aria-label="Result of the copied text">{f.offers.map((o, i) => <option value={i}>{`${o.out.code}${o.n % 1 ? ` (${Math.round((o.n % 1) * 10)})` : ''}: ${o.out.is}`}</option>)}</select>}
+              {f.offers.length > 0 && <Fragment><button type="button" data-copy="sheet">Spreadsheet</button><button type="button" data-copy="py">Python</button></Fragment>}
+              <button type="button" data-copy="tex">LaTeX</button>
+            </div>
+            {f.tool && <a class="fx-tool" href={base + f.tool.link}><Ico name="calculator" />{f.tool.title}</a>}
+          </div>
+        </article>
+      ))}
+    </section>
+  ))}
+  <p class="fx-none" hidden>No formula fits. Try one word, or a letter as the page writes it. <button type="button" data-open-search>Search the whole site</button></p>
+</div>
+
+<script>
+  import { startFinder } from '../../scripts/formulafinder';
+  document.querySelectorAll<HTMLElement>('[data-formulas]').forEach(startFinder);
+</script>
+
+<style is:global>
+  .fx { margin-top: 1.75rem; }
+  .fx [hidden] { display: none !important; }
+  .fx-ask { position: sticky; top: calc(var(--sl-nav-height) + 0.75rem); z-index: 2; display: grid; grid-template-columns: 1.15fr 0.9fr 1.15fr; gap: 0.35rem 1rem; align-items: start; padding: 0.8rem 1rem 0.7rem; background: var(--hud-solid); border: 1px solid var(--hud-edge-strong); border-radius: var(--r2); }
+  .fx-ask :is(label, .fx-know > label) { display: block; font-size: 0.82rem; font-weight: 600; color: var(--sl-color-gray-2); }
+  .fx-ask label span { display: block; }
+  .fx-ask input, .fx-box { width: 100%; height: 2.5rem; margin-top: 0.3rem; padding: 0 0.7rem; font: 400 0.95rem/1.2 var(--sl-font); color: var(--sl-color-white); background: var(--hud-raise); border: 1px solid var(--hud-edge-strong); border-radius: var(--r1); }
+  .fx-ask input::placeholder { color: var(--sl-color-gray-3); opacity: 1; }
+  .fx-ask input:focus-visible, .fx-box:focus-within { outline: 2px solid var(--rd-blue); outline-offset: 1px; }
+  .fx-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; height: auto; min-height: 2.5rem; padding: 0.25rem 0.35rem; }
+  .fx-box [data-known] { display: contents; }
+  .fx-box input { flex: 1 1 6rem; width: auto; min-width: 5rem; height: 1.9rem; margin: 0; padding: 0 0.35rem; background: none; border: 0; }
+  .fx-box input:focus-visible { outline: 0; }
+  .fx-box button { height: 1.85rem; padding: 0 0.5rem; font: 500 0.84rem/1 var(--sl-font); color: var(--sl-color-white); background: var(--hud-raise2); border: 1px solid var(--hud-edge-strong); border-radius: var(--r1); cursor: pointer; }
+  .fx-box button::after { content: '×'; margin-left: 0.4rem; color: var(--sl-color-gray-2); }
+  #fx-hint { margin: 0.25rem 0 0; font-size: 0.78rem; font-weight: 400; color: var(--sl-color-gray-3); }
+  .fx-n { grid-column: 1 / 3; grid-row: 2; display: flex; align-items: baseline; gap: 0.9rem; margin: 0; font-size: 0.85rem; color: var(--sl-color-gray-3); }
+  .fx-n button, .fx-none button { padding: 0; font: inherit; color: var(--sl-color-text-accent); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+  .fx-know { grid-row: 1 / 3; grid-column: 3; }
+  .fx h2 { display: flex; align-items: baseline; gap: 0.7rem; margin: 2.4rem 0 0; padding-bottom: 0.45rem; font-size: 1.2rem; font-weight: 600; color: var(--sl-color-white); border-bottom: 1px solid var(--hud-edge-strong); }
+  .fx h2 span { font-size: 0.85rem; font-weight: 400; color: var(--pc); }
+  .fx article { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 2rem; padding: 1rem 0 0.95rem; border-bottom: 1px solid var(--hud-edge); scroll-margin-top: calc(var(--sl-nav-height) + 9.5rem); content-visibility: auto; contain-intrinsic-size: auto 15rem; }
+  .fx article:target { box-shadow: inset 2px 0 0 var(--sl-color-accent); padding-left: 0.9rem; }
+  .fx h3 { margin: 0; font-size: 1.02rem; font-weight: 600; line-height: 1.35; color: var(--sl-color-white); }
+  .fx-from { margin: 0; font-size: 0.86rem; text-align: right; } .fx-from a { color: var(--sl-color-gray-2); }
+  .fx-from a:hover { color: var(--sl-color-white); }
+  .fx-tex { grid-column: 1 / 3; margin: 0.5rem 0 0.4rem; padding: 0.15rem 0; overflow-x: auto; overflow-y: hidden; color: var(--sl-color-white); }
+  .fx .fx-tex .katex-display { margin: 0; padding: 0.35rem 0; overflow: visible; text-align: left; } .fx-tex .katex-display > .katex { text-align: left; }
+  .fx-say, .fx-need { grid-column: 1 / 3; margin: 0 0 0.45rem; font-size: 0.92rem; line-height: 1.5; color: var(--sl-color-gray-2); }
+  .fx-need { margin: 0.4rem 0 0; color: var(--sl-color-white); }
+  .fx dl { grid-column: 1 / 3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; margin: 0; }
+  .fx dl > div { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: 0.6rem; align-items: baseline; padding: 0.16rem 0; }
+  .fx dt { overflow-x: clip; font-weight: 400; color: var(--sl-color-white); } .fx dt .katex { font-size: 1.05em; }
+  .fx dl > div.wide { grid-template-columns: max-content minmax(0, 1fr); }
+  .fx dd { display: flex; justify-content: space-between; gap: 0.8rem; margin: 0; font-size: 0.89rem; line-height: 1.45; color: var(--sl-color-gray-2); }
+  .fx dd span { flex: none; max-width: 45%; text-align: right; font-variant-numeric: tabular-nums; color: var(--sl-color-gray-3); }
+  .fx dl > div.known dd::before { content: '✓'; flex: none; margin-right: -0.4rem; color: var(--rd-ok); } .fx dl > div.known dd { justify-content: flex-start; } .fx dl > div.known dd span { margin-left: auto; }
+  .fx dl > div.look dd { font-weight: 600; color: var(--sl-color-white); }
+  .fx-act { grid-column: 1 / 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.2rem; margin-top: 0.7rem; }
+  .fx-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+  .fx-copy::before { content: 'Copy for'; margin-right: 0.2rem; font-size: 0.85rem; color: var(--sl-color-gray-3); }
+  .fx-copy :is(button, select) { height: 2.05rem; padding: 0 0.7rem; font: 500 0.85rem/1 var(--sl-font); color: var(--sl-color-white); background: var(--hud-raise); border: 1px solid var(--hud-edge-strong); border-radius: var(--r1); cursor: pointer; }
+  .fx-copy select { max-width: min(20rem, 100%); padding-right: 0.4rem; font-weight: 400; } .fx-copy select option { background: var(--hud-solid); }
+  .fx-copy button:hover { background: var(--hud-raise2); border-color: var(--sl-color-gray-3); }
+  .fx-copy button[aria-expanded='true'] { border-color: var(--sl-color-accent); }
+  .fx-tool { color: var(--sl-color-text-accent); display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; } .fx-tool .ico { flex: none; width: 1.05rem; height: 1.05rem; color: var(--sl-color-gray-3); }
+  .fx-out { grid-column: 1 / 3; min-width: 0; margin-top: 0.6rem; border: 1px solid var(--hud-edge-strong); border-radius: var(--r2); }
+  .fx-out > p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin: 0; padding: 0.45rem 0.75rem; font-size: 0.86rem; color: var(--sl-color-gray-2); border-bottom: 1px solid var(--hud-edge); }
+  .fx-out label { display: inline-flex; align-items: center; gap: 0.4rem; } .fx-out input { width: 4.2rem; height: 1.85rem; padding: 0 0.45rem; font: 400 0.86rem/1 var(--sl-font-mono); color: var(--sl-color-white); background: var(--hud-raise); border: 1px solid var(--hud-edge-strong); border-radius: var(--r1); }
+  .fx-out pre { margin: 0; padding: 0.65rem 0.75rem; overflow-x: auto; font: 400 0.82rem/1.55 var(--sl-font-mono); tab-size: 14; color: var(--sl-color-white); background: none; border: 0; }
+  .fx-none { margin: 2rem 0; color: var(--sl-color-gray-2); }
+  @media (max-width: 60rem) { .fx dl { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 50rem) {
+    .fx-ask { position: static; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; } .fx-know, .fx-n { grid-column: 1; grid-row: auto; } #fx-hint { display: none; }
+    .fx-ask input:not(#fx-know) { height: 2.75rem; font-size: 1rem; } #fx-know { font-size: 1rem; }
+    .fx article { grid-template-columns: minmax(0, 1fr); scroll-margin-top: calc(var(--sl-nav-height) + 3.5rem); } .fx article > * { grid-column: 1 !important; } .fx-from { text-align: left; }
+    .fx-copy :is(button, select) { height: 2.5rem; } .fx dl > div { grid-template-columns: 4rem minmax(0, 1fr); }
+  }
+  @media print {
+    .fx :is(.fx-ask, .fx-act, .fx-out, .fx-none) { display: none !important; }
+    .fx article { content-visibility: visible; break-inside: avoid; padding: 0.6rem 0; } .fx h2 { margin-top: 1.2rem; break-after: avoid; } .fx-tex { overflow: visible; }
+    .fx dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fx dd { font-size: 0.82rem; }
+  }
+</style>

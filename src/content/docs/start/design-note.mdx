@@ -1,0 +1,26 @@
+---
+title: Design note
+description: Collect the calculations of a design in one document. Put the sheets in order, add a title, an author, a revision and remarks, see all the margins in one table, and print the note with a contents page.
+tableOfContents: false
+---
+
+import DesignNote from '../../../components/hud/DesignNote.astro';
+
+A design note puts many calculations in one document. Below each calculator, **Add to design note** makes a sheet of its
+inputs, its results, its drawings and its link. The sheets come together here.
+
+<DesignNote />
+
+## What the note does
+
+- **It stays in this browser.** Nothing that you type is sent. If you clear the data of the browser, the note goes too, so
+  save a copy of a note that you need. A copy is a file that this page opens again, also on a different computer.
+- **It says when a sheet is not up to date.** If you change a value in a calculator after you made a sheet from it, the
+  sheet shows the old value and the new one. **Work out again** opens each calculator in the background with the inputs
+  of its sheet, and compares the results with the sheet.
+- **It compares the sheets.** The margins of all sheets are in one table. If an input has the same name in two sheets and
+  not the same value, the note shows both.
+- **It prints as one document:** the contents page with the margins, then each calculation on its own sheet, then the
+  formulas of the pages. To keep it as a PDF, select *Save as PDF* in the print window.
+
+The note does not replace an analysis that somebody has checked. Its values are for screening and early design.
