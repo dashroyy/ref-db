@@ -4,8 +4,9 @@
 // every motor, and material does not. What comes out is doubled: see PRICE.
 import { cumulativeCost, stockMass } from '../cost.ts';
 import { CHARGE_LOOKS, LOOKS, PROOF, REPAIR, ROUTES, makeOf, noShop, tooThin, type Shop } from './make.ts';
-import type { Port } from '../grain.ts';
+import { isFree, type Port } from '../grain.ts';
 import { closeFit } from './mount.ts';
+import { gridCost, piecesOf, toolsOf, workOf } from './freemake.ts';
 import { insulationZones, nozzlesOf, pinsOf, type MotorDesign } from './motor.ts';
 import { TOUGH } from './stock.ts';
 
@@ -40,6 +41,7 @@ const inner = (p: Port) => (p.kind === 'circular' ? p.d : p.kind === 'star' ? p.
 const passes = (a: Port, b: Port) => outer(a) <= inner(b) || (a.kind === 'star' && b.kind === 'star' && a.points === b.points && a.tipD <= b.tipD && a.valleyD <= b.valleyD && (a.open ?? 0) <= (b.open ?? 0)) || (a.kind === 'slots' && b.kind === 'slots' && a.slots === b.slots && a.slotD <= b.slotD && a.slotW <= b.slotW && a.coreD <= b.coreD);
 /** The tooling for the port: £ for a motor of 200 mm, the days until it is there, and if a front and a rear core have to come out at two ends. A charge that burns from one end has none. */
 export function coreOf(d: MotorDesign): { cost: number; days: number; apart: boolean } {
+  if (isFree(d.port)) return toolsOf(d);
   const one = (p: Port): [number, number] => (p.kind === 'end' ? [0, 0] : p.kind === 'circular' ? [CORE.round, 15] : [CORE.shaped * (p.kind === 'star' && (p.open || p.fillet) ? SHAPE.wide : 1), 35]), a = one(d.port), r = d.port.kind !== 'end' && d.rear?.port, b = r ? one(r) : null, apart = !!r && !passes(d.port, r) && !passes(r, d.port);
   return { cost: a[0] + (b ? b[0] + SHAPE.two : 0) + (d.grooves?.n ?? 0) * SHAPE.ring + (d.draft ? SHAPE.draft : 0), days: Math.max(a[1], b?.[1] ?? 0) + (b ? SHAPE.twoDays : 0) + (apart ? SHAPE.apart : 0), apart };
 }
@@ -49,7 +51,7 @@ export const stepsIn = (d: MotorDesign) => (d.hotInsulation ? insulationZones(d)
 const CUT = [0, 12, 30, 60, 110, 300];
 
 export interface Cost { total: number; parts: { case: number; insulation: number; charge: number; nozzle: number; closures: number; assembly: number } }
-export type Masses = Record<'case' | 'insulation' | 'throat' | 'cone' | 'closure' | 'plug', number>;
+export type Masses = Record<'case' | 'insulation' | 'throat' | 'cone' | 'closure' | 'plug', number> & { grid?: number };
 export interface Row { key: string; name: string; once: number; each: number }
 /** `each`: £ for a motor, on average, without what is paid `once`. `one`: all of it ÷ the number of motors. `newCase` and `newCharge`: another one, for a case or charge that is scrapped. */
 export interface Bill { rows: Row[]; once: number; each: number; rework: number; total: number; one: number; newCase: number; newCharge: number }
@@ -67,20 +69,21 @@ export function billOf(d: MotorDesign, mass: Masses, charge: number, qty: number
   const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, Math.round(qty)), k = d.caseOd / 200, size = sizeOf(d), avg = (first: number, lr: number) => cumulativeCost(first, n, lr) / n, buy = ([price, more, work]: Rate, kg: number, s = size) => kg * price * more + work * s;
   const [price, hard] = own(CASE, d.caseMat, 'd6ac'), bar = m.route === 'bar' ? barStock(d) : null, rest = bar ? Math.max(0, mass.case - bar.tube) : 0; // the domes of a turned case are forgings
   const metal = bar ? bar.kg * price + rest * 2.2 * price : mass.case * q.buy * price, work = avg(bar ? (q.work * size + bar.hours * HOUR) : q.work * hard * size * tooThin(d, m.route), q.lr), newCase = metal + work, look = LOOKS[m.look], seen = CHARGE_LOOKS[m.charge];
-  const [per, more, cast] = own(CHARGE, d.propellant, 'a'), round = [d.port, ...(d.rear ? [d.rear.port] : [])].every((p) => p.kind === 'circular' || p.kind === 'end'), newCharge = charge * per * more + avg(cast * size * (round ? 0.8 : 1) * (1 + 0.15 * ((d.segments ?? 1) - 1)), 0.95) + (d.grooves?.n ? SHAPE.groove * k : 0) + (d.mount?.kind === 'loose' ? HELD.loose.each * size * closeFit(d) : 0), held = d.mount ? HELD[d.mount.kind] : null, shut = own(CLOSURE, d.closureMat, 'al'), joint = d.joint === 'thread' ? JOINT.thread * k ** 3 : d.joint === 'pins' ? JOINT.pins * k ** 2 + JOINT.pin * pinsOf(d).n : JOINT.bolt * (d.bolts?.n ?? 24);
+  const [per, more, cast] = own(CHARGE, d.propellant, 'a'), round = [d.port, ...(d.rear ? [d.rear.port] : [])].every((p) => p.kind === 'circular' || p.kind === 'end'), newCharge = charge * per * more + avg(cast * size * (isFree(d.port) ? workOf(d) : round ? 0.8 : 1) * (1 + 0.15 * ((d.segments ?? 1) - 1)), 0.95) + (d.grooves?.n ? SHAPE.groove * k : 0) + (d.mount?.kind === 'loose' ? HELD.loose.each * size * closeFit(d) : 0), held = d.mount ? HELD[d.mount.kind] : null, shut = own(CLOSURE, d.closureMat, 'al'), joint = d.joint === 'thread' ? JOINT.thread * k ** 3 : d.joint === 'pins' ? JOINT.pins * k ** 2 + JOINT.pin * pinsOf(d).n : JOINT.bolt * (d.bolts?.n ?? 24);
   const steps = stepsIn(d), N = nozzlesOf(d), wn = k * Math.sqrt(N); // √N: several small nozzles are less work than as many large ones, and more than one
   const rows: Row[] = ([
     { key: 'case', name: 'Case', once: q.tool * k * (0.5 + 0.5 * hard), each: newCase }, { key: 'look', name: 'Inspection of the case', once: 0, each: look.cost * size }, { key: 'proof', name: 'Proof test', once: m.proof ? PROOF.rig * k : 0, each: m.proof ? PROOF.cost * size : 0 },
     { key: 'insulation', name: 'Insulation', once: steps ? SHAPE.hot * k : 0, each: buy(own(INSUL, d.insul, 'epdm'), mass.insulation) + SHAPE.step * k * steps }, { key: 'charge', name: 'Charge', once: coreOf(d).cost * k + (held?.once ?? 0) * k, each: newCharge + (d.mount?.kind === 'potted' ? HELD.potted.each * size : 0) }, { key: 'chargeLook', name: 'Inspection of the charge', once: 0, each: seen.cost * size },
     { key: 'nozzle', name: 'Nozzle', once: 0, each: buy(own(HOT, d.insert, 'graphite'), mass.throat, wn * (d.submerged ? NOZZLE.submerged : 1)) + buy(own(HOT, d.coneMat, 'cphen'), mass.cone, wn * (d.contour ? NOZZLE.contour : 1)) + (d.tubeL ? (NOZZLE.tube + NOZZLE.tubeEach * d.tubeL) * k : 0) }, { key: 'closures', name: 'Closures', once: 0, each: buy(shut, mass.closure + mass.plug, k) + joint + (N > 1 ? NOZZLE.hole * N : 0) + own(SEAL, d.sealMat, 'fkm') * k }, { key: 'assembly', name: 'Assembly', once: 0, each: avg(ASSEMBLY * size, 0.85) },
   ] as Row[]).map((r) => ({ ...r, once: PRICE * r.once, each: PRICE * r.each }));
-  const once = rows.reduce((s, r) => s + r.once, 0), each = rows.reduce((s, r) => s + r.each, 0), rework = PRICE * (shop.repairs * REPAIR.cost * k + shop.scrapped * (newCase + look.cost * size) + (shop.burst + shop.stretched) * (newCase + (look.cost + PROOF.cost) * size) + shop.recast * (newCharge + seen.cost * size)), total = once + each * n + rework;
-  return { rows, once, each, rework, total, one: total / n, newCase: PRICE * newCase, newCharge: PRICE * newCharge };
+  if (isFree(d.port)) rows.splice(rows.findIndex((r) => r.key === 'nozzle'), 0, { key: 'grid', name: 'Support grid', once: 0, each: PRICE * gridCost(mass.grid ?? 0, k) });
+  const once = rows.reduce((s, r) => s + r.once, 0), each = rows.reduce((s, r) => s + r.each, 0), rework = PRICE * (shop.repairs * REPAIR.cost * k + shop.scrapped * (newCase + look.cost * size) + (shop.burst + shop.stretched) * (newCase + (look.cost + PROOF.cost) * size) + shop.recast * (newCharge / piecesOf(d) + seen.cost * size)), total = once + each * n + rework;
+  return { rows, once, each, rework, total, one: total / n, newCase: PRICE * newCase, newCharge: (PRICE * newCharge) / piecesOf(d) };
 }
 /** The cost of one motor, £, in a batch, from the mass of its parts and its charge, kg: tooling shared, nothing done again. */
 export function costOf(d: MotorDesign, mass: Masses, charge: number, qty = 12): Cost {
   const b = billOf(d, mass, charge, qty), of = (...keys: string[]) => b.rows.filter((r) => keys.includes(r.key)).reduce((s, r) => s + r.each + r.once / Math.max(1, Math.round(qty)), 0);
-  const parts = { case: of('case', 'look', 'proof'), insulation: of('insulation'), charge: of('charge', 'chargeLook'), nozzle: of('nozzle'), closures: of('closures'), assembly: of('assembly') }; return { total: Object.values(parts).reduce((a, v) => a + v, 0), parts };
+  const parts = { case: of('case', 'look', 'proof'), insulation: of('insulation'), charge: of('charge', 'chargeLook', 'grid'), nozzle: of('nozzle'), closures: of('closures'), assembly: of('assembly') }; return { total: Object.values(parts).reduce((a, v) => a + v, 0), parts };
 }
 /** Two figures, for a number that is worth no more. */
 export const roughly = (v: number) => { const k = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - 1); return Math.round(v / k) * k; };

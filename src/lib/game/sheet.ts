@@ -57,8 +57,8 @@ const kg = (v: number) => fix(v, v < 1 ? 3 : v < 100 ? 2 : 1);
 
 /** The parts with their numbers on the drawing. */
 function itemsOf(d: MotorDesign, m: Mass): Item[] {
-  const k = sizeOf(d), n = nozzlesOf(d), clean = (s: string) => s.replace(/, no weld| \(T700\)/g, '').replace('Training propellant', 'Propellant'), dome = domeWallOf(d) * d.wall, cone = coneOf(d), pins = d.joint === 'pins' ? pinsOf(d) : null, share = (part: PartKey) => m.parts[part] / m.total;
-  const item = (key: PartKey, name: string, stuff: string, how: string): Item => ({ key, no: ITEMS[key], name, stuff, how, kg: m.parts[key], share: share(key) });
+  const k = sizeOf(d), n = nozzlesOf(d), clean = (s: string) => s.replace(/, no weld| \(T700\)/g, '').replace('Training propellant', 'Propellant'), dome = domeWallOf(d) * d.wall, cone = coneOf(d), pins = d.joint === 'pins' ? pinsOf(d) : null, share = (part: PartKey) => (m.parts[part] ?? 0) / m.total;
+  const item = (key: PartKey, name: string, stuff: string, how: string): Item => ({ key, no: ITEMS[key], name, stuff, how, kg: m.parts[key] ?? 0, share: share(key) });
   return [
     item('case', 'Case', clean(metalOf(d).name), `${ROUTES[makeOf(d).route].name}, wall ${+d.wall.toFixed(2)} mm${dome > d.wall + 0.005 ? `, domes ${+dome.toFixed(2)} mm` : ''}`),
     item('insulation', 'Insulation', insulOf(d).name, `${mm(d.insulation)} mm${d.hotInsulation && d.port.kind !== 'end' ? `, ${mm(d.hotInsulation)} mm where the flame is early` : ''}, ${mm(endInsulOf(d))} mm at the ends`),

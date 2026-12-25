@@ -11,6 +11,8 @@ import { at100 } from './exhaust.ts';
 import { LATE, T_AIR, bondOf } from './heat.ts';
 import { makeOf, wallSd } from './make.ts';
 import { massOf } from './mass.ts';
+import { isLoose } from './free.ts';
+import { passageOf } from './freewords.ts';
 import { P_AMB, THROAT_WEAR, fire, metalOf, propOf, type Built, type Firing, type FiringConditions } from './motor.ts';
 import { action, heldOf, rangeNote, type Of, type Row } from './results.ts';
 
@@ -26,7 +28,7 @@ export const READINGS: Reading[] = ['peak', 'thrust', 'time', 'impulse', 'burst'
 const CHECKED = [20, 90];
 const pct = (sd: number) => { const v = 200 * sd; return `± ${v.toFixed(v < 1 || Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0)}%`; };
 export function inputsOf({ d, bb }: Pick<Of, 'd' | 'bb'>): Input[] {
-  const route = makeOf(d).route, port = 2 * Math.sqrt(bb.portArea0 / Math.PI), far = d.port.kind !== 'end' && port > CHECKED[1], wall = wallSd(d, route), strength = route === 'wound' ? 0.03 : SCATTER.strength, game = 'a game value';
+  const route = makeOf(d).route, port = isLoose(d) ? passageOf(d, bb.portArea0) : 2 * Math.sqrt(bb.portArea0 / Math.PI), far = d.port.kind !== 'end' && port > CHECKED[1], wall = wallSd(d, route), strength = route === 'wound' ? 0.03 : SCATTER.strength, game = 'a game value';
   const of = (kind: Input['of'], key: Key, sd: number, name: string, says: string, cure?: string): Input => ({ key, of: kind, sd, name, says, cure });
   return [
     of('model', 'scale', 0.03, 'the burn rate at full size', `Burn rate at full size, ${pct(0.03)}. It comes from small test motors. In some programmes that rate had to change by 5 to 7% to fit motors ten times as large (NASA SP-8039, p. 45).`, 'one firing at full size with a pressure gauge'),

@@ -131,6 +131,8 @@ const TABLE: Choice[] = [
   },
   stock('coneMat', 'cone', 'Material', 'What is the cone made of?', 'motor/nozzle'),
 ];
+// A rod or loose sticks have no port along a charge that a second one, a tapered core or a second thickness could belong to, so nobody is asked for them
+for (const c of TABLE) if (['zones', 'rear', 'draft'].includes(c.key)) { const was = c.shown!; c.shown = (d) => !isFree(d.port) && was(d); }
 /** The table. The option that a motor has already changes nothing, down to its sizes. */
 export const CHOICES: Choice[] = TABLE.map((c) => ({ ...c, set: (d, v) => (c.options.some((o) => o.v === v) && c.now(d) !== v ? c.set(d, v) : d) }));
 
