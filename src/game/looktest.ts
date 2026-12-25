@@ -31,7 +31,9 @@ import { makeShelf } from './saved.ts';
 import { makeStart } from './start.ts';
 import { makeGuide } from './guide.ts';
 import { makeReport } from './report.ts';
-import { makeLearn } from './learn.ts';
+import { doneLessons, makeLearn } from './learn.ts';
+import { makeSince } from './since.ts';
+import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
 import { LESSONS, seen, type Seen } from '../lib/game/lessons.ts';
 import { makeRange } from './range.ts';
 import { following, makeCamera, rangePlace, type Place } from './camera.ts';
@@ -68,7 +70,7 @@ import { CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
 import { makeShade, type Shade } from './shade.ts';
 import { TONE_GLSL } from '../lib/game/tone.ts';
 import { sayLine, tally } from '../lib/game/score.ts';
-import { holds, resultOf, sentOf, shareText } from '../lib/game/career.ts';
+import { dayOf, holds, resultOf, sentOf, shareText } from '../lib/game/career.ts';
 import { growthOf, moneyOf, sayWeek, weekOf } from '../lib/game/company.ts';
 import { readMark } from '../lib/game/mark.ts';
 import { roomOn } from '../lib/game/livery.ts';
@@ -555,6 +557,8 @@ function start() {
   canvas.addEventListener('pointermove', (e) => { clearTimeout(resting); if (view === 'ir' && !making && !e.buttons) resting = window.setTimeout(() => { toRay(e); const q = ray.intersectObjects((mode === 'studio' ? studio : range).field.parts, false).find((v) => v.object.visible && v.object.parent?.visible !== false), k = q?.object.userData.part as PartKey | undefined; onPart = q && k ? irAt(parts()[k]?.name ?? '', q) : ''; wake(1); }, 90); else if (mode === 'studio' && !making && !stress.on && !e.buttons) resting = window.setTimeout(() => { toRay(e); const k = ray.intersectObject(studio.pickable(), true)[0]?.object.userData.part as PartKey | undefined, p = k && parts()[k]; onPart = p ? `${p.name}: ${brief()[k]}. Click to select it.` : ''; wake(1); }, 90); });
   /** A word on what has just been done, in the bar at the bottom and for a screen reader. */
   let spoken = { s: '', until: 0 }; const say = (s: string) => { num('said', s); spoken = { s, until: performance.now() + 6000 }; wake(1); };
+  /** The company, with what its contracts have earned. It changes with a delivery, with another name and in another tab. */
+  const tellFirm = () => $('st-firm').replaceChildren(...firm().foot());
   const tellBar = () => {
     if (phone()) return; const turn = 'Drag to turn, scroll to zoom, right-drag to move.', o = panel.order, own_ = mode === 'studio' || shot === 'own';
     num('st-hint', (spoken.until > performance.now() ? spoken.s : panel.picker.trying ? `Trying ${panel.picker.trying}. Click or press Enter to use it, Esc to go back.` : panel.picker.key ? 'Rest the pointer on an option to try it, or use the arrow keys. Click or press Enter to use it.' : '') || hinted || (rack.on ? 'Choose a motor to read what became of it. The arrow keys go to the next one.' : '') || onPart || (making ? 'Choose how the case is made and what is inspected. The plan and the schedule follow.' : mode === 'range' ? (firing && t < firing.burnTime ? `Firing at ${deg(firing.tempC)}.` : `Space bar: fire. ${turn}`) : stress.on ? `Point at the wall to read the stress. ${turn}` : layer === 'map' ? `The colour is the time at which the flame arrives. ${turn}` : plain() ? `Drag a white handle to change a size, or beside the motor to turn it. Scroll to zoom, right-drag to move.` : `${turn} Click a part to select it.`));
@@ -757,14 +761,18 @@ function start() {
     }
     const bid = panel.bid(), points = panel.call?.points ?? 0, batch = lot(), own = D, back = bb, side = { ...bid, d: own, r, plan: planOf(own, back, batchOf()), basis: batch.basis }; pending = ''; // the design as it was delivered: the player can change it while the motors are still being fired
     rack.run(batch, (all) => {
-      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money); board.keep(done ?? sentOf(o, money));
-      if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */ tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, score.lines) : null, mission: lessonOf(o.code, side, all, site) };
+      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); greet.shut(); tellFirm();
+      if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */ tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, score.lines) : null, mission: lessonOf(o.code, side, all, site),
+        moments: momentsOf(past, career, done, money), next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
     });
   };
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
   const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), watch: invite, copy: copyGuest }); $('b-board').onclick = () => board.open();
   watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }, () => member().token); // in the bar along the foot, and in words above the weekly table
-  const rack = makeRack($('batch'), { site, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); $('b-batch').focus({ preventScroll: true }); }, design: () => { go('studio'); $('order-t').focus({ preventScroll: true }); }, next: () => board.open(), sheet: () => sheet.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); tellBar(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
+  /** Go where the next step leads: to the design, a lesson, the campaign, or the board with today's order. */
+  const follow = (s: Step) => { if (s.go === 'improve') { go('studio'); $('order-t').focus({ preventScroll: true }); } else if (s.go === 'lesson') { go('studio'); panel.learn(s.key!); } else board.open(s.go === 'campaign' ? 'campaign' : 'contracts', s.go === 'daily' ? s.key : ''); };
+  const greet = makeSince($('since'), { career: board.career, code: () => panel.order.code, follow, moved: () => { refit(); wake(4); } });
+  const rack = makeRack($('batch'), { site, calm: () => reduce || calm, watch: (i) => { watched = i; launch(); $('b-batch').focus({ preventScroll: true }); }, design: () => { go('studio'); $('order-t').focus({ preventScroll: true }); }, next: (s) => (s ? follow(s) : board.open()), sheet: () => sheet.open(), shown: (v) => { if (!v) { wake(20); refit(); } tellCall(); tellBar(); }, left: () => $('b-batch').focus({ preventScroll: true }) });
   // ---- the exhaust: flow, smoke and noise, from the motor on the stand ----
   const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, low, top, ends) => { const u = range.cutU; u.uOf.value = CODE[of]; u.uLow.value = low; u.uTop.value = top; if (ends.join() !== cfdEnds.join() || vr.value !== `cfd-${of}`) { cfdEnds = ends; if (cfd) { menus(); legend(); } } }, inside.root), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;
   $('b-cut').onclick = () => { const on = !cfd; setCfd(on ? exhaust.quantity : null); setView('normal'); };
@@ -895,14 +903,15 @@ function start() {
     now: () => { const own_ = mode === 'range' && shot === 'own' && ended() ? firing : null, mass = { ...studio.mass }, as_ = own_ ? plan! : standOf(D, ref, bb); return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, cond: own_ ? cond : undefined, order: terms(), dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${firedSo()}` : 'Predicted at 20 °C', plan: as_, report: as_.report, taken: own_ ? taken : null, outside: own_ ? airOf(own_) : P_AMB, motor: unit && own_ ? `No. ${unit.i + 1} of the batch, as built` : own_ ? 'As built in the sandbox' : 'As drawn', save: saveTrace, src: sourceOf(own_), no: unit && own_ ? unit.i + 1 : 0, burn: own_ ? burn : null, sandbox: panel.sandbox, checked: panel.checked, called: panel.sandbox || !!panel.call, made: { p: planOf(D, bb, batchOf()), t: batchOf() } }; },
   }), learn = makeLearn((key) => { if (mode !== 'studio') go('studio'); panel.learn(key); });
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
-  const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio' || making) go('studio'); }, () => start_.open()); $('b-guide').onclick = () => guide.open();
+  const guide = makeGuide(() => { $('settings').removeAttribute('open'); if (mode !== 'studio' || making) go('studio'); }, () => start_.open('ready', true)); $('b-guide').onclick = () => guide.open();
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
-  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { setMaker(c?.name ? c : null); if (yard) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
+  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { tellFirm(); setMaker(c?.name ? c : null); if (yard) signIt(); /* not made only for this */ studio.restyle(worn()); wake(); });
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
+  greet.look();
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
   Object.assign(window, { lookTest: { runs, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return !!yard; }, report, sheet, learn, flow, frame, go, look, viewOf, launch, guide, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });

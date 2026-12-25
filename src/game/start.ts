@@ -36,5 +36,6 @@ export function makeStart(hooks: StartHooks) {
   let down = false, owed = false; const fresh = () => { if (down) { owed = true; return; } owed = false; if (win.box.open && tab === 'saved') paint(); };
   win.box.addEventListener('pointerdown', () => { down = true; }, true); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { down = false; if (owed) setTimeout(fresh); }, true);
   hooks.shelf.changed(fresh); win.box.addEventListener('close', () => { run++; });
-  return { open(t: 'ready' | 'saved' = 'ready') { tab = t; win.open(); paint(); win.body.querySelector<HTMLElement>('.mot')?.focus({ preventScroll: true }); } };
+  /** `visit`: after the guide of a first visit. The contract lies on the bench already, so that is the first way to go on, and these motors are the other one. */
+  return { open(t: 'ready' | 'saved' = 'ready', visit = false) { tab = t; win.open(); paint(); if (visit) win.body.prepend(h('div', { className: 'begin' }, h('p', {}, 'Your first contract is on the bench: the demonstration, with generous limits. Begin there, or take one of the motors below.'), h('button', { type: 'button', className: 'main', textContent: 'Begin with the contract', onclick: () => { win.close(); document.getElementById('b-check')?.focus({ preventScroll: true }); } }))); win.body.querySelector<HTMLElement>('.begin button, .mot')?.focus({ preventScroll: true }); } };
 }

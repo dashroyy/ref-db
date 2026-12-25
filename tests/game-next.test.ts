@@ -1,0 +1,66 @@
+// What next? The one step after a batch, the line for a player who comes back, and the good moments of the company.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { dayOf, newCareer, record, type Career, type Done } from '../src/lib/game/career.ts';
+import { STANDINGS, growthOf, netOf, standingOf, type Money } from '../src/lib/game/company.ts';
+import { CONTRACT, linesOf } from '../src/lib/game/contract.ts';
+import { LESSONS } from '../src/lib/game/lessons.ts';
+import { MISSIONS } from '../src/lib/game/missions.ts';
+import { MOST_MOMENTS, afterBatch, knownTo, lessonOfLine, lessonOfLoss, momentsOf, onReturn, type Batch, type Loss, type Step } from '../src/lib/game/next.ts';
+import { GENERATOR, codeFor, dailyOf } from '../src/lib/game/orders.ts';
+import { medalFor } from '../src/lib/game/score.ts';
+
+const DAY = '2026-12-30', at = (day: string) => `${day}T10:00:00.000Z`, money = (lost = 0, qty = 12, pays = 20000, cost = 15000): Money => ({ pays, qty, lost, bill: { case: qty * cost }, again: lost * cost, taken: true, total: 60, when: at(DAY) });
+const done = (code: string, total: number, o: Partial<Done> = {}): Done => ({ code, title: 'Sled motor', customer: 'corrow', level: +code[0] || 0, total, medal: medalFor(total), when: at(DAY), v: GENERATOR, money: money(), ...o });
+const of = (...all: Done[]) => all.reduce<Career>((c, r) => record(c, r), newCareer()), campaign = MISSIONS.map((m) => done(m.code, 70, { customer: m.order.customer, title: m.order.title })), today = codeFor(dailyOf(DAY).level, dailyOf(DAY).seed), demo = done(CONTRACT.code, 41, { customer: CONTRACT.customer });
+const batch = (o: Partial<Batch> & { career: Career; code: string }): Step => afterBatch({ o: { code: o.code }, took: true, causes: [], called: true, day: DAY, lessons: [], ...o });
+
+test('every step has one sentence or more, one button, and leads somewhere', () => {
+  const steps = [batch({ code: '0-demo', career: of(demo) }), batch({ code: 'c-1', career: of(demo, campaign[0]) }), batch({ code: 'c-9', career: of(...campaign) }), batch({ code: '1-00abc', career: of(done('1-00abc', 70)) }), batch({ code: 'c-9', career: of(...campaign, done(today, 70, { daily: DAY })) }), batch({ code: '0-demo', took: false, career: newCareer() }), batch({ code: '0-demo', took: false, causes: ['heat'], career: newCareer() })];
+  for (const s of steps) { assert.ok(s.text.length > 20 && /[.?]$/.test(s.text), s.text); assert.ok(s.button && s.button.length < 26, s.button); assert.doesNotMatch(s.text + s.button, /undefined|NaN|!|  /, s.text); assert.ok(s.go !== 'lesson' || LESSONS.some((l) => l.key === s.key)); assert.ok(s.go !== 'daily' || s.key === today); assert.ok(s.go !== 'campaign' || MISSIONS.some((m) => m.code === s.key)); }
+});
+
+test('after a delivery: the campaign, then the contract of the day, then the offers', () => {
+  const first = batch({ code: '0-demo', career: of(demo) }); assert.equal(first.go, 'campaign'); assert.equal(first.key, 'c-1'); assert.equal(first.button, 'Begin the campaign');
+  const second = batch({ code: 'c-1', career: of(demo, campaign[0]) }); assert.equal(second.key, 'c-2'); assert.equal(second.button, 'Next in the campaign'); assert.match(second.text, /2 of 9/); assert.equal(batch({ code: 'c-1', career: of(campaign[0], campaign[1], campaign[3]) }).key, 'c-3', 'the first one that is open, also behind a later one');
+  const last = batch({ code: 'c-9', career: of(...campaign) }); assert.equal(last.go, 'daily'); assert.match(last.text, /^All nine contracts of the campaign are delivered/);
+  const none = batch({ code: 'c-9', career: of(...campaign, done(today, 70, { daily: DAY })) }); assert.equal(none.go, 'offers'); assert.match(none.text, /rank/);
+  // somebody who plays other orders gets today's first, and the campaign once that is delivered
+  assert.equal(batch({ code: '1-00abc', career: of(done('1-00abc', 70)) }).go, 'daily'); assert.equal(batch({ code: today, career: of(done(today, 70, { daily: DAY })) }).go, 'campaign');
+});
+
+test('an empty call is spoken of, and a call that was made is not', () => {
+  assert.match(batch({ code: '0-demo', called: false, career: of(demo) }).text, /call.*10 points/); assert.doesNotMatch(batch({ code: '0-demo', career: of(demo) }).text, /call/);
+});
+
+test('a batch that was sent back: the lesson about what most were lost to, once, and then the design again', () => {
+  const lost: Loss[] = ['flaw', 'heat', 'heat', 'short'], back = (o: Partial<Batch>) => batch({ code: 'c-1', took: false, causes: lost, career: newCareer(), ...o }), s = back({}); assert.equal(s.go, 'lesson'); assert.equal(s.key, 'insulation'); assert.equal(back({ lessons: ['insulation'] }).go, 'improve', 'it is done already'); assert.equal(back({ causes: ['crack'] }).go, 'improve', 'there is no lesson on a crack'); assert.equal(back({ causes: [] }).go, 'improve');
+});
+
+test('each lesson that a line or a loss names is there', () => {
+  let n = 0; const lines = [CONTRACT, ...MISSIONS.map((m) => m.order)].flatMap((o) => linesOf(o)).filter((l, i, all) => all.findIndex((q) => q.key === l.key) === i); for (const l of lines) { const q = lessonOfLine(l.key); if (q) { n++; assert.equal(lessonOfLine(l.key, [q.key]), null, 'not again'); } } assert.ok(n >= 7, `${n} lines have a lesson`); for (const c of ['flaw', 'thin', 'dome', 'heat'] as Loss[]) assert.ok(lessonOfLoss([c]), c); assert.equal(lessonOfLoss([]), null);
+});
+
+test('coming back: nothing on the same day, and one line on a later one', () => {
+  const c = of(demo), back = (last: string, day = DAY, code = '0-demo', career = c) => onReturn({ last, day, career, code }); assert.equal(back(DAY), null); assert.equal(back('2026-12-31'), null, 'a clock that ran back'); assert.equal(back(''), null, 'no visit before');
+  const s = back('2026-12-29')!; assert.match(s.text, /^This contract is delivered: 41 points\. Since yesterday there is a new contract of the day\./); assert.doesNotMatch(s.text, /week/); assert.equal(s.go, 'campaign'); const w = back('2026-12-25')!; assert.match(w.text, /Since 25 December/); assert.match(w.text, /new week/);
+  const open = back('2026-12-29', DAY, 'c-1')!; assert.equal(open.go, 'daily', 'the order on the bench is not finished: only the news'); assert.equal(open.key, today); assert.doesNotMatch(open.text, /delivered/);
+  const run = of(done('2-00001', 70, { daily: '2026-12-28', when: at('2026-12-28') }), done('2-00002', 70, { daily: '2026-12-29', when: at('2026-12-29') })); assert.match(back('2026-12-29', DAY, '3-00001', run)!.text, /3 days in a row/);
+});
+
+test('the good moments: only what is new, the best news first, and never more than three', () => {
+  const keys = (before: Career, r: Done, m = r.money!) => momentsOf(before, record(before, r), r, m).map((q) => q.key), bronze = done('0-demo', 41, { customer: 'halden', money: money(1, 12, 15000) });
+  assert.deepEqual(keys(newCareer(), bronze), ['first', 'standing']); assert.deepEqual(momentsOf(newCareer(), newCareer(), null, money()), [], 'a batch that was sent back has none');
+  const one = of(bronze); assert.deepEqual(keys(one, done('c-1', 62, { customer: 'tessaly' })), ['medal', 'profit', 'standing']); const two = of(bronze, done('c-1', 62, { customer: 'tessaly' })); assert.deepEqual(keys(two, done('1-00001', 45, { customer: 'halden' })), ['size', 'again'], 'a third contract makes it a works, and the customer came back');
+  const same = done('1-00009', 45, { customer: 'halden', money: money(1) }), many = of(bronze, ...['1-00001', '1-00002', '1-00003', '1-00004', '1-00005'].map((k) => done(k, 45, { customer: 'corrow' })), ...['1-00006', '1-00007'].map((k) => done(k, 45, { customer: 'halden' }))); assert.deepEqual(keys(many, { ...same, code: '1-0000a' }), [], 'one more of the same is no news');
+  const eight = of(...campaign.slice(0, 8)); assert.equal(momentsOf(eight, record(eight, campaign[8]), campaign[8], money())[0].key, 'campaign'); assert.ok(momentsOf(eight, record(eight, campaign[8]), campaign[8], money()).length <= MOST_MOMENTS);
+  const red = of(done('1-00001', 45, { money: money(2, 12, 15000) })), black = done('1-00002', 45, { money: money(1, 12, 20000) }); assert.ok(netOf(black.money!) > 0); assert.ok(keys(red, black).includes('profit')); const run = of(done('2-00001', 45, { daily: '2026-12-29', when: at('2026-12-29') })); assert.ok(keys(run, done(today, 45, { daily: DAY, customer: 'halden' })).includes('run'));
+});
+
+test('a moment tells no more than the career does', () => {
+  let c = newCareer(), told = 0; const who = ['halden', 'corrow', 'tessaly', 'osmund', 'sollen'];
+  for (let i = 0; i < 40; i++) { const r = done(`1-${String(i).padStart(5, '0')}`, 40 + ((i * 17) % 60), { customer: who[(i * i) % 5], money: money(i % 4) }), next = record(c, r), m = momentsOf(c, next, r, r.money!); told += m.length; assert.ok(m.length <= MOST_MOMENTS);
+    for (const q of m) { assert.doesNotMatch(q.head + q.text, /undefined|NaN|!|  /); if (q.key === 'size') assert.ok(growthOf(next).index > growthOf(c).index); if (q.key === 'standing') { const s = standingOf(next, r.customer as 'halden'); assert.ok(s.level > standingOf(c, r.customer as 'halden').level); assert.ok(q.head.toLowerCase().includes(STANDINGS[s.level].say.toLowerCase())); } if (q.key === 'medal') assert.ok(!c.done.some((d) => d.medal === r.medal)); }
+    c = next; }
+  assert.ok(told > 8 && told < 60, `${told} in 40 contracts`); assert.equal(knownTo(newCareer(), 'halden'), ''); assert.equal(knownTo(c, 'halden').length > 5, true); assert.equal(dayOf(at(DAY)), DAY);
+});

@@ -1,0 +1,91 @@
+// What now? One line and one button for a player whose batch is delivered or sent back, and for one who comes back after some days. And what was good about a
+// delivery for the company: the first medal, the first money earned, a customer who thinks more of it than before. Pure: the page says what it knows, and it opens
+// what the answer names. Nothing here gives points or money, and nothing is locked: every other way stays open beside it.
+//
+//   afterBatch(q)            the step after the report of a batch
+//   onReturn(q)              the line on a later day, or null on the same one
+//   momentsOf(before, after) what a delivery changed in the career, the best news first
+//   lessonOfLine(line), lessonOfLoss(causes)  the lesson about a line that is missed, or about what most motors of a batch were lost to
+
+import { stagesOf } from './campaign.ts';
+import { dayOf, newCareer, rankOf, record, streakOn, type Career, type Done } from './career.ts';
+import { STANDINGS, booksOf, growthOf, netOf, pounds, standingOf, weekOf, type Money } from './company.ts';
+import { CONTRACT, type Order } from './contract.ts';
+import { LESSONS, type Lesson } from './lessons.ts';
+import type { Cause } from './make.ts';
+import { MISSIONS, missionOf } from './missions.ts';
+import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, type CustomerKey } from './orders.ts';
+import { MEDALS, type Medal } from './score.ts';
+
+/** What the button opens. `improve`: the design again. `campaign`: its page, where the next order lies open. `daily`, `offers`: the board. `lesson`: the lesson `key`. */
+export interface Step { text: string; button: string; go: 'improve' | 'campaign' | 'daily' | 'offers' | 'lesson'; key?: string }
+
+// ---- lessons ----
+const LINES: Record<string, string> = { area: 'port', burst: 'hot', heat: 'insulation', skin: 'insulation', nozzle: 'cone', port: 'loading', length: 'cluster', burnMin: 'endburner', boost: 'levels', sustain: 'levels' };
+/** What a motor was lost to. A crack, a bad bond, a knock on a wound case and a closure have no lesson yet. */
+export type Loss = Cause | 'short' | 'undelivered';
+const LOSSES: Partial<Record<Loss, string>> = { flaw: 'seam', thin: 'hot', dome: 'hot', heat: 'insulation' };
+const lessonAt = (key: string | undefined, done: string[]): Lesson | null => (key && !done.includes(key) ? (LESSONS.find((l) => l.key === key) ?? null) : null);
+/** The lesson on a line of the order, or null if there is none or the player has done it. */
+export const lessonOfLine = (line: string, done: string[] = []) => lessonAt(LINES[line], done);
+/** The lesson on what most of the lost motors were lost to. */
+export function lessonOfLoss(causes: Loss[], done: string[] = []) { const n = (c: Loss) => causes.filter((q) => q === c).length, most = [...new Set(causes)].sort((a, b) => n(b) - n(a))[0]; return lessonAt(LOSSES[most], done); }
+
+// ---- the next step ----
+const nameOf = (key: string) => CUSTOMERS[key as CustomerKey]?.name ?? 'a customer';
+/** Today's order, as far as its code tells: that is there at once, and the order itself takes a moment to make. */
+const today = (day: string) => { const q = dailyOf(day); return { code: codeFor(q.level, q.seed), level: q.level, who: nameOf(BRIEFS[briefOf(q.level, q.seed)].customer) }; };
+const wonOn = (c: Career, day: string) => c.done.some((r) => r.daily === day);
+const mission = (c: Career, first = 'Next in the campaign'): Step | null => { const s = stagesOf(c).find((q) => q.next); return !s ? null : { text: `${first}: ${s.m.n} of ${MISSIONS.length}, “${s.m.order.title}”, for ${nameOf(s.m.order.customer)}.`, button: 'Next in the campaign', go: 'campaign', key: s.m.code }; };
+const daily = (c: Career, day: string): Step | null => { if (wonOn(c, day)) return null; const q = today(day), n = streakOn(c, day); return { text: `Today’s contract is still open: level ${q.level}, for ${q.who}.${n ? ` It would make ${n + 1} days in a row.` : ''}`, button: 'Today’s contract', go: 'daily', key: q.code }; };
+/** When the campaign is over and today's order is delivered, the offers are left. The next rank gives them an aim. */
+const offers = (c: Career): Step => { const r = rankOf(c).next; return { text: r ? `${r.left} more ${r.left === 1 ? 'contract' : 'contracts'} at silver or better, and your rank is ${r.name.toLowerCase()}.` : 'There are three offers on the board, and other ones whenever you ask.', button: 'See the offers', go: 'offers' }; };
+
+/** `causes`: what each lost motor was lost to. `called`: did the player fill in the call? `lessons`: the ones that are done. `career`: with this delivery in it. */
+export interface Batch { o: Pick<Order, 'code'>; took: boolean; causes: Loss[]; called: boolean; career: Career; day: string; lessons: string[] }
+export function afterBatch({ o, took, causes, called, career: c, day, lessons }: Batch): Step {
+  if (!took) { const l = lessonOfLoss(causes, lessons); return l ? { text: `Most of them were lost for one reason, and the lesson “${l.title}” is about it. Your design waits here meanwhile.`, button: 'Open the lesson', go: 'lesson', key: l.key } : { text: 'The order is still yours. Change the design, and deliver again.', button: 'Improve this design', go: 'improve' }; }
+  const step = o.code === CONTRACT.code && !c.done.some((r) => missionOf(r.code)) ? mission(c, `That was the demonstration. The campaign comes next, with one decision in each contract`) : missionOf(o.code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c)), s = step ?? offers(c), over = missionOf(o.code) && !mission(c) ? 'All nine contracts of the campaign are delivered. ' : '';
+  return { ...s, button: s.go === 'campaign' && !c.done.some((r) => missionOf(r.code)) ? 'Begin the campaign' : s.button, text: `${over}${s.text}${called ? '' : ' Fill in the call before its first firing: this time it was empty, and it is worth up to 10 points.'}` };
+}
+
+const short = (day: string) => new Date(Date.parse(day)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+/** `last`: the day of the visit before, YYYY-MM-DD in UTC. `code`: the order on the bench. */
+export interface Return { last: string; day: string; career: Career; code: string }
+/** What has changed since, and what to do with it. Null if nothing has: on the same day, at a first visit, or with a clock that ran back. */
+export function onReturn({ last, day, career: c, code }: Return): Step | null {
+  if (!last || last >= day) return null; const at = Date.parse(last), next = dayOf(at + 864e5) === day, won = c.done.find((r) => r.code === code), step = (won ? (mission(c) ?? daily(c, day)) : daily(c, day)) ?? offers(c), n = streakOn(c, day), run = n > 0 && step.go === 'daily' ? ` Today’s would make ${n + 1} days in a row.` : '';
+  const news = `Since ${next ? 'yesterday' : short(last)} there is a new contract of the day${weekOf(day) !== weekOf(last) ? ', and a new week has begun on the table' : ''}.`;
+  return { ...step, text: `${won ? `This contract is delivered: ${won.total} points. ` : ''}${news}${step.go === 'campaign' ? ` ${step.text}` : run}` };
+}
+
+// ---- the good moments ----
+/** `head`: the news in a few words. `mark`: the sign beside it: a medal, the badge of the customer, or the logo of the company. */
+export interface Moment { key: string; head: string; text: string; mark: { medal: Medal } | { customer: string } | 'company' }
+export const MOST_MOMENTS = 3;
+const low = (s: string) => s[0].toLowerCase() + s.slice(1), better = (a: Medal, b: Medal) => MEDALS.findIndex((m) => m.key === a) < MEDALS.findIndex((m) => m.key === b);
+/**
+ * What a delivery changed. `before`, `after`: the career without it and with it. `r`: the result, and `money` what it came to; a batch that was sent back has no good moments.
+ * Only what is new is told: a second gold medal is no news, and neither is a customer who thinks the same as before.
+ */
+export const momentsOf = (before: Career, after: Career, r: Done | null, money: Money): Moment[] => (r ? allOf(before, after, r, money).slice(0, MOST_MOMENTS) : []);
+function allOf(before: Career, after: Career, r: Done, money: Pick<Money, 'lost' | 'qty'> & Partial<Money>): Moment[] {
+  const out: Moment[] = [], who = { customer: r.customer }, name = nameOf(r.customer), a = standingOf(before, r.customer as CustomerKey), b = standingOf(after, r.customer as CustomerKey), medals = before.done.map((q) => q.medal), say = MEDALS.find((m) => m.key === r.medal)!.name.toLowerCase();
+  const stages = stagesOf(after), all = stages.every((s) => s.done) && !stagesOf(before).every((s) => s.done), size = growthOf(after), rank = rankOf(after), net = money.bill ? netOf(money as Money) : 0, earned = (c: Career) => c.done.some((q) => q.money && netOf(q.money) > 0), sum = booksOf(after).result, were = booksOf(before);
+  if (all) out.push({ key: 'campaign', head: 'The campaign is complete.', text: 'All nine contracts are delivered. Each keeps your best score, and can be taken again.', mark: 'company' });
+  if (size.index > growthOf(before).index) out.push({ key: 'size', head: `The company is a ${low(size.name)} now.`, text: `${size.contracts} contracts, for ${size.customers} customers. The letterhead now says “${size.trade}”.`, mark: 'company' });
+  if (rank.index > rankOf(before).index) out.push({ key: 'rank', head: `Your rank is ${low(rank.name)} now.`, text: `${rank.count} contracts at silver or better.`, mark: { medal: r.medal } });
+  if (!medals.length) out.push({ key: 'first', head: 'Your first medal.', text: `The first contract of the company, and it is a ${say} one.`, mark: { medal: r.medal } }); else if (!medals.some((m) => m === r.medal || better(m, r.medal))) out.push({ key: 'medal', head: `Your first ${say} medal.`, text: `${r.total} of 100 points, more than on any contract before.`, mark: { medal: r.medal } });
+  if (net > 0 && !earned(before)) out.push({ key: 'profit', head: 'The first contract that earns money.', text: `${pounds(net)} is left when all is paid.`, mark: 'company' }); else if (were.result < 0 && sum >= 0) out.push({ key: 'black', head: 'The books are out of the red.', text: `All contracts together have earned ${pounds(sum)}.`, mark: 'company' });
+  if (b.level > a.level) out.push({ key: 'standing', head: `${name} ${low(STANDINGS[b.level].say)} now.`, text: b.level < 2 ? 'It is the first contract with them.' : b.n < 2 ? 'After a single contract.' : `${b.n} contracts with them so far.`, mark: who }); else if (a.n === 1 && b.n === 2) out.push({ key: 'again', head: `${name} came back.`, text: 'It is your second contract with them.', mark: who });
+  const n = after.streak.n; if (r.daily && n > before.streak.n && n > 1) out.push({ key: 'run', head: `${n} days in a row.`, text: `Every contract of the day since ${short(dayOf(Date.parse(r.daily) - (n - 1) * 864e5))}.`, mark: 'company' });
+  if (!money.lost && money.qty >= 8 && medals.length && before.done.every((q) => !q.money || q.money.lost || q.money.qty < 8)) out.push({ key: 'clean', head: 'Not one motor was lost.', text: `All ${money.qty} of this batch held, for the first time.`, mark: 'company' });
+  return out;
+}
+/** The milestones of the company, the newest first: its career told again from the first contract. An order counts with its best result, on the day of that. The small news of a day is left out: who has a card, who came again. */
+export function milestonesOf(c: Career): { when: string; m: Moment }[] {
+  let was = newCareer(); const out: { when: string; m: Moment }[] = []; for (const r of [...c.done].sort((a, b) => (a.when < b.when ? -1 : 1))) { const now = record(was, r), level = standingOf(now, r.customer as CustomerKey).level; for (const m of allOf(was, now, r, r.money ?? { lost: 0, qty: 0 })) if (m.key !== 'again' && (m.key !== 'standing' || level > 1) && (m.key !== 'run' || [3, 7, 14, 30, 60, 100].includes(now.streak.n))) out.push({ when: r.when, m }); was = now; }
+  return out.reverse();
+}
+/** What a customer thinks of the company, for the card of an order. '' as long as there is nothing to say. */
+export const knownTo = (c: Career, key: string) => { const s = standingOf(c, key as CustomerKey); return s.n || s.back ? low(s.say) : ''; };

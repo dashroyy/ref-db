@@ -1,5 +1,6 @@
 // The pop-up guide for a first visit: a few short cards, each beside the thing it is about. It is remembered in the
 // browser, and the Guide button opens it again.
+import { TEMPLATES } from '../lib/game/templates.ts';
 import { h } from './dom.ts';
 import { phone } from './size.ts';
 
@@ -12,7 +13,7 @@ const STEPS: { at: string; title: string; text: string; tap?: string }[] = [
   { at: '#model', title: 'Pick a part', text: 'Click a part here, or on the motor itself.' },
   { at: '.right-pane', title: 'Change it', text: 'Each row opens a list: the shape of the hole in the charge, the metal of the case, the number of nozzles. Rest the mouse on an option and the whole page shows your motor with it. Click to use it, or leave, and nothing has changed. The sizes stand right under each choice. The key / finds all of them by name.', tap: 'Each row opens a list: the shape of the hole in the charge, the metal of the case, the number of nozzles. Tap an option to see your motor with it. Then use it, or go back, and nothing has changed. The sizes stand right under each choice.' },
   { at: '#stats', title: 'Watch the numbers', text: 'Mass, cost, impulse and pressure are here, with the change from your last design in blue. The curves are under the picture. Full results shows every number, how it is worked out, and what each size does. Compare puts saved designs side by side. A word with dots under it is explained when you rest the mouse on it.' },
-  { at: '#b-start', title: 'Start from another motor', text: 'Twelve ready-made motors show what can be built, from 40 mm to 1 m across, and from a burn of one second to one of almost a minute. Each opens in the sandbox. Save keeps your own designs in the same window.' },
+  { at: '#b-start', title: 'Start from another motor', text: `${TEMPLATES.length} ready-made motors show what can be built, from 40 mm to 1 m across, and from a burn of one second to one of almost a minute. Each opens in the sandbox. Save keeps your own designs in the same window.` },
   { at: '#b-learn', title: 'New to this?', text: 'Short lessons show what each part does. Each one is a motor to put right, with goals that are measured as you work.' },
   { at: '.tools.studio', title: 'Look inside', text: 'Show the burn map, gas flow, stress, wear or heat. Drag the motor to turn it, and scroll to zoom.' },
   { at: '[data-go=make]', title: 'Say how it is made', text: 'Choose here how the case is made and what is inspected. The page shows what that costs, how many days it takes and how many motors would be lost to a hidden flaw.' },
