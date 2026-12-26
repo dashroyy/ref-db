@@ -6,6 +6,7 @@
 //   onReturn(q)              the line on a later day, or null on the same one
 //   momentsOf(before, after) what a delivery changed in the career, the best news first
 //   lessonOfLine(line), lessonOfLoss(causes)  the lesson about a line that is missed, or about what most motors of a batch were lost to
+//   taughtOf(line, done)     that lesson, once it is done: its recipe goes under the line
 
 import { stagesOf } from './campaign.ts';
 import { dayOf, newCareer, rankOf, record, streakOn, type Career, type Done } from './career.ts';
@@ -28,6 +29,8 @@ const LOSSES: Partial<Record<Loss, string>> = { flaw: 'seam', thin: 'hot', dome:
 const lessonAt = (key: string | undefined, done: string[]): Lesson | null => (key && !done.includes(key) ? (LESSONS.find((l) => l.key === key) ?? null) : null);
 /** The lesson on a line of the order, or null if there is none or the player has done it. */
 export const lessonOfLine = (line: string, done: string[] = []) => lessonAt(LINES[line], done);
+/** The lesson on a line, once the player has done it: the contract then says its recipe under that line (`showed`), and does not send there a second time. */
+export const taughtOf = (line: string, done: string[]) => { const l = lessonAt(LINES[line], []); return l?.showed && done.includes(l.key) ? l : null; };
 /** The lesson on what most of the lost motors were lost to. */
 export function lessonOfLoss(causes: Loss[], done: string[] = []) { const n = (c: Loss) => causes.filter((q) => q === c).length, most = [...new Set(causes)].sort((a, b) => n(b) - n(a))[0]; return lessonAt(LOSSES[most], done); }
 

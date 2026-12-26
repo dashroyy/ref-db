@@ -96,7 +96,7 @@ test('the strip says nothing that is not so: after a reload, on Make, in a lesso
 });
 
 test('Leave goes back to where the lesson was opened, also after a reload, and a lesson after a lesson does not forget it', () => {
-  const panel = src('game/panel.ts'); assert.match(panel, /if \(!sandbox \|\| !lesson\) home = \{ contract: !sandbox, make: !!document\.body\.dataset\.make, part \}; on\.lesson/); assert.match(panel, /const leave = \(\) => \{ const \{ contract, make, part: p \} = home; hooks\.tab\(make\); turn\(!contract, null\);/);
+  const panel = src('game/panel.ts'); assert.match(panel, /if \(!sandbox \|\| !lesson\) home = \{ contract: !sandbox, make: !!document\.body\.dataset\.make, part \}; on\.lesson/); assert.match(panel, /const leave = \(\) => \{ const \{ contract, make, part: p \} = home, was = lesson\?\.key; hooks\.tab\(make\); turn\(!contract, null\);/);
   assert.match(panel, /home: s\.home === 'contract'/); assert.match(panel, /saved\.home \? \{ home: 'contract' \} : \{\}/); for (const goals of [false, true]) { const q = pathOf(at({ bench: 'lesson', goals })); assert.match(q.say, goals ? /you come back to where you were\.$/ : /Leave brings you back\.$/); }
 });
 
