@@ -98,7 +98,7 @@ export function sayFore(t: Turned[], tried = false, risk = false, just: string[]
   const edge = t.filter((q) => q.edge), miss = t.filter((q) => !q.is.pass && !q.edge).length, broke = t.filter((q) => q.turn === 'broke' && !q.edge).length, counts = tried ? 'Take the option and check, to make it count.' : 'Check to make it count.', ok = t.every((q) => q.is.pass);
   const on = edge.length ? `${edge.map((q) => `“${q.label}”`).join(' and ')} ${edge.length > 1 ? 'stand' : 'stands'} right on ${edge.length > 1 ? 'their limits' : 'its limit'}` : '';
   if (miss) return { ok, tone: 'bad', head: `Forecast: ${miss} of ${t.length} lines would be missed`, rest: `${broke ? `, ${broke === miss ? (broke === 1 ? 'and it was met' : 'and all were met') : `${broke} of them met`} at the last check` : ''}.${on ? ` ${on}.` : ''} ${counts}` };
-  if (on) return { ok, tone: 'warn', head: `Forecast: ${on}.`, rest: ` The ${t.length - edge.length === 1 ? 'other line' : `other ${t.length - edge.length} lines`} would be met. ${counts}` };
+  if (on) return { ok, tone: 'warn', head: `Forecast: ${on}.`, rest: ` The ${t.length - edge.length === 1 ? 'other line' : `other ${t.length - edge.length} lines`} would be met.${edge.some((q) => just.includes(q.label)) ? ' A batch needs more spare than that.' : ''} ${counts}` };
   if (just.length) return { ok: true, tone: 'warn', head: `Forecast: every line would be met, ${just.map((l) => `“${l}”`).join(' and ')} only just.`, rest: ` ${counts}` }; // `just`: the labels of the lines that are met with too little spare for the batch
   return { ok: true, tone: 'ok', head: 'Forecast: every line would be met.', rest: tried || risk ? ` ${counts}` : ' The check makes it count, and says whether the batch would be taken.' };
 }

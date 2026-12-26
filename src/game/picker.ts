@@ -48,7 +48,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   let c: Choice | null = null, at: Bench | null = null, all: Entry[] = [], fair = true, run = 0, timer = 0, late = 0, tried: Entry | null = null, near: Entry | null = null, want: Entry | null = null, spot = '', finger = false; // near: whose price is shown. want: under the pointer, and not tried yet
   const list = h('div', { id: 'pick-l', role: 'listbox' }), strip = h('div', { id: 'pick-s', role: 'status' }), head = h('div', { className: 'pick-h' }), foot = h('div', { className: 'pick-f' }), plot = makePlot(() => star()); box.append(head, list, plot.el, strip, foot);
   const entry = (v: string | null | undefined) => all.find((e) => e.o.v === v) ?? null, of = (t: EventTarget | null) => entry((t as Element | null)?.closest?.('.opt, .pt')?.getAttribute('data-v')), now = () => all.find((e) => e.d === at!.d)!;
-  let came = ''; // where the pointer came onto the option that is tried
+  let came = ''; // where the pointer last moved, on the option that it wants
   let charted = false; const hit = (ev: MouseEvent) => of(ev.target) ?? (charted ? entry(plot.hit(ev)) : null); // beside the points of a chart the nearest one is meant
 
   // ---- what an option is worth. Each step is worked out once, when it is asked for or when the page has nothing else to do ----
@@ -156,7 +156,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   for (const k of ['pointermove', 'pointerdown']) addEventListener(k, (ev) => { if (![list, plot.plot].some((q) => q.contains(ev.target as Node)) || k === 'pointerdown') spot = `${(ev as PointerEvent).clientX} ${(ev as PointerEvent).clientY}`; }, true);
   const left = () => { want = null; clearTimeout(timer); timer = window.setTimeout(() => rest(), BACK); };
   for (const q of [list, plot.plot]) {
-    q.addEventListener('pointermove', (ev) => { const s = `${ev.clientX} ${ev.clientY}`; if (ev.pointerType !== 'mouse' || s === spot) return; const e = hit(ev); if (charted) q.classList.toggle('on', !!e); if (!e) { if (charted && want) left(); return; } spot = s; if (e !== want) { came = s; soon(e); } });
+    q.addEventListener('pointermove', (ev) => { const s = `${ev.clientX} ${ev.clientY}`; if (ev.pointerType !== 'mouse' || s === spot) return; const e = hit(ev); if (charted) q.classList.toggle('on', !!e); if (!e) { if (charted && want) left(); return; } spot = s; came = s; /* the pointer was on this option when it last moved */ if (e !== want) soon(e); });
     q.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') left(); });
     q.addEventListener('focusin', (ev) => { const e = of(ev.target); if (!e) return; stop(e); if ((ev.target as Element).matches(':focus-visible')) soon(e); });
     q.addEventListener('pointerdown', (ev) => { finger = ev.pointerType !== 'mouse'; });

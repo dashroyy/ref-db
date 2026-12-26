@@ -90,7 +90,7 @@ export function pathOf(h: Here): Now {
   // from the second contract on: what the bid is worth, and as long as the rival has more, where the points are
   const w = h.nth ? h.bid : null, mark = `bid ${w?.points.toFixed(1)}`;
   if (w?.most && w.points < w.rival && !h.seen.includes(mark)) return to('change', `Every line is met, for ${w.points.toFixed(1)} points. The rival has ${w.rival.toFixed(1)}. Most is left to win in the ${LEFT[w.most]}.`, ['#state .most', '#state'], { next: 'Next', mark });
-  const met = w ? (w.most && w.points < w.rival ? `The rival leads ${w.rival.toFixed(1)} to ${w.points.toFixed(1)}. Most is left in the ${LEFT[w.most]}.` /* told once already: it still says where most is left, before it leads on */ : `Every line is met, for ${w.points.toFixed(1)} points. The rival has ${w.rival.toFixed(1)}.`) : 'Every line is met.';
+  const met = w ? (w.most && w.points < w.rival ? `The rival leads by ${(w.rival - w.points).toFixed(1)}. Most is left in the ${LEFT[w.most]}.` /* told once already: it still says where most is left, before it leads on */ : `Every line is met, for ${w.points.toFixed(1)} points. The rival has ${w.rival.toFixed(1)}.`) : 'Every line is met.';
   return h.made ? to('call', `${met} Take the motor to the range.`, range) : to('make', `${met} Next: how the motors are made and inspected.`, toMake, { over: '#state' });
 }
 /** The key at the foot of the bench goes to Make as long as that is next (panel.ts), and the tab does so always. */
