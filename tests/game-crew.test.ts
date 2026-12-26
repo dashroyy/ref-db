@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOOR, DOORS, MOST, PANES, PEOPLE, ROUND, SIREN, TOP_PACE, inside, makeRange, type Fired, type Ground, type Part, type Troop } from '../src/lib/game/crew.ts';
-import { JOINT, PARTS, along, joints, soleOf, still, wayOf } from '../src/lib/game/gait.ts';
+import { JOINT, PARTS, along, joints, lowOf, soleOf, still, wayOf } from '../src/lib/game/gait.ts';
 import { nearer, siteFor } from '../src/lib/game/site.ts';
 import { rangePlace } from '../src/game/camera.ts';
 
@@ -106,4 +106,7 @@ test('a panic: nobody comes between the camera and the nozzle, the clipboard is 
 test('a panic is as smooth as a run, and there is none for somebody who asked for less movement', () => {
   const { r } = made[3], a = new Float32Array(PARTS.many), b = new Float32Array(PARTS.many); for (let c = 4; c < ROUND; c += 9) { const f = r.fire(r.round(), c, SIREN, 4, c % 2 > 0, { seed: c }); for (let i = 0; i < MOST; i++) { let on = false; for (let t = SIREN; t < f.joins; t += 0.02) { if (t > 0 && t < f.opens - 1) t = f.opens - 1; const seen = f.draw(a, 0, i, t, t); if (seen && on) for (const k of [PARTS.lean, PARTS.bend, PARTS.legL, PARTS.legL + 2, PARTS.legR, PARTS.legR + 2, PARTS.armL, PARTS.armL + 3, PARTS.armR, PARTS.armR + 3]) assert.ok(Math.abs(a[k] - b[k]) < 0.85, `siren at ${c}, person ${i}, ${f.cast[i]}, at ${t.toFixed(2)} s: part ${k} moves ${(a[k] - b[k]).toFixed(2)} rad in 0.02 s`); if (seen) b.set(a); on = seen; } } }
   for (let c = 4; c < ROUND; c += 9) { const f = r.fire(r.round(), c, SIREN, 4, false, { seed: c, calm: true }); assert.ok(f.cast.every((p) => p === 'plain') && f.board(-3) === null); for (let i = 0; i < MOST; i++) for (let t = SIREN; t < f.joins; t += 0.1) { const q = f.now(i, t); assert.ok(q.m.manner === undefined && !['fright', 'spin', 'stuck', 'hammer', 'pick', 'jump', 'five', 'oh', 'shake'].includes(q.act ?? '')); } assert.equal(outside(f, -0.4), 0); }
+});
+test('whoever rolls lies on the ground all the way round: not in it, and not above it', () => {
+  const out = new Float32Array(PARTS.many), r = made[3].r; let n = 0; for (let seed = 1; seed < 9; seed++) { const f = r.fire(r.round(), 26.6, -6, 5.4, false, { seed }); f.cast.forEach((part, i) => { if (part !== 'trip') return; for (let t = -6; t < 0; t += 0.02) { const { m, doing } = f.now(i, t); if (m.manner !== 'roll' || (m.part ?? 0) < 0.15 || (m.part ?? 0) > 0.85) continue; joints(out, 0, PEOPLE[i], m, doing ?? null, t); const low = lowOf(out, 0); n++; assert.ok(Math.abs(low) < 0.02, `seed ${seed}, ${(m.part ?? 0).toFixed(2)} of the way round: ${low.toFixed(2)} m`); } }); } assert.ok(n > 40, `${n} moments`);
 });

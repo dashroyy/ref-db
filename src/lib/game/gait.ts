@@ -141,7 +141,17 @@ export function joints(out: Float32Array, o: number, who: Who, m: Moment, doing:
     out[q] = flex; out[q + 1] = Math.atan2(ax, y); out[q + 2] = knee; out[q + 3] = b + flex - knee; }
   for (let i = 0; i < 4; i++) { out[o + P.armL + i] = pose[9 + i]; out[o + P.armR + i] = pose[13 + i]; }
   if (how === 'roll') { // rolled up, and once round: the ball turns about its middle (the shader does that)
-    const u = m.part ?? 0, k = smooth(0, 0.3, u) * (1 - smooth(0.74, 1, u)), to = (i: number, a: number) => { out[o + i] = mix(out[o + i], a, k); }; const turn = 2 * Math.PI * smooth(-0.05, 1.05, u); to(P.py, -0.61 - 0.13 * (1 - Math.cos(turn))); to(P.pz, 0); to(P.lean, 0.5); to(P.bend, 1.0); to(P.nod, 0.7); to(P.twist, 0); to(P.yaw, 0); for (const q of [P.legL, P.legR]) { to(q, 2.15); to(q + 1, 0.06); to(q + 2, 2.35); to(q + 3, 0.2); } for (const q of [P.armL, P.armR]) { to(q, 1.0); to(q + 1, 0.1); to(q + 2, 0.9); to(q + 3, 0.3); } out[o + P.roll] = turn; }
+    const u = m.part ?? 0, k = smooth(0, 0.3, u) * (1 - smooth(0.74, 1, u)), to = (i: number, a: number) => { out[o + i] = mix(out[o + i], a, k); }; const turn = 2 * Math.PI * smooth(-0.05, 1.05, u); to(P.py, -0.6); to(P.pz, 0); to(P.lean, 0.5); to(P.bend, 1.0); to(P.nod, 0.7); to(P.twist, 0); to(P.yaw, 0); for (const q of [P.legL, P.legR]) { to(q, 2.15); to(q + 1, 0.06); to(q + 2, 2.35); to(q + 3, 0.2); } for (const q of [P.armL, P.armR]) { to(q, 1.0); to(q + 1, 0.1); to(q + 2, 0.9); to(q + 3, 0.3); } out[o + P.roll] = turn; out[o + P.py] -= lowOf(out, o) * smooth(0, 0.14, u) * (1 - smooth(0.86, 1, u)); /* whatever is lowest just then lies on the ground */ }
+}
+/** How high the lowest point of a figure is that rolls, before its size: the same sums as in the shader, for a ball around each joint, seen from the side. */
+export function lowOf(out: ArrayLike<number>, o: number): number {
+  const P = PARTS, J = JOINT, py = out[o + P.py], C = Math.cos(out[o + P.roll]), Q = Math.sin(out[o + P.roll]); let low = 9;
+  const turn = (p: number[], y: number, a: number) => { const u = p[0] - y, c = Math.cos(a), s = Math.sin(a); p[0] = y + u * c - p[1] * s; p[1] = u * s + p[1] * c; }, down = (p: number[], r: number) => { const y = p[0] - J.hip - 0.16, z = p[1] - 0.1; low = Math.min(low, J.hip + 0.16 + py + y * C - z * Q - r); };
+  const body = (y: number, z: number, r: number, bend = 1, nod = 0) => { const p = [y, z]; if (nod) turn(p, J.neck, nod); turn(p, J.waist, out[o + P.bend] * bend); turn(p, J.hip, out[o + P.lean]); down(p, r); };
+  body(0.9, 0, 0.125, 0); body(0.83, -0.1, 0.04, 0); body(1.06, 0, 0.105, 0.4); body(1.2, 0, 0.11); body(1.33, 0, 0.115); body(1.63, 0.004, 0.09, 1, out[o + P.nod]); body(1.7, 0, 0.105, 1, out[o + P.nod]);
+  for (const q of [o + P.legL, o + P.legR]) for (const [y, z, r] of [[J.knee, 0, 0.068], [0.06, -0.03, 0.05], [0.03, 0.165, 0.025]]) { const p = [y, z]; if (y < J.ankle) turn(p, J.ankle, out[q + 3]); if (y < J.knee) turn(p, J.knee, out[q + 2]); turn(p, J.hip, -out[q]); down(p, r); }
+  for (const q of [o + P.armL, o + P.armR]) for (const [y, r] of [[J.elbow, 0.045], [0.72, 0.035]]) { const p = [y, 0]; if (y < J.elbow) turn(p, J.elbow, -out[q + 2]); turn(p, J.shoulder, -out[q]); turn(p, J.waist, out[o + P.bend]); turn(p, J.hip, out[o + P.lean]); down(p, r); }
+  return low;
 }
 /** Where a point of a foot is, m, by the joints that `joints` has written: the same sums as in the shader. `at`: m in front of the ankle, on the sole. For the tests: a foot that stands does not move. */
 export function soleOf(out: ArrayLike<number>, o: number, j: 0 | 1, at = 0): [number, number, number] {
