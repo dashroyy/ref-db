@@ -38,7 +38,7 @@ export const ALONE: Partial<Record<Part, (q: Run, eyes: number) => number | null
   },
   box(q) {
     if (q.L > 9.5) return null; q.stay(0.3, 'fright'); const from = q.t, [A, B] = q.cut(q.line, 0.5 * q.L), h = q.head(q.line); q.stay(0.5, 'boxed', h); q.go(A, { v: 3.9, up: 9, down: 14, end: 0, manner: undefined }, q.head(B), 'hunch'); const stop = q.t; q.stay(0.55, 'boxed'); const on = q.t, in_ = q.through(q.go(B, { v: 4.4, up: 12, manner: undefined }, undefined, 'hunch'));
-    q.prop((t) => { if (t < from || t > in_ + 0.15) return []; const m = q.at(t), walks = smooth(from + 0.42, from + 0.55, t) * (1 - smooth(stop - 0.05, stop + 0.06, t) * (1 - smooth(on - 0.04, on + 0.06, t))), u = Math.min(1, (t - from) / 0.34); return [some('box', by(m, 0.12, 0, 2.3 * (1 - u * u) + walks * (0.24 + 0.035 * Math.sin(17 * t))), { h: m.h, size: [0.72, 1.46, 0.74], tint: CARD, seen: near0(from, from + 0.1, t) })]; }); return in_;
+    q.prop((t) => { if (t < from || t > in_ + 0.15) return []; const m = q.at(t), walks = smooth(from + 0.42, from + 0.55, t) * (1 - smooth(stop - 0.05, stop + 0.06, t) * (1 - smooth(on - 0.04, on + 0.06, t))), u = Math.min(1, (t - from) / 0.34); return [some('box', by(m, 0.12, 0, 2.3 * (1 - u * u) + walks * (0.24 + 0.035 * Math.sin(17 * t))), { h: m.h, size: [0.72, 1.66, 0.74], tint: CARD, seen: near0(from, from + 0.1, t) })]; }); return in_;
   },
   brolly(q, eyes) {
     if (q.L > 12) return null; q.stay(0.28, 'fright'); const from = q.t; q.stay(0.4, 'shield', eyes); const w = q.go(q.line, { v: 4.1, up: 8, end: 2 }, undefined, 'shield', back), in_ = q.through(w);
