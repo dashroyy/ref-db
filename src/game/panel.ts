@@ -49,7 +49,7 @@ import { icon, label } from './icons.ts';
 import { h, held, morph, off } from './dom.ts';
 import { cue, feel } from './sound/cue.ts';
 import { cureBox, cureShut, makeAdviser } from './advise.ts';
-import { rich, term, tied } from './words.ts';
+import { rich, term, termAs, tied } from './words.ts';
 import { figureBox, fillFigures, films } from './figures.ts';
 import { film } from './words.ts';
 import { nowOf } from '../lib/game/figureof.ts';
@@ -273,7 +273,7 @@ export function makePanel(hooks: PanelHooks) {
       ...(films.met ? [] : [filmHint()]),
       ...(now ? sealBox(design, order, hooks.lead) : []),
       bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !!old), ...(lying() && now?.pass ? [...mostBox(bid!), ...riskBox()] : [])],
-      !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), h('span', { className: 'rest' }, ' On paper this bid is worth ', h('b', { className: 'n' }, worth), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`), ...(lying() ? [] : [h('button', { type: 'button', className: 'why fold', 'aria-expanded': String(flag('foot')), textContent: flag('foot') ? 'Less' : 'More', onclick: () => turnFlag('foot', false) }) /* on a phone, over the rows of Make (CSS) */, ...mostBox(bid!), ...riskBox()])] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
+      !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), h('span', { className: 'rest' }, ' On paper this ', ...termAs('bid', 'Bid'), ' is worth ', h('b', { className: 'n' }, worth), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`), ...(lying() ? [] : [h('button', { type: 'button', className: 'why fold', 'aria-expanded': String(flag('foot')), textContent: flag('foot') ? 'Less' : 'More', onclick: () => turnFlag('foot', false) }) /* on a phone, over the rows of Make (CSS) */, ...mostBox(bid!), ...riskBox()])] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
   };
   /** A phone shows the picture first. Two keys under it say that there is an order, and what is picked, and go there. */
   const jump = (inLesson: boolean) => { const a = byId('to-card'), n = checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; a.hidden = sandbox && !inLesson; morph(a, [h('small', {}, inLesson ? (failureAt(lesson!.key) ? 'The file' : 'The lesson') : 'The order'), h('span', {}, inLesson ? lesson!.title : n === null ? `${linesOf(order, design).length} lines to meet` : n ? `${n} of ${checked!.r.checks.length} lines missed` : 'Every line is met')]); };

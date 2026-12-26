@@ -17,7 +17,7 @@ import { addIcons, icon, label } from './icons.ts';
 import { makeCube } from './cube.ts';
 import { phone, px, startSize } from './size.ts';
 import { makeReading } from './reading.ts';
-import { explain, startWords, term } from './words.ts';
+import { explain, saysOf, startWords, term } from './words.ts';
 import { PARTS } from '../lib/game/words.ts';
 import { costOf, type Masses } from '../lib/game/cost.ts';
 import { massOf } from '../lib/game/mass.ts';
@@ -43,6 +43,7 @@ import { doneLessons, makeLearn } from './learn.ts';
 import { makeFiles } from './failcard.ts';
 import { failureAt, lessonAt } from '../lib/game/failures.ts';
 import { makeSince } from './since.ts';
+import { makeNews } from './news.ts';
 import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
 import { seen, type Seen } from '../lib/game/lessons.ts';
 import { rangeSteps } from './range.ts';
@@ -94,7 +95,7 @@ import { growthOf, moneyOf, sayWeek, weekOf } from '../lib/game/company.ts';
 import { readMark } from '../lib/game/mark.ts';
 import { roomOn } from '../lib/game/livery.ts';
 import { firm } from './company.ts';
-import { readCall } from '../lib/game/desk.ts';
+import { CALLING_KEY, callingOf, keepCalling, readCall } from '../lib/game/desk.ts';
 import { makeBoard, makeOrders } from './board.ts';
 import { lessonOf } from './campaign.ts';
 import { burstIn } from '../lib/game/burstfirst.ts';
@@ -485,7 +486,7 @@ function start() {
       if (plain) { // what the fast gas adds at the start
         el('path', { d: d(plain), class: 'cond' }); const a = ref.frames[0], b = plain.frames[0], up = ref.frames.findIndex((g) => q.of(g) <= q.of(frameAt(plain, g.t))), n = up < 0 ? ref.frames.length : up;
         if (first && n > 1) { const part = ref.frames.slice(0, n), T = part[n - 1].t; el('path', { d: `${part.map((g, j) => `${j ? 'L' : 'M'}${X(g.t).toFixed(1)} ${Y(g.pHead).toFixed(1)}`).join('')}${plain.frames.filter((g) => g.t <= T).reverse().map((g) => `L${X(g.t).toFixed(1)} ${Y(g.pHead).toFixed(1)}`).join('')}Z`, class: 'jump' });
-          const said = `Erosive start: ${b.pHead.toFixed(b.pHead < 1 ? 2 : 1)} → ${a.pHead.toFixed(b.pHead < 1 ? 2 : 1)} MPa`, wide = (tMax * (7 * said.length)) / w, free = all.every((f) => f.frames.every((g) => g.t > wide || g.t < 0.04 * tMax || Y(q.of(g)) > Y(a.pHead) + 6)); /* beside the start if no curve runs there, or else under the curves */ el('text', { x: X(0) + 11, y: free ? Math.max(y0 + 26, Y(a.pHead) + 4) : y1 - 7, class: 'jump-t' }, said); }
+          const said = `Erosive start: ${b.pHead.toFixed(b.pHead < 1 ? 2 : 1)} → ${a.pHead.toFixed(b.pHead < 1 ? 2 : 1)} MPa`, wide = (tMax * (7 * said.length)) / w, free = all.every((f) => f.frames.every((g) => g.t > wide || g.t < 0.04 * tMax || Y(q.of(g)) > Y(a.pHead) + 6)); /* beside the start if no curve runs there, or else under the curves */ el('text', { x: X(0) + 11, y: free ? Math.max(y0 + 26, Y(a.pHead) + 4) : y1 - 7, class: 'jump-t', ...saysOf('Erosive start') }, said); }
       }
       if (fits) labels.forEach(([c, name], j) => { const y = y1 - 14 - 15 * (labels.length - 1 - j), x = X(last) + 10; el('path', { d: `M${x} ${y}h16`, class: c === 'live' ? `live ${q.c}` : c }); el('text', { x: x + 21, y: y + 4, class: 'end' }, name); });
       if (kept) el('path', { d: d(kept.f), class: 'ghost' }); for (const f of sent) el('path', { d: d(f), class: f.burst ? 'fan bad' : 'fan' }); if (!q.gap && (!ranged || !(part || (got && cond === pre)))) el('path', { d: ranged && !got && cond === pre ? path(drawnLine(pre), first || q.v === 'F' ? 1 : pre.frames[0].hoop / (pre.frames[0].pHead || 1)) : d(pre), class: ranged ? (cond === pre ? 'ghost' : 'ghost far') : `live ${q.c}` });
@@ -742,7 +743,7 @@ function start() {
       measure(firing);
     }
     // the first firing of an order takes the call, and keeps it. It is locked before the countdown, so that nobody can stop the firing and call again
-    if (!again && contract && watched === null && !panel.call) { const f = firing, call = callNow(), read = readFor(call, f, taken!.report), bad = faulty(D, unit!.unit, unit!.result!, lot().basis, taken!.far ?? null), so = bad ? readFor(call, drawnSo(), plan!.report) : null; panel.lockCall({ call, was: read.was, points: callScore(call, (so ?? read).scored), ...(so ? { drawn: so.was } : {}) }); locking = f; pending = panel.order.code; cue('lock'); lead = LEAD + 0.4; } // the bolt lands first, and then the siren starts
+    if (!again && contract && watched === null && !panel.call) { const f = firing, call = callNow(), read = readFor(call, f, taken!.report), bad = faulty(D, unit!.unit, unit!.result!, lot().basis, taken!.far ?? null), so = bad ? readFor(call, drawnSo(), plan!.report) : null; panel.lockCall({ call, was: read.was, points: callScore(call, (so ?? read).scored), ...(so ? { drawn: so.was } : {}) }); calling(null); locking = f; pending = panel.order.code; cue('lock'); lead = LEAD + 0.4; } // the bolt lands first, and then the siren starts
     else if (!again && contract && watched === null && pending === panel.order.code) locking = firing;
     sound.wake(); range.reset(); fall.clear(); fan = []; skip = false; verdict('', ''); quiet(); $('b-skip').hidden = true; setRush(false);
     heat = heatOfFiring(shotDesign(), firing); setProbes(shotDesign());
@@ -792,6 +793,8 @@ function start() {
   const setTemp = (v: number | null) => { const e = $<HTMLInputElement>('x-temp'); if (v !== null) e.value = String(v); temps[whose()] = +e.value; tempText(); fill(e); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-temp]')) b.setAttribute('aria-pressed', String(+b.dataset.temp! === +e.value)); };
   // ---- the call of an order: three numbers before its first firing, and then what became of them ----
   const boxes: [id: string, name: string, unit: string][] = [['c-peak', 'Peak', 'MPa'], ['c-time', 'Action time', 's'], ['c-imp', 'Impulse', 'kN·s']], callNow = () => { const v = (id: string) => readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? ''); return { peak: v('c-peak'), time: v('c-time'), impulse: v('c-imp') }; };
+  /** What stands in the boxes of a call is kept for the visit until the call is locked, so that a reload does not empty them. `null`: it is locked, or of no use any more. */
+  const calling = (texts: string[] | null) => { try { sessionStorage.setItem(CALLING_KEY, keepCalling(sessionStorage.getItem(CALLING_KEY), panel.order.code, texts)); } catch { /* a private window: they last as long as the page */ } }, typed = () => calling(boxes.map(([id]) => document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? '')), typedFor = (code: string) => { try { return callingOf(sessionStorage.getItem(CALLING_KEY), code); } catch { return null; } };
   /** The prediction as the stand would read it, which is what a call is scored on. A little below the numbers of the design, because the chamber has to fill and to empty. */
   const gauges = () => { const q = standOf(D, ref, bb).report; return [q.peak.v, q.action.v, q.impulse.v]; }, stood = () => { const [p, a, i] = gauges(); return `At 20 °C the gauges should read ${p.toFixed(1)} MPa, ${a.toFixed(2)} s and ${amount(i)} kN·s. ${phone() ? `${ruleHere(D, bb, tempOf(panel.order, 0))} ` : lowerSay(ref.peak, p)}`; };
   const callNote = () => { const e = document.getElementById('call-note'); if (!e) return; tellRule($('call'), D, bb, tempOf(panel.order, 0)); const texts = boxes.map(([id]) => $<HTMLInputElement>(id).value), wrong = boxSays(texts, texts.map(readCall), gauges()); e.className = wrong ? 'caution' : ''; e.textContent = `${wrong ? `${wrong} ` : ''}${stood()}Only the first firing of this order counts.`; warnCall(); };
@@ -812,7 +815,7 @@ function start() {
     $('temp-set').replaceChildren(h('b', {}, ...term('Acceptance firing')), ': the customer has set it to ', h('b', {}, degrees(T)), `. The predictions are for 20 °C${mean ? `. ${tempSays(T)} Your call has to count that in` : ' too'}. The rest of the batch is fired from ${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}.`);
     if (!c) {
       const help = $('call-help'), key = `${o.code} ${panel.checked} ${D.propellant}`; help.hidden = false; if (help.dataset.state !== key || helped !== D) { help.dataset.state = key; helped = D; help.replaceChildren(...callHelp(D, bb, T, !board.career().done.length, site, panel.checked, () => report.open('results', 'temp'))); fillFigures(help); }
-      if (box.dataset.state === o.code) return callNote(); box.dataset.state = o.code; box.replaceChildren(h('h2', {}, ...term('Your call', callSays(T), { tempC: T }), h('span', { className: 'n' }, `at ${degrees(T)}`)), callIs(), h('div', { className: 'boxes', ...callFilm(!board.career().done.length, T) }, ...boxes.map(([id, name, unit_]) => h('div', {}, h('label', { htmlFor: id }, `${name}, ${unit_}`), h('input', { type: 'text', id, inputMode: 'decimal', autocomplete: 'off', oninput: callNote, onchange: (e: Event) => { const q = e.target as HTMLInputElement, v = readCall(q.value); if (v && !/^[\d.,]+$/.test(q.value.trim())) { q.value = String(+v.toPrecision(4)); callNote(); } } /* a sum gives way to what it comes to, as in the boxes of the sizes */, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) $(nextBox(id)).focus(); } } })))), h('p', { id: 'call-note', role: 'status' }), h('div', { id: 'call-warn', role: 'group', 'aria-label': 'Before you fire', tabIndex: -1, hidden: true })); callNote(); return;
+      if (box.dataset.state === o.code) return callNote(); box.dataset.state = o.code; const before = typedFor(o.code); box.replaceChildren(h('h2', {}, ...term('Your call', callSays(T), { tempC: T }), h('span', { className: 'n' }, `at ${degrees(T)}`)), callIs(), h('div', { className: 'boxes', ...callFilm(!board.career().done.length, T) }, ...boxes.map(([id, name, unit_], i) => h('div', {}, h('label', { htmlFor: id }, `${name}, ${unit_}`), h('input', { type: 'text', id, inputMode: 'decimal', autocomplete: 'off', value: before?.[i] ?? '', oninput: () => { typed(); callNote(); }, onchange: (e: Event) => { const q = e.target as HTMLInputElement, v = readCall(q.value); if (v && !/^[\d.,]+$/.test(q.value.trim())) { q.value = String(+v.toPrecision(4)); typed(); callNote(); } } /* a sum gives way to what it comes to, as in the boxes of the sizes */, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) $(nextBox(id)).focus(); } } })))), h('p', { id: 'call-note', role: 'status' }), h('div', { id: 'call-warn', role: 'group', 'aria-label': 'Before you fire', tabIndex: -1, hidden: true })); callNote(); return;
     }
     const was_ = box.querySelector('details'), key = `${o.code} locked`, open = box.dataset.state === key && was_ ? was_.open : !phone(); box.dataset.state = key; /* on a phone the numbers are folded, since these buttons stay over the page */ const said = (v: number, k: number) => (v > 0 ? v.toFixed(k) : '–'), k = [1, 2, 1], call = [c.call.peak, c.call.time, c.call.impulse], was = [c.was.peak, c.was.time, c.was.impulse], aim = !first && c.drawn ? [c.drawn.peak, c.drawn.time, c.drawn.impulse] : null;
     // the first motor may be another one by now: then the page says which firing each number is from
@@ -1089,6 +1092,8 @@ function start() {
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
+  // what is new in the game, for a player who comes back: each line leads to its thing. Settings opens with the switch for the people in sight
+  makeNews($('news'), { go: (to) => { if (to === 'files') print.open(); else if (to === 'guide') howto.open(); else { $('settings').setAttribute('open', ''); at('#b-people'); } }, moved: () => { refit(); wake(4); } }).look();
   greet.look();
   if (!manual && !location.hash) guide.first(); // the film begins at once, and the workshop is prepared behind it
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink() && !duel.link()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet

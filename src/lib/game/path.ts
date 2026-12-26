@@ -76,7 +76,7 @@ export function pathOf(h: Here): Now {
     const ways = [`#card [data-k='cure-${first.key}'] button:not(.ask)`, `#card [data-k='cure-${first.key}-burst'] button`, `#card details[data-k='${first.key}'] summary`, '#card .checks .bad summary'];
     if (h.back && !h.seen.includes('back')) return to('change', 'Three checks still miss a line, so this strip is back. The × sends it away for good.', ways, { next: 'Next', mark: 'back' });
     if (h.tries >= 3 && !h.asked) return to('change', 'Still missed. “Is one change enough?” tries one change after another for you.', [`#card [data-k='ask-${first.key}']`, ...ways]);
-    return to('change', `${MEANS[first.key] ?? `It misses ${one(miss.length, 'line')}.`} The rows under the line move it. Press one.`, ways, { over: `#card details[data-k='${first.key}'] summary` });
+    return to('change', `${MEANS[first.key] ?? `It misses ${one(miss.length, 'line')}.`} Press one of the rows under the red line: each changes it.`, ways, { over: `#card details[data-k='${first.key}'] summary` });
   }
   // a batch that will hardly be taken: that goes before everything else, and first it leads to what the motors are lost to
   const l = h.lost; if (l?.back && h.tab !== 'make') { const rows = !h.made && !l.spent && !!LOSSES[l.key].rows; return to(rows ? 'make' : 'change', `The batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back: ${l.any} chance to lose a motor, mostly to ${l.key === 'flaw' && l.wound ? 'damage in the case' : LOSSES[l.key].to}.`, rows ? toMake : ['#state .risk', '#state']); }

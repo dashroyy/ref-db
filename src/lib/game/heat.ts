@@ -228,8 +228,8 @@ export const throatMetal = (d: MotorDesign, f: Firing, stations: Station[]): Thr
  * draught, or for a place with thicker insulation; which two, and the shares, are those with the least error over the whole charge. `row`: of a time and a thickness.
  */
 function ringsOf(d: MotorDesign, f: Firing, row: (t: number, thick: boolean) => number): { angle: number[]; at: (x: number) => [top: number, share: number] } {
-  const c = chargeOf(d), R = caseRi(d), thick = onThick(d, f), N = 4, S = Math.min(...c.pieces.map(sectorOf)), fold = (i: number) => { const a = ((2 * Math.PI * i) / ANGLES) % (2 * S); return +Math.min(a, 2 * S - a).toFixed(9); };
-  const all = Array.from({ length: ANGLES }, (_, i) => (S === Math.PI ? 0 : fold(i))), some = [...new Set(all)], often = some.map((a) => all.filter((v) => v === a).length); // the section repeats itself, so few angles differ
+  const c = chargeOf(d), R = caseRi(d), thick = onThick(d, f), N = 4, { S, round } = sectorOf(...c.pieces), fold = (i: number) => { const a = ((2 * Math.PI * i) / ANGLES) % (2 * S); return +Math.min(a, 2 * S - a).toFixed(9); };
+  const all = Array.from({ length: ANGLES }, (_, i) => (round ? 0 : fold(i))), some = [...new Set(all)], often = some.map((a) => all.filter((v) => v === a).length); // the section repeats itself, so few angles differ
   type Ring = number[]; const rings: { from: number; to: number; of: Ring[] }[] = [];
   f.bb.cells!.forEach((q, j) => { const p = c.pieces[q.piece], r = R - (thick[j] ? d.hotInsulation! : d.insulation); if (j && q.from > f.bb.cells![j - 1].to + 1e-6) rings.push({ from: f.bb.cells![j - 1].to, to: q.from, of: Array.from({ length: N + 1 }, () => some.map(() => row(0, !!d.hotInsulation))) }); // a gap
     rings.push({ from: q.from, to: q.to, of: Array.from({ length: N + 1 }, (_, i) => { const x = q.from + ((q.to - q.from) * i) / N; return some.map((a) => row(reachIn(f, j, webAt(c, p, x, r * Math.cos(a), r * Math.sin(a))), thick[j])); }) }); });

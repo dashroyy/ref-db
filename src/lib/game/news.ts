@@ -1,0 +1,41 @@
+// What is new in the game, for a player who comes back: a short list in one place, the newest first. The page shows what a player has not been told yet as quiet lines under the toolbar
+// (src/game/news.ts): at most three, each one line with one key that leads to the thing. A first visit is told nothing, because everything is new then. Pure: no page and no store.
+//
+//   NEWS                  the list. A new thing goes on top, with the day it went live. Old ones may be taken out at any time
+//   newsFor(kept, back)   the lines for this player, and what to keep
+//   usedNews(kept, key)   one line has been used. shutNews(kept): all are closed, for good
+//   readNews(text)        what was kept, from anything
+
+/** Where the key of a line leads. `at`: the thing on the page that it opens or shows; a test holds that it is there. */
+export const NEWS_TO = {
+  people: { at: '#b-people', button: 'Open Settings' }, // Settings, with the switch "People in the scene" in sight
+  files: { at: '#b-print', button: 'Open the download' }, // the window with 3MF, STL and STEP
+  guide: { at: '#b-guide', button: 'Open Guide' },
+} as const;
+export type NewsTo = keyof typeof NEWS_TO;
+/** `key`: its name in the player's note, never used twice. `date`: the day it went live, UTC. `text`: one line, MOST_TEXT characters at most. */
+export interface News { key: string; date: string; text: string; to: NewsTo }
+export const MOST_NEWS = 3, MOST_TEXT = 70;
+export const NEWS: News[] = [
+  { key: 'people', date: '2026-12-26', text: 'People work at the range and in the workshop, once you switch them on.', to: 'people' },
+  { key: 'cad', date: '2026-12-26', text: 'Your motor as a 3D model: now as STL and STEP, as well as 3MF.', to: 'files' },
+  { key: 'ask', date: '2026-12-26', text: 'Guide answers questions now. Ask it in your own words.', to: 'guide' },
+];
+
+/** What a browser keeps. `seen`: the keys of the list as it was at the last look. `open`: the lines that are still shown. */
+export interface NewsKept { seen: string[]; open: string[] }
+const keys = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length <= 24).slice(0, 60) : []);
+/** Takes anything and never throws. Null: nothing was kept. */
+export function readNews(text: string | null): NewsKept | null { try { const v = JSON.parse(text ?? 'null') as Partial<NewsKept> | null; return v && typeof v === 'object' && Array.isArray(v.seen) ? { seen: keys(v.seen), open: keys(v.open) } : null; } catch { return null; } }
+/**
+ * The lines to show, the newest first, and the note to keep. `kept`: null for a browser that has no note. `back`: has this browser had the game open before?
+ * A first visit shows nothing and starts from the list of today. Somebody from before this list is told its newest things once. After that only what has come since the last look, and what still stands open.
+ */
+export function newsFor(kept: NewsKept | null, back: boolean, list: News[] = NEWS): { show: News[]; keep: NewsKept } {
+  const show = list.filter((n) => (kept ? !kept.seen.includes(n.key) || kept.open.includes(n.key) : back)).slice(0, MOST_NEWS);
+  return { show, keep: { seen: list.map((n) => n.key), open: show.map((n) => n.key) } };
+}
+/** A line whose key was pressed goes, and the others stay. */
+export const usedNews = (kept: NewsKept, key: string): NewsKept => ({ ...kept, open: kept.open.filter((k) => k !== key) });
+/** Closed: none of these lines comes again. */
+export const shutNews = (kept: NewsKept): NewsKept => ({ ...kept, open: [] });

@@ -1,6 +1,7 @@
 // The player's company: names that people type, stores that are broken, money that counts once, weeks over New Year, and careers from before the books.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { record, readCareer, newCareer, rankOf, resultOf, sentOf, shareText, type Career, type Done } from '../src/lib/game/career.ts';
 import { MARGIN, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, broughtOf, cleanName, entryOf, growthOf, ideaFor, incomeOf, ledgerOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMoney, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money } from '../src/lib/game/company.ts';
 import { PRICE } from '../src/lib/game/cost.ts';
@@ -65,9 +66,20 @@ test('the statement of a real batch adds up to the bill of the shop', () => {
 test('the report of a delivery says what the contract brought, with every part that made it so', () => {
   const m = (o: Partial<Money>): Money => ({ pays: 18170, qty: 8, lost: 0, bill: { case: 100000, charge: 37840 }, again: 0, taken: true, total: 50, when: '2026-12-26T00:00:00.000Z', ...o }), sums = (s: string) => [...s.matchAll(/£([\d,]+)/g)].map((q) => +q[1].replace(/,/g, ''));
   assert.deepEqual(broughtOf(m({})), { head: 'This contract brought £7,520.', why: 'The customer paid £145,360, the batch cost £137,840.' }); assert.deepEqual(broughtOf(m({ lost: 1, again: 15130 })), { head: 'This contract lost £7,610.', why: 'The customer paid £145,360, the batch cost £137,840, and a new motor for the one that was lost £15,130.' });
-  assert.equal(broughtOf(m({ bill: { case: 146441 } })).why, 'The customer paid £145,360, but the batch cost £146,441.'); assert.match(broughtOf(m({ bill: { case: 137141, redone: 9300 } })).why, /but the batch cost £146,441\. In that cost, £9,300 is for work done again in the shop\.$/); assert.ok(!/shop/.test(broughtOf(m({ bill: { case: 146000, redone: 441 } })).why), 'too little to be the reason');
+  assert.equal(broughtOf(m({ bill: { case: 146441 } })).why, 'The customer paid £145,360, but the batch cost £146,440.', 'in whole £10, as the bench says its costs'); assert.match(broughtOf(m({ bill: { case: 137141, redone: 9300 } })).why, /but the batch cost £146,440, £9,300 of it for work done again in the shop\.$/); assert.match(broughtOf(m({ bill: { case: 146000, redone: 441 } })).why, /, £440 of it for work done again in the shop\.$/, 'however little it is'); assert.ok(!/shop/.test(broughtOf(m({ bill: { case: 146000, redone: 4 } })).why));
   assert.deepEqual(broughtOf(m({ taken: false, lost: 3 })), { head: 'This contract lost £137,840.', why: 'A batch that is sent back pays nothing, and this one cost £137,840 to make.' }); assert.match(broughtOf(m({ lost: 2, again: 30260 })).why, /2 new motors for those that were lost £30,260\.$/);
-  for (const q of [m({}), m({ lost: 1, again: 15130 }), m({ lost: 2, again: 30260 }), m({ bill: { case: 146441, redone: 20 } })]) { const [paid, cost, again = 0] = sums(broughtOf(q).why), [net] = sums(broughtOf(q).head); assert.equal(Math.abs(paid - cost - again), net); assert.equal(paid - cost - again, netOf(q)); }
+  for (const q of [m({}), m({ lost: 1, again: 15130 }), m({ lost: 2, again: 30260 }), m({ bill: { case: 146441 } }), m({ lost: 1, again: 15154, bill: { case: 138036 } })]) { const [paid, cost, again = 0] = sums(broughtOf(q).why), [net] = sums(broughtOf(q).head); assert.equal(Math.abs(paid - cost - again), net, 'the parts add up to the result as it stands there'); assert.ok(Math.abs(paid - cost - again - netOf(q)) <= 10 && [paid, cost, again, net].every((v) => v % 10 === 0), 'and that is the result of the books, to £10'); }
+});
+
+test('the report says why the batch did not cost its motors × the cost of one', () => {
+  // the delivery of the check of 26 December: 8 motors at £17,050 on paper, a batch of £138,036 with £3,600 of work done again, where the plan had counted on about £1,960
+  const m = (o: Partial<Money>): Money => ({ pays: 18170, qty: 8, lost: 1, bill: { case: 27711, look: 2989, insulation: 8818, charge: 37019, nozzle: 14700, closures: 14246, assembly: 28953, redone: 3600 }, again: 15154, taken: true, total: 50, when: '2026-12-26T01:04:31.494Z', ...o }), one = 17045.5, sums = (s: string) => [...s.matchAll(/£([\d,]+)/g)].map((q) => +q[1].replace(/,/g, ''));
+  const b = broughtOf(m({}), one); assert.equal(b.head, 'This contract lost £7,830.'); assert.equal(b.why, 'The customer paid £145,360, the batch cost £138,040, and a new motor for the one that was lost £15,150. The batch cost £1,640 more than 8\u00a0×\u00a0£17,050, because more work was done again in the shop than on average.');
+  const [, cost, , more, each] = sums(b.why); assert.equal(8 * each + more, cost, 'who multiplies the cost of one as it stands on the page comes to the cost of the batch');
+  const less = { ...m({}).bill, redone: 1200 }; assert.match(broughtOf(m({ bill: less }), one).why, /The batch cost £760 less than 8\u00a0×\u00a0£17,050, because less work was done again in the shop than on average\.$/); assert.match(broughtOf(m({ bill: less, taken: false }), one).why, /^A batch that is sent back pays nothing, and this one cost £135,640 to make\. The batch cost £760 less than/);
+  const even = { ...m({}).bill, redone: 1930 }; assert.ok(!/shop/.test(broughtOf(m({ bill: even }), one).why), 'as planned to £2: nothing to say'); assert.ok(!/shop/.test(broughtOf(m({ bill: { ...even, redone: 1948 } }), one).why), '£20 more, where the rounded numbers of the page are £20 less: that is rounding, and no work');
+  assert.match(broughtOf(m({})).why, /the batch cost £138,040, £3,600 of it for work done again in the shop, and a new motor/, 'without the cost of one: how much of it was done again');
+  const page = readFileSync(new URL('../src/game/rack.ts', import.meta.url), 'utf8'); assert.match(page, /firm\(\)\.line\(lot\.order, out\.money, s\.lines\.find\(\(l\) => l\.key === 'cost'\)\?\.yours\)/, 'the report gives the line the cost of one of the bid');
 });
 
 test('an order counts once in the books, with its best result, and cannot be farmed', () => {

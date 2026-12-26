@@ -75,6 +75,10 @@ Rules for the first ten minutes:
 - The strip stays until the second accepted batch. On Make it names the largest cause of loss and its rows, never the row to take. From the second contract on it gives the bid's points on paper against the rival's.
 - The call may name a direction and a rule of thumb in whole per cent (`lib/game/callrule.ts`), never the answer.
 - Blue is always the next step: check, repair, Make until it has been seen, then range (`blueOf` in `lib/game/path.ts`); no key at the foot is blue while the strip has its own Next.
+- The solid blue belongs to the main key alone. What is picked is slate with a light edge (`--pick`); what is switched on is `--on`.
+- What is new in the game is told once to a player who comes back, never at a first visit: at most three lines under the toolbar, each with one key (`src/lib/game/news.ts`, `src/game/news.ts`). A new thing goes on top of `NEWS` with its day, 70 characters at most, and its place in `NEWS_TO`.
+- The money line of the report is in whole £10 and says by how much the batch cost more or less than its motors × the cost of one (`broughtOf`). The boxes of the call are kept for the visit until the lock (`keepCalling` in `desk.ts`).
+- "Is one change enough?" says why not in one sentence (`whyNot`), without number or direction. A hint stands over the picture, on no chart and no key (`spotFor`). A name under a missed line, a word of the chart and an option of Make bring their meaning (`saysOf`, `ask`, `termAs` in `words.ts`).
 - When more motors are lost on average than the customer takes, the strip says so first, with the card's number, and the range is not blue.
 - With several missed lines only the first shows its rows. On a later contract the strip returns after three checks that miss a line, unless it was closed.
 - The boxes of the call take a sum, ask about a number far from the prediction (`boxSays`), and after the firing the page says which number cost the most (`offBy`). While a design misses lines, every list shows how many each option would miss.
@@ -462,6 +466,12 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   is read at its top, within 0.05%. Until version 6 of the orders the last frame with all of the charge alight could lie a step of the
   table earlier: a round bore that burns out all at once peaked up to 1.2% low. Still open: the time of the very last frame can be a whole
   step late when next to nothing burns in it (1 firing in 90), which moves the total time, and the heat that follows it, but not the action time.
+  Every length of a charge burns with its own port, also where the numbers of arms differ (five arms drawn by hand before seven slots): between
+  every two axes each port takes its own slice (`frontHere` in `grain3d.ts`, and `ringsOf` in `heat.ts` for the case). Until 26 December 2026 the smaller
+  sector was used for both, so the length with fewer arms had a wrong area: in the 3 of 180 random motors with two numbers the peak read 1.2, 1.5 and 35% high,
+  and the impulse 1.8% and 0.2% high and 12% low. Only a hand-drawn port with a star or slots behind it can be such a charge, and the button Random gives one now and
+  then. No order, rival, lesson or template has one, so the orders stay at version 6, and every other motor is the same to the last bit. Its burn-back takes about four times as long (0.1 to 0.6 s, and 2 s with
+  a smooth line). The first arm of both ports always points up: one port cannot be turned against the other.
 - **Resonance:** the three first waves along the chamber, with the real lengths and port area, and 1T, 2T and 1R for a round
   port of the same area. Linear growth: fed by the burning surface with a two-parameter response function (A = 14,
   B = 0.8, the same for every propellant), lost at a short nozzle, in flow turning and to particles of one size. The
