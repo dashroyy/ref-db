@@ -119,6 +119,13 @@ test('a line that is missed gets no direction and no amount', () => {
   for (const l of linesOf(o, SANDBOX)) for (const tries of [0, 3]) for (const row of [null, { key: 'wall', label: 'Wall', told: true }]) assert.ok(!TELLS.test(pathOf(at({ read: true, missed: [l], tries, row })).say.replace('one change', '')), l.key);
 });
 
+test('a missed line: the sentence names the deed first, and then why, in words that take one reading', () => {
+  const o = { ...CONTRACT, extra: (['length', 'ash', 'burnMin', 'burnMax', 'wear', 'skin', 'boost', 'sustain', 'tail', 'thrust'] as Extra['key'][]).map((key) => ({ key, limit: 1 })) } as Order, rule = src('lib/game/path.ts');
+  for (const l of linesOf(o, SANDBOX)) { const q = pathOf(at({ read: true, missed: [l, BURST] })); assert.equal(q.say, `${MEANS[l.key]} Press one of the rows under the red line: each changes it.`); assert.equal(q.at[0], `#card [data-k='cure-${l.key}'] button:not(.ask)`, 'and the pointer goes to those rows'); assert.equal(q.over, `#card details[data-k='${l.key}'] summary`, 'by way of the red line'); }
+  assert.equal(pathOf(at({ read: true, missed: [{ key: 'new', label: 'A line of later' }, HEAT] })).say, 'It misses 2 lines. Press one of the rows under the red line: each changes it.'); assert.ok(!/rows under the line move it|\. Press one\./.test(rule), 'the words that took two readings are gone');
+  const say = pathOf(at({ read: true, missed: [HEAT] })).say.split('. ')[1]; assert.match(say, /^Press one of the rows under the red line: /, 'which line, and what to do with the rows, before what they do');
+});
+
 test('every place of the pointer is on the page', () => {
   const seen = new Set<string>(); for (const h of all()) { const q = pathOf(h); for (const s of [...q.at, ...(q.over ? [q.over] : [])]) seen.add(s); } for (const s of STEPS) for (const q of s.at) seen.add(q);
   const both = page + code; for (const sel of seen) {

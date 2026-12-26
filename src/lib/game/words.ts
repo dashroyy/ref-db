@@ -28,12 +28,14 @@ const IMPULSE = 'Thrust multiplied by the time that it lasts: the whole push of 
 const AT_20 = 'The hottest that the case gets here when the motor starts at 20 °C, like every number of the summary. An order asks about the hottest day. The motor starts warmer then, so the case gets hotter than this.';
 const BEHIND = 'The hottest that the case wall gets under the insulation. It often comes long after the burn, while the heat soaks through.';
 const MASS = 'The whole loaded motor as it is drawn: case, insulation, charge, nozzle and closures.';
+const JOINT = 'What holds the aft closure on the case: bolts through a flange, a thread, or a row of pins.';
 export const WORDS: Record<string, string> = {
   // the summary
   'Total mass': MASS, 'Mass, as drawn': MASS,
   'Tube, liner, charge': 'The tube, its insulation (the liner) and the charge. The domes, the closures and the nozzle are in the total mass, but not in this number.',
   'Cost of one': 'One motor of the batch, with its share of the tools and of the work that has to be done again. The metal and rubber prices are from this site; the propellant prices and the cost of the work are game values.',
   // how it is made
+  Borescope: 'A camera on a rod that looks into the port. It finds cracks that are open to the port. It cannot see whether the charge sticks to the case; an X-ray can.',
   'Cost of one motor': 'All that the batch costs, shared by its motors: tools that are paid once, what each motor takes, and what has to be done again. Work, prices of tools and flaw rates are game values.',
   'Working days': 'From the order to the delivery of the last motor. The longest chain of steps sets the date. Every number of days is a game value.',
   'Motors lost': 'The share of a large batch that bursts, burns through, gets too hot even after the burn, falls short or cannot be delivered, with the scatter and the hidden flaws of this way of making it. The flaw rates are game values.',
@@ -177,7 +179,7 @@ export const WORDS: Record<string, string> = {
   Class: 'Strength class of the bolts. The first number × 100 is about the tensile strength in MPa: 8.8, 10.9 and 12.9 give 800, 1040 and 1220 MPa.',
   'Seal diameter': 'The bore that the O-ring seals. The pressure pushes on the closure over this whole area.',
   'Thread length': 'Length of the thread, as drawn. Half of it is counted to carry the load in shear.',
-  Joint: 'What holds the aft closure on the case: bolts through a flange, a thread, or a row of pins.',
+  Joint: JOINT, 'Closure joint': JOINT,
   Pins: 'Number of pins round the case. More of them share the load, but each one needs a hole, and the metal between two holes must not tear.',
   'Pin diameter': 'A thick pin holds more in shear, but its hole takes more out of the ring and the closure.',
   'Pinned joint': 'The pressure at which the first part of the joint goes: the pins in shear, a hole that is crushed, or the ring between two holes.',
@@ -207,6 +209,7 @@ export const WORDS: Record<string, string> = {
   'Peak ÷ mean pressure': 'How far the highest pressure lies above the mean over the action time. The case is built for the peak, so a level burn uses it best: 1 would be perfectly level.',
   'Space filled': 'Propellant ÷ the room inside the insulation, over the length of the charge. The rest is the port.',
   'Your call': `What you expect from the first motor: peak pressure, action time and impulse. Each has 100 points when exact, and none when it is ${Math.round(100 * CALL_SPAN)}% off. It is 10% of the score. The first firing counts, or the drawing if a fault from the shop was in its charge or ended it.`,
+  Bid: 'What you offer the customer for an order: the mass, the cost, the days and the losses of your motor as it is designed and made. The customer sets the four against the bid of a rival, and that gives the points.',
   Rival: 'Another maker with a sound design for the same order. A line that is as good as the rival has 50 points, and a better one has up to 100.',
   Points: 'From 0 to 100 for each line. The customer has said how much each line counts, and the weighted points make the total.',
   Cost: 'The bill of the batch divided by its motors: material, tools, work, checks, and what the shop has to make again. The prices of work and propellant are game values.',
@@ -219,6 +222,7 @@ export const WORDS: Record<string, string> = {
   'Flaw in the case': 'Depth of a long flaw in the weld seam. The wall that is left under it carries the whole load.',
   'Graphite wear, 7 MPa': 'How fast the radius of a graphite throat grows at 7 MPa. The other inserts follow from it.',
   'Erosive burning': 'Fast gas along the port strips more heat into the charge, which then burns faster near the nozzle. 1 is the usual strength, and 0 leaves it out.',
+  'Erosive start': 'At ignition the port is at its narrowest, so the gas rushes along it and the charge burns faster there (erosive burning). The pressure starts higher for it: the first number is the start without that, the second the start with it.',
   Sky: 'Rain wets the range and sets the humidity to 95 %, so the smoke gets thicker. What the motor does stays the same.',
   'Humidity of the air': 'Part of the exhaust can take up water, and makes a thicker white trail in humid air.',
 };

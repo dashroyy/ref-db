@@ -22,10 +22,12 @@ import { swap } from './swap.ts';
 export interface Lost { key: string; label: string }
 /** One change. `kind`: what was moved. `d`: the motor with it, for the tests; the page never shows it. `breaks`: lines that were met and would not be. `worse`: lines that were missed and would be further off. `meets`: lines that were missed and would be met too. */
 export interface Advice { d: MotorDesign; kind: string; breaks: Lost[]; worse: Lost[]; meets: string[] }
-/** The change that comes nearest, if no single one meets the line. `stop`: the line that one step more would lose; null: the size ends there, or there is no step more. */
-export interface Near extends Advice { stop: Lost | null }
-/** `burst`: the motor bursts in one of the firings, and that alone cuts this line short. So the line of the burst comes first. */
-export interface Found { key: string; list: Advice[]; near: Near | null; burst: boolean; done: boolean }
+/** The change that comes nearest, if no single one meets the line. `stop`: the line that one step more would lose; null: the size ends there, or there is no step more. `left`: the share of the gap that is still open with it, 0 if it meets the line (at the price of another). */
+export interface Near extends Advice { stop: Lost | null; left: number }
+/** Why nothing comes near, from what the search tried. `price`: what would bring the line close costs these other lines. `short`: the best row alone closes only a small part of the gap. `still`: no row alone brings it closer. */
+export type None = { why: 'price'; lines: Lost[] } | { why: 'short' } | { why: 'still' };
+/** `burst`: the motor bursts in one of the firings, and that alone cuts this line short. So the line of the burst comes first. `none`: there when no single change is enough and none comes near. */
+export interface Found { key: string; list: Advice[]; near: Near | null; burst: boolean; done: boolean; none?: None }
 export const MOST_ADVICE = 3;
 
 /** The number of a line, as in review(). A test holds the two together. */
@@ -136,14 +138,16 @@ export function* adviceSteps(d: MotorDesign, o: Order, key: string, late: () => 
 
   // none meets it, or only at the ruin of another line: which comes nearest, and what does it run up against? A size goes only as far as it loses nothing
   let near: Near | null = null, least = Infinity; const left = (v: Sure) => offBy(v.r.checks.find((q) => q.key === key)!) / offBy(line);
-  const weigh = (v: Sure, stop: Lost | null) => { const worth = left(v) + 0.06 * Math.min(8, v.rank); if (left(v) < 0.7 && worth < least && (left(v) ? !wrecks(v) : v.breaks.length < 3) && !(v.r.hot.burst && !was.hot.burst)) { least = worth; near = { ...advise(v), stop }; } };
+  // and if none comes near either, why: the lines that the nearest ones would cost, the first of them the dearest to have
+  const dear = new Map<string, Lost>(); let any = false; const costs = (...q: Lost[]) => { for (const l of q) if (dear.size < 3) dear.set(l.key, l); };
+  const weigh = (v: Sure, stop: Lost | null) => { const worth = left(v) + 0.06 * Math.min(8, v.rank), close = left(v) < 0.7, fine = (left(v) ? !wrecks(v) : v.breaks.length < 3) && !(v.r.hot.burst && !was.hot.burst); any = true; if (close && !fine) costs(...v.breaks, ...v.worse); if (close && fine && worth < least) { least = worth; near = { ...advise(v), stop, left: left(v) }; } };
   for (const v of sure.slice(0, 3)) { weigh(v, null); yield tell(); }
   for (const { c } of reach.sort((a, b) => a.gap - b.gap).slice(0, 8)) {
     if (late() && near) break; let v = judge(c), stop: Lost | null = null; yield tell();
-    if (v.breaks.length && c.lever) { let a = 0, b = Math.abs(c.at), good: Sure | null = null; stop = v.breaks[0]; while (b - a > 1) { const m = (a + b) >> 1, q = judge({ ...c, d: c.lever.at(Math.sign(c.at) * m), at: Math.sign(c.at) * m }); if (q.breaks.length) { b = m; stop = q.breaks[0]; } else { a = m; good = q; } yield tell(); } if (!good) continue; v = good; }
+    if (v.breaks.length && c.lever) { let a = 0, b = Math.abs(c.at), good: Sure | null = null; stop = v.breaks[0]; while (b - a > 1) { const m = (a + b) >> 1, q = judge({ ...c, d: c.lever.at(Math.sign(c.at) * m), at: Math.sign(c.at) * m }); if (q.breaks.length) { b = m; stop = q.breaks[0]; } else { a = m; good = q; } yield tell(); } if (!good) { any = true; costs(stop); continue; } v = good; }
     weigh(v, stop); yield tell();
   }
-  return tell({ near, done: true });
+  return tell({ near, done: true, ...(near ? {} : { none: dear.size ? { why: 'price', lines: [...dear.values()] } : any ? { why: 'short' } : { why: 'still' } }) });
 }
 export function adviceFor(d: MotorDesign, o: Order, key: string, late?: () => boolean): Found { const s = adviceSteps(d, o, key, late); for (;;) { const r = s.next(); if (r.done) return r.value; } }
 
@@ -172,4 +176,15 @@ const all = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join
 export function wayOf(d: MotorDesign, a: Advice): Way {
   const own = ['nozzle', 'throatD', 'exitD'].includes(a.kind), sized = a.d.throatD !== d.throatD || a.d.exitD !== d.exitD, w = [...(own ? (a.kind === 'nozzle' ? ['with the exit in step'] : []) : sized ? ['with the nozzle sized to it'] : []), ...(a.breaks.length ? [`but then ${named(a.breaks)} ${a.breaks.length > 1 ? 'are' : 'is'} missed`] : []), ...(a.worse.length ? [`${named(a.worse)} ${a.worse.length > 1 ? 'get' : 'gets'} further off`] : []), ...(a.meets.length ? [`meets ${all(a.meets.map((q) => `“${q}”`))} too`] : [])];
   return { rows: rowsOf(a.kind, d), note: w.join(', ') };
+}
+/** How much of the gap to the line a change closes, in words: no number, because the page never says how far to go. */
+const closes = (left: number) => (left < 0.35 ? 'most of the gap' : left < 0.6 ? 'about half of the gap' : 'a part of the gap');
+/**
+ * Why one change is not enough, in one plain sentence made of what the search found: how far the nearest change gets and what stops it, or what the changes that would get there cost. '' where there is nothing to add.
+ * It names lines, and never a direction or an amount.
+ */
+export function whyNot(f: Found): string {
+  if (!f.done || f.burst || f.list.length) return ''; const n = f.near;
+  if (n) return !n.left ? (n.breaks.length + n.worse.length ? `${n.breaks.length + n.worse.length > 1 ? 'These' : 'The two'} lines pull against each other.` : '') : n.stop ? `It closes ${closes(n.left)}, and then it would cost “${n.stop.label}”: the two lines pull against each other.` : `It closes ${closes(n.left)}, and that is as far as it goes alone.`;
+  const q = f.none; return !q ? '' : q.why === 'price' ? `What would bring it close costs ${named(q.lines)}: the lines pull against each other.` : q.why === 'short' ? 'Each row alone closes only a small part of the gap.' : 'No row alone brings this line closer.';
 }

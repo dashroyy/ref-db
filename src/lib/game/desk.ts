@@ -64,6 +64,16 @@ export const callOf = (desk: Desk, code: string): First | null => (Object.hasOwn
 /** What a player typed in a box of the call: a number or a sum, with a point or a comma, and its unit if they like. 0 stands for an empty box and for anything else. */
 export const readCall = (text: string) => { const v = evaluate(String(text).trim().replace(/\s*(mpa|kn\s*[·*.]?\s*s|s)\.?$/i, '').replace(/,/g, '.')); return Number.isFinite(v) && v > 0 ? v : 0; }; // here a comma is always a decimal point: no number of a call is in the thousands with three more digits after it
 
+// ---- the call while it is written ----
+/** Where the page keeps what stands in the three boxes of a call that is not locked yet. It is kept for the visit (sessionStorage): a reload does not empty the boxes, and the next visit starts with empty ones. */
+export const CALLING_KEY = 'refdb-motor-calling', MOST_CALLING = 12;
+type Calling = Record<string, string[]>;
+const calling = (text: string | null): Calling => { try { const v: unknown = JSON.parse(text ?? 'null'), out: Calling = {}; if (!v || typeof v !== 'object' || Array.isArray(v)) return {}; for (const [code, t] of Object.entries(v).slice(-MOST_CALLING)) if (Array.isArray(t) && t.length === 3 && t.every((q) => typeof q === 'string' && q.length <= 24) && t.some(Boolean)) out[code] = t as string[]; return out; } catch { return {}; } };
+/** What was typed for this order, box by box as it stood there, or null. Takes anything and never throws. */
+export const callingOf = (text: string | null, code: string): string[] | null => { const all = calling(text); return Object.hasOwn(all, code) ? all[code] : null; };
+/** The note with these three boxes for this order. Empty boxes, or `null` once the call is locked, take the order out of it. The order that was typed in last stands last, and the oldest ones go. */
+export function keepCalling(text: string | null, code: string, boxes: string[] | null): string { const all = calling(text); delete all[code]; const t = (boxes ?? []).slice(0, 3).map((q) => String(q).trim().slice(0, 24)); if (t.length === 3 && t.some(Boolean)) all[code] = t; return JSON.stringify(Object.fromEntries(Object.entries(all).slice(-MOST_CALLING))); }
+
 // ---- the order on the desk, again ----
 /**
  * An order, and the number of the draw that made it. Most of the time goes into draws that give nothing, so a page that knows the number (`from`) makes only that draw again. If it gives nothing now, all of them are

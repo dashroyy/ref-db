@@ -1,5 +1,5 @@
 // The line for a player who comes back on a later day: what is new since the last visit, and one button. It lies as a quiet strip under the toolbar, never as a
-// window in the way, until it is used or closed. On the same day it says nothing, and at the first visit there is nothing to say.
+// window in the way, until it is used or closed. On the same day it says nothing, and at the first visit there is nothing to say. What is new in the game itself stands over it (news.ts).
 import { dayOf, type Career } from '../lib/game/career.ts';
 import { onReturn, type Step } from '../lib/game/next.ts';
 import { h } from './dom.ts';
@@ -17,7 +17,7 @@ export function makeSince(box: HTMLElement, hooks: SinceHooks) {
   const look = () => {
     const day = dayOf(), was = at ?? read(), c = hooks.career(), before = c.done.map((r) => r.when.slice(0, 10)).sort().pop() ?? ''; // careers from before this line: the last delivery stands for the last visit
     if (at?.day === day) return; at = was?.day === day ? was : { day, last: was?.day ?? before, shut: false }; keep(at); const s = at.shut || !at.last ? null : onReturn({ last: at.last, day, career: c, code: hooks.code() }); if (!s) return hide();
-    box.replaceChildren(h('span', {}, s.text), h('button', { type: 'button', textContent: s.button, onclick: () => { shut(); hooks.follow(s); } }), h('button', { type: 'button', className: 'quiet', textContent: '×', title: 'Close this line', 'aria-label': 'Close this line', onclick: () => { const next = box.nextElementSibling?.querySelector<HTMLElement>('button:not(:disabled)'); shut(); next?.focus({ preventScroll: true }); } })); box.hidden = false; hooks.moved();
+    box.replaceChildren(h('span', {}, s.text), h('button', { type: 'button', textContent: s.button, onclick: () => { shut(); hooks.follow(s); } }), h('button', { type: 'button', className: 'quiet', textContent: '×', title: 'Close this line', 'aria-label': 'Close this line', onclick: () => { const next = box.parentElement?.nextElementSibling?.querySelector<HTMLElement>('button:not(:disabled)'); shut(); next?.focus({ preventScroll: true }); } })); box.hidden = false; hooks.moved();
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && at) look(); }); return { look, shut };
 }
