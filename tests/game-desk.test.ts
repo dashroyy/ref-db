@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { holds, rankOf, readCareer, record, sayBest, type Done } from '../src/lib/game/career.ts';
 import { CONTRACT, SANDBOX, bidOf, burnBackOf, deliver, fireOne, firstOf, readDesign, review, setField, tempOf, toContract } from '../src/lib/game/contract.ts';
-import { AGAIN, MOST_JOBS, aboutOf, callOf, demandsOf, drawOrder, isOld, joined, lockCall, readCall, readDesk, readDraw, tidyCode, turnTo, versionOf, type Desk, type First, type Job } from '../src/lib/game/desk.ts';
+import { AGAIN, CALLING_KEY, MOST_CALLING, MOST_JOBS, aboutOf, callOf, callingOf, demandsOf, drawOrder, isOld, joined, lockCall, keepCalling, readCall, readDesk, readDraw, tidyCode, turnTo, versionOf, type Desk, type First, type Job } from '../src/lib/game/desk.ts';
 import { UNSEEN, isWound } from '../src/lib/game/make.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { GENERATOR, LEVELS, codeFor, makeOrder, type Level, draftFor, startFor } from '../src/lib/game/orders.ts';
@@ -88,6 +88,17 @@ test('a motor that falls short tells by how much, also where both totals look th
 });
 test('the boxes of the call take a comma, a sum and a unit, and nothing else than a number', () => { assert.equal(readCall(' 8,25 '), 8.25); assert.equal(readCall('8.5 MPa'), 8.5); for (const s of ['', '-3', 'abc', '0', '1.2.3', '7 or 8', '12.3*']) assert.equal(readCall(s), 0);
   assert.ok(Math.abs(readCall('12.3*1.116') - 13.7268) < 1e-9); assert.equal(readCall('6,8 × 1,05'), 7.14); assert.equal(readCall('1,360'), 1.36); assert.equal(readCall('87.6 kN·s'), 87.6); assert.equal(readCall('5.8 s'), 5.8); });
+test('what stands in the boxes of a call is kept for the visit, order by order, until the call is locked', () => {
+  let note: string | null = null; assert.equal(callingOf(note, '0-demo'), null); note = keepCalling(note, '0-demo', ['7,1', '', '88.0 kN·s']); assert.deepEqual(callingOf(note, '0-demo'), ['7,1', '', '88.0 kN·s'], 'as it was typed, an empty box too'); assert.equal(callingOf(note, 'c-1'), null, 'another order has boxes of its own');
+  note = keepCalling(note, 'c-1', ['12', '1.6', '50']); note = keepCalling(note, '0-demo', ['7,1', '5.9', '88.0 kN·s']); assert.deepEqual([callingOf(note, '0-demo')![1], callingOf(note, 'c-1')![0]], ['5.9', '12']); assert.deepEqual(Object.keys(JSON.parse(note)), ['c-1', '0-demo'], 'the one typed in last stands last');
+  note = keepCalling(note, '0-demo', null); assert.equal(callingOf(note, '0-demo'), null, 'locked: nothing is kept'); assert.deepEqual(callingOf(note, 'c-1'), ['12', '1.6', '50']); assert.equal(callingOf(keepCalling(note, 'c-1', ['', ' ', '']), 'c-1'), null, 'three empty boxes are nothing to keep');
+  for (let i = 0; i < 30; i++) note = keepCalling(note, `1-${i}`, ['1', '2', '3']); assert.equal(Object.keys(JSON.parse(note)).length, MOST_CALLING); assert.equal(callingOf(note, '1-29')![2], '3'); assert.equal(callingOf(note, 'c-1'), null, 'the oldest go');
+  for (const bad of [null, '', 'x', '[]', '7', '{"a":1}', '{"a":["1","2"]}', '{"a":["1",2,"3"]}', `{"a":["${'9'.repeat(30)}","",""]}`, '{"a":null}']) { assert.equal(callingOf(bad, 'a'), null, String(bad)); assert.deepEqual(callingOf(keepCalling(bad, 'b', ['1', '', '']), 'b'), ['1', '', '']); }
+  assert.equal(keepCalling(null, 'a', [' 7.25 ', 'x'.repeat(40), ''].map(String)).length < 60, true, 'a box holds a number or a sum, not a novel'); assert.equal(Object.hasOwn({}, 'constructor'), false); assert.equal(callingOf('{}', 'constructor'), null);
+  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.equal(CALLING_KEY, 'refdb-motor-calling'); assert.match(page, /sessionStorage\.setItem\(CALLING_KEY, keepCalling\(sessionStorage\.getItem\(CALLING_KEY\), panel\.order\.code, texts\)\)/, 'for the visit, and not for good');
+  assert.match(page, /value: before\?\.\[i\] \?\? '', oninput: \(\) => \{ typed\(\); callNote\(\); \}/, 'a box comes back with what stood in it, and every key is kept'); assert.match(page, /panel\.lockCall\(\{[^;]*\}\); calling\(null\);/, 'a locked call leaves no note');
+});
+
 test('the acceptance firing takes the first motor that left the shop, at the temperature of the order', () => {
   const lot = deliver(CONTRACT.rival.design), T = tempOf(CONTRACT, 0); assert.equal(firstOf(lot), 0); assert.equal(fireOne(lot, 0).tempC, T);
   const units = lot.made.units.map((u, i) => (i < 2 ? { ...u, delivered: false } : u)), late = { ...lot, made: { ...lot.made, units } }; assert.equal(firstOf(late), 2); assert.equal(fireOne(late, 0).end, 'undelivered'); assert.equal(fireOne(late, 2).tempC, T); assert.equal(fireOne(late, 3).tempC, tempOf(CONTRACT, 3));

@@ -20,6 +20,7 @@ import type { MotorDesign } from './motor.ts';
 import { cleanLetters, cleanName, lettersOf } from './naming.ts';
 import { CUSTOMERS, type CustomerKey } from './orders.ts';
 import type { Medal, Score } from './score.ts';
+import { tens } from './shown.ts';
 
 export { cleanName, readMark, type Mark }; // the service for the weekly table takes them from here
 
@@ -61,12 +62,18 @@ export function moneyOf(o: Pick<Order, 'rival' | 'weights' | 'qty'>, b: Pick<Bil
 export const incomeOf = (m: Money) => (m.taken ? m.pays * m.qty : 0), madeFor = (m: Money) => Object.values(m.bill).reduce((a, v) => a + v, 0);
 /** The result of a contract, £: income − what the batch cost − the motors that were made again. */
 export const netOf = (m: Money) => incomeOf(m) - madeFor(m) - m.again;
-/** What a contract brought, for the report of its delivery: the result first, and then everything that made it so. The parts add up to it. */
-export function broughtOf(m: Money): { head: string; why: string } {
-  const net = netOf(m), made = madeFor(m), redone = m.bill.redone ?? 0, head = net < 0 ? `This contract lost ${pounds(-net)}.` : `This contract brought ${pounds(net)}.`;
-  if (!m.taken) return { head, why: `A batch that is sent back pays nothing, and this one cost ${pounds(made)} to make.` };
-  const paid = `The customer paid ${pounds(incomeOf(m))}`, again = m.again ? `, and ${m.lost === 1 ? 'a new motor for the one that was lost' : `${m.lost} new motors for those that were lost`} ${pounds(m.again)}` : '';
-  return { head, why: `${paid}, ${net < 0 && !again ? 'but ' : ''}the batch cost ${pounds(made)}${again}.${redone > Math.abs(net) ? ` In that cost, ${pounds(redone)} is for work done again in the shop.` : ''}` };
+/**
+ * What a contract brought, for the report of its delivery: the result first, and then everything that made it so. Whole £10, as the bench says its costs, and the parts add up to the result.
+ * `one`: the cost of one motor on paper, as the bid said it. It counts on the work that is done again on average, so the batch cost its motors × that only by chance: the line says by how much it did not, and why.
+ * Without it the line says how much of the cost was work done again.
+ */
+export function broughtOf(m: Money, one?: number): { head: string; why: string } {
+  const made = tens(madeFor(m)), again = tens(m.again), paid = tens(incomeOf(m)), net = paid - made - again, redone = tens(m.bill.redone ?? 0), head = net < 0 ? `This contract lost ${pounds(-net)}.` : `This contract brought ${pounds(net)}.`;
+  const off = one ? made - m.qty * tens(one) : 0, real = one ? madeFor(m) - m.qty * one : 0, told = Math.abs(real) >= 5 && off * real > 0; // a few £ of rounding are no work
+  const plan = told ? ` The batch cost ${pounds(Math.abs(off))} ${off > 0 ? 'more' : 'less'} than ${m.qty}\u00a0×\u00a0${pounds(tens(one!))}, because ${off > 0 ? 'more' : 'less'} work was done again in the shop than on average.` : '', part = !one && redone ? `, ${pounds(redone)} of it for work done again in the shop` : '';
+  if (!m.taken) return { head, why: `A batch that is sent back pays nothing, and this one cost ${pounds(made)} to make${part}.${plan}` };
+  const lost = again ? `, and ${m.lost === 1 ? 'a new motor for the one that was lost' : `${m.lost} new motors for those that were lost`} ${pounds(again)}` : '';
+  return { head, why: `The customer paid ${pounds(paid)}, ${net < 0 && !lost ? 'but ' : ''}the batch cost ${pounds(made)}${part}${lost}.${plan}` };
 }
 /** A moment that has a year of four figures, so that its date can be cut from its text. */
 export const sane = (ms: number) => ms >= 0 && ms < 2.5e14;

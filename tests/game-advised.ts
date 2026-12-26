@@ -1,11 +1,13 @@
 // What two tests of the advice share: one answer to "Is one change enough?", held against the check itself.
 import assert from 'node:assert/strict';
-import { adviceFor, measure, rowsOf, wayOf, type Advice, type Found } from '../src/lib/game/advice.ts';
+import { adviceFor, measure, rowsOf, wayOf, whyNot, type Advice, type Found } from '../src/lib/game/advice.ts';
 import { getField, idOf, review, setField, toContract, type Order } from '../src/lib/game/contract.ts';
 import { makeOf } from '../src/lib/game/make.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
 
+/** What the words about a missed line never hold: a number, a unit, or a direction. */
+export const NO_TELL = /\d|£|kg|→|undefined|!| {2}|\b(more|less|thicker|thinner|longer|shorter|wider|larger|smaller|higher|lower)\b/;
 /** The search has its own way to the number of a line. It has to be the number of the check. */
 export function sameNumbers(d: MotorDesign, o: Order) { for (const c of review(d, undefined, o).checks) { const is = measure(d, o, c.key); assert.ok(Object.is(is, c.is) || Math.abs(is - c.is) <= 1e-9 * Math.max(1, Math.abs(c.is)), `${o.code} ${c.key}: ${is}, and the check says ${c.is}`); } }
 
@@ -25,8 +27,11 @@ export function answerTo(d: MotorDesign, o: Order, key: string, late?: () => boo
     // it is a motor for this contract, as the bench would make it
     assert.notEqual(idOf(a.d), idOf(d), at); assert.equal(idOf(toContract(a.d, o).design), idOf(a.d), `${at}, on the bench`); assert.equal(a.d.caseOd, d.caseOd); onlyThose(d, a, at);
     // the plan: a missed line names the rows that move it, never the direction or the amount
-    const { note } = wayOf(d, a), own = r.checks.reduce((s, c) => s.replaceAll(`“${c.label}”`, 'X'), note); assert.doesNotMatch(own, /\d|£|kg|→|undefined|!| {2}|\b(more|less|thicker|thinner|longer|shorter|wider|larger|smaller|higher|lower)\b/, note); for (const q of [...a.breaks, ...a.worse]) assert.ok(note.includes(`“${q.label}”`), note);
+    const { note } = wayOf(d, a), own = r.checks.reduce((s, c) => s.replaceAll(`“${c.label}”`, 'X'), note); assert.doesNotMatch(own, NO_TELL, note); for (const q of [...a.breaks, ...a.worse]) assert.ok(note.includes(`“${q.label}”`), note);
   };
-  for (const a of f.list) holds(a, true); if (!f.near) return f; assert.equal(f.list.length, 0, `${here}: the nearest is there only if none meets it`); const met = review(f.near.d, undefined, o).checks.find((c) => c.key === key)!; holds(f.near, met.pass); if (met.pass) assert.ok(f.near.breaks.length, `${here}: it meets the line, so it must have a price`);
+  // and where no single change is enough, one sentence says why, under the same rule
+  const why = whyNot(f), bare = was.checks.reduce((s, c) => s.replaceAll(`“${c.label}”`, 'X'), why); assert.equal(!!why, !f.list.length && !f.burst, `${here}: a reason where no change is enough, and only there`); assert.doesNotMatch(bare, NO_TELL, why); if (why) assert.match(why, /^[A-Z][^.]{15,}\.$/, why);
+  if (!f.list.length && !f.burst) assert.equal(!!f.none, !f.near, `${here}: what stood in the way is kept when none comes near`); if (f.none?.why === 'price') for (const q of f.none.lines) assert.ok(why.includes(`“${q.label}”`) && was.checks.some((c) => c.key === q.key && c.label === q.label && c.key !== key), why);
+  for (const a of f.list) holds(a, true); if (!f.near) return f; assert.ok(f.near.left >= 0 && f.near.left < 0.7, `${here}: near means most of the way`); assert.equal(f.list.length, 0, `${here}: the nearest is there only if none meets it`); const met = review(f.near.d, undefined, o).checks.find((c) => c.key === key)!; holds(f.near, met.pass); if (met.pass) assert.ok(f.near.breaks.length, `${here}: it meets the line, so it must have a price`);
   const far = (is: number) => (line.better === 'more' ? line.need - is : is - line.need); assert.ok(far(met.is) < far(line.is), `${here}: nearer than before`); return f;
 }

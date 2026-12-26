@@ -75,6 +75,10 @@ Rules for the first ten minutes:
 - The strip stays until the second accepted batch. On Make it names the largest cause of loss and its rows, never the row to take. From the second contract on it gives the bid's points on paper against the rival's.
 - The call may name a direction and a rule of thumb in whole per cent (`lib/game/callrule.ts`), never the answer.
 - Blue is always the next step: check, repair, Make until it has been seen, then range (`blueOf` in `lib/game/path.ts`); no key at the foot is blue while the strip has its own Next.
+- The solid blue belongs to the main key alone. What is picked is slate with a light edge (`--pick`); what is switched on is `--on`.
+- What is new in the game is told once to a player who comes back, never at a first visit: at most three lines under the toolbar, each with one key (`src/lib/game/news.ts`, `src/game/news.ts`). A new thing goes on top of `NEWS` with its day, 70 characters at most, and its place in `NEWS_TO`.
+- The money line of the report is in whole £10 and says by how much the batch cost more or less than its motors × the cost of one (`broughtOf`). The boxes of the call are kept for the visit until the lock (`keepCalling` in `desk.ts`).
+- "Is one change enough?" says why not in one sentence (`whyNot`), without number or direction. A hint stands over the picture, on no chart and no key (`spotFor`). A name under a missed line, a word of the chart and an option of Make bring their meaning (`saysOf`, `ask`, `termAs` in `words.ts`).
 - When more motors are lost on average than the customer takes, the strip says so first, with the card's number, and the range is not blue.
 - With several missed lines only the first shows its rows. On a later contract the strip returns after three checks that miss a line, unless it was closed.
 - The boxes of the call take a sum, ask about a number far from the prediction (`boxSays`), and after the firing the page says which number cost the most (`offBy`). While a design misses lines, every list shows how many each option would miss.
