@@ -1,5 +1,5 @@
 // A forecast: what the lines of an order would read for a design that has changed since its check. It is the check itself (review of contract.ts), so the two cannot differ: only the firings are left
-// out. Nothing of it is kept or sent, and nothing works from it: delivery, the call, the weekly table and the strip ask for a real check. It shows the player what their own change does, a moment after
+// out of what the page is given. Nothing of it is kept or sent, and nothing works from it: delivery, the call, the weekly table and the strip ask for a real check. It shows the player what their own change does, a moment after
 // they make it. The words of the game still never name the direction or the amount for a missed line: here the player moves a size and reads the number.
 //
 //   forecastOf(d, o)          the lines, at once (in a worker)
@@ -14,12 +14,11 @@ import type { Advice } from './advice.ts';
 import { burnBackOf, review, reviewSteps, type Check, type Order } from './contract.ts';
 import type { MotorDesign } from './motor.ts';
 
-/** A line as a forecast shows it: the check without its working. */
-export type Fore = Omit<Check, 'working' | 'say' | 'page'>;
-const bare = ({ working: _w, say: _s, page: _p, ...rest }: Check): Fore => rest;
-export const forecastOf = (d: MotorDesign, o: Order, bb: BurnBack = burnBackOf(d)): Fore[] => review(d, bb, o).checks.map(bare);
+/** A line as a forecast has it: a line of the check, with its working, so that the heat can say where it is hottest. */
+export type Fore = Check;
+export const forecastOf = (d: MotorDesign, o: Order, bb: BurnBack = burnBackOf(d)): Fore[] => review(d, bb, o).checks;
 /** Each step is one firing or the heat: 3 to 11 ms on a desktop. */
-export function* forecastSteps(d: MotorDesign, o: Order, bb: BurnBack = burnBackOf(d)): Generator<void, Fore[]> { const r = yield* reviewSteps(d, bb, o); return r.checks.map(bare); }
+export function* forecastSteps(d: MotorDesign, o: Order, bb: BurnBack = burnBackOf(d)): Generator<void, Fore[]> { return (yield* reviewSteps(d, bb, o)).checks; }
 
 /** 'broke': met at the last check, and missed with the change. 'mended': missed at the last check, and met with the change. */
 export type Turn = 'met' | 'missed' | 'mended' | 'broke';
@@ -29,10 +28,10 @@ export const turnsOf = (was: Pick<Check, 'key' | 'value' | 'pass' | 'limit'>[], 
 
 /** Under the lines of the card while they show a forecast. */
 export const FORE_SAYS = 'A forecast of your change. Only a check counts.';
-/** The foot of the card. `ok`: every line would be met. */
-export function sayFore(t: Turned[]): { ok: boolean; head: string; rest: string } {
-  const miss = t.filter((q) => !q.is.pass).length, broke = t.filter((q) => q.turn === 'broke').length;
-  return miss ? { ok: false, head: `Forecast: ${miss} of ${t.length} lines would be missed`, rest: `${broke ? `, ${broke === miss ? (broke === 1 ? 'and it was met' : 'and all were met') : `${broke} of them met`} at the last check` : ''}. Check to make it count.` } : { ok: true, head: 'Forecast: every line would be met.', rest: ' Check to make it count.' };
+/** The foot of the card. `ok`: every line would be met. `tried`: the forecast is for an option that a list is trying. */
+export function sayFore(t: Turned[], tried = false): { ok: boolean; head: string; rest: string } {
+  const miss = t.filter((q) => !q.is.pass).length, broke = t.filter((q) => q.turn === 'broke').length, counts = tried ? 'Take the option and check, to make it count.' : 'Check to make it count.';
+  return miss ? { ok: false, head: `Forecast: ${miss} of ${t.length} lines would be missed`, rest: `${broke ? `, ${broke === miss ? (broke === 1 ? 'and it was met' : 'and all were met') : `${broke} of them met`} at the last check` : ''}. ${counts}` } : { ok: true, head: 'Forecast: every line would be met.', rest: ` ${counts}` };
 }
 
 /**

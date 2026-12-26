@@ -1,4 +1,5 @@
-// The search in the command bar: every part, choice, option and size by its name. A hit opens the place where it is changed, and changes nothing itself.
+// The search in the command bar: every part, choice, option and size by its name. A hit opens the place where it is changed. An option that is picked here is taken, as one step of Undo (`picked`): whoever
+// names "Cork phenolic" means it, and a list that only tried it once let a check drop it without a word. Guide leads to the same places and takes nothing.
 import type { Order } from '../lib/game/contract.ts';
 import { CHOICES, PART_NAMES, nameOf, offered, optionOf, sizesOf, type Part } from '../lib/game/options.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
@@ -34,7 +35,7 @@ export function search(all: Entry[], text: string): Entry[] {
   return all.filter((e) => want.every((w) => e.words.includes(w))).map((e, i) => ({ e, i, r: rank(e) })).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, MOST).map((v) => v.e);
 }
 
-export function makeFind(hooks: { now(): { d: MotorDesign; order: Order | null; mixes?: OwnMix[] }; go(hit: Hit): void }) {
+export function makeFind(hooks: { now(): { d: MotorDesign; order: Order | null; mixes?: OwnMix[] }; /** `picked`: by the player's own hand, in the list of hits. */ go(hit: Hit, picked?: boolean): void }) {
   const box = document.getElementById('find') as HTMLInputElement, list = document.getElementById('found')!; let hits: Entry[] = [], at = 0, all: Entry[] | null = null, back: HTMLElement | null = null;
   const shut = () => { list.hidden = true; box.setAttribute('aria-expanded', 'false'); box.removeAttribute('aria-activedescendant'); };
   const mark = () => { [...list.children].forEach((li, i) => { li.setAttribute('aria-selected', String(i === at)); if (i === at) { li.scrollIntoView({ block: 'nearest' }); box.setAttribute('aria-activedescendant', li.id); } }); };
@@ -43,7 +44,7 @@ export function makeFind(hooks: { now(): { d: MotorDesign; order: Order | null; 
     list.replaceChildren(...(hits.length ? hits.map((e, i) => h('li', { id: `hit-${i}`, role: 'option' }, h('b', {}, e.name), h('small', {}, e.at))) : [h('li', { className: 'none' }, 'Nothing has this name.')])); mark();
     const r = box.getBoundingClientRect(); list.style.left = `${Math.max(0, Math.min(r.left, innerWidth - list.offsetWidth - 4))}px`; list.style.top = `${r.bottom + 2}px`;
   };
-  const take = (e?: Entry) => { if (!e) return; box.value = ''; shut(); if (!e.print && !e.firm && !e.helper && !e.duel && !e.study) box.blur(); hooks.go(e); }; // a window gives the focus back to where it was, so the field keeps it for one
+  const take = (e?: Entry) => { if (!e) return; box.value = ''; shut(); if (!e.print && !e.firm && !e.helper && !e.duel && !e.study) box.blur(); hooks.go(e, true); }; // a window gives the focus back to where it was, so the field keeps it for one
   box.addEventListener('focus', () => { all = null; if (box.value) show(); }); box.addEventListener('input', show); box.addEventListener('blur', () => { shut(); });
   box.addEventListener('keydown', (e) => {
     const n = hits.length, to = { ArrowDown: at + 1, ArrowUp: at - 1 }[e.key]; e.stopPropagation(); if (to !== undefined && n) { e.preventDefault(); at = (to + n) % n; mark(); } else if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) take(hits[at]); }
@@ -52,5 +53,5 @@ export function makeFind(hooks: { now(): { d: MotorDesign; order: Order | null; 
   list.addEventListener('pointerdown', (e) => e.preventDefault()); /* the field keeps the focus */ list.addEventListener('click', (e) => take(hits[[...list.children].indexOf((e.target as Element).closest('li')!)]));
   // the key: not where a text is typed, because a size takes a sum such as 120/2
   addEventListener('keydown', (e) => { if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input:not([type=radio], [type=checkbox], [type=range]), select, dialog, #guide') || !box.getClientRects().length) return; e.preventDefault(); back = document.activeElement as HTMLElement; box.focus(); box.select(); });
-  return hooks.go; // Guide leads to the place of a word in the same way
+  return (hit: Hit) => hooks.go(hit); // Guide leads to the place of a word in the same way, and takes nothing
 }
