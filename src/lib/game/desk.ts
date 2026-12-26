@@ -2,7 +2,7 @@
 // order. Pure: the page keeps it with the rest of its state and gives it back to readDesk, which takes anything and never throws.
 // Two tabs share one store, so each brings its desk together with the stored one (joined) before it writes. A page from before the campaign may be one of them: see stowed.
 
-import { CONTRACT, readDesign, type Call, type Order } from './contract.ts';
+import { CONTRACT, evaluate, readDesign, type Call, type Order } from './contract.ts';
 import { MISSIONS, missionAt, missionOf } from './missions.ts';
 import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, demandsIn, orderSteps, readCode, type Level } from './orders.ts';
 import type { MotorDesign } from './motor.ts';
@@ -61,8 +61,8 @@ export function lockCall(desk: Desk, code: string, first: First): Desk { return 
 const BY_HAND = 4;
 /** The locked call of an order as it is now. */
 export const callOf = (desk: Desk, code: string): First | null => (Object.hasOwn(desk.calls, code) && (versionOf(desk.calls[code]) === GENERATOR || (readCode(code)?.level === 0 && versionOf(desk.calls[code]) >= BY_HAND)) ? desk.calls[code] : null);
-/** What a player typed in a box of the call: a number, with a point or a comma. 0 stands for an empty box. */
-export const readCall = (text: string) => { const v = parseFloat(String(text).trim().replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : 0; };
+/** What a player typed in a box of the call: a number or a sum, with a point or a comma, and its unit if they like. 0 stands for an empty box and for anything else. */
+export const readCall = (text: string) => { const v = evaluate(String(text).trim().replace(/\s*(mpa|kn\s*[·*.]?\s*s|s)\.?$/i, '').replace(/,/g, '.')); return Number.isFinite(v) && v > 0 ? v : 0; }; // here a comma is always a decimal point: no number of a call is in the thousands with three more digits after it
 
 // ---- the order on the desk, again ----
 /**

@@ -3,7 +3,7 @@
 // src/lib/game/making.ts and run in small jobs: a value that is not ready yet stays as it was, in grey.
 import type { BurnBack } from '../lib/grain.ts';
 import { degrees } from '../lib/game/contract.ts';
-import { GAME_NOTE, makeOf, setMake, usualShape, isWound, type Make } from '../lib/game/make.ts';
+import { CHARGE_LOOKS, GAME_NOTE, makeOf, setMake, usualShape, isWound, type Make } from '../lib/game/make.ts';
 import { DAYS_NOTE, type Choice, type Plan, type Slot } from '../lib/game/plan.ts';
 import { QTY, atLeastOne, causesOf, changeOf, choicesOf, first, knownFit, knownPlan, madeBy, oneIn, percent, pounds, readQty, sayFit, sayKnock, sayLeak, sayStep, sayWall, shareLost, soundOf, work, type Terms } from '../lib/game/making.ts';
 import { sayBore } from '../lib/game/borescope.ts';
@@ -84,7 +84,7 @@ export function makeMaking(hooks: MakeHooks) {
     const { d, t, p } = shown!, share = shareLost(p), was = before, tile = (name: string, value: string) => h('div', { 'data-k': name }, h('span', {}, ...term(name)), h('b', { className: 'n' }, value));
     const causes = causesOf(d, p), top = Math.max(0.004, ...causes.map((c) => c.share)), rows = p.bill.rows.filter((r) => r.once + r.each >= 0.5), again = p.bill.rework / t.qty, big = Math.max(again, ...rows.map((r) => r.each + r.once / t.qty));
     const cells = (key: string, name: string, once: number, each: number) => h('tr', { 'data-k': key }, h('td', {}, name, h('div', { className: 'two-bar', 'aria-hidden': 'true' }, h('i', { className: 'each', style: `width:${(100 * each) / big}%` }), h('i', { className: 'once', style: `width:${(100 * once) / t.qty / big}%` }))), h('td', { className: 'n' }, once >= 0.5 ? tens(once) : ''), h('td', { className: 'n' }, tens(each)));
-    morph(right, [h('h2', {}, 'The plan'), h('p', { className: 'hint' }, `${madeBy(d)}${t.floor ? ', in your own workshop' : ''}.`),
+    morph(right, [h('h2', {}, 'The plan'), h('p', { className: 'hint' }, `${madeBy(d)}${t.floor ? ', in your own workshop' : ''}. Charge ${makeOf(d).charge === 'none' ? 'not inspected' : `inspected by ${CHARGE_LOOKS[makeOf(d).charge].name.replace(/^[BC]/, (v) => v.toLowerCase())}`}.`),
       h('div', { className: 'tiles' }, tile('Cost of one motor', pounds(p.cost)), tile('Working days', String(Math.round(p.days))), tile('Motors lost', oneIn(share, p.risk.n).replace('fewer than', '<'))), h('p', { className: 'was', 'data-k': 'was' }, was ? `Before: ${pounds(was.cost)}, ${days(was.days)}, ${lost(oneIn(shareLost(was), was.risk.n))}` : ''),
       ...p.warnings.map((w, i) => h('p', { className: 'caution', 'data-k': `w${i}` }, w)),
       h('h2', {}, 'What motors are lost to'), h('ul', { className: 'bars' }, ...causes.map((c) => h('li', { 'data-k': c.key }, h('b', {}, c.name), h('span', { className: 'n' }, percent(c.share)), h('div', {}, h('i', { style: `width:${Math.max(c.share > 0 ? 1 : 0, (100 * c.share) / top)}%` }))))),

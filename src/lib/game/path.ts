@@ -1,0 +1,111 @@
+// The path of the first two contracts: seven steps from the order to the delivered batch, and one sentence that says what to do now. It is no script: the page says how the game stands (Here), and pathOf
+// answers with the step, the words and the thing to press. So it is right wherever the player goes, also backwards. No page in here. The strip and the pointer are in src/game/path.ts.
+//
+//   STEPS          the seven steps, in their order
+//   pathOf(here)   the step that is due, which ones are behind, what to say, and where the pointer goes
+//   lostOf(d, p)   what the motors of a plan are mostly lost to, for the step on Make
+//   followed(...)  whether the strip is there: until the second batch is accepted, unless it was closed, and later for who asks for it
+//
+// A line that is missed never gets a direction or an amount here: the words say what the line is about and where the rows are that move it. What a row does stands under the row. The same on Make: the words say what most motors are
+// lost to and which rows deal with it, and never which row to take. Its price, its days and its motors lost stand in it.
+import { TIPS } from './begin.ts';
+import { isWound } from './make.ts';
+import { atLeastOne, percent } from './making.ts';
+import type { MotorDesign } from './motor.ts';
+import type { Plan } from './plan.ts';
+import { DEAR } from './risk.ts';
+import { worstOf, type LineKey } from './score.ts';
+
+export type Step = 'order' | 'check' | 'change' | 'make' | 'call' | 'fire' | 'deliver';
+/** `tab`: where a press on the step goes. `at`: the place that it shows there, whether the step is due or not. */
+export const STEPS: { key: Step; tab: 'studio' | 'make' | 'range'; name: string; what: string; at: string[] }[] = [
+  { key: 'order', tab: 'studio', name: 'Order', what: 'Read what the customer wants', at: ['#card .lines', '#m-contract', '[data-go=studio]'] }, { key: 'check', tab: 'studio', name: 'Check', what: 'Set the motor against the order', at: ['#b-check', '[data-go=studio]'] }, { key: 'change', tab: 'studio', name: 'Change', what: 'Put right what it misses', at: ['#props', '[data-go=studio]'] }, { key: 'make', tab: 'make', name: 'Make', what: 'Choose how it is made and inspected', at: ['#making', '[data-go=make]'] },
+  { key: 'call', tab: 'range', name: 'Call', what: 'Say what the gauges will read', at: ['#call', '[data-go=range]'] }, { key: 'fire', tab: 'range', name: 'Fire', what: 'Fire the first motor', at: ['#b-fire', '[data-go=range]'] }, { key: 'deliver', tab: 'range', name: 'Deliver', what: 'Fire the batch for the customer', at: ['#b-batch', '[data-go=range]'] },
+];
+
+/** How the game stands. `missed`: the lines that the last check found missing, the first to read first, or null before any check. `stale`: the design has changed since that check. `row`: the row that the player has
+ * been led to, and whether a line under it says what it does (Simple has one). `list`: a list of options lies over the rows. `tries`: how many checks in a row have missed the same line first. `made`: Make has been open for this order. `call`: which of its three boxes are
+ * still empty, or 'locked' after the first firing. `gone`: what has become of the motor on the stand. `batch`: null as long as the rack is not on the screen. `nth`: how many contracts have been delivered. `won`: the points of this one, if this very motor has been
+ * delivered for it. `lost`: what the present plan loses its motors to, null while that is worked out. `bid`: what the motor is worth once every line is met. `seen`: what the player has read here and passed with Next (Now.mark). */
+export interface Here {
+  tab: 'design' | 'make' | 'fire'; bench: 'contract' | 'sandbox' | 'lesson'; who: string; qty: number; lines: number; read: boolean; missed: { key: string; label: string }[] | null; stale: boolean; row: { key: string; label: string; told?: boolean } | null; list: boolean; tries: number; made: boolean;
+  call: string[] | 'locked'; own: boolean; gone: 'no' | 'count' | 'burning' | 'held' | 'lost'; batch: null | 'firing' | 'taken' | 'back'; goals?: boolean; nth: number; won: number | null; lost: Lost | null; bid: Worth | null; seen: string[];
+  /** The motor is still the first draft of the order, as it came. */ draft: boolean; /** “Is one change enough?” has been pressed under the first missed line. */ asked: boolean; /** A finger, which cannot rest on an option. */ touch: boolean;
+}
+/** `share`: of all motors, lost to this one cause. `any`: the chance to lose at least one of the batch. `few`: that chance is so small that it is not worth a word. */
+export interface Lost { key: NonNullable<ReturnType<typeof worstOf>>; wound: boolean; share: string; any: string; few: boolean }
+/** Points on paper, without the call. `most`: where most is left to win. */
+export interface Worth { points: number; rival: number; most: LineKey | null }
+export function lostOf(d: MotorDesign, p: Plan): Lost { const k = worstOf(p.risk); return { key: k ?? 'charge', wound: isWound(d), share: percent(!k ? 0 : k === 'short' || k === 'undelivered' ? p.risk[k] : p.risk.by[k]), any: atLeastOne(p), few: !k || p.any < DEAR }; }
+/** `say`: one sentence or two short ones. `at`: where the pointer goes, the first of these that is on the page. `over`: what it passes on its way, to show what the words speak of. `sweep`: it runs down the thing, line by line, and does not press. `next`: a button of the strip itself, for a deed that is only reading. `mark`: what that button remembers for this order. */
+export interface Now { step: Step | null; done: Step[]; say: string; at: string[]; over?: string; sweep?: boolean; next?: string; mark?: string }
+
+/** What a missed line means, for somebody who meets it for the first time. It names no direction and no amount. */
+export const MEANS: Record<string, string> = {
+  impulse: 'It pushes too little in all.', area: 'Its push is too uneven.', burst: 'The motor is too weak for the pressure.', heat: 'The case gets too hot.', nozzle: 'The jet comes off the cone.', port: 'The port is too tight for the gas.', length: 'It is too long.', ash: 'Its smoke is too thick.',
+  burnMin: 'It burns out too soon.', burnMax: 'It burns for too long.', wear: 'The throat wears too much.', skin: 'Its outside gets too hot.', boost: 'The start is too weak against the rest.', sustain: 'The second part of the push is uneven.', tail: 'The tail is too short.', thrust: 'It pushes too hard.',
+};
+/** What most motors are lost to, and the group of rows on Make that deals with it, with what these rows do. The rest is a matter of the motor itself. */
+const LOSSES: Record<Lost['key'], { by: string; rows?: string; do?: string }> = {
+  flaw: { by: 'a flaw in the case', rows: 'look', do: 'These rows look for it' }, charge: { by: 'a fault in the charge', rows: 'charge', do: 'These rows look for it' }, undelivered: { by: 'cases that fail their test', rows: 'proof', do: 'These rows set the test' },
+  design: { by: 'too little margin' }, heat: { by: 'heat through the insulation' }, short: { by: 'too little impulse' },
+};
+const LEFT: Record<LineKey, string> = { mass: 'mass', cost: 'cost', days: 'time', reliability: 'reliability' };
+const before = (s: Step) => STEPS.slice(0, STEPS.findIndex((q) => q.key === s)).map((q) => q.key), one = (n: number, a: string) => `${n} ${a}${n === 1 ? '' : 's'}`;
+
+export function pathOf(h: Here): Now {
+  const to = (step: Step, say: string, at: string[] = [], o: Partial<Now> = {}): Now => ({ step, done: before(step).filter((s) => (s !== 'make' || h.made) && (s !== 'change' || !h.missed?.length) && (s !== 'check' || (!!h.missed && !h.stale))), say, at, ...o });
+  if (h.bench === 'sandbox' && h.tab !== 'fire') return { step: null, done: [], say: 'The sandbox has no order: build any motor and try it. Your contract waits behind this tab.', at: ['#m-contract'] };
+  if (h.bench === 'lesson' && h.tab !== 'fire') return { step: null, done: [], say: h.goals ? 'Every goal is met. Go on with the next lesson, or leave for your contract.' : 'A lesson: change the motor until its goals are ticked. Leave brings you back.', at: h.goals ? ['#b-check', '#card .head button:last-child', '[data-go=studio]'] : ['#card .goals', '#card .head button:last-child', '[data-go=studio]'] };
+  if (h.batch === 'firing') return to('deliver', `All ${h.qty} motors are fired, one after the other.`);
+  const all = (say: string, at: string[]): Now => ({ step: null, done: STEPS.map((s) => s.key), say, at });
+  if (h.batch === 'taken') return all(`${h.who} has taken the batch. ${h.nth < 2 ? 'That is the whole game. The next contract waits.' : h.nth === 2 ? 'You know the way now. Guide brings this strip back.' : 'The next contract waits.'}`, ['#b-next']);
+  if (h.batch === 'back') return to('make', 'Sent back: too many motors were lost. Read what broke them, then improve the motor.', ['#b-improve', '#b-next', '#debrief .acts button']);
+  if (h.won !== null && !h.missed?.length && !h.stale && (h.tab !== 'fire' || (h.own && h.gone !== 'count' && h.gone !== 'burning'))) return all(`This contract is delivered, for ${h.won} points. The next one waits under Contracts${h.nth <= 2 ? ', in the campaign' : ''}.`, ['#b-board']);
+  if (h.tab === 'fire') return onRange(h, to);
+  const miss = h.missed, first = miss?.[0], range = ['#b-range'];
+  if (h.list) return to('change', h.touch ? TIPS.list.touch! : 'Point at an option to see your motor with it. Press it to take it.', ['#pick-l [role=option]:not([aria-selected=true])', '#pick-l']);
+  if (!miss && !h.read && h.tab === 'make') return to('order', 'The order comes first. Its lines stand on Design.', ['[data-go=studio]']);
+  if (!miss) return h.read ? to('check', h.draft ? 'Does this first draft do what the order asks? Check it.' : 'This motor is not checked since the page was opened. Does it do what the order asks?', ['#b-check']) : to('order', `${h.who} wants ${one(h.qty, 'motor')}. These ${h.lines} lines say what each has to do.`, ['#card .lines'], { over: '#order-t', sweep: true, next: 'Next' });
+  if (h.stale) return to('check', miss.length ? 'The motor has changed. Check it again: are the red lines met now?' : 'The motor has changed. Check it again.', ['#b-check']);
+  if (first) {
+    if (h.tab === 'make') return to('change', `${MEANS[first.key] ?? `It misses ${one(miss.length, 'line')}.`} That is put right on Design, before the making.`, ['[data-go=studio]']); // the rows that move a line are not on this page
+    if (h.row) return to('change', `This is ${h.row.label}. ${h.row.told ? 'The line under it says what it does. ' : ''}Change it, then check again.`, [`#f-${CSSkey(h.row.key)}`, `#c-${CSSkey(h.row.key)}`]);
+    const ways = [`#card [data-k='cure-${first.key}'] button:not(.ask)`, `#card [data-k='cure-${first.key}-burst'] button`, `#card details[data-k='${first.key}'] summary`, '#card .checks .bad summary'];
+    if (h.tries >= 3 && !h.asked) return to('change', 'Still missed. “Is one change enough?” tries one change after another for you.', [`#card [data-k='ask-${first.key}']`, ...ways]);
+    return to('change', `${MEANS[first.key] ?? `It misses ${one(miss.length, 'line')}.`} The rows under the line move it. Press one.`, ways, { over: `#card details[data-k='${first.key}'] summary` });
+  }
+  if (h.call === 'locked') return to('deliver', 'Every line is met, and your call stands. Go to the range and deliver the batch.', range);
+  if (h.tab === 'make') return onMake(h, to, range);
+  // from the second contract on: what the bid is worth, and as long as the rival has more, where the points are
+  const w = h.nth ? h.bid : null, mark = `bid ${w?.points.toFixed(1)}`;
+  if (w?.most && w.points < w.rival && !h.seen.includes(mark)) return to('change', `Every line is met, for ${w.points.toFixed(1)} points. The rival has ${w.rival.toFixed(1)}. Most is left to win in the ${LEFT[w.most]}.`, ['#state .most', '#state'], { next: 'Next', mark });
+  const met = w ? `Every line is met, for ${w.points.toFixed(1)} points. The rival has ${w.rival.toFixed(1)}.` : 'Every line is met.';
+  return h.made ? to('call', `${met} Take the motor to the range.`, range) : to('make', `${met} Next: how the motors are made and inspected.`, ['[data-go=make]'], { over: '#state' });
+}
+/** A key such as rear.share in a selector. */
+const CSSkey = (k: string) => k.replace(/\./g, '\\.');
+
+/** Two stages: first what most motors are lost to and the rows that deal with it, and then the range. */
+function onMake(h: Here, to: (step: Step, say: string, at?: string[], o?: Partial<Now>) => Now, range: string[]): Now {
+  const l = h.lost; if (!l) return to('make', 'The shop works out what one motor costs, and what can go wrong.', ['#plan']);
+  if (l.few) return to('make', `The chance to lose a motor of this batch is low: ${l.any}. Take it to the range.`, range);
+  const q = LOSSES[l.key], mark = `lost ${l.key}`, by = l.key === 'flaw' && l.wound ? 'damage in the case' : q.by; if (h.seen.includes(mark)) return to('make', 'Price, days and motors lost stand in every row. When you have chosen, go to the range.', range);
+  return to('make', `Most losses come from ${by}: ${l.share} of all motors. ${q.do ?? 'That is settled on Design'}.`, q.rows ? [`#making .choice[data-k='${q.rows}'] fieldset`] : [`#plan li[data-k='${l.key}']`, '#plan'], { ...(q.rows ? { over: `#plan li[data-k='${l.key}']` } : {}), sweep: true, next: 'Next', mark });
+}
+
+function onRange(h: Here, to: (step: Step, say: string, at?: string[], o?: Partial<Now>) => Now): Now {
+  if (h.bench !== 'contract' || !h.own) { const say = h.gone === 'no' ? 'Fire it and watch the gauges. Nothing is at stake here.' : h.gone === 'count' ? 'The siren sounds, and then it burns.' : h.gone === 'burning' ? 'The two curves are what the gauges read.' : 'Fire it again, or go back.'; return { step: null, done: [], say, at: h.gone === 'no' ? ['#b-fire'] : h.gone === 'held' || h.gone === 'lost' ? (h.bench === 'contract' ? ['#s-own'] : ['[data-go=studio]']) : [] }; }
+  if (h.gone === 'count') return to('fire', 'The siren sounds. In a few seconds it burns.');
+  if (h.gone === 'burning') return to('fire', 'It burns from the port outwards. The curves are what the gauges read.');
+  const miss = h.missed?.length ?? 0, open = !h.missed || h.stale, why = h.missed ? 'This motor has changed since its check.' : 'This motor is not checked since the page was opened.';
+  if (open) return h.call === 'locked' || h.gone !== 'no' ? to('check', `${why} Go back and check it before the batch.`, ['[data-go=studio]']) : to('check', h.missed ? `${why} Check it before you fire.` : 'This motor is not checked. Check it before you fire: a missed line means no delivery.', ['#call-warn button', '[data-go=studio]']);
+  if (miss) return to('change', `It misses ${one(miss, 'line')} of the order, so the customer will not take it. Put that right first.`, ['#call-warn .missed button', '[data-go=studio]']);
+  if (h.gone === 'lost') return to('deliver', `This one was lost, and the report says why. The customer still takes the batch if few are lost.`, ['#b-batch']);
+  if (h.call === 'locked') return to('deliver', h.gone === 'held' ? `It held. Now deliver: all ${h.qty} motors are fired for the customer.` : `Your call stands. Deliver the batch: all ${h.qty} motors are fired.`, ['#b-batch']);
+  if (h.call.length) return to('call', h.call.length === 3 ? 'Make your call: what will the gauges read? The numbers for 20 °C stand under the boxes.' : `${h.call.length === 2 ? 'Two boxes are' : 'One box is'} left. An empty box brings no points.`, h.call.map((id) => `#${id}`), h.call.length === 3 ? { over: '#call-note' } : {});
+  return to('fire', 'The call is ready. Fire the first motor.', ['#b-fire']);
+}
+
+/** Is the strip on the page? `delivered`: the contracts that are finished. `kept`: what the player has said about it: 'off' closed it, 'on' asked for it from Guide. */
+export const followed = (delivered: number, kept: 'on' | 'off' | null) => (kept ? kept === 'on' : delivered < 2);

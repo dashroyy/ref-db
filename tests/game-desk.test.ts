@@ -86,7 +86,8 @@ test('a motor that falls short tells by how much, also where both totals look th
   const say = (impulse: number, need: number) => shortStory({ order: { impulse: need } } as Parameters<typeof shortStory>[0], { tempC: -44, result: { firing: { impulse } } } as Parameters<typeof shortStory>[1])[0];
   assert.equal(say(8992, 9000), 'It held, but it gave 9.0 kN·s at −44 °C. That is 8 N·s less than the 9.0 kN·s of the order.'); assert.match(say(8999.7, 9000), /That is 1 N·s less/); assert.match(say(46800, 47000), /gave 46\.8 kN·s .* 0\.2 kN·s less than the 47\.0 kN·s/); assert.match(say(9000 - 99.6, 9000), /0\.1 kN·s less/);
 });
-test('the boxes of the call take a comma, and nothing else than a number', () => { assert.equal(readCall(' 8,25 '), 8.25); assert.equal(readCall('8.5 MPa'), 8.5); for (const s of ['', '-3', 'abc', '0']) assert.equal(readCall(s), 0); });
+test('the boxes of the call take a comma, a sum and a unit, and nothing else than a number', () => { assert.equal(readCall(' 8,25 '), 8.25); assert.equal(readCall('8.5 MPa'), 8.5); for (const s of ['', '-3', 'abc', '0', '1.2.3', '7 or 8', '12.3*']) assert.equal(readCall(s), 0);
+  assert.ok(Math.abs(readCall('12.3*1.116') - 13.7268) < 1e-9); assert.equal(readCall('6,8 × 1,05'), 7.14); assert.equal(readCall('1,360'), 1.36); assert.equal(readCall('87.6 kN·s'), 87.6); assert.equal(readCall('5.8 s'), 5.8); });
 test('the acceptance firing takes the first motor that left the shop, at the temperature of the order', () => {
   const lot = deliver(CONTRACT.rival.design), T = tempOf(CONTRACT, 0); assert.equal(firstOf(lot), 0); assert.equal(fireOne(lot, 0).tempC, T);
   const units = lot.made.units.map((u, i) => (i < 2 ? { ...u, delivered: false } : u)), late = { ...lot, made: { ...lot.made, units } }; assert.equal(firstOf(late), 2); assert.equal(fireOne(late, 0).end, 'undelivered'); assert.equal(fireOne(late, 2).tempC, T); assert.equal(fireOne(late, 3).tempC, tempOf(CONTRACT, 3));

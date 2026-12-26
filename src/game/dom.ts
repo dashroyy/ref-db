@@ -34,6 +34,7 @@ function adopt(a: Node, b: Node) {
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !mine(name)) a.removeAttribute(name);
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !mine(name)) a.setAttribute(name, value);
   for (const k of ON) (a as Loose)[k] = (b as Loose)[k] ?? null;
+  if (a.hasAttribute('data-own')) return; // what is in it is looked after elsewhere: a picture that plays (figures.ts)
   morph(a, [...b.childNodes]);
   if (a instanceof HTMLInputElement) { const n = b as HTMLInputElement; if (a.type === 'checkbox' || a.type === 'radio') a.checked = n.checked; else if (fresh && !held.has(a) && a.value !== n.value) a.value = n.value; }
   if (a instanceof HTMLSelectElement && a.value !== (b as HTMLSelectElement).value) a.value = (b as HTMLSelectElement).value;

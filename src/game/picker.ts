@@ -13,6 +13,8 @@ import { backWords, routeWords, type makeMemory } from '../lib/game/goback.ts';
 import { withMixes, type OwnMix } from '../lib/game/ownmix.ts';
 import { factsOf, linesFor, swap, withMetal, type Facts } from '../lib/game/swap.ts';
 import { axesOf, type Axis } from '../lib/game/ashby.ts';
+import { curesOf } from '../lib/game/begin.ts';
+import { hotAtEnds } from '../lib/game/usual.ts';
 import { h } from './dom.ts';
 import { makePlot } from './pickchart.ts';
 import { phone } from './size.ts';
@@ -25,7 +27,7 @@ import { changeOf, more, oneIn, shareLost } from '../lib/game/making.ts';
 /** A motor that is tried. */
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
 /** The motor on the bench. `order`: in a contract, the order whose lines count. `terms`: the batch that the price is for. `mixes`: the player's own propellants, for the sandbox. */
-export interface Bench { d: MotorDesign; order: Order | null; terms: Terms; mixes: OwnMix[]; past?: ReturnType<typeof makeMemory>; /** The design is checked and meets every line of its order: then each option shows what it does to the bid. */ bids?: boolean } // past: what the player had before, for an option that they go back to
+export interface Bench { d: MotorDesign; order: Order | null; terms: Terms; mixes: OwnMix[]; past?: ReturnType<typeof makeMemory>; /** The design is checked and meets every line of its order: then each option shows what it does to the bid. */ bids?: boolean; /** It is checked and misses some: then each option shows how many lines it would miss, and the order of the list says nothing about it. */ missed?: boolean } // past: what the player had before, for an option that they go back to
 export interface PickHooks { now(): Bench; use(d: MotorDesign, words: string, key: string, said: string): void; /** Opens the board on which a port is drawn: nothing changes until something is drawn there. */ draw(key: string): void; trial(t: Tried | null): void; closed(key: string, focus: boolean): void; /** The list is open. */ opened?(): void }
 interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesign; said?: string | null; facts?: Facts; plan?: Plan; lines?: Review }
 
@@ -51,14 +53,15 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const lines = (e: Entry) => (!at!.order ? undefined : (e.lines ??= (facts(e), linesFor(e.d!, at!.order, NODES))));
   /** Under an option, in the bid of a design that meets its order: mass, cost and days against now, and the points that come of it. The points wait for the lines, because an option that breaks one has none. */
   const bids = (e: Entry) => {
-    const q = e.row.querySelector('.bids'), n = now(); if (!q || !e.plan || !n.plan) return; const o = at!.order!, a = bidFrom(n.facts!.mass, n.plan), b = bidFrom(e.facts!.mass, e.plan), own = e === n, by = changeOf(n.plan, e.plan), kg = more(apart(b.mass, a.mass, tenths), (v) => `${v.toFixed(1)} kg`), bad = e.lines && breaks(e.lines);
+    const q = e.row.querySelector('.bids'), n = now(); if (q && at!.missed) { const k = e.lines?.checks.filter((l) => !l.pass).length, m = n.lines?.checks.filter((l) => !l.pass).length ?? 0; q.replaceChildren(h('b', { className: k === undefined || k === m ? '' : k > m ? 'bad' : 'good' }, k === undefined ? '…' : k ? `${k === 1 ? '1 line' : `${k} lines`} missed` : 'every line met')); return; }
+    if (!q || !e.plan || !n.plan) return; const o = at!.order!, a = bidFrom(n.facts!.mass, n.plan), b = bidFrom(e.facts!.mass, e.plan), own = e === n, by = changeOf(n.plan, e.plan), kg = more(apart(b.mass, a.mass, tenths), (v) => `${v.toFixed(1)} kg`), off = e.lines?.checks.filter((l) => !l.pass) ?? [], bad = off.length === 1 ? `breaks “${off[0].label.toLowerCase()}”` : e.lines && breaks(e.lines);
     q.replaceChildren(h('span', {}, own ? `${a.mass.toFixed(1)} kg, ${pounds(a.cost)}, ${Math.round(a.days)} days, ${oneIn(shareLost(n.plan), n.plan.risk.n)} lost` : [...[[kg, 'mass'], [by.cost, 'cost'], [by.days, 'days']].map(([v, w]) => (v === 'same' ? `same ${w}` : v)), ...(sayWorth(o, a, b).lost ? [`${by.lost} lost`] : []) /* only where it moves the points */].join(', ')), h('b', { className: bad ? 'bad' : '' }, own ? points(worthOf(o, a)) : !e.lines ? '…' : (bad ?? sayWorth(o, a, b).short)));
   };
   /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
   const work = () => {
     const price = (e: Entry) => () => { plan(e); if (e === near) told(e); else if (!near && e === now()) say(); /* the foot shows the motor in use until one is tried */ if (charted) plot.fresh(); }, check = (e: Entry) => () => { lines(e); bids(e); if (e === near) say(); };
-    const mine = ++run, left = all.filter((e) => !e.no), seen = (e: Entry) => { const r = e.row.getBoundingClientRect(), q = list.getBoundingClientRect(); return r.bottom > q.top && r.top < q.bottom; }, first = at!.bids ? [now(), ...left.filter((e) => e !== now() && seen(e)), ...left.filter((e) => e !== now() && !seen(e))] : left; // every change is against the motor in use, so that one comes first, and then what is in sight
-    const jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), frame, ...first.flatMap((e) => [price(e), ...(at!.bids ? [check(e)] : [])]), tags, ...(at!.order && !at!.bids ? left.map(check) : [])];
+    const mine = ++run, left = all.filter((e) => !e.no), seen = (e: Entry) => { const r = e.row.getBoundingClientRect(), q = list.getBoundingClientRect(); return r.bottom > q.top && r.top < q.bottom; }, first = at!.bids || at!.missed ? [now(), ...left.filter((e) => e !== now() && seen(e)), ...left.filter((e) => e !== now() && !seen(e))] : left; // every change is against the motor in use, so that one comes first, and then what is in sight
+    const jobs = [...left.map((e) => () => { if (!e.facts) facts(e); }), frame, ...first.flatMap((e) => [price(e), ...(at!.bids ? [check(e)] : [])]), tags, ...(at!.order && !at!.bids ? first.map(check) : [])];
     const next = () => { if (mine !== run) return; if (want && want !== near) { if (!want.no) facts(want); idle(next); return; } /* the pointer is on its way to be answered: only that option counts now */ const job = jobs.shift(); if (!job) return; job(); idle(next); }; idle(next);
   };
 
@@ -80,7 +83,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const way = (v: string) => { if (c!.key !== 'caseMat') return ''; const want = at!.past?.makeFor(at!.d), to = withMetal(at!.d, c!, v, want); return isWound(to) ? '' : ` ${routeWords(at!.d, to, want)}`.trimEnd(); };
   const row = ({ option: o, no }: { option: Option; no: string | null }): Entry => {
     const is = c!.now(at!.d) === o.v, num = numbers(c!, o.v);
-    return { o, no, row: h('div', { className: `opt ${c!.look}`, role: 'option', id: `o-${o.v}`, 'data-v': o.v, tabIndex: -1, 'aria-selected': String(is), ...(no ? { 'aria-disabled': 'true' } : {}) }, h('span', { className: 'pic', 'aria-hidden': 'true' }), h('div', { className: 'name' }, h('b', {}, o.name), ...(is ? [h('span', { className: 'now' }, 'now')] : [])), ...(curves() ? [h('span', { className: 'curve', 'aria-hidden': 'true' })] : []), h('p', {}, no ?? `${o.why}${way(o.v)}`), h('p', { className: 'num' }, num), h('span', { className: 'lead' }), ...(at!.bids && !no ? [h('p', { className: 'bids' }, '…')] : [])) };
+    return { o, no, row: h('div', { className: `opt ${c!.look}`, role: 'option', id: `o-${o.v}`, 'data-v': o.v, tabIndex: -1, 'aria-selected': String(is), ...(no ? { 'aria-disabled': 'true' } : {}) }, h('span', { className: 'pic', 'aria-hidden': 'true' }), h('div', { className: 'name' }, h('b', {}, o.name), ...(is ? [h('span', { className: 'now' }, 'now')] : [])), ...(curves() ? [h('span', { className: 'curve', 'aria-hidden': 'true' })] : []), h('p', {}, no ?? `${o.why}${way(o.v)}`), h('p', { className: 'num' }, num), h('span', { className: 'lead' }), ...((at!.bids || at!.missed) && !no ? [h('p', { className: 'bids' }, '…')] : [])) };
   };
   /** The rows, each under the heading of its group if the options have one. */
   const grouped = (rows: Entry[]) => { const out: HTMLElement[] = []; for (const e of rows) { const g = e.o.group, last = out[out.length - 1]; if (!g) out.push(e.row); else if (last?.dataset.g === g) last.append(e.row); else out.push(h('div', { role: 'group', 'aria-label': g, 'data-g': g }, h('div', { className: 'opt-g', 'aria-hidden': 'true' }, g), e.row)); } return out; };
@@ -94,11 +97,11 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
 
   // ---- what the option at hand costs, and what it does to the order ----
   const say = () => {
-    const e = near ?? now(); if (!e || !at) return; const bad: string[] = [], good: string[] = [], was = lines(now()), is = e.no || e === now() ? null : e.lines;
-    if (was && is) for (const q of is.checks) { const p = was.checks.find((v) => v.key === q.key); if (p && p.pass !== q.pass) (q.pass ? good : bad).push(`${q.label.toLowerCase()} ${q.value}`); }
+    const e = near ?? now(); if (!e || !at) return; const bad: string[] = [], good: string[] = [], mend = new Set<string>(), was = lines(now()), is = e.no || e === now() ? null : e.lines;
+    if (was && is) for (const q of is.checks) { const p = was.checks.find((v) => v.key === q.key); if (!p || p.pass === q.pass) continue; (q.pass ? good : bad).push(`${q.label.toLowerCase()} ${q.value}`); if (!q.pass) for (const w of curesOf(q.key, e.d!, is.hot.weakest, hotAtEnds(q))) if (w.key !== c!.key) mend.add(w.label.toLowerCase()); }
     const missed = is?.checks.filter((q) => !q.pass).length ?? 0, days = e.plan && now().plan ? apart(e.plan.days, now().plan!.days, wholes) : 0, n = at.terms.qty;
     strip.replaceChildren(charted && !e.no ? h('p', {}, h('b', {}, e.o.name), `. ${e.o.why} ${e.o.price}`) : h('p', {}, h('b', {}, `${e.o.name}: `), e.no ?? `${e.o.price[0].toLowerCase()}${e.o.price.slice(1)}`),
-      ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`)] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the order stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the order is still met.')] : []),
+      ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`), ...(mend.size ? [h('p', { className: 'm' }, `This can often be put right afterwards. What moves ${bad.length > 1 ? 'these lines' : 'this line'}: ${[...mend].join(', ')}.`)] : [])] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the order stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the order is still met.')] : []),
       ...(at.bids && is && !missed && e.plan && now().plan ? [h('p', {}, sayWorth(at.order!, bidFrom(now().facts!.mass, now().plan!), bidFrom(e.facts!.mass, e.plan)).text)] : []), ...(e.said ? [h('p', { className: 'm' }, e.said)] : []),
       ...(!at.bids && e !== now() && e.plan && days ? [h('p', { className: 'm' }, `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(days)} ${days > 0 ? 'more' : 'fewer'} than now.`)] : [])); // beside the points the row has the days already
     if (foot.childElementCount) keys(e);
