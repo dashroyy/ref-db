@@ -178,6 +178,8 @@ site already teaches. Proof testing screens large flaws but uses some life.
 1. **Lines.** Every line of the order must be met before anything can be delivered.
 2. **Rival.** Mass, cost, days and motors lost are compared with the bid of a rival. As good as the rival is 50 points; 100 points
    take 12% less mass, 20% less cost, 20% fewer days, or no more than 1 motor in 250 lost. The customer sets the weights.
+   The bid of the rival is worked out like that of a player, so the rival's own motor has exactly 50 points. Until version 6 of the
+   orders a rival whose charge has two shapes was bid from a quicker burn-back: 16 of the first 360 orders gave its own motor 44.4 to 49.5 points.
 3. **Call.** The peak pressure, action time and impulse of the first firing, called before it, are 10% of the total. If a fault from the shop was in its charge or ended it, the call counts against the motor as drawn.
 4. **Batch.** Every motor of the batch is fired. The customer takes one lost motor for every 20. More sends the batch back.
 5. **Medals.** Bronze for an accepted batch, silver from 60 points, gold from 80, platinum from 94.
@@ -454,6 +456,10 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   front pressure, and the charge burns faster where the gas is fast (erosive burning).
   The flat ends of segments burn at the rate of still gas, because hardly any gas streams over them (until version 4 of the orders
   they burned as fast as the bore, 3 to 6% too much pressure at ignition). The thicker insulation of two takes its room from the gas.
+  The march stops a hair before each length of the charge burns out (3 parts in 10,000 of the web), so a pressure that rises to the end
+  is read at its top, within 0.05%. Until version 6 of the orders the last frame with all of the charge alight could lie a step of the
+  table earlier: a round bore that burns out all at once peaked up to 1.2% low. Still open: the time of the very last frame can be a whole
+  step late when next to nothing burns in it (1 firing in 90), which moves the total time, and the heat that follows it, but not the action time.
 - **Resonance:** the three first waves along the chamber, with the real lengths and port area, and 1T, 2T and 1R for a round
   port of the same area. Linear growth: fed by the burning surface with a two-parameter response function (A = 14,
   B = 0.8, the same for every propellant), lost at a short nozzle, in flow turning and to particles of one size. The

@@ -15,9 +15,13 @@ export interface Change {
   side?: 'unsafe' | 'safe';
 }
 
-const D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
+const D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: D26, pages: ['motor/insulation'], title: 'Case temperature under the thin insulation of two',
+    before: 'The comparison gave 74 °C for the case under the 1.6 mm of insulation.', now: '75 °C. The flame is at that wall only for the last tenth of a second, and the firing now follows the end of the burn more closely: 74.7 °C for 74.0 °C.' },
+  { date: D26, pages: ['materials/trade-study'], title: 'Action time of the round bore at the same peak pressure',
+    before: 'The second table and the text below it gave 7.7 s for the round bore.', now: '7.6 s. The time is 7.65 s, and it moved by a thousandth of a second when the firing began to count the last moment before a charge burns out.' },
   { date: D25, side: 'unsafe', pages: ['drawing/design-guides'], title: 'Surface finish against an O-ring in the short guide',
     before: 'The guide gave Ra 1.6 µm for a static seal and 0.4 to 0.8 µm for a dynamic one.', now: 'Ra 0.8 µm or finer for a static seal, 0.4 µm for gas and vacuum, and 0.1 to 0.4 µm for a dynamic one, as on the page about surface finish.' },
   { date: D25, side: 'unsafe', pages: ['make/ndt'], title: 'What the proof test can replace',

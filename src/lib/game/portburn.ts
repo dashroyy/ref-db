@@ -37,11 +37,11 @@ const CLOSE = 1e-5, NEAR = 1e-4; // of the pressure: where the throat sets it, a
 
 /** Burn the charge. `see` gets each instant in turn, the last one with no pressure; it returns true to stop there (a burst). */
 export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
-  // Tables over the web: burning area B, its integral C, port area, hydraulic diameter. They stop at the first step with no charge left. One for the whole charge, or one for each length of a charge that changes along the way
+  // Tables over the web: burning area B, its integral C, port area, hydraulic diameter. They stop at the first step with no charge left. One for the whole charge, or one for each length of a charge that changes along the way. `marks`: the webs at which the march stops (see below)
   const many = q.bb.cells, N = many?.length ?? q.lengths ?? 12, STEPS = q.steps ?? 80, T = (many ?? [q.bb]).map((bb, cell) => {
     const S = bb.steps, gone = S.findIndex((s, i) => i > 0 && !(q.area(s, cell) > 0) && !S.slice(i).some((v) => q.area(v, cell) > 0)), m = gone < 0 ? S.length - 1 : gone, Y = new Float64Array(m + 1), B = new Float64Array(m + 1), C = new Float64Array(m + 1), P = new Float64Array(m + 1), H = new Float64Array(m + 1);
     for (let i = 0; i <= m; i++) { const s = S[i], eq = 2 * Math.sqrt((P[i] = Math.max(s.portArea, i ? P[i - 1] : 1e-3)) / Math.PI); Y[i] = s.y; B[i] = i < m ? q.area(s, cell) : 0; H[i] = s.perimeter > 0 ? Math.min(eq, (4 * P[i]) / s.perimeter) : eq; }
-    if (!many && !(B[0] > 0)) B[0] = B[1]; for (let i = 1; i <= m; i++) C[i] = C[i - 1] + ((B[i] + B[i - 1]) / 2) * (Y[i] - Y[i - 1]); return { m, Y, B, C, P, H, out: Y[m], marks: [bb.web, Y[m - 1], Y[m]] };
+    if (!many && !(B[0] > 0)) B[0] = B[1]; for (let i = 1; i <= m; i++) C[i] = C[i - 1] + ((B[i] + B[i - 1]) / 2) * (Y[i] - Y[i - 1]); return { m, Y, B, C, P, H, out: Y[m], marks: [bb.web, Y[m - 1], Y[m] * (1 - 3e-4), Y[m]] };
   });
   // The share of the burning area that the gas sweeps, over the same webs. No gas runs along a flat end face that burns, so it keeps the rate of still gas. The web of a length goes at the mean rate of its area, so the gas made stays the charge that has gone
   const swept = T.map(({ m }, cell) => { const bb = many ? many[cell] : q.bb, S = bb.steps, len = many ? many[cell].to - many[cell].from : 0; return Float64Array.from({ length: m + 1 }, (_, i) => { const s = S[Math.min(i, m - 1)]; return !(s.burnArea > 0) ? 1 : Math.min(1, Math.max(0, many ? (s.perimeter * len) / s.burnArea : 1 - ((q.faces ?? 0) * (bb.caseArea - s.portArea)) / s.burnArea)); }); });
@@ -94,7 +94,9 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
     const free = (q.space ?? 0) + burned, cEff = q.cEff ? q.cEff(stayTime(free - (q.hurried ?? 0), throat(D), q.cStar, q.gamma)) : 1; cs = q.cStar * cEff; port.cg = portSpeed(cs, q.gamma); if (q.pipe) keep = 1 - q.pipe(D);
     const now = solve(throat(D), x, r1); if (!now) break; x = now.x; const p = behind(now.mdot, throat(D)); // what the throat passes sets the pressure at the nozzle, also when the port chokes
     let aft = N - 1; while (aft && !(port.S[aft] > 0)) aft--; if (see({ t, y: Math.min(out, y[0]), yAft: Math.min(out, y[N - 1]), p: p * keep, pHead: Math.max(p, x), eta: tip(aft), throat: D, mdot: now.mdot, free, cEff, ...(many ? { webs: y } : {}) })) return;
-    // the fastest length moves one step, or an edge of a length comes to the case, to the end of its charge or to the last full step before that
+    // the fastest length moves one step, or an edge of a length comes to one of its `marks`: the case, the last full step before the end of its charge, a hair before that end, or the end
+    // The hair (3 parts in 10,000 of the web) is the last moment at which all of the charge still burns. Where the whole port burns out nearly at once, as in a short tube, most of the area has gone at the end itself,
+    // so without this stop the last frame with all of it lay a step of the table earlier, and a pressure that rises to the end peaked too low: by 0.9% in a short tube of 80 mm, and by up to 1.2% in 400 motors drawn at random. With it such a peak is 0.02 to 0.03% low, also where the lengths burn out one after another and the stop at the end itself was exact
     let step = Infinity; for (let j = 0; j < N; j++) step = Math.min(step, pace(y[j]) / r1[j]); let dt = step;
     for (let k = many ? 0 : N - 1; k < 2 * N; k++) { const j = k < N ? k : k - N, v = k < N ? el[many ? j : 0] : er[j], r = r1[many ? j : k < N ? 0 : Math.min(j + 1, N - 1)]; for (const end of tab[j].marks) { const left = end - v; if (left > 1e-9 * out) dt = Math.min(dt, Math.max(left / r, 0.1 * step)); } }
     const w = q.wear(p, D); for (let j = 0; j < N; j++) ahead[j] = y[j] + r1[j] * dt;
