@@ -195,3 +195,5 @@ export function makeRange(g: Ground) {
   return { round, fire, lines, rects, spots };
 }
 export type RangeCrew = ReturnType<typeof makeRange>;
+/** Whether every door stays shut from now to the ignition: then the one that has just closed was the last. */
+export const shutFrom = (f: Pick<Fired, 'door'>, at: number, many: number): boolean => { for (let t = at; t < 0; t += 0.04) if (DOORS.some((_, d) => f.door(d, t, many) > 0)) return false; return true; };

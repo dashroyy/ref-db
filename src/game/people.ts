@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { makeCrew, type Lit } from './crew.ts';
 import { makeKit } from './kit.ts';
-import { makeRange, DOOR, DOORS, HOUSES, MOST, SIREN, type Fired, type Ground, type Head, type RangeCrew, type Troop } from '../lib/game/crew.ts';
+import { makeRange, DOOR, DOORS, HOUSES, MOST, SIREN, shutFrom, type Fired, type Ground, type Head, type RangeCrew, type Troop } from '../lib/game/crew.ts';
 import { PARTS, smooth } from '../lib/game/gait.ts';
 import type { Firing } from '../lib/game/motor.ts';
 import { sameSite, type Roof } from '../lib/game/site.ts';
@@ -54,7 +54,7 @@ export function makePeople(scene: THREE.Scene, steel: THREE.Material, lamps: rea
       for (let i = 0; i < MOST; i++) { const seen = i < many && over.draw(J, PARTS.many * i, i, at, clock); there[i] = seen; if (ear && seen && fired && dt > 0 && at < 0) { const { m } = src!.now(i, at), n = Math.floor(2 * m.f); if (n !== strides[i] && m.v > 2.4) ear('step', m.x, m.z); strides[i] = n; } if (seen) { const o = PARTS.many * i; crew.add(J, o, fade < 1 ? fade : 1, light(J[o], J[o + PARTS.z])); } if (fade < 1 && gone[i]) { const o = PARTS.many * i; crew.add(ghosts, o, 1 - fade, light(ghosts[o], ghosts[o + PARTS.z])); } }
       if (fired && many > 1 && fired.helper(arm, 0, at, clock)) crew.add(arm, 0, 1, light(arm[0], arm[PARTS.z])); const q = fired?.board(at) ?? null; board.visible = !!q && many > 0; if (q) { board.position.set(q.x, q.y, q.z); board.rotation.set(q.tip, q.h, 0); }
       crew.done(sun.hard ? sun.way : null);
-      for (let d = 0; d < DOORS.length; d++) { const k = over.door(d, at, many); if (k > 0) any = true; if (ear && fired && dt > 0 && k === 0 && opened[d] > 0 && at < 0 && fired.in.every((v) => v < at + 0.3)) ear('door', DOORS[d].x, DOORS[d].z); if (Math.abs(k - opened[d]) > 1e-3 || (k === 0 && opened[d] !== 0)) { opened[d] = k; swing(d, k); } } room.visible = any; look(fired ? fired.heads(at, many) : []);
+      for (let d = 0; d < DOORS.length; d++) { const k = over.door(d, at, many); if (k > 0) any = true; if (ear && fired && dt > 0 && k === 0 && opened[d] > 0 && at < 0 && shutFrom(over, at, many)) ear('door', DOORS[d].x, DOORS[d].z); if (Math.abs(k - opened[d]) > 1e-3 || (k === 0 && opened[d] !== 0)) { opened[d] = k; swing(d, k); } } room.visible = any; look(fired ? fired.heads(at, many) : []);
     },
     /** For the tests with pictures. */ get now() { return { at, fired: !!fired, cast: fired?.cast, joins: fired?.joins, opens: fired?.opens, count: crew.count, opened: [...opened] }; }, set clock(v: number) { at = v; fired = null; src = plan ? (calm ? stands(plan.round()) : plan.round()) : null; cut = true; },
   };

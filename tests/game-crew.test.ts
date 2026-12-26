@@ -1,7 +1,7 @@
 // The people at the test range: nobody goes through a wall, nobody is outside while a motor burns, nobody jumps, and nobody stands before the motor.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOOR, DOORS, MOST, PANES, PEOPLE, ROUND, SIREN, TOP_PACE, inside, makeRange, type Fired, type Ground, type Part, type Troop } from '../src/lib/game/crew.ts';
+import { DOOR, DOORS, MOST, PANES, PEOPLE, ROUND, SIREN, TOP_PACE, inside, makeRange, shutFrom, type Fired, type Ground, type Part, type Troop } from '../src/lib/game/crew.ts';
 import { JOINT, PARTS, along, joints, lowOf, soleOf, still, wayOf } from '../src/lib/game/gait.ts';
 import { nearer, siteFor } from '../src/lib/game/site.ts';
 import { rangePlace } from '../src/game/camera.ts';
@@ -109,4 +109,7 @@ test('a panic is as smooth as a run, and there is none for somebody who asked fo
 });
 test('whoever rolls lies on the ground all the way round: not in it, and not above it', () => {
   const out = new Float32Array(PARTS.many), r = made[3].r; let n = 0; for (let seed = 1; seed < 9; seed++) { const f = r.fire(r.round(), 26.6, -6, 5.4, false, { seed }); f.cast.forEach((part, i) => { if (part !== 'trip') return; for (let t = -6; t < 0; t += 0.02) { const { m, doing } = f.now(i, t); if (m.manner !== 'roll' || (m.part ?? 0) < 0.15 || (m.part ?? 0) > 0.85) continue; joints(out, 0, PEOPLE[i], m, doing ?? null, t); const low = lowOf(out, 0); n++; assert.ok(Math.abs(low) < 0.02, `seed ${seed}, ${(m.part ?? 0).toFixed(2)} of the way round: ${low.toFixed(2)} m`); } }); } assert.ok(n > 40, `${n} moments`);
+});
+test('one door slams before the ignition, the last one, however many people there are', () => {
+  const { r } = made[3]; let n = 0; for (const clock of [26.6, 46.6, 70.6, 90.6]) for (let seed = 1; seed < 6; seed++) { const f = r.fire(r.round(), clock, -6, 5.4, false, { seed }); for (const many of [3, 5, 6]) { let slams = 0, last = -9; const was = DOORS.map(() => 0); for (let t = -6; t < 0; t += 0.0167) DOORS.forEach((_, d) => { const k = f.door(d, t, many); if (k === 0 && was[d] > 0) { last = t; if (shutFrom(f, t, many)) slams++; } was[d] = k; }); if (last > -9) { n++; assert.equal(slams, 1, `clock ${clock}, seed ${seed}, ${many} people: ${slams} slams`); } } } assert.ok(n > 30, `${n} firings with a door`);
 });
