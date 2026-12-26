@@ -4,8 +4,9 @@
 // after a web y the port at any station is the union of the fronts of all lengths within reach, each after the web √(y² − dz²). Each of
 // those is seen whole from the axis, and so is their union: the exact front of grain.ts takes them all at once. The area grows at a
 // fixed station by the perimeter × y/√(y² − dz²), which is the slope of the burning surface, so the burning area needs no differences.
-// All lengths with points or slots share their number, so one half sector is enough. Units: mm.
-import { burnBack, farOf, frontOf, halfSector, lastWeb, nearOf, partsAt, webTo, type BurnBack, type BurnStep, type Part, type Port } from './grain.ts';
+// Every port is its own mirror image, so one half sector of it is enough. Ports with one number of points or slots share that sector. Where a port with
+// another number is within reach (five arms drawn by hand before seven slots), the station is worked out wedge by wedge, see frontHere(). Units: mm.
+import { burnBack, farOf, frontOf, halfSector, lastWeb, nearOf, partsAt, repeatsOf, webTo, type BurnBack, type BurnStep, type Part, type Port } from './grain.ts';
 
 /** One length of the charge, from its front end. `port: null` has no port: the end burner, which is solid all through. */
 export interface Length { from: number; to: number; port: Port | null; od?: number; groove?: boolean } // groove: a ring cut into the bore, always one length of the march, because the gas runs straight over it. od: of this length, where the insulation has another thickness
@@ -25,17 +26,44 @@ const gap = (l: Length, x: number) => (x < l.from ? l.from - x : x > l.to ? x - 
 /** The outside of the charge at a station: that of the charge, or of a length with another thickness of insulation. */
 export const odAt = (c: Charge, p: Piece, x: number) => { for (const l of p.lengths) if (l.od && x >= l.from - 1e-9 && x <= l.to + 1e-9) return l.od; return c.od; };
 const cut = (c: Charge, l: Length, x: number) => ((c.taper ?? 0) * Math.min(l.to, Math.max(l.from, x))) / c.length;
-/** Half the angle after which the section of a piece repeats itself. */
-export const sectorOf = (p: Piece) => p.lengths.reduce((S, l) => (l.port ? Math.min(S, halfOf(l.port).S) : S), Math.PI);
+/** The largest number that divides all of these. It is how often a section repeats itself that has ports with so many arms in it. 0 without any. */
+const shared = (all: number[]) => all.reduce((a, b) => { while (b) [a, b] = [b, a % b]; return a; }, 0);
+/** `S`: half the angle after which the sections of these pieces repeat themselves. `least`: the smallest half sector of a port in them, which is another one where the ports differ in number. `round`: the sections are the same at every angle. */
+export const sectorOf = (...pieces: Piece[]): { S: number; least: number; round: boolean } => { const arms = pieces.flatMap((p) => p.lengths.map((l) => repeatsOf(l.port))).filter((n) => n > 1), n = shared(arms); return { S: Math.PI / (n || 1), least: Math.PI / Math.max(1, ...arms), round: !n }; };
+const looks = new WeakMap<Piece, number[]>();
+/** The angles, in the half sector of a piece, at which the web to the case is measured: 25 in each half sector of every port in it, from axis to axis. */
+function anglesIn(p: Piece): number[] {
+  let q = looks.get(p); if (q) return q; const { S, round } = sectorOf(p), own = [...new Set(p.lengths.flatMap((l) => (repeatsOf(l.port) > 1 ? [halfOf(l.port!).S] : [])))];
+  q = round ? [0] : own.flatMap((s) => { const n = 24 * Math.round(S / s); return Array.from({ length: n + 1 }, (_, k) => (S * k) / n); }); if (own.length > 1) q = q.sort((a, b) => a - b).filter((a, i, all) => !i || a - all[i - 1] > 1e-9); looks.set(p, q); return q;
+}
+/** The parts of the ports with one half sector S, in that sector. */
+interface Own { S: number; parts: Part[] }
+const partsOf = (own: Own[], S: number): Part[] => { for (const o of own) if (o.S === S) return o.parts; const parts: Part[] = []; own.push({ S, parts }); return parts; };
+/** Between which angles a part can be seen from the axis. A circle round the axis: at all of them. */
+const spanAt = (q: Part): [number, number] => { if (q.a1 !== undefined) return [q.a0! - 1e-9, q.a1 + 1e-9]; const { x, y, r } = q as Extract<Part, { arc: true }>, l = Math.hypot(x, y), a = Math.atan2(y, x), w = r < l ? Math.asin(r / l) + 1e-9 : 7; return [a - w, a + w]; };
+/** A part turned by the angle f, or mirrored at the axis and then turned. */
+function turned(q: Part, f: number, flip: boolean): Part {
+  const c = Math.cos(f), s = Math.sin(f), g = flip ? -1 : 1, a0 = q.a1 === undefined ? undefined : flip ? f - q.a1 : q.a0! + f, a1 = q.a1 === undefined ? undefined : flip ? f - q.a0! : q.a1 + f;
+  return q.arc ? { arc: true, x: q.x * c - g * q.y * s, y: q.x * s + g * q.y * c, r: q.r, a0, a1, w: q.w } : { arc: false, nx: q.nx * c - g * q.ny * s, ny: q.nx * s + g * q.ny * c, d: q.d, a0: a0!, a1: a1!, w: q.w };
+}
+/** The front at a station that ports with different numbers of arms reach. Between two axes, of any of them, each port is a slice of its own half sector, turned or mirrored to its place. So it is the exact front of a few parts in each of these wedges, and no port is cut to the sector of another. */
+function frontHere(own: Own[], bore: Part | null, R: number, many: boolean) {
+  const S = Math.PI / shared(own.map((o) => Math.round(Math.PI / o.S))), axes = own.flatMap((o) => Array.from({ length: Math.round(S / o.S) + 1 }, (_, k) => k * o.S)).sort((a, b) => a - b).filter((a, i, all) => !i || a - all[i - 1] > 1e-9), spans = own.map((o) => o.parts.map(spanAt)), sum = { ...NONE };
+  for (let i = 1; i < axes.length; i++) {
+    const u = axes[i - 1], w = axes[i] - u, parts: Part[] = []; own.forEach((o, n) => { const k = Math.floor((u + w / 2) / o.S), flip = k % 2 === 1, f = (flip ? k + 1 : k) * o.S - u, a = flip ? f - w : -f; o.parts.forEach((q, j) => { if (spans[n][j][0] < a + w && spans[n][j][1] > a) parts.push(turned(q, f, flip)); }); }); if (bore) parts.push(bore);
+    const f = frontOf(parts, w, R, many && parts.length > 12), k = w / S; sum.perimeter += k * f.perimeter; sum.area += k * f.area; sum.sweep += k * f.sweep;
+  } return sum;
+}
 
 /** The port at a station x inside a piece after a web y. `ring`: a length whose flat end face has just come to this station; its port counts as it was cast, or not at all. */
 export function stationAt(c: Charge, p: Piece, x: number, y: number, ring?: Length, there = true) {
-  const parts: Part[] = [], od = odAt(c, p, x); let bore: Part | null = null; for (const l of portsOf(p)) {
-    const dz = gap(l, x); if (l === ring ? !there : dz > 0 && dz >= y * (1 - 1e-9)) continue; const e = l === ring ? 0 : dz ? Math.sqrt(y * y - dz * dz) : y;
-    for (const q of partsAt(halfOf(l.port!), e + cut(c, l, x))) { if (dz) q.w = y / Math.max(1e-9, e); if (q.arc && !q.x && !q.y && q.a1 === undefined) { if (!bore || q.r > (bore as typeof q).r) bore = q; } else parts.push(q); } // of the round fronts about the axis only the widest shows
+  const own: Own[] = [], od = odAt(c, p, x); let bore: Part | null = null; for (const l of portsOf(p)) {
+    const dz = gap(l, x); if (l === ring ? !there : dz > 0 && dz >= y * (1 - 1e-9)) continue; const e = l === ring ? 0 : dz ? Math.sqrt(y * y - dz * dz) : y, half = halfOf(l.port!); let parts: Part[] | null = null;
+    for (const q of partsAt(half, e + cut(c, l, x))) { if (dz) q.w = y / Math.max(1e-9, e); if (q.arc && !q.x && !q.y && q.a1 === undefined) { if (!bore || q.r > (bore as typeof q).r) bore = q; } else (parts ??= partsOf(own, half.S)).push(q); } // of the round fronts about the axis only the widest shows
   }
-  if (bore && !parts.length) { const q = bore as Extract<Part, { arc: true }>, R = od / 2; return q.r >= R ? { ...NONE, area: Math.PI * R * R } : { perimeter: 2 * Math.PI * q.r, area: Math.PI * q.r * q.r, sweep: 2 * Math.PI * q.r * (q.w ?? 1) }; } // round, as most stations are
-  if (bore) parts.push(bore); return parts.length ? frontOf(parts, sectorOf(p), od / 2, p.lengths.some((l) => l.port?.kind === 'drawn')) : NONE;
+  if (bore && !own.length) { const q = bore as Extract<Part, { arc: true }>, R = od / 2; return q.r >= R ? { ...NONE, area: Math.PI * R * R } : { perimeter: 2 * Math.PI * q.r, area: Math.PI * q.r * q.r, sweep: 2 * Math.PI * q.r * (q.w ?? 1) }; } // round, as most stations are
+  if (!own.length) return NONE; const many = p.lengths.some((l) => l.port?.kind === 'drawn'); if (own.length > 1) return frontHere(own, bore, od / 2, many);
+  const [{ S, parts }] = own; if (bore) parts.push(bore); return frontOf(parts, S, od / 2, many);
 }
 /** The distance from the axis to the burning surface at a station and at each angle, not cut at the case. 0 where the charge is still solid. */
 export function radiiAt(c: Charge, p: Piece, x: number, y: number, angles: number[], radii: (port: Port, y: number, angles: number[]) => number[]): number[] {
@@ -85,9 +113,11 @@ export function cellAt(c: Charge, from: number, to: number, y: number) {
 /** The web at which the last propellant between two stations goes. */
 function lastOf(c: Charge, from: number, to: number) {
   const R = fullOd(c, from, to) / 2; let most = 0; for (const p of c.pieces) {
-    const a = Math.max(from, p.from), b = Math.min(to, p.to), S = sectorOf(p), n = S === Math.PI ? 0 : 24; if (!(b > a)) continue;
-    for (let i = 0; i <= 4; i++) { const x = a + ((b - a) * i) / 4, at = (t: number) => webAt(c, p, x, R * Math.cos(t), R * Math.sin(t)); let k = 0, best = at(0); for (let q = 1; q <= n; q++) { const v = at((S * q) / n); if (v > best) { best = v; k = q; } }
-      if (n) { let lo = (S * Math.max(0, k - 1)) / n, hi = (S * Math.min(n, k + 1)) / n; for (let q = 0; q < 16; q++) { const u = 0.381966 * (hi - lo); if (at(lo + u) < at(hi - u)) lo += u; else hi -= u; } best = Math.max(best, at((lo + hi) / 2)); } most = Math.max(most, best); }
+    const a = Math.max(from, p.from), b = Math.min(to, p.to), look = anglesIn(p), n = look.length - 1; if (!(b > a)) continue;
+    for (let i = 0; i <= 4; i++) { const x = a + ((b - a) * i) / 4, at = (t: number) => webAt(c, p, x, R * Math.cos(t), R * Math.sin(t)), all = look.map(at), top = Math.max(...all); let best = top, tops = [all.indexOf(top)];
+      // ports with different numbers leave a ridge between many pairs of axes, each of another height: every one that could be the highest is climbed
+      if (n > 24) tops = all.flatMap((v, k) => (v >= (all[k - 1] ?? 0) && v >= (all[k + 1] ?? 0) && v > top - R * (look[Math.min(n, k + 1)] - look[Math.max(0, k - 1)]) ? [k] : []));
+      if (n) for (const k of tops) { let lo = look[Math.max(0, k - 1)], hi = look[Math.min(n, k + 1)]; for (let q = 0; q < 16; q++) { const u = 0.381966 * (hi - lo); if (at(lo + u) < at(hi - u)) lo += u; else hi -= u; } best = Math.max(best, at((lo + hi) / 2)); } most = Math.max(most, best); }
   } return most;
 }
 
@@ -102,7 +132,7 @@ export function cellsOf(c: Charge, count = 12): [from: number, to: number, piece
  * So a step down after a boost counts, and the thin last end of a tapered charge does not. An end burner has no case beside its face: its web is its length.
  */
 export function burnBack3(c: Charge, count = 12, n1 = 96): BurnBack {
-  const R = c.od / 2, spots = cellsOf(c, count), touch = spots.map(([a, b, i]) => { const p = c.pieces[i], R = fullOd(c, a, b) / 2; let w = Infinity; const S = sectorOf(p), n = S === Math.PI ? 0 : 24; for (const x of [a, (a + b) / 2, b]) for (let k = 0; k <= n; k++) { const t = n ? (S * k) / n : 0; w = Math.min(w, webAt(c, p, x, R * Math.cos(t), R * Math.sin(t))); } return w; });
+  const R = c.od / 2, spots = cellsOf(c, count), touch = spots.map(([a, b, i]) => { const p = c.pieces[i], R = fullOd(c, a, b) / 2; let w = Infinity; for (const x of [a, (a + b) / 2, b]) for (const t of anglesIn(p)) w = Math.min(w, webAt(c, p, x, R * Math.cos(t), R * Math.sin(t))); return w; });
   const last = spots.map(([a, b]) => lastOf(c, a, b)), burnout = Math.max(...last);
   // Webs at which something ends: a length touches the case or has burned out, or a flat face goes from one length of the march into the next. Even steps up to the first length that has gone, longer ones after it
   const firstGone = Math.min(...last.filter((v, i) => touch[i] < v - 1e-6 || v > 0)), faces = spots.flatMap(([a, b, i]) => { const p = c.pieces[i]; return [a, b].flatMap((x) => [...(p.fore ? [x - p.from] : []), ...(p.aft ? [p.to - x] : []), ...(portsOf(p).length > 1 ? portsOf(p).map((l) => gap(l, x)) : [])]); }), tidy = (a: number[]) => [...new Set(a.filter((v) => v > 1e-6 && v < burnout).map((v) => +v.toFixed(4)))], soft = tidy(faces), marks = tidy([...touch, ...last]).filter((m) => !soft.some((f) => Math.abs(f - m) < 1e-3)), ramp = 0.003 * R; let ys: number[] = [];

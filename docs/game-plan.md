@@ -466,6 +466,12 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   is read at its top, within 0.05%. Until version 6 of the orders the last frame with all of the charge alight could lie a step of the
   table earlier: a round bore that burns out all at once peaked up to 1.2% low. Still open: the time of the very last frame can be a whole
   step late when next to nothing burns in it (1 firing in 90), which moves the total time, and the heat that follows it, but not the action time.
+  Every length of a charge burns with its own port, also where the numbers of arms differ (five arms drawn by hand before seven slots): between
+  every two axes each port takes its own slice (`frontHere` in `grain3d.ts`, and `ringsOf` in `heat.ts` for the case). Until 26 December 2026 the smaller
+  sector was used for both, so the length with fewer arms had a wrong area: in the 3 of 180 random motors with two numbers the peak read 1.2, 1.5 and 35% high,
+  and the impulse 1.8% and 0.2% high and 12% low. Only a hand-drawn port with a star or slots behind it can be such a charge, and the button Random gives one now and
+  then. No order, rival, lesson or template has one, so the orders stay at version 6, and every other motor is the same to the last bit. Its burn-back takes about four times as long (0.1 to 0.6 s, and 2 s with
+  a smooth line). The first arm of both ports always points up: one port cannot be turned against the other.
 - **Resonance:** the three first waves along the chamber, with the real lengths and port area, and 1T, 2T and 1R for a round
   port of the same area. Linear growth: fed by the burning surface with a two-parameter response function (A = 14,
   B = 0.8, the same for every propellant), lost at a short nozzle, in flow turning and to particles of one size. The
