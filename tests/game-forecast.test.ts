@@ -3,7 +3,10 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { CONTRACT, burnBackOf, choose, fieldsOf, getField, rangeOf, review, reviewSteps, setField, toContract, type Check, type Order } from '../src/lib/game/contract.ts';
-import { FORE_SAYS, forecastOf, forecastSteps, makeAsker, marksOf, sayFore, shortOf, turnsOf } from '../src/lib/game/forecast.ts';
+import { EDGE, FORE_SAYS, forecastOf, forecastSteps, justShare, lineOfLoss, makeAsker, marksOf, othersOf, sayFore, sayJust, shortOf, spareSays, turnsOf } from '../src/lib/game/forecast.ts';
+import { planOf, termsOf } from '../src/lib/game/making.ts';
+import { cautionOf, lostOf } from '../src/lib/game/path.ts';
+import { swap } from '../src/lib/game/swap.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
@@ -53,7 +56,7 @@ test('line by line against the last check: what was met and would be missed is t
 test('the foot of the card: a count, and never a direction or an amount', () => {
   const m = MISSIONS[0], was = checked(m.draft, m.order), t = turnsOf(was, forecastOf(choose(m.draft, 'caseMat', 'carbon'), m.order).checks), s = sayFore(t), n = t.filter((q) => !q.is.pass).length;
   assert.equal(s.head, `Forecast: ${n} of ${t.length} lines would be missed`); assert.match(s.rest, /met at the last check\. Check to make it count\.$/); assert.match(sayFore(t, true).rest, /Take the option and check, to make it count\.$/);
-  assert.deepEqual(sayFore(turnsOf(was, was)), { ok: true, head: 'Forecast: every line would be met.', rest: ' The check makes it count, and says whether the batch would be taken.' }); assert.equal(sayFore(turnsOf(was, was), true).rest, ' Take the option and check, to make it count.');
+  assert.deepEqual(sayFore(turnsOf(was, was)), { ok: true, tone: 'ok', head: 'Forecast: every line would be met.', rest: ' The check makes it count, and says whether the batch would be taken.' }); assert.equal(sayFore(turnsOf(was, was), false, true).rest, ' Check to make it count.', 'with the risk in the forecast there is nothing left for the check to decide'); assert.equal(sayFore(turnsOf(was, was), true).rest, ' Take the option and check, to make it count.');
   for (const text of [s.head + s.rest, FORE_SAYS, sayFore(turnsOf(was, was)).head]) assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|larger|smaller|raise|lower|increase|reduce|\d\s?(mm|MPa|°C|kN|%)/i.test(text), text);
 });
 
@@ -76,7 +79,7 @@ test('nothing of a forecast is stored or sent, and nothing that counts works fro
   const writes = [...panel.matchAll(/[^.\w]checked = ([^;]{0,80})/g)].map((q) => q[1]); assert.ok(writes.length >= 6); for (const w of writes) assert.ok(/^(null|\{ d: design, r: review\(design, bb \?\? undefined, order\) \}|\{ \.\.\.checked, d(: design)? \})/.test(w), `checked = ${w}`);
   assert.ok(api.length > 2000 && !/foreNow|foreRow|liveRow|\blive\.|tryD|turnsOf/.test(api.replace(/get liveBeside[^\n]*\n/g, '')), 'what the page asks of the panel (misses, review, found, worth, bid) never reads the forecast');
   assert.match(panel, /get misses\(\) \{ return checked\?\.d === design \? checked\.r\.checks\.filter/); assert.match(panel, /review\(\) \{ if \(checked\?\.d !== design\) \{ checked = \{ d: design, r: review\(design, bb \?\? undefined, order\) \}/);
-  const worker = read('game/forecast.worker.ts'); assert.match(worker, /forecastOf\(d, o\)/, 'the worker runs the check with its own full burn-back');
+  const worker = read('game/forecast.worker.ts'); assert.match(worker, /forecastOf\(d, o, undefined, t\)/, 'the worker runs the check with its own full burn-back, and the plan of the batch with it');
 });
 
 test('the page: an answer is marks and not a sentence, what was told stays, and a drag draws the card once for each answer', () => {
@@ -94,7 +97,7 @@ test('joined with the caution and the lessons: a forecast speaks of the lines al
   const panel = read('game/panel.ts'), live = read('game/live.ts'), picker = read('game/picker.ts');
   // the caution waits for the check: under a forecast that of the last check stays, marked, and no green stands beside it
   assert.match(panel, /const backOf = \(d: MotorDesign\) => \{ const p = bb && !sandbox \? knownPlan\(d, hooks\.batch\(\)\) : undefined; return p \? cautionOf\(lostOf\(d, p\), d\) : null; \}, backNow = \(\) => backOf\(design\);/);
-  assert.match(panel, /\.\.\.keptCaution\(old!\.pass \? backOf\(checked!\.d\) : null\)/); assert.match(panel, /n\.prepend\(h\('span', \{ className: 'from' \}, 'Last check'\)\)/); assert.match(panel, /className: !v\.ok \? 'bad' : back \? '' : 'ok'/);
+  assert.match(panel, /\.\.\.\(fore\.lost \? \[\] : keptCaution\(old!\.pass \? backOf\(checked!\.d\) : null\)\)/, 'only while the forecast has no risk of its own'); assert.match(panel, /n\.prepend\(h\('span', \{ className: 'from' \}, 'Last check'\)\)/); assert.match(panel, /fore\.lost \|\| !\(old!\.pass && backOf\(checked!\.d\)\) \? 'ok' : ''/);
   assert.equal(sayFore([]).rest, ' The check makes it count, and says whether the batch would be taken.');
   // the recipe of a lesson that is done: under the row of a check, under what the last check was told, and under the plain rows of a forecast
   assert.match(panel, /kept: \(\.\.\.a: Parameters<typeof adviser0\.kept>\) => \{ const e = adviser0\.kept\(\.\.\.a\); return e && recipe\(e, a\[0\]\.key\); \}/); assert.match(panel, /\[recipe\(cureBox\(l\.key, 'Change', all, toRow\), l\.key\)\]/); assert.match(read('game/advise.ts'), /said\('lesson', /);
@@ -103,6 +106,44 @@ test('joined with the caution and the lessons: a forecast speaks of the lines al
   // one name of the cost and of the choice of thickness, in the lists too; the worker is started at the check
   assert.ok(!/'Cost of one'|Where it is thick/.test(picker)); assert.match(picker, /a\('cost', COST, '£'/); assert.match(picker, /'One thickness or two': 'Insulation thickness'/);
   assert.match(panel, /live\.drop\(\); live\.warm\(\);/); assert.match(live, /warm: start,/);
+});
+
+/** The second beginner's contract 1, as the journal has it: wound aramid, the insulation put right, and then the charge and the throat. `throat` moves the impulse by hairs. */
+const atTheTick = (throat: number) => { const m = MISSIONS[0]; let d = swap(m.draft, choiceOf('caseMat'), 'aramid', true, 32).design; for (const [k, v] of [['endInsulation', 6.7], ['insulation', 1.5], ['grainLength', 720], ['throatD', throat]] as const) d = setField(d, k, v); return { d, o: m.order, t: termsOf(null, m.order) }; };
+
+for (const m of MISSIONS) test(`the risk in a forecast is that of the check: ${m.name}, with every change`, () => {
+  const t = termsOf(null, m.order); let n = 0, back = 0; for (const d of [m.draft, m.chief, ...changesOf(m.draft), ...changesOf(m.chief).slice(0, 8)]) {
+    const there = structuredClone({ d, o: m.order, t }), f = forecastOf(there.d, there.o, undefined, there.t), l = lostOf(d, planOf(d, burnBackOf(d, 240, 96), t)); n++; // the worker against the plan that the card works out after a check
+    assert.deepEqual(f.lost, l, `${m.name} ${n}: the same losses`); assert.deepEqual(cautionOf(f.lost, d), cautionOf(l, d), 'a caution in the forecast is the caution of the check, and none is none'); if (cautionOf(l, d)) back++;
+    for (const j of f.just) { assert.ok(f.checks.find((c) => c.key === j.key)!.pass, 'only a line that is met is met only just'); assert.ok(j.share >= justShare(m.order.qty)); }
+    if (f.checks.every((c) => c.pass) && l.back && l.key === 'short') assert.ok(f.just.some((j) => j.key === 'impulse'), 'a batch that comes back for its impulse has the line marked');
+  }
+  assert.ok(n > 20, `${n} designs, ${back} with a caution`);
+});
+
+test('the tick leads to the edge no more: a line that is met with too little spare for the batch says so, and what spare the batch needs', () => {
+  const far = atTheTick(53.8), near = atTheTick(54.2), edge = atTheTick(54.6), of = (q: ReturnType<typeof atTheTick>) => forecastOf(q.d, q.o, undefined, q.t), imp = (f: ReturnType<typeof of>) => f.checks.find((c) => c.key === 'impulse')!;
+  const a = of(far), b = of(near), c = of(edge); for (const f of [a, b, c]) assert.ok(f.checks.every((q) => q.pass), 'every line is met in all three');
+  assert.ok(imp(a).is > imp(b).is && imp(b).is > imp(c).is && imp(c).is >= 50 && imp(a).is < 50.4, `${imp(a).is} ${imp(b).is} ${imp(c).is}`);
+  assert.deepEqual(a.just, [], 'with spare: no mark'); const jb = b.just.find((j) => j.key === 'impulse')!, jc = c.just.find((j) => j.key === 'impulse')!; assert.ok(jb && jc, 'at the edge: marked');
+  assert.ok(jc.share > jb.share && jb.share >= justShare(12)); assert.ok(Math.abs(jb.spare! - jc.spare!) < 0.05 && jb.spare! > 0.05 && jb.spare! < 0.6, `the spare is a property of the batch, the same wherever the line stands: ${jb.spare} ${jc.spare}`);
+  assert.ok(imp(b).is - 50 < jb.spare! && imp(a).is - 50 >= jb.spare! - 0.02, 'and the mark goes where the line has that spare');
+  // the share on paper is that of the plan, within the luck of two samples
+  const short = planOf(edge.d, burnBackOf(edge.d), edge.t).risk.short; assert.ok(short > 0 && jc.share / short > 0.5 && jc.share / short < 2, `${jc.share} against ${short}`);
+  const says = sayJust(jc, 12); assert.match(says, /^Met, but only just: the chance that one of the 12 motors falls short of it is (high|very high), \d+%\. Motors differ, and so do the days of the order\. A batch like this needs about 0\.\d kN·s of spare over the limit\.$/); assert.equal(spareSays(jc), `A batch like this needs about ${(Math.ceil(jc.spare! * 10) / 10).toFixed(1)} kN·s of spare over the limit.`);
+  assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|larger|smaller|raise|lower|increase|reduce|charge|throat|insulation/i.test(says), 'a property of the batch: no row and no direction');
+  assert.equal(lineOfLoss({ key: 'short', back: 'may' }), 'impulse'); assert.equal(lineOfLoss({ key: 'heat', back: 'will' }), 'heat'); assert.equal(lineOfLoss({ key: 'flaw', back: 'will' }), null, 'a flaw is looked for on Make: no line'); assert.equal(lineOfLoss({ key: 'short', back: null }), null);
+});
+
+test('a line on its limit does not flicker: it has one mark and one sentence on either side of the limit', () => {
+  const m = MISSIONS[0], was = checked(m.draft, m.order), at = (burst: number, wall = 0): Check[] => was.map((c) => (c.key === 'burst' ? { ...c, is: burst, value: burst.toFixed(4), pass: burst >= c.need } : c.key === 'impulse' ? { ...c, is: c.is - wall, value: (c.is - wall).toFixed(1) } : c));
+  const need = was.find((c) => c.key === 'burst')!.need, seen = [need * (1 - 1e-4), need * (1 + 1e-4), need * (1 - 3e-4), need * (1 + 5e-5)].map((v, i) => turnsOf(was, at(v, i * 0.1))); // the other size moves on, and the burst wavers by hairs
+  for (const t of seen) { assert.ok(t.find((q) => q.key === 'burst')!.edge); assert.deepEqual(othersOf(t, 'impulse').map((q) => `${q.kind} ${q.t.key}`), ['edge burst'], 'one mark, whichever side'); }
+  assert.equal(new Set(seen.map((t) => { const v = sayFore(t); return v.tone + v.head + v.rest; })).size, 1, 'and one sentence at the foot'); assert.match(sayFore(seen[0]).head, /^Forecast: “Burst ÷ maximum expected” stands right on its limit\.$/); assert.equal(sayFore(seen[0]).tone, 'warn');
+  assert.notEqual(seen[0].find((q) => q.key === 'burst')!.is.pass, seen[1].find((q) => q.key === 'burst')!.is.pass, 'the verdict itself is that of the check, to the last digit');
+  const off = turnsOf(was, at(need * (1 - 3 * EDGE))); assert.ok(!off.find((q) => q.key === 'burst')!.edge); assert.deepEqual(othersOf(off, 'impulse').map((q) => q.kind), ['breaks']); assert.equal(sayFore(off).tone, 'bad');
+  assert.deepEqual(othersOf(turnsOf(was, at(need * (1 + 3 * EDGE))), 'impulse'), [], 'met with room again: nothing to show'); assert.deepEqual(othersOf(turnsOf(was, was), null), []);
+  assert.deepEqual(othersOf(turnsOf(was, was), null, [{ key: 'impulse' }]).map((q) => `${q.kind} ${q.t.key}`), ['just impulse']);
 });
 
 test('every line has a short name, and no two of an order are alike', () => {
