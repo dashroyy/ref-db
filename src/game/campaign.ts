@@ -12,6 +12,7 @@ import { MISSIONS, anchorOf, missionOf, type Mission, type Page } from '../lib/g
 import { CUSTOMERS } from '../lib/game/orders.ts';
 import { medal, nameOf } from './board.ts';
 import { firm } from './company.ts';
+import { batchPays, pounds } from '../lib/game/company.ts';
 import { h } from './dom.ts';
 
 /** "Read first: Trade study, “Musts and wants”; …", each page a link to that section of the site. */
@@ -26,7 +27,7 @@ export function campaignPage(body: HTMLElement, q: CampaignHooks) {
   const words = (s: Stage) => { const so = s.back ? 'Sent back' : q.now === s.m.code ? 'On the bench' : q.has(s.m.code) ? 'Begun' : ''; return s.done ? `${s.done.total} ${nameOf(s.done.medal).toLowerCase()}` : !s.next ? so || 'Not started' : `Next${so ? `, ${so.toLowerCase()}` : ''}`; };
   const state = (s: Stage): Node[] => (s.done ? [medal(s.done.medal, 22), h('span', {}, h('b', { className: 'n' }, String(s.done.total)), words(s).replace(/^\d+/, ''))] : [h('span', { className: s.back ? 'bad' : s.next ? 'next' : '' }, words(s))]);
   const row = (s: Stage) => {
-    const { m } = s, who = CUSTOMERS[m.order.customer].name, box = h('details', { className: `stage${s.next ? ' at' : ''}`, 'data-k': m.code, open: q.open.has(m.code) }, h('summary', { 'aria-label': `${m.n}, ${m.name}: ${m.order.title}. ${who}. ${words(s)}` }, h('span', { className: 'n' }, String(m.n)), h('b', {}, m.name), h('span', {}, m.order.title), h('small', {}, who), h('span', { className: 'state' }, ...state(s))));
+    const { m } = s, who = CUSTOMERS[m.order.customer].name, paid = pounds(batchPays(m.order)), box = h('details', { className: `stage${s.next ? ' at' : ''}`, 'data-k': m.code, open: q.open.has(m.code) }, h('summary', { 'aria-label': `${m.n}, ${m.name}: ${m.order.title}. ${who}. A delivery pays ${paid}. ${words(s)}` }, h('span', { className: 'n' }, String(m.n)), h('b', {}, m.name), h('span', {}, m.order.title), h('small', {}, who), h('small', { className: 'pays', title: `A delivery pays ${paid} for the whole batch of ${m.order.qty}` }, `pays ${paid}`), h('span', { className: 'state' }, ...state(s))));
     const fill = () => { if (box.open && box.childElementCount === 1) box.append(q.paper(m)); }; fill(); box.ontoggle = () => { fill(); q.open[box.open ? 'add' : 'delete'](m.code); }; return box; // the paper is made when somebody looks at it
   };
   body.replaceChildren(h('p', {}, 'Nine contracts, written by hand. Eight of them follow the phases of the reference site, from Select to Release, and each turns on one decision. The last one needs all of them. You can take them in any order: the list only suggests one.'),
@@ -34,6 +35,8 @@ export function campaignPage(body: HTMLElement, q: CampaignHooks) {
     h('div', { className: 'stages' }, ...all.map(row)), h('p', { className: 'hint' }, 'The results count in your career and in the books of your company, like those of every other order. Customers, rivals and their bids are invented. Costs, days and points are game values.'));
 }
 
+/** The decision of an order of the campaign in short, for the line at the top of the report (lib/game/decided.ts), or null for another order. */
+export const decisionOf = (code: string, you: Side, shots: Shot[]) => { const m = missionOf(code); if (!m) return null; const d = debriefOf(m, you, shots); return { phase: m.phase, what: d.what, answered: d.answered }; };
 /** What decided it, the numbers that show it, how a chief engineer would have done it, and the pages to read. */
 export const lessonOf = (code: string, you: Side, shots: Shot[], site: string, lead?: Lead): Node[] | null => { const m = missionOf(code); return m && nodesOf(debriefOf(m, you, shots), m, site, lead ? leadTo(you.d, m.chief, lead) : []); };
 function nodesOf(d: Debrief, m: Mission, site: string, lead: Node[]): Node[] {

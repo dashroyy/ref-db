@@ -75,6 +75,14 @@ export function broughtOf(m: Money, one?: number): { head: string; why: string }
   const lost = again ? `, and ${m.lost === 1 ? 'a new motor for the one that was lost' : `${m.lost} new motors for those that were lost`} ${pounds(again)}` : '';
   return { head, why: `The customer paid ${pounds(paid)}, ${net < 0 && !lost ? 'but ' : ''}the batch cost ${pounds(made)}${part}${lost}.${plan}` };
 }
+/** A batch that was taken at a loss, for the line of the report. `mild`: it is one of the first orders of the company (`early`), where a loss is normal and no bad news, so the line is not red.
+ * `tip`: what brings a profit, in one line. Nothing for a batch that earned money, or that came back: that one has its own words. */
+export function lossOf(m: Money, early = false): { mild: boolean; tip: string } {
+  if (!m.taken || tens(incomeOf(m)) - tens(madeFor(m)) - tens(m.again) >= 0) return { mild: false, tip: '' };
+  return { mild: early, tip: `${early ? 'A loss on one of the first orders is normal. ' : ''}A profit comes when one motor costs less than the ${pounds(m.pays)} that the customer pays for it${m.lost ? ', and none is lost' : ''}.` };
+}
+/** What a delivery pays for the whole batch, for the board: the price of one motor × the motors of the order. */
+export const batchPays = (o: Pick<Order, 'rival' | 'weights' | 'qty'>) => payOf(o) * o.qty;
 /** A moment that has a year of four figures, so that its date can be cut from its text. */
 export const sane = (ms: number) => ms >= 0 && ms < 2.5e14;
 /** Money out of what was stored, or null. */

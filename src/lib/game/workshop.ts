@@ -5,12 +5,15 @@
 //             effectsOf(machine): its factors in words; idleFor(machine, design): why it does nothing for this motor, or ''
 //   Money     cashOf(result, workshop): what is left of the books; refuse(...): why it cannot be bought or sold now, or ''; buy(...), sell(...)
 //   Compare   effectOn(plan, owned, key): the plan of a motor without this machine and with it
+//             withMachines(lot, owned): what a batch that was made in the standard shop would have cost on the player's floor, and COUNTS: where the machines work and where they do not, in one line
 //
 // A machine makes nothing possible that was not possible before: every motor may be built from the first day. It makes the same motor cheaper, sooner or surer.
 // Every price and every factor here is a game value, tried on 60 orders: with all of them the same bid gains 10 to 15 points (tests/game-workshop.test.ts).
 
+import { billOf, type Bill } from './cost.ts';
 import { by, type Floor, type Lever } from './floor.ts';
-import { makeOf, type RouteKey } from './make.ts';
+import { makeOf, type RouteKey, type Shop } from './make.ts';
+import { massOf } from './mass.ts';
 import type { MotorDesign } from './motor.ts';
 import type { Plan } from './plan.ts';
 
@@ -115,4 +118,15 @@ export interface Effect { without: Plan; with: Plan; saves: number; none: boolea
 export function effectOn(plan: (floor?: Floor) => Plan, owned: readonly string[], key: string): Effect {
   const rest = owned.filter((k) => k !== key), a = plan(floorOf(rest)), b = plan(floorOf([...rest, key])), all = (p: Plan) => p.risk.lost + p.risk.short + p.risk.undelivered;
   return { without: a, with: b, saves: (a.cost - b.cost) * a.qty, none: Math.abs(a.cost - b.cost) < 5 && Math.abs(a.days - b.days) < 0.5 && all(a) === all(b) };
+}
+
+// ---- where the machines count ----
+/** The rule in one plain line, for the top of the workshop. The campaign, the rival, the weekly table and the lessons are made in the standard shop, so that a medal means the same for every company. */
+export const COUNTS = 'Your machines work in the contract of the day, in the offers and in the sandbox. The campaign, the lessons and the weekly table are made in the standard shop, as the rival’s motor is, so that medals stay comparable.';
+/** A batch of the campaign, made in the standard shop: what the very same batch would have cost with the machines that the player owns. The same motors and the same work done again, at the prices of that floor; `lost` motors are
+ * made again at what one costs there. Whole £10, as the report says its money. Null without a machine that works. */
+export function withMachines(lot: { design: MotorDesign; basis: { charge: number }; made: { bill: Bill; shop: Shop } }, qty: number, lost: number, owned: readonly string[]): { n: number; was: number; is: number; saves: number; says: string } | null {
+  const floor = floorOf(owned), n = working(owned).length; if (!floor || !n) return null; const tens = (v: number) => Math.round(v / 10) * 10, sum = (b: Bill) => tens(b.rows.reduce((s, r) => s + Math.round(r.once + r.each * qty), 0) + Math.round(b.rework)) + tens(lost * b.each);
+  const own = billOf(lot.design, massOf(lot.design, lot.basis.charge).parts, lot.basis.charge, qty, lot.made.shop, floor), was = sum(lot.made.bill), is = sum(own), saves = was - is, mine = n === 1 ? 'your machine' : `your ${n} machines`, pounds = (v: number) => `£${v.toLocaleString('en-GB')}`;
+  return { n, was, is, saves, says: saves >= 10 ? `With ${mine} the same batch would have cost ${pounds(is)} instead of ${pounds(was)}: ${pounds(saves)} less. The campaign is made in the standard shop; in the other contracts ${n === 1 ? 'it counts' : 'they count'}.` : `With ${mine} this batch would have cost the same: ${n === 1 ? 'it does not work' : 'none of them works'} on a motor like this one. The campaign is made in the standard shop; in the other contracts ${n === 1 ? 'it counts' : 'they count'}.` };
 }

@@ -97,7 +97,9 @@ import { roomOn } from '../lib/game/livery.ts';
 import { firm } from './company.ts';
 import { CALLING_KEY, callingOf, keepCalling, readCall } from '../lib/game/desk.ts';
 import { makeBoard, makeOrders } from './board.ts';
-import { lessonOf } from './campaign.ts';
+import { decisionOf, lessonOf } from './campaign.ts';
+import { decidedOf } from '../lib/game/decided.ts';
+import { withMachines } from '../lib/game/workshop.ts';
 import { burstIn } from '../lib/game/burstfirst.ts';
 import { chiefsOf } from '../lib/game/chiefs.ts';
 import { makeChiefSide } from './chiefside.ts';
@@ -882,7 +884,7 @@ function start() {
       const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); if (done) keepTaken({ code: o.code, title: o.title, total: done.total, d: own, made: { qty: o.qty, cost: bid.cost, days: bid.days }, v: GENERATOR }); greet.shut(); tellFirm();
       if (done) range.people.cheer(); // a medal: they hear of it too
       if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */
-      const one = all[firstOf(batch)]; if (one?.result && !one.result.firing.burst) reading = { code: o.code, d: own, q: standOf(own, one.result.firing, back, { seed: 1000 * o.seed + one.i + 1 }).report }; tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name, side.basis.floor?.key.split(',').length) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, side.basis.floor ? () => { const s = scoreOf(o, own, null); return s.state === 'accepted' ? s.lines : null; } : score.lines) : null, duel: duel.inReport(o, own, !!done), mission: lessonOf(o.code, side, all, site, { won: career.done.some((q) => q.code === o.code), see: () => chief_.open(o.code), compare: () => report.withChief(o.code) }),
+      const one = all[firstOf(batch)]; if (one?.result && !one.result.firing.burst) reading = { code: o.code, d: own, q: standOf(own, one.result.firing, back, { seed: 1000 * o.seed + one.i + 1 }).report }; tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name, side.basis.floor?.key.split(',').length) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, side.basis.floor ? () => { const s = scoreOf(o, own, null); return s.state === 'accepted' ? s.lines : null; } : score.lines) : null, duel: duel.inReport(o, own, !!done), decided: decidedOf(score, decisionOf(o.code, side, all)), machines: missionOf(o.code) ? (withMachines(batch, o.qty, lost, shop().owned)?.says ?? '') : '', mission: lessonOf(o.code, side, all, site, { won: career.done.some((q) => q.code === o.code), see: () => chief_.open(o.code), compare: () => report.withChief(o.code) }),
         moments: momentsOf(past, career, done, money), next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
     });
   };

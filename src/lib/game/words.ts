@@ -53,6 +53,7 @@ export const WORDS: Record<string, string> = {
   'Overall length': 'From the front plug to the exit of the nozzle.',
   'Propellant share': 'Propellant ÷ total mass, also called the mass fraction. The rest is dead weight. Large motors reach more than small ones.',
   'Weakest part': 'The part that fails first when the pressure rises, and the pressure that it takes.',
+  'Case material': 'What the tube and its domes are made of. A material that is strong for its weight needs less wall, so the case is lighter. Some stand less heat, and some cannot be welded.',
   'Case diameter': 'Outside diameter of the tube. A new diameter scales the wall, the insulation, the port and the bolts with it.',
   // the case
   Wall: 'Thickness of the tube. The burst pressure grows in step with it, and so does the weight.',
