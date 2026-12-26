@@ -3,7 +3,7 @@
 // round corner that the flame makes behind it, and the rest are even. At each one the surface is radiiAt() after the web of that place, so the picture is the burn-back.
 // Nothing is built again while the motor burns: the arrays keep their size, and only the numbers in them change. No three.js here, so that the tests can weigh it.
 // Units: mm of a 200 mm case, x from the front of the charge. What comes out is in metres from the middle of the charge, as the rest of the motor is.
-import { frontRadii, halfSector, repeatsOf, webTo, type Port } from '../lib/grain.ts';
+import { frontRadii, halfSector, webTo, type Port } from '../lib/grain.ts';
 import { cellsOf, odAt, radiiAt, sectorOf, type Charge, type Piece } from '../lib/grain3d.ts';
 import { at200, sizeOf } from '../lib/game/size.ts';
 import { chargeOf, type MotorDesign } from '../lib/game/motor.ts';
@@ -22,12 +22,9 @@ export function webField(real: MotorDesign) {
   } };
 }
 
-/** Half the angle after which every port of a piece repeats itself, for a picture of it. sectorOf() takes the smallest sector of them all, which is right only where all have one number: a port drawn with five arms before seven slots has no common sector but half the circle. */
-export function pictureSector(p: Piece): number { let n = 0; for (const l of p.lengths) { let a = l.port ? repeatsOf(l.port) : 1, b = n; if (a < 2) continue; while (b) [a, b] = [b, a % b]; n = a; } return Math.PI / (n || 1); }
-
 /** The angles of the skin, rad, and for each one its place in the half sector after which the ports repeat. The corners of a port as cast get an angle of their own. */
 function anglesOf(p: Piece, arc: { from: number; to: number }) {
-  const S = pictureSector(p), steps = S === Math.PI ? 144 : Math.max(6, Math.round((144 * S) / Math.PI)), own = Array.from({ length: steps + 1 }, (_, i) => (S * i) / steps), fixed = new Set([0, steps]), more: number[] = [], one = S === sectorOf(p);
+  const { S, least } = sectorOf(p), steps = S === Math.PI ? 144 : Math.max(6, Math.round((144 * S) / Math.PI)), own = Array.from({ length: steps + 1 }, (_, i) => (S * i) / steps), fixed = new Set([0, steps]), more: number[] = [], one = S === least;
   /** An angle that the skin must have: the nearest one goes there. Where the ports differ in number, two corners may want the same one, and then it is a new one. */
   const hold = (a: number) => { const i = Math.round((a / S) * steps); if (!(a > 1e-6 && a < S - 1e-6)) return; if (!fixed.has(i)) { own[i] = a; fixed.add(i); } else if (!one && [...more, ...[...fixed].map((j) => own[j])].every((v) => Math.abs(v - a) > 1e-3)) more.push(a); };
   for (const l of p.lengths) if (l.port && l.port.kind !== 'circular') {

@@ -4,7 +4,6 @@ import { radiiAt, sectorOf, webAt, type Charge, type Piece } from '../lib/grain3
 import { frontRadii, webTo, type BurnBack, type Port } from '../lib/grain.ts';
 import { bodiesOf, circlesOf, isLoose, lastWebOf } from '../lib/game/free.ts';
 import { repeatsOf } from '../lib/grain.ts';
-import { pictureSector } from './chargemesh.ts';
 import { isPlain, chargeOf, grainOd, liningOd, type MotorDesign } from '../lib/game/motor.ts';
 import { getField } from '../lib/game/contract.ts';
 import { motorSvg, motorSection } from '../lib/game/sketch.ts';
@@ -47,7 +46,7 @@ export function makeCross(hooks: CrossHooks) {
 
   // up in the picture is +y of the motor, which is +x of the port; +z is to the right
   const fill = () => {
-    const d = hooks.now(), bb = hooks.burned(); if (!bb) return; if (isLoose(d)) { apart(d); return; } const at = place(d), k = scale(), R = (at.p.lengths.find((l) => at.x <= l.to)?.od ?? at.c.od) / 2, half = pictureSector(at.p), least = sectorOf(at.p), A = half === least ? 72 : Math.round((36 * half) / least), N = 90;
+    const d = hooks.now(), bb = hooks.burned(); if (!bb) return; if (isLoose(d)) { apart(d); return; } const at = place(d), k = scale(), R = (at.p.lengths.find((l) => at.x <= l.to)?.od ?? at.c.od) / 2, { S: half, least } = sectorOf(at.p), A = half === least ? 72 : Math.round((36 * half) / least), N = 90;
     round = []; // the web is worked out on a grid of angles and radii, over half a sector, and the points of the picture read it from there
     const web = new Float32Array((A + 1) * (N + 1)); let most = 0; for (let i = 0; i <= A; i++) { const a = (half * i) / A, c = Math.cos(a), s = Math.sin(a); for (let j = 0; j <= N; j++) { const r = (R * j) / N, v = webAt(at.c, at.p, at.x, r * c, r * s); web[i * (N + 1) + j] = v; if (v > most && Number.isFinite(v)) most = v; } }
     const M = 400, times = Float32Array.from({ length: M + 2 }, (_, i) => hooks.timeOf((most * i) / M, at.cell)), timeOf = (v: number) => { const u = Math.min(M, (v / (most || 1)) * M), i = Math.floor(u); return times[i] + (u - i) * (times[i + 1] - times[i]); };
