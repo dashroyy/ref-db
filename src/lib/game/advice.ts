@@ -158,6 +158,8 @@ export async function look(d: MotorDesign, o: Order, key: string, q: { slice: nu
 // ---- in words ----
 /** A row to go to: of the design pane, or a group of the Make pane. */
 export type Row = Cure & { make?: 'route' | 'look' };
+/** Each row once, however many ways lead over it. */
+export const rowId = (r: Pick<Row, 'part' | 'key'>) => `${r.part} ${r.key}`, once = <T extends Pick<Row, 'part' | 'key'>>(all: T[], but: T[] = []) => all.filter((r, i) => all.findIndex((q) => rowId(q) === rowId(r)) === i && !but.some((q) => rowId(q) === rowId(r)));
 const SAME: Record<string, string[]> = { length: ['grainLength'], nozzle: ['throatD'], cover: ['insulation', 'endInsulation', 'hotInsulation'], bolts: ['bolts'], boltSize: ['bolts'] }, PANE: Part[] = ['case', 'insulation', 'charge', 'propellant', 'closure', 'throat', 'cone', 'plug', 'seal', 'motor'];
 /** The rows that a change belongs to. More than one only where several have to go together. */
 export function rowsOf(kind: string, d: MotorDesign): Row[] {

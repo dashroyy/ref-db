@@ -4,7 +4,8 @@
 // Where the player is brought, a line of the page may say what can be done there now (src/lib/game/ends.ts): the note goes with the next press.
 import { GROUPS, HOWTO, forTouch, type More, type Way } from '../lib/game/begin.ts';
 import { endOf, type Stand } from '../lib/game/ends.ts';
-import { glossary, lookFor, type Word } from '../lib/game/glossary.ts';
+import { lookFor } from '../lib/game/asking.ts';
+import { glossary, type Word } from '../lib/game/glossary.ts';
 import { LESSONS } from '../lib/game/lessons.ts';
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
@@ -60,12 +61,19 @@ export function makeHowto(go: (way: Way) => void, hooks: HowtoHooks) {
   const groups = (): { name: string; keys: string[] }[] => {
     if (!seek.value.trim()) return GROUPS.map((name, i) => ({ name, keys: HOWTO.filter((q) => q.group === i).map((q) => q.way) })); const f = lookFor(seek.value), all = [{ name: 'Words', keys: f.words.map((w) => `w:${w.name}`) }, { name: 'Chapters', keys: f.ways as string[] }]; return (f.word ? all : all.reverse()).filter((g) => g.keys.length);
   };
-  const none = () => h('p', { className: 'hint' }, 'No chapter and no word by that name. A size or a choice is found with the box over the picture.'), nameOf = (key: string) => of(key)?.want ?? wordOf(key).name;
+  const none = () => h('p', { className: 'hint' }, 'No chapter and no word by that name.'), LOST: Way[] = ['works', 'path'];
+  /** Nothing was found: the words that are spelt nearly so, and where somebody can start who does not know the word. */
+  const instead = () => {
+    const near = lookFor(seek.value).near, ask = (s: string) => { seek.value = s; seek.oninput!(new Event('input')); seek.focus({ preventScroll: true }); }, choose = (key: Way) => { seek.value = ''; seek.oninput!(new Event('input')); if (!wide) return key === 'works' ? inside(true) : leave(key); shown(key); list.querySelector<HTMLElement>('[aria-current]')?.focus({ preventScroll: true }); };
+    return h('section', { className: 'wk bk-none', 'aria-labelledby': 'bk-t' }, h('div', { className: 'bk-h', role: 'status' }, h('h3', { id: 'bk-t' }, `Nothing found for “${seek.value.trim()}”`), ...(near.length ? [h('p', { className: 'wk-w' }, 'Did you mean ', ...near.flatMap((s, i) => [i ? (i === near.length - 1 ? ' or ' : ', ') : '', h('button', { type: 'button', className: 'textual', 'data-near': s, onclick: () => ask(s) }, s)]), '?')] : [])),
+      h('p', {}, near.length ? 'Or start with one of these:' : 'Try one word for it, or start with one of these:'), h('div', { className: 'row' }, ...LOST.map((key) => h('button', { type: 'button', 'data-lost': key, onclick: () => choose(key) }, of(key)!.want))), h('p', { className: 'hint' }, 'A size or a choice is also found with the box over the picture.'));
+  }, nameOf = (key: string) => of(key)?.want ?? wordOf(key).name;
   /** What stands on the page of a word: its meaning, and where it is in the game. */
   const means = (w: Word) => [...(w.long ? [`In full: ${w.long}. `] : []), ...rich(w.say)], stands = (w: Word): (Node | string)[] => { const i = /^(six:|part:)/.test(w.pic) ? (w.pic.startsWith('part:') ? 0 : +w.pic.slice(4)) : -1; return [`You find it ${w.place.text[0].toLowerCase()}${w.place.text.slice(1)}.`, ...(i < 0 ? [] : [' ', h('button', { type: 'button', className: 'textual', onclick: () => { seek.value = ''; now = 'works'; inWorks = phone(); page.replaceChildren(); paint(); six!.go(i, true); } }, 'Move this picture yourself')])]; };
 
   // ---- on a wide page: the list and the chosen chapter ----
   const shown = (key: string) => {
+    if (!key) { now = ''; six?.stop(); view?.player.stop(); page.replaceChildren(instead()); return; } // an old page would look like the answer
     if (key === now && page.childElementCount) return; now = key; const q = of(key), w = q ? null : wordOf(key), way = key as Way; for (const b of list.querySelectorAll<HTMLElement>('[data-way]')) { if (b.dataset.way === key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
     if (way === 'works') { view?.player.stop(); six ??= works(); page.replaceChildren(six.box); six.play(); return; }
     six?.stop(); const s = sceneOf(key); if (!view) view = picture(s); else view.set(s);
@@ -75,18 +83,18 @@ export function makeHowto(go: (way: Way) => void, hooks: HowtoHooks) {
   // Resting on a name shows its picture at once. On the way to the picture the pointer crosses other names: moving to the right is not resting
   let rest = 0, was: PointerEvent | null = null; list.addEventListener('pointermove', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-way]'), aside = !!was && e.clientX - was.clientX > Math.abs(e.clientY - was.clientY); was = e; clearTimeout(rest); if (e.pointerType !== 'mouse' || !b) return; rest = window.setTimeout(() => shown(b.dataset.way!), aside ? 220 : 60); }); list.addEventListener('pointerleave', () => { clearTimeout(rest); was = null; });
   left.addEventListener('keydown', (e) => { const all = [...list.querySelectorAll<HTMLElement>('[data-way]')], i = all.indexOf(document.activeElement as HTMLElement), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key]; if (!all.length || to === undefined || (i < 0 && e.key !== 'ArrowDown')) return; e.preventDefault(); if (to < 0) seek.focus(); else all[Math.min(all.length - 1, to)].focus(); });
-  seek.oninput = () => { if (!wide) return cards(); const best = fill(); list.scrollTop = 0; if (best) shown(best); }; seek.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); list.querySelector<HTMLElement>('[data-way]')?.focus(); } else if (e.key === 'Escape' && seek.value) { e.preventDefault(); e.stopPropagation(); seek.value = ''; seek.oninput!(e); } };
+  seek.oninput = () => { if (!wide) return cards(); const best = fill(); list.scrollTop = 0; shown(best ?? ''); }; seek.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); list.querySelector<HTMLElement>('[data-way]')?.focus(); } else if (e.key === 'Escape' && seek.value) { e.preventDefault(); e.stopPropagation(); seek.value = ''; seek.oninput!(e); } };
 
   // ---- on a phone: cards ----
   const drop = () => { for (const o of open) o.shut(); open = []; }, near = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) { near.unobserve(e.target); const box = e.target as HTMLElement, p = picture(sceneOf(box.dataset.pic!)); box.parentElement!.querySelector('.bk-act')!.append(p.stop); box.replaceWith(p.box); open.push(p); } }, { rootMargin: '240px' });
   const cards = () => {
     drop(); const all = groups(), card = (key: string) => { const q = of(key), w = q ? null : wordOf(key), box = h('div', { className: 'bk-pic', 'data-pic': key }); near.observe(box); return h('article', { className: 'bk-c' }, box, h('h4', {}, nameOf(key)), h('p', {}, ...(w ? means(w) : [says(q!)])), h('p', { className: 'hint bk-more' }, ...(w ? stands(w) : deeper(q!.more))), h('div', { className: 'bk-act' }, h('button', { type: 'button', className: key === 'works' ? 'main' : '', 'data-take': key, onclick: () => (w ? visit(w) : key === 'works' ? inside(true) : leave(q!.way)) }, key === 'works' ? 'Open the six pictures' : key === 'tour' ? 'Start the tour' : 'Take me there'))); };
-    list.replaceChildren(...(all.length ? all.flatMap((g) => [h('h3', {}, g.name), ...g.keys.map(card)]) : [none()]));
+    list.replaceChildren(...(all.length ? all.flatMap((g) => [h('h3', {}, g.name), ...g.keys.map(card)]) : [instead()]));
   };
   /** The first chapter fills a phone, with a way back to the cards. */
   const inside = (on: boolean) => { inWorks = on; if (on) { drop(); six ??= works(); page.replaceChildren(h('button', { type: 'button', className: 'textual bk-back', onclick: () => inside(false) }, 'All chapters'), six.box); six.play(); book.replaceChildren(page); } else { six?.stop(); page.replaceChildren(); book.replaceChildren(left); cards(); } book.scrollTop = win.body.scrollTop = 0; (on ? page.querySelector<HTMLElement>('.bk-back') : list.querySelector<HTMLElement>('[data-take]'))?.focus({ preventScroll: true }); };
 
   const paint = () => { wide = !phone(); drop(); if (wide) { book.replaceChildren(left, page); page.replaceChildren(); fill(); shown(now); } else inside(inWorks); }; win.body.append(book);
   addEventListener('resize', () => { if (win.box.open && wide === phone()) paint(); }); win.box.addEventListener('close', () => { drop(); view?.player.stop(); six?.stop(); });
-  return { box: win.box, get works() { return six; }, get view() { return view; }, /** A note stands at a place now. */ get noted() { return !!place; }, /** A chapter by its way, or a word as w:Name. */ open(at?: string) { hush(); if (at) { now = at; inWorks = at === 'works' && phone(); page.replaceChildren(); } if (seek.value) seek.value = ''; page.replaceChildren(); paint(); win.open(); if (wide) list.querySelector<HTMLElement>('[aria-current]')?.focus({ preventScroll: true }); } };
+  return { box: win.box, get works() { return six; }, get view() { return view; }, /** A note stands at a place now. */ get noted() { return !!place; }, /** A chapter by its way, or a word as w:Name. */ open(at?: string) { hush(); if (at) { now = at; inWorks = at === 'works' && phone(); page.replaceChildren(); } if (seek.value) seek.value = ''; now ||= 'works'; page.replaceChildren(); paint(); win.open(); if (wide) list.querySelector<HTMLElement>('[aria-current]')?.focus({ preventScroll: true }); } };
 }

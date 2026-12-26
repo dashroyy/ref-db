@@ -1,7 +1,8 @@
 // "Is one change enough?": the demonstration and the nine contracts of the campaign, line by line. The generated orders are in game-advice-orders.test.ts.
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { adviceFor, look, rowsOf, wayOf, type Advice, type Found } from '../src/lib/game/advice.ts';
+import { adviceFor, look, once, rowId, rowsOf, wayOf, type Advice, type Found } from '../src/lib/game/advice.ts';
 import { CONTRACT, review, toContract } from '../src/lib/game/contract.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { lessonOfLine } from '../src/lib/game/next.ts';
@@ -20,6 +21,11 @@ test('the demonstration: both lines have more than one good answer', () => {
 
 for (const m of MISSIONS) test(`campaign, ${m.name}: every row in an answer is enough, as it says`, () => {
   const missed = review(m.draft, undefined, m.order).checks.filter((c) => !c.pass); for (const c of missed) { const f = answerTo(m.draft, m.order, c.key); assert.ok(f.list.length || f.near || f.burst || lessonOfLine(c.key), `${c.key}: a row, or a lesson`); }
+});
+
+test('a row has one link in a line, however many ways lead over it', () => {
+  const r = (part: string, key: string) => ({ part, key }) as { part: 'case'; key: string }; assert.deepEqual(once([r('case', 'wall'), r('throat', 'throatD'), r('case', 'wall')]).map(rowId), ['case wall', 'throat throatD']); assert.deepEqual(once([r('case', 'wall'), r('case', 'look')], [r('case', 'wall')]).map(rowId), ['case look']);
+  const page = readFileSync(new URL('../src/game/advise.ts', import.meta.url), 'utf8'); assert.match(page, /\.\.\.once\(names\)\.map\(/); assert.ok(!/name = \(r: Row\) => textLink/.test(page), 'a row that is named again is no second link');
 });
 
 test('with pauses the answer is the same, the first one comes early, and nobody waits for a motor that has gone', async () => {

@@ -61,6 +61,13 @@ export function moneyOf(o: Pick<Order, 'rival' | 'weights' | 'qty'>, b: Pick<Bil
 export const incomeOf = (m: Money) => (m.taken ? m.pays * m.qty : 0), madeFor = (m: Money) => Object.values(m.bill).reduce((a, v) => a + v, 0);
 /** The result of a contract, £: income − what the batch cost − the motors that were made again. */
 export const netOf = (m: Money) => incomeOf(m) - madeFor(m) - m.again;
+/** What a contract brought, for the report of its delivery: the result first, and then everything that made it so. The parts add up to it. */
+export function broughtOf(m: Money): { head: string; why: string } {
+  const net = netOf(m), made = madeFor(m), redone = m.bill.redone ?? 0, head = net < 0 ? `This contract lost ${pounds(-net)}.` : `This contract brought ${pounds(net)}.`;
+  if (!m.taken) return { head, why: `A batch that is sent back pays nothing, and this one cost ${pounds(made)} to make.` };
+  const paid = `The customer paid ${pounds(incomeOf(m))}`, again = m.again ? `, and ${m.lost === 1 ? 'a new motor for the one that was lost' : `${m.lost} new motors for those that were lost`} ${pounds(m.again)}` : '';
+  return { head, why: `${paid}, ${net < 0 && !again ? 'but ' : ''}the batch cost ${pounds(made)}${again}.${redone > Math.abs(net) ? ` In that cost, ${pounds(redone)} is for work done again in the shop.` : ''}` };
+}
 /** A moment that has a year of four figures, so that its date can be cut from its text. */
 export const sane = (ms: number) => ms >= 0 && ms < 2.5e14;
 /** Money out of what was stored, or null. */
