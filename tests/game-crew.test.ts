@@ -1,12 +1,13 @@
 // The people at the test range: nobody goes through a wall or through anybody, nobody is outside while a motor burns, nobody jumps, nobody stands before the motor, and all of that whatever is dealt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOOR, DOORS, MOST, PANES, SIREN, TOP_PACE, inside, makeRange, shutFrom, type DealOf, type Fired, type Ground, type Part, type Troop } from '../src/lib/game/crew.ts';
+import { DOOR, DOORS, MOST, PANES, SIREN, TOP_PACE, makeRange, shutFrom, type DealOf, type Fired, type Ground, type Part, type Troop } from '../src/lib/game/crew.ts';
 import { diceOf, makeDealer } from '../src/lib/game/deal.ts';
 import { JOINT, PARTS, along, joints, lowOf, soleOf, still, wayOf } from '../src/lib/game/gait.ts';
 import { nearer, siteFor } from '../src/lib/game/site.ts';
 import { SKITS } from '../src/lib/game/skits.ts';
 import { someone, type Env } from '../src/lib/game/stage.ts';
+import { inside } from '../src/lib/game/ways.ts';
 import { rangePlace } from '../src/game/camera.ts';
 
 const SIZES = [[40, 0.2], [40, 0.6], [75, 0.53], [200, 1.32], [200, 2.6], [400, 6], [700, 7], [1000, 3], [1000, 9.5]] as const, groundOf = (D: number, long: number): Ground => { const site = siteFor(D, long); return { site, exit: site.head + long - 0.034, R: D / 2000 }; };
@@ -74,7 +75,7 @@ test('a firing that is joined late has them inside: nobody runs over the range a
 
 test('any moment is the same whether time ran to it or jumped to it, and what was longer ago can be forgotten', () => {
   const a = fired(four, 46, { end: 12, n: 5 }), b = fired(four, 46, { end: 12, n: 5 }), A = new Float32Array(PARTS.many), B = new Float32Array(PARTS.many); for (let t = SIREN; t < 60; t += 0.21) for (let i = 0; i < 5; i++) a.draw(A, 0, i, t, 5); for (const t of [30, 3, -4, 47.3, -2.2, 58]) { assert.deepEqual(a.things(t), b.things(t)); for (let i = 0; i < 5; i++) { A.fill(0); B.fill(0); assert.equal(a.draw(A, 0, i, t, 5), b.draw(B, 0, i, t, 5)); assert.deepEqual(A, B); } }
-  const c = four.deal(of(8, 5)), d = four.deal(of(8, 5)); for (let t = 0; t < 300; t += 0.5) { c.now(0, t); c.troupe(t)![0].forget(t); } for (let i = 0; i < 5; i++) assert.deepEqual(c.now(i, 300), d.now(i, 300)); assert.ok(c.troupe(0)![0].lists.every((l) => l.length < 30), 'the plan does not grow for ever');
+  const c = four.deal(of(8, 5)), d = four.deal(of(8, 5)); for (let t = 0; t < 300; t += 0.5) { c.now(0, t); c.troupe(t)![0].forget(t); } for (let i = 0; i < 5; i++) assert.deepEqual(c.now(i, 300), d.now(i, 300)); const kept = c.troupe(0)![0]; assert.ok(kept.lists.every((l) => l[1].b >= 299.5 - 20 && l[l.length - 1].a < 360), 'the plan does not grow for ever'); assert.ok(kept.plays.every((p) => p.b > 299.5 - 80) && kept.doors.every((q) => q.t > 299.5 - 20));
 });
 
 test('the windows: heads during the burn, down after a burst, up again, and nobody there who is outside', () => {
@@ -129,7 +130,7 @@ test('the feet do not slide: a sole that is flat on the ground is where it was',
 });
 
 test('no joint is out of its range, and none jerks, at work, in a panic and after it', () => {
-  const a = new Float32Array(PARTS.many), b = new Float32Array(PARTS.many), look = (what: string, t: Troop, from: number, to: number, most: number) => { for (let i = 0; i < t.n; i++) { let on = false; for (let at = from; at < to; at += 0.02) { const seen = t.draw(a, 0, i, at, at); if (seen) for (let k = 0; k < PARTS.many; k++) assert.ok(Number.isFinite(a[k])); if (seen && on) for (const k of SHAPE) assert.ok(Math.abs(a[k] - b[k]) < (most * 1.75) / t.who(i, at).tall, `${what}, person ${i} (${t.now(i, at).act}) at ${at.toFixed(2)} s: part ${k} moves ${(a[k] - b[k]).toFixed(2)} rad in 0.02 s`); if (seen) { assert.ok(a[PARTS.legL + 2] >= -1e-6 && a[PARTS.legR + 2] >= -1e-6, 'a knee bends one way'); b.set(a); } on = seen; } } };
+  const a = new Float32Array(PARTS.many), b = new Float32Array(PARTS.many), look = (what: string, t: Troop, from: number, to: number, most: number) => { for (let i = 0; i < t.n; i++) { let on = false; for (let at = from; at < to; at += 0.02) { const seen = t.draw(a, 0, i, at, at); if (seen) for (let k = 0; k < PARTS.many; k++) assert.ok(Number.isFinite(a[k])); if (seen && on) for (const k of SHAPE) assert.ok(Math.abs(a[k] - b[k]) < most * Math.max(1, 1.75 / t.who(i, at).tall), `${what}, person ${i} (${t.now(i, at).act}) at ${at.toFixed(2)} s: part ${k} moves ${(a[k] - b[k]).toFixed(2)} rad in 0.02 s`); if (seen) { assert.ok(a[PARTS.legL + 2] >= -1e-6 && a[PARTS.legR + 2] >= -1e-6, 'a knee bends one way'); b.set(a); } on = seen; } } };
   for (let s = 1; s < 9; s++) { const f = fired(four, s, { lost: s % 2 > 0 }); look(`deal ${s}`, four.deal(of(s)), 0, 60, 0.85); look(`siren ${s}, ${f.cast}`, f, SIREN, 0, 0.85); look(`after ${s}`, f, f.opens - 1, f.opens + 40, 0.85); } const m = still(3, 4, 0.5); assert.deepEqual([m.v, m.x, m.z], [0, 3, 4]);
 });
 

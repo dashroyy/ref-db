@@ -2,11 +2,12 @@
 // time (stage.ts and skits.ts). While nothing is fired that follows from a clock. From the siren on it is the time of the firing: at any moment of it each of them has one place, also after a jump. Whoever is
 // outside runs for the nearest door, which is shut before the ignition. Nobody is outside while a motor burns.
 // The places follow the stand, which grows with the motor (site.ts). All of it is a drawing. Pure: no DOM and no three.js. Metres and seconds; x goes down the range, and the cameras stand at z > 0.
-import { along, bend, hop, joints, near, slipping, smooth, spotAt, still, waver, wayOf, PARTS, type Act, type Moment, type Pace, type Way, type Who } from './gait.ts';
+import { along, hop, joints, near, slipping, smooth, spotAt, still, waver, wayOf, PARTS, type Act, type Moment, type Pace, type Way, type Who } from './gait.ts';
 import type { Dealer, Dice } from './deal.ts';
 import { CHORES, SKITS } from './skits.ts';
 import { grow, makeTroupe, someone, type Env, type Frame, type P3, type Place, type Post, type Skit, type Thing, type Troupe } from './stage.ts';
 import type { Site } from './site.ts';
+import { far, inside, makeWays, type Rect, type XZ } from './ways.ts';
 
 /** Buildings that stand outside the shadow map: [x, z, half width, half depth, height]. */
 export const HOUSES = [[-2.5, -31.5, 6.4, 2.8, 2.5], [-13.6, -33.4, 3.6, 2.6, 3.1], [-20.4, -30.4, 1.8, 1.6, 2.1], [21.6, -7.6, 1.15, 0.55, 1.45], [-12.2, -9.6, 1.9, 1.5, 2.5]] as const;
@@ -19,8 +20,6 @@ export const DOORS = LEAF.map(([house, t]) => ({ house, t, x: HOUSES[house][0] +
 export const PANES = [{ pane: 0, x: -4.4, wide: 1.6, house: 0 }, { pane: 1, x: -1.6, wide: 1.6, house: 0 }, { pane: 3, x: -11.45, wide: 1.5, house: 4 }] as const;
 export const SIREN = -6, MOST = 6, TOP_PACE = 6.5; // s before ignition; people; m/s
 
-type XZ = readonly [number, number];
-export type Rect = readonly [x0: number, x1: number, z0: number, z1: number];
 /** What the people need to know of the place: the stand, the exit of the motor and half its diameter, m. */
 export interface Ground { site: Site; exit: number; R: number }
 
@@ -34,23 +33,6 @@ export function blocks(g: Ground): Rect[] {
 }
 /** Before a firing the camera looks this way, x for each m of z (camera.ts). A dark figure right behind the cone would take its outline away: nobody stands or goes there, up to some way back, in steps. */
 const VIEW = 0.72, cone = (g: Ground) => 3.5 * g.R, veil = (g: Ground): Rect[] => { const f = front(g), n = 6, d = (3.8 + f) / n; return Array.from({ length: n }, (_, k) => { const z0 = f - k * d, z1 = z0 - d; return [g.exit - cone(g) + VIEW * z1, g.exit + VIEW * z0, z1, z0] as const; }); };
-const far = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]), NEAR = 0.36, ROUND_IT = 0.40; // m that a way keeps from what stands there, and that its corners do
-const hits = (a: XZ, b: XZ, r: Rect, e: number) => { let t0 = 0, t1 = 1; for (const k of [0, 1] as const) { const d = b[k] - a[k], lo = r[2 * k] - e - a[k], hi = r[2 * k + 1] + e - a[k]; if (Math.abs(d) < 1e-9) { if (lo > 0 || hi < 0) return false; continue; } const p = lo / d, q = hi / d; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } return t0 < t1 - 1e-9; };
-export const inside = (p: XZ, r: Rect, e = 0) => p[0] > r[0] - e && p[0] < r[1] + e && p[1] > r[2] - e && p[1] < r[3] + e;
-/** How far a point is from a thing, along one of the axes. */
-const off = (p: XZ, r: Rect) => Math.max(r[0] - p[0], p[0] - r[1], r[2] - p[1], p[1] - r[3]) - 1e-3;
-/** The shortest way round everything, from corner to corner. */
-function makeMap(rects: readonly Rect[]) {
-  const nodes = rects.flatMap((r): XZ[] => [[r[0], r[2]], [r[0], r[3]], [r[1], r[2]], [r[1], r[3]]].map(([x, z], i) => [x + (i < 2 ? -ROUND_IT : ROUND_IT), z + (i % 2 ? ROUND_IT : -ROUND_IT)])).filter((p) => p[1] < 0 && Math.abs(p[0]) < 32 && p[1] > -36 && !rects.some((r) => inside(p, r, NEAR)));
-  /** Somebody may stand nearer to a thing than a way passes it: what they stand at does not hold them. */
-  const open = (a: XZ, b: XZ) => !rects.some((r) => { const e = Math.min(NEAR, off(a, r), off(b, r)); return hits(a, b, r, Math.max(0.02, e)); }), link = nodes.map((a) => nodes.map((b) => (a !== b && open(a, b) ? far(a, b) : Infinity)));
-  return (a: XZ, b: XZ): XZ[] => {
-    if (open(a, b)) return [a, b]; const n = nodes.length, d = nodes.map((p) => (open(a, p) ? far(a, p) : Infinity)), from = new Array<number>(n).fill(-1), done = new Array<boolean>(n).fill(false), end = nodes.map((p) => (open(p, b) ? far(p, b) : Infinity));
-    for (;;) { let k = -1; for (let i = 0; i < n; i++) if (!done[i] && d[i] < Infinity && (k < 0 || d[i] < d[k])) k = i; if (k < 0) break; done[k] = true; for (let i = 0; i < n; i++) if (d[k] + link[k][i] < d[i]) { d[i] = d[k] + link[k][i]; from[i] = k; } }
-    let k = -1; for (let i = 0; i < n; i++) if (d[i] + end[i] < (k < 0 ? Infinity : d[k] + end[k])) k = i; const out: XZ[] = [b]; for (; k >= 0; k = from[k]) out.unshift(nodes[k]); out.unshift(a); return out;
-  };
-}
-
 // ---- where they are at work ----
 /** Where they stand, what they look at, and what they do there. They stand behind the motor as the cameras see it. */
 export function places(g: Ground): Record<string, readonly [x: number, z: number, tx: number, tz: number, acts: readonly Act[], w?: number]> {
@@ -89,16 +71,8 @@ const open = (list: readonly Cross[], d: number, t: number) => { let k = 0; for 
 
 /** All that follows from the place: the ways are laid out once for each stand. */
 export function makeRange(g: Ground) {
-  const rects = blocks(g), all_ = [...rects, ...veil(g)], route = makeMap(all_), spots = places(g), indoors = (d: number): Moment => { const { x, z } = DOORS[d]; return still(x + 1.35, z - INTO - 0.12, Math.PI / 2); };
-  const indoors_ = (q: XZ) => DOORS.some((d) => Math.abs(q[0] - d.x) < 1.8 && q[1] < d.z + 0.35 && q[1] > d.z - DOOR.deep);
-  const clear = (b: XZ[]) => all_.every((o) => { const e = Math.min(0.24, off(b[0], o), off(b[b.length - 1], o)); return !b.some((q, i) => i > 0 && !indoors_(q) && !indoors_(b[i - 1]) && hits(b[i - 1], q, o, Math.max(0.02, e))); });
-  /** Corners become bends, as wide as there is room for. */
-  const bends = (p: XZ[], r = 0.8): XZ[] => { for (const k of [r, 0.6, 0.35]) { const b = bend(p, k); if (clear(b)) return b; } return bend(p, 0.2); };
-  const beside = (a: XZ, b: XZ, p: XZ) => { const x = b[0] - a[0], z = b[1] - a[1], u = Math.min(1, Math.max(0, ((p[0] - a[0]) * x + (p[1] - a[1]) * z) / (x * x + z * z + 1e-9))); return far([a[0] + u * x, a[1] + u * z], p); };
-  /** Round those who stand in the way, on the side that is nearer. */
-  const past = (way: XZ[], others: readonly XZ[]): XZ[] => { const p = [...way]; for (let i = 1; i + 1 < p.length; i++) { const o = others.find((e) => far(e, p[i]) < 0.65); if (!o) continue; let least = Infinity, at = p[i]; for (let k = 0; k < 12; k++) { const q: XZ = [o[0] + 0.85 * Math.cos(k * 0.5236), o[1] + 0.85 * Math.sin(k * 0.5236)], long = far(p[i - 1], q) + far(q, p[i + 1]) + 3 * others.reduce((s, e) => s + Math.max(0, 0.65 - Math.min(beside(p[i - 1], q, e), beside(q, p[i + 1], e))), 0); if (long < least && clear([p[i - 1], q, p[i + 1]])) { least = long; at = q; } } p[i] = at; }
-    return p.flatMap((b, i) => { if (!i || !others.length) return [b]; const a = p[i - 1], L = far(a, b), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, met = others.map((o) => ({ o, u: (o[0] - a[0]) * ux + (o[1] - a[1]) * uz, d: (o[1] - a[1]) * ux - (o[0] - a[0]) * uz })).filter((q) => Math.abs(q.d) < 0.7 && q.u > 0.35 && q.u < L - 0.35).sort((x, y) => x.u - y.u);
-    return [...met.flatMap(({ o, d }): XZ[] => { const side = d > 0 ? -0.85 : 0.85; let best: XZ[] = [], most = 0.3; for (const k of [side, -side, 1.5 * side, -1.5 * side]) { const q: XZ = [o[0] - uz * k, o[1] + ux * k]; if (!clear([a, q, b])) continue; const free = Math.min(...others.map((e) => Math.min(beside(a, q, e), beside(q, b, e)))); if (free > most + 0.02) { most = free; best = [q]; } if (free > 0.65) break; } return best; }), b]; }); };
+  const rects = blocks(g), all_ = [...rects, ...veil(g)], spots = places(g), indoors = (d: number): Moment => { const { x, z } = DOORS[d]; return still(x + 1.35, z - INTO - 0.12, Math.PI / 2); };
+  const indoors_ = (q: XZ) => DOORS.some((d) => Math.abs(q[0] - d.x) < 1.8 && q[1] < d.z + 0.35 && q[1] > d.z - DOOR.deep), { route, clear, bends, past } = makeWays(all_, ([x, z]) => z < 0 && Math.abs(x) < 32 && z > -36, indoors_);
   /** The way from one place to another; a number is a door. */
   const between = (a: Moment, from: number | null, b: Moment, to: number | null, who: Who, v = who.pace, others: readonly XZ[] = []): Way => { const A: XZ[] = from === null ? [[a.x, a.z]] : doorway(from, true), B: XZ[] = to === null ? [[b.x, b.z]] : doorway(to), mid = route(A[A.length - 1], B[0]); return wayOf(bends([...A.slice(0, -1), ...past([A[A.length - 1], ...mid.slice(1, -1), B[0]], others), ...B.slice(1)]), a.h, b.h, { v }, who.tall); };
   // where an act can be played: a net over the yard behind the stand, with the room to both sides of each point

@@ -328,7 +328,7 @@ function start() {
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     autoScale(false); if (m === 'range') { warned = null; sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); range.people.enter(); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
-    setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; tips.close(); making_.show(making); hallView.tell(); hallView.follow(); limits(hallView.on); if (making) setTimeout(() => tips.tell('make'), 400); aimAt(hallView.on ? 'hall.near' : making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
+    setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; tips.close(); making_.show(making); hallView.tell(); if (making) hallView.hall?.folk.enter(); hallView.follow(); limits(hallView.on); if (making) setTimeout(() => tips.tell('make'), 400); aimAt(hallView.on ? 'hall.near' : making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
 
   // ---- panels ----
@@ -576,7 +576,7 @@ function start() {
   // what the people have played lately, so that it does not come again soon: the names of the last 24 acts, the latest first
   const ACTS_KEY = 'refdb-motor-acts', acts = makeDealer((() => { try { return (localStorage.getItem(ACTS_KEY) ?? '').split(' ').filter((s) => /^[a-z]{1,16}$/.test(s)); } catch { return []; } })(), (last) => { try { localStorage.setItem(ACTS_KEY, last.join(' ')); } catch { /* private window */ } });
   let peopled: typeof hallView.hall = null;
-  const folkMany = () => (!folk || rough ? 0 : phone() ? 3 : { low: 4, medium: 5, high: 6, ultra: 6 }[q]);
+  const folkMany = () => (!folk || rough ? 0 : phone() ? 3 : { low: 4, medium: 5, high: 6, ultra: 6 }[q]), shopMany = () => (!folk || rough ? 0 : phone() ? 6 : { low: 7, medium: 10, high: 13, ultra: 14 }[q]); // at the range, and in the middle of the hall
   press('b-people', (v) => { folk = v; try { localStorage.setItem(FOLK_KEY, v ? 'yes' : 'no'); } catch { /* private window */ } wake(20); }, folk);
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sensors]')) b.onclick = () => toggleSensors(!sensors);
@@ -940,7 +940,7 @@ function start() {
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'range') { range.people.many = folkMany(); range.people.quiet = reduce && calm; }
     if (making && hallView.raise()) { busy = true; since = 0; }
-    if (hallView.on) { hallView.follow(); hallView.tick(dt); if (hallView.hall!.step(dt)) busy = true; if (peopled !== hallView.hall) { peopled = hallView.hall; if (!manual) peopled!.folk.luck = Math.floor(1e6 * Math.random()); /* who is silly today */ } hallView.hall!.folk.many = folkMany() > 4 ? folkMany() + 1 : folkMany(); hallView.hall!.folk.quiet = reduce && calm; hallView.hall!.people(dt, !!hallView.playing); if (Math.abs(1 - expo) > 2e-3) { expo += (1 - expo) * 0.2; busy = true; } } else if (mode === 'studio') {
+    if (hallView.on) { hallView.follow(); hallView.tick(dt); if (hallView.hall!.step(dt)) busy = true; if (peopled !== hallView.hall) { peopled = hallView.hall; if (!manual) { peopled!.folk.luck = Math.floor(1e6 * Math.random()); peopled!.folk.dealer = acts; } peopled!.folk.eye = cam; } hallView.hall!.folk.many = shopMany(); hallView.hall!.folk.quiet = reduce && calm; hallView.hall!.people(dt, !!hallView.playing); if (Math.abs(1 - expo) > 2e-3) { expo += (1 - expo) * 0.2; busy = true; } } else if (mode === 'studio') {
       if (aimed) { toRay(aimed); stress.point(ray); aimed = null; }
       if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; label($('b-play'), 'Play', 'play'); } setBurn(v); }
       if (studio.step(dt)) busy = true; if (Math.abs(1.05 - expo) > 2e-3) { expo += (1.05 - expo) * 0.2; busy = true; }

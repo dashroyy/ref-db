@@ -56,7 +56,7 @@ export function makePeople(scene: THREE.Scene, steel: THREE.Material, lamps: rea
       else if (f && fired) { if (Math.abs(t - at - dt) > 0.15) cut = true; at = t; }
       else if (fired) { at += real; if (at > -0.3 && at < fired.opens - 1) at = fired.opens - 1; /* the motor was taken off the stand before its firing was over: they are all inside, and come out */ } else if (!calm) at += real;
       was = f; fresh = false; if (fired && at > SIREN + 2 && at < 0) fired.settle(); if (calm && fired && at > fired.opens) again(); /* somebody who asked for less movement sees them walk in, and stand there again */ shown = true;
-      { const q = src!.troupe(at); if (q) { q[0].forget(q[1]); if (!calm) notice.step(real, q[0], q[1], dice); } }
+      { const q = src!.troupe(at); if (q) { q[0].ahead(q[1]); q[0].forget(q[1]); if (!calm) notice.step(real, q[0], q[1], dice); } }
       if (cut) { ghosts.set(J); for (let i = 0; i < MOST; i++) gone[i] = there[i] && fade > 0.5; fade = 0; cut = false; } fade = Math.min(1, fade + real / FADE);
       crew.begin(); held.begin(); const over = src!; let any = false;
       for (let i = 0; i < MOST; i++) { const seen = i < over.n && over.draw(J, PARTS.many * i, i, at, clock); there[i] = seen; if (ear && seen && fired && dt > 0 && at < 0) { const { m } = src!.now(i, at), n = Math.floor(2 * m.f); if (n !== strides[i] && m.v > 2.4) ear('step', m.x, m.z); strides[i] = n; } if (seen) { const o = PARTS.many * i; crew.add(J, o, fade < 1 ? fade : 1, light(J[o], J[o + PARTS.z])); } if (fade < 1 && gone[i]) { const o = PARTS.many * i; crew.add(ghosts, o, 1 - fade, light(ghosts[o], ghosts[o + PARTS.z])); } }
