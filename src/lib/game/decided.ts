@@ -6,6 +6,8 @@
 // came back was decided by the motors that were lost. No page in here.
 import { CALL_SHARE, type Score, type ScoreLine } from './score.ts';
 
+/** The phases of the campaign whose one decision is made on Make, with what it is about (as campaign.ts calls it in the report). The page of Make says so at its head: a first draft that meets every line gives no other sign of where the work is. */
+export const ON_MAKE: Record<string, string> = { size: 'the flaw that nobody saw', make: 'what is made only once', spec: 'the checks before delivery' };
 /** `mark`: the question of a campaign order is answered, or still open. `more`: the report says more about it further down. */
 export interface Decided { what: string; word: string; say: string; mark?: 'ok' | 'open'; more: boolean }
 /** The word of the page for the decision of each phase of the campaign, by the key of the phase ('' is the last order). Each has its meaning in words.ts, and a picture where there is one. */
