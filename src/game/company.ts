@@ -70,7 +70,7 @@ function makeFirm() {
   const line = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, m: Money, one?: number) => {
     const books = ledgerOf(career()).find((e) => e.code === o.code)?.money, stands = !books || books.when === m.when, net = netOf(m), brought = broughtOf(m, one), note = stands ? (m.taken ? '' : 'Deliver the order after all, and this loss goes out of the books.') : `The books keep one delivery for each order, the one with the best score. For this order that is the one of ${short(books!.when)}, with a result of ${pounds(netOf(books!))}.`;
     const loss = lossOf(m, career().done.length <= EARLY); // the first orders of a company are small, and a loss there is normal: the line is not red, and says what brings a profit
-    return h('div', { className: 'co-line' }, h('p', {}, h('b', { className: net < 0 && !loss.mild ? 'bad' : '' }, brought.head), ` ${brought.why}`, ...(loss.tip ? [h('span', { className: 'tip', 'data-k': 'profit' }, ` ${loss.tip}`)] : []), ...(note ? [` ${note}`] : [])), h('button', { type: 'button', textContent: 'Statement', onclick: () => statement({ code: o.code, title: o.title, customer: o.customer, level: o.level, when: m.when, money: m, total: m.total, medal: null }, note) }));
+    return h('div', { className: 'co-line' }, h('p', {}, h('b', { className: net < 0 && !loss.mild ? 'bad' : '' }, brought.head), ` ${brought.why}`, ...(loss.tip ? [h('span', { className: 'profit', 'data-k': 'profit' }, ` ${loss.tip}`)] : []), ...(note ? [` ${note}`] : [])), h('button', { type: 'button', textContent: 'Statement', onclick: () => statement({ code: o.code, title: o.title, customer: o.customer, level: o.level, when: m.when, money: m, total: m.total, medal: null }, note) }));
   };
 
   // ---- the accounts ----

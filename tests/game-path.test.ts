@@ -175,7 +175,7 @@ test('where “Every line is met” stands, a batch that would hardly be taken g
     for (const r of q.rows) { const to = r.to; assert.ok(r.word, k); assert.ok(to.make ? groups.includes(to.make) : to.size ? fieldsOf(d, false).some((f) => f.key === to.size) : rowsOf(to.part!, d).some((x) => x.key === to.choice), `${k}: ${r.word} leads nowhere`); }
   }
   const panel = src('game/panel.ts'); assert.match(panel, /now\.pass \? \[\.\.\.metBox\(backNow\(\), hooks\.lead\)/, 'it stands where the green words stood'); assert.match(panel, /backNow\(\) \? \[\] : mostBox\(bid!\)/, 'and no word about points beside it'); assert.match(panel, /if \(\(s\.value \|\| backNow\(\)\) && checked\?\.d === design\) card\(\)/);
-  assert.match(src('game/usualcard.ts'), /className: 'caution back', 'data-k': 'back'/); assert.match(page, /#state \.back b \{ color: var\(--warn\)/); assert.match(src('lib/game/path.ts'), /back: !k \|\| p\.lost <= mayLose\(p\.qty\) \? null/, 'the rule of the strip');
+  assert.match(src('game/usualcard.ts'), /className: 'caution sent', 'data-k': 'sent'/); assert.match(page, /#state \.sent b \{ color: var\(--warn\)/); assert.match(src('lib/game/path.ts'), /back: !k \|\| p\.lost <= mayLose\(p\.qty\) \? null/, 'the rule of the strip');
 });
 
 test('a check counts once, also when a lesson has hidden it for a while: three checks are three', () => {
