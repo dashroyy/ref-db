@@ -340,7 +340,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `span.ts`, `site.ts` | The two ends of the sandbox: the rules for motors under 80 mm and over 400 mm, the steps and the smallest sizes; the place on the range for a motor of each size, and when the figure of a person shows by itself |
 | `free.ts`, `grid.ts`, `freemake.ts`, `freewords.ts` | A charge in pieces, a rod in a tube or a bundle of sticks: where each piece stands and what is left of it; the grid that holds it; tools, work, days and flaws; the words for it |
 | `handport.ts` | The rules of the drawing board: points in order and in range, snapping, undo, shapes to start from, the live numbers, why a shape burns level |
-| `threemf.ts` | The file for a 3D printer |
+| `threemf.ts`, `stl.ts` | The files for a 3D printer: 3MF with colours, binary STL; the zip writer |
+| `brep.ts` | Solids with true faces: outlines turned about the axis, layers along it, smooth lines |
+| `step.ts` | Writes them as a STEP assembly (AP214). Checked with OpenCascade on 490 motors |
 | `missions.ts`, `campaign.ts` | The nine orders of the campaign; what the debrief says about the decision on which each one turned |
 | `sure.ts`, `apart.ts`, `sweep.ts` | How sure each result is; where a firing and its prediction part; the motor from its coldest to its hottest day |
 | `sheet.ts`, `drawing.ts`, `files.ts` | The data sheet, its drawing to scale, the tables that can be saved |
@@ -371,7 +373,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 | `sketcher.ts` | The window "Draw the port": the section with one arm picked out, its points, the burn in steps, the numbers against the motor on the bench |
 | `freemesh.ts`, `freeprint.ts` | The skins of a rod and of sticks, moved with the flame; their pieces and holders in the display model |
 | `figure.ts`, `site.ts` | The figure of a person that shows how large a motor is; the thrust block, the bench and the lamps of the range for very small and very large motors |
-| `print.ts`, `printbox.ts` | The motor as a printable display model, never above half size, behind a small button by the summary |
+| `print.ts`, `printbox.ts`, `cad.ts` | The motor as a display model, never above half size, as 3MF, STL or STEP, behind a small button by the summary; `cad.ts` loads only for STEP |
 | `studio.ts`, `geometry.ts`, `chargemesh.ts`, `materials.ts`, `joints.ts`, `stress.ts`, `views.ts`, `shape.ts`, `callouts.ts` | The bench, the 3D motor and its textures, the stress view, the infrared, ultraviolet and UV-lamp views, handles and labels |
 | `range.ts`, `ground.ts`, `stand.ts`, `smoke.ts`, `plume.ts`, `particles.ts` | The range, the stand, and what comes out of the motor |
 | `campaign.ts`, `overtemp.ts`, `datasheet.ts`, `savefile.ts` | The campaign's list and debrief, the page Temperature, the data sheet to print, saving a file |
