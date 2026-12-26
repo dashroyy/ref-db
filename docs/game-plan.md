@@ -74,6 +74,10 @@ Rules for the first ten minutes:
 - The path names what a missed line means and which rows move it, never the direction or the amount. The film may only show a line that the first draft does not miss.
 - The strip stays until the second accepted batch. On Make it names the largest cause of loss and its rows, never the row to take. From the second contract on it gives the bid's points on paper against the rival's.
 - The call may name a direction and a rule of thumb in whole per cent (`lib/game/callrule.ts`), never the answer.
+- Blue is always the next step: check, repair, Make until it has been seen, then range (`blueOf` in `lib/game/path.ts`); no key at the foot is blue while the strip has its own Next.
+- When more motors are lost on average than the customer takes, the strip says so first, with the card's number, and the range is not blue.
+- With several missed lines only the first shows its rows. On a later contract the strip returns after three checks that miss a line, unless it was closed.
+- The boxes of the call take a sum, ask about a number far from the prediction (`boxSays`), and after the firing the page says which number cost the most (`offBy`). While a design misses lines, every list shows how many each option would miss.
 - The rest is told once at its place (`tips.ts`). Guide is a book of moving pictures (`howto.ts`): chapters in three groups, each with a film of the thing done and a way there. The first, "How a motor works", has six pictures in which the player moves one thing. The words are in `src/lib/game/begin.ts`, and tests hold them to the page.
 - Guide finds words and units as well as chapters. A new label in `words.ts` is found by itself; its other names, picture and place go in `glossary.ts`. Every way of Guide ends at something that can be done or seen now (`ends.ts`). A missed line gets no direction and no amount there either.
 - A question that finds nothing in Guide is mended with other names in `glossary.ts` (`ALSO`) or `begin.ts` (`also`), never in the search (`lib/game/asking.ts`), and goes into the list of questions in `tests/game-guidebook.test.ts`.
