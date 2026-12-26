@@ -94,12 +94,13 @@ export function makeVeil() {
   const rule = () => { at = -1; const o = cell.o, s = cell.s; bendX = Math.min(BEND[0], Math.max(0.1, (BEND[0] * home.s.x) / s.x)); bendY = Math.min(BEND[1], Math.max(0.08, (BEND[1] * home.s.y) / s.y)); for (const b of [fine, wide]) { for (let i = 0; i < b.nx; i++) b.X[i] = o.x + s.x * out((i + 0.5) / b.nx, bendX); for (let i = 0; i < b.ny; i++) b.Y[i] = o.y + s.y * out((i + 0.5) / b.ny, bendY); for (let i = 0; i < b.nz; i++) b.Z[i] = o.z + (s.z * (i + 0.5)) / b.nz; } spread.grid(wide); };
   /** The box of the picture becomes the one that was poured. */
   const show = () => { const o = cell.o, s = cell.s; box.uO.value.copy(o); box.uS.value.copy(s); box.uBend.value.set(bendX, bendY); shade.position.set(o.x, 0.016, o.z); shade.scale.set(s.x, 1, s.z); };
-  /** Before a round: the box goes a part of the way to where the smoke of the last round was. Upwards and down the range it grows with the smoke; once nothing leaves the nozzle it lets go of the stand and goes with what is left. The smoke fades out before the walls, so the box is larger than the smoke by those margins. */
+  /** Before a round: the box goes a part of the way to where the smoke of the last round was. While the jet burns it stays at the stand and keeps its width, so that the young smoke has cells as small as ever: it only grows
+   * upwards, to three times its height, and a little down the range. Once nothing leaves the nozzle it lets go of the stand and goes with what is left, as high and as far as LARGEST. The smoke fades out before the walls, so the box is larger than the smoke by those margins. */
   const fit = () => {
     if (home.fixed || hi.x <= lo.x) return; const h = home, o = cell.o, s = cell.s, ease = (now: number, to: number) => (Math.abs(to - now) < 0.02 ? now : now + 0.14 * (to - now));
-    const x0 = free ? Math.max(h.o.x, Math.min(lo.x - 0.06 * (hi.x - lo.x) - 1, h.o.x + LARGEST[0])) : h.o.x, x1 = Math.min(x0 + LARGEST[0], Math.max(free ? x0 + 0.5 * h.s.x : h.o.x + h.s.x, x0 + (hi.x - x0) * 1.16 + 1));
-    const top = Math.min(LARGEST[1], Math.max(h.s.y, 1.28 * hi.y + 1)), mid = (lo.z + hi.z) / 2, half = Math.min(LARGEST[2] / 2, 0.75 * (hi.z - lo.z) + 1), z0 = free ? mid - Math.max(half, 0.3 * h.s.z) : Math.min(h.o.z, mid - half), z1 = free ? mid + Math.max(half, 0.3 * h.s.z) : Math.max(h.o.z + h.s.z, mid + half);
-    const nx = ease(o.x, x0), nz = ease(o.z, z0); s.set(ease(o.x + s.x, x1) - nx, ease(s.y, top), Math.min(LARGEST[2], ease(o.z + s.z, z1) - nz)); o.set(nx, 0, nz); rule();
+    const x0 = free ? Math.max(h.o.x, Math.min(lo.x - 0.06 * (hi.x - lo.x) - 1, h.o.x + LARGEST[0])) : h.o.x, long = x0 + (hi.x - x0) * 1.16 + 1, x1 = free ? Math.min(x0 + LARGEST[0], Math.max(x0 + 0.5 * h.s.x, long)) : Math.min(h.o.x + 1.6 * h.s.x, Math.max(h.o.x + h.s.x, long));
+    const top = Math.min(free ? LARGEST[1] : 3 * h.s.y, Math.max(h.s.y, 1.28 * hi.y + 1)), mid = (lo.z + hi.z) / 2, half = Math.max(0.3 * h.s.z, Math.min(LARGEST[2] / 2, 0.75 * (hi.z - lo.z) + 1)), z0 = free ? mid - half : h.o.z, z1 = free ? mid + half : h.o.z + h.s.z;
+    const nx = ease(o.x, x0), nz = ease(o.z, z0); s.set(ease(o.x + s.x, x1) - nx, ease(s.y, top), ease(o.z + s.z, z1) - nz); o.set(nx, 0, nz); rule();
   };
   const wx = new Float32Array(160), wy = new Float32Array(64), line = new Float32Array(100);
   // Pour the parcels into the cells, let the light down through them, and send the box to the graphics card. This is the work of a few ms, forty times a second, so each frame does only its share of a round, and the box is sent when the round is done
@@ -110,11 +111,12 @@ export function makeVeil() {
   const bell = (d: number, r: number) => { const q = 1 - (d * d) / (r * r); return q > 0 ? q * q : 0; };
   const drop = (p: Parcel & { age: number }) => {
     const o = cell.o, s = cell.s, f = p.age / p.life, i0 = colOf(p.x, NX), dx = (fine.X[Math.min(NX - 1, i0 + 1)] - fine.X[Math.max(0, i0 - 1)]) * 0.5, dz = s.z / NZ, R = Math.max(p.r, 1.3 * dx, 1.2 * dz, least), L = R * (1 + Math.abs(p.vx) / 13), m = (p.m * Math.min(1, p.age * 14) * (1 - f * f) ** 1.5) / (1.2136 * R * R * L), go = p.vx - gust; /* fast smoke is drawn out along its way */
-    if (!(m > 0) || p.x + L < o.x || p.x - L > o.x + s.x || p.z + R < o.z || p.z - R > o.z + s.z) return;
+    if (!(m > 0)) return; if (m > 0.003) { lo.x = Math.min(lo.x, p.x - L); lo.y = Math.min(lo.y, p.y - R); lo.z = Math.min(lo.z, p.z - R); hi.x = Math.max(hi.x, p.x + L); hi.y = Math.max(hi.y, p.y + R); hi.z = Math.max(hi.z, p.z + R); } // where there is smoke to see, also outside the box: the box goes there (fit)
+    if (p.x + L < o.x || p.x - L > o.x + s.x || p.z + R < o.z || p.z - R > o.z + s.z) return;
     const big = R > 4.4 * Math.max(dx, dz), { nx, ny, nz, X, Y, Z, D, F, S } = big ? wide : fine, way = reachOf(p, R, L, solids), a0 = colOf(way[0], nx), a1 = colOf(way[1], nx), b1 = rowOf(way[3], ny), b0 = rowOf(way[2], ny), c0 = Math.max(0, Math.floor(((way[4] - o.z) / s.z) * nz)), c1 = Math.min(nz - 1, Math.floor(((way[5] - o.z) / s.z) * nz)), quick = Math.abs(go) > 0.4, soot = p.soot, hot = p.T ? heatOfK(p.T) : 0, H = hot > 0.02 ? (big ? (wide.H ??= new Float32Array(D.length)) : (fine.H ??= new Float32Array(D.length))) : null;
     for (let i = a0; i <= a1; i++) wx[i] = bell(X[i] - p.x, L) * m; for (let j = b0; j <= b1; j++) wy[j] = bell(Y[j] - p.y, R) + bell(Y[j] + p.y, R); // the ground turns the lower half of a parcel back up
     for (let k = c0; k <= c1; k++) { const wz = bell(Z[k] - p.z, R); for (let j = b0; j <= b1; j++) { const w = wz * wy[j], n = nx * (j + ny * k); if (w < 0.002) continue; for (let i = a0; i <= a1; i++) D[n + i] += w * wx[i]; if (quick) for (let i = a0, v = w * go; i <= a1; i++) F[n + i] += v * wx[i]; if (soot) for (let i = a0, v = w * soot; i <= a1; i++) S[n + i] += v * wx[i]; if (H) for (let i = a0, v = w * hot; i <= a1; i++) H[n + i] += v * wx[i]; } } // most parcels are slow and clean, and need the first sum only
-    if (H) { fine.used |= 8; fine.H ??= new Float32Array(fine.D.length); } if (big) wide.used |= 1 | (quick ? 2 : 0) | (soot ? 4 : 0) | (H ? 8 : 0); high = Math.max(high, big ? Math.min(NY - 1, 2 * b1 + 2) : b1); lo.x = Math.min(lo.x, p.x - L); lo.y = Math.min(lo.y, p.y - R); lo.z = Math.min(lo.z, p.z - R); hi.x = Math.max(hi.x, p.x + L); hi.y = Math.max(hi.y, p.y + R); hi.z = Math.max(hi.z, p.z + R);
+    if (H) { fine.used |= 8; fine.H ??= new Float32Array(fine.D.length); } if (big) wide.used |= 1 | (quick ? 2 : 0) | (soot ? 4 : 0) | (H ? 8 : 0); high = Math.max(high, big ? Math.min(NY - 1, 2 * b1 + 2) : b1);
   };
   /** Add one line of cells of the wide box to the fine one, evened out between its cells. */
   const add = (from: Float32Array, to: Float32Array, j: number, k: number) => {
@@ -152,7 +154,7 @@ export function makeVeil() {
     if (at < 0) { if (!P.length && bare) return; bare = !P.length; fit(); round = P.slice(); at = high = 0; lo.set(1e9, 1e9, 1e9); hi.set(-1e9, -1e9, -1e9); for (const b of [fine, wide]) { b.D.fill(0); b.F.fill(0); b.S.fill(0); if (b.used & 8) b.H!.fill(0); b.used = 0; } }
     const n = round.length, end = share * (n + NY); while (at < n && at < end) drop(round[at++] as Parcel & { age: number }); // a parcel costs about as much as a row
     while (at >= n && at < n + NY && at < end) { const j = NY - 1 - (at++ - n); if (j <= Math.max(high + 1, was)) row(j); } if (at < n + NY) return; if (bright() && share < 1) return; // what is above the smoke, now and in the last round, is empty already
-    was = high; at = -1; u.uHeat.value = fine.used & 8 ? 1 : 0; show(); const o = box.uO.value, s = box.uS.value; u.uLo.value.copy(lo.max(o)); u.uHi.value.set(Math.min(hi.x, o.x + s.x), Math.min(hi.y, o.y + s.y), Math.min(hi.z, o.z + s.z)); tG.value!.needsUpdate = true;
+    was = high; at = -1; u.uHeat.value = fine.used & 8 ? 1 : 0; show(); const o = box.uO.value, s = box.uS.value; u.uLo.value.set(Math.max(lo.x, o.x), Math.max(lo.y, o.y), Math.max(lo.z, o.z)); u.uHi.value.set(Math.min(hi.x, o.x + s.x), Math.min(hi.y, o.y + s.y), Math.min(hi.z, o.z + s.z)); tG.value!.needsUpdate = true;
   };
 
   // the depth of the picture so far, copied from the one that is being drawn
