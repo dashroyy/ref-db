@@ -166,7 +166,7 @@ export function between(levels: Level[], p: number): { a: Level; b: Level; k: nu
 /** The flame ends where the share of exhaust on the axis has fallen to this: there too little is left to burn with the air. Set so that the sample motor, at its highest pressure, has the 3.1 m that its flame was drawn with before. */
 export const FLAME_SHARE = 0.355;
 /** The longest flame that the picture holds, in exit radii: in thin air the jet swells and would reach further than the box that it is drawn in. */
-export const FLAME_MOST = 66;
+export const FLAME_MOST = 88;
 /** What the picture does past the end of the solved grid, in exit radii: from there a jet widens and thins evenly (the shader of the flame has the same number). */
 export const GRID_END = 37;
 const reaches = new WeakMap<Float32Array, number>();

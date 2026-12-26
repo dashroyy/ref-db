@@ -52,7 +52,7 @@ test('a flame that grows with the thrust, and does not double when only the cone
 test('until a case is solved the flame goes with the width of the jet, and thin air cannot make it longer than the picture holds', () => {
   const j = jobsFor(LOOK_MOTOR, 8.4, 8.4, { x: 155, blend: 24 })[0], draft = sketch(j, jetOf(LOOK_MOTOR, j.p)), full = jetOf(LOOK_MOTOR, j.p); assert.ok(!draft.solved); near(reachOf(draft), (45 * 1000 * full.fullD) / 121.4, 0.01, 'the stand-in');
   near(reachOf(draft), reachOf(SAMPLE[0]), 0.08, 'close to the solved one, so that the flame does not jump when the answer comes');
-  const high = jobsFor(LOOK_MOTOR, 8.4, 8.4, { x: 155, blend: 24 }, 0.002)[0], thin = sketch(high, jetOf(LOOK_MOTOR, high.p, LOOK_MOTOR.throatD, 0.002)); assert.equal(reachOf(thin), FLAME_MOST); assert.ok(FLAME_MOST * 0.0607 < 0.46 * 9, 'inside the box of the flame, before it fades');
+  const high = jobsFor(LOOK_MOTOR, 8.4, 8.4, { x: 155, blend: 24 }, 0.002)[0], thin = sketch(high, jetOf(LOOK_MOTOR, high.p, LOOK_MOTOR.throatD, 0.002)); assert.equal(reachOf(thin), FLAME_MOST); { const p = makePlume(0.0607); assert.ok(FLAME_MOST * 0.0607 <= 0.45 * p.u.uLen.value, 'inside the box of the flame, before it fades'); assert.ok((p.mesh.material as THREE.ShaderMaterial).fragmentShader.includes('kh *= smoothstep(uLen, uLen * 0.45, x); ks *= smoothstep(9.0, 4.05, x);')); p.dispose(); }
   const fat: Level = { ...SAMPLE[0], jet: SAMPLE[0].jet.map((v, i) => (i % 4 === 3 ? 1 : v)) }; assert.equal(reachOf(fat), FLAME_MOST, 'and neither can a jet that fills the grid');
 });
 
