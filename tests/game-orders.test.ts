@@ -28,7 +28,7 @@ test('sixty orders of all levels are sound: the rival meets every line with room
 });
 
 test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {
-  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [5, 4, 12, 2, 12, 1, 3, 3, 8, 3, 3, 3, 9, 3, 5, 7, 2, 3, 1, 15, 13, 7, 2, 1, 3, 2, 1, 1, 1, 2, 6, 3, 3, 9, 5, 1, 5, 3, 2, 6, 1, 3, 2, 2, 4, 7, 5, 10, 3, 13, 5, 4, 2, 1, 7, 2, 1, 1, 5, 12, 1]);
+  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [6, 4, 12, 2, 12, 1, 3, 3, 8, 3, 3, 2, 9, 3, 5, 7, 2, 3, 1, 15, 13, 7, 2, 1, 3, 2, 1, 1, 1, 2, 6, 3, 3, 9, 5, 1, 5, 3, 2, 6, 1, 3, 2, 2, 4, 7, 5, 10, 3, 13, 5, 4, 2, 1, 7, 2, 1, 1, 5, 12, 1]); // version 6: the eleventh, 2-l4rfd, comes from its second draw and no longer from its third. Nine more of the sixty keep their draw: the rival is a step of one size or of its bid away, and in two of them the impulse line is one step away
 });
 
 test('a design as good as the rival has 50 points on every line, and no row of its full results is red: the drawn motor and those that are fired', () => {
@@ -38,6 +38,11 @@ test('a design as good as the rival has 50 points on every line, and no row of i
     for (const c of [{ f: fire(d, { tempC: 20, holds: true }, bb), tempC: 20 }, ...shots]) for (const r of resultsOf({ d, bb, dry: 10, order: o, ...c })) { assert.notEqual(r.mark, 'bad', `${o.code} at ${c.tempC} °C: ${r.label} ${r.value}`); const line = card.find((q) => q.key === { burst: 'burst', exit: 'nozzle' }[r.key]); if (line) assert.equal(r.value, line.value.match(/[\d.]+/)![0], `${o.code} ${r.key}`); }
   }
   assert.ok(fired > 30, String(fired));
+});
+
+test('the motor of the rival, sent in by a player, has the bid of the rival and 50 points, also when its charge has two shapes', () => {
+  const two = [...ORDERS.filter((o) => o.rival.design.rear), makeOrder(1, 18), makeOrder(3, 92)]; assert.ok(two.length >= 5, String(two.length)); // 1-18 lost 0.0036 in the order and 0.0044 at the player's, and had 44.4 points
+  for (const o of [...two, ORDERS[0], ORDERS[1]]) { const { design, ...bid } = o.rival, b = bidOf(design, o); assert.deepEqual({ mass: b.mass, cost: b.cost, days: b.days, lost: b.lost }, bid, o.code); near(weighed(compare(o, b)), 50, 1e-9, o.code); }
 });
 
 test('the words of an order fit their place and do not promise more than its lines', () => {

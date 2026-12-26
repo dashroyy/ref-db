@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { equilibriumPressure } from '../src/lib/ballistics.ts';
 import { MUKUNDA_PAUL, burn1D, constantPort, mukundaPaul, portSpeed, section } from '../src/lib/erosive.ts';
-import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burnLaw, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, leavesWall, nozzleLoss, propOf, segmentsOf, strengths, thrustOf, wearRate, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
+import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burnBackFor, burnLaw, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, leavesWall, nozzleLoss, propOf, segmentsOf, strengths, thrustOf, wearRate, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
 import { MU, burnPort, stayTime } from '../src/lib/game/portburn.ts';
 import { airAt } from '../src/lib/game/exhaust.ts';
 import { CONTRACT, PORTS, SANDBOX, burnBackOf, choose, fieldsOf, maxExpected, randomDesign, rangeOf, review, setField, sizeThroat, startOf } from '../src/lib/game/contract.ts';
@@ -101,6 +101,16 @@ test('a port smaller than the throat: the port sets the flow, and the front of t
 test('the answer does not depend on the number of lengths and steps', () => {
   const P = propOf(SANDBOX), run = (lengths: number, steps: number) => { let peak = 0, start = 0; burnPort({ bb, area: (s) => s.burnArea, rhoP: P.rhoP, a: P.a, n: P.n, cStar: P.cStar, gamma: P.gamma, erosion: 1, throatD: SANDBOX.throatD, wear: () => 0, floor: P_AMB, lengths, steps }, (m) => { start ||= m.pHead; peak = Math.max(peak, m.pHead); return false; }); return { peak, start }; };
   const a = run(12, 80), z = run(48, 320); near(a.start, z.start, 1e-3); near(a.peak, z.peak, 3e-3);
+});
+
+test('a pressure that rises to the end of the burn: the moment before the charge burns out is fired too, and the peak is that of a much finer march', () => {
+  // a short tube has next to no erosive burning, so its lengths burn out nearly together and the pressure rises until then. A long one burns out from the nozzle end forward
+  const tube = (od: number, bore: number, grainLength: number, throatD: number) => ({ ...setField(SANDBOX, 'caseOd', od, true), port: { kind: 'circular', d: bore }, grainLength, throatD, exitD: 2.8 * throatD, segments: 1, ends: 0 }) as MotorDesign;
+  const march = (d: MotorDesign, table: number, lengths: number, steps: number) => { const P = propOf(d), b = burnBackFor(d, table, 40), all: { y: number; p: number }[] = []; burnPort({ bb: b, area: (s) => s.burnArea, rhoP: P.rhoP, a: P.a, n: P.n, cStar: P.cStar, gamma: P.gamma, erosion: 1, throatD: d.throatD, wear: () => 0, floor: P_AMB, lengths, steps }, (m) => { all.push({ y: m.y / b.web, p: m.pHead }); return false; }); const top = all.reduce((a, m) => (m.p > a.p ? m : a)); return { n: all.length, peak: top.p, at: top.y }; };
+  const short = tube(80, 30, 300, 13), long = tube(200, 70, 900, 43), game = march(short, 160, 12, 80), fine = march(short, 3200, 48, 1600);
+  near(game.peak, fine.peak, 1e-3, 'short tube'); assert.ok(game.at > 0.9995 && game.at < 1, `the peak is the last moment with all of the charge alight: ${game.at}`); assert.ok(fine.at > 0.9995, String(fine.at)); // without the stop a hair before the end, the last frame with all of it lay at 0.9906 of the web, and the peak was 0.9% low
+  near(march(long, 160, 12, 80).peak, march(long, 3200, 48, 1600).peak, 1e-3, 'long tube'); const f = fire(short, { tempC: 20, holds: true }), last = f.frames.reduce((a, g) => (g.pHead > a.pHead ? g : a)); assert.equal(last.pHead, f.peak); assert.ok(last.y > 0.9995 * f.bb.web && last.y < f.bb.web, `${last.y} of ${f.bb.web}`);
+  assert.ok(game.n <= 84 && good.frames.length <= 102, `the stop costs a frame or two: ${game.n} and ${good.frames.length}`); // 82 and 101 without it
 });
 
 test('the action time runs from a tenth of the peak up to a tenth of the peak down', () => {
@@ -214,7 +224,7 @@ const LONG = { ...SANDBOX, caseOd: 120, wall: 1.6, insulation: 2.5, endInsulatio
 const THREE = [SANDBOX, RIVAL, LONG].map((d) => ({ d, bb: burnBackOf(d) })), only = (...on: Term[]) => ({ holds: true, off: TERMS.filter((t) => !on.includes(t)) }), within = (a: number, b: number, tol: number, m = '') => assert.ok(Math.abs(a - b) <= tol, `${m} ${a} vs ${b}`);
 
 test('with every new part switched off, the firing is the one it was before', () => {
-  const was = [[[7.5507, 7.3067, 78.282], [8.5285, 6.4798, 79.268], [9.2497, 5.9811, 79.877]], [[6.6322, 7.854, 77.335], [7.4908, 6.9655, 78.686], [8.124, 6.4298, 79.522]], [[8.3095, 3.8912, 35.58], [9.3923, 3.4547, 35.91], [10.1912, 3.1917, 36.111]]];
+  const was = [[[7.5507, 7.3067, 78.282], [8.5285, 6.4798, 79.268], [9.2497, 5.9811, 79.877]], [[6.6322, 7.854, 77.335], [7.4908, 6.9655, 78.686], [8.124, 6.4298, 79.522]], [[8.3095, 3.8914, 35.58], [9.3923, 3.455, 35.91], [10.1912, 3.1917, 36.111]]]; // the long motor acted for 3.8912 and 3.4547 s until version 6 of the orders: the march stops once more before a length burns out, so the tenth of the peak on the way down lies between other frames. Nothing else moved
   THREE.forEach(({ d, bb }, i) => [-40, 20, 60].forEach((tempC, j) => { const f = fire(d, { tempC, ...only() }, bb), [peak, act, imp] = was[i][j]; within(f.peak, peak, 1e-4); within(f.action, act, 1e-4); within(f.impulse / 1000, imp, 1e-3); assert.ok(f.frames.every((g) => g.cEff === 1)); }));
 });
 
