@@ -33,25 +33,25 @@ test('the check runs in steps, and the steps are the check', () => {
 for (const m of [{ name: 'demonstration', draft: STARTER, order: CONTRACT }, ...MISSIONS]) test(`the forecast is the check: ${m.name}, with every change`, () => {
   let n = 0; for (const d of [m.draft, ...changesOf(m.draft)]) {
     const there = structuredClone({ d, o: m.order }), real = checked(d, m.order); n++; // as it goes to the worker, which works out its own burn-back
-    assert.deepEqual(told(forecastOf(there.d, there.o)), told(real), `${m.name}: change ${n}`);
+    const f = forecastOf(there.d, there.o); assert.deepEqual(told(f.checks), told(real), `${m.name}: change ${n}`); assert.equal(f.weakest, review(d, burnBackOf(d), m.order).hot.weakest);
   }
   assert.ok(n > 12, `${n} designs`);
 });
 
 test('in steps on the page it reads the same, and a charge that changes along the way too', () => {
-  for (const m of [MISSIONS[1], MISSIONS[5], MISSIONS[8]]) for (const d of [m.chief, ...changesOf(m.chief).slice(0, 6)]) { const s = forecastSteps(d, m.order); let r = s.next(); while (!r.done) r = s.next(); assert.deepEqual(told(r.value), told(checked(d, m.order)), m.name); }
+  for (const m of [MISSIONS[1], MISSIONS[5], MISSIONS[8]]) for (const d of [m.chief, ...changesOf(m.chief).slice(0, 6)]) { const s = forecastSteps(d, m.order); let r = s.next(); while (!r.done) r = s.next(); assert.deepEqual(told(r.value.checks), told(checked(d, m.order)), m.name); }
 });
 
 test('line by line against the last check: what was met and would be missed is told apart', () => {
-  const m = MISSIONS[0], was = checked(m.draft, m.order), carbon = choose(m.draft, 'caseMat', 'carbon'), is = forecastOf(carbon, m.order), t = turnsOf(was, is); assert.ok(was.every((c) => c.pass), 'the first draft of contract 1 meets every line');
+  const m = MISSIONS[0], was = checked(m.draft, m.order), carbon = choose(m.draft, 'caseMat', 'carbon'), is = forecastOf(carbon, m.order).checks, t = turnsOf(was, is); assert.ok(was.every((c) => c.pass), 'the first draft of contract 1 meets every line');
   const broke = t.filter((q) => q.turn === 'broke').map((q) => q.key); assert.ok(broke.includes('heat') && broke.length >= 1, `carbon breaks the heat: ${broke}`); assert.ok(t.find((q) => q.key === 'heat')!.limited, 'and the limit of the heat is that of the resin now');
   assert.ok(t.filter((q) => q.turn === 'met').every((q) => q.is.pass && q.was!.pass)); assert.ok(t.some((q) => !q.moved) || t.every((q) => q.moved));
   const same = turnsOf(was, was); assert.ok(same.every((q) => !q.moved && q.turn === 'met'), 'the change taken back: as before');
-  const d2 = MISSIONS[1], w2 = checked(d2.draft, d2.order), mended = turnsOf(w2, forecastOf(d2.chief, d2.order)); assert.ok(mended.some((q) => q.turn === 'mended'), 'the chief design mends what the draft misses'); assert.ok(sayFore(mended).ok);
+  const d2 = MISSIONS[1], w2 = checked(d2.draft, d2.order), mended = turnsOf(w2, forecastOf(d2.chief, d2.order).checks); assert.ok(mended.some((q) => q.turn === 'mended'), 'the chief design mends what the draft misses'); assert.ok(sayFore(mended).ok);
 });
 
 test('the foot of the card: a count, and never a direction or an amount', () => {
-  const m = MISSIONS[0], was = checked(m.draft, m.order), t = turnsOf(was, forecastOf(choose(m.draft, 'caseMat', 'carbon'), m.order)), s = sayFore(t), n = t.filter((q) => !q.is.pass).length;
+  const m = MISSIONS[0], was = checked(m.draft, m.order), t = turnsOf(was, forecastOf(choose(m.draft, 'caseMat', 'carbon'), m.order).checks), s = sayFore(t), n = t.filter((q) => !q.is.pass).length;
   assert.equal(s.head, `Forecast: ${n} of ${t.length} lines would be missed`); assert.match(s.rest, /met at the last check\. Check to make it count\.$/); assert.match(sayFore(t, true).rest, /Take the option and check, to make it count\.$/);
   assert.deepEqual(sayFore(turnsOf(was, was)), { ok: true, head: 'Forecast: every line would be met.', rest: ' Check to make it count.' });
   for (const text of [s.head + s.rest, FORE_SAYS, sayFore(turnsOf(was, was)).head]) assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|larger|smaller|raise|lower|increase|reduce|\d\s?(mm|MPa|°C|kN|%)/i.test(text), text);

@@ -11,14 +11,17 @@
 //   marksOf(advice, missed)   an answer of "Is one change enough?" as marks: the lines it meets, breaks, sets further off and leaves
 import type { BurnBack } from '../grain.ts';
 import type { Advice } from './advice.ts';
-import { burnBackOf, review, reviewSteps, type Check, type Order } from './contract.ts';
+import { burnBackOf, review, reviewSteps, type Check, type Order, type Review } from './contract.ts';
 import type { MotorDesign } from './motor.ts';
 
 /** A line as a forecast has it: a line of the check, with its working, so that the heat can say where it is hottest. */
 export type Fore = Check;
-export const forecastOf = (d: MotorDesign, o: Order, bb: BurnBack = burnBackOf(d)): Fore[] => review(d, bb, o).checks;
+/** What a forecast brings back of a check. `weakest`: the part that goes first in the hottest firing, which decides the rows that move the line on the burst. */
+export interface Forecast { checks: Fore[]; weakest: Review['hot']['weakest'] }
+const told = (r: Review): Forecast => ({ checks: r.checks, weakest: r.hot.weakest });
+export const forecastOf = (d: MotorDesign, o: Order, bb: BurnBack = burnBackOf(d)): Forecast => told(review(d, bb, o));
 /** Each step is one firing or the heat: 3 to 11 ms on a desktop. */
-export function* forecastSteps(d: MotorDesign, o: Order, bb: BurnBack = burnBackOf(d)): Generator<void, Fore[]> { return (yield* reviewSteps(d, bb, o)).checks; }
+export function* forecastSteps(d: MotorDesign, o: Order, bb: BurnBack = burnBackOf(d)): Generator<void, Forecast> { return told(yield* reviewSteps(d, bb, o)); }
 
 /** 'broke': met at the last check, and missed with the change. 'mended': missed at the last check, and met with the change. */
 export type Turn = 'met' | 'missed' | 'mended' | 'broke';
