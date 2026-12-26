@@ -112,7 +112,7 @@ import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
 import type { Place as Goal } from '../lib/game/places.ts';
 import { callFilm, callHelp, callIs, ruleHere, tellRule } from './callhelp.ts';
-import { boxSays, offBy } from '../lib/game/callrule.ts';
+import { boxSays, offBy, ruleOpen } from '../lib/game/callrule.ts';
 import { callSays, tempSays } from '../lib/game/callrule.ts';
 import { fillFigures } from './figures.ts';
 import { besideGauges, heatPairs, lowerSay } from './twonumbers.ts';
@@ -813,7 +813,7 @@ function start() {
     if (watched !== null && unit) return $('temp-set').replaceChildren(h('b', {}, `Motor ${watched + 1} of the batch`), `, fired at ${degrees(unit.tempC)}.`);
     $('temp-set').replaceChildren(h('b', {}, ...term('Acceptance firing')), ': the customer has set it to ', h('b', {}, degrees(T)), `. The predictions are for 20 °C${mean ? `. ${tempSays(T)} Your call has to count that in` : ' too'}. The rest of the batch is fired from ${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}.`);
     if (!c) {
-      const help = $('call-help'), key = `${o.code} ${panel.checked} ${D.propellant}`; help.hidden = false; if (help.dataset.state !== key || helped !== D) { help.dataset.state = key; helped = D; help.replaceChildren(...callHelp(D, bb, T, !board.career().done.length, site, panel.checked, () => report.open('results', 'temp'))); fillFigures(help); }
+      const help = $('call-help'), learning = ruleOpen(panel.bestCall), key = `${o.code} ${panel.checked} ${D.propellant} ${learning}`; help.hidden = false; if (help.dataset.state !== key || helped !== D) { help.dataset.state = key; helped = D; help.replaceChildren(...callHelp(D, bb, T, learning, site, panel.checked, () => report.open('results', 'temp'))); fillFigures(help); }
       if (box.dataset.state === o.code) return callNote(); box.dataset.state = o.code; const before = typedFor(o.code); box.replaceChildren(h('h2', {}, ...term('Your call', callSays(T), { tempC: T }), h('span', { className: 'n' }, `at ${degrees(T)}`)), callIs(), h('div', { className: 'boxes', ...callFilm(!board.career().done.length, T) }, ...boxes.map(([id, name, unit_], i) => h('div', {}, h('label', { htmlFor: id }, `${name}, ${unit_}`), h('input', { type: 'text', id, inputMode: 'decimal', autocomplete: 'off', value: before?.[i] ?? '', oninput: () => { typed(); callNote(); }, onchange: (e: Event) => { const q = e.target as HTMLInputElement, v = readCall(q.value); if (v && !/^[\d.,]+$/.test(q.value.trim())) { q.value = String(+v.toPrecision(4)); typed(); callNote(); } } /* a sum gives way to what it comes to, as in the boxes of the sizes */, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) $(nextBox(id)).focus(); } } })))), h('p', { id: 'call-note', role: 'status' }), h('div', { id: 'call-warn', role: 'group', 'aria-label': 'Before you fire', tabIndex: -1, hidden: true })); callNote(); return;
     }
     const was_ = box.querySelector('details'), key = `${o.code} locked`, open = box.dataset.state === key && was_ ? was_.open : !phone(); box.dataset.state = key; /* on a phone the numbers are folded, since these buttons stay over the page */ const said = (v: number, k: number) => (v > 0 ? v.toFixed(k) : '–'), k = [1, 2, 1], call = [c.call.peak, c.call.time, c.call.impulse], was = [c.was.peak, c.was.time, c.was.impulse], aim = !first && c.drawn ? [c.drawn.peak, c.drawn.time, c.drawn.impulse] : null;

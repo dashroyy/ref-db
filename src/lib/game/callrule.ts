@@ -29,6 +29,8 @@ export const callSays = (tempC: number, rule?: CallRule): string => `Say what th
 const PARTS = ['peak', 'action time', 'impulse'], UNITS = ['MPa', 's', 'kN·s'];
 /** No temperature between the coldest and the hottest day moves a number of a motor by this factor (a test fires them). So a call beyond it is a slip of the finger. */
 export const FAR = 1.6;
+/** GAME: a call that has brought this many points shows that the player has the rule: until one has, the rule of thumb stays unfolded beside the boxes, on the fifth contract as on the first. `best`: the points of the best call so far. */
+export const CALL_KNOWN = 80, ruleOpen = (best: number) => best < CALL_KNOWN;
 /** What is wrong in the boxes, in the order in which it matters, or ''. `read`: the number of each box, 0 if it holds none. `at20`: the gauges at 20 °C. */
 export function boxSays(texts: readonly string[], read: readonly number[], at20: readonly number[]): string {
   const none = texts.filter((t) => !t.trim()).length, said: string[] = []; texts.forEach((t, i) => {

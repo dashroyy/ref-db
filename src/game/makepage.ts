@@ -5,7 +5,7 @@ import type { BurnBack } from '../lib/grain.ts';
 import { degrees } from '../lib/game/contract.ts';
 import { CHARGE_LOOKS, GAME_NOTE, makeOf, setMake, usualShape, isWound, type Make } from '../lib/game/make.ts';
 import { DAYS_NOTE, type Choice, type Plan, type Slot } from '../lib/game/plan.ts';
-import { QTY, atLeastOne, causesOf, changeOf, choicesOf, first, knownFit, knownPlan, madeBy, oneIn, percent, pounds, readQty, sayFit, sayKnock, sayLeak, sayStep, sayWall, shareLost, soundOf, work, type Terms } from '../lib/game/making.ts';
+import { QTY, chanceOf, causesOf, changeOf, choicesOf, first, knownFit, knownPlan, madeBy, oneIn, percent, pounds, readQty, sayFit, sayKnock, sayLeak, sayStep, sayWall, shareLost, soundOf, work, type Terms } from '../lib/game/making.ts';
 import { sayBore } from '../lib/game/borescope.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { spread } from '../lib/game/view.ts';
@@ -97,7 +97,7 @@ export function makeMaking(hooks: MakeHooks) {
       h('div', { className: 'tiles' }, tile('Cost of one motor', pounds(p.cost)), tile('Working days', String(Math.round(p.days))), tile('Motors lost', oneIn(share, p.risk.n).replace('fewer than', '<'))), h('p', { className: 'was', 'data-k': 'was' }, was ? `Before: ${pounds(was.cost)}, ${days(was.days)}, ${lost(oneIn(shareLost(was), was.risk.n))}` : ''),
       ...p.warnings.map((w, i) => h('p', { className: 'caution', 'data-k': `w${i}` }, w)),
       h('h2', {}, 'What motors are lost to'), h('ul', { className: 'bars' }, ...causes.map((c) => h('li', { 'data-k': c.key }, h('b', {}, c.name), h('span', { className: 'n' }, percent(c.share)), h('div', {}, h('i', { style: `width:${Math.max(c.share > 0 ? 1 : 0, (100 * c.share) / top)}%` }))))),
-      h('p', { className: 'hint' }, p.risk.undelivered > 0.995 ? 'No case passes its tests, so no motor is delivered.' : `Of ${p.risk.n.toLocaleString('en-GB')} motors made and fired on paper, from ${degrees(t.cold).replace(' °C', '')} to ${degrees(t.hot)}. In a batch of ${t.qty} the chance to lose ${t.qty > 1 ? 'at least one' : 'it'} is ${atLeastOne(p)}.`),
+      h('p', { className: 'hint' }, p.risk.undelivered > 0.995 ? 'No case passes its tests, so no motor is delivered.' : `Of ${p.risk.n.toLocaleString('en-GB')} motors made and fired on paper, from ${degrees(t.cold).replace(' °C', '')} to ${degrees(t.hot)}. In a batch of ${t.qty} the chance to lose ${t.qty > 1 ? 'at least one' : 'it'} is ${chanceOf(p)}.`),
       h('h2', { id: 'bill-t', tabIndex: -1 }, `${COST}, row by row`), ...save, h('table', { className: 'bill', id: 'bill' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Part')), h('th', { className: 'k-once' }, 'Paid once'), h('th', { className: 'k-each' }, 'Each motor')), ...rows.map((r) => cells(r.key, r.name.replace(/^Inspection of the c(.*)$/, 'C$1 inspection'), r.once, r.each)),
         h('tr', { className: 'sum' }, h('td', {}, t.qty > 1 ? `One of ${t.qty}` : 'This motor'), h('td', { className: 'n' }, tens(p.bill.once)), h('td', { className: 'n' }, tens(p.bill.each + again)))),
       h('p', { className: 'hint' }, `${tens(p.bill.once)} ÷ ${t.qty} + ${tens(p.bill.each + again)} = ${tens(p.cost)}.`), h('p', { className: 'hint' }, GAME_NOTE), h('p', { className: 'hint' }, DAYS_NOTE)]);

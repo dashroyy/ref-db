@@ -139,6 +139,11 @@ export function oneIn(p: number, n = 2500): string { if (p > 0.995) return 'all 
 export const percent = (p: number) => (p <= 0 ? '0%' : p < 0.0005 ? 'under 0.1%' : p > 0.995 && p < 1 ? 'over 99%' : `${(100 * p).toFixed(p < 0.0995 ? 1 : 0)}%`);
 /** The chance to lose at least one motor of the batch. None lost on paper is not none at all, so then it is a limit. */
 export const atLeastOne = (p: Plan) => (shareLost(p) > 0 ? percent(p.any) : `below ${percent(1 - (1 - 3 / p.risk.n) ** p.qty)}`);
+/** One scale of words for the chance to lose at least one motor of a batch, the same wherever the page says it: the strip, the foot of the card and Make. GAME: its steps are those at which the page speaks up (risk.ts):
+ * from a quarter one lost motor can cost what the contract leaves, and from a half a loss is more likely than not. So "low" never follows a number that was called high. */
+export const CHANCE = { some: 0.1, dear: 0.25, even: 0.5 }, chanceWord = (any: number) => (any < CHANCE.some ? 'low' : any < CHANCE.dear ? 'moderate' : any < CHANCE.even ? 'high' : 'very high');
+/** The word and the number together: "moderate: 14%". */
+export const chanceOf = (p: Plan) => `${chanceWord(p.any)}: ${atLeastOne(p)}`;
 export const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}`;
 /** A change with its sign. What rounds to nothing is "same". */
 export const more = (v: number, to: (v: number) => string) => { const s = to(Math.abs(v)); return /[1-9]/.test(s) ? `${v < 0 ? '−' : '+'}${s}` : 'same'; };

@@ -2,7 +2,7 @@
 // with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
 import { points as sayPoints, worthOf } from '../lib/game/worth.ts';
 import { shop } from './workshop.ts';
-import { CONTRACT, OPENING, burnBackOf, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, nameIt, paintIt, rangeOf, readDesign, review, setBolts, setField, sizeThroat, toContract, bidOf, linesOf, type Bid, type Line, type Order, type Review } from '../lib/game/contract.ts';
+import { CONTRACT, OPENING, burnBackOf, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, limitSays, nameIt, paintIt, rangeOf, readDesign, review, setBolts, setField, sizeThroat, toContract, bidOf, linesOf, type Bid, type Line, type Order, type Review } from '../lib/game/contract.ts';
 import { CHOICES, choiceOf, choicesOf, nameOf, optionOf, goodMotor, sizesOf, wordsOf, type Choice, type SizeRow } from '../lib/game/options.ts';
 import { MOST_OWN, UNNAMED_MIX, mixOf, sameMix } from '../lib/game/ownmix.ts';
 import { LONGEST, cleanName } from '../lib/game/naming.ts';
@@ -126,7 +126,7 @@ export function makePanel(hooks: PanelHooks) {
   try { const v = JSON.parse(localStorage.getItem(ASK) ?? 'null'), q = v && v.id === idOf(on.sandbox.d) ? readAsk(v.q) : null; if (q) had.askFor(on.sandbox.d, q); } catch { /* none is kept */ }
   let askOrder: { q: Ask; order: Order } | null = null; /** The question that the motor in the sandbox answers, and its limits as an order. */ const askedFor = () => { const q = sandbox && !lesson ? had.ask(design) : null; if (!q) return null; if (askOrder?.q !== q) askOrder = { q, order: orderOf(q) }; return askOrder; };
   /** An option of a list is taken. Another metal can have the case made in another way: then the card says it too, because the list has gone. */
-  const taken = (d: MotorDesign, _words: string, key: string, said: string) => { had.took(design, d, key); if (said) note = { d, head: said, text: 'How it is made stands on Make, with its price and its days.' }; set(d); };
+  const taken = (d: MotorDesign, _words: string, key: string, said: string) => { had.took(design, d, key); const limit = sandbox ? '' : limitSays(design, d, order); /* a material can move the limit of the heat line: said at the moment it does */ if (said || limit) note = { d, head: said || limit, text: [said ? 'How it is made stands on Make, with its price and its days.' : '', said ? limit : ''].filter(Boolean).join(' ') }; set(d); };
   const keep = (d: MotorDesign) => { const q = here(); if (q.past[q.past.length - 1] !== d) q.past.push(d); if (q.past.length > 100) q.past.shift(); q.future = []; };
   const put = (d: MotorDesign, dragging = false) => { had.changed(design, d); design = here().d = d; own.add(which()); if (dragging) loose = true; else save(); update(dragging); }; // the end of a drag saves: see drop()
   /** One change, and one step to undo. A change that changes nothing is none. */
@@ -425,7 +425,7 @@ export function makePanel(hooks: PanelHooks) {
     /** The order that is worked on, and whether the player has a design for another one. */
     get order() { return order; }, take, has: (code: string) => desk.code === code || desk.jobs.some((j) => j.code === code), codes: () => [desk.code, ...desk.jobs.map((j) => j.code)], /** The designs that lie on the desk, by the code of their order. */ jobs: () => [{ code: desk.code, d: on.contract.d }, ...desk.jobs], bid: bidNow,
     /** The call of the first firing of this order. It is kept for good: a second one changes nothing. */
-    get full() { return full; }, get call() { return callOf(desk, order.code); }, lockCall(f: First) { join(); desk = lockCall(desk, order.code, f); fresh = false; save(); card(); },
+    get full() { return full; }, get call() { return callOf(desk, order.code); }, /** The points of the best call that was locked so far, on any order. */ get bestCall() { return Math.max(0, ...Object.values(desk.calls).map((c) => c.points)); }, lockCall(f: First) { join(); desk = lockCall(desk, order.code, f); fresh = false; save(); card(); },
     start() { begun = true; keepOrder(order, made.n); if (isOld(saved.s) && !note) { note = { d: design, ...AGAIN }; save(); } hooks.mode(sandbox); hooks.change(design, false); card(); buttons(); },
     show(p: Item, t: string, rows: [string, string][], pg: string) { part = p; title = t; facts = rows; page = pg; props(); },
     burned(b: BurnBack) { bb = b; cross.fresh(); }, picker, mixes,
