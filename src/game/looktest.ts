@@ -778,7 +778,7 @@ function start() {
   $('b-guest-copy').onclick = () => guest && copyGuest(guest); $('b-guest-list').onclick = () => guest && (guest.duel ? guest.duel() : board.visit(guest));
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=shot]')) r.onchange = () => setShot(r.value as Shot);
   $('b-hurry').onclick = () => setRush(!rush);
-  $('b-skip').onclick = () => { skip = true; $('b-fire').focus({ preventScroll: true }); $('b-skip').hidden = true; verdict('', ''); wide = false; if (view !== 'ir') setView('ir'); legend(); aimAt('range.close'); if (!sensors) toggleSensors(true); };
+  $('b-skip').onclick = () => { skip = true; range.settle(); $('b-fire').focus({ preventScroll: true }); $('b-skip').hidden = true; verdict('', ''); wide = false; if (view !== 'ir') setView('ir'); legend(); aimAt('range.close'); if (!sensors) toggleSensors(true); };
   const showVal = (id: string, f: (v: number) => string) => { const e = $<HTMLInputElement>(id), out = $(`${id}-o`), go = () => { out.textContent = f(+e.value); }; e.addEventListener('input', go); go(); return go; };
   const world = () => { const w = { hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind'), rain: $<HTMLSelectElement>('w-sky').value === '1' }; yard?.setWorld(w); sound.world(w.hour, w.wind, w.rain); };
   /** The words under the number boxes go with the next thing that is done. */
