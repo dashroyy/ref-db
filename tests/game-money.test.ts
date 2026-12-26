@@ -17,7 +17,7 @@ const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url),
 test('the workshop says in its first line where the machines count, with a key that opens such a contract, and the rule itself has not moved', () => {
   for (const w of ['contract of the day', 'offers', 'sandbox', 'campaign', 'lessons', 'weekly table', 'standard shop', 'comparable']) assert.ok(COUNTS.includes(w), w); assert.ok(COUNTS.split(/\.\s/).length <= 2 && COUNTS.length < 230 && !/!/.test(COUNTS), 'one plain line');
   const floor = src('game/shopfloor.ts'), i = floor.indexOf("h('h3', {}, 'Workshop')"); assert.match(floor.slice(i, i + 420), /className: 'fl-where', 'data-k': 'where' \}, h\('b', \{\}, COUNTS\), \.\.\.\(hooks\.counts \? \[' ', h\('button', \{ type: 'button', id: 'b-counts', textContent: 'Open the contract of the day'/, 'the first thing under the heading');
-  assert.match(src('game/board.ts'), /counts: \(\) => \{ turn\('contracts'\); const q = dailyOf\(day\), box = win\.body\.querySelector<HTMLElement>\(`\.deal\[data-code='\$\{codeFor\(q\.level, q\.seed\)\}'\]`\)/);
+  assert.match(src('game/board.ts'), /counts: \(\) => \{ turn\('contracts'\); const q = dailyOf\(day\), box = win\.body\.querySelector<HTMLElement>\(`\.deal\[data-code='\$\{codeFor\(q\.level, q\.seed\)\}'\]`\)/); assert.match(src('game/board.ts'), /box\.scrollIntoView\(\{ block: 'nearest' \}\); box\.previousElementSibling\?\.scrollIntoView\(\{ block: 'nearest' \}\);/, 'the window itself stays where it is');
   assert.match(src('game/workshop.ts'), /what === 'sandbox' \? \(v\.trial \? floor : undefined\) : missionOf\(what\) \? undefined : floor/, 'campaign and lessons are made in the standard shop: medals stay comparable');
 });
 

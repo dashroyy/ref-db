@@ -105,7 +105,7 @@ export interface Caution { head: string; say: string; lead: string; rows: { word
 const MOVES: Record<Lost['key'], string> = { flaw: 'burst', charge: 'heat', undelivered: 'burst', design: 'burst', heat: 'heat', short: 'impulse' };
 export function cautionOf(l: Lost | null, d: MotorDesign): Caution | null {
   if (!l?.back) return null; const q = LOSSES[l.key], make = q.rows && !l.spent ? ({ make: q.rows } as Place) : null;
-  return { head: `Every line is met, but the batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back.`, say: `${l.any} chance to lose a motor, mostly to ${l.key === 'flaw' && l.wound ? 'damage in the case' : q.to}.`, lead: !make ? 'What moves it' : l.key === 'undelivered' ? 'What sets the test' : 'What looks for it', rows: make ? [{ word: wordFor(make), to: make }] : moversOf(MOVES[l.key], d).slice(0, 3) };
+  return { head: `Every line is met, but the batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back.`, say: `The chance to lose a motor is ${l.word}: ${l.any}, mostly to ${l.key === 'flaw' && l.wound ? 'damage in the case' : q.to}.`, lead: !make ? 'What moves it' : l.key === 'undelivered' ? 'What sets the test' : 'What looks for it', rows: make ? [{ word: wordFor(make), to: make }] : moversOf(MOVES[l.key], d).slice(0, 3) };
 }
 /** A key such as rear.share in a selector. */
 const CSSkey = (k: string) => k.replace(/\./g, '\\.');
