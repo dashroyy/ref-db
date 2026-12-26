@@ -10,11 +10,13 @@ const BACK = (() => { try { return ['refdb-motor-visit', 'refdb-motor-career', '
 export interface NewsHooks { /** Go where a line leads. */ go(to: NewsTo): void; /** The lines came or went, so the picture has another size. */ moved(): void }
 export function makeNews(box: HTMLElement, hooks: NewsHooks) {
   let kept: NewsKept = { seen: [], open: [] }; const keep = (v: NewsKept) => { kept = v; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* a private window: nothing was shown there */ } };
+  // on a phone the lines are folded under one key, or they would push the motor off the screen
+  const head = h('button', { type: 'button', className: 'news-h', 'aria-expanded': 'false', onclick: () => { const open = box.classList.toggle('open'); head.setAttribute('aria-expanded', String(open)); hooks.moved(); } });
   const list = h('ul'), draw = (show: News[]) => {
     list.replaceChildren(...show.map((n) => h('li', { 'data-k': n.key }, h('span', {}, n.text), h('button', { type: 'button', textContent: NEWS_TO[n.to].button, onclick: () => { keep(usedNews(kept, n.key)); draw(show.filter((q) => q !== n)); hooks.go(n.to); } }))));
-    box.hidden = !show.length; hooks.moved();
+    head.textContent = show.length === 1 ? 'New: 1 thing' : `New: ${show.length} things`; box.hidden = !show.length; hooks.moved();
   };
-  box.replaceChildren(h('b', {}, 'New'), list, h('button', { type: 'button', className: 'quiet', textContent: '×', title: 'Close these lines for good', 'aria-label': 'Close these lines for good', onclick: () => { const next = box.parentElement?.nextElementSibling?.querySelector<HTMLElement>('button:not(:disabled)'); keep(shutNews(kept)); draw([]); next?.focus({ preventScroll: true }); } }));
+  box.replaceChildren(h('b', {}, 'New'), head, list, h('button', { type: 'button', className: 'quiet', textContent: '×', title: 'Close these lines for good', 'aria-label': 'Close these lines for good', onclick: () => { const next = box.parentElement?.nextElementSibling?.querySelector<HTMLElement>('button:not(:disabled)'); keep(shutNews(kept)); draw([]); next?.focus({ preventScroll: true }); } }));
   return {
     /** Once, when the page is ready. */
     look() { let was: NewsKept | null = null; try { was = readNews(localStorage.getItem(KEY)); } catch { return; } const { show, keep: now } = newsFor(was, BACK); keep(now); if (show.length) draw(show); },
