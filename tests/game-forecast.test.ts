@@ -79,6 +79,17 @@ test('nothing of a forecast is stored or sent, and nothing that counts works fro
   const worker = read('game/forecast.worker.ts'); assert.match(worker, /forecastOf\(d, o\)/, 'the worker runs the check with its own full burn-back');
 });
 
+test('the page: an answer is marks and not a sentence, what was told stays, and a drag draws the card once for each answer', () => {
+  const advise = read('game/advise.ts'), panel = read('game/panel.ts'), live = read('game/live.ts');
+  assert.match(advise, /marks = marksOf\(a, missed, l\.key\)/); assert.match(advise, /\.\.\.marks\.map\(markOf\)/); assert.ok(!/but then|gets? further off|together with/.test(advise.replace(/^\s*\/\/.*$/gm, '')), 'no long sentence about other lines in the answer');
+  assert.match(advise, /kept\(l: Line, cures: Cure\[\], d: MotorDesign, o: Order, missed: Lost\[\], at: MotorDesign\): HTMLElement \| null \{ const f = known\.get\(/, 'what the last check was told is read, and nothing is asked again');
+  assert.match(panel, /adviser\.kept\(l, moves\(l\), checked!\.d, order, lost, design\)/); assert.match(panel, /n\.classList\.add\('kept'\)/); assert.match(read('pages/game/index.astro'), /\.cure\.kept > :first-child::before \{ content: 'Last check'/);
+  assert.match(panel, /if \(line && !sandbox\) came = \{ line: line\.replace\(\/-burst\$\/, ''\), key: c\.key \}/); assert.match(panel, /q\.classList\.add\('came'\)/, 'the name that led to the row in hand stays marked');
+  assert.match(panel, /if \(!foreAsked\(\)\) card\(\);/); assert.match(panel, /const live = makeLive\(\(\) => \{ if \(begun && !sandbox\) \{ card\(\); foreRows\(\); \} \}\);/);
+  assert.match(live, /waits = worker === null && dragging && !isPlain\(d\)/, 'without a worker, the full burn-back of a charge that changes along the way waits for the hand to let go'); assert.match(live, /new Worker\(new URL\('\.\/forecast\.worker\.ts', import\.meta\.url\), \{ type: 'module' \}\)/);
+  assert.match(panel, /checked && checked\.d !== design && sameDesign\(checked\.d, design\)\) checked = \{ \.\.\.checked, d: design \}/, 'the change taken back: it is as before');
+});
+
 test('every line has a short name, and no two of an order are alike', () => {
   for (const o of [CONTRACT, ...MISSIONS.map((m) => m.order)]) { const names = linesOf(o).map((l) => shortOf(l.key, l.label)); assert.equal(new Set(names).size, names.length, `${o.code}: ${names}`); for (const [i, n] of names.entries()) assert.ok(n.length <= 10 && n !== linesOf(o)[i].key, n); }
   assert.equal(shortOf('unknown', 'Some new line'), 'Some new line');
