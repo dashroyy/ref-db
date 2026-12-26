@@ -2,7 +2,8 @@
 // as the picture and the mass (outline.ts), and from the same skin of the charge (chargemesh.ts), so the model shows the motor that was designed.
 // It is a model to look at, never motor hardware: at most half the size, walls as thick as a printer needs instead of as thick as the pressure needs, and no threads, seals or holes for bolts. The page says so.
 import * as THREE from 'three';
-import { threeMf, type Placed, type Solid } from '../lib/game/threemf.ts';
+import { threeMf, zip, type Placed, type Solid } from '../lib/game/threemf.ts';
+import { stl } from '../lib/game/stl.ts';
 import { boltsOf, caseWall, pinsAt, solidsOf, type Pt } from '../lib/game/outline.ts';
 import { coneOf, closureOf, grainOd, insertOf, insulationZones, chargeOf, metalOf, nozzlesOf, type MotorDesign } from '../lib/game/motor.ts';
 import { at200, scaledPort, sizeOf } from '../lib/game/size.ts';
@@ -10,7 +11,7 @@ import { PAINTS } from '../lib/game/stock.ts';
 import type { Port } from '../lib/grain.ts';
 import { farOf } from '../lib/grain.ts';
 import { FULL, arcAt, sectionOf, type Arc } from './geometry.ts';
-import { chargeMesh } from './chargemesh.ts';
+import { SHRINK, chargeMesh } from './chargemesh.ts';
 import { loosePieces } from './freeprint.ts';
 import { isLoose } from '../lib/game/free.ts';
 import { CHARGE } from './materials.ts';
@@ -20,7 +21,11 @@ export const PRINT: Printing = { longest: 200, cut: true, gap: 0.2, together: fa
 /** Never larger than half the real size, and the thinnest walls that print well: of metal, of insulation, and of the charge; the least step in the insulation, the shell of the closure, and the thinnest sleeve, mm. */
 export const MOST = 0.5, THIN = { wall: 1.4, liner: 1.2, web: 1.6, step: 0.6, shell: 1, rim: 0.6, least: 0.4 };
 
-type Mesh = { v: number[]; t: number[] };
+/** What a solid was made from, mm of the model: for a file with true faces (cad.ts). `turn`: an outline turned about a line along the axis, through the point `at`. `plate`: flat, from the axis to R, with round holes on a circle. `bar`: a block along the axis,
+ * outward from it at the angle th, and across. `pin`: round, standing outward at th. `charge`: one piece of it, length by length, with the web that the taper of its port has taken away at its front end and its rear end. */
+export type Form = { kind: 'turn'; o: Pt[]; arc: Arc; at?: [y: number, z: number] } | { kind: 'plate'; x: [number, number]; R: number; n: number; ring: number; r: number; arc: Arc } | { kind: 'bar'; x: [number, number]; r: [number, number]; t: [number, number]; th: number }
+  | { kind: 'pin'; x: number; th: number; r: number; from: number; to: number } | { kind: 'charge'; lengths: { x: [number, number]; R: number; port: Port | null; cut: [number, number] }[]; arc: Arc };
+export type Mesh = { v: number[]; t: number[]; form?: Form };
 /** One printed part. `o`: its outline in the axes of the motor, or of its nozzle if there are `n` of them on a circle of radius `ring`. `from`: the end of the motor from which it slides in. mm of the model. */
 export interface Part { key: string; name: string; color: string; o: Pt[]; n: number; ring: number; meshes: Mesh[]; from: 'front' | 'rear' | ''; inside: '' | 'case' | 'closure'; main: Pt[][]; own: Pt[][]; make?: (o: Pt[]) => Mesh[]; outline?: Pt[]; raw?: Pt[]; shown?: Pt[][] } // `meshes`: with `n` each is a copy, otherwise they are one solid together. `inside`: what it slides into. `main` and `own`: what stands in the way of others that slide along the axis of the motor, and along that of a nozzle. `shown`: what a flat drawing shows of it above the axis, if that is not its outline
 export interface PrintSet { parts: Part[]; scale: number; notes: string[]; thinnest: { mm: number; name: string }; size: number }
@@ -57,6 +62,8 @@ function between(o: Pt[], a: number, b: number): Pt[] {
 }
 /** The metal of an outline at a place along the axis: from which radius to which. */
 export function spans(o: Pt[], x: number): [number, number][] { const r: number[] = []; o.forEach((a, i) => { const b = o[(i + 1) % o.length]; if (a[0] <= x !== b[0] <= x) r.push(a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0])); }); r.sort((p, q) => p - q); const out: [number, number][] = []; for (let i = 0; i + 1 < r.length; i += 2) out.push([r[i], r[i + 1]]); return out; }
+/** The least room across the axis between two outlines, one inside the other. */
+export const room = (p: Pt[], q: Pt[]) => { const x = q.map((v) => v[0]), a = Math.min(...x), b = Math.max(...x); let least = Infinity; for (let i = 0; i < 240; i++) { const at = a + ((b - a) * (i + 0.5)) / 240; for (const [u, v] of spans(p, at)) for (const [c, d] of spans(q, at)) least = Math.min(least, Math.max(u - d, c - v)); } return least; };
 /** What stands in the way when `p` slides along the axis to its place past `others`, from the front or from the rear, mm² of its outline: 0 when it goes in freely. */
 export function blocked(p: Pt[], others: Pt[][], from: 'front' | 'rear', step = 0.1): number {
   // what stands at a place is passed by all of the part that goes further in: so sweep that way, and keep all that was met
@@ -89,7 +96,7 @@ const mirrored = (o: Pt[]): Pt[] => o.map(([x, r]): Pt => [-x, r]).reverse();
 
 // ---- solids ----
 
-const turns = (r: number) => Math.min(160, Math.max(40, 8 * Math.ceil(Math.PI / Math.acos(1 - 0.02 / Math.max(1, r)) / 8)));
+const turns = (r: number) => Math.min(160, Math.max(64, 8 * Math.ceil(Math.PI / Math.acos(1 - 0.02 / Math.max(1, r)) / 8)));
 /** The triangles of a flat face, all anticlockwise. They come with one hand; one with no area has none of its own, so the whole face decides. */
 const flatFace = (p: THREE.Vector2[], t: number[][]) => (t.reduce((s, [a, b, c]) => s + (p[b].x - p[a].x) * (p[c].y - p[a].y) - (p[c].x - p[a].x) * (p[b].y - p[a].y), 0) > 0 ? t : t.map(([a, b, c]) => [a, c, b]));
 /** Turn an outline about the axis. Corners are shared, so the solid is closed. */
@@ -98,11 +105,13 @@ function turned(o: Pt[], arc: Arc = FULL): Mesh {
   o.forEach(([x, r], i) => { for (let j = 0; j < cols; j++) { if (r < EPS && j) { id[i].push(id[i][0]); continue; } const th = arc.from + ((arc.to - arc.from) * j) / k; id[i].push(v.length / 3); v.push(x, r * Math.cos(th), r * Math.sin(th)); } }); const add = (a: number, b: number, c: number) => { if (a !== b && b !== c && a !== c) t.push(a, b, c); };
   for (let i = 0; i < n; i++) { const a = id[i], b = id[(i + 1) % n]; for (let j = 0; j < k; j++) { const u = (j + 1) % cols; add(a[j], a[u], b[j]); add(b[j], a[u], b[u]); } }
   const face = o.map(([x, r]) => new THREE.Vector2(x, r)); if (open) for (const [p, q, s] of flatFace(face, THREE.ShapeUtils.triangulateShape(face, []))) { add(id[p][0], id[q][0], id[s][0]); add(id[p][k], id[s][k], id[q][k]); }
-  return outward({ v, t });
+  return outward({ v, t, form: { kind: 'turn', o, arc } });
 }
 const volume = ({ v, t }: Mesh) => { let s = 0; for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [3 * t[i], 3 * t[i + 1], 3 * t[i + 2]]; s += v[a] * (v[b + 1] * v[c + 2] - v[b + 2] * v[c + 1]) + v[a + 1] * (v[b + 2] * v[c] - v[b] * v[c + 2]) + v[a + 2] * (v[b] * v[c + 1] - v[b + 1] * v[c]); } return s / 6; };
 /** With its triangles anticlockwise from outside. */
 const outward = (m: Mesh): Mesh => { if (volume(m) < 0) for (let i = 0; i < m.t.length; i += 3) [m.t[i + 1], m.t[i + 2]] = [m.t[i + 2], m.t[i + 1]]; return m; };
+/** A turned body, moved to its place beside the axis. */
+const about = (m: Mesh, ring: number, th: number) => { const y = ring * Math.cos(th), z = ring * Math.sin(th); for (let j = 0; j < m.v.length; j += 3) { m.v[j + 1] += y; m.v[j + 2] += z; } if (m.form?.kind === 'turn') m.form.at = [y, z]; return m; };
 /** A flat plate from the axis to R between two places, with n round holes on a circle. A cut goes through the middle of a hole, or past all of them. */
 function pierced(xa: number, xb: number, R: number, n: number, ring: number, r: number, arc: Arc): Mesh {
   const open = arc.to - arc.from < TAU - 1e-6, round = (cy: number, cz: number, rad: number, a: number, b: number, k: number) => Array.from({ length: k + 1 }, (_, i) => { const t = a + ((b - a) * i) / k; return new THREE.Vector2(cy + rad * Math.cos(t), cz + rad * Math.sin(t)); }), K = turns(R), H = turns(r), at = Array.from({ length: n }, (_, i) => (i * TAU) / n);
@@ -110,14 +119,15 @@ function pierced(xa: number, xb: number, R: number, n: number, ring: number, r: 
   const rim = round(0, 0, R, arc.from, arc.to, Math.round((K * (arc.to - arc.from)) / TAU)), line = open ? [...side(arc.from, -1), ...rim.slice(1, -1), ...side(arc.to, 1).reverse().slice(0, -1)] : rim.slice(0, -1), holes = at.filter((a) => arcAt(a, arc) === FULL).map((a) => round(ring * Math.cos(a), ring * Math.sin(a), r, 0, TAU, H).slice(0, -1));
   if (THREE.ShapeUtils.isClockWise(line)) line.reverse(); for (const h of holes) if (!THREE.ShapeUtils.isClockWise(h)) h.reverse(); const all = [line, ...holes], flat = all.flat(), N = flat.length, v = [xa, xb].flatMap((x) => flat.flatMap((p) => [x, p.x, p.y])), t: number[] = [];
   for (const s of flatFace(flat, THREE.ShapeUtils.triangulateShape(line, holes))) { t.push(N + s[0], N + s[1], N + s[2], s[0], s[2], s[1]); }
-  let o = 0; for (const h of all) { h.forEach((_, i) => { const a = o + i, b = o + ((i + 1) % h.length); t.push(a, b, N + b, a, N + b, N + a); }); o += h.length; } return outward({ v, t });
+  let o = 0; for (const h of all) { h.forEach((_, i) => { const a = o + i, b = o + ((i + 1) % h.length); t.push(a, b, N + b, a, N + b, N + a); }); o += h.length; } return outward({ v, t, form: { kind: 'plate', x: [xa, xb], R, n, ring, r, arc } });
 }
 /** The skin of the charge as closed solids, one for each piece: points that lie together become one. */
 function chargeSolids(d: MotorDesign, arc: Arc, scale: number): Mesh[] {
-  const skin = chargeMesh(d, arc); skin.move(0); return skin.blocks.map((b) => {
+  const skin = chargeMesh(d, arc), c = skin.charge, u = scale * sizeOf(d); skin.move(0); return skin.blocks.map((b, i) => {
     const v: number[] = [], t: number[] = [], seen = new Map<string, number>(), X = 1000 * scale; for (const s of [b.skin, b.fire]) { const id = (i: number) => { const p = [Math.round(s.pos[3 * i] * X * 50) / 50, Math.round(s.pos[3 * i + 1] * X * 500) / 500, Math.round(s.pos[3 * i + 2] * X * 500) / 500], k = p.join(); let j = seen.get(k); if (j === undefined) { seen.set(k, (j = v.length / 3)); v.push(...p); } return j; }; for (let i = 0; i < s.index.length; i += 3) { const [p, q, r] = [id(s.index[i]), id(s.index[i + 1]), id(s.index[i + 2])]; if (p !== q && q !== r && p !== r) t.push(p, q, r); } }
     const used = new Map<number, number>(), w: number[] = []; for (let i = 0; i < t.length; i++) { let j = used.get(t[i]); if (j === undefined) { used.set(t[i], (j = w.length / 3)); w.push(v[3 * t[i]], v[3 * t[i] + 1], v[3 * t[i] + 2]); } t[i] = j; } // only the points that a triangle uses
-    return outward({ v: w, t });
+    const cut = (x: number) => ((c.taper ?? 0) * x * u) / c.length, form: Form = { kind: 'charge', arc, lengths: c.pieces[i].lengths.map((l) => ({ x: [(l.from - c.length / 2) * u, (l.to - c.length / 2) * u], R: ((l.od ?? c.od) / 2 - SHRINK) * u, port: l.port && scaledPort(l.port, u), cut: [cut(l.from), cut(l.to)] })) };
+    return outward({ v: w, t, form });
   });
 }
 
@@ -148,15 +158,19 @@ export function printSet(real: MotorDesign, o: Printing = PRINT): PrintSet {
   const parts: Part[] = [], mm = (p: Pt[]) => p.map(([x, r]): Pt => [x * u, r * u]), colors = { case: d.paint && PAINTS[d.paint] && d.paint !== 'bare' ? PAINTS[d.paint].color : metalOf(d).color, closure: closureOf(d).color, insulation: 0x2f3b45, wrap: 0x9a6236, insert: insertOf(d).color, backing: 0x3a3d42, cone: coneOf(d).color, charge: CHARGE[d.propellant ?? 'a'] ?? CHARGE.a };
   const small = (p: Pt[]) => { for (const k of [by, by / 2]) { const e = inset(mm(p), k); if (simple(e)) return e; } return clean(mm(p)); };
   const add = (key: string, name: string, color: number, outline: Pt[], more: Partial<Part> = {}): Part => { const part: Part = { key, name, color: hex(color), o: outline, n: 1, ring: 0, meshes: [], from: '', inside: key === 'case' ? '' : ['throat', 'cone', 'wrap', 'insert', 'backing'].includes(key) ? 'closure' : 'case', main: [], own: [], make: (p) => [turned(p, arc)], ...more }; parts.push(part); return part; };
-  /** Heads of bolts and pins, one solid with the part they sit on: they are for the eye only. */
-  const studs = (part: Part, x: number, ring: number, count: number, r: number, h: number, half: number) => { if (r * u < 0.5) return; for (let i = 0; i < count; i++) { const th = ((i + half) / count) * TAU, side = Math.asin(Math.min(1, (1.3 * r) / ring)); if (o.cut && (th < arc.from + side || th > arc.to - side)) continue; const m = turned(clean([[x * u, 0], [(x + h) * u, 0], [(x + h) * u, r * u], [x * u, r * u]])); for (let j = 0; j < m.v.length; j += 3) { m.v[j + 1] += ring * u * Math.cos(th); m.v[j + 2] += ring * u * Math.sin(th); } part.meshes.push(m); } };
+  /** Heads of bolts, one solid with the part they sit on: they are for the eye only. Each stands wholly on the flat face that looks to the front (-1) or to the rear (1), and a little in it. They are made last, because a face may still move. */
+  const late: (() => void)[] = [], studs = (part: Part, mid: number, count: number, r: number, h: number, dir: 1 | -1) => late.push(() => {
+    const face = part.o.flatMap((a, i) => { const b = part.o[(i + 1) % part.o.length], lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]); return Math.abs(a[0] - b[0]) < 1e-3 && (b[1] - a[1]) * dir > 0 && lo < mid && hi > mid ? [{ x: a[0], lo, hi }] : []; }).sort((a, b) => dir * (b.x - a.x))[0]; if (r < 0.5 || !face) return;
+    const R = Math.min(r, (face.hi - face.lo) / 2 - 0.06), ring = Math.min(face.hi - R - 0.05, Math.max(face.lo + R + 0.05, mid)), x = [face.x - dir * Math.max(0.2, u), face.x + dir * h].sort((a, b) => a - b), side = Math.asin(Math.min(1, (1.3 * R) / ring)); if (R < 0.4) return;
+    for (let i = 0; i < count; i++) { const th = ((i + 0.5) / count) * TAU; if (o.cut && (th < arc.from + side || th > arc.to - side)) continue; part.meshes.push(about(turned([[x[0], 0], [x[1], 0], [x[1], R], [x[0], R]]), ring, th)); }
+  });
 
   // the case: a wound one too in one piece, with its boss and its end ring
-  const { s } = w, even = (a: number, b: number, k: number) => Array.from({ length: k + 1 }, (_, i) => a + ((b - a) * i) / k), at = [...even(0, s.boss, 12), ...even(s.boss, s.dome, 16), ...even(s.ring, s.full, 8), s.end].sort((a, b) => a - b).filter((v, i, r) => !i || v - r[i - 1] > 0.05).map((v) => w.at(v));
+  const { s } = w, even = (a: number, b: number, k: number) => Array.from({ length: k + 1 }, (_, i) => a + ((b - a) * i) / k), at = [...even(0, s.boss, 16), ...even(s.boss, s.dome, 30), ...even(s.ring, s.full, 12), s.end].sort((a, b) => a - b).filter((v, i, r) => !i || v - r[i - 1] > 0.05).map((v) => w.at(v));
   const body = add('case', 'Case', colors.case, small([...at.map((p) => p[0]), ...at.map((p) => p[1]).reverse()])), pins = pinsAt(d);
-  if (pins && pins.dia * u > 1) for (let i = 0; i < pins.n; i++) { const th = (i * TAU) / pins.n, side = pins.dia / pins.to; if (o.cut && (th < arc.from + side || th > arc.to - side)) continue; const m = turned(clean([[(pins.to - 1.2) * u, 0], [(pins.to + 1.6) * u, 0], [(pins.to + 1.6) * u, (pins.dia * u) / 2], [(pins.to - 1.2) * u, (pins.dia * u) / 2]])), c = Math.cos(th), z = Math.sin(th); for (let j = 0; j < m.v.length; j += 3) { const [r, a, b] = [m.v[j], m.v[j + 1], m.v[j + 2]]; m.v[j] = pins.x * u + a; m.v[j + 1] = r * c - b * z; m.v[j + 2] = r * z + b * c; } body.meshes.push(outward(m)); }
+  if (pins && pins.dia * u > 1) for (let i = 0; i < pins.n; i++) { const th = (i * TAU) / pins.n, side = pins.dia / pins.to; if (o.cut && (th < arc.from + side || th > arc.to - side)) continue; const m = turned(clean([[(pins.to - 1.2) * u - by, 0], [(pins.to + 1.6) * u, 0], [(pins.to + 1.6) * u, (pins.dia * u) / 2], [(pins.to - 1.2) * u - by, (pins.dia * u) / 2]])), c = Math.cos(th), z = Math.sin(th); for (let j = 0; j < m.v.length; j += 3) { const [r, a, b] = [m.v[j], m.v[j + 1], m.v[j + 2]]; m.v[j] = pins.x * u + a; m.v[j + 1] = r * c - b * z; m.v[j + 2] = r * z + b * c; } body.meshes.push(outward({ ...m, form: { kind: 'pin', x: pins.x * u, th, r: (pins.dia * u) / 2, from: (pins.to - 1.2) * u - by, to: (pins.to + 1.6) * u } })); }
 
-  const all = solidsOf(d), [front, aft] = boltsOf(d), plug = add('plug', 'Front plug', colors.closure, small(all.find((p) => p.part === 'plug')!.outline)); studs(plug, front.x + 1 - front.dia, front.pcd, front.n, front.dia * 0.78, front.dia, 0.5);
+  const all = solidsOf(d), [front, aft] = boltsOf(d), plug = add('plug', 'Front plug', colors.closure, small(all.find((p) => p.part === 'plug')!.outline)); studs(plug, front.pcd * u, front.n, front.dia * 0.78 * u, (front.dia - 1) * u, -1);
 
   // the insulation comes in lengths, so that the charge can go in between them
   const rubber = all.find((p) => p.part === 'insulation')!.outline, zones = insulationZones(q), lens = zones.map((z, i): [number, number, string] => [i ? z.from - L : -Infinity, z.to - L, i ? `Insulation ${i + 1}` : 'Insulation, front']); lens.push([L, Infinity, 'Insulation, rear']); const sleeves = lens.map(([a, b, name]) => ({ name, x: Math.max(a, -L - 1), o: small(between(rubber, a, b)) }));
@@ -169,11 +183,17 @@ export function printSet(real: MotorDesign, o: Printing = PRINT): PrintSet {
 
   // the closure without its groove and its threads, and everything that sits in it
   const plain = (p: Pt[]) => p.filter(([x, r]) => !(Math.abs(r - (Ri - 4)) < 1e-6 && (Math.abs(x - L - 34) < 1e-6 || Math.abs(x - L - 40) < 1e-6)) && !(w.thread && x > L + 40.01 && x < w.fx - 0.01 && r > Ri - 1.51 && r < Ri)), metal = all.filter((p) => p.part === 'closure'), solo = metal.filter((p) => !p.holes && !p.n), plate = metal.find((p) => p.holes), house = metal.find((p) => p.n);
-  const about = (m: Mesh, ring: number, th: number) => { for (let j = 0; j < m.v.length; j += 3) { m.v[j + 1] += ring * Math.cos(th); m.v[j + 2] += ring * Math.sin(th); } return m; }, each = (k: number, at_: number) => (p: Pt[]) => Array.from({ length: k }, (_, i) => { const th = (i * TAU) / k, own = arcAt(th, arc); return own ? [about(turned(p, own), at_ * u, th)] : []; }).flat();
-  const seat = plain(solo[0].outline), close = add('closure', 'Aft closure', colors.closure, small(seat)); if (aft) studs(close, aft.x - 1, aft.pcd, aft.n, aft.dia * 0.78, aft.dia + 1, 0.5);
-  if (plate) { // its ring, the plate with the holes and the housings of the nozzles are one part. The plate reaches a little into the other two, so that they print as one
+  const each = (k: number, at_: number) => (p: Pt[]) => Array.from({ length: k }, (_, i) => { const th = (i * TAU) / k, own = arcAt(th, arc); return own ? [about(turned(p, own), at_ * u, th)] : []; }).flat();
+  const seat = plain(solo[0].outline), close = add('closure', 'Aft closure', colors.closure, small(seat)); if (aft) studs(close, aft.pcd * u, aft.n, aft.dia * 0.78 * u, aft.dia * u, 1);
+  if (plate) { // its ring, the plate with the holes and the housings of the nozzles are one part. The plate reaches a little into the ring, and the housings into the plate, so that they print as one
     const xs = plate.outline.map((p) => p[0]), R = Math.max(...plate.outline.map((p) => p[1])) * u, h = plate.holes!, a = Math.min(...xs) * u, b = Math.max(...xs) * u, r = h.r * u + by; close.main.push([[a, 0], [b, 0], [b, R], [a, R]]); close.own.push([[a, r], [b, r], [b, 9e3], [a, 9e3]]);
-    const extra = close.meshes; close.make = (p) => [turned(p, arc), pierced(a + by, b + (house ? 0.3 : -by), R + by + 0.3, h.n, h.at * u, r, arc), ...(house ? each(house.n!, house.at!)(close.own[1]) : []), ...extra.splice(0)]; if (house) close.own.push(small(house.outline));
+    const extra = close.meshes, lap = Math.min(0.3, (b - a) / 2 - by), foot = (free: number) => r + Math.min(0.8, h.at * u * Math.sin(Math.PI / h.n) - r - 0.1, free - h.at * u - r - 0.15);
+    /** A housing with a foot, a flat ring round the hole: the hole is often wider than the housing, which would stand loose behind it. `free`: the inside of the ring round the plate. */
+    const footed = (o: Pt[], free: number): Pt[] => {
+      const p = clean(o, 1e-3), x0 = Math.min(...p.map((q) => q[0])), x1 = Math.max(...p.map((q) => q[0])), x = x0 + Math.min(1, 0.7 * (x1 - x0)), low = p.reduce((m, q, i) => (q[0] < x0 + 0.05 && (m < 0 || q[1] < p[m][1]) ? i : m), -1), way = [...p.slice(low), ...p.slice(0, low)]; let k = way.length - 1; while (way[k][0] < x) k--; // from the inside of its front end round to the outside, and back from there to the end of the foot
+      const [c, e] = [way[k], way[(k + 1) % way.length]], top = c[1] + ((e[1] - c[1]) * (c[0] - x)) / (c[0] - e[0] || 1), F = Math.max(foot(free), top), q = clean([...way.slice(0, k + 1), [x, top], [x, F], [b - by - lap, F], [b - by - lap, r], [way[0][0], r]], 1e-3); return simple(q) ? q : o;
+    };
+    close.make = (p) => { if (house) close.own[1] = footed(close.own[1], Math.min(...p.map((q) => q[1]))); return [turned(p, arc), pierced(a + by, b - by, R + by + 0.3, h.n, h.at * u, r, arc), ...(house ? each(house.n!, house.at!)(close.own[1]) : []), ...extra.splice(0)]; }; if (house) close.own.push(small(house.outline));
   }
   // a sleeve or an insert that is thinner than a line of plastic is one part with what it touches most
   const names = { wrap: 'Phenolic', insert: 'Throat insert', backing: 'Insert backing', cone: 'Exit cone' } as Record<string, string>, rest = all.filter((p) => p.part === 'throat' || p.part === 'cone').map((p) => ({ ...p }));
@@ -197,7 +217,7 @@ export function printSet(real: MotorDesign, o: Printing = PRINT): PrintSet {
     const p = set.find((v) => v.key === 'wrap' && !v.from && v.n === 1 && v.outline), one = p && joined(shell, p.outline!).o; if (p && one) { shell = one; parts.splice(parts.indexOf(p), 1); notes.push('One length of the phenolic is one part with the closure: it would go in from neither end.'); parts.forEach((v) => { v.o = v === close ? v.o : v.raw!; }); again = true; }
   }
   if (d.hotInsulation && set.some((p) => (p.key === 'charge' || p.key === 'insulation') && !p.from)) { const { hotInsulation: _, ...plainer } = real; const again = printSet(plainer, o); again.notes.push('The insulation has one thickness here, or the charge could not be put in.'); return again; }
-  for (const p of set) { p.meshes = p.make!(p.o).concat(p.meshes); delete p.make; delete p.outline; delete p.raw; } return { parts: set, scale, notes, thinnest: thin(set), size: d.caseOd * scale };
+  late.forEach((f) => f()); for (const p of set) { p.meshes = p.make!(p.o).concat(p.meshes); delete p.make; delete p.outline; delete p.raw; } return { parts: set, scale, notes, thinnest: thin(set), size: d.caseOd * scale };
 }
 /** Area that two outlines share, mm². */
 function clash(p: Pt[], q: Pt[]) { const a = Math.max(Math.min(...p.map((v) => v[0])), Math.min(...q.map((v) => v[0]))), b = Math.min(Math.max(...p.map((v) => v[0])), Math.max(...q.map((v) => v[0]))), n = Math.ceil((b - a) / 0.1); let s = 0; for (let i = 0; i < n; i++) { const x = a + ((b - a) * (i + 0.5)) / n; for (const [u, v] of spans(p, x)) for (const [c, d] of spans(q, x)) s += (Math.max(0, Math.min(v, d) - Math.max(u, c)) * (b - a)) / n; } return s; }
@@ -207,7 +227,7 @@ const WAYS = ['rear', 'front'] as const;
 /** The parts in an order in which each can slide to its place, and the end from which it does. Those of the closure go into it first, and then it goes into the case as one. Where a lip stands in the way, the lip goes. */
 function sorted(parts: Part[], gap: number): Part[] {
   const body = parts[0], close = parts.find((p) => p.key === 'closure')!, loose = parts.filter((p) => p.inside === 'case' && p !== close), left = parts.filter((p) => p.inside === 'closure'), out: Part[] = [body], put = (p: Part, there: Part[]) => { p.from = WAYS.find((f) => there.every((q) => blocked(p.o, inWay(p, q), f) === 0)) ?? ''; };
-  for (const p of loose) { put(p, out); if (!p.from && p.key === 'insulation' && blocked(p.o, [body.o], 'rear') < 0.06 * area(p.o)) { const c = cleared(mirrored(body.o), mirrored(p.o), gap); if (c) body.o = mirrored(c); put(p, out); } if (p.key === 'plug') p.from = p.from && 'front'; out.push(p); }
+  for (const p of loose) { put(p, out); if (p.key === 'insulation' && (p.from ? room(body.o, p.o) < gap / 2 : blocked(p.o, [body.o], 'rear') < 0.06 * area(p.o))) { const c = cleared(mirrored(body.o), mirrored(p.o), gap); if (c) body.o = mirrored(c); put(p, out); } if (p.key === 'plug') p.from = p.from && 'front'; out.push(p); }
   // The order of the parts in the closure in which the least is in the way. Then what still is goes, and with the lips cut there may be a better order. `never`: what cannot be cut, and is not tried again
   const all = [close, ...left], held = (p: Part, q: Part, f: 'front' | 'rear') => { // clear the way of p past q: a lip of q goes, or else one of p, which q passes from the other side
     const cut = (o: Pt[], by: Pt[], from: 'front' | 'rear') => { if (from === 'front') return cleared(o, by, gap); const c = cleared(mirrored(o), mirrored(by), gap); return c && mirrored(c); };
@@ -239,4 +259,22 @@ export function solidsFor(set: PrintSet, together: boolean): Solid[] {
   });
 }
 export const ABOUT = 'A model to look at, scaled down, with a gap between the parts. It has no threads, seals or bolt holes, and its walls are as thick as a printer needs, not as thick as a pressure needs. It is not motor hardware, and must never hold propellant.';
-export const printFile = (set: PrintSet, o: Printing, name = 'Motor'): Promise<Uint8Array> => threeMf(solidsFor(set, o.together), { Title: name, Application: 'Rocket Design Simulator', Description: `Scale 1:${(1 / set.scale).toFixed(1)}. ${ABOUT}` });
+/** What every file says of itself, a sentence to an entry. */
+export const aboutLines = (set: PrintSet) => [`Scale 1:${(1 / set.scale).toFixed(1)}.`, ...ABOUT.split(/(?<=\.) /)];
+export const printFile = (set: PrintSet, o: Printing, name = 'Motor'): Promise<Uint8Array> => threeMf(solidsFor(set, o.together), { Title: name, Application: 'Rocket Design Simulator', Description: aboutLines(set).join(' ') });
+/** Is the port of the charge a smooth line that was drawn, on a core with a taper? The STEP file may need narrow flat faces for it then (cad.ts). */
+export const bentPort = (set: PrintSet) => set.parts.some((p) => p.meshes.some(({ form: f }) => f?.kind === 'charge' && f.lengths.some((l) => l.port?.kind === 'drawn' && l.port.curve && l.cut[1] > 1e-6)));
+/** How a part goes in, in words. */
+export const wayIn = (p: Part) => ({ case: 'Start with it', closure: 'Into the case from the rear, with all that is in it' } as Record<string, string>)[p.key] ?? (p.from ? `Into the ${p.inside} from the ${p.from}` : 'Print it in place');
+/** A colour in words, for a file that cannot hold one. */
+function colorWord(c: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, l = (hi + lo) / 2, tone = l < 75 ? 'dark ' : l > 175 ? 'light ' : ''; if (hi < 40) return 'black'; if (lo > 235) return 'white'; if (d < 26) return `${tone}grey`;
+  const h = hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4; return h < 0.3 || h > 5.6 ? `${tone}red` : h < 0.8 && d > 130 ? 'orange' : h < 0.9 ? 'brown' : h < 1.3 ? `${tone}yellow` : h < 2.7 ? `${tone}green` : h < 4.3 ? `${tone}blue` : `${tone}purple`;
+}
+/** A zip archive with an STL file for every piece, in the places that they have in the 3MF file, and a text that says what they are. A copy of a part is a file of its own, so that all files together are the motor. */
+export function stlFile(set: PrintSet, o: Printing, name = 'Motor'): Promise<Uint8Array> {
+  const about = aboutLines(set), solids = solidsFor(set, o.together), names = solids.map((s) => `${s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.stl`), head = `Display model, ${about[0].toLowerCase().replace(/\.$/, '')}, mm. No threads, no seals. Not motor hardware.`; let k = 0;
+  const rows = set.parts.flatMap((p, i) => { const n = p.n > 1 ? p.meshes.length : 1; k += n; return [`${String(i + 1).padStart(2)}  ${p.name}${n > 1 ? `, ${n} pieces` : ''}`, `    ${n > 1 ? `${names[k - n]} to ${names[k - 1]}` : names[k - 1]}`, `    ${wayIn(p)}. Colour: ${colorWord(p.color)}, ${p.color}`]; });
+  const text = [name, 'A model of a motor from Rocket Design Simulator, a game.', '', ...about, '', `Every file holds one piece, in millimetres, ${o.together ? 'in its place in the motor' : 'turned the way it prints best, beside the others'}. An STL file has no colour, so the list names one.`, '', 'In the order in which they go together:', '', ...rows, ''].join('\r\n');
+  return zip([['read-me.txt', text], ...solids.map((s, i): [string, Uint8Array] => [names[i], stl(s, head)])]);
+}
