@@ -10,7 +10,7 @@ import { GLOW, makeBloom } from './bloom.ts';
 import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
 import { makeStress } from './stress.ts';
-import { SENSOR, VIEW_ID, applyView, iron, onScale, scaleAt, type View } from './views.ts';
+import { SENSOR, VIEW_ID, applyView, coolSpan, iron, onScale, scaleAt, type View } from './views.ts';
 import { SURFACES, emissivity, reads } from '../lib/game/radiate.ts';
 import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, icon, label } from './icons.ts';
@@ -622,7 +622,7 @@ function start() {
   const autoScale = (out: boolean) => { if (scaled || wide !== out) return; wide = !out; if (view === 'ir') legend(); };
   // before the ignition nothing in the picture is hot. With people in the yard the camera takes the scale that shows them, up to the last moment, unless the player has set one
   const cool = () => mode === 'range' && wide && !scaled && t < -0.3 && folkMany() > 0;
-  const soak = () => (mode === 'studio' ? 20 : (heat?.tempC ?? temp())), span = (): [number, number] => cool() ? [Math.min(0, soak() - 10), Math.max(50, soak() + 10)] : [Math.min(wide ? -20 : 10, soak() - (wide ? 20 : 10)), wide ? 3000 : Math.max(150, 50 * Math.ceil(((mode === 'studio' ? bench : heat)?.bondPeak ?? 0) / 50))];
+  const soak = () => (mode === 'studio' ? 20 : (heat?.tempC ?? temp())), span = (): [number, number] => cool() ? coolSpan(soak()) : [Math.min(wide ? -20 : 10, soak() - (wide ? 20 : 10)), wide ? 3000 : Math.max(150, 50 * Math.ceil(((mode === 'studio' ? bench : heat)?.bondPeak ?? 0) / 50))];
   // ---- sensors: places on the motor where the computed temperature is read ----
   interface Probe { key: string; name: string; x: number; r: number; th: number; read(h: Heat, t: number, n: Readonly<Float32Array>): number }
   let probes: Probe[] = [], probesOf: MotorDesign | null = null;

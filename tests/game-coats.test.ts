@@ -9,7 +9,7 @@ import { setMaker } from '../src/game/livery.ts';
 import { makeMaterials, ownMaterials } from '../src/game/materials.ts';
 import { makePeople } from '../src/game/people.ts';
 import { makeThings } from '../src/game/things.ts';
-import { VIEW_ID, applyView, makeField, onScale, radiating, type View } from '../src/game/views.ts';
+import { VIEW_ID, applyView, coolSpan, makeField, onScale, radiating, type View } from '../src/game/views.ts';
 import { SANDBOX } from '../src/lib/game/contract.ts';
 import { reads } from '../src/lib/game/radiate.ts';
 import type { Mark } from '../src/lib/game/mark.ts';
@@ -51,7 +51,7 @@ test('the people and what they hold are in every view of the sensors but that of
 
 test('a person is warm against the night, reads nearly right in the infrared camera, and is never as bright as a hot case', () => {
   for (const T of [WARM.coat, WARM.skin]) assert.ok(Math.abs(reads(T, 0.96, 0.95) - T) < 1, `${T} °C reads ${reads(T, 0.96, 0.95).toFixed(1)}`); assert.ok(WARM.coat >= 27 && WARM.coat <= 30 && WARM.skin >= 33 && WARM.skin <= 35);
-  for (const [scale, log] of [[[0, 50], false], [[10, 150], false], [[-20, 3000], true]] as const) { const x = (T: number) => onScale(T, scale, log); assert.ok(x(WARM.skin) > x(WARM.coat) && x(WARM.coat) > x(13) + 0.03, `${scale}: warmer than the air`); if (scale[1] > 50) assert.ok(x(WARM.skin) < x(117) - 0.1, `${scale}: darker than the case after a burn`); }
+  for (const [scale, log] of [[coolSpan(20), false], [coolSpan(-40), false], [coolSpan(63), false], [[10, 150], false], [[-20, 3000], true]] as const) { const x = (T: number) => onScale(T, scale, log); assert.ok(x(WARM.skin) > x(WARM.coat) && x(WARM.coat) > x(13) + 0.03, `${scale}: warmer than the air`); if (scale[1] < 100) assert.ok(x(WARM.coat) - x(13) > 0.12 && x(WARM.skin) < 0.9, `${scale}: a clear figure`); else assert.ok(x(WARM.skin) < x(117) - 0.1, `${scale}: darker than the case after a burn`); }
 });
 
 test('a flame and a cat are warm in the infrared camera, and a tool has the temperature of the air', () => {

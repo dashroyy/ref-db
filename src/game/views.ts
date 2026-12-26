@@ -230,6 +230,8 @@ export const SENSOR = {
 };
 /** The palette of the infrared view, for its legend. */
 export const iron = (x: number) => { let i = 1; while (i < STOPS.length - 1 && x > STOPS[i][0]) i++; const [a, p] = STOPS[i - 1], [b, q] = STOPS[i], k = Math.min(1, Math.max(0, (x - a) / (b - a))); return p.map((v, n) => v + k * (q[n] - v)); };
+/** The scale of the infrared camera before the ignition, °C, for a motor at `soak`: people stand out from the yard. */
+export const coolSpan = (soak: number): [number, number] => [Math.min(0, soak - 10), Math.max(50, soak + 10)];
 /** Where a temperature sits on a scale from `lo` to `hi`, 0–1: a logarithmic one for all temperatures, or a plain one for the case. The shader above uses the same. */
 export const onScale = (T: number, [lo, hi]: readonly [number, number], log: boolean) => (log ? Math.log(1 + Math.max(0, T - lo) / 40) / Math.log(1 + (hi - lo) / 40) : (T - lo) / (hi - lo));
 /** The temperature at a share x of such a scale, rounded for a label. */
