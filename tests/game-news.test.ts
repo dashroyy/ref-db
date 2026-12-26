@@ -13,13 +13,13 @@ test('the list: the newest first, each with its day, one short line and a place 
     assert.match(n.date, /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, n.key); assert.ok(!Number.isNaN(Date.parse(n.date))); if (i) assert.ok(n.date <= NEWS[i - 1].date, `${n.key} is newer than the one over it`);
     assert.ok(n.text.length <= MOST_TEXT, `${n.key}: ${n.text.length} characters`); assert.ok(n.text.length >= 20 && /^[A-Z0-9].*\.$/.test(n.text) && !/[!\n]|\bclick\b|undefined/.test(n.text), n.text); assert.ok(n.key.length <= 24 && Object.hasOwn(NEWS_TO, n.to), n.key);
   }
-  assert.equal(MOST_NEWS, 3); assert.equal(MOST_TEXT, 70); assert.deepEqual(NEWS.map((n) => n.to).sort(), ['files', 'guide', 'people'], 'the people, the files of the 3D model, and Guide');
+  assert.equal(MOST_NEWS, 3); assert.equal(MOST_TEXT, 70); assert.deepEqual(NEWS.map((n) => n.to).sort(), ['files', 'guide', 'lines', 'people'], 'the lines that show a forecast, the people, the files of the 3D model, and Guide'); assert.equal(NEWS[0].key, 'live', 'the newest stands first');
 });
 
 test('every key leads to something that is on the page', () => {
   for (const [to, q] of Object.entries(NEWS_TO)) { assert.match(q.at, /^#[a-z-]+$/); assert.ok(page.includes(`id="${q.at.slice(1)}"`), `${to}: ${q.at} is not on the page`); assert.ok(q.button.length <= 20 && /^[A-Z]/.test(q.button), q.button); }
   assert.match(page, /<button type="button" id="b-people" class="switch"[^>]*>People in the scene<\/button>/, 'the switch for the people'); assert.match(page, /<details id="settings">(?:(?!<\/details>)[\s\S])*id="b-people"/, 'which stands in Settings');
-  assert.match(code, /makeNews\(\$\('news'\), \{ go: \(to\) => \{ if \(to === 'files'\) print\.open\(\); else if \(to === 'guide'\) howto\.open\(\); else \{ \$\('settings'\)\.setAttribute\('open', ''\); at\('#b-people'\); \} \}/, 'the download window, Guide, and Settings with the switch in sight');
+  assert.match(code, /makeNews\(\$\('news'\), \{ go: \(to\) => \{ if \(to === 'files'\) print\.open\(\); else if \(to === 'guide'\) howto\.open\(\); else if \(to === 'lines'\) \{ if \(mode !== 'studio' \|\| making\) go\('studio'\); panel\.sandboxOff\(\); at\('#card'\); \} else \{ \$\('settings'\)\.setAttribute\('open', ''\); at\('#b-people'\); \} \}/, 'the download window, Guide, the card of the order, and Settings with the switch in sight');
   assert.match(code, /\$\('b-print'\)\.onclick = \(\) => print\.open\(\)/); assert.match(code, /\$\('b-guide'\)\.onclick = \(\) => howto\.open\(\)/);
 });
 

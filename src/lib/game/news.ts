@@ -11,12 +11,14 @@ export const NEWS_TO = {
   people: { at: '#b-people', button: 'Open Settings' }, // Settings, with the switch "People in the scene" in sight
   files: { at: '#b-print', button: 'Open the download' }, // the window with 3MF, STL and STEP
   guide: { at: '#b-guide', button: 'Open Guide' },
+  lines: { at: '#card', button: 'Show the order' }, // the card of the order, whose lines show a forecast after a check
 } as const;
 export type NewsTo = keyof typeof NEWS_TO;
 /** `key`: its name in the player's note, never used twice. `date`: the day it went live, UTC. `text`: one line, MOST_TEXT characters at most. */
 export interface News { key: string; date: string; text: string; to: NewsTo }
 export const MOST_NEWS = 3, MOST_TEXT = 70;
 export const NEWS: News[] = [
+  { key: 'live', date: '2026-12-26', text: 'The lines of an order show what a change would do, before the check.', to: 'lines' },
   { key: 'people', date: '2026-12-26', text: 'People work at the range and in the workshop, once you switch them on.', to: 'people' },
   { key: 'cad', date: '2026-12-26', text: 'Your motor as a 3D model: now as STL and STEP, as well as 3MF.', to: 'files' },
   { key: 'ask', date: '2026-12-26', text: 'Guide answers questions now. Ask it in your own words.', to: 'guide' },
