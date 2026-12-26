@@ -20,6 +20,7 @@ import { ptStation, rtStation, utStation } from './look.ts';
 import { benchStation, gateStation, storeStation } from './bench.ts';
 import { weldStation } from './weld.ts';
 import { windStation } from './wind.ts';
+import { makeFolk } from './folk.ts';
 
 const MAKERS: Partial<Record<StationKey, (q: Shop) => Station>> = { weld: weldStation, flow: flowStation, bar: barStation, wound: windStation, pt: ptStation, rt: rtStation, ut: utStation, proof: proofStation, bench: benchStation, store: storeStation, gate: gateStation };
 export type Hall = ReturnType<typeof hallSteps> extends Steps<infer T> ? T : never;
@@ -29,7 +30,7 @@ export function* hallSteps(bench: MotorDesign, shared: Materials, renderer: THRE
   // the sun comes through the glass in the roof; the lamp stands for the row of lamps over the station that is looked at; the small light is whatever burns there
   const way = new THREE.Vector3(-0.42, 1, 0.50).normalize(), sun = new THREE.DirectionalLight(0xffe9cc, 2.9), lamp = new THREE.SpotLight(0xfff0de, 105, 0, 0.62, 0.9, 2), small = new THREE.PointLight(0xffffff, 0, 9, 2); S.u.uSunTo.value.copy(way);
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 9.3, bottom: -9.3, near: 5, far: 60 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 4; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -0.0003; lamp.shadow.normalBias = 0.015; lamp.shadow.radius = 9; lamp.shadow.camera.near = 2; lamp.shadow.camera.far = 16; for (const l of [sun, lamp]) l.shadow.autoUpdate = false; scene.add(sun, sun.target, lamp, lamp.target, small);
-  const world = new THREE.Group(), stands = new THREE.Group(), floor = makeFloor(S); scene.add(stands, world, floor.floor, floor.mirror);
+  const world = new THREE.Group(), stands = new THREE.Group(), floor = makeFloor(S); scene.add(stands, world, floor.floor, floor.mirror); const folk = makeFolk(scene, way), eye = new THREE.Vector3(0, 2, 0); let wide = false;
   let plan!: HallPlan, shell: THREE.Group | null = null, walls: { rear: THREE.Group; front: THREE.Group; top: THREE.Group } | null = null, now: StationKey = 'weld', t = 0, held = false, stale = true, dim = 1, fine = true, pace = 1; const made = new Map<StationKey, Station>(), shut = new Map<StationKey, boolean>(), screens = new Map<string, Screen>();
   const shop: Shop = { surface: S, work, world, room: 9, dim: 1, closed: false, lamp: { at: new THREE.Vector3(), color: new THREE.Color(), power: 0 }, screen(name, at, lean, base, turn, into, size = [0.35, 0.215]) { screens.get(name)?.dispose(); const s = makeScreen(size[0], size[1], size[0] > 0.5 ? 640 : 384); screens.set(name, s); const g = new THREE.Group(), i = new THREE.Group(); g.position.set(...base); g.rotation.y = turn; i.position.set(...at); i.rotation.x = lean; s.mesh.position.set(0, 0.035, 0.0405); i.add(s.mesh); g.add(i); into.add(g); } };
   const drop = (o: THREE.Object3D) => { o.removeFromParent(); o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); };
@@ -48,7 +49,7 @@ export function* hallSteps(bench: MotorDesign, shared: Materials, renderer: THRE
   return {
     /** Build one of the machines that only stand there. The nearest comes first. Returns false when all of them stand. */
     more(): boolean { const a = plan.spots.find((p) => p.key === now)!, next = ORDER.filter((k) => !made.has(k)).map((k) => plan.spots.find((p) => p.key === k)!).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0]; if (!next) return false; stand(next.key); rank(); return true; },
-    scene, sun, lamp, surface: S, get now() { return now; }, get station() { return made.get(now) ?? null; }, get time() { return t; }, set time(x: number) { t = x; },
+    scene, sun, lamp, surface: S, /** The people (folk.ts). */ folk, /** They move, `real` s on. `busy`: the plan is played. */ people(real: number, busy: boolean) { folk.step(real, plan, now, wide, busy, eye, dim); }, get now() { return now; }, get station() { return made.get(now) ?? null; }, get time() { return t; }, set time(x: number) { t = x; },
     /** Another motor on the machines. */
     setDesign(next: MotorDesign) { if (next === of) return; of = next; const d = plain(next), all = [...made.values()]; for (const s of all) { s.dispose(); drop(s.group); } made.clear(); work.set(d); const r = raise(d); while (!r.next().done); stand(now); rank(); lightUp(); },
     /** Another station. Returns false if there is none by that name. */
@@ -58,11 +59,11 @@ export function* hallSteps(bench: MotorDesign, shared: Materials, renderer: THRE
       const s = made.get(now); if (!s) return false; if (!held) t = (t + dt * pace) % s.time; clock.value = (clock.value + dt) % 600; s.step(t, held ? 5 : clock.value); dim += (shop.dim - dim) * (held ? 1 : Math.min(1, 3 * dt)); if (Math.abs(dim - S.u.uDim.value) > 1e-4) { S.u.uDim.value = dim; sun.intensity = 2.9 * dim; lamp.intensity = 105 * dim; } small.position.copy(shop.lamp.at); small.color.copy(shop.lamp.color); small.intensity = shop.lamp.power; if (s.paint) screens.get(now)?.paint(s.paint, t, clock.value); return !held;
     },
     /** Before the picture. */
-    draw(r: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) { seenFrom.copy(cam.position); rank(); if (walls) { // a wall that the camera has behind it, or stands behind, is not drawn, and the roof only when it is in the picture
+    draw(r: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) { seenFrom.copy(cam.position); eye.copy(cam.position); rank(); if (walls) { // a wall that the camera has behind it, or stands behind, is not drawn, and the roof only when it is in the picture
         cam.layers.enable(2); cam.updateMatrixWorld(); let north = false, south = false, up = false; const p = cam.position; for (const x of [-1, 1]) for (const y of [-1, 1]) { v.set(x, y, 0.5).unproject(cam).sub(p).normalize(); if (v.z > 0.01) south = true; if (v.z < -0.01) north = true; if (p.y + (v.y / Math.max(1e-3, Math.hypot(v.x, v.z))) * (plan.x1 - plan.x0) > 5.5) up = true; } walls.front.visible = south && p.z < plan.z1 - 0.1; walls.rear.visible = north && p.z > plan.z0 + 0.1; walls.top.visible = up; } if (!stale) return; stale = false; S.under(r, stands, plan.x0, plan.x1, plan.z0, plan.z1); sun.shadow.needsUpdate = lamp.shadow.needsUpdate = true; }, /** The shadows have moved. */ moved() { sun.shadow.needsUpdate = lamp.shadow.needsUpdate = true; },
     quality(q: { mirror: boolean; mirrorSize: number; shadow: boolean; samples?: number; ao?: boolean }) { fine = q.mirror || !!q.ao; rank(); floor.quality(q.mirror, q.mirrorSize); sun.castShadow = lamp.castShadow = q.shadow; stale = true; },
     /** Where the camera stands for this station: `close` looks at the tool, `wide` at all of the hall. */
-    place(what: 'near' | 'close' | 'wide', fov: number, W: number, H: number, keep: Inset): Place {
+    place(what: 'near' | 'close' | 'wide', fov: number, W: number, H: number, keep: Inset): Place { wide = what === 'wide';
       if (what === 'wide') { const from = new THREE.Vector3(plan.x1 - 3.4, 4.7, 2.9), to = new THREE.Vector3(plan.x0 + 9, 0.3, -3.3); to.sub(from).setLength(15).add(from); /* the camera may not stand further than 16 m from what it turns about */ return [from.toArray(), to.toArray(), [(keep.l - keep.r) / 2, (keep.t - keep.b) / 2]]; } const s = made.get(now)!, turn = new THREE.Quaternion().setFromEuler(s.group.rotation), dir = (w: V3) => v.set(...w).applyQuaternion(turn).toArray() as unknown as V3, mid = [(keep.l - keep.r) / 2, (keep.t - keep.b) / 2]; if (what === 'close' && s.close) { const a = v.set(...s.close.at()).applyMatrix4(s.group.matrixWorld).clone(), w = new THREE.Vector3(...dir(s.close.way)).normalize(); return [a.clone().addScaledVector(w, s.close.far).toArray(), a.toArray(), mid]; }
       const f = fitView(aim(s), dir(s.way), fov, W, H, keep); return [f.pos, f.target, mid];
     },
