@@ -222,7 +222,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
     smoke.u.uL1.value.set(...v(q.l1)); smoke.u.uC1.value.set(...v(q.c1)); smoke.u.uC2.value.set(...v(q.c2)); smoke.u.uSky.value.set(...v(q.s)); plume.u.uAmb.value.set(...(q.c1.map((c, i) => 0.55 * c + 0.3 * q.c2[i] + q.s[i]) as [number, number, number]));
   };
   /** What comes out now: the flow, and the smoke worked out from the motor and the air. */
-  const lightPeople = (q: (typeof HOURS)[number], v: THREE.Color) => { people?.world({ sun: look.sun, color: sun.color, power: q.sun, sky: q.s.map((c) => 1.1 * c), low: v.toArray().map((c, i) => 0.10 * q.sun * c + 0.45 * q.s[i]), night: q.lamp, rain: rains, fog: (scene.fog as THREE.FogExp2).color, dens: q.dens }); };
+  const lightPeople = (q: (typeof HOURS)[number], v: THREE.Color) => { people?.world({ sun: look.sun, color: sun.color, power: q.sun, sky: q.s.map((c) => 1.1 * c), low: v.toArray().map((c, i) => 0.10 * q.sun * c + 0.45 * q.s[i]), night: q.lamp, rain: rains, hour, wind: wind.length(), fog: (scene.fog as THREE.FogExp2).color, dens: q.dens }); };
   const setExhaust = (f: { a: Level; b: Level; k: number; shift: number } | null, s: Smoke | null, p: number, outside = P_AMB, humidity = 50) => {
     veil.air.uMist.value = hour < 2 ? (rains ? 2.4 : 4) * hazeOf(humidity) : 0; // four times what is computed, because the lamps of the scene are set for the ground and are weaker than such lamps are; by day the haze over the land is that of the scene (fog)
     plume.u.uOut.value = outside / P_AMB; plume.chamber(Math.log(p / outside), prop.tFlame / 1000, motor.bore(open ? 1 : 0) / K, motor.bore(open ? 0 : 0.5) / K); if (f) plume.flow(f.a, f.b, f.k, f.shift); if (!s || !(s.total > 0)) { thick = 0; return; }

@@ -2,14 +2,17 @@
 // the places where the feet are put down. From these follow the legs, by the two sides of a triangle, so that a foot which stands does not slide, whatever the pace, on a bend, at the start and at the stop.
 // Everything is a drawing by eye, for figures in the background. Pure: no DOM and no three.js. Metres, seconds and radians; a figure of 1.75 m looks along +z, and its left side is +x.
 
+import { mime, posed } from './mime.ts';
+
 /** The joints of a figure of 1.75 m, m above the ground. `apart`: from the middle to a hip. `wide`: to a shoulder. `ball`, `heel`: from the ankle to what the foot rolls over. */
 export const JOINT = { hip: 0.9, knee: 0.485, ankle: 0.085, apart: 0.09, waist: 0.98, neck: 1.5, shoulder: 1.395, wide: 0.18, elbow: 1.12, ball: 0.13, heel: 0.05 } as const;
 export const PERSON_IS = 1.75;
-/** Who it is. `tall`: m. `wide`, `hips`: against the plain figure. `hat`, `hair`: 0 or 1. `holds`: what they carry with them. */
-export interface Who { tall: number; wide: number; hips: number; hat: number; hair: number; seed: number; pace: number; holds?: 'board' | 'case' }
+/** Who it is. `tall`: m. `wide`, `hips`: against the plain figure. `hat`: 0 none, 1 a hard hat, 2 a cap, 3 a hood. `hair`: 1 a ponytail. `holds`: what they carry with them. */
+export interface Who { tall: number; wide: number; hips: number; hat: number; hair: number; seed: number; pace: number; holds?: 'board' | 'case' | 'mug' }
 /** How somebody goes: as anybody does, or for a laugh. `panic`: knees high, arms over the head. `sneak`: on tiptoe. `mug`: as fast as goes without spilling. `yank`: pulled by an arm. `roll`: head over heels. */
 export type Manner = 'panic' | 'sneak' | 'mug' | 'yank' | 'roll' | 'push' | 'carry' | 'staff';
-export type Act = 'fright' | 'spin' | 'stuck' | 'hammer' | 'pick' | 'grab' | 'jump' | 'five' | 'oh' | 'shake' | 'stand' | 'talk' | 'listen' | 'look' | 'bend' | 'write' | 'point' | 'crouch' | 'hips' | 'cheer' | 'head' | 'panel' | 'pendant' | 'up' | 'sweep' | 'doze' | 'slip' | 'balance' | 'fumble' | 'peek' | 'dance' | 'duck' | 'lift' | 'scoot' | 'shoulder';
+/** What the back and the arms do: one of those below, or a pose of mime.ts. */
+export type Act = string;
 
 export const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -50,7 +53,7 @@ function find(of: Float64Array, v: number): { i: number; u: number } { let lo = 
 /** Where a way is at a time, without the legs. */
 export function spotAt(w: Way, time: number): [number, number] { const { i, u } = find(w.t, time); return [mix(w.x[i], w.x[i + 1], u), mix(w.z[i], w.z[i + 1], u)]; }
 /** Where somebody is at one moment, and what the legs do: the count of steps, and for each foot its place, how far it is lifted, and how far its heel is up. */
-export interface Moment { x: number; z: number; h: number; v: number; /** m/s², along the way. */ push: number; f: number; feet: { x: number; z: number; lift: number; tip: number; down: boolean }[]; manner?: Manner; /** How far through the way, 0–1. */ part?: number; /** How much of the arms goes into stopping, 0–1. */ stop?: number; /** m off the ground, in a jump. */ up?: number }
+export interface Moment { x: number; z: number; h: number; v: number; /** m/s², along the way. */ push: number; f: number; feet: { x: number; z: number; lift: number; tip: number; down: boolean }[]; manner?: Manner; /** How far through the way, 0–1. */ part?: number; /** How much of the arms goes into stopping, 0–1. */ stop?: number; /** m off the ground, in a jump. */ up?: number; /** All of the body falls from the heels, rad, forwards or, below 0, backwards. */ tilt?: number; /** Heels over head to the side, rad. */ wheel?: number }
 export const still = (x: number, z: number, h: number): Moment => ({ x, z, h, v: 0, push: 0, f: 0, feet: [1, -1].map((s) => ({ x: x + s * TREAD * Math.cos(h), z: z - s * TREAD * Math.sin(h), lift: 0, tip: 0, down: true })) });
 /** On a way, `time` seconds after its start. */
 export function along(w: Way, time: number): Moment {
@@ -69,7 +72,7 @@ export const hop = (m: Moment, up: number): Moment => ({ ...m, up, feet: m.feet.
 
 // ---- the joints ----
 /** The numbers of a figure, four to a line, as the shader reads them (src/game/crew.ts). */
-export const PARTS = { x: 0, seen: 1, z: 2, h: 3, size: 4, wide: 5, hips: 6, tone: 7, px: 8, py: 9, lean: 10, bend: 11, twist: 12, side: 13, pz: 14, hat: 15, yaw: 16, nod: 17, hair: 18, board: 19, legL: 20, legR: 24, armL: 28, armR: 32, case: 36, patch: 37, roll: 38, mug: 39, many: 40 } as const;
+export const PARTS = { x: 0, seen: 1, z: 2, h: 3, size: 4, wide: 5, hips: 6, tone: 7, px: 8, py: 9, lean: 10, bend: 11, twist: 12, side: 13, pz: 14, hat: 15, yaw: 16, nod: 17, hair: 18, board: 19, legL: 20, legR: 24, armL: 28, armR: 32, item: 36, patch: 37, roll: 38, wheel: 39, many: 40 } as const;
 // what the hands and the back do: lean of the hips, bend and twist of the back, to the side, down, back, sway, head to the side and down, and for each arm: forward, out, elbow, forearm inwards
 const REST = [0, 0, 0, 0, 0, 0, 0, 0, 0.04, 0.05, 0.05, 0.2, 0.1, 0.05, 0.05, 0.2, 0.1], pose = new Float64Array(REST.length), other = new Float64Array(REST.length);
 type Pose = Float64Array; const set = (p: Pose, o: Partial<Record<'lean' | 'bend' | 'twist' | 'side' | 'down' | 'back' | 'sway' | 'yaw' | 'nod', number>>, L?: readonly number[], R?: readonly number[]) => { const k = ['lean', 'bend', 'twist', 'side', 'down', 'back', 'sway', 'yaw', 'nod'] as const; k.forEach((n, i) => { if (o[n] !== undefined) p[i] = o[n]!; }); if (L) for (let i = 0; i < 4; i++) p[9 + i] = L[i]; if (R) for (let i = 0; i < 4; i++) p[13 + i] = R[i]; };
@@ -113,6 +116,7 @@ function work(p: Pose, act: Act, t: number, who: Who) {
   else if (act === 'panel') { const u = now_(t, s, 10, 0.72); set(p, { nod: 0.22 * u + 0.05, yaw: 0.45 * (1 - u) * (Math.sin(0.23 * t + s) > 0 ? 1 : -1), bend: 0.06 + 0.05 * u }, [mix(0.06, 0.62, u), 0.05, mix(0.2, 0.95, u) + 0.05 * q * u, 0.12], [mix(0.06, 0.70 + 0.07 * q, u), 0.05, mix(0.2, 0.86, u) - 0.09 * q * u, 0.12]); }
   else if (act === 'pendant') set(p, { nod: -0.16 + 0.05 * w, yaw: 0.16 * w, bend: -0.02 }, [0.34, 0.03, 1.45, 0.62], [0.36, 0.03, 1.5, 0.62]);
   else if (act === 'up') set(p, { nod: -0.3 + 0.05 * w, yaw: 0.25 * w, bend: -0.04 });
+  else mime(p, act, t);
 }
 const L1 = JOINT.hip - JOINT.knee, L2 = JOINT.knee - JOINT.ankle, FULL_ = 0.998 * (L1 + L2);
 export interface Doing { act: Act; /** Seconds since it began, for what goes through once, and how much of it is there, 0–1. */ t: number; k: number }
@@ -130,18 +134,30 @@ export function joints(out: Float32Array, o: number, who: Who, m: Moment, doing:
   else if (how === 'push') set(other, { lean: 0.16, bend: 0.08, nod: -0.12, twist: 0 }, [0.85, 0.06, 0.55, 0.05], [0.85, 0.06, 0.55, 0.05]);
   else if (how === 'carry') { other[13] = 0.95; other[14] = 0.12; other[15] = 1.85; other[16] = 0.1; } else if (how === 'staff') { other[13] = 0.55; other[14] = 0.12; other[15] = 1.2; other[16] = 0.1; }
   else if (how === 'yank') set(other, { lean: 0.5, bend: 0.1, nod: -0.5 }, [0.2, 0.9, 0.5, 0], [1.75, 0.02, 0.03, 0]);
-  if (doing) { work(pose, doing.act, doing.t, who); if (who.holds === 'board' && !['write', 'listen'].includes(doing.act)) { pose[9] = 0.06; pose[10] = 0.09; pose[11] = 0.34; pose[12] = 0.1; } if (who.holds === 'case') { pose[13] = 0.03; pose[14] = 0.12; pose[15] = 0.1; pose[16] = 0; } const k = smooth(0, 1, doing.k); for (let i = 0; i < pose.length; i++) pose[i] = mix(other[i], pose[i], k); } else pose.set(other);
+  if (doing) { work(pose, doing.act, doing.t, who); if (who.holds === 'board' && !['write', 'listen'].includes(doing.act) && !posed(doing.act)) { pose[9] = 0.06; pose[10] = 0.09; pose[11] = 0.34; pose[12] = 0.1; } if (who.holds === 'case') { pose[13] = 0.03; pose[14] = 0.12; pose[15] = 0.1; pose[16] = 0; } const k = smooth(0, 1, doing.k); for (let i = 0; i < pose.length; i++) pose[i] = mix(other[i], pose[i], k); } else pose.set(other);
   if (face && face.k > 0) { const d = near(face.h, m.h) - m.h, y = Math.max(-1.15, Math.min(1.15, d)); pose[7] = mix(pose[7], y, face.k); pose[2] = mix(pose[2], 0.35 * Math.max(-1.4, Math.min(1.4, d)), face.k); pose[7] -= pose[2] * face.k; }
   const rise = mix(-0.012 - 0.016 * go * Math.cos(4 * Math.PI * (m.f - 0.06)) - 0.008 * go, -0.045 + 0.035 * Math.cos(4 * Math.PI * (m.f - 0.39)), run); const high = rise - pose[4] - (how === 'panic' || how === 'yank' ? 0.105 * smooth(0.5, 3, m.v) : 0); let py = high + (m.up ?? 0) / S; const px = pose[6], pz = -pose[5] + 0.02 * lean, C = Math.cos(m.h), Q = Math.sin(m.h), to: number[][] = [];
   for (const j of [0, 1]) { const g = m.feet[j], dx = (g.x - m.x) / S, dz = (g.z - m.z) / S, side = j ? -1 : 1, b = g.tip, up = b > 0 ? JOINT.ankle * Math.cos(b) + JOINT.ball * Math.sin(b) : JOINT.ankle * Math.cos(b) - JOINT.heel * Math.sin(b), fore = b > 0 ? JOINT.ball * (1 - Math.cos(b)) + JOINT.ankle * Math.sin(b) : -JOINT.heel * (1 - Math.cos(b)) + JOINT.ankle * Math.sin(b); /* it rolls over the ball of the foot, or over the heel */
     const ax = dx * C - dz * Q - px - side * JOINT.apart, az = dx * Q + dz * C + fore - pz, ay = up + g.lift / S; to.push([ax, ay, az, b]); py = Math.max(high + (m.up ?? 0) / S - 0.13, Math.min(py, ay + Math.sqrt(Math.max(0.09, FULL_ * FULL_ - ax * ax - az * az)) - JOINT.hip + (g.down ? 0 : 2.5 * g.lift))); /* the hips come down as far as the leg asks, and are let go when the foot is up */ }
   out[o + P.x] = m.x; out[o + P.seen] = 1; out[o + P.z] = m.z; out[o + P.h] = m.h; out[o + P.size] = S; out[o + P.wide] = who.wide; out[o + P.hips] = who.hips; out[o + P.tone] = 1;
-  out[o + P.px] = px; out[o + P.py] = py; out[o + P.pz] = pz; out[o + P.lean] = pose[0]; out[o + P.bend] = pose[1]; out[o + P.twist] = pose[2]; out[o + P.side] = pose[3]; out[o + P.hat] = who.hat; out[o + P.yaw] = pose[7]; out[o + P.nod] = pose[8]; out[o + P.hair] = who.hair; out[o + P.board] = who.holds === 'board' ? 1 : 0; out[o + P.case] = who.holds === 'case' ? 1 : 0; out[o + P.roll] = 0; out[o + P.mug] = how === 'mug' ? 1 : 0;
+  out[o + P.px] = px; out[o + P.py] = py; out[o + P.pz] = pz; out[o + P.lean] = pose[0]; out[o + P.bend] = pose[1]; out[o + P.twist] = pose[2]; out[o + P.side] = pose[3]; out[o + P.hat] = who.hat; out[o + P.yaw] = pose[7]; out[o + P.nod] = pose[8]; out[o + P.hair] = who.hair; out[o + P.board] = who.holds === 'board' ? 1 : 0; out[o + P.item] = how === 'mug' || who.holds === 'mug' ? 2 : who.holds === 'case' ? 1 : 0; out[o + P.roll] = out[o + P.wheel] = 0;
   for (const j of [0, 1]) { const [ax, ay, az, b] = to[j], q = o + (j ? P.legR : P.legL), y = JOINT.hip + py - ay, down = Math.hypot(ax, y), far = Math.hypot(down, az), most = FULL_ * (how === 'panic' ? 0.84 : 0.9), L = Math.max(0.25, Math.min(FULL_, far > most ? mix(far, most + (FULL_ - most) * (1 - Math.exp((most - far) / (FULL_ - most))), Math.min(1, m.feet[j].lift / 0.12)) : far)), /* a leg in the air is never quite straight, or its knee would snap */ knee = Math.PI - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - L * L) / (2 * L1 * L2)))), fore = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L * L - L2 * L2) / (2 * L1 * L)))), flex = Math.atan2(az, down) + fore;
     out[q] = flex; out[q + 1] = Math.atan2(ax, y); out[q + 2] = knee; out[q + 3] = b + flex - knee; }
   for (let i = 0; i < 4; i++) { out[o + P.armL + i] = pose[9 + i]; out[o + P.armR + i] = pose[13 + i]; }
   if (how === 'roll') { // rolled up, and once round: the ball turns about its middle (the shader does that)
     const u = m.part ?? 0, k = smooth(0, 0.3, u) * (1 - smooth(0.74, 1, u)), to = (i: number, a: number) => { out[o + i] = mix(out[o + i], a, k); }; const turn = 2 * Math.PI * smooth(-0.05, 1.05, u); to(P.py, -0.6); to(P.pz, 0); to(P.lean, 0.5); to(P.bend, 1.0); to(P.nod, 0.7); to(P.twist, 0); to(P.yaw, 0); for (const q of [P.legL, P.legR]) { to(q, 2.15); to(q + 1, 0.06); to(q + 2, 2.35); to(q + 3, 0.2); } for (const q of [P.armL, P.armR]) { to(q, 1.0); to(q + 1, 0.1); to(q + 2, 0.9); to(q + 3, 0.3); } out[o + P.roll] = turn; out[o + P.py] -= lowOf(out, o) * smooth(0, 0.14, u) * (1 - smooth(0.86, 1, u)); /* whatever is lowest just then lies on the ground */ }
+  if (m.tilt) { const c0 = JOINT.hip + 0.16, H = m.tilt < 0 ? -0.06 : 0.17, c = Math.cos(m.tilt), s = Math.sin(m.tilt), y = c0 + out[o + P.py], z = 0.1 + out[o + P.pz] - H; out[o + P.py] = y * c - z * s - c0; out[o + P.pz] = y * s + z * c + H - 0.1; out[o + P.roll] = m.tilt; } // the shader turns the body about its middle, so its middle goes where the heels or the toes are the hinge
+  if (m.wheel) { const c = Math.cos(m.wheel), s = Math.sin(m.wheel); out[o + P.wheel] = m.wheel; out[o + P.py] = Math.max(...[[0.36, 1.08], [-0.36, 1.08], [0.38, -0.84], [-0.38, -0.84]].map(([x, y]) => -(x * s + y * c))) - JOINT.hip + 0.03; }
+}
+/** Where a hand is, and which way its forearm points, in the scene, by the joints that `joints` has written: the same sums as in the shader. `j`: 0 left, 1 right; 2: the top of the head. */
+export function gripOf(out: ArrayLike<number>, o: number, j: 0 | 1 | 2): { at: [number, number, number]; way: [number, number, number] } {
+  const P = PARTS, J = JOINT, q = o + (j ? P.armR : P.armL), s = j ? -1 : 1, g = (k: number) => out[o + k], S = g(P.size); type V = [number, number, number];
+  const spin = (p: V, at: V, a: number, axis: 0 | 1 | 2) => { const c = Math.cos(a), n = Math.sin(a), [x, y, z] = [p[0] - at[0], p[1] - at[1], p[2] - at[2]], r: V = axis === 0 ? [x, y * c - z * n, y * n + z * c] : axis === 1 ? [x * c + z * n, y, z * c - x * n] : [x * c - y * n, x * n + y * c, z]; for (let i = 0; i < 3; i++) p[i] = r[i] + at[i]; };
+  const [a, b] = ([0.71, 0.61] as const).map((y): V => { const p: V = j === 2 ? [0, y + 1.09, 0] : [s * 0.205, y, 0.012];
+    if (j === 2) { spin(p, [0, J.neck, 0], g(P.nod), 0); spin(p, [0, J.neck, 0], g(P.yaw), 1); } else { const e: V = [s * 0.205, J.elbow, 0], t: V = [s * J.wide, J.shoulder, 0]; spin(p, e, -out[q + 2], 0); spin(p, e, -s * out[q + 3], 1); spin(p, t, -out[q], 0); spin(p, t, s * out[q + 1], 2); p[0] += s * J.wide * (g(P.wide) - 1); }
+    const w: V = [0, J.waist, 0]; spin(p, w, g(P.twist), 1); spin(p, w, g(P.side), 2); spin(p, w, g(P.bend), 0); spin(p, [0, J.hip, 0], g(P.lean), 0); p[0] += g(P.px); p[1] += g(P.py); p[2] += g(P.pz); if (g(P.roll)) spin(p, [g(P.px), J.hip + 0.16 + g(P.py), g(P.pz) + 0.1], g(P.roll), 0); if (g(P.wheel)) spin(p, [g(P.px), J.hip + g(P.py), 0], g(P.wheel), 2);
+    const C = Math.cos(g(P.h)), Q = Math.sin(g(P.h)); return [g(P.x) + S * (p[0] * C + p[2] * Q), S * p[1], g(P.z) + S * (p[2] * C - p[0] * Q)]; }), L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+  return { at: a, way: [(b[0] - a[0]) / L, (b[1] - a[1]) / L, (b[2] - a[2]) / L] };
 }
 /** How high the lowest point of a figure is that rolls, before its size: the same sums as in the shader, for a ball around each joint, seen from the side. */
 export function lowOf(out: ArrayLike<number>, o: number): number {

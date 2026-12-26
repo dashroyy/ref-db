@@ -84,6 +84,7 @@ import { GENERATOR, CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
 import { makeShade, type Shade } from './shade.ts';
 import { TONE_GLSL } from '../lib/game/tone.ts';
 import { CALL_SHARE, compare, faulty, sayLine, scoreOf, tally, weighed as pointsOf } from '../lib/game/score.ts';
+import { makeDealer } from '../lib/game/deal.ts';
 import { dayOf, holds, resultOf, sameOrder, sentOf, shareText } from '../lib/game/career.ts';
 import { curveIn } from '../lib/game/daycurve.ts';
 import { shop } from './workshop.ts';
@@ -156,7 +157,7 @@ function start() {
   // the range is built when something first asks for it, or bit by bit while the player rests at the bench: all of it at once holds the page for half a second on a good computer, and for some seconds on a phone
   let yard: Yard | null = null, ready = false, working = false, rising: Steps<void> | null = null; // ready: all of it stands. working: one of its steps is running, and may ask for the range itself
   const raise = function* (): Steps<void> {
-    const y = yard = yield* rangeSteps(shotDesign(), M, renderer, weak); yield; if (!manual) y.people.luck = Math.floor(1e6 * Math.random()); /* who runs how when the siren sounds */ y.people.ear = (kind, x, z) => { const p = new THREE.Vector3(x, 0.2, z); sound.feet(kind, cam.position.distanceTo(p), panOf(p)); }; yield; y.smoke.bake(renderer, weak ? 96 : 256); yield; y.setOpen(opened); y.quality(QUALITY[q]); signIt(); yield; world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready();
+    const y = yard = yield* rangeSteps(shotDesign(), M, renderer, weak); yield; if (!manual) { y.people.luck = Math.floor(1e6 * Math.random()); y.people.dealer = acts; } /* who is there and what they do, dealt anew each time */ y.people.eye = cam; y.people.ear = (kind, x, z) => { const p = new THREE.Vector3(x, 0.2, z); sound.feet(kind, cam.position.distanceTo(p), panOf(p)); }; yield; y.smoke.bake(renderer, weak ? 96 : 256); yield; y.setOpen(opened); y.quality(QUALITY[q]); signIt(); yield; world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready();
   };
   const raiseMore = () => { working = true; try { ready = (rising ??= raise()).next().done!; } catch (e) { rising = yard = null; throw e; } finally { working = false; } };
   const theRange = () => { while (!ready && !working) raiseMore(); return yard!; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
@@ -325,7 +326,7 @@ function start() {
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
-    autoScale(false); if (m === 'range') { warned = null; sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
+    autoScale(false); if (m === 'range') { warned = null; sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); range.people.enter(); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
     setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; tips.close(); making_.show(making); hallView.tell(); hallView.follow(); limits(hallView.on); if (making) setTimeout(() => tips.tell('make'), 400); aimAt(hallView.on ? 'hall.near' : making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
@@ -572,6 +573,8 @@ function start() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
   // The people in the background (people.ts): a tick in Settings, fewer where the picture is small or simple, and none where it is too slow
   const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { return localStorage.getItem(FOLK_KEY) !== 'no'; } catch { return true; } })();
+  // what the people have played lately, so that it does not come again soon: the names of the last 24 acts, the latest first
+  const ACTS_KEY = 'refdb-motor-acts', acts = makeDealer((() => { try { return (localStorage.getItem(ACTS_KEY) ?? '').split(' ').filter((s) => /^[a-z]{1,16}$/.test(s)); } catch { return []; } })(), (last) => { try { localStorage.setItem(ACTS_KEY, last.join(' ')); } catch { /* private window */ } });
   let peopled: typeof hallView.hall = null;
   const folkMany = () => (!folk || rough ? 0 : phone() ? 3 : { low: 4, medium: 5, high: 6, ultra: 6 }[q]);
   press('b-people', (v) => { folk = v; try { localStorage.setItem(FOLK_KEY, v ? 'yes' : 'no'); } catch { /* private window */ } wake(20); }, folk);
