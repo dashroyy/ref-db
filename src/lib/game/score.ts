@@ -55,6 +55,8 @@ export interface Ended { lost: number; qty: number }
 /** The most lost motors that a customer takes: one for every 20 that were ordered, or part of 20. So one alone never sinks a batch. */
 export const mayLose = (qty: number) => Math.max(1, Math.ceil(qty / ONE_IN));
 export const accepted = (o: Pick<Order, 'qty'>, lost: number) => lost <= mayLose(o.qty);
+/** How likely it is that more are lost than that, when each motor is lost with the chance `share`. */
+export function sentBack(share: number, qty: number): number { if (share >= 1) return qty > mayLose(qty) ? 1 : 0; let p = (1 - share) ** qty, kept_ = p; for (let k = 1; k <= Math.min(qty, mayLose(qty)); k++) { p *= ((qty - k + 1) / k) * (share / (1 - share)); kept_ += p; } return Math.max(0, 1 - kept_); }
 /** The share of the points for reliability that is left after motors were lost. Each takes an equal part, and with the one that sinks the batch none is left. */
 export const kept = (e: Ended) => Math.max(0, 1 - e.lost / (mayLose(e.qty) + 1));
 

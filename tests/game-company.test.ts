@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { record, readCareer, newCareer, rankOf, resultOf, sentOf, shareText, type Career, type Done } from '../src/lib/game/career.ts';
-import { MARGIN, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, cleanName, entryOf, growthOf, ideaFor, incomeOf, ledgerOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMoney, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money } from '../src/lib/game/company.ts';
+import { MARGIN, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, broughtOf, cleanName, entryOf, growthOf, ideaFor, incomeOf, ledgerOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMoney, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money } from '../src/lib/game/company.ts';
 import { PRICE } from '../src/lib/game/cost.ts';
 import { CONTRACT, deliver, fireOne } from '../src/lib/game/contract.ts';
 import { readLink } from '../src/lib/game/link.ts';
@@ -60,6 +60,14 @@ test('the statement of a real batch adds up to the bill of the shop', () => {
   const d = CONTRACT.rival.design, lot = deliver(d), shots = lot.made.units.map((_, i) => fireOne(lot, i)), lost = shots.filter((s) => !s.ok).length, s = scoreOf(CONTRACT, d, null), m = moneyOf(CONTRACT, lot.made.bill, lost, s, Date.UTC(2026, 11, 24));
   assert.ok(m.taken && m.lost === lost && m.qty === 8 && m.total === s.total); assert.ok(Math.abs(madeFor(m) - lot.made.bill.total) < 6); assert.equal(incomeOf(m), 8 * payOf(CONTRACT)); assert.equal(netOf(m), incomeOf(m) - madeFor(m) - m.again);
   const two = moneyOf(CONTRACT, lot.made.bill, 1, s); assert.equal(two.again, Math.round(lot.made.bill.each)); const back = moneyOf(CONTRACT, lot.made.bill, 4, { state: 'rejected', total: 0 }); assert.ok(!back.taken && back.again === 0 && incomeOf(back) === 0); assert.equal(netOf(back), -madeFor(back)); assert.equal(pounds(-12345.4), '−£12,345'); assert.equal(pounds(-0.3), '£0');
+});
+
+test('the report of a delivery says what the contract brought, with every part that made it so', () => {
+  const m = (o: Partial<Money>): Money => ({ pays: 18170, qty: 8, lost: 0, bill: { case: 100000, charge: 37840 }, again: 0, taken: true, total: 50, when: '2026-12-26T00:00:00.000Z', ...o }), sums = (s: string) => [...s.matchAll(/£([\d,]+)/g)].map((q) => +q[1].replace(/,/g, ''));
+  assert.deepEqual(broughtOf(m({})), { head: 'This contract brought £7,520.', why: 'The customer paid £145,360, the batch cost £137,840.' }); assert.deepEqual(broughtOf(m({ lost: 1, again: 15130 })), { head: 'This contract lost £7,610.', why: 'The customer paid £145,360, the batch cost £137,840, and a new motor for the one that was lost £15,130.' });
+  assert.equal(broughtOf(m({ bill: { case: 146441 } })).why, 'The customer paid £145,360, but the batch cost £146,441.'); assert.match(broughtOf(m({ bill: { case: 137141, redone: 9300 } })).why, /but the batch cost £146,441\. In that cost, £9,300 is for work done again in the shop\.$/); assert.ok(!/shop/.test(broughtOf(m({ bill: { case: 146000, redone: 441 } })).why), 'too little to be the reason');
+  assert.deepEqual(broughtOf(m({ taken: false, lost: 3 })), { head: 'This contract lost £137,840.', why: 'A batch that is sent back pays nothing, and this one cost £137,840 to make.' }); assert.match(broughtOf(m({ lost: 2, again: 30260 })).why, /2 new motors for those that were lost £30,260\.$/);
+  for (const q of [m({}), m({ lost: 1, again: 15130 }), m({ lost: 2, again: 30260 }), m({ bill: { case: 146441, redone: 20 } })]) { const [paid, cost, again = 0] = sums(broughtOf(q).why), [net] = sums(broughtOf(q).head); assert.equal(Math.abs(paid - cost - again), net); assert.equal(paid - cost - again, netOf(q)); }
 });
 
 test('an order counts once in the books, with its best result, and cannot be farmed', () => {
