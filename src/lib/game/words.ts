@@ -217,7 +217,7 @@ export const WORDS: Record<string, string> = {
   Bid: 'What you offer the customer for an order: the mass, the cost, the days and the losses of your motor as it is designed and made. The customer sets the four against the bid of a rival, and that gives the points.',
   Rival: 'Another maker with a sound design for the same order. A line that is as good as the rival has 50 points, and a better one has up to 100.',
   Points: 'From 0 to 100 for each line. The customer has said how much each line counts, and the weighted points make the total.',
-  Cost: 'The bill of the batch divided by its motors: material, tools, work, checks, and what the shop has to make again. The prices of work and propellant are game values.',
+  Cost: 'What the whole batch costs, divided by its motors: material, tools, work, checks, and what the shop has to make again. On Make the table “Cost of one motor” shows it row by row. The prices of work and propellant are game values.',
   Days: 'Working days until the whole batch is delivered. The longest chain of steps sets it, from the drawings to the papers. All of them are game values.',
   Reliability: 'How many motors this plan is likely to lose, worked out from the flaws that its checks and tests let through. 1 in 100 means one motor in a hundred.',
   'Acceptance firing': 'The first motor of the batch, fired at a temperature that the customer has set. It shows what the design does, and it takes your call.',
