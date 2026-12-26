@@ -140,7 +140,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
   const person = makeFigure(); scene.add(person); // beside the nozzle, on the far side
   const wind = new THREE.Vector3(0.9, 0, -0.35); let density = 1, lit = false, emitS = 0, emitK = 0, emitL = 0, flashK = 0, power = 0, burstDone = false, fieldT = -1, chunks: { p: Piece; m: THREE.MeshStandardMaterial; life: number; R: number }[] = [], pieces: Piece[] = [];
   let drawn = 0; // see `stir`
-  let emitW = 0, emitB = 0; let thick = 0, emitV = 0, emitD = 0, seat = 0, steady = 0, high = 0, ahead = 0; // thick: optical depth across the jet, from the motor (exhaust.ts). steady: the thrust of the last half second. high: the highest so far. ahead: how far the clock of a run through has got ahead of the player
+  let emitW = 0, emitB = 0, alight = false, thickest = 0; let thick = 0, emitV = 0, emitD = 0, seat = 0, steady = 0, high = 0, ahead = 0; // thick: optical depth across the jet, from the motor (exhaust.ts). steady: the thrust of the last half second. high: the highest so far. ahead: how far the clock of a run through has got ahead of the player
   let fragMat = M.case.clone(), loose = false; // loose: only the aft end left
   const g = (s: number) => (rand() + rand() + rand() - 1.5) * s; // near-normal scatter
 
@@ -176,7 +176,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
     people?.mark();
     land.uJet.value.z = 0; scorch.visible = false; trace.clean();
     smoke.clear(); sparks.clear(); veil.clear(); grit.clear(); trails.clear(); blaze.visible = false; veil.stand(exit, K, wind); for (const p of pieces) { dropView(p.mesh); scene.remove(p.mesh); p.mesh.traverse((o) => { if (p.mesh.type !== 'Group') (o as THREE.Mesh).geometry?.dispose(); }); } for (const c of chunks) c.m.dispose();
-    pieces = []; chunks = []; burstDone = false; leakAt = null; leak.visible = false; flashK = power = steady = high = ahead = emitS = emitK = emitL = emitV = emitD = emitB = 0; lit = false; fieldT = -1; hidden = []; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
+    pieces = []; chunks = []; burstDone = false; leakAt = null; leak.visible = false; flashK = power = steady = high = ahead = emitS = emitK = emitL = emitV = emitD = emitB = thickest = 0; alight = false; lit = false; fieldT = -1; hidden = []; for (const p of Object.values(motor.parts)) p.visible = true; motor.setWeb(0, 0); field.set(null, 0);
   };
 
   /** Make the drawn motor again: whole, or only its far half so that the inside shows. */
@@ -285,7 +285,9 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
         // sparks: few from a clean propellant, more from a smoky one. They leave the edge of the flame slowly, fall, and bounce on the concrete
         emitK += own * (14 + 520 * prop.ash) * density * Math.min(1, K / 0.4) * Math.min(1, power * 2); while (emitK > 1) { emitK--; const x = flameL * (0.06 + 0.85 * rand()), a = rand() * 6.283, w = (0.05 + 0.06 * Math.min(1, x / flameL + 0.3)) * K, v = 0.6 + 2.6 * rand() ** 2; sparks.add(exit.x + x, AXIS + w * Math.cos(a), w * Math.sin(a), 2 + 9 * rand() ** 2, v * Math.cos(a), v * Math.sin(a), 0.25 + 1.3 * rand() ** 2, 0.0012 + 0.0022 * rand() ** 2); }
       }
-      else if (f && !burstDone && t > 1 && t < f.burnTime + 14) { // the hot insulation still smokes after the burn
+      if (alight && !on && !burstDone && f && t >= f.burnTime && thickest > 0.02) for (let i = 0; i < 26; i++) { const far = (0.3 + 5.5 * rand() ** 1.3) * K ** 0.7; veil.add({ x: exit.x + far, y: AXIS * (0.45 + 0.7 * rand()), z: g(0.25 + 0.12 * far), vx: 0.4 + 2.2 * rand(), vy: g(0.3), vz: g(0.5), r: (0.35 + 0.4 * rand()) * K ** 0.7, grow: 0.12 + 0.18 * rand(), m: 1.25 * thickest ** 0.65 * K * (0.5 + rand()), life: 30 + 30 * rand(), soot: 0, rise: 0.02 + 0.13 * rand(), bank: true }); } // the last of the gas leaves a chamber that is emptying: it rolls out of the nozzle without a jet to carry it, and hangs before the stand until the wind has it
+      alight = on; if (on) thickest = Math.max(thickest, thick);
+      if (!(power > 0.03) && f && !burstDone && t > 1 && t < f.burnTime + 14) { // the hot insulation still smokes after the burn
         const k = Math.min(1, 1 - (t - f.burnTime) / 14); emitS += own * 60 * density; while (emitS > 1) { emitS--; smoke.add({ x: exit.x + 0.02, y: AXIS + 0.02 + g(0.03) * K, z: g(0.03) * K, vx: 0.7 * k + rand() * 0.4, vy: 0.5, vz: g(0.16), size: (0.03 + rand() * 0.02) * K, grow: 0.26, life: 0.9 + rand() * 1.5, heat: 0, alpha: 0.085 * k, calm: 0.35 }); }
         emitV += own * 22; while (emitV > 1) { emitV--; const w = Math.min(1, K / 0.4); veil.add({ x: exit.x + (0.30 + 0.5 * rand()) * w, y: AXIS + (0.4 + 0.6 * rand()) * w, z: g(0.3) * w, vx: 0.6 * k + g(0.4), vy: 0.5 + g(0.3), vz: g(0.4), r: (0.2 + 0.2 * rand()) * w, grow: (0.3 + 0.5 * rand()) * w, m: (rains ? 0.06 : 0.034) * k * K * rand(), life: 4 + 4 * rand(), soot: 0, rise: 0.4 }); }
       }

@@ -202,7 +202,7 @@ export function makeVeil() {
     add(p: Parcel) { if (P.length >= MOST) P.shift(); P.push({ ...p, age: 0, seed: rand() * 40, calm: 0 }); }, clear() { P.length = 0; going = false; if (NX) { pace.fill(0); bare = false; at = -1; pour(); dark(); tI.value!.needsUpdate = true; lamp = 0; } mesh.visible = shade.visible = false; },
     step(dt: number, wind: THREE.Vector3) {
       const now = performance.now(); if (dt > 0) { due += Math.max(dt, Math.min(0.1, (now - last) / 1000)); last = now; } // in slow motion the box is still poured as often in real time, or the smoke would move in jumps
-      clock += dt; u.uTime.value = clock % 400; u.uDrift.value.addScaledVector(wind, dt); u.uDrift.value.y += 0.10 * dt; gust = wind.x; const drag = Math.exp(-1.25 * dt); let sum = 0, X = 0, Y = 0, Z = 0, W = 0;
+      if (free && u.uView.value > 0.5 && u.uHeat.value < 0.5) going = true; /* an infrared or ultraviolet camera looks at the motor once it has burned: the bank must not stand before it */ clock += dt; u.uTime.value = clock % 400; u.uDrift.value.addScaledVector(wind, dt); u.uDrift.value.y += 0.10 * dt; gust = wind.x; const drag = Math.exp(-1.25 * dt); let sum = 0, X = 0, Y = 0, Z = 0, W = 0;
       for (let i = P.length - 1; i >= 0; i--) {
         const p = P[i]; p.age += dt; if (going && p.bank) p.m *= Math.exp(-3 * dt); if (p.age > p.life || p.m < 1e-4) { P[i] = P[P.length - 1]; P.pop(); continue; }
         const s = Math.hypot(p.vx - wind.x, p.vy, p.vz - wind.z), e = (0.45 + 0.30 * s) * dt * 2.2, w = 1.3 / Math.max(0.6, p.r), c = clock * 0.8; let rise = p.rise ?? 0.16; // the same large eddies carry parcels that are close together
