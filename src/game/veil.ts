@@ -186,6 +186,8 @@ export function makeVeil() {
     stand(exit: THREE.Vector3, K: number, wind: THREE.Vector3, behind = 1.5, fire = 0) { ring = null; const k = K < 0.4 ? 0.85 * (K / 0.4) ** 0.7 : Math.min(3, Math.max(0.85, K ** 0.7)), side = Math.min(5, Math.max(-5, wind.z * 3)), o = home.o, s = home.s; least = Math.min(0.35, 0.41 * k); s.set(BOX[0] * k, BOX[1] * k, BOX[2] * k); o.set(exit.x - behind, 0, -9 * k - 1 + side * k); home.fixed = fire > 0; free = false; if (fire) { const near = Math.max(20, 14 * fire), w = Math.max(near, P.length > 120 ? 42 * k : 0) /* the smoke of the burn is still down the range */, d = Math.max(13, 9 * fire); s.set(w, Math.max(9, 6.4 * fire), d); o.set(behind - near * (0.42 - 0.03 * Math.min(8, wind.x)), 0, -d * (0.5 + 0.03 * Math.min(8, -wind.z))); } /* for a burst (`fire`: how far it reaches, m; `behind`: where it stands) the box is shorter and higher, and stays where it is */ cell.o.copy(o); cell.s.copy(s); u.uFrom.value.copy(exit); u.uK.value = K; if (!fire) u.uWide.value = 4.6 * Math.sqrt(k); if (NX) { rule(); show(); bare = false; } },
     /** Whether anything leaves the nozzle. When nothing does, the box goes with the smoke that is left. */
     jet(on: boolean) { free = !on; },
+    /** The parcels as they are: for a test. */
+    peek: () => P,
     /** How many parcels of the bank there are. */
     banked: () => { let n = 0; for (const p of P) if (p.bank) n++; return n; },
     /** The sight of the motor is needed: the bank thins away within about a second. */

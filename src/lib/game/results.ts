@@ -4,7 +4,7 @@ import { expansionState, machFromPressure, optimumAreaRatio, separatedThrust, th
 import { isFree, type BurnBack } from '../grain.ts';
 import { CONTRACT, LATER, FIELDS, burnBackOf, caseLimit, degrees, fieldsOf, getField, maxExpected, rangeOf, startOf, tidy, tubeMass, twoLevels, weakJet, type Field, type Order } from './contract.ts';
 import { bulkMode, stayTime, type Bulk } from './chamber.ts';
-import { LOUDEST, at100, likened, quietFrom } from './exhaust.ts';
+import { LOUDEST, SAFE, at100, likened, quietFrom } from './exhaust.ts';
 import { bondOf, bondPeakOf, firsts } from './heat.ts';
 import { looseRows, steppedSay } from './freewords.ts';
 import { heatRows } from './hotwall.ts';
@@ -143,8 +143,8 @@ export function resultsOf(n: Of): Row[] {
 }
 
 /** How loud the motor is at its mean pressure. */
-function loudRow({ noise, dB }: ReturnType<typeof at100>, if_: string, outside: number, row: MakeRow): Row {
-  const safe = quietFrom(noise), km = safe > 995 ? `${fix(safe / 1000)} km` : `${fix(safe / 10, 0)}0 m`; return row('Nozzle', 'loud', `Loudness at 100 m${if_}`, `${fix(dB, 0)} dB`, 'verify/static-firing', `How loud the jet is 100 m away, on its loudest side: ${likened(dB)}. Without ear protection it is safe only from ${km}, where it is below 85 dB.`, [`At the mean pressure, half a percent of the power of the jet becomes sound (NASA SP-8072): ${fix(10 ** (noise.power / 10 - 12) / 1e3, noise.power < 160 ? 1 : 0)} kW. It is loudest about ${LOUDEST}° from the direction of the jet, and the loudest pitch is ${fix(noise.peakHz, 0)} Hz.`, `Twice as far away it is 6 dB less, and the air takes a little more.${outside < 0.08 ? ' All this is for air at sea level. Thin air carries less of it.' : ''}`]);
+function loudRow({ noise, dB, dBA }: ReturnType<typeof at100>, if_: string, outside: number, row: MakeRow): Row {
+  const safe = quietFrom(noise), km = safe > 995 ? `${fix(safe / 1000)} km` : `${fix(safe / 10, 0)}0 m`; return row('Nozzle', 'loud', `Loudness at 100 m${if_}`, `${fix(dB, 0)} dB`, 'verify/static-firing', `How loud the jet is 100 m away, on its loudest side. To the ear that is ${fix(dBA, 0)} dBA: ${likened(dBA)}. Without ear protection it is safe only from ${km}, where it is below ${SAFE} dBA.`, [`At the mean pressure, half a percent of the power of the jet becomes sound (NASA SP-8072): ${fix(10 ** (noise.power / 10 - 12) / 1e3, noise.power < 160 ? 1 : 0)} kW. It is loudest about ${LOUDEST}° from the direction of the jet, and the loudest pitch is ${fix(noise.peakHz, 0)} Hz.`, 'dBA counts each pitch as the ear hears it, and the ear hears deep sound less well. A large motor is deeper, so its dBA lie further below its dB. Limits for hearing are in dBA.', `Twice as far away it is 6 dB less, and the air takes a little more, most of it from the treble.${outside < 0.08 ? ' All this is for air at sea level. Thin air carries less of it.' : ''}`]);
 }
 
 /** The place under the thicker insulation, beside the row of the case behind the charge, which takes the hotter of the two. */

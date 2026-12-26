@@ -200,3 +200,19 @@ test('the example of the transient thermal page: the same wall as a plate and as
   assert.ok(page.includes(`| Insert, 8 mm deep, as the gas stops | ${ten(plate.deep)} | ${ten(ring.deep)} |`), `${plate.deep} ${ring.deep}`); assert.ok(page.includes(`| Housing, at its hottest | ${ten(plate.top)} | ${ten(ring.top)} |`), `${plate.top} ${ring.top}`); near(ring.when, 494, 0.03); assert.ok(plate.top - ring.top > 200); assert.ok(Math.abs((ring.when - 8) / 60 - 8) < 0.3);
   const calc = readFileSync(new URL('../src/components/ThermalCalc.astro', import.meta.url), 'utf8'); assert.deepEqual([...calc.matchAll(/<option value="(slab|cylinder|sphere|\w*ring\w*|tube)">/g)].map((m) => m[1]), ['slab', 'cylinder', 'sphere']); assert.ok(page.includes('has plates, solid cylinders and solid spheres, but no rings')); // the page says what its calculator offers
 });
+
+test('a wall that wears keeps its energy: the heat that went in is stored, lost outside, or gone with what wore away', () => {
+  // the insulation at the end of the sample motor, 9.6 mm and 3 mm of it on the case wall, under the film of its own firing, with the wear of its own pressure; then the same without wear
+  const d = D, gas = gasIn(d, fire(d, { tempC: 20, holds: true }, burnBackOf(d))), r = INSULATION[d.insul ?? 'epdm'], m = metalOf(d).heat, film = bartz(1, d.throatD, P) * (((2 * (d.caseOd / 2 - d.wall - endInsulOf(d))) / d.throatD) ** 2) ** -0.9, N = 4000, times = Array.from({ length: N + 1 }, (_, i) => (gas.off * i) / N);
+  const balance = (wears: boolean, thick: number, k0 = 80, k1 = 8) => {
+    const h = (t: number) => film * gas.p(t) ** 0.8, wear = (t: number) => (wears ? r.erosion * (gas.p(t) / 7) ** 0.8 : 0), rows = wall([{ m: r.heat, t: thick, n: k0 }, { m, t: d.wall, n: k1 }], times, h, 20, 48, 0.85, T_FLAME, wear), L0 = thick / 1000, rc = r.heat.rho * r.heat.cp; let into = 0, out = 0, gone = 0, away = 0;
+    for (let s = 1; s <= N; s++) { const dt = times[s] - times[s - 1], mid = (times[s] + times[s - 1]) / 2, hh = h(mid), T = rows[s], back = T[T.length - 1], a = back + 273, b = T_AIR + 273; into += (hh > 0 ? hh * (T_FLAME - T[0]) : 5 * (T_AIR - T[0])) * dt; out += (12 + 0.85 * 5.67e-8 * (a * a + b * b) * (a + b)) * (back - T_AIR) * dt;
+      const was = gone; gone = Math.min(0.97 * L0, gone + (hh > 0 ? (wear(mid) / 1000) * dt : 0)); away += rc * (gone - was) * (T[0] - 20); } // what wears away leaves as hot as the surface is
+    const T = rows[N], dx0 = (L0 - gone) / k0, dx1 = d.wall / 1000 / k1; let stored = 0; for (let i = 0; i <= k0; i++) stored += rc * dx0 * (i === 0 || i === k0 ? 0.5 : 1) * (T[i] - 20); for (let i = 0; i <= k1; i++) stored += m.rho * m.cp * dx1 * (i === 0 || i === k1 ? 0.5 : 1) * (T[k0 + i] - 20);
+    return { into, stored, out, away, worn: 1000 * gone, miss: (into - stored - out - away) / into };
+  };
+  const still = balance(false, endInsulOf(d)), worn = balance(true, endInsulOf(d)), thin = balance(true, 3);
+  assert.equal(still.worn, 0); assert.equal(still.away, 0); assert.ok(Math.abs(still.miss) < 2e-4, `without wear ${still.miss}`); near(still.into, 4.52e6, 0.02, 'J/m² into the wall');
+  assert.ok(worn.worn > 0.3 && worn.worn < 1.5, `${worn.worn} mm worn`); assert.ok(worn.away > 0.25 * worn.into, 'a good part of the heat leaves with the char'); assert.ok(Math.abs(worn.miss) < 2e-4, `with wear ${worn.miss}`); assert.ok(worn.into > still.into && worn.stored < still.stored, 'a surface that is carried away stays cooler, so more heat goes in and less of it stays');
+  assert.ok(Math.abs(thin.miss) < 2e-4, `a thin layer ${thin.miss}`); assert.ok(thin.out > 0 && thin.out > 10 * worn.out, 'through 3 mm some of it reaches the outside');
+});

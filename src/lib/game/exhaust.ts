@@ -221,7 +221,9 @@ export const LIFT_MOST = 9, STILL = 3;
 export const buoyancy = (Q: number) => (9.81 * Math.max(0, Q)) / (Math.PI * RHO_AIR * 1005 * T_AMB);
 /** The speed of climbing `t` s after the jet has slowed, from that after 1 s: it falls with the cube root of the time, and is never more than LIFT_MOST. */
 export const liftAt = (first: number, t: number) => Math.min(LIFT_MOST, first / Math.cbrt(Math.max(0.5, t)));
-export const liftOf = (Q: number, t: number, wind = 0, share = 1) => liftAt((3.2 / 3) * Math.cbrt((buoyancy(Q) * share) / Math.max(STILL, wind)), t);
+/** That speed after 1 s, before the limit: what a parcel of smoke takes with it. */
+export const liftFirst = (Q: number, wind = 0, share = 1) => (3.2 / 3) * Math.cbrt((buoyancy(Q) * share) / Math.max(STILL, wind));
+export const liftOf = (Q: number, t: number, wind = 0, share = 1) => liftAt(liftFirst(Q, wind, share), t);
 
 /** Runs a list of cases a little at a time. Used in the background worker, and on the page itself where there is no worker. */
 export function makeRunner(done: (l: Level) => void, progress: (share: number, left: number) => void, slice: number, rest: number) {
