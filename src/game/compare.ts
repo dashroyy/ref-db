@@ -33,7 +33,7 @@ export interface CompareHooks { shelf: Shelf; delivered(): (Taken & { order?: Or
 export const chiefKey = (code: string) => `chief ${code}`;
 interface Facts { f: Firing; rows: (number | string)[] }
 const MOST = 4, BURST = 'Burst ÷ maximum expected', sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
-const LINES: [name: string, unit: string, digits: number][] = [['Total mass', 'kg', 1], ['Propellant', 'kg', 1], ['Overall length', 'mm', 0], ['Cost of one', '£', 0], ['Working days', '', 0], ['Impulse', 'kN·s', 1], ['Impulse ÷ mass', 'kN·s/kg', 2], ['Specific impulse', 's', 0], ['Peak thrust', 'kN', 1], ['Mean thrust', 'kN', 1], ['Peak pressure', 'MPa', 1], ['Action time', 's', 1], [BURST, '', 2], ['Made by', '', 0]];
+const LINES: [name: string, unit: string, digits: number][] = [['Total mass', 'kg', 1], ['Propellant', 'kg', 1], ['Overall length', 'mm', 0], ['Cost of one motor', '£', 0], ['Working days', '', 0], ['Impulse', 'kN·s', 1], ['Impulse ÷ mass', 'kN·s/kg', 2], ['Specific impulse', 's', 0], ['Peak thrust', 'kN', 1], ['Mean thrust', 'kN', 1], ['Peak pressure', 'MPa', 1], ['Action time', 's', 1], [BURST, '', 2], ['Made by', '', 0]];
 const bare = ({ name: _n, paint: _p, ...d }: MotorDesign) => d; // the look changes no number
 
 export function makeCompare(body: HTMLElement, hooks: CompareHooks) {

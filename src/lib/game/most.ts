@@ -12,7 +12,7 @@ import { compare, leftIn, mostIn, movesIt, sayIn, type LineKey } from './score.t
 
 export interface Most { key: LineKey; left: number; text: string; rows: { word: string; to: Place }[] }
 /** The rows by the names that they have on the page, with the part where the name alone would not say it. */
-const WORDS: Record<string, string> = { mount: 'How the charge is held', zones: 'Where the insulation is thick', insulation: 'Insulation', grainLength: 'Charge length', port: 'Port shape', propellant: 'Propellant', caseMat: 'Case material', wall: 'Wall', 'make charge': 'Inspection of the charge', 'make look': 'Inspection of the case', 'make proof': 'Proof test', 'make route': 'Route of the case', 'make plan': 'The bill', 'make dates': 'The schedule' };
+const WORDS: Record<string, string> = { mount: 'How the charge is held', zones: 'Where the insulation is thick', insulation: 'Insulation', grainLength: 'Charge length', port: 'Port shape', propellant: 'Propellant', caseMat: 'Case material', wall: 'Wall', 'make charge': 'Inspection of the charge', 'make look': 'Inspection of the case', 'make proof': 'Proof test', 'make route': 'Route of the case', 'make plan': 'Cost of one motor', 'make dates': 'The schedule' };
 export const wordFor = (to: Place) => WORDS[to.choice ?? to.size ?? `make ${to.make}`];
 /** Null while there is nothing worth a sentence: less than half a point is open in every line. */
 export function mostOf(o: Order, bid: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'> & { plan?: Plan; basis?: Basis }, d: MotorDesign): Most | null {
