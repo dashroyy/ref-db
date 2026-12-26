@@ -924,7 +924,7 @@ function start() {
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'range') { range.people.many = folkMany(); range.people.quiet = reduce && calm; }
     if (making && hallView.raise()) { busy = true; since = 0; }
-    if (hallView.on) { hallView.follow(); hallView.tick(dt); if (hallView.hall!.step(dt)) busy = true; hallView.hall!.folk.many = folkMany(); hallView.hall!.folk.quiet = reduce && calm; hallView.hall!.people(dt, !!hallView.playing); if (Math.abs(1 - expo) > 2e-3) { expo += (1 - expo) * 0.2; busy = true; } } else if (mode === 'studio') {
+    if (hallView.on) { hallView.follow(); hallView.tick(dt); if (hallView.hall!.step(dt)) busy = true; hallView.hall!.folk.many = folkMany() > 4 ? folkMany() + 1 : folkMany(); hallView.hall!.folk.quiet = reduce && calm; hallView.hall!.people(dt, !!hallView.playing); if (Math.abs(1 - expo) > 2e-3) { expo += (1 - expo) * 0.2; busy = true; } } else if (mode === 'studio') {
       if (aimed) { toRay(aimed); stress.point(ray); aimed = null; }
       if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; label($('b-play'), 'Play', 'play'); } setBurn(v); }
       if (studio.step(dt)) busy = true; if (Math.abs(1.05 - expo) > 2e-3) { expo += (1.05 - expo) * 0.2; busy = true; }
