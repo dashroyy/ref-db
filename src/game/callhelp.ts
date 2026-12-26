@@ -16,6 +16,8 @@ export const callFilm = (first: boolean, tempC: number) => ({ 'data-word': 'Your
 /** Those words with the rule of thumb of the motor that stands there now. */
 const rules = new WeakMap<MotorDesign, Map<number, CallRule>>(), ruleOf = (d: MotorDesign, bb: BurnBack, tempC: number) => { let m = rules.get(d); if (!m) rules.set(d, (m = new Map())); let r = m.get(tempC); if (!r) m.set(tempC, (r = callRule(d, tempC, bb))); return r; };
 export const tellRule = (box: HTMLElement, d: MotorDesign, bb: BurnBack, tempC: number) => { const say = callSays(tempC, ruleOf(d, bb, tempC)); for (const e of box.querySelectorAll<HTMLElement>('[data-fig=call]')) if (e.dataset.say !== say) { e.dataset.say = say; if (e.matches('.q')) e.setAttribute('aria-label', `Your call: ${say}`); } };
+/** The rule beside the boxes, on a phone: there the help with the same words lies far below them. */
+export const ruleHere = (d: MotorDesign, bb: BurnBack, tempC: number) => ruleSays(ruleOf(d, bb, tempC)).join(' ');
 let open: boolean | null = null; // stays as the player left it, for this visit. Until then it is open for somebody who has delivered nothing
 /** `first`: nothing was delivered yet. `checked`: the design has been checked, so that its peaks on the coldest and the hottest day may be seen. */
 export function callHelp(d: MotorDesign, bb: BurnBack, tempC: number, first: boolean, site: string, checked: boolean, results: () => void): Node[] {

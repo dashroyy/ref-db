@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTRACT, OPENING, burnBackOf, callScore, tempOf, type Call, type Order } from '../src/lib/game/contract.ts';
-import { callRule, callSays, ruleSays, tempSays, type CallRule } from '../src/lib/game/callrule.ts';
+import { FAR, boxSays, callRule, callSays, offBy, ruleSays, tempSays, type CallRule } from '../src/lib/game/callrule.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { readFor, standOf } from '../src/game/trace.ts';
@@ -32,4 +32,13 @@ test('the rule is in whole per cent and says so', () => {
   assert.deepEqual(ruleSays({ warm: false, degrees: 40, times: 4, peak: -4, time: 4, impulse: -1 }), ['10 degrees colder: peak about 4% lower, action time about 4% longer, impulse about 1% lower.', 'This firing is 40 degrees colder than the predictions, so count that 4 times.']);
   for (const [o, d] of CASES) { const r = callRule(d, tempOf(o, 0)); for (const v of [r.peak, r.time, r.impulse]) assert.ok(Number.isInteger(v) && !Object.is(v, -0)); }
   const r = callRule(OPENING, 44), say = callSays(44, r); assert.ok(say.length < 420 && !/!/.test(say)); assert.ok(say.includes(ruleSays(r)[0]), say);
+});
+test('the boxes say what is wrong in them, and a number far from the prediction is asked about', () => {
+  const at = [6.8, 6.07, 87.6], say = (...t: string[]) => boxSays(t, t.map((v) => +v || 0), at); assert.equal(say('7.1', '5.8', '88'), ''); assert.equal(say('', '', ''), 'The boxes are empty, and score nothing.'); assert.equal(say('7', '', '88'), 'One box is empty, and scores nothing.');
+  assert.match(say('68', '5.8', '88'), /^A peak of 68 MPa is far from the 6\.8 MPa at 20\u00a0°C\. Is the point in the right place\?$/); assert.match(say('7', 'six', '88'), /^“six” is not a number\.$/); assert.match(say('7', '5.8', '8.8'), /^An impulse of 8\.8 kN·s is far/); assert.match(say('seven and a half', '5.8', ''), /^“seven and a h…” is not a number\. One box/);
+  for (const [, d] of CASES) { const bb = burnBackOf(d), a = fire(d, { tempC: 20, holds: true }, bb); for (const T of [-54, 71]) { const b = fire(d, { tempC: T, holds: true }, bb); for (const [x, y] of [[a.peak, b.peak], [a.action, b.action], [a.impulse, b.impulse]]) assert.ok(Math.max(x / y, y / x) < FAR, `${T} °C moves a number by ${Math.max(x / y, y / x).toFixed(2)}`); } }
+});
+test('after the firing the page says which number of the call cost the most', () => {
+  assert.equal(offBy([7.0, 6.0, 90], [7.0, 6.01, 87.3]).says, 'The impulse cost the most: called 3.1% too high.'); assert.equal(offBy([7.0, 6.6, 87], [7.0, 6.0, 87.3]).says, 'The action time cost the most: called 10.0% too long.'); assert.equal(offBy([7, 0, 87], [7, 6, 87]).says, 'The box of the action time was empty, and that cost the most.');
+  const near = offBy([7.0, 6.0, 87.3], [7.02, 6.01, 87.3]); assert.equal(near.says, ''); assert.ok(near.off.every((v) => v !== null && Math.abs(v) < 0.5)); assert.deepEqual(offBy([0, 0, 0], [7, 6, 87]).off, [null, null, null]);
 });
