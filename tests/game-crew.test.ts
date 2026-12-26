@@ -2,14 +2,17 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOOR, DOORS, MOST, PANES, SIREN, TOP_PACE, makeRange, shutFrom, type DealOf, type Fired, type Ground, type Part, type Troop } from '../src/lib/game/crew.ts';
+import * as THREE from 'three';
+import { DOOR, DOORS, HOUSES, MOST, PANES, SIREN, TOP_PACE, makeRange, shutFrom, type DealOf, type Fired, type Ground, type Part, type Troop } from '../src/lib/game/crew.ts';
 import { diceOf, makeDealer } from '../src/lib/game/deal.ts';
+import { EXITS, SILL, shows } from '../src/lib/game/exits.ts';
 import { JOINT, PARTS, along, joints, lowOf, soleOf, still, wayOf } from '../src/lib/game/gait.ts';
 import { nearer, siteFor } from '../src/lib/game/site.ts';
-import { SKITS } from '../src/lib/game/skits.ts';
+import { CHORES, SKITS } from '../src/lib/game/skits.ts';
 import { someone, type Env } from '../src/lib/game/stage.ts';
 import { inside } from '../src/lib/game/ways.ts';
 import { rangePlace } from '../src/game/camera.ts';
+import { makePeople } from '../src/game/people.ts';
 
 const SIZES = [[40, 0.2], [40, 0.6], [75, 0.53], [200, 1.32], [200, 2.6], [400, 6], [700, 7], [1000, 3], [1000, 9.5]] as const, groundOf = (D: number, long: number): Ground => { const site = siteFor(D, long); return { site, exit: site.head + long - 0.034, R: D / 2000 }; };
 const made = SIZES.map(([D, long]) => { const g = groundOf(D, long); return { name: `${D} mm × ${long} m`, D, long, g, r: makeRange(g) }; }), four = made[3].r;
@@ -20,13 +23,15 @@ const fired = (r: typeof four, seed: number, { clock = 7 + 3.7 * (seed % 17), t0
 const indoor = (x: number, z: number) => DOORS.some((d) => (Math.abs(x - d.x) < DOOR.wide / 2 - 0.1 && z < d.z + 0.3 && z > d.z - 0.7) || (x > d.x - 0.4 && x < d.x + 1.7 && z < d.z - 0.32 && z > d.z - DOOR.deep));
 /** Whether two of them play the same act now, in which they come near each other on purpose. */
 const together = (t: Troop, at: number, i: number, k: number) => { const q = t.troupe(at); return !!q && q[0].plays.some((p) => p.who.includes(i) && p.who.includes(k) && q[1] > p.a - 1.5 && q[1] < p.b + 2.5); };
+/** Over the roofs with a pack on the back, half through a window, or two who go in as one. */
+const partOf = (t: Troop, i: number): Part => (t as Partial<Fired>).cast?.[i] ?? 'plain', flies = (t: Troop, i: number) => partOf(t, i) === 'jet', window_ = (t: Troop, i: number, x: number, z: number) => partOf(t, i) === 'dive' && PANES.some((p) => Math.abs(p.x - x) < 0.1 && z < HOUSES[p.house][1] + HOUSES[p.house][3] + 0.32), paired = (t: Troop, i: number, k: number) => ['plank', 'cart'].includes(partOf(t, i)) && partOf(t, i) === partOf(t, k);
 /** Goes through a time and looks at everybody: the walls, the pace, and that a place follows from the one before. Returns how near two of them, who do not play together, came to each other outside. */
 const walk = (what: string, t: Troop, rects: (typeof four)['rects'], from: number, to: number, dt = 0.05): number => {
-  let least = 9; const many = [...Array(t.n).keys()], was: ({ x: number; z: number } | null)[] = many.map(() => null);
+  let least = 9; const many = [...Array(t.n).keys()], was: ({ x: number; z: number; up: number } | null)[] = many.map(() => null);
   for (let at = from; at <= to; at += dt) { const seen = many.map((i) => t.now(i, at)); seen.forEach((q, i) => {
-    const { x, z, v } = q.m, say = () => `${what}: person ${i} (${q.act}) at ${at.toFixed(2)} s, x ${x.toFixed(2)}, z ${z.toFixed(2)}`; if (!q.seen) { if (was[i]) assert.ok(indoor(was[i]!.x, was[i]!.z), `${say()} is gone outside`); was[i] = null; return; }
-    if (!was[i] && at > from) assert.ok(indoor(x, z), `${say()} comes from nowhere`); assert.ok(v <= TOP_PACE, `${say()} runs ${v.toFixed(2)} m/s`); if (was[i]) assert.ok(Math.hypot(x - was[i]!.x, z - was[i]!.z) <= TOP_PACE * dt * 1.04 + 1e-6, `${say()} jumps`);
-    was[i] = { x, z }; if (!indoor(x, z)) { for (const r of rects) assert.ok(!inside([x, z], r, 0.2), `${say()} stands in ${r}`); seen.forEach((o, k) => { if (k < i && o.seen && !indoor(o.m.x, o.m.z) && !together(t, at, i, k)) least = Math.min(least, Math.hypot(o.m.x - x, o.m.z - z)); }); }
+    const { x, z, v, up = 0 } = q.m, air = flies(t, i) && up > 0 && at < 0, glass = at < 0 && window_(t, i, x, z), say = () => `${what}: person ${i} (${q.act}) at ${at.toFixed(2)} s, x ${x.toFixed(2)}, z ${z.toFixed(2)}`; if (!q.seen) { if (was[i]) assert.ok(indoor(was[i]!.x, was[i]!.z) || (at < 0 && window_(t, i, was[i]!.x, was[i]!.z)) || (flies(t, i) && was[i]!.up > 8), `${say()} is gone outside`); was[i] = null; return; }
+    if (!was[i] && at > from) assert.ok(indoor(x, z), `${say()} comes from nowhere`); assert.ok(v <= TOP_PACE, `${say()} runs ${v.toFixed(2)} m/s`); if (was[i] && !glass) assert.ok(Math.hypot(x - was[i]!.x, z - was[i]!.z) <= (air ? 24 : TOP_PACE) * dt * 1.04 + 1e-6 && Math.abs(up - was[i]!.up) < 16 * dt + 0.05 + (at < SIREN + 1.6 || at > 0 ? 9 : 0), `${say()} jumps`);
+    was[i] = { x, z, up }; if (!indoor(x, z) && !glass) { for (const r of rects) assert.ok(!inside([x, z], r, 0.2) || (air && up > 3.3), `${say()} stands in ${r}`); if (air && up > 2.2) return; seen.forEach((o, k) => { if (k < i && o.seen && !indoor(o.m.x, o.m.z) && !together(t, at, i, k) && !(at < 0 && (paired(t, i, k) || (flies(t, k) && (o.m.up ?? 0) > 2.2)))) least = Math.min(least, Math.hypot(o.m.x - x, o.m.z - z)); }); }
   }); } return least;
 };
 /** Behind the leaf of a door, in the passage. */
@@ -51,7 +56,7 @@ test('the siren: whenever it sounds, all are inside and the doors are shut 0.4 s
 });
 
 test('the siren in the middle of every act: whoever plays it is inside in time, comes down first if they are up, and what they hold is gone', () => {
-  let n = 0; for (const skit of SKITS) { if (skit.at.split(' ').every((t) => ['aisle', 'lane'].includes(t))) continue; const e: Env = { hour: skit.when && !skit.when({ hour: 0, wind: 8, rain: true, mood: '' }) ? 1 : 0, wind: 8, rain: true, mood: '' }, all = [e, { ...e, mood: 'medal' as const }, { ...e, mood: 'third' as const }].find((q) => !skit.when || skit.when(q))!; for (const part of [0.15, 0.5, 0.85]) { const q = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => four.only(skit, { seed, n: 5, env: all, dealer: makeDealer() })).find((d) => { const t = d.troupe(0)![0]; t.extend(60); return t.plays.some((p) => p.id === skit.id); })!, p = q.troupe(0)![0].plays.find((o) => o.id === skit.id)!, clock = p.a + part * (p.b - p.a), f = four.fire(q, clock, SIREN, 4, false, { seed: n++ }), what = `${skit.id}, ${Math.round(100 * part)} % through`; const least = walk(what, f, four.rects, SIREN, 0, 0.04); assert.ok(least > 0.2, what); assert.equal(outside(f, -0.4), 0, `${what}: somebody is outside`); assert.ok(DOORS.every((_, d) => f.door(d, -0.4) === 0), `${what}: a door is open`); assert.equal(f.things(-0.9).length, 0, `${what}: something is left`); for (let i = 0; i < f.n; i++) assert.ok((f.now(i, f.starts[i] + 0.35).m.up ?? 0) < 0.3, `${what}: somebody floats`); } } assert.ok(n > 150);
+  let n = 0; for (const skit of SKITS) { if (skit.at.split(' ').every((t) => ['aisle', 'lane'].includes(t))) continue; const e: Env = { hour: skit.when && !skit.when({ hour: 0, wind: 8, rain: true, mood: '' }) ? 1 : 0, wind: 8, rain: true, mood: '' }, all = [e, { ...e, mood: 'medal' as const }, { ...e, mood: 'third' as const }].find((q) => !skit.when || skit.when(q))!; for (const part of [0.15, 0.5, 0.85]) { const q = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => four.only(skit, { seed, n: 5, env: all, dealer: makeDealer() })).find((d) => { const t = d.troupe(0)![0]; t.extend(60); return t.plays.some((p) => p.id === skit.id); })!, p = q.troupe(0)![0].plays.find((o) => o.id === skit.id)!, clock = p.a + part * (p.b - p.a), f = four.fire(q, clock, SIREN, 4, false, { seed: n++ }), what = `${skit.id}, ${Math.round(100 * part)} % through`; const least = walk(what, f, four.rects, SIREN, 0, 0.04); assert.ok(least > 0.2, what); assert.equal(outside(f, -0.4), 0, `${what}: somebody is outside`); assert.ok(DOORS.every((_, d) => f.door(d, -0.4) === 0), `${what}: a door is open`); assert.equal(f.things(f.cast.some((p) => !['plain', 'jet'].includes(p)) ? -0.6 : -0.9).length, 0, `${what}: something is left`); for (let i = 0; i < f.n; i++) assert.ok((f.now(i, f.starts[i] + 0.35).m.up ?? 0) < 0.3, `${what}: somebody floats`); } } assert.ok(n > 150);
 });
 
 test('whoever is further from a door is the first to run, and none waits long', () => {
@@ -80,12 +85,12 @@ test('any moment is the same whether time ran to it or jumped to it, and what wa
 });
 
 test('the windows: heads during the burn, down after a burst, up again, and nobody there who is outside', () => {
-  for (const lost of [false, true]) for (const s of [3, 8, 13]) { const f = fired(four, s, { lost, end: 8, n: MOST }), n = f.heads(6); assert.equal(n.length, MOST, 'all of them look out'); for (const h of n) { const p = PANES.find((q) => q.pane === h.pane)!; assert.ok(Math.abs(h.x) < p.wide / 2, 'behind the glass'); assert.ok(h.down < 0.1); } for (const h of f.heads(8.5)) assert.equal(h.down > 0.4, lost, 'they duck after a burst alone'); assert.ok(f.heads(11.7).every((h) => h.down < 0.1));
+  for (const lost of [false, true]) for (const s of [3, 8, 13]) { const f = fired(four, s, { lost, end: 8, n: MOST }), n = f.heads(6); assert.equal(n.length, MOST - f.cast.filter((p) => p === 'jet').length, 'all of them look out, but not whoever flew away'); for (const h of n) { const p = PANES.find((q) => q.pane === h.pane)!; assert.ok(Math.abs(h.x) < p.wide / 2, 'behind the glass'); assert.ok(h.down < 0.1); } for (const h of f.heads(8.5)) assert.equal(h.down > 0.4, lost, 'they duck after a burst alone'); assert.ok(f.heads(11.7).every((h) => h.down < 0.1));
     for (const [i, a] of n.entries()) for (const b of n.slice(0, i)) assert.ok(a.pane !== b.pane || Math.abs(a.x - b.x) > 0.2, 'not two in one place'); for (let t = SIREN; t < f.opens + 40; t += 0.1) for (const h of f.heads(t)) assert.equal(f.now([...Array(MOST).keys()].find((i) => f.who(i, t) === h.who || f.who(i, 0) === h.who)!, t).seen, false, `at ${t.toFixed(1)} s`); assert.deepEqual(f.heads(f.opens + 60), []); }
 });
 
 test('a door opens for somebody, however few they are', () => {
-  for (const n of [2, 3, 4, 5]) for (const s of [2, 6, 9]) { const f = fired(four, s, { n }); assert.equal(f.heads(3).length, n); for (let t = SIREN; t < f.opens + 40; t += 0.1) DOORS.forEach((d, k) => { if (f.door(k, t) < 0.5) return; assert.ok([...Array(n).keys()].some((i) => [-0.8, -0.4, 0, 0.4, 0.8].some((e) => { const q = f.now(i, t + e); return q.seen && Math.hypot(q.m.x - d.x, q.m.z - d.z) < 3.2; })), `door ${k} opens for nobody at ${t.toFixed(1)} s`); }); }
+  for (const n of [2, 3, 4, 5]) for (const s of [2, 6, 9]) { const f = fired(four, s, { n }); assert.equal(f.heads(3).length, n - f.cast.filter((p) => p === 'jet').length); for (let t = SIREN; t < f.opens + 40; t += 0.1) DOORS.forEach((d, k) => { if (f.door(k, t) < 0.5) return; assert.ok([...Array(n).keys()].some((i) => [-0.8, -0.4, 0, 0.4, 0.8].some((e) => { const q = f.now(i, t + e); return q.seen && Math.hypot(q.m.x - d.x, q.m.z - d.z) < 3.2; })), `door ${k} opens for nobody at ${t.toFixed(1)} s`); }); }
 });
 
 test('nobody stands between a camera and the motor, in any of the fixed views, whatever they play', () => {
@@ -135,10 +140,45 @@ test('no joint is out of its range, and none jerks, at work, in a panic and afte
   for (let s = 1; s < 9; s++) { const f = fired(four, s, { lost: s % 2 > 0 }); look(`deal ${s}`, four.deal(of(s)), 0, 60, 0.85); look(`siren ${s}, ${f.cast}`, f, SIREN, 0, 0.85); look(`after ${s}`, f, f.opens - 1, f.opens + 40, 0.85); } const m = still(3, 4, 0.5); assert.deepEqual([m.v, m.x, m.z], [0, 3, 4]);
 });
 
-test('a panic: every part is played now and then, each firing draws anew, and the same draw plays the same', () => {
-  const count = new Map<Part, number>(), casts = new Set<string>(); let people = 0; for (let s = 1; s < 60; s++) { const f = fired(four, s, { n: 4 + (s % 3) }); f.cast.forEach((p, i) => { if (f.in[i] > -Infinity) { people++; count.set(p, (count.get(p) ?? 0) + 1); } }); assert.ok([0, 2].includes(f.cast.filter((p) => p === 'jam').length), 'two are stuck in a door, not one or three'); for (const p of ['wrong', 'board', 'spin', 'trip', 'mug', 'hammer'] as const) assert.ok(f.cast.filter((q) => q === p).length < 2, `${p} once in a firing`); }
-  for (const p of ['wrong', 'board', 'spin', 'trip', 'mug', 'hammer', 'jam', 'plain'] as const) assert.ok((count.get(p) ?? 0) >= 3, `${p} is played ${count.get(p) ?? 0} times`); assert.ok(count.get('plain')! < 0.6 * people, 'about half of them do something');
-  for (let s = 0; s < 12; s++) { const [a, b] = [0, 1].map(() => four.fire(four.deal(of(46, 6)), 12, SIREN, 4, false, { seed: s })); casts.add(a.cast.join()); assert.deepEqual([a.cast, a.in, a.now(2, -3)], [b.cast, b.in, b.now(2, -3)]); } assert.ok(casts.size > 4, 'the draws differ');
+test('the dealing of the ways in: most of them simply run, now and then one does it in another way, two at most, never the last one again, and the jet pack in about one firing of ten', () => {
+  const all = new Set<string>(); for (const n of [2, 4, 6]) { const exits = makeDealer(), count = new Map<string, number>(), N = 260; let people = 0, plain = 0, none = 0, last: string | undefined; for (let s = 1; s <= N; s++) { const top = exits.last[0], f = four.fire(four.deal(of(s, n)), 7 + 3.7 * (s % 17), SIREN, 4, false, { seed: s, exits }), odd = [...new Set(f.cast.filter((p) => p !== 'plain'))]; f.cast.forEach((p, i) => { if (f.in[i] > -Infinity) { people++; plain += +(p === 'plain'); } }); if (!odd.length) none++;
+      assert.ok(odd.length <= (n < 4 ? 1 : 2), `${odd} in one firing`); assert.ok(!odd.includes(top as Part), `${top} twice in a row`); for (const p of odd) { all.add(p); count.set(p, (count.get(p) ?? 0) + 1); const { n: two } = EXITS.find((e) => e.id === p)!; assert.equal(f.cast.filter((q) => q === p).length, two, `${p} is for ${two}`); } if (odd.includes('jet')) assert.notEqual(last, 'jet'); last = odd.includes('jet') ? 'jet' : undefined; }
+    const jets = (count.get('jet') ?? 0) / N; assert.ok(plain > 0.6 * people, `${n} people: ${plain} of ${people} simply run`); assert.ok(none > 0.25 * N && none < 0.55 * N, `${n} people: nothing to see in ${none} of ${N} firings`); assert.ok(jets > 0.04 && jets < 0.16, `${n} people: the jet pack in ${(100 * jets).toFixed(0)} % of the firings`); for (const [p, k] of count) assert.ok(p === 'jet' || k < 0.13 * N, `${n} people: ${p} in ${k} of ${N} firings`); }
+  assert.deepEqual([...all].sort(), EXITS.map((e) => e.id).sort(), 'each of them has its turn'); assert.deepEqual([shows(1, 0.99), shows(3, 0.99), shows(4, 0.99)], [0, 0, 0]);
+});
+
+test('each firing draws anew, and the same draw plays the same', () => {
+  const casts = new Set<string>(); for (let s = 0; s < 24; s++) { const [a, b] = [0, 1].map(() => four.fire(four.deal(of(46, 6)), 12, SIREN, 4, false, { seed: s })); casts.add(a.cast.join()); assert.deepEqual([a.cast, a.in, a.now(2, -3)], [b.cast, b.in, b.now(2, -3)]); } assert.ok(casts.size > 6, 'the draws differ');
+});
+
+// DEALS=1000 for a long run, FROM: the first of them
+const DEALS = +(process.env.DEALS ?? 5), FROM = +(process.env.FROM ?? 0);
+test('any head count, from one alone to all: work, a firing and what comes after it go on without an error, and an act for two or three is not dealt when there are fewer', () => {
+  const size = new Map([...SKITS, ...CHORES].map((k) => [k.id, k.n])), o = new Float32Array(PARTS.many), look = (t: Troop, n: number, from: number, to: number) => { for (let at = from; at < to; at += 0.9) { for (let i = 0; i < n; i++) if (t.draw(o, 0, i, at, at)) assert.ok(o.every(Number.isFinite)); t.things(at); t.heads(at); DOORS.forEach((_, d) => t.door(d, at)); const q = t.troupe(at); if (q) for (const p of q[0].plays) assert.ok(p.who.length === size.get(p.id) && p.who.length <= n && new Set(p.who).size === p.who.length && p.who.every((i) => i < n), `${p.id} with ${p.who} of ${n}`); } };
+  for (let n = 1; n <= MOST; n++) for (let s = FROM; s < FROM + 4 * DEALS; s++) { const { r } = made[s % 7 ? 3 : (s / 7) % made.length], d = r.deal(of(s, n, s % 11 ? '' : 'medal')); look(d, n, 0, 30); const f = r.fire(d, 30, SIREN, 3, s % 2 > 0, { seed: s, after: of(s + 9, n, s % 2 ? 'lost' : 'held') }); look(f, n, SIREN, f.opens + 25); assert.equal(outside(f, 0), 0); }
+});
+
+test('every way in, for every head count, whenever the count begins: nobody is in the yard or over it when the motor lights, no door is open, nothing is left, and what takes two is not dealt to one', () => {
+  for (const [k, e] of EXITS.entries()) { let played = 0; for (let n = 1; n <= MOST; n++) for (const [j, t0] of [SIREN, -6.4, -5.8, SIREN, -5.5, -3, -0.9, -0.2].entries()) for (let s = 0; s < DEALS; s++) { const seed = 1000 * k + 100 * n + 10 * j + s, { r, name } = made[(seed + s) % made.length], f = r.fire(r.deal(of(seed, n)), 4 + 2.9 * (seed % 23), t0, 4, s % 2 > 0, { seed, only: e.id }), who = f.cast.filter((p) => p !== 'plain'), what = `${e.id}, ${n} people, ${name}, deal ${seed}, from ${t0} s`;
+      assert.ok(who.every((p) => p === e.id) && (who.length === 0 || who.length === e.n), `${what}: ${who}`); if (n < e.n) assert.equal(who.length, 0, what); if (who.length) played++; for (const at of [-0.4, -0.2, 0, 1.5, f.opens - 0.1]) { if (at < t0) continue; for (let i = 0; i < n; i++) { const q = f.now(i, at); assert.ok(!q.seen || behind(q.m.x, q.m.z), `${what}: person ${i} is out at ${at} s`); } assert.ok(DOORS.every((_, d) => f.door(d, at) === 0), `${what}: a door is open at ${at} s`); assert.equal(f.things(at).length, 0, `${what}: something is left at ${at} s`); }
+      if (who.length && s < 2) { assert.ok(walk(what, f, r.rects, t0, 0) > 0.4, what); for (let at = f.opens; at < f.opens + 25 && s < 1; at += 0.5) f.things(at); for (let i = 0; i < n; i++) if (f.cast[i] === e.id) assert.ok(f.in[i] < 0 && f.in[i] > SIREN, `${what}: on the way until ${f.in[i]}`); } }
+    assert.ok(played > 2 * DEALS, `${e.id} is played ${played} times`); }
+});
+
+test('the jet pack: up beside the stand, never before the motor or behind the cone in the view Auto, over the roof and away a second before the ignition, and out of a door again afterwards', () => {
+  let n = 0; for (const [k, q] of made.entries()) for (let s = 1; s < 26; s++) { const f = q.r.fire(q.r.deal(of(31 * k + s, 4)), 6 + s, SIREN, 4, false, { seed: s, only: 'jet', after: of(s, 4, 'held') }), i = f.cast.indexOf('jet'); if (i < 0) continue; n++; let top = 0, fire = 0, off = 0; const views = [[1000, 491], [390, 420]].map(([W, H]) => { const px = auto(q, W, H); return [px, px(q.g.exit - 3 * q.g.R, 0), px(q.g.exit, 0)] as const; });
+    for (let t = SIREN; t < 0; t += 0.05) { const { seen, m, act } = f.now(i, t); if (!seen) continue; const up = m.up ?? 0; if (act === 'whoa' || act === 'fly') { off ||= t; assert.ok(m.z < -q.g.site.roof.z, `${q.name}: under the roof of the stand`); if (up < 5 /* higher up they are over the roof of the stand in the picture */) for (const [px, a, b] of views) { const [l, r] = span(px, m, f.who(i, t).wide); assert.ok(r < a || l > b, `${q.name}, deal ${s}: right behind the cone at ${t.toFixed(1)} s`); } if (off && t > off + 0.3) assert.ok(up > 0.1); } if (f.things(t).some((e) => e.kind === 'flame')) fire++; top = Math.max(top, up); }
+    assert.ok(off > SIREN + 1 && off < -3.9 && fire > 40, `takes off at ${off}`); assert.ok(top > 8 && f.in[i] <= -1, `${top.toFixed(1)} m up at ${f.in[i].toFixed(1)} s`); assert.ok(!f.heads(2).some((h) => h.who === f.who(i, 0)), 'not behind a window'); let back = false; for (let t = f.opens; t < f.opens + 60 && !back; t += 0.2) back = f.now(i, t).seen; assert.ok(back, 'comes back'); } assert.ok(n > 60, `${n} flights`);
+});
+
+test('whoever dives goes through the glass and not through the wall, and nobody looks out there until they are in', () => {
+  let n = 0; for (let s = 1; s < 40; s++) { const f = four.fire(four.deal(of(s, 5)), 6 + s, SIREN, 4, false, { seed: s, only: 'dive' }), i = f.cast.indexOf('dive'); if (i < 0) continue; n++; for (let t = SIREN; t < f.in[i]; t += 0.03) { const { m } = f.now(i, t), z = HOUSES[0][1] + HOUSES[0][3]; if (!m.lie || m.z > z + 0.7) continue; const p = PANES.find((q) => Math.abs(q.x - m.x) < q.wide / 2 - 0.2)!; assert.ok(p, 'before a window'); assert.ok(Math.abs(m.lie.y - SILL) < 0.25, `${m.lie.y.toFixed(2)} m high`); assert.ok(!f.heads(t).some((h) => h.pane === p.pane), 'somebody looks out there'); } } assert.ok(n > 12, `${n} dives`);
+});
+
+test('the people of the page: any number of them, that number changes at any moment, also in the middle of a firing, and the page goes on', () => {
+  const eye = new THREE.PerspectiveCamera(35, 1.6, 0.1, 100); eye.position.set(5, 2, 8); eye.lookAt(0, 1, 0); eye.updateMatrixWorld(); const seen = new Set<string>(); for (let s = 0; s < 6 * DEALS; s++) { const dice = diceOf(s), p = makePeople(new THREE.Scene(), new THREE.MeshStandardMaterial(), [], () => {}), { g } = made[s % made.length]; p.eye = eye; p.luck = 50 * s; p.many = s % (MOST + 1); p.place(g, g.site.roof); const heard: string[] = []; p.ear = (kind) => heard.push(kind);
+    for (let round = 0; round < 4; round++) { const f = { burst: round % 2 ? { t: 1.2 } : null, burnTime: 2 } as unknown as Parameters<typeof p.step>[2]; const some = () => { const d = dice(); if (d < 0.05) p.many = Math.floor(dice() * (MOST + 1)); else if (d < 0.06) p.quiet = dice() < 0.4; else if (d < 0.065) p.enter(); else if (d < 0.07) p.cheer(); }; for (let t = 0; t < 12; t += 0.25) { some(); p.step(0, -1e9, null, 0.25); assert.ok(p.now.count <= 2 * MOST + 1 && (p.now.n ?? 0) <= MOST); } p.mark(); for (let t = SIREN; t < 12; t += 0.12) { some(); p.step(0.12, t, f, 0.12); for (const c of p.now.cast ?? []) seen.add(c); if (t >= 0 && t < 2 && p.many) assert.equal(p.now.count, 0, `${s}, round ${round}: ${p.now.count} people are out at ${t.toFixed(1)} s, ${JSON.stringify({ ...p.now, where: undefined })}`); } }
+    p.many = 0; p.step(0, -1e9, null, 0.1); p.step(0, -1e9, null, 0.1); assert.deepEqual([p.now.count, p.now.held], [0, 0]); } assert.ok(seen.size > 4, [...seen].join());
 });
 
 test('a panic: nobody comes between the camera and the nozzle, the clipboard is on the ground while no hand holds it, and whoever hammers finds the door shut', () => {

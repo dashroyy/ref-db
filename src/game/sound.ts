@@ -76,8 +76,10 @@ export function makeSound(volumes: Volumes) {
     },
     /** A piece of the motor comes down: how fast (m/s of the motor's time), how far from the camera, and on what. */
     land(kind: 'plate' | 'piece' | 'tail', speed: number, dist: number, pan: number, turf: boolean) { if (!desk || !here) return; const g = Math.min(1, speed / 16) ** 0.8 * Math.min(1, 7 / Math.max(3, dist)) ** 0.8, k = { plate: 0.20, piece: 0.16, tail: 0.34 }[kind]; if (g * k < 0.006) return; desk.play(turf ? 'turf' : kind, { at: desk.ctx.currentTime + dist / AIR, gain: k * g, rate: 0.86 + 0.3 * Math.random(), pan, echo: 0.32, low: 16000 / (1 + dist / 25) }); },
-    /** Somebody runs, or the last of them shuts the door: quiet, under the siren. */
-    feet(kind: 'step' | 'door', dist: number, pan: number) { if (!desk || !here || calm) return; const g = Math.min(1, 6 / Math.max(3, dist)) * (kind === 'door' ? 0.16 : 0.055); if (g < 0.008) return; desk.play(kind === 'door' ? 'piece' : 'turf', { at: desk.ctx.currentTime + dist / AIR, gain: g, rate: kind === 'door' ? 0.62 : 1.7 + 0.3 * Math.random(), pan, echo: kind === 'door' ? 0.3 : 0.08, low: 9000 / (1 + dist / 25) }); },
+    /** Somebody runs, or the last of them shuts the door, or one flies off with a hiss: quiet, under the siren. */
+    feet(kind: 'step' | 'door' | 'jet', dist: number, pan: number) { if (!desk || !here || calm) return;
+      if (kind === 'jet') { const d = desk, b = heard() ? d.get('hiss') : null; if (!b) return; const at = d.ctx.currentTime + dist / AIR, s = d.ctx.createBufferSource(), out = d.side(pan, [d.near])[0], v = d.gain(0, out), f = d.pass('bandpass', 1700, 0.5, v); s.buffer = b; s.connect(f); d.free(s, v, f, ...(out === d.near ? [] : [out])); d.once(s, v); v.gain.setTargetAtTime(0.4 * Math.min(1, 7 / Math.max(3, dist)), at, 0.06); v.gain.setTargetAtTime(0, at + 0.6, 0.75); s.start(at); s.stop(at + 3.6); return; }
+      const g = Math.min(1, 6 / Math.max(3, dist)) * (kind === 'door' ? 0.16 : 0.055); if (g < 0.008) return; desk.play(kind === 'door' ? 'piece' : 'turf', { at: desk.ctx.currentTime + dist / AIR, gain: g, rate: kind === 'door' ? 0.62 : 1.7 + 0.3 * Math.random(), pan, echo: kind === 'door' ? 0.3 : 0.08, low: 9000 / (1 + dist / 25) }); },
     /** The motor is lost, and the title says so. */
     lost() { if (desk && here) desk.play('lost', { gain: 0.17, echo: 0.12 }); },
   };
