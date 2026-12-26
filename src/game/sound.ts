@@ -76,6 +76,8 @@ export function makeSound(volumes: Volumes) {
     },
     /** A piece of the motor comes down: how fast (m/s of the motor's time), how far from the camera, and on what. */
     land(kind: 'plate' | 'piece' | 'tail', speed: number, dist: number, pan: number, turf: boolean) { if (!desk || !here) return; const g = Math.min(1, speed / 16) ** 0.8 * Math.min(1, 7 / Math.max(3, dist)) ** 0.8, k = { plate: 0.20, piece: 0.16, tail: 0.34 }[kind]; if (g * k < 0.006) return; desk.play(turf ? 'turf' : kind, { at: desk.ctx.currentTime + dist / AIR, gain: k * g, rate: 0.86 + 0.3 * Math.random(), pan, echo: 0.32, low: 16000 / (1 + dist / 25) }); },
+    /** Somebody runs, or the last of them shuts the door: quiet, under the siren. */
+    feet(kind: 'step' | 'door', dist: number, pan: number) { if (!desk || !here || calm) return; const g = Math.min(1, 6 / Math.max(3, dist)) * (kind === 'door' ? 0.16 : 0.055); if (g < 0.008) return; desk.play(kind === 'door' ? 'piece' : 'turf', { at: desk.ctx.currentTime + dist / AIR, gain: g, rate: kind === 'door' ? 0.62 : 1.7 + 0.3 * Math.random(), pan, echo: kind === 'door' ? 0.3 : 0.08, low: 9000 / (1 + dist / 25) }); },
     /** The motor is lost, and the title says so. */
     lost() { if (desk && here) desk.play('lost', { gain: 0.17, echo: 0.12 }); },
   };

@@ -21,7 +21,8 @@ test('at first sight it is a workshop: only work for the first seconds, one joke
 });
 
 test('every other visit begins with plain work, all the jokes have their turn, and none is played where the picture cuts off the head', () => {
-  const seen = new Set<Joke>(); for (let seed = 0; seed < 12; seed++) { if (seed % 2) assert.equal(jokeOf('rt', seed, 0), 'plain'); for (let n = 0; n < 4; n++) { seen.add(jokeOf('ut', seed, n)); assert.notEqual(jokeOf('rt', seed, n), 'balance'); assert.ok(jokeOf('rt', seed, n) === 'plain' || jokeOf('rt', seed, n + 1) === 'plain'); assert.equal(jokeOf('bench', seed, n), 'plain'); assert.ok(['plain', 'doze'].includes(jokeOf('proof', seed, n))); } } assert.deepEqual([...seen].sort(), ['balance', 'dance', 'doze', 'plain']);
+  for (const k of ['bench', 'wound', 'proof'] as const) { const c = laneCast(plans[1].plan, k, 'plain'); for (let t = 0; t < c.round; t += 1) assert.equal(c.now(0, t).act, 'crouch', `${k}: only who crouches can be seen with the head`); }
+  const seen = new Set<Joke>(); for (let seed = 0; seed < 12; seed++) { if (seed % 2) assert.equal(jokeOf('rt', seed, 0), 'plain'); for (let n = 0; n < 4; n++) { seen.add(jokeOf('ut', seed, n)); assert.notEqual(jokeOf('rt', seed, n), 'balance'); assert.ok(jokeOf('rt', seed, n) === 'plain' || jokeOf('rt', seed, n + 1) === 'plain'); assert.equal(jokeOf('bench', seed, n), 'plain'); assert.equal(jokeOf('proof', seed, n), 'plain'); } } assert.deepEqual([...seen].sort(), ['balance', 'dance', 'doze', 'plain']);
 });
 
 test('a joke has a pause before it and a look round after it, and whoever dances works as soon as somebody comes by or the camera is near', () => {

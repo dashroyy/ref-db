@@ -61,21 +61,21 @@ const cast = (round: number, all: readonly { who: Who; bits: Bit[] }[]): HallCas
 // ---- the lane behind a station ----
 /** m along the wall from the middle of a station to where somebody in the lane behind it is seen best. */
 const SEEN: Partial<Record<StationKey, number>> = { weld: -8.4, flow: 0.4, bar: -1, wound: 1.2, bench: 1.8, pt: 2.5, rt: 2.9, ut: -6.7, proof: 1.8, store: -1.8 }, ROUND = 62, WALK = Math.PI / 2;
-export const JOKES: readonly Joke[] = ['doze', 'balance', 'dance'], CUT: Partial<Record<StationKey, readonly Joke[]>> = { bar: ['plain'], bench: ['plain'], wound: ['doze'], proof: ['doze'], flow: ['doze', 'dance'], pt: ['doze', 'dance'], rt: ['doze', 'dance'] }; // what the picture would cut off is not played
+export const JOKES: readonly Joke[] = ['doze', 'balance', 'dance'], LOW_ONES = new Set<StationKey>(['bar', 'bench', 'wound', 'proof']), CUT: Partial<Record<StationKey, readonly Joke[]>> = { flow: ['doze', 'dance'], pt: ['doze', 'dance'], rt: ['doze', 'dance'] }; // what the picture would cut off is not played, and at some stations it ends at their shoulders: there somebody crouches at the wall
 /** What is played behind a station in the n-th round of the visit number `seed`: on every other visit the first round is plain work, and so is every other round. */
-export const jokeOf = (key: StationKey, seed: number, n: number): Joke => { const list = CUT[key] ?? JOKES; return (seed + n) % 2 ? 'plain' : list[(((seed + n) >> 1) + (seed >> 1)) % list.length]; };
+export const jokeOf = (key: StationKey, seed: number, n: number): Joke => { const list = CUT[key] ?? JOKES; return (seed + n) % 2 || LOW_ONES.has(key) ? 'plain' : list[(((seed + n) >> 1) + (seed >> 1)) % list.length]; };
 export function laneCast(plan: HallPlan, key: StationKey, joke: Joke): HallCast { if (key === 'gate' || key === 'hall') return cast(ROUND, []); // no room for anybody
   const spot = plan.spots.find((s) => s.key === key) ?? plan.spots[0], side = key === 'store', w = side ? 0.5 : spot.turn ? -3.0 : -3.5, out = Math.cos(spot.turn), room = (u: number) => (side ? u : (Math.min(plan.x1 - 0.8, Math.max(plan.x0 + 0.8, spot.x + u * out)) - spot.x) * out);
-  const A = room(SEEN[key] ?? 0), step = side ? -0.9 : A > 0 ? 1.25 : -1.25, B = room(A + step), a: XZ = [A, w], b: XZ = [B, w], toB = B > A ? WALK : -WALK, s = story(joke === 'dance' ? TURNER : SWEEPER, spot, a, toB);
+  const A = room(SEEN[key] ?? 0), step = side ? -0.9 : A > 0 ? 1.25 : -1.25, B = room(A + step), a: XZ = [A, w], b: XZ = [B, w], toB = B > A ? WALK : -WALK, low = LOW_ONES.has(key), who = joke === 'dance' || low ? TURNER : SWEEPER, s = story(who, spot, a, low ? Math.PI : toB);
   const sweep = (secs: number, h = toB) => s.stay(secs, 'sweep', { h, hold: 'sweep' });
-  if (joke === 'dance') { // works, looks round, dances. Somebody comes: works. They have gone: dances on
+  if (LOW_ONES.has(key)) s.stay(17, 'crouch', { h: Math.PI }).stay(13, 'crouch', { h: 2.2, over: 1 }).stay(15, 'crouch', { h: -2.4, over: 1.2 }).till(ROUND, 'crouch', { h: Math.PI, over: 1 }); else if (joke === 'dance') { // works, looks round, dances. Somebody comes: works. They have gone: dances on
     s.stay(8.5, 'panel', { h: 0 }).stay(2.4, 'peek', { fade: 0.2 }).stay(6.8, 'dance', { fade: 0.35, shy: 'panel' }).stay(6.6, 'panel', { fade: 0.14 }).stay(1.9, 'peek', { fade: 0.2 }).stay(6.7, 'dance', { fade: 0.3, shy: 'panel' }).stay(1, 'stand').stay(9, 'panel').go([b], { h: 0 }).stay(7, 'look').go([a], { h: 0 }).till(ROUND, 'panel');
   } else {
     if (joke === 'doze') sweep(8).stay(1.3, 'stand', { h: 0, hold: 'lean' }).stay(8.6, 'doze', { hold: 'lean', fade: 0.6 }).stay(0.8, 'slip', { hold: 'slip', fade: 0.08 }).stay(2.5, 'peek', { hold: 'lies', fade: 0.15 }).stay(1.1, 'lift', { hold: 'lies', fade: 0.2 });
     else if (joke === 'balance') sweep(7).stay(2.4, 'peek', { h: 0, hold: 'lean' }).stay(6.4, 'balance', { hold: 'palm', fade: 0.7 }).stay(0.9, 'fumble', { hold: 'drop', fade: 0.08 }).stay(2.5, 'peek', { hold: 'down', fade: 0.15 }).stay(1.1, 'lift', { hold: 'down', fade: 0.2 });
     while (s.t < ROUND - 24) { sweep(6.5); s.go([b], { hold: 'staff', manner: 'staff', h: -toB }); sweep(6.5, -toB); s.go([a], { hold: 'staff', manner: 'staff', h: toB }); } s.till(ROUND, 'sweep', { hold: 'sweep' });
   }
-  const all = [{ who: joke === 'dance' ? TURNER : SWEEPER, bits: s.bits }]; if (side) return cast(ROUND, all);
+  const all = [{ who, bits: s.bits }]; if (side) return cast(ROUND, all);
   // and somebody with a clipboard who walks along the lane, past the first
   const E = room(A + 8 * Math.sign(-A || 1)), out_ = E > A ? 1 : -1, F = room(A - 6 * out_), far = Math.abs(F - A) > 2.2 ? F : A + 1.7 * out_, wc = w + 0.56, c = story(CLERK, spot, [E, wc], out_ * WALK), on = Math.abs(E - A) / 1.3; const in_ = Math.max(1, 19.4 - on);
   c.till(in_, 'write'); if (joke === 'dance' && far === F) c.go([[A - 1.1 * out_, wc]], { v: 1.3, h: out_ * WALK * 0.8 }).stay(1.7, 'look', { fade: 0.25 }); c.go([[far, wc]], { v: 1.3, h: -out_ * WALK }).till(40, 'write', { h: Math.PI }).go([[E, wc]], { v: 1.25, h: out_ * WALK }).till(ROUND, 'write'); all.push({ who: CLERK, bits: c.bits }); return cast(ROUND, all);
