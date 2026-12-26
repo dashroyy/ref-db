@@ -50,7 +50,7 @@ import { h, held, morph, off } from './dom.ts';
 import { cue, feel } from './sound/cue.ts';
 import { cureBox, cureShut, makeAdviser } from './advise.ts';
 import { foreRow, makeLive } from './live.ts';
-import { FORE_SAYS, sayFore, turnsOf, type Turned } from '../lib/game/forecast.ts';
+import { FORE_SAYS, sayFore, shortOf, turnsOf, type Turned } from '../lib/game/forecast.ts';
 import { rich, term, termAs, tied } from './words.ts';
 import { figureBox, fillFigures, films } from './figures.ts';
 import { film } from './words.ts';
@@ -285,7 +285,7 @@ export function makePanel(hooks: PanelHooks) {
     // after a change the card keeps the places of the last check: its missed lines with what they were told, then the lines that were met. One of those that would now be missed stands in sight under them, fold or no fold. Nothing above it moves
     const wasMet = old ? lines.filter((l) => before(l)?.pass) : [], broke = wasMet.filter((l) => turn(l)?.turn === 'broke'), fold = (n: number, said: string, rows: Node[]) => (n ? [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'met', 'aria-expanded': String(all), onclick: () => turnFlag('met', shown) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '✓'), said), ...rows] : []);
     const rows: Node[] = now ? [...burstFirst(miss, cut).flatMap((l) => [lineRow(l, of(l), undefined, endsHot(now)), ...under(l, cut, () => oneByOne(l, red[0], () => [adviser.row(l, curesFor(l, now), design, order, lost)]))]), ...fold(met.length, miss.length ? `${met.length} of ${lines.length} lines met` : `All ${lines.length} lines met`, all ? met.map((l) => lineRow(l, of(l))) : [])]
-      : old ? [...red.flatMap((l) => [lineRow(l, undefined, before(l), endsHot(old), turn(l)), ...keptAs(under(l, cut, () => oneByOne(l, red[0], () => { const k = adviser.kept(l, moves(l), checked!.d, order, lost, design); return k ? keptAs([k]) : changeRow(l); })), true)]), ...fold(wasMet.length, `${red.length ? `${wasMet.length} of ${lines.length}` : `All ${lines.length}`} lines met at the last check`, ((rows: Node[]) => (all || !rows.length ? rows : [h('div', { className: 'would-break', 'data-k': 'would-break' }, ...rows)]))((all ? wasMet : broke).flatMap((l) => [lineRow(l, undefined, before(l), endsHot(old), turn(l)), ...(turn(l)?.turn === 'broke' && !fore!.tried ? changeRow(l) : [])]))), /* folded, they stand in one box that stays in sight over the bid, however far the card is scrolled (CSS) */ h('p', { className: 'fore-says', 'data-k': 'fore-says' }, FORE_SAYS)]
+      : old ? [...red.flatMap((l) => [lineRow(l, undefined, before(l), endsHot(old), turn(l)), ...keptAs(under(l, cut, () => oneByOne(l, red[0], () => { const k = adviser.kept(l, moves(l), checked!.d, order, lost, design); return k ? keptAs([k]) : changeRow(l); })), true)]), ...fold(wasMet.length, `${red.length ? `${wasMet.length} of ${lines.length}` : `All ${lines.length}`} lines met at the last check`, [...(broke.length ? [h('div', { className: 'would-break', 'data-k': 'would-break' }, h('span', {}, 'Was met, would be missed'), ...broke.map((l) => h('button', { type: 'button', className: 'lm breaks', 'data-k': `wb-${l.key}`, title: `${l.label}: bring its row into sight`, onclick: () => byId('card').querySelector(`details[data-k='${l.key}']`)?.scrollIntoView({ block: 'nearest' }) }, h('i', { 'aria-hidden': 'true' }, '✕'), shortOf(l.key, l.label))))] : []) /* one line that stays in sight over the bid, however far the card is scrolled (CSS): the rows themselves stand under it */, ...(all ? wasMet : broke).flatMap((l) => [lineRow(l, undefined, before(l), endsHot(old), turn(l)), ...(turn(l)?.turn === 'broke' && !fore!.tried ? changeRow(l) : [])])]), h('p', { className: 'fore-says', 'data-k': 'fore-says' }, FORE_SAYS)]
         : lines.map((l) => lineRow(l));
     return [[...noteBox(), ...adviceBox(), h('div', { className: 'order' }, badge(order.customer), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, [CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name, firm().known(order.customer)].filter(Boolean).join(', ')))),
       h('dl', { className: 'block' }, ...([['Order no.', order.code], ['Motors', `${order.qty} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
@@ -450,7 +450,7 @@ export function makePanel(hooks: PanelHooks) {
     /** An option that the player has named in the find box is taken, as one step of Undo, and the card says so. False: it cannot be taken, and its list stands open at it. */
     pickOption(key: string, v: string) { byName = true; try { return picker.take(key, v); } finally { byName = false; } },
     /** For the tests of the page: is the forecast worked out beside the page (true), on it in steps (false), or not asked for yet (null)? */
-    get liveBeside() { return live.beside; },
+    get liveBeside() { return live.beside; }, get liveStats() { return live.stats; },
     /** The drawing board of the port. */
     sketcher, bender,
     /** Bring one size of the part that is shown to the hand. */
