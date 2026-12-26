@@ -4,6 +4,7 @@ import { radiiAt, sectorOf, webAt, type Charge, type Piece } from '../lib/grain3
 import { frontRadii, webTo, type BurnBack, type Port } from '../lib/grain.ts';
 import { bodiesOf, circlesOf, isLoose, lastWebOf } from '../lib/game/free.ts';
 import { repeatsOf } from '../lib/grain.ts';
+import { pictureSector } from './chargemesh.ts';
 import { isPlain, chargeOf, grainOd, liningOd, type MotorDesign } from '../lib/game/motor.ts';
 import { getField } from '../lib/game/contract.ts';
 import { motorSvg, motorSection } from '../lib/game/sketch.ts';
@@ -46,7 +47,7 @@ export function makeCross(hooks: CrossHooks) {
 
   // up in the picture is +y of the motor, which is +x of the port; +z is to the right
   const fill = () => {
-    const d = hooks.now(), bb = hooks.burned(); if (!bb) return; if (isLoose(d)) { apart(d); return; } const at = place(d), k = scale(), R = (at.p.lengths.find((l) => at.x <= l.to)?.od ?? at.c.od) / 2, half = sectorOf(at.p), A = 72, N = 90;
+    const d = hooks.now(), bb = hooks.burned(); if (!bb) return; if (isLoose(d)) { apart(d); return; } const at = place(d), k = scale(), R = (at.p.lengths.find((l) => at.x <= l.to)?.od ?? at.c.od) / 2, half = pictureSector(at.p), least = sectorOf(at.p), A = half === least ? 72 : Math.round((36 * half) / least), N = 90;
     round = []; // the web is worked out on a grid of angles and radii, over half a sector, and the points of the picture read it from there
     const web = new Float32Array((A + 1) * (N + 1)); let most = 0; for (let i = 0; i <= A; i++) { const a = (half * i) / A, c = Math.cos(a), s = Math.sin(a); for (let j = 0; j <= N; j++) { const r = (R * j) / N, v = webAt(at.c, at.p, at.x, r * c, r * s); web[i * (N + 1) + j] = v; if (v > most && Number.isFinite(v)) most = v; } }
     const M = 400, times = Float32Array.from({ length: M + 2 }, (_, i) => hooks.timeOf((most * i) / M, at.cell)), timeOf = (v: number) => { const u = Math.min(M, (v / (most || 1)) * M), i = Math.floor(u); return times[i] + (u - i) * (times[i + 1] - times[i]); };
@@ -55,7 +56,7 @@ export function makeCross(hooks: CrossHooks) {
       const u = (a / half) * A, v = (r / R) * N, i = Math.min(A - 1, Math.floor(u)), j = Math.min(N - 1, Math.floor(v)), f = u - i, g = v - j, o = i * (N + 1) + j, y = (web[o] * (1 - g) + web[o + 1] * g) * (1 - f) + (web[o + N + 1] * (1 - g) + web[o + N + 2] * g) * f; when[q] = Math.max(1e-3, timeOf(y));
     }
     // the port as it was cast has a sharp edge, so it is drawn as an outline
-    const n = at.port ? Math.round((2 * Math.PI) / half) * 48 : 0, all = Array.from({ length: n }, (_, i) => (2 * Math.PI * i) / n); port = n ? radii(at, all).map((r, i) => [Math.min(R, r), all[i]] as const) : []; if (Math.max(0, ...port.map((q) => q[0])) <= 0) port = [];
+    const own = repeatsOf(at.port), n = at.port ? Math.round((2 * Math.PI) / (own > 1 ? Math.PI / own : least)) * 48 : 0, all = Array.from({ length: n }, (_, i) => (2 * Math.PI * i) / n); port = n ? radii(at, all).map((r, i) => [Math.min(R, r), all[i]] as const) : []; if (Math.max(0, ...port.map((q) => q[0])) <= 0) port = [];
   };
   let port: (readonly [r: number, a: number])[] = [], round: [y: number, z: number, r: number][] = [];
   /** Propellant that stands free: a table of times against the web, and the web of each point from the nearest surface. */

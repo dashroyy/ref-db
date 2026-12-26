@@ -2,7 +2,7 @@
 // a one-dimensional flow view, a map of when each part of the charge burns, and the wear of the throat.
 import * as THREE from 'three';
 import { buildMotor, domeOf, gasWall, nozzlePath, overall, piecesOf, sectionOf, sizeOf, spaceOf, wallAt, wearAt, FULL, type Motor, type PartKey, type Pt } from './geometry.ts';
-import { chargeMesh, webField, webGrid, type ChargeMesh, type Cut } from './chargemesh.ts';
+import { chargeMesh, pictureSector, webField, webGrid, type ChargeMesh, type Cut } from './chargemesh.ts';
 import { bandOf, sizeLines, type Body, type V3 } from '../lib/game/view.ts';
 import type { BurnMap } from '../lib/grain.ts';
 import { cutOf, gapsIn, gasOf, isLoose, type Patch } from '../lib/game/free.ts';
@@ -186,7 +186,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     const last = c.pieces[c.pieces.length - 1], five = 5 * mapU.uBand.value, tail = clockAt(last.to); face.visible = !last.aft;
     if (last.aft) { if (design.port.kind === 'end') { const j = Math.round(0.6 * (nr - 1)), th = TH[1]; for (let i = nx - 1, was = 0; i >= 0; i--) { const t = out[(nr + j) * nx + i]; if (t > 0 && Math.floor(t / five) > Math.floor(was / five)) marks.push({ t: Math.floor(t / five) * five, at: new THREE.Vector3(((c.length * k * i) / (nx - 1) - L) / 1000, (0.6 * R * Math.cos(th)) / 1000, (0.6 * R * Math.sin(th)) / 1000) }); was = t; } } return; }
     // the end face, from a table over the angle and the radius of the smallest part of the circle that repeats
-    const times_ = times.image.data as unknown as Float32Array; for (let i = 0; i < 256; i++) times_[512 + i] = tail((R * i) / 255 / k); times.needsUpdate = true; const S = sectorOf(last), na = 72, polar = webGrid(c, Array.from({ length: na + 1 }, (_, i) => (S * i) / na), 2, nr, R / k), m = 200, h = (2 * R) / m, dist = new Float64Array(m * m);
+    const times_ = times.image.data as unknown as Float32Array; for (let i = 0; i < 256; i++) times_[512 + i] = tail((R * i) / 255 / k); times.needsUpdate = true; const S = pictureSector(last), na = 72 * Math.round(S / sectorOf(last)), polar = webGrid(c, Array.from({ length: na + 1 }, (_, i) => (S * i) / na), 2, nr, R / k), m = 200, h = (2 * R) / m, dist = new Float64Array(m * m);
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const y = (i + 0.5) * h - R, z = (j + 0.5) * h - R, a = ((Math.atan2(z, y) % (2 * S)) + 2 * S) % (2 * S), u = ((a > S ? 2 * S - a : a) / S) * na, v = (Math.min(R, Math.hypot(y, z)) / R) * (nr - 1), a0 = Math.min(na - 1, Math.floor(u)), v0 = Math.min(nr - 2, Math.floor(v)), g = (b: number, d: number) => polar[(b * nr + d) * 2 + 1]; dist[j * m + i] = k * ((1 - (u - a0)) * ((1 - (v - v0)) * g(a0, v0) + (v - v0) * g(a0, v0 + 1)) + (u - a0) * ((1 - (v - v0)) * g(a0 + 1, v0) + (v - v0) * g(a0 + 1, v0 + 1))); }
     endFace({ n: m, h, dist }, (w) => tail(w / k), L + 0.3);
   };

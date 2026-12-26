@@ -3,7 +3,7 @@
 // round corner that the flame makes behind it, and the rest are even. At each one the surface is radiiAt() after the web of that place, so the picture is the burn-back.
 // Nothing is built again while the motor burns: the arrays keep their size, and only the numbers in them change. No three.js here, so that the tests can weigh it.
 // Units: mm of a 200 mm case, x from the front of the charge. What comes out is in metres from the middle of the charge, as the rest of the motor is.
-import { frontRadii, halfSector, webTo, type Port } from '../lib/grain.ts';
+import { frontRadii, halfSector, repeatsOf, webTo, type Port } from '../lib/grain.ts';
 import { cellsOf, odAt, radiiAt, sectorOf, type Charge, type Piece } from '../lib/grain3d.ts';
 import { at200, sizeOf } from '../lib/game/size.ts';
 import { chargeOf, type MotorDesign } from '../lib/game/motor.ts';
@@ -22,12 +22,20 @@ export function webField(real: MotorDesign) {
   } };
 }
 
+/** Half the angle after which every port of a piece repeats itself, for a picture of it. sectorOf() takes the smallest sector of them all, which is right only where all have one number: a port drawn with five arms before seven slots has no common sector but half the circle. */
+export function pictureSector(p: Piece): number { let n = 0; for (const l of p.lengths) { let a = l.port ? repeatsOf(l.port) : 1, b = n; if (a < 2) continue; while (b) [a, b] = [b, a % b]; n = a; } return Math.PI / (n || 1); }
+
 /** The angles of the skin, rad, and for each one its place in the half sector after which the ports repeat. The corners of a port as cast get an angle of their own. */
 function anglesOf(p: Piece, arc: { from: number; to: number }) {
-  const S = sectorOf(p), q = S === Math.PI ? 144 : Math.max(6, Math.round((144 * S) / Math.PI)), own = Array.from({ length: q + 1 }, (_, i) => (S * i) / q), fixed = new Set([0, q]);
-  for (const l of p.lengths) if (l.port && l.port.kind !== 'circular') { const { circles, edges } = halfSector(l.port); for (const [x, y] of [...circles.filter((e) => !e[2]), ...edges.flatMap(([a, b, u, v]) => [[a, b], [u, v]])]) { const a = Math.atan2(y, x), i = Math.round((a / S) * q); if (a > 1e-6 && a < S - 1e-6 && !fixed.has(i)) { own[i] = a; fixed.add(i); } }
-    if (l.port.kind === 'slots') { const a = Math.asin(Math.min(1, l.port.slotW / l.port.coreD)), i = Math.round((a / S) * q); if (a < S && !fixed.has(i)) { own[i] = a; fixed.add(i); } } } // where a slot leaves the core
-  own.sort((a, b) => a - b); const fold = (t: number) => { const a = ((t % (2 * S)) + 2 * S) % (2 * S); return a > S ? 2 * S - a : a; }, n = Math.round(Math.PI / S), all: number[] = [arc.from], at: number[] = [];
+  const S = pictureSector(p), steps = S === Math.PI ? 144 : Math.max(6, Math.round((144 * S) / Math.PI)), own = Array.from({ length: steps + 1 }, (_, i) => (S * i) / steps), fixed = new Set([0, steps]), more: number[] = [], one = S === sectorOf(p);
+  /** An angle that the skin must have: the nearest one goes there. Where the ports differ in number, two corners may want the same one, and then it is a new one. */
+  const hold = (a: number) => { const i = Math.round((a / S) * steps); if (!(a > 1e-6 && a < S - 1e-6)) return; if (!fixed.has(i)) { own[i] = a; fixed.add(i); } else if (!one && [...more, ...[...fixed].map((j) => own[j])].every((v) => Math.abs(v - a) > 1e-3)) more.push(a); };
+  for (const l of p.lengths) if (l.port && l.port.kind !== 'circular') {
+    const { S: half, circles, edges } = halfSector(l.port), all = [...circles.filter((e) => !e[2]), ...edges.flatMap(([a, b, u, v]) => [[a, b], [u, v]])].map(([x, y]) => Math.atan2(y, x)); if (l.port.kind === 'slots') all.push(Math.asin(Math.min(1, l.port.slotW / l.port.coreD))); // where a slot leaves the core
+    for (let k = 0, n = Math.round(S / half); k < n; k++) { if (k) hold(k * half); for (const a of all) if (a < half - 1e-6) hold(k % 2 ? (k + 1) * half - a : k * half + a); } // in every half sector of its own
+  }
+  own.push(...more);
+  own.sort((a, b) => a - b); const q = own.length - 1, fold = (t: number) => { const a = ((t % (2 * S)) + 2 * S) % (2 * S); return a > S ? 2 * S - a : a; }, n = Math.round(Math.PI / S), all: number[] = [arc.from], at: number[] = [];
   for (let s = 0; s < 2 * n; s++) for (let i = 0; i < q; i++) { const t = s * S + (s % 2 ? S - own[q - i] : own[i]); if (t > arc.from + 1e-3 && t < arc.to - 1e-3) all.push(t); } all.push(arc.to);
   for (const t of all) { const a = fold(t); let i = own.findIndex((v) => Math.abs(v - a) < 1e-7); if (i < 0) { i = own.length; own.push(a); } at.push(i); } return { all, at, own };
 }
