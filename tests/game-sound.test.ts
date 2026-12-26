@@ -54,6 +54,6 @@ test('the siren wails through the count, can be cut short, and is silent when no
 });
 
 test('the hiss of a pack that flies off is short, and none with the sound off, from the bench, or for somebody who asked for less movement', () => {
-  const q = range(); q.run(0.5); const n = q.single().length; q.sound.feet('jet', 20, 0.3); assert.equal(q.single().length, n + 1, 'one sound'); q.run(4); assert.ok(q.single().length <= n, 'and it ends'); const all = q.c.all.length, loops = () => q.c.all.slice(all).filter((s) => !s.loop).length;
+  const q = range(); q.run(0.5); const n = q.c.all.length; q.sound.feet('jet', 20, 0.3); assert.equal(q.c.all.length, n + 1, 'one sound'); const hiss = q.c.all[n], there = () => q.c.playing().includes(hiss); q.run(1); assert.ok(there(), 'it is heard'); q.run(3); assert.ok(!there(), 'and it ends'); /* the birds of the place sing when they like, so it looks at this one alone */ const all = q.c.all.length, loops = () => q.c.all.slice(all).filter((s) => !s.loop).length;
   q.sound.volumes = { ...VOLUMES, on: false }; q.sound.feet('jet', 20, 0.3); q.sound.volumes = { ...VOLUMES }; q.sound.at(false); q.sound.feet('jet', 20, 0.3); q.sound.at(true); q.sound.calm = true; q.sound.feet('jet', 20, 0.3); assert.equal(loops(), 0); q.sound.calm = false; q.sound.feet('jet', 20, 0.3); assert.equal(loops(), 1);
 });
