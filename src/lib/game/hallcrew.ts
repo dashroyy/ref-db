@@ -13,12 +13,12 @@ const S1 = Math.PI, QUARTER = Math.PI / 2;
 const AISLE = { z0: -1.95, z1: 3.55 } as const, edges = (p: HallPlan): Rect => [p.x0 + 4.2, Math.min(p.x1 - 6.4, 9.4 * (p.bay / 9)), AISLE.z0, AISLE.z1];
 
 // ---- what stands in the middle for them to work at ----
-export type IsleKey = 'table' | 'goods' | 'rack' | 'tools' | 'load';
+export type IsleKey = 'table' | 'goods' | 'rack' | 'case' | 'tools' | 'load';
 /** `x`, `z`: its middle. `w`, `d`: half of what it takes of the floor. */
 export interface Isle { key: IsleKey; x: number; z: number; w: number; d: number }
 /** They stand where no station has them before its machine: the cameras of the stations look away from the middle. The load hangs where the hook of the crane is. */
 export function isles(p: HallPlan): Isle[] {
-  const k = p.bay / 9; return [{ key: 'table', x: 2.6 * k, z: 0.75, w: 0.95, d: 0.45 }, { key: 'goods', x: -6 * k, z: 1.0, w: 1.4, d: 0.42 }, { key: 'rack', x: -5.4 * k, z: -1.15, w: 0.75, d: 0.3 }, { key: 'tools', x: 7.2 * k, z: 1.25, w: 0.38, d: 0.26 }, { key: 'load', x: p.x0 + 1.35 * p.bay, z: 2.4, w: 0.7, d: 0.22 }];
+  const k = p.bay / 9; return [{ key: 'table', x: 2.6 * k, z: 0.4, w: 0.95, d: 0.45 }, { key: 'goods', x: -6 * k, z: 1.0, w: 1.4, d: 0.42 }, { key: 'rack', x: -5.4 * k, z: -1.15, w: 0.75, d: 0.3 }, { key: 'case', x: 7.1 * k, z: 1.95, w: 0.8, d: 0.2 }, { key: 'tools', x: 8.6 * k, z: 0.3, w: 0.38, d: 0.26 }, { key: 'load', x: p.x0 + 1.35 * p.bay, z: 2.4, w: 0.7, d: 0.22 }];
 }
 /** What is painted on the floor for them: round the pallets, and, hatched, under the load. */
 export const marks = (p: HallPlan) => isles(p).flatMap((q) => (q.key === 'goods' ? [{ x: q.x, z: q.z, w: 2 * q.w + 0.5, d: 2 * q.d + 0.5 }] : q.key === 'load' ? [{ x: q.x, z: q.z - 0.1, w: 2.2, d: 1.3, free: true }] : []));
@@ -30,7 +30,7 @@ export function posts(p: HallPlan, at?: StationKey, desk?: Desk): Post[] {
   for (const { key, x, z, w, d } of isles(p)) {
     if (key === 'table') out.push(seat(x - 0.5, z + d + 0.4, S1, talk), seat(x + 0.4, z + d + 0.42, S1, talk), seat(x + 0.1, z - d - 0.42, 0, talk));
     else if (key === 'goods') out.push(seat(x - 0.7, z + d + 0.45, S1, ['look', 'bend', 'nod']), seat(x + 0.75, z - d - 0.45, 0, ['look', 'write', 'nod']), seat(x + w + 0.5, z + 0.1, -QUARTER, ['write', 'look', 'point'], 0.7)); else if (key === 'rack') out.push(seat(x + 0.1, z + d + 0.45, S1, look, 0.8));
-    else if (key === 'tools') out.push(seat(x, z + d + 0.42, S1, ['bend', 'look', 'bend'], 0.8)); else out.push(seat(x + w + 0.42, z, -QUARTER, ['steady', 'up', 'steady']), seat(x + 0.5, z - 1.5, -0.25, ['pendant', 'up', 'pendant']));
+    else if (key === 'case') out.push(seat(x - 0.35, z + d + 0.42, S1, ['bend', 'look', 'point', 'listen']), seat(x + 0.4, z - d - 0.42, 0, ['write', 'look', 'bend', 'talk'])); else if (key === 'tools') out.push(seat(x, z + d + 0.42, S1, ['bend', 'look', 'bend'], 0.8)); else out.push(seat(x + w + 0.42, z, -QUARTER, ['steady', 'up', 'steady']), seat(x + 0.5, z - 1.5, -0.25, ['pendant', 'up', 'pendant']));
   }
   // at the machines: their backs to the aisle
   for (const s of p.spots) { if (['store', 'gate', 'hall'].includes(s.key)) continue; const x = s.x + (s.turn ? 0.4 : -0.6); if (x > edges(p)[1] + 2 || x < edges(p)[0] - 1) continue; out.push(s.turn ? seat(x, AISLE.z1 + 0.02, 0, ['panel', 'look', 'write'], 0.4) : seat(x, AISLE.z0 - 0.02, S1, ['panel', 'look', 'write'], 0.4)); }
