@@ -90,6 +90,21 @@ test('the page: an answer is marks and not a sentence, what was told stays, and 
   assert.match(panel, /checked && checked\.d !== design && sameDesign\(checked\.d, design\)\) checked = \{ \.\.\.checked, d: design \}/, 'the change taken back: it is as before');
 });
 
+test('joined with the caution and the lessons: a forecast speaks of the lines alone, and what the last check said of the batch stays', () => {
+  const panel = read('game/panel.ts'), live = read('game/live.ts'), picker = read('game/picker.ts');
+  // the caution waits for the check: under a forecast that of the last check stays, marked, and no green stands beside it
+  assert.match(panel, /const backOf = \(d: MotorDesign\) => \{ const p = bb && !sandbox \? knownPlan\(d, hooks\.batch\(\)\) : undefined; return p \? cautionOf\(lostOf\(d, p\), d\) : null; \}, backNow = \(\) => backOf\(design\);/);
+  assert.match(panel, /\.\.\.keptCaution\(old!\.pass \? backOf\(checked!\.d\) : null\)/); assert.match(panel, /n\.prepend\(h\('span', \{ className: 'from' \}, 'Last check'\)\)/); assert.match(panel, /className: !v\.ok \? 'bad' : back \? '' : 'ok'/);
+  assert.equal(sayFore([]).rest, ' The check makes it count, and says whether the batch would be taken.');
+  // the recipe of a lesson that is done: under the row of a check, under what the last check was told, and under the plain rows of a forecast
+  assert.match(panel, /kept: \(\.\.\.a: Parameters<typeof adviser0\.kept>\) => \{ const e = adviser0\.kept\(\.\.\.a\); return e && recipe\(e, a\[0\]\.key\); \}/); assert.match(panel, /\[recipe\(cureBox\(l\.key, 'Change', all, toRow\), l\.key\)\]/); assert.match(read('game/advise.ts'), /said\('lesson', /);
+  // the phone's key back to the lines also goes to a line that is red by the forecast
+  assert.match(panel, /\.checks details:is\(\.bad, \.fore\.missed, \.fore\.broke\)/); assert.match(panel, /old\?\.pass && fore\.turns\?\.some\(\(t\) => !t\.is\.pass\) \? toLines\(\) : \[\]/);
+  // one name of the cost and of the choice of thickness, in the lists too; the worker is started at the check
+  assert.ok(!/'Cost of one'|Where it is thick/.test(picker)); assert.match(picker, /a\('cost', COST, '£'/); assert.match(picker, /'One thickness or two': 'Insulation thickness'/);
+  assert.match(panel, /live\.drop\(\); live\.warm\(\);/); assert.match(live, /warm: start,/);
+});
+
 test('every line has a short name, and no two of an order are alike', () => {
   for (const o of [CONTRACT, ...MISSIONS.map((m) => m.order)]) { const names = linesOf(o).map((l) => shortOf(l.key, l.label)); assert.equal(new Set(names).size, names.length, `${o.code}: ${names}`); for (const [i, n] of names.entries()) assert.ok(n.length <= 10 && n !== linesOf(o)[i].key, n); }
   assert.equal(shortOf('unknown', 'Some new line'), 'Some new line');

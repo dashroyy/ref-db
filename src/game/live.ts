@@ -23,18 +23,18 @@ export function makeLive(again: () => void) {
   /** On the page, in steps: each is one firing. The full burn-back comes first, so a charge that changes along the way waits for the end of the drag (want). */
   const here = (k: number, q: Q) => { let s: ReturnType<typeof forecastSteps> | null = null; const step = () => { if (!asker.wanted(k)) return asker.heard(k, null); const from = performance.now(), spent = () => { stats.slice = Math.max(stats.slice, performance.now() - from); }; try { s ??= forecastSteps(q.d, q.o); for (;;) { const r = s.next(); if (r.done) { spent(); return heard(k, r.value); } if (performance.now() - from > SLICE) break; } } catch { return asker.heard(k, null); } spent(); setTimeout(step); }; setTimeout(step); };
   const heard = (k: number, f: Forecast | null) => { const t = began.get(k); began.delete(k); if (t !== undefined && f) { stats.ms.push(performance.now() - t); if (stats.ms.length > 400) stats.ms.shift(); } asker.heard(k, f); };
-  const send = (k: number, q: Q) => {
-    stats.sent++; began.set(k, performance.now());
+  /** The worker is started at the check, so that it is loaded by the time of the first change. */
+  const start = () => {
     if (worker === undefined) try { worker = new Worker(new URL('./forecast.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e: MessageEvent<{ n: number; f: Forecast | null }>) => heard(e.data.n, e.data.f); worker.onerror = () => { worker?.terminate(); worker = null; const o = asker.out; if (o) here(o.n, o.q); }; } catch { worker = null; }
-    if (worker) worker.postMessage({ n: k, d: q.d, o: q.o }); else here(k, q);
   };
+  const send = (k: number, q: Q) => { stats.sent++; began.set(k, performance.now()); start(); if (worker) worker.postMessage({ n: k, d: q.d, o: q.o }); else here(k, q); };
   const asker = makeAsker<Q, Forecast | null>(send, (f, q) => { stats.told++; if (f || !shown || shown.o !== q.o) shown = { d: q.d, o: q.o, f }; else shown = { ...shown, d: q.d }; /* one that failed leaves the last one in sight */ again(); });
   return {
     want(d: MotorDesign, o: Order, dragging: boolean): Live {
       if (asked?.d !== d || asked.o !== o) { stats.wanted++; asked = { d, o }; waits = worker === null && dragging && !isPlain(d); if (!waits) asker.ask(asked); } else if (waits && !dragging) { waits = false; asker.ask(asked); }
       const mine = shown && shown.o === o ? shown : null; return { f: mine?.f ?? null, exact: mine?.d === d };
     },
-    drop() { if (!asked && !shown) return; asker.drop(); shown = asked = null; waits = false; },
+    drop() { if (!asked && !shown) return; asker.drop(); shown = asked = null; waits = false; }, warm: start,
     /** Is the work done beside the page? Null before the first question. */
     get beside() { return worker === undefined ? null : !!worker; }, stats,
   };
