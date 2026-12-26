@@ -70,7 +70,7 @@ export const netOf = (m: Money) => incomeOf(m) - madeFor(m) - m.again;
 export function broughtOf(m: Money, one?: number): { head: string; why: string } {
   const made = tens(madeFor(m)), again = tens(m.again), paid = tens(incomeOf(m)), net = paid - made - again, redone = tens(m.bill.redone ?? 0), head = net < 0 ? `This contract lost ${pounds(-net)}.` : `This contract brought ${pounds(net)}.`;
   const off = one ? made - m.qty * tens(one) : 0, real = one ? madeFor(m) - m.qty * one : 0, told = Math.abs(real) >= 5 && off * real > 0; // a few £ of rounding are no work
-  const plan = told ? ` The batch cost ${pounds(Math.abs(off))} ${off > 0 ? 'more' : 'less'} than ${m.qty} × ${pounds(tens(one!))}, because ${off > 0 ? 'more' : 'less'} work was done again in the shop than on average.` : '', part = !one && redone ? `, ${pounds(redone)} of it for work done again in the shop` : '';
+  const plan = told ? ` The batch cost ${pounds(Math.abs(off))} ${off > 0 ? 'more' : 'less'} than ${m.qty}\u00a0×\u00a0${pounds(tens(one!))}, because ${off > 0 ? 'more' : 'less'} work was done again in the shop than on average.` : '', part = !one && redone ? `, ${pounds(redone)} of it for work done again in the shop` : '';
   if (!m.taken) return { head, why: `A batch that is sent back pays nothing, and this one cost ${pounds(made)} to make${part}.${plan}` };
   const lost = again ? `, and ${m.lost === 1 ? 'a new motor for the one that was lost' : `${m.lost} new motors for those that were lost`} ${pounds(again)}` : '';
   return { head, why: `The customer paid ${pounds(paid)}, ${net < 0 && !lost ? 'but ' : ''}the batch cost ${pounds(made)}${part}${lost}.${plan}` };

@@ -34,7 +34,7 @@ test('where each stands, the page brings its meaning: the sign of a film, the â€
   // the bid: in the sentence under the card of a design that meets every line
   assert.match(panel, /' On paper this ', \.\.\.termAs\('bid', 'Bid'\), ' is worth '/); assert.match(words, /export const termAs = \(shown: string, label: string\)[^\n]*\[h\('span', \{ className: 't' \}, shown\), mark\(label, say\)\]/);
   // the closure joint: a name under a missed line. The pointer on the name, or the "?" behind it
-  const d = toContract(startFor(CONTRACT)).design; assert.equal(rowAt('closure', 'joint', d)?.label, 'Closure joint'); const cure = src('game/advise.ts'); assert.match(cure, /const says = saysOf\(c\.label\), b = h\('button', \{ type: 'button', className: 'textual'/); assert.match(cure, /h\('span', \{ className: 'named' \}, b, ask\(c\.label\)!\)/);
+  const d = toContract(startFor(CONTRACT)).design; assert.equal(rowAt('closure', 'joint', d)?.label, 'Closure joint'); const cure = src('game/advise.ts'); assert.match(cure, /const says = saysOf\(c\.label\), b = h\('button', \{ type: 'button', className: 'textual'/); assert.match(cure, /h\('span', \{ className: 'cure-w' \}, b, ask\(c\.label\)!\)/);
   assert.match(words, /export const ask = [^\n]*className: 'q', textContent: '\?'/); assert.match(words, /const under = [^\n]*e\?\.closest<HTMLElement>\('\[data-say\]'\)/, 'the pointer on a thing that brings its words');
   // the erosive start: a word of the chart, which is a drawing. The pointer on it, or a finger
   assert.match(look, /class: 'jump-t', \.\.\.saysOf\('Erosive start'\) \}, said\)/); assert.match(words, /closest<HTMLElement>\('\.q, svg \[data-say\]'\)/, 'a tap on a word of a drawing'); assert.match(page, /#chart text\[data-say\] \{ cursor: help; \}/);

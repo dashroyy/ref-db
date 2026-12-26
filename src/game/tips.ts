@@ -24,7 +24,7 @@ export function makeTips() {
   const busy = () => !!document.querySelector('dialog[open], #guide:not([hidden])');
   /** The part of a place that is on the screen now, or null. */
   const seenOf = (at: string) => { const e = document.querySelector<HTMLElement>(at), r = e?.getClientRects().length ? e.getBoundingClientRect() : null; if (!r) return null; const top = Math.max(0, r.top), bottom = Math.min(innerHeight, r.bottom); return bottom - top > 24 ? { left: r.left, right: r.right, top, bottom } : null; };
-  /** What a hint must not cover on the picture: every key and box that lies on it, and the list of the 3D view. The charts and the keys of the panes are outside the picture, and so is the hint never there. */
+  /** What a hint must not cover on the picture: every key that lies on it, the legend of a plot, the strip, and the folds of Make. The charts and the panes lie outside the picture, where a hint never stands. */
   const taken = (room: Box): Box[] => [...document.querySelectorAll<HTMLElement>('#box :is(button, select, input, summary, a[href], [role=button], #legend, #wall, #beside), #path')].filter((e) => !box.contains(e) && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect()).filter((q) => meets(q, room));
   /** Beside its place and over the 3D picture, where it covers no row, no chart and no key. On a phone it stands over the buttons at the foot of the page, which the styles do. */
   const place = () => {

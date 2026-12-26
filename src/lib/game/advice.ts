@@ -186,5 +186,5 @@ const closes = (left: number) => (left < 0.35 ? 'most of the gap' : left < 0.6 ?
 export function whyNot(f: Found): string {
   if (!f.done || f.burst || f.list.length) return ''; const n = f.near;
   if (n) return !n.left ? (n.breaks.length + n.worse.length ? `${n.breaks.length + n.worse.length > 1 ? 'These' : 'The two'} lines pull against each other.` : '') : n.stop ? `It closes ${closes(n.left)}, and then it would cost “${n.stop.label}”: the two lines pull against each other.` : `It closes ${closes(n.left)}, and that is as far as it goes alone.`;
-  const q = f.none; return !q ? '' : q.why === 'price' ? `What would bring it close costs ${named(q.lines)}: the lines pull against each other.` : q.why === 'short' ? 'Each row alone closes only a small part of the gap.' : 'No row alone brings this line closer.';
+  const q = f.none; return !q ? '' : q.why === 'price' ? `What would bring it close costs ${named(q.lines)}: the lines pull against each other.` : q.why === 'short' ? 'Even the best one closes only a small part of the gap.' : 'No row alone brings this line closer.';
 }
