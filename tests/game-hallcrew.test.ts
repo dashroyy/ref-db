@@ -1,6 +1,10 @@
 // The people in the machine hall: they keep to the free floor and apart from each other, most of what they do is work, one act at a time, and nobody stands before the machine that is looked at.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { makeFolk } from '../src/game/hall/folk.ts';
+import { makeIsles } from '../src/game/hall/isles.ts';
+import { makeNotice } from '../src/game/notice.ts';
 import { CUT, HIGH_UP, LOW_ONES, crowd, isles, lane, marks, middle, shows, type HallDeal } from '../src/lib/game/hallcrew.ts';
 import { HALL, hallFor, type StationKey } from '../src/lib/game/hallplan.ts';
 import { KEPT, diceOf, makeDealer } from '../src/lib/game/deal.ts';
@@ -86,4 +90,22 @@ test('within a visit and from one visit to the next no act comes twice in a row'
 test('every act of the hall can be played there, starts with work or a look, and ends in a pause', () => {
   const ids = new Set<string>(); for (const s of SKITS) { assert.ok(!ids.has(s.id), s.id); ids.add(s.id); assert.ok(s.w > 0, s.id); } assert.ok(SKITS.length >= 48, `${SKITS.length} acts`);
   for (const s of SKITS.filter((k) => !k.when && k.at.split(' ').some((t) => ['aisle', 'long', 'run'].includes(t)))) { let ok = false; for (let seed = 0; seed < 8 && !ok; seed++) { const q = makeTroupe(middle(one), { ...of(seed, 4), env: { hour: 2, wind: 0, rain: false, mood: '' }, skits: [s], look: (d) => ({ ...someone(d), hat: 1, holds: undefined }), gap: [2, 4], first: [0, 1], most: 1 }); q.now(0, 60); ok = q.plays.some((y) => y.id === s.id); if (ok) { const y = q.plays.find((e) => e.id === s.id)!; assert.ok(y.b - y.a > 4 && y.b - y.a < 32, `${s.id} lasts ${(y.b - y.a).toFixed(0)} s`); const acts = new Set<string>(); for (let t = y.a; t < y.b; t += 0.1) for (const i of y.who) acts.add(q.now(i, t).act ?? 'go'); assert.ok(acts.size > 2, `${s.id}: ${[...acts]}`); } } assert.ok(ok || s.need?.includes('board'), `${s.id} finds no place in the hall`); }
+});
+
+// ---- in the picture ----
+const stage = (o: { dealer?: ReturnType<typeof makeDealer> } = {}) => { const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x8899aa, 0.02); const folk = makeFolk(scene, new THREE.Vector3(0.4, 0.8, 0.2)), M = Object.fromEntries(['metal', 'body', 'mark', 'glass', 'glow'].map((k) => [k, new THREE.MeshBasicMaterial()])) as unknown as Parameters<typeof makeIsles>[1], stands = makeIsles(one, M), cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 80); folk.stands = stands; if (o.dealer) folk.dealer = o.dealer; cam.position.set(20.6, 4.7, 2.9); cam.lookAt(0, 1.9, -0.7); cam.updateMatrixWorld(); folk.eye = cam; return { folk, stands, cam, step: (secs: number, dt = 0.05, wide = true, busy = false) => { let moved = 0; for (let t = 0; t < secs; t += dt) if (folk.step(dt, one, 'flow', wide, busy, cam.position, 1)) moved++; return moved; } }; };
+test('the switch takes everything with it: the people, what they hold, the things that stand there for them, the marks on the floor and the cat', () => {
+  const { folk, stands, step } = stage(); let cat = 0; folk.many = 0; step(1); assert.ok(!folk.group.visible && [...stands.values()].every((g) => !g.visible) && !folk.marks(one).length, 'off from the start');
+  for (let luck = 1; luck < 60; luck++) { folk.luck = luck; folk.many = 13; folk.enter(); step(1.2, 0.1); if (folk.now.cat) cat++; assert.ok(folk.group.visible && folk.now.count > 5 && [...stands.values()].every((g) => g.visible) && folk.marks(one).length === 2); folk.many = 0; step(1.2, 0.1); const n = folk.now; assert.ok(!folk.group.visible && !n.count && !n.held && !n.cat && [...stands.values()].every((g) => !g.visible) && !folk.marks(one).length, `deal ${luck}: something is left`); }
+  assert.ok(cat > 5 && cat < 22, `the cat is there on ${cat} of 59 visits`);
+});
+
+test('in the picture: more people where there is room for them, the shadows are drawn again only when a thing comes or goes, and nobody plays while the plan is played', () => {
+  const told: string[] = [], { folk, step } = stage({ dealer: makeDealer([], (l) => { told.push(l[0]); }) }); folk.luck = 4; folk.many = 7; step(1); const few = folk.now.n!; folk.many = 14; step(1); assert.ok(folk.now.n! > few && folk.now.n! <= 14 && few >= 5 && few <= 7); assert.equal(step(10), 0, 'the shadows stay'); folk.enter(); told.length = 0; step(60, 0.1, true, true); assert.equal(told.length, 0, 'an act while the plan is played'); folk.enter(); step(90, 0.1); assert.ok(told.length > 0, 'and when it is over they play again');
+  folk.quiet = true; folk.enter(); step(1); const a = JSON.stringify(folk.now); step(5); assert.equal(JSON.stringify(folk.now), a, 'they stand still for somebody who asked for less movement');
+});
+
+test('somebody who is looked at for three seconds may wave, once in a deal, and never while they play', () => {
+  const cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 80); let waves = 0, deals = 0; for (let s = 0; s < 60; s++) { const n = makeNotice(), q = crowd(one, of(s, 6, { acts: false })); n.eye = cam; n.again(); let t = 20; const m = q.now(0, t).m; if (q.playing(0, t) || q.now(0, t).act === null) continue; deals++; cam.position.set(m.x + 4, 1.6, m.z + 1); cam.lookAt(m.x, 1.4, m.z); cam.updateMatrixWorld(); const greet = q.greet, times: number[] = []; q.greet = (...a) => { const ok = greet(...a); if (ok) times.push(t); return ok; }; for (; t < 60; t += 0.05) n.step(0.05, q, t, diceOf(s)); assert.ok(times.length < 2, 'twice by the same deal'); if (times.length) { waves++; assert.ok(times[0] > 22.9, `after ${(times[0] - 20).toFixed(1)} s`); } }
+  assert.ok(waves > 0.08 * deals && waves < 0.75 * deals, `${waves} of ${deals} look up`);
 });
