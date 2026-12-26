@@ -15,7 +15,7 @@ export function sameNumbers(d: MotorDesign, o: Order) { for (const c of review(d
 function onlyThose(d: MotorDesign, a: Advice, at: string) {
   const rows = rowsOf(a.kind, d); assert.ok(rows.length, `${at}: a row of the page`); assert.equal(new Set(rows.map((r) => r.label)).size, rows.length); for (const r of rows) { assert.ok(r.label && r.label.length < 40 && !/undefined/.test(r.label + r.now), `${at}: ${r.label}`); assert.ok(!['Material', 'Shape', 'Size', 'Number'].includes(r.label), `${at}: ${r.label} of what?`); }
   const [r] = rows; if (r.make) return assert.notEqual(makeOf(a.d)[r.make], makeOf(d)[r.make], at); if (r.key === 'bolts') return assert.equal(idOf({ ...d, bolts: a.d.bolts }), idOf(a.d), at); if (r.choice) return assert.notEqual(choiceOf(r.key).now(a.d), choiceOf(r.key).now(d), at);
-  const sized = /nozzle sized|exit in step/.test(wayOf(d, a).note), e = [...rows.map((q) => q.key), ...(sized ? ['throatD', 'exitD'] : [])].reduce((m, k) => setField(m, k, getField(a.d, k)), d); assert.equal(idOf(e), idOf(a.d), `${at}: only the rows that it names`);
+  const sized = /nozzle resized|exit in step/.test(wayOf(d, a).note), e = [...rows.map((q) => q.key), ...(sized ? ['throatD', 'exitD'] : [])].reduce((m, k) => setField(m, k, getField(a.d, k)), d); assert.equal(idOf(e), idOf(a.d), `${at}: only the rows that it names`);
 }
 /** Every row in the answer is enough, as it says. Gives the answer back. `late`: the search is broken off, as on a slow machine, and what it has by then has to be as good. */
 export function answerTo(d: MotorDesign, o: Order, key: string, late?: () => boolean): Found {
