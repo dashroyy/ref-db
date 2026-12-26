@@ -33,7 +33,7 @@ const MOST_ROWS = 3, named = (rows: string[]) => (rows.length > MOST_ROWS ? `${r
  * `key`: the choice of the list. `own`: the option that the motor has now. `d`: the motor with the option. `now`, `to`: the lines of the order as the motor is, and with the option.
  * `bid`: the design meets every line of its order, so each option is weighed in points: the offers now and with the option, and the plan of the batch with it.
  */
-export function rowSays(q: { key: string; own: boolean; d: MotorDesign; now: Pick<Review, 'checks'>; to: Review; bid?: { o: Order; a: Offer; b: Offer; plan: Plan } }): RowSays {
+export function rowSays(q: { key: string; own: boolean; d: MotorDesign; now: Pick<Review, 'checks'>; to: Review; bid?: { o: Order; a: Offer; b: Offer; plan: Plan }; line?: string }): RowSays {
   const off = q.to.checks.filter((c) => !c.pass), was = new Map(q.now.checks.map((c) => [c.key, c.pass])), fresh = off.filter((c) => was.get(c.key) !== false), met = q.to.checks.filter((c) => c.pass && was.get(c.key) === false), m = q.now.checks.filter((c) => !c.pass).length;
   const rows = mendersOf(q.key, q.d, q.to, fresh), each = fresh.every((c) => mendersOf(q.key, q.d, q.to, [c]).length), moved = rows.length ? `moved by ${named(rows)}` : '';
   if (q.bid) { // every line is met now
@@ -42,9 +42,11 @@ export function rowSays(q: { key: string; own: boolean; d: MotorDesign; now: Pic
     const l = lostOf(q.d, q.bid.plan); if (l.back) return { text: `batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back`, more: `chance to lose a motor ${l.word}: ${l.any}`, tone: 'warn', rows: [] }; // the one scale of words for that chance (chanceWord)
     return { text: sayWorth(q.bid.o, q.bid.a, q.bid.b).short, more: '', tone: '', rows: [] };
   }
-  if (!off.length) return { text: 'every line met', more: '', tone: q.own ? '' : 'good', rows: [] };
-  const text = `${count(off.length)} missed`; if (q.own) return { text, more: '', tone: '', rows: [] };
-  const more = [met.length ? `meets ${shorts(met)}` : '', fresh.length ? `new: ${shorts(fresh)}${moved ? `, ${moved}` : ''}` : ''].filter(Boolean).join('; ');
+  // how far the line in hand moves: its number now and with the option, as the check of the card reads them (the numbers of a forecast). Without a line in hand, the first that the motor misses now
+  const hand = q.now.checks.find((c) => c.key === q.line && !c.pass) ?? q.now.checks.find((c) => !c.pass), with_ = hand && q.to.checks.find((c) => c.key === hand.key), moves = !hand || !with_ ? '' : q.own || with_.value === hand.value ? `${shortOf(hand.key, hand.label)} ${hand.value}` : `${shortOf(hand.key, hand.label)} ${hand.value} → ${with_.value}`;
+  if (!off.length) return { text: 'every line met', more: q.own ? '' : moves, tone: q.own ? '' : 'good', rows: [] };
+  const text = `${count(off.length)} missed`; if (q.own) return { text, more: moves, tone: '', rows: [] };
+  const more = [moves, met.filter((c) => c.key !== hand?.key).length ? `meets ${shorts(met.filter((c) => c.key !== hand?.key))}` : '', fresh.length ? `new: ${shorts(fresh)}${moved ? `, ${moved}` : ''}` : ''].filter(Boolean).join('; ');
   return { text, more, tone: fresh.length ? (each ? '' : 'bad') : off.length < m ? 'good' : '', rows };
 }
 /** What the strip under the list says of points that do not hold: the batch may be sent back with this option. Null where the points hold. */

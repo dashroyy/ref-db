@@ -39,7 +39,7 @@ test('the cause of "4 lines missed" beside "3 of 8 lines not met": the quick bur
   assert.ok(onCard.checks.find((c) => c.key === 'boost')!.pass && !quick.checks.find((c) => c.key === 'boost')!.pass);
   assert.equal(missed(linesOfOption(d, o)), 3, 'the list counts with the check of the card now');
   for (const { option, no } of offered(choiceOf('insul'), d, o)) { if (no) continue; const e = withOption(d, choiceOf('insul'), option.v); assert.equal(missed(linesOfOption(e, o)), missed(card(e, o)), option.v); }
-  const rows = rowsOf(d, o, 'insul'); assert.equal(rows.get('epdm')!.text, '3 lines missed'); assert.deepEqual([rows.get('cork')!.text, rows.get('cork')!.more, rows.get('cork')!.tone], ['2 lines missed', 'meets Case heat', 'good']);
+  const rows = rowsOf(d, o, 'insul'); assert.equal(rows.get('epdm')!.text, '3 lines missed'); assert.deepEqual([rows.get('cork')!.text, rows.get('cork')!.more, rows.get('cork')!.tone], ['2 lines missed', 'Case heat 248 °C → 148 °C', 'good']);
   const picker = read('game/picker.ts'); assert.match(picker, /linesOfOption\(e\.d!, at!\.order\)/); assert.ok(!/linesFor\(/.test(picker), 'the list has no check of its own');
 });
 
@@ -56,10 +56,19 @@ test('honest rows, contract 1: the light cases name the rows that move what they
 
 test('honest rows, contract 2: the step of the lesson is not red, and says which row moves the line that it would miss', () => {
   const m = MISSIONS[1], rear = rowsOf(m.draft, m.order, 'rear'), port = rowsOf(m.draft, m.order, 'port');
-  assert.deepEqual([rear.get('same')!.text, rear.get('same')!.more, rear.get('same')!.tone], ['2 lines missed', '', '']);
-  assert.deepEqual([rear.get('slots')!.text, rear.get('slots')!.more, rear.get('slots')!.tone], ['3 lines missed', 'new: Case heat, moved by Insulation', '']);
-  assert.match(port.get('circular')!.more, /^meets Evenness; new: /); assert.equal(port.get('rod')!.tone, 'good');
+  assert.deepEqual([rear.get('same')!.text, rear.get('same')!.more, rear.get('same')!.tone], ['2 lines missed', 'Boost 0.86', '']);
+  assert.deepEqual([rear.get('slots')!.text, rear.get('slots')!.more, rear.get('slots')!.tone], ['3 lines missed', 'Boost 0.86 → 0.97; new: Case heat, moved by Insulation', '']);
+  assert.match(port.get('circular')!.more, /^Boost 0\.86 → 0\.43; meets Evenness; new: /); assert.equal(port.get('rod')!.tone, 'good');
   for (const all of [rear, port]) for (const [v, r] of all) assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|larger|smaller|raise|lower|increase|reduce|\d\s?(mm|MPa|°C|kN)/i.test(r.text + r.more), `${v}: no direction and no amount`);
+});
+
+test('a row says how far the line in hand moves, and its numbers are those of the forecast', async () => {
+  const { forecastOf } = await import('../src/lib/game/forecast.ts'); const m = MISSIONS[1], d = m.draft, o = m.order, now = linesOfOption(d, o), c = choiceOf('rear');
+  for (const line of ['boost', 'sustain']) for (const { option } of offered(c, d, o)) { const own = c.now(d) === option.v, e = withOption(d, c, option.v), r = rowSays({ key: 'rear', own, d: e, now, to: linesOfOption(e, o), line }), was = now.checks.find((q) => q.key === line)!, is = forecastOf(e, o).checks.find((q) => q.key === line)!, short = line === 'boost' ? 'Boost' : 'Evenness';
+    assert.ok(r.more.startsWith(own || is.value === was.value ? `${short} ${was.value}` : `${short} ${was.value} → ${is.value}`), `${option.v} ${line}: ${r.more}`); }
+  assert.equal(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o), line: 'boost' }).more, 'Boost 0.86 → 0.97; new: Case heat, moved by Insulation');
+  assert.match(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o) }).more, /^Boost 0\.86 → 0\.97;/, 'without a line in hand: the first that the motor misses');
+  const panel = read('game/panel.ts'), picker = read('game/picker.ts'); assert.match(panel, /missed: !sandbox && !!checked && !\(checked\.d === design && checked\.r\.pass\), line: came\?\.line \}\)/, 'also for a motor that has changed since its check'); assert.match(picker, /to: e\.lines, line: at!\.line \}\)/);
 });
 
 test('a line that no other row moves is the only red one', () => {

@@ -8,12 +8,12 @@
 //   measure(d, o, key)      the number of one line without the rest of the review, because the search asks for it some hundred times
 import type { BurnBack } from '../grain.ts';
 import { rowAt, type Cure } from './begin.ts';
-import { boltRoom, boltSizes, burnBackOf, caseLimit, fieldsOf, getField, maxExpected, rangeOf, review, setBolts, setField, twoLevels, weakJet, type Check, type Order, type Review } from './contract.ts';
+import { boltRoom, boltSizes, burnBackOf, caseLimit, fieldsOf, getField, maxExpected, rangeOf, review, setBolts, setField, tidy, twoLevels, weakJet, type Check, type Order, type Review } from './contract.ts';
 import { costOf } from './cost.ts';
 import { hotWall } from './hotwall.ts';
 import { looksFor, makeOf, routesFor, setMake } from './make.ts';
 import { T_REF, fire, portToThroat, propOf, type MotorDesign } from './motor.ts';
-import { PART_NAMES, choiceOf, offered, wordsOf, type Part } from './options.ts';
+import { CHOICES, PART_NAMES, choiceOf, offered, wordsOf, type Part } from './options.ts';
 import { overall } from './outline.ts';
 import { stepOf } from './span.ts';
 import { swap } from './swap.ts';
@@ -27,7 +27,7 @@ export interface Near extends Advice { stop: Lost | null; left: number }
 /** Why nothing comes near, from what the search tried. `price`: what would bring the line close costs these other lines. `short`: the best row alone closes only a small part of the gap. `still`: no row alone brings it closer. */
 export type None = { why: 'price'; lines: Lost[] } | { why: 'short' } | { why: 'still' };
 /** `burst`: the motor bursts in one of the firings, and that alone cuts this line short. So the line of the burst comes first. `none`: there when no single change is enough and none comes near. */
-export interface Found { key: string; list: Advice[]; near: Near | null; burst: boolean; done: boolean; none?: None }
+export interface Found { key: string; list: Advice[]; near: Near | null; burst: boolean; done: boolean; none?: None; /** Where no single change is enough and none comes near: the two changes that come nearest together, by their kinds, and the motor with both (for the names of the rows and for the tests). The page names the two rows, and nothing else. */ two?: { kinds: [string, string]; d: MotorDesign } }
 export const MOST_ADVICE = 3;
 
 /** The number of a line, as in review(). A test holds the two together. */
@@ -147,7 +147,16 @@ export function* adviceSteps(d: MotorDesign, o: Order, key: string, late: () => 
     if (v.breaks.length && c.lever) { let a = 0, b = Math.abs(c.at), good: Sure | null = null; stop = v.breaks[0]; while (b - a > 1) { const m = (a + b) >> 1, q = judge({ ...c, d: c.lever.at(Math.sign(c.at) * m), at: Math.sign(c.at) * m }); if (q.breaks.length) { b = m; stop = q.breaks[0]; } else { a = m; good = q; } yield tell(); } if (!good) { any = true; costs(stop); continue; } v = good; }
     weigh(v, stop); yield tell();
   }
-  return tell({ near, done: true, ...(near ? {} : { none: dear.size ? { why: 'price', lines: [...dear.values()] } : any ? { why: 'short' } : { why: 'still' } }) });
+  // none comes near: which two come nearest together? Two of the nearest changes in one motor, or a choice with a size of its own. A pair counts only if it closes clearly more of the gap than either
+  // alone; the best few are checked in full, and weighed like the nearest single one. Only the names of the two rows go to the page
+  let two: Found['two']; if (!near) {
+    const top = reach.filter((q, i, all) => all.findIndex((v) => familyOf(v.c.kind) === familyOf(q.c.kind)) === i).slice(0, 6), same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b), real = 0.05 * start, pairs: { kinds: [string, string]; d: MotorDesign; g: number }[] = [];
+    for (let i = 0; i < top.length && !late(); i++) for (let j = i + 1; j < top.length && !late(); j++) { const a = top[i].c, b = top[j].c; try { const e = tidy({ ...a.d, ...Object.fromEntries(Object.entries(b.d).filter(([k, v]) => !same(v, (d as unknown as Record<string, unknown>)[k]))) } as MotorDesign), g = gap(e); if (g < Math.min(top[i].gap, top[j].gap) - real) pairs.push({ kinds: [a.kind, b.kind], d: e, g }); } catch { /* two changes that do not go into one motor */ } yield tell(); }
+    for (const q of top.filter((v) => !v.c.lever && CHOICES.some((c) => c.key === v.c.kind)).slice(0, 3)) { const c = choiceOf(q.c.kind), own = c.options.find((v) => v.v === c.now(q.c.d))?.sizes ?? [];
+      for (const key of own) { const f = fieldsOf(q.c.d, false).find((v) => v.key === key); if (!f || late()) continue; const [lo, hi] = rangeOf(f, q.c.d), step = stepOf(f, q.c.d), n = Math.round((hi - lo) / step); let best = { g: q.gap, d: q.c.d }; for (let i = 0; i <= 6; i++) { const e = setField(q.c.d, key, lo + Math.round((n * i) / 6) * step), g = gap(e); if (g < best.g) best = { g, d: e }; yield tell(); } if (best.g < q.gap - real) pairs.push({ kinds: [q.c.kind, key], d: best.d, g: best.g }); } }
+    let least = Infinity; for (const p of pairs.sort((a, b) => a.g - b.g).slice(0, 7)) { if (late() && two) break; const v = judge({ kind: p.kinds[0], d: p.d, at: 1, lever: null }), w = left(v) + 0.06 * Math.min(8, v.rank); if (w < least && !wrecks(v) && !(v.r.hot.burst && !was.hot.burst)) { least = w; two = { kinds: p.kinds, d: p.d }; } yield tell(); }
+  }
+  return tell({ near, done: true, ...(two ? { two } : {}), ...(near ? {} : { none: dear.size ? { why: 'price', lines: [...dear.values()] } : any ? { why: 'short' } : { why: 'still' } }) });
 }
 export function adviceFor(d: MotorDesign, o: Order, key: string, late?: () => boolean): Found { const s = adviceSteps(d, o, key, late); for (;;) { const r = s.next(); if (r.done) return r.value; } }
 

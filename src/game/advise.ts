@@ -5,6 +5,7 @@
 // One way of an answer reads at a glance: its rows, then a small mark for each other line that it meets, breaks, sets further off or leaves (markOf of live.ts), and words only where a mark cannot say it.
 import { look, once, rowId, rowsOf, wayOf, whyNot, withOf, type Advice, type Found, type Lost, type Row } from '../lib/game/advice.ts';
 import { marksOf } from '../lib/game/forecast.ts';
+import { pairOf } from '../lib/game/pairs.ts';
 import { markOf } from './live.ts';
 import type { Cure } from '../lib/game/begin.ts';
 import { idOf, type Line, type Order } from '../lib/game/contract.ts';
@@ -15,7 +16,7 @@ import { textLink } from './usualcard.ts';
 import { ask, saysOf } from './words.ts';
 
 /** `go`: to the row that a name stands for. `again`: draw the card again. */
-export interface AdviserHooks { /** `line`: the missed line under which the name was pressed. */ go(r: Row, line?: string): void; again(): void; learn(key: string): void; say(text: string): void }
+export interface AdviserHooks { /** `line`: the missed line under which the name was pressed. */ go(r: Row, line?: string): void; /** Rows that go together are moved as one step: the tick under the first of them is set, and the hand is led there (lib/game/pairs.ts). */ pair?(kind: 'cover' | 'nozzle' | 'length', line: string): void; again(): void; learn(key: string): void; say(text: string): void }
 
 /** The row of one line: a word before the names, the names, and what comes after them. */
 export const cureBox = (key: string, head: string, names: Cure[], go: (c: Cure, line?: string) => void, ...after: Node[]) => h('div', { className: 'cure', 'data-k': `cure-${key}`, tabIndex: -1 }, ...(names.length ? [h('span', {}, head)] : []), ...once(names).map((c) => cureName(key, c, go)), ...after);
@@ -42,15 +43,18 @@ export function makeAdviser(hooks: AdviserHooks) {
   /** What there is to say about a change beside its name, at a glance: its rows (those that go together joined by +), a mark for each other line, and the words that no mark can say. `at`: the motor whose rows are named, after a change. `all`: say it even if there is only the row. */
   const note = (d: MotorDesign, a: Advice, name: (r: Row) => Node | string, l: Line, missed: Lost[], at: MotorDesign, all = false): HTMLElement[] => {
     const rows = at === d ? wayOf(d, a).rows : rowsOf(a.kind, at), marks = marksOf(a, missed, l.key), words = [rows.length > 2 ? 'all together' : rows.length > 1 ? 'both together' : '', withOf(d, a)].filter(Boolean).join(', '); if (!rows.length || (!all && rows.length < 2 && !words && marks.every((m) => m.kind === 'leaves'))) return [];
-    return [h('p', { 'data-k': `said-${a.kind}`, className: 'hint way' }, h('span', { className: 'rows' }, ...rows.flatMap((r, i) => [...(i ? [' + '] : []), name(r)])), ...marks.map(markOf), ...(words ? [h('small', {}, words)] : []))];
+    const pair = pairOf(a.kind), step = pair && hooks.pair && (rows.length > 1 || (pair !== 'cover' && words)) ? [h('button', { type: 'button', className: 'textual step', 'data-k': `step-${a.kind}`, title: 'Sets the tick under the row, so that what goes with it moves along. The size is still yours to find', onclick: () => hooks.pair!(pair, l.key) }, 'As one step')] : []; // what goes together is one step with one key
+    return [h('p', { 'data-k': `said-${a.kind}`, className: 'hint way' }, h('span', { className: 'rows' }, ...rows.flatMap((r, i) => [...(i ? [' + '] : []), name(r)])), ...marks.map(markOf), ...(words ? [h('small', {}, words)] : []), ...step)];
   };
+  /** Where it takes two: the two rows that come nearest together, by name. No direction, no amount, and no promise that they are enough. */
+  const twoRows = (f: Found, d: MotorDesign, at: MotorDesign, name: (r: Row) => Node | string): HTMLElement[] => { const rows = (f.two?.kinds ?? []).flatMap((kind) => rowsOf(kind, f.two!.d).slice(0, 1)), here = (r: Row) => rowsOf(r.key, at).some((q) => rowId(q) === rowId(r)); return rows.length === 2 && rowId(rows[0]) !== rowId(rows[1]) ? [said('two', 'The two that come nearest together: ', ...rows.flatMap((r, i) => [...(i ? [' + '] : []), here(r) ? name(r) : r.label /* a size that comes with the choice has no row yet */]), '.')] : []; };
   const answer = (l: Line, d: MotorDesign, cures: Cure[], f: Found, missed: Lost[] = [], at = d): HTMLElement => {
     const linked: Row[] = [], name = (r: Row) => { const was = linked.some((q) => rowId(q) === rowId(r)); linked.push(r); return was ? r.label : textLink(r.label, () => hooks.go(r, l.key)); }, wayOf_ = (a: Advice) => (at === d ? wayOf(d, a).rows : rowsOf(a.kind, at)); // a row that has its link in this line already is only named
     const fixed = (...after: Node[]) => cureBox(l.key, 'Change', cures, goto, ...after); if (f.burst) return fixed(said('burst', 'The motor bursts in one of its firings, and that alone cuts this line short. Put the line on the burst right first.'));
     if (f.list.length) { const free = f.list.filter((a) => !a.breaks.length && !a.worse.length), dear = f.list.filter((a) => !free.includes(a)), names = (all: Advice[]) => once(all.flatMap((a) => wayOf_(a).slice(0, 1))), first = names(free.length ? free : dear), second = free.length ? once(names(dear), first) : [], also = cures.filter((c) => !f.list.some((a) => wayOf_(a).some((r) => r.key === c.key))); linked.push(...first, ...second, ...(f.done ? also : [])); return cureBox(l.key, !free.length ? 'Enough, but at a price' : first.length > 1 ? 'Each is enough' : 'This is enough', first, goto, ...(second.length ? [h('span', { className: 'then' }, 'Enough, but at a price'), ...second.map((r) => cureName(l.key, r, goto))] : []), ...(f.done && also.length ? [h('span', { className: 'then' }, also.length === 1 ? 'Also moves it' : 'Also move it'), ...also.map((c) => cureName(l.key, c, goto))] : []), ...[...free, ...dear].flatMap((a) => note(d, a, name, l, missed, at)), ...(f.done ? [] : [said('more', 'Looking for others…')])); }
     const lesson = lessonOfLine(l.key), learn = lesson ? [said('lesson', 'There is a lesson on it: ', textLink(lesson.title, () => hooks.learn(lesson.key)), '.')] : [], w = f.near ? note(d, f.near, name, l, missed, at, true) : [];
     // and why: how far the nearest gets and what stops it, or what the changes that would get there cost (whyNot)
-    const why = whyNot(f); linked.push(...cures); return fixed(...(w.length ? [said('near', 'No single change is enough. Nearest comes:'), ...w, ...(why ? [said('why', why)] : [])] : [said('none', `No single change is enough, and none comes near.${why && ` ${why}`} It takes two or more together.`)]), ...learn);
+    const why = whyNot(f); linked.push(...cures); return fixed(...(w.length ? [said('near', 'No single change is enough. Nearest comes:'), ...w, ...(why ? [said('why', why)] : [])] : [said('none', `No single change is enough, and none comes near.${why && ` ${why}`} It takes two or more together.`), ...twoRows(f, d, at, name)]), ...learn);
   };
   return {
     /** `missed`: the lines that the check found missed, for the marks of an answer. */
