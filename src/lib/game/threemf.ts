@@ -27,11 +27,11 @@ const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k
 export const crc32 = (b: Uint8Array) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 /** Pressed as a zip archive wants it, or null in a browser that cannot. */
 async function deflate(b: Uint8Array): Promise<Uint8Array | null> { try { return new Uint8Array(await new Response(new Blob([b as BlobPart]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); } catch { return null; } }
-/** A zip archive of a few files. */
-export async function zip(files: [name: string, text: string][]): Promise<Uint8Array> {
+/** A zip archive of a few files, texts or bytes. */
+export async function zip(files: [name: string, body: string | Uint8Array][]): Promise<Uint8Array> {
   const parts: Uint8Array[] = [], list: Uint8Array[] = [], text = new TextEncoder(); let at = 0;
   for (const [name, body] of files) {
-    const n = text.encode(name), raw = text.encode(body), small = await deflate(raw), data = small ?? raw, head = new DataView(new ArrayBuffer(30)), entry = new DataView(new ArrayBuffer(46));
+    const n = text.encode(name), raw = typeof body === 'string' ? text.encode(body) : body, small = await deflate(raw), data = small ?? raw, head = new DataView(new ArrayBuffer(30)), entry = new DataView(new ArrayBuffer(46));
     const same = (v: DataView, o: number) => { v.setUint16(o, 20, true); v.setUint16(o + 2, 0x800, true); v.setUint16(o + 4, small ? 8 : 0, true); v.setUint16(o + 6, 0, true); v.setUint16(o + 8, 0x21, true); v.setUint32(o + 10, crc32(raw), true); v.setUint32(o + 14, data.length, true); v.setUint32(o + 18, raw.length, true); v.setUint16(o + 22, n.length, true); }; // no time in it: the same motor gives the same file
     head.setUint32(0, 0x04034b50, true); same(head, 4); entry.setUint32(0, 0x02014b50, true); entry.setUint16(4, 20, true); same(entry, 6); entry.setUint32(42, at, true);
     const h = new Uint8Array(head.buffer); parts.push(h, n, data); list.push(new Uint8Array(entry.buffer), n); at += h.length + n.length + data.length;
