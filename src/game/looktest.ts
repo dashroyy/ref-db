@@ -279,7 +279,7 @@ function start() {
   };
   const eye = makeCamera(cam, ctl, { wake: () => { turning = 2; }, taken: () => { seat = ''; marks(); }, back: () => refit(), jump: reduce || manual });
   // `seat` is the view in use. It is fitted again when the motor, the picture or a card over it changes. '' when the player has turned it
-  let seat = '', fitSoon = false, hereDir = [0, 0, 1]; const refit = () => { fitSoon = true; wake(); }, marks = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === seat)); };
+  let seat = '', fitSoon = false, hereDir = [0, 0, 1]; const refit = () => { fitSoon = true; wake(); }, marks = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === (wish || seat))); };
   /** What a view has to show, as points in the scene, and the room that it leaves round them, px. Null for a view with a place of its own. */
   const shown = (name: string, toward: V3): { points: V3[]; room: Inset } | null => {
     const W = stage.clientWidth, small = W < px(560), out = exploded ? 1 : 0, lines = plain() && lined() && !studio.beside, all = (e: number, x = e): Inset => ({ l: x, r: x, t: e, b: e }), d = shotDesign();
@@ -304,7 +304,8 @@ function start() {
   };
   const look = (v: Place, time = 0.5) => { seat = ''; marks(); eye.go(v, time); };
   /** Take a view by name, and stay fitted to it. */
-  const aimAt = (name: string, time = 0.5) => { if (name === 'studio.here') { const v = cam.position.clone().sub(ctl.target); hereDir = v.toArray(); } eye.go(viewOf(name), time); seat = name; marks(); };
+  let wish = ''; // the view of the workshop that was asked for before the workshop stands
+  const aimAt = (name: string, time = 0.5) => { wish = ''; if (name.startsWith('hall.') && !hallView.hall) { wish = name; return marks(); } if (name === 'studio.here') { const v = cam.position.clone().sub(ctl.target); hereDir = v.toArray(); } eye.go(viewOf(name), time); seat = name; marks(); };
   /** The camera that follows the firing: the motor on its stand, back for the flame, and further back after a burst. */
   const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < px(560) ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : t > f.burnTime + 0.5 ? 'range.motor' : following(t, f.burnTime); };
   let autoWas = '';
@@ -316,7 +317,7 @@ function start() {
   const tips = makeTips();
   // Make is the bench with other panes round it: the motor is closed there and without paint, so that the seam or the marks of the route can be seen
   // The machine hall of the page Make (hall/view.ts). It is built when Make is opened for the first time
-  const hallView = makeHallView({ renderer, materials: M, design: () => D, making: () => making && mode === 'studio', calm: reduce, changed: (on) => { limits(on); build(); if (!on && making && mode === 'studio') aimAt('studio.case', 0); wake(20); }, aim: (time, view = 'near') => aimAt(`hall.${view}`, time), plan: () => making_.shown, mark: (day) => making_.mark(day), moved: refit,
+  const hallView = makeHallView({ renderer, materials: M, design: () => D, making: () => making && mode === 'studio', calm: reduce, changed: (on) => { limits(on); build(); if (!on && making && mode === 'studio') aimAt('studio.case', 0); wake(20); }, aim: (time, view = 'near') => { const w = wish; aimAt(w || `hall.${view}`, time); if (!document.body.dataset.hallReady) wish = w; }, plan: () => making_.shown, mark: (day) => making_.mark(day), moved: refit,
     compile: function* (hall) { hall.quality(QUALITY[q]); for (const o of [...hall.scene.children]) { let lamp = false; o.traverse((v) => { lamp ||= (v as THREE.Light).isLight; }); if (lamp || (o as THREE.Object3D & { camera?: unknown }).camera) continue; for (const part of o.children.length ? [...o.children] : [o]) { renderer.setRenderTarget(composer.renderTarget1); renderer.compile(part, cam, hall.scene); renderer.setRenderTarget(null); yield; } } } });
   const limits = (on: boolean) => { if (mode !== 'studio') return; ctl.minDistance = on ? 0.45 : stress.on ? 0.07 : 0.25; ctl.maxDistance = on ? 16 : 9; ctl.maxPolarAngle = Math.PI * (on ? 0.495 : 0.62); };
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: '' } : D);
@@ -576,7 +577,7 @@ function start() {
   // what the people have played lately, so that it does not come again soon: the names of the last 24 acts, the latest first
   const ACTS_KEY = 'refdb-motor-acts', acts = makeDealer((() => { try { return (localStorage.getItem(ACTS_KEY) ?? '').split(' ').filter((s) => /^[a-z]{1,16}$/.test(s)); } catch { return []; } })(), (last) => { try { localStorage.setItem(ACTS_KEY, last.join(' ')); } catch { /* private window */ } });
   let peopled: typeof hallView.hall = null;
-  const folkMany = () => (!folk || rough ? 0 : phone() ? 3 : { low: 4, medium: 5, high: 6, ultra: 6 }[q]), shopMany = () => (!folk || rough ? 0 : phone() ? 6 : { low: 7, medium: 10, high: 13, ultra: 14 }[q]); // at the range, and in the middle of the hall
+  const folkMany = () => (!folk || rough ? 0 : phone() ? 2 : { low: 3, medium: 3, high: 4, ultra: 4 }[q]), shopMany = () => (!folk || rough ? 0 : phone() ? 3 : { low: 4, medium: 5, high: 6, ultra: 7 }[q]); // at the range, and in the middle of the hall
   press('b-people', (v) => { folk = v; try { localStorage.setItem(FOLK_KEY, v ? 'yes' : 'no'); } catch { /* private window */ } wake(20); }, folk);
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sensors]')) b.onclick = () => toggleSensors(!sensors);
