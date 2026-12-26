@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { DOOR, DOORS, HOUSES, MOST, PANES, SIREN, TOP_PACE, makeRange, shutFrom, type DealOf, type Fired, type Ground, type Part, type Troop } from '../src/lib/game/crew.ts';
 import { diceOf, makeDealer } from '../src/lib/game/deal.ts';
 import { EXITS, SILL, shows } from '../src/lib/game/exits.ts';
-import { JOINT, PARTS, along, gripOf, joints, lowOf, soleOf, still, wayOf } from '../src/lib/game/gait.ts';
+import { JOINT, PARTS, RUNS, along, gripOf, joints, lowOf, soleOf, still, wayOf } from '../src/lib/game/gait.ts';
 import { nearer, siteFor } from '../src/lib/game/site.ts';
 import { CHORES, SKITS } from '../src/lib/game/skits.ts';
 import { someone, type Env } from '../src/lib/game/stage.ts';
@@ -190,6 +190,31 @@ test('a panic: nobody comes between the camera and the nozzle, the clipboard is 
     for (let t = SIREN + 0.2; t < 0; t += 0.05) { const q = f.things(t).find((e) => e.kind === 'sheet' && e.size[2] === 3); if (q) { boards++; assert.ok(who >= 0 && f.draw(o, 0, who, t, t) && o[PARTS.board] === 0 && q.at[1] >= 0 && Math.hypot(q.at[0] - o[PARTS.x], q.at[2] - o[PARTS.z]) < 3); } }
     if (last >= 0) for (let t = SIREN; t < 0; t += 0.05) if (f.now(last, t).act === 'hammer' && f.now(last, t).left > 0.4) { knocks++; const { m } = f.now(last, t), d = DOORS.findIndex((q) => Math.hypot(q.x - m.x, q.z - m.z) < 0.8); assert.ok(d >= 0 && f.door(d, t) < 0.75, `${name}: the door before which somebody hammers is open`); }
   } assert.ok(boards > 20 && knocks > 20, `${boards} ${knocks}`);
+});
+
+test('each runs in their own way in a panic: the hands go where that way wants them, and the two arms keep neither the time of each other nor that of the legs', () => {
+  const o = new Float32Array(PARTS.many), way = wayOf([[0, 0], [60, 0]], Math.PI / 2, Math.PI / 2, { v: 6, up: 9, quick: true, manner: 'panic' }, 1.75), many = 400, T = (k: number) => 2 + 0.015 * k;
+  /** How alike two curves are at the best: 1 the same, 0 nothing in common, whichever of the two is late, up to a third of a second. */
+  const alike = (a: number[], b: number[]) => { let most = 0; for (let lag = -22; lag <= 22; lag++) { const q = a.map((v, i) => [v, b[i + lag]]).filter((v) => v[1] !== undefined), A = q.reduce((n, v) => n + v[0], 0) / q.length, B = q.reduce((n, v) => n + v[1], 0) / q.length, dot = (i: 0 | 1, k: 0 | 1) => q.reduce((n, v) => n + (v[i] - (i ? B : A)) * (v[k] - (k ? B : A)), 0); most = Math.max(most, Math.abs(dot(0, 1)) / Math.sqrt(dot(0, 0) * dot(1, 1) || 1)); } return most; };
+  for (const seed of [0.4, 2.3, 5.1, 7.7]) RUNS.forEach((kind, run) => { const who = { tall: 1.75, wide: 1, hips: 1, hat: 1, hair: 0, seed, pace: 1.4, run }, up: number[][] = [[], []], fore: number[][] = [[], []], elbow: number[][] = [[], []], leg: number[] = [], say = `${kind}, ${seed}`;
+    for (let k = 0; k < many; k++) { const m = along(way, T(k)); joints(o, 0, who, m, null, T(k), null); const head = gripOf(o, 0, 2).at; for (const j of [0, 1] as const) { const h = gripOf(o, 0, j).at; up[j].push(h[1] - head[1]); fore[j].push(h[0] - m.x); elbow[j].push(o[(j ? PARTS.armR : PARTS.armL) + 2]); } leg.push(o[PARTS.legL]); assert.ok(o[PARTS.lean] + o[PARTS.bend] > 0.3, `${say}: leans forward`); }
+    const top = up.map((a) => Math.max(...a)), low = up.map((a) => Math.min(...a)), mean = (a: number[]) => a.reduce((n, v) => n + v, 0) / a.length;
+    if (kind === 'flail') { for (const j of [0, 1]) { assert.ok(top[j] > 0.05 && low[j] < -0.15, `${say}: a hand goes from ${low[j].toFixed(2)} to ${top[j].toFixed(2)} m over the head`); assert.ok(mean(elbow[j]) > 0.9, `${say}: the elbows are bent`); } }
+    if (kind === 'sprint') { assert.ok(Math.max(...top) < -0.05, `${say}: no hand over the head`); assert.ok(Math.min(...elbow.flat()) > 1.4, say); assert.ok(alike(up[0], leg) > 0.8, `${say}: the arms go with the legs`); }
+    if (kind === 'front') { assert.ok(Math.min(...fore.flat()) > 0.5, `${say}: both hands are in front, ${Math.min(...fore.flat()).toFixed(2)} m`); assert.ok(Math.max(...elbow.flat()) < 0.35 && Math.max(...top) < 0, say); }
+    if (kind === 'hat') { const still_ = [0, 1].filter((j) => top[j] - low[j] < 0.09), hold = still_[0]; assert.equal(still_.length, 1, `${say}: one hand stays on the hat`); assert.ok(Math.abs(mean(up[hold])) < 0.2, `${say}: at the hat, ${mean(up[hold]).toFixed(2)} m`); assert.ok(top[1 - hold] - low[1 - hold] > 0.6, `${say}: and the other flails`); }
+    if (kind === 'flail' || kind === 'front') { assert.ok(alike(up[0], up[1]) < 0.6, `${say}: the arms are ${alike(up[0], up[1]).toFixed(2)} alike`); for (const j of [0, 1]) assert.ok(alike(up[j], leg) < 0.7, `${say}: an arm and a leg are ${alike(up[j], leg).toFixed(2)} alike`); }
+  });
+});
+
+test('no two of the first four run alike, whoever holds on to a hat has one, and it is another deal each time', () => {
+  const orders = new Set<string>(); for (let seed = 0; seed < 200; seed++) { const n = 1 + (seed % 6), f = fired(four, seed, { n }), who = Array.from({ length: n }, (_, i) => f.who(i, -4)!), runs = who.map((w) => w.run!); assert.equal(new Set(runs.slice(0, 4)).size, Math.min(4, n), `deal ${seed}: ${runs}`); const first = four.deal(of(seed, n)); for (let i = 0; i < n; i++) { const w = first.who(i, 0)!; assert.ok(RUNS[w.run!] !== 'hat' || w.hat > 0, `deal ${seed}: a hand on a bare head`); } if (n > 3) orders.add(runs.slice(0, 4).join()); } assert.ok(orders.size > 12, `${orders.size} orders`);
+});
+
+test('on a long run they look back at the motor, once, and not somebody who asked for less movement', () => {
+  const o = new Float32Array(PARTS.many); let looked = 0, long = 0; for (let seed = 0; seed < 60; seed++) for (const calm of [false, true]) { const f = fired(four, seed, { calm }); for (let i = 0; i < f.n; i++) { if (f.cast[i] !== 'plain' || f.in[i] === -Infinity) continue; let times = 0, on = false, run = 0, was: number[] | null = null; for (let t = f.starts[i] + 1.2; t < f.in[i] - 0.05; t += 0.03) { const q = f.now(i, t); if (!q.seen || !f.draw(o, 0, i, t, t)) continue; if (was) run += Math.hypot(q.m.x - was[0], q.m.z - was[1]); was = [q.m.x, q.m.z]; const turned = o[PARTS.yaw] + o[PARTS.twist], back = Math.abs(turned) > 1.3 && q.m.v > 2; if (back && !on) { times++; const at = Math.atan2(made[3].g.exit - q.m.x, -q.m.z), side = ((at - q.m.h) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; assert.ok(side * turned > 0 || Math.abs(side) > 2.6, `deal ${seed}, person ${i}: over the shoulder that is nearer to the motor, ${side.toFixed(2)} and ${turned.toFixed(2)}`); } on = back; }
+    assert.ok(times <= 1, `deal ${seed}, person ${i} looks back ${times} times`); if (calm) assert.equal(times, 0); else { looked += times; long += +(run > 9); } } }
+  assert.ok(long > 20 && looked > 0.5 * long, `${looked} looks in ${long} long runs`);
 });
 
 test('there is no panic for somebody who asked for less movement', () => {
