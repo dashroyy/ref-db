@@ -2,10 +2,9 @@
 // it is called otherwise, which moving picture goes with it and where it stands in the game. Only what no row of the page explains by itself has its words here: units, and names such as EPDM or 1L.
 //
 //   glossary()        every word: its name, what it says, its other names, its picture and its place
-//   lookFor(text)     the chapters and the words for a text, each list with the best first, and the best of all
 import { gasTemp } from './heat.ts';
 import { propOf } from './motor.ts';
-import { HOWTO, type Way } from './begin.ts';
+import type { Way } from './begin.ts';
 import { FIELDS, LATER, caseLimit } from './contract.ts';
 import { figureOf } from './figureof.ts';
 import { CHOICES, PART_NAMES, type Part } from './options.ts';
@@ -35,9 +34,11 @@ const STANDS: [Place, string[]][] = [
 ];
 /** Other names: what somebody types who has met the word elsewhere, or only its short form. */
 const ALSO: Record<string, string[]> = {
-  Port: ['hole', 'bore', 'core'], 'Port shape': ['grain', 'star'], 'Burst ÷ maximum expected': ['burst', 'safety factor', 'margin', 'max expected', 'MEOP'], 'Burst factor': ['safety factor'], 'Hoop stress at peak': ['hoop stress', 'stress'], 'Pressure exponent': ['n', 'exponent'], 'Erosive burning': ['erosion'], 'Specific impulse': ['Isp'], 'Total impulse': ['impulse'], 'Peak pressure': ['pressure', 'Pmax', 'chamber pressure'],
+  Port: ['hole', 'bore', 'core'], 'Port shape': ['grain', 'star'], 'Burst ÷ maximum expected': ['burst', 'safety factor', 'safe', 'margin', 'max expected', 'MEOP', 'explode', 'exploded', 'explosion', 'blow up', 'blew up'], 'Burst factor': ['safety factor'], 'Hoop stress at peak': ['hoop stress', 'stress'], 'Pressure exponent': ['n', 'exponent'], 'Erosive burning': ['erosion'], 'Specific impulse': ['Isp'], 'Total impulse': ['impulse'], 'Peak pressure': ['pressure', 'Pmax', 'chamber pressure'],
   'Characteristic velocity c*': ['c*', 'cstar', 'c star'], 'Delivered c* and stay time': ['c*'], 'L* and margin against puffing': ['L*', 'chuffing'], 'Propellant share': ['mass fraction'], 'Area ratio': ['expansion ratio', 'epsilon'], 'Exit Mach number': ['Mach'], 'Thrust coefficient': ['CF', 'C_F'], 'Jet off the wall': ['separation'], 'Flame temperature': ['gas temperature'], 'Ratio of specific heats': ['gamma', 'γ'], 'Burn rate at 7 MPa': ['burn rate', 'burning rate'],
-  'Case behind insulation': ['heat', 'temperature', 'bond line'], 'Slivers at the case': ['sliver'], 'Your call': ['call', 'prediction'], 'Motors lost': ['lost', 'risk'], 'Joint efficiency': ['weld'], 'Flaw in the case': ['crack', 'flaw'], 'Cracks in the charge': ['crack'], 'Peak thrust': ['thrust'], 'Mean thrust': ['average thrust'], 'Critical flaw': ['crack'], Rival: ['bid'], 'Half-angle': ['cone angle'], 'Throat diameter': ['throat size'], 'Growth of the throat': ['wear', 'erosion'],
+  'Case behind insulation': ['heat', 'hot', 'too hot', 'hot case', 'temperature', 'bond line'], 'Slivers at the case': ['sliver'], 'Your call': ['call', 'prediction'], 'Motors lost': ['lost', 'lose', 'loss', 'losses', 'risk', 'fail', 'failed', 'batch sent back'], 'Joint efficiency': ['weld'], 'Flaw in the case': ['crack', 'flaw'], 'Cracks in the charge': ['crack'], 'Peak thrust': ['thrust', 'push'], 'Mean thrust': ['average thrust'], 'Critical flaw': ['crack'], Rival: ['bid'], 'Half-angle': ['cone angle'], 'Throat diameter': ['throat size'], 'Growth of the throat': ['wear', 'erosion'],
+  'Total mass': ['mass', 'light', 'lighter', 'weight', 'weigh', 'weighs', 'heavy', 'heavier', 'kg', 'kilogram'], Cost: ['cheap', 'cheaper', 'expensive', 'price', 'bill', 'lose money', 'lost money'], Days: ['time to deliver', 'sooner', 'late', 'faster delivery'], Wall: ['thick', 'thicker', 'thin', 'wall thickness'], 'Burn time': ['long', 'how long', 'longer', 'seconds', 'duration'], Conditioning: ['warm', 'cold', 'cold day', 'hot day'],
+  'Particles in the exhaust': ['smoke', 'smoky', 'ash'], Reliability: ['reliable', 'trust'], 'Evenness of the sustain': ['sustain'], 'Boost ÷ sustain thrust': ['boost'], Points: ['point', 'percent'], Joint: ['closure joint', 'closure thread'], 'Ultimate strength': ['strong', 'stronger', 'strength'], 'Hoop stress, MPa': ['hoop stress now'], 'Peak ÷ mean pressure': ['level pressure'],
 };
 const PICS: Record<string, string> = {
   Port: 'fig:shape', 'Hoop stress at peak': 'fig:burst', 'Hoop stress, MPa': 'fig:burst', 'Burst factor': 'fig:burst', 'Tube bursts at': 'fig:burst', 'Weakest part': 'fig:burst', 'Ultimate strength': 'fig:caseMat', 'Joint efficiency': 'way:make', 'Pressure exponent': 'six:3', 'Erosive burning': 'fig:port', 'Port at ignition': 'fig:port', 'Peak pressure': 'six:3', 'Burn rate at 7 MPa': 'six:1', Web: 'six:1', 'Burn time': 'fig:burnMin', 'Burn, action and total time': 'fig:burnMin', 'Peak ÷ mean pressure': 'fig:area',
@@ -62,26 +63,13 @@ export function glossary(): Word[] {
   add({ name: 'Resonance', say: 'The gas in the port can ring like the air in an organ pipe, and the flame can make the wave grow. L is a wave along the motor, T from side to side, and R in and out. The number counts how often it turns.', also: ['wave', 'instability', 'oscillation', 'acoustic', 'mode', '2L', '3L', '1T', '1R'], pic: 'own:ring', place: SHOWS });
   add({ name: '1L', long: 'first longitudinal mode', say: 'The slowest wave in the port, from one end to the other. When the pressure is high at the front, it is low at the nozzle, and the other way round. In the middle it does not change.', also: ['1 L', 'first longitudinal', 'longitudinal', 'resonance'], pic: 'own:waves', place: SHOWS });
   add({ name: '2T', long: 'second tangential mode', say: 'A wave across the port. Two sides that face each other have high pressure while the two between them have low pressure, and then they change places.', also: ['2 T', 'second tangential', 'tangential', 'transverse', 'resonance'], pic: 'own:waves2', place: SHOWS });
+  // what the page says without a row of its own
+  add({ name: 'Breaks a line', say: 'It stands under an option with which the motor would miss a line of the order. The customer takes no motor that misses a line.', also: ['break', 'breaks', 'broken'], pic: 'way:check', place: { text: 'Under an option in a list, and on the Make tab', way: 'make' } });
+  add({ name: 'Game value', say: 'A number that was chosen for this game and not measured, such as a price or a number of days. The propellants are invented too, and only their performance numbers are shown. The formulas are the usual ones.', also: ['real', 'invented', 'true', 'realistic', 'fake'], pic: 'fig:propellant', place: RESULTS });
   // the parts, then the words of the page, and what a material says in its list
   for (const [key, say] of Object.entries(PARTS) as [Part, string][]) add({ name: PART_NAMES[key], say, also: ({ throat: ['throat', 'nozzle'], cone: ['nozzle', 'cone'], seal: ['seal', 'O ring', 'gasket'], charge: ['grain', 'fuel', 'propellant'], case: ['tube', 'chamber'], insulation: ['liner', 'lining', 'rubber'], plug: ['plug', 'head end'], closure: ['closure'], bolts: ['bolts'], grid: ['grid'], motor: ['motor'] } as Partial<Record<Part, string[]>>)[key] ?? [], pic: partPic(key), place: { text: 'In the list of the parts, and on the motor', hit: { part: key } } });
   const rows = new Map<string, Place>(); for (const c of CHOICES) rows.set(c.label, { text: `${rowsOf(c.part)}, as a list`, hit: { part: c.part, choice: c.key } }); for (const q of [...FIELDS, ...LATER]) if (!rows.has(q.label)) rows.set(q.label, { text: rowsOf(q.part as Part), hit: { part: q.part as Part, size: q.key } }); for (const [place, labels] of STANDS) for (const l of labels) if (!rows.has(l)) rows.set(l, place);
   const told = new Set<string>(); for (const [name, say] of Object.entries(WORDS)) { if (told.has(say) && !ALSO[name]) continue; told.add(say); const place = rows.get(name) ?? RESULTS, fig = figureOf(name); add({ name, say, also: ALSO[name] ?? [], pic: PICS[name] ?? (fig ? `fig:${fig}` : partPic(place.hit?.part ?? 'motor')), place }); }
   for (const c of CHOICES) if (c.look === 'stock') for (const o of c.options) if (o.why && !SAID.includes(o.name)) add({ name: o.name, say: `${o.why} ${o.price}`, also: [], pic: c.key === 'caseMat' ? 'fig:caseMat' : c.key === 'propellant' ? 'fig:propellant' : partPic(c.part), place: { text: c.key === 'propellant' ? 'In the list of propellants' : `In the list of materials for the ${c.key === 'insert' ? 'throat insert' : c.part === 'seal' ? 'O-ring' : lower(PART_NAMES[c.part])}`, hit: { part: c.part, choice: c.key, v: o.v } } });
   return (kept = all);
-}
-
-// ---- the search ----
-/** Small letters, and only what counts: a dot in kN·s, the degree sign and the star of c* do not keep a word from being found. */
-const plain = (s: string) => s.toLowerCase().replace(/[·°*_]/g, '').replace(/[^\p{L}\p{N}÷.,-]+/gu, ' ').replace(/[.,÷-](?= |$)|(?<=^| )[.,÷-]/g, '').replace(/\s+/g, ' ').trim();
-/** How well a text fits, 0 the best: the name itself, a name that begins with it, words of the name, words of the other names, and then words of what it says. -1: not at all. A word is found from its beginning, so that "MPa" is not found in "company". */
-function fit(q: string, name: string, also: string[], say: string, bag = ''): number {
-  const n = plain(name), other = also.map(plain), want = q.split(' '), begins = (s: string) => want.every((w) => ` ${s}`.includes(` ${w}`)); if (n === q) return 0; if (other.includes(q)) return 0.5; if (q.length < 2) return n.startsWith(q) ? 1.5 : -1; if (n.startsWith(`${q} `)) return 1; if (n.startsWith(q)) return 1.5; if (other.some((o) => o.startsWith(q))) return 2.5; if (begins(n)) return 2; if (begins(`${n} ${other.join(' ')} ${plain(bag)}`)) return 3;
-  return q.length > 2 && begins(`${n} ${other.join(' ')} ${plain(bag)} ${plain(say)}`) ? 5 : -1;
-}
-const MOST = 9;
-export interface Found { ways: Way[]; words: Word[]; /** The best of all is a word. */ word: boolean }
-export function lookFor(text: string): Found {
-  const q = plain(text); if (!q) return { ways: HOWTO.map((v) => v.way), words: [], word: false }; const rank = <T,>(all: T[], f: (v: T) => number) => all.map((v, i) => ({ v, i, r: f(v) })).filter((v) => v.r >= 0).sort((a, b) => a.r - b.r || a.i - b.i);
-  const ways = rank(HOWTO, (v) => fit(q, v.want, [], v.how, v.also)), words = rank(glossary(), (v) => fit(q, v.name, v.also, v.say)), good = words.length && words[0].r < 5 ? words.filter((v) => v.r < (q.length < 2 && words[0].r < 1 ? 1 : 5)) : words; // what only speaks of it is left out when something is called so
-  return { ways: ways.map((v) => v.v.way), words: good.slice(0, MOST).map((v) => v.v), word: !!words.length && (!ways.length || words[0].r < ways[0].r || (words[0].r === ways[0].r && words[0].r < 2)) };
 }
