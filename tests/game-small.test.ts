@@ -31,3 +31,11 @@ test('the rule of thumb for the call stays open until a call has brought 80 poin
   assert.equal(CALL_KNOWN, 80); assert.ok(ruleOpen(0) && ruleOpen(52) && ruleOpen(79.9)); assert.ok(!ruleOpen(80) && !ruleOpen(100));
   assert.match(src('game/looktest.ts'), /learning = ruleOpen\(panel\.bestCall\), key = `\$\{o\.code\} \$\{panel\.checked\} \$\{D\.propellant\} \$\{learning\}`/); assert.match(src('game/looktest.ts'), /callHelp\(D, bb, T, learning, site, panel\.checked,/); assert.match(src('game/panel.ts'), /get bestCall\(\) \{ return Math\.max\(0, \.\.\.Object\.values\(desk\.calls\)\.map\(\(c\) => c\.points\)\); \}/); assert.match(src('game/callhelp.ts'), /open: open \?\? first,/);
 });
+
+test('on a phone: “Show me” opens the fold that hides its place, a key at the foot goes back to the lines, a lesson has a key to its rows, and the list of options is taller', () => {
+  const strip = src('game/path.ts'), panel = src('game/panel.ts'), page = src('pages/game/index.astro');
+  assert.match(strip, /export function unfold\(at: string\[\]\): void \{/); assert.match(strip, /if \(now\) \{ unfold\(now\.at\); void point\(show, target,/, 'only when the player asks to be shown'); assert.match(strip, /d\.open = true; any = true;/); assert.ok(!/\.click\(\)|dispatchEvent/.test(strip), 'it unfolds, and presses no key of the game');
+  assert.match(panel, /const toLines = \(\): \(Node \| string\)\[\] => \(phone\(\) \? \[' ', h\('button', \{ type: 'button', className: 'why', 'data-k': 'to-lines', id: 'b-lines', textContent: 'Back to the lines'/); assert.match(panel, /' No delivery yet\.', \.\.\.toLines\(\)\]\]/); assert.match(panel, /\.\.\.\(old && !old\.pass \? toLines\(\) : \[\]\)/, 'also while the last check stands in grey'); assert.match(page, /\.phone \.act \{ position: fixed;/, 'the foot is always in reach there');
+  assert.match(panel, /phone\(\) && !l\.make && !all \? \[h\('button', \{ type: 'button', className: 'wide', id: 'b-place', 'data-k': 'place', textContent: `Go to the rows of the /); assert.match(panel, /onclick: \(\) => \{ hooks\.select\(l\.part as Item\); hooks\.look\(\); \}/);
+  assert.match(page, /\.phone #pick-s \{ height: auto; min-height: 3\.4rem; max-height: 8\.6rem; \} \.phone \.pick-f \.big svg \{ height: 6\.4rem; \}/);
+});

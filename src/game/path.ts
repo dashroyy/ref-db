@@ -32,6 +32,11 @@ export function findOf(at: string[]): HTMLElement | null {
   for (const s of at) for (const e of document.querySelectorAll<HTMLElement>(s)) { let out: HTMLElement | null = null; for (let d = e.parentElement?.closest<HTMLDetailsElement>('details:not([open])'); d; d = d.parentElement?.closest<HTMLDetailsElement>('details:not([open])')) out = d.querySelector('summary'); if (out?.getClientRects().length) return out; }
   return null;
 }
+/** "Show me" shows the thing itself. If every place is folded away, the folds that hide the first one are opened: a heading with the thing behind it shut showed nothing. That unfolds, and presses no key of the game. */
+export function unfold(at: string[]): void {
+  for (const s of at) for (const e of document.querySelectorAll<HTMLElement>(s)) if (e.getClientRects().length && !folded(e)) return; // something is in sight already
+  for (const s of at) for (const e of document.querySelectorAll<HTMLElement>(s)) { let any = false; for (let d = e.parentElement?.closest<HTMLDetailsElement>('details:not([open])'); d; d = d.parentElement?.closest<HTMLDetailsElement>('details:not([open])')) if (!d.querySelector(':scope > summary')?.contains(e)) { d.open = true; any = true; } if (any) return; }
+}
 /** Bring it into sight: its own panel scrolls, or on a phone the page. `all`: as much of it as there is room for. Says how long to wait. */
 function bring(e: HTMLElement, all = false): number {
   const r = e.getBoundingClientRect(), b = seen(e), whole = b && b.bottom - b.top >= Math.min(r.height, all ? innerHeight * 0.6 : px(90)) - 1; if (whole) return 0; const how = still() ? 'auto' : 'smooth';
@@ -100,7 +105,7 @@ export function makePath(box: HTMLElement, hooks: PathHooks) {
     // somebody who does nothing for a while gets a soft ring round what comes next, or round "Show me" if that is out of sight
     if (!hand.busy && !hand.on && performance.now() - Math.max(deed, told) > IDLE && !document.hidden && !document.querySelector('dialog[open], #guide:not([hidden])')) { if (e && seen(e) && !now.sweep) hand.light(e, true, target); else if (e) hand.light(show, true); }
   };
-  const point = async (from: HTMLElement, find: () => HTMLElement | null, o: { over?: string; sweep?: boolean } = {}, focus = false) => { deed = performance.now(); if (focus) find()?.focus({ preventScroll: true }); await hand.point(from, find, o); deed = performance.now(); }, run = (focus = false) => { if (now) void point(show, target, { over: now.over, sweep: now.sweep }, focus); }; // the keyboard has no use for a pointer, so there the focus goes along
+  const point = async (from: HTMLElement, find: () => HTMLElement | null, o: { over?: string; sweep?: boolean } = {}, focus = false) => { deed = performance.now(); if (focus) find()?.focus({ preventScroll: true }); await hand.point(from, find, o); deed = performance.now(); }, run = (focus = false) => { if (now) { unfold(now.at); void point(show, target, { over: now.over, sweep: now.sweep }, focus); } }; // the keyboard has no use for a pointer, so there the focus goes along
   /** A press on a step goes to its tab, and then shows its place there. */
   const visit = async (s: (typeof STEPS)[number], from: HTMLElement, focus: boolean) => { if (hooks.go(s.tab)) { look(); await wait(still() ? 60 : 380); } await point(from, () => findOf(s.at), {}, focus); };
   show.onclick = (e) => run(!e.detail);
