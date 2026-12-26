@@ -415,7 +415,7 @@ export function tubeMass(d: MotorDesign, propMass: number) {
 
 /** The hottest that the case may get, °C: the limit of the customer, or of the case material if that is lower. */
 export const caseLimit = (d: MotorDesign, o: Order = CONTRACT) => Math.min(o.tCase, metalOf(d).maxT);
-/** The material of the case stands less heat than the order allows, so the limit of the line is its own. The line says so, or a limit that changes with a material would look like a mistake. */
+/** The material of the case stands less heat than the order allows, so the limit of the line is its own. The line says so in the few words that its row has room for, and in full when it is opened: a limit that changes with a material looked like a mistake. */
 export const ownLimit = (d: MotorDesign, o: Order = CONTRACT) => metalOf(d).maxT < o.tCase;
 /** What to say at the moment a change of the motor changes that limit: which it is now, and why. '' while it stays. */
 export function limitSays(from: MotorDesign, to: MotorDesign, o: Order = CONTRACT): string {
@@ -449,7 +449,7 @@ export function linesOf(o: Order = CONTRACT, d?: MotorDesign): Line[] {
     line('impulse', 'Total impulse', 'more', o.impulse / 1e3, ' kN·s', `from ${cold.replace(' °C', '')} to ${hot}`, 'motor/propellant-grain', 'The whole push of the motor: thrust multiplied by the time that it lasts. The coldest and the hottest firing are both checked, and the lower one counts.', places(o.impulse / 1e3)),
     ...(o.areaRatio >= 9 ? [] : [line('area', 'Burning area, max ÷ min', 'less', o.areaRatio, '', 'until the flame is at the case', 'motor/propellant-grain', 'How much the burning surface changes during the main burn. The pressure and the thrust follow it, so a low number is an even push.', 2)]),
     line('burst', 'Burst ÷ maximum expected', 'more', o.burstFactor, '', `in the hottest firing, at ${hot}`, 'motor/case-sizing', 'How much stronger the motor is than the highest pressure to expect in any motor of the batch.', 2),
-    line('heat', 'Case behind insulation', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', `its hottest, fired at ${hot}${d && ownLimit(d, o) ? `; the case material sets this limit, the order allows ${o.tCase} °C` : ''}`, 'motor/insulation', 'The hottest that the case gets under its insulation, behind the charge or at the ends, in the burn or after it. The customer sets a limit, and the material of the case may set a lower one.'),
+    line('heat', 'Case behind insulation', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', d && ownLimit(d, o) ? `the material’s limit, at ${hot}` : `its hottest, fired at ${hot}`, 'motor/insulation', `The hottest that the case gets under its insulation, behind the charge or at the ends, in the burn or after it. The customer sets a limit, and the material of the case may set a lower one.${d && ownLimit(d, o) ? ` Here it does: ${metalOf(d).name.replace(/, no weld$/, '')} stands ${caseLimit(d, o)} °C, and the order would allow ${o.tCase} °C.` : ''}`),
     line('nozzle', 'Exit ÷ outside pressure', 'more', 0.4, '', `at its lowest, fired at ${cold}`, 'motor/nozzle', 'The pressure of the jet where it leaves the cone. If it is far below that of the air outside, the jet comes off the wall. A cone that is too wide causes that.', 1),
     line('port', 'Port ÷ throat area', 'more', 2, '', 'at ignition', 'motor/erosive-burning', 'The open area through the charge against the throat. A tight port makes the gas rush, and the charge near the nozzle then burns too fast.', 1),
     ...o.extra.map((e) => extra[e.key](e.limit)),
