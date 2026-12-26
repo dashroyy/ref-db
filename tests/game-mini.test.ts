@@ -24,7 +24,7 @@ test('it is wired: only on a phone that stands upright, at the bench, over the s
   assert.match(page, /html\.phone:not\(\.low\) \.tools\.range \{ order: -3; \}/); assert.match(page, /body\[data-hot='yes'\] :is\(#call, #b-replay\) \{ display: none; \}/); assert.match(look, /document\.body\.dataset\.hot = hot/);
 });
 test('an option that breaks a line names it, and the rows that can put it right again', () => {
-  const pick = src('game/picker.ts'); assert.match(pick, /`breaks “\$\{off\[0\]\.label\.toLowerCase\(\)\}”`/); assert.match(pick, /This can often be put right afterwards\. What moves/); assert.ok(!/smaller|larger|thicker|thinner|more of|less of/.test(/This can often[^`]*`/.exec(pick)![0]), 'no direction');
+  const pick = src('game/picker.ts'); assert.match(pick, /rowSays\(\{ key: c!\.key, own, d: e\.d!, now: lines\(n\)!, to: e\.lines, bid:/); assert.match(src('lib/game/listed.ts'), /`misses \$\{shorts\(off\)\}`, more: moved,/); // the row names the lines and the rows that move them (listed.ts) assert.match(pick, /This can often be put right afterwards\. What moves/); assert.ok(!/smaller|larger|thicker|thinner|more of|less of/.test(/This can often[^`]*`/.exec(pick)![0]), 'no direction');
   const d = startFor(CONTRACT), c = choiceOf('caseMat'); let seen = 0; for (const o of c.options) { const e = c.set(d, o.v); for (const l of review(e, undefined, CONTRACT).checks) if (!l.pass) { seen++; assert.ok(curesOf(l.key, e).some((q) => q.key !== 'caseMat'), `${o.v}: ${l.key}`); } } assert.ok(seen > 4);
 });
 test('the plan says what was inspected: the case or the charge', () => {

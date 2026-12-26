@@ -2,6 +2,7 @@
 // charts, the numbers and the model show the motor with it. Leave it, and the motor is as it was. Only "use" changes the design, as one step of Undo.
 // It never touches the design itself: what is tried goes to `trial`, and what is taken to `use`. The options of a material stand as rows or as
 // points on a chart (pickchart.ts), as the player likes: trying, using and leaving are the same for both.
+// What a row says of the order (lib/game/listed.ts) comes from the same check as the card's, with the full burn-back: the curves alone are drawn from the quick one.
 import { type Order, type Review } from '../lib/game/contract.ts';
 import { planOf, type Terms } from '../lib/game/making.ts';
 import { isWound } from '../lib/game/make.ts';
@@ -11,7 +12,8 @@ import { PART_NAMES, listOf, offered, type Choice, type Option } from '../lib/ga
 import { STAR, numbers, sketch, trace } from '../lib/game/sketch.ts';
 import { backWords, routeWords, type makeMemory } from '../lib/game/goback.ts';
 import { withMixes, type OwnMix } from '../lib/game/ownmix.ts';
-import { factsOf, linesFor, swap, withMetal, type Facts } from '../lib/game/swap.ts';
+import { factsOf, swap, withMetal, type Facts } from '../lib/game/swap.ts';
+import { backSays, linesOfOption, rowSays, type RowSays } from '../lib/game/listed.ts';
 import { axesOf, type Axis } from '../lib/game/ashby.ts';
 import { curesOf } from '../lib/game/begin.ts';
 import { hotAtEnds } from '../lib/game/usual.ts';
@@ -21,8 +23,9 @@ import { phone } from './size.ts';
 import { term } from './words.ts';
 import { amount } from '../lib/game/span.ts';
 import { apart, tenths, wholes } from '../lib/game/shown.ts';
-import { bidFrom, breaks, points, sayWorth, worthOf } from '../lib/game/worth.ts';
+import { bidFrom, points, sayWorth, worthOf } from '../lib/game/worth.ts';
 import { changeOf, more, oneIn, shareLost } from '../lib/game/making.ts';
+import { COST } from '../lib/game/costways.ts';
 
 /** A motor that is tried. */
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
@@ -35,7 +38,7 @@ interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesig
 const NODES = 32, REST = 70, BACK = 250;
 const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 16));
 /** What a choice is called outside its part: 'Case material', not 'Material'. */
-export const labelOf = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'Where it is thick': 'Insulation thickness', 'Port at the nozzle end': 'Port at nozzle end', Insert: 'Throat insert', Shape: 'Cone shape', Joint: 'Closure joint' })[c.label] ?? c.label;
+export const labelOf = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'One thickness or two': 'Insulation thickness', 'Port at the nozzle end': 'Port at nozzle end', Insert: 'Throat insert', Shape: 'Cone shape', Joint: 'Closure joint' })[c.label] ?? c.label;
 const signed = (v: number, of: (v: number) => string) => { const s = of(Math.abs(v)); return /[1-9]/.test(s) ? `${v > 0 ? '+' : '−'}${s}` : ''; };
 /** The number in a text with its unit. */
 const figure = (s: string) => +s.replace(/[^\d.−]/g, '').replace('−', '-');
@@ -45,17 +48,19 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   let c: Choice | null = null, at: Bench | null = null, all: Entry[] = [], fair = true, run = 0, timer = 0, late = 0, tried: Entry | null = null, near: Entry | null = null, want: Entry | null = null, spot = '', finger = false; // near: whose price is shown. want: under the pointer, and not tried yet
   const list = h('div', { id: 'pick-l', role: 'listbox' }), strip = h('div', { id: 'pick-s', role: 'status' }), head = h('div', { className: 'pick-h' }), foot = h('div', { className: 'pick-f' }), plot = makePlot(() => star()); box.append(head, list, plot.el, strip, foot);
   const entry = (v: string | null | undefined) => all.find((e) => e.o.v === v) ?? null, of = (t: EventTarget | null) => entry((t as Element | null)?.closest?.('.opt, .pt')?.getAttribute('data-v')), now = () => all.find((e) => e.d === at!.d)!;
+  let came = ''; // where the pointer came onto the option that is tried
   let charted = false; const hit = (ev: MouseEvent) => of(ev.target) ?? (charted ? entry(plot.hit(ev)) : null); // beside the points of a chart the nearest one is meant
 
   // ---- what an option is worth. Each step is worked out once, when it is asked for or when the page has nothing else to do ----
   const facts = (e: Entry) => { if (!e.facts) { if (e.o.v === c!.now(at!.d)) { e.d = at!.d; e.said = null; } else { const m = at!.past, p = fair || !c!.fit ? m?.before(at!.d, c!, e.o.v) : null, r = p ? { design: p, said: backWords(at!.d, p, c!), way: '' } : swap(at!.d, c!, e.o.v, fair, NODES, m?.makeFor(at!.d)); e.d = r.design; e.said = [r.way, r.said].filter(Boolean).join(' ') || null; } e.facts = factsOf(e.d, NODES); draw(e); } return e.facts; };
   const plan = (e: Entry) => { if (!e.plan) { e.plan = planOf(e.d!, facts(e).bb, at!.terms); bids(e); } return e.plan; };
-  const lines = (e: Entry) => (!at!.order ? undefined : (e.lines ??= (facts(e), linesFor(e.d!, at!.order, NODES))));
+  const lines = (e: Entry) => (!at!.order ? undefined : (e.lines ??= (facts(e), linesOfOption(e.d!, at!.order))));
   /** Under an option, in the bid of a design that meets its order: mass, cost and days against now, and the points that come of it. The points wait for the lines, because an option that breaks one has none. */
   const bids = (e: Entry) => {
-    const q = e.row.querySelector('.bids'), n = now(); if (q && at!.missed) { const k = e.lines?.checks.filter((l) => !l.pass).length, m = n.lines?.checks.filter((l) => !l.pass).length ?? 0; q.replaceChildren(h('b', { className: k === undefined || k === m ? '' : k > m ? 'bad' : 'good' }, k === undefined ? '…' : k ? `${k === 1 ? '1 line' : `${k} lines`} missed` : 'every line met')); return; }
-    if (!q || !e.plan || !n.plan) return; const o = at!.order!, a = bidFrom(n.facts!.mass, n.plan), b = bidFrom(e.facts!.mass, e.plan), own = e === n, by = changeOf(n.plan, e.plan), kg = more(apart(b.mass, a.mass, tenths), (v) => `${v.toFixed(1)} kg`), off = e.lines?.checks.filter((l) => !l.pass) ?? [], bad = off.length === 1 ? `breaks “${off[0].label.toLowerCase()}”` : e.lines && breaks(e.lines);
-    q.replaceChildren(h('span', {}, own ? `${a.mass.toFixed(1)} kg, ${pounds(a.cost)}, ${Math.round(a.days)} days, ${oneIn(shareLost(n.plan), n.plan.risk.n)} lost` : [...[[kg, 'mass'], [by.cost, 'cost'], [by.days, 'days']].map(([v, w]) => (v === 'same' ? `same ${w}` : v)), ...(sayWorth(o, a, b).lost ? [`${by.lost} lost`] : []) /* only where it moves the points */].join(', ')), h('b', { className: bad ? 'bad' : '' }, own ? points(worthOf(o, a)) : !e.lines ? '…' : (bad ?? sayWorth(o, a, b).short)));
+    const q = e.row.querySelector('.bids'), n = now(); if (!q) return; const verdict = (v: RowSays | null) => [h('b', { className: v?.tone ?? '' }, v?.text ?? '…'), ...(v?.more ? [h('small', {}, v.more)] : [])];
+    if (at!.missed) { q.replaceChildren(...verdict(e.lines ? rowSays({ key: c!.key, own: e === n, d: e.d!, now: lines(n)!, to: e.lines }) : null)); return; }
+    if (!e.plan || !n.plan) return; const o = at!.order!, a = bidFrom(n.facts!.mass, n.plan), b = bidFrom(e.facts!.mass, e.plan), own = e === n, by = changeOf(n.plan, e.plan), kg = more(apart(b.mass, a.mass, tenths), (v) => `${v.toFixed(1)} kg`), holds = !e.lines || e.lines.pass;
+    q.replaceChildren(h('span', {}, own ? `${a.mass.toFixed(1)} kg, ${pounds(a.cost)}, ${Math.round(a.days)} days, ${oneIn(shareLost(n.plan), n.plan.risk.n)} lost` : [...[[kg, 'mass'], [by.cost, 'cost'], [by.days, 'days']].map(([v, w]) => (v === 'same' ? `same ${w}` : v)), ...(holds && sayWorth(o, a, b).lost ? [`${by.lost} lost`] : []) /* only where it moves the points */].join(', ')), ...(own ? [h('b', {}, points(worthOf(o, a)))] : verdict(e.lines ? rowSays({ key: c!.key, own, d: e.d!, now: lines(n)!, to: e.lines, bid: { o, a, b, plan: e.plan } }) : null)));
   };
   /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
   const work = () => {
@@ -89,7 +94,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const grouped = (rows: Entry[]) => { const out: HTMLElement[] = []; for (const e of rows) { const g = e.o.group, last = out[out.length - 1]; if (!g) out.push(e.row); else if (last?.dataset.g === g) last.append(e.row); else out.push(h('div', { role: 'group', 'aria-label': g, 'data-g': g }, h('div', { className: 'opt-g', 'aria-hidden': 'true' }, g), e.row)); } return out; };
   const stop = (e: Entry) => { if (charted) plot.stop(e.o.v); for (const q of all) q.row.tabIndex = q === e ? 0 : -1; };
   /** What each option makes of this motor, as axes of the chart: undefined until it is worked out. */
-  const here = (): Axis[] => { const a = (key: string, label: string, unit: string, of: (e: Entry) => number | undefined): Axis => ({ key, label, unit, of: (o) => { const e = entry(o.v); return e ? of(e) : undefined; } }); return [a('mass', 'Total mass', 'kg', (e) => e.facts?.mass), a('cost', 'Cost of one', '£', (e) => e.plan && Math.round(e.plan.cost / 10) * 10), ...(c!.fit === 'pressure' ? [a('impulse', 'Impulse', 'kN·s', (e) => e.facts?.impulse), a('time', 'Action time', 's', (e) => e.facts?.time)] : [])]; };
+  const here = (): Axis[] => { const a = (key: string, label: string, unit: string, of: (e: Entry) => number | undefined): Axis => ({ key, label, unit, of: (o) => { const e = entry(o.v); return e ? of(e) : undefined; } }); return [a('mass', 'Total mass', 'kg', (e) => e.facts?.mass), a('cost', COST, '£', (e) => e.plan && Math.round(e.plan.cost / 10) * 10), ...(c!.fit === 'pressure' ? [a('impulse', 'Impulse', 'kN·s', (e) => e.facts?.impulse), a('time', 'Action time', 's', (e) => e.facts?.time)] : [])]; };
   /** The options as rows, or as points on the chart. */
   const lay = () => { list.hidden = charted; plot.el.hidden = !charted; if (charted) { list.replaceChildren(); plot.fill(c!, all, now().o.v, here()); } else { plot.shut(); list.replaceChildren(...grouped(all)); } star(); mark(); };
   /** The line that says what a star means, where there is one. */
@@ -102,7 +107,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
     const missed = is?.checks.filter((q) => !q.pass).length ?? 0, days = e.plan && now().plan ? apart(e.plan.days, now().plan!.days, wholes) : 0, n = at.terms.qty;
     strip.replaceChildren(charted && !e.no ? h('p', {}, h('b', {}, e.o.name), `. ${e.o.why} ${e.o.price}`) : h('p', {}, h('b', {}, `${e.o.name}: `), e.no ?? `${e.o.price[0].toLowerCase()}${e.o.price.slice(1)}`),
       ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`), ...(mend.size ? [h('p', { className: 'm' }, `This can often be put right afterwards. What moves ${bad.length > 1 ? 'these lines' : 'this line'}: ${[...mend].join(', ')}.`)] : [])] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the order stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the order is still met.')] : []),
-      ...(at.bids && is && !missed && e.plan && now().plan ? [h('p', {}, sayWorth(at.order!, bidFrom(now().facts!.mass, now().plan!), bidFrom(e.facts!.mass, e.plan)).text)] : []), ...(e.said ? [h('p', { className: 'm' }, e.said)] : []),
+      ...(at.bids && is && !missed && e.plan && now().plan ? [((b) => { const back = backSays(e.d!, e.plan!, worthOf(at!.order!, b)); return h('p', back ? { className: 'warn' } : {}, back ?? sayWorth(at!.order!, bidFrom(now().facts!.mass, now().plan!), b).text); })(bidFrom(e.facts!.mass, e.plan))] : []), ...(e.said ? [h('p', { className: 'm' }, e.said)] : []),
       ...(!at.bids && e !== now() && e.plan && days ? [h('p', { className: 'm' }, `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(days)} ${days > 0 ? 'more' : 'fewer'} than now.`)] : [])); // beside the points the row has the days already
     if (foot.childElementCount) keys(e);
   };
@@ -112,7 +117,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const keys = (e: Entry) => {
     const a = now().facts, b = e.facts, use = foot.querySelector<HTMLButtonElement>('.main')!; use.textContent = e === now() ? 'In use now' : `Use ${e.o.made || !/^[A-Z][a-z]/.test(e.o.name) ? e.o.name : e.o.name[0].toLowerCase() + e.o.name.slice(1)}`; if (e.no || e === now()) use.setAttribute('aria-disabled', 'true'); else use.removeAttribute('aria-disabled');
     if (board(e) && !e.no) { use.textContent = e === now() ? 'Change the drawing' : 'Draw it'; use.removeAttribute('aria-disabled'); }
-    if (!a || !b || !phone()) return; const four: [string, number, number, (v: number) => string][] = [['Total mass', b.mass, a.mass, (v) => `${amount(v)} kg`], ['Cost of one', e.plan?.cost ?? b.cost, (e.plan && now().plan?.cost) || a.cost, pounds], ['Action time', b.time, a.time, (v) => `${v.toFixed(1)} s`], ['Peak thrust', b.thrust, a.thrust, (v) => `${amount(v)} kN`]];
+    if (!a || !b || !phone()) return; const four: [string, number, number, (v: number) => string][] = [['Total mass', b.mass, a.mass, (v) => `${amount(v)} kg`], [COST, e.plan?.cost ?? b.cost, (e.plan && now().plan?.cost) || a.cost, pounds], ['Action time', b.time, a.time, (v) => `${v.toFixed(1)} s`], ['Peak thrust', b.thrust, a.thrust, (v) => `${amount(v)} kN`]];
     foot.querySelector('.four')!.replaceChildren(...four.map(([t, v, w, f]) => h('div', {}, h('dt', {}, t), h('dd', {}, f(v)), h('dd', { className: 'ch' }, e === now() ? '' : signed(apart(v, w, (x) => figure(f(x))), f))))); foot.querySelector('.big')!.innerHTML = both(a.f, b.f, e === now());
   };
   /** The thrust of the motor as it is, dashed, and with the option. */
@@ -125,7 +130,9 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   // ---- trying, going back, using ----
   const mark = () => { for (const e of all) e.row.classList.toggle('at', e === near); if (charted) plot.mark((near ?? now()).o.v); };
   /** The motor as it is comes back. */
-  const rest = () => { clearTimeout(timer); clearTimeout(late); want = null; if (near) { near = null; mark(); say(); } if (tried) { tried = null; hooks.trial(null); } };
+  /** `outside`: a press beside the list ends the trial. It is remembered for a moment: a check that follows says that the option was only tried (dropped). */
+  let lost: { name: string; key: string; v: string; at: number } | null = null;
+  const rest = (outside = false) => { clearTimeout(timer); clearTimeout(late); want = null; if (near) { near = null; mark(); say(); } if (tried) { if (outside && c) lost = { name: tried.o.name, key: c.key, v: tried.o.v, at: performance.now() }; tried = null; hooks.trial(null); } };
   const show = (e: Entry) => { tried = e; const f = facts(e); hooks.trial({ d: e.d!, facts: f, name: e.o.name, cost: e.plan?.cost }); };
   /** The price of the option that is tried has come. */
   const told = (e: Entry) => { if (tried === e) show(e); say(); };
@@ -145,13 +152,13 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
 
   // The pointer has to move onto an option: a list that scrolls or opens under a pointer that rests tries nothing
   for (const k of ['pointermove', 'pointerdown']) addEventListener(k, (ev) => { if (![list, plot.plot].some((q) => q.contains(ev.target as Node)) || k === 'pointerdown') spot = `${(ev as PointerEvent).clientX} ${(ev as PointerEvent).clientY}`; }, true);
-  const left = () => { want = null; clearTimeout(timer); timer = window.setTimeout(rest, BACK); };
+  const left = () => { want = null; clearTimeout(timer); timer = window.setTimeout(() => rest(), BACK); };
   for (const q of [list, plot.plot]) {
-    q.addEventListener('pointermove', (ev) => { const s = `${ev.clientX} ${ev.clientY}`; if (ev.pointerType !== 'mouse' || s === spot) return; const e = hit(ev); if (charted) q.classList.toggle('on', !!e); if (!e) { if (charted && want) left(); return; } spot = s; if (e !== want) soon(e); });
+    q.addEventListener('pointermove', (ev) => { const s = `${ev.clientX} ${ev.clientY}`; if (ev.pointerType !== 'mouse' || s === spot) return; const e = hit(ev); if (charted) q.classList.toggle('on', !!e); if (!e) { if (charted && want) left(); return; } spot = s; if (e !== want) { came = s; soon(e); } });
     q.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') left(); });
     q.addEventListener('focusin', (ev) => { const e = of(ev.target); if (!e) return; stop(e); if ((ev.target as Element).matches(':focus-visible')) soon(e); });
     q.addEventListener('pointerdown', (ev) => { finger = ev.pointerType !== 'mouse'; });
-    q.addEventListener('click', (ev) => { const e = hit(ev); if (!e) return; if (finger && near !== e) attempt(e); else if (!finger) use(e); });
+    q.addEventListener('click', (ev) => { const e = hit(ev); if (!e) return; if (finger && near !== e) attempt(e); else if (!finger) use(want && came === `${ev.clientX} ${ev.clientY}` ? want : e); /* a pointer that has rested takes the option that the page shows: the rows fill while it rests, and one that grows can push its neighbour under the pointer */ });
     q.addEventListener('keydown', (ev) => {
       const e = of(ev.target), i = all.indexOf(e!); if (!e || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); if (!ev.repeat) use(want ?? e); /* the one that the page shows, which the pointer may have chosen */ return; }
@@ -161,18 +168,20 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   }
   box.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape' || ev.defaultPrevented) return; ev.preventDefault(); ev.stopPropagation(); leave(true); });
   // whatever is done elsewhere is done to the motor as it is, so the one that is tried goes first
-  for (const k of ['pointerdown', 'focusin']) document.addEventListener(k, (ev) => { if (c && !box.contains(ev.target as Node)) rest(); }, true);
+  for (const k of ['pointerdown', 'focusin']) document.addEventListener(k, (ev) => { if (c && !box.contains(ev.target as Node)) rest(k === 'pointerdown'); }, true);
 
-  const open = (key: string, v = '') => {
-    if (hooks.opened) setTimeout(hooks.opened, 300);
+  const open = (key: string, v = '', quiet = false) => {
+    if (hooks.opened && !quiet) setTimeout(hooks.opened, 300);
     if (c) leave(); at = hooks.now(); const c0 = listOf(key, at.d); if (c0.key !== key) { key = c0.key; v = ''; } const q = at.order ? c0 : withMixes(c0, at.mixes, at.d); c = q; charted = plot.on(q); T = F = 0; finger = false; box.hidden = false; document.body.dataset.pick = key; const back = PART_NAMES[q.part];
     head.replaceChildren(h('h2', {}, h('button', { type: 'button', className: 'to', title: 'Back, and change nothing (Esc)', onclick: () => leave(true) }, `‹ ${back}`), h('span', { id: 'pick-t' }, ...term(q.label)), ...(axesOf(q).length > 1 ? [how()] : [])), h('p', { className: 'ask' }, q.ask, h('small', { className: 'star', hidden: true }, STAR), ...(key === 'propellant' ? [h('small', {}, at.order ? 'Contracts and the weekly table allow only these, with these numbers.' : 'Change the numbers of one, and you can keep it as your own.')] : [])), ...(q.fit ? [h('label', { className: 'tick' }, h('input', { type: 'checkbox', id: 'pick-fair', checked: fair, onchange: (e: Event) => { fair = (e.currentTarget as HTMLInputElement).checked; fill(); } }), h('span', {}, q.fit === 'pressure' ? 'Resize the throat to keep the peak pressure' : 'Resize the wall to keep the strength'))] : []));
-    for (const l of [list, plot.plot]) l.setAttribute('aria-label', q.ask); if (phone() || document.documentElement.classList.contains('touch')) foot.replaceChildren(...(phone() ? [h('div', { className: 'big' }), h('dl', { className: 'four' })] : []), h('button', { type: 'button', textContent: 'Back', onclick: () => leave(true) }), h('button', { type: 'button', className: 'main', onclick: () => { if (near) use(near); } }));
+    for (const l of [list, plot.plot]) l.setAttribute('aria-label', q.ask); foot.classList.toggle('named', !!v); if (phone() || document.documentElement.classList.contains('touch') || v) foot.replaceChildren( /* a list that opens at an option, from Guide or from a note, is trying it: then the key that takes it is in sight on a desktop too */...(phone() ? [h('div', { className: 'big' }), h('dl', { className: 'four' })] : []), h('button', { type: 'button', textContent: 'Back', onclick: () => leave(true) }), h('button', { type: 'button', className: 'main', onclick: () => { if (near) use(near); } }));
     fill(); const e = entry(v) ?? now(); stop(e); if (charted) plot.focus(e.o.v); else { e.row.focus({ preventScroll: true }); e.row.scrollIntoView({ block: 'nearest' }); } if (v && e !== now()) attempt(e);
   };
   /** Rows or a chart: two keys at the end of the title. */
   const how = () => { const key = (text: string, on: boolean) => h('button', { type: 'button', textContent: text, 'aria-pressed': String(charted === on), onclick: (ev: Event) => { if (charted === on) return; charted = on; plot.turn(on); for (const b of (ev.currentTarget as Element).parentElement!.children) b.setAttribute('aria-pressed', String(b === ev.currentTarget)); lay(); const e = near ?? now(); stop(e); say(); if (!on) e.row.scrollIntoView({ block: 'nearest' }); } }); return h('div', { className: 'how', role: 'group', 'aria-label': 'Show the options as' }, key('List', false), key('Chart', true)); };
   /** The rows, for the motor on the bench. */
   const fill = () => { if (tried) { tried = null; hooks.trial(null); } near = want = null; T = F = 0; all = offered(c!, at!.d, at!.order ?? undefined).map(row); const e = entry(c!.now(at!.d))!; e.d = at!.d; lay(); facts(e); for (const q of all) if (q.no) put(q, 'pic', sketch(c!, q.o.v, c!.set(at!.d, q.o.v), at!.d)); stop(e); say(); work(); };
-  return { open, leave, rest, get key() { return c?.key ?? ''; }, get trying() { return tried?.o.name ?? ''; }, get busy() { return all.some((e) => !e.no && (!e.plan || (!!at?.order && !e.lines))); } };
+  /** An option that the player has named, in the find box: it is taken, as one step of Undo. False: it cannot be taken or the motor has it already, and then the list stands open at it. */
+  const take = (key: string, v: string) => { open(key, v, true); const e = c && c.key === key ? entry(v) : null; if (!e || e.no || e === now() || board(e)) { if (hooks.opened) setTimeout(hooks.opened, 300); return false; } use(e); return true; };
+  return { open, take, /** The option whose trial a press beside the list has just ended. */ dropped: () => { const l = lost; lost = null; return l && performance.now() - l.at < 2500 ? l : null; }, leave, rest: () => rest(), get key() { return c?.key ?? ''; }, get trying() { return tried?.o.name ?? ''; }, get busy() { return all.some((e) => !e.no && (!e.plan || (!!at?.order && !e.lines))); } };
 }
