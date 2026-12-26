@@ -3,7 +3,7 @@
 //
 //   makePath(box, hooks)   show(): what "Show me" does. open(): the strip comes back (from Guide). on: is it on the page?
 //   makeHand()             the pointer and the ring by themselves: point(find, ...) goes to an element
-import { STEPS, STUCK, blueOf, followed, pathOf, type Here, type Now, type Step } from '../lib/game/path.ts';
+import { STEPS, STUCK, blueAlone, blueOf, counter, followed, pathOf, type Here, type Now, type Step } from '../lib/game/path.ts';
 import { h, svg } from './dom.ts';
 import { icon } from './icons.ts';
 import { phone, px } from './size.ts';
@@ -77,15 +77,15 @@ export function makePath(box: HTMLElement, hooks: PathHooks) {
   let column = '', tall = 0; const fit = () => { if (box.hidden) return; const q = phone() ? 'phone' : `${box.offsetWidth} ${px(1)}`; if (q !== column) { column = q; tall = 0; box.style.minHeight = ''; } const v = box.offsetHeight; if (q === 'phone' || v <= tall) return; tall = v; box.style.minHeight = `${v}px`; document.body.style.setProperty('--path', `${v}px`); hooks.moved(); };
   new ResizeObserver(fit).observe(box);
 
-  let now: Now | null = null, was = '', here: Here | null = null, count = 0, tick = 0, deed = performance.now(), found: object | null = null, tries = 0, line = '', on = false, told = 0, missed = 0, missedOf = '', blue_ = '';
-  /** How it stands, with what this strip remembers itself: what has been read, and how often one line has been missed. */
+  let now: Now | null = null, was = '', here: Here | null = null, count = 0, tick = 0, deed = performance.now(), on = false, told = 0, blue_ = ''; const checks = counter();
+  /** How it stands, with what this strip remembers itself: what has been read, and how often one line has been missed (each check once, also after a visit to a lesson). */
   const state = (): Here => {
-    const n = hooks.now(), f = hooks.found(); if (f && f.id !== found) { found = f.id; const k = f.missed[0]?.key ?? ''; tries = k && k === line ? tries + 1 : k ? 1 : 0; line = k; if (n.bench === 'contract') mark('read'); if (missedOf !== hooks.code()) { missedOf = hooks.code(); missed = 0; } missed = k ? missed + 1 : 0; if (missed >= STUCK && !kept.show && !followed(count, null)) mark('back'); } if (!f) { found = null; tries = 0; line = ''; }
+    const n = hooks.now(), f = hooks.found(); if (checks.see(hooks.code(), f)) { if (n.bench === 'contract') mark('read'); if (checks.missed >= STUCK && !kept.show && !followed(count, null)) mark('back'); } const { tries, line } = checks;
     if (n.tab === 'make' && n.bench === 'contract') mark('made'); return { ...n, missed: f?.missed ?? null, stale: !!f?.stale, tries, read: kept.read.includes(hooks.code()), made: kept.made.includes(hooks.code()), back: kept.back.includes(hooks.code()), nth: count, touch: phone() || matchMedia('(pointer: coarse)').matches, asked: !!line && !!document.querySelector(`#card [data-k='cure-${line}']`) && !document.querySelector(`#card [data-k='ask-${line}']`), seen: kept.seen.filter((q) => q.startsWith(`${hooks.code()} `)).map((q) => q.slice(hooks.code().length + 1)) };
   };
   const target = () => (now ? findOf(now.at) : null);
-  /** Which key at the foot of the bench is blue. null: the strip has no say in it, and the card goes by its own rule. Without the strip there is still one thing that is known: a batch that comes back does not go to the range next. */
-  const blueFor = (h: Here) => (h.bench !== 'contract' || h.tab === 'fire' ? null : followed(count, kept.show, h.back) ? blueOf(pathOf(h)) : h.lost?.back ? 'none' : null), blue = () => blueFor(state());
+  /** Which key at the foot of the bench is blue. null: off an order the card goes by its own rule. On an order one rule decides, with or without the strip (blueOf): check, repair, Make until it has been seen, and no range for a batch that would come back. */
+  const blueFor = (h: Here) => (h.bench !== 'contract' || h.tab === 'fire' ? null : followed(count, kept.show, h.back) ? blueOf(pathOf(h)) : blueAlone(h)), blue = () => blueFor(state());
   const look = () => {
     if (tick++ % 12 === 0 || here?.batch) count = hooks.delivered(); here = state(); const want = followed(count, kept.show, here.back) || (on && here.batch === 'taken'); if (want !== on) { on = want; box.hidden = !want; document.body.dataset.path = want ? 'yes' : ''; if (!want) { hand.gone(); hand.off(); was = ''; } else if (here.back && !kept.show) { box.classList.remove('came'); void box.offsetWidth; box.classList.add('came'); } hooks.moved(); } const b = `${blueFor(here)}`; if (b !== blue_) { blue_ = b; hooks.blue(); } if (!on) return;
     now = pathOf(here); const id = `${now.step} ${now.say} ${now.at.join()} ${now.done.join()}`;

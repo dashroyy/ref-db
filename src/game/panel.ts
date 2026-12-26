@@ -23,7 +23,8 @@ import { seen } from '../lib/game/lessons.ts';
 import { linkOf, readLink, sameDesign } from '../lib/game/link.ts';
 import { idOf } from '../lib/game/contract.ts';
 import { CHOICE_WORDS, PARTS } from '../lib/game/words.ts';
-import { QTY, readQty, type Terms } from '../lib/game/making.ts';
+import { QTY, knownPlan, readQty, type Terms } from '../lib/game/making.ts';
+import { cautionOf, lostOf } from '../lib/game/path.ts';
 import { PANEL } from '../lib/game/mark.ts';
 import { lessonDone } from './learn.ts';
 import { fileDone } from './failcard.ts';
@@ -64,7 +65,7 @@ import { askWords, orderOf, readAsk, type Ask } from '../lib/game/helper.ts';
 import { valuesOf, type Place } from '../lib/game/places.ts';
 import { riskSteps, type Risky } from '../lib/game/risk.ts';
 import { mostOf, type Most } from '../lib/game/most.ts';
-import { adviceBits, figuresBox, goesAsItIs, moversRow, nozzleBox, sealBox, sendBox, textLink } from './usualcard.ts';
+import { adviceBits, figuresBox, goesAsItIs, metBox, moversRow, nozzleBox, sealBox, sendBox, textLink } from './usualcard.ts';
 
 export { h };
 /** What can be picked in the list: the drawn parts, and two that are not one part. */
@@ -248,10 +249,12 @@ export function makePanel(hooks: PanelHooks) {
   let risk: { d: MotorDesign; t: string; r: Risky | null | undefined } | null = null;
   const riskBox = (): Node[] => {
     if (!bb) return []; const t = hooks.batch(), key = `${order.code} ${t.floor?.key ?? ''}`; if (risk?.d !== design || risk.t !== key) {
-      const mine = (risk = { d: design, t: key, r: undefined as Risky | null | undefined }), work = riskSteps(design, bb, t); const step = () => { if (risk !== mine || sandbox) return; const s = work.next(); if (!s.done) return void setTimeout(step); mine.r = s.value; if (s.value && checked?.d === design) card(); }; setTimeout(step, 30);
+      const mine = (risk = { d: design, t: key, r: undefined as Risky | null | undefined }), work = riskSteps(design, bb, t); const step = () => { if (risk !== mine || sandbox) return; const s = work.next(); if (!s.done) return void setTimeout(step); mine.r = s.value; if ((s.value || backNow()) && checked?.d === design) card(); }; setTimeout(step, 30);
     }
     return risk.r ? [h('p', { className: 'risk', 'data-k': 'risk' }, ...adviceBits(risk.r.text, hooks.lead))] : [];
   };
+  /** A batch that would hardly be taken (lib/game/path.ts). The plan is that of the risk box, so it is known a moment after the check. */
+  const backNow = () => { const p = bb && !sandbox ? knownPlan(design, hooks.batch()) : undefined; return p ? cautionOf(lostOf(design, p), design) : null; };
   /** Where the points are, once every line is met: which of the four things leaves most to win, and the rows that move it. Worked out once for each bid. */
   const mosts = new WeakMap<Bid, Most | null>(), mostBox = (bid: Bid): Node[] => { let m = mosts.get(bid); if (m === undefined) mosts.set(bid, (m = mostOf(order, bid, design))); return m ? [h('p', { className: 'most', 'data-k': 'most' }, m.text, ...(m.rows.length ? [' What moves it: ', ...m.rows.flatMap((q, i) => [...(i ? [', '] : []), textLink(q.word, () => hooks.lead(q.to))]), '.'] : []))] : []; };
   /** After a check the row can also say which of its names is enough alone. */
@@ -272,11 +275,11 @@ export function makePanel(hooks: PanelHooks) {
       h('div', { className: `checks lines${low() && !now ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, old ? 'Last check' : 'Design'), h('span', {}, 'Order')), ...burstFirst(now ? miss : lines, cut).flatMap((l) => [lineRow(l, of(l), before(l), now ? endsHot(now) : old ? endsHot(old) : false), ...(now ? under(l, cut, () => oneByOne(l, red[0], () => [adviser.row(l, curesFor(l, now), design, order)])) : old && !before(l)?.pass ? under(l, cut, () => oneByOne(l, red[0], () => cureRow(l, old))) : [])]), ...(met.length ? [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'met', 'aria-expanded': String(all), onclick: () => turnFlag('met', shown) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '✓'), miss.length ? `${met.length} of ${lines.length} lines met` : `All ${lines.length} lines met`), ...(all ? met.map((l) => lineRow(l, of(l))) : [])] : [])),
       ...(films.met ? [] : [filmHint()]),
       ...(now ? sealBox(design, order, hooks.lead) : []),
-      bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !!old), ...(lying() && now?.pass ? [...mostBox(bid!), ...riskBox()] : [])],
-      !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), h('span', { className: 'rest' }, ' On paper this ', ...termAs('bid', 'Bid'), ' is worth ', h('b', { className: 'n' }, worth), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`), ...(lying() ? [] : [h('button', { type: 'button', className: 'why fold', 'aria-expanded': String(flag('foot')), textContent: flag('foot') ? 'Less' : 'More', onclick: () => turnFlag('foot', false) }) /* on a phone, over the rows of Make (CSS) */, ...mostBox(bid!), ...riskBox()])] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
+      bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !!old), ...(lying() && now?.pass ? [...(backNow() ? [] : mostBox(bid!)), ...riskBox()] : [])],
+      !now ? [checked ? 'The design has changed. In grey: the last check.' : 'Not checked yet.'] : now.pass ? [...metBox(backNow(), hooks.lead), h('span', { className: 'rest' }, ' On paper this ', ...termAs('bid', 'Bid'), ' is worth ', h('b', { className: 'n' }, worth), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`), ...(lying() ? [] : [h('button', { type: 'button', className: 'why fold', 'aria-expanded': String(flag('foot')), textContent: flag('foot') ? 'Less' : 'More', onclick: () => turnFlag('foot', false) }) /* on a phone, over the rows of Make (CSS) */, ...(backNow() ? [] : mostBox(bid!)) /* points are no news for a batch that comes back */, ...riskBox()])] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
   };
   /** A phone shows the picture first. Two keys under it say that there is an order, and what is picked, and go there. */
-  const jump = (inLesson: boolean) => { const a = byId('to-card'), n = checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; a.hidden = sandbox && !inLesson; morph(a, [h('small', {}, inLesson ? (failureAt(lesson!.key) ? 'The file' : 'The lesson') : 'The order'), h('span', {}, inLesson ? lesson!.title : n === null ? `${linesOf(order, design).length} lines to meet` : n ? `${n} of ${checked!.r.checks.length} lines missed` : 'Every line is met')]); };
+  const jump = (inLesson: boolean) => { const a = byId('to-card'), n = checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; a.hidden = sandbox && !inLesson; morph(a, [h('small', {}, inLesson ? (failureAt(lesson!.key) ? 'The file' : 'The lesson') : 'The order'), h('span', {}, inLesson ? lesson!.title : n === null ? `${linesOf(order, design).length} lines to meet` : n ? `${n} of ${checked!.r.checks.length} lines missed` : backNow() ? 'Met, but the batch may come back' : 'Every line is met')]); };
   byId('to-card').onclick = () => { toCard('card'); point(byId('card').querySelector('.order h2, #lesson-t')); }; byId('to-rows').onclick = () => hooks.look();
   const card = () => {
     const box = byId('card'), was = box.contains(document.activeElement); byId('m-contract').setAttribute('aria-pressed', String(!sandbox)); byId('m-sandbox').setAttribute('aria-pressed', String(sandbox));

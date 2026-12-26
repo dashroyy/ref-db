@@ -5,6 +5,9 @@
 //   pathOf(here)   the step that is due, which ones are behind, what to say, and where the pointer goes
 //   lostOf(d, p)   what the motors of a plan are mostly lost to, for the step on Make
 //   blueOf(now)    which key at the foot of the bench is blue: blue is always the next step, so it is the one that the strip leads to
+//   blueAlone(h)   the same when the strip is not on the page: what is only to be read counts as read
+//   cautionOf(l,d) what stands in the place of “Every line is met” when the batch would hardly be taken: the number, what motors are lost to, and the rows that deal with it
+//   counter()      how often a line has been missed on this order, each check counted once
 //   followed(...)  whether the strip is there: until the second batch is accepted, unless it was closed, and later for who asks for it or is stuck
 //
 // A line that is missed never gets a direction or an amount here: the words say what the line is about and where the rows are that move it. What a row does stands under the row. The same on Make: the words say what most motors are
@@ -12,7 +15,9 @@
 import { TIPS } from './begin.ts';
 import { isWound, makeOf } from './make.ts';
 import { atLeastOne, percent } from './making.ts';
+import { wordFor } from './most.ts';
 import type { MotorDesign } from './motor.ts';
+import { moversOf, type Place } from './places.ts';
 import type { Plan } from './plan.ts';
 import { DEAR } from './risk.ts';
 import { mayLose, sentBack, worstOf, type LineKey } from './score.ts';
@@ -48,7 +53,7 @@ export const MEANS: Record<string, string> = {
   burnMin: 'It burns out too soon.', burnMax: 'It burns for too long.', wear: 'The throat wears too much.', skin: 'Its outside gets too hot.', boost: 'The start is too weak against the rest.', sustain: 'The second part of the push is uneven.', tail: 'The tail is too short.', thrust: 'It pushes too hard.',
 };
 /** What most motors are lost to, and the group of rows on Make that deals with it, with what these rows do. The rest is a matter of the motor itself. */
-const LOSSES: Record<Lost['key'], { by: string; to: string; rows?: string; do?: string }> = {
+const LOSSES: Record<Lost['key'], { by: string; to: string; rows?: 'look' | 'charge' | 'proof'; do?: string }> = {
   flaw: { by: 'a flaw in the case', to: 'flaws in the case', rows: 'look', do: 'These rows look for it' }, charge: { by: 'a fault in the charge', to: 'faults in the charge', rows: 'charge', do: 'These rows look for it' }, undelivered: { by: 'cases that fail their test', to: 'failed case tests', rows: 'proof', do: 'These rows set the test' },
   design: { by: 'too little margin', to: 'too little margin' }, heat: { by: 'heat through the insulation', to: 'too much heat' }, short: { by: 'too little impulse', to: 'too little impulse' },
 };
@@ -92,6 +97,16 @@ export function pathOf(h: Here): Now {
 const toMake = ['#b-check[data-to=make]', '[data-go=make]'];
 /** Which of the two keys at the foot of the bench is blue. 'none': the next step is somewhere else, such as Next on the strip, a row, or a place on Make. */
 export const blueOf = (n: Now): 'check' | 'make' | 'range' | 'none' => (n.next ? 'none' : n.at === toMake ? 'make' : n.at[0] === '#b-check' ? 'check' : n.at[0] === '#b-range' ? 'range' : 'none');
+/** Without the strip nobody presses its Next. So there the key is the one that the strip would lead to once all that is only to be read has been read: the same rule, with or without it. */
+export function blueAlone(h: Here): ReturnType<typeof blueOf> { let q = h; for (let i = 0; i < 6; i++) { const n = pathOf(q); if (!n.next) return blueOf(n); q = n.mark ? { ...q, seen: [...q.seen, n.mark] } : { ...q, read: true }; } return 'none'; }
+/** The second duty of the strip, for the place where “Every line is met” stands: when more motors are lost on average than the customer takes, green would say “ready”. `head` says that it is not, `say` gives the number of the card and what the motors
+ * are mostly lost to, and `rows` are the way: the group on Make that looks for the cause, or the rows of the motor that move it once that group is used up or has nothing to offer. It names rows, never which way to turn them. */
+export interface Caution { head: string; say: string; lead: string; rows: { word: string; to: Place }[] }
+const MOVES: Record<Lost['key'], string> = { flaw: 'burst', charge: 'heat', undelivered: 'burst', design: 'burst', heat: 'heat', short: 'impulse' };
+export function cautionOf(l: Lost | null, d: MotorDesign): Caution | null {
+  if (!l?.back) return null; const q = LOSSES[l.key], make = q.rows && !l.spent ? ({ make: q.rows } as Place) : null;
+  return { head: `Every line is met, but the batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back.`, say: `${l.any} chance to lose a motor, mostly to ${l.key === 'flaw' && l.wound ? 'damage in the case' : q.to}.`, lead: !make ? 'What moves it' : l.key === 'undelivered' ? 'What sets the test' : 'What looks for it', rows: make ? [{ word: wordFor(make), to: make }] : moversOf(MOVES[l.key], d).slice(0, 3) };
+}
 /** A key such as rear.share in a selector. */
 const CSSkey = (k: string) => k.replace(/\./g, '\\.');
 
@@ -118,5 +133,11 @@ function onRange(h: Here, to: (step: Step, say: string, at?: string[], o?: Parti
   return to('fire', 'The call is ready. Fire the first motor.', ['#b-fire']);
 }
 
+/** How often a line has been missed, check after check, on one order. A check counts once: a visit to a lesson or to the sandbox hides it for a while (`see` gets null then), and it is the same check when the order is back.
+ * `tries`: checks in a row that missed the same line first. `missed`: checks in a row that missed any. see() says whether the check was a new one. */
+export function counter() {
+  const seen = new WeakSet<object>(); let code = '', line = '', tries = 0, missed = 0;
+  return { see(order: string, f: { id: object; missed: { key: string }[] } | null): boolean { if (order !== code) { code = order; line = ''; tries = missed = 0; } if (!f || seen.has(f.id)) return false; seen.add(f.id); const k = f.missed[0]?.key ?? ''; tries = k && k === line ? tries + 1 : k ? 1 : 0; line = k; missed = k ? missed + 1 : 0; return true; }, get tries() { return tries; }, get line() { return line; }, get missed() { return missed; } };
+}
 /** Is the strip on the page? `delivered`: the contracts that are finished. `kept`: what the player has said about it: 'off' closed it, 'on' asked for it from Guide. `stuck`: on this later order STUCK checks in a row have missed a line, so it comes back by itself, but never to somebody who has closed it. */
 export const STUCK = 3, followed = (delivered: number, kept: 'on' | 'off' | null, stuck = false) => (kept ? kept === 'on' : delivered < 2 || stuck);

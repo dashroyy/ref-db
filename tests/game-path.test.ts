@@ -12,7 +12,10 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
 import { accepted, mayLose, sentBack } from '../src/lib/game/score.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
-import { MEANS, STEPS, STUCK, blueOf, followed, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { MEANS, STEPS, STUCK, blueAlone, blueOf, cautionOf, counter, followed, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { choicesOf as rowsOf } from '../src/lib/game/options.ts';
+import { choicesOf as groupsOf } from '../src/lib/game/making.ts';
+import { fieldsOf } from '../src/lib/game/contract.ts';
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), page = src('pages/game/index.astro'), strip = src('game/path.ts'), code = ['looktest', 'panel', 'advise', 'rack', 'picker', 'callhelp', 'makepage', 'path'].map((f) => src(`game/${f}.ts`)).join('\n');
 const BURST = { key: 'burst', label: 'Burst ÷ maximum expected' }, HEAT = { key: 'heat', label: 'Case behind insulation' };
@@ -149,4 +152,35 @@ test('what steps back for a beginner is only dimmer: it can be used, and comes f
 });
 test('the height of the strip has a name of its own: --strip is the height of every heading of the page', () => {
   const read = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), page = read('pages/game/index.astro'); for (const m of read('game/path.ts').matchAll(/setProperty\('(--[\w-]+)'/g)) { assert.ok(!new RegExp(`${m[1]}:`).test(page), `${m[1]} is set by the page too`); assert.ok(page.includes(`var(${m[1]},`), `${m[1]} is used by nobody`); }
+});
+
+test('without the strip the same rule decides the blue key: check, repair, Make until it has been seen, and no range for a batch that would come back', () => {
+  const alone = (o: Partial<Here>) => blueAlone(at({ nth: 3, ...o })), met = { read: true, missed: [] };
+  assert.equal(alone({}), 'check', 'nobody presses Next on a strip that is not there'); assert.equal(alone({ read: true, missed: [BURST] }), 'none'); assert.equal(alone({ read: true, missed: [BURST], stale: true }), 'check');
+  assert.equal(alone(met), 'make', 'the key becomes Go to Make'); assert.equal(alone({ ...met, made: true }), 'range'); assert.equal(alone({ ...met, bid: { points: 22.7, rival: 45, most: 'mass' } }), 'make'); assert.equal(alone({ ...met, tab: 'make', made: true, lost: lost('charge') }), 'range');
+  for (const back of ['may', 'will'] as const) for (const k of CAUSES) for (const spent of [false, true]) for (const made of [false, true]) for (const tab of ['design', 'make'] as const) for (const call of [[], 'locked'] as Here['call'][]) {
+    const b = alone({ ...met, made, tab, call, lost: lost(k, { back, spent, any: '97%' }) }); assert.notEqual(b, 'range', 'green does not mean ready'); if (tab === 'design') assert.equal(b, ['flaw', 'charge', 'undelivered'].includes(k) && !spent && !made ? 'make' : 'none');
+  }
+  for (const h of all()) if (h.bench === 'contract' && h.tab !== 'fire') { const q = pathOf(h); if (!q.next) assert.equal(blueAlone(h), blueOf(q), 'one rule, with or without the strip'); }
+  assert.match(strip, /followed\(count, kept\.show, h\.back\) \? blueOf\(pathOf\(h\)\) : blueAlone\(h\)/); assert.match(src('game/panel.ts'), /if \(way\) press\('Go to Make', 'make'/);
+});
+
+test('where “Every line is met” stands, a batch that would hardly be taken gets a caution: the number, what the motors are lost to, and rows that are on the page', () => {
+  const o = MISSIONS[0].order, d = startFor(o), bad = setField(setField(d, 'insulation', 1.8), 'grainLength', 710), of = (e: MotorDesign) => { const p = planOf(e, burnBackOf(e), termsOf(null, o)); return cautionOf(lostOf(e, p), e); };
+  assert.equal(of(d), null, 'green stays green'); assert.equal(cautionOf(null, d), null); assert.equal(cautionOf(lost('charge'), d), null); const c = of(bad)!; assert.equal(c.head, 'Every line is met, but the batch may be sent back.'); assert.match(c.say, /^\d+% chance to lose a motor, mostly to too little impulse\.$/); assert.equal(c.lead, 'What moves it'); assert.deepEqual(c.rows.map((r) => r.word), ['Charge length', 'Port shape', 'Propellant']);
+  const groups = groupsOf(d).map((g) => g.key as string), TELLS = /\b(thicker|thinner|longer|shorter|wider|narrower|larger|smaller|more|less|increase|reduce|raise|lower|add)\b|£/i;
+  for (const back of ['may', 'will'] as const) for (const k of CAUSES) for (const spent of [false, true]) for (const wound of [false, true]) {
+    const q = cautionOf(lost(k, { back, spent, wound, any: '97%' }), d)!, onMake = ['flaw', 'charge', 'undelivered'].includes(k) && !spent; assert.match(q.head, back === 'will' ? /will probably be sent back\.$/ : /may be sent back\.$/); assert.match(q.say, /^97% chance to lose a motor, mostly to [a-z ]+\.$/); assert.ok(!TELLS.test(`${q.head} ${q.say} ${q.lead} ${q.rows.map((r) => r.word).join(' ')}`), q.say); assert.ok(q.rows.length >= 1 && q.rows.length <= 3);
+    assert.equal(!!q.rows[0].to.make, onMake, 'the rows of Make while they have something to offer, then the rows of the motor'); assert.equal(q.lead, !onMake ? 'What moves it' : k === 'undelivered' ? 'What sets the test' : 'What looks for it');
+    for (const r of q.rows) { const to = r.to; assert.ok(r.word, k); assert.ok(to.make ? groups.includes(to.make) : to.size ? fieldsOf(d, false).some((f) => f.key === to.size) : rowsOf(to.part!, d).some((x) => x.key === to.choice), `${k}: ${r.word} leads nowhere`); }
+  }
+  const panel = src('game/panel.ts'); assert.match(panel, /now\.pass \? \[\.\.\.metBox\(backNow\(\), hooks\.lead\)/, 'it stands where the green words stood'); assert.match(panel, /backNow\(\) \? \[\] : mostBox\(bid!\)/, 'and no word about points beside it'); assert.match(panel, /if \(\(s\.value \|\| backNow\(\)\) && checked\?\.d === design\) card\(\)/);
+  assert.match(src('game/usualcard.ts'), /className: 'caution back', 'data-k': 'back'/); assert.match(page, /#state \.back b \{ color: var\(--warn\)/); assert.match(src('lib/game/path.ts'), /back: !k \|\| p\.lost <= mayLose\(p\.qty\) \? null/, 'the rule of the strip');
+});
+
+test('a check counts once, also when a lesson has hidden it for a while: three checks are three', () => {
+  const c = counter(), check = (...keys: string[]) => ({ id: {}, missed: keys.map((key) => ({ key })) }), a = check('boost', 'sustain'), b = check('burst', 'heat');
+  assert.ok(c.see('c-2', a)); assert.ok(!c.see('c-2', a)); assert.ok(!c.see('c-2', null), 'the lesson has no check'); assert.ok(!c.see('c-2', a), 'and back at the order it is the same one'); assert.equal(c.missed, 1); assert.equal(c.tries, 1); assert.equal(c.line, 'boost');
+  assert.ok(c.see('c-2', b)); c.see('c-2', null); c.see('c-2', b); assert.equal(c.missed, 2); assert.ok(c.missed < STUCK, 'the second check is not the third'); assert.ok(c.see('c-2', check('burst'))); assert.equal(c.missed, STUCK); assert.equal(c.tries, 2);
+  c.see('c-2', check()); assert.equal(c.missed, 0); assert.equal(c.tries, 0); c.see('c-2', check('heat')); c.see('c-3', null); assert.equal(c.missed, 0, 'another order begins again'); assert.match(strip, /if \(checks\.see\(hooks\.code\(\), f\)\) \{/);
 });
