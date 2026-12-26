@@ -2,7 +2,7 @@
 // away. The light is that of whoever is near, as with the figures (crew.ts).
 import * as THREE from 'three';
 import { KINDS, type Kind, type Thing } from '../lib/game/stage.ts';
-import type { Crew, Lit } from './crew.ts';
+import { SENSED, senses, type Crew, type Lit, type Senses } from './crew.ts';
 
 const HALF = Math.PI / 2, CLOTH = 0x35383c, WOOD = 0x8a6b45, GREY = 0x8d9599;
 function shapes(): THREE.BufferGeometry {
@@ -27,17 +27,18 @@ function shapes(): THREE.BufferGeometry {
 }
 const WIDE = 24;
 /** `u`: the light of the figures. `most`: how many there can be at once. */
-export function makeThings(u: Crew['u'], most = 16) {
+export function makeThings(u: Crew['u'], most = 16, sense: Senses = senses()) {
   const g = shapes(), all = new THREE.InstancedBufferGeometry(), data = new THREE.InstancedInterleavedBuffer(new Float32Array(WIDE * most), WIDE, 1); data.setUsage(THREE.DynamicDrawUsage); for (const k of ['position', 'normal', 'tint', 'kind']) all.setAttribute(k, g.attributes[k]); for (let i = 0; i < 6; i++) all.setAttribute(`b${i}`, new THREE.InterleavedBufferAttribute(data, 4, 4 * i)); all.instanceCount = 0;
-  const mesh = new THREE.Mesh(all, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: /* glsl */ `attribute vec3 tint; attribute float kind; attribute vec4 b0, b1, b2, b3, b4, b5; varying vec3 vN, vW, vC, vKey, vWay; varying float vSeen, vGlow;
+  const mesh = new THREE.Mesh(all, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...u, ...sense }, vertexShader: /* glsl */ `attribute vec3 tint; attribute float kind; attribute vec4 b0, b1, b2, b3, b4, b5; varying vec3 vN, vW, vC, vKey, vWay; varying float vSeen, vGlow, vHeat;
     vec3 by(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
-    void main(){ if (abs(kind - b2.w) > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec3 p = by(b1, position * b2.xyz) + b0.xyz; vN = by(b1, normal / b2.xyz); vW = p; vC = b3.x < 0.0 ? tint : b3.rgb; vKey = b4.rgb; vWay = b5.xyz; vSeen = b0.w; vGlow = b3.w; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: /* glsl */ `uniform vec3 uSky, uLow, uFog; uniform float uDens; varying vec3 vN, vW, vC, vKey, vWay; varying float vSeen, vGlow; void main(){ if (vSeen < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vSeen) discard; vec3 N = normalize(gl_FrontFacing ? vN : -vN); float f = uDens * length(cameraPosition - vW);
+    void main(){ if (abs(kind - b2.w) > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec3 p = by(b1, position * b2.xyz) + b0.xyz; vN = by(b1, normal / b2.xyz); vW = p; vC = b3.x < 0.0 ? tint : b3.rgb; vKey = b4.rgb; vWay = b5.xyz; vSeen = b0.w; vGlow = b3.w; vHeat = b4.w; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: /* glsl */ `uniform vec3 uSky, uLow, uFog; uniform float uDens; varying vec3 vN, vW, vC, vKey, vWay; varying float vSeen, vGlow, vHeat; ${SENSED}
+    void main(){ if (vSeen < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vSeen) discard; vec3 N = normalize(gl_FrontFacing ? vN : -vN); if (sensed(uRound.x + vHeat, 4.0, N, vW)) return; float f = uDens * length(cameraPosition - vW);
       vec3 c = vC * (vKey * max(dot(N, vWay), 0.0) / 3.14159 + mix(uLow, uSky, 0.5 + 0.5 * N.y)); if (vGlow > 0.1) c = vC * vGlow; gl_FragColor = vec4(mix(uFog, c, exp(-f * f)), 1.0); }` }));
   mesh.name = 'things'; mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false; mesh.raycast = () => {}; let count = 0; const UP = new THREE.Vector3(0, 1, 0), way = new THREE.Vector3(), turn = new THREE.Quaternion(), yaw = new THREE.Quaternion(), color = new THREE.Color();
   return {
     mesh, triangles: g.attributes.position.count / 3, begin() { count = 0; },
-    add(q: Thing, seen: number, lit: Lit) { if (count >= most || seen * q.seen < 0.01) return; const a = data.array as Float32Array; yaw.setFromAxisAngle(UP, q.h); if (q.to[1] < 0.9999) { turn.setFromUnitVectors(UP, way.set(...q.to)); yaw.premultiply(turn); } if (q.tint) color.setHex(q.tint); a.set([...q.at, seen * q.seen, yaw.x, yaw.y, yaw.z, yaw.w, ...q.size, KINDS.indexOf(q.kind), q.tint ? color.r : -1, color.g, color.b, q.kind === 'glow' ? 0.55 : q.kind === 'flame' ? 2.6 : 0, lit.key.r, lit.key.g, lit.key.b, 0, lit.way.x, lit.way.y, lit.way.z, 0], WIDE * count++); },
+    add(q: Thing, seen: number, lit: Lit) { if (count >= most || seen * q.seen < 0.01) return; const a = data.array as Float32Array; yaw.setFromAxisAngle(UP, q.h); if (q.to[1] < 0.9999) { turn.setFromUnitVectors(UP, way.set(...q.to)); yaw.premultiply(turn); } if (q.tint) color.setHex(q.tint); a.set([...q.at, seen * q.seen, yaw.x, yaw.y, yaw.z, yaw.w, ...q.size, KINDS.indexOf(q.kind), q.tint ? color.r : -1, color.g, color.b, q.kind === 'glow' ? 0.55 : q.kind === 'flame' ? 2.6 : 0, lit.key.r, lit.key.g, lit.key.b, q.warm ?? (q.kind === 'cat' || q.kind === 'sitting' ? 23 : 0), lit.way.x, lit.way.y, lit.way.z, 0], WIDE * count++); },
     done() { all.instanceCount = count; mesh.visible = count > 0; data.needsUpdate = count > 0; }, get count() { return count; },
   };
 }

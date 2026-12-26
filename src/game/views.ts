@@ -128,8 +128,8 @@ export function applyView(scene: THREE.Object3D, view: View, F: Field, warm: { g
   const id = VIEW_ID[view]; F.parts.length = 0; F.u.uRead.value = warm.read ?? 0; F.u.uRound.value.set(warm.ground, warm.sky ?? warm.ground);
   scene.traverse((o) => {
     const m = o as THREE.Mesh, U = m.userData; if (!(m.material || (o as THREE.LineSegments).isLine)) return;
-    const own = ((U.plain ?? m.material) as THREE.ShaderMaterial).uniforms?.uView;
-    if (own) { own.value = id; return; }
+    const own = ((U.plain ?? m.material) as THREE.ShaderMaterial).uniforms;
+    if (own?.uView) { own.uView.value = id; if (own.uChill) for (const k of ['uRead', 'uRound', 'uFire'] as const) own[k].value = F.u[k].value; /* the people (crew.ts) */ return; }
     if (view === 'normal') { if (U.plain) { m.material = U.plain; delete U.plain; } if (U.off) { o.layers.enable(0); delete U.off; } return; }
     const all = U.plain ?? m.material, mat = (Array.isArray(all) ? all[0] : all) as THREE.MeshStandardMaterial, coat = U.coat as string | undefined; // a plate or a band can only be told from its case by what it sends out, so it is there in the picture of what the camera reads. The UV lamp looks at the case before anything stands on it
     if ((mat as unknown as THREE.ShaderMaterial).isShaderMaterial || !m.isMesh || (coat ? coat === 'paint' || id !== 1 || !(warm.read! > 0) : mat.transparent)) { if (!U.off) { U.off = true; o.layers.disable(0); } return; }

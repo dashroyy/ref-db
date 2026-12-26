@@ -15,7 +15,7 @@ export interface Bit { who: Who; a: number; b: number; way?: Way; /** How fast t
 // ---- what is held, thrown, or stands there ----
 export const KINDS = ['rod', 'box', 'ball', 'broom', 'tube', 'trolley', 'cone', 'sheet', 'canopy', 'hat', 'ring', 'chair', 'plane', 'glow', 'paws', 'cat', 'sitting', 'flame'] as const; export type Kind = (typeof KINDS)[number];
 /** `at`: where its foot is, `to`: which way it stands, `h`: how it is turned. */
-export interface Thing { kind: Kind; at: P3; to: P3; h: number; size: P3; tint: number; seen: number }
+export interface Thing { kind: Kind; at: P3; to: P3; h: number; size: P3; tint: number; seen: number; /** °C above the air, for the infrared camera. */ warm?: number }
 /** By whom, and where: 0 the left hand, 1 the right one, 2 on the head, 3 between both hands, 4 a stick through both hands down to the ground, 5 at the feet. `by` −1: in the axes of the act. */
 interface Key { t: number; d: number; by: number; hand: number; at: P3; to?: P3; h: number; up: number; how: '' | 'falls' | 'even' }
 /** `d`: s on the way from where it was. `up`: how high it is thrown, m. Of a rod, `to` is as long as the rod. */

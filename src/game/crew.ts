@@ -5,6 +5,19 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { limb, type Ring } from './figure.ts';
 import { JOINT as J, PARTS } from '../lib/game/gait.ts';
+import { RADIATE_GLSL } from '../lib/game/radiate.ts';
+
+/** What the sensor views ask of the people and of what they hold. views.ts writes all but the last: which view it is, the emissivity that is set (0: the temperature itself), the air and the sky, °C, and the flame. The last is how much wind and rain cool them, 0–1. */
+export const senses = () => ({ uView: { value: 0 }, uRead: { value: 0 }, uRound: { value: new THREE.Vector2(13, -5) }, uFire: { value: new THREE.Vector4() }, uChill: { value: 0 } });
+export type Senses = ReturnType<typeof senses>;
+/** GLSL: the signal of a sensor view for a surface of `T` °C, with a little shape, as the other solids have it: `form` °C between a side that faces the camera and an edge. Cloth, skin and paint send out nearly all that they can. Ultraviolet is what the flame lights. The UV lamp looks at the case, and nobody is there. */
+export const SENSED = /* glsl */ `uniform float uView, uRead, uChill; uniform vec2 uRound; uniform vec4 uFire; ${RADIATE_GLSL}
+  bool sensed(float T, float form, vec3 N, vec3 at){ if (uView < 0.5) return false; float e = abs(dot(N, normalize(cameraPosition - at))); if (uView > 2.5) discard;
+    if (uView > 1.5) { vec3 l = uFire.xyz - at; float k = uFire.w * max(0.0, dot(N, normalize(l)) + 0.15) * 0.5 / (0.3 + dot(l, l)); gl_FragColor = vec4(vec3(0.42, 0.22, 1.0) * k + vec3(0.004, 0.003, 0.009) * (0.4 + e), 1.0); return true; }
+    T += form * (0.75 * N.y + e - 1.0); if (uRead > 0.0) T = fromBand((0.96 * inBand(T) + 0.04 * inBand(mix(uRound.x, uRound.y, smoothstep(-0.2, 0.7, N.y))) - (1.0 - uRead) * inBand(20.0)) / uRead);
+    gl_FragColor = vec4(T, 0.0, 0.0, 1.0); return true; }`;
+/** °C: the skin, the clothes on the body and on the legs, hair, and what lies on the head. Shoes are nearer to the ground they stand on, and what is held has the temperature of the air. */
+export const WARM = { skin: 34.5, coat: 29, legs: 28, hair: 29, hat: 25, shoe: 23 } as const;
 
 // ---- the skin, at rest: upright, arms down, looking along +z ----
 const HALF_BODY: Ring[] = [[0.800, 0, -0.002, 0.05, 0.04], [0.788, 0, -0.002, 0.172, 0.122], [0.80, 0, -0.002, 0.180, 0.128], [0.94, 0, -0.008, 0.174, 0.119], [1.04, 0, -0.002, 0.156, 0.104], [1.13, 0, 0.002, 0.154, 0.102], [1.23, 0, 0.006, 0.168, 0.112], [1.32, 0, 0.004, 0.186, 0.118], [1.39, 0, -0.004, 0.190, 0.100], [1.428, 0, -0.008, 0.160, 0.082], [1.458, 0, -0.010, 0.110, 0.068], [1.488, 0, -0.008, 0.066, 0.058], [1.56, 0, 0.002, 0.050, 0.052], [1.578, 0, 0.004, 0.02, 0.02]];
@@ -45,8 +58,10 @@ export function makeCrew(most: number) {
   const u = { uSky: { value: new THREE.Color(0.2, 0.25, 0.35) }, uLow: { value: new THREE.Color(0.08, 0.07, 0.06) }, uFog: { value: new THREE.Color() }, uDens: { value: 0 }, uRim: { value: 0.0032 }, uSun: { value: new THREE.Vector3() }, uTone: { value: new THREE.Color(0.036, 0.040, 0.046) } };
   // the same light on all of them: a dark cloth that takes light from one side, from the sky and from the ground
   const FADE = 'float hash_ = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (hash_ >= vSeen) discard;';
-  const M = new THREE.ShaderMaterial({ uniforms: u, vertexShader: `${JOINTS} attribute vec4 key, way; varying vec3 vN, vW, vKey, vWay; varying float vTone, vSeen; void main(){ vec3 p, q; posed(p, q); vN = q; vW = p; vKey = key.rgb; vWay = way.xyz; vSeen = a0.y; vTone = part > 11.5 ? 1.0 : part > 10.5 ? 1.7 : part > 8.5 ? 1.5 : part > 7.5 ? 3.2 : part > 5.5 && part < 6.5 ? 2.2 : a1.w * (part > 1.5 && part < 3.5 ? 0.62 : 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: /* glsl */ `uniform vec3 uSky, uLow, uFog, uTone; uniform float uDens, uRim; varying vec3 vN, vW, vKey, vWay; varying float vTone, vSeen; void main(){ if (vSeen < 0.999) { ${FADE} } vec3 N = normalize(vN), E = cameraPosition - vW; float far = length(E), d = dot(N, vWay), rim = 1.0 - max(dot(N, E / far), 0.0);
+  const sense = senses(), f1 = (v: number) => v.toFixed(1), M = new THREE.ShaderMaterial({ uniforms: { ...u, ...sense }, vertexShader: `${JOINTS} attribute vec4 key, way; varying vec3 vN, vW, vKey, vWay; varying float vTone, vSeen, vHeat; void main(){ vec3 p, q; posed(p, q); vN = q; vW = p; vKey = key.rgb; vWay = way.xyz; vSeen = a0.y; vTone = part > 11.5 ? 1.0 : part > 10.5 ? 1.7 : part > 8.5 ? 1.5 : part > 7.5 ? 3.2 : part > 5.5 && part < 6.5 ? 2.2 : a1.w * (part > 1.5 && part < 3.5 ? 0.62 : 1.0);
+      vHeat = part < 0.5 ? mix(${f1(WARM.coat)}, ${f1(WARM.skin)}, smoothstep(1.46, 1.50, position.y)) : part < 1.5 ? ${f1(WARM.skin)} : part < 3.5 ? mix(${f1(WARM.shoe)}, ${f1(WARM.legs)}, smoothstep(0.09, 0.15, position.y)) : part < 5.5 ? mix(${f1(WARM.skin)}, ${f1(WARM.coat)}, smoothstep(0.83, 0.87, position.y)) : part < 6.5 ? ${f1(WARM.hat)} : part < 7.5 ? ${f1(WARM.hair)} : part < 10.5 ? -300.0 : ${f1(WARM.hat)}; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: /* glsl */ `uniform vec3 uSky, uLow, uFog, uTone; uniform float uDens, uRim; varying vec3 vN, vW, vKey, vWay; varying float vTone, vSeen, vHeat; ${SENSED}
+    void main(){ if (vSeen < 0.999) { ${FADE} } if (vHeat > -200.0 ? sensed(vHeat - uChill * (vHeat > 32.0 ? 2.0 : 4.0), 2.0, normalize(vN), vW) : sensed(uRound.x, 4.0, normalize(vN), vW)) return; vec3 N = normalize(vN), E = cameraPosition - vW; float far = length(E), d = dot(N, vWay), rim = 1.0 - max(dot(N, E / far), 0.0);
       vec3 c = uTone * vTone * (vKey * (0.75 * max(d, 0.0) + 0.25 * smoothstep(-0.5, 1.0, d)) / 3.14159 + mix(uLow, uSky, 0.5 + 0.5 * N.y)) + (vKey * uRim * smoothstep(-0.35, 0.5, d) + uSky * 0.03) * rim * rim * rim; /* cloth that is seen along its face catches a little light */
       c *= 0.30 + 0.70 * smoothstep(-0.05, 0.6, vW.y); /* less light comes to the feet */ float f = uDens * far; c = mix(uFog, c, exp(-f * f)); gl_FragColor = vec4(c, 1.0); }` });
   const mesh = new THREE.Mesh(body, M); mesh.name = 'crew';
@@ -58,7 +73,7 @@ export function makeCrew(most: number) {
   const patch = new THREE.Mesh(spot, new THREE.ShaderMaterial({ transparent: true, blending: THREE.MultiplyBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'attribute vec4 a0, a1, a2, a9; varying vec2 v; varying float k; void main(){ v = position.xz * 2.0; k = a0.y * a9.y; vec3 p = vec3(position.x * 1.15, 0.006, position.z * 1.05 + 0.02) * a1.x; float c = cos(a0.w), s = sin(a0.w); gl_Position = projectionMatrix * viewMatrix * vec4(p.x * c + p.z * s + a0.x, p.y, p.z * c - p.x * s + a0.z, 1.0); }', fragmentShader: 'varying vec2 v; varying float k; void main(){ float r = dot(v, v); if (r > 1.0) discard; float a = (1.0 - r) * (1.0 - r); gl_FragColor = vec4(vec3(1.0 - k * (0.35 * a + 0.45 * smoothstep(0.35, 0.0, r))), 1.0); }' }));
   for (const o of [mesh, flat, patch]) { o.frustumCulled = false; o.raycast = () => {}; o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = false; o.visible = false; } flat.renderOrder = patch.renderOrder = 2; let count = 0, sunny = false; const all = new THREE.Group(); all.name = 'people'; all.add(mesh, flat, patch); all.matrixAutoUpdate = false;
   return {
-    group: all, u, triangles: g.index!.count / 3,
+    group: all, u, sense, triangles: g.index!.count / 3,
     /** Before the figures of a picture are put in. */
     begin() { count = 0; },
     /** One figure: its joints, how much of it is there (0–1), and its light. */
