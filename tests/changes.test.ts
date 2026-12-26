@@ -28,7 +28,7 @@ test('the numbers that the entries name as right are the numbers of the pages', 
   const says = (page: string, ...texts: string[]) => { const md = readFileSync(new URL(`../src/content/docs/${page}.mdx`, import.meta.url), 'utf8').replace(/\s+/g, ' '); for (const t of texts) assert.ok(md.includes(t), `${page}: ${t}`); };
   says('motor/case-sizing', '542 MPa axial'); says('verify/reliability', 'central factor of 1.99', '1.54', '2.61'); says('fundamentals/fatigue', '**4.0 service lives**', '**8.5 service lives**');
   says('verify/shell-buckling', '0.154'); says('joints/bolted-joints', 'only 31.9 kN'); says('motor/nozzle', '| 1.0 MPa | 4.1 | 0.876 | 1.136 |'); says('materials/coatings', '3.8 to 11 years'); says('motor/transient-thermal', '32 minutes');
-  says('drawing/design-guides', '507 MPa'); says('motor/erosive-burning', '7.90 MPa'); says('drawing/tolerance-stack', '0.746 mm', '1 in 4 million');
+  says('drawing/design-guides', '507 MPa'); says('motor/erosive-burning', '7.90 MPa'); says('drawing/tolerance-stack', '0.746 mm', '1 in 4 million'); says('motor/insulation', '| 149 °C | 75 °C |'); says('materials/trade-study', '| 10.2 | 7.6 |', '10.2 kN for 7.6 s');
 });
 
 test('the table of the material library names materials that are still there', () => {

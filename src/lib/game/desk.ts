@@ -28,7 +28,7 @@ export function readDesk(v: unknown): Desk {
 }
 /** Was this store written with an earlier version of the orders? The designs in it all load, but the lines, the rivals and their bids are new. The page says so once (AGAIN), and writes `v: GENERATOR` with its state from then on. */
 export const isOld = (v: unknown) => { const s = v && typeof v === 'object' ? (v as Record<string, unknown>) : null; return !!s && versionOf(s) < GENERATOR && (!!readDesign(s.contract) || readDesk(s).jobs.length > 0); };
-export const AGAIN = { head: 'The orders have been drawn up again.', text: 'Your designs are all here, and your medals stay. But the lines, the rivals and their bids are new, and a wound case that nobody inspects now counts for less strength. So check each design again.' };
+export const AGAIN = { head: 'The orders have been drawn up again.', text: 'Your designs are all here, and your medals stay. But the lines, the rivals and their bids are new. A wound case that nobody inspects counts for less strength, and a pressure that rises to the end of the burn peaks up to 1.2% higher than before. So check each design again.' };
 /**
  * The desk of this tab together with what the store holds now (`v`), which another tab may have written. This tab can have older copies of all but the order on its desk, so for every other order the stored design
  * counts, and so does every stored call, unless it is one of an earlier version of the orders. `back`: the design that the store has for the order on this desk, on the other desk or put away there. It is the newer one as long as this tab has not changed its own.
