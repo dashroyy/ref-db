@@ -10,7 +10,7 @@ import { GLOW, makeBloom } from './bloom.ts';
 import { makeMaterials } from './materials.ts';
 import { makeStudio, studioEnvironment, turbo, WEAR_X, type FlowOf } from './studio.ts';
 import { makeStress } from './stress.ts';
-import { SENSOR, VIEW_ID, applyView, iron, onScale, scaleAt, type View } from './views.ts';
+import { SENSOR, VIEW_ID, applyView, coolSpan, iron, onScale, scaleAt, type View } from './views.ts';
 import { SURFACES, emissivity, reads } from '../lib/game/radiate.ts';
 import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, icon, label } from './icons.ts';
@@ -160,7 +160,7 @@ function start() {
   // the range is built when something first asks for it, or bit by bit while the player rests at the bench: all of it at once holds the page for half a second on a good computer, and for some seconds on a phone
   let yard: Yard | null = null, ready = false, working = false, rising: Steps<void> | null = null; // ready: all of it stands. working: one of its steps is running, and may ask for the range itself
   const raise = function* (): Steps<void> {
-    const y = yard = yield* rangeSteps(shotDesign(), M, renderer, weak); yield; if (!manual) { y.people.luck = Math.floor(1e6 * Math.random()); y.people.dealer = acts; } /* who is there and what they do, dealt anew each time */ y.people.eye = cam; y.people.ear = (kind, x, z) => { const p = new THREE.Vector3(x, 0.2, z); sound.feet(kind, cam.position.distanceTo(p), panOf(p)); }; yield; y.smoke.bake(renderer, weak ? 96 : 256); yield; y.setOpen(opened); y.quality(QUALITY[q]); signIt(); yield; world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready();
+    const y = yard = yield* rangeSteps(shotDesign(), M, renderer, weak); yield; if (!manual) { y.people.luck = Math.floor(1e6 * Math.random()); y.people.dealer = acts; y.people.exits = exits; } /* who is there and what they do, dealt anew each time */ y.people.eye = cam; y.people.ear = (kind, x, z) => { const p = new THREE.Vector3(x, 0.2, z); sound.feet(kind, cam.position.distanceTo(p), panOf(p)); }; yield; y.smoke.bake(renderer, weak ? 96 : 256); yield; y.setOpen(opened); y.quality(QUALITY[q]); signIt(); yield; world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready();
   };
   const raiseMore = () => { working = true; try { ready = (rising ??= raise()).next().done!; } catch (e) { rising = yard = null; throw e; } finally { working = false; } };
   const theRange = () => { while (!ready && !working) raiseMore(); return yard!; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
@@ -282,7 +282,7 @@ function start() {
   };
   const eye = makeCamera(cam, ctl, { wake: () => { turning = 2; }, taken: () => { seat = ''; marks(); }, back: () => refit(), jump: reduce || manual });
   // `seat` is the view in use. It is fitted again when the motor, the picture or a card over it changes. '' when the player has turned it
-  let seat = '', fitSoon = false, hereDir = [0, 0, 1]; const refit = () => { fitSoon = true; wake(); }, marks = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === seat)); };
+  let seat = '', fitSoon = false, hereDir = [0, 0, 1]; const refit = () => { fitSoon = true; wake(); }, marks = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === (wish || seat))); };
   /** What a view has to show, as points in the scene, and the room that it leaves round them, px. Null for a view with a place of its own. */
   const shown = (name: string, toward: V3): { points: V3[]; room: Inset } | null => {
     const W = stage.clientWidth, small = W < px(560), out = exploded ? 1 : 0, lines = plain() && lined() && !studio.beside, all = (e: number, x = e): Inset => ({ l: x, r: x, t: e, b: e }), d = shotDesign();
@@ -307,7 +307,8 @@ function start() {
   };
   const look = (v: Place, time = 0.5) => { seat = ''; marks(); eye.go(v, time); };
   /** Take a view by name, and stay fitted to it. */
-  const aimAt = (name: string, time = 0.5) => { if (name === 'studio.here') { const v = cam.position.clone().sub(ctl.target); hereDir = v.toArray(); } eye.go(viewOf(name), time); seat = name; marks(); };
+  let wish = ''; // the view of the workshop that was asked for before the workshop stands
+  const aimAt = (name: string, time = 0.5) => { wish = ''; if (name.startsWith('hall.') && !hallView.hall) { wish = name; return marks(); } if (name === 'studio.here') { const v = cam.position.clone().sub(ctl.target); hereDir = v.toArray(); } eye.go(viewOf(name), time); seat = name; marks(); };
   /** The camera that follows the firing: the motor on its stand, back for the flame, and further back after a burst. */
   const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < px(560) ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : t > f.burnTime + 0.5 ? 'range.motor' : following(t, f.burnTime); };
   let autoWas = '';
@@ -319,7 +320,7 @@ function start() {
   const tips = makeTips();
   // Make is the bench with other panes round it: the motor is closed there and without paint, so that the seam or the marks of the route can be seen
   // The machine hall of the page Make (hall/view.ts). It is built when Make is opened for the first time
-  const hallView = makeHallView({ renderer, materials: M, design: () => D, making: () => making && mode === 'studio', calm: reduce, changed: (on) => { limits(on); build(); if (!on && making && mode === 'studio') aimAt('studio.case', 0); wake(20); }, aim: (time, view = 'near') => aimAt(`hall.${view}`, time), plan: () => making_.shown, mark: (day) => making_.mark(day), moved: refit,
+  const hallView = makeHallView({ renderer, materials: M, design: () => D, making: () => making && mode === 'studio', calm: reduce, changed: (on) => { limits(on); build(); if (!on && making && mode === 'studio') aimAt('studio.case', 0); wake(20); }, aim: (time, view = 'near') => { const w = wish; aimAt(w || `hall.${view}`, time); if (!document.body.dataset.hallReady) wish = w; }, plan: () => making_.shown, mark: (day) => making_.mark(day), moved: refit,
     compile: function* (hall) { hall.quality(QUALITY[q]); for (const o of [...hall.scene.children]) { let lamp = false; o.traverse((v) => { lamp ||= (v as THREE.Light).isLight; }); if (lamp || (o as THREE.Object3D & { camera?: unknown }).camera) continue; for (const part of o.children.length ? [...o.children] : [o]) { renderer.setRenderTarget(composer.renderTarget1); renderer.compile(part, cam, hall.scene); renderer.setRenderTarget(null); yield; } } } });
   const limits = (on: boolean) => { if (mode !== 'studio') return; ctl.minDistance = on ? 0.45 : stress.on ? 0.07 : 0.25; ctl.maxDistance = on ? 16 : 9; ctl.maxPolarAngle = Math.PI * (on ? 0.495 : 0.62); };
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: '' } : D);
@@ -577,9 +578,9 @@ function start() {
   // The people in the background (people.ts): a tick in Settings, fewer where the picture is small or simple, and none where it is too slow
   const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { return localStorage.getItem(FOLK_KEY) === 'yes'; } catch { return false; } })(); // off until the player turns them on: not everybody wants company
   // what the people have played lately, so that it does not come again soon: the names of the last 24 acts, the latest first
-  const ACTS_KEY = 'refdb-motor-acts', acts = makeDealer((() => { try { return (localStorage.getItem(ACTS_KEY) ?? '').split(' ').filter((s) => /^[a-z]{1,16}$/.test(s)); } catch { return []; } })(), (last) => { try { localStorage.setItem(ACTS_KEY, last.join(' ')); } catch { /* private window */ } });
+  const ACTS_KEY = 'refdb-motor-acts', [wasAct, wasExit] = (() => { try { return (localStorage.getItem(ACTS_KEY) ?? '').split(' - ').map((q) => q.split(' ').filter((s) => /^[a-z]{1,16}$/.test(s))); } catch { return []; } })(), keepActs = () => { try { localStorage.setItem(ACTS_KEY, `${acts.last.join(' ')} - ${exits.last.join(' ')}`); } catch { /* private window */ } }, acts = makeDealer(wasAct, keepActs), exits = makeDealer(wasExit, keepActs); // the acts, and after a dash the ways in at the siren
   let peopled: typeof hallView.hall = null;
-  const folkMany = () => (!folk || rough ? 0 : phone() ? 3 : { low: 4, medium: 5, high: 6, ultra: 6 }[q]), shopMany = () => (!folk || rough ? 0 : phone() ? 6 : { low: 7, medium: 10, high: 13, ultra: 14 }[q]); // at the range, and in the middle of the hall
+  const folkMany = () => (!folk || rough ? 0 : phone() ? 2 : { low: 3, medium: 3, high: 4, ultra: 4 }[q]), shopMany = () => (!folk || rough ? 0 : phone() ? 3 : { low: 4, medium: 5, high: 6, ultra: 7 }[q]); // at the range, and in the middle of the hall
   press('b-people', (v) => { folk = v; try { localStorage.setItem(FOLK_KEY, v ? 'yes' : 'no'); } catch { /* private window */ } wake(20); }, folk);
   const toggleSensors = (v: boolean) => { sensors = v; for (const b of document.querySelectorAll('[data-sensors]')) b.setAttribute('aria-pressed', String(v)); chart(); };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-sensors]')) b.onclick = () => toggleSensors(!sensors);
@@ -605,7 +606,7 @@ function start() {
   const legend = () => {
     const box = $('legend'); box.hidden = true; const Q5 = [0, 0.25, 0.5, 0.75, 1]; /** The key of a plot: its name, what is shown for which case, the colours with their numbers from low to high, and a note. */
     const put = (title: string, of: string, scale: ((x: number) => number[]) | null, ends: string[], note: string, ...more: Node[]) => { box.hidden = false; box.replaceChildren(h('b', {}, title), ...(of ? [h('div', { className: 'case' }, of)] : []), ...(scale ? [h('div', { className: 'plot-key' }, h('div', { className: 'bar' }), h('div', { className: 'ends' }, ...ends.map((e) => h('span', {}, e))))] : []), h('small', { id: 'l-note' }, note), ...more); if (scale) (box.querySelector('.bar') as HTMLElement).style.setProperty('--steps', steps(scale)); };
-    if (view === 'ir') put('Infrared camera', `${asRead ? 'What the camera reads' : 'Temperature'}, ${mode === 'studio' ? 'firing at 20 °C' : `motor at ${deg(soak())}`}`, iron, Q5.map((x) => `${scaleAt(x, span(), wide)}${x === 1 ? ' °C' : ''}`), asRead ? 'Worked out from the calculated temperatures. What bare metal mirrors is drawn.' : `${mode === 'studio' ? `Calculated for a firing at 20 °C. ${making ? 'In Design you can move the time and see' : 'Move the time to see'} the heat soak through.` : 'Case and nozzle are calculated. The exhaust and the ground are drawn.'}${bandSay(mode === 'studio' ? D : shotDesign())}${caseSays()}`, irChoice(), h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; scaled = true; legend(); } }));
+    if (view === 'ir') put('Infrared camera', `${asRead ? 'What the camera reads' : 'Temperature'}, ${mode === 'studio' ? 'firing at 20 °C' : `motor at ${deg(soak())}`}`, iron, Q5.map((x) => `${scaleAt(x, span(), wide && !cool())}${x === 1 ? ' °C' : ''}`), asRead ? 'Worked out from the calculated temperatures. What bare metal mirrors is drawn.' : `${mode === 'studio' ? `Calculated for a firing at 20 °C. ${making ? 'In Design you can move the time and see' : 'Move the time to see'} the heat soak through.` : 'Case and nozzle are calculated. The exhaust and the ground are drawn.'}${bandSay(mode === 'studio' ? D : shotDesign())}${caseSays()}`, irChoice(), h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; scaled = true; legend(); } }));
     else if (view === 'uv') put('Ultraviolet camera', '', (x) => [x * x * 0.8 + 0.1 * x, x * x * 0.7, x], ['Dark', 'Bright'], 'Drawn. The flame is bright in UV, and cool smoke does not hide it here.');
     else if (view === 'lamp') put('UV lamp and penetrant', '', null, [], 'Example: a case with a missed weld flaw, not your motor. Dye bleeds out of the flaw and glows green. It only finds flaws that are open to the surface.', h('a', { href: `${site}make/ndt/`, target: '_blank', rel: 'noopener' }, 'NDT'));
     else if (mode === 'range' && cfd) put(QUANTITIES.find(([v]) => v === exhaust.quantity)![1], 'CFD of this motor', turbo, cfdEnds, pointed || CFD_NOTE);
@@ -622,7 +623,9 @@ function start() {
   /** The temperature of the motor before ignition, and the ends of the colour scale of the infrared camera, °C. The scale opens for a cold motor and for a hot case. */
   /** The full scale is for the flame. When it is out, the camera goes to the scale of the case by itself, or one would hardly see the heat soak through: the case gains a hundred degrees on a scale of three thousand. A scale that the player has set stays. */
   const autoScale = (out: boolean) => { if (scaled || wide !== out) return; wide = !out; if (view === 'ir') legend(); };
-  const soak = () => (mode === 'studio' ? 20 : (heat?.tempC ?? temp())), span = (): [number, number] => [Math.min(wide ? -20 : 10, soak() - (wide ? 20 : 10)), wide ? 3000 : Math.max(150, 50 * Math.ceil(((mode === 'studio' ? bench : heat)?.bondPeak ?? 0) / 50))];
+  // before the ignition nothing in the picture is hot. With people in the yard the camera takes the scale that shows them, up to the last moment, unless the player has set one
+  const cool = () => mode === 'range' && wide && !scaled && t < -0.3 && folkMany() > 0;
+  const soak = () => (mode === 'studio' ? 20 : (heat?.tempC ?? temp())), span = (): [number, number] => cool() ? coolSpan(soak()) : [Math.min(wide ? -20 : 10, soak() - (wide ? 20 : 10)), wide ? 3000 : Math.max(150, 50 * Math.ceil(((mode === 'studio' ? bench : heat)?.bondPeak ?? 0) / 50))];
   // ---- sensors: places on the motor where the computed temperature is read ----
   interface Probe { key: string; name: string; x: number; r: number; th: number; read(h: Heat, t: number, n: Readonly<Float32Array>): number }
   let probes: Probe[] = [], probesOf: MotorDesign | null = null;
@@ -973,7 +976,7 @@ function start() {
     since += dt; draw ??= mode === 'range' || busy || asked > 0 || turning > 0 || (view !== 'normal' && dev < 1) || since > 1;
     if (view !== 'normal' && draw) {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, sky: mode === 'studio' ? 20 : -5, lamp: 70, read: asRead ? camE : 0 });
-      const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide ? 1 : 0; s.uT.value = clock % 10;
+      const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide && !cool() ? 1 : 0; s.uT.value = clock % 10;
     }
     if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (hallView.on) hallView.hall!.draw(renderer, cam); if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } compose(); drawTags(); tellBar(); if (mode === 'studio' && !hallView.on) { cube.turn(cam); drawDims(); drawNames(); chief_.label(studio.beside, studio.body.x0, D.caseOd / 2000, (x, y) => onScreen(x, y, 0)); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
     if (asked) asked--; if (turning) turning--; return !!draw;

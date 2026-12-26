@@ -1,4 +1,5 @@
 // The people in the machine hall: they keep to the free floor and apart from each other, most of what they do is work, one act at a time, and nobody stands before the machine that is looked at.
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -9,7 +10,7 @@ import { CUT, HIGH_UP, LOW_ONES, crowd, isles, lane, marks, middle, shows, type 
 import { HALL, hallFor, type StationKey } from '../src/lib/game/hallplan.ts';
 import { KEPT, diceOf, makeDealer } from '../src/lib/game/deal.ts';
 import { JOINT, PARTS } from '../src/lib/game/gait.ts';
-import { SKITS } from '../src/lib/game/skits.ts';
+import { CHORES, SKITS } from '../src/lib/game/skits.ts';
 import { makeTroupe, someone, type Troupe } from '../src/lib/game/stage.ts';
 import { inside } from '../src/lib/game/ways.ts';
 
@@ -103,6 +104,22 @@ test('the switch takes everything with it: the people, what they hold, the thing
 test('in the picture: more people where there is room for them, the shadows are drawn again only when a thing comes or goes, and nobody plays while the plan is played', () => {
   const told: string[] = [], { folk, step } = stage({ dealer: makeDealer([], (l) => { told.push(l[0]); }) }); folk.luck = 4; folk.many = 7; step(1); const few = folk.now.n!; folk.many = 14; step(1); assert.ok(folk.now.n! > few && folk.now.n! <= 14 && few >= 5 && few <= 7); assert.equal(step(10), 0, 'the shadows stay'); folk.enter(); told.length = 0; step(60, 0.1, true, true); assert.equal(told.length, 0, 'an act while the plan is played'); folk.enter(); step(90, 0.1); assert.ok(told.length > 0, 'and when it is over they play again');
   folk.quiet = true; folk.enter(); step(1); const a = JSON.stringify(folk.now); step(5); assert.equal(JSON.stringify(folk.now), a, 'they stand still for somebody who asked for less movement');
+});
+
+// DEALS=1000 for a long run, FROM: the first of them
+const DEALS = +(process.env.DEALS ?? 3), FROM = +(process.env.FROM ?? 0);
+test('any head count from none to more than there are now, at every station, with and without the plan: no error, and an act for two or three is not dealt when there are fewer', () => {
+  const size = new Map([...SKITS, ...CHORES].map((k) => [k.id, k.n])), o = new Float32Array(PARTS.many), look = (what: string, q: Troupe | null) => { if (!q) return; for (let t = 0; t < 40; t += 1.3) { for (let i = 0; i < q.n; i++) if (q.draw(o, 0, i, t, t)) assert.ok(o.every(Number.isFinite), what); q.things(t); } for (const p of q.plays) assert.ok(p.who.length === size.get(p.id) && new Set(p.who).size === p.who.length && p.who.every((i) => i < q.n), `${what}: ${p.id} with ${p.who} of ${q.n}`); };
+  for (let n = 0; n <= 9; n++) for (const [k, key] of KEYS.entries()) for (const acts of [true, false]) for (let s = FROM; s < FROM + DEALS; s++) { const { plan, name } = plans[s % plans.length], seed = 100 * s + 10 * n + k, what = `${n} people, ${name}, ${key}, deal ${seed}`; if (n) look(what, crowd(plan, of(seed, n, { acts }), s % 2 ? key : undefined)); look(`${what}, behind it`, lane(plan, key, of(seed, n, { acts }))); }
+});
+
+test('the page of the hall: the number of people, the station and the plan change at any moment, and it goes on', () => {
+  for (let s = FROM; s < FROM + 4 * DEALS; s++) { const { folk, cam } = stage(), dice = diceOf(s); folk.luck = 90 * s; let many = s % 10, key = KEYS[s % KEYS.length], wide = dice() < 0.5, busy = false, plan = plans[s % plans.length].plan; for (let k = 0; k < 160; k++) { const d = dice(); if (d < 0.1) many = Math.floor(dice() * 10); else if (d < 0.2) key = KEYS[Math.floor(dice() * KEYS.length)]; else if (d < 0.25) wide = !wide; else if (d < 0.3) busy = !busy; else if (d < 0.32) folk.quiet = dice() < 0.4; else if (d < 0.34) folk.enter(); else if (d < 0.35) plan = plans[Math.floor(dice() * plans.length)].plan; folk.many = many; folk.step(0.3, plan, key, wide, busy, cam.position, 1); const now = folk.now; assert.ok((now.n ?? 0) <= Math.max(many, 0), `${now.n} of ${many}`); } folk.many = 0; for (let k = 0; k < 4; k++) folk.step(0.3, plan, key, wide, busy, cam.position, 1); assert.deepEqual([folk.now.count, folk.now.held, folk.group.visible], [0, 0, false]); }
+});
+
+test('a view of the workshop that is asked for before the workshop stands waits for it', () => {
+  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), aim = /const aimAt = \(name: string, time = 0\.5\) => \{([^\n]*)/.exec(page)![1], put = (made: boolean) => { const did: string[] = [], state = { wish: '' }; const run = new Function('name', 'time', 'hallView', 'marks', 'viewOf', 'did', 'state', `let wish = state.wish; try { ${/^[^;]*;[^}]*\}/.exec(aim)![0]} did.push('goes'); } finally { state.wish = wish; }`); run('hall.wide', 0, { hall: made ? {} : null }, () => did.push('marks'), null, did, state); return { did, wish: state.wish }; };
+  assert.deepEqual(put(false), { did: ['marks'], wish: 'hall.wide' }, 'nothing is asked of a workshop that is not there'); assert.deepEqual(put(true), { did: ['goes'], wish: '' }); assert.match(page, /const w = wish; aimAt\(w \|\| `hall\.\$\{view\}`, time\)/, 'and the workshop takes it up');
 });
 
 test('somebody who is looked at for three seconds may wave, once in a deal, and never while they play', () => {
