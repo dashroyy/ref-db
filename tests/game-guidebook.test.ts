@@ -3,13 +3,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { GROUPS, HOWTO } from '../src/lib/game/begin.ts';
+import { MISSIONS, PHASE_SAYS } from '../src/lib/game/missions.ts';
+import { choicesOf as groupsOf } from '../src/lib/game/making.ts';
 import { FIELDS, LATER, burnBackOf, caseLimit, review, sizeThroat } from '../src/lib/game/contract.ts';
 import { endOf, type Stand } from '../src/lib/game/ends.ts';
 import { lookFor } from '../src/lib/game/asking.ts';
 import { glossary } from '../src/lib/game/glossary.ts';
 import { bondOf, gasTemp } from '../src/lib/game/heat.ts';
 import { CHOICES, PART_NAMES } from '../src/lib/game/options.ts';
-import { WORDS } from '../src/lib/game/words.ts';
+import { WORDS, wordFor } from '../src/lib/game/words.ts';
+import { SANDBOX } from '../src/lib/game/contract.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import { fire, metalOf, propOf } from '../src/lib/game/motor.ts';
 import { EVEN, RUBBER, SHAPES, SHOWN, SMALL, THROAT, alongNozzle, behind, crossing, cutAt, doesOf, placeAt, settleAt, shotOf } from '../src/lib/game/works.ts';
@@ -68,6 +71,21 @@ test('“cheaper” is something to do: Guide answers with the way to the table 
   for (const q of ['cheaper', 'how do I lower the cost', 'why is it so expensive', 'how do I make it cheaper', 'cheap', 'too expensive', 'price']) { const f = lookFor(q); assert.equal(f.ways[0], 'cost', `“${q}”`); assert.ok(!f.word, `“${q}” opens a word before the way`); }
   const e = endOf('cost', { bench: 'contract', found: null, done: false })!; assert.deepEqual(e.at, ['#bill', '#plan']); assert.match(src('game/makepage.ts'), /className: 'bill', id: 'bill'/); const look = src('game/looktest.ts'); assert.match(look, /cost: \(\) => lead\(\{ make: 'plan' \}\)/); assert.match(look, /if \(to\.make === 'plan'\) \{ const toBill = /);
   assert.equal(lookFor('cost').words[0].name, 'Cost', 'the word itself is still found by its name'); assert.equal(lookFor('cost of one motor').words[0].name, 'Cost of one motor');
+});
+
+test('the words that a beginner did not know: Guide finds each, each says what it is, and it stands one rest or tap away where it is met', () => {
+  const first = (q: string) => lookFor(q).words[0]?.name, says = (name: string) => glossary().find((w) => w.name === name)!.say;
+  for (const [q, name] of [['sustain', 'Evenness of the sustain'], ['closure joint', 'Joint'], ['mandrel', 'Mandrel'], ['what is a mandrel', 'Mandrel'], ['exit ÷ outside pressure', 'Exit ÷ outside pressure'], ['port ÷ throat area', 'Port ÷ throat area'], ['burst factor', 'Burst factor'], ['borescope', 'Borescope'], ['proof test', 'Proof test'], ['what is a proof test', 'Proof test'], ['reference site', 'REF·DB'], ['the reference site', 'REF·DB'], ['select', 'Phases of the campaign'], ['verify', 'Phases of the campaign'], ['detail', 'Phases of the campaign'], ['what does Select mean', 'Phases of the campaign'], ['where it is thick', 'One thickness or two']]) assert.equal(first(q), name, `“${q}”`);
+  for (const q of ['size phase', 'join phase', 'size', 'join']) assert.ok(lookFor(q).words.slice(0, 2).some((w) => w.name === 'Phases of the campaign'), `“${q}” does not bring the phases`); assert.equal(lookFor('size').ways[0], 'part', 'and a chapter keeps its place'); assert.equal(lookFor('the bill').ways[0], 'cost');
+  // each says what the word itself is, not only how it is worked out
+  for (const w of ['Boost ÷ sustain thrust', 'Evenness of the sustain']) assert.match(says(w), /sustain (?:is )?the weaker, longer push that follows/, w); assert.match(says('Exit ÷ outside pressure'), /the exit, the wide end of the nozzle/); assert.match(says('Port ÷ throat area'), /the port, the hole through the charge, ÷ that of the throat, the narrowest place of the nozzle/);
+  assert.match(says('Burst ÷ maximum expected'), /A customer’s letter calls this number the burst factor\.$/); assert.match(says('Burst factor'), /The line “Burst ÷ maximum expected” is this number/); assert.match(says('Mandrel'), /^The round former that a case is made on/); assert.match(says('Proof test'), /pumped up beyond the highest pressure/); for (const m of MISSIONS) { assert.ok(PHASE_SAYS[m.name], m.name); if (m.name !== 'Finale') assert.ok(says('Phases of the campaign').includes(`${m.name} (`), m.name); }
+  // where they stand
+  assert.match(src('game/makepage.ts'), /h\('summary', \{\}, h\('h2', \{\}, \.\.\.term\(c\.title\)\)/, 'the headings of Make'); for (const g of groupsOf(SANDBOX)) assert.ok(wordFor(g.title), g.title); const camp = src('game/campaign.ts'); assert.match(camp, /h\('b', \{\}, \.\.\.named\(m\.name, phaseSays\(m\.name\)\)\)/, 'the phases on the board'); assert.ok(!/the reference site/.test(camp)); assert.match(camp, /\.\.\.lettered\(m\.order\.text\.join\(' '\)\)/); assert.match(src('game/panel.ts'), /\.\.\.lettered\(order\.text\.join\(' '\)\)/, 'the letter on the bench');
+  assert.match(src('game/words.ts'), /\[\/\\bburst factor\\b\/i, 'Burst factor'\]/); assert.ok(MISSIONS.some((m) => /burst factor/.test(m.order.text.join(' '))));
+  // and what took two readings is said another way
+  const all = ['lib/game/risk.ts', 'lib/game/advice.ts', 'lib/game/options.ts', 'lib/game/words.ts', 'lib/game/most.ts', 'lib/game/workshop.ts', 'game/rack.ts', 'game/campaign.ts'].map(src).join('\n'); for (const old of ['with the nozzle sized to it', 'more room above the impulse', 'Where it is thick', 'A mandrel, an oven', 'The bill']) assert.ok(!all.includes(old), old);
+  assert.match(all, /Wound on a mandrel, a round former; an oven, only 120 °C\./); assert.match(all, /The mandrels, the round formers that a tube is rolled out on,/);
 });
 
 // ---- where a chapter ends ----

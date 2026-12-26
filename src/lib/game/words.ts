@@ -35,6 +35,10 @@ export const WORDS: Record<string, string> = {
   'Tube, liner, charge': 'The tube, its insulation (the liner) and the charge. The domes, the closures and the nozzle are in the total mass, but not in this number.',
   'Cost of one': 'One motor of the batch, with its share of the tools and of the work that has to be done again. The metal and rubber prices are from this site; the propellant prices and the cost of the work are game values.',
   // how it is made
+  'Proof test': 'Each case is filled with water and pumped up beyond the highest pressure that it will meet, before it gets its charge. A case with a flaw that would burst it later bursts here, in the shop, where it costs a case and no motor.',
+  'Route of the case': 'How the tube is made: rolled from sheet and welded, stretched thin by rollers without a seam, cut from solid bar, or wound from fibre. Each has its price, its days and its flaws.',
+  'Inspection of the case': 'A look for flaws in the wall before the case is used: with a dye, by X-ray, or by ultrasonic. What is found is repaired or scrapped in the shop.',
+  'Inspection of the charge': 'A look at the cast propellant before it is fired: an X-ray shows where it has come away from the case, a borescope shows cracks that are open to the port.',
   Borescope: 'A camera on a rod that looks into the port. It finds cracks that are open to the port. It cannot see whether the charge sticks to the case; an X-ray can.',
   'Cost of one motor': 'All that the batch costs, shared by its motors: tools that are paid once, what each motor takes, and what has to be done again. Work, prices of tools and flaw rates are game values.',
   'Working days': 'From the order to the delivery of the last motor. The longest chain of steps sets the date. Every number of days is a game value.',
@@ -70,7 +74,7 @@ export const WORDS: Record<string, string> = {
   // the insulation
   Thickness: 'Insulation on the tube, under the charge. Heat needs about four times as long to cross twice the thickness.',
   'Thickness at the ends': 'Insulation at the front dome and at the nozzle end, beyond the charge. The gas reaches it from ignition. The tube needs less only where the charge covers it for most of the burn, and not beside gaps or burning ends.',
-  'Where it is thick': 'The case needs the thickest insulation where the flame reaches it first: beside gaps, burning ends and grooves, and behind the shape with the thinner web. Elsewhere it can be thin.',
+  'One thickness or two': 'The insulation has one thickness all along, or a second one where more is needed. The case needs the thickest where the flame reaches it first: beside gaps, burning ends and grooves, and behind the shape with the thinner web.',
   'Thickness where the flame is early': 'Insulation beside gaps, burning ends and grooves, and behind the shape with the thinner web. The other thickness is for the rest of the case.',
   'Case where the flame is early': 'The hottest that the case gets under the thicker insulation, where the flame comes long before the end. The best split makes it as hot as the case behind the thin part.',
   'Behind the charge, fired at': AT_20, 'At the ends, fired at': AT_20,
@@ -126,7 +130,7 @@ export const WORDS: Record<string, string> = {
   'Burning edge': 'How long the flame is in a cut across the charge. Times the length of the charge that is the burning surface, which sets the pressure and the thrust.',
   'Burning area, max ÷ min': 'How much the burning surface changes during the burn. Close to 1 the pressure stays level, and the case is used well all the time.',
   'Pressure at the end ÷ at the start': 'Read from the trace, without the tail: the pressure just before the flame reaches the case ÷ that at ignition. Below 1 the trace falls: the burning surface gets smaller, or the throat gets wider.',
-  'Port ÷ throat area': 'A port that is small for its throat makes the gas fast, and fast gas makes the charge burn faster near the nozzle. A usual first screen asks for 2 or more.',
+  'Port ÷ throat area': 'The open area of the port, the hole through the charge, ÷ that of the throat, the narrowest place of the nozzle. A tight port makes the gas fast, and fast gas makes the charge burn faster near the nozzle. A usual first screen asks for 2 or more.',
   // the propellant
   'Burn rate at 7 MPa': 'How fast the burning surface moves back, at 7 MPa and 20 °C.',
   'Pressure exponent': 'The n in rate = a · pⁿ: how closely the burn rate follows the pressure. With a high n every small fault makes the pressure jump.',
@@ -171,7 +175,7 @@ export const WORDS: Record<string, string> = {
   'Nozzle inside the case ÷ diameter': 'How far the throat moves into the case. The motor gets shorter by it, and a little of the thrust is lost.',
   'Tube length ÷ diameter': 'Length of the blast tube against the case diameter. Something else can stand round it, but the tube adds mass, and its wall is hot from ignition.',
   'Tube area ÷ throat area': 'A wide tube keeps the gas slow, so little pressure is lost. A narrow one leaves more room round it.',
-  'Exit ÷ outside pressure': 'Pressure of the jet at the exit ÷ that of the air outside. 1 is a perfect match. Below about 0.4 the jet comes off the wall of the cone, and the rest of the cone does nothing. That happens in the tail of nearly every firing.',
+  'Exit ÷ outside pressure': 'Pressure of the jet at the exit, the wide end of the nozzle, ÷ that of the air outside. 1 is a perfect match. Below about 0.4 the jet comes off the wall of the cone, and the rest of the cone does nothing. That happens in the tail of nearly every firing.',
   'Jet off the wall': 'At a low pressure the air outside pushes in behind the jet, which then leaves the wall of the cone (separation). The cone beyond that place gives no thrust.',
   'Combustion not finished': 'Some of the gas leaves before all in it has burned. The longer it stays in the chamber, the less is lost. The size of this loss is a game value.',
   'Standard specific impulse': 'The specific impulse worked out for one agreed case, so that motors and propellants can be compared: 6.9 MPa in the chamber, a cone that fits the air at sea level, and a half-angle of 0°.',
@@ -190,8 +194,8 @@ export const WORDS: Record<string, string> = {
   // comparing
   'Impulse ÷ mass': 'Impulse for each kilogram of the whole motor: a good single number to compare motors of different size.',
   'Mean thrust': 'The average while the pressure is above a tenth of its peak.',
-  'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak of the hottest firing, with a little more because no two motors are the same.',
-  'Burst factor': 'Burst pressure ÷ maximum expected pressure.',
+  'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak of the hottest firing, with a little more because no two motors are the same. A customer’s letter calls this number the burst factor.',
+  'Burst factor': 'Burst pressure ÷ maximum expected pressure: how many times the highest pressure to expect the motor can take. The line “Burst ÷ maximum expected” is this number, and the order sets its limit.',
   // the special demands of an order
   'Length of the motor': 'From the front plug to the exit of the nozzle, with everything between. The motor has to fit into a place that is already there.',
   'Particles in the exhaust': 'The share of the exhaust that is solid particles. They make the smoke, and they wear the nozzle.',
@@ -200,8 +204,8 @@ export const WORDS: Record<string, string> = {
   'Growth of the throat': 'How much larger the area of the throat is after the firing. The insert, the gas, the pressure and the time set it.',
   'Outside of the case': 'The hottest that the outer surface gets, often long after the burn. Something that cannot take the heat is close to it.',
   'Peak thrust': 'The highest push at any moment of the firing. The structure that holds the motor has to take it, so an order that limits it counts the hottest firing.',
-  'Boost ÷ sustain thrust': 'Mean thrust while the first quarter of the impulse is made ÷ mean thrust from 40 to 90% of it, at 20 °C. Two shapes in one charge make two levels.',
-  'Evenness of the sustain': 'Largest ÷ smallest thrust while the motor makes 40 to 90% of its impulse, at 20 °C. 1 is a perfectly level push.',
+  'Boost ÷ sustain thrust': 'The boost is the strong push at the start, the sustain the weaker, longer push that follows. This is the mean thrust while the first quarter of the impulse is made ÷ that from 40 to 90% of it, at 20 °C. Two shapes in one charge make two levels.',
+  'Evenness of the sustain': 'The sustain is the weaker, longer push that follows the strong start. This is its largest ÷ its smallest thrust, while the motor makes 40 to 90% of its impulse, at 20 °C. 1 is a perfectly level push.',
   'Slim tail behind the case': 'Something has to fit round the back of the motor. A blast tube sets the nozzle that far behind the case, and is much thinner than the case.',
   // the range
   // the order, the call and the score

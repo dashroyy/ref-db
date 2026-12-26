@@ -27,7 +27,7 @@ export interface Lever { word: string; to: Place }
 /** The groups of Make by the names of their headings. */
 export const MAKE_WORDS = { route: 'Route of the case', look: 'Inspection of the case', proof: 'Proof test', charge: 'Inspection of the charge' } as const;
 /** A choice by the name that the lists give it: its label alone would be "Material" three times. */
-export const choiceWord = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'Where it is thick': 'Insulation: one thickness or two', Insert: 'Throat insert', Shape: 'Cone shape', Joint: 'Closure joint' })[c.label] ?? c.label;
+export const choiceWord = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'One thickness or two': 'Insulation: one thickness or two', Insert: 'Throat insert', Shape: 'Cone shape', Joint: 'Closure joint' })[c.label] ?? c.label;
 const made = (k: keyof typeof MAKE_WORDS) => (): Lever[] => [{ word: MAKE_WORDS[k], to: { make: k } }];
 const pick = (key: string) => (d: MotorDesign): Lever[] => { const c = choiceOf(key); return choicesOf(c.part, d).includes(c) ? [{ word: choiceWord(c), to: { part: c.part, choice: key } }] : []; };
 /** A size by a name that says its part too: inside its pane the insulation is only "Thickness". */

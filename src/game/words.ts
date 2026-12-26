@@ -19,6 +19,14 @@ export const termAs = (shown: string, label: string): (Node | string)[] => { con
 export const saysOf = (label: string): Record<string, string> => { const say = wordFor(label), fig = figureOf(label); return say ? { 'data-word': label, 'data-say': say, ...(hasFigure(fig) ? { 'data-fig': fig } : {}) } : {}; };
 /** The "?" for such a thing, for a finger and for the keyboard. It is never the sign of a film: in a row of names the signs would crowd. The box has the picture all the same. Null if the word has no meaning. */
 export const ask = (label: string): HTMLElement | null => { const says = saysOf(label); return says['data-say'] ? h('button', { type: 'button', className: 'q', textContent: '?', 'aria-label': `${label}: ${says['data-say']}`, ...says }) : null; };
+/** A customer writes in the words of customers. Where the page has another name for one of them, the word in the letter brings the box of that name: the “burst factor” of a letter is the limit of “Burst ÷ maximum expected”. Each once. */
+const IN_LETTERS: [RegExp, string][] = [[/\bburst factor\b/i, 'Burst factor'], [/\bproof tests?\b/i, 'Proof test'], [/\bborescope\b/i, 'Borescope']];
+export function lettered(text: string): (Node | string)[] {
+  const found = IN_LETTERS.flatMap(([re, label]) => { const m = re.exec(text); return m && wordFor(label) ? [{ at: m.index, t: m[0], label }] : []; }).sort((a, b) => a.at - b.at), out: (Node | string)[] = []; let at = 0;
+  for (const f of found) { if (f.at < at) continue; out.push(text.slice(at, f.at), ...termAs(f.t, f.label)); at = f.at + f.t.length; } out.push(text.slice(at)); return out;
+}
+/** A name that is no label of a row and has a meaning all the same, such as a phase of the campaign: the word with its dotted line, and its "?". */
+export const named = (word: string, say: string): Node[] => [h('span', { className: 't' }, word), h('button', { type: 'button', className: 'q', textContent: '?', 'data-word': word, 'data-say': say, 'aria-label': `${word}: ${say}` })];
 /** The sign of a word that has a picture. */
 export const film = () => svg('svg', { viewBox: '0 0 16 12', 'aria-hidden': 'true' }, svg('path', { d: 'M.6.6h14.800v10.800H.6zM6 3.200v5.600l4.800-2.800z' }));
 const mark = (label: string, say: string, now?: Now | CallNow, fig = figureOf(label)) => { const b = h('button', { type: 'button', className: 'q', textContent: '?', 'data-word': label, 'data-say': say, 'aria-label': `${label}: ${say}` }); if (!hasFigure(fig)) return b; b.classList.add('has-film'); b.replaceChildren(film()); b.dataset.fig = fig; if (now) b.dataset.now = JSON.stringify(now); b.setAttribute('aria-description', `Picture: ${sceneOf(fig).alt}`); return b; };

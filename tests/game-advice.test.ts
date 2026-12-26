@@ -36,7 +36,7 @@ test('with pauses the answer is the same, the first one comes early, and nobody 
 
 test('the words of an answer', () => {
   const a = (kind: string, d: Partial<typeof STARTER>, o: Partial<Advice> = {}) => wayOf(STARTER, { d: { ...STARTER, ...d }, kind, breaks: [], worse: [], meets: [], ...o }), q = { key: 'heat', label: 'Case behind insulation' };
-  assert.deepEqual(a('wall', { wall: 1 }).rows.map((r) => [r.label, r.now]), [['Wall', '0.8 mm']]); assert.equal(a('wall', { wall: 1 }).note, ''); assert.equal(a('length', { throatD: 50 }).note, 'with the nozzle sized to it'); assert.deepEqual(rowsOf('cover', STARTER).map((r) => r.label), ['Insulation', 'Insulation at the ends'], 'two rows that go together are both named');
+  assert.deepEqual(a('wall', { wall: 1 }).rows.map((r) => [r.label, r.now]), [['Wall', '0.8 mm']]); assert.equal(a('wall', { wall: 1 }).note, ''); assert.equal(a('length', { throatD: 50 }).note, 'with the nozzle resized to keep the pressure'); assert.deepEqual(rowsOf('cover', STARTER).map((r) => r.label), ['Insulation', 'Insulation at the ends'], 'two rows that go together are both named');
   assert.equal(a('wall', {}, { breaks: [q], meets: ['Total impulse', 'Burst'] }).note, 'but then “Case behind insulation” is missed, meets “Total impulse” and “Burst” too'); assert.equal(rowsOf('route', STARTER)[0].make, 'route'); assert.deepEqual(['caseMat', 'insul', 'contour'].map((k) => rowsOf(k, STARTER)[0].label), ['Case material', 'Insulation material', 'Cone shape']);
 });
 
