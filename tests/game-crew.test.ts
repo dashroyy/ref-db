@@ -1,4 +1,5 @@
 // The people at the test range: nobody goes through a wall or through anybody, nobody is outside while a motor burns, nobody jumps, nobody stands before the motor, and all of that whatever is dealt.
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOOR, DOORS, MOST, PANES, SIREN, TOP_PACE, makeRange, shutFrom, type DealOf, type Fired, type Ground, type Part, type Troop } from '../src/lib/game/crew.ts';
@@ -158,4 +159,7 @@ test('whoever rolls lies on the ground all the way round: not in it, and not abo
 
 test('one door slams before the ignition, the last one, however many people there are', () => {
   let n = 0; for (let seed = 1; seed < 40; seed++) { const f = fired(four, seed), was = DOORS.map(() => 0); let slams = 0, last = -9; for (let t = -6; t < 0; t += 0.0167) { let shut = false; DOORS.forEach((_, d) => { const k = f.door(d, t); if (k === 0 && was[d] > 0) shut = true; was[d] = k; }); if (shut) { last = t; if (shutFrom(f, t)) slams++; } } if (last > -9) { n++; assert.equal(slams, 1, `deal ${seed}: ${slams} slams`); } } assert.ok(n > 30, `${n} firings with a door`);
+});
+test('the people are off until the player turns them on', () => {
+  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /localStorage\.getItem\(FOLK_KEY\) === 'yes'; \} catch \{ return false; \}/); assert.match(page, /localStorage\.setItem\(FOLK_KEY, v \? 'yes' : 'no'\)/);
 });

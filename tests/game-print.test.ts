@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
-import { ABOUT, MOST, PRINT, blocked, printFile, printSet, simple, solidsFor, spans, type PrintSet } from '../src/game/print.ts';
+import { ABOUT, MOST, PRINT, blocked, printFile, printSet, room, simple, solidsFor, spans, type PrintSet } from '../src/game/print.ts';
 import { crc32, modelXml } from '../src/lib/game/threemf.ts';
 import type { Pt } from '../src/lib/game/outline.ts';
 import { SANDBOX, setField } from '../src/lib/game/contract.ts';
@@ -29,7 +29,7 @@ function sound(s: PrintSet, say: string) {
 
 test('every ready-made motor comes apart into closed parts that go back together', () => { for (const t of TEMPLATES) { const b = buildTemplate(t) as MotorDesign | { design: MotorDesign }, d = 'design' in b ? b.design : b; for (const cut of [true, false]) sound(printSet(d, { ...PRINT, cut }), `${t.name} ${cut}`); } });
 test('so does a charge whose port was drawn by hand, in a small motor and in a large one', () => { for (const s of STARTS) for (const od of [80, 200, 380]) { const d = startFrom(setField(SANDBOX, 'caseOd', od, true, true), s.key); sound(printSet(d, { ...PRINT, cut: od !== 200 }), `${s.key} ${od}`); } });
-test('so do forty motors drawn at random, with any of the choices', () => { const r = random(2024); for (let i = 0; i < 40; i++) sound(printSet(randomMotor(r), { ...PRINT, cut: i % 3 > 0, longest: i % 2 ? 200 : 300 }), `#${i}`); });
+test('so do forty motors drawn at random, with any of the choices', () => { const r = random(2024); for (let i = 0; i < 40; i++) { const s = printSet(randomMotor(r), { ...PRINT, cut: i % 3 > 0, longest: i % 2 ? 200 : 300 }); sound(s, `#${i}`); for (const p of s.parts) if (p.key === 'insulation') assert.ok(room(s.parts[0].o, p.o) > 0.4 * PRINT.gap, `#${i}: ${p.name} has ${room(s.parts[0].o, p.o)} mm in the case`); } });
 test('the model keeps the shape: its length, and the gap between the parts', () => {
   const s = printSet(SANDBOX), x = s.parts[0].o.map((p) => p[0]), long = Math.max(...x) - Math.min(...x); assert.ok(long <= PRINT.longest && long > PRINT.longest - 3, `${long}`); for (const t of TEMPLATES) { const b = buildTemplate(t) as MotorDesign | { design: MotorDesign }, q = printSet('design' in b ? b.design : b, { ...PRINT, longest: 150 }); for (const p of q.parts) { const v = p.o.map((w) => w[0]); assert.ok(Math.max(...v) - Math.min(...v) < 151.5, `${t.name} ${p.name}`); } }
   const tight = printSet(SANDBOX, { ...PRINT, gap: 0.1 }), loose = printSet(SANDBOX, { ...PRINT, gap: 0.4 }), bore = (q: PrintSet) => { const c = spans(q.parts[0].o, 0)[0], i = spans(q.parts.find((p) => p.key === 'insulation')!.o, 0)[0]; return c[0] - i[1]; }; assert.ok(Math.abs(bore(tight) - 0.1) < 0.05 && Math.abs(bore(loose) - 0.4) < 0.05, `${bore(tight)} ${bore(loose)}`);

@@ -9,7 +9,7 @@ import { at200, sizeOf } from '../lib/game/size.ts';
 import { chargeOf, type MotorDesign } from '../lib/game/motor.ts';
 
 const TAU = 2 * Math.PI, EPS = 0.002, ROUND = 5, EVEN = 12; // mm on each side of a flat face; parts of a round corner; even parts over the whole charge
-const SHRINK = 0.15; // mm between the charge and the insulation, so that the two do not share a surface
+export const SHRINK = 0.15; // mm between the charge and the insulation, so that the two do not share a surface
 type Webs = ArrayLike<number> | null | undefined;
 
 /** The web that has burned at a place: straight between the lengths of the march, and with a step where the port has one, as in portburn.ts. `webs` are those of a Frame, mm in the real size; without them it is `y` everywhere. */

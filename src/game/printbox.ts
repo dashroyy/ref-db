@@ -1,8 +1,8 @@
-// The window that gives the motor as a printable model: a drawing of it, its parts in the order in which they go together, a few choices, and one button. The way in is easy to miss, on purpose.
+// The window that gives the motor as a model, for a printer, a viewer or a CAD program: a drawing of it, its parts in the order in which they go together, a few choices, and one button. The way in is easy to miss, on purpose.
 import type { MotorDesign } from '../lib/game/motor.ts';
 import type { Pt } from '../lib/game/outline.ts';
 import { h } from './dom.ts';
-import { ABOUT, PRINT, printFile, printSet, type Part, type PrintSet } from './print.ts';
+import { ABOUT, PRINT, bentPort, printFile, printSet, stlFile, wayIn, type Part, type PrintSet, type Printing } from './print.ts';
 import { makeWindow } from './report.ts';
 
 const LENGTHS = [100, 150, 200, 250, 300], GAPS: [number, string][] = [[0.1, '0.1 mm, tight'], [0.2, '0.2 mm, usual'], [0.3, '0.3 mm, loose'], [0.4, '0.4 mm, very loose']];
@@ -29,24 +29,39 @@ function drawing(s: PrintSet): string {
   }).join('');
   return `<svg viewBox="${f(x0 - pad)} ${f(-R - pad)} ${f(x1 - x0 + 2 * pad)} ${f(2 * (R + pad))}" role="img" aria-label="The model cut along its axis, every part in its own colour"><g stroke="#17191b" stroke-width="0.7" vector-effect="non-scaling-stroke" stroke-linejoin="round">${shapes}</g></svg>`;
 }
-const HOW: Record<string, string> = { case: 'Start with it', closure: 'Into the case from the rear, with all that is in it' };
+type Format = '3mf' | 'stl' | 'step';
+/** The formats, with what each is for. `ends`: what the name of its file ends with. The writer of a STEP file is large and seldom asked for, so it is loaded when it is. */
+const FORMATS: Record<Format, { name: string; say: string; ends: string; type: string; file(s: PrintSet, o: Printing, name: string): Promise<BlobPart> }> = {
+  '3mf': { name: '3MF', say: 'For printing in colour: one file with all parts, each in its own colour.', ends: '.3mf', type: 'model/3mf', file: async (s, o, name) => (await printFile(s, o, name)) as BlobPart },
+  stl: { name: 'STL', say: 'For any printer or viewer: one file for each piece, all in one zip. STL has no colour.', ends: '-stl.zip', type: 'application/zip', file: async (s, o, name) => (await stlFile(s, o, name)) as BlobPart },
+  step: { name: 'STEP', say: 'For a CAD program: an assembly of solids with true round faces, each named and coloured.', ends: '.step', type: 'model/step', file: async (s, o, name) => (await import('./cad.ts')).cadFile(s, o, name) },
+};
 
 /** `design`: the motor on the bench, asked for when the window opens. */
 export function makePrintBox(design: () => MotorDesign) {
-  const win = makeWindow('print', 'Print this motor'), o = { ...PRINT }; let job = 0, set: PrintSet | null = null;
+  const win = makeWindow('print', '3D print or CAD file'), o = { ...PRINT }; let job = 0, set: PrintSet | null = null, format: Format = '3mf', lying: boolean | null = null; // lying: put together or side by side, once the player has chosen. Until then a CAD program gets the motor and a printer gets its plate
   const pick = (label: string, list: [string, string][], now: string, to: (v: string) => void) => h('label', { className: 'field pick' }, h('span', {}, label), h('select', { onchange: (e: Event) => { to((e.currentTarget as HTMLSelectElement).value); paint(); } }, ...list.map(([v, t]) => h('option', { value: v, selected: v === now }, t))));
-  const pic = h('div', { className: 'print-pic' }), facts = h('p', { 'aria-live': 'polite' }), rows = h('tbody'), said = h('div'), save = h('button', { type: 'button', className: 'main', onclick: () => void give() }, 'Download 3MF');
+  const pic = h('div', { className: 'print-pic' }), facts = h('p', { 'aria-live': 'polite' }), rows = h('tbody'), said = h('div'), save = h('button', { type: 'button', className: 'main', onclick: () => void give() });
   const name = () => design().name || 'Motor';
   const paint = () => { const mine = ++job; save.disabled = true; facts.textContent = 'Working it out …'; setTimeout(() => {
     if (mine !== job || !win.box.open) return; try { set = printSet(design(), o); } catch { set = null; } if (!set) { facts.textContent = 'This motor cannot be made into a model.'; pic.replaceChildren(); rows.replaceChildren(); return; } const s = set, n = s.parts.reduce((q, p) => q + (p.n > 1 ? p.meshes.length : 1), 0);
     pic.innerHTML = drawing(s); facts.textContent = `Scale 1:${(1 / s.scale).toFixed(1)}. ${n} parts, a case of ${s.size.toFixed(0)} mm across. The thinnest wall is ${s.thinnest.mm.toFixed(1)} mm (no. ${s.parts.findIndex((p) => p.name === s.thinnest.name) + 1}, ${s.thinnest.name.toLowerCase()})${+s.thinnest.mm.toFixed(1) < 0.8 ? ': print it larger, or with a fine nozzle or in resin' : ''}.`;
-    rows.replaceChildren(...s.parts.map((p, i) => h('tr', {}, h('td', {}, String(i + 1)), h('td', {}, h('i', { className: 'chip', 'aria-hidden': 'true', style: `background:${p.color}` } as never), p.name), h('td', { className: 'n' }, p.n > 1 ? String(p.meshes.length) : '1'), h('td', {}, HOW[p.key] ?? (p.from ? `Into the ${p.inside} from the ${p.from}` : 'Print it in place')))));
-    said.replaceChildren(...s.notes.map((t) => h('p', {}, t))); said.hidden = !s.notes.length; save.disabled = false;
+    rows.replaceChildren(...s.parts.map((p, i) => h('tr', {}, h('td', {}, String(i + 1)), h('td', {}, h('i', { className: 'chip', 'aria-hidden': 'true', style: `background:${p.color}` } as never), p.name), h('td', { className: 'n' }, p.n > 1 ? String(p.meshes.length) : '1'), h('td', {}, wayIn(p)))));
+    told(); save.disabled = false;
   }, 20); };
-  const give = async () => { if (!set) return; save.disabled = true; const b = await printFile(set, o, name()), a = h('a', { href: URL.createObjectURL(new Blob([b as BlobPart], { type: 'model/3mf' })), download: `${name().replace(/[^\w-]+/g, '-')}.3mf` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); save.disabled = false; };
+  const told = () => { const notes = [...(set?.notes ?? []), ...(set && format === 'step' && bentPort(set) ? ['The port gets wider along the charge. Where its smooth line bends tightly, the STEP file has narrow flat faces in place of a round one.'] : [])]; said.replaceChildren(...notes.map((t) => h('p', {}, t))); said.hidden = !notes.length; };
+  const give = async () => {
+    if (!set) return; const f = FORMATS[format], s = set; save.disabled = true; save.textContent = 'Making the file …'; went.textContent = ''; await new Promise((r) => setTimeout(r, 30)); // the words first: a large motor takes a moment
+    try { const a = h('a', { href: URL.createObjectURL(new Blob([await f.file(s, { ...o }, name())], { type: f.type })), download: `${name().replace(/[^\w-]+/g, '-')}${f.ends}` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch { went.textContent = `The ${f.name} file could not be made. Try again, or take another format.`; } choose(format);
+  };
+  const went = h('p', { role: 'status', className: 'print-went' }), what = h('p', { className: 'print-what' }), lie = h('select', { onchange: () => { lying = o.together = lie.value === 'together'; } }, h('option', { value: 'plate' }, 'Side by side, to print'), h('option', { value: 'together' }, 'Put together, to look at'));
+  const keys = (Object.keys(FORMATS) as Format[]).map((k) => h('button', { type: 'button', 'data-k': k, onclick: () => { went.textContent = ''; choose(k); if (k === 'step') void import('./cad.ts').catch(() => {}); } }, FORMATS[k].name));
+  /** Take a format, and say what it is for. It stays for as long as the page is open. */
+  const choose = (k: Format) => { format = k; for (const b of keys) b.setAttribute('aria-pressed', String(b.dataset.k === k)); what.textContent = FORMATS[k].say; o.together = lying ?? k === 'step'; lie.value = o.together ? 'together' : 'plate'; save.textContent = `Download ${FORMATS[k].name}`; save.disabled = !set; told(); };
   const build = () => win.body.replaceChildren(
-    h('p', {}, 'One file with every part as a separate solid, in its own colour and in millimetres. Open it in the program of your printer.'), pic, facts,
-    h('div', { className: 'print-set' }, pick('Longest part', LENGTHS.map((v) => [String(v), `${v} mm`]), String(o.longest), (v) => { o.longest = +v; }), pick('Shape', [['cut', 'Cut open, a sector out'], ['whole', 'Whole']], o.cut ? 'cut' : 'whole', (v) => { o.cut = v === 'cut'; }), pick('Lying', [['plate', 'Side by side, to print'], ['together', 'Put together, to look at']], o.together ? 'together' : 'plate', (v) => { o.together = v === 'together'; }), pick('Gap between parts', GAPS.map(([v, t]) => [String(v), t]), String(o.gap), (v) => { o.gap = +v; })), h('div', { className: 'print-go' }, save),
+    h('p', {}, 'A display model of the motor on the bench: every part is a solid of its own, in millimetres.'), pic, facts,
+    h('div', { className: 'print-form' }, h('div', { className: 'seg', role: 'group', 'aria-label': 'Format of the file' }, ...keys), what),
+    h('div', { className: 'print-set' }, pick('Longest part', LENGTHS.map((v) => [String(v), `${v} mm`]), String(o.longest), (v) => { o.longest = +v; }), pick('Shape', [['cut', 'Cut open, a sector out'], ['whole', 'Whole']], o.cut ? 'cut' : 'whole', (v) => { o.cut = v === 'cut'; }), h('label', { className: 'field pick' }, h('span', {}, 'Lying'), lie), pick('Gap between parts', GAPS.map(([v, t]) => [String(v), t]), String(o.gap), (v) => { o.gap = +v; })), h('div', { className: 'print-go' }, save, went),
     h('table', { className: 'print-parts' }, h('caption', {}, 'In the order in which they go together'), h('thead', {}, h('tr', {}, ...['No.', 'Part', 'Pieces', 'How it goes in'].map((t) => h('th', { scope: 'col' } as never, t)))), rows), said, h('p', { className: 'note' }, ABOUT));
-  return { open() { build(); win.open(); paint(); save.focus({ preventScroll: true }); } };
+  return { open() { build(); choose(format); win.open(); paint(); save.focus({ preventScroll: true }); } };
 }

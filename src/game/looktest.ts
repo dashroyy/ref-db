@@ -572,7 +572,7 @@ function start() {
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
   // The people in the background (people.ts): a tick in Settings, fewer where the picture is small or simple, and none where it is too slow
-  const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { return localStorage.getItem(FOLK_KEY) !== 'no'; } catch { return true; } })();
+  const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { return localStorage.getItem(FOLK_KEY) === 'yes'; } catch { return false; } })(); // off until the player turns them on: not everybody wants company
   // what the people have played lately, so that it does not come again soon: the names of the last 24 acts, the latest first
   const ACTS_KEY = 'refdb-motor-acts', acts = makeDealer((() => { try { return (localStorage.getItem(ACTS_KEY) ?? '').split(' ').filter((s) => /^[a-z]{1,16}$/.test(s)); } catch { return []; } })(), (last) => { try { localStorage.setItem(ACTS_KEY, last.join(' ')); } catch { /* private window */ } });
   let peopled: typeof hallView.hall = null;
