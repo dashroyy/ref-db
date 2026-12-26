@@ -10,7 +10,7 @@
 //   line(order, money, one)  what a delivery came to, for the debrief, with a button for its statement
 import { dayOf, holds, type Career } from '../lib/game/career.ts';
 import { knownTo } from '../lib/game/next.ts';
-import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, broughtOf, growthOf, ideaFor, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money } from '../lib/game/company.ts';
+import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, broughtOf, lossOf, growthOf, ideaFor, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money } from '../lib/game/company.ts';
 import type { Order } from '../lib/game/contract.ts';
 import type { Room } from '../lib/game/livery.ts';
 import { oneIn } from '../lib/game/making.ts';
@@ -64,10 +64,13 @@ function makeFirm() {
         h('tbody', {}, row('Result', income ? `${(100 * net / income).toFixed(1).replace('-', '−')}% of the income` : '', pounds(net), `total${net < 0 ? ' bad' : ''}`))), ...(m.taken ? [] : [h('p', { className: 'stamp', 'aria-hidden': 'true' }, 'Sent back')]),
       ...(note ? [h('p', { className: 'why' }, note)] : []), h('p', { className: 'hint' }, 'The price for each motor belongs to the order: what the rival’s motor costs, and a margin that is smaller for a customer who looks hard at the price. The cost is the bill of the shop for this batch, with all that was done again. Every £ is a game value.'), h('div', { className: 'row acts' }, copyKey(text, 'Copy as text')))); win.open();
   };
+  /** GAME: how many delivered contracts count as the first ones of a company. */
+  const EARLY = 2;
   /** What a delivery came to, for the debrief. `one`: the cost of one motor as the bid said it, which the batch seldom costs to the pound. */
   const line = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, m: Money, one?: number) => {
     const books = ledgerOf(career()).find((e) => e.code === o.code)?.money, stands = !books || books.when === m.when, net = netOf(m), brought = broughtOf(m, one), note = stands ? (m.taken ? '' : 'Deliver the order after all, and this loss goes out of the books.') : `The books keep one delivery for each order, the one with the best score. For this order that is the one of ${short(books!.when)}, with a result of ${pounds(netOf(books!))}.`;
-    return h('div', { className: 'co-line' }, h('p', {}, h('b', { className: net < 0 ? 'bad' : '' }, brought.head), ` ${brought.why}`, ...(note ? [` ${note}`] : [])), h('button', { type: 'button', textContent: 'Statement', onclick: () => statement({ code: o.code, title: o.title, customer: o.customer, level: o.level, when: m.when, money: m, total: m.total, medal: null }, note) }));
+    const loss = lossOf(m, career().done.length <= EARLY); // the first orders of a company are small, and a loss there is normal: the line is not red, and says what brings a profit
+    return h('div', { className: 'co-line' }, h('p', {}, h('b', { className: net < 0 && !loss.mild ? 'bad' : '' }, brought.head), ` ${brought.why}`, ...(loss.tip ? [h('span', { className: 'profit', 'data-k': 'profit' }, ` ${loss.tip}`)] : []), ...(note ? [` ${note}`] : [])), h('button', { type: 'button', textContent: 'Statement', onclick: () => statement({ code: o.code, title: o.title, customer: o.customer, level: o.level, when: m.when, money: m, total: m.total, medal: null }, note) }));
   };
 
   // ---- the accounts ----

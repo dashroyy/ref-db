@@ -53,7 +53,7 @@ test('line by line against the last check: what was met and would be missed is t
 test('the foot of the card: a count, and never a direction or an amount', () => {
   const m = MISSIONS[0], was = checked(m.draft, m.order), t = turnsOf(was, forecastOf(choose(m.draft, 'caseMat', 'carbon'), m.order).checks), s = sayFore(t), n = t.filter((q) => !q.is.pass).length;
   assert.equal(s.head, `Forecast: ${n} of ${t.length} lines would be missed`); assert.match(s.rest, /met at the last check\. Check to make it count\.$/); assert.match(sayFore(t, true).rest, /Take the option and check, to make it count\.$/);
-  assert.deepEqual(sayFore(turnsOf(was, was)), { ok: true, head: 'Forecast: every line would be met.', rest: ' Check to make it count.' });
+  assert.deepEqual(sayFore(turnsOf(was, was)), { ok: true, head: 'Forecast: every line would be met.', rest: ' The check makes it count, and says whether the batch would be taken.' }); assert.equal(sayFore(turnsOf(was, was), true).rest, ' Take the option and check, to make it count.');
   for (const text of [s.head + s.rest, FORE_SAYS, sayFore(turnsOf(was, was)).head]) assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|larger|smaller|raise|lower|increase|reduce|\d\s?(mm|MPa|°C|kN|%)/i.test(text), text);
 });
 

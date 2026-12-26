@@ -19,6 +19,8 @@ import { MACHINES, floorOf } from '../../lib/game/workshop.ts';
 import { SHAPES, SMALL, alongNozzle, behind, shotOf } from '../../lib/game/works.ts';
 import { INK, during, ease, firingOf, luck, mix, type Pens, type Scene } from '../scene.ts';
 import { blend, each, key, lens, once, pane, paper, pressed, row, section, small, through, walk, warm, wide } from './how-kit.ts';
+import { COST, leversOf, ranked } from '../../lib/game/costways.ts';
+import { choiceOf } from '../../lib/game/options.ts';
 import { WORKS } from './works.ts';
 
 const kN = (v: number) => (v / 1000).toFixed(v < 9950 ? 1 : 0), top = (d: MotorDesign) => Math.max(...shotOf(d).frames.map((q) => q.F));
@@ -75,6 +77,18 @@ const make: Scene = { key: 'make', seconds: 13, still: 7, alt: 'A case is rolled
     let Y = pane(p, 'Route of the case', x, 30, w, 21 * k + 3 * h, k); ROUTES_.forEach(([, name], i) => { g.strokeStyle = '#9da0a3'; Y = row(p, name, '', x + 18, Y, w - 18, { k, h, lit: i === n ? 1 : 0 }); g.lineWidth = 1.4; g.beginPath(); g.arc(x + 12, Y - h / 2, 5, 0, 7); g.stroke(); if (i === n) { g.fillStyle = INK.acc; g.beginPath(); g.arc(x + 12, Y - h / 2, 2.8, 0, 7); g.fill(); } });
     const q = routeOf(n), y2 = Y + 16; let y3 = pane(p, few ? '' : 'Eight motors', x, y2, w, (few ? 0 : 21 * k) + 3 * h, k); const tone = n ? INK.acc : INK.ink; y3 = row(p, 'One costs', q.cost, x, y3, w, { k, h, tone }); y3 = row(p, few ? 'Ready in' : 'Ready after', q.days, x, y3, w, { k, h, tone }); row(p, few ? 'Lost' : 'Motors lost', q.lost, x, y3, w, { k, h, tone }); if (!few) p.text('Game values', x + w, y3 + h + 16, { size: 12 * k, tone: INK.muted, align: 'right' });
     const ry = 30 + 21 * k + 1.5 * h; walk(p, [[6.9, 330, 330], [7.9, x + w - 40, ry], [9, x + w - 40, ry], [9.8, x + w - 60, 345]], [at]);
+  } };
+
+/** The cost of the small motor row by row, and what one motor costs with each joint of the closure: the numbers of the plan. */
+const COSTS = once(() => { const d = setMake(SMALL, { route: 'weld', look: 'rt' }), t = termsOf(CONTRACT.qty), c = choiceOf('joint'), of = (e: MotorDesign) => { const q = planOf(e, burnBackOf(e), t), rows = ranked(q.bill, t.qty); return { cost: q.cost, rows, row: rows.find((r) => r.key === 'closures')!.one }; }, now = of(d), all = c.options.map((o) => ({ name: o.name, ...of(c.set(d, o.v)) })), at = c.options.findIndex((o) => o.v === c.now(d)); return { rows: [...now.rows.filter((r) => r.key !== 'closures').slice(0, 3), now.rows.find((r) => r.key === 'closures')!].sort((a, b) => b.one - a.one), lever: leversOf('closures', d)[0].word, all, at, best: all.reduce((b, o, i) => (o.cost < all[b].cost ? i : b), at) }; });
+const cost: Scene = { key: 'cost', seconds: 12, still: 8.6, alt: 'The table of the cost of one motor, with its largest row first. Under the row of the closures stands the choice that sets it, the closure joint. The pointer presses it, its list opens with what one motor costs with each joint, another joint is taken, and the row and the cost of one motor fall.',
+  draw(p) {
+    const { t } = p, k = wide(p), few = small(p), q = COSTS(), at = 3.2, pick = 6.3, open = ease(t, at + 0.3, at + 0.8), to = t > pick ? q.best : q.at, fall = ease(t, pick + 0.2, pick + 1.3), w = few ? 300 : 286, x = 16, h = few ? 27 * k : 31, x2 = 628 - w, y0 = 20; p.sheet();
+    let y = pane(p, COST, x, y0, w, 21 * k + 6 * h, k), ly = 0; for (const r of q.rows) { const mine = r.key === 'closures'; y = row(p, r.name, pounds(mine ? mix(r.one, q.all[q.best].row, fall) : r.one), x, y, w, { k, h, ...(mine && fall > 0 ? { tone: INK.acc } : {}) }); if (mine) { ly = y + h / 2; y = row(p, q.lever, '', x + 16, y, w - 16, { k, h, under: true, lit: pressed(t, at) ? 1 : 0 }); } }
+    row(p, few ? 'One motor' : 'One motor of eight', pounds(mix(q.all[q.at].cost, q.all[q.best].cost, fall)), x, y0 + 21 * k + 5 * h, w, { k, h, ...(fall > 0 ? { tone: INK.acc } : {}) });
+    p.at(open, () => { let Y = pane(p, q.lever, x2, y0, w, 21 * k + q.all.length * h, k); q.all.forEach((o, i) => { Y = row(p, o.name, pounds(o.cost), x2, Y, w, { k, h, lit: i === to ? 1 : 0 }); }); });
+    const says: [number, number, string][] = [[0.4, at + 0.2, 'The largest row first'], [at + 0.6, pick + 0.1, 'A row leads to its choice'], [pick + 0.5, 11.7, 'The same motor, cheaper']]; for (const [a, b, s] of says) p.at(during(t, a, b, 0.25), () => p.text(s, x, 342, { size: 18 * Math.min(k, 1.2), title: true })); if (!few) p.text('Game values', 628, 342, { size: 12 * k, tone: INK.muted, align: 'right' });
+    const oy = y0 + 21 * k + (q.best + 0.5) * h; walk(p, [[0.8, 300, 330], [2.6, x + 90, ly], [at + 0.7, x + 90, ly], [5.5, x2 + 0.6 * w, oy], [7.6, x2 + 0.6 * w, oy], [8.6, 430, 346]], [at, pick]);
   } };
 
 const range: Scene = { key: 'range', seconds: 15, still: 6.4, alt: 'First the call is typed in: peak pressure, time and impulse. Fire is pressed, the first motor burns on the stand, and the measured curve runs over the called one. Then the eight motors of the batch burn one after the other, and each gets its tick.',
@@ -224,5 +238,5 @@ const whole = once(() => [openScene(false), openScene(true)]), film: Scene = { k
 /** The first chapter on a card: its second picture, which moves by itself. */
 const second = WORKS[1], first: Scene = { key: 'works', seconds: 12, still: 5, alt: second.alt, draw(p) { const v = second.self(p.t); second.draw(p, { v, soft: v, since: 9, held: false, mem: {} }); } };
 
-const ALL: Record<Way, Scene> = { works: first, order, check, part, make, range, port, inside, numbers, study, learn, start, board, shop, duel, find, tour, film, path };
+const ALL: Record<Way, Scene> = { works: first, order, check, part, make, range, port, inside, numbers, study, learn, start, board, shop, duel, find, tour, film, path, cost };
 export const sceneFor = (way: Way): Scene => ALL[way];

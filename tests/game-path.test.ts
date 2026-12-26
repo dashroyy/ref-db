@@ -12,12 +12,15 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
 import { accepted, mayLose, sentBack } from '../src/lib/game/score.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
-import { MEANS, STEPS, STUCK, blueOf, followed, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { MEANS, STEPS, STUCK, blueAlone, blueOf, cautionOf, counter, followed, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { choicesOf as rowsOf } from '../src/lib/game/options.ts';
+import { choicesOf as groupsOf } from '../src/lib/game/making.ts';
+import { fieldsOf } from '../src/lib/game/contract.ts';
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), page = src('pages/game/index.astro'), strip = src('game/path.ts'), code = ['looktest', 'panel', 'advise', 'rack', 'picker', 'callhelp', 'makepage', 'path'].map((f) => src(`game/${f}.ts`)).join('\n');
 const BURST = { key: 'burst', label: 'Burst ÷ maximum expected' }, HEAT = { key: 'heat', label: 'Case behind insulation' };
 const at = (o: Partial<Here> = {}): Here => ({ tab: 'design', bench: 'contract', who: 'Halden Dynamics', qty: 8, lines: 6, read: false, missed: null, stale: false, row: null, list: false, tries: 0, made: false, call: ['c-peak', 'c-time', 'c-imp'], own: true, gone: 'no', batch: null, nth: 0, won: null, lost: null, bid: null, seen: [], draft: true, asked: false, touch: false, back: false, ...o });
-const lost = (key: Lost['key'], o: Partial<Lost> = {}): Lost => ({ key, wound: false, share: '3.0%', any: '29%', few: false, back: null, spent: false, ...o }), CAUSES: Lost['key'][] = ['flaw', 'charge', 'design', 'heat', 'short', 'undelivered'];
+const lost = (key: Lost['key'], o: Partial<Lost> = {}): Lost => ({ key, wound: false, share: '3.0%', any: '29%', word: 'high', few: false, back: null, spent: false, ...o }), CAUSES: Lost['key'][] = ['flaw', 'charge', 'design', 'heat', 'short', 'undelivered'];
 /** Every state that the page can report, the ones that make no sense too. */
 function* all(): Generator<Here> {
   for (const tab of ['design', 'make', 'fire'] as const) for (const bench of ['contract', 'sandbox', 'lesson'] as const) for (const missed of [null, [], [BURST], [HEAT, BURST]]) for (const stale of [false, true]) for (const read of [false, true]) for (const made of [false, true]) for (const call of [['c-peak', 'c-time', 'c-imp'], ['c-imp'], [], 'locked'] as Here['call'][]) for (const gone of ['no', 'count', 'burning', 'held', 'lost'] as const) for (const batch of [null, 'firing', 'taken', 'back'] as const) for (const own of [true, false])
@@ -47,13 +50,13 @@ test('the way of a first contract, one deed after the other', () => {
 test('on Make the strip first shows what most motors are lost to and the rows that deal with it, then the range, and names no row to take', () => {
   const on = (o: Partial<Here>) => pathOf(at({ tab: 'make', made: true, read: true, missed: [], ...o })), groups = { flaw: 'look', charge: 'charge', undelivered: 'proof' } as Record<string, string>;
   for (const k of CAUSES) { const q = on({ lost: lost(k) }), g = groups[k]; assert.equal(q.next, 'Next'); assert.equal(q.mark, `lost ${k}`); assert.match(q.say, /^Most losses come from .*: 3\.0% of all motors\./); assert.ok(!/X-ray|borescope|ultrasonic|penetrant|cheap|better|£|take\b/i.test(q.say), q.say); assert.ok(g ? q.at[0].includes(`[data-k='${g}']`) : !q.at.some((s) => s.includes('.choice')), q.at[0]); assert.deepEqual(on({ lost: lost(k), seen: [`lost ${k}`] }).at, ['#b-range']); assert.ok(on({ lost: lost(k), seen: ['lost none'] }).next, 'another cause is told again'); }
-  const few = on({ lost: lost('charge', { any: '9.8%', few: true }) }); assert.match(few.say, /^The chance to lose a motor of this batch is low: 9\.8%\./); assert.deepEqual(few.at, ['#b-range']); assert.ok(!few.next); assert.ok(!on({}).at.includes('#b-range'), 'not on to the range before the plan is there');
+  const few = on({ lost: lost('charge', { any: '9.8%', word: 'low', few: true }) }); assert.match(few.say, /^The chance to lose a motor of this batch is low: 9\.8%\./); assert.deepEqual(few.at, ['#b-range']); assert.ok(!few.next); assert.ok(!on({}).at.includes('#b-range'), 'not on to the range before the plan is there');
   const d = startFor(CONTRACT), of = (e: MotorDesign) => lostOf(e, planOf(e, burnBackOf(e), termsOf(null, CONTRACT))), now = of(setField(setField(d, 'wall', 0.9), 'insulation', 2.2)); assert.equal(now.key, 'charge'); assert.ok(!now.few && /^\d/.test(now.share)); assert.ok(of(setMake(setField(setField(d, 'wall', 0.9), 'insulation', 2.2), { charge: 'xray' })).few, 'with an X-ray the strip goes on');
 });
 
 test('a batch that the customer would hardly take is told before everything else, with the number of the card, and leads to what the motors are lost to', () => {
   const o = MISSIONS[0].order, d = startFor(o), of = (e: MotorDesign) => { const bb = burnBackOf(e), t = termsOf(null, o), p = planOf(e, bb, t); return { l: lostOf(e, p), p, risk: riskOf(e, bb, t) }; }, bad = of(setField(setField(d, 'insulation', 1.8), 'grainLength', 710)), good = of(d);
-  assert.equal(good.l.back, null); assert.equal(bad.l.back, 'may'); assert.ok(bad.p.lost > mayLose(o.qty) && bad.risk!.text.includes(`is ${bad.l.any}, most likely to too little impulse`) && /the customer sends the batch back/.test(bad.risk!.text), 'the strip and the foot of the card speak of the same');
+  assert.equal(good.l.back, null); assert.equal(bad.l.back, 'may'); assert.ok(bad.p.lost > mayLose(o.qty) && bad.risk!.text.includes(`is ${bad.l.word}: ${bad.l.any}, most likely to too little impulse`) && /the customer sends the batch back/.test(bad.risk!.text), 'the strip and the foot of the card speak of the same');
   const on = (l: Lost, q: Partial<Here> = {}) => pathOf(at({ read: true, missed: [], nth: 1, bid: { points: 31.1, rival: 45, most: 'mass' }, lost: l, ...q })), say = on(bad.l).say; assert.equal(say, `The batch may be sent back: ${bad.l.any} chance to lose a motor, mostly to too little impulse.`); assert.match(on({ ...bad.l, back: 'will' }).say, /^The batch will probably be sent back: /);
   for (const back of ['may', 'will'] as const) for (const k of CAUSES) for (const spent of [false, true]) for (const made of [false, true]) for (const call of [[], 'locked'] as Here['call'][]) {
     const l = lost(k, { back, spent }), q = on(l, { made, call }), rows = ['flaw', 'charge', 'undelivered'].includes(k) && !spent; assert.match(q.say, /be sent back: 29% chance/); assert.ok(!/£|thicker|longer|smaller|better/.test(q.say)); assert.equal(q.at.at(-1), rows && !made ? '[data-go=make]' : '#state'); assert.notEqual(blueOf(q), 'range');
@@ -93,7 +96,7 @@ test('the strip says nothing that is not so: after a reload, on Make, in a lesso
 });
 
 test('Leave goes back to where the lesson was opened, also after a reload, and a lesson after a lesson does not forget it', () => {
-  const panel = src('game/panel.ts'); assert.match(panel, /if \(!sandbox \|\| !lesson\) home = \{ contract: !sandbox, make: !!document\.body\.dataset\.make, part \}; on\.lesson/); assert.match(panel, /const leave = \(\) => \{ const \{ contract, make, part: p \} = home; hooks\.tab\(make\); turn\(!contract, null\);/);
+  const panel = src('game/panel.ts'); assert.match(panel, /if \(!sandbox \|\| !lesson\) home = \{ contract: !sandbox, make: !!document\.body\.dataset\.make, part \}; on\.lesson/); assert.match(panel, /const leave = \(\) => \{ const \{ contract, make, part: p \} = home, was = lesson\?\.key; hooks\.tab\(make\); turn\(!contract, null\);/);
   assert.match(panel, /home: s\.home === 'contract'/); assert.match(panel, /saved\.home \? \{ home: 'contract' \} : \{\}/); for (const goals of [false, true]) { const q = pathOf(at({ bench: 'lesson', goals })); assert.match(q.say, goals ? /you come back to where you were\.$/ : /Leave brings you back\.$/); }
 });
 
@@ -149,4 +152,35 @@ test('what steps back for a beginner is only dimmer: it can be used, and comes f
 });
 test('the height of the strip has a name of its own: --strip is the height of every heading of the page', () => {
   const read = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), page = read('pages/game/index.astro'); for (const m of read('game/path.ts').matchAll(/setProperty\('(--[\w-]+)'/g)) { assert.ok(!new RegExp(`${m[1]}:`).test(page), `${m[1]} is set by the page too`); assert.ok(page.includes(`var(${m[1]},`), `${m[1]} is used by nobody`); }
+});
+
+test('without the strip the same rule decides the blue key: check, repair, Make until it has been seen, and no range for a batch that would come back', () => {
+  const alone = (o: Partial<Here>) => blueAlone(at({ nth: 3, ...o })), met = { read: true, missed: [] };
+  assert.equal(alone({}), 'check', 'nobody presses Next on a strip that is not there'); assert.equal(alone({ read: true, missed: [BURST] }), 'none'); assert.equal(alone({ read: true, missed: [BURST], stale: true }), 'check');
+  assert.equal(alone(met), 'make', 'the key becomes Go to Make'); assert.equal(alone({ ...met, made: true }), 'range'); assert.equal(alone({ ...met, bid: { points: 22.7, rival: 45, most: 'mass' } }), 'make'); assert.equal(alone({ ...met, tab: 'make', made: true, lost: lost('charge') }), 'range');
+  for (const back of ['may', 'will'] as const) for (const k of CAUSES) for (const spent of [false, true]) for (const made of [false, true]) for (const tab of ['design', 'make'] as const) for (const call of [[], 'locked'] as Here['call'][]) {
+    const b = alone({ ...met, made, tab, call, lost: lost(k, { back, spent, any: '97%' }) }); assert.notEqual(b, 'range', 'green does not mean ready'); if (tab === 'design') assert.equal(b, ['flaw', 'charge', 'undelivered'].includes(k) && !spent && !made ? 'make' : 'none');
+  }
+  for (const h of all()) if (h.bench === 'contract' && h.tab !== 'fire') { const q = pathOf(h); if (!q.next) assert.equal(blueAlone(h), blueOf(q), 'one rule, with or without the strip'); }
+  assert.match(strip, /followed\(count, kept\.show, h\.back\) \? blueOf\(pathOf\(h\)\) : blueAlone\(h\)/); assert.match(src('game/panel.ts'), /if \(way\) press\('Go to Make', 'make'/);
+});
+
+test('where “Every line is met” stands, a batch that would hardly be taken gets a caution: the number, what the motors are lost to, and rows that are on the page', () => {
+  const o = MISSIONS[0].order, d = startFor(o), bad = setField(setField(d, 'insulation', 1.8), 'grainLength', 710), of = (e: MotorDesign) => { const p = planOf(e, burnBackOf(e), termsOf(null, o)); return cautionOf(lostOf(e, p), e); };
+  assert.equal(of(d), null, 'green stays green'); assert.equal(cautionOf(null, d), null); assert.equal(cautionOf(lost('charge'), d), null); const c = of(bad)!; assert.equal(c.head, 'Every line is met, but the batch may be sent back.'); assert.match(c.say, /^The chance to lose a motor is (high|very high): \d+%, mostly to too little impulse\.$/); assert.equal(c.lead, 'What moves it'); assert.deepEqual(c.rows.map((r) => r.word), ['Charge length', 'Port shape', 'Propellant']);
+  const groups = groupsOf(d).map((g) => g.key as string), TELLS = /\b(thicker|thinner|longer|shorter|wider|narrower|larger|smaller|more|less|increase|reduce|raise|lower|add)\b|£/i;
+  for (const back of ['may', 'will'] as const) for (const k of CAUSES) for (const spent of [false, true]) for (const wound of [false, true]) {
+    const q = cautionOf(lost(k, { back, spent, wound, any: '97%', word: 'very high' }), d)!, onMake = ['flaw', 'charge', 'undelivered'].includes(k) && !spent; assert.match(q.head, back === 'will' ? /will probably be sent back\.$/ : /may be sent back\.$/); assert.match(q.say, /^The chance to lose a motor is very high: 97%, mostly to [a-z ]+\.$/); assert.ok(!TELLS.test(`${q.head} ${q.say} ${q.lead} ${q.rows.map((r) => r.word).join(' ')}`), q.say); assert.ok(q.rows.length >= 1 && q.rows.length <= 3);
+    assert.equal(!!q.rows[0].to.make, onMake, 'the rows of Make while they have something to offer, then the rows of the motor'); assert.equal(q.lead, !onMake ? 'What moves it' : k === 'undelivered' ? 'What sets the test' : 'What looks for it');
+    for (const r of q.rows) { const to = r.to; assert.ok(r.word, k); assert.ok(to.make ? groups.includes(to.make) : to.size ? fieldsOf(d, false).some((f) => f.key === to.size) : rowsOf(to.part!, d).some((x) => x.key === to.choice), `${k}: ${r.word} leads nowhere`); }
+  }
+  const panel = src('game/panel.ts'); assert.match(panel, /now\.pass \? \[\.\.\.metBox\(backNow\(\), hooks\.lead\)/, 'it stands where the green words stood'); assert.match(panel, /backNow\(\) \? \[\] : mostBox\(bid!\)/, 'and no word about points beside it'); assert.match(panel, /if \(\(s\.value \|\| backNow\(\)\) && checked\?\.d === design\) card\(\)/);
+  assert.match(src('game/usualcard.ts'), /className: 'caution sent', 'data-k': 'sent'/); assert.match(page, /#state \.sent b \{ color: var\(--warn\)/); assert.match(src('lib/game/path.ts'), /back: !k \|\| p\.lost <= mayLose\(p\.qty\) \? null/, 'the rule of the strip');
+});
+
+test('a check counts once, also when a lesson has hidden it for a while: three checks are three', () => {
+  const c = counter(), check = (...keys: string[]) => ({ id: {}, missed: keys.map((key) => ({ key })) }), a = check('boost', 'sustain'), b = check('burst', 'heat');
+  assert.ok(c.see('c-2', a)); assert.ok(!c.see('c-2', a)); assert.ok(!c.see('c-2', null), 'the lesson has no check'); assert.ok(!c.see('c-2', a), 'and back at the order it is the same one'); assert.equal(c.missed, 1); assert.equal(c.tries, 1); assert.equal(c.line, 'boost');
+  assert.ok(c.see('c-2', b)); c.see('c-2', null); c.see('c-2', b); assert.equal(c.missed, 2); assert.ok(c.missed < STUCK, 'the second check is not the third'); assert.ok(c.see('c-2', check('burst'))); assert.equal(c.missed, STUCK); assert.equal(c.tries, 2);
+  c.see('c-2', check()); assert.equal(c.missed, 0); assert.equal(c.tries, 0); c.see('c-2', check('heat')); c.see('c-3', null); assert.equal(c.missed, 0, 'another order begins again'); assert.match(strip, /if \(checks\.see\(hooks\.code\(\), f\)\) \{/);
 });

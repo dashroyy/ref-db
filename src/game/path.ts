@@ -3,7 +3,7 @@
 //
 //   makePath(box, hooks)   show(): what "Show me" does. open(): the strip comes back (from Guide). on: is it on the page?
 //   makeHand()             the pointer and the ring by themselves: point(find, ...) goes to an element
-import { STEPS, STUCK, blueOf, followed, pathOf, type Here, type Now, type Step } from '../lib/game/path.ts';
+import { STEPS, STUCK, blueAlone, blueOf, counter, followed, pathOf, type Here, type Now, type Step } from '../lib/game/path.ts';
 import { h, svg } from './dom.ts';
 import { icon } from './icons.ts';
 import { phone, px } from './size.ts';
@@ -31,6 +31,11 @@ export function findOf(at: string[]): HTMLElement | null {
   for (const s of at) for (const e of document.querySelectorAll<HTMLElement>(s)) if (e.getClientRects().length && !folded(e) && getComputedStyle(e).visibility !== 'hidden' && !e.matches(':disabled, [aria-disabled=true]')) return e;
   for (const s of at) for (const e of document.querySelectorAll<HTMLElement>(s)) { let out: HTMLElement | null = null; for (let d = e.parentElement?.closest<HTMLDetailsElement>('details:not([open])'); d; d = d.parentElement?.closest<HTMLDetailsElement>('details:not([open])')) out = d.querySelector('summary'); if (out?.getClientRects().length) return out; }
   return null;
+}
+/** "Show me" shows the thing itself. If every place is folded away, the folds that hide the first one are opened: a heading with the thing behind it shut showed nothing. That unfolds, and presses no key of the game. */
+export function unfold(at: string[]): void {
+  for (const s of at) for (const e of document.querySelectorAll<HTMLElement>(s)) if (e.getClientRects().length && !folded(e)) return; // something is in sight already
+  for (const s of at) for (const e of document.querySelectorAll<HTMLElement>(s)) { let any = false; for (let d = e.parentElement?.closest<HTMLDetailsElement>('details:not([open])'); d; d = d.parentElement?.closest<HTMLDetailsElement>('details:not([open])')) if (!d.querySelector(':scope > summary')?.contains(e)) { d.open = true; any = true; } if (any) return; }
 }
 /** Bring it into sight: its own panel scrolls, or on a phone the page. `all`: as much of it as there is room for. Says how long to wait. */
 function bring(e: HTMLElement, all = false): number {
@@ -77,15 +82,15 @@ export function makePath(box: HTMLElement, hooks: PathHooks) {
   let column = '', tall = 0; const fit = () => { if (box.hidden) return; const q = phone() ? 'phone' : `${box.offsetWidth} ${px(1)}`; if (q !== column) { column = q; tall = 0; box.style.minHeight = ''; } const v = box.offsetHeight; if (q === 'phone' || v <= tall) return; tall = v; box.style.minHeight = `${v}px`; document.body.style.setProperty('--path', `${v}px`); hooks.moved(); };
   new ResizeObserver(fit).observe(box);
 
-  let now: Now | null = null, was = '', here: Here | null = null, count = 0, tick = 0, deed = performance.now(), found: object | null = null, tries = 0, line = '', on = false, told = 0, missed = 0, missedOf = '', blue_ = '';
-  /** How it stands, with what this strip remembers itself: what has been read, and how often one line has been missed. */
+  let now: Now | null = null, was = '', here: Here | null = null, count = 0, tick = 0, deed = performance.now(), on = false, told = 0, blue_ = ''; const checks = counter();
+  /** How it stands, with what this strip remembers itself: what has been read, and how often one line has been missed (each check once, also after a visit to a lesson). */
   const state = (): Here => {
-    const n = hooks.now(), f = hooks.found(); if (f && f.id !== found) { found = f.id; const k = f.missed[0]?.key ?? ''; tries = k && k === line ? tries + 1 : k ? 1 : 0; line = k; if (n.bench === 'contract') mark('read'); if (missedOf !== hooks.code()) { missedOf = hooks.code(); missed = 0; } missed = k ? missed + 1 : 0; if (missed >= STUCK && !kept.show && !followed(count, null)) mark('back'); } if (!f) { found = null; tries = 0; line = ''; }
+    const n = hooks.now(), f = hooks.found(); if (checks.see(hooks.code(), f)) { if (n.bench === 'contract') mark('read'); if (checks.missed >= STUCK && !kept.show && !followed(count, null)) mark('back'); } const { tries, line } = checks;
     if (n.tab === 'make' && n.bench === 'contract') mark('made'); return { ...n, missed: f?.missed ?? null, stale: !!f?.stale, tries, read: kept.read.includes(hooks.code()), made: kept.made.includes(hooks.code()), back: kept.back.includes(hooks.code()), nth: count, touch: phone() || matchMedia('(pointer: coarse)').matches, asked: !!line && !!document.querySelector(`#card [data-k='cure-${line}']`) && !document.querySelector(`#card [data-k='ask-${line}']`), seen: kept.seen.filter((q) => q.startsWith(`${hooks.code()} `)).map((q) => q.slice(hooks.code().length + 1)) };
   };
   const target = () => (now ? findOf(now.at) : null);
-  /** Which key at the foot of the bench is blue. null: the strip has no say in it, and the card goes by its own rule. Without the strip there is still one thing that is known: a batch that comes back does not go to the range next. */
-  const blueFor = (h: Here) => (h.bench !== 'contract' || h.tab === 'fire' ? null : followed(count, kept.show, h.back) ? blueOf(pathOf(h)) : h.lost?.back ? 'none' : null), blue = () => blueFor(state());
+  /** Which key at the foot of the bench is blue. null: off an order the card goes by its own rule. On an order one rule decides, with or without the strip (blueOf): check, repair, Make until it has been seen, and no range for a batch that would come back. */
+  const blueFor = (h: Here) => (h.bench !== 'contract' || h.tab === 'fire' ? null : followed(count, kept.show, h.back) ? blueOf(pathOf(h)) : blueAlone(h)), blue = () => blueFor(state());
   const look = () => {
     if (tick++ % 12 === 0 || here?.batch) count = hooks.delivered(); here = state(); const want = followed(count, kept.show, here.back) || (on && here.batch === 'taken'); if (want !== on) { on = want; box.hidden = !want; document.body.dataset.path = want ? 'yes' : ''; if (!want) { hand.gone(); hand.off(); was = ''; } else if (here.back && !kept.show) { box.classList.remove('came'); void box.offsetWidth; box.classList.add('came'); } hooks.moved(); } const b = `${blueFor(here)}`; if (b !== blue_) { blue_ = b; hooks.blue(); } if (!on) return;
     now = pathOf(here); const id = `${now.step} ${now.say} ${now.at.join()} ${now.done.join()}`;
@@ -100,7 +105,7 @@ export function makePath(box: HTMLElement, hooks: PathHooks) {
     // somebody who does nothing for a while gets a soft ring round what comes next, or round "Show me" if that is out of sight
     if (!hand.busy && !hand.on && performance.now() - Math.max(deed, told) > IDLE && !document.hidden && !document.querySelector('dialog[open], #guide:not([hidden])')) { if (e && seen(e) && !now.sweep) hand.light(e, true, target); else if (e) hand.light(show, true); }
   };
-  const point = async (from: HTMLElement, find: () => HTMLElement | null, o: { over?: string; sweep?: boolean } = {}, focus = false) => { deed = performance.now(); if (focus) find()?.focus({ preventScroll: true }); await hand.point(from, find, o); deed = performance.now(); }, run = (focus = false) => { if (now) void point(show, target, { over: now.over, sweep: now.sweep }, focus); }; // the keyboard has no use for a pointer, so there the focus goes along
+  const point = async (from: HTMLElement, find: () => HTMLElement | null, o: { over?: string; sweep?: boolean } = {}, focus = false) => { deed = performance.now(); if (focus) find()?.focus({ preventScroll: true }); await hand.point(from, find, o); deed = performance.now(); }, run = (focus = false) => { if (now) { unfold(now.at); void point(show, target, { over: now.over, sweep: now.sweep }, focus); } }; // the keyboard has no use for a pointer, so there the focus goes along
   /** A press on a step goes to its tab, and then shows its place there. */
   const visit = async (s: (typeof STEPS)[number], from: HTMLElement, focus: boolean) => { if (hooks.go(s.tab)) { look(); await wait(still() ? 60 : 380); } await point(from, () => findOf(s.at), {}, focus); };
   show.onclick = (e) => run(!e.detail);

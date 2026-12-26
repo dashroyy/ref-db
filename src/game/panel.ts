@@ -2,7 +2,7 @@
 // with handles to drag. It owns the design; looktest.ts redraws the motor when the design changes.
 import { points as sayPoints, worthOf } from '../lib/game/worth.ts';
 import { shop } from './workshop.ts';
-import { CONTRACT, OPENING, burnBackOf, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, nameIt, paintIt, rangeOf, readDesign, review, setBolts, setField, sizeThroat, toContract, bidOf, linesOf, type Bid, type Line, type Order, type Review } from '../lib/game/contract.ts';
+import { CONTRACT, OPENING, burnBackOf, SANDBOX, boltRoom, boltSizes, choose, evaluate, fieldsOf, getField, limitSays, nameIt, paintIt, rangeOf, readDesign, review, setBolts, setField, sizeThroat, toContract, bidOf, linesOf, type Bid, type Line, type Order, type Review } from '../lib/game/contract.ts';
 import { CHOICES, choiceOf, choicesOf, nameOf, optionOf, goodMotor, sizesOf, wordsOf, type Choice, type SizeRow } from '../lib/game/options.ts';
 import { MOST_OWN, UNNAMED_MIX, mixOf, sameMix } from '../lib/game/ownmix.ts';
 import { LONGEST, cleanName } from '../lib/game/naming.ts';
@@ -23,9 +23,11 @@ import { seen } from '../lib/game/lessons.ts';
 import { linkOf, readLink, sameDesign } from '../lib/game/link.ts';
 import { idOf } from '../lib/game/contract.ts';
 import { CHOICE_WORDS, PARTS } from '../lib/game/words.ts';
-import { QTY, readQty, type Terms } from '../lib/game/making.ts';
+import { QTY, knownPlan, readQty, type Terms } from '../lib/game/making.ts';
+import { cautionOf, lostOf } from '../lib/game/path.ts';
 import { PANEL } from '../lib/game/mark.ts';
 import { lessonDone } from './learn.ts';
+import { taught, taughtSays } from './taught.ts';
 import { fileDone } from './failcard.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import type { PartKey } from './geometry.ts';
@@ -53,11 +55,11 @@ import { foreRow, makeLive } from './live.ts';
 import { FORE_SAYS, sayFore, shortOf, turnsOf, type Turned } from '../lib/game/forecast.ts';
 import { rich, term, termAs, tied } from './words.ts';
 import { figureBox, fillFigures, films } from './figures.ts';
-import { film } from './words.ts';
+import { film, lettered } from './words.ts';
 import { nowOf } from '../lib/game/figureof.ts';
 import { phone, tight } from './size.ts';
 import { stepOf } from '../lib/game/span.ts';
-import { atSize, lengthOf, typedWords } from '../lib/game/options.ts';
+import { PART_NAMES, atSize, lengthOf, typedWords, type Part } from '../lib/game/options.ts';
 import { makeMemory, widerFrom } from '../lib/game/goback.ts';
 import { FIRST, beyond, isFirst, lessonNeeds, orderNeeds, partsOf, setWords } from '../lib/game/depth.ts';
 import { makeDepth } from './depth.ts';
@@ -66,7 +68,7 @@ import { askWords, orderOf, readAsk, type Ask } from '../lib/game/helper.ts';
 import { valuesOf, type Place } from '../lib/game/places.ts';
 import { riskSteps, type Risky } from '../lib/game/risk.ts';
 import { mostOf, type Most } from '../lib/game/most.ts';
-import { adviceBits, figuresBox, goesAsItIs, moversRow, nozzleBox, sealBox, sendBox, textLink } from './usualcard.ts';
+import { adviceBits, figuresBox, goesAsItIs, metBox, moversRow, nozzleBox, sealBox, sendBox, textLink } from './usualcard.ts';
 
 export { h };
 /** What can be picked in the list: the drawn parts, and two that are not one part. */
@@ -127,7 +129,11 @@ export function makePanel(hooks: PanelHooks) {
   let askOrder: { q: Ask; order: Order } | null = null; /** The question that the motor in the sandbox answers, and its limits as an order. */ const askedFor = () => { const q = sandbox && !lesson ? had.ask(design) : null; if (!q) return null; if (askOrder?.q !== q) askOrder = { q, order: orderOf(q) }; return askOrder; };
   /** An option of a list is taken. Another metal can have the case made in another way: then the card says it too, because the list has gone. */
   let byName = false; // the option was named in the find box, and no list was read: the card says what was taken
-  const taken = (d: MotorDesign, words: string, key: string, said: string) => { tryD = null; /* what was tried is the motor now */ had.took(design, d, key); if (said) note = { d, head: said, text: 'How it is made stands on Make, with its price and its days.' }; else if (byName) note = { d, head: `Taken: ${words}.`, text: 'Undo brings back the motor that you had.' }; if (byName) hooks.say(`Taken: ${words}. Undo brings back the motor that you had.`); set(d); };
+  const taken = (d: MotorDesign, words: string, key: string, said: string) => {
+    tryD = null; /* what was tried is the motor now */ had.took(design, d, key); const limit = sandbox ? '' : limitSays(design, d, order); /* a material can move the limit of the heat line: said at the moment it does */ const made = said ? 'How it is made stands on Make, with its price and its days.' : '';
+    if (byName) { note = { d, head: `Taken: ${words}.`, text: [said, made, limit, 'Undo brings back the motor that you had.'].filter(Boolean).join(' ') }; hooks.say(`Taken: ${words}. Undo brings back the motor that you had.`); } else if (said || limit) note = { d, head: said || limit, text: [made, said ? limit : ''].filter(Boolean).join(' ') };
+    set(d);
+  };
   const keep = (d: MotorDesign) => { const q = here(); if (q.past[q.past.length - 1] !== d) q.past.push(d); if (q.past.length > 100) q.past.shift(); q.future = []; };
   const put = (d: MotorDesign, dragging = false) => { had.changed(design, d); design = here().d = d; own.add(which()); if (dragging) loose = true; else save(); update(dragging); }; // the end of a drag saves: see drop()
   /** One change, and one step to undo. A change that changes nothing is none. */
@@ -165,7 +171,7 @@ export function makePanel(hooks: PanelHooks) {
   byId('m-contract').onclick = () => { if (sandbox) { turn(false); toCard(); } }; byId('m-sandbox').onclick = () => { if (!sandbox) { turn(true); toCard(); } };
   const send = () => { const { design: d, kept } = toContract(design, order); lay(false, d, 'Your sandbox design is here.', 'Undo brings back the contract design you had.', kept); turn(false); toCard(); };
   const learn = (key: string) => { const l = lessonAt(key); if (!l) return; if (!sandbox || !lesson) home = { contract: !sandbox, make: !!document.body.dataset.make, part }; on.lesson = slot(l.start); own.add('lesson'); hint = 0; hooks.tab(!!l.make); turn(true, l); if (!l.make) hooks.select(l.part as Item); /* the Make tab shows bare metal and its seam */ toCard('card'); byId('lesson-t').focus({ preventScroll: true }); };
-  const leave = () => { const { contract, make, part: p } = home; hooks.tab(make); turn(!contract, null); if (!make) hooks.select(p); toCard(contract ? 'card' : 'modes'); byId(contract ? 'm-contract' : 'm-sandbox').focus({ preventScroll: true }); hooks.say(contract ? 'Back at your contract. The motor is as you left it.' : 'Back in the sandbox. The motor is as you left it.'); };
+  const leave = () => { const { contract, make, part: p } = home, was = lesson?.key; hooks.tab(make); turn(!contract, null); if (!make) hooks.select(p); toCard(contract ? 'card' : 'modes'); byId(contract ? 'm-contract' : 'm-sandbox').focus({ preventScroll: true }); hooks.say(contract ? `Back at your contract. The motor is as you left it.${taughtSays(was, LESSONS)}` : 'Back in the sandbox. The motor is as you left it.'); };
   /** Another order comes on the bench. The design for the one before it is put away, and one that was left for this order comes back. */
   const bring = (o: Order, head = '', text = '') => {
     sandbox = false; base = null; if (o.code !== order.code) { join(); const r = turnTo(desk, o.code, own.has('contract') ? on.contract.d : (saved.contract ?? on.contract.d)); own.delete('contract'); saved.contract = null; desk = r.desk; order = o; keepOrder(o, orders.draws.get(o.code) ?? 1); fresh = !r.back; on.contract = slot(toContract(r.back ?? startFor(o), o).design); folds.clear(); adviser.shut(); checked = null; came = null; if (r.back && !head) head = 'This is the design that you left here.'; }
@@ -191,10 +197,12 @@ export function makePanel(hooks: PanelHooks) {
   const readWhy = () => h('button', { type: 'button', className: 'why', textContent: 'Read why', onclick: () => { const q = byId('card').querySelector<HTMLElement>('.done'); if (!q) return; q.tabIndex = -1; q.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); } });
   const lessonCard = (l: Lesson): [Node[], (Node | string)[]] => {
     const s = hooks.seen(), goals = l.goals.map((g) => ({ g, ok: g.ok(s) })), met = goals.filter((g) => g.ok).length, all = met === goals.length, file = failureAt(l.key), list: Lesson[] = file ? FAILURES : LESSONS, i = list.indexOf(l), next = list[i + 1], miss = goals.find((g) => !g.ok)?.g; if (all) (file ? fileDone : lessonDone)(l.key); if (all && goalsWere === `${l.key} open`) cue('pass'); goalsWere = `${l.key} ${all ? 'met' : 'open'}`;
-    press(next ? (file ? 'Next file' : 'Next lesson') : 'Go to the contract', next ? 'learn' : 'check', !all ? null : next ? () => (file ? hooks.file?.(next.key) : learn(next.key)) : () => { turn(false, null); toCard(); }, all);
-    return [[...noteBox(), h('div', { className: 'head' }, h('small', {}, `${file ? 'File' : 'Lesson'} ${i + 1} of ${list.length}`), ...(file ? [h('button', { type: 'button', className: 'quiet', textContent: 'The file', title: 'The letter, the drawing and the evidence', onclick: () => hooks.file?.(l.key) })] : []), h('button', { type: 'button', className: 'quiet', textContent: file ? 'All files' : 'All lessons', onclick: () => hooks.lessons(!!file) }), h('button', { type: 'button', className: 'quiet', textContent: 'Leave', title: home.contract ? 'Back to your contract, with your motor as you left it' : 'Back to your own sandbox design', onclick: leave })), h('h2', { id: 'lesson-t', tabIndex: -1 }, l.title), h('p', {}, l.task),
+    // opened from a contract, the key at the foot is the way back from the first moment, and blue once the goals are met: the next lesson is a plain key under “Done” then
+    const toNext = next ? () => (file ? hooks.file?.(next.key) : learn(next.key)) : null, nextName = file ? 'Next file' : 'Next lesson';
+    if (home.contract) press('Back to your contract', 'contracts', leave, all); else press(next ? nextName : 'Go to the contract', next ? 'learn' : 'check', !all ? null : (toNext ?? (() => { turn(false, null); toCard(); })), all);
+    return [[...noteBox(), h('div', { className: 'head' }, h('small', {}, `${file ? 'File' : 'Lesson'} ${i + 1} of ${list.length}`), ...(file ? [h('button', { type: 'button', className: 'quiet', textContent: 'The file', title: 'The letter, the drawing and the evidence', onclick: () => hooks.file?.(l.key) })] : []), h('button', { type: 'button', className: 'quiet', textContent: file ? 'All files' : 'All lessons', onclick: () => hooks.lessons(!!file) }), h('button', { type: 'button', className: 'quiet', textContent: 'Leave', title: home.contract ? 'Back to your contract, with your motor as you left it' : 'Back to your own sandbox design', onclick: leave })), h('h2', { id: 'lesson-t', tabIndex: -1 }, l.title), h('p', {}, l.task), ...(phone() && !l.make && !all ? [h('button', { type: 'button', className: 'wide', id: 'b-place', 'data-k': 'place', textContent: `Go to the rows of the ${l.part === 'motor' ? 'whole motor' : PART_NAMES[l.part as Part].toLowerCase()}`, onclick: () => { hooks.select(l.part as Item); hooks.look(); } })] : []), // on a phone the rows lie below the card, out of sight when the task asks for them
       h('div', { className: 'checks goals' }, ...goals.map(({ g, ok }) => h('div', { className: `todo ${ok ? 'ok' : ''}` }, h('span', { className: 'ck', textContent: ok ? '✓' : '·', role: 'img', 'aria-label': ok ? 'met' : 'not met' }), h('span', { className: 'word' }, ...term(g.label)), h('span', { className: 'n' }, g.now(s))))),
-      ...(all ? [h('div', { className: 'note done' }, h('p', {}, h('b', {}, 'Done. '), l.why), h('a', { href: `${hooks.site}${l.page}/`, target: '_blank', rel: 'noopener' }, 'Read more'))] : [...(hint ? [h('div', { className: 'note' }, h('p', {}, l.hint))] : []), h('div', { className: 'row' }, h('button', { type: 'button', textContent: hint ? 'Show an answer' : 'Give me a hint', onclick: () => { if (hint) set(l.answer); else { hint = 1; card(); } } }), h('button', { type: 'button', textContent: 'Start again', onclick: () => set(l.start) }))])],
+      ...(all ? [h('div', { className: 'note done' }, h('p', {}, h('b', {}, 'Done. '), l.why), h('a', { href: `${hooks.site}${l.page}/`, target: '_blank', rel: 'noopener' }, 'Read more')), ...(home.contract && toNext ? [h('div', { className: 'row', 'data-k': 'onward' }, h('button', { type: 'button', id: 'b-onward', textContent: nextName, onclick: toNext }))] : [])] : [...(hint ? [h('div', { className: 'note' }, h('p', {}, l.hint))] : []), h('div', { className: 'row' }, h('button', { type: 'button', textContent: hint ? 'Show an answer' : 'Give me a hint', onclick: () => { if (hint) set(l.answer); else { hint = 1; card(); } } }), h('button', { type: 'button', textContent: 'Start again', onclick: () => set(l.start) }))])],
       all ? [h('span', { className: 'ok' }, goals.length > 1 ? 'Every goal is met.' : 'The goal is met.'), readWhy()] : [goals.length > 1 ? `${met} of ${goals.length} goals met. ` : '', `${miss!.label}: now `, h('b', { className: 'n' }, miss!.now(s))]];
   };
   /** The check of a motor without an order, against the usual limits. */
@@ -253,10 +261,14 @@ export function makePanel(hooks: PanelHooks) {
   let risk: { d: MotorDesign; t: string; r: Risky | null | undefined } | null = null;
   const riskBox = (): Node[] => {
     if (!bb) return []; const t = hooks.batch(), key = `${order.code} ${t.floor?.key ?? ''}`; if (risk?.d !== design || risk.t !== key) {
-      const mine = (risk = { d: design, t: key, r: undefined as Risky | null | undefined }), work = riskSteps(design, bb, t); const step = () => { if (risk !== mine || sandbox) return; const s = work.next(); if (!s.done) return void setTimeout(step); mine.r = s.value; if (s.value && checked?.d === design) card(); }; setTimeout(step, 30);
+      const mine = (risk = { d: design, t: key, r: undefined as Risky | null | undefined }), work = riskSteps(design, bb, t); const step = () => { if (risk !== mine || sandbox) return; const s = work.next(); if (!s.done) return void setTimeout(step); mine.r = s.value; if ((s.value || backNow()) && checked?.d === design) card(); }; setTimeout(step, 30);
     }
     return risk.r ? [h('p', { className: 'risk', 'data-k': 'risk' }, ...adviceBits(risk.r.text, hooks.lead))] : [];
   };
+  /** A batch that would hardly be taken (lib/game/path.ts). The plan is that of the risk box, so it is known a moment after the check. */
+  const backOf = (d: MotorDesign) => { const p = bb && !sandbox ? knownPlan(d, hooks.batch()) : undefined; return p ? cautionOf(lostOf(d, p), d) : null; }, backNow = () => backOf(design);
+  /** Under a forecast: the caution that the last check gave, as it was told, until the next check. */
+  const keptCaution = (c: ReturnType<typeof backOf>): Node[] => { if (!c) return []; const all = metBox(c, hooks.lead); for (const n of all) if (n instanceof HTMLElement) { n.classList.add('kept'); n.prepend(h('span', { className: 'from' }, 'Last check')); } return all; };
   /** Where the points are, once every line is met: which of the four things leaves most to win, and the rows that move it. Worked out once for each bid. */
   const mosts = new WeakMap<Bid, Most | null>(), mostBox = (bid: Bid): Node[] => { let m = mosts.get(bid); if (m === undefined) mosts.set(bid, (m = mostOf(order, bid, design))); return m ? [h('p', { className: 'most', 'data-k': 'most' }, m.text, ...(m.rows.length ? [' What moves it: ', ...m.rows.flatMap((q, i) => [...(i ? [', '] : []), textLink(q.word, () => hooks.lead(q.to))]), '.'] : []))] : []; };
   // ---- the live lines: what the lines would read with a change that has not been checked (live.ts). A forecast: nothing of it is kept, and whatever counts asks `checked` ----
@@ -275,7 +287,10 @@ export function makePanel(hooks: PanelHooks) {
   /** What stands under a line of the last check, after a change: as it was told, and marked as that. */
   const keptAs = (all: Node[], burst = false) => { for (const n of all) if (n instanceof HTMLElement && n.classList.contains('cure') && (!burst || /^cure-\w+-burst$/.test(n.dataset.k ?? ''))) { n.classList.add('kept'); n.title = 'From the last check'; } return all; };
   /** After a check the row can also say which of its names is enough alone. */
-  const adviser = makeAdviser({ go: (r, line) => (r.make ? hooks.lead({ make: r.make }) : toRow(r, line)), again: () => { if (begun && !sandbox) card(); }, say: hooks.say, learn: (key) => learn(key) });
+  const recipe = <T extends HTMLElement>(row: T, line: string) => taught(row, line, (key) => learn(key)); // a lesson that is done leaves its recipe under the line (taught.ts)
+  const adviser0 = makeAdviser({ go: (r, line) => (r.make ? hooks.lead({ make: r.make }) : toRow(r, line)), again: () => { if (begun && !sandbox) card(); }, say: hooks.say, learn: (key) => learn(key) }), adviser = { ...adviser0, row: (...a: Parameters<typeof adviser0.row>) => taught(adviser0.row(...a), a[0].key, (key) => learn(key)), /* after a change the recipe stays, under what the last check was told */ kept: (...a: Parameters<typeof adviser0.kept>) => { const e = adviser0.kept(...a); return e && recipe(e, a[0].key); } };
+  /** On a phone the rows of a part lie a long swipe below the lines. The foot of the page is always in reach there, so it gets a key that goes back to the red lines. */
+  const toLines = (): (Node | string)[] => (phone() ? [' ', h('button', { type: 'button', className: 'why', 'data-k': 'to-lines', id: 'b-lines', textContent: 'Back to the lines', onclick: () => { const e = byId('card').querySelector<HTMLElement>('.checks details:is(.bad, .fore.missed, .fore.broke)') ?? byId('card').querySelector<HTMLElement>('.checks'); /* red by the check, or by the forecast */ e?.scrollIntoView({ block: 'center' }); point(e); } })] : []);
   const contractCard = (): [Node[], (Node | string)[]] => {
     if (checked && checked.d !== design && sameDesign(checked.d, design)) checked = { ...checked, d: design }; // the change was taken back by hand: it is as before
     // real: the check of the motor on the bench. fore: a forecast for the motor as it has changed since, or as a list tries it. The lines show one or the other; the key, the bid and the blue go by the check alone
@@ -285,7 +300,7 @@ export function makePanel(hooks: PanelHooks) {
     press(checked && !real ? 'Check again' : 'Check the design', 'check', real ? null : () => { const t = picker.dropped(); checked = { d: design, r: review(design, bb ?? undefined, order) }; came = null; hand = ''; live.drop(); if (t) note = { d: design, head: `“${t.name}” was only tried.`, text: 'It is not in the motor, so this check is without it.', go: { text: `Use ${t.name}`, run: () => { picker.take(t.key, t.v); } } }; if (fresh) { fresh = false; save(); } card(); hooks.facts(); cue(checked.r.pass ? 'pass' : 'fail'); if (phone() && !document.body.dataset.make) toCard('card'); if (!checked.r.pass) hooks.tell?.('missed'); });
     const red = burstFirst(now ? miss : lines.filter((l) => old && !before(l)?.pass), cut), lost = red.map((l) => ({ key: l.key, label: l.label }));
     // the rows that move a line now: with a forecast for the motor on the bench they go by it, because a change can move the hottest place or the part that goes first
-    const moves = (l: Line): Cure[] => { const t = turn(l); return t && fore!.weakest && !fore!.tried ? curesOf(l.key, design, fore!.weakest, hotAtEnds(t.is)) : curesFor(l, old!); }, changeRow = (l: Line): Node[] => { const all = moves(l); return all.length ? [cureBox(l.key, 'Change', all, toRow)] : []; };
+    const moves = (l: Line): Cure[] => { const t = turn(l); return t && fore!.weakest && !fore!.tried ? curesOf(l.key, design, fore!.weakest, hotAtEnds(t.is)) : curesFor(l, old!); }, changeRow = (l: Line): Node[] => { const all = moves(l); return all.length ? [recipe(cureBox(l.key, 'Change', all, toRow), l.key)] : []; };
     const link = (key: string, text: string, d = false) => h('button', { type: 'button', className: 'textual', 'data-k': `t-${key}`, textContent: text, 'aria-expanded': String(flag(key, d)), onclick: () => turnFlag(key, d) }), about = flag('about', fresh && !low()), shown = !low() && !red.length, all = flag('met', shown), mission = missionOf(order.code), began = fresh && !on.contract.past.length;
     // after a change the card keeps the places of the last check: its missed lines with what they were told, then the lines that were met. One of those that would now be missed stands in sight under them, fold or no fold. Nothing above it moves
     const wasMet = old ? lines.filter((l) => before(l)?.pass) : [], broke = wasMet.filter((l) => turn(l)?.turn === 'broke'), fold = (n: number, said: string, rows: Node[]) => (n ? [h('button', { type: 'button', className: 'textual all-met', 'data-k': 'met', 'aria-expanded': String(all), onclick: () => turnFlag('met', shown) }, h('span', { className: 'ck', 'aria-hidden': 'true' }, '✓'), said), ...rows] : []);
@@ -295,17 +310,19 @@ export function makePanel(hooks: PanelHooks) {
     return [[...noteBox(), ...adviceBox(), h('div', { className: 'order' }, badge(order.customer), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, [CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name, firm().known(order.customer)].filter(Boolean).join(', ')))),
       h('dl', { className: 'block' }, ...([['Order no.', order.code], ['Motors', `${order.qty} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
       h('div', { className: 'order-links' }, link('about', 'The order', fresh && !low()), h('button', { type: 'button', className: 'textual', 'data-k': 't-rules', textContent: 'How it is scored', 'aria-haspopup': 'dialog', onclick: () => scored.open() }), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
-      ...(about ? [h('div', { className: 'told', 'data-k': 'about' }, h('p', {}, order.text.join(' ')), ...(began ? [] : [h('button', { type: 'button', textContent: 'Start again from the first draft', onclick: () => set(startFor(order)) })]), ...(mission ? [reads('Read first', mission.before, hooks.site)] : []))] : []),
+      ...(about ? [h('div', { className: 'told', 'data-k': 'about' }, h('p', {}, ...lettered(order.text.join(' '))), ...(began ? [] : [h('button', { type: 'button', textContent: 'Start again from the first draft', onclick: () => set(startFor(order)) })]), ...(mission ? [reads('Read first', mission.before, hooks.site)] : []))] : []),
       ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, mission?.bench ?? 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : []), // the one sentence that a first visit needs: never folded
       ...nozzleBox(design, hooks.lead), // above the lines: it is why they are missed
       h('div', { className: `checks lines${low() && !now && !old ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, fore?.turns ? `Forecast${fore.busy ? ' …' : ''}` : old ? 'Last check …' : 'Design'), h('span', {}, 'Order')), ...rows),
       ...(films.met ? [] : [filmHint()]),
       ...(real ? sealBox(design, order, hooks.lead) : []),
-      bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !real && !!old), ...(lying() && real?.pass ? [...mostBox(bid!), ...riskBox()] : [])],
-      fore ? (fore.turns ? ((v) => [h('span', { className: v.ok ? 'ok' : 'bad' }, v.head), v.rest])(sayFore(fore.turns, fore.tried)) : ['The design has changed. Working out what the lines would read …']) : !real ? ['Not checked yet.'] : real.pass ? [h('span', { className: 'ok' }, 'Every line is met.'), h('span', { className: 'rest' }, ' On paper this ', ...termAs('bid', 'Bid'), ' is worth ', h('b', { className: 'n' }, worth), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`), ...(lying() ? [] : [h('button', { type: 'button', className: 'why fold', 'aria-expanded': String(flag('foot')), textContent: flag('foot') ? 'Less' : 'More', onclick: () => turnFlag('foot', false) }) /* on a phone, over the rows of Make (CSS) */, ...mostBox(bid!), ...riskBox()])] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.']];
+      bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !real && !!old), ...(lying() && real?.pass ? [...(backNow() ? [] : mostBox(bid!)), ...riskBox()] : [])],
+      // the foot. A forecast speaks of the lines alone: how many motors the batch would lose is worked out with the check, so a caution of the last check stays, marked, and the forecast says that the check decides it
+      fore ? [...(fore.turns ? ((v) => [h('span', { className: v.ok ? 'ok' : 'bad' }, v.head), v.rest])(sayFore(fore.turns, fore.tried)) : ['The design has changed. Working out what the lines would read …']), ...keptCaution(old!.pass ? backOf(checked!.d) : null), ...(old && !old.pass ? toLines() : []), ...(old?.pass && fore.turns?.some((t) => !t.is.pass) ? toLines() : [])]
+        : !now ? ['Not checked yet.'] : now.pass ? [...metBox(backNow(), hooks.lead), h('span', { className: 'rest' }, ' On paper this ', ...termAs('bid', 'Bid'), ' is worth ', h('b', { className: 'n' }, worth), `${shop().floorFor(order.code) ? ', made in your workshop' : ''}. Your call at the range can add up to ${Math.round(100 * CALL_SHARE)}.`), ...(lying() ? [] : [h('button', { type: 'button', className: 'why fold', 'aria-expanded': String(flag('foot')), textContent: flag('foot') ? 'Less' : 'More', onclick: () => turnFlag('foot', false) }) /* on a phone, over the rows of Make (CSS) */, ...(backNow() ? [] : mostBox(bid!)) /* points are no news for a batch that comes back */, ...riskBox()])] : [h('span', { className: 'bad' }, `${miss.length} of ${lines.length} lines not met.`), ' No delivery yet.', ...toLines()]];
   };
   /** A phone shows the picture first. Two keys under it say that there is an order, and what is picked, and go there. */
-  const jump = (inLesson: boolean) => { const a = byId('to-card'), n = checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; a.hidden = sandbox && !inLesson; morph(a, [h('small', {}, inLesson ? (failureAt(lesson!.key) ? 'The file' : 'The lesson') : 'The order'), h('span', {}, inLesson ? lesson!.title : n === null ? `${linesOf(order, design).length} lines to meet` : n ? `${n} of ${checked!.r.checks.length} lines missed` : 'Every line is met')]); };
+  const jump = (inLesson: boolean) => { const a = byId('to-card'), n = checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; a.hidden = sandbox && !inLesson; morph(a, [h('small', {}, inLesson ? (failureAt(lesson!.key) ? 'The file' : 'The lesson') : 'The order'), h('span', {}, inLesson ? lesson!.title : n === null ? `${linesOf(order, design).length} lines to meet` : n ? `${n} of ${checked!.r.checks.length} lines missed` : backNow() ? 'Met, but the batch may come back' : 'Every line is met')]); };
   byId('to-card').onclick = () => { toCard('card'); point(byId('card').querySelector('.order h2, #lesson-t')); }; byId('to-rows').onclick = () => hooks.look();
   const card = () => {
     const box = byId('card'), was = box.contains(document.activeElement); byId('m-contract').setAttribute('aria-pressed', String(!sandbox)); byId('m-sandbox').setAttribute('aria-pressed', String(sandbox));
@@ -433,7 +450,7 @@ export function makePanel(hooks: PanelHooks) {
     canShape: (key: string) => fieldsOf(design, sandbox).some((f) => f.key === key),
     /** For the handles on the motor. */
     shape(key: string, value: (from: MotorDesign) => number, first: boolean) { if (first) base = null; hand = key; drag((from) => setField(from, key, value(from), sandbox, steady)); sense(key); }, shaped: drop,
-    get design() { return design; }, get sandbox() { return sandbox; }, get asked() { return askedFor(); }, get lesson() { return sandbox ? (lesson?.key ?? '') : ''; }, get metal() { return metalOf(design); }, get part() { return part; }, sandboxOn() { if (!sandbox) turn(true); }, toSandbox, learn, get checked() { return checked?.d === design; },
+    get design() { return design; }, get sandbox() { return sandbox; }, get asked() { return askedFor(); }, get lesson() { return sandbox ? (lesson?.key ?? '') : ''; }, /** The lesson on the bench was opened from a contract. */ get home() { return sandbox && !!lesson && home.contract; }, get metal() { return metalOf(design); }, get part() { return part; }, sandboxOn() { if (!sandbox) turn(true); }, toSandbox, learn, get checked() { return checked?.d === design; },
     /** The review of the current design, made now if it has not been. */
     /** How many lines of the order the design misses, or null before the check. */
     get misses() { return checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; },
@@ -448,7 +465,7 @@ export function makePanel(hooks: PanelHooks) {
     /** The order that is worked on, and whether the player has a design for another one. */
     get order() { return order; }, take, has: (code: string) => desk.code === code || desk.jobs.some((j) => j.code === code), codes: () => [desk.code, ...desk.jobs.map((j) => j.code)], /** The designs that lie on the desk, by the code of their order. */ jobs: () => [{ code: desk.code, d: on.contract.d }, ...desk.jobs], bid: bidNow,
     /** The call of the first firing of this order. It is kept for good: a second one changes nothing. */
-    get full() { return full; }, get call() { return callOf(desk, order.code); }, lockCall(f: First) { join(); desk = lockCall(desk, order.code, f); fresh = false; save(); card(); },
+    get full() { return full; }, get call() { return callOf(desk, order.code); }, /** The points of the best call that was locked so far, on any order. */ get bestCall() { return Math.max(0, ...Object.values(desk.calls).map((c) => c.points)); }, lockCall(f: First) { join(); desk = lockCall(desk, order.code, f); fresh = false; save(); card(); },
     start() { begun = true; keepOrder(order, made.n); if (isOld(saved.s) && !note) { note = { d: design, ...AGAIN }; save(); } hooks.mode(sandbox); hooks.change(design, false); card(); buttons(); },
     show(p: Item, t: string, rows: [string, string][], pg: string) { part = p; title = t; facts = rows; page = pg; props(); },
     burned(b: BurnBack) { bb = b; cross.fresh(); }, picker, mixes,

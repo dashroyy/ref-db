@@ -129,7 +129,7 @@ export function resultsFor(a: Pick<Ask, 'sandbox' | 'terms'>, checks: Pick<Check
     r(F, 'peak', 'Peak pressure', 'MPa', 2), r(F, 'thrust', 'Peak thrust', 'kN', 2), r(F, 'mean', 'Mean thrust', 'kN', 2), r(F, 'total', 'Impulse', 'kN·s', 1, 'more'), r(F, 'time', 'Action time', 's', 2), r(F, 'isp', 'Specific impulse', 's', 1, 'more'), r(F, 'even', 'Burning area, max ÷ min', '', 2, 'less'),
     ...checks.filter((c) => !(c.key in SAME)).map((c): Result => ({ key: `c.${c.key}`, label: c.label, ...(NOTE[c.key] ? { about: NOTE[c.key] } : {}), ...(TWINS.includes(c.key) ? { twin: true as const } : {}), unit: UNIT[c.key] ?? '', group: 'Lines of the check', k: PLACES[c.key] ?? 2, lines: [c.key], better: c.better })),
     r('Motor', 'mass', 'Mass', 'kg', 2, 'less'), r('Motor', 'prop', 'Propellant', 'kg', 2), r('Motor', 'share', 'Propellant ÷ mass', '%', 1, 'more'), r('Motor', 'length', 'Length', 'mm', 0),
-    r(B, 'cost', 'Cost of one', '£', 0, 'less', true), r(B, 'days', 'Days', '', 0, 'less', true), r(B, 'lost', 'Motors lost', '%', 1, 'less', true), ...(a.sandbox ? [] : [r(B, 'points', 'Points on paper', '', 1, 'more', true)]),
+    r(B, 'cost', 'Cost of one motor', '£', 0, 'less', true), r(B, 'days', 'Days', '', 0, 'less', true), r(B, 'lost', 'Motors lost', '%', 1, 'less', true), ...(a.sandbox ? [] : [r(B, 'points', 'Points on paper', '', 1, 'more', true)]),
   ];
 }
 /** The first ticks of a study: what an engineer looks at first. */

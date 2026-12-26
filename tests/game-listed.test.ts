@@ -47,10 +47,10 @@ test('honest rows, contract 1: the light cases name the rows that move what they
   const m = MISSIONS[0], rows = rowsOf(m.draft, m.order, 'caseMat'), carbon = rows.get('carbon')!, aged = rows.get('tista')!, maraging = rows.get('maraging')!;
   assert.deepEqual([carbon.text, carbon.more, carbon.tone], ['misses Burst and Case heat', 'moved by Closure joint, Throat and Insulation at the ends', ''], 'not painted as worse than staying');
   assert.match(maraging.text, /^\+\d+\.\d points$/); assert.equal(maraging.tone, '');
-  assert.deepEqual([aged.text, aged.tone], ['batch may be sent back', 'warn']); assert.match(aged.more, /^\d+% chance to lose a motor$/); assert.ok(!/points/.test(aged.text + aged.more), 'no "+8.4 points" on an option whose batch may come back');
+  assert.deepEqual([aged.text, aged.tone], ['batch may be sent back', 'warn']); assert.match(aged.more, /^chance to lose a motor (high|very high): \d+%$/); assert.ok(!/points/.test(aged.text + aged.more), 'no "+8.4 points" on an option whose batch may come back');
   assert.match(rows.get('d6ac')!.text, /^\d+\.\d points$/);
   for (const [v, r] of rows) { assert.ok(!/breaks|all of them lost/.test(r.text + r.more), v); if (/^misses/.test(r.text)) assert.ok(r.rows.length && r.more.startsWith('moved by ') && r.tone === '', `${v}: ${r.text} · ${r.more}`); assert.ok((r.text + r.more).length <= 100, `${v}: few words`); }
-  const e = withOption(m.draft, choiceOf('caseMat'), 'tista'), f = factsOf(e, 32), p = planOf(e, f.bb, termsOf(null, m.order)), back = backSays(e, p, 31.1); assert.match(back!, /^The batch may be sent back: \d+% chance to lose a motor\. On paper the bid is worth 31\.1 points, but putting that right costs points, so the row shows no gain\.$/);
+  const e = withOption(m.draft, choiceOf('caseMat'), 'tista'), f = factsOf(e, 32), p = planOf(e, f.bb, termsOf(null, m.order)), back = backSays(e, p, 31.1); assert.match(back!, /^The batch may be sent back\. The chance to lose a motor is (high|very high): \d+%\. On paper the bid is worth 31\.1 points, but putting that right costs points, so the row shows no gain\.$/);
   assert.equal(backSays(m.draft, planOf(m.draft, factsOf(m.draft, 32).bb, termsOf(null, m.order)), 22.7), null);
 });
 
@@ -73,7 +73,7 @@ test('the find box takes an option, and a check says when one was only tried', (
   const find = read('game/find.ts'), look = read('game/looktest.ts'), picker = read('game/picker.ts'), panel = read('game/panel.ts');
   assert.match(find, /hooks\.go\(e, true\)/, 'a hit that the player picks'); assert.match(find, /return \(hit: Hit\) => hooks\.go\(hit\);/, 'Guide leads to the same places and takes nothing');
   assert.match(look, /if \(picked && hit\.v\) panel\.pickOption\(hit\.choice, hit\.v\);/); assert.match(panel, /pickOption\(key: string, v: string\) \{ byName = true; try \{ return picker\.take\(key, v\); \} finally \{ byName = false; \} \}/);
-  assert.match(picker, /const take = \(key: string, v: string\) => \{ open\(key, v, true\);[^\n]*use\(e\); return true; \};/); assert.match(panel, /note = \{ d, head: `Taken: \$\{words\}\.`, text: 'Undo brings back the motor that you had\.' \}/);
+  assert.match(picker, /const take = \(key: string, v: string\) => \{ open\(key, v, true\);[^\n]*use\(e\); return true; \};/); assert.match(panel, /if \(byName\) \{ note = \{ d, head: `Taken: \$\{words\}\.`, text: \[said, made, limit, 'Undo brings back the motor that you had\.'\]/);
   // a press beside the list ends a trial; the check that follows finds it, says so on the card, and offers the option
   assert.match(picker, /rest\(k === 'pointerdown'\)/); assert.match(picker, /if \(outside && c\) lost = \{ name: tried\.o\.name, key: c\.key, v: tried\.o\.v, at: performance\.now\(\) \}/);
   assert.match(panel, /const t = picker\.dropped\(\); checked = \{ d: design, r: review\(design, bb \?\? undefined, order\) \}/); assert.match(panel, /head: `“\$\{t\.name\}” was only tried\.`, text: 'It is not in the motor, so this check is without it\.', go: \{ text: `Use \$\{t\.name\}`/);

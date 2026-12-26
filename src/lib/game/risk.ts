@@ -7,20 +7,20 @@
 import type { BurnBack } from '../grain.ts';
 import { moneyOf, netOf } from './company.ts';
 import { isWound } from './make.ts';
-import { atLeastOne, choicesOf, percent, planOf, pounds, shareLost, type Terms } from './making.ts';
+import { CHANCE, atLeastOne, chanceWord, choicesOf, percent, planOf, pounds, shareLost, type Terms } from './making.ts';
 import type { MotorDesign } from './motor.ts';
 import type { Choice, Plan } from './plan.ts';
 import { mayLose, worstOf } from './score.ts';
 import { apart, tens, wholes } from './shown.ts';
 
 /** GAME: the chance to lose at least one motor of the batch from which on it is said: EVEN in any case, DEAR when one lost motor costs more than the contract leaves. A choice helps when it leaves no more than HELPS of the losses. */
-export const EVEN = 0.5, DEAR = 0.25, HELPS = 0.6;
+export const EVEN = CHANCE.even, DEAR = CHANCE.dear, HELPS = 0.6;
 export interface Risky { any: number; cause: NonNullable<ReturnType<typeof worstOf>>; /** What one more motor costs, and what the contract leaves when none is lost, £. */ each: number; leaves: number; fix: { key: Choice; value: unknown; one: number; days: number; p: Plan } | null; text: string }
 
 const FROM: Record<Risky['cause'], string> = { flaw: 'a flaw in the case', charge: 'a fault in the charge', design: 'too little margin in the design', heat: 'the heat that comes through the insulation', short: 'too little impulse', undelivered: 'cases that fail their tests' };
 /** The words lead to their places (places.ts). */
 const LOOK: Record<string, string> = { 'charge xray': 'an X-ray of the charge', 'charge bore': 'a look into the port with a borescope', 'charge both': 'an X-ray of the charge with a borescope', 'look rt': 'an inspection of the case by X-ray', 'look ut': 'an inspection of the case by ultrasonic', 'look pt': 'an inspection of the case with penetrant', 'look both': 'an inspection of the case by X-ray and ultrasonic' };
-const HELP: Record<Risky['cause'], string> = { flaw: 'What helps is a thicker wall.', charge: 'What helps is more insulation, so that the case holds even behind a crack, or a thicker wall.', design: 'What helps is a thicker wall, or a stronger closure.', heat: 'No inspection finds that. What helps is thicker insulation.', short: 'What helps is more room above the impulse: a slightly longer charge, or a smaller port.', undelivered: 'What helps is a thicker wall, or a milder proof test.' };
+const HELP: Record<Risky['cause'], string> = { flaw: 'What helps is a thicker wall.', charge: 'What helps is more insulation, so that the case holds even behind a crack, or a thicker wall.', design: 'What helps is a thicker wall, or a stronger closure.', heat: 'No inspection finds that. What helps is thicker insulation.', short: 'What helps is some impulse to spare above what the order asks: a slightly longer charge, or a smaller port.', undelivered: 'What helps is a thicker wall, or a milder proof test.' };
 
 export function* riskSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<void, Risky | null> {
   const o = t.order; if (!o) return null; const p = planOf(d, bb, t), cause = worstOf(p.risk), lost = shareLost(p); if (!cause || p.any < DEAR) return null;
@@ -33,8 +33,8 @@ export function* riskSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<vo
 }
 function say(d: MotorDesign, qty: number, p: Plan, r: Omit<Risky, 'text'>): string {
   const most = mayLose(qty), pays = r.each > r.leaves && r.leaves > 0 ? `, more than the ${pounds(r.leaves)} that the contract leaves` : r.leaves > 0 ? `, out of the ${pounds(r.leaves)} that the contract leaves` : ', and the contract leaves nothing to pay for it', back = p.lost > most ? ` With more than ${most} lost the customer sends the batch back.` : '', f = r.fix;
-  const first = `The chance to lose a motor of this batch is ${percent(r.any)}, most likely to ${r.cause === 'flaw' && isWound(d) ? 'damage in the case' : FROM[r.cause]}. A new one in its place costs ${pounds(r.each)}${pays}.${back}`; if (!f) return `${first} ${HELP[r.cause]}`;
-  const one = apart(f.p.cost, p.cost, tens), costs = [one > 0 ? `${pounds(one * qty)} (${pounds(one)} a motor)` : '', f.days > 0 ? `${f.days} day${f.days === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and '), what = f.key === 'proof' ? `a proof test at ${(f.value as number).toFixed(2)} × the hottest peak` : LOOK[`${f.key} ${f.value}`]; return `${first} ${costs ? `For ${costs}, ${what}` : `At no cost, ${what}`} brings that to ${atLeastOne(f.p)}.`;
+  const first = `The chance to lose a motor of this batch is ${chanceWord(r.any)}: ${percent(r.any)}, most likely to ${r.cause === 'flaw' && isWound(d) ? 'damage in the case' : FROM[r.cause]}. A new one in its place costs ${pounds(r.each)}${pays}.${back}`; if (!f) return `${first} ${HELP[r.cause]}`;
+  const one = apart(f.p.cost, p.cost, tens), costs = [one > 0 ? `${pounds(one * qty)} (${pounds(one)} a motor)` : '', f.days > 0 ? `${f.days} day${f.days === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and '), what = f.key === 'proof' ? `a proof test at ${(f.value as number).toFixed(2)} × the hottest peak` : LOOK[`${f.key} ${f.value}`]; return `${first} ${costs ? `For ${costs}, ${what}` : `At no cost, ${what}`} brings that to ${atLeastOne(f.p)}, which is ${chanceWord(f.p.any)}.`;
 }
 /** All of it at once, for the tests. */
 export function riskOf(d: MotorDesign, bb: BurnBack, t: Terms): Risky | null { const g = riskSteps(d, bb, t); for (;;) { const s = g.next(); if (s.done) return s.value; } }

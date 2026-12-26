@@ -31,10 +31,10 @@ export const turnsOf = (was: Pick<Check, 'key' | 'value' | 'pass' | 'limit'>[], 
 
 /** Under the lines of the card while they show a forecast. */
 export const FORE_SAYS = 'A forecast of your change. Only a check counts.';
-/** The foot of the card. `ok`: every line would be met. `tried`: the forecast is for an option that a list is trying. */
+/** The foot of the card. `ok`: every line would be met. `tried`: the forecast is for an option that a list is trying. A forecast speaks of the lines alone: how many motors a batch would lose, and whether the customer would take it, is worked out with the check (the caution of path.ts), and the sentence says so. */
 export function sayFore(t: Turned[], tried = false): { ok: boolean; head: string; rest: string } {
   const miss = t.filter((q) => !q.is.pass).length, broke = t.filter((q) => q.turn === 'broke').length, counts = tried ? 'Take the option and check, to make it count.' : 'Check to make it count.';
-  return miss ? { ok: false, head: `Forecast: ${miss} of ${t.length} lines would be missed`, rest: `${broke ? `, ${broke === miss ? (broke === 1 ? 'and it was met' : 'and all were met') : `${broke} of them met`} at the last check` : ''}. ${counts}` } : { ok: true, head: 'Forecast: every line would be met.', rest: ` ${counts}` };
+  return miss ? { ok: false, head: `Forecast: ${miss} of ${t.length} lines would be missed`, rest: `${broke ? `, ${broke === miss ? (broke === 1 ? 'and it was met' : 'and all were met') : `${broke} of them met`} at the last check` : ''}. ${counts}` } : { ok: true, head: 'Forecast: every line would be met.', rest: tried ? ` ${counts}` : ' The check makes it count, and says whether the batch would be taken.' };
 }
 
 /**

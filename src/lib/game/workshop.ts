@@ -5,12 +5,15 @@
 //             effectsOf(machine): its factors in words; idleFor(machine, design): why it does nothing for this motor, or ''
 //   Money     cashOf(result, workshop): what is left of the books; refuse(...): why it cannot be bought or sold now, or ''; buy(...), sell(...)
 //   Compare   effectOn(plan, owned, key): the plan of a motor without this machine and with it
+//             withMachines(lot, owned): what a batch that was made in the standard shop would have cost on the player's floor, and COUNTS: where the machines work and where they do not, in one line
 //
 // A machine makes nothing possible that was not possible before: every motor may be built from the first day. It makes the same motor cheaper, sooner or surer.
 // Every price and every factor here is a game value, tried on 60 orders: with all of them the same bid gains 10 to 15 points (tests/game-workshop.test.ts).
 
+import { billOf, type Bill } from './cost.ts';
 import { by, type Floor, type Lever } from './floor.ts';
-import { makeOf, type RouteKey } from './make.ts';
+import { makeOf, type RouteKey, type Shop } from './make.ts';
+import { massOf } from './mass.ts';
 import type { MotorDesign } from './motor.ts';
 import type { Plan } from './plan.ts';
 
@@ -32,7 +35,7 @@ export const MACHINES: Machine[] = [
   { key: 'lathe', name: 'Large lathe', hall: 'cases', price: 65000, about: 'It takes a whole case, and holds it at both ends. It turns the closures too.', until: 'The work waits for a lathe that others use as well.', by: { '£work.bar': 0.9, 'd.case.bar': 0.9, 'scatter.bar': 0.7, '£closures': 0.88 } },
   { key: 'tools', name: 'Tool room', hall: 'cases', price: 95000, about: 'The tools of a batch, for its cases and for its ports, are made in the house.', until: 'Tools are ordered from outside.', by: { '£tools': 0.85, 'd.tools': 0.93, 'd.core': 0.9 } },
   { key: 'wind', name: 'Winding machine', hall: 'cases', price: 260000, route: 'wound', about: 'A machine of your own, with a stand on which the cases cure and wait without a knock.', until: 'Cases are wound on a hired machine.', by: { '£tool.wound': 0.75, 'd.tool.wound': 0.9, '£work.wound': 0.92, 'd.case.wound': 0.92, 'flaws.wound': 0.9 } },
-  { key: 'flow', name: 'Flow-forming machine', hall: 'cases', price: 340000, route: 'flow', about: 'Three rollers on a bed of your own. Mandrels stay from one contract to the next.', until: 'Cases are formed on a hired machine.', by: { '£tool.flow': 0.75, 'd.tool.flow': 0.92, '£work.flow': 0.92, 'd.case.flow': 0.92, 'flaws.flow': 0.9 } },
+  { key: 'flow', name: 'Flow-forming machine', hall: 'cases', price: 340000, route: 'flow', about: 'Three rollers on a bed of your own. The mandrels, the round formers that a tube is rolled out on, stay from one contract to the next.', until: 'Cases are formed on a hired machine.', by: { '£tool.flow': 0.75, 'd.tool.flow': 0.92, '£work.flow': 0.92, 'd.case.flow': 0.92, 'flaws.flow': 0.9 } },
   { key: 'liner', name: 'Second insulating bay', hall: 'casting', price: 48000, about: 'Two cases are insulated at the same time.', until: 'One case after the other.', by: { '£lining': 0.92, 'd.line': 0.92 } },
   { key: 'xray', name: 'X-ray bay', hall: 'casting', price: 90000, about: 'A room with thick walls and a source of your own, for cases and for charges.', until: 'Cases and charges are sent away to be X-rayed.', by: { '£look.rt': 0.7, 'd.look.rt': 0.75 } },
   { key: 'plate', name: 'Digital detector', hall: 'casting', price: 140000, needs: 'xray', about: 'In the place of film in the X-ray bay. It shows a smaller difference in thickness, so it finds shallower flaws in a case.', until: 'The bay works with film.', by: { '£look.rt': 0.9, 'sees.rt': 0.95 } },
@@ -115,4 +118,15 @@ export interface Effect { without: Plan; with: Plan; saves: number; none: boolea
 export function effectOn(plan: (floor?: Floor) => Plan, owned: readonly string[], key: string): Effect {
   const rest = owned.filter((k) => k !== key), a = plan(floorOf(rest)), b = plan(floorOf([...rest, key])), all = (p: Plan) => p.risk.lost + p.risk.short + p.risk.undelivered;
   return { without: a, with: b, saves: (a.cost - b.cost) * a.qty, none: Math.abs(a.cost - b.cost) < 5 && Math.abs(a.days - b.days) < 0.5 && all(a) === all(b) };
+}
+
+// ---- where the machines count ----
+/** The rule in one plain line, for the top of the workshop. The campaign, the rival, the weekly table and the lessons are made in the standard shop, so that a medal means the same for every company. */
+export const COUNTS = 'Your machines work in the contract of the day, in the offers and in the sandbox. The campaign, the lessons and the weekly table are made in the standard shop, as the rival’s motor is, so that medals stay comparable.';
+/** A batch of the campaign, made in the standard shop: what the very same batch would have cost with the machines that the player owns. The same motors and the same work done again, at the prices of that floor; `lost` motors are
+ * made again at what one costs there. Whole £10, as the report says its money. Null without a machine that works. */
+export function withMachines(lot: { design: MotorDesign; basis: { charge: number }; made: { bill: Bill; shop: Shop } }, qty: number, lost: number, owned: readonly string[]): { n: number; was: number; is: number; saves: number; says: string } | null {
+  const floor = floorOf(owned), n = working(owned).length; if (!floor || !n) return null; const tens = (v: number) => Math.round(v / 10) * 10, sum = (b: Bill) => tens(b.rows.reduce((s, r) => s + Math.round(r.once + r.each * qty), 0) + Math.round(b.rework)) + tens(lost * b.each);
+  const own = billOf(lot.design, massOf(lot.design, lot.basis.charge).parts, lot.basis.charge, qty, lot.made.shop, floor), was = sum(lot.made.bill), is = sum(own), saves = was - is, mine = n === 1 ? 'your machine' : `your ${n} machines`, pounds = (v: number) => `£${v.toLocaleString('en-GB')}`;
+  return { n, was, is, saves, says: saves >= 10 ? `With ${mine} the same batch would have cost ${pounds(is)} instead of ${pounds(was)}: ${pounds(saves)} less. The campaign is made in the standard shop; in the other contracts ${n === 1 ? 'it counts' : 'they count'}.` : `With ${mine} this batch would have cost the same: ${n === 1 ? 'it does not work' : 'none of them works'} on a motor like this one. The campaign is made in the standard shop; in the other contracts ${n === 1 ? 'it counts' : 'they count'}.` };
 }

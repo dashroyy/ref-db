@@ -17,7 +17,7 @@ import { amount } from '../lib/game/span.ts';
 /** `terms`: the batch of the sandbox, which the costs are for. */
 export interface StartHooks { load(d: MotorDesign, head: string, asked?: Ask): void; shelf: Shelf; terms(): Terms; now(): MotorDesign; order(): Order; sandbox(): boolean; site: string }
 export type StartTab = 'ready' | 'helper' | 'saved';
-const COLS = ['Motor', 'Cut open, all to one scale', 'Thrust', 'Size', 'Mass', 'Impulse', 'Burn', 'Peak thrust', 'Cost of one'];
+const COLS = ['Motor', 'Cut open, all to one scale', 'Thrust', 'Size', 'Mass', 'Impulse', 'Burn', 'Peak thrust', 'Cost of one motor'];
 
 export function makeStart(hooks: StartHooks) {
   const win = makeWindow('start', 'Start from'); let tab: StartTab = 'ready', run = 0; const helper = makeHelper({ now: hooks.now, order: hooks.order, sandbox: hooks.sandbox, site: hooks.site, batch: () => { const t = hooks.terms(); return { qty: t.qty, floor: t.floor }; }, load: (d, head, q) => { win.close(); hooks.load(d, head, q); } });

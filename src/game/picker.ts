@@ -25,6 +25,7 @@ import { amount } from '../lib/game/span.ts';
 import { apart, tenths, wholes } from '../lib/game/shown.ts';
 import { bidFrom, points, sayWorth, worthOf } from '../lib/game/worth.ts';
 import { changeOf, more, oneIn, shareLost } from '../lib/game/making.ts';
+import { COST } from '../lib/game/costways.ts';
 
 /** A motor that is tried. */
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
@@ -37,7 +38,7 @@ interface Entry { o: Option; no: string | null; row: HTMLElement; d?: MotorDesig
 const NODES = 32, REST = 70, BACK = 250;
 const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 16));
 /** What a choice is called outside its part: 'Case material', not 'Material'. */
-export const labelOf = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'Where it is thick': 'Insulation thickness', 'Port at the nozzle end': 'Port at nozzle end', Insert: 'Throat insert', Shape: 'Cone shape', Joint: 'Closure joint' })[c.label] ?? c.label;
+export const labelOf = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'One thickness or two': 'Insulation thickness', 'Port at the nozzle end': 'Port at nozzle end', Insert: 'Throat insert', Shape: 'Cone shape', Joint: 'Closure joint' })[c.label] ?? c.label;
 const signed = (v: number, of: (v: number) => string) => { const s = of(Math.abs(v)); return /[1-9]/.test(s) ? `${v > 0 ? '+' : '−'}${s}` : ''; };
 /** The number in a text with its unit. */
 const figure = (s: string) => +s.replace(/[^\d.−]/g, '').replace('−', '-');
@@ -92,7 +93,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const grouped = (rows: Entry[]) => { const out: HTMLElement[] = []; for (const e of rows) { const g = e.o.group, last = out[out.length - 1]; if (!g) out.push(e.row); else if (last?.dataset.g === g) last.append(e.row); else out.push(h('div', { role: 'group', 'aria-label': g, 'data-g': g }, h('div', { className: 'opt-g', 'aria-hidden': 'true' }, g), e.row)); } return out; };
   const stop = (e: Entry) => { if (charted) plot.stop(e.o.v); for (const q of all) q.row.tabIndex = q === e ? 0 : -1; };
   /** What each option makes of this motor, as axes of the chart: undefined until it is worked out. */
-  const here = (): Axis[] => { const a = (key: string, label: string, unit: string, of: (e: Entry) => number | undefined): Axis => ({ key, label, unit, of: (o) => { const e = entry(o.v); return e ? of(e) : undefined; } }); return [a('mass', 'Total mass', 'kg', (e) => e.facts?.mass), a('cost', 'Cost of one', '£', (e) => e.plan && Math.round(e.plan.cost / 10) * 10), ...(c!.fit === 'pressure' ? [a('impulse', 'Impulse', 'kN·s', (e) => e.facts?.impulse), a('time', 'Action time', 's', (e) => e.facts?.time)] : [])]; };
+  const here = (): Axis[] => { const a = (key: string, label: string, unit: string, of: (e: Entry) => number | undefined): Axis => ({ key, label, unit, of: (o) => { const e = entry(o.v); return e ? of(e) : undefined; } }); return [a('mass', 'Total mass', 'kg', (e) => e.facts?.mass), a('cost', COST, '£', (e) => e.plan && Math.round(e.plan.cost / 10) * 10), ...(c!.fit === 'pressure' ? [a('impulse', 'Impulse', 'kN·s', (e) => e.facts?.impulse), a('time', 'Action time', 's', (e) => e.facts?.time)] : [])]; };
   /** The options as rows, or as points on the chart. */
   const lay = () => { list.hidden = charted; plot.el.hidden = !charted; if (charted) { list.replaceChildren(); plot.fill(c!, all, now().o.v, here()); } else { plot.shut(); list.replaceChildren(...grouped(all)); } star(); mark(); };
   /** The line that says what a star means, where there is one. */
@@ -115,7 +116,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   const keys = (e: Entry) => {
     const a = now().facts, b = e.facts, use = foot.querySelector<HTMLButtonElement>('.main')!; use.textContent = e === now() ? 'In use now' : `Use ${e.o.made || !/^[A-Z][a-z]/.test(e.o.name) ? e.o.name : e.o.name[0].toLowerCase() + e.o.name.slice(1)}`; if (e.no || e === now()) use.setAttribute('aria-disabled', 'true'); else use.removeAttribute('aria-disabled');
     if (board(e) && !e.no) { use.textContent = e === now() ? 'Change the drawing' : 'Draw it'; use.removeAttribute('aria-disabled'); }
-    if (!a || !b || !phone()) return; const four: [string, number, number, (v: number) => string][] = [['Total mass', b.mass, a.mass, (v) => `${amount(v)} kg`], ['Cost of one', e.plan?.cost ?? b.cost, (e.plan && now().plan?.cost) || a.cost, pounds], ['Action time', b.time, a.time, (v) => `${v.toFixed(1)} s`], ['Peak thrust', b.thrust, a.thrust, (v) => `${amount(v)} kN`]];
+    if (!a || !b || !phone()) return; const four: [string, number, number, (v: number) => string][] = [['Total mass', b.mass, a.mass, (v) => `${amount(v)} kg`], [COST, e.plan?.cost ?? b.cost, (e.plan && now().plan?.cost) || a.cost, pounds], ['Action time', b.time, a.time, (v) => `${v.toFixed(1)} s`], ['Peak thrust', b.thrust, a.thrust, (v) => `${amount(v)} kN`]];
     foot.querySelector('.four')!.replaceChildren(...four.map(([t, v, w, f]) => h('div', {}, h('dt', {}, t), h('dd', {}, f(v)), h('dd', { className: 'ch' }, e === now() ? '' : signed(apart(v, w, (x) => figure(f(x))), f))))); foot.querySelector('.big')!.innerHTML = both(a.f, b.f, e === now());
   };
   /** The thrust of the motor as it is, dashed, and with the option. */

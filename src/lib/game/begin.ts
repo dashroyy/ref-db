@@ -24,7 +24,7 @@ export const tourOf = (sandbox: boolean): Card[] => [
 /** The same words for a finger. `column`: the page stands in one column, as on a phone, so there is no left and no right. */
 export const forTouch = (s: string, column = false) => { const t = s.replace('Click', 'Tap').replace(' The key / goes there.', ''); return !column ? t : t.replace('in the list on the left', 'in the list of parts').replace('in the left column, over the parts of the motor', 'under the picture, over the list of parts').replace('in the right column', 'under the list of parts'); };
 
-export type Way = 'works' | 'order' | 'check' | 'part' | 'port' | 'inside' | 'make' | 'range' | 'numbers' | 'study' | 'start' | 'board' | 'shop' | 'duel' | 'learn' | 'find' | 'tour' | 'film' | 'path';
+export type Way = 'works' | 'order' | 'check' | 'part' | 'port' | 'inside' | 'make' | 'range' | 'numbers' | 'study' | 'start' | 'board' | 'shop' | 'duel' | 'learn' | 'find' | 'tour' | 'film' | 'path' | 'cost';
 /** The three groups of Guide, in the order of the page. */
 export const GROUPS = ['Your first motor', 'Design and understand', 'Everything else'] as const;
 /** What goes deeper: a lesson of Learn by its key, and a page of the website. */
@@ -43,6 +43,7 @@ export const HOWTO: { way: Way; group: 0 | 1 | 2; want: string; how: string; als
   { way: 'inside', group: 1, want: 'Look inside the motor', how: 'Show, over the picture, draws the burn, the gas, the stress or the heat on your motor. Play runs through the firing.', also: 'burn map flow stress heat temperature infrared show colours', more: { page: ['motor/transient-thermal', 'Transient thermal'] } },
   { way: 'numbers', group: 1, want: 'See every number and its working', how: 'Full results has them all, and each opens to show its sum. It also says how sure each number is.', also: 'results formula what if compare data sheet losses', more: { lesson: 'cone', page: ['motor/nozzle', 'Nozzle design'] } },
   { way: 'study', group: 1, want: 'Find out what to change first', how: 'Study fires your motor again and again while one size grows. The curves show what that size buys and what it costs.', also: 'sensitivity sweep map tornado compare', more: { lesson: 'whole' } },
+  { way: 'cost', group: 1, want: 'Make the motor cheaper', how: 'On Make, the table of the cost has its largest row first. Each row leads to the choice that sets it.', also: 'cheap cheaper cost costs price prices expensive dear bill lower afford' },
   { way: 'learn', group: 1, want: 'Learn what each part does', how: 'Short lessons, each with a motor to put right. The goals are measured as you work.', also: 'lessons lost motors fault' },
   { way: 'start', group: 2, want: 'Start from another motor', how: 'Ready-made motors, drafts from the design helper, and the designs that you saved. They open in the sandbox.', also: 'template save saved helper sandbox random' },
   { way: 'board', group: 2, want: 'Take another order', how: 'Contracts has a campaign of nine orders, a new one each day, and offers at three levels.', also: 'campaign daily contract career medal week table earn paid profit money' },

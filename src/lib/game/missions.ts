@@ -12,6 +12,10 @@ import { readDesign, type Extra, type Order, type Weights } from './contract.ts'
 import type { MotorDesign } from './motor.ts';
 import type { BriefKey, CustomerKey } from './orders.ts';
 
+/** What each phase of the campaign is about, by its name on the board: the phases of a motor project as the website around this game teaches them. The name alone said nothing to somebody new. */
+export const PHASE_SAYS: Record<string, string> = { Select: 'choose the materials', Design: 'design the motor: propellant, charge, nozzle', Size: 'size the structure: the case and what it has to hold', Join: 'joints and seals: what holds the closure on', Verify: 'prove that it survives, on the coldest and on the hottest day', Detail: 'tolerances: no two motors are the same', Make: 'produce and inspect', Release: 'the checks and papers that release a motor', Finale: 'all of them together' };
+/** All of them in one sentence, for Guide. */
+export const PHASES_SAY = `The campaign follows the phases of a motor project, as the website around this game teaches them: ${Object.entries(PHASE_SAYS).filter(([k]) => k !== 'Finale').map(([k, v]) => `${k} (${v.split(':')[0]})`).join(', ')}. Each contract turns on one decision of its phase, and the last one needs them all.`;
 /** A page of the site, by its address and its title, and the section of it that explains this decision, by its heading. */
 export interface Page { slug: string; title: string; part: string }
 /** The anchor that the site gives to a heading. */

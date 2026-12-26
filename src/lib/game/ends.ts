@@ -25,6 +25,7 @@ export function endOf(way: Way, s: Stand): End | null {
   if (way === 'part' && order && met) return { at: ['#props'], say: 'Every line is met. A change here can still save mass, cost or days. Check it again after that.' };
   if (way === 'make' && done) return { at: ['#making .choice', '#making'], say: 'This batch is delivered. Another way to make it counts when you deliver again.' };
   if (way === 'make') return { at: ['#making .choice', '#making'], say: 'Choose here how each step is done. Each way has its price, its days and its risk.' };
+  if (way === 'cost') return { at: ['#bill', '#plan'], say: 'What one motor costs, the largest row first. Each row leads to the choice that sets it.' };
   if (way === 'inside') return { at: ['#v-studio'], say: 'Choose here what the motor shows, then press Play under the picture.' };
   if (way === 'range') {
     if (!order) return { at: ['#b-fire'], say: 'Nothing is at stake here. Fire it and watch the gauges.' };

@@ -30,7 +30,7 @@ import { makePresent } from './online.ts';
 import type { Guest } from './past.ts';
 import { SERVICE } from '../data/league.ts';
 import { readMark } from '../lib/game/company.ts';
-import { payOf, pounds } from '../lib/game/company.ts';
+import { batchPays, payOf, pounds } from '../lib/game/company.ts';
 import { makeShopfloor, type FloorHooks } from './shopfloor.ts';
 
 // ---- small drawings ----
@@ -103,7 +103,7 @@ export function makeBoard(hooks: BoardHooks) {
   /** Which companies of that table have the game open now. */
   const present = makePresent({ service: SERVICE, own: () => member().tag, mark: (v, size) => logo(readMark(v), size), join: () => turn('week') });
   /** The machines of the company, on a floor plan (shopfloor.ts). */
-  const floor = makeShopfloor({ career, motor: hooks.motor });
+  const floor = makeShopfloor({ career, motor: hooks.motor, counts: () => { turn('contracts'); const q = dailyOf(day), box = win.body.querySelector<HTMLElement>(`.deal[data-code='${codeFor(q.level, q.seed)}']`), go = box?.querySelector<HTMLElement>('button:not(:disabled)'); if (!box) return; box.scrollIntoView({ block: 'nearest' }); box.previousElementSibling?.scrollIntoView({ block: 'nearest' }); /* its heading too; 'start' would move the window itself */ if (!go) box.tabIndex = -1; (go ?? box).focus({ preventScroll: true }); } });
   /** The card of an order. What the code tells stands there at once; the rest follows. An order of the campaign brings its whole letter. */
   const deal = (q: { level: Level; seed: number }, kind: 'wide' | 'offer', over = '', first = false) => {
     const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], box = h('article', { className: `deal sheet ${kind}${missionOf(code) ? ' letter' : ''}`, 'data-code': code, 'aria-busy': 'true' }), done = career().done.find((r) => r.code === code && holds(r)) ?? career().done.find((r) => r.code === code), mission = missionOf(code), cell = (name: string, value: Node | string) => h('div', {}, h('dt', {}, name), h('dd', {}, value));
@@ -112,7 +112,7 @@ export function makeBoard(hooks: BoardHooks) {
       const go = h('button', { type: 'button', className: kind === 'wide' ? 'main' : '', textContent: !o ? 'Being drawn up…' : now ? 'Go on with it' : has ? 'Go back to it' : 'Take it', disabled: !o, 'aria-label': o ? `${now ? 'Go on with' : has ? 'Go back to' : 'Take'} the contract: ${o.title}` : 'Being drawn up', onclick: () => o && take(o) });
       box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Order ${code}`), h('span', {}, ...(mission ? [] : [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))]), q.level ? `Level ${q.level}` : mission ? 'Campaign' : 'Demonstration')),
         h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, badge(B.customer), h('div', {}, h('h3', {}, o ? o.title : blank(170)), h('small', {}, [CUSTOMERS[B.customer].name, knownTo(career(), B.customer)].filter(Boolean).join(', ')))), ...(mission ? letterOf(mission, hooks.site, !now && !has, !!done) : [h('p', { className: 'use' }, o ? o.text[1] : blank(210))]), h('p', { className: 'level' }, aboutOf(q.level, q.seed))),
-        h('dl', { className: 'figures' }, cell('Diameter', o ? `${o.od} mm` : blank(50)), cell('Impulse, at least', o ? `${(o.impulse / 1e3).toFixed(o.impulse % 1e3 ? 1 : 0)} kN·s` : blank(60)), cell('Motors', o ? `${o.qty}, paid ${pounds(payOf(o))} each` : blank(90)), cell('Fired from', o ? `${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}` : blank(90)), ...more.map((l) => cell(l.label, l.limit))),
+        h('dl', { className: 'figures' }, cell('Diameter', o ? `${o.od} mm` : blank(50)), cell('Impulse, at least', o ? `${(o.impulse / 1e3).toFixed(o.impulse % 1e3 ? 1 : 0)} kN·s` : blank(60)), cell('Motors', o ? `${o.qty}, paid ${pounds(payOf(o))} each` : blank(90)), cell('A delivery pays', o ? `${pounds(batchPays(o))} for the batch` : blank(90)), cell('Fired from', o ? `${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}` : blank(90)), ...more.map((l) => cell(l.label, l.limit))),
         h('div', { className: 'end' }, o ? bidTable(o) : bidTable({ weights: q.level ? B.weights : CONTRACT.weights, rival: { ...CONTRACT.rival, mass: NaN, cost: NaN, days: NaN, lost: NaN } }), h('div', { className: 'row' }, ...(done ? [h('p', { className: 'best' }, medal(done.medal, 20), sayBest(done))] : []), go)));
       box.setAttribute('aria-busy', String(!o));
     };

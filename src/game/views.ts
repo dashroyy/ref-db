@@ -128,8 +128,8 @@ export function applyView(scene: THREE.Object3D, view: View, F: Field, warm: { g
   const id = VIEW_ID[view]; F.parts.length = 0; F.u.uRead.value = warm.read ?? 0; F.u.uRound.value.set(warm.ground, warm.sky ?? warm.ground);
   scene.traverse((o) => {
     const m = o as THREE.Mesh, U = m.userData; if (!(m.material || (o as THREE.LineSegments).isLine)) return;
-    const own = ((U.plain ?? m.material) as THREE.ShaderMaterial).uniforms?.uView;
-    if (own) { own.value = id; return; }
+    const own = ((U.plain ?? m.material) as THREE.ShaderMaterial).uniforms;
+    if (own?.uView) { own.uView.value = id; if (own.uChill) for (const k of ['uRead', 'uRound', 'uFire'] as const) own[k].value = F.u[k].value; /* the people (crew.ts) */ return; }
     if (view === 'normal') { if (U.plain) { m.material = U.plain; delete U.plain; } if (U.off) { o.layers.enable(0); delete U.off; } return; }
     const all = U.plain ?? m.material, mat = (Array.isArray(all) ? all[0] : all) as THREE.MeshStandardMaterial, coat = U.coat as string | undefined; // a plate or a band can only be told from its case by what it sends out, so it is there in the picture of what the camera reads. The UV lamp looks at the case before anything stands on it
     if ((mat as unknown as THREE.ShaderMaterial).isShaderMaterial || !m.isMesh || (coat ? coat === 'paint' || id !== 1 || !(warm.read! > 0) : mat.transparent)) { if (!U.off) { U.off = true; o.layers.disable(0); } return; }
@@ -230,6 +230,8 @@ export const SENSOR = {
 };
 /** The palette of the infrared view, for its legend. */
 export const iron = (x: number) => { let i = 1; while (i < STOPS.length - 1 && x > STOPS[i][0]) i++; const [a, p] = STOPS[i - 1], [b, q] = STOPS[i], k = Math.min(1, Math.max(0, (x - a) / (b - a))); return p.map((v, n) => v + k * (q[n] - v)); };
+/** The scale of the infrared camera before the ignition, °C, for a motor at `soak`: people stand out from the yard. */
+export const coolSpan = (soak: number): [number, number] => [Math.min(0, soak - 10), Math.max(50, soak + 10)];
 /** Where a temperature sits on a scale from `lo` to `hi`, 0–1: a logarithmic one for all temperatures, or a plain one for the case. The shader above uses the same. */
 export const onScale = (T: number, [lo, hi]: readonly [number, number], log: boolean) => (log ? Math.log(1 + Math.max(0, T - lo) / 40) / Math.log(1 + (hi - lo) / 40) : (T - lo) / (hi - lo));
 /** The temperature at a share x of such a scale, rounded for a label. */

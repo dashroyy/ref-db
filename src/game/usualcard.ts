@@ -3,6 +3,7 @@
 import { CONTRACT, toContract, type Order } from '../lib/game/contract.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { moversOf, placesIn, type Place } from '../lib/game/places.ts';
+import type { Caution } from '../lib/game/path.ts';
 import { factsOf } from '../lib/game/swap.ts';
 import { amount } from '../lib/game/span.ts';
 import { sealNote, whereOf, type Note, type Usual } from '../lib/game/usual.ts';
@@ -18,6 +19,9 @@ const link = (word: string, to: Place, go: Go) => textLink(word, () => go(to));
 export const moversRow = (key: string, d: MotorDesign, go: Go, ends = false): Node[] => { const all = moversOf(key, d, ends); return all.length ? [h('p', { className: 'movers' }, 'What moves it: ', ...all.flatMap((m, i) => [...(i ? [', '] : []), link(m.word, m.to, go)]), '.')] : []; };
 /** A piece of advice with a link on each phrase that names a choice, a size or a page. */
 export const adviceBits = (text: string, go: Go): (Node | string)[] => placesIn(text).map((b) => (b.to ? link(b.t, b.to, go) : b.t));
+
+/** Where “Every line is met” stands. Green means ready. When the batch would hardly be taken (cautionOf in lib/game/path.ts) a caution stands there, with the number, what the motors are lost to, and the rows that deal with it. */
+export const metBox = (c: Caution | null, go: Go): Node[] => (!c ? [h('span', { className: 'ok' }, 'Every line is met.')] : [h('p', { className: 'caution sent', 'data-k': 'sent' }, h('b', {}, c.head), ` ${c.say} ${c.lead}: `, ...c.rows.flatMap((m, i) => [...(i ? [', '] : []), link(m.word, m.to, go)]), '.')]);
 
 /** One remark, with a link on the words that lead to what it speaks of. */
 const noteLine = (n: Note, go: Go) => { const i = n.word && n.to ? n.text.indexOf(n.word) : -1; return h('p', {}, ...(i < 0 ? [n.text] : [n.text.slice(0, i), link(n.word!, n.to!, go), n.text.slice(i + n.word!.length)])); };

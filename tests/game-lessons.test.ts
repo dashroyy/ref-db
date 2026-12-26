@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { massOf } from '../src/lib/game/mass.ts';
 import { SANDBOX, burnBackOf, choose, readDesign, review, setField, setPort, startOf, toContract, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { handOf, moveCorner, setArms, splitOf, startFrom } from '../src/lib/game/handport.ts';
 import { LESSONS, seen } from '../src/lib/game/lessons.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
+import { lessonOfLine, taughtOf } from '../src/lib/game/next.ts';
+import { pathOf, type Here } from '../src/lib/game/path.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
 import { overall } from '../src/lib/game/outline.ts';
 import { action, losses, resultsOf, shapeOf, whatIf } from '../src/lib/game/results.ts';
@@ -162,4 +164,19 @@ test('what if: the changes follow the simple laws', () => {
 test('a name and a paint survive a link, and nothing else gets through', () => {
   const d = { ...SANDBOX, name: 'Test 7', paint: 'white' }; assert.deepEqual(readDesign(JSON.parse(JSON.stringify(d))), d); assert.deepEqual(toContract(d).design, d);
   const odd = readDesign({ ...SANDBOX, name: '<img src=x>"\u202e' + 'a'.repeat(99), paint: '__proto__', segments: 99, ends: 7 })!; assert.ok(!/[<>"\u202e]/.test(odd.name!) && odd.name!.length <= 18); assert.equal(odd.paint, undefined); assert.equal(odd.segments, 8); assert.equal(odd.ends, 2);
+});
+
+test('a lesson opened from a contract ends at the contract: the way back is the blue key, its recipe goes under the line, and it is not offered a second time', () => {
+  const read = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), panel = read('game/panel.ts'), TELLS = /\b(thicker|thinner|longer|shorter|wider|narrower|larger|smaller|more|less|increase|reduce|raise|lower|add)\b|\d/i;
+  for (const l of LESSONS) { assert.ok(l.showed && /^[A-Z].{25,88}\.$/.test(l.showed) && !/\. /.test(l.showed), `${l.key}: one sentence that says what it showed`); assert.ok(!TELLS.test(l.showed!), `${l.key}: it stands under a missed line, so no direction and no amount: ${l.showed}`); assert.notEqual(l.showed, l.title); }
+  assert.equal(new Set(LESSONS.map((l) => l.showed)).size, LESSONS.length); assert.equal(LESSONS.find((l) => l.key === 'levels')!.showed, 'Two shapes in one charge make two levels of thrust.');
+  // the line that sent to the lesson says what the lesson showed, and “Is one change enough?” does not send there again
+  for (const line of ['boost', 'sustain']) { assert.equal(taughtOf(line, []), null); assert.equal(lessonOfLine(line)?.key, 'levels'); assert.equal(taughtOf(line, ['levels'])?.key, 'levels'); assert.equal(lessonOfLine(line, ['levels']), null); } assert.equal(taughtOf('impulse', LESSONS.map((l) => l.key)), null, 'a line without a lesson');
+  for (const line of ['area', 'burst', 'heat', 'skin', 'nozzle', 'port', 'length', 'burnMin']) { const l = lessonOfLine(line)!; assert.equal(taughtOf(line, [l.key]), l); }
+  const row = read('game/taught.ts'); assert.match(row, /row\.querySelector\("\[data-k='said-lesson'\]"\)\?\.remove\(\)/); assert.match(read('game/advise.ts'), /said\('lesson', /, 'the sentence that is taken away is still called so'); assert.match(row, /'The lesson showed: '\), l\.showed!/); assert.match(panel, /row: \(\.\.\.a: Parameters<typeof adviser0\.row>\) => taught\(adviser0\.row\(\.\.\.a\), a\[0\]\.key/);
+  // the key at the foot: the way back from the first moment, blue once the goals are met, and the next lesson a plain key
+  assert.match(panel, /if \(home\.contract\) press\('Back to your contract', 'contracts', leave, all\); else press\(next \? nextName : 'Go to the contract'/); assert.match(panel, /home\.contract && toNext \? \[h\('div', \{ className: 'row', 'data-k': 'onward' \}, h\('button', \{ type: 'button', id: 'b-onward', textContent: nextName, onclick: toNext \}\)\)\]/); assert.ok(!/id: 'b-onward', className: 'main'/.test(panel));
+  assert.match(panel, /Back at your contract\. The motor is as you left it\.\$\{taughtSays\(was, LESSONS\)\}/);
+  const at = (o: Partial<Here>) => pathOf({ tab: 'design', bench: 'lesson', who: 'x', qty: 8, lines: 6, read: true, missed: null, stale: false, row: null, list: false, tries: 0, made: false, call: [], own: true, gone: 'no', batch: null, nth: 3, won: null, lost: null, bid: null, seen: [], draft: false, asked: false, touch: false, back: false, ...o });
+  assert.equal(at({ goals: true, home: true }).say, 'Every goal is met. Back to your contract: the motor waits as you left it.'); assert.equal(at({ goals: true, home: true }).at[0], '#b-check'); assert.match(at({ home: true }).say, /Your contract waits as you left it\.$/); assert.match(at({ goals: true }).say, /next lesson/); assert.match(read('game/looktest.ts'), /home: panel\.home, who:/);
 });

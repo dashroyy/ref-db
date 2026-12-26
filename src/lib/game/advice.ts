@@ -174,7 +174,7 @@ export function rowsOf(kind: string, d: MotorDesign): Row[] {
 export interface Way { rows: Row[]; note: string }
 const all = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`), named = (q: Lost[]) => all(q.map((v) => `“${v.label}”`));
 /** What a mark cannot say of a change: that the nozzle goes with it. '' where it does not. */
-export function withOf(d: MotorDesign, a: Pick<Advice, 'kind' | 'd'>): string { const own = ['nozzle', 'throatD', 'exitD'].includes(a.kind), sized = a.d.throatD !== d.throatD || a.d.exitD !== d.exitD; return own ? (a.kind === 'nozzle' ? 'with the exit in step' : '') : sized ? 'with the nozzle sized to it' : ''; }
+export function withOf(d: MotorDesign, a: Pick<Advice, 'kind' | 'd'>): string { const own = ['nozzle', 'throatD', 'exitD'].includes(a.kind), sized = a.d.throatD !== d.throatD || a.d.exitD !== d.exitD; return own ? (a.kind === 'nozzle' ? 'with the exit in step' : '') : sized ? 'with the nozzle resized to keep the pressure' : ''; }
 export function wayOf(d: MotorDesign, a: Advice): Way {
   const goes = withOf(d, a), w = [...(goes ? [goes] : []), ...(a.breaks.length ? [`but then ${named(a.breaks)} ${a.breaks.length > 1 ? 'are' : 'is'} missed`] : []), ...(a.worse.length ? [`${named(a.worse)} ${a.worse.length > 1 ? 'get' : 'gets'} further off`] : []), ...(a.meets.length ? [`meets ${all(a.meets.map((q) => `“${q}”`))} too`] : [])];
   return { rows: rowsOf(a.kind, d), note: w.join(', ') };
