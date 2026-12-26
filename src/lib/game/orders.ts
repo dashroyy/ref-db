@@ -210,7 +210,11 @@ function draft(level: Level, seed: number, go: number): Order | null {
   const basis = basisOf(d, bb, tCold, tHot, caseLimit(d, o)), burns = Math.max(...basis.bare) > basis.limit, few = two || end ? FEWEST : FEW, some = two || end ? 1200 : 500, bid = (e: MotorDesign, n?: number) => bidOf(e, o, bb, basis, n), fits = (b: Bid) => b.lost >= few && b.lost <= MANY;
   const plans = looksFor(route).flatMap((l) => (['none', ...(burns ? ['bore', 'xray', 'both'] : [])] as ChargeLook[]).flatMap((charge) => [0, 1.1].map((proof) => ({ at: r(), e: setMake(d, { look: l, proof, charge }) })))).filter((v) => v.e.jointEff === d.jointEff); if (bid(plans[0].e, some).lost < few || bid(plans[plans.length - 1].e, some).lost > MANY) return null; plans.sort((p, q) => p.at - q.at); // the first plan checks the least, and the last one the most: together they nearly always show at once that no plan fits
   let others: Bid[] | null = null; const beaten = (b: Bid) => { const v = Math.max(0, ...(others ??= othersOf(d, o, bb, basis)).map((q) => weighed(compare({ ...o, rival: b }, q)))); return v >= BEATEN[0] && v <= BEATEN[1]; };
-  for (const { e } of plans) { if (!fits(bid(e, some))) continue; const b = bid(e); if (!fits(b) || !beaten(b) || !review(e, bb, o).pass) continue; return { ...o, rival: { design: e, mass: b.mass, cost: b.cost, days: b.days, lost: b.lost } }; }
+  for (const { e } of plans) {
+    if (!fits(bid(e, some))) continue; const b = bid(e); if (!fits(b) || !beaten(b) || !review(e, bb, o).pass) continue;
+    // The bid is worked out like the one of a player, so that the same motor has the same bid. `bb` is a quick march for a charge that changes along the way: its peak is up to 1.7% low, and it loses too few motors
+    const own = isPlain(e) ? b : bidOf(e, o); return { ...o, rival: { design: e, mass: own.mass, cost: own.cost, days: own.days, lost: own.lost } };
+  }
   return null;
 }
 /** The version of the generator. A page keeps the number of the draw that worked together with it, so raise it by one with every change, here or in the model, after which any order comes from another draw. A test counts the draws of sixty orders. With a new version the same code gives another

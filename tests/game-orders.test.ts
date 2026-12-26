@@ -40,6 +40,11 @@ test('a design as good as the rival has 50 points on every line, and no row of i
   assert.ok(fired > 30, String(fired));
 });
 
+test('the motor of the rival, sent in by a player, has the bid of the rival and 50 points, also when its charge has two shapes', () => {
+  const two = [...ORDERS.filter((o) => o.rival.design.rear), makeOrder(1, 18), makeOrder(3, 92)]; assert.ok(two.length >= 5, String(two.length)); // 1-18 lost 0.0036 in the order and 0.0044 at the player's, and had 44.4 points
+  for (const o of [...two, ORDERS[0], ORDERS[1]]) { const { design, ...bid } = o.rival, b = bidOf(design, o); assert.deepEqual({ mass: b.mass, cost: b.cost, days: b.days, lost: b.lost }, bid, o.code); near(weighed(compare(o, b)), 50, 1e-9, o.code); }
+});
+
 test('the words of an order fit their place and do not promise more than its lines', () => {
   for (const o of [CONTRACT, ...ORDERS]) for (const l of linesOf(o, o.rival.design)) assert.ok(`${l.limit}, ${l.when}`.length <= 42, `${l.limit}, ${l.when}`);
   for (const l of Object.values(LEVELS)) assert.doesNotMatch(l.about, /demand|\d/); for (const B of Object.values(BRIEFS)) for (const [title, say] of B.for) { assert.doesNotMatch(title, /demonstration/); assert.doesNotMatch(say, /nothing|before the rocket leaves/); }
