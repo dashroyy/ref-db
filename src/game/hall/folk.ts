@@ -10,7 +10,7 @@ import { makeCrew, type Lit } from '../crew.ts';
 import { makeNotice } from '../notice.ts';
 import { makeThings } from '../things.ts';
 
-const MOST = 16, FADE = 0.45, STILL = 2, EARLY = 24, CAT = 0.2; // figures at once; s in which one deal takes the place of another; the moment at which they stand still; s that the crowd has been at it, at most, when it is first seen; how often the cat is there
+const MOST = 16, FADE = 0.45, STILL = 2, EARLY = 24, CAT = 0.22; // figures at once; s in which one deal takes the place of another; the moment at which they stand still; s that the crowd has been at it, at most, when it is first seen; how often the cat is there
 export function makeFolk(scene: THREE.Scene, sunWay: THREE.Vector3) {
   const crew = makeCrew(2 * MOST), u = crew.u, held = makeThings(u, 14), group = new THREE.Group(), notice = makeNotice(); group.name = 'folk'; group.add(crew.group, held.mesh); scene.add(group); u.uTone.value.setRGB(0.040, 0.043, 0.048); u.uSky.value.setRGB(0.42, 0.45, 0.50); u.uLow.value.setRGB(0.22, 0.21, 0.19); u.uRim.value = 0.012; const fog = scene.fog as THREE.FogExp2; u.uFog.value.copy(fog.color); u.uDens.value = fog.density;
   const key = new THREE.Color(1, 0.94, 0.85), lit: Lit = { key: new THREE.Color(), way: sunWay.clone(), patch: 0.75 }, J = new Float32Array(PARTS.many * MOST), G = new Float32Array(PARTS.many * MOST), seenBy = new Float32Array(MOST), ghostly = new Float32Array(MOST);
@@ -23,8 +23,8 @@ export function makeFolk(scene: THREE.Scene, sunWay: THREE.Vector3) {
     step(dt: number, plan: HallPlan, key_: StationKey, wide: boolean, busy: boolean, cam: THREE.Vector3, dim: number, desk?: Desk): boolean {
       clock = (clock + (calm ? 0 : dt)) % 3600; const id = `${key_}${wide}`, hall = `${plan.bay}${busy}`; moved = false;
       if (many && (!all || hall !== was)) { cut(); dice = diceOf(seed); o = { seed: seed++, n: calm ? Math.min(many, 8) : Math.max(1, many - Math.floor(0.3 * many * dice())), dealer, acts: !busy && !calm, calm }; all = crowd(plan, o, wide ? key_ : undefined, desk); T = calm ? STILL : EARLY * dice(); was = hall; at = ''; notice.again();
-        // the cat sleeps where the sun comes in, out of everybody's way, or sits on the crate
-        const q = isles(plan).find((e) => e.key === 'goods')!, low = dice() < 0.5; cat = dice() < CAT && !busy ? { kind: low ? 'cat' : 'sitting', at: low ? [q.x - 3, 0, q.z + 1.9] : [q.x + 0.46, 0.945, q.z + 0.02], to: [0, 1, 0], h: 1.2 + 0.8 * dice(), size: [1, 1, 1], tint: 0, seen: 1 } : null; }
+        // the cat sleeps on the crate, or sits there and watches
+        const q = isles(plan).find((e) => e.key === 'goods')!, low = dice() < 0.5; cat = dice() < CAT && !busy ? { kind: low ? 'cat' : 'sitting', at: [q.x + 0.46, 0.945, q.z + 0.02], to: [0, 1, 0], h: low ? 1.5 + 0.2 * dice() : 1.2 + 0.8 * dice(), size: [1, 1, 1], tint: 0, seen: 1 } : null; }
       if (many && id !== at) { if (at) cut(); near = wide ? null : lane(plan, key_, { ...o, seed: seed++ }); t = calm ? STILL : 0; at = id; notice.again(); } if (!many && had) cut(); if (!many) { all = near = null; cat = null; }
       fade = Math.min(1, fade + dt / FADE); const e = smooth(0, 1, fade); crew.begin(); held.begin(); had = 0; lit.key.copy(key).multiplyScalar(1.7 * dim); let seen = false;
       const draw = (q: Troupe, time: number, lens: (x: number, z: number) => number) => { for (let i = 0; i < q.n && had < MOST; i++) { const { seen: on, m } = q.now(i, time), k = on ? lens(m.x, m.z) : 0; if (k < 0.01) continue; const n = PARTS.many * had; if (!q.draw(J, n, i, time, clock, null, wide ? 0 : 1 - smooth(3.9, 4.5, Math.hypot(m.x - cam.x, m.z - cam.z)))) continue; seenBy[had++] = k; crew.add(J, n, k * e, lit); seen = true; } for (const v of q.things(time)) held.add(v, e * lens(v.at[0], v.at[2]), lit); };
