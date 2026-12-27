@@ -22,7 +22,7 @@ export interface Moment { t: number; speed: number; dist: number; dB: number; hz
 export interface Charge { f: Firing; rise: number; litres: number; gamma: number; loud: number; core: number }
 
 /** How loud each small sound is, and how long the same one has to wait, ms. The motors of a batch have the volume of the range, the rest that of the tools. */
-const CUES: Record<Cue, [gain: number, wait: number, batch?: boolean]> = { tab: [0.34, 120], step: [0.26, 75], stop: [0.34, 160], pass: [0.38, 200], fail: [0.40, 200], lock: [0.42, 300], good: [0.13, 22, true], short: [0.17, 30, true], burned: [0.10, 45, true], burst: [0.26, 45, true], undelivered: [0.15, 40, true], accepted: [0.32, 400, true], returned: [0.33, 400, true], medal: [0.055, 400, true] };
+const CUES: Record<Cue, [gain: number, wait: number, batch?: boolean]> = { tab: [0.34, 120], step: [0.26, 75], stop: [0.34, 160], pass: [0.38, 200], fail: [0.40, 200], lock: [0.42, 300], good: [0.13, 22, true], short: [0.17, 30, true], burned: [0.10, 45, true], burst: [0.26, 45, true], undelivered: [0.15, 40, true], accepted: [0.50, 400, true], returned: [0.43, 400, true], medal: [0.14, 400, true] }; // the stamps carry a clack now, which takes 4 and 2 dB of their thump at the same peak: the gain gives that back. The medal was the softest of the three
 
 export function makeSound(volumes: Volumes) {
   let desk: Desk | null = null, jet!: ReturnType<typeof makeJet>, place!: ReturnType<typeof makePlace>, siren!: ReturnType<typeof makeSiren>, real: AudioContext | null = null, calm = false, here = false, vol = volumes, stopShop = () => {}, bed = 0;

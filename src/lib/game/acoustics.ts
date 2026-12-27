@@ -206,9 +206,12 @@ export function detent(was: number, now: number, min: number, max: number, step:
 }
 
 // ---- the settings ----
-/** Volumes in %, as the sliders show them. `all` is the master. The tools of the page start low. */
+/**
+ * Volumes in %, as the sliders show them. `all` is the master. These are the values of a first visit; whoever has moved a slider or the switch keeps what was stored then. They are set for a phone and a
+ * laptop, which show about 20 LU between the softest and the loudest thing: a click of the tools lies near −36 LUFS, the night near −48, a small motor near −23 and the largest near −15.
+ */
 export interface Volumes { on: boolean; all: number; range: number; place: number; tools: number }
-export const VOLUMES: Volumes = { on: true, all: 80, range: 100, place: 70, tools: 35 }, VOLUME_KEY = 'refdb-motor-sound';
+export const VOLUMES: Volumes = { on: true, all: 100, range: 100, place: 90, tools: 75 }, VOLUME_KEY = 'refdb-motor-sound';
 export function readVolumes(text: string | null): Volumes {
   let s: Record<string, unknown> = {}; try { const v = JSON.parse(text ?? '{}'); if (v && typeof v === 'object') s = v; } catch { /* not ours */ }
   const n = (k: 'all' | 'range' | 'place' | 'tools') => { const v = s[k]; return typeof v === 'number' && Number.isFinite(v) ? clamp(Math.round(v), 0, 100) : VOLUMES[k]; }; return { on: typeof s.on === 'boolean' ? s.on : true, all: n('all'), range: n('range'), place: n('place'), tools: n('tools') };

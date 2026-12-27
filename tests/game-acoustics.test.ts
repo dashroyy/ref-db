@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as A from '../src/lib/game/acoustics.ts';
-import { SOUNDS, BIRDS, JETS, JET_HZ, jetFor, jetNoise, valley, type Made } from '../src/game/sound/make.ts';
+import { SOUNDS, BIRDS, JETS, JET_HZ, filter, jetFor, jetNoise, valley, type Made } from '../src/game/sound/make.ts';
 import { burnBackOf } from '../src/lib/game/contract.ts';
 import { LOOK_MOTOR, fire, type MotorDesign } from '../src/lib/game/motor.ts';
 
@@ -112,6 +112,15 @@ test('a small chamber chuffs and a big one hardly does; a small burst bangs and 
 test('volumes that were kept are read back, and nonsense is not', () => {
   for (const t of [null, '', 'x', '[]', 'null', '7', '{"all":"loud","range":null,"on":3}']) assert.deepEqual(A.readVolumes(t), A.VOLUMES, String(t)); const v = { on: false, all: 0, range: 35, place: 5, tools: 100 }; assert.deepEqual(A.readVolumes(JSON.stringify(v)), v); assert.equal(A.readVolumes('{"all":900,"tools":-4}').all, 100); assert.equal(A.readVolumes('{"all":900,"tools":-4}').tools, 0);
   assert.equal(A.gainOf(0), 0); assert.equal(A.gainOf(100), 1); rising([0, 10, 40, 70, 100].map(A.gainOf), 'gain'); assert.ok(A.VOLUMES.tools < A.VOLUMES.place && A.VOLUMES.place < A.VOLUMES.range);
+  // a first visit is set for a phone: the master is open and the tools are not 18 dB under the range any more. Whoever had stored the volumes of before keeps them
+  assert.deepEqual(A.VOLUMES, { on: true, all: 100, range: 100, place: 90, tools: 75 }); assert.ok(20 * Math.log10(A.gainOf(A.VOLUMES.tools) / A.gainOf(A.VOLUMES.range)) > -6); const old = { on: true, all: 80, range: 100, place: 70, tools: 35 }; assert.deepEqual(A.readVolumes(JSON.stringify(old)), old);
+});
+
+test('a stamp is heard on a small loudspeaker: it thumps, and its frame clacks', () => {
+  /** The share of the energy of a sound that lies above a pitch, or below it. */
+  const share = (d: Float32Array, kind: 'low' | 'high', f: number) => { const a = filter(kind, f, 0.707, SR), b = filter(kind, f, 0.707, SR); let part = 0, whole = 0; for (const v of d) { const y = b(a(v)); part += y * y; whole += v * v; } return part / whole; };
+  for (const [name, most] of [['accepted', 0.15], ['returned', 0.08]] as const) { const d = all(SOUNDS[name][0](SR)), high = share(d, 'high', 1000), low = share(d, 'low', 300); assert.ok(high > most && high < 0.3, `${name}: ${high} above 1 kHz`); assert.ok(low > 0.6, `${name}: ${low} below 300 Hz, it is still a thump`); } // measured: 0.20 and 0.10 above 1 kHz (0.01 without the clack), 0.68 and 0.79 below 300 Hz
+  const d = all(SOUNDS.accepted[0](SR)), e = all(SOUNDS.returned[0](SR)); assert.ok(share(d, 'high', 1000) > share(e, 'high', 1000), 'the stamp of a batch that comes back is the duller one');
 });
 
 test('the noise of the jet has its peak where it should, and the loud one tears', () => {
