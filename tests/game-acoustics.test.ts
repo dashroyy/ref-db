@@ -25,6 +25,8 @@ test('the air takes the treble as ISO 9613-1 says', () => {
 
 test('a small motor roars, a big one tears, and a large nozzle is heard lower', () => {
   const small = A.jetMix(heard({ dB: 128 })), big = A.jetMix(heard({ dB: 156 })); assert.ok(small.torn < small.soft && big.torn > big.soft && big.tear > 5 * small.tear);
+  // and a small one is not plain noise: a third of it is torn, however soft it is, and the two together are as strong as before
+  for (const dB of [100, 118, 125]) { const m = A.jetMix(heard({ dB })), was = A.jetMix(heard({ dB: 156 })); near(m.torn ** 2 / (m.soft ** 2 + m.torn ** 2), 0.96 * A.ROUGH, 0.02, `${dB} dB`); assert.ok(m.torn > 0.6 * m.soft && m.tear > 0 && m.tear < was.tear); } assert.equal(A.crackle(120, 1), A.ROUGH); assert.equal(A.crackle(170, 1), 1); rising([120, 141, 148, 152, 158, 170].map((dB) => A.crackle(dB, 1)), 'crackle');
   assert.ok(A.jetMix(heard({ hz: 150 })).low > A.jetMix(heard({ hz: 900 })).low && A.jetMix(heard({ hz: 1200 })).torn < 0.7 * A.jetMix(heard({ hz: 400 })).torn); assert.equal(A.jetMix(heard({ hz: 400 })).peak, 400); // the pitch of the model is the pitch that is played
   assert.ok(A.jetMix(heard({ dist: 8, inside: true })).tear > A.jetMix(heard({ dist: 8 })).tear);
   const loud = (o: Partial<A.Heard>) => { const m = A.jetMix(heard(o)); return 20 * Math.log10(Math.hypot(m.soft, m.torn)); }, close = loud({ dB: 164, dist: 1 }) - loud({ dB: 147, dist: 7 }); assert.ok(close > 0 && close < 3, `${close}`); // close up it is louder, but a burst still has room above it

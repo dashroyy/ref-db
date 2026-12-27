@@ -47,8 +47,11 @@ export function paceAt(f: Firing, t: number, more: number[] = []): number { cons
 export interface Heard { dB: number; hz: number; core: number; dist: number; share: number; slow: number; humidity: number; inside: boolean }
 /** Gains (1 is the sample motor at the usual place), pitches in Hz, how wide the jet stands between the speakers, 0–1, and how strong the valley answers against the jet itself: it hears the same firing wherever the camera is. */
 export interface JetMix { soft: number; torn: number; tear: number; low: number; hiss: number; peak: number; lowTo: number; bright: number; wide: number; echo: number }
-/** How far the waves of a jet have steepened into shocks, 0–1. It follows the loudness at one metre: a small motor roars, a big one tears. */
-export const crackle = (dB: number, dist: number) => ease(141, 158, dB + 20 * Math.log10(Math.max(1, dist)));
+/**
+ * How far the waves of a jet have steepened into shocks, 0–1. It follows the loudness at one metre: a small motor roars, a big one tears. But no rocket is without them: the shocks come with the speed
+ * of the gas, which is the same in a small motor (NASA SP-8072, fig. 2: the same noise from nozzles of four sizes), so a third of the noise is torn at the least (`ROUGH`).
+ */
+export const ROUGH = 0.35, crackle = (dB: number, dist: number) => Math.max(ROUGH, ease(141, 158, dB + 20 * Math.log10(Math.max(1, dist))));
 export function jetMix(h: Heard): JetMix {
   const slow = slowed(h.slow), d = Math.max(0.3, h.dist), held = 2 * Math.max(0.1, h.core), at = (4.4 * d) / held, near = 1 - ease(2, 14, at), share = clamp(h.share, 0, 1.2), full = h.inside ? 1 : near, from = Math.max(1, d, held), dB = h.dB + Math.max(0, 10 * Math.log10((1.9 * held) / d)); // at: the distance as it would be with the sample motor, for a jet three times as wide is close by from three times as far. full: close to the nozzle, or inside the motor. from: where the number of the model holds
   // Nearer than `held`, two lengths of the core, the model keeps its number (`loudness` in exhaust.ts). The sound comes from all along the jet there, so it grows with 1 ÷ distance and not with its square. That is added
