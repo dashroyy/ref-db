@@ -35,20 +35,20 @@ const exit = (s: Seen) => weakJet(s.d, s.cold, s.bb).ratio; // the same number a
 const round = setPort(SANDBOX, 'circular'), thin = with_(SANDBOX, { wall: 0.8 }), bare = with_(SANDBOX, { insulation: 1.6 }), quick: MotorDesign = with_(with_(SANDBOX, { n: 0.6 }), { throatD: 46.5 }), heavy = with_(choose(SANDBOX, 'caseMat', 's4130'), { wall: 3 });
 const few: Goal = { label: 'Motors lost ≤ 1 in 200', now: (s) => oneIn(shareLost(s.plan), s.plan.risk.n), ok: (s) => shareLost(s.plan) <= 1 / 200 };
 /** A round bore with room for a second shape, a charge in three pieces with thick insulation all along, and a charge without a port. */
-const slim = with_(round, { d: 60 }), thick = with_(round, { segments: 3, ends: 2, throatD: 40, insulation: 9, endInsulation: 11 }), full = choose(setPort(SANDBOX, 'end'), 'insert', 'tungsten');
+const slim = with_(round, { d: 60 }), thick = with_(round, { segments: 3, ends: 2, throatD: 40, insulation: 9, endInsulation: 11 }), full = setPort(SANDBOX, 'end');
 const pieces = with_(round, { segments: 3, ends: 2, throatD: 40 });
 /** Goals and motors of the lessons on time, wear, checks, size, height and days. Cost and days are those of a batch of 12. */
 const pick = (d: MotorDesign, o: Record<string, string>) => Object.entries(o).reduce((e, [k, v]) => choiceOf(k).set(e, v), d), dear = (most: number): Goal => ({ label: `Cost of one motor ≤ £${most.toLocaleString('en-GB')}`, now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= most });
 /** The pressure at the front when 97% of the web has burned ÷ that at ignition: the main burn of the trace, without its tail. */
 const held = (s: Seen) => { const on = s.f.frames.filter((q) => Math.max(q.y, q.yAft) <= 0.97 * s.bb.web); return on[on.length - 1].pHead / on[0].pHead; }, opened = (s: Seen) => 100 * ((s.f.frames[s.f.frames.length - 1].throat / s.f.frames[0].throat) ** 2 - 1), spread = (s: Seen) => (s.d.exitD / s.d.throatD) ** 2;
-const rod = pick(setPort(SANDBOX, 'rod'), { insert: 'moulded' }), checked = setMake(with_(round, { d: 70, wall: 1.4, insulation: 2, endInsulation: 9, throatD: 43, exitD: 122 }), { look: 'both', proof: 1.25 }), waits = pick(SANDBOX, { insert: 'cc' });
+const rod = pick(setPort(SANDBOX, 'rod'), { insert: 'moulded' }), checked = setMake(with_(round, { d: 70, wall: 1.4, insulation: 2, endInsulation: 9, throatD: 43, exitD: 122 }), { look: 'both', proof: 1.25 }), waits = pick(SANDBOX, { insert: 'pyro' });
 
 export const LESSONS: Lesson[] = [
   {
     key: 'throat', title: 'The throat sets the pressure', showed: 'The throat sets the pressure: the gas that is made has to leave through it.', part: 'throat', page: 'motor/nozzle', start: with_(SANDBOX, { throatD: 39 }),
     task: 'This motor runs at too high a pressure. Bring the peak down to about 7 MPa by changing the throat diameter only.',
-    goals: [between('Peak pressure', (s) => s.f.peak, 6.8, 7.2, ' MPa')], hint: 'Gas is made at the burning surface and leaves through the throat. Give it a wider way out: try 45.5 mm.',
-    why: 'The pressure settles where the gas made equals the gas that leaves. The burning rate rises with pressure too, so the pressure moves by more than the throat area: here, to the power 1.54. That is why throats are measured to hundredths of a millimetre.', answer: with_(SANDBOX, { throatD: 45.5 }),
+    goals: [between('Peak pressure', (s) => s.f.peak, 6.8, 7.2, ' MPa')], hint: 'Gas is made at the burning surface and leaves through the throat. Give it a wider way out: try 46.2 mm.',
+    why: 'The pressure settles where the gas made equals the gas that leaves. The burning rate rises with pressure too, so the pressure moves by more than the throat area: here, to the power 1.54. That is why throats are measured to hundredths of a millimetre.', answer: with_(SANDBOX, { throatD: 46.2 }),
   },
   {
     key: 'port', title: 'Shape the port, shape the trace', showed: 'The shape of the port shapes the trace: a star burns nearly level.', part: 'charge', page: 'motor/propellant-grain', start: round,
@@ -81,7 +81,7 @@ export const LESSONS: Lesson[] = [
     why: 'Heat soaks through rubber slowly. The case is often hottest long after the burn, while the charred layer cools through it. Twice the thickness takes about four times as long to cross. The charge covers the insulation until the flame gets there, but nothing covers it at the ends.', answer: with_(SANDBOX, { insulation: 4 }),
   },
   {
-    key: 'push', title: 'All of it in a second and a half', showed: 'The burn lasts as long as the flame needs to cross the web.', part: 'charge', page: 'motor/propellant-grain', start: SANDBOX,
+    key: 'push', title: 'All of it in a second and a half', showed: 'The burn lasts as long as the flame needs to cross the web.', part: 'charge', page: 'motor/propellant-grain', start: with_(SANDBOX, { throatD: 43.6 }),
     task: 'This motor pushes with 12 kN for six and a half seconds. The customer wants one short, hard push: at least 55 kN·s in no more than 1.5 s. The gas still needs room to get out, and the case has to stay strong enough.',
     goals: [between('Action time', (s) => s.f.action, -Infinity, 1.5, ' s', 2), between('Total impulse', impulse, 55, Infinity, ' kN·s'), between('Port ÷ throat area', J, 2, Infinity, '', 2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2)],
     hint: 'The burn lasts as long as the flame needs to cross the web, and the web of this star is 34 mm. Pick the charge and choose the bundle of sticks as its port. The flame eats each stick from outside and inside, so it has only 10 mm to go. Then make room for the gas: a bore of 23 mm in each stick, and a throat of 84 mm.',
@@ -101,10 +101,10 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'wear', title: 'The charge burns level, the pressure falls', showed: 'A trace that falls has two possible reasons: the burning area, or a throat that wears.', part: 'charge', page: 'motor/nozzle', start: rod,
-    task: 'Look at the trace. A rod stands in this charge: what the rod loses in burning surface, the bore round it gains. So the pressure should stay level, but it falls by a fifth. Something else changes during the burn. Find it, and bring the end of the trace to 0.95 of its start or more, for no more than £18,500 a motor in a batch of 12.',
-    goals: [between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.1, '', 2), between('Pressure at the end ÷ at the start', held, 0.95, Infinity, '', 2), dear(18500)],
+    task: 'Look at the trace. A rod stands in this charge: what the rod loses in burning surface, the bore round it gains. So the pressure should stay level, but it falls by a third. Something else changes during the burn. Find it, and bring the end of the trace to 0.99 of its start or more, for no more than £18,500 a motor in a batch of 12.',
+    goals: [between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.1, '', 2), between('Pressure at the end ÷ at the start', held, 0.99, Infinity, '', 2), dear(18500)],
     hint: 'The pressure follows the burning area ÷ the throat area. The first one is level, so look at the second. Pick the throat and compare its diameter before and after the burn: this cheap insert wears fast. Then compare the wear and the price of the others.',
-    why: 'The area of the throat grew by 14%, and that to the power −1.54 leaves 82% of the pressure. So a trace that falls has two possible reasons, less burning surface or a wider throat, and a look at the throat after the firing says which. The impulse has hardly changed, because the same propellant left through nearly the same nozzle.', answer: pick(rod, { insert: 'wcu' }),
+    why: 'The area of the throat grew by 30%, and that to the power −1.54 leaves 67% of the pressure. So a trace that falls has two possible reasons, less burning surface or a wider throat, and a look at the throat after the firing says which. The impulse was only 2% lower, because the same propellant left through nearly the same nozzle.', answer: pick(rod, { insert: 'wcu' }),
   },
   {
     key: 'loading', title: 'Full, but not too full', showed: 'The gas needs room to get out: the port against the throat.', part: 'charge', page: 'motor/erosive-burning', start: with_(SANDBOX, { valleyD: 34, tipD: 92, throatD: 50 }),
@@ -146,7 +146,7 @@ export const LESSONS: Lesson[] = [
     task: 'Now the whole motor. Meet every goal at once. Each change moves more than one of them.',
     goals: [between('Impulse at −40 °C', (s) => s.cold.impulse / 1e3, 75, Infinity, ' kN·s'), between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.5, '', 2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), cool, between('Port ÷ throat area', J, 2, Infinity, '', 2), between('Tube, liner, charge', (s) => tubeMass(s.d, s.f.propMass).total, -Infinity, 42, ' kg')],
     hint: 'Go in this order: port, throat, wall, insulation. Then take off mass where a goal has room to spare. "What if" in the full results shows which size does what.',
-    why: 'This is how a motor is really designed: round and round, because everything pulls on everything else. You are ready for the first contract. The lessons after this one go with the later ones: a bigger motor, two levels of thrust, a long burn, little room, thin air, a date to keep.', answer: with_(SANDBOX, { wall: 1.05, insulation: 4, grainLength: 855, throatD: 42 }),
+    why: 'This is how a motor is really designed: round and round, because everything pulls on everything else. You are ready for the first contract. The lessons after this one go with the later ones: a bigger motor, two levels of thrust, a long burn, little room, thin air, a date to keep.', answer: with_(SANDBOX, { wall: 1.05, insulation: 4, grainLength: 860, throatD: 42.8 }),
   },
   {
     key: 'size', title: 'Eight times the impulse, in the same time', showed: 'Size changes the burn time: the propellant, the throat and the port have to follow.', part: 'motor', page: 'motor/propellant-grain', start: SANDBOX,
@@ -166,8 +166,8 @@ export const LESSONS: Lesson[] = [
   {
     key: 'endburner', title: 'Half a minute of thrust', showed: 'Without a port the burn time follows the length of the charge.', part: 'charge', page: 'motor/charge-design', start: SANDBOX,
     task: 'This motor is done in seven seconds. Make one of the same diameter that pushes gently for half a minute or more, with a jet that never leaves far below the outside pressure and a case within its limit.',
-    goals: [between('Action time', (s) => s.f.action, 30, Infinity, ' s'), between('Exit ÷ outside pressure', exit, 0.4, Infinity, '', 2), cool], hint: 'Pick the charge and choose the end burner: it burns like a cigarette, from the nozzle end to the front. Now a small throat has to last five times as long, so choose tungsten for it. Then make the insulation about 11 mm, and the charge 250 mm.',
-    why: 'Without a port the flame has the whole length of the charge to cross, not only the web, so the time follows the length. The burning area is only the end face, so the thrust is low and the throat is small. In half a minute graphite would wear so far that the pressure falls away. And the case wall behind the flame is bare for longer and longer, so the insulation is thick.', answer: with_(full, { insulation: 11, endInsulation: 11, grainLength: 250 }),
+    goals: [between('Action time', (s) => s.f.action, 30, Infinity, ' s'), between('Exit ÷ outside pressure', exit, 0.4, Infinity, '', 2), cool], hint: 'Pick the charge and choose the end burner: it burns like a cigarette, from the nozzle end to the front. The burn has to last five times as long as now. With the sizes that it comes with it lasts ten times as long, and the case gets far too hot. Make the insulation about 11 mm, and the charge 250 mm.',
+    why: 'Without a port the flame has the whole length of the charge to cross, not only the web, so the time follows the length. The burning area is only the end face, so the thrust is low and the throat is small. A small throat in a large block of graphite stays cool for long, and there the particles of the exhaust freeze on it: it ends the burn a little narrower than it was made, and the pressure climbs. Behind a clean and hotter gas it would open instead. And the case wall behind the flame is bare for longer and longer, so the insulation is thick.', answer: with_(full, { insulation: 11, endInsulation: 11, grainLength: 250 }),
   },
   {
     key: 'cluster', title: 'Short of room', showed: 'Several nozzles in place of one take a fraction of its length.', part: 'closure', page: 'motor/nozzle', start: SANDBOX,
@@ -180,7 +180,7 @@ export const LESSONS: Lesson[] = [
     task: 'This motor starts at the ground but does most of its work in thin air, so the customer wants an area ratio of 16 or more. On the stand, on the coldest day, the jet comes off the wall of the cone, and that shakes the nozzle. Keep the wide cone, and bring the jet back to 0.4 of the outside pressure or more.',
     goals: [between('Area ratio', spread, 16, Infinity), between('Exit ÷ outside pressure', exit, 0.4, Infinity, '', 2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2)],
     hint: 'The area ratio decides which share of the chamber pressure is left at the exit. So raise the pressure in the chamber: a throat of 40 mm, with an exit of 160 mm for the ratio of 16. Then the case needs more wall.',
-    why: 'At an area ratio of 16, 1/148 of the chamber pressure is left at the exit. For 0.4 of the air outside, that takes 6 MPa in the chamber at the weakest moment of a cold firing. At the ground this cone gives 1% less impulse than one with half its area ratio, and with no air outside 5% more. That is why motors that start low and work high burn at a high pressure, and why the widest cones are tested on the ground with a shorter one.', answer: with_(SANDBOX, { throatD: 40, exitD: 160, wall: 1.3 }),
+    why: 'At an area ratio of 16, 1/148 of the chamber pressure is left at the exit. For 0.4 of the air outside, that takes 6 MPa in the chamber at the weakest moment of a cold firing. At the ground this cone gives 1% less impulse than one with half its area ratio, and with no air outside 5% more. That is why motors that start low and work high burn at a high pressure, and why the widest cones are tested on the ground with a shorter one.', answer: with_(SANDBOX, { throatD: 40, exitD: 160, wall: 1.35 }),
   },
   {
     key: 'zones', title: 'Thick only where it has to be', showed: 'Insulation has to last as long as the flame is on it, place by place.', part: 'insulation', page: 'motor/insulation', start: thick,
@@ -190,9 +190,9 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'dates', title: 'The step that sets the date', showed: 'The longest chain of steps sets the date: look again after each change.', part: 'throat', page: 'make/process-and-am', make: true, start: waits,
-    task: 'Twelve of these motors take 136 working days, and the customer waits no more than 75. The throat may not grow by more than 2.5%, and 72 kN·s have to stay. The Make tab shows each step as a bar. Only the steps that set the date count: a day saved on another one saves nothing. The parts themselves are changed in Design.',
-    goals: [between('Working days', (s) => s.plan.days, -Infinity, 75, '', 0), between('Growth of the throat', opened, -Infinity, 2.5, '%'), between('Total impulse', impulse, 72, Infinity, ' kN·s')],
-    hint: 'All wait 110 days for the carbon-carbon insert. Pick the throat and take one that wears as little and comes sooner, such as tungsten-copper. Then look at the bars again: now the cases, their insulation and the charges set the date, one after the other. Make the charges beside the cases: pick the charge and have it held as a loose cartridge.',
-    why: 'Steps that wait for each other add up, and steps side by side do not. The longest chain sets the date. Make it shorter and another chain takes its place, so look again after each change. Here 50 days came from another insert, and 13 from making two parts at the same time. The sleeve and its gap take 5 kN·s for that. All days are game values; real ones depend on the supplier.', answer: pick(waits, { insert: 'wcu', mount: 'loose' }),
+    task: 'Twelve of these motors take 106 working days, and the customer waits no more than 75. The throat may not grow by more than 1%, and 72 kN·s have to stay. The Make tab shows each step as a bar. Only the steps that set the date count: a day saved on another one saves nothing. The parts themselves are changed in Design.',
+    goals: [between('Working days', (s) => s.plan.days, -Infinity, 75, '', 0), between('Growth of the throat', opened, -Infinity, 1, '%'), between('Total impulse', impulse, 72, Infinity, ' kN·s')],
+    hint: 'All wait 80 days for the washers of pyrolytic graphite. Pick the throat and take an insert that wears as little and comes sooner, such as tungsten-copper. Then look at the bars again: now the cases, their insulation and the charges set the date, one after the other. Make the charges beside the cases: pick the charge and have it held as a loose cartridge.',
+    why: 'Steps that wait for each other add up, and steps side by side do not. The longest chain sets the date. Make it shorter and another chain takes its place, so look again after each change. Here 20 days came from another insert, and 13 from making two parts at the same time. The sleeve and its gap take 5 kN·s for that. All days are game values; real ones depend on the supplier.', answer: pick(waits, { insert: 'wcu', mount: 'loose' }),
   },
 ];

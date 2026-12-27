@@ -55,7 +55,7 @@ test('on Make the strip first shows what most motors are lost to and the rows th
 });
 
 test('a batch that the customer would hardly take is told before everything else, with the number of the card, and leads to what the motors are lost to', () => {
-  const o = MISSIONS[0].order, d = startFor(o), of = (e: MotorDesign) => { const bb = burnBackOf(e), t = termsOf(null, o), p = planOf(e, bb, t); return { l: lostOf(e, p), p, risk: riskOf(e, bb, t) }; }, bad = of(setField(setField(d, 'insulation', 1.8), 'grainLength', 710)), good = of(d);
+  const o = MISSIONS[0].order, d = startFor(o), of = (e: MotorDesign) => { const bb = burnBackOf(e), t = termsOf(null, o), p = planOf(e, bb, t); return { l: lostOf(e, p), p, risk: riskOf(e, bb, t) }; }, bad = of(setField(setField(setField(d, 'insulation', 1.8), 'grainLength', 710), 'throatD', 53)), good = of(d);
   assert.equal(good.l.back, null); assert.equal(bad.l.back, 'may'); assert.ok(bad.p.lost > mayLose(o.qty) && bad.risk!.text.includes(`is ${bad.l.word}: ${bad.l.any}, most likely to too little impulse`) && /the customer sends the batch back/.test(bad.risk!.text), 'the strip and the foot of the card speak of the same');
   const on = (l: Lost, q: Partial<Here> = {}) => pathOf(at({ read: true, missed: [], nth: 1, bid: { points: 31.1, rival: 45, most: 'mass' }, lost: l, ...q })), say = on(bad.l).say; assert.equal(say, `The batch may be sent back: ${bad.l.any} chance to lose a motor, mostly to too little impulse.`); assert.match(on({ ...bad.l, back: 'will' }).say, /^The batch will probably be sent back: /);
   for (const back of ['may', 'will'] as const) for (const k of CAUSES) for (const spent of [false, true]) for (const made of [false, true]) for (const call of [[], 'locked'] as Here['call'][]) {
@@ -166,7 +166,7 @@ test('without the strip the same rule decides the blue key: check, repair, Make 
 });
 
 test('where “Every line is met” stands, a batch that would hardly be taken gets a caution: the number, what the motors are lost to, and rows that are on the page', () => {
-  const o = MISSIONS[0].order, d = startFor(o), bad = setField(setField(d, 'insulation', 1.8), 'grainLength', 710), of = (e: MotorDesign) => { const p = planOf(e, burnBackOf(e), termsOf(null, o)); return cautionOf(lostOf(e, p), e); };
+  const o = MISSIONS[0].order, d = startFor(o), bad = setField(setField(setField(d, 'insulation', 1.8), 'grainLength', 710), 'throatD', 53), of = (e: MotorDesign) => { const p = planOf(e, burnBackOf(e), termsOf(null, o)); return cautionOf(lostOf(e, p), e); };
   assert.equal(of(d), null, 'green stays green'); assert.equal(cautionOf(null, d), null); assert.equal(cautionOf(lost('charge'), d), null); const c = of(bad)!; assert.equal(c.head, 'Every line is met, but the batch may be sent back.'); assert.match(c.say, /^The chance to lose a motor is (high|very high): \d+%, mostly to too little impulse\.$/); assert.equal(c.lead, 'What moves it'); assert.deepEqual(c.rows.map((r) => r.word), ['Charge length', 'Port shape', 'Propellant']);
   const groups = groupsOf(d).map((g) => g.key as string), TELLS = /\b(thicker|thinner|longer|shorter|wider|narrower|larger|smaller|more|less|increase|reduce|raise|lower|add)\b|£/i;
   for (const back of ['may', 'will'] as const) for (const k of CAUSES) for (const spent of [false, true]) for (const wound of [false, true]) {
