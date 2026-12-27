@@ -73,6 +73,10 @@ test('the four new machines stand in the corners of every hall, clear of the wal
     assert.ok(box.min.x > p.x0 + 0.05 && box.max.x < p.x1 - 0.05 && box.min.z > HALL.z0 + 0.02 && box.max.z < HALL.z1 - 0.1, say); if (c.turn) assert.ok(box.min.z > HALL.aisle[1] + 1.2, say); else assert.ok(box.max.z < HALL.aisle[0] - 1.2, say); assert.ok(c.x < 0 ? box.max.x <= -2 * p.bay + (c.turn ? 0.15 * p.bay * -1 + 0.02 : 0.02) + (c.turn ? 0.3 * p.bay : 0) : box.min.x >= 2 * p.bay - (c.turn ? 0.15 * -p.bay * -1 + 0.02 : 0.02) - 0.1, say); assert.ok(box.max.y < 5.2 && box.min.y > -0.05, `${say}: under the crane, on the floor`); s.dispose(); }
 });
 
+test('the list of the stations on the page leads to each of the four', () => {
+  const list = /<select id="h-at".*?<\/select>/s.exec(readFileSync('src/pages/game/index.astro', 'utf8'))![0]; for (const c of cornersOf(PLANS[0])) assert.equal(list.split(`<option value="${c.key}">`).length, 2, c.key);
+});
+
 test('each machine goes through its round without a jump, says what it does, and has a price', () => {
   const heard = new Set<string>(); hearProps((n) => heard.add(n));
   for (const [D, L, wall] of CASES) for (const key of Object.keys(CORNERS) as CornerKey[]) { const q = shopOf(D, L, wall), s = CORNERS[key](q), v = new THREE.Vector3(); let tris = 0, calls = 0; for (const m of meshes(s.group)) { calls++; tris += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3; } assert.ok(tris < 34000 && calls <= 24, `${key} ${D}: ${Math.round(tris)} triangles in ${calls} draw calls`);
