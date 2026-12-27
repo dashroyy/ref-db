@@ -27,7 +27,7 @@ export function makeProps(scene: THREE.Scene) {
   root.add(fixed, minor, arm, flag.mesh, beacon.glass, beacon.glow, lamp.mesh, blobs, birds.mesh);
   // ---- what follows the stand ----
   let near: THREE.Group | null = null, leads: THREE.Group | null = null, shade: THREE.Mesh | null = null, laid = '', spot: Spot | null = null, level = 3, small = true, hour = 0, blow = 1;
-  const show = () => { const d = level < 1 || !small ? 0 : level < 2 ? 1 : 2; for (const g of [fixed, near]) if (g) detail(g, d); for (const o of [minor, leads, lamp.mesh, blobs, shade, beacon.glow]) if (o) o.visible = small; };
+  const show = () => { const d = !small || level < 2 ? 1 : 2; for (const g of [fixed, near]) if (g) detail(g, d); /* a thing is there with its wheels and its handle, or not at all */ for (const o of [minor, near, leads, lamp.mesh, blobs, shade, beacon.glow]) if (o) o.visible = small; };
   const place = (g: Spot) => {
     spot = g; const q = layoutOf(g), key = JSON.stringify(q); if (key === laid) return false; laid = key; drop(near); drop(leads); drop(shade);
     const turnOf = (p: (typeof q.tripods)[number]) => Math.atan2(p.z - p.to[2], p.to[0] - p.x), feet = q.tripods.map((p): [number, number] => { const a = turnOf(p), c = Math.cos(a), s = Math.sin(a); return [p.x - 0.30 * c + 0.22 * s, p.z + 0.30 * s + 0.22 * c]; });
