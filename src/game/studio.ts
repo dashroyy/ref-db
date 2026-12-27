@@ -30,7 +30,7 @@ export function studioEnvironment(renderer: THREE.WebGLRenderer) {
   s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ color: 0x07090c, side: THREE.BackSide })));
   box(11, 2.6, [0, 6.2, 3.4], 0xfff4e6, 7.5); box(12, 1.1, [0, 1.6, 8], 0xdfe9f5, 1.6); // the key: a long box above
   box(1.2, 6, [-7.5, 1.5, 3.5], 0xbfd8ff, 5); box(1.0, 6, [8, 1.2, -1.5], 0xffd9bd, 5); // edges
-  box(10, 0.5, [0, 0.6, -8], 0x9fc4ff, 3); box(13, 4, [0, -4.4, 5.4], 0xaab8c4, 1.4); box(12, 0.5, [0, -1.2, 8], 0xbfd4ea, 3.5); // from the floor in front, so that the underside of the case shows its shape
+  box(10, 0.5, [0, 0.6, -8], 0x9fc4ff, 3); box(10, 0.5, [0, -1.2, -8], 0x9fc4ff, 2); /* the last one draws the lower edge of the motor against the floor */ box(13, 4, [0, -4.4, 5.4], 0xaab8c4, 1.4); box(12, 0.5, [0, -1.2, 8], 0xbfd4ea, 3.5); // from the floor in front, so that the underside of the case shows its shape
   const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, 0.012).texture; g.dispose();
   s.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material)?.dispose(); });
   return t;
@@ -210,9 +210,14 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     if (design.rear) more.push({ key: 'rear', x0: (L - 2 * L * design.rear.share) / 1000, x1: L / 1000, text: `second port ${mm(2 * L * design.rear.share)}` }); if (one.tube) more.push({ key: 'tube', x0: (one.tube[0] * k) / 1000, x1: (one.tube[1] * k) / 1000, text: `tube ${mm((one.tube[1] - one.tube[0]) * k)}` });
     return { x0: o.head / 1000, x1: end / 1000, tail: end > o.exitX + 1e-6 ? o.dia / 2000 : (off + re) / 1000 + 0.006 * k, wide: { x: Math.abs(o.dia - design.exitD - 11 * k) < 1e-6 ? o.exitX / 1000 : pinned ? (j.fx * k) / 1000 : (L + 50 * k) / 1000, r: o.dia / 2000 }, case: { x: domeOf(design).x / 1000, r: design.caseOd / 2000 }, k, ...(more.length ? { more } : {}), ...(off ? { circle: { x: o.exitX / 1000, r: off / 1000, text: `circle ⌀ ${mm(2 * off)}` } } : {}), ...(pinned && end > 0 ? { ring: `ring ⌀ ${mm(o.dia)}` } : {}) };
   };
+  // The motor rests on two V-blocks, as on a surface plate: the notch of 120° touches the case at two lines, and a foot under it stands on the floor. One block for both, drawn for a radius of 1 and sized where it is placed.
+  const REST = 0.06, vee = new THREE.ExtrudeGeometry(new THREE.Shape([[-0.80, -1.24], [0.80, -1.24], [0.80, -0.78], [0.72, -0.739], [0, -1.1547], [-0.72, -0.739], [-0.80, -0.78]].map(([z, y]) => new THREE.Vector2(z, y))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateY(Math.PI / 2), restM = new THREE.MeshStandardMaterial({ color: 0x4d5359, roughness: 0.46, metalness: 0.5 }), footG = new THREE.BoxGeometry(1, 1, 1);
+  const blocks = [-1, 1].map((side) => { const g = new THREE.Group(), v = new THREE.Mesh(vee, restM), foot = new THREE.Mesh(footG, restM); for (const m of [v, foot]) { m.castShadow = m.receiveShadow = true; m.raycast = () => {}; g.add(m); } root.add(g); return { side, g, v, foot }; });
+  /** The blocks under the case, for this motor at this size. They leave with the motor when the stress view takes its place. */
+  const rests = () => { const R = design.caseOd / 2000, L = design.grainLength / 2000, wide = Math.min(0.045 / fit, 0.5 * L), deep = floorAt(fit) / fit - 1.24 * R; for (const b of blocks) { b.g.position.x = b.side * 0.55 * L; b.v.scale.set(wide, R, R); b.foot.scale.set(1.25 * wide, Math.max(1e-4, deep), 1.9 * R); b.foot.position.y = -1.24 * R - deep / 2; b.g.visible = !bare; } };
   // any size of motor fills the same part of the picture, and the squares of the grid stay as large as they say. A person beside the motor stands on the floor, which is never further below the axis than 1.25 m
   const person = makeFigure(); root.add(person); const standBy = () => { person.position.set(personAt(active().spans(explode)), floor.position.y / fit, 0); }, personAt = (s: ReturnType<Motor['spans']>) => Math.min(...Object.values(s).map((q) => q.x0)) - 0.62 - design.caseOd / 4000 /* clear of the size line of the case */, fitOf = (d: MotorDesign) => { const o = overall(d); return Math.min(1.253 / (o.length / 1000), 0.5 / (o.dia / 1000), person.visible ? 1.3 / PERSON : Infinity); };
-  let fit = 1, fitTo = 1, mid = 0, held = false; const middle = () => { const o = overall(design); return (o.head + o.exitX) / 2000; }, place = () => { root.scale.setScalar(fit); gridU.value = (fit * gridFor(fitTo)) / 100; root.position.x = -0.0155 - fit * mid; floor.position.y = -floorAt(fit); if (person.visible) standBy(); }, floorAt = (k: number) => Math.max(Math.min(0.36, 1.25 * k), (k * design.caseOd) / 2000 + 0.06);
+  let fit = 1, fitTo = 1, mid = 0, held = false; const middle = () => { const o = overall(design); return (o.head + o.exitX) / 2000; }, place = () => { root.scale.setScalar(fit); gridU.value = (fit * gridFor(fitTo)) / 100; root.position.x = -0.0155 - fit * mid; floor.position.y = -floorAt(fit); rests(); if (person.visible) standBy(); }, floorAt = (k: number) => (k * overall(design).dia) / 2000 + REST; // the floor lies close under the widest part of the motor, which rests on two V-blocks: it used to hang 0.36 over its own shadow
 
   let selected: PartKey | null = null, explode = 0, explodeTo = 0, section = true, web = 0, webs: ArrayLike<number> | undefined, bare = false; // bare: the stress view takes the place of the motor
   const made = (): Motor[] => [cut, whole].filter((m) => !!m);
@@ -254,7 +259,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   return {
     scene, root, field, load, setMap: askMap, get body() { return body(); }, get mass() { return active().mass; }, get fit() { return fit; },
     /** Hide the motor: the stress view (stress.ts) draws its own model. */
-    setBare(v: boolean) { bare = v; if (v) section = true; mark3(); show(); },
+    setBare(v: boolean) { bare = v; if (v) section = true; mark3(); show(); rests(); },
     /** Mark one station of the charge, mm from its front, or null for none. It stays while the design changes. */
     setStation(x: number | null) { station = x === null ? null : Math.min(design.grainLength, Math.max(0, x)); mark3(); fresh = true; }, get station() { return station; },
     /** The angles of the two cuts, rad. */

@@ -108,6 +108,7 @@ void main(){ vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float e = abs(
   if (uView < 1.5) { // infrared: temperature, with a little shape so that a cold part can still be read
     vec2 F = uKind < 0.5 || uKind > 2.5 ? vec2(uT) : uKind < 1.5 ? caseF(vP) : nozF(vP); float T = F.x; if (uKind > 2.5 && uKind < 3.5) T = uSoak; if (uKind > 3.5) T = uKind > 4.5 ? min(uBars, caseF(vP).x) : uBurn > 0.5 ? 620.0 : uT;
     vec3 nw = normalize((vec4(N, 0.0) * viewMatrix).xyz); T += (nw.y * 3.0 + e * 4.0 - 4.0);
+    if (uKind < 0.5) T += 0.5 * abs(uRound.x - uRound.y) * (0.6 * n2(vW.xz * 0.7 + vW.y) + 0.4 * n2(vW.xz * 3.1 + 2.0 * vW.y) - 0.5); // outdoors no two metres of ground or wall are equally warm. Drawn
     if (uRead > 0.0) { float k = aslant(mix(uSkin.x, uSkin.y, smoothstep(uSkin.z, uSkin.w, F.y)), e, uBare); T = fromBand((k * inBand(T) + (1.0 - k) * mirrored(nw, normalize(cameraPosition - vW)) - (1.0 - uRead) * inBand(20.0)) / uRead); } // what the camera reads, by the emissivity that is set in it
     gl_FragColor = vec4(T, 0.0, 0.0, 1.0); return; }
   if (uView < 2.5) { // ultraviolet camera: only what the flame lights
@@ -116,10 +117,10 @@ void main(){ vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float e = abs(
   // UV lamp: a dark violet part, and penetrant that glows where it bleeds out of an open flaw. The lamp is held over the motor, on the side of the viewer, so the floor and the room behind it are nearly black
   vec3 lw = vec3(-0.35, 1.25, 1.35) - vW, no = normalize((vec4(N, 0.0) * viewMatrix).xyz); float near = 2.4 * max(0.0, dot(no, normalize(lw))) / dot(lw, lw); vec3 c = vec3(0.036, 0.012, 0.115) * (uKind < 0.5 ? 0.10 * exp(-0.3 * dot(vW, vW)) + 0.30 * near : 0.10 + near); if (uKind > 0.5) c += vec3(0.07, 0.035, 0.2) * pow(1.0 - e, 3.0);
   if (uKind > 0.5 && uKind < 1.5 && vP.x > uAx.x && abs(length(vP.yz) - uRad.y) < 0.0004) { float s = (atan(vP.z, vP.y) - 0.98) * uRad.y, x = vP.x * 0.46 / -uAx.x; // the flaw covers the same share of any case
-    c += vec3(0.02, 0.05, 0.015) * exp(-s * s / 9e-6); // the weld seam holds a little of the wash
+    float wash = exp(-s * s / 9e-6); c = c * (1.0 - 0.45 * wash) + vec3(0.030, 0.075, 0.004) * wash; // the weld seam holds a little of the wash
     float on = smoothstep(-0.27, -0.25, x) * smoothstep(0.13, 0.10, x), wob = (n2(vec2(x * 60.0, 3.0)) - 0.5) * 0.0024, w = (0.0004 + 0.0021 * uDev * n2(vec2(x * 150.0, 8.0)));
-    float d = abs(s - wob); c += vec3(0.32, 1.9, 0.22) * on * uDev * (exp(-d * d / (w * w)) + 0.16 * exp(-d / 0.004)) * (0.45 + 0.8 * n2(vec2(x * 90.0, 1.0)));
-    c += vec3(0.12, 0.7, 0.1) * step(0.9988, h2(floor(vec2(x, s) * 420.0))) * uDev; }
+    float d = abs(s - wob); c += vec3(0.80, 2.0, 0.08) * on * uDev * (exp(-d * d / (w * w)) + 0.16 * exp(-d / 0.004)) * (0.45 + 0.8 * n2(vec2(x * 90.0, 1.0)));
+    vec2 g = vec2(x, s) * 420.0; c += vec3(0.30, 0.75, 0.04) * step(0.9988, h2(floor(g))) * smoothstep(0.48, 0.15, length(fract(g) - 0.5)) * uDev; }
   gl_FragColor = vec4(c, 1.0); }`;
 
 const NOZZLE = ['throat', 'cone', 'closure', 'bolts', 'seal'];
@@ -216,6 +217,8 @@ export function makeEmber(F: Field, lamp: THREE.PointLight) {
 const STOPS: [number, number[]][] = [[0, [0, 0, 0.03]], [0.15, [0.07, 0.01, 0.3]], [0.32, [0.4, 0.02, 0.56]], [0.48, [0.74, 0.13, 0.48]], [0.64, [0.93, 0.36, 0.14]], [0.8, [1, 0.64, 0.03]], [0.92, [1, 0.88, 0.38]], [1, [1, 1, 0.94]]];
 const f1 = (v: number) => v.toFixed(3), IRON = `vec3 iron(float x){ vec3 c = vec3(${STOPS[0][1].map(f1).join()}); ${STOPS.slice(1).map(([b, q], i) => `c = mix(c, vec3(${q.map(f1).join()}), clamp((x - ${f1(STOPS[i][0])}) / ${f1(b - STOPS[i][0])}, 0.0, 1.0));`).join(' ')} return c; }`;
 
+/** °C from the cold end over which the logarithmic scale is still nearly even. With 12 the yard and the trees, a few degrees apart, get a quarter of the colours; with more they are one flat purple. */
+const WIDE = 12;
 /** The last pass of a sensor view: signal to colour. */
 export const SENSOR = {
   uniforms: { tDiffuse: { value: null }, uMode: { value: 1 }, uSpan: { value: new THREE.Vector2(-20, 3000) }, uLog: { value: 1 }, uT: { value: 0 }, uPx: { value: new THREE.Vector2(1, 1) } },
@@ -224,8 +227,9 @@ export const SENSOR = {
     ${IRON}
     float hash(vec2 p){ return fract(sin(dot(p + fract(uT) * 71.3, vec2(12.9898, 78.233))) * 43758.5453); }
     void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
-      if (uMode < 1.5) { float T = (c.r * 2.0 + texture2D(tDiffuse, vUv + vec2(uPx.x, 0.0)).r + texture2D(tDiffuse, vUv - vec2(uPx.x, 0.0)).r + texture2D(tDiffuse, vUv + vec2(0.0, uPx.y)).r + texture2D(tDiffuse, vUv - vec2(0.0, uPx.y)).r) / 6.0;
-        float x = uLog > 0.5 ? log(1.0 + max(T - uSpan.x, 0.0) / 40.0) / log(1.0 + (uSpan.y - uSpan.x) / 40.0) : (T - uSpan.x) / (uSpan.y - uSpan.x); gl_FragColor = vec4(iron(x + (hash(gl_FragCoord.xy) - 0.5) * 0.012), 1.0); return; }
+      if (uMode < 1.5) { vec2 a = uPx * vec2(1.6, 0.6), b = uPx * vec2(-0.6, 1.6); float ring = 0.25 * (texture2D(tDiffuse, vUv + a).r + texture2D(tDiffuse, vUv - a).r + texture2D(tDiffuse, vUv + b).r + texture2D(tDiffuse, vUv - b).r), T = mix(c.r, ring, 0.7); // such a camera has few and large points, so no edge in it is sharp
+        float x = uLog > 0.5 ? log(1.0 + max(T - uSpan.x, 0.0) / ${WIDE}.0) / log(1.0 + (uSpan.y - uSpan.x) / ${WIDE}.0) : (T - uSpan.x) / (uSpan.y - uSpan.x); float cold = 1.0 - smoothstep(0.24, 0.42, x); x += cold * (0.07 * clamp((c.r - ring) / 7.0, -1.0, 1.0) + 0.006 * (hash(vec2(floor(gl_FragCoord.x), 7.0) - fract(uT) * 71.3) - 0.5)); // where all is about as warm as the air, it draws the edges out and shows its own faint columns, as thermal cameras do
+        gl_FragColor = vec4(iron(x + (hash(gl_FragCoord.xy) - 0.5) * (0.010 + 0.014 * cold)), 1.0); return; }
       vec2 v = vUv - 0.5; c = pow(1.0 - exp(-c * 1.5), vec3(0.4545)) * (1.0 - dot(v, v) * 0.5); gl_FragColor = vec4(c + (hash(gl_FragCoord.xy) - 0.5) * (uMode < 2.5 ? 0.034 : 0.022), 1.0); }`, // the grain is that of the finished picture: under the root it would be coarse in the dark, and most of the picture is dark
 };
 /** The palette of the infrared view, for its legend. */
@@ -233,6 +237,6 @@ export const iron = (x: number) => { let i = 1; while (i < STOPS.length - 1 && x
 /** The scale of the infrared camera before the ignition, °C, for a motor at `soak`: people stand out from the yard. */
 export const coolSpan = (soak: number): [number, number] => [Math.min(0, soak - 10), Math.max(50, soak + 10)];
 /** Where a temperature sits on a scale from `lo` to `hi`, 0–1: a logarithmic one for all temperatures, or a plain one for the case. The shader above uses the same. */
-export const onScale = (T: number, [lo, hi]: readonly [number, number], log: boolean) => (log ? Math.log(1 + Math.max(0, T - lo) / 40) / Math.log(1 + (hi - lo) / 40) : (T - lo) / (hi - lo));
+export const onScale = (T: number, [lo, hi]: readonly [number, number], log: boolean, wide = WIDE) => (log ? Math.log(1 + Math.max(0, T - lo) / wide) / Math.log(1 + (hi - lo) / wide) : (T - lo) / (hi - lo));
 /** The temperature at a share x of such a scale, rounded for a label. */
-export const scaleAt = (x: number, [lo, hi]: readonly [number, number], log: boolean) => { const T = log ? lo + 40 * ((1 + (hi - lo) / 40) ** x - 1) : lo + x * (hi - lo), k = Math.abs(T) >= 200 ? 100 : 10; return `${x === 0 || x === 1 || !log ? Math.round(T) : k * Math.round(T / k)}`.replace('-', '−'); };
+export const scaleAt = (x: number, [lo, hi]: readonly [number, number], log: boolean) => { const T = log ? lo + WIDE * ((1 + (hi - lo) / WIDE) ** x - 1) : lo + x * (hi - lo), k = Math.abs(T) >= 200 ? 100 : 10; return `${x === 0 || x === 1 || !log ? Math.round(T) : k * Math.round(T / k)}`.replace('-', '−'); };

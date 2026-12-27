@@ -37,8 +37,12 @@ export function tinted<T extends THREE.MeshStandardMaterial>(m: T): T {
 
 /** Paint that has stood outdoors, one metre to a tile: grey where water has run, and with `rust` 1 brown in the chips. */
 export function weather(rust: number) {
-  const run = noise(256, 6, 4, 51, 0.25), blot = noise(256, 5, 4, 52), chip = noise(256, 34, 3, 53);
-  return texture(256, (i) => { const c = Math.min(1, Math.max(0, (chip[i] + 0.3 * (blot[i] - 0.5) - 0.735) * 14)) * rust, v = 0.97 + 0.16 * (blot[i] - 0.5) + 0.16 * (run[i] - 0.5) + 0.06 * (chip[i] - 0.5); return [v * (1 - 0.42 * c), v * (0.995 - 0.60 * c), v * (0.97 - 0.72 * c)]; }, true);
+  // Rust comes in patches where the paint has failed (`wide`), not as an even sprinkle of dots, and under each chip the rain has drawn a brown run down the paint. The picture lies in metres on
+  // the steel, with its rows upward on every upright face, so "down" is towards the first row.
+  const S = 256, run = noise(S, 6, 4, 51, 0.25), blot = noise(S, 5, 4, 52), chip = noise(S, 34, 3, 53), wide = noise(S, 2, 2, 54), chips = new Float32Array(S * S), runs = new Float32Array(S * S);
+  for (let i = 0; i < S * S; i++) chips[i] = Math.min(1, Math.max(0, (chip[i] + 0.3 * (blot[i] - 0.5) + 0.6 * (wide[i] - 0.5) - 0.775) * 14)) * rust;
+  if (rust) for (let x = 0; x < S; x++) { let carry = 0; for (let k = 0; k < 2 * S; k++) { const i = ((2 * S - 1 - k) % S) * S + x; carry = Math.max(carry * 0.93, chips[i]); if (k >= S) runs[i] = carry; } } // twice round, so that the picture still tiles
+  return texture(S, (i) => { const c = chips[i], d = 0.34 * (runs[i] - c) * (0.6 + 0.8 * run[i]), v = 0.97 + 0.16 * (blot[i] - 0.5) + 0.16 * (run[i] - 0.5) + 0.06 * (chip[i] - 0.5); return [v * (1 - 0.42 * c) * (1 - 0.30 * d), v * (0.995 - 0.60 * c) * (1 - 0.62 * d), v * (0.97 - 0.72 * c) * (1 - 0.92 * d)]; }, true);
 }
 
 /** A corrugated sheet as long as `l` along x, `w` wide across the waves. It lies flat, with the waves along x. */

@@ -1,5 +1,6 @@
 // The people in the machine hall in the picture (lib/game/hallcrew.ts says who does what where): the crowd in the middle, the one or two behind the station that is looked at, what they hold, the things that
 // stand there for them, and the cat. The figures are those of the range (crew.ts).
+import { HALL_CLOTH } from '../../lib/game/crew.ts';
 import * as THREE from 'three';
 import { crowd, isles, lane, marks, shows, type Desk, type IsleKey } from '../../lib/game/hallcrew.ts';
 import type { HallPlan, StationKey } from '../../lib/game/hallplan.ts';
@@ -12,7 +13,7 @@ import { makeThings } from '../things.ts';
 
 const MOST = 16, FADE = 0.45, STILL = 2, EARLY = 24, CAT = 0.22; // figures at once; s in which one deal takes the place of another; the moment at which they stand still; s that the crowd has been at it, at most, when it is first seen; how often the cat is there
 export function makeFolk(scene: THREE.Scene, sunWay: THREE.Vector3) {
-  const crew = makeCrew(2 * MOST), u = crew.u, held = makeThings(u, 14), group = new THREE.Group(), notice = makeNotice(); group.name = 'folk'; group.add(crew.group, held.mesh); scene.add(group); u.uTone.value.setRGB(0.040, 0.043, 0.048); u.uSky.value.setRGB(0.42, 0.45, 0.50); u.uLow.value.setRGB(0.22, 0.21, 0.19); u.uRim.value = 0.012; const fog = scene.fog as THREE.FogExp2; u.uFog.value.copy(fog.color); u.uDens.value = fog.density;
+  const crew = makeCrew(2 * MOST), u = crew.u, held = makeThings(u, 14), group = new THREE.Group(), notice = makeNotice(); group.name = 'folk'; group.add(crew.group, held.mesh); scene.add(group); u.uTone.value.setRGB(...HALL_CLOTH); u.uSky.value.setRGB(0.42, 0.45, 0.50); u.uLow.value.setRGB(0.22, 0.21, 0.19); u.uRim.value = 0.012; const fog = scene.fog as THREE.FogExp2; u.uFog.value.copy(fog.color); u.uDens.value = fog.density;
   const key = new THREE.Color(1, 0.94, 0.85), lit: Lit = { key: new THREE.Color(), way: sunWay.clone(), patch: 0.75 }, J = new Float32Array(PARTS.many * MOST), G = new Float32Array(PARTS.many * MOST), seenBy = new Float32Array(MOST), ghostly = new Float32Array(MOST);
   let all: Troupe | null = null, near: Troupe | null = null, o = { seed: 0, n: 0, dealer: makeDealer() as Dealer, acts: true, calm: false }, T = 0, t = 0, clock = 0, seed = 1, many = MOST, calm = false, was = '', at = '', fade = 1, had = 0, ghosts = 0, cat: Thing | null = null, dealer: Dealer = o.dealer, dice = diceOf(1), stands: ReadonlyMap<IsleKey, THREE.Group> = new Map(), moved = false, there = false;
   let view: THREE.PerspectiveCamera | null = null; const V = new THREE.Vector3();

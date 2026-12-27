@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { rng } from './materials.ts';
 import { noise3 } from './plume.ts';
-import { AIR, airUniforms } from './air.ts';
+import { AIR, airUniforms, CURTAIN } from './air.ts';
 import { makeSpread } from '../lib/game/scatter.ts';
 import { COLD, HOT, cooled, heatOfK, rolled, shineOf, type Ring } from '../lib/game/fireball.ts';
 import { drift, reachOf, windAt, type Solid } from '../lib/game/around.ts';
@@ -65,10 +65,10 @@ const WALK = /* glsl */ `precision highp sampler3D; uniform sampler3D tG, tI, uN
       L += T * J * part; T *= 1.0 - part.g; }
     float al = 1.0 - T; if (uView > 0.5) { gl_FragColor = uView > 1.5 ? vec4(vec3(0.5, 0.35, 1.0) * hotT * 2.0, 0.0) : vec4(hotT * 0.7, 0.0, 0.0, al * 0.7); return; } gl_FragColor = vec4(L * uAir, al); }`;
 
-const LAY = /* glsl */ `uniform sampler2D tS; uniform vec2 uLow; uniform float uFar, uAny; uniform vec3 uEye, uX, uY, uZ; uniform vec4 uRay; varying vec2 vUv; ${DEPTH} ${AIR}
+const LAY = /* glsl */ `uniform sampler2D tS; uniform vec2 uLow; uniform float uFar, uAny; uniform vec3 uEye, uX, uY, uZ; uniform vec4 uRay; varying vec2 vUv; ${DEPTH} ${AIR} ${CURTAIN}
   void main(){ float deep = away(vUv), z = min(uFar, deep), sum = 1e-5; vec4 s = vec4(0.0); // four soft samples of the small picture, which together even out the pattern of the steps. Those at the same depth count most; what lies behind all the smoke (uFar) is all one depth
     if (uAny > 0.5) for (int j = 0; j < 4; j++){ vec2 uv = vUv + (vec2(float(j & 1), float(j >> 1)) - 0.5) / uLow; float w = uSoft < 0.5 ? 1.0 : 0.004 + exp(-abs(min(uFar, away(uv)) - z) / (0.05 + 0.04 * z)); s += w * texture2D(tS, uv); sum += w; }
-    s /= sum; if (uMist > 0.0) { vec2 c = vUv * 2.0 - 1.0; vec3 v = vec3((c + uRay.zw) * uRay.xy, -1.0); float l = length(v); s.rgb += inAir(uEye, (uX * v.x + uY * v.y + uZ * v.z) / l, min(deep * l, 90.0)) * (1.0 - 0.5 * s.a); } // about half of the lit air stands before the smoke
+    s /= sum; if (uMist > 0.0) { vec2 c = vUv * 2.0 - 1.0; vec3 v = vec3((c + uRay.zw) * uRay.xy, -1.0); float l = length(v); vec3 way = (uX * v.x + uY * v.y + uZ * v.z) / l; s.rgb += inAir(uEye, way, min(deep * l, 90.0)) * (1.0 - 0.5 * s.a) * (uFall.w > 0.5 ? curtain(way, deep * l) : 1.0); } // about half of the lit air stands before the smoke
     if (max(s.a, dot(s.rgb, vec3(1.0))) < 0.0015) discard; gl_FragColor = s; }`;
 
 export function makeVeil() {
@@ -77,7 +77,7 @@ export function makeVeil() {
   const box = { uO: v3(), uS: v3(44, 9, 17), uBend: { value: new THREE.Vector2(...BEND) } }, deep = { tD: { value: null as THREE.Texture | null }, uPz: { value: new THREE.Vector2() }, uSoft: n1() }, tG = { value: null as THREE.Data3DTexture | null }, tI = { value: null as THREE.Data3DTexture | null }, air = airUniforms();
   const u = { ...box, ...deep, tG, tI, uN: { value: noise }, uEye: v3(), uX: v3(), uY: v3(), uZ: v3(), uRay: { value: new THREE.Vector4() }, uLo: v3(), uHi: v3(), uDrift: v3(), uL1: v3(-0.55, 0.6, -0.55), uC1: v3(), uC2: v3(), uSky: v3(), uTone: v3(0.8, 0.79, 0.78), uFrom: v3(), uFlashAt: v3(), uN_: n1(24), uGlow: n1(), uFlash: n1(), uReach: n1(3), uK: n1(1), uWide: n1(4.6), uTime: n1(), uCoarse: n1(), uView: n1(), uFine: n1(), uAir: n1(1), uPix: n1(), uHue: v3(1, 1, 1), uHeat: n1(), uBurn: n1(100) };
   const walkM = new THREE.ShaderMaterial({ uniforms: u, vertexShader: V, fragmentShader: WALK, depthTest: false, depthWrite: false }), inner = new THREE.Scene(), eye = new THREE.Camera(), quad = new THREE.Mesh(tri, walkM); quad.frustumCulled = false; inner.add(quad);
-  const layU = { ...deep, ...air, uMist: n1(), tS: none, uFar: n1(99), uAny: n1(), uLow: { value: new THREE.Vector2(1, 1) }, uView: u.uView, uEye: u.uEye, uX: u.uX, uY: u.uY, uZ: u.uZ, uRay: u.uRay }, mesh = new THREE.Mesh(tri, new THREE.ShaderMaterial({ uniforms: layU, vertexShader: V, fragmentShader: LAY, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); mesh.frustumCulled = false; mesh.renderOrder = 5.5; mesh.visible = false;
+  const layU = { ...deep, ...air, uMist: n1(), uFall: { value: new THREE.Vector4() }, tS: none, uFar: n1(99), uAny: n1(), uLow: { value: new THREE.Vector2(1, 1) }, uView: u.uView, uEye: u.uEye, uX: u.uX, uY: u.uY, uZ: u.uZ, uRay: u.uRay }, mesh = new THREE.Mesh(tri, new THREE.ShaderMaterial({ uniforms: layU, vertexShader: V, fragmentShader: LAY, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); mesh.frustumCulled = false; mesh.renderOrder = 5.5; mesh.visible = false;
   // its shadow on the ground: what is left of the light in the lowest cells
   const shadeU = { ...box, tG, uK: n1(0.6) }, shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5), new THREE.ShaderMaterial({ uniforms: shadeU, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `precision highp sampler3D; uniform sampler3D tG; uniform float uK; varying vec3 vW; ${PLACE} void main(){ vec3 q = place(vW); vec2 e = min(q.xz, 1.0 - q.xz); float s = (1.0 - texture(tG, vec3(q.x, 0.02, q.z)).g) * uK * smoothstep(0.0, 0.08, min(e.x, e.y)); if (s < 0.004) discard; gl_FragColor = vec4(vec3(0.010, 0.016, 0.028), s); }` })); /* the light of the sky is left in it */ shade.renderOrder = 1.4; shade.visible = false;
@@ -147,7 +147,7 @@ export function makeVeil() {
     if (lamp === 1 && burns) { q.burn(fires); lamp = 2; return false; }
     if (lamp === 1) { flame.x0 = u.uFrom.value.x + 0.06 * u.uReach.value; flame.x1 = flame.x0 + 0.86 * u.uReach.value; flame.y = u.uFrom.value.y; flame.z = u.uFrom.value.z; q.trace(flame); lamp = 2; return false; }
     if (lamp === 2) { q.join(); lamp = 3; return true; }
-    if (on) { for (let i = settled ? 4 : 16; i; i--) q.sweep(); settled = true; } for (let c = 0, i = 0; i < soft.length; c++, i += 4) { if (on) { soft[i] = half(Math.sqrt(q.phi[c])); soft[i + 1] = half(Math.exp(-q.depth[c])); } soft[i + 2] = half(pace[c]); } tI.value!.needsUpdate = true; lamp = 0; return false;
+    if (on) { for (let i = settled ? 4 : 16; i; i--) q.sweep(); settled = true; } for (let c = 0, i = 0; i < soft.length; c++, i += 4) { if (on) { soft[i] = half(Math.sqrt(Math.max(0, q.phi[c]))) /* the sweeps push a little too far: where the light goes out quickly in thick smoke, φ is below 0 for a moment, and its root is no number */; soft[i + 1] = half(Math.exp(-q.depth[c])); } soft[i + 2] = half(pace[c]); } tI.value!.needsUpdate = true; lamp = 0; return false;
   };
   /** Bring the round to this share of its work (1: finish it). */
   const pour = (share = 1) => {
@@ -177,7 +177,7 @@ export function makeVeil() {
   };
   let seen: THREE.Camera | null = null, misty = false, ring: Ring | null = null, time = 1, since = 0, wide_ = 0; const embers = { x: 0, y: 0, z: 0, r: 1, light: 0, first: 0 }; const inside = { uO: box.uO, uS: box.uS, uBend: box.uBend, tI };
   return {
-    mesh, shade, u, shadeU, air, /** The light of the flame in the box, for other smoke that stands in it. */ inside, /** Whether the light in the air is drawn. */ get misty() { return misty; }, count: () => P.length, deep,
+    mesh, shade, u, shadeU, air, /** Rain in the lit air: the wind, the time, and whether it rains. */ fall: layU.uFall.value, /** The light of the flame in the box, for other smoke that stands in it. */ inside, /** Whether the light in the air is drawn. */ get misty() { return misty; }, count: () => P.length, deep,
     /** The graphics card has lost the copy of the depth: the next picture makes another one. */
     forget() { copy = null; },
     /** What the quality costs: size of the box, steps along each line of sight, and the share of the picture's size at which it is worked out. */
