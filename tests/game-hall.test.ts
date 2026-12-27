@@ -39,7 +39,7 @@ test('the money that counts up is the bill of the batch, and it only grows', () 
 
 test('the film of the plan runs through every day once, in a minute at most', () => {
   for (const { d, p } of plans) {
-    const s = filmOf(p, d), long = filmLasts(s); assert.ok(s.length >= 6 && s.length <= 24, `${s.length} scenes`); near(s[0].from, 0, 'first day'); near(s.at(-1)!.to, p.days, 'last day'); near(s[0].at, 0, 'start'); near(s.at(-1)!.at + s.at(-1)!.secs, long, 'length'); assert.ok(long >= 40 && long <= FILM.most + 1, `${long} s`); s.forEach((q, i) => { assert.ok(q.secs >= FILM.least - 1e-9, `${q.name} is shown for ${q.secs} s`); assert.ok(q.to >= q.from); if (i) { near(q.from, s[i - 1].to, `${q.name} follows`); near(q.at, s[i - 1].at + s[i - 1].secs, 'no gap'); } });
+    const s = filmOf(p, d), long = filmLasts(s); assert.ok(s.length >= 6 && s.length <= 24, `${s.length} scenes`); near(s[0].from, 0, 'first day'); near(s.at(-1)!.to, p.days, 'last day'); near(s[0].at, 0, 'start'); near(s.at(-1)!.at + s.at(-1)!.secs, long, 'length'); assert.ok(long >= 40 && long <= FILM.most + 1e-6, `${long} s`); s.forEach((q, i) => { assert.ok(q.secs >= FILM.least - 1e-9, `${q.name} is shown for ${q.secs} s`); assert.ok(q.to >= q.from); if (i) { near(q.from, s[i - 1].to, `${q.name} follows`); near(q.at, s[i - 1].at + s[i - 1].secs, 'no gap'); } });
     let day = -1; for (let t = 0; t <= long; t += 0.25) { const a = filmAt(s, t); assert.ok(a.day >= day - 1e-9 && a.part >= 0 && a.part <= 1); day = a.day; } near(filmAt(s, long).day, p.days, 'the end');
   }
 });
