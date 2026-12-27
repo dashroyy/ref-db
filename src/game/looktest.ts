@@ -46,7 +46,7 @@ import { makeSince } from './since.ts';
 import { makeNews } from './news.ts';
 import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
 import { seen, type Seen } from '../lib/game/lessons.ts';
-import { rangeSteps } from './range.ts';
+import { rangeSteps } from './props/yard.ts'; // the range (range.ts), with the things that stand round its stand
 import type { Steps } from './steps.ts';
 import { following, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
