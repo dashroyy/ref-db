@@ -54,7 +54,7 @@ export function floorOf(owned: readonly string[]): Floor | undefined {
 
 // ---- in words ----
 
-const CASES: Record<RouteKey, string> = { weld: 'welded cases', flow: 'flow-formed cases', bar: 'cases from bar', wound: 'wound cases' }, EYE = { pt: 'penetrant', rt: 'X-ray', ut: 'ultrasonic', bore: 'borescope' } as const;
+const CASES: Record<RouteKey, string> = { weld: 'welded cases', flow: 'flow-formed cases', bar: 'cases from bar', wound: 'wound cases', lpbf: 'printed cases', waam: 'deposited cases' }, EYE = { pt: 'penetrant', rt: 'X-ray', ut: 'ultrasonic', bore: 'borescope' } as const;
 const PLAIN: Partial<Record<Lever, string>> = { '£tools': 'Tools for cases and ports', '£repair': 'Repair of a flaw in a seam', '£rig': 'Rig for a proof test', '£proof': 'Proof test of a case', '£lining': 'Work on the insulation', '£closures': 'Work on the closures', '£assembly': 'Assembly', 'd.tools': 'Days for the tools of the case', 'd.core': 'Days for the tools of the port', 'd.stock': 'Days until the case material is there', 'd.blank': 'Days until the closure material is there', 'd.line': 'Days to insulate the cases', 'd.cast': 'Days to cast the charges', 'd.fit': 'Days to assemble', 'd.proof': 'Days for the proof tests', 'd.repair': 'Days to repair a seam' };
 const nameOf = (k: Lever): string => { const [what, ...of] = k.split('.'), last = of[of.length - 1] as RouteKey; return PLAIN[k] ?? (what === '£tool' ? `Tools for ${CASES[last]}` : what === '£work' ? `Work on ${CASES[last]}` : what === 'flaws' ? (last === 'wound' ? 'Wound cases that take a knock' : `Flaws in ${CASES[last]}`) : what === 'scatter' ? `Scatter of the wall of ${CASES[last]}` : of[0] === 'tool' ? `Days for the tools of ${CASES[last]}` : of[0] === 'case' ? `Days to make ${CASES[last]}` : `${what === 'd' ? 'Days for' : 'Cost of'} ${EYE[last as unknown as keyof typeof EYE]}`); };
 /** What a machine changes, a line for each number: its name and by how much. */
@@ -68,7 +68,7 @@ export function idleFor(m: Machine, d: MotorDesign): string {
     case 'tank': return k.look === 'ut' || k.look === 'both' ? '' : 'The cases of this motor are not checked by ultrasonic.';
     case 'xray': return rays || k.charge === 'xray' || k.charge === 'both' ? '' : 'Nothing of this motor is X-rayed.';
     case 'plate': return rays || k.charge === 'xray' || k.charge === 'both' ? '' : 'Nothing of this motor is X-rayed.';
-    default: return m.route && m.route !== k.route ? `It works on ${CASES[m.route]}. Those of this motor are ${{ weld: 'welded', flow: 'flow formed', bar: 'machined from bar', wound: 'wound' }[k.route]}.` : '';
+    default: return m.route && m.route !== k.route ? `It works on ${CASES[m.route]}. Those of this motor are ${{ weld: 'welded', flow: 'flow formed', bar: 'machined from bar', wound: 'wound', lpbf: 'printed', waam: 'deposited' }[k.route]}.` : '';
   }
 }
 

@@ -12,7 +12,8 @@
 import type { BurnBack } from '../grain.ts';
 import { burnBackOf, fieldsOf } from './contract.ts';
 import { billOf, type Bill } from './cost.ts';
-import { choicesOf as groupsOf, planOf, soundOf, type Terms } from './making.ts';
+import { addedIn, choicesOf as groupsOf, planOf, soundOf, type Terms } from './making.ts';
+import { makeOf } from './make.ts';
 import { massOf } from './mass.ts';
 import type { MotorDesign } from './motor.ts';
 import { PART_NAMES, choiceOf, choicesOf, offered, type Choice, type Part } from './options.ts';
@@ -25,7 +26,7 @@ import { bidFrom, worthOf } from './worth.ts';
 export const COST = 'Cost of one motor';
 export interface Lever { word: string; to: Place }
 /** The groups of Make by the names of their headings. */
-export const MAKE_WORDS = { route: 'Route of the case', look: 'Inspection of the case', proof: 'Proof test', charge: 'Inspection of the charge' } as const;
+export const MAKE_WORDS = { route: 'Route of the case', look: 'Inspection of the case', hip: 'Treatment of the printed case', proof: 'Proof test', charge: 'Inspection of the charge' } as const;
 /** A choice by the name that the lists give it: its label alone would be "Material" three times. */
 export const choiceWord = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'One thickness or two': 'Insulation: one thickness or two', Insert: 'Throat insert', Shape: 'Cone shape', Joint: 'Closure joint' })[c.label] ?? c.label;
 const made = (k: keyof typeof MAKE_WORDS) => (): Lever[] => [{ word: MAKE_WORDS[k], to: { make: k } }];
@@ -35,7 +36,7 @@ const SIZES: Record<string, string> = { wall: 'Wall', insulation: 'Insulation th
 const size = (part: Part, key: string) => (d: MotorDesign): Lever[] => (fieldsOf(d, false).some((q) => q.key === key) ? [{ word: SIZES[key], to: { part, size: key } }] : []);
 /** What sets each row, the heaviest lever first. `again`: what has to be done again comes from how the case is made and what the inspections find. */
 const ROWS: Record<string, ((d: MotorDesign) => Lever[])[]> = {
-  case: [made('route'), pick('caseMat'), size('case', 'wall')], look: [made('look')], proof: [made('proof')], insulation: [pick('insul'), size('insulation', 'insulation'), pick('zones')], charge: [pick('propellant'), pick('port'), pick('mount')], chargeLook: [made('charge')], grid: [pick('port')],
+  case: [made('route'), pick('caseMat'), size('case', 'wall')], heat: [made('route'), (d) => (makeOf(d).route === 'lpbf' ? made('hip')() : [])], look: [made('look')], proof: [made('proof')], insulation: [pick('insul'), size('insulation', 'insulation'), pick('zones')], charge: [pick('propellant'), pick('port'), pick('mount')], chargeLook: [made('charge')], grid: [pick('port')],
   nozzle: [pick('insert'), pick('coneMat'), pick('nozzles')], closures: [pick('joint'), pick('closureMat'), pick('sealMat')], assembly: [size('charge', 'grainLength')], again: [made('route'), made('look'), made('charge')],
 };
 export const leversOf = (row: string, d: MotorDesign): Lever[] => (ROWS[row] ?? []).flatMap((of) => of(d));
@@ -53,7 +54,7 @@ export function* savingSteps(d: MotorDesign, bb: BurnBack, t: Terms, charge: num
   const o = t.order; if (!o) return null; const p = planOf(d, bb, t), bare = (e: MotorDesign) => billOf(e, massOf(e, charge).parts, charge, t.qty, undefined, t.floor).one, base = bare(d), now = worthOf(o, bidFrom(massOf(d, charge).total, p));
   const all: { word: string; option: string; to: Place; of: () => MotorDesign; by: number }[] = [];
   for (const key of TRIED) { const c = choiceOf(key); if (!choicesOf(c.part, d).includes(c)) continue; for (const { option, no } of offered(c, d, o)) { if (no || option.v === c.now(d)) continue; const quick = key === 'caseMat' ? swap(d, c, option.v).design : c.set(d, option.v); if (quick !== d) all.push({ word: choiceWord(c), option: option.name, to: { part: c.part, choice: key }, of: () => swap(d, c, option.v).design, by: base - bare(quick) }); } }
-  for (const g of groupsOf(d)) for (const q of g.options) if (!q.chosen) all.push({ word: MAKE_WORDS[g.key], option: q.name, to: { make: g.key }, of: () => q.design, by: base - bare(q.design) });
+  for (const g of groupsOf(d, addedIn(t))) for (const q of g.options) if (!q.chosen) all.push({ word: MAKE_WORDS[g.key], option: q.name, to: { make: g.key }, of: () => q.design, by: base - bare(q.design) });
   yield; let best: Saving | null = null;
   // the bare bill is a good guide and no more: so the best `most` are tried, and the search ends early once the next one promises less than half of what is found
   for (const c of all.filter((q) => q.by >= 10).sort((a, b) => b.by - a.by).slice(0, most)) {

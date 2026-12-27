@@ -26,7 +26,9 @@ export function makeHallView(hooks: HallHooks) {
     if (first && here) { first = false; if (want) wall.open = false; } if (on !== shown) { shown = on; hooks.changed(on); if (on) hooks.aim(0); }
   };
   /** The words over the picture: the station, and what goes on there. */
-  const words = () => { const s = hall!.station; if (!s) return; const now = play ? play.scenes[play.i] : null; set(name, now ? now.name : closed && s.key === 'bench' ? 'Borescope in the port' : closed ? 'X-ray of the closed motor' : NAMES[s.key]); set(line, now?.away ? 'This is done in another building.' : `${s.say()}.${s.key === 'pt' ? ' The mark is an example, not this case.' : s.key === 'rt' || (s.key === 'bench' && closed) ? ' The picture is an example.' : ''}`); };
+  /** A case that is printed or deposited has no station of its own yet: the hall says where it comes from, at the gate and at the lathe. */
+  const ADDED: Partial<Record<StationKey, [route: string, says: string]>> = { gate: ['lpbf', 'A printed case is built at a print shop outside the house, and comes in here. The hall has no machine for it.'], bar: ['waam', 'A deposited case is laid down ring on ring outside the house. Here the lathe turns it to size.'] };
+  const words = () => { const s = hall!.station; if (!s) return; const now = play ? play.scenes[play.i] : null, from = !closed && (!now || now.key === 'case' || now.key === 'tool') && ADDED[s.key]?.[0] === makeOf(hooks.design()).route ? ADDED[s.key]![1] : ''; set(name, now ? now.name : closed && s.key === 'bench' ? 'Borescope in the port' : closed ? 'X-ray of the closed motor' : from && s.key === 'bar' ? 'The lathe' : NAMES[s.key]); set(line, from ? from : now?.away ? 'This is done in another building.' : `${s.say()}.${s.key === 'pt' ? ' The mark is an example, not this case.' : s.key === 'rt' || (s.key === 'bench' && closed) ? ' The picture is an example.' : ''}`); };
 
   // ---- "Play the plan" ----
   let play: { t: number; i: number; near: boolean; p: Plan; scenes: Scene[]; money: Map<string, number> } | null = null, waiting = false;
@@ -52,7 +54,7 @@ export function makeHallView(hooks: HallHooks) {
       rising ??= (function* () { const made = yield* hallSteps(was = hooks.design(), hooks.materials, hooks.renderer); yield* hooks.compile(made); return made; })(); const r = rising.next(); if (r.done) { hall = r.value; rising = null; hall.still(hooks.calm); this.follow(true); tell(); } return true;
     },
     /** The motor on the bench, or how it is made, has changed. */
-    follow(again = false) { const d = hooks.design(); if (!hall || (d === was && !again)) return; const a = was && !again ? makeOf(was) : null, b = makeOf(d); if (d !== was) { hall.setDesign(d); rest = 40; } was = d; const what = !a ? 'route' : (['route', 'look', 'proof', 'charge'] as const).find((k) => a[k] !== b[k]) ?? null; if (what) { if (a) stop(); go(stationOf(what, b), what === 'charge' && b.charge !== 'none', again ? 0 : 1.1); } },
+    follow(again = false) { const d = hooks.design(); if (!hall || (d === was && !again)) return; const a = was && !again ? makeOf(was) : null, b = makeOf(d); if (d !== was) { hall.setDesign(d); rest = 40; } was = d; const what = !a ? 'route' : (['route', 'look', 'hip', 'proof', 'charge'] as const).find((k) => a[k] !== b[k]) ?? null; if (what) { if (a) stop(); go(stationOf(what, b), what === 'charge' && b.charge !== 'none', again ? 0 : 1.1); } },
   };
 }
 export type HallView = ReturnType<typeof makeHallView>;
