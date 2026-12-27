@@ -16,6 +16,17 @@ export function leaving(p: HallPlan, at: { x: number; z: number }, top: number):
 /** A case on its way along the aisle, in the half of the hall that the view of the whole hall looks along (from its right end), towards the eye or away from it. It hangs all the time, and stays there until the next trip. `under`: how far the case reaches down from the hook, m: it goes over the heads of the people. */
 export function carrying(p: HallPlan, from: number, under = 1): Leg[] { const low = clamp(CRANE.over + under, CRANE.hang + 0.2, CRANE.top), high = Math.max(CRANE.high, Math.min(CRANE.top, low + 0.4)), here = inX(p, p.x1 - 9.5), there = inX(p, p.x1 - 19), a = Math.abs(from - here) < Math.abs(from - there) ? here : there, b = here + there - a;
   return [{ x: a, z: CRANE.lane, y: high, secs: 0, load: true }, { x: b, z: CRANE.lane, y: high, secs: 1.2 + Math.abs(b - a) / CRANE.rush, load: true }, { x: b, z: CRANE.lane, y: low, secs: 1.6, load: true }]; }
+/** Where a thing stands that the crane picks up or sets down: the height is that of its middle, and `turn` is the way that it lies, about the upright, rad. */
+export interface Place { x: number; z: number; y: number; turn?: number }
+/** The crane carries a thing from one place to another in just `secs`: up, along the hall, and down. `drop`: how far its middle hangs under the hook, m; `R`: how far it reaches down from there. */
+export function carryOver(p: HallPlan, a: Place, b: Place, secs: number, drop: number, R: number): Leg[] {
+  const ya = a.y + drop, yb = b.y + drop, high = Math.max(ya, yb, Math.min(CRANE.top, Math.max(CRANE.over + drop + R, Math.max(ya, yb) + 0.5))), ax = inX(p, a.x), az = inZ(p, a.z), bx = inX(p, b.x), bz = inZ(p, b.z), up = 0.7 + (high - ya) / CRANE.hoist, down = 0.7 + (high - yb) / CRANE.hoist, on = 0.8 + Math.max(Math.abs(bx - ax), Math.abs(bz - az)) / CRANE.rush, k = secs / (up + on + down);
+  return [{ x: ax, z: az, y: ya, secs: 0, load: true }, { x: ax, z: az, y: high, secs: up * k, load: true }, { x: bx, z: bz, y: high, secs: on * k, load: true }, { x: bx, z: bz, y: yb, secs: down * k, load: true }];
+}
+/** The way a carried thing lies, `t` s into such a trip: it turns while it goes along, by the shorter way, for a case has no front. */
+export function turnAt(legs: readonly Leg[], t: number, a: Place, b: Place): number {
+  let d = ((b.turn ?? 0) - (a.turn ?? 0)) % Math.PI; if (d > Math.PI / 2 + 1e-9) d -= Math.PI; if (d < -Math.PI / 2 - 1e-9) d += Math.PI; const u = Math.min(1, Math.max(0, (t - legs[1].secs) / legs[2].secs)); return (a.turn ?? 0) + d * u * u * (3 - 2 * u);
+}
 /** How a case of this length hangs: turned out of the line of the aisle, so far that it still goes between the machines, rad. */
 export const slewOf = (L: number) => Math.asin(Math.min(0.87, 2.2 / L));
 /** By itself, with nothing on the hook: to a bay that lies some way off. `u`, `v`: 0–1, by lot. */

@@ -2,6 +2,7 @@
 // inside, and a yoke rolls over the vessel and holds the lid down. Then hot gas at about a thousand times the pressure of the air shuts the pores in the wall for some hours. Here hours pass in seconds.
 import * as THREE from 'three';
 import { propCue } from '../props/cue.ts';
+import { seatOf } from './drive.ts';
 import { makeBag, type Bag, type V3 } from './kit.ts';
 import { DARK, PAINT, post, pumpUnit } from './parts.ts';
 import { beacon, bottle, cabinet, dial } from './props.ts';
@@ -34,13 +35,14 @@ export function pressStation(q: Shop): Station {
   // ---- the lid on its arm, and what hangs under it: three rods with a tray, and the case on the tray ----
   const c = makeBag(); c.turned('metal', 0x868d91, [[-0.10, 0], [-0.10, bore - 0.012], [-0.092, bore - 0.006], [0.0, bore - 0.006], [0.0, rv - 0.03], [0.02, rv - 0.015], [lid - 0.05, rv - 0.015], [lid - 0.02, rv - 0.05], [lid, 0.24], [lid, 0]], [0, 0, 0], 'y', { r: 0.32, seg: 60 }); for (const y of [-0.045, -0.070]) c.turned('body', TONE.black, [[-0.006, bore - 0.008], [0, bore - 0.002], [0.006, bore - 0.008]], [0, y, 0], 'y', { r: 0.6, seg: 48 }); c.bar('metal', 0x5c6367, 0.10, 0.02, [0, lid + 0.008, 0], 'y', { r: 0.4, seg: 32 });
   c.plate('body', PAINT, [[xm + 0.02, -0.15], [xm + 0.20, -0.15], [-rv + 0.10, -0.075], [-rv + 0.10, 0.075], [xm + 0.20, 0.12], [xm + 0.02, 0.15]], 0.050, [0, lid * 0.42, 0], { turn: [Math.PI / 2, 0, 0], r: 0.42, c: 0.008 }); c.box('body', DARK, [0.15, 0.30, 0.27], [xm + 0.075, lid * 0.42, 0], { r: 0.45, c: 0.012 }); for (const z of [-0.05, 0.05]) c.bar('metal', TONE.zinc, 0.014, 0.075, [-rv + 0.05, lid * 0.42, z], 'y', { r: 0.35 });
-  const hang = Math.max(0.2, H + 0.05), rr = Math.max(r + 0.018, 0.10); for (let i = 0; i < 3; i++) { const a = 0.5 + (i * TAU) / 3; c.rod('metal', 0x6e675f, [rr * Math.cos(a), -0.09, rr * Math.sin(a)], [rr * Math.cos(a), -0.10 - hang, rr * Math.sin(a)], 0.007, { r: 0.55 }); } c.bar('metal', 0x6e675f, rr + 0.015, 0.014, [0, -0.10 - hang, 0], 'y', { r: 0.55, seg: 40 }); const lift = new THREE.Group(); lift.add(c.done(q.surface.M)); const tube = new THREE.Mesh(q.work.tube(H, r, Math.min(wall, 0.4 * r), 80), q.work.M.case); tube.rotation.z = Math.PI / 2; tube.position.y = -0.093 - hang + H / 2; tube.castShadow = tube.receiveShadow = true; lift.add(tube); group.add(lift);
+  const hang = Math.max(0.2, H + 0.05), rr = Math.max(r + 0.018, 0.10); for (let i = 0; i < 3; i++) { const a = 0.5 + (i * TAU) / 3; c.rod('metal', 0x6e675f, [rr * Math.cos(a), -0.09, rr * Math.sin(a)], [rr * Math.cos(a), -0.10 - hang, rr * Math.sin(a)], 0.007, { r: 0.55 }); } c.bar('metal', 0x6e675f, rr + 0.015, 0.014, [0, -0.10 - hang, 0], 'y', { r: 0.55, seg: 40 }); const lift = new THREE.Group(); lift.add(c.done(q.surface.M)); const tube = new THREE.Mesh(q.work.tube(H, r, Math.min(wall, 0.4 * r), 80), q.work.M.case); tube.rotation.z = Math.PI / 2; tube.position.y = -0.093 - hang + H / 2; tube.castShadow = tube.receiveShadow = true; lift.add(tube); group.add(lift); const seat = seatOf(lift, [0, tube.position.y, 0], H, r, [tube]);
   // ---- the yoke: a frame of plates wound with wire, on wheels, that takes the push of the lid ----
   const y = makeBag(); yoke(y, 0.26, top + lid + 0.045); const frame = y.done(q.surface.M); group.add(frame);
   const DOWN = 3.2, LOCK = 1.9, HOLD = 9.5, BACK = 1.7, LIFT = 3.0, TIME = 0.9 + DOWN + LOCK + HOLD + BACK + LIFT, T1 = 0.9 + DOWN, T2 = T1 + LOCK, T3 = T2 + HOLD, T4 = T3 + BACK, v = new THREE.Vector3(); let p = 0, heat = 0, stage = -1, word = '';
   /** How far the pressure and the heat are up, 0–1, at a share of the time that the vessel is shut. They rise together, stay, and fall together. */
   const curve = (k: number): [number, number] => [0.10 * smooth(0, 0.08, k) + 0.90 * smooth(0.10, 0.36, k) - smooth(0.74, 0.97, k), smooth(0.06, 0.40, k) - smooth(0.70, 0.95, k)];
   return {
+    done: TIME, seat, tool: () => [0, top, 0],
     key: 'hip', group, time: TIME, best: 0.9 + 0.52 * DOWN, near: { x: [-1.35, 1.75], y: [0.20, Math.max(2.0, open + 0.30)], z: [-0.5, 0.6] }, way: [-0.50, 0.24, 1], close: { at: () => [0, top + 0.14, 0], far: 1.75, way: [-0.42, 0.62, 1] },
     step(t, clock) {
       const down = smooth(0.9, T1 - 0.1, t) * (1 - smooth(T4 + 0.1, TIME - 0.1, t)), over = smooth(T1, T2 - 0.1, t) * (1 - smooth(T3 + 0.1, T4, t)), k = Math.min(1, Math.max(0, (t - T2) / HOLD)), [a, h] = curve(k), now = t < T1 ? 0 : t < T2 ? 1 : t < T3 ? 2 : t < T4 ? 3 : 4; p = Math.max(0, a); heat = Math.max(0, h); lift.position.y = open + (top - open) * down; frame.position.x = xy * (1 - over);

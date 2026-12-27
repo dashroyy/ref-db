@@ -3,9 +3,11 @@
 import * as THREE from 'three';
 import { propCue } from '../props/cue.ts';
 import { makeArc, makeSpray, makeWisp } from './fx.ts';
+import { seatOf } from './drive.ts';
 import { geometryOf, makeBag, turnShape, type V3 } from './kit.ts';
 import { BLUE, DARK, PAINT, post } from './parts.ts';
 import { beacon, bottles, cabinet } from './props.ts';
+import { rawOf } from './printer.ts';
 import { mm, sheet } from './screens.ts';
 import { TONE } from './shell.ts';
 import type { Shop, Station } from './station.ts';
@@ -35,13 +37,13 @@ export function wireStation(q: Shop): Station {
   // ---- what turns: the plate on the table, held by clamps, and the case that grows on it ----
   const spin = new THREE.Group(); spin.position.set(xt, 0, 0); group.add(spin); const m = makeBag(); m.bar('metal', 0x8b9194, rt, 0.042, [0, Y - 0.021, 0], 'y', { r: 0.30, seg: 56, c: 0.004 }); for (let i = 0; i < 8; i++) m.box('body', 0x24282b, [rt - 0.13, 0.002, 0.012], [(rt + 0.09) / 2 * Math.cos(i * TAU / 8), Y + 0.0005, -(rt + 0.09) / 2 * Math.sin(i * TAU / 8)], { turn: [0, (i * TAU) / 8, 0], c: 0, r: 0.7 }); const rp = Math.min(rt - 0.05, r + 0.075); m.bar('metal', 0x77736c, rp, 0.035, [0, Y + 0.0175, 0], 'y', { r: 0.52, seg: 48, c: 0.003 });
   for (let i = 0; i < 4; i++) m.within([0, Y, 0], [0, 0.4 + (i * TAU) / 4, 0], () => { m.box('metal', 0x4c5256, [0.10, 0.016, 0.035], [rp + 0.012, 0.046, 0], { r: 0.42, c: 0.003 }); m.box('metal', 0x4c5256, [0.024, 0.036, 0.035], [rp + 0.050, 0.018, 0], { r: 0.42, c: 0.003 }); m.bar('metal', TONE.zinc, 0.008, 0.06, [rp + 0.022, 0.04, 0], 'y'); m.turned('metal', TONE.zinc, [[-0.007, 0], [-0.007, 0.014], [0.007, 0.014], [0.007, 0]], [rp + 0.022, 0.062, 0], 'y', { seg: 6 }); }); spin.add(m.done(q.surface.M));
-  const u = { uTop: { value: 0 }, uAt: { value: 0 }, uHeat: { value: 1 }, uPitch: { value: CELL.bead } }, metal = new THREE.MeshStandardMaterial({ color: 0x8a8782, metalness: 1, roughness: 0.46 }); metal.userData.more = u; metal.userData.key = 'beads';
+  const u = { uTop: { value: 0 }, uAt: { value: 0 }, uHeat: { value: 1 }, uPitch: { value: CELL.bead } }, metal = new THREE.MeshStandardMaterial({ color: rawOf(q.work.M.case, 0x8a8782), metalness: 1, roughness: 0.46 }); metal.userData.more = u; metal.userData.key = 'beads';
   q.surface.take(metal, false, { head: /* glsl */ `uniform float uTop, uAt, uHeat, uPitch; varying vec3 vRing; float hash_(float n){ return fract(sin(n * 91.7) * 43758.5); }`, vertex: ['varying vec3 vRing;', 'vRing = transformed;'],
     map: /* glsl */ `float round_ = fract((atan(vRing.z, vRing.y) - uAt) / 6.2831853 + 2.0), edge_ = uTop - uPitch * round_; if (vRing.x > edge_) discard; float n_ = floor((vRing.x - uPitch * (1.0 - round_)) / uPitch), deep_ = edge_ - vRing.x;
       diffuseColor.rgb *= 0.90 + 0.18 * hash_(n_); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.80, 0.62), 0.55 * smoothstep(0.0, 0.05, deep_) * (0.4 + 0.6 * hash_(n_ + 3.0))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.23, 0.34), 0.35 * exp(-pow((deep_ - 0.035) / 0.016, 2.0)));`,
     after: /* glsl */ `{ float h_ = uHeat * exp(-round_ * 2.6) * exp(-deep_ / 0.012), k_ = uHeat * (1.0 - smoothstep(0.0, 0.05, round_)) * exp(-deep_ / 0.006); totalEmissiveRadiance += vec3(1.0, 0.13, 0.015) * h_ * 1.5 + vec3(5.0, 2.6, 0.9) * k_ * 1.6; }` });
   { const was = metal.onBeforeCompile; metal.onBeforeCompile = (s, x) => { was.call(metal, s, x); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `{ float w_ = (vRing.x + uPitch * round_) / uPitch, f_ = fwidth(w_); normal = normalize(normal + (0.62 * cos(6.2831853 * w_) * (1.0 - smoothstep(0.25, 0.7, f_)) + 0.10 * (hash_(floor(w_)) - 0.5)) * (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }`); }; }
-  const tube = new THREE.Mesh(geometryOf(turnShape([[0, r - t0], [0, r], [H, r], [H, r - t0], [0, r - t0]], 72)), metal); tube.rotation.z = Math.PI / 2; tube.position.y = base; tube.castShadow = tube.receiveShadow = true; metal.side = THREE.DoubleSide; spin.add(tube);
+  const tube = new THREE.Mesh(geometryOf(turnShape([[0, r - t0], [0, r], [H, r], [H, r - t0], [0, r - t0]], 72)), metal); tube.rotation.z = Math.PI / 2; tube.position.y = base; tube.castShadow = tube.receiveShadow = true; metal.side = THREE.DoubleSide; spin.add(tube); const seat = seatOf(spin, [0, base + H / 2, 0], H, r, [tube]);
   // ---- the robot: a turning shoulder, two arms, a wrist with the torch, and the hoses that go with them ----
   const l1 = 0.74, l2 = 0.86, turnG = new THREE.Group(), upper = new THREE.Group(), fore = new THREE.Group(), hand = new THREE.Group(); turnG.position.set(xb, 0, zb); group.add(turnG); turnG.add(upper, fore, hand);
   { const c = makeBag(); c.turned('body', JOINT, [[foot + 0.18, 0.15], [foot + 0.20, 0.165], [foot + 0.26, 0.165], [foot + 0.27, 0.15]], [0, 0, 0], 'y', { r: 0.42, seg: 32 }); c.plate('body', ARM, [[-0.16, foot + 0.26], [0.15, foot + 0.26], [0.17, foot + 0.38], [0.12, foot + 0.60], [-0.06, foot + 0.62], [-0.17, foot + 0.44]], 0.20, [0, 0, 0], { r: 0.36, c: 0.02 }); c.bar('body', JOINT, 0.105, 0.30, [0, sh[1], 0], 'z', { r: 0.42, c: 0.012 }); c.bar('body', JOINT, 0.075, 0.12, [0, sh[1], -0.20], 'z', { r: 0.45, c: 0.012 }); turnG.add(c.done(q.surface.M)); }
@@ -53,14 +55,15 @@ export function wireStation(q: Shop): Station {
   const arc = makeArc(), sparks = makeSpray(80, { seed: 41, hot: true, life: 0.75, speed: 1.7, way: [-0.7, 0.55, 0.35], wide: 0.95, thick: 0.0020 }), wisp = makeWisp(24, 19); arc.u.uSize.value = 0.27; wisp.u.uSize.value = 0.085; wisp.u.uTo.value.set(0.10, 0.62, -0.05); wisp.u.uLit.value.setRGB(0.80, 0.84, 0.92); group.add(arc.mesh); q.world.add(sparks.mesh, wisp.mesh);
   /** The arm, so that the tip of the torch is at x, y, z. */
   const reach = (x: number, y: number, z: number) => { const dx = x - xb, dz = z - zb, yaw = Math.atan2(-dz, dx), d = Math.hypot(dx, dz) - behind, h = y + up - sh[1], e = Math.min(l1 + l2 - 0.10 - 0.002, Math.hypot(d, h)), L2 = l2 - 0.02, k = Math.atan2(h, d), A = Math.acos(Math.min(1, Math.max(-1, (l1 * l1 + e * e - L2 * L2) / (2 * l1 * e)))), a1 = k + A, ex = l1 * Math.cos(a1), ey = l1 * Math.sin(a1), a2 = Math.atan2(h - ey, d - ex); turnG.rotation.y = yaw; upper.position.set(0, sh[1], 0); upper.rotation.z = a1; fore.position.set(ex, sh[1] + ey, 0); fore.rotation.z = a2; hand.position.set(d + behind, y, 0); };
-  const TIME = 21, REST = 5, from = 0.10, at = new THREE.Vector3(); let done = 0, live = false;
+  const TIME = 21, REST = 5, from = 0.10, at = new THREE.Vector3(); let done = 0, live = false; const tip: [number, number, number] = [xt - r + t0 / 2, base, 0];
   return {
+    done: TIME + 1.6, seat, tool: () => tip,
     key: 'waam', group, time: TIME + REST, best: 0.62 * TIME, near: { x: [xb - 0.45, xt + 1.85], y: [0.25, hood + 0.05], z: [-0.4, 0.5] }, way: [0.50, 0.17, 1], close: { at: () => [xt - r * 0.8, base + H * (from + (1 - from) * done), 0.05], far: 1.15 + 1.1 * r, way: [0.18, 0.42, 1] },
     step(t, clock) {
       const on = t < TIME, a = Math.min(1, t / TIME), cool = on ? 1 : Math.exp(-(t - TIME) / 1.6), away = on ? 0 : smooth(0.3, 1.6, t - TIME) * (1 - smooth(REST - 1.1, REST, t - TIME)); done = a; if (on !== live) { live = on; propCue(on ? 'arc-on' : 'arc-off', group.localToWorld(at.set(xt - r, base, 0)).toArray()); }
       const fresh = !on && t - TIME > REST - 1.0, top = (fresh ? from : from + (1 - from) * a) * H, turn = clock * Math.min(0.85, 0.13 / r); spin.rotation.y = turn; u.uTop.value = top; u.uAt.value = -(turn % TAU); u.uHeat.value = fresh ? 0 : cool;
       const x = xt - r + t0 / 2, low = on ? 0 : smooth(1.6, REST - 1.1, t - TIME), y = base + (on ? top : H * (1 + (from - 1) * low)) + 0.007; // when it is done the torch goes back, and down beside the piece to where the next one starts
-      reach(x - 0.10 * away, y + 0.16 * away, 0); arc.mesh.visible = sparks.mesh.visible = on; arc.mesh.position.set(x, y - 0.004, 0); arc.u.uT.value = clock; group.localToWorld(at.set(x, y, 0)); sparks.set(clock, at.toArray(), 0, on ? 1 : 0);
+      reach(x - 0.10 * away, y + 0.16 * away, 0); arc.mesh.visible = sparks.mesh.visible = on; arc.mesh.position.set(x, y - 0.004, 0); tip[1] = base + top; arc.u.uT.value = clock; group.localToWorld(at.set(x, y, 0)); sparks.set(clock, at.toArray(), 0, on ? 1 : 0);
       wisp.mesh.visible = cool > 0.02; wisp.u.uT.value = clock; wisp.u.uFrom.value.copy(at); wisp.u.uK.value = 0.13 * cool; q.lamp.at.set(at.x - 0.03, at.y + 0.10, at.z + 0.08); q.lamp.color.setRGB(0.68, 0.81, 1); q.lamp.power = on ? 1.5 * (0.82 + 0.18 * Math.sin(clock * 61) * Math.sin(clock * 37.7)) : 0;
     },
     hide() { arc.mesh.visible = sparks.mesh.visible = wisp.mesh.visible = false; live = false; }, say: () => `${pieces > 1 ? `Piece 1 of ${pieces}. ` : ''}Height ${mm(H * (from + (1 - from) * done))} of ${mm(H)}`,

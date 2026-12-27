@@ -3,7 +3,7 @@
 // under the roof, and a shadow that moves would have to be drawn anew for every picture.
 import * as THREE from 'three';
 import { HALL, type HallPlan, type Spot } from '../../lib/game/hallplan.ts';
-import { CRANE, carrying, homeOf, hookAt, leaving, slewOf, strolling, type Leg } from '../../lib/game/hallcrane.ts';
+import { CRANE, carryOver, carrying, homeOf, hookAt, leaving, slewOf, strolling, turnAt, type Leg, type Place } from '../../lib/game/hallcrane.ts';
 import { rng } from '../materials.ts';
 import { propCue } from '../props/cue.ts';
 import { makeBag, type Bag, type Stuff } from './kit.ts';
@@ -33,22 +33,35 @@ export function makeCrane(first: HallPlan, M: Record<Stuff, THREE.Material>) {
   const home = () => { Object.assign(at, homeOf(plan), { y: CRANE.hang }); a = [0, 0]; v = [0, 0]; speed = [0, 0]; was = [at.x, at.z]; legs = null; away = false; load.visible = false; lay(); }; home();
   /** The case on the hook: built when there is one to carry, of the player's own size. */
   const dropOf = () => { const { R, L } = dress!.size; return 0.30 + R + 0.36 * Math.min(L, 2.0); }, hang = () => { if (load.children.length || !dress) return; const { R, L, wall } = dress.size, drop = dropOf(), b = makeBag(); slings(b, L, R, drop); const g = b.done(M, false), tube = new THREE.Mesh(dress.tube(L, R, wall, 64), dress.M.case); tube.position.y = -drop; load.rotation.y = slewOf(L); load.add(g, tube); };
-  const unhang = () => { for (const o of [...load.children]) { o.removeFromParent(); o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); } };
+  const unhang = () => { for (const o of [...load.children]) { o.removeFromParent(); if (!o.userData.theirs) o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); } };
+  let job: { o: THREE.Object3D; legs: Leg[]; a: Place; b: Place; secs: number; t: number; part: number | null; then?: () => void } | null = null;
+  /** The thing is off the hook, and whoever gave it may put it where it belongs. */
+  const letGo = () => { if (!job) return; const j = job; job = null; j.o.removeFromParent(); unhang(); load.visible = false; load.rotation.y = 0; legs = null; j.then?.(); };
   const run = (l: Leg[]) => { legs = l; t = 0; leg = 0; away = true; const s = l[0]; at.x = s.x; at.z = s.z; at.y = s.y; was = [s.x, s.z]; a = [0, 0]; v = [0, 0]; speed = [0, 0]; load.visible = s.load; };
+  /** The block hangs behind when the crane sets off, and swings on a little when it stops. */
+  const swing = (h: number) => { const len = Math.max(1, Y - at.y); if (h > 1e-4) for (let i = 0; i < 2; i++) { const now = i ? at.z : at.x, sp = (now - was[i]) / h, acc = Math.max(-6, Math.min(6, (sp - speed[i]) / h)); speed[i] = sp; was[i] = now; const n = 3, k = h / n, push = i ? 1 : -1; for (let j = 0; j < n; j++) { v[i] += (-(9.81 / len) * a[i] + (push * acc * 0.5) / len - 0.55 * v[i]) * k; a[i] += v[i] * k; } a[i] = Math.max(-0.12, Math.min(0.12, a[i])); } };
+  const cue2 = (i: number) => propCue(i > 3 ? 'crane-stop' : i === 2 ? 'crane-run' : 'crane-hoist', [at.x, RAIL, at.z]);
   const cue = (i: number) => { if (!legs || i < 1 || i >= legs.length) return propCue('crane-stop', [at.x, RAIL, at.z]); const p = legs[i - 1], q = legs[i]; propCue(Math.abs(q.x - p.x) + Math.abs(q.z - p.z) > 0.1 ? 'crane-run' : 'crane-hoist', [at.x, RAIL, at.z]); };
   return {
-    group, /** Another motor is on the machines, and what they say of it. */ dress(w: Work) { dress = w; unhang(); },
-    /** The hall has been built for longer motors. */ hall(p: HallPlan) { plan = p; home(); }, /** It stands at home and stays there: for somebody who asked for less movement. */ still(on: boolean) { held = on; if (on) home(); },
+    group, /** Another motor is on the machines, and what they say of it. */ dress(w: Work) { letGo(); dress = w; unhang(); },
+    /** The hall has been built for longer motors. */ hall(p: HallPlan) { letGo(); plan = p; home(); }, /** It stands at home and stays there: for somebody who asked for less movement. */ still(on: boolean) { held = on; if (on) home(); },
     /** The plan is played. A case has just been set down at a station that is `top` m high; or, with no station, one is on its way along the hall. */
-    bring(to: Spot | null, top: number, from: number) { if (held || want) return; const l = to ? leaving(plan, to, top) : carrying(plan, from, dress ? dropOf() + dress.size.R : 1); if (l[0].load) hang(); run(l); cue(1); },
-    /** Nobody plays the plan any more. */ free() { if (load.visible || away) { const h = homeOf(plan); if (load.visible) home(); else if (!legs) run([{ ...at, secs: 0, load: false }, { ...h, y: CRANE.high, secs: 1.6 + Math.abs(at.x - h.x) / CRANE.walk, load: false }, { ...h, y: CRANE.hang, secs: 1.4, load: false }]); } wait = CRANE.first; },
+    bring(to: Spot | null, top: number, from: number) { if (held || want || job) return; const l = to ? leaving(plan, to, top) : carrying(plan, from, dress ? dropOf() + dress.size.R : 1); if (l[0].load) hang(); run(l); cue(1); },
+    /** Carries `o` from `a` to `b` in just `secs`, in two slings, and calls `then` when it is there. The middle of `o` is its origin, and its axis lies along x. `L`, `R`: how long it is, and its radius, m. With `work(part)` it goes by that and not by the clock, and lets go when `carry` is given nothing. */
+    carry(o: THREE.Object3D | null, a?: Place, b?: Place, secs = 4, L = dress?.size.L ?? 1, R = dress?.size.R ?? 0.1, then?: () => void) {
+      letGo(); if (!o || !a || !b) return; const drop = 0.30 + R + 0.36 * Math.min(L, 2), g = makeBag(); unhang(); slings(g, L, R, drop); const s = g.done(M, false), box = new THREE.Group(); box.userData.theirs = true; box.position.y = -drop; box.add(o); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); load.add(s, box); job = { o, legs: carryOver(plan, a, b, secs, drop, R), a, b, secs, t: 0, part: null, then }; run(job.legs); legs = null; load.rotation.y = a.turn ?? 0; lay(); leg = 1; cue2(1);
+    },
+    /** How far the trip of `carry` is, 0–1; null: it goes by the clock. */ work(part: number | null) { if (job) job.part = part === null ? null : Math.min(1, Math.max(0, part)); },
+    /** Nobody plays the plan any more. */ free() { letGo(); if (load.visible || away) { const h = homeOf(plan); if (load.visible) home(); else if (!legs) run([{ ...at, secs: 0, load: false }, { ...h, y: CRANE.high, secs: 1.6 + Math.abs(at.x - h.x) / CRANE.walk, load: false }, { ...h, y: CRANE.hang, secs: 1.4, load: false }]); } wait = CRANE.first; },
     /** `busy`: something of the people hangs where its hook is at home, so it has to be there. `play`: the plan is played, and it waits for its orders. */
     step(dt: number, busy: boolean, play: boolean) {
-      if (busy !== want) { want = busy; if (busy) home(); } if (held || want) return; const h = Math.min(dt, 0.1);
+      const h = Math.min(dt, 0.1); if (job) { // somebody's own thing hangs on the hook
+        const j = job; j.t = j.part !== null ? j.part * j.secs : held ? j.secs : Math.min(j.secs, j.t + dt); const q = hookAt(j.legs, j.t); at.x = q.x; at.z = q.z; at.y = q.y; load.visible = true; load.rotation.y = turnAt(j.legs, j.t, j.a, j.b); if (q.leg !== leg) { leg = q.leg; cue2(leg); } away = true; if (j.part === null && !held) swing(h); else { a = [0, 0]; v = [0, 0]; was = [at.x, at.z]; speed = [0, 0]; } const own = a, last = j.legs[3].secs, k = Math.min(1, Math.max(0, (j.t - j.secs + last) / last)); a = a.map((w) => w * (1 - k) ** 2); lay(); a = own; /* it hangs still when it comes down */ if (j.part === null && j.t >= j.secs) letGo(); return;
+      }
+      if (busy !== want) { want = busy; if (busy) home(); } if (held || want) return;
       if (!legs) { if (!play && (wait -= h) <= 0) { wait = CRANE.gap[0] + (CRANE.gap[1] - CRANE.gap[0]) * r(); run(strolling(plan, at, r(), r())); cue(1); } }
       if (legs) { t += h; const q = hookAt(legs, t); at.x = q.x; at.z = q.z; at.y = q.y; load.visible = q.load; if (q.leg !== leg) { if (leg) cue(q.leg); leg = q.leg; } if (q.done) { legs = null; leg = 0; const o = homeOf(plan); away = Math.hypot(at.x - o.x, at.z - o.z) > 0.1; } }
-      // the block hangs behind when the crane sets off, and swings on a little when it stops
-      const len = Math.max(1, Y - at.y); if (h > 1e-4) for (let i = 0; i < 2; i++) { const now = i ? at.z : at.x, sp = (now - was[i]) / h, acc = Math.max(-6, Math.min(6, (sp - speed[i]) / h)); speed[i] = sp; was[i] = now; const n = 3, k = h / n, push = i ? 1 : -1; for (let j = 0; j < n; j++) { v[i] += (-(9.81 / len) * a[i] + (push * acc * 0.5) / len - 0.55 * v[i]) * k; a[i] += v[i] * k; } a[i] = Math.max(-0.12, Math.min(0.12, a[i])); } lay();
+      swing(h); lay();
     },
     /** For the tests and the pictures. */ get now() { return { x: at.x, y: at.y, z: at.z, load: load.visible, running: !!legs, wait, away }; }, /** Set off now. */ go() { wait = 0; },
     dispose() { unhang(); },
