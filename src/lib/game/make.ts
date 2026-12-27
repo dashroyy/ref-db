@@ -45,6 +45,8 @@ export interface Make { route: RouteKey; look: Look; proof: number; charge: Char
 export const ADDED_NOTE = 'A young process. Public data on printed motor cases do not exist: its flaw rates, prices and days are game values.';
 /** The same for the foot of a plan with such a case: there the note below it does not hold. */
 export const ADDED_ALL = 'Of a printed or deposited case everything here is a game value, also what its wall counts for and what a CT scan finds. Public data on such cases do not exist.';
+/** For the routes of a contract of the campaign, which is made without the two. */
+export const ADDED_SHUT = 'The campaign is made by the four usual routes. A case can be printed or deposited in the drawn orders, in the special contract and in the sandbox.';
 export const GAME_NOTE = 'Flaw rates, flaw sizes, prices, the work on bolts and threads, and days are game values for comparing choices. The strength of a flawed wall, what each method finds in metal and the joint efficiencies are those of the site.';
 
 // ---- the options ----
@@ -63,7 +65,7 @@ export const ROUTES: Record<RouteKey, Route> = {
   flow: { name: 'Flow formed', about: 'Rollers stretch a thick ring into a thin tube without a seam. The tools are dear and take long, but each case is quick.', page: 'make/process-and-am', flaw: 'lap from the rollers', thin: 0.0025, per: 0.3, med: 0.28, sd: 0.5, flat: [0.1, 0.3], open: 0.8, tough: 0.85, tool: 14000, work: 1100, lr: 0.93, buy: 1.5, days: [55, 4, 0.4] },
   bar: { name: 'Machined from bar', about: 'Bored and turned from solid. Ready first, but nearly all of the bar becomes chips, and a thin wall bends away from the tool.', page: 'make/process-and-am', flaw: 'stringer in the bar', thin: 0.01, per: 0.25, med: 0.22, sd: 0.5, flat: [0.05, 0.25], open: 0.5, tough: 0.7, tool: 800, work: 500, lr: 0.95, buy: 0, days: [4, 2, 0.3] },
   wound: { name: 'Filament wound', about: 'Fibre and resin on a mandrel. No seam. A knock in the shop can break fibres under a surface that looks sound.', page: 'motor/composite-cases', flaw: 'damage under the surface', thin: 0.003, per: 0, med: 0.22, sd: 0.6, flat: [1, 1], open: 0, tough: 1, tool: 8000, work: 1100, lr: 0.85, buy: 1.25, days: [35, 5, 1.5] },
-  lpbf: { name: 'Printed in a powder bed', about: 'A laser melts fine powder, layer on layer. No tools and no seam. Small cases only, a rough skin, and nobody sees inside the wall without a scanner.', page: 'make/process-and-am', flaw: 'lack of fusion between layers', thin: 0.003, per: 1.2, med: 0.12, sd: 0.5, flat: [0.1, 0.5], open: 0.5, tough: 0.6, tool: 1200, work: 150, lr: 0.98, buy: 1.15, days: [4, 1, 0] },
+  lpbf: { name: 'Printed in a powder bed', about: 'A laser melts fine powder, layer on layer. No tools and no seam. Small cases only, a rough skin, and nobody sees inside the wall without a scanner.', page: 'make/process-and-am', flaw: 'lack of fusion between layers', thin: 0.003, per: 1.2, med: 0.12, sd: 0.9, flat: [0.1, 0.5], open: 0.5, tough: 0.6, tool: 1200, work: 150, lr: 0.98, buy: 1.15, days: [4, 1, 0] },
   waam: { name: 'Wire arc deposited', about: 'A welding robot lays the case down ring on ring, and a lathe turns it to size. Little metal is wasted. The whole wall is weld metal, and counts as a seam.', page: 'make/process-and-am', flaw: 'lack of fusion between beads', thin: 0.01, per: 1, med: 0.25, sd: 0.45, flat: [0.05, 0.3], open: 0.3, tough: 0.75, tool: 800, work: 250, lr: 0.98, buy: 2, days: [3, 2, 0] },
 };
 /**
@@ -72,8 +74,8 @@ export const ROUTES: Record<RouteKey, Route> = {
  * `counts`: what a printed wall counts for on paper, by what has been done to it. `left`: the share of the flaws inside the wall that hot isostatic pressing leaves; one that reaches a surface stays. `toughHip`: K_IC after it ÷ K_IC of the metal.
  */
 export const PRINT = { bed: 380, tall: 450, scatter: 0.04, left: 0.2, toughHip: 0.75, counts: { none: 0.8, hip: 0.85, ct: 0.9, both: 0.95 } };
-/** GAME. A deposited wall is weld metal: its strength ÷ that of the library once it is heat treated, by metal, and it counts as a seam (ETA). `least`: the thinnest wall that is laid down, mm, before the lathe; `buy` of ROUTES is the least of kg bought ÷ kg used. */
-export const ARC: { least: number; strength: Record<string, number> } = { least: 6, strength: { titanium: 0.95, inconel: 0.9, maraging: 0.8, ph174: 0.9, s4130: 0.9, cdv: 0.9, al2219: 0.9 } };
+/** GAME. A deposited wall is weld metal: its strength ÷ that of the library once it is heat treated, by metal, and it counts as a seam (ETA). `least`: the thinnest wall that is laid down, mm, before the lathe; `buy` of ROUTES is the least of kg bought ÷ kg used. `from`: the smallest case that is deposited, mm: the bead is wide, and the process is one for large parts. */
+export const ARC: { least: number; from: number; strength: Record<string, number> } = { least: 6, from: 200, strength: { titanium: 0.95, inconel: 0.9, maraging: 0.8, ph174: 0.9, s4130: 0.9, cdv: 0.9, al2219: 0.9 } };
 /** GAME. A CT scan finds 9 flaws in 10 from this share of the diameter, mm for each mm, and none from less than `least` mm: a scanner sees a share of what it scans. A flat flaw, with depth ÷ half-length under `flat`, has to be twice as deep. */
 export const CT = { share: 0.0015, least: 0.05, flat: 0.2 };
 /** The metals that are printed, and those that are deposited. GAME reading of what is public: steels with much carbon crack as they are printed, and the strong aluminium alloys tear as they freeze. */
@@ -115,14 +117,14 @@ export const isWound = (d: MotorDesign) => metalOf(d).look === 'wound';
 export const routesFor = (mat: string): RouteKey[] => (!Object.hasOwn(TOUGH, mat) ? ['wound'] : [...(TOUGH[mat].weld ? ['weld' as const] : []), ...(['ti', 'mg'].includes(familyOf(mat)) ? [] : ['flow' as const]), 'bar']);
 /** Does this route add its metal layer on layer? */
 export const isAdded = (route: RouteKey): route is 'lpbf' | 'waam' => route === 'lpbf' || route === 'waam';
-/** The routes that add metal, for a material and a diameter, mm: a printed case has to fit the bed. None while the diameter is not known. */
-export const addedFor = (mat: string, od: number): RouteKey[] => (od > 0 ? [...(PRINTS.includes(mat) && od <= PRINT.bed ? ['lpbf' as const] : []), ...(WIRES.includes(mat) ? ['waam' as const] : [])] : []);
+/** The routes that add metal, for a material and a diameter, mm: a printed case has to fit the bed, and a deposited one has to be large enough for the bead. So the small ones are printed and the large ones deposited. None while the diameter is not known. */
+export const addedFor = (mat: string, od: number): RouteKey[] => (od > 0 ? [...(PRINTS.includes(mat) && od <= PRINT.bed ? ['lpbf' as const] : []), ...(WIRES.includes(mat) && od >= ARC.from ? ['waam' as const] : [])] : []);
 /** Every route of a motor: the usual ones of its material, and those that add metal unless it is made without them (`added` false: the campaign). */
 export const waysOf = (d: MotorDesign, added = true): RouteKey[] => [...routesFor(matOf(d)), ...(added ? addedFor(matOf(d), d.caseOd) : [])];
 /** Why a route that adds metal is not offered for this motor, in a sentence. '' if it is offered, and for a wound case, which is no metal. */
 export function whyNot(d: MotorDesign, route: 'lpbf' | 'waam'): string {
   const mat = matOf(d), fam = familyOf(mat), name = CASE_METALS[mat].name.replace(/,.*$/, ''); if (fam === 'wound' || addedFor(mat, d.caseOd).includes(route)) return '';
-  if (route === 'lpbf' && PRINTS.includes(mat)) return `A printed case has to fit the powder bed, which takes ${PRINT.bed} mm. This one is ${d.caseOd} mm.`; const how = route === 'lpbf' ? 'printed' : 'deposited';
+  if (route === 'lpbf' && PRINTS.includes(mat)) return `A printed case has to fit the powder bed, which takes ${PRINT.bed} mm. This one is ${d.caseOd} mm.`; if (route === 'waam' && WIRES.includes(mat)) return `A case of ${d.caseOd} mm is too small to deposit: the bead is wide, and that route begins at ${ARC.from} mm.`; const how = route === 'lpbf' ? 'printed' : 'deposited';
   return fam === 'al' || fam === 'mg' ? `${name} is not ${how}: it tears as the melt freezes.` : fam === 'ti' ? `${name} is not ${how} here: there are no public data on it as ${how} metal.` : route === 'lpbf' ? `${name} is not printed here: a steel with this much carbon tends to crack as it is printed, and there are no public data on such a case.` : `${name} is not deposited here: there are no public data on a deposited case in it.`;
 }
 /** Penetrant needs a metal surface, and a smooth one: the skin of a printed case is as it was built, so there it is a CT scan or nothing. */

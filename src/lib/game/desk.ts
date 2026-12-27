@@ -3,7 +3,7 @@
 // Two tabs share one store, so each brings its desk together with the stored one (joined) before it writes. A page from before the campaign may be one of them: see stowed.
 
 import { CONTRACT, evaluate, readDesign, type Call, type Order } from './contract.ts';
-import { MISSIONS, missionAt, missionOf } from './missions.ts';
+import { MISSIONS, missionAt, missionOf, specialAt } from './missions.ts';
 import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, demandsIn, orderSteps, readCode, type Level } from './orders.ts';
 import type { MotorDesign } from './motor.ts';
 
@@ -86,6 +86,6 @@ export function drawOrder(level: Level, seed: number, from = 1): { o: Order; n: 
 /** The number of a draw out of what was stored, or 1. With another `version` of the generator it may lead to another order than everyone else has, so it does not count. */
 export function readDraw(v: unknown, version = GENERATOR): number { const q = v as { v?: unknown; n?: unknown } | null, n = q && typeof q === 'object' && version && q.v === version ? q.n : 1; return typeof n === 'number' && Number.isInteger(n) && n > 1 && n < 1e4 ? n : 1; }
 /** How many special demands an order has. The code tells it, before the order is made: those that belong to its kind, and one more for each level above the first, up to four. */
-export const demandsOf = (level: Level, seed: number) => (level ? demandsIn(level, BRIEFS[briefOf(level, seed)]) : (missionAt(seed)?.order.extra.length ?? 0));
+export const demandsOf = (level: Level, seed: number) => (level ? demandsIn(level, BRIEFS[briefOf(level, seed)]) : ((missionAt(seed) ?? specialAt(seed))?.order.extra.length ?? 0));
 /** What the board says of a level: how tight the limits are, and the count of the special demands. */
-export const aboutOf = (level: Level, seed: number) => { const n = demandsOf(level, seed), m = level ? null : missionAt(seed); return `${m ? `Campaign, ${m.n} of ${MISSIONS.length}: ${m.name}` : LEVELS[level].about}${n ? `${m ? ', with' : ' and'} ${['no', 'one', 'two', 'three', 'four'][n]} special demand${n > 1 ? 's' : ''}` : ''}`; };
+export const aboutOf = (level: Level, seed: number) => { const n = demandsOf(level, seed), m = level ? null : missionAt(seed); return `${m ? `Campaign, ${m.n} of ${MISSIONS.length}: ${m.name}` : (level ? null : specialAt(seed))?.about ?? LEVELS[level].about}${n ? `${m ? ', with' : ' and'} ${['no', 'one', 'two', 'three', 'four'][n]} special demand${n > 1 ? 's' : ''}` : ''}`; };
