@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { smoothed } from '../src/lib/game/view.ts';
 import { SENSOR, iron, onScale, scaleAt } from '../src/game/views.ts';
 import { spotText } from '../src/game/spot.ts';
+import { makeSpread } from '../src/lib/game/scatter.ts';
 import { DAY_GRADE, SEEN } from '../src/lib/game/seen.ts';
 import { SMOULDER, ballOf, smoulders, wreckOf } from '../src/lib/game/fireball.ts';
 import { JETS, jetAt, jetPicture } from '../src/lib/game/jetdraw.ts';
@@ -50,4 +51,9 @@ test('a wreck smokes for about half a minute, less and less, and its smoke is da
 test('the sun at dusk stands just over the trees and is about as wide as the real one', () => {
   const range = readFileSync(new URL('../src/game/range.ts', import.meta.url), 'utf8'), sky = readFileSync(new URL('../src/game/sky.ts', import.meta.url), 'utf8'), p = JSON.parse(range.match(/c: 0xffa468, p: (\[[^\]]+\])/)![1]) as number[], up = (Math.atan2(p[1], Math.hypot(p[0], p[2])) * 180) / Math.PI; assert.ok(up > 7 && up < 10, `${up}°`);
   const [, a, b] = sky.match(/smoothstep\((0\.9999\d+), (0\.9999\d+), sd\); \} \/\/ a small sun/)!.map(Number), wide = (2 * Math.acos((a + b) / 2) * 180) / Math.PI; assert.ok(wide > 0.4 && wide < 0.8, `${wide}°`);
+});
+
+test('light that goes out quickly in thick smoke leaves no hole in the picture', () => {
+  const n = 8, at = Float32Array.from({ length: n }, (_, i) => i + 0.5), q = makeSpread(n, n, n), src = new Float32Array(n ** 3); q.grid({ nx: n, ny: n, nz: n, X: at, Y: at, Z: at }); q.ext.fill(8); q.soak.fill(1); src[4 + n * (4 + n * 4)] = 12; q.burn(src); q.join(); for (let i = 0; i < 16; i++) q.sweep(); q.burn(new Float32Array(n ** 3)); q.join(); for (let i = 0; i < 1; i++) q.sweep();
+  assert.ok(Math.min(...q.phi) < 0, 'the sweeps go below 0 on the way down'); assert.match(readFileSync(new URL('../src/game/veil.ts', import.meta.url), 'utf8'), /Math\.sqrt\(Math\.max\(0, q\.phi\[c\]\)\)/);
 });

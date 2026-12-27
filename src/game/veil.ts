@@ -147,7 +147,7 @@ export function makeVeil() {
     if (lamp === 1 && burns) { q.burn(fires); lamp = 2; return false; }
     if (lamp === 1) { flame.x0 = u.uFrom.value.x + 0.06 * u.uReach.value; flame.x1 = flame.x0 + 0.86 * u.uReach.value; flame.y = u.uFrom.value.y; flame.z = u.uFrom.value.z; q.trace(flame); lamp = 2; return false; }
     if (lamp === 2) { q.join(); lamp = 3; return true; }
-    if (on) { for (let i = settled ? 4 : 16; i; i--) q.sweep(); settled = true; } for (let c = 0, i = 0; i < soft.length; c++, i += 4) { if (on) { soft[i] = half(Math.sqrt(q.phi[c])); soft[i + 1] = half(Math.exp(-q.depth[c])); } soft[i + 2] = half(pace[c]); } tI.value!.needsUpdate = true; lamp = 0; return false;
+    if (on) { for (let i = settled ? 4 : 16; i; i--) q.sweep(); settled = true; } for (let c = 0, i = 0; i < soft.length; c++, i += 4) { if (on) { soft[i] = half(Math.sqrt(Math.max(0, q.phi[c]))) /* the sweeps push a little too far: where the light goes out quickly in thick smoke, φ is below 0 for a moment, and its root is no number */; soft[i + 1] = half(Math.exp(-q.depth[c])); } soft[i + 2] = half(pace[c]); } tI.value!.needsUpdate = true; lamp = 0; return false;
   };
   /** Bring the round to this share of its work (1: finish it). */
   const pour = (share = 1) => {
