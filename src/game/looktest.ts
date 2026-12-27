@@ -48,7 +48,7 @@ import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
 import { seen, type Seen } from '../lib/game/lessons.ts';
 import { rangeSteps } from './range.ts';
 import type { Steps } from './steps.ts';
-import { following, makeCamera, rangePlace, type Place } from './camera.ts';
+import { following, LENS, LONG_LENS, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
 import { makePrintBox } from './printbox.ts';
 import { makeSheet } from './datasheet.ts';
@@ -171,7 +171,7 @@ function start() {
   /** Its shaders, one object after the other, for the graphics card to compile beside the page. Objects with a lamp in them are left for the first picture, or the lamp would count twice. */
   const compiling = function* (): Steps<void> { const { scene } = theRange(); for (const o of [...scene.children]) { let lamp = false; o.traverse((q) => { lamp ||= (q as THREE.Light).isLight; }); if (lamp) continue; renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, cam, scene); renderer.setRenderTarget(null); yield; } }; let compiled: Steps<void> | null = null, done = false;
   const range = new Proxy({} as Yard, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
-  const cam = new THREE.PerspectiveCamera(34, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
+  const cam = new THREE.PerspectiveCamera(LENS, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
   // frame a second is drawn in any case. What the player does, and what moves by itself, asks without help.
   let asked = 20, turning = 0, stale = true, touched = performance.now(); const wake = (frames = 4) => { asked = Math.max(asked, frames); };
@@ -275,7 +275,7 @@ function start() {
     const { throatX } = nozzlePath(D), nx = studio.axisAt(throatX), nk = Math.max(0.4, (D.caseOd / 200) * studio.fitTo), dx = range.exit.x - 0.711, hy = range.exit.y, tiny = nearer(shotDesign().caseOd), Lm = overall(shotDesign()).length / 1000, k = Math.min(3, Math.max(0.8 * tiny, (Lm + 0.058) / 1.31, range.size)), wide_ = 1.02 * Lm + 0.35 * (shotDesign().caseOd / 200), near = Math.min(2.2, Math.max(0.65 * tiny, shotDesign().caseOd / 200, (Lm + 0.058) / 2.6));
     const tubeR = (D.caseOd / 2000) * studio.fitTo, domeAt = studio.axisAt(domeOf(D).x), jointAt = studio.axisAt(D.grainLength / 2 + 0.24 * D.caseOd);
     return ({
-      'studio.iso': [[-0.62, 0.66, 1.5], [0.03, -0.03, 0]], 'studio.side': [[0.02, 0.3, 2.05], [0.02, -0.02, 0]], 'studio.nozzle': [[nx - 0.015 + 0.51 * nk, -0.01 + 0.43 * nk, 0.78 * nk], [nx - 0.015, -0.01, 0]],
+      'studio.iso': [[-0.62, 0.66, 1.5], [0.03, -0.03, 0]], 'studio.side': [[0, 0.0001, 1], [0, 0, 0]], 'studio.nozzle': [[nx - 0.015 + 0.51 * nk, -0.01 + 0.43 * nk, 0.78 * nk], [nx - 0.015, -0.01, 0]],
       'studio.case': [[-0.18, 0.66, 1.3], [0, 0, 0]], 'studio.seam': [[-0.1 * nk, 0.2 * nk + 0.557 * tubeR, 0.3 * nk + 0.83 * tubeR], [0, 0.557 * tubeR, 0.83 * tubeR]],
       'studio.dome': [[domeAt - 0.13 * nk, 0.2 * nk, 0.38 * nk], [domeAt - 0.012 * nk, 0.066 * nk, 0]], 'studio.joint': [[jointAt + 0.13 * nk, 0.21 * nk, 0.34 * nk], [jointAt + 0.02 * nk, 0.082 * nk, 0]],
       'range.wide': [[1.55 + dx - 2.05 * k, hy + 0.17 + 0.08 * k, 5.6 * k], [1.55 + dx, hy + 0.17, 0]], 'range.motor': [[range.exit.x - 0.46 * Lm, range.exit.y + 0.2 * wide_, 1.28 * wide_], [range.exit.x - 0.46 * Lm, range.exit.y - 0.02 * Lm, 0]], 'range.close': [[0.72 + dx - 1.07 * near, hy + 0.36 * near, 2.3 * near], [0.72 + dx, hy, 0]], 'range.down': [[0.3 + dx + 7.9 * k, hy - 0.3 * tiny, 4 * k], [0.3 + dx, hy + 0.25 * tiny, 0]], 'range.far': [[5.5 + dx - 9 * k, 2.6, 17 * k], [5.5 + dx, 3.4, 0]],
@@ -284,7 +284,7 @@ function start() {
   };
   const eye = makeCamera(cam, ctl, { wake: () => { turning = 2; }, taken: () => { seat = ''; marks(); }, back: () => refit(), jump: reduce || manual });
   // `seat` is the view in use. It is fitted again when the motor, the picture or a card over it changes. '' when the player has turned it
-  let seat = '', fitSoon = false, hereDir = [0, 0, 1]; const refit = () => { fitSoon = true; wake(); }, marks = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === (wish || seat))); };
+  let seat = '', fitSoon = false, hereDir = [0, 0, 1], hereLens = LENS; const refit = () => { fitSoon = true; wake(); }, marks = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === (wish || seat))); };
   /** What a view has to show, as points in the scene, and the room that it leaves round them, px. Null for a view with a place of its own. */
   const shown = (name: string, toward: V3): { points: V3[]; room: Inset } | null => {
     const W = stage.clientWidth, small = W < px(560), out = exploded ? 1 : 0, lines = plain() && lined() && !studio.beside, all = (e: number, x = e): Inset => ({ l: x, r: x, t: e, b: e }), d = shotDesign();
@@ -301,16 +301,20 @@ function start() {
   const cards = (all = '#legend, #verdict, #wall, #beside'): Rect[] => { const s = stage.getBoundingClientRect(); return [...document.querySelectorAll<HTMLElement>(all)].flatMap((e) => { if (e.offsetParent === null) return []; const r = e.getBoundingClientRect(); return r.height && r.top < s.bottom - 4 && r.bottom > s.top + 4 && r.left < s.right && r.right > s.left ? [{ x0: r.left - s.left, x1: r.right - s.left, y0: r.top - s.top, y1: r.bottom - s.top }] : []; }); };
   /** Where the camera must stand for a view, with the motor as large as the free part of the picture allows. */
   const viewOf = (name: string): Place => {
-    if (name.startsWith('hall.')) { const W = stage.clientWidth, H = stage.clientHeight, all = freeParts(W, H, cards()), q = all.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), e = px(10); return hallView.hall!.place(name === 'hall.close' ? 'close' : name === 'hall.wide' ? 'wide' : 'near', cam.fov, W, H, { l: q.l + e, r: q.r + e, t: q.t + e, b: q.b + e }); }
+    if (name.startsWith('hall.')) { const W = stage.clientWidth, H = stage.clientHeight, all = freeParts(W, H, cards()), q = all.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), e = px(10); return hallView.hall!.place(name === 'hall.close' ? 'close' : name === 'hall.wide' ? 'wide' : 'near', LENS, W, H, { l: q.l + e, r: q.r + e, t: q.t + e, b: q.b + e }); }
     if (name === 'range.auto') name = autoOf(); const [p, to] = name === 'studio.here' ? [hereDir, [0, 0, 0]] : angleOf(name), W = stage.clientWidth, H = stage.clientHeight, free = freeParts(W, H, cards()), see = shown(name, [p[0] - to[0], p[1] - to[1], p[2] - to[2]]), mid = (q: Inset) => [(q.l - q.r) / 2, (q.t - q.b) / 2];
-    if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); const d = shotDesign(); return (name.startsWith('range') ? rangePlace(name, { exit: range.exit, head: range.exit.x - overall(d).length / 1000, R: d.caseOd / 2000, K: range.size, near: nearer(d.caseOd), also: range.person ? [0, 1.75].flatMap((y) => [-0.3, 0.3].map((x): V3 => [range.person!.x + x, y, range.person!.z])) : [] }, cam.fov, W, H, q) : null) ?? [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
-    const fits = free.map((q) => { const keep = { l: q.l + see.room.l, r: q.r + see.room.r, t: q.t + see.room.t, b: q.b + see.room.b }; return { keep, ...fitView(see.points, [p[0] - to[0], p[1] - to[1], p[2] - to[2]], cam.fov, W, H, keep) }; }), best = fits.reduce((a, b) => (b.size > a.size ? b : a));
-    return [best.pos, best.target, mid(best.keep)];
+    if (!see) { const q = free.reduce((a, b) => ((W - a.l - a.r) * (H - a.t - a.b) >= (W - b.l - b.r) * (H - b.t - b.b) ? a : b)), k = Math.max(1, (1.25 * H) / (W - q.l - q.r), (0.8 * H) / (H - q.t - q.b)); const d = shotDesign(); return (name.startsWith('range') ? rangePlace(name, { exit: range.exit, head: range.exit.x - overall(d).length / 1000, R: d.caseOd / 2000, K: range.size, near: nearer(d.caseOd), also: range.person ? [0, 1.75].flatMap((y) => [-0.3, 0.3].map((x): V3 => [range.person!.x + x, y, range.person!.z])) : [] }, LENS, W, H, q) : null) ?? [p.map((v, i) => to[i] + k * (v - to[i])), to, mid(q)]; }
+    const lens = name === 'studio.side' ? LONG_LENS : name === 'studio.here' ? hereLens : LENS; // Side is an elevation, as on a drawing: with the motor cut open, half a section above and the outside below
+    const fits = free.map((q) => { const keep = { l: q.l + see.room.l, r: q.r + see.room.r, t: q.t + see.room.t, b: q.b + see.room.b }; return { keep, ...fitView(see.points, [p[0] - to[0], p[1] - to[1], p[2] - to[2]], lens, W, H, keep) }; }), best = fits.reduce((a, b) => (b.size > a.size ? b : a));
+    const at = mid(best.keep); if (lens !== LONG_LENS) return [best.pos, best.target, at, lens];
+    // an elevation looks along or across the axis itself, or a long motor would be seen a little from the side: what the fit asks for beside it is done by moving the picture on the film
+    const f = best.pos.map((v, i) => best.target[i] - v), far = Math.hypot(...f), n = f.map((v) => v / far), along = n[1] * best.target[1] + n[2] * best.target[2], d = [0, 1, 2].map((i) => (i ? best.target[i] : 0) - along * n[i]), px_ = H / (2 * far * Math.tan((lens * Math.PI) / 360)), r = Math.hypot(n[0], n[2]) || 1, right = [-n[2] / r, 0, n[0] / r], up = [right[1] * n[2] - right[2] * n[1], right[2] * n[0] - right[0] * n[2], right[0] * n[1] - right[1] * n[0]], dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    return [best.pos.map((v, i) => v - d[i]), best.target.map((v, i) => v - d[i]), [at[0] - px_ * dot(d, right), at[1] + px_ * dot(d, up)], lens];
   };
   const look = (v: Place, time = 0.5) => { seat = ''; marks(); eye.go(v, time); };
   /** Take a view by name, and stay fitted to it. */
   let wish = ''; // the view of the workshop that was asked for before the workshop stands
-  const aimAt = (name: string, time = 0.5) => { wish = ''; if (name.startsWith('hall.') && !hallView.hall) { wish = name; return marks(); } if (name === 'studio.here') { const v = cam.position.clone().sub(ctl.target); hereDir = v.toArray(); } eye.go(viewOf(name), time); seat = name; marks(); };
+  const aimAt = (name: string, time = 0.5) => { wish = ''; if (name.startsWith('hall.') && !hallView.hall) { wish = name; return marks(); } if (name === 'studio.here') { const v = cam.position.clone().sub(ctl.target); hereDir = v.toArray(); hereLens = eye.lens; } eye.go(viewOf(name), time); seat = name; marks(); };
   /** The camera that follows the firing: the motor on its stand, back for the flame, and further back after a burst. */
   let cooling = 0; // how much the air over the hot nozzle shimmers after the burn, 0 to 0.5
   const lensNow = { hold: 0, strength: 1, radius: 1, threshold: 1 }; // the camera of the seat, as it is now: it follows a new seat within half a second
@@ -327,7 +331,7 @@ function start() {
   // The machine hall of the page Make (hall/view.ts). It is built when Make is opened for the first time
   const hallView = makeHallView({ renderer, materials: M, design: () => D, making: () => making && mode === 'studio', calm: reduce, changed: (on) => { limits(on); build(); if (!on && making && mode === 'studio') aimAt('studio.case', 0); wake(20); }, aim: (time, view = 'near') => { const w = wish; aimAt(w || `hall.${view}`, time); if (!document.body.dataset.hallReady) wish = w; }, plan: () => making_.shown, mark: (day) => making_.mark(day), moved: refit,
     compile: function* (hall) { hall.quality(QUALITY[q]); for (const o of [...hall.scene.children]) { let lamp = false; o.traverse((v) => { lamp ||= (v as THREE.Light).isLight; }); if (lamp || (o as THREE.Object3D & { camera?: unknown }).camera) continue; for (const part of o.children.length ? [...o.children] : [o]) { renderer.setRenderTarget(composer.renderTarget1); renderer.compile(part, cam, hall.scene); renderer.setRenderTarget(null); yield; } } } });
-  const limits = (on: boolean) => { if (mode !== 'studio') return; ctl.minDistance = on ? 0.45 : stress.on ? 0.07 : 0.25; ctl.maxDistance = on ? 16 : 9; ctl.maxPolarAngle = Math.PI * (on ? 0.495 : 0.62); };
+  const limits = (on: boolean) => { if (mode !== 'studio') return; eye.limits(on ? 0.45 : stress.on ? 0.07 : 0.25, on ? 16 : 9); ctl.maxPolarAngle = Math.PI * (on ? 0.495 : 0.62); };
   let making = false, openWas: boolean | null = null; const worn = () => (making ? { ...D, paint: undefined, name: '' } : D);
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name || firm().name) studio.restyle(worn()); select(v ? null : item); };
   /** Expert is on (depth.ts): only then the page has anything about the resonance of the chamber. */
@@ -336,7 +340,7 @@ function start() {
     if (tab === 'range' && noCard()) return; if (tab === 'range') inMotor();
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; document.body.dataset.show = ''; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
-    ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
+    eye.limits(m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd), m === 'studio' ? 9 : 60); ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     autoScale(false); if (m === 'range') { warned = null; sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); range.people.enter(); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
     setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; tips.close(); making_.show(making); hallView.tell(); if (making) hallView.hall?.folk.enter(); hallView.follow(); limits(hallView.on); if (making) setTimeout(() => tips.tell('make'), 400); aimAt(hallView.on ? 'hall.near' : making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
@@ -541,7 +545,7 @@ function start() {
   canvas.addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === '0') aimAt(hallView.on ? 'hall.near' : making ? 'studio.case' : mode === 'studio' ? 'studio.iso' : 'range.auto'); else if (!eye.key(e.key, e.shiftKey && e.key.startsWith('Arrow') ? 3 : 1)) return; e.preventDefault(); });
   // one layer at a time on the cutaway, and one camera at a time
   const setLayer = (v: typeof layer) => { layer = v; if (v !== 'none') { setSection(true); if (view !== 'normal') setView('normal'); if (v !== 'wear' && $('b-explode').getAttribute('aria-pressed') === 'true') setExplode(false); } studio.setFlow(v === 'flow'); studio.setBurnMap(v === 'map'); studio.setWear(v === 'wear'); setStress(v === 'stress'); if (v === 'flow') studio.refreshFlow(); menus(); legend(); showSizes(); setBurn(webT); refit(); };
-  const setStress = (v: boolean) => { if (v === stress.on) return; studio.setBare(v); document.body.dataset.fea = v ? 'yes' : ''; if (mode === 'studio') ctl.minDistance = v ? 0.07 : 0.25; if (v && !stress.show(true)) { setLayer('none'); return; } if (!v) { stress.show(false); if (/dome|joint/.test(seat)) aimAt('studio.iso'); } if (v && item === 'motor') select('case'); };
+  const setStress = (v: boolean) => { if (v === stress.on) return; studio.setBare(v); document.body.dataset.fea = v ? 'yes' : ''; if (mode === 'studio') eye.limits(v ? 0.07 : 0.25); if (v && !stress.show(true)) { setLayer('none'); return; } if (!v) { stress.show(false); if (/dome|joint/.test(seat)) aimAt('studio.iso'); } if (v && item === 'motor') select('case'); };
   const vs = $<HTMLSelectElement>('v-studio'), vr = $<HTMLSelectElement>('v-range'), menus = () => { vs.value = layer !== 'none' ? layer : view === 'uv' ? '' : view === 'normal' ? '' : view; vr.value = view === 'ir' || view === 'uv' ? view : cfd ? `cfd-${exhaust.quantity}` : inside.see !== 'gas' ? `see-${inside.see}` : ''; };
   let cfd = false, cfdEnds: string[] = [], pointed = ''; const groups = vr.querySelectorAll('optgroup'); inMotor = () => { groups[0].replaceChildren(h('option', { value: 'see-press' }, 'Pressure in the chamber'), ...(deep() ? [h('option', { value: 'see-wave' }, 'Resonance')] : [])); if (!deep() && inside.see === 'wave') { setSee('gas'); menus(); legend(); } }; groups[0].replaceChildren(h('option', { value: 'see-press' }, 'Pressure in the chamber')); groups[1].replaceChildren(...QUANTITIES.map(([v, n]) => h('option', { value: `cfd-${v}` }, n)));
   /** The solved flow, drawn over the motor and the jet in place of the flame. */
@@ -649,7 +653,7 @@ function start() {
       { key: 't6', name: 'T6 closure, behind the throat', x: throatX, r: noz[row(throatX)].r! + noz[row(throatX)].layers.slice(0, -1).reduce((a, l) => a + l.t, 0), th: rad(112), read: (h, t) => h.behind?.at(t) ?? h.tempC },
     ];
   };
-  const cube = makeCube($('cube'), (from) => { hereDir = from; eye.go(viewOf('studio.here'), 0.5); seat = 'studio.here'; marks(); });
+  const cube = makeCube($('cube'), (from) => { hereDir = from; hereLens = LONG_LENS; eye.go(viewOf('studio.here'), 0.5); seat = 'studio.here'; marks(); });
   // ---- the bar along the foot of the window: what the pointer is on, or else what can be done here; the state of the models; the picture ----
   let room = true /* until the browser refuses to store a design */, hinted = '', onPart = '', resting = 0; const keeps = (() => { try { localStorage.setItem('refdb-motor-try', '1'); localStorage.removeItem('refdb-motor-try'); return true; } catch { return false; } })();
   const hint = (t: EventTarget | null) => { const e = (t as Element | null)?.closest?.<HTMLElement>('[title], [data-say]:not(.q)'); hinted = !e ? '' : e.dataset.say ? `${e.dataset.word}: ${e.dataset.say}` : e.title; wake(1); };
