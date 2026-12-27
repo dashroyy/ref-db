@@ -25,7 +25,7 @@ import { weldStation } from './weld.ts';
 import { windStation } from './wind.ts';
 import { makeFolk } from './folk.ts';
 import { makeIsles } from './isles.ts';
-import { CORNERS } from './corners.ts'; // the four machines for building a case up
+import { CORNERS, apart } from './corners.ts'; // the four machines for building a case up
 
 const MAKERS: Partial<Record<StationKey, (q: Shop) => Station>> = { weld: weldStation, flow: flowStation, bar: barStation, wound: windStation, pt: ptStation, rt: rtStation, ut: utStation, proof: proofStation, bench: benchStation, store: storeStation, gate: gateStation, ...CORNERS };
 export type Hall = ReturnType<typeof hallSteps> extends Steps<infer T> ? T : never;
@@ -46,7 +46,7 @@ export function* hallSteps(bench: MotorDesign, shared: Materials, renderer: THRE
     if (middle) for (const g of middle.values()) drop(g); middle = makeIsles(q, S.M); for (const g of middle.values()) stands.add(g); folk.stands = middle;
     shop.room = q.bay; areas = [...q.spots.filter((s) => !['store', 'gate', 'hall'].includes(s.key)).map((s) => ({ x: s.x, z: s.z + (s.turn ? 0.35 : -0.35), w: q.bay * (s.turn ? 0.86 : 1) - 0.7, d: 5.4 })), { x: q.x1 - 1.6, z: 1.2, w: 2.6, d: 4.6, free: true }, ...cornersOf(q).map((s) => ({ x: s.x, z: s.z + (s.turn ? 0.35 : -0.35), w: s.turn ? 3.8 : 5.2, d: 5.4 }))]; floor.lay(q, areas); stale = true;
   };
-  const stand = (key: StationKey): Driven | null => { let s = made.get(key) ?? null; if (s || !MAKERS[key]) return s; const at = spotOf(plan, key)!; s = driven(MAKERS[key]!(shop), work.size); s.group.position.set(at.x, 0, at.z); s.group.rotation.y = at.turn; stands.add(s.group); s.group.updateMatrixWorld(true); s.step(s.best, 0); if (s.paint) screens.get(key)?.paint(s.paint, s.best, -1); s.hide(); shop.lamp.power = 0; shop.dim = 1; made.set(key, s); stale = true; return s; };
+  const stand = (key: StationKey): Driven | null => { let s = made.get(key) ?? null; if (s || !MAKERS[key]) { apart(made, now); return s; } const at = spotOf(plan, key)!; s = driven(MAKERS[key]!(shop), work.size); s.group.position.set(at.x, 0, at.z); s.group.rotation.y = at.turn; stands.add(s.group); s.group.updateMatrixWorld(true); s.step(s.best, 0); if (s.paint) screens.get(key)?.paint(s.paint, s.best, -1); s.hide(); shop.lamp.power = 0; shop.dim = 1; made.set(key, s); apart(made, now); stale = true; return s; };
   yield* raise(first); stand(now); yield;
   const v = new THREE.Vector3(), aim = (s: Station) => { const m = s.group.matrixWorld, { R, Y } = work.size, k = s.close && !s.seat ? Math.min(1, 0.52 + 4.8 * R) : 1, to = (r: readonly [number, number], c: number) => r.map((q) => c + (q - c) * k), x = to(s.near.x, 0), y = to(s.near.y, Y), z = to(s.near.z, 0); /* a small case is looked at from nearer, but not a machine that is as large for every case */ return [x[0], x[1]].flatMap((a) => [y[0], y[1]].flatMap((b) => [z[0], z[1]].map((c): V3 => v.set(a, b, c).applyMatrix4(m).toArray() as unknown as V3))); };
   const lightUp = () => { const s = made.get(now); if (!s) return; const { y, z } = s.near; v.set(0, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2).applyMatrix4(s.group.matrixWorld); const f = s.group.rotation.y ? -1 : 1; lamp.target.position.copy(v); lamp.position.set(v.x + 1.5 * f, 6.6, v.z + 3.5 * f); sun.target.position.copy(v); sun.position.copy(v).addScaledVector(way, 32); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); lamp.updateMatrixWorld(); lamp.target.updateMatrixWorld(); stale = true; };

@@ -6,14 +6,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 // the labels and the screens of the machines are drawn on canvases: here they are drawn on nothing
 { const pen: unknown = new Proxy(() => pen, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : pen), set: () => true, apply: () => pen }); (globalThis as Record<string, unknown>).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => pen, style: {} }) }; }
-const { makeProps } = await import('../src/game/props/round.ts'), { CUES, hearProps } = await import('../src/game/props/cue.ts'), { rangePlace } = await import('../src/game/camera.ts'), { CORNERS } = await import('../src/game/hall/corners.ts'), { makeCrane } = await import('../src/game/hall/crane.ts'), { dockOf, driven } = await import('../src/game/hall/drive.ts');
+const { makeProps } = await import('../src/game/props/round.ts'), { CUES, hearProps } = await import('../src/game/props/cue.ts'), { rangePlace } = await import('../src/game/camera.ts'), { BESIDE, CORNERS, apart } = await import('../src/game/hall/corners.ts'), { weldStation } = await import('../src/game/hall/weld.ts'), { makeCrane } = await import('../src/game/hall/crane.ts'), { dockOf, driven } = await import('../src/game/hall/drive.ts');
 import { BEACON, FLAG, GATE, SIREN_AT, VAN, WALL, closedAt, lampAt, layoutOf, propBlocks, ticksOf, type Spot } from '../src/lib/game/props.ts';
 import { CRANE, carryOver, carrying, homeOf, hookAt, lastsOf, leaving, slewOf, strolling, turnAt, type Leg, type Place } from '../src/lib/game/hallcrane.ts';
-import { HALL, cornersOf, hallFor, spotOf, type CornerKey } from '../src/lib/game/hallplan.ts';
+import { HALL, cornersOf, hallFor, spotOf, type CornerKey, type StationKey } from '../src/lib/game/hallplan.ts';
 import { HOUSES } from '../src/lib/game/crew.ts';
 import { nearer, siteFor } from '../src/lib/game/site.ts';
 import type { Firing } from '../src/lib/game/motor.ts';
-import type { Shop } from '../src/game/hall/station.ts';
+import type { Shop, Station } from '../src/game/hall/station.ts';
 
 const SIZES = [[40, 0.2], [75, 0.53], [200, 1.32], [200, 2.6], [400, 6], [700, 7], [1000, 9.5]] as const, spotOf_ = (D: number, long: number): Spot => { const site = siteFor(D, long); return { site, exit: site.head + long - 0.034, R: D / 2000 }; };
 const meshes = (o: THREE.Object3D) => { const out: THREE.Mesh[] = []; o.updateMatrixWorld(true); o.traverseVisible((m) => { if ((m as THREE.Mesh).isMesh) out.push(m as THREE.Mesh); }); return out; };
@@ -71,6 +71,12 @@ test('the four new machines stand in the corners of every hall, clear of the wal
   for (const p of PLANS) { const c = cornersOf(p); assert.equal(c.length, 4); for (const s of c) { assert.deepEqual(spotOf(p, s.key), s); assert.ok(!p.spots.some((q) => q.key === s.key)); const row = p.spots.filter((q) => q.turn === s.turn && Math.abs(Math.abs(s.turn) - Math.PI / 2) > 0.1); assert.ok(row.every((q) => Math.abs(q.x - s.x) > (s.turn ? 0.43 : 0.5) * p.bay), s.key); } }
   for (const [D, L, wall] of CASES) for (const p of PLANS) for (const c of cornersOf(p)) { const s = CORNERS[c.key as CornerKey](shopOf(D, L, wall)); s.group.position.set(c.x, 0, c.z); s.group.rotation.y = c.turn; s.step(s.best, 1); const box = new THREE.Box3(); for (const m of meshes(s.group)) if (!(m.material as THREE.Material).transparent && !(m.material as THREE.ShaderMaterial).isShaderMaterial) box.expandByObject(m); const say = `${c.key} for ${D} × ${L * 1000} mm: x ${box.min.x.toFixed(2)} … ${box.max.x.toFixed(2)}, z ${box.min.z.toFixed(2)} … ${box.max.z.toFixed(2)}, up to ${box.max.y.toFixed(2)}`;
     assert.ok(box.min.x > p.x0 + 0.05 && box.max.x < p.x1 - 0.05 && box.min.z > HALL.z0 + 0.02 && box.max.z < HALL.z1 - 0.1, say); if (c.turn) assert.ok(box.min.z > HALL.aisle[1] + 1.2, say); else assert.ok(box.max.z < HALL.aisle[0] - 1.2, say); assert.ok(c.x < 0 ? box.max.x <= -2 * p.bay + (c.turn ? 0.15 * p.bay * -1 + 0.02 : 0.02) + (c.turn ? 0.3 * p.bay : 0) : box.min.x >= 2 * p.bay - (c.turn ? 0.15 * -p.bay * -1 + 0.02 : 0.02) - 0.1, say); assert.ok(box.max.y < 5.2 && box.min.y > -0.05, `${say}: under the crane, on the floor`); s.dispose(); }
+});
+
+test('a long case never makes two machines stand in each other: then only the one that is looked at is there', () => {
+  let met = 0, both = 0; for (const [D, L] of [[40, 0.15], [200, 0.985], [200, 2.4], [400, 3.4], [600, 4], [700, 5.2], [1000, 5], [1000, 8]]) { const p = hallFor(L + (0.6 * D) / 1000 + 0.1, D / 1000), q = shopOf(D, L, D / 150e3); q.room = p.bay; Object.assign(q.work, { tubeM: new THREE.MeshStandardMaterial(), torch: { value: new THREE.Vector4() } }); const at = <T extends { key: StationKey; group: THREE.Group }>(s: T) => { const o = spotOf(p, s.key)!; s.group.position.set(o.x, 0, o.z); s.group.rotation.y = o.turn; return s; }, a = at(CORNERS.waam(q)), b = at(weldStation(q)), made = new Map<StationKey, Station>([['waam', a], ['weld', b]]), box = (g: THREE.Group) => { const k = new THREE.Box3(); for (const m of meshes(g)) if (!(m.material as THREE.Material).transparent) k.expandByObject(m); return k; }, hit = box(a.group).intersectsBox(box(b.group));
+    for (const now of ['waam', 'weld', 'flow'] as const) { apart(made, now); const say = `${D} × ${L}, at ${now}`; if (hit) { assert.equal(a.group.visible, now === 'waam', say); assert.equal(b.group.visible, now !== 'waam', say); } else assert.ok(a.group.visible && b.group.visible, say); } if (hit) met++; else both++; made.delete('waam'); apart(made, 'waam'); assert.ok(b.group.visible, 'alone it is always there'); }
+  assert.ok(met > 1 && both > 1, `${met} met, ${both} did not`); assert.deepEqual(Object.keys(BESIDE).sort(), Object.keys(CORNERS).sort()); for (const p of PLANS) for (const [k, o] of Object.entries(BESIDE) as [CornerKey, StationKey][]) { const c = spotOf(p, k)!, near = p.spots.filter((s) => s.turn === c.turn).sort((x, y) => Math.abs(x.x - c.x) - Math.abs(y.x - c.x))[0]; assert.equal(near.key, o, 'the nearest of its row'); }
 });
 
 test('the list of the stations on the page leads to each of the four', () => {
