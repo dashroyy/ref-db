@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as A from '../src/lib/game/acoustics.ts';
-import { SOUNDS, BIRDS, JETS, JET_HZ, TORN, filter, jetFor, jetNoise, valley, type Made } from '../src/game/sound/make.ts';
+import { SOUNDS, BIRDS, JETS, JET_HZ, TORN, drops, filter, jetFor, jetNoise, valley, type Made } from '../src/game/sound/make.ts';
 import { burnBackOf } from '../src/lib/game/contract.ts';
 import { LOOK_MOTOR, fire, type MotorDesign } from '../src/lib/game/motor.ts';
 
@@ -147,6 +147,22 @@ test('a big motor keeps the sudden shocks and a small one does not go round in c
   const big = all(jetNoise(SR, 3, TORN, 12, 75)), falls = level(big, 75) - level(big, 3000); assert.ok(falls > 16 && falls < 22, `${falls} dB`);
   // the shocks of a big motor are sudden, those of a middle one are heard, and those of a small one lie above what a loudspeaker plays
   const [low, mid, high] = JETS.map((hz) => fronts(all(jetNoise(SR, 3, TORN, 12, hz)))); assert.ok(low > 5 && mid > 3 && high > 1.2 && high < mid, `${low} ${mid} ${high}`);
+});
+
+/** How rough a noise is: how much its power comes and goes between 20 and 150 times a second, against its mean. Even noise of this width has about 0.25. */
+const rough = (d: Float32Array) => { const l = filter('low', 150, 0.7, SR), h = filter('high', 20, 0.7, SR), i0 = SR / 2; let a = 0, m = 0; d.forEach((v, i) => { const e = v * v, x = h(l(e)); if (i > i0) { a += x * x; m += e; } }); return Math.sqrt(a / (d.length - i0)) / (m / (d.length - i0)); };
+test('a small motor rips: its shocks are too short to be heard one by one, but they come in bunches', () => {
+  const soft = all(jetNoise(SR, 3, 0, 22, 1200)), torn = all(jetNoise(SR, 3, TORN, 12, 1200)); assert.ok(rough(soft) < 0.35 && rough(torn) > 0.8, `${rough(soft)} ${rough(torn)}`);
+  const mix = soft.map((v, i) => Math.sqrt(1 - 0.96 * A.ROUGH) * v + Math.sqrt(0.96 * A.ROUGH) * torn[i]); assert.ok(rough(mix) > 1.3 * rough(soft), `with only a third of it torn: ${rough(mix)}`); assert.ok(rough(all(jetNoise(SR, 3, TORN, 2))) < 0.6, 'a middle one is torn by its fronts');
+});
+
+test('the horn of the count is short, even, and heard on a phone', () => {
+  const d = all(SOUNDS.pip[0](SR)), share = (lo: number, hi: number) => { const a = filter('high', lo, 0.707, SR), b = filter('low', hi, 0.707, SR); let part = 0, whole = 0; for (const v of d) { const y = b(a(v)); part += y * y; whole += v * v; } return part / whole; }; assert.ok(d.length < 0.3 * SR && SOUNDS.pip.length === 1, 'always the same one');
+  assert.ok(share(1300, 3800) > 0.4, `${share(1300, 3800)} where a phone is loudest`); assert.ok(share(20, 200) < 0.06, `${share(20, 200)} in the bass`); const at = (t: number) => rms(d, Math.round(t * SR), Math.round((t + 0.03) * SR)); assert.ok(at(0.13) > 0.8 * at(0.03) && at(0.2) < 0.2 * at(0.03), 'it holds its strength and stops');
+});
+
+test('drops on a roof fall one by one, left and right', () => {
+  const [l, r] = all(drops(SR, 4)), both = l.map((v, i) => v + r[i]); let a = 0, b = 0, c = 0, top = 0; l.forEach((v, i) => { a += v * v; b += r[i] ** 2; c += v * r[i]; top = Math.max(top, Math.abs(both[i])); }); assert.ok(Math.abs(10 * Math.log10(a / b)) < 4 && c / Math.sqrt(a * b) < 0.9, 'on both sides, and not the same'); assert.ok(top / rms(both) > 9, `they stand out: ${top / rms(both)}`); assert.ok(Math.abs(l[0]) < 1e-3 && Math.abs(l.at(-1)!) < 1e-3);
 });
 
 test('every single sound starts and ends without a click', () => {

@@ -15,7 +15,7 @@ const LEVEL = { soft: 0.437, torn: 0.42, tear: 0.12, low: 0.2, hiss: 0.012, gas:
  * A noise of the same strength is not equally loud at every pitch. With this the loudest three seconds of a firing are what `loudOf` in acoustics.ts expects, which the siren goes by: measured at
  * 0.9, 21, 101 and 913 kN in the wide view, within 0.5 LU. dB for a pitch in Hz.
  */
-export const trimOf = (hz: number) => -1.5 * Math.exp(-(Math.log2(hz / 500) ** 2) / 3) + 0.8 * Math.exp(-(Math.log2(hz / 70) ** 2));
+export const trimOf = (hz: number) => -1.5 * Math.exp(-(Math.log2(hz / 500) ** 2) / 3) + 1.4 * Math.exp(-(Math.log2(hz / 70) ** 2));
 
 export function makeJet(desk: Desk) {
   const { ctx, gain } = desk; let live: ReturnType<typeof start> | null = null, wave: PeriodicWave | null = null;
