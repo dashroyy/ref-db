@@ -13,7 +13,7 @@ export interface JetNow { mix: JetMix; gas: number; wobble: number; pan: number;
 const LEVEL = { soft: 0.437, torn: 0.42, tear: 0.12, low: 0.2, hiss: 0.012, gas: 0.10, tone: 0.072, band: 1.35, echo: 0.36 }; // the jet leaves room above it: the ignition and a burst have to stand out
 /**
  * A noise of the same strength is not equally loud at every pitch. With this the loudest three seconds of a firing are what `loudOf` in acoustics.ts expects, which the siren goes by: measured at
- * 0.9, 21, 101 and 913 kN in the wide view, within 0.5 LU. dB for a pitch in Hz.
+ * 0.9, 21, 101 and 913 kN in the wide view, within 0.3 LU, and 0.7 under it for the largest, which the limiter holds back. dB for a pitch in Hz.
  */
 export const trimOf = (hz: number) => -1.5 * Math.exp(-(Math.log2(hz / 500) ** 2) / 3) + 1.4 * Math.exp(-(Math.log2(hz / 70) ** 2));
 
