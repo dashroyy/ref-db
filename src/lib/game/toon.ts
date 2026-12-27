@@ -8,8 +8,8 @@ import type { Fx, P3, Thing } from './stage.ts';
 export const LEGS = ['wheel', 'knees', 'wobble', 'scurry', 'leap', 'heels'] as const; export type Legs = (typeof LEGS)[number];
 /** What somebody does beside the run, one at most in a firing. `hat`: the hat stays in the air, comes down when they are gone, and rolls to a stop. `trot`: the hat hops in after them. `papers`: they fly up and drift down. `skid`: round the bend on one leg. `brake`: heels dug in before the door, and a bounce. */
 export const SMALL = ['hat', 'trot', 'papers', 'skid', 'brake'] as const; export type Small = (typeof SMALL)[number];
-/** What the cartoon adds to a moment: the legs, how often they have gone round, where they are between two steps (0: a foot takes the weight, 0.5: in the air), how much of the run there is in the back and the arms, 0–1, and how much of a skid. */
-export interface Toon { legs: Legs; turn: number; step: number; run: number; skid?: number }
+/** What the cartoon adds to a moment: the legs, how often they have gone round, where they are between two steps (0: a foot takes the weight, 0.5: in the air), how much of the run there is in the back and the arms, 0–1, how much of a skid, and how near a door is, 0–1: the arms go through it with the body, and not through the wall. */
+export interface Toon { legs: Legs; turn: number; step: number; run: number; skid?: number; near?: number }
 
 const TAU = 2 * Math.PI, sin = Math.sin, cos = Math.cos, mix = (a: number, b: number, k: number) => a + (b - a) * k, frac = (v: number) => v - Math.floor(v);
 const ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -70,13 +70,13 @@ export const SETTLE: Beat = { secs: 0.2, act: 'gather', fx: (m, t, all) => ({ ..
 
 // ---- what flies about ----
 /** Below −200 °C over the air: no view of a sensor shows it. */
-export const NO_HEAT = -1000; const DUST = 0xe4dfd3, GONE = -0.97, some = (kind: Thing['kind'], at: P3, o: Partial<Thing>): Thing => ({ kind, at, to: [0, 1, 0], h: 0, size: [1, 1, 1], tint: 0, seen: 1, ...o }), unit = (v: P3): P3 => { const L = Math.hypot(...v) || 1; return v.map((q) => q / L) as P3; };
+export const NO_HEAT = -1000; const DUST = 0xbdb2a1, GONE = -0.97, some = (kind: Thing['kind'], at: P3, o: Partial<Thing>): Thing => ({ kind, at, to: [0, 1, 0], h: 0, size: [1, 1, 1], tint: 0, seen: 1, ...o }), unit = (v: P3): P3 => { const L = Math.hypot(...v) || 1; return v.map((q) => q / L) as P3; };
 /** All of it is away a second before the ignition. */
 const left = (t: number) => 1 - ease(-1.5, GONE, t);
 type Prop = (t: number) => Thing[];
 interface Puff { t: number; x: number; z: number; vx: number; vz: number; size: number; life: number }
-/** Clouds of dust that grow, rise a little and fade. */
-const dust = (list: readonly Puff[]): Prop => (t) => (t >= GONE ? [] : list.flatMap((q) => { const e = t - q.t, u = e / q.life; if (u < 0 || u >= 1) return []; const k = 1 - Math.exp(-3.2 * e), b = q.size * (0.35 + 0.65 * Math.sqrt(u)); return [some('ball', [q.x + 0.31 * q.vx * k, 0.02 + 0.22 * u, q.z + 0.31 * q.vz * k], { size: [1.3 * b, b, 1.3 * b], tint: DUST, seen: 0.72 * (1 - u) ** 0.8 * left(t), warm: NO_HEAT })]; }));
+/** Clouds of dust as they are drawn: they jump up, rise a little, and shrink to nothing. Not faded: a small thing that is half there is a grid of dots. */
+const dust = (list: readonly Puff[]): Prop => (t) => (t >= GONE ? [] : list.flatMap((q) => { const e = t - q.t, u = e / q.life; if (u < 0 || u >= 1) return []; const k = 1 - Math.exp(-3.2 * e), b = q.size * (0.3 + 0.7 * Math.sqrt(Math.min(1, 2.5 * u))) * Math.sqrt(1 - ease(0.35, 1, u)); return [some('ball', [q.x + 0.31 * q.vx * k, 0.02 + 0.22 * u, q.z + 0.31 * q.vz * k], { size: [1.3 * b, b, 1.3 * b], tint: DUST, seen: left(t), warm: NO_HEAT })]; }));
 const luck = (i: number, seed: number) => frac(sin(127.1 * i + 311.7 * seed) * 43758.5453);
 /** Behind whoever whirls from `a` to `b`, and where they were when they are gone. */
 export const kicked = (x: number, z: number, h: number, a: number, b: number, seed: number): Prop => { const S = sin(h), C = cos(h), list: Puff[] = []; for (let i = 0, t = a + 0.05; t < b; i++, t += 0.09) { const v = -(1.1 + 1.3 * luck(i, seed)), w = 1.1 * (luck(i, seed + 1) - 0.5); list.push({ t, x: x - 0.2 * S, z: z - 0.2 * C, vx: v * S + w * C, vz: v * C - w * S, size: 0.26 + 0.12 * luck(i, seed + 2), life: 0.5 }); } for (let i = 0; i < 5; i++) { const e = h + Math.PI + 0.55 * (i - 2) + 0.3 * (luck(i, seed + 3) - 0.5), v = 1.7 + 0.8 * luck(i, seed + 4); list.push({ t: b, x: x - 0.1 * S, z: z - 0.1 * C, vx: v * sin(e), vz: v * cos(e), size: 0.46 + 0.2 * luck(i, seed + 5), life: 0.75 }); } return dust(list); };
@@ -109,7 +109,7 @@ export function toonPose(p: Float64Array, who: Who, q: Toon, arms: string, t: nu
   for (const j of [0, 1]) {
     const a = [10.4, 12.7][j ^ own] * t + 5 * who.seed + 2.4 * j, w = sin(a), late = sin(a - 1.3), end = sin(a - 2.3) /* the hand comes last */, d = j ? c : -c, lag = j ? cos(TAU * turn - 1.1) : -cos(TAU * turn - 1.1);
     const arm = arms === 'hat' && j === own ? HOLD : legs === 'wobble' ? [0.10 * w, 2.72 + 0.34 * c * (j ? 1 : -1) + 0.10 * w, 0.15, 0, 1.2 * cos(TAU * turn - 1.3) * (j ? 1 : -1)] : legs === 'scurry' ? [-0.12 + 0.05 * w, 0.52 + 0.10 * late, 0, 0, 1.9 + 0.35 * end] /* like a penguin */ : arms === 'sprint' ? (legs === 'wheel' ? [-1.15 + 0.13 * w, 0.42 + 0.12 * late, 0, 0, 1.0 * end] : [0.35 + 1.5 * d, 0.22, 1.15 + 0.35 * d, 0.1, 0.8 * lag]) : arms === 'front' ? [1.85 + 0.28 * w, 0.14 + 0.10 * late, 0.05, 0, 1.25 * end] : [0.15 + 0.4 * late, 2.05 + 0.85 * w, 0.35 + 0.3 * late, -0.3, 1.6 * end];
-    const beat = [1.5 * w, 1.55 + 0.75 * cos(a), 0.15, 0, 1.2 * end], k = Math.max(stop, skid); for (let i = 0; i < 4; i++) p[9 + 4 * j + i] = mix(p[9 + 4 * j + i], mix(arm[i], beat[i], k), q.run); p[17 + j] = mix(arm[4], beat[4], k) * q.run;
+    const beat = [1.5 * w, 1.55 + 0.75 * cos(a), 0.15, 0, 1.2 * end], near = q.near ?? 0, k = Math.max(stop, skid) * (1 - near), tuck = [0.25 + 0.45 * d, 0.08, 1.55, 0.1, 0.25 * lag], to = arm.map((v, i) => mix(mix(v, tuck[i], arm === HOLD ? 0 : near), beat[i], k)); for (let i = 0; i < 4; i++) p[9 + 4 * j + i] = mix(p[9 + 4 * j + i], to[i], q.run); p[17 + j] = to[4] * q.run;
   }
   if (stop > 0) { const to = [-0.55, -0.1, 0.15 * sin(9 * t), 0.1 * sin(8 * t), 0.1, 0.1, 0, 0, 0.3]; for (let i = 0; i < 9; i++) p[i] = mix(p[i], to[i], stop * q.run); }
   if (skid > 0) { const s_ = Math.sign(q.skid!), to = [0.05, 0, 0.3 * sin(8 * t), -0.42 * s_, 0.04, 0, 0.06 * s_, 0, 0.1]; for (let i = 0; i < 9; i++) p[i] = mix(p[i], to[i], skid); }
