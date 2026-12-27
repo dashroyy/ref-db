@@ -4,6 +4,7 @@
 // stand too far out for the shadow map, are worked out from their outlines. After rain, at night, a mirrored picture lies over the hard ground.
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { DAY_GRADE, GRADE } from '../lib/game/seen.ts';
 import { noise, normalMap, rng, texture } from './materials.ts';
 import { TRACE_GLSL } from './leftover.ts';
 import { EDGE_GLSL, FAR_GLSL } from './wood.ts';
@@ -65,7 +66,7 @@ export function makeGround(scene: THREE.Scene) {
       } else { // grass: short in the strip, rough and full of leaves towards the wood
         vec4 blade = texture2D(uTile, P / vec2(0.71, 0.93)); float far_ = green > 0.0 ? 1.0 : 0.0; meadow = far_; float dry = smoothstep(0.42, 0.66, wide * 0.6 + near_.r * 0.4 + 0.05 * far_), clump = 0.45 + 0.75 * blade.g + 0.35 * (near_.g - 0.5);
         col = mix(vec3(0.082, 0.124, 0.016), vec3(0.118, 0.128, 0.026), dry) * clump * (0.75 + 0.5 * near_.r); col = mix(col, vec3(0.105, 0.062, 0.020) * clump, 0.75 * smoothstep(-13.0, -1.0, wood + 7.0 * (near_.r - 0.5)) * far_); // fallen leaves near the trees
-        col = mix(col, vec3(0.105, 0.085, 0.055) * (0.6 + 0.8 * blade.g), smoothstep(0.14, 0.02, far_ > 0.5 ? hard * -30.0 + 0.3 * (near_.r - 0.3) : -green + 0.05) * 0.8); tilt = (blade.ba - 0.5) * 1.5 * exp(-away * 0.03); col *= 1.0 - 0.35 * uDamp; gloss = 0.14; { vec2 to = vec2(4.0, 0.0) - P; tilt += 1.2 * uDamp * to / (length(to) + 1.0); lawn = 0.55 * uDamp * uDamp; } /* where the lamps and the flame are the only light it comes in low, and the blades catch it as the tufts do (wood.ts): a flat lawn was black under bright tufts */ // blades stand up and shade each other, so a low sun makes no sheet of light on them as it does on the asphalt
+        col = mix(col, vec3(0.105, 0.085, 0.055) * (0.6 + 0.8 * blade.g), smoothstep(0.14, 0.02, far_ > 0.5 ? hard * -30.0 + 0.3 * (near_.r - 0.3) : -green + 0.05) * 0.8); tilt = (blade.ba - 0.5) * 1.5 * exp(-away * 0.03); col *= 1.0 - 0.35 * uDamp;${DAY_GRADE ? ` if (uDamp < 0.01) col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), ${GRADE.dull});` : ''} gloss = 0.14; { vec2 to = vec2(4.0, 0.0) - P; tilt += 1.2 * uDamp * to / (length(to) + 1.0); lawn = 0.55 * uDamp * uDamp; } /* where the lamps and the flame are the only light it comes in low, and the blades catch it as the tufts do (wood.ts): a flat lawn was black under bright tufts */ // blades stand up and shade each other, so a low sun makes no sheet of light on them as it does on the asphalt
       }
       // shadows of what stands far out, and the shade of the wood on the grass in front of it
       if (uSunS.z > 0.0) { for (int i = 0; i < ${N}; i++) { if (uTall[i] <= 0.0) continue; vec4 b = uBox[i]; vec2 a0 = (b.xy - b.zw - P) / uSunS.xy, a1 = (b.xy + b.zw - P) / uSunS.xy, lo = min(a0, a1), hi = max(a0, a1); float t0 = max(max(lo.x, lo.y), 0.0), t1 = min(min(hi.x, hi.y), uTall[i]); shade *= 1.0 - uSunS.z * smoothstep(-0.03, 0.10, t1 - t0); }
@@ -86,7 +87,7 @@ export function makeGround(scene: THREE.Scene) {
       vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv = textureMatrix * vec4(position, 1.0); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */ `uniform sampler2D tDiffuse; uniform float uShake; varying vec4 vUv; varying vec3 vW; ${LAND}
         void main(){ vec2 rim = min(vW.xz - vec2(${MX0}.0, ${MZ0}), vec2(${MX1}.0, ${MZ1}.0) - vW.xz); float p = puddle(vW.xz), w = smoothstep(0.30, 0.95, p), d = length(cameraPosition - vW), F = 0.03 + 0.97 * pow(1.0 - max((cameraPosition.y - vW.y) / d, 0.0), 5.0), k0 = F * mix(0.15 * uDamp, 1.0, smoothstep(0.30, 0.85, p) /* before the lamps have faded from the ground, or each puddle has a black line round it */) * exp(-d * 0.028) * smoothstep(0.0, 2.5, min(rim.x, rim.y)) * step(0.0, isle(vW.xz)); if (k0 < 0.002) discard;
-          vec2 n = texture2D(uTile, vW.xz / 1.7).ba - 0.5, uv = vUv.xy / vUv.w; float rough = mix(0.055, 0.004 + 0.016 * uShake, w); /* the noise of a large motor shakes the water */ if (uRain > 0.0) { uv += rings(vW.xz) * 0.030 * w * smoothstep(22.0, 6.0, d); rough += 0.010 * uRain; } vec3 c = vec3(0.0); float s = 0.0;
+          vec2 n = texture2D(uTile, vW.xz / 1.7).ba - 0.5, uv = vUv.xy / vUv.w; float rough = mix(0.055, 0.004 + 0.016 * uShake, w); /* the noise of a large motor shakes the water */ if (uRain > 0.0) { uv += rings(vW.xz) * 0.11 * w * smoothstep(26.0, 8.0, d); /* the slope of a ring shows what stands far beside: the lamp, or the sky over the wood */ rough += 0.006 * uRain; } vec3 c = vec3(0.0); float s = 0.0;
           for (int i = -2; i <= 2; i++){ float f = float(i) / 2.0, k = 1.0 - 0.6 * f * f; c += k * min(texture2D(tDiffuse, uv + n * rough * 1.6 + vec2(f * 0.25, f) * rough).rgb, vec3(24.0)); s += k; }
           gl_FragColor = vec4(c / s * k0, 1.0); }`,
     },

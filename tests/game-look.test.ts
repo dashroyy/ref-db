@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { smoothed } from '../src/lib/game/view.ts';
 import { SENSOR, iron, onScale, scaleAt } from '../src/game/views.ts';
 import { spotText } from '../src/game/spot.ts';
+import { DAY_GRADE, SEEN } from '../src/lib/game/seen.ts';
+import { SMOULDER, ballOf, smoulders, wreckOf } from '../src/lib/game/fireball.ts';
 import { JETS, jetAt, jetPicture } from '../src/lib/game/jetdraw.ts';
 
 test('edges are smoothed at Low on a touch screen only, and not on a machine that cannot keep up', () => {
@@ -33,4 +35,19 @@ test('the drawn jet has no rings: its light changes in small steps, it closes be
   let most = 0, turns = 0; for (let i = 30; i < 150; i += 6) { const col = Array.from({ length: h / 2 }, (_, j) => (light(i, j) + light(i + 1, j) + light(i + 2, j)) / 3); for (let j = 1; j < col.length; j++) most = Math.max(most, Math.abs(col[j] - col[j - 1])); for (let j = 3; j < col.length - 3; j++) if (col[j] < col[j - 2] - 6 && col[j] < col[j + 2] - 6) turns++; }
   assert.ok(most < 90, `the edge is soft: ${most}`); assert.ok(turns < 30, `no rings: ${turns} dips over 20 columns`);
   for (const [u, v] of [[0.1, 0.5], [0.4, 1.2], [0.7, 0.8]]) assert.ok(Math.abs(jetAt(u, v, frames) - jetAt(u, v, 0)) < 1e-9, 'it goes round'); assert.ok(jetAt(0.02, 0, 0) > 0.9 && jetAt(0.9, 0, 0) < 0.3); assert.ok(side > 2 && along > 1);
+});
+
+test('the day graded like a photograph waits behind one switch, which is off', () => {
+  assert.equal(DAY_GRADE, false); assert.equal(SEEN[2].lit, 1.1); const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); let uses = 0;
+  for (const f of ['game/range.ts', 'game/sky.ts', 'game/wood.ts', 'game/ground.ts', 'game/place.ts', 'lib/game/seen.ts']) { const s = src(f).split('\n').filter((l) => !/^import |^export const (DAY_GRADE|GRADE|GRADED)\b/.test(l)).join('\n'); uses += s.match(/DAY_GRADE \?|DAY_GRADE &&/g)?.length ?? 0; for (const m of s.matchAll(/GRADED?\b(?=\.|\s*\})/g)) assert.ok(s.lastIndexOf('DAY_GRADE', m.index) > m.index! - 420, `${f}: a number of the grade stands behind the switch`); } assert.ok(uses >= 7, `${uses}`);
+});
+
+test('a wreck smokes for about half a minute, less and less, and its smoke is dark and climbs', () => {
+  assert.equal(smoulders(0), 0); assert.equal(smoulders(SMOULDER + 0.1), 0); assert.ok(SMOULDER >= 20 && SMOULDER <= 30); for (let t = 2; t < SMOULDER; t++) assert.ok(smoulders(t) >= smoulders(t + 1)); let all = 0; for (let t = 0; t < 30; t += 0.05) all += 0.05 * smoulders(t); assert.ok(all < 180, `${all} parcels: no more than a firing has`);
+  let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (const D of [40, 200, 1000]) for (const t of [1, 10, 25]) { const p = wreckOf(r, t, { x: 1, y: 1.25, z: 0 }, ballOf(D).R); for (const [k, v] of Object.entries(p)) assert.ok(Number.isFinite(v), k); assert.ok(p.soot > 0.8 && p.rise > 0.4 && p.m > 0 && p.y >= 1.25); }
+});
+
+test('the sun at dusk stands just over the trees and is about as wide as the real one', () => {
+  const range = readFileSync(new URL('../src/game/range.ts', import.meta.url), 'utf8'), sky = readFileSync(new URL('../src/game/sky.ts', import.meta.url), 'utf8'), p = JSON.parse(range.match(/c: 0xffa468, p: (\[[^\]]+\])/)![1]) as number[], up = (Math.atan2(p[1], Math.hypot(p[0], p[2])) * 180) / Math.PI; assert.ok(up > 7 && up < 10, `${up}°`);
+  const [, a, b] = sky.match(/smoothstep\((0\.9999\d+), (0\.9999\d+), sd\); \} \/\/ a small sun/)!.map(Number), wide = (2 * Math.acos((a + b) / 2) * 180) / Math.PI; assert.ok(wide > 0.4 && wide < 0.8, `${wide}°`);
 });
