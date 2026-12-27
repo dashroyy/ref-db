@@ -4,7 +4,7 @@
 import { BIRDS } from './make.ts';
 import type { Desk, Roam } from './desk.ts';
 
-const LEVEL = { air: 0.9, deep: 1.5, leaves: 0.30, crickets: 0.0065, hum: 0.0017, bird: 0.040, rain: 0.066, roof: 0.055, drops: 0.055 }, HOURS = ['night', 'dusk', 'day'] as const;
+const LEVEL = { air: 0.9, deep: 1.5, leaves: 0.30, crickets: 0.0065, hum: 0.0017, bird: 0.040, rain: 0.063, roof: 0.052, drops: 0.09 }, HOURS = ['night', 'dusk', 'day'] as const;
 
 export function makePlace(desk: Desk) {
   const { ctx, gain } = desk; let live: ReturnType<typeof start> | null = null, shower: ReturnType<typeof pour> | null = null, squallAt = 0, hour = 2, wind = 1, wet = false, gustAt = 0, birdAt = 0, quiet = 0, was = -1;

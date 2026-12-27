@@ -20,7 +20,7 @@ const MACHINES: Record<string, Voice> = {
 const LEVEL = { vent: 0.27, air: 0.016, fan: 0.0009, tone: 0.0030, cut: 0.020, deep: 0.14 }, SIZE: Record<Room, number> = { bench: 0.5, hall: 1 };
 
 export function makeHall(desk: Desk) {
-  const { ctx, gain } = desk; let live: ReturnType<typeof start> | null = null, wave: PeriodicWave | null = null, was: Room | '' = '', runs = '', next = 0, breath = 0;
+  const { ctx, gain } = desk; let live: ReturnType<typeof start> | null = null, wave: PeriodicWave | null = null, was: Room | '' = '', runs = '', next = 0, breath = 0, tired = 0;
   function start(at: number) {
     const nodes: AudioNode[] = [], notes: OscillatorNode[] = [], noises: Roam[] = [], out = gain(0, desk.room); nodes.push(out);
     const put = (v: number, to: AudioNode) => { const g = gain(v, to); nodes.push(g); return g; }, pass = (type: BiquadFilterType, f: number, q: number, to: AudioNode) => { const b = desk.pass(type, f, q, to); nodes.push(b); return b; }, note = (f: number, to: AudioNode) => { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(to); o.start(at); notes.push(o); return o; };
@@ -41,7 +41,8 @@ export function makeHall(desk: Desk) {
       if (room !== was) { l.out.gain.setTargetAtTime(SIZE[room], now, was ? 0.5 : 1.2); was = room; }
       if (now >= breath) { breath = now + 2 + 3 * Math.random(); for (const v of l.vents) v.gain.setTargetAtTime(LEVEL.vent * Math.exp(0.24 * (Math.random() + Math.random() - 1)), now, 1.6); } // the draught in a duct is never quite even
       const v = room === 'hall' ? MACHINES[machine] : undefined, name = v ? machine : '';
-      if (name !== runs) { runs = name; next = 0; l.work.gain.setTargetAtTime(v ? 1 : 0, now, v ? 0.45 : 0.35); if (v) { l.spin.forEach((o, i) => { o.frequency.setTargetAtTime(v.hz * (1 + 0.0035 * i), now, 0.35); }); l.cutF.frequency.setTargetAtTime(v.cut[0], now, 0.1); l.cutF.Q.setTargetAtTime(v.cut[1], now, 0.1); l.tone.gain.setTargetAtTime(LEVEL.tone * v.tone, now, 0.3); l.deep.gain.setTargetAtTime(LEVEL.deep * v.deep, now, 0.3); } } // the spindle winds up, and falls silent as it runs down
+      if (name !== runs) { runs = name; next = 0; tired = now + 40; l.work.gain.setTargetAtTime(v ? 1 : 0, now, v ? 0.45 : 0.35); if (v) { l.spin.forEach((o, i) => { o.frequency.setTargetAtTime(v.hz * (1 + 0.0035 * i), now, 0.35); }); l.cutF.frequency.setTargetAtTime(v.cut[0], now, 0.1); l.cutF.Q.setTargetAtTime(v.cut[1], now, 0.1); l.tone.gain.setTargetAtTime(LEVEL.tone * v.tone, now, 0.3); l.deep.gain.setTargetAtTime(LEVEL.deep * v.deep, now, 0.3); } } // the spindle winds up, and falls silent as it runs down
+      if (v && now >= tired) { tired = Infinity; l.work.gain.setTargetAtTime(0.5, now, 12); } // a machine that nobody has touched for a while is heard from further away
       if (v && now >= next) { next = now + (0.35 + 0.3 * Math.random()) / v.sway; l.cut.gain.setTargetAtTime(LEVEL.cut * v.cut[2] * (0.6 + 0.8 * Math.random()), now, 0.12 / v.sway); }
     },
   };

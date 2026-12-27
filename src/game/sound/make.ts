@@ -92,7 +92,7 @@ export function* leaves(sr: number, secs: number, seed: number): Made { const n 
 
 /** Single drops on the sheets of a roof, each on a spot of its own: some light, a few heavy that fall from the edge of the sheet. Two channels, for they fall left and right of whoever stands under it. */
 export function* drops(sr: number, secs: number, seed = 17): Made<[Float32Array, Float32Array]> {
-  const n = Math.round(sr * secs), out: [Float32Array, Float32Array] = [new Float32Array(n), new Float32Array(n)], r = rng(seed), taps: Float32Array[] = []; for (let i = 0; i < 7; i++) taps.push(yield* struck(sr, 0.09, 400 + i, [{ tones: sheet(rng(420 + i), 7, 240 + 60 * i, 5200, 0.016, 0.2), rush: [0.5, 0.0012, 900, 9000] }], 0.03));
+  const n = Math.round(sr * secs), out: [Float32Array, Float32Array] = [new Float32Array(n), new Float32Array(n)], r = rng(seed), taps: Float32Array[] = []; for (let i = 0; i < 7; i++) taps.push(yield* struck(sr, 0.09, 400 + i, [{ tones: sheet(rng(420 + i), 7, 240 + 60 * i, 5200, 0.016, 0.1), rush: [0.9, 0.0018, 1100, 9000] }], 0.03));
   let c = 0; for (let at = 0.05; at < secs - 0.15; at += -Math.log(1 - 0.98 * r()) / 17) { const tap = taps[Math.floor(r() * taps.length)], g = 0.1 + 0.9 * r() ** 3.5, rate = 0.8 + 0.6 * r(), side = 0.5 + 0.42 * (2 * r() - 1), i0 = Math.round(sr * at), m = Math.floor((tap.length - 1) / rate), a = g * Math.sqrt(1 - side), b = g * Math.sqrt(side); for (let i = 0; i < m && i0 + i < n; i++) { const x = i * rate, k = Math.floor(x), v = tap[k] + (x - k) * (tap[k + 1] - tap[k]); out[0][i0 + i] += a * v; out[1][i0 + i] += b * v; if (!(++c & PART)) yield; } }
   return out;
 }
