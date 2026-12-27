@@ -125,6 +125,7 @@ import { saveFile } from './savefile.ts';
 import { lotReport, lotRows } from '../lib/game/lot.ts';
 import { hotWall, sayLost, type HotWall } from '../lib/game/hotwall.ts';
 import { COOL, DEPTHS, STATIONS, bareCase, gasTemp, heatOf, webToCase, type Heat } from '../lib/game/heat.ts';
+import { wearIndex } from '../lib/game/erosion.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
@@ -357,7 +358,7 @@ function start() {
       insulation: { name: 'Insulation', page: 'motor/insulation', rows: [['Inner diameter', mm(liningOd(D))], ...heatPairs(bench.bond, panel.sandbox ? seenNow().bond.peak : panel.checked ? panel.review().checks.find((c) => c.key === 'heat')!.is : null, terms().tHot, caseLimit(D, terms())), ['Charred behind the charge', mm(bench.char)], ['Charred at the ends', mm(bench.bond.ends.char)], ...(D.hotInsulation ? [] : [['Insulation on the tube', kg(tubeMass(D, 0).liner)] as [string, string]]), ['Mass, with the ends', kg(studio.mass.insulation)]] },
       charge: { name: 'Charge', page: 'motor/propellant-grain', rows: [...(segs.n > 1 ? [['Each segment', mm(segs.each, 0)]] as [string, string][] : []), ['Web', mm(bb.web)], ['Mass', kg(ref.propMass)], ['Burning area, max ÷ min', ref.areaRatio.toFixed(2)]] },
       propellant: { name: 'Propellant', page: 'motor/propellant', rows: [['Peak pressure', mpa(ref.peak)], ['Burn law measured', `${P.range[0]} to ${P.range[1]} MPa`], ['Note', 'Invented for this game']] },
-      throat: { name: 'Nozzle throat', page: 'motor/nozzle', rows: [['After the burn', mm(ref.frames[ref.frames.length - 1].throat, 2)], ['Wear, graphite is 1', String(insertOf(D).wear)], ['Mass', kg(studio.mass.throat)]] },
+      throat: { name: 'Nozzle throat', page: 'motor/nozzle', rows: [['After the burn', mm(ref.frames[ref.frames.length - 1].throat, 2)], ['Wear, graphite is 1', `${+wearIndex(insertOf(D)).toPrecision(2)}`], ['Mass', kg(studio.mass.throat)]] },
       cone: { name: 'Exit cone', page: 'motor/nozzle', rows: [['Area ratio', ((D.exitD / D.throatD) ** 2).toFixed(1)], ['Exit Mach number', studio.machMax.toFixed(2)], ['Throat to exit', mm(exitX - throatX, 0)], ['Mass', kg(studio.mass.cone)]] },
       closure: { name: 'Aft closure', page: 'motor/closures', rows: [['Seal diameter', mm(2 * caseRi(D))], ...(thread ? [['Thread length', mm(threadLength(D))]] as [string, string][] : []), ...held, ['Mass', kg(studio.mass.closure)]] },
       seal: { name: 'O-ring', page: 'seals/o-ring-design', rows: [['Section', mm(size)], ['Usual range', `${deg(seal.min)} to ${deg(seal.max)}`], ['Status', 'Drawn only, not checked']] },

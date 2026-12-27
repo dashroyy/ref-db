@@ -7,23 +7,25 @@
 //   nextOf(chart, from, key)  the option that an arrow key leads to
 import type { Choice, Option } from './options.ts';
 import { CASE, CHARGE, CLOSURE, HOT, INSUL } from './cost.ts';
+import { gasIndex, wearIndex } from './erosion.ts';
 import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS, TOUGH, isGame, type HotStock, type Stock } from './stock.ts';
 
 /** `of`: the number of an option, or undefined where it has none. `star`: is that number a game value? `even`: never on a logarithmic scale, because the nought of °C means nothing. */
 export interface Axis { key: string; label: string; unit: string; of(o: Option): number | undefined; star?(o: Option): boolean; even?: boolean }
 /** An axis from a list of stock.ts. `game`: the key by which that list marks this number as a game value. */
 const from = <T extends Stock>(list: Record<string, T>, key: string, label: string, unit: string, get: (s: T, v: string) => number | undefined, game = '', even = false): Axis => ({ key, label, unit, even, of: (o) => (Object.hasOwn(list, o.v) ? get(list[o.v], o.v) : undefined), star: (o) => !!game && Object.hasOwn(list, o.v) && isGame(list[o.v], game) });
-const hot = (list: Record<string, HotStock>) => [from(list, 'wear', 'Wear, graphite is 1', '', (s) => s.wear, 'wear'), from(list, 'density', 'Density', 'kg/m³', (s) => s.heat.rho), from(list, 'k', 'Conductivity', 'W/m·K', (s) => s.heat.k), from(list, 'price', 'Price', '£/kg', (_, v) => HOT[v][0])];
+/** The wear comes out of the model of the nozzle's wall, in one reference firing (erosion.ts): so it is a game value for every one of them. */
+const hot = (list: Record<string, HotStock>, cone = false) => [{ ...from(list, 'wear', cone ? 'Wear, carbon phenolic is 1' : 'Wear, graphite is 1', '', (s) => (cone ? wearIndex(s, true) / wearIndex(CONES.cphen, true) : wearIndex(s))), star: () => true }, from(list, 'density', 'Density', 'kg/m³', (s) => s.heat.rho), from(list, 'k', 'Conductivity', 'W/m·K', (s) => s.heat.k), from(list, 'price', 'Price', '£/kg', (_, v) => HOT[v][0])];
 const law = (key: string, label: string, unit: string, get: (p: NonNullable<Option['made']>) => number): Axis => ({ key, label, unit, of: (o) => get(o.made ?? PROPELLANTS[o.v]) });
 const AXES: Record<string, Axis[]> = {
   caseMat: [from(CASE_METALS, 'density', 'Density', 'kg/m³', (s) => s.rho), from(CASE_METALS, 'strength', 'Strength', 'MPa', (s) => s.uts), from(CASE_METALS, 'light', 'Strength per weight', 'kN·m/kg', (s) => (1000 * s.uts) / s.rho), from(CASE_METALS, 'tough', 'Fracture toughness', 'MPa√m', (_, v) => TOUGH[v]?.kic),
     from(CASE_METALS, 'hot', 'Highest temperature', '°C', (s) => s.maxT, 'maxT', true), from(CASE_METALS, 'k', 'Conductivity', 'W/m·K', (s) => s.heat.k, 'k'), from(CASE_METALS, 'price', 'Price', '£/kg', (_, v) => CASE[v][0])],
   insul: [from(INSULATION, 'wear', 'Wear', 'mm/s', (s) => s.erosion, 'erosion'), from(INSULATION, 'k', 'Conductivity', 'W/m·K', (s) => s.heat.k), from(INSULATION, 'density', 'Density', 'kg/m³', (s) => s.heat.rho), from(INSULATION, 'hot', 'Begins to char', '°C', (s) => s.char, 'char', true), from(INSULATION, 'price', 'Price', '£/kg', (_, v) => INSUL[v][0])],
-  insert: hot(INSERTS), coneMat: hot(CONES),
+  insert: hot(INSERTS), coneMat: hot(CONES, true),
   closureMat: [from(CLOSURES, 'density', 'Density', 'kg/m³', (s) => s.heat.rho), from(CLOSURES, 'strength', 'Strength', 'MPa', (s) => s.uts), from(CLOSURES, 'light', 'Strength per weight', 'kN·m/kg', (s) => (1000 * s.uts) / s.heat.rho), from(CLOSURES, 'k', 'Conductivity', 'W/m·K', (s) => s.heat.k, 'k'), from(CLOSURES, 'price', 'Price', '£/kg', (_, v) => CLOSURE[v][0])],
   sealMat: [from(SEALS, 'cold', 'Coldest', '°C', (s) => s.min, '', true), from(SEALS, 'hot', 'Hottest', '°C', (s) => s.max, '', true)],
   propellant: [law('flame', 'Flame temperature', 'K', (p) => p.tFlame), law('cstar', 'Characteristic velocity', 'm/s', (p) => p.cStar), law('density', 'Density', 'kg/m³', (p) => p.rhoP), law('rate', 'Burn rate at 7 MPa', 'mm/s', (p) => p.a * 7 ** p.n), law('n', 'Pressure exponent', '', (p) => p.n), law('sigma', 'Rate per kelvin', '%/K', (p) => 100 * p.sigmaP),
-    law('ash', 'Particles in the exhaust', '%', (p) => 100 * p.ash), law('attack', 'Wear of the throat, A is 1', '', (p) => p.attack), { key: 'price', label: 'Price', unit: '£/kg', of: (o) => CHARGE[o.base ?? o.v][0] }],
+    law('ash', 'Particles in the exhaust', '%', (p) => 100 * p.ash), { ...law('attack', 'Wear of graphite, A is 1', '', gasIndex), star: () => true }, { key: 'price', label: 'Price', unit: '£/kg', of: (o) => CHARGE[o.base ?? o.v][0] }],
 };
 export const axesOf = (c: Choice): Axis[] => AXES[c.key] ?? [];
 /** What a chart opens with. For a case it is strength against density, as in every book on the choice of a material. */

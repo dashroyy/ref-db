@@ -9,7 +9,7 @@ import { by, looking, seeing, type Floor } from './floor.ts';
 import { closeFit } from './mount.ts';
 import { gridCost, piecesOf, toolsOf, workOf } from './freemake.ts';
 import { insulationZones, nozzlesOf, pinsOf, type MotorDesign } from './motor.ts';
-import { TOUGH } from './stock.ts';
+import { INSERTS, TOUGH } from './stock.ts';
 
 /** £ per kg bought, kg bought per kg used, and £ of work on the part for a motor of the sample size. */
 type Rate = [price: number, buy: number, work: number];
@@ -76,6 +76,8 @@ export function barStock(d: MotorDesign) {
   const k = d.caseOd / 200, kg = stockMass({ shape: 'bar', d: d.caseOd + 6 * k, l: d.grainLength + 80 * k }, d.caseRho), tube = Math.PI * (d.caseOd - d.wall) * d.wall * d.grainLength * 1e-9 * d.caseRho; return { kg, tube, hours: ((((kg - tube) / d.caseRho) * 1e6) / CUT[own(TOUGH, d.caseMat, 'd6ac').cut] / 60) * tooThin(d, 'bar') };
 }
 
+/** GAME: an insert for a throat that is wider than such inserts have been made for is a piece of its own: larger stock, more of them cracked in the making, and every one looked at twice. */
+const widerThanUsual = (d: MotorDesign) => { const most = own(INSERTS, d.insert, 'graphite').loss.most ?? Infinity; return Math.max(1, d.throatD / Math.sqrt(nozzlesOf(d)) / most) ** 2; };
 /** What a batch costs, £. `shop` is what had to be done again; without it nothing had. `floor`: the machines that make it, or none for the standard shop. */
 export function billOf(d: MotorDesign, mass: Masses, charge: number, qty: number, shop: Shop = noShop(), floor?: Floor): Bill {
   const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, Math.round(qty)), k = d.caseOd / 200, size = sizeOf(d), avg = (first: number, lr: number) => cumulativeCost(first, n, lr) / n, buy = ([price, more, work]: Rate, kg: number, s = size) => kg * price * more + work * s;
@@ -87,7 +89,7 @@ export function billOf(d: MotorDesign, mass: Masses, charge: number, qty: number
   const rows: Row[] = ([
     { key: 'case', name: 'Case', once: q.tool * k * (0.5 + 0.5 * hard) * tools * by(floor, `£tool.${m.route}`), each: newCase }, { key: 'look', name: 'Inspection of the case', once: 0, each: look.cost * size }, { key: 'proof', name: 'Proof test', once: m.proof ? PROOF.rig * k * by(floor, '£rig') : 0, each: m.proof ? testing * size : 0 },
     { key: 'insulation', name: 'Insulation', once: steps ? SHAPE.hot * k : 0, each: buy(own(INSUL, d.insul, 'epdm'), mass.insulation, size * by(floor, '£lining')) + SHAPE.step * k * steps }, { key: 'charge', name: 'Charge', once: coreOf(d).cost * k * tools + (held?.once ?? 0) * k, each: newCharge + (d.mount?.kind === 'potted' ? HELD.potted.each * size : 0) }, { key: 'chargeLook', name: 'Inspection of the charge', once: 0, each: seen.cost * size },
-    { key: 'nozzle', name: 'Nozzle', once: d.profile ? DRAWN_CONE.check * k : 0, each: buy(own(HOT, d.insert, 'graphite'), mass.throat, wn * (d.submerged ? NOZZLE.submerged : 1)) + buy(own(HOT, d.coneMat, 'cphen'), mass.cone, wn * coneWork(d)) + (d.tubeL ? (NOZZLE.tube + NOZZLE.tubeEach * d.tubeL) * k : 0) }, { key: 'closures', name: 'Closures', once: 0, each: buy(shut, mass.closure + mass.plug, k * by(floor, '£closures')) + joint + (N > 1 ? NOZZLE.hole * N : 0) + own(SEAL, d.sealMat, 'fkm') * k }, { key: 'assembly', name: 'Assembly', once: 0, each: avg(ASSEMBLY * size, 0.85) * by(floor, '£assembly') },
+    { key: 'nozzle', name: 'Nozzle', once: d.profile ? DRAWN_CONE.check * k : 0, each: widerThanUsual(d) * buy(own(HOT, d.insert, 'graphite'), mass.throat, wn * (d.submerged ? NOZZLE.submerged : 1)) + buy(own(HOT, d.coneMat, 'cphen'), mass.cone, wn * coneWork(d)) + (d.tubeL ? (NOZZLE.tube + NOZZLE.tubeEach * d.tubeL) * k : 0) }, { key: 'closures', name: 'Closures', once: 0, each: buy(shut, mass.closure + mass.plug, k * by(floor, '£closures')) + joint + (N > 1 ? NOZZLE.hole * N : 0) + own(SEAL, d.sealMat, 'fkm') * k }, { key: 'assembly', name: 'Assembly', once: 0, each: avg(ASSEMBLY * size, 0.85) * by(floor, '£assembly') },
   ] as Row[]).map((r) => ({ ...r, once: PRICE * r.once, each: PRICE * r.each }));
   if (isFree(d.port)) rows.splice(rows.findIndex((r) => r.key === 'nozzle'), 0, { key: 'grid', name: 'Support grid', once: 0, each: PRICE * gridCost(mass.grid ?? 0, k) });
   const once = rows.reduce((s, r) => s + r.once, 0), each = rows.reduce((s, r) => s + r.each, 0), rework = PRICE * (shop.repairs * REPAIR.cost * by(floor, '£repair') * k + shop.scrapped * (newCase + look.cost * size) + (shop.burst + shop.stretched) * (newCase + (look.cost + testing) * size) + shop.recast * (newCharge / piecesOf(d) + seen.cost * size)), total = once + each * n + rework;

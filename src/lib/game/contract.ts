@@ -27,7 +27,8 @@ import { manufacture, plan, type Batch, type Plan } from './plan.ts';
 import { COUNTS, scaled, scaledPort } from './size.ts';
 import { DIAMETERS, LARGER, finely, fineRange, gridOf, isFine, large, pinSpan, pinsMost, threadsFor } from './span.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
-import { burnBackFor, burnLaw, caseRi, chargeOf, domeWallOf, each, endInsulOf, fire, grainOd, insulOf, isPlain, liningOd, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, startPressure, strengths, wearRate, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { inWordsOf, throatOf } from './liner.ts';
+import { burnBackFor, burnLaw, caseRi, chargeOf, domeWallOf, each, endInsulOf, fire, grainOd, insulOf, isPlain, liningOd, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, startPressure, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 
 /**
  * A special line of an order. length: the whole motor, mm, at most. ash: the solid share of the exhaust, at most. burnMin, burnMax: the action time at 20 °C, s.
@@ -118,6 +119,7 @@ export const LATER: Field[] = [
   { key: 'profile.out', part: 'cone', label: 'Radius behind the throat ÷ throat radius', unit: '', min: SPAN.out[0], max: SPAN.out[1], step: 0.05, grid: 0.001, has: (d) => !!d.profile },
   { key: 'profile.in', part: 'throat', label: 'Radius before the throat ÷ throat radius', unit: '', min: SPAN.in[0], max: SPAN.in[1], step: 0.1, grid: 0.01, has: (d) => !!d.profile },
   { key: 'profile.deg', part: 'throat', label: 'Angle of the way in', unit: '°', min: SPAN.deg[0], max: SPAN.deg[1], step: 1, has: (d) => !!d.profile },
+  { key: 'insertT', part: 'throat', label: 'Insert thickness ÷ usual', unit: '', min: 0.4, max: 1, step: 0.05, has: () => true },
   { key: 'submerged', part: 'closure', label: 'Nozzle inside the case ÷ diameter', unit: '', min: 0.1, max: 0.3, step: 0.05, has: (d) => !!d.submerged },
   { key: 'tubeL', part: 'closure', label: 'Tube length ÷ diameter', unit: '', min: 0.5, max: 2, step: 0.05, has: (d) => !!d.tubeL },
   { key: 'tubeA', part: 'closure', label: 'Tube area ÷ throat area', unit: '', min: 1.5, max: 4, step: 0.1, has: (d) => !!d.tubeL },
@@ -190,7 +192,7 @@ export function getField(d: MotorDesign, key: string): number {
   if (key === 'r7') { const b = burnLaw(d); return +(b.a * 7 ** b.n).toFixed(2); }
   if (key === 'dome') return d.dome ?? 0.5; if (key === 'domeWall') return domeWallOf(d); if (key === 'segments') return d.segments ?? 1; if (key === 'ends') return d.ends ?? 0; if (key === 'endInsulation') return +endInsulOf(d).toFixed(2);
   if (FIELDS.some((f) => f.key === key && f.within === 'mix')) return num(propOf(d))[key];
-  if (key.startsWith('pins.')) return num(pinsOf(d))[key.slice(5)]; if (key === 'tubeA') return d.tubeA ?? 3; if (key === 'open' || key === 'fillet') return star(d.port)?.[key] ?? 0; if (key === 'round') return d.port.kind === 'drawn' ? (d.port.round ?? 0) : NaN; if (key === 'rear.share') return d.rear?.share ?? NaN;
+  if (key.startsWith('pins.')) return num(pinsOf(d))[key.slice(5)]; if (key === 'tubeA') return d.tubeA ?? 3; if (key === 'insertT') return d.insertT ?? 1; if (key === 'open' || key === 'fillet') return star(d.port)?.[key] ?? 0; if (key === 'round') return d.port.kind === 'drawn' ? (d.port.round ?? 0) : NaN; if (key === 'rear.share') return d.rear?.share ?? NaN;
   if (key.startsWith('rear.')) return d.rear ? (num(d.rear.port)[key.slice(5)] ?? (d.rear.port.kind === 'star' ? 0 : NaN)) : NaN; if (key.startsWith('grooves.')) return d.grooves ? num(d.grooves)[key.slice(8)] : NaN; if (key.startsWith('mount.')) return d.mount ? (num(d.mount)[key.slice(6)] ?? NaN) : NaN;
   if (key.startsWith('profile.')) return d.profile ? num(d.profile)[key.slice(8)] : NaN;
   return key in d.port ? num(d.port)[key] : num(d)[key];
@@ -258,6 +260,7 @@ export function setField(d: MotorDesign, key: string, v: number, sandbox = false
   if (key.startsWith('rear.')) return tidy({ ...d, rear: { ...d.rear!, port: pushed({ ...d.rear!.port, [key.slice(5)]: x } as Port, key.slice(5), x, d) } }); if (key.startsWith('grooves.')) return tidy({ ...d, grooves: { ...d.grooves!, [key.slice(8)]: x } }); if (key.startsWith('mount.')) return tidy({ ...d, mount: { ...d.mount!, [key.slice(6)]: x } as Mount });
   if (key.startsWith('profile.')) return tidy({ ...d, profile: { ...d.profile!, [key.slice(8)]: x } });
   if (key.startsWith('pins.')) { const { n, size } = pinsOf(d); return tidy({ ...d, pins: { n, size, [key.slice(5)]: x } }); }
+  if (key === 'insertT') { const { insertT: _, ...rest } = d; return x < 1 ? { ...rest, insertT: x } : rest; } // the usual one is a motor without the choice
   if (!f.port) return tidy({ ...d, [key]: x });
   return tidy({ ...d, port: pushed({ ...d.port, [key]: x } as Port, key, x, d) });
 }
@@ -353,7 +356,7 @@ export function readDesign(v: unknown): MotorDesign | null {
   if (is(cut.n) && cut.n >= 1) d = { ...d, grooves: { n: of('grooves.n', cut.n, 1), width: of('grooves.width', cut.width, 10 * (d.caseOd / 200)), d: of('grooves.d', cut.d, 0.75 * d.caseOd) } };
   const m = group('mount'), usual = (v: unknown, was: number) => (is(v) ? v : was * (d.caseOd / 200)); if (m.kind === 'loose') d = { ...d, mount: heldMount(d, { kind: 'loose', sleeve: usual(m.sleeve, MOUNTS.loose.sleeve), gap: usual(m.gap, MOUNTS.loose.gap) }) }; else if (m.kind === 'potted') d = { ...d, mount: heldMount(d, { kind: 'potted', fill: usual(m.fill, MOUNTS.potted.fill) }) };
   for (const key of ['draft', 'hotInsulation', 'contour', 'submerged', 'tubeL'] as const) if (is(o[key]) && (o[key] as number) > 0) d = { ...d, [key]: hold(d, key, o[key] as number), ...(key === 'tubeL' ? { tubeA: of('tubeA', o.tubeA, 3) } : {}) };
-  { const p = soundProfile(o.profile); if (p) d = { ...d, profile: p }; }
+  if (is(o.insertT)) d = setField(d, 'insertT', o.insertT, true); { const p = soundProfile(o.profile); if (p) d = { ...d, profile: p }; }
   d = tidy(d);
   const own = (d.burn || d.mix) && cleanName(o.mixName); if (own) d = { ...d, mixName: own }; if (typeof o.name === 'string') d = nameIt(d, o.name); if (typeof o.paint === 'string') d = paintIt(d, o.paint);
   const b = group('bolts'), pins = group('pins'); if (d.joint === 'pins') { d = tidy({ ...d, pins: { n: 8, size: of('pins.size', pins.size, 0.05 * d.caseOd) } }); d = tidy({ ...d, pins: { ...d.pins!, n: of('pins.n', pins.n, 12) } }); }
@@ -481,7 +484,7 @@ export function* reviewSteps(d: MotorDesign, bb: BurnBack = burnBackOf(d), o: Or
     tail: () => [d.tubeL ? d.tubeL * d.caseOd : 0, 0, ' mm', [d.tubeL ? `The tube is ${f(d.tubeL, 2)} diameters long, with ${f(d.tubeA ?? 3)} times the area of the throat.` : 'This motor has no blast tube: its nozzle sits right behind the case.']],
     ash: () => [100 * P.ash, 1, '%', [`${P.name}: ${f(100 * P.ash)}% of its exhaust is solid particles (a game value).`, 'Smoke that forms later, when water in the air turns to droplets, is not in this number.']],
     burnMin: () => [still.action, 2, ' s', time], burnMax: () => [still.action, 2, ' s', time],
-    wear: () => { const end = still.frames[still.frames.length - 1].throat, worn = wearRate(d, still.frames[0].p, each(d, d.throatD)); return [100 * ((end / d.throatD) ** 2 - 1), 1, '%', [`${nozzlesOf(d) > 1 ? 'Each throat' : 'The throat'} opens from ${f(each(d, d.throatD), 2)} to ${f(each(d, end), 2)} mm in a firing at +20 °C, and its area grows with the square of that.`, `The rate of wear is an illustrative value of the nozzle page for graphite. It goes with the pressure to the power 0.8, and a small throat wears faster (D^−0.2). It also goes with the insert, here × ${f(worn.insert, 2)}, and with the gas of the propellant, here × ${f(worn.gas, 2)} (a game value).`]]; },
+    wear: () => { const end = still.frames[still.frames.length - 1].throat, q = throatOf(d, still); return [100 * ((end / d.throatD) ** 2 - 1), 1, '%', [`${nozzlesOf(d) > 1 ? 'Each throat' : 'The throat'} opens from ${f(each(d, d.throatD), 2)} to ${f(each(d, end), 2)} mm in a firing at +20 °C, and its area grows with the square of that.`, ...(q ? [inWordsOf(q)] : []), 'The wall of the throat is heated and lost as the burn goes. That is an estimate, good to a factor of about 2 for a new size or exhaust, and it stands on game values.']]; },
     skin: () => { const at = bond.tube.skin > bond.ends.skin ? 'behind the charge' : 'at the ends'; return [Math.max(bond.tube.skin, bond.ends.skin), 0, ' °C', [`Behind the charge the outside reaches ${f(bond.tube.skin, 0)} °C, at the ends ${f(bond.ends.skin, 0)} °C. The hotter one counts: ${at}.`, 'The same heat flow as for the case behind the insulation, read at the outside of the wall. The air outside is still, at 20 °C, and the case radiates.', ...(wound ? ['Heat crosses a wound wall slowly, so the outside stays cooler than the inside.'] : ['Metal carries heat well, so the outside is nearly as hot as the inside.']), 'Left out: heat along the wall, wind and sun.']]; },
     thrust: () => { const top = Math.max(...held.frames.map((q) => q.F)) / 1e3; return [top, 1, ' kN', [`F = C_F · p · A_t, at its highest in the firing at ${HOT}.`, `The mean over that burn is about ${f(held.impulse / held.action / 1e3)} kN, for ${f(held.action)} s.`]]; },
   }, time = [`The time while the pressure is above a tenth of its peak, at +20 °C: ${f(still.action, 2)} s.`, `The web is ${f(web)} mm and has burned after ${f(gone, 2)} s, so the surface moves back at ${f(web / gone)} mm/s on average.${still.action > gone + 0.005 ? ' What is left then burns on, and that counts here until the pressure is down to a tenth of its peak.' : ''}`];

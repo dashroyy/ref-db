@@ -156,7 +156,7 @@ export const offered = (c: Choice, d: MotorDesign, o?: Order): { option: Option;
 export const wordless = () => CHOICES.flatMap((c) => c.options.filter((o) => !o.why || !o.price).map((o) => `${c.key}.${o.v}`));
 
 export interface SizeRow { key: string; label: string; unit: string; min: number; max: number; step: number; grid?: number; rare: boolean; shut?: string } // grid: a typed number is kept to this, where the slider goes in larger steps. rare: folded away at first. shut: why it cannot be changed here
-const RARE = ['dome', 'domeWall', 'endInsulation', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma', 'fillet', 'rear.fillet', 'tubeA'], AFTER: Record<string, string> = { open: 'valleyD', fillet: 'open' };
+const RARE = ['dome', 'domeWall', 'endInsulation', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma', 'fillet', 'rear.fillet', 'tubeA', 'insertT'], AFTER: Record<string, string> = { open: 'valleyD', fillet: 'open' };
 /** The sizes of a part, in the order of the grid. Read one with readSize, and set it with writeSize. */
 export function sizesOf(part: Part, d: MotorDesign, sandbox: boolean): SizeRow[] {
   const all = fieldsOf(d, true).filter((f) => f.part === part); for (const [key, after] of Object.entries(AFTER)) { const i = all.findIndex((f) => f.key === key); if (i < 0) continue; const [f] = all.splice(i, 1); all.splice(all.findIndex((q) => q.key === after) + 1, 0, f); }
@@ -197,7 +197,7 @@ export function atSize(d: MotorDesign, D: number): MotorDesign {
 export function randomMotor(r: () => number): MotorDesign {
   let d = randomDesign(r, true); for (const key of ['port', 'rear', 'grooves', 'draft', 'tips', 'zones', 'joint', 'nozzles', 'seat', 'contour', 'mount']) { const c = choiceOf(key); if ((c.shown && !c.shown(d)) || r() < 0.55) continue; const some = c.options.filter((o) => !o.can?.(d) && !(key === 'contour' && o.v === 'drawn')), o = some[Math.floor(r() * some.length)]; if (o) d = c.set(d, o.v); }
   d = atSize(d, Math.round(DIAMETERS[0] * (DIAMETERS[1] / DIAMETERS[0]) ** r()));
-  for (const f of LATER) if (f.has!(d) && f.port !== 'drawn') { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); }
+  for (const f of LATER) if (f.has!(d) && f.port !== 'drawn' && f.key !== 'insertT') { const [lo, hi] = rangeOf(f, d); d = setField(d, f.key, lo + (hi - lo) * r(), true); }
   d = d.port.kind === 'drawn' ? randomHand(d, r) : d.port.kind === 'rod' && d.port.rodD > rodRoom(d) ? setField(d, 'rodD', rodRoom(d), true) : d; // the gas has to get past the rod
   // a nozzle drawn by hand comes last, for one motor in four, with numbers made from the motor itself: so all the rest of the motor, and the next one, are those that `r` gave before there was a drawing board
   let s = 1; for (const c of idOf(d)) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const own = () => (s = (s * 16807) % 2147483647) / 2147483647; own(); return own() < 0.25 ? randomWall(d, own) : d;

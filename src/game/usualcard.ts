@@ -6,7 +6,7 @@ import { moversOf, placesIn, type Place } from '../lib/game/places.ts';
 import type { Caution } from '../lib/game/path.ts';
 import { factsOf } from '../lib/game/swap.ts';
 import { amount } from '../lib/game/span.ts';
-import { sealNote, whereOf, type Note, type Usual } from '../lib/game/usual.ts';
+import { insertNote, sealNote, whereOf, type Note, type Usual } from '../lib/game/usual.ts';
 import { unanswered } from '../lib/game/handnozzle.ts';
 import { h } from './dom.ts';
 import { term } from './words.ts';
@@ -27,6 +27,8 @@ export const metBox = (c: Caution | null, go: Go): Node[] => (!c ? [h('span', { 
 const noteLine = (n: Note, go: Go) => { const i = n.word && n.to ? n.text.indexOf(n.word) : -1; return h('p', {}, ...(i < 0 ? [n.text] : [n.text.slice(0, i), link(n.word!, n.to!, go), n.text.slice(i + n.word!.length)])); };
 /** Under a check: the days on which the O-ring is outside its usual range. A remark and no line, because the game has no leak, so it stays shut until somebody asks. */
 export const sealBox = (d: MotorDesign, o: { tCold: number; tHot: number }, go: Go): Node[] => { const n = sealNote(d, o); return n ? [h('details', { className: 'usual', 'data-k': 'seal' }, h('summary', {}, 'The O-ring is outside its usual range'), noteLine(n, go))] : []; };
+/** The same for a throat insert of a size or behind a flame that such inserts have not been made for. */
+export const insertBox = (d: MotorDesign, go: Go): Node[] => { const n = insertNote(d); return n ? [h('details', { className: 'usual', 'data-k': 'insert' }, h('summary', {}, 'The throat insert is beyond its usual range'), noteLine(n, go))] : []; };
 /** A drawn nozzle that the calculation cannot answer for: why the impulse has fallen, wherever the motor is judged. */
 export const nozzleBox = (d: MotorDesign, go: Go): Node[] => { const text = unanswered(d); return text ? [h('div', { className: 'usual', 'data-k': 'bent-no' }, noteLine({ word: 'drawn nozzle', to: { part: 'cone', size: 'exitD' }, text }, go))] : []; };
 const seconds = (t: number) => `${t < 10 ? t.toFixed(1) : t.toFixed(0)} s`;
