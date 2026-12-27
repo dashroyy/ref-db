@@ -15,10 +15,35 @@ export const air = (hour: number) => JUDGED[hour] / SEEN[hour].expo;
 /** How bright the flame of a propellant is, and how much of its light and dark is kept. `clean`: 1 for one that leaves no ash. With reduced motion (`calm`) the folds that run through the flame are fainter. */
 export const flameLight = (hour: number, clean: number, calm = false) => { const s = SEEN[hour], clear = s.thin * clean; return { gain: s.gain * (1 - clear), keep: (calm ? 0.5 : 1) * (s.keep + (1 - s.keep) * clear) }; };
 
+/**
+ * Each seat of the camera, set as a photographer would set a camera that stands there. One exposure for all seats made the flame a flat cream field from close by and hid the cells that the flow solver
+ * works out. So: close to the nozzle stands a high-speed camera behind a dark filter (it closes two stops more for the flame: the surroundings go dark, and streaks, cells and the lip show); from the side
+ * a camera that closes one stop more; from far away one that stays open for the range, as in a long exposure at night (the core of the flame runs into white, with a wide glare round it). Every other
+ * seat, and every seat with "Less shake and flash", is as it was. For each hour (night, dusk, day): `stops`: by how much less (−) or more (+) light it lets in while the motor burns at full thrust, beside
+ * the camera of that hour; `hold`: how much more (+, towards all) or less (−, towards none) of the light and dark inside the flame is kept; `glare`: the bloom's strength, radius and threshold, as factors.
+ */
+export interface SeatSet { stops: readonly [number, number, number]; hold: readonly [number, number, number]; glare: readonly [strength: number, radius: number, threshold: number] }
+export const SEATS: Record<string, SeatSet> = {
+  'range.close': { stops: [-2, -1.5, -1], hold: [0.65, 0.5, 0.5], glare: [0.5, 0.8, 1.3] },
+  'range.wide': { stops: [-1, -0.7, 0], hold: [0.35, 0.2, 0], glare: [0.8, 1, 1.1] },
+  'range.far': { stops: [0.6, 0.4, 0], hold: [-0.5, -0.5, 0], glare: [2.2, 1.5, 0.8] },
+  'range.down': { stops: [0, 0, 0], hold: [-0.25, -0.25, 0], glare: [1.5, 1.25, 0.9] },
+};
+const FULL = 0.85; // how much of `adapt` a flame at full thrust is worth (looktest.ts)
+/** The camera at a seat: `adapt` in place of the hour's own, `hold` for `held`, and the bloom. `calm`: "Less shake and flash", which keeps the one camera of before. */
+export const seatLook = (hour: number, seat: string, calm = false) => {
+  const s = SEEN[hour], q = calm ? undefined : SEATS[seat], stops = q?.stops[hour] ?? 0, g = q?.glare ?? [1, 1, 1];
+  return { adapt: Math.max(0, ((1 + FULL * s.adapt) * 2 ** -stops - 1) / FULL), hold: q?.hold[hour] ?? 0, bloom: { strength: s.bloom.strength * g[0], radius: Math.min(1, s.bloom.radius * g[1]), threshold: s.bloom.threshold * g[2] } };
+};
+/** How much of the light and dark inside the flame is kept at a seat: `keep` moved by `hold` towards 1 or towards 0. */
+export const held = (keep: number, hold: number) => (hold >= 0 ? keep + (1 - keep) * hold : keep * (1 + hold));
+/** How much light the picture lets in while the flame burns with `power` (0 to 1) and a burst flashes with `flash`: the seat counts for the flame, the hour for the flash. */
+export const exposureAt = (hour: number, seat: string, power: number, flash: number, calm = false) => SEEN[hour].expo / (1 + seatLook(hour, seat, calm).adapt * FULL * power + SEEN[hour].adapt * 1.8 * flash);
+
 const WELL = 14, KNEE = 1.25, SCALE = 0.96, f = (v: number) => v.toFixed(3);
 /** What the sensor makes of the light L of the flame. Each colour of it fills up, and what is much too bright turns white. On a scale of ratios the cells and folds inside the white still show: `keep` is the share of that. */
 export const caught = (L: readonly number[], keep: number) => L.map((v) => (1 - keep) * WELL * (1 - Math.exp(-v / WELL)) + keep * SCALE * Math.log(1 + v / KNEE));
 /** GLSL: the same, and in the last place what is hidden of what lies behind, of which the flame lets T through. That goes through the same curve, on top of the light of the flame: behind a bright flame it is lost. */
 export const CAUGHT_GLSL = `vec4 caught(vec3 L, float T, float keep){ return vec4(mix(${f(WELL)} * (1.0 - exp(-L / ${f(WELL)})), ${f(SCALE)} * log(1.0 + L / ${f(KNEE)}), keep), 1.0 - T / (1.0 + keep * dot(L, vec3(0.3, 0.5, 0.2)) / ${f(KNEE)})); }`;
 /** The colour on the screen, sRGB 0 to 1, of a flame at K kelvin that nothing can be seen through, while the motor burns at its full thrust. */
-export const flameOnScreen = (hour: number, K: number, clean = 0) => { const { gain, keep } = flameLight(hour, clean), k = (air(hour) * SEEN[hour].expo) / (1 + 0.85 * SEEN[hour].adapt); return tone(caught(glow(K).map((v) => v * gain), keep).map((v) => v * k)); };
+export const flameOnScreen = (hour: number, K: number, clean = 0, seat = '') => { const { gain, keep } = flameLight(hour, clean), look = seatLook(hour, seat), k = air(hour) * exposureAt(hour, seat, 1, 0); return tone(caught(glow(K).map((v) => v * gain), held(keep, look.hold)).map((v) => v * k)); };

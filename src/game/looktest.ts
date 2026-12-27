@@ -55,6 +55,8 @@ import { makeSheet } from './datasheet.ts';
 import { makeDims } from './dims.ts';
 import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
 import { nearer, standScale, wantsFigure } from '../lib/game/site.ts';
+import { onShow, staysWide } from '../lib/game/theatre.ts';
+import { SEEN, exposureAt, seatLook } from '../lib/game/seen.ts';
 import { amount } from '../lib/game/span.ts';
 import { sayWhy, whyItBurst, type Why } from '../lib/game/repair.ts';
 import { burnedMass } from '../lib/game/results.ts';
@@ -310,11 +312,13 @@ function start() {
   let wish = ''; // the view of the workshop that was asked for before the workshop stands
   const aimAt = (name: string, time = 0.5) => { wish = ''; if (name.startsWith('hall.') && !hallView.hall) { wish = name; return marks(); } if (name === 'studio.here') { const v = cam.position.clone().sub(ctl.target); hereDir = v.toArray(); } eye.go(viewOf(name), time); seat = name; marks(); };
   /** The camera that follows the firing: the motor on its stand, back for the flame, and further back after a burst. */
-  const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < px(560) ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : t > f.burnTime + 0.5 ? 'range.motor' : following(t, f.burnTime); };
-  let autoWas = '';
+  const lensNow = { hold: 0, strength: 1, radius: 1, threshold: 1 }; // the camera of the seat, as it is now: it follows a new seat within half a second
+  const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < px(560) ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : !staysWide(t, f.burnTime) ? 'range.motor' : following(Math.min(t, f.burnTime), f.burnTime); };
+  let autoWas = '', lensSeat = '', lensWas = ''; // lensSeat: the seat whose camera is set (seatLook in lib/game/seen.ts). A hand that turns the picture keeps the camera of the seat it came from
   /** Once in each frame: follow the firing, and fit again if something has asked for it. */
   const keepSeat = () => {
     if (seat === 'range.auto') { const n = autoOf(); if (n !== autoWas) { const first = !autoWas; autoWas = n; eye.go(viewOf(n), first ? 0 : n === 'range.wide' ? 0.9 : calm ? 3 : 2); fitSoon = false; } } else autoWas = '';
+    if (mode === 'range' && seat) lensSeat = seat === 'range.auto' ? autoWas : seat;
     if (fitSoon && !eye.held && !shape?.busy) { fitSoon = false; if (seat) { const p = viewOf(seat); if (eye.off(p) > 0.012) eye.go(p, 0.45); } }
   };
   const tips = makeTips();
@@ -330,7 +334,7 @@ function start() {
   const go = (tab: typeof mode | 'make') => {
     if (tab === 'range' && noCard()) return; if (tab === 'range') inMotor();
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
-    mode = m; document.body.dataset.mode = m; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
+    mode = m; document.body.dataset.mode = m; document.body.dataset.show = ''; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     ctl.minDistance = m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd); ctl.maxDistance = m === 'studio' ? 9 : 60; ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     autoScale(false); if (m === 'range') { warned = null; sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); range.people.enter(); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
     if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
@@ -966,14 +970,16 @@ function start() {
       if (counted !== counting()) { if (counted && firing) litAt = performance.now(); tellCall(); }
       num('count', firing && t < 0 && t > -LEAD - 1 ? `T − ${Math.min(LEAD, Math.ceil(-t))}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s${!skip && speed > 1.5 ? ` × ${Math.round(speed)}` : ''}` : '');
       sound.frame({ ...heard, t: firing ? t : -1e9, speed: Math.min(1, speed), inside: opened || seat === 'range.close', hit, gone: range.burst }); fall.step(h);
-      const over = firing ? Math.max(firing.burnTime, taken ? lastOf(taken.record) : 0) + (firing.burst ? 1.6 : 0.8) : Infinity; if (firing && t > over && !told) { told = true; finishText(); } if (t < 0) told = false;
+      const last = firing ? Math.max(firing.burnTime, taken ? lastOf(taken.record) : 0) : Infinity, over = last + (firing?.burst ? 1.6 : 0.8); if (firing && t > over && !told) { told = true; finishText(); } if (t < 0) told = false;
+      { const show = onShow({ firing: !!firing, t, end: last, skip }) ? 'yes' : ''; if ((document.body.dataset.show ?? '') !== show) document.body.dataset.show = show; } // the picture has the window (lib/game/theatre.ts): the stage gets another size, and the observer below builds the picture anew
       if (draw !== false) range.draw(cam, canvas.height); if (Math.abs(t - drawn) > (skip ? 0.4 : 0.03)) { drawn = t; chart.tick(firing ? t : -1); }
       shake *= Math.exp(-dt * 2.2); const k = calm ? 0 : (0.007 * range.power * Math.min(1, 5 / dist) + 0.075 * shake); off.set(Math.sin(clock * 71) + Math.sin(clock * 113), Math.sin(clock * 83) + Math.sin(clock * 127), Math.sin(clock * 97)).multiplyScalar(k * 0.5); cam.position.add(off);
       // the eye adapts: the picture darkens a little when the plume lights up
-      const want = range.exposure / (1 + range.adapt * (0.85 * range.power + 1.8 * range.flash)); expo += (want - expo) * (1 - Math.exp(-dt * 7));
+      const lens = seatLook(range.hour, lensSeat, calm), want = exposureAt(range.hour, lensSeat, range.power, range.flash, calm), jump = manual && lensSeat !== lensWas; lensWas = lensSeat; expo = jump ? want : expo + (want - expo) * (1 - Math.exp(-dt * 7)); // in a still for a test the camera of a new seat is set at once
+      { const e = jump ? 1 : 1 - Math.exp(-dt * 5), b = lens.bloom; lensNow.hold += (lens.hold - lensNow.hold) * e; lensNow.strength += (b.strength / range.lens.bloom.strength - lensNow.strength) * e; lensNow.radius += (b.radius / range.lens.bloom.radius - lensNow.radius) * e; lensNow.threshold += (b.threshold / SEEN[range.hour].bloom.threshold - lensNow.threshold) * e; range.flameHold = lensNow.hold; }
       A.copy(range.exit).project(cam); B.copy(range.exit).add(off.clone().set(range.reach, 0, 0)).project(cam); finish.uniforms.uA.value.set(A.x / 2 + 0.5, A.y / 2 + 0.5); finish.uniforms.uB.value.set(B.x / 2 + 0.5, B.y / 2 + 0.5);
     }
-    finish.uniforms.uHaze.value = mode === 'range' && !calm && A.z < 1 && B.z < 1 ? range.power : 0; finish.uniforms.uT.value = (mode === 'range' ? t + 60 : clock) % 100; finish.uniforms.uExp.value = expo; /* no dark corners and no haze of light over false colours: they are to be read against a legend */ if (mode === 'studio') { const plain = layer === 'none' || layer === 'wear'; finish.uniforms.uVig.value = plain ? 0.75 : 0; if (bloom) bloom.enabled = plain; } if (mode === 'range') { const l = range.lens; const plain = !cfd && inside.see === 'gas'; finish.uniforms.uVig.value = plain ? l.vignette : 0; if (bloom) { Object.assign(bloom, l.bloom); bloom.enabled = plain; } }
+    finish.uniforms.uHaze.value = mode === 'range' && !calm && A.z < 1 && B.z < 1 ? range.power : 0; finish.uniforms.uT.value = (mode === 'range' ? t + 60 : clock) % 100; finish.uniforms.uExp.value = expo; /* no dark corners and no haze of light over false colours: they are to be read against a legend */ if (mode === 'studio') { const plain = layer === 'none' || layer === 'wear'; finish.uniforms.uVig.value = plain ? 0.75 : 0; if (bloom) bloom.enabled = plain; } if (mode === 'range') { const l = range.lens; const plain = !cfd && inside.see === 'gas'; finish.uniforms.uVig.value = plain ? l.vignette : 0; if (bloom) { bloom.strength = l.bloom.strength * lensNow.strength; bloom.radius = Math.min(1, l.bloom.radius * lensNow.radius); bloom.threshold = l.bloom.threshold * lensNow.threshold; bloom.enabled = plain; } }
     if (hallView.on) { finish.uniforms.uVig.value = 0.42; if (bloom) Object.assign(bloom, { strength: 0.16, radius: 0.7, threshold: 1.9, enabled: true }); } else if (mode === 'studio' && bloom) Object.assign(bloom, { strength: GLOW.strength, radius: GLOW.radius, threshold: GLOW.threshold });
     since += dt; draw ??= mode === 'range' || busy || asked > 0 || turning > 0 || (view !== 'normal' && dev < 1) || since > 1;
     if (view !== 'normal' && draw) {
