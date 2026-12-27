@@ -55,7 +55,7 @@ export const FAILURES: Failure[] = [
   failure({
     key: 'rings', title: 'Two brown rings', part: 'insulation', page: 'motor/insulation', client: 'Fennimore Sleds', from: 'Ambrose Tole, workshop', seed: 3, no: 0, blame: 'insulation', wrong: 'ends',
     letter: ['Our sled motor pushed as it always does, and it came back with a brown ring round each end, where the paint used to be grey.', 'Nobody was near it. The tortoise that lives behind the stand has moved to the other side.', 'It is the first of a new batch of twelve, and we would like to fire the other eleven.'],
-    good: made('cdv', 1.15, { route: 'weld', look: 'both', charge: 'xray' }, { caseOd: 180, insulation: 10, endInsulation: 8.6, grainLength: 835, port: { kind: 'circular', d: 67 }, segments: 3, ends: 2, throatD: 26.2, exitD: 88.8, propellant: 'd', closureMat: 'ti' }),
+    good: made('cdv', 1.15, { route: 'weld', look: 'both', charge: 'xray' }, { caseOd: 180, insulation: 10, endInsulation: 8.6, grainLength: 835, port: { kind: 'circular', d: 67 }, segments: 3, ends: 2, throatD: 27, exitD: 88.8, propellant: 'd', closureMat: 'ti' }),
     changes: [
       { key: 'ends', name: 'Insulation at the ends', was: { endInsulation: 8.6 }, now: { endInsulation: 4.1 }, say: (d) => `${d.endInsulation} mm`, why: 'To save weight. The ends are only covers, after all.', after: 'The flame stands at both ends of the case from the first moment to the last. Behind the charge the propellant itself keeps it away for most of the burn.' },
       { key: 'wall', name: 'Wall of the case', was: { wall: 1.15 }, now: { wall: 1.05 }, say: wall, why: 'There was more strength than anybody had asked for.', after: '' },
@@ -68,7 +68,7 @@ export const FAILURES: Failure[] = [
   failure({
     key: 'bolts', title: 'The nozzle left first', part: 'bolts', page: 'motor/closures', client: 'Oxcombe Winches', from: 'Hester Quill, test stand', seed: 3, no: 0, blame: 'strength', wrong: 'bolts',
     letter: ['The motor ran for four seconds, said one loud word, and put its nozzle into the sand bank.', 'Everybody was in the bunker. The kettle from the shed has not been found.', 'The tube looks as good as new. It would make a fine umbrella stand, but we would rather know what happened.'],
-    good: made('d6ac', 1.2, { route: 'weld', look: 'both', charge: 'xray' }, { caseOd: 240, insulation: 5.4, endInsulation: 8.9, grainLength: 1100, port: { kind: 'star', points: 6, tipD: 150, valleyD: 77 }, throatD: 55.8, exitD: 170, propellant: 'a', joint: 'flange', bolts: { n: 15, size: 8, cls: '10.9' } }),
+    good: made('d6ac', 1.2, { route: 'weld', look: 'both', charge: 'xray' }, { caseOd: 240, insulation: 5.4, endInsulation: 8.9, grainLength: 1100, port: { kind: 'star', points: 6, tipD: 150, valleyD: 77 }, throatD: 56.4, exitD: 170, propellant: 'a', joint: 'flange', bolts: { n: 15, size: 8, cls: '10.9' } }),
     changes: [
       { key: 'wall', name: 'Wall of the case', was: { wall: 1.2 }, now: { wall: 1.1 }, say: wall, why: 'The case is the heaviest part that we pay for by the kilogram.', after: '' },
       { key: 'exit', name: 'Exit of the nozzle', was: { exitD: 170 }, now: { exitD: 176.4 }, say: (d) => `${d.exitD} mm`, why: 'A little more push at no cost.', after: '' },
@@ -81,7 +81,7 @@ export const FAILURES: Failure[] = [
   failure({
     key: 'films', title: 'Every film was clean', part: 'case', page: 'make/ndt', client: 'Lowmoor Range', from: 'Piers Amberley, records', seed: 59, no: 8, blame: 'case', wrong: 'look', make: true,
     letter: ['Motor 9 opened from end to end before its smoke had reached the fence.', 'Eight good ones came before it, from the same drawing and the same shop, and nobody has been hurt by anything but the paperwork.', 'Our inspector has a film of every seam, and every film is clean. We believe the inspector. We also believe the fence.'],
-    good: made('cdv', 2.5, { route: 'weld', look: 'both', charge: 'xray' }, { caseOd: 260, insulation: 1.4, endInsulation: 7.4, grainLength: 1040, port: { kind: 'slots', slots: 8, coreD: 94, slotW: 13, slotD: 159 }, throatD: 61.2, exitD: 232.4, propellant: 'b', closureMat: 'ti' }),
+    good: made('cdv', 2.5, { route: 'weld', look: 'both', charge: 'xray' }, { caseOd: 260, insulation: 1.4, endInsulation: 7.4, grainLength: 1040, port: { kind: 'slots', slots: 8, coreD: 94, slotW: 13, slotD: 159 }, throatD: 61.4, exitD: 232.4, propellant: 'b', closureMat: 'ti' }),
     changes: [
       { key: 'closure', name: 'Material of the closure', was: { closureMat: 'ti' }, now: { closureMat: 'al' }, say: closure, why: 'It costs less.', after: '' },
       { key: 'wall', name: 'Wall of the case', was: { wall: 2.5 }, now: { wall: 2.4 }, say: wall, why: 'The sheet comes in this size.', after: '' },
@@ -94,7 +94,7 @@ export const FAILURES: Failure[] = [
   failure({
     key: 'spot', title: 'One warm spot', part: 'charge', page: 'make/grain-flaws', client: 'Kittering Line Rescue', from: 'Odile Farrant, stores', seed: 5, no: 4, blame: 'charge', wrong: 'charge', make: true,
     letter: ['Motor 5 carried its line out to the buoy as planned, and came back with one patch of burnt paint on its side.', 'The rest of the case was hardly warm. You could have hung a coat on it.', 'Four good ones came before it. The painter would like to know whom to thank.'],
-    good: made('d6ac', 0.9, { route: 'flow', look: 'ut', charge: 'xray' }, { caseOd: 200, insulation: 5.2, endInsulation: 8.9, grainLength: 965, port: { kind: 'star', points: 5, tipD: 118, valleyD: 62 }, throatD: 46.2, exitD: 137.8, propellant: 'a' }),
+    good: made('d6ac', 0.9, { route: 'flow', look: 'ut', charge: 'xray' }, { caseOd: 200, insulation: 5.2, endInsulation: 8.9, grainLength: 965, port: { kind: 'star', points: 5, tipD: 118, valleyD: 62 }, throatD: 46.8, exitD: 137.8, propellant: 'a' }),
     changes: [
       { key: 'liner', name: 'Insulation behind the charge', was: { insulation: 5.2 }, now: { insulation: 5.7 }, say: (d) => `${d.insulation} mm`, why: 'To be on the safe side.', after: '' },
       { key: 'charge', name: 'Check of the charge', was: { make: { charge: 'xray' } }, now: { make: { charge: 'bore' } }, say: (d) => CHARGE_LOOKS[makeOf(d).charge].name, why: 'A camera shows the charge itself, in colour, and it costs a third.', after: 'A borescope looks into the port. It sees cracks that are open to it, and it cannot see whether the charge still holds to the case behind it. An X-ray from the side can.' },
@@ -107,7 +107,7 @@ export const FAILURES: Failure[] = [
   failure({
     key: 'summer', title: 'It worked all winter', part: 'case', page: 'motor/case-sizing', client: 'Marchbank Film Cars', from: 'Noor Castellan, effects', seed: 394, no: 5, blame: 'strength', wrong: 'wall',
     letter: ['Five of these motors pulled our camera car between November and May, and each of them was perfect.', 'The sixth burst on the first hot afternoon of the year. The car is well and so is everybody else, and the director has it from four sides and is delighted.', 'We are less delighted. There are six motors left, and August is still to come.'],
-    good: made('titanium', 1.3, { route: 'weld', look: 'rt', charge: 'xray' }, { caseOd: 150, insulation: 4.5, endInsulation: 6.8, grainLength: 785, port: { kind: 'star', points: 6, tipD: 98, valleyD: 51 }, throatD: 35.9, exitD: 115, propellant: 'c' }),
+    good: made('titanium', 1.3, { route: 'weld', look: 'rt', charge: 'xray' }, { caseOd: 150, insulation: 4.5, endInsulation: 6.8, grainLength: 785, port: { kind: 'star', points: 6, tipD: 98, valleyD: 51 }, throatD: 36.3, exitD: 115, propellant: 'c' }),
     changes: [
       { key: 'look', name: 'Check of the case', was: { make: { look: 'rt' } }, now: { make: { look: 'both' } }, say: looked, why: 'We never want to see a flaw again.', after: '' },
       { key: 'liner', name: 'Insulation behind the charge', was: { insulation: 4.5 }, now: { insulation: 4.9 }, say: (d) => `${d.insulation} mm`, why: 'The car has a wooden floor.', after: '' },
@@ -120,7 +120,7 @@ export const FAILURES: Failure[] = [
   failure({
     key: 'glass', title: 'Changed as little as possible', part: 'insulation', page: 'motor/composite-cases', client: 'Pellworth Rocket Club', from: 'Ines Halloran, secretary', seed: 5, no: 1, blame: 'insulation', wrong: 'case',
     letter: ['Our old motor has a steel case and has never given us any trouble. It is also too heavy for two members and a ladder.', 'So we had it made with a wound glass case, and to be safe we changed as little else as we could.', 'The second one flew well and came home smelling of hot varnish, with a soft case. The club now has ten motors that it does not dare to light.'],
-    good: made('d6ac', 0.95, { route: 'weld', look: 'both', charge: 'both' }, { caseOd: 170, insulation: 2.7, endInsulation: 12.5, grainLength: 710, port: { kind: 'slots', slots: 8, coreD: 63, slotW: 8.5, slotD: 102 }, throatD: 42, exitD: 150, propellant: 'b', closureMat: 'ti' }),
+    good: made('d6ac', 0.95, { route: 'weld', look: 'both', charge: 'both' }, { caseOd: 170, insulation: 2.7, endInsulation: 12.5, grainLength: 710, port: { kind: 'slots', slots: 8, coreD: 63, slotW: 8.5, slotD: 102 }, throatD: 42.3, exitD: 150, propellant: 'b', closureMat: 'ti' }),
     changes: [
       { key: 'exit', name: 'Exit of the nozzle', was: { exitD: 150 }, now: { exitD: 156.4 }, say: (d) => `${d.exitD} mm`, why: 'A little more push at no cost.', after: '' },
       { key: 'case', name: 'Material of the case', was: metal('d6ac', 0.95, { route: 'weld', look: 'both' }), now: metal('glass', 0.95, { route: 'wound', look: 'ut' }), say: (d) => `${nameOf(choiceOf('caseMat'), d)}, ${ROUTES[makeOf(d).route].name.toLowerCase()}`, why: 'To save weight. All the other sizes stayed as they were.', after: 'Steel does not mind such a temperature. A wound case is lighter, so it takes up less heat and gets hotter, and its resin softens at 130 °C. No number on the drawing was changed for the worse. The one that should have changed was not.' },

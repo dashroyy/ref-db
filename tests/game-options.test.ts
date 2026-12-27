@@ -38,9 +38,10 @@ test('designs from before the choices read as they did, byte for byte', () => {
   for (const p of ['star', 'circular', 'slots'] as const) { const d = setPort(SANDBOX, p); assert.ok(isPlain(d)); assert.deepEqual(fieldsOf(d, true), FIELDS.filter((f) => !f.port || f.port === p)); }
 });
 
-// version 5 had 04fdece1e0aaa129 (this test was skipped then). Version 6 moves 2 of the 24: the rival of 2-000p4 has a wall of 2.35 mm for 2.3, and that of 2-000pd, an end burner, a charge of 265 mm for 270 with a limit of 30.5 s for 31.1. No order of these comes from another draw
+// version 5 had 04fdece1e0aaa129 (this test was skipped then). Version 6 moves 2 of the 24: the rival of 2-000p4 has a wall of 2.35 mm for 2.3, and that of 2-000pd, an end burner, a charge of 265 mm for 270 with a limit of 30.5 s for 31.1. No order of these comes from another draw.
+// Version 7 (the throat waits until its surface is hot) moves all 24: 7 only in the bid or the sizes of the rival, 15 in a line too (the wear line of 8 of them to 1 to 2.5%, the others by a step of rounding), and 1-000p3 and 2-000pd come from another draw
 test('the orders and their rivals stay as they are while the generator does', { skip: GENERATOR !== 7 }, () => {
-  const text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? +q.toPrecision(8) : q)); assert.equal(digest(Array.from({ length: 24 }, (_, i) => text(makeOrder((1 + (i % 3)) as 1, 900 + i)))), 'fdad2e3bfd15c903');
+  const text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? +q.toPrecision(8) : q)); assert.equal(digest(Array.from({ length: 24 }, (_, i) => text(makeOrder((1 + (i % 3)) as 1, 900 + i)))), 'bead6cdd529695af');
 });
 
 test('junk gives a design that can be drawn and fired, or none, and never a hole', () => {
