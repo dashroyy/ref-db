@@ -1,7 +1,7 @@
 // Every machine of the hall can be told how far its step is, and says where the workpiece sits and where the tool meets it. The hall puts this round each station as it is built, so that a station
 // file only says what is its own: when its step is over (`done`), where its workpiece is (`seat`) and where its tool is (`tool`). For the stations that say nothing of it the table below knows.
 //   s.work(0.4)        the machine stands as it does at 40% of its step, and stays so until it is told again; the arc, the chips and what turns go on by the clock
-//   s.work(null)       it runs by itself again, round after round
+//   s.work(null)       it runs by itself again, round after round; so it does when another station is looked at
 //   s.anchors.work     an empty object in the middle of the workpiece, its axis along x; it goes along with the workpiece, and userData has { L, R }, m
 //   s.anchors.tool     an empty object where the tool meets the workpiece
 //   s.anchors.dock     an empty object in front of the machine, at the edge of the aisle, where the crane sets a case down or picks it up; its axis along x
@@ -15,7 +15,6 @@ export interface Size { R: number; L: number; Y: number; s: number }
 export interface Driven extends Station {
   /** s into the round at which the step is over. After it the machine goes back to where it began. */ done: number;
   /** How far the step is, 0–1, or null: it runs by itself. */ work(part: number | null): void; readonly part: number | null;
-  /** The moment of the round that is shown, when by itself it would be `t`. */ at(t: number): number;
   anchors: { work: THREE.Object3D; tool: THREE.Object3D; dock: THREE.Object3D }; swap(o: THREE.Object3D | null): void;
 }
 /** How many seconds at the end of a round a machine only goes back. */
@@ -31,13 +30,14 @@ export function seatOf(into: THREE.Object3D, at: V3, L: number, R: number, own: 
 /** In front of a machine, in its own axes, m: at the edge of the aisle, which begins as far in front of the machines as their row stands back from it. */
 export const dockOf = (key: StationKey, R: number): V3 => [0, Math.max(0.9, 0.5 + R), key === 'store' || key === 'gate' ? 1.9 : HALL.aisle[0] - HALL.back - 0.1];
 
-export function drive(s: Station, q: Size): Driven {
-  const work = s.seat?.place ?? new THREE.Object3D(), tool = new THREE.Object3D(), dock = new THREE.Object3D(), run = s.step.bind(s), done = s.done ?? s.time - (BACK[s.key] ?? 0); let part: number | null = null, other: THREE.Object3D | null = null;
+export function driven(s: Station, q: Size): Driven {
+  const work = s.seat?.place ?? new THREE.Object3D(), tool = new THREE.Object3D(), dock = new THREE.Object3D(), run = s.step.bind(s), hide = s.hide.bind(s), paint = s.paint, done = s.done ?? s.time - (BACK[s.key] ?? 0); let part: number | null = null, other: THREE.Object3D | null = null;
   if (!s.seat) { work.name = 'work'; work.position.set(0, q.Y, 0); work.userData = { L: q.L, R: q.R }; s.group.add(work); } tool.name = 'tool'; dock.name = 'dock'; s.group.add(tool, dock);
   dock.position.set(...dockOf(s.key, q.R));
   const point = () => { const p = s.tool?.() ?? s.close?.at() ?? [0, q.Y, 0], f = s.tool ? undefined : TOOL[s.key]; tool.position.set(...(f ? f(p, q) : p)); };
   const at = (t: number) => (part === null ? t : part * done), out = Object.assign(s, {
-    done, at, anchors: { work, tool, dock }, work(p: number | null) { part = p === null ? null : Math.min(1, Math.max(0, p)); }, step(t: number, clock: number) { run(t, clock); point(); },
+    done, anchors: { work, tool, dock }, work(p: number | null) { part = p === null ? null : Math.min(1, Math.max(0, p)); }, step(t: number, clock: number) { run(at(t), clock); point(); }, paint: paint && ((c: CanvasRenderingContext2D, w: number, h: number, t: number) => paint(c, w, h, at(t))),
+    /** Another station is looked at: this one runs by itself again, with what is its own. */ hide() { hide(); part = null; out.swap(null); },
     swap(o: THREE.Object3D | null) { if (other === o) return; other?.removeFromParent(); other = o; for (const w of s.seat?.own ?? []) w.visible = !o; if (o) work.add(o); },
   });
   Object.defineProperty(out, 'part', { get: () => part }); return out as unknown as Driven;

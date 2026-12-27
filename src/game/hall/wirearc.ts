@@ -58,7 +58,7 @@ export function wireStation(q: Shop): Station {
   const TIME = 21, REST = 5, from = 0.10, at = new THREE.Vector3(); let done = 0, live = false; const tip: [number, number, number] = [xt - r + t0 / 2, base, 0];
   return {
     done: TIME + 1.6, seat, tool: () => tip,
-    key: 'waam', group, time: TIME + REST, best: 0.62 * TIME, near: { x: [xb - 0.45, xt + 1.85], y: [0.25, hood + 0.05], z: [-0.4, 0.5] }, way: [0.50, 0.17, 1], close: { at: () => [xt - r * 0.8, base + H * (from + (1 - from) * done), 0.05], far: 1.15 + 1.1 * r, way: [0.18, 0.42, 1] },
+    key: 'waam', group, time: TIME + REST, best: 0.62 * TIME, near: { x: [xb - 0.45, xt + 1.85], y: [0.25, hood + 0.05], z: [-0.4, 0.5] }, way: [q.room > 9.5 ? 0.14 : 0.50, 0.17, 1] /* the rolls of the welder stand on the right, and for a long case they reach far into the picture */, close: { at: () => [xt - r * 0.8, base + H * (from + (1 - from) * done), 0.05], far: 1.15 + 1.1 * r, way: [0.18, 0.42, 1] },
     step(t, clock) {
       const on = t < TIME, a = Math.min(1, t / TIME), cool = on ? 1 : Math.exp(-(t - TIME) / 1.6), away = on ? 0 : smooth(0.3, 1.6, t - TIME) * (1 - smooth(REST - 1.1, REST, t - TIME)); done = a; if (on !== live) { live = on; propCue(on ? 'arc-on' : 'arc-off', group.localToWorld(at.set(xt - r, base, 0)).toArray()); }
       const fresh = !on && t - TIME > REST - 1.0, top = (fresh ? from : from + (1 - from) * a) * H, turn = clock * Math.min(0.85, 0.13 / r); spin.rotation.y = turn; u.uTop.value = top; u.uAt.value = -(turn % TAU); u.uHeat.value = fresh ? 0 : cool;
