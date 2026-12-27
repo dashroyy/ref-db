@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 // screens and labels are drawn on canvases: here they are drawn on nothing
-{ const pen: unknown = new Proxy(() => pen, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'width' ? 0 : pen), set: () => true, apply: () => pen }), g = globalThis as Record<string, unknown>; g.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => pen, style: {} }), fonts: { load: async () => [], check: () => true } }; g.Path2D ??= class { arc() { /* nothing is drawn */ } }; }
+{ const pen: unknown = new Proxy(() => pen, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'width' ? 0 : pen), set: () => true, apply: () => pen }), g = globalThis as Record<string, unknown>; g.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => pen, style: {} }), fonts: { load: async () => [], check: () => true } }; g.matchMedia ??= () => ({ matches: false }); g.Path2D ??= class { arc() { /* nothing is drawn */ } }; }
 const { ACTS } = await import('../src/game/hall/film/index.ts'), { makeMaterials } = await import('../src/game/materials.ts'), { makeSurface } = await import('../src/game/hall/surface.ts'), { makeWork } = await import('../src/game/hall/work.ts'), { buildMotor, sectionOf } = await import('../src/game/geometry.ts'), { apart } = await import('../src/game/hall/film/assembly.ts');
 import type { Act, Set3 } from '../src/game/hall/film/stage.ts';
 import type { Shop } from '../src/game/hall/station.ts';
