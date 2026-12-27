@@ -27,7 +27,7 @@ export function makeHallView(hooks: HallHooks) {
   };
   /** The words over the picture: the station, and what goes on there. */
   /** A case that is printed or deposited has no station of its own yet: the hall says where it comes from, at the gate and at the lathe. */
-  const ADDED: Partial<Record<StationKey, [route: string, says: string]>> = { gate: ['lpbf', 'A printed case is built at a print shop outside the house, and comes in here. The hall has no machine for it yet.'], bar: ['waam', 'A deposited case is laid down ring on ring outside the house. Here the lathe turns it to size.'] };
+  const ADDED: Partial<Record<StationKey, [route: string, says: string]>> = { gate: ['lpbf', 'A printed case is built at a print shop outside the house, and comes in here. The hall has no machine for it.'], bar: ['waam', 'A deposited case is laid down ring on ring outside the house. Here the lathe turns it to size.'] };
   const words = () => { const s = hall!.station; if (!s) return; const now = play ? play.scenes[play.i] : null, from = !closed && (!now || now.key === 'case' || now.key === 'tool') && ADDED[s.key]?.[0] === makeOf(hooks.design()).route ? ADDED[s.key]![1] : ''; set(name, now ? now.name : closed && s.key === 'bench' ? 'Borescope in the port' : closed ? 'X-ray of the closed motor' : from && s.key === 'bar' ? 'The lathe' : NAMES[s.key]); set(line, from ? from : now?.away ? 'This is done in another building.' : `${s.say()}.${s.key === 'pt' ? ' The mark is an example, not this case.' : s.key === 'rt' || (s.key === 'bench' && closed) ? ' The picture is an example.' : ''}`); };
 
   // ---- "Play the plan" ----
