@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { lookFor } from '../src/lib/game/asking.ts';
 import { pointsFor, sideOf } from '../src/lib/game/campaign.ts';
-import { CONTRACT, SANDBOX, addedOpen, burnBackOf, choose, readDesign, review, setField, toContract } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, addedOpen, burnBackOf, choose, maxExpected, readDesign, review, setField, toContract } from '../src/lib/game/contract.ts';
 import { ADDED, addedStock, loadsOf } from '../src/lib/game/cost.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import * as K from '../src/lib/game/make.ts';
@@ -14,7 +14,7 @@ import { addedIn, choicesOf, planOf, sayAdded, shareLost, termsOf } from '../src
 import { massOf } from '../src/lib/game/mass.ts';
 import { designOf } from '../src/lib/game/files.ts';
 import { MISSIONS, SPECIALS, missionOf, specialAt, specialOf } from '../src/lib/game/missions.ts';
-import type { MotorDesign } from '../src/lib/game/motor.ts';
+import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { NEWS, NEWS_TO } from '../src/lib/game/news.ts';
 import { wordsOf } from '../src/lib/game/options.ts';
 import { codeFor, draftFor, makeOrder, readCode } from '../src/lib/game/orders.ts';
@@ -82,14 +82,14 @@ test('the campaign and the demonstration are made without the two, the drawn ord
   assert.deepEqual(toContract(MISSIONS[0].draft, MISSIONS[0].order).kept, [], 'and a motor of before is not touched');
 });
 
-test('the special contract stands beside the campaign: a code of its own, a rival that bids its own motor, a draft that meets every line, and a case that is printed or deposited wins it', () => {
-  const s = SPECIALS[0], o = s.order; assert.equal(o.code, 'x-1'); assert.equal(o.level, 0); assert.equal(o.added, true); assert.equal(o.qty, 1); assert.equal(missionOf(o.code), null); assert.equal(specialOf('x-1'), s); assert.equal(specialAt(o.seed), s); assert.equal(specialOf('c-1'), null);
+test('the special contract stands beside the campaign: a code of its own, a rival that bids its own motor, a draft that meets every line, and a printed case wins it', () => {
+  const s = SPECIALS[0], o = s.order; assert.equal(o.code, 'x-1'); assert.equal(o.level, 0); assert.equal(o.added, true); assert.equal(o.qty, 2, 'not one: a customer takes one lost motor of every 20 or part of 20, and of a single motor that would be all of them'); assert.equal(missionOf(o.code), null); assert.equal(specialOf('x-1'), s); assert.equal(specialAt(o.seed), s); assert.equal(specialOf('c-1'), null);
   assert.deepEqual(readCode('x-1'), { level: 0, seed: o.seed }); assert.deepEqual(readCode('https://example.org/game/#c=x-1'), { level: 0, seed: o.seed }); assert.equal(readCode('x-9'), null); assert.equal(codeFor(0, o.seed), 'x-1'); assert.equal(makeOrder(0, o.seed), o); assert.equal(draftFor(o), s.draft);
   assert.ok(!MISSIONS.some((m) => m.order.seed === o.seed) && o.seed !== CONTRACT.seed, 'a seed of its own'); assert.equal(codeFor(0, CONTRACT.seed), CONTRACT.code); for (const m of MISSIONS) assert.equal(codeFor(0, m.order.seed), m.code);
   const r = sideOf(o.rival.design, o); assert.ok(r.r.pass, 'the rival meets every line'); for (const [a, b, tol] of [[r.mass, o.rival.mass, 0.006], [r.cost, o.rival.cost, 0.6], [r.days, o.rival.days, 0.06], [r.lost, o.rival.lost, 1e-9]]) assert.ok(Math.abs(a - b) <= tol, `${a} for ${b}`);
   assert.ok(review(s.draft, burnBackOf(s.draft), o).pass, 'the first draft meets every line'); assert.deepEqual(readDesign(JSON.parse(J(s.draft))), s.draft); assert.deepEqual(toContract(s.draft, o).design, s.draft); assert.equal(K.makeOf(s.draft).route, 'flow'); assert.ok(o.text.join(' ').length < 520 && /[Pp]rint/.test(o.text.join(' ')));
-  // the same motor with a quick cone, its case made in four ways: the tool and the stock are what the date waits for
-  const quick = choose(o.rival.design, 'coneMat', 'block'), made = (mat: string, m: Partial<K.Make>) => { const d = K.setMake(choose({ ...quick, make: undefined }, 'caseMat', mat), m), q = sideOf(d, o); assert.ok(q.r.pass, `${mat} ${m.route}`); return { days: q.days, cost: q.cost, points: pointsFor(o, q) }; };
+  // the same motor with a quick cone, its case made in four ways, each with the thinnest wall that meets the order, as a player would deliver it: the tool and the stock are what the date waits for
+  const quick = choose(o.rival.design, 'coneMat', 'block'), most = maxExpected(quick, fire(quick, { tempC: o.tHot, holds: true }, burnBackOf(quick))).p, made = (mat: string, m: Partial<K.Make>) => { const d0 = K.setMake(choose({ ...quick, make: undefined }, 'caseMat', mat), m), d = [1.01, 1.03, 1.06, 1.1, 1.15, 1.3].map((k) => setField(d0, 'wall', K.wallFor(d0, k * o.burstFactor, most), false)).find((e) => review(e, burnBackOf(e), o).pass) ?? d0, q = sideOf(d, o); assert.ok(q.r.pass, `${mat} ${m.route}`); return { days: q.days, cost: q.cost, points: pointsFor(o, q) }; };
   const bar = made('s4130', { route: 'bar', look: 'none' }), flow = made('maraging', { route: 'flow', look: 'ut' }), weld = made('maraging', { route: 'weld', look: 'rt' }), print = made('maraging', { route: 'lpbf', look: 'none' });
   assert.ok(print.days < bar.days - 6 && bar.days < weld.days - 10 && weld.days < flow.days - 10, J([print.days, bar.days, weld.days, flow.days])); assert.ok(print.cost > bar.cost, 'and it is paid for'); assert.ok(print.points > bar.points + 8 && bar.points > weld.points + 15, J([print.points, bar.points, weld.points, flow.points]));
   assert.deepEqual(K.addedFor('s4130', o.od), [], 'a case this small is not deposited: here it is the print or a usual route');
@@ -148,6 +148,9 @@ test('the page says it: the small print on every card of the two routes, their w
 test('three lessons on a printed case, each with a batch of its own', () => {
   const of = (key: string) => LESSONS.find((l) => l.key === key)!; assert.deepEqual(['notool', 'twenty', 'scanner'].map((k) => [of(k).qty, of(k).make, K.makeOf(of(k).start).route, K.makeOf(of(k).answer).route]), [[4, true, 'flow', 'lpbf'], [20, true, 'lpbf', 'weld'], [2, true, 'lpbf', 'lpbf']]);
   assert.equal(LESSONS.filter((l) => l.qty !== undefined).length, 3, 'the others plan twelve motors, as they did'); assert.equal(Math.round(planned(of('notool').start, 4).days), 90); assert.equal(Math.round(planned(of('notool').answer, 4).days), 63); assert.equal(Math.round(planned(of('twenty').start, 20).cost / 100), 124);
+  // what the end of the second lesson says about its own motor: the rollers pay from five, the weld is cheaper always, ten days later with four and no later with twenty
+  const twenty = of('twenty').start, by = (route: K.Route, look: K.Look, n: number) => planned(K.setMake(twenty, { route, look }), n); assert.equal([1, 2, 3, 4, 5, 6, 7].find((n) => by('flow', 'pt', n).cost < planned(twenty, n).cost), 5); for (const n of [1, 2, 4, 20]) assert.ok(by('weld', 'rt', n).cost < planned(twenty, n).cost, `${n}`);
+  assert.equal(Math.round(by('weld', 'rt', 4).days - planned(twenty, 4).days), 10); assert.ok(by('weld', 'rt', 20).days < planned(twenty, 20).days); assert.match(of('twenty').why, /here five for the rollers .* cheaper from the first motor on\. With four motors the print is still ready ten days before it, and with twenty that lead is gone/);
   assert.match(readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), /panel\.lesson \? lessonAt\(panel\.lesson\)\?\.qty \?\? QTY\.start : panel\.qty/, 'the Make tab plans the batch of the lesson');
 });
 

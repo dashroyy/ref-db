@@ -203,7 +203,7 @@ export const LESSONS: Lesson[] = [
   },
   // a case that is printed from powder: where it wins, where it loses, and what its inspection cannot do. Every number of it is a game value (ADDED_NOTE of make.ts)
   {
-    key: 'notool', title: 'No tool to wait for', showed: 'A printed case needs no tool and no forged stock: it is there first, until another step sets the date.', part: 'case', page: 'make/process-and-am', make: true, qty: 4, start: rolled,
+    key: 'notool', title: 'No tool to wait for', showed: 'A printed case waits for no tool and no forged stock, until another step sets the date.', part: 'case', page: 'make/process-and-am', make: true, qty: 4, start: rolled,
     task: 'Four of these small motors take 90 working days, and the customer has 65. Their cases are flow formed, and the rollers wait 55 days for their tools. Here a case may be printed from metal powder. Bring the days to 65 or fewer, with a burst factor of 1.5 and no more than 1 motor in 200 lost. The choices are in the Make tab.',
     goals: [between('Working days', (s) => planIn(4)(s).days, -Infinity, 65, '', 0), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), fewIn(4)],
     hint: 'Choose “Printed in a powder bed” as the route of the case. Its powder lies ready, and it needs no tool. Then read what the wall counts for: 0.80 of the metal while nobody has looked inside it. Choose the CT scan as well.',
@@ -211,15 +211,15 @@ export const LESSONS: Lesson[] = [
     answer: printed,
   },
   {
-    key: 'twenty', title: 'Twenty of them', showed: 'A machine hour does not get cheaper with the batch. A tool is shared by it.', part: 'case', page: 'make/process-and-am', make: true, qty: 20, start: printed,
+    key: 'twenty', title: 'Twenty of them', showed: 'A batch shares the price of a tool, but every case pays for its own machine hours.', part: 'case', page: 'make/process-and-am', make: true, qty: 20, start: printed,
     task: 'The four printed motors did well, and now the customer orders twenty. Printed, each costs about £12,400. Bring that to £9,500 or less, with a burst factor of 1.5 and no more than 1 motor in 200 lost.',
     goals: [{ label: 'Cost of one motor ≤ £9,500', now: (s) => `£${(Math.round(planIn(20)(s).cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => planIn(20)(s).cost <= 9500 }, between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), fewIn(20)],
     hint: 'Try each route, and read “Paid once” and “Each motor” in the bill. Rolled and welded, with an X-ray of the seam, has a tool to pay once, and twenty motors share it. So has flow forming.',
-    why: 'A printed case takes the same hours of a dear machine whether it is the first or the twentieth, so its price stays where it is. A tool costs much once, and little for each case after that. Divide the tool by the batch, and there is a number of motors from which it pays: here about four for the rollers of the flow former. Below that number print, and above it form or weld. Game values, all of them.',
+    why: 'A printed case takes the same hours of a dear machine whether it is the first or the twentieth, so its price stays where it is. A tool costs much once, and little for each case after that. Divide the tool by the batch, and there is a number of motors from which it pays: here five for the rollers of the flow former. The welded case is cheaper from the first motor on. With four motors the print is still ready ten days before it, and with twenty that lead is gone, because every case waits for the machine. Game values, all of them.',
     answer: setMake(printed, { route: 'weld', look: 'rt' }),
   },
   {
-    key: 'scanner', title: 'What the scanner cannot see', showed: 'A CT scan sees a share of what it scans: in a wide case the flaw that it misses can burst the wall.', part: 'case', page: 'make/ndt', make: true, qty: 2, start: scanned,
+    key: 'scanner', title: 'What the scanner cannot see', showed: 'A CT scan sees a share of what it scans, and what it misses can burst a wide case.', part: 'case', page: 'make/ndt', make: true, qty: 2, start: scanned,
     task: 'Two wide motors with printed cases, and each case is CT scanned. Still about one motor in 170 is lost, and the burst factor is only 1.16. Bring the losses to 1 in 200 or fewer and the burst factor to 1.5.',
     goals: [fewIn(2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2)],
     hint: 'Look at the drawing of the wall in the Make tab. In a case of 350 mm the scan finds 9 flaws in 10 from 0.53 mm, and a flaw of 0.49 mm bursts this wall. Make the flaw that bursts it the deeper one: more wall in Design, or hot isostatic pressing, which also shuts the pores inside the wall.',
