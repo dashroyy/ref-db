@@ -18,6 +18,15 @@ export const AIR = /* glsl */ `uniform vec3 uLampP[3], uLampD[3], uLampC, uFlame
     if (uFlameI > 0.0) for (int k = 0; k < 6; k++){ float v = v0 + (float(k) + 0.5) * dv, h = D * cosh(v), x = o.x + d.x * (tc + D * sinh(v) / s); flame += atan(h * uBody.y, h * h + x * (x - uBody.y)) * droplets(-tanh(v) * s); }
     return uMist * (uLampC * lamps + uFlameC * uFlameI * flame * dv / (s * uBody.y)); }`;
 
+/** Rain far off is no longer drops but a curtain of fine streaks, and at night it is seen only where a lamp or the flame lights it: so the light in the air is broken up by it, for no light of its own. Three sheets, 8, 17 and 34 m away, of
+ * which each falls as fast as it is far, and leans with the wind. `fall`: the wind along x and z, m/s, the time, s, and 1 while it rains. The mean stays 1. */
+export const CURTAIN = /* glsl */ `uniform vec4 uFall;
+  float drop1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float curtain(vec3 d, float far){ float flat_ = max(length(d.xz), 0.2), az = atan(d.z, d.x), up = d.y / flat_, lean = (uFall.y * d.x - uFall.x * d.z) / flat_ / 6.5, px = length(vec2(dFdx(up), dFdy(up))) + 1e-5, sum = 0.0, R = 8.0;
+    for (int i = 0; i < 3; i++) { if (R < far) { vec2 q = vec2(az * R + up * R * lean, up * R + uFall.z * (6.0 + float(i))); float w = 0.085 + 0.02 * float(i), c = floor(q.x / w), h = drop1(vec2(c, 3.0 + float(i))), y = q.y / 1.1 + h * 9.0, n = floor(y), k = drop1(vec2(c + 0.5 * n, n + 17.0 * float(i))), x = (fract(q.x / w) - 0.2 - 0.6 * k) * w, wide = max(0.0022, 0.75 * px * R), long_ = 0.10 + 0.12 * h;
+        sum += min(1.0, 0.0022 / (0.75 * px * R) + 0.25) * smoothstep(wide, 0.0, abs(x)) * smoothstep(long_, 0.6 * long_, abs(fract(y) - 0.5)) * (0.4 + 0.9 * k); } R *= 2.07; }
+    return 0.80 + 3.4 * sum; }`;
+
 export const airUniforms = () => { const v = () => Array.from({ length: 3 }, () => new THREE.Vector3()); return { uLampP: { value: v() }, uLampD: { value: v() }, uLampC: { value: new THREE.Color() }, uFlameC: { value: new THREE.Color() }, uLampI: { value: [0, 0, 0] }, uMist: { value: 0 }, uFlameI: { value: 0 }, uBody: { value: new THREE.Vector4(0, 1, 0, 0) }, uCone: { value: new THREE.Vector2(0.9, 1) } }; };
 export type Air = ReturnType<typeof airUniforms>;
 /** Take over the lamps of the range as they stand and shine. Those that are out cost nothing. */

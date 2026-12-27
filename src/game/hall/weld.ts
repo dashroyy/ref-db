@@ -59,7 +59,7 @@ export function weldStation(q: Shop): Station {
       q.lamp.at.set(at3.x, at3.y + 0.13 * s, at3.z + 0.05); q.lamp.color.setRGB(0.66, 0.80, 1); q.lamp.power = live * f * 1.7 * s;
     },
     hide() { for (const o of [arc, sparks, wisp]) o.mesh.visible = false; },
-    say: () => `Seam ${Math.round(100 * done)}%`, paint: (g, w, h) => sheet(g, w, h, 'Seam welder', [['Diameter', mm(2 * R)], ['Wall', mm(q.work.size.wall, 1)], ['Length', mm(L)], ['Seam done', `${Math.round(100 * done)}%`]], done),
+    say: () => `Seam ${Math.round(100 * done)}%`, works: () => done < 1, paint: (g, w, h) => sheet(g, w, h, 'Seam welder', [['Diameter', mm(2 * R)], ['Wall', mm(q.work.size.wall, 1)], ['Length', mm(L)], ['Seam done', `${Math.round(100 * done)}%`]], done),
     dispose() { tube.geometry.dispose(); q.world.remove(sparks.mesh, wisp.mesh); },
   };
 }

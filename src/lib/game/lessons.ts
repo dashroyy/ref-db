@@ -207,7 +207,7 @@ export const LESSONS: Lesson[] = [
     task: 'Four of these small motors take 90 working days, and the customer has 65. Their cases are flow formed, and the rollers wait 55 days for their tools. Here a case may be printed from metal powder. Bring the days to 65 or fewer, with a burst factor of 1.5 and no more than 1 motor in 200 lost. The choices are in the Make tab.',
     goals: [between('Working days', (s) => planIn(4)(s).days, -Infinity, 65, '', 0), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), fewIn(4)],
     hint: 'Choose “Printed in a powder bed” as the route of the case. Its powder lies ready, and it needs no tool. Then read what the wall counts for: 0.80 of the metal while nobody has looked inside it. Choose the CT scan as well.',
-    why: 'Tools and forged stock are ordered and waited for. Powder lies on a shelf. So a printed case is there weeks sooner, and with four motors nobody misses the tool. Look at the bars now: the core for the port sets the date, so a still faster case would save nothing more. The price is the machine: each case takes it for a day, the fourth as long as the first. All of these numbers are game values, because public data on printed motor cases do not exist.',
+    why: 'Tools and forged stock are ordered and waited for. Powder lies on a shelf. So a printed case is there weeks sooner, and with four motors nobody misses the tool. Look at the bars now: the core for the port sets the date, so a still faster case would save nothing more. The price is the machine: each case takes it for a day, the fourth as long as the first. All of these numbers are game values, because we found no public data on printed motor cases.',
     answer: printed,
   },
   {

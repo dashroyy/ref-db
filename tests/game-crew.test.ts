@@ -231,3 +231,12 @@ test('one door slams before the ignition, the last one, however many people ther
 test('the people are off until the player turns them on', () => {
   const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /localStorage\.getItem\(FOLK_KEY\) === 'yes'; \} catch \{ return false; \}/); assert.match(page, /localStorage\.setItem\(FOLK_KEY, v \? 'yes' : 'no'\)/);
 });
+
+test('the figures stay in the background: charcoal by day and in the hall, a silhouette at night, and gone right in front of the lens', async () => {
+  const { HALL_CLOTH, clothAt, nearSeen } = await import('../src/lib/game/crew.ts'), { readFileSync } = await import('node:fs'), read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  assert.deepEqual(clothAt(1), [0.036, 0.040, 0.046], 'at night as it was'); const [night, dusk, day] = [1, 0.5, 0].map((n) => clothAt(n)[1]); assert.ok(day === night && Math.abs(dusk - 0.8 * night) < 1e-12, `${night}, ${dusk}, ${day}: by day twice what it was, and no more than at night`);
+  assert.ok(day < 0.12 && Math.max(...HALL_CLOTH) < 0.15 && Math.min(...HALL_CLOTH) >= 2 * 0.04, 'dark cloth all the same: under 15% of the light comes back');
+  assert.ok(!nearSeen(0) && !nearSeen(4.9) && nearSeen(5.1) && nearSeen(40), 'nearer than 5 m a figure is left out'); assert.ok(!nearSeen(5.3, false) && nearSeen(5.7, false) && nearSeen(5.3, true), 'and it comes back a little further away, so that it does not flicker on the line');
+  const people = read('src/game/people.ts'), folk = read('src/game/hall/folk.ts'); assert.match(people, /u\.uTone\.value\.setRGB\(\.\.\.clothAt\(q\.night\)\)/); assert.match(people, /crew\.add\(J, o, \(fade < 1 \? fade : 1\) \* apart\[i\], l\)/); assert.match(people, /shows\[i\] = nearSeen\(Math\.hypot\(p\.x - J\[o\], p\.z - J\[o \+ PARTS\.z\]\), shows\[i\]\)/); assert.match(people, /held\.add\(q, fade \* close\(q\.at\[0\], q\.at\[2\]\)/, 'what they hold goes with them');
+  assert.match(folk, /u\.uTone\.value\.setRGB\(\.\.\.HALL_CLOTH\)/);
+});

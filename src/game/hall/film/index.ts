@@ -2,7 +2,7 @@
 import type { ActKey } from '../../../lib/game/film.ts';
 import { closureAct, jointAct, liningAct, nozzleAct, partsAct, readyAct } from './assembly.ts';
 import { chargeAct, drawingAct } from './board.ts';
-import { depositAct, heatAct, pressAct, printAct, rollAct, stockAct } from './shaping.ts';
+import { heatAct, pressAct, printAct, rollAct, stockAct } from './shaping.ts';
 import type { Maker } from './stage.ts';
 
-export const ACTS: Record<ActKey, Maker> = { drawing: drawingAct, stock: stockAct, roll: rollAct, print: printAct, deposit: depositAct, heat: heatAct, press: pressAct, lining: liningAct, charge: chargeAct, closure: closureAct, nozzle: nozzleAct, parts: partsAct, joint: jointAct, ready: readyAct };
+export const ACTS: Record<ActKey, Maker> = { drawing: drawingAct, stock: stockAct, roll: rollAct, print: printAct, heat: heatAct, press: pressAct, lining: liningAct, charge: chargeAct, closure: closureAct, nozzle: nozzleAct, parts: partsAct, joint: jointAct, ready: readyAct };

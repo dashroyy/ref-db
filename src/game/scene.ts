@@ -10,6 +10,7 @@ import { CASE_METALS, CLOSURES, CONES, INSERTS } from '../lib/game/stock.ts';
 import { fire, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 import { overall, solidsOf, sizeOf, type PartKey, type Pt } from '../lib/game/outline.ts';
 import { burnsAt, chargeAt, coreAt, flameAt } from '../lib/game/scenery.ts';
+import { JETS, jetPicture } from '../lib/game/jetdraw.ts';
 import { h } from './dom.ts';
 
 export const W = 640, H = 360;
@@ -75,11 +76,9 @@ export function pens(g: CanvasRenderingContext2D, t: number, T: number) {
     tick(x: number, y: number, ok: boolean, s = 5) { g.strokeStyle = ok ? INK.good : INK.bad; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); if (ok) { g.moveTo(x - s, y); g.lineTo(x - s * 0.25, y + s * 0.75); g.lineTo(x + s, y - s * 0.85); } else { g.moveTo(x - s * 0.8, y - s * 0.8); g.lineTo(x + s * 0.8, y + s * 0.8); g.moveTo(x + s * 0.8, y - s * 0.8); g.lineTo(x - s * 0.8, y + s * 0.8); } g.stroke(); g.lineCap = 'butt'; },
     /** The jet behind an exit of radius r. `power` 0 to 1. */
     jet(x: number, y: number, r: number, power: number, L = 190) {
-      if (power <= 0.01) return; const len = L * (0.35 + 0.65 * power), sway = Math.sin(t * 31) * 0.02 + Math.sin(t * 47) * 0.015; g.save(); g.globalCompositeOperation = 'lighter';
-      const N = 14; for (let i = 0; i < N; i++) { const v = i / (N - 1), wide = mix(2.05, 0.3, v ** 0.8), l = mix(1, 0.3, v), e = len * l * (1 + sway), tone = v < 0.45 ? `255,${Math.round(mix(88, 150, v / 0.45))},${Math.round(mix(18, 60, v / 0.45))}` : `255,${Math.round(mix(150, 248, (v - 0.45) / 0.55))},${Math.round(mix(60, 228, (v - 0.45) / 0.55))}`, a = mix(0.075, 0.24, v), y0 = r * mix(1, 0.5, v), G = g.createLinearGradient(x, 0, x + e, 0);
-        G.addColorStop(0, `rgba(${tone},${a * power})`); G.addColorStop(0.5, `rgba(${tone},${a * power * 0.6})`); G.addColorStop(1, `rgba(${tone},0)`); g.fillStyle = G; g.beginPath(); g.moveTo(x, y - y0); g.bezierCurveTo(x + 0.22 * e, y - r * (0.62 + 0.5 * wide), x + 0.62 * e, y - r * wide, x + e, y); g.bezierCurveTo(x + 0.62 * e, y + r * wide, x + 0.22 * e, y + r * (0.62 + 0.5 * wide), x, y + y0); g.closePath(); g.fill(); }
-      for (let i = 1; i <= 4; i++) { const dx = x + i * r * 2.3 * (1 + 0.02 * Math.sin(t * 23 + i)), G = g.createRadialGradient(dx, y, 0, dx, y, r * (1 - i * 0.13)); G.addColorStop(0, `rgba(255,240,205,${0.5 * power * (1 - i / 5.5)})`); G.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = G; g.fillRect(dx - r, y - r, 2 * r, 2 * r); }
-      for (let i = 0; i < 46; i++) { const v = (t * (0.9 + 0.8 * luck(i)) + luck(i, 1)) % 1, a = (luck(i, 2) - 0.5) * 2; at((1 - v) * 0.8 * power, () => { g.fillStyle = '#ffd7a0'; g.fillRect(x + v * len * 1.25, y + a * r * (0.6 + 1.5 * v), 2.6, 1.1); }); } g.restore();
+      if (power <= 0.01) return; const len = L * (0.5 + 0.5 * power) * (1 + Math.sin(t * 31) * 0.02 + Math.sin(t * 47) * 0.015), one = jetOf(Math.floor(t * 24) % JETS.frames); g.save(); g.globalCompositeOperation = 'lighter';
+      if (one) at(Math.min(1, 4 * power) /* a weak flame is shorter, not greyer */, () => g.drawImage(one, x, y - JETS.side * r, JETS.along * len, 2 * JETS.side * r));
+      g.lineCap = 'round'; for (let i = 0; i < 34; i++) { const v = (t * (0.7 + 0.7 * luck(i)) + luck(i, 1)) % 1, a = (luck(i, 2) - 0.5) * 2, q = 1 - (1 - v) ** 1.6, X = x + 1.3 * len * q, Y = y + a * r * (0.5 + 1.9 * q) + 0.5 * r * luck(i, 3) * v * v, l = (1.6 + 5 * luck(i, 4)) * (1 - 0.7 * v); at((1 - v) ** 1.4 * 0.85 * power * (v < 0.06 ? v / 0.06 : 1), () => { g.strokeStyle = v < 0.45 ? '#ffe2b4' : '#ff9d4a'; g.lineWidth = 0.5 + 0.8 * luck(i, 5); g.beginPath(); g.moveTo(X, Y); g.lineTo(X + l, Y + (a * r * 1.2 * l) / len); g.stroke(); }); } g.restore(); // sparks: short strokes that leave with the gas, slow down and fall a little
     },
     /** The motor cut open, as the bench has it. Gives back where things are, in units of the sheet. */
     motor(d: MotorDesign, s: Stand) {
@@ -98,6 +97,9 @@ export function pens(g: CanvasRenderingContext2D, t: number, T: number) {
   };
   return q;
 }
+
+/** The pictures of the jet, each made when it is first drawn. */
+const jets: (HTMLCanvasElement | null)[] = [], jetOf = (k: number) => { if (jets[k] === undefined) { const c = typeof ImageData === 'undefined' ? null /* a test */ : document.createElement('canvas'), q = c ? Object.assign(c, { width: JETS.w, height: JETS.h }).getContext('2d') : null; if (q) q.putImageData(new ImageData(jetPicture(k), JETS.w, JETS.h), 0, 0); jets[k] = q ? c : null; } return jets[k]; };
 
 /** Plays a scene in a box, over and over. It stands still while it is out of sight, while the page is hidden, and with reduced motion. */
 export function makePlayer(box: HTMLElement, first: Scene, o: { loop?: boolean; on?: (t: number) => void } = {}) {

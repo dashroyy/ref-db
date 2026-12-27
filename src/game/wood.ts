@@ -2,6 +2,7 @@
 // round masses, and each mass of small cards with a spray of leaves on them, so it has depth from every side. How much
 // sun and sky reaches a card is worked out once, through all the crowns on the way: that gives the light and the dark in the wood.
 import * as THREE from 'three';
+import { DAY_GRADE, GRADE } from '../lib/game/seen.ts';
 import { rng } from './materials.ts';
 
 /** The edge of the wood: its distance from (4, 0), m, at an angle. The ground is drawn with the same line. */
@@ -48,8 +49,9 @@ export function crownStrip(blobs: readonly (readonly number[])[], trunks: readon
   for (let i = 0; i < out.length; i++) out[i] = 255 * Math.exp(-deep[i]); return out;
 }
 
+const DULL = DAY_GRADE ? `if (uSunC.g > 0.6) c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), ${GRADE.dull});` : ''; // by day leaves are less green in a photograph
 const LIGHT = /* glsl */ `uniform vec3 uSun, uSunC, uSkyC, uFog, uFireC; uniform vec4 uFire; uniform float uView, uDens, uHard; uniform sampler2D uCrowns; ${EDGE_GLSL} ${FAR_GLSL}
-  vec3 airy(vec3 c, float d){ float f = d * uDens; return mix(uFog, c, exp(-f * f)); }
+  vec3 airy(vec3 c, float d){ float f = d * uDens;${DULL} return mix(uFog, c, exp(-f * f)); }
   float crowns(vec3 p, float back){ vec3 q = uFire.xyz + (p - uFire.xyz) * back - vec3(${CX}.0, ${CY}, 0.0); vec4 t = textureLod(uCrowns, vec2(atan(q.z, q.x) / 6.28319, q.y / (length(q.xz) * ${UP})), 0.0); return back > 0.0 ? t.r : 1.0; } // what the front row lets through at the place where the light crosses it: when the flame moves, the shadows of the crowns and trunks move in the wood behind
   float passed(vec3 p){ vec2 c = p.xz - vec2(${CX}.0, 0.0); float R = length(c), in_ = R > 25.0 ? R - edgeAt(atan(c.y, c.x)) : 0.0; return mix(1.0, crowns(p, 1.0 - (in_ - 1.5) / R), smoothstep(2.5, 5.0, in_)) * mix(1.0, 0.22, smoothstep(9.0, 20.0, in_)); }
   vec3 fire(vec3 p, vec3 N){ vec3 l = uFire.xyz - p; float d2 = dot(l, l), c = dot(N, l) / sqrt(d2); return uFireC * farLight(uFire.w, d2) * (uHard > 0.5 ? 0.8 : passed(p)) * mix(mix(0.38, 0.07, smoothstep(14.0, 48.0, sqrt(d2))), 1.0, smoothstep(-0.35, 1.0, c)); } // the side of a crown that is turned away is dark: only a little comes through the leaves. A bush close to the flame is thin, and glows through
@@ -118,7 +120,7 @@ export function* woodSteps(tile: THREE.IUniform) {
       void main(){ vec4 t = texture2D(uLeaf, vUv.xy, uHard > 0.5 ? 0.0 : -0.6); float a = uHard > 0.5 ? step(0.5, t.a) : clamp((t.a - 0.5) / max(1.7 * fwidth(t.a), 0.02) + 0.5, 0.0, 1.0); /* finer than the size on the screen asks for, with a soft edge: leaves and no flakes */ if (a < 0.04) discard; if (sensed(10.5 + 2.2 * vG.x + 0.8 * t.r)) return;
         vec3 own = vec3(vUv.zw + 0.9 * (vec2(t.g, fract(t.g * 7.3)) - 0.5), 0.55); float nl = (own.x * vS.x + own.y * vS.y + vS.z) * inversesqrt(dot(own, own)), ny = clamp(vY.z + 0.6 * (own.x * vY.x + own.y * vY.y), -1.0, 1.0); // the crown is round, and so is each spray in it: both have a light side and a dark one
         float lit = vG.x * mix(0.16 + 1.10 * smoothstep(-0.45, 0.85, nl), 1.0, vS.w) * (0.42 + 0.95 * t.r) * (0.45 + 0.75 * t.b); vec3 alb = vC * (0.80 + 0.40 * fract(t.g * 3.7)) * mix(vec3(1.0), vec3(1.25, 1.02, 0.7), 0.5 * step(0.86, t.g));
-        vec3 c = alb * (uSunC * (lit + vG.z * t.b * vec3(1.5, 1.7, 0.6)) + uSkyC * vG.y * (0.60 + 0.40 * ny) * (0.35 + 0.85 * t.b) + vFire * (0.25 + 0.75 * t.r) * (0.4 + 0.8 * t.b)); gl_FragColor = vec4(mix(uFog, c, vF), a); }`,
+        vec3 c = alb * (uSunC * (lit + vG.z * t.b * vec3(1.5, 1.7, 0.6)) + uSkyC * vG.y * (0.60 + 0.40 * ny) * (0.35 + 0.85 * t.b) + vFire * (0.25 + 0.75 * t.r) * (0.4 + 0.8 * t.b)); ${DULL} gl_FragColor = vec4(mix(uFog, c, vF), a); }`,
   });
   const quad = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], meshes: { m: THREE.Mesh; list: Card[]; main: number; L: THREE.InstancedBufferAttribute }[] = [];
   const mesh = (list: Card[], from: [number, number]) => {

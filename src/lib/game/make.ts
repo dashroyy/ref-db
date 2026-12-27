@@ -42,9 +42,9 @@ export type ChargeLook = 'none' | 'bore' | 'xray' | 'both';
 export interface Make { route: RouteKey; look: Look; proof: number; charge: ChargeLook; hip?: true }
 
 /** The small print of every card about printed or deposited metal. */
-export const ADDED_NOTE = 'A young process. Public data on printed motor cases do not exist: its flaw rates, prices and days are game values.';
+export const ADDED_NOTE = 'A young process. We found no public data on printed motor cases: its flaw rates, prices and days are game values.';
 /** The same for the foot of a plan with such a case: there the note below it does not hold. */
-export const ADDED_ALL = 'Of a printed or deposited case everything here is a game value, also what its wall counts for and what a CT scan finds. Public data on such cases do not exist.';
+export const ADDED_ALL = 'Of a printed or deposited case everything here is a game value, also what its wall counts for and what a CT scan finds. We found no public data on such cases.';
 /** For the routes of a contract that is made without the two: those of the campaign, and the demonstration. */
 export const ADDED_SHUT = 'This contract is made by the four usual routes. A case can be printed or deposited in the drawn orders, in the special contract and in the sandbox.';
 export const GAME_NOTE = 'Flaw rates, flaw sizes, prices, the work on bolts and threads, and days are game values for comparing choices. The strength of a flawed wall, what each method finds in metal and the joint efficiencies are those of the site.';
@@ -69,7 +69,7 @@ export const ROUTES: Record<RouteKey, Route> = {
   waam: { name: 'Wire arc deposited', about: 'A welding robot lays the case down ring on ring, and a lathe turns it to size. Little metal is wasted. The whole wall is weld metal, and counts as a seam.', page: 'make/process-and-am', flaw: 'lack of fusion between beads', thin: 0.01, per: 1, med: 0.25, sd: 0.45, flat: [0.05, 0.3], open: 0.3, tough: 0.75, tool: 800, work: 250, lr: 0.98, buy: 2, days: [3, 2, 0] },
 };
 /**
- * The two routes that add metal. GAME, all of it: public data on printed or deposited motor cases do not exist, so the shapes follow what is published on other hardware and the numbers are chosen.
+ * The two routes that add metal. GAME, all of it: no public data on printed or deposited motor cases were found, so the shapes follow what is published on other hardware and the numbers are chosen.
  * `bed`: the widest case that fits the powder bed, mm, and `tall`: the longest piece; a longer case is printed in pieces with a girth weld between them. `scatter`: of the strength, one standard deviation.
  * `counts`: what a printed wall counts for on paper, by what has been done to it. `left`: the share of the flaws inside the wall that hot isostatic pressing leaves; one that reaches a surface stays. `toughHip`: K_IC after it ÷ K_IC of the metal.
  */
@@ -91,7 +91,7 @@ export const LOOKS: Record<Look, Method> = {
   ct: { name: 'CT scan', about: 'Many X-ray pictures make one picture in depth. It finds pores from about 1/700 of the diameter: fine in a small case, coarse in a wide one. Flat flaws hide from it.', page: 'make/process-and-am', cost: 260, days: [2, 0.15] },
 };
 /** GAME. Hot isostatic pressing of a printed case, at an outside house: £ for a load of the furnace, and the days that it adds for the batch (cost.ts, plan.ts). `short` and `none`: a case without it. */
-export const HIP = { name: 'Hot isostatic pressing', short: 'Stress relief and ageing', about: 'Heat and gas pressure squeeze the pores inside the wall shut. One that reaches a surface stays open. It is done outside the house, and it takes days.', none: 'The case is stress relieved and aged, and no more. Pores stay as they were printed.', page: 'make/process-and-am' };
+export const HIP = { name: 'Hot isostatic pressing', short: 'Stress relief and ageing', about: 'Heat and gas pressure squeeze the pores inside the wall shut. One that reaches a surface stays open. It takes days.', none: 'The case is stress relieved and aged, and no more. Pores stay as they were printed.', page: 'make/process-and-am' };
 /** The proof factors to choose from. The site recommends none: a contract says which one it wants. */
 export const PROOFS: { factor: number; name: string; about: string; page: string }[] = [
   { factor: 0, name: 'None', about: 'The first full pressure is the firing.', page: 'verify/proof-testing' },
@@ -125,7 +125,7 @@ export const waysOf = (d: MotorDesign, added = true): RouteKey[] => [...routesFo
 export function whyNot(d: MotorDesign, route: 'lpbf' | 'waam'): string {
   const mat = matOf(d), fam = familyOf(mat), name = CASE_METALS[mat].name.replace(/,.*$/, ''); if (fam === 'wound' || addedFor(mat, d.caseOd).includes(route)) return '';
   if (route === 'lpbf' && PRINTS.includes(mat)) return `A printed case has to fit the powder bed, which takes ${PRINT.bed} mm. This one is ${d.caseOd} mm.`; if (route === 'waam' && WIRES.includes(mat)) return `A case of ${d.caseOd} mm is too small to deposit: the bead is wide, and that route begins at ${ARC.from} mm.`; const how = route === 'lpbf' ? 'printed' : 'deposited';
-  return fam === 'al' || fam === 'mg' ? `${name} is not ${how}: it tears as the melt freezes.` : fam === 'ti' ? `${name} is not ${how} here: there are no public data on it as ${how} metal.` : route === 'lpbf' ? `${name} is not printed here: a steel with this much carbon tends to crack as it is printed, and there are no public data on such a case.` : `${name} is not deposited here: there are no public data on a deposited case in it.`;
+  return fam === 'al' || fam === 'mg' ? `${name} is not ${how}: it tears as the melt freezes.` : fam === 'ti' ? `${name} is not ${how} here: we found no public data on it as ${how} metal.` : route === 'lpbf' ? `${name} is not printed here: a steel with this much carbon tends to crack as it is printed, and we found no public data on such a case.` : `${name} is not deposited here: we found no public data on a deposited case in it.`;
 }
 /** Penetrant needs a metal surface, and a smooth one: the skin of a printed case is as it was built, so there it is a CT scan or nothing. */
 export const looksFor = (route: RouteKey): Look[] => (route === 'wound' ? ['none', 'rt', 'ut', 'both'] : route === 'lpbf' ? ['none', 'ct'] : ['none', 'pt', 'rt', 'ut', 'both']);

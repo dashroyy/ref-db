@@ -5,7 +5,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { HALL, type HallPlan } from '../../lib/game/hallplan.ts';
 import type { Surface } from './surface.ts';
 
-const AREAS = 12;
+const AREAS = 16;
 export function makeFloor(S: Surface) {
   const u = { uAreas: { value: Array.from({ length: AREAS }, () => new THREE.Vector4(0, 0, -1, 0)) }, uKinds: { value: new Array(AREAS).fill(0) as number[] }, uGlass: { value: 1 } };
   const LOOK = /* glsl */ `

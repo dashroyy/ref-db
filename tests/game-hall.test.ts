@@ -16,9 +16,9 @@ const plans = all().map((d) => ({ d, p: planned(d) }));
 
 test('every choice of Make has its own station in the hall', () => {
   for (const route of ['weld', 'flow', 'bar', 'wound'] as const) assert.equal(stationOf('route', { route, look: 'none', proof: 0, charge: 'none' }), route);
-  const m = (x: Partial<Make>): Make => ({ route: 'weld', look: 'none', proof: 0, charge: 'none', ...x }), at: Record<Look, string> = { none: 'weld', pt: 'pt', rt: 'rt', ut: 'ut', both: 'rt', ct: 'rt' }; for (const look of Object.keys(LOOKS) as Look[]) assert.equal(stationOf('look', m({ look })), at[look], look);
-  // a printed case comes from a print shop outside the house, and a deposited one is turned on the lathe: the hall has no station of their own for them yet
-  assert.equal(stationOf('route', m({ route: 'lpbf' })), 'gate'); assert.equal(stationOf('route', m({ route: 'waam' })), 'bar'); assert.equal(stationOf('hip', m({ route: 'lpbf', hip: true })), 'gate'); assert.equal(stationOf('look', m({ route: 'lpbf', look: 'none' })), 'gate');
+  const m = (x: Partial<Make>): Make => ({ route: 'weld', look: 'none', proof: 0, charge: 'none', ...x }), at: Record<Look, string> = { none: 'weld', pt: 'pt', rt: 'rt', ut: 'ut', both: 'rt', ct: 'ct' }; for (const look of Object.keys(LOOKS) as Look[]) assert.equal(stationOf('look', m({ look })), at[look], look);
+  // the two ways that add metal, and the hot press, have machines of their own (corners.ts)
+  assert.equal(stationOf('route', m({ route: 'lpbf' })), 'lpbf'); assert.equal(stationOf('route', m({ route: 'waam' })), 'waam'); assert.equal(stationOf('hip', m({ route: 'lpbf', hip: true })), 'hip'); assert.equal(stationOf('look', m({ route: 'lpbf', look: 'none' })), 'lpbf');
   assert.equal(stationOf('proof', m({ proof: 1.25 })), 'proof'); assert.equal(stationOf('proof', m({})), 'weld'); const c: Record<ChargeLook, string> = { none: 'weld', bore: 'bench', xray: 'rt', both: 'rt' }; for (const charge of Object.keys(CHARGE_LOOKS) as ChargeLook[]) assert.equal(stationOf('charge', m({ charge })), c[charge], charge);
 });
 

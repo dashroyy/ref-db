@@ -48,7 +48,7 @@ export function flowStation(q: Shop): Station {
       const turn = clock * 7.4; spin.rotation.x = turn; A.forEach((at, i) => { X.makeRotationX(-turn * (rp / rr)); T.makeTranslation(0, R + rr, 0); X.premultiply(T).premultiply(T.makeRotationX(at)).premultiply(T.makeTranslation(0, Y, 0)); rollers.setMatrixAt(i, X); }); rollers.instanceMatrix.needsUpdate = true;
       drops.forEach((d, i) => { d.mesh.visible = on; group.localToWorld(v.set(x + 0.02 * s, Y + (i ? R * 0.7 : R * 0.86), i ? R * 0.8 : R * 0.6)); d.set(clock, v.toArray(), 0, on ? 1 : 0); }); q.lamp.power = 0;
     },
-    hide() { for (const d of drops) d.mesh.visible = false; }, say: () => `Length ${mm(grown)}`,
+    hide() { for (const d of drops) d.mesh.visible = false; }, say: () => `Length ${mm(grown)}`, works: () => part < 1,
     paint: (g_, w, h) => sheet(g_, w, h, 'Flow former', [['Ring before', `${mm(thick, 1)} thick`], ['Wall after', mm(wall, 1)], ['Length now', mm(grown)], ['Length wanted', mm(L)]], part),
     dispose() { tube.geometry.dispose(); coat.done(); raw.dispose(); for (const d of drops) q.world.remove(d.mesh); },
   };
@@ -91,7 +91,7 @@ export function barStation(q: Shop): Station {
   return {
     key: 'bar', group, time: TIME + REST, done: TIME, best: 8.2, near: { x: [xh + 0.05, bed1 + 0.42], y: [top - 0.42, Math.max(1.3, hy + 0.06 * s)], z: [-zw, zw + 0.1] }, way: [0.62, 0.40, 1], close: { at: () => lathe.at() ?? [carriage.position.x - 0.03 * s, Y, 0.75 * R], far: 1.0 * Math.max(0.55, s) + R, way: [0.75, 0.62, 1] },
     step(t, clock) { lathe.off(); go(t, clock); }, film: lathe.film,
-    hide() { drops.mesh.visible = smoke.mesh.visible = false; }, say: () => `Turned ${mm(part * L)} of ${mm(L)}`,
+    hide() { drops.mesh.visible = smoke.mesh.visible = false; }, say: () => `Turned ${mm(part * L)} of ${mm(L)}`, works: () => part < 1,
     paint: (g_, w, h_) => sheet(g_, w, h_, 'Lathe', [['Bar before', mm(2 * ro)], ['Diameter after', mm(2 * R)], ['Wall after', mm(wall, 1)], ['Turned', `${mm(part * L)} of ${mm(L)}`]], part),
     dispose() { lathe.dispose(); tube.geometry.dispose(); coat.done(); raw.dispose(); q.world.remove(drops.mesh, smoke.mesh); },
   };

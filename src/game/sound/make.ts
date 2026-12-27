@@ -33,13 +33,30 @@ export const JETS = [75, JET_HZ, 1200];
 /** Which of them is played for a pitch, Hz: the highest that need not be slowed down by more than a fifth. */
 export const jetFor = (hz: number) => JETS.filter((v) => hz >= 0.8 * v).pop() ?? JETS[0];
 /**
- * Noise of a jet. The spectrum is a broad hump: it rises with f² to the peak and falls with f² after it, as measured for large jets.
+ * How far the torn noise has travelled as a loud wave (`steep` of `jetNoise`). Further, and its shocks have run into each other: one saw-tooth is left, whose strength falls with the square
+ * of the pitch from the peak on, 8 dB under the measured spectrum at ten times the peak. At 0.6 the many small shocks are still there, as they are near a rocket.
+ */
+export const TORN = 1.0;
+/**
+ * Noise of a jet. Its spectrum is the sound-power spectrum of chemical rockets in NASA SP-8072 (section 2.1.2, fig. 5; NTRS 19710023719), read off the faired curve: per hertz, against the peak
+ * (which is at a Strouhal number of 0.02), −11 dB at a tenth of the peak, −5 at a quarter, −1.5 at half, −1 at 2.5 times, −3 at 5 times, −7 at 10 times, −14 at 25 times, −21 at 50 times. That is one
+ * rise of first order below a third of the peak and one fall of first order above five times the peak, which is a band filter of Q 0.24 at 1.27 times the peak. In third-octave bands it is level
+ * within 4 dB from the peak to 25 times the peak: a rocket is no boom, and half of its sound lies above five times its peak.
  * With `steep` 0 that is all. Above it, the wave travels as a loud wave does: its crests run faster than its troughs, until fronts
  * stand up like shocks and the noise tears. That is the equation of Burgers without losses, solved exactly: the time at which a point of the
- * wave set out is the best of all parabolas (Hopf and Lax), and those are found in one run over the samples.
+ * wave set out is the best of all parabolas (Hopf and Lax), and those are found in one run over the samples. The shocks take treble from the wave between them; a shelf gives it back, so that
+ * the torn noise has the measured spectrum too (within 3 dB up to 50 times the peak).
  */
+const HUMP = [1.27, 0.24], MILD = [1.15, 0.26], SHELF = [1.5, 5]; // the band filter: pitch ÷ peak, and Q. `MILD` is that of the noise without shocks, which falls a little sooner (2 dB less at 25 times the peak): where
+// both are heard, the treble is that of the shocks, and they are not drowned. The shelf: how much treble it adds at `TORN`, and from how many times the peak. The torn noise of a small motor is made half as high again:
+// its shocks lie above what a loudspeaker plays, so the shelf cannot give all of the treble back, and the wave would come out too low
+/**
+ * Above the pitch `from` a front is hardly longer than a sample, and nobody can hear one by itself. What is heard of the shocks of a small motor is that they come in bunches, some tens of them in a second:
+ * that rasp makes it rip like a torch, where even noise hisses like a radio. `long`: how many waves a bunch lasts. `deep`: how far it stands out.
+ */
+const RIPS = { from: 600, long: 30, deep: 0.6 };
 export function* jetNoise(sr: number, secs: number, steep: number, seed: number, hz = JET_HZ): Made {
-  const n = Math.round(sr * secs), N = n + Math.round(sr * 0.08), r = rng(seed), hump = filter('band', hz * (steep ? 1.32 : 0.92), hz < 150 ? 0.36 : 0.55, sr), swell = filter('low', hz / 14, 0.6, sr), out = new Float32Array(N), u = new Float64Array(N);
+  const n = Math.round(sr * secs), N = n + Math.round(sr * 0.08), r = rng(seed), [at, q] = steep ? HUMP : MILD, hump = filter('band', hz * at * (steep && hz > RIPS.from ? 1.5 : 1), q, sr), swell = filter('low', hz / 14, 0.6, sr), out = new Float32Array(N), u = new Float64Array(N);
   for (let i = 0; i < N; i++) { const s = clamp(swell(bell(r)) * 11, -2.2, 2.2); u[i] = hump(bell(r)) * Math.exp((steep ? 0.42 : 0.16) * s); if (!(i & PART)) yield; } // louder and softer spells, a few waves long
   let k = 0; yield* each(N, (i) => { k += u[i] * u[i]; }); k = 1 / Math.sqrt(k / N); yield* each(N, (i) => { u[i] *= k; });
   if (!steep) { out.set(u); } else {
@@ -50,7 +67,8 @@ export function* jetNoise(sr: number, secs: number, steep: number, seed: number,
     for (let i = 0, j = 0; i < N; i++) { while (z[j + 1] < i) j++; let at = v[j]; // to a part of a sample: the wave keeps its value along the way
       for (const a of [at - 1, at]) { if (a < 0 || a + 1 >= N) continue; const u0 = u[a], du = u[a + 1] - u0, x = (i + sig * u0 - a) / (1 - sig * du); if (x >= 0 && x <= 1) { at = a + x; break; } } out[i] = (at - i) / sig; if (!(i & PART)) yield; }
   }
-  const soft = filter('low', hz < 150 ? 8000 : 13500, 0.6, sr), deep = filter('high', 22, 0.7, sr); for (let i = 0; i < N; i++) { out[i] = deep(soft(out[i])); if (!(i & PART)) yield; }
+  if (steep) { const g = SHELF[0] * (steep / TORN) ** 0.6, k = 1 - Math.exp((-TAU * hz * SHELF[1]) / sr); let lo = 0; for (let i = 0; i < N; i++) { lo += k * (out[i] - lo); out[i] += g * (out[i] - lo); if (!(i & PART)) yield; } }
+  const soft = filter('low', hz < 150 ? 8000 : 13500, 0.6, sr), deep = filter('high', 22, 0.7, sr), f = hz / RIPS.long, bunch = steep && hz > RIPS.from ? filter('low', f, 0.6, sr) : null, even = RIPS.deep / Math.sqrt((2.1 * f) / sr); for (let i = 0; i < N; i++) { out[i] = deep(soft(out[i])) * (bunch ? Math.exp(clamp(even * bunch(bell(r)), -1.3, 1.3)) : 1); if (!(i & PART)) yield; }
   let e = 0; yield* each(N, (i) => { e += out[i] * out[i]; }); const g = 0.2 / Math.sqrt(e / N); yield* each(N, (i) => { out[i] *= g; }); return yield* looped(out, n);
 }
 /** Even noise, for all that hisses, and through a filter for all that rumbles. */
@@ -71,6 +89,13 @@ export function* valley(sr: number, echo: Echo[], seed = 5): Made<[Float32Array,
 }
 /** Leaves: thousands of tiny ticks and scrapes, as even as leaves can be. The gusts are made when it is played: in here the same ones would come again and again. */
 export function* leaves(sr: number, secs: number, seed: number): Made { const n = Math.round(sr * secs), d = new Float32Array(n + Math.round(sr * 0.4)), r = rng(seed), band = filter('band', 3800, 0.45, sr), high = filter('high', 900, 0.6, sr), gust = filter('low', 0.9, 0.6, sr); let e = 0, k = 0.99; for (let i = 0; i < d.length; i++) { const many = Math.exp(clamp(gust(bell(r)) * 30, -0.2, 0.2)); if (r() < (650 * many) / sr) { e = Math.max(e, (0.25 + r() * r()) * many); k = Math.exp(-1 / (sr * (0.0006 + 0.0035 * r()))); } e *= k; d[i] = high(band(bell(r) * (e + 0.05 * many))); if (!(i & PART)) yield; } let q = 0; yield* each(d.length, (i) => { q += d[i] * d[i]; }); const g = 0.1 / Math.sqrt(q / d.length); yield* each(d.length, (i) => { d[i] *= g; }); return yield* looped(d, n); }
+
+/** Single drops on the sheets of a roof, each on a spot of its own: some light, a few heavy that fall from the edge of the sheet. Two channels, for they fall left and right of whoever stands under it. */
+export function* drops(sr: number, secs: number, seed = 17): Made<[Float32Array, Float32Array]> {
+  const n = Math.round(sr * secs), out: [Float32Array, Float32Array] = [new Float32Array(n), new Float32Array(n)], r = rng(seed), taps: Float32Array[] = []; for (let i = 0; i < 7; i++) taps.push(yield* struck(sr, 0.09, 400 + i, [{ tones: sheet(rng(420 + i), 7, 240 + 60 * i, 5200, 0.016, 0.1), rush: [0.9, 0.0018, 1100, 9000] }], 0.03));
+  let c = 0; for (let at = 0.05; at < secs - 0.15; at += -Math.log(1 - 0.98 * r()) / 17) { const tap = taps[Math.floor(r() * taps.length)], g = 0.1 + 0.9 * r() ** 3.5, rate = 0.8 + 0.6 * r(), side = 0.5 + 0.42 * (2 * r() - 1), i0 = Math.round(sr * at), m = Math.floor((tap.length - 1) / rate), a = g * Math.sqrt(1 - side), b = g * Math.sqrt(side); for (let i = 0; i < m && i0 + i < n; i++) { const x = i * rate, k = Math.floor(x), v = tap[k] + (x - k) * (tap[k + 1] - tap[k]); out[0][i0 + i] += a * v; out[1][i0 + i] += b * v; if (!(++c & PART)) yield; } }
+  return out;
+}
 
 /** Notes of a bird: when, how long, from which pitch to which, how loud, how far it trembles. */
 type Note = [at: number, long: number, from: number, to: number, loud: number, shake?: number];
@@ -123,6 +148,11 @@ function* rolling(sr: number): Made { const n = Math.round(sr * 2.9), d = new Fl
 function* ripped(sr: number): Made { const n = Math.round(sr * 0.75), d = new Float32Array(n), r = rng(23), bank = sheet(r, 11, 360, 5200, 1).map(([f, a]) => ({ a, f: filter('band', f, 16 + 22 * r(), sr) })), dry = filter('high', 1300, 0.6, sr); let next = 0, e = 0; for (let i = 0; i < n; i++) { const t = i / sr; let x = 0; if (i >= next) { x = (r() < 0.5 ? -1 : 1) * (0.4 + r()); e = Math.abs(x); next = i + (sr / (95 * Math.exp(-t / 0.5) + 18)) * (0.45 + 1.1 * r()); } e *= 0.9965; x += e * 0.22 * bell(r); let y = 0.10 * dry(x); for (const b of bank) y += b.a * b.f(x); d[i] = y * Math.exp(-t / 0.19); if (!(i & 511)) yield; } return single(d, sr, 0.1); }
 /** The igniter: a crack like a whip, and the first sparks behind it. */
 function* crack(sr: number): Made { const n = Math.round(sr * 0.16), d = new Float32Array(n), r = rng(31), high = filter('high', 500, 0.6, sr); for (let i = 0; i < n; i++) { const t = i / sr, x = t / 0.00055; d[i] = (x < 1 ? (1 - x) * 1.1 : -0.4 * Math.exp(-(x - 1) / 1.4)) + 0.8 * high(bell(r)) * Math.exp(-t / 0.0035) + 0.22 * high(bell(r)) * Math.exp(-t / 0.028); } yield; for (let q = 0; q < 9; q++) { const i0 = Math.round(sr * (0.004 + 0.05 * r() ** 1.5)), g = 0.4 * r() * Math.exp(-i0 / sr / 0.03), w = sr * (0.0002 + 0.0003 * r()); for (let i = 0; i < 5 * w && i0 + i < n; i++) d[i0 + i] += g * (1 - i / w) * Math.exp(-i / w); } return single(d, sr, 0.04); }
+/**
+ * The horn of the range, for the last three seconds of the count: a disc that a magnet makes buzz, as on a lorry or a boat, short and always the same. Most of it lies between 1.5 and 3.5 kHz,
+ * where the siren that wails beside it has little, and where a phone is loudest.
+ */
+function* pip(sr: number): Made { const long = 0.17, n = Math.round(sr * 0.24), d = new Float32Array(n), r = rng(41), air = filter('band', 2300, 0.7, sr); let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr, f = 415 * (1 - 0.06 * Math.exp(-t / 0.012)) * (1 + 0.004 * Math.sin(TAU * 27 * t)); ph += (TAU * f) / sr; let v = 0; for (let h = 1; h <= 12; h++) { const q = h * f; v += (0.30 / h + 0.55 * Math.exp(-(((q - 830) / 330) ** 2)) + 0.8 * Math.exp(-(((q - 2500) / 750) ** 2))) * Math.sin(h * ph + 1.7 * h * h); } d[i] = (v + 0.5 * air(bell(r))) * (1 - Math.exp(-t / 0.004)) * (t < long ? 1 : Math.exp(-(t - long) / 0.014)); if (!(i & 1023)) yield; } return single(d, sr, 0.02); }
 /** The push of the gas as the pressure rises, at 100 Hz. */
 function* thump(sr: number): Made { const n = Math.round(sr * 0.55), d = new Float32Array(n), r = rng(37), air = filter('low', 320, 0.7, sr); let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr; ph += (TAU * 100 * (0.5 + 0.75 * Math.exp(-t / 0.045))) / sr; d[i] = (1 - Math.exp(-t / 0.003)) * (Math.exp(-t / 0.085) * (Math.sin(ph) + 0.28 * Math.sin(2 * ph + 0.6)) + 1.1 * air(bell(r)) * Math.exp(-t / 0.06)); if (!(i & PART)) yield; } return single(d, sr, 0.15); }
 /** A puff of a charge that goes out and lights again. */
@@ -145,9 +175,14 @@ function* lost(sr: number): Made {
 const puff = (f: number, long: number, seed: number, top = 1) => function* (sr: number): Made { const n = Math.round(sr * (long * 5)), d = new Float32Array(n), r = rng(seed), body = filter('band', f, 0.9, sr), air = filter('band', f * 4.3, 0.6, sr); for (let i = 0; i < n; i++) { const t = i / sr, w = bell(r); d[i] = (1 - Math.exp(-t / 0.005)) * (body(w) + 0.33 * top * air(w)) * Math.exp(-t / long); if (!(i & PART)) yield; } return single(d, sr, long); };
 const join = (sr: number, parts: Float32Array[], gains: number[], at: number[] = []) => { const d = new Float32Array(Math.max(...parts.map((p, i) => p.length + Math.round(sr * (at[i] ?? 0))))); parts.forEach((p, i) => { const o = Math.round(sr * (at[i] ?? 0)); for (let q = 0; q < p.length; q++) d[o + q] += gains[i] * p[q]; }); return single(d, sr, 0.01); };
 
+/**
+ * The frame of a stamp as it meets the desk: a hard clack between 1 and 3 kHz, with the slap of the pad. The thump of the stamp lies below 200 Hz, where a phone and a
+ * laptop play nothing: without the clack an accepted batch was silent there. `pitch`: lower for the heavier stamp of a batch that comes back.
+ */
+const CLACK = (g: number, pitch = 1): Blow => ({ at: 0.0005, g, tones: [[1680 * pitch, 0.7, 0.0045], [2740 * pitch, 0.5, 0.003], [3900 * pitch, 0.22, 0.002]], rush: [0.75, 0.006, 1200, 6500] });
 /** Every short sound by name, each with a few versions, so that two in a row are never the same. */
 export const SOUNDS: Record<string, ((sr: number) => Made)[]> = {
-  crack: [crack], thump: [thump], chuff: [chuff(61), chuff(62), chuff(63)],
+  pip: [pip], crack: [crack], thump: [thump], chuff: [chuff(61), chuff(62), chuff(63)],
   front: [(sr) => front(sr, FRONT, 0.3, 4, 0.7)], rolling: [rolling], ripped: [ripped],
   plate: [71, 72, 73, 74, 75].map(plate), piece: [81, 82, 83].map(lump), tail: [(sr) => struck(sr, 1.5, 91, [{ tones: [[262, 1, 0.20], [617, 0.7, 0.24], [1131, 0.5, 0.17], [1843, 0.35, 0.11], [2710, 0.25, 0.07], [92, 0.9, 0.03]], rush: [0.8, 0.003, 600, 9000] }, { at: 0.13, g: 0.35, tones: [[262, 0.7, 0.10], [617, 1, 0.14], [1843, 0.6, 0.07]], rush: [0.8, 0.002, 900, 9000] }, { at: 0.21, g: 0.16, tones: [[617, 1, 0.10], [1131, 0.8, 0.09]], rush: [0.8, 0.002, 900, 9000] }], 0.2)],
   turf: [(sr) => struck(sr, 0.2, 95, [{ tones: [[88, 1, 0.022]], rush: [1.2, 0.018, 60, 700] }])], tick: [101, 102, 103, 104, 105, 106].map(tick), lost: [lost],
@@ -156,8 +191,8 @@ export const SOUNDS: Record<string, ((sr: number) => Made)[]> = {
   short: [161, 174].map((f, i) => (sr: number) => struck(sr, 0.07, 121 + i, [{ tones: [[f, 1, 0.009], [2.3 * f, 0.4, 0.005]], rush: [0.4, 0.005, 200, 1500], bend: 0.2 }])), burned: [131, 132].map((s) => function* (sr: number): Made { const a = yield* puff(2300, 0.05, s, 1.2)(sr), b = yield* puff(420, 0.02, s + 5, 0.5)(sr); return join(sr, [b, a], [1, 0.6], [0, 0.012]); }),
   burst: [141, 142, 143].map((s) => function* (sr: number): Made { const a = yield* front(sr, 0.0016, 0.05, s), b = yield* struck(sr, 0.22, s, [0, 0.05, 0.085, 0.12].map((at, i) => ({ at, g: 0.8 * 0.6 ** i, tones: sheet(rng(s), 7, 900, 6500, 0.02), rush: [0.4, 0.001, 1500, 9000] as [number, number, number, number] }))), c = yield* puff(190, 0.03, s, 0.3)(sr); return join(sr, [a, b, c], [1, 0.22, 0.8], [0, 0.03, 0.001]); }),
   undelivered: [151, 152].map((s) => (sr: number) => struck(sr, 0.09, s, [{ tones: [[205, 1, 0.011], [420, 0.4, 0.007]], rush: [0.25, 0.002, 300, 2500] }])),
-  accepted: [(sr) => struck(sr, 0.34, 161, [{ tones: [[118, 1, 0.034], [236, 0.45, 0.018], [540, 0.22, 0.009]], rush: [0.75, 0.0035, 500, 5200], bend: 0.25 }, { at: 0.016, g: 0.4, tones: [[171, 0.8, 0.03]], rush: [0.35, 0.012, 900, 3600] }, { at: 0.155, g: 0.13, rush: [0.9, 0.012, 1300, 6000], tones: [[760, 0.4, 0.006]] }], 0.05)], // a rubber stamp on a desk: down hard, then off the paper
-  returned: [(sr) => struck(sr, 0.62, 162, [{ tones: [[92, 1, 0.045], [184, 0.5, 0.022], [330, 0.25, 0.012]], rush: [0.6, 0.004, 300, 2800], bend: 0.3 }, { at: 0.012, g: 0.35, tones: [[140, 0.8, 0.03]] }, ...Array.from({ length: 9 }, (_, i): Blow => ({ at: 0.23 + 0.026 * i, g: 0.05 + 0.055 * Math.sin((Math.PI * (i + 0.5)) / 9), rush: [1, 0.022, 1100, 5200] }))], 0.08)], // the same stamp, heavier, and the papers slide back over the desk
+  accepted: [(sr) => struck(sr, 0.34, 161, [{ tones: [[118, 1, 0.034], [236, 0.45, 0.018], [540, 0.22, 0.009]], rush: [0.75, 0.0035, 500, 5200], bend: 0.25 }, CLACK(1.5), { at: 0.016, g: 0.4, tones: [[171, 0.8, 0.03]], rush: [0.35, 0.012, 900, 3600] }, { at: 0.155, g: 0.13, rush: [0.9, 0.012, 1300, 6000], tones: [[760, 0.4, 0.006]] }], 0.05)], // a rubber stamp on a desk: down hard, then off the paper
+  returned: [(sr) => struck(sr, 0.62, 162, [{ tones: [[92, 1, 0.045], [184, 0.5, 0.022], [330, 0.25, 0.012]], rush: [0.6, 0.004, 300, 2800], bend: 0.3 }, CLACK(1.2, 0.8), { at: 0.012, g: 0.35, tones: [[140, 0.8, 0.03]] }, ...Array.from({ length: 9 }, (_, i): Blow => ({ at: 0.23 + 0.026 * i, g: 0.05 + 0.055 * Math.sin((Math.PI * (i + 0.5)) / 9), rush: [1, 0.022, 1100, 5200] }))], 0.08)], // the same stamp, heavier, and the papers slide back over the desk
   medal: [(sr) => struck(sr, 0.9, 171, [{ tones: [[2140, 1, 0.10], [3490, 0.55, 0.08], [5630, 0.35, 0.05], [8120, 0.15, 0.02], [410, 0.6, 0.012]], rush: [0.25, 0.0012, 2000, 12000] }, { at: 0.092, g: 0.42, tones: [[2140, 1, 0.08], [3490, 0.8, 0.07], [5630, 0.5, 0.04]], rush: [0.3, 0.001, 2000, 12000] }, { at: 0.148, g: 0.16, tones: [[2140, 1, 0.07], [3490, 1, 0.05]] }], 0.2)], // a medal laid on a table
   // the tools: switches, stops and a latch of good equipment
   tab: [181, 182, 183].map((s) => (sr: number) => { const r = rng(s), k = 0.95 + 0.1 * r(); return struck(sr, 0.07, s, [{ g: 0.55, tones: [[1750 * k, 0.6, 0.0022], [390, 0.5, 0.006]], rush: [0.5, 0.0008, 900, 7000] }, { at: 0.017 + 0.003 * r(), tones: [[1180 * k, 0.8, 0.004], [262, 0.7, 0.009], [545 * k, 0.8, 0.007]], rush: [0.5, 0.0012, 600, 5200] }]); }), // a rotary switch: off one contact, onto the next

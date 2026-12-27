@@ -50,7 +50,7 @@ export function windStation(q: Shop): Station {
       const slow = on ? 0 : (t - TIME) * 0.8; spin.rotation.x = (r * round + f + slow) % (2 * Math.PI); u.uRound.value = r; u.uAt.value = x; u.uBack.value = turned ? 1 : 0; const xe = on ? x + dir * lead : -X0 + lead - 0; car.position.x = xe;
       const ty = Y + (R + 0.0012) * Math.cos(touch), tz = (R + 0.0012) * Math.sin(touch); strip(0, [xe, eyeY, eyeZ], [x, ty, tz], on ? bandW * 0.96 : 0, 0.0011, [1, 0, 0]); for (let i = 0; i < 5; i++) { const o = (i - 2) * bandW * 0.17, g = (i - 2) * 0.03; strip(1 + i, [xe + o, eyeY + 0.004, eyeZ], [xe + g, ha + 0.135, back + 0.12], 0.0045 * s, 0.0012, [1, 0, 0]); strip(6 + i, [xe + g, ha + 0.27, back - 0.06], [cx + g, 2.14, cz + 0.20], 0.0045, 0.0045, [0, 1, 0]); } for (let i = 11; i < 14; i++) strip(i, [0, -1, 0], [0.01, -1, 0], 0, 0, [0, 0, 1]); strands.instanceMatrix.needsUpdate = true; q.lamp.power = 0; void clock;
     },
-    hide() { /* nothing of it lies outside its group */ }, say: () => `Layer ${Math.round(100 * laid)}%`,
+    hide() { /* nothing of it lies outside its group */ }, say: () => `Layer ${Math.round(100 * laid)}%`, works: () => laid < 1,
     paint: (g, w, h) => sheet(g, w, h, 'Winding machine', [['Fibre', fibre], ['Diameter', mm(2 * R)], ['Wall', mm(wall, 1)], ['This layer', `${Math.round(100 * laid)}%`]], laid),
     dispose() { body.geometry.dispose(); skin.dispose(); },
   };
