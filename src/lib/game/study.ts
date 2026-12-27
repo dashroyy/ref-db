@@ -13,7 +13,7 @@ import { followed } from './handnozzle.ts';
 import { SANDBOX, boltRoom, burnBackOf, getField, setBolts, setField, sizeThroat, CONTRACT, weakJet, type Check, type Order } from './contract.ts';
 import { withMixes, type OwnMix } from './ownmix.ts';
 import { orderOf, type Ask as Asked } from './helper.ts';
-import { choicesOf as makesOf, oneIn, planOf, pounds, shareLost, type Terms } from './making.ts';
+import { addedIn, choicesOf as makesOf, oneIn, planOf, pounds, shareLost, type Terms } from './making.ts';
 import { T_REF, fire, propOf, type MotorDesign } from './motor.ts';
 import { G0 } from './results.ts';
 import { factsOf, linesFor, sizeWall, swap } from './swap.ts';
@@ -62,7 +62,7 @@ export function listsOf(d: MotorDesign, order: Order | null, mixes: OwnMix[] = [
     if (raw.shown && !raw.shown(d)) continue; const c = order ? raw : withMixes(raw, mixes, d), group = PART_NAMES[c.part];
     out.push({ key: c.key, group, label: c.label === 'Material' ? `${group}, material` : c.label === 'Shape' ? 'Exit cone, shape' : c.label, now: c.now(d), options: offered(c, d, order ?? undefined).map(({ option: q, no }) => ({ v: q.v, name: q.name, no, ...(q.group ? { group: q.group } : {}) })), ...(c.fit ? { fair: c.fit } : {}) });
   }
-  for (const c of makesOf(d)) out.push({ key: `make.${c.key}`, group: 'How it is made', label: c.title, make: true, now: String(c.options.find((q) => q.chosen)?.value ?? ''), options: c.options.map((q) => ({ v: String(q.value), name: q.name, no: null })) });
+  for (const c of makesOf(d, addedIn({ order: order ?? undefined }))) out.push({ key: `make.${c.key}`, group: 'How it is made', label: c.title, make: true, now: String(c.options.find((q) => q.chosen)?.value ?? ''), options: c.options.map((q) => ({ v: String(q.value), name: q.name, no: null })) });
   return out.filter((l) => l.options.filter((q) => !q.no).length > 1);
 }
 
@@ -95,7 +95,7 @@ interface Made { d: MotorDesign | null; no?: string; said?: string; tempC: numbe
 export function motorAt(a: Ask, s: Spot): Made {
   const base: Made = { d: a.d, tempC: T_REF, qty: a.terms.qty }; if (s.i < 0) return base;
   if (a.kind === 'list') {
-    const v = a.options![s.i]; if (a.list!.startsWith('make.')) { const o = makesOf(a.d).find((c) => `make.${c.key}` === a.list)!.options.find((q) => String(q.value) === v); return { ...base, d: o?.design ?? null }; }
+    const v = a.options![s.i]; if (a.list!.startsWith('make.')) { const o = makesOf(a.d, addedIn(a.sandbox ? {} : { order: a.order })).find((c) => `make.${c.key}` === a.list)!.options.find((q) => String(q.value) === v); return { ...base, d: o?.design ?? null }; }
     const raw = choiceOf(a.list!), c = a.sandbox ? withMixes(raw, a.mixes, a.d) : raw, r = swap(a.d, c, v, a.hold !== 'none'), d = followed(a.d, r.design); /* as the bench takes it */ return { ...base, d, said: [r.said, r.way, d !== r.design ? 'The drawn nozzle goes along.' : ''].filter(Boolean).join(' ') };
   }
   const set: [string, number][] = a.kind === 'move' ? (() => { const k = a.knobs![s.i], v = s.j ? k.more : k.less; return v === null ? [] : [[k.key, v] as [string, number]]; })() : [[a.x!.key, a.x!.values[s.i]], ...(a.kind === 'two' ? [[a.y!.key, a.y!.values[s.j]] as [string, number]] : [])]; if (!set.length) return { ...base, d: null, no: 'This size is at the end of its range.' };

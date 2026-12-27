@@ -22,16 +22,18 @@ export function hallFor(length: number, dia: number): HallPlan {
 /** The size that the hall is built for: the whole motor. */
 export const hallOf = (d: MotorDesign) => hallFor(overall(d).length / 1000, d.caseOd / 1000);
 
-const LOOK_AT: Record<Make['look'], StationKey[]> = { none: [], pt: ['pt'], rt: ['rt'], ut: ['ut'], both: ['rt', 'ut'] };
-/** The station of a choice on the left. An inspection that is not wanted has none: then the camera stays where the case is made. */
-export function stationOf(what: keyof Make, m: Make): StationKey { return what === 'route' ? m.route : what === 'look' ? LOOK_AT[m.look][0] ?? m.route : what === 'proof' ? (m.proof ? 'proof' : m.route) : m.charge === 'bore' ? 'bench' : m.charge === 'none' ? m.route : 'rt'; }
+const LOOK_AT: Record<Make['look'], StationKey[]> = { none: [], pt: ['pt'], rt: ['rt'], ut: ['ut'], both: ['rt', 'ut'], ct: ['rt'] /* a CT scan is made in the X-ray room */ };
+/** Where a case is made. A printed case comes from a print shop outside the house, so it is met at the gate; a deposited one is turned to size on the lathe. The hall has no station of their own for them yet. */
+export const placeOf = (route: RouteKey): StationKey => (route === 'lpbf' ? 'gate' : route === 'waam' ? 'bar' : route);
+/** The station of a choice on the left. An inspection that is not wanted has none: then the camera stays where the case is made. Hot isostatic pressing is done outside the house: the gate. */
+export function stationOf(what: keyof Make, m: Make): StationKey { const at = placeOf(m.route); return what === 'route' ? at : what === 'hip' ? 'gate' : what === 'look' ? LOOK_AT[m.look][0] ?? at : what === 'proof' ? (m.proof ? 'proof' : at) : m.charge === 'bore' ? 'bench' : m.charge === 'none' ? at : 'rt'; }
 export { looksFor, makeOf, type RouteKey };
 
 // ---- "Play the plan" ----
 
 /** The money of a batch, £, by the step that it is spent in. Each row of the bill goes to its steps by these shares, and what is done again goes to the cases. A step that this plan has not got passes its share to the others of its row, and a row without any step to the assembly. The sum is the bill. GAME: the shares. */
 const SPENT: Record<string, { once: Record<string, number>; each: Record<string, number> }> = {
-  case: { once: { tool: 1 }, each: { stock: 0.4, case: 0.6 } }, look: { once: { look: 1 }, each: { look: 1 } }, proof: { once: { proof: 1 }, each: { proof: 1 } }, insulation: { once: { line: 1 }, each: { rubber: 0.4, line: 0.6 } }, charge: { once: { core: 1, sleeve: 0.2 }, each: { cast: 1 } }, chargeLook: { once: { chargeLook: 1 }, each: { chargeLook: 1 } },
+  case: { once: { tool: 1 }, each: { stock: 0.4, case: 0.6 } }, heat: { once: { heat: 1 }, each: { heat: 1 } }, look: { once: { look: 1 }, each: { look: 1 } }, proof: { once: { proof: 1 }, each: { proof: 1 } }, insulation: { once: { line: 1 }, each: { rubber: 0.4, line: 0.6 } }, charge: { once: { core: 1, sleeve: 0.2 }, each: { cast: 1 } }, chargeLook: { once: { chargeLook: 1 }, each: { chargeLook: 1 } },
   grid: { once: { grid: 1 }, each: { grid: 1 } }, nozzle: { once: { cone: 1 }, each: { throat: 0.35, cone: 0.35, nozzle: 0.3 } }, closures: { once: { blank: 1 }, each: { blank: 0.4, closure: 0.6 } }, assembly: { once: { fit: 1 }, each: { fit: 1 } },
 };
 export function moneyOf(p: Pick<Plan, 'bill' | 'slots' | 'qty'>): Map<string, number> {
@@ -45,14 +47,15 @@ export const spentBy = (slots: readonly Slot[], money: ReadonlyMap<string, numbe
 /** One picture of the played plan. `station`: where the camera stands; `closed`: a finished motor lies there; `away`: the work is done in another building, and the hall is all that is shown. */
 export interface Scene { key: string; name: string; station: StationKey; closed: boolean; away: boolean; from: number; to: number; /** Seconds from the start, and how long. */ at: number; secs: number }
 export const PLAY = { seconds: 40, least: 1.6 } as const;
-const AWAY = new Set(['rubber', 'core', 'line', 'sleeve', 'cast', 'load', 'grid']), ON_BENCH = ['nozzle', 'closure', 'cone', 'throat', 'blank'];
+const AWAY = new Set(['rubber', 'core', 'line', 'sleeve', 'cast', 'load', 'grid', 'heat']), ON_BENCH = ['nozzle', 'closure', 'cone', 'throat', 'blank'];
 /** The steps that set the date follow each other from the first day to the last: they are the scenes. While the work is in another building, the bench is shown if something for the motor is made there on those days. */
 export function scenesOf(p: Pick<Plan, 'slots' | 'days' | 'make'>, seconds: number = PLAY.seconds): Scene[] {
   const out: (Omit<Scene, 'at' | 'secs'> & { w: number })[] = [], add = (s: Slot, station: StationKey, from: number, to: number, w: number, o: { closed?: boolean; away?: boolean; name?: string } = {}) => out.push({ key: s.key, name: o.name ?? s.name, station, closed: !!o.closed, away: !!o.away, from, to, w: w + (0.8 * (to - from)) / Math.max(1, p.days) }); let day = 0;
   for (const s of [...p.slots].filter((q) => q.critical).sort((a, b) => a.start - b.start || b.end - a.end)) {
     if (s.end <= day + 1e-6) continue; const from = day, to = s.end, half = (from + to) / 2; day = to;
-    if (s.key === 'case') add(s, p.make.route, from, to, 2.6); else if (s.key === 'tool') add(s, p.make.route, from, to, 0.9); else if (s.key === 'proof') add(s, 'proof', from, to, 1.8); else if (s.key === 'stock') add(s, 'store', from, to, 0.9); else if (s.key === 'papers') add(s, 'gate', from, to, 0.9);
-    else if (s.key === 'look') { const at = LOOK_AT[p.make.look]; at.forEach((k, i) => add(s, k, from + ((to - from) * i) / at.length, from + ((to - from) * (i + 1)) / at.length, 1.8 / Math.sqrt(at.length))); if (!at.length) add(s, p.make.route, from, to, 1); }
+    const made = placeOf(p.make.route), out_ = p.make.route === 'lpbf'; // a printed case is made in another building
+    if (s.key === 'case') add(s, made, from, to, 2.6, { away: out_ }); else if (s.key === 'tool') add(s, made, from, to, 0.9, { away: out_ }); else if (s.key === 'finish') add(s, 'bar', from, to, 1.2); else if (s.key === 'proof') add(s, 'proof', from, to, 1.8); else if (s.key === 'stock') add(s, 'store', from, to, 0.9); else if (s.key === 'papers') add(s, 'gate', from, to, 0.9);
+    else if (s.key === 'look') { const at = LOOK_AT[p.make.look]; at.forEach((k, i) => add(s, k, from + ((to - from) * i) / at.length, from + ((to - from) * (i + 1)) / at.length, 1.8 / Math.sqrt(at.length))); if (!at.length) add(s, made, from, to, 1); }
     else if (s.key === 'chargeLook') { const c = p.make.charge, both = c === 'both'; if (c !== 'xray') add(s, 'bench', from, both ? half : to, both ? 1 : 1.4, { closed: true }); if (c === 'xray' || both) add(s, 'rt', both ? half : from, to, both ? 1 : 1.4, { closed: true }); }
     else if (AWAY.has(s.key)) { const other = ON_BENCH.map((k) => p.slots.find((q) => q.key === k)).find((q) => q && q.start < to - 1e-6 && q.end > half + 1e-6); if (other) { add(s, 'hall', from, half, 0.7, { away: true }); add(other, 'bench', half, to, 0.7); } else add(s, 'hall', from, to, 0.9, { away: true }); }
     else add(s, 'bench', from, to, 0.8);

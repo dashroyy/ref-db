@@ -7,7 +7,7 @@ import type { MotorDesign } from './motor.ts';
 import type { Part } from './options.ts';
 
 /** One place of the page: a choice or a size of a part, a group of the Make tab (`plan`: its bill and its dates), or the range. */
-export interface Place { part?: Part; choice?: string; size?: string; make?: 'route' | 'look' | 'proof' | 'charge' | 'plan' | 'dates'; call?: boolean }
+export interface Place { part?: Part; choice?: string; size?: string; make?: 'route' | 'look' | 'hip' | 'proof' | 'charge' | 'plan' | 'dates'; call?: boolean }
 
 /** The phrases of the advice, the longer ones before those that are a part of them. */
 const PHRASES: [RegExp, Place][] = [

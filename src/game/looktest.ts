@@ -684,7 +684,7 @@ function start() {
     times.forEach(({ t: v, x, y }, i) => { const e = (timeEls[i] ??= $('names').appendChild(h('span', { className: 'n' }))), s = secs(v); e.hidden = false; if (e.textContent !== s) e.textContent = s; e.style.transform = `translate(${(x + px(4)).toFixed(1)}px, ${(y - px(8)).toFixed(1)}px)`; }); for (let i = times.length; i < timeEls.length; i++) timeEls[i].hidden = true;
   };
   // on the Make tab, what the route leaves on the case has a name, on the side where the seam is
-  const routeTag = $('route-tag'), TOLD = { weld: 'Weld seam', flow: 'Marks of the rollers, no seam', bar: 'Turned from bar, no seam', wound: 'Wound fibres, no seam' };
+  const routeTag = $('route-tag'), TOLD = { weld: 'Weld seam', flow: 'Marks of the rollers, no seam', bar: 'Turned from bar, no seam', wound: 'Wound fibres, no seam', lpbf: 'Printed in layers, no seam', waam: 'Deposited and turned, no seam' };
   const drawRoute = () => {
     const x = -0.06 * D.grainLength / 1000, r = D.caseOd / 2000, a = 0.98; let on = making && layer === 'none' && view === 'normal' && !exploded && !studio.section; if (!on && routeTag.hidden) return;
     at3.set(x, 1.1 * r * Math.cos(a), 1.1 * r * Math.sin(a)); studio.toWorld(at3).project(cam); const near = at3.z, [at_, py] = onScreen(x, r * Math.cos(a), r * Math.sin(a)); on &&= near < at3.z && py > 20 && at_ > 20 && at_ < stage.clientWidth - 20; // not from behind

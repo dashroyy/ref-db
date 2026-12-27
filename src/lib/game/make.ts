@@ -4,6 +4,8 @@
 //
 //   Choosing   makeOf(d), routesFor(material), looksFor(route), setMake(d, change): a legal make, with its joint efficiency
 //              ROUTES, LOOKS, PROOFS, CHARGE_LOOKS: name, one line and page of each option, for the controls
+//              addedFor(material, diameter), waysOf(d, added): with the two routes that add metal layer on layer (printed, deposited). routesFor has the four usual ones alone,
+//              and so have the rivals, the searches and the campaign; whyNot(d, route), sayAdded(d): why one of the two is not offered
 //              wallFor(d, factor, pressure): the wall that a burst factor needs, for after a change of route or inspection
 //   Making     b = basisOf(d, bb, cold, hot): the pressures and temperatures of the sound motor. It does not depend on the make
 //              makeUnit(d, b, seed, i): motor i of the batch: `truth` and `crack` are hidden, `notes` may be shown
@@ -33,12 +35,16 @@ import { crackNote, stickCrack } from './freemake.ts';
 import { SMALL } from './span.ts';
 import { by, type Floor } from './floor.ts';
 
-export type RouteKey = 'weld' | 'flow' | 'bar' | 'wound';
-export type Look = 'none' | 'pt' | 'rt' | 'ut' | 'both';
+export type RouteKey = 'weld' | 'flow' | 'bar' | 'wound' | 'lpbf' | 'waam';
+export type Look = 'none' | 'pt' | 'rt' | 'ut' | 'both' | 'ct';
 export type ChargeLook = 'none' | 'bore' | 'xray' | 'both';
-/** `proof` is the proof pressure ÷ the hottest predicted peak; 0 is no proof test. */
-export interface Make { route: RouteKey; look: Look; proof: number; charge: ChargeLook }
+/** `proof` is the proof pressure ÷ the hottest predicted peak; 0 is no proof test. `hip`: a printed case is pressed hot (hot isostatic pressing). Without it the case is not, as every case was before there was the choice. */
+export interface Make { route: RouteKey; look: Look; proof: number; charge: ChargeLook; hip?: true }
 
+/** The small print of every card about printed or deposited metal. */
+export const ADDED_NOTE = 'A young process. Public data on printed motor cases do not exist: its flaw rates, prices and days are game values.';
+/** The same for the foot of a plan with such a case: there the note below it does not hold. */
+export const ADDED_ALL = 'Of a printed or deposited case everything here is a game value, also what its wall counts for and what a CT scan finds. Public data on such cases do not exist.';
 export const GAME_NOTE = 'Flaw rates, flaw sizes, prices, the work on bolts and threads, and days are game values for comparing choices. The strength of a flawed wall, what each method finds in metal and the joint efficiencies are those of the site.';
 
 // ---- the options ----
@@ -48,6 +54,8 @@ export const GAME_NOTE = 'Flaw rates, flaw sizes, prices, the work on bolts and 
  * depth as a share of the wall, log-normal; `flat`: depth ÷ half-length; `open`: the share that reaches a surface; `tough`: K_IC there ÷ K_IC
  * of the metal. `tool` £ once, `work` £ for the first case of a 200 mm motor in D6AC, `lr` its learning rate, `buy` kg bought ÷ kg used,
  * `days`: tooling, set-up and each case.
+ * The last two add their metal layer on layer, and everything about them is GAME: see PRINT and ARC. A printed case has flaws by its volume of metal, so `per` is for a case of 200 mm with a wall
+ * of 1.5 mm, and of a size that the layer sets, so `med` is in mm and not a share of the wall. Their work and days go by the hours of the machine (cost.ts, plan.ts): `work` is the rest, `days[2]` is unused.
  */
 export interface Route { name: string; about: string; page: string; flaw: string; thin: number; per: number; med: number; sd: number; flat: [number, number]; open: number; tough: number; tool: number; work: number; lr: number; buy: number; days: [number, number, number] }
 export const ROUTES: Record<RouteKey, Route> = {
@@ -55,7 +63,21 @@ export const ROUTES: Record<RouteKey, Route> = {
   flow: { name: 'Flow formed', about: 'Rollers stretch a thick ring into a thin tube without a seam. The tools are dear and take long, but each case is quick.', page: 'make/process-and-am', flaw: 'lap from the rollers', thin: 0.0025, per: 0.3, med: 0.28, sd: 0.5, flat: [0.1, 0.3], open: 0.8, tough: 0.85, tool: 14000, work: 1100, lr: 0.93, buy: 1.5, days: [55, 4, 0.4] },
   bar: { name: 'Machined from bar', about: 'Bored and turned from solid. Ready first, but nearly all of the bar becomes chips, and a thin wall bends away from the tool.', page: 'make/process-and-am', flaw: 'stringer in the bar', thin: 0.01, per: 0.25, med: 0.22, sd: 0.5, flat: [0.05, 0.25], open: 0.5, tough: 0.7, tool: 800, work: 500, lr: 0.95, buy: 0, days: [4, 2, 0.3] },
   wound: { name: 'Filament wound', about: 'Fibre and resin on a mandrel. No seam. A knock in the shop can break fibres under a surface that looks sound.', page: 'motor/composite-cases', flaw: 'damage under the surface', thin: 0.003, per: 0, med: 0.22, sd: 0.6, flat: [1, 1], open: 0, tough: 1, tool: 8000, work: 1100, lr: 0.85, buy: 1.25, days: [35, 5, 1.5] },
+  lpbf: { name: 'Printed in a powder bed', about: 'A laser melts fine powder, layer on layer. No tools and no seam. Small cases only, a rough skin, and nobody sees inside the wall without a scanner.', page: 'make/process-and-am', flaw: 'lack of fusion between layers', thin: 0.003, per: 1.2, med: 0.12, sd: 0.5, flat: [0.1, 0.5], open: 0.5, tough: 0.6, tool: 1200, work: 150, lr: 0.98, buy: 1.15, days: [4, 1, 0] },
+  waam: { name: 'Wire arc deposited', about: 'A welding robot lays the case down ring on ring, and a lathe turns it to size. Little metal is wasted. The whole wall is weld metal, and counts as a seam.', page: 'make/process-and-am', flaw: 'lack of fusion between beads', thin: 0.01, per: 1, med: 0.25, sd: 0.45, flat: [0.05, 0.3], open: 0.3, tough: 0.75, tool: 800, work: 250, lr: 0.98, buy: 2, days: [3, 2, 0] },
 };
+/**
+ * The two routes that add metal. GAME, all of it: public data on printed or deposited motor cases do not exist, so the shapes follow what is published on other hardware and the numbers are chosen.
+ * `bed`: the widest case that fits the powder bed, mm, and `tall`: the longest piece; a longer case is printed in pieces with a girth weld between them. `scatter`: of the strength, one standard deviation.
+ * `counts`: what a printed wall counts for on paper, by what has been done to it. `left`: the share of the flaws inside the wall that hot isostatic pressing leaves; one that reaches a surface stays. `toughHip`: K_IC after it ÷ K_IC of the metal.
+ */
+export const PRINT = { bed: 380, tall: 450, scatter: 0.04, left: 0.2, toughHip: 0.75, counts: { none: 0.8, hip: 0.85, ct: 0.9, both: 0.95 } };
+/** GAME. A deposited wall is weld metal: its strength ÷ that of the library once it is heat treated, by metal, and it counts as a seam (ETA). `least`: the thinnest wall that is laid down, mm, before the lathe; `buy` of ROUTES is the least of kg bought ÷ kg used. */
+export const ARC: { least: number; strength: Record<string, number> } = { least: 6, strength: { titanium: 0.95, inconel: 0.9, maraging: 0.8, ph174: 0.9, s4130: 0.9, cdv: 0.9, al2219: 0.9 } };
+/** GAME. A CT scan finds 9 flaws in 10 from this share of the diameter, mm for each mm, and none from less than `least` mm: a scanner sees a share of what it scans. A flat flaw, with depth ÷ half-length under `flat`, has to be twice as deep. */
+export const CT = { share: 0.0015, least: 0.05, flat: 0.2 };
+/** The metals that are printed, and those that are deposited. GAME reading of what is public: steels with much carbon crack as they are printed, and the strong aluminium alloys tear as they freeze. */
+const PRINTS = ['maraging', 'titanium', 'inconel', 'ph174'], WIRES = ['titanium', 'maraging', 'inconel', 'ph174', 's4130', 'cdv', 'al2219'];
 /** The inspections of the case. `days`: once and for each case. Prices and days are GAME: low enough that a look is worth it on some orders, and not on all. */
 export interface Method { name: string; about: string; page: string; cost: number; days: [number, number] }
 export const LOOKS: Record<Look, Method> = {
@@ -64,7 +86,10 @@ export const LOOKS: Record<Look, Method> = {
   rt: { name: 'X-ray', about: 'Finds a flaw by the share of the wall that it takes: at least 90% of those deeper than 0.7 of the wall. The better of the two in a thin wall, up to about 1.1 mm.', page: 'make/ndt', cost: 180, days: [2, 0.1] },
   ut: { name: 'Ultrasonic', about: 'Finds at least 90% of the flaws deeper than 0.76 mm, whatever the wall. The better of the two in a wall of more than about 1.1 mm.', page: 'make/ndt', cost: 160, days: [2, 0.08] },
   both: { name: 'X-ray and ultrasonic', about: 'What one misses, the other may find.', page: 'make/ndt', cost: 340, days: [4, 0.18] },
+  ct: { name: 'CT scan', about: 'Many X-ray pictures make one picture in depth. It finds pores from about 1/700 of the diameter: fine in a small case, coarse in a wide one. Flat flaws hide from it.', page: 'make/process-and-am', cost: 260, days: [2, 0.15] },
 };
+/** GAME. Hot isostatic pressing of a printed case, at an outside house: £ for a load of the furnace, and the days that it adds for the batch (cost.ts, plan.ts). */
+export const HIP = { name: 'Hot isostatic pressing', about: 'Heat and gas pressure squeeze the pores inside the wall shut. One that reaches a surface stays open. It is done outside the house, and it takes days.', none: 'The case is stress relieved and aged, and no more. Pores stay as they were printed.', page: 'make/process-and-am' };
 /** The proof factors to choose from. The site recommends none: a contract says which one it wants. */
 export const PROOFS: { factor: number; name: string; about: string; page: string }[] = [
   { factor: 0, name: 'None', about: 'The first full pressure is the firing.', page: 'verify/proof-testing' },
@@ -84,36 +109,50 @@ const KNOCK = 0.15; // GAME: the share of wound cases that take a knock
 /** GAME. A repair of a weld: £, days, and the chance that it leaves a new flaw ("a repair weld is a new weld"). */
 export const REPAIR = { cost: 600, days: 1.5, again: 0.1 };
 
-const matOf = (d: MotorDesign) => (Object.hasOwn(CASE_METALS, d.caseMat ?? 'd6ac') ? d.caseMat ?? 'd6ac' : 'd6ac'), USUAL_LOOK: Record<RouteKey, Look> = { weld: 'rt', flow: 'pt', bar: 'pt', wound: 'ut' };
+const matOf = (d: MotorDesign) => (Object.hasOwn(CASE_METALS, d.caseMat ?? 'd6ac') ? d.caseMat ?? 'd6ac' : 'd6ac'), USUAL_LOOK: Record<RouteKey, Look> = { weld: 'rt', flow: 'pt', bar: 'pt', wound: 'ut', lpbf: 'ct', waam: 'ut' };
 export const isWound = (d: MotorDesign) => metalOf(d).look === 'wound';
 /** The routes for a material: a weld needs a metal that can be welded (SITE), and titanium and magnesium are not flow formed here (GAME). */
 export const routesFor = (mat: string): RouteKey[] => (!Object.hasOwn(TOUGH, mat) ? ['wound'] : [...(TOUGH[mat].weld ? ['weld' as const] : []), ...(['ti', 'mg'].includes(familyOf(mat)) ? [] : ['flow' as const]), 'bar']);
-/** Penetrant needs a metal surface. */
-export const looksFor = (route: RouteKey): Look[] => (route === 'wound' ? ['none', 'rt', 'ut', 'both'] : ['none', 'pt', 'rt', 'ut', 'both']);
+/** Does this route add its metal layer on layer? */
+export const isAdded = (route: RouteKey): route is 'lpbf' | 'waam' => route === 'lpbf' || route === 'waam';
+/** The routes that add metal, for a material and a diameter, mm: a printed case has to fit the bed. None while the diameter is not known. */
+export const addedFor = (mat: string, od: number): RouteKey[] => (od > 0 ? [...(PRINTS.includes(mat) && od <= PRINT.bed ? ['lpbf' as const] : []), ...(WIRES.includes(mat) ? ['waam' as const] : [])] : []);
+/** Every route of a motor: the usual ones of its material, and those that add metal unless it is made without them (`added` false: the campaign). */
+export const waysOf = (d: MotorDesign, added = true): RouteKey[] => [...routesFor(matOf(d)), ...(added ? addedFor(matOf(d), d.caseOd) : [])];
+/** Why a route that adds metal is not offered for this motor, in a sentence. '' if it is offered, and for a wound case, which is no metal. */
+export function whyNot(d: MotorDesign, route: 'lpbf' | 'waam'): string {
+  const mat = matOf(d), fam = familyOf(mat), name = CASE_METALS[mat].name.replace(/,.*$/, ''); if (fam === 'wound' || addedFor(mat, d.caseOd).includes(route)) return '';
+  if (route === 'lpbf' && PRINTS.includes(mat)) return `A printed case has to fit the powder bed, which takes ${PRINT.bed} mm. This one is ${d.caseOd} mm.`; const how = route === 'lpbf' ? 'printed' : 'deposited';
+  return fam === 'al' || fam === 'mg' ? `${name} is not ${how}: it tears as the melt freezes.` : fam === 'ti' ? `${name} is not ${how} here: there are no public data on it as ${how} metal.` : route === 'lpbf' ? `${name} is not printed here: a steel with this much carbon tends to crack as it is printed, and there are no public data on such a case.` : `${name} is not deposited here: there are no public data on a deposited case in it.`;
+}
+/** Penetrant needs a metal surface, and a smooth one: the skin of a printed case is as it was built, so there it is a CT scan or nothing. */
+export const looksFor = (route: RouteKey): Look[] => (route === 'wound' ? ['none', 'rt', 'ut', 'both'] : route === 'lpbf' ? ['none', 'ct'] : ['none', 'pt', 'rt', 'ut', 'both']);
 /** What a material gets when the player has not chosen: welded and X-rayed, or without a seam if it cannot be welded. */
 export const usualMake = (mat: string): Make => { const route = routesFor(mat)[0]; return { route, look: USUAL_LOOK[route], proof: 0, charge: 'none' }; };
 export const makeOf = (d: MotorDesign): Make => d.make ?? usualMake(matOf(d));
-/** Any input as a make that this material allows. */
-export function legalMake(mat: string, v: Partial<Record<keyof Make, unknown>>): Make {
-  const usual = usualMake(mat), route = routesFor(mat).includes(v.route as RouteKey) ? (v.route as RouteKey) : usual.route, p = typeof v.proof === 'number' ? v.proof : usual.proof;
-  return { route, look: looksFor(route).includes(v.look as Look) ? (v.look as Look) : USUAL_LOOK[route], proof: p >= 1 ? Math.min(1.5, Math.round(p * 100) / 100) : 0, charge: Object.hasOwn(CHARGE_LOOKS, String(v.charge)) ? (v.charge as ChargeLook) : usual.charge };
+/** Any input as a make that this material allows. `od`: the diameter of the case, mm, for the routes that add metal; without it there are the four usual routes alone. */
+export function legalMake(mat: string, v: Partial<Record<keyof Make, unknown>>, od = 0): Make {
+  const usual = usualMake(mat), route = routesFor(mat).includes(v.route as RouteKey) || addedFor(mat, od).includes(v.route as RouteKey) ? (v.route as RouteKey) : usual.route, p = typeof v.proof === 'number' ? v.proof : usual.proof;
+  return { route, look: looksFor(route).includes(v.look as Look) ? (v.look as Look) : USUAL_LOOK[route], proof: p >= 1 ? Math.min(1.5, Math.round(p * 100) / 100) : 0, charge: Object.hasOwn(CHARGE_LOOKS, String(v.charge)) ? (v.charge as ChargeLook) : usual.charge, ...(route === 'lpbf' && v.hip === true ? { hip: true as const } : {}) };
 }
 /** Joint efficiency of a seam. SITE: ASME VIII-1 UW-12, single-welded with a backing strip, 0.90 with full X-ray and 0.65 with none. GAME: ultrasonic counts as X-ray. */
-const ETA: Record<Look, number> = { none: 0.65, pt: 0.65, rt: 0.9, ut: 0.9, both: 0.9 };
+const ETA: Record<Look, number> = { none: 0.65, pt: 0.65, rt: 0.9, ut: 0.9, both: 0.9, ct: 0.9 };
 /**
  * The strength that the metal really has after the route ÷ that of the library. The weld of 2219 loses 28% to the heat: the 0.65 of its stock
  * entry, read as this loss × the 0.90 of an X-rayed joint (GAME reading). Thick aluminium bar cools slowly in the quench: 0.88 (GAME).
  */
-export const realShare = (mat: string, route: RouteKey) => (route === 'weld' ? CASE_METALS[mat].eff / 0.9 : route === 'bar' && familyOf(mat) === 'al' ? 0.88 : 1);
+export const realShare = (mat: string, route: RouteKey) => (route === 'weld' ? CASE_METALS[mat].eff / 0.9 : route === 'bar' && familyOf(mat) === 'al' ? 0.88 : route === 'waam' ? ARC.strength[mat] ?? 0.9 : 1);
+/** GAME: what the strength of a printed case counts for, by what has been done to it. It works like the efficiency of a seam. A deposited case is weld metal all through, and takes the numbers of a seam. */
+export const countsFor = (m: Make) => PRINT.counts[m.look === 'ct' ? (m.hip ? 'both' : 'ct') : m.hip ? 'hip' : 'none'];
 /** GAME: what the strength of a wound case counts for while nobody has looked inside it: a knock may hide in it. It works like the efficiency of a seam: an allowance on paper, and the real case has its whole strength, less a knock if it took one. */
 export const UNSEEN = 0.85;
-export const jointEffOf = (mat: string, m: Make) => +(realShare(mat, m.route) * (m.route === 'weld' ? ETA[m.look] : m.route === 'wound' && m.look === 'none' ? UNSEEN : 1)).toFixed(4);
-/** Change how the motor is made. The result is always legal for the material, and carries the joint efficiency of the route and its inspection. */
-export function setMake(d: MotorDesign, change: Partial<Make>): MotorDesign { const mat = matOf(d), make = legalMake(mat, { ...makeOf(d), ...change }); return { ...d, make, jointEff: jointEffOf(mat, make) }; }
+export const jointEffOf = (mat: string, m: Make) => +(realShare(mat, m.route) * (m.route === 'weld' || m.route === 'waam' ? ETA[m.look] : m.route === 'wound' && m.look === 'none' ? UNSEEN : m.route === 'lpbf' ? countsFor(m) : 1)).toFixed(4);
+/** Change how the motor is made. The result is always legal for the material and the diameter, and carries the joint efficiency of the route and its inspection. */
+export function setMake(d: MotorDesign, change: Partial<Make>): MotorDesign { const mat = matOf(d), make = legalMake(mat, { ...makeOf(d), ...change }, d.caseOd); return { ...d, make, jointEff: jointEffOf(mat, make) }; }
 /** The wall, mm, at which the tube bursts at `factor` × a pressure (MPa), rounded up to 0.05. The outer diameter stays. */
 export function wallFor(d: MotorDesign, factor: number, pressure: number) { const s = d.uts * d.jointEff, q = Math.min(0.9 * s, factor * pressure), ro = d.caseOd / 2; return +(Math.ceil((ro - ro * Math.sqrt((s - q) / (s + q))) / 0.05 - 1e-6) * 0.05).toFixed(2); }
 /** The thinnest wall that a route makes well, mm. A thinner one can be ordered: it scatters more and takes longer. */
-export const thinnest = (d: MotorDesign, route: RouteKey) => ROUTES[route].thin * (route === 'bar' ? d.caseOd : Math.max(SMALL, d.caseOd)); // sheet, rollers and fibre get no thinner for a small tube; what is turned from bar does
+export const thinnest = (d: MotorDesign, route: RouteKey) => ROUTES[route].thin * (route === 'bar' || route === 'waam' ? d.caseOd : Math.max(SMALL, d.caseOd)); // sheet, rollers and fibre get no thinner for a small tube; what is turned from bar, or from a deposited ring, does
 export const tooThin = (d: MotorDesign, route: RouteKey) => Math.max(1, thinnest(d, route) / d.wall);
 
 // ---- the sound motor, once for a design ----
@@ -157,31 +196,38 @@ export function crackRise(d: MotorDesign, b: Basis, c: Cracks | undefined) {
 
 // ---- what can hide in a case ----
 
-export type Eye = 'pt' | 'rt' | 'ut';
-export interface CaseFlaw { a: number; ac: number; open: boolean; u: Record<Eye, number> } // depth mm; depth ÷ half-length; does it reach a surface; the luck of each method, drawn with the flaw
+export type Eye = 'pt' | 'rt' | 'ut' | 'ct';
+/** The luck of a CT scan is that of the X-ray: it is the same kind of look, the two are never made of one case, and a draw of its own would move every flaw that there was before it. */
+type Luck = Exclude<Eye, 'ct'>; const luckOf = (e: Eye): Luck => (e === 'ct' ? 'rt' : e);
+export interface CaseFlaw { a: number; ac: number; open: boolean; u: Record<Luck, number> } // depth mm; depth ÷ half-length; does it reach a surface; the luck of each method, drawn with the flaw
 /** Ratios to the drawing. `loss`: strength that a wound case lost to damage. `made`: the scatter of the metal itself, for the yield. */
-export interface CaseTruth { wall: number; strength: number; flaws: CaseFlaw[]; loss: number; u: Record<Eye, number> }
+export interface CaseTruth { wall: number; strength: number; flaws: CaseFlaw[]; loss: number; u: Record<Luck, number> }
 
 /** An own stream for every subject, motor and attempt, so that another inspection does not change the flaws. */
 export const stream = (seed: number, ...k: number[]) => { let h = seed | 0; for (const x of k) { h = Math.imul(h ^ (x + 0x9e3779b9), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; } return rng(h); };
-const SUBJECT = { case: 1, flaws: 2, repair: 3, burn: 4, temp: 5, charge: 6, spared: 7 };
+const SUBJECT = { case: 1, flaws: 2, repair: 3, burn: 4, temp: 5, charge: 6, spared: 7, pressed: 8 };
 const g3 = (r: () => number) => Math.max(-3, Math.min(3, gauss(r))), poisson = (r: () => number, mean: number) => { let n = 0, p = r(); const q = Math.exp(-mean); while (p > q && n < 50) { p *= r(); n++; } return n; };
 /** One standard deviation of burn rate, burning area and throat area: those of SCATTER in contract.ts (a test compares them). */
 export const BURN_SCATTER = { rate: 0.01, area: 0.003, throat: 0.003 };
 /** One standard deviation of the wall as a ratio. SITE: the tolerance of the process, taken as ±3σ (the reading is GAME). Wound: 2%, GAME. */
 export function wallSd(d: MotorDesign, route: RouteKey) {
-  const tol = route === 'wound' ? 0.06 * d.wall : route === 'weld' ? process('sheet')!.tol[0] : route === 'flow' ? process('flow')!.tol[1] : process('turn')!.tol[1] * sizeScale(d.caseOd); return Math.min(0.06, (tol / 3 / d.wall) * tooThin(d, route));
+  const tol = route === 'wound' ? 0.06 * d.wall : route === 'weld' ? process('sheet')!.tol[0] : route === 'flow' ? process('flow')!.tol[1] : route === 'lpbf' ? process('lpbf')!.tol[1] : process('turn')!.tol[1] * sizeScale(d.caseOd); return Math.min(0.06, (tol / 3 / d.wall) * tooThin(d, route));
 }
 const flawFrom = (r: () => number, q: Route, t: number): CaseFlaw => ({ a: Math.min(0.9, q.med * Math.exp(q.sd * g3(r))) * t, ac: q.flat[0] + (q.flat[1] - q.flat[0]) * r(), open: r() < q.open, u: { pt: r(), rt: r(), ut: r() } });
 /** One case as it comes from the shop, before anyone has looked at it. A better machine leaves some of the same flaws out, so the luck of a batch stays the same: it never adds one. */
 export function newCase(d: MotorDesign, m: Make, seed: number, unit: number, go: number, floor?: Floor): CaseTruth {
-  const r = stream(seed, SUBJECT.case, unit, go), q = ROUTES[m.route], wound = m.route === 'wound', fewer = by(floor, `flaws.${m.route}`), wall = 1 + wallSd(d, m.route) * by(floor, `scatter.${m.route}`) * g3(r), k = 1 + (wound ? 0.03 : 0.02) * g3(r); // 0.03: SITE, the delivered strength of 0.70 to 0.85 as ±3σ; 0.02 as in SCATTER
+  const r = stream(seed, SUBJECT.case, unit, go), q = ROUTES[m.route], wound = m.route === 'wound', printed = m.route === 'lpbf', fewer = by(floor, `flaws.${m.route}`), wall = 1 + wallSd(d, m.route) * by(floor, `scatter.${m.route}`) * g3(r), k = 1 + (wound ? 0.03 : printed ? PRINT.scatter : 0.02) * g3(r); // 0.03: SITE, the delivered strength of 0.70 to 0.85 as ±3σ; 0.02 as in SCATTER
   const u = { pt: r(), rt: r(), ut: r() }, knock = r() < KNOCK * fewer, loss = wound && knock ? Math.min(KNOCK_MOST, q.med * Math.exp(q.sd * g3(r))) : 0; // GAME, up to the cap
-  const f = stream(seed, SUBJECT.flaws, unit, go), flaws = Array.from({ length: wound ? 0 : poisson(f, (q.per * d.grainLength) / 1000) }, () => flawFrom(f, q, d.wall * wall)), left = () => { const luck = stream(seed, SUBJECT.spared, unit, go); return flaws.filter(() => luck() < fewer); };
+  const f = stream(seed, SUBJECT.flaws, unit, go), t = d.wall * wall, born = printed ? Array.from({ length: poisson(f, perPrinted(d)) }, () => flawFrom(f, { ...q, med: q.med / t }, t)) : Array.from({ length: wound ? 0 : poisson(f, (q.per * d.grainLength) / 1000) }, () => flawFrom(f, q, d.wall * wall)), left = () => { const luck = stream(seed, SUBJECT.spared, unit, go); return flaws.filter(() => luck() < fewer); };
+  const pressed = () => { const luck = stream(seed, SUBJECT.pressed, unit, go); return born.filter((x) => x.open || luck() < PRINT.left); }, flaws = printed && m.hip ? pressed() : born; // hot isostatic pressing shuts what does not reach a surface
   return { wall, strength: (realShare(matOf(d), m.route) / d.jointEff) * k * (1 - loss), flaws: fewer < 1 ? left() : flaws, loss, u }; // the joint efficiency is an allowance for flaws that nobody knows. The flaws are here, so the allowance is taken out again
 }
 /** Toughness at the place of the flaw. SITE: 20% less at −40 °C for the steels (example of the proof-testing page). GAME: a straight line, to 25% less. */
-export const kicAt = (d: MotorDesign, m: Make, T: number) => { const q = TOUGH[matOf(d)]; return q ? q.kic * ROUTES[m.route].tough * (1 - (1 - q.cold) * Math.max(0, Math.min(1.25, (20 - T) / 60))) : Infinity; };
+export const kicAt = (d: MotorDesign, m: Make, T: number) => { const q = TOUGH[matOf(d)]; return q ? q.kic * toughOf(m) * (1 - (1 - q.cold) * Math.max(0, Math.min(1.25, (20 - T) / 60))) : Infinity; };
+/** K_IC at a flaw ÷ K_IC of the metal. Hot isostatic pressing gives a printed wall some of it back (GAME). */
+const toughOf = (m: Make) => (m.route === 'lpbf' && m.hip ? PRINT.toughHip : ROUTES[m.route].tough);
+/** The flaws that a printed case is expected to have: they go with the volume of its metal. GAME. */
+const perPrinted = (d: MotorDesign) => ((ROUTES.lpbf.per * d.grainLength) / 1000) * (d.caseOd / 200) * (d.wall / 1.5);
 /** The hoop stress at which a flaw fails the wall: fracture (Newman–Raju) or collapse of the metal under it (NG-18). SITE. */
 export function flawStress(a: number, ac: number, t: number, ri: number, uts: number, kic: number) { const k = surfaceK(1, a, a / ac, t); return Math.min(kic / Math.max(k.KA, k.KC), partThroughFailStress(a, a / ac, ri + t / 2, t, uts)); }
 /** The depth of the long flaw (`weldFlaw` of fire()) that fails at the same pressure as the worst real, short one. */
@@ -194,19 +240,21 @@ export const casePressure = (d: MotorDesign, m: Make, c: CaseTruth, T: number) =
 // ---- inspection and proof ----
 
 const eyes = (l: Look): Eye[] => (l === 'none' ? [] : l === 'both' ? ['rt', 'ut'] : [l]), SPREAD = 0.4; // SITE: the spread of the worked example of the NDT page
-/** The depth, mm, that a method finds 9 times out of 10. SITE. */
-export const a90 = (e: Eye, wall: number) => METHODS.find((q) => q.key === e)!.depth(wall)!;
+/** The depth, mm, that a method finds 9 times out of 10. SITE, but for the CT scan, which goes by the diameter of what it scans, mm (GAME: see CT). */
+export const a90 = (e: Eye, wall: number, od = 200) => (e === 'ct' ? Math.max(CT.least, CT.share * od) : METHODS.find((q) => q.key === e)!.depth(wall)!);
 /** How much smaller a flaw may be for a better machine to find it. */
-const keen = (e: Eye, floor?: Floor) => (e === 'pt' ? 1 : by(floor, `sees.${e}`));
-/** The chance that a method finds a flaw. Penetrant finds only what reaches a surface. */
-const eyeChance = (e: Eye, f: Pick<CaseFlaw, 'a' | 'open'>, wall: number, floor?: Floor) => (e === 'pt' && !f.open ? 0 : pod(f.a, a90(e, wall) * keen(e, floor), SPREAD));
+const keen = (e: Eye, floor?: Floor) => (e === 'pt' || e === 'ct' ? 1 : by(floor, `sees.${e}`));
+/** A flaw as an inspection meets it. `ac`: its depth ÷ half-length, if that is known: a CT scan sees a flat one less well. */
+type Met = Pick<CaseFlaw, 'a' | 'open'> & { ac?: number };
+/** The chance that a method finds a flaw. Penetrant finds only what reaches a surface. `od`: the diameter of the case, mm, for a CT scan. */
+const eyeChance = (e: Eye, f: Met, wall: number, floor?: Floor, od?: number) => (e === 'pt' && !f.open ? 0 : e === 'ct' ? pod(f.a, a90(e, wall, od) * (f.ac !== undefined && f.ac < CT.flat ? 2 : 1), SPREAD) : pod(f.a, a90(e, wall) * keen(e, floor), SPREAD));
 /** The same for the damage of a wound case, sized by the strength that it costs: 90% found at a loss of 0.10 by ultrasonic and 0.25 by X-ray. GAME. */
 const lossChance = (e: Eye, loss: number, floor?: Floor) => (e === 'pt' ? 0 : pod(loss, (e === 'ut' ? 0.1 : 0.25) * keen(e, floor), 0.5));
 const either = (p: number[]) => 1 - p.reduce((q, v) => q * (1 - v), 1);
-export const chanceOf = (l: Look, f: Pick<CaseFlaw, 'a' | 'open'>, wall: number, floor?: Floor) => either(eyes(l).map((e) => eyeChance(e, f, wall, floor)));
-const sees = (l: Look, f: CaseFlaw, wall: number, floor?: Floor) => eyes(l).some((e) => f.u[e] < eyeChance(e, f, wall, floor)), seesLoss = (l: Look, c: CaseTruth, floor?: Floor) => c.loss > 0 && eyes(l).some((e) => c.u[e] < lossChance(e, c.loss, floor));
+export const chanceOf = (l: Look, f: Met, wall: number, floor?: Floor, od?: number) => either(eyes(l).map((e) => eyeChance(e, f, wall, floor, od)));
+const sees = (l: Look, f: CaseFlaw, wall: number, floor?: Floor, od?: number) => eyes(l).some((e) => f.u[luckOf(e)] < eyeChance(e, f, wall, floor, od)), seesLoss = (l: Look, c: CaseTruth, floor?: Floor) => c.loss > 0 && eyes(l).some((e) => c.u[luckOf(e)] < lossChance(e, c.loss, floor));
 /** The depth of flaw that the inspection finds 9 times out of 10, mm, or the whole wall if nobody looks inside it. One in ten of that size is missed, and more of the smaller ones. Null for a wound case. */
-export function missedBy(d: MotorDesign, l: Look = makeOf(d).look, floor?: Floor) { if (isWound(d)) return null; const e = eyes(l).filter((q) => q !== 'pt'); return Math.min(d.wall, ...(e.length > 1 ? [together(l, d.wall)] : e.map((q) => a90(q, d.wall) * keen(q, floor)))); }
+export function missedBy(d: MotorDesign, l: Look = makeOf(d).look, floor?: Floor) { if (isWound(d)) return null; const e = eyes(l).filter((q) => q !== 'pt'); return Math.min(d.wall, ...(e.length > 1 ? [together(l, d.wall)] : e.map((q) => (q === 'ct' ? a90(q, d.wall, d.caseOd) : a90(q, d.wall) * keen(q, floor))))); }
 /** The same for two inspections of one wall. What one misses the other may still find, so together they reach 9 in 10 at a smaller depth than the better of the two alone. */
 const together = (l: Look, wall: number) => { let lo = 0, hi = Math.min(...eyes(l).map((q) => a90(q, wall))); for (let i = 0; i < 40; i++) { const a = (lo + hi) / 2; if (chanceOf(l, { a, open: false }, wall) < 0.9) lo = a; else hi = a; } return hi; };
 export const usualShape = (m: Make) => (ROUTES[m.route].flat[0] + ROUTES[m.route].flat[1]) / 2;
@@ -290,12 +338,12 @@ const TRIES = 8, mm = (v: number, k = 2) => `${v.toFixed(k)} mm`;
 export function makeUnit(d: MotorDesign, b: Basis, seed: number, i: number, chance = crackChance(d, b)): Unit {
   const m = makeOf(d), shop = noShop(), notes: string[] = [], proof = m.proof * b.hotPeak; let truth!: CaseTruth, delivered = false;
   for (let go = 0; go < TRIES && !delivered; go++) {
-    truth = newCase(d, m, seed, i, go, b.floor); const t = d.wall * truth.wall, found = truth.flaws.filter((f) => sees(m.look, f, t, b.floor));
+    truth = newCase(d, m, seed, i, go, b.floor); const t = d.wall * truth.wall, found = truth.flaws.filter((f) => sees(m.look, f, t, b.floor, d.caseOd)), mends = m.route === 'weld' || m.route === 'waam'; // weld metal is ground out and welded again, in a seam or in a wall that is deposited
     if (seesLoss(m.look, truth, b.floor)) { shop.scrapped++; notes.push('Damage under the surface of a case: scrapped, and another one wound.'); continue; }
-    if (found.length && m.route !== 'weld') { shop.scrapped++; notes.push(`A ${ROUTES[m.route].flaw}, ${mm(Math.max(...found.map((f) => f.a)))} deep: case scrapped, and another one made.`); continue; }
+    if (found.length && !mends) { shop.scrapped++; notes.push(`A ${ROUTES[m.route].flaw}, ${mm(Math.max(...found.map((f) => f.a)))} deep: case scrapped, and another one made.`); continue; }
     if (found.length) { // ground out and welded again, and inspected again
-      const r = stream(seed, SUBJECT.repair, i, go); shop.repairs += found.length; notes.push(`${found.length > 1 ? `${found.length} flaws` : 'A flaw'} in the seam, ${found.length > 1 ? 'up to ' : ''}${mm(Math.max(...found.map((f) => f.a)))} deep: repaired.`);
-      truth.flaws = truth.flaws.filter((f) => !found.includes(f)); for (const _ of found) { const bad = r() < REPAIR.again, f = flawFrom(r, ROUTES.weld, t); if (bad) { if (sees(m.look, f, t, b.floor)) shop.repairs++; else truth.flaws.push(f); } }
+      const r = stream(seed, SUBJECT.repair, i, go); shop.repairs += found.length; notes.push(`${found.length > 1 ? `${found.length} flaws` : 'A flaw'} in the ${m.route === 'weld' ? 'seam' : 'wall'}, ${found.length > 1 ? 'up to ' : ''}${mm(Math.max(...found.map((f) => f.a)))} deep: repaired.`);
+      truth.flaws = truth.flaws.filter((f) => !found.includes(f)); for (const _ of found) { const bad = r() < REPAIR.again, f = flawFrom(r, ROUTES[m.route], t); if (bad) { if (sees(m.look, f, t, b.floor, d.caseOd)) shop.repairs++; else truth.flaws.push(f); } }
     }
     if (m.proof) {
       const at = casePressure(d, m, truth, T_REF); if (at <= proof) { shop.burst++; notes.push(`A case burst in the proof test, at ${at.toFixed(1)} of ${proof.toFixed(1)} MPa. Another one was made.`); continue; }
@@ -372,7 +420,7 @@ export function explain(d: MotorDesign, u: Unit, r: Result, b: Basis): Story {
   const story = (title: string, what: string[], decision: string, finders: Finder[], page: string): Story => ({ lost: r.lost, cause, title, what, decision, finders, page }), held = r.lost === '';
   const gone = r.lost === 'burned' ? sayLost(r.heat!.wall)! : null, burst = gone ? gone.say : f.burst ? `It burst ${f.burst.t < 0.005 ? 'at ignition' : `${f.burst.t.toFixed(2)} s after ignition`}, at ${f.burst.p.toFixed(1)} MPa. The motor was at ${deg}.` : '', used = (fs: Finder[]) => fs.find((x) => x.used), missed = (fs: Finder[], what: string) => { const x = used(fs); return x ? `${x.name} was chosen. It finds ${what} ${pc(x.chance)} of the time, and missed this one.` : ''; };
   if (cause === 'flaw') {
-    const fs = [...looks(looksFor(m.route), (l) => chanceOf(l, worst, t, b.floor), (l) => sees(l, worst, t, b.floor)), ...proofs], depth = `${mm(worst.a)} deep and ${mm((2 * worst.a) / worst.ac, 0)} long, in a wall of ${mm(t)}`, fails = casePressure(d, m, { ...u.truth, flaws: [worst] }, T);
+    const fs = [...looks(looksFor(m.route), (l) => chanceOf(l, worst, t, b.floor, d.caseOd), (l) => sees(l, worst, t, b.floor, d.caseOd)), ...proofs], depth = `${mm(worst.a)} deep and ${mm((2 * worst.a) / worst.ac, 0)} long, in a wall of ${mm(t)}`, fails = casePressure(d, m, { ...u.truth, flaws: [worst] }, T);
     return story(held ? 'It held, with a flaw inside' : `A ${q.flaw}`, held ? [`There was a ${q.flaw}: ${depth}.`, `It would have burst at ${fails.toFixed(1)} MPa. The peak was ${load(f).toFixed(1)} MPa.`, ...besides] : [burst, `There was a ${q.flaw}: ${depth}${worst.open ? ', open to a surface' : ', below the surface'}.`, `A sound case would have held ${sound.case.toFixed(1)} MPa.`],
       m.look === 'none' ? `The ${m.route === 'weld' ? 'seam' : 'case'} was not inspected${m.proof ? '' : ' or proof tested'}.` : m.look === 'pt' && !worst.open ? 'Penetrant was chosen. It cannot show a flaw that does not reach a surface.' : missed(fs, 'a flaw of this depth'), fs, 'make/ndt');
   }

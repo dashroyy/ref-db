@@ -52,7 +52,7 @@ export function makeHallView(hooks: HallHooks) {
       rising ??= (function* () { const made = yield* hallSteps(was = hooks.design(), hooks.materials, hooks.renderer); yield* hooks.compile(made); return made; })(); const r = rising.next(); if (r.done) { hall = r.value; rising = null; hall.still(hooks.calm); this.follow(true); tell(); } return true;
     },
     /** The motor on the bench, or how it is made, has changed. */
-    follow(again = false) { const d = hooks.design(); if (!hall || (d === was && !again)) return; const a = was && !again ? makeOf(was) : null, b = makeOf(d); if (d !== was) { hall.setDesign(d); rest = 40; } was = d; const what = !a ? 'route' : (['route', 'look', 'proof', 'charge'] as const).find((k) => a[k] !== b[k]) ?? null; if (what) { if (a) stop(); go(stationOf(what, b), what === 'charge' && b.charge !== 'none', again ? 0 : 1.1); } },
+    follow(again = false) { const d = hooks.design(); if (!hall || (d === was && !again)) return; const a = was && !again ? makeOf(was) : null, b = makeOf(d); if (d !== was) { hall.setDesign(d); rest = 40; } was = d; const what = !a ? 'route' : (['route', 'look', 'hip', 'proof', 'charge'] as const).find((k) => a[k] !== b[k]) ?? null; if (what) { if (a) stop(); go(stationOf(what, b), what === 'charge' && b.charge !== 'none', again ? 0 : 1.1); } },
   };
 }
 export type HallView = ReturnType<typeof makeHallView>;
