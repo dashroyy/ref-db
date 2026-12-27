@@ -17,17 +17,17 @@ export const flameLight = (hour: number, clean: number, calm = false) => { const
 
 /**
  * Each seat of the camera, set as a photographer would set a camera that stands there. One exposure for all seats made the flame a flat cream field from close by and hid the cells that the flow solver
- * works out. So: close to the nozzle stands a high-speed camera behind a dark filter (it closes two stops more for the flame: the surroundings go dark, and streaks, cells and the lip show); from the side
+ * works out. So: close to the nozzle stands a high-speed camera behind a dark filter (it closes nearly two stops more for the flame: the surroundings go dark, and streaks, cells and the lip show); from the side
  * a camera that closes one stop more; from far away one that stays open for the range, as in a long exposure at night (the core of the flame runs into white, with a wide glare round it). Every other
  * seat, and every seat with "Less shake and flash", is as it was. For each hour (night, dusk, day): `stops`: by how much less (−) or more (+) light it lets in while the motor burns at full thrust, beside
  * the camera of that hour; `hold`: how much more (+, towards all) or less (−, towards none) of the light and dark inside the flame is kept; `glare`: the bloom's strength, radius and threshold, as factors.
  */
 export interface SeatSet { stops: readonly [number, number, number]; hold: readonly [number, number, number]; glare: readonly [strength: number, radius: number, threshold: number] }
 export const SEATS: Record<string, SeatSet> = {
-  'range.close': { stops: [-2, -1.5, -1], hold: [0.65, 0.5, 0.5], glare: [0.5, 0.8, 1.3] },
+  'range.close': { stops: [-1.7, -1.3, -1], hold: [0.6, 0.5, 0.5], glare: [0.6, 0.8, 1.2] },
   'range.wide': { stops: [-1, -0.7, 0], hold: [0.35, 0.2, 0], glare: [0.8, 1, 1.1] },
-  'range.far': { stops: [0.6, 0.4, 0], hold: [-0.5, -0.5, 0], glare: [2.2, 1.5, 0.8] },
-  'range.down': { stops: [0, 0, 0], hold: [-0.25, -0.25, 0], glare: [1.5, 1.25, 0.9] },
+  'range.far': { stops: [0.4, 0.3, 0], hold: [-0.5, -0.5, 0], glare: [1.4, 1.2, 1] },
+  'range.down': { stops: [0, 0, 0], hold: [-0.25, -0.25, 0], glare: [1.2, 1.1, 1] },
 };
 const FULL = 0.85; // how much of `adapt` a flame at full thrust is worth (looktest.ts)
 /** The camera at a seat: `adapt` in place of the hour's own, `hold` for `held`, and the bloom. `calm`: "Less shake and flash", which keeps the one camera of before. */
