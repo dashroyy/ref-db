@@ -6,6 +6,8 @@ import { drawnTimes, linerOf, marginsOf, throatOf, wallNow, whereOf } from '../s
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { onTheStand } from '../src/lib/game/record.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
+import { lookFor } from '../src/lib/game/asking.ts';
+import { glossary } from '../src/lib/game/glossary.ts';
 import { throatByTrace } from '../src/lib/game/throatread.ts';
 
 const at = (d: MotorDesign, wear = 1) => { const bb = burnBackOf(d), f = fire(d, { tempC: 20, holds: true, wear }, bb); return { d, bb, f }; }, near = (a: number, b: number, tol: number, m = '') => assert.ok(Math.abs(a - b) <= tol, `${m} ${a} vs ${b}`);
@@ -42,4 +44,9 @@ test('the throat from thrust ÷ pressure: exact on an exact record, and with gau
     }
     assert.ok(out <= 1, `${d.insert}: ${out} of ${of} outside two standard deviations`);
   }
+});
+
+test('Guide knows the words of the wear: each is found first by its own name and by a question, and is short', () => {
+  const first = (t: string) => lookFor(t).words[0]?.name; for (const [ask, name] of [['erosion', 'Erosion of the throat'], ['what is erosion?', 'Erosion of the throat'], ['throat wear', 'Throat wear'], ['deposit', 'Deposit'], ['why does the throat get narrower?', 'Deposit'], ['regime', 'Regime of the wear'], ['recession', 'Recession'], ['erosive burning', 'Erosive burning']]) assert.equal(first(ask), name, ask);
+  for (const n of ['Erosion of the throat', 'Deposit', 'Regime of the wear', 'Recession', 'Throat wear']) { const w = glossary().find((q) => q.name === n)!; assert.ok(w.say.length < 260 && w.pic === 'fig:wear', `${n}: ${w.say.length}`); }
 });

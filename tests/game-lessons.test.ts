@@ -19,6 +19,7 @@ import { fire, grainOd, propOf, segmentsOf, type MotorDesign } from '../src/lib/
 import { sizeThroat } from '../src/lib/game/contract.ts';
 import { shareLost } from '../src/lib/game/making.ts';
 import { atSize } from '../src/lib/game/options.ts';
+import { linerOf, throatOf } from '../src/lib/game/liner.ts';
 
 const at = (d: MotorDesign) => { const bb = burnBackOf(d); return { d, bb, f: fire(d, { tempC: 20, holds: true }, bb) }; }, near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const page = (p: string) => existsSync(new URL(`../src/content/docs/${p}.mdx`, import.meta.url));
@@ -137,7 +138,7 @@ test('the lessons on time, wear, checks, size, height and days: their numbers by
 test('a goal that has the label of a row in the full results shows the same number', () => {
   const labels = new Set<string>(), cone = LESSONS.find((q) => q.key === 'cone')!, sizes = [112, 114, 120, 122].map((mm) => setField(cone.answer, 'exitD', mm, true)); for (const l of LESSONS) for (const d of [l.start, l.answer, ...(l === cone ? sizes : [])]) {
     const { f, bb } = at(d), s = seen(d, f, bb), rows = resultsOf({ d, f, bb, tempC: 20, dry: 18 }); for (const g of l.goals) { const r = rows.find((q) => g.label.startsWith(q.label)); if (!r) continue; labels.add(r.key); assert.equal(parseFloat(g.now(s)), parseFloat(r.value), `${l.key}, ${g.label}`); }
-  } assert.deepEqual([...labels].sort(), ['burst', 'exit', 'impulse', 'levels', 'port']);
+  } assert.deepEqual([...labels].sort(), ['burst', 'exit', 'impulse', 'levels', 'opens', 'port', 'wear-rate']);
 });
 test('a round bore can meet the nozzle line of the contract', () => { assert.ok(review(cut(3, 2)).checks.find((c) => c.key === 'nozzle')!.pass); });
 
@@ -179,4 +180,12 @@ test('a lesson opened from a contract ends at the contract: the way back is the 
   assert.match(panel, /Back at your contract\. The motor is as you left it\.\$\{taughtSays\(was, LESSONS\)\}/);
   const at = (o: Partial<Here>) => pathOf({ tab: 'design', bench: 'lesson', who: 'x', qty: 8, lines: 6, read: true, missed: null, stale: false, row: null, list: false, tries: 0, made: false, call: [], own: true, gone: 'no', batch: null, nth: 3, won: null, lost: null, bid: null, seen: [], draft: false, asked: false, touch: false, back: false, ...o });
   assert.equal(at({ goals: true, home: true }).say, 'Every goal is met. Back to your contract: the motor waits as you left it.'); assert.equal(at({ goals: true, home: true }).at[0], '#b-check'); assert.match(at({ home: true }).say, /Your contract waits as you left it\.$/); assert.match(at({ goals: true }).say, /next lesson/); assert.match(read('game/looktest.ts'), /home: panel\.home, who:/);
+});
+
+test('the two lessons on the wear: the numbers in their texts are those of the model', () => {
+  const of = (key: string) => LESSONS.find((l) => l.key === key)!, look = (d: MotorDesign) => { const { f } = at(d), q = throatOf(d, f)!, w = linerOf(d, f)!, e = w.spots.map((s, i) => (s.zone === 'entrance' ? i : -1)).filter((i) => i >= 0).reduce((a, b) => (w.lost[b] > w.lost[a] ? b : a)); return { q, lost: w.lost[e], struck: w.struck[e] / w.lost[e], hot: (T: number) => q.log.t[q.log.T.findIndex((v) => v - 273.15 >= T)] }; };
+  // carbon phenolic is hot at once, and fine graphite takes a second to 1,600 °C
+  const w = of('waits'), a = look(w.start), b = look(w.answer); assert.ok(a.hot(1900) < 0.1 && a.q.starts < 0.1, String(a.hot(1900))); near(b.hot(1600), 1, 0.15); near(b.q.starts, b.hot(1600), 0.15); assert.match(w.why, /hot within hundredths of a second.*about a second to get to 1,600 °C/); const f = at(w.start).f; assert.ok(f.frames[f.frames.length - 1].throat > 1.03 * w.start.throatD);
+  // the clean propellant: twice the rate at the throat and in the entrance, more than twice the oxidising gas, a tenth of the particles, and what they strike off is small
+  const c = of('clean'), p = look(c.start), q = look(c.answer), P = propOf(c.start), Q = propOf(c.answer); near(p.q.rate / q.q.rate, 2, 0.12); near(p.lost / q.lost, 2, 0.12); assert.match(c.task, /twice as fast as it did before, and so does the wall in front of it/); assert.ok(P.ox > 2 * Q.ox && P.ash < 0.2 * Q.ash && p.struck < 0.1 && q.struck < 0.1);
 });

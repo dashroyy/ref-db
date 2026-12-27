@@ -7,6 +7,7 @@ import { drawnOn, movePoint, sizesNow } from './handnozzle.ts';
 import { bondOf, type Bond } from './heat.ts';
 import { atSize, choiceOf } from './options.ts';
 import { exitLoss, fire, metalOf, type Firing, type MotorDesign } from './motor.ts';
+import { linerOf, throatOf } from './liner.ts';
 import { setMake } from './make.ts';
 import { oneIn, planOf, shareLost, termsOf } from './making.ts';
 import { overall } from './outline.ts';
@@ -41,7 +42,10 @@ const pieces = with_(round, { segments: 3, ends: 2, throatD: 40 });
 const pick = (d: MotorDesign, o: Record<string, string>) => Object.entries(o).reduce((e, [k, v]) => choiceOf(k).set(e, v), d), dear = (most: number): Goal => ({ label: `Cost of one motor ≤ £${most.toLocaleString('en-GB')}`, now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= most });
 /** The pressure at the front when 97% of the web has burned ÷ that at ignition: the main burn of the trace, without its tail. */
 const held = (s: Seen) => { const on = s.f.frames.filter((q) => Math.max(q.y, q.yAft) <= 0.97 * s.bb.web); return on[on.length - 1].pHead / on[0].pHead; }, opened = (s: Seen) => 100 * ((s.f.frames[s.f.frames.length - 1].throat / s.f.frames[0].throat) ** 2 - 1), spread = (s: Seen) => (s.d.exitD / s.d.throatD) ** 2;
-const rod = pick(setPort(SANDBOX, 'rod'), { insert: 'moulded' }), checked = setMake(with_(round, { d: 70, wall: 1.4, insulation: 2, endInsulation: 9, throatD: 43, exitD: 122 }), { look: 'both', proof: 1.25 }), waits = pick(SANDBOX, { insert: 'pyro' });
+const rod = pick(setPort(SANDBOX, 'rod'), { insert: 'moulded' }), soon = pick(rod, { insert: 'cphen' }), checked = setMake(with_(round, { d: 70, wall: 1.4, insulation: 2, endInsulation: 9, throatD: 43, exitD: 122 }), { look: 'both', proof: 1.25 }), waits = pick(SANDBOX, { insert: 'pyro' });
+
+/** In the digits of the row in the full results. A throat that never opens waits for the whole burn. */
+const waited = (s: Seen) => { const t = throatOf(s.d, s.f)?.starts ?? -1; return t < 0 ? s.f.burnTime : t; }, later: Goal = { label: 'Wear of the throat starts after ≥ 1 s', now: (s) => waited(s).toFixed(waited(s) < 0.095 ? 2 : 1), ok: (s) => +waited(s).toFixed(1) >= 1 };
 
 export const LESSONS: Lesson[] = [
   {
@@ -105,6 +109,20 @@ export const LESSONS: Lesson[] = [
     goals: [between('Burning area, max ÷ min', (s) => s.f.areaRatio, -Infinity, 1.1, '', 2), between('Pressure at the end ÷ at the start', held, 0.99, Infinity, '', 2), dear(18500)],
     hint: 'The pressure follows the burning area ÷ the throat area. The first one is level, so look at the second. Pick the throat and compare its diameter before and after the burn: this cheap insert wears fast. Then compare the wear and the price of the others.',
     why: 'The area of the throat grew by 30%, and that to the power −1.54 leaves 67% of the pressure. So a trace that falls has two possible reasons, less burning surface or a wider throat, and a look at the throat after the firing says which. The impulse was only 2% lower, because the same propellant left through nearly the same nozzle.', answer: pick(rod, { insert: 'wcu' }),
+  },
+  {
+    key: 'waits', title: 'The throat that waits', showed: 'A throat of carbon waits until its surface is hot, and only then it wears.', part: 'throat', page: 'motor/nozzle', start: soon,
+    task: 'The charge burns level, but the pressure falls from the first moment, because this insert starts to wear at once. Choose Throat wear under Show and look at the two curves. Then make the throat wait for a second or more before it opens, for no more than £17,000 a motor in a batch of 12.',
+    goals: [later, between('Throat area, growth', opened, -Infinity, 1.5, '%'), between('Total impulse', impulse, 71, Infinity, ' kN·s'), dear(17000)],
+    hint: 'A cool wall of carbon hardly reacts. Graphite leads the heat away into the whole insert, so its surface warms slowly. Compare the graphites, and see when each of them starts. A lower pressure brings less heat to the wall too.',
+    why: 'Carbon phenolic hardly leads heat away, so its surface is hot within hundredths of a second, and its resin gives off gas. In graphite the heat spreads through the whole insert. Its surface needs about a second to get to 1,600 °C, and only from there it is lost at a rate that shows. In a short burn that wait is worth more than anything that comes after it.', answer: pick(soon, { insert: 'fine' }),
+  },
+  {
+    key: 'clean', title: 'Clean is not gentle', showed: 'Carbon is not scoured away: the gas takes it, and a clean exhaust can be the harder one.', part: 'propellant', page: 'motor/nozzle', start: with_(pick(SANDBOX, { propellant: 'k' }), { throatD: 51.2 }),
+    task: 'Somebody chose this clean propellant to spare the nozzle, because it has hardly any particles that could scour the wall. Yet the throat wears twice as fast as it did before, and so does the wall in front of it. Bring the rate at the throat down to 0.06 mm/s and the loss in the entrance to 0.45 mm, and keep 75 kN·s.',
+    goals: [between('Throat rate, once steady', (s) => throatOf(s.d, s.f)?.rate ?? 0, -Infinity, 0.06, ' mm/s', 3), between('Deepest loss in the entrance', (s) => { const l = linerOf(s.d, s.f); return l ? Math.max(...l.lost.filter((_, i) => l.spots[i].zone === 'entrance')) : 0; }, -Infinity, 0.45, ' mm', 2), between('Total impulse', impulse, 75, Infinity, ' kN·s')],
+    hint: 'Open the list of propellants and press Chart. It can set “Wear of graphite” against “Particles in the exhaust” for all of them. Each needs a throat of its own: with the tick for the same peak pressure the throat follows.',
+    why: 'A wall of carbon is not scoured away, it reacts: the oxidising part of the hot gas takes the carbon with it. How much of that a gas carries has nothing to do with its smoke, and this clean one carries more than twice as much as the smoky one. Particles count where they strike the wall, in a steep entrance or a cone that turns back. In this entrance they took less than a tenth of the loss.', answer: with_(SANDBOX, { throatD: 43.3 }),
   },
   {
     key: 'loading', title: 'Full, but not too full', showed: 'The gas needs room to get out: the port against the throat.', part: 'charge', page: 'motor/erosive-burning', start: with_(SANDBOX, { valleyD: 34, tipD: 92, throatD: 50 }),
