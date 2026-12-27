@@ -8,7 +8,7 @@ const PLAYED = ['refdb-motor-lab', 'refdb-motor-career', 'refdb-motor-company', 
 export function makeDepth(change: () => void) {
   const store = (v: string) => { try { localStorage.setItem(KEY, v); } catch { /* private window: it lasts until the page is closed */ } }, read = () => { try { const v = localStorage.getItem(KEY); return v === 'simple' || v === 'expert' ? v : PLAYED.some((k) => localStorage.getItem(k)) ? 'expert' : 'simple'; } catch { return 'simple'; } };
   let simple = read() === 'simple'; store(simple ? 'simple' : 'expert'); /* at once: soon there is a design in the browser, and then the first visit cannot be told from a later one */
-  const box = document.getElementById('depth')!, [a, b] = box.querySelectorAll('button'), mark = () => { a.setAttribute('aria-pressed', String(simple)); b.setAttribute('aria-pressed', String(!simple)); };
+  const box = document.getElementById('depth')!, [a, b] = box.querySelectorAll('button'), mark = () => { a.setAttribute('aria-pressed', String(simple)); b.setAttribute('aria-pressed', String(!simple)); document.body.dataset.depth = simple ? 'simple' : 'expert'; }; // the page knows it too: what is `deep` shows in Expert only (the resonance of the chamber, on the range)
   const turn = (to: boolean) => { if (simple === to) return; simple = to; store(to ? 'simple' : 'expert'); mark(); const roll = box.parentElement!; change(); if (!phone()) roll.scrollTop = 0; };
   a.onclick = () => turn(true); b.onclick = () => turn(false); mark();
   addEventListener('storage', (e) => { if (e.key !== KEY || !e.newValue || (e.newValue === 'simple') === simple) return; simple = !simple; mark(); change(); }); // the other tab

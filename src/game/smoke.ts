@@ -20,7 +20,7 @@ const BAKE = /* glsl */ `precision highp sampler3D; uniform sampler3D uN; unifor
       vec3 l = uSide > 0.0 ? vec3(lit(q, vec3(1, 0, 0), s), lit(q, vec3(0, 1, 0), s), lit(q, vec3(0, 0, 1), s)) : vec3(lit(q, vec3(-1, 0, 0), s), lit(q, vec3(0, -1, 0), s), lit(q, vec3(0, 0, -1), s)); L += T * a * l; T *= 1.0 - a; if (T < 0.02) break; }
     float al = 1.0 - T; gl_FragColor = vec4(L / max(al, 1e-3), al); }`;
 
-export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null }; uPz: { value: THREE.Vector2 }; uSoft: { value: number }; uO: { value: THREE.Vector3 }; uS: { value: THREE.Vector3 }; tI: { value: THREE.Texture | null } }) { // deep: the depth of the picture, where veil.ts has read it, and the light of the flame in its box of cells
+export function makeSmoke(max: number, deep: { tD: { value: THREE.Texture | null }; uPz: { value: THREE.Vector2 }; uSoft: { value: number }; uO: { value: THREE.Vector3 }; uS: { value: THREE.Vector3 }; uBend: { value: THREE.Vector2 }; tI: { value: THREE.Texture | null } }) { // deep: the depth of the picture, where veil.ts has read it, and the light of the flame in its box of cells
   const g = QUAD(), A = new Float32Array(max * 4), B = new Float32Array(max * 4), C = new Float32Array(max), D = new Float32Array(max * 3);
   const at = (a: Float32Array, n: number) => new THREE.InstancedBufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage), aA = at(A, 4), aB = at(B, 4), aC = at(C, 1), aD = at(D, 3);
   g.setAttribute('aA', aA); g.setAttribute('aB', aB); g.setAttribute('aC', aC); g.setAttribute('aD', aD);

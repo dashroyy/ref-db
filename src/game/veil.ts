@@ -6,6 +6,8 @@
 // it is blue-grey before a dark wood and nearly gone before the sky. The light of the flame comes to a point straight, weakened by
 // the smoke between, and it diffuses from cell to cell (computed, scatter.ts): thick smoke glows deep and soft near the flame and is
 // dark behind, clean smoke spreads the light and soot swallows it. The same pass lays on the light in the air (air.ts). How much smoke there is comes from the motor (range.ts).
+// Warm smoke climbs: once the jet has slowed a parcel rises as the heat of the motor says (`lift`, by liftOf in exhaust.ts), and the box of cells grows and goes with the smoke, up and down the wind, so that a cloud can
+// stand over the range and a thin bank can drift away for a minute.
 import * as THREE from 'three';
 import { rng } from './materials.ts';
 import { noise3 } from './plume.ts';
@@ -14,16 +16,21 @@ import { makeSpread } from '../lib/game/scatter.ts';
 import { COLD, HOT, cooled, heatOfK, rolled, shineOf, type Ring } from '../lib/game/fireball.ts';
 import { drift, reachOf, windAt, type Solid } from '../lib/game/around.ts';
 import { BANDS, GLOW_AT, WHITE } from '../lib/game/radiate.ts';
+import { liftAt } from '../lib/game/exhaust.ts';
 
-export interface Parcel { x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; grow: number; m: number; life: number; soot: number; rise?: number; brake?: number; T?: number; slow?: number } // brake, T, slow: see fireball.ts. m: what it hides, m² (its mass times the extinction); soot: 0 the smoke of this motor, 0.5 dust, 1 soot
+export interface Parcel { x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; grow: number; m: number; life: number; soot: number; rise?: number; brake?: number; T?: number; slow?: number; lift?: number; bank?: boolean } // brake, T, slow: see fireball.ts. m: what it hides, m² (its mass times the extinction); soot: 0 the smoke of this motor, 0.5 dust, 1 soot. rise: a speed upwards that it keeps, m/s; lift: warm smoke, the speed at which it climbs 1 s after it has slowed (liftAt). bank: smoke that stays low for long, and goes when the sight of the motor is needed
+/** The most parcels of all, and of those that stay as a bank: an old one goes for each new one past that. */
+export const MOST = 1000, BANK = 150;
 
 const GLOW = 4.6; // how bright the smoke is for the flame that lights it: matched by eye to the ground beside it
 const CAP = 1.5; // smoke that a flame lights is never brighter than the flame: the most that it can reach, on the same scale
 const TOP = 6; // the thickest smoke that a cell can hold, 1/m
 const V = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 /** Where a point lies in the box: the cells are small near the jet and near the ground, and grow away from them. */
-export const PLACE = /* glsl */ `uniform vec3 uO, uS; const vec2 BEND = vec2(0.4, 0.5);
-  vec3 place(vec3 p){ vec3 q = clamp((p - uO) / uS, 0.0, 1.0); q.xy = (sqrt(BEND * BEND + 4.0 * (1.0 - BEND) * q.xy) - BEND) / (2.0 * (1.0 - BEND)); return q; }`;
+export const PLACE = /* glsl */ `uniform vec3 uO, uS; uniform vec2 uBend;
+  vec3 place(vec3 p){ vec3 q = clamp((p - uO) / uS, 0.0, 1.0); q.xy = (sqrt(uBend * uBend + 4.0 * (1.0 - uBend) * q.xy) - uBend) / (2.0 * (1.0 - uBend)); return q; }`;
+/** The box as the jet needs it, in units of its size k: length, height and width, m; and how much smaller its first cells are than even ones (along the jet, and upwards). A larger box keeps its first cells as small as these. */
+const BOX = [46, 9, 18] as const, BEND = [0.4, 0.5] as const, LARGEST = [150, 60, 84] as const;
 const DEPTH = /* glsl */ `uniform sampler2D tD; uniform vec2 uPz; uniform float uSoft; float away(vec2 uv){ return uSoft < 0.5 ? 1e4 : uPz.y / min(texture2D(tD, uv).r * 2.0 - 1.0 + uPz.x, -1e-6); }`; // m in front of the camera
 
 const WALK = /* glsl */ `precision highp sampler3D; uniform sampler3D tG, tI, uN; uniform vec3 uEye, uX, uY, uZ, uLo, uHi, uDrift, uL1, uC1, uC2, uSky, uTone, uFrom, uFlashAt, uHue; uniform vec4 uRay; uniform float uN_, uGlow, uFlash, uReach, uK, uWide, uTime, uCoarse, uView, uFine, uAir, uPix, uHeat, uBurn; varying vec2 vUv; ${PLACE} ${DEPTH}
@@ -65,9 +72,9 @@ const LAY = /* glsl */ `uniform sampler2D tS; uniform vec2 uLow; uniform float u
     if (max(s.a, dot(s.rgb, vec3(1.0))) < 0.0015) discard; gl_FragColor = s; }`;
 
 export function makeVeil() {
-  const P: (Parcel & { age: number; seed: number })[] = [], rand = rng(15), noise = noise3(), tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const P: (Parcel & { age: number; seed: number; calm: number })[] = [], rand = rng(15), noise = noise3(), tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   noise.minFilter = THREE.LinearMipmapNearestFilter; noise.generateMipmaps = true; const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) }), n1 = (value = 0) => ({ value }), none = { value: null as THREE.Texture | null };
-  const box = { uO: v3(), uS: v3(44, 9, 17) }, deep = { tD: { value: null as THREE.Texture | null }, uPz: { value: new THREE.Vector2() }, uSoft: n1() }, tG = { value: null as THREE.Data3DTexture | null }, tI = { value: null as THREE.Data3DTexture | null }, air = airUniforms();
+  const box = { uO: v3(), uS: v3(44, 9, 17), uBend: { value: new THREE.Vector2(...BEND) } }, deep = { tD: { value: null as THREE.Texture | null }, uPz: { value: new THREE.Vector2() }, uSoft: n1() }, tG = { value: null as THREE.Data3DTexture | null }, tI = { value: null as THREE.Data3DTexture | null }, air = airUniforms();
   const u = { ...box, ...deep, tG, tI, uN: { value: noise }, uEye: v3(), uX: v3(), uY: v3(), uZ: v3(), uRay: { value: new THREE.Vector4() }, uLo: v3(), uHi: v3(), uDrift: v3(), uL1: v3(-0.55, 0.6, -0.55), uC1: v3(), uC2: v3(), uSky: v3(), uTone: v3(0.8, 0.79, 0.78), uFrom: v3(), uFlashAt: v3(), uN_: n1(24), uGlow: n1(), uFlash: n1(), uReach: n1(3), uK: n1(1), uWide: n1(4.6), uTime: n1(), uCoarse: n1(), uView: n1(), uFine: n1(), uAir: n1(1), uPix: n1(), uHue: v3(1, 1, 1), uHeat: n1(), uBurn: n1(100) };
   const walkM = new THREE.ShaderMaterial({ uniforms: u, vertexShader: V, fragmentShader: WALK, depthTest: false, depthWrite: false }), inner = new THREE.Scene(), eye = new THREE.Camera(), quad = new THREE.Mesh(tri, walkM); quad.frustumCulled = false; inner.add(quad);
   const layU = { ...deep, ...air, uMist: n1(), tS: none, uFar: n1(99), uAny: n1(), uLow: { value: new THREE.Vector2(1, 1) }, uView: u.uView, uEye: u.uEye, uX: u.uX, uY: u.uY, uZ: u.uZ, uRay: u.uRay }, mesh = new THREE.Mesh(tri, new THREE.ShaderMaterial({ uniforms: layU, vertexShader: V, fragmentShader: LAY, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); mesh.frustumCulled = false; mesh.renderOrder = 5.5; mesh.visible = false;
@@ -80,23 +87,36 @@ export function makeVeil() {
   const boxOf = (nx: number, ny: number, nz: number): Box => { const f = (n: number) => new Float32Array(n), n = nx * ny * nz; return { nx, ny, nz, X: f(nx), Y: f(ny), Z: f(nz), D: f(n), F: f(n), S: f(n), H: null, used: 0 }; };
   let spread = makeSpread(2, 2, 2), soft = new Uint16Array(16), lamp = 0, settled = false, fires = new Float32Array(8), ablaze = false; const half = THREE.DataUtils.toHalfFloat, dark = () => { spread.clear(); settled = false; for (let i = 0; i < soft.length; i += 4) { soft[i] = 0; soft[i + 1] = 0x3c00; } }; // the light of the flame in the cells of the wide box (0x3c00 is 1). lamp: which part of that work is next
   let NX = 0, NY = 0, NZ = 0, fine = boxOf(2, 2, 2), wide = fine, light = new Float32Array(1), bytes = new Uint8Array(4), pace = light, every = 0.025, due = 0, part = 2, steps = 24, bare = true, live = false, clock = 0, gust = 0, last = 0;
-  const bendX = 0.4, bendY = 0.5, out = (s: number, b: number) => b * s + (1 - b) * s * s, back = (q: number, b: number) => (Math.sqrt(b * b + 4 * (1 - b) * Math.max(0, q)) - b) / (2 * (1 - b));
+  // the box that is being poured: the one in the picture (`box`) takes its place when the round is done, with its smoke. `home`: the box that the jet needs, where stand() has put it
+  const cell = { o: new THREE.Vector3(), s: new THREE.Vector3(44, 9, 17) }, home = { o: new THREE.Vector3(), s: new THREE.Vector3(44, 9, 17), fixed: false }; let bendX: number = BEND[0], bendY: number = BEND[1], free = false, going = false; // free: nothing leaves the nozzle, so the box may leave it too. going: the bank is being cleared
+  const out = (s: number, b: number) => b * s + (1 - b) * s * s, back = (q: number, b: number) => (Math.sqrt(b * b + 4 * (1 - b) * Math.max(0, q)) - b) / (2 * (1 - b));
   const cells = (nx: number, ny: number, nz: number) => { if (nx === NX) return; NX = nx; NY = ny; NZ = nz; const n = nx * ny * nz; fine = boxOf(nx, ny, nz); wide = boxOf(nx / 2, ny / 2, nz / 2); light = new Float32Array(n); bytes = new Uint8Array(4 * n); tG.value?.dispose(); const t = new THREE.Data3DTexture(bytes, nx, ny, nz); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; tG.value = t; was = NY - 1; { const { nx: a, ny: b, nz: c } = wide; spread = makeSpread(a, b, c); pace = new Float32Array(a * b * c); soft = new Uint16Array(4 * a * b * c); fires = new Float32Array(a * b * c); dark(); tI.value?.dispose(); const w = new THREE.Data3DTexture(soft, a, b, c); w.type = THREE.HalfFloatType; w.minFilter = w.magFilter = THREE.LinearFilter; w.unpackAlignment = 1; w.needsUpdate = true; tI.value = w; } rule(); bare = false; pour(); };
-  const rule = () => { at = -1; const o = box.uO.value, s = box.uS.value; for (const b of [fine, wide]) { for (let i = 0; i < b.nx; i++) b.X[i] = o.x + s.x * out((i + 0.5) / b.nx, bendX); for (let i = 0; i < b.ny; i++) b.Y[i] = o.y + s.y * out((i + 0.5) / b.ny, bendY); for (let i = 0; i < b.nz; i++) b.Z[i] = o.z + (s.z * (i + 0.5)) / b.nz; } spread.grid(wide); shade.position.set(o.x, 0.016, o.z); shade.scale.set(s.x, 1, s.z); };
+  const rule = () => { at = -1; const o = cell.o, s = cell.s; bendX = Math.min(BEND[0], Math.max(0.1, (BEND[0] * home.s.x) / s.x)); bendY = Math.min(BEND[1], Math.max(0.08, (BEND[1] * home.s.y) / s.y)); for (const b of [fine, wide]) { for (let i = 0; i < b.nx; i++) b.X[i] = o.x + s.x * out((i + 0.5) / b.nx, bendX); for (let i = 0; i < b.ny; i++) b.Y[i] = o.y + s.y * out((i + 0.5) / b.ny, bendY); for (let i = 0; i < b.nz; i++) b.Z[i] = o.z + (s.z * (i + 0.5)) / b.nz; } spread.grid(wide); };
+  /** The box of the picture becomes the one that was poured. */
+  const show = () => { const o = cell.o, s = cell.s; box.uO.value.copy(o); box.uS.value.copy(s); box.uBend.value.set(bendX, bendY); shade.position.set(o.x, 0.016, o.z); shade.scale.set(s.x, 1, s.z); };
+  /** Before a round: the box goes a part of the way to where the smoke of the last round was. While the jet burns it stays at the stand and keeps its width, so that the young smoke has cells as small as ever: it only grows
+   * upwards, to three times its height, and a little down the range. Once nothing leaves the nozzle it lets go of the stand and goes with what is left, as high and as far as LARGEST. The smoke fades out before the walls, so the box is larger than the smoke by those margins. */
+  const fit = () => {
+    if (home.fixed || hi.x <= lo.x) return; const h = home, o = cell.o, s = cell.s, ease = (now: number, to: number) => (Math.abs(to - now) < 0.02 ? now : now + 0.14 * (to - now));
+    const x0 = free ? Math.max(h.o.x, Math.min(lo.x - 0.06 * (hi.x - lo.x) - 1, h.o.x + LARGEST[0])) : h.o.x, long = x0 + (hi.x - x0) * 1.16 + 1, x1 = free ? Math.min(x0 + LARGEST[0], Math.max(x0 + 0.5 * h.s.x, long)) : Math.min(h.o.x + 1.6 * h.s.x, Math.max(h.o.x + h.s.x, long));
+    const top = Math.min(free ? LARGEST[1] : 3 * h.s.y, Math.max(h.s.y, 1.28 * hi.y + 1)), mid = (lo.z + hi.z) / 2, half = Math.max(0.3 * h.s.z, Math.min(LARGEST[2] / 2, 0.75 * (hi.z - lo.z) + 1)), z0 = free ? mid - half : h.o.z, z1 = free ? mid + half : h.o.z + h.s.z;
+    const nx = ease(o.x, x0), nz = ease(o.z, z0); s.set(ease(o.x + s.x, x1) - nx, ease(s.y, top), ease(o.z + s.z, z1) - nz); o.set(nx, 0, nz); rule();
+  };
   const wx = new Float32Array(160), wy = new Float32Array(64), line = new Float32Array(100);
   // Pour the parcels into the cells, let the light down through them, and send the box to the graphics card. This is the work of a few ms, forty times a second, so each frame does only its share of a round, and the box is sent when the round is done
   const lo = new THREE.Vector3(), hi = new THREE.Vector3(), si = new Int32Array(160), sf = new Float32Array(160); let round: Parcel[] = [], at = -1, high = 0, was = 0; // at: how far the round has come, -1 before it starts; high: the highest row with smoke in it, was: that of the last round
-  const rowOf = (y: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(back((y - box.uO.value.y) / box.uS.value.y, bendY) * n))), colOf = (x: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(back((x - box.uO.value.x) / box.uS.value.x, bendX) * n)));
+  const rowOf = (y: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(back((y - cell.o.y) / cell.s.y, bendY) * n))), colOf = (x: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(back((x - cell.o.x) / cell.s.x, bendX) * n)));
   let solids: readonly Solid[] = []; // what the smoke goes round (around.ts)
   let least = 0.35; // no parcel is drawn with a smaller radius, m: the cells of the box are too large for it
   const bell = (d: number, r: number) => { const q = 1 - (d * d) / (r * r); return q > 0 ? q * q : 0; };
   const drop = (p: Parcel & { age: number }) => {
-    const o = box.uO.value, s = box.uS.value, f = p.age / p.life, i0 = colOf(p.x, NX), dx = (fine.X[Math.min(NX - 1, i0 + 1)] - fine.X[Math.max(0, i0 - 1)]) * 0.5, dz = s.z / NZ, R = Math.max(p.r, 1.3 * dx, 1.2 * dz, least), L = R * (1 + Math.abs(p.vx) / 13), m = (p.m * Math.min(1, p.age * 14) * (1 - f * f) ** 1.5) / (1.2136 * R * R * L), go = p.vx - gust; /* fast smoke is drawn out along its way */
-    if (!(m > 0) || p.x + L < o.x || p.x - L > o.x + s.x || p.z + R < o.z || p.z - R > o.z + s.z) return;
+    const o = cell.o, s = cell.s, f = p.age / p.life, i0 = colOf(p.x, NX), dx = (fine.X[Math.min(NX - 1, i0 + 1)] - fine.X[Math.max(0, i0 - 1)]) * 0.5, dz = s.z / NZ, R = Math.max(p.r, 1.3 * dx, 1.2 * dz, least), L = R * (1 + Math.abs(p.vx) / 13), m = (p.m * Math.min(1, p.age * 14) * (1 - f * f) ** 1.5) / (1.2136 * R * R * L), go = p.vx - gust; /* fast smoke is drawn out along its way */
+    if (!(m > 0)) return; if (m > 0.003) { lo.x = Math.min(lo.x, p.x - L); lo.y = Math.min(lo.y, p.y - R); lo.z = Math.min(lo.z, p.z - R); hi.x = Math.max(hi.x, p.x + L); hi.y = Math.max(hi.y, p.y + R); hi.z = Math.max(hi.z, p.z + R); } // where there is smoke to see, also outside the box: the box goes there (fit)
+    if (p.x + L < o.x || p.x - L > o.x + s.x || p.z + R < o.z || p.z - R > o.z + s.z) return;
     const big = R > 4.4 * Math.max(dx, dz), { nx, ny, nz, X, Y, Z, D, F, S } = big ? wide : fine, way = reachOf(p, R, L, solids), a0 = colOf(way[0], nx), a1 = colOf(way[1], nx), b1 = rowOf(way[3], ny), b0 = rowOf(way[2], ny), c0 = Math.max(0, Math.floor(((way[4] - o.z) / s.z) * nz)), c1 = Math.min(nz - 1, Math.floor(((way[5] - o.z) / s.z) * nz)), quick = Math.abs(go) > 0.4, soot = p.soot, hot = p.T ? heatOfK(p.T) : 0, H = hot > 0.02 ? (big ? (wide.H ??= new Float32Array(D.length)) : (fine.H ??= new Float32Array(D.length))) : null;
     for (let i = a0; i <= a1; i++) wx[i] = bell(X[i] - p.x, L) * m; for (let j = b0; j <= b1; j++) wy[j] = bell(Y[j] - p.y, R) + bell(Y[j] + p.y, R); // the ground turns the lower half of a parcel back up
     for (let k = c0; k <= c1; k++) { const wz = bell(Z[k] - p.z, R); for (let j = b0; j <= b1; j++) { const w = wz * wy[j], n = nx * (j + ny * k); if (w < 0.002) continue; for (let i = a0; i <= a1; i++) D[n + i] += w * wx[i]; if (quick) for (let i = a0, v = w * go; i <= a1; i++) F[n + i] += v * wx[i]; if (soot) for (let i = a0, v = w * soot; i <= a1; i++) S[n + i] += v * wx[i]; if (H) for (let i = a0, v = w * hot; i <= a1; i++) H[n + i] += v * wx[i]; } } // most parcels are slow and clean, and need the first sum only
-    if (H) { fine.used |= 8; fine.H ??= new Float32Array(fine.D.length); } if (big) wide.used |= 1 | (quick ? 2 : 0) | (soot ? 4 : 0) | (H ? 8 : 0); high = Math.max(high, big ? Math.min(NY - 1, 2 * b1 + 2) : b1); lo.x = Math.min(lo.x, p.x - L); lo.y = Math.min(lo.y, p.y - R); lo.z = Math.min(lo.z, p.z - R); hi.x = Math.max(hi.x, p.x + L); hi.y = Math.max(hi.y, p.y + R); hi.z = Math.max(hi.z, p.z + R);
+    if (H) { fine.used |= 8; fine.H ??= new Float32Array(fine.D.length); } if (big) wide.used |= 1 | (quick ? 2 : 0) | (soot ? 4 : 0) | (H ? 8 : 0); high = Math.max(high, big ? Math.min(NY - 1, 2 * b1 + 2) : b1);
   };
   /** Add one line of cells of the wide box to the fine one, evened out between its cells. */
   const add = (from: Float32Array, to: Float32Array, j: number, k: number) => {
@@ -104,7 +124,7 @@ export function makeVeil() {
     for (let i = 0; i < nx; i++) line[i] = 0.5625 * from[a + i] + 0.1875 * (from[b + i] + from[c + i]) + 0.0625 * from[d + i]; for (let i = 0; i < nx; i++) { const v = 0.75 * line[i]; to[n + 2 * i] += v + 0.25 * line[i ? i - 1 : 0]; to[n + 2 * i + 1] += v + 0.25 * line[i < nx - 1 ? i + 1 : i]; }
   };
   const row = (j: number) => { // one row of cells, from the top down: the light that is left in it, and its bytes
-    const o = box.uO.value, s = box.uS.value, { X, Y, D, F, S, H } = fine, burns = (fine.used & 8) > 0, l = u.uL1.value, slab = NX * NY, top = j === NY - 1, open = j > high, path = (top ? 0.5 : Y[j + 1] - Y[j]) / Math.max(0.16, l.y), kz = ((l.z * path) / s.z) * NZ, kf = Math.floor(kz), kw = kz - kf, ey = Math.min(1, (5 * (NY - j - 0.5)) / NY);
+    const o = cell.o, s = cell.s, { X, Y, D, F, S, H } = fine, burns = (fine.used & 8) > 0, l = u.uL1.value, slab = NX * NY, top = j === NY - 1, open = j > high, path = (top ? 0.5 : Y[j + 1] - Y[j]) / Math.max(0.16, l.y), kz = ((l.z * path) / s.z) * NZ, kf = Math.floor(kz), kw = kz - kf, ey = Math.min(1, (5 * (NY - j - 0.5)) / NY);
     if (!open) for (let i = 0; i < NX; i++) { const q = Math.min(NX - 1.001, Math.max(0, back((X[i] + l.x * path - o.x) / s.x, bendX) * NX - 0.5)); si[i] = q | 0; sf[i] = q - (q | 0); }
     for (let k = 0; k < NZ; k++) {
       const n = NX * (j + NY * k), a = NX * (j + 1) + slab * Math.min(NZ - 1, Math.max(0, k + kf)), b = NX * (j + 1) + slab * Math.min(NZ - 1, Math.max(0, k + kf + 1)), e0 = ey * Math.min(1, 6 * Math.min(k + 0.5, NZ - k - 0.5) / NZ);
@@ -131,10 +151,10 @@ export function makeVeil() {
   };
   /** Bring the round to this share of its work (1: finish it). */
   const pour = (share = 1) => {
-    if (at < 0) { if (!P.length && bare) return; bare = !P.length; round = P.slice(); at = high = 0; lo.set(1e9, 1e9, 1e9); hi.set(-1e9, -1e9, -1e9); for (const b of [fine, wide]) { b.D.fill(0); b.F.fill(0); b.S.fill(0); if (b.used & 8) b.H!.fill(0); b.used = 0; } }
+    if (at < 0) { if (!P.length && bare) return; bare = !P.length; fit(); round = P.slice(); at = high = 0; lo.set(1e9, 1e9, 1e9); hi.set(-1e9, -1e9, -1e9); for (const b of [fine, wide]) { b.D.fill(0); b.F.fill(0); b.S.fill(0); if (b.used & 8) b.H!.fill(0); b.used = 0; } }
     const n = round.length, end = share * (n + NY); while (at < n && at < end) drop(round[at++] as Parcel & { age: number }); // a parcel costs about as much as a row
     while (at >= n && at < n + NY && at < end) { const j = NY - 1 - (at++ - n); if (j <= Math.max(high + 1, was)) row(j); } if (at < n + NY) return; if (bright() && share < 1) return; // what is above the smoke, now and in the last round, is empty already
-    was = high; at = -1; u.uHeat.value = fine.used & 8 ? 1 : 0; const o = box.uO.value, s = box.uS.value; u.uLo.value.copy(lo.max(o)); u.uHi.value.set(Math.min(hi.x, o.x + s.x), Math.min(hi.y, o.y + s.y), Math.min(hi.z, o.z + s.z)); tG.value!.needsUpdate = true;
+    was = high; at = -1; u.uHeat.value = fine.used & 8 ? 1 : 0; show(); const o = box.uO.value, s = box.uS.value; u.uLo.value.set(Math.max(lo.x, o.x), Math.max(lo.y, o.y), Math.max(lo.z, o.z)); u.uHi.value.set(Math.min(hi.x, o.x + s.x), Math.min(hi.y, o.y + s.y), Math.min(hi.z, o.z + s.z)); tG.value!.needsUpdate = true;
   };
 
   // the depth of the picture so far, copied from the one that is being drawn
@@ -155,7 +175,7 @@ export function makeVeil() {
     const from = r.getRenderTarget(); if (!from) return; const mirror = !(cam as THREE.PerspectiveCamera).isPerspectiveCamera || from.texture.name === 'mirror' || cam !== seen, q = small[mirror ? 1 : 0], cut = mirror ? part * 1.5 : part, w = Math.ceil(from.width / cut), h = Math.ceil(from.height / cut); if (q.width !== w || q.height !== h) q.setSize(w, h);
     deep.uSoft.value = !mirror && grab(r, from) ? 1 : 0; if (P.length) walk(r, cam, q, mirror ? Math.ceil(steps * 0.5) : steps); else aim(cam); layU.uAny.value = P.length ? 1 : 0; layU.uMist.value = mirror || !misty || u.uView.value > 0.5 ? 0 : air.uMist.value; layU.tS.value = q.texture; layU.uLow.value.set(w, h); (mesh.material as THREE.ShaderMaterial).uniformsNeedUpdate = true;
   };
-  let seen: THREE.Camera | null = null, misty = false, ring: Ring | null = null, time = 1, since = 0, wide_ = 0; const embers = { x: 0, y: 0, z: 0, r: 1, light: 0, first: 0 }; const inside = { uO: box.uO, uS: box.uS, tI };
+  let seen: THREE.Camera | null = null, misty = false, ring: Ring | null = null, time = 1, since = 0, wide_ = 0; const embers = { x: 0, y: 0, z: 0, r: 1, light: 0, first: 0 }; const inside = { uO: box.uO, uS: box.uS, uBend: box.uBend, tI };
   return {
     mesh, shade, u, shadeU, air, /** The light of the flame in the box, for other smoke that stands in it. */ inside, /** Whether the light in the air is drawn. */ get misty() { return misty; }, count: () => P.length, deep,
     /** The graphics card has lost the copy of the depth: the next picture makes another one. */
@@ -165,19 +185,28 @@ export function makeVeil() {
     /** What stands in the way of the smoke. */
     round(list: readonly Solid[]) { solids = list; },
     /** Where the box stands: the exit of the nozzle, the size of the jet, the wind that will carry the smoke, and how far it reaches behind the exit, m. */
-    stand(exit: THREE.Vector3, K: number, wind: THREE.Vector3, behind = 1.5, fire = 0) { ring = null; const k = K < 0.4 ? 0.85 * (K / 0.4) ** 0.7 : Math.min(3, Math.max(0.85, K ** 0.7)), side = Math.min(5, Math.max(-5, wind.z * 3)); least = Math.min(0.35, 0.41 * k); box.uS.value.set(46 * k, 9 * k, 18 * k); box.uO.value.set(exit.x - behind, 0, -9 * k - 1 + side * k); if (fire) { const near = Math.max(20, 14 * fire), w = Math.max(near, P.length > 120 ? 42 * k : 0) /* the smoke of the burn is still down the range */, d = Math.max(13, 9 * fire); box.uS.value.set(w, Math.max(9, 6.4 * fire), d); box.uO.value.set(behind - near * (0.42 - 0.03 * Math.min(8, wind.x)), 0, -d * (0.5 + 0.03 * Math.min(8, -wind.z))); } /* for a burst (`fire`: how far it reaches, m; `behind`: where it stands) the box is shorter and higher */ u.uFrom.value.copy(exit); u.uK.value = K; if (!fire) u.uWide.value = 4.6 * Math.sqrt(k); if (NX) { rule(); bare = false; } },
+    stand(exit: THREE.Vector3, K: number, wind: THREE.Vector3, behind = 1.5, fire = 0) { ring = null; const k = K < 0.4 ? 0.85 * (K / 0.4) ** 0.7 : Math.min(3, Math.max(0.85, K ** 0.7)), side = Math.min(5, Math.max(-5, wind.z * 3)), o = home.o, s = home.s; least = Math.min(0.35, 0.41 * k); s.set(BOX[0] * k, BOX[1] * k, BOX[2] * k); o.set(exit.x - behind, 0, -9 * k - 1 + side * k); home.fixed = fire > 0; free = false; if (fire) { const near = Math.max(20, 14 * fire), w = Math.max(near, P.length > 120 ? 42 * k : 0) /* the smoke of the burn is still down the range */, d = Math.max(13, 9 * fire); s.set(w, Math.max(9, 6.4 * fire), d); o.set(behind - near * (0.42 - 0.03 * Math.min(8, wind.x)), 0, -d * (0.5 + 0.03 * Math.min(8, -wind.z))); } /* for a burst (`fire`: how far it reaches, m; `behind`: where it stands) the box is shorter and higher, and stays where it is */ cell.o.copy(o); cell.s.copy(s); u.uFrom.value.copy(exit); u.uK.value = K; if (!fire) u.uWide.value = 4.6 * Math.sqrt(k); if (NX) { rule(); show(); bare = false; } },
+    /** Whether anything leaves the nozzle. When nothing does, the box goes with the smoke that is left. */
+    jet(on: boolean) { free = !on; },
+    /** The parcels as they are: for a test. */
+    peek: () => P,
+    /** How many parcels of the bank there are. */
+    banked: () => { let n = 0; for (const p of P) if (p.bank) n++; return n; },
+    /** The sight of the motor is needed: the bank thins away within about a second. */
+    part() { going = true; },
     /** Work out one empty box now, so that the first smoke does not make the picture stutter. */
     warm(r: THREE.WebGLRenderer) { walk(r, new THREE.PerspectiveCamera(), small[1], 1); },
     /** A burst: a ring of gas that rolls and rises with the fire, and how long that burns (fireball.ts). */
     rolls(at: Ring, burn: number, folds: number) { ring = at; time = burn; embers.first = 0; since = 0; wide_ = folds; u.uDrift.value.set(at.x, at.y, at.z); }, // folds: their size, m. They open out from the middle as the gas does, and go up with it
     /** The fire that is still in the smoke: its middle, its radius, m, and its light against that of its brightest moment. */ embers,
-    add(p: Parcel) { if (P.length >= 900) P.shift(); P.push({ ...p, age: 0, seed: rand() * 40 }); }, clear() { P.length = 0; if (NX) { pace.fill(0); bare = false; at = -1; pour(); dark(); tI.value!.needsUpdate = true; lamp = 0; } mesh.visible = shade.visible = false; },
+    add(p: Parcel) { if (P.length >= MOST) P.shift(); P.push({ ...p, age: 0, seed: rand() * 40, calm: 0 }); }, clear() { P.length = 0; going = false; if (NX) { pace.fill(0); bare = false; at = -1; pour(); dark(); tI.value!.needsUpdate = true; lamp = 0; } mesh.visible = shade.visible = false; },
     step(dt: number, wind: THREE.Vector3) {
       const now = performance.now(); if (dt > 0) { due += Math.max(dt, Math.min(0.1, (now - last) / 1000)); last = now; } // in slow motion the box is still poured as often in real time, or the smoke would move in jumps
-      clock += dt; u.uTime.value = clock % 400; u.uDrift.value.addScaledVector(wind, dt); u.uDrift.value.y += 0.10 * dt; gust = wind.x; const drag = Math.exp(-1.25 * dt); let sum = 0, X = 0, Y = 0, Z = 0, W = 0;
+      if (free && u.uView.value > 0.5 && u.uHeat.value < 0.5) going = true; /* an infrared or ultraviolet camera looks at the motor once it has burned: the bank must not stand before it */ clock += dt; u.uTime.value = clock % 400; u.uDrift.value.addScaledVector(wind, dt); u.uDrift.value.y += 0.10 * dt; gust = wind.x; const drag = Math.exp(-1.25 * dt); let sum = 0, X = 0, Y = 0, Z = 0, W = 0;
       for (let i = P.length - 1; i >= 0; i--) {
-        const p = P[i]; p.age += dt; if (p.age > p.life) { P[i] = P[P.length - 1]; P.pop(); continue; }
-        const s = Math.hypot(p.vx - wind.x, p.vy, p.vz - wind.z), e = (0.45 + 0.30 * s) * dt * 2.2, w = 1.3 / Math.max(0.6, p.r), c = clock * 0.8, rise = p.rise ?? 0.16; // the same large eddies carry parcels that are close together
+        const p = P[i]; p.age += dt; if (going && p.bank) p.m *= Math.exp(-3 * dt); if (p.age > p.life || p.m < 1e-4) { P[i] = P[P.length - 1]; P.pop(); continue; }
+        const s = Math.hypot(p.vx - wind.x, p.vy, p.vz - wind.z), e = (0.45 + 0.30 * s) * dt * 2.2, w = 1.3 / Math.max(0.6, p.r), c = clock * 0.8; let rise = p.rise ?? 0.16; // the same large eddies carry parcels that are close together
+        if (p.lift) { const slow = Math.min(1, Math.max(0, (10 - Math.hypot(p.vx - wind.x, p.vz - wind.z)) / 6)); p.calm += dt * slow; rise = slow * liftAt(p.lift, p.calm); } // warm smoke: while the jet still drives it, it goes down the range; then it climbs, fast at first and slower as it takes in air
         p.vx += e * 0.5 * Math.sin(p.y * w + p.seed * 0.3 + c); p.vy += e * 0.6 * (Math.sin(p.x * w * 0.8 - c * 1.3 + p.seed) + 0.3 * Math.sin(p.z * w * 1.9 + c)); p.vz += e * Math.sin(p.x * w * 0.7 + c * 0.9 + p.seed * 1.7);
         if (p.T) { p.T = cooled(p.T, dt / (p.slow ?? 1), time); const w = p.r * p.r * shineOf(p.T); sum += w; X += w * p.x; Y += w * p.y; Z += w * p.z; W = Math.max(W, p.r); }
         const stop = p.brake ? drag * Math.exp(-p.brake * dt * Math.exp(-2.2 * p.age)) : drag; if (ring) { const [a, b, q] = rolled(ring, p.x, p.y, p.z); p.x += a * dt; p.y += b * dt; p.z += q * dt; }

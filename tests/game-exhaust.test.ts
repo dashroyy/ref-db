@@ -45,8 +45,8 @@ test('loudness follows the power of the jet, the distance and the side', () => {
 });
 
 test('the sound starts down the jet, and near it the rule says nothing', () => {
-  const j = jetOf(SANDBOX, 7), n = noiseOf(SANDBOX, j), De = SANDBOX.exitD / 1000; near(j.exitMach, 3.12, 2e-3, 'exit Mach number'); near(n.core / De, 16.5, 2e-3, 'core in exit diameters'); near(n.core, 2, 0.01, 'core, m');
-  assert.equal(LOUDEST, 50); assert.ok(tooClose(n, 3.9) && !tooClose(n, 4.1)); assert.match(TOO_CLOSE, /too close to say/); assert.equal(loudness(n, 1, 90), loudness(n, 3, 90), 'held at two core lengths');
+  const j = jetOf(SANDBOX, 7), n = noiseOf(SANDBOX, j); near(j.exitMach, 3.12, 2e-3, 'exit Mach number'); near(j.fullMach, 3.2, 3e-3, 'Mach number of the jet at the outside pressure'); near(n.core / j.fullD, 3.45 * (1 + 0.38 * j.fullMach) ** 2, 1e-9, 'core in diameters of the fully expanded jet'); near(n.core, 2.18, 0.01, 'core, m');
+  assert.equal(LOUDEST, 50); assert.ok(tooClose(n, 4.3) && !tooClose(n, 4.45)); assert.match(TOO_CLOSE, /too close to say/); assert.equal(loudness(n, 1, 90), loudness(n, 3, 90), 'held at two core lengths');
   // far away it is nearly the point at the nozzle, on the side by under 0.3 dB, and the loudest direction is about 50° from the jet
   const point = { ...n, core: 0 }; for (let a = 0; a <= 180; a += 5) assert.ok(Math.abs(loudness(n, 200, a) - loudness(point, 200, a)) < 0.3, `${a}°`);
   const all = Array.from({ length: 181 }, (_, a) => loudness(n, 2000, a)); assert.ok(Math.abs(all.indexOf(Math.max(...all)) - 50) <= 1);
