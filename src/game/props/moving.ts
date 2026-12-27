@@ -1,5 +1,5 @@
-// What moves or shines among the things on the range: the flag, the glass of the beacon and its glow, the lamp on the cabinet, the birds, the shimmer of heat over a nozzle that has
-// just burned, and the soft shade under what stands too far out for the shadow map. Nothing here keeps a state from one picture to the next except what it is told. Metres.
+// What moves or shines among the things on the range: the flag, the glass of the beacon and its glow, the lamp on the cabinet, the birds, and the soft shade under
+// what stands too far out for the shadow map. Nothing here keeps a state from one picture to the next except what it is told. Metres.
 import * as THREE from 'three';
 import { weather } from '../kit.ts';
 import { rng } from '../materials.ts';
@@ -58,14 +58,4 @@ export function makeBirds(n = 7, seed = 31) {
       vec3 q = at + live * (f * position.x * 0.13 + position.y * (s * position.z * span * (1.0 - 0.25 * beat * beat) + up * span * 0.75 * beat)); vec4 e = viewMatrix * vec4(q, 1.0); vD = length(e.xyz); gl_Position = projectionMatrix * e; }`,
     fragmentShader: 'uniform vec3 uFog, uTone; uniform float uDens; varying float vD; void main(){ float f = 1.0 - exp(-uDens * uDens * vD * vD); gl_FragColor = vec4(mix(uTone, uFog, f), 1.0); }' }));
   mesh.frustumCulled = false; mesh.visible = false; return { mesh, u };
-}
-
-/** Air that wavers over hot metal: it makes what lies behind it a little brighter and darker in streaks that rise, and adds no colour of its own. */
-export function makeShimmer() {
-  const u = { uT: { value: 0 }, uK: { value: 0 }, uAt: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector2(0.3, 0.6) } };
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    vertexShader: 'uniform vec3 uAt; uniform vec2 uSize; varying vec2 v; void main(){ v = position.xy; vec4 c = viewMatrix * vec4(uAt, 1.0); c.xy += vec2(v.x * uSize.x, (v.y + 0.82) * uSize.y); gl_Position = projectionMatrix * c; }',
-    fragmentShader: /* glsl */ `uniform float uT, uK; varying vec2 v; float n1(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(12.99, 78.23)), dot(i + vec2(1.0, 0.0), vec2(12.99, 78.23)), dot(i + vec2(0.0, 1.0), vec2(12.99, 78.23)), dot(i + 1.0, vec2(12.99, 78.23)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
-      void main(){ float up = 0.5 * (v.y + 1.0), side = v.x * (1.0 + 0.9 * up) + 0.22 * sin(up * 5.0 - uT * 1.3), e = (1.0 - smoothstep(0.35, 1.0, abs(side))) * smoothstep(0.0, 0.12, up) * (1.0 - up) * (1.0 - up); float w = n1(vec2(v.x * 9.0 + 0.6 * sin(up * 7.0 - uT * 2.0), up * 5.0 - uT * 1.7)) + 0.6 * n1(vec2(v.x * 21.0, up * 11.0 - uT * 3.1)) - 0.8; gl_FragColor = vec4(vec3(0.5 + 0.16 * uK * e * w), 1.0); }` }));
-  mesh.frustumCulled = false; mesh.renderOrder = 8; mesh.visible = false; return { mesh, u };
 }

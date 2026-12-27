@@ -60,19 +60,3 @@ export function ticksOf(seed: number, burn: number): number[] {
   let s = (Math.imul(seed | 0, 2654435761) >>> 0) || 1; const r = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   const out: number[] = [], most = clamp(8 + 5 * burn, 10, 26); let t = 0.5 + 0.5 * r(); while (t < most) { out.push(t); t += (0.22 + 0.5 * r()) * (1 + t / 4.5); } return out;
 }
-
-// ---- the arrival: the motor comes on its trolley and is lowered onto the stand ----
-/** How long it takes, s, and its parts: it rolls in, is lifted off the trolley, swings over the stand, and is let down. */
-export const ARRIVE = { secs: 6.2, roll: 2.6, lift: 3.5, over: 4.9 } as const;
-const ease = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-/**
- * Where the motor is `t` s after it came, as a way off its place on the stand, m: [along the range, up, away from the cameras]. `wheels`: how far the trolley has still to roll, m.
- * At the end, and for any time after it, the motor is on the stand: [0, 0, 0].
- */
-export function arriveAt(t: number, g: Spot): { off: [number, number, number]; wheels: number; hook: number; done: boolean } {
-  if (!(t < ARRIVE.secs)) return { off: [0, 0, 0], wheels: 0, hook: 0, done: true };
-  const q = layoutOf(g).trolley, top = 0.42 + 0.2 + g.R, mid = g.site.mid, way = 5.5, roll = 1 - ease(0, ARRIVE.roll, t), lift = ease(ARRIVE.roll + 0.1, ARRIVE.lift, t), over = ease(ARRIVE.lift, ARRIVE.over, t), down = ease(ARRIVE.over, ARRIVE.secs, t);
-  // on the trolley its middle is over the trolley's; the hook takes it up to clear the bed, across, and down
-  const high = g.site.axis + 0.38 + 0.5 * g.R, y0 = top + (high - top) * lift, y = y0 + (g.site.axis - y0) * down, x = (q.x + way * roll - mid) * (1 - over), z = q.z * (1 - over);
-  return { off: [x, y - g.site.axis, z], wheels: way * roll, hook: lift * (1 - down), done: false };
-}

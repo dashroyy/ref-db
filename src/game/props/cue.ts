@@ -12,9 +12,6 @@ export const CUES = {
   'birds': 'At ignition some birds leave the trees far down the range: a clatter of wings and two or three alarm calls, 70 m off, a quarter of a second after the bang, soon lost under the jet.',
   'tick': 'Hot metal ticks as it cools after the burn: one dry, bright tick from the nozzle, each a little different; many at first, fewer and fewer over half a minute.',
   'lamp': 'The lamp on the cabinet of instruments changes colour: a relay clicks once, under the roof of the shelter.',
-  'arrive-roll': 'A motor is rolled in on its trolley: four hard castors on brushed concrete for 2.6 s, with a click at each joint of the slabs.',
-  'arrive-lift': 'The hoist takes the motor off the trolley: a chain runs through its block, link by link, for a second.',
-  'arrive-seat': 'The motor is let down into the saddles of the stand: a heavy, dull clunk, and the chain goes slack.',
   // ---- the workshop ----
   'crane-run': 'The overhead crane travels along the hall: the deep hum of its motors and wheels on steel rails, with a warning bell that rings slowly while it moves.',
   'crane-stop': 'The crane stops: the hum falls away, a brake claps, the load sways once.',
@@ -25,9 +22,8 @@ export const CUES = {
   'arc-off': 'The arc stops: the buzz cuts off, the hood still draws air, the metal ticks.',
   'ct-door': 'The door of the CT cabinet slides shut or open: a heavy slab on rollers, 1.5 s, ending in a thud.',
   'ct-scan': 'The scanner works: a low hum, the turntable steps round with a quiet tick for each picture.',
-  'press-close': 'The lid of the hot press is swung over on its yoke and comes down: slow hydraulics, then a deep clang of steel on steel.',
+  'press-close': 'The hot press: the lid goes down with the case and the yoke rolls over it, or all of it back again: a slow screw drive for 3 s, heavy wheels on rails, then a deep clang of steel on steel.',
   'press-gas': 'The vessel is filled: gas rushes through a pipe, rising in pitch, and then nothing but a pump.',
-  'xray-door': 'The lead door of the X-ray room rolls shut before the source is on, and open afterwards.',
 } as const;
 export type PropCue = keyof typeof CUES;
 type Ear = (name: PropCue, at?: readonly [number, number, number]) => void;

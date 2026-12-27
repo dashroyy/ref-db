@@ -1,0 +1,28 @@
+// The overhead crane of the machine hall: where its hook is at every moment of a trip. While the plan is played it has just set the case down at the station that is shown, and goes home with an
+// empty hook; and while the work is done in another building it carries a case along the aisle. Now and then it goes from bay to bay by itself. No DOM and no three.js. Metres and seconds.
+import type { HallPlan } from './hallplan.ts';
+
+/** `hang`: where the hook hangs at home, m over the floor; `high`: where it hangs on its way; `walk`, `rush`: how fast it goes by itself, and while the days of a plan run by, m/s; `hoist`: how fast the rope runs, m/s; `gap`: s between two trips of its own. */
+export const CRANE = { hang: 3.1, high: 4.0, walk: 0.85, rush: 3.4, hoist: 1.0, first: 24, gap: [40, 75], lane: 1.2 } as const;
+export const homeOf = (p: HallPlan) => ({ x: p.x0 + 1.35 * p.bay, z: 2.4 });
+/** One piece of a trip: where the hook is at its end, how long it takes, and whether a case hangs on it all the while. The first one is where the trip begins. */
+export interface Leg { x: number; z: number; y: number; secs: number; load: boolean }
+/** Where the crane may go: its end carriages stay on the rails, clear of the end walls, and its crab on the bridge. */
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), inX = (p: HallPlan, x: number) => clamp(x, p.x0 + 1.9, p.x1 - 1.9), inZ = (p: HallPlan, z: number) => clamp(z, p.z0 + 1.7, p.z1 - 1.7), way = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.max(Math.abs(b.x - a.x), Math.abs(b.z - a.z));
+/** It has set a case down at x, z, on a machine that is `top` high: the empty hook goes up, and then home. */
+export function leaving(p: HallPlan, at: { x: number; z: number }, top: number): Leg[] {
+  const h = homeOf(p), a = { x: inX(p, at.x), z: inZ(p, at.z) }, low = clamp(top + 0.75, 1.6, CRANE.high - 0.3); return [{ ...a, y: low, secs: 0, load: false }, { ...a, y: CRANE.high, secs: 0.8 + (CRANE.high - low) / CRANE.hoist, load: false }, { ...h, y: CRANE.high, secs: 1.2 + way(a, h) / CRANE.rush, load: false }, { ...h, y: CRANE.hang, secs: 1.4, load: false }];
+}
+/** A case on its way along the aisle, from one bay to another. It hangs all the time, and stays there until the next trip. */
+export function carrying(p: HallPlan, from: number, to: number): Leg[] { const a = inX(p, from); let b = inX(p, to); if (Math.abs(b - a) < 5) b = inX(p, a + (a > (p.x0 + p.x1) / 2 ? -8 : 8)); return [{ x: a, z: CRANE.lane, y: CRANE.high, secs: 0, load: true }, { x: b, z: CRANE.lane, y: CRANE.high, secs: 1.2 + Math.abs(b - a) / CRANE.rush, load: true }, { x: b, z: CRANE.lane, y: CRANE.hang + 0.2, secs: 1.6, load: true }]; }
+/** By itself, with nothing on the hook: to a bay that lies some way off. `u`, `v`: 0–1, by lot. */
+export function strolling(p: HallPlan, from: { x: number; z: number; y: number }, u: number, v: number): Leg[] {
+  const long = p.x1 - p.x0 - 8, left = from.x - p.x0 - 4, far = 5 + 9 * u, on = v < 0.5 ? left - far : left + far, x = inX(p, p.x0 + 4 + (on < 0 || on > long ? (v < 0.5 ? left + far : left - far) : on)), z = inZ(p, 0.4 + 2.4 * v), to = { x, z };
+  return [{ ...from, secs: 0, load: false }, { x: from.x, z: from.z, y: CRANE.high - 0.4, secs: 1.4, load: false }, { ...to, y: CRANE.high - 0.4, secs: 1.6 + way(from, to) / CRANE.walk, load: false }, { ...to, y: CRANE.hang, secs: 1.4, load: false }];
+}
+export const lastsOf = (legs: readonly Leg[]) => legs.reduce((s, l) => s + l.secs, 0);
+/** The hook `t` s into a trip. `leg`: which piece it is in; `done`: the trip is over, and the crane stands where the last piece ends. */
+export function hookAt(legs: readonly Leg[], t: number): { x: number; z: number; y: number; load: boolean; leg: number; done: boolean } {
+  let at = 0; for (let i = 1; i < legs.length; i++) { const a = legs[i - 1], b = legs[i]; if (t < at + b.secs) { const u = Math.max(0, t - at) / b.secs, k = u * u * u * (u * (6 * u - 15) + 10); return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, y: a.y + (b.y - a.y) * k, load: b.load, leg: i, done: false }; } at += b.secs; }
+  const e = legs[legs.length - 1]; return { x: e.x, z: e.z, y: e.y, load: e.load, leg: legs.length, done: true };
+}
