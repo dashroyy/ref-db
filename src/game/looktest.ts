@@ -15,6 +15,7 @@ import { SURFACES, emissivity, reads } from '../lib/game/radiate.ts';
 import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, icon, label } from './icons.ts';
 import { makeCube } from './cube.ts';
+import { makeSpot } from './spot.ts';
 import { phone, px, startSize } from './size.ts';
 import { makeReading } from './reading.ts';
 import { explain, saysOf, startWords, term } from './words.ts';
@@ -53,7 +54,7 @@ import { makeNames } from './callouts.ts';
 import { makePrintBox } from './printbox.ts';
 import { makeSheet } from './datasheet.ts';
 import { makeDims } from './dims.ts';
-import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
+import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, smoothed, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
 import { nearer, standScale, wantsFigure } from '../lib/game/site.ts';
 import { onShow, staysWide } from '../lib/game/theatre.ts';
 import { SEEN, exposureAt, seatLook } from '../lib/game/seen.ts';
@@ -263,7 +264,7 @@ function start() {
     finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
     if (view !== 'normal') { sensor = effects.sensor; sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
     if (c.bloom) composer.addPass((bloom = Object.assign(effects.bloom, GLOW))); // the range sets its own, by the time of day
-    composer.addPass(finish); if (c.samples) composer.addPass(effects.smaa);
+    composer.addPass(finish); if (smoothed(c.samples, matchMedia('(pointer: coarse)').matches, rough)) composer.addPass(effects.smaa);
     if (gl.isContextLost()) return; // it is built again when the card is back
     // compile every effect now, the hidden ones too, so that nothing stutters at ignition
     renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, cam); renderer.setRenderTarget(null);
@@ -460,7 +461,7 @@ function start() {
     for (const id of ['b-csv', 'b-marks', 'looks']) $(id).hidden = !done || sensors; $('chart-s').hidden = !ranged || sensors; $('chart-m').hidden = !done || sensors || !marked; for (const b of $('looks').children as unknown as HTMLButtonElement[]) { b.setAttribute('aria-pressed', String(b.dataset.look === looking)); b.disabled = !!got && !windowOf(b.dataset.look as Look, got); }
     if (sensors) {
       cursor = el('line', { y1: top, y2: H - b, class: 'cursor' }) as SVGLineElement; dot = el('circle', { r: 4, class: 'dot' }) as SVGCircleElement; const hide = (v: boolean) => { cursor.style.display = v ? 'none' : ''; }, R = r + 18; chart.at = () => null;
-      const e = hot ? hot.end : end(); sx = (v) => l + (W - l - R) * uOf(v, e); sy = (v) => { const s: [number, number] = [Math.min(-20, soak() - 20), 3000], low = onScale(Math.min(10, soak() - 10), s, true); return H - b - (H - top - b) * Math.max(0, (onScale(v, s, true) - low) / (1 - low)); };
+      const e = hot ? hot.end : end(); sx = (v) => l + (W - l - R) * uOf(v, e); sy = (v) => { const s: [number, number] = [Math.min(-20, soak() - 20), 3000], low = onScale(Math.min(10, soak() - 10), s, true, 40); return H - b - (H - top - b) * Math.max(0, (onScale(v, s, true, 40) - low) / (1 - low)); };
       const ys = [...(soak() < -15 ? [-20] : []), 20, 100, 300, 1000, 3000]; for (const v of ys) { el('line', { x1: l, x2: W - R, y1: sy(v), y2: sy(v), class: 'grid' }); el('text', { x: l - 6, y: sy(v) + 4, 'text-anchor': 'end' }, deg(v).slice(0, -3)); }
       const none = mode === 'range' && firing && !hot ? el('text', { x: (l + W - R) / 2, y: (top + H - b) / 2 + 4, 'text-anchor': 'middle', class: 'name' }, 'It burst at ignition, so there is nothing to read.') : null;
       if (!none) for (const v of [0, 0.5, 1]) el('text', { x: sx(e * v), y: H - 5, 'text-anchor': 'middle' }, `${(e * v).toFixed(1)} s`); for (const v of [30, 100, 300]) el('text', { x: Math.min(W - R - 14, sx(e + v)), y: H - 5, 'text-anchor': 'middle' }, `+${v} s`);
@@ -614,10 +615,13 @@ function start() {
     const F = (mode === 'studio' ? studio : range).field, m = hit.object as THREE.Mesh, has = m.userData.part === 'charge' ? 'charge' : F.stuff.get((m.userData.plain ?? m.material) as THREE.Material); if (!has) return ''; const [T, top] = F.at(m.worldToLocal(hit.point.clone()), has), e = emissivity(SURFACES[F.skins[has].skin], 'camera', top);
     return `${name}: ${deg(Math.round(T))}, reads ${deg(Math.round(reads(T, e, camE)))} with ${camE.toFixed(2)} set, emissivity ${e.toFixed(2)}, ${SURFACES[F.skins[has].skin].name.toLowerCase()}`;
   };
+  const irTold = { studio: true, range: false }; // whether the words of the infrared camera are open
   const legend = () => {
     const box = $('legend'); box.hidden = true; const Q5 = [0, 0.25, 0.5, 0.75, 1]; /** The key of a plot: its name, what is shown for which case, the colours with their numbers from low to high, and a note. */
     const put = (title: string, of: string, scale: ((x: number) => number[]) | null, ends: string[], note: string, ...more: Node[]) => { box.hidden = false; box.replaceChildren(h('b', {}, title), ...(of ? [h('div', { className: 'case' }, of)] : []), ...(scale ? [h('div', { className: 'plot-key' }, h('div', { className: 'bar' }), h('div', { className: 'ends' }, ...ends.map((e) => h('span', {}, e))))] : []), h('small', { id: 'l-note' }, note), ...more); if (scale) (box.querySelector('.bar') as HTMLElement).style.setProperty('--steps', steps(scale)); };
-    if (view === 'ir') put('Infrared camera', `${asRead ? 'What the camera reads' : 'Temperature'}, ${mode === 'studio' ? 'firing at 20 °C' : `motor at ${deg(soak())}`}`, iron, Q5.map((x) => `${scaleAt(x, span(), wide && !cool())}${x === 1 ? ' °C' : ''}`), asRead ? 'Worked out from the calculated temperatures. What bare metal mirrors is drawn.' : `${mode === 'studio' ? `Calculated for a firing at 20 °C. ${making ? 'In Design you can move the time and see' : 'Move the time to see'} the heat soak through.` : 'Case and nozzle are calculated. The exhaust reads as its own particles show it between 8 and 14 µm: a thin, clean jet is nearly clear to the camera and reads far below its gas. The ground is drawn.'}${bandSay(mode === 'studio' ? D : shotDesign())}${caseSays()}`, irChoice(), h('button', { type: 'button', textContent: wide ? 'Narrow the scale to the case' : 'Full scale', onclick: () => { wide = !wide; scaled = true; legend(); } }));
+    if (view === 'ir') { put('Infrared camera', `${asRead ? 'What the camera reads' : 'Temperature'}, ${mode === 'studio' ? 'firing at 20 °C' : `motor at ${deg(soak())}`}`, iron, Q5.map((x) => `${scaleAt(x, span(), wide && !cool())}${x === 1 ? ' °C' : ''}`), asRead ? 'Worked out from the calculated temperatures. What bare metal mirrors is drawn.' : `${mode === 'studio' ? `Calculated for a firing at 20 °C. ${making ? 'In Design you can move the time and see' : 'Move the time to see'} the heat soak through.` : 'Case and nozzle are calculated. The exhaust reads as its own particles show it between 8 and 14 µm: a thin, clean jet is nearly clear to the camera and reads far below its gas. The ground is drawn.'}${bandSay(mode === 'studio' ? D : shotDesign())}${caseSays()}`, irChoice());
+      // the card is a slim bar over the picture: its words and its settings open under it. At the bench, where the picture has room, they are open from the start
+      const about = h('details', { className: 'ir-more', open: irTold[mode] }, h('summary', {}, 'About it')); about.append(...box.querySelectorAll('.case, #l-note, .ir')); about.ontoggle = () => { if (about.open === irTold[mode]) return; irTold[mode] = about.open; refit(); }; box.append(h('button', { type: 'button', title: wide ? 'Narrow the scale to the case' : 'The scale of the flame', textContent: wide ? 'Case scale' : 'Full scale', onclick: () => { wide = !wide; scaled = true; legend(); } }), about); }
     else if (view === 'uv') put('Ultraviolet camera', '', (x) => [x * x * 0.8 + 0.1 * x, x * x * 0.7, x], ['Dark', 'Bright'], 'Drawn. The flame is bright in UV, and cool smoke does not hide it here.');
     else if (view === 'lamp') put('UV lamp and penetrant', '', null, [], 'Example: a case with a missed weld flaw, not your motor. Dye bleeds out of the flaw and glows green. It only finds flaws that are open to the surface.', h('a', { href: `${site}make/ndt/`, target: '_blank', rel: 'noopener' }, 'NDT'));
     else if (mode === 'range' && cfd) put(QUANTITIES.find(([v]) => v === exhaust.quantity)![1], 'CFD of this motor', turbo, cfdEnds, pointed || CFD_NOTE);
@@ -636,7 +640,7 @@ function start() {
   const autoScale = (out: boolean) => { if (scaled || wide !== out) return; wide = !out; if (view === 'ir') legend(); };
   // before the ignition nothing in the picture is hot. With people in the yard the camera takes the scale that shows them, up to the last moment, unless the player has set one
   const cool = () => mode === 'range' && wide && !scaled && t < -0.3 && folkMany() > 0;
-  const soak = () => (mode === 'studio' ? 20 : (heat?.tempC ?? temp())), span = (): [number, number] => cool() ? coolSpan(soak()) : [Math.min(wide ? -20 : 10, soak() - (wide ? 20 : 10)), wide ? 3000 : Math.max(150, 50 * Math.ceil(((mode === 'studio' ? bench : heat)?.bondPeak ?? 0) / 50))];
+  const soak = () => (mode === 'studio' ? 20 : (heat?.tempC ?? temp())), span = (): [number, number] => cool() ? coolSpan(soak()) : [Math.min(wide ? -20 : mode === 'range' ? 0 : 10, soak() - (wide || mode === 'range' ? 20 : 10)) /* the case scale begins below the air on the range, or the yard is black */, wide ? 3000 : Math.max(150, 50 * Math.ceil(((mode === 'studio' ? bench : heat)?.bondPeak ?? 0) / 50))];
   // ---- sensors: places on the motor where the computed temperature is read ----
   interface Probe { key: string; name: string; x: number; r: number; th: number; read(h: Heat, t: number, n: Readonly<Float32Array>): number }
   let probes: Probe[] = [], probesOf: MotorDesign | null = null;
@@ -921,7 +925,7 @@ function start() {
   const flow = makeFlow(), exhaust = makeFlowPanel($('exhaust'), flow, site, (of, low, top, ends) => { const u = range.cutU; u.uOf.value = CODE[of]; u.uLow.value = low; u.uTop.value = top; if (ends.join() !== cfdEnds.join() || vr.value !== `cfd-${of}`) { cfdEnds = ends; if (cfd) { menus(); legend(); } } }, inside.root, inside.waves), TO = new THREE.Vector3(); let exhaustOf: MotorDesign | null = null, exhaustFor: Firing | null = null, shownAt = -1;
   $('b-cut').onclick = () => { const on = !cfd; setCfd(on ? exhaust.quantity : null); setView('normal'); };
   // the pointer reads the flow in the 3D view, on the upright plane through the axis
-  const aim = new THREE.Raycaster(), wall0 = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), spot = new THREE.Vector3(), at2 = new THREE.Vector2(); let hover: [number, number] | null = null;
+  const aim = new THREE.Raycaster(), wall0 = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), spot = new THREE.Vector3(), at2 = new THREE.Vector2(); let hover: [number, number] | null = null; const meter = makeSpot(stage, renderer);
   canvas.addEventListener('pointermove', (e) => { hover = [e.offsetX, e.offsetY]; }); canvas.addEventListener('pointerdown', (e) => { hover = [e.offsetX, e.offsetY]; }); canvas.addEventListener('pointerleave', () => { hover = null; });
   const NO_FLOW = 'At every pressure of this burn the flow would leave the nozzle wall, so there is nothing to solve. Make the exit smaller or the pressure higher.';
   const readFlow = (p: number, showing: boolean) => {
@@ -992,7 +996,7 @@ function start() {
       dev = Math.min(1, dev + dt / 3); const F = mode === 'studio' ? studio : range; F.field.u.uDev.value = dev * dev * (3 - 2 * dev); applyView(F.scene, view, F.field, { ground: mode === 'studio' ? 20 : 13, sky: mode === 'studio' ? 20 : -5, lamp: 70, read: asRead ? camE : 0 });
       const s = sensor!.uniforms, [lo, hi] = span(); if (s.uSpan.value.x !== lo || s.uSpan.value.y !== hi) { s.uSpan.value.set(lo, hi); legend(); } s.uLog.value = wide && !cool() ? 1 : 0; s.uT.value = clock % 10;
     }
-    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (hallView.on) hallView.hall!.draw(renderer, cam); if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } compose(); drawTags(); tellBar(); if (mode === 'studio' && !hallView.on) { cube.turn(cam); drawDims(); drawNames(); chief_.label(studio.beside, studio.body.x0, D.caseOd / 2000, (x, y) => onScreen(x, y, 0)); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
+    if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (hallView.on) hallView.hall!.draw(renderer, cam); if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } compose(); meter.show(view === 'ir' ? hover : null, composer.renderTarget2, stage.clientWidth, stage.clientHeight); drawTags(); tellBar(); if (mode === 'studio' && !hallView.on) { cube.turn(cam); drawDims(); drawNames(); chief_.label(studio.beside, studio.body.x0, D.caseOd / 2000, (x, y) => onScreen(x, y, 0)); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); } } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
   const tick = () => {
