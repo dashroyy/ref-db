@@ -22,7 +22,7 @@ export function hallFor(length: number, dia: number): HallPlan {
   spots.push({ key: 'store', x: -half + 2.4, z: 1.6, turn: Math.PI / 2 }, { key: 'gate', x: half - 3.2, z: 1.2, turn: -Math.PI / 2 }); return { x0: -half, x1: half, z0: HALL.z0, z1: HALL.z1, bay, spots };
 }
 /** The four corners, beside the two rows and clear of the store and the gate: they are 6 m wide in every hall, so what stands there does not grow with the motor. */
-export const cornersOf = (p: HallPlan): Spot[] => [{ key: 'waam', x: p.x0 + 3.1, z: HALL.back, turn: 0 }, { key: 'lpbf', x: p.x1 - 2.9, z: HALL.back, turn: 0 }, { key: 'ct', x: p.x1 - 2.1, z: HALL.front, turn: Math.PI }, { key: 'hip', x: p.x0 + 2.1, z: HALL.front, turn: Math.PI }];
+export const cornersOf = (p: HallPlan): Spot[] => [{ key: 'waam', x: p.x0 + 3.1, z: HALL.back, turn: 0 }, { key: 'lpbf', x: p.x1 - 2.9, z: HALL.back, turn: 0 }, { key: 'ct', x: p.x1 - 2.1, z: HALL.front, turn: Math.PI }, { key: 'hip', x: p.x0 + 2.45, z: HALL.front, turn: Math.PI }];
 /** Where any of them stands. */
 export const spotOf = (p: HallPlan, key: StationKey): Spot | undefined => p.spots.find((s) => s.key === key) ?? cornersOf(p).find((s) => s.key === key);
 /** The size that the hall is built for: the whole motor. */

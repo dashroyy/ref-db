@@ -3,7 +3,7 @@
 // under the roof, and a shadow that moves would have to be drawn anew for every picture.
 import * as THREE from 'three';
 import { HALL, type HallPlan, type Spot } from '../../lib/game/hallplan.ts';
-import { CRANE, carrying, homeOf, hookAt, leaving, strolling, type Leg } from '../../lib/game/hallcrane.ts';
+import { CRANE, carrying, homeOf, hookAt, leaving, slewOf, strolling, type Leg } from '../../lib/game/hallcrane.ts';
 import { rng } from '../materials.ts';
 import { propCue } from '../props/cue.ts';
 import { makeBag, type Bag, type Stuff } from './kit.ts';
@@ -32,15 +32,15 @@ export function makeCrane(first: HallPlan, M: Record<Stuff, THREE.Material>) {
   const lay = () => { beam.position.x = at.x; cart.position.set(at.x, 0, at.z); const top = Y + 0.5, up = at.y + 0.42; ropes.position.set(at.x, top, at.z); ropes.scale.y = top - up; ropes.rotation.set(a[1], 0, a[0]); hook.position.set(at.x + (top - up) * Math.sin(a[0]), top - (top - up) * Math.cos(a[0]) * Math.cos(a[1]) - 0.42, at.z - (top - up) * Math.sin(a[1])); hook.rotation.set(a[1] * 0.6, 0, a[0] * 0.6); };
   const home = () => { Object.assign(at, homeOf(plan), { y: CRANE.hang }); a = [0, 0]; v = [0, 0]; speed = [0, 0]; was = [at.x, at.z]; legs = null; away = false; load.visible = false; lay(); }; home();
   /** The case on the hook: built when there is one to carry, of the player's own size. */
-  const hang = () => { if (load.children.length || !dress) return; const { R, L, wall } = dress.size, drop = 0.35 + R + 0.42 * Math.min(L, 2.4), b = makeBag(); slings(b, L, R, drop); const g = b.done(M, false), tube = new THREE.Mesh(dress.tube(L, R, wall, 64), dress.M.case); tube.position.y = -drop; load.add(g, tube); };
+  const dropOf = () => { const { R, L } = dress!.size; return 0.30 + R + 0.36 * Math.min(L, 2.0); }, hang = () => { if (load.children.length || !dress) return; const { R, L, wall } = dress.size, drop = dropOf(), b = makeBag(); slings(b, L, R, drop); const g = b.done(M, false), tube = new THREE.Mesh(dress.tube(L, R, wall, 64), dress.M.case); tube.position.y = -drop; load.rotation.y = slewOf(L); load.add(g, tube); };
   const unhang = () => { for (const o of [...load.children]) { o.removeFromParent(); o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); } };
-  const run = (l: Leg[]) => { legs = l; t = 0; leg = 0; away = true; const s = l[0]; at.x = s.x; at.z = s.z; at.y = s.y; was = [s.x, s.z]; a = [0, 0]; v = [0, 0]; speed = [0, 0]; };
+  const run = (l: Leg[]) => { legs = l; t = 0; leg = 0; away = true; const s = l[0]; at.x = s.x; at.z = s.z; at.y = s.y; was = [s.x, s.z]; a = [0, 0]; v = [0, 0]; speed = [0, 0]; load.visible = s.load; };
   const cue = (i: number) => { if (!legs || i < 1 || i >= legs.length) return propCue('crane-stop', [at.x, RAIL, at.z]); const p = legs[i - 1], q = legs[i]; propCue(Math.abs(q.x - p.x) + Math.abs(q.z - p.z) > 0.1 ? 'crane-run' : 'crane-hoist', [at.x, RAIL, at.z]); };
   return {
     group, /** Another motor is on the machines, and what they say of it. */ dress(w: Work) { dress = w; unhang(); },
     /** The hall has been built for longer motors. */ hall(p: HallPlan) { plan = p; home(); }, /** It stands at home and stays there: for somebody who asked for less movement. */ still(on: boolean) { held = on; if (on) home(); },
     /** The plan is played. A case has just been set down at a station that is `top` m high; or, with no station, one is on its way along the hall. */
-    bring(to: Spot | null, top: number, from: number) { if (held || want) return; const l = to ? leaving(plan, to, top) : carrying(plan, from, from > 0 ? from - 11 : from + 11); if (l[0].load) hang(); run(l); cue(1); },
+    bring(to: Spot | null, top: number, from: number) { if (held || want) return; const l = to ? leaving(plan, to, top) : carrying(plan, from, dress ? dropOf() + dress.size.R : 1); if (l[0].load) hang(); run(l); cue(1); },
     /** Nobody plays the plan any more. */ free() { if (load.visible || away) { const h = homeOf(plan); if (load.visible) home(); else if (!legs) run([{ ...at, secs: 0, load: false }, { ...h, y: CRANE.high, secs: 1.6 + Math.abs(at.x - h.x) / CRANE.walk, load: false }, { ...h, y: CRANE.hang, secs: 1.4, load: false }]); } wait = CRANE.first; },
     /** `busy`: something of the people hangs where its hook is at home, so it has to be there. `play`: the plan is played, and it waits for its orders. */
     step(dt: number, busy: boolean, play: boolean) {
