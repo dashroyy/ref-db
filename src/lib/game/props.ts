@@ -11,7 +11,7 @@ export const SIREN_AT = -6; // s before ignition: the siren starts, as in crew.t
 
 // ---- what stands where it stands, whatever motor is on the stand ----
 /** The barrier across the track on the far side of the apron: its pivot, the fork that the boom comes down on, and how long it takes. */
-export const GATE = { x: 13, pivot: -9.55, rest: -4.75, high: 0.92, secs: 2.6, up: 1.36 } as const; // high: the hub over the ground. up: how far the boom swings, rad
+export const GATE = { x: 13, pivot: -9.2, rest: -4.75, high: 0.92, secs: 2.6, up: 1.36 } as const; // high: the hub over the ground. up: how far the boom swings, rad
 /** The flag mast at the end of the long house: where, how high, and how long the flag takes to the top. */
 export const FLAG = { x: 4.75, z: -28.25, tall: 6.4, secs: 3.4 } as const;
 /** The beacon on the roof of the long house, and how often it turns in a second. */
@@ -19,7 +19,7 @@ export const BEACON = { x: -0.9, y: 2.67, z: -29.05, turns: 1.4 } as const;
 /** The van beside the cabin: its middle, and the way its nose points, rad about y. */
 export const VAN = { x: -18.3, z: -9.7, turn: Math.PI, long: 5.2, wide: 1.96 } as const;
 /** The fire point on the front of the long house, right of its door. */
-export const FIRE = { x: 3.3, z: -28.7 } as const;
+export const FIRE = { x: 3.15, z: -28.7 } as const;
 /** The wall of blocks at the end of the hard ground. */
 export const WALL = { x: 40.4, half: 7.2, rows: 3 } as const;
 /** Where the cables of the cameras go into the ground: the pit beside the cabin. */
@@ -35,7 +35,7 @@ export interface Layout {
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 /** Where the things that follow the stand are, for this stand and this motor. */
 export function layoutOf({ site: q, exit, R }: Spot): Layout {
-  const u = clamp((R / 0.1) ** 0.7, 0.7, 2.2), long = clamp(1.7 * q.half, 1.1, 3.4), wide = clamp(2.5 * R + 0.3, 0.62, 1.45), y = clamp(q.axis - 0.12, 0.8, 1.5);
+  const u = clamp((R / 0.1) ** 0.7, 0.7, 2.2), long = clamp(1.9 * q.half, 1.2, 3.4), wide = clamp(2.5 * R + 0.3, 0.62, 1.45), y = clamp(q.axis - 0.12, 0.8, 1.5);
   // the trolley stands where somebody already crouches while the motor is set up (the place `apron` of crew.ts looks at 1.6, −4.6), with its end short of that person
   const trolley = { x: 2.2 - long / 2, z: -4.25 - wide / 2, long, wide, r: R }, zr = -(q.roof.z - 1.5), back = Math.min(q.face - q.block.long - 1.3, q.roof.x0 + 4.4);
   return { trolley, hoist: { x: back, z: zr, turn: 0.35 }, rack: { x: Math.max(q.roof.x0 + 1.15, back - 2.3), z: -(q.roof.z - 0.95) },
@@ -45,7 +45,7 @@ export function layoutOf({ site: q, exit, R }: Spot): Layout {
 export function propBlocks(g: Spot): Box[] {
   const { trolley: t, hoist: h, rack: r, tripods } = layoutOf(g), at = (x: number, z: number, a: number, b = a): Box => [x - a, x + a, z - b, z + b], c = Math.abs(Math.cos(VAN.turn)), s = Math.abs(Math.sin(VAN.turn));
   return [at(t.x, t.z, t.long / 2, t.wide / 2), at(h.x + 0.3, h.z, 0.85, 0.55), at(r.x, r.z, 0.36, 0.3), ...tripods.map((p) => at(p.x, p.z, 0.42)),
-    [GATE.x - 0.12, GATE.x + 0.12, GATE.pivot - 0.3, GATE.rest + 0.2], at(FLAG.x, FLAG.z, 0.16), at(VAN.x, VAN.z, (VAN.long * c + VAN.wide * s) / 2 + 0.1, (VAN.long * s + VAN.wide * c) / 2 + 0.1), [FIRE.x - 0.62, FIRE.x + 0.62, FIRE.z, FIRE.z + 0.42]];
+    [GATE.x - 0.12, GATE.x + 0.12, GATE.pivot - 0.3, GATE.rest + 0.2], at(FLAG.x, FLAG.z, 0.16), at(VAN.x, VAN.z, (VAN.long * c + VAN.wide * s) / 2 + 0.1, (VAN.long * s + VAN.wide * c) / 2 + 0.1), [FIRE.x - 0.5, FIRE.x + 0.5, FIRE.z, FIRE.z + 0.42]];
 }
 
 // ---- what moves, by the clock of the firing ----

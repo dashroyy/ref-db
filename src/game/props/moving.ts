@@ -7,7 +7,7 @@ import { RACK } from './things.ts';
 
 /** Paint, galvanised steel, rubber, glass and concrete in one material: the colour of a part lies in its vertices, and its roughness beside it (hall/kit.ts). */
 export function bodyMaterial() {
-  const m = new THREE.MeshStandardMaterial({ map: weather(0.45), metalness: 0.04 });
+  const m = new THREE.MeshStandardMaterial({ map: weather(0.22), metalness: 0.04 });
   m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint; varying vec4 vTint;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = vec4(tint.rgb * tint.rgb, tint.a);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vTint.rgb;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vTint.a;'); };
   m.customProgramCacheKey = () => 'props'; return m;
 }
@@ -42,7 +42,7 @@ export function makeBlobs(list: readonly (readonly [number, number, number, numb
   const p: number[] = [], q: number[] = [], idx: number[] = [];
   list.forEach(([x, z, a, b, turn, dark], i) => { const c = Math.cos(turn), s = Math.sin(turn); for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x + c * u * a + s * v * b, 0.007, z - s * u * a + c * v * b); q.push(u, v, dark); } idx.push(4 * i, 4 * i + 2, 4 * i + 1, 4 * i, 4 * i + 3, 4 * i + 2); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 3)); g.setIndex(idx);
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { uK: { value: 1 } }, vertexShader: 'attribute vec3 aQ; varying vec3 v; void main(){ v = aQ; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uK; varying vec3 v; void main(){ float d = length(max(abs(v.xy) - 0.45, 0.0)) / 0.55; gl_FragColor = vec4(0.0, 0.0, 0.0, uK * v.z * (1.0 - smoothstep(0.0, 1.0, d))); }' })); mesh.renderOrder = 1; return mesh;
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { uK: { value: 1 } }, vertexShader: 'attribute vec3 aQ; varying vec3 v; void main(){ v = aQ; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uK; varying vec3 v; void main(){ float d = length(max(abs(v.xy) - 0.6, 0.0)) / 0.4; gl_FragColor = vec4(0.0, 0.0, 0.0, uK * v.z * (1.0 - smoothstep(0.0, 1.0, d))); }' })); mesh.renderOrder = 1; return mesh;
 }
 
 /** Some birds that leave the trees and wheel away: where each is follows from the time since they rose and from its number, so the picture is the same however fast the computer is. */

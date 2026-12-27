@@ -28,7 +28,7 @@ export function makeProps(scene: THREE.Scene) {
   const minor = build(false, (b, done) => { b.within([FIRE.x, 0, FIRE.z], [0, 0, 0], () => firePoint(b)); done('fire point'); });
   const arm = build(false, (b, done) => { boom(b); done('boom'); }); arm.position.set(GATE.x, GATE.high, GATE.pivot - 0.08); arm.traverse((o) => { o.matrixAutoUpdate = true; });
   const flag = makeFlag(), beacon = makeBeacon(new THREE.Vector3(BEACON.x, BEACON.y + 0.12, BEACON.z)), lamp = makeLamp(), birds = makeBirds(), shimmer = makeShimmer(); flag.mesh.position.set(FLAG.x, 1.4, FLAG.z + 0.05);
-  const far = Math.atan2(-WIND[1], WIND[0]), blobs = makeBlobs([[VAN.x, VAN.z, VAN.long / 2 + 0.25, VAN.wide / 2 + 0.3, -VAN.turn, 0.62], [WALL.x + 0.1, 0, 0.9, WALL.half + 0.5, 0, 0.5], [GATE.x + 0.215, GATE.pivot - 0.08, 0.42, 0.42, 0, 0.45], [FLAG.x, FLAG.z, 0.4, 0.4, 0, 0.4], [GATE.x, GATE.rest, 0.2, 0.2, 0, 0.3], [FIRE.x, FIRE.z + 0.2, 0.75, 0.3, 0, 0.4]]);
+  const far = Math.atan2(-WIND[1], WIND[0]), blobs = makeBlobs([[VAN.x, VAN.z, VAN.long / 2 + 0.7, VAN.wide / 2 + 0.7, -VAN.turn, 0.8], [WALL.x + 0.2, 0, 1.6, WALL.half + 0.9, 0, 0.7], [GATE.x + 0.215, GATE.pivot - 0.08, 0.6, 0.6, 0, 0.55], [FLAG.x, FLAG.z, 0.5, 0.5, 0, 0.45], [GATE.x, GATE.rest, 0.3, 0.3, 0, 0.35], [FIRE.x, FIRE.z + 0.25, 0.95, 0.5, 0, 0.5]]);
   root.add(fixed, minor, arm, flag.mesh, beacon.glass, beacon.glow, lamp.mesh, blobs, birds.mesh, shimmer.mesh);
   // ---- what follows the stand ----
   let near: THREE.Group | null = null, leads: THREE.Group | null = null, shade: THREE.Mesh | null = null, laid = '', spot: Spot | null = null, level = 3, small = true, hour = 0, blow = 1;
@@ -38,7 +38,7 @@ export function makeProps(scene: THREE.Scene) {
     const turnOf = (p: (typeof q.tripods)[number]) => Math.atan2(p.z - p.to[2], p.to[0] - p.x), feet = q.tripods.map((p): [number, number] => { const a = turnOf(p), c = Math.cos(a), s = Math.sin(a); return [p.x - 0.30 * c + 0.22 * s, p.z + 0.30 * s + 0.22 * c]; });
     near = build(true, (b, done) => { b.within([q.trolley.x, 0, q.trolley.z], [0, 0, 0], () => trolley(b, q.trolley.long, q.trolley.wide, q.trolley.r)); done('trolley'); b.within([q.hoist.x, 0, q.hoist.z], [0, q.hoist.turn, 0], () => hoist(b)); done('hoist'); b.within([q.rack.x, 0, q.rack.z], [0, 0, 0], () => rack(b)); done('cabinet'); for (const p of q.tripods) b.within([p.x, 0, p.z], [0, turnOf(p), 0], () => tripod(b, p.y)); done('two cameras'); });
     leads = build(false, (b, done) => { feet.forEach(([x, z], i) => { const lane = -4.08 - 0.07 * i; cable(b, [[x, z], [x - 0.5 - Math.abs(z - lane) * 0.45, lane], [-8.9 + 0.12 * i, lane], [PIT.x + 0.3 - 0.1 * i, PIT.z]], 5 + i); }); done('cables'); });
-    shade = makeBlobs(q.tripods.map((p) => [p.x, p.z, 0.42, 0.42, 0, 0.34])); shade.material = blobs.material; lamp.mesh.position.set(q.rack.x, 0, q.rack.z); root.add(near, leads, shade); show(); return true;
+    shade = makeBlobs(q.tripods.map((p) => [p.x, p.z, 0.6, 0.6, 0, 0.4])); shade.material = blobs.material; lamp.mesh.position.set(q.rack.x, 0, q.rack.z); root.add(near, leads, shade); show(); return true;
   };
   // ---- what moves ----
   let shut = false, gateK = 1, flagK = 0, on = 0, clock = 0, armed = false, flown = -1, said = 'green', ticks: number[] = [], tick = 0, heard: Firing | null = null, calmed = false;
