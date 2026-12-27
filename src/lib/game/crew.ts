@@ -20,6 +20,21 @@ export const DOORS = LEAF.map(([house, t]) => ({ house, t, x: HOUSES[house][0] +
 /** The windows that somebody can look out of: the pane as place.ts counts them, its middle, how wide it is, and the building. */
 export const PANES = [{ pane: 0, x: -4.4, wide: 1.6, house: 0 }, { pane: 1, x: -1.6, wide: 1.6, house: 0 }, { pane: 3, x: -11.45, wide: 1.5, house: 4 }] as const;
 export const SIREN = -6, MOST = 6, TOP_PACE = 6.5; // s before ignition; people; m/s
+/**
+ * How dark the cloth of the figures is: the share of the light that it sends back, for red, green and blue. They are to stay in the background. At night, between floodlights, cloth that sends back 4% is
+ * a silhouette. By day that cloth was drawn at half of it, and beside sunlit concrete it came out blacker than anything else in the picture (0.09 of white against 0.74 of the apron), so the eye went to the
+ * figures first. By day they wear the same cloth as at night, which comes out at about the brightness of the shadows there (0.2), and in the bright hall a charcoal grey. `night`: how much of the light is
+ * that of the floodlights, 1 at night, 0 by day.
+ */
+export const clothAt = (night: number): [number, number, number] => { const k = night > 0.9 ? 1 : night > 0 ? 0.8 : 1; return [0.036 * k, 0.040 * k, 0.046 * k]; };
+/** The cloth in the hall, under its roof lights. */
+export const HALL_CLOTH: readonly [number, number, number] = [0.100, 0.108, 0.120];
+/**
+ * Is a figure drawn at `d` metres from the camera of the range? One that stands right in front of the lens is not in the background any more: nearer than 5 m it is left out. `was`: whether it was drawn
+ * until now; it comes back only at 5.6 m, so that one who walks along the line does not flicker. The page lets it come and go within a third of a second.
+ */
+export const nearSeen = (d: number, was = true): boolean => d > (was ? 5 : 5.6);
+
 
 /** What the people need to know of the place: the stand, the exit of the motor and half its diameter, m. */
 export interface Ground { site: Site; exit: number; R: number }
