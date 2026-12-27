@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as A from '../src/lib/game/acoustics.ts';
-import { SOUNDS, BIRDS, JETS, JET_HZ, filter, jetFor, jetNoise, valley, type Made } from '../src/game/sound/make.ts';
+import { SOUNDS, BIRDS, JETS, JET_HZ, TORN, filter, jetFor, jetNoise, valley, type Made } from '../src/game/sound/make.ts';
 import { burnBackOf } from '../src/lib/game/contract.ts';
 import { LOOK_MOTOR, fire, type MotorDesign } from '../src/lib/game/motor.ts';
 
@@ -123,18 +123,28 @@ test('a stamp is heard on a small loudspeaker: it thumps, and its frame clacks',
   const d = all(SOUNDS.accepted[0](SR)), e = all(SOUNDS.returned[0](SR)); assert.ok(share(d, 'high', 1000) > share(e, 'high', 1000), 'the stamp of a batch that comes back is the duller one');
 });
 
-test('the noise of the jet has its peak where it should, and the loud one tears', () => {
-  const soft = all(jetNoise(SR, 3, 0, 1)), torn = all(jetNoise(SR, 3, 1.2, 2)), fronts = (d: Float32Array) => { let a = 0, b = 0, m = 0; for (let i = 1; i < d.length; i++) m += d[i] - d[i - 1]; m /= d.length; for (let i = 1; i < d.length; i++) { const x = d[i] - d[i - 1] - m; a += x * x; b += x ** 3; } return b / d.length / (a / d.length) ** 1.5; };
-  for (const d of [soft, torn]) { near(rms(d), 0.2, 0.05, 'loudness'); const at = (f: number) => tone(d, f) + tone(d, f * 1.06) + tone(d, f * 0.94), top = at(JET_HZ); assert.ok(top > 4 * at(JET_HZ / 8) && top > 4 * at(JET_HZ * 8), `${at(JET_HZ / 8)} ${top} ${at(JET_HZ * 8)}`); }
+/** The sound-power spectrum of chemical rockets per hertz, dB against its top, at these multiples of the peak: NASA SP-8072, section 2.1.2, fig. 5, read off the faired curve. */
+const FIG5: [times: number, dB: number][] = [[0.25, -5], [0.5, -1.5], [1, 0], [2.5, -1], [5, -3], [10, -7], [25, -14], [50, -21]];
+const level = (d: Float32Array, f: number) => 10 * Math.log10([0.89, 0.94, 1, 1.06, 1.12].reduce((v, k) => v + tone(d, f * k, 4096), 0) / 5);
+/** How far a noise with its peak at `hz` is from that curve, dB, at each of its points that the row of samples can hold (and that the filter against a standing push leaves alone). */
+const fromFig5 = (d: Float32Array, hz: number) => { const top = (level(d, hz) + level(d, 2.5 * hz) + 1) / 2; return FIG5.filter(([k]) => k * hz > 30 && k * hz <= 0.25 * SR).map(([k, want]) => ({ k, off: level(d, k * hz) - top - want })); };
+const fronts = (d: Float32Array) => { let a = 0, b = 0, m = 0; for (let i = 1; i < d.length; i++) m += d[i] - d[i - 1]; m /= d.length; for (let i = 1; i < d.length; i++) { const x = d[i] - d[i - 1] - m; a += x * x; b += x ** 3; } return b / d.length / (a / d.length) ** 1.5; };
+
+test('the noise of the jet has the spectrum that was measured for rockets, and the loud one tears', () => {
+  const soft = all(jetNoise(SR, 3, 0, 1)), torn = all(jetNoise(SR, 3, TORN, 2));
+  // it was a hump that fell with the square of the pitch on both sides: 6 dB down at an eighth and at eight times the peak. The measured spectrum is far wider above the peak (5.5 dB down at eight times)
+  for (const [name, d] of [['soft', soft], ['torn', torn]] as const) { near(rms(d), 0.2, 0.05, 'loudness'); const all5 = fromFig5(d, JET_HZ); assert.ok(all5.length >= 6); for (const { k, off } of all5) assert.ok(Math.abs(off) < 3.5, `${name}: ${off.toFixed(1)} dB from the curve at ${k} times the peak`); const at = (f: number) => tone(d, f) + tone(d, f * 1.06) + tone(d, f * 0.94), top = at(JET_HZ); assert.ok(top > 4 * at(JET_HZ / 8) && top > 2 * at(JET_HZ * 8) && top < 10 * at(JET_HZ * 8), `${at(JET_HZ / 8)} ${top} ${at(JET_HZ * 8)}`); }
   // crackle is heard when the skewness of the slope of the pressure is above 3 or so: sudden fronts, slow falls
   assert.ok(Math.abs(fronts(soft)) < 0.3 && fronts(torn) > 3, `${fronts(soft)} ${fronts(torn)}`);
 });
 
 test('a big motor keeps the sudden shocks and a small one does not go round in circles: the noise is made at three pitches', () => {
   assert.ok(JETS.includes(JET_HZ)); assert.deepEqual([49, 79, 340, 786, 2600].map(jetFor), [75, 75, 300, 300, 1200]); for (let hz = 60; hz < 3300; hz *= 1.1) assert.ok(hz / jetFor(hz) >= 0.8 && hz / jetFor(hz) < 4, `${hz} Hz is played at ${hz / jetFor(hz)} times the speed`); // slower than that the treble is gone, and faster the same noise is back within a second
-  const dB = (d: Float32Array, f: number) => 10 * Math.log10((tone(d, f, 4096) + tone(d, f * 1.06, 4096) + tone(d, f * 0.94, 4096)) / 3); for (const hz of JETS) { const d = all(jetNoise(SR, 3, 2, 12, hz)); near(rms(d), 0.2, 0.05, 'loudness'); assert.ok(dB(d, hz) > dB(d, hz / 5) + 3 && dB(d, hz) > dB(d, hz * 5) + 3, `${hz} Hz is the peak`); }
-  // behind the peak the strength falls with the square of the pitch, as measured: from 75 Hz to 3 kHz that is 32 dB
-  const big = all(jetNoise(SR, 3, 2, 12, 75)), falls = dB(big, 75) - dB(big, 3000); assert.ok(falls > 26 && falls < 38, `${falls} dB`);
+  for (const hz of JETS) for (const steep of [0, TORN]) { const d = all(jetNoise(SR, 3, steep, 12, hz)); near(rms(d), 0.2, 0.05, 'loudness'); for (const { k, off } of fromFig5(d, hz)) assert.ok(Math.abs(off) < 3.5, `${hz} Hz, ${steep ? 'torn' : 'soft'}: ${off.toFixed(1)} dB from the curve at ${k} times the peak`); }
+  // behind the peak the strength falls slowly at first and then with the square of the pitch, as measured: from 75 Hz to 3 kHz that is 19 dB (it was 32 with the hump of before, which made a big motor a boom)
+  const big = all(jetNoise(SR, 3, TORN, 12, 75)), falls = level(big, 75) - level(big, 3000); assert.ok(falls > 16 && falls < 22, `${falls} dB`);
+  // the shocks of a big motor are sudden, those of a middle one are heard, and those of a small one lie above what a loudspeaker plays
+  const [low, mid, high] = JETS.map((hz) => fronts(all(jetNoise(SR, 3, TORN, 12, hz)))); assert.ok(low > 5 && mid > 3 && high > 1.2 && high < mid, `${low} ${mid} ${high}`);
 });
 
 test('every single sound starts and ends without a click', () => {

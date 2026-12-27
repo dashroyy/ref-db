@@ -33,13 +33,25 @@ export const JETS = [75, JET_HZ, 1200];
 /** Which of them is played for a pitch, Hz: the highest that need not be slowed down by more than a fifth. */
 export const jetFor = (hz: number) => JETS.filter((v) => hz >= 0.8 * v).pop() ?? JETS[0];
 /**
- * Noise of a jet. The spectrum is a broad hump: it rises with f² to the peak and falls with f² after it, as measured for large jets.
+ * How far the torn noise has travelled as a loud wave (`steep` of `jetNoise`). Further, and its shocks have run into each other: one saw-tooth is left, whose strength falls with the square
+ * of the pitch from the peak on, 8 dB under the measured spectrum at ten times the peak. At 0.6 the many small shocks are still there, as they are near a rocket.
+ */
+export const TORN = 1.0;
+/**
+ * Noise of a jet. Its spectrum is the sound-power spectrum of chemical rockets in NASA SP-8072 (section 2.1.2, fig. 5; NTRS 19710023719), read off the faired curve: per hertz, against the peak
+ * (which is at a Strouhal number of 0.02), −11 dB at a tenth of the peak, −5 at a quarter, −1.5 at half, −1 at 2.5 times, −3 at 5 times, −7 at 10 times, −14 at 25 times, −21 at 50 times. That is one
+ * rise of first order below a third of the peak and one fall of first order above five times the peak, which is a band filter of Q 0.24 at 1.27 times the peak. In third-octave bands it is level
+ * within 4 dB from the peak to 25 times the peak: a rocket is no boom, and half of its sound lies above five times its peak.
  * With `steep` 0 that is all. Above it, the wave travels as a loud wave does: its crests run faster than its troughs, until fronts
  * stand up like shocks and the noise tears. That is the equation of Burgers without losses, solved exactly: the time at which a point of the
- * wave set out is the best of all parabolas (Hopf and Lax), and those are found in one run over the samples.
+ * wave set out is the best of all parabolas (Hopf and Lax), and those are found in one run over the samples. The shocks take treble from the wave between them; a shelf gives it back, so that
+ * the torn noise has the measured spectrum too (within 3 dB up to 50 times the peak).
  */
+const HUMP = [1.27, 0.24], MILD = [1.15, 0.26], SHELF = [1.5, 5]; // the band filter: pitch ÷ peak, and Q. `MILD` is that of the noise without shocks, which falls a little sooner (2 dB less at 25 times the peak): where
+// both are heard, the treble is that of the shocks, and they are not drowned. The shelf: how much treble it adds at `TORN`, and from how many times the peak. The torn noise of a small motor is made a quarter higher:
+// its shocks lie above what a loudspeaker plays, so the shelf cannot give all of the treble back, and the wave would come out too low
 export function* jetNoise(sr: number, secs: number, steep: number, seed: number, hz = JET_HZ): Made {
-  const n = Math.round(sr * secs), N = n + Math.round(sr * 0.08), r = rng(seed), hump = filter('band', hz * (steep ? 1.32 : 0.92), hz < 150 ? 0.36 : 0.55, sr), swell = filter('low', hz / 14, 0.6, sr), out = new Float32Array(N), u = new Float64Array(N);
+  const n = Math.round(sr * secs), N = n + Math.round(sr * 0.08), r = rng(seed), [at, q] = steep ? HUMP : MILD, hump = filter('band', hz * at * (steep && hz > 600 ? 1.25 : 1), q, sr), swell = filter('low', hz / 14, 0.6, sr), out = new Float32Array(N), u = new Float64Array(N);
   for (let i = 0; i < N; i++) { const s = clamp(swell(bell(r)) * 11, -2.2, 2.2); u[i] = hump(bell(r)) * Math.exp((steep ? 0.42 : 0.16) * s); if (!(i & PART)) yield; } // louder and softer spells, a few waves long
   let k = 0; yield* each(N, (i) => { k += u[i] * u[i]; }); k = 1 / Math.sqrt(k / N); yield* each(N, (i) => { u[i] *= k; });
   if (!steep) { out.set(u); } else {
@@ -50,6 +62,7 @@ export function* jetNoise(sr: number, secs: number, steep: number, seed: number,
     for (let i = 0, j = 0; i < N; i++) { while (z[j + 1] < i) j++; let at = v[j]; // to a part of a sample: the wave keeps its value along the way
       for (const a of [at - 1, at]) { if (a < 0 || a + 1 >= N) continue; const u0 = u[a], du = u[a + 1] - u0, x = (i + sig * u0 - a) / (1 - sig * du); if (x >= 0 && x <= 1) { at = a + x; break; } } out[i] = (at - i) / sig; if (!(i & PART)) yield; }
   }
+  if (steep) { const g = SHELF[0] * (steep / TORN) ** 0.6, k = 1 - Math.exp((-TAU * hz * SHELF[1]) / sr); let lo = 0; for (let i = 0; i < N; i++) { lo += k * (out[i] - lo); out[i] += g * (out[i] - lo); if (!(i & PART)) yield; } }
   const soft = filter('low', hz < 150 ? 8000 : 13500, 0.6, sr), deep = filter('high', 22, 0.7, sr); for (let i = 0; i < N; i++) { out[i] = deep(soft(out[i])); if (!(i & PART)) yield; }
   let e = 0; yield* each(N, (i) => { e += out[i] * out[i]; }); const g = 0.2 / Math.sqrt(e / N); yield* each(N, (i) => { out[i] *= g; }); return yield* looped(out, n);
 }
