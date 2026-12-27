@@ -47,7 +47,7 @@ export function makeFilm(hooks: FilmHooks) {
   const api = {
     get shots() { return shots; }, get i() { return i; }, get t() { return t; }, get running() { return run; }, get paused() { return paused; }, get over() { return over; }, get waiting() { return wait; }, get free() { return free; },
     get day() { const s = shots[Math.max(0, i)]; return !s ? 0 : hooks.calm ? s.to : filmAt(shots, t).day; }, get part() { return i < 0 ? 0 : filmAt(shots, t).part; },
-    start(p: Plan, d: MotorDesign) { api.stop(); real = d; qty = p.qty; shots = filmOf(p, d); t = 0; i = -1; run = true; paused = over = false; hooks.state(); },
+    start(p: Plan, d: MotorDesign) { api.stop(); real = d; qty = p.qty; shots = filmOf(p, d, (key) => !!hooks.hall()?.has(key)); t = 0; i = -1; run = true; paused = over = false; hooks.state(); },
     /** One scene alone, for a station that has just been opened. */ once(key: StationKey, closed: boolean, d: MotorDesign, n: number): boolean { const s = onceAt(key, closed, d, n); if (!s || hooks.calm) return false; api.stop(); real = d; qty = n; shots = [{ name: '', step: '', short: '', closed, away: false, still: [1, 'near'], from: 0, to: 0, at: 0, ...s }]; t = 0; i = -1; run = true; paused = over = false; return true; },
     stop() { if (!run && !over && i < 0) return; const hall = hooks.hall(); run = over = paused = false; i = -1; wait = false; if (hall) { if (dressed) filled(false); hall.part = null; hall.show(null); hall.still(hooks.calm); hall.time = 0; } dressed = false; forget(() => false); shots = []; clear(); hooks.state(); },
     pause(v = !paused) { if (!run) return; paused = v; hooks.state(); },

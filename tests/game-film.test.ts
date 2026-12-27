@@ -34,6 +34,7 @@ test('every plan has its film: whole days, a minute at most, plain words, and a 
     const keys = f.map((s) => s.key); assert.equal(new Set(keys).size, keys.length, `${say}: ${keys}`); for (const k of ['draw', 'stock', 'case', 'line', 'cast', 'closure', 'nozzle', 'parts', 'papers']) assert.ok(keys.includes(k) || (k === 'cast' && keys.includes('load')), `${say}: ${k} is not in ${keys}`); assert.equal(keys.at(-1), 'papers'); assert.equal(f.some((s) => s.step === 'look'), m.look !== 'none'); assert.equal(f.some((s) => s.step === 'proof'), !!m.proof); assert.equal(f.some((s) => s.act === 'press'), !!m.hip, say);
     for (const s of f) assert.equal(s.act === 'charge', s.away, s.name); assert.ok(portSays(d).length > 5);
   }
+  for (const d of routes) { const p = planned(d, 3), few = filmOf(p, d), all = filmOf(p, d, () => true), m = makeOf(d), more = (m.route === 'lpbf' ? 1 : 0) + (m.hip ? 1 : 0); assert.equal(all.length, few.length + more, 'a printer and a press are shown from outside too, where they stand'); assert.ok(filmLasts(all) <= FILM.most + 1 && new Set(all.map((s) => s.key)).size === all.length); all.forEach((s, i) => assert.ok(s.to >= s.from && (!i || Math.abs(s.from - all[i - 1].to) < 1e-9), s.name)); }
   assert.deepEqual([...seen].sort(), Object.keys(ROUTES).sort(), 'all routes are told'); assert.ok(longest > 55 && shortest >= 40, `${shortest} … ${longest} s`);
 });
 
