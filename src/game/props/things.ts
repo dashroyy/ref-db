@@ -5,7 +5,7 @@ import type { Bag, V3 } from '../hall/kit.ts';
 import { rng } from '../materials.ts';
 import { FLAG, GATE, WALL } from '../../lib/game/props.ts';
 
-const STEEL = 0x8f979a, ZINC = 0xaab0b2, DARK = 0x1d2023, RUBBER = 0x141516, YELLOW = 0xb8911f, BLUE = 0x39526a, RED = 0xa81a10, WHITE = 0xdcd9cf, GLASS = 0x0b0f14, STONE = 0xaaa59a;
+const STEEL = 0x8f979a, ZINC = 0xaab0b2, DARK = 0x1d2023, RUBBER = 0x141516, YELLOW = 0xb8911f, BLUE = 0x39526a, RED = 0x8f1a11, WHITE = 0xdcd9cf, GLASS = 0x0b0f14, STONE = 0xaaa59a;
 type Pt = readonly [number, number];
 const wheel = (b: Bag, at: V3, r: number, w: number, hub = ZINC) => { b.bar('body', RUBBER, r, w, at, 'z', { r: 0.86, c: 0.25 * w, seg: 20 }); b.bar('body', hub, 0.52 * r, w + 0.012, at, 'z', { r: 0.34, c: 0.004, seg: 14 }); };
 
@@ -109,7 +109,7 @@ export function firePoint(b: Bag) {
 /** The wall where the jet points: three rows of cast blocks with studs on top, laid like bricks, dark with soot where many jets have reached it. It looks up the range, along −x. */
 export function blastWall(b: Bag) {
   const r = rng(77), L = 1.6, H = 0.8, n = Math.round((2 * WALL.half) / L); for (let j = 0; j < WALL.rows; j++) b.box('body', 0x2a2825, [H - 0.09, H, L * (n - (j % 2)) - 0.1], [WALL.x, H * (j + 0.5), 0], { r: 0.95, c: 0 }); // it is dark in the joints
-  for (let j = 0; j < WALL.rows; j++) for (let i = 0; i < n - (j % 2); i++) { const z = -WALL.half + L * (i + 0.5 + 0.5 * (j % 2)), soot = Math.max(0, 1 - Math.abs(z) / 4.2) * (1 - 0.3 * j), v = (0.86 + 0.2 * r()) * (1 - 0.5 * soot), c = new THREE.Color(STONE).multiplyScalar(v), at: V3 = [WALL.x + 0.03 * (r() - 0.5), H * (j + 0.5), z + 0.02 * (r() - 0.5)]; b.box('body', c.getHex(), [H, H - 0.014, L - 0.018], at, { r: 0.93, c: 0.008, turn: [0, 0.012 * (r() - 0.5), 0] }); if (j === WALL.rows - 1 || (j === WALL.rows - 2 && (i === 0 || i === n - 2))) for (const e of [-1, 1]) b.bar('body', c.getHex(), 0.13, 0.07, [at[0], H * (j + 1) + 0.03, z + e * 0.4], 'y', { r: 0.93, c: 0.015, seg: 12 }); }
+  for (let j = 0; j < WALL.rows; j++) for (let i = 0; i < n - (j % 2); i++) { const z = -WALL.half + L * (i + 0.5 + 0.5 * (j % 2)), soot = Math.max(0, 1 - Math.abs(z) / 4.2) * (1 - 0.3 * j), v = (0.86 + 0.2 * r()) * (1 - 0.5 * soot), c = new THREE.Color(STONE).multiplyScalar(v), at: V3 = [WALL.x + 0.03 * (r() - 0.5), H * (j + 0.5), z + 0.02 * (r() - 0.5)]; b.box('body', c.getHex(), [H, H - 0.014, L - 0.018], at, { r: 0.93, c: 0, turn: [0, 0.012 * (r() - 0.5), 0] }); if (j === WALL.rows - 1 || (j === WALL.rows - 2 && (i === 0 || i === n - 2))) for (const e of [-1, 1]) b.bar('body', c.getHex(), 0.13, 0.07, [at[0], H * (j + 1) + 0.03, z + e * 0.4], 'y', { r: 0.93, c: 0.015, seg: 12 }); }
 }
 
 /** A cable that lies on the ground through some points, a little crooked, as nobody lays one straight. */

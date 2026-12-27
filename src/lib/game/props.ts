@@ -18,8 +18,8 @@ export const FLAG = { x: 4.75, z: -28.25, tall: 6.4, secs: 3.4 } as const;
 export const BEACON = { x: -0.9, y: 2.67, z: -29.05, turns: 1.4 } as const;
 /** The van beside the cabin: its middle, and the way its nose points, rad about y. */
 export const VAN = { x: -18.3, z: -9.7, turn: Math.PI, long: 5.2, wide: 1.96 } as const;
-/** The fire point on the front of the long house, right of its door. */
-export const FIRE = { x: 3.15, z: -28.7 } as const;
+/** The fire point on the front of the long house, between a window and its door, where it is not behind the nozzle from the side. */
+export const FIRE = { x: 0.4, z: -28.7 } as const;
 /** The wall of blocks at the end of the hard ground. */
 export const WALL = { x: 40.4, half: 7.2, rows: 3 } as const;
 /** Where the cables of the cameras go into the ground: the pit beside the cabin. */
