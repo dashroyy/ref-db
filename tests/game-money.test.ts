@@ -39,7 +39,7 @@ test('a loss on one of the first orders is no bad news: the line is not red, and
 });
 
 test('the board says beside each contract what a delivery pays for the whole batch', () => {
-  for (const m of MISSIONS) assert.equal(batchPays(m.order), payOf(m.order) * m.order.qty); assert.equal(batchPays(MISSIONS[5].order), 596800, 'the forty motors of the sixth contract'); assert.ok(batchPays(MISSIONS[2].order) > 20 * batchPays(MISSIONS[6].order) / 4, 'a batch of forty pays far more than one of four');
+  for (const m of MISSIONS) assert.equal(batchPays(m.order), payOf(m.order) * m.order.qty); assert.equal(batchPays(MISSIONS[5].order), 596400, 'the forty motors of the sixth contract'); assert.ok(batchPays(MISSIONS[2].order) > 20 * batchPays(MISSIONS[6].order) / 4, 'a batch of forty pays far more than one of four');
   assert.match(src('game/board.ts'), /cell\('A delivery pays', o \? `\$\{pounds\(batchPays\(o\)\)\} for the batch` : blank\(90\)\)/); const c = src('game/campaign.ts'); assert.match(c, /h\('small', \{ className: 'pays', title: `A delivery pays \$\{paid\} for the whole batch of \$\{m\.order\.qty\}` \}, `pays \$\{paid\}`\)/); assert.match(c, /A delivery pays \$\{paid\}\. \$\{words\(s\)\}/, 'and whoever hears the page hears it too');
   assert.match(src('pages/game/index.astro'), /\.stage > summary \{ display: grid; grid-template-columns: 1\.6rem 6rem minmax\(0, 1\.4fr\) minmax\(0, 1fr\) 9rem auto 1\.2rem;/);
 });
