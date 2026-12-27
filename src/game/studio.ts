@@ -191,7 +191,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
 
   // Wear: the wall as it was drawn, as a thin line; what is lost behind it, down to the wall as it is now, which keeps its own material; and what froze on it. The caller has drawn it larger than it is, and says by how much
   const flat = (color: THREE.ColorRepresentation, opacity: number) => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-  const wear = new THREE.Group(), gone = flat(0x8e2c1a, 0.62), frozen = flat(0xe9e2cf, 1), wearLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4f4f1 })); let wearOn = false, wearNow: Worn | null = null;
+  const wear = new THREE.Group(), gone = flat(0x8e2c1a, 0.62), frozen = flat(0xe0a92e, 1), wearLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4f4f1 })); let wearOn = false, wearNow: Worn | null = null;
   wear.add(gone, frozen, wearLine); wear.visible = false; root.add(wear);
   const setWear = () => {
     cut?.setWear(wearOn ? wearNow : null); const q = wearNow; wear.visible = wearOn && !!q; if (!wearOn || !q) return;

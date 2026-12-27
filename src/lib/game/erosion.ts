@@ -45,6 +45,10 @@ const rank = (w: Loss) => ({ metal: 0, carbon: 1, char: 2, melt: 3 })[w.kind] - 
 export const softer = (a: Loss, b: Loss) => a !== b && rank(b) > rank(a);
 /** The groove behind a joint to a softer material, at a distance of so many throat diameters: STEP times the loss at the joint, and gone half a throat diameter further on. How fast it runs out is GAME. */
 export const stepBehind = (x: number) => 1 + (EROSION.STEP - 1) * Math.max(0, 1 - 2 * x) ** 2;
+/** kg/m²·s of carbon at 1 atm of the oxidising gas: the chemistry alone. T in K. `react`: how fast this carbon reacts, bulk graphite is 1. */
+const attack = (react: number, T: number) => react * EROSION.A * Math.exp(-EROSION.E / (RGAS * Math.max(300, T)));
+/** The chemistry and the supply one after the other, kg/m²·s: m² = k²·p_wall with p_wall = p_edge·(1 − m ÷ lim). `k2`: the square of the rate of the chemistry alone. */
+const inSeries = (k2: number, lim: number) => { if (!(lim > 0)) return 0; const b = k2 / Math.max(1e-12, lim); return (-b + Math.sqrt(b * b + 4 * k2)) / 2; };
 
 export interface Eroder {
   /** Go on by dt seconds at a pressure p (MPa) at the nozzle. */
@@ -65,7 +69,7 @@ export function eroder(gas: Exhaust, places: Place[], throatD: number, o: { t0?:
   const K = EROSION, n = places.length, t0 = o.t0 ?? 293.15, g = gasProperties(gas), bend = o.bend ?? 1, it = Math.max(0, places.findIndex((q) => q.throat)), D0 = throatD, more = 1000 * (o.scale ?? 1);
   // the grid of every place: its nodes, the conductances between them and the heat they hold, each for 1 m² of the gas side. The ring widens outwards
   const M = places.map((q) => 1 + N1 + NX * (q.layers.length - 1)), off: number[] = []; let total = 0; for (const m of M) { off.push(total); total += m; }
-  const T = new Float64Array(total).fill(t0), G = new Float64Array(total), C0 = new Float64Array(total), C1 = new Float64Array(total), cc = new Float64Array(Math.max(...M)), dd = new Float64Array(Math.max(...M));
+  const T = new Float64Array(total).fill(t0), G = new Float64Array(total), C0 = new Float64Array(total), C1 = new Float64Array(total), cc = new Float64Array(Math.max(0, ...M)), dd = new Float64Array(Math.max(0, ...M));
   places.forEach((q, i) => {
     const b = off[i], wide = 1000 / q.r, area = (x: number) => 1 + wide * x; let at = 0, x = 0;
     q.layers.forEach((l, j) => { const cells = j ? NX : N1, t = l.t / 1000, first = j ? t / NX : (t * (GROW - 1)) / (GROW ** N1 - 1); for (let c = 0; c < cells; c++, at++) { const dx = j ? first : first * GROW ** c, hold = (l.m.rho * l.m.cp * dx) / 2, to = j ? C1 : C0; G[b + at] = (l.m.k / dx) * area(x + dx / 2); to[b + at] += hold * area(x + dx / 4); to[b + at + 1] += hold * area(x + (3 * dx) / 4); x += dx; } });
@@ -91,7 +95,7 @@ export function eroder(gas: Exhaust, places: Place[], throatD: number, o: { t0?:
         let Ts = T[b], gone = 0, struck = 0; mdot[i] = 0; // m/s
         if (film > 0) {
           if (w.kind !== 'melt') { // m² = k²·p_wall, and the wall has p_edge·(1 − m ÷ limit) of the gas, because the reaction itself thins it there
-            const lim = w.kind === 'metal' ? supply * w.oxid : supply * w.rough * (1 - w.block), k2 = (w.react * K.A * Math.exp(-K.E / (RGAS * Math.max(300, Ts)))) ** 2 * ((X * p * ps[i]) / ATM), bq = k2 / Math.max(1e-12, lim), md = lim > 0 ? (-bq + Math.sqrt(bq * bq + 4 * k2)) / 2 : 0;
+            const lim = w.kind === 'metal' ? supply * w.oxid : supply * w.rough * (1 - w.block), md = inSeries(attack(w.react, Ts) ** 2 * ((X * p * ps[i]) / ATM), lim);
             regime[i] = lim > 0 ? md / lim : 0; if (w.kind === 'metal') gone = md / INSERTS.graphite.loss.rho; else { mdot[i] = md; gone = md / w.rho; } // the oxide of a metal leaves as gas: counted as the depth that carbon would lose, × oxid
           }
           if ((w.kind === 'melt' || w.kind === 'metal') && Ts > w.fail) { const into = (G[b] / left) * (w.fail - T[b + 1]), spare = hw * (Tg - w.fail) - Math.max(0, into); T[b] = Ts = w.fail; gone += (Math.max(0, spare) / (w.rho * w.q)) * (1 + w.flux * gas.ash); } // the surface gets no hotter: what the wall does not take away removes material
@@ -112,6 +116,12 @@ const REF = { D: 50, p: 7, t: 8, throat: [1, 25, 30], cone: [2.5, 39.5, 15], sle
 const reference = (gas: Exhaust, m: { heat: Solid; loss: Loss }, cone = false) => {
   const [ratio, r, t] = cone ? REF.cone : REF.throat, at = { ratio, sup: cone, r, angle: 0, turn: 0, loss: m.loss, layers: [{ m: m.heat, t }, ...(cone ? [] : [REF.sleeve]), REF.steel] }, e = eroder(gas, cone ? [at] : [{ ...at, throat: true }], REF.D, { deposit: false }); for (let i = 0; i < REF.t / 0.05; i++) e.step(0.05, REF.p); return e.lost[0];
 };
+/** What sets the pace at the surface of a bulk graphite throat of D, mm, at p, MPa: mm/s for a surface at T, K. `chemistry`: if all the gas that it wants arrived. `supply`: if every molecule that arrives took its carbon. */
+export function paceAt(gas: Exhaust, p: number, D: number): (T: number) => { rate: number; chemistry: number; supply: number } {
+  const g = gasProperties(gas), e = eroder(gas, [], D), w = INSERTS.graphite.loss, X = Math.min(0.9, (gas.ox * g.MW) / 12), part = (X * p * pressureRatio(1, gas.gamma)) / ATM, lim = ((throatFilm(p, D, gas) * e.share(p, D)) / g.cp) * gas.ox * e.supplied(p, D) * w.rough * (1 - w.block), k = 1000 / w.rho;
+  return (T) => { const k2 = attack(w.react, T) ** 2 * part; return { rate: k * inSeries(k2, lim), chemistry: k * Math.sqrt(k2), supply: k * lim }; };
+}
+
 const known = new Map<string, number>(), once = (key: string, of: () => number) => { let v = known.get(key); if (v === undefined) known.set(key, (v = of())); return v; }, keyOf = (m: { heat: Solid; loss: Loss }) => JSON.stringify([m.heat, m.loss]);
 /** What a material loses in that reference firing behind propellant A ÷ what bulk graphite loses in the same place, as an insert or as a cone. For lists and pictures that compare materials; a real motor differs. */
 export const wearIndex = (m: { heat: Solid; loss: Loss }, cone = false): number => once(`${cone} ${keyOf(m)}`, () => reference(PROPELLANTS.a, m, cone) / once(`${cone}`, () => reference(PROPELLANTS.a, INSERTS.graphite, cone)));

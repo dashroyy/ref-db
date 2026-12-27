@@ -3,9 +3,9 @@
 // Run:  node --no-warnings --test tests/game-erosion.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EROSION as K, eroder, gasIndex, softer, stepBehind, wearIndex, type Exhaust, type Place } from '../src/lib/game/erosion.ts';
+import { EROSION as K, eroder, gasIndex, paceAt, softer, stepBehind, wearIndex, type Exhaust, type Place } from '../src/lib/game/erosion.ts';
 import { CONES, INSERTS, PROPELLANTS, type HotStock } from '../src/lib/game/stock.ts';
-import { fire, LOOK_MOTOR, throatWallOf, type MotorDesign } from '../src/lib/game/motor.ts';
+import { fire, LOOK_MOTOR, propOf, throatWallOf, type MotorDesign } from '../src/lib/game/motor.ts';
 import { linerOf, throatOf } from '../src/lib/game/liner.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { gasProperties, throatFilm } from '../src/lib/nozzle.ts';
@@ -135,4 +135,10 @@ test('the profile of the sample motor: worst behind the joint to the softer cone
 });
 test('a submerged nozzle and a round that is tighter wear faster; a cold motor starts to wear later', () => {
   const lost = (d: MotorDesign, tempC = 20) => fire(d, { tempC, holds: true }).throat!; assert.ok(lost({ ...D0, submerged: 0.2 } as MotorDesign).lost.at(-1)! > 1.05 * lost(D0).lost.at(-1)!); assert.ok(lost(D0, -40).start > lost(D0, 60).start);
+});
+
+test('the curve in the picture of the regime is the law of the firing: the rate at the surface temperature that the throat has', () => {
+  const D = 50, G = INSERTS.graphite, f = paceAt(PROPELLANTS.a, 7, D), e = eroder(PROPELLANTS.a, [{ ratio: 1, sup: false, r: D / 2, angle: 0, turn: 0, loss: G.loss, layers: [{ m: G.heat, t: 30 }], throat: true }], D, { deposit: false }); for (let t = 0; t < 8; t += 0.05) e.step(0.05, 7); near(e.rate[0], paceAt(PROPELLANTS.a, 7, e.throatD())(e.Tw[0]).rate, 0.002, 'rate at the end');
+  for (const T of [1500, 1800, 2100, 2400, 2700, 3000]) { const q = f(T); assert.ok(q.rate < Math.min(q.chemistry, q.supply) && q.rate > 0.4 * Math.min(q.chemistry, q.supply), `${T}`); } const cool = f(1500), hot = f(3200); near(cool.rate, cool.chemistry, 0.02, 'cool: the chemistry'); near(hot.rate, hot.supply, 0.02, 'hot: the supply');
+  const g = paceAt(PROPELLANTS.a, 14, D); near(g(1500).rate / f(1500).rate, Math.SQRT2, 0.02, 'twice the pressure on a cool wall'); inside(g(3200).rate / f(3200).rate, [1.8, 2.1], 'and on a hot one'); near(f(2200).chemistry / f(2000).chemistry, Math.exp((K.E / 8.314462) * (1 / 2000 - 1 / 2200)), 1e-6, 'Arrhenius'); assert.ok(propOf(LOOK_MOTOR).ox > 0);
 });

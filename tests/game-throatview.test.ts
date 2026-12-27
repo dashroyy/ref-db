@@ -48,5 +48,5 @@ test('the throat from thrust ÷ pressure: exact on an exact record, and with gau
 
 test('Guide knows the words of the wear: each is found first by its own name and by a question, and is short', () => {
   const first = (t: string) => lookFor(t).words[0]?.name; for (const [ask, name] of [['erosion', 'Erosion of the throat'], ['what is erosion?', 'Erosion of the throat'], ['throat wear', 'Throat wear'], ['deposit', 'Deposit'], ['why does the throat get narrower?', 'Deposit'], ['regime', 'Regime of the wear'], ['recession', 'Recession'], ['erosive burning', 'Erosive burning']]) assert.equal(first(ask), name, ask);
-  for (const n of ['Erosion of the throat', 'Deposit', 'Regime of the wear', 'Recession', 'Throat wear']) { const w = glossary().find((q) => q.name === n)!; assert.ok(w.say.length < 260 && w.pic === 'fig:wear', `${n}: ${w.say.length}`); }
+  for (const n of ['Erosion of the throat', 'Deposit', 'Regime of the wear', 'Recession', 'Throat wear']) { const w = glossary().find((q) => q.name === n)!; assert.ok(w.say.length < 260 && w.pic === ({ Deposit: 'own:layer', 'Regime of the wear': 'own:pace' }[n] ?? 'fig:wear'), `${n}: ${w.say.length} ${w.pic}`); }
 });
