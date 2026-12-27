@@ -65,9 +65,9 @@ export function closureShape(real: MotorDesign) {
 }
 
 // ---- the parts that see the gas ----
-/** The parts of one nozzle that wear, of a 200 mm motor. `worn`: how much the wall has gone back at a place along the axis, mm. `backing` is there for a sleeve of metal, whose room graphite fills, and behind a thin insert, where phenolic does. */
-export function wearing(real: MotorDesign, worn: (x: number) => number): { insert: Pt[]; backing: Pt[] | null; cone: Pt[] } {
-  const d = at200(real), o = oneOf(real), { path, throatX: T, exitX: X, lip, after, q: k, ins, out } = o, A = T + 24 * k, share = liningOf(d, o), q = path.map(([x, r], i): Pt => [x, Math.min(r + worn(x), (x > A + 0.1 * k ? out(x) : share < 1 && i >= lip ? r + share * (ins(x) - r) : ins(x)) - 0.8 * k * share)]), line = path.slice(lip, after + 1).reverse().map(([x, r]): Pt => [x, r + share * (ins(x) - r)]), rim: Pt[] = [[A, ins(A)], [T - 36 * k, ins(T - 36 * k)]];
+/** The parts of one nozzle that wear, of a 200 mm motor. `worn`: how much the wall has gone back at a place along the axis, mm, less than 0 under a deposit. `also`: places at which the line needs a point, because the loss changes there. `backing` is there for a sleeve of metal, whose room graphite fills, and behind a thin insert, where phenolic does. */
+export function wearing(real: MotorDesign, worn: (x: number) => number, also: number[] = []): { insert: Pt[]; backing: Pt[] | null; cone: Pt[] } {
+  const d = at200(real), o = oneOf(real), { throatX: T, exitX: X, q: k, ins, out } = o, more = also.filter((x) => x > o.path[0][0] && x < X && !o.path.some(([v]) => Math.abs(v - x) < 1e-3)).map((x): Pt => [x, wallAt(o.path, x)]), path = more.length ? [...o.path, ...more].sort((a, b) => a[0] - b[0]) : o.path, lip = path.indexOf(o.path[o.lip]), after = path.indexOf(o.path[o.after]), A = T + 24 * k, share = liningOf(d, o), q = path.map(([x, r], i): Pt => [x, Math.min(r + worn(x), (x > A + 0.1 * k ? out(x) : share < 1 && i >= lip ? r + share * (ins(x) - r) : ins(x)) - 0.8 * k * share)]), line = path.slice(lip, after + 1).reverse().map(([x, r]): Pt => [x, r + share * (ins(x) - r)]), rim: Pt[] = [[A, ins(A)], [T - 36 * k, ins(T - 36 * k)]];
   const back: Pt[] = shaped(d) ? path.slice(after + 1).filter(([x]) => x > A + 0.5 * k).reverse().map(([x]): Pt => [x, out(x)]) : [[X, out(X)]]; return { insert: [...q.slice(lip, after + 1), ...(share < 1 ? line : rim)], backing: share < 1 ? [...line.slice().reverse(), ...rim] : null, cone: [...q.slice(after), ...back, [A + 0.2 * k, out(A)]] };
 }
 

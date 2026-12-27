@@ -13,7 +13,7 @@ test('the list: the newest first, each with its day, one short line and a place 
     assert.match(n.date, /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, n.key); assert.ok(!Number.isNaN(Date.parse(n.date))); if (i) assert.ok(n.date <= NEWS[i - 1].date, `${n.key} is newer than the one over it`);
     assert.ok(n.text.length <= MOST_TEXT, `${n.key}: ${n.text.length} characters`); assert.ok(n.text.length >= 20 && /^[A-Z0-9].*\.$/.test(n.text) && !/[!\n]|\bclick\b|undefined/.test(n.text), n.text); assert.ok(n.key.length <= 24 && Object.hasOwn(NEWS_TO, n.to), n.key);
   }
-  assert.equal(MOST_NEWS, 3); assert.equal(MOST_TEXT, 70); assert.deepEqual(NEWS.map((n) => n.to).sort(), ['files', 'guide', 'lines', 'people'], 'the lines that show a forecast, the people, the files of the 3D model, and Guide'); assert.equal(NEWS[0].key, 'live', 'the newest stands first');
+  assert.equal(MOST_NEWS, 3); assert.equal(MOST_TEXT, 70); assert.deepEqual(NEWS.map((n) => n.to).sort(), ['files', 'guide', 'lines', 'people', 'wear'], 'the throat that waits, the lines that show a forecast, the people, the files of the 3D model, and Guide'); assert.equal(NEWS[0].key, 'wear', 'the newest stands first');
 });
 
 test('every key leads to something that is on the page', () => {

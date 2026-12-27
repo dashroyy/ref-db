@@ -3,6 +3,7 @@
 //
 //   linerOf(d, f)      every place from the closure to the exit: what it is made of, what it lost and to what, how hot it got, and the wall at any time of the burn
 //   throatOf(d, f)     the throat in numbers: when it starts to open, the rate once it is steady, what limits that, the hottest that the surface gets
+//   marginsOf(l)       how much of the thickness of each part is left, as the monograph on nozzle design asks for it
 import { EROSION, eroder, softer, stepBehind, type Place } from './erosion.ts';
 import { actionOf, bendOf, coneOf, insertOf, propOf, throatWallOf, type Firing, type MotorDesign, type ThroatLog } from './motor.ts';
 import { wallAt } from './nozzlepath.ts';
@@ -42,14 +43,14 @@ export function linerOf(d: MotorDesign, f: Firing): Liner | null {
 }
 
 /**
- * The throat of one nozzle in a firing. `before`, `after`, `least`: mm, the last two with the deposit on it. `starts`: s at which it starts to be lost, or −1. `rate`: mm/s of radius over the second half of the action time, and `supply` the share there of what the supply of gas alone would take.
- * `hot`: °C, the hottest of its surface. `limit`: what sets the rate then: the gas that arrives, the chemistry at a cool wall, or the heat, for a liner that melts.
+ * The throat of one nozzle in a firing. `before`, `after`, `least`: mm, the last two with the deposit on it. `starts`: s at which it starts to be lost, or −1. `rate`: mm/s of radius over the second half of the action time, `span`: the times it is taken between, s, and `supply` the share there of what the supply of gas alone would take.
+ * `hot`: °C, the hottest of its surface. `limit`: what sets the rate then: the gas that arrives, the chemistry at a cool wall, the heat, for a liner that melts, or a metal that only oxidises slowly.
  */
-export interface ThroatStory { before: number; after: number; least: number; lost: number; dep: number; most: number; starts: number; rate: number; supply: number; hot: number; limit: 'supply' | 'both' | 'chemistry' | 'heat' | 'none'; log: ThroatLog }
+export interface ThroatStory { before: number; after: number; least: number; lost: number; dep: number; most: number; starts: number; rate: number; span: [number, number]; supply: number; hot: number; limit: 'supply' | 'both' | 'chemistry' | 'heat' | 'metal' | 'none'; log: ThroatLog }
 export function throatOf(d: MotorDesign, f: Firing): ThroatStory | null {
   const log = f.throat; if (!log) return null; const g = Math.sqrt(nozzlesOf(d)), a = f.frames, [from, to] = actionOf(a), n = log.t.length, near = (t: number) => { let i = log.t.findIndex((v) => v >= t - 1e-9); return i < 0 ? n - 1 : i; };
   const j = near(to), i = Math.min(j - 1, Math.max(near((from + to) / 2), log.start > 0 ? Math.min(near(log.start), j - 1) : 0)), kind = insertOf(d).loss.kind, rate = i >= 0 && log.t[j] > log.t[i] ? (log.lost[j] - log.lost[i]) / (log.t[j] - log.t[i]) : 0; let s = 0; for (let k = i + 1; k <= j; k++) s += log.regime[k] * (log.t[k] - log.t[k - 1]); const supply = i >= 0 && log.t[j] > log.t[i] ? s / (log.t[j] - log.t[i]) : 0;
-  return { before: a[0].throat / g, after: a[a.length - 1].throat / g, least: Math.min(...a.map((q) => q.throat)) / g, lost: log.lost[n - 1], dep: log.dep[n - 1], most: Math.max(...log.dep), starts: log.start, rate, supply, hot: log.hot - 273.15, limit: log.start < 0 ? 'none' : kind === 'melt' ? 'heat' : supply > 0.7 ? 'supply' : supply > 0.25 ? 'both' : 'chemistry', log };
+  return { before: a[0].throat / g, after: a[a.length - 1].throat / g, least: Math.min(...a.map((q) => q.throat)) / g, lost: log.lost[n - 1], dep: log.dep[n - 1], most: Math.max(...log.dep), starts: log.start, rate, span: [log.t[Math.max(0, i)], log.t[j]], supply, hot: log.hot - 273.15, limit: log.start < 0 ? 'none' : kind === 'melt' || (kind === 'metal' && log.hot > insertOf(d).loss.fail - 1) ? 'heat' : kind === 'metal' ? 'metal' : supply > 0.7 ? 'supply' : supply > 0.25 ? 'both' : 'chemistry', log };
 }
 /** Is a surface of carbon in the band where the chemistry hands over to the supply? °C. */
 export const BAND = EROSION.BAND.map((k) => k - 273.15) as [number, number];
@@ -57,6 +58,27 @@ export const BAND = EROSION.BAND.map((k) => k - 273.15) as [number, number];
 export function inWordsOf(q: ThroatStory): string {
   const mm = (v: number) => v.toFixed(2), hot = `${Math.round(q.hot / 10) * 10} °C`;
   if (q.limit === 'none') return `The throat never starts to wear: its surface gets no hotter than ${hot}.${q.dep > 0.005 ? ` It ends ${mm(q.dep)} mm narrower on each side, because particles froze on it.` : ''}`;
-  const why = { supply: 'the supply of oxidising gas limits it, because the surface is hot enough to take all that arrives', both: 'the gas that arrives and the chemistry at the surface limit it together', chemistry: 'the chemistry limits it, because the surface is still too cool to react fast', heat: 'the heat limits it, because the surface melts', none: '' }[q.limit];
+  const why = { supply: 'the supply of oxidising gas limits it, because the surface is hot enough to take all that arrives', both: 'the gas that arrives and the chemistry at the surface limit it together', chemistry: 'the chemistry limits it, because the surface is still too cool to react fast', heat: 'the heat limits it, because the surface melts', metal: 'a metal below its melting point only oxidises, and that is slow', none: '' }[q.limit];
   return `It starts to wear ${q.starts.toFixed(q.starts < 0.095 ? 2 : 1)} s after ignition, and then at ${q.rate.toFixed(3)} mm/s of radius: ${why}. The surface gets to ${hot}.${q.dep > 0.005 ? ` A layer of frozen particles, ${mm(q.dep)} mm thick, is left on it.` : ''}`;
+}
+
+// ---- the wall in words and as a picture ----
+/** Where a place is, for a sentence. `D`: throat diameter of one nozzle, mm. */
+export function whereOf(l: Liner, i: number, D: number): string {
+  const q = l.spots[i], T = l.spots[l.throat].x, joint = l.spots.find((s) => s.zone === 'cone'), before = l.spots.filter((s) => s.zone === 'entrance').pop();
+  if (i === l.throat) return 'at the throat'; if (q.zone === 'insert') return Math.abs(q.x - T) < 0.15 * D ? 'close to the throat' : q.x < T ? 'in the insert, before the throat' : 'in the insert, behind the throat';
+  if (q.zone === 'cone') return joint && q.x - joint.x < 0.25 * D ? 'in the cone, just behind the insert' : 'in the cone'; return before && before.x - q.x < 0.25 * D ? 'in the entrance, just before the insert' : 'in the entrance';
+}
+/** For each part that the gas sees: the place that loses the largest share of its thickness, the loss and the thickness there, mm, and thickness ÷ loss − 1. Infinity where nothing is lost. */
+export function marginsOf(l: Liner): { zone: Zone; i: number; lost: number; t: number; margin: number }[] {
+  return (['entrance', 'insert', 'cone'] as Zone[]).flatMap((zone) => { let i = -1; l.spots.forEach((q, j) => { if (q.zone === zone && (i < 0 || l.lost[j] / q.t > l.lost[i] / l.spots[i].t)) i = j; }); return i < 0 ? [] : [{ zone, i, lost: l.lost[i], t: l.spots[i].t, margin: l.lost[i] > 1e-4 ? l.spots[i].t / l.lost[i] - 1 : Infinity }]; });
+}
+const TIMES = [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 100];
+/** How many times a picture of the whole wall draws the loss larger than it is: the most of these round numbers with which no place goes through half of its part, and the throat opens by no more than a third. */
+export function drawnTimes(l: Liner): number {
+  const end = l.at(Infinity), r = l.spots[l.throat].r; let most = 0; end.forEach((v, i) => { most = Math.max(most, Math.abs(v) / (0.5 * l.spots[i].t), Math.abs(v) / (0.33 * r)); }); return [...TIMES].reverse().find((k) => k * most <= 1) ?? 1;
+}
+/** The wall at a time of the burn: mm further out than drawn at a place along the axis, and less than 0 where a deposit stands on it. */
+export function wallNow(l: Liner, t: number): (x: number) => number {
+  const v = l.at(t), q = l.spots, n = q.length; return (x) => { if (x <= q[0].x) return v[0]; if (x >= q[n - 1].x) return v[n - 1]; let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (q[m].x <= x) lo = m; else hi = m; } return v[lo] + ((v[hi] - v[lo]) * (x - q[lo].x)) / (q[hi].x - q[lo].x || 1); };
 }
