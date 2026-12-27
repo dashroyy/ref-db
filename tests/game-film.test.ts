@@ -17,6 +17,7 @@ import { ROUTES, looksFor, makeOf, setMake, waysOf, type Make } from '../src/lib
 import { planOf, termsOf } from '../src/lib/game/making.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { atOnce } from '../src/game/steps.ts';
+import { barStation } from '../src/game/hall/cut.ts';
 
 const mat = (m: string, d = SANDBOX) => choose(d, 'caseMat' as ChoiceKey, m), box = termsOf(12), planned = (d: MotorDesign, n = 12) => planOf(d, burnBackOf(d), { ...box, ...termsOf(n) });
 const wide = (d: MotorDesign, od: number) => setField(d, 'caseOd', od, true), dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -64,6 +65,15 @@ test('each scene on the stage shows the player’s own motor from its beginning 
     const say = `${key} of ${name}`, a: Act = atOnce(ACTS[key](s)); a.enter(); const seen = new Set<string>(); for (const p of [0, 0.25, 0.5, 0.75, 1]) { a.step(p, 3 + p); const n = numbers(a.group); assert.ok(n.every(Number.isFinite), `${say} at ${p}`); const v = a.near; for (const r of [v.x, v.y, v.z]) assert.ok(r.every(Number.isFinite) && r[1] >= r[0], `${say} at ${p}: ${JSON.stringify(v)}`); assert.ok(v.x[1] - v.x[0] > 0.05 && v.x[1] - v.x[0] < 26 && v.y[1] < 6.5 && v.y[0] > -0.6, `${say} at ${p}: ${JSON.stringify(v)}`); assert.ok(Number.isFinite(s.q.lamp.power) && s.q.lamp.power >= 0); seen.add(n.map((x) => x.toFixed(3)).join()); }
     if (!['drawing', 'charge', 'heat', 'press'].includes(key)) /* a drawing grows, and a furnace glows: nothing is moved */ assert.ok(seen.size >= 3, `${say}: something goes on in it`); const b = boxOf(a.group); assert.ok(b.min.y > -0.08 && b.max.y < 9.2, `${say} stands on the floor: ${b.min.y.toFixed(2)} … ${b.max.y.toFixed(2)}`); assert.ok(b.min.z > -5.6 && b.max.z < 4.6, `${say} stands in the aisle: ${b.min.z.toFixed(2)} … ${b.max.z.toFixed(2)}`);
     let tris = 0, calls = 0; a.group.traverseVisible((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; calls++; tris += (((m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1)); }); assert.ok(tris < 420000 && calls < 130, `${say}: ${Math.round(tris)} triangles in ${calls} draw calls`); a.hide(); a.dispose(); assert.equal(s.q.world.children.length, 0, `${say} takes away what it has put into the hall`); assert.equal(s.q.lamp.power, 0, say); assert.ok(parked(s.all()) && parked(s.cut()), `${say} gives the motor back as it was`); } const now = numbers(s.all().group); assert.ok(home.every((v, i) => Math.abs(v - now[i]) < 1e-6), `${name}: bolts and pins are where they were`); }
+});
+
+test('no design of the drawn orders breaks a scene', () => {
+  for (const [i, d] of strange.entries()) { const s = setOf(d, 1 + 9 * i, i % 2 === 1); for (const key of ['drawing', 'stock', 'lining', 'charge', 'closure', 'nozzle', 'parts', 'joint', 'ready'] as const) { const say = `${key} of design ${i} (${makeOf(d).route}, ${d.caseOd} mm)`, a: Act = atOnce(ACTS[key](s)); a.enter(); for (const p of [0, 0.5, 1]) { a.step(p, 2); assert.ok(numbers(a.group).every(Number.isFinite), `${say} at ${p}`); const v = a.near; for (const r of [v.x, v.y, v.z]) assert.ok(r.every(Number.isFinite) && r[1] >= r[0] && Math.abs(r[0]) < 30 && Math.abs(r[1]) < 30, `${say} at ${p}: ${JSON.stringify(v)}`); } a.hide(); a.dispose(); } }
+});
+
+test('the lathe turns the outside and then opens the bore, and afterwards runs as it always did', () => {
+  for (const [route, d] of [['bar', wide(mat('aluminium'), 40)], ['bar', mat('aluminium')], ['lpbf', wide(mat('maraging'), 150)], ['waam', wide(mat('titanium'), 400)]] as const) { const s = setOf(setMake(d, { route })), q = s.q, l = barStation(q); assert.equal(!!l.film, route !== 'waam', route); const at = (t: number) => { l.step(t, 2); return numbers(l.group).length + q.world.children.filter((o) => o.visible).length; }, before = at(3); if (l.film) for (const p of [0, 0.25, 0.48, 0.55, 0.75, 0.97, 1]) { l.film(p, 2); assert.ok(numbers(l.group).every(Number.isFinite), `${route} at ${p}`); assert.ok(l.close!.at().every(Number.isFinite)); }
+    l.step(3, 2); const seen = (g: THREE.Object3D) => { let n = 0; g.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) n++; }); return n; }, now = seen(l.group), fresh = barStation(setOf(setMake(d, { route })).q); fresh.step(3, 2); assert.equal(now, seen(fresh.group), `${route}: nothing of the film is left on it`); assert.ok(before > 0); l.hide(); l.dispose(); fresh.dispose(); }
 });
 
 test('while a scene is built, the one before it keeps the motor as it shows it', () => {
