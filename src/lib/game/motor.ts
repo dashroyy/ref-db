@@ -332,14 +332,20 @@ export function actionOf(frames: Frame[], peak = frames.reduce((m, f) => Math.ma
   return [i ? at(frames[i - 1], frames[i]) : frames[0].t, j < n - 1 ? at(frames[j], frames[j + 1]) : frames[n - 1].t];
 }
 
+/**
+ * How fast the throat of a firing opens, mm/s of radius, for the march of the burn (portburn.ts). Its own wall is heated and lost as the burn goes (erosion.ts): the wall of each nozzle wears by itself, and the throat that stands for all of them opens √N times as fast.
+ * The burn asks at the start of a step and again at its end. The wall goes on to each new time at the pressure of the time before, and the second answer is the one that puts the throat where the wall now is.
+ */
+export function throatWear(d: MotorDesign, c: FiringConditions, throatD: number, log?: ThroatLog): PortBurn['wear'] {
+  if (c.wear === 0 || c.off?.includes('wear')) return () => 0;
+  const N = Math.sqrt(nozzlesOf(d)), wall = throatWallOf(d), e = eroder(propOf(d), [{ ratio: 1, sup: false, r: wall.r, angle: 0, turn: 0, throat: true, loss: insertOf(d).loss, layers: wall.layers }], throatD / N, { t0: c.tempC + 273.15, bend: bendOf(d), scale: c.wear ?? 1, submerged: !!d.submerged });
+  let was = 0, pWas = 0, D0 = throatD, w1 = 0, w2 = 0; const note = () => { if (!log) return; log.t.push(was); log.T.push(e.Tw[0]); log.dep.push(e.dep[0]); log.rate.push(e.rate[0]); log.lost.push(e.lost[0]); log.regime.push(e.regime[0]); log.start = e.onset[0]; log.hot = e.hot[0]; }; note();
+  return (p, D, t) => { const dt = t - was; if (dt <= 1e-12) { D0 = D; w1 = w2; pWas = p; return w1; } e.step(dt, pWas > 0 ? pWas : p); was = t; note(); const w = (N * e.throatD() - D0) / dt - w1; w2 = (N * e.throatD() - D0) / 2 / dt; pWas = p; return w; };
+}
 /** A motor and its conditions, as the burn along the port takes them. */
 function burnOf(d: MotorDesign, c: FiringConditions, bb: BurnBack, log?: ThroatLog): PortBurn {
-  const as = c.built ?? AS_DRAWN, pr = propOf(d), areas = areasWith(d, bb, c.cracks, as.area), table = (steps: BurnBack['steps'], a: number[]) => new Map(steps.map((s, i) => [s, a[i]])), tables = bb.cells ? bb.cells.map((q, j) => table(q.steps, areas.each![j])) : [table(bb.steps, areas.all)], on = (t: Term) => !c.off?.includes(t), N = Math.sqrt(nozzlesOf(d)), throatD = d.throatD * Math.sqrt(as.throat);
-  // The throat's own wall is heated and lost as the burn goes (erosion.ts). The wall of each nozzle wears by itself, and the throat that stands for all of them opens √N times as fast
-  const wall = throatWallOf(d), fixed = c.wear === 0 || !on('wear'), e = fixed ? null : eroder(pr, [{ ratio: 1, sup: false, r: wall.r, angle: 0, turn: 0, throat: true, loss: insertOf(d).loss, layers: wall.layers }], throatD / N, { t0: c.tempC + 273.15, bend: bendOf(d), scale: c.wear ?? 1, submerged: !!d.submerged });
-  // the burn asks at the start of a step and again at its end: the wall goes on to each new time at the pressure of the time before, and the second answer is the one that puts the throat where the wall now is
-  let was = 0, pWas = 0, D0 = throatD, w1 = 0, w2 = 0; const note = () => { if (!log || !e) return; log.t.push(was); log.T.push(e.Tw[0]); log.dep.push(e.dep[0]); log.rate.push(e.rate[0]); log.lost.push(e.lost[0]); log.regime.push(e.regime[0]); log.start = e.onset[0]; log.hot = e.hot[0]; }; note();
-  const wear = (p: number, D: number, t: number) => { if (!e) return 0; const dt = t - was; if (dt <= 1e-12) { D0 = D; w1 = w2; pWas = p; return w1; } e.step(dt, pWas > 0 ? pWas : p); was = t; note(); const w = (N * e.throatD() - D0) / dt - w1; w2 = (N * e.throatD() - D0) / 2 / dt; pWas = p; return w; };
+  const as = c.built ?? AS_DRAWN, pr = propOf(d), areas = areasWith(d, bb, c.cracks, as.area), table = (steps: BurnBack['steps'], a: number[]) => new Map(steps.map((s, i) => [s, a[i]])), tables = bb.cells ? bb.cells.map((q, j) => table(q.steps, areas.each![j])) : [table(bb.steps, areas.all)], on = (t: Term) => !c.off?.includes(t), throatD = d.throatD * Math.sqrt(as.throat);
+  const wear = throatWear(d, c, throatD, log);
   return {
     bb, area: (s, cell) => tables[cell].get(s)!,
     rhoP: pr.rhoP, a: pr.a * as.rate * Math.exp(pr.sigmaP * (c.tempC - T_REF)), n: pr.n, cStar: pr.cStar, gamma: pr.gamma, erosion: c.erosion ?? 1,
