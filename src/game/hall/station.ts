@@ -12,5 +12,6 @@ export interface Span3 { x: readonly [number, number]; y: readonly [number, numb
 export interface Station {
   key: StationKey; group: THREE.Group; /** s for one round of its work, and the moment that makes the best still. */ time: number; best: number;
   /** What the picture has to show, m in its own axes, and the way from there to the camera. */ near: Span3; way: V3; /** A closer look: at what, from how far. */ close?: { at(): V3; far: number; way: V3 };
+  /** s into the round at which the step is over; after it the machine only goes back. The film shows what is before it. */ done?: number; /** The panel, if it does not tell enough alone: at what, from how far. */ screen?: { at: V3; far: number; way: V3 }; /** For the film (film/): the player's own part from raw to finished, `part` 0–1. Without it the film shows step(part × done). */ film?(part: number, clock: number): void;
   step(t: number, clock: number): void; /** Another station runs now. */ hide(): void; /** One short line on what is going on. */ say(): string; /** What stands on its panel. */ paint?: Paint; dispose(): void;
 }

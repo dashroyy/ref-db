@@ -13,6 +13,8 @@ export interface Maker { name: string; mark: Mark }
 let maker: Maker | null = null, late: () => void = () => {};
 /** Whose name and logo stand on the motors: the player's company, or null. It holds for each motor that is built or lettered after this. */
 export const setMaker = (m: Maker | null) => { maker = m && m.name ? m : null; };
+/** Whose name a motor carries. */
+export const makerNow = (d: MotorDesign): Maker | null => others.get(d) ?? maker;
 /** Motors that another company has made: they carry its name and logo, on whatever range they stand. */
 const others = new WeakMap<MotorDesign, Maker>(); export const madeBy = (d: MotorDesign, m: Maker) => { others.set(d, m); return d; }, makerOf = (d: MotorDesign) => others.get(d);
 /** What to do when a font has come late and a motor got its letters only then. */
