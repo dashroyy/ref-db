@@ -48,10 +48,15 @@ export const TORN = 1.0;
  * the torn noise has the measured spectrum too (within 3 dB up to 50 times the peak).
  */
 const HUMP = [1.27, 0.24], MILD = [1.15, 0.26], SHELF = [1.5, 5]; // the band filter: pitch ÷ peak, and Q. `MILD` is that of the noise without shocks, which falls a little sooner (2 dB less at 25 times the peak): where
-// both are heard, the treble is that of the shocks, and they are not drowned. The shelf: how much treble it adds at `TORN`, and from how many times the peak. The torn noise of a small motor is made a quarter higher:
+// both are heard, the treble is that of the shocks, and they are not drowned. The shelf: how much treble it adds at `TORN`, and from how many times the peak. The torn noise of a small motor is made half as high again:
 // its shocks lie above what a loudspeaker plays, so the shelf cannot give all of the treble back, and the wave would come out too low
+/**
+ * Above the pitch `from` a front is hardly longer than a sample, and nobody can hear one by itself. What is heard of the shocks of a small motor is that they come in bunches, some tens of them in a second:
+ * that rasp makes it rip like a torch, where even noise hisses like a radio. `long`: how many waves a bunch lasts. `deep`: how far it stands out.
+ */
+const RIPS = { from: 600, long: 30, deep: 0.6 };
 export function* jetNoise(sr: number, secs: number, steep: number, seed: number, hz = JET_HZ): Made {
-  const n = Math.round(sr * secs), N = n + Math.round(sr * 0.08), r = rng(seed), [at, q] = steep ? HUMP : MILD, hump = filter('band', hz * at * (steep && hz > 600 ? 1.25 : 1), q, sr), swell = filter('low', hz / 14, 0.6, sr), out = new Float32Array(N), u = new Float64Array(N);
+  const n = Math.round(sr * secs), N = n + Math.round(sr * 0.08), r = rng(seed), [at, q] = steep ? HUMP : MILD, hump = filter('band', hz * at * (steep && hz > RIPS.from ? 1.5 : 1), q, sr), swell = filter('low', hz / 14, 0.6, sr), out = new Float32Array(N), u = new Float64Array(N);
   for (let i = 0; i < N; i++) { const s = clamp(swell(bell(r)) * 11, -2.2, 2.2); u[i] = hump(bell(r)) * Math.exp((steep ? 0.42 : 0.16) * s); if (!(i & PART)) yield; } // louder and softer spells, a few waves long
   let k = 0; yield* each(N, (i) => { k += u[i] * u[i]; }); k = 1 / Math.sqrt(k / N); yield* each(N, (i) => { u[i] *= k; });
   if (!steep) { out.set(u); } else {
@@ -63,7 +68,7 @@ export function* jetNoise(sr: number, secs: number, steep: number, seed: number,
       for (const a of [at - 1, at]) { if (a < 0 || a + 1 >= N) continue; const u0 = u[a], du = u[a + 1] - u0, x = (i + sig * u0 - a) / (1 - sig * du); if (x >= 0 && x <= 1) { at = a + x; break; } } out[i] = (at - i) / sig; if (!(i & PART)) yield; }
   }
   if (steep) { const g = SHELF[0] * (steep / TORN) ** 0.6, k = 1 - Math.exp((-TAU * hz * SHELF[1]) / sr); let lo = 0; for (let i = 0; i < N; i++) { lo += k * (out[i] - lo); out[i] += g * (out[i] - lo); if (!(i & PART)) yield; } }
-  const soft = filter('low', hz < 150 ? 8000 : 13500, 0.6, sr), deep = filter('high', 22, 0.7, sr); for (let i = 0; i < N; i++) { out[i] = deep(soft(out[i])); if (!(i & PART)) yield; }
+  const soft = filter('low', hz < 150 ? 8000 : 13500, 0.6, sr), deep = filter('high', 22, 0.7, sr), f = hz / RIPS.long, bunch = steep && hz > RIPS.from ? filter('low', f, 0.6, sr) : null, even = RIPS.deep / Math.sqrt((2.1 * f) / sr); for (let i = 0; i < N; i++) { out[i] = deep(soft(out[i])) * (bunch ? Math.exp(clamp(even * bunch(bell(r)), -1.3, 1.3)) : 1); if (!(i & PART)) yield; }
   let e = 0; yield* each(N, (i) => { e += out[i] * out[i]; }); const g = 0.2 / Math.sqrt(e / N); yield* each(N, (i) => { out[i] *= g; }); return yield* looped(out, n);
 }
 /** Even noise, for all that hisses, and through a filter for all that rumbles. */
