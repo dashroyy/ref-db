@@ -12,11 +12,15 @@ import { LESSONS } from '../src/lib/game/lessons.ts';
 import * as K from '../src/lib/game/make.ts';
 import { addedIn, choicesOf, planOf, sayAdded, shareLost, termsOf } from '../src/lib/game/making.ts';
 import { massOf } from '../src/lib/game/mass.ts';
+import { designOf } from '../src/lib/game/files.ts';
 import { MISSIONS, SPECIALS, missionOf, specialAt, specialOf } from '../src/lib/game/missions.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { NEWS, NEWS_TO } from '../src/lib/game/news.ts';
+import { wordsOf } from '../src/lib/game/options.ts';
 import { codeFor, draftFor, makeOrder, readCode } from '../src/lib/game/orders.ts';
+import { placesIn } from '../src/lib/game/places.ts';
 import * as P from '../src/lib/game/plan.ts';
+import { sheetOf } from '../src/lib/game/sheet.ts';
 import { CASE_METALS } from '../src/lib/game/stock.ts';
 import { WORDS } from '../src/lib/game/words.ts';
 
@@ -145,4 +149,23 @@ test('three lessons on a printed case, each with a batch of its own', () => {
   const of = (key: string) => LESSONS.find((l) => l.key === key)!; assert.deepEqual(['notool', 'twenty', 'scanner'].map((k) => [of(k).qty, of(k).make, K.makeOf(of(k).start).route, K.makeOf(of(k).answer).route]), [[4, true, 'flow', 'lpbf'], [20, true, 'lpbf', 'weld'], [2, true, 'lpbf', 'lpbf']]);
   assert.equal(LESSONS.filter((l) => l.qty !== undefined).length, 3, 'the others plan twelve motors, as they did'); assert.equal(Math.round(planned(of('notool').start, 4).days), 90); assert.equal(Math.round(planned(of('notool').answer, 4).days), 63); assert.equal(Math.round(planned(of('twenty').start, 20).cost / 100), 124);
   assert.match(readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), /panel\.lesson \? lessonAt\(panel\.lesson\)\?\.qty \?\? QTY\.start : panel\.qty/, 'the Make tab plans the batch of the lesson');
+});
+
+test('the story of a printed case that burst says what the pressing could do about its flaw, and the page speaks of the pressing wherever it speaks of the inspection', () => {
+  // motors with a thin and wide printed wall, fired hot, until each kind of flaw has burst one
+  const wide = setField(sized(350, 440, 'maraging'), 'wall', 1.2, true), told = (m: Partial<K.Make>, open: boolean) => { const d = K.setMake(wide, { route: 'lpbf', ...m }), b = K.basisOf(d, burnBackOf(d), -20, 50), chance = K.crackChance(d, b);
+    for (let i = 0; i < 6000; i++) { const u = K.makeUnit(d, b, 99, i, chance); if (!u.truth.flaws.length || u.truth.flaws.some((f) => f.open !== open) || K.casePressure(d, K.makeOf(d), u.truth, 50) > b.hotPeak) continue; const r = K.fireUnit(d, u, 50, b); if (r.lost !== 'burst') continue; const s = K.explain(d, u, r, b); if (s.cause === 'flaw') return s; } assert.fail('no such motor'); };
+  const inside = told({ look: 'none' }, false), out = told({ look: 'ct' }, true), left = told({ look: 'none', hip: true }, false), past = told({ look: 'none', hip: true }, true);
+  assert.equal(inside.title, 'A lack of fusion between layers'); assert.match(inside.what.at(-1)!, /^Hot isostatic pressing shuts 80% of the flaws that lie inside the wall like this one \(game value\)\. It was not chosen\.$/); assert.match(out.what.at(-1)!, /would not have shut it, because it reached a surface\.$/); assert.match(left.what.at(-1)!, /^The hot pressing shuts most flaws/); assert.match(past.what.at(-1)!, /^The hot pressing could not shut it/);
+  assert.deepEqual(inside.finders.filter((f) => !/^Proof/.test(f.name)).map((f) => f.name), ['CT scan']); assert.equal(inside.decision, 'The case was not inspected or proof tested.'); assert.match(out.decision, /^CT scan was chosen\. It finds a flaw of this depth \d+% of the time, and missed this one\.$/);
+  // the list of changes, the data sheet, the saved table, and the advice for the losses
+  const p = K.setMake(short, { route: 'lpbf', look: 'ct' }), h = K.setMake(p, { hip: true }), w = K.setMake(short, { route: 'weld', look: 'rt' }); assert.deepEqual(wordsOf(p, h), ['Treatment of the printed case: Stress relief and ageing to Hot isostatic pressing']); assert.ok(wordsOf(w, h).includes('Treatment of the printed case: none to Hot isostatic pressing')); assert.ok(!wordsOf(w, p).some((q) => /^Treatment/.test(q)));
+  const sheet = (d: MotorDesign) => J(sheetOf({ d, bb: burnBackOf(d), order: CONTRACT, sandbox: true, review: null, batch: null, company: '', day: '2026-12-27' } as unknown as Parameters<typeof sheetOf>[0])); assert.match(sheet(h), /"After printing","v":"Hot isostatic pressing"/); assert.match(sheet(p), /"After printing","v":"Stress relief and ageing"/); assert.ok(!/After printing/.test(sheet(w)));
+  const row = (d: MotorDesign) => designOf(d).filter((q) => q.label === 'After printing' || q.label === 'after printing').map((q) => q.v); assert.deepEqual([row(h), row(p), row(w)], [['Hot isostatic pressing'], ['Stress relief and ageing'], []]);
+  assert.deepEqual(placesIn('What usually moves it: hot isostatic pressing, a proof test or a thicker wall.').filter((b) => b.to).map((b) => b.to!.make ?? b.to!.size), ['hip', 'proof', 'wall']);
+});
+
+test('a contract that is made without the two says so on Make, and one that takes them has them on the list or says why not', () => {
+  const page = readFileSync(new URL('../src/game/makepage.ts', import.meta.url), 'utf8'); assert.match(page, /c\.key === 'route' && t\.order && !addedIn\(t\) \? \[h\('p', \{ className: 'hint', 'data-k': 'usual' \}, ADDED_SHUT\)\]/); assert.match(K.ADDED_SHUT, /^This contract is made by the four usual routes\./);
+  for (const mat of Object.keys(CASE_METALS)) for (const od of [120, 250, 420]) { const d = sized(od, 2.2 * od, mat), on = K.waysOf(d).filter(K.isAdded).length; if (K.isWound(d)) assert.equal(on + sayAdded(d, true).length, 0, mat); else assert.equal(on + sayAdded(d, true).length, 2, `${mat} at ${od} mm: each of the two is offered, or a sentence says why not`); }
 });

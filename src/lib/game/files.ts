@@ -14,7 +14,7 @@
 import type { Apart } from './apart.ts';
 import { linkOf } from './link.ts';
 import { pointsOf } from './handnozzle.ts';
-import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
+import { CHARGE_LOOKS, HIP, LOOKS, ROUTES, makeOf } from './make.ts';
 import { THROAT_WEAR, T_REF, exitLoss, nozzlesOf, propOf, type FiringConditions, type MotorDesign } from './motor.ts';
 import { PART_NAMES, choicesOf, nameOf, readSize, sizesOf, type Part } from './options.ts';
 import { GENERATOR } from './orders.ts';
@@ -38,7 +38,7 @@ export function designOf(d: MotorDesign): (Fact & { part: string })[] {
   for (const key of Object.keys(PART_NAMES) as Part[]) {
     const part = PART_NAMES[key], had = new Set<string>(), add = (label: string, v: string | number, unit = '') => { const s = label === part ? 'kind' : had.has(label) ? `number of ${low(label)}` : low(label); had.add(label); out.push({ part, label: s, v, unit }); };
     for (const c of choicesOf(key, d)) add(c.label, nameOf(c, d)); for (const z of sizesOf(key, d, true)) add(z.label, readSize(d, z.key), z.unit);
-    if (key === 'case') { add('Made by', ROUTES[m.route].name); add('Inspected by', LOOKS[m.look].name); add('Proof test ÷ hottest peak', m.proof ? +m.proof.toFixed(2) : 'none'); }
+    if (key === 'case') { add('Made by', ROUTES[m.route].name); if (m.route === 'lpbf') add('After printing', m.hip ? HIP.name : HIP.short); add('Inspected by', LOOKS[m.look].name); add('Proof test ÷ hottest peak', m.proof ? +m.proof.toFixed(2) : 'none'); }
     if (key === 'charge') add('Inspected by', CHARGE_LOOKS[m.charge].name);
     if (key === 'charge' && d.port.kind === 'drawn') { const p = d.port; add('Line between the points', p.curve ? 'smooth' : 'straight'); p.pts.forEach(([u, r], i) => { add(`Point ${i + 1} of half an arm, radius`, r, 'mm'); add(`Point ${i + 1} of half an arm, angle from its axis`, +((180 * u) / p.arms).toFixed(3), '°'); }); }
     if (key === 'cone' && d.profile) { add('Wall between the points', d.profile.curve ? 'smooth' : 'straight'); pointsOf(d).forEach(([x, r], i, all) => { const name = i === all.length - 1 ? 'Lip' : `Point ${i + 1} of the wall`; add(`${name}, behind the throat`, +x.toFixed(2), 'mm'); add(`${name}, radius`, +r.toFixed(2), 'mm'); }); }

@@ -5,7 +5,7 @@
 import type { BurnBack } from '../grain.ts';
 import { degrees, linesOf, maxExpected, type Line, type Order, type Review, type Shot } from './contract.ts';
 import { lotReport, type Fit } from './lot.ts';
-import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
+import { CHARGE_LOOKS, HIP, LOOKS, ROUTES, makeOf } from './make.ts';
 import { massOf, type Mass } from './mass.ts';
 import { T_REF, closureOf, coneOf, domeWallOf, endInsulOf, fire, insertOf, insulOf, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, sealOf, type Firing, type MotorDesign } from './motor.ts';
 import { mountName, mountShort, mountStuff } from './mountwords.ts';
@@ -81,7 +81,7 @@ function burnOf(d: MotorDesign, bb: BurnBack, f: Firing, open: boolean): Fact[] 
 }
 /** How the case is made and what is looked at. The prices and the flaw rates behind it are not for a data sheet. */
 function madeOf(d: MotorDesign): Fact[] {
-  const m = makeOf(d); return [{ label: 'Case made by', v: ROUTES[m.route].name, unit: '' }, { label: 'Case inspected by', v: m.look === 'none' ? 'Not inspected' : LOOKS[m.look].name, unit: '' }, { label: 'Proof test of each case', v: m.proof ? `${m.proof.toFixed(2)} × the hottest peak` : 'None', unit: '' }, { label: 'Charge inspected by', v: m.charge === 'none' ? 'Not inspected' : CHARGE_LOOKS[m.charge].name, unit: '' }];
+  const m = makeOf(d); return [{ label: 'Case made by', v: ROUTES[m.route].name, unit: '' }, ...(m.route === 'lpbf' ? [{ label: 'After printing', v: m.hip ? HIP.name : HIP.short, unit: '' }] : []), { label: 'Case inspected by', v: m.look === 'none' ? 'Not inspected' : LOOKS[m.look].name, unit: '' }, { label: 'Proof test of each case', v: m.proof ? `${m.proof.toFixed(2)} × the hottest peak` : 'None', unit: '' }, { label: 'Charge inspected by', v: m.charge === 'none' ? 'Not inspected' : CHARGE_LOOKS[m.charge].name, unit: '' }];
 }
 
 const ROWS: [label: string, unit: string, of: (q: Run) => number, k: number][] = [['Peak pressure', 'MPa', (q) => q.f.peak, 2], ['Mean pressure', 'MPa', (q) => q.act.p, 2], ['Peak thrust', 'kN', (q) => Math.max(...q.f.frames.map((g) => g.F)) / 1e3, 2], ['Mean thrust', 'kN', (q) => q.act.F / 1e3, 2], ['Action time', 's', (q) => q.act.time, 2], ['Burn time', 's', (q) => q.burn, 2], ['Total impulse', 'kN·s', (q) => q.f.impulse / 1e3, 1], ['Specific impulse', 's', (q) => q.isp, 1], ['Specific impulse in a vacuum', 's', (q) => q.vac, 1]];

@@ -22,6 +22,7 @@ const PHRASES: [RegExp, Place][] = [
   [/an X-ray of the charge|a borescope besides the X-ray/, { make: 'charge' }],
   [/a look into the port with a borescope/, { make: 'charge' }],
   [/an inspection of the case|a better inspection/, { make: 'look' }],
+  [/hot isostatic pressing/, { make: 'hip' }],
   [/a milder proof test|no proof test|a proof test/, { make: 'proof' }],
   [/a cheaper route for the case/, { make: 'route' }],
   [/the largest parts of your bill/, { make: 'plan' }],

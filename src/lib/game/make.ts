@@ -45,8 +45,8 @@ export interface Make { route: RouteKey; look: Look; proof: number; charge: Char
 export const ADDED_NOTE = 'A young process. Public data on printed motor cases do not exist: its flaw rates, prices and days are game values.';
 /** The same for the foot of a plan with such a case: there the note below it does not hold. */
 export const ADDED_ALL = 'Of a printed or deposited case everything here is a game value, also what its wall counts for and what a CT scan finds. Public data on such cases do not exist.';
-/** For the routes of a contract of the campaign, which is made without the two. */
-export const ADDED_SHUT = 'The campaign is made by the four usual routes. A case can be printed or deposited in the drawn orders, in the special contract and in the sandbox.';
+/** For the routes of a contract that is made without the two: those of the campaign, and the demonstration. */
+export const ADDED_SHUT = 'This contract is made by the four usual routes. A case can be printed or deposited in the drawn orders, in the special contract and in the sandbox.';
 export const GAME_NOTE = 'Flaw rates, flaw sizes, prices, the work on bolts and threads, and days are game values for comparing choices. The strength of a flawed wall, what each method finds in metal and the joint efficiencies are those of the site.';
 
 // ---- the options ----
@@ -76,7 +76,7 @@ export const ROUTES: Record<RouteKey, Route> = {
 export const PRINT = { bed: 380, tall: 450, scatter: 0.04, left: 0.2, toughHip: 0.75, counts: { none: 0.8, hip: 0.85, ct: 0.9, both: 0.95 } };
 /** GAME. A deposited wall is weld metal: its strength ÷ that of the library once it is heat treated, by metal, and it counts as a seam (ETA). `least`: the thinnest wall that is laid down, mm, before the lathe; `buy` of ROUTES is the least of kg bought ÷ kg used. `from`: the smallest case that is deposited, mm: the bead is wide, and the process is one for large parts. */
 export const ARC: { least: number; from: number; strength: Record<string, number> } = { least: 6, from: 200, strength: { titanium: 0.95, inconel: 0.9, maraging: 0.8, ph174: 0.9, s4130: 0.9, cdv: 0.9, al2219: 0.9 } };
-/** GAME. A CT scan finds 9 flaws in 10 from this share of the diameter, mm for each mm, and none from less than `least` mm: a scanner sees a share of what it scans. A flat flaw, with depth ÷ half-length under `flat`, has to be twice as deep. */
+/** GAME. A CT scan finds 9 flaws in 10 from this share of the diameter, mm for each mm, and never does so well below `least` mm: a scanner sees a share of what it scans. A flat flaw, with depth ÷ half-length under `flat`, has to be twice as deep. */
 export const CT = { share: 0.0015, least: 0.05, flat: 0.2 };
 /** The metals that are printed, and those that are deposited. GAME reading of what is public: steels with much carbon crack as they are printed, and the strong aluminium alloys tear as they freeze. */
 const PRINTS = ['maraging', 'titanium', 'inconel', 'ph174'], WIRES = ['titanium', 'maraging', 'inconel', 'ph174', 's4130', 'cdv', 'al2219'];
@@ -90,8 +90,8 @@ export const LOOKS: Record<Look, Method> = {
   both: { name: 'X-ray and ultrasonic', about: 'What one misses, the other may find.', page: 'make/ndt', cost: 340, days: [4, 0.18] },
   ct: { name: 'CT scan', about: 'Many X-ray pictures make one picture in depth. It finds pores from about 1/700 of the diameter: fine in a small case, coarse in a wide one. Flat flaws hide from it.', page: 'make/process-and-am', cost: 260, days: [2, 0.15] },
 };
-/** GAME. Hot isostatic pressing of a printed case, at an outside house: £ for a load of the furnace, and the days that it adds for the batch (cost.ts, plan.ts). */
-export const HIP = { name: 'Hot isostatic pressing', about: 'Heat and gas pressure squeeze the pores inside the wall shut. One that reaches a surface stays open. It is done outside the house, and it takes days.', none: 'The case is stress relieved and aged, and no more. Pores stay as they were printed.', page: 'make/process-and-am' };
+/** GAME. Hot isostatic pressing of a printed case, at an outside house: £ for a load of the furnace, and the days that it adds for the batch (cost.ts, plan.ts). `short` and `none`: a case without it. */
+export const HIP = { name: 'Hot isostatic pressing', short: 'Stress relief and ageing', about: 'Heat and gas pressure squeeze the pores inside the wall shut. One that reaches a surface stays open. It is done outside the house, and it takes days.', none: 'The case is stress relieved and aged, and no more. Pores stay as they were printed.', page: 'make/process-and-am' };
 /** The proof factors to choose from. The site recommends none: a contract says which one it wants. */
 export const PROOFS: { factor: number; name: string; about: string; page: string }[] = [
   { factor: 0, name: 'None', about: 'The first full pressure is the firing.', page: 'verify/proof-testing' },
@@ -423,7 +423,8 @@ export function explain(d: MotorDesign, u: Unit, r: Result, b: Basis): Story {
   const gone = r.lost === 'burned' ? sayLost(r.heat!.wall)! : null, burst = gone ? gone.say : f.burst ? `It burst ${f.burst.t < 0.005 ? 'at ignition' : `${f.burst.t.toFixed(2)} s after ignition`}, at ${f.burst.p.toFixed(1)} MPa. The motor was at ${deg}.` : '', used = (fs: Finder[]) => fs.find((x) => x.used), missed = (fs: Finder[], what: string) => { const x = used(fs); return x ? `${x.name} was chosen. It finds ${what} ${pc(x.chance)} of the time, and missed this one.` : ''; };
   if (cause === 'flaw') {
     const fs = [...looks(looksFor(m.route), (l) => chanceOf(l, worst, t, b.floor, d.caseOd), (l) => sees(l, worst, t, b.floor, d.caseOd)), ...proofs], depth = `${mm(worst.a)} deep and ${mm((2 * worst.a) / worst.ac, 0)} long, in a wall of ${mm(t)}`, fails = casePressure(d, m, { ...u.truth, flaws: [worst] }, T);
-    return story(held ? 'It held, with a flaw inside' : `A ${q.flaw}`, held ? [`There was a ${q.flaw}: ${depth}.`, `It would have burst at ${fails.toFixed(1)} MPa. The peak was ${load(f).toFixed(1)} MPa.`, ...besides] : [burst, `There was a ${q.flaw}: ${depth}${worst.open ? ', open to a surface' : ', below the surface'}.`, `A sound case would have held ${sound.case.toFixed(1)} MPa.`],
+    const pressing = m.route !== 'lpbf' ? [] : [worst.open ? (m.hip ? 'The hot pressing could not shut it, because it reached a surface.' : 'Hot isostatic pressing would not have shut it, because it reached a surface.') : m.hip ? 'The hot pressing shuts most flaws that lie inside the wall, and left this one.' : `Hot isostatic pressing shuts ${pc(1 - PRINT.left)} of the flaws that lie inside the wall like this one (game value). It was not chosen.`]; // what the treatment of a printed case could do about it
+    return story(held ? 'It held, with a flaw inside' : `A ${q.flaw}`, held ? [`There was a ${q.flaw}: ${depth}.`, `It would have burst at ${fails.toFixed(1)} MPa. The peak was ${load(f).toFixed(1)} MPa.`, ...besides] : [burst, `There was a ${q.flaw}: ${depth}${worst.open ? ', open to a surface' : ', below the surface'}.`, `A sound case would have held ${sound.case.toFixed(1)} MPa.`, ...pressing],
       m.look === 'none' ? `The ${m.route === 'weld' ? 'seam' : 'case'} was not inspected${m.proof ? '' : ' or proof tested'}.` : m.look === 'pt' && !worst.open ? 'Penetrant was chosen. It cannot show a flaw that does not reach a surface.' : missed(fs, 'a flaw of this depth'), fs, 'make/ndt');
   }
   if (cause === 'damage') {
