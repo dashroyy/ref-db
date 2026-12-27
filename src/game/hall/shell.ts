@@ -1,6 +1,6 @@
-// The hall itself: steel frame, walls with their windows, the roof with its glass strips and lamps, the crane, the pipes and trays along the walls, and what stands about at the edge.
+// The hall itself: steel frame, walls with their windows, the roof with its glass strips and lamps, the rails of the crane (crane.ts), the pipes and trays along the walls, and what stands about at the edge.
 // Everything is generic: no maker's name and no maker's shape.
-import { HALL, type HallPlan } from '../../lib/game/hallplan.ts';
+import type { HallPlan } from '../../lib/game/hallplan.ts';
 import { makeBag, type Bag, type V3 } from './kit.ts';
 import { ROOF } from './surface.ts';
 
@@ -48,15 +48,3 @@ export function buildShell(q: HallPlan) {
   const seen = makeBag(0); for (const z of [-2.5, 3.6]) for (let x = x0 + 1.6; x < x1 - 1; x += 3) seen.box('glow', 0xfff4e4, [1.5, 0.012, 0.25], [x, 6.861, z], { r: 0.9 }); for (const r of ROOF.rows) for (let i = 0; i < n; i++) seen.box('glow', 0xdbe9fb, [ROOF.long, 0.02, ROOF.wide], [x0 + ROOF.bay * (i + 0.5), ROOF.glass, r], { r: 0.30 }); seen.box('body', TONE.roof, [long, 0.05, z1 - z0], [mid, ROOF.glass + 0.2, (z0 + z1) / 2]);
   return { top, rear, front, ends, seen, xs, rail };
 }
-
-/** The crane: two girders on end carriages, a trolley, and a hook on its ropes. It stands still; its hook hangs over the bay that is asked for. */
-export function buildCrane(b: Bag, x: number, z: number, hook: number, rail = 5.75) {
-  const z0 = HALL.z0 + 0.62, z1 = HALL.z1 - 0.62, w = z1 - z0, m = (z0 + z1) / 2, y = rail + 0.62, Y = TONE.yellow;
-  for (const s of [-1, 1]) { b.box('body', Y, [0.24, 0.62, w - 0.3], [x + s * 0.72, y, m], { r: 0.42, c: 0.012 }); b.box('metal', 0x8b8782, [0.05, 0.05, w - 0.4], [x + s * 0.72, y + 0.335, m], { r: 0.35 }); b.box('body', 0xb98612, [0.32, 0.02, w - 0.3], [x + s * 0.72, y - 0.315, m], { r: 0.5 }); const e = s < 0 ? z0 : z1; b.box('body', Y, [2.5, 0.30, 0.26], [x, rail + 0.33, e], { r: 0.42, c: 0.012 }); for (const t of [-1, 1]) { b.bar('metal', 0x77736d, 0.13, 0.08, [x + t * 1.02, rail + 0.29, e], 'z', { r: 0.3 }); b.box('body', TONE.black, [0.10, 0.14, 0.14], [x + t * 1.3, rail + 0.33, e], { r: 0.8 }); } b.bar('body', TONE.blue, 0.10, 0.32, [x + 0.62, rail + 0.38, e + -s * 0.28], 'z', { r: 0.4 }); }
-  b.box('body', TONE.dark, [1.7, 0.10, 0.9], [x, y + 0.42, z], { r: 0.5 }); for (const s of [-1, 1]) for (const t of [-1, 1]) b.bar('metal', 0x77736d, 0.08, 0.06, [x + s * 0.72, y + 0.40, z + t * 0.34], 'z'); b.bar('metal', 0x8a8f93, 0.17, 0.72, [x, y + 0.62, z], 'x', { r: 0.4 }); for (let i = 0; i < 9; i++) b.bar('metal', 0x5c5f62, 0.178, 0.03, [x - 0.26 + 0.065 * i, y + 0.62, z], 'x', { r: 0.5 }); b.box('body', TONE.blue, [0.34, 0.34, 0.5], [x + 0.62, y + 0.64, z], { r: 0.42, c: 0.02 });
-  for (const s of [-1, 1]) for (const t of [-0.05, 0.05]) b.rod('metal', 0x55585b, [x + s * 0.09, y + 0.5, z + t], [x + s * 0.07, hook + 0.42, z + t], 0.006, { seg: 6, r: 0.5 });
-  b.box('body', Y, [0.22, 0.34, 0.16], [x, hook + 0.34, z], { r: 0.4, c: 0.03 }); for (const s of [-1, 1]) b.bar('metal', 0x6e7174, 0.11, 0.02, [x + s * 0.12, hook + 0.36, z], 'x'); b.bar('metal', 0x7c8084, 0.022, 0.14, [x, hook + 0.12, z], 'y'); b.put('metal', { ...hookShape(0.075, 0.021) }, 0x6d7074, [x, hook, z], { r: 0.45 });
-  for (const s of [-1, 1]) b.label('load', 1.05, [x + s * 0.842, y, m + 1.6], [0, (s * Math.PI) / 2, 0]);
-  b.pipe('body', TONE.black, [[x + 0.9, y - 0.2, m + 8.2], [x + 0.9, 3.2, m + 8.22], [x + 0.9, 1.5, m + 8.2]], 0.012, { sides: 6, per: 6 }); b.box('body', TONE.yellow, [0.07, 0.30, 0.07], [x + 0.9, 1.36, m + 8.2], { r: 0.45, c: 0.02 }); for (let i = 0; i < 5; i++) b.bar('body', i ? TONE.black : TONE.red, 0.012, 0.02, [x + 0.9, 1.46 - 0.045 * i, m + 8.16], 'z');
-}
-function hookShape(R: number, r: number) { const p: number[] = [], n: number[] = [], i: number[] = [], N = 22, K = 10; for (let a = 0; a <= N; a++) { const t = -0.5 * Math.PI - 0.15 + (1.42 * Math.PI * a) / N, k = a / N, s = r * (1 - 0.55 * k ** 3) * (k < 0.1 ? 0.8 + 2 * k : 1), cx = R * Math.cos(t + Math.PI), cy = R * Math.sin(t + Math.PI); for (let j = 0; j <= K; j++) { const w = (2 * Math.PI * j) / K, nx = Math.cos(w) * Math.cos(t + Math.PI), ny = Math.cos(w) * Math.sin(t + Math.PI), nz = Math.sin(w); p.push(cx + s * nx, cy + s * ny, s * nz); n.push(nx, ny, nz); if (a < N && j < K) { const q = a * (K + 1) + j; i.push(q, q + K + 1, q + 1, q + 1, q + K + 1, q + K + 2); } } } return { p, n, i }; }

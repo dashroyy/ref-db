@@ -9,6 +9,7 @@ import { CHORES, SKITS } from './skits.ts';
 import { grow, makeTroupe, someone, type Env, type Frame, type Fx, type P3, type Place, type Post, type Skit, type Thing, type Troupe } from './stage.ts';
 import type { Site } from './site.ts';
 import { far, inside, makeWays, type Rect, type XZ } from './ways.ts';
+import { propBlocks } from './props.ts';
 
 /** Buildings that stand outside the shadow map: [x, z, half width, half depth, height]. */
 export const HOUSES = [[-2.5, -31.5, 6.4, 2.8, 2.5], [-13.6, -33.4, 3.6, 2.6, 3.1], [-20.4, -30.4, 1.8, 1.6, 2.1], [21.6, -7.6, 1.15, 0.55, 1.45], [-12.2, -9.6, 1.9, 1.5, 2.5]] as const;
@@ -30,7 +31,7 @@ const front = ({ site, R }: Ground) => -Math.max(0.45 * site.s, R + 0.05, 0.32);
 export function blocks(g: Ground): Rect[] {
   const { site: q, exit, R } = g, r = q.roof, zp = r.z - 0.28, at = (x: number, z: number, a: number, b = a): Rect => [x - a, x + a, z - b, z + b], all: Rect[] = HOUSES.map(([x, z, w, d]) => at(x, z, w, d));
   all.push([-60, 60, front(g), 60], [q.face - q.block.long, q.face, -q.block.wide / 2, 0], [r.x0 + 0.2, r.x1 - 0.14, -zp - 0.14, -zp + 0.1], [r.x0 + 0.2, r.x0 + 0.5, -zp, 0]); // the thrust block, the braces and the sheets of the shelter
-  for (const i of ISLES) all.push(at(i.x, i.z, i.w + i.r + 0.12, i.d + i.r + 0.12)); all.push(at(14.5, -12.6, 0.12), at(-9, -11, 0.12), [-10.35, -8.85, -7.1, -6.1], [-15.3, -13.95, -8.3, -6.9], [-11.25, -10.55, -8.2, -7.87], at(7.6, -5, 0.17), at(18.6, -6.9, 0.17), at(exit + 0.5 + R / 5, -0.45 - R, 0.24)); return all; // kerbs, posts, the fire point, a shrub, a cooler, cones, and the figure for the size
+  for (const i of ISLES) all.push(at(i.x, i.z, i.w + i.r + 0.12, i.d + i.r + 0.12)); all.push(at(14.5, -12.6, 0.12), at(-9, -11, 0.12), [-10.35, -8.85, -7.1, -6.1], [-15.3, -13.95, -8.3, -6.9], [-11.25, -10.55, -8.2, -7.87], at(7.6, -5, 0.17), at(18.6, -6.9, 0.17), at(exit + 0.5 + R / 5, -0.45 - R, 0.24), ...propBlocks(g)); return all; // kerbs, posts, the fire point, a shrub, a cooler, cones, the figure for the size, and what stands round the stand (props.ts)
 }
 /** Before a firing the camera looks this way, x for each m of z (camera.ts). A dark figure right behind the cone would take its outline away: nobody stands or goes there, up to some way back, in steps. */
 const VIEW = 0.72, cone = (g: Ground) => 3.5 * g.R, veil = (g: Ground): Rect[] => { const f = front(g), n = 6, d = (3.8 + f) / n; return Array.from({ length: n }, (_, k) => { const z0 = f - k * d, z1 = z0 - d; return [g.exit - cone(g) + VIEW * z1, g.exit + VIEW * z0, z1, z0] as const; }); };

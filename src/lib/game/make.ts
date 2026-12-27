@@ -91,7 +91,7 @@ export const LOOKS: Record<Look, Method> = {
   ct: { name: 'CT scan', about: 'Many X-ray pictures make one picture in depth. It finds pores from about 1/700 of the diameter: fine in a small case, coarse in a wide one. Flat flaws hide from it.', page: 'make/process-and-am', cost: 260, days: [2, 0.15] },
 };
 /** GAME. Hot isostatic pressing of a printed case, at an outside house: £ for a load of the furnace, and the days that it adds for the batch (cost.ts, plan.ts). `short` and `none`: a case without it. */
-export const HIP = { name: 'Hot isostatic pressing', short: 'Stress relief and ageing', about: 'Heat and gas pressure squeeze the pores inside the wall shut. One that reaches a surface stays open. It is done outside the house, and it takes days.', none: 'The case is stress relieved and aged, and no more. Pores stay as they were printed.', page: 'make/process-and-am' };
+export const HIP = { name: 'Hot isostatic pressing', short: 'Stress relief and ageing', about: 'Heat and gas pressure squeeze the pores inside the wall shut. One that reaches a surface stays open. It takes days.', none: 'The case is stress relieved and aged, and no more. Pores stay as they were printed.', page: 'make/process-and-am' };
 /** The proof factors to choose from. The site recommends none: a contract says which one it wants. */
 export const PROOFS: { factor: number; name: string; about: string; page: string }[] = [
   { factor: 0, name: 'None', about: 'The first full pressure is the firing.', page: 'verify/proof-testing' },
