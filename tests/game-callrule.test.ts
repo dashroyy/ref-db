@@ -39,6 +39,6 @@ test('the boxes say what is wrong in them, and a number far from the prediction 
   for (const [, d] of CASES) { const bb = burnBackOf(d), a = fire(d, { tempC: 20, holds: true }, bb); for (const T of [-54, 71]) { const b = fire(d, { tempC: T, holds: true }, bb); for (const [x, y] of [[a.peak, b.peak], [a.action, b.action], [a.impulse, b.impulse]]) assert.ok(Math.max(x / y, y / x) < FAR, `${T} °C moves a number by ${Math.max(x / y, y / x).toFixed(2)}`); } }
 });
 test('after the firing the page says which number of the call cost the most', () => {
-  assert.equal(offBy([7.0, 6.0, 90], [7.0, 6.01, 87.3]).says, 'The total push cost the most: called 3.1% too high.'); assert.equal(offBy([7.0, 6.6, 87], [7.0, 6.0, 87.3]).says, 'The time of the push cost the most: called 10.0% too long.'); assert.equal(offBy([7, 0, 87], [7, 6, 87]).says, 'The box “Time of the push” was empty, and that cost the most.');
+  assert.equal(offBy([7.0, 6.0, 90], [7.0, 6.01, 87.3]).says, 'The total push cost the most: called 3.1% too high.'); assert.equal(offBy([7.0, 6.6, 87], [7.0, 6.0, 87.3]).says, 'The time of the push cost the most: called 10.0% too long.'); assert.equal(offBy([7, 0, 87], [7, 6, 87]).says, 'The box “Time” was empty, and that cost the most.');
   const near = offBy([7.0, 6.0, 87.3], [7.02, 6.01, 87.3]); assert.equal(near.says, ''); assert.ok(near.off.every((v) => v !== null && Math.abs(v) < 0.5)); assert.deepEqual(offBy([0, 0, 0], [7, 6, 87]).off, [null, null, null]);
 });

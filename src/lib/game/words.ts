@@ -137,7 +137,7 @@ const OWN: Record<string, string> = {
   'Burning edge': 'How long the flame is in a cut across the charge. Times the length of the charge that is the burning surface, which sets the pressure and the thrust.',
   'Burning area, max ÷ min': 'How much the burning surface changes during the burn. Close to 1 the pressure stays level, and the case is used well all the time.',
   'Pressure at the end ÷ at the start': 'Read from the trace, without the tail: the pressure just before the flame reaches the case ÷ that at ignition. Below 1 the trace falls: the burning surface gets smaller, or the throat gets wider.',
-  'Port ÷ throat area': 'The open area of the port, the hole through the charge, ÷ that of the throat. A tight port makes the gas fast, and fast gas makes the charge near the nozzle burn faster. A usual first screen asks for 2 or more.',
+  'Port ÷ throat area': 'The open area of the port, the hole through the charge, ÷ that of the throat, the narrowest place of the nozzle. A tight port makes the gas fast, and fast gas makes the charge near the nozzle burn faster. Usual: 2 or more.',
   // the propellant
   'Burn rate at 7 MPa': 'How fast the burning surface moves back, at 7 MPa and 20 °C.',
   'Pressure exponent': 'The n in rate = a · pⁿ: how closely the burn rate follows the pressure. With a high n every small fault makes the pressure jump.',
@@ -201,10 +201,11 @@ const OWN: Record<string, string> = {
   // comparing
   'Impulse ÷ mass': 'Impulse for each kilogram of the whole motor: a good single number to compare motors of different size.',
   'Mean thrust': 'The average while the pressure is above a tenth of its peak.',
-  'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak of the hottest firing, with a little more because no two motors are the same. Engineers also call it the burst factor.',
+  'Burst ÷ maximum expected': 'What the motor can take ÷ the highest pressure to expect: the peak of the hottest firing and a little more, because no two motors are the same. Engineers also call it the burst factor.',
   'Burst factor': 'Burst pressure ÷ maximum expected pressure: how many times the highest pressure to expect the motor can take. The line “Strength against bursting” of a contract is this number.',
   'Peak thrust': 'The highest push at any moment of the firing. The structure that holds the motor has to take it, so a contract that limits it counts the hottest firing.',
-  'Boost ÷ sustain thrust': 'The boost is the strong push at the start, the sustain the weaker one that follows. This is the mean thrust over the first quarter of the impulse ÷ that from 40 to 90% of it, at 20 °C.',
+  'Evenness of the sustain': 'The sustain is the weaker, longer push that follows the strong push at the start. This is its strongest moment ÷ its weakest one, from 40 to 90% of the impulse.',
+  'Boost ÷ sustain thrust': 'The boost is the strong push at the start, the sustain the weaker, longer push that follows. This is the mean thrust over the first quarter of the impulse ÷ that from 40 to 90% of it, at 20 °C.',
   // the range
   // the contract, the call and the score
   Weight: 'What one motor weighs, loaded and ready to fire.',

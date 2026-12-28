@@ -128,7 +128,7 @@ function lossHint({ plan, basis, d, o }: Known): string {
     case 'heat': { const last = basis?.walls[basis.walls.length - 1].sound, ends = last?.hot === 'ends', wound = isWound(d), limit = basis?.limit ?? Infinity;
       if (last && last.when > last.burnEnd) return `Here sound motors are lost after the burn: heat soaks through the insulation${ends ? ' at the ends' : ' behind the charge'}, and the case passes its limit of ${limit} °C. ${usually} ${either(`thicker insulation there, to stay ${Math.round(100 * (1 - CALM))}% under it on hot days`, metalOf(d).maxT <= limit && metalOf(d).maxT < (o?.tCase ?? 200) && 'a case that stands more heat')}. No check of the case finds this.`; return `Here sound motors burn through on hot days: the heat comes through the insulation${basis ? (ends ? ' at the ends' : ' behind the charge') : ''} while the pressure is on${wound ? `, and the resin of a wound case stands only ${metalOf(d).maxT} °C` : ''}. ${usually} ${either('thicker insulation there', metalOf(d).maxT < 200 && 'a case that stands more heat')}. No check of the case finds this.`; }
     case 'design': return `Here sound motors fail too. ${usually} more margin in the wall and in the closure.`;
-    case 'short': return `Here most losses are motors with too little impulse. ${usually} ${longer ? 'a slightly longer charge' : 'a little more propellant in the same length, with a smaller port or thinner insulation'}.`;
+    case 'short': return `Here most losses are motors with too little push. ${usually} ${longer ? 'a slightly longer charge' : 'a little more propellant in the same length, with a smaller port or thinner insulation'}.`;
     case 'undelivered': return `Here most losses are motors that the shop cannot deliver, because no case passes its tests. ${usually} ${either(thicker, m.proof > 1.1 ? 'a milder proof test' : m.proof > 0 && 'no proof test')}.`;
   }
 }
@@ -147,7 +147,7 @@ function hint(key: LineKey, k: Known): string {
   if (key === 'mass') {
     const light = (q: { uts: number; eff: number; rho: number }) => (q.uts * q.eff) / q.rho, now = d && light(metalOf(d)), m = d && massOf(d, basis?.charge ?? 0); // strength for its weight
     const lighter = !now || !m || Object.values(CASE_METALS).some((q) => m.parts.case * (1 - now / light(q)) > 0.01 * m.total); // a thin wound case is so light already that a stronger fibre takes nothing off the motor
-    return `What usually moves it: ${either(lighter && 'a case with more strength for its weight', (!d || !o || spare(d, o)) && 'insulation that is only as thick as it must be', !!d && early(d) && 'insulation that is thick only where the flame comes early', (!d || richer(d, o, basis?.peak[1] ?? 7)) && 'a propellant with more impulse for each kg') || 'no more wall, bolts and charge than the lines ask for'}.`;
+    return `What usually moves it: ${either(lighter && 'a case with more strength for its weight', (!d || !o || spare(d, o)) && 'insulation that is only as thick as it must be', !!d && early(d) && 'insulation that is thick only where the flame comes early', (!d || richer(d, o, basis?.peak[1] ?? 7)) && 'a propellant with more push for each kg') || 'no more wall, bolts and charge than the lines ask for'}.`;
   }
   if (key === 'cost') {
     const rows = plan ? [...plan.bill.rows.filter((r) => r.key !== 'assembly').map((r) => ({ name: r.name.toLowerCase(), one: r.each + r.once / plan.qty })), { name: 'work done again', one: plan.bill.rework / plan.qty }].sort((a, b) => b.one - a.one) : []; // the assembly goes with the size of the motor alone
@@ -168,7 +168,7 @@ export const movesIt = (key: LineKey, k: Known) => hint(key, k);
 export function adviceOf(lines: ScoreLine[], call: number, k: Known = {}): string {
   const l = mostIn(lines), more = leftIn(l), calls = CALL_SHARE * (100 - call); if (Math.max(more, calls) < 0.5) return 'There is nothing left to win on this contract.';
   const rest = more < 0.5 ? '' : `most to win is in the ${sayIn(l)}. ${hint(l.key, k)}`;
-  return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the peak and to the action time.${rest && ` After that, the ${rest}`}`;
+  return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the highest pressure and to the time of the push.${rest && ` After that, the ${rest}`}`;
 }
 /** The causes of a burst that came from the shop. The others lie in the drawing. */
 const SHOP: Cause[] = ['flaw', 'damage', 'crack', 'unbond'];
@@ -185,10 +185,10 @@ export function scoreOf(o: Order, d: Bid['design'], call: Call | null, seed = o.
 const pct = (v: number) => `${Math.round(100 * v)}%`;
 /** The rules in words, for the page. */
 export const RULES = [
-  'Your motor has to meet every line of the contract. A motor that misses one cannot be delivered.',
+  'Your motor has to meet every line of the contract, or it cannot be delivered. Its materials and its fuel come from the lists, with the numbers that they have there.',
   'Then it is compared with the motor of a rival: another company that wants the same job. Four things count: weight, cost, delivery and failures. The percentages in the contract say how much each one counts.',
   `As good as the rival brings 50 points, better brings more. 100 points take ${pct(SPAN.mass)} less weight, ${pct(SPAN.cost)} less cost or ${pct(SPAN.days)} fewer days. For failures they take a plan that loses no more than ${oneIn(LOST.best)} motors, or half as many as the rival if that is fewer.`,
   `Then all motors of the batch are fired. The customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one costs a share of the points for failures, and one more than that sends the batch back.`,
-  `Before the first firing you say what the gauges will read. That is your call, and it is ${pct(CALL_SHARE)} of the score. Each of its three numbers brings 100 points when it is exact, and none when it is ${pct(CALL_SPAN)} off. The firing counts as measured, a burst too. If a fault from the shop was in its charge or ended it, the drawing counts instead.`,
+  `Before the first firing you say what the gauges will read. That call is ${pct(CALL_SHARE)} of the score. Each number brings 100 points when it is exact, and none when it is ${pct(CALL_SPAN)} off. A burst counts too. If the shop left a fault in that motor, the drawing counts instead.`,
   `Medals. Bronze: a batch that the customer takes. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,
 ];

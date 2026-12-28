@@ -26,7 +26,7 @@ export const tempSays = (tempC: number): string => { const n = Math.abs(tempC - 
 /** The words in the box of the call, for its own temperature. `rule`: that of this motor. */
 export const callSays = (tempC: number, rule?: CallRule): string => `Say what the gauges will read. The predictions are for ${T_REF}\u00a0°C. ${tempSays(tempC)}${rule ? ` A rule of thumb for this motor, for each ${ruleSays(rule)[0]}` : ''} An exact number has 100 points, one that is ${Math.round(100 * CALL_SPAN)}% off has none.`;
 
-const PARTS = ['highest pressure', 'time of the push', 'total push'], UNITS = ['MPa', 's', 'kN·s'];
+const PARTS = ['highest pressure', 'time of the push', 'total push'], BOXES = ['Pressure', 'Time', 'Total push'], UNITS = ['MPa', 's', 'kN·s'];
 /** No temperature between the coldest and the hottest day moves a number of a motor by this factor (a test fires them). So a call beyond it is a slip of the finger. */
 export const FAR = 1.6;
 /** GAME: a call that has brought this many points shows that the player has the rule: until one has, the rule of thumb stays unfolded beside the boxes, on the fifth contract as on the first. `best`: the points of the best call so far. */
@@ -43,5 +43,5 @@ export function boxSays(texts: readonly string[], read: readonly number[], at20:
 export function offBy(call: readonly number[], was: readonly number[]): { off: (number | null)[]; says: string } {
   const off = call.map((v, i) => (v > 0 && was[i] > 0 ? 100 * (v / was[i] - 1) : null)), cost = off.map((v) => (v === null ? 1 : Math.min(1, Math.abs(v) / (100 * CALL_SPAN)))), worst = cost.indexOf(Math.max(...cost)), v = off[worst];
   if (cost[worst] < 0.15) return { off, says: '' }; const what = PARTS[worst];
-  return { off, says: v === null ? `The box “${what[0].toUpperCase()}${what.slice(1)}” was empty, and that cost the most.` : `The ${what} cost the most: called ${Math.abs(v).toFixed(1)}% too ${worst === 1 ? (v > 0 ? 'long' : 'short') : v > 0 ? 'high' : 'low'}.` };
+  return { off, says: v === null ? `The box “${BOXES[worst]}” was empty, and that cost the most.` : `The ${what} cost the most: called ${Math.abs(v).toFixed(1)}% too ${worst === 1 ? (v > 0 ? 'long' : 'short') : v > 0 ? 'high' : 'low'}.` };
 }

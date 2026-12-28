@@ -10,7 +10,7 @@ import { callRule, callSays, ruleSays, type CallRule } from '../lib/game/callrul
 import { figureBox } from './figures.ts';
 
 /** What a call is, in three sentences. It stands over the boxes, and on a phone, where they lie over the page, above the help. */
-export const callIs = () => h('p', { className: 'call-is' }, `A call is your forecast of what the gauges will read. A number that is right has full points, one that is ${Math.round(100 * CALL_SPAN)}% off has none. Together they are ${Math.round(100 * CALL_SHARE)}% of the score.`);
+export const callIs = () => h('p', { className: 'call-is' }, `Say what the gauges will read: the highest pressure, how long the motor pushes, and its total push. A number that is right has full points, one that is ${Math.round(100 * CALL_SPAN)}% off has none. Together they are ${Math.round(100 * CALL_SHARE)}% of the score.`);
 /** The boxes of the call bring its picture with them, for the temperature of this firing. `first`: nothing was delivered yet, so it comes as soon as a box is entered. */
 export const callFilm = (first: boolean, tempC: number) => ({ 'data-word': 'Your call', 'data-say': callSays(tempC), 'data-fig': 'call', 'data-now': JSON.stringify({ tempC }), ...(first ? { 'data-live': '1' } : {}) });
 /** Those words with the rule of thumb of the motor that stands there now. */

@@ -16,7 +16,7 @@ const PHRASES: [RegExp, Place][] = [
   [/insulation that (?:holds even behind a crack|is only as thick as it must be)|(?:thicker|more) insulation(?: there)?/, { part: 'insulation', size: 'insulation' }],
   [/a slightly longer charge/, { part: 'charge', size: 'grainLength' }],
   [/a little more propellant in the same length|a round bore(?: from end to end)?/, { part: 'charge', choice: 'port' }],
-  [/a propellant with more impulse for each kg/, { part: 'propellant', choice: 'propellant' }],
+  [/a propellant with more push for each kg/, { part: 'propellant', choice: 'propellant' }],
   [/a (?:tougher metal|case with more strength for its weight|case that stands more heat)/, { part: 'case', choice: 'caseMat' }],
   [/a (?:slightly )?thicker wall|more margin in the wall|no more wall/, { part: 'case', size: 'wall' }],
   [/an X-ray of the charge|a borescope besides the X-ray/, { make: 'charge' }],

@@ -448,13 +448,13 @@ export const degrees = (t: number) => `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math
 export function linesOf(o: Order = CONTRACT, d?: MotorDesign): Line[] {
   const hot = degrees(o.tHot), cold = degrees(o.tCold), line = (key: keyof typeof LINE_NAMES, better: Line['better'], need: number, unit: string, when: string, page: string, k = 0, more = ''): Line => { const { name, term, says } = LINE_NAMES[key]; return { key, label: name, term, better, need, limit: `${better === 'more' ? '≥' : '≤'} ${need.toFixed(k)}${unit}`, when, page, say: says + more }; }, places = (v: number) => (Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1);
   const extra: Record<Extra['key'], (v: number) => Line> = {
-    length: (v) => line('length', 'less', v, ' mm', 'from the front plug to the end of the nozzle', 'motor/charge-design'),
-    ash: (v) => line('ash', 'less', 100 * v, '%', 'solid particles, share of the mass of the exhaust', 'motor/propellant', places(100 * v)),
+    length: (v) => line('length', 'less', v, ' mm', 'front plug to end of the nozzle', 'motor/charge-design'),
+    ash: (v) => line('ash', 'less', 100 * v, '%', 'solid particles, share of the exhaust', 'motor/propellant', places(100 * v)),
     burnMin: (v) => line('burnMin', 'more', v, ' s', 'time of the push, fired at +20 °C', 'motor/charge-design', 1),
     burnMax: (v) => line('burnMax', 'less', v, ' s', 'time of the push, fired at +20 °C', 'motor/charge-design', 1),
-    wear: (v) => line('wear', 'less', v, '%', 'how much the area of its opening grows, fired at +20 °C', 'motor/nozzle', 1),
+    wear: (v) => line('wear', 'less', v, '%', 'growth of its opening, fired at +20 °C', 'motor/nozzle', 1),
     skin: (v) => line('skin', 'less', v, ' °C', `its hottest, fired at ${hot}`, 'motor/insulation'),
-    boost: (v) => line('boost', 'more', v, '', 'push at the start ÷ push that follows, fired at +20 °C', 'motor/propellant-grain', 2),
+    boost: (v) => line('boost', 'more', v, '', 'start ÷ what follows, fired at +20 °C', 'motor/propellant-grain', 2),
     sustain: (v) => line('sustain', 'less', v, '', 'strongest ÷ weakest push, fired at +20 °C', 'motor/propellant-grain', 2),
     tail: (v) => line('tail', 'more', v, ' mm', 'length of the tube behind the case', 'motor/nozzle'),
     thrust: (v) => line('thrust', 'less', v, ' kN', `at any moment, fired at ${hot}`, 'verify/static-firing', places(v)),
@@ -462,10 +462,10 @@ export function linesOf(o: Order = CONTRACT, d?: MotorDesign): Line[] {
   return [
     line('impulse', 'more', o.impulse / 1e3, ' kN·s', `on every day from ${cold.replace(' °C', '')} to ${hot}`, 'motor/propellant-grain', places(o.impulse / 1e3)),
     ...(o.areaRatio >= 9 ? [] : [line('area', 'less', o.areaRatio, '', 'largest ÷ smallest burning surface', 'motor/propellant-grain', 2)]),
-    line('burst', 'more', o.burstFactor, '', `times its highest pressure, fired at ${hot}`, 'motor/case-sizing', 2),
+    line('burst', 'more', o.burstFactor, '', `× its highest pressure, fired at ${hot}`, 'motor/case-sizing', 2),
     line('heat', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', d && ownLimit(d, o) ? `the material’s limit, at ${hot}` : `its hottest, fired at ${hot}`, 'motor/insulation', 0, d && ownLimit(d, o) ? ` Here it does: ${metalOf(d).name.replace(/, no weld$/, '')} stands ${caseLimit(d, o)} °C, and the contract would allow ${o.tCase} °C.` : ''),
-    line('nozzle', 'more', 0.4, '', `jet ÷ air pressure at its lowest, fired at ${cold}`, 'motor/nozzle', 1),
-    line('port', 'more', 2, '', 'times the opening of the nozzle, at ignition', 'motor/erosive-burning', 1),
+    line('nozzle', 'more', 0.4, '', `jet ÷ air pressure, fired at ${cold}`, 'motor/nozzle', 1),
+    line('port', 'more', 2, '', '× the nozzle’s opening, at ignition', 'motor/erosive-burning', 1),
     ...o.extra.map((e) => extra[e.key](e.limit)),
   ];
 }

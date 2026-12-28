@@ -1,3 +1,4 @@
+import { USES } from '../src/lib/game/contractwords.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTRACT, bidOf, burnBackOf, deliver, fireOne, linesOf, review, toContract, type Order } from '../src/lib/game/contract.ts';
@@ -21,7 +22,7 @@ test('sixty orders of all levels are sound: the rival meets every line with room
     const s = LEVELS[o.level].slack; assert.ok(is('impulse') * 1e3 / o.impulse >= 1 + s / 2 - 1e-9 && is('impulse') * 1e3 / o.impulse < 1 + s / 2 + 0.12, at); if (end || two) assert.equal(o.areaRatio, 9, 'no line for the area'); else assert.ok(o.areaRatio / is('area') >= 1 + s - 1e-9 && o.areaRatio / is('area') < 1 + s + 0.05, at); assert.ok(is('burst') >= 1.01 * o.burstFactor && is('burst') < 1.2 * o.burstFactor, `${at} ${is('burst')}`);
     const figures = o.impulse / 10 ** (Math.floor(Math.log10(o.impulse)) - 1); near(figures, Math.round(figures), 1e-9, at);
     const B: Brief = BRIEFS[o.brief as BriefKey], own = B.own ?? []; assert.ok(own.every((k) => o.extra.some((e) => e.key === k)), at); assert.equal(o.extra.length, demandsIn(o.level, B), at); assert.equal(o.extra.length, Math.min(4, own.length + o.level - 1), at); assert.equal(new Set(o.extra.map((e) => e.key)).size, o.extra.length); assert.equal(Object.values(o.weights).reduce((a, v) => a + v, 0), 100);
-    assert.ok(o.qty >= B.qty[0] && o.qty <= B.qty[1] && o.tCold < 0 && o.tHot >= 50, at); assert.equal(o.text.length, 3); for (const t of [...o.text, o.title]) assert.ok(t.length > 8 && t.length < 120 && !/undefined|NaN| -\d/.test(t), `${at} ${t}`); assert.ok(o.customer in CUSTOMERS);
+    assert.ok(o.qty >= B.qty[0] && o.qty <= B.qty[1] && o.tCold < 0 && o.tHot >= 50, at); assert.equal(o.text.length, 2); for (const t of [...o.text, o.title]) assert.ok(t.length > 8 && t.length < 120 && !/undefined|NaN| -\d/.test(t), `${at} ${t}`); assert.ok(o.customer in CUSTOMERS);
     for (const l of linesOf(o)) { assert.ok(wordFor(l.label), l.label); assert.ok(!/undefined|NaN|\d{6}/.test(l.limit), l.limit); }
   }
   assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 11, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
@@ -46,8 +47,8 @@ test('the motor of the rival, sent in by a player, has the bid of the rival and 
 });
 
 test('the words of an order fit their place and do not promise more than its lines', () => {
-  for (const o of [CONTRACT, ...ORDERS]) for (const l of linesOf(o, o.rival.design)) assert.ok(`${l.limit}, ${l.when}`.length <= 42, `${l.limit}, ${l.when}`);
-  for (const l of Object.values(LEVELS)) assert.doesNotMatch(l.about, /demand|\d/); for (const B of Object.values(BRIEFS)) for (const [title, say] of B.for) { assert.doesNotMatch(title, /demonstration/); assert.doesNotMatch(say, /nothing|before the rocket leaves/); }
+  for (const o of [CONTRACT, ...ORDERS]) for (const l of linesOf(o, o.rival.design)) assert.ok(l.when.length <= 42, l.when); // it has a line of its own under the name
+  for (const l of Object.values(LEVELS)) assert.doesNotMatch(l.about, /demand|\d/); for (const { title, text } of Object.values(USES).flat()) { assert.doesNotMatch(title, /demonstration/); assert.doesNotMatch(text.join(' '), /nothing|before the rocket leaves/); } // more on the words: game-plainwords.test.ts
 });
 
 test('the same level and seed give the same order, at once or step by step, and the numbers of the rival are those of its plan', () => {

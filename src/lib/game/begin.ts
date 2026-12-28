@@ -19,7 +19,7 @@ export const tourOf = (sandbox: boolean): Card[] => [
   { at: '#stage', live: 'apart', title: 'Your motor', text: 'A case, a charge with a hole through it, a nozzle. Click a part to change it.' },
   { at: '#stage', to: '#chart', live: 'burn', title: 'How it burns', text: 'From the hole outwards. The curves show the pressure inside and the thrust.' },
   sandbox ? { at: '#card', title: 'Contract or sandbox', text: 'This is the sandbox: no customer, no limits. Contract, beside it, holds a job for a customer.' }
-    : { at: '#card', title: 'What the customer wants', text: 'These lines say what your motor must do. Under them stands the rival’s motor, and yours should be better.' },
+    : { at: '#card', title: 'What the customer wants', text: 'These lines say what your motor must do. Below them is the rival’s motor: beat it.' },
 ];
 /** The same words for a finger. `column`: the page stands in one column, as on a phone, so there is no left and no right. */
 export const forTouch = (s: string, column = false) => { const t = s.replace('Click', 'Tap').replace(' The key / goes there.', ''); return !column ? t : t.replace('in the list on the left', 'in the list of parts').replace('in the left column, over the parts of the motor', 'under the picture, over the list of parts').replace('in the right column', 'under the list of parts'); };
