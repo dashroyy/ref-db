@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { equilibriumPressure } from '../src/lib/ballistics.ts';
 import { MUKUNDA_PAUL, burn1D, constantPort, mukundaPaul, portSpeed, section } from '../src/lib/erosive.ts';
-import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burnBackFor, burnLaw, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, leavesWall, nozzleLoss, nozzlesOf, propOf, segmentsOf, strengths, thrustOf, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
+import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burnBackFor, burnLaw, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, isPlain, leavesWall, nozzleLoss, nozzlesOf, propOf, segmentsOf, strengths, thrustOf, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
 import { MU, burnPort, stayTime } from '../src/lib/game/portburn.ts';
 import { airAt } from '../src/lib/game/exhaust.ts';
 import { CONTRACT, PORTS, SANDBOX, burnBackOf, choose, fieldsOf, maxExpected, randomDesign, rangeOf, review, setField, sizeThroat, startOf } from '../src/lib/game/contract.ts';
@@ -11,6 +11,8 @@ import { WOUND } from './game-samples.ts';
 import { bulkMode } from '../src/lib/game/chamber.ts';
 import { spaceOf } from '../src/lib/game/outline.ts';
 import { onTheStand } from '../src/lib/game/record.ts';
+import { randomMotor } from '../src/lib/game/options.ts';
+import { stream } from '../src/lib/game/make.ts';
 import { G0, action, burnedMass, losses, puffing, rangeNote, resultsOf, webTimes, whatIf, whatIfSteps, type Effect } from '../src/lib/game/results.ts';
 import { PROPELLANTS } from '../src/lib/game/stock.ts';
 
@@ -111,6 +113,11 @@ test('a pressure that rises to the end of the burn: the moment before the charge
   near(game.peak, fine.peak, 1e-3, 'short tube'); assert.ok(game.at > 0.9995 && game.at < 1, `the peak is the last moment with all of the charge alight: ${game.at}`); assert.ok(fine.at > 0.9995, String(fine.at)); // without the stop a hair before the end, the last frame with all of it lay at 0.9906 of the web, and the peak was 0.9% low
   near(march(long, 160, 12, 80).peak, march(long, 3200, 48, 1600).peak, 1e-3, 'long tube'); const f = fire(short, { tempC: 20, holds: true }), last = f.frames.reduce((a, g) => (g.pHead > a.pHead ? g : a)); assert.equal(last.pHead, f.peak); assert.ok(last.y > 0.9995 * f.bb.web && last.y < f.bb.web, `${last.y} of ${f.bb.web}`);
   assert.ok(game.n <= 84 && good.frames.length <= 102, `the stop costs a frame or two: ${game.n} and ${good.frames.length}`); // 82 and 101 without it
+});
+
+test('the last frame lies at the end of the burn, not up to a whole step after it', () => {
+  const off: number[] = []; for (let i = 0; i < 60; i++) { const d = randomMotor(stream(i, 77)); if (!isPlain(d)) continue; const P = propOf(d), b = burnBackFor(d, 160, 40), end = (steps: number) => { let t = 0; burnPort({ bb: b, area: (s) => s.burnArea, rhoP: P.rhoP, a: P.a, n: P.n, cStar: P.cStar, gamma: P.gamma, erosion: 1, throatD: d.throatD, wear: () => 0, floor: P_AMB, lengths: 12, steps }, (m) => { t = m.t; return false; }); return t; }; off.push(end(80) / end(1600) - 1); }
+  const size = off.map(Math.abs).sort((a, b) => a - b), mean = off.reduce((a, b) => a + b) / off.length; assert.ok(off.length > 25 && size[size.length >> 1] < 5e-4 && size[size.length - 1] < 3e-3, `half of them within ${size[size.length >> 1]}, all within ${size[size.length - 1]}`); assert.ok(Math.abs(mean) < 2e-4, `on average ${mean}`); // before version 7 of the orders 0.14%, 0.46% and nearly always late
 });
 
 test('the action time runs from a tenth of the peak up to a tenth of the peak down', () => {
