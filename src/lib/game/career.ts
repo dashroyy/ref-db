@@ -31,7 +31,7 @@ export const sameOrder = (a: { code: string; v?: unknown }, b: { code: string; v
 /** Was this result won against the order as it is now? A medal from an earlier version stays, but that order had other lines and another rival, so its points say nothing about the bid of today. */
 export const holds = (r: Done) => versionOf(r) === GENERATOR;
 /** The best result of an order in words, for its card. */
-export const sayBest = (r: Done) => `${holds(r) ? 'Your best' : 'On an earlier version of this order'}: ${r.total}, ${MEDALS.find((m) => m.key === r.medal)!.name.toLowerCase()}`;
+export const sayBest = (r: Done) => `${holds(r) ? 'Your best' : 'On an earlier version of this contract'}: ${r.total}, ${MEDALS.find((m) => m.key === r.medal)!.name.toLowerCase()}`;
 /** Adds a result. An order counts once, with its best total. A daily order counts for the streak only if it was delivered on its own day. A last day in the future comes from a wrong clock, and the streak starts again.
  * In the books an order counts once too: the best delivery that was taken, or, until there is one, the best batch that was sent back. So nobody earns twice on an order, and a loss goes when the order is delivered after all. */
 export function record(c0: Career, r: Done | Sent): Career {

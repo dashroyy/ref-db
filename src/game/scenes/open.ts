@@ -4,6 +4,7 @@
 //
 //   PARTS             the five parts: when each begins, its title and its sentence, for the page around the picture
 //   openScene(near)   the film. `near`: for a phone, where the words in the picture are few and large
+import { sayLimit } from '../../lib/game/linenames.ts';
 import { INK, W, during, ease, firingOf, luck, mix, type Pens, type Scene } from '../scene.ts';
 import { CONTRACT, linesOf, review } from '../../lib/game/contract.ts';
 import { CUSTOMERS, type CustomerKey } from '../../lib/game/orders.ts';
@@ -13,11 +14,11 @@ import { chargeAt } from '../../lib/game/scenery.ts';
 import { sayLine } from '../../lib/game/score.ts';
 
 export const PARTS = [
-  { at: 0, still: 3.6, title: 'Win the order', say: 'A customer needs eight rocket motors. A rival wants the order too.' },
+  { at: 0, still: 3.6, title: 'Win the job', say: 'A customer needs eight rocket motors. A rival wants the job too.' },
   { at: 4.8, still: 9.25, title: 'Design the motor', say: 'You choose the case, the charge (the fuel), its port (the hole) and the nozzle.' },
-  { at: 10.6, still: 13.25, title: 'Check it', say: 'Each line of the order is worked out. Red means: change the motor.' },
+  { at: 10.6, still: 13.25, title: 'Check it', say: 'Each line of the contract is worked out. Red means: change the motor.' },
   { at: 16.4, still: 19.6, title: 'Fire it', say: 'The charge burns from the port outwards. The gauges draw the push.' },
-  { at: 22, still: 27.2, title: 'Deliver the batch', say: 'All eight are fired for the customer. A better bid brings a better medal.' },
+  { at: 22, still: 27.2, title: 'Deliver the batch', say: 'All eight are fired for the customer. A better motor brings a better medal.' },
 ], SECONDS = 27.6;
 
 export const GOOD: MotorDesign = CONTRACT.rival.design, SHORT: MotorDesign = { ...GOOD, grainLength: GOOD.grainLength - 115 }, GROW = GOOD.grainLength - SHORT.grainLength, PAPER = '#eeece6', PEN = '#26313b';
@@ -38,7 +39,7 @@ let skin: Pt[] | null = null; const skinOf = () => { if (skin) return skin; cons
 // ---- the five parts, each with its own clock ----
 let rows: { label: string; limit: string; was: string; now: string; ok: boolean; share: number }[] | null = null;
 /** The lines of the order with the values of both motors. */
-const checked = () => { if (!rows) { const a = review(SHORT, undefined, CONTRACT).checks, b = review(GOOD, undefined, CONTRACT).checks; rows = linesOf(CONTRACT, GOOD).map((l, i) => ({ label: l.label, limit: l.limit, was: a[i].value, now: b[i].value, ok: a[i].pass, share: a[i].is / a[i].need })); } return rows; };
+const checked = () => { if (!rows) { const a = review(SHORT, undefined, CONTRACT).checks, b = review(GOOD, undefined, CONTRACT).checks; rows = linesOf(CONTRACT, GOOD).map((l, i) => ({ label: l.label, limit: sayLimit(l.limit), was: a[i].value, now: b[i].value, ok: a[i].pass, share: a[i].is / a[i].need })); } return rows; };
 
 /** A sheet of paper with its middle at (x, y). `f` writes on it, from its upper left corner. */
 function paper(p: Pens, x: number, y: number, w: number, hh: number, turn: number, show: number, f: () => void) { const g = p.g; p.at(show, () => { g.translate(x, y); g.rotate(turn); g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 26; g.shadowOffsetY = 10; g.fillStyle = PAPER; g.fillRect(-w / 2, -hh / 2, w, hh); g.restore(); g.translate(-w / 2, -hh / 2); f(); }); }
@@ -47,9 +48,9 @@ const badgeOn = (p: Pens, x: number, y: number, s: number) => { const c = CUSTOM
 
 function order(p: Pens, t: number, near: boolean) {
   const go = ease(t, 3.7, 4.75), fade = 1 - ease(t, 3.65, 4.2), inn = ease(t, 0.05, 1.05), w = near ? 330 : 268, hh = near ? 330 : 306, px = near ? 320 : 226, py = 180 + 40 * (1 - fade), px0 = mix(px - 70, px, inn), k0 = (w - 40) / wide(SHORT);
-  if (!near) { const r = ease(t, 1.9, 2.8), o = CONTRACT.rival; paper(p, mix(540, 482, r), 176 + 40 * (1 - fade), 196, 178, mix(0.08, 0.035, r), r * fade, () => { p.text('A rival’s bid', 16, 30, { size: 17, tone: PEN, title: true }); rule(p, 16, 40, 164, '#77746c'); ([['Mass', sayLine('mass', o.mass)], ['Cost of one', sayLine('cost', o.cost)], ['Working days', sayLine('days', o.days).replace(' days', '')], ['Motors lost', sayLine('reliability', o.lost).replace(' lost', '')]] as const).forEach(([a, b], i) => { p.at(ease(t, 2.5 + 0.12 * i, 2.8 + 0.12 * i), () => { p.text(a, 16, 63 + 27 * i, { size: 14, tone: '#55565a' }); p.text(b, 180, 63 + 27 * i, { size: 14.5, tone: '#1c1d1e', align: 'right', bold: true }); rule(p, 16, 71 + 27 * i, 164); }); }); }); }
+  if (!near) { const r = ease(t, 1.9, 2.8), o = CONTRACT.rival; paper(p, mix(540, 482, r), 176 + 40 * (1 - fade), 196, 178, mix(0.08, 0.035, r), r * fade, () => { p.text('The rival’s motor', 16, 30, { size: 17, tone: PEN, title: true }); rule(p, 16, 40, 164, '#77746c'); ([['Mass', sayLine('mass', o.mass)], ['Cost of one', sayLine('cost', o.cost)], ['Working days', sayLine('days', o.days).replace(' days', '')], ['Motors lost', sayLine('reliability', o.lost).replace(' lost', '')]] as const).forEach(([a, b], i) => { p.at(ease(t, 2.5 + 0.12 * i, 2.8 + 0.12 * i), () => { p.text(a, 16, 63 + 27 * i, { size: 14, tone: '#55565a' }); p.text(b, 180, 63 + 27 * i, { size: 14.5, tone: '#1c1d1e', align: 'right', bold: true }); rule(p, 16, 71 + 27 * i, 164); }); }); }); }
   paper(p, px0, py, w, hh, mix(-0.05, 0, inn), inn * fade, () => {
-    badgeOn(p, 18, 16, near ? 34 : 28); p.text(CUSTOMERS[CONTRACT.customer as CustomerKey].name, near ? 64 : 56, near ? 32 : 28, { size: near ? 21 : 16, tone: PEN, title: true }); p.text(`Order for ${CONTRACT.qty} motors`, near ? 64 : 56, near ? 50 : 43, { size: near ? 16 : 13, tone: '#55565a' }); rule(p, 18, near ? 60 : 54, w - 36, '#77746c');
+    badgeOn(p, 18, 16, near ? 34 : 28); p.text(CUSTOMERS[CONTRACT.customer as CustomerKey].name, near ? 64 : 56, near ? 32 : 28, { size: near ? 21 : 16, tone: PEN, title: true }); p.text(`Contract for ${CONTRACT.qty} motors`, near ? 64 : 56, near ? 50 : 43, { size: near ? 16 : 13, tone: '#55565a' }); rule(p, 18, near ? 60 : 54, w - 36, '#77746c');
     const top = near ? 172 : 146, step = near ? 34 : 24.5; checked().slice(0, near ? 4 : 6).forEach((l, i) => p.at(ease(t, 1.1 + 0.16 * i, 1.4 + 0.16 * i), () => { rule(p, 18, top + step * i, w - 36); p.text(l.label, 18, top + step * (i + 0.68), { size: near ? 18 : 13.5, tone: '#1c1d1e' }); p.text(l.limit, w - 18, top + step * (i + 0.68), { size: near ? 18 : 13.5, tone: '#1c1d1e', align: 'right', bold: true }); }));
   });
   // the sketch on the sheet leaves it and becomes the motor of the next part
@@ -114,6 +115,6 @@ function medalAt(p: Pens, x: number, y: number, s: number) { const g = p.g, poly
 /** What takes time is worked out before the first picture, so that no part begins with a hitch. */
 const ready = () => { checked(); firingOf(SHORT); firingOf(GOOD); outlines(); skinOf(); };
 export const openScene = (near = false): Scene => (ready(), {
-  key: 'open', seconds: SECONDS, still: PARTS[1].still, alt: 'The game in half a minute. A customer orders eight motors. The motor is drawn and comes apart into case, charge, insulation and nozzle. A check turns one line of the order red, the motor is made longer, and the line turns green. It burns on the test range and draws its thrust. Eight motors leave through the door, and a gold medal lands.',
+  key: 'open', seconds: SECONDS, still: PARTS[1].still, alt: 'The game in half a minute. A customer orders eight motors. The motor is drawn and comes apart into case, charge, insulation and nozzle. A check turns one line of the contract red, the motor is made longer, and the line turns green. It burns on the test range and draws its thrust. Eight motors leave through the door, and a gold medal lands.',
   draw(p) { const { t } = p; let i = PARTS.length - 1; while (i && t < PARTS[i].at) i--; p.sheet(false); [order, design, check, fires, delivers][i](p, t - PARTS[i].at, near); },
 });

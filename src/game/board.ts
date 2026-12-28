@@ -5,10 +5,10 @@
 //   makeBoard(hooks)        the window: open(tab), and the career: career(), keep(done)
 //   badge, medal, bidTable  the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
 
-import { CONTRACT, degrees, linesOf, type Bid, type Order } from '../lib/game/contract.ts';
+import { CONTRACT, type Bid, type Order } from '../lib/game/contract.ts';
 import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, keepDraft, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
-import { MEDALS, RULES, sayLine, type Medal } from '../lib/game/score.ts';
+import { MEDALS, NAMES, RULES, sayLine, type Medal } from '../lib/game/score.ts';
 import { compare } from '../lib/game/score.ts';
 import { scoreNow } from '../lib/game/figureof.ts';
 import { CAMPAIGN_KEY, campaignOf, withCampaign } from '../lib/game/campaign.ts';
@@ -30,7 +30,7 @@ import { makePresent } from './online.ts';
 import type { Guest } from './past.ts';
 import { SERVICE } from '../data/league.ts';
 import { readMark } from '../lib/game/company.ts';
-import { batchPays, payOf, pounds } from '../lib/game/company.ts';
+import { countOf, mustsOf, paysOf, whoOf, winsBox } from './letter.ts';
 import { makeShopfloor, type FloorHooks } from './shopfloor.ts';
 
 // ---- small drawings ----
@@ -45,12 +45,11 @@ export function medal(key: Medal | null, size = 48) {
 }
 export const nameOf = (m: Medal) => MEDALS.find((q) => q.key === m)!.name;
 
-/** What each line counts, and what the rival offers for it, side by side. With `yours` the bid of the player stands above that of the rival. */
+/** The four things that win the job: how much each counts, and what the rival has. With `yours` the player's own motor stands above that of the rival. */
 export function bidTable(o: Pick<Order, 'weights' | 'rival'>, yours?: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'> | null, before = false) { // before: that of the design as it was checked last
-  const say = (b: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'>) => [sayLine('mass', b.mass), sayLine('cost', b.cost), sayLine('days', b.days), sayLine('reliability', b.lost).replace(' lost', '').replace('fewer than ', '< ')], w = o.weights, rival = say(o.rival), mine = yours ? say(yours) : null, better = yours ? [yours.mass < 0.999 * o.rival.mass, yours.cost < 0.999 * o.rival.cost, yours.days < 0.999 * o.rival.days, yours.lost < 0.999 * o.rival.lost] : [];
-  const now = (lit: string) => JSON.stringify(yours ? scoreNow(compare(o as Order, yours), null, lit) : { rows: [], lit });
-  const head = (name: string, share: number) => { const bar = h('i'); bar.style.width = `${Math.min(100, 2 * share)}%`; return h('th', { scope: 'col', 'data-word': `${name} counts ${share}%`, 'data-say': WEIGHED[name === 'Lost' ? 'reliability' : (name.toLowerCase() as 'mass')], 'data-fig': 'score', 'data-now': now(name === 'Lost' ? 'reliability' : name.toLowerCase()) }, `${name} ${share}%`, h('div', { className: 'mini', 'aria-hidden': 'true' }, bar)); }; // half of all fills the bar
-  return h('table', { className: 'bid' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Bid')), head('Mass', w.mass), head('Cost', w.cost), head('Days', w.days), head('Lost', w.reliability)),
+  const say = (b: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'>) => [sayLine('mass', b.mass), sayLine('cost', b.cost), sayLine('days', b.days), sayLine('reliability', b.lost).replace(' lost', '').replace('fewer than ', '< ')], w = o.weights, KEYS = ['mass', 'cost', 'days', 'reliability'] as const, rival = say(o.rival), mine = yours ? say(yours) : null, better = yours ? [yours.mass < 0.999 * o.rival.mass, yours.cost < 0.999 * o.rival.cost, yours.days < 0.999 * o.rival.days, yours.lost < 0.999 * o.rival.lost] : [], top = Math.max(...KEYS.map((k) => w[k]));
+  const now = (lit: string) => JSON.stringify(yours ? scoreNow(compare(o as Order, yours), null, lit) : { rows: [], lit }), head = (k: (typeof KEYS)[number]) => h('th', { scope: 'col', 'data-word': `${NAMES[k]} counts ${w[k]}%`, 'data-say': WEIGHED[k], 'data-fig': 'score', 'data-now': now(k) }, NAMES[k]);
+  return h('table', { className: 'bid' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'What wins the job')), ...KEYS.map(head)), h('tr', { className: 'counts' }, h('th', { scope: 'row' }, 'Counts'), ...KEYS.map((k) => h('td', { className: w[k] === top ? 'most' : '' }, `${w[k]}%`))),
     ...(mine ? [h('tr', { className: before ? 'before' : 'mine' }, h('th', { scope: 'row' }, ...(before ? ['Before'] : firm().tag())), ...mine.map((t, i) => h('td', { className: better[i] && !before ? 'ok' : '' }, t)))] : []), h('tr', {}, h('th', { scope: 'row' }, 'Rival'), ...rival.map((t) => h('td', {}, t))));
 }
 /** The rules of the score, as a list. */
@@ -106,14 +105,14 @@ export function makeBoard(hooks: BoardHooks) {
   const floor = makeShopfloor({ career, motor: hooks.motor, counts: () => { turn('contracts'); const q = dailyOf(day), box = win.body.querySelector<HTMLElement>(`.deal[data-code='${codeFor(q.level, q.seed)}']`), go = box?.querySelector<HTMLElement>('button:not(:disabled)'); if (!box) return; box.scrollIntoView({ block: 'nearest' }); box.previousElementSibling?.scrollIntoView({ block: 'nearest' }); /* its heading too; 'start' would move the window itself */ if (!go) box.tabIndex = -1; (go ?? box).focus({ preventScroll: true }); } });
   /** The card of an order. What the code tells stands there at once; the rest follows. An order of the campaign brings its whole letter. */
   const deal = (q: { level: Level; seed: number }, kind: 'wide' | 'offer', over = '', first = false) => {
-    const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], box = h('article', { className: `deal sheet ${kind}${missionOf(code) ? ' letter' : ''}`, 'data-code': code, 'aria-busy': 'true' }), done = career().done.find((r) => r.code === code && holds(r)) ?? career().done.find((r) => r.code === code), mission = missionOf(code), cell = (name: string, value: Node | string) => h('div', {}, h('dt', {}, name), h('dd', {}, value));
+    const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], box = h('article', { className: `deal sheet ${kind}`, 'data-code': code, 'aria-busy': 'true' }), done = career().done.find((r) => r.code === code && holds(r)) ?? career().done.find((r) => r.code === code), mission = missionOf(code), small = kind === 'offer';
     const fill = (o: Order | null) => {
-      const now = hooks.now().code === code, has = hooks.has(code), more = o ? linesOf(o).filter((l) => o.extra.some((e) => e.key === l.key)) : [];
+      const now = hooks.now().code === code, has = hooks.has(code);
       const go = h('button', { type: 'button', className: kind === 'wide' ? 'main' : '', textContent: !o ? 'Being drawn up…' : now ? 'Go on with it' : has ? 'Go back to it' : 'Take it', disabled: !o, 'aria-label': o ? `${now ? 'Go on with' : has ? 'Go back to' : 'Take'} the contract: ${o.title}` : 'Being drawn up', onclick: () => o && take(o) });
-      box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Order ${code}`), h('span', {}, ...(mission || specialOf(code) ? [] : [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))]), q.level ? `Level ${q.level}` : mission ? 'Campaign' : specialOf(code) ? 'Special' : 'Demonstration')),
-        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, badge(B.customer), h('div', {}, h('h3', {}, o ? o.title : blank(170)), h('small', {}, [CUSTOMERS[B.customer].name, knownTo(career(), B.customer)].filter(Boolean).join(', ')))), ...(mission ? letterOf(mission, hooks.site, !now && !has, !!done) : [h('p', { className: 'use' }, o ? o.text[1] : blank(210))]), h('p', { className: 'level' }, aboutOf(q.level, q.seed))),
-        h('dl', { className: 'figures' }, cell('Diameter', o ? `${o.od} mm` : blank(50)), cell('Impulse, at least', o ? `${(o.impulse / 1e3).toFixed(o.impulse % 1e3 ? 1 : 0)} kN·s` : blank(60)), cell('Motors', o ? `${o.qty}, paid ${pounds(payOf(o))} each` : blank(90)), cell('A delivery pays', o ? `${pounds(batchPays(o))} for the batch` : blank(90)), cell('Fired from', o ? `${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}` : blank(90)), ...more.map((l) => cell(l.label, l.limit))),
-        h('div', { className: 'end' }, o ? bidTable(o) : bidTable({ weights: q.level ? B.weights : CONTRACT.weights, rival: { ...CONTRACT.rival, mass: NaN, cost: NaN, days: NaN, lost: NaN } }), h('div', { className: 'row' }, ...(done ? [h('p', { className: 'best' }, medal(done.medal, 20), sayBest(done))] : []), go)));
+      box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Contract ${code}`), h('span', {}, ...(mission || specialOf(code) ? [] : [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))]), q.level ? `Level ${q.level}` : mission ? 'Campaign' : specialOf(code) ? 'Special' : 'First contract')),
+        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, badge(B.customer), h('div', {}, h('h3', {}, o ? o.title : blank(170)), h('small', {}, [CUSTOMERS[B.customer].name, knownTo(career(), B.customer)].filter(Boolean).join(', ')))), h('p', { className: 'level' }, aboutOf(q.level, q.seed)), ...(o ? [whoOf(o), ...mustsOf(o, small), ...(small ? [] : [countOf(o)])] : [h('p', { className: 'whofor' }, blank(210)), ...[180, 230, 200, 215, 190].map((w) => h('p', { className: 'whofor' }, blank(w)))])),
+        h('div', { className: 'end' }, ...(o ? [winsBox(o, small)] : []), o ? bidTable(o) : bidTable({ weights: q.level ? B.weights : CONTRACT.weights, rival: { ...CONTRACT.rival, mass: NaN, cost: NaN, days: NaN, lost: NaN } }), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, o ? paysOf(o) : blank(90))), ...(small ? [h('div', {}, h('dt', {}, 'Motors'), h('dd', {}, o ? String(o.qty) : blank(30)))] : [])), ...(mission ? letterOf(mission, hooks.site, !now && !has, !!done) : [])),
+        h('div', { className: 'row' }, ...(done ? [h('p', { className: 'best' }, medal(done.medal, 20), sayBest(done))] : []), go));
       box.setAttribute('aria-busy', String(!o));
     };
     fill(hooks.orders.known.get(code) ?? null); if (!hooks.orders.known.has(code)) hooks.orders.ask(q.level, q.seed, (o) => { const was = box.contains(document.activeElement); fill(o); if (was) box.querySelector('button')?.focus({ preventScroll: true }); }, first); return box;
@@ -123,22 +122,22 @@ export function makeBoard(hooks: BoardHooks) {
   const contracts = () => {
     const daily = dailyOf(day), won = career().done.some((r) => r.daily === day), clock = h('span', { id: 'board-clock' }, left()), said = h('p', { className: 'hint', role: 'status' }), spot = h('div', {}), box = h('input', { type: 'text', id: 'board-code', autocomplete: 'off', placeholder: '2-0k3f9', spellcheck: false });
     const show = () => { const c = readCode(box.value); if (!c) { typed = null; spot.replaceChildren(); said.className = 'hint bad'; said.textContent = box.value.trim() ? 'That is no contract code. One looks like 2-0k3f9 or c-3, and a link ends with it.' : 'Type a code, or paste a link.'; box.focus(); return; } typed = c; said.className = 'hint'; said.textContent = ''; spot.replaceChildren(deal(c, 'wide', '', true)); spot.scrollIntoView({ block: 'nearest' }); hooks.orders.ask(c.level, c.seed, () => setTimeout(() => spot.scrollIntoView({ block: 'nearest' })), true); /* the card grows when the order is ready */ };
-    const first = [h('div', { className: 'lead' }, h('h3', {}, 'Start here'), h('p', { className: 'hint' }, 'The demonstration: always the same, with generous limits.')), deal({ level: 0, seed: CONTRACT.seed }, 'wide')]; // on top until a first contract is delivered
+    const first = [h('div', { className: 'lead' }, h('h3', {}, 'Start here'), h('p', { className: 'hint' }, 'The first contract is the same for everyone, and it is an easy one.')), deal({ level: 0, seed: CONTRACT.seed }, 'wide')]; // on top until a first contract is delivered
     win.body.replaceChildren(
-      h('p', {}, 'Take an order, design a motor that meets every line, and then beat the bid of a rival on the four things that the customer weighs. New here? Begin with ', h('button', { type: 'button', className: 'textual', textContent: 'the campaign', onclick: () => turn('campaign') }), '. ', h('button', { type: 'button', className: 'textual', textContent: 'How it is scored', onclick: () => win.body.querySelector('#board-rules')!.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) })),
+      h('p', {}, 'Each contract says what motor a customer needs. Design one that does all of it. Then do better than the rival, another company that wants the same job, on weight, cost, delivery and failures. The percentages say how much each of the four counts. New here? ', h('button', { type: 'button', className: 'textual', textContent: 'Begin with the campaign', onclick: () => turn('campaign') }), ' ', h('button', { type: 'button', className: 'textual', textContent: 'How you win a job', onclick: () => win.body.scrollBy({ top: win.body.querySelector('#board-rules')!.getBoundingClientRect().top - win.body.getBoundingClientRect().top - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) /* not scrollIntoView, which would move the window itself */ })),
       ...(career().done.length ? [] : first), h('div', { className: 'lead' }, h('h3', {}, 'Contract of the day'), h('p', { className: 'hint' }, won ? 'Delivered. ' : '', clock)), deal(daily, 'wide', '', true),
       ...dayLine(day, () => { win.close(); hooks.curve(day); }),
       ...hooks.duel(),
       h('div', { className: 'lead' }, h('h3', {}, 'Offers'), h('button', { type: 'button', textContent: 'Other offers', id: 'board-other', onclick: () => { newOffers(); hooks.orders.drop(); contracts(); win.body.querySelector<HTMLElement>('#board-other')?.focus({ preventScroll: true }); } })), h('div', { className: 'deals' }, ...offersOf(offers).map((q) => deal(q, 'offer'))),
       // written by hand like the campaign, and no part of it: the place to try a case that is printed or deposited
-      h('div', { className: 'lead' }, h('h3', {}, 'A special contract'), h('p', { className: 'hint' }, 'Two motors against the clock, and the place to try a printed case. The drawn orders take printed and deposited cases too.')), ...SPECIALS.map((s) => deal({ level: 0, seed: s.order.seed }, 'wide')),
+      h('div', { className: 'lead' }, h('h3', {}, 'A special contract'), h('p', { className: 'hint' }, 'Two motors, as soon as possible. A good place to try a 3D-printed case.')), ...SPECIALS.map((s) => deal({ level: 0, seed: s.order.seed }, 'wide')),
       ...(career().done.length ? first : []),
       h('div', { className: 'lead' }, h('h3', {}, 'Open a contract by its code')), h('form', { className: 'save', onsubmit: (e: Event) => { e.preventDefault(); show(); } }, h('label', { htmlFor: 'board-code' }, 'Code or link'), box, h('button', { type: 'submit' }, 'Open')), said, spot,
-      h('div', { className: 'lead', id: 'board-rules' }, h('h3', {}, 'How it is scored')), rulesList(), h('p', { className: 'hint' }, 'Customers, rivals and their bids are invented. Costs, days and points are game values.'));
+      h('div', { className: 'lead', id: 'board-rules' }, h('h3', {}, 'How you win a job')), rulesList(), h('p', { className: 'hint' }, 'Customers and rivals are invented. Costs, days and points are game values.'));
     if (typed) { box.value = codeFor(typed.level, typed.seed); spot.replaceChildren(deal(typed, 'wide', '', true)); }
   };
 
-  const kindOf = (d: Done) => { const m = missionOf(d.code); return d.level ? `Level ${d.level}` : m ? `Campaign, ${m.name}` : specialOf(d.code) ? 'Special contract' : 'Demonstration'; };
+  const kindOf = (d: Done) => { const m = missionOf(d.code); return d.level ? `Level ${d.level}` : m ? `Campaign, ${m.name}` : specialOf(d.code) ? 'Special contract' : 'First contract'; };
   /** The career told again: what was new for the company, and when. */
   const milestones = (c: Career) => { const all = milestonesOf(c); return all.length ? [h('h3', {}, 'Milestones'), h('ul', { className: 'miles' }, ...all.slice(0, MOST_MILES).map(({ when, m }) => h('li', {}, h('span', { className: 'n' }, dateOf(when)), h('b', {}, m.head.replace(/\.$/, '')), h('small', {}, m.text))))] : []; };
   const careerPage = () => {

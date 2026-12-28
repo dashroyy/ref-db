@@ -21,6 +21,8 @@ import { cleanName } from './naming.ts';
 import { exitMax, setOf, special, throatMax } from './nozzlepath.ts';
 import { overall } from './outline.ts';
 import { SPAN, soundProfile } from './profile.ts';
+import type { Why } from './contractwords.ts';
+import { LINE_NAMES } from './linenames.ts';
 import { pinRoom } from './pins.ts';
 import { mainWeb, webTimes } from './record.ts';
 import { manufacture, plan, type Batch, type Plan } from './plan.ts';
@@ -41,11 +43,11 @@ export type Weights = Record<'mass' | 'cost' | 'days' | 'reliability', number>;
 /** What someone offers: the loaded motor in kg, £ for each motor, working days for the batch, and the share of motors that are lost (0–1). */
 export interface Bid { design: MotorDesign; mass: number; cost: number; days: number; lost: number }
 /**
- * An order. `level` 0 is written by hand: the demonstration, the campaign, and the special contracts. `text` is what the customer says. N·s, mm, °C. The rival's motor meets every line: that is how the order was made.
+ * An order. `level` 0 is written by hand: the demonstration, the campaign, and the special contracts. `text`: who wants the motor and what for, and `why`: the reasons of what is asked; contractwords.ts makes the whole contract out of them and the numbers. N·s, mm, °C. The rival's motor meets every line: that is how the order was made.
  * `added`: an order that is written by hand takes a printed or a deposited case. Without it such an order is made by the four usual routes, as every one of them was before there were the two.
  */
 export interface Order {
-  code: string; seed: number; level: 0 | 1 | 2 | 3; customer: CustomerKey; brief: BriefKey; title: string; text: string[];
+  code: string; seed: number; level: 0 | 1 | 2 | 3; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; why?: Why;
   od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true;
 }
 /** Does this order take a case that is printed or deposited? The drawn orders do, and the rival never bids one. The demonstration and the nine contracts of the campaign do not: their medals stay what they were. */
@@ -432,11 +434,11 @@ export const ownLimit = (d: MotorDesign, o: Order = CONTRACT) => metalOf(d).maxT
 /** What to say at the moment a change of the motor changes that limit: which it is now, and why. '' while it stays. */
 export function limitSays(from: MotorDesign, to: MotorDesign, o: Order = CONTRACT): string {
   const was = caseLimit(from, o), is = caseLimit(to, o); if (was === is) return ''; const name = metalOf(to).name.replace(/, no weld$/, '');
-  return ownLimit(to, o) ? `The limit of “Case behind insulation” is ${is} °C now: ${name} stands no more. The order allows ${o.tCase} °C.` : `The limit of “Case behind insulation” is the ${is} °C of the order again: ${name} stands that.`;
+  return ownLimit(to, o) ? `The limit of “${LINE_NAMES.heat.name}” is ${is} °C now: ${name} stands no more. The contract allows ${o.tCase} °C.` : `The limit of “${LINE_NAMES.heat.name}” is the ${is} °C of the contract again: ${name} stands that.`;
 }
 
-/** A line of an order before anything is fired: the limit with its unit, `when` it holds, and `say`, what it means. `need` is the limit as a number, in the unit that is shown. */
-export interface Line { key: string; label: string; limit: string; when: string; need: number; better: 'more' | 'less'; say: string; page: string }
+/** A line of an order before anything is fired: the limit with its unit, `when` it holds, and `say`, what it means. `label` is its plain name, and `term` what an engineer calls it (linenames.ts). `need` is the limit as a number, in the unit that is shown. */
+export interface Line { key: string; label: string; term: string; limit: string; when: string; need: number; better: 'more' | 'less'; say: string; page: string }
 export interface Check extends Line { value: string; is: number; pass: boolean; working: string[] }
 export interface Review { checks: Check[]; pass: boolean; nominal: Firing; hot: Firing; cold: Firing; mass: Mass } // mass: the whole loaded motor, as drawn
 
@@ -444,26 +446,26 @@ export interface Review { checks: Check[]; pass: boolean; nominal: Firing; hot: 
 export const degrees = (t: number) => `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(t)} °C`;
 /** The lines of an order. The heat line depends on the case of the design, because some materials take less than the customer allows. */
 export function linesOf(o: Order = CONTRACT, d?: MotorDesign): Line[] {
-  const hot = degrees(o.tHot), cold = degrees(o.tCold), line = (key: string, label: string, better: Line['better'], need: number, unit: string, when: string, page: string, say: string, k = 0): Line => ({ key, label, better, need, limit: `${better === 'more' ? '≥' : '≤'} ${need.toFixed(k)}${unit}`, when, page, say }), places = (v: number) => (Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1);
+  const hot = degrees(o.tHot), cold = degrees(o.tCold), line = (key: keyof typeof LINE_NAMES, better: Line['better'], need: number, unit: string, when: string, page: string, k = 0, more = ''): Line => { const { name, term, says } = LINE_NAMES[key]; return { key, label: name, term, better, need, limit: `${better === 'more' ? '≥' : '≤'} ${need.toFixed(k)}${unit}`, when, page, say: says + more }; }, places = (v: number) => (Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1);
   const extra: Record<Extra['key'], (v: number) => Line> = {
-    length: (v) => line('length', 'Length of the motor', 'less', v, ' mm', 'from front plug to cone end', 'motor/charge-design', 'The place where the motor goes is only so long. A wider charge with a smaller port, a flatter dome or a shorter cone all save length.'),
-    ash: (v) => line('ash', 'Particles in the exhaust', 'less', 100 * v, '%', 'share of the mass of the exhaust', 'motor/propellant', 'Solid particles make the smoke that the customer cannot look through. The propellant decides this line alone.', places(100 * v)),
-    burnMin: (v) => line('burnMin', 'Action time, at least', 'more', v, ' s', 'action time at +20 °C', 'motor/charge-design', 'The time from the first to the last tenth of the peak pressure. A thicker web, a slower propellant or a lower pressure makes it longer.', 1),
-    burnMax: (v) => line('burnMax', 'Action time, at most', 'less', v, ' s', 'action time at +20 °C', 'motor/charge-design', 'The time from the first to the last tenth of the peak pressure. A thinner web, a faster propellant or a higher pressure makes it shorter.', 1),
-    wear: (v) => line('wear', 'Growth of the throat', 'less', v, '%', 'of its area, fired at +20 °C', 'motor/nozzle', 'Hot gas wears the throat, and the thrust drifts away from the plan. A harder insert, a lower pressure or a shorter burn all help.', 1),
-    skin: (v) => line('skin', 'Outside of the case', 'less', v, ' °C', `its hottest, fired at ${hot}`, 'motor/insulation', 'Something that cannot take the heat sits against the motor. The outside is often hottest a minute or more after the burn, when heat has soaked through.'),
-    boost: (v) => line('boost', 'Boost ÷ sustain thrust', 'more', v, '', 'mean thrusts, fired at +20 °C', 'motor/propellant-grain', 'The boost is the strong push at the start, and the sustain the weaker, longer push that follows. This is the mean thrust while the first quarter of the impulse is made, against that from 40 to 90% of it. Two shapes in one charge make two levels: slots near the nozzle for the start, and a round bore for the rest.', 2),
-    sustain: (v) => line('sustain', 'Evenness of the sustain', 'less', v, '', 'most ÷ least thrust, at +20 °C', 'motor/propellant-grain', 'The sustain is the second, weaker part of the push. This is how much the thrust changes in it, from 40 to 90% of the impulse. A thrust that only fades makes a high boost too, but not an even second part.', 2),
-    tail: (v) => line('tail', 'Slim tail behind the case', 'more', v, ' mm', 'length of the blast tube', 'motor/nozzle', 'Something has to fit round the back of the motor. A blast tube sets the nozzle that far behind the case. It costs length, mass and some pressure.'),
-    thrust: (v) => line('thrust', 'Peak thrust', 'less', v, ' kN', `in a firing at ${hot}`, 'verify/static-firing', 'The customer’s structure takes no more than this. A longer burn or a flatter trace lowers the peak for the same impulse.', places(v)),
+    length: (v) => line('length', 'less', v, ' mm', 'from the front plug to the end of the nozzle', 'motor/charge-design'),
+    ash: (v) => line('ash', 'less', 100 * v, '%', 'solid particles, share of the mass of the exhaust', 'motor/propellant', places(100 * v)),
+    burnMin: (v) => line('burnMin', 'more', v, ' s', 'time of the push, fired at +20 °C', 'motor/charge-design', 1),
+    burnMax: (v) => line('burnMax', 'less', v, ' s', 'time of the push, fired at +20 °C', 'motor/charge-design', 1),
+    wear: (v) => line('wear', 'less', v, '%', 'how much the area of its opening grows, fired at +20 °C', 'motor/nozzle', 1),
+    skin: (v) => line('skin', 'less', v, ' °C', `its hottest, fired at ${hot}`, 'motor/insulation'),
+    boost: (v) => line('boost', 'more', v, '', 'push at the start ÷ push that follows, fired at +20 °C', 'motor/propellant-grain', 2),
+    sustain: (v) => line('sustain', 'less', v, '', 'strongest ÷ weakest push, fired at +20 °C', 'motor/propellant-grain', 2),
+    tail: (v) => line('tail', 'more', v, ' mm', 'length of the tube behind the case', 'motor/nozzle'),
+    thrust: (v) => line('thrust', 'less', v, ' kN', `at any moment, fired at ${hot}`, 'verify/static-firing', places(v)),
   };
   return [
-    line('impulse', 'Total impulse', 'more', o.impulse / 1e3, ' kN·s', `from ${cold.replace(' °C', '')} to ${hot}`, 'motor/propellant-grain', 'The whole push of the motor: thrust multiplied by the time that it lasts. The coldest and the hottest firing are both checked, and the lower one counts.', places(o.impulse / 1e3)),
-    ...(o.areaRatio >= 9 ? [] : [line('area', 'Burning area, max ÷ min', 'less', o.areaRatio, '', 'until the flame is at the case', 'motor/propellant-grain', 'How much the burning surface changes during the main burn. The pressure and the thrust follow it, so a low number is an even push.', 2)]),
-    line('burst', 'Burst ÷ maximum expected', 'more', o.burstFactor, '', `in the hottest firing, at ${hot}`, 'motor/case-sizing', 'How much stronger the motor is than the highest pressure to expect in any motor of the batch.', 2),
-    line('heat', 'Case behind insulation', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', d && ownLimit(d, o) ? `the material’s limit, at ${hot}` : `its hottest, fired at ${hot}`, 'motor/insulation', `The hottest that the case gets under its insulation, behind the charge or at the ends, in the burn or after it. The customer sets a limit, and the material of the case may set a lower one.${d && ownLimit(d, o) ? ` Here it does: ${metalOf(d).name.replace(/, no weld$/, '')} stands ${caseLimit(d, o)} °C, and the order would allow ${o.tCase} °C.` : ''}`),
-    line('nozzle', 'Exit ÷ outside pressure', 'more', 0.4, '', `at its lowest, fired at ${cold}`, 'motor/nozzle', 'The pressure of the jet where it leaves the cone. If it is far below that of the air outside, the jet comes off the wall. A cone that is too wide causes that.', 1),
-    line('port', 'Port ÷ throat area', 'more', 2, '', 'at ignition', 'motor/erosive-burning', 'The open area through the charge against the throat. A tight port makes the gas rush, and the charge near the nozzle then burns too fast.', 1),
+    line('impulse', 'more', o.impulse / 1e3, ' kN·s', `on every day from ${cold.replace(' °C', '')} to ${hot}`, 'motor/propellant-grain', places(o.impulse / 1e3)),
+    ...(o.areaRatio >= 9 ? [] : [line('area', 'less', o.areaRatio, '', 'largest ÷ smallest burning surface', 'motor/propellant-grain', 2)]),
+    line('burst', 'more', o.burstFactor, '', `times its highest pressure, fired at ${hot}`, 'motor/case-sizing', 2),
+    line('heat', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', d && ownLimit(d, o) ? `the material’s limit, at ${hot}` : `its hottest, fired at ${hot}`, 'motor/insulation', 0, d && ownLimit(d, o) ? ` Here it does: ${metalOf(d).name.replace(/, no weld$/, '')} stands ${caseLimit(d, o)} °C, and the contract would allow ${o.tCase} °C.` : ''),
+    line('nozzle', 'more', 0.4, '', `jet ÷ air pressure at its lowest, fired at ${cold}`, 'motor/nozzle', 1),
+    line('port', 'more', 2, '', 'times the opening of the nozzle, at ignition', 'motor/erosive-burning', 1),
     ...o.extra.map((e) => extra[e.key](e.limit)),
   ];
 }
@@ -570,8 +572,8 @@ export function callScore(c: Call, f: Firing) {
 
 /** The demonstration order: always the same, and the usual limits for the lessons and the sandbox. The numbers of the rival are those of bidOf (a test compares them). */
 export const CONTRACT: Order = {
-  code: '0-demo', seed: 7, level: 0, customer: 'halden', brief: 'demonstration', title: 'Boost motor, demonstration batch',
-  text: ['We have a stand booked and nothing to put on it. Soon would be good.', 'They push a test vehicle off its rail.', 'We need 8 motors of 200 mm. They have to work from −40 to +60 °C.'],
+  code: '0-demo', seed: 7, level: 0, customer: 'halden', brief: 'demonstration', title: 'Motor for a small test rocket',
+  text: ['We launch small test rockets from a rail.', 'Your motor pushes the rocket off that rail and into the air.'], why: { fits: 'the rocket', heat: 'because the rocket’s paint touches it', wins: 'We need them soon, because our test stand is already booked.' },
   od: 200, qty: 8, tCold: -40, tHot: 60, impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, extra: [], weights: { mass: 20, cost: 25, days: 35, reliability: 20 },
   rival: { design: { ...SANDBOX, wall: 1, insulation: 3.9, endInsulation: 7.6, grainLength: 875, port: { kind: 'star', points: 6, tipD: 118, valleyD: 58 }, segments: 1, ends: 0, throatD: 44.3, exitD: 140, coneDeg: 15, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', bolts: { n: 20, size: 6, cls: '10.9' }, make: { route: 'weld', look: 'rt', proof: 0, charge: 'xray' } }, mass: 53.52, cost: 17060, days: 83.0, lost: 0.0144 },
 };

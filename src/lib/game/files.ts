@@ -47,7 +47,7 @@ export function designOf(d: MotorDesign): (Fact & { part: string })[] {
   }
   return out;
 }
-const aboutOf = (s: Source): Fact[] => [fact('Saved on', s.day), fact('Version of the model', GENERATOR), fact('Motor', s.motor || 'No name'), ...(s.company ? [fact('Company', s.company)] : []), fact('Order', s.whose), fact('This motor in the game', `${s.site}game/${linkOf(s.d)}`)];
+const aboutOf = (s: Source): Fact[] => [fact('Saved on', s.day), fact('Version of the model', GENERATOR), fact('Motor', s.motor || 'No name'), ...(s.company ? [fact('Company', s.company)] : []), fact('Contract', s.whose), fact('This motor in the game', `${s.site}game/${linkOf(s.d)}`)];
 /** How the motor was fired. */
 function firedOf(s: Source): Fact[] {
   const c = s.cond, out = [fact('Which motor', s.which), fact('Temperature of the motor', s.tempC, '°C'), fact('Pressure outside', +s.outside.toPrecision(4), 'MPa')]; if (!s.told || !c) return out;
@@ -131,7 +131,7 @@ const cell = (v: Cell) => { if (v === undefined || (typeof v === 'number' && !Nu
 /** `rows`: the lines of the results pages, as they show them now. `when`: what the page says that they are for. */
 export function resultFile(s: Source, rows: Shown[], a: Apart | null, when: string): string {
   const all: Line[] = [
-    ...aboutOf(s).map((f): Line => ['About', f.label, f.v, f.unit]), ['About', 'These results', when], ['About', 'Column “Value”', 'What the model works out. The orders use these values'], ['About', 'Columns “Predicted” and “Measured”', 'What the gauges of the test stand should read, and what they read'],
+    ...aboutOf(s).map((f): Line => ['About', f.label, f.v, f.unit]), ['About', 'These results', when], ['About', 'Column “Value”', 'What the model works out. The contracts use these values'], ['About', 'Columns “Predicted” and “Measured”', 'What the gauges of the test stand should read, and what they read'],
     ...firedOf(s).map((f): Line => ['Conditions', f.label, f.v, f.unit]), ...designOf(s.d).map((f): Line => ['Design', `${f.part}, ${f.label}`, f.v, f.unit]), ...rows.flatMap((r) => linesFor(r, s.site)),
     ...(a ? QUANTITIES.flatMap((q) => a.lines.map((l): Line => ['Predicted against measured', `${q.name}, ${low(l.label)}${l.value ? '' : ': change'}`, ...(({ v, u }): [string, string, undefined, undefined, string] => [v, q.unit, undefined, undefined, u])(numbersIn(l.text[q.key])[0]), minus(l.why)])) : []),
   ];

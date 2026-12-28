@@ -20,7 +20,7 @@ export function dayBox(date: string, off: number, back: (() => void) | null): No
 }
 export const dayHow = (): Node => h('p', { className: 'hint', 'data-k': 'day-how' }, 'The distance is the mean one between the two curves of thrust, as a share of the mean thrust of the dashed curve. Only the port is yours: the throat, the length and the propellant are given.');
 /** Among the contracts: what it is, and the way there. */
-export const dayLine = (date: string, open: () => void): Node[] => [h('div', { className: 'lead' }, h('h3', {}, 'Thrust curve of the day'), h('p', { className: 'hint' }, sayDays(days(), date))),
-  h('div', { className: 'day-line' }, h('p', {}, 'The same curve for everybody today. Draw a port whose thrust follows it. No points, only the distance.'), h('button', { type: 'button', id: 'board-curve', textContent: 'Open the drawing board', onclick: open }))];
+export const dayLine = (date: string, open: () => void): Node[] => [h('div', { className: 'lead' }, h('h3', {}, 'Puzzle of the day'), h('p', { className: 'hint' }, sayDays(days(), date))),
+  h('div', { className: 'day-line' }, h('p', {}, 'A small puzzle, the same for everybody today. You see how a motor pushes, and you draw the hole in the charge that makes it push like that. No points.'), h('button', { type: 'button', id: 'board-curve', textContent: 'Open the drawing board', onclick: open }))];
 /** The area between the two curves, as one path. */
 export const gapOf = (a: Firing, b: Firing, x: (t: number) => string, y: (F: number) => string) => `M${[...a.frames.map((v) => `${x(v.t)} ${y(v.F)}`), ...[...b.frames].reverse().map((v) => `${x(v.t)} ${y(v.F)}`)].join('L')}Z`;

@@ -1,6 +1,7 @@
 // The technical words of the game, each explained in one or two short sentences. The key is the label as it stands on the
 // screen, so that a label brings its own explanation wherever it is shown (src/game/words.ts draws the "?").
 import { CALL_SPAN } from './contract.ts';
+import { LINE_NAMES, LINE_WORDS, type LineName } from './linenames.ts';
 
 /** What each part is for. */
 export const PARTS: Record<string, string> = {
@@ -25,11 +26,11 @@ export const CHOICE_WORDS: Record<string, string> = {
 };
 
 const IMPULSE = 'Thrust multiplied by the time that it lasts: the whole push of the motor. Without drag and weight, 1 kN·s makes 100 kg faster by 10 m/s.';
-const AT_20 = 'The hottest that the case gets here when the motor starts at 20 °C, like every number of the summary. An order asks about the hottest day. The motor starts warmer then, so the case gets hotter than this.';
+const AT_20 = 'The hottest that the case gets here when the motor starts at 20 °C, like every number of the summary. A contract asks about the hottest day. The motor starts warmer then, so the case gets hotter than this.';
 const BEHIND = 'The hottest that the case wall gets under the insulation. It often comes long after the burn, while the heat soaks through.';
 const MASS = 'The whole loaded motor as it is drawn: case, insulation, charge, nozzle and closures.';
 const JOINT = 'What holds the aft closure on the case: bolts through a flange, a thread, or a row of pins.';
-export const WORDS: Record<string, string> = {
+const OWN: Record<string, string> = {
   // the summary
   'Total mass': MASS, 'Mass, as drawn': MASS,
   'Tube, liner, charge': 'The tube, its insulation (the liner) and the charge. The domes, the closures and the nozzle are in the total mass, but not in this number.',
@@ -47,7 +48,7 @@ export const WORDS: Record<string, string> = {
   'Hot isostatic pressing': 'A printed case is heated in a vessel of gas at high pressure, at an outside house. Pores inside the wall are squeezed shut. One that reaches a surface stays open. It takes days.',
   'Treatment of the printed case': 'What is done to a printed case once it is out of the powder. It is always stress relieved and aged. Hot isostatic pressing on top of that shuts the pores inside the wall.',
   'Cost of one motor': 'All that the batch costs, shared by its motors: tools that are paid once, what each motor takes, and what has to be done again. Work, prices of tools and flaw rates are game values.',
-  'Working days': 'From the order to the delivery of the last motor. The longest chain of steps sets the date. Every number of days is a game value.',
+  'Working days': 'From the contract to the delivery of the last motor. The longest chain of steps sets the date. Every number of days is a game value.',
   'Motors lost': 'The share of a large batch that bursts, burns through, gets too hot even after the burn, falls short or cannot be delivered, with the scatter and the hidden flaws of this way of making it. The flaw rates are game values.',
   'Made by': 'The route of the case, how it is inspected, and its proof test. The Make tab changes them.',
   'Smallest flaw found': 'The depth of a flaw that the inspection finds 9 times out of 10. A smaller one is more likely to be missed.',
@@ -84,7 +85,7 @@ export const WORDS: Record<string, string> = {
   'Thickness where the flame is early': 'Insulation beside gaps, burning ends and grooves, and behind the shape with the thinner web. The other thickness is for the rest of the case.',
   'Case where the flame is early': 'The hottest that the case gets under the thicker insulation, where the flame comes long before the end. The best split makes it as hot as the case behind the thin part.',
   'Behind the charge, fired at': AT_20, 'At the ends, fired at': AT_20,
-  'Hottest, on the hottest day': 'The hotter of the two places in a motor that starts at the top of its temperature range. It is the number of the line “Case behind insulation”, and it stands against the limit.',
+  'Hottest, on the hottest day': 'The hotter of the two places in a motor that starts at the top of its temperature range. It is the number of the line “Case temperature”, and it stands against the limit.',
   'Limit, on the hottest day': 'What the customer or the material of the case allows, whichever is lower. Only the firing on the hottest day is held against it.',
   'Hot case: strength ÷ pressure': 'What the case still holds at its temperature ÷ the pressure on it, at the worst moment of the burn. Below 1 it burns through. How a metal ends above the site’s curves is a game value.',
   'Charred, 20 °C firing': 'How deep the rubber got hot enough to turn into char. What is left has to keep the case cool.',
@@ -200,32 +201,26 @@ export const WORDS: Record<string, string> = {
   // comparing
   'Impulse ÷ mass': 'Impulse for each kilogram of the whole motor: a good single number to compare motors of different size.',
   'Mean thrust': 'The average while the pressure is above a tenth of its peak.',
-  'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak of the hottest firing, with a little more because no two motors are the same. A customer’s letter calls this number the burst factor.',
-  'Burst factor': 'Burst pressure ÷ maximum expected pressure: how many times the highest pressure to expect the motor can take. The line “Burst ÷ maximum expected” is this number, and the order sets its limit.',
-  // the special demands of an order
-  'Length of the motor': 'From the front plug to the exit of the nozzle, with everything between. The motor has to fit into a place that is already there.',
-  'Particles in the exhaust': 'The share of the exhaust that is solid particles. They make the smoke, and they wear the nozzle.',
-  'Action time, at least': 'The time while the pressure is above a tenth of its peak, at 20 °C. The customer wants a long push.',
-  'Action time, at most': 'The time while the pressure is above a tenth of its peak, at 20 °C. The customer wants a short, hard push.',
-  'Growth of the throat': 'How much larger the area of the throat is after the firing. The insert, the gas, the pressure and the time set it.',
-  'Outside of the case': 'The hottest that the outer surface gets, often long after the burn. Something that cannot take the heat is close to it.',
-  'Peak thrust': 'The highest push at any moment of the firing. The structure that holds the motor has to take it, so an order that limits it counts the hottest firing.',
+  'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak of the hottest firing, with a little more because no two motors are the same. Engineers also call it the burst factor.',
+  'Burst factor': 'Burst pressure ÷ maximum expected pressure: how many times the highest pressure to expect the motor can take. The line “Strength against bursting” of a contract is this number.',
+  'Peak thrust': 'The highest push at any moment of the firing. The structure that holds the motor has to take it, so a contract that limits it counts the hottest firing.',
   'Boost ÷ sustain thrust': 'The boost is the strong push at the start, the sustain the weaker, longer push that follows. This is the mean thrust while the first quarter of the impulse is made ÷ that from 40 to 90% of it, at 20 °C. Two shapes in one charge make two levels.',
-  'Evenness of the sustain': 'The sustain is the weaker, longer push that follows the strong start. This is its largest ÷ its smallest thrust, while the motor makes 40 to 90% of its impulse, at 20 °C. 1 is a perfectly level push.',
-  'Slim tail behind the case': 'Something has to fit round the back of the motor. A blast tube sets the nozzle that far behind the case, and is much thinner than the case.',
   // the range
-  // the order, the call and the score
+  // the contract, the call and the score
+  Weight: 'What one motor weighs, loaded and ready to fire.',
   'What you asked for': 'The numbers that you gave the design helper: impulse, time, days and burst factor. The draft was drawn for them, so it is checked against them. The rest are first screens of the site, as for any motor.',
-  'Usual limits, no order': 'What this game asks of any motor. There is no customer and no score. The burst factor, the 180 °C and the range from −40 to +60 °C are those of the demonstration order, and the rest are first screens of the topic pages. How much it should push is up to you.',
+  'Usual limits, no contract': 'What this game asks of any motor. There is no customer and no score. The burst factor, the 180 °C and the range from −40 to +60 °C are those of the first contract, and the rest are first screens of the topic pages. How much it should push is up to you.',
   'Peak ÷ mean pressure': 'How far the highest pressure lies above the mean over the action time. The case is built for the peak, so a level burn uses it best: 1 would be perfectly level.',
   'Space filled': 'Propellant ÷ the room inside the insulation, over the length of the charge. The rest is the port.',
-  'Your call': `What you expect from the first motor: peak pressure, action time and impulse. Each has 100 points when exact, and none when it is ${Math.round(100 * CALL_SPAN)}% off. It is 10% of the score. The first firing counts, or the drawing if a fault from the shop was in its charge or ended it.`,
-  Bid: 'What you offer the customer for an order: the mass, the cost, the days and the losses of your motor as it is designed and made. The customer sets the four against the bid of a rival, and that gives the points.',
-  Rival: 'Another maker with a sound design for the same order. A line that is as good as the rival has 50 points, and a better one has up to 100.',
-  Points: 'From 0 to 100 for each line. The customer has said how much each line counts, and the weighted points make the total.',
+  'Your call': `What you expect of the first motor: its highest pressure, how long it pushes, and its total push. Each has 100 points when exact, and none when it is ${Math.round(100 * CALL_SPAN)}% off. It is 10% of the score. The first firing counts, or the drawing if a fault from the shop was in its charge or ended it.`,
+  'Highest pressure': 'The highest pressure of the gas inside the motor while it burns. Engineers call it the peak pressure.',
+  'Time of the push': 'How long the motor pushes: as long as the pressure stays above a tenth of its highest. Engineers call it the action time.',
+  Offer: 'What you offer the customer: the weight, the cost, the delivery and the failures of your motor as it is designed and made. The customer compares the four with those of a rival, and that gives the points.',
+  Rival: 'Another company that wants the same job, with a sound motor of its own. As good as the rival brings 50 points, and better brings up to 100.',
+  Points: 'From 0 to 100 for each of the four. The customer says how much each of them counts, and together they make your score.',
   Cost: 'What the whole batch costs, divided by its motors: material, tools, work, checks, and what the shop has to make again. On Make the table “Cost of one motor” shows it row by row. The prices of work and propellant are game values.',
-  Days: 'Working days until the whole batch is delivered. The longest chain of steps sets it, from the drawings to the papers. All of them are game values.',
-  Reliability: 'How many motors this plan is likely to lose, worked out from the flaws that its checks and tests let through. 1 in 100 means one motor in a hundred.',
+  Delivery: 'Working days until the whole batch is delivered. The longest chain of steps sets it, from the drawings to the papers. All of them are game values.',
+  Failures: 'How many motors this plan is likely to lose, worked out from the flaws that its checks and tests let through. 1 in 100 means one motor in a hundred.',
   'Acceptance firing': 'The first motor of the batch, fired at a temperature that the customer has set. It shows what the design does, and it takes your call.',
   'Holds, as built': 'What this one motor holds, with its real wall, strength and flaws. The drawing counts a weld seam, or a wound case that nobody inspected, for less, as an allowance for flaws that nobody knows. So a sound motor holds more than the drawing says.',
   Conditioning: 'The motor is kept at one temperature until it is the same right through, and is then fired. A warm charge burns faster.',
@@ -237,6 +232,8 @@ export const WORDS: Record<string, string> = {
   Sky: 'Rain wets the range and sets the humidity to 95 %, so the smoke gets thicker. What the motor does stays the same.',
   'Humidity of the air': 'Part of the exhaust can take up water, and makes a thicker white trail in humid air.',
 };
+/** All of them: those above, the plain names of the lines of a contract, and what engineers call these, each with the other name. */
+export const WORDS: Record<string, string> = { ...OWN, ...Object.fromEntries((Object.values(LINE_NAMES) as LineName[]).map((l) => [l.term, `${OWN[l.term] ?? l.says} A contract calls it “${l.name}”.`])), ...LINE_WORDS };
 /** The explanation of a label, if there is one. A goal such as "Web ≥ 30 mm" is explained by its first words, and a size of the port at the nozzle end as the same size of any port. */
 export const wordFor = (label: string): string | undefined => { const k = Object.hasOwn(WORDS, label) ? label : label.replace(/, nozzle end$| (?=[≤≥\d]).*$/, ''); return Object.hasOwn(WORDS, k) ? WORDS[k] : undefined; };
 

@@ -33,10 +33,10 @@ const put = (d: MotorDesign, p: Part): MotorDesign => { const { make, ...rest } 
 interface Asked { od: number; long: number; impulse: number; mass: number; oneIn: number }
 const planFor = (s: Seen, o: Order) => planOf(s.d, s.bb, termsOf(null, o));
 const goalsOf = (a: Asked, o: Order): Goal[] => [
-  { label: `Burst ÷ maximum expected ≥ ${o.burstFactor}`, now: (s) => (s.f.burstPressure / maxExpected(s.d, s.hot).p).toFixed(2), ok: (s) => s.f.burstPressure / maxExpected(s.d, s.hot).p >= o.burstFactor },
+  { label: `Strength against bursting ≥ ${o.burstFactor}`, now: (s) => (s.f.burstPressure / maxExpected(s.d, s.hot).p).toFixed(2), ok: (s) => s.f.burstPressure / maxExpected(s.d, s.hot).p >= o.burstFactor },
   { label: 'Case within its limit, at +60 °C', now: (s) => `${s.bond.peak.toFixed(0)} of ${caseLimit(s.d, o)} °C`, ok: (s) => s.bond.peak <= caseLimit(s.d, o) },
   { label: `Motors lost ≤ 1 in ${a.oneIn}`, now: (s) => { const p = planFor(s, o); return oneIn(shareLost(p), p.risk.n); }, ok: (s) => shareLost(planFor(s, o)) <= 1 / a.oneIn },
-  { label: `Total impulse ≥ ${a.impulse} kN·s`, now: (s) => (s.f.impulse / 1e3).toFixed(1), ok: (s) => s.f.impulse >= a.impulse * 1e3 },
+  { label: `Total push ≥ ${a.impulse} kN·s`, now: (s) => (s.f.impulse / 1e3).toFixed(1), ok: (s) => s.f.impulse >= a.impulse * 1e3 },
   { label: `Fits ${a.od} × ${a.long.toLocaleString('en-GB')} mm`, now: (s) => `${s.d.caseOd} × ${Math.round(overall(s.d).length)}`, ok: (s) => s.d.caseOd <= a.od && Math.round(overall(s.d).length) <= a.long },
   { label: `Mass, loaded ≤ ${a.mass} kg`, now: (s) => massOf(s.d, s.f.propMass).total.toFixed(1), ok: (s) => +massOf(s.d, s.f.propMass).total.toFixed(1) <= a.mass },
 ];

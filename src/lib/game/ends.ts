@@ -19,8 +19,8 @@ export function endOf(way: Way, s: Stand): End | null {
     if (met) return { at: ['#b-range'], say: 'Every line is met. Take the motor to the range and fire it.' };
     return { at: ['#b-check'], say: f ? 'The motor has changed since its check. Check it again.' : 'This motor is not checked yet. Check it, and see what it misses.' };
   }
-  if (way === 'check' && order) return red ? { at: BAD, say: 'The design is checked. This line is missed: open it, and it names the rows that move it.' } : met ? MET : { at: ['#b-check'], say: f ? 'The motor has changed since its check. Press here to check it again.' : 'Press here, and each line of the order is set against your motor.' };
-  if (way === 'order' && order) return met ? { ...MET, say: 'Every line of the order is met. Open one to see how it was worked out.' } : done ? { at: ['#card .lines'], say: 'You have delivered this order. The next one waits under Contracts.' } : null;
+  if (way === 'check' && order) return red ? { at: BAD, say: 'The design is checked. This line is missed: open it, and it names the rows that move it.' } : met ? MET : { at: ['#b-check'], say: f ? 'The motor has changed since its check. Press here to check it again.' : 'Press here, and each line of the contract is set against your motor.' };
+  if (way === 'order' && order) return met ? { ...MET, say: 'Every line of the contract is met. Open one to see how it was worked out.' } : done ? { at: ['#card .lines'], say: 'You have delivered this contract. The next one waits under Contracts.' } : null;
   if (way === 'part' && done) return { at: ['#props'], say: 'This batch is delivered. You can still change the motor and deliver again: the better score counts.' };
   if (way === 'part' && order && met) return { at: ['#props'], say: 'Every line is met. A change here can still save mass, cost or days. Check it again after that.' };
   if (way === 'make' && done) return { at: ['#making .choice', '#making'], say: 'This batch is delivered. Another way to make it counts when you deliver again.' };
@@ -30,7 +30,7 @@ export function endOf(way: Way, s: Stand): End | null {
   if (way === 'range') {
     if (!order) return { at: ['#b-fire'], say: 'Nothing is at stake here. Fire it and watch the gauges.' };
     if (!fresh) return { at: ['#call-warn', '#b-fire'], say: f ? 'This motor has changed since its check. Go back and check it before you deliver.' : 'This motor is not checked yet. You can fire it, but check it before you deliver.' };
-    if (red) return { at: ['#call-warn', '#b-fire'], say: 'It misses a line of the order. You can fire it, but the customer will not take it.' };
+    if (red) return { at: ['#call-warn', '#b-fire'], say: 'It misses a line of the contract. You can fire it, but the customer will not take it.' };
     return done ? { at: ['#b-fire', '#b-replay', '#b-batch'], say: 'This batch is delivered. You can fire the motor again and watch it.' } : { at: ['#call input', '#b-fire', '#b-batch'], say: 'Every line is met. Make your call, fire the first motor, then deliver the batch.' };
   }
   return null;

@@ -17,6 +17,7 @@ import { sampleTemp, type Basis } from './make.ts';
 import { CHANCE, chanceWord, percent, planOf, soundOf, type Terms } from './making.ts';
 import type { MotorDesign } from './motor.ts';
 import { lostOf, type Lost } from './path.ts';
+import { LINE_NAMES, type LineName } from './linenames.ts';
 import type { Plan } from './plan.ts';
 
 /** A line as a forecast has it: a line of the check, with its working, so that the heat can say where it is hottest. */
@@ -66,7 +67,7 @@ const about = (v: number, unit: string) => `${unit === ' °C' ? Math.max(1, Math
 /** The spare that the batch takes, in a few words: for the row of a size. '' where the scatter has no single number. */
 export const spareSays = (j: Just): string => (j.spare ? `A batch like this needs about ${about(j.spare, j.unit)} of spare ${j.key === 'heat' ? 'under' : 'over'} the limit.` : '');
 /** In one sentence or two, under the line. It names the scatter of the batch and the spare that it takes, never a row and never which way to turn one. `qty`: the motors of the batch. */
-export const sayJust = (j: Just, qty: number): string => { const any = 1 - (1 - j.share) ** qty; return `Met, but only just: the chance that one of the ${qty} motors ${j.key === 'impulse' ? 'falls short of it' : j.key === 'heat' ? 'passes it' : 'does not hold'} is ${chanceWord(any)}, ${percent(any)}. Motors differ, and so do the days of the order.${spareSays(j) ? ` ${spareSays(j)}` : ''}`; };
+export const sayJust = (j: Just, qty: number): string => { const any = 1 - (1 - j.share) ** qty; return `Met, but only just: the chance that one of the ${qty} motors ${j.key === 'impulse' ? 'falls short of it' : j.key === 'heat' ? 'passes it' : 'does not hold'} is ${chanceWord(any)}, ${percent(any)}. Motors differ, and so do the days of the contract.${spareSays(j) ? ` ${spareSays(j)}` : ''}`; };
 
 /** What the row of a size shows of the other lines, each once and in a steady order: one that was met and would be missed, one on its limit, one that is met only just, one that would be met. `own`: the line of the row itself, which is left out. */
 export interface Other { t: Turned; kind: 'breaks' | 'edge' | 'just' | 'meets' }
@@ -123,8 +124,7 @@ export function makeAsker<Q, A>(send: (n: number, q: Q) => void, tell: (a: A, q:
 
 // ---- marks ----
 /** The short name of a line, for a mark beside a row. Within one order no two are alike. */
-const SHORT: Record<string, string> = { impulse: 'Impulse', area: 'Area', burst: 'Burst', heat: 'Case heat', nozzle: 'Exit', port: 'Port', length: 'Length', ash: 'Particles', burnMin: 'Time', burnMax: 'Time', wear: 'Wear', skin: 'Outside', boost: 'Boost', sustain: 'Evenness', tail: 'Tail', thrust: 'Thrust' };
-export const shortOf = (key: string, label = key) => SHORT[key] ?? label;
+export const shortOf = (key: string, label = key) => (LINE_NAMES as Record<string, LineName>)[key]?.short ?? label;
 /** What a change does to another line. 'meets': missed, and met with it. 'breaks': met, and missed with it. 'worse': missed, and further off with it. 'leaves': missed, and as it is. */
 export interface Mark { kind: 'meets' | 'breaks' | 'worse' | 'leaves'; key: string; label: string; short: string; /** The mark in a whole sentence, for a pointer that rests on it and for a screen reader. */ says: string }
 const SAYS: Record<Mark['kind'], (l: string) => string> = { meets: (l) => `“${l}” would be met too`, breaks: (l) => `“${l}” is met now, and would be missed`, worse: (l) => `“${l}” is missed, and would be further off`, leaves: (l) => `“${l}” stays missed` };
