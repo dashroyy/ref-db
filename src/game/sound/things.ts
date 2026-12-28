@@ -4,7 +4,7 @@
 //                with the other sounds, it comes from the place that `propCue(name, at)` gives, and the tests of the row are there already.
 //   It goes on   with `goes: true` the row is made without a seam, and is heard for as long as somebody asks for it: call propCue in each picture while the thing moves. Half a second after the last
 //                call it has died away, whatever became of the thing: nothing has to be told to stop.
-//   What else    ends a voice is the same for all of them: the range or the hall is left, another station is looked at, the page is hidden, the sound is off, or the count comes to its last two seconds.
+//   What else    ends a voice is the same for all of them: the range or the hall is left, another station is looked at, the page is hidden, the sound is off, or the count comes to its last two seconds (one for a row that is `late`).
 //
 //   The film     of the making has rows of its own, under 'film.' and the name of its cue (lib/game/filmcues.ts). What goes on in it is a machine: a row in MACHINES (hall.ts).
 //   The panic    at the siren too: 'panic.' and the name of the moment (lib/game/panic.ts).
@@ -47,7 +47,7 @@ export const grains = (at: number, secs: number, loud: number, many: number, lo:
 export const times = (n: number, f: (i: number) => Layer | Layer[]): Layer[] => Array.from({ length: n }, (_, i) => f(i)).flat();
 
 /** `loud`: its highest point, where 1 is full scale, for a camera at `near` m. From there on it grows softer with the distance. */
-export interface Thing { loud: number; near: number; /** On the range: how much of it the valley answers. */ echo?: number; /** By how much its pitch differs each time, and by how many dB it may be softer. */ vary?: [pitch: number, dB: number]; /** It goes on for as long as it is asked for. */ goes?: boolean; /** Not again before so many s are over. */ wait?: number;
+export interface Thing { loud: number; near: number; /** On the range: how much of it the valley answers. */ echo?: number; /** By how much its pitch differs each time, and by how many dB it may be softer. */ vary?: [pitch: number, dB: number]; /** It goes on for as long as it is asked for. */ goes?: boolean; /** Not again before so many s are over. */ wait?: number; /** On the range: it may be heard until one second before the ignition, and not only until two. For the end of a joke, and nothing else. */ late?: boolean;
   /** How long it lasts, s, what it is made of, and how many versions there are that take turns. */ secs?: number; of?: Layer[]; kinds?: number; /** Or it is the sound of that name. */ like?: string }
 
 const GATE = [hum(0, 2.95, 1, 118, { up: 0.25, down: 0.4, edge: 0.7, rough: 0.3 }), hum(0, 2.9, 0.22, 590, { up: 0.3, down: 0.4, edge: 0.25 }), air(0, 2.9, 0.16, 900, { up: 0.3, down: 0.4 })];
@@ -91,9 +91,9 @@ export const THINGS: Record<string, Thing> = {
   'panic.hop': { ...FOLK, loud: 0.080, vary: [0.10, 3], secs: 0.1, of: [hit(0, 1, 820, 0.013, { hi: 3800, n: 5 })] },
   'panic.papers': { ...FOLK, loud: 0.026, secs: 1.5, of: [air(0, 0.3, 1, 2600, { to: 3800, q: 0.6, up: 0.02, down: 0.2, beat: 26 }), air(0.12, 1.35, 0.5, 3400, { q: 0.6, up: 0.1, down: 1.1, beat: 13, deep: 0.95 }), grains(0, 1.45, 0.5, 60, 2200, 8000, { long: 0.003, up: 0.01, down: 1.2 })] },
   'panic.creak': { ...FOLK, loud: 0.034, wait: 0.35, vary: [0.08, 2], secs: 0.62, of: [...times(17, (i) => hit(0.55 * (i / 16) ** 0.72, 0.45 + 0.55 * (i / 16), 680 + 34 * i, 0.007, { hi: 3600 + 90 * i, n: 5, dry: 0.3 })), cry(0.05, 0.54, 0.35, 480, 1050, { shake: 0.06, rate: 41, over: [0.5, 1, 0.7, 0.5, 0.3], breath: 0.1 })] },
-  'panic.pop': { ...FOLK, loud: 0.060, wait: 0.12, vary: [0.12, 1], secs: 0.12, of: [cry(0, 0.055, 1, 420, 1500, { over: [1, 0.15], breath: 0 }), hit(0.030, 0.35, 1150, 0.006, { hi: 5200, n: 4 }), air(0.03, 0.05, 0.25, 2600, { up: 0.003, down: 0.04 })] },
-  'panic.knock': { ...FOLK, loud: 0.055, secs: 0.92, of: times(12, (i) => hit(0.0755 * i, 0.75 + 0.25 * ((i * 5) % 3) / 2, i % 2 ? 420 : 455, 0.014, { hi: 2900, n: 6, dry: 0.5 })) },
-  'panic.whoop': { ...FOLK, loud: 0.026, vary: [0.10, 2], secs: 0.26, of: [cry(0, 0.25, 1, 620, 2300, { over: [1, 0.4, 0.22, 0.1], breath: 0.08 })] },
+  'panic.pop': { ...FOLK, late: true, loud: 0.060, wait: 0.12, vary: [0.12, 1], secs: 0.12, of: [cry(0, 0.055, 1, 420, 1500, { over: [1, 0.15], breath: 0 }), hit(0.030, 0.35, 1150, 0.006, { hi: 5200, n: 4 }), air(0.03, 0.05, 0.25, 2600, { up: 0.003, down: 0.04 })] },
+  'panic.knock': { ...FOLK, late: true, loud: 0.055, secs: 0.92, of: times(12, (i) => hit(0.0755 * i, 0.75 + 0.25 * ((i * 5) % 3) / 2, i % 2 ? 420 : 455, 0.014, { hi: 2900, n: 6, dry: 0.5 })) },
+  'panic.whoop': { ...FOLK, late: true, loud: 0.026, vary: [0.10, 2], secs: 0.26, of: [cry(0, 0.25, 1, 620, 2300, { over: [1, 0.4, 0.22, 0.1], breath: 0.08 })] },
   // ---- the film of the making: no place, always from in front ----
   'film.scene': { loud: 0.036, near: 1, secs: 0.16, of: [hit(0, 1, 230, 0.013, { hi: 1700, n: 5, dry: 0.25 }), hit(0.052, 0.45, 300, 0.010, { hi: 2000, n: 4, dry: 0.25 })] },
   'film.pen': { loud: 0.022, near: 1, secs: 3, of: times(13, (i) => air(0.04 + 0.222 * i + 0.03 * ((7 * i) % 3), 0.10 + 0.04 * ((5 * i) % 3), 0.5 + 0.16 * ((3 * i) % 4), 2900 + 300 * (i % 3), { to: 4300, q: 0.8, up: 0.015, down: 0.07 })) },

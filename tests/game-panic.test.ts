@@ -8,16 +8,19 @@ import { SIREN, makeRange, type Fired, type Ground } from '../src/lib/game/crew.
 import { makeDealer } from '../src/lib/game/deal.ts';
 import type { Part } from '../src/lib/game/exits.ts';
 import { siteFor } from '../src/lib/game/site.ts';
-import { LATEST, PANIC_CUES, PATTER, heard, type PanicCue } from '../src/lib/game/panic.ts';
+import { ENDS, LAST_END, LATEST, PANIC_CUES, PATTER, heard, type PanicCue } from '../src/lib/game/panic.ts';
 
 const groundOf = (D: number, long: number): Ground => { const site = siteFor(D, long); return { site, exit: site.head + long - 0.034, R: D / 2000 }; }, ground = groundOf(200, 1.32), range = makeRange(ground);
 const fired = (seed: number, o: { calm?: boolean; only?: Part } = {}, n = 4, t0 = SIREN): Fired => range.fire(range.deal({ seed, n, env: { hour: seed % 3, wind: 1, rain: false, mood: '' }, dealer: makeDealer(), acts: !o.calm }), 5 + 3.1 * (seed % 19), t0, 4, false, { seed, ...o }), of = (f: Fired, cue: PanicCue) => f.noises.filter((q) => q.cue === cue);
 
-test('what is planned can be heard: each moment lies in the panic, where somebody is, and none over the last two seconds of the count', () => {
+// The last two seconds of the count belong to the siren and the horn, but for three: the cork, the knocking and the whoop. They are the ends of their jokes (stuck in the door, the door is shut, pulled in), and a joke
+// without its end is none. They fall so late because whoever plays them has run to the door first, and they are over one second before the ignition.
+test('what is planned can be heard: each moment lies in the panic, where somebody is, and none over the last two seconds of the count but the ends of three jokes, and these not over the last one', () => {
   const seen = new Set<PanicCue>(); let most = 0; for (let s = 0; s < 90; s++) { const f = fired(s, s % 3 ? { only: (['bump', 'hammer', 'dive', 'jam', 'past', 'fetch'] as const)[s % 6] } : {}); let last = -9; most = Math.max(most, f.noises.length);
-    for (const q of f.noises) { seen.add(q.cue); assert.ok(q.t > SIREN + 0.3 && q.t < LATEST && q.t >= last, `${s}: ${q.cue} at ${q.t}`); last = q.t; if (!['hat', 'hop', 'papers', 'squeak'].includes(q.cue)) assert.ok(f.cast.some((_, i) => { const { m, seen } = f.now(i, q.t); return seen && Math.hypot(m.x - q.x, m.z - q.z) < 0.35; }), `${s}: nobody is there for ${q.cue} at ${q.t}`); }
+    for (const q of f.noises) { seen.add(q.cue); assert.ok(q.t > SIREN + 0.3 && q.t < (['pop', 'knock', 'whoop'].includes(q.cue) ? LAST_END : LATEST) && q.t >= last, `${s}: ${q.cue} at ${q.t}`); last = q.t; if (!['hat', 'hop', 'papers', 'squeak'].includes(q.cue)) assert.ok(f.cast.some((_, i) => { const { m, seen } = f.now(i, q.t); return seen && Math.hypot(m.x - q.x, m.z - q.z) < 0.35; }), `${s}: nobody is there for ${q.cue} at ${q.t}`); }
     f.cast.forEach((part, i) => { if (part === 'plain' && f.starts[i] > -9) assert.ok(of(f, 'zip').length > 0, `${s}`); }); if (f.small?.id === 'papers') assert.equal(of(f, 'papers').length, 1); if (f.small?.id === 'hat') assert.ok(of(f, 'hat').length > 0); if (f.small?.id === 'trot') { const l = of(f, 'hop'); for (let i = 1; i < l.length; i++) assert.ok(l[i].t - l[i - 1].t > 0.25); } }
-  assert.ok(most > 12 && most < 45, `${most} in one firing`); assert.deepEqual([...seen].sort(), Object.keys(PANIC_CUES).sort(), 'each of them can happen'); assert.ok(LATEST <= -2.4);
+  assert.ok(most > 12 && most < 45, `${most} in one firing`); assert.deepEqual([...seen].sort(), Object.keys(PANIC_CUES).sort(), 'each of them can happen'); assert.ok(LATEST <= -2.4 && LAST_END <= -1.3); assert.deepEqual(Object.keys(THINGS).filter((k) => THINGS[k].late), ENDS.map((k) => `panic.${k}`), 'those that are planned later are played later, and no others');
+  for (const [only, cue] of [['jam', 'pop'], ['hammer', 'knock'], ['hammer', 'whoop']] as const) { let n = 0, told = 0; for (let s = 0; s < 200 && n < 10; s++) { const f = fired(s, { only }); if (f.cast.includes(only)) { n++; told += +(of(f, cue).length > 0); } } assert.ok(n === 10 && told >= 9, `${only}: ${cue} in ${told} of ${n}`); }
 });
 
 test('the plan of one of them, stretch by stretch', () => {

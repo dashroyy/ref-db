@@ -4,8 +4,8 @@
 import { gainOf, type Volumes } from '../../lib/game/acoustics.ts';
 
 export type Input = 'range' | 'place' | 'tools';
-/** `to`: 'rack' has the volume of the range and 'room' that of the surroundings, and both are heard from the bench too. 'yard' is the place, for the things that move there: they can be ended without its birds. */
-export interface Play { at?: number; gain?: number; rate?: number; pan?: number; to?: Input | 'rack' | 'room' | 'yard'; echo?: number; low?: number }
+/** `to`: 'rack' has the volume of the range and 'room' that of the surroundings, and both are heard from the bench too. 'yard' is the place, for the things that move there: they can be ended without its birds. 'late' is the same, for the few that may be heard longer. */
+export interface Play { at?: number; gain?: number; rate?: number; pan?: number; to?: Input | 'rack' | 'room' | 'yard' | 'late'; echo?: number; low?: number }
 /** A noise that goes on. `turn` once per picture, `rate` for another pitch, `stop` to end it. */
 export interface Roam { turn(now: number): void; rate(v: number, at: number, soon: number): void; stop(at: number): void }
 const MIDDLE = 170; // below this pitch both loudspeakers play the same, Hz
@@ -66,8 +66,8 @@ export function makeDesk(ctx: BaseAudioContext, heard: () => boolean = () => tru
     play(name: string, { at = 0, gain: g = 1, rate = 1, pan = 0, to = 'range', echo = 0, low = 0 }: Play = {}): number {
       const b = heard() ? this.get(name) : null; if (!b || g < 1e-4 || alive.size > 90) return 0; const s = ctx.createBufferSource(), v = ctx.createGain(), used: AudioNode[] = [v]; s.buffer = b; s.playbackRate.value = rate; v.gain.value = g;
       if (low && low < 15000) { const f = pass('lowpass', low, 0.5, v); s.connect(f); used.push(f); } else s.connect(v);
-      const out = to === 'range' ? near : to === 'place' || to === 'yard' ? air : to === 'room' ? room : to === 'rack' ? input.range : input.tools; if (Math.abs(pan) > 0.02) { const p = side(pan, [out]); if (p[0] !== out) used.push(p[0]); v.connect(p[0]); } else v.connect(out);
-      if (echo && (to === 'range' || to === 'place' || to === 'yard')) { const e = gain(echo, to === 'range' ? nearSend : airSend); v.connect(e); used.push(e); } free(s, ...used); single.set(s, { v, to }); s.start(Math.max(ctx.currentTime, at)); return b.duration / rate;
+      const out = to === 'range' ? near : to === 'place' || to === 'yard' || to === 'late' ? air : to === 'room' ? room : to === 'rack' ? input.range : input.tools; if (Math.abs(pan) > 0.02) { const p = side(pan, [out]); if (p[0] !== out) used.push(p[0]); v.connect(p[0]); } else v.connect(out);
+      if (echo && (to === 'range' || to === 'place' || to === 'yard' || to === 'late')) { const e = gain(echo, to === 'range' ? nearSend : airSend); v.connect(e); used.push(e); } free(s, ...used); single.set(s, { v, to }); s.start(Math.max(ctx.currentTime, at)); return b.duration / rate;
     },
     volumes(v: Volumes, soon = 0.03) { const t = ctx.currentTime; master.gain.setTargetAtTime(v.on ? gainOf(v.all) : 0, t, soon); input.range.gain.setTargetAtTime(gainOf(v.range), t, soon); send.range.gain.setTargetAtTime(gainOf(v.range), t, soon); input.place.gain.setTargetAtTime(gainOf(v.place), t, soon); send.place.gain.setTargetAtTime(gainOf(v.place), t, soon); input.tools.gain.setTargetAtTime(gainOf(v.tools), t, soon); },
     /** Open or close the range: from the bench it is not heard. */

@@ -8,7 +8,7 @@ import { ALONE, EXITS, PAIRS, dive, jet, shows, type Exit, type Part, type Run }
 import { CHORES, SKITS } from './skits.ts';
 import { grow, makeTroupe, someone, type Env, type Frame, type Fx, type P3, type Place, type Post, type Skit, type Thing, type Troupe } from './stage.ts';
 import type { Site } from './site.ts';
-import { LATEST, heard, type Noise } from './panic.ts';
+import { heard, inTime, type Noise } from './panic.ts';
 import { BACK, FULL, HOP, LEGS, SETTLE, SHORT, TURN, bendOf, hatAt, hatOf, kicked, legsAt, whirled, opening, papers, pulled, runFx, thud, waits, GAIT, type Legs, type Small } from './toon.ts';
 import { far, inside, makeWays, type Rect, type XZ } from './ways.ts';
 import { propBlocks } from './props.ts';
@@ -205,7 +205,7 @@ export function makeRange(g: Ground) {
     /** Whoever was lifted up when the siren sounded comes down to the side of those below. */
     const down = (i: number, m: Moment, t: number): Moment => { const f = from_[i], a = starts[i], h = f && halts[i], k = f && t < a + 0.3 ? 1 - smooth(a, a + 0.3, t) : 0, x = k && f.x - h[0], z = k && f.z - h[1]; return x || z ? { ...m, x: m.x + k * x, z: m.z + k * z, feet: m.feet.map((q) => ({ ...q, x: q.x + k * x, z: q.z + k * z })) } : m; };
     /** What is heard, where and when. None of it over the end of the count. */
-    const noises: Noise[] = calm ? [] : [...loose, ...bare.filter((q) => q.b < 0).map(({ who, b }): Noise => ({ t: b, cue: 'hat', x: halts[who][0], z: halts[who][1] })), ...out.flatMap((list, i) => heard(list).map(({ t, cue }): Noise => { const { x, z } = down(i, nowOf(pieceAt(list, t), t).m, t); return { t, cue, x, z }; }))].filter((q) => q.t < LATEST).sort((a, b) => a.t - b.t);
+    const noises: Noise[] = calm ? [] : [...loose, ...bare.filter((q) => q.b < 0).map(({ who, b }): Noise => ({ t: b, cue: 'hat', x: halts[who][0], z: halts[who][1] })), ...out.flatMap((list, i) => heard(list).map(({ t, cue }): Noise => { const { x, z } = down(i, nowOf(pieceAt(list, t), t).m, t); return { t, cue, x, z }; }))].filter(inTime).sort((a, b) => a.t - b.t);
     /** Once on a long run they look back at the motor, over the shoulder that is nearer to it. */
     const back = (p: Piece, m: Moment, t: number): Face => { const w = p.way; if (calm || !w || p.act || w.manner !== 'panic' || w.long < 6) return null; const u = (t - p.a) / w.time, k = smooth(0.34, 0.42, u) * (1 - smooth(0.56, 0.64, u)); if (!(k > 0)) return null; const o = along(w, 0.38 * w.time), d = near(facing(o.x, o.z, g.exit, 0), o.h) - o.h; return Math.abs(d) < 0.5 ? null : { h: m.h + 1.7 * Math.sign(d), k, far: 1.7 }; };
     /** One stretch of a panic, as joints. */

@@ -17,6 +17,10 @@ export type Heard = 'step' | 'door' | 'jet' | `panic.${PanicCue}`;
 export interface Noise { t: number; cue: PanicCue; x: number; z: number }
 /** None begins after this, s: the last two seconds belong to the siren and the horn, and a short one shall be over by then. */
 export const LATEST = -2.4;
+/** But a joke without its end is none: these three are the ends of theirs, and may come later, so that they are over one second before the ignition. */
+export const ENDS: readonly PanicCue[] = ['pop', 'knock', 'whoop'], LAST_END = -1.3;
+/** Whether there is still time for it. */
+export const inTime = ({ t, cue }: Pick<Noise, 't' | 'cue'>) => t < (ENDS.includes(cue) ? LAST_END : LATEST);
 /** How long the patter of the legs goes on for each time that it is asked for, s: three steps of the whirl. */
 export const PATTER = 0.3125;
 /** One stretch of a plan, as crew.ts lays them out. */
