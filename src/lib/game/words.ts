@@ -180,7 +180,7 @@ export const WORDS: Record<string, string> = {
   'Place of the nozzle': 'Behind the case, partly inside it, or at the end of a blast tube. Inside, the motor is shorter, but hot gas is on both sides of the nozzle.',
   'Nozzle inside the case ÷ diameter': 'How far the throat moves into the case. The motor gets shorter by it, and a little of the thrust is lost.',
   'Tube length ÷ diameter': 'Length of the blast tube against the case diameter. Something else can stand round it, but the tube adds mass, and its wall is hot from ignition.',
-  'Insert thickness ÷ usual': 'A thin insert is lighter and cheaper. It gets hot sooner, so the throat starts to wear sooner and loses more. Phenolic fills the room behind it.',
+  'Insert thickness, 1 is usual': 'A thin insert is lighter and cheaper. It gets hot sooner, so the throat starts to wear sooner and loses more. Phenolic fills the room behind it.',
   'Tube area ÷ throat area': 'A wide tube keeps the gas slow, so little pressure is lost. A narrow one leaves more room round it.',
   'Exit ÷ outside pressure': 'Pressure of the jet at the exit, the wide end of the nozzle, ÷ that of the air outside. 1 is a perfect match. Below about 0.4 the jet comes off the wall of the cone, and the rest of the cone does nothing. That happens in the tail of nearly every firing.',
   'Jet off the wall': 'At a low pressure the air outside pushes in behind the jet, which then leaves the wall of the cone (separation). The cone beyond that place gives no thrust.',
