@@ -16,7 +16,7 @@ import { joints, type Face } from './joints.ts';
 
 // the outlines themselves are pure: they live in outline.ts, and are handed on here
 export { clampsOn, loneClamp } from '../lib/game/livery.ts';
-export { domeOf, nozzlePath, nozzleStations, outlineOf, overall, piecesOf, sizeOf, spaceOf, wallAt, wearAt, type PartKey, type Pt } from '../lib/game/outline.ts';
+export { domeOf, nozzlePath, nozzleStations, outlineOf, overall, piecesOf, sizeOf, spaceOf, wallAt, type PartKey, type Pt } from '../lib/game/outline.ts';
 
 const MM = 0.001, TAU = 2 * Math.PI;
 export interface Arc { from: number; to: number }
@@ -135,6 +135,8 @@ function standing(s: Piece, arc: Arc, seg: number, small: number, U: number) {
 /** The metal of the aft closure alone, for the stress view, which draws it in grey where its model leaves it out. */
 export const closureMetal = (real: MotorDesign, arc: Arc) => solidsOf(real).filter((s) => s.stuff === 'closure' && s.part === 'closure').flatMap((s) => standing(s, arc, 160, 72, MM * sizeOf(real)));
 
+/** How far the wall of the nozzle stands further out than it is drawn, mm, at a place along the axis, mm; less than 0 under a deposit. `xs`: places at which its line needs a point. */
+export interface Worn { at(x: number): number; xs: number[] }
 export interface Motor {
   group: THREE.Group;
   parts: Record<PartKey, THREE.Group>;
@@ -143,7 +145,7 @@ export interface Motor {
   /** mm burned, glow 0–1, and the web of each length of the charge (`webs` of a Frame), if it has several. `y` may be more than the first of them, so that nothing is left after the burn. */
   setWeb(y: number, burning: number, webs?: ArrayLike<number>): void;
   bore(share: number): number; // m, radius of the port at a share of the arc
-  setWear(atThroat: number): void; // mm, radial, as drawn
+  setWear(worn: Worn | null): void;
   explode(k: number): void;
   spans(k: number): Partial<Record<PartKey, Span>>;
   /** What stands on the case besides its maker: the motor's own name, if it has one (undefined: none), and the paint that it stands on. With '' the case shows nothing at all. */
@@ -198,8 +200,8 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
       const rim = new THREE.InstancedMesh(revolve([[pins.to - 0.3, a], [pins.to - 0.3, a + 0.7], [pins.to + 0.15, a + 0.7], [pins.to + 0.15, a]], FULL, 28, U), M.black, whole.length); put('bolts', rim); rows_.push({ m: rim, at: whole }); } // the edge of each hole, dark
   }
   const pull = (k: number) => { const out = 0.62 * k * 200 * U * 0.45; for (const q of rows_) { const im = q.m as THREE.InstancedMesh; if (!im.isInstancedMesh) { im.position.set(0, out * Math.cos(q.at[0]), out * Math.sin(q.at[0])); continue; } q.at.forEach((th, i) => { const c = Math.cos(th), z = Math.sin(th); im.setMatrixAt(i, new THREE.Matrix4().makeBasis(new THREE.Vector3(0, c, z), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, z, -c)).setPosition(pins!.x * U, out * c, out * z)); }); im.instanceMatrix.needsUpdate = true; im.boundingBox = im.boundingSphere = null; } }; pull(0);
-  let worn = 0;
-  const setWear = (mm: number) => { const k = mm / size; if (Math.abs(k - worn) < 0.04 && (k > 0 || worn === 0)) return; worn = k; const hot = hotParts(real, k), made_ = new Map<string, THREE.BufferGeometry>(); for (const { stuff, own, m } of wearing) { const id = `${stuff} ${own.from}`; let g = made_.get(id); if (!g) { made_.set(id, (g = revolve(hot[stuff], own, small, U))); m.geometry.dispose(); } m.geometry = g; } };
+  let worn: Worn | null = null;
+  const setWear = (w: Worn | null) => { if (w === worn) return; worn = w; const hot = hotParts(real, w?.at, w?.xs), made_ = new Map<string, THREE.BufferGeometry>(); for (const { stuff, own, m } of wearing) { const id = `${stuff} ${own.from}`; let g = made_.get(id); if (!g) { made_.set(id, (g = revolve(hot[stuff], own, small, U))); m.geometry.dispose(); } m.geometry = g; } };
 
   const o = oringOf(real), oring = new THREE.TorusGeometry(o.r * U, o.section * U, 14, seg, arc.to - arc.from);
   // a torus lies in x–y from +x: turn it so that it runs about the motor axis from θ = arc.from

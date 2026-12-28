@@ -29,10 +29,10 @@ test('one quantity, two numbers: each of the three pairs is two things, and the 
   assert.ok(Math.max(at20.tube.peak, at20.ends.peak) < hot.is - 10); assert.equal(hotWall(d, fire(d, { tempC: 60, holds: true }, bb), 0, 180).peak, hot.is); // the same model, another start
   assert.deepEqual(rows.map((r) => r[1]), [`${at20.tube.peak.toFixed(0)} °C`, `${at20.ends.peak.toFixed(0)} °C`, `${hot.is.toFixed(0)} °C at +60 °C`, '180 °C']); assert.equal(heatPairs(at20, null, 60, 180)[2][1], 'not checked'); assert.deepEqual([180.3, 179.8, 184.4].map((v) => heatPairs(at20, v, 60, 180)[2][1]), ['180.3 °C at +60 °C', '180 °C at +60 °C', '184 °C at +60 °C']); for (const [name] of rows) assert.ok(wordFor(name), name);
   // the peak: of the design, and as the gauges read it
-  const q = onTheStand(d, ref, bb).report; assert.equal(ref.peak.toFixed(1), '6.7'); assert.equal(q.peak.v.toFixed(1), '6.5'); assert.match(lowerSay(ref.peak, q.peak.v), /The design says 6\.7 MPa.*reads less/); assert.equal(lowerSay(6.71, 6.69), '');
-  // the first firing and motor 1 of the batch are one motor: 6.9 MPa inside, 6.7 on the gauge
-  const lot = deliver(d, CONTRACT, bb), i = firstOf(lot), shot = fireOne(lot, i), read = onTheStand(d, shot.result!.firing, bb, { seed: 1000 * CONTRACT.seed + i + 1 }).report; assert.equal(i, 0); assert.equal(shot.result!.firing.peak.toFixed(1), '6.9'); assert.equal(read.peak.v.toFixed(1), '6.7');
-  assert.match(gaugeLine({ q: read, first: true }), /motor that you fired first.*6\.7 MPa, 78\.4 kN·s and 5\.88 s/); assert.doesNotMatch(gaugeLine({ q: read, first: false }), /fired first/); assert.doesNotMatch(gaugeLine(null), /gauges/);
+  const q = onTheStand(d, ref, bb).report; assert.equal(ref.peak.toFixed(1), '6.7'); assert.equal(q.peak.v.toFixed(1), '6.6'); assert.match(lowerSay(ref.peak, q.peak.v), /The design says 6\.7 MPa.*reads less/); assert.equal(lowerSay(6.71, 6.69), '');
+  // the first firing and motor 1 of the batch are one motor: 7.0 MPa inside, 6.9 on the gauge
+  const lot = deliver(d, CONTRACT, bb), i = firstOf(lot), shot = fireOne(lot, i), read = onTheStand(d, shot.result!.firing, bb, { seed: 1000 * CONTRACT.seed + i + 1 }).report; assert.equal(i, 0); assert.equal(shot.result!.firing.peak.toFixed(1), '7.0'); assert.equal(read.peak.v.toFixed(1), '6.9');
+  assert.match(gaugeLine({ q: read, first: true }), /motor that you fired first.*6\.9 MPa, 78\.7 kN·s and 5\.81 s/); assert.doesNotMatch(gaugeLine({ q: read, first: false }), /fired first/); assert.doesNotMatch(gaugeLine(null), /gauges/);
 });
 
 test('the check without an order has the numbers of the review and of the results, and asks for no impulse', () => {

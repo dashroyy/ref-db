@@ -7,7 +7,7 @@ import { solve } from '../src/lib/thermal.ts';
 import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, fieldsOf, getField, randomDesign, readDesign, review, setField, setPort, toContract } from '../src/lib/game/contract.ts';
 import { INSULATION, isGame } from '../src/lib/game/stock.ts';
 import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
-import { LOOK_MOTOR as D, endInsulOf, fire, grainOd, metalOf, segmentsOf, wearRate, GAME_PROPELLANT as P, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
+import { LOOK_MOTOR as D, endInsulOf, fire, grainOd, metalOf, segmentsOf, GAME_PROPELLANT as P, type MotorDesign } from '../src/lib/game/motor.ts';
 import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, gasIn, gasTemp, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
@@ -48,14 +48,14 @@ test('the nozzle: graphite is hot right through, and the back of the phenolic st
   for (const v of H.nozzleAt(f.burnTime + 299)) assert.ok(v >= T_AIR - 0.01 && v < T_FLAME);
 });
 
-test('the throat wears at the rate of the nozzle page, and the pressure falls as (D0/D)^(2/(1-n))', () => {
+test('the throat of the pictures is the wall of the throat, and the pressure falls as (D0/D)^(2/(1-n))', () => {
   const none = fire(D, { tempC: 20, wear: 0 }), last = f.frames[f.frames.length - 1];
   assert.equal(none.frames[none.frames.length - 1].throat, D.throatD);
-  const wear = (g: Frame) => 2 * wearRate(D, g.p, g.throat).rate; let grown = 0; for (let i = 1; i < f.frames.length; i++) grown += ((wear(f.frames[i]) + wear(f.frames[i - 1])) / 2) * (f.frames[i].t - f.frames[i - 1].t);
-  near(last.throat - D.throatD, grown, 5e-3); // the firing takes the mean over each step, and the last one ends at no pressure
+  const l = f.throat!, end = l.t.length - 1; let grown = 0; for (let i = 1; i <= end; i++) grown += ((l.rate[i] + l.rate[i - 1]) / 2) * (l.t[i] - l.t[i - 1]);
+  near(l.lost[end], grown, 0.02); near(last.throat - D.throatD, 2 * (l.lost[end] - l.dep[end]), 1e-6); // the rates of its wall, added up
   // at the same web the law of the page holds, but for the little that the flow along the port changes with the throat
   const y = 25, at = (q: typeof f) => { const i = q.frames.findIndex((v) => v.y >= y), a = q.frames[i - 1], b = q.frames[i], k = (y - a.y) / (b.y - a.y); return { p: a.p + k * (b.p - a.p), throat: a.throat + k * (b.throat - a.throat) }; };
-  const [a, b] = [0.1, 0].map((w) => at(fire(D, { tempC: 20, wear: w, erosion: 0, off: ['combustion'] }))); near(a.p / b.p, (D.throatD / a.throat) ** (2 / (1 - P.n)), 1e-3);
+  const [a, b] = [1, 0].map((w) => at(fire(D, { tempC: 20, wear: w, erosion: 0, off: ['combustion'] }))); near(a.p / b.p, (D.throatD / a.throat) ** (2 / (1 - P.n)), 1e-3);
   assert.ok(f.burnTime > none.burnTime && f.peak < none.peak);
 });
 
@@ -179,7 +179,7 @@ test('the metal behind the throat is read inside the metal, and at its hottest, 
 });
 
 test('the case is cold while it works: its temperature when the burn ends, and its hottest moment minutes later', () => {
-  const b = peaks(SANDBOX), g = hold(SANDBOX); near(b.tube.end, 59, 0.02); near(b.ends.end, 59, 0.02); near(b.tube.peak, 142, 0.01); near(b.tube.when, 114, 0.02); near(b.ends.peak, 128, 0.01); near(b.ends.when, 280, 0.02);
+  const b = peaks(SANDBOX), g = hold(SANDBOX); near(b.tube.end, 59, 0.02); near(b.ends.end, 59, 0.02); near(b.tube.peak, 143.8, 0.01) /* 142 until version 6, when the throat wore from the first moment and the pressure was lower */; near(b.tube.when, 114, 0.02); near(b.ends.peak, 128, 0.01); near(b.ends.when, 280, 0.02);
   const h = heatOf(SANDBOX, g, []), T = (t: number) => h.outside(t, 0, 0); assert.ok(T(b.tube.when) > T(b.tube.when - 60) && T(b.tube.when) > T(b.tube.when + 60)); // T1 of the page sees the same moment
   for (const at of ['tube', 'ends'] as const) near(peaks(SANDBOX, 60, 4)[at].when, b[at].when, 0.02); const c = peaks(SANDBOX, -40); assert.ok(c.tube.end < -30 && c.tube.when > 100);
   // a warm case behind very thick insulation only cools: it was never hotter than at the start

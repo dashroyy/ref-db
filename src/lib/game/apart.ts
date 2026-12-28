@@ -8,7 +8,7 @@
 // The steps are rounded so that they add up as they are printed.
 import type { BurnBack } from '../grain.ts';
 import { degrees } from './contract.ts';
-import { P_AMB, THROAT_WEAR, T_REF, fire, propOf, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { P_AMB, T_REF, fire, propOf, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 import { RIG, onTheStand, type Num, type Report } from './record.ts';
 import { QUANTITIES, digitsFor, type Quantity } from './sweep.ts';
 
@@ -31,7 +31,7 @@ export function* apartOf(d: MotorDesign, bb: BurnBack, f: Firing, c: FiringCondi
   if (sealed && c.built) add('built', 'This motor, as it was made', 'Burn rate, burning area and throat are never quite as drawn, and there may be a flaw in the charge. The report of the batch tells them apart.', { built: c.built, cracks: c.cracks });
   else if (c.built) add('built', 'Scatter of the build', `Against the drawing: burn rate ${pc(c.built.rate - 1)}, burning area ${pc(c.built.area - 1)}, throat area ${pc(c.built.throat - 1)}.`, { built: c.built });
   if (c.cracks?.count && !sealed) add('flaw', 'Flaw in the charge', `${Number.isInteger(c.cracks.count) ? `${some(c.cracks.count, 'crack')}, ${+c.cracks.depth.toFixed(1)} mm deep. ` : ''}More surface burns at first, and that propellant is missing later.`, { cracks: c.cracks });
-  if (c.wear !== undefined && Math.abs(c.wear - THROAT_WEAR.rate) > 1e-9) add('wear', 'Wear of the throat', `Set on the stand: ${+c.wear.toFixed(2)} mm/s of graphite at 7 MPa, instead of ${THROAT_WEAR.rate.toFixed(2)}.`, { wear: c.wear });
+  if (c.wear !== undefined && Math.abs(c.wear - 1) > 1e-9) add('wear', 'Wear of the throat', c.wear ? `Set on the stand: ${+c.wear.toFixed(2)} times the wear that the model has.` : 'Set on the stand: a throat that stays as it was made.', { wear: c.wear });
   if (c.erosion !== undefined && Math.abs(c.erosion - 1) > 1e-9) add('erosion', 'Erosive burning', `Set on the stand: ${+c.erosion.toFixed(1)} times that of the model.`, { erosion: c.erosion });
 
   // fine enough for the ±, which is never printed as nothing

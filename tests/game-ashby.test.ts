@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { wearIndex } from '../src/lib/game/erosion.ts';
 import { DOT, FIRST, LINE, axesOf, briefOf, chartOf, nextOf, sayValue, withUnit, type Chart } from '../src/lib/game/ashby.ts';
 import { SANDBOX } from '../src/lib/game/contract.ts';
 import { CASE, CHARGE, HOT } from '../src/lib/game/cost.ts';
@@ -18,13 +19,13 @@ test('a chart is there for the materials and the propellants, and its numbers ar
   assert.deepEqual(lists.map((c) => c.key).sort(), ['caseMat', 'closureMat', 'coneMat', 'insert', 'insul', 'propellant', 'sealMat']);
   for (const c of [...lists, many]) { const all = axesOf(c); assert.ok(all.length > 1 && new Set(all.map((a) => a.key)).size === all.length); assert.ok(FIRST[c.key][0] !== FIRST[c.key][1] && FIRST[c.key].every((k) => all.some((a) => a.key === k)), c.key); for (const a of all) for (const o of c.options) { const v = a.of(o); if (a.key === 'tough' && !(o.v in TOUGH)) assert.equal(v, undefined, o.v); else assert.ok(Number.isFinite(v), `${c.key} ${a.key} ${o.v}`); } }
   const c = choiceOf('caseMat'), d6ac = Object.fromEntries(axesOf(c).map((a) => [a.key, a.of(option(c, 'd6ac'))])); assert.deepEqual({ ...d6ac, light: Math.round(d6ac.light!) }, { density: 7850, strength: 1520, light: 194, tough: 70, hot: 400, k: 43, price: CASE.d6ac[0] });
-  assert.equal(axis(choiceOf('insert'), 'price').of(option(choiceOf('insert'), 'pyro')), HOT.pyro[0]); assert.equal(axis(choiceOf('insert'), 'wear').of(option(choiceOf('insert'), 'cc')), INSERTS.cc.wear);
+  assert.equal(axis(choiceOf('insert'), 'price').of(option(choiceOf('insert'), 'pyro')), HOT.pyro[0]); assert.equal(axis(choiceOf('insert'), 'wear').of(option(choiceOf('insert'), 'cc')), wearIndex(INSERTS.cc)); assert.equal(axis(choiceOf('coneMat'), 'wear').of(option(choiceOf('coneMat'), 'cphen')), 1); assert.equal(axis(choiceOf('propellant'), 'attack').of(option(choiceOf('propellant'), 'a')), 1);
   const [first] = many.options; assert.ok(first.made && Math.abs(axis(many, 'rate').of(first)! - 4) < 1e-9 && axis(many, 'cstar').of(first) === 1420); assert.equal(axis(many, 'price').of(first), CHARGE.a[0]); // an own propellant has its own numbers, and costs what the listed one costs that it was made from
 });
 
 test('a number that is a game value has its star on the chart, and only that one', () => {
   const star = (key: string, a: string) => { const c = choiceOf(key); return c.options.filter((o) => axis(c, a).star?.(o)).map((o) => o.v); };
-  assert.deepEqual(star('caseMat', 'hot'), ['glass']); assert.deepEqual(star('caseMat', 'density'), []); assert.deepEqual(star('insul', 'hot'), Object.keys(INSULATION).filter((v) => INSULATION[v].game?.includes('char'))); assert.ok(star('insert', 'wear').includes('fine') && !star('insert', 'wear').includes('graphite'));
+  assert.deepEqual(star('caseMat', 'hot'), ['glass']); assert.deepEqual(star('caseMat', 'density'), []); assert.deepEqual(star('insul', 'hot'), Object.keys(INSULATION).filter((v) => INSULATION[v].game?.includes('char'))); assert.deepEqual([star('insert', 'wear').length, star('coneMat', 'wear').length, star('propellant', 'attack').length], [9, 6, 12]); /* what the game works out with its own numbers */
   const c = choiceOf('insul'), q = chartOf(c, axis(c, 'density'), axis(c, 'wear'), { W: 303, H: 330 }, wide, 'epdm')!; assert.deepEqual(q.points.filter((p) => p.name.endsWith('*')).map((p) => p.o.v), ['cork', 'cotton']); assert.ok(chartOf(c, axis(c, 'density'), axis(c, 'price'), { W: 303, H: 330 }, wide)!.points.every((p) => !p.name.includes('*')));
   assert.equal(withUnit(axis(c, 'price'), 12), '£12/kg'); assert.equal(withUnit(axis(c, 'wear'), 0.35, true), '0.35* mm/s'); assert.equal(sayValue(-20), '−20'); assert.equal(sayValue(7850), '7850'); assert.equal(sayValue(19300), '19,300'); assert.equal(sayValue(17012.4), '17,012');
 });

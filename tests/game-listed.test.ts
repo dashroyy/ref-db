@@ -24,7 +24,8 @@ function rowsOf(d: MotorDesign, o: Order, key: string): Map<string, RowSays> {
   return out;
 }
 /** The beginner's contract 2 at its fourth check: slots at the nozzle end, a round bore, the sizes of the lesson and a wall of 1.1 mm. */
-const SLED = (() => { const m = MISSIONS[1]; let d = swap(m.draft, choiceOf('rear'), 'slots', true, 32).design; d = swap(d, choiceOf('port'), 'circular', true, 32).design; for (const [k, v] of [['rear.share', 0.3], ['rear.slots', 10], ['rear.slotD', 152], ['wall', 1.1]] as const) d = setField(d, k, v); return { d, o: m.order }; })();
+// the share and the width of the slots put the boost just over its limit of 2.4 with the fine march, and just under it with the quick one
+const SLED = (() => { const m = MISSIONS[1]; let d = swap(m.draft, choiceOf('rear'), 'slots', true, 32).design; d = swap(d, choiceOf('port'), 'circular', true, 32).design; for (const [k, v] of [['rear.share', 0.31], ['rear.slots', 10], ['rear.slotW', 9], ['rear.slotD', 152], ['wall', 1.1]] as const) d = setField(d, k, v); return { d, o: m.order }; })();
 
 for (const m of MISSIONS) test(`one number of missed lines: ${m.name}, every option of every list`, () => {
   const d = m.draft, o = m.order, now = card(d, o); let n = 0;
@@ -39,7 +40,7 @@ test('the cause of "4 lines missed" beside "3 of 8 lines not met": the quick bur
   assert.ok(onCard.checks.find((c) => c.key === 'boost')!.pass && !quick.checks.find((c) => c.key === 'boost')!.pass);
   assert.equal(missed(linesOfOption(d, o)), 3, 'the list counts with the check of the card now');
   for (const { option, no } of offered(choiceOf('insul'), d, o)) { if (no) continue; const e = withOption(d, choiceOf('insul'), option.v); assert.equal(missed(linesOfOption(e, o)), missed(card(e, o)), option.v); }
-  const rows = rowsOf(d, o, 'insul'); assert.equal(rows.get('epdm')!.text, '3 lines missed'); assert.deepEqual([rows.get('cork')!.text, rows.get('cork')!.more, rows.get('cork')!.tone], ['2 lines missed', 'Case heat 248 °C → 148 °C', 'good']);
+  const rows = rowsOf(d, o, 'insul'); assert.equal(rows.get('epdm')!.text, '3 lines missed'); assert.deepEqual([rows.get('cork')!.text, rows.get('cork')!.more, rows.get('cork')!.tone], ['2 lines missed', 'Case heat 250 °C → 148 °C', 'good']);
   const picker = read('game/picker.ts'); assert.match(picker, /linesOfOption\(e\.d!, at!\.order\)/); assert.ok(!/linesFor\(/.test(picker), 'the list has no check of its own');
 });
 
@@ -56,9 +57,9 @@ test('honest rows, contract 1: the light cases name the rows that move what they
 
 test('honest rows, contract 2: the step of the lesson is not red, and says which row moves the line that it would miss', () => {
   const m = MISSIONS[1], rear = rowsOf(m.draft, m.order, 'rear'), port = rowsOf(m.draft, m.order, 'port');
-  assert.deepEqual([rear.get('same')!.text, rear.get('same')!.more, rear.get('same')!.tone], ['2 lines missed', 'Strong start 0.86', '']);
-  assert.deepEqual([rear.get('slots')!.text, rear.get('slots')!.more, rear.get('slots')!.tone], ['3 lines missed', 'Strong start 0.86 → 0.97; new: Case heat, moved by Insulation', '']);
-  assert.match(port.get('circular')!.more, /^Strong start 0\.86 → 0\.43; meets Steadiness; new: /); assert.equal(port.get('rod')!.tone, 'good');
+  assert.deepEqual([rear.get('same')!.text, rear.get('same')!.more, rear.get('same')!.tone], ['2 lines missed', 'Strong start 0.85', '']);
+  assert.deepEqual([rear.get('slots')!.text, rear.get('slots')!.more, rear.get('slots')!.tone], ['3 lines missed', 'Strong start 0.85 → 0.96; new: Case heat, moved by Insulation', '']);
+  assert.match(port.get('circular')!.more, /^Strong start 0\.85 → 0\.42; meets Steadiness; new: /); assert.equal(port.get('rod')!.tone, 'good');
   for (const all of [rear, port]) for (const [v, r] of all) assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|larger|smaller|raise|lower|increase|reduce|\d\s?(mm|MPa|°C|kN)/i.test(r.text + r.more), `${v}: no direction and no amount`);
 });
 
@@ -66,8 +67,8 @@ test('a row says how far the line in hand moves, and its numbers are those of th
   const { forecastOf } = await import('../src/lib/game/forecast.ts'); const m = MISSIONS[1], d = m.draft, o = m.order, now = linesOfOption(d, o), c = choiceOf('rear');
   for (const line of ['boost', 'sustain']) for (const { option } of offered(c, d, o)) { const own = c.now(d) === option.v, e = withOption(d, c, option.v), r = rowSays({ key: 'rear', own, d: e, now, to: linesOfOption(e, o), line }), was = now.checks.find((q) => q.key === line)!, is = forecastOf(e, o).checks.find((q) => q.key === line)!, short = line === 'boost' ? 'Strong start' : 'Steadiness';
     assert.ok(r.more.startsWith(own || is.value === was.value ? `${short} ${was.value}` : `${short} ${was.value} → ${is.value}`), `${option.v} ${line}: ${r.more}`); }
-  assert.equal(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o), line: 'boost' }).more, 'Strong start 0.86 → 0.97; new: Case heat, moved by Insulation');
-  assert.match(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o) }).more, /^Strong start 0\.86 → 0\.97;/, 'without a line in hand: the first that the motor misses');
+  assert.equal(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o), line: 'boost' }).more, 'Strong start 0.85 → 0.96; new: Case heat, moved by Insulation');
+  assert.match(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o) }).more, /^Strong start 0\.85 → 0\.96;/, 'without a line in hand: the first that the motor misses');
   const panel = read('game/panel.ts'), picker = read('game/picker.ts'); assert.match(panel, /missed: !sandbox && !!checked && !\(checked\.d === design && checked\.r\.pass\), line: came\?\.line \}\)/, 'also for a motor that has changed since its check'); assert.match(picker, /to: e\.lines, line: at!\.line \}\)/);
 });
 
