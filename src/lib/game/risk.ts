@@ -7,7 +7,7 @@
 import type { BurnBack } from '../grain.ts';
 import { moneyOf, netOf } from './company.ts';
 import { isWound } from './make.ts';
-import { CHANCE, atLeastOne, chanceWord, choicesOf, percent, planOf, pounds, shareLost, soundOf, type Terms } from './making.ts';
+import { CHANCE, addedIn, atLeastOne, chanceWord, choicesOf, percent, planOf, pounds, shareLost, soundOf, type Terms } from './making.ts';
 import { massOf } from './mass.ts';
 import { bidFrom, worthOf } from './worth.ts';
 import type { MotorDesign } from './motor.ts';
@@ -29,7 +29,7 @@ export function* riskSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<vo
   const each = p.bill.each, leaves = netOf(moneyOf(o, p.bill, 0, { state: 'accepted', total: 0 })); if (p.any < EVEN && each <= leaves) return null;
   const at: Choice[] = cause === 'charge' ? ['charge'] : cause === 'flaw' ? ['look', 'proof'] : [], to: { key: Choice; value: unknown; p: Plan; gain: number }[] = [];
   const charge = soundOf(d, bb, t).b.charge, worth = (e: MotorDesign, q: Plan) => worthOf(o, bidFrom(massOf(e, charge).total, q)), now = worth(d, p);
-  for (const c of choicesOf(d)) if (at.includes(c.key)) for (const q of c.options) if (!q.chosen) { yield; const plan = planOf(q.design, bb, t); to.push({ key: c.key, value: q.value, p: plan, gain: worth(q.design, plan) - now }); }
+  for (const c of choicesOf(d, addedIn(t))) if (at.includes(c.key)) for (const q of c.options) if (!q.chosen) { yield; const plan = planOf(q.design, bb, t); to.push({ key: c.key, value: q.value, p: plan, gain: worth(q.design, plan) - now }); }
   // of those that take a good part of the losses away, the one that gains most points in the bid: its row on Make says the same number (bestOption). With no points to gain, the one that is cheapest with the motors that are still lost
   const sum = (q: Plan) => q.cost * t.qty + q.lost * each, helps = to.filter((q) => shareLost(q.p) <= HELPS * lost), best = helps.filter((q) => q.gain > 0.05).sort((a, b) => b.gain - a.gain)[0] ?? helps.sort((a, b) => sum(a.p) - sum(b.p))[0], fix = best ? { key: best.key, value: best.value, one: best.p.cost - p.cost, days: apart(best.p.days, p.days, wholes), p: best.p } : null;
   return { any: p.any, cause, each, leaves, fix, text: say(d, t.qty, p, { any: p.any, cause, each, leaves, fix }) };

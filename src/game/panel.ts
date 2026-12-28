@@ -8,7 +8,7 @@ import { MOST_OWN, UNNAMED_MIX, mixOf, sameMix } from '../lib/game/ownmix.ts';
 import { LONGEST, cleanName } from '../lib/game/naming.ts';
 import { CUSTOMERS, GENERATOR, codeFor, readCode, startFor } from '../lib/game/orders.ts';
 import { AGAIN, isOld, callOf, drawOrder, joined, lockCall, readDesk, readDraw, stowed, turnTo, unstowed, type First } from '../lib/game/desk.ts';
-import { missionOf } from '../lib/game/missions.ts';
+import { missionOf, specialOf } from '../lib/game/missions.ts';
 import { keepOrder, keptOrder } from './kept.ts';
 import { reads } from './campaign.ts';
 import { CALL_SHARE, compare, weighed } from '../lib/game/score.ts';
@@ -335,7 +335,7 @@ export function makePanel(hooks: PanelHooks) {
       h('dl', { className: 'block' }, ...([['Order no.', order.code], ['Motors', `${order.qty} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
       h('div', { className: 'order-links' }, link('about', 'The order', fresh && !low()), h('button', { type: 'button', className: 'textual', 'data-k': 't-rules', textContent: 'How it is scored', 'aria-haspopup': 'dialog', onclick: () => scored.open() }), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
       ...(about ? [h('div', { className: 'told', 'data-k': 'about' }, h('p', {}, ...lettered(order.text.join(' '))), ...(began ? [] : [h('button', { type: 'button', textContent: 'Start again from the first draft', onclick: () => set(startFor(order)) })]), ...(mission ? [reads('Read first', mission.before, hooks.site)] : []))] : []),
-      ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, mission?.bench ?? 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : []), // the one sentence that a first visit needs: never folded
+      ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, mission?.bench ?? specialOf(order.code)?.bench ?? 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : []), // the one sentence that a first visit needs: never folded
       ...nozzleBox(design, hooks.lead), // above the lines: it is why they are missed
       h('div', { className: `checks lines${low() && !now && !old ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, fore?.turns ? `Forecast${fore.busy ? ' …' : ''}` : old ? 'Last check …' : 'Design'), h('span', {}, 'Order')), ...rows),
       ...(films.met ? [] : [filmHint()]),

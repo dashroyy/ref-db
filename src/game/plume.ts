@@ -114,7 +114,7 @@ void main(){
     vec4 f = field(X, max(0.0, r * (1.0 + turb * smoothstep(0.1, 1.1, r)) ));
     // for the sensors. The solution is a mean. A real edge is made of eddies: smoke or clean air, and little in between
     float far = max(1.0, X / 37.0), wide = r / far, edge = 0.05 + 0.34 * smoothstep(3.0, 30.0, X) * n1 + 0.16 * smoothstep(1.0, 12.0, X) * (1.0 - n2);
-    float Y = clamp(f.a, 0.0, 1.0); Y *= smoothstep(edge * (0.55 - 0.25 * c2), edge * (1.25 + 0.9 * c2), Y * far) * smoothstep(1.0, 0.75, r / (1.7 + SLOPE * X)) * smoothstep(6.5, 4.5, wide); if (Y < 0.006) continue;
+    float Y = clamp(f.a, 0.0, 1.0); Y *= smoothstep(edge * (0.55 - 0.25 * c2), edge * (1.25 + 0.9 * c2), Y * far) * smoothstep(1.0, 0.75, r / (1.7 + SLOPE * X)) * smoothstep(6.5, 4.5, wide); Y *= smoothstep(-0.1, 0.9, X + 0.5 * (n2 - 0.5)); if (Y < 0.006) continue; // the lip hides the first of it: the jet comes out of the nozzle and does not begin as a wall. Drawn
     float fade = smoothstep(uLen, uLen * 0.4, x), Tk = 1000.0 * f.z + 3400.0 * uFlame * Y * (1.0 - Y) * smoothstep(0.02, 0.3, Y) * exp(-X / 75.0), rho = 352.0 / Tk * exp(f.y);
     float load = Y * rho, cold = 1.0 - smoothstep(330.0, 520.0, Tk), sig = load * (uAsh + uHaze * cold) + uSoot * Y * 0.2, gas = load * 1.6, k = (sig + gas * 0.15) * fade * on;
     if (uView < 1.5) { float e = 1.0 - exp(-(load * uOut * (uBand + 0.05 * uHaze * cold) + 0.01 * uSoot * Y) * fade * on * ds); band += clear * e * inBand(Tk - 273.0); clear *= 1.0 - e; continue; } // infrared, 8 to 14 µm: each layer sends out what a black body of its temperature would, times its emissivity, 1 − exp(−what its particles take up), and hides that share of the layers behind it

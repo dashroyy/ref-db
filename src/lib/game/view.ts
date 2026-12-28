@@ -122,5 +122,7 @@ export function makePace(at: Step, n = 60, first: Step = at) {
     },
   };
 }
+/** Whether the edges of the finished picture are smoothed (SMAA): always where it is drawn with several samples to a point, and on a touch screen at the lowest quality too, for its small picture showed stairs on every edge. `rough`: this machine could not keep up. */
+export const smoothed = (samples: number, touch: boolean, rough: boolean) => samples > 0 || (touch && !rough);
 /** How far the axis of a second motor lies above that of the first one, mm, when both stand in one picture: between them is a third of the wider one. */
 export const heightOf = (dia: number, above: number) => (dia + above) / 2 + Math.max(dia, above) / 3;

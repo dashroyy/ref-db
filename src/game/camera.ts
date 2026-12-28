@@ -4,12 +4,16 @@ import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { fitView, type Inset, type V3 } from '../lib/game/view.ts';
 
-/** Where the camera stands, what it looks at, and how far (px) the middle of the view is moved off the middle of the picture. */
-export type Place = readonly [pos: readonly number[], target: readonly number[], shift?: readonly number[]];
+/** The lens, as its full upright angle, in degrees: the usual one, and the long one of the elevations, for which the camera stands nine times as far away. Its lines are parallel to within a hundredth of the size of the motor, as on a drawing. */
+export const LENS = 34, LONG_LENS = 4;
+/** Where the camera stands, what it looks at, how far (px) the middle of the view is moved off the middle of the picture, and its lens if that is not the usual one. */
+export type Place = readonly [pos: readonly number[], target: readonly number[], shift?: readonly number[], lens?: number];
 
 export function makeCamera(cam: THREE.PerspectiveCamera, ctl: OrbitControls, on: { wake(): void; taken(): void; back(): void; jump: boolean }) {
   const from = new THREE.Spherical(), to = new THREE.Spherical(), s = new THREE.Spherical(), v = new THREE.Vector3(), t0 = new THREE.Vector3(), t1 = new THREE.Vector3(), shift = [0, 0], s0 = [0, 0], s1 = [0, 0], held = new THREE.Vector3(), aim = new THREE.Vector3(), a1 = new THREE.Vector3(), a2 = new THREE.Vector3();
-  let at = 1, long = 0.5, W = 1, H = 1, down = false;
+  const half = (deg: number) => Math.tan((deg * Math.PI) / 360), far = { min: 0.25, max: 9 }; let at = 1, long = 0.5, W = 1, H = 1, down = false, k0 = half(cam.fov), k1 = k0, k = k0; // k: half the height of the picture at a distance of 1
+  /** The lens of angle 2 atan(k). A longer one stands further off, so that the motor stays as large, and what is nearest to it is moved off too, or the depth of the picture would lose its fineness. */
+  const glass = () => { const f = half(LENS) / k; cam.fov = (Math.atan(k) * 360) / Math.PI; cam.near = 0.03 * f ** 1.5; ctl.minDistance = far.min * f; ctl.maxDistance = far.max * f; };
   const lens = () => { if (shift[0] || shift[1]) cam.setViewOffset(W, H, -shift[0], -shift[1], W, H); else cam.clearViewOffset(); };
   /** The controls keep turning a little after a drag. This ends it. */
   const still = () => { ctl.enableDamping = false; ctl.update(); ctl.enableDamping = true; };
@@ -22,20 +26,22 @@ export function makeCamera(cam: THREE.PerspectiveCamera, ctl: OrbitControls, on:
   return {
     /** The size of the picture, px. */
     size(w: number, h: number) { W = w; H = h; cam.aspect = w / h; lens(); cam.updateProjectionMatrix(); },
+    /** How near and how far away the player may go, m, with the usual lens. */
+    limits(min: number, max = far.max) { far.min = min; far.max = max; glass(); }, /** The lens that it has, or is on its way to, degrees. */ get lens() { return (Math.atan(at < 1 ? k1 : k) * 360) / Math.PI; },
     /** Go to a place in `time` seconds, or at once. */
     go(p: Place, time = 0.5) {
-      still(); t0.copy(ctl.target); t1.set(...(p[1] as [number, number, number])); from.setFromVector3(v.copy(cam.position).sub(t0)); to.setFromVector3(v.set(...(p[0] as [number, number, number])).sub(t1)); s0[0] = shift[0]; s0[1] = shift[1]; s1[0] = p[2]?.[0] ?? 0; s1[1] = p[2]?.[1] ?? 0;
+      still(); t0.copy(ctl.target); t1.set(...(p[1] as [number, number, number])); from.setFromVector3(v.copy(cam.position).sub(t0)); to.setFromVector3(v.set(...(p[0] as [number, number, number])).sub(t1)); s0[0] = shift[0]; s0[1] = shift[1]; s1[0] = p[2]?.[0] ?? 0; s1[1] = p[2]?.[1] ?? 0; k0 = k; k1 = half(p[3] ?? LENS);
       while (to.theta - from.theta > Math.PI) to.theta -= 2 * Math.PI; while (to.theta - from.theta < -Math.PI) to.theta += 2 * Math.PI; // the short way round
       at = 0; long = on.jump ? 0 : time; if (!long) this.step(0); on.wake();
     },
     /** How far the place it is going to, or stands at, is from another one: 0 is the same. */
     off(p: Place) { v.set(...(p[0] as [number, number, number])); const a = at < 1 ? t1 : ctl.target, b = at < 1 ? a1.setFromSpherical(to).add(t1) : cam.position, r = v.distanceTo(a2.set(...(p[1] as [number, number, number]))) || 1, q = at < 1 ? s1 : shift; return b.distanceTo(v) / r + a.distanceTo(a2) / r + Math.hypot(q[0] - (p[2]?.[0] ?? 0), q[1] - (p[2]?.[1] ?? 0)) / H; },
     step(dt: number) {
-      if (at >= 1 || down) return; at = long ? Math.min(1, at + dt / long) : 1; const k = at < 0.5 ? 4 * at ** 3 : 1 - (2 - 2 * at) ** 3 / 2, mix = (a: number, b: number) => a + (b - a) * k;
-      ctl.target.lerpVectors(t0, t1, k); s.set(Math.exp(mix(Math.log(from.radius), Math.log(to.radius))), mix(from.phi, to.phi), mix(from.theta, to.theta)); shift[0] = mix(s0[0], s1[0]); shift[1] = mix(s0[1], s1[1]); lens(); put();
+      if (at >= 1 || down) return; at = long ? Math.min(1, at + dt / long) : 1; const u = at < 0.5 ? 4 * at ** 3 : 1 - (2 - 2 * at) ** 3 / 2, mix = (a: number, b: number) => a + (b - a) * u;
+      k = Math.exp(mix(Math.log(k0), Math.log(k1))); glass(); ctl.target.lerpVectors(t0, t1, u); s.set(Math.exp(mix(Math.log(from.radius * k0), Math.log(to.radius * k1))) / k, mix(from.phi, to.phi), mix(from.theta, to.theta)); shift[0] = mix(s0[0], s1[0]); shift[1] = mix(s0[1], s1[1]); lens(); put();
     },
     /** Where the camera stands now. */
-    place: (): Place => [cam.position.toArray(), ctl.target.toArray(), [...shift]],
+    place: (): Place => [cam.position.toArray(), ctl.target.toArray(), [...shift], (Math.atan(k) * 360) / Math.PI],
     stop, get moving() { return at < 1; }, get held() { return down; },
     /** Arrow keys turn, + and − zoom. Returns false for a key that it does not know. */
     key(k: string, far = 1): boolean {

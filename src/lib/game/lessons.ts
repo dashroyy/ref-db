@@ -20,7 +20,7 @@ export function seen(d: MotorDesign, f: Firing, bb: BurnBack): Seen {
 }
 export interface Goal { label: string; now(s: Seen): string; ok(s: Seen): boolean }
 /** `showed`: its recipe in one line, for the contract that it was opened from. It stands under a missed line there, so it names what decides, never a direction or an amount. Every lesson has one; the file of a lost motor has none. */
-export interface Lesson { key: string; title: string; showed?: string; part: string; task: string; hint: string; why: string; page: string; start: MotorDesign; goals: Goal[]; answer: MotorDesign; make?: boolean } // make: it is done in the Make tab
+export interface Lesson { key: string; title: string; showed?: string; part: string; task: string; hint: string; why: string; page: string; start: MotorDesign; goals: Goal[]; answer: MotorDesign; make?: boolean; qty?: number } // make: it is done in the Make tab. qty: the batch that it plans, if that is not 12
 
 const with_ = (d: MotorDesign, o: Record<string, number>) => Object.entries(o).reduce((e, [k, v]) => setField(e, k, v, true), d);
 const between = (label: string, of: (s: Seen) => number, lo: number, hi: number, unit = '', k = 1): Goal => ({
@@ -42,6 +42,12 @@ const pick = (d: MotorDesign, o: Record<string, string>) => Object.entries(o).re
 /** The pressure at the front when 97% of the web has burned ÷ that at ignition: the main burn of the trace, without its tail. */
 const held = (s: Seen) => { const on = s.f.frames.filter((q) => Math.max(q.y, q.yAft) <= 0.97 * s.bb.web); return on[on.length - 1].pHead / on[0].pHead; }, opened = (s: Seen) => 100 * ((s.f.frames[s.f.frames.length - 1].throat / s.f.frames[0].throat) ** 2 - 1), spread = (s: Seen) => (s.d.exitD / s.d.throatD) ** 2;
 const rod = pick(setPort(SANDBOX, 'rod'), { insert: 'moulded' }), checked = setMake(with_(round, { d: 70, wall: 1.4, insulation: 2, endInsulation: 9, throatD: 43, exitD: 122 }), { look: 'both', proof: 1.25 }), waits = pick(SANDBOX, { insert: 'cc' });
+
+/** The plan of another batch than 12, for a lesson with a `qty` of its own. Its goals read this one, and the Make tab shows the same. */
+const planIn = (n: number) => (s: Seen) => planOf(s.d, s.bb, termsOf(n)), fewIn = (n: number): Goal => ({ label: 'Motors lost ≤ 1 in 200', now: (s) => oneIn(shareLost(planIn(n)(s)), planIn(n)(s).risk.n), ok: (s) => shareLost(planIn(n)(s)) <= 1 / 200 });
+/** The motors of the three lessons on a case that is printed: a short one of 150 mm in maraging steel, and a wide one of 350 mm. Both fit the powder bed in one piece. */
+const short = choose(setField(setField(SANDBOX, 'caseOd', 150, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), wide = with_(choose(setField(setField(SANDBOX, 'caseOd', 350, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), { wall: 1.2 });
+const rolled = setMake(short, { route: 'flow', look: 'pt' }), printed = setMake(short, { route: 'lpbf', look: 'ct' }), scanned = setMake(wide, { route: 'lpbf', look: 'ct' });
 
 export const LESSONS: Lesson[] = [
   {
@@ -194,5 +200,30 @@ export const LESSONS: Lesson[] = [
     goals: [between('Working days', (s) => s.plan.days, -Infinity, 75, '', 0), between('Growth of the throat', opened, -Infinity, 2.5, '%'), between('Total impulse', impulse, 72, Infinity, ' kN·s')],
     hint: 'All wait 110 days for the carbon-carbon insert. Pick the throat and take one that wears as little and comes sooner, such as tungsten-copper. Then look at the bars again: now the cases, their insulation and the charges set the date, one after the other. Make the charges beside the cases: pick the charge and have it held as a loose cartridge.',
     why: 'Steps that wait for each other add up, and steps side by side do not. The longest chain sets the date. Make it shorter and another chain takes its place, so look again after each change. Here 50 days came from another insert, and 13 from making two parts at the same time. The sleeve and its gap take 5 kN·s for that. All days are game values; real ones depend on the supplier.', answer: pick(waits, { insert: 'wcu', mount: 'loose' }),
+  },
+  // a case that is printed from powder: where it wins, where it loses, and what its inspection cannot do. Every number of it is a game value (ADDED_NOTE of make.ts)
+  {
+    key: 'notool', title: 'No tool to wait for', showed: 'A printed case waits for no tool and no forged stock, until another step sets the date.', part: 'case', page: 'make/process-and-am', make: true, qty: 4, start: rolled,
+    task: 'Four of these small motors take 90 working days, and the customer has 65. Their cases are flow formed, and the rollers wait 55 days for their tools. Here a case may be printed from metal powder. Bring the days to 65 or fewer, with a burst factor of 1.5 and no more than 1 motor in 200 lost. The choices are in the Make tab.',
+    goals: [between('Working days', (s) => planIn(4)(s).days, -Infinity, 65, '', 0), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), fewIn(4)],
+    hint: 'Choose “Printed in a powder bed” as the route of the case. Its powder lies ready, and it needs no tool. Then read what the wall counts for: 0.80 of the metal while nobody has looked inside it. Choose the CT scan as well.',
+    why: 'Tools and forged stock are ordered and waited for. Powder lies on a shelf. So a printed case is there weeks sooner, and with four motors nobody misses the tool. Look at the bars now: the core for the port sets the date, so a still faster case would save nothing more. The price is the machine: each case takes it for a day, the fourth as long as the first. All of these numbers are game values, because we found no public data on printed motor cases.',
+    answer: printed,
+  },
+  {
+    key: 'twenty', title: 'Twenty of them', showed: 'A batch shares the price of a tool, but every case pays for its own machine hours.', part: 'case', page: 'make/process-and-am', make: true, qty: 20, start: printed,
+    task: 'The four printed motors did well, and now the customer orders twenty. Printed, each costs about £12,400. Bring that to £9,500 or less, with a burst factor of 1.5 and no more than 1 motor in 200 lost.',
+    goals: [{ label: 'Cost of one motor ≤ £9,500', now: (s) => `£${(Math.round(planIn(20)(s).cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => planIn(20)(s).cost <= 9500 }, between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2), fewIn(20)],
+    hint: 'Try each route, and read “Paid once” and “Each motor” in the bill. Rolled and welded, with an X-ray of the seam, has a tool to pay once, and twenty motors share it. So has flow forming.',
+    why: 'A printed case takes the same hours of a dear machine whether it is the first or the twentieth, so its price stays where it is. A tool costs much once, and little for each case after that. Divide the tool by the batch, and there is a number of motors from which it pays: here five for the rollers of the flow former. The welded case is cheaper from the first motor on. With four motors the print is still ready ten days before it, and with twenty that lead is gone, because every case waits for the machine. Game values, all of them.',
+    answer: setMake(printed, { route: 'weld', look: 'rt' }),
+  },
+  {
+    key: 'scanner', title: 'What the scanner cannot see', showed: 'A CT scan sees a share of what it scans, and what it misses can burst a wide case.', part: 'case', page: 'make/ndt', make: true, qty: 2, start: scanned,
+    task: 'Two wide motors with printed cases, and each case is CT scanned. Still about one motor in 170 is lost, and the burst factor is only 1.16. Bring the losses to 1 in 200 or fewer and the burst factor to 1.5.',
+    goals: [fewIn(2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2)],
+    hint: 'Look at the drawing of the wall in the Make tab. In a case of 350 mm the scan finds 9 flaws in 10 from 0.53 mm, and a flaw of 0.49 mm bursts this wall. Make the flaw that bursts it the deeper one: more wall in Design, or hot isostatic pressing, which also shuts the pores inside the wall.',
+    why: 'A scanner has only so many dots across its picture, so the smallest thing that it shows is a share of what it scans: 0.23 mm in a case of 150 mm, 0.53 mm in this one, and twice that for a flat flaw. In a small motor that clears the wall. In a wide one the wall has to carry what the scan lets through: by its thickness, by pressing, or by a proof test, which tries the case itself. A test bar printed beside the case would not help. It shows that the machine was well, and not that this wall is. Game values, all of them.',
+    answer: setMake(with_(scanned, { wall: 1.8 }), {}),
   },
 ];

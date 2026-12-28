@@ -40,6 +40,12 @@ export const WORDS: Record<string, string> = {
   'Inspection of the case': 'A look for flaws in the wall before the case is used: with a dye, by X-ray, or by ultrasonic. What is found is repaired or scrapped in the shop.',
   'Inspection of the charge': 'A look at the cast propellant before it is fired: an X-ray shows where it has come away from the case, a borescope shows cracks that are open to the port.',
   Borescope: 'A camera on a rod that looks into the port. It finds cracks that are open to the port. It cannot see whether the charge sticks to the case; an X-ray can.',
+  // the two routes that add metal layer on layer, where an order takes them. A young process: every number of theirs is a game value
+  'Printed in a powder bed': 'A laser melts the case out of fine metal powder, layer on layer. No tools and no seam, and ready soon. But only small cases in a few metals, with a rough skin and small flaws inside the wall. Its numbers here are game values.',
+  'Wire arc deposited': 'A welding robot lays the case down ring on ring from wire, and a lathe turns it to size. No tools, little waste, and any diameter. The whole wall is weld metal, so it counts as a seam. Its numbers here are game values.',
+  'CT scan': 'Many X-ray pictures of a printed case, put together into one picture in depth. It finds flaws from a share of the diameter: small ones in a small case, only large ones in a wide case. Flat flaws hide from it.',
+  'Hot isostatic pressing': 'A printed case is heated in a vessel of gas at high pressure, at an outside house. Pores inside the wall are squeezed shut. One that reaches a surface stays open. It takes days.',
+  'Treatment of the printed case': 'What is done to a printed case once it is out of the powder. It is always stress relieved and aged. Hot isostatic pressing on top of that shuts the pores inside the wall.',
   'Cost of one motor': 'All that the batch costs, shared by its motors: tools that are paid once, what each motor takes, and what has to be done again. Work, prices of tools and flaw rates are game values.',
   'Working days': 'From the order to the delivery of the last motor. The longest chain of steps sets the date. Every number of days is a game value.',
   'Motors lost': 'The share of a large batch that bursts, burns through, gets too hot even after the burn, falls short or cannot be delivered, with the scatter and the hidden flaws of this way of making it. The flaw rates are game values.',

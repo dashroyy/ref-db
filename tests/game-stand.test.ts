@@ -9,3 +9,11 @@ test('nothing of the stand reaches into the case, which the section opens', () =
     assert.ok(deep < 0.0005, `case ⌀ ${2000 * R} × ${2000 * L} mm${open ? ', open' : ''}: ${who} lies ${(1000 * deep).toFixed(1)} mm deep in it`);
   }
 });
+
+test('the stand is dressed: sensors with a body and a sleeve, slanted warning tape, and it stays a small model', () => {
+  const tris = (R: number, L: number) => Object.fromEntries(Object.entries(standParts(1.25, -L - 0.5, 0, L, R, false)).map(([k, g]) => { const n = g.attributes.position.count / 3; g.dispose(); return [k, n]; })), a = tris(0.1, 0.46), all = Object.values(a).reduce((s, v) => s + v, 0);
+  assert.ok(all < 32000, `${all} triangles`); assert.ok(a.lead > 7500 && a.lead < 9000, `five sensors and their leads: ${a.lead}`); // before the dressing: 26,608 in all, 6,920 of them leads
+  const tape = standParts(1.25, -0.96, 0, 0.46, 0.1, false).soft, p = tape.attributes.position, c = tape.attributes.tint; let slanted = 0; // a black stripe of the tape has an edge that is neither upright nor level
+  for (let i = 0; i < p.count; i += 3) { if (c.getX(i) > 0.4) continue; for (let k = 0; k < 3; k++) { const a = i + k, b = i + ((k + 1) % 3), dz = Math.abs(p.getZ(a) - p.getZ(b)), dy = Math.abs(p.getY(a) - p.getY(b)), dx = Math.abs(p.getX(a) - p.getX(b)); if (dx < 1e-4 && Math.abs(dz - dy) < 1e-4 && dy > 0.02 && dy < 0.06) slanted++; } }
+  assert.ok(slanted >= 6, `${slanted} slanted edges on the tape across the end`);
+});
