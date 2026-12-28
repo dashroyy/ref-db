@@ -123,7 +123,7 @@ const WRITTEN: Written[] = [
     od: 260, qty: 20, from: [-46, 63], impulse: 170e3, burstFactor: 1.5, tCase: 170, extra: { boost: 2.3, sustain: 2, length: 1700 }, weights: w(25, 25, 25, 25),
     bid: [130.763, 26717, 154.1, 0.0136], rival: { caseOd: 260, make: { look: 'ut', charge: 'both' }, wall: 1.5, insulation: 9.9, endInsulation: 9.4, grainLength: 1255, port: bore(75), rear: { share: 0.3, port: slots(10, 75, 18, 203) }, throatD: 53.8, exitD: 135.6, coneMat: 'gphen', closureMat: 'steel' },
     bench: 'On the bench is a first draft that somebody made in a hurry.',
-    draft: { caseOd: 260, wall: 1.25, insulation: 4.3, endInsulation: 7.3, grainLength: 1200, port: star(6, 169, 88), throatD: 59.1, exitD: 205.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' } },
+    draft: { caseOd: 260, wall: 1.25, insulation: 4.3, endInsulation: 7.3, grainLength: 1200, port: star(6, 169, 88), throatD: 58.7, exitD: 205.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' } },
     chief: { caseOd: 260, make: { look: 'both', charge: 'both' }, wall: 1.6, insulation: 0.9, hotInsulation: 10.7, endInsulation: 10, grainLength: 1175, port: bore(78), rear: { share: 0.34, port: slots(10, 78, 17, 208) }, throatD: 55.3, exitD: 127.3, joint: 'pins', pins: { n: 8, size: 14 } },
     before: [page('fundamentals/worked-example', 'Worked example', 'How the steps connect'), page('fundamentals/requirements', 'Requirements & ICD', 'Budgets and margins')],
     after: [page('fundamentals/worked-example', 'Worked example', 'What the example shows'), page('drawing/revision-and-sign-off', 'Revision & sign-off', 'The sign-off route')] },

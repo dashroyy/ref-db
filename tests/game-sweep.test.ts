@@ -31,7 +31,7 @@ test('the propellant sets the spread: σp ÷ (1 − n), whatever the size of the
 });
 
 test('a motor that bursts on a hot day', () => {
-  const d = { ...SANDBOX, wall: 0.6 }, b = burnBackOf(d), s = swept(d), first = s.find((q) => q.burst)!, l = burstLine(d, b, CONTRACT); assert.ok(first && !s[0].burst); assert.equal(spreadOf(d, s).bursts, `The motor bursts from ${first.tempC > 0 ? '+' : ''}${first.tempC} °C up.`); assert.ok(Number.isNaN(first.thrust) && Number.isNaN(first.time) && Number.isNaN(first.impulse));
+  const d = { ...SANDBOX, wall: 0.6 }, b = burnBackOf(d), s = swept(d), first = s.find((q) => q.burst)!, l = burstLine(d, b, CONTRACT); assert.ok(first && !s[0].burst); assert.equal(spreadOf(d, s).bursts, `The motor bursts from ${first.tempC > 0 ? '+' : first.tempC < 0 ? '−' : ''}${Math.abs(first.tempC)} °C up.`); assert.ok(Number.isNaN(first.thrust) && Number.isNaN(first.time) && Number.isNaN(first.impulse));
   near(first.peak, l.v, 0.02 * l.v, 'it bursts at the pressure of its line'); assert.ok(!keeps(first, l) || first.peak >= 0.98 * l.v); assert.equal(spreadOf(d, s.filter((q) => q.burst)).bursts, 'The motor bursts at every temperature of this range.'); assert.doesNotMatch(spreadOf(d, s).words + spreadOf(d, s).bursts, /NaN|undefined/);
 });
 

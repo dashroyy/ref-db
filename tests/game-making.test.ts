@@ -77,7 +77,7 @@ test('after "Fit the wall" no line of the order that was met is missed', () => {
 });
 
 test('a factor that falls short is not rounded up to the one that is asked for', () => {
-  let d = setField(made(metal('al2219'), { look: 'none' }), 'throatD', 43.2, true) /* with this throat a wall of 6.0 mm is just short */, short = 0; for (let w = 5.6; w < 6.4; w += 0.05) { const e = wall(d, w), f = fitted(e), s = sayFit(e, f, box); if (f.factor < box.factor) { assert.doesNotMatch(s, /(holds|at) 1\.50 ×/, s); if (f.factor > 1.495) short++; } else assert.doesNotMatch(s, /1\.4\d ×/, s); } assert.ok(short, 'one of them is just short');
+  let d = setField(made(metal('al2219'), { look: 'none' }), 'throatD', 43.1, true) /* with this throat a wall of 6.05 mm is just short */, short = 0; for (let w = 5.6; w < 6.4; w += 0.05) { const e = wall(d, w), f = fitted(e), s = sayFit(e, f, box); if (f.factor < box.factor) { assert.doesNotMatch(s, /(holds|at) 1\.50 ×/, s); if (f.factor > 1.495) short++; } else assert.doesNotMatch(s, /1\.4\d ×/, s); } assert.ok(short, 'one of them is just short');
 });
 
 test('no wall helps a closure that is too weak, and the sentence names what does: other bolts, or for a thread less pressure', () => {

@@ -2,18 +2,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apart } from '../src/lib/game/apart.ts';
-import { CONTRACT, SANDBOX, SCATTER, burnBackOf, deliver, fireOne, setMetal, tempOf, type Order } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, SCATTER, burnBackOf, deliver, fireOne, setField, setMetal, tempOf, type Order } from '../src/lib/game/contract.ts';
 import { KNOCK_MOST, explain, setMake, type Make } from '../src/lib/game/make.ts';
 import { fire, propOf, strengths, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import { lotReport, lotRows } from '../src/lib/game/lot.ts';
 import { choicesOf, percent, planOf, pounds, sayKnock, shareLost, soundOf, termsOf } from '../src/lib/game/making.ts';
+import { choiceOf } from '../src/lib/game/options.ts';
 import { onTheStand } from '../src/lib/game/record.ts';
 import { placesIn } from '../src/lib/game/places.ts';
 import { DEAR, EVEN, riskOf } from '../src/lib/game/risk.ts';
 import { SIZES } from '../src/lib/game/company.ts';
 import { MACHINES, refuse } from '../src/lib/game/workshop.ts';
 import { FAR, sayBand, sayFar, sayKinds, strayOf } from '../src/lib/game/stray.ts';
+import { swap } from '../src/lib/game/swap.ts';
 import { beforeCall } from '../src/lib/game/sweep.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
@@ -23,7 +25,9 @@ const lot = (d: MotorDesign, bb = burnBackOf(d), qty = 24) => { const l = delive
 
 test('scatter alone never reads as a motor that is not like its drawing, and cracks that matter do', () => {
   let sound = 0; for (const d of [setMake(SANDBOX, { charge: 'none' }), long]) for (const m of lot(d)) if (!m.c.cracks?.count) { sound++; assert.equal(m.far, null, `motor ${m.s.i} is sound`); }
-  assert.ok(sound > 35, String(sound)); const flawed = lot(long, longBB, 40).filter((m) => m.c.cracks?.count), out = flawed.filter((m) => m.far); assert.ok(out.length > 0 && out.every((m) => m.far!.times > FAR), `${out.length} of ${flawed.length} read far outside`);
+  assert.ok(sound > 35, String(sound)); const clean = swap(long, choiceOf('propellant'), 'c', true).design, flawed = lot(clean, undefined, 40).filter((m) => m.c.cracks?.count), out = flawed.filter((m) => m.far); assert.ok(out.length > 3 && out.every((m) => m.far!.times > FAR), `${out.length} of ${flawed.length} read far outside`);
+  // with particles in the exhaust a layer freezes in the small throat of this motor, and its highest pressure comes late: cracks raise the start of its burn, and the peak does not show them
+  const first = fire(long, { tempC: 20, holds: true }, longBB), late = lot(long, longBB, 40).filter((m) => m.c.cracks?.count); assert.ok(first.peak > 1.2 * first.frames[0].pHead); assert.ok(late.length > 3 && late.every((m) => m.r.firing.frames[0].pHead > 1.05 * first.frames[0].pHead), 'a higher start');
   const sd = Math.hypot(SCATTER.rate, SCATTER.area, SCATTER.throat) / (1 - propOf(long).n); assert.equal(strayOf(long, 7, 7 * (1 + 2.9 * sd)), null); assert.ok(strayOf(long, 7, 7 * (1 - 3.3 * Math.hypot(sd, 0.005)))!.off < 0); assert.equal(strayOf(long, 7, NaN), null);
 });
 
@@ -75,12 +79,12 @@ test('the hint comes when a loss is likely, or when a single one takes more than
 });
 
 test('every hint leads somewhere, also when the design itself is the reason', () => {
-  const bad: [MotorDesign, string][] = [[{ ...SANDBOX, insulation: 0.8 }, 'heat'], [{ ...SANDBOX, grainLength: SANDBOX.grainLength - 25 }, 'short'], [setMake(SANDBOX, { look: 'none' }), 'flaw'], [setMake(SANDBOX, { charge: 'none' }), 'charge']];
+  const bad: [MotorDesign, string][] = [[{ ...SANDBOX, insulation: 0.8 }, 'heat'], [{ ...SANDBOX, grainLength: SANDBOX.grainLength - 30 }, 'short'], [setMake(SANDBOX, { look: 'none' }), 'flaw'], [setMake(SANDBOX, { charge: 'none' }), 'charge']];
   for (const [d, cause] of bad) { const r = riskOf(d, burnBackOf(d), order)!; assert.ok(r, cause); assert.equal(r.cause, cause); assert.ok(placesIn(r.text).some((b) => b.to), r.text); assert.doesNotMatch(r.text, /NaN|undefined|−/); }
 });
 
 test('the report of a batch says first what happened, and then what so few firings can prove', () => {
-  const d = setMake(SANDBOX, { charge: 'both' }), bb = burnBackOf(d), l = deliver(d, CONTRACT, bb), shots = Array.from({ length: CONTRACT.qty }, (_, i) => fireOne(l, i)), rows = (o: Order, most: number) => lotRows(lotReport(shots, o, most)), of = (all: ReturnType<typeof rows>, k: string) => all.find((r) => r.key === k)!;
+  const d = setField(setMake(SANDBOX, { charge: 'both' }), 'wall', SANDBOX.wall + 0.1) /* so that none of these eight bursts */, bb = burnBackOf(d), l = deliver(d, CONTRACT, bb), shots = Array.from({ length: CONTRACT.qty }, (_, i) => fireOne(l, i)), rows = (o: Order, most: number) => lotRows(lotReport(shots, o, most)), of = (all: ReturnType<typeof rows>, k: string) => all.find((r) => r.key === k)!;
   assert.ok(shots.every((s) => s.ok)); const least = Math.min(...shots.map((s) => s.result!.firing.impulse)), tight = rows({ ...CONTRACT, impulse: least - 1 }, 1.0001 * Math.max(...shots.map((s) => s.result!.firing.peak))), wide = rows({ ...CONTRACT, impulse: 0.8 * least }, 99);
   assert.match(of(tight, 'l-push').say, /^No motor of this batch fell short\. .* and not yet the .* of the order: with more firings/); assert.match(of(tight, 'l-load').say, /^No case of this batch burst\. /); assert.match(of(tight, 'l-push').value, /^at least \d/); assert.match(of(tight, 'l-load').value, /^at most \d/);
   assert.match(of(wide, 'l-push').say, /on the coldest day, and the order asks for/); assert.doesNotMatch(of(wide, 'l-push').say + of(wide, 'l-load').say, /not yet/);

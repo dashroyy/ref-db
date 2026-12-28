@@ -221,6 +221,7 @@ export function whatIfSteps(d: MotorDesign, sandbox: boolean, tempC = T_REF, by 
 /** Set a dimension as it is, without its range or step. */
 function put(d: MotorDesign, key: string, v: number): MotorDesign {
   if (d.port.kind === 'drawn' && (key === 'arms' || key === 'round')) return { ...d, port: { ...d.port, [key]: v } };
+  if (key === 'insertT') { const { insertT: _, ...rest } = d; return v < 1 ? { ...rest, insertT: v } : rest; } // no insert is thicker than the usual one
   if (LATER.some((q) => q.key === key && q.port)) return tidy({ ...d, port: { ...d.port, [key]: v } as MotorDesign['port'] }); // the sizes of a rod, of sticks and of a drawn port
   if (LATER.some((q) => q.key === key)) { const [a, b] = key.split('.'); return tidy(key === 'open' || key === 'fillet' ? { ...d, port: { ...d.port, [key]: v } as MotorDesign['port'] } : !b ? { ...d, [key]: v } : a === 'rear' ? { ...d, rear: { ...d.rear!, ...(b === 'share' ? { share: v } : { port: { ...d.rear!.port, [b]: v } as MotorDesign['port'] }) } } : { ...d, [a]: { ...(d as unknown as Record<string, object>)[a], [b]: v } }); }
   const f = FIELDS.find((q) => q.key === key)!; if (f.port) return { ...d, port: { ...d.port, [key]: v } as MotorDesign['port'] };

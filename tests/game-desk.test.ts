@@ -108,11 +108,16 @@ test('the acceptance firing takes the first motor that left the shop, at the tem
 });
 
 test('the first draft of the demonstration that is written down is the one that would be worked out, and an order and its draft survive the store', () => {
-  assert.deepEqual(startFor(CONTRACT), draftFor(CONTRACT), `write this one down in orders.ts: ${JSON.stringify(draftFor(CONTRACT))}`);
+  const out = draftFor(CONTRACT), ends = 6.5; assert.deepEqual(startFor(CONTRACT), { ...out, endInsulation: ends }, `write this one down in orders.ts: ${JSON.stringify(out)}`); assert.ok(out.endInsulation! <= ends && out.endInsulation! > ends - 0.4, 'the ends are a little thicker than it works out, for the test below');
   for (const [level, seed] of [[1, 5], [3, 99]] as const) { const o = makeOrder(level, seed); assert.deepEqual(JSON.parse(JSON.stringify(o)), o); const d = startFor(o); assert.equal(startFor(o), d); assert.deepEqual(JSON.parse(JSON.stringify(d)), d); assert.deepEqual(draftFor(JSON.parse(JSON.stringify(o))), d); }
 });
 
 test('a call that counted against the drawing keeps the numbers of the drawing, and rubbish in their place is dropped', () => {
   const call = { peak: 8, time: 3, impulse: 16 }, drawn = { peak: 8.2, time: 3.1, impulse: 16.4 }, with_ = lockCall(readDesk({}), '1-00001', { ...first(80), drawn }), back = readDesk(JSON.parse(JSON.stringify(with_))); assert.deepEqual(callOf(back, '1-00001')!.drawn, drawn);
   for (const bad of [true, null, 7, 'x', { peak: 'x' }]) { const calls = { '1-00001': { call, was: call, points: 50, v: GENERATOR, drawn: bad } }; assert.equal(callOf(readDesk({ calls }), '1-00001')!.drawn, undefined, JSON.stringify(bad)); }
+});
+
+test('the first minutes: the first draft misses the burst line and the heat, and a wall of 1.0 mm mends both, as 0.9 mm with thicker insulation does', () => {
+  const d = startFor(CONTRACT), missed = (e: MotorDesign) => review(e, burnBackOf(e), CONTRACT).checks.filter((c) => !c.pass).map((c) => c.key); assert.equal(d.wall, 0.8); assert.deepEqual(missed(d), ['burst', 'heat']);
+  assert.deepEqual(missed(setField(d, 'wall', 0.9)), ['heat']); for (const w of [1, 1.05, 1.1, 1.2, 1.4]) assert.deepEqual(missed(setField(d, 'wall', w)), [], `a wall of ${w} mm`); assert.deepEqual(missed(setField(setField(d, 'wall', 0.9), 'insulation', 2.2)), []);
 });
