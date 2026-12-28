@@ -187,7 +187,7 @@ const pct = (v: number) => `${Math.round(100 * v)}%`;
 export const RULES = [
   'Your motor has to meet every line of the contract. A motor that misses one cannot be delivered.',
   'Then it is compared with the motor of a rival: another company that wants the same job. Four things count: weight, cost, delivery and failures. The percentages in the contract say how much each one counts.',
-  `As good as the rival brings 50 points, better brings more. 100 points take ${pct(SPAN.mass)} less weight, ${pct(SPAN.cost)} less cost, ${pct(SPAN.days)} fewer days, or a plan that loses no more than ${oneIn(LOST.best)} motors, or half as many as the rival if that is fewer.`,
+  `As good as the rival brings 50 points, better brings more. 100 points take ${pct(SPAN.mass)} less weight, ${pct(SPAN.cost)} less cost or ${pct(SPAN.days)} fewer days. For failures they take a plan that loses no more than ${oneIn(LOST.best)} motors, or half as many as the rival if that is fewer.`,
   `Then all motors of the batch are fired. The customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one costs a share of the points for failures, and one more than that sends the batch back.`,
   `Before the first firing you say what the gauges will read. That is your call, and it is ${pct(CALL_SHARE)} of the score. Each of its three numbers brings 100 points when it is exact, and none when it is ${pct(CALL_SPAN)} off. The firing counts as measured, a burst too. If a fault from the shop was in its charge or ended it, the drawing counts instead.`,
   `Medals. Bronze: a batch that the customer takes. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,

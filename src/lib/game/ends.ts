@@ -22,7 +22,7 @@ export function endOf(way: Way, s: Stand): End | null {
   if (way === 'check' && order) return red ? { at: BAD, say: 'The design is checked. This line is missed: open it, and it names the rows that move it.' } : met ? MET : { at: ['#b-check'], say: f ? 'The motor has changed since its check. Press here to check it again.' : 'Press here, and each line of the contract is set against your motor.' };
   if (way === 'order' && order) return met ? { ...MET, say: 'Every line of the contract is met. Open one to see how it was worked out.' } : done ? { at: ['#card .lines'], say: 'You have delivered this contract. The next one waits under Contracts.' } : null;
   if (way === 'part' && done) return { at: ['#props'], say: 'This batch is delivered. You can still change the motor and deliver again: the better score counts.' };
-  if (way === 'part' && order && met) return { at: ['#props'], say: 'Every line is met. A change here can still save mass, cost or days. Check it again after that.' };
+  if (way === 'part' && order && met) return { at: ['#props'], say: 'Every line is met. A change here can still save weight, cost or days. Check it again after that.' };
   if (way === 'make' && done) return { at: ['#making .choice', '#making'], say: 'This batch is delivered. Another way to make it counts when you deliver again.' };
   if (way === 'make') return { at: ['#making .choice', '#making'], say: 'Choose here how each step is done. Each way has its price, its days and its risk.' };
   if (way === 'cost') return { at: ['#bill', '#plan'], say: 'What one motor costs, the largest row first. Each row leads to the choice that sets it.' };

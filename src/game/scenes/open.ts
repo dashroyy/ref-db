@@ -17,7 +17,7 @@ export const PARTS = [
   { at: 0, still: 3.6, title: 'Win the job', say: 'A customer needs eight rocket motors. A rival wants the job too.' },
   { at: 4.8, still: 9.25, title: 'Design the motor', say: 'You choose the case, the charge (the fuel), its port (the hole) and the nozzle.' },
   { at: 10.6, still: 13.25, title: 'Check it', say: 'Each line of the contract is worked out. Red means: change the motor.' },
-  { at: 16.4, still: 19.6, title: 'Fire it', say: 'The charge burns from the port outwards. The gauges draw the push.' },
+  { at: 16.4, still: 19.6, title: 'Fire it', say: 'The charge burns from the inside outwards. The gauges draw the push.' },
   { at: 22, still: 27.2, title: 'Deliver the batch', say: 'All eight are fired for the customer. A better motor brings a better medal.' },
 ], SECONDS = 27.6;
 
@@ -90,7 +90,7 @@ function fires(p: Pens, t: number, near: boolean) {
   p.at(gone, () => { if (lit) smoke(p, x1 + 26, y, t - t0, power); const shake = power * 0.5; g.save(); g.translate(shake * Math.sin(t * 61), shake * Math.sin(t * 83)); const m = motorAt(p, GOOD, hx, y, k, { burn: lit ? u : null }); p.jet(m.exit - 2, y, m.exitR * 0.92, power, 250); g.restore();
     p.at(ease(t, t0, t0 + 0.05) * (1 - ease(t, t0 + 0.06, t0 + 0.5)) * 0.3, () => { g.globalCompositeOperation = 'lighter'; g.fillStyle = '#ffd9a8'; g.fillRect(0, 0, W, 360); }); });
   sides(p, inn, 60); p.at(ease(t, 0.7, 1.2) * gone, () => { const box = near ? { x: 40, y: 268, w: 560, h: 76 } : { x: 78, y: 262, w: 484, h: 74 }; p.plot(box, f.frames.map((q) => [q.t, q.F / 1000]), { x: T, y: (1.12 * top) / 1000, to: lit ? u : 0, tone: INK.c2, dot: lit }); p.text('Thrust', box.x, box.y - 8, { size: near ? 19 : 14, tone: INK.muted }); });
-  p.at(during(t, 2.3, 5.1), () => p.note('It burns from the port outwards', hx + wide(GOOD) * k * 0.36, y - 0.42 * R, near ? 216 : 210, near ? 36 : 52, { size: near ? 20 : 15, tone: INK.hot }));
+  p.at(during(t, 2.3, 5.1), () => p.note('It burns from the inside outwards', hx + wide(GOOD) * k * 0.36, y - 0.42 * R, near ? 216 : 210, near ? 36 : 52, { size: near ? 20 : 15, tone: INK.hot }));
 }
 function delivers(p: Pens, t: number, near: boolean) {
   const g = p.g, inn = ease(t, 0, 0.5), floor = 286, D0 = 404, D1 = 566, D2 = 92, up = ease(t, 0.35, 1.5), roll = 600 * ease(t, 1, 3.7), k = 0.118, L = wide(GOOD) * k, rest = 1 - 0.55 * ease(t, 3.4, 4.1);

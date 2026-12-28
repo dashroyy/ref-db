@@ -114,7 +114,7 @@ export const FAILURES: Failure[] = [
       { key: 'exit', name: 'Exit of the nozzle', was: { exitD: 115 }, now: { exitD: 120 }, say: (d) => `${d.exitD} mm`, why: 'A little more push at no cost.', after: '' },
       { key: 'wall', name: 'Wall of the case', was: { wall: 1.3 }, now: { wall: 0.7 }, say: wall, why: 'At 20 °C it still holds more than the gauge has ever shown us.', after: 'A warm charge burns faster, so the same motor makes more pressure on a hot day. The gauge had only ever seen cool days, and a wall has to be sized for the worst one.' },
     ],
-    asked: { od: 150, long: 1115, impulse: 31.5, mass: 22.5, oneIn: 500 }, task: 'This is their motor as it was fired. Give it back a burst factor of 1.5 for the hottest day, and keep it under 22.5 kg.', hint: 'The factor is counted from the peak at +60 °C and three standard deviations of the scatter. It grows in step with the wall. The old wall was 1.3 mm.',
+    asked: { od: 150, long: 1115, impulse: 31.5, mass: 22.5, oneIn: 500 }, task: 'This is their motor as it was fired. Give it back a strength against bursting of 1.5 for the hottest day, and keep it under 22.5 kg.', hint: 'The factor is counted from the peak at +60 °C and three standard deviations of the scatter. It grows in step with the wall. The old wall was 1.3 mm.',
     why: 'This propellant makes about an eighth more pressure at +60 °C than at 20 °C, and no two motors are quite alike. A case that holds on the test day has only shown that it holds on the test day.',
   }),
   failure({
@@ -127,7 +127,7 @@ export const FAILURES: Failure[] = [
       { key: 'closure', name: 'Material of the closure', was: { closureMat: 'ti' }, now: { closureMat: 'al' }, say: closure, why: 'It costs less.', after: '' },
       { key: 'throat', name: 'Throat', was: { insert: 'graphite' }, now: { insert: 'fine' }, say: throat, why: 'It keeps its size better.', after: '' },
     ],
-    asked: { od: 170, long: 1200, impulse: 45, mass: 29, oneIn: 100 }, answer: { insulation: 5.4, grainLength: 765, throatD: 43.4, exitD: 158 }, task: 'The club wants its light motor, so steel is no way back: the whole motor may weigh 29 kg. Keep the glass case below 130 °C, and keep the impulse.', hint: 'More insulation leaves less room for the charge, and the impulse falls. Give the charge more length to make up for it, and then the throat a little more width, because a longer charge makes more gas.',
+    asked: { od: 170, long: 1200, impulse: 45, mass: 29, oneIn: 100 }, answer: { insulation: 5.4, grainLength: 765, throatD: 43.4, exitD: 158 }, task: 'The club wants its light motor, so steel is no way back: the whole motor may weigh 29 kg. Keep the glass case below 130 °C, and keep the total push.', hint: 'More insulation leaves less room for the charge, and the impulse falls. Give the charge more length to make up for it, and then the throat a little more width, because a longer charge makes more gas.',
     why: 'A case, its insulation and its charge are one design. Another material for one of them is a new motor, however few lines of the drawing change.',
   }),
 ];
@@ -158,7 +158,7 @@ export function again(f: Failure, c: Change): { d: MotorDesign; shot: Shot; lost
 export function papersOf(f: Failure): [string, string][] {
   const d = f.start, m = makeOf(d), { shot, before } = fileOf(f), name = (k: Parameters<typeof choiceOf>[0]) => nameOf(choiceOf(k), d), span = before.length > 1 ? `${degrees(Math.min(...before)).replace(' °C', '')} to ${degrees(Math.max(...before))}` : before.length ? degrees(before[0]) : '';
   return [['Case', `${name('caseMat')}, ${low(ROUTES[m.route].name)}, ${d.caseOd} mm, wall ${d.wall} mm`], ['Closure', `${low(name('joint'))}, ${low(name('closureMat'))}${d.joint === 'flange' ? `, ${d.bolts!.n} bolts M${d.bolts!.size}` : ''}`], ['Insulation', `${d.insulation} mm behind the charge, ${d.endInsulation} mm at the ends`], ['Charge', `${low(chargeWords(d))}, ${low(name('propellant'))}`], ['Throat', `${d.throatD} mm, ${low(name('insert'))}`],
-    ['Made for', `${degrees(f.order.tCold).replace(' °C', '')} to ${degrees(f.order.tHot)}, a burst factor of ${f.order.burstFactor}, a case below ${caseLimit(d, f.order)} °C`], ['Fired', `motor ${f.no + 1} of ${f.order.qty}, at ${degrees(shot.tempC)}`], ['Before it', before.length ? `${before.length} good ${before.length === 1 ? 'one' : 'ones'}, at ${span}` : 'none of this batch']];
+    ['Made for', `${degrees(f.order.tCold).replace(' °C', '')} to ${degrees(f.order.tHot)}, a strength against bursting of ${f.order.burstFactor}, a case below ${caseLimit(d, f.order)} °C`], ['Fired', `motor ${f.no + 1} of ${f.order.qty}, at ${degrees(shot.tempC)}`], ['Before it', before.length ? `${before.length} good ${before.length === 1 ? 'one' : 'ones'}, at ${span}` : 'none of this batch']];
 }
 
 // ---- what this browser has done ----

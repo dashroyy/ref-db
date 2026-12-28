@@ -15,8 +15,8 @@ import { LINE_NAMES } from './linenames.ts';
 export type Why = Partial<Record<Extra['key'] | 'impulse' | 'area' | 'burst' | 'temps' | 'heat' | 'fits' | 'wins' | 'count', string>>;
 export interface Use { title: string; text: string[]; why: Why }
 
-const SAME = 'so that all runs are alike', FLIGHT = 'so that all flights are alike', PAINT = 'because the rocket’s paint touches it', CLAMPS = 'because rubber clamps hold it', CABLES = 'because our cables run along it';
-const ROCKET: Why = { fits: 'the rocket', heat: PAINT, skin: 'because the cables of the rocket run along it', thrust: 'because the rocket can take no more', wear: FLIGHT }, SLED: Why = { fits: 'the sled', heat: CLAMPS, skin: CABLES, thrust: 'because the sled can take no more', wear: SAME }, GAS: Why = { fits: 'our test stand', heat: CLAMPS, skin: CABLES, thrust: 'because its stand can take no more', wear: SAME };
+const SAME = 'so that all runs are alike', FLIGHT = 'so that all flights are alike', PAINT = 'because the rocket’s paint touches it', CLAMPS = 'because rubber clamps hold it', CABLES = 'because cables run along it';
+const ROCKET: Why = { fits: 'the rocket', heat: PAINT, skin: 'because cables run along it', thrust: 'because the rocket can take no more', wear: FLIGHT }, SLED: Why = { fits: 'the sled', heat: CLAMPS, skin: CABLES, thrust: 'because the sled can take no more', wear: SAME }, GAS: Why = { fits: 'our test stand', heat: CLAMPS, skin: CABLES, thrust: 'because its stand can take no more', wear: SAME };
 const NEAR = 'because people work beside it'; // whoever asks for much strength has a reason
 const kind = (all: Why, ...uses: [title: string, text: string[], why: Why][]): [Use, Use, Use] => uses.map(([title, text, why]) => ({ title, text, why: { ...all, ...why } })) as [Use, Use, Use];
 /** For each kind of order: three uses, and what holds for all of them. */
@@ -91,17 +91,17 @@ export function letterOf(o: Order): Letter {
   has(x('burnMin'), (v) => put('burnMin', 'pushes for a long time', `at least ${num(v)} s`));
   has(x('boost'), (v) => put('boost', 'starts hard', `at least ${num(v)} times the push that follows`));
   has(x('sustain'), (v) => put('sustain', 'then pushes steadily', `its strongest moment at most ${num(v)} times its weakest`));
-  if (o.areaRatio < 9) put('area', 'pushes evenly', `the burning surface inside is never more than ${num(o.areaRatio)} times its smallest`);
-  put('impulse', 'gives enough push', `at least ${num(o.impulse / 1e3)} kN·s in total`, why.impulse ?? `enough to hold up ${holdsUp(o.impulse)} for one second`);
+  if (o.areaRatio < 9) put('area', 'pushes evenly', `its largest burning surface is at most ${num(o.areaRatio)} times its smallest`, why.area ?? 'because the push follows it');
+  put('impulse', 'gives enough push', `at least ${num(o.impulse / 1e3)} kN·s`, why.impulse ?? `enough to hold up ${holdsUp(o.impulse)} for one second`);
   has(x('thrust'), (v) => put('thrust', 'never pushes too hard', `at most ${num(v)} kN`));
-  const L = x('length'); put('fits', `fits ${why.fits ?? 'its place'}`, `a case (the outer tube) ${num(o.od)} mm wide${L === undefined ? '; you choose the length' : `, at most ${num(L)} mm long in all`}`);
+  const L = x('length'); put('fits', `fits ${why.fits ?? 'its place'}`, `${num(o.od)} mm wide${L === undefined ? '; you choose the length' : `, at most ${num(L)} mm long`}`);
   has(x('tail'), (v) => put('tail', 'has a slim tail', `at least ${num(v)} mm long`));
-  put('burst', o.burstFactor >= 1.6 ? 'is extra strong' : 'is strong enough', `it can hold ${num(o.burstFactor)} times its highest pressure`, why.burst ?? (o.burstFactor >= 1.6 ? NEAR : ''));
-  put('heat', o.tCase >= 200 ? 'may get hot' : 'stays cool enough', o.tCase >= 200 ? `up to ${num(o.tCase)} °C at its case` : `its case never gets hotter than ${num(o.tCase)} °C`);
-  has(x('skin'), (v) => put('skin', 'stays cool outside', `its surface never gets hotter than ${num(v)} °C`));
+  put('burst', o.burstFactor >= 1.6 ? 'is extra strong' : 'is strong enough', `it can hold ${num(o.burstFactor)} times its highest pressure`, why.burst ?? (o.burstFactor >= 1.6 ? NEAR : 'because no two motors are the same'));
+  put('heat', o.tCase >= 200 ? 'may have a hot case' : 'keeps its case cool', `${o.tCase >= 200 ? 'up to' : 'at most'} ${num(o.tCase)} °C on this outer tube`);
+  has(x('skin'), (v) => put('skin', 'stays cool outside', `at most ${num(v)} °C on its surface`));
   has(x('ash'), (v) => put('ash', 'makes little smoke', `at most ${num(100 * v)}% solid particles in the exhaust`));
   has(x('wear'), (v) => put('wear', 'wears its nozzle little', `the opening grows at most ${num(v)}% in area`));
-  put('temps', o.tHot <= 0 ? 'works in the cold' : 'works in cold and heat', `on any day from ${deg(o.tCold)} to ${deg(o.tHot)} °C`);
+  put('temps', o.tHot <= 0 ? 'works in the cold' : 'works in cold and heat', `from ${deg(o.tCold)} to ${deg(o.tHot)} °C`);
   return { who: o.text, must: out, basic: `Two checks are the same for every motor: “${LINE_NAMES.nozzle.name}” and “${LINE_NAMES.port.name}”.`, wins: [...winsOf(o.weights), ...(why.wins ? [why.wins] : [])], count: tie(`We need ${o.qty} motors.${why.count ? ` ${why.count}` : ''}`) };
 }
 /** One demand as a sentence. `short`: without the reason, where several contracts stand side by side. */

@@ -48,7 +48,7 @@ const offers = (c: Career): Step => { const r = rankOf(c).next; return { text: r
 export interface Batch { o: Pick<Order, 'code'>; took: boolean; causes: Loss[]; called: boolean; career: Career; day: string; lessons: string[] }
 export function afterBatch({ o, took, causes, called, career: c, day, lessons }: Batch): Step {
   if (!took) { const l = lessonOfLoss(causes, lessons); return l ? { text: `Most of them were lost for one reason, and the lesson “${l.title}” is about it. Your design waits here meanwhile.`, button: 'Open the lesson', go: 'lesson', key: l.key } : { text: 'The contract is still yours. Change the design, and deliver again.', button: 'Improve this design', go: 'improve' }; }
-  const step = o.code === CONTRACT.code && !c.done.some((r) => missionOf(r.code)) ? mission(c, `That was the demonstration. The campaign comes next, with one decision in each contract`) : missionOf(o.code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c)), s = step ?? offers(c), over = missionOf(o.code) && !mission(c) ? 'All nine contracts of the campaign are delivered. ' : '';
+  const step = o.code === CONTRACT.code && !c.done.some((r) => missionOf(r.code)) ? mission(c, `That was the first contract. The campaign comes next, with one decision in each contract`) : missionOf(o.code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c)), s = step ?? offers(c), over = missionOf(o.code) && !mission(c) ? 'All nine contracts of the campaign are delivered. ' : '';
   return { ...s, button: s.go === 'campaign' && !c.done.some((r) => missionOf(r.code)) ? 'Begin the campaign' : s.button, text: `${over}${s.text}${called ? '' : ' Fill in the call before its first firing: this time it was empty, and it is worth up to 10 points.'}` };
 }
 

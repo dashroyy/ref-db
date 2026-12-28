@@ -76,7 +76,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'metal', title: 'Strength for its weight', showed: 'What counts in a case is strength for its weight, and the heat that it stands.', part: 'case', page: 'motor/composite-cases', start: heavy,
-    task: 'The case of this motor is a common low-alloy steel, and heavy. Keep the burst factor at 1.5 or more, and bring the tube below 2.5 kg.',
+    task: 'The case of this motor is a common low-alloy steel, and heavy. Keep the strength against bursting at 1.5 or more, and bring the tube below 2.5 kg.',
     goals: [between('Strength against bursting', burst, 1.5, Infinity, '', 2), between('Case tube', (s) => tubeMass(s.d, 0).shell, -Infinity, 2.5, ' kg')], hint: 'What counts is strength ÷ density. Try titanium and the wound cases, then make the wall as thin as the factor allows.',
     why: 'A wound carbon case is about as strong as a very good steel at a fifth of the density. The catch is heat: its resin softens near 120 °C, and with this insulation it would reach about 160 °C after a firing on the hottest day. It needs more insulation than steel does.', answer: with_(choose(SANDBOX, 'caseMat', 'carbon'), { wall: 1 }),
   },
@@ -95,7 +95,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'cone', title: 'Match the exit cone', showed: 'The exit is right when the gas leaves at the pressure of the air outside.', part: 'cone', page: 'motor/nozzle', start: with_(SANDBOX, { exitD: 88, coneDeg: 20 }),
-    task: 'The jet leaves with pressure to spare. Change the cone until the jet at its weakest, in a cold firing, leaves at 0.9 to 1.1 times the outside pressure, and raise the impulse to 78.7 kN·s.',
+    task: 'The jet leaves with pressure to spare. Change the cone until the jet at its weakest, in a cold firing, leaves at 0.9 to 1.1 times the outside pressure, and raise the total push to 78.7 kN·s.',
     goals: [between('Fit of the nozzle', exit, 0.9, 1.1, '', 2), between('Total push', impulse, 78.7, Infinity, ' kN·s')], hint: 'A wider exit lets the gas expand further. Then make the half-angle smaller, about 12°, so that less gas leaves sideways.',
     why: 'The nozzle turns pressure into speed. Too small a cone wastes pressure; too large a one drops below the outside air and is pulled back. The best size depends on the pressure outside, so nozzles for high altitude are much larger.', answer: with_(SANDBOX, { exitD: 114, coneDeg: 12 }),
   },
@@ -134,7 +134,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'seam', title: 'The seam nobody X-rayed', showed: 'An inspection has to find a flaw before it is deep enough to burst the case.', part: 'case', page: 'make/ndt', make: true, start: setMake(SANDBOX, { look: 'none' }),
-    task: 'This case is rolled and welded, and nobody has looked into the seam. One motor in ten is lost, although each of them looks sound. Bring that below 1 in 200 and the burst factor to 1.5, for no more than £16,200 a motor in a batch of 12. The choices are in the Make tab.',
+    task: 'This case is rolled and welded, and nobody has looked into the seam. One motor in ten is lost, although each of them looks sound. Bring that below 1 in 200 and the strength against bursting to 1.5, for no more than £16,200 a motor in a batch of 12. The choices are in the Make tab.',
     goals: [few, between('Strength against bursting', burst, 1.5, Infinity, '', 2), { label: 'Cost of one motor ≤ £16,200', now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= 16200 }],
     hint: 'Compare two numbers on the drawing of the wall: the flaw that the inspection finds, and the smaller one that bursts the case. The first has to come below the second. Two inspections do it. So does ultrasonic, which finds 0.76 mm in any wall, if you make the wall a little thicker in Design.',
     why: 'A burst factor covers what is not known, but a deep flaw in a seam takes more than the whole factor. What counts is whether the inspection finds a flaw before it is large enough to burst the case. A thicker wall helps twice: the stress falls, and the critical flaw gets deeper. A proof test does the same job another way, because a case that has held more than the hottest peak has no flaw that would burst it at that temperature. A cold case is less tough, and the proof factor has to cover that too.',
@@ -142,7 +142,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'checks', title: 'Three checks, and none of them finds it', showed: 'A check finds only what it looks at: first ask what the motors are lost to.', part: 'case', page: 'make/grain-flaws', make: true, start: checked,
-    task: 'Each case of this batch is X-rayed, looked at with ultrasonic and proof tested. Still one motor in thirty is lost. Find out what they are lost to, and choose the checks that find it: no more than 1 in 200 lost, for no more than £16,000 a motor in a batch of 12, with the impulse as it is.',
+    task: 'Each case of this batch is X-rayed, looked at with ultrasonic and proof tested. Still one motor in thirty is lost. Find out what they are lost to, and choose the checks that find it: no more than 1 in 200 lost, for no more than £16,000 a motor in a batch of 12, with the total push as it is.',
     goals: [few, dear(16000), between('Total push', impulse, 87, Infinity, ' kN·s')],
     hint: 'The list “What motors are lost to” names a fault in the charge, and no check of a case can see that. X-ray the charges. Then save the money on the cases: ultrasonic alone finds flaws that are smaller than the one that bursts this wall.',
     why: 'In about 3 of 100 charges the propellant has come away from the case somewhere (a game value). Gas gets in there at ignition, so 2 mm of insulation has to last for nine seconds and not only for the last moment. A check finds only what it looks at, so first ask what the motors are lost to. Thicker insulation does it too: 3.5 mm would last, and take the room of one and a half kilograms of propellant.', answer: setMake(checked, { look: 'ut', proof: 0, charge: 'xray' }),
@@ -163,7 +163,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'levels', title: 'First a shove, then a steady push', showed: 'Two shapes in one charge make two levels of thrust.', part: 'charge', page: 'motor/propellant-grain', start: slim,
-    task: 'Some customers want two levels of thrust from one motor: a boost to get going, and a sustain to keep going. A round bore does the opposite and climbs. Give the nozzle end another shape, until the boost is at least twice the sustain and the sustain stays even.',
+    task: 'Some customers want two pushes from one motor: a strong start to get going, and then a steady push to keep going. A round bore does the opposite and climbs. Give the nozzle end another shape, until the start is at least twice as strong as the push after it, and that push stays steady.',
     goals: [between('Strong start', (s) => twoLevels(s.f).boost, 2, Infinity, '', 2), between('Steady push after the start', (s) => twoLevels(s.f).sustain, -Infinity, 2, '', 2), { label: 'Another shape at the nozzle end', now: (s) => (s.d.rear ? 'yes' : 'no'), ok: (s) => !!s.d.rear }],
     hint: 'Pick the charge and put slots at the nozzle end. They start with a large burning area and are gone early, and then the round bore burns on alone. For more boost, make them more and deeper: 10 slots out to 152 mm, over 30% of the length. That is three quarters of this motor’s diameter: another motor takes its own share.',
     why: 'Thrust follows the burning area. The slots add a lot of it at the start, for a short time, and the thick web of the round bore carries the rest of the burn. The price is a second core, and a case that is bare early behind the slots, so the insulation there has to be thick from the start.',
@@ -204,7 +204,7 @@ export const LESSONS: Lesson[] = [
   // a case that is printed from powder: where it wins, where it loses, and what its inspection cannot do. Every number of it is a game value (ADDED_NOTE of make.ts)
   {
     key: 'notool', title: 'No tool to wait for', showed: 'A printed case waits for no tool and no forged stock, until another step sets the date.', part: 'case', page: 'make/process-and-am', make: true, qty: 4, start: rolled,
-    task: 'Four of these small motors take 90 working days, and the customer has 65. Their cases are flow formed, and the rollers wait 55 days for their tools. Here a case may be printed from metal powder. Bring the days to 65 or fewer, with a burst factor of 1.5 and no more than 1 motor in 200 lost. The choices are in the Make tab.',
+    task: 'Four of these small motors take 90 working days, and the customer has 65. Their cases are flow formed, and the rollers wait 55 days for their tools. Here a case may be printed from metal powder. Bring the days to 65 or fewer, with a strength against bursting of 1.5 and no more than 1 motor in 200 lost. The choices are in the Make tab.',
     goals: [between('Working days', (s) => planIn(4)(s).days, -Infinity, 65, '', 0), between('Strength against bursting', burst, 1.5, Infinity, '', 2), fewIn(4)],
     hint: 'Choose “Printed in a powder bed” as the route of the case. Its powder lies ready, and it needs no tool. Then read what the wall counts for: 0.80 of the metal while nobody has looked inside it. Choose the CT scan as well.',
     why: 'Tools and forged stock are ordered and waited for. Powder lies on a shelf. So a printed case is there weeks sooner, and with four motors nobody misses the tool. Look at the bars now: the core for the port sets the date, so a still faster case would save nothing more. The price is the machine: each case takes it for a day, the fourth as long as the first. All of these numbers are game values, because we found no public data on printed motor cases.',
@@ -212,7 +212,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'twenty', title: 'Twenty of them', showed: 'A batch shares the price of a tool, but every case pays for its own machine hours.', part: 'case', page: 'make/process-and-am', make: true, qty: 20, start: printed,
-    task: 'The four printed motors did well, and now the customer orders twenty. Printed, each costs about £12,400. Bring that to £9,500 or less, with a burst factor of 1.5 and no more than 1 motor in 200 lost.',
+    task: 'The four printed motors did well, and now the customer orders twenty. Printed, each costs about £12,400. Bring that to £9,500 or less, with a strength against bursting of 1.5 and no more than 1 motor in 200 lost.',
     goals: [{ label: 'Cost of one motor ≤ £9,500', now: (s) => `£${(Math.round(planIn(20)(s).cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => planIn(20)(s).cost <= 9500 }, between('Strength against bursting', burst, 1.5, Infinity, '', 2), fewIn(20)],
     hint: 'Try each route, and read “Paid once” and “Each motor” in the bill. Rolled and welded, with an X-ray of the seam, has a tool to pay once, and twenty motors share it. So has flow forming.',
     why: 'A printed case takes the same hours of a dear machine whether it is the first or the twentieth, so its price stays where it is. A tool costs much once, and little for each case after that. Divide the tool by the batch, and there is a number of motors from which it pays: here five for the rollers of the flow former. The welded case is cheaper from the first motor on. With four motors the print is still ready ten days before it, and with twenty that lead is gone, because every case waits for the machine. Game values, all of them.',
@@ -220,7 +220,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'scanner', title: 'What the scanner cannot see', showed: 'A CT scan sees a share of what it scans, and what it misses can burst a wide case.', part: 'case', page: 'make/ndt', make: true, qty: 2, start: scanned,
-    task: 'Two wide motors with printed cases, and each case is CT scanned. Still about one motor in 170 is lost, and the burst factor is only 1.16. Bring the losses to 1 in 200 or fewer and the burst factor to 1.5.',
+    task: 'Two wide motors with printed cases, and each case is CT scanned. Still about one motor in 170 is lost, and the strength against bursting is only 1.16. Bring the losses to 1 in 200 or fewer and the strength against bursting to 1.5.',
     goals: [fewIn(2), between('Strength against bursting', burst, 1.5, Infinity, '', 2)],
     hint: 'Look at the drawing of the wall in the Make tab. In a case of 350 mm the scan finds 9 flaws in 10 from 0.53 mm, and a flaw of 0.49 mm bursts this wall. Make the flaw that bursts it the deeper one: more wall in Design, or hot isostatic pressing, which also shuts the pores inside the wall.',
     why: 'A scanner has only so many dots across its picture, so the smallest thing that it shows is a share of what it scans: 0.23 mm in a case of 150 mm, 0.53 mm in this one, and twice that for a flat flaw. In a small motor that clears the wall. In a wide one the wall has to carry what the scan lets through: by its thickness, by pressing, or by a proof test, which tries the case itself. A test bar printed beside the case would not help. It shows that the machine was well, and not that this wall is. Game values, all of them.',

@@ -18,15 +18,15 @@ export function callRule(d: MotorDesign, tempC: number, bb: BurnBack = burnBackO
 const by = (v: number, more: string, less: string) => (v ? `about ${Math.abs(v)}% ${v > 0 ? more : less}` : 'about the same');
 /** Two sentences: the rule, and how often it counts here. The sum is left to the player. */
 export const ruleSays = (r: CallRule): [string, string] => [
-  `${STEP} degrees ${r.warm ? 'warmer' : 'colder'}: peak ${by(r.peak, 'higher', 'lower')}, action time ${by(r.time, 'longer', 'shorter')}, impulse ${by(r.impulse, 'higher', 'lower')}.`,
+  `${STEP} degrees ${r.warm ? 'warmer' : 'colder'}: highest pressure ${by(r.peak, 'higher', 'lower')}, time of the push ${by(r.time, 'longer', 'shorter')}, total push ${by(r.impulse, 'higher', 'lower')}.`,
   `This firing is ${r.degrees} degrees ${r.warm ? 'warmer' : 'colder'} than the predictions, so count that ${+r.times.toFixed(1)} times.`,
 ];
 /** Which way it goes, for the words beside the boxes. */
-export const tempSays = (tempC: number): string => { const n = Math.abs(tempC - T_REF), warm = tempC > T_REF; return `${n} degrees ${warm ? 'warmer' : 'colder'} the charge burns ${warm ? 'faster' : 'more slowly'}: the peak is ${warm ? 'higher' : 'lower'}, the burn is ${warm ? 'shorter' : 'longer'}, and the impulse stays about the same.`; };
+export const tempSays = (tempC: number): string => { const n = Math.abs(tempC - T_REF), warm = tempC > T_REF; return `${n} degrees ${warm ? 'warmer' : 'colder'} the charge burns ${warm ? 'faster' : 'more slowly'}: the pressure is ${warm ? 'higher' : 'lower'}, the push is ${warm ? 'shorter' : 'longer'}, and the total push stays about the same.`; };
 /** The words in the box of the call, for its own temperature. `rule`: that of this motor. */
 export const callSays = (tempC: number, rule?: CallRule): string => `Say what the gauges will read. The predictions are for ${T_REF}\u00a0°C. ${tempSays(tempC)}${rule ? ` A rule of thumb for this motor, for each ${ruleSays(rule)[0]}` : ''} An exact number has 100 points, one that is ${Math.round(100 * CALL_SPAN)}% off has none.`;
 
-const PARTS = ['peak', 'action time', 'impulse'], UNITS = ['MPa', 's', 'kN·s'];
+const PARTS = ['highest pressure', 'time of the push', 'total push'], UNITS = ['MPa', 's', 'kN·s'];
 /** No temperature between the coldest and the hottest day moves a number of a motor by this factor (a test fires them). So a call beyond it is a slip of the finger. */
 export const FAR = 1.6;
 /** GAME: a call that has brought this many points shows that the player has the rule: until one has, the rule of thumb stays unfolded beside the boxes, on the fifth contract as on the first. `best`: the points of the best call so far. */
@@ -35,7 +35,7 @@ export const CALL_KNOWN = 80, ruleOpen = (best: number) => best < CALL_KNOWN;
 export function boxSays(texts: readonly string[], read: readonly number[], at20: readonly number[]): string {
   const none = texts.filter((t) => !t.trim()).length, said: string[] = []; texts.forEach((t, i) => {
     if (t.trim() && !read[i]) said.push(`“${t.trim().length > 14 ? `${t.trim().slice(0, 13)}…` : t.trim()}” is not a number.`);
-    else if (read[i] && at20[i] && Math.max(read[i] / at20[i], at20[i] / read[i]) > FAR) said.push(`${i === 0 ? 'A peak' : i === 1 ? 'An action time' : 'An impulse'} of ${+read[i].toPrecision(3)} ${UNITS[i]} is far from the ${+at20[i].toPrecision(3)} ${UNITS[i]} at ${T_REF}\u00a0°C. Is the point in the right place?`);
+    else if (read[i] && at20[i] && Math.max(read[i] / at20[i], at20[i] / read[i]) > FAR) said.push(`${i === 0 ? 'A highest pressure' : i === 1 ? 'A time' : 'A total push'} of ${+read[i].toPrecision(3)} ${UNITS[i]} is far from the ${+at20[i].toPrecision(3)} ${UNITS[i]} at ${T_REF}\u00a0°C. Is the point in the right place?`);
   });
   return [...said, ...(none ? [`${none === 3 ? 'The boxes are' : none === 2 ? 'Two boxes are' : 'One box is'} empty, and score${none > 1 ? '' : 's'} nothing.`] : [])].join(' ');
 }
@@ -43,5 +43,5 @@ export function boxSays(texts: readonly string[], read: readonly number[], at20:
 export function offBy(call: readonly number[], was: readonly number[]): { off: (number | null)[]; says: string } {
   const off = call.map((v, i) => (v > 0 && was[i] > 0 ? 100 * (v / was[i] - 1) : null)), cost = off.map((v) => (v === null ? 1 : Math.min(1, Math.abs(v) / (100 * CALL_SPAN)))), worst = cost.indexOf(Math.max(...cost)), v = off[worst];
   if (cost[worst] < 0.15) return { off, says: '' }; const what = PARTS[worst];
-  return { off, says: v === null ? `The box of the ${what} was empty, and that cost the most.` : `The ${what} cost the most: called ${Math.abs(v).toFixed(1)}% too ${worst === 1 ? (v > 0 ? 'long' : 'short') : v > 0 ? 'high' : 'low'}.` };
+  return { off, says: v === null ? `The box “${what[0].toUpperCase()}${what.slice(1)}” was empty, and that cost the most.` : `The ${what} cost the most: called ${Math.abs(v).toFixed(1)}% too ${worst === 1 ? (v > 0 ? 'long' : 'short') : v > 0 ? 'high' : 'low'}.` };
 }

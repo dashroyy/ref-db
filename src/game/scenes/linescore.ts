@@ -10,7 +10,7 @@ const NAME: Record<string, string> = { mass: 'Weight', cost: 'Cost', days: 'Deli
 /** A bid a little lighter, cheaper and safer than that of the rival, and a little later. */
 const SAMPLE = kept((): ScoreNow => { const w = CONTRACT.weights, q: [LineKey, number, number][] = [['mass', 0.92, CONTRACT.rival.mass], ['cost', 0.86, CONTRACT.rival.cost], ['days', 1.04, CONTRACT.rival.days], ['reliability', 0.55, CONTRACT.rival.lost]]; return { rows: q.map(([key, ratio, rival]) => ({ key, ratio, counts: w[key], points: pointsOf(key, ratio * rival, rival) })) }; });
 export const score = (now?: ScoreNow): Scene => ({
-  key: 'score', seconds: 10, still: 7.4, alt: 'Four pairs of bars: mass, cost, days and motors lost, yours over that of the rival. Shorter is better. Each brings points by what it counts, and the points together run along a scale with marks for silver, gold and platinum.',
+  key: 'score', seconds: 10, still: 7.4, alt: 'Four pairs of bars: weight, cost, delivery and failures, yours over that of the rival. Shorter is better. Each brings points by what it counts, and the points together run along a scale with marks for silver, gold and platinum.',
   draw(p) {
     const { g, t } = p, q = now?.rows.length ? now : { ...SAMPLE(), lit: now?.lit }, x = 104, unit = 196, most = 330; p.sheet(false); let sum = 0;
     q.rows.forEach((r, i) => {

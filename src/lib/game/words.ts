@@ -137,7 +137,7 @@ const OWN: Record<string, string> = {
   'Burning edge': 'How long the flame is in a cut across the charge. Times the length of the charge that is the burning surface, which sets the pressure and the thrust.',
   'Burning area, max ÷ min': 'How much the burning surface changes during the burn. Close to 1 the pressure stays level, and the case is used well all the time.',
   'Pressure at the end ÷ at the start': 'Read from the trace, without the tail: the pressure just before the flame reaches the case ÷ that at ignition. Below 1 the trace falls: the burning surface gets smaller, or the throat gets wider.',
-  'Port ÷ throat area': 'The open area of the port, the hole through the charge, ÷ that of the throat, the narrowest place of the nozzle. A tight port makes the gas fast, and fast gas makes the charge burn faster near the nozzle. A usual first screen asks for 2 or more.',
+  'Port ÷ throat area': 'The open area of the port, the hole through the charge, ÷ that of the throat. A tight port makes the gas fast, and fast gas makes the charge near the nozzle burn faster. A usual first screen asks for 2 or more.',
   // the propellant
   'Burn rate at 7 MPa': 'How fast the burning surface moves back, at 7 MPa and 20 °C.',
   'Pressure exponent': 'The n in rate = a · pⁿ: how closely the burn rate follows the pressure. With a high n every small fault makes the pressure jump.',
@@ -182,7 +182,7 @@ const OWN: Record<string, string> = {
   'Nozzle inside the case ÷ diameter': 'How far the throat moves into the case. The motor gets shorter by it, and a little of the thrust is lost.',
   'Tube length ÷ diameter': 'Length of the blast tube against the case diameter. Something else can stand round it, but the tube adds mass, and its wall is hot from ignition.',
   'Tube area ÷ throat area': 'A wide tube keeps the gas slow, so little pressure is lost. A narrow one leaves more room round it.',
-  'Exit ÷ outside pressure': 'Pressure of the jet at the exit, the wide end of the nozzle, ÷ that of the air outside. 1 is a perfect match. Below about 0.4 the jet comes off the wall of the cone, and the rest of the cone does nothing. That happens in the tail of nearly every firing.',
+  'Exit ÷ outside pressure': 'Pressure of the jet at the exit, the wide end of the nozzle, ÷ that of the air outside. 1 is a perfect match. Below about 0.4 the jet comes off the wall of the cone, as in the tail of nearly every firing.',
   'Jet off the wall': 'At a low pressure the air outside pushes in behind the jet, which then leaves the wall of the cone (separation). The cone beyond that place gives no thrust.',
   'Combustion not finished': 'Some of the gas leaves before all in it has burned. The longer it stays in the chamber, the less is lost. The size of this loss is a game value.',
   'Standard specific impulse': 'The specific impulse worked out for one agreed case, so that motors and propellants can be compared: 6.9 MPa in the chamber, a cone that fits the air at sea level, and a half-angle of 0°.',
@@ -204,7 +204,7 @@ const OWN: Record<string, string> = {
   'Burst ÷ maximum expected': 'How many times the maximum expected pressure the motor can take. That is the peak of the hottest firing, with a little more because no two motors are the same. Engineers also call it the burst factor.',
   'Burst factor': 'Burst pressure ÷ maximum expected pressure: how many times the highest pressure to expect the motor can take. The line “Strength against bursting” of a contract is this number.',
   'Peak thrust': 'The highest push at any moment of the firing. The structure that holds the motor has to take it, so a contract that limits it counts the hottest firing.',
-  'Boost ÷ sustain thrust': 'The boost is the strong push at the start, the sustain the weaker, longer push that follows. This is the mean thrust while the first quarter of the impulse is made ÷ that from 40 to 90% of it, at 20 °C. Two shapes in one charge make two levels.',
+  'Boost ÷ sustain thrust': 'The boost is the strong push at the start, the sustain the weaker one that follows. This is the mean thrust over the first quarter of the impulse ÷ that from 40 to 90% of it, at 20 °C.',
   // the range
   // the contract, the call and the score
   Weight: 'What one motor weighs, loaded and ready to fire.',
@@ -212,7 +212,7 @@ const OWN: Record<string, string> = {
   'Usual limits, no contract': 'What this game asks of any motor. There is no customer and no score. The burst factor, the 180 °C and the range from −40 to +60 °C are those of the first contract, and the rest are first screens of the topic pages. How much it should push is up to you.',
   'Peak ÷ mean pressure': 'How far the highest pressure lies above the mean over the action time. The case is built for the peak, so a level burn uses it best: 1 would be perfectly level.',
   'Space filled': 'Propellant ÷ the room inside the insulation, over the length of the charge. The rest is the port.',
-  'Your call': `What you expect of the first motor: its highest pressure, how long it pushes, and its total push. Each has 100 points when exact, and none when it is ${Math.round(100 * CALL_SPAN)}% off. It is 10% of the score. The first firing counts, or the drawing if a fault from the shop was in its charge or ended it.`,
+  'Your call': `What you expect of the first motor: highest pressure, time and total push. Each has 100 points when exact, and none when it is ${Math.round(100 * CALL_SPAN)}% off. It is 10% of the score. The first firing counts, or the drawing if the shop had made a fault in that motor.`,
   'Highest pressure': 'The highest pressure of the gas inside the motor while it burns. Engineers call it the peak pressure.',
   'Time of the push': 'How long the motor pushes: as long as the pressure stays above a tenth of its highest. Engineers call it the action time.',
   Offer: 'What you offer the customer: the weight, the cost, the delivery and the failures of your motor as it is designed and made. The customer compares the four with those of a rival, and that gives the points.',

@@ -1,0 +1,110 @@
+// The words of the contracts: somebody who knows nothing about rocket motors has to understand at once what to design. Every text that a contract can have is held to it: those written by hand, the 33 uses of the drawn ones with every
+// demand that they can have, and some that are really drawn. And every number in the words is the number of the line that is checked.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { batchPays } from '../src/lib/game/company.ts';
+import { CONTRACT, linesOf, type Extra, type Order } from '../src/lib/game/contract.ts';
+import { DESIGN, USES, WINS, holdsUp, letterOf, plainText, sayDemand, winsOf } from '../src/lib/game/contractwords.ts';
+import { LINE_NAMES, LINE_WORDS, nameOfLine, sayLimit, type LineName } from '../src/lib/game/linenames.ts';
+import { MISSIONS, SPECIALS, benchOf } from '../src/lib/game/missions.ts';
+import { BRIEFS, CUSTOMERS, LEVELS, codeFor, makeOrder, type BriefKey } from '../src/lib/game/orders.ts';
+import { aboutOf } from '../src/lib/game/desk.ts';
+import { NAMES, RULES } from '../src/lib/game/score.ts';
+import { WEIGHED } from '../src/lib/game/begin.ts';
+
+/** Words of the trade that no contract may use, and what to say in their place. */
+const JARGON: [word: RegExp, say: string][] = [
+  [/\bimpulses?\b/i, 'push, or total push'], [/\bthrust\b/i, 'push'], [/\bburst (factor|pressure)|\bmaximum expected|\bsafety factor/i, 'it can hold so many times its highest pressure'], [/\bports?\b/i, 'the hole through the charge'], [/\bthroats?\b/i, 'the opening of the nozzle'],
+  [/\bwebs?\b/i, 'the way that the flame has to burn'], [/\bgrains?\b/i, 'the charge'], [/\berosi(ve|on)\b/i, 'wear'], [/\bexpansion\b/i, 'the shape of the nozzle'], [/\bskirts?\b/i, 'the end of the tube'], [/\bblow-?downs?\b|\btail-?off\b/i, 'the end of the push'], [/\bstages?\b/i, 'first motor, upper motor'], [/\bpayloads?\b/i, 'what the rocket carries, and what that is'],
+  [/\bboost(ers?|s)?\b/i, 'strong start, first motor'], [/\bsustain(er)?\b/i, 'steady push after the start'], [/\baction time\b|\bburn time\b/i, 'how long it pushes'], [/\bchamber pressure\b|\bpeak pressure\b/i, 'its highest pressure'], [/\bpropellants?\b/i, 'the charge'], [/\bliners?\b|\binhibit/i, 'the rubber inside'], [/\binsulat/i, 'the rubber inside'], [/\bclosures?\b/i, 'the lid'],
+  [/\bacceptance\b|\bqualif/i, 'the customer takes the motors'], [/\bdemonstration\b|\bdemonstrator\b/i, 'test'], [/\bscatter\b|\btolerances?\b|\bdispersion\b/i, 'no two motors are the same'], [/\bspecifi(ed|cation)|\bspec\b|\brequirements?\b|\bcompliance\b/i, 'what it must do'], [/\bbids?\b|\btenders?\b/i, 'offer'], [/\bratios?\b|÷/i, 'so many times'], [/\bconditioned\b|\bconditioning\b/i, 'on a cold or a hot day'], [/\bnominal\b|\bamplitude\b|\binterface\b|\benvelope\b|\bmass fraction\b|\bmargins?\b/i, 'an everyday word'], [/[≥≤⌀σ]/, 'at least, at most, wide'], [/\b(MEOP|RSS|FOS|NDT|Isp)\b/, 'the thing itself'],
+];
+/** Nothing in this game is a weapon. */
+const NEVER = /\b(weapons?|missiles?|warheads?|targets?|munitions?|ammunition|bombs?|guid(ed|ance)|homing|intercept\w*|army|navy|military|defen[cs]e|soldiers?|enem(y|ies)|combat|fire at|shoot\w*|artillery)\b/i;
+const AMERICAN = /\b(color|center|meter|gray|aluminum|fiber|mold|program(?!m)|\w+(ize|izes|ized|izing))\b/i;
+const flat = (s: string) => s.replace(/\u00a0/g, ' '), count = (s: string) => flat(s).split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length, sentences = (s: string) => flat(s).split(/(?<=[.!?])\s+/).filter(Boolean);
+/** The parts of a contract that are read as one sentence each. */
+const partsOf = (o: Order) => { const l = letterOf(o); return [...l.who, ...l.must.map((d) => `${d.lead}: ${sayDemand(d)}`), ...l.wins, l.count].flatMap(sentences); };
+const MOST = 20, USUAL = 15; // words in one sentence: the longest one that there may be, and the average of a contract
+const WRITTEN = [CONTRACT, ...MISSIONS.map((m) => m.order), ...SPECIALS.map((s) => s.order)];
+
+/** Orders as they can be drawn: each kind, each of its uses, each level, with every special demand that it may have, and numbers of the usual size. Only the words are of interest, so nothing is worked out. */
+const DRAWN: Order[] = (() => {
+  let s = 7; const r = () => (s = (s * 48271) % 2147483647) / 2147483647, within = (a: number, b: number, step: number) => +(Math.round((a + (b - a) * r()) / step) * step).toFixed(3), out: Order[] = [];
+  const LIMIT: Record<Extra['key'], () => number> = { ash: () => 0.06, length: () => within(700, 3400, 10), burnMin: () => within(3, 25, 0.1), burnMax: () => within(1.5, 8, 0.1), wear: () => within(3, 20, 0.5), skin: () => within(85, 140, 1), thrust: () => within(8, 240, 1), boost: () => within(1.9, 2.4, 0.1), sustain: () => 2, tail: () => within(100, 420, 5) };
+  for (const [key, uses] of Object.entries(USES) as [BriefKey, (typeof USES)[BriefKey]][]) for (const [n, u] of uses.entries()) for (const level of [1, 2, 3] as const) {
+    const B = BRIEFS[key], own = B.own ?? [], more = (B.more ?? (['length', 'wear', 'skin', 'thrust'] as Extra['key'][])).filter((k) => !own.includes(k)), T = [[-20, 50], [-40, 60], [-54, 71]][level - 1];
+    for (const k of [[], ...more.map((v) => [v]), more]) out.push({ ...CONTRACT, code: codeFor(level, 1 + n), level, seed: 1 + n, customer: B.customer, brief: key, ...u, od: within(110, 310, 10), qty: within(B.qty[0], B.qty[1], 1), tCold: B.temps?.[0] ?? T[0], tHot: B.temps?.[1] ?? T[1], impulse: 1000 * within(11, 640, 1), burstFactor: B.factors[Math.floor(r() * B.factors.length)], tCase: [120, 150, 165, 180][Math.floor(r() * 4)], areaRatio: own.includes('boost') || B.ports === 'end' ? 9 : within(1.15, 2, 0.05), extra: [...own, ...k].map((q) => ({ key: q, limit: LIMIT[q]() })), weights: B.weights });
+  }
+  return out;
+})();
+
+function plain(o: Order, name: string) {
+  const all = partsOf(o), text = [o.title, ...all].join(' ');
+  for (const [word, say] of JARGON) assert.doesNotMatch(text, word, `${name}: say “${say}”`); assert.doesNotMatch(text, NEVER, name); assert.doesNotMatch(text, AMERICAN, name); assert.doesNotMatch(flat(text), /(^|[\s(])-\d|--|\bTBD\b|undefined|NaN|\s{2}/, `${name}: a true minus, and no gap`);
+  for (const p of all) assert.ok(count(p) <= MOST, `${name}, ${count(p)} words: ${p}`);
+  const long = all.map(count); assert.ok(long.reduce((a, b) => a + b, 0) / long.length <= USUAL, `${name}: ${long}`);
+  // who and what for in at most two short sentences, and a title that says what it is
+  assert.ok(o.text.length <= 2 && o.text.every((t) => sentences(t).length === 1 && t.endsWith('.')), `${name}: ${o.text}`); assert.match(o.text.join(' '), /\b(motors?|yours)\b/i, name); assert.ok(o.title.length <= 42 && count(o.title) <= 9, o.title);
+}
+
+test('every contract that is written by hand: plain words, short sentences, readable at a glance', () => {
+  for (const o of WRITTEN) { plain(o, o.code); const n = count([o.title, ...partsOf(o)].join(' ')); assert.ok(n <= 185, `${o.code}: ${n} words`); }
+  // what the player begins with: “You start with …”, and not what to do about it
+  for (const { order } of [...MISSIONS, ...SPECIALS]) { const b = benchOf(order.code); assert.match(b, /^You start with /, order.code); for (const s of sentences(b)) assert.ok(count(s) <= MOST, s); assert.ok(count(b) <= 30, `${order.code}: ${count(b)}`); for (const [word, say] of JARGON.filter(([w]) => !w.test('propellant'))) assert.doesNotMatch(b, word, `${order.code}: ${say}`); }
+  assert.match(benchOf('0-demo'), /^You start with /); assert.equal(benchOf('1-abc'), benchOf('0-demo'));
+});
+
+test('every contract that can be drawn: all 33 uses at each level, with every special demand', () => {
+  assert.equal(Object.values(USES).flat().length, 33); assert.ok(DRAWN.length >= 400, `${DRAWN.length}`); assert.deepEqual(Object.keys(USES).sort(), Object.keys(BRIEFS).sort());
+  const seen = new Set<string>(); for (const o of DRAWN) { plain(o, `${o.brief}, ${o.title}`); for (const e of o.extra) seen.add(e.key); const n = count([o.title, ...partsOf(o)].join(' ')); assert.ok(n <= 225, `${o.title}: ${n} words with ${o.extra.length} special demands`); }
+  assert.equal(seen.size, 10, 'every special demand that there is'); assert.equal(new Set(Object.values(USES).flat().map((u) => u.title)).size, 33, 'no two uses with one name');
+});
+
+test('one pattern: “Design a motor that …” and then a verb, what it must do, and mostly why', () => {
+  assert.equal(DESIGN, 'Design a motor that …'); assert.equal(WINS, 'What wins the job'); const VERBS = /^(then |never )?(pushes|starts|gives|fits|has|is|keeps|may have|stays|makes|wears|works) /;
+  for (const o of [...WRITTEN, ...DRAWN]) {
+    const l = letterOf(o); for (const d of l.must) { assert.match(`${d.lead} `, VERBS, d.lead); assert.ok(count(d.lead) <= 6, d.lead); assert.match(d.say, /\d/, `${d.lead}: a number`); if (d.why) assert.match(d.why, /^(because|so that|to|in|from|enough) /, d.why); assert.ok(!/[.:]$/.test(sayDemand(d)), d.lead); }
+    assert.equal(new Set(l.must.map((d) => d.key)).size, l.must.length, 'each demand once'); assert.ok(l.must.filter((d) => d.why).length >= Math.min(3, l.must.length - 3), `${o.title}: reasons`); assert.ok(l.must.length >= 5 && l.must.length <= 12, `${o.title}: ${l.must.length}`);
+    const t = plainText(o); for (const p of [o.title, DESIGN, WINS, `${o.qty} motors`]) assert.ok(flat(t).includes(p), `${o.code}: ${p}`); assert.ok(l.count.includes(String(o.qty)));
+  }
+});
+
+test('the numbers in the words are those of the lines, and they point the same way', () => {
+  const of = (s: string) => (flat(s).replace(/(\d),(?=\d{3})/g, '$1').match(/[−]?\d+(\.\d+)?/g) ?? []).map((v) => +v.replace('−', '-'));
+  const orders = [...WRITTEN, ...DRAWN, ...([[1, 11], [2, 12], [3, 13], [1, 14], [2, 15], [3, 16]] as [1 | 2 | 3, number][]).map(([l, s]) => makeOrder(l, s))]; // the last six are drawn in full
+  for (const o of orders) {
+    plain(o, o.code); const must = new Map(letterOf(o).must.map((d) => [d.key as string, d]));
+    for (const l of linesOf(o)) {
+      if (l.key === 'nozzle' || l.key === 'port') { assert.ok(letterOf(o).basic.includes(`“${nameOfLine(l.key)}”`), 'the two checks that are the same for every motor are named'); continue; }
+      const d = must.get(l.key === 'length' ? 'fits' : l.key)!; assert.ok(d, `${o.code}: nothing is said of ${l.key}`); const need = of(l.limit)[0]; assert.ok(of(d.say).includes(need), `${o.code}, ${l.key}: ${need} in “${d.say}”`);
+      if (l.key !== 'burst') assert.match(d.say, l.better === 'more' ? /at least/ : /at most|within|up to/, `${l.key}: ${d.say}`); else assert.match(d.say, /it can hold/);
+    }
+    assert.ok(of(must.get('fits')!.say).includes(o.od)); assert.deepEqual(of(must.get('temps')!.say), [o.tCold, o.tHot]); assert.ok(linesOf(o).length <= must.size + 2, 'and nothing is asked that no line checks'); for (const k of must.keys()) assert.ok(k === 'fits' || k === 'temps' || linesOf(o).some((l) => l.key === k), k);
+    const t = +holdsUp(o.impulse).replace(/[^\d.]/g, '') * (/tonne/.test(holdsUp(o.impulse)) ? 1000 : 1), true_ = o.impulse / 9.80665; assert.ok(t <= true_ && t > 0.9 * true_, `${o.impulse} N·s hold up ${t} kg`);
+  }
+});
+
+test('what wins the job says the weights of the customer in words, the heaviest first', () => {
+  const KEY = { mass: /light/, cost: /cost/, days: /deliver/, reliability: /failed/ };
+  for (const o of [...WRITTEN, ...DRAWN]) { const [first, then] = winsOf(o.weights), w = o.weights, top = Math.max(...Object.values(w)), keys = Object.keys(KEY) as (keyof typeof KEY)[]; if (keys.every((k) => w[k] === top)) { assert.match(first, /^All four count the same/); for (const k of keys) assert.match(first, KEY[k]); continue; } for (const k of keys) { assert.equal(KEY[k].test(first), w[k] === top, `${o.code}: ${first}`); assert.equal(KEY[k].test(then), w[k] !== top, then); } const rest = keys.filter((k) => w[k] !== top).sort((a, b) => then.search(KEY[a]) - then.search(KEY[b])); for (let i = 1; i < rest.length; i++) assert.ok(w[rest[i - 1]] >= w[rest[i]], then); }
+});
+
+test('every line has one plain name, and the name that engineers use stands behind it', () => {
+  const all = Object.entries(LINE_NAMES) as [string, LineName][]; assert.equal(new Set(all.map(([, l]) => l.name)).size, all.length); assert.equal(all.length, 16);
+  for (const [key, l] of all) {
+    assert.ok(count(l.name) <= 6 && l.short.length <= 12, l.name); for (const [word, say] of JARGON) assert.doesNotMatch(`${l.name} ${l.short}`, word, `${l.name}: ${say}`); assert.ok(LINE_WORDS[l.name].includes(l.term), l.name); assert.ok(l.term.length > 3 && l.term !== l.name, key);
+    for (const s of sentences(l.says)) assert.ok(count(s) <= 32, `${l.name}: ${s}`);
+  }
+  const lines = DRAWN.flatMap((o) => linesOf(o)); for (const l of lines) { assert.equal(l.label, nameOfLine(l.key)); assert.equal(l.term, (LINE_NAMES as Record<string, LineName>)[l.key].term); const s = sayLimit(l.limit); assert.match(s, /^(min|max) /); assert.equal(s.slice(4), l.limit.slice(2), 'the same number'); assert.equal(s.startsWith('min'), l.better === 'more'); }
+  assert.deepEqual([...new Set(lines.map((l) => l.key))].sort(), Object.keys(LINE_NAMES).sort(), 'and every line can be drawn');
+});
+
+test('what stands round a contract is plain too: levels, rules, the four things that count, the pages', () => {
+  const src = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''), near = [...Object.values(LEVELS).flatMap((l) => [l.name, l.about]), ...RULES, ...Object.values(WEIGHED), ...Object.values(NAMES), aboutOf(1, 5), aboutOf(2, 6), aboutOf(3, 7), aboutOf(0, MISSIONS[1].order.seed), aboutOf(0, SPECIALS[0].order.seed)];
+  for (const t of near) { for (const [word, say] of JARGON.filter(([w]) => !w.test('drawing'))) assert.doesNotMatch(t, word, `${t}: ${say}`); assert.doesNotMatch(t, /\bbatch acceptance\b|\breliability\b/i); for (const s of sentences(t)) assert.ok(count(s) <= 34, `${count(s)}: ${s}`); }
+  for (const f of ['board.ts', 'letter.ts', 'scored.ts', 'daycard.ts']) for (const m of src(f).matchAll(/'([A-Z][^'\n]* [^'\n]*)'|`([A-Z][^`\n]* [^`\n]*)`/g)) assert.doesNotMatch(m[1] ?? m[2], /\b(bids?|tender|demonstration|burst factor|impulse)\b/i, f);
+  assert.match(src('panel.ts'), /'Read the contract'/); assert.match(src('panel.ts'), /sayLimit\(l\.limit\)/); assert.match(src('board.ts'), /mustsOf\(o, small\)/); assert.match(src('letter.ts'), /plainText|sayDemand/);
+  for (const c of Object.values(CUSTOMERS)) assert.ok(!('voice' in c)); assert.ok(batchPays(CONTRACT) > 0);
+});

@@ -123,7 +123,7 @@ function onMake(h: Here, to: (step: Step, say: string, at?: string[], o?: Partia
 function onRange(h: Here, to: (step: Step, say: string, at?: string[], o?: Partial<Now>) => Now): Now {
   if (h.bench !== 'contract' || !h.own) { const say = h.gone === 'no' ? 'Fire it and watch the gauges. Nothing is at stake here.' : h.gone === 'count' ? 'The siren sounds, and then it burns.' : h.gone === 'burning' ? 'The two curves are what the gauges read.' : 'Fire it again, or go back.'; return { step: null, done: [], say, at: h.gone === 'no' ? ['#b-fire'] : h.gone === 'held' || h.gone === 'lost' ? (h.bench === 'contract' ? ['#s-own'] : ['[data-go=studio]']) : [] }; }
   if (h.gone === 'count') return to('fire', 'The siren sounds. In a few seconds it burns.');
-  if (h.gone === 'burning') return to('fire', 'It burns from the port outwards. The curves are what the gauges read.');
+  if (h.gone === 'burning') return to('fire', 'It burns from the inside outwards. The curves are what the gauges read.');
   const miss = h.missed?.length ?? 0, open = !h.missed || h.stale, why = h.missed ? 'This motor has changed since its check.' : 'This motor is not checked since the page was opened.';
   if (open) return h.call === 'locked' || h.gone !== 'no' ? to('check', `${why} Go back and check it before the batch.`, ['[data-go=studio]']) : to('check', h.missed ? `${why} Check it before you fire.` : 'This motor is not checked. Check it before you fire: a missed line means no delivery.', ['#call-warn button', '[data-go=studio]']);
   if (miss) return to('change', `It misses ${one(miss, 'line')} of the contract, so the customer will not take it. Put that right first.`, ['#call-warn .missed button', '[data-go=studio]']);

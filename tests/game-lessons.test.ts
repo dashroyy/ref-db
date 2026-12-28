@@ -1,3 +1,4 @@
+import { LINE_NAMES, type LineName } from '../src/lib/game/linenames.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -78,7 +79,7 @@ test('the numbers in the texts of the lessons are those of the model, and what a
   const l = of('loading'), { f, bb } = at(l.start), a = startOf(l.start, f, bb); assert.equal(num(l.task, /starts (\d\.\d) times as high/), +(a.p / a.even).toFixed(1)); assert.ok(num(l.task, /down to (\d\.\d) times/) === 1.2 && met('loading', l.answer).every(Boolean));
   { const e = at(l.answer); near(e.bb.portArea0 / ((Math.PI * l.answer.throatD ** 2) / 4), num(l.hint, /about (\d\.\d) times the area/), 0.12); }
   // the cone: a wider exit alone does not do, and the smaller angle of the hint does. The impulse that the task asks for is the one of the goal, for every lesson
-  const c = of('cone'), wider = setField(c.start, 'exitD', c.answer.exitD, true); assert.deepEqual(met('cone', wider), [true, false]); assert.deepEqual(met('cone', setField(wider, 'coneDeg', num(c.hint, /about (\d+)°/), true)), [true, true]); for (const [key, r] of [['cone', /impulse to ([\d.]+) kN·s/], ['loading', /keep (\d+) kN·s/]] as [string, RegExp][]) assert.equal(num(of(key).task, r), num(of(key).goals.find((g) => /impulse/.test(g.label))!.label, /≥ ([\d.]+) kN·s/));
+  const c = of('cone'), wider = setField(c.start, 'exitD', c.answer.exitD, true); assert.deepEqual(met('cone', wider), [true, false]); assert.deepEqual(met('cone', setField(wider, 'coneDeg', num(c.hint, /about (\d+)°/), true)), [true, true]); for (const [key, r] of [['cone', /total push to ([\d.]+) kN·s/], ['loading', /keep (\d+) kN·s/]] as [string, RegExp][]) assert.equal(num(of(key).task, r), num(of(key).goals.find((g) => /Total push/.test(g.label))!.label, /≥ ([\d.]+) kN·s/));
   // the gas in the tight port, the hot day, the exponents, and the batch of the seam
   const eta = f.frames[0].eta; assert.ok(eta > 1.9 && eta < 2.15, `twice as fast: ${eta}`); assert.match(of('exponent').why, new RegExp(`At n = 0\\.35 that is ${(1 / 0.65).toFixed(1)}, and at 0\\.6 it is ${(1 / 0.4).toFixed(1)}`)); assert.equal(num(of('exponent').task, /no more than (\d+)%/), 25);
   const seam = of('seam'), q = at(seam.start), lost = seen(seam.start, q.f, q.bb).plan.risk.lost; near(lost, 0.1, 0.15, 'one motor in ten'); assert.match(seam.task, /One motor in ten.*below 1 in 200.*£16,200 a motor in a batch of 12/); assert.deepEqual(met('seam', setMake(seam.start, { look: 'both' })).slice(0, 1), [true], 'two inspections do it');
@@ -135,8 +136,9 @@ test('the lessons on time, wear, checks, size, height and days: their numbers by
   }
 });
 test('a goal that has the label of a row in the full results shows the same number', () => {
+  const plain = new Map((Object.values(LINE_NAMES) as LineName[]).map((l) => [l.term, l.name])); // a goal has the plain name of a line, and the results have the engineer's
   const labels = new Set<string>(), cone = LESSONS.find((q) => q.key === 'cone')!, sizes = [112, 114, 120, 122].map((mm) => setField(cone.answer, 'exitD', mm, true)); for (const l of LESSONS) for (const d of [l.start, l.answer, ...(l === cone ? sizes : [])]) {
-    const { f, bb } = at(d), s = seen(d, f, bb), rows = resultsOf({ d, f, bb, tempC: 20, dry: 18 }); for (const g of l.goals) { const r = rows.find((q) => g.label.startsWith(q.label)); if (!r) continue; labels.add(r.key); assert.equal(parseFloat(g.now(s)), parseFloat(r.value), `${l.key}, ${g.label}`); }
+    const { f, bb } = at(d), s = seen(d, f, bb), rows = resultsOf({ d, f, bb, tempC: 20, dry: 18 }); for (const g of l.goals) { const r = rows.find((q) => g.label.startsWith(plain.get(q.label) ?? q.label)); if (!r) continue; labels.add(r.key); assert.equal(parseFloat(g.now(s)), parseFloat(r.value), `${l.key}, ${g.label}`); }
   } assert.deepEqual([...labels].sort(), ['burst', 'exit', 'impulse', 'levels', 'port']);
 });
 test('a round bore can meet the nozzle line of the contract', () => { assert.ok(review(cut(3, 2)).checks.find((c) => c.key === 'nozzle')!.pass); });
