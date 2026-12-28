@@ -25,7 +25,7 @@ import { bidFrom, worthOf } from './worth.ts';
 
 /** A size that a study can go through. `what`: what Undo and Compare call it. `grid`: the steps in which it is kept. `whole`: a number of things. `day`: it belongs to the day or the batch, and not to the motor. */
 export interface Knob { key: string; group: string; label: string; what: string; unit: string; min: number; max: number; now: number; grid: number; whole: boolean; day?: true }
-const NAMES: Record<string, string> = { insulation: 'Insulation', endInsulation: 'Insulation at the ends', hotInsulation: 'Insulation where the flame is early', coneDeg: 'Half-angle of the cone', contour: 'Length of the cone ÷ straight 15° cone', grainLength: 'Charge length', 'bolts.n': 'Closure bolts' };
+const NAMES: Record<string, string> = { insulation: 'Insulation', endInsulation: 'Insulation at the ends', aftInsulation: 'Insulation at the nozzle end', hotInsulation: 'Insulation where the flame is early', coneDeg: 'Half-angle of the cone', contour: 'Length of the cone ÷ straight 15° cone', grainLength: 'Charge length', 'bolts.n': 'Closure bolts' };
 /** The sizes of this motor that its owner may change. `temp`: the days between may be shown, which an order opens with its first firing. `qty`: the batch may be of any size. */
 export function knobsOf(d: MotorDesign, sandbox: boolean, o: { temp: boolean; qty?: number } = { temp: sandbox }): Knob[] {
   const out: Knob[] = []; for (const [part, group] of Object.entries(PART_NAMES) as [Part, string][]) {

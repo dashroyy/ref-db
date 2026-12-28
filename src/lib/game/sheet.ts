@@ -62,7 +62,7 @@ function itemsOf(d: MotorDesign, m: Mass): Item[] {
   const item = (key: PartKey, name: string, stuff: string, how: string): Item => ({ key, no: ITEMS[key], name, stuff, how, kg: m.parts[key] ?? 0, share: share(key) });
   return [
     item('case', 'Case', clean(metalOf(d).name), `${ROUTES[makeOf(d).route].name}, wall ${+d.wall.toFixed(2)} mm${dome > d.wall + 0.005 ? `, domes ${+dome.toFixed(2)} mm` : ''}`),
-    item('insulation', 'Insulation', insulOf(d).name, `${mm(d.insulation)} mm${d.hotInsulation && d.port.kind !== 'end' ? `, ${mm(d.hotInsulation)} mm where the flame is early` : ''}, ${mm(endInsulOf(d))} mm at the ends`),
+    item('insulation', 'Insulation', insulOf(d).name, `${mm(d.insulation)} mm${d.hotInsulation && d.port.kind !== 'end' ? `, ${mm(d.hotInsulation)} mm where the flame is early` : ''}, ${mm(endInsulOf(d))} mm at the ${d.aftInsulation === undefined ? 'ends' : `front end, ${mm(d.aftInsulation)} mm at the nozzle end`}`),
     item('charge', 'Charge', clean(propOf(d).name), chargeWords(d)),
     ...(d.mount ? [item('grid', mountName(d), mountStuff(d), d.mount.kind === 'loose' ? `Sleeve of ${mm(d.mount.sleeve)} mm, with a gap of ${mm(d.mount.gap)} mm round it` : `${mm(d.mount.fill)} mm between the charge and the insulation`)] : []),
     ...(isLoose(d) ? [item('grid', 'Support grid', 'Steel', 'Behind the charge, with a ring in front of it')] : []),

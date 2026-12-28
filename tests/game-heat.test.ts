@@ -7,7 +7,9 @@ import { solve } from '../src/lib/thermal.ts';
 import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, fieldsOf, getField, randomDesign, readDesign, review, setField, setPort, toContract } from '../src/lib/game/contract.ts';
 import { INSULATION, isGame } from '../src/lib/game/stock.ts';
 import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
-import { LOOK_MOTOR as D, endInsulOf, fire, grainOd, metalOf, segmentsOf, GAME_PROPELLANT as P, type MotorDesign } from '../src/lib/game/motor.ts';
+import { heatRatio } from '../src/lib/nozzle.ts';
+import { massOf } from '../src/lib/game/mass.ts';
+import { LOOK_MOTOR as D, caseRi, endInsulOf, fire, grainOd, insulOf, metalOf, propOf, segmentsOf, turnOf, GAME_PROPELLANT as P, type MotorDesign } from '../src/lib/game/motor.ts';
 import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, gasIn, gasTemp, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
@@ -102,6 +104,24 @@ test('at the ends nothing covers the insulation, so the same thickness is far ho
   near(peaks(deep).ends.peak, 60, 1e-6); // a warm case behind 28 mm only cools: the heat of the burn comes later than the cool air
   // when the motor bursts early, only the bare places have been hot
   const g = fire({ ...D, uts: 700 }, { tempC: 20 }); assert.ok(g.burst); const e = bondOf(D, g); near(e.tube.peak, 20, 1e-6); assert.ok(e.ends.peak > 40);
+});
+
+test('the nozzle end is a place of its own: the gas is faster there, so it gives more heat and wears more away', () => {
+  for (const d of [D, round, pieces, CONTRACT.rival.design]) for (const tempC of [20, 60]) {
+    const g = hold(d, tempC), m = metalOf(d).heat, b = bondOf(d, g, m), aft = b.ends.aft ? b.ends : b.ends.other!, front = b.ends.aft ? b.ends.other! : b.ends, bore = caseRi(d) - endInsulOf(d), k = (bore / turnOf(d)) ** 1.8; assert.ok(b.ends.peak >= b.ends.other!.peak && k > 1.05 && k < 1.6, String(k)); near(aft.worn, k * front.worn, 0.01, 'wear'); assert.ok(aft.char > front.char && Math.abs(aft.peak - front.peak) < 8);
+    // the front stays what it was: the film of the whole bore, on a wall that wears at the rate of the insulation. And a wall of its own, with the film and the wear times k, gives the nozzle end
+    const gas = gasIn(d, g), times = Array.from({ length: 4001 }, (_, i) => (i < 2000 ? (gas.end * i) / 2000 : gas.end + 300 * ((i - 2000) / 2000) ** 2)), P0 = propOf(d), h0 = bartz(1, d.throatD, P0) * heatRatio((2 * bore / d.throatD) ** 2), own = (x: number) => { const t = endInsulOf(d), rows = wall([{ m: insulOf(d).heat, t }, { m, t: d.wall }], times, (q) => x * h0 * gas.p(q) ** 0.8, tempC, 120, 0.85, P0.tFlame - 273, (q) => x * insulOf(d).erosion * (gas.p(q) / 7) ** 0.8); return Math.max(...rows.map((r) => r[120])); };
+    near(front.peak, own(1), 0.012, 'front'); near(aft.peak, own(k), 0.012, 'nozzle end');
+  }
+  // the picture has them apart too, on the outside of the case
+  const at = (x: number) => H.outside(H.end + 120, x, 0); assert.ok(Math.abs(at(-470) - at(470)) > 0.05, `${at(-470)} ${at(470)}`);
+});
+
+test('the insulation at the nozzle end can have a thickness of its own, and goes with the ends until it does', () => {
+  const own = setField(D, 'aftInsulation', 14, true), a = peaks(D), b = peaks(own), aft = (q: typeof a) => (q.ends.aft ? q.ends : q.ends.other!), front = (q: typeof a) => (q.ends.aft ? q.ends.other! : q.ends); assert.equal(own.aftInsulation, 14); assert.ok(aft(b).peak < aft(a).peak - 20); near(front(b).peak, front(a).peak, 1e-3); near(b.tube.peak, a.tube.peak, 1e-3);
+  assert.equal(getField(D, 'aftInsulation'), getField(D, 'endInsulation')); assert.equal(getField(setField(D, 'endInsulation', 12, true), 'aftInsulation'), 12); assert.equal(getField(setField(own, 'endInsulation', 12, true), 'aftInsulation'), 14);
+  const back = setField(own, 'aftInsulation', endInsulOf(D), true); assert.ok(!('aftInsulation' in back)); assert.deepEqual(readDesign(JSON.parse(JSON.stringify(own))), readDesign({ ...JSON.parse(JSON.stringify(D)), aftInsulation: 14 })); assert.equal(readDesign(JSON.parse(JSON.stringify(own)))!.aftInsulation, 14); assert.ok(!('aftInsulation' in readDesign(JSON.parse(JSON.stringify(D)))!));
+  const big = setField(own, 'caseOd', 300, true); assert.equal(big.aftInsulation, 21); assert.ok(massOf(own, 10).parts.reduce((v, p) => v + p.mass, 0) > massOf(D, 10).parts.reduce((v, p) => v + p.mass, 0)); // rubber weighs something
 });
 
 test('gaps and burning ends make hot bands on the outside of the case, as hot as the panel says', () => {

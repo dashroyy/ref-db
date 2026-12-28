@@ -4,10 +4,10 @@
 // surroundings, the exhaust and the UV light are drawn. Here too: the light that hot parts send out in the normal view, by their
 // temperature and by what their surface is made of (src/lib/game/radiate.ts).
 import * as THREE from 'three';
-import { ALONG, ANGLES, DEPTHS, ROWS, RUNS, STATIONS, T_AIR, type Heat } from '../lib/game/heat.ts';
+import { AFT, ALONG, ANGLES, DEPTHS, ROWS, RUNS, STATIONS, T_AIR, type Heat } from '../lib/game/heat.ts';
 import { NOZZLE_GLSL, POINTS, nozzleWay, readNozzle } from '../lib/game/nozzleread.ts';
 import { BURNT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, SURFACES, TEMPER, TEMPER_GLSL, glow, openTo, skinsOf, slopeFor, temperOf, type Has, type Skin } from '../lib/game/radiate.ts';
-import type { MotorDesign } from '../lib/game/motor.ts';
+import { aftInsulOf, caseRi, type MotorDesign } from '../lib/game/motor.ts';
 import type { Materials } from './materials.ts';
 import { DISC } from './firelight.ts';
 
@@ -23,7 +23,7 @@ export function makeField() {
     uCase: { value: two(ROWS) }, uNoz: { value: two(STATIONS) }, uPath: { value: path },
     uAngle: { value: table(ANGLES, 1, THREE.RGFormat, 2) }, uAlong: { value: table(ALONG, 1, THREE.RGBAFormat, 4) }, uReach: { value: new THREE.Vector2(-0.46, 0.49) }, // which row of uCase each place takes, and where uAlong starts and ends, m
     uSoak: { value: T_AIR }, // °C, of the parts that are not calculated: the temperature of the motor before ignition
-    uRad: { value: new THREE.Vector3(0.094, 0.1, 0.089) }, // bore and outside of the case tube, and bore at the ends, m
+    uRad: { value: new THREE.Vector3(0.094, 0.1, 0.089) }, uAft: { value: 0.089 }, // bore and outside of the case tube, and bore at the front end and at the aft end, m
     uAx: { value: new THREE.Vector4(-0.46, 0.474, 0.7, 0.0512) }, // head end of the tube, start and end of the nozzle path, depth of the dome, m
     uBurn: { value: 0 }, uFire: { value: new THREE.Vector4(0, 0, 0, 0) }, uJet: { value: new THREE.Vector2(2.8, 0.12) }, // flame position and power, for the UV view; its length and half width, m, for what mirrors it
     uDev: { value: 0 }, uGlow: { value: new THREE.Vector2(0, 1) }, uTinted: { value: 0 }, // uGlow: how bright the light of the hot parts is in this picture, 0 while none is hot enough to be seen, and the slope of its shoulder. uTinted: the hottest that the metal of the case has been, °C
@@ -41,8 +41,8 @@ export function makeField() {
     u, skins, stuff, /** The parts of the motor in a sensor view, for the pointer. */ parts, skin,
     /** The temperatures of the nozzle now, °C: rows of DEPTHS values, as nozzleAt() gives them. The table of the graphics card holds the hottest so far beside each, so nothing else may read from it. */
     nozzle: now[1] as Readonly<Float32Array>,
-    shape(rg: number, ro: number, re: number, head: number, x0: number, x1: number, dome: number, d: MotorDesign) { // mm; rg and re: bore of the insulation, in the tube and at the ends
-      u.uRad.value.set(rg / 1000, ro / 1000, re / 1000); u.uAx.value.set(head / 1000, x0 / 1000, x1 / 1000, dome / 1000);
+    shape(rg: number, ro: number, re: number, head: number, x0: number, x1: number, dome: number, d: MotorDesign) { // mm; rg and re: bore of the insulation, in the tube and at the front end
+      u.uRad.value.set(rg / 1000, ro / 1000, re / 1000); u.uAft.value = (caseRi(d) - aftInsulOf(d)) / 1000; u.uAx.value.set(head / 1000, x0 / 1000, x1 / 1000, dome / 1000);
       nozzleWay(d, data(path) as Float32Array<ArrayBuffer>); path.needsUpdate = true;
     },
     set(h: Heat | null, t: number) {
@@ -63,9 +63,9 @@ export function makeField() {
     at(p: THREE.Vector3, k: Has): [now: number, top: number] {
       const x = u.uAx.value, q = u.uRad.value, r = Math.hypot(p.y, p.z); if (k === 'bolts' || k === 'seal' || k === 'charge') return [u.uSoak.value, u.uSoak.value];
       if (k !== 'case' && k !== 'insulation' && k !== 'coat') { if (p.x < 0) return [u.uSoak.value, u.uSoak.value]; const s = (p.x - x.y) / (x.z - x.y); return [now, top].map((a) => readNozzle(a[1], data(path), s, r)) as [number, number]; }
-      let d = (r - q.x) / (q.y - q.x), e = r; if (p.x < x.x) { e = q.y * Math.hypot((p.x - x.x) / x.w, r / q.y); d = (e - q.x) / (q.y - q.x); } const de = (e - q.z) / (q.y - q.z), an = data(u.uAngle.value), al = data(u.uAlong.value), f = ((((Math.atan2(p.z, p.y) / (2 * Math.PI)) % 1) + 1) % 1) * ANGLES, i = Math.floor(f) % ANGLES, j = (i + 1) % ANGLES, mix = (a: number, b: number, c: number) => a + c * (b - a);
+      let d = (r - q.x) / (q.y - q.x), e = r; if (p.x < x.x) { e = q.y * Math.hypot((p.x - x.x) / x.w, r / q.y); d = (e - q.x) / (q.y - q.x); } const rim = p.x > 0 ? u.uAft.value : q.z, de = (e - rim) / (q.y - rim), an = data(u.uAngle.value), al = data(u.uAlong.value), f = ((((Math.atan2(p.z, p.y) / (2 * Math.PI)) % 1) + 1) % 1) * ANGLES, i = Math.floor(f) % ANGLES, j = (i + 1) % ANGLES, mix = (a: number, b: number, c: number) => a + c * (b - a);
       const l = Math.min(1, Math.max(0, (p.x - u.uReach.value.x) / (u.uReach.value.y - u.uReach.value.x))) * (ALONG - 1), n = Math.min(ALONG - 2, Math.floor(l)), a = (c: number) => mix(al[4 * n + c], al[4 * n + 4 + c], l - n), w = (c: number) => mix(an[2 * i + c], an[2 * j + c], f - Math.floor(f));
-      return [now, top].map((t) => mix(mix(read(t[0], DEPTHS, d, Math.min(mix(w(0), w(1), a(1)), a(0))), read(t[0], DEPTHS, de, RUNS), a(2)), read(t[0], DEPTHS, d, RUNS + 1), a(3))) as [number, number];
+      return [now, top].map((t) => mix(mix(read(t[0], DEPTHS, d, Math.min(mix(w(0), w(1), a(1)), a(0))), read(t[0], DEPTHS, de, p.x > 0 ? AFT : RUNS), a(2)), read(t[0], DEPTHS, d, RUNS + 1), a(3))) as [number, number];
     },
   };
 }
@@ -75,13 +75,13 @@ export type Field = ReturnType<typeof makeField>;
 const LERP_GLSL = /* glsl */ `uniform vec4 uAx; uniform float uSoak;
 vec2 lerpF(sampler2D s, vec2 p, ivec2 n){ vec2 q = clamp(p, 0.0, 1.0) * vec2(n - 1); ivec2 i = ivec2(q), j = min(i + 1, n - 1); vec2 f = fract(q);
   return mix(mix(texelFetch(s, i, 0).rg, texelFetch(s, ivec2(j.x, i.y), 0).rg, f.x), mix(texelFetch(s, ivec2(i.x, j.y), 0).rg, texelFetch(s, j, 0).rg, f.x), f.y); }`;
-const CASE_GLSL = /* glsl */ `uniform sampler2D uCase, uAngle, uAlong; uniform vec2 uReach; uniform vec3 uRad;
+const CASE_GLSL = /* glsl */ `uniform sampler2D uCase, uAngle, uAlong; uniform vec2 uReach; uniform vec3 uRad; uniform float uAft;
 vec2 rowF(float row, float d){ return lerpF(uCase, vec2(d, row / ${ROWS - 1}.0), ivec2(${DEPTHS}, ${ROWS})); }
 vec2 caseF(vec3 p){ float r = length(p.yz); // the row of the time at which the flame gets here, from the port or from a burning end; then the ends of the motor, and the part inside the closure
-    float d = (r - uRad.x) / (uRad.y - uRad.x), b = uRad.z, q = r; if (p.x < uAx.x) { q = uRad.y * length(vec2((p.x - uAx.x) / uAx.w, r / uRad.y)); d = (q - uRad.x) / (uRad.y - uRad.x); } float de = (q - b) / (uRad.y - b);
+    float d = (r - uRad.x) / (uRad.y - uRad.x), b = p.x > 0.0 ? uAft : uRad.z, q = r; if (p.x < uAx.x) { q = uRad.y * length(vec2((p.x - uAx.x) / uAx.w, r / uRad.y)); d = (q - uRad.x) / (uRad.y - uRad.x); } float de = (q - b) / (uRad.y - b);
     float s = fract(atan(p.z, p.y) / 6.2831853) * ${ANGLES}.0; int i = int(s) % ${ANGLES}; vec2 w = mix(texelFetch(uAngle, ivec2(i, 0), 0).rg, texelFetch(uAngle, ivec2((i + 1) % ${ANGLES}, 0), 0).rg, fract(s));
     float l = clamp((p.x - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0) * ${ALONG - 1}.0; int n = min(int(l), ${ALONG - 2}); vec4 a = mix(texelFetch(uAlong, ivec2(n, 0), 0), texelFetch(uAlong, ivec2(n + 1, 0), 0), l - float(n));
-    vec2 T = vec2(0.0); if (a.w < 0.999) T = rowF(min(mix(w.x, w.y, a.y), a.x), d); if (a.z > 0.001) T = mix(T, rowF(${RUNS}.0, de), a.z); if (a.w > 0.001) T = mix(T, rowF(${RUNS + 1}.0, d), a.w); return T; }`;
+    vec2 T = vec2(0.0); if (a.w < 0.999) T = rowF(min(mix(w.x, w.y, a.y), a.x), d); if (a.z > 0.001) T = mix(T, rowF(p.x > 0.0 ? ${AFT}.0 : ${RUNS}.0, de), a.z); if (a.w > 0.001) T = mix(T, rowF(${RUNS + 1}.0, d), a.w); return T; }`;
 
 /** GLSL: no surface takes the heat evenly. A slow noise over the case, to be read with `caseF`, so that the edge of a colour is not ruled. Drawn. */
 const UNEVEN_GLSL = /* glsl */ `float bitOf(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } vec2 overCase(vec3 p){ return vec2(p.x / uRad.y, atan(p.z, p.y)); }

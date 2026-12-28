@@ -37,6 +37,7 @@ export interface MotorDesign {
   dome?: number; // depth of the domes ÷ their radius; 0.5 is a 2:1 ellipse, 1 a hemisphere
   domeWall?: number; // wall of the domes ÷ wall of the tube, 1 to 2
   endInsulation?: number; // mm, on the domes and behind the charge, where the insulation is bare from ignition
+  aftInsulation?: number; // mm, on the aft closure alone, where the gas speeds up to the nozzle. Without it as thick as at the front, `endInsulation`
   insertT?: number; // thickness of the throat insert ÷ the usual one, 0.4 to 1; phenolic takes the room behind a thinner one
   make?: Make; // how the motor is made and inspected
   joint?: 'flange' | 'thread' | 'pins'; bolts?: { n: number; size: number; cls: string }; // how the aft closure is held
@@ -170,7 +171,7 @@ export const LOOK_MOTOR: MotorDesign = {
 
 export { caseRi, grainOd, liningOd };
 /** Insulation on the domes and behind the charge, mm. Without a value of its own it is twice that of the tube. */
-export const endInsulOf = (d: MotorDesign) => d.endInsulation ?? 2 * d.insulation, domeWallOf = (d: MotorDesign) => d.domeWall ?? 1;
+export const endInsulOf = (d: MotorDesign) => d.endInsulation ?? 2 * d.insulation, aftInsulOf = (d: MotorDesign) => d.aftInsulation ?? endInsulOf(d), domeWallOf = (d: MotorDesign) => d.domeWall ?? 1;
 
 /**
  * Burning area added by the cracks at a web y. The port surface and the crack tip advance together, so the depth stays
@@ -310,12 +311,14 @@ export const throatWallOf = (real: MotorDesign) => { const r = real.throatD / 2 
  */
 export function entranceOf(d: MotorDesign): [x: number, r: number][] {
   if (special(d)) return entranceSet(d);
-  const k = d.caseOd / 200, rt = d.throatD / 2, Ri = liningOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, endsOf(d) - d.insulation), caseRi(d) - 9 * k), r3 = Math.max(Ri * 0.43, rt + 7 * k), r2 = Math.max(Ri * 0.66, r3 + 5 * k);
+  const k = d.caseOd / 200, rt = d.throatD / 2, Ri = liningOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, aftOf(d) - d.insulation), caseRi(d) - 9 * k), r3 = Math.max(Ri * 0.43, rt + 7 * k), r2 = Math.max(Ri * 0.66, r3 + 5 * k);
   return [[24 * k, start], [34 * k, Math.min(start - 3 * k, Ri - 12 * k)], [50 * k, r2], [70 * k, r3], [88 * k, rt + 4.4 * k], [98 * k, rt + 0.7 * k], [106 * k, rt]];
 }
 const domeRoom = (d: MotorDesign) => d.caseOd * 0.5 * (d.dome ?? 0.5) - (domeWallOf(d) - 1) * d.wall; // depth of the dome inside its metal
-const endsOf = (d: MotorDesign) => Math.min(endInsulOf(d), d.insulation + 0.1 * liningOd(d), domeRoom(d) - 0.02 * d.caseOd); // insulation of the ends as drawn
+const drawnAs = (d: MotorDesign, t: number) => Math.min(t, d.insulation + 0.1 * liningOd(d), domeRoom(d) - 0.02 * d.caseOd), endsOf = (d: MotorDesign) => drawnAs(d, endInsulOf(d)), aftOf = (d: MotorDesign) => drawnAs(d, aftInsulOf(d)); // insulation of the front end and of the aft end as drawn
 export { endsOf };
+/** The radius at which the insulation behind the charge ends and the wall turns in to the nozzle, mm. The gas is at its fastest there, of all that this insulation sees. */
+export const turnOf = (d: MotorDesign) => entranceOf(d)[1][1];
 /** The free volumes in front of the charge (a round dome) and behind it, up to the throat, mm³. The model of the chamber (`spaces` in chamber.ts) has the same two, and a test compares them; this file cannot take them from there, because that one starts from here. */
 export function endSpaces(d: MotorDesign): [front: number, aft: number] {
   const bore = liningOd(d) / 2, dome = 0.05 * d.caseOd + domeRoom(d) - endsOf(d); let aft = 0, x = 0, r = bore; for (const [X, R] of entranceOf(d)) { aft += (Math.PI / 3) * (X - x) * (r * r + r * R + R * R); x = X; r = R; }
