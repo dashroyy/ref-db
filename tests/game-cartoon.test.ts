@@ -35,8 +35,8 @@ test('nobody goes through a wall, the stand or another one, nobody is faster tha
 });
 
 test('the calm walk in, the people at work and what they do there are as they were before there was a cartoon, number for number', () => {
-  // sums of all the joints, the doors and the things over the walk in and over 40 s of work, by the code of before (commit c322839)
-  const WAS = [-26.023618, -10.041846, -9.05339, 16.559087, 20.656287, -124.074842, 40.579898, -151.53421, 17.749951, -81.31847], out: number[] = [], o = new Float32Array(PARTS.many);
+  // sums of all the joints, the doors and the things over the walk in and over 40 s of work, by the code without the cartoon (commit caac0c5, with the trolley, the barrier and the van to go round)
+  const WAS = [-26.023618, 3.875989, -9.05339, -19.738448, 20.656287, -124.074842, 40.579898, -151.354047, 17.749951, -81.31847], out: number[] = [], o = new Float32Array(PARTS.many);
   for (const [D, long, seed] of [[200, 1.32, 4], [200, 1.32, 7], [75, 0.53, 10], [700, 7, 13], [40, 0.2, 16]] as const) for (const acts of [false, true]) { const r = makeRange(groundOf(D, long)), d = r.deal({ seed, n: 5, env: { hour: 0, wind: 7, rain: false, mood: '' }, dealer: makeDealer(), acts }); let sum = 0, k = 0; const add = (v: number) => { sum += v * Math.sin(++k); }, plain = () => assert.deepEqual([o[PARTS.squash], o[PARTS.soft], o[PARTS.lift]], [1, 0, 0]);
     if (!acts) { const f = r.fire(d, 2, SIREN, 4, false, { seed, calm: true }); assert.equal(f.small, null); assert.equal(f.echo(o, 0, 0, -3, 0), -1); for (let t = SIREN; t < 1; t += 0.11) { for (let i = 0; i < 5; i++) if (f.draw(o, 0, i, t, 3)) { plain(); for (let j = 0; j < 40; j++) add(o[j]); } DOORS.forEach((_, q) => add(f.door(q, t))); add(f.heads(t).length); add(f.things(t).length); } for (const v of f.in) add(v); }
     else for (let t = 0; t < 40; t += 0.9) { for (let i = 0; i < 5; i++) if (d.draw(o, 0, i, t, t)) { plain(); for (let j = 0; j < 40; j++) add(o[j]); } for (const q of d.things(t)) add(q.at[0] + q.at[1]); } out.push(sum); }

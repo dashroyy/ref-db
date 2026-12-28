@@ -34,8 +34,8 @@ const dug = (m: Moment): Feet => feetAt(m, (j) => [0.40 + 0.12 * j, 0.13, 0, -0.
 const blend = (a: Feet, b: Feet, k: number): Feet => (k <= 0 ? a : a.map((q, i) => ({ x: mix(q.x, b[i].x, k), z: mix(q.z, b[i].z, k), lift: mix(q.lift, b[i].lift, k), tip: mix(q.tip, b[i].tip, k), down: k > 0.5 ? b[i].down : q.down })));
 /** Round a bend on one leg: when it is, s after the start of a way, and to which side (1: to the left). */
 export interface Bend { t: number; side: number }
-/** The sharpest bend that somebody comes to at a run, or null if there is none worth it. */
-export function bendOf(w: { n: number; a: Float64Array; s: Float64Array; t: Float64Array; v: Float64Array }): Bend | null { let best: Bend | null = null, most = 0.62; for (let i = 1, k = 0; i < w.n; i++) { while (w.s[i] - w.s[k] > 1.3) k++; const d = w.a[i] - w.a[k], e = (i + k) >> 1; if (Math.abs(d) > most && w.t[k] > 0.45 && w.v[k] > 3) { most = Math.abs(d); best = { t: w.t[e], side: Math.sign(d) }; } } return best; }
+/** The sharpest bend that somebody comes to at a run before the time `end`, or null if there is none worth it. */
+export function bendOf(w: { n: number; a: Float64Array; s: Float64Array; t: Float64Array; v: Float64Array }, end = Infinity): Bend | null { let best: Bend | null = null, most = 0.62; for (let i = 1, k = 0; i < w.n; i++) { while (w.s[i] - w.s[k] > 1.3) k++; const d = w.a[i] - w.a[k], e = (i + k) >> 1; if (Math.abs(d) > most && w.t[k] > 0.45 && w.v[k] > 3 && w.t[e] < end) { most = Math.abs(d); best = { t: w.t[e], side: Math.sign(d) }; } } return best; }
 const SKID = 0.3, onBend = (b: Bend, t: number) => ease(b.t - SKID, b.t - SKID + 0.13, t) * (1 - ease(b.t + SKID - 0.13, b.t + SKID, t));
 /** How somebody runs. `turn`: how often the legs have gone round before it. `first`: it comes out of the whirl on the spot. `last`: it ends in a door, which is not much higher than a head. `bend`: they go round it on one leg. */
 export const runFx = (legs: Legs, { turn = 0, first = false, last = false, bend = null }: { turn?: number; first?: boolean; last?: boolean; bend?: Bend | null } = {}): Fx => (m, t, all) => {
@@ -70,7 +70,7 @@ export const SETTLE: Beat = { secs: 0.2, act: 'gather', fx: (m, t, all) => ({ ..
 
 // ---- what flies about ----
 /** Below −200 °C over the air: no view of a sensor shows it. */
-export const NO_HEAT = -1000; const DUST = 0xbdb2a1, GONE = -0.97, some = (kind: Thing['kind'], at: P3, o: Partial<Thing>): Thing => ({ kind, at, to: [0, 1, 0], h: 0, size: [1, 1, 1], tint: 0, seen: 1, ...o }), unit = (v: P3): P3 => { const L = Math.hypot(...v) || 1; return v.map((q) => q / L) as P3; };
+export const NO_HEAT = -1000; const DUST = 0x98918a, GONE = -0.97, some = (kind: Thing['kind'], at: P3, o: Partial<Thing>): Thing => ({ kind, at, to: [0, 1, 0], h: 0, size: [1, 1, 1], tint: 0, seen: 1, ...o }), unit = (v: P3): P3 => { const L = Math.hypot(...v) || 1; return v.map((q) => q / L) as P3; };
 /** All of it is away a second before the ignition. */
 const left = (t: number) => 1 - ease(-1.5, GONE, t);
 type Prop = (t: number) => Thing[];
