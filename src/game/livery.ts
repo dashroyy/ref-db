@@ -13,6 +13,8 @@ export interface Maker { name: string; mark: Mark }
 let maker: Maker | null = null, late: () => void = () => {};
 /** Whose name and logo stand on the motors: the player's company, or null. It holds for each motor that is built or lettered after this. */
 export const setMaker = (m: Maker | null) => { maker = m && m.name ? m : null; };
+/** Whose name a motor carries. */
+export const makerNow = (d: MotorDesign): Maker | null => others.get(d) ?? maker;
 /** Motors that another company has made: they carry its name and logo, on whatever range they stand. */
 const others = new WeakMap<MotorDesign, Maker>(); export const madeBy = (d: MotorDesign, m: Maker) => { others.set(d, m); return d; }, makerOf = (d: MotorDesign) => others.get(d);
 /** What to do when a font has come late and a motor got its letters only then. */
@@ -95,5 +97,7 @@ export function paintBoard(c: HTMLCanvasElement, who: Maker) {
   const g = c.getContext('2d')!, W = c.width, H = c.height, m = 0.043 * H; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PAPER; g.fillRect(0, 0, W, H); g.strokeStyle = '#24282b'; g.lineWidth = 0.02 * H; g.strokeRect(m, m, W - 2 * m, H - 2 * m);
   const q = plan(who, '', W - 0.36 * H, 0.66 * H, 'plain'); if (!q) return; g.translate((W - q.w) / 2, (H - q.h) / 2); write(g, q, who, PAPER, BLACK, 'plain'); g.setTransform(1, 0, 0, 1, 0, 0);
 }
+/** The logo and the name of a company in a field of `W` by `H` at the corner of a canvas: as large as they can be, in the middle. */
+export function paintName(g: CanvasRenderingContext2D, who: Maker, W: number, H: number, ground: string, ink: string) { const q = plan(who, '', W, H, 'stencil'); if (!q) return; g.save(); g.translate((W - q.w) / 2, (H - q.h) / 2); write(g, q, who, ground, ink, 'stencil'); g.restore(); }
 /** What such a board needs before it is painted, or null if all of it is there. */
-export const boardReady = (who: Maker) => ready(fontsOf([faceOf(who.mark)], spelt(who.name, who.mark) + who.mark.text));
+export const boardReady = (who: Maker) => ready(fontsOf([faceOf(who.mark), faceOf(who.mark, 'stencil')], spelt(who.name, who.mark) + who.mark.text));

@@ -89,8 +89,10 @@ export const onTop = (hex: string, least = 2.6) => (contrast(WHITE, hex) >= leas
 
 // ---- the drawing ----
 
-/** One thing to draw: a path or letters. Each point p of a path goes to p · k + (x, y). Letters stand with their middle at x, and their foot at y. `wide`: the width of the line; `clip`: draw only inside this path. */
-export interface Layer { d?: string; text?: string; size?: number; x: number; y: number; k: number; fill?: string; line?: string; wide?: number; clip?: string }
+/** One thing to draw: a path or letters. Each point p of a path goes to p · k + (x, y). Letters stand with their middle at x, and their foot at y. `wide`: the width of the line; `clip`: draw only inside this path; `m`: all of it, with its clip, is moved by this; `round`: the ends of the line. */
+export interface Layer { d?: string; text?: string; size?: number; x: number; y: number; k: number; fill?: string; line?: string; wide?: number; clip?: string; m?: Move; round?: true }
+/** A point (x, y) goes to (a·x + c·y + e, b·x + d·y + f). */
+export type Move = [a: number, b: number, c: number, d: number, e: number, f: number];
 const INNER = 0.8;
 export function layersOf(m: Mark, ground = PAPER): Layer[] {
   const f: Frame = SHAPES[m.shape], x = f.x ?? 18, A = paintOf(m.hue), B = paintOf(m.two ?? 363), fill = m.fill ?? 'line', { area, swap } = FILLS[fill] as { area?: string; swap?: boolean }, apart = contrast(A, B) >= 2.4, out: Layer[] = [], F = FACES[m.face ?? 'plain'];

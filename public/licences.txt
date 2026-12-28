@@ -42,6 +42,18 @@ Michroma. Copyright 2011 The Michroma Project Authors (https://github.com/google
 Russo One. Copyright (c) 2011-2012, Jovanny Lemonad (jovanny.ru), with Reserved Font Name "Russo"
 Saira Stencil One. Copyright 2019 The Saira Stencil Project Authors (https://github.com/Omnibus-Type/Saira)
 
+The names in the logos of the customers are drawn from these, also under that licence:
+Alegreya. Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
+Anton. Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
+Encode Sans Expanded. Copyright 2012 The Encode Project Authors, with Reserved Font Name "Encode Sans"
+Fraunces. Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)
+Kanit. Copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit)
+Libre Caslon Text. Copyright 2018 The Libre Caslon Text Project Authors (https://github.com/thundernixon/Libre-Caslon)
+Marcellus. Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI), with Reserved Font Names "Marcellus"
+Oleo Script. Copyright (c) 2012, Soytutype, with Reserved Font Name "Oleo Script"
+Outfit. Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+Overpass. Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
+
 Under the Apache License, Version 2.0 (its text stands at the end):
 Yellowtail. Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI)
 
