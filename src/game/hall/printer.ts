@@ -2,6 +2,7 @@
 // thickness of the layer: again and again, thousands of times. At the end the plate comes up, the loose powder slides off, and the case stands there. What is shown is a few of the layers. A case
 // that is taller than the chamber is printed in pieces. Beside the machine stands a piece that is done, on its plate, in the powder that is still to be brushed off.
 import * as THREE from 'three';
+import { casePieces } from '../../lib/game/make.ts';
 import { propCue } from '../props/cue.ts';
 import { seatOf } from './drive.ts';
 import { makeArc, makeSpray } from './fx.ts';
@@ -11,6 +12,7 @@ import { beacon, feet } from './props.ts';
 import { FONT, mm } from './screens.ts';
 import { TONE } from './shell.ts';
 import type { Shop, Station } from './station.ts';
+import { grainOf } from './work.ts';
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, TAU = 2 * Math.PI;
 /** What fits on the plate and into the chamber, m: the radius, and the height of one piece. The thickness of a layer, m: about that of a hair. */
@@ -21,7 +23,7 @@ const POWDER = 0x65686a, SHELL = 0xc3c8c6, GRAPH = 0x343b40;
 export function rawOf(m: THREE.Material, as: number): THREE.Color { const base = new THREE.Color(as), c = (m as THREE.MeshStandardMaterial).color.clone(), light = (k: THREE.Color) => 0.3 * k.r + 0.6 * k.g + 0.1 * k.b; return light(c) < 0.05 ? base : base.lerp(c.multiplyScalar(light(base) / light(c)), 0.6); }
 
 export function printerStation(q: Shop): Station {
-  const { R, wall, L } = q.work.size, r = Math.min(BUILD.r, R), pieces = Math.max(1, Math.ceil(L / BUILD.tall - 0.02)), H = Math.max(0.10, L / pieces), group = new THREE.Group(), b = makeBag(), bed = 0.98, top = 1.66, zf = 0.40, zb = -0.40, wx = 0.33, y0 = 1.07, y1 = 1.55, layers = Math.round(H / BUILD.layer);
+  const { R, wall, L } = q.work.size, r = Math.min(BUILD.r, R), pieces = casePieces(grainOf(q.work.size), 'lpbf'), H = Math.min(BUILD.tall, Math.max(0.10, L / pieces)), group = new THREE.Group(), b = makeBag(), bed = 0.98, top = 1.66, zf = 0.40, zb = -0.40, wx = 0.33, y0 = 1.07, y1 = 1.55, layers = Math.round(H / BUILD.layer);
   // ---- the frame: a plinth on feet, the lower half with the doors to the build cylinder, the chamber with its window, the housing of the laser over it ----
   b.box('body', DARK, [2.72, 0.09, 0.98], [0.02, 0.085, -0.02], { r: 0.65 }); feet(b, [-1.26, -0.42, 0.44, 1.30].flatMap((x): V3[] => [[x, 0.05, 0.40], [x, 0.05, -0.44]]), 0.04);
   const W = 1.22; b.box('body', GRAPH, [W, bed - 0.17, zf - zb + 0.12], [0, 0.13 + (bed - 0.17) / 2, 0], { r: 0.5, c: 0.008 }); for (const e of [-1, 1]) { b.box('body', SHELL, [W / 2 - 0.022, bed - 0.27, 0.024], [e * W / 4, 0.16 + (bed - 0.27) / 2, zf + 0.070], { r: 0.4, c: 0.008 }); b.box('metal', TONE.steel, [0.016, 0.24, 0.026], [e * 0.05, 0.60, zf + 0.098], { r: 0.26, c: 0.006 }); } for (let i = 0; i < 6; i++) b.box('body', GRAPH, [0.30, 0.009, 0.004], [-0.31, 0.24 + 0.024 * i, zf + 0.083], { c: 0, r: 0.7 });

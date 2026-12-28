@@ -24,7 +24,7 @@ import { term } from './words.ts';
 import { amount } from '../lib/game/span.ts';
 import { apart, tenths, wholes } from '../lib/game/shown.ts';
 import { bidFrom, points, sayWorth, worthOf } from '../lib/game/worth.ts';
-import { changeOf, more, oneIn, shareLost } from '../lib/game/making.ts';
+import { LONG, changeOf, more, oneIn, sayDays, shareLost } from '../lib/game/making.ts';
 import { COST } from '../lib/game/costways.ts';
 
 /** A motor that is tried. */
@@ -60,7 +60,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
     const q = e.row.querySelector('.bids'), n = now(); if (!q) return; const verdict = (v: RowSays | null) => [h('b', { className: v?.tone ?? '' }, v?.text ?? '…'), ...(v?.more ? [h('small', {}, v.more)] : [])];
     if (at!.missed) { q.replaceChildren(...verdict(e.lines ? rowSays({ key: c!.key, own: e === n, d: e.d!, now: lines(n)!, to: e.lines, line: at!.line }) : null)); return; }
     if (!e.plan || !n.plan) return; const o = at!.order!, a = bidFrom(n.facts!.mass, n.plan), b = bidFrom(e.facts!.mass, e.plan), own = e === n, by = changeOf(n.plan, e.plan), kg = more(apart(b.mass, a.mass, tenths), (v) => `${v.toFixed(1)} kg`), holds = !e.lines || e.lines.pass;
-    q.replaceChildren(h('span', {}, own ? `${a.mass.toFixed(1)} kg, ${pounds(a.cost)}, ${Math.round(a.days)} days, ${oneIn(shareLost(n.plan), n.plan.risk.n)} lost` : [...[[kg, 'mass'], [by.cost, 'cost'], [by.days, 'days']].map(([v, w]) => (v === 'same' ? `same ${w}` : v)), ...(holds && sayWorth(o, a, b).lost ? [`${by.lost} lost`] : []) /* only where it moves the points */].join(', ')), ...(own ? [h('b', {}, points(worthOf(o, a)))] : verdict(e.lines ? rowSays({ key: c!.key, own, d: e.d!, now: lines(n)!, to: e.lines, bid: { o, a, b, plan: e.plan }, from: at!.d }) : null)));
+    q.replaceChildren(h('span', {}, own ? `${a.mass.toFixed(1)} kg, ${pounds(a.cost)}, ${sayDays(a.days)}, ${oneIn(shareLost(n.plan), n.plan.risk.n)} lost` : [...[[kg, 'mass'], [by.cost, 'cost'], [by.days, 'days']].map(([v, w]) => (v === 'same' ? `same ${w}` : v)), ...(holds && sayWorth(o, a, b).lost ? [`${by.lost} lost`] : []) /* only where it moves the points */].join(', ')), ...(own ? [h('b', {}, points(worthOf(o, a)))] : verdict(e.lines ? rowSays({ key: c!.key, own, d: e.d!, now: lines(n)!, to: e.lines, bid: { o, a, b, plan: e.plan }, from: at!.d }) : null)));
   };
   /** One option after the other: first its trace, then its price, then the lines of the order. A click or a key goes in between. */
   const work = () => {
@@ -110,7 +110,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
     strip.replaceChildren(charted && !e.no ? h('p', {}, h('b', {}, e.o.name), `. ${e.o.why} ${e.o.price}`) : h('p', {}, h('b', {}, `${e.o.name}: `), e.no ?? `${e.o.price[0].toLowerCase()}${e.o.price.slice(1)}`),
       ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`), ...(mend.size ? [h('p', { className: 'm' }, `This can often be put right afterwards. What moves ${bad.length > 1 ? 'these lines' : 'this line'}: ${[...mend].join(', ')}.`)] : [])] : []), ...(was && is && at.order && heatSays(at.d, e.d!, at.order, was, is) ? [h('p', { className: 'm', 'data-k': 'heat-says' }, heatSays(at.d, e.d!, at.order, was, is))] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the order stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the order is still met.')] : []),
       ...(at.bids && is && !missed && e.plan && now().plan ? [((b) => { const back = backSays(e.d!, e.plan!, worthOf(at!.order!, b)); return h('p', back ? { className: 'warn' } : {}, back ?? sayWorth(at!.order!, bidFrom(now().facts!.mass, now().plan!), b).text); })(bidFrom(e.facts!.mass, e.plan))] : []), ...(e.said ? [h('p', { className: 'm' }, e.said)] : []),
-      ...(!at.bids && e !== now() && e.plan && days ? [h('p', { className: 'm' }, `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(days)} ${days > 0 ? 'more' : 'fewer'} than now.`)] : [])); // beside the points the row has the days already
+      ...(!at.bids && e !== now() && e.plan && days ? [h('p', { className: 'm' }, Math.round(e.plan.days) > LONG ? `A batch of ${n} would take ${sayDays(e.plan.days)}.` : `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(days)} ${days > 0 ? 'more' : 'fewer'} than now.`)] : [])); // beside the points the row has the days already
     if (foot.childElementCount) keys(e);
   };
   /** This option opens the board on which the port or the nozzle is drawn. */
