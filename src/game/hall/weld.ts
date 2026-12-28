@@ -49,7 +49,7 @@ export function weldStation(q: Shop): Station {
   const arc = makeArc(), sparks = makeSpray(110, { hot: true, life: 0.85, speed: 2.3, way: [-0.8, 0.75, 0.5], wide: 0.95, thick: 0.0022 }), wisp = makeWisp(); arc.u.uSize.value = 0.34 * Math.max(0.8, s); wisp.u.uSize.value = 0.075 * s; group.add(arc.mesh); q.world.add(sparks.mesh, wisp.mesh);
   const TIME = 16, REST = 2.4, from = -end + 0.02 * L, to = end - 0.015 * L, at3 = new THREE.Vector3(); let done = 0;
   return {
-    key: 'weld', group, time: TIME + REST, best: 7.6, near: { x: [-end - 0.95, end + 0.55], y: [top - 0.55, beamY + 0.42], z: [-0.25, 0.35] }, way: [0.80, 0.235, 1], close: { at: () => [run.position.x, seam, 0], far: 0.98 * Math.max(0.6, s), way: [-0.62, 0.95, 1] },
+    key: 'weld', group, time: TIME + REST, done: TIME, best: 7.6, near: { x: [-end - 0.95, end + 0.55], y: [top - 0.55, beamY + 0.42], z: [-0.25, 0.35] }, way: [0.80, 0.235, 1], close: { at: () => [run.position.x, seam, 0], far: 0.98 * Math.max(0.6, s), way: [-0.62, 0.95, 1] },
     /** t: seconds in the round. */
     step(t, clock) {
       const u = Math.min(1, t / TIME), on = t < TIME, x = from + (to - from) * u, cool = on ? 1 : Math.exp(-(t - TIME) / 0.5), e = !on ? Math.min(1, (t - TIME) / REST) : 0, back_ = e * e * (3 - 2 * e); done = u; run.position.x = on ? x : to + (from - to) * back_; run.position.y = on ? 0 : 0.03 * Math.sin(Math.PI * Math.min(1, back_ * 1.0)); chainTo(run.position.x);
@@ -59,7 +59,7 @@ export function weldStation(q: Shop): Station {
       q.lamp.at.set(at3.x, at3.y + 0.13 * s, at3.z + 0.05); q.lamp.color.setRGB(0.66, 0.80, 1); q.lamp.power = live * f * 1.7 * s;
     },
     hide() { for (const o of [arc, sparks, wisp]) o.mesh.visible = false; },
-    say: () => `Seam ${Math.round(100 * done)}%`, paint: (g, w, h) => sheet(g, w, h, 'Seam welder', [['Diameter', mm(2 * R)], ['Wall', mm(q.work.size.wall, 1)], ['Length', mm(L)], ['Seam done', `${Math.round(100 * done)}%`]], done),
+    say: () => `Seam ${Math.round(100 * done)}%`, works: () => done < 1, paint: (g, w, h) => sheet(g, w, h, 'Seam welder', [['Diameter', mm(2 * R)], ['Wall', mm(q.work.size.wall, 1)], ['Length', mm(L)], ['Seam done', `${Math.round(100 * done)}%`]], done),
     dispose() { tube.geometry.dispose(); q.world.remove(sparks.mesh, wisp.mesh); },
   };
 }

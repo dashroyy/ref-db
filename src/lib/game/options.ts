@@ -7,7 +7,7 @@ import { isFree } from '../grain.ts';
 import { movedWords, randomHand } from './handport.ts';
 import { bentWords, drawnOn, randomWall } from './handnozzle.ts';
 import { rodRoom } from './free.ts';
-import { CHARGE_LOOKS, LOOKS, ROUTES, makeOf } from './make.ts';
+import { CHARGE_LOOKS, HIP, LOOKS, ROUTES, makeOf } from './make.ts';
 import { caseRi, fire, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { MOUNTS, scaledMount } from './mount.ts';
 import { exitMax, throatMax, wideOf } from './nozzlepath.ts';
@@ -185,7 +185,7 @@ export function changesOf(a: MotorDesign, b: MotorDesign): Change[] {
   const fresh = a.propellant !== b.propellant; for (const part of Object.keys(PART_NAMES) as Part[]) { if (part === 'propellant' && fresh) continue; const mine = new Set(sizesOf(part, a, true).map((r) => r.key)); for (const r of sizesOf(part, b, true)) { if (!mine.has(r.key)) continue; const x = getField(a, r.key), y = getField(b, r.key); if (x !== y) out.push({ what: part === 'insulation' ? `Insulation, ${r.label[0].toLowerCase()}${r.label.slice(1)}` : r.label, from: said(x, r.unit), to: said(y, r.unit), bare: said(x, ''), size: true }); } }
   if (a.port.kind === 'drawn' && b.port.kind === 'drawn') out.push(...movedWords(a.port, b.port).map((what): Change => ({ what, from: '', to: '', size: true }))); if (a.profile && b.profile) out.push(...bentWords(a, b).map((what): Change => ({ what, from: '', to: '', size: true })));
   const p = a.bolts, q = b.bolts, m = makeOf(a), n = makeOf(b); if (p && q && (b.joint ?? 'flange') === 'flange' && (p.n !== q.n || p.size !== q.size || p.cls !== q.cls)) out.push({ what: 'Bolts', from: `${p.n} × M${p.size}, ${p.cls}`, to: `${q.n} × M${q.size}, ${q.cls}`, size: true });
-  const tried = (k: number) => (k ? `${k.toFixed(2)} ×` : 'none'); if (m.route !== n.route) put('Route of the case', ROUTES[m.route].name, ROUTES[n.route].name); if (m.look !== n.look) put('Inspection of the case', LOOKS[m.look].name, LOOKS[n.look].name); if (m.proof !== n.proof) put('Proof test', tried(m.proof), tried(n.proof)); if (m.charge !== n.charge) put('Inspection of the charge', CHARGE_LOOKS[m.charge].name, CHARGE_LOOKS[n.charge].name);
+  const tried = (k: number) => (k ? `${k.toFixed(2)} ×` : 'none'); if (m.route !== n.route) put('Route of the case', ROUTES[m.route].name, ROUTES[n.route].name); if (m.look !== n.look) put('Inspection of the case', LOOKS[m.look].name, LOOKS[n.look].name); if (m.hip !== n.hip) put('Treatment of the printed case', ...([m, n].map((k) => (k.hip ? HIP.name : k.route === 'lpbf' ? HIP.short : 'none')) as [string, string])); if (m.proof !== n.proof) put('Proof test', tried(m.proof), tried(n.proof)); if (m.charge !== n.charge) put('Inspection of the charge', CHARGE_LOOKS[m.charge].name, CHARGE_LOOKS[n.charge].name);
   return out;
 }
 

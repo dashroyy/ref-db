@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { glow } from '../src/lib/game/radiate.ts';
-import { CAUGHT_GLSL, SEEN, air, caught, flameLight, flameOnScreen } from '../src/lib/game/seen.ts';
+import { CAUGHT_GLSL, SEATS, SEEN, air, caught, exposureAt, flameLight, flameOnScreen, held, seatLook } from '../src/lib/game/seen.ts';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'), at = (hour: number, K: number, clean = 0) => flameOnScreen(hour, K, clean).map((v) => Math.round(255 * v));
 
@@ -28,4 +28,33 @@ test('the shader of the flame has the same numbers', () => {
 test('smoke that the flame lights is never brighter than the flame', () => {
   const veil = read('src/game/veil.ts'), cap = Number(/const CAP = ([\d.]+);/.exec(veil)?.[1]), warm = [1, 0.52, 0.22]; assert.ok(cap > 0.5, 'there is a limit'); assert.ok(veil.includes('/ (1.0 + uGlow * ${(GLOW / CAP).toFixed(2)} * (direct + spread))'), 'and the shader keeps it');
   for (const h of [0, 1]) { const { gain, keep } = flameLight(h, 0), flame = caught(glow(2300).map((v) => v * gain), keep); flame.forEach((v, i) => assert.ok(cap * warm[i] < v, `hour ${h}, colour ${i}: ${(cap * warm[i]).toFixed(2)} against ${v.toFixed(2)}`)); assert.ok(SEEN[h].warm < glow(2300)[0] * gain, 'nor is the smoke at its tip'); }
+});
+
+test('each seat has its own camera: close to the nozzle it closes for the flame, far away it stays open, and elsewhere it is as it was', () => {
+  for (const h of [0, 1, 2]) { const s = SEEN[h];
+    for (const seat of ['', 'range.motor', 'range.stand', 'range.after', 'range.auto']) { // no camera of its own
+      for (const [p, fl] of [[0, 0], [1, 0], [0.4, 0.7]]) assert.ok(Math.abs(exposureAt(h, seat, p, fl) - s.expo / (1 + s.adapt * (0.85 * p + 1.8 * fl))) < 1e-12, `${seat} hour ${h}`);
+      const l = seatLook(h, seat); assert.equal(l.hold, 0); assert.deepEqual(l.bloom, s.bloom); assert.ok(Math.abs(l.adapt - s.adapt) < 1e-12);
+    }
+    for (const [seat, q] of Object.entries(SEATS)) { // at full thrust it lets in 2^stops of what the camera of the hour does, and before the firing just as much
+      assert.ok(Math.abs(exposureAt(h, seat, 1, 0) / exposureAt(h, '', 1, 0) - 2 ** q.stops[h]) < 1e-9, `${seat} hour ${h}`); assert.equal(exposureAt(h, seat, 0, 0), s.expo);
+      assert.ok(Math.abs(exposureAt(h, seat, 0, 1) - exposureAt(h, '', 0, 1)) < 1e-12, 'the flash of a burst is the hour\'s'); assert.ok(seatLook(h, seat).adapt >= 0 && seatLook(h, seat).bloom.radius <= 1);
+      const calm = seatLook(h, seat, true); assert.equal(calm.hold, 0); assert.deepEqual(calm.bloom, s.bloom); assert.ok(Math.abs(exposureAt(h, seat, 1, 0.3, true) - exposureAt(h, '', 1, 0.3)) < 1e-12, 'with less shake and flash every seat is as it was');
+    }
+  }
+  assert.ok(SEATS['range.close'].stops[0] <= -1.5 && SEATS['range.wide'].stops[0] <= -0.8 && SEATS['range.far'].stops[0] > 0, 'at night: close, side, far');
+});
+test('from close by the flame is no longer one cream field, and from far away its core is white', () => {
+  const at = (seat: string, K: number, clean = 0) => flameOnScreen(0, K, clean, seat).map((v) => Math.round(255 * v)), lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  assert.deepEqual(at('', 2300), [247, 234, 192], 'the camera of before'); const near = [2100, 2300, 2500, 2700].map((K) => lum(at('range.close', K))), was = [2100, 2300, 2500, 2700].map((K) => lum(at('', K)));
+  assert.ok(near[3] - near[0] > 1.8 * (was[3] - was[0]) && near[3] < 225, `close by the hot and the cooler parts lie ${Math.round(near[3] - near[0])} apart, before ${Math.round(was[3] - was[0])}`);
+  const [r, g, b] = at('range.close', 2300); assert.ok(r - b > 80 && r > g && g > b, `it is amber there: ${[r, g, b]}`);
+  for (const K of [2100, 2300, 2700]) assert.ok(lum(at('range.close', K)) < lum(at('range.wide', K)) && lum(at('range.wide', K)) < lum(at('', K)) && lum(at('', K)) <= lum(at('range.far', K)), `${K} K: close, side, as it was, far`);
+  assert.ok(Math.min(...at('range.far', 2500)) >= 235, `far away the core is white: ${at('range.far', 2500)}`);
+  for (const keep of [0, 0.45, 0.7, 1]) { let last = -1; for (let hold = -1; hold <= 1; hold += 0.1) { const v = held(keep, hold); assert.ok(v >= -1e-12 && v <= 1 + 1e-12 && v >= last - 1e-12); last = v; } assert.equal(held(keep, 0), keep); }
+});
+test('the page sets the camera by the seat, and the range the flame', () => {
+  const page = read('src/game/looktest.ts'), range = read('src/game/range.ts');
+  assert.match(page, /const lens = seatLook\(range\.hour, lensSeat, calm\), want = exposureAt\(range\.hour, lensSeat, range\.power, range\.flash, calm\)/); assert.match(page, /if \(mode === 'range' && seat\) lensSeat = seat === 'range\.auto' \? autoWas : seat;/, 'a hand on the picture keeps the camera of the seat it came from');
+  assert.match(range, /U\.uKeep\.value = keptAt\(bright\.keep, hold\);/); assert.match(range, /set flameHold\(v: number\) \{ hold = v; \}/);
 });

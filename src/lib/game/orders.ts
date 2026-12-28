@@ -22,7 +22,7 @@ import { basisOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type
 import { fire, grainOd, isPlain, metalOf, pinsOf, portToThroat, propOf, ringOf, P_AMB, type Firing, type MotorDesign } from './motor.ts';
 import { scaledMount, type Mount } from './mount.ts';
 import { pinHolds, pinRoom } from './pins.ts';
-import { missionAt, missionOf } from './missions.ts';
+import { missionAt, missionOf, specialAt, specialOf } from './missions.ts';
 import { LOST, compare, weighed } from './score.ts';
 import { BOLT_AREA, BOLT_CLASS } from './stock.ts';
 
@@ -74,12 +74,12 @@ const KEYS = Object.keys(BRIEFS) as BriefKey[];
 // ---- codes and dates ----
 
 const SEEDS = 36 ** 5; // a code has five signs for its seed
-/** Level and seed as a short code, such as 2-0k3f9. At level 0 it is that of the demonstration, or of a mission of the campaign, such as c-3. */
-export const codeFor = (level: Level, seed: number) => (level ? `${level}-${seed.toString(36).padStart(5, '0')}` : (missionAt(seed)?.code ?? CONTRACT.code));
+/** Level and seed as a short code, such as 2-0k3f9. At level 0 it is that of the demonstration, of a mission of the campaign, such as c-3, or of a special contract, such as x-1. */
+export const codeFor = (level: Level, seed: number) => (level ? `${level}-${seed.toString(36).padStart(5, '0')}` : (missionAt(seed)?.code ?? specialAt(seed)?.code ?? CONTRACT.code));
 export const codeOf = (o: Pick<Order, 'level' | 'seed'>) => codeFor(o.level, o.seed);
 /** A code out of what a player types or pastes: the code itself, or a link with #c= and the code. Null if it is none. */
 export function readCode(text: string): { level: Level; seed: number } | null {
-  const s = String(text).trim().toLowerCase(), m = /(?:^|#c=)([0-3c])-([0-9a-z]{1,5})$/.exec(s.length < 400 ? s : ''); if (!m) return null; if (m[1] === 'c') { const o = missionOf(`c-${m[2]}`)?.order; return o ? { level: 0, seed: o.seed } : null; } const level = +m[1] as Level;
+  const s = String(text).trim().toLowerCase(), m = /(?:^|#c=)([0-3cx])-([0-9a-z]{1,5})$/.exec(s.length < 400 ? s : ''); if (!m) return null; if (m[1] === 'c' || m[1] === 'x') { const o = (m[1] === 'c' ? missionOf(`c-${m[2]}`) : specialOf(`x-${m[2]}`))?.order; return o ? { level: 0, seed: o.seed } : null; } const level = +m[1] as Level;
   return level ? { level, seed: parseInt(m[2], 36) } : m[2] === CONTRACT.code.slice(2) ? { level, seed: CONTRACT.seed } : null;
 }
 const seedFrom = (...k: number[]) => Math.floor(stream(k[0], ...k.slice(1))() * SEEDS);
@@ -89,7 +89,7 @@ export function dailyOf(date: string): { level: Level; seed: number } {
   const day = Math.round(at / 864e5), week = (day + 3) % 7; return { level: week === 0 ? 1 : week < 4 ? 2 : 3, seed: seedFrom(day, 1961) }; // 1970-01-01 was a Thursday
 }
 /** The kind of an order, before it is made. */
-export const briefOf = (level: Level, seed: number): BriefKey => (level ? KEYS[Math.floor(stream(seed, level, 1)() * KEYS.length)] : (missionAt(seed) ?? { order: CONTRACT }).order.brief);
+export const briefOf = (level: Level, seed: number): BriefKey => (level ? KEYS[Math.floor(stream(seed, level, 1)() * KEYS.length)] : (missionAt(seed) ?? specialAt(seed) ?? { order: CONTRACT }).order.brief);
 /** Three orders to choose from, one of each level and all of a different kind. */
 export function offersOf(seed: number): { level: Level; seed: number }[] {
   const out: { level: Level; seed: number }[] = [], kinds = new Set<BriefKey>(); for (const level of [1, 2, 3] as Level[]) for (let go = 0; ; go++) { const s = seedFrom(seed, level, go), k = briefOf(level, s); if (kinds.has(k)) continue; kinds.add(k); out.push({ level, seed: s }); break; } return out;
@@ -221,7 +221,7 @@ function draft(level: Level, seed: number, go: number): Order | null {
  * order: designs that were kept for the old one still load (desk.ts), its medal stays in the career (career.ts), and its bid and its call count no more. Version 2: thrust, c*, throat wear and the heat of the case as they are since December 2026. Version 3: a batch is judged by the limit of the customer, also for a motor without a flaw. Version 4: the prices of December 2026, above all that of tungsten; flat ends of segments that burn at the rate of still gas; and no gas where the thicker insulation of two stands. Version 5: a wound case that nobody inspects counts for less. Version 6: the last moment before a charge burns out is fired too, so a pressure that rises to the end peaks up to 1.2% higher; and the bid of a rival whose charge has two shapes is worked out like a player's. Version 7: the throat wears as its wall heats (erosion.ts). It waits before it opens, and most throats of graphite then lose less than the steady 0.1 mm/s of before, so most peaks are 2 to 5% higher. */
 export const GENERATOR = 7;
 /** Makes an order one draw at a time. It yields the number of draws so far, and returns the order. `from`: the first draw to make, for a page that knows which one worked. */
-export function* orderSteps(level: Level, seed: number, from = 1): Generator<number, Order> { for (let go = from; level; go++) { const o = draft(level, seed, go); if (o) return o; yield go; } return missionAt(seed)?.order ?? CONTRACT; }
+export function* orderSteps(level: Level, seed: number, from = 1): Generator<number, Order> { for (let go = from; level; go++) { const o = draft(level, seed, go); if (o) return o; yield go; } return missionAt(seed)?.order ?? specialAt(seed)?.order ?? CONTRACT; }
 /** The order of a level and a seed, always the same. Level 0 is the demonstration, or the mission with this seed. */
 export function makeOrder(level: Level, seed: number): Order { const steps = orderSteps(level, seed); for (;;) { const s = steps.next(); if (s.done) return s.value; } }
 export const dailyOrder = (date: string) => { const { level, seed } = dailyOf(date); return makeOrder(level, seed); };
@@ -236,7 +236,7 @@ const SLIPS: Slip[][] = [['wall', 'heat'], ['heat', 'short'], ['wall', 'short'],
  * of a first draft: a wall that is sized for a mild day, thin insulation, a charge that is too short. The insulation is only a little too thin: a case past its limit is a lost motor, and a first plan that loses all of them teaches nothing. It misses two or three lines of the order by a clear step, and every one can be put right.
  */
 export function draftFor(o: Order): MotorDesign {
-  const mission = missionOf(o.code); if (mission) return mission.draft; // written by hand, like its order
+  const mission = missionOf(o.code) ?? specialOf(o.code); if (mission) return mission.draft; // written by hand, like its order
   const coolest = Math.min(o.tCase, o.extra.find((e) => e.key === 'skin')?.limit ?? 999), r = stream(o.seed, o.level, 9), slots = (n: number, coreD: number, slotD: number): Pick<Idea, 'port'> => ({ port: { kind: 'slots', slots: n, coreD, slotW: 10, slotD } });
   const task: Task = { od: o.od, impulse: 1.05 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.04 * o.burstFactor, tCase: 0.92 * coolest, exit: 0.6, liner: 0.0075 * o.od }, idea = { caseMat: 'd6ac', joint: 'thread' as const, make: { route: 'weld', look: 'rt' } as Partial<Make>, propellant: 'a', p20: 7 };
   const shapes = [slots(whole(r, 6, 8), 70, 115), slots(6, 75, 130), slots(7, 85, 125), slots(6, 100, 140), slots(8, 60, 100)];

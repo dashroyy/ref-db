@@ -3,13 +3,13 @@
 // per kg used, the tooling and the work are game values. Tooling is paid once and shared by the batch; work gets cheaper with
 // every motor, and material does not. What comes out is doubled: see PRICE.
 import { cumulativeCost, stockMass } from '../cost.ts';
-import { CHARGE_LOOKS, LOOKS, PROOF, REPAIR, ROUTES, makeOf, noShop, tooThin, type Shop } from './make.ts';
+import { ARC, CHARGE_LOOKS, LOOKS, PRINT, PROOF, REPAIR, ROUTES, isAdded, makeOf, noShop, tooThin, type Shop } from './make.ts';
 import { farOf, isFree, nearOf, type Port } from '../grain.ts';
 import { by, looking, seeing, type Floor } from './floor.ts';
 import { closeFit } from './mount.ts';
 import { gridCost, piecesOf, toolsOf, workOf } from './freemake.ts';
 import { insulationZones, nozzlesOf, pinsOf, type MotorDesign } from './motor.ts';
-import { INSERTS, TOUGH } from './stock.ts';
+import { INSERTS, TOUGH, familyOf } from './stock.ts';
 
 /** £ per kg bought, kg bought per kg used, and £ of work on the part for a motor of the sample size. */
 type Rate = [price: number, buy: number, work: number];
@@ -78,16 +78,34 @@ export function barStock(d: MotorDesign) {
 
 /** GAME: an insert for a throat that is wider than such inserts have been made for is a piece of its own: larger stock, more of them cracked in the making, and every one looked at twice. */
 const widerThanUsual = (d: MotorDesign) => { const most = own(INSERTS, d.insert, 'graphite').loss.most ?? Infinity; return Math.max(1, d.throatD / Math.sqrt(nozzlesOf(d)) / most) ** 2; };
+/**
+ * GAME, all of it: what a case costs that is printed or deposited. No public price exists, so only the shapes are from what is published: the hours of the machine set the price, and a furnace is paid by the load.
+ * Printed: `rate` cm³ of metal an hour with one laser, and `supports` times that for what holds the part; `hour` £ for the machine; `powder`: its price ÷ that of the library (`buy` of ROUTES is the kg bought ÷ kg
+ * used: unused powder is sieved and used again); `furnace`: £ for a load of stress relief and ageing, and `hip` for one of hot isostatic pressing, each of up to `load` cases of 200 mm; `girth`: £ for the weld
+ * between two pieces of a case that is longer than the bed. Deposited: `rate` kg an hour; `hour` £ for the cell; `wire`: its price ÷ that of the library. `work` of ROUTES is the rest: cutting a printed case from
+ * its plate and turning its ends, or setting up a ring.
+ */
+export const ADDED = { lpbf: { rate: 17, supports: 1.15, hour: 60, powder: 4, furnace: 900, hip: 1200, load: 6, girth: 250 }, waam: { rate: { ti: 1, al: 1, other: 2 } as Record<string, number>, hour: 45, wire: 1.8, furnace: 600, load: 6 } };
+/** A case that is printed or deposited, by its finished mass, kg: the powder or wire that is bought, kg; the hours of the machine; those of the lathe after it; and the pieces that it is made in. */
+export function addedStock(d: MotorDesign, kg: number): { kg: number; hours: number; lathe: number; pieces: number } {
+  if (makeOf(d).route === 'lpbf') return { kg: kg * ROUTES.lpbf.buy, hours: ((((kg / d.caseRho) * 1e6 * ADDED.lpbf.supports) / ADDED.lpbf.rate) * tooThin(d, 'lpbf')), lathe: 0, pieces: Math.max(1, Math.ceil(d.grainLength / PRINT.tall)) };
+  const laid = kg * Math.max(ROUTES.waam.buy, ARC.least / d.wall), fam = familyOf(d.caseMat ?? 'd6ac'); // the bead is wide, so a thin wall is laid down thick and turned
+  return { kg: laid, hours: laid / (ADDED.waam.rate[fam] ?? ADDED.waam.rate.other), lathe: ((((laid - kg) / d.caseRho) * 1e6) / CUT[own(TOUGH, d.caseMat, 'd6ac').cut] / 60) * tooThin(d, 'waam'), pieces: 1 };
+}
+/** The loads of a furnace that a batch of printed or deposited cases fills. */
+export const loadsOf = (d: MotorDesign, n: number) => { const m = makeOf(d); return isAdded(m.route) ? Math.max(1, Math.ceil((n * sizeOf(d)) / ADDED[m.route].load)) : 0; };
+
 /** What a batch costs, £. `shop` is what had to be done again; without it nothing had. `floor`: the machines that make it, or none for the standard shop. */
 export function billOf(d: MotorDesign, mass: Masses, charge: number, qty: number, shop: Shop = noShop(), floor?: Floor): Bill {
   const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, Math.round(qty)), k = d.caseOd / 200, size = sizeOf(d), avg = (first: number, lr: number) => cumulativeCost(first, n, lr) / n, buy = ([price, more, work]: Rate, kg: number, s = size) => kg * price * more + work * s;
   const [price, hard] = own(CASE, d.caseMat, 'd6ac'), bar = m.route === 'bar' ? barStock(d) : null, rest = bar ? Math.max(0, mass.case - bar.tube) : 0; // the domes of a turned case are forgings
-  const metal = bar ? bar.kg * price + rest * 2.2 * price : mass.case * q.buy * price, work = avg(bar ? (q.work * size + bar.hours * HOUR) : q.work * hard * size * tooThin(d, m.route), q.lr) * by(floor, `£work.${m.route}`), newCase = metal + work, look = { cost: looking(floor, '£look', m.look, LOOKS[m.look].cost, (l) => LOOKS[l].cost) }, seen = { cost: seeing(floor, '£look', m.charge, CHARGE_LOOKS[m.charge].cost, (l) => CHARGE_LOOKS[l].cost) };
+  const am = isAdded(m.route) ? addedStock(d, mass.case) : null, A = ADDED.lpbf, W = ADDED.waam, heat = !am ? 0 : (loadsOf(d, n) * (m.route === 'lpbf' ? A.furnace + (m.hip ? A.hip : 0) : W.furnace)) / n; // a furnace is paid by the load, whatever is in it
+  const metal = am ? am.kg * price * (m.route === 'lpbf' ? A.powder : W.wire) : bar ? bar.kg * price + rest * 2.2 * price : mass.case * q.buy * price, work = avg(am ? am.hours * (m.route === 'lpbf' ? A.hour : W.hour) + am.lathe * HOUR + q.work * size + (am.pieces - 1) * A.girth * k : bar ? (q.work * size + bar.hours * HOUR) : q.work * hard * size * tooThin(d, m.route), q.lr) * by(floor, `£work.${m.route}`), newCase = am ? metal + work + heat : metal + work, look = { cost: looking(floor, '£look', m.look, LOOKS[m.look].cost, (l) => LOOKS[l].cost) }, seen = { cost: seeing(floor, '£look', m.charge, CHARGE_LOOKS[m.charge].cost, (l) => CHARGE_LOOKS[l].cost) };
   const testing = PROOF.cost * by(floor, '£proof'), tools = by(floor, '£tools'); // the machines of a workshop work on the hours and the tools, and never on the price of what is bought
   const [per, more, cast] = own(CHARGE, d.propellant, 'a'), round = [d.port, ...(d.rear ? [d.rear.port] : [])].every((p) => p.kind === 'circular' || p.kind === 'end'), newCharge = charge * per * more + avg(cast * size * (isFree(d.port) ? workOf(d) : round ? 0.8 : 1) * (1 + 0.15 * ((d.segments ?? 1) - 1)), 0.95) + (d.grooves?.n ? SHAPE.groove * k : 0) + (d.mount?.kind === 'loose' ? HELD.loose.each * size * closeFit(d) : 0), held = d.mount ? HELD[d.mount.kind] : null, shut = own(CLOSURE, d.closureMat, 'al'), joint = d.joint === 'thread' ? threadCost(k) : d.joint === 'pins' ? JOINT.pins * k ** 2 + JOINT.pin * pinsOf(d).n : JOINT.bolt * (d.bolts?.n ?? 24);
   const steps = stepsIn(d), N = nozzlesOf(d), wn = k * Math.sqrt(N); // √N: several small nozzles are less work than as many large ones, and more than one
   const rows: Row[] = ([
-    { key: 'case', name: 'Case', once: q.tool * k * (0.5 + 0.5 * hard) * tools * by(floor, `£tool.${m.route}`), each: newCase }, { key: 'look', name: 'Inspection of the case', once: 0, each: look.cost * size }, { key: 'proof', name: 'Proof test', once: m.proof ? PROOF.rig * k * by(floor, '£rig') : 0, each: m.proof ? testing * size : 0 },
+    { key: 'case', name: 'Case', once: q.tool * k * (0.5 + 0.5 * hard) * tools * by(floor, `£tool.${m.route}`), each: am ? metal + work : newCase }, ...(am ? [{ key: 'heat', name: m.hip ? 'Heat treatment and HIP' : 'Heat treatment', once: 0, each: heat }] : []), { key: 'look', name: 'Inspection of the case', once: 0, each: look.cost * size }, { key: 'proof', name: 'Proof test', once: m.proof ? PROOF.rig * k * by(floor, '£rig') : 0, each: m.proof ? testing * size : 0 },
     { key: 'insulation', name: 'Insulation', once: steps ? SHAPE.hot * k : 0, each: buy(own(INSUL, d.insul, 'epdm'), mass.insulation, size * by(floor, '£lining')) + SHAPE.step * k * steps }, { key: 'charge', name: 'Charge', once: coreOf(d).cost * k * tools + (held?.once ?? 0) * k, each: newCharge + (d.mount?.kind === 'potted' ? HELD.potted.each * size : 0) }, { key: 'chargeLook', name: 'Inspection of the charge', once: 0, each: seen.cost * size },
     { key: 'nozzle', name: 'Nozzle', once: d.profile ? DRAWN_CONE.check * k : 0, each: widerThanUsual(d) * buy(own(HOT, d.insert, 'graphite'), mass.throat, wn * (d.submerged ? NOZZLE.submerged : 1)) + buy(own(HOT, d.coneMat, 'cphen'), mass.cone, wn * coneWork(d)) + (d.tubeL ? (NOZZLE.tube + NOZZLE.tubeEach * d.tubeL) * k : 0) }, { key: 'closures', name: 'Closures', once: 0, each: buy(shut, mass.closure + mass.plug, k * by(floor, '£closures')) + joint + (N > 1 ? NOZZLE.hole * N : 0) + own(SEAL, d.sealMat, 'fkm') * k }, { key: 'assembly', name: 'Assembly', once: 0, each: avg(ASSEMBLY * size, 0.85) * by(floor, '£assembly') },
   ] as Row[]).map((r) => ({ ...r, once: PRICE * r.once, each: PRICE * r.each }));
@@ -98,7 +116,7 @@ export function billOf(d: MotorDesign, mass: Masses, charge: number, qty: number
 /** The cost of one motor, £, in a batch, from the mass of its parts and its charge, kg: tooling shared, nothing done again. */
 export function costOf(d: MotorDesign, mass: Masses, charge: number, qty = 12): Cost {
   const b = billOf(d, mass, charge, qty), of = (...keys: string[]) => b.rows.filter((r) => keys.includes(r.key)).reduce((s, r) => s + r.each + r.once / Math.max(1, Math.round(qty)), 0);
-  const parts = { case: of('case', 'look', 'proof'), insulation: of('insulation'), charge: of('charge', 'chargeLook', 'grid'), nozzle: of('nozzle'), closures: of('closures'), assembly: of('assembly') }; return { total: Object.values(parts).reduce((a, v) => a + v, 0), parts };
+  const parts = { case: of('case', 'heat', 'look', 'proof'), insulation: of('insulation'), charge: of('charge', 'chargeLook', 'grid'), nozzle: of('nozzle'), closures: of('closures'), assembly: of('assembly') }; return { total: Object.values(parts).reduce((a, v) => a + v, 0), parts };
 }
 /** Two figures, for a number that is worth no more. */
 export const roughly = (v: number) => { const k = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - 1); return Math.round(v / k) * k; };

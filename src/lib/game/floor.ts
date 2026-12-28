@@ -15,7 +15,7 @@ export const by = (f: Floor | undefined, k: Lever): number => f?.by[k] ?? 1;
 type Parts = readonly (readonly ['pt' | 'rt' | 'ut' | 'bore', number])[];
 /** One number of an inspection: `both` has a part for each of its two methods, and each goes with its own machine. */
 const shared = (f: Floor | undefined, what: '£look' | 'd.look', whole: number, parts: Parts): number => { if (!f) return whole; const sum = parts.reduce((s, [, v]) => s + v, 0); return sum > 0 ? (whole * parts.reduce((s, [k, v]) => s + v * by(f, `${what}.${k}`), 0)) / sum : whole; };
-const EYES: Record<Look, Parts[number][0][]> = { none: [], pt: ['pt'], rt: ['rt'], ut: ['ut'], both: ['rt', 'ut'] }, SEEN: Record<ChargeLook, Parts[number][0][]> = { none: [], bore: ['bore'], xray: ['rt'], both: ['bore', 'rt'] };
+const EYES: Record<Look, Parts[number][0][]> = { none: [], pt: ['pt'], rt: ['rt'], ut: ['ut'], both: ['rt', 'ut'], ct: [] /* a scan is sent out: no machine of the workshop makes it yet */ }, SEEN: Record<ChargeLook, Parts[number][0][]> = { none: [], bore: ['bore'], xray: ['rt'], both: ['bore', 'rt'] };
 /** What an inspection of the cases or the charges costs or takes. `whole`: in the standard shop; `of`: the same for one method alone. */
 export const looking = (f: Floor | undefined, what: '£look' | 'd.look', look: Look, whole: number, of: (l: Look) => number) => shared(f, what, whole, EYES[look].map((e) => [e, of(e as Look)]));
 export const seeing = (f: Floor | undefined, what: '£look' | 'd.look', look: ChargeLook, whole: number, of: (l: ChargeLook) => number) => shared(f, what, whole, SEEN[look].map((e) => [e, of(e === 'rt' ? 'xray' : 'bore')]));

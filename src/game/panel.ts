@@ -8,7 +8,7 @@ import { MOST_OWN, UNNAMED_MIX, mixOf, sameMix } from '../lib/game/ownmix.ts';
 import { LONGEST, cleanName } from '../lib/game/naming.ts';
 import { CUSTOMERS, GENERATOR, codeFor, readCode, startFor } from '../lib/game/orders.ts';
 import { AGAIN, isOld, callOf, drawOrder, joined, lockCall, readDesk, readDraw, stowed, turnTo, unstowed, type First } from '../lib/game/desk.ts';
-import { missionOf } from '../lib/game/missions.ts';
+import { missionOf, specialOf } from '../lib/game/missions.ts';
 import { keepOrder, keptOrder } from './kept.ts';
 import { reads } from './campaign.ts';
 import { CALL_SHARE, compare, weighed } from '../lib/game/score.ts';
@@ -32,7 +32,8 @@ import { taught, taughtSays } from './taught.ts';
 import { fileDone } from './failcard.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import type { PartKey } from './geometry.ts';
-import { badge, bidTable, makeOrders } from './board.ts';
+import { bidTable, makeOrders } from './board.ts';
+import { badge } from './brand.ts';
 import { curesOf, rowAt, type Cure } from '../lib/game/begin.ts';
 import { makeScored } from './scored.ts';
 import { point } from './howto.ts';
@@ -331,11 +332,11 @@ export function makePanel(hooks: PanelHooks) {
       : old ? [...red.flatMap((l) => [lineRow(l, undefined, before(l), endsHot(old), turn(l), close(l)), ...noteOf(l), ...keptAs(under(l, cut, () => oneByOne(l, red[0], () => { const k = adviser.kept(l, moves(l), checked!.d, order, lost, design); return k ? keptAs([k]) : changeRow(l); })), true)]), ...fold(wasMet.length, `${red.length ? `${wasMet.length} of ${lines.length}` : `All ${lines.length}`} lines met at the last check`,
           [...inSight(broke.filter((l) => !turn(l)?.edge), wasMet.filter(shaky)), ...(all ? wasMet : wasMet.filter((l) => broke.includes(l) || shaky(l))).flatMap((l) => [lineRow(l, undefined, before(l), endsHot(old), turn(l), close(l)), ...noteOf(l), ...((turn(l)?.turn === 'broke' || shaky(l)) && !fore!.tried ? changeRow(l) : [])])]), h('p', { className: 'fore-says', 'data-k': 'fore-says' }, FORE_SAYS)]
         : lines.map((l) => lineRow(l));
-    return [[...noteBox(), ...adviceBox(), h('div', { className: 'order' }, badge(order.customer), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, [CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name, firm().known(order.customer)].filter(Boolean).join(', ')))),
+    return [[...noteBox(), ...adviceBox(), h('div', { className: 'order' }, badge(order.customer, 42), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, [CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name, firm().known(order.customer)].filter(Boolean).join(', ')))),
       h('dl', { className: 'block' }, ...([['Order no.', order.code], ['Motors', `${order.qty} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
       h('div', { className: 'order-links' }, link('about', 'The order', fresh && !low()), h('button', { type: 'button', className: 'textual', 'data-k': 't-rules', textContent: 'How it is scored', 'aria-haspopup': 'dialog', onclick: () => scored.open() }), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
       ...(about ? [h('div', { className: 'told', 'data-k': 'about' }, h('p', {}, ...lettered(order.text.join(' '))), ...(began ? [] : [h('button', { type: 'button', textContent: 'Start again from the first draft', onclick: () => set(startFor(order)) })]), ...(mission ? [reads('Read first', mission.before, hooks.site)] : []))] : []),
-      ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, mission?.bench ?? 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : []), // the one sentence that a first visit needs: never folded
+      ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, mission?.bench ?? specialOf(order.code)?.bench ?? 'On the bench is a first draft that somebody made in a hurry. Check it to see what it misses.')] : []), // the one sentence that a first visit needs: never folded
       ...nozzleBox(design, hooks.lead), // above the lines: it is why they are missed
       h('div', { className: `checks lines${low() && !now && !old ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, fore?.turns ? `Forecast${fore.busy ? ' …' : ''}` : old ? 'Last check …' : 'Design'), h('span', {}, 'Order')), ...rows),
       ...(films.met ? [] : [filmHint()]),

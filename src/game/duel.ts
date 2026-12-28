@@ -16,7 +16,8 @@ import { action } from '../lib/game/results.ts';
 import { motorSection, section } from '../lib/game/sketch.ts';
 import { amount } from '../lib/game/span.ts';
 import type { Ask, Told } from './duel.worker.ts';
-import { badge, bidTable, type makeOrders } from './board.ts';
+import { bidTable, type makeOrders } from './board.ts';
+import { badge } from './brand.ts';
 import { tables, type Other } from './chiefside.ts';
 import { firm } from './company.ts';
 import { h, svg } from './dom.ts';
@@ -108,7 +109,7 @@ export function makeDuel(hooks: DuelHooks) {
 
   // ---- a link that comes in ----
   /** The contract of a duel on paper: what has to be built, for whom, and what counts. */
-  const brief = (o: Order) => h('div', { className: 'brief' }, h('div', { className: 'top' }, badge(o.customer), h('div', {}, h('h3', {}, o.title), h('small', {}, `${CUSTOMERS[o.customer as CustomerKey].name}, ${o.level ? `level ${o.level}` : 'the same order for everyone'}`))), h('p', { className: 'use' }, o.text[1]),
+  const brief = (o: Order) => h('div', { className: 'brief' }, h('div', { className: 'top' }, badge(o.customer, 42), h('div', {}, h('h3', {}, o.title), h('small', {}, `${CUSTOMERS[o.customer as CustomerKey].name}, ${o.level ? `level ${o.level}` : 'the same order for everyone'}`))), h('p', { className: 'use' }, o.text[1]),
     h('dl', { className: 'figures' }, fact('Diameter', `${o.od} mm`), fact('Impulse, at least', `${(o.impulse / 1e3).toFixed(o.impulse % 1e3 ? 1 : 0)} kN·s`), fact('Motors', String(o.qty)), fact('Fired from', `${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}`)), bidTable(o));
   const letterHead = (q: Duel) => h('div', { className: 'num' }, h('span', {}, q.role === 'b' ? 'Challenge' : 'Answer to a challenge'), h('span', {}, `Order ${q.code}`));
   /** A duel whose other motor is still closed: who asks, for what, and the way on. */

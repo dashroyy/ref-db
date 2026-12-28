@@ -3,7 +3,7 @@
 // All of it hangs on the designs themselves, so it stays right with Undo and Redo, which put the same ones on the bench again. Nothing of it is part of a design, a link or an order.
 import { setField } from './contract.ts';
 import { sameDesign } from './link.ts';
-import { ROUTES, LOOKS, makeOf, routesFor, type Make } from './make.ts';
+import { ROUTES, LOOKS, addedFor, makeOf, routesFor, type Make } from './make.ts';
 import type { MotorDesign } from './motor.ts';
 import type { Ask } from './helper.ts';
 import { PART_NAMES, wordsOf, type Choice } from './options.ts';
@@ -18,7 +18,7 @@ export function widerFrom(past: readonly MotorDesign[], d: MotorDesign): MotorDe
   return Math.abs(Math.log(d.caseOd / from.caseOd)) >= STEP ? from : null;
 }
 
-const KEYS = ['route', 'look', 'proof', 'charge'] as const, body = ({ name: _n, paint: _p, ...d }: MotorDesign) => d as MotorDesign;
+const KEYS = ['route', 'look', 'proof', 'charge', 'hip'] as const, body = ({ name: _n, paint: _p, ...d }: MotorDesign) => d as MotorDesign;
 /** Which motor came from which. */
 export function makeMemory() {
   const came = new WeakMap<MotorDesign, { from: MotorDesign; key: string }>(), wish = new WeakMap<MotorDesign, Make>(), asks = new WeakMap<MotorDesign, Ask>(), seen = new WeakSet<MotorDesign>();
@@ -45,13 +45,13 @@ export function makeMemory() {
   };
 }
 
-const low = (s: string) => (/^[A-Z]-/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
+const low = (s: string) => (/^([A-Z]-|CT )/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
 /** What another material does to the route of the case, in one sentence, or ''. `want`: the route that the player had before a material forced another one. */
 export function routeWords(d: MotorDesign, e: MotorDesign, want: Make = makeOf(d)): string {
   const a = makeOf(d), b = makeOf(e), is = low(ROUTES[b.route].name); if (a.route === b.route) return '';
-  const again = a.route !== want.route && b.route === want.route, forced = a.route !== 'wound' && !routesFor(e.caseMat ?? 'd6ac').includes(a.route), look = a.look === b.look ? '' : ` Its inspection is ${again ? 'again' : 'now'}: ${low(LOOKS[b.look].name)}.`;
+  const again = a.route !== want.route && b.route === want.route, forced = a.route !== 'wound' && !routesFor(e.caseMat ?? 'd6ac').includes(a.route) && !addedFor(e.caseMat ?? 'd6ac', e.caseOd).includes(a.route), look = a.look === b.look ? '' : ` Its inspection is ${again ? 'again' : 'now'}: ${low(LOOKS[b.look].name)}.`;
   if (b.route === 'wound') return `The case is filament wound.${look}`; if (again) return `The case is ${is} again, as you had it.${look}`;
-  return `The case is ${is}, ${forced ? `because this metal ${a.route === 'weld' ? 'cannot be welded' : 'is not flow formed here'}` : 'the usual way for this metal'}.${look}`;
+  return `The case is ${is}, ${forced ? `because this metal ${a.route === 'weld' ? 'cannot be welded' : a.route === 'lpbf' ? 'is not printed here' : a.route === 'waam' ? 'is not deposited here' : 'is not flow formed here'}` : 'the usual way for this metal'}.${look}`;
 }
 /** What comes back with an option that the player had before. */
 export function backWords(d: MotorDesign, p: MotorDesign, c: Choice): string {

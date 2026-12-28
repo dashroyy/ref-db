@@ -3,7 +3,7 @@
 //
 //   makeOrders()            makes orders beside the page, and keeps them: ask(level, seed, then). There is one for the whole page
 //   makeBoard(hooks)        the window: open(tab), and the career: career(), keep(done)
-//   badge, medal, bidTable  the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
+//   medal, bidTable         the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
 
 import { CONTRACT, degrees, linesOf, type Bid, type Order } from '../lib/game/contract.ts';
 import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, keepDraft, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
@@ -15,7 +15,7 @@ import { CAMPAIGN_KEY, campaignOf, withCampaign } from '../lib/game/campaign.ts'
 import { knownTo, milestonesOf } from '../lib/game/next.ts';
 import { CAREER_KEY, RANKS, dayOf, holds, linkTo, rankOf, readCareer, record, sayBest, streakOn, type Career, type Done, type Sent } from '../lib/game/career.ts';
 import { aboutOf, tidyCode } from '../lib/game/desk.ts';
-import { MISSIONS, missionOf } from '../lib/game/missions.ts';
+import { MISSIONS, SPECIALS, missionOf, specialOf } from '../lib/game/missions.ts';
 import { campaignPage, letterOf } from './campaign.ts';
 import { WEIGHED } from '../lib/game/begin.ts';
 import { sayTally } from '../lib/game/cause.ts';
@@ -24,6 +24,7 @@ import { dayLine } from './daycard.ts';
 import { h, svg } from './dom.ts';
 import { makeWindow } from './report.ts';
 import { firm, type FirmHooks, type FirmTab } from './company.ts';
+import { badge, letterhead } from './brand.ts';
 import { logo } from './logo.ts';
 import { makeLeague, member } from './league.ts';
 import { makePresent } from './online.ts';
@@ -34,8 +35,6 @@ import { batchPays, payOf, pounds } from '../lib/game/company.ts';
 import { makeShopfloor, type FloorHooks } from './shopfloor.ts';
 
 // ---- small drawings ----
-/** The mark of a customer: two letters on its colour. */
-export const badge = (key: string) => { const c = CUSTOMERS[key as CustomerKey], b = h('span', { className: 'badge', 'aria-hidden': 'true' }, c.mark); b.style.setProperty('--h', String(c.hue)); return b; };
 const DISC: Record<Medal, [string, string, string]> = { bronze: ['#c4824f', '#8d5630', '#f3cdaa'], silver: ['#b9c6cd', '#7f8f99', '#f5fafc'], gold: ['#e3b341', '#a3761a', '#fff0be'], platinum: ['#a9dfe6', '#5f9fae', '#f2feff'] };
 /** A medal on its ribbon. Null is an empty place for one. */
 export function medal(key: Medal | null, size = 48) {
@@ -61,7 +60,7 @@ type Then = (o: Order) => void;
 /** Orders by their code. Each is made once, one after the other: beside the page, or in small steps on it where that cannot be. `draws`: the number of the draw that made each. */
 let maker: ReturnType<typeof startOrders> | null = null; export const makeOrders = () => (maker ??= startOrders());
 function startOrders() {
-  const known = new Map<string, Order>([CONTRACT, ...MISSIONS.map((m) => m.order)].map((o) => [o.code, o])), draws = new Map<string, number>(), waits = new Map<string, { then: Then; stay: boolean }[]>(), queue: { level: Level; seed: number }[] = []; let busy = false, worker: Worker | null | undefined;
+  const known = new Map<string, Order>([CONTRACT, ...MISSIONS.map((m) => m.order), ...SPECIALS.map((s) => s.order)].map((o) => [o.code, o])), draws = new Map<string, number>(), waits = new Map<string, { then: Then; stay: boolean }[]>(), queue: { level: Level; seed: number }[] = []; let busy = false, worker: Worker | null | undefined;
   const done = (o: Order, n: number) => { known.set(o.code, o); draws.set(o.code, n); busy = false; const all = waits.get(o.code) ?? []; waits.delete(o.code); for (const w of all) w.then(o); next(); };
   const here = (q: { level: Level; seed: number }) => { const steps = orderSteps(q.level, q.seed); let n = 1; const step = () => { const s = steps.next(); if (s.done) done(s.value, n); else { n = s.value + 1; setTimeout(step, 20); } }; setTimeout(step, 20); };
   const next = () => {
@@ -110,8 +109,8 @@ export function makeBoard(hooks: BoardHooks) {
     const fill = (o: Order | null) => {
       const now = hooks.now().code === code, has = hooks.has(code), more = o ? linesOf(o).filter((l) => o.extra.some((e) => e.key === l.key)) : [];
       const go = h('button', { type: 'button', className: kind === 'wide' ? 'main' : '', textContent: !o ? 'Being drawn up…' : now ? 'Go on with it' : has ? 'Go back to it' : 'Take it', disabled: !o, 'aria-label': o ? `${now ? 'Go on with' : has ? 'Go back to' : 'Take'} the contract: ${o.title}` : 'Being drawn up', onclick: () => o && take(o) });
-      box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Order ${code}`), h('span', {}, ...(mission ? [] : [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))]), q.level ? `Level ${q.level}` : mission ? 'Campaign' : 'Demonstration')),
-        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, badge(B.customer), h('div', {}, h('h3', {}, o ? o.title : blank(170)), h('small', {}, [CUSTOMERS[B.customer].name, knownTo(career(), B.customer)].filter(Boolean).join(', ')))), ...(mission ? letterOf(mission, hooks.site, !now && !has, !!done) : [h('p', { className: 'use' }, o ? o.text[1] : blank(210))]), h('p', { className: 'level' }, aboutOf(q.level, q.seed))),
+      box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Order ${code}`), h('span', {}, ...(mission || specialOf(code) ? [] : [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))]), q.level ? `Level ${q.level}` : mission ? 'Campaign' : specialOf(code) ? 'Special' : 'Demonstration')),
+        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, letterhead(B.customer, kind === 'wide' ? 38 : 30), h('h3', {}, o ? o.title : blank(170)), ...((t) => (t ? [h('small', {}, `${CUSTOMERS[B.customer].name} ${t}`)] : []))(knownTo(career(), B.customer))), ...(mission ? letterOf(mission, hooks.site, !now && !has, !!done) : [h('p', { className: 'use' }, o ? o.text[1] : blank(210))]), h('p', { className: 'level' }, aboutOf(q.level, q.seed))),
         h('dl', { className: 'figures' }, cell('Diameter', o ? `${o.od} mm` : blank(50)), cell('Impulse, at least', o ? `${(o.impulse / 1e3).toFixed(o.impulse % 1e3 ? 1 : 0)} kN·s` : blank(60)), cell('Motors', o ? `${o.qty}, paid ${pounds(payOf(o))} each` : blank(90)), cell('A delivery pays', o ? `${pounds(batchPays(o))} for the batch` : blank(90)), cell('Fired from', o ? `${degrees(o.tCold).replace(' °C', '')} to ${degrees(o.tHot)}` : blank(90)), ...more.map((l) => cell(l.label, l.limit))),
         h('div', { className: 'end' }, o ? bidTable(o) : bidTable({ weights: q.level ? B.weights : CONTRACT.weights, rival: { ...CONTRACT.rival, mass: NaN, cost: NaN, days: NaN, lost: NaN } }), h('div', { className: 'row' }, ...(done ? [h('p', { className: 'best' }, medal(done.medal, 20), sayBest(done))] : []), go)));
       box.setAttribute('aria-busy', String(!o));
@@ -130,13 +129,15 @@ export function makeBoard(hooks: BoardHooks) {
       ...dayLine(day, () => { win.close(); hooks.curve(day); }),
       ...hooks.duel(),
       h('div', { className: 'lead' }, h('h3', {}, 'Offers'), h('button', { type: 'button', textContent: 'Other offers', id: 'board-other', onclick: () => { newOffers(); hooks.orders.drop(); contracts(); win.body.querySelector<HTMLElement>('#board-other')?.focus({ preventScroll: true }); } })), h('div', { className: 'deals' }, ...offersOf(offers).map((q) => deal(q, 'offer'))),
+      // written by hand like the campaign, and no part of it: the place to try a case that is printed or deposited
+      h('div', { className: 'lead' }, h('h3', {}, 'A special contract'), h('p', { className: 'hint' }, 'Two motors against the clock, and the place to try a printed case. The drawn orders take printed and deposited cases too.')), ...SPECIALS.map((s) => deal({ level: 0, seed: s.order.seed }, 'wide')),
       ...(career().done.length ? first : []),
       h('div', { className: 'lead' }, h('h3', {}, 'Open a contract by its code')), h('form', { className: 'save', onsubmit: (e: Event) => { e.preventDefault(); show(); } }, h('label', { htmlFor: 'board-code' }, 'Code or link'), box, h('button', { type: 'submit' }, 'Open')), said, spot,
       h('div', { className: 'lead', id: 'board-rules' }, h('h3', {}, 'How it is scored')), rulesList(), h('p', { className: 'hint' }, 'Customers, rivals and their bids are invented. Costs, days and points are game values.'));
     if (typed) { box.value = codeFor(typed.level, typed.seed); spot.replaceChildren(deal(typed, 'wide', '', true)); }
   };
 
-  const kindOf = (d: Done) => { const m = missionOf(d.code); return d.level ? `Level ${d.level}` : m ? `Campaign, ${m.name}` : 'Demonstration'; };
+  const kindOf = (d: Done) => { const m = missionOf(d.code); return d.level ? `Level ${d.level}` : m ? `Campaign, ${m.name}` : specialOf(d.code) ? 'Special contract' : 'Demonstration'; };
   /** The career told again: what was new for the company, and when. */
   const milestones = (c: Career) => { const all = milestonesOf(c); return all.length ? [h('h3', {}, 'Milestones'), h('ul', { className: 'miles' }, ...all.slice(0, MOST_MILES).map(({ when, m }) => h('li', {}, h('span', { className: 'n' }, dateOf(when)), h('b', {}, m.head.replace(/\.$/, '')), h('small', {}, m.text))))] : []; };
   const careerPage = () => {
@@ -148,7 +149,7 @@ export function makeBoard(hooks: BoardHooks) {
         h('ul', { className: 'medals' }, ...[...MEDALS].reverse().map((m) => { const k = c.done.filter((d) => d.medal === m.key).length; return h('li', { className: k ? '' : 'none' }, medal(k ? m.key : null, 40), h('b', { className: 'n' }, String(k)), h('small', {}, m.name)); })),
         h('div', {}, h('small', {}, 'Contracts of the day, in a row'), h('b', {}, days(n)), h('p', { className: 'hint' }, `${c.streak.best > n ? `Your best is ${days(c.streak.best)}. ` : ''}It counts when the batch is accepted on the day of the contract (UTC).`))),
       ...(tally().named ? [h('p', { className: 'causes-of' }, h('b', {}, sayTally(tally())), ' of motors that were lost, before the report told them. It brings no points, only practice.')] : []),
-      ...milestones(c), h('h3', {}, 'Finished contracts'), all.length ? h('ul', { className: 'finished' }, ...all.map((d) => h('li', {}, medal(d.medal, 28), h('div', {}, h('b', {}, d.title), h('small', {}, `${CUSTOMERS[d.customer as CustomerKey]?.name ?? 'Customer'}. ${kindOf(d)}, ${dateOf(d.when)}${d.daily ? ', contract of the day' : ''}`)), h('span', {}, h('b', { className: 'n' }, String(d.total)), h('small', {}, nameOf(d.medal))), h('div', { className: 'acts' }, again(d), copy(d))))) : h('p', { className: 'hint' }, 'None yet. When a customer accepts a batch, its contract stands here with your best score.'),
+      ...milestones(c), h('h3', {}, 'Finished contracts'), all.length ? h('ul', { className: 'finished' }, ...all.map((d) => h('li', {}, medal(d.medal, 28), h('div', {}, h('b', {}, d.title), h('small', { className: 'for' }, badge(d.customer, 18), `${CUSTOMERS[d.customer as CustomerKey]?.name ?? 'Customer'}. ${kindOf(d)}, ${dateOf(d.when)}${d.daily ? ', contract of the day' : ''}`)), h('span', {}, h('b', { className: 'n' }, String(d.total)), h('small', {}, nameOf(d.medal))), h('div', { className: 'acts' }, again(d), copy(d))))) : h('p', { className: 'hint' }, 'None yet. When a customer accepts a batch, its contract stands here with your best score.'),
       h('p', { className: 'hint' }, kept ? 'The career is kept in this browser only.' : 'This browser window keeps nothing, so the career ends when the page is closed.'));
   };
   const rows = new Set<string>(), campaign = () => campaignPage(win.body, { career: career(), now: hooks.now().code, open: rows, has: hooks.has, paper: (m) => deal({ level: 0, seed: m.order.seed }, 'wide') });
