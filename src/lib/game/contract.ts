@@ -573,7 +573,7 @@ export function callScore(c: Call, f: Firing) {
 /** The demonstration order: always the same, and the usual limits for the lessons and the sandbox. The numbers of the rival are those of bidOf (a test compares them). */
 export const CONTRACT: Order = {
   code: '0-demo', seed: 7, level: 0, customer: 'halden', brief: 'demonstration', title: 'Motor for a small test rocket',
-  text: ['We launch small test rockets from a rail.', 'Your motor pushes the rocket off that rail and into the air.'], why: { fits: 'the rocket', heat: 'because the rocket’s paint touches it', wins: 'We need them soon, because our test stand is already booked.' },
+  text: ['We launch small test rockets from a rail.', 'Your motor pushes the rocket off that rail and into the air.'], why: { fits: 'the rocket', heat: 'because the rocket’s paint touches it', wins: 'We need them soon, because our test day is already booked.' },
   od: 200, qty: 8, tCold: -40, tHot: 60, impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, extra: [], weights: { mass: 20, cost: 25, days: 35, reliability: 20 },
   rival: { design: { ...SANDBOX, wall: 1, insulation: 3.9, endInsulation: 7.6, grainLength: 875, port: { kind: 'star', points: 6, tipD: 118, valleyD: 58 }, segments: 1, ends: 0, throatD: 44.3, exitD: 140, coneDeg: 15, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', bolts: { n: 20, size: 6, cls: '10.9' }, make: { route: 'weld', look: 'rt', proof: 0, charge: 'xray' } }, mass: 53.52, cost: 17060, days: 83.0, lost: 0.0144 },
 };

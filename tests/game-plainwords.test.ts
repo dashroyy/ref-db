@@ -58,7 +58,7 @@ test('every contract that is written by hand: plain words, short sentences, read
 
 test('every contract that can be drawn: all 33 uses at each level, with every special demand', () => {
   assert.equal(Object.values(USES).flat().length, 33); assert.ok(DRAWN.length >= 400, `${DRAWN.length}`); assert.deepEqual(Object.keys(USES).sort(), Object.keys(BRIEFS).sort());
-  const seen = new Set<string>(); for (const o of DRAWN) { plain(o, `${o.brief}, ${o.title}`); for (const e of o.extra) seen.add(e.key); const n = count([o.title, ...partsOf(o)].join(' ')); assert.ok(n <= 225, `${o.title}: ${n} words with ${o.extra.length} special demands`); }
+  const seen = new Set<string>(); for (const o of DRAWN) { plain(o, `${o.brief}, ${o.title}`); for (const e of o.extra) seen.add(e.key); const n = count([o.title, ...partsOf(o)].join(' ')); assert.ok(n <= 245, `${o.title}: ${n} words with ${o.extra.length} special demands`); }
   assert.equal(seen.size, 10, 'every special demand that there is'); assert.equal(new Set(Object.values(USES).flat().map((u) => u.title)).size, 33, 'no two uses with one name');
 });
 

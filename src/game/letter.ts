@@ -15,13 +15,14 @@ import { badge, bidTable } from './board.ts';
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { makeWindow } from './report.ts';
+import { termAs } from './words.ts';
 
 /** The word whose box and picture belong to a demand. */
 const wordOf = (o: Order, d: Demand) => (d.key === 'fits' ? (o.extra.some((e) => e.key === 'length') ? nameOfLine('length') : 'Case diameter') : d.key === 'temps' ? 'Conditioning' : nameOfLine(d.key));
 export const whoOf = (o: Order): Node => h('p', { className: 'whofor' }, o.text.join(' '));
 export function mustsOf(o: Order, short = false): Node[] {
   const l = letterOf(o), sign = (d: Demand) => { const w = wordOf(o, d), say = wordFor(w) ?? '', fig = figureOf(w); return h('button', { type: 'button', className: 'q sign', 'data-word': w, 'data-say': say, 'aria-label': `${w}: ${say}`, ...(fig ? { 'data-fig': fig } : {}) }, icon(`d-${d.key}`)); };
-  return [h('h4', {}, DESIGN), h('ul', { className: 'musts' }, ...l.must.map((d) => h('li', {}, sign(d), h('span', {}, h('b', {}, d.lead), `: ${sayDemand(d, short)}`)))), ...(short ? [] : [h('p', { className: 'basic' }, l.basic)])];
+  return [h('h4', {}, DESIGN), h('ul', { className: 'musts' }, ...l.must.map((d) => h('li', {}, sign(d), h('span', {}, h('b', {}, d.lead), `: ${sayDemand(d, short)}`)))), ...(short ? [] : [h('p', { className: 'basic' }, ...l.basic.split(/“([^”]+)”/).flatMap((t, i) => (i % 2 ? termAs(t, t) : [t])))])];
 }
 export const winsBox = (o: Order, short = false): Node => { const all = letterOf(o).wins; return h('div', { className: 'wins' }, h('h4', {}, WINS), h('p', {}, h('b', {}, all[0]), all.length > 1 ? ` ${(short ? all.slice(1, 2) : all.slice(1)).join(' ')}` : '')); };
 export const countOf = (o: Order): Node => h('p', { className: 'count' }, letterOf(o).count);

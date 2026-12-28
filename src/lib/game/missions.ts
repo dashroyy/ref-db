@@ -42,7 +42,7 @@ interface Written {
 const WRITTEN: Written[] = [
   { phase: 'select', name: 'Select', seed: 1001, customer: 'tessaly', brief: 'lightweight', title: 'Light motor for a weather rocket',
     text: ['We launch small weather rockets.', 'Your motor gives the rocket a short, hard push at the start.'],
-    why: { burnMax: 'because the rocket drops it then', fits: 'the rocket', burst: 'because our crew works beside it', heat: 'because nothing of ours touches it', wins: 'Every kilogram you save is one more for our instruments.' },
+    why: { burnMax: 'because the rocket drops the empty motor then', fits: 'the rocket', burst: 'because our crew works beside it', heat: 'because nothing touches it', wins: 'Every kilogram you save is one more for our instruments.' },
     od: 180, qty: 12, from: [-20, 50], impulse: 50e3, burstFactor: 2.25, tCase: 250, extra: { length: 1150, burnMax: 1.6 }, weights: w(60, 10, 10, 20),
     bid: [32.39, 15037, 106.3, 0.0096], rival: { caseOd: 180, caseMat: 'glass', make: { charge: 'xray' }, propellant: 'e', wall: 2.7, insul: 'nbr', insulation: 2.3, endInsulation: 6.6, grainLength: 755, port: slots(8, 72, 9, 117), throatD: 55.4, exitD: 165.6, coneMat: 'gphen' },
     bench: 'You start with a first draft in D6AC steel, the metal that this workshop uses for most of its cases. It meets every line.',
@@ -52,8 +52,8 @@ const WRITTEN: Written[] = [
     after: [page('motor/composite-cases', 'Composite cases', 'Temperature, moisture and the resin'), page('materials/selection', 'Material selection', 'Worked example: choosing a case material')] },
 
   { phase: 'motor', name: 'Design', seed: 1007, customer: 'varrick', brief: 'boost', title: 'Motor for a sled that tests brakes',
-    text: ['We test brakes on a sled that runs on rails.', 'Your motor has to break the sled loose, and then keep it moving.'],
-    why: { boost: 'because the brakes are on', sustain: 'because we measure at one speed', fits: 'under the sled', heat: 'because the sled’s paint burns above that', temps: 'because we test all year round', wins: 'With a lighter motor the sled is easier to get moving.' },
+    text: ['We test brakes on a sled that runs on rails.', 'Your motor has to get the sled moving, and then keep it moving.'],
+    why: { boost: 'because the brakes are on', sustain: 'because we measure at one speed', fits: 'under the sled', heat: 'because the sled’s paint would burn', temps: 'because we test all year round', wins: 'With a lighter motor the sled is easier to get moving.' },
     od: 170, qty: 10, from: [-30, 50], impulse: 42e3, burstFactor: 1.5, tCase: 180, extra: { boost: 2.4, sustain: 2, length: 1100 }, weights: w(30, 25, 20, 25),
     bid: [33.24, 13352, 86.5, 0.0184], rival: { caseOd: 170, make: { look: 'ut', charge: 'both' }, wall: 0.8, insulation: 7.9, endInsulation: 7.7, grainLength: 785, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 133) }, throatD: 35.7, exitD: 86, joint: 'flange', bolts: { n: 19, size: 5, cls: '10.9' } },
     bench: 'You start with the motor of an ordinary sled. The hole through its charge is one star from end to end.',
@@ -75,7 +75,7 @@ const WRITTEN: Written[] = [
 
   { phase: 'feature', name: 'Join', seed: 1002, customer: 'corrow', brief: 'production', title: 'Wide gas motor for a wind tunnel',
     text: ['Our wind tunnel runs on gas from a motor that stands in a pit.', 'Your 200 mm motor has worked for years, and now we want the same, only larger.'],
-    why: { fits: 'the pit', burst: 'because the control room is next door', heat: 'because the pit’s lining burns above that', temps: 'because the pit has no heating', wins: 'We count every penny.' },
+    why: { fits: 'the pit', burst: 'because the control room is next door', heat: 'because the pit’s lining would burn', temps: 'because the pit has no heating', wins: 'We count every penny.' },
     od: 400, qty: 24, from: [-20, 50], impulse: 280e3, burstFactor: 1.5, tCase: 180, weights: w(15, 55, 10, 20),
     bid: [213.81, 37756, 188.2, 0.0088], rival: { caseOd: 400, make: { look: 'ut', charge: 'xray' }, wall: 1.8, insul: 'nbr', insulation: 2.9, endInsulation: 7.1, grainLength: 870, port: star(8, 280, 152), throatD: 70.6, exitD: 235, coneMat: 'sphen', joint: 'pins', pins: { n: 8, size: 19 } },
     bench: 'You start with the old motor of 200 mm, drawn for 400 mm.',
@@ -84,9 +84,9 @@ const WRITTEN: Written[] = [
     before: [page('joints/bolted-joints', 'Bolted joints', 'Pressure closures on a motor'), page('motor/closures', 'Case closures', 'The end load')],
     after: [page('motor/closures', 'Case closures', 'Choosing the joint'), page('joints/threads', 'Threads', 'Thread stripping')] },
 
-  { phase: 'verify', name: 'Verify', seed: 1015, customer: 'norrvik', brief: 'coldstore', title: 'Rescue line motor for the coast',
-    text: ['When a ship is in trouble, your motor carries a rescue line out to it.', 'Nobody can choose the day, so it has to work in any weather.'],
-    why: { fits: 'the launch box', thrust: 'because the rescue line tears above that', burst: 'because the crew stands close by', heat: 'because the launch box touches it', temps: 'in an icy hut or on a hot deck', wins: 'A crew at sea depends on it.', count: 'One goes to each rescue station.' },
+  { phase: 'verify', name: 'Verify', seed: 1015, customer: 'norrvik', brief: 'coldstore', title: 'Rescue rope motor for the coast',
+    text: ['When a ship is in trouble, your motor carries a rescue rope out to it.', 'Nobody can choose the day, so it has to work in any weather.'],
+    why: { fits: 'the launch box', thrust: 'because the rescue rope tears above that', burst: 'because the crew stands close by', heat: 'because the launch box touches it', temps: 'in icy huts and on hot decks', wins: 'A crew at sea depends on it.', count: 'One goes to each rescue station.' },
     od: 160, qty: 16, from: [-54, 71], impulse: 38e3, burstFactor: 1.6, tCase: 170, extra: { thrust: 16 }, weights: w(30, 20, 15, 35),
     bid: [29.91, 12080, 106.9, 0.0036], rival: { caseOd: 160, make: { look: 'both', proof: 1.1, charge: 'xray' }, propellant: 'd', wall: 0.7, insul: 'nbr', insulation: 6.4, endInsulation: 9.1, grainLength: 850, port: star(6, 104, 54), throatD: 31, exitD: 104, joint: 'flange', bolts: { n: 17, size: 5, cls: '10.9' } },
     bench: 'You start with a first draft that was worked out for a mild day at +20 °C. On such a day it does all that is asked.',
@@ -119,7 +119,7 @@ const WRITTEN: Written[] = [
 
   { phase: 'spec', name: 'Release', seed: 1018, customer: 'sollen', brief: 'endurance', title: 'Sixty motors for lonely weather stations',
     text: ['Small rockets carry instruments up from weather stations far away.', 'A ship comes only once a year, so a motor that fails costs a whole year.'],
-    why: { fits: 'the launch tube', heat: 'because the launch tube’s lining burns above that', temps: 'in frost and in strong sun', wins: 'Nobody out there can look inside a motor: what leaves your workshop is what flies.' },
+    why: { fits: 'the launch tube', heat: 'to save the launch tube’s lining', temps: 'in frost and in strong sun', wins: 'Nobody out there can look inside a motor: what leaves your workshop is what flies.' },
     od: 200, qty: 60, from: [-40, 60], impulse: 75e3, burstFactor: 1.4, tCase: 170, extra: { length: 1400 }, weights: w(10, 20, 5, 65),
     bid: [54.19, 14898, 229.6, 0.006], rival: { make: { look: 'ut', charge: 'both' }, wall: 1.15, insul: 'nbr', insulation: 5.4, endInsulation: 8.1, grainLength: 990, port: star(6, 130, 68), throatD: 48.1, exitD: 156.4, joint: 'pins', pins: { n: 8, size: 10 } },
     bench: 'You start with a first draft that meets every line. Its welds are X-rayed.',
@@ -130,7 +130,7 @@ const WRITTEN: Written[] = [
 
   { phase: '', name: 'Finale', seed: 1010, customer: 'halden', brief: 'demonstration', title: 'The big motor for our research rocket',
     text: ['We have worked on this research rocket for five years.', 'Now it needs the motor that carries it up.'],
-    why: { boost: 'because its launch rail is short', sustain: 'so that the rocket climbs smoothly', fits: 'the rocket', heat: 'because the rocket’s glue melts above that', temps: 'from the far north to the desert', wins: 'Each of our four board members cares about one of them.' },
+    why: { boost: 'because its launch rail is short', sustain: 'so that the rocket climbs smoothly', fits: 'the rocket', heat: 'because the rocket’s glue would melt', temps: 'from the far north to the desert', wins: 'Each of our four board members cares about one of them.' },
     od: 260, qty: 20, from: [-46, 63], impulse: 170e3, burstFactor: 1.5, tCase: 170, extra: { boost: 2.3, sustain: 2, length: 1700 }, weights: w(25, 25, 25, 25),
     bid: [130.77, 26718, 154.1, 0.0136], rival: { caseOd: 260, make: { look: 'ut', charge: 'both' }, wall: 1.5, insulation: 9.9, endInsulation: 9.4, grainLength: 1255, port: bore(75), rear: { share: 0.3, port: slots(10, 75, 18, 203) }, throatD: 53.7, exitD: 135.6, coneMat: 'gphen', closureMat: 'steel' },
     bench: 'You start with a first draft that somebody made in a hurry. Check it to see what it misses.',

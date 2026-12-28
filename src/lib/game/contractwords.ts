@@ -15,13 +15,13 @@ import { LINE_NAMES } from './linenames.ts';
 export type Why = Partial<Record<Extra['key'] | 'impulse' | 'area' | 'burst' | 'temps' | 'heat' | 'fits' | 'wins' | 'count', string>>;
 export interface Use { title: string; text: string[]; why: Why }
 
-const SAME = 'so that all runs are alike', FLIGHT = 'so that all flights are alike', PAINT = 'because the rocket’s paint touches it', CLAMPS = 'because rubber clamps hold it', CABLES = 'because cables run along it';
+const SAME = 'to keep all runs alike', FLIGHT = 'to keep all flights alike', PAINT = 'because the rocket’s paint touches it', CLAMPS = 'because rubber clamps hold it', CABLES = 'because cables run along it';
 const ROCKET: Why = { fits: 'the rocket', heat: PAINT, skin: 'because cables run along it', thrust: 'because the rocket can take no more', wear: FLIGHT }, SLED: Why = { fits: 'the sled', heat: CLAMPS, skin: CABLES, thrust: 'because the sled can take no more', wear: SAME }, GAS: Why = { fits: 'our test stand', heat: CLAMPS, skin: CABLES, thrust: 'because its stand can take no more', wear: SAME };
 const NEAR = 'because people work beside it'; // whoever asks for much strength has a reason
 const kind = (all: Why, ...uses: [title: string, text: string[], why: Why][]): [Use, Use, Use] => uses.map(([title, text, why]) => ({ title, text, why: { ...all, ...why } })) as [Use, Use, Use];
 /** For each kind of order: three uses, and what holds for all of them. */
 export const USES: Record<BriefKey, [Use, Use, Use]> = {
-  demonstration: kind({ wins: 'We need them soon, because our test stand is already booked.' },
+  demonstration: kind({ wins: 'We need them soon, because our test day is already booked.' },
     ['Motor for a test rocket', ['We launch small test rockets from a rail.', 'Your motor pushes the rocket off that rail and into the air.'], ROCKET],
     ['Motor for a test sled', ['We test equipment on a sled that runs on rails.', 'Your motor pushes the sled along the track.'], SLED],
     ['Motor for a weather rocket', ['We send weather instruments high into the air.', 'Your motor lifts the rocket off the ground.'], ROCKET]),
@@ -34,9 +34,9 @@ export const USES: Record<BriefKey, [Use, Use, Use]> = {
     ['First motor for a research rocket', ['We launch a small research rocket.', 'Your motor gives it the first push off the ground.'], { ...ROCKET, fits: 'between fins and instruments' }],
     ['Last push for a high-flying probe', ['Our probe measures the air at a great height.', 'Another motor carries it up, and yours gives it the last push.'], { ...ROCKET, fits: 'under the probe' }]),
   coldstore: kind({ wins: 'When somebody needs this motor, it has to work the first time.', burst: 'because people stand close to it', temps: 'because our store has no heating' },
-    ['Rescue line motor from a cold store', ['When a ship is in trouble, your motor carries a rescue line out to it.', 'Until then it waits in a store without heating.'], { ...ROCKET, fits: 'the launch box', heat: 'because the launch box touches it', skin: 'because the rescue line lies against it', thrust: 'because the rescue line tears above that' }],
+    ['Rescue rope motor from a cold store', ['When a ship is in trouble, your motor carries a rescue rope out to it.', 'Until then it waits in a store without heating.'], { ...ROCKET, fits: 'the launch box', heat: 'because the launch box touches it', skin: 'because the rescue rope lies against it', thrust: 'because the rescue rope tears above that' }],
     ['Weather rocket motor for the far north', ['Your motor lifts a weather rocket in the far north.', 'It lies in a cold shed all winter, and flies in summer.'], ROCKET],
-    ['Rescue line motor that waits for years', ['Your motor carries a rescue line from the shore to a ship.', 'It may wait for years before anybody needs it.'], { ...ROCKET, fits: 'the launch box', heat: 'because the launch box touches it', skin: 'because the rescue line lies against it', thrust: 'because the rescue line tears above that' }]),
+    ['Rescue rope motor that waits for years', ['Your motor carries a rescue rope from the shore to a ship.', 'It may wait for years before anybody needs it.'], { ...ROCKET, fits: 'the launch box', heat: 'because the launch box touches it', skin: 'because the rescue rope lies against it', thrust: 'because the rescue rope tears above that' }]),
   clean: kind({ wins: 'We use a lot of motors, so the price matters to us.' },
     ['Low-smoke motor for a filmed sled', ['High-speed cameras film our test sled as it races past.', 'Your motor pushes the sled.'], { ...SLED, ash: 'because the cameras have to see the sled' }],
     ['Low-smoke motor for a filmed launch', ['We film every launch of our rocket from behind.', 'Your motor pushes the rocket.'], { ...ROCKET, ash: 'because smoke would hide the rocket' }],
@@ -54,7 +54,7 @@ export const USES: Record<BriefKey, [Use, Use, Use]> = {
     ['Sled motor that we need soon', ['We have a test track for one week, and the week is fixed.', 'Your motor pushes our sled along it.'], SLED],
     ['Weather rocket motor that we need soon', ['Our weather rocket can launch on a few days of the year only.', 'Your motor has to be there in time.'], ROCKET]),
   boost: kind({ wins: 'The less the motor weighs, the more equipment we can carry.' },
-    ['One motor, two pushes: heavy sled', ['Our test sled is heavy and hard to get moving.', 'Your motor breaks it loose, and then holds its speed.'], { ...SLED, boost: 'to get the heavy sled moving', sustain: 'because we measure at one speed' }],
+    ['One motor, two pushes: heavy sled', ['Our test sled is heavy and hard to get moving.', 'Your motor gets it moving, and then holds its speed.'], { ...SLED, boost: 'to get the heavy sled moving', sustain: 'because we measure at one speed' }],
     ['One motor, two pushes: rocket', ['Our rocket has to leave its rail fast, and then climb steadily.', 'One motor has to do both.'], { ...ROCKET, boost: 'to leave the rail fast', sustain: 'so that the rocket climbs smoothly' }],
     ['One motor, two pushes: towed float', ['We pull a float across the water to test it.', 'Your motor jerks it off the ramp, and then tows it along.'], { ...SLED, fits: 'the tow frame', thrust: 'because the tow frame can take no more', boost: 'to jerk the float off its ramp', sustain: 'so that the float runs smoothly' }]),
   endurance: kind({ wins: 'Take your time: we would rather wait than lose a test.' },
@@ -82,7 +82,10 @@ const MOST: Record<keyof Weights, string> = { mass: 'the lightest motor', cost: 
 /** What wins the job, out of the weights of the customer: what counts most, and then the rest in its order. */
 export function winsOf(w: Weights): string[] {
   const keys = (Object.keys(MOST) as (keyof Weights)[]).sort((a, b) => w[b] - w[a]), top = keys.filter((k) => w[k] === w[keys[0]]), rest = keys.filter((k) => !top.includes(k));
-  return !rest.length ? [`All four count the same: ${list(keys.map((k) => THEN[k]))}.`] : [`Above all, ${list(top.map((k) => MOST[k]))}.`, `After that, ${list(rest.map((k) => THEN[k]))}.`];
+  const next = rest.filter((k) => w[k] === w[rest[0]]), last = rest.filter((k) => !next.includes(k)), few = (keys: (keyof Weights)[]) => list(keys.map((k) => THEN[k])), big = (s: string) => s[0].toUpperCase() + s.slice(1);
+  // the rest in its order, and it is said which of them count the same
+  const then = rest.length < 2 ? `After that, ${few(rest)}.` : !last.length ? `The other ${rest.length === 2 ? 'two' : 'three'} count the same: ${few(rest)}.` : last.length > 1 && w[last[0]] !== w[last[1]] || rest.length === 2 ? `After that, in this order: ${few(rest)}.` : `After that, ${few(next)}. ${big(few(last))} count${last.length > 1 || last[0] === 'reliability' ? '' : 's'} least.`;
+  return !rest.length ? [`All four count the same: ${list(keys.map((k) => THEN[k]))}.`] : [`Above all, ${list(top.map((k) => MOST[k]))}.`, then];
 }
 export function letterOf(o: Order): Letter {
   const why: Why = o.why ?? {}, x = (k: Extra['key']) => o.extra.find((e) => e.key === k)?.limit, out: Demand[] = [], put = (key: Demand['key'], lead: string, say: string, reason = why[key as keyof Why]) => { out.push({ key, lead, say: tie(say), why: tie(key === 'fits' ? '' : (reason ?? '')) }); }, has = <T,>(v: T | undefined, f: (v: T) => void) => { if (v !== undefined) f(v); };
@@ -90,19 +93,19 @@ export function letterOf(o: Order): Letter {
   has(x('burnMax'), (v) => put('burnMax', 'pushes short and hard', `all over within ${num(v)} s`));
   has(x('burnMin'), (v) => put('burnMin', 'pushes for a long time', `at least ${num(v)} s`));
   has(x('boost'), (v) => put('boost', 'starts hard', `at least ${num(v)} times the push that follows`));
-  has(x('sustain'), (v) => put('sustain', 'then pushes steadily', `its strongest moment at most ${num(v)} times its weakest`));
-  if (o.areaRatio < 9) put('area', 'pushes evenly', `its largest burning surface is at most ${num(o.areaRatio)} times its smallest`, why.area ?? 'because the push follows it');
+  has(x('sustain'), (v) => put('sustain', 'then pushes steadily', `from then on, at most ${num(v)} times its weakest push`));
+  if (o.areaRatio < 9) put('area', 'pushes evenly', `the burning surface inside grows to at most ${num(o.areaRatio)} times its smallest`, why.area ?? 'because more fire gives more push');
   put('impulse', 'gives enough push', `at least ${num(o.impulse / 1e3)} kN·s`, why.impulse ?? `enough to hold up ${holdsUp(o.impulse)} for one second`);
-  has(x('thrust'), (v) => put('thrust', 'never pushes too hard', `at most ${num(v)} kN`));
-  const L = x('length'); put('fits', `fits ${why.fits ?? 'its place'}`, `${num(o.od)} mm wide${L === undefined ? '; you choose the length' : `, at most ${num(L)} mm long`}`);
-  has(x('tail'), (v) => put('tail', 'has a slim tail', `at least ${num(v)} mm long`));
-  put('burst', o.burstFactor >= 1.6 ? 'is extra strong' : 'is strong enough', `it can hold ${num(o.burstFactor)} times its highest pressure`, why.burst ?? (o.burstFactor >= 1.6 ? NEAR : 'because no two motors are the same'));
-  put('heat', o.tCase >= 200 ? 'may have a hot case' : 'keeps its case cool', `${o.tCase >= 200 ? 'up to' : 'at most'} ${num(o.tCase)} °C on this outer tube`);
-  has(x('skin'), (v) => put('skin', 'stays cool outside', `at most ${num(v)} °C on its surface`));
-  has(x('ash'), (v) => put('ash', 'makes little smoke', `at most ${num(100 * v)}% solid particles in the exhaust`));
-  has(x('wear'), (v) => put('wear', 'wears its nozzle little', `the opening grows at most ${num(v)}% in area`));
-  put('temps', o.tHot <= 0 ? 'works in the cold' : 'works in cold and heat', `from ${deg(o.tCold)} to ${deg(o.tHot)} °C`);
-  return { who: o.text, must: out, basic: `Two checks are the same for every motor: “${LINE_NAMES.nozzle.name}” and “${LINE_NAMES.port.name}”.`, wins: [...winsOf(o.weights), ...(why.wins ? [why.wins] : [])], count: tie(`We need ${o.qty} motors.${why.count ? ` ${why.count}` : ''}`) };
+  has(x('thrust'), (v) => put('thrust', 'never pushes too hard', `at most ${num(v)} kN, the weight of ${holdsUp(1000 * v)}`));
+  const L = x('length'); put('fits', `fits ${why.fits ?? 'its place'}`, `exactly ${num(o.od)} mm wide${L === undefined ? '; you choose the length' : `, at most ${num(L)} mm long`}`);
+  has(x('tail'), (v) => put('tail', 'has a slim tail', `a thin back end, at least ${num(v)} mm long`));
+  put('burst', o.burstFactor >= 1.6 ? 'is extra strong' : 'is strong enough', `it can hold ${num(o.burstFactor)} times the highest gas pressure inside`, why.burst ?? (o.burstFactor >= 1.6 ? NEAR : 'because some motors come out weaker'));
+  put('heat', o.tCase >= 200 ? 'may have a hot case' : 'keeps its case cool', `${o.tCase >= 200 ? 'up to' : 'at most'} ${num(o.tCase)} °C in the tube round the fuel`, x('skin') === undefined ? why.heat : 'because a hot tube is weaker' /* what touches the motor is then the reason of the next line */);
+  has(x('skin'), (v) => put('skin', 'stays cool outside', `at most ${num(v)} °C on the outside of that tube`));
+  has(x('ash'), (v) => put('ash', 'makes little smoke', `at most ${num(100 * v)}% of its exhaust is fine dust`));
+  has(x('wear'), (v) => put('wear', 'wears its nozzle little', `the gas widens its opening by at most ${num(v)}% in area`));
+  put('temps', o.tHot <= 0 ? 'works in the cold' : 'works in cold and heat', `at any temperature from ${deg(o.tCold)} to ${deg(o.tHot)} °C`);
+  return { who: o.text, must: out, basic: `Two checks are the same for every motor. “${LINE_NAMES.port.name}”: the gas inside can flow out freely. “${LINE_NAMES.nozzle.name}”: the opening at the back has the right size for it.`, wins: [...winsOf(o.weights), ...(why.wins ? [why.wins] : [])], count: tie(`We need ${o.qty} motors.${why.count ? ` ${why.count}` : ''}`) };
 }
 /** One demand as a sentence. `short`: without the reason, where several contracts stand side by side. */
 export const sayDemand = (d: Demand, short = false) => `${d.say}${d.why && !short ? `, ${d.why}` : ''}`;
