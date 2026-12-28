@@ -50,7 +50,7 @@ const waited = (s: Seen) => { const t = throatOf(s.d, s.f)?.starts ?? -1; return
 /** The plan of another batch than 12, for a lesson with a `qty` of its own. Its goals read this one, and the Make tab shows the same. */
 const planIn = (n: number) => (s: Seen) => planOf(s.d, s.bb, termsOf(n)), fewIn = (n: number): Goal => ({ label: 'Motors lost ≤ 1 in 200', now: (s) => oneIn(shareLost(planIn(n)(s)), planIn(n)(s).risk.n), ok: (s) => shareLost(planIn(n)(s)) <= 1 / 200 });
 /** The motors of the three lessons on a case that is printed: a short one of 150 mm in maraging steel, and a wide one of 350 mm. Both fit the powder bed in one piece. */
-const short = choose(setField(setField(SANDBOX, 'caseOd', 150, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), wide = with_(choose(setField(setField(SANDBOX, 'caseOd', 350, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), { wall: 1.2 });
+const short = choose(setField(setField(SANDBOX, 'caseOd', 150, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), wide = with_(choose(setField(setField(SANDBOX, 'caseOd', 350, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), { wall: 1.2, throatD: 40.6 });
 const rolled = setMake(short, { route: 'flow', look: 'pt' }), printed = setMake(short, { route: 'lpbf', look: 'ct' }), scanned = setMake(wide, { route: 'lpbf', look: 'ct' });
 
 export const LESSONS: Lesson[] = [
@@ -238,9 +238,9 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'scanner', title: 'What the scanner cannot see', showed: 'A CT scan sees a share of what it scans, and what it misses can burst a wide case.', part: 'case', page: 'make/ndt', make: true, qty: 2, start: scanned,
-    task: 'Two wide motors with printed cases, and each case is CT scanned. Still about one motor in 170 is lost, and the burst factor is only 1.16. Bring the losses to 1 in 200 or fewer and the burst factor to 1.5.',
+    task: 'Two wide motors with printed cases, and each case is CT scanned. Still about one motor in 170 is lost, and the burst factor is only 1.17. Bring the losses to 1 in 200 or fewer and the burst factor to 1.5.',
     goals: [fewIn(2), between('Burst ÷ maximum expected', burst, 1.5, Infinity, '', 2)],
-    hint: 'Look at the drawing of the wall in the Make tab. In a case of 350 mm the scan finds 9 flaws in 10 from 0.53 mm, and a flaw of 0.49 mm bursts this wall. Make the flaw that bursts it the deeper one: more wall in Design, or hot isostatic pressing, which also shuts the pores inside the wall.',
+    hint: 'Look at the drawing of the wall in the Make tab. In a case of 350 mm the scan finds 9 flaws in 10 from 0.53 mm, and a flaw of 0.48 mm bursts this wall. Make the flaw that bursts it the deeper one: more wall in Design, or hot isostatic pressing, which also shuts the pores inside the wall.',
     why: 'A scanner has only so many dots across its picture, so the smallest thing that it shows is a share of what it scans: 0.23 mm in a case of 150 mm, 0.53 mm in this one, and twice that for a flat flaw. In a small motor that clears the wall. In a wide one the wall has to carry what the scan lets through: by its thickness, by pressing, or by a proof test, which tries the case itself. A test bar printed beside the case would not help. It shows that the machine was well, and not that this wall is. Game values, all of them.',
     answer: setMake(with_(scanned, { wall: 1.8 }), {}),
   },
