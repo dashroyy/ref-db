@@ -4,11 +4,13 @@
 //                with the other sounds, it comes from the place that `propCue(name, at)` gives, and the tests of the row are there already.
 //   It goes on   with `goes: true` the row is made without a seam, and is heard for as long as somebody asks for it: call propCue in each picture while the thing moves. Half a second after the last
 //                call it has died away, whatever became of the thing: nothing has to be told to stop.
-//   What else    ends a voice is the same for all of them: the range or the hall is left, another station is looked at, the page is hidden, the sound is off, or the count comes to its last 1.5 s.
+//   What else    ends a voice is the same for all of them: the range or the hall is left, another station is looked at, the page is hidden, the sound is off, or the count comes to its last two seconds.
 //
 //   The film     of the making has rows of its own, under 'film.' and the name of its cue (lib/game/filmcues.ts). What goes on in it is a machine: a row in MACHINES (hall.ts).
+//   The panic    at the siren too: 'panic.' and the name of the moment (lib/game/panic.ts).
 //
 // They are small beside the motor, the siren and the count. No Web Audio in here.
+import { PATTER } from '../../lib/game/panic.ts';
 import { bell, filter, rng, sheet, single, type Made } from './make.ts';
 
 const PART = 1023, TAU = 2 * Math.PI, ease = (k: number) => Math.sin((Math.PI / 2) * Math.min(1, Math.max(0, k)));
@@ -33,9 +35,9 @@ export const air = (at: number, secs: number, loud: number, hz: number, { to = h
 export const hit = (at: number, loud: number, lo: number, ring: number, { hi = 9 * lo, n = 7, dry = 0.4 } = {}) => put(at, Math.max(0.02, 6 * ring), loud, (sr, r) => {
   const s = rng(Math.round(lo * 7 + hi)), tones = sheet(s, n, lo, hi, ring).map(([f, a, tau]) => ({ w: TAU * f, a, tau, p: 0.5 * s() })), high = filter('high', Math.min(3000, 1.5 * lo), 0.6, sr); return (t) => { let v = dry * 2 * high(bell(r)) * Math.exp(-t / Math.min(0.004, 0.2 * ring)); for (const q of tones) v += q.a * Math.exp(-t / q.tau) * Math.sin(q.w * t + q.p); return v * Math.min(1, t / 0.0004); };
 });
-/** A squeak, or a call: one tone that slides. `shake`: how far it trembles. `over`: its overtones. */
-export const cry = (at: number, secs: number, loud: number, from: number, to: number, { shake = 0, over = [1, 0.3, 0.12], breath = 0.05 } = {}) => put(at, secs, loud, (sr, r) => {
-  let ph = 0; const wind = filter('band', from, 1, sr); return (t) => { const k = t / secs; ph += (TAU * from * (to / from) ** (k * k * (3 - 2 * k)) * (1 + shake * Math.sin(TAU * 33 * t))) / sr; let v = 0; over.forEach((a, h) => { v += a * Math.sin((h + 1) * ph); }); return Math.sin(Math.PI * k ** 0.7) ** 1.2 * (v + breath * 6 * wind(bell(r))); };
+/** A squeak, or a call: one tone that slides. `shake`: how far it trembles, `rate` times a second. `over`: its overtones. */
+export const cry = (at: number, secs: number, loud: number, from: number, to: number, { shake = 0, rate = 33, over = [1, 0.3, 0.12], breath = 0.05 } = {}) => put(at, secs, loud, (sr, r) => {
+  let ph = 0; const wind = filter('band', from, 1, sr); return (t) => { const k = t / secs; ph += (TAU * from * (to / from) ** (k * k * (3 - 2 * k)) * (1 + shake * Math.sin(TAU * rate * t))) / sr; let v = 0; over.forEach((a, h) => { v += a * Math.sin((h + 1) * ph); }); return Math.sin(Math.PI * k ** 0.7) ** 1.2 * (v + breath * 6 * wind(bell(r))); };
 });
 /** Crackle, sizzle, small things that rattle: `many` grains a second between two pitches, each `long` s. */
 export const grains = (at: number, secs: number, loud: number, many: number, lo: number, hi: number, { long = 0.0012, up = 0.02, down = 0.2 } = {}) => put(at, secs, loud, (sr, r) => {
@@ -49,6 +51,7 @@ export interface Thing { loud: number; near: number; /** On the range: how much 
   /** How long it lasts, s, what it is made of, and how many versions there are that take turns. */ secs?: number; of?: Layer[]; kinds?: number; /** Or it is the sound of that name. */ like?: string }
 
 const GATE = [hum(0, 2.95, 1, 118, { up: 0.25, down: 0.4, edge: 0.7, rough: 0.3 }), hum(0, 2.9, 0.22, 590, { up: 0.3, down: 0.4, edge: 0.25 }), air(0, 2.9, 0.16, 900, { up: 0.3, down: 0.4 })];
+const FOLK = { near: 14 }; // m: as far as most of them are from the camera
 const PRESS = { loud: 0.055, near: 4.5 }, BELL = { hi: 5200, n: 5, dry: 0.1 };
 export const THINGS: Record<string, Thing> = {
   // ---- the range ----
@@ -76,6 +79,21 @@ export const THINGS: Record<string, Thing> = {
   'press-close': { ...PRESS, loud: 0.022, secs: 3.3, of: [hum(0, 3.25, 1, 92, { up: 0.5, down: 0.45, edge: 0.72, rough: 0.35 }), hum(0, 3.25, 0.22, 414, { up: 0.5, down: 0.45, edge: 0.35 }), air(0, 3.2, 0.3, 520, { beat: 2.3, up: 0.5, down: 0.4, deep: 0.5 })] },
   'press-lock': { ...PRESS, secs: 3, of: [air(0, 1.78, 0.36, 140, { q: 0.5, up: 0.4, down: 0.1 }), hum(0, 1.78, 0.16, 71, { up: 0.4, down: 0.12, edge: 0.6, rough: 0.35 }), ...[0.35, 0.44, 0.92, 1.01, 1.4, 1.49].map((t) => hit(t, 0.16, 130, 0.035, { hi: 1100, n: 5 })), hit(1.76, 1, 87, 0.17, { hi: 1700, n: 10, dry: 0.5 }), hit(1.83, 0.18, 87, 0.17, { hi: 1700, n: 10 })] },
   'press-gas': { ...PRESS, loud: 0.022, secs: 4, of: [air(0, 3.9, 1, 650, { to: 3400, q: 1.1, up: 0.25, down: 1.6 }), air(0, 3.9, 0.45, 2200, { to: 5200, q: 0.5, up: 0.15, down: 1.8 }), hit(0, 0.35, 760, 0.012, { hi: 5200 })] },
+  // ---- the panic at the siren: small and dry, for whoever listens. The siren lies between 400 and 2000 Hz, so what tells them apart lies above it, or is a knock ----
+  'panic.jump': { ...FOLK, loud: 0.030, vary: [0.16, 3], secs: 0.42, of: [air(0, 0.13, 0.5, 1500, { to: 3100, q: 1.1, up: 0.09, down: 0.04 }), hit(0.10, 0.35, 610, 0.010, { hi: 4200, n: 5 }), cry(0.10, 0.31, 1, 520, 1250, { shake: 0.11, rate: 21, over: [1, 0.55, 0.4, 0.25, 0.15] })] },
+  'panic.hang': { ...FOLK, loud: 0.020, vary: [0.10, 3], secs: 0.36, of: [cry(0, 0.35, 1, 3300, 2150, { shake: 0.010, rate: 14, over: [1, 0.06], breath: 0.10 })] },
+  'panic.legs': { ...FOLK, loud: 0.045, vary: [0.10, 3], secs: 0.36, of: [air(0, 0.355, 0.30, 1900, { to: 2500, q: 0.8, beat: 19.2, up: 0.05, down: 0.08 }), ...times(6, (i) => hit(0.004 + PATTER / 6 * i, 0.8 + 0.2 * (i % 2), i % 2 ? 640 : 860, 0.011, { hi: 4300, n: 5, dry: 0.5 }))] },
+  'panic.zip': { ...FOLK, loud: 0.034, vary: [0.12, 2], secs: 0.24, of: [air(0, 0.23, 1, 1100, { to: 6200, q: 1.8, up: 0.05, down: 0.10 }), cry(0, 0.17, 0.30, 700, 3600, { over: [1, 0.3] })] },
+  'panic.squeak': { ...FOLK, loud: 0.026, vary: [0.14, 3], secs: 0.32, of: [cry(0, 0.20, 1, 2050, 2700, { shake: 0.035, rate: 47, over: [1, 0.6, 0.4, 0.2], breath: 0.12 }), cry(0.17, 0.13, 0.6, 2500, 2150, { shake: 0.035, rate: 47, over: [1, 0.6, 0.4, 0.2], breath: 0.12 }), air(0, 0.3, 0.12, 3000, { up: 0.02, down: 0.1 })] },
+  'panic.bonk': { ...FOLK, loud: 0.085, wait: 0.2, vary: [0.08, 1], secs: 0.3, of: [hit(0, 1, 330, 0.034, { hi: 1500, n: 4, dry: 0.3 }), hit(0.001, 0.35, 900, 0.012, { hi: 3600, n: 4 })] },
+  'panic.dizzy': { ...FOLK, loud: 0.018, vary: [0.14, 3], secs: 0.62, of: [cry(0, 0.61, 1, 2300, 1500, { shake: 0.13, rate: 7.5, over: [1, 0.12], breath: 0.02 })] },
+  'panic.hat': { ...FOLK, loud: 0.085, vary: [0.10, 2], secs: 0.36, of: [hit(0, 1, 760, 0.014, { hi: 3800, n: 5 }), hit(0.236, 0.4, 820, 0.012, { hi: 3800, n: 5 })] },
+  'panic.hop': { ...FOLK, loud: 0.080, vary: [0.10, 3], secs: 0.1, of: [hit(0, 1, 820, 0.013, { hi: 3800, n: 5 })] },
+  'panic.papers': { ...FOLK, loud: 0.026, secs: 1.5, of: [air(0, 0.3, 1, 2600, { to: 3800, q: 0.6, up: 0.02, down: 0.2, beat: 26 }), air(0.12, 1.35, 0.5, 3400, { q: 0.6, up: 0.1, down: 1.1, beat: 13, deep: 0.95 }), grains(0, 1.45, 0.5, 60, 2200, 8000, { long: 0.003, up: 0.01, down: 1.2 })] },
+  'panic.creak': { ...FOLK, loud: 0.034, wait: 0.35, vary: [0.08, 2], secs: 0.62, of: [...times(17, (i) => hit(0.55 * (i / 16) ** 0.72, 0.45 + 0.55 * (i / 16), 680 + 34 * i, 0.007, { hi: 3600 + 90 * i, n: 5, dry: 0.3 })), cry(0.05, 0.54, 0.35, 480, 1050, { shake: 0.06, rate: 41, over: [0.5, 1, 0.7, 0.5, 0.3], breath: 0.1 })] },
+  'panic.pop': { ...FOLK, loud: 0.060, wait: 0.12, vary: [0.12, 1], secs: 0.12, of: [cry(0, 0.055, 1, 420, 1500, { over: [1, 0.15], breath: 0 }), hit(0.030, 0.35, 1150, 0.006, { hi: 5200, n: 4 }), air(0.03, 0.05, 0.25, 2600, { up: 0.003, down: 0.04 })] },
+  'panic.knock': { ...FOLK, loud: 0.055, secs: 0.92, of: times(12, (i) => hit(0.0755 * i, 0.75 + 0.25 * ((i * 5) % 3) / 2, i % 2 ? 420 : 455, 0.014, { hi: 2900, n: 6, dry: 0.5 })) },
+  'panic.whoop': { ...FOLK, loud: 0.026, vary: [0.10, 2], secs: 0.26, of: [cry(0, 0.25, 1, 620, 2300, { over: [1, 0.4, 0.22, 0.1], breath: 0.08 })] },
   // ---- the film of the making: no place, always from in front ----
   'film.scene': { loud: 0.036, near: 1, secs: 0.16, of: [hit(0, 1, 230, 0.013, { hi: 1700, n: 5, dry: 0.25 }), hit(0.052, 0.45, 300, 0.010, { hi: 2000, n: 4, dry: 0.25 })] },
   'film.pen': { loud: 0.022, near: 1, secs: 3, of: times(13, (i) => air(0.04 + 0.222 * i + 0.03 * ((7 * i) % 3), 0.10 + 0.04 * ((5 * i) % 3), 0.5 + 0.16 * ((3 * i) % 4), 2900 + 300 * (i % 3), { to: 4300, q: 0.8, up: 0.015, down: 0.07 })) },
