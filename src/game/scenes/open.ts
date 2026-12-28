@@ -11,6 +11,8 @@ import type { MotorDesign } from '../../lib/game/motor.ts';
 import { overall, solidsOf, type Pt } from '../../lib/game/outline.ts';
 import { chargeAt } from '../../lib/game/scenery.ts';
 import { sayLine } from '../../lib/game/score.ts';
+import { tonesOn } from '../../lib/game/brands.ts';
+import { paintBrand } from '../brand.ts';
 
 export const PARTS = [
   { at: 0, still: 3.6, title: 'Win the order', say: 'A customer needs eight rocket motors. A rival wants the order too.' },
@@ -43,7 +45,7 @@ const checked = () => { if (!rows) { const a = review(SHORT, undefined, CONTRACT
 /** A sheet of paper with its middle at (x, y). `f` writes on it, from its upper left corner. */
 function paper(p: Pens, x: number, y: number, w: number, hh: number, turn: number, show: number, f: () => void) { const g = p.g; p.at(show, () => { g.translate(x, y); g.rotate(turn); g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 26; g.shadowOffsetY = 10; g.fillStyle = PAPER; g.fillRect(-w / 2, -hh / 2, w, hh); g.restore(); g.translate(-w / 2, -hh / 2); f(); }); }
 const rule = (p: Pens, x: number, y: number, w: number, tone = '#b9b5a9') => { p.g.fillStyle = tone; p.g.fillRect(x, y, w, 0.8); };
-const badgeOn = (p: Pens, x: number, y: number, s: number) => { const c = CUSTOMERS[CONTRACT.customer as CustomerKey], tone = `hsl(${c.hue} 45% 30%)`; p.g.strokeStyle = tone; p.g.lineWidth = 1.6; p.g.strokeRect(x, y, s, s); p.text(c.mark, x + s / 2, y + s * 0.7, { size: s * 0.56, tone, align: 'center', title: true }); };
+const badgeOn = (p: Pens, x: number, y: number, s: number) => paintBrand(p.g, CONTRACT.customer, 'sign', [x, y, s, s], tonesOn(CONTRACT.customer as CustomerKey, PAPER));
 
 function order(p: Pens, t: number, near: boolean) {
   const go = ease(t, 3.7, 4.75), fade = 1 - ease(t, 3.65, 4.2), inn = ease(t, 0.05, 1.05), w = near ? 330 : 268, hh = near ? 330 : 306, px = near ? 320 : 226, py = 180 + 40 * (1 - fade), px0 = mix(px - 70, px, inn), k0 = (w - 40) / wide(SHORT);

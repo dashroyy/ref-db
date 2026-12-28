@@ -70,6 +70,7 @@ import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
 import { airAt, jetOf, loudness, noiseOf, pitchTo, smokeOf } from '../lib/game/exhaust.ts';
 import { domeOf, nozzlePath, nozzleStations, overall, piecesOf, wallAt, type PartKey } from './geometry.ts';
 import { madeBy, setMaker, whenLettered } from './livery.ts';
+import { onAddress, setAddress } from './stencil.ts';
 import { sayGuest, type Guest } from './past.ts';
 import { caseOf } from '../lib/game/shell.ts';
 import { makeShape } from './shape.ts';
@@ -668,6 +669,8 @@ function start() {
   /** The same, and on a phone, which has no line at the foot, over the page for a moment. */
   let telling = 0; const tell = (s: string) => { say(s); const e = $('said'); e.classList.add('shown'); clearTimeout(telling); telling = window.setTimeout(() => e.classList.remove('shown'), 5000); };
   /** The company, with what its contracts have earned. It changes with a delivery, with another name and in another tab. */
+  /** For whom the motors are and who makes them, on the crates and on the sheet at the stand. */
+  const addressNow = () => { const c = firm().company; setAddress(panel.sandbox ? null : panel.order.customer, c?.name ? { name: c.name, mark: c.mark } : null); }; onAddress(() => wake(4));
   const tellFirm = () => $('st-firm').replaceChildren(...firm().foot());
   const tellBar = () => {
     if (phone()) return; const turn = 'Drag to turn, scroll to zoom, right-drag to move.', o = panel.order, own_ = mode === 'studio' || shot === 'own';
@@ -952,7 +955,7 @@ function start() {
     range.setExhaust(flow.at(g.p), range.power > 0 ? sm : null, g.p, out, val('w-wet')); range.cutU.uGain.value = 1 / Math.max(0.3, expo); range.gasU.uGain.value = range.cutU.uGain.value; return { dist, dB: loudness(noise, dist, angle), hz: noise.peakHz * pitchTo(angle), pan: panOf(range.exit), wet: val('w-wet'), modes: deep() ? inside.modes : [] }; // the notes of the chamber are heard where they are shown: in Expert
   };
   /** Another order: its temperature, and a call of its own. */
-  let orderIs = ''; const newOrder = () => { const o = panel.order; temps.contract = tempOf(o, 0); watched = null; if (o.code === orderIs) return; orderIs = o.code; $('call').dataset.state = ''; rack.clear(); if (whose() === 'contract') setTemp(temps.contract); };
+  let orderIs = ''; const newOrder = () => { const o = panel.order; addressNow(); temps.contract = tempOf(o, 0); watched = null; if (o.code === orderIs) return; orderIs = o.code; $('call').dataset.state = ''; rack.clear(); if (whose() === 'contract') setTemp(temps.contract); };
 
   // ---- the loop ----
   let dev = 0, acc = 0, n = 0, fps = 0, was = performance.now(), told = false;
@@ -1048,7 +1051,7 @@ function start() {
   let blue: ReturnType<typeof makePath>['blue'] = () => null; const panel = makePanel({
     blue: () => blue(),
     site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: (to) => learn.open(to ? 'files' : 'lessons'), file: (key) => files.open(key), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
-    mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-sandbox').hidden = !v; if (!v) newOrder(); num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); },
+    mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-sandbox').hidden = !v; if (!v) newOrder(); addressNow(); num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); },
     trial, lead: (to) => lead(to), facts: () => { const p = parts()[item]; panel.show(item, p.name, p.rows, p.page); making_.update(); }, batch: () => batchOf(), say, start: (t) => start_.open(t),
     look: (quiet) => toRows(quiet), tell: (k, done) => (done ? tips.done(k) : tips.tell(k)),
     change: (d, dragging) => {
@@ -1109,7 +1112,7 @@ function start() {
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
-  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { tellFirm(); setMaker(c?.name ? c : null); signIt(); /* the range is not made only for this */ studio.restyle(worn()); wake(); });
+  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { tellFirm(); setMaker(c?.name ? c : null); signIt(); addressNow(); /* the range is not made only for this */ studio.restyle(worn()); wake(); });
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second

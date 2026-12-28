@@ -21,6 +21,7 @@ import { makeSky } from './sky.ts';
 import { woodSteps } from './wood.ts';
 import { FAR, makePlace } from './place.ts';
 import { benchParts, makeSite, plateOf } from './site.ts';
+import { addressed, onAddress, sheetMap } from './stencil.ts';
 import { makeFigure } from './figure.ts';
 import { makePeople } from './people.ts';
 import { HOME, sameSite, siteFor, type Site } from '../lib/game/site.ts';
@@ -74,6 +75,8 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
   const plaque = document.createElement('canvas'); plaque.width = 1536; plaque.height = 512; const plaqueT = new THREE.CanvasTexture(plaque); plaqueT.colorSpace = THREE.SRGBColorSpace; plaqueT.anisotropy = 8; const plaqueM = new THREE.MeshStandardMaterial({ map: plaqueT, color: 0xe4e4e0, roughness: 0.88 /* matt: a glossy board throws the floodlight back and its red turns to pink */ }), plain = new THREE.MeshStandardMaterial({ color: 0x9a9d99, roughness: 0.6 }), owners = new THREE.Group(); owners.visible = false; scene.add(owners);
   const hang = (w: number, at: [number, number, number], turn: number, front: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, w / 3, 0.02), Array.from({ length: 6 }, (_, i) => (i === front ? plaqueM : plain))); m.position.set(...at); m.rotation.y = turn; m.castShadow = m.receiveShadow = true; owners.add(m); return m; }; const onBlock = hang(0.96, [0, 1.9, 0], Math.PI / 2, 4), onMouth = hang(2.1, [0, 3.47, 0], Math.PI / 2, 4);
   { const [x, z, , d, h] = FAR[0], w = 3.4, at = x + 4.45, /* clear of the posts of the shelter in every view */ y = h + 0.3 + w / 6; hang(w, [at, y, z + d - 0.5], 0, 4); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.4 + w / 6, 0.07), plain); p.position.set(at + s * 0.38 * w, h + 0.2 + w / 12, z + d - 0.56); p.castShadow = true; owners.add(p); } }
+  // the order, on a sheet held to the steel plate behind the motor: for whom it is fired
+  const note = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.35, 0.28), Array.from({ length: 6 }, (_, i) => (i ? plain : new THREE.MeshStandardMaterial({ map: sheetMap(), color: 0xe4e4e0, roughness: 0.9 })))); note.castShadow = note.receiveShadow = true; scene.add(note); const noted = () => { note.visible = addressed(); stir = 4; }; noted(); onAddress(noted);
   let owned = 'none'; const sign = (who: Maker | null) => {
     const key = JSON.stringify(who); if (key === owned) return; owned = key; owners.visible = !!who; motor.letter(design.name, design.paint); stir = 4; if (!who) return; const draw = () => { if (owned !== key) return; paintBoard(plaque, who); plaqueT.needsUpdate = true; stir = 4; }, wait = boardReady(who); if (wait) void wait.then(draw); else draw();
   };
@@ -111,7 +114,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
   /** The place for this motor (lib/game/site.ts): built again only when it is another one. The lamps look at the middle of a long motor, and the map of the shadows takes in all of it. */
   let up: Site | null = null; const raise = (d: MotorDesign) => {
     const q = siteFor(d.caseOd, longOf(d)), t = Math.max(0, (q.s - 1) / 1.5); site = q; AXIS = q.axis; hx = q.head; if (up && sameSite(q, up)) return; up = q; around.raise(q); place.shelter(q.roof, q.s > 1); rain.roof(q.roof); trace.raise(q.axis);
-    onBlock.position.set(q.face + 0.009, q.bench ? 1.78 : q.axis + 0.45 * plateOf(q.s) + 0.2, 0); onMouth.position.set(q.roof.x1 + 0.13, q.roof.high + 0.27, 0); { const r = q.roof; land.uRoof.value.set((r.x0 + r.x1) / 2, 0, (r.x1 - r.x0) / 2 - 0.7, r.z - 0.7); } foot(1, [q.face - q.block.long / 2, 0, q.block.long / 2, q.block.wide / 2]);
+    onBlock.position.set(q.face + 0.009, q.bench ? 1.78 : q.axis + 0.45 * plateOf(q.s) + 0.2, 0); onMouth.position.set(q.roof.x1 + 0.13, q.roof.high + 0.27, 0); { const w = plateOf(q.s); note.position.set(q.head - 0.36 * q.s + 0.003, q.axis + 0.2 * w, 0.165 * w); note.scale.setScalar(Math.min(1, w)); } { const r = q.roof; land.uRoof.value.set((r.x0 + r.x1) / 2, 0, (r.x1 - r.x0) / 2 - 0.7, r.z - 0.7); } foot(1, [q.face - q.block.long / 2, 0, q.block.long / 2, q.block.wide / 2]);
     lamps.forEach((l, i) => { const [x, , , ax] = LAMPS[i]; turnLamp(i, i === 2 ? x + q.head - HOME : x, new THREE.Vector3(ax + (t ? q.mid : 0), 0.7 + t, 0)); l.angle = 0.36 + Math.max(0, Math.atan(q.half / 19) - 0.12) * Math.min(1, 4 * t); }); lampsIn(veil.air, lamps); // the near post goes back with a long motor, or it would stand in the picture
     const w = 9 + 4 * t, h = 7 + 3 * t; Object.assign(sun.shadow.camera, { left: -w, right: w, top: h, bottom: -h }); sun.shadow.camera.updateProjectionMatrix(); sun.target.position.set(t ? q.mid - 1.5 : -2, 1 + t, -0.6); sun.position.copy(look.sun).multiplyScalar(32).add(sun.target.position); stir = 4;
   };

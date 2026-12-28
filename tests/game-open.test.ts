@@ -8,6 +8,7 @@ import { CONTRACT, review } from '../src/lib/game/contract.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { startFor } from '../src/lib/game/orders.ts';
 
+Object.assign(globalThis, { Path2D: class {} }); // the logo of the customer is made of paths, and Node knows none
 /** A canvas that draws nothing: it writes down the words, and refuses a number that is none. */
 const sheet = (words: Set<string>) => new Proxy({ globalAlpha: 1 } as Record<string, unknown>, {
   get: (o, k: string) => (k in o ? o[k] : k === 'measureText' ? (s: string) => ({ width: s.length * 8 }) : (...a: unknown[]) => { for (const v of a) if (typeof v === 'number') assert.ok(Number.isFinite(v), `${k}(${a})`); if (k === 'fillText') words.add(String(a[0])); return /Gradient|Pattern/.test(k) ? { addColorStop: (v: number) => assert.ok(v >= 0 && v <= 1) } : undefined; }),
