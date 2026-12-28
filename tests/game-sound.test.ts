@@ -5,6 +5,7 @@ import { LAST, LEAD, SIREN, SIRENS, VOLUMES, pushAt } from '../src/lib/game/acou
 import { LOOK_MOTOR, fire } from '../src/lib/game/motor.ts';
 import { cue } from '../src/game/sound/cue.ts';
 import { makeSound, type Moment } from '../src/game/sound.ts';
+import { makeReel } from '../src/game/sound/reel.ts';
 import { THINGS } from '../src/game/sound/things.ts';
 
 /** A knob of the sound: it remembers where it was last told to go. */
@@ -90,10 +91,10 @@ function hall() {
   run(1); return { c, sound, run, look(w: typeof where, k = at) { where = w; at = k; }, more: (n: number) => c.all.slice(n).filter((s) => c.playing().includes(s) && !(s.loop && s.buffer!.duration > 5)), /** Only the noise of the ducts is as long as that. */ get n() { return c.all.length; } };
 }
 test('each thing that moves is heard once when it asks, and what goes on for as long as it asks', () => {
-  for (const [name, q] of Object.entries(THINGS)) for (const place of ['hall', 'range']) {
-    const h = hall(); if (place === 'range') { h.sound.at(true); h.c.to(h.c.now + 3); } const n = h.n; h.sound.thing(name, q.near, 0.3); h.sound.thing(name, q.near, 0.3); assert.equal(h.c.all.length, n + 1, `${name}: asked twice at once, heard once`); const it = h.c.all[n], there = () => h.c.playing().includes(it); assert.equal(it.loop, !!q.goes, name); h.c.to(h.c.now + 0.02 + q.near / 343); assert.ok(there(), name); h.c.to(h.c.now + 5); assert.ok(!there(), `${name} ends by itself`);
-    if (q.goes && place === 'hall') { const m = h.n; h.run(10, name); assert.equal(h.more(m).length, 1, `${name}: one and the same for ten seconds`); h.run(1.6); assert.equal(h.more(m).length, 0, `${name}: it stops when nobody asks for it any more`); h.run(0.5, name); assert.equal(h.more(m).length, 1, 'and can come again'); }
-  }
+  for (const place of ['hall', 'range']) { const h = hall(); if (place === 'range') { h.sound.at(true); h.c.to(h.c.now + 3); } for (const [name, q] of Object.entries(THINGS)) {
+    const n = h.n; h.sound.thing(name, q.near, 0.3); h.sound.thing(name, q.near, 0.3); assert.equal(h.c.all.length, n + 1, `${name}: asked twice at once, heard once`); const it = h.c.all[n], there = () => h.c.playing().includes(it); assert.equal(it.loop, !!q.goes, name); h.c.to(h.c.now + 0.02 + q.near / 343); assert.ok(there(), name); h.c.to(h.c.now + 5); assert.ok(!there(), `${name} ends by itself`);
+    if (q.goes && place === 'hall') { const m = h.n; h.run(10, name); assert.equal(h.more(m).length, 1, `${name}: one and the same for ten seconds`); h.run(1.6); assert.equal(h.more(m).length, 0, `${name}: it stops when nobody asks for it any more`); h.run(0.5, name); assert.equal(h.more(m).length, 1, 'and can come again'); h.run(1.6); }
+  } }
   const far = hall(), n = far.n; far.sound.thing('ct-scan', 500, 0); assert.equal(far.n, n, 'what is too far away to be heard is not played');
 });
 
@@ -108,6 +109,15 @@ test('the last second and a half of the count belong to the siren and the horn: 
   { const q = set(); q.fire(); q.run(LEAD - 0.02); assert.ok(q.ask('birds'), 'the picture is a step ahead of the sound, and what goes up with the bang is heard'); }
   { const q = set(); q.fire(); q.run(1); const on = q.ask('flag-up')!; assert.ok(on()); q.to(-LAST); q.run(0.45); assert.ok(!on(), 'the count jumps to its last second'); assert.ok(!q.ask('gate-shut')); }
   for (const how of ['still', 'bench', 'again']) { const q = set(); q.fire(); q.run(0.2); const on = q.ask('flag-up')!; if (how === 'bench') q.sound.at(false); else if (how === 'still') { q.sound.still(0.12); q.away(); } else q.fire(); q.run(0.7); assert.ok(!on(), how); }
+});
+
+test('the film of the making: what goes on ends with its scene, its end or a pause, a jump ends what it leaves, and the next scene does not', () => {
+  const f = { running: true, paused: false, over: false, i: 0, t: 0, shots: [{ name: 'Drawings' }, { name: 'Forming' }] }, r = makeReel(() => f), seat = () => r.seat('weld'); assert.equal(r.asks('pen'), 'film.pen'); const s = seat(); f.t = 0.1; assert.equal(seat(), s); assert.equal(r.machine('weld'), '', 'the machine of the hall is not heard in it');
+  f.i = 1; f.t = 0.2; assert.equal(r.asks('forming'), '', 'it goes on'); assert.equal(r.machine(''), 'film.forming'); assert.equal(seat(), s, 'a scene that follows cuts nothing off'); f.paused = true; assert.equal(r.machine('weld'), ''); assert.notEqual(seat(), s); f.paused = false; assert.equal(r.machine(''), 'film.forming'); assert.equal(seat(), s); assert.equal(r.asks('forming-off'), 'film.forming-off'); assert.equal(r.machine(''), '');
+  r.asks('scan'); f.t = 9; assert.notEqual(seat(), s, 'a jump'); const u = seat(); f.t = 3; assert.notEqual(seat(), u, 'and back'); f.i = 0; assert.equal(r.machine(''), '', 'it does not follow into another scene'); f.running = false; f.over = true; assert.equal(r.asks('done'), 'film.done'); f.over = false; assert.equal(seat(), 'weld'); assert.equal(r.machine('weld'), 'weld');
+  Object.assign(f, { running: true, shots: [{ name: '' }] }); assert.equal(r.asks('scene'), '', 'one scene alone, for a station that is opened, has the machine of the station'); assert.equal(r.machine('bar'), 'bar'); assert.equal(seat(), 'weld');
+  // every machine of the film can be heard, one after the other, and leaves nothing behind
+  const c = clock(), sound = makeSound({ ...VOLUMES }); sound.use(c.ctx); const run = (secs: number, m: string) => { for (let i = 0; i < secs * 60; i++) { c.to(c.now + 1 / 60); sound.room('hall', m, 'film 0'); } }; run(1, ''); const n = c.playing().length; for (const m of ['weld', 'forming', 'cutting', 'boring', 'winding', 'printing', 'arc', 'furnace', 'press', 'scan']) { const all = c.all.length; run(3, `film.${m}`); assert.equal(c.all.slice(all).filter((s) => !s.loop).length >= 5, m === 'printing' || m === 'scan', m); } run(2, ''); assert.ok(c.playing().length <= n + 3, `${c.playing().length}`);
 });
 
 test('an iPhone is told that this is a sound to be heard, and is given back when it is off; other browsers do not mind', () => {
