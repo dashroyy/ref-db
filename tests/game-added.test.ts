@@ -29,7 +29,7 @@ const planned = (d: MotorDesign, n: number) => planOf(d, burnBackOf(d), termsOf(
 const PRINTED = ['maraging', 'titanium', 'inconel', 'ph174'], WIRED = ['titanium', 'maraging', 'inconel', 'ph174', 's4130', 'cdv', 'al2219'];
 
 test('the four usual routes plan as they did before there were the two: plans, bills, schedules, cases with their flaws and made batches', () => {
-  // the digest was taken with the code before the two routes, over the same motors. Eight digits of every number: Node 22 and Node 24 differ in the last ones
+  // the digest was taken with the code before the two routes, over the same motors. Version 7 of the orders, whose throat waits before it wears, moved it from 9383ef31ef39e3252a82; with the throats held as they were drawn both have the same digest. Eight digits of every number: Node 22 and Node 24 differ in the last ones
   const out: string[] = [], text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? (Number.isFinite(q) ? +q.toPrecision(8) : String(q)) : q));
   for (const [od, L] of [[200, 860], [150, 440]]) for (const mat of ['d6ac', 'maraging', 's4130', 'titanium', 'aluminium', 'al2219', 'carbon']) {
     const d0 = sized(od, L, mat); for (const route of K.routesFor(mat)) for (const look of K.looksFor(route)) {
@@ -38,7 +38,7 @@ test('the four usual routes plan as they did before there were the two: plans, b
       for (let i = 0; i < 8; i++) out.push(text(K.newCase(d, K.makeOf(d), 77 + od, i, i % 2))); const made = P.manufacture(d, b, m, 4242 + od, 5); out.push(text([made.delivered, made.shop, made.days, made.bill.total, made.reports, made.units.map((u) => [u.truth, u.crack, u.notes, u.built])]));
     }
   }
-  assert.equal(out.length, 1848); assert.equal(createHash('sha256').update(out.join('\n')).digest('hex').slice(0, 20), '9383ef31ef39e3252a82');
+  assert.equal(out.length, 1848); assert.equal(createHash('sha256').update(out.join('\n')).digest('hex').slice(0, 20), '69f18ef8d3ca89331447');
   for (const mat of Object.keys(CASE_METALS)) for (const r of K.routesFor(mat)) assert.ok(!K.isAdded(r), `${mat}: routesFor has the usual routes alone, for the rivals and the searches`);
 });
 
@@ -139,7 +139,7 @@ test('the page says it: the small print on every card of the two routes, their w
   for (const name of [K.ROUTES.lpbf.name, K.ROUTES.waam.name, K.LOOKS.ct.name, K.HIP.name, 'Treatment of the printed case']) assert.ok(WORDS[name]?.length > 60, name);
   for (const [q, name] of [['additive', 'Printed in a powder bed'], ['printed', 'Printed in a powder bed'], ['powder bed', 'Printed in a powder bed'], ['3D printed case', 'Printed in a powder bed'], ['wire arc', 'Wire arc deposited'], ['WAAM', 'Wire arc deposited'], ['CT', 'CT scan'], ['HIP', 'Hot isostatic pressing']]) assert.equal(lookFor(q).words[0]?.name, name, q);
   assert.equal(lookFor('additive').words[1]?.name, 'Wire arc deposited'); assert.equal(lookFor('3D print').words[0]?.name, '3D model', 'the file to download is still found by its own words'); assert.equal(lookFor('STL').words[0]?.name, '3D model');
-  assert.equal(NEWS[0].key, 'printed'); assert.equal(NEWS[0].to, 'make'); assert.ok(NEWS[0].text.length <= 70); assert.equal(NEWS_TO.make.at, '#making');
+  const told = NEWS.find((n) => n.key === 'printed')!; assert.equal(told.to, 'make'); assert.ok(told.text.length <= 70); assert.equal(NEWS_TO.make.at, '#making');
   // nothing in the game names a maker, a machine or a programme
   const said = [...Object.values(K.ROUTES).flatMap((r) => [r.name, r.about, r.flaw]), ...Object.values(K.LOOKS).flatMap((l) => [l.name, l.about]), K.HIP.name, K.HIP.about, K.HIP.none, K.ADDED_NOTE, K.ADDED_ALL, K.ADDED_SHUT, ...SPECIALS.flatMap((s) => [s.order.title, ...s.order.text, s.bench, s.about]), ...LESSONS.filter((l) => ['notool', 'twenty', 'scanner'].includes(l.key)).flatMap((l) => [l.title, l.task, l.hint, l.why, l.showed ?? '']), ...['Printed in a powder bed', 'Wire arc deposited', 'CT scan', 'Hot isostatic pressing', 'Treatment of the printed case'].map((k) => WORDS[k]), NEWS[0].text].join(' ');
   assert.ok(!/NASA|ESA\b|Stargate|MELD|Sciaky|EBAM|Relativity|Velo|EOS\b|SLM Solutions|Renishaw|Titomic|SPEE3D|Norsk|Ursa|Northrop|Orbital|Lockheed|Arcam|Cranfield|Thales|GKN|Impact Innov|Inconel 718 by/.test(said)); assert.ok(!/\b\d+ ?(W|kW|°C|mm\/s|J\/mm)\b.*laser|laser power|scan speed|layer thickness/i.test(said), 'and no setting of a real process');
