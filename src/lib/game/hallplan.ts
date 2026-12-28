@@ -1,5 +1,5 @@
-// The machine hall that the page Make shows: where each station stands for a motor of this size, which station a choice or a step of the plan belongs to, and how "Play the plan"
-// runs through the days in about 40 seconds. No DOM and no three.js. The money that counts up is the bill of the plan (plan.ts), spread over the steps that it is spent in: its sum is
+// The machine hall that the page Make shows: where each station stands for a motor of this size, and which station a choice belongs to. "Play the plan" is a
+// film of its own (film.ts). No DOM and no three.js. The money that counts up is the bill of the plan (plan.ts), spread over the steps that it is spent in: its sum is
 // that bill, and how it is spread is a game value.
 import { looksFor, makeOf, type Make, type RouteKey } from './make.ts';
 import type { MotorDesign } from './motor.ts';
@@ -49,24 +49,3 @@ export function moneyOf(p: Pick<Plan, 'bill' | 'slots' | 'qty'>): Map<string, nu
 }
 /** What has been spent by the end of this day, £. It grows evenly while a step runs. */
 export const spentBy = (slots: readonly Slot[], money: ReadonlyMap<string, number>, day: number) => slots.reduce((s, q) => s + (money.get(q.key) ?? 0) * (q.end - q.start > 1e-9 ? Math.min(1, Math.max(0, (day - q.start) / (q.end - q.start))) : day >= q.end ? 1 : 0), 0);
-
-/** One picture of the played plan. `station`: where the camera stands; `closed`: a finished motor lies there; `away`: the work is done in another building, and the hall is all that is shown. */
-export interface Scene { key: string; name: string; station: StationKey; closed: boolean; away: boolean; from: number; to: number; /** Seconds from the start, and how long. */ at: number; secs: number }
-export const PLAY = { seconds: 40, least: 1.6 } as const;
-const AWAY = new Set(['rubber', 'core', 'line', 'sleeve', 'cast', 'load', 'grid', 'heat']), ON_BENCH = ['nozzle', 'closure', 'cone', 'throat', 'blank'];
-/** The steps that set the date follow each other from the first day to the last: they are the scenes. While the work is in another building, the bench is shown if something for the motor is made there on those days. */
-export function scenesOf(p: Pick<Plan, 'slots' | 'days' | 'make'>, seconds: number = PLAY.seconds): Scene[] {
-  const out: (Omit<Scene, 'at' | 'secs'> & { w: number })[] = [], add = (s: Slot, station: StationKey, from: number, to: number, w: number, o: { closed?: boolean; away?: boolean; name?: string } = {}) => out.push({ key: s.key, name: o.name ?? s.name, station, closed: !!o.closed, away: !!o.away, from, to, w: w + (0.8 * (to - from)) / Math.max(1, p.days) }); let day = 0;
-  for (const s of [...p.slots].filter((q) => q.critical).sort((a, b) => a.start - b.start || b.end - a.end)) {
-    if (s.end <= day + 1e-6) continue; const from = day, to = s.end, half = (from + to) / 2; day = to;
-    const made = placeOf(p.make.route);
-    if (s.key === 'case') add(s, made, from, to, 2.6); else if (s.key === 'tool') add(s, made, from, to, 0.9); else if (s.key === 'finish') add(s, 'bar', from, to, 1.2); else if (s.key === 'heat' && p.make.hip) add(s, 'hip', from, to, 1.6); else if (s.key === 'proof') add(s, 'proof', from, to, 1.8); else if (s.key === 'stock') add(s, 'store', from, to, 0.9); else if (s.key === 'papers') add(s, 'gate', from, to, 0.9);
-    else if (s.key === 'look') { const at = LOOK_AT[p.make.look]; at.forEach((k, i) => add(s, k, from + ((to - from) * i) / at.length, from + ((to - from) * (i + 1)) / at.length, 1.8 / Math.sqrt(at.length))); if (!at.length) add(s, made, from, to, 1); }
-    else if (s.key === 'chargeLook') { const c = p.make.charge, both = c === 'both'; if (c !== 'xray') add(s, 'bench', from, both ? half : to, both ? 1 : 1.4, { closed: true }); if (c === 'xray' || both) add(s, 'rt', both ? half : from, to, both ? 1 : 1.4, { closed: true }); }
-    else if (AWAY.has(s.key)) { const other = ON_BENCH.map((k) => p.slots.find((q) => q.key === k)).find((q) => q && q.start < to - 1e-6 && q.end > half + 1e-6); if (other) { add(s, 'hall', from, half, 0.7, { away: true }); add(other, 'bench', half, to, 0.7); } else add(s, 'hall', from, to, 0.9, { away: true }); }
-    else add(s, 'bench', from, to, 0.8);
-  }
-  if (out.length) out[out.length - 1].to = p.days; const n = out.length, sum = out.reduce((a, s) => a + s.w, 0), least = Math.min(PLAY.least, seconds / Math.max(1, n)), spare = seconds - n * least; let at = 0; return out.map(({ w, ...s }) => { const secs = least + (spare * w) / sum, q = { ...s, at, secs }; at += secs; return q; });
-}
-/** Where the played plan is after so many seconds. */
-export function playAt(scenes: readonly Scene[], t: number): { i: number; part: number; day: number } { const i = Math.max(0, scenes.filter((q) => q.at <= t + 1e-9).length - 1), s = scenes[i], part = Math.min(1, Math.max(0, (t - s.at) / s.secs)); return { i, part, day: s.from + (s.to - s.from) * part }; }
