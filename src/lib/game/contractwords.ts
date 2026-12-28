@@ -93,7 +93,7 @@ export function letterOf(o: Order): Letter {
   has(x('burnMax'), (v) => put('burnMax', 'pushes short and hard', `all over within ${num(v)} s`));
   has(x('burnMin'), (v) => put('burnMin', 'pushes for a long time', `at least ${num(v)} s`));
   has(x('boost'), (v) => put('boost', 'starts hard', `at least ${num(v)} times the push that follows`));
-  has(x('sustain'), (v) => put('sustain', 'then pushes steadily', `from then on, at most ${num(v)} times its weakest push`));
+  has(x('sustain'), (v) => put('sustain', 'then pushes fairly steadily', `from then on, at most ${num(v)} times its weakest push`));
   if (o.areaRatio < 9) put('area', 'pushes evenly', `the burning surface inside grows to at most ${num(o.areaRatio)} times its smallest`, why.area ?? 'because more fire gives more push');
   put('impulse', 'gives enough push', `at least ${num(o.impulse / 1e3)} kN·s`, why.impulse ?? `enough to hold up ${holdsUp(o.impulse)} for one second`);
   has(x('thrust'), (v) => put('thrust', 'never pushes too hard', `at most ${num(v)} kN, the weight of ${holdsUp(1000 * v)}`, why.thrust, `at most ${num(v)} kN`));
@@ -103,9 +103,9 @@ export function letterOf(o: Order): Letter {
   put('heat', o.tCase >= 200 ? 'may have a hot case' : 'keeps its case cool', `${o.tCase >= 200 ? 'up to' : 'at most'} ${num(o.tCase)} °C in the tube round the fuel`, x('skin') === undefined ? why.heat : 'because a hot tube is weaker' /* what touches the motor is then the reason of the next line */, `${o.tCase >= 200 ? 'up to' : 'at most'} ${num(o.tCase)} °C`);
   has(x('skin'), (v) => put('skin', 'stays cool outside', `at most ${num(v)} °C on the outside of that tube`, why.skin, `at most ${num(v)} °C`));
   has(x('ash'), (v) => put('ash', 'makes little smoke', `at most ${num(100 * v)}% of its exhaust is fine dust`));
-  has(x('wear'), (v) => put('wear', 'wears its nozzle little', `the gas widens its opening by at most ${num(v)}% in area`));
+  has(x('wear'), (v) => put('wear', v > 10 ? 'wears its nozzle slowly' : 'wears its nozzle little', `the gas widens its opening by at most ${num(v)}% in area`));
   put('temps', o.tHot <= 0 ? 'works in the cold' : 'works in cold and heat', `at any temperature from ${deg(o.tCold)} to ${deg(o.tHot)} °C`, why.temps, `from ${deg(o.tCold)} to ${deg(o.tHot)} °C`);
-  return { who: o.text, must: out, basic: `Two checks are the same for every motor. “${LINE_NAMES.port.name}”: the gas inside can flow out freely. “${LINE_NAMES.nozzle.name}”: the opening at the back has the right size for it.`, wins: [...winsOf(o.weights), ...(why.wins ? [why.wins] : [])], count: tie(`We need ${o.qty} motors.${why.count ? ` ${why.count}` : ''}`) };
+  return { who: o.text, must: out, basic: `Two checks are the same for every motor. “${LINE_NAMES.port.name}”: the gas inside can flow out freely. “${LINE_NAMES.nozzle.name}”: the opening at the back has the right size for the jet of gas.`, wins: [...winsOf(o.weights), ...(why.wins ? [why.wins] : [])], count: tie(`We need ${o.qty} motors.${why.count ? ` ${why.count}` : ''}`) };
 }
 /** One demand as a sentence. `short`: without the reason, where several contracts stand side by side. */
 export const sayDemand = (d: Demand, short = false) => (short ? d.brief ?? d.say : `${d.say}${d.why ? `, ${d.why}` : ''}`);

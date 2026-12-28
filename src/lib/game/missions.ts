@@ -52,7 +52,7 @@ const WRITTEN: Written[] = [
     after: [page('motor/composite-cases', 'Composite cases', 'Temperature, moisture and the resin'), page('materials/selection', 'Material selection', 'Worked example: choosing a case material')] },
 
   { phase: 'motor', name: 'Design', seed: 1007, customer: 'varrick', brief: 'boost', title: 'Motor for a sled that tests brakes',
-    text: ['We test brakes on a sled that runs on rails.', 'Your motor has to get the sled moving, and then keep it moving.'],
+    text: ['We test brakes on a sled that runs on rails.', 'Your motor gets the sled moving, and then keeps it moving.'],
     why: { boost: 'because the brakes are on', sustain: 'because we measure at one speed', fits: 'under the sled', heat: 'because the sled’s paint would burn', temps: 'because we test all year round', wins: 'With a lighter motor the sled is easier to get moving.' },
     od: 170, qty: 10, from: [-30, 50], impulse: 42e3, burstFactor: 1.5, tCase: 180, extra: { boost: 2.4, sustain: 2, length: 1100 }, weights: w(30, 25, 20, 25),
     bid: [33.24, 13352, 86.5, 0.0184], rival: { caseOd: 170, make: { look: 'ut', charge: 'both' }, wall: 0.8, insulation: 7.9, endInsulation: 7.7, grainLength: 785, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 133) }, throatD: 35.7, exitD: 86, joint: 'flange', bolts: { n: 19, size: 5, cls: '10.9' } },
