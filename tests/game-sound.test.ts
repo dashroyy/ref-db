@@ -5,9 +5,10 @@ import { LAST, LEAD, SIREN, SIRENS, VOLUMES, pushAt } from '../src/lib/game/acou
 import { LOOK_MOTOR, fire } from '../src/lib/game/motor.ts';
 import { cue } from '../src/game/sound/cue.ts';
 import { makeSound, type Moment } from '../src/game/sound.ts';
+import { THINGS } from '../src/game/sound/things.ts';
 
 /** A knob of the sound: it remembers where it was last told to go. */
-const param = () => ({ value: 0, setTargetAtTime(v: number) { this.value = v; }, setValueCurveAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {} });
+const param = () => ({ value: 0, setTargetAtTime(v: number) { this.value = v; }, setValueCurveAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
 interface Played { buffer: { duration: number } | null; loop: boolean; playbackRate: { value: number }; from: number; to: number; onended: (() => void) | null }
 /** Just enough of an audio context to play into: every source that is started, with its times. */
 function clock() {
@@ -81,6 +82,31 @@ test('the bench and the hall have a quiet of their own, with a machine while it 
   run(1, 'bench'); const n = c.playing().length; assert.ok(n > 4 && n < 12, `${n}`); run(30, 'hall', 'bar'); assert.ok(c.playing().length <= n + 3, 'it does not pile up'); run(2, 'hall', 'a machine that nobody has voiced'); assert.ok(c.playing().length <= n + 3);
   sound.volumes = { ...VOLUMES, on: false }; const all = c.all.length; run(1, 'hall', 'bar'); assert.equal(c.all.length, all, 'nothing starts with the sound off'); sound.volumes = { ...VOLUMES }; run(1, 'hall'); sound.at(true); c.to(c.now + 3); assert.equal(c.playing().length, 0, 'the range takes over'); run(1, 'hall', 'bar'); assert.equal(c.playing().length, 0, 'and the hall is not heard there');
   sound.thing('a thing that nobody has voiced', 5, 0); assert.equal(c.playing().length, 0);
+});
+
+/** Someone at a station of the hall, at the bench or on the range, and a thing that moves there. `more(from)`: the sources that have been started since. */
+function hall() {
+  const c = clock(), sound = makeSound({ ...VOLUMES }); sound.use(c.ctx); let where: 'bench' | 'hall' = 'hall', at = 'weld'; const run = (secs: number, asks = '') => { for (let i = 0; i < secs * 60; i++) { c.to(c.now + 1 / 60); sound.room(where, '', at); if (asks) sound.thing(asks, 7, 0.2); } };
+  run(1); return { c, sound, run, look(w: typeof where, k = at) { where = w; at = k; }, more: (n: number) => c.all.slice(n).filter((s) => c.playing().includes(s) && !(s.loop && s.buffer!.duration > 5)), /** Only the noise of the ducts is as long as that. */ get n() { return c.all.length; } };
+}
+test('each thing that moves is heard once when it asks, and what goes on for as long as it asks', () => {
+  for (const [name, q] of Object.entries(THINGS)) for (const place of ['hall', 'range']) {
+    const h = hall(); if (place === 'range') { h.sound.at(true); h.c.to(h.c.now + 3); } const n = h.n; h.sound.thing(name, q.near, 0.3); h.sound.thing(name, q.near, 0.3); assert.equal(h.c.all.length, n + 1, `${name}: asked twice at once, heard once`); const it = h.c.all[n], there = () => h.c.playing().includes(it); assert.equal(it.loop, !!q.goes, name); h.c.to(h.c.now + 0.02 + q.near / 343); assert.ok(there(), name); h.c.to(h.c.now + 5); assert.ok(!there(), `${name} ends by itself`);
+    if (q.goes && place === 'hall') { const m = h.n; h.run(10, name); assert.equal(h.more(m).length, 1, `${name}: one and the same for ten seconds`); h.run(1.6); assert.equal(h.more(m).length, 0, `${name}: it stops when nobody asks for it any more`); h.run(0.5, name); assert.equal(h.more(m).length, 1, 'and can come again'); }
+  }
+  const far = hall(), n = far.n; far.sound.thing('ct-scan', 500, 0); assert.equal(far.n, n, 'what is too far away to be heard is not played');
+});
+
+test('what moves in the hall falls silent when its station, the hall or the page is left, or the sound goes off', () => {
+  const ways: Record<string, (h: ReturnType<typeof hall>) => void> = { 'another station': (h) => h.look('hall', 'flow'), 'the bench': (h) => h.look('bench'), 'the range': (h) => h.sound.at(true), 'sound off': (h) => { h.sound.volumes = { ...VOLUMES, on: false }; }, 'page hidden': () => { page.hidden = true; } };
+  for (const [way, go] of Object.entries(ways)) for (const name of ['press-gas', 'crane-run']) { const h = hall(), n = h.n; if (THINGS[name].goes) h.run(1, name); else h.sound.thing(name, 3, 0); h.run(0.2); assert.equal(h.more(n).length, 1, name); go(h); h.run(way === 'sound off' || way === 'page hidden' ? 5 : 1.4); assert.equal(h.more(n).filter((s) => !s.loop || s.buffer!.duration < 5).length, 0, `${name}, ${way}`); const m = h.n; if (way === 'sound off' || way === 'page hidden') { h.run(0.5, name); assert.equal(h.n, m, `${way}: nothing starts`); } page.hidden = false; }
+});
+
+test('the last second and a half of the count belong to the siren and the horn: no thing is heard in it, and none is left over when the count is cut short', () => {
+  const set = () => { const q = range(); q.run(1); return { ...q, ask(name: string) { const n = q.c.all.length; q.sound.thing(name, 14, 0); const s = q.c.all[n] as Played | undefined; return s && (() => q.c.playing().includes(s)); } }; };
+  { const q = set(); q.fire(); q.run(0.05); const on = q.ask('gate-down')!; assert.ok(on && on(), 'the barrier hums as the siren starts'); q.run(LEAD - 1.45); assert.ok(!on()); for (const name of Object.keys(THINGS)) assert.ok(!q.ask(name), name); q.run(1.6); assert.ok(q.ask('birds'), 'and after the ignition they are there again'); }
+  { const q = set(); q.fire(); q.run(1); const on = q.ask('flag-up')!; assert.ok(on()); q.to(-LAST); q.run(0.45); assert.ok(!on(), 'the count jumps to its last second'); assert.ok(!q.ask('gate-shut')); }
+  for (const how of ['still', 'bench', 'again']) { const q = set(); q.fire(); q.run(0.2); const on = q.ask('flag-up')!; if (how === 'bench') q.sound.at(false); else if (how === 'still') { q.sound.still(0.12); q.away(); } else q.fire(); q.run(0.7); assert.ok(!on(), how); }
 });
 
 test('an iPhone is told that this is a sound to be heard, and is given back when it is off; other browsers do not mind', () => {

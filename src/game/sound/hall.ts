@@ -16,6 +16,10 @@ const MACHINES: Record<string, Voice> = {
   wound: { hz: 262, tone: 0.55, cut: [1300, 0.5, 0.5], deep: 0.3, sway: 0.4 }, // a carriage that runs to and fro, and fibre that hisses through its eye
   weld: { hz: 100, tone: 0.5, cut: [3600, 0.5, 1.2], deep: 0.2, sway: 3.1 }, // an arc: a thin hiss with the hum of its transformer
   proof: { hz: 147, tone: 0.9, cut: [900, 0.5, 0.6], deep: 0.7, sway: 2.3 }, // a pump that pushes water
+  lpbf: { hz: 139, tone: 0.3, cut: [850, 0.4, 0.9], deep: 0.35, sway: 0.5 }, // the fans of a chamber full of gas: the laser itself has no sound
+  waam: { hz: 100, tone: 1.9, cut: [4300, 0.4, 1.5], deep: 0.4, sway: 5.5 }, // a thick arc on wire: it buzzes and spits
+  ct: { hz: 120, tone: 0.9, cut: [600, 0.5, 0.3], deep: 0.5, sway: 0.3 }, // the low hum of a high voltage
+  hip: { hz: 74, tone: 1.1, cut: [480, 0.5, 0.7], deep: 1.1, sway: 1.9 }, // a pump that holds the pressure
 };
 const LEVEL = { vent: 0.27, air: 0.016, fan: 0.0009, tone: 0.0030, cut: 0.020, deep: 0.14 }, SIZE: Record<Room, number> = { bench: 0.5, hall: 1 };
 

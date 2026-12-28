@@ -47,6 +47,7 @@ import { makeSince } from './since.ts';
 import { makeNews } from './news.ts';
 import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
 import { seen, type Seen } from '../lib/game/lessons.ts';
+import { hearProps } from './props/cue.ts';
 import { rangeSteps } from './props/yard.ts'; // the range (range.ts), with the things that stand round its stand
 import type { Steps } from './steps.ts';
 import { following, LENS, LONG_LENS, makeCamera, rangePlace, type Place } from './camera.ts';
@@ -193,6 +194,9 @@ function start() {
 
   /** Where a place in the scene is heard, from −1 at the left to 1 at the right. */
   const panOf = (p: THREE.Vector3) => { const m = cam.matrixWorld.elements, q = cam.position; return ((p.x - q.x) * m[0] + (p.y - q.y) * m[1] + (p.z - q.z) * m[2]) / Math.max(0.5, q.distanceTo(p)); }, fall = makeFall((kind, v, at, turf) => sound.land(kind, v, cam.position.distanceTo(at), panOf(at), turf));
+  // the things that move, on the range and in the hall: each comes from where it stands. The room is told first which station is looked at, or it would end the first sound of a new one
+  const roomIs = () => sound.room(hallView.on ? 'hall' : 'bench', hallView.on ? hallView.hall!.works : '', hallView.on ? hallView.hall!.now : '');
+  hearProps((name, at) => { if (mode !== 'range') { if (!hallView.on) return; roomIs(); } const p = at ? new THREE.Vector3(...at) : ctl.target; sound.thing(name, cam.position.distanceTo(p), panOf(p)); });
 
   // ---- the firings ----
   type Shot = 'sound' | 'cracked' | 'weld' | 'own' | 'guest';
@@ -964,7 +968,7 @@ function start() {
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'range') { range.people.many = folkMany(); range.people.quiet = reduce && calm; }
     if (making && hallView.raise()) { busy = true; since = 0; }
-    if (mode === 'studio') sound.room(hallView.on ? 'hall' : 'bench', hallView.on ? hallView.hall!.works : '');
+    if (mode === 'studio') roomIs();
     if (hallView.on) { hallView.follow(); hallView.tick(dt); if (hallView.hall!.step(dt)) busy = true; if (peopled !== hallView.hall) { peopled = hallView.hall; if (!manual) { peopled!.folk.luck = Math.floor(1e6 * Math.random()); peopled!.folk.dealer = acts; } peopled!.folk.eye = cam; } hallView.hall!.folk.many = shopMany(); hallView.hall!.folk.quiet = reduce && calm; hallView.hall!.people(dt, !!hallView.playing); if (Math.abs(1 - expo) > 2e-3) { expo += (1 - expo) * 0.2; busy = true; } } else if (mode === 'studio') {
       if (aimed) { toRay(aimed); stress.point(ray); aimed = null; }
       if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; label($('b-play'), 'Play', 'play'); } setBurn(v); }
