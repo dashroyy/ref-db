@@ -156,7 +156,14 @@ export const chanceOf = (p: Plan) => `${chanceWord(p.any)}: ${atLeastOne(p)}`;
 export const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}`;
 /** A change with its sign. What rounds to nothing is "same". */
 export const more = (v: number, to: (v: number) => string) => { const s = to(Math.abs(v)); return /[1-9]/.test(s) ? `${v < 0 ? '−' : '+'}${s}` : 'same'; };
-const days = (v: number) => `${Math.round(v)} day${Math.round(v) === 1 ? '' : 's'}`;
+/** Above so many working days, which are two years, a number of days says nothing to a reader: the page speaks of years then, for every route. The plan itself keeps its days. */
+export const LONG = 500; const years = (v: number) => { const n = (2 * v) / LONG; return `${n < 10 ? +n.toFixed(1) : Math.round(n)} years`; }, days = (v: number) => (Math.round(v) > LONG ? years(v) : `${Math.round(v)} day${Math.round(v) === 1 ? '' : 's'}`);
+export const sayDays = (v: number) => (Math.round(v) > LONG ? `about ${years(v)}` : days(v));
+/** What Make says of a plan that is longer than that, and '' of any other. `own`: the reader sets the size of the batch. */
+export function sayLong(p: Plan, own: boolean): string {
+  if (Math.round(p.days) <= LONG) return ''; const s = p.slots.reduce((a, b) => (b.days > a.days ? b : a)), made = s.key === 'case', tips = [...(made ? ['another route for the case'] : []), ...(own && p.qty > 1 ? ['fewer motors'] : [])];
+  return `This batch would take ${sayDays(p.days)}, and no customer waits that long. The longest step is ${made ? 'making the cases' : `“${s.name}”`}, ${sayDays(s.days)}.${tips.length ? ` Try ${tips.join(', or ')}.` : ''}`;
+}
 export const changeOf = (now: Plan, to: Plan) => ({ cost: more(apart(to.cost, now.cost, tens), pounds), days: more(apart(to.days, now.days, wholes), days), lost: oneIn(shareLost(to), to.risk.n) });
 /** The first sentence, for a row with little room. */
 export const first = (s: string) => /^.*?[.](?= |$)/.exec(s)?.[0] ?? s;
@@ -167,7 +174,7 @@ export const madeBy = (d: MotorDesign) => { const m = makeOf(d); return `${ROUTE
 /** Why the routes that add metal are not on the list of this motor, where an order has them: a sentence for each that is missing, for under the routes. */
 export const sayAdded = (d: MotorDesign, added: boolean): string[] => (added ? (['lpbf', 'waam'] as const).map((r) => whyNot(d, r)).filter(Boolean) : []);
 /** A step of the schedule in words. */
-export const sayStep = (s: Slot) => `${s.name}: day ${Math.round(s.start)} to day ${Math.round(s.end)}, ${days(apart(s.end, s.start, wholes))}. ${s.critical ? 'It sets the date: a day more here is a day more for the batch.' : `It can slip ${days(s.slack)} without moving the date.`}`;
+export const sayStep = (s: Slot) => `${s.name}: day ${Math.round(s.start)} to day ${Math.round(s.end)}, ${sayDays(apart(s.end, s.start, wholes))}. ${s.critical ? 'It sets the date: a day more here is a day more for the batch.' : `It can slip ${days(s.slack)} without moving the date.`}`;
 export interface CauseRow { key: string; name: string; share: number }
 /** What the motors are lost to. The last three rows come only when there is something to say. */
 export function causesOf(d: MotorDesign, p: Plan): CauseRow[] {
@@ -194,7 +201,7 @@ export function makingRows<R>(d: MotorDesign, made: { p: Plan; t: Terms }, row: 
     add('made', 'Made by', q.name, q.page, `${madeBy(d)}. ${q.about}`, [...(isAdded(m.route) ? [ADDED_NOTE] : []), ...(m.route === 'lpbf' ? [m.hip ? `After printing: hot isostatic pressing. ${HIP.about}` : `After printing: stress relief and ageing. ${HIP.none}`] : []), `Inspection of the case: ${low(seen.name)}. ${aboutLook(m.route, m.look, d.caseOd)}`, m.proof ? `Every case is tested with water at ${f2(m.proof)} × the hottest peak before it is filled.` : 'There is no proof test: the first full pressure is the firing.', `Inspection of the charge: ${low(CHARGE_LOOKS[m.charge].name)}. ${lookSay(d, m.charge) ?? CHARGE_LOOKS[m.charge].about}`]),
     ...(t.floor ? [add('shop', 'Made in', 'Your own workshop', 'make/cost', `${t.floor.key.split(',').length === 1 ? 'One machine' : `${t.floor.key.split(',').length} machines`} of your own shop changed the cost, the days and the motors lost below. What a machine changes is a game value.`, ['The page “Workshop”, in Contracts, shows for each machine what it does to this motor.'])] : []),
     add('one', `Cost of one motor, in a batch of ${t.qty}`, pounds(p.cost), 'make/cost', 'With its share of what is paid once, and what has to be done again on average.', [`(${whole(p.bill.once)} paid once + ${t.qty} × ${whole(p.bill.each)} + ${whole(p.bill.rework)} for work done again) ÷ ${t.qty} = ${whole(p.cost)}.`, ...p.bill.rows.filter((r) => r.once + r.each >= 0.5).map((r) => `${r.name}: ${r.once >= 0.5 ? `${whole(r.once)} once, and ` : ''}${whole(r.each)} for each motor.`)]),
-    add('ready', 'Days for the batch', days(p.days), 'make/cost', 'Working days from the order to the delivery. Every number of days is a game value.', [`These steps follow each other without a gap, and so set the date: ${p.slots.filter((s) => s.critical).map((s) => `${s.name.toLowerCase()} ${Math.round(s.days)}`).join(', ')}. Each is rounded to a whole day.`]),
+    add('ready', 'Days for the batch', sayDays(p.days), 'make/cost', 'Working days from the order to the delivery. Every number of days is a game value.', [`These steps follow each other without a gap, and so set the date: ${p.slots.filter((s) => s.critical).map((s) => `${s.name.toLowerCase()} ${Math.round(s.days)}`).join(', ')}. Each is rounded to a whole day.`]),
     add('gone', 'Motors lost', oneIn(shareLost(p), p.risk.n), 'verify/reliability', `Of ${p.risk.n.toLocaleString('en-GB')} motors that were made and fired on paper, from ${degrees(t.cold).replace(' °C', '')} to ${degrees(t.hot)}. The flaw rates are game values.`, [...causesOf(d, p).map((c) => `${c.name}: ${percent(c.share)}.`), `In a batch of ${t.qty} the chance to lose at least one is ${atLeastOne(p)}.`]),
     add('found', 'Smallest flaw found', p.missed === null ? 'No single size' : m.look === 'none' ? 'Not inspected' : m.look === 'pt' ? 'At the surface only' : p.missed >= d.wall ? 'None reliably' : `${f2(p.missed)} mm`, 'make/ndt', p.missed === null ? 'In a wound case an inspection looks for damage over an area, not for a crack of one depth.' : `The depth of a flaw that the chosen inspection finds 9 times out of 10.${m.look !== 'none' && m.look !== 'pt' && p.missed >= d.wall ? ' This wall is thinner than that, so it can miss a flaw of any depth here.' : ''}`,
       [aboutLook(m.route, m.look, d.caseOd)]),

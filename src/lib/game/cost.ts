@@ -3,7 +3,7 @@
 // per kg used, the tooling and the work are game values. Tooling is paid once and shared by the batch; work gets cheaper with
 // every motor, and material does not. What comes out is doubled: see PRICE.
 import { cumulativeCost, stockMass } from '../cost.ts';
-import { ARC, CHARGE_LOOKS, LOOKS, PRINT, PROOF, REPAIR, ROUTES, isAdded, makeOf, noShop, tooThin, type Shop } from './make.ts';
+import { ARC, CHARGE_LOOKS, LOOKS, PRINT, PROOF, REPAIR, ROUTES, casePieces, isAdded, makeOf, noShop, tooThin, type Shop } from './make.ts';
 import { farOf, isFree, nearOf, type Port } from '../grain.ts';
 import { by, looking, seeing, type Floor } from './floor.ts';
 import { closeFit } from './mount.ts';
@@ -80,15 +80,20 @@ export function barStock(d: MotorDesign) {
  * GAME, all of it: what a case costs that is printed or deposited. No public price exists, so only the shapes are from what is published: the hours of the machine set the price, and a furnace is paid by the load.
  * Printed: `rate` cm³ of metal an hour with one laser, and `supports` times that for what holds the part; `hour` £ for the machine; `powder`: its price ÷ that of the library (`buy` of ROUTES is the kg bought ÷ kg
  * used: unused powder is sieved and used again); `furnace`: £ for a load of stress relief and ageing, and `hip` for one of hot isostatic pressing, each of up to `load` cases of 200 mm; `girth`: £ for the weld
- * between two pieces of a case that is longer than the bed. Deposited: `rate` kg an hour; `hour` £ for the cell; `wire`: its price ÷ that of the library. `work` of ROUTES is the rest: cutting a printed case from
+ * between two pieces of a case that is longer than the bed or the cell. `side`: so many machines work on the pieces of one case at once, each with the file of its own piece; the hours stay the same.
+ * Deposited: `rate` kg an hour, day and night, in a ring of 200 mm with a wall of 6 mm. Most of that time the arc waits for the ring to cool, and a ring gives off heat by its length and by the root of its wall, as a
+ * fin does: so a wide case with a thick bead is laid down faster (laidRate), up to `most`. Published rates of the arc are 1 to 10 kg/h, and 0.94 kg/h for a thin aluminium wire. `hour` £ for the cell, with the hours that it waits; `wire`: its price ÷ that of the library. `work` of ROUTES is the rest: cutting a printed case from
  * its plate and turning its ends, or setting up a ring.
  */
-export const ADDED = { lpbf: { rate: 17, supports: 1.15, hour: 60, powder: 4, furnace: 900, hip: 1200, load: 6, girth: 250 }, waam: { rate: { ti: 1, al: 1, other: 2 } as Record<string, number>, hour: 45, wire: 1.8, furnace: 600, load: 6 } };
-/** A case that is printed or deposited, by its finished mass, kg: the powder or wire that is bought, kg; the hours of the machine; those of the lathe after it; and the pieces that it is made in. */
-export function addedStock(d: MotorDesign, kg: number): { kg: number; hours: number; lathe: number; pieces: number } {
-  if (makeOf(d).route === 'lpbf') return { kg: kg * ROUTES.lpbf.buy, hours: ((((kg / d.caseRho) * 1e6 * ADDED.lpbf.supports) / ADDED.lpbf.rate) * tooThin(d, 'lpbf')), lathe: 0, pieces: Math.max(1, Math.ceil(d.grainLength / PRINT.tall)) };
-  const laid = kg * Math.max(ROUTES.waam.buy, ARC.least / d.wall), fam = familyOf(d.caseMat ?? 'd6ac'); // the bead is wide, so a thin wall is laid down thick and turned
-  return { kg: laid, hours: laid / (ADDED.waam.rate[fam] ?? ADDED.waam.rate.other), lathe: ((((laid - kg) / d.caseRho) * 1e6) / CUT[own(TOUGH, d.caseMat, 'd6ac').cut] / 60) * tooThin(d, 'waam'), pieces: 1 };
+export const ADDED = { side: 4, lpbf: { rate: 17, supports: 1.15, hour: 60, powder: 4, furnace: 900, hip: 1200, load: 6, girth: 250 }, waam: { rate: { ti: 0.4, al: 0.4, other: 0.8 } as Record<string, number>, most: 10, hour: 18, wire: 1.8, furnace: 600, load: 6 } };
+/** A case that is printed or deposited, by its finished mass, kg: the powder or wire that is bought, kg; the hours of the machine; those of the lathe after it; the pieces that it is made in; and `share`: of the hours, how much passes on the calendar. The pieces are as tall as the machine takes, and one short one: they are built side by side, so the tallest sets the time. */
+/** kg of wire an hour in a ring of this diameter and laid wall, mm. */
+export const laidRate = (mat: string | undefined, od: number, wall: number) => Math.min(ADDED.waam.most, (ADDED.waam.rate[familyOf(mat ?? 'd6ac')] ?? ADDED.waam.rate.other) * (od / 200) * Math.sqrt(wall / ARC.least));
+export function addedStock(d: MotorDesign, kg: number): { kg: number; hours: number; lathe: number; pieces: number; share: number } {
+  const printed = makeOf(d).route === 'lpbf', tall = printed ? PRINT.tall : ARC.tall, pieces = casePieces(d, makeOf(d).route), share = Math.min(1, Math.max(tall / d.grainLength, 1 / ADDED.side));
+  if (printed) return { kg: kg * ROUTES.lpbf.buy, hours: ((((kg / d.caseRho) * 1e6 * ADDED.lpbf.supports) / ADDED.lpbf.rate) * tooThin(d, 'lpbf')), lathe: 0, pieces, share };
+  const wall = Math.max(ARC.least, d.wall + ARC.skim), laid = kg * (wall / d.wall); // the bead is wide, so a thin wall is laid down thick and turned
+  return { kg: laid, hours: laid / laidRate(d.caseMat, d.caseOd, wall), lathe: ((((laid - kg) / d.caseRho) * 1e6) / CUT[own(TOUGH, d.caseMat, 'd6ac').cut] / 60) * tooThin(d, 'waam'), pieces, share };
 }
 /** The loads of a furnace that a batch of printed or deposited cases fills. */
 export const loadsOf = (d: MotorDesign, n: number) => { const m = makeOf(d); return isAdded(m.route) ? Math.max(1, Math.ceil((n * sizeOf(d)) / ADDED[m.route].load)) : 0; };

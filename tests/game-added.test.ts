@@ -7,11 +7,12 @@ import { readFileSync } from 'node:fs';
 import { lookFor } from '../src/lib/game/asking.ts';
 import { pointsFor, sideOf } from '../src/lib/game/campaign.ts';
 import { CONTRACT, SANDBOX, addedOpen, burnBackOf, choose, maxExpected, readDesign, review, setField, toContract } from '../src/lib/game/contract.ts';
-import { ADDED, addedStock, loadsOf } from '../src/lib/game/cost.ts';
+import { ADDED, addedStock, laidRate, loadsOf } from '../src/lib/game/cost.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import * as K from '../src/lib/game/make.ts';
-import { addedIn, choicesOf, planOf, sayAdded, shareLost, termsOf } from '../src/lib/game/making.ts';
+import { LONG, addedIn, choicesOf, planOf, sayAdded, sayDays, sayLong, shareLost, termsOf } from '../src/lib/game/making.ts';
 import { massOf } from '../src/lib/game/mass.ts';
+import { grainOf, sizesOf } from '../src/game/hall/work.ts';
 import { designOf } from '../src/lib/game/files.ts';
 import { MISSIONS, SPECIALS, missionOf, specialAt, specialOf } from '../src/lib/game/missions.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
@@ -108,8 +109,8 @@ test('a printed case in the plan: powder from the shelf, the hours of the machin
   const cost = (d: MotorDesign, n: number) => planned(d, n).cost, even = [1, 2, 3, 4, 5, 6, 8, 10, 12].find((n) => cost(flow, n) < cost(print, n))!; assert.ok(even >= 4 && even <= 10, `flow forming is the cheaper one from ${even} motors`); for (const n of [1, 4, 12, 20]) assert.ok(cost(weld, n) < cost(print, n), `a weld is cheaper at ${n}`); assert.ok(cost(print, 4) < cost(bar, 4), 'and bar in a dear metal is not');
   // a case that is longer than the bed is printed in pieces with a weld round it, and a wide and long one costs more than a flow-formed one already at four
   const long = at({ route: 'lpbf', look: 'ct' }, sized(200, 1000, 'maraging')); assert.equal(addedStock(long, 10).pieces, 3); assert.ok(planned(long, 4).warnings.some((w) => /^This case is longer than the powder bed takes in one piece, 450 mm\. It is printed in 3 pieces/.test(w))); assert.ok(cost(long, 4) > cost(at({ route: 'flow', look: 'pt' }, sized(200, 1000, 'maraging')), 4));
-  // a deposited case is laid down thick and turned: at least twice its mass in wire, and more for a thin wall
-  const w = addedStock(wire, 3); assert.ok(Math.abs(w.kg - 3 * (K.ARC.least / wire.wall)) < 1e-9 && w.kg > 6 && w.lathe > 0, J(w)); assert.equal(addedStock(K.setMake(setField(sized(250, 440, 'maraging'), 'wall', 3.5, true), { route: 'waam' }), 3).kg, 6);
+  // a deposited case is laid down thick and turned: twice its mass in wire for a wall of 3 mm, more for a thinner one and less for a thicker
+  const w = addedStock(wire, 3); assert.ok(Math.abs(w.kg - 3 * (K.ARC.least / wire.wall)) < 1e-9 && w.kg > 6 && w.lathe > 0, J(w)); for (const [wall, laid] of [[1.5, 6], [3, 6], [3.5, 6.5], [6, 9]]) assert.ok(Math.abs(addedStock(K.setMake(setField(sized(250, 440, 'maraging'), 'wall', wall, true), { route: 'waam' }), 3).kg - (3 * laid) / wall) < 1e-9, `a wall of ${wall} mm is laid down ${laid} mm thick: the waves of the bead do not grow with it`);
   assert.ok(planned(print, 4).warnings.some((x) => /^A printed wall counts for 0\.90 of the metal without hot isostatic pressing\./.test(x))); assert.ok(planned(at({ route: 'waam', look: 'none' }, sized(250, 440, 'maraging')), 4).warnings.some((x) => /^A deposited wall is weld metal all through\./.test(x)));
 });
 
@@ -143,6 +144,32 @@ test('the page says it: the small print on every card of the two routes, their w
   // nothing in the game names a maker, a machine or a programme
   const said = [...Object.values(K.ROUTES).flatMap((r) => [r.name, r.about, r.flaw]), ...Object.values(K.LOOKS).flatMap((l) => [l.name, l.about]), K.HIP.name, K.HIP.about, K.HIP.none, K.ADDED_NOTE, K.ADDED_ALL, K.ADDED_SHUT, ...SPECIALS.flatMap((s) => [s.order.title, ...s.order.text, s.bench, s.about]), ...LESSONS.filter((l) => ['notool', 'twenty', 'scanner'].includes(l.key)).flatMap((l) => [l.title, l.task, l.hint, l.why, l.showed ?? '']), ...['Printed in a powder bed', 'Wire arc deposited', 'CT scan', 'Hot isostatic pressing', 'Treatment of the printed case'].map((k) => WORDS[k]), line.text].join(' ');
   assert.ok(!/NASA|ESA\b|Stargate|MELD|Sciaky|EBAM|Relativity|Velo|EOS\b|SLM Solutions|Renishaw|Titomic|SPEE3D|Norsk|Ursa|Northrop|Orbital|Lockheed|Arcam|Cranfield|Thales|GKN|Impact Innov|Inconel 718 by/.test(said)); assert.ok(!/\b\d+ ?(W|kW|°C|mm\/s|J\/mm)\b.*laser|laser power|scan speed|layer thickness/i.test(said), 'and no setting of a real process');
+});
+
+test('the days of a deposited and of a printed case stay sensible as they get large: a few wide cases are ready before rings and forgings, a small one gains little', () => {
+  const sizes: [number, number][] = [[200, 860], [300, 1200], [400, 1600], [600, 2400], [800, 3200], [1000, 4000]], made = (d: MotorDesign, route: K.Route, look: K.Look) => K.setMake(d, { route, look, charge: 'xray' }), took = (d: MotorDesign, n: number) => { const s = slot(d, n, 'case')!; return s.end - s.start; }, ready = (d: MotorDesign, n: number) => slot(d, n, 'case')!.end;
+  for (const mat of ['titanium', 'maraging', 'al2219', 's4130']) {
+    const all = sizes.map(([od, L]) => made(sized(od, L, mat), 'waam', 'ut')), days = all.map((d) => took(d, 8)), kg = all.map((d) => massOf(d, 0).parts.case); assert.ok(all.every((d) => K.makeOf(d).route === 'waam'));
+    for (let i = 1; i < days.length; i++) { assert.ok(days[i] > days[i - 1], `${mat}: a larger case takes longer, ${J(days)}`); assert.ok(days[i] / days[i - 1] < 0.8 * (kg[i] / kg[i - 1]), `${mat}: and less than its metal grows, ${J(days)}`); } assert.ok(days[0] > 15 && days.at(-1)! < 160, `${mat}: eight cases, ${J(days)}`);
+    for (const [i, [od]] of sizes.entries()) { const w = Math.max(K.ARC.least, all[i].wall + K.ARC.skim), r = laidRate(mat, od, w), s = addedStock(all[i], kg[i]); assert.ok(r >= 0.4 && r <= ADDED.waam.most, `${r} kg/h`); assert.ok(Math.abs(s.hours * r - s.kg) < 1e-6, 'the bill and the days go by the same hours'); }
+    // two or four wide ones are ready before a ring that is flow formed and before solid bar, and two also before a weld, whose sheet has to come first; small ones in a batch of eight stay far longer in the shop than a weld
+    for (const [od, L] of sizes.slice(3)) for (const n of [2, 4]) for (const route of K.routesFor(mat)) if (route === 'flow' || route === 'bar' || (route === 'weld' && n === 2)) assert.ok(ready(made(sized(od, L, mat), 'waam', 'ut'), n) < ready(made(sized(od, L, mat), route, route === 'weld' ? 'ut' : 'pt'), n), `${mat} ${od} mm, ${n} by ${route}`);
+    assert.ok(took(all[0], 8) > 1.7 * took(made(sized(200, 860, mat), 'weld', 'ut'), 8), mat);
+  }
+  assert.equal(laidRate('s4130', 5000, 9), 10, 'and no faster than the arc is known for'); assert.equal(addedStock(made(sized(1000, 4000, 'titanium'), 'waam', 'ut'), 700).pieces, 4); assert.ok(planned(made(sized(600, 2400, 'titanium'), 'waam', 'ut'), 2).warnings.some((w) => /^One robot builds up to 1\.1 m of a case\. This one is longer, so 3 pieces are built side by side/.test(w)));
+  // the hall shows as many pieces as the plan has
+  for (const [od, L] of [[160, 440], [150, 455], [380, 1600], [1000, 4000], [600, 1100], [200, 1105]] as const) { const d = sized(od, L, 'maraging'); for (const route of ['lpbf', 'waam'] as const) assert.equal(K.casePieces(grainOf(sizesOf(d)), route), K.casePieces(d, route), `${route} ${od} × ${L}`); }
+  // printed, up to the edge of the bed: the pieces are built side by side, so a long case takes about as long as one of its pieces. The hours, and the price with them, are those of the whole
+  const prints = [[150, 440], [200, 860], [250, 1000], [300, 1200], [350, 1500], [380, 1600]].map(([od, L]) => made(sized(od, L, 'titanium'), 'lpbf', 'ct')), days = prints.map((d) => took(d, 8)); for (let i = 1; i < days.length; i++) assert.ok(days[i] > days[i - 1], J(days)); assert.ok(days.at(-1)! < 160, J(days)); assert.ok(took(prints.at(-1)!, 2) < 45);
+  const edge = addedStock(prints.at(-1)!, 40); assert.deepEqual([edge.pieces, +edge.share.toFixed(3)], [4, 0.281]); assert.equal(addedStock(made(sized(300, 2200, 'titanium'), 'lpbf', 'ct'), 40).share, 0.25, 'four machines at the most');
+  // and nobody wins days with a millimetre: at the length where a second piece begins the days go on as before, but for the weld between the two
+  for (const [route, look, od, L] of [['waam', 'ut', 400, K.ARC.tall], ['lpbf', 'ct', 200, K.PRINT.tall]] as const) { const a = took(made(sized(od, L, 'titanium'), route, look), 4), b = took(made(sized(od, L + 5, 'titanium'), route, look), 4); assert.ok(b > a && b < a + 3, `${route}: ${a} and ${b} days`); }
+});
+
+test('a plan of more than two years is told in a plain sentence, whatever the route', () => {
+  const bar = planned(K.setMake(sized(1000, 4000, 'titanium'), { route: 'bar', look: 'pt' }), 8); assert.ok(bar.days > 4000, 'the plan itself keeps its days'); assert.match(sayLong(bar, true), /^This batch would take about \d\d years, and no customer waits that long\. The longest step is making the cases, about \d\d years\. Try another route for the case, or fewer motors\.$/); assert.match(sayLong(bar, false), /Try another route for the case\.$/);
+  assert.equal(LONG, 500); assert.deepEqual([1, 63.4, 500.4, 501, 625, 8359].map(sayDays), ['1 day', '63 days', '500 days', 'about 2 years', 'about 2.5 years', 'about 33 years']); assert.equal(sayLong(planned(short, 4), true), '');
+  const page = readFileSync(new URL('../src/game/makepage.ts', import.meta.url), 'utf8'); assert.match(page, /sayLong\(p, hooks\.now\(\)\.own\)/); assert.match(page, /Math\.round\(p\.days\) > LONG \? `over \$\{LONG\}`/);
 });
 
 test('three lessons on a printed case, each with a batch of its own', () => {

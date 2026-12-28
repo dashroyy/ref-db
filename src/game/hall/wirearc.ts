@@ -1,6 +1,7 @@
 // The cell that deposits metal: a welding robot melts wire and lays it down as a bead, ring on ring, on a plate that turns under it. The case grows from the plate, rough and thicker than it will
 // be, and a lathe turns it to size afterwards. The torch stands still and the table brings the metal to it; the arm only climbs. The days that this takes run by here in seconds.
 import * as THREE from 'three';
+import { casePieces } from '../../lib/game/make.ts';
 import { propCue } from '../props/cue.ts';
 import { makeArc, makeSpray, makeWisp } from './fx.ts';
 import { seatOf } from './drive.ts';
@@ -11,14 +12,15 @@ import { rawOf } from './printer.ts';
 import { mm, sheet } from './screens.ts';
 import { TONE } from './shell.ts';
 import type { Shop, Station } from './station.ts';
+import { grainOf } from './work.ts';
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, TAU = 2 * Math.PI;
 const ARM = 0xc4c8c5, JOINT = 0x33393e;
 /** What the cell takes, m: the radius and the height of one piece, and how thick a bead is. */
-export const CELL = { r: 0.5, tall: 1.15, bead: 0.005 } as const;
+export const CELL = { r: 0.5, tall: 1.4, bead: 0.005 } as const;
 
 export function wireStation(q: Shop): Station {
-  const { R, wall, L } = q.work.size, r = Math.min(CELL.r, Math.max(0.05, R)), pieces = Math.max(1, Math.ceil(L / CELL.tall - 0.02)), H = Math.max(0.15, L / pieces), t0 = wall + 0.0035, group = new THREE.Group(), b = makeBag(), xt = 0.42 + 0.35 * r, Y = 0.74, rt = Math.max(0.34, r + 0.13), base = Y + 0.035, xb = xt - r - 1.12, zb = -0.22, foot = 0.22 + 0.42 * H, sh: V3 = [xb, foot + 0.50, zb], hood = base + H + 0.86;
+  const { R, wall, L } = q.work.size, r = Math.min(CELL.r, Math.max(0.05, R)), pieces = casePieces(grainOf(q.work.size), 'waam'), H = Math.min(CELL.tall, Math.max(0.15, L / pieces)), t0 = wall + 0.0035, group = new THREE.Group(), b = makeBag(), xt = 0.42 + 0.35 * r, Y = 0.74, rt = Math.max(0.34, r + 0.13), base = Y + 0.035, xb = xt - r - 1.12, zb = -0.22, foot = 0.22 + 0.42 * H, sh: V3 = [xb, foot + 0.50, zb], hood = base + H + 0.86;
   // ---- the table: a pedestal with its drive, a bearing, and the earth cable of the arc ----
   b.box('body', DARK, [0.94, 0.05, 0.78], [xt, 0.025, 0], { r: 0.6 }); b.box('body', BLUE, [0.62, Y - 0.24, 0.52], [xt, 0.05 + (Y - 0.24) / 2, 0], { r: 0.42, c: 0.016 }); b.box('body', 0x364955, [0.44, Y - 0.40, 0.02], [xt, 0.05 + (Y - 0.24) / 2, 0.262], { r: 0.42, c: 0.006 }); b.bar('body', DARK, 0.22, 0.11, [xt, Y - 0.135, 0], 'y', { r: 0.45, c: 0.012 }); b.bar('metal', 0x84898c, 0.17, 0.04, [xt, Y - 0.062, 0], 'y', { r: 0.34 }); b.bar('body', TONE.dark, 0.085, 0.30, [xt + 0.44, 0.34, 0], 'x', { r: 0.45, c: 0.014 }); for (let i = 0; i < 7; i++) b.bar('body', 0x363c41, 0.093, 0.010, [xt + 0.37 + 0.030 * i, 0.34, 0], 'x', { r: 0.5 });
   // ---- behind it: a curtain of dark strips, so that nobody looks into the arc, on a frame ----
