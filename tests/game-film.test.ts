@@ -96,7 +96,14 @@ test('the cues of the film do nothing until somebody listens', () => {
   const heard: string[] = []; filmCue('pen'); hearFilm((n) => heard.push(n)); filmCue('weld'); filmCue('done'); hearFilm(null); filmCue('tick'); assert.deepEqual(heard, ['weld', 'done']); for (const v of Object.values(FILM_CUES)) assert.ok(v.length > 30);
 });
 
+test('a newcomer understands every line: one short sentence, no trade words, no sizes, and the days stand beside the name', () => {
+  const trade = /\b(insert|housing|closure|flange|bore|penetrant|borescope|ultrasonic|mandrel|yoke|torch bead|lathe|spindle|pores?|anneal\w*|HIP|isostatic|powder bed|deposit\w*|insulation|port|phenolic|graphite|alloy|D6AC|\d+ ?mm|MPa|peak|chamber|vessel|tool steel|MEOP)\b/i, all = new Map<string, string>();
+  for (const d of [...routes, ...strange]) for (const n of [1, 8]) { const f = filmOf(planned(d, n), d); for (const s of f) { all.set(s.name, s.say); assert.ok(/^[A-Z][^.!?;:]*(: [^.!?;:]*)?\.$/.test(s.say) && s.say.length <= 60 /* one row on a phone */, `“${s.say}” ${s.say.length}`); assert.ok(!trade.test(`${s.name} ${s.say}`), `${s.name}: ${s.say}`); }
+    for (const [i, s] of f.entries()) { const later = f.some((q, j) => j > i && q.step === s.step), shared = f.some((q, j) => j !== i && q.step === s.step); if (later) assert.equal(s.takes, '', s.name); else assert.match(s.takes, shared ? /^(\d+ days? in all|meanwhile)$/ : /^(\d+ days?|meanwhile)$/, s.name); if (s.takes === 'meanwhile') assert.ok(['closure', 'nozzle'].includes(s.step), `${s.name} is made beside the rest`); } }
+  assert.ok(all.size >= 22, `${all.size} scenes with a line`);
+});
+
 test('of the charge the film shows only the result, and says where it is made', () => {
   const text = ['src/lib/game/film.ts', 'src/lib/game/filmcues.ts', 'src/game/hall/film/board.ts', 'src/game/hall/film/assembly.ts', 'src/game/hall/film/shaping.ts'].map((f) => readFileSync(f, 'utf8')).join('\n'); for (const w of [/\bmix(ing|er|ed)\b/i, /\bpour/i, /\bcur(e|ed|ing)\b/i, /\bmandrel\b(?=[^\n]*charge)/i, /\bvacuum/i, /\bbinder/i, /\boxidi[sz]er/i, /°C/]) assert.ok(!w.test(text), String(w));
-  for (const d of [...routes.slice(0, 6), ...strange.slice(0, 6)]) { const c = filmOf(planned(d), d).filter((s) => s.act === 'charge'); assert.equal(c.length, 1); assert.match(c[0].say, /^This is done in another building\. The drawing shows the result: /); assert.equal(c[0].station, null); }
+  for (const d of [...routes.slice(0, 6), ...strange.slice(0, 6)]) { const c = filmOf(planned(d), d).filter((s) => s.act === 'charge'); assert.equal(c.length, 1); assert.equal(c[0].say, 'This is done in another building.'); assert.equal(c[0].station, null); }
 });
