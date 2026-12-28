@@ -132,9 +132,14 @@ interface Run { times: number[]; rows: Float32Array[] }
 const coverIn = (d: MotorDesign) => (segmentsOf(d).n > 1 ? 0 : coverOf(d));
 /** A place behind such a cover: how much of the insulation itself is charred and worn. */
 const less = (s: Spot, cover: number): Spot => (cover ? { ...s, char: Math.max(0, s.char - cover), worn: Math.max(0, s.worn - cover) } : s);
+/**
+ * The insulation of one real motor, which holds `k` times as well as that of the drawing: one that is k times as thick, drawn in the thickness of the drawing. It conducts and wears less by k and holds more heat by k, so the heat equation is
+ * that of the thicker layer to the last term, and every depth in a picture stays where the drawing has it.
+ */
+const heldBy = (q: ReturnType<typeof insulOf>, k = 1) => (k === 1 ? q : { ...q, heat: { ...q.heat, k: q.heat.k / k, rho: q.heat.rho * k }, erosion: q.erosion / k });
 /** Solves places of the case of one motor. The gas gives the wall `heat` times what the Bartz correlation says. With a `run` the temperatures through the wall are kept, of every second step, and with a `trace` that of the metal at every step. */
 function solver(d: MotorDesign, f: Firing, metal: Solid, fine = 1, heat = 1) {
-  const P = propOf(d), rubber = insulOf(d), gas = gasIn(d, f), film = bartz(1, d.throatD, P), k0 = GRID.rubber * fine, k1 = GRID.metal * fine;
+  const P = propOf(d), rubber = heldBy(insulOf(d), f.insul), gas = gasIn(d, f), film = bartz(1, d.throatD, P), k0 = GRID.rubber * fine, k1 = GRID.metal * fine;
   return (q: Place, run?: Run, trace?: Trace): Spot => {
     const from = Math.min(q.from, gas.end), last = gas.end + Math.max(COOL, (0.6 * (q.t / 1000) ** 2 * rubber.heat.rho * rubber.heat.cp) / rubber.heat.k), Rg = caseRi(d) - q.t, hc = heat * film * heatRatio(Math.max(1, (2 * Rg) / d.throatD) ** 2);
     const { open } = q, rush = open && ((t: number) => heat * film * heatRatio(Math.max(1, open(t))));

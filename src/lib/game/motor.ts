@@ -115,8 +115,8 @@ export const cracksIn = (d: MotorDesign, c: Cracks | undefined): Cracks | undefi
 /** How the wear of the insulation goes with the pressure (heat.ts): as (p ÷ pRef)^m. The throat has a model of its own (erosion.ts). */
 export const THROAT_WEAR = { pRef: 7, m: 0.8 };
 /** `weldFlaw`: depth (mm) of a long lack-of-fusion flaw in the seam. The wall left under it carries the hoop load. */
-/** `built`: this motor against its drawing, as ratios (1 is nominal): burn rate, burning area, throat area, wall, strength. */
-export interface Built { rate: number; area: number; throat: number; wall: number; strength: number }
+/** `built`: this motor against its drawing, as ratios (1 is nominal): burn rate, burning area, throat area, wall, strength. `insul`: how well its insulation holds the heat back, as so many times the thickness that is drawn; absent means as drawn. */
+export interface Built { rate: number; area: number; throat: number; wall: number; strength: number; insul?: number }
 /**
  * The parts of the model that can be switched off, so that the effect of each one alone can be tested and shown (`erosion: 0` does it for erosive
  * burning). separation: the thrust once the jet has left the wall (off: a cone that always flows full, and no thrust below P_THRUST). combustion:
@@ -158,6 +158,7 @@ export interface Firing {
   propMass: number; // kg, as built: the burning area summed over the web is the volume of the charge, so more area at every web is more charge
   areaRatio: number; // largest ÷ smallest burning area over the main burn, without cracks
   throat?: ThroatLog; // what the throat went through. None where it stays as drawn
+  insul?: number; // how well the insulation of this motor holds, as in Built: the heat model reads it (heat.ts). Absent: as drawn
 }
 
 /** The motor of the look test. It meets the impulse, diameter and burning-area lines of the sample contract. */
@@ -382,7 +383,7 @@ export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBac
   const main = bb.steps.filter((s) => s.burnArea > 0 && s.y <= bb.web + 1e-9).map((s) => s.burnArea), peak = Math.max(...frames.map((f) => f.pHead)), [from, to] = actionOf(frames, peak);
   return {
     bb, frames, tempC: c.tempC, burst, weakest, burstPressure, impulse, peak, burnTime: frames[frames.length - 1].t, action: to - from,
-    propMass: bb.propVolume * 1e-9 * pr.rhoP * (off('mass') ? 1 : as.area), areaRatio: Math.max(...main) / Math.min(...main), ...(log.t.length ? { throat: log } : {}),
+    propMass: bb.propVolume * 1e-9 * pr.rhoP * (off('mass') ? 1 : as.area), areaRatio: Math.max(...main) / Math.min(...main), ...(log.t.length ? { throat: log } : {}), ...((as.insul ?? 1) !== 1 ? { insul: as.insul } : {}),
   };
 }
 /**

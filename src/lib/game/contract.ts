@@ -532,8 +532,8 @@ export function startOf(d: MotorDesign, f: Firing, bb: BurnBack, c: FiringCondit
   return { p: a.pHead, even, eta: a.eta, say };
 }
 
-/** One standard deviation of each ratio: burn rate 1%, burning area 0.3%, throat area 0.3%, wall 1.5%, strength 2%. */
-export const SCATTER: Built = { rate: 0.01, area: 0.003, throat: 0.003, wall: 0.015, strength: 0.02 };
+/** One standard deviation of each ratio: burn rate 1% (of its lot and of the motor together, see LOT in make.ts), burning area 0.3%, throat area 0.3%, wall 1.5%, strength 2%, and how well the insulation holds 5%. */
+export const SCATTER: Required<Built> = { rate: 0.01, area: 0.003, throat: 0.003, wall: 0.015, strength: 0.02, insul: 0.05 };
 
 /** What a design comes to as a bid for an order: its mass, and the plan of the batch with cost, days and the share of motors lost (burst, burned through, short of impulse or not delivered). It does not say whether the lines are met. */
 export function bidOf(d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), sound: Basis = basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), n?: number, floor?: Floor): Bid & { plan: Plan; basis: Basis } {
