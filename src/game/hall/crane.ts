@@ -28,9 +28,9 @@ function slings(b: Bag, L: number, R: number, drop: number) { const x0 = Math.mi
 export function makeCrane(first: HallPlan, M: Record<Stuff, THREE.Material>) {
   const group = new THREE.Group(), part = (f: (b: Bag) => void) => { const b = makeBag(); f(b); const g = b.done(M, false); group.add(g); return g; }; group.name = 'crane';
   const beam = part(bridge), cart = part(crab), ropes = part((b) => { for (const s of [-1, 1]) for (const t of [-0.05, 0.05]) b.rod('metal', 0x55585b, [s * 0.09, 0, t], [s * 0.07, -1, t], 0.006, { seg: 6, r: 0.5 }); }), hook = part(block), load = new THREE.Group(); hook.add(load); load.visible = false;
-  let plan = first, legs: Leg[] | null = null, t = 0, leg = 0, wait: number = CRANE.first, away = false, held = false, dress: Work | null = null, want = false, r = rng(77), a = [0, 0], v = [0, 0], was = [0, 0], speed = [0, 0]; const at = { x: 0, z: 0, y: CRANE.hang as number };
+  let plan = first, legs: Leg[] | null = null, t = 0, leg = 0, wait: number = CRANE.first, away = false, held = false, last = [0, 0, 0], dress: Work | null = null, want = false, r = rng(77), a = [0, 0], v = [0, 0], was = [0, 0], speed = [0, 0]; const at = { x: 0, z: 0, y: CRANE.hang as number };
   const lay = () => { beam.position.x = at.x; cart.position.set(at.x, 0, at.z); const top = Y + 0.5, up = at.y + 0.42; ropes.position.set(at.x, top, at.z); ropes.scale.y = top - up; ropes.rotation.set(a[1], 0, a[0]); hook.position.set(at.x + (top - up) * Math.sin(a[0]), top - (top - up) * Math.cos(a[0]) * Math.cos(a[1]) - 0.42, at.z - (top - up) * Math.sin(a[1])); hook.rotation.set(a[1] * 0.6, 0, a[0] * 0.6); };
-  const home = () => { Object.assign(at, homeOf(plan), { y: CRANE.hang }); a = [0, 0]; v = [0, 0]; speed = [0, 0]; was = [at.x, at.z]; legs = null; away = false; load.visible = false; lay(); }; home();
+  const home = () => { Object.assign(at, homeOf(plan), { y: CRANE.hang }); a = [0, 0]; v = [0, 0]; speed = [0, 0]; was = [at.x, at.z]; legs = null; away = false; load.visible = false; last = [at.x, at.y, at.z]; lay(); }; home();
   /** The case on the hook: built when there is one to carry, of the player's own size. */
   const dropOf = () => { const { R, L } = dress!.size; return 0.30 + R + 0.36 * Math.min(L, 2.0); }, hang = () => { if (load.children.length || !dress) return; const { R, L, wall } = dress.size, drop = dropOf(), b = makeBag(); slings(b, L, R, drop); const g = b.done(M, false), tube = new THREE.Mesh(dress.tube(L, R, wall, 64), dress.M.case); tube.position.y = -drop; load.rotation.y = slewOf(L); load.add(g, tube); };
   const unhang = () => { for (const o of [...load.children]) { o.removeFromParent(); if (!o.userData.theirs) o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); } };
@@ -63,6 +63,8 @@ export function makeCrane(first: HallPlan, M: Record<Stuff, THREE.Material>) {
       if (legs) { t += h; const q = hookAt(legs, t); at.x = q.x; at.z = q.z; at.y = q.y; load.visible = q.load; if (q.leg !== leg) { if (leg) cue(q.leg); leg = q.leg; } if (q.done) { legs = null; leg = 0; const o = homeOf(plan); away = Math.hypot(at.x - o.x, at.z - o.z) > 0.1; } }
       swing(h); lay();
     },
+    /** Once after each step, `dt` s long: what is heard for as long as it moves, which is its motors along the hall, and its hoist. A crane that is put somewhere else at once has not moved. */
+    hum(dt: number) { const h = Math.max(dt, 1e-3), v = Math.hypot(at.x - last[0], at.z - last[2]) / h, up = Math.abs(at.y - last[1]) / h, p = [at.x, RAIL, at.z] as const; last = [at.x, at.y, at.z]; if (v > 0.05 && v < 9) propCue('crane-run', p); if (up > 0.03 && up < 6) propCue('crane-hoist', p); },
     /** For the tests and the pictures. */ get now() { return { x: at.x, y: at.y, z: at.z, load: load.visible, running: !!legs, wait, away }; }, /** Set off now. */ go() { wait = 0; },
     dispose() { unhang(); },
   };

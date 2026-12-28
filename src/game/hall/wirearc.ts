@@ -66,7 +66,7 @@ export function wireStation(q: Shop): Station {
       reach(x - 0.10 * away, y + 0.16 * away, 0); arc.mesh.visible = sparks.mesh.visible = on; arc.mesh.position.set(x, y - 0.004, 0); tip[1] = base + top; arc.u.uT.value = clock; group.localToWorld(at.set(x, y, 0)); sparks.set(clock, at.toArray(), 0, on ? 1 : 0);
       wisp.mesh.visible = cool > 0.02; wisp.u.uT.value = clock; wisp.u.uFrom.value.copy(at); wisp.u.uK.value = 0.13 * cool; q.lamp.at.set(at.x - 0.03, at.y + 0.10, at.z + 0.08); q.lamp.color.setRGB(0.68, 0.81, 1); q.lamp.power = on ? 1.5 * (0.82 + 0.18 * Math.sin(clock * 61) * Math.sin(clock * 37.7)) : 0;
     },
-    hide() { arc.mesh.visible = sparks.mesh.visible = wisp.mesh.visible = false; live = false; }, say: () => `${pieces > 1 ? `Piece 1 of ${pieces}. ` : ''}Height ${mm(H * (from + (1 - from) * done))} of ${mm(H)}`,
+    hide() { arc.mesh.visible = sparks.mesh.visible = wisp.mesh.visible = false; live = false; }, say: () => `${pieces > 1 ? `Piece 1 of ${pieces}. ` : ''}Height ${mm(H * (from + (1 - from) * done))} of ${mm(H)}`, works: () => live,
     paint: (g, w, h) => sheet(g, w, h, 'Wire arc cell', [['Diameter', mm(2 * R)], ['Wall now', `about ${mm(t0, 1)}`], ['Wall wanted', mm(wall, 1)], ['Height', `${mm(H * (from + (1 - from) * done))} of ${mm(H)}`]], done),
     dispose() { tube.geometry.dispose(); metal.dispose(); q.world.remove(sparks.mesh, wisp.mesh); },
   };

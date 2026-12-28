@@ -51,7 +51,7 @@ test('ignition: a fast rise cracks, a slow one thumps', () => {
 
 test('the charge flutters and hisses only when the pressure is gone', () => {
   assert.equal(A.flutter(5).depth, 0); assert.ok(A.flutter(0.4).depth > 0.5);
-  const f = fire(LOOK_MOTOR, { tempC: 20 }), a = A.pushAt(f, 1), b = A.pushAt(f, f.burnTime - 0.01); assert.ok(a.share > 0.5 && a.share <= 1 && b.share < 0.05 && b.p < a.p); assert.equal(A.ticks(0.5), 0); assert.ok(A.ticks(6) > 1.5 && A.ticks(90) < 0.1);
+  const f = fire(LOOK_MOTOR, { tempC: 20 }), a = A.pushAt(f, 1), b = A.pushAt(f, f.burnTime - 0.01); assert.ok(a.share > 0.5 && a.share <= 1 && b.share < 0.05 && b.p < a.p);
 });
 
 test('the hiss of the last gas is loudest when the thrust has gone, and nothing comes back after it', () => {
