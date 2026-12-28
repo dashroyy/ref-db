@@ -38,10 +38,10 @@ test('the saved list survives broken entries, and is held to its length', () => 
 test('every size and every line of the contract is explained, in few words', () => {
   for (const f of FIELDS) assert.ok(wordFor(f.label), f.label);
   for (const c of review(LOOK_MOTOR).checks) assert.ok(wordFor(c.label), c.label);
-  for (const w of ['Your call', 'Rival', 'Points', 'Cost', 'Days', 'Reliability', 'Motors lost', 'Cost of one', 'Acceptance firing']) assert.ok(wordFor(w), w); // the terms of an order, its call and its score
+  for (const w of ['Your call', 'Rival', 'Points', 'Offer', 'Weight', 'Cost', 'Delivery', 'Failures', 'Motors lost', 'Cost of one', 'First firing']) assert.ok(wordFor(w), w); // the terms of an order, its call and its score
   // the words of the firing: what they say is what the model does, and what the game has invented is called a game value
   for (const w of ['Action time', 'Burn time', 'Burn, action and total time', 'Delivered c* and stay time', 'c* efficiency', 'L* and margin against puffing', 'Exit ÷ outside pressure', 'Jet off the wall', 'Combustion not finished', 'Standard specific impulse', 'Hot case: strength ÷ pressure', 'Metal behind the throat', 'Action time, at least', 'Action time, at most']) assert.ok(wordFor(w), w); assert.equal(wordFor('Burn time, at least'), undefined);
-  for (const w of ['Delivered c* and stay time', 'c* efficiency', 'Combustion not finished', 'Hot case: strength ÷ pressure', 'Wear, graphite is 1', 'Cost', 'Days', 'Motors lost', 'Held by']) assert.match(WORDS[w], /game values?/, w); assert.match(WORDS['Standard specific impulse'], new RegExp(`${STANDARD.p.toFixed(1)} MPa in the chamber.*half-angle of 0°`));
+  for (const w of ['Delivered c* and stay time', 'c* efficiency', 'Combustion not finished', 'Hot case: strength ÷ pressure', 'Wear, graphite is 1', 'Cost', 'Delivery', 'Motors lost', 'Held by']) assert.match(WORDS[w], /game values?/, w); assert.match(WORDS['Standard specific impulse'], new RegExp(`${STANDARD.p.toFixed(1)} MPa in the chamber.*half-angle of 0°`));
   for (const w of ['Tip diameter', 'Slot tip diameter']) assert.match(WORDS[w], /is the web: when it has burned the flame is at the case, and only the slivers are left\.$/);
   assert.match(WORDS['Your call'], new RegExp(`100 points when exact, and none when it is ${100 * CALL_SPAN}% off`));
   // a label brings its limits along

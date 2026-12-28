@@ -1,7 +1,7 @@
 // The campaign on the page: its list in the contracts window, and what the report of a batch says about the decision on which its order turned. What it says is worked out in src/lib/game/campaign.ts.
 //
 //   campaignPage(body, hooks)         the page of the board: nine rows, in the order in which they are best played, and none is locked. A row opens to the paper of its order
-//   letterOf(mission, site, …)        the text on that paper: what the customer writes, the first draft, and what to read
+//   letterOf(mission, site, …)        what stands under the contract itself (letter.ts): the first draft, and what to read
 //   reads(word, pages, site)          links to sections of the site, also for the card in the panel (panel.ts)
 //   lessonOf(code, side, shots, site) the debrief of a batch, for its report (rack.ts), or null for an order that is not of the campaign
 import { leadTo, type Lead } from './chiefside.ts';
@@ -15,16 +15,16 @@ import { badge } from './brand.ts';
 import { firm } from './company.ts';
 import { batchPays, pounds } from '../lib/game/company.ts';
 import { h } from './dom.ts';
-import { lettered, named } from './words.ts';
+import { named } from './words.ts';
 import { PHASE_SAYS } from '../lib/game/missions.ts';
 
 /** What a phase of the campaign is, for the box of its name. */
-export const phaseSays = (name: string) => { const s = PHASE_SAYS[name] ?? ''; return `${s[0].toUpperCase()}${s.slice(1)}. A phase of a motor project, as the website around this game teaches it. This contract turns on one decision of it.`; };
+export const phaseSays = (name: string) => { const s = PHASE_SAYS[name] ?? ''; return `${s[0].toUpperCase()}${s.slice(1)}. This is what the contract is about. The website around this game has pages on it.`; };
 
 /** "Read first: Trade study, “Musts and wants”; …", each page a link to that section of the site. */
 export const reads = (word: string, pages: Page[], site: string) => h('p', { className: 'pages' }, h('b', {}, `${word}: `), ...pages.flatMap((p, i) => [i ? '; ' : '', h('a', { href: `${site}${p.slug}/#${anchorOf(p.part)}`, target: '_blank', rel: 'noopener' }, `${p.title}, “${p.part}”`)]), '.');
 /** `fresh`: the player has no design for it yet, so the first draft would come on the bench. `done`: a customer has taken a batch. */
-export const letterOf = (m: Mission, site: string, fresh: boolean, done: boolean): Node[] => [h('p', {}, ...lettered(m.order.text.join(' '))), ...(fresh ? [h('p', {}, m.bench)] : []), reads('Read first', m.before, site), ...(done ? [reads('Read on', m.after, site)] : [])];
+export const letterOf = (m: Mission, site: string, fresh: boolean, done: boolean): Node[] => [...(fresh ? [h('p', { className: 'bench' }, m.bench)] : []), reads('Read first', m.before, site), ...(done ? [reads('Read on', m.after, site)] : [])];
 
 /** `paper`: the card of an order as on the other page of the board. `now`: the code of the order on the bench. `open`: the rows that are open, so that they stay so when the page is drawn again. */
 export interface CampaignHooks { career: Career; now: string; open: Set<string>; has(code: string): boolean; paper(m: Mission): HTMLElement }
@@ -36,9 +36,9 @@ export function campaignPage(body: HTMLElement, q: CampaignHooks) {
     const { m } = s, who = CUSTOMERS[m.order.customer].name, paid = pounds(batchPays(m.order)), box = h('details', { className: `stage${s.next ? ' at' : ''}`, 'data-k': m.code, open: q.open.has(m.code) }, h('summary', { 'aria-label': `${m.n}, ${m.name}: ${m.order.title}. ${who}. A delivery pays ${paid}. ${words(s)}` }, h('span', { className: 'n' }, String(m.n)), h('b', {}, ...named(m.name, phaseSays(m.name))), h('span', {}, m.order.title), h('small', { className: 'for' }, badge(m.order.customer, 18), who), h('small', { className: 'pays', title: `A delivery pays ${paid} for the whole batch of ${m.order.qty}` }, `pays ${paid}`), h('span', { className: 'state' }, ...state(s))));
     const fill = () => { if (box.open && box.childElementCount === 1) box.append(q.paper(m)); }; fill(); box.ontoggle = () => { fill(); q.open[box.open ? 'add' : 'delete'](m.code); }; return box; // the paper is made when somebody looks at it
   };
-  body.replaceChildren(h('p', {}, 'Nine contracts, written by hand. Eight of them follow the phases of a motor project, as the website around this game teaches them: from Select, the choice of the materials, to Release, the checks and papers. Each turns on one decision, and the last one needs all of them. You can take them in any order: the list only suggests one.'),
+  body.replaceChildren(h('p', {}, 'Nine contracts, from easy to hard. Each one is about one decision in the making of a motor, and the last one needs all of them. You can take them in any order.'),
     h('div', { className: 'lead' }, h('h3', {}, 'The campaign'), h('p', { className: 'hint' }, won === all.length ? 'All nine are delivered. Each keeps your best score, and can be taken again.' : `${won} of ${all.length} delivered.`), h('ol', { className: 'steps', 'aria-hidden': 'true' }, ...all.map((s) => h('li', { className: s.done ? 'done' : s.next ? 'at' : '' })))),
-    h('div', { className: 'stages' }, ...all.map(row)), h('p', { className: 'hint' }, 'The results count in your career and in the books of your company, like those of every other order. Customers, rivals and their bids are invented. Costs, days and points are game values.'));
+    h('div', { className: 'stages' }, ...all.map(row)), h('p', { className: 'hint' }, 'The results count in your career and in the books of your company, like those of every other contract. Customers and rivals are invented. Costs, days and points are game values.'));
 }
 
 /** The decision of an order of the campaign in short, for the line at the top of the report (lib/game/decided.ts), or null for another order. */

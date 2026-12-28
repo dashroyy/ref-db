@@ -53,7 +53,7 @@ export interface Now { seen: boolean; who: Who; m: Moment; act: Act | null; /** 
 const LOW = 8, HIGH = 36, HELD = [PARTS.hat, PARTS.hair, PARTS.board] as number[], keep = new Float32Array(PARTS.many), aid = new Float32Array(PARTS.many);
 const figure = (o: Float32Array, n: number, b: Bit, t: number, clock: number, face: { h: number; k: number } | null = null) => joints(o, n, b.who, momentOf(b, t), b.act ? { act: b.act, t: Math.min(t, b.b) - b.a, k: 1 } : null, clock, face);
 /** The joints in `out` from `n` on grow out of those in `from`, `e` from 0 to 1. */
-export const grow = (out: Float32Array, n: number, from: Float32Array, e: number) => { for (let j = LOW; j < HIGH; j++) if (!HELD.includes(j)) out[n + j] = from[j] + (out[n + j] - from[j]) * e; for (const j of [PARTS.roll, PARTS.wheel]) { const a = near(from[j], out[n + j]); out[n + j] = a + (out[n + j] - a) * e; } };
+export const grow = (out: Float32Array, n: number, from: Float32Array, e: number) => { for (let j = LOW; j < HIGH; j++) if (!HELD.includes(j)) out[n + j] = from[j] + (out[n + j] - from[j]) * e; for (const j of [PARTS.roll, PARTS.wheel]) { const a = near(from[j], out[n + j]); out[n + j] = a + (out[n + j] - a) * e; } for (let j = PARTS.squash; j <= PARTS.lift; j++) out[n + j] = from[j] + (out[n + j] - from[j]) * e; };
 export const drawBit = (l: readonly Bit[], k: number, t: number, clock: number, o: Float32Array, n: number, face: { h: number; k: number } | null = null) => { const b = l[k], p = l[k - 1]; figure(o, n, b, t, clock, face); if (p && !p.hid && t < b.a + b.fade) { figure(keep, 0, p, p.b, clock, face); grow(o, n, keep, smooth(b.a, b.a + b.fade, t)); } };
 
 // ---- the plan ----

@@ -3,12 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { record, readCareer, newCareer, rankOf, resultOf, sentOf, shareText, type Career, type Done } from '../src/lib/game/career.ts';
-import { MARGIN, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, broughtOf, cleanName, entryOf, growthOf, ideaFor, incomeOf, ledgerOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMoney, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money } from '../src/lib/game/company.ts';
+import { MARGIN, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, broughtOf, cleanName, entryOf, growthOf, incomeOf, ledgerOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMoney, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money } from '../src/lib/game/company.ts';
 import { PRICE } from '../src/lib/game/cost.ts';
 import { CONTRACT, deliver, fireOne } from '../src/lib/game/contract.ts';
 import { readLink } from '../src/lib/game/link.ts';
 import { stream } from '../src/lib/game/make.ts';
 import { SHAPES } from '../src/lib/game/mark.ts';
+import { ideaFor } from '../src/lib/game/styles.ts';
 import { LONGEST, cleanLetters, lettersOf } from '../src/lib/game/naming.ts';
 import { CUSTOMERS, GENERATOR, codeFor, makeOrder } from '../src/lib/game/orders.ts';
 import { medalFor, scoreOf, tally, type Score } from '../src/lib/game/score.ts';
@@ -99,7 +100,7 @@ test('the company cannot end: in the red there is a letter from the bank and not
 const OLD = JSON.stringify({ done: [{ code: '0-demo', title: 'Boost motor, demonstration batch', customer: 'halden', level: 0, total: 71, medal: 'gold', when: '2026-12-20T10:00:00.000Z' }, { code: '2-0k3f9', title: 'Sled motor', customer: 'corrow', level: 2, total: 88, medal: 'platinum', when: '2026-12-22T10:00:00.000Z', daily: '2026-12-22', v: 2 }, { code: '3-abcde', title: 'Late order', customer: 'osmund', level: 3, total: 40, medal: 'bronze', when: '2026-12-23T10:00:00.000Z', v: 3 }], streak: { n: 1, best: 4, last: '2026-12-22' } });
 
 test('a career from before the books keeps every byte, and its results have no money instead of 0', () => {
-  const c = readCareer(OLD); assert.equal(JSON.stringify(c), OLD); assert.ok(ledgerOf(c).every((e) => e.money === null)); const b = booksOf(c); assert.deepEqual([b.contracts, b.before, b.turnover, b.result], [0, 3, 0, 0]); assert.equal(growthOf(c).index, 1, 'its contracts count for the size'); assert.equal(standingOf(c, 'corrow').say, 'Asks you to bid');
+  const c = readCareer(OLD); assert.equal(JSON.stringify(c), OLD); assert.ok(ledgerOf(c).every((e) => e.money === null)); const b = booksOf(c); assert.deepEqual([b.contracts, b.before, b.turnover, b.result], [0, 3, 0, 0]); assert.equal(growthOf(c).index, 1, 'its contracts count for the size'); assert.equal(standingOf(c, 'corrow').say, 'Asks you for an offer');
   // the same number again: it was drawn anew since, so it is another contract. The old medal stays as it was, and the new delivery has a line of its own
   const was = c.done[1], n = record(c, done('2-0k3f9', 60, { money: paid(60) })); assert.equal(n.done[1], was); assert.equal(n.done.length, 4); assert.equal(n.done[3].total, 60); assert.equal(n.done[3].money!.total, 60); assert.equal(booksOf(n).result, 10e3); assert.equal(booksOf(n).before, 3); assert.deepEqual(readCareer(JSON.stringify(n)), n);
   const m = record(c, sent('2-0k3f9')); assert.equal(booksOf(m).back, 1); assert.equal(m.done[1], c.done[1]); assert.equal(ledgerOf(m).length, 4); assert.deepEqual(readCareer(JSON.stringify(m)), m);

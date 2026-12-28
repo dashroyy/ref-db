@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 // the labels and the screens of the machines are drawn on canvases: here they are drawn on nothing
 { const pen: unknown = new Proxy(() => pen, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : pen), set: () => true, apply: () => pen }); (globalThis as Record<string, unknown>).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => pen, style: {} }) }; }
-const { makeProps } = await import('../src/game/props/round.ts'), { CUES, hearProps } = await import('../src/game/props/cue.ts'), { rangePlace } = await import('../src/game/camera.ts'), { BESIDE, CORNERS, apart } = await import('../src/game/hall/corners.ts'), { weldStation } = await import('../src/game/hall/weld.ts'), { makeCrane } = await import('../src/game/hall/crane.ts'), { dockOf, driven } = await import('../src/game/hall/drive.ts');
+const { makeProps } = await import('../src/game/props/round.ts'), { CUES, hearProps, propCue, unheard } = await import('../src/game/props/cue.ts'), { rangePlace } = await import('../src/game/camera.ts'), { BESIDE, CORNERS, apart } = await import('../src/game/hall/corners.ts'), { weldStation } = await import('../src/game/hall/weld.ts'), { makeCrane } = await import('../src/game/hall/crane.ts'), { dockOf, driven } = await import('../src/game/hall/drive.ts');
 import { BEACON, FLAG, GATE, SIREN_AT, VAN, WALL, closedAt, lampAt, layoutOf, propBlocks, ticksOf, type Spot } from '../src/lib/game/props.ts';
 import { CRANE, carryOver, carrying, homeOf, hookAt, lastsOf, leaving, slewOf, strolling, turnAt, type Leg, type Place } from '../src/lib/game/hallcrane.ts';
 import { HALL, cornersOf, hallFor, spotOf, type CornerKey, type StationKey } from '../src/lib/game/hallplan.ts';
@@ -56,6 +56,11 @@ test('less movement: no birds, and the beacon only shines; and the same firing t
   const made = () => { const p = makeProps(new THREE.Scene()); p.place(spotOf_(200, 1.32)); p.world(2, 4, false); return p; }, quiet = fire(made(), { calm: true }); assert.ok(!quiet.heard.some(([n]) => n === 'birds')); assert.ok(quiet.seen.every((s) => s.now.birds < 0));
   const a = fire(made()), b = fire(made()); assert.deepEqual(a, b); const slow = fire(made(), { dt: 0.1 }); assert.deepEqual(slow.heard.map(([n]) => n).filter((n) => n !== 'tick'), a.heard.map(([n]) => n).filter((n) => n !== 'tick'));
   const joined = made(); joined.again(); joined.step(0.02, false, { t: 1, fired: true, end: 4, lost: false }, wind, exit); assert.equal(joined.now.gate, 0, 'a firing that is joined late finds the barrier down'); assert.equal(joined.now.flag, 1);
+});
+
+test('what is not drawn, or does not move, is not heard: on Low, on a phone, and with less movement', () => {
+  const names = (l: number, phone: boolean, calm = false) => { const p = makeProps(new THREE.Scene()); p.place(spotOf_(200, 1.32)); p.world(0, 4, false); p.quality(l, phone); return new Set(fire(p, { calm }).heard.map(([n]) => n)); }, small = ['lamp', 'birds', 'beacon-on', 'beacon-off'], all = names(2, false);
+  for (const k of small) assert.ok(all.has(k), k); for (const few of [names(0, false), names(3, true)]) for (const k of all) assert.equal(few.has(k), !small.includes(k), k); const calm = names(2, false, true); for (const k of ['birds', 'beacon-on', 'beacon-off']) assert.ok(!calm.has(k), k); assert.ok(calm.has('gate-down') && calm.has('tick'));
 });
 
 test('the things follow the motor on the stand, and are only built again when they have to be', () => {
@@ -118,6 +123,18 @@ test('the crane waits at home, goes by itself now and then, stands for the peopl
   const M = shopOf(200, 1, 0.002).surface.M, plan = PLANS[1], made = () => { const c = makeCrane(plan, M); c.dress(shopOf(200, 1, 0.002).work); return c; }, run = (c: ReturnType<typeof made>, s: number, busy = false, play = false) => { const out: number[][] = []; for (let i = 0; i < s / 0.05; i++) { c.step(0.05, busy, play); out.push([c.now.x, c.now.y, c.now.z]); } return out; }, h = homeOf(plan), home = (c: ReturnType<typeof made>) => Math.hypot(c.now.x - h.x, c.now.z - h.z) < 1e-6;
   const a = made(), b = made(), pa = run(a, 200); assert.deepEqual(pa, run(b, 200), 'the same each time'); assert.ok(pa.slice(0, (CRANE.first - 1) * 20).every((q) => q[0] === h.x)); assert.ok(pa.some((q) => Math.abs(q[0] - h.x) > 3)); for (let i = 1; i < pa.length; i++) assert.ok(Math.abs(pa[i][0] - pa[i - 1][0]) < 0.12); const c = made(); run(c, 200, true); assert.ok(home(c)); const d = made(); d.still(true); run(d, 200); d.bring(plan.spots[0], 1.6, 0); assert.ok(home(d) && !d.now.running);
   const e = made(); e.bring(null, 0, plan.spots[0].x); assert.ok(e.now.load); run(e, 6, false, true); assert.ok(e.now.load && !e.now.running); e.bring(plan.spots[1], 1.6, 0); assert.ok(!e.now.load); run(e, 12, false, true); assert.ok(home(e)); e.bring(null, 0, 0); run(e, 3, false, true); e.free(); assert.ok(home(e) && !e.now.load);
+});
+
+test('the crane is heard for as long as it moves, and a machine that is only built or stands still is not', () => {
+  const heard: string[] = []; hearProps((n) => { heard.push(n); }); const plan = PLANS[1], c = makeCrane(plan, shopOf(200, 1, 0.002).surface.M); c.dress(shopOf(200, 1, 0.002).work);
+  /** One picture. Returns what was asked for in it, and how fast the crane went, m/s. */
+  const one = (busy = false) => { const n = heard.length, a = { ...c.now }; c.step(0.05, busy, false); c.hum(0.05); const b = c.now; return { names: heard.slice(n), v: Math.hypot(b.x - a.x, b.z - a.z) / 0.05, up: Math.abs(b.y - a.y) / 0.05 }; };
+  for (let i = 0; i < 200; i++) assert.deepEqual(one().names, [], 'it stands at home'); c.go(); let runs = 0, hoists = 0, stops = 0; for (let i = 0; i < 1200; i++) { const q = one(); if (q.v > 0.06) { assert.ok(q.names.includes('crane-run'), `${i}`); runs++; } if (q.up > 0.04) { assert.ok(q.names.includes('crane-hoist')); hoists++; } if (q.names.includes('crane-stop')) stops++; if (q.v < 0.01 && q.up < 0.01) assert.ok(q.names.length <= 1, `${i}: ${q.names}`); } assert.ok(runs > 40 && hoists > 20 && stops === 1, `${runs} ${hoists} ${stops}`);
+  c.go(); for (let i = 0; i < 60; i++) one(); assert.deepEqual(one(true).names, [], 'put back at home at once, it has not moved'); assert.deepEqual(one(true).names, []);
+  unheard(() => { propCue('arc-on'); assert.throws(() => unheard(() => { throw new Error('no'); })); propCue('arc-on'); }); assert.ok(!heard.includes('arc-on')); propCue('arc-on'); assert.equal(heard.filter((n) => n === 'arc-on').length, 1);
+  // the four: a cue for each picture of the scanner, the clang of the press when the yoke is there, and works() while the machine can be heard
+  const round = (key: CornerKey) => { const s = CORNERS[key](shopOf(200, 0.985, 0.002)), out: [string, number][] = [], on: number[] = []; hearProps((n) => out.push([n, t])); let t = 0; s.hide(); for (; t < s.time; t += 0.02) { s.step(t, t); if (s.works!()) on.push(t); } s.dispose(); return { out, on, count: (n: string) => out.filter(([k]) => k === n).length, share: on.length / (s.time / 0.02) }; }, ct = round('ct'), hip = round('hip'), waam = round('waam'), lpbf = round('lpbf'); hearProps(null);
+  assert.ok(ct.count('ct-scan') === 60 && ct.count('ct-door') === 2, `${ct.count('ct-scan')} ${ct.count('ct-door')}`); assert.deepEqual(hip.out.map(([n]) => n), ['press-close', 'press-lock', 'press-gas', 'press-lock', 'press-close']); assert.deepEqual([waam.count('arc-on'), waam.count('arc-off'), lpbf.count('printer-coat'), lpbf.count('printer-fire')], [1, 1, 6, 6]); for (const q of [ct, hip, waam, lpbf]) assert.ok(q.share > 0.3 && q.share < 0.95, `${q.share}`);
 });
 
 test('nothing here names a maker, a sign bears no words, and only one place knows about sound', () => {

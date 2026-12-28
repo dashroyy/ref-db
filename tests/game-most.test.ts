@@ -29,7 +29,7 @@ test('the check and the report of the batch name the same line, and the same row
 
 test('it names rows, never the direction or the amount', () => {
   for (const { at, d, o, bid } of passing()) {
-    const m = mostOf(o, bid, d)!; assert.match(m.text, /^Most is left to win in the (mass|cost|time|reliability)( \(.+\))?\.$/, at); assert.ok(m.rows.length >= 1 && m.rows.length <= 6, `${at}: ${m.rows.length} rows`);
+    const m = mostOf(o, bid, d)!; assert.match(m.text, /^Most is left to win in the (weight|cost|delivery|failures)( \(.+\))?\.$/, at); assert.ok(m.rows.length >= 1 && m.rows.length <= 6, `${at}: ${m.rows.length} rows`);
     for (const { word, to } of m.rows) { assert.ok(word, `${at}: a row without a name, ${JSON.stringify(to)}`); assert.doesNotMatch(word, /\d|£|more|less|thicker|thinner|longer|shorter|cheaper|lighter|better|milder/i, at); if (to.choice) assert.ok(choiceOf(to.choice), at); }
   }
 });

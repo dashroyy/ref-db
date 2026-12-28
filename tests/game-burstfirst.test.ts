@@ -10,7 +10,7 @@ const at = (code: string, change: (d: MotorDesign) => MotorDesign = (d) => d) =>
 
 test('the draft of c-4 bursts when it is hot: that comes first, and the impulse follows from it', () => {
   const { r, b, keys } = at('c-4'); assert.ok(r.hot.burst && !r.cold.burst); assert.equal(r.checks[0].key, 'impulse', 'the order itself stays as it is'); assert.ok(!r.checks[0].pass);
-  assert.deepEqual(keys, ['burst', 'impulse']); assert.deepEqual([b!.only, b!.also], [['impulse'], []]); assert.equal(b!.says, 'The motor bursts when it is fired at +50 °C. Put this right first: “Total impulse” is missed only because of it.'); assert.equal(burstIn(r), b);
+  assert.deepEqual(keys, ['burst', 'impulse']); assert.deepEqual([b!.only, b!.also], [['impulse'], []]); assert.equal(b!.says, 'The motor bursts when it is fired at +50 °C. Put this right first: “Total push” is missed only because of it.'); assert.equal(burstIn(r), b);
 });
 test('a motor that bursts in every firing says so, and what is missed besides is told apart', () => {
   const thin = at('c-9', (d) => setField(d, 'wall', 0.45 * d.wall, true)); assert.match(thin.b!.says, /at every temperature of this check/); assert.match(thin.b!.says, /The other lines are worked out as if it held\.$/); assert.equal(thin.keys[0], 'burst'); assert.ok(thin.keys.includes('heat') && !thin.b!.only.includes('heat'));

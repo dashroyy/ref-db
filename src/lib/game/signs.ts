@@ -1,4 +1,4 @@
-// The symbols of the company logos, each one path in a box of 256 by 256, in six groups of twelve. Those of the first group, the duck and the kettle are drawn for this game.
+// The symbols of the company logos, each one path in a box of 256 by 256, in seven groups. Those of the motors, the duck and the kettle are drawn for this game.
 // The others are from Phosphor Icons (phosphoricons.com, the "fill" weight).
 
 /*! Phosphor Icons: MIT License, Copyright (c) 2023 Phosphor Icons. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
@@ -81,14 +81,38 @@ export const ARTS = {
   flower: { name: 'Flower', d: 'M210.35,129.36c-.81-.47-1.7-.92-2.62-1.36.92-.44,1.81-.89,2.62-1.36a40,40,0,1,0-40-69.28c-.81.47-1.65,1-2.48,1.59.08-1,.13-2,.13-3a40,40,0,0,0-80,0c0,.94,0,1.94.13,3-.83-.57-1.67-1.12-2.48-1.59a40,40,0,1,0-40,69.28c.81.47,1.7.92,2.62,1.36-.92.44-1.81.89-2.62,1.36a40,40,0,1,0,40,69.28c.81-.47,1.65-1,2.48-1.59-.08,1-.13,2-.13,2.95a40,40,0,0,0,80,0c0-.94-.05-1.94-.13-2.95.83.57,1.67,1.12,2.48,1.59A39.79,39.79,0,0,0,190.29,204a40.43,40.43,0,0,0,10.42-1.38,40,40,0,0,0,9.64-73.28ZM128,156a28,28,0,1,1,28-28A28,28,0,0,1,128,156Z' },
   tractor: { name: 'Tractor', d: 'M80,172a12,12,0,1,1-12-12A12,12,0,0,1,80,172Zm40,0a52,52,0,1,1-52-52A52.06,52.06,0,0,1,120,172Zm-24,0a28,28,0,1,0-28,28A28,28,0,0,0,96,172Zm152,16a36,36,0,0,1-71.77,4H144a8,8,0,0,1-8-8V172a68.07,68.07,0,0,0-68-68H40a8,8,0,0,1,0-16h8V56H40a8,8,0,0,1,0-16H160a8,8,0,0,1,0,16h-8V97.88l24,6.5V72a8,8,0,0,1,16,0v36.71l36.39,9.86.21.06A15.89,15.89,0,0,1,240,134v31.46A35.8,35.8,0,0,1,248,188Zm-20,0a16,16,0,1,0-16,16A16,16,0,0,0,228,188Z' },
   train: { name: 'Train', d: 'M184,24H72A32,32,0,0,0,40,56V184a32,32,0,0,0,32,32h8L65.6,235.2a8,8,0,1,0,12.8,9.6L100,216h56l21.6,28.8a8,8,0,1,0,12.8-9.6L176,216h8a32,32,0,0,0,32-32V56A32,32,0,0,0,184,24ZM84,184a12,12,0,1,1,12-12A12,12,0,0,1,84,184Zm36-64H56V80h64Zm52,64a12,12,0,1,1,12-12A12,12,0,0,1,172,184Zm28-64H136V80h64Z' },
+  // Drawn for the game later
+  split: { name: 'Split dart', d: 'M121 18L26 222l95-42zM135 18l95 204-95-42z' },
+  forward: { name: 'Two arrows', d: 'M16 40h62l66 88-66 88H16l66-88zM112 40h62l66 88-66 88h-62l66-88z' },
+  summit: { name: 'Summit', d: 'M128 26l42 76-24 20-20-17-32 25-8-6zM78 141l17 12 31-24 21 18 32-26 61 103H16z' },
+  prism: { name: 'Prism', d: 'M121 24v108L26 188zM135 24l95 164-95-56zM128 144l93 55a5 5 0 0 1-2 9H37a5 5 0 0 1-2-9z' },
+  brackets: { name: 'Two brackets', d: 'M24 24h142v44H68v98H24zM232 232H90v-44h98V90h44z' },
+  arches: { name: 'Arches', d: 'M20 224v-92a108 108 0 0 1 216 0v92h-34v-92a74 74 0 0 0-148 0v92zM70 224v-92a58 58 0 0 1 116 0v92h-34v-92a24 24 0 0 0-48 0v92z' },
+  halves: { name: 'Shifted halves', d: 'M14 121a93 93 0 0 1 186 0zM56 135h186a93 93 0 0 1-186 0z' },
+  waves: { name: 'Waves', d: 'M20 56c36-34 72-34 108 0s72 34 108 0v32c-36 34-72 34-108 0s-72-34-108 0zM20 112c36-34 72-34 108 0s72 34 108 0v32c-36 34-72 34-108 0s-72-34-108 0zM20 168c36-34 72-34 108 0s72 34 108 0v32c-36 34-72 34-108 0s-72-34-108 0z' },
+  steps: { name: 'Steps', d: 'M24 232v-52h52v-52h52V76h52V24h52v208z' },
+  blades: { name: 'Two blades', d: 'M121 238C36 204 14 112 52 22c46 44 69 118 69 216zM135 238c85-34 107-126 69-216-46 44-69 118-69 216z' },
+  pinwheel: { name: 'Pinwheel', d: 'M122 24L122 122A98 98 0 0 1 24 24zM232 122L134 122A98 98 0 0 1 232 24zM134 232L134 134A98 98 0 0 1 232 232zM24 134L122 134A98 98 0 0 1 24 232z' },
+  turbine: { name: 'Turbine', d: 'M128 100C122 66 136 34 172 20C178 58 168 88 146 107zM149.9 110.5C172.7 84.7 206.5 75.6 239.9 95.1C213.9 123.4 184.2 134.3 155.6 129zM155.3 134.2C189.8 135.9 217.9 156.7 223.5 194.9C185.1 192.3 158.1 175.9 144.5 150.2zM140.1 153.2C160.3 181.3 161.6 216.2 135.2 244.4C113.3 212.8 109.3 181.4 120.9 154.7zM115.9 153.2C106.5 186.5 80 209.2 41.5 206.2C52.6 169.4 74.6 146.7 102.7 139.1zM100.7 134.2C68.9 147.6 34.6 141.1 12.9 109.1C48.6 94.8 80.1 97.9 103.5 115.1zM106.1 110.5C75.8 94 59.5 63.1 71 26.3C104.4 45.3 121.7 71.8 122.8 100.8zM112 128a16 16 0 1 0 32 0a16 16 0 1 0-32 0z' },
+  fan: { name: 'Rays', d: 'M72.4 183.2L10.2 183.8A118 118 0 0 1 24.8 132.8L77.2 166.3A56 56 0 0 0 72.4 183.2zM87.7 151.1L37.6 114.2A118 118 0 0 1 80 82.2L101.7 140.6A56 56 0 0 0 87.7 151.1zM119.2 134.7L101.5 75A118 118 0 0 1 154.5 75L136.8 134.7A56 56 0 0 0 119.2 134.7zM154.3 140.6L176 82.2A118 118 0 0 1 218.4 114.2L168.3 151.1A56 56 0 0 0 154.3 140.6zM178.8 166.3L231.2 132.8A118 118 0 0 1 245.8 183.8L183.6 183.2A56 56 0 0 0 178.8 166.3zM88 190a40 40 0 0 1 80 0z' },
+  cuthex: { name: 'Cut hexagon', d: 'M128 16L216 66.8L31 173.6L31 72zM225 82.4L225 184L128 240L40 189.2z' },
+  bench: { name: 'Motor on a stand', d: 'M20 108a40 40 0 0 1 40-40h108v80H60a40 40 0 0 1-40-40zM178 78h12l46-22v104l-46-22h-12zM52 160h26v28H52zM132 160h26v28h-26zM24 200h176v26H24z' },
+  bolt: { name: 'Bolt', d: 'M74 18h108l18 28-18 28H74L56 46zM92 86h72v14l-72 16zM92 130l72-16v24l-72 16zM92 168l72-16v24l-72 16zM92 206l72-16v28l-20 22h-32l-20-22z' },
+  drill: { name: 'Drill', d: 'M106 14h44v40h-44zM92 64h72v26zM92 76l72 28v26l-72-28zM92 118l72 28v26l-72-28zM92 160l72 28-8 18-64-24zM96 198l52 20-20 24z' },
+  column: { name: 'Column', d: 'M44 24h168v22l-22 22H66L44 46zM74 80h26v112H74zM115 80h26v112h-26zM156 80h26v112h-26zM60 204h136l12 14v14H48v-14z' },
+  keystone: { name: 'Keystone', d: 'M78.1 134.9L24.1 134A104 104 0 0 1 41.6 80.1L86.5 110.2A50 50 0 0 0 78 136.1zM89.1 106.5L46.3 73.7A104 104 0 0 1 92.1 40.4L110.7 91.1A50 50 0 0 0 88.7 107.1zM114.6 89.8L94.8 20.6L161.2 20.6L141.6 89.9A50 50 0 0 0 114.4 89.9zM145 91L163.9 40.4A104 104 0 0 1 209.7 73.7L167.3 107.1A50 50 0 0 0 145.3 91.1zM169.1 109.6L214.4 80.1A104 104 0 0 1 231.9 134L178 136.1A50 50 0 0 0 169.5 110.2zM24 148h54v78H24zM178 148h54v78h-54z' },
+  mullet: { name: 'Pierced star', d: 'M128 20L156.2 99.2L240.2 101.5L173.7 152.8L197.4 233.5L128 186L58.6 233.5L82.3 152.8L15.8 101.5L99.8 99.2zM150 138a22 22 0 1 0-44 0a22 22 0 1 0 44 0z' },
+  trihex: { name: 'Three hexagons', d: 'M175.6 99.5L128 127L80.4 99.5L80.4 44.5L128 17L175.6 44.5zM122.6 191.5L75 219L27.4 191.5L27.4 136.5L75 109L122.6 136.5zM228.6 191.5L181 219L133.4 191.5L133.4 136.5L181 109L228.6 136.5z' },
+  iris: { name: 'Iris', d: 'M143 171.2L106.9 233.6A114 114 0 0 1 31.3 171.2zM98.1 162.6L26 162.6A114 114 0 0 1 42.2 65.9zM83.1 119.4L47 56.9A114 114 0 0 1 138.9 22.7zM113 84.8L149.1 22.4A114 114 0 0 1 224.7 84.8zM157.9 93.4L230 93.4A114 114 0 0 1 213.8 190.1zM172.9 136.6L209 199.1A114 114 0 0 1 117.1 233.3z' },
 } as const;
 export type ArtKey = keyof typeof ARTS;
 /** The groups in which the page shows them. */
 export const ART_GROUPS: [name: string, arts: ArtKey[]][] = [
-  ['Motors', ['port', 'slots', 'nozzle', 'shock', 'motor', 'curve', 'flange', 'burn', 'bars', 'winding', 'swift', 'delta']],
-  ['Sky', ['rocket', 'liftoff', 'flame', 'fire', 'comet', 'star', 'north', 'planet', 'atom', 'sun', 'sunrise', 'lightning']],
-  ['Workshop', ['gear', 'nut', 'wrench', 'hammer', 'dividers', 'compass', 'propeller', 'gauge', 'works', 'anchor', 'lighthouse', 'tower']],
-  ['Country', ['mountains', 'pine', 'leaf', 'acorn', 'clover', 'wind', 'feather', 'bird', 'horse', 'bull', 'cat', 'hare']],
-  ['And more', ['butterfly', 'fish', 'beetle', 'crown', 'sword', 'parachute', 'robot', 'duck', 'kettle', 'tea', 'carrot', 'chilli']],
-  ['Shapes', ['chevrons', 'spiral', 'rings', 'diamonds', 'dart', 'key', 'bell', 'cube', 'drop', 'flower', 'tractor', 'train']],
+  ['Marks', ['split', 'delta', 'forward', 'chevrons', 'prism', 'cuthex', 'trihex', 'cube', 'brackets', 'diamonds', 'pinwheel', 'halves', 'iris', 'arches', 'waves', 'rings', 'spiral', 'steps']],
+  ['Motors', ['motor', 'bench', 'nozzle', 'shock', 'port', 'slots', 'flange', 'burn', 'curve', 'bars', 'winding', 'rocket', 'liftoff', 'parachute']],
+  ['Sky', ['star', 'north', 'mullet', 'comet', 'planet', 'atom', 'sun', 'sunrise', 'fan', 'lightning', 'flame', 'fire', 'swift', 'wind']],
+  ['Workshop', ['gear', 'nut', 'bolt', 'wrench', 'hammer', 'drill', 'dividers', 'compass', 'propeller', 'turbine', 'gauge', 'works', 'key', 'dart', 'tractor', 'train']],
+  ['Country', ['mountains', 'summit', 'pine', 'leaf', 'blades', 'acorn', 'clover', 'feather', 'flower', 'drop', 'bird', 'horse', 'bull', 'cat', 'hare', 'fish']],
+  ['Heritage', ['crown', 'sword', 'tower', 'keystone', 'column', 'anchor', 'lighthouse', 'bell']],
+  ['Just for fun', ['duck', 'robot', 'kettle', 'tea', 'carrot', 'chilli', 'butterfly', 'beetle']],
 ];

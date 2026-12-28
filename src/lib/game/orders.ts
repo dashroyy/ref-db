@@ -15,13 +15,14 @@
 
 import type { BurnBack, Port } from '../grain.ts';
 import { areaRatio, machFromPressure } from '../nozzle.ts';
-import { CONTRACT, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, degrees, heldMount, isWide, maxExpected, rangeOf, review, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
+import { CONTRACT, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, heldMount, isWide, maxExpected, rangeOf, review, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
 import { bondOf } from './heat.ts';
 import { bothWalls } from './hotwall.ts';
 import { basisOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
 import { fire, grainOd, isPlain, metalOf, pinsOf, portToThroat, propOf, ringOf, P_AMB, type Firing, type MotorDesign } from './motor.ts';
 import { scaledMount, type Mount } from './mount.ts';
 import { pinHolds, pinRoom } from './pins.ts';
+import { USES } from './contractwords.ts';
 import { missionAt, missionOf, specialAt, specialOf } from './missions.ts';
 import { LOST, compare, weighed } from './score.ts';
 import { BOLT_AREA, BOLT_CLASS } from './stock.ts';
@@ -29,44 +30,44 @@ import { BOLT_AREA, BOLT_CLASS } from './stock.ts';
 export type Level = Order['level'];
 /** `slack`: how much room a line leaves beside what the rival does. */
 export const LEVELS: Record<Level, { name: string; about: string; slack: number }> = {
-  0: { name: 'Demonstration', about: 'The same order for everyone, to start with', slack: 0.1 }, 1: { name: 'Routine', about: 'Generous limits', slack: 0.15 },
-  2: { name: 'Demanding', about: 'Tight limits', slack: 0.08 }, 3: { name: 'Severe', about: 'Very tight limits', slack: 0.04 },
+  0: { name: 'First contract', about: 'The first contract, the same for everyone', slack: 0.1 }, 1: { name: 'Routine', about: 'Easy: plenty of room in every limit', slack: 0.15 },
+  2: { name: 'Demanding', about: 'Harder: little room in the limits', slack: 0.08 }, 3: { name: 'Severe', about: 'Hard: hardly any room in the limits', slack: 0.04 },
 };
-export interface Customer { name: string; mark: string; hue: number; voice: string }
+export interface Customer { name: string; mark: string; hue: number }
 export const CUSTOMERS = {
-  halden: { name: 'Halden Dynamics', mark: 'HD', hue: 18, voice: 'We have a stand booked and nothing to put on it. Soon would be good.' },
-  corrow: { name: 'Corrow & Vale', mark: 'CV', hue: 205, voice: 'We order a lot, and we count every penny of it.' },
-  tessaly: { name: 'Tessaly Works', mark: 'TW', hue: 165, voice: 'Every kilogram you leave out is one that we can use.' },
-  norrvik: { name: 'Norrvik Range Services', mark: 'NR', hue: 190, voice: 'Our store has no heating. The motor has to work anyway.' },
-  brannock: { name: 'Brannock Fell', mark: 'BF', hue: 95, voice: 'We would like a long, even push. No surprises, please.' },
-  ilmar: { name: 'Ilmar Test Group', mark: 'IT', hue: 275, voice: 'Our cameras have to see through the exhaust.' },
-  quillon: { name: 'Quillon Motors', mark: 'QM', hue: 350, voice: 'Short and hard. The timing is the whole point.' },
-  varrick: { name: 'Varrick Tracks', mark: 'VT', hue: 330, voice: 'First a hard shove, and then a steady hand. In that order.' },
-  sollen: { name: 'Sollen & Reeve', mark: 'SR', hue: 235, voice: 'Take your time. That is what we are paying for.' },
-  penrose: { name: 'Marl & Penrose', mark: 'MP', hue: 120, voice: 'The space round the tail is ours. Please keep out of it.' },
-  osmund: { name: 'Osmund & Daughters', mark: 'OD', hue: 45, voice: 'The last supplier let us down. The date has not moved.' },
+  halden: { name: 'Halden Dynamics', mark: 'HD', hue: 18 },
+  corrow: { name: 'Corrow & Vale', mark: 'CV', hue: 205 },
+  tessaly: { name: 'Tessaly Works', mark: 'TW', hue: 165 },
+  norrvik: { name: 'Norrvik Range Services', mark: 'NR', hue: 190 },
+  brannock: { name: 'Brannock Fell', mark: 'BF', hue: 95 },
+  ilmar: { name: 'Ilmar Test Group', mark: 'IT', hue: 275 },
+  quillon: { name: 'Quillon Motors', mark: 'QM', hue: 350 },
+  varrick: { name: 'Varrick Tracks', mark: 'VT', hue: 330 },
+  sollen: { name: 'Sollen & Reeve', mark: 'SR', hue: 235 },
+  penrose: { name: 'Marl & Penrose', mark: 'MP', hue: 120 },
+  osmund: { name: 'Osmund & Daughters', mark: 'OD', hue: 45 },
 } satisfies Record<string, Customer>;
 export type CustomerKey = keyof typeof CUSTOMERS;
 
 /** What a rival builds with: the metal or fibre of the case, the routes for it, and how often it comes up. */
 type Way = [mat: string, ways: RouteKey[], often: number];
-/** A kind of order. `for`: titles, and what the motor is for. `qty`: from, to and step. `od`: the smallest and the largest case, if it is not 110 to 310 mm. `temps`: always these, or those of the level.
+/** A kind of order. What its customer writes stands in contractwords.ts. `qty`: from, to and step. `od`: the smallest and the largest case, if it is not 110 to 310 mm. `temps`: always these, or those of the level.
  * `ports`: the charge of the rival. 'two' is a round bore with slots at the nozzle end, and 'end' has no port. `own`: the special lines of this kind, and `more`: what a higher level can add. `inserts`: throats, if not only graphite. `load`: the least and the most impulse, 1 is 75 kN·s for a case of 200 mm. `tube`: a blast tube, by its length in diameters. */
-export interface Brief { name: string; customer: CustomerKey; weights: Weights; qty: [number, number, number]; od?: [number, number]; factors: number[]; propellants: string; p20: [number, number]; ways: Way[]; ports: 'any' | 'thick' | 'thin' | 'two' | 'end'; own?: Extra['key'][]; more?: Extra['key'][]; inserts?: string[]; load?: [number, number]; tube?: [number, number]; temps?: [number, number]; for: [title: string, use: string][] }
+export interface Brief { name: string; customer: CustomerKey; weights: Weights; qty: [number, number, number]; od?: [number, number]; factors: number[]; propellants: string; p20: [number, number]; ways: Way[]; ports: 'any' | 'thick' | 'thin' | 'two' | 'end'; own?: Extra['key'][]; more?: Extra['key'][]; inserts?: string[]; load?: [number, number]; tube?: [number, number]; temps?: [number, number] }
 const w = (mass: number, cost: number, days: number, reliability: number): Weights => ({ mass, cost, days, reliability });
 const WELD: RouteKey[] = ['weld'], FLOW: RouteKey[] = ['flow'], BAR: RouteKey[] = ['bar'], WIND: RouteKey[] = ['wound'];
 export const BRIEFS = {
-  demonstration: { name: 'Demonstration', customer: 'halden', weights: w(20, 25, 35, 20), qty: [4, 8, 1], factors: [1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', WELD, 3], ['al2219', WELD, 1], ['aluminium', BAR, 1]], ports: 'any', for: [['Boost motor, trial batch', 'They push a test vehicle off its rail.'], ['Sled motor, trial batch', 'They push a sled along our test track.'], ['Sounding rocket booster, trial batch', 'They lift a weather instrument off the pad.']] },
-  production: { name: 'Production', customer: 'corrow', weights: w(20, 45, 15, 20), qty: [60, 144, 12], od: [110, 200], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', [...WELD, ...FLOW], 3], ['glass', WIND, 2], ['al2219', WELD, 1], ['cdv', WELD, 1]], ports: 'any', for: [['Booster, series order', 'They start a family of small sounding rockets, one a week.'], ['Sled motor, yearly lot', 'They drive the sleds of three test tracks for a year.'], ['Gas source, series order', 'They fill the tanks of our blow-down tunnels.']] },
-  lightweight: { name: 'Lightweight', customer: 'tessaly', weights: w(50, 10, 15, 25), qty: [8, 24, 2], factors: [1.4, 1.5], propellants: 'abbe', p20: [7, 11], ways: [['titanium', WELD, 2], ['aluminium', FLOW, 2], ['maraging', [...WELD, ...FLOW], 2], ['glass', WIND, 1], ['tista', WELD, 1]], ports: 'any', own: ['length'], for: [['Sounding rocket upper stage', 'It lights at height, and its own mass comes off the instruments.'], ['Boost stage for a research rocket', 'It has to fit between the fins and the payload.'], ['Kick stage for a high-altitude probe', 'It rides up under another motor, so it must be short as well.']] },
-  coldstore: { name: 'Cold store', customer: 'norrvik', weights: w(20, 20, 15, 45), qty: [12, 36, 2], factors: [1.6, 1.75], propellants: 'aabd', p20: [6, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', WELD, 2], ['aluminium', FLOW, 1], ['cdv', WELD, 1]], ports: 'any', temps: [-54, 71], for: [['Boost motor for an unheated store', 'They carry rescue lines out to ships.'], ['Weather rocket motor for the far north', 'They lie in a shed all winter and fly in the summer.'], ['Line-throwing motor, cold store', 'They wait for years, and then they have to work once.']] },
-  clean: { name: 'Clean exhaust', customer: 'ilmar', weights: w(25, 30, 20, 25), qty: [24, 48, 4], factors: [1.4, 1.5], propellants: 'ccf', p20: [5, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['aluminium', FLOW, 1], ['al2219', WELD, 2]], ports: 'any', own: ['ash'], for: [['Low-smoke sled motor', 'They push a sled past a row of high-speed cameras.'], ['Low-smoke boost motor', 'We film every launch from behind, and we want to see it.'], ['Clean gas source', 'The gas goes through our instruments, so there must be very little in it.']] },
-  longburn: { name: 'Long burn', customer: 'brannock', weights: w(35, 25, 15, 25), qty: [12, 48, 4], factors: [1.4, 1.5], propellants: 'ddf', p20: [5, 8], ways: [['d6ac', [...WELD, ...FLOW], 3], ['titanium', WELD, 2], ['glass', WIND, 1]], ports: 'thick', own: ['burnMin'], for: [['Sustainer for a long track', 'They hold a sled at one speed while it is measured.'], ['Sounding rocket sustainer', 'The instruments do not like a hard push.'], ['Gas source, long run', 'They turn a test turbine for as long as they burn.']] },
-  shortpulse: { name: 'Short pulse', customer: 'quillon', weights: w(35, 20, 25, 20), qty: [8, 24, 2], factors: [1.5, 1.6], propellants: 'eeec', p20: [7, 11], ways: [['maraging', [...WELD, ...FLOW], 2], ['d6ac', WELD, 3], ['titanium', WELD, 2]], ports: 'thin', own: ['burnMax'], for: [['Sled pusher, short pulse', 'The sled has to be at full speed before the first gate.'], ['Launch boost motor, short pulse', 'It gives all its push at the start of the flight.'], ['Drop-test accelerator', 'It helps gravity for a moment, and then lets go.']] },
-  rush: { name: 'Rush order', customer: 'osmund', weights: w(20, 20, 45, 15), qty: [4, 12, 1], od: [110, 260], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['aluminium', BAR, 2], ['d6ac', [...WELD, ...BAR], 3], ['glass', WIND, 1]], ports: 'any', own: ['length'], for: [['Replacement boost motor', 'The bay is built, so the motor has to fit it.'], ['Sled motor, wanted soon', 'The track is ours for one week, and the week is fixed.'], ['Sounding rocket motor, late order', 'The launch window opens whether we are there or not.']] },
-  boost: { name: 'Boost and sustain', customer: 'varrick', weights: w(30, 25, 20, 25), qty: [8, 24, 2], od: [130, 260], factors: [1.4, 1.5], propellants: 'aabd', p20: [6.5, 11], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', FLOW, 1], ['titanium', WELD, 2], ['cdv', WELD, 1]], ports: 'two', load: [0.75, 1.3], own: ['boost', 'sustain', 'length'], more: ['skin', 'wear'], for: [['Sled motor, two levels', 'They break a heavy sled loose, and then hold its speed.'], ['Rocket motor, launch and climb', 'It leaves the rail fast, and then only has to beat the drag.'], ['Tow motor for a sea trial', 'They jerk the float off the ramp and then pull it along.']] },
-  endurance: { name: 'Endurance', customer: 'sollen', weights: w(25, 25, 20, 30), qty: [6, 18, 2], od: [130, 220], factors: [1.4, 1.5], propellants: 'aaab', p20: [5.5, 9.5], ways: [['d6ac', [...WELD, ...FLOW], 3], ['s4130', BAR, 1], ['cdv', WELD, 1], ['titanium', WELD, 2], ['maraging', FLOW, 1]], ports: 'end', load: [0.26, 0.48], own: ['burnMin', 'length'], more: ['wear', 'thrust'], inserts: ['tungsten'], for: [['Slow burner for a turbine rig', 'It keeps a small turbine at speed while everything on it is measured.'], ['Station keeper for a sounding balloon', 'It holds the payload against the wind for as long as it burns.'], ['Heat source for a material test', 'They blow hot gas over a sample until it is hot right through.']] },
-  tail: { name: 'Slim tail', customer: 'penrose', weights: w(30, 25, 20, 25), qty: [8, 24, 2], od: [130, 270], factors: [1.4, 1.5], propellants: 'aabd', p20: [6.5, 10], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', FLOW, 1], ['titanium', WELD, 1], ['al2219', WELD, 1]], ports: 'any', load: [0.6, 1.4], tube: [0.7, 1.4], own: ['tail'], more: ['length', 'skin', 'wear', 'thrust'], for: [['Motor with a slim tail', 'The fins and what turns them go round its back end.'], ['Sled motor behind an axle', 'The jet has to leave behind the rear axle of the sled.'], ['Upper stage inside a skirt', 'The recovery gear is packed round the tail.']] },
+  demonstration: { name: 'Demonstration', customer: 'halden', weights: w(20, 25, 35, 20), qty: [4, 8, 1], factors: [1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', WELD, 3], ['al2219', WELD, 1], ['aluminium', BAR, 1]], ports: 'any' },
+  production: { name: 'Production', customer: 'corrow', weights: w(20, 45, 15, 20), qty: [60, 144, 12], od: [110, 200], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', [...WELD, ...FLOW], 3], ['glass', WIND, 2], ['al2219', WELD, 1], ['cdv', WELD, 1]], ports: 'any' },
+  lightweight: { name: 'Lightweight', customer: 'tessaly', weights: w(50, 10, 15, 25), qty: [8, 24, 2], factors: [1.4, 1.5], propellants: 'abbe', p20: [7, 11], ways: [['titanium', WELD, 2], ['aluminium', FLOW, 2], ['maraging', [...WELD, ...FLOW], 2], ['glass', WIND, 1], ['tista', WELD, 1]], ports: 'any', own: ['length'] },
+  coldstore: { name: 'Cold store', customer: 'norrvik', weights: w(20, 20, 15, 45), qty: [12, 36, 2], factors: [1.6, 1.75], propellants: 'aabd', p20: [6, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', WELD, 2], ['aluminium', FLOW, 1], ['cdv', WELD, 1]], ports: 'any', temps: [-54, 71] },
+  clean: { name: 'Clean exhaust', customer: 'ilmar', weights: w(25, 30, 20, 25), qty: [24, 48, 4], factors: [1.4, 1.5], propellants: 'ccf', p20: [5, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['aluminium', FLOW, 1], ['al2219', WELD, 2]], ports: 'any', own: ['ash'] },
+  longburn: { name: 'Long burn', customer: 'brannock', weights: w(35, 25, 15, 25), qty: [12, 48, 4], factors: [1.4, 1.5], propellants: 'ddf', p20: [5, 8], ways: [['d6ac', [...WELD, ...FLOW], 3], ['titanium', WELD, 2], ['glass', WIND, 1]], ports: 'thick', own: ['burnMin'] },
+  shortpulse: { name: 'Short pulse', customer: 'quillon', weights: w(35, 20, 25, 20), qty: [8, 24, 2], factors: [1.5, 1.6], propellants: 'eeec', p20: [7, 11], ways: [['maraging', [...WELD, ...FLOW], 2], ['d6ac', WELD, 3], ['titanium', WELD, 2]], ports: 'thin', own: ['burnMax'] },
+  rush: { name: 'Rush order', customer: 'osmund', weights: w(20, 20, 45, 15), qty: [4, 12, 1], od: [110, 260], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['aluminium', BAR, 2], ['d6ac', [...WELD, ...BAR], 3], ['glass', WIND, 1]], ports: 'any', own: ['length'] },
+  boost: { name: 'Boost and sustain', customer: 'varrick', weights: w(30, 25, 20, 25), qty: [8, 24, 2], od: [130, 260], factors: [1.4, 1.5], propellants: 'aabd', p20: [6.5, 11], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', FLOW, 1], ['titanium', WELD, 2], ['cdv', WELD, 1]], ports: 'two', load: [0.75, 1.3], own: ['boost', 'sustain', 'length'], more: ['skin', 'wear'] },
+  endurance: { name: 'Endurance', customer: 'sollen', weights: w(25, 25, 20, 30), qty: [6, 18, 2], od: [130, 220], factors: [1.4, 1.5], propellants: 'aaab', p20: [5.5, 9.5], ways: [['d6ac', [...WELD, ...FLOW], 3], ['s4130', BAR, 1], ['cdv', WELD, 1], ['titanium', WELD, 2], ['maraging', FLOW, 1]], ports: 'end', load: [0.26, 0.48], own: ['burnMin', 'length'], more: ['wear', 'thrust'], inserts: ['tungsten'] },
+  tail: { name: 'Slim tail', customer: 'penrose', weights: w(30, 25, 20, 25), qty: [8, 24, 2], od: [130, 270], factors: [1.4, 1.5], propellants: 'aabd', p20: [6.5, 10], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', FLOW, 1], ['titanium', WELD, 1], ['al2219', WELD, 1]], ports: 'any', load: [0.6, 1.4], tube: [0.7, 1.4], own: ['tail'], more: ['length', 'skin', 'wear', 'thrust'] },
 } satisfies Record<string, Brief>;
 export type BriefKey = keyof typeof BRIEFS;
 const KEYS = Object.keys(BRIEFS) as BriefKey[];
@@ -191,7 +192,7 @@ function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] 
 
 /** One try: draw a rival, size it, fire it. Null if it is not a sound motor. */
 function draft(level: Level, seed: number, go: number): Order | null {
-  const key = briefOf(level, seed), B: Brief = BRIEFS[key], r = stream(seed, level, 2, go), s = LEVELS[level].slack, [title, use] = B.for[Math.floor(stream(seed, level, 3)() * B.for.length)];
+  const key = briefOf(level, seed), B: Brief = BRIEFS[key], r = stream(seed, level, 2, go), s = LEVELS[level].slack, { title, text, why } = USES[key][Math.floor(stream(seed, level, 3)() * USES[key].length)];
   const od = whole(r, ...(B.od ?? [110, 310]), 10), qty = whole(r, ...B.qty), [tCold, tHot] = B.temps ?? pick(r, TEMPS[level]), burstFactor = pick(r, B.factors), ways = B.ways.flatMap((v) => Array<Way>(v[2]).fill(v)), [caseMat, routes] = pick(r, ways), route = pick(r, routes), propellant = pick(r, [...B.propellants]);
   // the special demands: those of the brief, and one or two more. A motor for a cool skin is insulated for it
   const own = B.own ?? [], pool = (B.more ?? MORE).filter((k) => !own.includes(k)), more: Extra['key'][] = []; while (own.length + more.length < demandsIn(level, B)) more.push(...pool.splice(Math.floor(r() * pool.length), 1)); const special = [...own, ...more], two = B.ports === 'two', end = B.ports === 'end';
@@ -205,7 +206,7 @@ function draft(level: Level, seed: number, go: number): Order | null {
   if (two && (is('boost') < 1.03 * BOOST[level] || is('sustain') > 0.985 * SUSTAIN)) return null;
   // the lines, round what this motor does
   const impulse = twoDown((is('impulse') * 1e3) / (1 + s / 2)), side: Record<Extra['key'], () => number> = { ash: () => 0.06, length: () => up(is('length') * (1 + (two ? s / 3 : s)), 10), burnMin: () => down(is('burnMin') * (1 - s), 0.1), burnMax: () => up(is('burnMax') * (1 + s), 0.1), wear: () => up(is('wear') * (1 + s), 0.5), skin: () => up(is('skin') * (1 + s), 1), thrust: () => up(is('thrust') * (1 + s), is('thrust') < 5 ? 0.1 : is('thrust') < 20 ? 0.5 : 1), boost: () => BOOST[level], sustain: () => SUSTAIN, tail: () => down(is('tail') * (1 - s), 5) };
-  const o: Order = { ...limits, code: codeFor(level, seed), seed, level, customer: B.customer, brief: key, title, text: [CUSTOMERS[B.customer].voice, use, `We need ${qty} motors of ${od} mm. They have to work from ${degrees(tCold).replace(' °C', '')} to ${degrees(tHot)}.`], qty, impulse, areaRatio: two || end ? NO_AREA : up(is('area') * (1 + s), 0.05), burstFactor, extra: special.map((k) => ({ key: k, limit: side[k]() })), weights: B.weights };
+  const o: Order = { ...limits, code: codeFor(level, seed), seed, level, customer: B.customer, brief: key, title, text, why, qty, impulse, areaRatio: two || end ? NO_AREA : up(is('area') * (1 + s), 0.05), burstFactor, extra: special.map((k) => ({ key: k, limit: side[k]() })), weights: B.weights };
   // what is inspected and tested, in any order: the first plan that loses a few motors in a hundred. It leaves the joint efficiency as it is, and a look at the charge is only worth it where a crack can burn through
   const basis = basisOf(d, bb, tCold, tHot, caseLimit(d, o)), burns = Math.max(...basis.bare) > basis.limit, few = two || end ? FEWEST : FEW, some = two || end ? 1200 : 500, bid = (e: MotorDesign, n?: number) => bidOf(e, o, bb, basis, n), fits = (b: Bid) => b.lost >= few && b.lost <= MANY;
   const plans = looksFor(route).flatMap((l) => (['none', ...(burns ? ['bore', 'xray', 'both'] : [])] as ChargeLook[]).flatMap((charge) => [0, 1.1].map((proof) => ({ at: r(), e: setMake(d, { look: l, proof, charge }) })))).filter((v) => v.e.jointEff === d.jointEff); if (bid(plans[0].e, some).lost < few || bid(plans[plans.length - 1].e, some).lost > MANY) return null; plans.sort((p, q) => p.at - q.at); // the first plan checks the least, and the last one the most: together they nearly always show at once that no plan fits

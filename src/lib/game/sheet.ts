@@ -129,9 +129,9 @@ export function sheetOf(a: Asked): Sheet {
     left: isLoose(d) ? [...LEFT, GRID_LEFT] : LEFT,
     status: sandbox ? 'Sandbox design' : !r ? 'Not checked' : miss ? `${miss} of ${checks.length} lines not met` : 'Meets every line',
     said: [
-      ...(temps.length > 1 ? [] : [`The firings at ${degrees(o.tCold)} and ${degrees(o.tHot)} are held back ${a.called ? 'until the design has been checked: they show how near to its limits it is.' : 'until the first motor of this order has been fired. Until then they would answer your call.'}`]),
+      ...(temps.length > 1 ? [] : [`The firings at ${degrees(o.tCold)} and ${degrees(o.tHot)} are held back ${a.called ? 'until the design has been checked: they show how near to its limits it is.' : 'until the first motor of this contract has been fired. Until then they would answer your call.'}`]),
       ...(lost.length ? [`The motor bursts ${lost.map((q) => `at ${degrees(q.tempC)} (after ${fix(q.f.burst!.t, 2)} s, at ${fix(q.f.burst!.p, 1)} MPa)`).join(', ').replace(/, (?=at [^,]*, [^,]*$)/, ' and ')}. Its values there are those up to the burst, and not those of a whole firing.`] : []),
     ],
-    notes: !sandbox && !r ? ['The design has not been checked against the order, so its values against the limits are left open. Check the design, and open the sheet again.'] : [],
+    notes: !sandbox && !r ? ['The design has not been checked against the contract, so its values against the limits are left open. Check the design, and open the sheet again.'] : [],
   };
 }

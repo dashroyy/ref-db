@@ -18,7 +18,7 @@ const SIZES = [[40, 0.2], [40, 0.6], [75, 0.53], [200, 1.32], [200, 2.6], [400, 
 const made = SIZES.map(([D, long]) => { const g = groundOf(D, long); return { name: `${D} mm × ${long} m`, D, long, g, r: makeRange(g) }; }), four = made[3].r;
 /** What is dealt: number `seed`, with the weather and the hour that go with it, and how the last firing went. */
 const env = (seed: number, mood: Env['mood'] = ''): Env => ({ hour: seed % 3, wind: seed % 4 === 1 ? 7 : 1, rain: seed % 5 === 2, mood }), of = (seed: number, n = 2 + (seed % 5), mood: Env['mood'] = ''): DealOf => ({ seed, n, env: env(seed, mood), dealer: makeDealer() });
-const fired = (r: typeof four, seed: number, { clock = 7 + 3.7 * (seed % 17), t0 = SIREN, end = 4, lost = false, n = 2 + (seed % 5), calm = false } = {}): Fired => r.fire(r.deal(of(seed, n)), clock, t0, end, lost, { seed, calm, after: of(seed + 1000, n, lost ? (seed % 2 ? 'lost' : 'third') : seed % 3 ? 'held' : 'medal') });
+const fired = (r: typeof four, seed: number, { clock = 7 + 3.7 * (seed % 17), t0 = SIREN, end = 4, lost = false, n = 2 + (seed % 5), calm = false, only }: { clock?: number; t0?: number; end?: number; lost?: boolean; n?: number; calm?: boolean; only?: Part } = {}): Fired => r.fire(r.deal(of(seed, n)), clock, t0, end, lost, { seed, calm, only, after: of(seed + 1000, n, lost ? (seed % 2 ? 'lost' : 'third') : seed % 3 ? 'held' : 'medal') });
 /** In a doorway or in the passage behind it, where the walls are open. */
 const indoor = (x: number, z: number) => DOORS.some((d) => (Math.abs(x - d.x) < DOOR.wide / 2 - 0.1 && z < d.z + 0.3 && z > d.z - 0.7) || (x > d.x - 0.4 && x < d.x + 1.7 && z < d.z - 0.32 && z > d.z - DOOR.deep));
 /** Whether two of them play the same act now, in which they come near each other on purpose. */
@@ -185,7 +185,7 @@ test('the people of the page: any number of them, that number changes at any mom
 });
 
 test('a panic: nobody comes between the camera and the nozzle, the clipboard is on the ground while no hand holds it, and whoever hammers finds the door shut', () => {
-  let boards = 0, knocks = 0; for (const [k, { name, r, g }] of made.entries()) for (let s = 1; s < 15; s++) { const f = fired(r, 31 * k + s, { n: 5 }), o = new Float32Array(PARTS.many), who = f.cast.indexOf('board'), last = f.cast.indexOf('hammer');
+  let boards = 0, knocks = 0; for (const [k, { name, r, g }] of made.entries()) for (let s = 1; s < 21; s++) { const f = fired(r, 31 * k + s, { n: 5, only: s < 15 ? undefined : s % 2 ? 'board' : 'hammer' }), o = new Float32Array(PARTS.many), who = f.cast.indexOf('board'), last = f.cast.indexOf('hammer');
     for (let t = SIREN; t < 0; t += 0.05) for (let i = 0; i < f.n; i++) { const { seen, m } = f.now(i, t); assert.ok(!seen || m.z < -0.1 || m.x > g.exit + 0.3, `${name}: person ${i} is before the motor at ${t.toFixed(2)} s`); }
     for (let t = SIREN + 0.2; t < 0; t += 0.05) { const q = f.things(t).find((e) => e.kind === 'sheet' && e.size[2] === 3); if (q) { boards++; assert.ok(who >= 0 && f.draw(o, 0, who, t, t) && o[PARTS.board] === 0 && q.at[1] >= 0 && Math.hypot(q.at[0] - o[PARTS.x], q.at[2] - o[PARTS.z]) < 3); } }
     if (last >= 0) for (let t = SIREN; t < 0; t += 0.05) if (f.now(last, t).act === 'hammer' && f.now(last, t).left > 0.4) { knocks++; const { m } = f.now(last, t), d = DOORS.findIndex((q) => Math.hypot(q.x - m.x, q.z - m.z) < 0.8); assert.ok(d >= 0 && f.door(d, t) < 0.75, `${name}: the door before which somebody hammers is open`); }
@@ -222,7 +222,7 @@ test('there is no panic for somebody who asked for less movement', () => {
 });
 
 test('whoever rolls lies on the ground all the way round: not in it, and not above it', () => {
-  const out = new Float32Array(PARTS.many); let n = 0; for (let seed = 1; seed < 60; seed++) { const f = fired(four, seed, { n: 5 }); f.cast.forEach((part, i) => { if (part !== 'trip') return; for (let t = -6; t < 0; t += 0.02) { const { m, act, t: since, seen } = f.now(i, t); if (!seen || m.manner !== 'roll' || (m.part ?? 0) < 0.15 || (m.part ?? 0) > 0.85) continue; joints(out, 0, f.who(i, t), m, act ? { act, t: since, k: 1 } : null, t); const low = lowOf(out, 0); n++; assert.ok(Math.abs(low) < 0.02, `deal ${seed}, ${(m.part ?? 0).toFixed(2)} of the way round: ${low.toFixed(2)} m`); } }); } assert.ok(n > 40, `${n} moments`);
+  const out = new Float32Array(PARTS.many); let n = 0; for (let seed = 1; seed < 80; seed++) { const f = fired(four, seed, { n: 5, only: seed < 60 ? undefined : 'trip' }); f.cast.forEach((part, i) => { if (part !== 'trip') return; for (let t = -6; t < 0; t += 0.02) { const { m, act, t: since, seen } = f.now(i, t); if (!seen || m.manner !== 'roll' || (m.part ?? 0) < 0.15 || (m.part ?? 0) > 0.85) continue; joints(out, 0, f.who(i, t), m, act ? { act, t: since, k: 1 } : null, t); const low = lowOf(out, 0); n++; assert.ok(Math.abs(low) < 0.02, `deal ${seed}, ${(m.part ?? 0).toFixed(2)} of the way round: ${low.toFixed(2)} m`); } }); } assert.ok(n > 40, `${n} moments`);
 });
 
 test('one door slams before the ignition, the last one, however many people there are', () => {

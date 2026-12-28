@@ -17,7 +17,7 @@ const sheet = (words: Set<string>) => new Proxy({ globalAlpha: 1 } as Record<str
 const missed = (d: MotorDesign) => review(d, undefined, CONTRACT).checks.filter((c) => !c.pass).map((c) => c.key);
 
 test('five parts in under half a minute, each with a title, at most 15 words, and a still that lies in it', () => {
-  assert.deepEqual(PARTS.map((q) => q.title), ['Win the order', 'Design the motor', 'Check it', 'Fire it', 'Deliver the batch']); assert.ok(PARTS[0].at === 0 && SECONDS < 30);
+  assert.deepEqual(PARTS.map((q) => q.title), ['Win the job', 'Design the motor', 'Check it', 'Fire it', 'Deliver the batch']); assert.ok(PARTS[0].at === 0 && SECONDS < 30);
   PARTS.forEach((q, i) => { const end = PARTS[i + 1]?.at ?? SECONDS; assert.ok(q.still > q.at && q.still < end && end - q.at > 4, q.title); assert.ok(q.say.split(/\s+/).length <= 15 && q.say.endsWith('.') && !/!/.test(q.say), q.say); });
 });
 

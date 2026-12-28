@@ -1,3 +1,4 @@
+import { sayLimit } from '../src/lib/game/linenames.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTRACT, FIELDS, LATER, OPENING, bidOf, linesOf, review, type Extra } from '../src/lib/game/contract.ts';
@@ -43,7 +44,7 @@ test('the pictures of the lines draw at every moment, before and after a check, 
 });
 test('the foot says the numbers of the row and nothing about what to change', () => {
   const r = review(TWO_LEVELS, undefined, ALL);
-  for (const c of r.checks) { const words = plays(c.key, sceneOf(c.key as never, nowOf(c, c))).join(' '); assert.ok(words.includes(`Order ${c.limit}`), words); assert.ok(words.includes(`This motor ${c.value}`), words); assert.doesNotMatch(words, /thicker|thinner|wider|narrower|longer|shorter|more than|less than|too (small|large)/i); }
+  for (const c of r.checks) { const words = plays(c.key, sceneOf(c.key as never, nowOf(c, c))).join(' '); assert.ok(words.includes(`Contract: ${sayLimit(c.limit)}`), words); assert.ok(words.includes(`This motor ${c.value}`), words); assert.doesNotMatch(words, /thicker|thinner|wider|narrower|longer|shorter|more than|less than|too (small|large)/i); }
   for (const l of linesOf(ALL)) assert.doesNotMatch(plays(l.key, sceneOf(l.key as never, nowOf(l))).join(' '), /This motor/);
 });
 test('on the track a value stands on the side of the limit that the check says', () => {

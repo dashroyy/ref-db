@@ -1,4 +1,4 @@
-// A motor that bursts cuts other lines of its check short: the impulse stops with the burst, and "Total impulse 0.0 kN·s" is then no fault of the charge. So the line on the burst stands first and says so, and
+// A motor that bursts cuts other lines of its check short: the impulse stops with the burst, and "Total push 0.0 kN·s" is then no fault of the charge. So the line on the burst stands first and says so, and
 // a line that would be met if the motor held names nothing to change. No page in here, so that the tests can hold the words and the rule.
 //
 //   burstOf(d, bb, order, review)   the firings of a check in which the motor bursts, and the missed lines that follow from it. Null: it holds
