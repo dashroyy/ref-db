@@ -10,17 +10,17 @@
 //   line(order, money, one)  what a delivery came to, for the debrief, with a button for its statement
 import { dayOf, holds, type Career } from '../lib/game/career.ts';
 import { knownTo } from '../lib/game/next.ts';
-import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, broughtOf, lossOf, growthOf, ideaFor, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money } from '../lib/game/company.ts';
+import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, broughtOf, lossOf, growthOf, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money } from '../lib/game/company.ts';
 import type { Order } from '../lib/game/contract.ts';
 import type { Room } from '../lib/game/livery.ts';
 import { oneIn } from '../lib/game/making.ts';
+import { isNew } from '../lib/game/lockup.ts';
 import { PANEL, PAPER } from '../lib/game/mark.ts';
 import { CUSTOMERS, readCode, type CustomerKey } from '../lib/game/orders.ts';
 import { medal, nameOf, type makeOrders } from './board.ts';
 import { badge, letterhead } from './brand.ts';
 import { h } from './dom.ts';
-import { logo, named } from './logo.ts';
-import { makeMaker } from './maker.ts';
+import { logo, named, whole } from './logo.ts';
 import { makeWindow } from './report.ts';
 import { shop } from './workshop.ts';
 import { cashOf, machineOf, soldFor, spentOn, type Deal } from '../lib/game/workshop.ts';
@@ -45,13 +45,15 @@ function makeFirm() {
   let naming: ReturnType<typeof makeWindow> | null = null, settle: () => void = () => {}; const since = () => [dayOf(), ...career().done.map((r) => r.when.slice(0, 10)).filter((d) => d > '2000')].sort()[0]; // a player from before the companies has had one all along
   const ask = (first: boolean, then?: () => void) => {
     if (!naming) { naming = window_('firm', ''); naming.box.addEventListener('close', () => settle()); } const win = naming, was = read(), founded = was?.founded || since(); let saved = false; win.box.querySelector('h2')!.textContent = was?.name ? 'Name and logo' : 'Your company';
-    const made = makeMaker({ start: was?.name ? was : ideaFor(Math.random), known: !!was?.name, first, blank: titleOf(null), paper: (name, m) => paper({ name, mark: m, founded }), bench: () => hooks?.bench() ?? null, save: (name, m) => { saved = true; put({ name, mark: m, founded }); win.close(); }, cancel: () => win.close() });
-    settle = () => { settle = () => {}; if (!saved && !read()) put(blank(since())); then?.(); }; win.body.replaceChildren(made.form); win.open(); made.shown(); // skipped, or closed: it is not asked again
+    settle = () => { settle = () => {}; if (!saved && !read()) put(blank(since())); then?.(); }; const wait = h('p', { className: 'hint mk-wait', role: 'status' }, 'One moment …'); win.body.replaceChildren(wait); win.open(); // skipped, or closed: it is not asked again
+    void import('./maker.ts').then(({ makeMaker }) => { // it is large, and most visits do without it: so it is fetched when it is wanted
+      if (!wait.isConnected || !win.box.open) return; const made = makeMaker({ start: was?.name ? was : null, known: !!was?.name, first, blank: titleOf(null), year: founded.slice(0, 4), paper: (name, m) => paper({ name, mark: m, founded }), bench: () => hooks?.bench() ?? null, save: (name, m) => { saved = true; put({ name, mark: m, founded }); win.close(); }, cancel: () => win.close() }); win.body.replaceChildren(made.form); made.shown();
+    }, () => { wait.textContent = 'This window could not be loaded. Load the page again, and open it once more.'; });
   };
 
   // ---- the paper ----
   /** The letterhead. It grows with the company: a rule from Works on, the customers from Supplier on, and a second rule for a group. */
-  const paper = (c: Pick<Company, 'name' | 'mark' | 'founded'>) => { const g = growthOf(career()); return h('div', { className: `letterhead s${g.index}` }, logo(c.mark, 44, PAPER), h('div', {}, h('b', {}, named(c.name || titleOf(null), c.mark)), h('small', {}, g.trade)), h('small', { className: 'at' }, h('span', {}, g.place), ...(g.supplies.length ? [h('span', {}, `Suppliers to ${g.supplies.join(', ').replace(/, ([^,]*)$/, ' and $1')}`)] : []), ...(c.founded ? [h('span', {}, `Founded ${sayDay(c.founded)}`)] : []))); };
+  const paper = (c: Pick<Company, 'name' | 'mark' | 'founded'>) => { const g = growthOf(career()); return h('div', { className: `letterhead s${g.index}` }, ...(isNew(c.mark) ? [h('div', { className: 'lead-in' }, whole(c.name || titleOf(null), c.mark, ...(({ ring: [104, 104], banner: [216, 96], above: [210, 84], plate: [270, 72] } as Record<string, [number, number]>)[c.mark.lay!] ?? [270, 58]), PAPER), h('small', {}, g.trade))] : [logo(c.mark, 44, PAPER), h('div', {}, h('b', {}, named(c.name || titleOf(null), c.mark)), h('small', {}, g.trade))]), h('small', { className: 'at' }, h('span', {}, g.place), ...(g.supplies.length ? [h('span', {}, `Suppliers to ${g.supplies.join(', ').replace(/, ([^,]*)$/, ' and $1')}`)] : []), ...(c.founded ? [h('span', {}, `Founded ${sayDay(c.founded)}`)] : []))); };
   const blank = (founded = ''): Company => ({ name: '', mark: readMark({ text: 'YC' }), founded });
 
   // ---- the statement of a contract ----
