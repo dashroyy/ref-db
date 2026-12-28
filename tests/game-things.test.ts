@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FILM_CUES } from '../src/lib/game/filmcues.ts';
+import { PANIC_CUES } from '../src/lib/game/panic.ts';
 import { CUES } from '../src/game/props/cue.ts';
 import { MACHINES } from '../src/game/sound/hall.ts';
 import { SOUNDS, filter, type Made } from '../src/game/sound/make.ts';
@@ -14,7 +15,7 @@ const rms = (d: Float32Array, a: number, b: number) => { let s = 0; for (let i =
 const loudest = (d: Float32Array, secs: number) => { const low = filter('high', 38, 0.5, SR), high = filter('high', 1700, 0.7, SR), w = d.map((v) => { const x = low(v); return x + 0.58 * high(x); }), n = Math.min(d.length, Math.round(secs * SR)); let s = 0, top = 0; for (let i = 0; i < w.length; i++) { s += w[i] ** 2; if (i >= n) s -= w[i - n] ** 2; top = Math.max(top, s); } return 10 * Math.log10(top / Math.round(secs * SR)) - 0.7; };
 
 test('every cue has a voice, and every voice a cue', () => {
-  const film = Object.keys(FILM_CUES).map((k) => `film.${k}`), lasting = Object.keys(MACHINES).filter((k) => k.startsWith('film.')); assert.deepEqual(Object.keys(THINGS).sort(), [...Object.keys(CUES), ...film.filter((k) => !lasting.includes(k))].sort()); for (const k of lasting) assert.ok(film.includes(k), k);
+  const film = Object.keys(FILM_CUES).map((k) => `film.${k}`), lasting = Object.keys(MACHINES).filter((k) => k.startsWith('film.')); assert.deepEqual(Object.keys(THINGS).sort(), [...Object.keys(CUES), ...Object.keys(PANIC_CUES).map((k) => `panic.${k}`), ...film.filter((k) => !lasting.includes(k))].sort()); for (const k of lasting) assert.ok(film.includes(k), k);
   for (const [k, m] of Object.entries(MACHINES)) if (m.again) assert.ok(m.again[0] in THINGS && m.again[1] > 0.3, k); for (const [name, q] of Object.entries(THINGS)) { assert.ok(!!q.of !== !!q.like, `${name} is made of layers, or is the sound of another name`); assert.ok(of(name).length > 0, `${name} is made`); if (q.like) assert.ok(!THINGS[q.like]?.like || q.like === name, name); }
   const wares = new Set<string>(); for (const w of work(8000)) if (w) wares.add(w.name); for (const [name, q] of Object.entries(THINGS)) assert.ok(wares.has(q.like ?? name), `${name} is made with the others`);
 });
