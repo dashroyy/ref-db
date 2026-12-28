@@ -196,7 +196,7 @@ function start() {
   const panOf = (p: THREE.Vector3) => { const m = cam.matrixWorld.elements, q = cam.position; return ((p.x - q.x) * m[0] + (p.y - q.y) * m[1] + (p.z - q.z) * m[2]) / Math.max(0.5, q.distanceTo(p)); }, fall = makeFall((kind, v, at, turf) => sound.land(kind, v, cam.position.distanceTo(at), panOf(at), turf));
   // the things that move, on the range and in the hall: each comes from where it stands. The room is told first which station is looked at, or it would end the first sound of a new one
   const roomIs = () => sound.room(hallView.on ? 'hall' : 'bench', hallView.on ? hallView.hall!.works : '', hallView.on ? hallView.hall!.now : '');
-  hearProps((name, at) => { if (mode !== 'range') { if (!hallView.on) return; roomIs(); } const p = at ? new THREE.Vector3(...at) : ctl.target; sound.thing(name, cam.position.distanceTo(p), panOf(p)); });
+  hearProps((name, at) => { if (mode !== 'range') roomIs(); const p = at ? new THREE.Vector3(...at) : ctl.target; sound.thing(name, cam.position.distanceTo(p), panOf(p)); });
 
   // ---- the firings ----
   type Shot = 'sound' | 'cracked' | 'weld' | 'own' | 'guest';

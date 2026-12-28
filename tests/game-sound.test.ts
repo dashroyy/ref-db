@@ -105,6 +105,7 @@ test('what moves in the hall falls silent when its station, the hall or the page
 test('the last second and a half of the count belong to the siren and the horn: no thing is heard in it, and none is left over when the count is cut short', () => {
   const set = () => { const q = range(); q.run(1); return { ...q, ask(name: string) { const n = q.c.all.length; q.sound.thing(name, 14, 0); const s = q.c.all[n] as Played | undefined; return s && (() => q.c.playing().includes(s)); } }; };
   { const q = set(); q.fire(); q.run(0.05); const on = q.ask('gate-down')!; assert.ok(on && on(), 'the barrier hums as the siren starts'); q.run(LEAD - 1.45); assert.ok(!on()); for (const name of Object.keys(THINGS)) assert.ok(!q.ask(name), name); q.run(1.6); assert.ok(q.ask('birds'), 'and after the ignition they are there again'); }
+  { const q = set(); q.fire(); q.run(LEAD - 0.02); assert.ok(q.ask('birds'), 'the picture is a step ahead of the sound, and what goes up with the bang is heard'); }
   { const q = set(); q.fire(); q.run(1); const on = q.ask('flag-up')!; assert.ok(on()); q.to(-LAST); q.run(0.45); assert.ok(!on(), 'the count jumps to its last second'); assert.ok(!q.ask('gate-shut')); }
   for (const how of ['still', 'bench', 'again']) { const q = set(); q.fire(); q.run(0.2); const on = q.ask('flag-up')!; if (how === 'bench') q.sound.at(false); else if (how === 'still') { q.sound.still(0.12); q.away(); } else q.fire(); q.run(0.7); assert.ok(!on(), how); }
 });

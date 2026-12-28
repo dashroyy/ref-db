@@ -28,8 +28,8 @@ export interface Charge { f: Firing; rise: number; litres: number; gamma: number
 /** How loud each small sound is, and how long the same one has to wait, ms. The motors of a batch have the volume of the range, the rest that of the tools. */
 const CUES: Record<Cue, [gain: number, wait: number, batch?: boolean]> = { tab: [0.34, 120], step: [0.26, 75], stop: [0.34, 160], pass: [0.38, 200], fail: [0.40, 200], lock: [0.42, 300], good: [0.13, 22, true], short: [0.17, 30, true], burned: [0.10, 45, true], burst: [0.26, 45, true], undelivered: [0.15, 40, true], accepted: [0.50, 400, true], returned: [0.43, 400, true], medal: [0.14, 400, true] }; // the stamps carry a clack now, which takes 4 and 2 dB of their thump at the same peak: the gain gives that back. The medal was the softest of the three
 
-/** The last seconds of the count belong to the horn and the siren: no thing that moves is heard in them, s. */
-const HUSH = 1.5;
+/** The last seconds of the count belong to the horn and the siren: no thing that moves is heard in them, s. The picture is one step ahead of the sound: what starts with the ignition asks for its sound just before it. */
+const HUSH = 1.5, EVE = 0.12;
 /** The horn of the range, s before the ignition: three times the same, and the motor is the fourth. `loud` is its gain when the siren has its full voice. It stands on the pole of the siren. */
 const PIPS = { at: [-3, -2, -1], loud: 0.15, pan: -0.3, echo: 0.3 };
 /** What an iPhone is told: with 'playback' the game is heard although the switch at its side says silent, as a video is, and 'auto' gives the phone back to what played before. Only Safari knows it. */
@@ -68,8 +68,8 @@ export function makeSound(volumes: Volumes) {
     room(where: Room, machine = '', station = '') { if (!desk || here) return; const s = `${where} ${station}`; if (s !== seat) { seat = s; desk.cut(0.06, 'room', ...(where === 'bench' ? ['going'] : [])); } if (heard()) hall.step(where, machine); },
     /** Something that moves in the range or in the hall is heard, by its name: `dist` m from the camera, `pan` −1 left, 1 right. What goes on is asked for in each picture. A name without a row in `THINGS` is silent. */
     thing(name: string, dist: number, pan: number) {
-      const q = Object.hasOwn(THINGS, name) ? THINGS[name] : null; if (!q || !desk || (here && c && t > -HUSH && t < 0)) return; const { loud: top, near, echo = 0, vary: [pitch, soft] = [0.03, 1.5], goes, wait = 0.05, like } = q, now = desk.ctx.currentTime, g = top * Math.min(1, near / Math.max(0.3, dist)); if (g < 0.0012) return;
-      const how = { gain: g, pan, to: here ? 'yard' : 'room', low: here ? 16000 / (1 + dist / 25) : 0 } as const; if (goes) return desk.keep(name, how); if (now - (lastCue.get(name) ?? -9) < wait) return; lastCue.set(name, now);
+      const q = Object.hasOwn(THINGS, name) ? THINGS[name] : null; if (!q || !desk || (here && c && t > -HUSH && t < -EVE)) return; const { loud: top, near, echo = 0, vary: [pitch, soft] = [0.03, 1.5], goes, wait = 0.05, like } = q, now = desk.ctx.currentTime, g = top * Math.min(1, near / Math.max(0.3, dist)); if (g < 0.0012) return;
+      const how = { gain: g, pan: 0.8 * pan /* no real place is heard with one ear alone */, to: here ? 'yard' : 'room', low: here ? 16000 / (1 + dist / 25) : 0 } as const; if (goes) return desk.keep(name, how); if (now - (lastCue.get(name) ?? -9) < wait) return; lastCue.set(name, now);
       desk.play(like ?? name, { ...how, at: now + dist / AIR, gain: g * amp(-soft * Math.random()), rate: 1 + pitch * (2 * Math.random() - 1), echo });
     },
     world(h: number, w: number, rain = false) { hour = h; wind = w; wet = rain; },

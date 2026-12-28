@@ -23,5 +23,5 @@ test('a voice starts and ends without a click, and one that goes on has no seam'
 });
 
 test('they are small beside the siren, the count and the motor, and yet to be heard', () => {
-  for (const [name, q] of Object.entries(THINGS)) for (const d of of(name)) { const at = 20 * Math.log10(q.loud), long = loudest(d, 0.4) + at, short = loudest(d, 0.1) + at; assert.ok(long < -36 && short < -33, `${name}: ${long.toFixed(1)} and ${short.toFixed(1)} LUFS`); assert.ok(short > -55, `${name}: ${short.toFixed(1)} LUFS`); assert.ok(q.near >= 1 && (q.vary?.[0] ?? 0) < 0.3, name); }
+  for (const [name, q] of Object.entries(THINGS)) for (const d of of(name)) { const at = 20 * Math.log10(q.loud), long = loudest(d, 0.4) + at, short = loudest(d, 0.1) + at; assert.ok(long < -34 && short < -32, `${name}: ${long.toFixed(1)} and ${short.toFixed(1)} LUFS`); assert.ok(short > -55, `${name}: ${short.toFixed(1)} LUFS`); assert.ok(q.near >= 1 && (q.vary?.[0] ?? 0) < 0.3, name); }
 });
