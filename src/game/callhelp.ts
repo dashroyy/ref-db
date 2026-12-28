@@ -10,7 +10,7 @@ import { callRule, callSays, ruleSays, type CallRule } from '../lib/game/callrul
 import { figureBox } from './figures.ts';
 
 /** What a call is, in three sentences. It stands over the boxes, and on a phone, where they lie over the page, above the help. */
-export const callIs = () => h('p', { className: 'call-is' }, `A call is your forecast of what the gauges will read. A number that is right has full points, one that is ${Math.round(100 * CALL_SPAN)}% off has none. Together they are ${Math.round(100 * CALL_SHARE)}% of the score.`);
+export const callIs = () => h('p', { className: 'call-is' }, `Say what the gauges will read: the highest pressure, how long the motor pushes, and its total push. A number that is right has full points, one that is ${Math.round(100 * CALL_SPAN)}% off has none. Together they are ${Math.round(100 * CALL_SHARE)}% of the score.`);
 /** The boxes of the call bring its picture with them, for the temperature of this firing. `first`: nothing was delivered yet, so it comes as soon as a box is entered. */
 export const callFilm = (first: boolean, tempC: number) => ({ 'data-word': 'Your call', 'data-say': callSays(tempC), 'data-fig': 'call', 'data-now': JSON.stringify({ tempC }), ...(first ? { 'data-live': '1' } : {}) });
 /** Those words with the rule of thumb of the motor that stands there now. */
@@ -27,5 +27,5 @@ export function callHelp(d: MotorDesign, bb: BurnBack, tempC: number, first: boo
       h('p', { className: 'rule' }, h('b', {}, 'Rule of thumb for this motor. '), rule), h('p', {}, `${often} Start from the gauge numbers for 20 °C, which stand by the boxes.`), h('dl', {},
       h('dt', {}, 'Burn rate, for each degree'), h('dd', {}, `+${(100 * P.sigmaP).toFixed(2)}%`), h('dt', {}, 'Pressure exponent n'), h('dd', {}, P.n.toFixed(2))),
       h('p', {}, `Both belong to ${P.name[0].toLowerCase()}${P.name.slice(1)}. For a call that is nearer than the rule: how the pressure and the time follow from the two is on its topic page, under `, page('#temperature-why-the-hot-day-sets-meop', 'Temperature'), '.'),
-      h('p', {}, 'To see if your peak can be right: ', ...(checked ? [textLink('Peak, cold to hot', results), ' in the full results has the peak of the coldest and of the hottest day.'] : ['once the design is checked, the full results have the peak of the coldest and of the hottest day.'])))];
+      h('p', {}, 'To see if your highest pressure can be right: ', ...(checked ? [textLink('Peak, cold to hot', results), ' in the full results has the peak of the coldest and of the hottest day.'] : ['once the design is checked, the full results have the peak of the coldest and of the hottest day.'])))];
 }

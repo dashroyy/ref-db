@@ -82,8 +82,8 @@ test('every hint leads somewhere, also when the design itself is the reason', ()
 test('the report of a batch says first what happened, and then what so few firings can prove', () => {
   const d = setMake(SANDBOX, { charge: 'both' }), bb = burnBackOf(d), l = deliver(d, CONTRACT, bb), shots = Array.from({ length: CONTRACT.qty }, (_, i) => fireOne(l, i)), rows = (o: Order, most: number) => lotRows(lotReport(shots, o, most)), of = (all: ReturnType<typeof rows>, k: string) => all.find((r) => r.key === k)!;
   assert.ok(shots.every((s) => s.ok)); const least = Math.min(...shots.map((s) => s.result!.firing.impulse)), tight = rows({ ...CONTRACT, impulse: least - 1 }, 1.0001 * Math.max(...shots.map((s) => s.result!.firing.peak))), wide = rows({ ...CONTRACT, impulse: 0.8 * least }, 99);
-  assert.match(of(tight, 'l-push').say, /^No motor of this batch fell short\. .* and not yet the .* of the order: with more firings/); assert.match(of(tight, 'l-load').say, /^No case of this batch burst\. /); assert.match(of(tight, 'l-push').value, /^at least \d/); assert.match(of(tight, 'l-load').value, /^at most \d/);
-  assert.match(of(wide, 'l-push').say, /on the coldest day, and the order asks for/); assert.doesNotMatch(of(wide, 'l-push').say + of(wide, 'l-load').say, /not yet/);
+  assert.match(of(tight, 'l-push').say, /^No motor of this batch fell short\. .* and not yet the .* of the contract: with more firings/); assert.match(of(tight, 'l-load').say, /^No case of this batch burst\. /); assert.match(of(tight, 'l-push').value, /^at least \d/); assert.match(of(tight, 'l-load').value, /^at most \d/);
+  assert.match(of(wide, 'l-push').say, /on the coldest day, and the contract asks for/); assert.doesNotMatch(of(wide, 'l-push').say + of(wide, 'l-load').say, /not yet/);
 });
 
 test('a lesson that weighs the tube says tube, not case, in its task', () => {

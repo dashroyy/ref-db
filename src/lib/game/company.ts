@@ -114,7 +114,7 @@ export function bankSays(b: Books): string {
 
 const WORTH: Record<Medal, number> = { bronze: 1, silver: 2, gold: 3, platinum: 4 };
 /** What a customer thinks of the company, in a few words, from the medals won with them: 1 for a bronze one, up to 4 for platinum. */
-export const STANDINGS = [{ from: 0, say: 'Has not heard of you' }, { from: 1, say: 'Has your card' }, { from: 3, say: 'Asks you to bid' }, { from: 7, say: 'Counts on you' }, { from: 14, say: 'Calls you first' }];
+export const STANDINGS = [{ from: 0, say: 'Has not heard of you' }, { from: 1, say: 'Has your card' }, { from: 3, say: 'Asks you for an offer' }, { from: 7, say: 'Counts on you' }, { from: 14, say: 'Calls you first' }];
 export interface Standing { key: CustomerKey; name: string; say: string; level: number; n: number; medals: Partial<Record<Medal, number>>; back: number }
 export function standingOf(c: Career, key: CustomerKey): Standing {
   const won = c.done.filter((r) => r.customer === key), back = (c.back ?? []).filter((r) => r.customer === key).length, points = won.reduce((s, r) => s + WORTH[r.medal], 0), level = STANDINGS.filter((s) => points >= s.from).length - 1, medals: Standing['medals'] = {}; for (const r of won) medals[r.medal] = (medals[r.medal] ?? 0) + 1;

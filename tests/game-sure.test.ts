@@ -89,7 +89,7 @@ test('no odd motor leaves a hole in the text, and every spread has a source', ()
   for (const [name, n] of ODD) for (const r of withSure(resultsOf(n), n)) if (r.sure || r.key === 'sure') assert.doesNotMatch(text(r), /NaN|Infinity|undefined|null|−0\b|\(\)|  /, `${name}, ${r.key}: ${text(r)}`);
   for (const [, n] of ODD) for (const i of inputsOf(n)) { assert.match(i.says, /game value|NASA SP-\d+|NTRS \d+|of this site|nozzle page/, i.key); assert.match(i.says, /^[A-Z].*\.$/); if (i.of === 'model') assert.ok(i.cure, i.key); }
   const n = ODD.find(([k]) => k === 'far too much pressure')![1], peak = withSure(resultsOf(n), n).find((r) => r.key === 'peak')!; assert.match(peak.how.join(' '), /burn law is a guess/); assert.doesNotMatch(withSure(resultsOf(at(SANDBOX)), at(SANDBOX)).find((r) => r.key === 'peak')!.how.join(' '), /guess/);
-  const thin = at({ ...SANDBOX, wall: 0.75 }), burst = (q: Of) => withSure(resultsOf(q), q).find((r) => r.key === 'burst')!.how.join(' '); assert.match(burst(thin), /may burst.*make the case stronger/); assert.match(burst(at(SANDBOX)), new RegExp(`the ${CONTRACT.burstFactor} that the order asks for`));
+  const thin = at({ ...SANDBOX, wall: 0.75 }), burst = (q: Of) => withSure(resultsOf(q), q).find((r) => r.key === 'burst')!.how.join(' '); assert.match(burst(thin), /may burst.*make the case stronger/); assert.match(burst(at(SANDBOX)), new RegExp(`the ${CONTRACT.burstFactor} that the contract asks for`));
 });
 
 test('a contract gives nothing away before the design is checked', () => {

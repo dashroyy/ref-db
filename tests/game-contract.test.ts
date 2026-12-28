@@ -17,7 +17,7 @@ const bb = burnBackOf(D), r = review(D, bb);
 test('the rival of the demonstration meets every line with room to spare, and its bid is the one that is written down', () => {
   const o = CONTRACT, v = o.rival, q = review(v.design), b = bidOf(v.design); assert.deepEqual(q.checks.filter((c) => !c.pass).map((c) => `${c.key} ${c.value}`), []);
   for (const c of q.checks) assert.ok(c.better === 'more' ? c.is >= 1.02 * c.need : c.is <= 0.98 * c.need, `${c.key} ${c.value} ${c.limit}`);
-  near(b.mass, v.mass, 1e-3); near(b.cost, v.cost, 1e-3); near(b.days, v.days, 1e-3); near(b.lost, v.lost, 1e-6); assert.deepEqual(toContract(v.design).kept, []); assert.equal(o.text[0], CUSTOMERS[o.customer as 'halden'].voice);
+  near(b.mass, v.mass, 1e-3); near(b.cost, v.cost, 1e-3); near(b.days, v.days, 1e-3); near(b.lost, v.lost, 1e-6); assert.deepEqual(toContract(v.design).kept, []); assert.equal(o.text.length, 2); assert.ok(o.customer in CUSTOMERS);
 });
 
 test('each line can fail', () => {

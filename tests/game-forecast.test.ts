@@ -130,7 +130,7 @@ test('the tick leads to the edge no more: a line that is met with too little spa
   assert.ok(imp(b).is - 50 < jb.spare! && imp(a).is - 50 >= jb.spare! - 0.02, 'and the mark goes where the line has that spare');
   // the share on paper is that of the plan, within the luck of two samples
   const short = planOf(edge.d, burnBackOf(edge.d), edge.t).risk.short; assert.ok(short > 0 && jc.share / short > 0.5 && jc.share / short < 2, `${jc.share} against ${short}`);
-  const says = sayJust(jc, 12); assert.match(says, /^Met, but only just: the chance that one of the 12 motors falls short of it is (high|very high), \d+%\. Motors differ, and so do the days of the order\. A batch like this needs about 0\.\d kN·s of spare over the limit\.$/); assert.equal(spareSays(jc), `A batch like this needs about ${(Math.ceil(jc.spare! * 10) / 10).toFixed(1)} kN·s of spare over the limit.`);
+  const says = sayJust(jc, 12); assert.match(says, /^Met, but only just: the chance that one of the 12 motors falls short of it is (high|very high), \d+%\. Motors differ, and so do the days of the contract\. A batch like this needs about 0\.\d kN·s of spare over the limit\.$/); assert.equal(spareSays(jc), `A batch like this needs about ${(Math.ceil(jc.spare! * 10) / 10).toFixed(1)} kN·s of spare over the limit.`);
   assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|larger|smaller|raise|lower|increase|reduce|charge|throat|insulation/i.test(says), 'a property of the batch: no row and no direction');
   assert.equal(lineOfLoss({ key: 'short', back: 'may' }), 'impulse'); assert.equal(lineOfLoss({ key: 'heat', back: 'will' }), 'heat'); assert.equal(lineOfLoss({ key: 'flaw', back: 'will' }), null, 'a flaw is looked for on Make: no line'); assert.equal(lineOfLoss({ key: 'short', back: null }), null);
 });
@@ -139,7 +139,7 @@ test('a line on its limit does not flicker: it has one mark and one sentence on 
   const m = MISSIONS[0], was = checked(m.draft, m.order), at = (burst: number, wall = 0): Check[] => was.map((c) => (c.key === 'burst' ? { ...c, is: burst, value: burst.toFixed(4), pass: burst >= c.need } : c.key === 'impulse' ? { ...c, is: c.is - wall, value: (c.is - wall).toFixed(1) } : c));
   const need = was.find((c) => c.key === 'burst')!.need, seen = [need * (1 - 1e-4), need * (1 + 1e-4), need * (1 - 3e-4), need * (1 + 5e-5)].map((v, i) => turnsOf(was, at(v, i * 0.1))); // the other size moves on, and the burst wavers by hairs
   for (const t of seen) { assert.ok(t.find((q) => q.key === 'burst')!.edge); assert.deepEqual(othersOf(t, 'impulse').map((q) => `${q.kind} ${q.t.key}`), ['edge burst'], 'one mark, whichever side'); }
-  assert.equal(new Set(seen.map((t) => { const v = sayFore(t); return v.tone + v.head + v.rest; })).size, 1, 'and one sentence at the foot'); assert.match(sayFore(seen[0]).head, /^Forecast: “Burst ÷ maximum expected” stands right on its limit\.$/); assert.equal(sayFore(seen[0]).tone, 'warn');
+  assert.equal(new Set(seen.map((t) => { const v = sayFore(t); return v.tone + v.head + v.rest; })).size, 1, 'and one sentence at the foot'); assert.match(sayFore(seen[0]).head, /^Forecast: “Strength against bursting” stands right on its limit\.$/); assert.equal(sayFore(seen[0]).tone, 'warn');
   assert.notEqual(seen[0].find((q) => q.key === 'burst')!.is.pass, seen[1].find((q) => q.key === 'burst')!.is.pass, 'the verdict itself is that of the check, to the last digit');
   const off = turnsOf(was, at(need * (1 - 3 * EDGE))); assert.ok(!off.find((q) => q.key === 'burst')!.edge); assert.deepEqual(othersOf(off, 'impulse').map((q) => q.kind), ['breaks']); assert.equal(sayFore(off).tone, 'bad');
   assert.deepEqual(othersOf(turnsOf(was, at(need * (1 + 3 * EDGE))), 'impulse'), [], 'met with room again: nothing to show'); assert.deepEqual(othersOf(turnsOf(was, was), null), []);
@@ -147,14 +147,14 @@ test('a line on its limit does not flicker: it has one mark and one sentence on 
 });
 
 test('every line has a short name, and no two of an order are alike', () => {
-  for (const o of [CONTRACT, ...MISSIONS.map((m) => m.order)]) { const names = linesOf(o).map((l) => shortOf(l.key, l.label)); assert.equal(new Set(names).size, names.length, `${o.code}: ${names}`); for (const [i, n] of names.entries()) assert.ok(n.length <= 10 && n !== linesOf(o)[i].key, n); }
+  for (const o of [CONTRACT, ...MISSIONS.map((m) => m.order)]) { const names = linesOf(o).map((l) => shortOf(l.key, l.label)); assert.equal(new Set(names).size, names.length, `${o.code}: ${names}`); for (const [i, n] of names.entries()) assert.ok(n.length <= 12 && n !== linesOf(o)[i].key, n); }
   assert.equal(shortOf('unknown', 'Some new line'), 'Some new line');
 });
 
 test('an answer as marks: what it meets, breaks, sets further off and leaves', () => {
   const missed = [{ key: 'nozzle', label: 'Exit ÷ outside pressure' }, { key: 'burst', label: 'Burst ÷ maximum expected' }, { key: 'heat', label: 'Case behind insulation' }, { key: 'sustain', label: 'Evenness of the sustain' }];
   const m = marksOf({ breaks: [{ key: 'boost', label: 'Boost ÷ sustain thrust' }], worse: [{ key: 'burst', label: 'Burst ÷ maximum expected' }], meets: ['Evenness of the sustain'] }, missed, 'nozzle');
-  assert.deepEqual(m.map((q) => `${q.kind} ${q.short}`), ['meets Evenness', 'breaks Boost', 'worse Burst', 'leaves Case heat'], 'the line that was asked about has no mark: the row is enough for it');
+  assert.deepEqual(m.map((q) => `${q.kind} ${q.short}`), ['meets Steadiness', 'breaks Strong start', 'worse Strength', 'leaves Case heat'], 'the line that was asked about has no mark: the row is enough for it');
   assert.equal(m[1].says, '“Boost ÷ sustain thrust” is met now, and would be missed'); assert.equal(m[3].says, '“Case behind insulation” stays missed');
   assert.deepEqual(marksOf({ breaks: [], worse: [], meets: [] }, missed.slice(0, 1), 'nozzle'), [], 'one missed line and a clean answer: nothing to mark');
   for (const q of m) assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|raise|lower|\d/i.test(q.says), q.says);

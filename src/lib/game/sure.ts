@@ -116,7 +116,7 @@ export function withSure<R extends Row>(rows: R[], n: Of, hide = false): R[] {
     const how = [
       `How sure: ${spread}. Most of it comes from ${list(big.map((x) => `${x.input.name} (${pm(x.by, fine)})`))}.${r.key === 'peak' && guess ? ' The burn law is a guess at this pressure, so the real spread is larger.' : ''}`,
       `Motors of one batch differ by ${pm(q.motors, fine)}. What the model does not know makes ${pm(q.model, fine)}.${cure ? ` To know more: ${cure}.` : ''}`,
-      ...(r.key === 'burst' ? [`The low end of the ± is ${low.toFixed(2)}. ${low > 1 ? `The case bursts at 1, and the ${limit} that the order asks for is there to cover doubts like these.` : 'At 1 the case bursts, so a real motor of this drawing may burst on the hottest day: make the case stronger.'} The pressure from motor to motor is in the maximum expected pressure already, so it is not in this ±.`] : []),
+      ...(r.key === 'burst' ? [`The low end of the ± is ${low.toFixed(2)}. ${low > 1 ? `The case bursts at 1, and the ${limit} that the contract asks for is there to cover doubts like these.` : 'At 1 the case bursts, so a real motor of this drawing may burst on the hottest day: make the case stronger.'} The pressure from motor to motor is in the maximum expected pressure already, so it is not in this ±.`] : []),
     ];
     return { ...r, sure: [r.value, tied(spread)], value: `${r.value} (${tied(spread)})`, how: [...r.how, ...how.map(tied)] };
   });

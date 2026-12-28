@@ -1,5 +1,6 @@
 // What the small figures of the words share, so that all of them look like one hand drew them. They are shown about 290 px wide, under half the size of the sheet, so their words are large and few, and
 // their lines are thick. The upper part (to FLOOR) shows the thing; the foot shows the limit of the order and, once it has been checked, the value of the player's motor.
+import { sayLimit } from '../../lib/game/linenames.ts';
 import { frontRadii, sticksAt, type Port } from '../../lib/grain.ts';
 import { OPENING } from '../../lib/game/contract.ts';
 import { placeOf, type Now } from '../../lib/game/figureof.ts';
@@ -20,7 +21,7 @@ export function open(p: Pens, now?: Now | null, down = 36) { p.sheet(false); if 
 export function foot(p: Pens, now?: Now) {
   if (!now) return; const { g } = p, x0 = 30, w = W - 60, y = 336, lim = x0 + w * placeOf(now, now.need), more = now.better === 'more', bad: [number, number] = more ? [x0, lim] : [lim, x0 + w], good: [number, number] = more ? [lim, x0 + w] : [x0, lim], has = now.value !== undefined;
   g.strokeStyle = '#34383b'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, FLOOR + 6); g.lineTo(W, FLOOR + 6); g.stroke();
-  p.text(`${now.by} ${now.limit}`, x0, 320, { size: WORD, tone: INK.warn, bold: true }); if (has) { p.text(`This motor ${now.value}`, x0 + w - 30, 320, { size: WORD, bold: true, align: 'right' }); p.tick(x0 + w - 11, 311, !!now.pass, 9); } else p.text('Not checked yet', x0 + w, 320, { size: WORD, tone: INK.muted, align: 'right' });
+  p.text(`${now.by}: ${sayLimit(now.limit)}`, x0, 320, { size: WORD, tone: INK.warn, bold: true }); if (has) { p.text(`This motor ${now.value}`, x0 + w - 30, 320, { size: WORD, bold: true, align: 'right' }); p.tick(x0 + w - 11, 311, !!now.pass, 9); } else p.text('Not checked yet', x0 + w, 320, { size: WORD, tone: INK.muted, align: 'right' });
   g.fillStyle = '#2f4636'; g.fillRect(good[0], y, good[1] - good[0], 11); g.save(); g.beginPath(); g.rect(bad[0], y, bad[1] - bad[0], 11); g.clip(); g.fillStyle = '#33211d'; g.fillRect(bad[0], y, bad[1] - bad[0], 11); g.strokeStyle = '#8f5347'; g.lineWidth = 2; g.beginPath(); for (let x = bad[0] - 12; x < bad[1]; x += 12) { g.moveTo(x, y + 11); g.lineTo(x + 11, y); } g.stroke(); g.restore();
   g.fillStyle = INK.warn; g.fillRect(lim - 1.5, y - 5, 3, 21); if (has && Number.isFinite(now.is)) { const x = Math.min(x0 + w - 7, Math.max(x0 + 7, x0 + w * placeOf(now, now.is!))); g.fillStyle = '#17191b'; g.beginPath(); g.arc(x, y + 5.5, 10.5, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y + 5.5, 7.5, 0, 7); g.fill(); }
 }

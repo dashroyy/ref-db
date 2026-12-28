@@ -38,7 +38,7 @@ export const CALL_SHARE = 0.1, ONE_IN = 20; // of the total; and a customer take
 export type Medal = 'bronze' | 'silver' | 'gold' | 'platinum';
 /** Bronze is any batch that the customer takes. The others need a total. Set so that the best designs of 120 orders reach gold and platinum about as often as they did before there were so many choices, when the limits were 55, 70 and 85. */
 export const MEDALS: { key: Medal; name: string; from: number }[] = [{ key: 'platinum', name: 'Platinum', from: 94 }, { key: 'gold', name: 'Gold', from: 80 }, { key: 'silver', name: 'Silver', from: 60 }, { key: 'bronze', name: 'Bronze', from: 0 }];
-const NAMES: Record<LineKey, string> = { mass: 'Mass', cost: 'Cost', days: 'Days', reliability: 'Motors lost' }, KEYS = Object.keys(NAMES) as LineKey[];
+export const NAMES: Record<LineKey, string> = { mass: 'Weight', cost: 'Cost', days: 'Delivery', reliability: 'Failures' }, KEYS = Object.keys(NAMES) as LineKey[];
 
 /** Points of a line for a value, 0 to 100. For the reliability the values are shares of motors lost. */
 export function pointsOf(key: LineKey, yours: number, rivals: number) {
@@ -80,7 +80,7 @@ export const medalFor = (total: number): Medal => MEDALS.find((m) => total >= m.
 export function tally(o: Order, p: { pass: boolean; bid: Pick<Bid, LineKeyOfBid> & { plan?: Plan; basis?: Basis; design?: MotorDesign }; call: number; ended?: Ended | null }, d: MotorDesign | undefined = p.bid.design): Score {
   const taken = !p.ended || accepted(p.ended, p.ended.lost), counts = p.pass && taken, state = !p.pass ? 'misses' : !p.ended ? 'ready' : taken ? 'accepted' : 'rejected', lines = compare(o, p.bid, p.ended).map((l) => (counts ? l : { ...l, points: 0 })), call = Math.max(0, Math.min(100, p.call || 0));
   const total = counts ? Math.round((1 - CALL_SHARE) * weighed(lines) + CALL_SHARE * call) : 0, may = mayLose(p.ended?.qty ?? o.qty), e = p.ended;
-  const verdict = state === 'misses' ? 'The design misses a line of the order, so it cannot be delivered.' : state === 'ready' ? 'The design meets every line of the order.' : `${e!.lost ? `${e!.lost} of ${e!.qty}` : `None of the ${e!.qty}`} motors ${e!.lost === 1 ? 'was' : 'were'} lost. This customer takes at most ${may} lost in a batch of ${e!.qty}, so it was ${taken ? 'accepted' : 'sent back'}.`;
+  const verdict = state === 'misses' ? 'The motor misses a line of the contract, so it cannot be delivered.' : state === 'ready' ? 'The motor meets every line of the contract.' : `${e!.lost ? `${e!.lost} of ${e!.qty}` : `None of the ${e!.qty}`} motors ${e!.lost === 1 ? 'was' : 'were'} lost. This customer takes at most ${may} lost in a batch of ${e!.qty}, so it was ${taken ? 'accepted' : 'sent back'}.`;
   return { state, pass: p.pass, lines, call, total, medal: counts ? medalFor(total) : null, verdict, advice: counts ? adviceOf(lines, call, { ...p.bid, d, o }) : '' };
 }
 // ---- the advice ----
@@ -128,7 +128,7 @@ function lossHint({ plan, basis, d, o }: Known): string {
     case 'heat': { const last = basis?.walls[basis.walls.length - 1].sound, ends = last?.hot === 'ends', wound = isWound(d), limit = basis?.limit ?? Infinity;
       if (last && last.when > last.burnEnd) return `Here sound motors are lost after the burn: heat soaks through the insulation${ends ? ' at the ends' : ' behind the charge'}, and the case passes its limit of ${limit} °C. ${usually} ${either(`thicker insulation there, to stay ${Math.round(100 * (1 - CALM))}% under it on hot days`, metalOf(d).maxT <= limit && metalOf(d).maxT < (o?.tCase ?? 200) && 'a case that stands more heat')}. No check of the case finds this.`; return `Here sound motors burn through on hot days: the heat comes through the insulation${basis ? (ends ? ' at the ends' : ' behind the charge') : ''} while the pressure is on${wound ? `, and the resin of a wound case stands only ${metalOf(d).maxT} °C` : ''}. ${usually} ${either('thicker insulation there', metalOf(d).maxT < 200 && 'a case that stands more heat')}. No check of the case finds this.`; }
     case 'design': return `Here sound motors fail too. ${usually} more margin in the wall and in the closure.`;
-    case 'short': return `Here most losses are motors with too little impulse. ${usually} ${longer ? 'a slightly longer charge' : 'a little more propellant in the same length, with a smaller port or thinner insulation'}.`;
+    case 'short': return `Here most losses are motors with too little push. ${usually} ${longer ? 'a slightly longer charge' : 'a little more propellant in the same length, with a smaller port or thinner insulation'}.`;
     case 'undelivered': return `Here most losses are motors that the shop cannot deliver, because no case passes its tests. ${usually} ${either(thicker, m.proof > 1.1 ? 'a milder proof test' : m.proof > 0 && 'no proof test')}.`;
   }
 }
@@ -147,7 +147,7 @@ function hint(key: LineKey, k: Known): string {
   if (key === 'mass') {
     const light = (q: { uts: number; eff: number; rho: number }) => (q.uts * q.eff) / q.rho, now = d && light(metalOf(d)), m = d && massOf(d, basis?.charge ?? 0); // strength for its weight
     const lighter = !now || !m || Object.values(CASE_METALS).some((q) => m.parts.case * (1 - now / light(q)) > 0.01 * m.total); // a thin wound case is so light already that a stronger fibre takes nothing off the motor
-    return `What usually moves it: ${either(lighter && 'a case with more strength for its weight', (!d || !o || spare(d, o)) && 'insulation that is only as thick as it must be', !!d && early(d) && 'insulation that is thick only where the flame comes early', (!d || richer(d, o, basis?.peak[1] ?? 7)) && 'a propellant with more impulse for each kg') || 'no more wall, bolts and charge than the lines ask for'}.`;
+    return `What usually moves it: ${either(lighter && 'a case with more strength for its weight', (!d || !o || spare(d, o)) && 'insulation that is only as thick as it must be', !!d && early(d) && 'insulation that is thick only where the flame comes early', (!d || richer(d, o, basis?.peak[1] ?? 7)) && 'a propellant with more push for each kg') || 'no more wall, bolts and charge than the lines ask for'}.`;
   }
   if (key === 'cost') {
     const rows = plan ? [...plan.bill.rows.filter((r) => r.key !== 'assembly').map((r) => ({ name: r.name.toLowerCase(), one: r.each + r.once / plan.qty })), { name: 'work done again', one: plan.bill.rework / plan.qty }].sort((a, b) => b.one - a.one) : []; // the assembly goes with the size of the motor alone
@@ -161,14 +161,14 @@ function hint(key: LineKey, k: Known): string {
 export const leftIn = (q: Pick<ScoreLine, 'weight' | 'points'>) => ((1 - CALL_SHARE) * q.weight * (100 - q.points)) / 100;
 export const mostIn = (lines: ScoreLine[]) => [...lines].sort((a, b) => leftIn(b) - leftIn(a))[0];
 /** The name of a line in the middle of a sentence, with the two values. */
-export const sayIn = (l: ScoreLine) => `${l.key === 'days' ? 'time' : l.key}${l.key === 'reliability' ? '' : l.said.yours === l.said.rivals ? ` (${l.said.yours}, as the rival)` : ` (${l.said.yours}, the rival ${l.said.rivals})`}`;
+export const sayIn = (l: ScoreLine) => `${NAMES[l.key].toLowerCase()}${l.key === 'reliability' ? '' : l.said.yours === l.said.rivals ? ` (${l.said.yours}, as the rival)` : ` (${l.said.yours}, the rival ${l.said.rivals})`}`;
 /** What usually moves a line of this design, in the words of the advice. most.ts takes only the places out of it. */
 export const movesIt = (key: LineKey, k: Known) => hint(key, k);
 /** Where the most was left to win for this customer, and what usually moves it. The call is locked after the first firing, so the best of the four lines always comes with it. */
 export function adviceOf(lines: ScoreLine[], call: number, k: Known = {}): string {
-  const l = mostIn(lines), more = leftIn(l), calls = CALL_SHARE * (100 - call); if (Math.max(more, calls) < 0.5) return 'There is nothing left to win on this order.';
+  const l = mostIn(lines), more = leftIn(l), calls = CALL_SHARE * (100 - call); if (Math.max(more, calls) < 0.5) return 'There is nothing left to win on this contract.';
   const rest = more < 0.5 ? '' : `most to win is in the ${sayIn(l)}. ${hint(l.key, k)}`;
-  return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the peak and to the action time.${rest && ` After that, the ${rest}`}`;
+  return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the highest pressure and to the time of the push.${rest && ` After that, the ${rest}`}`;
 }
 /** The causes of a burst that came from the shop. The others lie in the drawing. */
 const SHOP: Cause[] = ['flaw', 'damage', 'crack', 'unbond'];
@@ -185,10 +185,10 @@ export function scoreOf(o: Order, d: Bid['design'], call: Call | null, seed = o.
 const pct = (v: number) => `${Math.round(100 * v)}%`;
 /** The rules in words, for the page. */
 export const RULES = [
-  'A design has to meet every line of the order before it can be delivered. It takes its materials and its propellant from the lists, with the numbers that they have there.',
-  'Then your bid stands against that of a rival, on mass, cost, days and reliability. As good as the rival is 50 points, and the customer says how much each of them counts.',
-  `100 points take ${pct(SPAN.mass)} less mass, ${pct(SPAN.cost)} less cost, ${pct(SPAN.days)} fewer days, or a plan that loses no more than ${oneIn(LOST.best)}, or half as many as the rival if that is fewer.`,
-  `The whole batch is fired. The customer takes one lost motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one takes its share of the points for reliability, and one more than that sends the batch back.`,
-  `Your call of the first firing is ${pct(CALL_SHARE)} of the total. Each of its three numbers has 100 points when it is exact, and none at ${pct(CALL_SPAN)} off. The firing counts as measured, a burst too. If a fault from the shop was in its charge or ended it, the drawing counts instead.`,
-  `Bronze: a batch that was accepted. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,
+  'Your motor has to meet every line of the contract, or it cannot be delivered. Its materials and its fuel come from the lists, with the numbers that they have there.',
+  'Then it is compared with the motor of a rival: another company that wants the same job. Four things count: weight, cost, delivery and failures. The percentages in the contract say how much each one counts.',
+  `As good as the rival brings 50 points, better brings more. 100 points take ${pct(SPAN.mass)} less weight, ${pct(SPAN.cost)} less cost or ${pct(SPAN.days)} fewer days. For failures they take a plan that loses no more than ${oneIn(LOST.best)} motors, or half as many as the rival if that is fewer.`,
+  `Then all motors of the batch are fired. The customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one costs a share of the points for failures, and one more than that sends the batch back.`,
+  `Before the first firing you say what the gauges will read. That call is ${pct(CALL_SHARE)} of the score. Each number brings 100 points when it is exact, and none when it is ${pct(CALL_SPAN)} off. A burst counts too. If the shop left a fault in that motor, the drawing counts instead.`,
+  `Medals. Bronze: a batch that the customer takes. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,
 ];

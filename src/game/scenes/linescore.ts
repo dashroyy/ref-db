@@ -6,11 +6,11 @@ import { CALL_SHARE, MEDALS, mayLose, pointsOf, type LineKey } from '../../lib/g
 import { INK, ease, firingOf, mix, type Scene } from '../scene.ts';
 import { M, STEEL, WORD, area, dim, kept, lead, level, type Pens, type Pt } from './lineparts.ts';
 
-const NAME: Record<string, string> = { mass: 'Mass', cost: 'Cost', days: 'Days', reliability: 'Lost' };
+const NAME: Record<string, string> = { mass: 'Weight', cost: 'Cost', days: 'Delivery', reliability: 'Failures' };
 /** A bid a little lighter, cheaper and safer than that of the rival, and a little later. */
 const SAMPLE = kept((): ScoreNow => { const w = CONTRACT.weights, q: [LineKey, number, number][] = [['mass', 0.92, CONTRACT.rival.mass], ['cost', 0.86, CONTRACT.rival.cost], ['days', 1.04, CONTRACT.rival.days], ['reliability', 0.55, CONTRACT.rival.lost]]; return { rows: q.map(([key, ratio, rival]) => ({ key, ratio, counts: w[key], points: pointsOf(key, ratio * rival, rival) })) }; });
 export const score = (now?: ScoreNow): Scene => ({
-  key: 'score', seconds: 10, still: 7.4, alt: 'Four pairs of bars: mass, cost, days and motors lost, yours over that of the rival. Shorter is better. Each brings points by what it counts, and the points together run along a scale with marks for silver, gold and platinum.',
+  key: 'score', seconds: 10, still: 7.4, alt: 'Four pairs of bars: weight, cost, delivery and failures, yours over that of the rival. Shorter is better. Each brings points by what it counts, and the points together run along a scale with marks for silver, gold and platinum.',
   draw(p) {
     const { g, t } = p, q = now?.rows.length ? now : { ...SAMPLE(), lit: now?.lit }, x = 104, unit = 196, most = 330; p.sheet(false); let sum = 0;
     q.rows.forEach((r, i) => {
@@ -37,13 +37,13 @@ function days(p: Pens, t: number, warm: boolean) {
   g.strokeStyle = INK.line; g.lineWidth = 2; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x, b.y + b.h); g.lineTo(b.x + b.w, b.y + b.h); g.stroke(); g.save(); g.setLineDash([9, 6]); area(p, b, a, { x: X, y: H, to: Math.max(0.01, u * Ta), tone: '#a9b0b4', fill: 0.14, line: 3, axes: false }); g.restore(); if (v > 0) area(p, b, c, { x: X, y: H, to: Math.max(0.01, v * Tc), tone, fill: 0.2, dot: v < 1, axes: false });
   p.text('20 °C', b.x + 8, 34, { size: WORD, tone: '#a9b0b4' }); p.at(ease(t, 1.5, 1.9), () => p.text(warm ? 'warmer' : 'colder', b.x + 96, 34, { size: WORD, bold: true, tone })); p.text('Pressure', b.x + 12, b.y + b.h - 20, { size: WORD - 2, tone: INK.muted });
   p.at(ease(t, 3, 3.4), () => { lead(p, x(A[0]), y(A[1]), x(Math.max(A[0], C[0])) + 14, y(A[1]), '#fff'); lead(p, x(C[0]), y(C[1]), x(Math.max(A[0], C[0])) + 14, y(C[1]), '#fff'); dim(p, x(Math.max(A[0], C[0])) + 10, y(A[1]), x(Math.max(A[0], C[0])) + 10, y(C[1]), { tone: '#fff' }); }); p.at(ease(t, 3.8, 4.2), () => dim(p, x(Ta), b.y + b.h + 14, x(Tc), b.y + b.h + 14, { tone: '#fff' }));
-  says(warm ? 'higher' : 'lower', 0, 'Peak'); says(warm ? 'shorter' : 'longer', 1, 'Burn'); says('about the same', 2, 'Impulse (area)');
+  says(warm ? 'higher' : 'lower', 0, 'Highest pressure'); says(warm ? 'shorter' : 'longer', 1, 'Time of the push'); says('about the same', 2, 'Total push (area)');
 }
 /** Then three calls of one firing: far off, nearer, and right. After the first part two of them are enough. */
 const TRIES = [0.062, 0.03, 0];
 export const call = (now?: CallNow): Scene => {
   const only = now?.only === 'score', warm = (now?.tempC ?? 60) > 20, tries = only ? TRIES : [TRIES[0], TRIES[2]], from = only ? 0 : FIRST; return {
-  key: 'call', seconds: from + 3.5 * tries.length, still: 5.6, alt: `${only ? '' : `The same motor is fired at 20 °C and ${warm ? 'warmer. Warm it has a higher peak and a shorter burn' : 'colder. Cold it has a lower peak and a longer burn'}, and the area under the curve, its impulse, stays about the same. `}A line for the peak pressure is drawn before the firing: the call. Then the motor is fired and its curve is measured. The nearer the line is to the measured peak, the more points it brings. A call that is right brings 100, one that is 8% off none.`,
+  key: 'call', seconds: from + 3.5 * tries.length, still: 5.6, alt: `${only ? '' : `The same motor is fired at 20 °C and ${warm ? 'warmer. Warm it has a higher peak and a shorter burn' : 'colder. Cold it has a lower peak and a longer burn'}, and the area under the curve, its total push, stays about the same. `}A line for the peak pressure is drawn before the firing: the call. Then the motor is fired and its curve is measured. The nearer the line is to the measured peak, the more points it brings. A call that is right brings 100, one that is 8% off none.`,
   draw(p) {
     if (p.t < from) { p.sheet(false); return p.at(ease(p.t, -0.25, 0.2) * (1 - ease(p.t, from - 0.35, from)), () => days(p, p.t, warm)); }
     const { g } = p, t = p.t - from, f = firingOf(LATE()), c = curveOf(f), T = c[c.length - 1][0], i = Math.min(tries.length - 1, Math.floor(t / 3.5)), v = t - i * 3.5, off = tries[i], b = { x: 34, y: 62, w: 290, h: 244 }, H = 1.22 * f.peak, Y = (z: number) => b.y + b.h - (z / H) * b.h, u = Math.min(1, Math.max(0, (v - 0.8) / 1.1)), said = f.peak * (1 + 1.7 * off); p.sheet(false);

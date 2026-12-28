@@ -10,7 +10,7 @@ export const mayFire = (s: { locked: boolean; missed: number; asked: boolean }) 
 
 export interface Warn { title: string; text: string; fire: string }
 export function warnOf(missed: Pick<Line, 'label'>[] | null, of: number, asked = false): Warn | null {
-  if (!missed) return { title: 'This design is not checked yet', text: 'The first firing locks your call. Check first whether the design meets the order.', fire: 'Fire the first motor' };
+  if (!missed) return { title: 'This design is not checked yet', text: 'The first firing locks your call. Check first whether the design meets the contract.', fire: 'Fire the first motor' };
   if (!missed.length) return null; const n = missed.length;
-  return { title: `This design misses ${n} of ${of} lines`, text: `No batch can be delivered with it. The first firing still locks your call for this order, and a better design does not get a new one.${asked ? ' Press again to fire it all the same.' : ''}`, fire: asked ? 'Fire it all the same' : 'Fire the first motor' };
+  return { title: `This design misses ${n} of ${of} lines`, text: `No batch can be delivered with it. The first firing still locks your call for this contract, and a better design does not get a new one.${asked ? ' Press again to fire it all the same.' : ''}`, fire: asked ? 'Fire it all the same' : 'Fire the first motor' };
 }
