@@ -33,7 +33,8 @@ import { taught, taughtSays } from './taught.ts';
 import { fileDone } from './failcard.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import type { PartKey } from './geometry.ts';
-import { badge, bidTable, makeOrders } from './board.ts';
+import { bidTable, makeOrders } from './board.ts';
+import { badge } from './brand.ts';
 import { curesOf, rowAt, type Cure } from '../lib/game/begin.ts';
 import { makeScored } from './scored.ts';
 import { point } from './howto.ts';
@@ -334,7 +335,7 @@ export function makePanel(hooks: PanelHooks) {
       : old ? [...red.flatMap((l) => [lineRow(l, undefined, before(l), endsHot(old), turn(l), close(l)), ...noteOf(l), ...keptAs(under(l, cut, () => oneByOne(l, red[0], () => { const k = adviser.kept(l, moves(l), checked!.d, order, lost, design); return k ? keptAs([k]) : changeRow(l); })), true)]), ...fold(wasMet.length, `${red.length ? `${wasMet.length} of ${lines.length}` : `All ${lines.length}`} lines met at the last check`,
           [...inSight(broke.filter((l) => !turn(l)?.edge), wasMet.filter(shaky)), ...(all ? wasMet : wasMet.filter((l) => broke.includes(l) || shaky(l))).flatMap((l) => [lineRow(l, undefined, before(l), endsHot(old), turn(l), close(l)), ...noteOf(l), ...((turn(l)?.turn === 'broke' || shaky(l)) && !fore!.tried ? changeRow(l) : [])])]), h('p', { className: 'fore-says', 'data-k': 'fore-says' }, FORE_SAYS)]
         : lines.map((l) => lineRow(l));
-    return [[...noteBox(), ...adviceBox(), h('div', { className: 'order' }, badge(order.customer), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, [CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name, firm().known(order.customer)].filter(Boolean).join(', ')))),
+    return [[...noteBox(), ...adviceBox(), h('div', { className: 'order' }, badge(order.customer, 42), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, [CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name, firm().known(order.customer)].filter(Boolean).join(', ')))),
       h('dl', { className: 'block' }, ...([['Contract', order.code], ['Motors', `${order.qty} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
       h('div', { className: 'order-links' }, link('t-about', 'Read the contract', () => letter.open()), link('t-rules', 'How you win the job', () => scored.open()), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
       ...(began ? [h('div', { className: 'told', 'data-k': 'about' }, whoOf(order))] : []), // who wants it and what for: what a first look needs. All of it is in the window

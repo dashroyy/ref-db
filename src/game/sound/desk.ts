@@ -4,8 +4,8 @@
 import { gainOf, type Volumes } from '../../lib/game/acoustics.ts';
 
 export type Input = 'range' | 'place' | 'tools';
-/** `to`: 'rack' has the volume of the range and 'room' that of the surroundings, and both are heard from the bench too. */
-export interface Play { at?: number; gain?: number; rate?: number; pan?: number; to?: Input | 'rack' | 'room'; echo?: number; low?: number }
+/** `to`: 'rack' has the volume of the range and 'room' that of the surroundings, and both are heard from the bench too. 'yard' is the place, for the things that move there: they can be ended without its birds. */
+export interface Play { at?: number; gain?: number; rate?: number; pan?: number; to?: Input | 'rack' | 'room' | 'yard'; echo?: number; low?: number }
 /** A noise that goes on. `turn` once per picture, `rate` for another pitch, `stop` to end it. */
 export interface Roam { turn(now: number): void; rate(v: number, at: number, soon: number): void; stop(at: number): void }
 const MIDDLE = 170; // below this pitch both loudspeakers play the same, Hz
@@ -25,7 +25,7 @@ export function makeDesk(ctx: BaseAudioContext, heard: () => boolean = () => tru
   const input = { range: gain(1, floor), place: gain(1, floor), tools: gain(1, floor) }, send = { range: gain(1, valley), place: gain(1, valley) }, near = gain(1, input.range), nearSend = gain(1, send.range), air = gain(1, input.place), airSend = gain(1, send.place), room = gain(1, input.place); // `near` and `air` close when the camera leaves the range, and `room` is what is heard at the bench and in the hall
   /** A filter that takes a new pitch once in 128 samples. For each sample would cost ten times as much, and nobody hears it. */
   const pass = (type: BiquadFilterType, f: number, q: number, to: AudioNode) => { const b = ctx.createBiquadFilter(); b.type = type; for (const p of [b.frequency, b.Q, b.gain, b.detune]) if ('automationRate' in p) p.automationRate = 'k-rate'; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
-  const store = new Map<string, AudioBuffer[]>(), turn = new Map<string, number>(), alive = new Set<AudioScheduledSourceNode>(), single = new Map<AudioScheduledSourceNode, { v: GainNode; to: string }>(); let most = 0;
+  const store = new Map<string, AudioBuffer[]>(), turn = new Map<string, number>(), alive = new Set<AudioScheduledSourceNode>(), single = new Map<AudioScheduledSourceNode, { v: GainNode; to: string }>(), going = new Map<string, { s: AudioBufferSourceNode; v: GainNode; p?: StereoPannerNode; next: number }>(); let most = 0;
   /** Free every node of a sound when its source has ended. */
   const free = (s: AudioScheduledSourceNode, ...nodes: AudioNode[]) => { alive.add(s); most = Math.max(most, alive.size); s.onended = () => { alive.delete(s); single.delete(s); s.onended = null; s.disconnect(); for (const n of nodes) n.disconnect(); }; };
   const side = (pan: number, to: AudioNode[]): AudioNode[] => { if (!ctx.createStereoPanner) return to; const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); for (const t of to) p.connect(t); return [p]; };
@@ -54,14 +54,20 @@ export function makeDesk(ctx: BaseAudioContext, heard: () => boolean = () => tru
     },
     /** A note that somebody else plays counts as a single sound of the range. */
     once(s: AudioScheduledSourceNode, v: GainNode) { single.set(s, { v, to: 'range' }); },
-    /** End the single sounds that still play, or wait for their turn: those of the range, or all of them. */
-    cut(all = false, soon = 0.02) { const now = ctx.currentTime; for (const [s, { v, to }] of [...single]) if (all || to === 'range') { v.gain.setTargetAtTime(0, now, soon); s.stop(now + 7 * soon); single.delete(s); } },
+    /** End the single sounds that still play, or wait for their turn, and what is kept going: those that go to `what`, or all of them. */
+    cut(soon = 0.02, ...what: string[]) { const now = ctx.currentTime; for (const [s, { v, to }] of [...single]) if (!what.length || what.includes(to)) { v.gain.cancelScheduledValues(now); v.gain.setTargetAtTime(0, now, soon); s.stop(now + 7 * soon); single.delete(s); } },
+    /** Keep a voice going that was made without a seam: call it in each picture, with where it is now. `keep` s after the last call it dies away by itself. */
+    keep(name: string, { gain: g = 1, rate = 1, pan = 0, to = 'range', low = 0 }: Play, keep = 0.5) {
+      if (!heard()) return; const now = ctx.currentTime; let q = going.get(name); if (q && !single.has(q.s)) q = undefined; if (q && now < q.next) return;
+      if (!q) { const b = this.get(name); if (!b || g < 1e-4 || alive.size > 90) return; const s = ctx.createBufferSource(), v = gain(0), out = to === 'range' ? near : to === 'room' ? room : air, [p] = side(pan, [out]), f = low && low < 15000 ? pass('lowpass', low, 0.5, v) : null; s.buffer = b; s.loop = true; s.playbackRate.value = rate; s.connect(f ?? v); v.connect(p); free(s, v, ...(f ? [f] : []), ...(p === out ? [] : [p])); single.set(s, { v, to: 'going' }); s.start(now, b.duration * Math.random()); going.set(name, q = { s, v, p: p === out ? undefined : p as StereoPannerNode, next: 0 }); }
+      q.next = now + 0.1; q.v.gain.cancelScheduledValues(now); q.v.gain.setTargetAtTime(g, now, 0.09); q.v.gain.setTargetAtTime(0, now + keep, 0.1); q.p?.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.09); q.s.stop(now + keep + 0.8); // the last word on when it stops counts
+    },
     /** Play a single sound. Returns how long it lasts, s, or 0 if it is not made yet or nobody would hear it. */
     play(name: string, { at = 0, gain: g = 1, rate = 1, pan = 0, to = 'range', echo = 0, low = 0 }: Play = {}): number {
       const b = heard() ? this.get(name) : null; if (!b || g < 1e-4 || alive.size > 90) return 0; const s = ctx.createBufferSource(), v = ctx.createGain(), used: AudioNode[] = [v]; s.buffer = b; s.playbackRate.value = rate; v.gain.value = g;
       if (low && low < 15000) { const f = pass('lowpass', low, 0.5, v); s.connect(f); used.push(f); } else s.connect(v);
-      const out = to === 'range' ? near : to === 'place' ? air : to === 'room' ? room : to === 'rack' ? input.range : input.tools; if (Math.abs(pan) > 0.02) { const p = side(pan, [out]); if (p[0] !== out) used.push(p[0]); v.connect(p[0]); } else v.connect(out);
-      if (echo && (to === 'range' || to === 'place')) { const e = gain(echo, to === 'range' ? nearSend : airSend); v.connect(e); used.push(e); } free(s, ...used); single.set(s, { v, to }); s.start(Math.max(ctx.currentTime, at)); return b.duration / rate;
+      const out = to === 'range' ? near : to === 'place' || to === 'yard' ? air : to === 'room' ? room : to === 'rack' ? input.range : input.tools; if (Math.abs(pan) > 0.02) { const p = side(pan, [out]); if (p[0] !== out) used.push(p[0]); v.connect(p[0]); } else v.connect(out);
+      if (echo && (to === 'range' || to === 'place' || to === 'yard')) { const e = gain(echo, to === 'range' ? nearSend : airSend); v.connect(e); used.push(e); } free(s, ...used); single.set(s, { v, to }); s.start(Math.max(ctx.currentTime, at)); return b.duration / rate;
     },
     volumes(v: Volumes, soon = 0.03) { const t = ctx.currentTime; master.gain.setTargetAtTime(v.on ? gainOf(v.all) : 0, t, soon); input.range.gain.setTargetAtTime(gainOf(v.range), t, soon); send.range.gain.setTargetAtTime(gainOf(v.range), t, soon); input.place.gain.setTargetAtTime(gainOf(v.place), t, soon); send.place.gain.setTargetAtTime(gainOf(v.place), t, soon); input.tools.gain.setTargetAtTime(gainOf(v.tools), t, soon); },
     /** Open or close the range: from the bench it is not heard. */

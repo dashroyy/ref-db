@@ -7,7 +7,7 @@ export type Made<T = Float32Array> = Generator<undefined, T>;
 const PART = 2047, TAU = 2 * Math.PI, clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 export const rng = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-const bell = (r: () => number) => (r() + r() + r() + r() - 2) * 1.732; // near-normal, spread 1
+export const bell = (r: () => number) => (r() + r() + r() + r() - 2) * 1.732; // near-normal, spread 1
 
 /** The usual second-order filters. */
 export function filter(kind: 'low' | 'high' | 'band', f: number, q: number, sr: number) {
@@ -19,7 +19,7 @@ function* each(n: number, f: (i: number) => void): Generator<undefined, void> { 
 /** A loop without a seam: what runs on past the end is laid over the beginning. */
 function* looped(d: Float32Array, n: number): Made { const x = d.length - n, out = d.slice(0, n); yield; for (let i = 0; i < x; i++) { const k = (i + 0.5) / x; out[i] = d[i] * Math.sin((Math.PI / 2) * k) + d[n + i] * Math.cos((Math.PI / 2) * k); } return out; }
 /** A single sound: no step at the start, faded out at the end, and its highest point at 1. */
-function single(d: Float32Array, sr: number, fade = 0.012) { const a = Math.round(sr * 0.00025), b = Math.min(d.length >> 1, Math.round(sr * fade)); for (let i = 0; i < a; i++) d[i] *= i / a; for (let i = 0; i < b; i++) d[d.length - 1 - i] *= i / b; let top = 0; for (const v of d) top = Math.max(top, Math.abs(v)); if (top) for (let i = 0; i < d.length; i++) d[i] /= top; return d; }
+export function single(d: Float32Array, sr: number, fade = 0.012) { const a = Math.round(sr * 0.00025), b = Math.min(d.length >> 1, Math.round(sr * fade)); for (let i = 0; i < a; i++) d[i] *= i / a; for (let i = 0; i < b; i++) d[d.length - 1 - i] *= i / b; let top = 0; for (const v of d) top = Math.max(top, Math.abs(v)); if (top) for (let i = 0; i < d.length; i++) d[i] /= top; return d; }
 
 // ---- the jet ----
 /** The noise of the jet is made with its peak here, Hz, and played faster or slower for another motor. */
@@ -130,7 +130,7 @@ function* struck(sr: number, secs: number, seed: number, blows: Blow[], fade?: n
   return single(d, sr, fade);
 }
 /** Tones of a sheet that lies on nothing: they do not fit into each other, and the high ones die first. */
-const sheet = (r: () => number, n: number, lo: number, hi: number, tau: number, tilt = 0.35) => Array.from({ length: n }, (_, i) => { const f = lo * (hi / lo) ** ((i + r()) / n); return [f, (0.5 + 0.5 * r()) * (lo / f) ** tilt, tau * (lo / f) ** 0.55 * (0.7 + 0.6 * r())]; });
+export const sheet = (r: () => number, n: number, lo: number, hi: number, tau: number, tilt = 0.35) => Array.from({ length: n }, (_, i) => { const f = lo * (hi / lo) ** ((i + r()) / n); return [f, (0.5 + 0.5 * r()) * (lo / f) ** tilt, tau * (lo / f) ** 0.55 * (0.7 + 0.6 * r())]; });
 
 /** A plate of the case that lands on concrete, and rattles until it lies. */
 const plate = (seed: number) => (sr: number) => { const r = rng(seed), tones = sheet(r, 13, 420 + 260 * r(), 6200, 0.085), blows: Blow[] = []; let at = 0, gap = 0.045 + 0.05 * r(), g = 1; for (let i = 0; i < 7 && g > 0.06; i++) { blows.push({ at, g, tones, rush: [0.9, 0.0016, 900, 11000] }); at += gap; gap *= 0.62 + 0.1 * r(); g *= 0.44 + 0.2 * r(); } return struck(sr, 0.62, seed, blows); };

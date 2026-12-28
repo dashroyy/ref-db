@@ -1,6 +1,7 @@
 // The logo of a company (mark.ts), its symbols (signs.ts) and where it stands on a motor (livery.ts). Only names and small tables are typed: this file runs in Node.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { ideaFor, readCompany } from '../src/lib/game/company.ts';
 import { CONTRACT, SANDBOX, setField } from '../src/lib/game/contract.ts';
 import { clampsOn, layoutOf, loneClamp, paintAt, roomOn, type Words } from '../src/lib/game/livery.ts';
@@ -24,6 +25,14 @@ test('a logo from before there was a choice stays as it was', () => {
   const [frame, letters] = layersOf(readMark(old)); assert.equal(layersOf(readMark(old)).length, 2); assert.equal(frame.line, 'hsl(22 45% 30%)'); assert.equal(frame.wide, 2); assert.equal(frame.fill, undefined); assert.equal(letters.text, 'SP'); assert.equal(letters.fill, 'hsl(22 45% 30%)'); assert.equal(letters.size, 16 * 0.95); assert.equal(layersOf(readMark({ ...old, text: 'W' }))[1].size, 16 * 0.95, 'one letter was as large as two');
   assert.equal(layersOf(readMark(old), PANEL)[0].line, 'hsl(22 38% 76%)'); for (const h of [4, 22, 44, 82, 140, 175, 205, 228, 270, 315]) assert.ok(INKS.some((i) => i.hue === h), `the old colour ${h} can still be chosen`);
   const co = readCompany(JSON.stringify({ name: 'Skerrow Propulsion', mark: old, founded: '2026-12-01' })); assert.deepEqual(co!.mark, old); assert.equal(readCompany('{"name":"Skerrow Propulsion"}')!.mark.text, 'SP');
+});
+
+test('six hundred logos from before the layouts are drawn as they always were', () => { // the lists are those of that time, because the lists of today may grow
+  const SHAPES_ = 'plate round disc seal gear shield crest home hex bolt octagon diamond triangle arch nose flag pennant speed bare'.split(' '), FILLS_ = 'line solid ring edge halves slant base quarters sash chevron stripes'.split(' '), FACES_ = 'plain stencil italic heavy square wide fine slab roman script'.split(' '), WEARS_ = 'paint plate band none'.split(' '), HUES = [4, 14, 22, 30, 44, 50, 82, 140, 160, 175, 196, 205, 228, 270, 315, 340, 360, 361, 362, 363];
+  const ARTS_ = 'port slots nozzle shock motor curve flange burn bars winding swift delta rocket liftoff flame fire comet star north planet atom sun sunrise lightning gear nut wrench hammer dividers compass propeller gauge works anchor lighthouse tower mountains pine leaf acorn clover wind feather bird horse bull cat hare butterfly fish beetle crown sword parachute robot duck kettle tea carrot chilli chevrons spiral rings diamonds dart key bell cube drop flower tractor train'.split(' ');
+  const roll = dice(71), one = <T,>(a: readonly T[]) => a[Math.floor(roll() * a.length)], maybe = <T,>(p: number, f: () => T) => (roll() < p ? f() : undefined), digits = (_: string, v: unknown) => (typeof v === 'number' ? +v.toPrecision(8) : v), grounds = [PAPER, PANEL, '#8a2a1e', '#d6d5ce', '#ffffff'], out: string[] = [];
+  for (let i = 0; i < 600; i++) { const v = { text: one(['A', 'ST', 'W', 'WM', 'É']), shape: one(SHAPES_), hue: roll() < 0.8 ? one(HUES) : Math.floor(360 * roll()), art: maybe(0.6, () => one(ARTS_)), fill: maybe(0.85, () => one(FILLS_)), two: maybe(0.7, () => one(HUES)), face: maybe(0.6, () => one(FACES_)), caps: maybe(0.2, () => true), wear: maybe(0.2, () => one(WEARS_)) }; out.push(JSON.stringify([readMark(v), layersOf(readMark(v), grounds[i % 5])], digits)); }
+  assert.equal(createHash('sha256').update(out.join('\n')).digest('hex').slice(0, 16), '5832435fc885de26');
 });
 
 test('anything becomes a logo, and nothing strange stays in it', () => {

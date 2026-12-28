@@ -11,6 +11,7 @@ import type { Shot } from '../lib/game/contract.ts';
 import { MISSIONS, anchorOf, missionOf, type Mission, type Page } from '../lib/game/missions.ts';
 import { CUSTOMERS } from '../lib/game/orders.ts';
 import { medal, nameOf } from './board.ts';
+import { badge } from './brand.ts';
 import { firm } from './company.ts';
 import { batchPays, pounds } from '../lib/game/company.ts';
 import { h } from './dom.ts';
@@ -32,7 +33,7 @@ export function campaignPage(body: HTMLElement, q: CampaignHooks) {
   const words = (s: Stage) => { const so = s.back ? 'Sent back' : q.now === s.m.code ? 'On the bench' : q.has(s.m.code) ? 'Begun' : ''; return s.done ? `${s.done.total} ${nameOf(s.done.medal).toLowerCase()}` : !s.next ? so || 'Not started' : `Next${so ? `, ${so.toLowerCase()}` : ''}`; };
   const state = (s: Stage): Node[] => (s.done ? [medal(s.done.medal, 22), h('span', {}, h('b', { className: 'n' }, String(s.done.total)), words(s).replace(/^\d+/, ''))] : [h('span', { className: s.back ? 'bad' : s.next ? 'next' : '' }, words(s))]);
   const row = (s: Stage) => {
-    const { m } = s, who = CUSTOMERS[m.order.customer].name, paid = pounds(batchPays(m.order)), box = h('details', { className: `stage${s.next ? ' at' : ''}`, 'data-k': m.code, open: q.open.has(m.code) }, h('summary', { 'aria-label': `${m.n}, ${m.name}: ${m.order.title}. ${who}. A delivery pays ${paid}. ${words(s)}` }, h('span', { className: 'n' }, String(m.n)), h('b', {}, ...named(m.name, phaseSays(m.name))), h('span', {}, m.order.title), h('small', {}, who), h('small', { className: 'pays', title: `A delivery pays ${paid} for the whole batch of ${m.order.qty}` }, `pays ${paid}`), h('span', { className: 'state' }, ...state(s))));
+    const { m } = s, who = CUSTOMERS[m.order.customer].name, paid = pounds(batchPays(m.order)), box = h('details', { className: `stage${s.next ? ' at' : ''}`, 'data-k': m.code, open: q.open.has(m.code) }, h('summary', { 'aria-label': `${m.n}, ${m.name}: ${m.order.title}. ${who}. A delivery pays ${paid}. ${words(s)}` }, h('span', { className: 'n' }, String(m.n)), h('b', {}, ...named(m.name, phaseSays(m.name))), h('span', {}, m.order.title), h('small', { className: 'for' }, badge(m.order.customer, 18), who), h('small', { className: 'pays', title: `A delivery pays ${paid} for the whole batch of ${m.order.qty}` }, `pays ${paid}`), h('span', { className: 'state' }, ...state(s))));
     const fill = () => { if (box.open && box.childElementCount === 1) box.append(q.paper(m)); }; fill(); box.ontoggle = () => { fill(); q.open[box.open ? 'add' : 'delete'](m.code); }; return box; // the paper is made when somebody looks at it
   };
   body.replaceChildren(h('p', {}, 'Nine contracts, from easy to hard. Each one is about one decision in the making of a motor, and the last one needs all of them. You can take them in any order.'),

@@ -134,10 +134,6 @@ export function blast(p: number, V: number, dist: number, gamma = 1.2): Blast {
  */
 export const bang = (b: Blast, dist: number) => { const Z = dist / Math.cbrt(b.tnt); return { k: clamp(0.86 + 0.12 * Math.log10(b.tnt / 0.1), 0.5, 1.15) * Math.min(1, 20 / Z) ** 0.35, long: clamp((b.tnt / 0.07) ** (1 / 6), 0.6, 1.9) }; };
 
-// ---- after the burn ----
-/** Ticks of the case per second, `since` s after the burn: the steel first grows with the heat that soaks out and then shrinks. */
-export const ticks = (since: number) => (since < 1.2 ? 0 : 2.6 * ease(1.2, 5, since) * Math.exp(-(since - 1.2) / 26));
-
 // ---- the place ----
 /** What sends the sound back: where it stands (x down the range, z towards the cameras, m), how much weaker than a wall that sends all back (dB), how long it smears the echo (s), and the highest pitch that it returns. The wood stands on a bank 45 to 100 m away, and hills close the valley. */
 export interface Mirror { x: number; z: number; loss: number; smear: number; top: number }

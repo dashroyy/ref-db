@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { batchPays } from '../src/lib/game/company.ts';
-import { CONTRACT, linesOf, type Extra, type Order } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, burnBackOf, choose, linesOf, setField, type Extra, type Order } from '../src/lib/game/contract.ts';
 import { DESIGN, USES, WINS, holdsUp, letterOf, plainText, sayDemand, winsOf } from '../src/lib/game/contractwords.ts';
 import { LINE_NAMES, LINE_WORDS, nameOfLine, sayLimit, type LineName } from '../src/lib/game/linenames.ts';
 import { MISSIONS, SPECIALS, benchOf } from '../src/lib/game/missions.ts';
@@ -12,6 +12,10 @@ import { BRIEFS, CUSTOMERS, LEVELS, codeFor, makeOrder, type BriefKey } from '..
 import { aboutOf } from '../src/lib/game/desk.ts';
 import { NAMES, RULES } from '../src/lib/game/score.ts';
 import { WEIGHED } from '../src/lib/game/begin.ts';
+import { filmOf, onceAt, portSays } from '../src/lib/game/film.ts';
+import { ROUTES, looksFor, makeOf, setMake, waysOf } from '../src/lib/game/make.ts';
+import { planOf, termsOf } from '../src/lib/game/making.ts';
+import { NEWS } from '../src/lib/game/news.ts';
 
 /** Words of the trade that no contract may use, and what to say in their place. */
 const JARGON: [word: RegExp, say: string][] = [
@@ -107,4 +111,13 @@ test('what stands round a contract is plain too: levels, rules, the four things 
   for (const f of ['board.ts', 'letter.ts', 'scored.ts', 'daycard.ts']) for (const m of src(f).matchAll(/'([A-Z][^'\n]* [^'\n]*)'|`([A-Z][^`\n]* [^`\n]*)`/g)) assert.doesNotMatch(m[1] ?? m[2], /\b(bids?|tender|demonstration|burst factor|impulse)\b/i, f);
   assert.match(src('panel.ts'), /'Read the contract'/); assert.match(src('panel.ts'), /sayLimit\(l\.limit\)/); assert.match(src('board.ts'), /mustsOf\(o, small\)/); assert.match(src('letter.ts'), /plainText|sayDemand/);
   for (const c of Object.values(CUSTOMERS)) assert.ok(!('voice' in c)); assert.ok(batchPays(CONTRACT) > 0);
+});
+
+test('the captions of the film of the making and the lines of what is new are as plain as a contract', () => {
+  const said = new Map<string, string>(), routes = new Set<string>(), put = (from: string, ...all: string[]) => { for (const t of all) said.set(t, from); };
+  for (const m of ['d6ac', 'aluminium', 'carbon', 'maraging', 'titanium']) { const wide = setField(choose(SANDBOX, 'caseMat', m), 'caseOd', m === 'maraging' ? 150 : 320, true); for (const route of waysOf(wide)) for (const [i, look] of looksFor(route).entries()) for (const joint of ['flange', 'thread', 'pins'] as const) {
+    const d = { ...setMake(wide, { route, look, proof: i % 2 ? 1.25 : 0, charge: (['none', 'bore', 'xray', 'both'] as const)[i % 4], hip: route === 'lpbf' && i % 2 === 0 }), joint }, p = planOf(d, burnBackOf(d), termsOf(i % 2 ? 12 : 1)); routes.add(makeOf(d).route); put(`film, ${route}`, portSays(d)); for (const s of filmOf(p, d)) put(`film, ${route}`, s.name, s.short, s.say); for (const key of ['store', 'bench', 'gate', 'bar'] as const) { const o = onceAt(key, false, d, i % 2 ? 12 : 1); if (o) put(`workshop, ${route}`, o.say); }
+  } }
+  assert.deepEqual([...routes].sort(), Object.keys(ROUTES).sort(), 'every way to make a case'); assert.ok(said.size > 60, `${said.size}`); for (const n of NEWS) put('what is new', n.text);
+  for (const [t, from] of said) { for (const [word, say] of JARGON) assert.doesNotMatch(t, word, `${from}: “${t}”, say “${say}”`); assert.doesNotMatch(t, NEVER, `${from}: ${t}`); assert.doesNotMatch(t, AMERICAN, `${from}: ${t}`); for (const s of sentences(t)) assert.ok(count(s) <= 16, `${from}, ${count(s)} words: ${s}`); }
 });

@@ -16,7 +16,8 @@ import { action } from '../lib/game/results.ts';
 import { motorSection, section } from '../lib/game/sketch.ts';
 import { amount } from '../lib/game/span.ts';
 import type { Ask, Told } from './duel.worker.ts';
-import { badge, bidTable, type makeOrders } from './board.ts';
+import { bidTable, type makeOrders } from './board.ts';
+import { badge } from './brand.ts';
 import { tables, type Other } from './chiefside.ts';
 import { firm } from './company.ts';
 import { h, svg } from './dom.ts';
@@ -109,7 +110,7 @@ export function makeDuel(hooks: DuelHooks) {
 
   // ---- a link that comes in ----
   /** The contract of a duel on paper: what has to be built, for whom, and what counts. */
-  const brief = (o: Order) => h('div', { className: 'brief' }, h('div', { className: 'top' }, badge(o.customer), h('div', {}, h('h3', {}, o.title), h('small', {}, `${CUSTOMERS[o.customer as CustomerKey].name}, ${o.level ? `level ${o.level}` : 'the same for everyone'}`))), whoOf(o), ...mustsOf(o), countOf(o), winsBox(o), bidTable(o));
+  const brief = (o: Order) => h('div', { className: 'brief' }, h('div', { className: 'top' }, badge(o.customer, 42), h('div', {}, h('h3', {}, o.title), h('small', {}, `${CUSTOMERS[o.customer as CustomerKey].name}, ${o.level ? `level ${o.level}` : 'the same for everyone'}`))), whoOf(o), ...mustsOf(o), countOf(o), winsBox(o), bidTable(o));
   const letterHead = (q: Duel) => h('div', { className: 'num' }, h('span', {}, q.role === 'b' ? 'Challenge' : 'Answer to a challenge'), h('span', {}, `Contract ${q.code}`));
   /** A duel whose other motor is still closed: who asks, for what, and the way on. */
   const closed = (q: Duel, note = '') => {
