@@ -1,6 +1,6 @@
 // The voices of the things that move on the range and in the hall: one row for each name of `CUES` (props/cue.ts), and nothing else anywhere.
 //
-//   To add one   write a row in THINGS under the name of the cue: how loud it is, at how many metres from the camera, how long it lasts, and the layers it is made of. That is all: it is made
+//   To add one   put its name into CUES, with a line on how it should sound, and write a row in THINGS under that name: how loud it is, at how many metres from the camera, how long it lasts, and the layers it is made of. That is all: it is made
 //                with the other sounds, it comes from the place that `propCue(name, at)` gives, and the tests of the row are there already.
 //   It goes on   with `goes: true` the row is made without a seam, and is heard for as long as somebody asks for it: call propCue in each picture while the thing moves. Half a second after the last
 //                call it has died away, whatever became of the thing: nothing has to be told to stop.
