@@ -38,7 +38,7 @@ test('the saved list survives broken entries, and is held to its length', () => 
 test('every size and every line of the contract is explained, in few words', () => {
   for (const f of FIELDS) assert.ok(wordFor(f.label), f.label);
   for (const c of review(LOOK_MOTOR).checks) assert.ok(wordFor(c.label), c.label);
-  for (const w of ['Your call', 'Rival', 'Points', 'Offer', 'Weight', 'Cost', 'Delivery', 'Failures', 'Motors lost', 'Cost of one', 'Acceptance firing']) assert.ok(wordFor(w), w); // the terms of an order, its call and its score
+  for (const w of ['Your call', 'Rival', 'Points', 'Offer', 'Weight', 'Cost', 'Delivery', 'Failures', 'Motors lost', 'Cost of one', 'First firing']) assert.ok(wordFor(w), w); // the terms of an order, its call and its score
   // the words of the firing: what they say is what the model does, and what the game has invented is called a game value
   for (const w of ['Action time', 'Burn time', 'Burn, action and total time', 'Delivered c* and stay time', 'c* efficiency', 'L* and margin against puffing', 'Exit ÷ outside pressure', 'Jet off the wall', 'Combustion not finished', 'Standard specific impulse', 'Hot case: strength ÷ pressure', 'Metal behind the throat', 'Action time, at least', 'Action time, at most']) assert.ok(wordFor(w), w); assert.equal(wordFor('Burn time, at least'), undefined);
   for (const w of ['Delivered c* and stay time', 'c* efficiency', 'Combustion not finished', 'Hot case: strength ÷ pressure', 'Wear, graphite is 1', 'Cost', 'Delivery', 'Motors lost', 'Held by']) assert.match(WORDS[w], /game values?/, w); assert.match(WORDS['Standard specific impulse'], new RegExp(`${STANDARD.p.toFixed(1)} MPa in the chamber.*half-angle of 0°`));

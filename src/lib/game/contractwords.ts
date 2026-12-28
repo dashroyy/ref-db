@@ -69,7 +69,7 @@ export const USES: Record<BriefKey, [Use, Use, Use]> = {
 
 // ---- the letter ----
 /** One demand. `lead` is read alone by somebody in a hurry, and `say` has the number. `why`: the reason of this customer, or ''. The key is that of the line, `fits` for the size and `temps` for the days. */
-export interface Demand { key: Extra['key'] | 'impulse' | 'area' | 'burst' | 'heat' | 'fits' | 'temps'; lead: string; say: string; why: string }
+export interface Demand { key: Extra['key'] | 'impulse' | 'area' | 'burst' | 'heat' | 'fits' | 'temps'; lead: string; say: string; why: string; /** The number alone, for a list of several contracts side by side. */ brief?: string }
 export interface Letter { who: string[]; must: Demand[]; /** The checks that no customer asks for by name. */ basic: string; wins: string[]; count: string }
 
 /** A number stays on one line with its unit, and with the sign in front of it. */
@@ -88,7 +88,7 @@ export function winsOf(w: Weights): string[] {
   return !rest.length ? [`All four count the same: ${list(keys.map((k) => THEN[k]))}.`] : [`Above all, ${list(top.map((k) => MOST[k]))}.`, then];
 }
 export function letterOf(o: Order): Letter {
-  const why: Why = o.why ?? {}, x = (k: Extra['key']) => o.extra.find((e) => e.key === k)?.limit, out: Demand[] = [], put = (key: Demand['key'], lead: string, say: string, reason = why[key as keyof Why]) => { out.push({ key, lead, say: tie(say), why: tie(key === 'fits' ? '' : (reason ?? '')) }); }, has = <T,>(v: T | undefined, f: (v: T) => void) => { if (v !== undefined) f(v); };
+  const why: Why = o.why ?? {}, x = (k: Extra['key']) => o.extra.find((e) => e.key === k)?.limit, out: Demand[] = [], put = (key: Demand['key'], lead: string, say: string, reason = why[key as keyof Why], brief?: string) => { out.push({ key, lead, say: tie(say), why: tie(key === 'fits' ? '' : (reason ?? '')), ...(brief ? { brief: tie(brief) } : {}) }); }, has = <T,>(v: T | undefined, f: (v: T) => void) => { if (v !== undefined) f(v); };
   // what is special about this one comes first, and then what every order asks
   has(x('burnMax'), (v) => put('burnMax', 'pushes short and hard', `all over within ${num(v)} s`));
   has(x('burnMin'), (v) => put('burnMin', 'pushes for a long time', `at least ${num(v)} s`));
@@ -96,18 +96,18 @@ export function letterOf(o: Order): Letter {
   has(x('sustain'), (v) => put('sustain', 'then pushes steadily', `from then on, at most ${num(v)} times its weakest push`));
   if (o.areaRatio < 9) put('area', 'pushes evenly', `the burning surface inside grows to at most ${num(o.areaRatio)} times its smallest`, why.area ?? 'because more fire gives more push');
   put('impulse', 'gives enough push', `at least ${num(o.impulse / 1e3)} kN·s`, why.impulse ?? `enough to hold up ${holdsUp(o.impulse)} for one second`);
-  has(x('thrust'), (v) => put('thrust', 'never pushes too hard', `at most ${num(v)} kN, the weight of ${holdsUp(1000 * v)}`));
+  has(x('thrust'), (v) => put('thrust', 'never pushes too hard', `at most ${num(v)} kN, the weight of ${holdsUp(1000 * v)}`, why.thrust, `at most ${num(v)} kN`));
   const L = x('length'); put('fits', `fits ${why.fits ?? 'its place'}`, `exactly ${num(o.od)} mm wide${L === undefined ? '; you choose the length' : `, at most ${num(L)} mm long`}`);
   has(x('tail'), (v) => put('tail', 'has a slim tail', `a thin back end, at least ${num(v)} mm long`));
   put('burst', o.burstFactor >= 1.6 ? 'is extra strong' : 'is strong enough', `it can hold ${num(o.burstFactor)} times the highest gas pressure inside`, why.burst ?? (o.burstFactor >= 1.6 ? NEAR : 'because some motors come out weaker'));
-  put('heat', o.tCase >= 200 ? 'may have a hot case' : 'keeps its case cool', `${o.tCase >= 200 ? 'up to' : 'at most'} ${num(o.tCase)} °C in the tube round the fuel`, x('skin') === undefined ? why.heat : 'because a hot tube is weaker' /* what touches the motor is then the reason of the next line */);
-  has(x('skin'), (v) => put('skin', 'stays cool outside', `at most ${num(v)} °C on the outside of that tube`));
+  put('heat', o.tCase >= 200 ? 'may have a hot case' : 'keeps its case cool', `${o.tCase >= 200 ? 'up to' : 'at most'} ${num(o.tCase)} °C in the tube round the fuel`, x('skin') === undefined ? why.heat : 'because a hot tube is weaker' /* what touches the motor is then the reason of the next line */, `${o.tCase >= 200 ? 'up to' : 'at most'} ${num(o.tCase)} °C`);
+  has(x('skin'), (v) => put('skin', 'stays cool outside', `at most ${num(v)} °C on the outside of that tube`, why.skin, `at most ${num(v)} °C`));
   has(x('ash'), (v) => put('ash', 'makes little smoke', `at most ${num(100 * v)}% of its exhaust is fine dust`));
   has(x('wear'), (v) => put('wear', 'wears its nozzle little', `the gas widens its opening by at most ${num(v)}% in area`));
-  put('temps', o.tHot <= 0 ? 'works in the cold' : 'works in cold and heat', `at any temperature from ${deg(o.tCold)} to ${deg(o.tHot)} °C`);
+  put('temps', o.tHot <= 0 ? 'works in the cold' : 'works in cold and heat', `at any temperature from ${deg(o.tCold)} to ${deg(o.tHot)} °C`, why.temps, `from ${deg(o.tCold)} to ${deg(o.tHot)} °C`);
   return { who: o.text, must: out, basic: `Two checks are the same for every motor. “${LINE_NAMES.port.name}”: the gas inside can flow out freely. “${LINE_NAMES.nozzle.name}”: the opening at the back has the right size for it.`, wins: [...winsOf(o.weights), ...(why.wins ? [why.wins] : [])], count: tie(`We need ${o.qty} motors.${why.count ? ` ${why.count}` : ''}`) };
 }
 /** One demand as a sentence. `short`: without the reason, where several contracts stand side by side. */
-export const sayDemand = (d: Demand, short = false) => `${d.say}${d.why && !short ? `, ${d.why}` : ''}`;
+export const sayDemand = (d: Demand, short = false) => (short ? d.brief ?? d.say : `${d.say}${d.why ? `, ${d.why}` : ''}`);
 export const DESIGN = 'Design a motor that …', WINS = 'What wins the job';
 export function plainText(o: Order): string { const l = letterOf(o); return [o.title, l.who.join(' '), DESIGN, ...l.must.map((d) => `• ${d.lead}: ${sayDemand(d)}`), `• ${l.basic}`, `${WINS}: ${l.wins.join(' ')}`, l.count].join('\n'); }

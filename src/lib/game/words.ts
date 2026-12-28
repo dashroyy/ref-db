@@ -137,7 +137,7 @@ const OWN: Record<string, string> = {
   'Burning edge': 'How long the flame is in a cut across the charge. Times the length of the charge that is the burning surface, which sets the pressure and the thrust.',
   'Burning area, max ÷ min': 'How much the burning surface changes during the burn. Close to 1 the pressure stays level, and the case is used well all the time.',
   'Pressure at the end ÷ at the start': 'Read from the trace, without the tail: the pressure just before the flame reaches the case ÷ that at ignition. Below 1 the trace falls: the burning surface gets smaller, or the throat gets wider.',
-  'Port ÷ throat area': 'The open area of the port, the hole through the charge, ÷ that of the throat, the narrowest place of the nozzle. A tight port makes the gas fast, and fast gas makes the charge near the nozzle burn faster. Usual: 2 or more.',
+  'Port ÷ throat area': 'The open area of the port, the hole through the charge, ÷ that of the throat, the narrowest place of the nozzle. A tight port makes the gas fast, and fast gas burns the charge faster. Usual: 2 or more.',
   // the propellant
   'Burn rate at 7 MPa': 'How fast the burning surface moves back, at 7 MPa and 20 °C.',
   'Pressure exponent': 'The n in rate = a · pⁿ: how closely the burn rate follows the pressure. With a high n every small fault makes the pressure jump.',
@@ -222,7 +222,7 @@ const OWN: Record<string, string> = {
   Cost: 'What the whole batch costs, divided by its motors: material, tools, work, checks, and what the shop has to make again. On Make the table “Cost of one motor” shows it row by row. The prices of work and propellant are game values.',
   Delivery: 'Working days until the whole batch is delivered. The longest chain of steps sets it, from the drawings to the papers. All of them are game values.',
   Failures: 'How many motors this plan is likely to lose, worked out from the flaws that its checks and tests let through. 1 in 100 means one motor in a hundred.',
-  'Acceptance firing': 'The first motor of the batch, fired at a temperature that the customer has set. It shows what the design does, and it takes your call.',
+  'First firing': 'The first motor of the batch, fired at a temperature that the customer has set. It shows what the design does, and it takes your call.',
   'Holds, as built': 'What this one motor holds, with its real wall, strength and flaws. The drawing counts a weld seam, or a wound case that nobody inspected, for less, as an allowance for flaws that nobody knows. So a sound motor holds more than the drawing says.',
   Conditioning: 'The motor is kept at one temperature until it is the same right through, and is then fired. A warm charge burns faster.',
   'Cracks in the charge': 'Both faces of a crack burn too. More burning surface means a higher pressure.',
