@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { cleanName, ideaFor } from '../src/lib/game/company.ts';
+import { cleanName } from '../src/lib/game/company.ts';
+import { ideaFor } from '../src/lib/game/styles.ts';
 import { LONGEST } from '../src/lib/game/naming.ts';
 
 // The names of companies: how long one can be, which ones the public table refuses, and which ones are the same for it.

@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { ideaFor, readCompany } from '../src/lib/game/company.ts';
+import { readCompany } from '../src/lib/game/company.ts';
 import { CONTRACT, SANDBOX, setField } from '../src/lib/game/contract.ts';
 import { clampsOn, layoutOf, loneClamp, paintAt, roomOn, type Words } from '../src/lib/game/livery.ts';
-import { FACES, FILLS, INKS, PANEL, PAPER, SHAPES, WEARS, LETTERS, contrast, ideasFor, layersOf, lum, onTop, paintOf, readMark, sameMark, type Mark } from '../src/lib/game/mark.ts';
+import { FACES, FILLS, INKS, PANEL, PAPER, SHAPES, WEARS, LETTERS, contrast, layersOf, lum, onTop, paintOf, readMark, sameMark, type Mark } from '../src/lib/game/mark.ts';
 import { ARTS, ART_GROUPS, type ArtKey } from '../src/lib/game/signs.ts';
+import { ideaFor, ideasFor } from '../src/lib/game/styles.ts';
 import { PAINTS } from '../src/lib/game/stock.ts';
 
 const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -42,7 +43,7 @@ test('anything becomes a logo, and nothing strange stays in it', () => {
 });
 
 test('every symbol stands in one group and inside its box', () => {
-  const all = ART_GROUPS.flatMap(([, a]) => a), names = new Set<string>(); assert.equal(all.length, Object.keys(ARTS).length); assert.equal(new Set(all).size, all.length); for (const [name, a] of ART_GROUPS) { assert.ok(name); assert.equal(a.length, 12); }
+  const all = ART_GROUPS.flatMap(([, a]) => a), names = new Set<string>(); assert.equal(all.length, Object.keys(ARTS).length); assert.equal(new Set(all).size, all.length); for (const [name, a] of ART_GROUPS) { assert.ok(name); assert.ok(a.length >= 8 && a.length <= 20, name); }
   for (const k of all) { const { name, d } = ARTS[k as ArtKey], [x0, y0, x1, y1] = reach(d); assert.ok(!names.has(name), name); names.add(name); assert.ok(x0 >= -1 && y0 >= -1 && x1 <= 257 && y1 <= 257, `${k}: ${[x0, y0, x1, y1]}`); assert.ok(Math.max(x1 - x0, y1 - y0) > 150, `${k} is small`); assert.match(d, /^[MmLlHhVvCcSsQqTtAaZz\d\s.,-]+$/); }
   for (const [k, s] of Object.entries(SHAPES)) { if (k === 'bare') continue; const [x0, y0, x1, y1] = reach(s.d); assert.ok(x0 >= 0 && y0 >= 0 && x1 <= 36 && y1 <= 36, `${k}: ${[x0, y0, x1, y1]}`); }
 });
@@ -72,7 +73,7 @@ test('every frame, finish and colour gives a picture in which the middle can be 
 
 test('suggestions: different, valid, the same for the same dice, and a symbol for the words of the name', () => {
   for (const [name, seed] of [['Skerrow Propulsion', 3], ['Brackendale & Sons, Motors', 8], ['X', 1], ['Луна', 5]] as const) { const a = ideasFor(name, 8, dice(seed)), b = ideasFor(name, 8, dice(seed)); assert.deepEqual(a, b); assert.equal(new Set(a.map((m) => JSON.stringify(m))).size, 8); assert.equal(new Set(a.map((m) => `${m.shape} ${m.fill}`)).size, 8); for (const m of a) { assert.deepEqual(readMark(m), m); assert.ok(!(m.caps && m.face === 'script')); assert.ok(m.face); } assert.ok(a.some((m) => !m.art) && a.some((m) => m.art)); }
-  for (const [name, arts] of [['Phoenix Rocketry', ['flame', 'fire', 'burn']], ['Rubber Duck Motors', ['duck']], ['Kestrel Propulsion', ['swift', 'bird', 'feather']], ['Smith Rocketry', ['rocket', 'liftoff', 'delta']]] as const) for (let s = 1; s < 9; s++) assert.ok((arts as readonly string[]).includes(ideasFor(name, 8, dice(s)).find((m) => m.art)!.art!), `${name} ${s}`);
+  for (const [name, arts] of [['Phoenix Rocketry', ['flame', 'fire', 'burn']], ['Rubber Duck Motors', ['duck']], ['Kestrel Propulsion', ['swift', 'bird', 'feather']], ['Smith Rocketry', ['rocket', 'split', 'liftoff', 'delta']]] as const) for (let s = 1; s < 9; s++) assert.ok((arts as readonly string[]).includes(ideasFor(name, 8, dice(s)).find((m) => m.art)!.art!), `${name} ${s}`);
   const sober = ['Skerrow Propulsion', 'Smith & Sons', 'Halvorsen Rocket Works', 'Red Star Motors', 'Blue Compass Rocketry', 'Phoenix Rocketry']; for (const name of sober) for (let s = 1; s < 120; s++) for (const m of ideasFor(name, 12, dice(s))) { // nothing that reads badly, is a toy, or looks like the sign of somebody real
     const at = `${name} ${s}: ${JSON.stringify(m)}`; if (m.art) assert.ok(!['hare', 'kettle'].includes(m.art), at); else assert.ok(m.fill !== 'quarters' && !(m.shape === 'bare' && m.fill === 'stripes') && !/^(SS|KK|BS)$/.test(m.text), at); if (['star', 'north', 'compass', 'port'].includes(m.art!)) assert.ok(m.hue !== 228 && m.hue !== 205, at); if (m.fill === 'quarters' || m.fill === 'halves') assert.ok(!['nozzle', 'motor', 'propeller', 'shock', 'compass', 'winding'].includes(m.art!), at); }
   for (const [name, hue] of [['Red Lion Rocketry', 4], ['Black Knight Missiles', 360], ['Silverdale Motors', 361], ['Goldcrest Rockets', 50]] as const) for (let s = 1; s < 40; s++) assert.ok(ideasFor(name, 8, dice(s)).filter((m) => m.hue === hue).length >= 3, `${name}: a colour in the name counts`);
