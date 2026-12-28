@@ -16,6 +16,7 @@ import { filmOf, onceAt, portSays } from '../src/lib/game/film.ts';
 import { ROUTES, looksFor, makeOf, setMake, waysOf } from '../src/lib/game/make.ts';
 import { planOf, termsOf } from '../src/lib/game/making.ts';
 import { NEWS } from '../src/lib/game/news.ts';
+import { STYLES } from '../src/lib/game/styles.ts';
 
 /** Words of the trade that no contract may use, and what to say in their place. */
 const JARGON: [word: RegExp, say: string][] = [
@@ -26,7 +27,7 @@ const JARGON: [word: RegExp, say: string][] = [
 ];
 /** Nothing in this game is a weapon. */
 const NEVER = /\b(weapons?|missiles?|warheads?|targets?|munitions?|ammunition|bombs?|guid(ed|ance)|homing|intercept\w*|army|navy|military|defen[cs]e|soldiers?|enem(y|ies)|combat|fire at|shoot\w*|artillery)\b/i;
-const AMERICAN = /\b(color|center|meter|gray|aluminum|fiber|mold|program(?!m)|\w+(ize|izes|ized|izing))\b/i;
+const AMERICAN = /\b(?!(?:size|prize|seize)[sd]?\b)(color|center|meter|gray|aluminum|fiber|mold|program(?!m)|\w+(ize|izes|ized|izing))\b/i;
 const flat = (s: string) => s.replace(/\u00a0/g, ' '), count = (s: string) => flat(s).split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length, sentences = (s: string) => flat(s).split(/(?<=[.!?])\s+/).filter(Boolean);
 /** The parts of a contract that are read as one sentence each. */
 const partsOf = (o: Order) => { const l = letterOf(o); return [...l.who, ...l.must.map((d) => `${d.lead}: ${sayDemand(d)}`), ...l.wins, l.count].flatMap(sentences); };
@@ -113,11 +114,13 @@ test('what stands round a contract is plain too: levels, rules, the four things 
   for (const c of Object.values(CUSTOMERS)) assert.ok(!('voice' in c)); assert.ok(batchPays(CONTRACT) > 0);
 });
 
-test('the captions of the film of the making and the lines of what is new are as plain as a contract', () => {
+test('the captions of the film of the making, the lines of what is new and the logo maker are as plain as a contract', () => {
   const said = new Map<string, string>(), routes = new Set<string>(), put = (from: string, ...all: string[]) => { for (const t of all) said.set(t, from); };
   for (const m of ['d6ac', 'aluminium', 'carbon', 'maraging', 'titanium']) { const wide = setField(choose(SANDBOX, 'caseMat', m), 'caseOd', m === 'maraging' ? 150 : 320, true); for (const route of waysOf(wide)) for (const [i, look] of looksFor(route).entries()) for (const joint of ['flange', 'thread', 'pins'] as const) {
     const d = { ...setMake(wide, { route, look, proof: i % 2 ? 1.25 : 0, charge: (['none', 'bore', 'xray', 'both'] as const)[i % 4], hip: route === 'lpbf' && i % 2 === 0 }), joint }, p = planOf(d, burnBackOf(d), termsOf(i % 2 ? 12 : 1)); routes.add(makeOf(d).route); put(`film, ${route}`, portSays(d)); for (const s of filmOf(p, d)) put(`film, ${route}`, s.name, s.short, s.say); for (const key of ['store', 'bench', 'gate', 'bar'] as const) { const o = onceAt(key, false, d, i % 2 ? 12 : 1); if (o) put(`workshop, ${route}`, o.say); }
   } }
   assert.deepEqual([...routes].sort(), Object.keys(ROUTES).sort(), 'every way to make a case'); assert.ok(said.size > 60, `${said.size}`); for (const n of NEWS) put('what is new', n.text);
-  for (const [t, from] of said) { for (const [word, say] of JARGON) assert.doesNotMatch(t, word, `${from}: “${t}”, say “${say}”`); assert.doesNotMatch(t, NEVER, `${from}: ${t}`); assert.doesNotMatch(t, AMERICAN, `${from}: ${t}`); for (const s of sentences(t)) assert.ok(count(s) <= 16, `${from}, ${count(s)} words: ${s}`); }
+  // and the window in which a company gets its name and logo: a newcomer may be asked for them before the first contract
+  const maker = readFileSync(new URL('../src/game/maker.ts', import.meta.url), 'utf8').replace(/^\s*(\/\/|\/\*\*).*$/gm, ''); for (const [, a, b] of maker.matchAll(/'([A-Z][^'\n]* [^'\n]*)'|`([A-Z][^`\n]* [^`\n]*)`/g)) put('the logo maker', a ?? b.replace(/\$\{[^}]*\}/g, '…')); for (const v of Object.values(STYLES)) put('the logo maker', v.name, v.hint);
+  for (const [t, from] of said) { for (const [word, say] of JARGON) assert.doesNotMatch(t, word, `${from}: “${t}”, say “${say}”`); assert.doesNotMatch(t, NEVER, `${from}: ${t}`); assert.doesNotMatch(t, AMERICAN, `${from}: ${t}`); for (const s of sentences(t)) assert.ok(count(s) <= (/logo/.test(from) ? 20 : 16), `${from}, ${count(s)} words: ${s}`); }
 });

@@ -2,7 +2,7 @@
 // its best results of a week. Pure: no page and no store. The page keeps the text under COMPANY_KEY and gives it back to readCompany,
 // which takes anything and never throws. The results themselves are in the career (career.ts).
 //
-//   Name    readCompany(text), ideaFor(dice): an invented name with its logo. What a name and a logo may be is in naming.ts and mark.ts
+//   Name    readCompany(text). What a name and a logo may be is in naming.ts and mark.ts, and an invented one comes from styles.ts
 //   Money   payOf(order): what each motor pays, before anyone has bid; moneyOf(order, bill, lost, score): what a delivery came to; netOf(money)
 //   Books   ledgerOf(career): a line for each contract; booksOf(career): their sum; bankSays(books)
 //   Record  standingOf(career, customer), growthOf(career): five sizes. They change words and paper, and never what may be built
@@ -15,7 +15,7 @@ import type { Order } from './contract.ts';
 import { PRICE, type Bill } from './cost.ts';
 import { versionOf } from './desk.ts';
 import { linkOf } from './link.ts';
-import { ideasFor, readMark, type Mark } from './mark.ts';
+import { readMark, type Mark } from './mark.ts';
 import type { MotorDesign } from './motor.ts';
 import { cleanLetters, cleanName, lettersOf } from './naming.ts';
 import { CUSTOMERS, type CustomerKey } from './orders.ts';
@@ -37,13 +37,6 @@ export function readCompany(text: string | null | undefined): Company | null {
   const name = cleanName(o.name), m = (o.mark && typeof o.mark === 'object' ? o.mark : {}) as Record<string, unknown>; return { name, mark: readMark({ ...m, text: cleanLetters(m.text) || lettersOf(name || UNNAMED) }), founded: isDay(o.founded) ? o.founded : '' };
 }
 export const titleOf = (c: Company | null) => c?.name || UNNAMED;
-// Invented, all of them: a place that is on no map that we know, and what a small firm calls itself. The weekly table takes each name once, so there are many: with 40 companies one or two are refused, and with 80 about six
-const PLACES = ['Tarnwick', 'Skerrow', 'Dunmarrow', 'Eskgarth', 'Quernby', 'Larkfell', 'Ormsgarth', 'Thornholt', 'Wexmoor', 'Harrowby', 'Penhallick', 'Brackendale', 'Fennimoor', 'Strathmarl', 'Cawdale', 'Millrigg',
-  'Aldscar', 'Birkmarrow', 'Carrowfell', 'Dunskerrow', 'Elderigg', 'Fallowgarth', 'Gorsemarl', 'Hawkmarrow', 'Inverquern', 'Kelderrow', 'Lathermoor', 'Oxenmarl', 'Pellgarth', 'Quarrowby', 'Rushenfell', 'Wraymarl'];
-const TRADES = ['Motors', 'Motor Company', 'Rocket Works', 'Propulsion', 'Rocketry', '& Sons, Motors', '& Sisters', 'Thrust Co.', 'Rocket Motors', 'Solid Motors', 'Motor Works', 'Rocket Company', 'Propellants', 'Thrust Works', 'Test Works', 'Motor Builders'];
-/** An invented name with a logo, for a player who does not want to think of one. `dice`: 0 to 1. */
-export function ideaFor(dice: () => number): { name: string; mark: Mark } { const pick = <T,>(a: readonly T[]) => a[Math.min(a.length - 1, Math.floor(dice() * a.length))], name = `${pick(PLACES)} ${pick(TRADES)}`; return { name, mark: ideasFor(name, 1, dice)[0] }; }
-
 // ---- what an order pays ----
 
 /** On top of the cost of the rival: 3%, and up to 7% more from a customer who hardly looks at the price. Game values, tried on 126 orders of every level: a bid as good as the rival's earns some 6%, one in seven of the bids with the best scores makes a loss, and nearly one in two of the poor ones. */
