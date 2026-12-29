@@ -104,7 +104,7 @@ const FIXED: Award[] = [
   a('company', 'duel', 'Friendly rivalry', 'Send a friend a duel by link, or answer one.', { shape: 'shield', art: 'brackets', words: 'Duel' }, (s) => s.duels > 0),
   a('company', 'shared', 'Show your work', 'Share a motor of your own design with other players.', { shape: 'arch', art: 'dart', words: 'Shared' }, (s) => n(s, 'shared') > 0),
 
-  a('range', 'lost', 'Louder than planned', 'Lose a motor on the test stand.', { shape: 'triangle', art: 'comet', words: 'Motor lost' }, (s) => n(s, 'lost') > 0 || s.career.done.some((r) => (r.money?.lost ?? 0) > 0) || !!s.career.back?.some((r) => r.money.lost > 0)),
+  a('range', 'lost', 'Louder than planned', 'Lose a motor on the test stand.', { shape: 'triangle', art: 'fan', words: 'Motor lost' }, (s) => n(s, 'lost') > 0 || s.career.done.some((r) => (r.money?.lost ?? 0) > 0) || !!s.career.back?.some((r) => r.money.lost > 0)),
   a('range', 'nightday', 'Night and day', 'Watch one firing at night and one by day.', { shape: 'disc', art: 'halves', words: 'Night day' }, (s) => n(s, 'night') > 0 && n(s, 'day') > 0),
   a('range', 'rain', 'Wet test', 'Fire a motor in the rain.', { shape: 'nose', art: 'drop', words: 'Wet test' }, (s) => n(s, 'rain') > 0),
   a('range', 'infrared', 'Seeing red', 'Look at your motor through the infrared camera.', { shape: 'hex', art: 'iris', words: 'Infrared', thread: '#e86f55' }, (s) => n(s, 'infrared') > 0),
@@ -115,19 +115,25 @@ const FIXED: Award[] = [
 /** Two that are hidden although no easter egg stands behind them: the 3D-print files are for those who find their window, and an achievement that named them would give them away. They have the cloth and the thread of the hidden ones. */
 const SECRET: Award[] = [
   a('hidden', 'keyring', 'Pocket sized', 'Download your logo as a key ring to print.', { shape: 'round', art: 'key', words: 'Key ring' }, (s) => n(s, 'keyring') > 0),
-  a('hidden', 'model', 'Desk model', 'Download your motor as a 3D model.', { shape: 'bolt', art: 'cube', words: '3D model' }, (s) => n(s, 'model') > 0),
+  a('hidden', 'model', 'Desk model', 'Download your motor as a 3D model.', { shape: 'bolt', art: 'motor', words: '3D model' }, (s) => n(s, 'model') > 0),
 ].map((q) => ({ ...q, hidden: true as const }));
 /** A contract that asks for the cold and for the heat. */
 function wide(o: Pick<Order, 'tCold' | 'tHot'>) { return o.tCold <= -40 && o.tHot >= 60; }
 
-/** The symbols of the hidden ones. An egg whose key is the name of a symbol takes that one. Every other takes one of these by its key, so the same egg has the same patch on every visit. */
-const ODD: ArtKey[] = ['duck', 'kettle', 'carrot', 'cat', 'robot', 'hare', 'tea', 'butterfly', 'fish', 'chilli', 'clover', 'flower', 'horse', 'bull', 'tractor', 'spiral'];
+/** The symbol that fits an egg, by its key: the test rocket, the gnome in his garden, the falling star, the fireworks, the cat, the duck, the arrows of the cheat code, the cube, and something hot for "kaboom". */
+const FITS: Record<string, ArtKey> = { dashlabs: 'liftoff', gnome: 'flower', star: 'comet', newyear: 'sun', cat: 'cat', duck: 'duck', cheat: 'chevrons', cube: 'cube', word: 'chilli' };
+/** For an egg that is not in FITS: one whose key is the name of a free symbol takes that one, and every other takes one of these by its key, so the same egg has the same patch on every visit. When these are used up, any symbol that is free. */
+const ODD: ArtKey[] = ['kettle', 'carrot', 'robot', 'hare', 'tea', 'butterfly', 'fish', 'clover', 'horse', 'bull', 'tractor', 'spiral', 'bird', 'beetle', 'planet', 'leaf'];
 const hash = (s: string) => { let v = 2166136261; for (const c of s) v = Math.imul(v ^ c.codePointAt(0)!, 16777619) >>> 0; return v; };
-/** The list with the hidden ones of these eggs: one for each, in their order and with their own words, and one for finding them all. The two of SECRET come last. */
+/** The words on the ribbon of an egg: its own if it has some here, its name if that is short, else its key. */
+const RIBBON: Record<string, string> = { newyear: 'New Year' }, wordsOf = (e: Egg) => RIBBON[e.key] ?? (e.name.length <= 11 && e.name.split(' ').length <= 2 ? e.name : e.key.length <= 9 ? e.key : 'Found');
+/** The list with the hidden ones of these eggs: one for each, in their order and with their own words, and one for finding them all. The two of SECRET come last. No two of the list have one symbol, as long as there are symbols. */
 export function awardsOf(eggs: readonly Egg[] = EGGS): Award[] {
-  const taken = new Set<ArtKey>(eggs.flatMap((e) => (Object.hasOwn(ARTS, e.key) ? [e.key as ArtKey] : []))), art = (key: string) => { if (Object.hasOwn(ARTS, key)) return key as ArtKey; let i = hash(key) % ODD.length; for (let k = 0; k < ODD.length && taken.has(ODD[i]); k++) i = (i + 1) % ODD.length; taken.add(ODD[i]); return ODD[i]; }, word = (e: Egg) => (e.key.length <= 9 ? e.key : 'Found');
-  const each = eggs.map((e): Award => ({ key: `egg-${e.key}`, name: e.name, how: e.say, group: 'hidden', hidden: true, patch: { shape: 'seal', art: art(e.key), words: word(e) }, has: (s) => s.eggs.includes(e.key) }));
   const every: Award = { key: 'eggs', name: 'Nothing gets past you', how: 'Find every small surprise that hides in the game.', group: 'hidden', hidden: true, patch: { shape: 'seal', art: 'north', words: 'All found' }, has: (s) => eggs.every((e) => s.eggs.includes(e.key)) };
+  const taken = new Set<ArtKey>([...FIXED, ...SECRET, every].map((q) => q.patch.art)), free = (k: ArtKey) => !taken.has(k), given = new Map<string, ArtKey>(), give = (key: string, art: ArtKey) => { given.set(key, art); taken.add(art); };
+  for (const e of eggs) { const fit = FITS[e.key] ?? (Object.hasOwn(ARTS, e.key) ? (e.key as ArtKey) : undefined); if (fit && free(fit) && !given.has(e.key)) give(e.key, fit); } // those that have a symbol of their own first, so that no other egg takes it
+  for (const e of eggs) { if (given.has(e.key)) continue; const pool = ODD.filter(free), any = pool.length ? pool : (Object.keys(ARTS) as ArtKey[]).filter(free), all = any.length ? any : ODD; give(e.key, all[hash(e.key) % all.length]); }
+  const each = eggs.map((e): Award => ({ key: `egg-${e.key}`, name: e.name, how: e.say, group: 'hidden', hidden: true, patch: { shape: 'seal', art: given.get(e.key)!, words: wordsOf(e) }, has: (s) => s.eggs.includes(e.key) }));
   return [...FIXED, ...each, ...(eggs.length ? [every] : []), ...SECRET];
 }
 export const AWARDS = awardsOf();

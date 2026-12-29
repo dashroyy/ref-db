@@ -45,12 +45,13 @@ import { doneLessons, makeLearn } from './learn.ts';
 import { makeFiles } from './failcard.ts';
 import { failureAt, lessonAt } from '../lib/game/failures.ts';
 import { makeSince } from './since.ts';
-import { makeNews } from './news.ts';
+import { BACK, makeNews } from './news.ts';
 import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
 import { seen, type Seen } from '../lib/game/lessons.ts';
 import { hearProps } from './props/cue.ts';
 import { hearFilm } from '../lib/game/filmcues.ts';
 import { rangeSteps } from './props/yard.ts'; // the range (range.ts), with the things that stand round its stand
+import { startEggs } from './eggs/index.ts'; // small surprises, found by chance
 import type { Steps } from './steps.ts';
 import { following, LENS, LONG_LENS, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
@@ -119,6 +120,8 @@ import { slotFor } from '../lib/game/league.ts';
 import { sameMotor } from '../lib/game/link.ts';
 import { SERVICE } from '../data/league.ts';
 import { member } from './league.ts';
+import { makeCommunity, shareIcon } from './community.ts';
+import { logo } from './logo.ts';
 import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
 import type { Place as Goal } from '../lib/game/places.ts';
@@ -181,6 +184,7 @@ function start() {
   const compiling = function* (): Steps<void> { const { scene } = theRange(); for (const o of [...scene.children]) { let lamp = false; o.traverse((q) => { lamp ||= (q as THREE.Light).isLight; }); if (lamp) continue; renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, cam, scene); renderer.setRenderTarget(null); yield; } }; let compiled: Steps<void> | null = null, done = false;
   const range = new Proxy({} as Yard, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(LENS, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
+  const eggs = startEggs({ canvas, stage, cam, range: () => (ready && mode === 'range' ? yard!.eggs : null), hall: () => (hallView.on ? hallView.hall : null), plain: () => view === 'normal', calm: () => calm });
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
   // frame a second is drawn in any case. What the player does, and what moves by itself, asks without help.
   let asked = 20, turning = 0, stale = true, touched = performance.now(); const wake = (frames = 4) => { asked = Math.max(asked, frames); };
@@ -601,7 +605,7 @@ function start() {
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
   // The people in the background (people.ts): a tick in Settings, fewer where the picture is small or simple, and none where it is too slow
-  const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { return localStorage.getItem(FOLK_KEY) === 'yes'; } catch { return false; } })(); // off until the player turns them on: not everybody wants company
+  const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { const v = localStorage.getItem(FOLK_KEY); if (v === null) localStorage.setItem(FOLK_KEY, BACK ? 'no' : 'yes'); return v === null ? !BACK : v === 'yes'; } catch { return true; } })(); // somebody new starts with them on (the owner's wish of 29 December 2026); whoever had the game open before and never chose keeps them off; the switch decides after that
   // what the people have played lately, so that it does not come again soon: the names of the last 24 acts, the latest first
   const ACTS_KEY = 'refdb-motor-acts', [wasAct, wasExit] = (() => { try { return (localStorage.getItem(ACTS_KEY) ?? '').split(' - ').map((q) => q.split(' ').filter((s) => /^[a-z]{1,16}$/.test(s))); } catch { return []; } })(), keepActs = () => { try { localStorage.setItem(ACTS_KEY, `${acts.last.join(' ')} - ${exits.last.join(' ')}`); } catch { /* private window */ } }, acts = makeDealer(wasAct, keepActs), exits = makeDealer(wasExit, keepActs); // the acts, and after a dash the ways in at the siren
   let peopled: typeof hallView.hall = null;
@@ -891,7 +895,7 @@ function start() {
     const was = f.burst ? `${went(f)} at ${when(f)}, at ${f.burst.p.toFixed(1)} MPa.` : `${gone() ? 'As if the case had held' : 'Measured'}: a peak of ${taken!.report.peak.v.toFixed(1)} MPa and ${amount(taken!.report.impulse.v)} kN·s in ${taken!.report.action.v.toFixed(1)} s.`;
     const T = f.burst ? 0 : (heat?.bond.peak ?? 0), limit = caseLimit(D, terms()), hot = T > limit ? ` The case ${heat!.bond.at === 'ends' ? 'at the ends' : 'behind the charge'} reached ${T.toFixed(0)}\u00a0°C. Its limit is ${limit}\u00a0°C.` : '', through = gone() ? sayLost(burn!)! : null, told = !f.burst && burn ? sayLost(burn) : null, held = told ? told.title : hot ? 'It held, but the case got too hot' : 'Firing complete', heatSays = through ? ` ${through.say} The pressure and the thrust on the plots run on as if the case had held, and in 3D only a glow marks the place.` : told ? ` ${told.say}` : hot;
     const more = f.burst ? reason() : null, page = more && pageLink(more.page, PAGES[more.page] ?? 'Read more');
-    if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : held, `${was}${heatSays}${more ? ` ${sayWhy(more)}` : heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)}\u00a0mm, and ${heat.char.toFixed(1)} of ${D.insulation}\u00a0mm of insulation charred.` : ''}${cold()}`, h('div', { className: 'row' }, ...(more ? [page!] : []), h('button', { type: 'button', textContent: 'Test report', onclick: () => report.open('test') }), h('button', { type: 'button', textContent: 'Full results', onclick: () => report.open('results') }), h('button', { type: 'button', textContent: 'Losses', onclick: () => report.open('losses') }), ...(more ? [redesign('Change the design', more.part)] : [])));
+    if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : held, `${was}${heatSays}${more ? ` ${sayWhy(more)}` : heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)}\u00a0mm, and ${heat.char.toFixed(1)} of ${D.insulation}\u00a0mm of insulation charred.` : ''}${cold()}`, h('div', { className: 'row' }, ...(more ? [page!] : []), h('button', { type: 'button', textContent: 'Test report', onclick: () => report.open('test') }), h('button', { type: 'button', textContent: 'Full results', onclick: () => report.open('results') }), h('button', { type: 'button', textContent: 'Losses', onclick: () => report.open('losses') }), ...(community.on && !f.burst ? [h('button', { type: 'button', id: 'b-post2', title: 'Share this design with other players', onclick: () => community.share() }, 'Share')] : []), ...(more ? [redesign('Change the design', more.part)] : [])));
     // a motor of the order: the first one with the call, or another one of the batch that is watched again
     const u = unit!, end = u.end, i = u.i + 1, l = lot(), c = panel.call, ended = rack.holds(l), open_ = ended && rack.sealed(u.i), story = u.result!.lost && !open_ ? explainLoss(D, u.unit, u.result!, l.basis) : null, thin = story && ['thin', 'dome', 'closure'].includes(story.cause), name = end === 'burst' ? 'Case burst' : end === 'good' ? held : ENDS[end][0];
     // a motor that is far from its drawing is looked into: that is not the fault of the call, and no scatter. Which cause it was is not told before the batch
@@ -928,7 +932,10 @@ function start() {
   /** A result that a friend sent: the address has the day of its curve. It opens the drawing board, and leaves the address. */
   const byLink = () => { const its = curveIn(location.hash, dayOf()), date = its ?? (location.hash.startsWith('#curve=') ? dayOf() : null); if (!date) return false; try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the address stays */ } for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); toCurve(date, its ? '' : 'The link names no day that has a curve, so this is the curve of today.'); return true; };
   addEventListener('hashchange', () => { if (!byLink()) duel.link(); });
-  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest, curve: (date) => toCurve(date), duel: () => duel.row() }); $('b-board').onclick = () => board.open();
+  // what players share with each other (community.ts): its page is in the company window, and Share stands beside Save. Without a service there is neither
+  const community = makeCommunity({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark ?? readMark(null) }), found: (then) => firm().edit(then), mark: (m, size) => logo(m, size), bench: () => ({ d: panel.design, codes: !panel.sandbox ? [panel.order.code] : panel.lesson ? [] : panel.jobs().filter((j) => sameMotor(j.d, panel.design)).map((j) => j.code), after: panel.after }), table: () => member().token, show: () => board.open('community'),
+    open: (d, c) => { for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); panel.toSandbox(d, `This is a copy of ${c.name}.`, undefined, c); if (mode !== 'studio' || making) go('studio'); select(null); } });
+  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest, curve: (date) => toCurve(date), duel: () => duel.row(), community: (into) => community.page(into) }); $('b-board').onclick = () => board.open();
   watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }, () => member().token); // in the bar along the foot, and in words above the weekly table
   /** Go where the next step leads: to the design, a lesson, the campaign, or the board with today's order. */
   const follow = (s: Step) => { if (s.go === 'improve') { go('studio'); $('order-t').focus({ preventScroll: true }); } else if (s.go === 'lesson') { go('studio'); panel.learn(s.key!); } else board.open(s.go === 'campaign' ? 'campaign' : 'contracts', s.go === 'daily' ? s.key : ''); };
@@ -977,7 +984,7 @@ function start() {
   let drawn = 0, since = 0;
   /** One step of everything, and the picture of it. With `draw` null the picture is left as it is when nothing in it has changed. Returns true if it was drawn. */
   const frame = (dt: number, draw: boolean | null = true): boolean => {
-    tellPerson(); clock += dt; ctl.update(); stepLost(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
+    tellPerson(); clock += dt; ctl.update(); stepLost(dt); eggs.frame(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'range') { range.people.many = folkMany(); range.people.quiet = reduce && calm; }
     if (making && hallView.raise()) { busy = true; since = 0; }
@@ -1080,7 +1087,8 @@ function start() {
   const benchFloor = () => (!panel.sandbox ? ownFloor() : panel.lesson ? undefined : shop().floorFor('sandbox')), batchOf = () => (panel.asked ? termsFor(panel.asked.q, panel.qty, benchFloor()) /* a draft of the helper is planned for what it was asked for */ : termsOf(panel.sandbox && !failureAt(panel.lesson) ? (panel.lesson ? lessonAt(panel.lesson)?.qty ?? QTY.start : panel.qty) : null, terms(), benchFloor())), making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson, ...(!panel.sandbox && panel.misses === 0 ? { charge: ref.propMass } : {}) }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit(), lead: (to) => lead(to) });
   // saved designs, the motors to start from, and the search
   const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty, undefined, shop().floorFor('sandbox')), now: () => panel.design, order: () => panel.order, sandbox: () => panel.sandbox, site, load: (d, head, asked) => { panel.toSandbox(d, head, asked); if (mode !== 'studio' || making) go('studio'); select(null); } });
-  $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); tell(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };
+  if (community.on) { const b = h('button', { type: 'button', id: 'b-post', title: 'Share this design with other players. It goes on the page Community of the company window', onclick: () => community.share() }, shareIcon(), 'Share'); $('b-save').after(b); }
+  $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); if (name) panel.keepCredit(); tell(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };
   // the design studies (study.ts). They ask the same day of the shop, the same batch and the same lines as Make and the check
   const study = makeStudy({ now: () => ({ d: panel.design, sandbox: panel.sandbox, order: terms(), asked: panel.asked?.q ?? null, terms: batchOf(), mixes: panel.mixes.all, called: panel.sandbox || !!panel.call }), use: (d, said) => { if (mode !== 'studio' || making) go('studio'); panel.set(d); tell(`On the bench: ${said}. Undo brings the last one back.`); }, source: () => sourceOf(null), done: (said) => tell(`The design study is ready: ${said}. Study shows it.`) }); $('b-study').onclick = () => study.open();
   const print = makePrintBox(() => D); $('b-print').onclick = () => print.open();
@@ -1132,13 +1140,13 @@ function start() {
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   // what is new in the game, for a player who comes back: each line leads to its thing. Settings opens with the switch for the people in sight
-  makeNews($('news'), { go: (to) => { if (to === 'files') print.open(); else if (to === 'guide') howto.open(); else if (to === 'lines') { if (mode !== 'studio' || making) go('studio'); panel.sandboxOff(); at('#card'); } else if (to === 'make') { if (mode !== 'studio' || !making) go('make'); } else if (to === 'career') board.open('career'); else { $('settings').setAttribute('open', ''); at('#b-people'); } }, moved: () => { refit(); wake(4); } }).look();
+  makeNews($('news'), { go: (to) => { if (to === 'files') print.open(); else if (to === 'guide') howto.open(); else if (to === 'lines') { if (mode !== 'studio' || making) go('studio'); panel.sandboxOff(); at('#card'); } else if (to === 'make') { if (mode !== 'studio' || !making) go('make'); } else if (to === 'career') board.open('career'); else if (to === 'community') board.open('community'); else { $('settings').setAttribute('open', ''); at('#b-people'); } }, moved: () => { refit(); wake(4); } }).look();
   greet.look();
   startAwards(); // the achievements: what the stores prove already is counted quietly, and from then on each new one is told
   if (!manual && !location.hash) guide.first(); // the film begins at once, and the workshop is prepared behind it
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink() && !duel.link()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, eggs, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

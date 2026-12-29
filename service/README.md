@@ -1,8 +1,8 @@
-# The weekly table, and the count of the people online
+# The weekly table, the count of the people online, and the community
 
 The shared table of Rocket Engineer Simulator: companies are ranked by their points for the seven contracts of the week, and
 every Monday at 00:00 UTC it starts again from nothing. GitHub Pages cannot store scores, so this small service does it. It
-runs on Cloudflare Workers. It also counts how many people have the game open now.
+runs on Cloudflare Workers. It also counts how many people have the game open now, and keeps the motors that players share with each other.
 
 **The game works without it.** While `SERVICE` in `src/data/league.ts` is empty, the game shows neither, and sends nothing.
 
@@ -63,6 +63,42 @@ because only they have agreed to it; everyone else is a number. The page of such
 for the company behind it and keeps only its public tag, for as long as the line is open. `GET /online` puts name, logo, place and points to
 the tags, so a company that has left the table, or was taken off, is not shown even while its page is still open.
 
+## The community
+
+On the page “Community” of the company window players share motors that they have designed, like those of others and open copies to build
+on. There is no chat and no free text but two names. Share stands beside Save, on Design. It needs nothing new in the dashboard: the designs
+live in the store of the table, in tables of their own (`src/community.ts`), and the rules that the page shares are in
+`src/lib/game/community.ts`.
+
+- What a browser sends: the design, a name for it of at most 24 characters, and the name and the logo of the company. The service reads the
+  design as a motor and keeps only that; the words on its case and whatever else was in it are dropped. Both names go through the filter of
+  the table. A company of the weekly table keeps its name: only its own browser shares under it.
+- No picture and no number is sent or kept. Each page draws the motor and works out its four numbers from the design, so nobody can post a
+  motor that claims more than it does.
+- One motor is on the shelf once. A copy that is shared names the motor that it was built on by its id, and the service reads that name from
+  its own books; when the original goes, the line goes.
+- A like counts once for each browser and design and can be taken back. The design of the week is the most liked of those that were shared
+  in the last full week, Monday to Sunday UTC.
+- A day (UTC) has limits: 6 designs from one browser, 12 from one address and 500 from everyone; 150 likes, 100 counted copies and 10
+  reports from one address. Above them is a ceiling for everyone together (6,000 likes, 3,000 copies, 500 reports), so that a flood from many
+  addresses cannot use up the day of the weekly table, which shares the limits of the free plan.
+- 3,000 designs are kept. When one more comes, the oldest one without a like goes, then the least liked.
+- A design that three browsers have reported, each from another address, is hidden until you look at it. The reporter reads “Thank you” and
+  nothing else, and the maker reads on “My designs” that it is not shown. One person with three browsers at one address hides nothing.
+
+### Looking after it
+
+With the secret `ADMIN` (see “Taking a company off the table”), in PowerShell. What was reported or is hidden:
+
+    (Invoke-RestMethod -Method Post -Uri https://ADDRESS/shelf -Body '{"admin":"PASSWORD"}').rows | Format-Table id, name, company, reports, hidden
+
+`hidden` is 1 after reports and 2 when you hid it. To show a design again for good, whatever is reported after that:
+
+    Invoke-RestMethod -Method Post -Uri https://ADDRESS/shelf -Body '{"admin":"PASSWORD","id":"ID","hidden":false}'
+
+Without `"hidden":false` the design is hidden. With `"maker":true` after the id, the same is done to everything that its browser has shared.
+Without the secret nothing can be shown again, so a design that was reported away stays away until then.
+
 ## A week that is over
 
 From Monday 00:00 UTC everyone can look at the motors of the week before, watch them fire under the name of their maker, and open them on
@@ -79,6 +115,14 @@ taken off is gone from the old weeks too.
   visit would keep the address for some days, so it is off (`invocation_logs` in `wrangler.jsonc`), and only errors are written down.
 - To stop a flood, the service counts the calls of each internet address in the last ten minutes. This count is only in the memory of the
   server and is never written down.
+
+- Of the community: each shared design with its name, the name and the logo of the company, and the hash of a random key of the browser that
+  shared it, so that only that browser can withdraw it. For each like, report and counted copy, the id of the design and the hash of the key
+  of the browser. This key is another one than that of the table, unless the company has joined the table: then the key of the table is sent
+  along once with each share, to prove the name, and is not kept.
+- For the limits of a day, how often each address has shared, liked, copied and reported. The address itself is not kept: it is turned into
+  one of 65,536 numbers with a random word that only the store has, so that some 65,000 addresses of the internet share each number. The
+  counts go the day after. With a report the number stays as long as the design, because three reports must come from three addresses.
 
 Results are deleted after five weeks. A company without results goes a week after it was last there. A player who leaves the table is
 deleted from it at once. Only the browser with the key can do that, so without it a company stays until its results are five weeks old.
@@ -113,6 +157,11 @@ this week and of the last one again, two rows for each, and all the names. Rows 
 at about 240 active players a day. After it the table is off for everyone until 00:00 UTC. Nothing is charged. The game says that the table
 is not available, keeps the motors, and sends them again until the week is over. Only on a Sunday that is too late, because the week ends
 when the limits start again. The player is told so.
+
+The community adds little to this. A page of cards is kept for half a minute and reads about a hundred rows when it is asked for again; a
+share writes about 8 rows, a like 5, a copy or a report 4. A busy day of 300 players who open the community, share 60 designs, give 1,500
+likes and open 400 copies comes to about 3,500 requests, 130,000 rows read and 10,000 rows written. If every ceiling of a day were reached,
+it would write 72,000 rows and leave 28,000 for the table. 3,000 designs with their likes take some tens of megabytes of the store.
 
 Each internet address has 60 calls in ten minutes, so colleagues behind one address share them. To remember them the object stays awake
 for ten minutes when an address calls twice. Even awake all day it uses 11,000 of the 13,000 GB-s that a day has free. This brake stops

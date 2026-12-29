@@ -80,12 +80,14 @@ function startOrders() {
 }
 
 // ---- the board ----
-export type BoardTab = 'contracts' | 'campaign' | 'career' | 'online' | 'workshop' | FirmTab;
+export type BoardTab = 'contracts' | 'campaign' | 'career' | 'online' | 'workshop' | 'community' | FirmTab;
 /** `take` puts an order on the bench. `has`: is there a design of the player for this code? `site`: where the pages of the site begin. */
 export interface BoardHooks { site: string; orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean; codes(): string[]; bench: FirmHooks['bench']; /** The motor on the bench, for the page of the workshop. */ motor: FloorHooks['motor']; /** The motor of another company, from a week that is over: at the range, or on the player's own bench. */ watch(g: Guest): void; copy(g: Guest): void; /** The drawing board with the thrust curve of this day. */ curve(date: string): void;
-  /** The line about duels by link (duel.ts). */ duel(): Node[] }
+  /** The line about duels by link (duel.ts). */ duel(): Node[];
+  /** The page of the motors that players share (community.ts), drawn into a place of this window. */ community?(into: HTMLElement): void }
 const MOST_MILES = 8, OFFERS = 'refdb-motor-offers', TABS: [BoardTab, string][] = [['contracts', 'Contracts'], ['campaign', 'Campaign'], ['career', 'Career'], ['accounts', 'Accounts'], ['workshop', 'Workshop'], ['week', 'This week'], ...(SERVICE ? [['online', 'Online now'] as [BoardTab, string]] : [])], blank = (w: number) => { const s = h('span', { className: 'blank' }); s.style.width = `${w / 10}rem`; return s; };
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+if (SERVICE) TABS.splice(6, 0, ['community', 'Community']); // beside the weekly table: what players share with each other. Without a service there is no such page
 
 export function makeBoard(hooks: BoardHooks) {
   const win = makeWindow('board', 'Contracts'); let tab: BoardTab = 'contracts', timer = 0, day = dayOf(), typed: { level: Level; seed: number } | null = null;
@@ -155,7 +157,7 @@ export function makeBoard(hooks: BoardHooks) {
   const rows = new Set<string>(), campaign = () => campaignPage(win.body, { career: career(), now: hooks.now().code, open: rows, has: hooks.has, paper: (m) => deal({ level: 0, seed: m.order.seed }, 'wide') });
   const turn = (k: BoardTab) => { tab = k; if (k === 'week') league.now(); paint(); win.body.scrollTop = 0; (win.top.querySelector('[aria-pressed=true]') as HTMLElement | null)?.focus(); };
   const paint = () => {
-    firm().head(win.box, 'Contracts'); win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => turn(k) })))); if (tab === 'contracts') contracts(); else if (tab === 'campaign') campaign(); else if (tab === 'career') careerPage(); else if (tab === 'workshop') { const s = h('section', { id: 'workshop' }); win.body.replaceChildren(s); floor.paint(s); } else if (tab === 'online') { const s = h('section', { id: 'online' }); win.body.replaceChildren(s); present.show(s); } else firm().page(tab, win.body); if (tab === 'week') league.show(document.getElementById('league')!);
+    firm().head(win.box, 'Contracts'); win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => turn(k) })))); if (tab === 'contracts') contracts(); else if (tab === 'campaign') campaign(); else if (tab === 'career') careerPage(); else if (tab === 'workshop') { const s = h('section', { id: 'workshop' }); win.body.replaceChildren(s); floor.paint(s); } else if (tab === 'online') { const s = h('section', { id: 'online' }); win.body.replaceChildren(s); present.show(s); } else if (tab === 'community') { const s = h('section', { id: 'community' }); win.body.replaceChildren(s); hooks.community?.(s); } else firm().page(tab, win.body); if (tab === 'week') league.show(document.getElementById('league')!);
   };
   const tick = () => { const now = dayOf(), c = document.getElementById('board-clock'); if (now !== day) { day = now; if (tab === 'contracts' || tab === 'week') paint(); } else if (c && c.textContent !== left()) c.textContent = left(); };
   win.box.addEventListener('close', () => { clearInterval(timer); hooks.orders.drop(); }); firm().on(() => { if (win.box.open) paint(); void league.renamed(); });

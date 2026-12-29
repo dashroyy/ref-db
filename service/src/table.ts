@@ -11,7 +11,7 @@ export type Sql = (query: string, ...values: (string | number | null)[]) => Reco
 /** A refusal, in words that the page can show. The status tells the page what to do with a motor: see NEVER in league.ts. */
 export class No extends Error { status: number; constructor(status: number, text: string) { super(text); this.status = status; } }
 const DAY = 864e5, dateOf = (t: number) => new Date(t).toISOString().slice(0, 10), hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
-const hash = async (text: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+export const hash = async (text: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 const keyOf = (token: unknown) => { if (typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) throw new No(NEVER, 'This browser has no key for the table.'); return hash(token); };
 /** What stays of a company that was taken off by hand and has gone: only its tag and its name, in the form in which names are compared, so that the next one cannot bring it back. */
 const BARE = "UPDATE company SET key = 'gone ' || tag, name = '', mark = '{}', seen = 0 WHERE hidden = 1 AND name <> ''";
