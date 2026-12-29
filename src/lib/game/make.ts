@@ -46,7 +46,7 @@ export const ADDED_NOTE = 'A young process. We found no public data on printed m
 /** The same for the foot of a plan with such a case: there the note below it does not hold. */
 export const ADDED_ALL = 'Of a printed or deposited case everything here is a game value, also what its wall counts for and what a CT scan finds. We found no public data on such cases.';
 /** For the routes of a contract that is made without the two: those of the campaign, and the demonstration. */
-export const ADDED_SHUT = 'This contract is made by the four usual routes. A case can be printed or deposited in the drawn contracts, in the special contract and in the sandbox.';
+export const ADDED_SHUT = 'This contract is made by the four usual routes. A case can be printed or deposited in most drawn contracts, in the special contracts and in the sandbox.';
 export const GAME_NOTE = 'Flaw rates, flaw sizes, prices, the work on bolts and threads, and days are game values for comparing choices. The strength of a flawed wall, what each method finds in metal and the joint efficiencies are those of the site.';
 
 // ---- the options ----

@@ -20,7 +20,7 @@ export type NewsTo = keyof typeof NEWS_TO;
 export interface News { key: string; date: string; text: string; to: NewsTo }
 export const MOST_NEWS = 3, MOST_TEXT = 70;
 export const NEWS: News[] = [
-  { key: 'wear', date: '2026-12-28', text: 'The throat now waits until it is hot before it wears. Watch it do so.', to: 'wear' },
+  { key: 'wear', date: '2026-12-28', text: 'The opening of the nozzle now gets hot before it wears. Watch it.', to: 'wear' },
   { key: 'film', date: '2026-12-28', text: 'Press “Play the plan” on Make and watch your motor being made.', to: 'make' },
   { key: 'printed', date: '2026-12-27', text: 'The case can be 3D-printed now: from metal powder, or from wire.', to: 'make' },
   { key: 'live', date: '2026-12-26', text: 'The lines of a contract show what a change would do, before the check.', to: 'lines' },

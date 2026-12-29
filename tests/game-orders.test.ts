@@ -25,7 +25,7 @@ test('sixty orders of all levels are sound: the rival meets every line with room
     assert.ok(o.qty >= B.qty[0] && o.qty <= B.qty[1] && o.tCold < 0 && o.tHot >= 50, at); assert.equal(o.text.length, 2); for (const t of [...o.text, o.title]) assert.ok(t.length > 8 && t.length < 120 && !/undefined|NaN| -\d/.test(t), `${at} ${t}`); assert.ok(o.customer in CUSTOMERS);
     for (const l of linesOf(o)) { assert.ok(wordFor(l.label), l.label); assert.ok(!/undefined|NaN|\d{6}/.test(l.limit), l.limit); }
   }
-  assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 11, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
+  assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 12, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
 });
 
 test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {
@@ -35,7 +35,7 @@ test('an order still comes from the same draw. A page keeps the number of that d
 test('a design as good as the rival has 50 points on every line, and no row of its full results is red: the drawn motor and those that are fired', () => {
   for (const o of ORDERS) for (const l of compare(o, { ...o.rival })) near(l.points, 50, 1e-9, `${o.code} ${l.key}`);
   let fired = 0; for (const o of [CONTRACT, ...ORDERS.slice(0, 15)]) {
-    const d = o.rival.design, bb = burnBackOf(d), card = review(d, bb, o).checks, lot = deliver(d, o, bb), shots = [0, 1, 2].map((i) => fireOne(lot, i)).filter((s) => s.end === 'good').map((s) => ({ f: s.result!.firing, tempC: s.tempC, cond: s.result!.conditions })); fired += shots.length;
+    const d = o.rival.design, bb = burnBackOf(d), card = review(d, bb, o).checks, lot = deliver(d, o, bb), shots = [0, 1, 2].filter((i) => i < o.qty).map((i) => fireOne(lot, i)).filter((s) => s.end === 'good').map((s) => ({ f: s.result!.firing, tempC: s.tempC, cond: s.result!.conditions })); fired += shots.length;
     for (const c of [{ f: fire(d, { tempC: 20, holds: true }, bb), tempC: 20 }, ...shots]) for (const r of resultsOf({ d, bb, dry: 10, order: o, ...c })) { assert.notEqual(r.mark, 'bad', `${o.code} at ${c.tempC} °C: ${r.label} ${r.value}`); const line = card.find((q) => q.key === { burst: 'burst', exit: 'nozzle' }[r.key]); if (line) assert.equal(r.value, line.value.match(/[\d.]+/)![0], `${o.code} ${r.key}`); }
   }
   assert.ok(fired > 30, String(fired));

@@ -34,7 +34,7 @@ export type LineKey = keyof Weights;
 export const SPAN: Record<Exclude<LineKey, 'reliability'>, number> = { mass: 0.12, cost: 0.2, days: 0.2 };
 /** The share of motors lost for 100 points, and the least and the most that counts as the value of a rival. Some rivals lose so few that half of their share is less than `best`: then that brings the 100. */
 export const LOST = { best: 0.004, rival: [0.002, 0.025] as [number, number] };
-export const CALL_SHARE = 0.1, ONE_IN = 20; // of the total; and a customer takes one lost motor for every 20, or part of 20
+export const CALL_SHARE = 0.1, ONE_IN = 20; // of the total; and a customer takes one lost motor for every 20, or part of 20, but not the only one
 export type Medal = 'bronze' | 'silver' | 'gold' | 'platinum';
 /** Bronze is any batch that the customer takes. The others need a total. Set so that the best designs of 120 orders reach gold and platinum about as often as they did before there were so many choices, when the limits were 55, 70 and 85. */
 export const MEDALS: { key: Medal; name: string; from: number }[] = [{ key: 'platinum', name: 'Platinum', from: 94 }, { key: 'gold', name: 'Gold', from: 80 }, { key: 'silver', name: 'Silver', from: 60 }, { key: 'bronze', name: 'Bronze', from: 0 }];
@@ -52,8 +52,8 @@ export const sayLine = (key: LineKey, v: number) => (!Number.isFinite(v) ? '–'
 
 /** What came back from the stand: motors lost (burst, burned through, short of impulse, or never delivered) out of all that were ordered. */
 export interface Ended { lost: number; qty: number }
-/** The most lost motors that a customer takes: one for every 20 that were ordered, or part of 20. So one alone never sinks a batch. */
-export const mayLose = (qty: number) => Math.max(1, Math.ceil(qty / ONE_IN));
+/** The most lost motors that a customer takes: one for every 20 that were ordered, or part of 20. So one alone never sinks a batch of two or more. Of a single motor none: with it lost, there is nothing to take. On average that costs a sound plan as little as one lost motor costs a batch of eight: about one point in a hundred of what it had. */
+export const mayLose = (qty: number) => (qty < 2 ? 0 : Math.max(1, Math.ceil(qty / ONE_IN)));
 export const accepted = (o: Pick<Order, 'qty'>, lost: number) => lost <= mayLose(o.qty);
 /** How likely it is that more are lost than that, when each motor is lost with the chance `share`. */
 export function sentBack(share: number, qty: number): number { if (share >= 1) return qty > mayLose(qty) ? 1 : 0; let p = (1 - share) ** qty, kept_ = p; for (let k = 1; k <= Math.min(qty, mayLose(qty)); k++) { p *= ((qty - k + 1) / k) * (share / (1 - share)); kept_ += p; } return Math.max(0, 1 - kept_); }
@@ -66,7 +66,7 @@ export interface ScoreLine { key: LineKey; name: string; yours: number; rivals: 
 export function compare(o: Order, bid: Pick<Bid, LineKeyOfBid>, ended?: Ended | null): ScoreLine[] {
   return KEYS.map((key) => {
     const of = (b: Pick<Bid, LineKeyOfBid>) => (key === 'reliability' ? b.lost : key === 'days' ? Math.round(b.days) : b[key]), yours = of(bid), rivals = of(o.rival), full = fullAt(key, rivals), hit = key === 'reliability' && ended && ended.lost > 0;
-    return { key, name: NAMES[key], yours, rivals, full, said: { yours: sayLine(key, yours), rivals: sayLine(key, rivals), full: sayLine(key, full) }, points: pointsOf(key, yours, rivals) * (hit ? kept(ended) : 1), weight: o.weights[key], better: yours < 0.999 * rivals, note: hit ? `${ended.lost} of ${ended.qty} motors ${ended.lost === 1 ? 'was' : 'were'} lost, and that takes ${Math.round(100 * (1 - kept(ended)))}% of these points.` : '' };
+    return { key, name: NAMES[key], yours, rivals, full, said: { yours: sayLine(key, yours), rivals: sayLine(key, rivals), full: sayLine(key, full) }, points: pointsOf(key, yours, rivals) * (hit ? kept(ended) : 1), weight: o.weights[key], better: yours < 0.999 * rivals, note: hit ? `${ended.qty === 1 ? 'The only motor was' : `${ended.lost} of ${ended.qty} motors ${ended.lost === 1 ? 'was' : 'were'}`} lost, and that takes ${Math.round(100 * (1 - kept(ended)))}% of these points.` : '' };
   });
 }
 type LineKeyOfBid = 'mass' | 'cost' | 'days' | 'lost';
@@ -80,7 +80,7 @@ export const medalFor = (total: number): Medal => MEDALS.find((m) => total >= m.
 export function tally(o: Order, p: { pass: boolean; bid: Pick<Bid, LineKeyOfBid> & { plan?: Plan; basis?: Basis; design?: MotorDesign }; call: number; ended?: Ended | null }, d: MotorDesign | undefined = p.bid.design): Score {
   const taken = !p.ended || accepted(p.ended, p.ended.lost), counts = p.pass && taken, state = !p.pass ? 'misses' : !p.ended ? 'ready' : taken ? 'accepted' : 'rejected', lines = compare(o, p.bid, p.ended).map((l) => (counts ? l : { ...l, points: 0 })), call = Math.max(0, Math.min(100, p.call || 0));
   const total = counts ? Math.round((1 - CALL_SHARE) * weighed(lines) + CALL_SHARE * call) : 0, may = mayLose(p.ended?.qty ?? o.qty), e = p.ended;
-  const verdict = state === 'misses' ? 'The motor misses a line of the contract, so it cannot be delivered.' : state === 'ready' ? 'The motor meets every line of the contract.' : `${e!.lost ? `${e!.lost} of ${e!.qty}` : `None of the ${e!.qty}`} motors ${e!.lost === 1 ? 'was' : 'were'} lost. This customer takes at most ${may} lost in a batch of ${e!.qty}, so it was ${taken ? 'accepted' : 'sent back'}.`;
+  const verdict = state === 'misses' ? 'The motor misses a line of the contract, so it cannot be delivered.' : state === 'ready' ? 'The motor meets every line of the contract.' : e!.qty === 1 ? (taken ? 'The one motor was good, so it was accepted.' : 'The one motor was lost, so there was nothing to deliver.') : `${e!.lost ? `${e!.lost} of ${e!.qty}` : `None of the ${e!.qty}`} motors ${e!.lost === 1 ? 'was' : 'were'} lost. This customer takes at most ${may} lost in a batch of ${e!.qty}, so it was ${taken ? 'accepted' : 'sent back'}.`;
   return { state, pass: p.pass, lines, call, total, medal: counts ? medalFor(total) : null, verdict, advice: counts ? adviceOf(lines, call, { ...p.bid, d, o }) : '' };
 }
 // ---- the advice ----
@@ -188,7 +188,7 @@ export const RULES = [
   'Your motor has to meet every line of the contract, or it cannot be delivered. Its materials and its fuel come from the lists, with the numbers that they have there.',
   'Then it is compared with the motor of a rival: another company that wants the same job. Four things count: weight, cost, delivery and failures. The percentages in the contract say how much each one counts.',
   `As good as the rival brings 50 points, better brings more. 100 points take ${pct(SPAN.mass)} less weight, ${pct(SPAN.cost)} less cost or ${pct(SPAN.days)} fewer days. For failures they take a plan that loses no more than ${oneIn(LOST.best)} motors, or half as many as the rival if that is fewer.`,
-  `Then all motors of the batch are fired. The customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one costs a share of the points for failures, and one more than that sends the batch back.`,
+  `Then all motors of the batch are fired. The customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one costs a share of the points for failures, and one more than that sends the batch back. A contract for a single motor is lost with it.`,
   `Before the first firing you say what the gauges will read. That call is ${pct(CALL_SHARE)} of the score. Each number brings 100 points when it is exact, and none when it is ${pct(CALL_SPAN)} off. A burst counts too. If the shop left a fault in that motor, the drawing counts instead.`,
   `Medals. Bronze: a batch that the customer takes. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,
 ];

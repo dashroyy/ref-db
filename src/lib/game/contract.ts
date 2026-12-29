@@ -21,7 +21,7 @@ import { cleanName } from './naming.ts';
 import { exitMax, setOf, special, throatMax } from './nozzlepath.ts';
 import { overall } from './outline.ts';
 import { SPAN, soundProfile } from './profile.ts';
-import type { Why } from './contractwords.ts';
+import { printOf, type Why } from './contractwords.ts';
 import { LINE_NAMES } from './linenames.ts';
 import { pinRoom } from './pins.ts';
 import { mainWeb, webTimes } from './record.ts';
@@ -45,14 +45,15 @@ export type Weights = Record<'mass' | 'cost' | 'days' | 'reliability', number>;
 export interface Bid { design: MotorDesign; mass: number; cost: number; days: number; lost: number }
 /**
  * An order. `level` 0 is written by hand: the demonstration, the campaign, and the special contracts. `text`: who wants the motor and what for, and `why`: the reasons of what is asked; contractwords.ts makes the whole contract out of them and the numbers. N·s, mm, °C. The rival's motor meets every line: that is how the order was made.
+ * `noPrint`: a customer who takes no printed or deposited case, with the reason in `why.print`. Absent: as before there was the choice.
  * `added`: an order that is written by hand takes a printed or a deposited case. Without it such an order is made by the four usual routes, as every one of them was before there were the two.
  */
 export interface Order {
   code: string; seed: number; level: 0 | 1 | 2 | 3; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; why?: Why;
-  od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true;
+  od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true; noPrint?: true;
 }
-/** Does this order take a case that is printed or deposited? The drawn orders do, and the rival never bids one. The demonstration and the nine contracts of the campaign do not: their medals stay what they were. */
-export const addedOpen = (o: Pick<Order, 'level' | 'added'>) => o.level > 0 || o.added === true;
+/** Does this order take a case that is printed or deposited? The drawn orders do, if the customer does not say no, and the rival never bids one. The demonstration and the nine contracts of the campaign do not: their medals stay what they were. */
+export const addedOpen = (o: Pick<Order, 'level' | 'added' | 'noPrint'>) => !o.noPrint && (o.level > 0 || o.added === true);
 export { CASE_METALS, metalOf };
 export const setMetal = (d: MotorDesign, key: string): MotorDesign => { if (!Object.hasOwn(CASE_METALS, key)) return d; const m = CASE_METALS[key], e = { ...d, caseMat: key, uts: m.uts, caseRho: m.rho, jointEff: m.eff }; return d.make ? setMake(e, {}) : e; }; // a chosen make stays as far as the new material allows it
 
@@ -323,7 +324,7 @@ export function toContract(d: MotorDesign, o: Order = CONTRACT): { design: Motor
   if (d.burn || d.mix) { c = { ...c }; delete c.burn; delete c.mix; delete c.mixName; kept.push(`Propellant: ${propOf(c).name} with its stock values. A contract allows only the listed ones, so ${d.mixName ? `“${d.mixName}” stays` : 'your changed values stay'} in the sandbox.`); }
   const was = d.make?.route; if (was && isAdded(was)) { // a printed or deposited case: not every order takes one, and not every diameter fits the bed
     if (c.make && isAdded(c.make.route) && !addedOpen(o)) c = setMake(c, { ...usualMake(c.caseMat ?? 'd6ac'), proof: c.make.proof, charge: c.make.charge });
-    if (makeOf(c).route !== was) kept.push(`Route of the case: ${ROUTES[makeOf(c).route].name.toLowerCase()}, not ${ROUTES[was].name.toLowerCase()}. ${addedOpen(o) ? `A case of ${D} mm does not fit the powder bed.` : 'This contract is made by the four usual routes.'}`);
+    if (makeOf(c).route !== was) kept.push(`Route of the case: ${ROUTES[makeOf(c).route].name.toLowerCase()}, not ${ROUTES[was].name.toLowerCase()}. ${addedOpen(o) ? `A case of ${D} mm does not fit the powder bed.` : printOf(o) || 'This contract is made by the four usual routes.'}`);
   }
   return { design: c.make ? setMake(c, {}) : c, kept };
 }

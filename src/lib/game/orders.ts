@@ -46,31 +46,35 @@ export const CUSTOMERS = {
   sollen: { name: 'Sollen & Reeve', mark: 'SR', hue: 235 },
   penrose: { name: 'Marl & Penrose', mark: 'MP', hue: 120 },
   osmund: { name: 'Osmund & Daughters', mark: 'OD', hue: 45 },
+  larkmoor: { name: 'Larkmoor Shed', mark: 'LS', hue: 220 },
 } satisfies Record<string, Customer>;
 export type CustomerKey = keyof typeof CUSTOMERS;
 
 /** What a rival builds with: the metal or fibre of the case, the routes for it, and how often it comes up. */
 type Way = [mat: string, ways: RouteKey[], often: number];
 /** A kind of order. What its customer writes stands in contractwords.ts. `qty`: from, to and step. `od`: the smallest and the largest case, if it is not 110 to 310 mm. `temps`: always these, or those of the level.
- * `ports`: the charge of the rival. 'two' is a round bore with slots at the nozzle end, and 'end' has no port. `own`: the special lines of this kind, and `more`: what a higher level can add. `inserts`: throats, if not only graphite. `load`: the least and the most impulse, 1 is 75 kN·s for a case of 200 mm. `tube`: a blast tube, by its length in diameters. */
-export interface Brief { name: string; customer: CustomerKey; weights: Weights; qty: [number, number, number]; od?: [number, number]; factors: number[]; propellants: string; p20: [number, number]; ways: Way[]; ports: 'any' | 'thick' | 'thin' | 'two' | 'end'; own?: Extra['key'][]; more?: Extra['key'][]; inserts?: string[]; load?: [number, number]; tube?: [number, number]; temps?: [number, number] }
+ * `ports`: the charge of the rival. 'two' is a round bore with slots at the nozzle end, 'end' has no port, and 'round' is a plain bore in short segments, whose core is there soon: with it the case sets the date. `own`: the special lines of this kind, and `more`: what a higher level can add. `inserts`: throats, if not only graphite. `load`: the least and the most impulse, 1 is 75 kN·s for a case of 200 mm. `tube`: a blast tube, by its length in diameters. `noPrint`: the customer takes no printed case, because people are near it or because a lost motor costs too much; its reason stands with the words of the kind. */
+export interface Brief { name: string; customer: CustomerKey; weights: Weights; qty: [number, number, number]; od?: [number, number]; factors: number[]; propellants: string; p20: [number, number]; ways: Way[]; ports: 'any' | 'thick' | 'thin' | 'two' | 'end' | 'round'; own?: Extra['key'][]; more?: Extra['key'][]; inserts?: string[]; load?: [number, number]; tube?: [number, number]; temps?: [number, number]; noPrint?: true }
 const w = (mass: number, cost: number, days: number, reliability: number): Weights => ({ mass, cost, days, reliability });
 const WELD: RouteKey[] = ['weld'], FLOW: RouteKey[] = ['flow'], BAR: RouteKey[] = ['bar'], WIND: RouteKey[] = ['wound'];
 export const BRIEFS = {
   demonstration: { name: 'Demonstration', customer: 'halden', weights: w(20, 25, 35, 20), qty: [4, 8, 1], factors: [1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', WELD, 3], ['al2219', WELD, 1], ['aluminium', BAR, 1]], ports: 'any' },
   production: { name: 'Production', customer: 'corrow', weights: w(20, 45, 15, 20), qty: [60, 144, 12], od: [110, 200], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', [...WELD, ...FLOW], 3], ['glass', WIND, 2], ['al2219', WELD, 1], ['cdv', WELD, 1]], ports: 'any' },
   lightweight: { name: 'Lightweight', customer: 'tessaly', weights: w(50, 10, 15, 25), qty: [8, 24, 2], factors: [1.4, 1.5], propellants: 'abbe', p20: [7, 11], ways: [['titanium', WELD, 2], ['aluminium', FLOW, 2], ['maraging', [...WELD, ...FLOW], 2], ['glass', WIND, 1], ['tista', WELD, 1]], ports: 'any', own: ['length'] },
-  coldstore: { name: 'Cold store', customer: 'norrvik', weights: w(20, 20, 15, 45), qty: [12, 36, 2], factors: [1.6, 1.75], propellants: 'aabd', p20: [6, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', WELD, 2], ['aluminium', FLOW, 1], ['cdv', WELD, 1]], ports: 'any', temps: [-54, 71] },
+  coldstore: { name: 'Cold store', customer: 'norrvik', weights: w(20, 20, 15, 45), qty: [12, 36, 2], factors: [1.6, 1.75], propellants: 'aabd', p20: [6, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', WELD, 2], ['aluminium', FLOW, 1], ['cdv', WELD, 1]], ports: 'any', temps: [-54, 71], noPrint: true },
   clean: { name: 'Clean exhaust', customer: 'ilmar', weights: w(25, 30, 20, 25), qty: [24, 48, 4], factors: [1.4, 1.5], propellants: 'ccf', p20: [5, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['aluminium', FLOW, 1], ['al2219', WELD, 2]], ports: 'any', own: ['ash'] },
-  longburn: { name: 'Long burn', customer: 'brannock', weights: w(35, 25, 15, 25), qty: [12, 48, 4], factors: [1.4, 1.5], propellants: 'ddf', p20: [5, 8], ways: [['d6ac', [...WELD, ...FLOW], 3], ['titanium', WELD, 2], ['glass', WIND, 1]], ports: 'thick', own: ['burnMin'] },
+  longburn: { name: 'Long burn', customer: 'brannock', weights: w(35, 25, 15, 25), qty: [12, 48, 4], factors: [1.4, 1.5], propellants: 'ddf', p20: [5, 8], ways: [['d6ac', [...WELD, ...FLOW], 3], ['titanium', WELD, 2], ['glass', WIND, 1]], ports: 'thick', own: ['burnMin'], noPrint: true },
   shortpulse: { name: 'Short pulse', customer: 'quillon', weights: w(35, 20, 25, 20), qty: [8, 24, 2], factors: [1.5, 1.6], propellants: 'eeec', p20: [7, 11], ways: [['maraging', [...WELD, ...FLOW], 2], ['d6ac', WELD, 3], ['titanium', WELD, 2]], ports: 'thin', own: ['burnMax'] },
   rush: { name: 'Rush order', customer: 'osmund', weights: w(20, 20, 45, 15), qty: [4, 12, 1], od: [110, 260], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['aluminium', BAR, 2], ['d6ac', [...WELD, ...BAR], 3], ['glass', WIND, 1]], ports: 'any', own: ['length'] },
   boost: { name: 'Boost and sustain', customer: 'varrick', weights: w(30, 25, 20, 25), qty: [8, 24, 2], od: [130, 260], factors: [1.4, 1.5], propellants: 'aabd', p20: [6.5, 11], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', FLOW, 1], ['titanium', WELD, 2], ['cdv', WELD, 1]], ports: 'two', load: [0.75, 1.3], own: ['boost', 'sustain', 'length'], more: ['skin', 'wear'] },
-  endurance: { name: 'Endurance', customer: 'sollen', weights: w(25, 25, 20, 30), qty: [6, 18, 2], od: [130, 220], factors: [1.4, 1.5], propellants: 'aaab', p20: [5.5, 9.5], ways: [['d6ac', [...WELD, ...FLOW], 3], ['s4130', BAR, 1], ['cdv', WELD, 1], ['titanium', WELD, 2], ['maraging', FLOW, 1]], ports: 'end', load: [0.26, 0.48], own: ['burnMin', 'length'], more: ['wear', 'thrust'], inserts: ['tungsten'] },
+  endurance: { name: 'Endurance', customer: 'sollen', weights: w(25, 25, 20, 30), qty: [6, 18, 2], od: [130, 220], factors: [1.4, 1.5], propellants: 'aaab', p20: [5.5, 9.5], ways: [['d6ac', [...WELD, ...FLOW], 3], ['s4130', BAR, 1], ['cdv', WELD, 1], ['titanium', WELD, 2], ['maraging', FLOW, 1]], ports: 'end', load: [0.26, 0.48], own: ['burnMin', 'length'], more: ['wear', 'thrust'], inserts: ['tungsten'], noPrint: true },
   tail: { name: 'Slim tail', customer: 'penrose', weights: w(30, 25, 20, 25), qty: [8, 24, 2], od: [130, 270], factors: [1.4, 1.5], propellants: 'aabd', p20: [6.5, 10], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', FLOW, 1], ['titanium', WELD, 1], ['al2219', WELD, 1]], ports: 'any', load: [0.6, 1.4], tube: [0.7, 1.4], own: ['tail'], more: ['length', 'skin', 'wear', 'thrust'] },
+  first: { name: 'First motors', customer: 'larkmoor', weights: w(10, 20, 50, 20), qty: [1, 3, 1], od: [110, 220], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['aluminium', BAR, 2], ['s4130', [...BAR, ...WELD], 2], ['d6ac', WELD, 2]], ports: 'round' },
 } satisfies Record<string, Brief>;
 export type BriefKey = keyof typeof BRIEFS;
-const KEYS = Object.keys(BRIEFS) as BriefKey[];
+const KEYS = Object.keys(BRIEFS).filter((k) => k !== 'first') as BriefKey[]; // the first motors of a new design came after the others and are drawn on their own, so that no other code changed its kind for them
+/** How often an order is one for the first motors of a new design: as often as each of the others. */
+const FIRST_SHARE = 1 / (KEYS.length + 1);
 
 // ---- codes and dates ----
 
@@ -90,7 +94,7 @@ export function dailyOf(date: string): { level: Level; seed: number } {
   const day = Math.round(at / 864e5), week = (day + 3) % 7; return { level: week === 0 ? 1 : week < 4 ? 2 : 3, seed: seedFrom(day, 1961) }; // 1970-01-01 was a Thursday
 }
 /** The kind of an order, before it is made. */
-export const briefOf = (level: Level, seed: number): BriefKey => (level ? KEYS[Math.floor(stream(seed, level, 1)() * KEYS.length)] : (missionAt(seed) ?? specialAt(seed) ?? { order: CONTRACT }).order.brief);
+export const briefOf = (level: Level, seed: number): BriefKey => (level ? stream(seed, level, 4)() < FIRST_SHARE ? 'first' : KEYS[Math.floor(stream(seed, level, 1)() * KEYS.length)] : (missionAt(seed) ?? specialAt(seed) ?? { order: CONTRACT }).order.brief);
 /** Three orders to choose from, one of each level and all of a different kind. */
 export function offersOf(seed: number): { level: Level; seed: number }[] {
   const out: { level: Level; seed: number }[] = [], kinds = new Set<BriefKey>(); for (const level of [1, 2, 3] as Level[]) for (let go = 0; ; go++) { const s = seedFrom(seed, level, go), k = briefOf(level, s); if (kinds.has(k)) continue; kinds.add(k); out.push({ level, seed: s }); break; } return out;
@@ -155,7 +159,7 @@ const whole = (r: Dice, a: number, b: number, step = 1) => a + step * Math.floor
 function portFor(r: Dice, kind: Brief['ports']): Pick<Idea, 'port' | 'segments' | 'ends' | 'rear' | 'two'> {
   if (kind === 'end') return { port: { kind } }; if (kind === 'two') { const d = whole(r, 52, 66, 2), slots = r() < 0.6 ? 10 : 9; return { port: { kind: 'circular', d }, rear: { share: whole(r, 28, 36) / 100, port: { kind: 'slots', slots, coreD: d, slotW: whole(r, 13, 18), slotD: whole(r, 148, 164, 2) } }, two: r() < 0.5 }; }
   const t = kind === 'thick' ? -14 : kind === 'thin' ? 14 : 0, u = r();
-  if (u < 0.12 && kind !== 'thin') return { port: { kind: 'circular', d: whole(r, 72, 90, 2) + t / 2 }, segments: whole(r, 2, 4), ends: 2 };
+  if (kind === 'round' || (u < 0.12 && kind !== 'thin')) return { port: { kind: 'circular', d: whole(r, 72, 90, 2) + t / 2 }, segments: whole(r, 2, 4), ends: 2 };
   if (u < 0.55) { const tipD = whole(r, 110, 130, 5) + t; return { port: { kind: 'star', points: whole(r, 5, 8), tipD, valleyD: Math.round(tipD * (0.48 + 0.08 * r())) } }; }
   const coreD = whole(r, 60, 80, 5) + t / 2; return { port: { kind: 'slots', slots: whole(r, 6, 9), coreD, slotW: 10, slotD: coreD + whole(r, 40, 55, 5) + t / 2 } };
 }
@@ -194,6 +198,7 @@ function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] 
 function draft(level: Level, seed: number, go: number): Order | null {
   const key = briefOf(level, seed), B: Brief = BRIEFS[key], r = stream(seed, level, 2, go), s = LEVELS[level].slack, { title, text, why } = USES[key][Math.floor(stream(seed, level, 3)() * USES[key].length)];
   const od = whole(r, ...(B.od ?? [110, 310]), 10), qty = whole(r, ...B.qty), [tCold, tHot] = B.temps ?? pick(r, TEMPS[level]), burstFactor = pick(r, B.factors), ways = B.ways.flatMap((v) => Array<Way>(v[2]).fill(v)), [caseMat, routes] = pick(r, ways), route = pick(r, routes), propellant = pick(r, [...B.propellants]);
+  const noPrint = B.noPrint || burstFactor >= 1.6; // whoever asks for an extra strong motor has people beside it (NEAR in contractwords.ts), and wants no young process there
   // the special demands: those of the brief, and one or two more. A motor for a cool skin is insulated for it
   const own = B.own ?? [], pool = (B.more ?? MORE).filter((k) => !own.includes(k)), more: Extra['key'][] = []; while (own.length + more.length < demandsIn(level, B)) more.push(...pool.splice(Math.floor(r() * pool.length), 1)); const special = [...own, ...more], two = B.ports === 'two', end = B.ports === 'end';
   const tCase = pick(r, two || end ? (od < 180 ? [165, 180] : [150, 165, 180]) : [120, 150, 180]), most = Math.min(tCase, metalOf(choose(SANDBOX, 'caseMat', caseMat)).maxT), charge = portFor(r, B.ports), throat = r(), thick = r();
@@ -206,7 +211,7 @@ function draft(level: Level, seed: number, go: number): Order | null {
   if (two && (is('boost') < 1.03 * BOOST[level] || is('sustain') > 0.985 * SUSTAIN)) return null;
   // the lines, round what this motor does
   const impulse = twoDown((is('impulse') * 1e3) / (1 + s / 2)), side: Record<Extra['key'], () => number> = { ash: () => 0.06, length: () => up(is('length') * (1 + (two ? s / 3 : s)), 10), burnMin: () => down(is('burnMin') * (1 - s), 0.1), burnMax: () => up(is('burnMax') * (1 + s), 0.1), wear: () => Math.max(1, up(is('wear') * (1 + s), 0.5)) /* a layer of particles can leave a throat no wider than it was, and nobody asks for less than 1% */, skin: () => up(is('skin') * (1 + s), 1), thrust: () => up(is('thrust') * (1 + s), is('thrust') < 5 ? 0.1 : is('thrust') < 20 ? 0.5 : 1), boost: () => BOOST[level], sustain: () => SUSTAIN, tail: () => down(is('tail') * (1 - s), 5) };
-  const o: Order = { ...limits, code: codeFor(level, seed), seed, level, customer: B.customer, brief: key, title, text, why, qty, impulse, areaRatio: two || end ? NO_AREA : up(is('area') * (1 + s), 0.05), burstFactor, extra: special.map((k) => ({ key: k, limit: side[k]() })), weights: B.weights };
+  const o: Order = { ...limits, code: codeFor(level, seed), seed, level, customer: B.customer, brief: key, title, text, why, qty, impulse, areaRatio: two || end ? NO_AREA : up(is('area') * (1 + s), 0.05), burstFactor, extra: special.map((k) => ({ key: k, limit: side[k]() })), weights: B.weights, ...(noPrint ? { noPrint: true as const } : {}) };
   // what is inspected and tested, in any order: the first plan that loses a few motors in a hundred. It leaves the joint efficiency as it is, and a look at the charge is only worth it where a crack can burn through
   const basis = basisOf(d, bb, tCold, tHot, caseLimit(d, o)), burns = Math.max(...basis.bare) > basis.limit, few = two || end ? FEWEST : FEW, some = two || end ? 1200 : 500, bid = (e: MotorDesign, n?: number) => bidOf(e, o, bb, basis, n), fits = (b: Bid) => b.lost >= few && b.lost <= MANY;
   const plans = looksFor(route).flatMap((l) => (['none', ...(burns ? ['bore', 'xray', 'both'] : [])] as ChargeLook[]).flatMap((charge) => [0, 1.1].map((proof) => ({ at: r(), e: setMake(d, { look: l, proof, charge }) })))).filter((v) => v.e.jointEff === d.jointEff); if (bid(plans[0].e, some).lost < few || bid(plans[plans.length - 1].e, some).lost > MANY) return null; plans.sort((p, q) => p.at - q.at); // the first plan checks the least, and the last one the most: together they nearly always show at once that no plan fits

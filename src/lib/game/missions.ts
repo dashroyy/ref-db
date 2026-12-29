@@ -156,7 +156,7 @@ export const missionAt = (seed: number): Mission | null => MISSIONS.find((m) => 
  * `about`: what the board says of it in the place of a level. `bench`: what the player is told about the first draft, and `draft`: that draft. The numbers of its rival are those of bidOf (a test holds them).
  */
 export interface Special { code: string; order: Order; about: string; bench: string; draft: MotorDesign }
-/** The first one takes a printed case (`added`; it is too small for a deposited one), and is the place to try one: two short motors against the clock, where a tool and forged stock never pay. Two and not one, because a customer takes one lost motor of every 20 or part of 20: of a single motor that would be all of them. */
+/** The first one takes a printed case (`added`; it is too small for a deposited one), and is the place to try one: two short motors against the clock, where a tool and forged stock never pay. Two and not one: one is a spare, and of two the customer takes one that is lost. */
 const REVIEW: Order = {
   code: 'x-1', seed: 1101, level: 0, customer: 'halden', brief: 'demonstration', title: 'Two motors before the big meeting',
   text: ['In eleven weeks our board wants to see a motor fire.', 'One motor is for that day, and one is a spare.'].map(bound),
