@@ -45,7 +45,7 @@ import { doneLessons, makeLearn } from './learn.ts';
 import { makeFiles } from './failcard.ts';
 import { failureAt, lessonAt } from '../lib/game/failures.ts';
 import { makeSince } from './since.ts';
-import { makeNews } from './news.ts';
+import { BACK, makeNews } from './news.ts';
 import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
 import { seen, type Seen } from '../lib/game/lessons.ts';
 import { hearProps } from './props/cue.ts';
@@ -603,7 +603,7 @@ function start() {
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
   // The people in the background (people.ts): a tick in Settings, fewer where the picture is small or simple, and none where it is too slow
-  const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { return localStorage.getItem(FOLK_KEY) === 'yes'; } catch { return false; } })(); // off until the player turns them on: not everybody wants company
+  const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { const v = localStorage.getItem(FOLK_KEY); if (v === null) localStorage.setItem(FOLK_KEY, BACK ? 'no' : 'yes'); return v === null ? !BACK : v === 'yes'; } catch { return true; } })(); // somebody new starts with them on (the owner's wish of 29 December 2026); whoever had the game open before and never chose keeps them off; the switch decides after that
   // what the people have played lately, so that it does not come again soon: the names of the last 24 acts, the latest first
   const ACTS_KEY = 'refdb-motor-acts', [wasAct, wasExit] = (() => { try { return (localStorage.getItem(ACTS_KEY) ?? '').split(' - ').map((q) => q.split(' ').filter((s) => /^[a-z]{1,16}$/.test(s))); } catch { return []; } })(), keepActs = () => { try { localStorage.setItem(ACTS_KEY, `${acts.last.join(' ')} - ${exits.last.join(' ')}`); } catch { /* private window */ } }, acts = makeDealer(wasAct, keepActs), exits = makeDealer(wasExit, keepActs); // the acts, and after a dash the ways in at the siren
   let peopled: typeof hallView.hall = null;
