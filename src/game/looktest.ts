@@ -811,7 +811,7 @@ function start() {
   $('b-hurry').onclick = () => setRush(!rush);
   $('b-skip').onclick = () => { skip = true; range.settle(); $('b-fire').focus({ preventScroll: true }); $('b-skip').hidden = true; verdict('', ''); wide = false; if (view !== 'ir') setView('ir'); legend(); aimAt('range.close'); if (!sensors) toggleSensors(true); };
   const showVal = (id: string, f: (v: number) => string) => { const e = $<HTMLInputElement>(id), out = $(`${id}-o`), go = () => { out.textContent = f(+e.value); }; e.addEventListener('input', go); go(); return go; };
-  const world = () => { const w = { hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind'), rain: $<HTMLSelectElement>('w-sky').value === '1' }; yard?.setWorld(w); sound.world(w.hour, w.wind, w.rain); };
+  let rainy = false; const world = () => { const w = { hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind'), rain: $<HTMLSelectElement>('w-sky').value === '1' }; rainy = w.rain; yard?.setWorld(w); sound.world(w.hour, w.wind, w.rain); };
   /** The words under the number boxes go with the next thing that is done. */
   const quiet = () => { for (const e of document.querySelectorAll('.left .held')) e.remove(); };
   /** A row with a slider and a number box: each follows the other. A typed number moves the slider, which then tells everything that listens to it. `k` is what one step of the slider's scale is worth in the box. */
@@ -998,7 +998,7 @@ function start() {
       if (counted !== counting()) { if (counted && firing) litAt = performance.now(); tellCall(); }
       num('count', firing && t < 0 && t > -LEAD - 1 ? `T − ${Math.min(LEAD, Math.ceil(-t))}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s${!skip && speed > 1.5 ? ` × ${Math.round(speed)}` : ''}` : '');
       sound.frame({ ...heard, t: firing ? t : -1e9, speed: Math.min(1, speed), inside: opened || seat === 'range.close', hit, gone: range.burst }); fall.step(h);
-      const last = firing ? Math.max(firing.burnTime, taken ? lastOf(taken.record) : 0) : Infinity, over = last + (firing?.burst ? 1.6 : 0.8); if (firing && t > over && !told) { told = true; finishText(); if (shot === 'own') for (const k of sightsOf({ again: again_, hour: range.hour, rain: $<HTMLSelectElement>('w-sky').value === '1' })) found.tally(k); } if (t < 0) told = false;
+      const last = firing ? Math.max(firing.burnTime, taken ? lastOf(taken.record) : 0) : Infinity, over = last + (firing?.burst ? 1.6 : 0.8); if (firing && t > over && !told) { told = true; finishText(); if (shot === 'own') for (const k of sightsOf({ again: again_, hour: range.hour, rain: rainy })) found.tally(k); } if (t < 0) told = false;
       { const show = onShow({ firing: !!firing, t, end: last, skip }) ? 'yes' : ''; if ((document.body.dataset.show ?? '') !== show) document.body.dataset.show = show; } // the picture has the window (lib/game/theatre.ts): the stage gets another size, and the observer below builds the picture anew
       if (draw !== false) range.draw(cam, canvas.height); if (Math.abs(t - drawn) > (skip ? 0.4 : 0.03)) { drawn = t; chart.tick(firing ? t : -1); }
       shake *= Math.exp(-dt * 2.2); const k = calm ? 0 : (0.007 * range.power * Math.min(1, 5 / dist) + 0.075 * shake); off.set(Math.sin(clock * 71) + Math.sin(clock * 113), Math.sin(clock * 83) + Math.sin(clock * 127), Math.sin(clock * 97)).multiplyScalar(k * 0.5); cam.position.add(off);

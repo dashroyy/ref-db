@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEAD } from '../src/lib/game/acoustics.ts';
 import { AWARDS, AWARDS_KEY, CALLED, COUNTS, GROUPS, LEAGUE_KEY, LESSONS_KEY, MOST_NOTES, NEAR, STATE_KEYS, WHOLE, awardsOf, deedsOf, grant, heldText, hotNow, mayShow, noState, notesOf, opensOf, readHeld, sayDay, sayEarly, sayHeld, sightsOf, stateOf, type Award, type State } from '../src/lib/game/awards.ts';
-import { BOX, CLOTHS, blankOf, inkOn, patchOf } from '../src/lib/game/awardpatch.ts';
+import { BOX, CLOTHS, RIBBON_TOP, blankOf, inkOn, patchOf } from '../src/lib/game/awardpatch.ts';
 import { CAMPAIGN_KEY } from '../src/lib/game/campaign.ts';
 import { CAREER_KEY, newCareer, type Career, type Done, type Sent } from '../src/lib/game/career.ts';
 import { CAUSES_KEY } from '../src/lib/game/cause.ts';
@@ -18,7 +18,7 @@ import { DUELS_KEY, asked, duelsText } from '../src/lib/game/duel.ts';
 import { EGGS, EGG_KEY, TALLY_KEY, readTally, type Egg } from '../src/lib/game/eggs.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import { setMake, waysOf } from '../src/lib/game/make.ts';
-import { SHAPES, contrast, type Layer } from '../src/lib/game/mark.ts';
+import { SHAPES, contrast, type Layer, type Move } from '../src/lib/game/mark.ts';
 import { MISSIONS, SPECIALS } from '../src/lib/game/missions.ts';
 import { GENERATOR, codeFor } from '../src/lib/game/orders.ts';
 import { compare, type Score } from '../src/lib/game/score.ts';
@@ -207,6 +207,13 @@ test('a patch for each: a frame, a symbol and at most two words, and no two alik
     for (const l of letters) { assert.ok(l.size! >= 3 && l.size! <= 4.7, `${a.key}: letters of ${l.size}`); const [, , , , x, y] = l.m!; assert.ok(x > 5.5 && x < BOX - 5.5 && y > 26 && y < 34, `${a.key}: “${l.text}” at ${x.toFixed(1)}, ${y.toFixed(1)} is off the ribbon`); }
     // not earned: an empty outline, with no symbol and no word. A hidden one shows a seal with "?", whatever it will be
     const blank = blankOf(a); assert.ok(!paths(blank).includes(ARTS[p.art].d)); assert.deepEqual(texts(blank).map((l) => l.text), a.hidden ? ['?'] : []); assert.ok(paths(blank).includes(SHAPES[a.hidden ? 'seal' : p.shape].d)); assert.ok(blank.every((l) => !l.fill || l.text !== undefined), 'lines only');
+  }
+  // the symbol stands inside its frame and clear of the ribbon, in every frame that there is: where its box of 256 comes to lie, through every move on the way down to it
+  const by = (p: Move, q: Move): Move => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3], p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
+  const find = (all: Layer[], d: string, m: Move = [1, 0, 0, 1, 0, 0]): Move | null => { for (const l of all) { const here = by(by(m, l.m ?? [1, 0, 0, 1, 0, 0]), l.t ?? [1, 0, 0, 1, 0, 0]); if (l.d === d) return by(here, [l.k, 0, 0, l.k, l.x, l.y]); const deep = l.all ? find(l.all, d, here) : null; if (deep) return deep; } return null; };
+  for (const shape of Object.keys(SHAPES).filter((k) => k !== 'bare') as (keyof typeof SHAPES)[]) {
+    const m = find(patchOf({ group: 'first', patch: { shape, art: 'rocket', words: 'Any' } }, wide), ARTS.rocket.d)!; assert.ok(m, shape); const ys = [0, 256].flatMap((x) => [0, 256].map((y) => m[1] * x + m[3] * y + m[5])), xs = [0, 256].flatMap((x) => [0, 256].map((y) => m[0] * x + m[2] * y + m[4]));
+    assert.ok(Math.max(...ys) <= RIBBON_TOP - 0.5, `${shape}: its symbol reaches ${Math.max(...ys).toFixed(2)}, under the ribbon at ${RIBBON_TOP}`); assert.ok(Math.min(...ys) >= 3.5 && Math.min(...xs) >= 3 && Math.max(...xs) <= BOX - 3, `${shape}: its symbol leaves the frame`); assert.ok(Math.max(...ys) - Math.min(...ys) >= 10, `${shape}: a symbol of ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)} is too small to tell`);
   }
   assert.equal(new Set(AWARDS.map((a) => a.patch.art)).size, AWARDS.length, 'no symbol twice'); assert.equal(new Set(AWARDS.map((a) => a.patch.words.toLowerCase())).size, AWARDS.length, 'no words twice');
   for (const g of Object.keys(GROUPS).filter((q) => q !== 'hidden')) { const frames = AWARDS.filter((a) => a.group === g).map((a) => a.patch.shape); assert.equal(new Set(frames).size, frames.length, `${g}: one frame twice in a row of patches`); }

@@ -62,30 +62,37 @@ export function awardsSection(): HTMLElement { startAwards(); look(); const box 
 
 // ---- the notice ----
 
-const waiting: Note[] = [], up: { note: Note; box: HTMLElement; timer: number }[] = []; let stack: HTMLElement | null = null, again = 0, leaving = 0; // leaving: on their way out, and still seen
+const waiting: Note[] = [], up: { note: Note; box: HTMLElement; timer: number }[] = []; let stack: HTMLElement | null = null, again = 0, leaving = 0 /* on their way out, and still seen */, over: Element | null = null, tending = 0;
 /** Less movement: the player asked for it in Settings, or the device does. Then a notice fades and does not slide. */
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.getElementById('b-calm')?.getAttribute('aria-pressed') === 'true' || document.documentElement.classList.contains('motion-off');
 /** A count, a firing or the firing of a batch has the picture. */
 const hot = () => { const rack = document.getElementById('batch'); return hotNow(document.body.dataset, rack && { hidden: rack.hidden, done: rack.dataset.done }); };
 function tell(n: Note) { waiting.push(n); pump(); }
 /** Where the notices stand: in the corner of the 3D picture, under the strip that says what to do; over an open window in the lower corner of that window. On a phone across the width, at the same height. */
+const topWindow = () => [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop() ?? null;
 function place() {
-  if (!stack) return; const win = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop(), box = (win ?? document.getElementById('stage') ?? document.body).getBoundingClientRect(), strip = document.getElementById('path'), under = strip && !strip.hidden ? strip.getBoundingClientRect().bottom : 0, s = stack.style, gap = 12;
+  if (!stack) return; const win = topWindow(), box = (win ?? document.getElementById('stage') ?? document.body).getBoundingClientRect(), strip = document.getElementById('path'), under = strip && !strip.hidden ? strip.getBoundingClientRect().bottom : 0, s = stack.style, gap = 12;
   s.left = phone() ? `${Math.max(8, box.left + 8)}px` : 'auto'; s.right = `${Math.max(8, innerWidth - box.right + (phone() ? 8 : gap))}px`;
   if (win) { s.top = 'auto'; s.bottom = `${Math.max(8, innerHeight - box.bottom + gap)}px`; } else { s.bottom = 'auto'; s.top = `${Math.max(8, under + 8, Math.min(box.top + gap, innerHeight - 160))}px`; }
 }
 function show(note: Note) {
   if (!stack) { stack = h('div', { id: 'aw-notes', role: 'status', 'aria-live': 'polite' }); stack.setAttribute('popover', 'manual'); document.body.append(stack); addEventListener('resize', place); addEventListener('scroll', place, { passive: true }); }
   const box = h('div', { className: 'aw-note' }, h('div', { className: `aw-of${note.of.length > 1 ? ' many' : ''}` }, ...note.of.map((q) => patch(q, true, note.of.length > 1 ? 52 : 60))), h('div', {}, h('small', {}, note.of.length > 1 ? 'Achievements' : 'Achievement'), h('b', {}, note.name), h('span', {}, note.say)));
-  stack.append(box); try { if (!stack.matches(':popover-open')) stack.showPopover(); } catch { /* an older browser: it lies on the page, under an open window */ } place(); cue('pass');
+  stack.append(box); raise(); place(); cue('pass'); if (!tending) tending = window.setInterval(tend, 300);
   box.animate?.(still() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, translate: '2.4rem 0' }, { opacity: 1, translate: '0 0' }], { duration: still() ? 300 : 260, easing: 'ease-out' });
   up.push({ note, box, timer: window.setTimeout(() => drop(box), NOTE_S * 1000) });
 }
+/** The notices lie over everything, also over a window that is open. One that opens later would lie over them, so they are put on top again. */
+function raise(again_ = false) {
+  if (!stack) return; try { if (again_ && stack.matches(':popover-open')) stack.hidePopover(); if (!stack.matches(':popover-open')) stack.showPopover(); } catch { /* an older browser: they lie on the page, under an open window */ } over = topWindow();
+}
+/** While notices are up: a window has opened or closed, so they move to their place beside it. */
+function tend() { if (!up.length && !leaving) { clearInterval(tending); tending = 0; return; } if (topWindow() !== over) { raise(true); place(); } }
 /** A notice goes. `back`: a count has begun, so it goes at once and waits to come again. */
 function drop(box: HTMLElement, back = false) {
   const i = up.findIndex((q) => q.box === box); if (i < 0) return; const [q] = up.splice(i, 1); clearTimeout(q.timer); if (back) waiting.unshift(q.note);
-  const gone = () => { leaving--; box.remove(); if (!up.length && !leaving && stack) try { stack.hidePopover(); } catch { /* it was not open */ } if (!back) pump(); }, a = back ? null : box.animate?.(still() ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '2.4rem 0' }], { duration: 220, easing: 'ease-in' });
-  leaving++; if (a) a.onfinish = a.oncancel = gone; else gone();
+  let went = false; const gone = () => { if (went) return; went = true; leaving--; box.remove(); if (!up.length && !leaving && stack) try { stack.hidePopover(); } catch { /* it was not open */ } if (!back) pump(); }, a = back ? null : box.animate?.(still() ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '2.4rem 0' }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+  leaving++; if (a) { a.onfinish = a.oncancel = gone; setTimeout(gone, 600); /* where no picture is drawn, as in a tab at the back, the end of a fade is never told */ } else gone();
 }
 /** Brings up those that may come now. While something has the picture it asks again, and takes down what is up. */
 function pump() {
