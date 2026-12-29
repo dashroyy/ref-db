@@ -176,7 +176,7 @@ const WANTED: Wanted[] = [
   // the deposited case wins: at this width the ring forgings and the tools take months. Far too wide for the powder bed
   { seed: 1102, customer: 'varrick', brief: 'boost', title: 'A motor for the big sled on the ice',
     text: ['Our biggest sled runs on a frozen lake.', 'Your motor has to push it before the ice melts.'],
-    says: { fits: 'under the sled', burst: 'because our crew stands on the ice', heat: 'because the frame of the sled touches it', temps: 'because it is winter out there', print: 'to save time', wins: 'When the ice is gone, we have to wait a whole year.', count: 'We have one sled, and it makes one run.' },
+    says: { fits: 'under the sled', burst: 'because our crew stands on the ice', heat: 'because the sled touches it', temps: 'because it is winter out there', print: 'to save time', wins: 'When the ice is gone, we have to wait a whole year.', count: 'We have one sled, and it makes one run.' },
     od: 600, qty: 1, from: [-30, 20], impulse: 900e3, weights: w(10, 20, 55, 15), bid: [664.939, 128757, 71.4, 0.0064],
     about: 'Special: one very wide motor, before the ice melts',
     bench: 'You start with a case that is rolled out of one thick steel ring. It meets every line, but a ring this wide takes months to come.',
@@ -187,7 +187,7 @@ const WANTED: Wanted[] = [
     how: 'A case of aluminium wire, laid down by a robot and turned smooth. All of its wall is weld metal, so it is thick, and sound waves search it for faults.', read: [page('make/process-and-am', 'Process & AM', 'Additive manufacturing'), page('make/ndt', 'NDT', 'Every method has a blind orientation')] },
   // the print looks tempting and loses: the first draft is the one that won x-1, and every one of twenty-four cases takes the machine for as long as the first
   { seed: 1103, customer: 'tessaly', brief: 'lightweight', title: 'Motors for a winter of northern lights',
-    text: ['We send small rockets up into the northern lights and measure them.', 'This winter we want to launch twenty-four.'],
+    text: ['Small rockets measure the northern lights for us.', 'This winter we launch twenty-four of them, each with one of your motors.'],
     says: { fits: 'the rocket', heat: 'because the rocket’s skin touches it', temps: 'because we launch in the far north', print: 'if that keeps the price down', wins: 'All of them come out of one small budget.', count: 'After this winter we shall not need any more.' },
     od: 130, qty: 24, from: [-30, 50], impulse: 18e3, weights: w(10, 45, 20, 25), bid: [13.559, 6635, 92.3, 0.002],
     about: 'Special: twenty-four small motors, and a small budget',
@@ -196,7 +196,7 @@ const WANTED: Wanted[] = [
     draft: many({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.95, insulation: 7, endInsulation: 5.9, grainLength: 570, throatD: 24.3, closureMat: 'al' }),
     chief: many({ caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.4, insulation: 6.4, endInsulation: 5.3, grainLength: 565, throatD: 24.3, closureMat: 'al' }),
     learnt: 'A printer is no cheaper for the last case than for the first.', why: 'Every case takes the machine for the same hours, and every hour costs the same. A lathe needs one simple tool, and then each case goes quickly. So print a few, and count again when you need many.',
-    how: 'A case turned from a bar of plain steel. It is a little heavier, but it costs far less, and the lathe has all twenty-four ready before the printer has.', read: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },
+    how: 'A case turned from a bar of plain steel. It is a little heavier, but it costs far less. The lathe also has all twenty-four ready first.', read: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },
 ];
 export const SPECIALS: Special[] = WANTED.map((v, i) => {
   const { about, bench, learnt, why, how, read, says, rival, draft, chief, bid: [mass, cost, days, lost], from: [tCold, tHot], extra = {}, ...o } = v, code = `x-${i + 1}`;

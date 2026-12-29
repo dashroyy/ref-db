@@ -15,7 +15,7 @@ import { heightOf } from '../src/lib/game/view.ts';
 test('nobody sees the motor of the chief engineer before a customer has taken a batch for that contract', () => {
   assert.deepEqual(chiefsOf([]), []); for (const m of MISSIONS) assert.equal(chiefFor(m.code, MISSIONS.filter((q) => q !== m).map((q) => ({ code: q.code }))), null, m.code);
   assert.equal(chiefFor('1042', [{ code: '1042' }]), null, 'an order that is not of the campaign has none');
-  for (const m of MISSIONS) { const c = chiefFor(m.code, [{ code: m.code }]); assert.equal(c?.d, m.chief); assert.equal(c?.no, m.n); } assert.deepEqual(chiefsOf(MISSIONS).map((c) => c.code), MISSIONS.map((m) => m.code));
+  for (const m of MISSIONS) { const c = chiefFor(m.code, [{ code: m.code }]); assert.equal(c?.d, m.chief); assert.equal(c?.about, `contract ${m.n}, ${m.name}`); } assert.deepEqual(chiefsOf(MISSIONS).map((c) => c.code), MISSIONS.map((m) => m.code));
 });
 
 test('Compare has the price and the days that the page by the chief engineer gives', () => {

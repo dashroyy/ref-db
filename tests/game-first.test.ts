@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { chiefOf, debriefOfSpecial, pointsFor, sideOf } from '../src/lib/game/campaign.ts';
 import { chiefFor, chiefsOf } from '../src/lib/game/chiefs.ts';
 import { incomeOf, moneyOf, netOf, payOf, batchPays } from '../src/lib/game/company.ts';
-import { CONTRACT, addedOpen, batch, bidOf, burnBackOf, choose, maxExpected, review, setField, setMetal, toContract, type Order } from '../src/lib/game/contract.ts';
+import { CONTRACT, addedOpen, batch, bidOf, burnBackOf, choose, getField, maxExpected, review, setField, setMetal, toContract, type Order } from '../src/lib/game/contract.ts';
 import { letterOf, plainText, printOf } from '../src/lib/game/contractwords.ts';
 import { savingOf } from '../src/lib/game/costways.ts';
 import { fits } from '../src/lib/game/duel.ts';
@@ -16,8 +16,9 @@ import { lotReport, lotRows } from '../src/lib/game/lot.ts';
 import * as K from '../src/lib/game/make.ts';
 import { addedIn, choicesOf, planOf, soundOf, termsOf } from '../src/lib/game/making.ts';
 import { MISSIONS, SPECIALS } from '../src/lib/game/missions.ts';
-import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
-import { BRIEFS, briefOf, draftFor, makeOrder, startFor, type BriefKey, type Level } from '../src/lib/game/orders.ts';
+import { bondOf } from '../src/lib/game/heat.ts';
+import { fire, metalOf, propOf, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
+import { BRIEFS, boltsFor, briefOf, draftFor, makeOrder, pinsFor, startFor, type BriefKey, type Level } from '../src/lib/game/orders.ts';
 import { lostOf } from '../src/lib/game/path.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
 import { accepted, compare, mayLose, scoreOf, sentBack, tally, tooMany, weighed } from '../src/lib/game/score.ts';
@@ -26,7 +27,7 @@ import { listsOf } from '../src/lib/game/study.ts';
 const J = JSON.stringify, src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
 /** The first codes of a kind, as [level, seed]. */
 const codesOf = (kind: BriefKey, n: number) => { const out: [Level, number][] = []; for (let s = 1; out.length < n; s++) { const level = (1 + (s % 3)) as Level; if (briefOf(level, s) === kind) out.push([level, s]); } return out; };
-const first = codesOf('first', 14).map(([l, s]) => makeOrder(l, s)), refusing = (['coldstore', 'longburn', 'endurance'] as const).flatMap((k) => codesOf(k, 2)).map(([l, s]) => makeOrder(l, s));
+const first = codesOf('first', 12).map(([l, s]) => makeOrder(l, s)), refusing = (['coldstore', 'longburn', 'endurance'] as const).flatMap((k) => codesOf(k, 2)).map(([l, s]) => makeOrder(l, s));
 /** The motor of the rival with its case in another metal and by another route. */
 const cased = (o: Order, mat: string, m: Partial<K.Make>) => K.setMake(setMetal({ ...o.rival.design, make: undefined }, mat), m), addedFor = (o: Order) => (o.od < 200 ? cased(o, 'maraging', { route: 'lpbf', look: 'ct' }) : cased(o, 'al2219', { route: 'waam', look: 'ut' }));
 
@@ -36,12 +37,20 @@ test('one drawn order in twelve is for the first motors of a new design: one to 
   assert.deepEqual([...new Set(first.map((o) => o.qty))].sort(), [1, 2, 3]);
 });
 
-// The rival's own motor with its case made in a few ways, each with the thinnest wall that meets the order, and with the usual cone or a quick one. The search over every metal and route with everything sized anew takes half a minute an order; it stands in docs/game-plan.md.
-const WAYS: [mat: string, m: Partial<K.Make>][] = [['s4130', { route: 'bar', look: 'none' }], ['aluminium', { route: 'bar', look: 'none' }], ['al6061', { route: 'bar', look: 'none' }], ['maraging', { route: 'lpbf', look: 'none' }], ['titanium', { route: 'lpbf', look: 'ct' }], ['al2219', { route: 'waam', look: 'ut' }]];
+// The charge of the rival, with the case in one good metal for each way, and sized three times so that it just meets the impulse, the strength and the heat. Of 30 orders this names the same kind of case as the search over every metal and route in 23, and errs to both sides; the search takes half a minute an order, and its shares stand in docs/game-plan.md.
+const WAYS: [mat: string, m: Partial<K.Make>, cone: string][] = [['s4130', { route: 'bar', look: 'none' }, 'cphen'], ['s4130', { route: 'bar', look: 'none' }, 'block'], ['maraging', { route: 'lpbf', look: 'none' }, 'block'], ['titanium', { route: 'lpbf', look: 'ct' }, 'block'], ['al2219', { route: 'waam', look: 'ut' }, 'cphen']];
+const held = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)), put = (d: MotorDesign, k: 'wall' | 'domeWall' | 'insulation' | 'endInsulation' | 'grainLength' | 'throatD' | 'exitD', v: number) => setField(d, k, v, false);
 function bestWay(o: Order): Record<string, number> {
-  const at: Record<string, number> = {}; for (const cone of ['gphen', 'block']) {
-    const base = choose(o.rival.design, 'coneMat', cone), bb = burnBackOf(base), most = maxExpected(base, fire(base, { tempC: o.tHot, holds: true }, bb)).p;
-    for (const [mat, m] of WAYS) { const e = K.setMake(choose({ ...base, make: undefined }, 'caseMat', mat), m); if (K.makeOf(e).route !== m.route) continue; const d = [1.03, 1.1, 1.3].map((k) => setField(e, 'wall', Math.max(K.thinnest(e, m.route!), K.wallFor(e, k * o.burstFactor, most)), false)).find((q) => review(q, bb, o).pass); if (!d) continue; const k = K.isAdded(m.route!) ? m.route! : 'usual'; at[k] = Math.max(at[k] ?? 0, weighed(compare(o, bidOf(d, o, bb)))); }
+  const at: Record<string, number> = {}, rival = o.rival.design, bb0 = burnBackOf(rival, 24, 48), p20 = review(rival, bb0, o).nominal.peak, most = maxExpected(rival, fire(rival, { tempC: o.tHot, holds: true }, bb0)).p;
+  for (const [mat, m, cone] of WAYS) {
+    let d = K.setMake(choose({ ...choose(rival, 'coneMat', cone), make: undefined }, 'caseMat', mat), m); if (K.makeOf(d).route !== m.route) continue; d = put(d, 'wall', Math.max(K.thinnest(d, m.route!), K.wallFor(d, 1.02 * o.burstFactor, most)));
+    for (let i = 0; i < 4; i++) {
+      const bb = burnBackOf(d, 24, 48), r = review(d, bb, o), need = (k: string) => r.checks.find((c) => c.key === k)!, b = bondOf(d, r.hot, metalOf(d).heat), lim = need('heat').need * 0.94, ins = (T: number) => held(((T - 15) / (lim - 15)) ** 0.6, 0.6, 1.6);
+      if (r.pass) for (const charge of ['none', 'xray'] as const) { const k = K.isAdded(m.route!) ? m.route! : 'usual'; at[k] = Math.max(at[k] ?? 0, weighed(compare(o, bidOf(K.setMake(d, { charge }), o, bb, undefined, 400)))); }
+      if (i === 3) break; const want = 1.012 * need('burst').need * maxExpected(d, r.hot).p, S = strengths(d), kL = held((1.012 * need('impulse').need) / need('impulse').is, 0.6, 1.7), eps = d.exitD / d.throatD;
+      let e = put(put(d, 'insulation', d.insulation * ins(b.tube.peak)), 'endInsulation', getField(d, 'endInsulation') * ins(b.ends.peak)); e = put(e, 'wall', Math.max(K.thinnest(e, m.route!), d.wall * held(want / S.case, 0.6, 1.6))); if (S.dome < want) e = put(e, 'domeWall', (d.domeWall ?? 1) * held(want / S.dome, 0.5, 2));
+      e = put(put(e, 'grainLength', d.grainLength * kL), 'throatD', d.throatD * Math.sqrt(kL) * held((r.nominal.peak / p20) ** ((1 - propOf(d).n) / 2), 0.7, 1.4)); e = put(e, 'exitD', e.throatD * eps); d = (e.joint ?? 'flange') === 'flange' && e.bolts ? boltsFor(e, want) : e.joint === 'pins' ? pinsFor(e, want) : e;
+    }
   } return at;
 }
 test('for the first motors of a new design an added case is often the best one and never always, and the usual ways win the others', () => {

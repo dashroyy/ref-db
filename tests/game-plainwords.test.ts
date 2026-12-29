@@ -58,6 +58,7 @@ test('every contract that is written by hand: plain words, short sentences, read
   for (const o of WRITTEN) { plain(o, o.code); const n = count([o.title, ...partsOf(o)].join(' ')); assert.ok(n <= 185, `${o.code}: ${n} words`); }
   // what the player begins with: “You start with …”, and not what to do about it
   for (const { order } of [...MISSIONS, ...SPECIALS]) { const b = benchOf(order.code); assert.match(b, /^You start with /, order.code); for (const s of sentences(b)) assert.ok(count(s) <= MOST, s); assert.ok(count(b) <= 30, `${order.code}: ${count(b)}`); for (const [word, say] of JARGON.filter(([w]) => !w.test('propellant'))) assert.doesNotMatch(b, word, `${order.code}: ${say}`); }
+  for (const s of SPECIALS) { const all = [s.about.replace(/^Special: /, ''), s.learnt, s.why, s.how]; for (const t of all) { for (const q of sentences(t)) assert.ok(count(q) <= MOST, `${s.code}: ${q}`); for (const [word, say] of JARGON.filter(([w]) => !w.test('propellant'))) assert.doesNotMatch(t, word, `${s.code}: ${say}`); } assert.ok(count(s.why) <= 45 && count(s.how) <= 45, s.code); } // what a special contract taught
   assert.match(benchOf('0-demo'), /^You start with /); assert.equal(benchOf('1-abc'), benchOf('0-demo'));
 });
 
