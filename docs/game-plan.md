@@ -522,8 +522,10 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   the heat. A clean propellant in a small chamber gets about half the heat of the sample motor's gas, and a smoky one in a wide chamber a fifth more. In the nozzle it counts in front of
   the throat only, below about Mach 0.8. The 0.1 for the gas itself is our estimate. Neither is checked against a firing: the free temperature readings
   that we found (NASA TN D-3428, fig. 7) lie behind a throat, where the glow does not count.
-- **Motors of one drawing** do not hold the heat back equally well: ± 10% (two standard deviations, a game value). So the case of a motor differs by about ± 6% of
-  its rise. The scatter of the burn rate, 1%, is split: 0.8 of it is that of the lot, which a batch shares, and 0.6 that of the motor (the squares add up to 1).
+- **Motors of one drawing** do not hold the heat back equally well: ± 10% (two standard deviations, a game value). One standard deviation of the temperature that the
+  case gains is then about 6%, or 5 to 7 °C. A case that stays 10% under its limit on the hottest day is hardly ever lost to heat (0.1% of the motors at the most), at 3% under
+  it 1 to 4% are, and at the limit itself 4 to 10%; where all motors of an order are fired on the same hot day it is 5, 25 and 40%. The advice asks for the 10% (`CALM` in `score.ts`).
+  The scatter of the burn rate, 1%, is split: 0.8 of it is that of the lot, which a batch shares, and 0.6 that of the motor (the squares add up to 1).
 - **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), and the heat that charring absorbs.
   The outside of the case is always in air at 20 °C.
 - **Infrared on the range:** the full scale is for the flame. A second after burnout the camera goes to the scale of the case by itself, unless the player has set the scale. The table of the graphics card holds two
