@@ -51,6 +51,7 @@ import { seen, type Seen } from '../lib/game/lessons.ts';
 import { hearProps } from './props/cue.ts';
 import { hearFilm } from '../lib/game/filmcues.ts';
 import { rangeSteps } from './props/yard.ts'; // the range (range.ts), with the things that stand round its stand
+import { startEggs } from './eggs/index.ts'; // small surprises, found by chance
 import type { Steps } from './steps.ts';
 import { following, LENS, LONG_LENS, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
@@ -181,6 +182,7 @@ function start() {
   const compiling = function* (): Steps<void> { const { scene } = theRange(); for (const o of [...scene.children]) { let lamp = false; o.traverse((q) => { lamp ||= (q as THREE.Light).isLight; }); if (lamp) continue; renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, cam, scene); renderer.setRenderTarget(null); yield; } }; let compiled: Steps<void> | null = null, done = false;
   const range = new Proxy({} as Yard, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(LENS, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
+  const eggs = startEggs({ canvas, stage, cam, range: () => (ready && mode === 'range' ? yard!.eggs : null), hall: () => (hallView.on ? hallView.hall : null), plain: () => view === 'normal', calm: () => calm });
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
   // frame a second is drawn in any case. What the player does, and what moves by itself, asks without help.
   let asked = 20, turning = 0, stale = true, touched = performance.now(); const wake = (frames = 4) => { asked = Math.max(asked, frames); };
@@ -977,7 +979,7 @@ function start() {
   let drawn = 0, since = 0;
   /** One step of everything, and the picture of it. With `draw` null the picture is left as it is when nothing in it has changed. Returns true if it was drawn. */
   const frame = (dt: number, draw: boolean | null = true): boolean => {
-    tellPerson(); clock += dt; ctl.update(); stepLost(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
+    tellPerson(); clock += dt; ctl.update(); stepLost(dt); eggs.frame(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'range') { range.people.many = folkMany(); range.people.quiet = reduce && calm; }
     if (making && hallView.raise()) { busy = true; since = 0; }
@@ -1138,7 +1140,7 @@ function start() {
   if (!manual && !location.hash) guide.first(); // the film begins at once, and the workshop is prepared behind it
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink() && !duel.link()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, eggs, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts
