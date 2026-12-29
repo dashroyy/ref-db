@@ -11,6 +11,7 @@ export const NEWS_TO = {
   people: { at: '#b-people', button: 'Open Settings' }, // Settings, with the switch "People in the scene" in sight
   files: { at: '#b-print', button: 'Open the download' }, // the window with 3MF, STL and STEP
   guide: { at: '#b-guide', button: 'Open Guide' },
+  wear: { at: '#v-studio', button: 'Show the wear' }, // the wear of the wall on the cutaway
   lines: { at: '#card', button: 'Show the order' }, // the card of the order, whose lines show a forecast after a check
   make: { at: '#making', button: 'Open Make' }, // the Make tab, with the routes of the case
 } as const;
@@ -19,6 +20,7 @@ export type NewsTo = keyof typeof NEWS_TO;
 export interface News { key: string; date: string; text: string; to: NewsTo }
 export const MOST_NEWS = 3, MOST_TEXT = 70;
 export const NEWS: News[] = [
+  { key: 'wear', date: '2026-12-28', text: 'The throat now waits until it is hot before it wears. Watch it do so.', to: 'wear' },
   { key: 'printed', date: '2026-12-27', text: 'A case can be printed, or deposited by wire arc: two new routes.', to: 'make' },
   { key: 'live', date: '2026-12-26', text: 'The lines of an order show what a change would do, before the check.', to: 'lines' },
   { key: 'people', date: '2026-12-26', text: 'People work at the range and in the workshop, once you switch them on.', to: 'people' },

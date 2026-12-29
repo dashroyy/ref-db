@@ -15,9 +15,20 @@ export interface Change {
   side?: 'unsafe' | 'safe';
 }
 
-const D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
+const D27 = '2026-12-27', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: D27, pages: ['materials/trade-study'], title: 'Ports compared at the same peak pressure, with a throat that waits before it wears',
+    before: 'The throats wore from the first moment, at a rate from one formula. The star had a throat of 42.6 mm, the slotted port led by 0.5% at the same peak, and the round bore acted for 7.6 s.',
+    now: 'A graphite throat stays as it was drawn until its surface is hot, so a throat for the same peak is wider: 43.3 mm for the star. The slotted port leads by 0.9%, the three ports are equal within 1%, and the round bore acts for 7.7 s. No verdict of the page changes.' },
+  { date: D27, pages: ['motor/hardware'], title: 'Burn time of a grain with no port, and the loss from four nozzles',
+    before: 'A grain with no port burned for 35 s and needed a throat insert that erodes very slowly. Four nozzles cost 2.4% of the impulse. With 2 mm of insulation 3.2% of the motors were lost, and 0.3% after an X-ray inspection.',
+    now: '32 s. Its throat is so small and cool that particles freeze on it and raise the pressure. Four nozzles cost 2.2%, because their small throats wait before they wear too. The losses are 3.3% and 0.4%.' },
+  { date: D27, pages: ['motor/nozzle'], title: 'How much the throats of the 200 mm motor grow',
+    before: 'The throat area grew by 5.3% with one nozzle, 8.0% with two and 12.0% with four: the throats wore from the first moment, at a rate from one formula.',
+    now: '1.9%, 4.2% and 8.0%. A graphite throat stays as it was drawn until its surface is hot. A small throat gets hot sooner, so several nozzles now cost more in comparison. This is an estimate, good to a factor of about 2.' },
+  { date: D27, pages: ['motor/insulation'], title: 'Impulse with one thickness of insulation and with two',
+    before: 'The comparison gave 74.0 and 85.2 kN·s.', now: '74.4 and 85.6 kN·s, because the throat opens less during the burn. The gain is 15% as before.' },
   { date: D26, pages: ['motor/insulation'], title: 'Case temperature under the thin insulation of two',
     before: 'The comparison gave 74 °C for the case under the 1.6 mm of insulation.', now: '75 °C. The flame is at that wall only for the last tenth of a second, and the firing now follows the end of the burn more closely: 74.7 °C for 74.0 °C.' },
   { date: D26, pages: ['materials/trade-study'], title: 'Action time of the round bore at the same peak pressure',

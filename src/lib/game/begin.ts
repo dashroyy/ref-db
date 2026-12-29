@@ -68,7 +68,7 @@ export interface Cure { key: string; part: Part; choice: boolean; label: string;
 const TURN: Record<string, [Part, string][]> = {
   impulse: [['charge', 'grainLength'], ['charge', 'port'], ['propellant', 'propellant']], area: [['charge', 'port'], ['charge', 'rear']], heat: [['insulation', 'insulation'], ['insulation', 'hotInsulation'], ['insulation', 'endInsulation']], nozzle: [['cone', 'exitD']], port: [['charge', 'port'], ['propellant', 'propellant'], ['throat', 'throatD']],
   length: [['charge', 'grainLength'], ['charge', 'port']], ash: [['propellant', 'propellant']], burnMin: [['charge', 'port'], ['propellant', 'propellant'], ['throat', 'throatD']], burnMax: [['charge', 'port'], ['propellant', 'propellant'], ['throat', 'throatD']],
-  wear: [['throat', 'insert'], ['throat', 'throatD']], skin: [['insulation', 'insulation'], ['insulation', 'hotInsulation'], ['insulation', 'endInsulation']], tail: [['closure', 'seat'], ['closure', 'tubeL']], thrust: [['throat', 'throatD'], ['charge', 'port'], ['propellant', 'propellant']],
+  wear: [['throat', 'insert'], ['throat', 'throatD'], ['propellant', 'propellant']], skin: [['insulation', 'insulation'], ['insulation', 'hotInsulation'], ['insulation', 'endInsulation']], tail: [['closure', 'seat'], ['closure', 'tubeL']], thrust: [['throat', 'throatD'], ['charge', 'port'], ['propellant', 'propellant']],
 };
 /** One row of the pane, as a line of the check names it. Null if this motor does not have it, or if the customer has fixed it. */
 export function rowAt(part: Part, k: string, d: MotorDesign): Cure | null {

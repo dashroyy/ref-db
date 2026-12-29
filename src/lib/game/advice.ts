@@ -48,7 +48,7 @@ interface Lever { kind: string; least: number; most: number; at(j: number): Moto
 const FIRST: Record<string, string> = {
   impulse: 'length grainLength | exitD throatD nozzle insulation', area: 'slotD slotW coreD tipD valleyD d ends segments | length', burst: 'wall | throatD nozzle domeWall dome bolts pins.n pins.size', heat: 'insulation endInsulation cover | hotInsulation wall',
   nozzle: 'exitD | throatD', port: 'coreD valleyD d | slotD tipD throatD nozzle', length: 'coneDeg exitD | length contour profile.len dome submerged', burnMin: 'nozzle throatD | coreD slotD valleyD tipD d', burnMax: 'nozzle throatD | coreD slotD valleyD tipD d',
-  wear: 'nozzle throatD |', skin: 'insulation cover endInsulation | wall', thrust: 'nozzle throatD | length coreD slotD valleyD tipD d', boost: 'rear.share slotD rear.slotD rear.slotW rear.tipD rear.valleyD d |', sustain: 'rear.share d rear.slotD coreD slotD |', tail: 'tubeL |', ash: '',
+  wear: 'nozzle throatD | insertT', skin: 'insulation cover endInsulation | wall', thrust: 'nozzle throatD | length coreD slotD valleyD tipD d', boost: 'rear.share slotD rear.slotD rear.slotW rear.tipD rear.valleyD d |', sustain: 'rear.share d rear.slotD coreD slotD |', tail: 'tubeL |', ash: '',
 };
 /** The choices that can move a line. Those that never do are not fired. `!`: some do it only with a size of their own, and that is looked for too. */
 const STOCK: Record<string, string> = {

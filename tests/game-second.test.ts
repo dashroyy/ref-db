@@ -4,12 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { burnSlowly, burnt2D, burnt3D, gapTo, halfSpace, pipeLoss, push, soak, twoLayers, type Block, type Burnt, type Hole, type Segment, type Shot, type Slice, type Wall } from './second.ts';
 import { OPENING, SANDBOX, bidOf, burnBackOf, review, sizeThroat, tidy, CONTRACT } from '../src/lib/game/contract.ts';
-import { COMBUSTION, P_AMB, THROAT_WEAR, actionOf, burnedShare, caseRi, chargeOf, endInsulOf, exitLoss, fire, freeSpace, grainOd, grainOf, insertOf, insulOf, insulationZones, isPlain, metalOf, nozzlesOf, propOf, segmentsOf, thrustOf, tubeLoss, type MotorDesign } from '../src/lib/game/motor.ts';
+import { COMBUSTION, P_AMB, bendOf, throatWallOf, throatWear, actionOf, burnedShare, caseRi, chargeOf, endInsulOf, exitLoss, fire, freeSpace, grainOd, grainOf, insertOf, insulOf, insulationZones, isPlain, metalOf, nozzlesOf, propOf, segmentsOf, thrustOf, tubeLoss, type MotorDesign } from '../src/lib/game/motor.ts';
 import { burnBack, type BurnBack } from '../src/lib/grain.ts';
 import { burnBack3 } from '../src/lib/grain3d.ts';
 import { divergence, separatedThrust, thrustCoefficient } from '../src/lib/nozzle.ts';
 import { FlowSolver } from '../src/lib/game/cfd.ts';
 import { RUBBER, STEEL, bondOf, contacts, gasIn, wall, webToCase } from '../src/lib/game/heat.ts';
+import { eroder } from '../src/lib/game/erosion.ts';
 import { burnPort, type Moment } from '../src/lib/game/portburn.ts';
 import { action, resultsOf } from '../src/lib/game/results.ts';
 import { linkOf, readLink } from '../src/lib/game/link.ts';
@@ -35,8 +36,8 @@ function sliced(d: MotorDesign, n: number): { slices: Slice[]; segments?: Segmen
   const one = along(burnt2D(d.port as Hole, grainOd(d)), s.each / m); return { slices: Array.from({ length: m * s.n }, () => one), ...(s.ends ? { segments: Array.from({ length: s.n }, (_, i) => ({ first: i * m, last: i * m + m - 1, fore: s.ends === 2, aft: true })) } : {}) };
 }
 function shotOf(d: MotorDesign, tempC: number, dt: number, more: Partial<Shot> = {}, n = 20): Shot {
-  const P = propOf(d), N = Math.sqrt(nozzlesOf(d)), warm = Math.exp(P.sigmaP * (tempC - 20)), wear = N * THROAT_WEAR.rate * insertOf(d).wear * P.attack, tube = d.tubeL ? { area: d.tubeA ?? 3, long: d.tubeL * d.caseOd, D: d.throatD * Math.sqrt(d.tubeA ?? 3) } : null;
-  return { ...sliced(d, n), swept: false, rhoP: P.rhoP, rate: (p) => P.a * warm * p ** P.n, cStar: P.cStar, gamma: P.gamma, throatD: d.throatD, wear: (p, D) => wear * (p / 7) ** 0.8 * (D / N / 50) ** -0.2, share: (stay) => 1 - COMBUSTION.loss * Math.min(1.2, P.ash / 0.3) * Math.exp((-1000 * stay) / COMBUSTION.tau), free: freeSpace(d, burnBackOf(d)),
+  const P = propOf(d), N = Math.sqrt(nozzlesOf(d)), warm = Math.exp(P.sigmaP * (tempC - 20)), wall = throatWallOf(d), e = eroder(P, [{ ratio: 1, sup: false, r: wall.r, angle: 0, turn: 0, throat: true, loss: insertOf(d).loss, layers: wall.layers }], d.throatD / N, { t0: tempC + 273.15, bend: bendOf(d), submerged: !!d.submerged }), tube = d.tubeL ? { area: d.tubeA ?? 3, long: d.tubeL * d.caseOd, D: d.throatD * Math.sqrt(d.tubeA ?? 3) } : null;
+  return { ...sliced(d, n), swept: false, rhoP: P.rhoP, rate: (p) => P.a * warm * p ** P.n, cStar: P.cStar, gamma: P.gamma, throatD: d.throatD, wear: (p, D, h) => { e.step(h, p); return (N * e.throatD() - D) / 2 / h; }, share: (stay) => 1 - COMBUSTION.loss * Math.min(1.2, P.ash / 0.3) * Math.exp((-1000 * stay) / COMBUSTION.tau), free: freeSpace(d, burnBackOf(d)),
     ...(tube ? { idle: (Math.PI / 4) * tube.D ** 2 * tube.long, pipe: (D: number) => pipeLoss(P.gamma, tube.area * (d.throatD / D) ** 2, (4 * 0.004 * tube.long) / tube.D, 200) } : {}), thrust: (p, D) => thrustOf(d, p, D), outside: P_AMB, erosive: 1, mu: 8.5e-5, dt, stores: false, ...more };
 }
 
@@ -71,7 +72,7 @@ test('what it leaves out: a chamber that has to fill lowers the peak by up to 3%
   for (const [name, d] of [['the sandbox motor', SANDBOX], ['short and fast', made('sprint')], ['four segments', made('stack')]] as const) { const { f, mean } = read(d, 20), q = burnSlowly(shotOf(d, 20, Math.min(5e-4, f.burnTime / 8000), { stores: true })), up = f.peak / q.peak - 1; assert.ok(up > -5e-3 && up < 0.03, `${name}: ${up}`); close(f.impulse, q.impulse, 0.01, name); close(mean, q.mean, 0.012, name); close(q.left + q.held, q.made, 0.01, `${name}: no gas is lost`); }
 });
 test('the flat faces between segments burn at the rate of still gas. At the rate of the port beside them, as until version 4 of the orders, the pressure at ignition would read 3 to 6% higher', () => {
-  const d = made('stack'), { f } = read(d, 20), dt = f.burnTime / 1200, still = burnSlowly(shotOf(d, 20, dt)), old = burnSlowly(shotOf(d, 20, dt, { swept: true })), up = old.trace[0].pHead / f.frames[0].pHead - 1; close(f.frames[0].pHead, still.trace[0].pHead, 3e-3, 'at ignition'); assert.ok(up > 0.03 && up < 0.06, `${up}`); assert.ok(old.peak / f.peak > 1.01 && old.peak / f.peak < 1.04, `${old.peak / f.peak}`); close(f.impulse, old.impulse, 3e-3, 'impulse');
+  const d = made('stack'), { f } = read(d, 20), dt = f.burnTime / 1200, still = burnSlowly(shotOf(d, 20, dt)), old = burnSlowly(shotOf(d, 20, dt, { swept: true })), up = old.trace[0].pHead / f.frames[0].pHead - 1; close(f.frames[0].pHead, still.trace[0].pHead, 3e-3, 'at ignition'); assert.ok(up > 0.03 && up < 0.06, `${up}`); const early = (q: typeof old) => q.trace.filter((v) => v.t < 0.1 * f.burnTime).reduce((a, v, _, all) => a + v.pHead / all.length, 0); const over = early(old) / early(still); assert.ok(over > 1.01 && over < 1.04, `${over}`); /* over the first tenth of the burn. Until version 6 the peak was the one of ignition there; with a throat that waits before it wears it comes at 3 s, when little is left of the faces */ close(f.impulse, old.impulse, 3e-3, 'impulse');
 });
 
 // ---- the nozzle ----
@@ -94,7 +95,7 @@ test('the hottest that the case gets, behind the charge and at the ends, against
   for (const [name, d, tempC] of [['the sandbox motor', SANDBOX, 20], ['on the coldest day', SANDBOX, -60], ['on the hottest day', SANDBOX, 80], ['four nozzles', made('four'), 20], ['short and fast', made('sprint'), 20], ['a wound case', made('light'), 20]] as [string, MotorDesign, number][]) {
     const f = read(d, tempC).f, metal = metalOf(d).heat, b = bondOf(d, f, metal), P = propOf(d), R = insulOf(d), gas = gasIn(d, f), g = P.gamma, Rgas = (P.cStar ** 2 * g * (2 / (g + 1)) ** ((g + 1) / (g - 1))) / P.tFlame, M = 8314.5 / Rgas; // Bartz, from its parts: the gas constant from c* and the flame, then cp, viscosity and Prandtl number
     const film = ((0.026 / (d.throatD / 1000) ** 0.2) * ((1.184e-7 * Math.sqrt(M) * P.tFlame ** 0.6) ** 0.2 * ((g * Rgas) / (g - 1))) * (1e6 / P.cStar) ** 0.8) / ((4 * g) / (9 * g - 5)) ** 0.6;
-    const go = (t: number, from: number, flow: number) => { const h = film * (d.throatD / 2 / (caseRi(d) - t)) ** 1.8, w: Wall = { first: R.heat, t1: t, second: metal, t2: d.wall, start: tempC, flame: P.tFlame - 273, air: 20, film: (s) => (s >= from ? h * gas.p(s) ** 0.8 : 0), wear: (s) => flow * R.erosion * (gas.p(s) / 7) ** 0.8, still: 5, outside: 12, emissivity: 0.85 }; return soak(w, gas.end + Math.max(300, (0.6 * (t / 1000) ** 2 * R.heat.rho * R.heat.cp) / R.heat.k), 60, metal.k < 5 ? 4 : 2); };
+    const go = (t: number, from: number, flow: number) => { const h = film * (d.throatD / 2 / (caseRi(d) - t)) ** 1.8, w: Wall = { first: R.heat, t1: t, second: metal, t2: d.wall, start: tempC, flame: P.tFlame - 273, air: 20, film: (s) => (s >= from ? h * gas.p(s) ** 0.8 : 0), wear: (s) => flow * R.erosion * (gas.p(s) / 7) ** 0.8, still: 5, outside: 12, emissivity: 0.85 }; return soak(w, gas.end + Math.max(300, (0.6 * (t / 1000) ** 2 * R.heat.rho * R.heat.cp) / R.heat.k), metal.k < 5 ? 120 : 60, metal.k < 5 ? 4 : 2); }; // a wound wall keeps the heat in the rubber, and 60 slices of it read 0.6 °C low there: 88.3, 88.9 with 120
     for (const [where, a, q] of [['behind the charge', b.tube, go(d.insulation, Math.min(contacts(d, f).usual, gas.end), 0.25)], ['at the ends', b.ends, go(endInsulOf(d), 0, 1)]] as const) { assert.ok(Math.abs(a.peak - q.peak) <= 0.01 * Math.abs(q.peak - tempC) + 0.5, `${name}, ${where}: ${a.peak} °C, and ${q.peak} °C`); assert.ok(Math.abs(q.entered - q.lost - q.worn - q.stored) < 1e-6 * Math.abs(q.entered), `${name}, ${where}: heat is lost`); }
   }
 });
@@ -106,8 +107,8 @@ test('no heat is lost in the wall of the game either: what the gas gives is stor
 // ---- the steps ----
 test('half and twice the lengths of the port, the steps of the burn and the steps of the table move no reading by more than 1%, and four times finer everywhere by less than 0.5%', () => {
   const go = (d: MotorDesign, tempC: number, q: { lengths: number; steps: number; table: number }) => {
-    const P = propOf(d), bb = isPlain(d) ? burnBack(grainOf(d), q.table, 240) : burnBack3(chargeOf(d), q.lengths, (q.table * 96) / 160), N = Math.sqrt(nozzlesOf(d)), wear = N * THROAT_WEAR.rate * insertOf(d).wear * P.attack, a: Moment[] = [];
-    burnPort({ bb, area: (s) => s.burnArea, rhoP: P.rhoP, a: P.a * Math.exp(P.sigmaP * (tempC - 20)), n: P.n, cStar: P.cStar, gamma: P.gamma, erosion: 1, throatD: d.throatD, wear: (p, D) => wear * (p / 7) ** 0.8 * (D / N / 50) ** -0.2, floor: P_AMB, held: true, faces: segmentsOf(d).n * segmentsOf(d).ends, space: freeSpace(d, bb), cEff: (stay) => burnedShare(P, 1000 * stay), lengths: q.lengths, steps: q.steps }, (m) => { a.push(m); return false; });
+    const P = propOf(d), bb = isPlain(d) ? burnBack(grainOf(d), q.table, 240) : burnBack3(chargeOf(d), q.lengths, (q.table * 96) / 160), a: Moment[] = [];
+    burnPort({ bb, area: (s) => s.burnArea, rhoP: P.rhoP, a: P.a * Math.exp(P.sigmaP * (tempC - 20)), n: P.n, cStar: P.cStar, gamma: P.gamma, erosion: 1, throatD: d.throatD, wear: throatWear(d, { tempC }, d.throatD), floor: P_AMB, held: true, faces: segmentsOf(d).n * segmentsOf(d).ends, space: freeSpace(d, bb), cEff: (stay) => burnedShare(P, 1000 * stay), lengths: q.lengths, steps: q.steps }, (m) => { a.push(m); return false; });
     const F = a.map((m) => thrustOf(d, m.p, m.throat)); let I = 0; for (let i = 1; i < a.length; i++) I += ((F[i] + F[i - 1]) / 2) * (a[i].t - a[i - 1].t); const [from, to] = actionOf(a as never); return { peak: Math.max(...a.map((m) => m.pHead)), impulse: I, action: to - from };
   };
   for (const [name, d, tempC] of [['the sandbox motor', SANDBOX, 20], ['boost and sustain', made('boost'), 20], ['four segments', made('stack'), 20], ['a slim port, very hot', { ...SANDBOX, port: { kind: 'star', points: 5, tipD: 100, valleyD: 30 }, grainLength: 1300, throatD: 52 } as MotorDesign, 80], ['six nozzles', { ...SANDBOX, nozzles: 6 } as MotorDesign, -60]] as [string, MotorDesign, number][]) {

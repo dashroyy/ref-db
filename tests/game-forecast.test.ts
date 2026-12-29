@@ -122,7 +122,7 @@ for (const m of MISSIONS) test(`the risk in a forecast is that of the check: ${m
 });
 
 test('the tick leads to the edge no more: a line that is met with too little spare for the batch says so, and what spare the batch needs', () => {
-  const far = atTheTick(53.8), near = atTheTick(54.2), edge = atTheTick(54.6), of = (q: ReturnType<typeof atTheTick>) => forecastOf(q.d, q.o, undefined, q.t), imp = (f: ReturnType<typeof of>) => f.checks.find((c) => c.key === 'impulse')!;
+  const far = atTheTick(54.1), near = atTheTick(54.4), edge = atTheTick(54.8), of = (q: ReturnType<typeof atTheTick>) => forecastOf(q.d, q.o, undefined, q.t), imp = (f: ReturnType<typeof of>) => f.checks.find((c) => c.key === 'impulse')!;
   const a = of(far), b = of(near), c = of(edge); for (const f of [a, b, c]) assert.ok(f.checks.every((q) => q.pass), 'every line is met in all three');
   assert.ok(imp(a).is > imp(b).is && imp(b).is > imp(c).is && imp(c).is >= 50 && imp(a).is < 50.4, `${imp(a).is} ${imp(b).is} ${imp(c).is}`);
   assert.deepEqual(a.just, [], 'with spare: no mark'); const jb = b.just.find((j) => j.key === 'impulse')!, jc = c.just.find((j) => j.key === 'impulse')!; assert.ok(jb && jc, 'at the edge: marked');

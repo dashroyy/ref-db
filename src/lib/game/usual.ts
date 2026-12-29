@@ -7,7 +7,7 @@ import { hotWall } from './hotwall.ts';
 import { massOf } from './mass.ts';
 import type { Place } from './places.ts';
 import { orderOf, type Ask } from './helper.ts';
-import { endInsulOf, T_REF, fire, liningOd, propOf, sealOf, strengths, type MotorDesign } from './motor.ts';
+import { endInsulOf, T_REF, fire, insertOf, liningOd, nozzlesOf, propOf, sealOf, strengths, type MotorDesign } from './motor.ts';
 import { action, puffing, rangeNote } from './results.ts';
 import { BANDS, SPANS } from './usualbands.ts';
 import { unanswered } from './handnozzle.ts';
@@ -28,6 +28,17 @@ export const sealOutside = (d: MotorDesign, tempC: number) => { const s = sealOf
 export function sealNote(d: MotorDesign, o: { tCold: number; tHot: number }): Note | null {
   if (!sealOutside(d, o.tCold) && !sealOutside(d, o.tHot)) return null; const s = sealOf(d), t = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`;
   return { word: 'O-ring', to: { part: 'seal', choice: 'sealMat' }, text: `This check is for ${t(o.tCold)} to ${t(o.tHot)} °C. The usual range of the ${s.name.split(' ')[0]} O-ring is ${t(s.min)} to ${t(s.max)} °C. A leak is not simulated and no line asks for it, but a real one could leak in the ${sealOutside(d, o.tCold) ? 'cold' : 'heat'}.` };
+}
+/** From this flame temperature on, K, pure tungsten is beyond where it has been used: "up to approximately 5,000 °F", 3,030 K (NASA SP-8115, p. 94), with 100 K for the "approximately". */
+export const TUNGSTEN = 3130;
+/** What the wear of the throat says nothing about: where a real insert of this material may crack, come apart or be more than has been made. None of it is simulated, and no line asks for it. Null inside the limits. NASA SP-8115, pp. 41 to 48, 93 and 94. */
+export function insertNote(d: MotorDesign): Note | null {
+  const key = d.insert ?? 'graphite', m = insertOf(d), D = d.throatD / Math.sqrt(nozzlesOf(d)), most = m.loss.most, mm = (v: number) => `${v.toFixed(0)} mm`, wide = !!most && D > most, name = m.name.toLowerCase(), all = 'That is not simulated and no line asks for it, but a real one could fail.', to: Place = { part: 'throat', choice: 'insert' }, say = (text: string): Note => ({ word: 'insert', to, text: `${text} ${all}` });
+  if (key === 'tungsten' && propOf(d).tFlame >= TUNGSTEN) return say(`This insert is pure tungsten, which has been used behind flames of up to about 3,030 K. This propellant burns at ${propOf(d).tFlame.toLocaleString('en-GB')} K, where it softens and can crack from the shock of the heat. Tungsten-copper is made for that.`);
+  if (!wide) return null;
+  if (key === 'graphite' || key === 'fine') return say(`This insert is a ring of ${name} round a throat of ${mm(D)}. For flight such rings have been kept under ${mm(most!)}: the surface is hot while the back is still cool, and the larger the ring the sooner it cracks. Carbon-carbon hardly cracks, in any size.`);
+  if (key === 'pyro') return say(`This insert is a stack of graphite washers round a throat of ${mm(D)}. They have been tried out up to ${mm(most!)}, and what goes wrong most often is that the washers split into layers. Carbon-carbon does not, in any size.`);
+  return say(`This insert is ${name} round a throat of ${mm(D)}. Above ${mm(most!)} nobody has made one that is more than an experiment. Carbon-carbon comes in any size.`);
 }
 /** Is the case hottest at the ends, and not behind the charge? Read from the working of a line on the heat of the case or of its outside. */
 export const hotAtEnds = (c?: Check) => /counts.*at the ends\./.test(c?.working[0] ?? '');
@@ -56,6 +67,7 @@ export function usualCheck(d: MotorDesign, bb: BurnBack = burnBackOf(d), asked: 
   if (!hot.pass) notes.push({ word: spot ? 'insulation at the ends' : 'insulation behind the charge', to: { part: 'insulation', size: spot ? 'endInsulation' : d.hotInsulation ? 'hotInsulation' : 'insulation' }, text: spot ? `The case is hottest at the ends, where the gas reaches it from ignition: ${n(hot.is, 0)} °C, and ${n(hot.need, 0)} °C is allowed. Thicker insulation at the ends would cool it there. Behind the charge it gets to ${n(other, 0)} °C.` : `The case is hottest behind the charge: ${n(hot.is, 0)} °C, and ${n(hot.need, 0)} °C is allowed. Thicker insulation behind the charge would cool it there. At the ends it gets to ${n(other, 0)} °C.` });
   if (cool.length && hot.pass && checks.every((c) => c.key !== 'hotwall' || c.pass)) notes.push({ word: 'Thinner insulation', to: { part: 'insulation', size: cool.length === 1 && cool[0] === 'ends' ? 'endInsulation' : 'insulation' }, text: `The case gets only to ${n(Math.max(...cool.map((k) => wall[k].peak)), 0)} °C ${cool.length > 1 ? '' : cool[0] === 'ends' ? 'at the ends ' : 'behind the charge '}on the hottest day, and ${limit} °C is allowed. Thinner insulation ${cool.length === 1 && cool[0] === 'ends' ? 'there would make it lighter' : 'would leave more room for propellant'}.` });
   for (const f of figures) if (f.state !== 'usual' && !(f.key === 'isp' && f.state === 'below' && unanswered(d))) { /* its reason stands above it */ const t = SPANS[f.key][f.state]; if (t) notes.push({ text: t, ...(f.key === 'share' ? {} : f.key === 'isp' ? { word: 'exit cone', to: { part: 'cone', size: 'exitD' } } : { word: 'port shape', to: { part: 'charge', choice: 'port' } }) }); }
+  const beyond = insertNote(d); if (beyond) notes.push(beyond);
   return { checks, pass: checks.every((c) => c.pass), review: r, figures, notes, at, asked };
 }
 

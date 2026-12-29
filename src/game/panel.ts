@@ -71,7 +71,7 @@ import { askWords, orderOf, readAsk, type Ask } from '../lib/game/helper.ts';
 import { valuesOf, type Place } from '../lib/game/places.ts';
 import { riskSteps, type Risky } from '../lib/game/risk.ts';
 import { mostOf, type Most } from '../lib/game/most.ts';
-import { adviceBits, figuresBox, goesAsItIs, metBox, moversRow, nozzleBox, sealBox, sendBox, textLink } from './usualcard.ts';
+import { adviceBits, figuresBox, goesAsItIs, insertBox, metBox, moversRow, nozzleBox, sealBox, sendBox, textLink } from './usualcard.ts';
 
 export { h };
 /** What can be picked in the list: the drawn parts, and two that are not one part. */
@@ -340,7 +340,7 @@ export function makePanel(hooks: PanelHooks) {
       ...nozzleBox(design, hooks.lead), // above the lines: it is why they are missed
       h('div', { className: `checks lines${low() && !now && !old ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'Requirement' : `${lines.length} lines to meet`), h('span', {}, fore?.turns ? `Forecast${fore.busy ? ' …' : ''}` : old ? 'Last check …' : 'Design'), h('span', {}, 'Order')), ...rows),
       ...(films.met ? [] : [filmHint()]),
-      ...(real ? sealBox(design, order, hooks.lead) : []),
+      ...(real ? [...sealBox(design, order, hooks.lead), ...insertBox(design, hooks.lead)] : []),
       bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !real && !!old), ...(lying() && real?.pass ? [...(backNow() ? [] : mostBox(bid!)), ...riskBox()] : [])],
       // the foot. A forecast speaks of the lines alone: how many motors the batch would lose is worked out with the check, so a caution of the last check stays, marked, and the forecast says that the check decides it
       fore ? [...(!fore.turns ? ['The design has changed. Working out what the lines would read …'] : ((v) => (v.ok && caution ? [...metBox({ ...caution, head: caution.head.replace('Every line is met', 'Forecast: every line would be met') }, hooks.lead), h('span', { className: 'rest' }, fore.tried ? ' Take the option and check, to make it count.' : ' Check to make it count.')] /* the caution of the check, a check early: the same plan of the batch, worked out beside the page */

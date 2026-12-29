@@ -23,7 +23,7 @@ export interface PortBurn {
   bb: BurnBack; area: (s: BurnStep, cell: number) => number; // burning area at a step of the burn-back, mm²: of the whole charge, or of one of its `cells`
   rhoP: number; a: number; n: number; cStar: number; gamma: number;
   erosion: number; // scale of the erosive law: 0 is off, 1 the published constant
-  throatD: number; wear: (p: number, D: number) => number; // radial wear of the throat, mm/s, at a pressure and a throat diameter
+  throatD: number; wear: (p: number, D: number, t: number) => number; // radial wear of the throat, mm/s, at a pressure at the nozzle, a throat diameter and a time: asked at the start of a step and again at its end. The times never go back, so it may keep what the wall has been through
   floor: number; // outside pressure: the charge never burns slower than there
   held?: boolean; // the chamber does not fall below the outside pressure either: where the throat no longer chokes, a subsonic jet carries the gas out
   pipe?: (D: number) => number; // share of the pressure lost between the charge and the throat
@@ -99,9 +99,9 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
     // so without this stop the last frame with all of it lay a step of the table earlier, and a pressure that rises to the end peaked too low: by 0.9% in a short tube of 80 mm, and by up to 1.2% in 400 motors drawn at random. With it such a peak is 0.02 to 0.03% low, also where the lengths burn out one after another and the stop at the end itself was exact
     let step = Infinity; for (let j = 0; j < N; j++) step = Math.min(step, pace(y[j]) / r1[j]); let dt = step;
     for (let k = many ? 0 : N - 1; k < 2 * N; k++) { const j = k < N ? k : k - N, v = k < N ? el[many ? j : 0] : er[j], r = r1[many ? j : k < N ? 0 : Math.min(j + 1, N - 1)]; for (const end of tab[j].marks) { const left = end - v; if (left > 1e-9 * out) dt = Math.min(dt, Math.max(left / r, 0.1 * step)); } }
-    const w = q.wear(p, D); for (let j = 0; j < N; j++) ahead[j] = y[j] + r1[j] * dt;
+    const w = q.wear(p * keep, D, t); for (let j = 0; j < N; j++) ahead[j] = y[j] + r1[j] * dt;
     const D2 = D + 2 * w * dt, had = all, some = look(ahead), then = some > 0 ? solve(throat(D2), x * (some / had) ** (1 / slope), r2) : null; // Heun: the mean of the rates now and after the step
-    for (let j = 0; j < N; j++) y[j] += ((r1[j] + (then ? r2[j] : r1[j])) / 2) * dt; D += (w + (then ? q.wear(behind(then.mdot, throat(D2)), D2) : w)) * dt; t += dt; all = look(y); if (all > 0) x *= (all / had) ** (1 / slope);
+    for (let j = 0; j < N; j++) y[j] += ((r1[j] + (then ? r2[j] : r1[j])) / 2) * dt; D += (w + q.wear((then ? behind(then.mdot, throat(D2)) : p) * keep, D2, t + dt)) * dt; t += dt; all = look(y); if (all > 0) x *= (all / had) ** (1 / slope);
   }
   see({ t, y: out, yAft: out, p: 0, pHead: 0, eta: 1, throat: D, mdot: 0, free: (q.space ?? 0) + T.reduce((v, t) => v + t.C[t.m], 0), ...(many ? { webs: y } : {}), cEff: cs / q.cStar });
 }

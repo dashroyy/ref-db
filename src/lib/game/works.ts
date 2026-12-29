@@ -15,15 +15,15 @@ import { nozzlePath, wallAt, type PartKey } from './outline.ts';
 
 const CASE = { caseOd: 200, wall: 1.2, uts: 1520, jointEff: 0.9, caseRho: 7850, insulation: 4.8, grainLength: 560, coneDeg: 15, dome: 0.5, joint: 'thread', bolts: { n: 24, size: 8, cls: '10.9' } } satisfies Partial<MotorDesign>;
 /** The motor of the chapter: 200 mm across and 0.9 m long, with a round hole. */
-export const SMALL: MotorDesign = { ...CASE, endInsulation: 8, port: { kind: 'circular', d: 80 }, throatD: 34.6, exitD: 97.9 };
+export const SMALL: MotorDesign = { ...CASE, endInsulation: 8, port: { kind: 'circular', d: 80 }, throatD: 35.5, exitD: 100.4 };
 /** The same charge in two pieces that burn on their ends too. The hole grows and the ends eat it shorter, so its pressure hardly changes: what the throat does is seen alone. */
-export const EVEN: MotorDesign = { ...SMALL, segments: 2, ends: 2, throatD: 30.2, exitD: 85.4 };
+export const EVEN: MotorDesign = { ...SMALL, segments: 2, ends: 2, throatD: 30.7, exitD: 86.9 };
 export type Shape = 'round' | 'star' | 'slots' | 'end';
 export const SHAPES: Record<Shape, MotorDesign> = {
-  round: { ...SMALL, insert: 'tungsten', throatD: 35.7, exitD: 101 }, // the same insert in all four: the tiny throat of the last one would wear away in graphite
-  star: { ...SMALL, insert: 'tungsten', port: { kind: 'star', points: 6, tipD: 120, valleyD: 60, open: 0.4, fillet: 4 }, throatD: 35.9, exitD: 101.5 },
+  round: { ...SMALL, insert: 'tungsten', throatD: 36.1, exitD: 102.1 }, // the same insert in all four, one that hardly wears: only the hole differs
+  star: { ...SMALL, insert: 'tungsten', port: { kind: 'star', points: 6, tipD: 120, valleyD: 60, open: 0.4, fillet: 4 }, throatD: 36.1, exitD: 102.1 },
   slots: { ...SMALL, insert: 'tungsten', port: { kind: 'slots', slots: 8, coreD: 50, slotW: 8, slotD: 164 }, throatD: 51.9, exitD: 146.8 },
-  end: { ...SMALL, insert: 'tungsten', port: { kind: 'end' }, throatD: 10.4, exitD: 29.4 },
+  end: { ...SMALL, insert: 'tungsten', port: { kind: 'end' }, throatD: 11.3, exitD: 32 },
 };
 const keep = <A, B>(f: (a: A) => B) => { const all = new Map<string, B>(); return (a: A) => { const k = JSON.stringify(a); let v = all.get(k); if (!v) all.set(k, (v = f(a))); return v; }; };
 /** A firing at 20 °C. Without `holds` the case can burst. */

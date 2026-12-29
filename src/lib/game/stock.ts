@@ -52,26 +52,42 @@ export const INSULATION: Record<string, InsulStock> = {
   cork: { name: 'Cork phenolic', lib: 'Cork phenolic (Norcoat type)', game: 'cp char erosion', heat: { k: 0.09, rho: 470, cp: 1700 }, char: 200, erosion: 0.8 }, // cp and char: those of the site's heating calculator, for cork on the outside of a case. Inside, its light char goes fast
   cotton: { name: 'Cotton phenolic tube', lib: 'Tufnol Carp cotton/phenolic (PF CC 305)', game: 'char erosion', heat: { k: 0.37, rho: 1360, cp: 1500 }, char: 300, erosion: 0.3 },
 };
-/** `wear`: erosion against bulk graphite. The library has a rate for few of them; the others are game values. */
-export interface HotStock extends Stock { heat: Solid; wear: number; look: 'graphite' | 'weave' | 'metal'; color: number }
+/**
+ * How a part that sees the gas is lost (erosion.ts). All of it GAME, fitted to published firings or chosen; docs/game-plan.md says which firing each stands on.
+ * carbon: the oxidising gases of the exhaust take the surface, slowly while it is cool and as fast as they arrive once it is hot. char: the same on the light, rough char of a resin that turns to gas below it.
+ * melt: nothing until the surface is at `fail` (K), then as the heat allows, whatever the gas is made of. metal: a slow oxidation, and melting at `fail`.
+ * `rho`: kg/m³ of the surface that goes. `react`: speed of the chemistry against bulk graphite. `rough`: what the eroded surface adds to the supply of gas. `block`: what the gas of the resin takes from it.
+ * `q`: J for each kg that melts away. `oxid`: a metal's loss against the depth that carbon would lose at its supply limit. `hard`: against particles that strike, 1 for bulk graphite. `flux`: how much the oxide of the particles thins a melt.
+ * `most`: the widest throat of one nozzle, mm, that an insert of it has been made for (NASA SP-8115, pp. 43, 93 and 94).
+ */
+export interface Loss { kind: 'carbon' | 'char' | 'melt' | 'metal'; rho: number; react: number; rough: number; block: number; fail: number; q: number; oxid: number; hard: number; flux: number; most?: number }
+const carbon = (rho: number, react: number, rough: number, hard: number, most?: number): Loss => ({ kind: 'carbon', rho, react, rough, block: 0, fail: 0, q: 0, oxid: 0, hard, flux: 0, ...(most ? { most } : {}) }), char = (rho: number, rough: number, block: number, hard: number): Loss => ({ kind: 'char', rho, react: 1, rough, block, fail: 0, q: 0, oxid: 0, hard, flux: 0 });
+const melt = (rho: number, fail: number, q: number): Loss => ({ kind: 'melt', rho, react: 0, rough: 1, block: 0, fail, q, oxid: 0, hard: 0.4, flux: 1 }), metal = (rho: number, fail: number, q: number, oxid: number, hard: number, most: number): Loss => ({ kind: 'metal', rho, react: 0.3, rough: 1, block: 0, fail, q, oxid, hard, flux: 0, most });
+/** The ways to go of the materials. Bulk graphite: the reference. Dense graphite lost 0.31 and 0.45 of what moulded graphite lost in a very small nozzle (NASA TN D-3428); with 0.6 it loses 0.65 of it in a throat of 50 mm, and 0.86 in that one. Carbon-carbon comes close to bulk graphite and is smoother when eroded (NASA SP-8115, pp. 39 and 50).
+ * Pyrolytic graphite resists better than both (p. 94), and no number is published. Char of carbon phenolic: 1,207 kg/m³ (NTRS 20230009322). Silica phenolic lets go near 2,200 K (NASA CR-72080, fig. 17) and loses 0.40 to 0.46 mm/s at 3.1 MPa in a 36 mm throat (NASA CR-72641).
+ * Dense tungsten lost nil to 0.2 mil/s where moulded graphite lost 3.4, and molybdenum 1.24 mm in 30 s behind a flame 1,700 °F above its melting point (NASA TN D-3428). */
+const LOSS = { graphite: carbon(1750, 1, 1.15, 1, 203), fine: carbon(1830, 0.6, 1.05, 1.4, 203), cc: carbon(1750, 1, 1.05, 1.6), pyro: carbon(2210, 0.5, 1, 1.3, 381), cphen: char(1200, 1.25, 0.1, 0.6), cotton: char(550, 1.5, 0.15, 0.25), sphen: melt(1700, 2200, 11e6), gphen: melt(1800, 1900, 9e6),
+  tungsten: metal(19300, 3683, 30e6, 0.06, 8, 190), wcu: metal(17000, 3683, 30e6, 0.15, 5, 190), moly: metal(10200, 2896, 6e6, 2, 6, 190) };
+/** `loss`: how the gas takes it (erosion.ts). The library's erosion rates are not used: the loss comes out of the wall, the gas and these numbers. */
+export interface HotStock extends Stock { heat: Solid; loss: Loss; look: 'graphite' | 'weave' | 'metal'; color: number }
 export const INSERTS: Record<string, HotStock> = {
-  graphite: { name: 'Bulk graphite', lib: 'Bulk graphite (ATJ / POCO)', heat: { k: 95, rho: 1750, cp: 710 }, wear: 1, look: 'graphite', color: 0x3a3d42 },
-  fine: { name: 'Fine-grained graphite', lib: 'Graphite SIGRAFINE R4550 (isostatic)', game: 'cp wear', heat: { k: 105, rho: 1830, cp: 710 }, wear: 0.75, look: 'graphite', color: 0x34373c },
-  cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200 }, wear: 0.4, look: 'weave', color: 0x3c3a3a },
-  pyro: { name: 'Pyrolytic graphite washers', lib: 'Pyrolytic graphite (plate, a direction)', game: 'cp wear', heat: { k: 199, rho: 2210, cp: 710 }, wear: 0.3, look: 'graphite', color: 0x2c2f35 },
-  tungsten: { name: 'Tungsten', lib: 'Tungsten (pure, wrought)', game: 'cp wear', heat: { k: 170, rho: 19300, cp: 134 }, wear: 0.1, look: 'metal', color: 0x8f949a },
-  wcu: { name: 'Tungsten-copper', lib: 'Tungsten-copper (W-10Cu, infiltrated)', game: 'cp wear', heat: { k: 180, rho: 17000, cp: 160 }, wear: 0.2, look: 'metal', color: 0xa08873 },
-  moly: { name: 'Molybdenum', lib: 'Molybdenum (pure, stress relieved)', game: 'wear', heat: { k: 138, rho: 10200, cp: 249 }, wear: 0.3, look: 'metal', color: 0x9b9fa6 },
-  cphen: { name: 'Carbon phenolic', lib: 'Carbon phenolic (ablative)', heat: { k: 0.8, rho: 1450, cp: 1600 }, wear: 1.8, look: 'weave', color: 0x33302e },
-  moulded: { name: 'Moulded silica phenolic', lib: 'Silica phenolic (ablative)', heat: { k: 0.6, rho: 1700, cp: 1200 }, wear: 3.2, look: 'weave', color: 0xa98f68 },
+  graphite: { name: 'Bulk graphite', lib: 'Bulk graphite (ATJ / POCO)', heat: { k: 95, rho: 1750, cp: 710 }, loss: LOSS.graphite, look: 'graphite', color: 0x3a3d42 },
+  fine: { name: 'Fine-grained graphite', lib: 'Graphite SIGRAFINE R4550 (isostatic)', game: 'cp', heat: { k: 105, rho: 1830, cp: 710 }, loss: LOSS.fine, look: 'graphite', color: 0x34373c },
+  cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200 }, loss: LOSS.cc, look: 'weave', color: 0x3c3a3a },
+  pyro: { name: 'Pyrolytic graphite washers', lib: 'Pyrolytic graphite (plate, a direction)', game: 'cp', heat: { k: 199, rho: 2210, cp: 710 }, loss: LOSS.pyro, look: 'graphite', color: 0x2c2f35 },
+  tungsten: { name: 'Tungsten', lib: 'Tungsten (pure, wrought)', game: 'cp', heat: { k: 170, rho: 19300, cp: 134 }, loss: LOSS.tungsten, look: 'metal', color: 0x8f949a },
+  wcu: { name: 'Tungsten-copper', lib: 'Tungsten-copper (W-10Cu, infiltrated)', game: 'cp', heat: { k: 180, rho: 17000, cp: 160 }, loss: LOSS.wcu, look: 'metal', color: 0xa08873 },
+  moly: { name: 'Molybdenum', lib: 'Molybdenum (pure, stress relieved)', heat: { k: 138, rho: 10200, cp: 249 }, loss: LOSS.moly, look: 'metal', color: 0x9b9fa6 },
+  cphen: { name: 'Carbon phenolic', lib: 'Carbon phenolic (ablative)', heat: { k: 0.8, rho: 1450, cp: 1600 }, loss: LOSS.cphen, look: 'weave', color: 0x33302e },
+  moulded: { name: 'Moulded silica phenolic', lib: 'Silica phenolic (ablative)', heat: { k: 0.6, rho: 1700, cp: 1200 }, loss: LOSS.sphen, look: 'weave', color: 0xa98f68 },
 };
 export const CONES: Record<string, HotStock> = {
-  cphen: { name: 'Carbon phenolic', lib: 'Carbon phenolic (ablative)', heat: { k: 0.8, rho: 1450, cp: 1600 }, wear: 1.8, look: 'weave', color: 0x33302e },
-  sphen: { name: 'Silica phenolic', lib: 'Silica phenolic (ablative)', heat: { k: 0.6, rho: 1700, cp: 1200 }, wear: 3.2, look: 'weave', color: 0xa98f68 },
-  gphen: { name: 'Glass phenolic', lib: 'Glass phenolic (ablative)', heat: { k: 0.6, rho: 1800, cp: 1150 }, wear: 4.4, look: 'weave', color: 0x8b7a4c },
-  cotton: { name: 'Cotton phenolic', lib: 'Tufnol Carp cotton/phenolic (PF CC 305)', game: 'wear', heat: { k: 0.37, rho: 1360, cp: 1500 }, wear: 6, look: 'weave', color: 0x8a5a33 },
-  block: { name: 'Bulk graphite', lib: 'Bulk graphite (ATJ / POCO)', heat: { k: 95, rho: 1750, cp: 710 }, wear: 1, look: 'graphite', color: 0x3a3d42 },
-  cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200 }, wear: 0.4, look: 'weave', color: 0x3c3a3a },
+  cphen: { name: 'Carbon phenolic', lib: 'Carbon phenolic (ablative)', heat: { k: 0.8, rho: 1450, cp: 1600 }, loss: LOSS.cphen, look: 'weave', color: 0x33302e },
+  sphen: { name: 'Silica phenolic', lib: 'Silica phenolic (ablative)', heat: { k: 0.6, rho: 1700, cp: 1200 }, loss: LOSS.sphen, look: 'weave', color: 0xa98f68 },
+  gphen: { name: 'Glass phenolic', lib: 'Glass phenolic (ablative)', heat: { k: 0.6, rho: 1800, cp: 1150 }, loss: LOSS.gphen, look: 'weave', color: 0x8b7a4c },
+  cotton: { name: 'Cotton phenolic', lib: 'Tufnol Carp cotton/phenolic (PF CC 305)', heat: { k: 0.37, rho: 1360, cp: 1500 }, loss: LOSS.cotton, look: 'weave', color: 0x8a5a33 },
+  block: { name: 'Bulk graphite', lib: 'Bulk graphite (ATJ / POCO)', heat: { k: 95, rho: 1750, cp: 710 }, loss: LOSS.graphite, look: 'graphite', color: 0x3a3d42 },
+  cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200 }, loss: LOSS.cc, look: 'weave', color: 0x3c3a3a },
 };
 /**
  * What the making and the fracture of a case metal need. From the library: yield strength (MPa), K_IC (MPa·√m), E (MPa), Poisson's
@@ -136,24 +152,25 @@ export const PAINTS: Record<string, { name: string; color: number }> = {
   blue: { name: 'Blue', color: 0x1f4f86 }, red: { name: 'Red', color: 0xb3261b }, orange: { name: 'Orange', color: 0xe0701a }, yellow: { name: 'Yellow', color: 0xe3b51f }, black: { name: 'Black', color: 0x191b1d },
 };
 
-export interface Propellant { name: string; about: string; rhoP: number; a: number; n: number; cStar: number; gamma: number; sigmaP: number; tFlame: number; ash: number; vapour: number; glow: number; range: [number, number]; attack: number }
-const mix = (name: string, about: string, rhoP: number, r7: number, n: number, cStar: number, gamma: number, sigmaP: number, tFlame: number, ash: number, vapour: number, glow: number, range: [number, number], attack: number): Propellant => ({ name, about, rhoP, a: r7 / 7 ** n, n, cStar, gamma, sigmaP, tFlame, ash, vapour, glow, range, attack });
+export interface Propellant { name: string; about: string; rhoP: number; a: number; n: number; cStar: number; gamma: number; sigmaP: number; tFlame: number; ash: number; vapour: number; glow: number; range: [number, number]; ox: number }
+const mix = (name: string, about: string, rhoP: number, r7: number, n: number, cStar: number, gamma: number, sigmaP: number, tFlame: number, ash: number, vapour: number, glow: number, range: [number, number], ox: number): Propellant => ({ name, about, rhoP, a: r7 / 7 ** n, n, cStar, gamma, sigmaP, tFlame, ash, vapour, glow, range, ox });
 /** Density kg/m³, rate mm/s, c* m/s, flame K. `ash` is the share of the exhaust that is solid particles,
  * `vapour` the share that can turn to droplets in humid air (both game values), and `glow` is for the picture: 1 is propellant A.
  * `range`: the pressures, MPa, over which the burn law counts as measured, also game values. Outside them it is a guess.
- * `attack`: how fast the gas wears a throat against propellant A at the same pressure. A game value that stands for heat and chemistry together:
- * what wears a carbon throat is the part of the gas that reacts with it, and these propellants say nothing about what is in them. */
+ * `ox`: how much carbon the oxidising gases in the exhaust can take, kg for each kg of exhaust: the one number of the gas that the wear of a carbon throat needs (erosion.ts). A game value: these propellants say nothing about
+ * what is in them. It goes with the character of each: an exhaust full of particles has given its oxygen to them and has little left (0.065 to 0.1), a clean one has much (0.15 to 0.17), about 0.17 − 0.36 × `ash` and never under 0.065.
+ * A is 0.07, so that bulk graphite behind it settles near 0.12 mm/s at 7 MPa, where published graphite inserts lie (0.08 to 0.10 mm/s); a published test exhaust with particles had 0.11 (NASA CR-72641, p. 19). */
 export const PROPELLANTS: Record<string, Propellant> = {
-  a: { name: 'Training propellant A', about: 'Balanced', rhoP: 1770, a: 4, n: 0.35, cStar: 1540, gamma: 1.2, sigmaP: 0.0013, tFlame: 3100, ash: 0.28, vapour: 0.05, glow: 1, range: [2, 15], attack: 1 },
-  b: mix('Training propellant B', 'High energy, very smoky', 1820, 9.5, 0.38, 1590, 1.17, 0.0014, 3450, 0.35, 0.05, 1.35, [2, 20], 1.3),
-  c: mix('Training propellant C', 'Low smoke', 1690, 8.5, 0.4, 1510, 1.22, 0.0018, 2950, 0.015, 0.12, 0.7, [3, 20], 0.9),
-  d: mix('Training propellant D', 'Slow burning', 1760, 4.5, 0.25, 1520, 1.2, 0.001, 3000, 0.25, 0.05, 0.9, [1.5, 15], 0.95),
-  e: mix('Training propellant E', 'Fast burning', 1780, 18, 0.45, 1550, 1.19, 0.002, 3200, 0.3, 0.06, 1.15, [3, 15], 1.1),
-  f: mix('Training propellant F', 'Cool gas, easy on the nozzle', 1620, 6, 0.3, 1330, 1.26, 0.0022, 2150, 0.05, 0.02, 0.45, [1.5, 12], 0.4),
-  g: mix('Training propellant G', 'Dense and hot: much push from a short case', 1870, 8, 0.36, 1580, 1.16, 0.0016, 3600, 0.4, 0.05, 1.45, [2, 18], 1.6),
-  h: mix('Training propellant H', 'No smoke to see, and little energy', 1650, 7, 0.48, 1450, 1.25, 0.0017, 2550, 0.004, 0.02, 0.4, [4, 20], 0.7),
-  i: mix('Training propellant I', 'Slow and cool, for a long burn', 1680, 3, 0.3, 1400, 1.25, 0.0014, 2350, 0.1, 0.03, 0.5, [1, 12], 0.5),
-  j: mix('Training propellant J', 'Hardly reacts to the temperature', 1740, 6.5, 0.2, 1510, 1.21, 0.0008, 2900, 0.22, 0.05, 0.85, [2, 18], 0.95),
-  k: mix('Training propellant K', 'High energy with little smoke, and dear', 1700, 11, 0.5, 1555, 1.2, 0.0019, 3400, 0.03, 0.12, 0.9, [5, 20], 1.4),
-  l: mix('Training propellant L', 'Cheap, with less energy', 1720, 5.5, 0.42, 1485, 1.21, 0.0019, 2800, 0.18, 0.08, 0.8, [2, 12], 1.05),
+  a: { name: 'Training propellant A', about: 'Balanced', rhoP: 1770, a: 4, n: 0.35, cStar: 1540, gamma: 1.2, sigmaP: 0.0013, tFlame: 3100, ash: 0.28, vapour: 0.05, glow: 1, range: [2, 15], ox: 0.07 },
+  b: mix('Training propellant B', 'High energy, very smoky', 1820, 9.5, 0.38, 1590, 1.17, 0.0014, 3450, 0.35, 0.05, 1.35, [2, 20], 0.065),
+  c: mix('Training propellant C', 'Low smoke', 1690, 8.5, 0.4, 1510, 1.22, 0.0018, 2950, 0.015, 0.12, 0.7, [3, 20], 0.16),
+  d: mix('Training propellant D', 'Slow burning', 1760, 4.5, 0.25, 1520, 1.2, 0.001, 3000, 0.25, 0.05, 0.9, [1.5, 15], 0.08),
+  e: mix('Training propellant E', 'Fast burning', 1780, 18, 0.45, 1550, 1.19, 0.002, 3200, 0.3, 0.06, 1.15, [3, 15], 0.07),
+  f: mix('Training propellant F', 'Cool gas, easy on the nozzle', 1620, 6, 0.3, 1330, 1.26, 0.0022, 2150, 0.05, 0.02, 0.45, [1.5, 12], 0.15),
+  g: mix('Training propellant G', 'Dense and hot: much push from a short case', 1870, 8, 0.36, 1580, 1.16, 0.0016, 3600, 0.4, 0.05, 1.45, [2, 18], 0.07),
+  h: mix('Training propellant H', 'No smoke to see, and little energy', 1650, 7, 0.48, 1450, 1.25, 0.0017, 2550, 0.004, 0.02, 0.4, [4, 20], 0.17),
+  i: mix('Training propellant I', 'Slow and cool, for a long burn', 1680, 3, 0.3, 1400, 1.25, 0.0014, 2350, 0.1, 0.03, 0.5, [1, 12], 0.13),
+  j: mix('Training propellant J', 'Hardly reacts to the temperature', 1740, 6.5, 0.2, 1510, 1.21, 0.0008, 2900, 0.22, 0.05, 0.85, [2, 18], 0.09),
+  k: mix('Training propellant K', 'High energy with little smoke, and dear', 1700, 11, 0.5, 1555, 1.2, 0.0019, 3400, 0.03, 0.12, 0.9, [5, 20], 0.16),
+  l: mix('Training propellant L', 'Cheap, with less energy', 1720, 5.5, 0.42, 1485, 1.21, 0.0019, 2800, 0.18, 0.08, 0.8, [2, 12], 0.1),
 };
