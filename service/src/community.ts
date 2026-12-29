@@ -81,12 +81,13 @@ export class Shelf {
     if (mixed(name) || mixed(company)) throw new No(422, 'A word of a name mixes the letters of two alphabets. Please write it in one.'); if (badMark(letters)) throw new No(422, 'The community takes letters and digits in a logo, and nothing else.');
     if (rude(company) || rude(letters)) throw new No(422, 'The community does not take the name of this company. Please choose another one.'); if (rude(name) || rude(`${name} ${company}`) || rude(`${company} ${name}`)) throw new No(422, 'The community does not take this name for a motor. Please choose another one.');
     const raw = rawOf(q.code), d = readDesign(raw); if (!d) throw new No(NEVER, 'This is not a motor that the community can read.'); if (!listed(raw)) throw new No(LATER, 'The community is being updated now. Please try again in a few minutes.'); // a material that is on no list here: the page was published first
+    const table = isKey(q.table) ? await hash(q.table) : '', motor = (await hash(idOf(d))).slice(0, 24), line = await this.lineOf(from); // every wait is over here: from now on the books are read and written in one go, so two calls at once cannot both find room
     // a company of the weekly table keeps its name: only the browser with its key shares under it. One that the owner took off the table does not come back here
     const firm = this.sql('SELECT key, hidden FROM company WHERE folded = ?', folded(company))[0]; if (firm?.hidden) throw new No(422, 'The community does not take the name of this company. Please choose another one.');
-    if (firm && firm.key !== (isKey(q.table) ? await hash(q.table) : '')) throw new No(409, 'A company of the weekly table has this name, and only its own browser shares under it. Please choose another name for yours.');
-    const motor = (await hash(idOf(d))).slice(0, 24), same = this.sql('SELECT name, company, key, hidden FROM shared WHERE motor = ?', motor)[0];
+    if (firm && firm.key !== table) throw new No(409, 'A company of the weekly table has this name, and only its own browser shares under it. Please choose another name for yours.');
+    const same = this.sql('SELECT name, company, key, hidden FROM shared WHERE motor = ?', motor)[0];
     if (same) throw new No(409, same.key === key ? `You have shared this motor already, as ${same.name}.` : same.hidden ? 'This motor is in the community already.' : `This motor is in the community already, as ${same.name} by ${same.company}.`);
-    const full = this.spend('share', now, await this.lineOf(from), key.slice(0, 16)); if (full) throw new No(429, FULL[full]);
+    const full = this.spend('share', now, line, key.slice(0, 16)); if (full) throw new No(429, FULL[full]);
     const after = isId(q.after) && this.sql('SELECT 1 FROM shared WHERE id = ?', q.after).length ? q.after : null, id = newId(); // the motor that it was built on is named by its id only: its name and its maker are read from the books
     this.sql('INSERT INTO shared (id, key, name, company, mark, code, motor, after, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, key, name, company, mark, codeOf(d), motor, after, now);
     const n = this.count(1); if (n > MOST_KEPT) for (const r of this.sql('SELECT id FROM shared INDEXED BY shared_liked WHERE id <> ? ORDER BY likes ASC, at ASC, id ASC LIMIT ?', id, n - MOST_KEPT)) this.remove(String(r.id)); // dropped() of the rules, through the index
@@ -94,25 +95,25 @@ export class Shelf {
   }
   /** A like, or one taken back. One for each browser and design, and none for one's own. */
   async like(q: Row, from: string, now: number): Promise<{ likes: number }> {
-    const key = await keyOf(q.token), id = idIn(q.id), s = this.sql('SELECT key, likes, hidden FROM shared WHERE id = ?', id)[0]; if (!s || s.hidden) throw new No(404, GONE); if (s.key === key) throw new No(NEVER, 'A like for your own design does not count.');
+    const key = await keyOf(q.token), id = idIn(q.id), line = await this.lineOf(from), s = this.sql('SELECT key, likes, hidden FROM shared WHERE id = ?', id)[0]; if (!s || s.hidden) throw new No(404, GONE); if (s.key === key) throw new No(NEVER, 'A like for your own design does not count.');
     const has = this.sql("SELECT 1 FROM sign WHERE id = ? AND what = 'l' AND key = ?", id, key).length > 0; let likes = Number(s.likes);
     if (q.on !== false && !has) {
-      const full = this.spend('like', now, await this.lineOf(from)); if (full) throw new No(429, full === 'all' ? 'The community has taken as many likes as it can today. Please try again tomorrow.' : 'That is a lot of likes from your network today. Tomorrow there is room again.');
+      const full = this.spend('like', now, line); if (full) throw new No(429, full === 'all' ? 'The community has taken as many likes as it can today. Please try again tomorrow.' : 'That is a lot of likes from your network today. Tomorrow there is room again.');
       this.sql("INSERT INTO sign VALUES (?, 'l', ?, '')", id, key); this.sql('UPDATE shared SET likes = likes + 1 WHERE id = ?', id); likes++;
     } else if (q.on === false && has) { this.sql("DELETE FROM sign WHERE id = ? AND what = 'l' AND key = ?", id, key); this.sql('UPDATE shared SET likes = MAX(0, likes - 1) WHERE id = ?', id); likes = Math.max(0, likes - 1); }
     return { likes };
   }
   /** Somebody opened a copy to build on. It counts once for each browser, and not for the maker. Over the limit of a day the copy still opens: only the count stays. */
   async copy(q: Row, from: string, now: number): Promise<{ built: number }> {
-    const key = await keyOf(q.token), id = idIn(q.id), s = this.sql('SELECT key, built, hidden FROM shared WHERE id = ?', id)[0]; if (!s || s.hidden) throw new No(404, GONE); let built = Number(s.built);
-    if (s.key !== key && !this.sql("SELECT 1 FROM sign WHERE id = ? AND what = 'c' AND key = ?", id, key).length && !this.spend('copy', now, await this.lineOf(from))) { this.sql("INSERT INTO sign VALUES (?, 'c', ?, '')", id, key); this.sql('UPDATE shared SET built = built + 1 WHERE id = ?', id); built++; }
+    const key = await keyOf(q.token), id = idIn(q.id), line = await this.lineOf(from), s = this.sql('SELECT key, built, hidden FROM shared WHERE id = ?', id)[0]; if (!s || s.hidden) throw new No(404, GONE); let built = Number(s.built);
+    if (s.key !== key && !this.sql("SELECT 1 FROM sign WHERE id = ? AND what = 'c' AND key = ?", id, key).length && !this.spend('copy', now, line)) { this.sql("INSERT INTO sign VALUES (?, 'c', ?, '')", id, key); this.sql('UPDATE shared SET built = built + 1 WHERE id = ?', id); built++; }
     return { built };
   }
   /** A report. The answer is always the same, so that nobody learns what it did: whether the design was there, whether it counted, whether it is hidden now. */
   async report(q: Row, from: string, now: number): Promise<Record<string, never>> {
-    const key = await keyOf(q.token), id = idIn(q.id), s = this.sql('SELECT key, hidden, cleared FROM shared WHERE id = ?', id)[0];
+    const key = await keyOf(q.token), id = idIn(q.id), line = await this.lineOf(from), s = this.sql('SELECT key, hidden, cleared FROM shared WHERE id = ?', id)[0];
     if (!s || s.key === key || s.hidden || this.sql("SELECT 1 FROM sign WHERE id = ? AND what = 'r' AND key = ?", id, key).length) return {};
-    const line = await this.lineOf(from); if (this.spend('report', now, line)) return {};
+    if (this.spend('report', now, line)) return {};
     this.sql("INSERT INTO sign VALUES (?, 'r', ?, ?)", id, key, line); this.sql('UPDATE shared SET reports = reports + 1 WHERE id = ?', id);
     if (!s.cleared && hiddenBy(this.sql("SELECT key, line FROM sign WHERE id = ? AND what = 'r'", id).map((r) => ({ key: String(r.key), line: String(r.line) })))) { this.sql('UPDATE shared SET hidden = 1 WHERE id = ?', id); this.forget(); }
     return {};
