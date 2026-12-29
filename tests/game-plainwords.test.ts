@@ -15,6 +15,7 @@ import { WEIGHED } from '../src/lib/game/begin.ts';
 import { filmOf, onceAt, portSays } from '../src/lib/game/film.ts';
 import { ROUTES, looksFor, makeOf, setMake, waysOf } from '../src/lib/game/make.ts';
 import { planOf, termsOf } from '../src/lib/game/making.ts';
+import { AWARDS } from '../src/lib/game/awards.ts';
 import { NEWS } from '../src/lib/game/news.ts';
 import { STYLES } from '../src/lib/game/styles.ts';
 
@@ -120,6 +121,8 @@ test('the captions of the film of the making, the lines of what is new and the l
     const d = { ...setMake(wide, { route, look, proof: i % 2 ? 1.25 : 0, charge: (['none', 'bore', 'xray', 'both'] as const)[i % 4], hip: route === 'lpbf' && i % 2 === 0 }), joint }, p = planOf(d, burnBackOf(d), termsOf(i % 2 ? 12 : 1)); routes.add(makeOf(d).route); put(`film, ${route}`, portSays(d)); for (const s of filmOf(p, d)) put(`film, ${route}`, s.name, s.short, s.say); for (const key of ['store', 'bench', 'gate', 'bar'] as const) { const o = onceAt(key, false, d, i % 2 ? 12 : 1); if (o) put(`workshop, ${route}`, o.say); }
   } }
   assert.deepEqual([...routes].sort(), Object.keys(ROUTES).sort(), 'every way to make a case'); assert.ok(said.size > 60, `${said.size}`); for (const n of NEWS) put('what is new', n.text);
+  // and the achievements: their names, and the sentence that says how each is earned. The hidden ones carry the words of their easter eggs, which are held to their own rules
+  for (const a of AWARDS) if (!a.key.startsWith('egg-')) put('an achievement', a.name, a.how);
   // and the window in which a company gets its name and logo: a newcomer may be asked for them before the first contract
   const maker = readFileSync(new URL('../src/game/maker.ts', import.meta.url), 'utf8').replace(/^\s*(\/\/|\/\*\*).*$/gm, ''); for (const [, a, b] of maker.matchAll(/'([A-Z][^'\n]* [^'\n]*)'|`([A-Z][^`\n]* [^`\n]*)`/g)) put('the logo maker', a ?? b.replace(/\$\{[^}]*\}/g, '…')); for (const v of Object.values(STYLES)) put('the logo maker', v.name, v.hint);
   for (const [t, from] of said) { for (const [word, say] of JARGON) assert.doesNotMatch(t, word, `${from}: “${t}”, say “${say}”`); assert.doesNotMatch(t, NEVER, `${from}: ${t}`); assert.doesNotMatch(t, AMERICAN, `${from}: ${t}`); for (const s of sentences(t)) assert.ok(count(s) <= (/logo/.test(from) ? 20 : 16), `${from}, ${count(s)} words: ${s}`); }

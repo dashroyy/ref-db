@@ -1,5 +1,5 @@
 // Bounced light in a scene (the rules and the sums are in lib/game/bounce.ts): the grid of probes as two small pictures with depth, one for the sun, the sky and the lamps, one for a flame of 1 cd,
-// and the few lines that every lit material of the scene gets to read them. Cost for each pixel: six readings of a picture of some 120 × 5 × 13 points, no pass over the screen. The grid is
+// and the few lines that every lit material of the scene gets to read them. Cost for each pixel: six readings of a picture of some 120 × 5 × 15 points, no pass over the screen. The grid is
 // worked out a few milliseconds at a time over the next pictures after the hour, the weather or the stand has changed; until it is done the last one stays, and then the new one comes in
 // over a second (TURN), so that the light never jumps.
 // The picture of the surroundings (scene.environment) knows no place: it lights a face under the roof like one in the open, from a sky and an even lit floor. With the grid, the sky's part counts by
@@ -97,7 +97,7 @@ export function rangeBodies(site: Site, long: number, far: readonly (readonly [n
   return solidsOf(site, long, far).map(({ b }, i): Body => ({ b, rho: i < 6 ? [0.42, 0.43, 0.42] /* sheet, galvanised and painted */ : i === 6 ? [0.50, 0.46, 0.38] /* cast concrete */ : i === 7 ? [0.10, 0.10, 0.11] /* the painted bed */ : [0.55, 0.52, 0.45] /* white walls */ }));
 }
 /** The ground of the range, as far as the probes reach. */
-export const rangeFloor = (damp: number): Floor => ({ x0: -14, x1: 28, z0: -13, z1: 15, cell: 2, rho: (x, z) => rangeGround(x, z, damp) });
+export const rangeFloor = (damp: number): Floor => ({ x0: -14, x1: 28, z0: -17, z1: 15, cell: 2, rho: (x, z) => rangeGround(x, z, damp) });
 
 /** The machine hall: the sun through the glass in the roof falls on the floor and on the rear wall, and they light what stands near. The hall's own picture of its surroundings holds an even floor without these patches, and stays. */
 export const HALL_PROBES = [21, 5, 7] as const;

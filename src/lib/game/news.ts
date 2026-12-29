@@ -13,12 +13,17 @@ export const NEWS_TO = {
   guide: { at: '#b-guide', button: 'Open Guide' },
   lines: { at: '#card', button: 'Show the contract' }, // the card of the order, whose lines show a forecast after a check
   make: { at: '#making', button: 'Open Make' }, // the Make tab, with the routes of the case
+  community: { at: '#b-board', button: 'Open Community' }, // the company's window at its Community tab
+  career: { at: '#b-board', button: 'Open Career' }, // the company's window at its Career tab, with the achievements
 } as const;
 export type NewsTo = keyof typeof NEWS_TO;
 /** `key`: its name in the player's note, never used twice. `date`: the day it went live, UTC. `text`: one line, MOST_TEXT characters at most. */
 export interface News { key: string; date: string; text: string; to: NewsTo }
 export const MOST_NEWS = 3, MOST_TEXT = 70;
 export const NEWS: News[] = [
+  { key: 'community', date: '2026-12-30', text: 'Community: share your motors, like others, and build on them.', to: 'community' },
+  { key: 'eggs', date: '2026-12-30', text: 'Small surprises hide at the range, in the workshop and on the page.', to: 'career' },
+  { key: 'awards', date: '2026-12-30', text: 'Achievements: a patch for what you have done, on the Career page.', to: 'career' },
   { key: 'film', date: '2026-12-28', text: 'Press “Play the plan” on Make and watch your motor being made.', to: 'make' },
   { key: 'printed', date: '2026-12-27', text: 'The case can be 3D-printed now: from metal powder, or from wire.', to: 'make' },
   { key: 'live', date: '2026-12-26', text: 'The lines of a contract show what a change would do, before the check.', to: 'lines' },

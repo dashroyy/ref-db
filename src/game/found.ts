@@ -4,7 +4,7 @@ import { EGG_KEY, EGGS, TALLY_KEY, readEggs, readTally, type Tally } from '../li
 
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window: it holds for this visit */ } };
 let eggs = readEggs(get(EGG_KEY)), counts: Tally = readTally(get(TALLY_KEY));
-const tell = (detail: { egg: string } | { tally: string; n: number }) => window.dispatchEvent(new CustomEvent('refdb-found', { detail }));
+const tell = (detail: { egg: string } | { tally: string; n: number }) => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('refdb-found', { detail })); }; // a test or a worker has no window: there it only counts
 /** An egg was found. True the first time: then it is kept and told. */
 export function foundEgg(key: string): boolean { if (!EGGS.some((e) => e.key === key) || eggs.includes(key)) return false; eggs = [...eggs, key]; put(EGG_KEY, eggs); tell({ egg: key }); return true; }
 export const eggsFound = (): readonly string[] => eggs;
