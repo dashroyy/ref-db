@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { parseTrace, rampOvershoot, reduceFiring, series, standFrequency } from '../src/lib/firing.ts';
 import { CONTRACT, SANDBOX, burnBackOf, randomDesign, setField, setPort } from '../src/lib/game/contract.ts';
-import { P_AMB, THROAT_WEAR, fire, propOf, type Firing, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
+import { P_AMB, fire, propOf, type Firing, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
 import { RIG, chamber, csvOf, driveOf, onStand, onTheStand, rangeFor, record, reportOf, reportRows, say, thrustFor, type Num, type Report } from '../src/lib/game/record.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m}: ${a}, not ${b}`);
@@ -17,18 +17,19 @@ test('the record of four motors: the numbers that a separate integration of the 
   // these belong to the firing model as it is now (c* by the time that the gas stays, and a jet that leaves the wall of the cone at a low pressure): if fire() changes, they change with it.
   // The other integration followed the mass and the heat of the gas one by one, let it out by the isentropic flow, and took the thrust from the nozzle functions of the site
   // peak at the front and that of the quasi-steady firing, MPa; action time, burn time, s; c* from the front gauge, m/s; C_F
-  const want: [keyof typeof all, number, number, number, number, number, number][] = [['box', 8.32, 8.403, 6.58, 4.345, 1522.4, 1.4469], ['rival', 7.31, 7.373, 7.071, 4.848, 1521, 1.4235], ['tight', 7.52, 7.898, 3.922, 2.407, 1521.9, 1.402], ['long', 9.004, 9.098, 3.535, 2.574, 1515.9, 1.452]];
+  const want: [keyof typeof all, number, number, number, number, number, number][] = [['box', 8.673, 8.763, 6.508, 4.29, 1530.7, 1.4436], ['rival', 7.333, 7.397, 7.094, 4.858, 1528.1, 1.4156], ['tight', 7.514, 7.898, 3.912, 2.396, 1527.6, 1.3978], ['long', 9.192, 9.292, 3.511, 2.556, 1525.8, 1.4449]];
+  // the numbers of version 7, whose throat waits before it wears. The mass balance in slices of game-second, with a chamber that fills and a throat in its own steps, gives 8.676, 7.333 and 9.210 MPa for box, rival and long (its flame covers the charge at once, so it says nothing of the short peak of `tight`), and 6.50, 7.09, 3.88 and 3.50 s
   for (const [k, peak, steady, action, burn, c, cf] of want) { const r = all[k].report; near(r.peak.v, peak, 2e-3, `${k} peak`); near(r.steady, steady, 1e-3, `${k} steady`); near(r.action.v, action, 1e-3, `${k} action time`); near(r.burn.v, burn, 1e-3, `${k} burn time`); near(r.cStar.v, c, 1e-3, `${k} c*`); near(r.cF.v, cf, 1e-3, `${k} C_F`); }
-  for (const [m, v] of [[box, 233.1], [rival, 233.9], [tight, 228.3], [long, 229.4]] as const) near(m.report.ispStd.v, v, 1e-3, 'standard Isp'); // the narrow motors have the lower one: their gas leaves sooner, and less of it has burned
-  near(box.report.ispVac.v, 247.3, 2e-3, 'vacuum'); near(box.record.gas.made, 35.62, 1e-3, 'kg of gas');
+  for (const [m, v] of [[box, 233.1], [rival, 233.8], [tight, 228.3], [long, 229.4]] as const) near(m.report.ispStd.v, v, 1e-3, 'standard Isp'); // the narrow motors have the lower one: their gas leaves sooner, and less of it has burned
+  near(box.report.ispVac.v, 247.4, 2e-3, 'vacuum'); near(box.record.gas.made, 35.62, 1e-3, 'kg of gas');
   const first = (share: number) => box.record.p.findIndex((v) => v >= share * box.f.frames[0].pHead) / RIG.hz; near(first(0.1), 0.016, 0.05, '10% of the first level'); near(first(0.9), 0.05, 0.05, '90% of it');
   // a tight port gives a short peak at ignition, which the chamber is too slow to reach. That hardly depends on the time that the flame takes
   for (const s of [0.015, 0.03, 0.06]) { const p = record(TIGHT, tight.f, { rig: { ...RIG, first: s, flame: 1e9 } }).p.reduce((a, b) => Math.max(a, b)) / tight.f.peak; assert.ok(p > 0.9445 && p < 0.9565, `flame spread ${1000 * s} ms: ${p}`); }
   near(box.report.rise.to - box.report.rise.from, first(0.9) - first(0.1), 0.05, 'and the report reads the same rise off the trace');
   const high = ({ f }: { f: Firing }) => { const a = [0, 0]; f.frames.forEach((q, i) => { if (i) { const o = f.frames[i - 1], h = q.t - o.t; a[0] += h * (q.pHead * q.throat ** 2 + o.pHead * o.throat ** 2); a[1] += h * (q.p * q.throat ** 2 + o.p * o.throat ** 2); } }); return a[0] / a[1]; }; // ∫ p·A_t dt with the pressure at the front ÷ with that at the nozzle: as on the page, for a port 3.7 and 1.5 times the throat
-  near(high(box), 1.003, 4e-4, 'port 3.7'); near(box.report.port.ratio, 3.7, 0.02); near(high(tight), 1.018, 4e-4, 'port 1.5'); near(tight.report.port.ratio, 1.5, 0.02);
+  near(high(box), 1.003, 4e-4, 'port 3.7'); near(box.report.port.ratio, 3.7, 0.02); near(high(tight), 1.0175, 4e-4, 'port 1.5'); near(tight.report.port.ratio, 1.5, 0.02);
   const gives = ({ f }: { f: Firing }) => { let a = 0, b = 0; f.frames.forEach((q, i) => { if (i) { const o = f.frames[i - 1], h = q.t - o.t; a += h * (q.mdot * q.cEff + o.mdot * o.cEff); b += h * (q.mdot + o.mdot); } }); return a / b; }; // the share of the c* in the table that the gas of this firing gives
-  near(gives(box), 0.9835, 1e-3); near(gives(tight), 0.9678, 1e-3); near(box.report.etaC.v / gives(box), 1.005, 1e-3); near(tight.report.etaC.v / gives(tight), 1.021, 1e-3); // the reduction adds 0.2 to 0.3% of its own: at the end of a long tail the gauge still reads the outside pressure
+  near(gives(box), 0.9835, 1e-3); near(gives(tight), 0.9678, 1e-3); const more = (r: typeof box) => (RIG.uHistory * 2 * Math.abs(r.report.dPost.v ** 2 - r.report.dPre.v ** 2)) / ((r.report.dPost.v ** 2 + r.report.dPre.v ** 2) / 2), over = (r: typeof box) => r.report.etaC.v / gives(r), late = { box: over(box) - 1.005, tight: over(tight) - 1.021 }; near(late.box, 0.0052, 0.1); near(late.tight, 0.0038, 0.15); assert.ok(late.box < more(box) && late.tight < more(tight), 'the ± of the history covers a throat that waits'); // without that the reduction adds 0.2 to 0.3% of its own (1.005 and 1.021): at the end of a long tail the gauge still reads the outside pressure
   near(box.report.isp.v * 9.80665, box.report.cF.v * box.report.cStar.v, 1e-9, 'C_F·c*/g0 = Isp');
 });
 
@@ -52,7 +53,7 @@ test('the stated uncertainty covers what 60 measurements of one motor give', () 
   const N = 60, runs = Array.from({ length: N }, (_, seed) => onTheStand(SANDBOX, box.f, box.bb, { seed }).report), share = (n: Num) => (100 * n.u) / n.v;
   for (const k of ['peak', 'action', 'burn', 'integral', 'impulse', 'isp', 'cStar', 'cF', 'etaF', 'wear', 'mp', 'dPre'] as const) { const inside = runs.filter((r) => Math.abs(r[k].v - box.report[k].v) <= r[k].u).length; assert.ok(inside >= 0.87 * N, `${k}: ${inside} of ${N} inside ±`); }
   for (const k of ['peak', 'impulse', 'isp'] as const) { const sd = Math.sqrt(runs.reduce((m, r) => m + (r[k].v - box.report[k].v) ** 2, 0) / N); near(2 * sd, runs[0][k].u, 0.3, `${k}: not wider than it has to be`); }
-  const r = runs[0]; near(share(r.impulse), 1.0, 0.01, 'impulse, %'); near(share(r.isp), 1.047, 0.03, 'Isp, %: 1% of thrust and 0.31% of weighing'); near(share(r.cStar), 1.46, 0.04, 'c*, %'); near(share(r.cF), 1.75, 0.04, 'C_F, %');
+  const r = runs[0]; near(share(r.impulse), 1.0, 0.01, 'impulse, %'); near(share(r.isp), 1.047, 0.03, 'Isp, %: 1% of thrust and 0.31% of weighing'); near(share(r.cStar), 1.19, 0.04, 'c*, %: 1.46 with the throat of version 6, which opened three times as far, so its history counted for more'); near(share(r.cF), 1.525, 0.04, 'C_F, %');
 });
 
 test('the thrust of the record is that of the model at the pressure and the throat of each moment', () => {
@@ -118,9 +119,8 @@ test('the scale fits the motor: a small motor has a specific impulse that is wor
   for (const [L, kg] of [[300, 1.9], [150, 0.95]]) { const d = setField(setField(SANDBOX, 'caseOd', 80, true, true), 'grainLength', L, true, true), m = at20(d); near(m.f.propMass, kg, 0.01, 'kg'); let in2 = 0; for (let seed = 0; seed < 40; seed++) { const r = onTheStand(d, m.f, m.bb, { seed }).report; assert.ok(r.isp.u / r.isp.v < 0.012, `${L} mm: Isp ±${(100 * r.isp.u) / r.isp.v}%`); assert.ok(r.cStar.u / r.cStar.v < 0.03, `${L} mm: c* ±${(100 * r.cStar.u) / r.cStar.v}%`); if (Math.abs(r.isp.v - m.report.isp.v) <= r.isp.u) in2++; } assert.ok(in2 >= 35, `${in2} of 40 inside ±`); assert.match(reportRows(m.report).find((r) => r.key === 'r-isp')!.how[0], /the weighing \(±\d+ g\)/); }
 });
 
-test('the wear of the throat is that of the wear law, at the mean pressure of the time that it is spread over', () => {
-  for (const port of ['star', 'circular', 'slots'] as const) { const r = at20(setPort(SANDBOX, port)).report; near(r.wear.v, THROAT_WEAR.rate * (r.pAction.v / THROAT_WEAR.pRef) ** THROAT_WEAR.m, 0.05, `${port}, mm/s`); assert.match(reportRows(r).find((q) => q.key === 'r-throat')!.how[0], /over the action time, at a mean of \d\.\d\d MPa/); }
-  const r = box.report; near((r.dPost.v - r.dPre.v) / 2 / r.burn.v / (THROAT_WEAR.rate * (r.pBurn.v / THROAT_WEAR.pRef) ** THROAT_WEAR.m), 1.3, 0.03, 'as on the page: divided by the burn time it reads about 30% too high');
+test('the wear of the throat is what its wall has lost, less what lies on it, spread over the action time', () => {
+  for (const port of ['star', 'circular', 'slots'] as const) { const r = at20(setPort(SANDBOX, port)).report; const l = at20(setPort(SANDBOX, port)).f.throat!; near(r.wear.v, (l.lost.at(-1)! - l.dep.at(-1)!) / r.action.v, 5e-3, `${port}, mm/s`); assert.ok(Math.max(...l.rate) > 1.5 * r.wear.v, 'it waits first, so while it wears it wears faster than this mean'); assert.match(reportRows(r).find((q) => q.key === 'r-throat')!.how[0], /over the action time, at a mean of \d\.\d\d MPa/); }
 });
 
 test('a firing into a vacuum comes to an end, and agrees with the vacuum value of the firing at sea level', () => {

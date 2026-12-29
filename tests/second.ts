@@ -92,7 +92,7 @@ export interface Segment { first: number; last: number; fore: boolean; aft: bool
 export interface Shot {
   slices: Slice[]; segments?: Segment[]; swept?: boolean; // `swept`: does the stream speed up the burning of a face too, as it does in the port beside it
   rhoP: number; rate(p: number): number; cStar: number; gamma: number; // kg/m³; mm/s in still gas at a pressure, MPa; m/s
-  throatD: number; wear(p: number, D: number): number; // mm; mm/s of radius
+  throatD: number; wear(p: number, D: number, dt: number): number; // mm; mm/s of radius over the next dt s: it is asked once a step, in the order of time
   share(stay: number): number; free: number; idle?: number; // delivered c* ÷ c*, for gas that stays so many s; mm³ free at ignition, and the part of it where the gas stays no time
   pipe?(D: number): number; // share of the pressure that a tube between the charge and the nozzle takes
   thrust(p: number, D: number): number; outside: number; // N; MPa
@@ -139,7 +139,7 @@ export function burnSlowly(s: Shot): Told {
     const out = (p0 * open) / c, F = s.thrust(p0 * keep(), D); trace.push({ t, p: p0 * keep(), pHead: Math.max(p0, pH), F }); I += F * s.dt; made += flow[0] * s.dt; const vent = s.stores && p0 <= s.outside && out > flow[0] ? flow[0] : out; left += vent * s.dt; // at the outside pressure the gas that is made just drifts out
     const was = burned; burned = 0; for (let k = 0; k < N; k++) if (area[k] > 0) y[k] += r[k] * s.dt; parts.forEach((q, i) => { if (q.fore) gone[i][0] += rf[at[i][0]] * s.dt; if (q.aft) gone[i][1] += rf[at[i][1]] * s.dt; });
     all = look(); for (let k = 0; k < N; k++) burned += eaten(k); if (s.stores) p0 = Math.max(s.outside, p0 + ((flow[0] - vent) * RT * s.dt * 1e3 - p0 * (burned - was)) / V); // kg/s·m²/s²·s = J = 1e3 MPa·mm³
-    D += 2 * s.wear(p0, D) * s.dt; t += s.dt; steps++;
+    D += 2 * s.wear(p0, D, s.dt) * s.dt; t += s.dt; steps++;
   }
   const time = t, V = s.free + burned, c = s.cStar * s.share((V - (s.idle ?? 0)) / 1000 / (G2 * s.cStar * At())), held = s.stores ? (p0 * V * 1e-3) / (G2 * c * c) : 0; if (s.stores) while (p0 > 1.001 * s.outside) { I += s.thrust(p0 * keep(), D) * s.dt; left += ((p0 * At() * keep()) / c) * s.dt; p0 *= Math.exp((-s.dt * 1000 * G2 * c * At() * keep()) / V); t += s.dt; steps++; trace.push({ t, p: p0 * keep(), pHead: p0, F: s.thrust(p0 * keep(), D) }); } // nothing burns any more, and the chamber empties
   const peak = trace.reduce((m, q) => Math.max(m, q.pHead), 0), lim = 0.1 * peak, first = trace.findIndex((q) => q.pHead >= lim), last = trace.findLastIndex((q) => q.pHead >= lim), a = trace[last], b = trace[last + 1], end = b ? a.t + ((a.pHead - lim) / (a.pHead - b.pHead)) * (b.t - a.t) : a.t; // from a tenth of the peak to a tenth of the peak

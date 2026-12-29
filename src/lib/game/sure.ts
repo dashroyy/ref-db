@@ -13,7 +13,7 @@ import { PRINT, makeOf, wallSd } from './make.ts';
 import { massOf } from './mass.ts';
 import { isLoose } from './free.ts';
 import { passageOf } from './freewords.ts';
-import { P_AMB, THROAT_WEAR, fire, metalOf, propOf, type Built, type Firing, type FiringConditions } from './motor.ts';
+import { P_AMB, fire, metalOf, propOf, type Built, type Firing, type FiringConditions } from './motor.ts';
 import { action, heldOf, rangeNote, type Of, type Row } from './results.ts';
 
 export type Key = 'rate' | 'area' | 'throat' | 'wall' | 'strength' | 'scale' | 'finish' | 'flow' | 'wear' | 'push' | 'film' | 'rubber' | 'early' | 'burst' | 'parts' | 'sound' | 'side';
@@ -35,7 +35,7 @@ export function inputsOf({ d, bb }: Pick<Of, 'd' | 'bb'>): Input[] {
     of('model', 'push', 0.015, 'the efficiency of the nozzle', `Efficiency of the nozzle, ${pct(0.015)}. A real nozzle usually gives 0.92 to 0.98 of the ideal thrust (NASA SP-8039, p. 32).`, 'one firing with a load cell and a pressure gauge'),
     of('model', 'finish', 0.25, 'the share of c* that is delivered', `What is lost because the combustion does not finish, ± half of it (${game}).`, 'the c* of one firing'),
     of('model', 'flow', far ? 0.3 : 0.15, 'the erosive burning', `Erosive burning, ${pct(far ? 0.3 : 0.15)} of what it adds (${game})${far ? `. Its law was checked with ports of ${CHECKED[0]} to ${CHECKED[1]} mm, and this one is ${port.toFixed(0)} mm wide, so the spread counts double` : ''}. No law predicts it without firings (NASA SP-8039, p. 49).`, 'one firing with a gauge at the front of the charge'),
-    of('model', 'wear', 0.15, 'the wear of the throat', `Wear of the throat, ${pct(0.15)}: the range in the example of the nozzle page, an illustrative one.`, 'the throat of a fired motor, measured'),
+    of('model', 'wear', 0.25, 'the wear of the throat', `Wear of the throat, ${pct(0.25)}. For a new size or exhaust, estimates like this one are good to a factor of about 2 (NASA SP-8115, pp. 52 and 85).`, 'the throat of a fired motor, measured'),
     of('model', 'film', Math.log(2) / 2, 'the heat from the gas', 'Heat from the gas to the wall, up to twice as much or half as much. The flow alone can give one place twice as much as another (NASA SP-8093, p. 32). Radiation is left out here, and has been measured at 2 to 3 times the heat of the flow (p. 35). The heat that charring takes up is left out as well, and works the other way.', 'one firing with thermocouples under the insulation'),
     of('model', 'rubber', 0.125, 'how much the insulation holds back', `Insulation, ${pct(0.125)} of its thickness (${game}): how it conducts, chars and wears. A new motor usually gets 25 to 50% more than the sums ask for (NASA SP-8093, p. 39).`, 'a fired motor, cut open to measure the insulation that is left'),
     of('model', 'early', LATE / 2, 'how evenly the charge burns', `When the flame gets to the case, ± ${100 * LATE}% of the burn (${game}).`, 'a fired motor, cut open to see where the flame was first'),
@@ -58,7 +58,7 @@ export function modelOf(n: Of): { inputs: Input[]; at(z: Off): Record<Reading, n
   const by = (z: Off, k: Key) => 1 + (z[k] ?? 0) * sd[k]; let left = 0.03; // the share of c* that the motor does not deliver
   const shot = (z: Off, c: FiringConditions, which: string) => {
     const id = which + FIRED.map((k) => z[k] ?? 0).join('/'), known = shots.get(id); if (known) return known; const as = c.built ?? AS_DRAWN, k = 1 - ((z.finish ?? 0) * sd.finish * left) / (1 - left);
-    const f = fire(z.finish ? { ...d, mix: { ...d.mix, cStar: P.cStar * k } } : d, { ...c, holds: true, built: { ...as, rate: as.rate * by(z, 'rate') * by(z, 'scale'), area: as.area * by(z, 'area'), throat: as.throat * by(z, 'throat') }, wear: (c.wear ?? THROAT_WEAR.rate) * by(z, 'wear'), erosion: (c.erosion ?? 1) * by(z, 'flow') }, bb); shots.set(id, f); return f;
+    const f = fire(z.finish ? { ...d, mix: { ...d.mix, cStar: P.cStar * k } } : d, { ...c, holds: true, built: { ...as, rate: as.rate * by(z, 'rate') * by(z, 'scale'), area: as.area * by(z, 'area'), throat: as.throat * by(z, 'throat') }, wear: (c.wear ?? 1) * by(z, 'wear'), erosion: (c.erosion ?? 1) * by(z, 'flow') }, bb); shots.set(id, f); return f;
   };
   const base = shot({}, own, 'now'), flow = base.frames.slice(1).map((q, i) => (q.mdot + base.frames[i].mdot) * (q.t - base.frames[i].t)), all = flow.reduce((a, b) => a + b, 0); if (all > 0) left = 1 - flow.reduce((s, m, i) => s + (m * (base.frames[i].cEff + base.frames[i + 1].cEff)) / 2, 0) / all;
   const shell = massOf(d, 0).parts.case, strong = shot({}, { tempC: o.tHot }, 'hot').burstPressure;

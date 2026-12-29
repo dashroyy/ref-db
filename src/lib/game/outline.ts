@@ -5,7 +5,6 @@
 // The motor is drawn for a case of 200 mm, and everything that has no dimension of its own grows with the diameter. Where
 // it says "of a 200 mm case", the lengths are those of that drawing: multiply them by sizeOf(d).
 import { farOf } from '../grain.ts';
-import { heatRatio } from '../nozzle.ts';
 import type { Space } from './chamber.ts';
 import { STATIONS, type Station } from './heat.ts';
 import { caseRi, domeWallOf, endInsulOf, grainOd, insulationZones, liningOd, metalOf, segmentsOf, type MotorDesign } from './motor.ts';
@@ -79,12 +78,8 @@ export function nozzlePath(d: MotorDesign): { path: Pt[]; throatX: number; exitX
     path: [[L + 24 * k, start], [L + 34 * k, Math.min(start - 3 * k, Ri - 12 * k)], [L + 50 * k, r2], [L + 70 * k, r3], [L + 88 * k, rt + 4.4 * k], [L + 98 * k, rt + 0.7 * k], [throatX, rt], [throatX + 6 * k, rt + 0.3 * k], [throatX + 14 * k, rt + 1.7 * k], [x1, r1], [exitX, re]],
   };
 }
-/** Wear along the nozzle for a radial wear at the throat (mm): it follows the heat transfer. The insert and the cone wear. */
-export const wearAt = (d: MotorDesign, path: Pt[], throatX: number, atThroat: number) => (x: number) => (x < throatX - (37 * sizeOf(d)) / Math.sqrt(nozzlesOf(d)) ? 0 : atThroat * heatRatio(Math.max(1, (wallAt(path, x) / (d.throatD / 2)) ** 2)));
-/** The parts that wear, of a 200 mm motor, after a radial wear at the throat (mm), as the firing has it: with several nozzles of one as large as all, so each wears less by √N. `backing` is there for a lined insert only. */
-export function hotParts(real: MotorDesign, wear = 0): { insert: Pt[]; backing: Pt[] | null; cone: Pt[] } {
-  const d = at200(real), { path, throatX } = nozzlePath(d), w = wearAt(d, path, throatX, wear), q = 1 / Math.sqrt(nozzlesOf(d)); return wearing(real, (x) => q * w(x));
-}
+/** The parts that wear, of a 200 mm motor, with their wall `worn` mm further out at a place along the axis, both in the size of the motor (liner.ts); `also`: places at which the line needs a point. `backing` is there for a lined insert only. */
+export function hotParts(real: MotorDesign, worn: (x: number) => number = () => 0, also: number[] = []): { insert: Pt[]; backing: Pt[] | null; cone: Pt[] } { const k = sizeOf(real); return wearing(real, (x) => worn(x * k) / k, also.map((x) => x / k)); }
 /** The wall behind the gas at places along the nozzle, for the heat model: rings round the gas, and one of them at the throat. */
 export function nozzleStations(d: MotorDesign): Station[] { const { path, throatX, exitX } = nozzlePath(d); return stationsAft(d, path, throatX, exitX, STATIONS); }
 

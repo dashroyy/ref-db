@@ -15,7 +15,7 @@ import { judge, motorFor, slotsOf } from '../src/lib/game/league.ts';
 import { makeOrder } from '../src/lib/game/orders.ts';
 import { linkOf, readLink } from '../src/lib/game/link.ts';
 import { massOf } from '../src/lib/game/mass.ts';
-import { exitLoss, fire, nozzleLoss, wearRate, type MotorDesign } from '../src/lib/game/motor.ts';
+import { bendOf, exitLoss, fire, nozzleLoss, type MotorDesign } from '../src/lib/game/motor.ts';
 import { FINE, NO_ANSWER, ROUGH, climbOf, columnsOf, flowOf, lambdaOf, leavesAt, linesOf, machIn, march, shareOf, throatFlow } from '../src/lib/game/nozzleflow.ts';
 import { bellOf, oneOf, wallAt } from '../src/lib/game/nozzlepath.ts';
 import { solidsOf } from '../src/lib/game/outline.ts';
@@ -145,8 +145,9 @@ test('the step that the board offers is a small one, keeps the length and the ex
   const d = drawnOn(setField(SANDBOX, 'coneDeg', 20, true)), s = betterStep(d)!; assert.ok(s); assert.match(s.words, /^point \d (in|out) to [\d.]+ mm$/); near(1 - flowIn(d).lambda, s.from, 1e-9); near(1 - flowIn(s.d).lambda, s.to, 1e-9); assert.ok(s.to < s.from - 3e-4); assert.equal(s.d.exitD, d.exitD); assert.equal(wallNow(s.d).len, wallNow(d).len); let q = d; for (let i = 0; i < 12; i++) q = betterStep(q)?.d ?? q; assert.ok(1 - flowIn(q).lambda < 0.021, 'step by step it comes to a contour'); assert.equal(refusal(q), null);
 });
 
-test('a sharp round in front of the throat wears it faster, by the formula of Bartz, and the wear of every other nozzle is as it was', () => {
-  const at = (v: number) => wearRate(setSize(D0, 'in', v), 6, D0.throatD).size; near(at(1) / at(2), 2 ** 0.1, 1e-6); near(at(0.5) / at(2), 4 ** 0.1, 1e-6); near(at(2) / wearRate(SANDBOX, 6, D0.throatD).size, 1, 1e-12, 'two throat radii is what the numbers of the site stand for');
+test('a sharp round in front of the throat heats and wears it faster, by the formula of Bartz, and every other nozzle has the heat of the plain formula', () => {
+  const at = (v: number) => bendOf(setSize(D0, 'in', v)); near(at(1) / at(2), 2 ** 0.1, 1e-6); near(at(0.5) / at(2), 4 ** 0.1, 1e-6); assert.equal(bendOf(SANDBOX), 1); near(at(2), 1, 1e-12, 'two throat radii is what the numbers of the site stand for');
+  const lost = (v: number) => fire(setSize(D0, 'in', v), { tempC: 20, holds: true }).throat!, a = lost(0.5), b = lost(2); assert.ok(a.start < b.start && a.lost.at(-1)! > 1.1 * b.lost.at(-1)!, `${a.lost.at(-1)} and ${b.lost.at(-1)} mm`);
 });
 
 // ---- the rest of the game ----

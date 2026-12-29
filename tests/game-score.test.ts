@@ -107,7 +107,7 @@ test('the step that the advice names is one that can be shortened, and the date 
   assert.equal(step({ ...v.design, insert: 'cc' }), 'throat'); assert.equal(step({ ...v.design, coneMat: 'cc' }), 'cone'); assert.ok(days(v.design) < days({ ...v.design, insert: 'cc' }) && days(v.design) < days({ ...v.design, coneMat: 'cc' }));
   assert.match(adviceFor('days', { ...v.design, insert: 'cc', coneMat: 'cc' }), /no single one does/); // two that take equally long
   // an insert that is got sooner, but wears more than the order allows, is no advice
-  assert.equal(step({ ...v.design, insert: 'cc' }, extra('wear', 0.01)), undefined);
+  assert.equal(step({ ...v.design, insert: 'cc' }, extra('wear', -5)), undefined); // tungsten and its kind end a little narrower than they were made, so no limit above that keeps them out
 });
 
 test('the advice on the call comes with the best of the four lines', () => {
