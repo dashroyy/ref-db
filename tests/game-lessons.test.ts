@@ -158,7 +158,9 @@ test('the results are finite, linked and true for good and bad motors', () => {
 });
 
 test('what if: the changes follow the simple laws', () => {
-  const q = Object.fromEntries(whatIf(SANDBOX, true).map((c) => [c.key, c])); near(q.throatD.peak, 100 * (1.05 ** (-2 / 0.65) - 1), 0.06, 'throat'); near(q.wall.burst, 5, 0.05, 'wall'); near(q.temp.peak, 100 * (Math.exp(0.0013 * 20 / 0.65) - 1), 0.05, 'temperature'); assert.ok(Math.abs(q.wall.peak) < 0.5);
+  const q = Object.fromEntries(whatIf(SANDBOX, true).map((c) => [c.key, c])); near(q.throatD.peak, 100 * (1.05 ** (-2 / 0.65) - 1), 0.06, 'throat'); near(q.wall.burst, 5, 0.05, 'wall'); assert.ok(Math.abs(q.wall.peak) < 0.5);
+  // a warmer charge burns faster, and at its peak its throat has opened a little further: the simple law with the throats of the two peaks
+  const bb = burnBackOf(SANDBOX), wide = (tempC: number) => fire(SANDBOX, { tempC }, bb).frames.reduce((a, b) => (b.pHead > a.pHead ? b : a)).throat, [a, b] = [wide(20), wide(40)]; assert.ok(b > a); near(q.temp.peak, 100 * (Math.exp(0.0013 * 20 / 0.65) * (a / b) ** (2 / 0.65) - 1), 0.02, 'temperature');
   assert.ok(!whatIf(SANDBOX, false).some((c) => c.key === 'r7'));
 });
 
