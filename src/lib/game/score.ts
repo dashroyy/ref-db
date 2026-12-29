@@ -55,6 +55,8 @@ export interface Ended { lost: number; qty: number }
 /** The most lost motors that a customer takes: one for every 20 that were ordered, or part of 20. So one alone never sinks a batch of two or more. Of a single motor none: with it lost, there is nothing to take. On average that costs a sound plan as little as one lost motor costs a batch of eight: about one point in a hundred of what it had. */
 export const mayLose = (qty: number) => (qty < 2 ? 0 : Math.max(1, Math.ceil(qty / ONE_IN)));
 export const accepted = (o: Pick<Order, 'qty'>, lost: number) => lost <= mayLose(o.qty);
+/** Is a batch likely enough to come back for a warning? `lost`: how many are lost on average. More than the customer takes, which sends about one batch in four back or more; and for a single motor, of which none may be lost, that same chance. */
+export const tooMany = (lost: number, qty: number) => lost > (mayLose(qty) || 0.25);
 /** How likely it is that more are lost than that, when each motor is lost with the chance `share`. */
 export function sentBack(share: number, qty: number): number { if (share >= 1) return qty > mayLose(qty) ? 1 : 0; let p = (1 - share) ** qty, kept_ = p; for (let k = 1; k <= Math.min(qty, mayLose(qty)); k++) { p *= ((qty - k + 1) / k) * (share / (1 - share)); kept_ += p; } return Math.max(0, 1 - kept_); }
 /** The share of the points for reliability that is left after motors were lost. Each takes an equal part, and with the one that sinks the batch none is left. */

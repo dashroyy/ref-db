@@ -4,6 +4,7 @@
 //   stagesOf(career)                each mission with its result, and which one comes next. Nothing is locked
 //   sideOf(design, order)           a design with its review, its bid and its plan: what the debrief reads. chiefOf(mission): that of the chief engineer, worked out once
 //   debriefOf(mission, side, shots) what decided it, the numbers that show it, how a chief engineer would have done it, and the pages
+//   debriefOfSpecial(special, side) the same in short for a special contract: what it shows, and the numbers
 //   soundOf                         one test for each phase: does this design answer it?
 //   campaignOf, withCampaign        the second copy of the results, for the time when a page from before the campaign still writes the career
 
@@ -13,10 +14,10 @@ import { record, type Career, type Done } from './career.ts';
 import { bidOf, burnBackOf, maxExpected, review, type Bid, type Order, type Review, type Shot } from './contract.ts';
 import { billOf } from './cost.ts';
 import { fitLine } from './lot.ts';
-import { a90, explain, isWound, CHARGE_LOOKS, LOOKS, ROUTES, type Basis, type Cause } from './make.ts';
+import { a90, explain, isAdded, isWound, CHARGE_LOOKS, LOOKS, ROUTES, type Basis, type Cause } from './make.ts';
 import { oneIn, percent, pounds } from './making.ts';
 import { massOf } from './mass.ts';
-import { MISSIONS, bound, missionOf, type Mission, type Page } from './missions.ts';
+import { MISSIONS, bound, missionOf, type Mission, type Page, type Special } from './missions.ts';
 import { caseRi, closureStrength, endInsulOf, metalOf, propOf, type MotorDesign } from './motor.ts';
 import type { Plan, Slot } from './plan.ts';
 import { CALL_SHARE, accepted, compare, weighed } from './score.ts';
@@ -39,8 +40,8 @@ export const withCampaign = (c: Career, copy: Career): Career => { const q = cam
 
 export interface Side extends Omit<Bid, 'design'> { d: MotorDesign; r: Review; plan: Plan; basis: Basis }
 export function sideOf(d: MotorDesign, o: Order): Side { const bb = burnBackOf(d), { mass, cost, days, lost, plan, basis } = bidOf(d, o, bb); return { d, r: review(d, bb, o), mass, cost, days, lost, plan, basis }; }
-const chiefs = new Map<string, Side>(), drafts = new Map<string, Side>(), once = (all: Map<string, Side>, m: Mission, d: MotorDesign) => { let s = all.get(m.code); if (!s) all.set(m.code, (s = sideOf(d, m.order))); return s; };
-export const chiefOf = (m: Mission) => once(chiefs, m, m.chief), draftOf = (m: Mission) => once(drafts, m, m.draft);
+const chiefs = new Map<string, Side>(), drafts = new Map<string, Side>(), once = (all: Map<string, Side>, m: Pick<Mission, 'code' | 'order'>, d: MotorDesign) => { let s = all.get(m.code); if (!s) all.set(m.code, (s = sideOf(d, m.order))); return s; };
+export const chiefOf = (m: Pick<Mission, 'code' | 'order' | 'chief'>) => once(chiefs, m, m.chief), draftOf = (m: Mission) => once(drafts, m, m.draft);
 /** Points for a bid before the call and without a lost motor. */
 export const pointsFor = (o: Order, b: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'>) => Math.round((1 - CALL_SHARE) * weighed(compare(o, b)));
 
@@ -200,4 +201,12 @@ export function debriefOf(m: Mission, you: Side, shots: Shot[]): Debrief {
   const ok = answered(m, you), gone = shots.filter((s) => !s.ok).length; if (ok && m.phase && !accepted(m.order, gone)) t.said.push('You answered that question. The batch came back for another reason: the motors that were lost tell it.');
   const all = [...t.chief, `That motor is an offer of ${kg(chief.mass)}, ${pounds(chief.cost)}, ${days(chief.days)} and ${oneIn(chief.lost)} lost: ${pointsFor(m.order, chief)} points before the call. It is a sound answer, and not the best there is.`], cell = (v: string) => bound(cap(v));
   return { what: t.what, answered: ok, said: t.said.map(bound), facts: t.facts.map((f) => ({ ...f, ...(f.about ? { about: bound(f.about) } : {}), yours: cell(f.yours), chief: cell(f.chief), need: bound(f.need) })), chief: all.map(bound), pages: m.after };
+}
+
+/** The debrief of a special contract (SPECIALS in missions.ts): what it shows, why, and the numbers that show it. It is answered by a case that is made in the way that this contract is about: added, or, where that does not pay, one of the usual ways. */
+export function debriefOfSpecial(s: Special, you: Side): Debrief {
+  const chief = chiefOf(s), o = s.order, ready = (p: Plan) => Math.round(Math.max(...p.slots.filter((q) => ['case', 'heat', 'finish', 'look', 'proof'].includes(q.key)).map((q) => q.end))), row = (name: string, of: (q: Side) => string, key = false): Fact => ({ name, yours: bound(of(you)), chief: bound(of(chief)), need: '', ...(key ? { key } : {}) }), many = o.qty > 1;
+  return { what: s.learnt, answered: isAdded(you.plan.make.route) === isAdded(chief.plan.make.route), said: [s.why], pages: s.read,
+    facts: [row('The case', (q) => `${cap(named(q.d))}, ${low(ROUTES[q.plan.make.route].name)}`), row(many ? 'All cases ready' : 'Case ready', (q) => `day ${ready(q.plan)}`, true), row(many ? 'All motors ready' : 'Motor ready', (q) => `day ${Math.round(q.days)}`), row(many ? 'Cost of one motor' : 'Cost of the motor', (q) => pounds(q.cost)), row('Lost, in the plan', (q) => lost(q.lost))],
+    chief: [s.how, `That motor is an offer of ${kg(chief.mass)}, ${pounds(chief.cost)}, ${days(chief.days)} and ${oneIn(chief.lost)} lost: ${pointsFor(o, chief)} points before the call. It is a sound answer, and not the best there is.`].map(bound) };
 }

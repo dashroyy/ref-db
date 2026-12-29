@@ -9,12 +9,12 @@ import { hoopLame } from '../pv.ts';
 import type { BurnBack } from '../grain.ts';
 import { roughly } from './cost.ts';
 import { CONTRACT, FIELDS, addedOpen, burnBackOf, caseLimit, degrees, maxExpected, rangeOf, review, setField, type Order } from './contract.ts';
-import { ADDED_NOTE, CHARGE_LOOKS, HIP, KNOCK_MOST, LOOKS, PRINT, PROOFS, ROUTES, UNSEEN, a90, basisOf, countsFor, isAdded, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, setMake, usualShape, wallFor, waysOf, whyNot, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
+import { ADDED_NOTE, CHARGE_LOOKS, HIP, KNOCK_MOST, LOOKS, PRINT, PROOFS, ROUTES, UNSEEN, a90, addedFor, basisOf, countsFor, isAdded, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, setMake, usualShape, wallFor, waysOf, whyNot, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
 import { massOf } from './mass.ts';
 import { caseRi, fire, metalOf, strengths, type Firing, type MotorDesign } from './motor.ts';
 import { plan, type Choice, type Plan, type Slot } from './plan.ts';
 import { lookSay } from './freemake.ts';
-import { TOUGH } from './stock.ts';
+import { CASE_METALS, TOUGH } from './stock.ts';
 import type { Floor } from './floor.ts';
 import { apart, tens, wholes } from './shown.ts';
 
@@ -173,6 +173,8 @@ const low = (s: string) => (/^(X-|CT )/.test(s) ? s : s[0].toLowerCase() + s.sli
 export const madeBy = (d: MotorDesign) => { const m = makeOf(d); return `${ROUTES[m.route].name}, ${m.hip ? 'pressed hot (HIP), ' : ''}case ${m.look === 'none' ? 'not inspected' : `inspected by ${low(LOOKS[m.look].name)}`}, ${m.proof ? `proof test ${f2(m.proof)}` : 'no proof test'}`; };
 /** Why the routes that add metal are not on the list of this motor, where an order has them: a sentence for each that is missing, for under the routes. */
 export const sayAdded = (d: MotorDesign, added: boolean): string[] => (added ? (['lpbf', 'waam'] as const).map((r) => whyNot(d, r)).filter(Boolean) : []);
+/** And what to do about it, if neither of them takes the metal of this case: the metals that can be printed or deposited at this diameter. */
+export const sayPrints = (d: MotorDesign, added: boolean): string => { const at = (mat: string) => addedFor(mat, d.caseOd).length > 0, all = Object.keys(CASE_METALS).filter(at).map((mat) => CASE_METALS[mat].name.replace(/,.*$/, '').replace(/^(Aluminium|Maraging|Titanium)/, (w) => w.toLowerCase())); return !added || at(d.caseMat ?? 'd6ac') || all.length < 2 ? '' : `To 3D-print this case, choose another metal for it on Design: ${all.slice(0, -1).join(', ')} or ${all[all.length - 1]}.`; };
 /** A step of the schedule in words. */
 export const sayStep = (s: Slot) => `${s.name}: day ${Math.round(s.start)} to day ${Math.round(s.end)}, ${sayDays(apart(s.end, s.start, wholes))}. ${s.critical ? 'It sets the date: a day more here is a day more for the batch.' : `It can slip ${days(s.slack)} without moving the date.`}`;
 export interface CauseRow { key: string; name: string; share: number }

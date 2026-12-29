@@ -152,20 +152,57 @@ export const missionAt = (seed: number): Mission | null => MISSIONS.find((m) => 
 // ---- the special contracts ----
 
 /**
- * A contract that is written by hand like those of the campaign, and is no part of it: it stands on the board under the offers, its code begins with x, and it counts in the career as a drawn order does.
- * `about`: what the board says of it in the place of a level. `bench`: what the player is told about the first draft, and `draft`: that draft. The numbers of its rival are those of bidOf (a test holds them).
+ * A contract that is written by hand like those of the campaign, and is no part of it: it stands on the board under the offers, its code begins with x, and it counts in the career as a drawn order does. All of them ask when a case is best 3D-printed, each in its own way.
+ * `about`: what the board says of it in the place of a level. `bench`: what the player is told about the first draft, and the question. `draft`: that draft. `chief`: a sound answer, but not the best there is. After the delivery the report says `learnt`: the
+ * answer in one sentence, `why` it is so, `how` the chief engineer did it, and what to `read`. The numbers of a rival are those of bidOf (a test holds them).
  */
-export interface Special { code: string; order: Order; about: string; bench: string; draft: MotorDesign }
-/** The first one takes a printed case (`added`; it is too small for a deposited one), and is the place to try one: two short motors against the clock, where a tool and forged stock never pay. Two and not one: one is a spare, and of two the customer takes one that is lost. */
-const REVIEW: Order = {
-  code: 'x-1', seed: 1101, level: 0, customer: 'halden', brief: 'demonstration', title: 'Two motors before the big meeting',
-  text: ['In eleven weeks our board wants to see a motor fire.', 'One motor is for that day, and one is a spare.'].map(bound),
-  why: { fits: 'our test stand', heat: 'because the clamps hold it', wins: 'You may 3D-print the case if that is quicker: we have no rule against it.', count: 'No more will follow, because the design may still change.' },
-  od: 160, qty: 2, tCold: -20, tHot: 50, impulse: 20e3, areaRatio: NO_AREA, burstFactor: 1.5, tCase: 180, extra: [{ key: 'length', limit: 800 }], weights: w(5, 20, 60, 15), added: true,
-  rival: { design: motor({ caseOd: 160, caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.5, insulation: 7.1, endInsulation: 7.1, grainLength: 440, port: bore(58), segments: 2, ends: 2, throatD: 28.9, exitD: 72, coneMat: 'gphen', closureMat: 'steel' }), mass: 20.81, cost: 10315, days: 53.8, lost: 0 },
-};
-export const SPECIALS: Special[] = [{ code: REVIEW.code, order: REVIEW, about: 'Special: two motors, as soon as possible, and you may 3D-print the case', bench: bound('You start with a first draft in the steel that this workshop likes best (maraging steel, flow formed). It meets every line.'),
-  draft: motor({ caseOd: 160, caseMat: 'maraging', make: { route: 'flow', look: 'ut', charge: 'xray' }, wall: 0.9, insulation: 7.1, endInsulation: 7.1, grainLength: 440, port: bore(58), segments: 2, ends: 2, throatD: 28.9, exitD: 72 }) }];
+export interface Special { code: string; order: Order; about: string; bench: string; draft: MotorDesign; chief: MotorDesign; learnt: string; why: string; how: string; read: Page[] }
+interface Wanted extends Omit<Special, 'code' | 'order' | 'draft' | 'chief'> { seed: number; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; says: Why; od: number; qty: number; from: [tCold: number, tHot: number]; impulse: number; extra?: Partial<Record<Extra['key'], number>>; weights: Weights; bid: [mass: number, cost: number, days: number, lost: number]; rival: object; draft: object; chief: object }
+/** The motors of one contract differ from each other in little: `all` is what they share. */
+const alike = (all: object) => (v: object) => ({ closureMat: 'steel', segments: 2, ends: 2, ...all, ...v }), small = alike({ caseOd: 160, port: bore(58), exitD: 72 }), wide = alike({ caseOd: 600, port: bore(222), exitD: 180, coneMat: 'gphen' }), many = alike({ caseOd: 130, port: bore(48), exitD: 73, coneMat: 'gphen' });
+const WANTED: Wanted[] = [
+  // the print wins: two short motors against the clock, where a tool and forged stock never pay. Two and not one: one is a spare, and of two the customer takes one that is lost. Too small for a deposited case
+  { seed: 1101, customer: 'halden', brief: 'demonstration', title: 'Two motors before the big meeting',
+    text: ['In eleven weeks our board wants to see a motor fire.', 'One motor is for that day, and one is a spare.'],
+    says: { fits: 'our test stand', heat: 'because the clamps hold it', print: 'if that is quicker', wins: 'The day of the meeting is fixed, so we cannot wait.', count: 'No more will follow, because the design may still change.' },
+    od: 160, qty: 2, from: [-20, 50], impulse: 20e3, extra: { length: 800 }, weights: w(5, 20, 60, 15), bid: [20.81, 10315, 53.8, 0],
+    about: 'Special: two small motors, as soon as possible',
+    bench: 'You start with a first draft in the favourite steel of this workshop. It meets every line, but it comes late. Which part do you wait for longest?',
+    rival: small({ caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.5, insulation: 7.1, endInsulation: 7.1, grainLength: 440, throatD: 28.9, coneMat: 'gphen' }),
+    draft: small({ caseMat: 'maraging', make: { route: 'flow', look: 'ut', charge: 'xray' }, wall: 0.9, insulation: 7.1, endInsulation: 7.1, grainLength: 440, throatD: 28.9, closureMat: 'al' }),
+    chief: small({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.7, insulation: 7.6, endInsulation: 6.9, grainLength: 425, throatD: 28.5, coneMat: 'block' }),
+    learnt: 'A printed case waits for no tool.', why: 'Tools and special steel are ordered first, and that takes weeks. Metal powder lies on the shelf. For two motors, the days that this saves are worth the higher price.',
+    how: 'A case printed in titanium, and a scan that looks into its wall. Then a simple nozzle, so that nothing else keeps the motor waiting.', read: [page('make/process-and-am', 'Process & AM', 'Additive manufacturing'), page('make/process-and-am', 'Process & AM', 'Cost and quantity')] },
+  // the deposited case wins: at this width the ring forgings and the tools take months. Far too wide for the powder bed
+  { seed: 1102, customer: 'varrick', brief: 'boost', title: 'A motor for the big sled on the ice',
+    text: ['Our biggest sled runs on a frozen lake.', 'Your motor has to push it before the ice melts.'],
+    says: { fits: 'under the sled', burst: 'because our crew stands on the ice', heat: 'because the frame of the sled touches it', temps: 'because it is winter out there', print: 'to save time', wins: 'When the ice is gone, we have to wait a whole year.', count: 'We have one sled, and it makes one run.' },
+    od: 600, qty: 1, from: [-30, 20], impulse: 900e3, weights: w(10, 20, 55, 15), bid: [664.939, 128757, 71.4, 0.0064],
+    about: 'Special: one very wide motor, before the ice melts',
+    bench: 'You start with a case that is rolled out of one thick steel ring. It meets every line, but a ring this wide takes months to come.',
+    rival: wide({ make: { route: 'weld', look: 'both' }, wall: 2.5, insulation: 9.4, endInsulation: 7.4, grainLength: 1090, throatD: 80.3, closureMat: 'al' }),
+    draft: wide({ make: { route: 'flow', look: 'pt' }, wall: 2.4, insulation: 9.6, endInsulation: 7.4, grainLength: 1080, throatD: 80.2, closureMat: 'al' }),
+    chief: wide({ caseMat: 'al2219', make: { route: 'waam', look: 'ut' }, wall: 8.8, insulation: 6.6, endInsulation: 4.4, grainLength: 1105, throatD: 80.1, closureMat: 'al' }),
+    learnt: 'A wide case can be built up from wire.', why: 'Wide rings and wide tools are made to order, and that takes months. A welding robot needs only wire, and builds the case in days. The printer with metal powder is too small for this one.',
+    how: 'A case of aluminium wire, laid down by a robot and turned smooth. All of its wall is weld metal, so it is thick, and sound waves search it for faults.', read: [page('make/process-and-am', 'Process & AM', 'Additive manufacturing'), page('make/ndt', 'NDT', 'Every method has a blind orientation')] },
+  // the print looks tempting and loses: the first draft is the one that won x-1, and every one of twenty-four cases takes the machine for as long as the first
+  { seed: 1103, customer: 'tessaly', brief: 'lightweight', title: 'Motors for a winter of northern lights',
+    text: ['We send small rockets up into the northern lights and measure them.', 'This winter we want to launch twenty-four.'],
+    says: { fits: 'the rocket', heat: 'because the rocket’s skin touches it', temps: 'because we launch in the far north', print: 'if that keeps the price down', wins: 'All of them come out of one small budget.', count: 'After this winter we shall not need any more.' },
+    od: 130, qty: 24, from: [-30, 50], impulse: 18e3, weights: w(10, 45, 20, 25), bid: [13.559, 6635, 92.3, 0.002],
+    about: 'Special: twenty-four small motors, and a small budget',
+    bench: 'You start with a 3D-printed case, because it needs no tool. It meets every line. Now look at what twenty-four of them cost.',
+    rival: many({ make: { route: 'weld', look: 'rt' }, wall: 0.6, insulation: 6.9, endInsulation: 5.8, grainLength: 570, throatD: 24.4, closureMat: 'al' }),
+    draft: many({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.95, insulation: 7, endInsulation: 5.9, grainLength: 570, throatD: 24.3, closureMat: 'al' }),
+    chief: many({ caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.4, insulation: 6.4, endInsulation: 5.3, grainLength: 565, throatD: 24.3, closureMat: 'al' }),
+    learnt: 'A printer is no cheaper for the last case than for the first.', why: 'Every case takes the machine for the same hours, and every hour costs the same. A lathe needs one simple tool, and then each case goes quickly. So print a few, and count again when you need many.',
+    how: 'A case turned from a bar of plain steel. It is a little heavier, but it costs far less, and the lathe has all twenty-four ready before the printer has.', read: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },
+];
+export const SPECIALS: Special[] = WANTED.map((v, i) => {
+  const { about, bench, learnt, why, how, read, says, rival, draft, chief, bid: [mass, cost, days, lost], from: [tCold, tHot], extra = {}, ...o } = v, code = `x-${i + 1}`;
+  const order: Order = { code, level: 0, tCold, tHot, areaRatio: NO_AREA, burstFactor: 1.5, tCase: 180, ...o, text: o.text.map(bound), why: says, extra: (Object.entries(extra) as [Extra['key'], number][]).map(([key, limit]) => ({ key, limit })), added: true, rival: { design: motor(rival), mass, cost, days, lost } };
+  return { code, order, about, bench: bound(bench), draft: motor(draft), chief: motor(chief), learnt, why: bound(why), how: bound(how), read };
+});
 export const specialOf = (code: string): Special | null => SPECIALS.find((s) => s.code === code) ?? null;
 export const specialAt = (seed: number): Special | null => SPECIALS.find((s) => s.order.seed === seed) ?? null;
 /** What a player is told about the motor that a contract begins with. */

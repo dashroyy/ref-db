@@ -18,7 +18,7 @@ import { massOf } from './mass.ts';
 import type { MotorDesign } from './motor.ts';
 import { PART_NAMES, choiceOf, choicesOf, offered, type Choice, type Part } from './options.ts';
 import type { Place } from './places.ts';
-import { mayLose } from './score.ts';
+import { tooMany } from './score.ts';
 import { apart, tens, tenths } from './shown.ts';
 import { linesFor, swap } from './swap.ts';
 import { bidFrom, worthOf } from './worth.ts';
@@ -58,7 +58,7 @@ export function* savingSteps(d: MotorDesign, bb: BurnBack, t: Terms, charge: num
   yield; let best: Saving | null = null;
   // the bare bill is a good guide and no more: so the best `most` are tried, and the search ends early once the next one promises less than half of what is found
   for (const c of all.filter((q) => q.by >= 10).sort((a, b) => b.by - a.by).slice(0, most)) {
-    if (best && c.by < 0.5 * best.saves) break; const e = c.of(); if (!linesFor(e, o).pass) { yield; continue; } yield; const b2 = burnBackOf(e), p2 = planOf(e, b2, t); yield; if (p2.lost > mayLose(t.qty)) continue; // it would come back
+    if (best && c.by < 0.5 * best.saves) break; const e = c.of(); if (!linesFor(e, o).pass) { yield; continue; } yield; const b2 = burnBackOf(e), p2 = planOf(e, b2, t); yield; if (tooMany(p2.lost, t.qty)) continue; // it would come back
     const saves = apart(p.cost, p2.cost, tens), points = apart(worthOf(o, bidFrom(massOf(e, soundOf(e, b2, t).b.charge).total, p2)), now, tenths); if (saves > 0 && points >= 0 && saves > (best?.saves ?? 0)) best = { word: c.word, option: c.option, to: c.to, saves, points };
   }
   return best;

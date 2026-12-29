@@ -128,8 +128,8 @@ export function makeBoard(hooks: BoardHooks) {
       ...dayLine(day, () => { win.close(); hooks.curve(day); }),
       ...hooks.duel(),
       h('div', { className: 'lead' }, h('h3', {}, 'Offers'), h('button', { type: 'button', textContent: 'Other offers', id: 'board-other', onclick: () => { newOffers(); hooks.orders.drop(); contracts(); win.body.querySelector<HTMLElement>('#board-other')?.focus({ preventScroll: true }); } })), h('div', { className: 'deals' }, ...offersOf(offers).map((q) => deal(q, 'offer'))),
-      // written by hand like the campaign, and no part of it: the place to try a case that is printed or deposited
-      h('div', { className: 'lead' }, h('h3', {}, 'A special contract'), h('p', { className: 'hint' }, 'Two motors, as soon as possible. A good place to try a 3D-printed case.')), ...SPECIALS.map((s) => deal({ level: 0, seed: s.order.seed }, 'wide')),
+      // written by hand like the campaign, and no part of it: the place to try a case that is printed or deposited, and to learn when not to
+      h('div', { className: 'lead' }, h('h3', {}, 'Special contracts'), h('p', { className: 'hint' }, 'When is it worth it to 3D-print a case? Each of the three gives another answer.')), h('div', { className: 'deals', id: 'board-specials' }, ...SPECIALS.map((s) => deal({ level: 0, seed: s.order.seed }, 'offer'))),
       ...(career().done.length ? first : []),
       h('div', { className: 'lead' }, h('h3', {}, 'Open a contract by its code')), h('form', { className: 'save', onsubmit: (e: Event) => { e.preventDefault(); show(); } }, h('label', { htmlFor: 'board-code' }, 'Code or link'), box, h('button', { type: 'submit' }, 'Open')), said, spot,
       h('div', { className: 'lead', id: 'board-rules' }, h('h3', {}, 'How you win a job')), rulesList(), h('p', { className: 'hint' }, 'Customers and rivals are invented. Costs, days and points are game values.'));

@@ -8,7 +8,7 @@ import { MOST_OWN, UNNAMED_MIX, mixOf, sameMix } from '../lib/game/ownmix.ts';
 import { LONGEST, cleanName } from '../lib/game/naming.ts';
 import { CUSTOMERS, GENERATOR, codeFor, readCode, startFor } from '../lib/game/orders.ts';
 import { AGAIN, isOld, callOf, drawOrder, joined, lockCall, readDesk, readDraw, stowed, turnTo, unstowed, type First } from '../lib/game/desk.ts';
-import { benchOf, missionOf } from '../lib/game/missions.ts';
+import { benchOf, missionOf, specialOf } from '../lib/game/missions.ts';
 import { keepOrder, keptOrder } from './kept.ts';
 import { reads } from './campaign.ts';
 import { makeLetter, whoOf } from './letter.ts';
@@ -437,7 +437,7 @@ export function makePanel(hooks: PanelHooks) {
     const look = (): Node[] => [h('h2', {}, 'Look'), owner(), words(), pick('p-paint', 'Paint', Object.entries(PAINTS).map(([k, q]) => [k, q.name]), design.paint ?? 'bare', (v) => restyle(paintIt(design, v)))];
     /** Simple: the rows that decide most, each with a line on what it does; what the lesson or the order turns on; and folded, by name, what else is set on this motor. */
     const few = (): Node[] => {
-      const mission = !sandbox ? missionOf(order.code) : null, chief = mission ? CHOICES.filter((c) => (!c.shown || c.shown(mission.chief)) && c.now(mission.draft) !== c.now(mission.chief) && !isFirst(c.key)).map((c) => c.key) : []; // a contract of the campaign turns on these: the report names them, so Simple has to have their rows
+      const mission = !sandbox ? (missionOf(order.code) ?? specialOf(order.code)) : null, chief = mission ? CHOICES.filter((c) => (!c.shown || c.shown(mission.chief)) && c.now(mission.draft) !== c.now(mission.chief) && !isFirst(c.key)).map((c) => c.key) : []; // a contract of the campaign, or a special one, turns on these: the report names them, so Simple has to have their rows
       const needs = !sandbox ? [...new Set([...orderNeeds(order), ...chief])] : lesson ? lessonNeeds(lesson) : [], under = (keys: Iterable<string>) => [...keys].flatMap((k) => [k, ...(CHOICES.some((c) => c.key === k) ? (optionOf(choiceOf(k), design).sizes ?? []) : [])]), wants = new Set(under([...needs, ...asked]));
       const on = (key: string) => isFirst(key) || wants.has(key), told = says, used = new Set<string>();
       const rows = (p: Item, keys?: string[]): Node[] => { const out: Node[] = [], sizes = sizesOf(p, design, sandbox).filter((f) => on(f.key) && !used.has(f.key) && (!keys || keys.includes(f.key))), put = (f: SizeRow, sub = false) => { used.add(f.key); out.push(told(row(f, sub), f.key)); }; for (const c of choicesOf(p, design)) if (on(c.key) && !used.has(c.key) && (!keys || keys.includes(c.key))) { used.add(c.key); out.push(told(choice(c, part === 'motor' ? labelOf(c) : undefined), c.key)); for (const f of sizesOf(p, design, sandbox)) if (on(f.key) && !used.has(f.key) && optionOf(c, design).sizes?.includes(f.key)) put(f, true); } for (const f of sizes) if (!used.has(f.key)) put(f); return out; };
