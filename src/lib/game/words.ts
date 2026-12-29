@@ -205,7 +205,7 @@ export const WORDS: Record<string, string> = {
   'Burst factor': 'Burst pressure ÷ maximum expected pressure: how many times the highest pressure to expect the motor can take. The line “Burst ÷ maximum expected” is this number, and the order sets its limit.',
   // the special demands of an order
   'Length of the motor': 'From the front plug to the exit of the nozzle, with everything between. The motor has to fit into a place that is already there.',
-  'Particles in the exhaust': 'The share of the exhaust that is solid particles. They make the smoke, and they wear the nozzle.',
+  'Particles in the exhaust': 'The share of the exhaust that is solid particles. They make the smoke. The throat itself is worn by the gas, not by them.',
   'Action time, at least': 'The time while the pressure is above a tenth of its peak, at 20 °C. The customer wants a long push.',
   'Action time, at most': 'The time while the pressure is above a tenth of its peak, at 20 °C. The customer wants a short, hard push.',
   'Growth of the throat': 'How much larger the area of the throat is after the firing. The insert, the gas, the pressure and the time set it.',

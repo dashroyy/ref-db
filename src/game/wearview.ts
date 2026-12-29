@@ -25,7 +25,7 @@ export function makeWearView() {
       panel.replaceChildren(
         h('div', { className: 'scale' }, h('b', {}, 'Wear of the wall'), h('small', { id: 'wv-x' }, times > 1 ? `Loss drawn ${times} times as large as it is` : 'Loss drawn as large as it is'),
           h('div', { className: 'wv-k' }, key('line', 'As it was made'), key('gone', 'Lost'), ...(story.most > 0.005 ? [key('froze', 'Particles frozen on it')] : []), key('mat', W.name, tones.insert), ...(C.name === W.name && tones.cone === tones.insert ? [] : [key('mat', C.name === W.name ? `${C.name}, cone` : C.name, tones.cone)])),
-          h('small', { className: 'hint' }, phone() ? 'An estimate, good to a factor of about 2, with game values.' : 'An estimate, good to a factor of about 2. Its rates are game values, set against firings published by NASA.')),
+          h('small', { className: 'hint' }, phone() ? 'An estimate, good to a factor of 2 to 3, with game values.' : 'An estimate, good to a factor of 2 to 3. Its rates are game values, set against firings published by NASA.')),
         h('dl', { className: 'wv-n' }, row('Throat', now), row('Lost at the throat', gone), ...(story.most > 0.005 ? [row('Particles on it', layer)] : []), row('Deepest loss, at the end', `${liner.lost[i].toFixed(2)} mm`), h('div', { className: 'at' }, whereOf(liner, i, story.before)),
           ...(deep ? [row('Hottest surface of the burn', `${(Math.round(story.hot / 10) * 10).toLocaleString('en-GB')} °C`), row('Spare wall', Number.isFinite(w.margin) ? `${w.margin > 99 ? 'over 99' : w.margin.toFixed(w.margin < 10 ? 1 : 0)} × the loss` : '–')] : [])),
         chart.el);
