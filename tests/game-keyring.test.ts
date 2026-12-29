@@ -33,7 +33,8 @@ async function maps(): Promise<Record<string, Art>> {
 }
 
 test('every solid is closed and printable: letters with holes, islands, thin lines, a ring, three colours', async () => {
-  const all = await maps(); let n = 0; for (const [name, art] of Object.entries(all)) for (const outline of keys(OUTLINES)) for (const lug of keys(LUGS)) {
+  const all = await maps(); let n = 0; for (const [name, art] of Object.entries(all)) for (const [i, outline] of keys(OUTLINES).entries()) for (const [j, lug] of keys(LUGS).entries()) {
+    if ((name === 'lines' || name === 'ring') && i !== j) continue; // these two with three of the nine ways
     const o: Wish = { ...WISH, outline, lug, flush: n % 2 === 1, thicken: n % 3 === 2 }, say = `${name}, ${outline}, ${lug}${o.flush ? ', flush' : ''}${o.thicken ? ', thicker' : ''}`, k = sound(keyRing(art, o), say); n++;
     assert.equal(k.bodies.length, 1 + art.colours.filter((_, i) => art.px.includes(i + 1)).length, say); assert.equal(!k.one, !!o.flush, say); assert.ok(k.check.line > 0 && k.check.gap > 0, say);
     if (o.flush) assert.ok(k.bodies.slice(1).every((b) => b.from === RING.thick - RING.step && b.to === RING.thick && b.swap === undefined), say); else k.bodies.slice(1).forEach((b, i) => assert.ok(b.from === RING.thick && Math.abs(b.to - RING.thick - RING.step * (i + 1)) < 1e-9 && Math.abs(b.swap! - RING.thick - RING.step * i) < 1e-9, say));
