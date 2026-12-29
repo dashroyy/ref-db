@@ -99,8 +99,8 @@ const FIXED: Award[] = [
   a('company', 'grow', 'Out of the shed', 'Grow the company from a small firm into a works.', { shape: 'home', art: 'pine', words: 'A works' }, (s) => growthOf(s.career).index >= 1),
   a('company', 'profit', 'In the black', 'Earn more with a contract than its motors cost to make.', { shape: 'disc', art: 'acorn', words: 'Profit' }, (s) => paid(s, (m) => netOf(m) > 0)),
   a('company', 'loss', 'Expensive lesson', 'Deliver a batch that cost more to make than it paid.', { shape: 'hex', art: 'anchor', words: 'Red ink', thread: '#e58a72' }, (s) => paid(s, (m) => netOf(m) < 0)),
-  a('company', 'league', 'On the table', 'Put your company on the weekly table.', { shape: 'crest', art: 'chevrons', words: 'Listed' }, (s) => s.table),
-  a('company', 'duel', 'Friendly rivalry', 'Send a friend a duel by link, or answer one.', { shape: 'shield', art: 'split', words: 'Duel' }, (s) => s.duels > 0),
+  a('company', 'league', 'On the table', 'Put your company on the weekly table.', { shape: 'crest', art: 'bars', words: 'Listed' }, (s) => s.table),
+  a('company', 'duel', 'Friendly rivalry', 'Send a friend a duel by link, or answer one.', { shape: 'shield', art: 'brackets', words: 'Duel' }, (s) => s.duels > 0),
   a('company', 'keyring', 'Pocket sized', 'Download your logo as a key ring to print.', { shape: 'round', art: 'key', words: 'Key ring' }, (s) => n(s, 'keyring') > 0),
   a('company', 'shared', 'Show your work', 'Share a motor of your own design with other players.', { shape: 'arch', art: 'dart', words: 'Shared' }, (s) => n(s, 'shared') > 0),
 
