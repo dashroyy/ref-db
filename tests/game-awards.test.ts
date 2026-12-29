@@ -105,7 +105,7 @@ test('what the browser keeps already is read: the career, the company, the works
   assert.equal(s.career.done.length, 3); assert.equal(s.career.back?.length, 1); assert.equal(s.company?.mark.art, 'rocket'); assert.equal(s.shop.deals.length, 3); assert.deepEqual(s.lessons, [LESSONS[0].key, LESSONS[1].key]); assert.equal(s.right, 2); assert.deepEqual([...s.routes].sort(), ['lpbf', 'weld']);
   assert.equal(s.near, 0.018); assert.equal(s.duels, 1); assert.equal(s.table, true); assert.deepEqual(s.eggs, EGGS.map((e) => e.key)); assert.equal(s.tally.fired, 14);
   const got = keys(AWARDS.filter((a) => a.has(s))).sort(), hidden = keys(AWARDS.filter((a) => a.hidden));
-  assert.deepEqual(got, ['fired', 'delivered', 'named', 'logo', 'lesson', 'silver', 'gold', 'weathers', 'clean', 'cause', 'routes', 'printed', 'curve', 'c-first', 'machine', 'sold', 'grow', 'profit', 'loss', 'league', 'duel', 'lost', 'nightday', 'infrared', 'back', ...hidden].sort());
+  assert.deepEqual(got, ['fired', 'delivered', 'named', 'logo', 'lesson', 'silver', 'gold', 'weathers', 'clean', 'cause', 'routes', 'printed', 'curve', 'c-first', 'machine', 'sold', 'grow', 'profit', 'loss', 'league', 'duel', 'lost', 'nightday', 'infrared', 'back', ...hidden.filter((k) => k.startsWith('egg'))].sort());
   // the copy of the campaign counts when a page from before it has dropped those results from the career
   const cut = { ...store, [CAREER_KEY]: JSON.stringify(career([done('0-00001', 'silver')])) }; assert.ok(AWARDS.find((a) => a.key === 'c-first')!.has(from(cut)));
   // not on the table: a token without the word, or the word without a token
@@ -152,20 +152,23 @@ test('a store that is broken, or from a later page, is read without a crash and 
 });
 
 test('the hidden ones follow the list of easter eggs: one for each with its own words, and one for all', () => {
-  const hidden = AWARDS.filter((a) => a.hidden); assert.equal(hidden.length, EGGS.length + 1); assert.ok(hidden.every((a) => a.group === 'hidden') && AWARDS.filter((a) => a.group === 'hidden').length === hidden.length);
+  const eggy = (all: Award[]) => all.filter((a) => a.key.startsWith('egg')), hidden = eggy(AWARDS), SECRET = ['keyring', 'model']; assert.equal(hidden.length, EGGS.length + 1); assert.deepEqual(keys(AWARDS.filter((a) => a.hidden)), [...keys(hidden), ...SECRET]); assert.deepEqual(keys(AWARDS.filter((a) => a.group === 'hidden')), keys(AWARDS.filter((a) => a.hidden)));
   for (const [i, e] of EGGS.entries()) { assert.equal(hidden[i].key, `egg-${e.key}`); assert.equal(hidden[i].name, e.name); assert.equal(hidden[i].how, e.say); }
   // the list grows: so do they, in its order, and "all" means all of the longer list
-  const more: Egg[] = [...EGGS, { key: 'duck', name: 'A duck on the pond', say: 'It was here before the range.' }, { key: 'kettlesong', name: 'The kettle sings', say: 'Somebody is always making tea.' }], grown = awardsOf(more), extra = grown.filter((a) => a.hidden);
-  assert.equal(grown.length, AWARDS.length + 2); assert.equal(extra.length, more.length + 1); assert.deepEqual(extra.slice(0, -1).map((a) => [a.name, a.how]), more.map((e) => [e.name, e.say])); assert.deepEqual(keys(grown.filter((a) => !a.hidden)), keys(AWARDS.filter((a) => !a.hidden)));
+  const more: Egg[] = [...EGGS, { key: 'duck', name: 'A duck on the pond', say: 'It was here before the range.' }, { key: 'kettlesong', name: 'The kettle sings', say: 'Somebody is always making tea.' }], grown = awardsOf(more), extra = eggy(grown);
+  assert.equal(grown.length, AWARDS.length + 2); assert.equal(extra.length, more.length + 1); assert.deepEqual(extra.slice(0, -1).map((a) => [a.name, a.how]), more.map((e) => [e.name, e.say])); assert.deepEqual(keys(grown.filter((a) => !a.key.startsWith('egg'))), keys(AWARDS.filter((a) => !a.key.startsWith('egg'))));
   const all = extra.at(-1)!, some = { ...noState(), eggs: EGGS.map((e) => e.key) }, every = { ...noState(), eggs: more.map((e) => e.key) }; assert.equal(all.key, 'eggs'); assert.equal(all.has(some), false, 'the old list is not all of the new one'); assert.equal(all.has(every), true);
   for (const [i, e] of more.entries()) { assert.equal(extra[i].has({ ...noState(), eggs: [e.key] }), true); assert.equal(extra[i].has({ ...noState(), eggs: more.filter((q) => q !== e).map((q) => q.key) }), false); }
   // each has a symbol of its own, on a seal; an egg that is named after a symbol takes that one; and the same egg has the same patch every time
-  assert.equal(extra.find((a) => a.key === 'egg-duck')!.patch.art, 'duck'); assert.ok(extra.every((a) => a.patch.shape === 'seal')); assert.equal(new Set(extra.map((a) => a.patch.art)).size, extra.length); assert.deepEqual(awardsOf(more).map((a) => a.patch), grown.map((a) => a.patch));
-  const many = awardsOf(Array.from({ length: 24 }, (_, i) => ({ key: `egg${i}`, name: `Egg ${i}`, say: 'Found.' }))).filter((a) => a.hidden); assert.equal(many.length, 25); for (const a of many) assert.ok(Object.hasOwn(ARTS, a.patch.art), a.key);
+  assert.equal(extra.find((a) => a.key === 'egg-duck')!.patch.art, 'duck'); assert.ok(extra.every((a) => a.patch.shape === 'seal')); assert.equal(new Set(grown.filter((a) => a.hidden).map((a) => a.patch.art)).size, extra.length + SECRET.length); assert.deepEqual(awardsOf(more).map((a) => a.patch), grown.map((a) => a.patch));
+  const many = eggy(awardsOf(Array.from({ length: 24 }, (_, i) => ({ key: `egg${i}`, name: `Egg ${i}`, say: 'Found.' })))); assert.equal(many.length, 25); for (const a of many) assert.ok(Object.hasOwn(ARTS, a.patch.art), a.key);
   // without eggs there is nothing to find, and nothing that asks for all of them
-  assert.deepEqual(keys(awardsOf([]).filter((a) => a.hidden)), []); assert.equal(awardsOf([]).some((a) => a.group === 'hidden'), false);
+  assert.deepEqual(keys(eggy(awardsOf([]))), []); assert.deepEqual(keys(awardsOf([]).filter((a) => a.group === 'hidden')), SECRET);
+  // the 3D-print files stay for those who find their window: the key ring and the 3D model are hidden too, in the cloth of the hidden ones, and nothing in another group names them
+  for (const k of SECRET) { const a = AWARDS.find((q) => q.key === k)!; assert.equal(a.hidden, true); assert.equal(a.group, 'hidden'); assert.equal(a.patch.thread, undefined, 'the thread of its group'); }
+  for (const a of AWARDS.filter((q) => !q.hidden)) assert.doesNotMatch(`${a.name} ${a.how} ${a.patch.words}`, /key ring|3D model|3D.print(?!ed)|\bSTL\b|\b3MF\b/i, a.key);
   // the page shows a hidden one as "?" until it is held, without its name, its sentence or its patch
-  const page = src('game/awards.ts'); assert.match(page, /open \? a\.name : 'Hidden'/); assert.match(page, /open \? a\.how : /); assert.match(page, /held \? patchOf\(a, widthOf\) : blankOf\(a\)/);
+  const page = src('game/awards.ts'); assert.match(page, /open \? a\.name : 'Hidden'/); assert.match(page, /\.\.\.\(open \? \[h\('small', \{\}, a\.how\)\] : \[\]\)/); assert.match(page, /held \? patchOf\(a, widthOf\) : blankOf\(a\)/);
 });
 
 test('no notice during a count or a firing, and never more than two at once', () => {

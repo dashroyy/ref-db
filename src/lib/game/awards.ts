@@ -8,7 +8,8 @@
 //   hotNow, mayShow          how many notices may come up now: none while a count or a firing has the picture, and never more than two
 //
 // A rule reads a store that is there already wherever one is. Only what nothing records (a firing watched, the infrared view, a film of the plan) is counted, by found.ts.
-// The hidden ones come from EGGS (eggs.ts): one for each, with the egg's own name and sentence, and one for all of them. They show as "?" until they are earned.
+// The hidden ones come from EGGS (eggs.ts): one for each, with the egg's own name and sentence, and one for all of them. Two more are hidden because they would give away the 3D-print files.
+// A hidden one shows as "?", with no name and no sentence, until it is earned.
 // None rewards doing the same thing many times, and none needs a look at the clock. What is held stays held, also when its rule holds no longer (a machine that was sold again).
 
 import { CAMPAIGN_KEY, withCampaign } from './campaign.ts';
@@ -101,7 +102,6 @@ const FIXED: Award[] = [
   a('company', 'loss', 'Expensive lesson', 'Deliver a batch that cost more to make than it paid.', { shape: 'hex', art: 'anchor', words: 'Red ink', thread: '#e58a72' }, (s) => paid(s, (m) => netOf(m) < 0)),
   a('company', 'league', 'On the table', 'Put your company on the weekly table.', { shape: 'crest', art: 'bars', words: 'Listed' }, (s) => s.table),
   a('company', 'duel', 'Friendly rivalry', 'Send a friend a duel by link, or answer one.', { shape: 'shield', art: 'brackets', words: 'Duel' }, (s) => s.duels > 0),
-  a('company', 'keyring', 'Pocket sized', 'Download your logo as a key ring to print.', { shape: 'round', art: 'key', words: 'Key ring' }, (s) => n(s, 'keyring') > 0),
   a('company', 'shared', 'Show your work', 'Share a motor of your own design with other players.', { shape: 'arch', art: 'dart', words: 'Shared' }, (s) => n(s, 'shared') > 0),
 
   a('range', 'lost', 'Louder than planned', 'Lose a motor on the test stand.', { shape: 'triangle', art: 'comet', words: 'Motor lost' }, (s) => n(s, 'lost') > 0 || s.career.done.some((r) => (r.money?.lost ?? 0) > 0) || !!s.career.back?.some((r) => r.money.lost > 0)),
@@ -110,21 +110,25 @@ const FIXED: Award[] = [
   a('range', 'infrared', 'Seeing red', 'Look at your motor through the infrared camera.', { shape: 'hex', art: 'iris', words: 'Infrared', thread: '#e86f55' }, (s) => n(s, 'infrared') > 0),
   a('range', 'film', 'Director’s cut', 'Play the plan on Make, and watch the film to its end.', { shape: 'plate', art: 'turbine', words: 'The film' }, (s) => n(s, 'film') > 0),
   a('range', 'back', 'Return to sender', 'Have a batch sent back by the customer.', { shape: 'diamond', art: 'parachute', words: 'Sent back' }, (s) => !!s.career.back?.length),
-  a('range', 'model', 'Desk model', 'Download your motor as a 3D model.', { shape: 'bolt', art: 'cube', words: '3D model' }, (s) => n(s, 'model') > 0),
   a('range', 'guest', 'Looking over the fence', 'Watch the motor of another company at the range.', { shape: 'arch', art: 'swift', words: 'Visitor' }, (s) => n(s, 'guest') > 0),
 ];
+/** Two that are hidden although no easter egg stands behind them: the 3D-print files are for those who find their window, and an achievement that named them would give them away. They have the cloth and the thread of the hidden ones. */
+const SECRET: Award[] = [
+  a('hidden', 'keyring', 'Pocket sized', 'Download your logo as a key ring to print.', { shape: 'round', art: 'key', words: 'Key ring' }, (s) => n(s, 'keyring') > 0),
+  a('hidden', 'model', 'Desk model', 'Download your motor as a 3D model.', { shape: 'bolt', art: 'cube', words: '3D model' }, (s) => n(s, 'model') > 0),
+].map((q) => ({ ...q, hidden: true as const }));
 /** A contract that asks for the cold and for the heat. */
 function wide(o: Pick<Order, 'tCold' | 'tHot'>) { return o.tCold <= -40 && o.tHot >= 60; }
 
 /** The symbols of the hidden ones. An egg whose key is the name of a symbol takes that one. Every other takes one of these by its key, so the same egg has the same patch on every visit. */
 const ODD: ArtKey[] = ['duck', 'kettle', 'carrot', 'cat', 'robot', 'hare', 'tea', 'butterfly', 'fish', 'chilli', 'clover', 'flower', 'horse', 'bull', 'tractor', 'spiral'];
 const hash = (s: string) => { let v = 2166136261; for (const c of s) v = Math.imul(v ^ c.codePointAt(0)!, 16777619) >>> 0; return v; };
-/** The list with the hidden ones of these eggs: one for each, in their order and with their own words, and one for finding them all. */
+/** The list with the hidden ones of these eggs: one for each, in their order and with their own words, and one for finding them all. The two of SECRET come last. */
 export function awardsOf(eggs: readonly Egg[] = EGGS): Award[] {
   const taken = new Set<ArtKey>(eggs.flatMap((e) => (Object.hasOwn(ARTS, e.key) ? [e.key as ArtKey] : []))), art = (key: string) => { if (Object.hasOwn(ARTS, key)) return key as ArtKey; let i = hash(key) % ODD.length; for (let k = 0; k < ODD.length && taken.has(ODD[i]); k++) i = (i + 1) % ODD.length; taken.add(ODD[i]); return ODD[i]; }, word = (e: Egg) => (e.key.length <= 9 ? e.key : 'Found');
   const each = eggs.map((e): Award => ({ key: `egg-${e.key}`, name: e.name, how: e.say, group: 'hidden', hidden: true, patch: { shape: 'seal', art: art(e.key), words: word(e) }, has: (s) => s.eggs.includes(e.key) }));
-  const every: Award = { key: 'eggs', name: 'Nothing gets past you', how: 'Find every hidden thing in the game.', group: 'hidden', hidden: true, patch: { shape: 'seal', art: 'north', words: 'All found' }, has: (s) => eggs.every((e) => s.eggs.includes(e.key)) };
-  return [...FIXED, ...each, ...(eggs.length ? [every] : [])];
+  const every: Award = { key: 'eggs', name: 'Nothing gets past you', how: 'Find every small surprise that hides in the game.', group: 'hidden', hidden: true, patch: { shape: 'seal', art: 'north', words: 'All found' }, has: (s) => eggs.every((e) => s.eggs.includes(e.key)) };
+  return [...FIXED, ...each, ...(eggs.length ? [every] : []), ...SECRET];
 }
 export const AWARDS = awardsOf();
 
