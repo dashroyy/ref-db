@@ -1,6 +1,7 @@
 // What the player had before. A choice can take more along than itself: a metal that cannot be welded takes the route of the case, another port its sizes. Whoever goes back to the
 // option of before expects the motor of before, not one that only looks like it. And an offer that speaks of the last change has to know that the hand made it.
 // All of it hangs on the designs themselves, so it stays right with Undo and Redo, which put the same ones on the bench again. Nothing of it is part of a design, a link or an order.
+import type { Credit } from './community.ts';
 import { setField } from './contract.ts';
 import { sameDesign } from './link.ts';
 import { ROUTES, LOOKS, addedFor, makeOf, routesFor, type Make } from './make.ts';
@@ -21,15 +22,17 @@ export function widerFrom(past: readonly MotorDesign[], d: MotorDesign): MotorDe
 const KEYS = ['route', 'look', 'proof', 'charge', 'hip'] as const, body = ({ name: _n, paint: _p, ...d }: MotorDesign) => d as MotorDesign;
 /** Which motor came from which. */
 export function makeMemory() {
-  const came = new WeakMap<MotorDesign, { from: MotorDesign; key: string }>(), wish = new WeakMap<MotorDesign, Make>(), asks = new WeakMap<MotorDesign, Ask>(), seen = new WeakSet<MotorDesign>();
+  const came = new WeakMap<MotorDesign, { from: MotorDesign; key: string }>(), wish = new WeakMap<MotorDesign, Make>(), asks = new WeakMap<MotorDesign, Ask>(), afters = new WeakMap<MotorDesign, Credit>(), seen = new WeakSet<MotorDesign>();
   const wants = (d: MotorDesign, m: Make) => { const now = makeOf(d); if (KEYS.some((k) => m[k] !== now[k])) wish.set(d, m); };
   /** How the player wants it made: as it is, but for what a material has forced since. */
   const makeFor = (d: MotorDesign): Make => wish.get(d) ?? makeOf(d);
-  const asked = (from: MotorDesign, d: MotorDesign) => { const q = asks.get(from); if (q) asks.set(d, q); };
+  const asked = (from: MotorDesign, d: MotorDesign) => { const q = asks.get(from); if (q) asks.set(d, q); const c = afters.get(from); if (c) afters.set(d, c); };
   return {
     makeFor, /** Another motor altogether: nothing of the one before it goes on. */ start(d: MotorDesign) { seen.add(d); },
     /** The question to the design helper that this motor, or the draft it began as, is an answer to. */
     ask: (d: MotorDesign) => asks.get(d) ?? null, askFor(d: MotorDesign, q: Ask | null) { if (q) asks.set(d, q); else asks.delete(d); },
+    /** Whose motor this one began as, if it is a copy from the community (community.ts). The line goes along to every motor that is made of it, like the question above. */
+    after: (d: MotorDesign) => afters.get(d) ?? null, afterFor(d: MotorDesign, c: Credit | null) { if (c) afters.set(d, c); else afters.delete(d); },
     /** `d` came out of the list of a choice while `from` was on the bench. */
     took(from: MotorDesign, d: MotorDesign, key: string) { seen.add(from); if (seen.has(d)) return; seen.add(d); asked(from, d); came.set(d, { from, key }); if (from.make || wish.has(from) || !routesFor(d.caseMat ?? 'd6ac').includes(makeOf(from).route)) wants(d, makeFor(from)); /* the usual way of a metal is no wish of the player */ },
     /** `d` came from `from` in any other way. What the player chose for the making counts from now on, and what a material forced does not. */
