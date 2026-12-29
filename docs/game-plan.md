@@ -483,8 +483,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   they burned as fast as the bore, 3 to 6% too much pressure at ignition). The thicker insulation of two takes its room from the gas.
   The march stops a hair before each length of the charge burns out (3 parts in 10,000 of the web), so a pressure that rises to the end
   is read at its top, within 0.05%. Until version 6 of the orders the last frame with all of the charge alight could lie a step of the
-  table earlier: a round bore that burns out all at once peaked up to 1.2% low. Still open: the time of the very last frame can be a whole
-  step late when next to nothing burns in it (1 firing in 90), which moves the total time, and the heat that follows it, but not the action time.
+  table earlier: a round bore that burns out all at once peaked up to 1.2% low. The very last frame lies where the rest of the charge has burned
+  (`restOf` in `portburn.ts`). Until version 7 of the orders it could be a whole step of the table late, which moved the total time and the heat that follows
+  it. Over 1,000 firings the end is now off by 0.02% at the median and 0.2% in 95 of 100, where it was 0.19% and 0.49% (measured against steps 16 times as fine).
   Every length of a charge burns with its own port, also where the numbers of arms differ (five arms drawn by hand before seven slots): between
   every two axes each port takes its own slice (`frontHere` in `grain3d.ts`, and `ringsOf` in `heat.ts` for the case). Until 26 December 2026 the smaller
   sector was used for both, so the length with fewer arms had a wrong area: in the 3 of 180 random motors with two numbers the peak read 1.2, 1.5 and 35% high,
@@ -511,8 +512,20 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   hotter of two places: behind the charge, and at the ends, where the insulation is bare from ignition. The insulation wears
   at the rate of the material library, a quarter of it along the tube (illustrative). Insulation behind the charge meets the
   flame in the last 2% of the burn at the latest (a game value), and then the chamber empties.
-- **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), radiation from the
-  gas, and the heat that charring absorbs. The outside of the case is always in air at 20 °C.
+- **The two ends** are solved apart since version 7 of the orders, and the hotter one counts. At the nozzle end the gas is faster: by the law of the film
+  the heat and the wear there are 1.07 to 1.35 times those at the front. The case there is 1 to 3 °C hotter in most motors. In a very long burn it is the
+  cooler end by a degree or two, because what wears away takes its heat along. A thickness of its own for that end is in Expert only (`aftInsulation`);
+  without it that end is as thick as the front.
+- **The glow of the gas** (`CLOUD` in `heat.ts`, since version 7). Emissivity 1 − exp(−3.47 × (share of particles + 0.1) × mean pressure in MPa × bore in m),
+  a form of NASA SP-8093 (pp. 34 and 35). It gives 0.80 in the sample motor, the value that the nozzle page takes, so the sample motor stays as it was. Only the
+  difference to it counts: film × (h + ε·R) ÷ (h + 0.8·R), with h the film of the flow and R that of a black cloud above a char at 1,500 K. The wear goes with
+  the heat. A clean propellant in a small chamber gets about half the heat of the sample motor's gas, and a smoky one in a wide chamber a fifth more. In the nozzle it counts in front of
+  the throat only, below about Mach 0.8. The 0.1 for the gas itself is our estimate. Neither is checked against a firing: the free temperature readings
+  that we found (NASA TN D-3428, fig. 7) lie behind a throat, where the glow does not count.
+- **Motors of one drawing** do not hold the heat back equally well: ± 10% (two standard deviations, a game value). So the case of a motor differs by about ± 6% of
+  its rise. The scatter of the burn rate, 1%, is split: 0.8 of it is that of the lot, which a batch shares, and 0.6 that of the motor (the squares add up to 1).
+- **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), and the heat that charring absorbs.
+  The outside of the case is always in air at 20 °C.
 - **Infrared on the range:** the full scale is for the flame. A second after burnout the camera goes to the scale of the case by itself, unless the player has set the scale. The table of the graphics card holds two
   numbers for each place (now, and the hottest so far), so anything else reads `field.nozzle` or `field.at()` (`tests/game-soak.test.ts`).
 - **People** (`src/game/crew.ts`, `people.ts`, rules in `src/lib/game/crew.ts`): plain figures without faces at the range and in the hall, seeded per firing and per visit, so `#still` pictures stay the same. Everybody is inside and the doors are shut before ignition; a joke that does not fit the count is left out. In the hall one or two are silly at a time, never in front of the station, and nobody is in the X-ray room while it is on. They are off until the player turns on "People in the scene" in Settings (`refdb-motor-people`); with reduced motion they walk in and nobody clowns.

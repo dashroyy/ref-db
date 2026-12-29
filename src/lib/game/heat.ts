@@ -6,11 +6,12 @@
 // the nozzle is a ring: heat that enters at the bore spreads outwards through an area that grows with the radius. The case is
 // thin against its radius, and counts as flat. What a hot case still holds is in hotwall.ts.
 // At the aft end the gas speeds up to the nozzle, so the insulation there takes more heat and wears faster than at the front.
-// Left out: conduction along the wall, radiation from the gas, the heat that charring absorbs, the wear of the nozzle.
+// The particles in the gas glow onto the wall as well, and the more of them there are along the way of the light, the brighter: see CLOUD.
+// Left out: conduction along the wall, the heat that charring absorbs, the wear of the nozzle.
 // Units: mm, MPa, s, °C in the interface; SI inside.
 
 import { freeAt, portOutline, webTo, type Port } from '../grain.ts';
-import { gasConstant, heatRatio, throatFilm } from '../nozzle.ts';
+import { GLOW, GLOW_MACH, gasConstant, heatRatio, machFromArea, throatFilm } from '../nozzle.ts';
 import { CLOSURES, CASE_METALS, INSERTS, INSULATION, CONES, type Propellant, type Solid } from './stock.ts';
 import { sectorOf, webAt } from '../grain3d.ts';
 import { aftInsulOf, chargeOf, isPlain, each, caseRi, endInsulOf, grainOd, insulOf, liningOd, propOf, segmentsOf, GAME_PROPELLANT, P_AMB, THROAT_WEAR, turnOf, type Firing, type MotorDesign } from './motor.ts';
@@ -20,6 +21,31 @@ import { coverOf, stillOf } from './mount.ts';
 export type { Solid };
 export const RUBBER = INSULATION.epdm.heat, STEEL = CASE_METALS.d6ac.heat, GRAPHITE = INSERTS.graphite.heat, PHENOLIC = CONES.cphen.heat, ALLOY = CLOSURES.al.heat;
 export const T_AIR = 20; // °C
+/**
+ * The glow of the hot particles in the gas, and of the gas itself, onto the insulation. Its emissivity is 1 − exp(−a·Q), and Q is what the light passes: share of particles × pressure (MPa) × bore (m) (NASA SP-8093, pp. 34 and 35).
+ * `gas`: a clean gas glows as if a tenth of it were particles. That gives 0.35 in the sample motor and 0.6 in one twice as wide, close to what the charts for hot water vapour and carbon dioxide give (our estimate). `a` gives the sample motor
+ * the GLOW of 0.8 that the nozzle page takes for an entrance. A bore of 50 mm with many particles at 2 MPa then has under 0.2, and a wide one at a high pressure nearly 1, as the monograph says. `wall`: K, of the char that the glow falls on.
+ * The film of the game stands for the flow and the glow of the sample motor together, less what the charring takes up. The glow of a whole cloud may not simply be added to it, because nothing in this model takes up heat at the char (NASA
+ * SP-8115, eq. 8). So only the difference to the sample counts: h × (h + ε·R) ÷ (h + 0.8·R), with h the film of the flow and R the film that the glow of a black cloud makes. The sample stays where it was. The cleaner, the smaller and the lower in
+ * pressure a motor is, the less heat it gets. The wear goes with the heat (SP-8093, p. 40).
+ */
+export const CLOUD = { a: 3.47, gas: 0.1, wall: 1500 };
+/** The emissivity of the gas in a chamber: share of particles, MPa, and the bore in mm. */
+export const cloudOf = (ash: number, p: number, bore: number) => 1 - Math.exp((-CLOUD.a * (ash + CLOUD.gas) * p * bore) / 1000);
+/** The film that a black cloud at the flame temperature (K) makes by its glow on the char, W/m²K. */
+const glowFilm = (tFlame: number) => (5.67e-8 * (tFlame ** 4 - CLOUD.wall ** 4)) / (tFlame - CLOUD.wall);
+/** The heat behind a cloud of emissivity `e` ÷ that behind the cloud of the sample, where the flow alone has the film `h`, W/m²K. `share`: how much of the glow counts there. */
+const brighter = (h: number, e: number, black: number, share = 1) => (h > 0 ? (h + share * e * black) / (h + share * GLOW * black) : 1);
+/**
+ * The cloud of one motor. `p`: the mean pressure of its burn, MPa, each moment counted by its pressure, so that a long thin tail hardly moves it. `e`: its emissivity at that pressure. One value stands for the whole firing. The wall behind the charge meets the
+ * flame in the last moments, when the cloud thins out, and the thickness that the game asks for there was set without that. `times`: the heat onto a wall ÷ what it would get from the cloud of the sample motor, where the flow alone has the film `h`.
+ */
+export function cloudIn(d: MotorDesign, f: Firing) {
+  const a = f.frames, P = propOf(d), black = glowFilm(P.tFlame); let s = 0, q = 0; for (let i = 1; i < a.length; i++) { const dt = a[i].t - a[i - 1].t, m = (a[i].p + a[i - 1].p) / 2; s += m * dt; q += m * m * dt; }
+  const p = s > 0 ? q / s : a[0].p, e = cloudOf(P.ash, p, liningOd(d)); return { p, e, times: (h: number, share = 1) => brighter(h, e, black, share) };
+}
+/** The heat onto the insulation behind the charge ÷ what it would get from the cloud of the sample motor, at the mean pressure. */
+export function glowOn(d: MotorDesign, f: Firing) { const { p, e, times } = cloudIn(d, f); return { e, times: times(bartz(p, d.throatD, propOf(d)) * heatRatio(Math.max(1, liningOd(d) / d.throatD) ** 2)) }; }
 const H_AIR = 12, H_STILL = 5; // W/m²K, outside in air, and inside after the burn
 
 type Gas = Pick<Propellant, 'gamma' | 'cStar' | 'tFlame'>;
@@ -140,12 +166,12 @@ const less = (s: Spot, cover: number): Spot => (cover ? { ...s, char: Math.max(0
 const heldBy = (q: ReturnType<typeof insulOf>, k = 1) => (k === 1 ? q : { ...q, heat: { ...q.heat, k: q.heat.k / k, rho: q.heat.rho * k }, erosion: q.erosion / k });
 /** Solves places of the case of one motor. The gas gives the wall `heat` times what the Bartz correlation says. With a `run` the temperatures through the wall are kept, of every second step, and with a `trace` that of the metal at every step. */
 function solver(d: MotorDesign, f: Firing, metal: Solid, fine = 1, heat = 1) {
-  const P = propOf(d), rubber = heldBy(insulOf(d), f.insul), gas = gasIn(d, f), film = bartz(1, d.throatD, P), k0 = GRID.rubber * fine, k1 = GRID.metal * fine;
+  const P = propOf(d), rubber = heldBy(insulOf(d), f.insul), gas = gasIn(d, f), film = bartz(1, d.throatD, P), k0 = GRID.rubber * fine, k1 = GRID.metal * fine, more = cloudIn(d, f).times;
   return (q: Place, run?: Run, trace?: Trace): Spot => {
-    const from = Math.min(q.from, gas.end), last = gas.end + Math.max(COOL, (0.6 * (q.t / 1000) ** 2 * rubber.heat.rho * rubber.heat.cp) / rubber.heat.k), Rg = caseRi(d) - q.t, hc = heat * film * heatRatio(q.ratio ?? Math.max(1, (2 * Rg) / d.throatD) ** 2);
-    const { open } = q, rush = open && ((t: number) => heat * film * heatRatio(Math.max(1, open(t))));
+    const from = Math.min(q.from, gas.end), last = gas.end + Math.max(COOL, (0.6 * (q.t / 1000) ** 2 * rubber.heat.rho * rubber.heat.cp) / rubber.heat.k), Rg = caseRi(d) - q.t, hc = film * heatRatio(q.ratio ?? Math.max(1, (2 * Rg) / d.throatD) ** 2);
+    const { open } = q, rush = open && ((t: number) => film * heatRatio(Math.max(1, open(t)))), flow = (t: number) => (rush && t >= q.from ? rush(t) : hc) * gas.p(t) ** 0.8; // what the flow alone would give, W/m²K
     const times = steps(q.still ? { ...GRID, before: 6 * GRID.before } : GRID, from, gas, last, fine), spot: Spot = { peak: f.tempC, char: 0, worn: 0, skin: f.tempC, end: f.tempC, when: 0, rising: false }, metalT: Trace = { t: times, T: new Float64Array(times.length) };
-    march([{ m: rubber.heat, t: q.t }, { m: metal, t: d.wall }], [k0, k1], times, (t) => (t >= q.from ? (rush ? rush(t) : hc) * gas.p(t) ** 0.8 : q.still ? q.still * hc * gas.p(t) ** 0.8 : 0), f.tempC, 0.85, P.tFlame - 273, (t) => (q.still && t < q.from ? 0 : 1) * q.flow * rubber.erosion * (gas.p(t) / THROAT_WEAR.pRef) ** THROAT_WEAR.m, (T, worn, s) => {
+    march([{ m: rubber.heat, t: q.t }, { m: metal, t: d.wall }], [k0, k1], times, (t) => { const h = t >= q.from || q.still ? flow(t) : 0; return h * heat * more(h) * (t >= q.from ? 1 : q.still ?? 0); }, f.tempC, 0.85, P.tFlame - 273, (t) => (q.still && t < q.from ? 0 : 1) * q.flow * rubber.erosion * (gas.p(t) / THROAT_WEAR.pRef) ** THROAT_WEAR.m * more(flow(t)), (T, worn, s) => {
       metalT.T[s] = T[k0]; if (times[s] <= gas.end + 1e-9) spot.end = T[k0]; spot.peak = Math.max(spot.peak, T[k0]); spot.skin = Math.max(spot.skin, T[k0 + k1]); spot.worn = worn;
       let i = k0; while (i >= 0 && T[i] < rubber.char) i--; if (i >= 0) spot.char = Math.max(spot.char, worn + ((q.t - worn) * (i === k0 ? k0 : i + (T[i] - rubber.char) / (T[i] - T[i + 1]))) / k0);
       if (!run || (s % 2 && s < times.length - 1)) return; const out = new Float32Array(DEPTHS), skip = q.out ?? 0, step = (q.t - skip + d.wall) / (DEPTHS - 1); run.times.push(times[s]); run.rows.push(out);
@@ -204,8 +230,8 @@ export interface Heat {
   nozzleAt(t: number, out?: Float32Array): Float32Array; // STATIONS rows of DEPTHS, from the gas wall to 60 mm deep
   behind: ThroatMetal | null; // the metal behind the throat, if one of the stations is at the throat
 }
-/** One place of the nozzle: area ratio A/At there, the wall behind it, and the radius of its gas side in mm (without one the wall is flat). At the `throat` the last layer is the metal of the closure. */
-export interface Station { ratio: number; layers: Layer[]; r?: number; throat?: boolean }
+/** One place of the nozzle: area ratio A/At there, the wall behind it, and the radius of its gas side in mm (without one the wall is flat). At the `throat` the last layer is the metal of the closure. `before`: in front of the throat, where the wall sees the cloud in the chamber as long as the gas is slower than about Mach 0.8. */
+export interface Station { ratio: number; layers: Layer[]; r?: number; throat?: boolean; before?: boolean }
 /**
  * The metal of the closure behind the throat insert and its sleeve, °C: when the burn ends, and at its hottest, `when` s from ignition. It is read at a
  * node inside the metal, so the steep step through the sleeve beside it never mixes in. `at` gives it at any time, for a sensor. For information only:
@@ -217,12 +243,12 @@ export interface ThroatMetal { end: number; peak: number; when: number; rising: 
 const when = (times: number[], t: number) => { const x = Math.max(0, Math.min(times[times.length - 1] - 1e-9, t)); let a = 0, b = times.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (times[m] <= x) a = m; else b = m; } return [a, (x - times[a]) / (times[b] - times[a])] as const; };
 /** Solves places of the nozzle of one motor. The metal behind the throat gets hottest late, so that place is followed for longer than the pictures need. */
 function nozzleSolver(d: MotorDesign, f: Firing) {
-  const P = propOf(d), gas = gasIn(d, f), film = bartz(1, each(d, d.throatD), P), shown = steps(NOZZLE_GRID, 0, gas, gas.end + COOL), later = Array.from({ length: LATER }, (_, i) => gas.end + COOL + 1500 * (d.caseOd / 200) ** 2 * ((i + 1) / LATER) ** 1.5); // the time that heat takes grows as the square of the size
+  const P = propOf(d), gas = gasIn(d, f), more = cloudIn(d, f).times, film = bartz(1, each(d, d.throatD), P), shown = steps(NOZZLE_GRID, 0, gas, gas.end + COOL), later = Array.from({ length: LATER }, (_, i) => gas.end + COOL + 1500 * (d.caseOd / 200) ** 2 * ((i + 1) / LATER) ** 1.5); // the time that heat takes grows as the square of the size
   return (q: Station): Run & { behind: ThroatMetal | null } => {
     const layers = q.layers, cells = cellsOf(layers, 48), X = [0]; layers.forEach((l, j) => { const a = X[X.length - 1]; for (let i = 1; i <= cells[j]; i++) X.push(a + (l.t * i) / cells[j]); });
     const at = Array.from({ length: DEPTHS }, (_, i) => Math.max(1, X.findIndex((v) => v >= Math.min(X[X.length - 1], (60 * i) / (DEPTHS - 1)) - 1e-9))), share = at.map((j, i) => Math.min(1, ((60 * i) / (DEPTHS - 1) - X[j - 1]) / (X[j] - X[j - 1])));
-    const h = film * heatRatio(Math.max(1, q.ratio)), times = q.throat ? [...shown, ...later] : shown, rows: Float32Array[] = [], node = X.length - cells[cells.length - 1], metal: Trace = { t: times, T: new Float64Array(times.length) }; let end = f.tempC; // the first node inside the last layer
-    march(layers, cells, times, (t) => h * gas.p(t) ** 0.8, f.tempC, 0.85, P.tFlame - 273, () => 0, (T, _, s) => {
+    const h = film * heatRatio(Math.max(1, q.ratio)), slow = q.before ? Math.min(1, Math.max(0, (GLOW_MACH + 0.1 - machFromArea(Math.max(1, q.ratio), P.gamma, false)) / 0.2)) : 0, times = q.throat ? [...shown, ...later] : shown, rows: Float32Array[] = [], node = X.length - cells[cells.length - 1], metal: Trace = { t: times, T: new Float64Array(times.length) }; let end = f.tempC; // the first node inside the last layer
+    march(layers, cells, times, (t) => { const now = h * gas.p(t) ** 0.8; return slow ? now * more(now, slow) : now; }, f.tempC, 0.85, P.tFlame - 273, () => 0, (T, _, s) => {
       metal.T[s] = T[node]; if (times[s] <= gas.end + 1e-9) end = T[node]; if (s >= shown.length) return;
       const out = new Float32Array(DEPTHS); for (let i = 0; i < DEPTHS; i++) { const j = at[i]; out[i] = T[j - 1] + share[i] * (T[j] - T[j - 1]); } rows.push(out);
     }, q.r);
