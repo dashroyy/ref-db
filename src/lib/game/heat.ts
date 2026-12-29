@@ -213,8 +213,8 @@ export function bondOf(d: MotorDesign, f: Firing, metal: Solid = STEEL, fine = 1
 }
 /** The hottest the case gets behind its insulation, °C, for a firing that starts at the temperature of the motor. */
 export const bondPeakOf = (d: MotorDesign, f: Firing, metal: Solid = STEEL) => bondOf(d, f, metal).peak;
-/** The temperatures through the wall at the front end of the motor, where the insulation is bare from ignition: rows of DEPTHS values at equal depths from the gas to the air, at `times`. For a picture of them (works.ts). */
-export const endsRun = (d: MotorDesign, f: Firing, metal: Solid = STEEL): Run & { spot: Spot } => { const run: Run = { times: [], rows: [] }, spot = solver(d, f, metal)(frontOf(d), run); return { ...run, spot }; };
+/** The temperatures through the wall at the nozzle end of the motor, where the insulation is bare from ignition: rows of DEPTHS values at equal depths from the gas to the air, at `times`. For a picture of them (works.ts). */
+export const endsRun = (d: MotorDesign, f: Firing, metal: Solid = STEEL): Run & { spot: Spot } => { const run: Run = { times: [], rows: [] }, spot = solver(d, f, metal)(aftOf(d), run); return { ...run, spot }; };
 const TIMES = 10; // of contact with the flame that are solved for each thickness of the insulation
 /** Rows of the case. Behind the charge: `RUNS`, the later the flame comes the higher, the first half under the thicker insulation and the second half under the usual one. Then the front end of the motor, the part inside the closure, where no gas comes, and the aft end. */
 export const RUNS = 2 * TIMES, ROWS = RUNS + 3, AFT = RUNS + 2;
