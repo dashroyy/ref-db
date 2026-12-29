@@ -73,7 +73,7 @@ export const entries = (list: Entry[], q: string): Answer[] => {
     const list = e.k === 'standard' || e.k === 'alloy';
     if (e.k === 'game' && !words.some((w) => w.length > 3 && (e.w ?? '').split(' ').some((x) => x.startsWith(w)))) return answer(e, 0); // "rocket design" asks for a topic
     if (e.k === 'alloy' && !words.some((w) => bare(w).length > 1)) return answer(e, 0);
-    return answer(e, Math.max(score(words, e.t, list ? e.s : e.w, e.k === 'tool' ? e.s : ''), long && e.n ? score(words, e.n) : 0));
+    return answer(e, Math.max(score(words, e.t, list ? e.s : e.w, e.k === 'tool' || e.k === 'game' ? e.s : ''), long && e.n ? score(words, e.n) : 0));
   }).filter((a) => a.score > 0).sort((x, y) => y.score - x.score);
 };
 

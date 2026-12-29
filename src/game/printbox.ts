@@ -2,6 +2,7 @@
 import type { MotorDesign } from '../lib/game/motor.ts';
 import type { Pt } from '../lib/game/outline.ts';
 import { h } from './dom.ts';
+import { tally } from './found.ts';
 import { ABOUT, PRINT, bentPort, printFile, printSet, stlFile, wayIn, type Part, type PrintSet, type Printing } from './print.ts';
 import { makeWindow } from './report.ts';
 
@@ -52,7 +53,7 @@ export function makePrintBox(design: () => MotorDesign) {
   const told = () => { const notes = [...(set?.notes ?? []), ...(set && format === 'step' && bentPort(set) ? ['The port gets wider along the charge. Where its smooth line bends tightly, the STEP file has narrow flat faces in place of a round one.'] : [])]; said.replaceChildren(...notes.map((t) => h('p', {}, t))); said.hidden = !notes.length; };
   const give = async () => {
     if (!set) return; const f = FORMATS[format], s = set; save.disabled = true; save.textContent = 'Making the file …'; went.textContent = ''; await new Promise((r) => setTimeout(r, 30)); // the words first: a large motor takes a moment
-    try { const a = h('a', { href: URL.createObjectURL(new Blob([await f.file(s, { ...o }, name())], { type: f.type })), download: `${name().replace(/[^\w-]+/g, '-')}${f.ends}` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch { went.textContent = `The ${f.name} file could not be made. Try again, or take another format.`; } choose(format);
+    try { const a = h('a', { href: URL.createObjectURL(new Blob([await f.file(s, { ...o }, name())], { type: f.type })), download: `${name().replace(/[^\w-]+/g, '-')}${f.ends}` }); a.click(); tally('model'); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch { went.textContent = `The ${f.name} file could not be made. Try again, or take another format.`; } choose(format);
   };
   const went = h('p', { role: 'status', className: 'print-went' }), what = h('p', { className: 'print-what' }), lie = h('select', { onchange: () => { lying = o.together = lie.value === 'together'; } }, h('option', { value: 'plate' }, 'Side by side, to print'), h('option', { value: 'together' }, 'Put together, to look at'));
   const keys = (Object.keys(FORMATS) as Format[]).map((k) => h('button', { type: 'button', 'data-k': k, onclick: () => { went.textContent = ''; choose(k); if (k === 'step') void import('./cad.ts').catch(() => {}); } }, FORMATS[k].name));
