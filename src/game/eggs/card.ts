@@ -10,7 +10,7 @@ const STAY = 9000, CSS = `
 #egg.in { animation: egg-in 0.26s ease-out; } @keyframes egg-in { from { opacity: 0; transform: translate(-50%, 0.8rem); } }
 #egg .egg-k { margin: 0 0 0.15rem; padding: 0; color: var(--muted); font-size: var(--small); letter-spacing: 0.08em; text-transform: uppercase; } #egg .egg-k i { font-style: normal; color: #f3a04a; }
 #egg b { display: block; font: 600 var(--big)/1.2 var(--title); letter-spacing: 0.02em; } #egg .egg-s { margin: 0.25rem 0 0; padding: 0; }
-#egg .egg-art { margin: 0.1rem -2.9rem 0.8rem 0; padding: 0.7rem 0.9rem 0.5rem; background: #e7e5dd; border: 1px solid #8f8c84; } #egg .egg-art svg { display: block; width: 100%; height: auto; }
+#egg .egg-art { margin: 0.1rem -2.9rem 0.8rem 0; padding: 0.7rem 3.2rem 0.5rem 0.9rem; background: #e7e5dd; border: 1px solid #8f8c84; } #egg.art button { color: #4a4640; } #egg.art button:hover { color: #000; border-color: #8f8c84; } #egg .egg-art svg { display: block; width: 100%; height: auto; }
 #egg button { position: absolute; top: 0.4rem; right: 0.4rem; width: var(--key); height: var(--key); padding: 0; background: none; border: 1px solid transparent; color: var(--muted); font: 400 2rem/1 var(--ui); cursor: pointer; } #egg button:hover { color: var(--ink); border-color: var(--line2); }
 .phone #egg { bottom: 1rem; } #egg.art { width: min(40rem, calc(100% - 2.4rem)); }`;
 let home: HTMLElement | null = null, calm = () => false, box: HTMLElement | null = null, timer = 0;

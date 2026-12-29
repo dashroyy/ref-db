@@ -179,7 +179,7 @@ function start() {
   const compiling = function* (): Steps<void> { const { scene } = theRange(); for (const o of [...scene.children]) { let lamp = false; o.traverse((q) => { lamp ||= (q as THREE.Light).isLight; }); if (lamp) continue; renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, cam, scene); renderer.setRenderTarget(null); yield; } }; let compiled: Steps<void> | null = null, done = false;
   const range = new Proxy({} as Yard, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(LENS, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
-  const eggs = startEggs({ canvas, stage, cam, range: () => (ready && mode === 'range' ? yard!.eggs : null), plain: () => view === 'normal', calm: () => calm });
+  const eggs = startEggs({ canvas, stage, cam, range: () => (ready && mode === 'range' ? yard!.eggs : null), hall: () => (hallView.on ? hallView.hall : null), plain: () => view === 'normal', calm: () => calm });
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
   // frame a second is drawn in any case. What the player does, and what moves by itself, asks without help.
   let asked = 20, turning = 0, stale = true, touched = performance.now(); const wake = (frames = 4) => { asked = Math.max(asked, frames); };
@@ -973,7 +973,7 @@ function start() {
   let drawn = 0, since = 0;
   /** One step of everything, and the picture of it. With `draw` null the picture is left as it is when nothing in it has changed. Returns true if it was drawn. */
   const frame = (dt: number, draw: boolean | null = true): boolean => {
-    tellPerson(); clock += dt; ctl.update(); stepLost(dt); eggs.frame(); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
+    tellPerson(); clock += dt; ctl.update(); stepLost(dt); eggs.frame(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'range') { range.people.many = folkMany(); range.people.quiet = reduce && calm; }
     if (making && hallView.raise()) { busy = true; since = 0; }
