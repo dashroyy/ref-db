@@ -4,6 +4,7 @@
 // The picture of the surroundings (scene.environment) knows no place: it lights a face under the roof like one in the open, from a sky and an even lit floor. With the grid, the sky's part counts by
 // what a place sees of the sky, and the floor's part goes, because the grid holds what the real ground and walls send back there: less under a roof or over wet ground, more beside a sunlit wall or in
 // the pool of a lamp. The shade close to things (shade.ts) darkens it like all light from the surroundings.
+// The same lines make things wet in the rain (SHEEN below), because the grid knows what stands under a roof.
 import * as THREE from 'three';
 import { EACH, gather, hallBodies, layout, lightOn, mend, patchesOf, probes, rangeGround, type Body, type Floor, type Grid, type Light, type Patches, type V3 } from '../lib/game/bounce.ts';
 import { solidsOf } from '../lib/game/around.ts';
@@ -14,7 +15,7 @@ const HEAD = /* glsl */ `
 #define BOUNCED
 #define FLOOR_BACK ( 1.0 - uBounceK.y )
 uniform highp sampler3D uBounce, uFlameBack; uniform vec3 uBounceAt, uBounceBy, uBounceN, uFlameC, uBounceSky, uBounceFloor; uniform float uBounceWet; uniform vec2 uBounceK; // uBounceK: how much of it shows (0 in the views of a sensor), and whether the flame's share is in it
-vec3 bounceKeep_ = vec3(1.0), filmRadiance_ = vec3(0.0); float skyOpen_ = 1.0, wetFilm_ = 0.0; // wetFilm_: how much of a film of water lies on this face, and filmRadiance_: what that film mirrors (below). what is left of the light of the surroundings on this face (kept() in lib/game/bounce.ts), and the share of the sky that it sees
+vec3 bounceKeep_ = vec3(1.0), filmRadiance_ = vec3(0.0); float skyOpen_ = 1.0, wetFilm_ = 0.0; // bounceKeep_: what is left of the light of the surroundings on this face (kept() in lib/game/bounce.ts). skyOpen_: the share of the sky that it sees. wetFilm_: how much of a film of water lies on it, and filmRadiance_: what that film mirrors (SHEEN below)
 vec3 bounced(vec3 view, vec3 N){ vec3 e = vec3(0.0); if (uBounceK.x > 0.0) {
   vec3 n = normalize((vec4(N, 0.0) * viewMatrix).xyz), q = (cameraPosition - (vec4(view, 0.0) * viewMatrix).xyz + n * 0.3 - uBounceAt) * uBounceBy, in_ = clamp(q, vec3(0.0), uBounceN - 1.0), t = (in_ + 0.5) / uBounceN, w = n * n, off = abs(q - in_) / uBounceBy;
   vec3 sx = vec3((t.x + (n.x < 0.0 ? 0.0 : 1.0)) / 6.0, t.yz), sy = vec3((t.x + (n.y < 0.0 ? 2.0 : 3.0)) / 6.0, t.yz), sz = vec3((t.x + (n.z < 0.0 ? 4.0 : 5.0)) / 6.0, t.yz); // the three sides of the probes that this face is turned to
@@ -46,9 +47,9 @@ export type Bounce = ReturnType<typeof makeBounce>;
 export function makeBounce(scene: THREE.Scene, first: Grid) {
   let G = first; const n = probes(G), w = 6 * G.nx, blank = () => { const t = new THREE.Data3DTexture(new Uint16Array(4 * w * G.ny * G.nz), w, G.ny, G.nz); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
   const world = blank(), flame = blank(), u = { uBounce: { value: world }, uFlameBack: { value: flame }, uBounceAt: { value: new THREE.Vector3(G.x0, G.y0, G.z0) }, uBounceBy: { value: new THREE.Vector3(1 / G.dx, 1 / G.dy, 1 / G.dz) }, uBounceN: { value: new THREE.Vector3(G.nx, G.ny, G.nz) }, uFlameC: { value: new THREE.Color(0, 0, 0) }, uBounceSky: { value: new THREE.Vector3(1, 1, 1) }, uBounceFloor: { value: new THREE.Vector3(0, 0, 0) }, uBounceWet: { value: 0 }, uBounceK: { value: new THREE.Vector2(0, 0) } };
-  let on = false, shown = true, has = false, hasFlame = false, P: Patches | null = null, bodies: readonly Body[] = []; const all = new Set<THREE.Material>();
+  let on = false, shown = true, has = false, hasFlame = false, wetNow = 0, P: Patches | null = null, bodies: readonly Body[] = []; const all = new Set<THREE.Material>();
   interface Job { E: Float32Array; out: Float32Array; next: number; to: THREE.Data3DTexture; open: boolean; done: () => void }
-  const jobs: { world?: Job; flame?: Job } = {}, level = () => { u.uBounceK.value.set(on && shown && has ? 1 : 0, on && shown && has && hasFlame ? 1 : 0); };
+  const jobs: { world?: Job; flame?: Job } = {}, level = () => { u.uBounceK.value.set(on && shown && has ? 1 : 0, on && shown && has && hasFlame ? 1 : 0); u.uBounceWet.value = on && shown ? wetNow : 0; };
   const write = (j: Job) => { const t = layout(G, mend(G, j.out)), d = j.to.image.data as unknown as Uint16Array; for (let i = 0; i < t.length; i++) d[i] = THREE.DataUtils.toHalfFloat(!j.open && i % 4 === 3 ? 1 : t[i]); j.to.needsUpdate = true; j.done(); level(); };
   /** A lit material reads the grid while this is on. When it is off, the material is as it was. */
   const take = (m: THREE.MeshStandardMaterial) => {
@@ -69,7 +70,7 @@ export function makeBounce(scene: THREE.Scene, first: Grid) {
     light(lights: readonly Light[], sky: V3 | null = null, floor: V3 | null = null) { if (!P) return; jobs.world = { E: lightOn(P, lights, bodies, sky ? 2 : 4), out: new Float32Array(EACH * n), next: 0, to: world, open: !!sky, done: () => { has = true; u.uBounceSky.value.set(...(sky ?? [1, 1, 1])); u.uBounceFloor.value.set(...(floor ?? [0, 0, 0])); } }; },
     /** Where the flame lies, as a line. Its bounce is worked out for 1 cd and follows `fire`. Without a line there is none. */
     flameAt(line: readonly [V3, V3] | null) { delete jobs.flame; if (!P || !line) { hasFlame = false; level(); return; } jobs.flame = { E: lightOn(P, [{ line, I: [1, 1, 1] }], bodies), out: new Float32Array(EACH * n), next: 0, to: flame, open: true, done: () => { hasFlame = true; } }; },
-    /** How wet things under the open sky are, 0 to 1 (wetter() in lib/game/bounce.ts). */ wet(v: number) { u.uBounceWet.value = v; },
+    /** How wet things under the open sky are, 0 to 1 (wetter() in lib/game/bounce.ts). */ wet(v: number) { wetNow = v; level(); },
     /** The light of the flame now: its colour times its candelas. */
     fire(c: THREE.Color, k: number) { u.uFlameC.value.setRGB(c.r * k, c.g * k, c.b * k); },
     /** Works for about `ms` milliseconds on what is still to be worked out; all of it with Infinity. */

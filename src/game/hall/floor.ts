@@ -10,7 +10,7 @@ export function makeFloor(S: Surface) {
   const u = { uAreas: { value: Array.from({ length: AREAS }, () => new THREE.Vector4(0, 0, -1, 0)) }, uKinds: { value: new Array(AREAS).fill(0) as number[] }, uGlass: { value: 1 } };
   const LOOK = /* glsl */ `
     float worn_(vec2 p){ return 0.55 * texture2D(uTile, p / 6.7 + 0.13).r + 0.45 * texture2D(uTile, mat2(0.8, 0.6, -0.6, 0.8) * p / 2.3).r; }`;
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); m.userData.more = u; m.userData.key = 'floor';
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); m.userData.more = u; m.userData.key = 'floor'; m.defines = { ...m.defines, OWN_WET: 1 }; /* its mirror is its own: no reflections of the screen on top (shade.ts) */
   S.take(m, false, { head: /* glsl */ `uniform vec4 uAreas[${AREAS}]; uniform float uKinds[${AREAS}], uGlass; ${LOOK}
       float strip(float d, float w, float px){ return (1.0 - smoothstep(w - 0.6 * px, w + 0.6 * px, d)) * min(1.0, 2.0 * w / px); }`,
     map: /* glsl */ `vec2 P = vHall.xz; float px = max(length(dFdx(P)), length(dFdy(P))) + 1e-5; vec4 near_ = texture2D(uTile, P / 0.83), mid_ = texture2D(uTile, mat2(0.6, -0.8, 0.8, 0.6) * P / 3.1); float wide_ = texture2D(uTile, P / 13.0 + 0.4).r, worn = worn_(P);
