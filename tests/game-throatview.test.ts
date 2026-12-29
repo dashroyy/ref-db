@@ -9,6 +9,7 @@ import { resultsOf } from '../src/lib/game/results.ts';
 import { lookFor } from '../src/lib/game/asking.ts';
 import { glossary } from '../src/lib/game/glossary.ts';
 import { throatByTrace } from '../src/lib/game/throatread.ts';
+import { SHAPES, shotOf } from '../src/lib/game/works.ts';
 
 const at = (d: MotorDesign, wear = 1) => { const bb = burnBackOf(d), f = fire(d, { tempC: 20, holds: true, wear }, bb); return { d, bb, f }; }, near = (a: number, b: number, tol: number, m = '') => assert.ok(Math.abs(a - b) <= tol, `${m} ${a} vs ${b}`);
 const KEYS = ['opens', 'wear-rate', 'throat-hot', 'deepest', 'liner', 'opening', 'isp-throat'], S = at(SANDBOX), W = at(choose(SANDBOX, 'insert', 'tungsten')), M = at(choose(SANDBOX, 'insert', 'moulded'));
@@ -44,6 +45,15 @@ test('the throat from thrust ÷ pressure: exact on an exact record, and with gau
     }
     assert.ok(out <= 1, `${d.insert}: ${out} of ${of} outside two standard deviations`);
   }
+});
+
+test('the words beside the numbers: when the wear counts as begun, where carbon changes over, and the layer in the picture of the word', () => {
+  // the first hundredth of a millimetre, and not a moment at which the rate was touched
+  const q = throatOf(S.d, S.f)!, L = q.log, i = L.t.findIndex((t) => t >= q.starts), how = (k: string) => resultsOf({ d: S.d, f: S.f, bb: S.bb, tempC: 20, dry: 18 }).find((r) => r.key === k)!.how.join(' '); assert.ok(L.lost[i] >= 0.01 && L.lost[i - 1] < 0.012, `${L.lost[i - 1]} and ${L.lost[i]} mm`); assert.match(how('opens'), /0\.01 mm of the wall is gone/); assert.match(how('wear-rate'), /In this model bulk graphite/); assert.match(resultsOf({ d: S.d, f: S.f, bb: S.bb, tempC: 20, dry: 18 }).find((r) => r.key === 'wear')!.how.join(' '), /factor of 2 to 3/);
+  // an exhaust with next to no particles leaves no layer to speak of, so nothing is said to cover a metal behind it
+  const clean = at(choose({ ...SANDBOX, propellant: 'k' } as MotorDesign, 'insert', 'tungsten')), say = (m: typeof clean) => resultsOf({ d: m.d, f: m.f, bb: m.bb, tempC: 20, dry: 18 }).find((r) => r.key === 'wear-rate')?.say ?? ''; assert.doesNotMatch(say(clean), /frozen|deposit/); assert.ok(throatOf(clean.d, clean.f)!.most < 0.005);
+  // Guide's picture of the frozen layer says that this small throat keeps it
+  const end = throatOf(SHAPES.end, shotOf(SHAPES.end))!; assert.ok(end.most > 0.15 && end.dep > 0.6 * end.most, `${end.dep} of ${end.most} mm is left`); assert.ok(end.after - end.least < 0.4 * (end.before - end.least), 'and the throat stays narrower than it was made');
 });
 
 test('Guide knows the words of the wear: each is found first by its own name and by a question, and is short', () => {

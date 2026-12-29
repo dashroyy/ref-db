@@ -20,10 +20,10 @@ export const SMALL: MotorDesign = { ...CASE, endInsulation: 8, port: { kind: 'ci
 export const EVEN: MotorDesign = { ...SMALL, segments: 2, ends: 2, throatD: 30.7, exitD: 86.9 };
 export type Shape = 'round' | 'star' | 'slots' | 'end';
 export const SHAPES: Record<Shape, MotorDesign> = {
-  round: { ...SMALL, insert: 'tungsten', throatD: 36.1, exitD: 102.1 }, // the same insert in all four, one that hardly wears: only the hole differs
-  star: { ...SMALL, insert: 'tungsten', port: { kind: 'star', points: 6, tipD: 120, valleyD: 60, open: 0.4, fillet: 4 }, throatD: 36.1, exitD: 102.1 },
+  round: { ...SMALL, insert: 'tungsten', throatD: 36, exitD: 101.8 }, // the same insert in all four, one that hardly wears: only the hole differs
+  star: { ...SMALL, insert: 'tungsten', port: { kind: 'star', points: 6, tipD: 120, valleyD: 60, open: 0.4, fillet: 4 }, throatD: 36, exitD: 101.8 },
   slots: { ...SMALL, insert: 'tungsten', port: { kind: 'slots', slots: 8, coreD: 50, slotW: 8, slotD: 164 }, throatD: 51.9, exitD: 146.8 },
-  end: { ...SMALL, insert: 'tungsten', port: { kind: 'end' }, throatD: 11.3, exitD: 32 },
+  end: { ...SMALL, insert: 'tungsten', port: { kind: 'end' }, throatD: 11, exitD: 31.1 },
 };
 const keep = <A, B>(f: (a: A) => B) => { const all = new Map<string, B>(); return (a: A) => { const k = JSON.stringify(a); let v = all.get(k); if (!v) all.set(k, (v = f(a))); return v; }; };
 /** A firing at 20 °C. Without `holds` the case can burst. */
