@@ -104,24 +104,28 @@ export const builtOn = (c: Credit) => `Built on ${c.name} by ${c.company}`;
 export const afterOf = (c: Credit) => `after ${c.name} by ${c.company}`;
 /** One short text for one motor, whatever its name and paint: a sum over idOf (FNV-1a). Two motors with one sum are rare, and harmless here. */
 export const motorKey = (d: MotorDesign): string => { const s = idOf(d); let n = 0x811c9dc5; for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 0x01000193) >>> 0; return n.toString(36).padStart(7, '0'); };
-/** The credits that a browser keeps. `now`: that of the motor in the sandbox, which changes with every size that is moved. `kept`: those of designs that were saved, the newest last. */
-export interface Credits { now: [key: string, c: Credit] | null; kept: [key: string, c: Credit][] }
-export const CREDITS_KEY = 'refdb-motor-after', MOST_CREDITS = 40;
+/** The credits that a browser keeps, each with the key of its motor. `now`: those of the motors on the benches, the one in the sandbox and those of the contracts: such an entry moves on with every change of its motor.
+ *  `kept`: those of designs that were saved, which stay until newer ones push them out. The newest last. */
+export interface Credits { now: [key: string, c: Credit][]; kept: [key: string, c: Credit][] }
+export const CREDITS_KEY = 'refdb-motor-after', MOST_CREDITS = 40, MOST_BENCHES = 12;
 const pairOf = (v: unknown): [string, Credit] | null => { const c = Array.isArray(v) ? readCredit(v[1]) : null; return c && typeof (v as unknown[])[0] === 'string' && /^[0-9a-z]{7}$/.test((v as string[])[0]) ? [(v as string[])[0], c] : null; };
-export function readCredits(text: string | null): Credits { let o: Record<string, unknown> = {}; try { o = JSON.parse(text ?? '{}') ?? {}; } catch { /* as if there were none */ } return { now: pairOf(o.now), kept: (Array.isArray(o.kept) ? o.kept : []).flatMap((v) => { const p = pairOf(v); return p ? [p] : []; }).slice(-MOST_CREDITS) }; }
-/** The credit of a motor: that of the sandbox, or of a saved design that is the same motor. */
-export const creditOf = (all: Credits, key: string): Credit | null => (all.now?.[0] === key ? all.now[1] : (all.kept.find((p) => p[0] === key)?.[1] ?? null));
-/** The motor in the sandbox has this credit now, or none. `keep`: it was saved, so the credit is kept for the day when it comes back to the bench. */
-export function withCredit(all: Credits, key: string, c: Credit | null, keep = false): Credits { return { now: c ? [key, c] : null, kept: c && keep ? [...all.kept.filter((p) => p[0] !== key), [key, c] as [string, Credit]].slice(-MOST_CREDITS) : all.kept }; }
+export function readCredits(text: string | null): Credits { let o: Record<string, unknown> = {}; try { o = JSON.parse(text ?? '{}') ?? {}; } catch { /* as if there were none */ } const list = (v: unknown, most: number) => (Array.isArray(v) ? v : []).flatMap((q) => { const p = pairOf(q); return p ? [p] : []; }).slice(-most); return { now: list(o.now, MOST_BENCHES), kept: list(o.kept, MOST_CREDITS) }; }
+/** The credit of a motor: that of a bench, or of a saved design that is the same motor. */
+export const creditOf = (all: Credits, key: string): Credit | null => (all.now.find((p) => p[0] === key) ?? all.kept.find((p) => p[0] === key))?.[1] ?? null;
+/** The motor on a bench has this credit now, or none. `was`: the key that this motor had before it was changed: that entry has moved on to this one. `keep`: the design was saved, so its credit stays for the day when it comes back to a bench. */
+export function withCredit(all: Credits, key: string, c: Credit | null, was = '', keep = false): Credits {
+  const now = all.now.filter((p) => p[0] !== key && p[0] !== was); return { now: (c ? [...now, [key, c] as [string, Credit]] : now).slice(-MOST_BENCHES), kept: c && keep ? [...all.kept.filter((p) => p[0] !== key), [key, c] as [string, Credit]].slice(-MOST_CREDITS) : all.kept };
+}
 
 // ---- this browser ----
 
-/** What a browser keeps of the community. `key`: a random secret that makes its designs and its likes its own, 32 signs, or '' before the first one. The lists hold ids, the newest last. */
-export interface Mine { key: string; shared: string[]; liked: string[]; built: string[]; reported: string[] }
+/** What a browser keeps of the community. `key`: a random secret that makes its designs and its likes its own, 32 signs, or '' before the first one. The lists hold ids, the newest last. `praised`: what it has ever liked, so that a like
+ *  which is taken back and given again counts once. `likes`, `copies`: the most that its own designs have had, so that the achievements hear only of what is new. */
+export interface Mine { key: string; shared: string[]; liked: string[]; built: string[]; reported: string[]; praised: string[]; likes: number; copies: number }
 export const MINE_KEY = 'refdb-motor-community', MOST_MINE = 300;
 export function readMine(text: string | null): Mine {
   let o: Record<string, unknown> = {}; try { o = JSON.parse(text ?? '{}') ?? {}; } catch { /* as if there were nothing */ } const ids = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).filter(isId))].slice(-MOST_MINE);
-  return { key: typeof o.key === 'string' && /^[0-9a-f]{32}$/.test(o.key) ? o.key : '', shared: ids(o.shared), liked: ids(o.liked), built: ids(o.built), reported: ids(o.reported) };
+  return { key: typeof o.key === 'string' && /^[0-9a-f]{32}$/.test(o.key) ? o.key : '', shared: ids(o.shared), liked: ids(o.liked), built: ids(o.built), reported: ids(o.reported), praised: ids(o.praised), likes: count(o.likes), copies: count(o.copies) };
 }
 /** A list with an id on it, or without it. */
 export const withId = (list: readonly string[], id: string, on = true): string[] => (on ? [...list.filter((v) => v !== id), id].slice(-MOST_MINE) : list.filter((v) => v !== id));
