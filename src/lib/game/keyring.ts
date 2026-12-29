@@ -3,11 +3,16 @@
 // the check whether it prints, and the solids. The borders between the labels are followed once and made a little simpler, and every solid is built from those same lines: so the
 // solids fit each other without a crack, and no outline is ever cut by another.
 //
+//   fewer(art, most)       the same picture with fewer colours: those most alike become one
 //   keyRing(art, wish)     the solids, the sizes and the check; null for an empty picture
+//   adviceOf(ring, wish)   whether it prints, in plain words; howTo(ring): how to print it
+//   ringMf, ringStl        the files: 3MF with a body for each colour, STL with one solid; fileOf: their name
 //   weigh(mesh)            the edges of a solid that are not shared by two triangles, one each way, and its volume
-//   thinOf(...)            the thinnest line and the narrowest gap of a map
+//   thinOf(map, W, H, mm)  the thinnest line and the narrowest gap of a map of labels
 
 import { ShapeUtils, Vector2 } from 'three';
+import { stl } from './stl.ts';
+import { threeMf, zip, type Solid } from './threemf.ts';
 
 /** A picture as labels: 0 where nothing is, and k where the colour `colours[k - 1]` is seen. The colours stand in the order in which they are first painted. */
 export interface Art { w: number; h: number; px: Uint8Array; colours: string[] }
@@ -22,14 +27,14 @@ export interface Mesh { v: number[]; t: number[] }
 /** One colour of plastic: from the height `from` to `to`. */
 export interface Body extends Mesh { name: string; colour: string; from: number; to: number }
 /** `one`: all of it as one solid, where the logo is raised. `size`: length, width and height. `hole`: its middle and its width. `mm`: the side of a square of the map. `check`: the thinnest line and the narrowest gap, Infinity where
- *  nothing is thin. `lines`: the edges that a picture shows, two points each. `sound`: every solid is closed. */
-export interface KeyRing { bodies: Body[]; one: Mesh | null; size: [number, number, number]; hole: { x: number; y: number; d: number }; mm: number; check: Thin; grown: boolean; lines: number[]; sound: boolean; triangles: number }
+ *  nothing is thin. `grown`: thin lines have grown; `lost`: lines or gaps that are thinner than anything a printer makes were left out. `lines`: the edges that a picture shows, two points each. `sound`: every solid is closed. */
+export interface KeyRing { bodies: Body[]; one: Mesh | null; size: [number, number, number]; hole: { x: number; y: number; d: number }; mm: number; check: Thin; grown: boolean; lost: boolean; lines: number[]; sound: boolean; triangles: number }
 export interface Thin { line: number; gap: number }
 
 /** mm: how far bays of the outline are filled; the room between the hole and the plate; the round corner where the lug meets the plate; the corner of a tag. */
 const CLOSE = 3, CLEAR = 0.3, FILLET = 1.5, CORNER = 3;
-/** A line is at least this many times as long as it is wide: a sharp tip is none. A solid has at most this many triangles. A region of fewer squares is dust. */
-const RUN = 5, MOST = 140_000, DUST = 5;
+/** A line is at least this many times as long as it is wide: a sharp tip is none. A solid has at most this many triangles. A region of fewer squares is dust, and so is what is thinner than this, mm. */
+const RUN = 5, MOST = 140_000, DUST = 5, FLOOR = 0.2;
 const NAMES = ['First colour', 'Second colour', 'Third colour', 'Fourth colour', 'Fifth colour', 'Sixth colour'];
 
 // ---- the map ----
@@ -91,9 +96,9 @@ function plateOf(ink: Uint8Array, w: number, h: number, mm: number, o: Wish): Pl
 }
 /** The side of a square of the logo, mm, with which all of it is `size` long: tried on a small copy of the logo, a few times. */
 function scaleFor(ink: Uint8Array, w: number, h: number, o: Wish): number {
-  const f = Math.max(1, Math.ceil(Math.max(w, h) / 450)), cw = Math.ceil(w / f), ch = Math.ceil(h / f), c = new Uint8Array(cw * ch); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink[y * w + x]) c[Math.floor(y / f) * cw + Math.floor(x / f)] = 1;
+  const f = Math.max(1, Math.ceil(Math.max(w, h) / 240)), cw = Math.ceil(w / f), ch = Math.ceil(h / f), c = new Uint8Array(cw * ch); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink[y * w + x]) c[Math.floor(y / f) * cw + Math.floor(x / f)] = 1;
   const long = (u: number) => { const p = plateOf(c, cw, ch, u * f, o), [a, b] = spanOf(p.m, p.W, p.H); return Math.max(a, b) * u * f; }; let u = Math.max(0.2, o.size - 2 * RING.margin - 7) / Math.max(w, h);
-  for (let i = 0; i < 7; i++) { const e = long(u); if (Math.abs(e - o.size) < 0.6 * u * f) break; u = Math.max(0.6 * u, u + (o.size - e) / Math.hypot(w, h)); } return u;
+  for (let i = 0; i < 6; i++) { const e = long(u); if (Math.abs(e - o.size) < 0.6 * u * f) break; u = Math.max(0.6 * u, u + (o.size - e) / Math.hypot(w, h)); } return u;
 }
 /** How wide and how high what is set in a map is, in squares. */
 function spanOf(m: Uint8Array, W: number, H: number): [number, number] { let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (m[y * W + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return [x1 - x0 + 1, y1 - y0 + 1]; }
@@ -105,7 +110,7 @@ function settle(L: Uint8Array, W: number, H: number) {
     if (a === d && a !== b && a !== c) { if (a > b) L[i + 1] = a; else L[i] = b; return true; } if (b === c && b !== a && b !== d) { if (b > a) L[i] = b; else L[i + 1] = a; return true; }
     if (a !== b && a !== c && a !== d && b !== c && b !== d && c !== d) { const low = Math.min(a, b, c, d); if (a === low) L[i] = b; else if (b === low) L[i + 1] = a; else if (c === low) L[i + W] = d; else L[i + W + 1] = c; return true; } return false;
   };
-  for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) if (mend(x, y)) { todo.push(x, y); while (todo.length) { const v = todo.pop()!, u = todo.pop()!; for (let q = Math.max(0, v - 1); q <= Math.min(H - 2, v + 1); q++) for (let p = Math.max(0, u - 1); p <= Math.min(W - 2, u + 1); p++) if (mend(p, q)) todo.push(p, q); } }
+  for (let y = 0; y < H - 1; y++) for (let x = 0, i = y * W; x < W - 1; x++, i++) if ((L[i] !== L[i + 1] || L[i + W] !== L[i + W + 1]) && mend(x, y)) { todo.push(x, y); while (todo.length) { const v = todo.pop()!, u = todo.pop()!; for (let q = Math.max(0, v - 1); q <= Math.min(H - 2, v + 1); q++) for (let p = Math.max(0, u - 1); p <= Math.min(W - 2, u + 1); p++) if (mend(p, q)) todo.push(p, q); } }
 }
 /** `id`: for every square the region that it is in, -1 where nothing is; `label`: of each region. A region is all squares of one label that hang together. */
 interface Regions { id: Int32Array; label: number[] }
@@ -120,39 +125,78 @@ function regionsOf(L: Uint8Array, W: number, H: number): Regions {
 
 // ---- can it be printed ----
 
-/** For every square of the plate and the logo, the way to the nearest square of another label: so many squares across and down. Found by handing the ways on from square to square, twice over the map. */
-function ways(L: Uint8Array, W: number, H: number): { dx: Int16Array; dy: Int16Array; d2: Int32Array } {
-  const N = W * H, BIG = 1 << 29, dx = new Int16Array(N), dy = new Int16Array(N), d2 = new Int32Array(N).fill(BIG);
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, l = L[i]; if (!l) continue; let u = 0, v = 0; if (L[i - 1] !== l) u = -1; else if (L[i + 1] !== l) u = 1; else if (L[i - W] !== l) v = -1; else if (L[i + W] !== l) v = 1; else if (L[i - W - 1] !== l) u = v = -1; else if (L[i - W + 1] !== l) { u = 1; v = -1; } else if (L[i + W - 1] !== l) { u = -1; v = 1; } else if (L[i + W + 1] !== l) u = v = 1; else continue; dx[i] = u; dy[i] = v; d2[i] = u * u + v * v; }
-  const pull = (i: number, j: number, u: number, v: number) => { if (d2[j] < BIG && L[j] === L[i]) { const a = dx[j] + u, b = dy[j] + v, c = a * a + b * b; if (c < d2[i]) { d2[i] = c; dx[i] = a; dy[i] = b; } } };
-  for (let y = 1; y < H - 1; y++) { for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (!L[i]) continue; pull(i, i - 1, -1, 0); pull(i, i - W, 0, -1); pull(i, i - W - 1, -1, -1); pull(i, i - W + 1, 1, -1); } for (let x = W - 2; x >= 1; x--) { const i = y * W + x; if (L[i]) pull(i, i + 1, 1, 0); } }
-  for (let y = H - 2; y >= 1; y--) { for (let x = W - 2; x >= 1; x--) { const i = y * W + x; if (!L[i]) continue; pull(i, i + 1, 1, 0); pull(i, i + W, 0, 1); pull(i, i + W + 1, 1, 1); pull(i, i + W - 1, -1, 1); } for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (L[i]) pull(i, i - 1, -1, 0); } }
+/** For every square of the plate and the logo, the way to the nearest square of another label: so many squares across and down. Found by handing the ways on from square to square, twice over the map.
+ *  Only as far as `most` squares: what lies deeper in a thing keeps `d2` at BIG, and is never thin. */
+const BIG = 1 << 29;
+/** A part of a map: its first and last column and row. */
+type Box = [x0: number, y0: number, x1: number, y1: number];
+function ways(L: Uint8Array, W: number, [x0, y0, x1, y1]: Box, most: number): { dx: Int16Array; dy: Int16Array; d2: Int32Array } {
+  const N = L.length, dx = new Int16Array(N), dy = new Int16Array(N), d2 = new Int32Array(N).fill(BIG);
+  for (let y = y0; y <= y1; y++) for (let x = x0, i = y * W + x0; x <= x1; x++, i++) { const l = L[i]; if (!l) continue; let u = 0, v = 0; if (L[i - 1] !== l) u = -1; else if (L[i + 1] !== l) u = 1; else if (L[i - W] !== l) v = -1; else if (L[i + W] !== l) v = 1; else if (L[i - W - 1] !== l) u = v = -1; else if (L[i - W + 1] !== l) { u = 1; v = -1; } else if (L[i + W - 1] !== l) { u = -1; v = 1; } else if (L[i + W + 1] !== l) u = v = 1; else continue; dx[i] = u; dy[i] = v; d2[i] = u * u + v * v; }
+  // a square takes the way of the one beside it, and the step to it, if that is shorter: from above and the left, then from below and the right. Written out, because this is where the time goes
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0, i = y * W + x0; x <= x1; x++, i++) { const l = L[i]; if (!l) continue; let c = d2[i], a = 0, b = 0, j = i - 1, e = 0, f = 0, g = 0; const was = c;
+      if (d2[j] < BIG && L[j] === l) { e = dx[j] - 1; f = dy[j]; g = e * e + f * f; if (g < c) { c = g; a = e; b = f; } } j = i - W; if (d2[j] < BIG && L[j] === l) { e = dx[j]; f = dy[j] - 1; g = e * e + f * f; if (g < c) { c = g; a = e; b = f; } }
+      j = i - W - 1; if (d2[j] < BIG && L[j] === l) { e = dx[j] - 1; f = dy[j] - 1; g = e * e + f * f; if (g < c) { c = g; a = e; b = f; } } j = i - W + 1; if (d2[j] < BIG && L[j] === l) { e = dx[j] + 1; f = dy[j] - 1; g = e * e + f * f; if (g < c) { c = g; a = e; b = f; } } if (c < was && c <= most) { d2[i] = c; dx[i] = a; dy[i] = b; } }
+    for (let x = x1, i = y * W + x1; x >= x0; x--, i--) { const j = i + 1; if (L[i] && d2[j] < BIG && L[j] === L[i]) { const e = dx[j] + 1, f = dy[j], g = e * e + f * f; if (g < d2[i] && g <= most) { d2[i] = g; dx[i] = e; dy[i] = f; } } }
+  }
+  for (let y = y1; y >= y0; y--) {
+    for (let x = x1, i = y * W + x1; x >= x0; x--, i--) { const l = L[i]; if (!l) continue; let c = d2[i], a = 0, b = 0, j = i + 1, e = 0, f = 0, g = 0; const was = c;
+      if (d2[j] < BIG && L[j] === l) { e = dx[j] + 1; f = dy[j]; g = e * e + f * f; if (g < c) { c = g; a = e; b = f; } } j = i + W; if (d2[j] < BIG && L[j] === l) { e = dx[j]; f = dy[j] + 1; g = e * e + f * f; if (g < c) { c = g; a = e; b = f; } }
+      j = i + W + 1; if (d2[j] < BIG && L[j] === l) { e = dx[j] + 1; f = dy[j] + 1; g = e * e + f * f; if (g < c) { c = g; a = e; b = f; } } j = i + W - 1; if (d2[j] < BIG && L[j] === l) { e = dx[j] - 1; f = dy[j] + 1; g = e * e + f * f; if (g < c) { c = g; a = e; b = f; } } if (c < was && c <= most) { d2[i] = c; dx[i] = a; dy[i] = b; } }
+    for (let x = x0, i = y * W + x0; x <= x1; x++, i++) { const j = i - 1; if (L[i] && d2[j] < BIG && L[j] === L[i]) { const e = dx[j] - 1, f = dy[j], g = e * e + f * f; if (g < d2[i] && g <= most) { d2[i] = g; dx[i] = e; dy[i] = f; } } }
+  }
   return { dx, dy, d2 };
 }
-/** The thinnest line of the logo and the narrowest gap of the plate between its parts, mm; and with `grow`, the squares along the middle of the lines that are too thin.
- *  A square is in the middle of something where it and the square beside it have their nearest borders on opposite sides: there the thing is as wide as those two borders are apart. What is thin for a length of
- *  several times its width is a line (or a gap); a sharp corner or a tip gets thin too, but only for a short way, and does not count. A dot or a dash that is thin all over counts as it is. */
-export function thinOf(L: Uint8Array, R: Regions, W: number, H: number, mm: number, grow = false): Thin & { seeds: number[] } {
-  const { dx, dy, d2 } = ways(L, W, H), cap = Math.ceil(1.6 / mm), dcap = (cap / 2 + 2) ** 2, wide = new Float32Array(W * H), deep = new Int32Array(R.label.length), bins: number[][] = Array.from({ length: cap + 1 }, () => []);
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-    const i = y * W + x, l = L[i]; if (!l) continue; const d = d2[i], k = R.id[i]; if (d > deep[k]) deep[k] = d; if (d > dcap) continue;
-    for (const [u, v] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) { const j = i + v * W + u; if (L[j] !== l) continue; const e = d2[j], dot = dx[i] * dx[j] + dy[i] * dy[j]; if (dot >= 0 || 4 * dot * dot < d * e) continue; const p = e > d ? j : i, s = Math.hypot(dx[i] - dx[j] - u, dy[i] - dy[j] - v) - 1; if (s > wide[p]) wide[p] = s; } // their nearest borders lie in opposite directions, or nearly: at 120° or more
+/** What is thin in a map. `line`, `gap`: the thinnest line of the logo and the narrowest gap of the plate between its parts, mm, without the dust. `wide`: for the squares along the middle of things, how wide the thing is
+ *  there, in squares, else 0. `small`: for each region its width in squares if it is thin all over, else Infinity. `under`: the middle squares of lines and gaps that are dust: thinner than anything a printer makes;
+ *  `seeds`: those of lines that are thinner than a nozzle prints. */
+interface Scan extends Thin { dx: Int16Array; dy: Int16Array; d2: Int32Array; wide: Float32Array; small: number[]; under: number[]; seeds: number[] }
+/** The widths as whole squares: under `floor` a thing is dust, under `line` a line does not print, under `gap` a gap closes. */
+const binsOf = (mm: number) => ({ floor: Math.max(1, Math.floor(FLOOR / mm)), line: Math.round(RING.line / mm), gap: Math.round(RING.gap / mm), cap: Math.ceil(1.6 / mm) });
+/** A square is in the middle of something where it and the square beside it have their nearest borders in opposite directions: there the thing is as wide as those two borders are apart. What is thin for a length of several times
+ *  its width is a line (or, on the plate, a gap); a sharp corner or a tip gets thin too, but only for a short way, and does not count. A dot, a dash or a ring that is thin all over counts as it is. */
+function scan(L: Uint8Array, R: Regions, W: number, H: number, mm: number, box: Box = [1, 1, W - 2, H - 2]): Scan {
+  const B = binsOf(mm), cap = B.cap, dcap = (cap / 2 + 2) ** 2, [x0, y0, x1, y1] = box, { dx, dy, d2 } = ways(L, W, box, dcap), N = W * H, wide = new Float32Array(N), deep = new Int32Array(R.label.length), most = new Float32Array(R.label.length), bins: number[][] = Array.from({ length: cap + 1 }, () => []);
+  for (let y = y0; y <= y1; y++) for (let x = x0, i = y * W + x0; x <= x1; x++, i++) {
+    const l = L[i]; if (!l) continue; const d = d2[i], k = R.id[i]; if (d > deep[k]) deep[k] = d; if (d >= BIG) continue;
+    for (let n = 0; n < 4; n++) { // with the squares to the right and below: do their nearest borders lie in opposite directions, or nearly (at 120° or more)?
+      const u = n === 3 ? -1 : n === 1 ? 0 : 1, v = n ? 1 : 0, j = i + v * W + u, e = d2[j]; if (e >= BIG || L[j] !== l) continue; const dot = dx[i] * dx[j] + dy[i] * dy[j]; if (dot >= 0 || 4 * dot * dot < d * e) continue;
+      const p = e > d ? j : i, s = Math.sqrt((dx[i] - dx[j] - u) ** 2 + (dy[i] - dy[j] - v) ** 2) - 1; if (s > wide[p]) wide[p] = s;
+    }
   }
-  const N = W * H, at = new Int32Array(N).fill(-1), list: number[] = []; for (let i = 0; i < N; i++) if (wide[i] > 0 && wide[i] <= cap) { bins[Math.max(1, Math.round(wide[i]))].push(i); }
-  // a dot, a dash, a thin ring, a small letter: thin all over. It is as wide as its widest place
-  const most = new Float32Array(R.label.length); for (let i = 0; i < N; i++) if (wide[i] > most[R.id[i]]) most[R.id[i]] = wide[i]; let line = Infinity, gap = Infinity; const small = R.label.map((l, k) => { if (deep[k] > dcap) return Infinity; const s = most[k] || 2 * Math.sqrt(deep[k]) - 1; if (l === 1) gap = Math.min(gap, s); else line = Math.min(line, s); return s; });
-  // the rest: thin squares that hang together, the thinnest first, until a run of them is long enough for its width
-  const up: number[] = [], size: number[] = [], long: boolean[] = [], find = (a: number): number => { while (up[a] !== a) { up[a] = up[up[a]]; a = up[a]; } return a; }, seeds: number[] = [], limit = RING.line / mm;
+  for (let y = y0; y <= y1 + 1; y++) for (let x = x0 - 1, i = y * W + x0 - 1; x <= x1 + 1; x++, i++) { const s = wide[i]; if (s > 0) { if (s > most[R.id[i]]) most[R.id[i]] = s; if (s <= cap) bins[Math.max(1, Math.round(s))].push(i); } }
+  // a dot, a dash, a thin ring, a small letter: thin all over, and as wide as its widest place. What is under the floor is dust, and is not counted
+  let line = Infinity, gap = Infinity; const small = R.label.map((l, k) => { if (!deep[k] || deep[k] >= BIG) return Infinity; const s = Math.max(1, Math.round(most[k] || 2 * Math.sqrt(deep[k]) - 1)); if (s >= B.floor) { if (l === 1) gap = Math.min(gap, s); else line = Math.min(line, s); } return s; });
+  // the rest: thin squares that hang together, the thinnest first, until a run of them is long enough for its width. A run is dust if most of it is under the floor: so a line is kept whole or goes whole
+  const at = new Int32Array(N).fill(-1), list: number[] = [], up: number[] = [], size: number[] = [], low: number[] = [], long: boolean[] = [], find = (a: number): number => { while (up[a] !== a) { up[a] = up[up[a]]; a = up[a]; } return a; }, under: number[] = [], seeds: number[] = [], found: number[] = [], dead = new Uint8Array(N);
   for (let b = 1; b <= cap; b++) {
-    for (const i of bins[b]) { const me = list.length; at[i] = me; list.push(i); up.push(me); size.push(1); long.push(false); const l = L[i]; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const j = i + v * W + u; if (j < 0 || j >= N || at[j] < 0 || j === i || L[j] !== l) continue; const p = find(at[j]), q = find(me); if (p !== q) { up[p] = q; size[q] += size[p]; long[q] ||= long[p]; } } }
-    for (const i of bins[b]) { const r = find(at[i]); if (size[r] >= RUN * b) { long[r] = true; if (L[i] === 1) gap = Math.min(gap, b); else line = Math.min(line, b); } }
-    if (grow && b === Math.floor(limit - 0.5)) for (let k = 0; k < list.length; k++) if (L[list[k]] > 1 && long[find(k)]) seeds.push(list[k]); // all that is a line and thinner than the least: taken once, when the last of them is in
+    for (const i of bins[b]) { const me = list.length; at[i] = me; list.push(i); up.push(me); size.push(1); low.push(b < B.floor ? 1 : 0); long.push(false); const l = L[i]; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const j = i + v * W + u; if (j < 0 || j >= N || at[j] < 0 || j === i || L[j] !== l) continue; const p = find(at[j]), q = find(me); if (p !== q) { up[p] = q; size[q] += size[p]; low[q] += low[p]; long[q] ||= long[p]; } } }
+    for (const i of bins[b]) { const r = find(at[i]); if (size[r] >= RUN * b) { long[r] = true; found.push(i, b); } }
+    if (b === Math.min(cap, 2 * B.floor)) for (let k = 0; k < list.length; k++) { const r = find(k); if (long[r] && 2 * low[r] >= size[r]) { under.push(list[k]); dead[list[k]] = 1; } } if (b === B.line - 1) for (let k = 0; k < list.length; k++) if (L[list[k]] > 1 && long[find(k)]) seeds.push(list[k]); // taken when the last of them is in
   }
-  if (grow) for (let i = 0; i < N; i++) if (L[i] > 1 && small[R.id[i]] < limit - 0.5 && (wide[i] > 0 ? at[i] >= 0 : d2[i] === deep[R.id[i]])) seeds.push(i);
-  return { line: line * mm, gap: gap * mm, seeds };
+  for (let k = 0; k < found.length && (line === Infinity || gap === Infinity || found[k + 1] < Math.min(line, gap)); k += 2) if (!dead[found[k]]) { if (L[found[k]] === 1) gap = Math.min(gap, found[k + 1]); else line = Math.min(line, found[k + 1]); }
+  for (let y = y0; y <= y1; y++) for (let x = x0, i = y * W + x0; x <= x1; x++, i++) if (L[i] > 1 && small[R.id[i]] < B.line && (most[R.id[i]] ? wide[i] > 0 : d2[i] === deep[R.id[i]])) seeds.push(i);
+  return { line: line * mm, gap: gap * mm, dx, dy, d2, wide, small, under, seeds };
 }
-/** Thin lines grow: round every square along their middle, all that is lower becomes theirs. What stands higher stays. `r`: half the least width, in squares. */
-function thicken(L: Uint8Array, W: number, H: number, seeds: number[], r: number) { const was = seeds.map((i) => L[i]); seeds.forEach((i, k) => { const cx = i % W, cy = (i - cx) / W, l = was[k]; for (let y = Math.max(1, Math.ceil(cy - r)); y <= Math.min(H - 2, Math.floor(cy + r)); y++) { const s = Math.floor(Math.sqrt(r * r - (y - cy) ** 2)); for (let x = Math.max(1, cx - s); x <= Math.min(W - 2, cx + s); x++) { const j = y * W + x; if (L[j] && L[j] < l) L[j] = l; } } }); }
+/** The thinnest line and the narrowest gap of a map of labels (0: nothing, 1: the plate, from 2: the logo), mm. `mm`: the side of a square. */
+export function thinOf(L: Uint8Array, W: number, H: number, mm: number): Thin { const R = regionsOf(L, W, H), s = scan(L, R, W, H, mm); return { line: s.line, gap: s.gap }; }
+/** Round a square: all squares whose middle is within `r` of its middle. */
+const round = (i: number, r: number, W: number, H: number, f: (j: number) => void) => { const cx = i % W, cy = (i - cx) / W; for (let y = Math.max(1, Math.ceil(cy - r)); y <= Math.min(H - 2, Math.floor(cy + r)); y++) { const e = Math.floor(Math.sqrt(r * r - (y - cy) ** 2)); for (let x = Math.max(1, cx - e); x <= Math.min(W - 2, cx + e); x++) f(y * W + x); } };
+/** Dust goes: a line or a gap that is thinner than anything a printer makes becomes what is beside it. True if there was some. */
+function sweep(L: Uint8Array, R: Regions, W: number, H: number, mm: number, s: Scan): boolean {
+  const B = binsOf(mm), put: number[] = [], next = (i: number) => L[i + s.dy[i] * W + s.dx[i]]; if (s.small.some((v) => v < B.floor)) for (let i = 0; i < L.length; i++) if (L[i] && s.small[R.id[i]] < B.floor && next(i)) put.push(i, next(i));
+  for (const i of s.under) { const l = L[i]; round(i, s.wide[i] / 2 + 1, W, H, (j) => { if (L[j] === l && s.d2[j] < BIG && next(j)) put.push(j, next(j)); }); } for (let k = 0; k < put.length; k += 2) L[put[k]] = put[k + 1]; return put.length > 0;
+}
+/** Lines that are too thin grow to the least width: round every square along their middle, what is beside them becomes theirs. Half the least gap on each side of the middle of anything thin stays as it is: growing closes
+ *  no gap and eats no other line. Where two lines want the same square, the one that was painted later has it. True if something grew. */
+function grow(L: Uint8Array, R: Regions, W: number, H: number, mm: number, s: Scan): boolean {
+  const B = binsOf(mm), keep = new Uint8Array(L.length), rg = B.gap / 2 + 0.5, most = B.gap + B.line + 1, deepest = s.small.map(() => -1); let changed = false;
+  for (let i = 0; i < L.length; i++) if (L[i]) { const k = R.id[i], l = L[i]; if (s.wide[i] > 0) { deepest[k] = -2; if (s.wide[i] <= most) round(i, rg, W, H, (j) => { if (L[j] === l) keep[j] = 1; }); } else if (s.small[k] < Infinity && deepest[k] !== -2 && (deepest[k] < 0 || s.d2[i] > s.d2[deepest[k]])) deepest[k] = i; }
+  for (const i of deepest) if (i >= 0) { const l = L[i]; round(i, rg, W, H, (j) => { if (L[j] === l) keep[j] = 1; }); } // a thing so small that it has no middle line: round its deepest square
+  const was = s.seeds.map((i) => L[i]), order = s.seeds.map((_, k) => k).sort((a, b) => was[b] - was[a] || a - b);
+  for (const k of order) { const l = was[k]; round(s.seeds[k], B.line / 2 + 0.5, W, H, (j) => { if (L[j] && L[j] !== l && !keep[j]) { L[j] = l; keep[j] = 1; changed = true; } }); } return changed;
+}
 
 // ---- the borders ----
 
@@ -247,20 +291,60 @@ export function weigh({ v, t }: Mesh): { open: number; volume: number } {
 export function keyRing(art: Art, o: Wish): KeyRing | null {
   let x0 = art.w, y0 = art.h, x1 = -1, y1 = -1; for (let y = 0; y < art.h; y++) for (let x = 0; x < art.w; x++) if (art.px[y * art.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } if (x1 < 0) return null;
   const w = x1 - x0 + 1, h = y1 - y0 + 1, ink = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) ink[y * w + x] = art.px[(y + y0) * art.w + x + x0];
-  const mm = scaleFor(ink, w, h, o), P = plateOf(ink, w, h, mm, o), { W, H } = P, L = P.m; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink[y * w + x]) L[(y + P.oy) * W + x + P.ox] = ink[y * w + x] + 1; // 0: nothing, 1: the plate, from 2: the colours
-  let R = regionsOf(L, W, H), grown = false; if (o.thicken) { const { seeds } = thinOf(L, R, W, H, mm, true); if (seeds.length) { thicken(L, W, H, seeds, RING.line / mm / 2 + 0.5); R = regionsOf(L, W, H); grown = true; } }
-  const { line, gap } = thinOf(L, R, W, H, mm), chains = chainsOf(L, R.id, W, H), used = [...new Set(R.label)].filter((l) => l > 1).sort((a, b) => a - b), rank = (l: number) => used.indexOf(l);
+  // the small copy is a little off: if the plate comes out more than a hair too long or too short, it is made once more
+  let mm = scaleFor(ink, w, h, o), P = plateOf(ink, w, h, mm, o); const long = Math.max(...spanOf(P.m, P.W, P.H)) * mm; if (Math.abs(long / o.size - 1) > 0.004) { mm *= (o.size - 2 * RING.margin) / (long - 2 * RING.margin); P = plateOf(ink, w, h, mm, o); } const { W, H } = P, L = P.m; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink[y * w + x]) L[(y + P.oy) * W + x + P.ox] = ink[y * w + x] + 1; // 0: nothing, 1: the plate, from 2: the colours
+  // what is thin is looked for where the logo is; the rim of the plate and the lug are wide. Lines grow if that is wanted, and the map is looked at again; then the dust goes
+  const cap = binsOf(mm).cap + 4, box: Box = [Math.max(1, P.ox - cap), Math.max(1, P.oy - cap), Math.min(W - 2, P.ox + w + cap), Math.min(H - 2, P.oy + h + cap)]; let R = regionsOf(L, W, H); let seen = scan(L, R, W, H, mm, box), grown = false, lost = false; 
+  if (o.thicken && seen.seeds.length && grow(L, R, W, H, mm, seen)) { grown = true; R = regionsOf(L, W, H); seen = scan(L, R, W, H, mm, box); } if (sweep(L, R, W, H, mm, seen)) { lost = true; R = regionsOf(L, W, H); }
+  const { line, gap } = seen, chains = chainsOf(L, R.id, W, H), used = [...new Set(R.label)].filter((l) => l > 1).sort((a, b) => a - b), rank = (l: number) => used.indexOf(l);
   // in millimetres, the right way up, with a corner of the box at 0. The last hair of the length comes from a stretch of all of it
   let ax = W, ay = H, bx = 0, by = 0; for (const c of chains) if (c.a < 0 || c.b < 0) for (let i = 0; i < c.raw.length; i += 2) { ax = Math.min(ax, c.raw[i]); bx = Math.max(bx, c.raw[i]); ay = Math.min(ay, c.raw[i + 1]); by = Math.max(by, c.raw[i + 1]); }
   const k = (o.size / (Math.max(bx - ax, by - ay) * mm)) * mm, to = (x: number, y: number): [number, number] => [(x - ax) * k, (by - y) * k], T = RING.thick, S = RING.step, top = (l: number) => (o.flush ? T : T + S * (rank(l) + 1));
   let best: { net: Net; bodies: Body[]; one: Mesh | null; n: number; sound: boolean } | null = null;
   for (let go = 0, rough = 1, seed = 0; go < 5; go++) { // rougher while there are too many triangles; with other pushes, if a face could not be cut
-    const net = netOf(chains, R.label.length, W, H, rough, seed, to), plate = solidOf(net, (r) => (o.flush && R.label[r] > 1 ? [0, T - S] : [0, T])), bodies: Body[] = [{ ...plate, name: 'Plate', colour: o.plate, from: 0, to: T }];
+    const net = netOf(chains, R.label.length, W, H, rough, seed, to); const plate = solidOf(net, (r) => (o.flush && R.label[r] > 1 ? [0, T - S] : [0, T])), bodies: Body[] = [{ ...plate, name: 'Plate', colour: o.plate, from: 0, to: T }];
     used.forEach((l, i) => bodies.push({ ...solidOf(net, (r) => (R.label[r] === l ? [o.flush ? T - S : T, top(l)] : null)), name: NAMES[i] ?? `Colour ${i + 1}`, colour: art.colours[l - 2] ?? '#808080', from: o.flush ? T - S : T + S * i, to: top(l) }));
-    const one = o.flush ? null : solidOf(net, (r) => [0, R.label[r] > 1 ? top(R.label[r]) : T]), n = Math.max(one ? one.t.length / 3 : 0, bodies.reduce((s, b) => s + b.t.length / 3, 0)), sound = net.whole && [...bodies, ...(one ? [one] : [])].every((m) => { const q = weigh(m); return q.open === 0 && q.volume > 0; });
+    const one = o.flush ? null : solidOf(net, (r) => [0, R.label[r] > 1 ? top(R.label[r]) : T]); const n = Math.max(one ? one.t.length / 3 : 0, bodies.reduce((s, b) => s + b.t.length / 3, 0)), sound = net.whole && [...bodies, ...(one ? [one] : [])].every((m) => { const q = weigh(m); return q.open === 0 && q.volume > 0; });
     if (!best || (sound && !best.sound) || (sound === best.sound && n < best.n)) best = { net, bodies, one, n, sound }; if (sound && n <= MOST) break; if (sound) rough *= 1.8; else seed++;
   }
   const { net, bodies, one, n, sound } = best!, lines: number[] = [], high = (r: number) => (r < 0 ? -1 : R.label[r] > 1 ? top(R.label[r]) : T);
   for (const c of net.chains) { const za = high(c.a), zb = high(c.b), z = Math.max(za, zb), m = c.p.length; for (let i = 0; i < (c.ring ? m : m - 1); i++) { const p = c.p[i], q = c.p[(i + 1) % m]; lines.push(net.X[p], net.Y[p], z, net.X[q], net.Y[q], z); if (za < 0 || zb < 0) lines.push(net.X[p], net.Y[p], 0, net.X[q], net.Y[q], 0); } }
-  const [hx, hy] = to(P.hx, P.hy); return { bodies, one, size: [(bx - ax) * k, (by - ay) * k, Math.max(...bodies.map((b) => b.to))], hole: { x: hx, y: hy, d: 2 * P.rh * k }, mm: k, check: { line, gap }, grown, lines, sound, triangles: n };
+  const [hx, hy] = to(P.hx, P.hy); return { bodies, one, size: [(bx - ax) * k, (by - ay) * k, Math.max(...bodies.map((b) => b.to))], hole: { x: hx, y: hy, d: 2 * P.rh * k }, mm: k, check: { line, gap }, grown, lost, lines, sound, triangles: n };
+}
+
+// ---- the colours, the words and the files ----
+
+/** The same picture with at most `most` colours, and none that is not seen: the two that are most alike become one, the later of them the earlier, until there are few enough. Colours as #rrggbb. */
+export function fewer(art: Art, most = 4): Art {
+  const n = new Array<number>(art.colours.length + 1).fill(0); for (let i = 0; i < art.px.length; i++) n[art.px[i]]++; const to = art.colours.map((_, i) => i), rgb = (c: string) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16) || 0), far_ = (a: string, b: string) => { const p = rgb(a), q = rgb(b); return 2 * (p[0] - q[0]) ** 2 + 4 * (p[1] - q[1]) ** 2 + 3 * (p[2] - q[2]) ** 2; };
+  let live = art.colours.map((_, i) => i).filter((i) => n[i + 1] > 0); while (live.length > Math.max(1, most)) { let best = Infinity, a = 0, b = 1; for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const d = far_(art.colours[live[i]], art.colours[live[j]]); if (d < best) { best = d; a = i; b = j; } } const gone = live[b]; for (let i = 0; i < to.length; i++) if (to[i] === gone) to[i] = live[a]; live = live.filter((v) => v !== gone); }
+  const px = new Uint8Array(art.px.length); for (let i = 0; i < px.length; i++) if (art.px[i]) px[i] = live.indexOf(to[art.px[i] - 1]) + 1; return { w: art.w, h: art.h, px, colours: live.map((i) => art.colours[i]) };
+}
+/** A width for a reader, never more than it is: 0.47 is "0.4 mm". */
+const said = (v: number) => `${(Math.max(1, Math.floor(10 * v + 1e-6)) / 10).toFixed(1)} mm`;
+/** Whether the key ring prints, in plain words. `ok`: nothing is too thin; `say`: a sentence or two; `offer`: thicker lines would help. A width counts with half a square to spare, which is how well it is known. */
+export function adviceOf(k: KeyRing, o: Wish): { ok: boolean; say: string; offer: boolean } {
+  const { line, gap } = k.check, thin = line < RING.line - k.mm / 2, tight = gap < RING.gap - k.mm / 2, grows = (s: number) => (!thin || (line * s) / o.size >= RING.line) && (!tight || (gap * s) / o.size >= RING.gap), larger = SIZES.find((s) => s > o.size && grows(s)), out: string[] = [];
+  if (thin) out.push(k.grown ? `Thin lines have grown where there was room, but the thinnest is still ${said(line)}.` : `The thinnest line is ${said(line)}: a ${RING.nozzle} mm nozzle needs ${RING.line} mm.`); else if (k.grown) out.push(`Thin lines have grown to ${RING.line} mm.`);
+  if (tight) out.push(`The narrowest gap is ${said(gap)}: under ${RING.gap} mm it closes up in print.`);
+  if (thin || tight) out.push(larger ? (thin && !tight && !k.grown ? `Choose ${larger} mm, or thicken the lines.` : `Choose ${larger} mm.`) : thin && !k.grown ? (tight ? 'Thicken the lines, or print it with a finer nozzle.' : 'Thicken the lines.') : 'A finer nozzle prints it.');
+  else if (!k.grown) out.push(`It prints well with a ${RING.nozzle} mm nozzle: no line is thinner than ${RING.line} mm, and no gap narrower than ${RING.gap} mm.`);
+  if (k.lost) out.push(`What is finer than ${FLOOR} mm is left out${o.thicken ? '' : ': thicker lines keep it'}.`); return { ok: !thin && !tight, say: out.join(' '), offer: (thin || k.lost) && !o.thicken };
+}
+/** How to print it, a sentence to an entry: how it lies, the layers, and where the colour changes. */
+export function howTo(k: KeyRing): string[] {
+  const mm = (v: number) => v.toFixed(1), inks = k.bodies.slice(1), flush = !k.one, nth = (b: Body) => b.name.replace(' colour', '').toLowerCase();
+  return [`It is ${Math.round(k.size[0])} × ${Math.round(k.size[1])} mm and ${mm(k.size[2])} mm high, with a hole of ${mm(k.hole.d)} mm for the ring.`, 'Lay it flat on the bed, with the logo up. It needs no supports.', `Layers of ${RING.layer} mm, with a ${RING.nozzle} mm nozzle.`,
+    ...(flush ? [`For a printer that changes colours by itself: the logo lies level with the plate, ${mm(RING.step)} mm deep.`] : [`With one nozzle, pause and change the plastic ${inks.map((b) => `at ${mm(b.from)} mm for the ${nth(b)} colour`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`, `In one colour it reads too: each colour of the logo stands ${mm(RING.step)} mm higher than the one before.`])];
+}
+/** The name of a file: the company, what it is and how long, such as skerrow-propulsion-key-ring-50mm.3mf. */
+export const fileOf = (company: string, size: number, ends: string) => `${company.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'company'}-key-ring-${size}mm${ends}`;
+const solidsOf = (k: KeyRing): Solid[] => k.bodies.map((b) => ({ name: b.name, color: b.colour, v: b.v, t: b.t, at: [{ shift: [0, 0, 0] }] })), ABOUT = 'Rocket Engineer Simulator';
+/** A 3MF file: one body for each colour, with its name and its colour, in millimetres. */
+export const ringMf = (k: KeyRing, title: string): Promise<Uint8Array> => threeMf(solidsOf(k), { Title: title, Application: ABOUT, Description: howTo(k).join(' ') });
+/** An STL file: all of it as one solid, in millimetres. Where the logo lies level with the plate one solid would be a blank plate: then a zip archive with a file for each colour, and a text that says what they are. `zipped` says which. */
+export async function ringStl(k: KeyRing, title: string): Promise<{ bytes: Uint8Array; zipped: boolean }> {
+  const head = `Key ring, ${Math.round(Math.max(k.size[0], k.size[1]))} mm long, in millimetres. ${ABOUT}.`; if (k.one) return { bytes: stl({ name: title, color: k.bodies[0].colour, ...k.one, at: [{ shift: [0, 0, 0] }] }, head), zipped: false };
+  const all = solidsOf(k), names = all.map((b, i) => `${i + 1}-${b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.stl`), text = [title, `A key ring from ${ABOUT}, a game.`, '', ...howTo(k), '', 'Every file holds one colour, in millimetres, in its place: open them together. An STL file has no colour, so the list names one.', '', ...all.map((b, i) => `${names[i]}  ${b.name}, ${b.color}`), ''].join('\r\n');
+  return { bytes: await zip([['read-me.txt', text], ...all.map((b, i): [string, Uint8Array] => [names[i], stl(b, head)])]), zipped: true };
 }
