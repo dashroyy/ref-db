@@ -10,7 +10,7 @@ import type { MotorDesign } from './motor.ts';
 export type Pair = 'cover' | 'nozzle';
 /** `row`: the row that the hand moves. `others`: the rows that go along. `says`: the tick under the row. */
 export const PAIRS: Record<Pair, { row: string; others: string[]; says: string }> = {
-  cover: { row: 'insulation', others: ['endInsulation', 'hotInsulation'], says: 'Move the other insulation too, by the same share' },
+  cover: { row: 'insulation', others: ['endInsulation', 'aftInsulation', 'hotInsulation'], says: 'Move the other insulation too, by the same share' },
   nozzle: { row: 'throatD', others: ['exitD'], says: 'Move the exit too, to keep the expansion' },
 };
 export const pairOf = (kind: string): Pair | 'length' | null => (kind === 'cover' || kind === 'nozzle' || kind === 'length' ? kind : null);
@@ -19,5 +19,5 @@ export const hasPair = (pair: Pair, d: MotorDesign) => { const all = fieldsOf(d,
 /** As the search does it: the insulation by the same share everywhere, and the exit by the ratio that it had to the throat. Each row keeps to its own range and step. */
 export function together(pair: Pair, from: MotorDesign, v: number, sandbox = false): MotorDesign {
   if (pair === 'nozzle') { const k = from.exitD / from.throatD, e = setField(from, 'throatD', v, sandbox); return setField(e, 'exitD', k * e.throatD, sandbox); }
-  const all = fieldsOf(from, false), k = v / from.insulation; let e = setField(from, 'insulation', v, sandbox); for (const q of PAIRS.cover.others) if (all.some((f) => f.key === q) && Number.isFinite(getField(from, q))) e = setField(e, q, getField(from, q) * k, sandbox); return e;
+  const all = fieldsOf(from, false), k = v / from.insulation; let e = setField(from, 'insulation', v, sandbox); for (const q of PAIRS.cover.others) if (all.some((f) => f.key === q) && Number.isFinite(getField(from, q)) && !(q === 'aftInsulation' && from.aftInsulation === undefined)) e = setField(e, q, getField(from, q) * k, sandbox); return e;
 }

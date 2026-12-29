@@ -37,6 +37,7 @@ export interface MotorDesign {
   dome?: number; // depth of the domes ÷ their radius; 0.5 is a 2:1 ellipse, 1 a hemisphere
   domeWall?: number; // wall of the domes ÷ wall of the tube, 1 to 2
   endInsulation?: number; // mm, on the domes and behind the charge, where the insulation is bare from ignition
+  aftInsulation?: number; // mm, on the aft closure alone, where the gas speeds up to the nozzle. Without it as thick as at the front, `endInsulation`
   insertT?: number; // thickness of the throat insert ÷ the usual one, 0.4 to 1; phenolic takes the room behind a thinner one
   make?: Make; // how the motor is made and inspected
   joint?: 'flange' | 'thread' | 'pins'; bolts?: { n: number; size: number; cls: string }; // how the aft closure is held
@@ -115,8 +116,8 @@ export const cracksIn = (d: MotorDesign, c: Cracks | undefined): Cracks | undefi
 /** How the wear of the insulation goes with the pressure (heat.ts): as (p ÷ pRef)^m. The throat has a model of its own (erosion.ts). */
 export const THROAT_WEAR = { pRef: 7, m: 0.8 };
 /** `weldFlaw`: depth (mm) of a long lack-of-fusion flaw in the seam. The wall left under it carries the hoop load. */
-/** `built`: this motor against its drawing, as ratios (1 is nominal): burn rate, burning area, throat area, wall, strength. */
-export interface Built { rate: number; area: number; throat: number; wall: number; strength: number }
+/** `built`: this motor against its drawing, as ratios (1 is nominal): burn rate, burning area, throat area, wall, strength. `insul`: how well its insulation holds the heat back, as so many times the thickness that is drawn; absent means as drawn. */
+export interface Built { rate: number; area: number; throat: number; wall: number; strength: number; insul?: number }
 /**
  * The parts of the model that can be switched off, so that the effect of each one alone can be tested and shown (`erosion: 0` does it for erosive
  * burning). separation: the thrust once the jet has left the wall (off: a cone that always flows full, and no thrust below P_THRUST). combustion:
@@ -158,6 +159,7 @@ export interface Firing {
   propMass: number; // kg, as built: the burning area summed over the web is the volume of the charge, so more area at every web is more charge
   areaRatio: number; // largest ÷ smallest burning area over the main burn, without cracks
   throat?: ThroatLog; // what the throat went through. None where it stays as drawn
+  insul?: number; // how well the insulation of this motor holds, as in Built: the heat model reads it (heat.ts). Absent: as drawn
 }
 
 /** The motor of the look test. It meets the impulse, diameter and burning-area lines of the sample contract. */
@@ -169,7 +171,7 @@ export const LOOK_MOTOR: MotorDesign = {
 
 export { caseRi, grainOd, liningOd };
 /** Insulation on the domes and behind the charge, mm. Without a value of its own it is twice that of the tube. */
-export const endInsulOf = (d: MotorDesign) => d.endInsulation ?? 2 * d.insulation, domeWallOf = (d: MotorDesign) => d.domeWall ?? 1;
+export const endInsulOf = (d: MotorDesign) => d.endInsulation ?? 2 * d.insulation, aftInsulOf = (d: MotorDesign) => d.aftInsulation ?? endInsulOf(d), domeWallOf = (d: MotorDesign) => d.domeWall ?? 1;
 
 /**
  * Burning area added by the cracks at a web y. The port surface and the crack tip advance together, so the depth stays
@@ -309,12 +311,14 @@ export const throatWallOf = (real: MotorDesign) => { const r = real.throatD / 2 
  */
 export function entranceOf(d: MotorDesign): [x: number, r: number][] {
   if (special(d)) return entranceSet(d);
-  const k = d.caseOd / 200, rt = d.throatD / 2, Ri = liningOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, endsOf(d) - d.insulation), caseRi(d) - 9 * k), r3 = Math.max(Ri * 0.43, rt + 7 * k), r2 = Math.max(Ri * 0.66, r3 + 5 * k);
+  const k = d.caseOd / 200, rt = d.throatD / 2, Ri = liningOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, aftOf(d) - d.insulation), caseRi(d) - 9 * k), r3 = Math.max(Ri * 0.43, rt + 7 * k), r2 = Math.max(Ri * 0.66, r3 + 5 * k);
   return [[24 * k, start], [34 * k, Math.min(start - 3 * k, Ri - 12 * k)], [50 * k, r2], [70 * k, r3], [88 * k, rt + 4.4 * k], [98 * k, rt + 0.7 * k], [106 * k, rt]];
 }
 const domeRoom = (d: MotorDesign) => d.caseOd * 0.5 * (d.dome ?? 0.5) - (domeWallOf(d) - 1) * d.wall; // depth of the dome inside its metal
-const endsOf = (d: MotorDesign) => Math.min(endInsulOf(d), d.insulation + 0.1 * liningOd(d), domeRoom(d) - 0.02 * d.caseOd); // insulation of the ends as drawn
+const drawnAs = (d: MotorDesign, t: number) => Math.min(t, d.insulation + 0.1 * liningOd(d), domeRoom(d) - 0.02 * d.caseOd), endsOf = (d: MotorDesign) => drawnAs(d, endInsulOf(d)), aftOf = (d: MotorDesign) => drawnAs(d, aftInsulOf(d)); // insulation of the front end and of the aft end as drawn
 export { endsOf };
+/** The radius at which the insulation behind the charge ends and the wall turns in to the nozzle, mm. The gas is at its fastest there, of all that this insulation sees. */
+export const turnOf = (d: MotorDesign) => entranceOf(d)[1][1];
 /** The free volumes in front of the charge (a round dome) and behind it, up to the throat, mm³. The model of the chamber (`spaces` in chamber.ts) has the same two, and a test compares them; this file cannot take them from there, because that one starts from here. */
 export function endSpaces(d: MotorDesign): [front: number, aft: number] {
   const bore = liningOd(d) / 2, dome = 0.05 * d.caseOd + domeRoom(d) - endsOf(d); let aft = 0, x = 0, r = bore; for (const [X, R] of entranceOf(d)) { aft += (Math.PI / 3) * (X - x) * (r * r + r * R + R * R); x = X; r = R; }
@@ -382,7 +386,7 @@ export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBac
   const main = bb.steps.filter((s) => s.burnArea > 0 && s.y <= bb.web + 1e-9).map((s) => s.burnArea), peak = Math.max(...frames.map((f) => f.pHead)), [from, to] = actionOf(frames, peak);
   return {
     bb, frames, tempC: c.tempC, burst, weakest, burstPressure, impulse, peak, burnTime: frames[frames.length - 1].t, action: to - from,
-    propMass: bb.propVolume * 1e-9 * pr.rhoP * (off('mass') ? 1 : as.area), areaRatio: Math.max(...main) / Math.min(...main), ...(log.t.length ? { throat: log } : {}),
+    propMass: bb.propVolume * 1e-9 * pr.rhoP * (off('mass') ? 1 : as.area), areaRatio: Math.max(...main) / Math.min(...main), ...(log.t.length ? { throat: log } : {}), ...((as.insul ?? 1) !== 1 ? { insul: as.insul } : {}),
   };
 }
 /**

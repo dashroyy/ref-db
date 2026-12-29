@@ -13,7 +13,7 @@
 import type { BurnBack } from '../grain.ts';
 import type { Advice } from './advice.ts';
 import { SCATTER, burnBackOf, review, reviewSteps, type Check, type Order, type Review } from './contract.ts';
-import { sampleTemp, type Basis } from './make.ts';
+import { hotterBy, sampleTemp, type Basis } from './make.ts';
 import { CHANCE, chanceWord, percent, planOf, soundOf, type Terms } from './making.ts';
 import type { MotorDesign } from './motor.ts';
 import { lostOf, type Lost } from './path.ts';
@@ -54,8 +54,8 @@ export function justOf(b: Basis, p: Pick<Plan, 'qty' | 'risk'>, checks: Pick<Che
   const out: Just[] = [], q0 = justShare(p.qty), line = (key: string) => checks.find((c) => c.key === key && c.pass), z = (i: number) => probit(((i + 0.5) * 0.7548776662466927) % 1 || 0.5), at = (sorted: number[], share: number) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(share * sorted.length)))];
   // the impulse: the day of the firing, and the scatter of rate, throat and area with the powers of this motor (as robustness of make.ts has them)
   const imp = line('impulse'); if (imp) { const sd = Math.hypot(b.iRate * SCATTER.rate, b.iRate * SCATTER.throat, b.iArea * SCATTER.area), all = Array.from({ length: MOTORS }, (_, i) => (lerp3(b, b.impulse, sampleTemp(b, i)) * Math.exp(sd * z(i))) / 1e3).sort((x, y) => x - y), share = all.filter((v) => v < imp.need).length / MOTORS; if (share >= q0) out.push({ key: 'impulse', share, spare: Math.max(0, imp.is - at(all, q0)), unit: ' kN·s' }); }
-  // the heat of the case: the day, and a faster burn of some motors
-  const heat = line('heat'), hottest = b.walls.map((w) => w.sound.peak), quick = b.fast ? (b.fast.peak - hottest[1]) / 0.02 : 0; if (heat) { const all = Array.from({ length: MOTORS }, (_, i) => bent(b, hottest, sampleTemp(b, i)) + quick * SCATTER.rate * z(i)).sort((x, y) => x - y), share = all.filter((v) => v > heat.need).length / MOTORS; if (share >= q0) out.push({ key: 'heat', share, spare: Math.max(0, at(all, 1 - q0) - heat.is), unit: ' °C' }); }
+  // the heat of the case: the day, a faster burn of some motors, and insulation that holds less well than drawn
+  const heat = line('heat'), hottest = b.walls.map((w) => w.sound.peak), quick = b.fast ? (b.fast.peak - hottest[1]) / 0.02 : 0, hotter = hotterBy(b), z2 = (i: number) => probit(((i + 0.5) * 0.5698402909980532) % 1 || 0.5); if (heat) { const all = Array.from({ length: MOTORS }, (_, i) => bent(b, hottest, sampleTemp(b, i)) + quick * SCATTER.rate * z(i) + hotter(1 + SCATTER.insul * Math.max(-3, Math.min(3, z2(i))))).sort((x, y) => x - y), share = all.filter((v) => v > heat.need).length / MOTORS; if (share >= q0) out.push({ key: 'heat', share, spare: Math.max(0, at(all, 1 - q0) - heat.is), unit: ' °C' }); }
   // the burst: the motors that the plan loses although nothing hides in them
   if (line('burst') && p.risk.by.design >= q0) out.push({ key: 'burst', share: p.risk.by.design, spare: null, unit: '' });
   return out;

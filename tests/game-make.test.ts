@@ -26,7 +26,7 @@ const dice = (s = 7) => () => (s = (s * 16807) % 2147483647) / 2147483647, all =
 test('toughness, yield, weldability and stiffness are those of the site', () => {
   for (const [k, q] of Object.entries(TOUGH)) { const m = MATERIALS.find((v) => v.name === CASE_METALS[k].lib) ?? assert.fail(k); assert.deepEqual([q.kic, q.fty, q.E, q.nu, q.weld, q.cut], [m.kic, m.Fty, m.E, m.nu, m.weldable, m.machinability], k); near(q.alpha, m.alpha!, 1e-9, k); }
   assert.deepEqual(Object.keys(TOUGH), all.filter((k) => CASE_METALS[k].look === 'metal')); for (const [k, f] of [['carbon', 't700'], ['t800', 't800'], ['aramid', 'aramid'], ['glass', 's2']]) assert.equal(FIBRE_E[k], FIBRES.find((q) => q.key === f)!.E * 1e3, k);
-  assert.deepEqual(K.BURN_SCATTER, { rate: SCATTER.rate, area: SCATTER.area, throat: SCATTER.throat });
+  assert.deepEqual(K.BURN_SCATTER, { rate: SCATTER.rate, area: SCATTER.area, throat: SCATTER.throat, insul: SCATTER.insul }); near(Math.hypot(K.LOT.lot, K.LOT.own), 1, 1e-12, 'the two shares of the burn rate make all of it');
 });
 
 test('every option has a name, a line and a page', () => {
@@ -83,7 +83,7 @@ test('a sound motor is as strong as its metal: the joint efficiency is an allowa
 test('the quick sample agrees with fire(), motor by motor', () => {
   for (const d of [K.setMake(SANDBOX, { look: 'none' }), made('carbon', { look: 'none' }, 1.25), K.setMake(WOUND, { look: 'none' }), made('aluminium', { route: 'bar', look: 'none' })]) {
     const b = basis(d), n = 120; let lost = 0, flaw = 0; for (let i = 0; i < n; i++) {
-      const u = K.makeUnit(d, b, K.SAMPLE, i), T = K.sampleTemp(b, i), r = K.fireUnit(d, u, T, b), k = u.built; if (r.lost) lost++; if (r.lost && !['crack', 'unbond'].includes(K.explain(d, u, r, b).cause)) flaw++; if (r.firing.burst) continue;
+      const u = K.makeUnit(d, b, K.SAMPLE, i, undefined, i) /* a lot of its own, as in the sample */, T = K.sampleTemp(b, i), r = K.fireUnit(d, u, T, b), k = u.built; if (r.lost) lost++; if (r.lost && !['crack', 'unbond'].includes(K.explain(d, u, r, b).cause)) flaw++; if (r.firing.burst) continue;
       near(K.peakAt(b, T) * (k.rate / k.throat) ** b.pRate * k.area ** b.pArea * K.crackRise(d, b, r.conditions.cracks), Math.max(...r.firing.frames.map((q) => q.pHead)), u.crack ? 0.1 : 0.01, `${d.caseMat} ${i}`);
     }
     const q = K.robustness(d, b, { n }); assert.ok(Math.abs(q.lost * n - lost) <= 1, `${d.caseMat}: ${q.lost * n} and ${lost}`); assert.ok(Math.abs((q.by.flaw + q.by.design + q.by.heat) * n - flaw) <= 1, d.caseMat);
