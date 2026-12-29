@@ -1,4 +1,4 @@
-# Rocket Engineer Simulator 2027: plan
+# Rocket Engineer Simulator: plan
 
 Status: December 2026. Live at `/game/`. Steps 0 to 6 of the build order have a first full version: design, stress view, making and
 inspection, contracts at three levels with a rival's bid, a contract of the day, a campaign, firing, batch and debrief. The weekly
@@ -579,11 +579,11 @@ the test record, all assume one power law.
 
 In this order; each part goes live by itself when its tests pass.
 
-1. **New name: "Rocket Engineer Simulator 2027"** on the page, the home page's button, link previews, reports, shared pictures and the docs. The address stays `/game/`, and saved companies stay.
+1. **New name: "Rocket Engineer Simulator"** (the owner dropped the year on 29 December) on the page, the home page's button, link previews, reports, shared pictures and the docs. The address stays `/game/`, and saved companies stay.
 2. **Key rings:** the player's logo as a 3D model to print at full size, from the logo maker. A live 3D picture; 40, 50 or 60 mm; a hole for the ring; the logo raised, in one colour (STL) or in its own colours (3MF, one body per colour); a check that no line is too thin to print.
 3. **Achievements:** about 40, drawn as mission patches, in groups (first steps, engineering, campaign, workshop, range, hidden). They give no points or money. Shown in Career, with a small notice when one is earned; earlier work counts.
 4. **Easter eggs:** a failed test rocket with the DashLabs logo in the ground at the range, and about eight smaller ones; finding one earns a hidden achievement. None in the way of the work, none in reports.
 5. **Community:** a tab "Community" where players share a motor with its name and company: newest, most liked, design of the week. Open a copy in the sandbox ("built on … by …"), like, report. No chat and no free text; names go through the same filter as companies. It runs on the service of the weekly table, within its free limits.
-6. **Version 7 of the contracts**, Monday 4 January 2027, 00:00 UTC, page and service together: throat wear, heat corrections, small orders of 1 to 3 motors where a printed case can win, who accepts a printed case, two special contracts.
+6. **Version 7 of the contracts**, Friday 1 January 2027, 00:00 UTC (brought forward by the owner from 4 January), page and service together: throat wear, heat corrections, small orders of 1 to 3 motors where a printed case can win, who accepts a printed case, two special contracts.
 
 Where the unfinished parts of version 7 stand (all in the history of this branch): throat wear `9729b09` (built; the points of the independent check are begun), heat `3b054f3` (scatter and last frame done, aft end begun, particle radiation open), small orders `306b756` (joined with the plain words and the throat wear; the new kind of order is not begun).

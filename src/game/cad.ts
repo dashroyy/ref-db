@@ -128,5 +128,5 @@ export function cadFile(set: PrintSet, o: Printing, name = 'Motor'): string {
   const solids = o.together ? [] : solidsFor(set, false), parts: CadPart[] = []; let k = 0;
   set.parts.forEach((p, i) => { const pieces = bodiesOf(p), seen = new Map<Body[], CadPart>(), title = `${i + 1} ${p.name}`; for (const { bodies, at, piece } of pieces) {
     const s = solids[k++]?.at[0], m = s?.turn ?? [1, 0, 0, 0, 1, 0, 0, 0, 1], shift = [0, 1, 2].map((r) => m[3 * r + 1] * at[0] + m[3 * r + 2] * at[1] + (s?.shift[r] ?? 0)) as [number, number, number], one: Placed & { name: string } = { name: p.n > 1 ? `${title}, ${piece + 1} of ${pieces.length}` : title, turn: m, shift }; let own = seen.get(bodies); if (!own) { own = { name: seen.size ? `${title}, cut ${seen.size + 1}` : title, color: p.color, bodies, at: [] }; seen.set(bodies, own); parts.push(own); } own.at.push(one);
-  } }); return stepFile(parts, name, aboutLines(set), 'Rocket Engineer Simulator 2027');
+  } }); return stepFile(parts, name, aboutLines(set), 'Rocket Engineer Simulator');
 }
