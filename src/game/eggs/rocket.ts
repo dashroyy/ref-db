@@ -1,5 +1,6 @@
-// The egg 'dashlabs': a small test rocket of DashLabs that came down early. It stands nose first in the grass beyond the track, across from the apron, where the cameras at the side of the stand, far
-// off and after a burst all have it behind the jet and never in front of the stand: it leans, one fin is bent and one lies in the grass, its paint is scorched, and soil is thrown up round it.
+// The egg 'dashlabs': a small test rocket of DashLabs that came down early. It stands nose first at the far end of the grass beyond the track, behind the fence line and out of the way: the
+// cameras at the side of the stand and far off do not have it in their pictures of a firing, and whoever turns the camera down the range finds it, with long grass in front of its foot.
+// It leans, one fin is bent and one lies in the grass, its paint is scorched, and soil is thrown up round it. After a burst the camera that looks at what is left has it small at its edge.
 // The lettering on its side is drawn in dashlogo.ts. Low-poly, built as the other things of the range are (props/things.ts), in two meshes: the tube with its picture, and everything else.
 import * as THREE from 'three';
 import { makeBag, type Shape, type Stuff, type V3 } from '../hall/kit.ts';
@@ -8,7 +9,7 @@ import { dashParts, paintDash } from './dashlogo.ts';
 import { eggPaint } from './paint.ts';
 
 /** Where it stands (m, in the axes of the range), how far it leans from upright and which way (rad), how much of it shows above the ground along its axis, and its radius. */
-export const ROCKET = { x: 8.7, z: -12.2, lean: 0.62, turn: -0.3, long: 1.9, R: 0.1, roll: -1.05 } as const;
+export const ROCKET = { x: 23.6, z: -13.3, lean: 0.62, turn: -0.3, long: 1.9, R: 0.1, roll: -1.05 } as const;
 const WHITE = '#e7e5dd', FIN = 0x9f2f1a, BURNT = 0x5f2415, SOOT = 0x151413, EARTH = 0x3b2b1d;
 
 /** The picture round the tube: x runs from the ground to the tail, y round it. White paint, the lettering, a band of squares that shows how far it has rolled, its number, soot from the tail and mud from the ground. */
@@ -70,6 +71,9 @@ export function makeRocket(lampAt: V3, fine: boolean) {
   const s = makeBag(0), q = rng(91); s.put('body', heap(q), EARTH, [-0.12, 0, 0], { r: 0.97 });
   for (let i = 0; i < 18; i++) { const a = Math.PI + (q() - 0.5) * 3.4, d = 0.35 + 1.05 * q() * q(), w = 0.05 + 0.1 * q(); s.box('body', i % 3 ? EARTH : 0x4a3826, [w, 0.62 * w, 0.82 * w], [d * Math.cos(a) - 0.12, 0.24 * w + (d < 0.62 ? 0.07 * (1 - d / 0.62) + 0.02 : 0), d * Math.sin(a)], { r: 0.97, c: 0.3 * w, turn: [q(), 3 * q(), q()] }); }
   s.within([1.25, 0.012, 0.75], [-Math.PI / 2 + 0.05, 0, 0.9], () => s.plate('body', BURNT, [[0, 0], [0.21, 0.26], [0.21, 0.46], [0.02, 0.49], [0.05, 0.38], [0.02, 0.22], [0.035, 0.07]], 0.008, [0, 0, 0], { r: 0.6, c: 0.002 }));
+  // long grass and a low bush on the side of the cameras, so that its foot and the soil are half hidden
+  for (let i = 0; i < 46; i++) { const a = 2.6 + 2.0 * q(), d = 0.75 + 0.75 * q(), h = 0.28 + 0.34 * q(), w = 0.022 + 0.02 * q(), lean = 0.5 * (q() - 0.5); s.plate('body', [0x4d6a25, 0x3f5a1f, 0x5f7a2c, 0x6b7a34][i % 4], [[-w, 0], [w, 0], [w * 0.2 + lean * h, h]], 0.004, [d * Math.cos(a), 0, -d * Math.sin(a)], { r: 0.9, c: 0, turn: [0.25 * (q() - 0.5), 6.3 * q(), 0] }); }
+  for (const [bx, bz, br] of [[-1.05, 0.85, 0.3], [-0.72, 1.15, 0.24], [-1.3, 0.5, 0.2]] as const) for (let i = 0; i < 5; i++) s.box('body', i % 2 ? 0x2f4a1c : 0x3c5a22, [br * (0.7 + 0.5 * q()), br * (0.6 + 0.5 * q()), br * (0.7 + 0.5 * q())], [bx + 0.5 * br * (q() - 0.5), 0.4 * br + 0.3 * br * q(), bz + 0.5 * br * (q() - 0.5)], { r: 0.95, c: 0.3 * br, turn: [q(), 3 * q(), q()] });
   const ground = s.done(of, false); root.add(ground);
   root.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true);
   // where a click finds it: three balls along the part that shows, in the axes of the range
