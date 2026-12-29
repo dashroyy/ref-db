@@ -31,15 +31,17 @@ export interface Place { ratio: number; sup: boolean; r: number; angle: number; 
  * STEP: the loss just behind a joint to a softer material: "as much as twice" (NASA SP-8115, p. 56). SUBMERGED: nose, entrance and throat of a submerged nozzle (NASA CR-72641, p. 35). SUB: longest step of the wall, s.
  */
 export const EROSION = {
-  CM: 0.47, RE_C: 3e6, CM_M: 0.15, CM_LO: 0.25, CM_HI: 0.85, RE_T: 1e6, RE_L: 3e5, LAM: 1.1,
+  CM: 0.47, D_C: 134, CM_M: 0.15, CM_LO: 0.25, CM_HI: 0.85, LAM: 1 / 3, TRANS: 1.14e-8,
   A: 4.8e5, E: 288e3, N: 0.5, HR: 10.9e6,
-  T_SLAG: 2300, K_OX: 5, RHO_OX: 3000, K_DEP: 5e-5, K_IMP: 2.5e-7, STEP: 2, SUBMERGED: 1.5, SUB: 0.05,
+  T_SLAG: 2300, K_OX: 5, RHO_OX: 3000, K_DEP: 2.5e-5, DEP_MAX: 0.27, K_IMP: 2.5e-7, STEP: 2, SUBMERGED: 1.5, SUB: 0.05, CELLS: 12, SKIN: 0.1,
   BAND: [2000, 2400] as [number, number], // K: where a carbon wall goes from the chemistry to the supply (NTRS 20170005288, p. 11)
 };
 /** mm/s from which on a place counts as being lost. */
-export const START = 0.005;
-const RGAS = 8.314462, ATM = 0.101325, N1 = 12, NX = 3, GROW = 1.5; // J/mol·K; MPa; cells of the first layer, growing from the gas side, and of each layer behind it
+export const START = 0.01;
+const RGAS = 8.314462, ATM = 0.101325, NX = 3; // J/mol·K; MPa; cells of each layer behind the first
 
+/** How much each cell of a layer is thicker than the one before it, if so many of them are to be `long` times the first. */
+const growth = (long: number, cells: number) => { if (long <= cells * 1.001) return 1; let lo = 1.0001, hi = 6; for (let i = 0; i < 40; i++) { const g = (lo + hi) / 2; if ((g ** cells - 1) / (g - 1) < long) lo = g; else hi = g; } return (lo + hi) / 2; };
 /** Is the second of two materials the softer one? A metal, then carbon, then a char, then a melting liner; of two alike the lighter. */
 const rank = (w: Loss) => ({ metal: 0, carbon: 1, char: 2, melt: 3 })[w.kind] - w.rho * 1e-6;
 export const softer = (a: Loss, b: Loss) => a !== b && rank(b) > rank(a);
@@ -53,6 +55,8 @@ const inSeries = (k2: number, lim: number) => { if (!(lim > 0)) return 0; const 
 export interface Eroder {
   /** Go on by dt seconds at a pressure p (MPa) at the nozzle. */
   step(dt: number, p: number): void;
+  /** K at a depth, mm, under the surface as it was drawn. */
+  at(i: number, depth: number): number;
   /** The throat, mm, with what it has lost and the deposit on it. */
   throatD(): number;
   /** Of the Bartz film, and of the theoretical supply, at a pressure and a throat. */
@@ -68,42 +72,45 @@ export interface Eroder {
 export function eroder(gas: Exhaust, places: Place[], throatD: number, o: { t0?: number; bend?: number; scale?: number; submerged?: boolean; deposit?: boolean; impact?: boolean; turbulent?: boolean } = {}): Eroder {
   const K = EROSION, n = places.length, t0 = o.t0 ?? 293.15, g = gasProperties(gas), bend = o.bend ?? 1, it = Math.max(0, places.findIndex((q) => q.throat)), D0 = throatD, more = 1000 * (o.scale ?? 1);
   // the grid of every place: its nodes, the conductances between them and the heat they hold, each for 1 m² of the gas side. The ring widens outwards
-  const M = places.map((q) => 1 + N1 + NX * (q.layers.length - 1)), off: number[] = []; let total = 0; for (const m of M) { off.push(total); total += m; }
-  const T = new Float64Array(total).fill(t0), G = new Float64Array(total), C0 = new Float64Array(total), C1 = new Float64Array(total), cc = new Float64Array(Math.max(0, ...M)), dd = new Float64Array(Math.max(0, ...M));
+  const N1 = K.CELLS, M = places.map((q) => 1 + N1 + NX * (q.layers.length - 1)), off: number[] = []; let total = 0; for (const m of M) { off.push(total); total += m; }
+  const T = new Float64Array(total).fill(t0), G = new Float64Array(total), C0 = new Float64Array(total), C1 = new Float64Array(total), W = new Float64Array(total), X0 = new Float64Array(total), cc = new Float64Array(Math.max(0, ...M) + 1), dd = new Float64Array(Math.max(0, ...M) + 1);
   places.forEach((q, i) => {
     const b = off[i], wide = 1000 / q.r, area = (x: number) => 1 + wide * x; let at = 0, x = 0;
-    q.layers.forEach((l, j) => { const cells = j ? NX : N1, t = l.t / 1000, first = j ? t / NX : (t * (GROW - 1)) / (GROW ** N1 - 1); for (let c = 0; c < cells; c++, at++) { const dx = j ? first : first * GROW ** c, hold = (l.m.rho * l.m.cp * dx) / 2, to = j ? C1 : C0; G[b + at] = (l.m.k / dx) * area(x + dx / 2); to[b + at] += hold * area(x + dx / 4); to[b + at + 1] += hold * area(x + (3 * dx) / 4); x += dx; } });
+    q.layers.forEach((l, j) => { const [k, cp] = l.m.hot ?? [l.m.k, l.m.cp], rc = l.m.rho * cp, cells = j ? NX : N1, t = l.t / 1000, first = j ? t / NX : Math.min(t / N1, K.SKIN * Math.sqrt(k / rc)), grow = j ? 1 : growth(t / first, N1); for (let c = 0; c < cells; c++, at++) { const dx = first * grow ** c, hold = (rc * dx) / 2, to = j ? C1 : C0; X0[b + at] = 1000 * x; G[b + at] = (k / dx) * area(x + dx / 2); to[b + at] += hold * area(x + dx / 4); to[b + at + 1] += hold * area(x + (3 * dx) / 4); if (!j) W[b + at] = rc * area(x + dx / 2) * (1 - (x + dx / 2) / t); x += dx; } });
+    X0[b + at] = 1000 * x;
   });
   const lost = new Float64Array(n), dep = new Float64Array(n), Tw = new Float64Array(n).fill(t0), hot = new Float64Array(n).fill(t0), rate = new Float64Array(n), onset = new Float64Array(n).fill(-1), chem = new Float64Array(n), mech = new Float64Array(n), regime = new Float64Array(n), mdot = new Float64Array(n);
   // what stays: Mach number, the static share of the pressure, the speed of the gas and the fall of the film with the area ratio
   const mach = places.map((q) => (q.throat ? 1 : machFromArea(Math.max(1, q.ratio), gas.gamma, q.sup))), ps = mach.map((m) => pressureRatio(m, gas.gamma)), speed = mach.map((m) => m * Math.sqrt((gas.gamma * g.R * gas.tFlame) / (1 + ((gas.gamma - 1) / 2) * m * m))), fall = places.map((q) => Math.max(1, q.ratio) ** -0.9);
   const X = Math.min(0.9, (gas.ox * g.MW) / 12), face = places.map((q, i) => (q.sup ? Math.sin((Math.max(0, q.turn - 8) * Math.PI) / 180) : i === it ? 0 : Math.sin((Math.max(0, q.angle) * Math.PI) / 180))); // the mole share of the oxidising gas, as if all of it were steam; and how squarely the particles meet the wall
   const reOf = (p: number, D: number) => (((p * 1e6) / gas.cStar) * D) / 1000 / g.mu;
-  const share = (p: number, D: number) => { const re = reOf(p, D); return o.turbulent || re >= K.RE_T ? 1 : re >= K.RE_L ? (re / K.RE_T) ** K.LAM : (K.RE_L / K.RE_T) ** K.LAM * (re / K.RE_L) ** -0.3; };
-  const supplied = (p: number, D: number) => Math.min(K.CM_HI, Math.max(K.CM_LO, K.CM * (reOf(p, D) / K.RE_C) ** K.CM_M));
+  const share = (p: number, D: number) => { const re = reOf(p, D); return o.turbulent ? 1 : Math.min(1, Math.max((K.LAM * re ** -0.5) / (0.026 * re ** -0.2), (K.TRANS * re ** 0.85) / (0.026 * re ** -0.2))); };
+  const supplied = (_p: number, D: number) => Math.min(K.CM_HI, Math.max(K.CM_LO, K.CM * (D / K.D_C) ** K.CM_M));
   const me: Eroder = {
     lost, dep, Tw, hot, rate, onset, chem, mech, regime, t: 0, share, supplied,
+    at(i, depth) { const b = off[i], f = 1 - lost[i] / places[i].layers[0].t, x = (j: number) => (j < N1 ? lost[i] + X0[b + j] * f : X0[b + j]); let j = 0; while (j < M[i] - 2 && x(j + 1) < depth) j++; const w = Math.min(1, Math.max(0, (depth - x(j)) / (x(j + 1) - x(j)))); return T[b + j] + w * (T[b + j + 1] - T[b + j]); },
     throatD: () => D0 + 2 * (lost[it] - dep[it]),
     step(dt, p) {
       if (!(dt > 0)) return; const subs = Math.max(1, Math.ceil(dt / K.SUB - 1e-9)), h = dt / subs, D = me.throatD(), film1 = p > 0 ? throatFilm(p, D, gas) * bend * share(p, D) : 0, CM = p > 0 ? supplied(p, D) : 0, flux = (p * 1e6) / gas.cStar;
       for (let s = 0; s < subs; s++) for (let i = 0; i < n; i++) {
         const q = places[i], w = q.loss, b = off[i], m = M[i], left = Math.max(0.05, 1 - lost[i] / q.layers[0].t), film = film1 * fall[i], supply = (film / g.cp) * gas.ox * CM * (o.submerged && !q.sup ? K.SUBMERGED : 1); // kg/m²·s of carbon, if every oxidising molecule that arrives reacts
         const hw = film > 0 ? 1 / (1 / film + dep[i] / 1000 / K.K_OX) : 5, Tg = film > 0 ? gas.tFlame : t0, sink = mdot[i] * K.HR; // the frozen deposit insulates the wall, and the reaction takes heat from it
-        let gl = 0; // one implicit step of the wall, by elimination
-        for (let j = 0; j < m; j++) { const own = j < N1, gr = j === m - 1 ? 0 : own ? G[b + j] / left : G[b + j], cap = (C0[b + j] * left + C1[b + j]) / h, ext = j === 0 ? hw : j === m - 1 ? 12 : 0, den = cap + gl + gr + ext - (j ? gl * cc[j - 1] : 0); cc[j] = gr / den; dd[j] = (cap * T[b + j] + (j === 0 ? hw * Tg - sink : ext * t0) + (j ? gl * dd[j - 1] : 0)) / den; gl = gr; }
-        T[b + m - 1] = dd[m - 1]; for (let j = m - 2; j >= 0; j--) T[b + j] = dd[j] + cc[j] * T[b + j + 1];
-        let Ts = T[b], gone = 0, struck = 0; mdot[i] = 0; // m/s
+        // one implicit step of the wall, by elimination from the back to the gas. The nodes move into the wall with the surface that is lost, so each takes up colder material from behind it: `take`
+        const v = rate[i] / 1000; cc[m] = dd[m] = 0; let to = 0; for (let j = m - 1; j > 0; j--) { const first = j < N1, cap = (C0[b + j] * left + C1[b + j]) / h, gl = j <= N1 ? G[b + j - 1] / left : G[b + j - 1], take = first ? W[b + j] * v : 0, ext = j === m - 1 ? 12 : 0, den = cap + gl + (to + take) * (1 - cc[j + 1]) + ext; cc[j] = gl / den; dd[j] = (cap * T[b + j] + ext * t0 + (to + take) * dd[j + 1]) / den; to = gl; }
+        const cap = (C0[b] * left) / h, into = (G[b] / left + W[b] * v) * (1 - cc[1]), back = (G[b] / left + W[b] * v) * dd[1], was = T[b]; let Ts = (cap * was + hw * Tg - sink + back) / (cap + hw + into), gone = 0, struck = 0, melts = 0; mdot[i] = 0; // m/s
+        if (film > 0 && (w.kind === 'melt' || w.kind === 'metal') && Ts > w.fail) { Ts = w.fail; melts = Math.max(0, hw * (Tg - Ts) + cap * (was - Ts) + back - into * Ts); } // W/m²: the surface gets no hotter, and what the wall does not take away removes material
+        T[b] = Ts; for (let j = 1; j < m; j++) T[b + j] = dd[j] + cc[j] * T[b + j - 1];
         if (film > 0) {
           if (w.kind !== 'melt') { // m² = k²·p_wall, and the wall has p_edge·(1 − m ÷ limit) of the gas, because the reaction itself thins it there
             const lim = w.kind === 'metal' ? supply * w.oxid : supply * w.rough * (1 - w.block), md = inSeries(attack(w.react, Ts) ** 2 * ((X * p * ps[i]) / ATM), lim);
             regime[i] = lim > 0 ? md / lim : 0; if (w.kind === 'metal') gone = md / INSERTS.graphite.loss.rho; else { mdot[i] = md; gone = md / w.rho; } // the oxide of a metal leaves as gas: counted as the depth that carbon would lose, × oxid
           }
-          if ((w.kind === 'melt' || w.kind === 'metal') && Ts > w.fail) { const into = (G[b] / left) * (w.fail - T[b + 1]), spare = hw * (Tg - w.fail) - Math.max(0, into); T[b] = Ts = w.fail; gone += (Math.max(0, spare) / (w.rho * w.q)) * (1 + w.flux * gas.ash); } // the surface gets no hotter: what the wall does not take away removes material
+          gone += (melts / (w.rho * w.q || 1)) * (1 + w.flux * gas.ash);
           if (o.impact !== false && face[i] > 0 && gas.ash > 0) struck = (K.K_IMP * gas.ash * (flux / Math.max(1, q.ratio)) * face[i] * (speed[i] / 1000) ** 2) / w.hard;
           // the deposit grows while the wall is colder than the oxide melts, to the thickness at which its own face is that hot
-          if (o.deposit !== false && gas.ash > 0.02 && gas.tFlame > K.T_SLAG) dep[i] = Math.min(Ts < K.T_SLAG ? (1000 * K.K_OX * (K.T_SLAG - Ts)) / (film * (gas.tFlame - K.T_SLAG)) : 0, dep[i] + ((1000 * K.K_DEP * gas.ash * flux) / Math.max(1, q.ratio) / K.RHO_OX) * h); else dep[i] = 0;
+          if (o.deposit !== false && gas.ash > 0.02 && gas.tFlame > K.T_SLAG) dep[i] = Math.min(Ts < K.T_SLAG ? (1000 * K.K_OX * (K.T_SLAG - Ts)) / (film * (gas.tFlame - K.T_SLAG)) : 0, K.DEP_MAX, dep[i] + ((1000 * K.K_DEP * gas.ash * flux) / Math.max(1, q.ratio) / K.RHO_OX) * h); else dep[i] = 0;
         }
-        const e = (gone + struck) * (q.step ?? 1) * more; Tw[i] = Ts; if (Ts > hot[i]) hot[i] = Ts; rate[i] = e; chem[i] += gone * (q.step ?? 1) * more * h; mech[i] += struck * (q.step ?? 1) * more * h; lost[i] += e * h; if (onset[i] < 0 && e > START) onset[i] = me.t + (s + 1) * h;
+        const e = (gone + struck) * (q.step ?? 1) * more; Tw[i] = Ts; if (Ts > hot[i]) hot[i] = Ts; rate[i] = e; chem[i] += gone * (q.step ?? 1) * more * h; mech[i] += struck * (q.step ?? 1) * more * h; lost[i] += e * h; if (onset[i] < 0 && lost[i] > START) onset[i] = me.t + (s + 1) * h;
       }
       me.t += dt;
     },
