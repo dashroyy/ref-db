@@ -1,14 +1,14 @@
 // How the wall of the nozzle is lost during a firing: at the throat, where it changes the burn, and at every other place, for the profile afterwards.
-// A careful engineering estimate, not a flow solution: good to a factor of about 2 for a new size or exhaust, as the published correlations are.
+// A careful engineering estimate, not a flow solution: good to a factor of 2 to 3 for a new size or exhaust. Short burns of graphite are the weak spot, because there the start counts most.
 //
-//   wall      one-dimensional conduction through the ring behind each place, implicit, heated by the Bartz film of nozzle.ts: the equations of `march` in heat.ts with fewer cells
+//   wall      one-dimensional conduction through the ring behind each place, implicit, heated by the Bartz film of nozzle.ts. The cells move inwards with the surface that is lost, so the colder material behind it has to be heated too
 //   carbon    the oxidising gases take the surface: their supply through the boundary layer (film ÷ cp × ox) in series with the chemistry at the wall (Arrhenius, order ½)
 //   char      a charring liner: the same attack on a lighter, rougher char, with the gas of the resin in the way
 //   melt      silica, glass: nothing below the temperature at which the surface lets go, then as the heat allows, whatever the gas is made of
 //   metal     a slow oxidation by the same gases, and melting at the melting point
 //   particles a frozen deposit while the wall is colder than their oxide melts, and impact where the wall faces the flow. That they go with fewer oxidising gases is in `ox`
 //
-// Where each constant is from stands at EROSION; docs/game-plan.md has the published firings that the whole is checked against (tests/game-erosion.test.ts).
+// Where each constant is from stands at EROSION; tests/game-erosion.test.ts holds the whole against published firings and their thermocouples, and docs/game-plan.md has the table and what the model cannot do.
 // Units: mm, MPa and s outside; SI and K inside. Nothing here knows a motor: motor.ts gives it the throat, outline.ts the other places.
 import { gasProperties, machFromArea, pressureRatio, throatFilm, type HotGas } from '../nozzle.ts';
 import { CONES, INSERTS, PROPELLANTS, type Loss, type Solid } from './stock.ts';
@@ -20,23 +20,23 @@ export interface Place { ratio: number; sup: boolean; r: number; angle: number; 
 
 /**
  * The constants. GAME marks one that is chosen or fitted for the game; the others are published.
- * CM…: how much of the theoretical supply (film ÷ cp × ox, McDonald and Hedman as NASA CR-72641 p. 19 and A-9 uses it) arrives: CM·(Re_D ÷ RE_C)^CM_M between CM_LO and CM_HI. GAME fit to three carbon phenolic throats:
- *   0.30 to 0.48 of the line at 44 mm (NASA CR-72641), 0.6 to 1.0 at 0.77 m and 1.8 m (NASA CR-72080). It makes the supply go nearly as p¹·D⁰, as the measured rates do, where Bartz alone has p^0.8·D^−0.2.
- * RE_T, RE_L: under a throat Reynolds number RE_T the boundary layer is transitional and under RE_L laminar (NTRS 19690030691: transitional at 5.5e5, turbulent at 1.0e6). LAM: the film falls as (Re ÷ RE_T)^LAM between them. GAME.
- * A, E, N: carbon + steam → CO + hydrogen at the wall, kg/m²·s·atm^½, J/mol and the order. As journal papers on graphite throats tabulate them (Thakre and Yang 2008; Turchi and others 2014): read from a SEARCH SUMMARY only, not from the papers.
+ * CM…: how much of the theoretical supply (film ÷ cp × ox, McDonald and Hedman as NASA CR-72641 p. 19 and A-9 uses it) arrives: CM·(D ÷ D_C)^CM_M between CM_LO and CM_HI, D in mm. GAME fit to three carbon phenolic throats at 3.2 to 3.7 MPa:
+ *   0.30 to 0.48 of the line at 44 mm (NASA CR-72641), 0.6 to 1.0 at 0.77 m and 1.8 m (NASA CR-72080). All at one pressure, so it goes by size alone, and the supply keeps the textbook's p^0.8 of the film.
+ * LAM, TRANS: under a small throat the boundary layer is not turbulent. Stanton number × Pr^0.6 is LAM·Re^−0.5 where it is laminar and TRANS·Re^0.85 in transition, against 0.026·Re^−0.2 of the Bartz film (NTRS 19690030691, fig. 26): laminar under Re 3.4e5, turbulent from 1.1e6.
+ * A, E, N: carbon + steam → CO + hydrogen at the wall, kg/m²·s·atm^½, J/mol and the order, for a dense graphite. As journal papers on graphite throats tabulate them (Thakre and Yang 2008; Turchi and others 2014): read from a SEARCH SUMMARY only, not from the papers.
  * HR: J that this reaction takes for each kg of carbon (131 kJ/mol, standard heats of formation).
- * T_SLAG, K_OX, RHO_OX, K_DEP: where the oxide of the particles melts, K; W/m·K and kg/m³ of its frozen layer; the share of the particle flux that sticks. GAME: a heat balance of the size of the 0.04 to 0.27 mm of NASA TN D-3428. No law is published (NASA SP-8039, p. 63).
+ * T_SLAG, K_OX, RHO_OX, K_DEP: where the oxide of the particles melts, K; W/m·K and kg/m³ of its frozen layer; the share of the particle flux that sticks. GAME. DEP_MAX: mm, the thickest layer on a dense insert in NASA TN D-3428, which has 0.04 to 0.27 mm. No law is published (NASA SP-8039, p. 63).
  * K_IMP: m lost for each kg/m² of particles that strike bulk graphite at 1,000 m/s, × (speed ÷ 1,000)². GAME: about a half more just before the throat in a 45° entrance at 12 MPa, 2 to 5 times at the exit of a bell that turns back 12 to 20°
  *   (NASA SP-8115, pp. 34 and 35; NTRS 20230009322, p. 45). The mechanism is not understood (NASA SP-8115, p. 82).
- * STEP: the loss just behind a joint to a softer material: "as much as twice" (NASA SP-8115, p. 56). SUBMERGED: nose, entrance and throat of a submerged nozzle (NASA CR-72641, p. 35). SUB: longest step of the wall, s.
+ * STEP: the loss just behind a joint to a softer material: "as much as twice" (NASA SP-8115, p. 56). SUBMERGED: nose, entrance and throat of a submerged nozzle (NASA CR-72641, p. 35). SUB: longest step of the wall, s. CELLS, SKIN: cells of the first layer, and the first of them as a share of the depth that heat reaches in 1 s: within 3% of a mesh three times as fine.
  */
 export const EROSION = {
   CM: 0.47, D_C: 134, CM_M: 0.15, CM_LO: 0.25, CM_HI: 0.85, LAM: 1 / 3, TRANS: 1.14e-8,
   A: 4.8e5, E: 288e3, N: 0.5, HR: 10.9e6,
   T_SLAG: 2300, K_OX: 5, RHO_OX: 3000, K_DEP: 2.5e-5, DEP_MAX: 0.27, K_IMP: 2.5e-7, STEP: 2, SUBMERGED: 1.5, SUB: 0.05, CELLS: 12, SKIN: 0.1,
-  BAND: [2000, 2400] as [number, number], // K: where a carbon wall goes from the chemistry to the supply (NTRS 20170005288, p. 11)
+  BAND: [1980, 2200] as [number, number], // K: where bulk graphite goes from a quarter to three quarters of the supply in this model, propellant A at 7 MPa. NTRS 20170005288, p. 11, describes the change without these numbers
 };
-/** mm/s from which on a place counts as being lost. */
+/** mm that have to be gone before the wear of a place counts as begun: a short touch of heat does not. */
 export const START = 0.01;
 const RGAS = 8.314462, ATM = 0.101325, NX = 3; // J/mol·K; MPa; cells of each layer behind the first
 
@@ -47,7 +47,7 @@ const rank = (w: Loss) => ({ metal: 0, carbon: 1, char: 2, melt: 3 })[w.kind] - 
 export const softer = (a: Loss, b: Loss) => a !== b && rank(b) > rank(a);
 /** The groove behind a joint to a softer material, at a distance of so many throat diameters: STEP times the loss at the joint, and gone half a throat diameter further on. How fast it runs out is GAME. */
 export const stepBehind = (x: number) => 1 + (EROSION.STEP - 1) * Math.max(0, 1 - 2 * x) ** 2;
-/** kg/m²·s of carbon at 1 atm of the oxidising gas: the chemistry alone. T in K. `react`: how fast this carbon reacts, bulk graphite is 1. */
+/** kg/m²·s of carbon at 1 atm of the oxidising gas: the chemistry alone. T in K. `react`: how fast this carbon reacts, a dense graphite is 1. */
 const attack = (react: number, T: number) => react * EROSION.A * Math.exp(-EROSION.E / (RGAS * Math.max(300, T)));
 /** The chemistry and the supply one after the other, kg/m²·s: m² = k²·p_wall with p_wall = p_edge·(1 − m ÷ lim). `k2`: the square of the rate of the chemistry alone. */
 const inSeries = (k2: number, lim: number) => { if (!(lim > 0)) return 0; const b = k2 / Math.max(1e-12, lim); return (-b + Math.sqrt(b * b + 4 * k2)) / 2; };
@@ -60,8 +60,8 @@ export interface Eroder {
   /** The throat, mm, with what it has lost and the deposit on it. */
   throatD(): number;
   /** Of the Bartz film, and of the theoretical supply, at a pressure and a throat. */
-  share(p: number, D: number): number; supplied(p: number, D: number): number;
-  /** For every place: mm lost; mm of deposit; K of the surface now and at its hottest; mm/s now; s at which the loss first passed START, or −1; mm lost to the gas and to impact; the rate ÷ what the supply alone would give. */
+  share(p: number, D: number): number; supplied(D: number): number;
+  /** For every place: mm lost; mm of deposit; K of the surface now and at its hottest; mm/s now; s at which START mm were gone, or −1; mm lost to the gas and to impact; the rate ÷ what the supply alone would give. */
   lost: Float64Array; dep: Float64Array; Tw: Float64Array; hot: Float64Array; rate: Float64Array; onset: Float64Array; chem: Float64Array; mech: Float64Array; regime: Float64Array; t: number;
 }
 
@@ -85,13 +85,13 @@ export function eroder(gas: Exhaust, places: Place[], throatD: number, o: { t0?:
   const X = Math.min(0.9, (gas.ox * g.MW) / 12), face = places.map((q, i) => (q.sup ? Math.sin((Math.max(0, q.turn - 8) * Math.PI) / 180) : i === it ? 0 : Math.sin((Math.max(0, q.angle) * Math.PI) / 180))); // the mole share of the oxidising gas, as if all of it were steam; and how squarely the particles meet the wall
   const reOf = (p: number, D: number) => (((p * 1e6) / gas.cStar) * D) / 1000 / g.mu;
   const share = (p: number, D: number) => { const re = reOf(p, D); return o.turbulent ? 1 : Math.min(1, Math.max((K.LAM * re ** -0.5) / (0.026 * re ** -0.2), (K.TRANS * re ** 0.85) / (0.026 * re ** -0.2))); };
-  const supplied = (_p: number, D: number) => Math.min(K.CM_HI, Math.max(K.CM_LO, K.CM * (D / K.D_C) ** K.CM_M));
+  const supplied = (D: number) => Math.min(K.CM_HI, Math.max(K.CM_LO, K.CM * (D / K.D_C) ** K.CM_M));
   const me: Eroder = {
     lost, dep, Tw, hot, rate, onset, chem, mech, regime, t: 0, share, supplied,
     at(i, depth) { const b = off[i], f = 1 - lost[i] / places[i].layers[0].t, x = (j: number) => (j < N1 ? lost[i] + X0[b + j] * f : X0[b + j]); let j = 0; while (j < M[i] - 2 && x(j + 1) < depth) j++; const w = Math.min(1, Math.max(0, (depth - x(j)) / (x(j + 1) - x(j)))); return T[b + j] + w * (T[b + j + 1] - T[b + j]); },
     throatD: () => D0 + 2 * (lost[it] - dep[it]),
     step(dt, p) {
-      if (!(dt > 0)) return; const subs = Math.max(1, Math.ceil(dt / K.SUB - 1e-9)), h = dt / subs, D = me.throatD(), film1 = p > 0 ? throatFilm(p, D, gas) * bend * share(p, D) : 0, CM = p > 0 ? supplied(p, D) : 0, flux = (p * 1e6) / gas.cStar;
+      if (!(dt > 0)) return; const subs = Math.max(1, Math.ceil(dt / K.SUB - 1e-9)), h = dt / subs, D = me.throatD(), film1 = p > 0 ? throatFilm(p, D, gas) * bend * share(p, D) : 0, CM = p > 0 ? supplied(D) : 0, flux = (p * 1e6) / gas.cStar;
       for (let s = 0; s < subs; s++) for (let i = 0; i < n; i++) {
         const q = places[i], w = q.loss, b = off[i], m = M[i], left = Math.max(0.05, 1 - lost[i] / q.layers[0].t), film = film1 * fall[i], supply = (film / g.cp) * gas.ox * CM * (o.submerged && !q.sup ? K.SUBMERGED : 1); // kg/m²·s of carbon, if every oxidising molecule that arrives reacts
         const hw = film > 0 ? 1 / (1 / film + dep[i] / 1000 / K.K_OX) : 5, Tg = film > 0 ? gas.tFlame : t0, sink = mdot[i] * K.HR; // the frozen deposit insulates the wall, and the reaction takes heat from it
@@ -125,7 +125,7 @@ const reference = (gas: Exhaust, m: { heat: Solid; loss: Loss }, cone = false) =
 };
 /** What sets the pace at the surface of a bulk graphite throat of D, mm, at p, MPa: mm/s for a surface at T, K. `chemistry`: if all the gas that it wants arrived. `supply`: if every molecule that arrives took its carbon. */
 export function paceAt(gas: Exhaust, p: number, D: number): (T: number) => { rate: number; chemistry: number; supply: number } {
-  const g = gasProperties(gas), e = eroder(gas, [], D), w = INSERTS.graphite.loss, X = Math.min(0.9, (gas.ox * g.MW) / 12), part = (X * p * pressureRatio(1, gas.gamma)) / ATM, lim = ((throatFilm(p, D, gas) * e.share(p, D)) / g.cp) * gas.ox * e.supplied(p, D) * w.rough * (1 - w.block), k = 1000 / w.rho;
+  const g = gasProperties(gas), e = eroder(gas, [], D), w = INSERTS.graphite.loss, X = Math.min(0.9, (gas.ox * g.MW) / 12), part = (X * p * pressureRatio(1, gas.gamma)) / ATM, lim = ((throatFilm(p, D, gas) * e.share(p, D)) / g.cp) * gas.ox * e.supplied(D) * w.rough * (1 - w.block), k = 1000 / w.rho;
   return (T) => { const k2 = attack(w.react, T) ** 2 * part; return { rate: k * inSeries(k2, lim), chemistry: k * Math.sqrt(k2), supply: k * lim }; };
 }
 

@@ -56,26 +56,28 @@ export const INSULATION: Record<string, InsulStock> = {
  * How a part that sees the gas is lost (erosion.ts). All of it GAME, fitted to published firings or chosen; docs/game-plan.md says which firing each stands on.
  * carbon: the oxidising gases of the exhaust take the surface, slowly while it is cool and as fast as they arrive once it is hot. char: the same on the light, rough char of a resin that turns to gas below it.
  * melt: nothing until the surface is at `fail` (K), then as the heat allows, whatever the gas is made of. metal: a slow oxidation, and melting at `fail`.
- * `rho`: kg/m³ of the surface that goes. `react`: speed of the chemistry against bulk graphite. `rough`: what the eroded surface adds to the supply of gas. `block`: what the gas of the resin takes from it.
+ * `rho`: kg/m³ of the surface that goes. `react`: speed of the chemistry against a dense graphite. `rough`: what the eroded surface adds to the supply of gas. `block`: what the gas of the resin takes from it.
  * `q`: J for each kg that melts away. `oxid`: a metal's loss against the depth that carbon would lose at its supply limit. `hard`: against particles that strike, 1 for bulk graphite. `flux`: how much the oxide of the particles thins a melt.
  * `most`: the widest throat of one nozzle, mm, that an insert of it has been made for (NASA SP-8115, pp. 43, 93 and 94).
  */
 export interface Loss { kind: 'carbon' | 'char' | 'melt' | 'metal'; rho: number; react: number; rough: number; block: number; fail: number; q: number; oxid: number; hard: number; flux: number; most?: number }
 const carbon = (rho: number, react: number, rough: number, hard: number, most?: number): Loss => ({ kind: 'carbon', rho, react, rough, block: 0, fail: 0, q: 0, oxid: 0, hard, flux: 0, ...(most ? { most } : {}) }), char = (rho: number, rough: number, block: number, hard: number): Loss => ({ kind: 'char', rho, react: 1, rough, block, fail: 0, q: 0, oxid: 0, hard, flux: 0 });
 const melt = (rho: number, fail: number, q: number): Loss => ({ kind: 'melt', rho, react: 0, rough: 1, block: 0, fail, q, oxid: 0, hard: 0.4, flux: 1 }), metal = (rho: number, fail: number, q: number, oxid: number, hard: number, most: number): Loss => ({ kind: 'metal', rho, react: 0.3, rough: 1, block: 0, fail, q, oxid, hard, flux: 0, most });
-/** The ways to go of the materials. Bulk graphite: the reference. Dense graphite lost 0.31 and 0.45 of what moulded graphite lost in a very small nozzle (NASA TN D-3428); with 0.6 it loses 0.65 of it in a throat of 50 mm, and 0.86 in that one. Carbon-carbon comes close to bulk graphite and is smoother when eroded (NASA SP-8115, pp. 39 and 50).
- * Pyrolytic graphite resists better than both (p. 94), and no number is published. Char of carbon phenolic: 1,207 kg/m³ (NTRS 20230009322). Silica phenolic lets go near 2,200 K (NASA CR-72080, fig. 17) and loses 0.40 to 0.46 mm/s at 3.1 MPa in a 36 mm throat (NASA CR-72641).
- * Dense tungsten lost nil to 0.2 mil/s where moulded graphite lost 3.4, and molybdenum 1.24 mm in 30 s behind a flame 1,700 °F above its melting point (NASA TN D-3428). */
-const LOSS = { graphite: carbon(1750, 2, 1.15, 1, 203), fine: carbon(1830, 0.6, 1.05, 1.4, 203), cc: carbon(1750, 2, 1.05, 1.6), pyro: carbon(2210, 0.5, 1, 1.3, 381), cphen: char(1200, 1.25, 0.1, 0.6), cotton: char(550, 1.5, 0.15, 0.25), sphen: melt(1700, 2200, 11e6), gphen: melt(1800, 1900, 9e6),
-  tungsten: metal(19300, 3683, 30e6, 0.06, 8, 190), wcu: metal(17000, 3683, 30e6, 0.15, 5, 190), moly: metal(10200, 2896, 6e6, 2, 6, 190) };
-/** A carbon on its way from 20 to 1,730 °C: on the mean half of its conductivity at room temperature, and 1,720 J/kg·K where the library has 710. Measured on a dense graphite (NTRS 19690030691, figs. 11 and 12); the same share for the other carbons is GAME. The metals: NASA SNP-HDBK-0008, tables of 3.1.1 and 3.2.1. */
+/** The ways to go of the materials. `react` is against the published chemistry of a dense graphite (A and E of erosion.ts).
+ * Bulk graphite: 2, set once so that three firings of moulded graphite come out as well as one number lets them: 1.19 times the loss in a throat of 9 mm at 19 MPa for 4 s (NTRS 20170005288), 0.66 and 0.67 of it in one of 7.3 mm (NASA TN D-3428). Dense graphite: 0.31 and 0.24 mm there (0.52 and 0.46 mm behind the hotter gas), model and report.
+ * Carbon-carbon comes close to bulk graphite and is smoother when eroded, and loses a third to a half of what the phenolics lose (NASA SP-8115, pp. 39 and 50). Pyrolytic graphite resists better than both (p. 94), and no number is published. Char of carbon phenolic: 1,207 kg/m³ (NTRS 20230009322).
+ * Silica phenolic lets go near 2,200 K (NASA CR-72080, fig. 17) and loses 0.40 to 0.46 mm/s at 3.1 MPa in a 36 mm throat (NASA CR-72641): `q` is fitted to that, with the heating of the material behind left to the march. Glass takes the same share less.
+ * Dense tungsten lost 0.09 to 0.13 mm where moulded graphite lost 0.77. Molybdenum lost nothing there, and 1.24 mm behind a flame 1,700 °F above its melting point (NASA TN D-3428): its `react` and `oxid` stand between the two, and no firing here reaches its melting point, so its `q` is only chosen. */
+const LOSS = { graphite: carbon(1750, 2, 1.15, 1, 203), fine: carbon(1830, 0.6, 1.05, 1.4, 203), cc: carbon(1750, 1.2, 1.05, 1.6), pyro: carbon(2210, 0.5, 1, 1.3, 381), cphen: char(1200, 1.25, 0.1, 0.6), cotton: char(550, 1.5, 0.15, 0.25), sphen: melt(1700, 2200, 8.1e6), gphen: melt(1800, 1900, 6.6e6),
+  tungsten: metal(19300, 3683, 30e6, 0.06, 8, 190), wcu: metal(17000, 3683, 30e6, 0.15, 5, 190), moly: { ...metal(10200, 2896, 6e6, 4, 6, 190), react: 0.15 } };
+/** A carbon on its way from 20 to 1,730 °C: on the mean half of its conductivity at room temperature, and 1,720 J/kg·K where the library has 710. Measured on a dense graphite (NTRS 19690030691, figs. 11 and 12); the same share for the other graphites is GAME, and so are three quarters for carbon-carbon. The metals: NASA SNP-HDBK-0008, tables of 3.1.1 and 3.2.1. */
 const HOT = (k: number): [number, number] => [k / 2, 1720];
 /** `loss`: how the gas takes it (erosion.ts). The library's erosion rates are not used: the loss comes out of the wall, the gas and these numbers. */
 export interface HotStock extends Stock { heat: Solid; loss: Loss; look: 'graphite' | 'weave' | 'metal'; color: number }
 export const INSERTS: Record<string, HotStock> = {
   graphite: { name: 'Bulk graphite', lib: 'Bulk graphite (ATJ / POCO)', heat: { k: 95, rho: 1750, cp: 710, hot: HOT(95) }, loss: LOSS.graphite, look: 'graphite', color: 0x3a3d42 },
   fine: { name: 'Fine-grained graphite', lib: 'Graphite SIGRAFINE R4550 (isostatic)', game: 'cp', heat: { k: 105, rho: 1830, cp: 710, hot: HOT(105) }, loss: LOSS.fine, look: 'graphite', color: 0x34373c },
-  cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200, hot: HOT(40) }, loss: LOSS.cc, look: 'weave', color: 0x3c3a3a },
+  cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200, hot: [30, 1720] }, loss: LOSS.cc, look: 'weave', color: 0x3c3a3a },
   pyro: { name: 'Pyrolytic graphite washers', lib: 'Pyrolytic graphite (plate, a direction)', game: 'cp', heat: { k: 199, rho: 2210, cp: 710, hot: HOT(199) }, loss: LOSS.pyro, look: 'graphite', color: 0x2c2f35 },
   tungsten: { name: 'Tungsten', lib: 'Tungsten (pure, wrought)', game: 'cp', heat: { k: 170, rho: 19300, cp: 134, hot: [123, 152] }, loss: LOSS.tungsten, look: 'metal', color: 0x8f949a },
   wcu: { name: 'Tungsten-copper', lib: 'Tungsten-copper (W-10Cu, infiltrated)', game: 'cp', heat: { k: 180, rho: 17000, cp: 160, hot: [130, 182] }, loss: LOSS.wcu, look: 'metal', color: 0xa08873 },
@@ -89,7 +91,7 @@ export const CONES: Record<string, HotStock> = {
   gphen: { name: 'Glass phenolic', lib: 'Glass phenolic (ablative)', heat: { k: 0.6, rho: 1800, cp: 1150 }, loss: LOSS.gphen, look: 'weave', color: 0x8b7a4c },
   cotton: { name: 'Cotton phenolic', lib: 'Tufnol Carp cotton/phenolic (PF CC 305)', heat: { k: 0.37, rho: 1360, cp: 1500 }, loss: LOSS.cotton, look: 'weave', color: 0x8a5a33 },
   block: { name: 'Bulk graphite', lib: 'Bulk graphite (ATJ / POCO)', heat: { k: 95, rho: 1750, cp: 710, hot: HOT(95) }, loss: LOSS.graphite, look: 'graphite', color: 0x3a3d42 },
-  cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200, hot: HOT(40) }, loss: LOSS.cc, look: 'weave', color: 0x3c3a3a },
+  cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200, hot: [30, 1720] }, loss: LOSS.cc, look: 'weave', color: 0x3c3a3a },
 };
 /**
  * What the making and the fracture of a case metal need. From the library: yield strength (MPa), K_IC (MPa·√m), E (MPa), Poisson's
