@@ -109,6 +109,6 @@ test('the words of a query, the topics, and the cells of a row', () => {
 });
 
 test('the design game is found by the word game, and stays out of the way of the topics', () => {
-  for (const q of ['game', 'the game', 'design game', 'simulator', 'play']) assert.equal(first(q)?.u, 'game/', q);
-  for (const q of ['rocket', 'design', 'motor', 'rocket motor', 'gamma', 'plate', 'fire']) assert.ok(ask(q).every((a) => a.k !== 'game'), q);
+  for (const q of ['game', 'the game', 'design game', 'simulator', 'play', 'rocket engineer simulator', 'engineer simulator']) assert.equal(first(q)?.u, 'game/', q);
+  for (const q of ['rocket', 'design', 'motor', 'rocket motor', 'gamma', 'plate', 'fire', 'engineer', 'rocket engineer']) assert.ok(ask(q).every((a) => a.k !== 'game'), q);
 });
