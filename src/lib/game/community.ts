@@ -4,12 +4,14 @@
 //   Codes    codeOf(design): the motor as a short text, without the words on its case. readShared(code): the motor again, every value held in its range, or null. shareBody(...): all that is sent
 //   Cards    readCard, readListing: what the service says, out of anything. What a newer service adds is left out, and a card with something wrong in it is left out whole
 //   Order    ranked(rows, sort, now): newest, most liked, this week. bestOf(rows, now): the design of the week that is over
+//   Wait     heldUntil(codes, now): a motor for a contract of the running week is shared only once that week is over
 //   Limits   A_DAY, over(): how much one browser, one address and everyone together may do in a day. hiddenBy(reports). dropped(rows, most): what goes when the shelf is full
 //   Credit   builtOn(c), afterOf(c): whose motor a copy began as. readCredits, withCredit, creditOf: how a browser keeps that with a motor
 //   Here     readMine, withId: what this browser has shared, liked, built on and reported
 
 import { weekOf } from './company.ts';
 import { idOf } from './contract.ts';
+import { endOf, slotsOf } from './league.ts';
 import { linkOf, readLink } from './link.ts';
 import { readMark, type Mark } from './mark.ts';
 import type { MotorDesign } from './motor.ts';
@@ -42,6 +44,12 @@ export function readShared(code: unknown): MotorDesign | null {
 /** What goes to the service when a motor is shared: the motor, its name, and the name and the logo of the company. Nothing else of the player or of the game. `key`: the random secret of this browser, so that only it can take the motor back.
  *  `after`: the motor that this one was built on, by its id alone: the service reads its name from its own books. `table`: the key of the company on the weekly table, if it has joined, because there its name is its own. */
 export const shareBody = (key: string, name: string, company: { name: string; mark: unknown }, d: MotorDesign, after: Credit | null = null, table = '') => ({ token: key, name: cleanName(name, MOST_NAME), company: cleanName(company.name), mark: readMark(company.mark), code: codeOf(d), ...(after ? { after: after.id } : {}), ...(table ? { table } : {}) });
+
+/** A motor that is on the bench for a contract of the running week cannot be shared yet: nobody is given a motor whose points still count, as with the firings of other companies, which can be watched only once their week is over.
+ *  `codes`: the contracts that this motor is for: the one on the bench, or those on the desk whose design is this same motor. Returns the Monday, 00:00 UTC, from which it can be shared, or 0 if it can be shared now.
+ *  The sandbox, the campaign and the contracts of earlier weeks have no such wait. */
+export function heldUntil(codes: readonly string[], now: number): number { const week = weekOf(dayAt(now)), running = new Set(slotsOf(week, now).map((s) => s.code)); return codes.some((c) => running.has(c)) ? endOf(week) : 0; }
+export const HELD_SAYS = 'You can share this motor from Monday, when its contract’s week is over.';
 
 // ---- what the service says ----
 

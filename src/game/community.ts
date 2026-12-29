@@ -3,7 +3,7 @@
 // Every picture and every number on a card is worked out here, from the code of the design: the service sends none. Everything that a person typed goes in as text, never as HTML.
 //
 //   makeCommunity(hooks)   on: is there a service?   page(into): the tab "Community"   share(): the window "Share this motor"
-import { MINE_KEY, MOST_NAME, PAGE, SORTS, codeOf, readListing, readMine, readShared, sayAge, shareBody, withId, type Card, type Credit, type Mine, type Sort } from '../lib/game/community.ts';
+import { HELD_SAYS, MINE_KEY, MOST_NAME, PAGE, SORTS, codeOf, heldUntil, readListing, readMine, readShared, sayAge, shareBody, withId, type Card, type Credit, type Mine, type Sort } from '../lib/game/community.ts';
 import { cutsOf, numbersOf, sayNumbers } from '../lib/game/communitycard.ts';
 import { sayWeek } from '../lib/game/company.ts';
 import type { Mark } from '../lib/game/mark.ts';
@@ -20,8 +20,8 @@ export interface CommunityHooks {
   /** The window for the name and the logo. `then`: when it has closed. */
   found(then: () => void): void;
   mark(m: Mark, size: number): Node;
-  /** The motor on the bench, whether it is that of a contract, and the shared motor that it was built on. */
-  bench(): { d: MotorDesign; contract: boolean; after: Credit | null };
+  /** The motor on the bench; the contracts that it is for (the one on the bench, or those on the desk with this same motor; none for a motor of the sandbox alone); and the shared motor that it was built on. */
+  bench(): { d: MotorDesign; codes: string[]; after: Credit | null };
   /** Puts a copy on the bench of the sandbox, with the line that says whose motor it was. */
   open(d: MotorDesign, c: Credit): void;
   /** The key of the company on the weekly table, if it has joined: there its name is its own. */
@@ -138,15 +138,15 @@ export function makeCommunity(hooks: CommunityHooks) {
   // ---- sharing a motor ----
   let win: ReturnType<typeof makeWindow> | null = null, typed: { d: MotorDesign; name: string } | null = null;
   const share = () => {
-    if (!on) return; if (!win) { document.body.append(h('dialog', { id: 'share', className: 'win' })); win = makeWindow('share', 'Share this motor'); } const w = win, b = hooks.bench(), d = b.d, co = hooks.company(), named = !!co.name; let sending = false;
+    if (!on) return; if (!win) { document.body.append(h('dialog', { id: 'share', className: 'win' })); win = makeWindow('share', 'Share this motor'); } const w = win, b = hooks.bench(), d = b.d, co = hooks.company(), named = !!co.name, held = heldUntil(b.codes, Date.now()) > 0; let sending = false; // held: its contract still counts for the table of this week
     const input = h('input', { type: 'text', id: 'cm-name', className: 'words', maxLength: MOST_NAME, autocomplete: 'off', spellcheck: false, placeholder: 'Such as Kestrel 2', value: typed?.d === d ? typed.name : cleanName(d.name ?? '', MOST_NAME) }), status = h('p', { className: 'cm-says', role: 'status' });
     input.oninput = () => { typed = { d, name: input.value }; }; const draft = cardOf({ id: 'draft0', name: cleanName(input.value, MOST_NAME) || 'Your motor', company: co.name || 'Your company', mark: co.mark, code: codeOf(d), likes: 0, built: 0, at: 0 }, 'draft');
-    const go = h('button', { type: 'submit', className: 'main', ...(named ? {} : { 'aria-disabled': 'true' }) }, shareIcon(), 'Share'), done = (id: string, name: string) => {
+    const go = h('button', { type: 'submit', className: 'main', ...(named && !held ? {} : { 'aria-disabled': 'true' }) }, shareIcon(), 'Share'), done = (id: string, name: string) => {
       typed = null; keep({ shared: withId(mine().shared, id) }); tally('shared'); anew = Date.now() + FRESH + 5000; for (const t of Object.keys(got) as Sort[]) delete got[t]; own = null; tab = 'new'; if (box?.isConnected) void load(tab); const see = h('button', { type: 'button', className: 'main', textContent: 'See it in the community', onclick: () => { w.close(); hooks.show(); } });
       w.body.replaceChildren(h('div', { className: 'cm-share' }, h('p', { className: 'cm-done', role: 'status' }, h('b', {}, 'Shared. '), bdi(name), ' is in the community now, under the name of ', bdi(co.name), '.'), h('p', { className: 'hint' }, 'You can take it back at any time: Community, My designs.'), h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Close', onclick: () => w.close() }), see))); see.focus();
     };
     const send = async () => {
-      const name = cleanName(input.value, MOST_NAME); if (sending) return; if (!named) { status.textContent = 'Your company needs a name first.'; return; } if (!name) { status.textContent = 'Give the motor a name first.'; input.focus(); return; }
+      const name = cleanName(input.value, MOST_NAME); if (sending) return; if (held) { status.textContent = HELD_SAYS; return; } if (!named) { status.textContent = 'Your company needs a name first.'; return; } if (!name) { status.textContent = 'Give the motor a name first.'; input.focus(); return; }
       sending = true; go.setAttribute('aria-busy', 'true'); status.textContent = 'Sending …';
       try { const a = await ask<{ id: string }>('share', shareBody(key(), name, co, d, b.after, hooks.table())); done(String(a.id), name); } catch (e) { const no = e as No; status.textContent = no.shut ? `${SOON} Your motor stays on the bench.` : no.message === OFF ? `${OFF} Nothing was sent. Your motor stays on the bench.` : no.message; } finally { sending = false; go.removeAttribute('aria-busy'); }
     };
@@ -154,10 +154,10 @@ export function makeCommunity(hooks: CommunityHooks) {
       h('ul', { className: 'cm-grid cm-one' }, draft.el),
       h('label', { className: 'cm-field', htmlFor: 'cm-name' }, h('span', {}, 'Name of the motor'), input, h('small', {}, `At most ${MOST_NAME} characters. Everyone can read it.`)),
       h('div', { className: 'cm-field' }, h('span', {}, 'Shared by'), named ? h('span', { className: 'cm-by' }, hooks.mark(co.mark, 26), bdi(co.name)) : h('span', { className: 'cm-by cm-unnamed' }, 'Your company has no name yet'), h('button', { type: 'button', className: named ? '' : 'main', textContent: named ? 'Name and logo' : 'Name your company', onclick: () => hooks.found(() => { if (w.box.open) share(); }) })),
-      ...(b.after ? [h('p', { className: 'cm-after' }, 'Built on ', bdi(b.after.name), ' by ', bdi(b.after.company), '. The card will say so.')] : []), ...(b.contract ? [h('p', { className: 'cm-care' }, 'This is your motor for a contract. Everyone can open a copy of it, also while the week of the contract still runs.')] : []),
+      ...(b.after ? [h('p', { className: 'cm-after' }, 'Built on ', bdi(b.after.name), ' by ', bdi(b.after.company), '. The card will say so.')] : []), ...(held ? [h('p', { className: 'cm-care', id: 'cm-wait' }, HELD_SAYS)] : []),
       h('p', { className: 'cm-sent' }, h('b', {}, 'What is sent: '), 'the design, its name, and the name and the logo of your company. Nothing else. Everyone can see it and open a copy.'), status,
       h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Cancel', onclick: () => w.close() }), go)));
-    input.addEventListener('input', () => { const e = draft.el.querySelector('.cm-name bdi'); if (e) e.textContent = cleanName(input.value, MOST_NAME) || 'Your motor'; }); w.open(); idle(() => draft.fill()); if (named) { input.focus(); input.select(); }
+    input.addEventListener('input', () => { const e = draft.el.querySelector('.cm-name bdi'); if (e) e.textContent = cleanName(input.value, MOST_NAME) || 'Your motor'; }); w.open(); idle(() => draft.fill()); if (named && !held) { input.focus(); input.select(); }
   };
   return { on, page, share };
 }

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { A_DAY, MOST_BENCHES, MOST_CODE, MOST_CREDITS, MOST_KEPT, MOST_MINE, REPORTS, afterOf, bareOf, bestOf, builtOn, byLikes, byNewest, codeOf, creditOf, dropped, hiddenBy, motorKey, over, ranked, rawOf, readCard, readCredit, readCredits, readListing, readMine, readShared, sayAge, shareBody, weekStart, withCredit, withId, type Card, type Credit } from '../src/lib/game/community.ts';
+import { A_DAY, HELD_SAYS, MOST_BENCHES, MOST_CODE, MOST_CREDITS, MOST_KEPT, MOST_MINE, REPORTS, afterOf, bareOf, bestOf, builtOn, byLikes, byNewest, codeOf, creditOf, dropped, heldUntil, hiddenBy, motorKey, over, ranked, rawOf, readCard, readCredit, readCredits, readListing, readMine, readShared, sayAge, shareBody, weekStart, withCredit, withId, type Card, type Credit } from '../src/lib/game/community.ts';
 import { cutsOf, numbersFor, numbersOf, sayNumbers } from '../src/lib/game/communitycard.ts';
 import { idOf, readDesign, setField } from '../src/lib/game/contract.ts';
 import { makeMemory } from '../src/lib/game/goback.ts';
+import { slotsOf } from '../src/lib/game/league.ts';
 import { linkOf } from '../src/lib/game/link.ts';
+import { MISSIONS } from '../src/lib/game/missions.ts';
+import { CONTRACT } from '../src/lib/game/contract.ts';
 import { goodMotor } from '../src/lib/game/options.ts';
 import { factsOf } from '../src/lib/game/swap.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
@@ -30,6 +33,13 @@ test('the design of the week: the most liked of the last full week, the earlier 
   assert.equal(bestOf(rows, now)?.id, 'monday0001'); assert.equal(bestOf(rows.filter((c) => c.id !== 'monday0001'), now)?.id, 'sunday0001'); assert.equal(bestOf(rows.map((c) => ({ ...c, likes: 0 })), now), null); assert.equal(bestOf([], now), null);
   assert.equal(bestOf(rows, at('2027-01-04T00:00Z'))?.id, 'thisweek01', 'on Monday the week before is the one that counts'); assert.equal(bestOf([card('bbbbbbbb', 2, 5), card('aaaaaaaa', 2, 5)], 8 * DAY + 4 * DAY)?.id ?? null, null, 'both are older than the last week');
   assert.equal(bestOf([card('bbbbbbbb', 2, at('2026-12-22T00:00Z')), card('aaaaaaaa', 2, at('2026-12-22T00:00Z'))], now)?.id, 'aaaaaaaa', 'the same moment and the same likes: by the id, always the same one');
+});
+test('a motor for a contract of the running week is shared only from Monday, when that week is over', () => {
+  const wed = at('2026-12-30T12:00Z'), monday = at('2027-01-04T00:00Z'), week = slotsOf('2026-12-28', wed).map((s) => s.code), before = slotsOf('2026-12-21', wed).map((s) => s.code); assert.equal(week.length, 7);
+  for (const code of week) assert.equal(heldUntil([code], wed), monday, `${code}: the contract of the day, the earlier ones of this week, and those that are not open yet`); assert.equal(heldUntil([week[2]], at('2026-12-28T00:00Z')), monday, 'from the first moment of the week'); assert.equal(heldUntil([week[2]], monday - 1), monday, 'to its last');
+  for (const code of week) assert.equal(heldUntil([code], monday), 0, 'on Monday the week is over'); for (const code of before) assert.equal(heldUntil([code], wed), 0, 'a contract of an earlier week');
+  assert.equal(heldUntil([], wed), 0, 'the sandbox'); assert.equal(heldUntil([''], wed), 0); assert.equal(heldUntil([CONTRACT.code], wed), 0, 'the first contract'); for (const m of MISSIONS) assert.equal(heldUntil([m.code], wed), 0, `the campaign: ${m.code}`); assert.equal(heldUntil(['9-zzzzz', 'no code'], wed), 0);
+  assert.equal(heldUntil([CONTRACT.code, before[0], week[6]], wed), monday, 'a motor that lies on the desk for a contract of this week too'); assert.equal(HELD_SAYS, 'You can share this motor from Monday, when its contract’s week is over.');
 });
 test('how often a day: six shares for a browser, twelve for an address, and a ceiling for everyone', () => {
   assert.deepEqual(A_DAY, { share: { browser: 6, line: 12, all: 500 }, like: { line: 150, all: 6000 }, copy: { line: 100, all: 3000 }, report: { line: 10, all: 500 } });
