@@ -455,7 +455,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   kept under a name of the player's own, at most twelve in this browser. It travels with a saved design and a link. Contracts and the weekly
   table allow only the listed ones. On the range: temperature, cracks, a flaw in the case, wear, time of day, wind, humidity. A random design, and a link that holds
   the design.
-- **Studio layers:** stress, burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn 8 times too large,
+- **Studio layers:** stress, burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn larger than it is, as many times as fits (the page says how many),
   infrared, sensors, and a UV lamp with penetrant.
 - **Computed:** burn-back, pressure, thrust, hoop stress, burst of the tube, the domes and the closure (the weakest goes
   first), mass of the parts as drawn, throat wear, Mach number, the temperatures of the case
@@ -541,7 +541,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Drawn in proportion:** what has no dimension of its own, such as the nozzle housing, grows with the diameter.
 - **A drawn nozzle:** the way in, two radii at the throat and points on the wall, smooth or straight, kept as shares of length and radius (`src/lib/game/profile.ts`). It takes the place of the cone angle and the contour. The board solves the flow
   (`nozzleflow.ts`: a settled throat, then a march down the supersonic part), good to 0.3% of the push. It refuses walls over 45°, walls too flat at the throat, and a pressure that climbs to twice its lowest value (game value). A refused shape that comes by a link loses 15% of its push (game value).
-  The bench still counts a straight cone by the formula, so a steep cone differs a little (20°: 3.0% against 3.4%), and the board says so. Throat wear follows the radius before the throat, (D/r)^0.1. Price (`DRAWN_CONE`, game values): the work of the cone × (1.6 + 0.1 a point + 0.4 if smooth), a gauge once a batch,
+  The bench still counts a straight cone by the formula, so a steep cone differs a little (20°: 3.0% against 3.4%), and the board says so. The film at the throat goes with the radius of the wall before it, (D/r)^0.1, and the wear goes with the film. Price (`DRAWN_CONE`, game values): the work of the cone × (1.6 + 0.1 a point + 0.4 if smooth), a gauge once a batch,
   and 6 days + 0.5 a point + 1 if smooth. The design helper and the advice never propose one. The points are shares of length and radius, so another throat or exit can put the first of them
   into the round behind the throat. Then the points go along with the end of that round (`followed`), on the bench and in a study; old designs, links and stores are never changed by it.
 - **Design study** (`study.ts` in both folders, `studyrun.ts`, `studydraw.ts`): one size, two sizes as a map, the options of a list, and what moves a result. Every step is a real firing, check and plan with the
@@ -550,6 +550,56 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Cost** uses library prices per kg, with game values for tools, waste, work, bolts and threads, inspection and propellant. The bill
   of the batch is scored, and the bench, the Make tab, the results and Compare all show the same cost of one motor.
 - "Copy speed report" in Settings gives the frame rate and the graphics card.
+
+### The wear of the throat (version 7 of the contracts)
+
+The throat waits until its surface is hot, and then it wears. The model is `src/lib/game/erosion.ts`, the walls of the whole nozzle are in `liner.ts`. An estimate, good to a factor of 2 to 3 for a new size or exhaust. Short burns of graphite are the weak spot, because there the start counts most.
+
+- **The wall** is heated in one dimension by the Bartz film. A metal or a graphite has the conductivity and the heat that it has when hot (a graphite conducts half as well at 1,700 °C and takes 2.4 times the heat of the library's room-temperature value). The cells move with the surface, so the colder material behind it has to be heated too. Within 3% of a mesh three times as fine.
+- **Carbon** goes by its chemistry while it is cool and by the supply of oxidising gas once it is hot. **Silica and glass** go as the heat allows, once their surface lets go. **Metals** oxidise slowly and melt at their melting point. **Particles** freeze on a cool wall and strike a wall that faces the flow; none strike the throat.
+- **Pressure:** where the supply sets the pace the wear goes with the pressure to the power 0.8, as the film does. Over a whole burn of graphite it is about 1.4, because a stronger film also heats the wall sooner. In throats so small that the boundary layer is not turbulent (about 6 to 19 mm at 7 MPa) the power is 1.85 (NTRS 19690030691, fig. 26).
+- **Fitted once, not case by case:** the share of the supply that arrives, to three carbon phenolic throats; the heat that takes silica away, 8.1 MJ/kg; how fast bulk graphite reacts, twice the published dense graphite; tungsten and molybdenum; the frozen layer. All are game values.
+- **“Wear starts”** means that the first 0.01 mm is gone.
+
+The firings that it is checked against (`tests/game-erosion.test.ts`). “Not fitted” means that no number was set by it.
+
+| Firing | Report | Published | Model |
+| --- | --- | --- | --- |
+| a. Graphite, 9 mm, 19 to 14.5 MPa, clean, 4 s. Not fitted alone | NTRS 20170005288, fig. 7 | starts at 0.5 s, 0.30 mm/s, 0.92 mm | 0.60 s, 0.34 mm/s, 1.09 mm |
+| b. Graphite, 7.3 mm, 6.9 MPa falling, cool and clean, 28 s | NASA TN D-3428, table III | 0.77 mm, ends at 3.2 MPa | 0.51 mm, 4.2 MPa |
+| b with dense graphite | the same | 0.24 mm | 0.31 mm |
+| c. Graphite, 7.3 mm, hottest, many particles | the same | 1.02 mm, ends at 2.8 MPa | 0.68 mm, 3.5 MPa |
+| c with dense graphite | the same | 0.46 mm | 0.52 mm |
+| d. Graphite, 7.3 mm, particles, fewest oxidising gases | the same | no loss, a layer of 0.04 mm (0.13 on dense graphite) | 0.15 mm lost, a layer of 0.13 mm (0.16) |
+| d with tungsten, with molybdenum | the same | layers of 0.23 to 0.27 and 0.23 mm | 0.19 and 0.19 mm |
+| c with tungsten | the same | a layer of 0.12 to 0.15 mm | 0.13 mm |
+| e. Carbon phenolic, 44 mm, 3.2 MPa, 33 s | NASA CR-72641 | 0.10 to 0.16 mm/s, entrance 0.06 to 0.15 | 0.15 and 0.12 mm/s |
+| f. Silica phenolic, 36 mm, 3.1 MPa, 33 s | NASA CR-72641 | 0.40 to 0.46 mm/s, entrance 0.42 | 0.43 and 0.31 mm/s |
+| g. Dense tungsten, 7.3 mm, 6.9 MPa, clean | NASA TN D-3428 | 0.09 mm in 13.5 s and 0.13 mm in 28 s; a billet with loose grains 0.67 mm | 0.11 mm |
+| h. Molybdenum, 7.3 mm, hottest | the same | 1.24 mm | 0.73 mm |
+| b with molybdenum | the same | none | 0.25 mm |
+| i. Carbon phenolic, 1.80 m, 3.7 MPa, 114 s | NASA CR-72080, p. 32 | 0.156 mm/s (0.19 is the peak of a curve) | 0.138 mm/s |
+| j. Carbon phenolic, 0.77 m, 3.6 MPa, 74 s | the same, p. 33 | 0.113 to 0.191 mm/s round the throat | 0.141 mm/s |
+| k. Graphite phenolic, 0.96 m, 3.6 MPa, 109 s. Not fitted | the same, p. 34 | 0.130 mm/s | 0.140 mm/s |
+
+The temperature 1.27 mm behind the throat of the small motor, in kelvin, measured and (model). NASA TN D-1658 and TN D-3428, fig. 7 of both:
+
+| Insert and exhaust | 2.5 s | 5 s | 10 s | 15 s | 19 to 25 s |
+| --- | --- | --- | --- | --- | --- |
+| Graphite, b | 1,061 (1,088) | 1,344 (1,299) | 1,644 (1,594) | 1,716 (1,780) | |
+| Molybdenum, b | 1,022 (895) | 1,255 (1,144) | 1,528 (1,525) | 1,666 (1,810) | 1,691 (1,987) |
+| Molybdenum, d | 1,066 (804) | 1,322 (1,033) | 1,622 (1,417) | 1,839 (1,736) | 2,133 (2,186) |
+| Dense graphite, d | 1,478 (963) | 1,866 (1,171) | 2,161 at 8.3 s (1,400) | | |
+| Dense graphite, c | 2,255 (1,164) | | | | |
+| Tungsten, c | 2,478 at 2.3 s (933) | | | | |
+
+What the model does not do, and why it was left so:
+
+- **The hottest exhaust (c) heated the wall three to four times as fast as the other two did at the same throat and pressure.** A separate sum in two dimensions, with the insert as it was drawn, needs a film of 0.8 to 1.3 times Bartz there, and of 0.3 to 0.5 in b and d. The hotter gas explains a factor of 1.4 of it, the depth nothing, and the figure is read right (the report itself draws the same conclusion from it). The published lines for a small throat give 0.3 to 0.4. No film that goes by size and pressure alone gives both, and a film for one exhaust would be tuning. The readings also clash with the layer of particles that the same report found on that tungsten at the end: nothing freezes on a wall that is hotter than the oxide melts.
+- **In b and c the wear is fast in the first 5 to 10 s and then nearly stops, although the wall is hottest then.** No chemistry that only climbs with the temperature does that. The model has it the other way round, so only the totals can be compared.
+- **The frozen layer** was there within seconds in d, and took 20 s to build up on tungsten in c. No simple law gives both. The model lets it grow slowly, up to 0.27 mm, and melts it when the wall is hot; in the report it is still there at the end.
+- **The end of a long burn in a very small insert** comes out too hot, because heat also leaves lengthways there.
+- Open: the frozen layer on small throats, a throat with a straight length, and the angle of the entrance (a film a quarter stronger before the throat would add 40% to the loss there and nothing at the throat).
 
 ## Next
 

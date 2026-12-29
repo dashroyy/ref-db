@@ -26,7 +26,7 @@ export const CHANGES: Change[] = [
     now: '32 s. Its throat is so small and cool that particles freeze on it and raise the pressure. Four nozzles cost 2.2%, because their small throats wait before they wear too. The losses are 3.3% and 0.4%.' },
   { date: D27, pages: ['motor/nozzle'], title: 'How much the throats of the 200 mm motor grow',
     before: 'The throat area grew by 5.3% with one nozzle, 8.0% with two and 12.0% with four: the throats wore from the first moment, at a rate from one formula.',
-    now: '1.9%, 4.2% and 8.0%. A graphite throat stays as it was drawn until its surface is hot. A small throat gets hot sooner, so several nozzles now cost more in comparison. This is an estimate, good to a factor of about 2.' },
+    now: '1.9%, 4.2% and 8.0%. A graphite throat stays as it was drawn until its surface is hot. A small throat gets hot sooner, so several nozzles now cost more in comparison. This is an estimate, good to a factor of 2 to 3.' },
   { date: D27, pages: ['motor/insulation'], title: 'Impulse with one thickness of insulation and with two',
     before: 'The comparison gave 74.0 and 85.2 kN·s.', now: '74.4 and 85.6 kN·s, because the throat opens less during the burn. The gain is 15% as before.' },
   { date: D26, pages: ['motor/insulation'], title: 'Case temperature under the thin insulation of two',

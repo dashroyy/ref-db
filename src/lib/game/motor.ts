@@ -142,7 +142,7 @@ export interface FiringConditions {
 export interface Frame { t: number; y: number; p: number; F: number; hoop: number; throat: number; pHead: number; yAft: number; eta: number; mdot: number; free: number; cEff: number; webs?: Float32Array } // throat: diameter, mm. webs: burned in each length of a charge that changes along the way, mm
 /**
  * The throat of one nozzle during the burn, at the times of the frames: s; the surface, K; the deposit on it, mm; the loss, mm/s and mm in all, on the radius; and how far the supply of oxidising gas sets the rate (1) or the chemistry at a cool wall (near 0).
- * `start`: when the loss first passed 0.005 mm/s, s, or −1. `hot`: the hottest that the surface got, K. `scale`: how much more or less it wore than the model has it (`wear` of the conditions).
+ * `start`: when the first 0.01 mm was gone, s, or −1. `hot`: the hottest that the surface got, K. `scale`: how much more or less it wore than the model has it (`wear` of the conditions).
  */
 export interface ThroatLog { t: number[]; T: number[]; dep: number[]; rate: number[]; lost: number[]; regime: number[]; start: number; hot: number; scale: number }
 export interface Firing {

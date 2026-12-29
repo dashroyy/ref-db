@@ -50,7 +50,7 @@ const waited = (s: Seen) => { const t = throatOf(s.d, s.f)?.starts ?? -1; return
 /** The plan of another batch than 12, for a lesson with a `qty` of its own. Its goals read this one, and the Make tab shows the same. */
 const planIn = (n: number) => (s: Seen) => planOf(s.d, s.bb, termsOf(n)), fewIn = (n: number): Goal => ({ label: 'Motors lost ≤ 1 in 200', now: (s) => oneIn(shareLost(planIn(n)(s)), planIn(n)(s).risk.n), ok: (s) => shareLost(planIn(n)(s)) <= 1 / 200 });
 /** The motors of the three lessons on a case that is printed: a short one of 150 mm in maraging steel, and a wide one of 350 mm. Both fit the powder bed in one piece. */
-const short = choose(setField(setField(SANDBOX, 'caseOd', 150, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), wide = with_(choose(setField(setField(SANDBOX, 'caseOd', 350, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), { wall: 1.2, throatD: 40.6 });
+const short = choose(setField(setField(SANDBOX, 'caseOd', 150, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), wide = with_(choose(setField(setField(SANDBOX, 'caseOd', 350, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), { wall: 1.2, throatD: 40.25 });
 const rolled = setMake(short, { route: 'flow', look: 'pt' }), printed = setMake(short, { route: 'lpbf', look: 'ct' }), scanned = setMake(wide, { route: 'lpbf', look: 'ct' });
 
 export const LESSONS: Lesson[] = [
@@ -91,7 +91,7 @@ export const LESSONS: Lesson[] = [
     why: 'Heat soaks through rubber slowly. The case is often hottest long after the burn, while the charred layer cools through it. Twice the thickness takes about four times as long to cross. The charge covers the insulation until the flame gets there, but nothing covers it at the ends.', answer: with_(SANDBOX, { insulation: 4 }),
   },
   {
-    key: 'push', title: 'All of it in a second and a half', showed: 'The burn lasts as long as the flame needs to cross the web.', part: 'charge', page: 'motor/propellant-grain', start: with_(SANDBOX, { throatD: 43.6 }),
+    key: 'push', title: 'All of it in a second and a half', showed: 'The burn lasts as long as the flame needs to cross the web.', part: 'charge', page: 'motor/propellant-grain', start: with_(SANDBOX, { throatD: 43.3 }),
     task: 'This motor pushes with 12 kN for six and a half seconds. The customer wants one short, hard push: at least 55 kN·s in no more than 1.5 s. The gas still needs room to get out, and the case has to stay strong enough.',
     goals: [between('Action time', (s) => s.f.action, -Infinity, 1.5, ' s', 2), between('Total push', impulse, 55, Infinity, ' kN·s'), between('Room for the gas', J, 2, Infinity, '', 2), between('Strength against bursting', burst, 1.5, Infinity, '', 2)],
     hint: 'The burn lasts as long as the flame needs to cross the web, and the web of this star is 34 mm. Pick the charge and choose the bundle of sticks as its port. The flame eats each stick from outside and inside, so it has only 10 mm to go. Then make room for the gas: a bore of 23 mm in each stick, and a throat of 84 mm.',
@@ -170,7 +170,7 @@ export const LESSONS: Lesson[] = [
     task: 'Now the whole motor. Meet every goal at once. Each change moves more than one of them.',
     goals: [between('Impulse at −40 °C', (s) => s.cold.impulse / 1e3, 75, Infinity, ' kN·s'), between('Even push', (s) => s.f.areaRatio, -Infinity, 1.5, '', 2), between('Strength against bursting', burst, 1.5, Infinity, '', 2), cool, between('Room for the gas', J, 2, Infinity, '', 2), between('Tube, liner, charge', (s) => tubeMass(s.d, s.f.propMass).total, -Infinity, 42, ' kg')],
     hint: 'Go in this order: port, throat, wall, insulation. Then take off mass where a goal has room to spare. "What if" in the full results shows which size does what.',
-    why: 'This is how a motor is really designed: round and round, because everything pulls on everything else. You are ready for the first contract. The lessons after this one go with the later ones: a bigger motor, two levels of thrust, a long burn, little room, thin air, a date to keep.', answer: with_(SANDBOX, { wall: 1.05, insulation: 4, grainLength: 860, throatD: 42.8 }),
+    why: 'This is how a motor is really designed: round and round, because everything pulls on everything else. You are ready for the first contract. The lessons after this one go with the later ones: a bigger motor, two levels of thrust, a long burn, little room, thin air, a date to keep.', answer: with_(SANDBOX, { wall: 1.05, insulation: 4, grainLength: 860, throatD: 42.6 }),
   },
   {
     key: 'size', title: 'Eight times the impulse, in the same time', showed: 'Size changes the burn time: the propellant, the throat and the port have to follow.', part: 'motor', page: 'motor/propellant-grain', start: SANDBOX,

@@ -54,12 +54,10 @@ test('the shares add up, both kinds of them, and every input does something', ()
 test('the table of the static firing page holds for the motors of the game, and a higher pressure gives a little more impulse', () => {
   const all = [SANDBOX, OPENING, ...TEMPLATES.map((t) => made(t.key))], up: number[] = [], of: [Reading, keyof Result][] = [['peak', 'p'], ['time', 't'], ['thrust', 'F'], ['impulse', 'I']]; assert.equal(new Set(all).size, 2 + TEMPLATES.length);
   const cond: FiringConditions = { tempC: 20, holds: true, wear: 0 }, fits = (d: MotorDesign, n: Of, spare: string[] = []) => { const s = sureOf(n), table = powers(propOf(d).n), per = (r: Reading, key: Key) => { const x = s[r].shares.find((q) => q.input.key === key); return x ? x.by / s[r].value / x.input.sd : 0; }; for (const [key, cause] of [['scale', 'rate'], ['throat', 'throat'], ['push', 'cF']] as [Key, Cause][]) for (const [r, k] of of) if (!spare.includes(`${key} ${r}`)) assert.ok(Math.abs(per(r, key) - table[cause][k]) < 0.2, `${key}, ${r}: ${per(r, key)} against ${table[cause][k]}`); return per; };
-  // the table is of a throat that stays: with the throat as drawn it holds for every motor. A throat that wears and collects a frozen layer follows the pressure a little. Two motors show it in their peak, which comes late behind a small throat
+  // the table is of a throat that stays: with the throat as drawn it holds for every motor. A throat that wears and collects a frozen layer follows the pressure a little. One motor shows it in its peak, which comes late behind small throats. The charge that burns on its end does not: its layer is as thick as it gets long before the peak
   const alive: [MotorDesign, [string, number, number][]][] = [
-    // a charge that burns on its end, at its peak when the layer is thickest: a quicker burn leaves the layer less time to grow, and on a wider throat it counts for less
-    [made('long'), [['scale peak', 0.5, 1.2], ['throat peak', -2.4, -1.7]]],
-    // four small throats: at a lower pressure they lose less and keep more of the layer, so a wider throat brings the peak down by less
-    [made('four'), [['throat peak', -1.2, -1]]]]; for (const [d] of alive) assert.ok(all.some((q) => JSON.stringify(q) === JSON.stringify(d)));
+    // four small throats: at a lower pressure they lose less and keep more of the layer, so a wider throat brings the peak down by less, and a quicker burn brings it up by less
+    [made('four'), [['scale peak', 1, 1.2], ['throat peak', -1.25, -1.05]]]]; for (const [d] of alive) assert.ok(all.some((q) => JSON.stringify(q) === JSON.stringify(d)));
   for (const d of all) { fits(d, at(d, 20, cond)); const own = alive.find(([q]) => JSON.stringify(q) === JSON.stringify(d))?.[1] ?? [], per = fits(d, at(d), own.map(([k]) => k)); up.push(per('impulse', 'scale')); for (const [k, lo, hi] of own) { const [key, r] = k.split(' ') as [Key, Reading], v = per(r, key); assert.ok(v > lo && v < hi, `${k}: ${v}`); } }
   assert.equal(Math.min(...up).toFixed(2), '0.08'); assert.equal(Math.max(...up).toFixed(2), '0.16');
 });

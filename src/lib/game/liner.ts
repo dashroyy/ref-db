@@ -1,5 +1,5 @@
 // The wall of the nozzle after a firing, and what the throat went through. The throat alone changes the burn, so the firing solves it (motor.ts); every other place is solved here afterwards, from the pressure that the firing had,
-// and only when somebody looks. The model is that of erosion.ts, and so are its limits: good to a factor of about 2 for a new size or exhaust.
+// and only when somebody looks. The model is that of erosion.ts, and so are its limits: good to a factor of 2 to 3 for a new size or exhaust.
 //
 //   linerOf(d, f)      every place from the closure to the exit: what it is made of, what it lost and to what, how hot it got, and the wall at any time of the burn
 //   throatOf(d, f)     the throat in numbers: when it starts to open, the rate once it is steady, what limits that, the hottest that the surface gets
@@ -14,7 +14,7 @@ import { nozzlesOf, sizeOf } from './size.ts';
 export type Zone = 'entrance' | 'insert' | 'cone';
 /** One place of one nozzle: mm along the axis from the middle of the charge, and the radius of the gas side; `t`: thickness there of the part that the gas sees, mm. */
 export interface Spot { x: number; r: number; zone: Zone; ratio: number; t: number }
-/** `lost`, `struck`, `dep`: mm in all, of it to particles that strike, and of deposit left. `hot`: hottest surface, K. `from`: s at which the loss starts (0.005 mm/s), or −1. `throat`: which spot is the throat. `at(t)`: the wall at a time of the burn, mm further out than drawn, less the deposit. */
+/** `lost`, `struck`, `dep`: mm in all, of it to particles that strike, and of deposit left. `hot`: hottest surface, K. `from`: s at which 0.01 mm is gone, or −1. `throat`: which spot is the throat. `at(t)`: the wall at a time of the burn, mm further out than drawn, less the deposit. */
 export interface Liner { spots: Spot[]; lost: number[]; struck: number[]; dep: number[]; hot: number[]; from: number[]; throat: number; times: number[]; at(t: number): Float32Array; worst: { i: number; share: number }; deepest: number }
 
 const N_IN = 14, N_OUT = 22; // places from the closure to the insert, and along the cone; the insert has its own
@@ -52,7 +52,7 @@ export function throatOf(d: MotorDesign, f: Firing): ThroatStory | null {
   const j = near(to), i = Math.min(j - 1, Math.max(near((from + to) / 2), log.start > 0 ? Math.min(near(log.start), j - 1) : 0)), kind = insertOf(d).loss.kind, rate = i >= 0 && log.t[j] > log.t[i] ? (log.lost[j] - log.lost[i]) / (log.t[j] - log.t[i]) : 0; let s = 0; for (let k = i + 1; k <= j; k++) s += log.regime[k] * (log.t[k] - log.t[k - 1]); const supply = i >= 0 && log.t[j] > log.t[i] ? s / (log.t[j] - log.t[i]) : 0;
   return { before: a[0].throat / g, after: a[a.length - 1].throat / g, least: Math.min(...a.map((q) => q.throat)) / g, lost: log.lost[n - 1], dep: log.dep[n - 1], most: Math.max(...log.dep), starts: log.start, rate, span: [log.t[Math.max(0, i)], log.t[j]], supply, hot: log.hot - 273.15, limit: log.start < 0 ? 'none' : kind === 'melt' || (kind === 'metal' && log.hot > insertOf(d).loss.fail - 1) ? 'heat' : kind === 'metal' ? 'metal' : supply > 0.7 ? 'supply' : supply > 0.25 ? 'both' : 'chemistry', log };
 }
-/** Is a surface of carbon in the band where the chemistry hands over to the supply? °C. */
+/** Where the chemistry hands over to the supply on bulk graphite, °C: a quarter and three quarters of what the supply alone would take, in this model. */
 export const BAND = EROSION.BAND.map((k) => k - 273.15) as [number, number];
 /** The story of a throat in one sentence, for the working of a line and the results. */
 export function inWordsOf(q: ThroatStory): string {
