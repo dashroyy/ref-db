@@ -5,7 +5,7 @@
 // what a place sees of the sky, and the floor's part goes, because the grid holds what the real ground and walls send back there: less under a roof or over wet ground, more beside a sunlit wall or in
 // the pool of a lamp. The shade close to things (shade.ts) darkens it like all light from the surroundings.
 import * as THREE from 'three';
-import { EACH, gather, layout, lightOn, mend, patchesOf, probes, rangeGround, type Body, type Floor, type Grid, type Light, type Patches, type V3 } from '../lib/game/bounce.ts';
+import { EACH, gather, hallBodies, layout, lightOn, mend, patchesOf, probes, rangeGround, type Body, type Floor, type Grid, type Light, type Patches, type V3 } from '../lib/game/bounce.ts';
 import { solidsOf } from '../lib/game/around.ts';
 import type { Site } from '../lib/game/site.ts';
 
@@ -14,7 +14,7 @@ const HEAD = /* glsl */ `
 #define BOUNCED
 #define FLOOR_BACK ( 1.0 - uBounceK.y )
 uniform highp sampler3D uBounce, uFlameBack; uniform vec3 uBounceAt, uBounceBy, uBounceN, uFlameC, uBounceSky, uBounceFloor; uniform float uBounceWet; uniform vec2 uBounceK; // uBounceK: how much of it shows (0 in the views of a sensor), and whether the flame's share is in it
-vec3 bounceKeep_ = vec3(1.0); float skyOpen_ = 1.0; // what is left of the light of the surroundings on this face (kept() in lib/game/bounce.ts), and the share of the sky that it sees
+vec3 bounceKeep_ = vec3(1.0), filmRadiance_ = vec3(0.0); float skyOpen_ = 1.0, wetFilm_ = 0.0; // wetFilm_: how much of a film of water lies on this face, and filmRadiance_: what that film mirrors (below). what is left of the light of the surroundings on this face (kept() in lib/game/bounce.ts), and the share of the sky that it sees
 vec3 bounced(vec3 view, vec3 N){ vec3 e = vec3(0.0); if (uBounceK.x > 0.0) {
   vec3 n = normalize((vec4(N, 0.0) * viewMatrix).xyz), q = (cameraPosition - (vec4(view, 0.0) * viewMatrix).xyz + n * 0.3 - uBounceAt) * uBounceBy, in_ = clamp(q, vec3(0.0), uBounceN - 1.0), t = (in_ + 0.5) / uBounceN, w = n * n, off = abs(q - in_) / uBounceBy;
   vec3 sx = vec3((t.x + (n.x < 0.0 ? 0.0 : 1.0)) / 6.0, t.yz), sy = vec3((t.x + (n.y < 0.0 ? 2.0 : 3.0)) / 6.0, t.yz), sz = vec3((t.x + (n.z < 0.0 ? 4.0 : 5.0)) / 6.0, t.yz); // the three sides of the probes that this face is turned to
@@ -24,42 +24,51 @@ vec3 bounced(vec3 view, vec3 N){ vec3 e = vec3(0.0); if (uBounceK.x > 0.0) {
   e = max(g.rgb, vec3(0.0)) * k; skyOpen_ = mix(1.0, clamp(g.a, 0.0, 1.0), k); bounceKeep_ = mix(vec3(1.0), sky * clamp(g.a, 0.0, 1.0) / max(sky + low, vec3(1e-6)), k); } return e; }
 `;
 
-// Rain lies on what stands under the open sky: a film of water fills the grain, so a wet thing shines more and, where it soaks in (dull paint, concrete, wood), is darker. Faces that look down and
-// places under a roof stay dry (the share of the sky from the probes). Set by eye: how smooth and how dark. Cost: nothing to read.
+// Rain lies on what stands under the open sky. A wet thing has a film of water on it: the film is smooth and mirrors like water (2 % straight on, nearly all at a flat angle: Fresnel), what is
+// under it is as rough as before but shines a little more, and where water soaks in (dull paint, concrete, wood) it is darker. Faces that look down and places under a roof stay dry (the share of the
+// sky from the probes). Physics: the film's mirror law. Set by eye: how much smoother and how much darker. Cost: one more reading of the surroundings for each wet pixel.
 const SHEEN = /* glsl */ `
 #ifndef OWN_WET
-if ( uBounceWet > 0.0 ) { float wet_ = uBounceWet * skyOpen_ * ( 0.35 + 0.65 * smoothstep( - 0.2, 0.6, ( vec4( normal, 0.0 ) * viewMatrix ).y ) ), dull_ = material.roughness;
-  material.roughness = mix( dull_, min( dull_, 0.16 ), 0.85 * wet_ ); material.diffuseColor *= 1.0 - 0.34 * wet_ * smoothstep( 0.45, 0.9, dull_ ); }
+if ( uBounceWet > 0.0 ) { wetFilm_ = uBounceWet * skyOpen_ * ( 0.35 + 0.65 * smoothstep( - 0.2, 0.6, ( vec4( normal, 0.0 ) * viewMatrix ).y ) ); float dull_ = material.roughness;
+  material.roughness = mix( dull_, min( dull_, 0.34 ), 0.7 * wetFilm_ ); material.diffuseColor *= 1.0 - 0.34 * wetFilm_ * smoothstep( 0.45, 0.9, dull_ ); }
+#endif`;
+const FILM = /* glsl */ `
+#if defined( USE_ENVMAP ) && defined( STANDARD ) && ! defined( OWN_WET )
+if ( wetFilm_ > 0.0 ) filmRadiance_ = getIBLRadiance( geometryViewDir, geometryNormal, 0.08 ) * bounceKeep_; /* what the film mirrors: the surroundings, or what the screen shows there (shade.ts) */
+#endif`;
+const FILM_END = /* glsl */ `
+#ifndef OWN_WET
+if ( wetFilm_ > 0.0 ) reflectedLight.indirectSpecular += wetFilm_ * ( 0.02 + 0.98 * pow( 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ), 5.0 ) ) * filmRadiance_;
 #endif`;
 
 export type Bounce = ReturnType<typeof makeBounce>;
-/** The bounced light of one scene. `G`: its probes; they stay where they are. */
-export function makeBounce(scene: THREE.Scene, G: Grid) {
-  const n = probes(G), w = 6 * G.nx, blank = () => { const t = new THREE.Data3DTexture(new Uint16Array(4 * w * G.ny * G.nz), w, G.ny, G.nz); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
+/** The bounced light of one scene. `G`: its probes; there are always as many of them. */
+export function makeBounce(scene: THREE.Scene, first: Grid) {
+  let G = first; const n = probes(G), w = 6 * G.nx, blank = () => { const t = new THREE.Data3DTexture(new Uint16Array(4 * w * G.ny * G.nz), w, G.ny, G.nz); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
   const world = blank(), flame = blank(), u = { uBounce: { value: world }, uFlameBack: { value: flame }, uBounceAt: { value: new THREE.Vector3(G.x0, G.y0, G.z0) }, uBounceBy: { value: new THREE.Vector3(1 / G.dx, 1 / G.dy, 1 / G.dz) }, uBounceN: { value: new THREE.Vector3(G.nx, G.ny, G.nz) }, uFlameC: { value: new THREE.Color(0, 0, 0) }, uBounceSky: { value: new THREE.Vector3(1, 1, 1) }, uBounceFloor: { value: new THREE.Vector3(0, 0, 0) }, uBounceWet: { value: 0 }, uBounceK: { value: new THREE.Vector2(0, 0) } };
   let on = false, shown = true, has = false, hasFlame = false, P: Patches | null = null, bodies: readonly Body[] = []; const all = new Set<THREE.Material>();
-  interface Job { E: Float32Array; out: Float32Array; next: number; to: THREE.Data3DTexture; done: () => void }
+  interface Job { E: Float32Array; out: Float32Array; next: number; to: THREE.Data3DTexture; open: boolean; done: () => void }
   const jobs: { world?: Job; flame?: Job } = {}, level = () => { u.uBounceK.value.set(on && shown && has ? 1 : 0, on && shown && has && hasFlame ? 1 : 0); };
-  const write = (j: Job) => { const t = layout(G, mend(G, j.out)), d = j.to.image.data as unknown as Uint16Array; for (let i = 0; i < t.length; i++) d[i] = THREE.DataUtils.toHalfFloat(t[i]); j.to.needsUpdate = true; j.done(); level(); };
+  const write = (j: Job) => { const t = layout(G, mend(G, j.out)), d = j.to.image.data as unknown as Uint16Array; for (let i = 0; i < t.length; i++) d[i] = THREE.DataUtils.toHalfFloat(!j.open && i % 4 === 3 ? 1 : t[i]); j.to.needsUpdate = true; j.done(); level(); };
   /** A lit material reads the grid while this is on. When it is off, the material is as it was. */
   const take = (m: THREE.MeshStandardMaterial) => {
     if (taken.has(m)) return; taken.set(m, u); all.add(m); const was = m.onBeforeCompile, named = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey : () => was.toString(); m.addEventListener('dispose', () => all.delete(m));
     m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, u); if (!on) return;
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nvec3 bounce_ = bounced( vViewPosition, normal );\n${SHEEN}`).replace('#include <lights_fragment_maps>', 'irradiance += bounce_;\n#include <lights_fragment_maps>\niblIrradiance *= bounceKeep_;'); };
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nvec3 bounce_ = bounced( vViewPosition, normal );\n${SHEEN}`).replace('#include <lights_fragment_maps>', `irradiance += bounce_;${FILM}\n#include <lights_fragment_maps>\niblIrradiance *= bounceKeep_;`).replace('#include <lights_fragment_end>', `${FILM_END}\n#include <lights_fragment_end>`); };
     m.customProgramCacheKey = () => `${named.call(m)}${on ? '|bounce' : ''}`; if (on) m.needsUpdate = true;
   };
   return {
-    u, grid: G, get on() { return on; }, /** Whether there is still something to work out. */ get busy() { return on && !!(jobs.world || jobs.flame); },
+    u, get grid() { return G; }, get on() { return on; }, /** Whether there is still something to work out. */ get busy() { return on && !!(jobs.world || jobs.flame); },
     setOn(v: boolean) { if (v === on) return; on = v; for (const m of all) m.needsUpdate = true; level(); },
     /** Not in the views of a sensor. */ show(v: boolean) { shown = v; level(); },
     /** All lit materials that are in the scene now. Cheap when nothing is new. */
     ready() { if (!on) return; scene.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if ((o as THREE.Mesh).isMesh && q && !Array.isArray(q) && q.isMeshStandardMaterial) take(q); }); },
-    /** What stands there: the ground, the bodies, and the size of a patch, m. What was worked out for another place no longer holds. */
-    place(floor: Floor | null, solid: readonly Body[], cell = 2) { bodies = solid; P = patchesOf(floor, solid, cell); delete jobs.world; delete jobs.flame; },
-    /** The lights of this hour. `sky`: the light of the sky on open level ground, and `floor`: the even lit floor that the picture of the surroundings holds (its colour times the light on it); the probes take the floor's place. */
-    light(lights: readonly Light[], sky: V3, floor: V3) { if (!P) return; jobs.world = { E: lightOn(P, lights, bodies), out: new Float32Array(EACH * n), next: 0, to: world, done: () => { has = true; u.uBounceSky.value.set(...sky); u.uBounceFloor.value.set(...floor); } }; },
+    /** What stands there: the ground, the bodies, and the size of a patch, m. What was worked out for another place no longer holds. `grid`: the probes stand elsewhere now (as many as before). */
+    place(floor: Floor | null, solid: readonly Body[], cell = 2, grid: Grid | null = null) { bodies = solid; P = patchesOf(floor, solid, cell); delete jobs.world; delete jobs.flame; if (grid && grid.nx === G.nx && grid.ny === G.ny && grid.nz === G.nz) { G = grid; u.uBounceAt.value.set(G.x0, G.y0, G.z0); u.uBounceBy.value.set(1 / G.dx, 1 / G.dy, 1 / G.dz); has = hasFlame = false; level(); } },
+    /** The lights of this hour. `sky`: the light of the sky on open level ground, and `floor`: the even lit floor that the picture of the surroundings holds (its colour times the light on it); the probes take the floor's place. Without them the picture of the surroundings is that of this very room and stays as it is: the probes only add what it lacks. */
+    light(lights: readonly Light[], sky: V3 | null = null, floor: V3 | null = null) { if (!P) return; jobs.world = { E: lightOn(P, lights, bodies, sky ? 2 : 4), out: new Float32Array(EACH * n), next: 0, to: world, open: !!sky, done: () => { has = true; u.uBounceSky.value.set(...(sky ?? [1, 1, 1])); u.uBounceFloor.value.set(...(floor ?? [0, 0, 0])); } }; },
     /** Where the flame lies, as a line. Its bounce is worked out for 1 cd and follows `fire`. Without a line there is none. */
-    flameAt(line: readonly [V3, V3] | null) { delete jobs.flame; if (!P || !line) { hasFlame = false; level(); return; } jobs.flame = { E: lightOn(P, [{ line, I: [1, 1, 1] }], bodies), out: new Float32Array(EACH * n), next: 0, to: flame, done: () => { hasFlame = true; } }; },
+    flameAt(line: readonly [V3, V3] | null) { delete jobs.flame; if (!P || !line) { hasFlame = false; level(); return; } jobs.flame = { E: lightOn(P, [{ line, I: [1, 1, 1] }], bodies), out: new Float32Array(EACH * n), next: 0, to: flame, open: true, done: () => { hasFlame = true; } }; },
     /** How wet things under the open sky are, 0 to 1 (wetter() in lib/game/bounce.ts). */ wet(v: number) { u.uBounceWet.value = v; },
     /** The light of the flame now: its colour times its candelas. */
     fire(c: THREE.Color, k: number) { u.uFlameC.value.setRGB(c.r * k, c.g * k, c.b * k); },
@@ -75,3 +84,10 @@ export function rangeBodies(site: Site, long: number, far: readonly (readonly [n
 }
 /** The ground of the range, as far as the probes reach. */
 export const rangeFloor = (damp: number): Floor => ({ x0: -14, x1: 28, z0: -13, z1: 15, cell: 2, rho: (x, z) => rangeGround(x, z, damp) });
+
+/** The machine hall: the sun through the glass in the roof falls on the floor and on the rear wall, and they light what stands near. The hall's own picture of its surroundings holds an even floor without these patches, and stays. */
+export const HALL_PROBES = [21, 5, 7] as const;
+export const hallGrid = (plan: { x0: number; x1: number; z0: number; z1: number }): Grid => { const [nx, ny, nz] = HALL_PROBES, x0 = plan.x0 + 1.5, z0 = plan.z0 + 0.8; return { x0, y0: 0.4, z0, dx: (plan.x1 - 1.5 - x0) / (nx - 1), dy: 1.5, dz: (plan.z1 - 0.8 - z0) / (nz - 1), nx, ny, nz }; };
+export function hallPlace(b: Bounce, plan: { x0: number; x1: number; z0: number; z1: number }, roof: Parameters<typeof hallBodies>[1], way: V3, sun: V3) {
+  b.place({ x0: plan.x0, x1: plan.x1, z0: plan.z0, z1: plan.z1, cell: 1.5, rho: () => [0.235, 0.228, 0.212] /* the floor, as floor.ts paints it */ }, hallBodies(plan, roof, [0.52, 0.54, 0.53]), 3, hallGrid(plan)); b.light([{ sun: way, E: sun }]);
+}

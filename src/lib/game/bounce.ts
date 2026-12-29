@@ -29,12 +29,12 @@ export function rangeGround(x: number, z: number, damp = 0): V3 {
   const on = x > APRON.x0 && x < APRON.x1 && z > APRON.z0 && z < APRON.z1, k = on ? 1 - 0.55 * damp : 1 - 0.5 * damp; return (on ? CONCRETE : ASPHALT).map((c) => c * k) as unknown as V3; // wet concrete and wet asphalt are about half as bright (the same share as in ground.ts)
 }
 
-/** Cuts the ground and the faces of the bodies into patches of at most `cell` m. Ground under a body that stands on it, and the face a body stands on, send nothing. */
+/** Cuts the ground and the faces of the bodies into patches of at most `cell` m. Ground under a body that stands on it, the face a body stands on, and a body that sends nothing back (colour 0) get no patches. */
 export function patchesOf(floor: Floor | null, bodies: readonly Body[], cell = 2): Patches {
   const p: number[] = [], nor: number[] = [], a: number[] = [], s: number[] = [], rho: number[] = [], of: number[] = [];
   if (floor) { const nx = Math.max(1, Math.round((floor.x1 - floor.x0) / floor.cell)), nz = Math.max(1, Math.round((floor.z1 - floor.z0) / floor.cell)), sx = (floor.x1 - floor.x0) / nx, sz = (floor.z1 - floor.z0) / nz;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = floor.x0 + (i + 0.5) * sx, z = floor.z0 + (j + 0.5) * sz; if (bodies.some(({ b }) => b[2] <= 0.02 && b[3] > 0.3 && x > b[0] && x < b[1] && z > b[4] && z < b[5])) continue; p.push(x, 0, z); nor.push(0, 1, 0); a.push(sx * sz); s.push(sz, sx); rho.push(...floor.rho(x, z)); of.push(-1); } }
-  bodies.forEach(({ b, rho: c }, k) => { for (let f = 0; f < 6; f++) { const ax = f >> 1, u = (ax + 1) % 3, v = (ax + 2) % 3, lu = b[2 * u + 1] - b[2 * u], lv = b[2 * v + 1] - b[2 * v]; if ((f === 2 && b[2] <= 0.02) || lu * lv < 0.05) continue;
+  bodies.forEach(({ b, rho: c }, k) => { if (c[0] + c[1] + c[2] <= 0) return; /* a black body only stands in the way */ for (let f = 0; f < 6; f++) { const ax = f >> 1, u = (ax + 1) % 3, v = (ax + 2) % 3, lu = b[2 * u + 1] - b[2 * u], lv = b[2 * v + 1] - b[2 * v]; if ((f === 2 && b[2] <= 0.02) || lu * lv < 0.05) continue;
     const nu = Math.max(1, Math.ceil(lu / cell)), nv = Math.max(1, Math.ceil(lv / cell)); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const q = [0, 0, 0]; q[ax] = b[f]; q[u] = b[2 * u] + ((i + 0.5) * lu) / nu; q[v] = b[2 * v] + ((j + 0.5) * lv) / nv; p.push(q[0], q[1], q[2]); nor.push(...SIDES[f]); a.push((lu * lv) / (nu * nv)); s.push(lu / nu, lv / nv); rho.push(...c); of.push(k); } } });
   return { n: a.length, p: new Float32Array(p), nor: new Float32Array(nor), a: new Float32Array(a), s: new Float32Array(s), rho: new Float32Array(rho), of: new Int16Array(of) };
 }
@@ -54,11 +54,11 @@ export function blocked(bodies: readonly Body[], ax: number, ay: number, az: num
 const SKY: V3[] = [[0, 1, 0]]; for (const [up, n, turn] of [[0.82, 5, 0], [0.5, 7, 0.4], [0.17, 8, 0.9]] as const) for (let i = 0; i < n; i++) { const a = turn + (2 * Math.PI * i) / n, r = Math.sqrt(1 - up * up); SKY.push([r * Math.cos(a), up, r * Math.sin(a)]); }
 const SKY_ALL = SKY.reduce((s, d) => s + d[1], 0);
 
-/** The light that reaches each patch from these lights, with what stands in the way: three numbers for each patch. */
-export function lightOn(P: Patches, lights: readonly Light[], bodies: readonly Body[]): Float32Array {
+/** The light that reaches each patch from these lights, with what stands in the way: three numbers for each patch. It is the mean of `n` × `n` places on the patch: the edge of a shadow and the pool of a lamp fall across patches (4 where light comes through openings smaller than a patch). */
+export function lightOn(P: Patches, lights: readonly Light[], bodies: readonly Body[], n = 2): Float32Array {
   const E = new Float32Array(3 * P.n);
   for (let i = 0; i < P.n; i++) { const nx = P.nor[3 * i], ny = P.nor[3 * i + 1], nz = P.nor[3 * i + 2], own = P.of[i], ax = Math.abs(nx) > 0.5 ? 0 : Math.abs(ny) > 0.5 ? 1 : 2, q = [0, 0, 0]; let r = 0, g = 0, b = 0;
-    for (let s = 0; s < 4; s++) { q[0] = P.p[3 * i] + 0.02 * nx; q[1] = P.p[3 * i + 1] + 0.02 * ny; q[2] = P.p[3 * i + 2] + 0.02 * nz; q[(ax + 1) % 3] += (s & 1 ? 0.25 : -0.25) * P.s[2 * i]; q[(ax + 2) % 3] += (s & 2 ? 0.25 : -0.25) * P.s[2 * i + 1]; const [x, y, z] = q; // four places on each patch: the edge of a shadow and the pool of a lamp fall across patches
+    for (let s = 0; s < n * n; s++) { q[0] = P.p[3 * i] + 0.02 * nx; q[1] = P.p[3 * i + 1] + 0.02 * ny; q[2] = P.p[3 * i + 2] + 0.02 * nz; q[(ax + 1) % 3] += (((s % n) + 0.5) / n - 0.5) * P.s[2 * i]; q[(ax + 2) % 3] += ((Math.floor(s / n) + 0.5) / n - 0.5) * P.s[2 * i + 1]; const [x, y, z] = q;
     for (const l of lights) {
       if ('sun' in l) { const c = nx * l.sun[0] + ny * l.sun[1] + nz * l.sun[2]; if (c > 0 && !blocked(bodies, x, y, z, x + 80 * l.sun[0], y + 80 * l.sun[1], z + 80 * l.sun[2], own)) { r += c * l.E[0]; g += c * l.E[1]; b += c * l.E[2]; } }
       else if ('sky' in l) { let open = 0; for (const d of SKY) { const c = nx * d[0] + ny * d[1] + nz * d[2]; if (c > 0 && !blocked(bodies, x, y, z, x + 80 * d[0], y + 80 * d[1], z + 80 * d[2], own)) open += c; } open /= SKY_ALL; r += open * l.sky[0]; g += open * l.sky[1]; b += open * l.sky[2]; }
@@ -67,7 +67,7 @@ export function lightOn(P: Patches, lights: readonly Light[], bodies: readonly B
         if (k > 0 && !blocked(bodies, x, y, z, l.at[0], l.at[1], l.at[2], own)) { r += k * l.I[0]; g += k * l.I[1]; b += k * l.I[2]; } }
       else { const [A, B] = l.line, N = 6; for (let j = 0; j < N; j++) { const t = (j + 0.5) / N, px = A[0] + t * (B[0] - A[0]), py = A[1] + t * (B[1] - A[1]), pz = A[2] + t * (B[2] - A[2]), vx = px - x, vy = py - y, vz = pz - z, d2 = Math.max(0.04, vx * vx + vy * vy + vz * vz), c = (nx * vx + ny * vy + nz * vz) / Math.sqrt(d2); if (c <= 0 || blocked(bodies, x, y, z, px, py, pz, own)) continue; const k = c / d2 / N; r += k * l.I[0]; g += k * l.I[1]; b += k * l.I[2]; } }
     } }
-    E[3 * i] = r / 4; E[3 * i + 1] = g / 4; E[3 * i + 2] = b / 4; }
+    E[3 * i] = r / (n * n); E[3 * i + 1] = g / (n * n); E[3 * i + 2] = b / (n * n); }
   return E;
 }
 
@@ -132,6 +132,14 @@ export function layout(G: Grid, data: Float32Array): Float32Array {
  * what the real ground sends back. So a face that looks down keeps nothing of it, one that looks up keeps `open`, and nothing can turn out darker than black. The materials work out the same (src/game/bounce.ts).
  */
 export const kept = (up: number, open: number, sky: V3, floor: V3): V3 => sky.map((s, i) => { const a = s * (0.5 + 0.5 * up), b = floor[i] * (0.5 - 0.5 * up); return a + b > 1e-9 ? (a * open) / (a + b) : open; }) as unknown as V3;
+
+/** The machine hall: its floor from wall to wall, its two long walls, and its roof, which is only in the way of the sun, with the strips of glass left open (`glass`: their height, `bay`: one strip in each bay of that length, `long` and `wide`: its size, `rows`: z of the rows). */
+export function hallBodies(plan: { x0: number; x1: number; z0: number; z1: number }, roof: { eaves: number; glass: number; bay: number; wide: number; long: number; rows: readonly number[] }, wall: V3): Body[] {
+  const all: Body[] = [], y0 = roof.glass, y1 = roof.glass + 0.2, x0 = plan.x0 - 8, x1 = plan.x1 + 8, dark: V3 = [0, 0, 0], rows = [...roof.rows].sort((a, b) => a - b), edge = [plan.z0 - 8, ...rows.flatMap((z) => [z - roof.wide / 2, z + roof.wide / 2]), plan.z1 + 8];
+  for (let i = 0; i < edge.length; i += 2) all.push({ b: [x0, x1, y0, y1, edge[i], edge[i + 1]], rho: dark }); // the roof between the rows of glass
+  for (const z of rows) for (let k = Math.floor(x0 / roof.bay); k <= Math.ceil(x1 / roof.bay); k++) all.push({ b: [k * roof.bay + roof.bay / 2 + roof.long / 2, (k + 1) * roof.bay + roof.bay / 2 - roof.long / 2, y0, y1, z - roof.wide / 2, z + roof.wide / 2], rho: dark }); // and between the strips of a row: each strip lies in the middle of its bay
+  all.push({ b: [plan.x0, plan.x1, 0, roof.eaves, plan.z0 - 0.3, plan.z0], rho: wall }, { b: [plan.x0, plan.x1, 0, roof.eaves, plan.z1, plan.z1 + 0.3], rho: wall }); return all;
+}
 
 /** Which of the new effects a quality has: bounced light from Medium up, reflections of what is on the screen and the wet sheen from High up. Low, which is what a phone starts with, has none. */
 export const EFFECTS = { low: { bounce: false, ssr: false }, medium: { bounce: true, ssr: false }, high: { bounce: true, ssr: true }, ultra: { bounce: true, ssr: true } } as const;

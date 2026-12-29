@@ -271,7 +271,7 @@ function start() {
     buffers(w, h, px, c.samples); eye.size(w, h); stale = true; pace?.rest(); refit();
     const inHall = hallView.on, scene = inHall ? hallView.hall!.scene : mode === 'studio' ? studio.scene : range.scene; if (inHall) hallView.hall!.quality(c); composer.passes = []; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
     shade = shadeOf(inHall ? 'hall' : mode); shade?.size(w * px, h * px, q === 'ultra', mode === 'studio' && !inHall ? 0.14 : 0.5); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); shade?.ready();
-    finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null; yard?.bounce.show(view === 'normal'); // the views of a sensor are without bounced light
+    finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null; yard?.bounce.show(view === 'normal'); hallView.hall?.bounce.show(view === 'normal'); // the views of a sensor are without bounced light
     if (view !== 'normal') { sensor = effects.sensor; sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
     if (shade && c.ssr) composer.addPass(shade.keep); // the picture as the scene left it, for the reflections of the next one (shade.ts)
     if (c.bloom) composer.addPass((bloom = Object.assign(effects.bloom, GLOW))); // the range sets its own, by the time of day

@@ -1,7 +1,7 @@
 // Bounced light (src/lib/game/bounce.ts): the patches, the light on them, what the probes gather and how a face reads it, and which quality has which of the new effects.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APRON, CONCRETE, EACH, EFFECTS, GRASS, SIDES, blocked, gather, gridOver, kept, layout, lightOn, mend, patchesOf, probeAt, probes, rangeGround, readAt, wetter, type Body, type Floor, type V3 } from '../src/lib/game/bounce.ts';
+import { APRON, CONCRETE, EACH, EFFECTS, GRASS, SIDES, blocked, gather, gridOver, hallBodies, kept, layout, lightOn, mend, patchesOf, probeAt, probes, rangeGround, readAt, wetter, type Body, type Floor, type V3 } from '../src/lib/game/bounce.ts';
 import { solidsOf } from '../src/lib/game/around.ts';
 import { siteFor } from '../src/lib/game/site.ts';
 import { HOUSES } from '../src/lib/game/crew.ts';
@@ -57,6 +57,15 @@ test('the probes: where they stand, how a face reads between them, and a probe i
   const H = gridOver(0, 4, 0.5, 2.5, 0, 6, 2, 1), box: Body = { b: [1.5, 2.5, 0, 0.9, 1.5, 2.5], rho: grey }, P = patchesOf(floorOf(grey, 8), [box], 2), out = new Float32Array(EACH * probes(H)); gather(H, P, lightOn(P, [{ sky: [1, 1, 1] }], [box]), [box], out); const inside = 1 + 3 * (0 + 3 * 1); assert.deepEqual(probeAt(H, inside), [2, 0.5, 2]); assert.ok(Number.isNaN(out[EACH * inside]), 'a probe inside a body holds nothing');
   mend(H, out); assert.ok(out.every((v) => Number.isFinite(v))); assert.ok(out[EACH * inside + 4 * 2] > 0.05, 'filled from its neighbours');
   assert.equal(SIDES.length, 6);
+});
+
+test('the hall: the sun reaches the floor only through the glass in the roof, and what stands beside such a patch gets its light', () => {
+  const plan = { x0: -24, x1: 24, z0: -8.8, z1: 10.8 }, roof = { eaves: 7.6, glass: 9.1, bay: 6, wide: 2, long: 3.4, rows: [-4.4, 6.4] }, bodies = hallBodies(plan, roof, [0.5, 0.5, 0.5]), up: V3 = [0, 1, 0];
+  const lit = (x: number, z: number) => !blocked(bodies, x, 0.1, z, x, 30, z); assert.ok(lit(3, 6.4), 'under the middle of a strip'); assert.ok(lit(-3, -4.4)); assert.ok(lit(4.6, 6.4) && !lit(4.8, 6.4), 'a strip is 3.4 m long'); assert.ok(lit(3, 7.3) && !lit(3, 7.5), 'and 2 m wide'); assert.ok(!lit(0, 6.4), 'between two strips'); assert.ok(!lit(3, 1), 'between the rows');
+  const P = patchesOf({ ...plan, cell: 1.5, rho: () => [0.23, 0.23, 0.21] }, bodies, 3), E = lightOn(P, [{ sun: up, E: [3, 3, 3] }], bodies, 4); let sunny = 0, floor = 0; for (let i = 0; i < P.n; i++) if (P.of[i] < 0) { floor += P.a[i]; sunny += (P.a[i] * E[3 * i]) / 3; }
+  near(sunny, 2 * 8 * 3.4 * 2, 0.12, 'as much lit floor as there is glass over it: 2 rows of 8 strips'); assert.ok(sunny < 0.15 * floor); for (let i = 0; i < P.n; i++) assert.ok(P.of[i] < 0 || P.of[i] >= bodies.length - 2, 'the roof sends nothing');
+  const G = gridOver(-21, 21, 0.4, 6.4, -8, 10, 3, 1.5), out = new Float32Array(EACH * probes(G)); gather(G, P, E, bodies, out); mend(G, out);
+  const by = readAt(G, out, [3, 1, 4.6], [0, 0, 1])[0], off = readAt(G, out, [0, 1, 1], [0, 0, 1])[0]; assert.ok(by > 0.02 && by > 4 * off, `${by} beside a patch, ${off} away from it`); const over = readAt(G, out, [3, 0.4, 7], [0, -1, 0])[0]; assert.ok(over > 0.15 && over > 2 * by && over <= 0.23 * 3, `most right over it: ${over}`);
 });
 
 test('the light of the surroundings that a face keeps: nothing of the part of the floor, and of the part of the sky what the face sees of the sky', () => {
