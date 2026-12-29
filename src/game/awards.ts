@@ -8,7 +8,7 @@
 // The first look of all counts what was done before there were achievements: quietly, with one notice for all of it. After that each new one gets a notice of its own, in a corner, for a few seconds.
 // A notice never lies on a count or a firing: it waits until that is over, and one that is up goes at once and comes again afterwards. No more than two are up, and the strip that says what to do next is never covered.
 
-import { AWARDS, AWARDS_KEY, GROUPS, NOTE_S, STATE_KEYS, grant, heldText, mayShow, readHeld, sayDay, sayEarly, sayHeld, stateOf, type Award, type Held } from '../lib/game/awards.ts';
+import { AWARDS, AWARDS_KEY, GROUPS, NOTE_S, STATE_KEYS, grant, heldText, hotNow, mayShow, notesOf, readHeld, sayDay, sayHeld, stateOf, type Award, type Held, type Note } from '../lib/game/awards.ts';
 import { BOX, blankOf, patchOf } from '../lib/game/awardpatch.ts';
 import { dayOf } from '../lib/game/career.ts';
 import { EGG_KEY, TALLY_KEY } from '../lib/game/eggs.ts';
@@ -36,12 +36,12 @@ function look() {
   let kept: string | null = null; try { kept = localStorage.getItem(AWARDS_KEY); } catch { /* a private window: what is held lives as long as the page */ }
   const g = grant(readHeld(kept) ?? held, stateOf(get), dayOf()); held = g.held; if (!g.fresh.length && !g.first) return;
   try { localStorage.setItem(AWARDS_KEY, heldText(held)); } catch { /* a private window */ }
-  if (!g.first) for (const q of g.fresh) tell({ of: [q], name: q.name, say: q.how }); else if (g.fresh.length) tell({ of: g.fresh.slice(0, 3), name: sayEarly(g.fresh.length), say: 'For what you did before. They are under Contracts, on the Career page.' });
+  for (const n of notesOf(g)) tell(n);
   for (const b of boxes) if (b.isConnected) paint(b); else boxes.delete(b);
 }
 /** The first look waits until the page is there, and a little longer: nothing comes up over a page that is still loading. */
 export function startAwards() {
-  if (started) return; started = true; addEventListener('refdb-found', () => setTimeout(look)); setInterval(() => { if (!document.hidden && document.body.dataset.ready === 'yes') look(); }, 2500);
+  if (started) return; started = true; let soon = 0; addEventListener('refdb-found', () => { clearTimeout(soon); soon = window.setTimeout(look, 50); }); setInterval(() => { if (!document.hidden && document.body.dataset.ready === 'yes') look(); }, 2500);
   addEventListener('storage', (e) => { if (e.key === AWARDS_KEY) { held = readHeld(e.newValue) ?? held; for (const b of boxes) if (b.isConnected) paint(b); } else look(); }); // another tab earned it: no second notice here
   new MutationObserver(pump).observe(document.body, { attributes: true, attributeFilter: ['data-hot', 'data-show', 'data-batch'] });
 }
@@ -62,12 +62,11 @@ export function awardsSection(): HTMLElement { startAwards(); look(); const box 
 
 // ---- the notice ----
 
-interface Note { of: Award[]; name: string; say: string }
 const waiting: Note[] = [], up: { note: Note; box: HTMLElement; timer: number }[] = []; let stack: HTMLElement | null = null, again = 0, leaving = 0; // leaving: on their way out, and still seen
 /** Less movement: the player asked for it in Settings, or the device does. Then a notice fades and does not slide. */
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.getElementById('b-calm')?.getAttribute('aria-pressed') === 'true' || document.documentElement.classList.contains('motion-off');
 /** A count, a firing or the firing of a batch has the picture. */
-const hot = () => { const b = document.body.dataset, rack = document.getElementById('batch'); return b.hot === 'yes' || b.show === 'yes' || (!!rack && !rack.hidden && b.batch === 'yes' && rack.dataset.done !== 'yes'); };
+const hot = () => { const rack = document.getElementById('batch'); return hotNow(document.body.dataset, rack && { hidden: rack.hidden, done: rack.dataset.done }); };
 function tell(n: Note) { waiting.push(n); pump(); }
 /** Where the notices stand: in the corner of the 3D picture, under the strip that says what to do; over an open window in the lower corner of that window. On a phone across the width, at the same height. */
 function place() {
@@ -77,7 +76,7 @@ function place() {
 }
 function show(note: Note) {
   if (!stack) { stack = h('div', { id: 'aw-notes', role: 'status', 'aria-live': 'polite' }); stack.setAttribute('popover', 'manual'); document.body.append(stack); addEventListener('resize', place); addEventListener('scroll', place, { passive: true }); }
-  const box = h('div', { className: 'aw-note' }, h('div', { className: `aw-of${note.of.length > 1 ? ' many' : ''}` }, ...note.of.map((q) => patch(q, true, note.of.length > 1 ? 44 : 60))), h('div', {}, h('small', {}, note.of.length > 1 || !note.of[0] ? 'Achievements' : 'Achievement'), h('b', {}, note.name), h('span', {}, note.say)));
+  const box = h('div', { className: 'aw-note' }, h('div', { className: `aw-of${note.of.length > 1 ? ' many' : ''}` }, ...note.of.map((q) => patch(q, true, note.of.length > 1 ? 52 : 60))), h('div', {}, h('small', {}, note.of.length > 1 ? 'Achievements' : 'Achievement'), h('b', {}, note.name), h('span', {}, note.say)));
   stack.append(box); try { if (!stack.matches(':popover-open')) stack.showPopover(); } catch { /* an older browser: it lies on the page, under an open window */ } place(); cue('pass');
   box.animate?.(still() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, translate: '2.4rem 0' }, { opacity: 1, translate: '0 0' }], { duration: still() ? 300 : 260, easing: 'ease-out' });
   up.push({ note, box, timer: window.setTimeout(() => drop(box), NOTE_S * 1000) });

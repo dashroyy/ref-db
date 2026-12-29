@@ -3,8 +3,9 @@
 //   AWARDS, awardsOf(eggs)   the list: a name, how it is earned in one plain sentence, its group, its patch (awardpatch.ts) and a rule over what the browser keeps anyway
 //   stateOf(get)             all that the rules read, out of the stores of the browser. It takes anything and never throws
 //   readHeld, grant(...)     what is held, and what a new look at the stores adds to it. The first look of all counts earlier work quietly
-//   deedsOf, sightsOf        what a delivery and a firing are worth telling: the counts for `tally` of src/game/found.ts, for what no store keeps
-//   mayShow(...)             how many notices may come up now: none while a count or a firing has the picture, and never more than two
+//   deedsOf, sightsOf        what a delivery and a firing are worth telling: the counts for `tally` of src/game/found.ts, for what no store keeps. COUNTS: every count that a rule reads
+//   notesOf(look)            the notices of a look: ONE for all earlier work, and from then on one for each new achievement
+//   hotNow, mayShow          how many notices may come up now: none while a count or a firing has the picture, and never more than two
 //
 // A rule reads a store that is there already wherever one is. Only what nothing records (a firing watched, the infrared view, a film of the plan) is counted, by found.ts.
 // The hidden ones come from EGGS (eggs.ts): one for each, with the egg's own name and sentence, and one for all of them. They show as "?" until they are earned.
@@ -43,10 +44,14 @@ export function stateOf(get: (key: string) => string | null): State {
   return {
     career: or(() => withCampaign(readCareer(text(CAREER_KEY)), readCareer(text(CAMPAIGN_KEY))), newCareer()), company: or(() => readCompany(text(COMPANY_KEY)), null), shop: or(() => readWorkshop(text(WORKSHOP_KEY)), newWorkshop()),
     lessons: list(LESSONS_KEY).filter((k): k is string => typeof k === 'string' && LESSONS.some((l) => l.key === k)), right: or(() => readCauses(text(CAUSES_KEY)).right, 0),
-    routes: or(() => [...new Set(readDelivered(text(DELIVERED_KEY)).map((q) => makeOf(q.d).route))], []), near: Math.min(1, ...Object.values(days).map((q) => q.off)), duels: or(() => readDuels(text(DUELS_KEY)).filter((q) => q.role !== 'r').length, 0), table,
+    routes: or(() => routesIn(text(DELIVERED_KEY)), []), near: Math.min(1, ...Object.values(days).map((q) => q.off)), duels: or(() => readDuels(text(DUELS_KEY)).filter((q) => q.role !== 'r').length, 0), table,
     eggs: or(() => readEggs(text(EGG_KEY)), []), tally: or(() => readTally(text(TALLY_KEY)), {}),
   };
 }
+
+/** The ways in which the cases of the delivered motors were made. Reading sixty designs takes a moment, and the list seldom changes: the last answer is kept with its text. */
+let routesOf: { text: string | null; routes: RouteKey[] } | null = null;
+const routesIn = (text: string | null): RouteKey[] => { if (routesOf?.text !== text) routesOf = { text, routes: [...new Set(readDelivered(text).map((q) => makeOf(q.d).route))] }; return [...routesOf.routes]; };
 
 // ---- the list ----
 
@@ -71,10 +76,10 @@ const FIXED: Award[] = [
   a('first', 'lesson', 'Bench marks', 'Finish a lesson at the bench.', { shape: 'home', art: 'bench', words: 'Lesson one' }, (s) => s.lessons.length > 0),
   a('first', 'silver', 'Silver lining', 'Score 60 points or more on a contract.', { shape: 'hex', art: 'star', words: '60 points', thread: '#c9d0d4' }, (s) => s.career.done.some((r) => r.medal !== 'bronze')),
 
-  a('engineering', 'gold', 'Gold standard', 'Score 80 points or more on a contract.', { shape: 'shield', art: 'crown', words: '80 points', thread: '#d9ad45' }, (s) => s.career.done.some((r) => r.medal === 'gold' || r.medal === 'platinum')),
+  a('engineering', 'gold', 'Gold standard', 'Score 80 points or more on a contract.', { shape: 'shield', art: 'crown', words: '80 points', thread: '#dfb24a' }, (s) => s.career.done.some((r) => r.medal === 'gold' || r.medal === 'platinum')),
   a('engineering', 'twice', 'Twice as strong', 'Deliver a motor that can hold 2.0 × its highest pressure and is lighter than the rival’s.', { shape: 'octagon', art: 'feather', words: '2.0 ×' }, (s) => n(s, 'twice-light') > 0),
   a('engineering', 'weathers', 'All weathers', 'Deliver a motor that meets every line at −40 and +60 °C.', { shape: 'disc', art: 'mountains', words: '−40 +60' }, (s) => n(s, 'cold-hot') > 0 || MISSIONS.some((m) => wide(m.order) && done(s, m.code))),
-  a('engineering', 'clean', 'Not one lost', `Deliver a batch of ${WHOLE} motors or more without losing one.`, { shape: 'bolt', art: 'flange', words: `${WHOLE} of ${WHOLE}` }, (s) => paid(s, (m) => m.qty >= WHOLE && m.lost === 0)),
+  a('engineering', 'clean', 'Not one lost', `Deliver a batch of ${WHOLE} motors or more without losing one.`, { shape: 'bolt', art: 'flange', words: `All ${WHOLE}` }, (s) => paid(s, (m) => m.qty >= WHOLE && m.lost === 0)),
   a('engineering', 'sweep', 'Clean sweep', 'Beat the rival on weight, cost, days and failures in one contract.', { shape: 'crest', art: 'diamonds', words: 'All four' }, (s) => n(s, 'all-four') > 0),
   a('engineering', 'called', 'Called it', `Score ${CALLED} points or more with your call of a firing.`, { shape: 'gear', art: 'gauge', words: 'Called it' }, (s) => n(s, 'called') > 0),
   a('engineering', 'cause', 'Case closed', 'Lose a motor, and name the cause before the report does.', { shape: 'round', art: 'beetle', words: 'Bug found' }, (s) => s.right > 0),
@@ -93,7 +98,7 @@ const FIXED: Award[] = [
   a('company', 'sold', 'Buyer’s remorse', 'Sell a machine again.', { shape: 'octagon', art: 'hammer', words: 'Sold' }, (s) => s.shop.deals.some((d) => d.what === 'sell')),
   a('company', 'grow', 'Out of the shed', 'Grow the company from a small firm into a works.', { shape: 'shield', art: 'pine', words: 'A works' }, (s) => growthOf(s.career).index >= 1),
   a('company', 'profit', 'In the black', 'Earn more with a contract than its motors cost to make.', { shape: 'disc', art: 'acorn', words: 'Profit' }, (s) => paid(s, (m) => netOf(m) > 0)),
-  a('company', 'loss', 'Expensive lesson', 'Deliver a batch that cost more to make than it paid.', { shape: 'hex', art: 'anchor', words: 'Red ink', thread: '#d0705a' }, (s) => paid(s, (m) => netOf(m) < 0)),
+  a('company', 'loss', 'Expensive lesson', 'Deliver a batch that cost more to make than it paid.', { shape: 'hex', art: 'anchor', words: 'Red ink', thread: '#e58a72' }, (s) => paid(s, (m) => netOf(m) < 0)),
   a('company', 'league', 'On the table', 'Put your company on the weekly table.', { shape: 'crest', art: 'chevrons', words: 'Listed' }, (s) => s.table),
   a('company', 'duel', 'Friendly rivalry', 'Send a friend a duel by link, or answer one.', { shape: 'home', art: 'split', words: 'Duel' }, (s) => s.duels > 0),
   a('company', 'keyring', 'Pocket sized', 'Download your logo as a key ring to print.', { shape: 'round', art: 'key', words: 'Key ring' }, (s) => n(s, 'keyring') > 0),
@@ -102,7 +107,7 @@ const FIXED: Award[] = [
   a('range', 'lost', 'Louder than planned', 'Lose a motor on the test stand.', { shape: 'octagon', art: 'comet', words: 'Motor lost' }, (s) => n(s, 'lost') > 0 || s.career.done.some((r) => (r.money?.lost ?? 0) > 0) || !!s.career.back?.some((r) => r.money.lost > 0)),
   a('range', 'nightday', 'Night and day', 'Watch one firing at night and one by day.', { shape: 'disc', art: 'sunrise', words: 'Night day' }, (s) => n(s, 'night') > 0 && n(s, 'day') > 0),
   a('range', 'rain', 'Wet test', 'Fire a motor in the rain.', { shape: 'shield', art: 'drop', words: 'Wet test' }, (s) => n(s, 'rain') > 0),
-  a('range', 'infrared', 'Seeing red', 'Look at your motor through the infrared camera.', { shape: 'hex', art: 'iris', words: 'Infrared', thread: '#d95f4a' }, (s) => n(s, 'infrared') > 0),
+  a('range', 'infrared', 'Seeing red', 'Look at your motor through the infrared camera.', { shape: 'hex', art: 'iris', words: 'Infrared', thread: '#e86f55' }, (s) => n(s, 'infrared') > 0),
   a('range', 'film', 'Director’s cut', 'Play the plan on Make, and watch the film to its end.', { shape: 'plate', art: 'turbine', words: 'The film' }, (s) => n(s, 'film') > 0),
   a('range', 'back', 'Return to sender', 'Have a batch sent back by the customer.', { shape: 'home', art: 'parachute', words: 'Sent back' }, (s) => !!s.career.back?.length),
   a('range', 'model', 'Desk model', 'Download your motor as a 3D model.', { shape: 'round', art: 'cube', words: '3D model' }, (s) => n(s, 'model') > 0),
@@ -160,9 +165,21 @@ export function deedsOf(o: Pick<Order, 'burstFactor' | 'tCold' | 'tHot'>, s: Pic
 /** What a firing that was watched to its end is worth counting. `hour`: 0 night, 1 dusk, 2 day, as the range has it. A replay in slow motion is the same firing once more, and counts for nothing. */
 export const sightsOf = (v: { again: boolean; hour: number; rain: boolean }): string[] => (v.again ? [] : ['fired', ['night', 'dusk', 'day'][v.hour] ?? 'night', ...(v.rain ? ['rain'] : [])]);
 
+/** Every count that a rule reads, by the name that `tally` is told. 'keyring' and 'shared' are told by the logo maker and by the page that shares a design. 'dusk' is counted with the other hours, and no rule asks for it yet. */
+export const COUNTS = ['fired', 'lost', 'night', 'dusk', 'day', 'rain', 'infrared', 'film', 'study', 'model', 'guest', 'twice-light', 'cold-hot', 'all-four', 'called', 'keyring', 'shared'];
+
 // ---- the notices ----
 
+/** A notice: the patches that it shows, a name and a sentence. */
+export interface Note { of: Award[]; name: string; say: string }
+/** The notices of a look. Earlier work gets ONE for all of it, however much it is, with a patch of up to three of its groups. After that each new achievement has its own. */
+export function notesOf(g: { fresh: Award[]; first: boolean }): Note[] {
+  if (!g.first) return g.fresh.map((q) => ({ of: [q], name: q.name, say: q.how })); const groups = new Map(g.fresh.map((q) => [q.group, q]));
+  return g.fresh.length ? [{ of: [...groups.values()].slice(0, 3), name: sayEarly(g.fresh.length), say: 'For what you did before. They are under Contracts, on the Career page.' }] : [];
+}
 /** How many notices are on the screen at most, and how long one stays, s. */
 export const MOST_NOTES = 2, NOTE_S = 6;
-/** How many of those that wait may come up now. `hot`: a count or a firing has the picture, and nothing may lie on it; they wait until it is over. */
+/** Does a count, a firing or the firing of a batch have the picture? `hot`, `show`, `batch`: what the page writes on its body (looktest.ts, rack.ts). `rack`: the box of the batch, which says when its last motor has been fired. */
+export const hotNow = (b: { hot?: string; show?: string; batch?: string }, rack?: { hidden: boolean; done?: string } | null) => b.hot === 'yes' || b.show === 'yes' || (b.batch === 'yes' && !!rack && !rack.hidden && rack.done !== 'yes');
+/** How many of those that wait may come up now. `hot`: something has the picture, and nothing may lie on it; they wait until it is over. */
 export const mayShow = (v: { waiting: number; shown: number; hot: boolean }) => (v.hot ? 0 : Math.max(0, Math.min(v.waiting, MOST_NOTES - v.shown)));
