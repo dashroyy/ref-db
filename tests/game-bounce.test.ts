@@ -1,6 +1,7 @@
 // Bounced light (src/lib/game/bounce.ts): the patches, the light on them, what the probes gather and how a face reads it, and which quality has which of the new effects.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { APRON, CONCRETE, EACH, EFFECTS, GRASS, SIDES, blocked, gather, gridOver, hallBodies, kept, layout, lightOn, mend, patchesOf, probeAt, probes, rangeGround, readAt, wetter, type Body, type Floor, type V3 } from '../src/lib/game/bounce.ts';
 import { solidsOf } from '../src/lib/game/around.ts';
 import { siteFor } from '../src/lib/game/site.ts';
@@ -83,4 +84,11 @@ test('things are wet soon after the rain begins and dry in some minutes after it
   let w = 0; for (let i = 0; i < 15 * 60; i++) { const was = w; w = wetter(w, true, 1 / 60); assert.ok(w >= was && w <= 1); } assert.ok(w > 0.9, `wet after a quarter of a minute: ${w}`);
   let t = 0, half = 0; while (w > 0 && t < 3600) { const was = w; w = wetter(w, false, 0.1); t += 0.1; assert.ok(w <= was && w >= 0); if (!half && w < 0.5) half = t; } assert.ok(half > 40 && half < 200, `half dry after ${half} s`); assert.ok(t > 240 && t < 900, `dry after ${t} s`);
   near(wetter(wetter(0.7, false, 0.05), false, 0.05), wetter(0.7, false, 0.1), 1e-3, 'the same in small steps as in large ones');
+});
+
+test('the table of the picture qualities takes each level from these rules, and reflections of the screen only where the half-size distances are drawn', () => {
+  const look = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), table = look.slice(look.indexOf('const QUALITY = {'), look.indexOf('type Q = keyof typeof QUALITY'));
+  for (const level of Object.keys(EFFECTS) as (keyof typeof EFFECTS)[]) { const line = table.split('\n').find((l) => l.trim().startsWith(`${level}:`)); assert.ok(line, `a line for ${level}`); assert.ok(line.includes(`...EFFECTS.${level}`), `${level} takes its effects from the rules`); assert.ok(!/\b(bounce|ssr):/.test(line), 'and sets none by hand');
+    const ao = /\bao: true\b/.test(line), mirror = /\bmirror: true\b/.test(line); if (EFFECTS[level].ssr) assert.ok(ao, `${level}: the reflections read the distances that the shade draws`); if (level === 'low') assert.ok(!ao && !mirror, 'Low has no shade and no mirror, so no streaks either'); }
+  assert.ok(/if \(shade && c\.ssr\) composer\.addPass\(shade\.keep\)/.test(look), 'the picture is kept only at the levels with reflections');
 });
