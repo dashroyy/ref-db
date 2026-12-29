@@ -1,5 +1,5 @@
 {
-  // The weekly table of Rocket Engineer Simulator 2027. See README.md in this folder.
+  // The weekly table of Rocket Engineer Simulator. See README.md in this folder.
   "name": "motor-table",
   "main": "src/index.ts",
   "tsconfig": "tsconfig.json",
