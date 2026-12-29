@@ -54,10 +54,10 @@ type P = readonly [number, number];
 const SMALL = 76; // the top of the small letters: what a lick has above that is flame, and `flames` stretches it
 /** The pieces, from the back of the word to its front; a later one lies over an earlier one. */
 const PIECES: readonly (readonly (readonly [half: number, ...line: P[]])[])[] = [
-  [[11, [24, 86], [10, 106], [-10, 117], [-32, 114], [-50, 108], [-68, 115]], [7.5, [40, 84], [20, 91], [0, 94], [-18, 95], [-36, 101]]], // on the D, off its top
-  [[12, [332, 86], [316, 107], [296, 119], [270, 120], [244, 113], [218, 100], [194, 92], [170, 97], [148, 113]], [7.5, [324, 79], [300, 79], [270, 79], [236, 79], [210, 80], [188, 83], [166, 89]]], // on the L, over the h and the s
-  [[12, [480, 86], [464, 107], [444, 119], [420, 119], [398, 108], [380, 97], [362, 99], [342, 114]], [7.5, [472, 79], [450, 79], [426, 79], [404, 81], [384, 88]]], // on the b, over the second a
-  [[12, [584, 62], [576, 92], [560, 112], [541, 119], [523, 113], [507, 104], [488, 115]], [7.5, [578, 64], [564, 78], [544, 80], [524, 79], [498, 87]]], // at the front, behind the last s
+  [[11, [20, 84], [9, 106], [-10, 117], [-32, 114], [-50, 108], [-68, 115]], [7.5, [40, 84], [20, 91], [0, 94], [-18, 95], [-36, 101]]], // on the D, off its top
+  [[12, [327, 84], [315, 107], [296, 119], [270, 120], [244, 113], [218, 100], [194, 92], [170, 97], [148, 113]], [7.5, [324, 79], [300, 79], [270, 79], [236, 79], [210, 80], [188, 83], [166, 89]]], // on the L, over the h and the s
+  [[12, [474, 84], [462, 107], [444, 119], [420, 119], [398, 108], [380, 97], [362, 99], [342, 114]], [7.5, [472, 79], [450, 79], [426, 79], [404, 81], [384, 88]]], // on the b, over the second a
+  [[12, [580, 60], [574, 92], [560, 112], [541, 119], [523, 113], [507, 104], [488, 115]], [7.5, [578, 64], [564, 78], [544, 80], [524, 79], [498, 87]]], // at the front, behind the last s
 ];
 const BEYOND = 2.4; // how far the dark line reaches past the point of a lick, in its own widths: it ends in a point too
 /** A lick as two shapes: itself, and the same a little wider and longer, which is the dark line round it. Each is both sides of the lick, from the root to the point and back. */
@@ -66,9 +66,10 @@ function lick([half, ...line]: (typeof PIECES)[number][number]): { d: string; un
   for (let i = 1; i + 2 < q.length; i++) for (let j = 0; j < PER; j++) { const t = j / PER, [a, e, c, d] = [q[i - 1], q[i], q[i + 1], q[i + 2]], at = (k: 0 | 1) => 0.5 * (2 * e[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * e[k] + 4 * c[k] - d[k]) * t * t + (3 * e[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); mid.push([at(0), at(1)]); }
   mid.push(pts[pts.length - 1]); const far = [0]; for (let i = 1; i < mid.length; i++) far.push(far[i - 1] + Math.hypot(mid[i][0] - mid[i - 1][0], mid[i][1] - mid[i - 1][1]));
   const long = far[far.length - 1], m = mid.length, out = BEYOND * EDGE, way = [mid[m - 1][0] - mid[m - 3][0], mid[m - 1][1] - mid[m - 3][1]], wl = Math.hypot(way[0], way[1]) || 1; for (const k of [0.34, 0.67, 1]) { mid.push([mid[m - 1][0] + (way[0] / wl) * out * k, mid[m - 1][1] + (way[1] / wl) * out * k]); far.push(long + out * k); }
-  /** Half the width of the lick at a place along it: full at the root, a little fuller soon after, and thinner and thinner to its point. */
-  const wide = (at: number) => (at >= long ? 0 : half * (1 - (at / long) ** 1.7) * (1 + 0.25 * Math.sin((Math.PI * at) / long))), side = (w: (at: number) => number, n_: number) => { const up: string[] = [], down: string[] = []; for (let i = 0; i < n_; i++) { const a = mid[Math.max(0, i - 1)], e = mid[Math.min(mid.length - 1, i + 1)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, h = w(far[i]), nx = (-(e[1] - a[1]) / l) * h, ny = ((e[0] - a[0]) / l) * h; up.push(`${n(mid[i][0] + nx)} ${n(mid[i][1] + ny)}`); down.push(`${n(mid[i][0] - nx)} ${n(mid[i][1] - ny)}`); } return `M${up.join('L')}L${down.reverse().slice(1).join('L')}Z`; };
-  return { d: side(wide, m), under: side((at) => (wide(at) + EDGE) * Math.min(1, (long + out - at) / (out + 1.5 * EDGE)), mid.length) };
+  /** Half the width of the lick at a place along it: full at the root, and thinner and thinner to its point. */
+  const wide = (at: number) => (at >= long ? 0 : half * (1 - at / long) ** 0.75 * (1 + 0.55 * (at / long))), side = (w: (at: number) => number, n_: number) => { const up: string[] = [], down: string[] = []; for (let i = 0; i < n_; i++) { const a = mid[Math.max(0, i - 1)], e = mid[Math.min(mid.length - 1, i + 1)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, h = w(far[i]), nx = (-(e[1] - a[1]) / l) * h, ny = ((e[0] - a[0]) / l) * h; up.push(`${n(mid[i][0] + nx)} ${n(mid[i][1] + ny)}`); down.push(`${n(mid[i][0] - nx)} ${n(mid[i][1] - ny)}`); } return `M${up.join('L')}L${down.reverse().slice(1).join('L')}Z`; };
+  const turn = long - 2 * EDGE, cone = (wide(turn) + EDGE) / (long + out - turn); // from here the dark line runs straight to its own point
+  return { d: side(wide, m), under: side((at) => (at < turn ? wide(at) + EDGE : Math.max(0, long + out - at) * cone), mid.length) };
 }
 function flame(licks: (typeof PIECES)[number]): DashFlame { const all = licks.map(lick); return { d: all.map((l) => l.d).join(''), under: all.map((l) => l.under).join(''), from: Math.max(...licks.map((l) => (l[1] as P)[0])), to: Math.min(...licks.map((l) => (l[l.length - 1] as P)[0])) }; }
 
