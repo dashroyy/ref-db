@@ -1,6 +1,6 @@
 # The weekly table, and the count of the people online
 
-The shared table of Rocket Design Simulator: companies are ranked by their points for the seven contracts of the week, and
+The shared table of Rocket Engineer Simulator 2027: companies are ranked by their points for the seven contracts of the week, and
 every Monday at 00:00 UTC it starts again from nothing. GitHub Pages cannot store scores, so this small service does it. It
 runs on Cloudflare Workers. It also counts how many people have the game open now.
 

@@ -1,4 +1,4 @@
-# Rocket Design Simulator: plan
+# Rocket Engineer Simulator 2027: plan
 
 Status: December 2026. Live at `/game/`. Steps 0 to 6 of the build order have a first full version: design, stress view, making and
 inspection, contracts at three levels with a rival's bid, a contract of the day, a campaign, firing, batch and debrief. The weekly

@@ -1,4 +1,4 @@
-Work by others that this site and its game Rocket Design Simulator use.
+Work by others that this site and its game Rocket Engineer Simulator 2027 use.
 The site itself is under the MIT License: https://github.com/dashroyy/ref-db/blob/main/LICENSE
 
 SYMBOLS

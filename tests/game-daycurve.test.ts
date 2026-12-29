@@ -46,7 +46,7 @@ test('the browser keeps the best port of a day, and nothing broken comes back', 
 });
 
 test('a result that is sent to a friend opens the curve of its day, and nothing else does', () => {
-  const s = dayText('25 December', '2026-12-25', 0.0132, 'https://example.org/game/'); assert.equal(s, 'Thrust curve of 25 December: my port is 1.3% off.\nRocket Design Simulator, https://example.org/game/#curve=2026-12-25');
+  const s = dayText('25 December', '2026-12-25', 0.0132, 'https://example.org/game/'); assert.equal(s, 'Thrust curve of 25 December: my port is 1.3% off.\nRocket Engineer Simulator 2027, https://example.org/game/#curve=2026-12-25');
   const at = (h: string, today = '2027-01-10') => curveIn(h, today); assert.equal(at(s.slice(s.indexOf('#'))), '2026-12-25'); assert.equal(at('#curve=2027-01-10'), '2027-01-10');
   for (const h of ['', '#still', '#curve', '#curve=', '#curve=2027-01-11', '#curve=2026-12-24', '#curve=2027-02-30', '#curve=2027-01-05x', '#c=3-abc', '#d=2027-01-05']) assert.equal(at(h), null, h);
 });

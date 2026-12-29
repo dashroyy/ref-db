@@ -261,7 +261,7 @@ export function solidsFor(set: PrintSet, together: boolean): Solid[] {
 export const ABOUT = 'A model to look at, scaled down, with a gap between the parts. It has no threads, seals or bolt holes, and its walls are as thick as a printer needs, not as thick as a pressure needs. It is not motor hardware, and must never hold propellant.';
 /** What every file says of itself, a sentence to an entry. */
 export const aboutLines = (set: PrintSet) => [`Scale 1:${(1 / set.scale).toFixed(1)}.`, ...ABOUT.split(/(?<=\.) /)];
-export const printFile = (set: PrintSet, o: Printing, name = 'Motor'): Promise<Uint8Array> => threeMf(solidsFor(set, o.together), { Title: name, Application: 'Rocket Design Simulator', Description: aboutLines(set).join(' ') });
+export const printFile = (set: PrintSet, o: Printing, name = 'Motor'): Promise<Uint8Array> => threeMf(solidsFor(set, o.together), { Title: name, Application: 'Rocket Engineer Simulator 2027', Description: aboutLines(set).join(' ') });
 /** Is the port of the charge a smooth line that was drawn, on a core with a taper? The STEP file may need narrow flat faces for it then (cad.ts). */
 export const bentPort = (set: PrintSet) => set.parts.some((p) => p.meshes.some(({ form: f }) => f?.kind === 'charge' && f.lengths.some((l) => l.port?.kind === 'drawn' && l.port.curve && l.cut[1] > 1e-6)));
 /** How a part goes in, in words. */
@@ -275,6 +275,6 @@ function colorWord(c: string) {
 export function stlFile(set: PrintSet, o: Printing, name = 'Motor'): Promise<Uint8Array> {
   const about = aboutLines(set), solids = solidsFor(set, o.together), names = solids.map((s) => `${s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.stl`), head = `Display model, ${about[0].toLowerCase().replace(/\.$/, '')}, mm. No threads, no seals. Not motor hardware.`; let k = 0;
   const rows = set.parts.flatMap((p, i) => { const n = p.n > 1 ? p.meshes.length : 1; k += n; return [`${String(i + 1).padStart(2)}  ${p.name}${n > 1 ? `, ${n} pieces` : ''}`, `    ${n > 1 ? `${names[k - n]} to ${names[k - 1]}` : names[k - 1]}`, `    ${wayIn(p)}. Colour: ${colorWord(p.color)}, ${p.color}`]; });
-  const text = [name, 'A model of a motor from Rocket Design Simulator, a game.', '', ...about, '', `Every file holds one piece, in millimetres, ${o.together ? 'in its place in the motor' : 'turned the way it prints best, beside the others'}. An STL file has no colour, so the list names one.`, '', 'In the order in which they go together:', '', ...rows, ''].join('\r\n');
+  const text = [name, 'A model of a motor from Rocket Engineer Simulator 2027, a game.', '', ...about, '', `Every file holds one piece, in millimetres, ${o.together ? 'in its place in the motor' : 'turned the way it prints best, beside the others'}. An STL file has no colour, so the list names one.`, '', 'In the order in which they go together:', '', ...rows, ''].join('\r\n');
   return zip([['read-me.txt', text], ...solids.map((s, i): [string, Uint8Array] => [names[i], stl(s, head)])]);
 }

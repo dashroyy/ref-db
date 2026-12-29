@@ -1,4 +1,4 @@
-// Rocket Design Simulator: a motor to design in the studio and to fire on the range, to judge the graphics and the ideas before the
+// Rocket Engineer Simulator 2027: a motor to design in the studio and to fire on the range, to judge the graphics and the ideas before the
 // game is built. Step 0 of docs/game-plan.md. The page is src/pages/game/index.astro.
 import { sayLimit } from '../lib/game/linenames.ts';
 import * as THREE from 'three';
@@ -1035,7 +1035,7 @@ function start() {
   let sized = ''; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; if (s === sized || !stage.clientWidth || !stage.clientHeight) return; const first = !sized; sized = s; if (!first) { build(); showSizes(); chart(); } }).observe(stage);
   makeReading(); // the card and the tree in the left pane
   const resized = () => { named.fresh(); lines_.fresh(); showSizes(); panel.resized(); making_.update(); chart(); legend(); refit(); wake(20); }; startSize(resized); void document.fonts?.ready.then(resized); // what is drawn by code follows the size, and the letters when they have come
-  $('b-copy').onclick = async () => { const text = `Rocket Design Simulator: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
+  $('b-copy').onclick = async () => { const text = `Rocket Engineer Simulator 2027: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
   setQuality(kept_);
   // ---- the design changes: redraw what depends on it. During a drag the 3D follows a moment later ----
   let later = 0; const timeOf = (y: number, cell = -1) => { const f = ref.frames, of = (g: Frame) => (cell < 0 ? g.y : (g.webs?.[cell] ?? g.y)); let a = 0, b = f.length - 1; if (y >= of(f[b])) return f[b].t; while (b - a > 1) { const m = (a + b) >> 1; if (of(f[m]) <= y) a = m; else b = m; } const u = of(f[a]); return f[a].t + ((y - u) / (of(f[b]) - u || 1)) * (f[b].t - f[a].t); }; // cell: in one length of a charge that changes along the way
