@@ -121,7 +121,7 @@ test('the insulation at the nozzle end can have a thickness of its own, and goes
   const own = setField(D, 'aftInsulation', 14, true), a = peaks(D), b = peaks(own), aft = (q: typeof a) => (q.ends.aft ? q.ends : q.ends.other!), front = (q: typeof a) => (q.ends.aft ? q.ends.other! : q.ends); assert.equal(own.aftInsulation, 14); assert.ok(aft(b).peak < aft(a).peak - 20); near(front(b).peak, front(a).peak, 1e-3); near(b.tube.peak, a.tube.peak, 1e-3);
   assert.equal(getField(D, 'aftInsulation'), getField(D, 'endInsulation')); assert.equal(getField(setField(D, 'endInsulation', 12, true), 'aftInsulation'), 12); assert.equal(getField(setField(own, 'endInsulation', 12, true), 'aftInsulation'), 14);
   const back = setField(own, 'aftInsulation', endInsulOf(D), true); assert.ok(!('aftInsulation' in back)); assert.deepEqual(readDesign(JSON.parse(JSON.stringify(own))), readDesign({ ...JSON.parse(JSON.stringify(D)), aftInsulation: 14 })); assert.equal(readDesign(JSON.parse(JSON.stringify(own)))!.aftInsulation, 14); assert.ok(!('aftInsulation' in readDesign(JSON.parse(JSON.stringify(D)))!));
-  const big = setField(own, 'caseOd', 300, true); assert.equal(big.aftInsulation, 21); assert.ok(massOf(own, 10).parts.reduce((v, p) => v + p.mass, 0) > massOf(D, 10).parts.reduce((v, p) => v + p.mass, 0)); // rubber weighs something
+  const big = setField(own, 'caseOd', 300, true); assert.equal(big.aftInsulation, 21); assert.ok(massOf(own, 10).total > massOf(D, 10).total + 0.05); // rubber weighs something
 });
 
 test('gaps and burning ends make hot bands on the outside of the case, as hot as the panel says', () => {
@@ -137,7 +137,7 @@ test('the thickness at the ends is a field of the design', () => {
   assert.equal(getField(D, 'endInsulation'), 9.6); const d = setField(D, 'endInsulation', 12); assert.equal(d.endInsulation, 12); assert.equal(endInsulOf(setField(D, 'insulation', 4)), 8); assert.equal(endInsulOf(setField(d, 'insulation', 4)), 12);
   assert.equal(readDesign(JSON.parse(JSON.stringify(d)))!.endInsulation, 12); assert.equal(readDesign(JSON.parse(JSON.stringify(D)))!.endInsulation, undefined); assert.equal(readDesign({ ...D, endInsulation: 'x' as unknown as number })!.endInsulation, undefined); assert.equal(readDesign({ ...D, endInsulation: 1e9 })!.endInsulation, 28);
   assert.deepEqual(toContract(d).design, d); near(setField(d, 'caseOd', 100, true).endInsulation!, 6, 1e-9); assert.equal(setField(D, 'caseOd', 100, true).endInsulation, undefined);
-  assert.deepEqual(fieldsOf(D, false).filter((q) => q.part === 'insulation').map((q) => q.key), ['insulation', 'endInsulation']);
+  assert.deepEqual(fieldsOf(D, false).filter((q) => q.part === 'insulation').map((q) => q.key), ['insulation', 'endInsulation', 'aftInsulation']); // the last came with version 7: without a value of its own it is that of the ends
 });
 
 test('random motors and the extremes of the sandbox give finite temperatures between the air and the flame', () => {
