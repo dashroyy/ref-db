@@ -52,7 +52,7 @@ const EARNS: Record<string, (s: State) => void> = {
 const earn = (a: Award): State => { const s = noState(), egg = EGGS.find((e) => a.key === `egg-${e.key}`); if (egg) s.eggs = [egg.key]; else EARNS[a.key]?.(s); return s; };
 
 test('every achievement has a rule that some state earns, and the empty state earns none', () => {
-  assert.ok(AWARDS.length >= 36 && AWARDS.length <= 46, `about 40: ${AWARDS.length}`); assert.equal(new Set(AWARDS.map((a) => a.key)).size, AWARDS.length);
+  assert.equal(AWARDS.length, 39 + EGGS.length + (EGGS.length ? 1 : 0), 'the 39 of the list, one for each easter egg, and one for all of them'); assert.equal(awardsOf([]).length, 39); assert.equal(new Set(AWARDS.map((a) => a.key)).size, AWARDS.length);
   for (const a of AWARDS) { assert.ok(a.key.startsWith('egg-') || EARNS[a.key], `${a.key}: say here what earns it`); assert.equal(a.has(noState()), false, `${a.key} comes for nothing`); assert.equal(a.has(earn(a)), true, `${a.key} cannot be earned`); assert.ok(a.group in GROUPS, a.key); }
   for (const k of Object.keys(EARNS)) assert.ok(AWARDS.some((a) => a.key === k), `${k} is no achievement`);
   assert.deepEqual(Object.values(GROUPS), ['First steps', 'Engineering', 'Campaign', 'Workshop and company', 'Range', 'Hidden']); for (const g of Object.keys(GROUPS)) assert.ok(AWARDS.some((a) => a.group === g), g);
@@ -151,19 +151,25 @@ test('a store that is broken, or from a later page, is read without a crash and 
   assert.deepEqual(readHeld('{"held":[]}'), []); assert.equal(JSON.parse(heldText(held)).v, 1);
 });
 
-test('the hidden ones follow the list of easter eggs: one for each with its own words, and one for all', () => {
-  const eggy = (all: Award[]) => all.filter((a) => a.key.startsWith('egg')), hidden = eggy(AWARDS), SECRET = ['keyring', 'model']; assert.equal(hidden.length, EGGS.length + 1); assert.deepEqual(keys(AWARDS.filter((a) => a.hidden)), [...keys(hidden), ...SECRET]); assert.deepEqual(keys(AWARDS.filter((a) => a.group === 'hidden')), keys(AWARDS.filter((a) => a.hidden)));
-  for (const [i, e] of EGGS.entries()) { assert.equal(hidden[i].key, `egg-${e.key}`); assert.equal(hidden[i].name, e.name); assert.equal(hidden[i].how, e.say); }
-  // the list grows: so do they, in its order, and "all" means all of the longer list
-  const more: Egg[] = [...EGGS, { key: 'duck', name: 'A duck on the pond', say: 'It was here before the range.' }, { key: 'kettlesong', name: 'The kettle sings', say: 'Somebody is always making tea.' }], grown = awardsOf(more), extra = eggy(grown);
-  assert.equal(grown.length, AWARDS.length + 2); assert.equal(extra.length, more.length + 1); assert.deepEqual(extra.slice(0, -1).map((a) => [a.name, a.how]), more.map((e) => [e.name, e.say])); assert.deepEqual(keys(grown.filter((a) => !a.key.startsWith('egg'))), keys(AWARDS.filter((a) => !a.key.startsWith('egg'))));
-  const all = extra.at(-1)!, some = { ...noState(), eggs: EGGS.map((e) => e.key) }, every = { ...noState(), eggs: more.map((e) => e.key) }; assert.equal(all.key, 'eggs'); assert.equal(all.has(some), false, 'the old list is not all of the new one'); assert.equal(all.has(every), true);
-  for (const [i, e] of more.entries()) { assert.equal(extra[i].has({ ...noState(), eggs: [e.key] }), true); assert.equal(extra[i].has({ ...noState(), eggs: more.filter((q) => q !== e).map((q) => q.key) }), false); }
-  // each has a symbol of its own, on a seal; an egg that is named after a symbol takes that one; and the same egg has the same patch every time
-  assert.equal(extra.find((a) => a.key === 'egg-duck')!.patch.art, 'duck'); assert.ok(extra.every((a) => a.patch.shape === 'seal')); assert.equal(new Set(grown.filter((a) => a.hidden).map((a) => a.patch.art)).size, extra.length + SECRET.length); assert.deepEqual(awardsOf(more).map((a) => a.patch), grown.map((a) => a.patch));
-  const many = eggy(awardsOf(Array.from({ length: 24 }, (_, i) => ({ key: `egg${i}`, name: `Egg ${i}`, say: 'Found.' })))); assert.equal(many.length, 25); for (const a of many) assert.ok(Object.hasOwn(ARTS, a.patch.art), a.key);
-  // without eggs there is nothing to find, and nothing that asks for all of them
-  assert.deepEqual(keys(eggy(awardsOf([]))), []); assert.deepEqual(keys(awardsOf([]).filter((a) => a.group === 'hidden')), SECRET);
+test('the hidden ones follow the list of easter eggs, however long it is: one for each with its own words, and one for all', () => {
+  const eggy = (all: Award[]) => all.filter((a) => a.key.startsWith('egg')), SECRET = ['keyring', 'model'], plain = keys(awardsOf([])), invent = (n: number): Egg[] => Array.from({ length: n }, (_, i) => ({ key: ['kettle', 'tea', 'robot', 'anchor', 'rocket'][i] ?? `thing${i}`, name: `Find number ${i + 1}`, say: `Sentence ${i + 1}.` }));
+  assert.equal(plain.length, 39); assert.deepEqual(keys(awardsOf([]).filter((a) => a.group === 'hidden')), SECRET, 'without eggs there is nothing to find, and nothing that asks for all of them');
+  for (const list of [EGGS, [...EGGS, ...invent(3)], invent(1), invent(5), invent(12), invent(40), [...invent(20), ...EGGS]]) {
+    const all = awardsOf(list), hidden = eggy(all), every = hidden.at(-1)!, name = `a list of ${list.length}`; assert.equal(all.length, 39 + list.length + 1, name); assert.equal(hidden.length, list.length + 1, name);
+    assert.deepEqual(keys(all.filter((a) => !a.key.startsWith('egg'))), plain, 'the rest of the list stays as it is'); assert.deepEqual(keys(all.filter((a) => a.hidden)), [...keys(hidden), ...SECRET]); assert.deepEqual(keys(all.filter((a) => a.group === 'hidden')), keys(all.filter((a) => a.hidden)));
+    // one for each egg, in the order of the list, with the egg's own name and sentence, earned by that egg alone
+    for (const [i, e] of list.entries()) { const a = hidden[i]; assert.equal(a.key, `egg-${e.key}`); assert.equal(a.name, e.name); assert.equal(a.how, e.say); assert.equal(a.has({ ...noState(), eggs: [e.key] }), true); assert.equal(a.has({ ...noState(), eggs: list.filter((q) => q !== e).map((q) => q.key) }), false); assert.equal(a.has(noState()), false); }
+    // and one for all of them, which means all of this list
+    assert.equal(every.key, 'eggs'); assert.equal(every.has({ ...noState(), eggs: list.map((e) => e.key) }), true); assert.equal(every.has({ ...noState(), eggs: list.slice(1).map((e) => e.key) }), false, `${name}: one is missing`);
+    // each on a seal with a symbol that there is, and that nothing else of the whole list has; with words that fit a ribbon; and the same patch every time
+    for (const a of hidden) { assert.equal(a.patch.shape, 'seal'); assert.ok(Object.hasOwn(ARTS, a.patch.art), a.key); assert.ok(a.patch.words.split(' ').length <= 2 && a.patch.words.length <= 11 && a.patch.words.length > 0, `${a.key}: “${a.patch.words}”`); }
+    assert.equal(new Set(all.map((a) => a.patch.art)).size, all.length, `${name}: one symbol twice`); assert.deepEqual(awardsOf(list).map((a) => a.patch), all.map((a) => a.patch));
+  }
+  // the eggs of the game have the symbol that fits each
+  const art = (key: string) => AWARDS.find((a) => a.key === `egg-${key}`)?.patch.art; assert.deepEqual(EGGS.map((e) => [e.key, art(e.key)]), [['dashlabs', 'liftoff'], ['gnome', 'flower'], ['star', 'comet'], ['newyear', 'sun'], ['cat', 'cat'], ['duck', 'duck'], ['cheat', 'chevrons'], ['cube', 'cube'], ['word', 'chilli']]);
+  assert.deepEqual(eggy(AWARDS).slice(0, -1).map((a) => a.patch.words), ['dashlabs', 'gnome', 'star', 'New Year', 'cat', 'duck', 'cheat', 'Dizzy cube', 'Kaboom']);
+  // an egg that is named after a free symbol takes it; one that is named after a symbol in use ('anchor', 'rocket') takes another
+  const five = eggy(awardsOf(invent(5))).map((a) => a.patch.art); assert.deepEqual(five.slice(0, 3), ['kettle', 'tea', 'robot']); assert.ok(five[3] !== 'anchor' && five[4] !== 'rocket');
   // the 3D-print files stay for those who find their window: the key ring and the 3D model are hidden too, in the cloth of the hidden ones, and nothing in another group names them
   for (const k of SECRET) { const a = AWARDS.find((q) => q.key === k)!; assert.equal(a.hidden, true); assert.equal(a.group, 'hidden'); assert.equal(a.patch.thread, undefined, 'the thread of its group'); }
   for (const a of AWARDS.filter((q) => !q.hidden)) assert.doesNotMatch(`${a.name} ${a.how} ${a.patch.words}`, /key ring|3D model|3D.print(?!ed)|\bSTL\b|\b3MF\b/i, a.key);
