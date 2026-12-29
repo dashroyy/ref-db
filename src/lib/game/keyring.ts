@@ -24,8 +24,8 @@ export const RING = { thick: 3, step: 0.6, hole: 4.5, wall: 2, margin: 2, nozzle
 export interface Wish { size: number; outline: OutlineKey; lug: LugKey; plate: string; flush?: boolean; thicken?: boolean }
 /** `v`: x, y, z of the corners, mm; `t`: three corners to a triangle, anticlockwise from outside. */
 export interface Mesh { v: number[]; t: number[] }
-/** One colour of plastic: from the height `from` to `to`. */
-export interface Body extends Mesh { name: string; colour: string; from: number; to: number }
+/** One colour of plastic: from the height `from` to `to`. `swap`: where the logo is raised, the height at which a printer with one nozzle changes to this colour. */
+export interface Body extends Mesh { name: string; colour: string; from: number; to: number; swap?: number }
 /** `one`: all of it as one solid, where the logo is raised. `size`: length, width and height. `hole`: its middle and its width. `mm`: the side of a square of the map. `check`: the thinnest line and the narrowest gap, Infinity where
  *  nothing is thin. `grown`: thin lines have grown; `lost`: lines or gaps that are thinner than anything a printer makes were left out. `lines`: the edges that a picture shows, two points each. `sound`: every solid is closed. */
 export interface KeyRing { bodies: Body[]; one: Mesh | null; size: [number, number, number]; hole: { x: number; y: number; d: number }; mm: number; check: Thin; grown: boolean; lost: boolean; lines: number[]; sound: boolean; triangles: number }
@@ -303,7 +303,7 @@ export function keyRing(art: Art, o: Wish): KeyRing | null {
   let best: { net: Net; bodies: Body[]; one: Mesh | null; n: number; sound: boolean } | null = null;
   for (let go = 0, rough = 1, seed = 0; go < 5; go++) { // rougher while there are too many triangles; with other pushes, if a face could not be cut
     const net = netOf(chains, R.label.length, W, H, rough, seed, to); const plate = solidOf(net, (r) => (o.flush && R.label[r] > 1 ? [0, T - S] : [0, T])), bodies: Body[] = [{ ...plate, name: 'Plate', colour: o.plate, from: 0, to: T }];
-    used.forEach((l, i) => bodies.push({ ...solidOf(net, (r) => (R.label[r] === l ? [o.flush ? T - S : T, top(l)] : null)), name: NAMES[i] ?? `Colour ${i + 1}`, colour: art.colours[l - 2] ?? '#808080', from: o.flush ? T - S : T + S * i, to: top(l) }));
+    used.forEach((l, i) => bodies.push({ ...solidOf(net, (r) => (R.label[r] === l ? [o.flush ? T - S : T, top(l)] : null)), name: NAMES[i] ?? `Colour ${i + 1}`, colour: art.colours[l - 2] ?? '#808080', from: o.flush ? T - S : T, to: top(l), ...(o.flush ? {} : { swap: T + S * i }) }));
     const one = o.flush ? null : solidOf(net, (r) => [0, R.label[r] > 1 ? top(R.label[r]) : T]); const n = Math.max(one ? one.t.length / 3 : 0, bodies.reduce((s, b) => s + b.t.length / 3, 0)), sound = net.whole && [...bodies, ...(one ? [one] : [])].every((m) => { const q = weigh(m); return q.open === 0 && q.volume > 0; });
     if (!best || (sound && !best.sound) || (sound === best.sound && n < best.n)) best = { net, bodies, one, n, sound }; if (sound && n <= MOST) break; if (sound) rough *= 1.8; else seed++;
   }
@@ -335,7 +335,7 @@ export function adviceOf(k: KeyRing, o: Wish): { ok: boolean; say: string; offer
 export function howTo(k: KeyRing): string[] {
   const mm = (v: number) => v.toFixed(1), inks = k.bodies.slice(1), flush = !k.one, nth = (b: Body) => b.name.replace(' colour', '').toLowerCase();
   return [`It is ${Math.round(k.size[0])} × ${Math.round(k.size[1])} mm and ${mm(k.size[2])} mm high, with a hole of ${mm(k.hole.d)} mm for the ring.`, 'Lay it flat on the bed, with the logo up. It needs no supports.', `Layers of ${RING.layer} mm, with a ${RING.nozzle} mm nozzle.`,
-    ...(flush ? [`For a printer that changes colours by itself: the logo lies level with the plate, ${mm(RING.step)} mm deep.`] : [`With one nozzle, pause and change the plastic ${inks.map((b) => `at ${mm(b.from)} mm for the ${nth(b)} colour`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`, `In one colour it reads too: each colour of the logo stands ${mm(RING.step)} mm higher than the one before.`])];
+    ...(flush ? [`For a printer that changes colours by itself: the logo lies level with the plate, ${mm(RING.step)} mm deep.`] : [`With one nozzle, pause and change the plastic ${inks.map((b) => `at ${mm(b.swap ?? b.from)} mm for the ${nth(b)} colour`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`, `In one colour it reads too: each colour of the logo stands ${mm(RING.step)} mm higher than the one before.`])];
 }
 /** The name of a file: the company, what it is and how long, such as skerrow-propulsion-key-ring-50mm.3mf. */
 export const fileOf = (company: string, size: number, ends: string) => `${company.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'company'}-key-ring-${size}mm${ends}`;
