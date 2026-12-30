@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { equilibriumPressure } from '../src/lib/ballistics.ts';
 import { MUKUNDA_PAUL, burn1D, constantPort, mukundaPaul, portSpeed, section } from '../src/lib/erosive.ts';
-import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burnBackFor, burnLaw, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, leavesWall, nozzleLoss, propOf, segmentsOf, strengths, thrustOf, wearRate, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
+import { LOOK_MOTOR as D, P_AMB, P_THRUST, TERMS, T_REF, actionOf, burnBackFor, burnLaw, burningAreas, crackArea, fire, frameAt, freeSpace, grainOd, isPlain, leavesWall, nozzleLoss, nozzlesOf, propOf, segmentsOf, strengths, thrustOf, type Firing, type FiringConditions, type Frame, type MotorDesign, type Term } from '../src/lib/game/motor.ts';
 import { MU, burnPort, stayTime } from '../src/lib/game/portburn.ts';
 import { airAt } from '../src/lib/game/exhaust.ts';
 import { CONTRACT, PORTS, SANDBOX, burnBackOf, choose, fieldsOf, maxExpected, randomDesign, rangeOf, review, setField, sizeThroat, startOf } from '../src/lib/game/contract.ts';
@@ -11,6 +11,8 @@ import { WOUND } from './game-samples.ts';
 import { bulkMode } from '../src/lib/game/chamber.ts';
 import { spaceOf } from '../src/lib/game/outline.ts';
 import { onTheStand } from '../src/lib/game/record.ts';
+import { randomMotor } from '../src/lib/game/options.ts';
+import { stream } from '../src/lib/game/make.ts';
 import { G0, action, burnedMass, losses, puffing, rangeNote, resultsOf, webTimes, whatIf, whatIfSteps, type Effect } from '../src/lib/game/results.ts';
 import { PROPELLANTS } from '../src/lib/game/stock.ts';
 
@@ -78,7 +80,7 @@ test('every design fires: the gas is the propellant, and nothing runs backwards'
   for (const kind of Object.values(PORTS)) for (let k = 0; k < 64; k += 5) { let d: MotorDesign = { ...SANDBOX, port: kind }; fieldsOf(d, true).forEach((f, i) => { d = setField(d, f.key, rangeOf(f, d)[(k >> i % 6) & 1], true); }); all.push([`corner ${kind.kind} ${k}`, d, { tempC: k & 1 ? 80 : -60, wear: k & 4 ? 0.6 : 0 }]); }
   for (const [name, d, c] of all) {
     const f = fire(d, { ...c, holds: true }, burnBackOf(d, 160)), q = f.frames; assert.ok(q.length > 20 && q.every((g) => Object.values(g).every(Number.isFinite)), name);
-    assert.ok(q.every((g, i) => !i || (g.t >= q[i - 1].t && g.y >= q[i - 1].y - 1e-9 && g.yAft >= q[i - 1].yAft - 1e-9 && g.throat >= q[i - 1].throat)), `${name}: something goes back`); assert.ok(q.every((g) => g.pHead >= g.p * 0.9999 && g.eta >= 1), `${name}: front below the nozzle`);
+    assert.ok(q.every((g, i) => !i || (g.t >= q[i - 1].t && g.y >= q[i - 1].y - 1e-9 && g.yAft >= q[i - 1].yAft - 1e-9)), `${name}: something goes back`); const l = f.throat, N = Math.sqrt(nozzlesOf(d)), D = q[0].throat; if (l) assert.ok(l.lost.every((v, i) => !i || v >= l.lost[i - 1]) && q.every((g, i) => Math.abs(g.throat - D - 2 * N * (l.lost[i] - l.dep[i])) < 1e-6 * D), `${name}: the throat is its wall, less what lies on it`); /* a wall that is lost does not come back, but a layer of particles can narrow the throat for a while */ assert.ok(q.every((g) => g.pHead >= g.p * 0.9999 && g.eta >= 1), `${name}: front below the nozzle`);
     near(balance(d, f), 1, f.peak > 5e4 ? 0.02 : 0.01, `${name}: mass`); /* four metres of rod in a narrow gap make 200,000 MPa, and there the steps are coarse */ assert.ok(q.slice(0, -1).every((g) => g.p >= P_AMB && g.F >= 0), `${name}: below the outside pressure`); assert.ok(f.action > 0 && f.action <= f.burnTime + 1e-9 && f.impulse >= 0, name); assert.equal(q[q.length - 1].p, 0);
     const g = frameAt(f, f.burnTime / 2); assert.ok(Object.values(g).every(Number.isFinite));
   }
@@ -111,6 +113,11 @@ test('a pressure that rises to the end of the burn: the moment before the charge
   near(game.peak, fine.peak, 1e-3, 'short tube'); assert.ok(game.at > 0.9995 && game.at < 1, `the peak is the last moment with all of the charge alight: ${game.at}`); assert.ok(fine.at > 0.9995, String(fine.at)); // without the stop a hair before the end, the last frame with all of it lay at 0.9906 of the web, and the peak was 0.9% low
   near(march(long, 160, 12, 80).peak, march(long, 3200, 48, 1600).peak, 1e-3, 'long tube'); const f = fire(short, { tempC: 20, holds: true }), last = f.frames.reduce((a, g) => (g.pHead > a.pHead ? g : a)); assert.equal(last.pHead, f.peak); assert.ok(last.y > 0.9995 * f.bb.web && last.y < f.bb.web, `${last.y} of ${f.bb.web}`);
   assert.ok(game.n <= 84 && good.frames.length <= 102, `the stop costs a frame or two: ${game.n} and ${good.frames.length}`); // 82 and 101 without it
+});
+
+test('the last frame lies at the end of the burn, not up to a whole step after it', () => {
+  const off: number[] = []; for (let i = 0; i < 60; i++) { const d = randomMotor(stream(i, 77)); if (!isPlain(d)) continue; const P = propOf(d), b = burnBackFor(d, 160, 40), end = (steps: number) => { let t = 0; burnPort({ bb: b, area: (s) => s.burnArea, rhoP: P.rhoP, a: P.a, n: P.n, cStar: P.cStar, gamma: P.gamma, erosion: 1, throatD: d.throatD, wear: () => 0, floor: P_AMB, lengths: 12, steps }, (m) => { t = m.t; return false; }); return t; }; off.push(end(80) / end(1600) - 1); }
+  const size = off.map(Math.abs).sort((a, b) => a - b), mean = off.reduce((a, b) => a + b) / off.length; assert.ok(off.length > 25 && size[size.length >> 1] < 5e-4 && size[size.length - 1] < 3e-3, `half of them within ${size[size.length >> 1]}, all within ${size[size.length - 1]}`); assert.ok(Math.abs(mean) < 2e-4, `on average ${mean}`); // before version 7 of the orders 0.14%, 0.46% and nearly always late
 });
 
 test('the action time runs from a tenth of the peak up to a tenth of the peak down', () => {
@@ -190,7 +197,7 @@ test('the full results judge the design: the made motor is only told, the jet is
 test('what if: signs, limits, and a motor that hardly pushes', () => {
   const keys: Effect[] = ['peak', 'impulse', 'mass', 'time', 'burst', 'bond', 'port'], up = Object.fromEntries(whatIf(SANDBOX, true).map((c) => [c.key, c])), down = Object.fromEntries(whatIf(SANDBOX, true, 20, -0.05).map((c) => [c.key, c]));
   near(up.throatD.port, 100 * (1.05 ** -2 - 1), 1e-6); assert.ok(up.insulation.bond < -2 && down.insulation.bond > 2 && up.throatD.peak < 0 && down.throatD.peak > 0); assert.equal(down.points.to, '5'); assert.equal(up.temp.to, '40 °C'); assert.equal(down.temp.to, '0 °C'); assert.equal(up.temp.burst, 0); // the factor is always taken at +60 °C
-  const edge = set(SANDBOX, { wall: 1.1 }), c = Object.fromEntries(whatIf(edge, true, 20, -0.05).map((q) => [q.key, q])); assert.equal(c.wall.limit.burst, 'breaks'); assert.equal(c.exitD.limit.burst, undefined); const poor = set(SANDBOX, { wall: 1.02 }), m = Object.fromEntries(whatIf(poor, true).map((q) => [q.key, q])); assert.equal(m.wall.limit.burst, 'meets');
+  const edge = set(SANDBOX, { wall: 1.1 }), c = Object.fromEntries(whatIf(edge, true, 20, -0.05).map((q) => [q.key, q])); assert.equal(c.wall.limit.burst, 'breaks'); assert.equal(c.exitD.limit.burst, undefined); const poor = set(SANDBOX, { wall: 1.06 }) /* 1.02 until version 6: with a throat that waits the peak is 4% higher */, m = Object.fromEntries(whatIf(poor, true).map((q) => [q.key, q])); assert.equal(m.wall.limit.burst, 'meets');
   const poorest = set(SANDBOX, { throatD: 68, r7: 2, grainLength: 160 }), none = whatIf(poorest, true); assert.ok(at(poorest, { holds: true }).f.peak < 0.104); assert.ok(none.every((q) => keys.every((k) => Number.isFinite(q[k])))); // its throat never chokes, and still the gas pushes a little, since the jet may leave the wall
   const r = rng(5); for (let i = 0; i < 6; i++) { const d = randomDesign(r), jobs = whatIfSteps(d, true, 20, i % 2 ? 0.05 : -0.05); for (const job of jobs) { const q = job(); assert.ok(keys.every((k) => Number.isFinite(q[k])), `${q.key} ${JSON.stringify(q)}`); } }
 });
@@ -224,12 +231,12 @@ const LONG = { ...SANDBOX, caseOd: 120, wall: 1.6, insulation: 2.5, endInsulatio
 const THREE = [SANDBOX, RIVAL, LONG].map((d) => ({ d, bb: burnBackOf(d) })), only = (...on: Term[]) => ({ holds: true, off: TERMS.filter((t) => !on.includes(t)) }), within = (a: number, b: number, tol: number, m = '') => assert.ok(Math.abs(a - b) <= tol, `${m} ${a} vs ${b}`);
 
 test('with every new part switched off, the firing is the one it was before', () => {
-  const was = [[[7.5507, 7.3067, 78.282], [8.5285, 6.4798, 79.268], [9.2497, 5.9811, 79.877]], [[6.6322, 7.854, 77.335], [7.4908, 6.9655, 78.686], [8.124, 6.4298, 79.522]], [[8.3095, 3.8914, 35.58], [9.3923, 3.455, 35.91], [10.1912, 3.1917, 36.111]]]; // the long motor acted for 3.8912 and 3.4547 s until version 6 of the orders: the march stops once more before a length burns out, so the tenth of the peak on the way down lies between other frames. Nothing else moved
+  const was = [[[8.0284, 7.2128, 78.593], [9.0559, 6.3984, 79.561], [9.813, 5.9071, 80.159]], [[7.0369, 7.7564, 77.66], [7.9375, 6.881, 78.992], [8.6011, 6.3529, 79.812]], [[8.7012, 3.8531, 35.676], [9.8264, 3.4219, 36], [10.656, 3.1612, 36.198]]]; // what version 6 of the orders gave for a throat that does not wear. Until then this part of the model was switched back to a steady 0.1 mm/s; since version 7 there is no such rate, and without the wear the throat stays as it is drawn
   THREE.forEach(({ d, bb }, i) => [-40, 20, 60].forEach((tempC, j) => { const f = fire(d, { tempC, ...only() }, bb), [peak, act, imp] = was[i][j]; within(f.peak, peak, 1e-4); within(f.action, act, 1e-4); within(f.impulse / 1000, imp, 1e-3); assert.ok(f.frames.every((g) => g.cEff === 1)); }));
 });
 
 test('the jet that leaves the wall: more thrust in the tail, and nothing else changes', () => {
-  const want = [[79.09, 79.97, 80.5], [78.62, 79.8, 80.52], [35.79, 36.09, 36.28]];
+  const want = [[79.39, 80.25, 80.77], [78.92, 80.08, 80.79], [35.88, 36.18, 36.36]]; // here too the numbers are those of version 6 with a throat that stays as it is
   THREE.forEach(({ d, bb }, i) => [-40, 20, 60].forEach((tempC, j) => { const f = fire(d, { tempC, ...only('separation') }, bb), old = fire(d, { tempC, ...only() }, bb); within(f.impulse / 1000, want[i][j], 0.02, `motor ${i} at ${tempC} °C`); assert.equal(f.peak, old.peak); assert.equal(f.burnTime, old.burnTime);
     f.frames.forEach((g, k) => { const o = old.frames[k]; assert.equal(g.p, o.p); if (g.p >= leavesWall(d, g.throat)) near(g.F, o.F, 1e-12); else assert.ok(g.F >= o.F); near(g.F, thrustOf(d, g.p, g.throat), 1e-12); }); }));
   near(thrustOf(SANDBOX, 5, 50, 0) - thrustOf(SANDBOX, 5, 50, 0.05), (1 - nozzleLoss(SANDBOX).particles - 0.01) * 0.05 * (Math.PI / 4) * SANDBOX.exitD ** 2, 1e-9, 'a full cone: the outside pressure acts on the exit'); assert.equal(thrustOf({ ...SANDBOX, exitD: 400 }, 0.2, 28), 0, 'and never below zero');
@@ -239,13 +246,13 @@ test('the jet that leaves the wall: more thrust in the tail, and nothing else ch
 });
 
 test('combustion that is not finished: the gas that stays longer burns better, and the pressure and the impulse fall', () => {
-  const want = [[8.418, 6.537, 77.77, 0.966, 0.991], [7.383, 7.033, 76.97, 0.963, 0.99], [9.128, 3.505, 34.83, 0.955, 0.981]], stay = [[7.7, 23.9], [6.9, 22.7], [4.4, 15]];
+  const want = [[8.94, 6.455, 78.1, 0.966, 0.9918], [7.825, 6.948, 77.31, 0.963, 0.991], [9.549, 3.472, 34.93, 0.955, 0.982]], stay = [[7.7, 24.9], [6.9, 23.6], [4.4, 15.5]]; // of version 6 with a throat that stays as it is; the gas then stays a little longer at last
   THREE.forEach(({ d, bb }, i) => { const f = fire(d, { tempC: 20, ...only('combustion') }, bb), P = propOf(d), [peak, act, imp, start, late] = want[i], out = f.frames.find((g) => Math.max(g.y, g.yAft) >= 0.999 * bb.web)!, ms = (g: Frame) => 1000 * stayTime(g.free, (Math.PI * g.throat ** 2) / 4, P.cStar, P.gamma);
     near(f.peak, peak, 0.002); near(f.action, act, 0.002); near(f.impulse / 1000, imp, 0.002); within(f.frames[0].cEff, start, 6e-4); within(out.cEff, late, 6e-4); within(ms(f.frames[0]), stay[i][0], 0.06); within(ms(out), stay[i][1], 0.12); assert.ok(f.frames.slice(0, -1).every((g, k) => !k || g.cEff >= f.frames[k - 1].cEff - 1e-4)); });
   // the free volume: the port and the ends at first, and all of the charge as well at last
   near(good.frames[0].free, freeSpace(SANDBOX, bb), 1e-9); within(good.frames[0].free / 1e6, 7.2, 0.03); near(good.frames[good.frames.length - 1].free, freeSpace(SANDBOX, bb) + bb.propVolume, 3e-4);
   // a c* that is 3% low all the time, as in the worked example of the static-firing page. With hardly any particles nothing is lost
-  const flat = fire({ ...SANDBOX, mix: { cStar: 0.97 * propOf(SANDBOX).cStar } }, { tempC: 20, ...only() }, bb); near(flat.peak, 8.148, 1e-3); near(flat.action, 6.585, 1e-3); near(flat.impulse / 1000, 76.54, 1e-3); assert.ok(fire(choose(SANDBOX, 'propellant', 'c'), { tempC: 20 }, bb).frames[0].cEff > 0.99);
+  const flat = fire({ ...SANDBOX, mix: { cStar: 0.97 * propOf(SANDBOX).cStar } }, { tempC: 20, ...only() }, bb); near(flat.peak, 8.641, 1e-3); near(flat.action, 6.504, 1e-3); near(flat.impulse / 1000, 76.82, 1e-3); assert.ok(fire(choose(SANDBOX, 'propellant', 'c'), { tempC: 20 }, bb).frames[0].cEff > 0.99);
 });
 
 test('the drop of pressure along the port hangs on port ÷ throat alone, also when c* is not all delivered', () => {
@@ -253,18 +260,20 @@ test('the drop of pressure along the port hangs on port ÷ throat alone, also wh
   for (const v of ['a', 'b']) for (const J of [1.05, 1.2, 1.5, 2, 4]) for (const off of [[], ['combustion']] as Term[][]) { const d = { ...choose(SANDBOX, 'propellant', v), port: { kind: 'circular', d: 40 }, throatD: 40 / Math.sqrt(J) } as MotorDesign, g = fire(d, { tempC: 20, erosion: 0, wear: 0, holds: true, off }, burnBackOf(d)).frames[0]; near(g.pHead / g.p, constantPort(J, propOf(d).gamma).totalDrop, 2e-4, `${v}, port ÷ throat ${J}, c* ${g.cEff}`); assert.ok(off.length ? g.cEff === 1 : g.cEff < 0.99); }
 });
 
-test('the throat wears with the gas and with its size', () => {
-  const grow = (f: Firing) => 100 * ((f.frames[f.frames.length - 1].throat / f.frames[0].throat) ** 2 - 1);
-  for (const [v, was, now, peak0, peak] of [['a', 5.2, 5.3, 8.53, 8.51], ['b', 3.8, 4.9, 8.52, 8.41], ['c', 4.7, 4.4, 8.49, 8.52], ['f', 9.2, 4, 8.5, 8.97]] as const) { const d = sizeThroat(choose(SANDBOX, 'propellant', v), 8.5, bb), D0 = { a: 42.9, b: 48.9, c: 43.4, f: 32.6 }[v], m = { ...d, throatD: D0 }, a = fire(m, { tempC: 20, ...only() }, bb), b = fire(m, { tempC: 20, ...only('wear') }, bb); within(grow(a), was, 0.06, v); within(grow(b), now, 0.06, v); within(a.peak, peak0, 0.01, v); within(b.peak, peak, 0.01, v); }
-  const at7 = (D: number) => wearRate(SANDBOX, 7, D).rate; near(at7(50), 0.1, 1e-12, 'the value of the nozzle page'); near(at7(14), 0.129, 1e-3); near(at7(100), 0.0871, 1e-3); near(wearRate(SANDBOX, 14, 50).rate, 0.1 * 2 ** 0.8, 1e-12); near(wearRate(choose(SANDBOX, 'propellant', 'f'), 7, 50).rate, 0.04, 1e-12); near(wearRate(SANDBOX, 7, 50, 0.3).rate, 0.3, 1e-12);
+test('the throat wears with the gas, with its size and with its pressure', () => {
+  const grow = (f: Firing) => 100 * ((f.frames[f.frames.length - 1].throat / f.frames[0].throat) ** 2 - 1), m = (v: string, D0: number) => ({ ...choose(SANDBOX, 'propellant', v), throatD: D0 });
+  // the four gases, each with the throat that gave 8.5 MPa until version 6, when graphite lost 5.3, 4.9, 4.4 and 4% of its area: the cool gas (f) hardly touches it now, and without the wear nothing opens
+  for (const [v, D0, share] of [['a', 42.9, 2.53], ['b', 48.9, 2.84], ['c', 43.4, 2.39], ['f', 32.6, 0.11]] as const) { const fixed = fire(m(v, D0), { tempC: 20, ...only() }, bb), f = fire(m(v, D0), { tempC: 20, ...only('wear') }, bb); assert.equal(grow(fixed), 0); within(grow(f), share, 0.03, v); assert.ok(f.peak < fixed.peak, v); }
+  const lost = (d: MotorDesign, more = {}) => fire(d, { tempC: 20, holds: true, ...more }).throat!.lost.at(-1)!; assert.ok(lost(m('a', 40)) > 1.3 * lost(m('a', 48)), 'a smaller throat has more pressure too'); near(lost(SANDBOX, { wear: 2 }) / lost(SANDBOX), 2, 0.12, 'twice the wear');
 });
 
 test('a motor with more burning area has more charge, and its specific impulse stays honest', () => {
-  for (const [area, isp] of [[0.99, 226.6], [1, 226.9], [1.01, 227.3]]) { const built = { rate: 1, throat: 1, area, wall: 1, strength: 1 }, f = fire(SANDBOX, { tempC: 20, built, ...only('mass') }, bb), all = fire(SANDBOX, { tempC: 20, built, holds: true }, bb); near(f.propMass, good.propMass * area, 1e-12); within(f.impulse / f.propMass / G0, isp, 0.05); near(balance(SANDBOX, all), 1, 0.002); near(balance(SANDBOX, fire(SANDBOX, { tempC: 20, built, ...only() }, bb)), area, 0.002, 'as it was'); }
+  for (const [area, isp] of [[0.99, 227.4], [1, 227.8], [1.01, 228.1]]) { const built = { rate: 1, throat: 1, area, wall: 1, strength: 1 }, f = fire(SANDBOX, { tempC: 20, built, ...only('mass') }, bb), all = fire(SANDBOX, { tempC: 20, built, holds: true }, bb); near(f.propMass, good.propMass * area, 1e-12); within(f.impulse / f.propMass / G0, isp, 0.05); near(balance(SANDBOX, all), 1, 0.002); near(balance(SANDBOX, fire(SANDBOX, { tempC: 20, built, ...only() }, bb)), area, 0.002, 'as it was'); }
 });
 
 test('all together: the numbers of the three motors, the gas is the charge, and no pressure below the outside', () => {
-  const want = [[[7.44, 7.374, 77.58], [8.403, 6.539, 78.47], [9.114, 6.036, 79.01]], [[6.528, 7.932, 76.89], [7.374, 7.035, 78.08], [7.997, 6.494, 78.81]], [[8.05, 3.95, 34.7], [9.1, 3.507, 35.01], [9.876, 3.24, 35.2]]], isp = [222.1, 224.6, 226.2];
+  // since version 7 the throat waits before it wears, and it wears less in all three: the first opens by 2.4% of its area and not by 5.3%, so the peak is 3 to 4% higher and the impulse 0.3% more. The second simulation (game-second) finds the same numbers in its own steps
+  const want = [[[7.762, 7.298, 77.87], [8.7, 6.481, 78.71], [9.386, 5.987, 79.22]], [[6.82, 7.85, 77.2], [7.665, 6.968, 78.35], [8.272, 6.437, 79.05]], [[8.37, 3.914, 34.81], [9.432, 3.477, 35.1], [10.212, 3.213, 35.28]]], isp = [222.9, 225.3, 226.8];
   THREE.forEach(({ d, bb }, i) => [-40, 20, 60].forEach((tempC, j) => { const f = fire(d, { tempC, holds: true }, bb), [peak, act, imp] = want[i][j], m = `motor ${i} at ${tempC} °C`; near(f.peak, peak, 0.003, m); near(f.action, act, 0.003, m); near(f.impulse / 1000, imp, 0.003, m); if (!i) near(f.impulse / f.propMass / G0, isp[j], 0.003, m);
     const all = balance(d, f), last = f.frames[f.frames.length - 1]; assert.ok(all > 0.999 && all < 1.002, `${m}: gas ÷ charge ${all}`); assert.ok(f.frames.slice(0, -1).every((g) => g.p >= P_AMB && g.pHead >= g.p && g.mdot > 0)); assert.equal(last.p, 0); assert.equal(last.mdot, 0); }));
   within(good.frames[0].pHead, 5.66, 0.005, 'first level');
@@ -272,7 +281,7 @@ test('all together: the numbers of the three motors, the gas is the charge, and 
 
 test('higher up the same motor pushes harder, because less air pushes back', () => {
   const run = (outside?: number, more = {}) => fire(SANDBOX, { tempC: 20, outside, ...only('separation'), ...more }, bb), sea = run().impulse;
-  for (const [km, gain] of [[1.5, 1.4], [3, 2.7], [10, 6.8]]) within(100 * (run(airAt(km).p).impulse / sea - 1), gain, 0.2, `${km} km`); const space = run(0); within(space.impulse / space.propMass / G0, 251.2, 0.1, 'in vacuum');
+  for (const [km, gain] of [[1.5, 1.4], [3, 2.7], [10, 6.8]]) within(100 * (run(airAt(km).p).impulse / sea - 1), gain, 0.2, `${km} km`); const space = run(0); within(space.impulse / space.propMass / G0, 251.7, 0.1, 'in vacuum');
   // the full model: the burn itself hardly notices, the tail goes down to the new outside pressure, and the default is sea level
   const high = fire(SANDBOX, { tempC: 20, holds: true, outside: airAt(10).p }, bb), low = fire(SANDBOX, { tempC: 20, holds: true, outside: P_AMB }, bb); near(high.peak, low.peak, 1e-6); near(Math.min(...high.frames.slice(0, -1).map((g) => g.p)), airAt(10).p, 1e-3); assert.equal(low.impulse, fire(SANDBOX, { tempC: 20, holds: true }, bb).impulse); near(balance(SANDBOX, high), 1, 0.002);
 });

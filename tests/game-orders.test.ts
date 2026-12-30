@@ -1,11 +1,13 @@
 import { USES } from '../src/lib/game/contractwords.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTRACT, bidOf, burnBackOf, deliver, fireOne, linesOf, review, toContract, type Order } from '../src/lib/game/contract.ts';
+import { CONTRACT, SCATTER, bidOf, burnBackOf, caseLimit, deliver, fireOne, linesOf, review, toContract, type Order } from '../src/lib/game/contract.ts';
 import { setMake, stream, type Look, type RouteKey } from '../src/lib/game/make.ts';
 import { drawOrder } from '../src/lib/game/desk.ts';
 import { compare, weighed } from '../src/lib/game/score.ts';
-import { fire, propOf, type MotorDesign } from '../src/lib/game/motor.ts';
+import { bondOf } from '../src/lib/game/heat.ts';
+import { planOf, termsOf } from '../src/lib/game/making.ts';
+import { fire, metalOf, propOf, type MotorDesign } from '../src/lib/game/motor.ts';
 import { BOOST, BRIEFS, CUSTOMERS, GENERATOR, LEVELS, SUSTAIN, briefOf, codeFor, codeOf, demandsIn, dailyOf, dailyOrder, makeOrder, offers, offersOf, orderSteps, readCode, sizeMotor, startFor, type Brief, type BriefKey, type Idea, type Level } from '../src/lib/game/orders.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
 import { wordFor } from '../src/lib/game/words.ts';
@@ -25,17 +27,26 @@ test('sixty orders of all levels are sound: the rival meets every line with room
     assert.ok(o.qty >= B.qty[0] && o.qty <= B.qty[1] && o.tCold < 0 && o.tHot >= 50, at); assert.equal(o.text.length, 2); for (const t of [...o.text, o.title]) assert.ok(t.length > 8 && t.length < 120 && !/undefined|NaN| -\d/.test(t), `${at} ${t}`); assert.ok(o.customer in CUSTOMERS);
     for (const l of linesOf(o)) { assert.ok(wordFor(l.label), l.label); assert.ok(!/undefined|NaN|\d{6}/.test(l.limit), l.limit); }
   }
-  assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 11, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
+  assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 12, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
+});
+
+/** Of the first 360 orders those whose rival passed its limit with insulation that holds 90%, before the rule was kept for every kind: end burners, first motors, and a few others. With the draw to begin at, which saves the search; an order that comes later than that is found all the same. */
+const HOT: [string, number][] = [['3-km8mr', 11], ['2-vxjky', 3], ['3-jdu24', 35], ['2-5wmkl', 14], ['3-t10f8', 5], ['2-9ax7k', 3], ['1-fvvlh', 5], ['1-ll514', 3], ['2-pwdcg', 37], ['1-5vw4t', 13], ['3-3r9o8', 39], ['1-ex7kk', 5], ['2-y3zdp', 25], ['3-92429', 15], ['2-5w867', 3], ['2-g91xn', 7], ['1-8l9h0', 2], ['3-36yp4', 16], ['1-rh8u0', 3], ['2-q5zc9', 13], ['1-7jfkp', 5], ['3-eyy6l', 16], ['1-kx3rn', 10], ['3-xkuzi', 6], ['1-vd2bn', 4], ['3-kx0kj', 39], ['1-98p6f', 1]];
+test('every rival stays under its limit with insulation that holds only 90% as well as drawn, and loses fewer than 1 in 100 to heat', () => {
+  for (const o of [...ORDERS, ...HOT.map(([code, from]) => { const c = readCode(code)!, steps = orderSteps(c.level, c.seed, from); for (;;) { const s = steps.next(); if (s.done) return s.value; } })]) {
+    const d = o.rival.design, bb = burnBackOf(d), b = bondOf(d, { ...fire(d, { tempC: o.tHot, holds: true }, bb), insul: 1 - 2 * SCATTER.insul }, metalOf(d).heat), limit = caseLimit(d, o); assert.ok(b.peak <= limit, `${o.code} ${o.brief}: ${b.peak} °C, limit ${limit}`);
+    const lost = planOf(d, bb, termsOf(null, o)).risk.by.heat; assert.ok(lost < 0.01, `${o.code} ${o.brief}: ${lost} lost to heat`);
+  }
 });
 
 test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {
-  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [6, 4, 12, 2, 12, 1, 3, 3, 8, 3, 3, 2, 9, 3, 5, 7, 2, 3, 1, 15, 13, 7, 2, 1, 3, 2, 1, 1, 1, 2, 6, 3, 3, 9, 5, 1, 5, 3, 2, 6, 1, 3, 2, 2, 4, 7, 5, 10, 3, 13, 5, 4, 2, 1, 7, 2, 1, 1, 5, 12, 1]); // version 6: the eleventh, 2-l4rfd, comes from its second draw and no longer from its third. Nine more of the sixty keep their draw: the rival is a step of one size or of its bid away, and in two of them the impulse line is one step away
+  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [7, 2, 2, 2, 8, 1, 6, 3, 25, 3, 2, 3, 15, 1, 5, 11, 2, 3, 1, 4, 9, 1, 2, 1, 6, 2, 1, 6, 1, 2, 9, 5, 3, 3, 5, 2, 10, 3, 2, 6, 1, 3, 2, 2, 5, 2, 6, 7, 7, 3, 2, 6, 1, 1, 7, 2, 1, 5, 8, 12, 2]); // version 7: the throat waits before it wears, so the motor behind an order has another peak and another wear line, and 9 of the 60 come from another draw. Two are for the first motors of a new design now, a kind that came with it. The others keep theirs. Version 6 had moved one
 });
 
 test('a design as good as the rival has 50 points on every line, and no row of its full results is red: the drawn motor and those that are fired', () => {
   for (const o of ORDERS) for (const l of compare(o, { ...o.rival })) near(l.points, 50, 1e-9, `${o.code} ${l.key}`);
   let fired = 0; for (const o of [CONTRACT, ...ORDERS.slice(0, 15)]) {
-    const d = o.rival.design, bb = burnBackOf(d), card = review(d, bb, o).checks, lot = deliver(d, o, bb), shots = [0, 1, 2].map((i) => fireOne(lot, i)).filter((s) => s.end === 'good').map((s) => ({ f: s.result!.firing, tempC: s.tempC, cond: s.result!.conditions })); fired += shots.length;
+    const d = o.rival.design, bb = burnBackOf(d), card = review(d, bb, o).checks, lot = deliver(d, o, bb), shots = [0, 1, 2].filter((i) => i < o.qty).map((i) => fireOne(lot, i)).filter((s) => s.end === 'good').map((s) => ({ f: s.result!.firing, tempC: s.tempC, cond: s.result!.conditions })); fired += shots.length;
     for (const c of [{ f: fire(d, { tempC: 20, holds: true }, bb), tempC: 20 }, ...shots]) for (const r of resultsOf({ d, bb, dry: 10, order: o, ...c })) { assert.notEqual(r.mark, 'bad', `${o.code} at ${c.tempC} °C: ${r.label} ${r.value}`); const line = card.find((q) => q.key === { burst: 'burst', exit: 'nozzle' }[r.key]); if (line) assert.equal(r.value, line.value.match(/[\d.]+/)![0], `${o.code} ${r.key}`); }
   }
   assert.ok(fired > 30, String(fired));

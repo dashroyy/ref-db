@@ -455,7 +455,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   kept under a name of the player's own, at most twelve in this browser. It travels with a saved design and a link. Contracts and the weekly
   table allow only the listed ones. On the range: temperature, cracks, a flaw in the case, wear, time of day, wind, humidity. A random design, and a link that holds
   the design.
-- **Studio layers:** stress, burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn 8 times too large,
+- **Studio layers:** stress, burn map, 1D flow (Mach number, temperature, pressure), throat wear drawn larger than it is, as many times as fits (the page says how many),
   infrared, sensors, and a UV lamp with penetrant.
 - **Computed:** burn-back, pressure, thrust, hoop stress, burst of the tube, the domes and the closure (the weakest goes
   first), mass of the parts as drawn, throat wear, Mach number, the temperatures of the case
@@ -483,8 +483,9 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   they burned as fast as the bore, 3 to 6% too much pressure at ignition). The thicker insulation of two takes its room from the gas.
   The march stops a hair before each length of the charge burns out (3 parts in 10,000 of the web), so a pressure that rises to the end
   is read at its top, within 0.05%. Until version 6 of the orders the last frame with all of the charge alight could lie a step of the
-  table earlier: a round bore that burns out all at once peaked up to 1.2% low. Still open: the time of the very last frame can be a whole
-  step late when next to nothing burns in it (1 firing in 90), which moves the total time, and the heat that follows it, but not the action time.
+  table earlier: a round bore that burns out all at once peaked up to 1.2% low. The very last frame lies where the rest of the charge has burned
+  (`restOf` in `portburn.ts`). Until version 7 of the orders it could be a whole step of the table late, which moved the total time and the heat that follows
+  it. Over 1,000 firings the end is now off by 0.02% at the median and 0.2% in 95 of 100, where it was 0.19% and 0.49% (measured against steps 16 times as fine).
   Every length of a charge burns with its own port, also where the numbers of arms differ (five arms drawn by hand before seven slots): between
   every two axes each port takes its own slice (`frontHere` in `grain3d.ts`, and `ringsOf` in `heat.ts` for the case). Until 26 December 2026 the smaller
   sector was used for both, so the length with fewer arms had a wrong area: in the 3 of 180 random motors with two numbers the peak read 1.2, 1.5 and 35% high,
@@ -511,8 +512,22 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
   hotter of two places: behind the charge, and at the ends, where the insulation is bare from ignition. The insulation wears
   at the rate of the material library, a quarter of it along the tube (illustrative). Insulation behind the charge meets the
   flame in the last 2% of the burn at the latest (a game value), and then the chamber empties.
-- **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), radiation from the
-  gas, and the heat that charring absorbs. The outside of the case is always in air at 20 °C.
+- **The two ends** are solved apart since version 7 of the orders, and the hotter one counts. At the nozzle end the gas is faster: by the law of the film
+  the heat and the wear there are 1.07 to 1.35 times those at the front. The case there is 1 to 3 °C hotter in most motors. In a very long burn it is the
+  cooler end by a degree or two, because what wears away takes its heat along. A thickness of its own for that end is in Expert only (`aftInsulation`);
+  without it that end is as thick as the front.
+- **The glow of the gas** (`CLOUD` in `heat.ts`, since version 7). Emissivity 1 − exp(−3.47 × (share of particles + 0.1) × mean pressure in MPa × bore in m),
+  a form of NASA SP-8093 (pp. 34 and 35). It gives 0.80 in the sample motor, the value that the nozzle page takes, so the sample motor stays as it was. Only the
+  difference to it counts: film × (h + ε·R) ÷ (h + 0.8·R), with h the film of the flow and R that of a black cloud above a char at 1,500 K. The wear goes with
+  the heat. A clean propellant in a small chamber gets about half the heat of the sample motor's gas, and a smoky one in a wide chamber a fifth more. In the nozzle it counts in front of
+  the throat only, below about Mach 0.8. The 0.1 for the gas itself is our estimate. Neither is checked against a firing: the free temperature readings
+  that we found (NASA TN D-3428, fig. 7) lie behind a throat, where the glow does not count.
+- **Motors of one drawing** do not hold the heat back equally well: ± 10% (two standard deviations, a game value). One standard deviation of the temperature that the
+  case gains is then about 6%, or 5 to 7 °C. A case that stays 10% under its limit on the hottest day is hardly ever lost to heat (0.1% of the motors at the most), at 3% under
+  it 1 to 4% are, and at the limit itself 4 to 10%; where all motors of an order are fired on the same hot day it is 5, 25 and 40%. The advice asks for the 10% (`CALM` in `score.ts`).
+  The scatter of the burn rate, 1%, is split: 0.8 of it is that of the lot, which a batch shares, and 0.6 that of the motor (the squares add up to 1).
+- **Left out of the heat model:** conduction along the wall (it would blur the hot stripes and bands), and the heat that charring absorbs.
+  The outside of the case is always in air at 20 °C.
 - **Infrared on the range:** the full scale is for the flame. A second after burnout the camera goes to the scale of the case by itself, unless the player has set the scale. The table of the graphics card holds two
   numbers for each place (now, and the hottest so far), so anything else reads `field.nozzle` or `field.at()` (`tests/game-soak.test.ts`).
 - **People** (`src/game/crew.ts`, `people.ts`, rules in `src/lib/game/crew.ts`): plain figures without faces at the range and in the hall, seeded per firing and per visit, so `#still` pictures stay the same. Everybody is inside and the doors are shut before ignition; a joke that does not fit the count is left out. In the hall one or two are silly at a time, never in front of the station, and nobody is in the X-ray room while it is on. They are off until the player turns on "People in the scene" in Settings (`refdb-motor-people`); with reduced motion they walk in and nobody clowns.
@@ -524,8 +539,11 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **The sound of the jet:** its noise has the spectrum of NASA SP-8072 (fig. 5); at least a third of it is torn, in bunches for small motors; the pitch is held as the thrust dies; bass below 170 Hz stays in the middle.
 - **The count and the places:** a horn sounds at T−3, −2 and −1. Rain has two sides, gusts and single drops. Bench and hall have a room tone (`src/game/sound/hall.ts`) with the machine that works (`Station.works`).
 - **Volumes and devices:** a first visit starts at 100/100/90/75; stored volumes are kept. On an iPhone the audio session is "playback" while the sound is on, so that the silent switch does not mute the game. Things that move are heard through `sound.thing(name, distance, pan)`; an unknown name is silent.
-- **Two young routes for the case:** printed in a powder bed (`lpbf`, up to 380 mm) and wire arc deposited, then turned (`waam`, from 200 mm), with a CT scan (printed cases only) and hot isostatic pressing. Open in drawn orders, offers, the contract of the day, the special contract x-1, the lessons and the sandbox; not in the campaign, where Make says so and the service refuses such a motor. Every flaw rate, strength factor, price and day of them is a game value, and the page says that no public data on printed motor cases were found.
-- **Contracts outside the nine** stand in `SPECIALS` (`missions.ts`); the first is x-1, “One before the review”. `tests/game-added.test.ts` holds both routes. Open: the print is best in no drawn order of 4 or more motors; its place is the first article of 1 to 3 motors, a kind of order that comes with the next version of the contracts, and there the order's card has to say whether the customer takes a printed case.
+- **Two young routes for the case:** printed in a powder bed (`lpbf`, up to 380 mm) and wire arc deposited, then turned (`waam`, from 200 mm), with a CT scan (printed cases only) and hot isostatic pressing. Open in the drawn orders whose customer takes such a case, the special contracts, the lessons and the sandbox; not in the campaign, where Make says so and the service refuses such a motor. Every flaw rate, strength factor, price and day of them is a game value, and the page says that no public data on printed motor cases were found.
+- **The first motors of a new design** (kind `first` in `orders.ts`, customer Larkmoor Shed): one to three motors of 110 to 200 mm, and the date counts 55%. One drawn order in twelve is of this kind; it has a stream of its own, so no other code changed its kind. A search over every metal and route with everything sized anew (200 orders, on the joined physics of version 7): the printed case is best in 32%, the deposited one in 14%, a usual one in 54% (always turned from bar). In 79 of the 200 the two are within 3 points. At 110 to 140 mm the print wins 5 in 10, at 150 to 170 mm 4 in 10, at 180 to 190 mm 1 in 4, and at 200 mm the deposited case nearly always; with one motor an added case wins 6 in 10, with two 5 in 10, with three 1 in 3. Before throat wear and the heat scatter came in, the shares were 28, 15 and 58%: the scatter costs the usual cases a little more, most of all where the insulation is sized close to the limit. With four motors or more the print was best in no drawn order (searched before the join).
+- **Who takes a printed or deposited case:** `Order.noPrint`. Kinds near whose motors people stand, or in which nothing may fail (cold store, long burn, endurance), and every order for a case of 1.6 or more, refuse. The card, the letter and Make say it in one sentence with the reason (`printOf` in `contractwords.ts`); Make shows a refused route closed; `addedOpen` in `contract.ts` is the one rule for Study, helper, duel and service. The rival never prints, so its motor always passes. The nine and the demonstration say nothing and are made as before.
+- **A contract for one motor:** the one may not be lost (`mayLose`), and the warning that a batch may come back begins at a chance of one in four, as for larger batches (`tooMany` in `score.ts`).
+- **Contracts outside the nine** stand in `SPECIALS` (`missions.ts`), and all ask when a case is best 3D-printed: x-1, two small motors against the clock (the print wins); x-2, one motor of 600 mm (the deposited case wins, because rings and tools take months); x-3, twenty-four small motors (the first draft is printed and loses to a turned one). Each has a motor of the chief engineer, and the report says what the contract showed (`debriefOfSpecial` in `campaign.ts`). `tests/game-added.test.ts` holds both routes, `tests/game-first.test.ts` the orders.
 - **Things round the stand** (`src/game/props/`, places and times in `src/lib/game/props.ts`): the barrier, flag, beacon, trolley, hoist, tripods, van, blast wall and birds are registered by one import in `looktest.ts`. Low and phones leave the small things out whole. Their sounds are asked for with `propCue` (`cue.ts` says what each is like).
 - **Corner machines and the crane of the hall:** a new machine goes into `CORNERS` in `hall/corners.ts` (printer, wire arc cell, scanner, hot press: the stations `lpbf`, `waam`, `ct`, `hip`); `apart` keeps neighbours out of each other. `hall/drive.ts` gives every station `work(part)`, its anchors and `swap`. The crane's trips are in `src/lib/game/hallcrane.ts`.
 - **The picture while a motor burns:** it has the window; each seat has its own exposure (`seen.ts`), and Auto stays wide for 4 s after burn-out (`theatre.ts`). Side and the faces of the cube are elevations through a long lens (`camera.ts`); the infrared view has a spot meter (`spot.ts`). Rain far off is a curtain in the lit air, at High and Ultra only (`air.ts`); a wreck smokes for 26 s (`fireball.ts`). The flame of the film and the Guide is worked out once as eight pictures (`jetdraw.ts`); Low smooths edges on touch screens only (`smoothed` in `view.ts`).
@@ -545,7 +563,7 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Drawn in proportion:** what has no dimension of its own, such as the nozzle housing, grows with the diameter.
 - **A drawn nozzle:** the way in, two radii at the throat and points on the wall, smooth or straight, kept as shares of length and radius (`src/lib/game/profile.ts`). It takes the place of the cone angle and the contour. The board solves the flow
   (`nozzleflow.ts`: a settled throat, then a march down the supersonic part), good to 0.3% of the push. It refuses walls over 45°, walls too flat at the throat, and a pressure that climbs to twice its lowest value (game value). A refused shape that comes by a link loses 15% of its push (game value).
-  The bench still counts a straight cone by the formula, so a steep cone differs a little (20°: 3.0% against 3.4%), and the board says so. Throat wear follows the radius before the throat, (D/r)^0.1. Price (`DRAWN_CONE`, game values): the work of the cone × (1.6 + 0.1 a point + 0.4 if smooth), a gauge once a batch,
+  The bench still counts a straight cone by the formula, so a steep cone differs a little (20°: 3.0% against 3.4%), and the board says so. The film at the throat goes with the radius of the wall before it, (D/r)^0.1, and the wear goes with the film. Price (`DRAWN_CONE`, game values): the work of the cone × (1.6 + 0.1 a point + 0.4 if smooth), a gauge once a batch,
   and 6 days + 0.5 a point + 1 if smooth. The design helper and the advice never propose one. The points are shares of length and radius, so another throat or exit can put the first of them
   into the round behind the throat. Then the points go along with the end of that round (`followed`), on the bench and in a study; old designs, links and stores are never changed by it.
 - **Design study** (`study.ts` in both folders, `studyrun.ts`, `studydraw.ts`): one size, two sizes as a map, the options of a list, and what moves a result. Every step is a real firing, check and plan with the
@@ -554,6 +572,56 @@ in the sitemap. To run it here: `npm run dev`, then `http://localhost:4321/game/
 - **Cost** uses library prices per kg, with game values for tools, waste, work, bolts and threads, inspection and propellant. The bill
   of the batch is scored, and the bench, the Make tab, the results and Compare all show the same cost of one motor.
 - "Copy speed report" in Settings gives the frame rate and the graphics card.
+
+### The wear of the throat (version 7 of the contracts)
+
+The throat waits until its surface is hot, and then it wears. The model is `src/lib/game/erosion.ts`, the walls of the whole nozzle are in `liner.ts`. An estimate, good to a factor of 2 to 3 for a new size or exhaust. Short burns of graphite are the weak spot, because there the start counts most.
+
+- **The wall** is heated in one dimension by the Bartz film. A metal or a graphite has the conductivity and the heat that it has when hot (a graphite conducts half as well at 1,700 °C and takes 2.4 times the heat of the library's room-temperature value). The cells move with the surface, so the colder material behind it has to be heated too. Within 3% of a mesh three times as fine.
+- **Carbon** goes by its chemistry while it is cool and by the supply of oxidising gas once it is hot. **Silica and glass** go as the heat allows, once their surface lets go. **Metals** oxidise slowly and melt at their melting point. **Particles** freeze on a cool wall and strike a wall that faces the flow; none strike the throat.
+- **Pressure:** where the supply sets the pace the wear goes with the pressure to the power 0.8, as the film does. Over a whole burn of graphite it is about 1.4, because a stronger film also heats the wall sooner. In throats so small that the boundary layer is not turbulent (about 6 to 19 mm at 7 MPa) the power is 1.85 (NTRS 19690030691, fig. 26).
+- **Fitted once, not case by case:** the share of the supply that arrives, to three carbon phenolic throats; the heat that takes silica away, 8.1 MJ/kg; how fast bulk graphite reacts, twice the published dense graphite; tungsten and molybdenum; the frozen layer. All are game values.
+- **“Wear starts”** means that the first 0.01 mm is gone.
+
+The firings that it is checked against (`tests/game-erosion.test.ts`). “Not fitted” means that no number was set by it.
+
+| Firing | Report | Published | Model |
+| --- | --- | --- | --- |
+| a. Graphite, 9 mm, 19 to 14.5 MPa, clean, 4 s. Not fitted alone | NTRS 20170005288, fig. 7 | starts at 0.5 s, 0.30 mm/s, 0.92 mm | 0.60 s, 0.34 mm/s, 1.09 mm |
+| b. Graphite, 7.3 mm, 6.9 MPa falling, cool and clean, 28 s | NASA TN D-3428, table III | 0.77 mm, ends at 3.2 MPa | 0.51 mm, 4.2 MPa |
+| b with dense graphite | the same | 0.24 mm | 0.31 mm |
+| c. Graphite, 7.3 mm, hottest, many particles | the same | 1.02 mm, ends at 2.8 MPa | 0.68 mm, 3.5 MPa |
+| c with dense graphite | the same | 0.46 mm | 0.52 mm |
+| d. Graphite, 7.3 mm, particles, fewest oxidising gases | the same | no loss, a layer of 0.04 mm (0.13 on dense graphite) | 0.15 mm lost, a layer of 0.13 mm (0.16) |
+| d with tungsten, with molybdenum | the same | layers of 0.23 to 0.27 and 0.23 mm | 0.19 and 0.19 mm |
+| c with tungsten | the same | a layer of 0.12 to 0.15 mm | 0.13 mm |
+| e. Carbon phenolic, 44 mm, 3.2 MPa, 33 s | NASA CR-72641 | 0.10 to 0.16 mm/s, entrance 0.06 to 0.15 | 0.15 and 0.12 mm/s |
+| f. Silica phenolic, 36 mm, 3.1 MPa, 33 s | NASA CR-72641 | 0.40 to 0.46 mm/s, entrance 0.42 | 0.43 and 0.31 mm/s |
+| g. Dense tungsten, 7.3 mm, 6.9 MPa, clean | NASA TN D-3428 | 0.09 mm in 13.5 s and 0.13 mm in 28 s; a billet with loose grains 0.67 mm | 0.11 mm |
+| h. Molybdenum, 7.3 mm, hottest | the same | 1.24 mm | 0.73 mm |
+| b with molybdenum | the same | none | 0.25 mm |
+| i. Carbon phenolic, 1.80 m, 3.7 MPa, 114 s | NASA CR-72080, p. 32 | 0.156 mm/s (0.19 is the peak of a curve) | 0.138 mm/s |
+| j. Carbon phenolic, 0.77 m, 3.6 MPa, 74 s | the same, p. 33 | 0.113 to 0.191 mm/s round the throat | 0.141 mm/s |
+| k. Graphite phenolic, 0.96 m, 3.6 MPa, 109 s. Not fitted | the same, p. 34 | 0.130 mm/s | 0.140 mm/s |
+
+The temperature 1.27 mm behind the throat of the small motor, in kelvin, measured and (model). NASA TN D-1658 and TN D-3428, fig. 7 of both:
+
+| Insert and exhaust | 2.5 s | 5 s | 10 s | 15 s | 19 to 25 s |
+| --- | --- | --- | --- | --- | --- |
+| Graphite, b | 1,061 (1,088) | 1,344 (1,299) | 1,644 (1,594) | 1,716 (1,780) | |
+| Molybdenum, b | 1,022 (895) | 1,255 (1,144) | 1,528 (1,525) | 1,666 (1,810) | 1,691 (1,987) |
+| Molybdenum, d | 1,066 (804) | 1,322 (1,033) | 1,622 (1,417) | 1,839 (1,736) | 2,133 (2,186) |
+| Dense graphite, d | 1,478 (963) | 1,866 (1,171) | 2,161 at 8.3 s (1,400) | | |
+| Dense graphite, c | 2,255 (1,164) | | | | |
+| Tungsten, c | 2,478 at 2.3 s (933) | | | | |
+
+What the model does not do, and why it was left so:
+
+- **The hottest exhaust (c) heated the wall three to four times as fast as the other two did at the same throat and pressure.** A separate sum in two dimensions, with the insert as it was drawn, needs a film of 0.8 to 1.3 times Bartz there, and of 0.3 to 0.5 in b and d. The hotter gas explains a factor of 1.4 of it, the depth nothing, and the figure is read right (the report itself draws the same conclusion from it). The published lines for a small throat give 0.3 to 0.4. No film that goes by size and pressure alone gives both, and a film for one exhaust would be tuning. The readings also clash with the layer of particles that the same report found on that tungsten at the end: nothing freezes on a wall that is hotter than the oxide melts.
+- **In b and c the wear is fast in the first 5 to 10 s and then nearly stops, although the wall is hottest then.** No chemistry that only climbs with the temperature does that. The model has it the other way round, so only the totals can be compared.
+- **The frozen layer** was there within seconds in d, and took 20 s to build up on tungsten in c. No simple law gives both. The model lets it grow slowly, up to 0.27 mm, and melts it when the wall is hot; in the report it is still there at the end.
+- **The end of a long burn in a very small insert** comes out too hot, because heat also leaves lengthways there.
+- Open: the frozen layer on small throats, a throat with a straight length, and the angle of the entrance (a film a quarter stronger before the throat would add 40% to the loss there and nothing at the throat).
 
 ## Next
 
@@ -591,6 +659,6 @@ In this order; each part goes live by itself when its tests pass.
 3. **Achievements:** about 40, drawn as mission patches, in groups (first steps, engineering, campaign, workshop, range, hidden). They give no points or money. Shown in Career, with a small notice when one is earned; earlier work counts.
 4. **Easter eggs:** a failed test rocket with the DashLabs logo in the ground at the range, and about eight smaller ones; finding one earns a hidden achievement. None in the way of the work, none in reports.
 5. **Community:** a tab "Community" where players share a motor with its name and company: newest, most liked, design of the week. Open a copy in the sandbox ("built on … by …"), like, report. No chat and no free text; names go through the same filter as companies. It runs on the service of the weekly table, within its free limits.
-6. **Version 7 of the contracts**, Friday 1 January 2027, 00:00 UTC (brought forward by the owner from 4 January), page and service together: throat wear, heat corrections, small orders of 1 to 3 motors where a printed case can win, who accepts a printed case, two special contracts.
+6. **Version 7 of the contracts** (live since 30 December 2026: the owner dropped the fixed date), page and service together: throat wear, heat corrections, small orders of 1 to 3 motors where a printed case can win, who accepts a printed case, two special contracts.
 
 Where the unfinished parts of version 7 stand (all in the history of this branch): throat wear `9729b09` (built; the points of the independent check are begun), heat `3b054f3` (scatter and last frame done, aft end begun, particle radiation open), small orders `306b756` (joined with the plain words and the throat wear; the new kind of order is not begun).

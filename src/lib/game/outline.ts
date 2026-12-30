@@ -5,10 +5,9 @@
 // The motor is drawn for a case of 200 mm, and everything that has no dimension of its own grows with the diameter. Where
 // it says "of a 200 mm case", the lengths are those of that drawing: multiply them by sizeOf(d).
 import { farOf } from '../grain.ts';
-import { heatRatio } from '../nozzle.ts';
 import type { Space } from './chamber.ts';
 import { STATIONS, type Station } from './heat.ts';
-import { caseRi, domeWallOf, endInsulOf, grainOd, insulationZones, liningOd, metalOf, segmentsOf, type MotorDesign } from './motor.ts';
+import { aftInsulOf, caseRi, domeWallOf, endInsulOf, grainOd, insulationZones, liningOd, metalOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { setOf, special, volumeOf, wallAt, type Pt } from './nozzlepath.ts';
 import { closurePlateOf, closureShape, jointOf, solidsAft, stationsAft, wearing, type Joint } from './nozzleset.ts';
 import { at200, nozzlesOf, sizeOf } from './size.ts';
@@ -72,25 +71,21 @@ function drawn(w: CaseWall) {
 /** The gas path of the nozzle, from the closure to the exit plane (mm). With several nozzles it has the radii of one as large as all of them, and the places of the real ones; `oneOf` has one real nozzle. */
 export function nozzlePath(d: MotorDesign): { path: Pt[]; throatX: number; exitX: number } {
   if (special(d)) return setOf(d);
-  const k = sizeOf(d), L = d.grainLength / 2, rt = d.throatD / 2, re = d.exitD / 2, tan = Math.tan((d.coneDeg * Math.PI) / 180), Ri = liningOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, (endsOf(at200(d)) - at200(d).insulation) * k), caseRi(d) - 9 * k); // it starts where the insulation behind the charge ends, and leaves room for the seal groove
+  const k = sizeOf(d), L = d.grainLength / 2, rt = d.throatD / 2, re = d.exitD / 2, tan = Math.tan((d.coneDeg * Math.PI) / 180), Ri = liningOd(d) / 2, start = Math.min(Ri - Math.max(4 * k, (aftOf(at200(d)) - at200(d).insulation) * k), caseRi(d) - 9 * k); // it starts where the insulation behind the charge ends, and leaves room for the seal groove
   const throatX = L + 106 * k, x1 = throatX + 24 * k, r1 = rt + 4.2 * k, exitX = x1 + (re - r1) / tan, r3 = Math.max(Ri * 0.43, rt + 7 * k), r2 = Math.max(Ri * 0.66, r3 + 5 * k); // never tighter than the throat
   return {
     throatX, exitX,
     path: [[L + 24 * k, start], [L + 34 * k, Math.min(start - 3 * k, Ri - 12 * k)], [L + 50 * k, r2], [L + 70 * k, r3], [L + 88 * k, rt + 4.4 * k], [L + 98 * k, rt + 0.7 * k], [throatX, rt], [throatX + 6 * k, rt + 0.3 * k], [throatX + 14 * k, rt + 1.7 * k], [x1, r1], [exitX, re]],
   };
 }
-/** Wear along the nozzle for a radial wear at the throat (mm): it follows the heat transfer. The insert and the cone wear. */
-export const wearAt = (d: MotorDesign, path: Pt[], throatX: number, atThroat: number) => (x: number) => (x < throatX - (37 * sizeOf(d)) / Math.sqrt(nozzlesOf(d)) ? 0 : atThroat * heatRatio(Math.max(1, (wallAt(path, x) / (d.throatD / 2)) ** 2)));
-/** The parts that wear, of a 200 mm motor, after a radial wear at the throat (mm), as the firing has it: with several nozzles of one as large as all, so each wears less by √N. `backing` is there for a lined insert only. */
-export function hotParts(real: MotorDesign, wear = 0): { insert: Pt[]; backing: Pt[] | null; cone: Pt[] } {
-  const d = at200(real), { path, throatX } = nozzlePath(d), w = wearAt(d, path, throatX, wear), q = 1 / Math.sqrt(nozzlesOf(d)); return wearing(real, (x) => q * w(x));
-}
+/** The parts that wear, of a 200 mm motor, with their wall `worn` mm further out at a place along the axis, both in the size of the motor (liner.ts); `also`: places at which the line needs a point. `backing` is there for a lined insert only. */
+export function hotParts(real: MotorDesign, worn: (x: number) => number = () => 0, also: number[] = []): { insert: Pt[]; backing: Pt[] | null; cone: Pt[] } { const k = sizeOf(real); return wearing(real, (x) => worn(x * k) / k, also.map((x) => x / k)); }
 /** The wall behind the gas at places along the nozzle, for the heat model: rings round the gas, and one of them at the throat. */
 export function nozzleStations(d: MotorDesign): Station[] { const { path, throatX, exitX } = nozzlePath(d); return stationsAft(d, path, throatX, exitX, STATIONS); }
 
 // ---- the free space, and the whole motor ----
-/** Insulation on the domes and behind the charge as drawn, of a 200 mm case. Very thick insulation stops where there is no more room for it. */
-const endsOf = (d: MotorDesign) => Math.min(endInsulOf(d), d.insulation + 0.1 * liningOd(d), domeDepth(d) - (domeWallOf(d) - 1) * d.wall - 4);
+/** Insulation on the front dome and behind the charge as drawn, of a 200 mm case. Very thick insulation stops where there is no more room for it. */
+const drawnAs = (d: MotorDesign, t: number) => Math.min(t, d.insulation + 0.1 * liningOd(d), domeDepth(d) - (domeWallOf(d) - 1) * d.wall - 4), endsOf = (d: MotorDesign) => drawnAs(d, endInsulOf(d)), aftOf = (d: MotorDesign) => drawnAs(d, aftInsulOf(d));
 /** The bare inside of the front dome: its depth from the end of the tube. */
 const hollow = (d: MotorDesign) => domeDepth(d) - (domeWallOf(d) - 1) * d.wall - endsOf(d);
 /** The free space inside the motor, for the model of the chamber (mm). */

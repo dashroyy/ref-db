@@ -35,13 +35,15 @@ test('designs from before the choices read as they did, byte for byte', () => {
     const d = randomDesign(r), x = JSON.parse(J(d)); out.push(J(d)); if (i % 2) { x.segments = 1 + Math.floor(5 * r()); x.ends = Math.floor(3 * r()); } if (i % 3 === 0) x.name = 'Ab c';
     for (const q of ['wall', 'throatD', 'insulation', 'grainLength', 'caseOd', 'exitD']) if (r() < 0.2) x[q] *= 0.2 + 3 * r(); x.caseOd = Math.min(400, Math.max(80, x.caseOd)); if (r() < 0.2) x.burn = { r7: 3 + 9 * r(), n: r() }; if (r() < 0.2) x.make = { route: 'weld', look: 'rt', proof: 1.1, charge: 'none' }; out.push(J(readDesign(x)));
   } assert.equal(digest(out), 'a586c39238f3dca1');
-  for (const p of ['star', 'circular', 'slots'] as const) { const d = setPort(SANDBOX, p); assert.ok(isPlain(d)); assert.deepEqual(fieldsOf(d, true), FIELDS.filter((f) => !f.port || f.port === p)); }
+  for (const p of ['star', 'circular', 'slots'] as const) { const d = setPort(SANDBOX, p); assert.ok(isPlain(d)); assert.deepEqual(fieldsOf(d, true), [...FIELDS.filter((f) => !f.port || f.port === p), ...LATER.filter((f) => f.key === 'aftInsulation' || f.key === 'insertT')]); } // the thickness of the insert and that of the insulation at the nozzle end came with version 7, and every motor has them
 });
 
 // version 5 had 04fdece1e0aaa129 (this test was skipped then). Version 6 moves 2 of the 24: the rival of 2-000p4 has a wall of 2.35 mm for 2.3, and that of 2-000pd, an end burner, a charge of 265 mm for 270 with a limit of 30.5 s for 31.1. No order of these comes from another draw.
-// The words of an order are not in the digest since December 2026, when they were written anew: with them it was fdad2e3bfd15c903, and the numbers of the same 24 orders gave 29e5bad29d8eae06 before that and after it
-test('the orders and their rivals stay as they are while the generator does', { skip: GENERATOR !== 6 }, () => {
-  const text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? +q.toPrecision(8) : q)); assert.equal(digest(Array.from({ length: 24 }, (_, i) => { const { title, text: said, why, ...numbers } = makeOrder((1 + (i % 3)) as 1, 900 + i); assert.ok(title && said.length && why); return text(numbers); })), '29e5bad29d8eae06');
+// The words of an order are not in the digest since December 2026, when they were written anew.
+// Version 7 (the throat waits until its surface is hot) moves all 24: 7 only in the bid or the sizes of the rival, 15 in a line too (the wear line of 8 of them to 1 to 2.5%, the others by a step of rounding), and 1-000p3 and 2-000pd come from another draw
+// The spare for heat of every kind of rival and the steadier sample of the plan (still version 7, before it was live) moved it from 6a14cc63401afbad: 7 orders have other lines, 3 only another rival, 11 only the loss of the bid and what follows from it, and 3 stayed
+test('the orders and their rivals stay as they are while the generator does', { skip: GENERATOR !== 7 }, () => {
+  const text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? +q.toPrecision(8) : q)); assert.equal(digest(Array.from({ length: 24 }, (_, i) => { const { title, text: said, why, ...numbers } = makeOrder((1 + (i % 3)) as 1, 900 + i); assert.ok(title && said.length && why); return text(numbers); })), 'f2e46bc423b6aa08');
 });
 
 test('junk gives a design that can be drawn and fired, or none, and never a hole', () => {
@@ -96,7 +98,7 @@ test('motors that differ in their charge do not share a burn-back, and those tha
 });
 
 test('an end burner that gets longer keeps its pressure', () => {
-  const d = put(NEW.end, { insert: 'tungsten' }), peaks = [100, 200, 300, 400, 500].map((L) => { const e = setField(d, 'grainLength', L, true, true); assert.equal(e.throatD, d.throatD); assert.equal(e.exitD, d.exitD); assert.equal(e.grainLength, L); return fire(e, { tempC: 20, holds: true }, burnBackOf(e, 160, 32)).peak; }); assert.ok(Math.max(...peaks) / Math.min(...peaks) < 1.1, `${peaks}`); near(peaks[2], 7, 0.12);
+  const d = put(NEW.end, { insert: 'tungsten' }), of = (wear: number) => [100, 200, 300, 400, 500].map((L) => { const e = setField(d, 'grainLength', L, true, true); assert.equal(e.throatD, d.throatD); assert.equal(e.exitD, d.exitD); assert.equal(e.grainLength, L); return fire(e, { tempC: 20, holds: true, wear }, burnBackOf(e, 160, 32)).peak; }), peaks = of(1), drawn = of(0); for (const p of [peaks, drawn]) assert.ok(Math.max(...p) / Math.min(...p) < 1.1, `${p}`); near(drawn[2], 7, 0.12, 'the throat as drawn'); const more = peaks.map((p, i) => p / drawn[i]); assert.ok(more[0] > 1.08 && more.slice(1).every((v) => v > more[0] && v < 1.35) && Math.max(...more.slice(1)) - Math.min(...more.slice(1)) < 0.005, `a layer freezes in this small, cool throat. It still grows after 100 mm of charge, and from 200 mm on it is as thick as it gets: ${more}`);
   const wide = setField(d, 'caseOd', 300, true, true); near(wide.throatD / d.throatD, 1.5, 0.01); const back = setPort(d, 'star'); assert.ok(back.throatD > 34 && back.grainLength === d.grainLength); near(fire(back, { tempC: 20, holds: true }, burnBackOf(back)).peak, 7, 0.2);
 });
 

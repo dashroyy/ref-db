@@ -8,10 +8,11 @@ import { MOST_OWN, UNNAMED_MIX, mixOf, sameMix } from '../lib/game/ownmix.ts';
 import { LONGEST, cleanName } from '../lib/game/naming.ts';
 import { CUSTOMERS, GENERATOR, codeFor, readCode, startFor } from '../lib/game/orders.ts';
 import { AGAIN, isOld, callOf, drawOrder, joined, lockCall, readDesk, readDraw, stowed, turnTo, unstowed, type First } from '../lib/game/desk.ts';
-import { benchOf, missionOf } from '../lib/game/missions.ts';
+import { benchOf, missionOf, specialOf } from '../lib/game/missions.ts';
 import { keepOrder, keptOrder } from './kept.ts';
 import { reads } from './campaign.ts';
 import { makeLetter, whoOf } from './letter.ts';
+import { printOf } from '../lib/game/contractwords.ts';
 import { CALL_SHARE, compare, weighed } from '../lib/game/score.ts';
 import { ALSO, ONLY, burstFirst, burstIn, burstOf, missedOf, type Burst } from '../lib/game/burstfirst.ts';
 import { metalOf, type MotorDesign } from '../lib/game/motor.ts';
@@ -74,7 +75,7 @@ import { askWords, orderOf, readAsk, type Ask } from '../lib/game/helper.ts';
 import { valuesOf, type Place } from '../lib/game/places.ts';
 import { riskSteps, type Risky } from '../lib/game/risk.ts';
 import { mostOf, type Most } from '../lib/game/most.ts';
-import { adviceBits, figuresBox, goesAsItIs, metBox, moversRow, nozzleBox, sealBox, sendBox, textLink } from './usualcard.ts';
+import { adviceBits, figuresBox, goesAsItIs, insertBox, metBox, moversRow, nozzleBox, sealBox, sendBox, textLink } from './usualcard.ts';
 
 export { h };
 /** What can be picked in the list: the drawn parts, and two that are not one part. */
@@ -350,13 +351,14 @@ export function makePanel(hooks: PanelHooks) {
         : lines.map((l) => lineRow(l));
     return [[...noteBox(), ...adviceBox(), ...afterBox(), h('div', { className: 'order' }, badge(order.customer, 42), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, [CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name, firm().known(order.customer)].filter(Boolean).join(', ')))),
       h('dl', { className: 'block' }, ...([['Contract', order.code], ['Motors', `${order.qty} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
+      ...(printOf(order) ? [h('p', { className: 'hint may', 'data-k': 'print' }, printOf(order))] : []), // a 3D-printed case: welcome, or not and why
       h('div', { className: 'order-links' }, link('t-about', 'Read the contract', () => letter.open()), link('t-rules', 'How you win the job', () => scored.open()), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
       ...(began ? [h('div', { className: 'told', 'data-k': 'about' }, whoOf(order))] : []), // who wants it and what for: what a first look needs. All of it is in the window
       ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, benchOf(order.code))] : []), // the one sentence that a first visit needs: never folded
       ...nozzleBox(design, hooks.lead), // above the lines: it is why they are missed
       h('div', { className: `checks lines${low() && !now && !old ? ' dense' : ''}` }, h('div', { className: 'lines-h' }, h('span', {}, checked ? 'What it must do' : `${lines.length} things it must do`), h('span', {}, fore?.turns ? `Forecast${fore.busy ? ' …' : ''}` : old ? 'Last check …' : 'Yours'), h('span', {}, 'Limit')), ...rows),
       ...(films.met ? [] : [filmHint()]),
-      ...(real ? sealBox(design, order, hooks.lead) : []),
+      ...(real ? [...sealBox(design, order, hooks.lead), ...insertBox(design, hooks.lead)] : []),
       bidTable(order, bid ?? (old && lastBid?.r === old ? lastBid.b : null), !real && !!old), ...(lying() && real?.pass ? [...(backNow() ? [] : mostBox(bid!)), ...riskBox()] : [])],
       // the foot. A forecast speaks of the lines alone: how many motors the batch would lose is worked out with the check, so a caution of the last check stays, marked, and the forecast says that the check decides it
       fore ? [...(!fore.turns ? ['The design has changed. Working out what the lines would read …'] : ((v) => (v.ok && caution ? [...metBox({ ...caution, head: caution.head.replace('Every line is met', 'Forecast: every line would be met') }, hooks.lead), h('span', { className: 'rest' }, fore.tried ? ' Take the option and check, to make it count.' : ' Check to make it count.')] /* the caution of the check, a check early: the same plan of the batch, worked out beside the page */
@@ -448,7 +450,7 @@ export function makePanel(hooks: PanelHooks) {
     const look = (): Node[] => [h('h2', {}, 'Look'), owner(), words(), pick('p-paint', 'Paint', Object.entries(PAINTS).map(([k, q]) => [k, q.name]), design.paint ?? 'bare', (v) => restyle(paintIt(design, v)))];
     /** Simple: the rows that decide most, each with a line on what it does; what the lesson or the order turns on; and folded, by name, what else is set on this motor. */
     const few = (): Node[] => {
-      const mission = !sandbox ? missionOf(order.code) : null, chief = mission ? CHOICES.filter((c) => (!c.shown || c.shown(mission.chief)) && c.now(mission.draft) !== c.now(mission.chief) && !isFirst(c.key)).map((c) => c.key) : []; // a contract of the campaign turns on these: the report names them, so Simple has to have their rows
+      const mission = !sandbox ? (missionOf(order.code) ?? specialOf(order.code)) : null, chief = mission ? CHOICES.filter((c) => (!c.shown || c.shown(mission.chief)) && c.now(mission.draft) !== c.now(mission.chief) && !isFirst(c.key)).map((c) => c.key) : []; // a contract of the campaign, or a special one, turns on these: the report names them, so Simple has to have their rows
       const needs = !sandbox ? [...new Set([...orderNeeds(order), ...chief])] : lesson ? lessonNeeds(lesson) : [], under = (keys: Iterable<string>) => [...keys].flatMap((k) => [k, ...(CHOICES.some((c) => c.key === k) ? (optionOf(choiceOf(k), design).sizes ?? []) : [])]), wants = new Set(under([...needs, ...asked]));
       const on = (key: string) => isFirst(key) || wants.has(key), told = says, used = new Set<string>();
       const rows = (p: Item, keys?: string[]): Node[] => { const out: Node[] = [], sizes = sizesOf(p, design, sandbox).filter((f) => on(f.key) && !used.has(f.key) && (!keys || keys.includes(f.key))), put = (f: SizeRow, sub = false) => { used.add(f.key); out.push(told(row(f, sub), f.key)); }; for (const c of choicesOf(p, design)) if (on(c.key) && !used.has(c.key) && (!keys || keys.includes(c.key))) { used.add(c.key); out.push(told(choice(c, part === 'motor' ? labelOf(c) : undefined), c.key)); for (const f of sizesOf(p, design, sandbox)) if (on(f.key) && !used.has(f.key) && optionOf(c, design).sizes?.includes(f.key)) put(f, true); } for (const f of sizes) if (!used.has(f.key)) put(f); return out; };

@@ -15,7 +15,7 @@ import type { Apart } from './apart.ts';
 import { linkOf } from './link.ts';
 import { pointsOf } from './handnozzle.ts';
 import { CHARGE_LOOKS, HIP, LOOKS, ROUTES, makeOf } from './make.ts';
-import { THROAT_WEAR, T_REF, exitLoss, nozzlesOf, propOf, type FiringConditions, type MotorDesign } from './motor.ts';
+import { T_REF, exitLoss, nozzlesOf, propOf, type FiringConditions, type MotorDesign } from './motor.ts';
 import { PART_NAMES, choicesOf, nameOf, readSize, sizesOf, type Part } from './options.ts';
 import { GENERATOR } from './orders.ts';
 import { csvOf, type Recording, type Report } from './record.ts';
@@ -51,7 +51,7 @@ const aboutOf = (s: Source): Fact[] => [fact('Saved on', s.day), fact('Version o
 /** How the motor was fired. */
 function firedOf(s: Source): Fact[] {
   const c = s.cond, out = [fact('Which motor', s.which), fact('Temperature of the motor', s.tempC, '°C'), fact('Pressure outside', +s.outside.toPrecision(4), 'MPa')]; if (!s.told || !c) return out;
-  return [...out, fact('Cracks in the charge', c.cracks?.count ?? 0), ...(c.cracks?.count ? [fact('Depth of the cracks', c.cracks.depth, 'mm')] : []), fact('Depth of the flaw in the case', +(c.weldFlaw ?? 0).toFixed(3), 'mm'), fact('Wear of graphite at 7 MPa', c.wear ?? THROAT_WEAR.rate, 'mm/s'), fact('Erosive burning, 1 is the model', c.erosion ?? 1)];
+  return [...out, fact('Cracks in the charge', c.cracks?.count ?? 0), ...(c.cracks?.count ? [fact('Depth of the cracks', c.cracks.depth, 'mm')] : []), fact('Depth of the flaw in the case', +(c.weldFlaw ?? 0).toFixed(3), 'mm'), fact('Wear of the throat, 1 is the model', c.wear ?? 1), fact('Erosive burning, 1 is the model', c.erosion ?? 1)];
 }
 
 // ---------- The files with lines of text above the columns ----------

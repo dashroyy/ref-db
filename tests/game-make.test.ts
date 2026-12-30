@@ -7,7 +7,7 @@ import { MATERIALS } from '../src/lib/materials.ts';
 import { pod } from '../src/lib/ndt.ts';
 import { hoopLame, pLame } from '../src/lib/pv.ts';
 import { CASE_METALS, FIBRE_E, TOUGH } from '../src/lib/game/stock.ts';
-import { CONTRACT, SANDBOX, SCATTER, burnBackOf, choose, fieldsOf, randomDesign, rangeOf, readDesign, setField, setMetal, toContract, tubeMass } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, SCATTER, batch, bidOf, burnBackOf, choose, deliver, fieldsOf, fireOne, randomDesign, rangeOf, readDesign, setField, setMetal, toContract, tubeMass } from '../src/lib/game/contract.ts';
 import { WOUND } from './game-samples.ts';
 import { PRICE, barStock, billOf, costOf, type Masses } from '../src/lib/game/cost.ts';
 import * as K from '../src/lib/game/make.ts';
@@ -26,7 +26,7 @@ const dice = (s = 7) => () => (s = (s * 16807) % 2147483647) / 2147483647, all =
 test('toughness, yield, weldability and stiffness are those of the site', () => {
   for (const [k, q] of Object.entries(TOUGH)) { const m = MATERIALS.find((v) => v.name === CASE_METALS[k].lib) ?? assert.fail(k); assert.deepEqual([q.kic, q.fty, q.E, q.nu, q.weld, q.cut], [m.kic, m.Fty, m.E, m.nu, m.weldable, m.machinability], k); near(q.alpha, m.alpha!, 1e-9, k); }
   assert.deepEqual(Object.keys(TOUGH), all.filter((k) => CASE_METALS[k].look === 'metal')); for (const [k, f] of [['carbon', 't700'], ['t800', 't800'], ['aramid', 'aramid'], ['glass', 's2']]) assert.equal(FIBRE_E[k], FIBRES.find((q) => q.key === f)!.E * 1e3, k);
-  assert.deepEqual(K.BURN_SCATTER, { rate: SCATTER.rate, area: SCATTER.area, throat: SCATTER.throat });
+  assert.deepEqual(K.BURN_SCATTER, { rate: SCATTER.rate, area: SCATTER.area, throat: SCATTER.throat, insul: SCATTER.insul }); near(Math.hypot(K.LOT.lot, K.LOT.own), 1, 1e-12, 'the two shares of the burn rate make all of it');
 });
 
 test('every option has a name, a line and a page', () => {
@@ -83,11 +83,19 @@ test('a sound motor is as strong as its metal: the joint efficiency is an allowa
 test('the quick sample agrees with fire(), motor by motor', () => {
   for (const d of [K.setMake(SANDBOX, { look: 'none' }), made('carbon', { look: 'none' }, 1.25), K.setMake(WOUND, { look: 'none' }), made('aluminium', { route: 'bar', look: 'none' })]) {
     const b = basis(d), n = 120; let lost = 0, flaw = 0; for (let i = 0; i < n; i++) {
-      const u = K.makeUnit(d, b, K.SAMPLE, i), T = K.sampleTemp(b, i), r = K.fireUnit(d, u, T, b), k = u.built; if (r.lost) lost++; if (r.lost && !['crack', 'unbond'].includes(K.explain(d, u, r, b).cause)) flaw++; if (r.firing.burst) continue;
+      const u = K.sampleUnit(d, b, K.SAMPLE, i), T = K.sampleTemp(b, i), r = K.fireUnit(d, u, T, b), k = u.built; if (r.lost) lost++; if (r.lost && !['crack', 'unbond'].includes(K.explain(d, u, r, b).cause)) flaw++; if (r.firing.burst) continue;
       near(K.peakAt(b, T) * (k.rate / k.throat) ** b.pRate * k.area ** b.pArea * K.crackRise(d, b, r.conditions.cracks), Math.max(...r.firing.frames.map((q) => q.pHead)), u.crack ? 0.1 : 0.01, `${d.caseMat} ${i}`);
     }
     const q = K.robustness(d, b, { n }); assert.ok(Math.abs(q.lost * n - lost) <= 1, `${d.caseMat}: ${q.lost * n} and ${lost}`); assert.ok(Math.abs((q.by.flaw + q.by.design + q.by.heat) * n - flaw) <= 1, d.caseMat);
   }
+});
+
+test('the big sample reads the loss to heat as a far larger one does, and its motors are always the same', () => {
+  // the insulation was drawn like the rest, and the one sample that every plan uses read 2.48% where 100,000 motors give 2.03%
+  const d = CONTRACT.rival.design, b0 = K.basisOf(d, burnBackOf(d), CONTRACT.tCold, CONTRACT.tHot, 400), top = b0.walls[2].sound.peak;
+  for (const room of [0, 5, 10]) { const b = { ...b0, limit: top + room }, far = Array.from({ length: 12 }, (_, k) => K.robustness(d, b, { n: 5000, seed: 500 + k }).by.heat).reduce((s, v) => s + v / 12, 0), one = K.robustness(d, b).by.heat; assert.ok(Math.abs(one - far) < 0.0035 && (room < 5 || Math.abs(one - far) < 0.002), `${room} K under the limit: ${one}, of 60,000 ${far}`); }
+  const z = Array.from({ length: 2500 }, (_, i) => (K.sampleUnit(d, b0, K.SAMPLE, i).built.insul! - 1) / 0.05), mean = z.reduce((s, v) => s + v, 0) / z.length, sd = Math.sqrt(z.reduce((s, v) => s + (v - mean) ** 2, 0) / z.length); assert.ok(Math.abs(mean) < 0.005 && Math.abs(sd - 1) < 0.01 && Math.max(...z.map(Math.abs)) <= 3 + 1e-9, `${mean} ${sd}`);
+  assert.deepEqual(K.sampleUnit(d, b0, K.SAMPLE, 7), K.sampleUnit(d, b0, K.SAMPLE, 7)); const u = K.makeUnit(d, b0, K.SAMPLE, 7, undefined, 7), v = K.sampleUnit(d, b0, K.SAMPLE, 7); assert.deepEqual({ ...v, built: 0, truth: { ...v.truth, wall: 0, strength: 0, flaws: 0 } }, { ...u, built: 0, truth: { ...u.truth, wall: 0, strength: 0, flaws: 0 } }, 'the rest of the motor is that of any other'); assert.equal(v.truth.flaws.length, u.truth.flaws.length);
 });
 
 test('the quick sample raises the pressure of a cracked charge as fire() does', () => {
@@ -150,7 +158,8 @@ test('the plan: tools pay back in a big batch, bar is quick in a small one, and 
   const at = (mat: string, c: Partial<K.Make>, n: number) => { const d = made(mat, c); return P.plan(d, B0, massOf(d), n, { n: 400 }); };
   assert.ok(at('d6ac', { route: 'flow' }, 4).cost > at('d6ac', {}, 4).cost && at('d6ac', { route: 'flow', look: 'pt' }, 50).cost < at('d6ac', {}, 50).cost); assert.ok(at('aluminium', { route: 'bar' }, 4).days < at('aluminium', {}, 4).days - 10); assert.ok(at('titanium', { route: 'bar' }, 12).cost > 1.4 * at('titanium', {}, 12).cost);
   const d = made('d6ac', {}), m = massOf(d); for (const [what, n] of [['route', 3], ['look', 5], ['proof', 3], ['charge', 4]] as [P.Choice, number][]) { const o = P.optionsOf(d, B0, m, 12, what, { n: 400 }); assert.equal(o.length, n); assert.equal(o.filter((q) => q.chosen).length, 1); const now = o.find((q) => q.chosen)!; assert.deepEqual([now.cost, now.days, now.lost], [0, 0, 0]); assert.ok(o.every((q) => q.name && page(q.page) && [q.cost, q.days, q.lost].every(Number.isFinite))); }
-  assert.equal(P.optionsOf(K.setMake(d, { proof: 1.4 }), B0, m, 12, 'proof', { n: 50 }).length, 4); const p = P.plan(d, B0, m, 12); near(p.any, 1 - (1 - p.lost / 12) ** 12, 1e-9); assert.ok(p.critical! < p.missed!); assert.ok(p.warnings.some((w) => /finds 9 in 10 flaws of .* mm, and fewer of the smaller ones/.test(w)));
+  assert.equal(P.optionsOf(K.setMake(d, { proof: 1.4 }), B0, m, 12, 'proof', { n: 50 }).length, 4); const p = P.plan(d, B0, m, 12); near(p.any, K.lostOver(p.risk.lots!.all, 12), 1e-9); near(p.lost, K.lostIn(p.risk.lots!.all, 12), 1e-9); near(p.any, 1 - (1 - p.lost / 12) ** 12, 0.02); // these losses are flaws, which have little to do with the lot
+  assert.ok(p.critical! < p.missed!); assert.ok(p.warnings.some((w) => /finds 9 in 10 flaws of .* mm, and fewer of the smaller ones/.test(w)));
 });
 
 test('no way of making the motor is the cheapest, the quickest, the safest and the lightest at once', () => {
@@ -184,4 +193,42 @@ test('any design can be planned, made and fired: random ones, and every corner o
     for (const v of [p.cost, p.days, p.lost, p.any, p.bill.total, p.risk.lost, K.crackChance(d, b), ...[COLD, 20, HOT].map((T) => K.crackLimit(d, b, T)), ...b.bare, ...b.peak]) assert.ok(Number.isFinite(v) && v >= 0, `${v} ${JSON.stringify(d)}`); assert.ok(p.any <= 1 && p.risk.lost + p.risk.short + p.risk.undelivered <= 1 + 1e-9); assert.ok(p.warnings.every((w) => !/NaN|undefined/.test(w)), p.warnings.join());
     const g = P.manufacture(d, b, m, 5, 2); for (const u of g.units) { const f = K.fireUnit(d, u, 60, b), s = K.explain(d, u, f, b); assert.ok(Number.isFinite(f.firing.peak) && !/NaN|undefined/.test(s.what.join())); }
   }
+});
+
+test('the chance to lose a motor of a batch counts that its motors come from one lot, that the first is fired hot or cold, and that the others are spread over the range', () => {
+  // batches in numbers alone: a motor is lost when its push falls short, with the scatter of make.ts and the temperatures of contract.ts
+  const b = { cold: -40, hot: 60 } as K.Basis, line = (T: number) => 0.004 * ((T + 40) / 100), own = 0.006, lot = 0.008, need = -0.0135, z = Array.from({ length: 4000 }, (_, i) => K.probit(((i + 0.5) * 0.7548776662466927) % 1)), lots = K.lotsOf(b, z.length, (T, off, i) => line(T) + lot * off + own * z[i] < need);
+  let mean = 0; for (const q of lots) for (const v of q.rest) mean += (q.weight * v) / q.rest.length;
+  for (const qty of [1, 8, 40]) {
+    let any = 0, two = 0, lost = 0; const B = 8000, r = K.stream(5, 5), g = () => K.probit(Math.min(1 - 1e-12, Math.max(1e-12, r())));
+    for (let k = 0; k < B; k++) { const off = g(), luck = r(); let n = 0; for (let i = 0; i < qty; i++) { const T = i ? -40 + 100 * K.spreadAt(luck, i) : K.firstTemp(-40, 60, r() < 0.5, r()); if (line(T) + lot * off + own * g() < need) n++; } lost += n / B; any += (n > 0 ? 1 : 0) / B; two += (n > 1 ? 1 : 0) / B; }
+    const say = `${qty}: ${K.lostOver(lots, qty)} ${any}, ${K.lostOver(lots, qty, 1)} ${two}, ${K.lostIn(lots, qty)} ${lost}`; assert.ok(Math.abs(K.lostOver(lots, qty) - any) < 0.012 && Math.abs(K.lostOver(lots, qty, 1) - two) < 0.012 && Math.abs(K.lostIn(lots, qty) / lost - 1) < 0.08, say);
+    if (qty === 40) assert.ok(1 - (1 - mean) ** qty > any + 0.05, `motors that have nothing to do with each other: ${1 - (1 - mean) ** qty} against ${any}`);
+  }
+  // and the plan against batches that are made and fired: hardly any push to spare
+  const o = { ...CONTRACT, impulse: 77e3 }, d = o.rival.design, p = bidOf(d, o).plan, B = 160; let any = 0, first = 0; for (let k = 0; k < B; k++) { const q = batch(d, 31 + 7919 * k, undefined, o); any += q.some((x) => !x.ok) ? 1 / B : 0; first += q[0].ok ? 0 : 1 / B; }
+  assert.ok(Math.abs(p.any - any) < 0.1 && Math.abs(p.risk.lots!.all.reduce((s, q) => s + q.weight * q.first, 0) - first) < 0.09, `${p.any} ${any} ${first}`);
+});
+
+test('the acceptance firing stays inside the range of the order, also where that is all cold or all hot', () => {
+  for (const [cold, hot] of [[-30, -20], [-40, 60], [-20, 10], [5, 60], [25, 45], [0, 40]]) for (const inCold of [true, false]) for (let u = 0; u <= 1; u += 0.1) { const T = K.firstTemp(cold, hot, inCold, u); assert.ok(T >= cold && T <= hot && (inCold ? T <= cold + (hot - cold) / 3 + 1e-9 : T >= hot - (hot - cold) / 3 - 1e-9), `${cold} to ${hot}: ${T}`); if (cold <= 0 && hot >= 40) assert.ok(Math.abs(T - 20) >= 20 - 1e-9, `${T}`); }
+});
+
+test('the first motor is lost as often on the stand as the plan says, where the heat decides', () => {
+  const o = CONTRACT, d = setField(o.rival.design, 'insulation', 3.2), p = bidOf(d, o).plan, on = (f: (q: K.Lots[number]) => number) => p.risk.lots!.all.reduce((s, q) => s + q.weight * f(q), 0), first = on((q) => q.first), rest = on((q) => q.rest.reduce((s, v) => s + v, 0) / q.rest.length);
+  const bb = burnBackOf(d), B = 300; let lost = 0; for (let k = 0; k < B; k++) { const lot = deliver(d, { ...o, qty: 1 }, bb, 77 + 104729 * k); lost += fireOne(lot, 0).ok ? 0 : 1 / B; }
+  assert.ok(Math.abs(first - lost) < 0.05 && first > 2 * rest && lost > 1.5 * rest, `${first} on paper, ${lost} on the stand, the others ${rest}`);
+});
+
+test('the story of a motor that is lost to heat names the end that was hotter, with the thickness of that end', () => {
+  const o = CONTRACT, of = (end: number, aft?: number) => { const d = { ...o.rival.design, insulation: 6, endInsulation: end, ...(aft === undefined ? {} : { aftInsulation: aft }) }, lot = deliver(d, { ...o, qty: 1 }), u = lot.made.units[0], r = K.fireUnit(d, u, 60, lot.basis); assert.equal(r.lost, 'burned'); return K.explain(d, u, r, lot.basis).what.join(' '); };
+  assert.match(of(9, 4.5), /The insulation at the nozzle end is 4\.5 mm thick as drawn/); assert.match(of(4.5, 11), /The insulation at the front end is 4\.5 mm thick as drawn/); assert.match(of(4.5), /The insulation at the ends is 4\.5 mm thick as drawn/);
+});
+
+test('the chance of a sound burst hardly depends on the dice of the sample, and its motors scatter as those of a real batch', () => {
+  const d = { ...CONTRACT.rival.design, wall: 0.58 }, b = bidOf(d, CONTRACT).basis, of = (n: number, seed: number) => { const r = K.robustness(d, b, { n, seed, impulse: CONTRACT.impulse, lots: true }); return { any: K.lostOver(r.lots!.design, 8), share: r.by.design }; }, big = of(20000, 5), all = [K.SAMPLE, 11, 12, 13, 14, 15, 16, 17].map((s) => of(2500, s)); // with plain dice these went from 7.5 to 11.7%
+  assert.ok(big.any > 0.08 && big.any < 0.1, `${big.any}`); for (const q of all) assert.ok(Math.abs(q.any - big.any) < 0.009, `${all.map((v) => v.any.toFixed(3))} against ${big.any}`);
+  // against motors that are made with plain dice, each from a lot of its own
+  const spread = (make: (i: number) => K.Unit) => { const v = Array.from({ length: 6000 }, (_, i) => { const { built } = make(i); return [built.rate, built.area, built.throat, built.wall, built.strength, built.insul]; }); return v[0].map((_, k) => { const m = v.reduce((s, q) => s + q[k], 0) / v.length; return [m, Math.sqrt(v.reduce((s, q) => s + (q[k] - m) ** 2, 0) / v.length)]; }).concat([[0, v.reduce((s, q) => s + (q[3] - 1) * (q[0] - 1), 0) / v.length]]); };
+  const even = spread((i) => K.sampleUnit(d, b, K.SAMPLE, i)), plain = spread((i) => K.makeUnit(d, b, 77, i, undefined, i)); even.slice(0, 6).forEach(([m, sd], k) => { assert.ok(Math.abs(m - plain[k][0]) < 0.12 * plain[k][1] && Math.abs(sd / plain[k][1] - 1) < 0.05, `${k}: ${m} ± ${sd} against ${plain[k]}`); }); assert.ok(Math.abs(even[6][1]) < 0.05 * even[0][1] * even[3][1], 'no die depends on another');
 });

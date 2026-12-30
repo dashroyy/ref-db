@@ -42,7 +42,7 @@ function weigh(skins: { p: ArrayLike<number>; ix: ArrayLike<number> }[], near = 
   let open = 0; for (const l of lines) { l.at.sort((a, b) => a[0] - b[0]); let c = 0; l.at.forEach(([s, k], i) => { if (i && c && s - l.at[i - 1][0] > 1.5 * near) open++; c += k; }); } return { v, open };
 }
 const both = (b: Block) => [b.skin, b.fire].map((s) => ({ p: s.pos, ix: s.index })), one = (g: THREE.BufferGeometry) => weigh([{ p: g.attributes.position.array, ix: g.index!.array }]);
-const parts = (d: MotorDesign, arc: Arc, say: string, wear = 0) => { const m = buildMotor({ ...d, name: undefined }, M, arc); m.setWear(wear); for (const [key, g] of Object.entries(m.parts)) if (key !== 'charge' && key !== 'seal') g.children.forEach((o, i) => { const q = o as THREE.Mesh; if (q.isMesh && q.userData.hot !== 20) assert.equal(one(q.geometry).open, 0, `${say}: ${key} ${i}`); }); return m; };
+const parts = (d: MotorDesign, arc: Arc, say: string, wear = 0) => { const m = buildMotor({ ...d, name: undefined }, M, arc); m.setWear(wear ? { at: (x) => wear * Math.sin(x / 9), xs: [] } : null); /* a wall that has lost some in one place and carries a deposit in the next */ for (const [key, g] of Object.entries(m.parts)) if (key !== 'charge' && key !== 'seal') g.children.forEach((o, i) => { const q = o as THREE.Mesh; if (q.isMesh && q.userData.hot !== 20) assert.equal(one(q.geometry).open, 0, `${say}: ${key} ${i}`); }); return m; };
 
 test('the check of the edges finds one triangle that is missing', () => {
   const m = chargeMesh(CHARGES[0][1], FULL); m.move(3); const all = both(m.blocks[0]); assert.equal(weigh(all).open, 0); all[1].ix = Array.from(all[1].ix); (all[1].ix as number[]).splice(3000, 3); assert.ok(weigh(all).open > 0);

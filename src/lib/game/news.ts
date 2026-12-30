@@ -11,6 +11,7 @@ export const NEWS_TO = {
   people: { at: '#b-people', button: 'Open Settings' }, // Settings, with the switch "People in the scene" in sight
   files: { at: '#b-print', button: 'Open the download' }, // the window with 3MF, STL and STEP
   guide: { at: '#b-guide', button: 'Open Guide' },
+  wear: { at: '#v-studio', button: 'Show the wear' }, // the wear of the wall on the cutaway
   lines: { at: '#card', button: 'Show the contract' }, // the card of the order, whose lines show a forecast after a check
   make: { at: '#making', button: 'Open Make' }, // the Make tab, with the routes of the case
   community: { at: '#b-board', button: 'Open Community' }, // the company's window at its Community tab
@@ -21,6 +22,7 @@ export type NewsTo = keyof typeof NEWS_TO;
 export interface News { key: string; date: string; text: string; to: NewsTo }
 export const MOST_NEWS = 3, MOST_TEXT = 70;
 export const NEWS: News[] = [
+  { key: 'wear', date: '2026-12-30', text: 'The opening of the nozzle now gets hot before it wears. Watch it.', to: 'wear' },
   { key: 'mix', date: '2026-12-30', text: 'Sound: smoother changes of place, better rain, five new small sounds.', to: 'people' },
   { key: 'wet', date: '2026-12-30', text: 'Rain looks wet now: the ground mirrors the lamps and the flame.', to: 'people' },
   { key: 'community', date: '2026-12-30', text: 'Community: share your motors, like others, and build on them.', to: 'community' },

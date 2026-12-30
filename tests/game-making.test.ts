@@ -47,7 +47,7 @@ test('the changes point the right way: dearer routes lose fewer motors, and a pr
   assert.ok(flow.p.cost > a.p.cost && shareLost(flow.p) < shareLost(a.p)); assert.ok(none.p.cost < a.p.cost && shareLost(none.p) > 3 * shareLost(a.p)); assert.ok(proof.p.days > a.p.days && proof.p.leaves! < proof.p.critical!);
   const c = changeOf(a.p, none.p); assert.match(c.cost, /^−£/); assert.match(c.days, /^−\d+ days$/); assert.match(c.lost, /^1 in \d+$/); assert.deepEqual(changeOf(a.p, a.p), { cost: 'same', days: 'same', lost: changeOf(a.p, a.p).lost });
   for (const { d, p } of [a, flow, none, proof, look(wall(SANDBOX, 0.8)), look(wall(SANDBOX, 3), termsOf(null))]) near(causesOf(d, p).reduce((s, q) => s + q.share, 0), shareLost(p), 1e-6, 'the causes add up');
-  assert.match(atLeastOne(proof.p), /^below \d/); assert.equal(atLeastOne(none.p), percent(1 - (1 - shareLost(none.p)) ** 12));
+  assert.match(atLeastOne(proof.p), /^below \d/); assert.equal(atLeastOne(none.p), percent(none.p.any)); near(none.p.any, 1 - (1 - shareLost(none.p)) ** 12, 0.02, 'flaws have little to do with the lot');
 });
 
 test('the wall that is offered meets the burst factor, and the next thinner one does not', () => {
@@ -63,9 +63,9 @@ test('the wall that is offered meets the burst factor, and the next thinner one 
 /** An order whose lines stand just beside what a design does: whatever gets worse by more than a hair is missed. */
 const tight = (d: MotorDesign, o: Order, k: number): Order => { const keys = ['thrust', 'skin', 'burnMax', 'wear', 'length'] as const, q = Object.fromEntries(review(d, burnBackOf(d), { ...o, extra: keys.map((key) => ({ key, limit: 1e9 })) }).checks.map((c) => [c.key, c.is])); return { ...o, impulse: q.impulse * 1e3 * (1 - k), areaRatio: q.area * (1 + k), tCase: q.heat * (1 + k), extra: keys.map((key) => ({ key, limit: q[key] * (1 + k) })) }; };
 test('after "Fit the wall" no line of the order that was met is missed', () => {
-  // the designs of the report: the closure holds 1.51 now, and would hold 1.49 behind the thinner wall that the tube alone allows
+  // the designs of the report: the closure holds 1.51 now (with the throat of version 7, 45.8 mm for 45.3, which gives the same hot peak), and would hold 1.49 behind the thinner wall that the tube alone allows
   const draft = readDesign({ caseOd: 200, wall: 0.8, insulation: 0.6, grainLength: 935, port: { kind: 'circular', d: 84 }, throatD: 45.4, exitD: 100.5, coneDeg: 15, dome: 0.5, joint: 'flange', bolts: { n: 19, size: 6, cls: '10.9' }, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', make: { route: 'weld', look: 'rt' }, endInsulation: 6.9 })!; // the first draft of that day
-  const star = setField(setField(setField(setPort(draft, 'star'), 'wall', 1.3), 'insulation', 5), 'throatD', 45.3), burst = (e: MotorDesign) => review(e).checks.find((c) => c.key === 'burst')!;
+  const star = { ...setField(setField(setField(setPort(draft, 'star'), 'wall', 1.3), 'insulation', 5), 'throatD', 45.8), endInsulation: 7.6 } /* enough at the ends, so that the heat stops no thinner wall */, burst = (e: MotorDesign) => review(e).checks.find((c) => c.key === 'burst')!;
   for (const e of [star, made(wall(star, 1.5), { route: 'flow' })]) for (const t of [termsOf(null), box]) { const f = fitted(e, t), s = sayFit(e, f, t); assert.ok(burst(e).pass && f.to < f.from && burst(f.design).pass, `${burst(e).value} ${f.from} ${f.to} ${burst(f.design).value}`); assert.deepEqual(f.stop?.lines, ['Strength against bursting']); assert.match(s, /holds 1\.5[12] × .*A thinner wall would do.*Thinner than 1\.\d\d mm it would spoil “Strength against bursting/); assert.doesNotMatch(s, /weakest part/); }
   const roll = dice(11), seen = new Set<string>(); let stops = 0, moved = 0;
   for (let i = 0; i < 24; i++) {
@@ -77,7 +77,7 @@ test('after "Fit the wall" no line of the order that was met is missed', () => {
 });
 
 test('a factor that falls short is not rounded up to the one that is asked for', () => {
-  let d = made(metal('al2219'), { look: 'none' }), short = 0; for (let w = 5.6; w < 6.4; w += 0.05) { const e = wall(d, w), f = fitted(e), s = sayFit(e, f, box); if (f.factor < box.factor) { assert.doesNotMatch(s, /(holds|at) 1\.50 ×/, s); if (f.factor > 1.495) short++; } else assert.doesNotMatch(s, /1\.4\d ×/, s); } assert.ok(short, 'one of them is just short');
+  let d = setField(made(metal('al2219'), { look: 'none' }), 'throatD', 43.1, true) /* with this throat a wall of 6.05 mm is just short */, short = 0; for (let w = 5.6; w < 6.4; w += 0.05) { const e = wall(d, w), f = fitted(e), s = sayFit(e, f, box); if (f.factor < box.factor) { assert.doesNotMatch(s, /(holds|at) 1\.50 ×/, s); if (f.factor > 1.495) short++; } else assert.doesNotMatch(s, /1\.4\d ×/, s); } assert.ok(short, 'one of them is just short');
 });
 
 test('no wall helps a closure that is too weak, and the sentence names what does: other bolts, or for a thread less pressure', () => {
@@ -88,7 +88,7 @@ test('no wall helps a closure that is too weak, and the sentence names what does
 });
 
 test('leak or burst: a crack through the wall is stable up to the length where its stress intensity meets the toughness', () => {
-  const { d, b, p } = look(SANDBOX), c = throughCrack(d, b, p.critical!)!; assert.ok(!c.holds && c.half > c.stable); near(2 * c.stable, 3, 0.03); near(2 * c.half, 7.2, 0.03); assert.match(sayLeak(d, b, p.critical), /7\.3 mm long.*only 3\.0 mm.*bursts, with no leak/);
+  const { d, b, p } = look(SANDBOX), c = throughCrack(d, b, p.critical!)!; assert.ok(!c.holds && c.half > c.stable); near(2 * c.stable, 2.8, 0.03); near(2 * c.half, 6.98, 0.01); assert.match(sayLeak(d, b, p.critical), /7\.0 mm long.*only 2\.8 mm.*bursts, with no leak/);
   assert.equal(throughCrack(metal('carbon'), b, 0.5), null);
 });
 
@@ -106,8 +106,8 @@ test('the words fit the numbers for every kind of motor', () => {
 test('what is said about flaws holds for thick walls, thin walls and every inspection', () => {
   const row = (d: MotorDesign, key: string) => { const { bb, p, t } = look(d), f = fire(d, { tempC: 20, holds: true }, bb); return resultsOf({ d, f, bb, tempC: 20, dry: 18, made: { p, t } }).find((r) => r.key === key)!; };
   // a thick wall: no flaw of the usual shape bursts it, but a long one does, and the plan loses one motor in about fifty to it. The page must not call it safe, nor warn of a flaw as deep as the wall
-  const thick = made(wall(SANDBOX, 3.5), { look: 'none' }), { p, b } = look(thick); assert.ok(p.critical === thick.wall && p.long! < 0.7 * thick.wall && p.risk.by.flaw > 0.01, `${p.critical} ${p.long} ${p.risk.by.flaw}`);
-  assert.match(sayWall(thick, p, b), /^No flaw of the usual shape .* A long one does, from a depth of 2\.0\d mm\.$/); assert.ok(p.warnings.some((w) => /^Nobody looks for flaws\. A long one, 2\.0\d mm deep, would burst the case\.$/.test(w)), p.warnings.join()); assert.match(row(thick, 'deadly').value, /^Only a long one, 2\.0\d mm deep$/);
+  const thick = made(wall(SANDBOX, 3.6), { look: 'none' }), { p, b } = look(thick); assert.ok(p.critical === thick.wall && p.long! < 0.7 * thick.wall && p.risk.by.flaw > 0.01, `${p.critical} ${p.long} ${p.risk.by.flaw}`);
+  assert.match(sayWall(thick, p, b), /^No flaw of the usual shape .* A long one does, from a depth of 2\.1\d mm\.$/); assert.ok(p.warnings.some((w) => /^Nobody looks for flaws\. A long one, 2\.1\d mm deep, would burst the case\.$/.test(w)), p.warnings.join()); assert.match(row(thick, 'deadly').value, /^Only a long one, 2\.1\d mm deep$/);
   for (const w of [2.4, 3, 4, 6]) for (const m of [{ look: 'none' }, { look: 'pt' }, { look: 'none', proof: 1.1 }] as Partial<Make>[]) { const q = look(made(wall(SANDBOX, w), m)); if (/^No flaw that stays/.test(sayWall(q.d, q.p, q.b))) assert.equal(q.p.risk.by.flaw, 0, `${w} ${JSON.stringify(m)}`); for (const v of q.p.warnings) { const at = /([\d.]+) mm(?: deep,)? would burst the case/.exec(v); if (at) assert.ok(+at[1] < q.d.wall, `${w} ${v}`); } }
   // a wall thinner than the 0.76 mm that ultrasonic finds 9 times out of 10: there is no depth that it finds so often
   const thin = made(wall(SANDBOX, 0.7), { look: 'ut' }), u = look(thin); assert.ok(chanceOf('ut', { a: thin.wall, open: false }, thin.wall) < 0.87); assert.equal(row(thin, 'found').value, 'None reliably'); assert.ok(u.p.warnings.some((w) => /^In a wall this thin the inspection can miss a flaw of any depth\. One of 0\.\d\d mm/.test(w)), u.p.warnings.join());
@@ -147,5 +147,5 @@ test('the lesson about the seam has three ways out, and the cheap ones do not wo
   const l = LESSONS.find((q) => q.key === 'seam')!, met = (d: MotorDesign) => { const bb = burnBackOf(d), s = seen(d, fire(d, { tempC: 20, holds: true }, bb), bb); return l.goals.map((g) => (g.ok(s) ? 1 : 0)).join(''); }, s = l.start; assert.ok(l.make);
   assert.equal(met(s), '001'); for (const d of [made(s, { look: 'both' }), made(wall(s, 1.4), { look: 'ut' }), made(wall(s, 1.5), { proof: 1.1 })]) assert.equal(met(d), '111', madeBy(d));
   assert.equal(met(made(s, { look: 'rt' })), '011'); assert.equal(met(wall(s, 1.6)), '011'); assert.equal(met(made(s, { proof: 1.1 }))[1], '0'); // X-ray alone, a thicker wall alone, a proof test alone
-  assert.equal(oneIn(shareLost(look(s).p)), '1 in 10'); // the text of the task says so
+  assert.equal(oneIn(shareLost(look(s).p)), '1 in 10'); assert.match(l.task, /One motor in ten is lost/);
 });

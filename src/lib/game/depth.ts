@@ -35,11 +35,11 @@ export const isFirst = (key: string) => Object.hasOwn(FIRST, key);
 /** The motor as Simple takes it for granted: every choice that it does not show, as the first motor on the bench has it. */
 const PLAIN: Record<string, string> = { insul: 'epdm', zones: 'one', tips: 'sharp', rear: 'same', grooves: 'none', draft: 'straight', mount: 'bonded', joint: 'thread', seat: 'behind', closureMat: 'al', sealMat: 'fkm', insert: 'graphite', contour: 'cone', coneMat: 'cphen' };
 /** The same for the sizes that stand for a choice of their own. `endInsulation` goes with the insulation: see odd(). */
-const USUAL: Record<string, number> = { segments: 1, ends: 0, dome: 0.5, domeWall: 1, coneDeg: 15 };
+const USUAL: Record<string, number> = { segments: 1, ends: 0, dome: 0.5, domeWall: 1, coneDeg: 15, insertT: 1 };
 const PARTS: Part[] = ['propellant', 'charge', 'case', 'insulation', 'throat', 'cone', 'closure', 'bolts', 'seal', 'plug', 'grid'];
 /** The parts whose rows a pane shows: the whole motor has those of all. */
 export const partsOf = (p: Part): Part[] => (p === 'motor' ? PARTS : [p]);
-const odd = (d: MotorDesign, key: string) => (key === 'endInsulation' ? Math.abs(readSize(d, key) - 2 * d.insulation) > 0.11 && d.port.kind !== 'end' : key in USUAL ? Math.abs(readSize(d, key) - USUAL[key]) > 1e-6 : ['r7', 'n'].includes(key) ? !!d.burn : ['rhoP', 'cStar', 'tFlame', 'gamma'].includes(key) ? !!d.mix : false);
+const odd = (d: MotorDesign, key: string) => (key === 'endInsulation' ? Math.abs(readSize(d, key) - 2 * d.insulation) > 0.11 && d.port.kind !== 'end' : key === 'aftInsulation' ? d.aftInsulation !== undefined : key in USUAL ? Math.abs(readSize(d, key) - USUAL[key]) > 1e-6 : ['r7', 'n'].includes(key) ? !!d.burn : ['rhoP', 'cStar', 'tFlame', 'gamma'].includes(key) ? !!d.mix : false);
 
 /** Expert shows some choices on a second part too: the metal of the plug is that of the closure, the bolts belong to the joint, the grid or sleeve to the way the charge is held. */
 const ALSO_ON: Partial<Record<Part, string>> = { plug: 'closureMat', bolts: 'joint', grid: 'mount' };
@@ -62,7 +62,7 @@ export function setWords(b: Beyond, d: MotorDesign, label: (c: Choice) => string
 /** What a lesson turns on: the choices and sizes in which its answer differs from its start. Simple shows them as long as the lesson is open. */
 export function lessonNeeds(l: Lesson): string[] {
   const a = l.start, b = l.answer, sizes = (d: MotorDesign) => new Map(PARTS.flatMap((p) => sizesOf(p, d, true)).map((f) => [f.key, readSize(d, f.key)])), x = sizes(a), y = sizes(b);
-  return [...CHOICES.filter((c) => c.now(a) !== c.now(b)).map((c) => c.key), ...[...y].filter(([k, v]) => x.get(k) === undefined || Math.abs(x.get(k)! - v) > 1e-6).map(([k]) => k)].filter((k) => !isFirst(k) && !(k === 'endInsulation' && !odd(b, k)));
+  return [...CHOICES.filter((c) => c.now(a) !== c.now(b)).map((c) => c.key), ...[...y].filter(([k, v]) => x.get(k) === undefined || Math.abs(x.get(k)! - v) > 1e-6).map(([k]) => k)].filter((k) => !isFirst(k) && !((k === 'endInsulation' || k === 'aftInsulation') && !odd(b, k)));
 }
 /** What an order turns on, beyond the rows of Simple: a hard start and then a steady push need a second port, little growth of the throat a harder insert, a slim tail a tube. Every other line can be met with the usual rows (a search over the campaign and 48 orders). */
 const TURNS: Partial<Record<Order['extra'][number]['key'], string>> = { boost: 'rear', sustain: 'rear', wear: 'insert', tail: 'seat' };

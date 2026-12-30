@@ -78,7 +78,7 @@ const TRY: Record<Want, { propellants: string; p: number[]; families: Exclude<Fa
   cheap: { propellants: 'lahdie', p: [6, 8], families: ['bore', 'slots', 'star', 'end', 'sticks'], stuff: [{ caseMat: 'cdv', insul: 'nbr', coneMat: 'gphen', closureMat: 'steel' }, { caseMat: 'aluminium', insul: 'nbr', coneMat: 'gphen', closureMat: 'al6082' }] },
   soon: { propellants: 'alebid', p: [7, 9], families: ['sticks', 'slots', 'bore', 'end', 'star'], stuff: [{ caseMat: 'aluminium', insul: 'silicone', insert: 'graphite', coneMat: 'gphen', closureMat: 'al6082' }, { caseMat: 'glass', insul: 'silicone', coneMat: 'block', closureMat: 'steel' }] },
   smoke: { propellants: 'ckhf', p: [7, 9], families: ['star', 'bore', 'slots', 'end', 'rod', 'sticks'], stuff: [{ caseMat: 'd6ac' }] },
-  short: { propellants: 'gbea', p: [10, 8], families: ['slots', 'star', 'bore', 'rod', 'end'], stuff: [{ caseMat: 'maraging', insert: 'cc' }, { caseMat: 'd6ac' }] },
+  short: { propellants: 'gbea', p: [10, 8], families: ['slots', 'star', 'bore', 'rod', 'end'], stuff: [{ caseMat: 'maraging', insert: 'fine' }, { caseMat: 'd6ac' }] },
   sure: { propellants: 'jadc', p: [6, 7], families: ['slots', 'bore', 'star', 'end', 'rod'], stuff: [{ caseMat: 'd6ac', make: { look: 'both', proof: 1.2, charge: 'xray' } }] },
 };
 /** For a burn of `time`, the web of a family, held to what it can have, and by how much that misses the time (0: not at all). */
@@ -117,15 +117,17 @@ export function draftOf(d: MotorDesign, q: Ask, family: Family): Draft {
 const limitOf = (q: Ask, key: Extra['key']) => q.rest?.extra.find((e) => e.key === key)?.limit;
 /** The blast tube that a contract asks for, and the hottest that the case may get if its outside has a limit too. */
 const tailOf = (q: Ask): Partial<Idea> => { const t = limitOf(q, 'tail'); return t ? { tubeL: Math.ceil((20 * t) / q.od + 0.01) / 20, tubeA: 3 } : {}; }, coolest = (q: Ask) => Math.min(orderOf(q).tCase, limitOf(q, 'skin') ?? Infinity);
+/** What the throat is made of: dense graphite where the burn is long or the order has a line for the throat, and tungsten where that opens too far. Graphite of the plain kind does for the rest. */
+const HARDER = { insert: 'tungsten' }, throatFor = (q: Ask, long: boolean, time: number): { insert?: string } => (time > 25 ? HARDER : long || limitOf(q, 'wear') !== undefined ? { insert: 'fine' } : {});
 /** Sizes one trial. A draft that misses a line by a little is sized again, with another web for the time, more room for heat or impulse, or a shorter cone. */
 function build(t: Trial, q: Ask): Draft | null {
   let web = 1, heat = ROOM.heat, more = ROOM.impulse, exit = 0.46, best: MotorDesign | null = null, least = Infinity, was = Infinity; const o = orderOf(q), end = t.family === 'end';
-  const throat = end || q.time > 12 ? { insert: q.time > 25 ? 'tungsten' : 'cc' } : q.rest?.extra.some((e) => e.key === 'wear') ? { insert: t.role === 'cheap' || t.role === 'soon' ? 'fine' : 'cc' } : {}; // graphite does not live through a long burn
+  let throat = throatFor(q, end || q.time > 12, q.time);
   for (let i = 0; i < 5; i++) {
     const s = shapeOf(t.family, end ? 0 : webFor(t.family as Plain, t.propellant, t.p, q, web).web, q.od), L = lengthFor(s, t.propellant, t.p, q).L, segments = t.family === 'bore' ? Math.min(6, Math.max(1, Math.round(L / (1.75 * q.od)))) : 1;
     const d = sizeMotor({ caseMat: 'd6ac', make: {}, joint: 'thread', closureMat: 'al', ...t.stuff, ...throat, ...tailOf(q), propellant: t.propellant, p20: t.p, port: s.port, segments, ends: s.ends }, { od: q.od, impulse: q.impulse * 1e3 * more, tCold: q.cold, tHot: q.hot, burstFactor: q.factor * ROOM.factor, tCase: coolest(q) - heat, exit }, i ? 4 : 2); if (!d) break; // the first is only to see how long it burns
     const f = factsOf(d), long = q.time / f.time, rich = f.impulse / q.impulse; if (!end && (!i || (i < 3 && Math.abs(Math.log(long)) > 0.06))) { web *= long; best ??= d; continue; }
-    const miss = review(d, f.bb, o).checks.filter((c) => !c.pass && !OWN.has(c.key)).map(missOf), far = miss.reduce((a, m) => a + 0.2 + Math.abs(Math.log(m.by)), 0) + Math.max(0, rich - 1.08), by = (key: string) => miss.find((m) => m.key === key)?.by; if (far < least) { least = far; best = d; } if (!far || far > 0.98 * was) break; was = far; if (!miss.length) { more *= 1.03 / rich; continue; }
+    const miss = review(d, f.bb, o).checks.filter((c) => !c.pass && !OWN.has(c.key)).map(missOf), far = miss.reduce((a, m) => a + 0.2 + Math.abs(Math.log(m.by)), 0) + Math.max(0, rich - 1.08), by = (key: string) => miss.find((m) => m.key === key)?.by; if (far < least) { least = far; best = d; } if (!far) break; if (by('wear') && throat !== HARDER) { throat = HARDER; continue; } if (far > 0.98 * was) break; was = far; if (!miss.length) { more *= 1.03 / rich; continue; }
     const I = by('impulse'), h = by('heat'), e = by('nozzle'); if (miss.some((m) => !['impulse', 'heat', 'nozzle', 'burnMin', 'burnMax'].includes(m.key))) break; if (I) more *= 1.005 / I; if (h) heat += (h - 1) * o.tCase + 5; if (e) exit += 0.12; if (!end && (by('burnMin') || by('burnMax'))) web *= long;
   } return best && draftOf(best, q, t.family);
 }
@@ -140,13 +142,13 @@ const KIN: Record<Kind, Family> = { star: 'star', slots: 'slots', bore: 'bore', 
 const shifted = (p: Idea['port'], by: number): Idea['port'] => (p.kind === 'star' ? { ...p, tipD: p.tipD + by, valleyD: p.valleyD + by * (p.valleyD / p.tipD) } : p.kind === 'slots' ? { ...p, slotD: p.slotD + by } : p.kind === 'circular' ? { ...p, d: p.d + by } : p.kind === 'rod' ? { ...p, boreD: p.boreD + by } : p);
 /** Builds what looks good on paper: sized twice, the second time for the liner that it really needs, and once more with more room if it misses the impulse, the heat, the jet or the strength by a little. */
 function buildGuess(g: Guess, q: Ask, stuff: Partial<Idea>, D: number): (Built<MotorDesign> & { family: Family }) | null {
-  const { shape: s, aft } = g, o = orderOf(q), long = g.is.time > 12 || s.kind === 'end', throat = g.is.time > 25 ? { insert: 'tungsten' } : long || limitOf(q, 'wear') ? { insert: 'cc' } : {}, k = q.od / 200; let port = s.port, rear = s.rear, more = ROOM.impulse, heat = ROOM.heat / 2, strong = ROOM.factor, exit = aft.exit ?? 0.46, best: (Built<MotorDesign> & { family: Family }) | null = null;
+  const { shape: s, aft } = g, o = orderOf(q), k = q.od / 200; let throat = throatFor(q, g.is.time > 12 || s.kind === 'end', g.is.time), port = s.port, rear = s.rear, more = ROOM.impulse, heat = ROOM.heat / 2, strong = ROOM.factor, exit = aft.exit ?? 0.46, best: (Built<MotorDesign> & { family: Family }) | null = null;
   for (let i = 0; i < 4; i++) {
     const segments = s.kind === 'bore' ? Math.min(6, Math.max(1, Math.round(g.is.charge / (1.75 * q.od)))) : 1;
     const d = sizeMotor({ caseMat: 'd6ac', make: {}, joint: 'thread', closureMat: 'al', ...stuff, ...throat, ...tailOf(q), ...aft.idea, propellant: g.propellant, p20: g.p, port, segments, ends: s.ends, ...(rear ? { rear, two: true } : {}) }, { od: q.od, impulse: q.impulse * 1e3 * more, tCold: q.cold, tHot: q.hot, burstFactor: q.factor * strong, tCase: coolest(q) - heat, exit }, i ? 4 : 2); if (!d) return best;
     if (!i && s.kind !== 'end') { const by = grainOd(d) / k - D; if (Math.abs(by) > 0.8) { port = shifted(port, by); if (rear) rear = { ...rear, port: { ...(shifted(rear.port, by) as typeof rear.port), ...(rear.port.kind === 'slots' && port.kind === 'circular' ? { coreD: port.d } : {}) } as typeof rear.port }; } continue; }
     const f = factsOf(d), miss = review(d, f.bb, o).checks.filter((c) => !c.pass), far = miss.reduce((a, c) => a + 0.2 + Math.abs(Math.log(c.is / c.need || 9)), 0); if (!best || far < best.far) best = { it: d, family: KIN[s.kind], far, did: { time: f.time, length: f.length, port: f.port, boost: f.boost, sustain: f.sustain, level: f.f.areaRatio } };
-    const by = (key: string) => { const c = miss.find((m) => m.key === key); return c && c.is / c.need; }, I = by('impulse'), h = by('heat') ?? by('skin'), e = by('nozzle'), b = by('burst'); if (!far || miss.some((c) => !['impulse', 'heat', 'skin', 'nozzle', 'burst'].includes(c.key))) break; if (I) more *= 1.005 / I; if (h) heat += (h - 1) * coolest(q) + 5; if (e) exit += 0.12; if (b) strong *= 1.01 / b;
+    const by = (key: string) => { const c = miss.find((m) => m.key === key); return c && c.is / c.need; }, I = by('impulse'), h = by('heat') ?? by('skin'), e = by('nozzle'), b = by('burst'); if (by('wear') && throat !== HARDER) { throat = HARDER; continue; } if (!far || miss.some((c) => !['impulse', 'heat', 'skin', 'nozzle', 'burst'].includes(c.key))) break; if (I) more *= 1.005 / I; if (h) heat += (h - 1) * coolest(q) + 5; if (e) exit += 0.12; if (b) strong *= 1.01 / b;
   } return best;
 }
 

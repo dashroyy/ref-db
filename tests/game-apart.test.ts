@@ -32,10 +32,10 @@ test('a motor of a batch: its build, its flaw and nothing else', () => {
 });
 
 test('each thing that the player sets has its own line, and only then', () => {
-  assert.deepEqual(keysOf(run({ tempC: 20, outside: P_AMB, wear: 0.1, erosion: 1 }).a!), ['bench', 'gauge', 'read'], 'nothing was changed'); assert.deepEqual(keysOf(run({ tempC: 20, wear: 0.4 }).a!), ['bench', 'wear', 'gauge', 'read']); assert.deepEqual(keysOf(run({ tempC: 20, outside: 0.02 }).a!), ['bench', 'air', 'plan', 'gauge', 'read']);
+  assert.deepEqual(keysOf(run({ tempC: 20, outside: P_AMB, wear: 1, erosion: 1 }).a!), ['bench', 'gauge', 'read'], 'nothing was changed'); assert.deepEqual(keysOf(run({ tempC: 20, wear: 3 }).a!), ['bench', 'wear', 'gauge', 'read']); assert.deepEqual(keysOf(run({ tempC: 20, outside: 0.02 }).a!), ['bench', 'air', 'plan', 'gauge', 'read']);
   const hot = run({ tempC: 60 }).a!.lines.find((l) => l.key === 'temp')!; assert.ok(hot.v.peak > 0 && hot.v.time < 0 && hot.v.thrust > 0 && Math.abs(hot.v.impulse) < 2); assert.match(hot.why, /5\.3% faster/); assert.match(run({ tempC: -40 }).a!.lines[1].why, /7\.5% more slowly/);
   const one = { rate: 1, area: 1, throat: 1, wall: 1, strength: 1 }, plain = fire(SANDBOX, { tempC: 20 }, bb); for (const more of [{ rate: 1.01 }, { area: 1.01 }, { throat: 0.99 }]) { const f = fire(SANDBOX, { tempC: 20, built: { ...one, ...more } }, bb); assert.ok(f.peak > plain.peak && f.action < plain.action, `${JSON.stringify(more)} raises the pressure and shortens the burn, as the page says`); }
-  const worn = run({ tempC: 20, wear: 0.5 }).a!.lines.find((l) => l.key === 'wear')!; assert.ok(worn.v.impulse < 0 && worn.v.peak <= 0, 'a throat that opens faster loses thrust'); assert.equal(run({ tempC: 20, wear: 0.3, erosion: 1.5 }).a!.notes.some((t) => t.startsWith('Several things')), true);
+  const worn = run({ tempC: 20, wear: 3 }).a!.lines.find((l) => l.key === 'wear')!; assert.ok(worn.v.impulse < 0 && worn.v.peak <= 0, 'a throat that opens faster loses thrust'); assert.equal(run({ tempC: 20, wear: 2, erosion: 1.5 }).a!.notes.some((t) => t.startsWith('Several things')), true);
 });
 
 test('what the trace shows and what it does not: by the ± of the reading', () => {

@@ -3,12 +3,12 @@
 // Which kinds there are: today's nozzle, with a straight cone or a contoured one; two to six small ones in a flat closure; one that reaches into the case; one at the end of a blast tube.
 import { closurePlate } from '../closures.ts';
 import type { Station } from './heat.ts';
-import { closureOf, coneOf, insertOf, pinsOf, ringOf, strengths, type MotorDesign } from './motor.ts';
+import { closureOf, coneOf, insertWall, lined, liningOf, pinsOf, ringOf, strengths, type MotorDesign } from './motor.ts';
 import { at200, caseRi, liningOd, sizeOf } from './size.ts';
-import { bellOnly, oneOf, shaped, special, volumeOf, wallAt, wideOf, type One, type Pt } from './nozzlepath.ts';
+import { bellOnly, oneOf, shaped, special, wallAt, wideOf, type Pt } from './nozzlepath.ts';
 import type { Piece } from './outline.ts';
 import { EDGE } from './pins.ts';
-import { INSERTS, metalWord } from './stock.ts';
+import { metalWord } from './stock.ts';
 
 const Ro = 100, held = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -65,16 +65,9 @@ export function closureShape(real: MotorDesign) {
 }
 
 // ---- the parts that see the gas ----
-/** An insert of a heavy metal is a sleeve in a graphite block, because a solid one would be very heavy: 30% of the insert is the metal. */
-const LINING = 0.3, lined = (d: MotorDesign) => insertOf(d).heat.rho > 5000;
-/** The share of the way through the insert at which the metal ends, from its share of the volume. 1 for an insert of one material. */
-function liningOf(d: MotorDesign, o: One) {
-  if (!lined(d)) return 1; const own = o.path.slice(o.lip, o.after + 1), part = (k: number) => volumeOf([...own, ...own.slice().reverse().map(([x, r]): Pt => [x, r + k * (o.ins(x) - r)])]), all = part(1); let lo = 0, hi = 1;
-  for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (part(m) < LINING * all) lo = m; else hi = m; } return hi;
-}
-/** The parts of one nozzle that wear, of a 200 mm motor. `worn`: how much the wall has gone back at a place along the axis, mm. `backing` is there for a lined insert only. */
-export function wearing(real: MotorDesign, worn: (x: number) => number): { insert: Pt[]; backing: Pt[] | null; cone: Pt[] } {
-  const d = at200(real), o = oneOf(real), { path, throatX: T, exitX: X, lip, after, q: k, ins, out } = o, A = T + 24 * k, share = liningOf(d, o), q = path.map(([x, r]): Pt => [x, Math.min(r + worn(x), (x > A + 0.1 * k ? out(x) : ins(x)) - 0.8 * k)]), line = path.slice(lip, after + 1).reverse().map(([x, r]): Pt => [x, r + share * (ins(x) - r)]), rim: Pt[] = [[A, ins(A)], [T - 36 * k, ins(T - 36 * k)]];
+/** The parts of one nozzle that wear, of a 200 mm motor. `worn`: how much the wall has gone back at a place along the axis, mm, less than 0 under a deposit. `also`: places at which the line needs a point, because the loss changes there. `backing` is there for a sleeve of metal, whose room graphite fills, and behind a thin insert, where phenolic does. */
+export function wearing(real: MotorDesign, worn: (x: number) => number, also: number[] = []): { insert: Pt[]; backing: Pt[] | null; cone: Pt[] } {
+  const d = at200(real), o = oneOf(real), { throatX: T, exitX: X, q: k, ins, out } = o, more = also.filter((x) => x > o.path[0][0] && x < X && !o.path.some(([v]) => Math.abs(v - x) < 1e-3)).map((x): Pt => [x, wallAt(o.path, x)]), path = more.length ? [...o.path, ...more].sort((a, b) => a[0] - b[0]) : o.path, lip = path.indexOf(o.path[o.lip]), after = path.indexOf(o.path[o.after]), A = T + 24 * k, share = liningOf(d, o), q = path.map(([x, r], i): Pt => [x, Math.min(r + worn(x), (x > A + 0.1 * k ? out(x) : share < 1 && i >= lip ? r + share * (ins(x) - r) : ins(x)) - 0.8 * k * share)]), line = path.slice(lip, after + 1).reverse().map(([x, r]): Pt => [x, r + share * (ins(x) - r)]), rim: Pt[] = [[A, ins(A)], [T - 36 * k, ins(T - 36 * k)]];
   const back: Pt[] = shaped(d) ? path.slice(after + 1).filter(([x]) => x > A + 0.5 * k).reverse().map(([x]): Pt => [x, out(x)]) : [[X, out(X)]]; return { insert: [...q.slice(lip, after + 1), ...(share < 1 ? line : rim)], backing: share < 1 ? [...line.slice().reverse(), ...rim] : null, cone: [...q.slice(after), ...back, [A + 0.2 * k, out(A)]] };
 }
 
@@ -82,7 +75,7 @@ export function wearing(real: MotorDesign, worn: (x: number) => number): { inser
 export function solidsAft(real: MotorDesign): Piece[] {
   const d = at200(real), o = oneOf(real), { path, q, throatX: T, exitX: X, lip, n, ins, sleeve, out } = o, j = jointOf(real), list: Piece[] = [], many = n > 1 ? { n, at: o.pitch } : {}, add = (part: Piece['part'], stuff: Piece['stuff'], outline: Pt[], more: Partial<Piece> = {}) => { list.push({ part, stuff, outline, ...more }); };
   const L = d.grainLength / 2, Ri = caseRi(d), t0 = closurePlateOf(real), A = T + 24 * q, F = T - 36 * q, shell = (x: number) => (x <= A ? sleeve(x) : out(x));
-  const hot = () => { const h = wearing(real, () => 0); add('throat', 'insert', h.insert, many); if (h.backing) add('throat', 'backing', h.backing, many); add('cone', 'cone', h.cone, many); };
+  const hot = () => { const h = wearing(real, () => 0); add('throat', 'insert', h.insert, many); if (h.backing) add('throat', lined(d) ? 'backing' : 'wrap', h.backing, many); add('cone', 'cone', h.cone, many); };
   if (!special(d) || bellOnly(d)) {
     const c = closureShape(real); add('closure', 'closure', [...c.outer.slice().reverse(), c.rim, ...edgeOf(real, j, c.rim[0]), [c.start, Ri - 0.1], ...c.inner]);
     add('throat', 'wrap', [...path.slice(0, 4), ...c.inner.slice(0, 4).reverse()]); add('throat', 'wrap', [[F, ins(F) + 0.1], [A, ins(A) + 0.1], [A, sleeve(A)], [F, 60.8 + wideOf(d)]]); hot(); return list;
@@ -117,14 +110,18 @@ export function solidsAft(real: MotorDesign): Piece[] {
   hot(); return list;
 }
 
-/** The wall behind the gas at places along one nozzle, for the heat model: rings round the gas, one of them at the throat. `count`: how many places. */
-export function stationsAft(real: MotorDesign, path: Pt[], throatX: number, exitX: number, count: number): Station[] {
-  const k = sizeOf(real), d = at200(real), o = oneOf(real), g = Math.sqrt(o.n), insert = insertOf(d).heat, wrap = coneOf(d).heat, metal = closureOf(d).heat, x0 = path[0][0], share = liningOf(d, o), atThroat = Math.round(((throatX - x0) / (exitX - x0)) * (count - 1)), plain = !special(d) || bellOnly(d), long = 60 * o.q * k;
+/** The wall behind the gas at any place along one nozzle, mm from the middle of the charge. `insert`: is it that of the insert, or else of the phenolic in front of it or of the cone? */
+export function wallAft(real: MotorDesign, path: Pt[], throatX: number): (x: number) => Pick<Station, 'ratio' | 'layers'> & { r: number; insert: boolean } {
+  const k = sizeOf(real), d = at200(real), o = oneOf(real), g = Math.sqrt(o.n), wrap = coneOf(d).heat, metal = closureOf(d).heat, x0 = path[0][0], plain = !special(d) || bellOnly(d), long = 60 * o.q * k;
   const Rg = liningOd(real) / 2, back: Pt[] = [[x0, Rg], [throatX - 64 * k, inletR(d) * k], [throatX - 50 * k, kneeOf(d) * k], [throatX - 36 * k, (61 + wideOf(d)) * k], [throatX + 24 * k, o.out(o.throatX + 24 * o.q) * k]];
-  return Array.from({ length: count }, (_, i) => {
-    const x = special(d) && i === atThroat ? throatX : x0 + ((exitX - x0) * i) / (count - 1), u = x / k, wide = wallAt(path, x), nose = u >= o.throatX - 36 * o.q - 1e-9, r = nose ? wide / g : wide, carbon = nose && u <= o.throatX + 24 * o.q + 1e-9;
+  return (x) => {
+    const u = x / k, wide = wallAt(path, x), nose = u >= o.throatX - 36 * o.q - 1e-9, r = nose ? wide / g : wide, carbon = nose && u <= o.throatX + 24 * o.q + 1e-9;
     // behind the gas in front of the insert: today's funnel, or 10 mm of phenolic on the closure, or the liner of the tube on its wall
-    const t = Math.max(3, plain ? (carbon || !nose ? wallAt(back, x) : o.out(u) * k) - r : carbon ? o.sleeve(u) * k - r : nose ? o.out(u) * k - r : o.tube && u > o.tube[0] ? o.liner * k : 10 * k), body = Math.max(2, t - 7 * o.q * k), behind = o.tube && !nose && u > o.tube[0] ? tubeWall(real) : plain || nose ? 25 * o.q : closurePlateOf(real);
-    return { ratio: (wide / (real.throatD / 2)) ** 2, r, throat: i === atThroat, layers: [...(carbon ? [{ m: insert, t: share * body }, ...(share < 1 ? [{ m: INSERTS.graphite.heat, t: (1 - share) * body }] : []), { m: wrap, t: 7 * o.q * k }] : [{ m: wrap, t }]), ...(x < throatX + long ? [{ m: metal, t: behind * k }] : [])] };
-  });
+    const t = Math.max(3, plain ? (carbon || !nose ? wallAt(back, x) : o.out(u) * k) - r : carbon ? o.sleeve(u) * k - r : nose ? o.out(u) * k - r : o.tube && u > o.tube[0] ? o.liner * k : 10 * k), behind = o.tube && !nose && u > o.tube[0] ? tubeWall(real) : plain || nose ? 25 * o.q : closurePlateOf(real);
+    return { ratio: (wide / (real.throatD / 2)) ** 2, r, insert: carbon, layers: carbon ? insertWall(real, u, r) : [{ m: wrap, t }, ...(x < throatX + long ? [{ m: metal, t: behind * k }] : [])] }; // where the insert stands, the wall is that of the wear during the burn (motor.ts)
+  };
+}
+/** The same at places along one nozzle, for the heat model: rings round the gas, one of them at the throat. `count`: how many places. */
+export function stationsAft(real: MotorDesign, path: Pt[], throatX: number, exitX: number, count: number): Station[] {
+  const at = wallAft(real, path, throatX), x0 = path[0][0], atThroat = Math.round(((throatX - x0) / (exitX - x0)) * (count - 1)), own = special(at200(real)); return Array.from({ length: count }, (_, i) => { const { ratio, r, layers } = at(own && i === atThroat ? throatX : x0 + ((exitX - x0) * i) / (count - 1)); return { ratio, r, throat: i === atThroat, before: i < atThroat, layers }; });
 }

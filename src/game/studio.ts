@@ -1,7 +1,7 @@
 // The design studio: the motor in a dark room under large soft lights, with a cutaway, an exploded view, the burn-back
 // a one-dimensional flow view, a map of when each part of the charge burns, and the wear of the throat.
 import * as THREE from 'three';
-import { buildMotor, domeOf, gasWall, nozzlePath, overall, piecesOf, sectionOf, sizeOf, spaceOf, wallAt, wearAt, FULL, type Motor, type PartKey, type Pt } from './geometry.ts';
+import { buildMotor, domeOf, gasWall, nozzlePath, overall, piecesOf, sectionOf, sizeOf, spaceOf, wallAt, FULL, type Motor, type PartKey, type Pt, type Worn } from './geometry.ts';
 import { chargeMesh, webField, webGrid, type ChargeMesh, type Cut } from './chargemesh.ts';
 import { bandOf, sizeLines, type Body, type V3 } from '../lib/game/view.ts';
 import type { BurnMap } from '../lib/grain.ts';
@@ -12,14 +12,14 @@ import { gasTemp } from '../lib/game/heat.ts';
 import { TONE_GLSL, untone as lightOf } from '../lib/game/tone.ts';
 import { sectorOf } from '../lib/grain3d.ts';
 import { pressureRatio } from '../lib/nozzle.ts';
-import { clock, dress, faces, ownMaterials, type Materials } from './materials.ts';
+import { clock, dress, faces, ownMaterials, cutTone, type Materials } from './materials.ts';
 import { boresAt, gasAt } from '../lib/game/chamber.ts';
 import { caseWall } from '../lib/game/outline.ts';
 import { oneOf } from '../lib/game/nozzlepath.ts';
 import { gridFor } from '../lib/game/site.ts';
 import { makeFigure, PERSON } from './figure.ts';
 import { makeBeside } from './beside.ts';
-import { endInsulOf, frameAt, grainOd, isPlain, liningOd, machAt, nozzlesOf, portRadii, propOf, caseRi, type Firing, type MotorDesign } from '../lib/game/motor.ts';
+import { endInsulOf, frameAt, grainOd, isPlain, nozzlesOf, liningOd, machAt, portRadii, propOf, caseRi, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 
 /** Light for the reflections: soft boxes in a dark room, made into an environment map. */
 export function studioEnvironment(renderer: THREE.WebGLRenderer) {
@@ -47,8 +47,6 @@ export const untone = (rgb: readonly number[]) => new THREE.Vector3(...lightOf(r
 
 export type FlowOf = 'mach' | 'temp' | 'press';
 const BACK = [[0.145, 0.153, 0.161], [0.235, 0.247, 0.259]]; // the background, at the top and at the foot of the picture, sRGB
-/** Exaggeration of the wear, so that a millimetre can be seen. */
-export const WEAR_X = 8;
 
 export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Texture) {
   const field = makeField(), M = ownMaterials(shared); radiating(M, field); faces(M, 0.16);
@@ -191,14 +189,19 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     endFace({ n: m, h, dist }, (w) => tail(w / k), L + 0.3);
   };
 
-  // Wear: the material that has gone, in red on the cut faces, and the nozzle as it was drawn, as a line
-  const wearGeo = new THREE.BufferGeometry(), wear = new THREE.Group(), wearLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4f4f1 })); let wearOn = false, wearNow = 0;
-  wear.add(new THREE.Mesh(wearGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.16, 0.08), side: THREE.DoubleSide, transparent: true, opacity: 0.8 })), wearLine); wear.visible = false; root.add(wear);
+  // Wear: the wall as it was drawn, as a thin line; what is lost behind it, down to the wall as it is now, which keeps its own material; and what froze on it. The caller has drawn it larger than it is, and says by how much
+  const flat = (color: THREE.ColorRepresentation, opacity: number) => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  const wear = new THREE.Group(), gone = flat(0x8e2c1a, 0.62), frozen = flat(0xe0a92e, 1), wearLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4f4f1 })); let wearOn = false, wearNow: Worn | null = null;
+  wear.add(gone, frozen, wearLine); wear.visible = false; root.add(wear);
   const setWear = () => {
-    const k = wearOn ? wearNow * WEAR_X : 0; cut?.setWear(k); wear.visible = wearOn; if (!wearOn) return;
-    const at = wearAt(design, path, throatX, k), p: number[] = [], ix: number[] = [], l: number[] = [], m = 60, w = 1 / Math.sqrt(nozzlesOf(design)), x0 = throatX - 36 * w * sizeOf(design); let o0 = 0;
-    TH.forEach((th, e) => { for (const side of !off ? [1] : through[e] ? [1, -1] : []) { for (let i = 0; i <= m; i++) { const x = x0 + ((exitX - x0) * i) / m, r = bell(x), o = o0 + 2 * i; for (const v of [off + side * r, off + side * (r + w * at(x))]) p.push(x / 1000, (v / 1000) * Math.cos(th), (v / 1000) * Math.sin(th)); if (i < m) { ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } if (i) { const q = p.length - 6, u = q - 6; l.push(p[u], p[u + 1], p[u + 2], p[q], p[q + 1], p[q + 2]); } } o0 += 2 * m + 2; } });
-    wearGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); wearGeo.setIndex(ix); wearGeo.computeBoundingSphere(); wearLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); wearLine.geometry.computeBoundingSphere();
+    cut?.setWear(wearOn ? wearNow : null); const q = wearNow; wear.visible = wearOn && !!q; if (!wearOn || !q) return;
+    const x0 = off ? lipX : path[0][0], xs = [...new Set([x0, exitX, ...path.map(([x]) => x), ...q.xs])].filter((x) => x >= x0 && x <= exitX).sort((a, b) => a - b), n = xs.length, l: number[] = [], bands = [[gone, (v: number) => [0, Math.max(0, v)]], [frozen, (v: number) => [Math.min(0, v), 0]]] as const;
+    for (const [mesh, of] of bands) {
+      const p: number[] = [], ix: number[] = []; let o = 0; TH.forEach((th, e) => { for (const side of !off ? [1] : through[e] ? [1, -1] : []) { xs.forEach((x, i) => { const r = bell(x), [a, b] = of(q.at(x)); for (const v of [off + side * (r + a), off + side * (r + b)]) p.push(x / 1000, (v / 1000) * Math.cos(th), (v / 1000) * Math.sin(th)); if (i) ix.push(o + 2 * i - 2, o + 2 * i - 1, o + 2 * i, o + 2 * i - 1, o + 2 * i + 1, o + 2 * i); }); o += 2 * n; } });
+      mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); mesh.geometry.setIndex(ix); mesh.geometry.computeBoundingSphere();
+    }
+    TH.forEach((th, e) => { for (const side of !off ? [1] : through[e] ? [1, -1] : []) xs.forEach((x, i) => { const v = off + side * bell(x), at = [x / 1000, (v / 1000) * Math.cos(th), (v / 1000) * Math.sin(th)]; l.push(...at); if (i && i < n - 1) l.push(...at); }); });
+    wearLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); wearLine.geometry.computeBoundingSphere();
   };
 
   // highlight of the selected part
@@ -224,7 +227,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   /** The motor that is on the screen. It is built here if it is not there yet. */
   const active = () => {
     const was = section ? cut : whole; if (was) { was.setWeb(web, section ? burning * dim() : burning, webs); return was; } const m = buildMotor(design, M, section ? sectionOf(design) : FULL); if (section) cut = m; else whole = m; root.add(m.group);
-    if (explode > 1e-3) m.explode(explode); m.setWeb(web, section ? burning * dim() : burning, webs); if (section && wearOn) m.setWear(wearNow * WEAR_X); if (tracing) trace(m); fresh = true; return m;
+    if (explode > 1e-3) m.explode(explode); m.setWeb(web, section ? burning * dim() : burning, webs); if (section && wearOn) m.setWear(wearNow); if (tracing) trace(m); fresh = true; return m;
   };
   // For the infrared camera, where a motor that is still cold is as dark as the room: the edges of the parts, a little warmer than what is behind them
   const edgeM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uView: { value: 0 } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z -= 4e-4 * gl_Position.w; }', fragmentShader: 'uniform float uView; void main(){ if (abs(uView - 1.0) > 0.5) discard; gl_FragColor = vec4(60.0, 0.0, 0.0, 1.0); }' }); // the picture of that camera holds °C
@@ -275,6 +278,9 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
       const o = only ? null : beside.over; if (o) by.push(...[o.x0, o.x1].flatMap((x) => Array.from({ length: 12 }, (_, i) => to(x, o.y + o.r * Math.cos((i * Math.PI) / 6), o.r * Math.sin((i * Math.PI) / 6)))));
       return [...by, ...Object.entries(s).filter(([p]) => !only || only.includes(p as PartKey)).flatMap(([, q]) => [q.x0, q.x1].flatMap((x) => Array.from({ length: 12 }, (_, i) => to(x, q.r * Math.cos((i * Math.PI) / 6), q.r * Math.sin((i * Math.PI) / 6))))), ...(toward ? sizeLines(body(), [1e3 * toward[0], 1e3 * toward[1], 1e3 * toward[2]]).filter((q) => !only || q.key === 'dia').flatMap((q) => [q.a, q.b, ...q.ext.map((e) => e[1])]).map((e) => to(...(e as [number, number, number]))) : [])];
     },
+    /** The wall of the nozzle on the upper cut face, from before the insert to the exit, for the view of its wear; and the colours of its two materials there. */
+    wallAround(): V3[] { const m = middle(), k = sizeOf(design) / Math.sqrt(nozzlesOf(design)), a = Math.max(path[0][0], throatX - 66 * k) / 1000, b = exitX / 1000, R = Math.max(bell(exitX), bell(throatX) + 40 * k) / 1000, o = off / 1000; return [a, b].flatMap((x) => [Math.max(0, o - R), o + R].map((y): V3 => [-0.0155 + fitTo * (x - m), fitTo * y, 0])); },
+    get tones() { return { insert: cutTone(M.graphite), cone: cutTone(M.cone) }; },
     /** Draw the edges of the parts in the infrared view. */
     setTrace(v: boolean) { tracing = v; if (v) trace(active()); },
     /** Where the parts are now, in the axes of the motor (m), and the shadows: true once after something has moved. */
@@ -282,7 +288,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     /** A point on the axis (mm) in the scene, after the zoom to the new size has ended. */
     axisAt: (x: number) => { const o = overall(design); return -0.0155 + fitTo * (x / 1000 - (o.head + o.exitX) / 2000); }, get fitTo() { return fitTo; }, settle() { fit = fitTo; mid = middle(); place(); }, hold(v: boolean) { held = v; }, toWorld: (p: THREE.Vector3) => root.localToWorld(p),
     setBurnMap(v: boolean) { const was = mapMesh.visible; mapMesh.visible = v; if (v) { section = true; drawMap(); } if (v || was) show(); }, setNow(t: number) { mapU.uNow.value = t; },
-    setWear(v: boolean) { wearOn = v; if (v) { section = true; show(); } setWear(); }, wear(k: number) { if (Math.abs(k - wearNow) < 0.004 && k > 0) return; wearNow = k; setWear(); },
+    setWear(v: boolean) { wearOn = v; if (v) { section = true; show(); } setWear(); }, /** The wall now, drawn larger than it is (wearview.ts), or null for the wall as it was made. */ wear(q: Worn | null) { if (q === wearNow) return; wearNow = q; setWear(); },
     setFlowOf(v: FlowOf) { of = v; updateFlow(web); }, get bore() { return caseRi(design); },
     pickable: () => active().group,
     /** The highlight is bright at first and then almost goes, so that the material of the part can be seen. */

@@ -3,8 +3,8 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { CONTRACT, burnBackOf, choose, fieldsOf, getField, rangeOf, review, reviewSteps, setField, toContract, type Check, type Order } from '../src/lib/game/contract.ts';
-import { EDGE, FORE_SAYS, forecastOf, forecastSteps, justShare, lineOfLoss, makeAsker, marksOf, othersOf, sayFore, sayJust, shortOf, spareSays, turnsOf } from '../src/lib/game/forecast.ts';
-import { planOf, termsOf } from '../src/lib/game/making.ts';
+import { EDGE, FORE_SAYS, forecastOf, forecastSteps, lineOfLoss, makeAsker, marksOf, othersOf, sayFore, sayJust, shortOf, spareSays, turnsOf } from '../src/lib/game/forecast.ts';
+import { CHANCE, planOf, termsOf } from '../src/lib/game/making.ts';
 import { cautionOf, lostOf } from '../src/lib/game/path.ts';
 import { swap } from '../src/lib/game/swap.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
@@ -109,24 +109,24 @@ test('joined with the caution and the lessons: a forecast speaks of the lines al
 });
 
 /** The second beginner's contract 1, as the journal has it: wound aramid, the insulation put right, and then the charge and the throat. `throat` moves the impulse by hairs. */
-const atTheTick = (throat: number) => { const m = MISSIONS[0]; let d = swap(m.draft, choiceOf('caseMat'), 'aramid', true, 32).design; for (const [k, v] of [['endInsulation', 6.7], ['insulation', 1.5], ['grainLength', 720], ['throatD', throat]] as const) d = setField(d, k, v); return { d, o: m.order, t: termsOf(null, m.order) }; };
+const atTheTick = (throat: number) => { const m = MISSIONS[0]; let d = swap(m.draft, choiceOf('caseMat'), 'aramid', true, 32).design; for (const [k, v] of [['endInsulation', 6.9], ['insulation', 1.7], ['grainLength', 725], ['throatD', throat]] as const) d = setField(d, k, v); return { d, o: m.order, t: termsOf(null, m.order) }; };
 
 for (const m of MISSIONS) test(`the risk in a forecast is that of the check: ${m.name}, with every change`, () => {
   const t = termsOf(null, m.order); let n = 0, back = 0; for (const d of [m.draft, m.chief, ...changesOf(m.draft), ...changesOf(m.chief).slice(0, 8)]) {
     const there = structuredClone({ d, o: m.order, t }), f = forecastOf(there.d, there.o, undefined, there.t), l = lostOf(d, planOf(d, burnBackOf(d, 240, 96), t)); n++; // the worker against the plan that the card works out after a check
     assert.deepEqual(f.lost, l, `${m.name} ${n}: the same losses`); assert.deepEqual(cautionOf(f.lost, d), cautionOf(l, d), 'a caution in the forecast is the caution of the check, and none is none'); if (cautionOf(l, d)) back++;
-    for (const j of f.just) { assert.ok(f.checks.find((c) => c.key === j.key)!.pass, 'only a line that is met is met only just'); assert.ok(j.share >= justShare(m.order.qty)); }
+    for (const j of f.just) { assert.ok(f.checks.find((c) => c.key === j.key)!.pass, 'only a line that is met is met only just'); assert.ok(j.any >= CHANCE.dear); }
     if (f.checks.every((c) => c.pass) && l.back && l.key === 'short') assert.ok(f.just.some((j) => j.key === 'impulse'), 'a batch that comes back for its impulse has the line marked');
   }
   assert.ok(n > 20, `${n} designs, ${back} with a caution`);
 });
 
 test('the tick leads to the edge no more: a line that is met with too little spare for the batch says so, and what spare the batch needs', () => {
-  const far = atTheTick(53.8), near = atTheTick(54.2), edge = atTheTick(54.6), of = (q: ReturnType<typeof atTheTick>) => forecastOf(q.d, q.o, undefined, q.t), imp = (f: ReturnType<typeof of>) => f.checks.find((c) => c.key === 'impulse')!;
+  const far = atTheTick(54.4), near = atTheTick(54.8), edge = atTheTick(55.1), of = (q: ReturnType<typeof atTheTick>) => forecastOf(q.d, q.o, undefined, q.t), imp = (f: ReturnType<typeof of>) => f.checks.find((c) => c.key === 'impulse')!;
   const a = of(far), b = of(near), c = of(edge); for (const f of [a, b, c]) assert.ok(f.checks.every((q) => q.pass), 'every line is met in all three');
   assert.ok(imp(a).is > imp(b).is && imp(b).is > imp(c).is && imp(c).is >= 50 && imp(a).is < 50.4, `${imp(a).is} ${imp(b).is} ${imp(c).is}`);
   assert.deepEqual(a.just, [], 'with spare: no mark'); const jb = b.just.find((j) => j.key === 'impulse')!, jc = c.just.find((j) => j.key === 'impulse')!; assert.ok(jb && jc, 'at the edge: marked');
-  assert.ok(jc.share > jb.share && jb.share >= justShare(12)); assert.ok(Math.abs(jb.spare! - jc.spare!) < 0.05 && jb.spare! > 0.05 && jb.spare! < 0.6, `the spare is a property of the batch, the same wherever the line stands: ${jb.spare} ${jc.spare}`);
+  assert.ok(jc.share > jb.share && jc.any > jb.any && jb.any >= CHANCE.dear); assert.ok(Math.abs(jb.spare! - jc.spare!) < 0.05 && jb.spare! > 0.05 && jb.spare! < 0.6, `the spare is a property of the batch, the same wherever the line stands: ${jb.spare} ${jc.spare}`);
   assert.ok(imp(b).is - 50 < jb.spare! && imp(a).is - 50 >= jb.spare! - 0.02, 'and the mark goes where the line has that spare');
   // the share on paper is that of the plan, within the luck of two samples
   const short = planOf(edge.d, burnBackOf(edge.d), edge.t).risk.short; assert.ok(short > 0 && jc.share / short > 0.5 && jc.share / short < 2, `${jc.share} against ${short}`);

@@ -20,7 +20,7 @@ import type { MotorDesign } from './motor.ts';
 import { moversOf, type Place } from './places.ts';
 import type { Plan } from './plan.ts';
 import { DEAR } from './risk.ts';
-import { mayLose, sentBack, worstOf, type LineKey } from './score.ts';
+import { sentBack, tooMany, worstOf, type LineKey } from './score.ts';
 
 export type Step = 'order' | 'check' | 'change' | 'make' | 'call' | 'fire' | 'deliver';
 /** `tab`: where a press on the step goes. `at`: the place that it shows there, whether the step is due or not. */
@@ -38,12 +38,12 @@ export interface Here {
   call: string[] | 'locked'; own: boolean; gone: 'no' | 'count' | 'burning' | 'held' | 'lost'; batch: null | 'firing' | 'taken' | 'back'; goals?: boolean; nth: number; won: number | null; lost: Lost | null; bid: Worth | null; seen: string[];
   /** The lesson on the bench was opened from a contract, which waits. */ home?: boolean; /** The motor is still the first draft of the order, as it came. */ draft: boolean; /** “Is one change enough?” has been pressed under the first missed line. */ asked: boolean; /** The strip has come back by itself for this order, after three checks that missed a line. */ back: boolean; /** A finger, which cannot rest on an option. */ touch: boolean;
 }
-/** `share`: of all motors, lost to this one cause. `any`: the chance to lose at least one of the batch. `few`: that chance is so small that it is not worth a word. `back`: on average more are lost than the customer takes, which is when the
+/** `share`: of all motors, lost to this one cause. `any`: the chance to lose at least one of the batch. `few`: that chance is so small that it is not worth a word. `back`: on average more are lost than the customer takes (tooMany in score.ts), which is when the
  * foot of the card says so too (risk.ts): then it 'may' send the batch back, or 'will' if that is more likely than not. `spent`: every inspection that looks for this cause is taken already. */
 export interface Lost { key: NonNullable<ReturnType<typeof worstOf>>; wound: boolean; share: string; any: string; /** That chance in the one word of the page: low, moderate, high or very high (chanceWord in making.ts). */ word: string; few: boolean; back: 'may' | 'will' | null; spent: boolean }
 /** Points on paper, without the call. `most`: where most is left to win. */
 export interface Worth { points: number; rival: number; most: LineKey | null }
-export function lostOf(d: MotorDesign, p: Plan): Lost { const k = worstOf(p.risk); return { key: k ?? 'charge', wound: isWound(d), share: percent(!k ? 0 : k === 'short' || k === 'undelivered' ? p.risk[k] : p.risk.by[k]), any: atLeastOne(p), word: chanceWord(p.any), few: !k || p.any < DEAR, back: !k || p.lost <= mayLose(p.qty) ? null : sentBack(Math.min(1, p.lost / p.qty), p.qty) > 0.5 ? 'will' : 'may', spent: (k === 'charge' && makeOf(d).charge === 'both') || (k === 'flaw' && makeOf(d).look === 'both') }; }
+export function lostOf(d: MotorDesign, p: Plan): Lost { const k = worstOf(p.risk); return { key: k ?? 'charge', wound: isWound(d), share: percent(!k ? 0 : k === 'short' || k === 'undelivered' ? p.risk[k] : p.risk.by[k]), any: atLeastOne(p), word: chanceWord(p.any), few: !k || p.any < DEAR, back: !k || !tooMany(p.lost, p.qty) ? null : sentBack(Math.min(1, p.lost / p.qty), p.qty, p.risk.lots?.all) > 0.5 ? 'will' : 'may', spent: (k === 'charge' && makeOf(d).charge === 'both') || (k === 'flaw' && makeOf(d).look === 'both') }; }
 /** `say`: one sentence or two short ones. `at`: where the pointer goes, the first of these that is on the page. `over`: what it passes on its way, to show what the words speak of. `sweep`: it runs down the thing, line by line, and does not press. `next`: a button of the strip itself, for a deed that is only reading. `mark`: what that button remembers for this order. */
 export interface Now { step: Step | null; done: Step[]; say: string; at: string[]; over?: string; sweep?: boolean; next?: string; mark?: string }
 
@@ -73,7 +73,7 @@ export function pathOf(h: Here): Now {
   const miss = h.missed, first = miss?.[0], range = ['#b-range'];
   if (h.list) return to('change', h.touch ? TIPS.list.touch! : 'Point at an option to see your motor with it. Press it to take it.', ['#pick-l [role=option]:not([aria-selected=true])', '#pick-l']);
   if (!miss && !h.read && h.tab === 'make') return to('order', 'The contract comes first. It stands on Design.', ['[data-go=studio]']);
-  if (!miss) return h.read ? to('check', h.draft ? 'Does this first draft do what the customer asks? Check it.' : 'This motor is not checked since the page was opened. Does it do what the customer asks?', ['#b-check']) : to('order', `${h.who} wants ${one(h.qty, 'motor')}. These ${h.lines} lines say what each one must do.`, ['#card .lines'], { over: '#order-t', sweep: true, next: 'Next' });
+  if (!miss) return h.read ? to('check', h.draft ? 'Does this first draft do what the customer asks? Check it.' : 'This motor is not checked since the page was opened. Does it do what the customer asks?', ['#b-check']) : to('order', `${h.who} wants ${h.qty === 1 ? 'one motor' : one(h.qty, 'motor')}. These ${h.lines} lines say what ${h.qty === 1 ? 'it' : 'each one'} must do.`, ['#card .lines'], { over: '#order-t', sweep: true, next: 'Next' });
   if (h.stale) return to('check', miss.length ? 'The motor has changed. Check it again: are the red lines met now?' : 'The motor has changed. Check it again.', ['#b-check']);
   if (first) {
     if (h.tab === 'make') return to('change', `${MEANS[first.key] ?? `It misses ${one(miss.length, 'line')}.`} That is put right on Design, before the making.`, ['[data-go=studio]']); // the rows that move a line are not on this page

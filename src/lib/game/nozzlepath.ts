@@ -44,7 +44,7 @@ export const wideOf = (d: MotorDesign) => (nozzlesOf(d) > 1 ? 0 : Math.max(0, d.
 /** The widest throat for which the closure still has room, mm. */
 export const throatMax = (real: MotorDesign) => { const d = at200(real); return 2 * (nozzlesOf(d) > 1 || d.submerged || d.tubeL ? WIDE : Math.max(WIDE, Math.min(56, caseRi(d) - 35, liningOd(d) / 2 - 26))) * sizeOf(real); };
 /** Where the insulation behind the charge ends, as in today's nozzle: with room for the seal groove. `d` is a 200 mm motor. */
-const startOf = (d: MotorDesign) => { const ends = Math.min(d.endInsulation ?? 2 * d.insulation, d.insulation + 0.1 * liningOd(d), 100 * (d.dome ?? 0.5) - ((d.domeWall ?? 1) - 1) * d.wall - 4); return Math.min(liningOd(d) / 2 - Math.max(4, ends - d.insulation), caseRi(d) - 9); };
+const startOf = (d: MotorDesign) => { const ends = Math.min(d.aftInsulation ?? d.endInsulation ?? 2 * d.insulation, d.insulation + 0.1 * liningOd(d), 100 * (d.dome ?? 0.5) - ((d.domeWall ?? 1) - 1) * d.wall - 4); return Math.min(liningOd(d) / 2 - Math.max(4, ends - d.insulation), caseRi(d) - 9); };
 
 /**
  * One real nozzle of a 200 mm motor, whatever its kind, in real radii about its own axis. `lip` and `after` are the places in the path where the insert starts and ends, and `q` its size against one nozzle as large as all.

@@ -3,11 +3,13 @@
 import type { Way } from '../../lib/game/begin.ts';
 import type { FigureKey } from '../../lib/game/figureof.ts';
 import { gasTemp } from '../../lib/game/heat.ts';
+import { paceAt } from '../../lib/game/erosion.ts';
+import { BAND } from '../../lib/game/liner.ts';
 import { propOf } from '../../lib/game/motor.ts';
 import { overall, type Pt } from '../../lib/game/outline.ts';
-import { SHOWN, SMALL, behind, shotOf } from '../../lib/game/works.ts';
+import { SHAPES, SHOWN, SMALL, behind, shotOf } from '../../lib/game/works.ts';
 import { sceneOf } from '../figures.ts';
-import { INK, ease, mix, type Pens, type Scene } from '../scene.ts';
+import { INK, ease, luck, mix, type Pens, type Scene } from '../scene.ts';
 import { blend, lens, section, small, warm, wide } from './how-kit.ts';
 import { sceneFor } from './how.ts';
 import { WORKS } from './works.ts';
@@ -68,7 +70,28 @@ const wave = (lit: '1L' | '2T' | null): Scene => ({ key: `word-wave-${lit ?? 'bo
     if (!few) { for (const [x, tone, s] of [[418, '#ff6a3d', 'Above the mean'], [548, '#4a90e2', 'Below it']] as const) { g.fillStyle = tone; g.fillRect(x, 274, 10, 10); p.text(s, x + 15, 283, { size: 13 * k, tone: INK.muted }); } }
   } });
 
-const OWN: Record<string, Scene> = { MPa: MPA, kN: KN, kNs: KNS, C: CELSIUS, bore: BORE, waves: wave('1L'), waves2: wave('2T'), ring: wave(null) };
+const LAYER_TONE = '#e0a92e'; /** The small throat of a charge that burns on its end: cool enough to keep what freezes on it (tests/game-throatview.test.ts holds that). */
+const LAYER: Scene = { key: 'word-layer', seconds: 10, still: 8, alt: 'The wall of a small throat, close up. Bright particles fly past in the gas, some of them stay on the cool wall, and a layer grows until the gas carries off as much as arrives. This small throat stays cool enough to keep it. Beside it a curve: the throat gets narrower, and stays so.',
+  draw(p) {
+    const { t } = p, g = p.g, k = wide(p), f = shotOf(SHAPES.end), a = f.frames, D0 = a[0].throat, on = a.filter((q) => q.pHead > 1), T = on[on.length - 1].t, u = Math.min(1, Math.max(0, (t - 0.8) / 6.6)), now = u * T, i = Math.max(1, a.findIndex((q) => q.t >= now)), D = a[i - 1].throat + (a[i].throat - a[i - 1].throat) * Math.min(1, (now - a[i - 1].t) / (a[i].t - a[i - 1].t || 1)), least = Math.min(...on.map((q) => q.throat)), y = 236, w = 296, h = 74 * Math.max(0, (D0 - D) / (D0 - least)); p.sheet();
+    const G = g.createLinearGradient(0, 40, 0, y); G.addColorStop(0, '#f2cf98'); G.addColorStop(1, '#b9763f'); g.fillStyle = G; g.fillRect(24, 40, w, y - 40); g.fillStyle = '#59616a'; g.fillRect(24, y, w, 70); g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1; g.beginPath(); for (let x = 34; x < 24 + w; x += 16) { g.moveTo(x, y + 70); g.lineTo(Math.min(24 + w, x + 40), Math.max(y, y + 70 - (24 + w - x))); } g.stroke();
+    g.fillStyle = LAYER_TONE; g.beginPath(); g.moveTo(24, y); for (let n = 0; n <= 24; n++) g.lineTo(24 + (w * n) / 24, y - h * (0.93 + 0.07 * luck(n, 4)) * (h > 1 ? 1 : 0)); g.lineTo(24 + w, y); g.closePath(); g.fill(); g.save(); g.setLineDash([8, 6]); g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(24, y); g.lineTo(24 + w, y); g.stroke(); g.restore();
+    for (let n = 0; n < 34; n++) { const v = (t * (0.5 + 0.3 * luck(n)) + luck(n, 1)) % 1, stays = n % 4 === 0, from = 56 + 130 * luck(n, 2), Y = stays ? mix(from, y - h - 3, v * v) : from; p.at(u > 0 ? Math.min(1, 8 * v, 8 * (1 - v)) : 0, () => { g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(30 + v * (w - 12), Math.min(Y, y - h - 3), 2.6, 0, 7); g.fill(); }); }
+    const turned = now > on.find((q) => q.throat === least)!.t; p.text(turned ? 'a small, cool throat' : 'wall, still cool', 24 + w / 2, y + 44, { size: 15 * k, align: 'center', bold: true }); p.at(ease(t, 3, 3.8), () => p.text(turned ? 'keeps its layer' : 'frozen particles', 24 + w / 2, 338, { size: 15 * k, align: 'center', tone: LAYER_TONE, bold: true }));
+    const B = { x: 380, y: 96, w: 230, h: 178 }, lo = least - 0.25 * (D0 - least); p.plot(B, on.map((q): Pt => [q.t, q.throat - lo]), { x: T, y: 1.2 * (D0 - lo), to: u, tone: LAYER_TONE, limit: D0 - lo }); p.text('Throat', B.x, 52, { size: 14 * k, tone: INK.muted }); p.text(`${D.toFixed(1)} mm`, B.x + B.w, 54, { size: 24 * Math.min(k, 1.2), title: true, align: 'right', tone: LAYER_TONE }); p.text('time', B.x + B.w, B.y + B.h + 26 * Math.min(k, 1.2), { size: 14 * k, tone: INK.muted, align: 'right' });
+  } };
+const GAS = propOf(SMALL), PACE = [6, 12] as const, C0_ = 1300, C1_ = 2700, HOTS = Array.from({ length: 71 }, (_, i) => C0_ + ((C1_ - C0_) * i) / 70), paces = new Map<number, ReturnType<typeof paceAt>>(), pace = (p: number, T: number) => { let f = paces.get(p); if (!f) { if (paces.size > 40) paces.clear(); paces.set(p, (f = paceAt(GAS, p, SMALL.throatD))); } return f(T + 273); }, most = 1.35 * pace(PACE[1], C1_).supply;
+/** The rate against the temperature of the surface, first at one pressure and then at twice as much. */
+const PACES: Scene = { key: 'word-pace', seconds: 12, still: 10.6, alt: 'A curve: how fast a wall of graphite is lost against the temperature of its surface. It climbs steeply while the wall is cool, where the chemistry sets the pace, and then levels off, where all the gas that arrives is used up. At twice the pressure the level part lies higher.',
+  draw(p) {
+    const { t } = p, g = p.g, k = wide(p), few = small(p), B = { x: 54, y: 66, w: 540, h: 216 }, X = (T: number) => B.x + (B.w * (T - C0_)) / (C1_ - C0_), Y = (v: number) => B.y + B.h * (1 - v / most), u = ease(t, 0.6, 5), v2 = ease(t, 6.4, 7.6), P = mix(PACE[0], PACE[1], v2), line = (of: (T: number) => number, to: number, tone: string, w: number, dash: number[] = []) => { g.save(); g.setLineDash(dash); g.strokeStyle = tone; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); let first = true; for (const T of HOTS) { if ((T - C0_) / (C1_ - C0_) > to + 1e-9) break; const y = Y(of(T)); if (y < B.y - 6) break; if (first) g.moveTo(X(T), y); else g.lineTo(X(T), y); first = false; } g.stroke(); g.restore(); };
+    p.sheet(); g.fillStyle = 'rgba(240,180,41,0.13)'; g.fillRect(X(BAND[0]), B.y, X(BAND[1]) - X(BAND[0]), B.h); g.strokeStyle = INK.line; g.lineWidth = 1; g.beginPath(); g.moveTo(B.x, B.y); g.lineTo(B.x, B.y + B.h); g.lineTo(B.x + B.w, B.y + B.h); g.stroke();
+    p.at(ease(t, 0.4, 1.2), () => line((T) => pace(P, T).chemistry, 1, '#4a90e2', 1.8, [6, 5])); p.at(ease(t, 2.6, 3.4), () => line((T) => pace(P, T).supply, 1, '#e0a92e', 1.8, [6, 5])); if (v2 > 0) line((T) => pace(PACE[0], T).rate, 1, '#777c80', 1.6); line((T) => pace(P, T).rate, u, '#fff', 3); const T = mix(C0_, C1_, u); g.fillStyle = INK.hot; g.beginPath(); g.arc(X(T), Y(pace(P, T).rate), 6, 0, 7); g.fill();
+    p.at(ease(t, 0.8, 1.6), () => p.text('the chemistry', X(1560), Y(most * 0.62), { size: 15 * k, tone: '#7fb3f0', align: 'center', bold: true })); p.at(ease(t, 3, 3.8), () => p.text(few ? 'the gas' : 'the gas that arrives', X(2690), Y(pace(P, C1_).supply) - 10, { size: 15 * k, tone: '#e0a92e', align: 'right', bold: true }));
+    p.text(few ? 'Lost, mm/s' : 'How fast graphite is lost', B.x, 40, { size: 14 * k, tone: INK.muted }); p.text(`${P.toFixed(0)} MPa`, B.x + B.w, 42, { size: 24 * Math.min(k, 1.2), title: true, align: 'right', tone: INK.hot }); for (const T of [1500, 2000, 2500]) p.text(`${T.toLocaleString('en-GB')} °C`, X(T), B.y + B.h + 22 * Math.min(k, 1.25), { size: 13.5 * k, tone: INK.muted, align: 'center' }); if (!few) p.text('temperature of its surface', B.x + B.w, 338, { size: 14 * k, tone: INK.muted, align: 'right' });
+  } };
+
+const OWN: Record<string, Scene> = { MPa: MPA, kN: KN, kNs: KNS, C: CELSIUS, bore: BORE, waves: wave('1L'), waves2: wave('2T'), ring: wave(null), layer: LAYER, pace: PACES };
 /** One of the six pictures as a film: it moves by itself, or stands at one value. */
 const six = (i: number, v?: number): Scene => { const w = WORKS[i], mem: Record<string, number> = {}; return { key: `six-${w.key}${v === undefined ? '' : `-${v}`}`, seconds: v === undefined ? 32 : 12, still: v === undefined ? 6 : 4, alt: w.alt, draw(p) { const q = v ?? w.self(p.t); if (v !== undefined) { mem.open = 0; mem.at = -9; } else if (p.t < (mem.last ?? 0)) { mem.was = NaN; } if (mem.was !== q) { mem.was = q; mem.since = p.t; } mem.last = p.t; w.draw(p, { v: q, soft: q, since: v === undefined ? (w.picks || w.key === 'heat' ? p.t - mem.since : 9) : 9, held: false, mem }); } }; };
 const made = new Map<string, Scene>();

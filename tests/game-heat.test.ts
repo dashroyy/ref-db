@@ -5,10 +5,14 @@ import { erfc, thetaMoving } from '../src/lib/insulation.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
 import { solve } from '../src/lib/thermal.ts';
 import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, fieldsOf, getField, randomDesign, readDesign, review, setField, setPort, toContract } from '../src/lib/game/contract.ts';
-import { INSULATION, isGame } from '../src/lib/game/stock.ts';
+import { INSULATION, PROPELLANTS, isGame } from '../src/lib/game/stock.ts';
 import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
-import { LOOK_MOTOR as D, endInsulOf, fire, grainOd, metalOf, segmentsOf, wearRate, GAME_PROPELLANT as P, type Frame, type MotorDesign } from '../src/lib/game/motor.ts';
-import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, gasIn, gasTemp, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
+import { GLOW, areaRatio, heatRatio, wallHeat } from '../src/lib/nozzle.ts';
+import { massOf } from '../src/lib/game/mass.ts';
+import { stream } from '../src/lib/game/make.ts';
+import { randomMotor } from '../src/lib/game/options.ts';
+import { LOOK_MOTOR as D, caseRi, endInsulOf, fire, grainOd, insulOf, liningOd, metalOf, propOf, segmentsOf, turnOf, GAME_PROPELLANT as P, type MotorDesign } from '../src/lib/game/motor.ts';
+import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, cloudOf, endsRun, gasIn, gasTemp, glowOn, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const f = fire(D, { tempC: 20 }), H = heatOf(D, f, [{ ratio: 1, layers: [{ m: GRAPHITE, t: 40 }] }, { ratio: 6, layers: [{ m: PHENOLIC, t: 8 }] }]);
@@ -48,14 +52,14 @@ test('the nozzle: graphite is hot right through, and the back of the phenolic st
   for (const v of H.nozzleAt(f.burnTime + 299)) assert.ok(v >= T_AIR - 0.01 && v < T_FLAME);
 });
 
-test('the throat wears at the rate of the nozzle page, and the pressure falls as (D0/D)^(2/(1-n))', () => {
+test('the throat of the pictures is the wall of the throat, and the pressure falls as (D0/D)^(2/(1-n))', () => {
   const none = fire(D, { tempC: 20, wear: 0 }), last = f.frames[f.frames.length - 1];
   assert.equal(none.frames[none.frames.length - 1].throat, D.throatD);
-  const wear = (g: Frame) => 2 * wearRate(D, g.p, g.throat).rate; let grown = 0; for (let i = 1; i < f.frames.length; i++) grown += ((wear(f.frames[i]) + wear(f.frames[i - 1])) / 2) * (f.frames[i].t - f.frames[i - 1].t);
-  near(last.throat - D.throatD, grown, 5e-3); // the firing takes the mean over each step, and the last one ends at no pressure
+  const l = f.throat!, end = l.t.length - 1; let grown = 0; for (let i = 1; i <= end; i++) grown += ((l.rate[i] + l.rate[i - 1]) / 2) * (l.t[i] - l.t[i - 1]);
+  near(l.lost[end], grown, 0.02); near(last.throat - D.throatD, 2 * (l.lost[end] - l.dep[end]), 1e-6); // the rates of its wall, added up
   // at the same web the law of the page holds, but for the little that the flow along the port changes with the throat
   const y = 25, at = (q: typeof f) => { const i = q.frames.findIndex((v) => v.y >= y), a = q.frames[i - 1], b = q.frames[i], k = (y - a.y) / (b.y - a.y); return { p: a.p + k * (b.p - a.p), throat: a.throat + k * (b.throat - a.throat) }; };
-  const [a, b] = [0.1, 0].map((w) => at(fire(D, { tempC: 20, wear: w, erosion: 0, off: ['combustion'] }))); near(a.p / b.p, (D.throatD / a.throat) ** (2 / (1 - P.n)), 1e-3);
+  const [a, b] = [1, 0].map((w) => at(fire(D, { tempC: 20, wear: w, erosion: 0, off: ['combustion'] }))); near(a.p / b.p, (D.throatD / a.throat) ** (2 / (1 - P.n)), 1e-3);
   assert.ok(f.burnTime > none.burnTime && f.peak < none.peak);
 });
 
@@ -104,6 +108,52 @@ test('at the ends nothing covers the insulation, so the same thickness is far ho
   const g = fire({ ...D, uts: 700 }, { tempC: 20 }); assert.ok(g.burst); const e = bondOf(D, g); near(e.tube.peak, 20, 1e-6); assert.ok(e.ends.peak > 40);
 });
 
+/** The heat behind the cloud of a motor against that behind a cloud of 0.8, for a film of the flow alone: by hand, for a wall at 1,500 K. */
+function glowIn(d: MotorDesign, g: ReturnType<typeof fire>) {
+  const Q = propOf(d); let a = 0, b = 0; g.frames.forEach((q, i) => { if (!i) return; const w = g.frames[i - 1], I = ((q.p + w.p) / 2) * (q.t - w.t); a += I; b += (I * (q.p + w.p)) / 2; });
+  const e = 1 - Math.exp(-3.47 * (Q.ash + 0.1) * (b / a) * (liningOd(d) / 1000)), R = (5.67e-8 * (Q.tFlame ** 4 - 1500 ** 4)) / (Q.tFlame - 1500); return (h: number) => (h > 0 ? (h + e * R) / (h + 0.8 * R) : 1);
+}
+
+test('the glow of the gas: the sample motor stays as it was, a clean gas in a small chamber gives less heat, a smoky one in a wide chamber more', () => {
+  // what the monograph says (NASA SP-8093, pp. 34 and 35): 0.2 in small motors with many particles below 2 MPa, and nearly 1 in large ones at a high pressure
+  const big = setField(D, 'caseOd', 400, true), small = setField(D, 'caseOd', 60, true), ofSample = glowOn(D, f); near(ofSample.e, GLOW, 0.01); near(ofSample.times, 1, 0.005); assert.ok(cloudOf(0.4, 2, 50) < 0.2 && cloudOf(0.4, 2, 50) > 0.1); assert.ok(cloudOf(0.28, 7, 500) > 0.97);
+  // a clean gas glows a little too, and every part of what the light passes counts the same
+  assert.ok(cloudOf(0, 6.5, 188) > 0.3 && cloudOf(0, 6.5, 188) < 0.4); near(cloudOf(0.28, 6, 100), cloudOf(0.28, 3, 200), 1e-9); near(cloudOf(0.3, 3, 100), cloudOf(0.1, 6, 100), 1e-9);
+  // the glow is 2 to 3 times the heat of the flow in the chamber of the sample motor, as measured (p. 35), and the factor is that of the nozzle page, which adds the two up
+  const ratio = (liningOd(D) / D.throatD) ** 2, w = (p: number, emissivity?: number) => wallHeat({ pc: p, dt: D.throatD, gas: P, tw: 1500, emissivity }, ratio, false); for (const p of [6, 7]) assert.ok(w(p).glow / w(p).flow > 2 && w(p).glow / w(p).flow < 3, `${p} MPa`);
+  const ash = PROPELLANTS.a.ash, of = (d: MotorDesign, share: number) => { PROPELLANTS.a.ash = share; try { return { ...glowOn(d, hold(d, 20)), bond: peaks(d, 20) }; } finally { PROPELLANTS.a.ash = ash; } }, clean = of(D, 0.004), smoky = of(D, 0.4), q = hold(D, 20).peak; assert.ok(q > 6 && q < 9); near(clean.times, w(6.5, clean.e).total / w(6.5).total, 0.05); near(smoky.times, w(6.5, smoky.e).total / w(6.5).total, 0.05);
+  // so the case behind the same insulation is cooler or hotter, everywhere, and the wear goes with the heat
+  const now = of(D, ash); near(now.bond.peak, peaks(D, 20).peak, 1e-9); for (const [at, less, more] of [['tube', 20, 3], ['ends', 4, 0.2]] as const) { assert.ok(clean.bond[at].peak < now.bond[at].peak - less && smoky.bond[at].peak > now.bond[at].peak + more, `${at} ${clean.bond[at].peak} ${now.bond[at].peak} ${smoky.bond[at].peak}`); assert.ok(clean.bond[at].worn < 0.8 * now.bond[at].worn && smoky.bond[at].worn > now.bond[at].worn); }
+  // the same drawing in two sizes: the small one gets less heat for its film, and the big one more
+  assert.ok(of(small, 0.004).times < 0.6 && glowOn(small, hold(small, 20)).times < 0.7 && glowOn(big, hold(big, 20)).times > 1.1 && of(big, 0.4).times > 1.15);
+  // the page says so in plain words where it explains the heat, with the numbers of this motor
+  const say = (d: MotorDesign) => review(d).checks.find((c) => c.key === 'heat')!.working.join(' '); assert.match(say(CONTRACT.rival.design), /a clean propellant in a small chamber needs less insulation than a smoky one in a big chamber/); assert.match(say(small), /the gas glows [2-5]\d% as brightly as it could \(its emissivity\)\. In the sample motor that is 80%\. So for each degree between the gas and the surface of the insulation behind the charge, \d\d% less heat gets across here\. The case feels less of that difference.*That is an assumption: it is known for the flow alone/); assert.match(say(big), /[12]\d% more heat gets across here/);
+});
+
+test('in the nozzle the glow counts only where the gas is slow: in front of the throat, below about Mach 0.8', () => {
+  const layers = () => [{ m: GRAPHITE, t: 40 }], ratios = [8, 3, 1.3, 1.02, 1, 1.3, 8], stations = ratios.map((ratio, i) => ({ ratio, layers: layers(), before: i < 4, throat: i === 4 })), ash = PROPELLANTS.a.ash, bore = (share: number) => { PROPELLANTS.a.ash = share; try { const h = heatOf(D, f, stations), rows = h.nozzleAt(h.end); return ratios.map((_, i) => rows[i * DEPTHS]); } finally { PROPELLANTS.a.ash = ash; } };
+  const now = bore(ash), clean = bore(0.004), less = now.map((v, i) => v - clean[i]); assert.ok(less[0] > 100 && less[1] > 100 && less[2] > 100, String(less)); assert.ok(less[3] > 1 && less[3] < less[2] / 2, `it fades out round Mach 0.8: ${less}`); for (const i of [4, 5, 6]) assert.equal(less[i], 0, `at the throat and behind it: ${less}`);
+  const real = nozzleStations(D); assert.ok(real[0].before && !real[real.length - 1].before && real.filter((q) => q.throat).every((q) => !q.before)); near(areaRatio(0.8, P.gamma), 1.038, 0.01);
+});
+
+test('the nozzle end is a place of its own: the gas is faster there, so it gives more heat and wears more away', () => {
+  for (const d of [D, round, pieces, CONTRACT.rival.design]) for (const tempC of [20, 60]) {
+    const g = hold(d, tempC), m = metalOf(d).heat, b = bondOf(d, g, m), aft = b.ends.aft ? b.ends : b.ends.other!, front = b.ends.aft ? b.ends.other! : b.ends, bore = caseRi(d) - endInsulOf(d), k = (bore / turnOf(d)) ** 1.8, glow = glowIn(d, g); assert.ok(b.ends.peak >= b.ends.other!.peak && k > 1.05 && k < 1.6, String(k)); near(aft.worn, k * front.worn, 0.02, 'wear'); assert.ok(aft.char > front.char && Math.abs(aft.peak - front.peak) < 8);
+    // the front stays what it was: the film of the whole bore, on a wall that wears at the rate of the insulation. And a wall of its own, with the film and the wear times k, gives the nozzle end
+    const gas = gasIn(d, g), times = Array.from({ length: 4001 }, (_, i) => (i < 2000 ? (gas.end * i) / 2000 : gas.end + 300 * ((i - 2000) / 2000) ** 2)), P0 = propOf(d), h0 = bartz(1, d.throatD, P0) * heatRatio((2 * bore / d.throatD) ** 2), own = (x: number) => { const t = endInsulOf(d), rows = wall([{ m: insulOf(d).heat, t }, { m, t: d.wall }], times, (q) => x * h0 * gas.p(q) ** 0.8 * glow(x * h0 * gas.p(q) ** 0.8), tempC, 120, 0.85, P0.tFlame - 273, (q) => x * insulOf(d).erosion * (gas.p(q) / 7) ** 0.8 * glow(x * h0 * gas.p(q) ** 0.8)); return Math.max(...rows.map((r) => r[120])); };
+    near(front.peak, own(1), 0.012, 'front'); near(aft.peak, own(k), 0.012, 'nozzle end');
+  }
+  // the picture has them apart too, on the outside of the case
+  const at = (x: number) => H.outside(H.end + 120, x, 0); assert.ok(Math.abs(at(-470) - at(470)) > 0.05, `${at(-470)} ${at(470)}`);
+});
+
+test('the insulation at the nozzle end can have a thickness of its own, and goes with the ends until it does', () => {
+  const own = setField(D, 'aftInsulation', 14, true), a = peaks(D), b = peaks(own), aft = (q: typeof a) => (q.ends.aft ? q.ends : q.ends.other!), front = (q: typeof a) => (q.ends.aft ? q.ends.other! : q.ends); assert.equal(own.aftInsulation, 14); assert.ok(aft(b).peak < aft(a).peak - 20); near(front(b).peak, front(a).peak, 1e-3); near(b.tube.peak, a.tube.peak, 1e-3);
+  assert.equal(getField(D, 'aftInsulation'), getField(D, 'endInsulation')); assert.equal(getField(setField(D, 'endInsulation', 12, true), 'aftInsulation'), 12); assert.equal(getField(setField(own, 'endInsulation', 12, true), 'aftInsulation'), 14);
+  const back = setField(own, 'aftInsulation', endInsulOf(D), true); assert.ok(!('aftInsulation' in back)); assert.deepEqual(readDesign(JSON.parse(JSON.stringify(own))), readDesign({ ...JSON.parse(JSON.stringify(D)), aftInsulation: 14 })); assert.equal(readDesign(JSON.parse(JSON.stringify(own)))!.aftInsulation, 14); assert.ok(!('aftInsulation' in readDesign(JSON.parse(JSON.stringify(D)))!));
+  const big = setField(own, 'caseOd', 300, true); assert.equal(big.aftInsulation, 21); assert.ok(massOf(own, 10).total > massOf(D, 10).total + 0.05); // rubber weighs something
+});
+
 test('gaps and burning ends make hot bands on the outside of the case, as hot as the panel says', () => {
   const s = segmentsOf(pieces), g = hold(pieces, 20), h = heatOf(pieces, g, []), L = pieces.grainLength / 2, gap = -L + s.each + s.gap / 2, mid = -L + s.each / 2, most = (x: number, th = 1) => { let m = 0; for (let t = 0; t < 250; t += 5) m = Math.max(m, h.outside(t, x, th)); return m; };
   assert.ok(most(gap) > most(mid) + 100, `${most(gap)} over the gap, ${most(mid)} over the middle of a segment`); assert.ok(most(gap) > 0.75 * h.bond.tube.peak); for (const th of [0, 2, 5]) near(most(gap, th), most(gap), 1e-9); // the outside, 1.2 mm of steel further, a little cooler
@@ -117,7 +167,7 @@ test('the thickness at the ends is a field of the design', () => {
   assert.equal(getField(D, 'endInsulation'), 9.6); const d = setField(D, 'endInsulation', 12); assert.equal(d.endInsulation, 12); assert.equal(endInsulOf(setField(D, 'insulation', 4)), 8); assert.equal(endInsulOf(setField(d, 'insulation', 4)), 12);
   assert.equal(readDesign(JSON.parse(JSON.stringify(d)))!.endInsulation, 12); assert.equal(readDesign(JSON.parse(JSON.stringify(D)))!.endInsulation, undefined); assert.equal(readDesign({ ...D, endInsulation: 'x' as unknown as number })!.endInsulation, undefined); assert.equal(readDesign({ ...D, endInsulation: 1e9 })!.endInsulation, 28);
   assert.deepEqual(toContract(d).design, d); near(setField(d, 'caseOd', 100, true).endInsulation!, 6, 1e-9); assert.equal(setField(D, 'caseOd', 100, true).endInsulation, undefined);
-  assert.deepEqual(fieldsOf(D, false).filter((q) => q.part === 'insulation').map((q) => q.key), ['insulation', 'endInsulation']);
+  assert.deepEqual(fieldsOf(D, false).filter((q) => q.part === 'insulation').map((q) => q.key), ['insulation', 'endInsulation', 'aftInsulation']); // the last came with version 7: without a value of its own it is that of the ends
 });
 
 test('random motors and the extremes of the sandbox give finite temperatures between the air and the flame', () => {
@@ -131,6 +181,24 @@ test('random motors and the extremes of the sandbox give finite temperatures bet
 /** Times that end a step at `te`: short steps after the flame comes and after it goes. */
 const span = (te: number, last: number, n: number) => [0, ...Array.from({ length: n }, (_, i) => te * ((i + 1) / n) ** 1.5), ...Array.from({ length: n }, (_, i) => te + (last - te) * ((i + 1) / n) ** 2.2)];
 const THROAT = [{ m: GRAPHITE, t: 23.4, n: 48 }, { m: PHENOLIC, t: 7, n: 28 }, { m: ALLOY, t: 25, n: 25 }];
+
+test('no temperature that a picture shows inside the wall is below the start or above the gas, however fast the surface wears away', () => {
+  // cork wears fast and conducts little: before this was mended these read down to 455 °C below zero inside the insulation, while the case was right
+  const cork = (caseOd: number, endInsulation: number) => { const d = choose(setField(D, 'caseOd', caseOd, true, true), 'insul', 'cork'); return { ...d, endInsulation }; }, motors: [MotorDesign, string][] = [[cork(200, 14), 'sample'], [cork(270, 15.5), '270 mm'], [cork(200, 3), 'thin'], [{ ...D, endInsulation: 9 }, 'rubber']];
+  for (const [d, name] of motors) for (const t of [-40, 60]) {
+    const f = fire(d, { tempC: t, holds: true }), h = heatOf(d, f, nozzleStations(d), metalOf(d).heat), low = Math.min(t, T_AIR), top = propOf(d).tFlame - 273; let inside = 0;
+    for (const at of [0.05, 0.2, 0.5, 0.8, 1, 1.05, 1.3, 2, 5, 20, 60]) { const T = h.rowsAt(at * h.end); assert.equal(T.length, ROWS * DEPTHS); for (let i = 0; i < T.length; i++) { assert.ok(T[i] > low - 0.01 && T[i] < top + 0.01, `${name} from ${t} °C, at ${at} of the burn, row ${Math.floor(i / DEPTHS)}, depth ${i % DEPTHS}: ${T[i]} °C`); inside++; } }
+    const run = endsRun(d, f, metalOf(d).heat); if (t > T_AIR) /* the air warms a cold case from outside */ run.times.forEach((s, k) => { if (s > h.end) return; const q = run.rows[k]; for (let i = 1; i < DEPTHS; i++) assert.ok(q[i] <= q[i - 1] + 0.01, `${name} from ${t} °C, ${s} s: hotter at depth ${i} than nearer to the gas`); }); assert.ok(inside > 1000);
+  }
+});
+
+test('behind thick cork a short burn chars as deep as on a grid eight times as fine: its hot skin is thinner than a cell of the usual grid', () => {
+  let short = 0; for (const i of [55, 100, 191, 212, 3, 11]) {
+    const d: MotorDesign = { ...randomMotor(stream(i, 4242)), insul: 'cork' }, q = fire(d, { tempC: i % 2 ? 60 : -40, holds: true }), metal = metalOf(d).heat, a = bondOf(d, q, metal), b = bondOf(d, q, metal, 8); if (q.burnTime < 1) short++;
+    for (const at of ['tube', 'ends'] as const) assert.ok(Math.abs(a[at].char - b[at].char) < 0.16, `${i} ${at}, ${q.burnTime} s: ${a[at].char} mm against ${b[at].char}`);
+  }
+  assert.ok(short >= 3);
+});
 
 test('a ring in a steady state has the logarithmic profile of the textbook, and a flat wall the straight one', () => {
   const h = 800, rows = wall([{ m: GRAPHITE, t: 20, n: 40 }, { m: PHENOLIC, t: 10, n: 40 }], [0, 1e5, 1e6, 1e8], () => h, T_AIR, 48, 0, T_FLAME, () => 0, 15), last = rows[3]; // no radiation, so the outside has 12 W/m²K
@@ -150,7 +218,7 @@ test('in a ring no heat is lost: what goes in at the bore is stored or goes out 
 
 test('a very wide ring is a flat wall, and without a radius nothing has changed', () => {
   const times = span(8, 300, 60), of = (t: number) => (t < 8 ? 15000 : 0), at = (r0?: number) => wall(THROAT, times, of, T_AIR, 48, 0.85, T_FLAME, () => 0, r0), flat = at(), wide = at(1e8); assert.deepEqual(at(0), flat); wide.forEach((row, s) => row.forEach((v, i) => assert.ok(Math.abs(v - flat[s][i]) < 0.01)));
-  const st = nozzleStations(SANDBOX), g = hold(SANDBOX, 20), T = (q: Partial<(typeof st)[0]>) => heatOf(SANDBOX, g, st.map((v) => ({ ...v, ...q }))).nozzleAt(g.burnTime), plain = heatOf(SANDBOX, g, st.map(({ ratio, layers }) => ({ ratio, layers }))); assert.equal(plain.behind, null); assert.deepEqual(plain.nozzleAt(g.burnTime), T({ r: 0 })); assert.ok(T({})[8 * DEPTHS + 8] < plain.nozzleAt(g.burnTime)[8 * DEPTHS + 8] - 300);
+  const st = nozzleStations(SANDBOX), g = hold(SANDBOX, 20), T = (q: Partial<(typeof st)[0]>) => heatOf(SANDBOX, g, st.map((v) => ({ ...v, ...q }))).nozzleAt(g.burnTime), plain = heatOf(SANDBOX, g, st.map(({ ratio, layers, before }) => ({ ratio, layers, before }))); assert.equal(plain.behind, null); assert.deepEqual(plain.nozzleAt(g.burnTime), T({ r: 0 })); assert.ok(T({})[8 * DEPTHS + 8] < plain.nozzleAt(g.burnTime)[8 * DEPTHS + 8] - 300);
 });
 
 test('the stations of the nozzle know their radius, and one of them is at the throat', () => {
@@ -179,7 +247,7 @@ test('the metal behind the throat is read inside the metal, and at its hottest, 
 });
 
 test('the case is cold while it works: its temperature when the burn ends, and its hottest moment minutes later', () => {
-  const b = peaks(SANDBOX), g = hold(SANDBOX); near(b.tube.end, 59, 0.02); near(b.ends.end, 59, 0.02); near(b.tube.peak, 142, 0.01); near(b.tube.when, 114, 0.02); near(b.ends.peak, 128, 0.01); near(b.ends.when, 280, 0.02);
+  const b = peaks(SANDBOX), g = hold(SANDBOX); near(b.tube.end, 59, 0.02); near(b.ends.end, 59, 0.02); near(b.tube.peak, 143.8, 0.01) /* 142 until version 6, when the throat wore from the first moment and the pressure was lower */; near(b.tube.when, 114, 0.02); near(b.ends.peak, 128, 0.01); near(b.ends.when, 280, 0.02);
   const h = heatOf(SANDBOX, g, []), T = (t: number) => h.outside(t, 0, 0); assert.ok(T(b.tube.when) > T(b.tube.when - 60) && T(b.tube.when) > T(b.tube.when + 60)); // T1 of the page sees the same moment
   for (const at of ['tube', 'ends'] as const) near(peaks(SANDBOX, 60, 4)[at].when, b[at].when, 0.02); const c = peaks(SANDBOX, -40); assert.ok(c.tube.end < -30 && c.tube.when > 100);
   // a warm case behind very thick insulation only cools: it was never hotter than at the start

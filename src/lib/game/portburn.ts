@@ -23,7 +23,7 @@ export interface PortBurn {
   bb: BurnBack; area: (s: BurnStep, cell: number) => number; // burning area at a step of the burn-back, mm²: of the whole charge, or of one of its `cells`
   rhoP: number; a: number; n: number; cStar: number; gamma: number;
   erosion: number; // scale of the erosive law: 0 is off, 1 the published constant
-  throatD: number; wear: (p: number, D: number) => number; // radial wear of the throat, mm/s, at a pressure and a throat diameter
+  throatD: number; wear: (p: number, D: number, t: number) => number; // radial wear of the throat, mm/s, at a pressure at the nozzle, a throat diameter and a time: asked at the start of a step and again at its end. The times never go back, so it may keep what the wall has been through
   floor: number; // outside pressure: the charge never burns slower than there
   held?: boolean; // the chamber does not fall below the outside pressure either: where the throat no longer chokes, a subsonic jet carries the gas out
   pipe?: (D: number) => number; // share of the pressure lost between the charge and the throat
@@ -33,7 +33,7 @@ export interface PortBurn {
 }
 /** Viscosity of the gas in the erosive law, Pa·s: the illustrative value of /motor/erosive-burning/. heat.ts estimates about 7.5e-5 from the flame temperature, which would change the flux in the law by under 2%. */
 export const MU = 8.5e-5;
-const CLOSE = 1e-5, NEAR = 1e-4; // of the pressure: where the throat sets it, and where the port chokes
+const CLOSE = 1e-5, NEAR = 1e-4, DONE = 1e-5; // of the pressure: where the throat sets it, and where the port chokes. Of the web: so little that the charge has gone
 
 /** Burn the charge. `see` gets each instant in turn, the last one with no pressure; it returns true to stop there (a burst). */
 export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
@@ -78,6 +78,10 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
   const sonic = q.held ? q.floor / throatPressureRatio(q.gamma) : 0, behind = (mdot: number, At: number) => { const p = (mdot * cs) / At / keep; return p >= sonic ? p : chamberFor(q.gamma, p, q.floor); };
   /** Burn rate ÷ that of still gas at the very end of the charge: `eta` holds the middle of each length, and the gas is faster at the end of the last one than in its middle. */
   const middle = (j: number) => (many ? (many[j].to - many[j].from) / 2 : 1), tip = (j: number) => (j && !first[j] && port.S[j - 1] > 0 ? Math.max(1, eta[j] + ((eta[j] - eta[j - 1]) * middle(j)) / (middle(j) + middle(j - 1))) : eta[j]);
+  /** How far a charge is from its end: the web that is left at the edge of a length that has most to go. */
+  const leftOf = () => { let most = 0; for (let j = 0; j < N; j++) most = Math.max(most, tab[j].out - el[j], tab[j].out - er[j]); return most; };
+  /** The time until the last edge comes to the end of its charge, at the rates of now, s. An edge moves at the mean of the rates on both sides of it, and one at a step of the port or at an end of the charge as look() draws it out from its own side. */
+  const restOf = (r: Float64Array) => { let most = 0; for (let j = 0; j < N; j++) { const a = !first[j] ? (r[j - 1] + r[j]) / 2 : lead[j] ? r[j] : 1.5 * r[j] - 0.5 * r[j + 1], b = !lead[j] ? (r[j] + r[j + 1]) / 2 : first[j] ? r[j] : 1.5 * r[j] - 0.5 * r[j - 1]; most = Math.max(most, (tab[j].out - el[j]) / (a > 0 ? a : r[j]), (tab[j].out - er[j]) / (b > 0 ? b : r[j])); } return most; };
   let keep = 1, cs = q.cStar, slope = 1 - q.n; const solve = (At: number, guess: number, rates: Float64Array) => {
     let x = Math.max(guess, sonic && q.floor), low = 0, high = Infinity, r = marchPort(x, port, rates, eta); for (let i = 0, up = 0.005; i < 80 && !r; i++) { low = x; x *= 1 + (up = Math.min(0.5, 2 * up)); r = marchPort(x, port, rates, eta); } if (!r) return null;
     for (let i = 0; i < 40; i++) {
@@ -99,9 +103,10 @@ export function burnPort(q: PortBurn, see: (m: Moment) => boolean) {
     // so without this stop the last frame with all of it lay a step of the table earlier, and a pressure that rises to the end peaked too low: by 0.9% in a short tube of 80 mm, and by up to 1.2% in 400 motors drawn at random. With it such a peak is 0.02 to 0.03% low, also where the lengths burn out one after another and the stop at the end itself was exact
     let step = Infinity; for (let j = 0; j < N; j++) step = Math.min(step, pace(y[j]) / r1[j]); let dt = step;
     for (let k = many ? 0 : N - 1; k < 2 * N; k++) { const j = k < N ? k : k - N, v = k < N ? el[many ? j : 0] : er[j], r = r1[many ? j : k < N ? 0 : Math.min(j + 1, N - 1)]; for (const end of tab[j].marks) { const left = end - v; if (left > 1e-9 * out) dt = Math.min(dt, Math.max(left / r, 0.1 * step)); } }
-    const w = q.wear(p, D); for (let j = 0; j < N; j++) ahead[j] = y[j] + r1[j] * dt;
+    dt = Math.min(dt, restOf(r1)); // and never past the end of the last of the charge. A step went on when next to nothing was left, so that until version 7 of the orders the last frame came up to a whole step late
+    const w = q.wear(p * keep, D, t); for (let j = 0; j < N; j++) ahead[j] = y[j] + r1[j] * dt;
     const D2 = D + 2 * w * dt, had = all, some = look(ahead), then = some > 0 ? solve(throat(D2), x * (some / had) ** (1 / slope), r2) : null; // Heun: the mean of the rates now and after the step
-    for (let j = 0; j < N; j++) y[j] += ((r1[j] + (then ? r2[j] : r1[j])) / 2) * dt; D += (w + (then ? q.wear(behind(then.mdot, throat(D2)), D2) : w)) * dt; t += dt; all = look(y); if (all > 0) x *= (all / had) ** (1 / slope);
+    for (let j = 0; j < N; j++) y[j] += ((r1[j] + (then ? r2[j] : r1[j])) / 2) * dt; D += (w + q.wear((then ? behind(then.mdot, throat(D2)) : p) * keep, D2, t + dt)) * dt; t += dt; all = look(y); if (leftOf() < DONE * out) all = 0; if (all > 0) x *= (all / had) ** (1 / slope);
   }
   see({ t, y: out, yAft: out, p: 0, pHead: 0, eta: 1, throat: D, mdot: 0, free: (q.space ?? 0) + T.reduce((v, t) => v + t.C[t.m], 0), ...(many ? { webs: y } : {}), cEff: cs / q.cStar });
 }

@@ -20,6 +20,7 @@ import { fire, grainOd, propOf, segmentsOf, type MotorDesign } from '../src/lib/
 import { sizeThroat } from '../src/lib/game/contract.ts';
 import { shareLost } from '../src/lib/game/making.ts';
 import { atSize } from '../src/lib/game/options.ts';
+import { linerOf, throatOf } from '../src/lib/game/liner.ts';
 
 const at = (d: MotorDesign) => { const bb = burnBackOf(d); return { d, bb, f: fire(d, { tempC: 20, holds: true }, bb) }; }, near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const page = (p: string) => existsSync(new URL(`../src/content/docs/${p}.mdx`, import.meta.url));
@@ -96,10 +97,10 @@ test('the lessons on the new choices: the numbers in their texts, and the easy w
   const of = (key: string) => LESSONS.find((q) => q.key === key)!, look = (d: MotorDesign) => { const { f, bb } = at(d); return seen(d, f, bb); }, met = (key: string, d: MotorDesign) => { const s = look(d); return of(key).goals.map((g) => g.ok(s)); }, set = (d: MotorDesign, key: string, v: string) => choiceOf(key).set(d, v);
   // two shapes: slots of the usual size are a start, and those of the hint do it
   const two = of('levels'), slots = set(two.start, 'rear', 'slots'); assert.equal(met('levels', slots)[0], false); const p = two.answer.rear!.port as { slots: number; slotD: number }; assert.match(two.hint, new RegExp(`${p.slots} slots out to ${p.slotD} mm, over ${100 * two.answer.rear!.share}% of the length`)); assert.deepEqual(met('levels', { ...slots, rear: { share: 0.3, port: { ...slots.rear!.port, slots: p.slots, slotD: p.slotD } as typeof slots.port } }), [true, true, true]); assert.equal(met('levels', { ...two.start, port: { kind: 'slots', slots: 10, coreD: 60, slotW: 12, slotD: 152 } } as MotorDesign)[2], false, 'slots all the way are not what it teaches');
-  // the end burner: with the sizes that it comes with it is too hot, and with graphite the jet is too weak
-  const end = of('endburner'), burns = look(end.start).f.action; assert.ok(burns > 6 && burns < 7.5); assert.deepEqual(met('endburner', set(end.start, 'port', 'end')), [true, false, false]); assert.deepEqual(met('endburner', choose(end.answer, 'insert', 'graphite')), [true, false, true]); assert.match(end.hint, new RegExp(`about ${end.answer.insulation} mm, and the charge ${end.answer.grainLength} mm`));
+  // the end burner: with the sizes that it comes with it is too hot. Its small throat is cool for so long that the particles stay on it, whatever it is made of. Until version 6 graphite wore away there, and the lesson asked for tungsten
+  const end = of('endburner'), burns = look(end.start).f.action; assert.ok(burns > 6 && burns < 7.5); assert.deepEqual(met('endburner', set(end.start, 'port', 'end')), [true, true, false]); { const minute = look(set(end.start, 'port', 'end')).f; assert.ok(minute.action > 55 && minute.action < 70, String(minute.action)); const a = look(end.answer).f, F = a.frames; assert.ok(F.at(-1)!.throat < F[0].throat && a.peak > 1.1 * F[0].pHead && a.peak < 1.15 * F[0].pHead, 'narrower at the end, and the pressure climbs by an eighth: the frozen layer is at most 0.27 mm thick'); const clean = look(choose(choose(end.answer, 'insert', 'graphite'), 'propellant', 'k')).f.frames; assert.ok(clean.at(-1)!.throat > 1.02 * clean[0].throat, 'a clean and hotter gas opens it'); } assert.match(end.hint, new RegExp(`about ${end.answer.insulation} mm, and the charge ${end.answer.grainLength} mm`));
   // four nozzles: 120 mm too long before, and no steeper or contoured cone is short enough
-  const four = of('cluster'), long = overall(four.start).length - 1130; assert.ok(long > 120 && long < 125, String(long)); for (const d of [setField(four.start, 'coneDeg', 24, true), setField(four.start, 'coneDeg', 30, true), set(four.start, 'contour', 'bell'), set(four.start, 'nozzles', '2')]) assert.equal(met('cluster', d)[0], false); const lost = 100 * (1 - look(four.answer).f.impulse / look(four.start).f.impulse); assert.ok(lost > 2 && lost < 3, String(lost));
+  const four = of('cluster'), long = overall(four.start).length - 1130; assert.ok(long > 120 && long < 125, String(long)); for (const d of [setField(four.start, 'coneDeg', 24, true), setField(four.start, 'coneDeg', 30, true), set(four.start, 'contour', 'bell'), set(four.start, 'nozzles', '2')]) assert.equal(met('cluster', d)[0], false); const lost = 100 * (1 - look(four.answer).f.impulse / look(four.start).f.impulse); assert.ok(lost > 1.8 && lost < 2.3, String(lost)); assert.match(four.why, /about two parts in a hundred/);
   // two thicknesses: 2 mm without a look at the charge loses too many, and with X-ray it does not
   const zones = of('zones'), thin = { ...setField(zones.answer, 'insulation', 2, true), hotInsulation: 9 }; assert.deepEqual(met('zones', zones.start), [false, true, true, false]); assert.deepEqual(met('zones', thin), [true, true, false, true]); assert.deepEqual(met('zones', setMake(thin, { charge: 'xray' })), [true, true, true, true]); assert.ok(look(zones.answer).f.propMass > look(zones.start).f.propMass + 3);
 });
@@ -113,7 +114,7 @@ test('the lessons on time, wear, checks, size, height and days: their numbers by
   }
   { // wear: the pressure follows the area of the throat to the power −1 ÷ (1 − n), and the insert gives its wear
     const l = of('wear'), a = look(l.start), F = a.f.frames, open = (F[F.length - 1].throat / F[0].throat) ** 2, said = 1 + num(l.why, /grew by (\d+)%/) / 100, left = num(l.why, /leaves (\d+)% of the pressure/) / 100; near(open, said, 0.005); near(said ** (-1 / (1 - propOf(l.start).n)), left, 0.005); near(parseFloat(l.goals[1].now(a)), left, 0.015, 'the trace'); assert.match(l.why, /power −1\.54/); assert.ok(a.f.areaRatio < 1.01);
-    near(kns(l.answer), kns(l.start), 0.012, 'the impulse hardly changes'); const by = Object.fromEntries(choiceOf('insert').options.map((o) => [o.v, met('wear', choiceOf('insert').set(l.start, o.v))])); assert.deepEqual([by.graphite, by.fine].map((g) => g[1]), [false, false]); assert.deepEqual([by.cc, by.tungsten, by.pyro].map((g) => g[2]), [false, false, false], 'the best inserts are too dear'); assert.ok(by.wcu.every(Boolean) && by.moly.every(Boolean));
+    near(100 * (kns(l.answer) / kns(l.start) - 1), num(l.why, /only (\d)% lower/), 0.12); const by = Object.fromEntries(choiceOf('insert').options.map((o) => [o.v, met('wear', choiceOf('insert').set(l.start, o.v))])); assert.deepEqual([by.graphite, by.fine].map((g) => g[1]), [false, false]); assert.deepEqual([by.cc, by.tungsten, by.pyro].map((g) => g[2]), [false, false, false], 'these are too dear'); assert.equal(by.cc[1], false); assert.ok(by.wcu.every(Boolean) && by.moly.every(Boolean));
   }
   { // checks: what is lost is the charge, the X-ray of the charge finds it, and the checks of the case do not
     const l = of('checks'), a = look(l.start).plan, b = look(l.answer).plan; near(shareLost(a), 1 / 30, 0.05); near(a.risk.by.charge, shareLost(a), 1e-9); near(a.risk.by.charge, num(l.why, /about (\d) of 100/) / 100, 0.12); assert.ok(b.risk.by.charge < a.risk.by.charge / 10 && b.missed! < b.critical!);
@@ -131,7 +132,7 @@ test('the lessons on time, wear, checks, size, height and days: their numbers by
   }
   { // days: the longest chain adds up, and each change moves it
     const l = of('dates'), chain = (d: MotorDesign) => { const p = look(d).plan, c = p.slots.filter((s) => s.critical); near(c.reduce((a, s) => a + s.days, 0), p.days, 1e-6); return { days: p.days, keys: c.map((s) => s.key) }; }, a = chain(l.start), mid = chain(choiceOf('insert').set(l.start, 'wcu')), b = chain(l.answer); assert.equal(Math.round(a.days), num(l.task, /take (\d+) working days/)); assert.ok(a.keys.includes('throat') && !a.keys.includes('case')); assert.ok(mid.keys.includes('case') && mid.keys.includes('cast')); assert.ok(!b.keys.includes('case') && b.keys.includes('cast'));
-    assert.equal(Math.round(a.days) - Math.round(mid.days), num(l.why, /Here (\d+) days/)); assert.equal(Math.round(mid.days) - Math.round(b.days), num(l.why, /and (\d+) from making/)); near(kns(l.start) - kns(l.answer), num(l.why, /take (\d) kN·s/), 0.08); assert.equal(num(l.hint, /wait (\d+) days/), look(l.start).plan.slots.find((s) => s.key === 'throat')!.days);
+    assert.equal(Math.round(a.days) - Math.round(mid.days), num(l.why, /Here (\d+) days/)); assert.equal(Math.round(mid.days) - Math.round(b.days), num(l.why, /and (\d+) from making/)); assert.equal(Math.round(kns(l.start) - kns(l.answer)), num(l.why, /take (\d) kN·s/)); assert.equal(num(l.hint, /wait (\d+) days/), look(l.start).plan.slots.find((s) => s.key === 'throat')!.days);
     assert.deepEqual(met('dates', choiceOf('mount').set(l.start, 'loose')), [false, true, true], 'the loose charge first saves nothing'); near(chain(choiceOf('mount').set(l.start, 'loose')).days, a.days, 1e-6); assert.deepEqual(met('dates', choiceOf('mount').set(choiceOf('insert').set(l.start, 'graphite'), 'loose')), [true, false, true], 'graphite is there soon, and wears');
   }
 });
@@ -139,7 +140,7 @@ test('a goal that has the label of a row in the full results shows the same numb
   const plain = new Map((Object.values(LINE_NAMES) as LineName[]).map((l) => [l.term, l.name])); // a goal has the plain name of a line, and the results have the engineer's
   const labels = new Set<string>(), cone = LESSONS.find((q) => q.key === 'cone')!, sizes = [112, 114, 120, 122].map((mm) => setField(cone.answer, 'exitD', mm, true)); for (const l of LESSONS) for (const d of [l.start, l.answer, ...(l === cone ? sizes : [])]) {
     const { f, bb } = at(d), s = seen(d, f, bb), rows = resultsOf({ d, f, bb, tempC: 20, dry: 18 }); for (const g of l.goals) { const r = rows.find((q) => g.label.startsWith(plain.get(q.label) ?? q.label)); if (!r) continue; labels.add(r.key); assert.equal(parseFloat(g.now(s)), parseFloat(r.value), `${l.key}, ${g.label}`); }
-  } assert.deepEqual([...labels].sort(), ['burst', 'exit', 'impulse', 'levels', 'port']);
+  } assert.deepEqual([...labels].sort(), ['burst', 'exit', 'impulse', 'levels', 'opens', 'port', 'wear-rate']);
 });
 test('a round bore can meet the nozzle line of the contract', () => { assert.ok(review(cut(3, 2)).checks.find((c) => c.key === 'nozzle')!.pass); });
 
@@ -159,7 +160,9 @@ test('the results are finite, linked and true for good and bad motors', () => {
 });
 
 test('what if: the changes follow the simple laws', () => {
-  const q = Object.fromEntries(whatIf(SANDBOX, true).map((c) => [c.key, c])); near(q.throatD.peak, 100 * (1.05 ** (-2 / 0.65) - 1), 0.06, 'throat'); near(q.wall.burst, 5, 0.05, 'wall'); near(q.temp.peak, 100 * (Math.exp(0.0013 * 20 / 0.65) - 1), 0.05, 'temperature'); assert.ok(Math.abs(q.wall.peak) < 0.5);
+  const q = Object.fromEntries(whatIf(SANDBOX, true).map((c) => [c.key, c])); near(q.throatD.peak, 100 * (1.05 ** (-2 / 0.65) - 1), 0.06, 'throat'); near(q.wall.burst, 5, 0.05, 'wall'); assert.ok(Math.abs(q.wall.peak) < 0.5);
+  // a warmer charge burns faster, and at its peak its throat has opened a little further: the simple law with the throats of the two peaks
+  const bb = burnBackOf(SANDBOX), wide = (tempC: number) => fire(SANDBOX, { tempC }, bb).frames.reduce((a, b) => (b.pHead > a.pHead ? b : a)).throat, [a, b] = [wide(20), wide(40)]; assert.ok(b > a); near(q.temp.peak, 100 * (Math.exp(0.0013 * 20 / 0.65) * (a / b) ** (2 / 0.65) - 1), 0.02, 'temperature');
   assert.ok(!whatIf(SANDBOX, false).some((c) => c.key === 'r7'));
 });
 
@@ -181,4 +184,12 @@ test('a lesson opened from a contract ends at the contract: the way back is the 
   assert.match(panel, /Back at your contract\. The motor is as you left it\.\$\{taughtSays\(was, LESSONS\)\}/);
   const at = (o: Partial<Here>) => pathOf({ tab: 'design', bench: 'lesson', who: 'x', qty: 8, lines: 6, read: true, missed: null, stale: false, row: null, list: false, tries: 0, made: false, call: [], own: true, gone: 'no', batch: null, nth: 3, won: null, lost: null, bid: null, seen: [], draft: false, asked: false, touch: false, back: false, ...o });
   assert.equal(at({ goals: true, home: true }).say, 'Every goal is met. Back to your contract: the motor waits as you left it.'); assert.equal(at({ goals: true, home: true }).at[0], '#b-check'); assert.match(at({ home: true }).say, /Your contract waits as you left it\.$/); assert.match(at({ goals: true }).say, /next lesson/); assert.match(read('game/looktest.ts'), /home: panel\.home, who:/);
+});
+
+test('the two lessons on the wear: the numbers in their texts are those of the model', () => {
+  const of = (key: string) => LESSONS.find((l) => l.key === key)!, look = (d: MotorDesign) => { const { f } = at(d), q = throatOf(d, f)!, w = linerOf(d, f)!, e = w.spots.map((s, i) => (s.zone === 'entrance' ? i : -1)).filter((i) => i >= 0).reduce((a, b) => (w.lost[b] > w.lost[a] ? b : a)); return { q, lost: w.lost[e], struck: w.struck[e] / w.lost[e], hot: (T: number) => q.log.t[q.log.T.findIndex((v) => v - 273.15 >= T)] }; };
+  // carbon phenolic is hot at once. Fine graphite takes nearly two seconds to 1,800 °C, and the first hundredth of a millimetre is gone about then
+  const w = of('waits'), a = look(w.start), b = look(w.answer); assert.ok(a.hot(1900) < 0.1 && a.q.starts < 0.1, String(a.hot(1900))); near(b.hot(1800), 1.75, 0.08); near(b.q.starts, b.hot(1800), 0.1); assert.match(w.why, /hot within hundredths of a second.*nearly two seconds to get to 1,800 °C/); const f = at(w.start).f; assert.ok(f.frames[f.frames.length - 1].throat > 1.03 * w.start.throatD);
+  // the clean propellant: twice the rate at the throat and in the entrance, more than twice the oxidising gas, a tenth of the particles, and what they strike off is small
+  const c = of('clean'), p = look(c.start), q = look(c.answer), P = propOf(c.start), Q = propOf(c.answer); near(p.q.rate / q.q.rate, 2, 0.12); near(p.lost / q.lost, 2, 0.12); assert.match(c.task, /twice as fast as it did before, and so does the wall in front of it/); assert.ok(P.ox > 2 * Q.ox && P.ash < 0.2 * Q.ash && p.struck < 0.1 && q.struck < 0.1);
 });

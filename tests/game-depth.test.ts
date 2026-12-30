@@ -36,7 +36,7 @@ test('whatever a motor has set beyond Simple is named there, and nothing else is
 test('every lesson can be finished in Simple: what its answer changes has a row', () => {
   for (const l of LESSONS) {
     const needs = new Set(lessonNeeds(l)); for (const c of CHOICES) if (c.now(l.start) !== c.now(l.answer)) assert.ok(isFirst(c.key) || needs.has(c.key), `${l.key}: ${c.key}`);
-    const was = new Map(all(l.start).map((f) => [f.key, readSize(l.start, f.key)])); for (const f of all(l.answer)) if (was.get(f.key) !== readSize(l.answer, f.key) && f.key !== 'endInsulation') assert.ok(isFirst(f.key) || needs.has(f.key), `${l.key}: ${f.key}`);
+    const was = new Map(all(l.start).map((f) => [f.key, readSize(l.start, f.key)])); for (const f of all(l.answer)) if (was.get(f.key) !== readSize(l.answer, f.key) && f.key !== 'endInsulation' && !(f.key === 'aftInsulation' && l.start.aftInsulation === undefined && l.answer.aftInsulation === undefined) /* they go along with the insulation */) assert.ok(isFirst(f.key) || needs.has(f.key), `${l.key}: ${f.key}`);
     if (l.start.endInsulation === undefined) assert.ok(!needs.has('endInsulation'), l.key); // it follows the insulation by itself
   }
   assert.deepEqual(lessonNeeds(LESSONS.find((l) => l.key === 'hot')!), []); assert.deepEqual(lessonNeeds(LESSONS.find((l) => l.key === 'segments')!).sort(), ['ends', 'segments']);

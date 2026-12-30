@@ -14,7 +14,7 @@ const set = (d: MotorDesign, o: Record<string, number>) => Object.entries(o).red
 /** A batch at every temperature of the range: what the stand loses, by cause, and what the quick sample says. */
 function both(design: MotorDesign, n: number, limit?: number, look: K.Look = 'none') {
   const d = K.setMake(design, { look, charge: 'none' }), b = K.basisOf(d, burnBackOf(d), -40, 60, limit), by: Record<string, number> = {}, says: Record<string, K.Story> = {}; let sound = 0, lost = 0;
-  for (let i = 0; i < n; i++) { const u = K.makeUnit(d, b, K.SAMPLE, i); if (!u.delivered) continue; const r = K.fireUnit(d, u, K.sampleTemp(b, i), b), s = K.explain(d, u, r, b), key = `${r.lost}:${s.cause}`; if (r.lost) { by[key] = (by[key] ?? 0) + 1; says[key] ??= s; } if (!u.crack && !u.truth.flaws.length && !u.truth.loss) { sound++; if (r.lost) lost++; } }
+  for (let i = 0; i < n; i++) { const u = K.sampleUnit(d, b, K.SAMPLE, i); if (!u.delivered) continue; const r = K.fireUnit(d, u, K.sampleTemp(b, i), b), s = K.explain(d, u, r, b), key = `${r.lost}:${s.cause}`; if (r.lost) { by[key] = (by[key] ?? 0) + 1; says[key] ??= s; } if (!u.crack && !u.truth.flaws.length && !u.truth.loss) { sound++; if (r.lost) lost++; } }
   const q = K.robustness(d, b, { n }); return { d, b, by, says, sound, lost, all: Object.values(by).reduce((a, v) => a + v, 0), of: (k: string) => Object.entries(by).reduce((a, [c, v]) => a + (c.endsWith(k) ? v : 0), 0), paper: { all: q.lost * n, flaw: q.by.flaw * n, charge: q.by.charge * n, design: q.by.design * n, heat: q.by.heat * n } };
 }
 
@@ -32,7 +32,7 @@ test('the quick sample loses as many motors to heat as the stand, and for the sa
     const q = both(d, 200, limit), say = `${name}: ${JSON.stringify([q.by, q.paper])}`; assert.ok(Math.abs(q.paper.all - q.all) <= 2, say); assert.ok(Math.abs(q.paper.charge - q.of(':crack') - q.of(':unbond')) <= 1, say); assert.ok(Math.abs(q.paper.heat - q.of(':heat')) <= 2 && Math.abs(q.paper.design - q.of(':thin')) <= 2, say);
   }
   // a flaw that only the heat turns into a failure: the case is weaker for the flaw, and a sound one would have held
-  const q = both(ends(0.8), 120, 5000) /* no limit, so only the load counts */, s = q.says['burned:flaw']; assert.ok(q.by['burned:flaw'] > 3 && !q.by['burned:heat']); assert.match(s.what.join(' '), /^At \d\.\d s the case at the ends was at \d+ °C.*There was a .*A sound case would have held/); assert.ok(s.decision && s.finders.length > 0);
+  const q = both(ends(1.1), 120, 5000) /* no limit, so only the load counts. 0.8 mm until version 7: the nozzle end gets more heat since then, and at 0.8 mm it takes sound motors too */, s = q.says['burned:flaw']; assert.ok(q.by['burned:flaw'] > 3 && !q.by['burned:heat']); assert.match(s.what.join(' '), /^At \d\.\d s the case at the ends was at \d+ °C.*There was a .*A sound case would have held/); assert.ok(s.decision && s.finders.length > 0);
 });
 
 test('a motor that gave its impulse and passed its limit after the burn is lost by the decision of the game, in its own words', () => {
@@ -60,5 +60,5 @@ test('every sensor of the page has its label and its colour', () => {
 test('a batch is judged by the limit of the customer, in the plan, on the stand and in the rival’s bid', () => {
   const o = CONTRACT, d = set(SANDBOX, { insulation: 3 }), b = bidOf(d, o).basis; assert.equal(b.limit, Math.min(o.tCase, 400)); assert.equal(deliver(d, o).basis.limit, b.limit);
   const t = termsOf(null, o), p = planOf(d, burnBackOf(d), t); assert.ok(p.risk.by.heat > 0.05 && p.risk.by.heat < 0.25, `${p.risk.by.heat}: some of these motors pass 180 °C after a hot firing`); assert.equal(planOf(d, burnBackOf(d), termsOf(12)).risk.by.heat, 0, 'in the sandbox the metal decides');
-  const q = both(d, 200, b.limit); assert.ok(Math.abs(q.paper.heat - q.of(':heat')) <= 2, JSON.stringify([q.by, q.paper])); // and at the edge the quick sample still agrees with the stand
+  const q = both(d, 200, b.limit); assert.ok(Math.abs(Math.round(q.paper.heat) - q.of(':heat')) <= 2, JSON.stringify([q.by, q.paper])); // and at the edge the quick sample still agrees with the stand, to 2 motors of 200. Rounded, because the sample gives 28.999999999999996 for 29
 });

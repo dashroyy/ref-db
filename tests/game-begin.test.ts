@@ -63,7 +63,7 @@ test('the table of the score adds up to the points of the panel, and shows the w
     assert.deepEqual(t.rows.map((r) => r.counts), [o.weights.mass, o.weights.cost, o.weights.days, o.weights.reliability]); assert.equal(t.rows.reduce((s, r) => s + r.counts, 0), 100);
     for (const r of t.rows) assert.ok(r.say.length < 170 && /brings 100 points\.$/.test(r.say) && !/NaN|undefined|lost lost/.test(`${r.say}${r.yours}${r.rivals}`), r.say);
   }
-  assert.match(CALL_SAYS, /8% off brings nothing/); assert.match(scoreRows(CONTRACT, CONTRACT.rival, null).rows[3].say, /^Of 69 motors like the rival’s one would fail/);
+  assert.match(CALL_SAYS, /8% off brings nothing/); assert.match(scoreRows(CONTRACT, CONTRACT.rival, null).rows[3].say, /^Of 65 motors like the rival’s one would fail/);
 });
 
 test('the offer to scale a motor takes the place of a line, so that no row under it moves', () => {

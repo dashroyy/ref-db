@@ -149,7 +149,7 @@ const driftOf = (d: MotorDesign) => { if (drift?.d === d) return drift; const { 
 /** A thrust with one decimal, so that a small gain can be read too. */
 const one = (F: number) => (F / 1000).toFixed(1);
 const speed: Work = {
-  key: 'nozzle', tab: 'The nozzle', title: 'The cone adds thrust', words: 'Drag the end of the cone. In it the gas spreads, speeds up and pushes on the wall.', alt: 'The nozzle cut open, with its cone cut off at a place that can be moved. In the cone the gas gets faster and pushes on the wall. Below, a curve shows the thrust for each length of the cone: the whole cone gives about a third more than the throat alone.',
+  key: 'nozzle', tab: 'The nozzle', title: 'The cone adds thrust', words: 'Drag the end of the cone. In it the gas spreads, speeds up and pushes on the wall.', alt: 'The nozzle cut open, with its cone cut off at a place that can be moved. In the cone the gas gets faster and pushes on the wall. Below, a curve shows the thrust for each length of the cone: the whole cone gives about 30% more than the throat alone.',
   label: 'Length of the cone', from: 0, to: 1, step: 0.01, start: 0.35, self: (t) => { const u = (t % 17) / 17; return Math.round(100 * (u < 0.12 ? 1 : u < 0.47 ? 1 - ease(u, 0.12, 0.47) : u < 0.6 ? 0 : ease(u, 0.6, 0.94))) / 100; },
   read(v) { const c = cutAt(v), all = cutAt(1), F = one(c.F), pct = Math.round(100 * c.gain); return v === 0 ? `No cone: ${F} kN. The gas leaves with ${ten(c.v)} m/s and spreads out where it pushes on nothing.` : `${v === 1 ? 'The whole cone' : `With ${Math.round(100 * v)}% of the cone`}: ${F} kN, ${pct}% more than the throat alone.${v === 1 ? '' : ` The whole cone gives ${one(all.F)} kN.`}`; },
   draw(p, q) {
