@@ -91,7 +91,7 @@ import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, liningOd, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
 import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBatch, evaluate, fireOne, firstOf, idOf, maxExpected, review, tempOf, tubeMass, type Lot, type Order, type Review, type Shot as Fired } from '../lib/game/contract.ts';
 import { explain as explainLoss } from '../lib/game/make.ts';
-import { GENERATOR, CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
+import { GENERATOR, CUSTOMERS, readCode, type CustomerKey } from '../lib/game/orders.ts';
 import { makeShade, type Shade } from './shade.ts';
 import { EFFECTS } from '../lib/game/bounce.ts';
 import { TONE_GLSL } from '../lib/game/tone.ts';
@@ -951,7 +951,8 @@ function start() {
   addEventListener('hashchange', () => { if (!byLink()) duel.link(); });
   // what players share with each other (community.ts): its page is in the company window, and Share stands beside Save. Without a service there is neither
   const community = makeCommunity({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark ?? readMark(null) }), found: (then) => firm().edit(then), mark: (m, size) => logo(m, size), bench: () => ({ d: panel.design, codes: !panel.sandbox ? [panel.order.code] : panel.lesson ? [] : panel.jobs().filter((j) => sameMotor(j.d, panel.design)).map((j) => j.code), after: panel.after }), table: () => member().token, show: () => board.open('community'),
-    open: (d, c) => { for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); panel.toSandbox(d, `This is a copy of ${c.name}.`, undefined, c); if (mode !== 'studio' || making) go('studio'); select(null); } });
+    title: (code) => orders.known.get(code)?.title ?? board.career().done.find((q) => q.code === code)?.title ?? '',
+    open: (d, c, code) => { for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); const put = (to = '') => { panel.toSandbox(d, to ? `This is a copy of ${c.name}, shared for contract ${to}. “Send to contract ${to}” puts it there.` : `This is a copy of ${c.name}.`, undefined, c); if (mode !== 'studio' || making) go('studio'); select(null); }, q = code && panel.order.code !== code ? readCode(code) : null; if (!q) return put(code && panel.order.code === code ? code : ''); orders.ask(q.level, q.seed, (o) => { panel.take(o); put(o.code); }, true, true); } }); // a copy of an answer to a contract brings that contract to the bench with it
   // the weekly fly-off (flyoff.ts): its card is on the board, and its cut scene has a picture of its own. Its sound is made of the voices of the range (`film` in sound.ts): the jet is that of the player's own motor, or of the one on
   // the bench, as many times as rockets burn. With less movement the chart stands in for the film, and only the knock for the podium is heard
   const flySound = (own: MotorDesign | null, less: boolean): ShowSound | undefined => {

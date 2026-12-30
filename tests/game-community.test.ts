@@ -8,7 +8,9 @@ import { slotsOf } from '../src/lib/game/league.ts';
 import { linkOf } from '../src/lib/game/link.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { CONTRACT } from '../src/lib/game/contract.ts';
+import { check, classOf, starterOf } from '../src/lib/game/flyoff.ts';
 import { goodMotor } from '../src/lib/game/options.ts';
+import { flownFor, flyPurpose, flyWeek, mayAnswer, purposeFor, readPurpose, sayPurpose } from '../src/lib/game/purpose.ts';
 import { factsOf } from '../src/lib/game/swap.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
@@ -118,4 +120,23 @@ test('what a browser keeps of the community: a key, and the ids of what it share
 test('how long ago a design was shared, in plain words', () => {
   const now = at('2026-12-30T12:00Z'); assert.equal(sayAge(at('2026-12-30T00:00Z'), now), 'today'); assert.equal(sayAge(at('2026-12-29T23:59Z'), now), 'yesterday'); assert.equal(sayAge(at('2026-12-27T12:00Z'), now), '3 days ago'); assert.equal(sayAge(at('2026-12-17T12:00Z'), now), '13 days ago');
   assert.equal(sayAge(at('2026-12-16T12:00Z'), now), '2 weeks ago'); assert.equal(sayAge(at('2026-10-25T12:00Z'), now), '9 weeks ago'); assert.equal(sayAge(at('2026-10-01T12:00Z'), now), '1 Oct 2026'); assert.equal(sayAge(now + 5 * DAY, now), 'today', 'a clock that is ahead');
+});
+
+test('what a shared motor answers: a contract by its code, or the fly-off of a week whose class it has; anything else is a free design', () => {
+  const week = '2026-12-28', wed = at('2026-12-30T12:00Z'), c = classOf(week), fly = starterOf(c)!, other = setField(fly, 'caseOd', c.od + 20, true), p = flyPurpose(week); assert.equal(p, 'f-2026-12-28'); assert.equal(flyWeek(p), week);
+  for (const good of ['c-3', 'c-9', CONTRACT.code, '2-0k3f9', '3-zzzzz', p, 'f-2027-01-04']) assert.equal(readPurpose(good), good, good);
+  for (const bad of [null, 7, {}, '', 'c-99', 'C-3', ' c-3', 'c-3 ', '#c=c-3', '2-k3f9', '2-0K3F9', '9-zzzzz', 'f-2026-12-29', 'f-2027-13-01', 'f-', 'f-2026-12-28x', 'x'.repeat(40), '<b>c-3</b>']) assert.equal(readPurpose(bad), '', String(bad));
+  assert.equal(flyWeek('c-3'), ''); assert.equal(flyWeek('f-2026-12-30'), '', 'a Wednesday begins no fly-off');
+  // on the bench: the contract that the motor lies on comes first; in the sandbox a motor of this week's class is for the fly-off, and any other motor is free
+  assert.equal(purposeFor(['c-3'], fly, wed), 'c-3'); assert.equal(purposeFor(['no code', '2-0k3f9'], fly, wed), '2-0k3f9'); assert.equal(purposeFor([], fly, wed), p); assert.equal(purposeFor(['no code'], fly, wed), p); assert.equal(purposeFor([], other, wed), ''); assert.equal(purposeFor([], { ...fly, burn: { a: 9, n: 0.3 } } as typeof fly, wed), '', 'a propellant of one’s own enters no fly-off');
+  assert.notEqual(purposeFor([], fly, at('2027-01-06T12:00Z')), p, 'next week has a class of its own');
+  // what the service asks before it writes a purpose on a card
+  assert.equal(mayAnswer(p, fly, wed), true); assert.equal(mayAnswer(p, other, wed), false, 'not a motor of that class'); assert.equal(mayAnswer('f-2027-01-04', fly, wed), false, 'a fly-off that has not begun'); assert.equal(mayAnswer(p, fly, at('2027-03-01T00:00Z')), true, 'a fly-off of the past stays on its card'); assert.equal(mayAnswer('c-3', other, wed), true); assert.equal(mayAnswer('nonsense', fly, wed), false);
+  // the words, and the height: worked out by whoever looks
+  assert.equal(sayPurpose('c-3', 'Forty motors for a fast test sled'), 'For contract c-3: Forty motors for a fast test sled'); assert.equal(sayPurpose('2-0k3f9'), 'For contract 2-0k3f9'); assert.equal(sayPurpose(''), ''); assert.match(sayPurpose(p), new RegExp(`^For the fly-off of 28 December 2026 to 3 January 2027: ${c.od} mm class$`)); assert.equal(sayPurpose(p, '', wed), `For this week’s fly-off: ${c.od} mm class`); assert.match(sayPurpose(p, '', at('2027-01-06T12:00Z')), /^For the fly-off of 28 December/);
+  const flown = flownFor(p, fly)!, seen = check(c, fly); assert.deepEqual(flown, { fits: true, top: seen.flight!.top, fail: 0 }); assert.equal(flownFor('c-3', fly), null); assert.equal(flownFor(p, other)!.fits, false);
+  // the card and the share
+  assert.equal(readCard(whole({ for: 'c-3' }))!.for, 'c-3'); assert.equal(readCard(whole({ for: p }))!.for, p); for (const bad of ['C-3', '<b>', 7, null, 'f-2026-12-29']) assert.equal('for' in readCard(whole({ for: bad }))!, false, `${String(bad)}: the card stays, as a free design`);
+  const key = 'ab'.repeat(16), co = { name: 'Quarry Lane', mark: { text: 'ql' } }; assert.equal(shareBody(key, 'Kite', co, fly, null, '', p).for, p); assert.equal('for' in shareBody(key, 'Kite', co, fly, null, '', 'nonsense'), false); assert.equal('for' in shareBody(key, 'Kite', co, fly), false, 'a free design sends none');
+  assert.deepEqual(ranked([card('a', 0, 5), card('b', 9, 1), card('c', 2, 9)], 'fly', wed).map((r) => r.id), ['c', 'a', 'b'], 'the list of the fly-off: the newest first');
 });
