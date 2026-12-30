@@ -12,7 +12,7 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
 import { accepted, mayLose, sentBack } from '../src/lib/game/score.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
-import { MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, counter, followed, keyToPress, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, deliverBlue, counter, followed, keyToPress, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
 import { choicesOf as rowsOf } from '../src/lib/game/options.ts';
 import { choicesOf as groupsOf } from '../src/lib/game/making.ts';
 import { fieldsOf } from '../src/lib/game/contract.ts';
@@ -214,4 +214,10 @@ test('a draft that the helper made for the contract on the bench goes straight t
   const helper = readFileSync(new URL('../src/game/helper.ts', import.meta.url), 'utf8'), page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8');
   assert.match(helper, /direct = !!hooks\.use && draftFor\(q, code\)/); assert.match(helper, /`Use for contract \$\{code\}`/); assert.match(helper, /'Open in the sandbox'/);
   assert.match(page, /toOrder\(d: MotorDesign, head: string\) \{ const \{ design: fit, kept \} = toContract\(d, order\); lay\(false, fit, head, 'Undo brings back the contract design you had\.', kept\); turn\(false\); toCard\(\); const key = byId\('b-check'\); if \(key\.getAttribute\('aria-disabled'\) !== 'true'\) key\.click\(\); \}/);
+});
+
+test('“Deliver the batch” is not blue while a motor burns', () => {
+  assert.equal(deliverBlue({ burning: true, verdict: false }), false, 'blue says next, and next is to watch the firing'); assert.equal(deliverBlue({ burning: false, verdict: true }), false, 'the verdict has the blue key in it'); assert.equal(deliverBlue({ burning: false, verdict: false }), true); assert.equal(deliverBlue({ burning: true, verdict: true }), false);
+  // the page asks when the count or the burn begins or ends and when a verdict opens or closes; the key itself stays, and can be pressed
+  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /const blueBatch = \(\) => \$\('b-batch'\)\.classList\.toggle\('main', deliverBlue\(\{ burning: document\.body\.dataset\.hot === 'yes', verdict: !\$\('verdict'\)\.hidden \}\)\);/); assert.match(page, /if \(hotWas !== hot\) \{ hotWas = hot; blueBatch\(\); \}/); assert.match(page, /all\.hidden = ours \|\| rack\.on;/, 'whether the key is there does not depend on the burn');
 });

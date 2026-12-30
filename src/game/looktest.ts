@@ -84,7 +84,7 @@ import { makeMaking } from './makepage.ts';
 import { makeHallView } from './hall/view.ts';
 import { makeOf } from '../lib/game/make.ts';
 import { QTY, knownPlan, planOf, termsOf } from '../lib/game/making.ts';
-import { keyToPress, lostOf } from '../lib/game/path.ts';
+import { deliverBlue, keyToPress, lostOf } from '../lib/game/path.ts';
 import { termsFor } from '../lib/game/helper.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, liningOd, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
@@ -760,7 +760,8 @@ function start() {
   const lose = (title: string, why: string, kind: keyof typeof QUIPS, wait: number, then: (() => void) | null = null) => { lostText = [title, why, quip(kind)]; lostIn = wait; lostFor = then ? 3.4 : 0; after = then; if (!wait) showLost(true); };
   const stepLost = (dt: number) => { if (lostIn > 0) { lostIn -= dt; if (lostIn <= 0) showLost(true); } else if (lostFor > 0) { lostFor -= dt; if (lostFor <= 0) { const f = after; endLost(); f?.(); } } };
   const redesign = (text: string, part: Item | null = null) => h('button', { type: 'button', className: `wide${part ? ' main' : ''}`, textContent: text, onclick: () => { go('studio'); if (part) pick(part); } });
-  const verdict = (title: string, text: string | Node, ...more: Node[]) => { endLost(); $('b-batch').classList.toggle('main', !title); /* the next step stands in the report while it is open */ const v = $('verdict'), had = document.activeElement; v.replaceChildren(); v.hidden = !title; if (title) v.append(h('h2', {}, title), typeof text === 'string' ? h('p', {}, text) : text, ...more); if (title) toStage(); if (had !== document.body && !had?.getClientRects().length) $('b-fire').focus({ preventScroll: true }); /* the button that had the focus has gone */ refit(); };
+  let hotWas = ''; const blueBatch = () => $('b-batch').classList.toggle('main', deliverBlue({ burning: document.body.dataset.hot === 'yes', verdict: !$('verdict').hidden })); /* the next step stands in the report while it is open, and while a motor burns the next step is to watch it */
+  const verdict = (title: string, text: string | Node, ...more: Node[]) => { endLost(); const v = $('verdict'), had = document.activeElement; v.replaceChildren(); v.hidden = !title; if (title) v.append(h('h2', {}, title), typeof text === 'string' ? h('p', {}, text) : text, ...more); if (title) toStage(); blueBatch(); if (had !== document.body && !had?.getClientRects().length) $('b-fire').focus({ preventScroll: true }); /* the button that had the focus has gone */ refit(); };
   /** On a phone the page goes to the picture. */
   const toStage = () => { if (!phone() || manual) return; const r = stage.getBoundingClientRect(), head = document.querySelector('header')!, over = getComputedStyle(head).position === 'fixed' ? head.offsetHeight : 0; if (r.top < over - 4 || r.top > innerHeight * 0.25) scrollTo({ top: scrollY + r.top - over, behavior: reduce ? 'auto' : 'smooth' }); };
   const pageLink = (p: string, text: string) => h('a', { href: `${site}${p}/`, target: '_blank', rel: 'noopener' }, text);
@@ -1000,7 +1001,7 @@ function start() {
       if (studio.step(dt)) busy = true; if (Math.abs(1.05 - expo) > 2e-3) { expo += (1.05 - expo) * 0.2; busy = true; }
     } else {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
-      const hot = firing && t > -20 && !ended() ? 'yes' : ''; if ((document.body.dataset.hot ?? '') !== hot) document.body.dataset.hot = hot; const canRush = rushable(); if ($('b-hurry').hidden === canRush) { $('b-hurry').hidden = !canRush; if (!canRush && rush) setRush(false); } if (rush && !skip) speedTo = paceAt(firing!, t, gone() ? [gone()!.t] : []);
+      const hot = firing && t > -20 && !ended() ? 'yes' : ''; if ((document.body.dataset.hot ?? '') !== hot) document.body.dataset.hot = hot; if (hotWas !== hot) { hotWas = hot; blueBatch(); } const canRush = rushable(); if ($('b-hurry').hidden === canRush) { $('b-hurry').hidden = !canRush; if (!canRush && rush) setRush(false); } if (rush && !skip) speedTo = paceAt(firing!, t, gone() ? [gone()!.t] : []);
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed, fast = !skip && speed > 1.05; t += h; if (firing) autoScale(!!heat && !firing.burst && t > firing.burnTime + 1);
       const heard = breathe(), dist = heard.dist, before = range.scene.children.length, hit = range.step(h, t, firing, Fref(), calm, heat, fast ? dt : h);
       if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; fall.take(range.scene.children.slice(before)); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 3.4); }
