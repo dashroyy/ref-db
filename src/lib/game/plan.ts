@@ -9,7 +9,7 @@
 
 import { HELD, JOINT, LINING, SHAPE, addedStock, billOf, barStock, coneDays, coreOf, sizeOf, stepsIn, type Bill, type Masses } from './cost.ts';
 import { burnsOut } from './hotwall.ts';
-import { ARC, CHARGE_LOOKS, HIP, LOOKS, PRINT, PROOF, PROOFS, REPAIR, ROUTES, UNSEEN, casePieces, countsFor, criticalFlaw, isAdded, isWound, jointEffOf, longShape, looksFor, makeOf, makeUnit, missedBy, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
+import { ARC, CHARGE_LOOKS, HIP, LOOKS, PRINT, PROOF, PROOFS, REPAIR, ROUTES, UNSEEN, casePieces, countsFor, criticalFlaw, isAdded, isWound, jointEffOf, longShape, looksFor, makeOf, makeUnit, missedBy, lostIn, lostOver, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
 import { massOf } from './mass.ts';
 import { wallStrengths, type MotorDesign } from './motor.ts';
 import { chargeReport, freeSteps, lookSay } from './freemake.ts';
@@ -62,16 +62,17 @@ function inOnePiece(d: MotorDesign, qty: number, shop: Shop, floor?: Floor): Ste
 }
 
 /**
- * `cost`: £ for each motor with all that is expected to be done again. `lost`: motors of the batch that are expected to be lost, and `any`: the chance of at least one.
+ * `cost`: £ for each motor with all that is expected to be done again. `lost`: motors of the batch that are expected to be lost, and `any`: the chance of at least one. Both count that a batch comes from one lot of propellant and that its first motor is fired in the cold or the hot third of the range (Lots).
  * `missed`: the depth of flaw that the inspection finds 9 times out of 10, mm; `critical`: of the smallest that bursts the case; `leaves`: of the largest that passes the proof test.
  * `long`: as `critical`, for the longest flaw that the route leaves and not for one of the usual shape. All of them are the whole wall if there is none inside it.
  */
 export interface Plan { make: Make; qty: number; cost: number; bill: Bill; days: number; slots: Slot[]; risk: Risk; lost: number; any: number; missed: number | null; critical: number | null; long: number | null; leaves: number | null; warnings: string[] }
+/** `n`: motors on paper, for a quick estimate: then nothing is worked out by lots. */
 export interface PlanOptions { n?: number; impulse?: number }
 const times = (s: Shop, k: number): Shop => ({ repairs: s.repairs * k, scrapped: s.scrapped * k, burst: s.burst * k, stretched: s.stretched * k, recast: s.recast * k });
 export function plan(d: MotorDesign, b: Basis, mass: Masses, qty: number, o: PlanOptions = {}): Plan {
-  const make = makeOf(d), risk = robustness(d, b, o), shop = times(risk.shop, qty), bill = billOf(d, mass, b.charge, qty, shop, b.floor), { slots, days } = schedule(stepsOf(d, qty, shop, b.floor)), all = risk.lost + risk.short + risk.undelivered;
-  return { make, qty, cost: bill.one, bill, days, slots, risk, lost: all * qty, any: 1 - (1 - Math.min(1, all)) ** qty, missed: missedBy(d, undefined, b.floor), critical: criticalFlaw(d, b), long: criticalFlaw(d, b, longShape(make)), leaves: proofLeaves(d, b), warnings: warningsOf(d, b) };
+  const make = makeOf(d), risk = robustness(d, b, { ...o, lots: o.n === undefined }), shop = times(risk.shop, qty), bill = billOf(d, mass, b.charge, qty, shop, b.floor), { slots, days } = schedule(stepsOf(d, qty, shop, b.floor)), all = risk.lost + risk.short + risk.undelivered, batch = risk.lots ? { lost: lostIn(risk.lots.all, qty), any: lostOver(risk.lots.all, qty) } : { lost: all * qty, any: 1 - (1 - Math.min(1, all)) ** qty }; // a quick estimate with fewer motors takes every motor for itself
+  return { make, qty, cost: bill.one, bill, days, slots, risk, ...batch, missed: missedBy(d, undefined, b.floor), critical: criticalFlaw(d, b), long: criticalFlaw(d, b, longShape(make)), leaves: proofLeaves(d, b), warnings: warningsOf(d, b) };
 }
 /** What an engineer would say about this choice, in plain words. Nothing here depends on luck. */
 export function warningsOf(d: MotorDesign, b: Basis): string[] {

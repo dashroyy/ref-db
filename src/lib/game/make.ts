@@ -349,6 +349,8 @@ export interface Shop { repairs: number; scrapped: number; burst: number; stretc
 export const noShop = (): Shop => ({ repairs: 0, scrapped: 0, burst: 0, stretched: 0, recast: 0 });
 export interface Unit { id: number; built: Built; truth: CaseTruth; crack: ChargeFlaw | null; delivered: boolean; shop: Shop; notes: string[] }
 const TRIES = 8, mm = (v: number, k = 2) => `${v.toFixed(k)} mm`;
+/** What the burn rate of a lot of propellant is off by. */
+const lotOff = (seed: number, lot: number) => BURN_SCATTER.rate * LOT.lot * g3(stream(seed, SUBJECT.lot, lot));
 /** Make motor `i`: cases until one passes, and then a charge. After 8 cases the shop gives up, and the motor is not delivered. `lot`: the lot of propellant that it is cast from. The motors of a batch share one. */
 export function makeUnit(d: MotorDesign, b: Basis, seed: number, i: number, chance = crackChance(d, b), lot = 0): Unit {
   const m = makeOf(d), shop = noShop(), notes: string[] = [], proof = m.proof * b.hotPeak; let truth!: CaseTruth, delivered = false;
@@ -367,7 +369,7 @@ export function makeUnit(d: MotorDesign, b: Basis, seed: number, i: number, chan
     delivered = true;
   }
   let crack: ChargeFlaw | null = null; for (let go = 0; go < TRIES; go++) { crack = newCharge(d, b, seed, i, go, chance); if (!crack || !seesCharge(m.charge, d, crack)) break; shop.recast++; notes.push(crackNote(d, crack.kind === 'crack') ?? (crack.kind === 'crack' ? 'A crack in the charge: cast again.' : `The charge had come away from ${skinOf(d)} at one place: cast again.`)); crack = null; }
-  const r = stream(seed, SUBJECT.burn, i), g = (sd: number) => 1 + sd * g3(r), off = BURN_SCATTER.rate * LOT.lot * g3(stream(seed, SUBJECT.lot, lot)); return { id: i, truth, crack, delivered, shop, notes, built: { rate: g(BURN_SCATTER.rate * LOT.own) + off, area: g(BURN_SCATTER.area), throat: g(BURN_SCATTER.throat), insul: g(BURN_SCATTER.insul), wall: truth.wall, strength: truth.strength } };
+  const r = stream(seed, SUBJECT.burn, i), g = (sd: number) => 1 + sd * g3(r), off = lotOff(seed, lot); return { id: i, truth, crack, delivered, shop, notes, built: { rate: g(BURN_SCATTER.rate * LOT.own) + off, area: g(BURN_SCATTER.area), throat: g(BURN_SCATTER.throat), insul: g(BURN_SCATTER.insul), wall: truth.wall, strength: truth.strength } };
 }
 
 // ---- the firing ----
@@ -398,6 +400,8 @@ export function probit(p: number): number {
 }
 /** The seed of the big sample, and the temperature of its motor `i`: spread evenly over the range of the contract. */
 export const SAMPLE = 20261, sampleTemp = (b: Basis, i: number) => b.cold + (b.hot - b.cold) * ((0.5 + i * 0.6180339887) % 1);
+/** The same for a first motor, and the band of the range (Lots) that a temperature is in. */
+const sampleFirst = (b: Basis, i: number) => firstTemp(b.cold, b.hot, i % 2 === 0, (0.5 + (i >> 1) * 0.6180339887) % 1), bandOf = (b: Basis, T: number) => Math.min(BANDS - 1, Math.floor((BANDS * (T - b.cold)) / (b.hot - b.cold || 1)));
 /**
  * Motor `i` of the big sample: made like any other, and always the same one. It comes from a lot of its own. How well its insulation holds is spread evenly over the scatter instead of drawn, as the temperature is over
  * the range: a loss to heat of 1 in 50 comes from the few motors at the edge of both, and with 2,500 dice for them the sample was off by up to a quarter of it. A real batch still draws its own (makeUnit).
@@ -405,29 +409,69 @@ export const SAMPLE = 20261, sampleTemp = (b: Basis, i: number) => b.cold + (b.h
 export function sampleUnit(d: MotorDesign, b: Basis, seed: number, i: number, chance?: number): Unit { const u = makeUnit(d, b, seed, i, chance, i); u.built.insul = 1 + BURN_SCATTER.insul * evenly(seed, i); return u; }
 const evenly = (seed: number, i: number) => Math.max(-3, Math.min(3, probit((stream(seed, SUBJECT.even)() + (i + 0.5) * 0.5698402909980532) % 1 || 0.5)));
 /** The share of a very large batch that is lost, by what it was lost to. `flaw`: a flaw or damage of the case. `charge`: a crack or a bad bond. `design`: a sound motor that is too weak. `heat`: a sound motor whose insulation lets the case give way in the burn, or pass its limit after it. `short`: too little impulse. `undelivered`: no case passed. */
-export interface Risk { n: number; lost: number; by: { flaw: number; charge: number; design: number; heat: number }; short: number; undelivered: number; shop: Shop }
+export interface Risk { n: number; lost: number; by: { flaw: number; charge: number; design: number; heat: number }; short: number; undelivered: number; shop: Shop; /** For all that loses a motor, and for a sound motor that bursts (`by.design`). */ lots?: { all: Lots; design: Lots } }
+/**
+ * What one batch needs to know besides. Its motors are cast from one lot, its first motor is fired in the cold or the hot third of the range (firstTemp), and the others are spread evenly over the range.
+ * So for some lots, from the slowest to the fastest: `weight`: how often one like it comes, `first`: the share of first motors that are lost, `rest`: of the others, in BANDS equal steps of temperature from cold to hot.
+ */
+export type Lots = { weight: number; first: number; rest: number[] }[];
+const BANDS = 20, OFFSETS = 40;
+/** The lots that a batch is worked out for: how far the burn rate of a lot is off, in standard deviations, from -3 to 3 in steps of a half, and how often one like it comes. */
+export const LOTS: [off: number, weight: number][] = (() => { const at = Array.from({ length: 13 }, (_, i) => (i - 6) / 2), w = at.map((z) => Math.exp((-z * z) / 2)), all = w.reduce((s, v) => s + v, 0); return at.map((z, i) => [z, w[i] / all]); })();
+/** Where in the range motor `i` (from 1) of a batch is fired, 0 to 1. `r`: the luck of the batch, 0 to 1. */
+export const spreadAt = (r: number, i: number) => (r + i * 0.6180339887) % 1;
+/** How many motors a batch of `qty` loses on average. */
+export const lostIn = (lots: Lots, qty: number) => lots.reduce((s, q) => s + q.weight * (q.first + ((qty - 1) * q.rest.reduce((t, v) => t + v, 0)) / BANDS), 0);
+/** The chance that a batch of `qty` loses more than `may` motors: over all lots, and all ways to spread its temperatures. Within one of each, the motors are lost independently of each other. */
+export function lostOver(lots: Lots, qty: number, may = 0): number {
+  let kept = 0; const p = new Array<number>(may + 1), add = (share: number) => { for (let k = may; k >= 0; k--) p[k] = p[k] * (1 - share) + (k ? p[k - 1] * share : 0); };
+  for (const { weight, first, rest } of lots) for (let k = 0; k < OFFSETS; k++) { p.fill(0); p[0] = 1; add(first); for (let i = 1; i < qty; i++) add(rest[Math.floor(BANDS * spreadAt((k + 0.5) / OFFSETS, i))]); for (const v of p) kept += (weight * v) / OFFSETS; }
+  return Math.min(1, Math.max(0, 1 - kept));
+}
+/** The same shares from a rule: is motor `i` of `n` lost at a temperature, when its lot is so many standard deviations off in burn rate? The rule turns once at most on the way from slow to fast. */
+export function lotsOf(b: Basis, n: number, lost: (T: number, off: number, i: number) => boolean): Lots {
+  const many = new Array<number>(BANDS).fill(0), out: Lots = LOTS.map(([, weight]) => ({ weight, first: 0, rest: new Array(BANDS).fill(0) })), last = LOTS.length - 1;
+  const each = (T: number, i: number, add: (q: Lots[number]) => void) => { const a = lost(T, LOTS[0][0], i), z = lost(T, LOTS[last][0], i); if (a || z) for (let q = 0; q <= last; q++) if (a && z ? true : q === 0 ? a : q === last ? z : lost(T, LOTS[q][0], i)) add(out[q]); };
+  for (let i = 0; i < n; i++) { const T = sampleTemp(b, i), k = bandOf(b, T); many[k]++; each(T, i, (q) => { q.rest[k]++; }); each(sampleFirst(b, i), i, (q) => { q.first += 1 / n; }); }
+  for (const q of out) q.rest = q.rest.map((v, k) => v / Math.max(1, many[k])); return out;
+}
+/** The temperature of the first motor on the stand, which is the acceptance firing: from the cold or the hot third of the range, and where the range has room for it never within 20 K of the 20 °C that every prediction is made for. `u`: 0 to 1, where in that third. */
+export function firstTemp(cold: number, hot: number, inCold: boolean, u: number): number { const third = (hot - cold) / 3, [a, b] = inCold ? [cold, cold <= 0 ? Math.min(cold + third, 0) : cold + third] : [hot >= 40 ? Math.max(hot - third, 40) : hot - third, hot]; return a + (b - a) * u; }
 /** What the heat of one motor goes by: its burn rate, and how well its insulation holds. */
 type Heats = Pick<Built, 'rate' | 'insul'>;
 /**
  * Make and fire a big sample, without fire(): the peak follows the pressure and burn-rate exponents of the basis (a test compares both). The same motors for every
  * call with the same seed, so two makes differ by what the inspection found and not by luck. Each of them comes from a lot of its own: that is what a batch may expect before anybody knows its lot.
  */
-export function robustness(d: MotorDesign, b: Basis, o: { n?: number; seed?: number; impulse?: number } = {}): Risk {
+export function robustness(d: MotorDesign, b: Basis, o: { n?: number; seed?: number; impulse?: number; lots?: boolean } = {}): Risk {
   const n = o.n ?? 2500, seed = o.seed ?? SAMPLE, m = makeOf(d), by = { flaw: 0, charge: 0, design: 0, heat: 0 }, shop = noShop(), chance = crackChance(d, b), lnP = b.peak.map((p) => Math.log(Math.max(1e-6, p))), shut = closureStrength(d), warm = warms(b), near = nears(b, b.limit), hottest = b.walls.map((w) => w.sound.peak), quick = b.fast ? (b.fast.peak - hottest[1]) / 0.02 : 0; let short = 0, undelivered = 0;
   const at = (k: 'sound' | 'bare', w: Where, q: keyof Kept) => { const v = b.walls.map((h) => h[k][w][q]), slope = k === 'sound' && b.fast ? (b.fast[w][q] - v[1]) / 0.02 : 0, held = heldAs(b.thin[k][w][q], v[2], b.thick[k][w][q]); return (T: number, s: Heats) => curved(b, v, T) + slope * (s.rate - 1) + held(s.insul); };
   const place = (k: 'sound' | 'bare', w: Where) => { const left = at(k, w, 'left'), most = at(k, w, 'most'); return (T: number, s: Heats): Kept => ({ left: left(T, s), most: most(T, s) }); }, kept = (k: 'sound' | 'bare') => { const tube = place(k, 'tube'), ends = place(k, 'ends'); return (T: number, s: Heats) => ({ tube: tube(T, s), ends: ends(T, s) }); }, sound = kept('sound'), bare = kept('bare'), hotter = hotterBy(b), laid = heldAs(b.thin.bare.peak, b.bare[2], b.thick.bare.peak), past = (T: number, s: Heats) => { if (LOST_AFTER) return between(b, b.bare, T) + laid(s.insul) > b.limit; const q = bare(T, s); return Math.max(q.tube.most, q.ends.most) > b.limit; }; // the case of a motor with bare insulation: over its limit at any time, or while the pressure is on
   const over = (T: number, s: Heats) => near && curved(b, hottest, T) + quick * (s.rate - 1) + hotter(s.insul) > b.limit; // too hot after the burn, without any flaw
+  /** What a motor is lost to at a temperature, for a burn rate. */
+  const fate = (u: Unit, T: number): ((rate: number) => keyof typeof by | 'short' | '') => {
+    const k = u.built, calm = Math.exp(between(b, lnP, T)) * k.area ** b.pArea, cracks = u.crack ? asCracks(d, b, u.crack, T) : undefined, rise = crackRise(d, b, cracks), bared = laidBare(b, cracks), s = wallStrengths(d, u.truth, asWeldFlaw(d, m, u.truth, T)), holds = Math.min(s.case, s.dome, shut), whole = () => wallStrengths(d, { wall: k.wall, strength: k.strength / (1 - u.truth.loss) }), push = o.impulse ? between(b, b.impulse, T) * k.area ** b.iArea : 0;
+    return (rate) => {
+      const still = calm * (rate / k.throat) ** b.pRate, hot = { rate, insul: k.insul };
+      if (still * rise >= holds) { if (still < holds) return 'charge'; const w = whole(); return still < Math.min(w.case, w.dome, shut) ? 'flaw' : 'design'; }
+      if (warm && burnsOut(d, sound(T, hot), T, s, still)) return over(T, hot) || burnsOut(d, sound(T, hot), T, whole(), still) ? 'heat' : 'flaw'; // burned through, with or without a crack in the charge
+      if (over(T, hot)) return 'heat';
+      if (bared && (past(T, hot) || burnsOut(d, bare(T, hot), T, s, still))) return 'charge';
+      return o.impulse && push * (rate / k.throat) ** b.iRate < o.impulse ? 'short' : '';
+    };
+  };
+  const blank = (): Lots => LOTS.map(([, weight]) => ({ weight, first: 0, rest: new Array(BANDS).fill(0) })), lots = o.lots ? { all: blank(), design: blank() } : undefined, many = new Array<number>(BANDS).fill(0);
   for (let i = 0; i < n; i++) {
     const u = sampleUnit(d, b, seed, i, chance), T = sampleTemp(b, i); for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k] / n;
-    if (!u.delivered) { undelivered++; continue; }
-    const k = u.built, still = Math.exp(between(b, lnP, T)) * (k.rate / k.throat) ** b.pRate * k.area ** b.pArea, cracks = u.crack ? asCracks(d, b, u.crack, T) : undefined, p = still * crackRise(d, b, cracks), s = wallStrengths(d, u.truth, asWeldFlaw(d, m, u.truth, T)), holds = Math.min(s.case, s.dome, shut), whole = () => wallStrengths(d, { wall: k.wall, strength: k.strength / (1 - u.truth.loss) });
-    if (p >= holds) { if (still < holds) by.charge++; else { const w = whole(); if (still < Math.min(w.case, w.dome, shut)) by.flaw++; else by.design++; } }
-    else if (warm && burnsOut(d, sound(T, k), T, s, still)) { if (over(T, k) || burnsOut(d, sound(T, k), T, whole(), still)) by.heat++; else by.flaw++; } // burned through, with or without a crack in the charge
-    else if (over(T, k)) by.heat++;
-    else if (laidBare(b, cracks) && (past(T, k) || burnsOut(d, bare(T, k), T, s, still))) by.charge++;
-    else if (o.impulse && between(b, b.impulse, T) * (k.rate / k.throat) ** b.iRate * k.area ** b.iArea < o.impulse) short++;
+    const band = bandOf(b, T); many[band]++;
+    if (!u.delivered) { undelivered++; for (const q of lots?.all ?? []) { q.first += 1 / n; q.rest[band]++; } continue; }
+    const here = fate(u, T), at = here(u.built.rate); if (at === 'short') short++; else if (at) by[at]++; if (!lots) continue;
+    // whatever loses a motor grows or falls with the burn rate, so one that lives in the slowest and in the fastest lot lives in all between
+    const own = u.built.rate - lotOff(seed, i), last = LOTS.length - 1, inLot = (f: typeof here, q: number) => f(own + BURN_SCATTER.rate * LOT.lot * LOTS[q][0]);
+    for (const [f, add] of [[here, (q: Lots[number]) => { q.rest[band]++; }], [fate(u, sampleFirst(b, i)), (q: Lots[number]) => { q.first += 1 / n; }]] as const) { const a = inLot(f, 0), z = inLot(f, last); if (a || z) for (let q = 0; q <= last; q++) { const end = q === 0 ? a : q === last ? z : inLot(f, q); if (end) add(lots.all[q]); if (end === 'design') add(lots.design[q]); } }
   }
-  for (const k of Object.keys(by) as (keyof typeof by)[]) by[k] /= n; return { n, by, lost: by.flaw + by.charge + by.design + by.heat, short: short / n, undelivered: undelivered / n, shop };
+  for (const q of lots ? [...lots.all, ...lots.design] : []) q.rest = q.rest.map((v, k) => v / Math.max(1, many[k]));
+  for (const k of Object.keys(by) as (keyof typeof by)[]) by[k] /= n; return { n, by, lost: by.flaw + by.charge + by.design + by.heat, short: short / n, undelivered: undelivered / n, shop, ...(lots ? { lots } : {}) };
 }
 
 // ---- after the firing ----

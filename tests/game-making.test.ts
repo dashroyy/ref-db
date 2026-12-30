@@ -47,7 +47,7 @@ test('the changes point the right way: dearer routes lose fewer motors, and a pr
   assert.ok(flow.p.cost > a.p.cost && shareLost(flow.p) < shareLost(a.p)); assert.ok(none.p.cost < a.p.cost && shareLost(none.p) > 3 * shareLost(a.p)); assert.ok(proof.p.days > a.p.days && proof.p.leaves! < proof.p.critical!);
   const c = changeOf(a.p, none.p); assert.match(c.cost, /^−£/); assert.match(c.days, /^−\d+ days$/); assert.match(c.lost, /^1 in \d+$/); assert.deepEqual(changeOf(a.p, a.p), { cost: 'same', days: 'same', lost: changeOf(a.p, a.p).lost });
   for (const { d, p } of [a, flow, none, proof, look(wall(SANDBOX, 0.8)), look(wall(SANDBOX, 3), termsOf(null))]) near(causesOf(d, p).reduce((s, q) => s + q.share, 0), shareLost(p), 1e-6, 'the causes add up');
-  assert.match(atLeastOne(proof.p), /^below \d/); assert.equal(atLeastOne(none.p), percent(1 - (1 - shareLost(none.p)) ** 12));
+  assert.match(atLeastOne(proof.p), /^below \d/); assert.equal(atLeastOne(none.p), percent(none.p.any)); near(none.p.any, 1 - (1 - shareLost(none.p)) ** 12, 0.02, 'flaws have little to do with the lot');
 });
 
 test('the wall that is offered meets the burst factor, and the next thinner one does not', () => {
