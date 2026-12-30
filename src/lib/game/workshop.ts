@@ -122,7 +122,7 @@ export function effectOn(plan: (floor?: Floor) => Plan, owned: readonly string[]
 
 // ---- where the machines count ----
 /** The rule in one plain line, for the top of the workshop. The campaign, the rival, the weekly table and the lessons are made in the standard shop, so that a medal means the same for every company. */
-export const COUNTS = 'Your machines work in the contract of the day, in the offers and in the sandbox. The campaign, level 4, the lessons and the weekly table are made in the standard shop, as the rival’s motor is, so that medals stay comparable.';
+export const COUNTS = 'Your machines work in the contract of the day, in offers up to level 3 and in the sandbox. The campaign, level 4, the lessons and the weekly table are made in the standard shop, like the rival’s motor, so medals stay comparable.';
 /** Is an order made in the standard shop whatever the player owns, by its code? Level 4, which is for experts: equal equipment there, as in the campaign (which the page knows by its missions). */
 export const sameShop = (code: string) => /^4-/.test(code);
 /** A batch of the campaign or of level 4 (`where` names it), made in the standard shop: what the very same batch would have cost with the machines that the player owns. The same motors and the same work done again, at the prices of that floor; `lost` motors are

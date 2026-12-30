@@ -134,7 +134,8 @@ export function makeBoard(hooks: BoardHooks) {
       h('div', { className: 'lead' }, h('h3', {}, 'Contract of the day'), h('p', { className: 'hint' }, won ? 'Delivered. ' : '', clock)), deal(daily, 'wide', '', true),
       ...dayLine(day, () => { win.close(); hooks.curve(day); }),
       ...hooks.duel(),
-      h('div', { className: 'lead' }, h('h3', {}, 'Offers'), h('button', { type: 'button', textContent: 'Other offers', id: 'board-other', onclick: () => { newOffers(); hooks.orders.drop(); contracts(); win.body.querySelector<HTMLElement>('#board-other')?.focus({ preventScroll: true }); } })), h('div', { className: 'deals' }, ...offersOf(offers).map((q) => deal(q, 'offer'))), deal(expertOf(offers), 'wide', 'For experts'), // the fourth offer: level 4, on a card of its own under the three
+      h('div', { className: 'lead' }, h('h3', {}, 'Offers'), h('button', { type: 'button', textContent: 'Other offers', id: 'board-other', onclick: () => { newOffers(); hooks.orders.drop(); contracts(); win.body.querySelector<HTMLElement>('#board-other')?.focus({ preventScroll: true }); } })), h('div', { className: 'deals' }, ...offersOf(offers).map((q) => deal(q, 'offer'))),
+      h('div', { className: 'lead', id: 'board-expert' }, h('h3', {}, 'For experts'), h('p', { className: 'hint' }, 'One offer at level 4. It changes with the other offers.')), deal(expertOf(offers), 'wide'), // the fourth offer, on a card of its own under the three
       // written by hand like the campaign, and no part of it: the place to try a case that is printed or deposited, and to learn when not to
       h('div', { className: 'lead' }, h('h3', {}, 'Special contracts'), h('p', { className: 'hint' }, 'When is it worth it to 3D-print a case? Each of the three gives another answer.')), h('div', { className: 'deals', id: 'board-specials' }, ...SPECIALS.map((s) => deal({ level: 0, seed: s.order.seed }, 'offer'))),
       ...(career().done.length ? first : []),

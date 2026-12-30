@@ -11,7 +11,7 @@ import { makeOf } from '../src/lib/game/make.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { onBench } from '../src/lib/game/next.ts';
 import { BRIEFS, GENERATOR, LEVELS, alsoMeets, briefOf, codeFor, demandsIn, expertOf, offersOf, readCode, type BriefKey, type Level } from '../src/lib/game/orders.ts';
-import { LOST, MEDALS, RULES, STRICT_CARD, STRICT_RULES, compare, isStrict, medalFor, medalOf, strictSays, tally, weighed, type ScoreLine } from '../src/lib/game/score.ts';
+import { LOST, MEDALS, RULES, STRICT_CARD, STRICT_HERE, STRICT_RULES, compare, isStrict, medalFor, medalOf, strictSays, tally, weighed, type ScoreLine } from '../src/lib/game/score.ts';
 import { COUNTS, sameShop, withMachines } from '../src/lib/game/workshop.ts';
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), count = (s: string) => s.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
@@ -92,9 +92,9 @@ test('bought machines do not count at level 4, as in the campaign, and the works
 });
 
 test('what is said about level 4 is short and plain, and stands where a player meets it: the board, the letter, the bench, the window of the score', () => {
-  assert.equal(STRICT_RULES.length, 4); for (const r of [...STRICT_RULES, STRICT_CARD, LEVELS[4].about]) { assert.ok(r.length > 30 && r.length < 260 && !/undefined|NaN|!/.test(r), r); for (const s of r.split(/(?<=[.!?])\s+/)) assert.ok(count(s) <= 34, `${count(s)} words: ${s}`); assert.doesNotMatch(r, /\b(bids?|tender|reliability|batch acceptance|burst factor|impulse|MEOP)\b/i, r); }
+  assert.equal(STRICT_RULES.length, 4); for (const r of [...STRICT_RULES, STRICT_CARD, STRICT_HERE, LEVELS[4].about]) { assert.ok(r.length > 30 && r.length < 260 && !/undefined|NaN|!/.test(r), r); for (const s of r.split(/(?<=[.!?])\s+/)) assert.ok(count(s) <= 34, `${count(s)} words: ${s}`); assert.doesNotMatch(r, /\b(bids?|tender|reliability|batch acceptance|burst factor|impulse|MEOP)\b/i, r); }
   assert.match(STRICT_RULES[1], /a batch with a lost motor gets silver at the most/); assert.match(STRICT_RULES[2], new RegExp(`Platinum there takes ${MEDALS[0].from} points, a batch with no motor lost, and a better number than the rival on all four`)); assert.match(STRICT_RULES[3], /machines that you bought do not count/); assert.equal(RULES.length, 6, 'the six rules of every contract stay six');
-  const board = src('game/board.ts'); assert.match(board, /deal\(expertOf\(offers\), 'wide', 'For experts'\)/); assert.match(board, /q\.level === 4 \? 'Level 4 · for experts'/); assert.match(board, /\[1, 2, 3, 4\]\.map\(\(n\) => h\('i'/, 'four pips'); assert.match(board, /rulesList\(\), strictList\(\),/);
-  assert.match(board, /q\.level === 4 \? \[h\('p', \{ className: 'expert', 'data-k': 'expert' \}, STRICT_CARD\)\]/); assert.match(src('game/letter.ts'), /isStrict\(o\) \? \[h\('p', \{ className: 'expert', 'data-k': 'expert' \}, STRICT_CARD\)\]/); assert.match(src('game/panel.ts'), /isStrict\(order\) \? \[h\('p', \{ className: 'hint may', 'data-k': 'expert' \}, 'Level 4: one lost motor costs the gold, and bought machines do not count\.'\)\]/);
-  assert.match(src('game/scored.ts'), /isStrict\(o\) \? \[h\('p', \{ className: 'strict', 'data-k': 'strict' \}, h\('b', \{\}, 'This is level 4\. '\), STRICT_RULES\.slice\(1\)\.join\(' '\)\)\]/);
+  const board = src('game/board.ts'); assert.match(board, /h\('h3', \{\}, 'For experts'\), h\('p', \{ className: 'hint' \}, 'One offer at level 4\. It changes with the other offers\.'\)\), deal\(expertOf\(offers\), 'wide'\)/); assert.match(board, /q\.level === 4 \? 'Level 4 · for experts'/); assert.match(board, /\[1, 2, 3, 4\]\.map\(\(n\) => h\('i'/, 'four pips'); assert.match(board, /rulesList\(\), strictList\(\),/);
+  assert.match(board, /q\.level === 4 \? \[h\('p', \{ className: 'expert', 'data-k': 'expert' \}, STRICT_CARD\)\]/); assert.match(src('game/letter.ts'), /isStrict\(o\) \? \[h\('p', \{ className: 'expert', 'data-k': 'expert' \}, h\('b', \{\}, 'Level 4, for experts\. '\), STRICT_CARD\)\]/); assert.match(src('game/panel.ts'), /isStrict\(order\) \? \[h\('p', \{ className: 'hint may', 'data-k': 'expert' \}, 'Level 4: one lost motor costs the gold, and bought machines do not count\.'\)\]/);
+  assert.match(src('game/scored.ts'), /isStrict\(o\) \? \[h\('p', \{ className: 'strict', 'data-k': 'strict' \}, h\('b', \{\}, 'This is level 4\. '\), STRICT_HERE\)\]/);
 });
