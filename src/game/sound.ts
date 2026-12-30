@@ -69,8 +69,7 @@ export function makeSound(volumes: Volumes, choices: Choices = { ...CHOICES }) {
     choose(c: Partial<Choices>) { Object.assign(choices, c); }, get choices(): Choices { return { ...choices }; },
     set calm(v: boolean) { calm = v; }, get volumes() { return vol; }, set volumes(v: Volumes) { const was = vol.on; vol = v; if (v.on) wake(); desk?.volumes(vol); if (was !== v.on) doze(); },
     /** Where the player is: only on the range is the range heard. */
-    at(range: boolean) { if (range === here) return; here = range; if (!range) still(0.03); if (!desk) return; desk.open(range, range ? 0.06 : 0.2); if (!range) place.stop(0.2); else { // the place goes a little slower than the firing is cut, so that it is still there while the bench comes up
-      hall.stop(0.25); desk.cut(0.06, 'room', 'going'); seat = ''; } },
+    at(range: boolean) { if (range === here) return; here = range; if (!range) still(0.03); if (!desk) return; desk.open(range, range ? 0.06 : 0.2); if (!range) place.stop(0.2); else { hall.stop(0.25); desk.cut(0.06, 'room', 'going'); seat = ''; } }, // the place goes a little slower than the firing is cut, so that it is still there while the bench comes up
     /** Once in each picture away from the range: at the bench or in the hall, which machine works there now, and which station is looked at: with another one, what was heard of the last one ends. */
     room(where: Room, machine = '', station = '') { if (!desk || here) return; const s = `${where} ${station}`; if (s !== seat) { seat = s; desk.cut(0.06, 'room', ...(where === 'bench' ? ['going'] : [])); } if (heard()) hall.step(where, machine); },
     /** Something that moves in the range or in the hall is heard, by its name: `dist` m from the camera, `pan` −1 left, 1 right. What goes on is asked for in each picture. A name without a row in `THINGS` is silent. */
