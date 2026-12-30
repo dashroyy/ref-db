@@ -9,6 +9,8 @@ import { INSULATION, PROPELLANTS, isGame } from '../src/lib/game/stock.ts';
 import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
 import { GLOW, areaRatio, heatRatio, wallHeat } from '../src/lib/nozzle.ts';
 import { massOf } from '../src/lib/game/mass.ts';
+import { stream } from '../src/lib/game/make.ts';
+import { randomMotor } from '../src/lib/game/options.ts';
 import { LOOK_MOTOR as D, caseRi, endInsulOf, fire, grainOd, insulOf, liningOd, metalOf, propOf, segmentsOf, turnOf, GAME_PROPELLANT as P, type MotorDesign } from '../src/lib/game/motor.ts';
 import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, cloudOf, endsRun, gasIn, gasTemp, glowOn, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
 
@@ -188,6 +190,14 @@ test('no temperature that a picture shows inside the wall is below the start or 
     for (const at of [0.05, 0.2, 0.5, 0.8, 1, 1.05, 1.3, 2, 5, 20, 60]) { const T = h.rowsAt(at * h.end); assert.equal(T.length, ROWS * DEPTHS); for (let i = 0; i < T.length; i++) { assert.ok(T[i] > low - 0.01 && T[i] < top + 0.01, `${name} from ${t} °C, at ${at} of the burn, row ${Math.floor(i / DEPTHS)}, depth ${i % DEPTHS}: ${T[i]} °C`); inside++; } }
     const run = endsRun(d, f, metalOf(d).heat); if (t > T_AIR) /* the air warms a cold case from outside */ run.times.forEach((s, k) => { if (s > h.end) return; const q = run.rows[k]; for (let i = 1; i < DEPTHS; i++) assert.ok(q[i] <= q[i - 1] + 0.01, `${name} from ${t} °C, ${s} s: hotter at depth ${i} than nearer to the gas`); }); assert.ok(inside > 1000);
   }
+});
+
+test('behind thick cork a short burn chars as deep as on a grid eight times as fine: its hot skin is thinner than a cell of the usual grid', () => {
+  let short = 0; for (const i of [55, 100, 191, 212, 3, 11]) {
+    const d: MotorDesign = { ...randomMotor(stream(i, 4242)), insul: 'cork' }, q = fire(d, { tempC: i % 2 ? 60 : -40, holds: true }), metal = metalOf(d).heat, a = bondOf(d, q, metal), b = bondOf(d, q, metal, 8); if (q.burnTime < 1) short++;
+    for (const at of ['tube', 'ends'] as const) assert.ok(Math.abs(a[at].char - b[at].char) < 0.16, `${i} ${at}, ${q.burnTime} s: ${a[at].char} mm against ${b[at].char}`);
+  }
+  assert.ok(short >= 3);
 });
 
 test('a ring in a steady state has the logarithmic profile of the textbook, and a flat wall the straight one', () => {

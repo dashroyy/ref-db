@@ -127,6 +127,8 @@ function alongTube(d: MotorDesign, f: Firing): { flow: number; open?: (t: number
 }
 /** Cells through the insulation and the case, and steps before the flame, in the burn, while the chamber empties and while it cools. */
 const GRID = { rubber: 40, metal: 6, before: 8, burn: 160, empty: 16, cool: 200 }, NOZZLE_GRID = { before: 0, burn: 90, empty: 8, cool: 90 }, LATER = 60; // and steps after those of the pictures, for the metal behind the throat
+/** The largest speed of the wear × cell ÷ diffusivity in the insulation, and the most cells for one of the usual grid to stay below it. */
+const SKIN = 1, FINEST = 8;
 /** Time steps, s: short ones just after the flame arrives and after the burn, when the heat moves fast. A step ends at each of those moments. */
 function steps(g: { before: number; burn: number; empty: number; cool: number }, from: number, gas: { end: number; off: number }, last: number, fine = 1) {
   const some = (n: number, a: number, b: number, pow: number) => (b > a ? Array.from({ length: n * fine }, (_, i) => a + (b - a) * ((i + 1) / (n * fine)) ** pow) : []);
@@ -167,12 +169,15 @@ const less = (s: Spot, cover: number): Spot => (cover ? { ...s, char: Math.max(0
 const heldBy = (q: ReturnType<typeof insulOf>, k = 1) => (k === 1 ? q : { ...q, heat: { ...q.heat, k: q.heat.k / k, rho: q.heat.rho * k }, erosion: q.erosion / k });
 /** Solves places of the case of one motor. The gas gives the wall `heat` times what the Bartz correlation says. With a `run` the temperatures through the wall are kept, of every second step, and with a `trace` that of the metal at every step. */
 function solver(d: MotorDesign, f: Firing, metal: Solid, fine = 1, heat = 1) {
-  const P = propOf(d), rubber = heldBy(insulOf(d), f.insul), gas = gasIn(d, f), film = bartz(1, d.throatD, P), k0 = GRID.rubber * fine, k1 = GRID.metal * fine, more = cloudIn(d, f).times;
+  const P = propOf(d), rubber = heldBy(insulOf(d), f.insul), gas = gasIn(d, f), film = bartz(1, d.throatD, P), k1 = GRID.metal * fine, more = cloudIn(d, f).times;
   return (q: Place, run?: Run, trace?: Trace): Spot => {
     const from = Math.min(q.from, gas.end), last = gas.end + Math.max(COOL, (0.6 * (q.t / 1000) ** 2 * rubber.heat.rho * rubber.heat.cp) / rubber.heat.k), Rg = caseRi(d) - q.t, hc = film * heatRatio(q.ratio ?? Math.max(1, (2 * Rg) / d.throatD) ** 2);
     const { open } = q, rush = open && ((t: number) => film * heatRatio(Math.max(1, open(t)))), flow = (t: number) => (rush && t >= q.from ? rush(t) : hc) * gas.p(t) ** 0.8; // what the flow alone would give, W/m²K
+    const wears = (t: number) => (q.still && t < q.from ? 0 : 1) * q.flow * rubber.erosion * (gas.p(t) / THROAT_WEAR.pRef) ** THROAT_WEAR.m * more(flow(t)); // mm/s
+    // Insulation that wears fast and conducts little (cork) is hot only in a skin that is thinner than a cell of the usual grid, and a whole hot cell chars too much below it after the burn. So its cells are as thin as the skin asks for.
+    let fast = 0; for (let i = 0; i <= 8; i++) fast = Math.max(fast, wears(from + ((gas.end - from) * i) / 8)); const k0 = GRID.rubber * fine * Math.min(FINEST, Math.max(1, Math.ceil(((fast / 1000) * (q.t / 1000 / GRID.rubber / fine) * rubber.heat.rho * rubber.heat.cp) / rubber.heat.k / SKIN)));
     const times = steps(q.still ? { ...GRID, before: 6 * GRID.before } : GRID, from, gas, last, fine), spot: Spot = { peak: f.tempC, char: 0, worn: 0, skin: f.tempC, end: f.tempC, when: 0, rising: false }, metalT: Trace = { t: times, T: new Float64Array(times.length) };
-    march([{ m: rubber.heat, t: q.t }, { m: metal, t: d.wall }], [k0, k1], times, (t) => { const h = t >= q.from || q.still ? flow(t) : 0; return h * heat * more(h) * (t >= q.from ? 1 : q.still ?? 0); }, f.tempC, 0.85, P.tFlame - 273, (t) => (q.still && t < q.from ? 0 : 1) * q.flow * rubber.erosion * (gas.p(t) / THROAT_WEAR.pRef) ** THROAT_WEAR.m * more(flow(t)), (T, worn, s) => {
+    march([{ m: rubber.heat, t: q.t }, { m: metal, t: d.wall }], [k0, k1], times, (t) => { const h = t >= q.from || q.still ? flow(t) : 0; return h * heat * more(h) * (t >= q.from ? 1 : q.still ?? 0); }, f.tempC, 0.85, P.tFlame - 273, wears, (T, worn, s) => {
       metalT.T[s] = T[k0]; if (times[s] <= gas.end + 1e-9) spot.end = T[k0]; spot.peak = Math.max(spot.peak, T[k0]); spot.skin = Math.max(spot.skin, T[k0 + k1]); spot.worn = worn;
       let i = k0; while (i >= 0 && T[i] < rubber.char) i--; if (i >= 0) spot.char = Math.max(spot.char, worn + ((q.t - worn) * (i === k0 ? k0 : i + (T[i] - rubber.char) / (T[i] - T[i + 1]))) / k0);
       if (!run || (s % 2 && s < times.length - 1)) return; const out = new Float32Array(DEPTHS), skip = q.out ?? 0, step = (q.t - skip + d.wall) / (DEPTHS - 1); run.times.push(times[s]); run.rows.push(out);
