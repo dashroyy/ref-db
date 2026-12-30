@@ -36,6 +36,7 @@ import { makeShelf } from './saved.ts';
 import { makeCompanyFile } from './companyfile.ts';
 import { makeChip } from './chip.ts';
 import { makeKeys } from './keys.ts';
+import { makeBack } from './backkey.ts';
 import { prizes } from './flyoff.ts';
 import { cashOf } from '../lib/game/workshop.ts';
 import { booksOf } from '../lib/game/company.ts';
@@ -1182,6 +1183,7 @@ function start() {
   for (const bar of document.querySelectorAll<HTMLElement>('.tools')) { const more = h('button', { type: 'button', className: 'tools-more', textContent: '›', 'aria-label': 'More tools: scroll on', tabIndex: -1, onclick: () => bar.scrollBy({ left: 0.7 * bar.clientWidth, behavior: calmNow() ? 'auto' : 'smooth' }) }), at = () => bar.classList.toggle('at-end', bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 6); bar.append(more); bar.addEventListener('scroll', at, { passive: true }); addEventListener('resize', at); new MutationObserver(at).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'data-make'] }); setTimeout(at, 500); }
   { const box = $<HTMLInputElement>('find'), root = document.documentElement; $('b-find').onclick = () => { root.classList.add('finding'); box.focus(); box.select(); }; box.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== box) root.classList.remove('finding'); }, 150)); }
   const keys = makeKeys({ contracts: () => $('b-board').click(), learn: () => $('b-learn').click(), guide: () => $('b-guide').click(), history: () => { if (mode === 'studio') $('b-history').click(); } }); $('b-keys').onclick = () => { $('settings').removeAttribute('open'); keys.open(); };
+  const back = makeBack({ picking: () => !!panel.picker.key, leavePicker: () => panel.picker.leave(), away: () => mode !== 'studio' || making, toDesign: () => go('studio'), tell: (s) => tell(s) });
   const companyFile = makeCompanyFile($('cf'), { tell: (s) => tell(s), shut: () => $('settings').removeAttribute('open') });
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
@@ -1198,7 +1200,7 @@ function start() {
   if (!manual && !location.hash) guide.first(); // the film begins at once, and the workshop is prepared behind it
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink() && !duel.link()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, eggs, flyoff, companyFile, /** For the checks: one step of the film of the fly-off by hand, s. */ fly: (dt: number) => flyFrame?.(dt), hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, eggs, flyoff, companyFile, back, /** For the checks: one step of the film of the fly-off by hand, s. */ fly: (dt: number) => flyFrame?.(dt), hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts
