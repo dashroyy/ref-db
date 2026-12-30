@@ -944,4 +944,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .went-right { margin: 1.2rem 0 -0.6rem; font-size: var(--big); } .went-right b { color: var(--good); } details.shows-fold { margin-top: 1.6rem; } details.shows-fold > summary { font: 600 var(--big) var(--title); }
   #card .decision { margin: 0; padding: 0.7rem var(--pad); border-bottom: 1px solid var(--line); line-height: 1.4; } #card .decision .dec-ph { display: inline-block; margin-right: 0.5rem; padding: 0 0.6rem; border: 1px solid var(--acc); border-radius: 2px; color: var(--acc); font: 600 var(--small) var(--title); letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.9rem; vertical-align: 0.1rem; }
   .decides-row { outline: 2px solid var(--acc); outline-offset: -2px; } /* the row of the one decision of a campaign order, while the strip names it */
+  /* the end of the film of a first visit: “First: how a motor works” beside “Design my first motor” */
+  #b-film-how { display: grid; align-content: center; justify-items: start; gap: 0.1rem; text-align: left; line-height: 1.15; } #b-film-how[hidden] { display: none; } #b-film-how small { display: block; font-size: 0.8em; color: var(--muted); } .phone .film-k { flex-wrap: wrap; } .phone #b-film-how { flex: 1 0 100%; padding: 0 1.4rem; min-height: 5.6rem; }
+  .path-how { display: block; margin-top: 0.3rem; font-size: var(--small); } .path-how[hidden] { display: none; }
 </style>

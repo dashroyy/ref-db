@@ -10,7 +10,7 @@ const KEY = 'refdb-motor-guide';
 const touch = () => matchMedia('(pointer: coarse)').matches || phone(), words = (s: string) => (touch() ? forTouch(s, phone()) : s);
 
 /** `before`: brings the bench into sight. `sandbox`: which cards. `first`: after the film of a first visit, or when it was skipped. `live`: the motor on the bench does what the card speaks of, and with null it is as it was before the tour. `known`: somebody who has delivered a batch, and needs no opening. */
-export function makeGuide(before: () => void, sandbox: () => boolean, first: () => void, live: (k: Card['live'] | null) => void, known: () => boolean) {
+export function makeGuide(before: () => void, sandbox: () => boolean, first: () => void, live: (k: Card['live'] | null) => void, known: () => boolean, works?: () => void) {
   let STEPS: Card[] = [];
   const veil = document.getElementById('guide')!, ring = h('div', { className: 'ring' }), card = h('div', { className: 'card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'g-title', tabIndex: -1 });
   veil.append(ring, card); let i = 0, back: HTMLElement | null = null, was: { roll: number; page: number } | null = null;
@@ -37,6 +37,7 @@ export function makeGuide(before: () => void, sandbox: () => boolean, first: () 
     e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); return close(); } if (e.key === 'ArrowRight' && i < STEPS.length - 1) return show(i + 1); if (e.key === 'ArrowLeft' && i) return show(i - 1);
     if (e.key === 'Tab') { const all = [...card.querySelectorAll('button')], a = all.indexOf(document.activeElement as HTMLButtonElement), n = (a + (e.shiftKey ? -1 : 1) + all.length) % all.length; e.preventDefault(); all[n].focus(); }
   });
-  const film = makeOpening((visit) => { keep(); document.getElementById('b-check')?.focus({ preventScroll: true }); if (visit) first(); });
-  return { open, close, film, /** The opening, for who has never been here. It begins while the workshop behind it is still being prepared. */ first() { if (!seen() && !known() && !film.on) film.open(true); } };
+  let waits = false; // “How a motor works” was asked for at the end of the film: the first step of the strip is shown when that window is shut
+  const film = makeOpening((visit, toWorks) => { keep(); if (toWorks && works) { waits = visit; return works(); } document.getElementById('b-check')?.focus({ preventScroll: true }); if (visit) first(); });
+  return { open, close, film, /** The window with “How a motor works” is shut: now the bench begins, as after the film. */ began() { if (!waits) return; waits = false; document.getElementById('b-check')?.focus({ preventScroll: true }); first(); }, /** The opening, for who has never been here. It begins while the workshop behind it is still being prepared. */ first() { if (!seen() && !known() && !film.on) film.open(true); } };
 }
