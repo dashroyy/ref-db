@@ -79,8 +79,9 @@ const OWN: Record<string, string> = {
   'Domes burst at': 'The pressure that would tear a dome at its crown. The domes are as strong as the tube unless they are flatter than half their radius.',
   'Case tube': 'The straight tube only, without the domes and the closures.',
   // the insulation
-  Thickness: 'Insulation on the tube, under the charge. Heat needs about four times as long to cross twice the thickness.',
+  Thickness: 'Insulation on the tube, under the charge. Heat needs about four times as long to cross twice the thickness. A clean propellant in a small motor needs less of it than a smoky one in a wide motor.',
   'Thickness at the ends': 'Insulation at the front dome and at the nozzle end, beyond the charge. The gas reaches it from ignition. The tube needs less only where the charge covers it for most of the burn, and not beside gaps or burning ends.',
+  'Thickness at the nozzle end': 'Insulation where the wall turns in to the nozzle. The gas is faster there, so it gives more heat and wears more away than at the front. Without a size of its own it is as thick as at the front.',
   'One thickness or two': 'The insulation has one thickness all along, or a second one where more is needed. The case needs the thickest where the flame reaches it first: beside gaps, burning ends and grooves, and behind the shape with the thinner web.',
   'Thickness where the flame is early': 'Insulation beside gaps, burning ends and grooves, and behind the shape with the thinner web. The other thickness is for the rest of the case.',
   'Case where the flame is early': 'The hottest that the case gets under the thicker insulation, where the flame comes long before the end. The best split makes it as hot as the case behind the thin part.',

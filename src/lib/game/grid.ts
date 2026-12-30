@@ -62,7 +62,7 @@ export const barsVolume = (h: Holder) => h.bars.reduce((s, b) => s + (b.to - b.f
 export interface Open { port: number; open: number; throat: number; ratio: number }
 const seen = new Map<string, Open>();
 export function openOf(real: MotorDesign): Open | null {
-  if (!isLoose(real)) return null; const d = at200(real), key = JSON.stringify([d.port, d.insulation, d.wall, d.endInsulation, d.dome, d.domeWall, d.submerged, d.nozzles, d.throatD, d.exitD, d.tubeL, d.tubeA, real.caseOd]), was = seen.get(key); if (was) return was;
+  if (!isLoose(real)) return null; const d = at200(real), key = JSON.stringify([d.port, d.insulation, d.wall, d.endInsulation, d.aftInsulation, d.dome, d.domeWall, d.submerged, d.nozzles, d.throatD, d.exitD, d.tubeL, d.tubeA, real.caseOd]), was = seen.get(key); if (was) return was;
   // the holder repeats itself after every bar, and each part is its own mirror image: so half of one is enough. Points in the middle of equal cells
   const h = holdersOf(d)[1], p = d.port, R = grainOd(d) / 2, web = webTo(p, R), m = p.kind === 'sticks' && p.sticks > 1 ? (p.sticks === 7 ? 6 : p.sticks) : 4, S = Math.PI / m, NR = 160, NA = Math.max(24, Math.round(240 / m)); let shut = 0; // the part of the port that lies behind metal
   const at = p.kind === 'sticks' ? sticksAt(p, R) : [], seats = h.rings.slice(1).map((r) => ({ n: r.n, r0: r.outline[0][1], r1: r.outline[3][1] }));

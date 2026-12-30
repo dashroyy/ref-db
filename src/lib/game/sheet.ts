@@ -62,7 +62,7 @@ function itemsOf(d: MotorDesign, m: Mass): Item[] {
   const item = (key: PartKey, name: string, stuff: string, how: string): Item => ({ key, no: ITEMS[key], name, stuff, how, kg: m.parts[key] ?? 0, share: share(key) });
   return [
     item('case', 'Case', clean(metalOf(d).name), `${ROUTES[makeOf(d).route].name}, wall ${+d.wall.toFixed(2)} mm${dome > d.wall + 0.005 ? `, domes ${+dome.toFixed(2)} mm` : ''}`),
-    item('insulation', 'Insulation', insulOf(d).name, `${mm(d.insulation)} mm${d.hotInsulation && d.port.kind !== 'end' ? `, ${mm(d.hotInsulation)} mm where the flame is early` : ''}, ${mm(endInsulOf(d))} mm at the ends`),
+    item('insulation', 'Insulation', insulOf(d).name, `${mm(d.insulation)} mm${d.hotInsulation && d.port.kind !== 'end' ? `, ${mm(d.hotInsulation)} mm where the flame is early` : ''}, ${mm(endInsulOf(d))} mm at the ${d.aftInsulation === undefined ? 'ends' : `front end, ${mm(d.aftInsulation)} mm at the nozzle end`}`),
     item('charge', 'Charge', clean(propOf(d).name), chargeWords(d)),
     ...(d.mount ? [item('grid', mountName(d), mountStuff(d), d.mount.kind === 'loose' ? `Sleeve of ${mm(d.mount.sleeve)} mm, with a gap of ${mm(d.mount.gap)} mm round it` : `${mm(d.mount.fill)} mm between the charge and the insulation`)] : []),
     ...(isLoose(d) ? [item('grid', 'Support grid', 'Steel', 'Behind the charge, with a ring in front of it')] : []),
@@ -110,7 +110,7 @@ function batchOf(shots: Shot[], order: Order): Batch {
 /** What the model leaves out, for the foot of the sheet. Each of these stands in the code that leaves it out. */
 export const LEFT = [
   'Every value is worked out by the model of a game, for the motor as it is drawn. Nothing on this sheet was measured on a real motor, and nothing on it is a design to build from.',
-  'The model follows the burning charge, the gas in the chamber and along the port, the wear of the throat, and the heat in the walls. It leaves out the igniter, heat that flows along the case, radiation from the gas, and the heat that charring takes up.',
+  'The model follows the burning charge, the gas in the chamber and along the port, the wear of the throat, and the heat in the walls. It leaves out the igniter, heat that flows along the case, and the heat that charring takes up. How much the gas glows is an estimate.',
   'The traces start at full pressure. A test stand also sees the chamber fill, so it reads a lower peak where the peak comes first. The burn time is the one that it would read.',
   'The masses are those of the parts as drawn. The igniter, wires, paint, washers and adhesive are not in them.',
   'The propellant is invented, and stands for no real one. Its smoke, wear and cost are game values, like the prices, days and flaw rates of the shop.',

@@ -15,7 +15,7 @@ export const COUNTS = ['points', 'slots', 'open', 'arms', 'sticks'];
 /** The same motor, `k` times as large. The only list of what scales: bolts and pins keep their own size, and shares and numbers stay. */
 export function scaled(d: MotorDesign, k: number): MotorDesign {
   const more = (v: number | undefined, key: keyof MotorDesign) => (v === undefined ? {} : { [key]: v * k });
-  return { ...d, caseOd: d.caseOd * k, wall: d.wall * k, insulation: d.insulation * k, ...more(d.endInsulation, 'endInsulation'), ...more(d.hotInsulation, 'hotInsulation'), grainLength: d.grainLength * k, throatD: d.throatD * k, exitD: d.exitD * k, port: scaledPort(d.port, k),
+  return { ...d, caseOd: d.caseOd * k, wall: d.wall * k, insulation: d.insulation * k, ...more(d.endInsulation, 'endInsulation'), ...more(d.aftInsulation, 'aftInsulation'), ...more(d.hotInsulation, 'hotInsulation'), grainLength: d.grainLength * k, throatD: d.throatD * k, exitD: d.exitD * k, port: scaledPort(d.port, k),
     ...(d.rear ? { rear: { ...d.rear, port: scaledPort(d.rear.port, k) } } : {}), ...(d.grooves ? { grooves: { n: d.grooves.n, width: d.grooves.width * k, d: d.grooves.d * k } } : {}), ...more(d.draft, 'draft'), ...(d.mount ? { mount: scaledMount(d.mount, k) } : {}) };
 }
 /** The same motor with a case of 200 mm. */

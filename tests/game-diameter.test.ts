@@ -81,7 +81,8 @@ test('thrust goes with the square of the size, mass with its cube, and the time 
   const of = (D: number) => { const d = like(D), f = fire(d, { tempC: 20, holds: true }, burnBackOf(d)); return { F: Math.max(...f.frames.map((q) => q.F)), m: massOf(d, f.propMass).total, t: f.burnTime, p: f.peak, dT: bondOf(d, f, metalOf(d).heat).tube.peak, isp: f.impulse / f.propMass / 9.80665 }; }, u = of(200);
   for (const D of [40, 1000]) { const q = of(D), k = D / 200; near(q.F, u.F * k ** 2, 0.1, `${D} mm, thrust`); near(q.m, u.m * k ** 3, 0.06, `${D} mm, mass`); near(q.t, u.t * k, 0.25, `${D} mm, time`); near(q.p, u.p, 0.12, `${D} mm, pressure`); }
   // heat goes in with the root of the time: a small motor needs more insulation for its size, and gets it when it is made from a larger one
-  assert.ok(of(40).dT > 1.6 * u.dT && of(1000).dT < 0.6 * u.dT); assert.ok(of(40).isp < u.isp && of(1000).isp > u.isp, 'less time for the particles, and more wall for the gas');
+  // since version 7 the gas of a small chamber glows less, which takes most of that back: at 40 mm the case was 1.9 times as hot, and is 1.2 times
+  assert.ok(of(40).dT > 1.15 * u.dT && of(40).dT < 1.3 * u.dT && of(1000).dT < 0.6 * u.dT); assert.ok(of(40).isp < u.isp && of(1000).isp > u.isp, 'less time for the particles, and more wall for the gas');
   const small = atSize(like(200), 40); assert.ok(small.insulation / 40 > 1.6 * (like(200).insulation / 200), `${small.insulation} mm`); assert.ok(grainOd(small) > 0.7 * 40);
 });
 

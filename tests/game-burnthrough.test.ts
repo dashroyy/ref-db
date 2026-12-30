@@ -32,7 +32,7 @@ test('the quick sample loses as many motors to heat as the stand, and for the sa
     const q = both(d, 200, limit), say = `${name}: ${JSON.stringify([q.by, q.paper])}`; assert.ok(Math.abs(q.paper.all - q.all) <= 2, say); assert.ok(Math.abs(q.paper.charge - q.of(':crack') - q.of(':unbond')) <= 1, say); assert.ok(Math.abs(q.paper.heat - q.of(':heat')) <= 2 && Math.abs(q.paper.design - q.of(':thin')) <= 2, say);
   }
   // a flaw that only the heat turns into a failure: the case is weaker for the flaw, and a sound one would have held
-  const q = both(ends(0.8), 120, 5000) /* no limit, so only the load counts */, s = q.says['burned:flaw']; assert.ok(q.by['burned:flaw'] > 3 && !q.by['burned:heat']); assert.match(s.what.join(' '), /^At \d\.\d s the case at the ends was at \d+ °C.*There was a .*A sound case would have held/); assert.ok(s.decision && s.finders.length > 0);
+  const q = both(ends(1.1), 120, 5000) /* no limit, so only the load counts. 0.8 mm until version 7: the nozzle end gets more heat since then, and at 0.8 mm it takes sound motors too */, s = q.says['burned:flaw']; assert.ok(q.by['burned:flaw'] > 3 && !q.by['burned:heat']); assert.match(s.what.join(' '), /^At \d\.\d s the case at the ends was at \d+ °C.*There was a .*A sound case would have held/); assert.ok(s.decision && s.finders.length > 0);
 });
 
 test('a motor that gave its impulse and passed its limit after the burn is lost by the decision of the game, in its own words', () => {

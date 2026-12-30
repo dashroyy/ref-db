@@ -6,7 +6,7 @@ import { gauss, rng } from '../src/lib/stack.ts';
 import { powers, rss, type Cause, type Result } from '../src/lib/spread.ts';
 import { CONTRACT, OPENING, SANDBOX, SCATTER, burnBackOf, maxExpected, setField, sizeThroat, tidy } from '../src/lib/game/contract.ts';
 import { bondOf } from '../src/lib/game/heat.ts';
-import { basisOf, makeUnit } from '../src/lib/game/make.ts';
+import { basisOf, LOT, makeUnit } from '../src/lib/game/make.ts';
 import { massOf } from '../src/lib/game/mass.ts';
 import { fire, metalOf, propOf, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
 import { action, resultsOf, type Of } from '../src/lib/game/results.ts';
@@ -27,10 +27,11 @@ test('each ± is that of 300 firings with every input at random', () => {
   }
 });
 
-test('what motors of one batch differ by is what the batches of the game scatter by', () => {
+test('what motors of one drawing differ by is what the motors of the game scatter by, and those of one lot by less', () => {
   const n = at(SANDBOX), s = sureOf(n), b = basisOf(SANDBOX, n.bb, -40, 60), shell = massOf(SANDBOX, 0).parts.case, got: Record<'peak' | 'thrust' | 'time' | 'impulse' | 'mass', number[]> = { peak: [], thrust: [], time: [], impulse: [], mass: [] };
-  for (let i = 0; i < 250; i++) { const built = makeUnit(SANDBOX, b, 77, i).built, f = fire(SANDBOX, { tempC: 20, holds: true, built }, n.bb), a = action(f); got.peak.push(f.peak); got.thrust.push(a.F); got.time.push(a.time); got.impulse.push(f.impulse); got.mass.push(n.dry + shell * (built.wall - 1) + f.propMass); }
+  for (let i = 0; i < 250; i++) { const built = makeUnit(SANDBOX, b, 77, i, undefined, i).built, f = fire(SANDBOX, { tempC: 20, holds: true, built }, n.bb), a = action(f); got.peak.push(f.peak); got.thrust.push(a.F); got.time.push(a.time); got.impulse.push(f.impulse); got.mass.push(n.dry + shell * (built.wall - 1) + f.propMass); }
   for (const k of Object.keys(got) as (keyof typeof got)[]) within(s[k].motors, spreadOf(got[k]).sd, 0.16, k);
+  const rates = (lot: (i: number) => number) => spreadOf(Array.from({ length: 2000 }, (_, i) => makeUnit(SANDBOX, b, 77, i, 0, lot(i)).built.rate)).sd; within(rates((i) => i), SCATTER.rate, 0.05, 'the burn rate, each motor of a lot of its own'); within(rates(() => 3), LOT.own * SCATTER.rate, 0.05, 'the burn rate inside a lot');
 });
 
 test('with the spreads of a NASA table for real motors the model gives the rest of that table', () => {

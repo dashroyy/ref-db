@@ -167,6 +167,7 @@ export interface Basis {
   peak: number[]; impulse: number[]; bare: number[]; // at the temperatures: MPa at the front of the charge, N·s, and °C of a case whose insulation is bare from ignition
   walls: { sound: HotWall; bare: HotWall }[]; // at the temperatures: the case, as drawn, of a sound motor, and of one with a crack or a bad bond that leaves its insulation bare
   fast: HotWall | null; // the sound motor at the middle temperature with 2% more burn rate, or null if the heat never gets to the case in the burn
+  thin: { sound: HotWall; bare: HotWall }; thick: { sound: HotWall; bare: HotWall }; // the hottest of `walls` with insulation that holds three standard deviations less, and more, than the drawing has it
   hotPeak: number; charge: number; limit: number; // MPa, kg, and °C that the case can take
   level: number[]; power: number[]; // at each step of the burn-back: the pressure of the sound motor ÷ its peak, and the power by which it follows the burning area. At the start that is more, because the gas then rushes through a narrow port
   pRate: number; pArea: number; iRate: number; iArea: number; // exponents: how pressure and impulse follow the burn rate and the burning area
@@ -178,15 +179,20 @@ const load = (f: Firing) => f.frames.reduce((m, q) => Math.max(m, q.pHead), 0);
 /** The hottest the case gets, °C, behind a crack whose tip runs `depth` mm ahead of the burning surface. */
 export const wallHeat = (d: MotorDesign, f: Firing, depth: number) => bondPeakOf(d, aheadOf(f, depth), metalOf(d).heat);
 const headsOf = (bb: BurnBack, f: Firing) => { const q = f.frames; let i = 0; return bb.steps.map((s) => { while (i < q.length - 2 && q[i + 1].y <= s.y) i++; const a = q[i], c = q[i + 1] ?? a; return a.pHead + (c.pHead - a.pHead) * Math.min(1, Math.max(0, (s.y - a.y) / (c.y - a.y || 1))); }); };
+type Walls = Pick<Basis, 'walls' | 'thin'>;
 /** Does the heat get to the case of a sound motor before the burn ends, on any day? In most designs it does not. */
-const warms = (walls: Basis['walls']) => walls.some((q) => getsWarm(q.sound));
+const warms = (b: Walls) => [...b.walls, b.thin].some((q) => getsWarm(q.sound));
 /** Does the case of a sound motor come near its limit at any time, so that some motors of a batch pass it? Only asked if a case that gets too hot after the burn counts as lost. */
-const nears = (walls: Basis['walls'], limit: number) => LOST_AFTER && walls.some((q) => q.sound.peak > 0.9 * limit);
+const nears = (b: Walls, limit: number) => LOST_AFTER && [...b.walls, b.thin].some((q) => q.sound.peak > 0.9 * limit);
+/** What the insulation of one motor does to a number of the hottest day, against the motor as drawn: a parabola through what three standard deviations less and more do. `k`: how well it holds, as in Built. */
+const heldAs = (less: number, as: number, more: number) => { const up = (more - less) / 2, bend = (more + less) / 2 - as; return (k = 1) => { const z = (k - 1) / (3 * BURN_SCATTER.insul); return z * (up + z * bend); }; };
+/** How much hotter the case of a sound motor gets on the hottest day because its insulation holds only `k` times as well as drawn, °C. */
+export const hotterBy = (b: Basis) => heldAs(b.thin.sound.peak, b.walls[2].sound.peak, b.thick.sound.peak);
 /** `limit` is where a case is lost to heat: the limit of its material, or a lower one of the customer. */
 export function basisOf(d: MotorDesign, bb: BurnBack, cold: number, hot: number, limit = metalOf(d).maxT): Basis {
   const temps = [cold, (cold + hot) / 2, hot], run = (tempC: number, k: Partial<Built> = {}) => fire(d, { tempC, holds: true, built: { rate: 1, area: 1, throat: 1, wall: 1, strength: 1, ...k } }, bb), f = temps.map((T) => run(T));
-  const walls = f.map((q) => bothWalls(d, q, bb.web, limit)), rate = run(temps[1], { rate: 1.02 }), area = run(temps[1], { area: 1.02 }), slope = (a: number, b: number) => (a > 0 && b > 0 ? Math.log(a / b) / Math.log(1.02) : 0), heads = headsOf(bb, f[1]);
-  return { bb, cold, hot, temps, peak: f.map(load), impulse: f.map((q) => q.impulse), bare: walls.map((q) => q.bare.peak), walls, fast: warms(walls) || nears(walls, limit) ? hotWall(d, rate, 0, limit) : null, hotPeak: Math.max(...f.map(load)), charge: f[1].propMass, limit, level: heads.map((p) => p / load(f[1])), power: headsOf(bb, area).map((p, i) => Math.min(3, Math.max(1, slope(p, heads[i])))), pRate: slope(load(rate), load(f[1])), pArea: slope(load(area), load(f[1])), iRate: slope(rate.impulse, f[1].impulse), iArea: slope(area.impulse, f[1].impulse) };
+  const walls = f.map((q) => bothWalls(d, q, bb.web, limit)), held = (z: number) => bothWalls(d, { ...f[2], insul: 1 + 3 * z * BURN_SCATTER.insul }, bb.web, limit), thin = held(-1), thick = held(1), w = { walls, thin }, rate = run(temps[1], { rate: 1.02 }), area = run(temps[1], { area: 1.02 }), slope = (a: number, b: number) => (a > 0 && b > 0 ? Math.log(a / b) / Math.log(1.02) : 0), heads = headsOf(bb, f[1]);
+  return { bb, cold, hot, temps, peak: f.map(load), impulse: f.map((q) => q.impulse), bare: walls.map((q) => q.bare.peak), walls, thin, thick, fast: warms(w) || nears(w, limit) ? hotWall(d, rate, 0, limit) : null, hotPeak: Math.max(...f.map(load)), charge: f[1].propMass, limit, level: heads.map((p) => p / load(f[1])), power: headsOf(bb, area).map((p, i) => Math.min(3, Math.max(1, slope(p, heads[i])))), pRate: slope(load(rate), load(f[1])), pArea: slope(load(area), load(f[1])), iRate: slope(rate.impulse, f[1].impulse), iArea: slope(area.impulse, f[1].impulse) };
 }
 const between = (b: Basis, v: number[], T: number) => { const i = T <= b.temps[1] ? 0 : 1, w = b.temps[i + 1] - b.temps[i], k = w > 0 ? (T - b.temps[i]) / w : 0; return v[i] + k * (v[i + 1] - v[i]); };
 /** The same through all three as a parabola, for what bends more. */
@@ -209,10 +215,15 @@ export interface CaseTruth { wall: number; strength: number; flaws: CaseFlaw[]; 
 
 /** An own stream for every subject, motor and attempt, so that another inspection does not change the flaws. */
 export const stream = (seed: number, ...k: number[]) => { let h = seed | 0; for (const x of k) { h = Math.imul(h ^ (x + 0x9e3779b9), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; } return rng(h); };
-const SUBJECT = { case: 1, flaws: 2, repair: 3, burn: 4, temp: 5, charge: 6, spared: 7, pressed: 8 };
+const SUBJECT = { case: 1, flaws: 2, repair: 3, burn: 4, temp: 5, charge: 6, spared: 7, pressed: 8, lot: 9 };
 const g3 = (r: () => number) => Math.max(-3, Math.min(3, gauss(r))), poisson = (r: () => number, mean: number) => { let n = 0, p = r(); const q = Math.exp(-mean); while (p > q && n < 50) { p *= r(); n++; } return n; };
-/** One standard deviation of burn rate, burning area and throat area: those of SCATTER in contract.ts (a test compares them). */
-export const BURN_SCATTER = { rate: 0.01, area: 0.003, throat: 0.003 };
+/**
+ * One standard deviation of burn rate, burning area, throat area and how well the insulation holds: those of SCATTER in contract.ts (a test compares them). GAME: ± 10% for the insulation, two standard deviations as every ± of the game.
+ * NASA SP-8039 (table III, p. 53) has 11% as one standard deviation of the inert mass that a firing uses up, which is mostly insulation; a new motor gets 25 to 50% more insulation than the sums ask for (NASA SP-8093, p. 39).
+ */
+export const BURN_SCATTER = { rate: 0.01, area: 0.003, throat: 0.003, insul: 0.05 };
+/** The scatter of the burn rate in two shares: what a whole lot of propellant is off by, and what a motor differs by from the others of its lot. Together they are the scatter of the rate above: 0.8² + 0.6² = 1. A batch is cast from one lot. GAME. */
+export const LOT = { lot: 0.8, own: 0.6 };
 /** One standard deviation of the wall as a ratio. SITE: the tolerance of the process, taken as ±3σ (the reading is GAME). Wound: 2%, GAME. */
 export function wallSd(d: MotorDesign, route: RouteKey) {
   const tol = route === 'wound' ? 0.06 * d.wall : route === 'weld' ? process('sheet')!.tol[0] : route === 'flow' ? process('flow')!.tol[1] : route === 'lpbf' ? process('lpbf')!.tol[1] : process('turn')!.tol[1] * sizeScale(d.caseOd); return Math.min(0.06, (tol / 3 / d.wall) * tooThin(d, route));
@@ -338,8 +349,8 @@ export interface Shop { repairs: number; scrapped: number; burst: number; stretc
 export const noShop = (): Shop => ({ repairs: 0, scrapped: 0, burst: 0, stretched: 0, recast: 0 });
 export interface Unit { id: number; built: Built; truth: CaseTruth; crack: ChargeFlaw | null; delivered: boolean; shop: Shop; notes: string[] }
 const TRIES = 8, mm = (v: number, k = 2) => `${v.toFixed(k)} mm`;
-/** Make motor `i`: cases until one passes, and then a charge. After 8 cases the shop gives up, and the motor is not delivered. */
-export function makeUnit(d: MotorDesign, b: Basis, seed: number, i: number, chance = crackChance(d, b)): Unit {
+/** Make motor `i`: cases until one passes, and then a charge. After 8 cases the shop gives up, and the motor is not delivered. `lot`: the lot of propellant that it is cast from. The motors of a batch share one. */
+export function makeUnit(d: MotorDesign, b: Basis, seed: number, i: number, chance = crackChance(d, b), lot = 0): Unit {
   const m = makeOf(d), shop = noShop(), notes: string[] = [], proof = m.proof * b.hotPeak; let truth!: CaseTruth, delivered = false;
   for (let go = 0; go < TRIES && !delivered; go++) {
     truth = newCase(d, m, seed, i, go, b.floor); const t = d.wall * truth.wall, found = truth.flaws.filter((f) => sees(m.look, f, t, b.floor, d.caseOd)), mends = m.route === 'weld' || m.route === 'waam'; // weld metal is ground out and welded again, in a seam or in a wall that is deposited
@@ -356,7 +367,7 @@ export function makeUnit(d: MotorDesign, b: Basis, seed: number, i: number, chan
     delivered = true;
   }
   let crack: ChargeFlaw | null = null; for (let go = 0; go < TRIES; go++) { crack = newCharge(d, b, seed, i, go, chance); if (!crack || !seesCharge(m.charge, d, crack)) break; shop.recast++; notes.push(crackNote(d, crack.kind === 'crack') ?? (crack.kind === 'crack' ? 'A crack in the charge: cast again.' : `The charge had come away from ${skinOf(d)} at one place: cast again.`)); crack = null; }
-  const r = stream(seed, SUBJECT.burn, i), g = (sd: number) => 1 + sd * g3(r); return { id: i, truth, crack, delivered, shop, notes, built: { rate: g(BURN_SCATTER.rate), area: g(BURN_SCATTER.area), throat: g(BURN_SCATTER.throat), wall: truth.wall, strength: truth.strength } };
+  const r = stream(seed, SUBJECT.burn, i), g = (sd: number) => 1 + sd * g3(r), off = BURN_SCATTER.rate * LOT.lot * g3(stream(seed, SUBJECT.lot, lot)); return { id: i, truth, crack, delivered, shop, notes, built: { rate: g(BURN_SCATTER.rate * LOT.own) + off, area: g(BURN_SCATTER.area), throat: g(BURN_SCATTER.throat), insul: g(BURN_SCATTER.insul), wall: truth.wall, strength: truth.strength } };
 }
 
 // ---- the firing ----
@@ -372,7 +383,7 @@ const builtHolds = (d: MotorDesign, c: FiringConditions) => wallStrengths(d, c.b
  * that counts). The rule is the same for a sound motor and for one whose insulation a crack or a bad bond has laid bare. Null if there is nothing to say: the case burst before, or nothing laid the insulation bare and it held.
  */
 export function burnsThrough(d: MotorDesign, c: FiringConditions, f: Firing, b: Basis): { temp: number; limit: number; lost: boolean; wall: HotWall } | null {
-  const open = !loose(d) && laidBare(b, c.cracks); if (f.burst || (!open && !warms(b.walls) && !nears(b.walls, b.limit))) return null;
+  const open = !loose(d) && laidBare(b, c.cracks); if (f.burst || (!open && !warms(b) && !nears(b, b.limit))) return null;
   const wall = hotWall(d, f, open ? b.bb.web : 0, b.limit, builtHolds(d, c)), lost = counts(wall.lost); return open || lost ? { temp: wall.peak, limit: b.limit, lost, wall } : null;
 }
 export interface Result { conditions: FiringConditions; firing: Firing; heat: ReturnType<typeof burnsThrough>; lost: '' | 'burst' | 'burned' }
@@ -383,23 +394,25 @@ export function fireUnit(d: MotorDesign, u: Unit, tempC: number, b: Basis): Resu
 export const SAMPLE = 20261, sampleTemp = (b: Basis, i: number) => b.cold + (b.hot - b.cold) * ((0.5 + i * 0.6180339887) % 1);
 /** The share of a very large batch that is lost, by what it was lost to. `flaw`: a flaw or damage of the case. `charge`: a crack or a bad bond. `design`: a sound motor that is too weak. `heat`: a sound motor whose insulation lets the case give way in the burn, or pass its limit after it. `short`: too little impulse. `undelivered`: no case passed. */
 export interface Risk { n: number; lost: number; by: { flaw: number; charge: number; design: number; heat: number }; short: number; undelivered: number; shop: Shop }
+/** What the heat of one motor goes by: its burn rate, and how well its insulation holds. */
+type Heats = Pick<Built, 'rate' | 'insul'>;
 /**
  * Make and fire a big sample, without fire(): the peak follows the pressure and burn-rate exponents of the basis (a test compares both). The same motors for every
- * call with the same seed, so two makes differ by what the inspection found and not by luck.
+ * call with the same seed, so two makes differ by what the inspection found and not by luck. Each of them comes from a lot of its own: that is what a batch may expect before anybody knows its lot.
  */
 export function robustness(d: MotorDesign, b: Basis, o: { n?: number; seed?: number; impulse?: number } = {}): Risk {
-  const n = o.n ?? 2500, seed = o.seed ?? SAMPLE, m = makeOf(d), by = { flaw: 0, charge: 0, design: 0, heat: 0 }, shop = noShop(), chance = crackChance(d, b), lnP = b.peak.map((p) => Math.log(Math.max(1e-6, p))), shut = closureStrength(d), warm = warms(b.walls), near = nears(b.walls, b.limit), hottest = b.walls.map((w) => w.sound.peak), quick = b.fast ? (b.fast.peak - hottest[1]) / 0.02 : 0; let short = 0, undelivered = 0;
-  const at = (k: 'sound' | 'bare', w: Where, q: keyof Kept) => { const v = b.walls.map((h) => h[k][w][q]), slope = k === 'sound' && b.fast ? (b.fast[w][q] - v[1]) / 0.02 : 0; return (T: number, rate: number) => curved(b, v, T) + slope * (rate - 1); };
-  const place = (k: 'sound' | 'bare', w: Where) => { const left = at(k, w, 'left'), most = at(k, w, 'most'); return (T: number, rate: number): Kept => ({ left: left(T, rate), most: most(T, rate) }); }, kept = (k: 'sound' | 'bare') => { const tube = place(k, 'tube'), ends = place(k, 'ends'); return (T: number, rate: number) => ({ tube: tube(T, rate), ends: ends(T, rate) }); }, sound = kept('sound'), bare = kept('bare'), past = (T: number, rate: number) => { if (LOST_AFTER) return between(b, b.bare, T) > b.limit; const q = bare(T, rate); return Math.max(q.tube.most, q.ends.most) > b.limit; }; // the case of a motor with bare insulation: over its limit at any time, or while the pressure is on
-  const over = (T: number, rate: number) => near && curved(b, hottest, T) + quick * (rate - 1) > b.limit; // too hot after the burn, without any flaw
+  const n = o.n ?? 2500, seed = o.seed ?? SAMPLE, m = makeOf(d), by = { flaw: 0, charge: 0, design: 0, heat: 0 }, shop = noShop(), chance = crackChance(d, b), lnP = b.peak.map((p) => Math.log(Math.max(1e-6, p))), shut = closureStrength(d), warm = warms(b), near = nears(b, b.limit), hottest = b.walls.map((w) => w.sound.peak), quick = b.fast ? (b.fast.peak - hottest[1]) / 0.02 : 0; let short = 0, undelivered = 0;
+  const at = (k: 'sound' | 'bare', w: Where, q: keyof Kept) => { const v = b.walls.map((h) => h[k][w][q]), slope = k === 'sound' && b.fast ? (b.fast[w][q] - v[1]) / 0.02 : 0, held = heldAs(b.thin[k][w][q], v[2], b.thick[k][w][q]); return (T: number, s: Heats) => curved(b, v, T) + slope * (s.rate - 1) + held(s.insul); };
+  const place = (k: 'sound' | 'bare', w: Where) => { const left = at(k, w, 'left'), most = at(k, w, 'most'); return (T: number, s: Heats): Kept => ({ left: left(T, s), most: most(T, s) }); }, kept = (k: 'sound' | 'bare') => { const tube = place(k, 'tube'), ends = place(k, 'ends'); return (T: number, s: Heats) => ({ tube: tube(T, s), ends: ends(T, s) }); }, sound = kept('sound'), bare = kept('bare'), hotter = hotterBy(b), laid = heldAs(b.thin.bare.peak, b.bare[2], b.thick.bare.peak), past = (T: number, s: Heats) => { if (LOST_AFTER) return between(b, b.bare, T) + laid(s.insul) > b.limit; const q = bare(T, s); return Math.max(q.tube.most, q.ends.most) > b.limit; }; // the case of a motor with bare insulation: over its limit at any time, or while the pressure is on
+  const over = (T: number, s: Heats) => near && curved(b, hottest, T) + quick * (s.rate - 1) + hotter(s.insul) > b.limit; // too hot after the burn, without any flaw
   for (let i = 0; i < n; i++) {
-    const u = makeUnit(d, b, seed, i, chance), T = sampleTemp(b, i); for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k] / n;
+    const u = makeUnit(d, b, seed, i, chance, i), T = sampleTemp(b, i); for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k] / n;
     if (!u.delivered) { undelivered++; continue; }
     const k = u.built, still = Math.exp(between(b, lnP, T)) * (k.rate / k.throat) ** b.pRate * k.area ** b.pArea, cracks = u.crack ? asCracks(d, b, u.crack, T) : undefined, p = still * crackRise(d, b, cracks), s = wallStrengths(d, u.truth, asWeldFlaw(d, m, u.truth, T)), holds = Math.min(s.case, s.dome, shut), whole = () => wallStrengths(d, { wall: k.wall, strength: k.strength / (1 - u.truth.loss) });
     if (p >= holds) { if (still < holds) by.charge++; else { const w = whole(); if (still < Math.min(w.case, w.dome, shut)) by.flaw++; else by.design++; } }
-    else if (warm && burnsOut(d, sound(T, k.rate), T, s, still)) { if (over(T, k.rate) || burnsOut(d, sound(T, k.rate), T, whole(), still)) by.heat++; else by.flaw++; } // burned through, with or without a crack in the charge
-    else if (over(T, k.rate)) by.heat++;
-    else if (laidBare(b, cracks) && (past(T, k.rate) || burnsOut(d, bare(T, k.rate), T, s, still))) by.charge++;
+    else if (warm && burnsOut(d, sound(T, k), T, s, still)) { if (over(T, k) || burnsOut(d, sound(T, k), T, whole(), still)) by.heat++; else by.flaw++; } // burned through, with or without a crack in the charge
+    else if (over(T, k)) by.heat++;
+    else if (laidBare(b, cracks) && (past(T, k) || burnsOut(d, bare(T, k), T, s, still))) by.charge++;
     else if (o.impulse && between(b, b.impulse, T) * (k.rate / k.throat) ** b.iRate * k.area ** b.iArea < o.impulse) short++;
   }
   for (const k of Object.keys(by) as (keyof typeof by)[]) by[k] /= n; return { n, by, lost: by.flaw + by.charge + by.design + by.heat, short: short / n, undelivered: undelivered / n, shop };
@@ -441,7 +454,7 @@ export function explain(d: MotorDesign, u: Unit, r: Result, b: Basis): Story {
     return story(held ? 'It held, with a flaw in the charge' : gone ? gone.title : own ? 'Cracks in a stick' : crack ? 'Cracks in the charge' : 'A bad bond', held ? [is, ran, moved, heat].filter(Boolean) : [burst, is, ran, gone ? NO_JET : `The extra burning surface raised the peak by ${Math.round(100 * (crackRise(d, b, r.conditions.cracks) - 1))}%.`].filter(Boolean), none, fs, 'make/grain-flaws');
   }
   if (cause === 'none') return story('A sound motor', ['No flaw in the case or in the charge.'], '', [], 'make/process-and-am');
-  if (cause === 'heat') { const ends = r.heat!.wall.lost!.where === 'ends'; return story(gone!.title, [burst, `${worst || c || u.truth.loss > 0 ? 'It took no flaw for that' : 'There was no flaw'}. The insulation ${ends ? 'at the ends' : 'behind the charge'} is ${mm(ends ? endInsulOf(d) : d.insulation, 1)} thick as drawn${!ends && d.hotInsulation ? `, or ${mm(d.hotInsulation, 1)} where the flame comes early` : ''}, and the heat came through ${r.heat!.wall.lost!.p > 0 ? 'while the pressure was on' : 'after the burn'}.`], 'The insulation of this design is too thin for its burn. No inspection and no proof test can show that.', [], 'motor/insulation'); }
+  if (cause === 'heat') { const ends = r.heat!.wall.lost!.where === 'ends', less = Math.round(100 * (1 - (u.built.insul ?? 1))), luck = less > 0 && !counts(hotWall(d, { ...calm, insul: undefined }, 0, b.limit, sound).lost); return story(gone!.title, [burst, `${worst || c || u.truth.loss > 0 ? 'It took no flaw for that' : 'There was no flaw'}. The insulation ${ends ? 'at the ends' : 'behind the charge'} is ${mm(ends ? endInsulOf(d) : d.insulation, 1)} thick as drawn${!ends && d.hotInsulation ? `, or ${mm(d.hotInsulation, 1)} where the flame comes early` : ''}, and the heat came through ${r.heat!.wall.lost!.p > 0 ? 'while the pressure was on' : 'after the burn'}.`], luck ? `The insulation of this motor held back the heat like one ${less}% thinner. Motors differ that much, and the design leaves too little room for it. No inspection and no proof test can show that.` : 'The insulation of this design is too thin for its burn. No inspection and no proof test can show that.', [], 'motor/insulation'); }
   const part = { thin: ['The wall was too thin', 'case', 'motor/case-sizing'], dome: ['The domes were too weak', 'domes', 'motor/case-sizing'], closure: ['The closure was too weak', 'closure', 'motor/closures'] }[cause as 'thin' | 'dome' | 'closure'];
   return story(part[0], [burst, `There was no flaw. The ${part[1]} of this design hold${part[1] === 'domes' ? '' : 's'} ${f.burst!.p.toFixed(1)} MPa as built, and the firing went higher.`], 'The design had too little margin for the hottest day and the usual scatter.', cause === 'closure' ? [] : proofs, part[2]);
 }

@@ -107,8 +107,12 @@ function shields(d: MotorDesign, o: Order | undefined, basis: Basis) {
 }
 /** Is there a place where the flame comes early, so that only that has to have thick insulation? */
 const early = (d: MotorDesign) => !d.hotInsulation && insulationZones({ ...d, hotInsulation: 2 * d.insulation }).length > 1;
-/** Some motors of a batch run hotter than the drawing. So the case of the hottest firing should stay 3% under its limit: then hardly one of them is lost to the heat after the burn. Of 16 orders, with the insulation cut until the case was just at its limit, up to 1.2% of the motors were lost to it, and none with 2% to spare. */
-const CALM = 0.97;
+/**
+ * Some motors of a batch run hotter than the drawing, above all because their insulation holds the heat back less well. So the case of the hottest firing should stay 10% under its limit: then hardly one of them is lost to the heat after the burn.
+ * Measured on the nine motors of the chief engineer, with both thicknesses set for it (version 7): just at the limit 4 to 10% of the motors were lost to it, 1 to 4% with 3% to spare, and 0.1% at the most with 10%, where most of them also had
+ * their best score. An order whose motors are all fired on the same hot day loses more: 40%, 25% and 5%.
+ */
+const CALM = 0.9;
 /** Could some of the insulation be thinner, on the tube or at the ends? Then the case still stays as far under its limit as the scatter of a batch asks for, and 5 °C under the limit of its outside, which is about what 0.1 mm is worth. */
 function spare(d: MotorDesign, o: Order) {
   const b = bondOf(d, fire(d, { tempC: o.tHot, holds: true }, burnBackOf(d)), metalOf(d).heat), most = CALM * caseLimit(d, o), skin = (limitOf(o, 'skin') ?? Infinity) - 5; return [b.tube, b.ends].some((s) => s.peak < most && s.skin < skin);

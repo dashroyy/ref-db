@@ -46,7 +46,7 @@ export function measure(d: MotorDesign, o: Order, key: string, bb?: BurnBack): n
 interface Lever { kind: string; least: number; most: number; at(j: number): MotorDesign }
 /** What an engineer reaches for first, line by line; the other sizes come after it. At the `|` the best of what has been found can be shown, before the search is over. */
 const FIRST: Record<string, string> = {
-  impulse: 'length grainLength | exitD throatD nozzle insulation', area: 'slotD slotW coreD tipD valleyD d ends segments | length', burst: 'wall | throatD nozzle domeWall dome bolts pins.n pins.size', heat: 'insulation endInsulation cover | hotInsulation wall',
+  impulse: 'length grainLength | exitD throatD nozzle insulation', area: 'slotD slotW coreD tipD valleyD d ends segments | length', burst: 'wall | throatD nozzle domeWall dome bolts pins.n pins.size', heat: 'insulation endInsulation cover | hotInsulation aftInsulation wall',
   nozzle: 'exitD | throatD', port: 'coreD valleyD d | slotD tipD throatD nozzle', length: 'coneDeg exitD | length contour profile.len dome submerged', burnMin: 'nozzle throatD | coreD slotD valleyD tipD d', burnMax: 'nozzle throatD | coreD slotD valleyD tipD d',
   wear: 'nozzle throatD | insertT', skin: 'insulation cover endInsulation | wall', thrust: 'nozzle throatD | length coreD slotD valleyD tipD d', boost: 'rear.share slotD rear.slotD rear.slotW rear.tipD rear.valleyD d |', sustain: 'rear.share d rear.slotD coreD slotD |', tail: 'tubeL |', ash: '',
 };
@@ -63,12 +63,12 @@ const THING = ['wear', 'ash', 'tail', 'burnMin', 'burnMax'];
 const THROAT = ['profile.deg', 'profile.in', 'profile.out'];
 
 function levers(d: MotorDesign, key: string): Lever[] {
-  const all: Lever[] = [], fields = fieldsOf(d, false).filter((f) => f.key !== 'caseOd' && !THROAT.includes(f.key));
+  const all: Lever[] = [], fields = fieldsOf(d, false).filter((f) => f.key !== 'caseOd' && !THROAT.includes(f.key) && !(f.key === 'aftInsulation' && d.aftInsulation === undefined) /* it goes with the ends until it has a size of its own */);
   const size = (kind: string, name: string, to: (v: number) => MotorDesign) => { const f = fields.find((q) => q.key === name); if (!f) return; const now = getField(d, name), [lo, hi] = rangeOf(f, d), step = stepOf(f, d), n = (v: number) => Math.ceil(v / step - 1e-6); if (Number.isFinite(now)) all.push({ kind, least: -Math.max(0, n(now - lo)), most: Math.max(0, n(hi - now)), at: (j) => (j ? to(Math.min(hi, Math.max(lo, now + j * step))) : d) }); };
   for (const f of fields) size(f.key, f.key, (v) => setField(d, f.key, v));
   size('length', 'grainLength', (v) => setField(d, 'grainLength', v, false, true)); // with the nozzle, so that the pressure stays
   const k = d.exitD / d.throatD; size('nozzle', 'throatD', (v) => { const e = setField(d, 'throatD', v); return setField(e, 'exitD', k * e.throatD); }); // the throat, and the cone with it
-  const thick = ['insulation', 'endInsulation', 'hotInsulation'].filter((q) => fields.some((f) => f.key === q)), step = stepOf(fields.find((f) => f.key === 'insulation')!, d); if (thick.length > 1) all.push({ kind: 'cover', least: 0, most: 60, at: (j) => (j ? thick.reduce((e, q) => setField(e, q, getField(d, q) * (1 + (j * step) / d.insulation)), d) : d) }); // all of the insulation, by the same share
+  const thick = ['insulation', 'endInsulation', 'aftInsulation', 'hotInsulation'].filter((q) => fields.some((f) => f.key === q)), step = stepOf(fields.find((f) => f.key === 'insulation')!, d); if (thick.length > 1) all.push({ kind: 'cover', least: 0, most: 60, at: (j) => (j ? thick.reduce((e, q) => setField(e, q, getField(d, q) * (1 + (j * step) / d.insulation)), d) : d) }); // all of the insulation, by the same share
   if ((d.joint ?? 'flange') === 'flange' && d.bolts) { const b = d.bolts; all.push({ kind: 'bolts', least: 4 - b.n, most: boltRoom(d, b.size) - b.n, at: (j) => (j ? setBolts(d, { n: b.n + j }) : d) }); }
   const order = (FIRST[key] ?? '').split(' ').filter((q) => q !== '|'), at = (q: Lever) => { const i = order.indexOf(q.kind); return i < 0 ? order.length : i; }; return all.sort((a, b) => at(a) - at(b));
 }
@@ -80,7 +80,7 @@ const gapOf = (is: number, q: Pick<Check, 'better' | 'need'>) => (Number.isNaN(i
 /** How far a line is off, as a share of what it asks for. */
 const offBy = (c: Check) => Math.min(9, Math.max(0, gapOf(c.is, c)) / (Math.abs(c.need) || 1));
 /** A size belongs to a family: three advices should be three ideas, and not three ways to say one. */
-const FAMILY: Record<string, string> = { grainLength: 'length', throatD: 'nozzle', endInsulation: 'cover', insulation: 'cover', hotInsulation: 'cover', 'pins.n': 'bolts', 'pins.size': 'bolts', boltSize: 'bolts' };
+const FAMILY: Record<string, string> = { grainLength: 'length', throatD: 'nozzle', endInsulation: 'cover', aftInsulation: 'cover', insulation: 'cover', hotInsulation: 'cover', 'pins.n': 'bolts', 'pins.size': 'bolts', boltSize: 'bolts' };
 const familyOf = (kind: string) => FAMILY[kind] ?? kind;
 
 /** `late`: is the time up? Then the search ends with what it has. */
@@ -173,11 +173,11 @@ export async function look(d: MotorDesign, o: Order, key: string, q: { slice: nu
 export type Row = Cure & { make?: 'route' | 'look' };
 /** Each row once, however many ways lead over it. */
 export const rowId = (r: Pick<Row, 'part' | 'key'>) => `${r.part} ${r.key}`, once = <T extends Pick<Row, 'part' | 'key'>>(all: T[], but: T[] = []) => all.filter((r, i) => all.findIndex((q) => rowId(q) === rowId(r)) === i && !but.some((q) => rowId(q) === rowId(r)));
-const SAME: Record<string, string[]> = { length: ['grainLength'], nozzle: ['throatD'], cover: ['insulation', 'endInsulation', 'hotInsulation'], bolts: ['bolts'], boltSize: ['bolts'] }, PANE: Part[] = ['case', 'insulation', 'charge', 'propellant', 'closure', 'throat', 'cone', 'plug', 'seal', 'motor'];
+const SAME: Record<string, string[]> = { length: ['grainLength'], nozzle: ['throatD'], cover: ['insulation', 'endInsulation', 'aftInsulation', 'hotInsulation'], bolts: ['bolts'], boltSize: ['bolts'] }, PANE: Part[] = ['case', 'insulation', 'charge', 'propellant', 'closure', 'throat', 'cone', 'plug', 'seal', 'motor'];
 /** The rows that a change belongs to. More than one only where several have to go together. */
 export function rowsOf(kind: string, d: MotorDesign): Row[] {
   if (kind === 'route' || kind === 'look') return [{ key: kind, part: 'case', choice: true, label: kind === 'route' ? 'Route of the case' : 'Inspection of the case', now: '', make: kind }];
-  return (SAME[kind] ?? [kind]).flatMap((k): Row[] => { if (k === 'bolts') return [{ key: k, part: 'bolts', choice: false, label: 'Bolts', now: `${d.bolts!.n} × M${d.bolts!.size}` }]; for (const part of PANE) { const r = rowAt(part, k, d); if (r) return [{ ...r, label: r.label === 'Material' ? `${PART_NAMES[part]} material` : r.label === 'Shape' ? 'Cone shape' : r.label }]; } return []; }); // here the row stands without its part
+  return (SAME[kind] ?? [kind]).flatMap((k): Row[] => { if (k === 'aftInsulation' && d.aftInsulation === undefined) return []; if (k === 'bolts') return [{ key: k, part: 'bolts', choice: false, label: 'Bolts', now: `${d.bolts!.n} × M${d.bolts!.size}` }]; for (const part of PANE) { const r = rowAt(part, k, d); if (r) return [{ ...r, label: r.label === 'Material' ? `${PART_NAMES[part]} material` : r.label === 'Shape' ? 'Cone shape' : r.label }]; } return []; }); // here the row stands without its part
 }
 /** One way in the answer: its rows, and what else happens, in words. Never the direction or the amount: to find those is the game. */
 export interface Way { rows: Row[]; note: string }

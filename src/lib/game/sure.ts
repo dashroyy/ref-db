@@ -9,14 +9,14 @@ import { rss } from '../spread.ts';
 import { CONTRACT, SCATTER, maxExpected } from './contract.ts';
 import { at100 } from './exhaust.ts';
 import { LATE, T_AIR, bondOf } from './heat.ts';
-import { PRINT, makeOf, wallSd } from './make.ts';
+import { LOT, PRINT, makeOf, wallSd } from './make.ts';
 import { massOf } from './mass.ts';
 import { isLoose } from './free.ts';
 import { passageOf } from './freewords.ts';
 import { P_AMB, fire, metalOf, propOf, type Built, type Firing, type FiringConditions } from './motor.ts';
 import { action, heldOf, rangeNote, type Of, type Row } from './results.ts';
 
-export type Key = 'rate' | 'area' | 'throat' | 'wall' | 'strength' | 'scale' | 'finish' | 'flow' | 'wear' | 'push' | 'film' | 'rubber' | 'early' | 'burst' | 'parts' | 'sound' | 'side';
+export type Key = 'rate' | 'area' | 'throat' | 'wall' | 'strength' | 'scale' | 'finish' | 'flow' | 'wear' | 'push' | 'film' | 'rubber' | 'insul' | 'early' | 'burst' | 'parts' | 'sound' | 'side';
 /** An input that is not known exactly. `sd`: one standard deviation, as a ratio, but in dB for the two of the sound, and as a logarithm for the heat from the gas. `of`: what it tells apart. `name` goes into a list, `says` tells the size and its source, and `cure` what would settle it. */
 export interface Input { key: Key; of: 'motors' | 'model'; sd: number; name: string; says: string; cure?: string }
 /** How many standard deviations each input is off. Nothing said is none. */
@@ -43,9 +43,10 @@ export function inputsOf({ d, bb }: Pick<Of, 'd' | 'bb'>): Input[] {
     of('model', 'parts', 0.025, 'the mass of the parts', `Mass of the parts without the charge, ${pct(0.025)}: the drawing is simple, and the igniter, the paint and the adhesive are left out (${game}).`, 'the parts, weighed'),
     of('model', 'sound', 1.75, 'how much of the jet’s power becomes sound', 'Share of the jet’s power that becomes sound, 0.2 to 1%, with 0.5% as the best guess: ± 3.5 dB (NASA SP-8072, section 2.1.1).', 'a microphone at a firing'),
     of('model', 'side', 1.75, 'where the sound goes', `How the sound spreads over the angles, ± 3.5 dB (${game}).`, 'microphones round a firing'),
-    of('motors', 'rate', SCATTER.rate, 'the burn rate from motor to motor', `Burn rate from motor to motor, ${pct(SCATTER.rate)} (${game}). With the two below it makes ${pct(rss(SCATTER.rate, SCATTER.area, SCATTER.throat) / (1 - propOf(d).n))} in the pressure. A table of NASA has ± 4% for the pressure of motors at full size, and ± 4% for the burn rate of small test motors (SP-8039, p. 53).`),
+    of('motors', 'rate', SCATTER.rate, 'the burn rate from motor to motor', `Burn rate from motor to motor, ${pct(SCATTER.rate)} (${game}). With the two below it makes ${pct(rss(SCATTER.rate, SCATTER.area, SCATTER.throat) / (1 - propOf(d).n))} in the pressure. A table of NASA has ± 4% for the pressure of motors at full size, and ± 4% for the burn rate of small test motors (SP-8039, p. 53). Of the burn rate ${pct(LOT.lot * SCATTER.rate)} is from one lot of propellant to the next, and ${pct(LOT.own * SCATTER.rate)} from motor to motor of one lot.`),
     of('motors', 'area', SCATTER.area, 'the burning area', `Burning area, ${pct(SCATTER.area)}, and the mass of the charge goes with it (${game}).`),
     of('motors', 'throat', SCATTER.throat, 'the area of the throat', `Area of the throat, ${pct(SCATTER.throat)} (${game}).`),
+    of('motors', 'insul', SCATTER.insul, 'how well the insulation holds from motor to motor', `How well the insulation holds back the heat, ${pct(SCATTER.insul)} of its thickness (${game}). What fired motors have lost of their inert parts, mostly insulation, varied by ± 22% (NASA SP-8039, p. 53).`),
     of('motors', 'wall', wall, 'the thickness of the wall', `Thickness of the wall, ${pct(wall)}: ${route === 'wound' ? game : 'the tolerance of the way the case is made, from the process page of this site, taken as three standard deviations'}.`),
     of('motors', 'strength', strength, 'the strength of the case', `Strength of the case, ${pct(strength)} (${game}).`),
   ];
@@ -66,7 +67,7 @@ export function modelOf(n: Of): { inputs: Input[]; at(z: Off): Record<Reading, n
     inputs,
     at(z) {
       const f = shot(z, own, 'now'), act = action(f), push = by(z, 'push'), { rate: _r, area: _a, throat: _t, ...sure } = z, hot = shot(sure, { tempC: o.tHot }, 'hot'); // the maximum expected pressure has the scatter of the pressure in it already
-      const heat = `${FIRED.map((k) => z[k] ?? 0)}/${z.film ?? 0}/${z.rubber ?? 0}/${z.early ?? 0}`; let T = warm.get(heat); if (!T) { const b = bondOf(d, f, metal, 1, undefined, undefined, { thick: 1 / by(z, 'rubber'), sooner: (z.early ?? 0) * sd.early * f.burnTime, heat: Math.exp((z.film ?? 0) * sd.film) }); T = [Math.max(b.tube.peak, b.early?.peak ?? -Infinity), b.ends.peak]; warm.set(heat, T); }
+      const heat = `${FIRED.map((k) => z[k] ?? 0)}/${z.film ?? 0}/${z.rubber ?? 0}/${z.insul ?? 0}/${z.early ?? 0}`; let T = warm.get(heat); if (!T) { const b = bondOf(d, { ...f, insul: (f.insul ?? 1) * by(z, 'insul') }, metal, 1, undefined, undefined, { thick: 1 / by(z, 'rubber'), sooner: (z.early ?? 0) * sd.early * f.burnTime, heat: Math.exp((z.film ?? 0) * sd.film) }); T = [Math.max(b.tube.peak, b.early?.peak ?? -Infinity), b.ends.peak]; warm.set(heat, T); }
       const last = f.frames[f.frames.length - 1], heard = act.p > 0 ? at100(d, act.p, Math.sqrt((f.frames[0].throat ** 2 + last.throat ** 2) / 2), outside, 1 - left).dB : 0; // the power of the jet goes with the square of the efficiency of the nozzle
       return {
         peak: f.peak, thrust: act.F * push, time: act.time, impulse: f.impulse * push, bond: T[0], ends: T[1],
@@ -88,8 +89,8 @@ export function sureOf(n: Of): Record<Reading, Sure> {
     return [k, { value: base[k], sd: sum(), motors: sum('motors'), model: sum('model'), shares }];
   })) as Record<Reading, Sure>;
 }
-/** One step up is enough: nearly every reading follows its inputs in a straight line that far. For these three the heat does not, so they get a step down as well. What differs from motor to motor is small, and gets a step of three, or the steps of the calculation would show. */
-const BENDS: Key[] = ['film', 'rubber', 'early'];
+/** One step up is enough: nearly every reading follows its inputs in a straight line that far. For these four the heat does not, so they get a step down as well. What differs from motor to motor is small, and gets a step of three, or the steps of the calculation would show. */
+const BENDS: Key[] = ['film', 'rubber', 'insul', 'early'];
 
 // ---- in words ----
 
@@ -115,12 +116,12 @@ export function withSure<R extends Row>(rows: R[], n: Of, hide = false): R[] {
     const pm = (sd: number, dp = w.dp) => { const v = 2 * Math.abs(sd) * (w.per ?? 1); return `± ${v.toFixed(v < 0.95 * 10 ** -dp ? dp + 1 : dp)}${w.unit}`; }, fine = w.of === 'loud' ? 1 : w.dp, big = largest(q), cure = q.shares.find((x) => x.input.of === 'model')?.input.cure, spread = `${w.lead ?? ''}${pm(q.sd)}`, low = q.value - 2 * q.sd;
     const how = [
       `How sure: ${spread}. Most of it comes from ${list(big.map((x) => `${x.input.name} (${pm(x.by, fine)})`))}.${r.key === 'peak' && guess ? ' The burn law is a guess at this pressure, so the real spread is larger.' : ''}`,
-      `Motors of one batch differ by ${pm(q.motors, fine)}. What the model does not know makes ${pm(q.model, fine)}.${cure ? ` To know more: ${cure}.` : ''}`,
+      `Motors of one drawing differ by ${pm(q.motors, fine)}. What the model does not know makes ${pm(q.model, fine)}.${cure ? ` To know more: ${cure}.` : ''}`,
       ...(r.key === 'burst' ? [`The low end of the ± is ${low.toFixed(2)}. ${low > 1 ? `The case bursts at 1, and the ${limit} that the contract asks for is there to cover doubts like these.` : 'At 1 the case bursts, so a real motor of this drawing may burst on the hottest day: make the case stronger.'} The pressure from motor to motor is in the maximum expected pressure already, so it is not in this ±.`] : []),
     ];
     return { ...r, sure: [r.value, tied(spread)], value: `${r.value} (${tied(spread)})`, how: [...r.how, ...how.map(tied)] };
   });
-  const all = inputsOf(n), row = { key: 'sure', group: 'How sure these numbers are', label: 'What a ± is made of', value: 'two standard deviations', page: 'verify/static-firing', say: 'A ± says how far a real motor of this drawing could lie from the number. About 19 in 20 would lie inside it, if the spreads below are right. A firing of the game shows only the part by which motors of one batch differ, because it comes from this same model.',
-    how: ['What the model does not know:', ...all.filter((i) => i.of === 'model').map((i) => tied(i.says)), 'What tells the motors of one batch apart:', ...all.filter((i) => i.of === 'motors').map((i) => tied(i.says)), 'Each input is changed by itself, the motor is fired again, and the changes add up as the root of the sum of their squares (NASA SP-8039, eq. 77). Left out: flaws, the spike of the igniter, and mistakes.'] };
+  const all = inputsOf(n), row = { key: 'sure', group: 'How sure these numbers are', label: 'What a ± is made of', value: 'two standard deviations', page: 'verify/static-firing', say: 'A ± says how far a real motor of this drawing could lie from the number. About 19 in 20 would lie inside it, if the spreads below are right. A firing of the game shows only the part by which motors of one drawing differ, because it comes from this same model.',
+    how: ['What the model does not know:', ...all.filter((i) => i.of === 'model').map((i) => tied(i.says)), 'What tells the motors of one drawing apart:', ...all.filter((i) => i.of === 'motors').map((i) => tied(i.says)), 'Each input is changed by itself, the motor is fired again, and the changes add up as the root of the sum of their squares (NASA SP-8039, eq. 77). Left out: flaws, the spike of the igniter, and mistakes.'] };
   return [...out, row as unknown as R];
 }

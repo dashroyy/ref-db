@@ -123,5 +123,5 @@ export function wallAft(real: MotorDesign, path: Pt[], throatX: number): (x: num
 }
 /** The same at places along one nozzle, for the heat model: rings round the gas, one of them at the throat. `count`: how many places. */
 export function stationsAft(real: MotorDesign, path: Pt[], throatX: number, exitX: number, count: number): Station[] {
-  const at = wallAft(real, path, throatX), x0 = path[0][0], atThroat = Math.round(((throatX - x0) / (exitX - x0)) * (count - 1)), own = special(at200(real)); return Array.from({ length: count }, (_, i) => { const { ratio, r, layers } = at(own && i === atThroat ? throatX : x0 + ((exitX - x0) * i) / (count - 1)); return { ratio, r, throat: i === atThroat, layers }; });
+  const at = wallAft(real, path, throatX), x0 = path[0][0], atThroat = Math.round(((throatX - x0) / (exitX - x0)) * (count - 1)), own = special(at200(real)); return Array.from({ length: count }, (_, i) => { const { ratio, r, layers } = at(own && i === atThroat ? throatX : x0 + ((exitX - x0) * i) / (count - 1)); return { ratio, r, throat: i === atThroat, before: i < atThroat, layers }; });
 }
