@@ -74,3 +74,15 @@ test('each part of the page "Company" says in one line where the player stands',
   const owner = partsOf(stand(of(demo), { cash: 10, owned: ['rig'] })); assert.match(say(owner, 'workshop'), /^1 of 14 machines\. £10 of £28,000 for the next one\.$/); assert.equal(say(partsOf(stand(of(demo), { owned: MACHINES.map((m) => m.key) })), 'workshop'), 'All 14 machines are yours.');
   const line = partsOf(stand(of(demo), { cash: 1e6, owned: MACHINES.map((m) => m.key).filter((k) => k !== 'jigs' && k !== 'line') })); assert.match(say(line, 'workshop'), /^12 of 14 machines\. There is money for the next one: assembly jigs, £28,000\.$/, 'the assembly line needs the jigs first, though both are missing');
 });
+
+test('the board follows these rules: what is folded, where a name leads, and when the campaign closes', () => {
+  const board = src('game/board.ts'), campaign = src('game/campaign.ts'), css = src('pages/game/index.astro');
+  assert.match(board, /few = folded\(c\)/); assert.match(board, /const rest = few \? \[h\('details', \{ className: 'bd-more', open: more \?\? \(!!typed \|\| !!waits\)/, '"More" is a fold for a new company, and open when a duel waits or a code was typed'); assert.match(board, /: \[\.\.\.specials, lead\('More'\), rows\(\.\.\.others\)\]/, 'and laid open after that');
+  assert.match(board, /rows\(job\(daily, 'Contract of the day', true\), \.\.\.\(few \? \[\] : \[puzzleRow\]\), \.\.\.\(hooks\.flyoff \? \[fly\(\)\] : \[\]\)\)/, 'today: the contract of the day, the puzzle, the fly-off, each one row');
+  assert.match(board, /if \(!career\(\)\.done\.length\) shown\.add\(CONTRACT\.code\)/, 'a newcomer sees the first contract in full'); assert.match(board, /\(box\) => box\.append\(deal\(q, 'wide', '', first\)\), shown, reveal\)/, 'a row opens to the whole card, in place');
+  assert.match(board, /const p = placeOf\(to, !!SERVICE\); tab = p\.page === 'contracts' && endDue\(\) \? 'campaign' : p\.page;/, 'only who asks for the contracts is led to the closing page, and once'); assert.match(board, /endDue = \(\) => !ended\(\) && stagesOf\(career\(\)\)\.every\(\(s\) => s\.done\)/);
+  assert.match(board, /for \(const o of win\.body\.querySelectorAll<HTMLDetailsElement>\('\.co-part\[open\]'\)\) if \(o !== box\) \{ o\.open = false;/, 'one part of the company is open at a time');
+  assert.match(board, /SERVICE \? \[whoLine\(\)\] : \[\]/); assert.match(board, /return \[whoLine\(\), s\]/, 'who is online is a line of the week and of the community');
+  assert.match(campaign, /\.\.\.\(sum\.all \? \[closing\(q\.career, sum, !!q\.fresh, \(\) => q\.seen\?\.\(\)\)\] : \[\]\)/); assert.match(campaign, /const l = closingOf\(s\)/); assert.match(campaign, /\.\.\.\(won \? \[chief\(s\)\] : \[\]\)/, 'the mark of the chief engineer stands in a row once a contract is delivered');
+  assert.match(css, /\.rw > summary \{ grid-template-columns: 2\.4rem minmax\(0, 1fr\) minmax\(0, 2\.6fr\) 11rem 1\.2rem; \}/); assert.match(css, /\.phone \.stage\.rw > summary > \.meta \{ grid-area: 2 \/ 2 \/ 3 \/ 4; display: flex; flex-wrap: wrap;/, 'on a phone a row is two or three lines');
+});
