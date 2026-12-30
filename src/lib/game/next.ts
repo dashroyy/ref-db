@@ -6,6 +6,7 @@
 //   onReturn(q)              the line on a later day, or null on the same one
 //   onBench(c, code, day)    the line and the step for a delivered contract that lies on the bench again
 //   momentsOf(before, after) what a delivery changed in the career, the best news first
+//   rankAhead(before, after) the next rank and the contracts still missing, when a delivery counted for it
 //   medalAhead(total)        the next medal and the points still missing, for the line under the medal of a report
 //   lessonOfLine(line), lessonOfLoss(causes)  the lesson about a line that is missed, or about what most motors of a batch were lost to
 //   taughtOf(line, done)     that lesson, once it is done: its recipe goes under the line
@@ -96,6 +97,9 @@ export function onBench(c: Career, code: string, day: string): { say: string; st
   const won = c.done.find((r) => r.code === code); if (!won) return null; const up = medalAhead(won.total), step = (missionOf(code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c))) ?? offers(c);
   return { say: `Delivered: ${won.total} points, ${MEDALS.find((m) => m.key === won.medal)!.name.toLowerCase()}.${up ? ` ${up.left} more for ${up.name.toLowerCase()}.` : ''}`, step };
 }
+/** The next rank, for the report of a delivery that counted towards it (a contract at silver or better that was not there before): how many such contracts are still missing. '' when this delivery did not
+ * count, and at the highest rank. The words are those of the Career page. */
+export function rankAhead(before: Career, after: Career): string { const a = rankOf(before), b = rankOf(after), r = b.next; return b.count > a.count && r ? `${r.left} more ${r.left === 1 ? 'contract' : 'contracts'} at silver or better for the rank of ${r.name.toLowerCase()}.` : ''; }
 /** The medal above the one that a batch won, and the points that are still missing: something to aim for with the same contract, in sight on the report. Null at platinum. `left` is whole points, and at least one. */
 export function medalAhead(total: number): { key: Medal; name: string; from: number; left: number } | null { const up = [...MEDALS].reverse().find((m) => m.from > total); return up ? { ...up, left: Math.max(1, Math.ceil(up.from - total)) } : null; }
 /** The milestones of the company, the newest first: its career told again from the first contract. An order counts with its best result, on the day of that. The small news of a day is left out: who has a card, who came again. */

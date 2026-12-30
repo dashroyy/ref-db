@@ -46,7 +46,7 @@ import { makeFiles } from './failcard.ts';
 import { failureAt, lessonAt } from '../lib/game/failures.ts';
 import { makeSince } from './since.ts';
 import { BACK, makeNews } from './news.ts';
-import { afterBatch, momentsOf, onBench, type Step } from '../lib/game/next.ts';
+import { afterBatch, momentsOf, onBench, rankAhead, type Step } from '../lib/game/next.ts';
 import { seen, type Seen } from '../lib/game/lessons.ts';
 import { hearProps } from './props/cue.ts';
 import { hearFilm } from '../lib/game/filmcues.ts';
@@ -930,7 +930,7 @@ function start() {
       for (const k of deedsOf(o, score)) found.tally(k);
       if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */
       const one = all[firstOf(batch)]; if (one?.result && !one.result.firing.burst) reading = { code: o.code, d: own, q: standOf(own, one.result.firing, back, { seed: 1000 * o.seed + one.i + 1 }).report }; tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name, side.basis.floor?.key.split(',').length) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, side.basis.floor ? () => { const s = scoreOf(o, own, null); return s.state === 'accepted' ? s.lines : null; } : score.lines) : null, duel: duel.inReport(o, own, !!done), decided: decidedOf(score, decisionOf(o.code, side, all)), machines: missionOf(o.code) ? (withMachines(batch, o.qty, lost, shop().owned)?.says ?? '') : '', mission: lessonOf(o.code, side, all, site, { won: career.done.some((q) => q.code === o.code), see: () => chief_.open(o.code), compare: () => report.withChief(o.code) }),
-        moments: momentsOf(past, career, done, money, { deals: shop().all.deals.length, cheapest: Math.min(...MACHINES.map((m) => m.price)) }), next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
+        rank: done ? rankAhead(past, career) : '', moments: momentsOf(past, career, done, money, { deals: shop().all.deals.length, cheapest: Math.min(...MACHINES.map((m) => m.price)) }), next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
     });
   };
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one

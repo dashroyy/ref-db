@@ -6,7 +6,7 @@ import { STANDINGS, growthOf, netOf, standingOf, type Money } from '../src/lib/g
 import { CONTRACT, linesOf } from '../src/lib/game/contract.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
-import { MOST_MOMENTS, afterBatch, knownTo, lessonOfLine, lessonOfLoss, medalAhead, momentsOf, onBench, onReturn, type Batch, type Loss, type Step } from '../src/lib/game/next.ts';
+import { MOST_MOMENTS, afterBatch, knownTo, lessonOfLine, lessonOfLoss, medalAhead, momentsOf, onBench, onReturn, rankAhead, type Batch, type Loss, type Step } from '../src/lib/game/next.ts';
 import { GENERATOR, codeFor, dailyOf } from '../src/lib/game/orders.ts';
 import { readFileSync } from 'node:fs';
 import { MEDALS, medalFor } from '../src/lib/game/score.ts';
@@ -99,4 +99,11 @@ test('a delivered contract on the bench says what it brought and what follows, n
   const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'), main = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8');
   assert.match(page, /: !now \? \(done_ \? \[h\('span', \{ className: 'ok' \}, done_\.say\), h\('div', \{ className: 'row', 'data-k': 'onward' \}, h\('button', \{ type: 'button', className: on\.contract\.past\.length \? '' : 'main', onclick: done_\.go \}, done_\.button\)\)\] : \['Not checked yet\.'\]\)/);
   assert.match(main, /delivered: \(\) => \{ const s = onBench\(board\.career\(\), panel\.order\.code, dayOf\(\)\); return s && \{ say: s\.say, button: s\.step\.button, go: \(\) => follow\(s\.step\) \}; \}/);
+});
+
+test('a delivery that counts for the rank says how far the next rank is', () => {
+  const c0 = newCareer(), bronze = record(c0, done('1-aaaaa', 40, { customer: 'halden' })); assert.equal(rankAhead(c0, bronze), '', 'a bronze one does not count');
+  const one = record(bronze, done('1-bbbbb', 64, { customer: 'corrow' })), r = rankOf(one).next!; assert.equal(rankAhead(bronze, one), `${r.left} more ${r.left === 1 ? 'contract' : 'contracts'} at silver or better for the rank of ${r.name.toLowerCase()}.`); assert.match(rankAhead(bronze, one), /^\d+ more contracts? at silver or better for the rank of [a-z ]+\.$/);
+  assert.equal(rankAhead(one, record(one, done('1-bbbbb', 66, { customer: 'corrow' }))), '', 'the same contract again is no step'); let c = one, last = ''; for (let i = 0; i < 80 && rankOf(c).next; i++) { const n = record(c, done(`2-${String(i).padStart(5, '0')}`, 70, { customer: 'halden' })); last = rankAhead(c, n); c = n; } assert.equal(rankOf(c).next, null); assert.equal(last, '', 'nothing above the highest rank');
+  const page = readFileSync(new URL('../src/game/rack.ts', import.meta.url), 'utf8'); assert.match(page, /\.\.\.\(took && out\.rank \? \[h\('p', \{ className: 'hint rank-on', 'data-k': 'rank-on' \}, out\.rank\)\] : \[\]\)/);
 });
