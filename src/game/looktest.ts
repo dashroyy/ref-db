@@ -123,6 +123,8 @@ import { sameMotor } from '../lib/game/link.ts';
 import { SERVICE } from '../data/league.ts';
 import { member } from './league.ts';
 import { makeCommunity, shareIcon } from './community.ts';
+import { makeFlyoff } from './flyoff.ts';
+import type { RangeStage, ShowSound } from './flyoffscene.ts';
 import { logo } from './logo.ts';
 import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
@@ -944,7 +946,25 @@ function start() {
   // what players share with each other (community.ts): its page is in the company window, and Share stands beside Save. Without a service there is neither
   const community = makeCommunity({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark ?? readMark(null) }), found: (then) => firm().edit(then), mark: (m, size) => logo(m, size), bench: () => ({ d: panel.design, codes: !panel.sandbox ? [panel.order.code] : panel.lesson ? [] : panel.jobs().filter((j) => sameMotor(j.d, panel.design)).map((j) => j.code), after: panel.after }), table: () => member().token, show: () => board.open('community'),
     open: (d, c) => { for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); panel.toSandbox(d, `This is a copy of ${c.name}.`, undefined, c); if (mode !== 'studio' || making) go('studio'); select(null); } });
-  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest, curve: (date) => toCurve(date), duel: () => duel.row(), community: (into) => community.page(into) }); $('b-board').onclick = () => board.open();
+  // the weekly fly-off (flyoff.ts): its card is on the board, and its cut scene has a picture of its own. Its sound is that of the range: the motor of the player's rocket from lift-off on, as far away as the leader is high
+  const flySound = (d: MotorDesign): ShowSound | undefined => {
+    const b = burnBackOf(d), f = fire(d, { tempC: 20 }, b); if (f.burst) return undefined; const top = f.frames.reduce((x, y) => (y.F > x.F ? y : x)), most = noiseOf(d, jetOf(d, Math.max(0.3, top.p), top.throat)); let going = false;
+    return {
+      start() { going = true; sound.at(true); sound.launch({ f, rise: riseTime(d, portAt(b, 0)), litres: (portAt(b, 0) * d.grainLength) / 1e6, gamma: propOf(d).gamma, core: most.core, loud: loudOf(jetMix({ dB: loudness(most, 40, 60), hz: most.peakHz * pitchTo(60), core: most.core, dist: 40, share: 1, slow: 1, humidity: val('w-wet'), inside: false })) }, 0.001); },
+      frame(t, pace, dist) { if (!going) return; const g = t < f.burnTime ? frameAt(f, t) : f.frames[f.frames.length - 1], n = noiseOf(d, jetOf(d, Math.max(0.3, g.p), g.throat)); sound.frame({ t, speed: Math.min(1, pace), dist, dB: loudness(n, dist, 60), hz: n.peakHz * pitchTo(60), pan: 0, wet: val('w-wet'), modes: [], inside: false, hit: false, gone: false }); },
+      pop(pan) { sound.thing('panic.pop', 14, pan); }, stop() { if (!going) return; going = false; sound.still(0.3); sound.at(mode === 'range'); },
+    };
+  };
+  /** The cut scene of the fly-off is filmed at the range itself: it gets the scene, the camera and the picture for as long as it runs, and the loop of the page draws nothing of its own meanwhile. Afterwards everything is as it was. */
+  const flyStage = (): RangeStage | null => { try {
+    const tab = making ? 'make' : mode, was_ = { fov: cam.fov, near: cam.near, far: cam.far }; go('range'); frame(0.02, true); /* one picture as always: the light and the exposure of this hour are set */ const r = theRange(), fog = r.scene.fog as THREE.FogExp2, dens = fog.density; document.body.dataset.fly = 'yes';
+    return { scene: r.scene, cam, guests: r.guests, box: stage, low: q === 'low' || phone(), run: (f) => { flyFrame = f; }, step: (dt) => { r.step(dt, -1e9, null, 1, reduce || calm, null, dt); }, haze: (k) => { fog.density = dens * k; },
+      draw: () => { renderer.shadowMap.needsUpdate = true; if (shade) shade.draw(renderer, cam, true); r.draw(cam, canvas.height); compose(); },
+      leave: () => { flyFrame = null; delete document.body.dataset.fly; fog.density = dens; Object.assign(cam, was_); cam.updateProjectionMatrix(); r.setDesign(shotDesign()); go(tab); wake(20); } };
+  } catch (e) { console.error(e); return null; } };
+  const flyoff = makeFlyoff({ stage: flyStage, service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark ?? readMark(null) }), found: (then) => firm().edit(then), logo: (m, size) => logo(m, size), bench: () => panel.design, table: () => member().token, low: () => q === 'low' || phone(), calm: () => reduce || calm, sound: flySound, board: () => board.open('contracts'),
+    open: (d, say) => { for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); panel.toSandbox(d, say); if (mode !== 'studio' || making) go('studio'); select(null); } });
+  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest, curve: (date) => toCurve(date), duel: () => duel.row(), community: (into) => community.page(into), flyoff: { card: () => flyoff.card(), career: () => flyoff.career() } }); $('b-board').onclick = () => board.open();
   watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }, () => member().token); // in the bar along the foot, and in words above the weekly table
   /** Go where the next step leads: to the design, a lesson, the campaign, or the board with today's order. */
   const follow = (s: Step) => { if (s.go === 'improve') { go('studio'); $('order-t').focus({ preventScroll: true }); } else if (s.go === 'lesson') { go('studio'); panel.learn(s.key!); } else board.open(s.go === 'campaign' ? 'campaign' : 'contracts', s.go === 'daily' ? s.key : ''); };
@@ -988,7 +1008,7 @@ function start() {
   let orderIs = ''; const newOrder = () => { const o = panel.order; addressNow(); temps.contract = tempOf(o, 0); watched = null; if (o.code === orderIs) return; orderIs = o.code; $('call').dataset.state = ''; rack.clear(); if (whose() === 'contract') setTemp(temps.contract); };
 
   // ---- the loop ----
-  let dev = 0, acc = 0, n = 0, fps = 0, was = performance.now(), told = false;
+  let dev = 0, acc = 0, n = 0, fps = 0, was = performance.now(), told = false, flyFrame: ((dt: number) => void) | null = null; // flyFrame: the cut scene of the fly-off has the picture
   const A = new THREE.Vector3(), B = new THREE.Vector3(), off = new THREE.Vector3();
   let drawn = 0, since = 0;
   /** One step of everything, and the picture of it. With `draw` null the picture is left as it is when nothing in it has changed. Returns true if it was drawn. */
@@ -1035,6 +1055,7 @@ function start() {
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
   const tick = () => {
+    if (flyFrame) { const now = performance.now(), dt = Math.min(0.1, (now - was) / 1000); was = now; drew = false; if (!document.hidden) flyFrame(dt); return; }
     if (rack.on || guide.film.on) { tellBar(); was = performance.now(); drew = false; pace?.rest(); return; } // the batch covers the picture
     const now = performance.now(), ms = now - was, dt = Math.min(0.1, ms / 1000), run = drew; was = now; drew = false; if (document.hidden) { pace?.rest(); return; }
     drew = frame(dt, null); num('fps-now', drew ? '' : ', resting now');
@@ -1151,11 +1172,12 @@ function start() {
   // what is new in the game, for a player who comes back: each line leads to its thing. Settings opens with the switch for the people in sight
   makeNews($('news'), { go: (to) => { if (to === 'files') print.open(); else if (to === 'guide') howto.open(); else if (to === 'lines') { if (mode !== 'studio' || making) go('studio'); panel.sandboxOff(); at('#card'); } else if (to === 'make') { if (mode !== 'studio' || !making) go('make'); } else if (to === 'wear') { if (mode !== 'studio' || making) go('studio'); const v = $<HTMLSelectElement>('v-studio'); v.value = 'wear'; v.dispatchEvent(new Event('change')); } else if (to === 'career') board.open('career'); else if (to === 'community') board.open('community'); else { $('settings').setAttribute('open', ''); at('#b-people'); } }, moved: () => { refit(); wake(4); } }).look();
   greet.look();
+  flyoff.start(); // the weekly fly-off: a final that is owed is settled, and a notice offers its cut scene
   startAwards(); // the achievements: what the stores prove already is counted quietly, and from then on each new one is told
   if (!manual && !location.hash) guide.first(); // the film begins at once, and the workshop is prepared behind it
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink() && !duel.link()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, eggs, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, eggs, flyoff, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts
