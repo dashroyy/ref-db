@@ -12,7 +12,7 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
 import { accepted, mayLose, sentBack } from '../src/lib/game/score.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
-import { MEANS, STEPS, STUCK, blueAlone, blueOf, cautionOf, counter, followed, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, counter, followed, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
 import { choicesOf as rowsOf } from '../src/lib/game/options.ts';
 import { choicesOf as groupsOf } from '../src/lib/game/making.ts';
 import { fieldsOf } from '../src/lib/game/contract.ts';
@@ -183,4 +183,15 @@ test('a check counts once, also when a lesson has hidden it for a while: three c
   assert.ok(c.see('c-2', a)); assert.ok(!c.see('c-2', a)); assert.ok(!c.see('c-2', null), 'the lesson has no check'); assert.ok(!c.see('c-2', a), 'and back at the order it is the same one'); assert.equal(c.missed, 1); assert.equal(c.tries, 1); assert.equal(c.line, 'boost');
   assert.ok(c.see('c-2', b)); c.see('c-2', null); c.see('c-2', b); assert.equal(c.missed, 2); assert.ok(c.missed < STUCK, 'the second check is not the third'); assert.ok(c.see('c-2', check('burst'))); assert.equal(c.missed, STUCK); assert.equal(c.tries, 2);
   c.see('c-2', check()); assert.equal(c.missed, 0); assert.equal(c.tries, 0); c.see('c-2', check('heat')); c.see('c-3', null); assert.equal(c.missed, 0, 'another order begins again'); assert.match(strip, /if \(checks\.see\(hooks\.code\(\), f\)\) \{/);
+});
+
+test('in the sandbox the blue key is the one that the line above the keys talks about', () => {
+  // not checked yet, or changed since the check: “Check it.” So the check is blue, whatever the motor was made for
+  for (const pass of [false, true]) for (const forOrder of [false, true]) assert.equal(blueInSandbox({ checked: false, pass, forOrder }), 'check');
+  // checked, with a limit missed: the red lines lead, and no key is blue
+  for (const forOrder of [false, true]) assert.equal(blueInSandbox({ checked: true, pass: false, forOrder }), 'none');
+  // checked and sound: a draft made for the contract on the bench goes there, any other motor to the range
+  assert.equal(blueInSandbox({ checked: true, pass: true, forOrder: true }), 'send'); assert.equal(blueInSandbox({ checked: true, pass: true, forOrder: false }), 'range');
+  // the page asks the rule, puts the blue on the two keys at the foot or on “Send to contract”, and leaves the key of a lesson alone
+  const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'); assert.match(page, /blueInSandbox\(\{ checked: !!now, pass: !!now\?\.pass, forOrder: q_\?\.rest\?\.code === order\.code \}\)/); assert.match(page, /className: blue === 'send' \? 'main' : ''/); assert.match(page, /if \(!inLesson\) act\.classList\.toggle\('main', blue === 'check'\); byId\('b-range'\)\.classList\.toggle\('main', blue === 'range'\);/);
 });
