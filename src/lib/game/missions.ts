@@ -154,7 +154,7 @@ export const missionAt = (seed: number): Mission | null => MISSIONS.find((m) => 
 /**
  * A contract that is written by hand like those of the campaign, and is no part of it: it stands on the board under the offers, its code begins with x, and it counts in the career as a drawn order does. All of them ask when a case is best 3D-printed, each in its own way.
  * `about`: what the board says of it in the place of a level. `bench`: what the player is told about the first draft, and the question. `draft`: that draft. `chief`: a sound answer, but not the best there is. After the delivery the report says `learnt`: the
- * answer in one sentence, `why` it is so, `how` the chief engineer did it, and what to `read`. The numbers of a rival are those of bidOf (a test holds them).
+ * answer in one sentence, `why` it is so, `how` the chief engineer did it, and what to `read`. The numbers of a rival are those of bidOf (a test holds them), and its insulation leaves room for the scatter of the heat, as the generator does.
  */
 export interface Special { code: string; order: Order; about: string; bench: string; draft: MotorDesign; chief: MotorDesign; learnt: string; why: string; how: string; read: Page[] }
 interface Wanted extends Omit<Special, 'code' | 'order' | 'draft' | 'chief'> { seed: number; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; says: Why; od: number; qty: number; from: [tCold: number, tHot: number]; impulse: number; extra?: Partial<Record<Extra['key'], number>>; weights: Weights; bid: [mass: number, cost: number, days: number, lost: number]; rival: object; draft: object; chief: object }
@@ -170,30 +170,30 @@ const WANTED: Wanted[] = [
     bench: 'You start with a first draft in the favourite steel of this workshop. It meets every line, but it comes late. Which part do you wait for longest?',
     rival: small({ caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.5, insulation: 7.1, endInsulation: 7.1, grainLength: 440, throatD: 28.9, coneMat: 'gphen' }),
     draft: small({ caseMat: 'maraging', make: { route: 'flow', look: 'ut', charge: 'xray' }, wall: 0.9, insulation: 7.1, endInsulation: 7.1, grainLength: 440, throatD: 28.9, closureMat: 'al' }),
-    chief: small({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.7, insulation: 7.6, endInsulation: 6.9, grainLength: 425, throatD: 28.5, coneMat: 'block' }),
+    chief: small({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.7, insulation: 7.8, endInsulation: 7.1, grainLength: 425, throatD: 28.5, coneMat: 'block' }),
     learnt: 'A printed case waits for no tool.', why: 'Tools and special steel are ordered first, and that takes weeks. Metal powder lies on the shelf. For two motors, the days that this saves are worth the higher price.',
     how: 'A case printed in titanium, and a scan that looks into its wall. Then a simple nozzle, so that nothing else keeps the motor waiting.', read: [page('make/process-and-am', 'Process & AM', 'Additive manufacturing'), page('make/process-and-am', 'Process & AM', 'Cost and quantity')] },
   // the deposited case wins: at this width the ring forgings and the tools take months. Far too wide for the powder bed
   { seed: 1102, customer: 'varrick', brief: 'boost', title: 'A motor for the big sled on the ice',
     text: ['Our biggest sled runs on a frozen lake.', 'Your motor has to push it before the ice melts.'],
     says: { fits: 'under the sled', burst: 'because our crew stands on the ice', heat: 'because the sled touches it', temps: 'because it is winter out there', print: 'to save time', wins: 'When the ice is gone, we have to wait a whole year.', count: 'We have one sled, and it makes one run.' },
-    od: 600, qty: 1, from: [-30, 20], impulse: 900e3, weights: w(10, 20, 55, 15), bid: [664.939, 128757, 71.4, 0.0064],
+    od: 600, qty: 1, from: [-30, 20], impulse: 900e3, weights: w(10, 20, 55, 15), bid: [664.297, 128808, 71.4, 0.006],
     about: 'Special: one very wide motor, before the ice melts',
     bench: 'You start with a case that is rolled out of one thick steel ring. It meets every line, but a ring this wide takes months to come.',
-    rival: wide({ make: { route: 'weld', look: 'both' }, wall: 2.5, insulation: 9.4, endInsulation: 7.4, grainLength: 1090, throatD: 80.3, closureMat: 'al' }),
-    draft: wide({ make: { route: 'flow', look: 'pt' }, wall: 2.4, insulation: 9.6, endInsulation: 7.4, grainLength: 1080, throatD: 80.2, closureMat: 'al' }),
-    chief: wide({ caseMat: 'al2219', make: { route: 'waam', look: 'ut' }, wall: 8.8, insulation: 6.6, endInsulation: 4.4, grainLength: 1105, throatD: 80.1, closureMat: 'al' }),
+    rival: wide({ make: { route: 'weld', look: 'both' }, wall: 2.5, insulation: 10.6, endInsulation: 8.6, grainLength: 1090, throatD: 80.3, closureMat: 'al' }),
+    draft: wide({ make: { route: 'flow', look: 'pt' }, wall: 2.4, insulation: 10.6, endInsulation: 8.6, grainLength: 1090, throatD: 80.2, closureMat: 'al' }),
+    chief: wide({ caseMat: 'al2219', make: { route: 'waam', look: 'ut' }, wall: 8.8, insulation: 7, endInsulation: 4.8, grainLength: 1105, throatD: 80.1, closureMat: 'al' }),
     learnt: 'A wide case can be built up from wire.', why: 'Wide rings and wide tools are made to order, and that takes months. A welding robot needs only wire, and builds the case in days. The printer with metal powder is too small for this one.',
     how: 'A case of aluminium wire, laid down by a robot and turned smooth. All of its wall is weld metal, so it is thick, and sound waves search it for faults.', read: [page('make/process-and-am', 'Process & AM', 'Additive manufacturing'), page('make/ndt', 'NDT', 'Every method has a blind orientation')] },
   // the print looks tempting and loses: the first draft is the one that won x-1, and every one of twenty-four cases takes the machine for as long as the first
   { seed: 1103, customer: 'tessaly', brief: 'lightweight', title: 'Motors for a winter of northern lights',
     text: ['Small rockets measure the northern lights for us.', 'This winter we launch twenty-four of them, each with one of your motors.'],
     says: { fits: 'the rocket', heat: 'because the rocket’s skin touches it', temps: 'because we launch in the far north', print: 'if that keeps the price down', wins: 'All of them come out of one small budget.', count: 'After this winter we shall not need any more.' },
-    od: 130, qty: 24, from: [-30, 50], impulse: 18e3, weights: w(10, 45, 20, 25), bid: [13.559, 6635, 92.3, 0.002],
+    od: 130, qty: 24, from: [-30, 50], impulse: 18e3, weights: w(10, 45, 20, 25), bid: [13.619, 6656, 92.5, 0.002],
     about: 'Special: twenty-four small motors, and a small budget',
     bench: 'You start with a 3D-printed case, because it needs no tool. It meets every line. Now look at what twenty-four of them cost.',
-    rival: many({ make: { route: 'weld', look: 'rt' }, wall: 0.6, insulation: 6.9, endInsulation: 5.8, grainLength: 570, throatD: 24.4, closureMat: 'al' }),
-    draft: many({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.95, insulation: 7, endInsulation: 5.9, grainLength: 570, throatD: 24.3, closureMat: 'al' }),
+    rival: many({ make: { route: 'weld', look: 'rt' }, wall: 0.6, insulation: 7.3, endInsulation: 6.2, grainLength: 575, throatD: 24.4, closureMat: 'al' }),
+    draft: many({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.95, insulation: 7.2, endInsulation: 6.1, grainLength: 570, throatD: 24.3, closureMat: 'al' }),
     chief: many({ caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.4, insulation: 6.4, endInsulation: 5.3, grainLength: 565, throatD: 24.3, closureMat: 'al' }),
     learnt: 'A printer is no cheaper for the last case than for the first.', why: 'Every case takes the machine for the same hours, and every hour costs the same. A lathe needs one simple tool, and then each case goes quickly. So print a few, and count again when you need many.',
     how: 'A case turned from a bar of plain steel. It is a little heavier, but it costs far less. The lathe also has all twenty-four ready first.', read: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },

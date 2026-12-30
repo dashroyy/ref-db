@@ -238,9 +238,9 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'scanner', title: 'What the scanner cannot see', showed: 'A CT scan sees a share of what it scans, and what it misses can burst a wide case.', part: 'case', page: 'make/ndt', make: true, qty: 2, start: scanned,
-    task: 'Two wide motors with printed cases, and each case is CT scanned. Still about one motor in 170 is lost, and the strength against bursting is only 1.17. Bring the losses to 1 in 200 or fewer and the strength against bursting to 1.5.',
+    task: 'Two wide motors with printed cases, and each case is CT scanned. Still about one motor in 160 is lost, and the strength against bursting is only 1.17. Bring the losses to 1 in 200 or fewer and the strength against bursting to 1.5.',
     goals: [fewIn(2), between('Strength against bursting', burst, 1.5, Infinity, '', 2)],
-    hint: 'Look at the drawing of the wall in the Make tab. In a case of 350 mm the scan finds 9 flaws in 10 from 0.53 mm, and a flaw of 0.48 mm bursts this wall. Make the flaw that bursts it the deeper one: more wall in Design, or hot isostatic pressing, which also shuts the pores inside the wall.',
+    hint: 'Look at the drawing of the wall in the Make tab. In a case of 350 mm the scan finds 9 flaws in 10 from 0.53 mm, and a flaw of 0.49 mm bursts this wall. Make the flaw that bursts it the deeper one: more wall in Design, or hot isostatic pressing, which also shuts the pores inside the wall.',
     why: 'A scanner has only so many dots across its picture, so the smallest thing that it shows is a share of what it scans: 0.23 mm in a case of 150 mm, 0.53 mm in this one, and twice that for a flat flaw. In a small motor that clears the wall. In a wide one the wall has to carry what the scan lets through: by its thickness, by pressing, or by a proof test, which tries the case itself. A test bar printed beside the case would not help. It shows that the machine was well, and not that this wall is. Game values, all of them.',
     answer: setMake(with_(scanned, { wall: 1.8 }), {}),
   },
