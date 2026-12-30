@@ -84,7 +84,7 @@ import { makeMaking } from './makepage.ts';
 import { makeHallView } from './hall/view.ts';
 import { makeOf } from '../lib/game/make.ts';
 import { QTY, knownPlan, planOf, termsOf } from '../lib/game/making.ts';
-import { lostOf } from '../lib/game/path.ts';
+import { keyToPress, lostOf } from '../lib/game/path.ts';
 import { termsFor } from '../lib/game/helper.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, burnLaw, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, liningOd, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
@@ -878,6 +878,9 @@ function start() {
   press('b-sound', (on) => setVolumes({ ...sound.volumes, on }), sound.volumes.on); $('volumes').hidden = !sound.volumes.on;
   for (const [id, k] of [['vol-all', 'all'], ['vol-range', 'range'], ['vol-place', 'place'], ['vol-tools', 'tools']] as const) { const e = $<HTMLInputElement>(id); e.value = String(sound.volumes[k]); showVal(id, (v) => `${v}%`); e.addEventListener('input', () => setVolumes({ ...sound.volumes, [k]: +e.value })); }
   document.addEventListener('input', (e) => { const q = e.target; if (q instanceof HTMLInputElement && q.type === 'range') feel(q.id, +q.value, +q.min, +q.max, +q.step || 1); });
+  // Ctrl + Enter (⌘ on a Mac) presses the blue key of the bench (keyToPress of lib/game/path.ts). A number that is being typed is taken first, as if the field had been left.
+  addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat || mode === 'range' || at.closest('dialog,#guide,#settings')) return; e.preventDefault(); if (at.matches('input, select')) at.blur();
+    setTimeout(() => { const keys = [...document.querySelectorAll<HTMLButtonElement>('aside.left.studio button')].filter((b) => b.getClientRects().length), b = keyToPress(keys.map((key) => ({ key, blue: key.classList.contains('main'), off: key.disabled || key.getAttribute('aria-disabled') === 'true', check: key.id === 'b-check' }))); if (b) { b.focus({ preventScroll: true }); b.click(); } }); });
   addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=radio], [type=checkbox], [type=range]),select,dialog,#guide')) return; const tab = ({ 1: 'studio', 2: 'make', 3: 'range' } as const)[e.key as '1' | '2' | '3']; if (tab) go(tab); if (at.closest('input,button,a,summary')) return; if (e.key === ' ' && mode === 'range' && !rack.on) { e.preventDefault(); if (!e.repeat) fireOrHurry(); } });
 
   const finishText = () => {

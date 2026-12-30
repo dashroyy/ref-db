@@ -12,7 +12,7 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
 import { accepted, mayLose, sentBack } from '../src/lib/game/score.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
-import { MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, counter, followed, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, counter, followed, keyToPress, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
 import { choicesOf as rowsOf } from '../src/lib/game/options.ts';
 import { choicesOf as groupsOf } from '../src/lib/game/making.ts';
 import { fieldsOf } from '../src/lib/game/contract.ts';
@@ -194,4 +194,15 @@ test('in the sandbox the blue key is the one that the line above the keys talks 
   assert.equal(blueInSandbox({ checked: true, pass: true, forOrder: true }), 'send'); assert.equal(blueInSandbox({ checked: true, pass: true, forOrder: false }), 'range');
   // the page asks the rule, puts the blue on the two keys at the foot or on “Send to contract”, and leaves the key of a lesson alone
   const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'); assert.match(page, /blueInSandbox\(\{ checked: !!now, pass: !!now\?\.pass, forOrder: q_\?\.rest\?\.code === order\.code \}\)/); assert.match(page, /className: blue === 'send' \? 'main' : ''/); assert.match(page, /if \(!inLesson\) act\.classList\.toggle\('main', blue === 'check'\); byId\('b-range'\)\.classList\.toggle\('main', blue === 'range'\);/);
+});
+
+test('Ctrl + Enter presses the blue key of the bench, and never fires', () => {
+  const k = (key: string, blue = false, off = false) => ({ key, blue, off, check: key === 'check' });
+  assert.equal(keyToPress([k('check', true), k('range')]), 'check', 'not checked yet'); assert.equal(keyToPress([k('check', true, false), k('range', true)]), 'check', 'the first blue one in the order of the page');
+  assert.equal(keyToPress([k('check', false, true), k('range', true)]), 'range', 'every line met: on to the range'); assert.equal(keyToPress([k('send', true), k('check', false, true), k('range')]), 'send', 'a draft for the contract');
+  assert.equal(keyToPress([k('check'), k('range')]), 'check', 'lines missed and the motor changed: no key is blue, and it checks'); assert.equal(keyToPress([k('check', false, true), k('range')]), null, 'lines missed and nothing changed: it does nothing, and does not go to the range by itself');
+  assert.equal(keyToPress([k('check', true, true), k('range')]), null, 'a key that is off is not pressed'); assert.equal(keyToPress([]), null);
+  // the page: only on Design and Make, not in a window, and a number that is being typed counts first. The list of keys in Settings names it
+  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), html = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /e\.key !== 'Enter' \|\| !\(e\.ctrlKey \|\| e\.metaKey\) \|\| e\.altKey \|\| e\.shiftKey \|\| e\.repeat \|\| mode === 'range' \|\| at\.closest\('dialog,#guide,#settings'\)/); assert.match(page, /if \(at\.matches\('input, select'\)\) at\.blur\(\);/); assert.match(html, /<dt>Ctrl \+ Enter<\/dt><dd>The blue key in Design and Make: check, go on<\/dd>/);
 });
