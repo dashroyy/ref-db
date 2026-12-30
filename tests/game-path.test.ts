@@ -193,7 +193,7 @@ test('in the sandbox the blue key is the one that the line above the keys talks 
   // checked and sound: a draft made for the contract on the bench goes there, any other motor to the range
   assert.equal(blueInSandbox({ checked: true, pass: true, forOrder: true }), 'send'); assert.equal(blueInSandbox({ checked: true, pass: true, forOrder: false }), 'range');
   // the page asks the rule, puts the blue on the two keys at the foot or on “Send to contract”, and leaves the key of a lesson alone
-  const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'); assert.match(page, /blueInSandbox\(\{ checked: !!now, pass: !!now\?\.pass, forOrder: q_\?\.rest\?\.code === order\.code \}\)/); assert.match(page, /className: blue === 'send' \? 'main' : ''/); assert.match(page, /if \(!inLesson\) act\.classList\.toggle\('main', blue === 'check'\); byId\('b-range'\)\.classList\.toggle\('main', blue === 'range'\);/);
+  const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'); assert.match(page, /blueInSandbox\(\{ checked: !!now, pass: !!now\?\.pass, forOrder: draftFor\(q_, order\.code\) \}\)/); assert.match(page, /className: blue === 'send' \? 'main' : ''/); assert.match(page, /if \(!inLesson\) act\.classList\.toggle\('main', blue === 'check'\); byId\('b-range'\)\.classList\.toggle\('main', blue === 'range'\);/);
 });
 
 test('Ctrl + Enter presses the blue key of the bench, and never fires', () => {
@@ -205,4 +205,13 @@ test('Ctrl + Enter presses the blue key of the bench, and never fires', () => {
   // the page: only on Design and Make, not in a window, and a number that is being typed counts first. The list of keys in Settings names it
   const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), html = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8');
   assert.match(page, /e\.key !== 'Enter' \|\| !\(e\.ctrlKey \|\| e\.metaKey\) \|\| e\.altKey \|\| e\.shiftKey \|\| e\.repeat \|\| mode === 'range' \|\| at\.closest\('dialog,#guide,#settings'\)/); assert.match(page, /if \(at\.matches\('input, select'\)\) at\.blur\(\);/); assert.match(html, /<dt>Ctrl \+ Enter<\/dt><dd>The blue key in Design and Make: check, go on<\/dd>/);
+});
+
+test('a draft that the helper made for the contract on the bench goes straight to it', async () => {
+  const { draftFor } = await import('../src/lib/game/helper.ts'), rest = { code: 'c-2', tCase: 180, area: 2, extra: [] };
+  assert.equal(draftFor({ rest }, 'c-2'), true); assert.equal(draftFor({ rest }, 'c-3'), false, 'made for another contract: through the sandbox'); assert.equal(draftFor({}, 'c-2'), false, 'free numbers, or the limits left out'); assert.equal(draftFor(null, 'c-2'), false);
+  // the page: each such draft has the key, the contract's own fitting is used, the check follows at once, and Undo brings back what was there
+  const helper = readFileSync(new URL('../src/game/helper.ts', import.meta.url), 'utf8'), page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8');
+  assert.match(helper, /direct = !!hooks\.use && draftFor\(q, code\)/); assert.match(helper, /`Use for contract \$\{code\}`/); assert.match(helper, /'Open in the sandbox'/);
+  assert.match(page, /toOrder\(d: MotorDesign, head: string\) \{ const \{ design: fit, kept \} = toContract\(d, order\); lay\(false, fit, head, 'Undo brings back the contract design you had\.', kept\); turn\(false\); toCard\(\); const key = byId\('b-check'\); if \(key\.getAttribute\('aria-disabled'\) !== 'true'\) key\.click\(\); \}/);
 });

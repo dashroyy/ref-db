@@ -19,6 +19,8 @@ export type Want = 'light' | 'cheap' | 'soon' | 'smoke' | 'short' | 'sure';
 /** mm, kN·s, s, mm, °C. `longest`: the whole motor, or null. `rest`: the lines of a contract that the form has no field for. */
 /** `qty`: how many are made, 12 if it is not said. `floor`: the machines of the player's own workshop, where the sandbox uses them. */
 export interface Ask { qty?: number; floor?: Floor; od: number; impulse: number; time: number; longest: number | null; cold: number; hot: number; factor: number; want: Want; rest?: { code: string; tCase: number; area: number; extra: Extra[]; burn?: Burn } }
+/** Was this draft asked for with the numbers and the other limits of the contract `code`? Then it may go straight to that contract, and need not pass through the sandbox. */
+export const draftFor = (q: Pick<Ask, 'rest'> | null | undefined, code: string): boolean => !!q?.rest && q.rest.code === code;
 /** What a contract says about the time, s: from and to, or null. It counts for as long as the form keeps `time`, which is only where the search starts. */
 export interface Burn { time: number; from: number | null; to: number | null }
 /** Lines of a contract that need more than a plain draft: they are left to the player, and the helper says so. */

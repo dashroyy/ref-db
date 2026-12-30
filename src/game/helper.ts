@@ -2,7 +2,7 @@
 // it misses and why it looks like it does. It opens in the sandbox, and from there it can be sent to the contract.
 import { sayLimit } from '../lib/game/linenames.ts';
 import type { Order } from '../lib/game/contract.ts';
-import { askOf, askOfOrder, besideOf, burnWords, doesAll, FAMILY, headOf, LIMITS, nameOfDraft, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Step, type Want } from '../lib/game/helper.ts';
+import { askOf, askOfOrder, besideOf, burnWords, doesAll, draftFor, FAMILY, headOf, LIMITS, nameOfDraft, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Step, type Want } from '../lib/game/helper.ts';
 import { QTY, oneIn, pounds, sayDays } from '../lib/game/making.ts';
 import type { Floor } from '../lib/game/floor.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
@@ -13,7 +13,7 @@ import { h, morph } from './dom.ts';
 import { phone } from './size.ts';
 
 /** `batch`: how many the sandbox makes, and the machines that it makes them with. */
-export interface HelperHooks { now(): MotorDesign; order(): Order; sandbox(): boolean; batch(): { qty: number; floor?: Floor }; load(d: MotorDesign, head: string, asked: Ask): void; site: string }
+export interface HelperHooks { now(): MotorDesign; order(): Order; sandbox(): boolean; batch(): { qty: number; floor?: Floor }; load(d: MotorDesign, head: string, asked: Ask): void; /** Puts a draft on the contract on the bench and checks it. */ use?(d: MotorDesign, head: string): void; site: string }
 const whole = (v: number) => Math.round(v).toLocaleString('en-GB');
 const COLS = ['Draft', 'Cut open, all to one scale', 'Thrust, wanted dashed', 'Size', 'Mass', 'Cost each', 'Batch', 'Lost', 'Impulse', 'Burn', 'Peak'];
 const FIELDS: [keyof typeof LIMITS, string, string, string][] = [
@@ -47,10 +47,12 @@ export function makeHelper(hooks: HelperHooks) {
   };
   const rows = () => {
     const q = asked!, T = 1.12 * Math.max(q.time, ...answers.map((a) => a.draft.time)), want = q.impulse / q.time, F = 1.15 * Math.max(want, ...answers.map((a) => factsOf(a.draft.d).thrust)), span = Math.max(...answers.map((a) => a.draft.length)) * 1.04;
+    const code = hooks.order().code, direct = !!hooks.use && draftFor(q, code); // a draft for the contract on the bench goes straight to it: one press, where the way through the sandbox took four
     return h('ul', { className: 'motors drafts', 'data-k': 'drafts' }, ...answers.map((a) => {
       const x = a.draft, name = headOf(a), f = factsOf(x.d), dash = `<path class="k-want" d="M0.5 34V${(34 - (32 * want) / F).toFixed(1)}H${((80 * q.time) / T).toFixed(1)}V34"/></svg>`, pic = h('span', { className: 'pic', innerHTML: toScale(x.d, span, 1.05 * q.od) }), line = h('span', { className: 'curve', innerHTML: trace(f.f, T, F, 80, 34).replace('</svg>', dash) }), id = JSON.stringify(x.d).length + x.mass.toFixed(4) + x.cost.toFixed(0);
       const nums = [`⌀ ${whole(x.d.caseOd)} × ${whole(x.length)} mm`, `${amount(x.mass, x.mass < 10 ? 1 : 0)} kg`, pounds(x.cost), sayDays(x.days), oneIn(x.lost), `${amount(x.impulse, x.impulse < 20 ? 1 : 0)} kN·s`, `${x.time.toFixed(1)} s`, `${x.peak.toFixed(1)} MPa`], beside = besideOf(a, answers, q);
       return h('li', { 'data-k': id }, h('button', { type: 'button', className: 'mot', title: 'Put it on the bench, in the sandbox', onclick: () => hooks.load({ ...x.d, name: nameOfDraft(x.family) }, `${name}: this draft is on the bench.`, q) }, h('span', { className: 'what' }, h('b', {}, name), h('span', {}, `${FAMILY[x.family][0].toUpperCase()}${FAMILY[x.family].slice(1)}, ${whyOf(x.d).slice(1).map((w) => w.name).join(', ')}`), ...(beside ? [h('small', {}, beside)] : []), ...x.misses.map((m) => h('small', { className: 'miss' }, `Misses: ${m.label.toLowerCase()} ${m.is}, asked ${sayLimit(m.limit)}`)), ...(x.left.length ? [h('small', {}, `Left to you: ${x.left.map((m) => m.label.toLowerCase()).join(', ')}`)] : [])), pic, line, ...nums.map((t, i) => h('span', { className: 'n', 'data-t': COLS[i + 3] === 'Batch' ? batchOf(q) : COLS[i + 3] }, t))),
+        ...(direct ? [h('div', { className: 'take' }, h('button', { type: 'button', className: 'use', title: 'Puts it on the contract and checks it. Undo brings back the design that you had', onclick: () => hooks.use!({ ...x.d, name: nameOfDraft(x.family) }, `${name}: this draft is on the contract.`) }, `Use for contract ${code}`), h('button', { type: 'button', className: 'quiet', onclick: () => hooks.load({ ...x.d, name: nameOfDraft(x.family) }, `${name}: this draft is on the bench.`, q) }, 'Open in the sandbox'))] : []),
         h('details', { className: 'why' }, h('summary', {}, 'Why it looks like this'), h('dl', {}, ...[...sizesFor(x.d, x.family), ...whyOf(x.d)].flatMap((w) => [h('dt', {}, w.name), h('dd', {}, `${w.why} `, h('a', { href: `${hooks.site}${w.page}/`, target: '_blank', rel: 'noopener' }, 'Read more'))]))));
     }));
   };
@@ -59,7 +61,7 @@ export function makeHelper(hooks: HelperHooks) {
     const plain = answers.filter((a) => !a.draft.misses.length), fit = plain.filter((a) => doesAll(a.draft)).length, n = answers.length;
     if (state === 'busy' && wider) return [h('p', { className: 'hint busy', 'data-k': 'say' }, h('progress', { 'aria-label': 'Looking for a diameter' }), ` None of the ${own} motors does it. Looking for a diameter at which one does: ${whole(wider)} mm.`)];
     if (state === 'busy') return [h('p', { className: 'hint busy', 'data-k': 'say' }, h('progress', { max: of, value: done, 'aria-label': 'Motors tried' }), ` Motor ${Math.min(done + 1, of)} of ${of}. ${n ? 'You can take one now, or wait for better ones.' : ''}`)];
-    const on = `${state === 'stopped' ? `Stopped after ${done} motors. ` : ''}`; if (fit) return [h('p', { className: 'hint', role: 'status', 'data-k': 'say' }, `${on}${fit === 1 ? 'One draft does' : `${fit} drafts do`} what you asked. Click one to put it on the bench. They are the best of the ${done} tried and not the best there is: another metal or another size may still beat them.`)]; if (state === 'stopped') return [h('p', { className: 'hint', role: 'status', 'data-k': 'say' }, `${on}None of them does what you asked yet.`)];
+    const on = `${state === 'stopped' ? `Stopped after ${done} motors. ` : ''}`; if (fit) return [h('p', { className: 'hint', role: 'status', 'data-k': 'say' }, `${on}${fit === 1 ? 'One draft does' : `${fit} drafts do`} what you asked. ${draftFor(asked, hooks.order().code) && hooks.use ? `“Use for contract ${hooks.order().code}” puts one on the contract and checks it.` : 'Click one to put it on the bench.'} They are the best of the ${done} tried and not the best there is: another metal or another size may still beat them.`)]; if (state === 'stopped') return [h('p', { className: 'hint', role: 'status', 'data-k': 'say' }, `${on}None of them does what you asked yet.`)];
     if (plain.length) return [h('p', { className: 'lead', role: 'status', 'data-k': 'say' }, `${plain.length === 1 ? 'One draft does' : `${plain.length} drafts do`} all but what stands under them as left to you. None of the ${done} motors that were tried does that too.`)];
     const ob = why ?? { text: '', od: null }; return [h('p', { className: 'lead', role: 'status', 'data-k': 'say' }, `None of the ${own} motors that were tried does all of this${n ? '. The nearest are below' : ''}. ${ob.text}`), ...(ob.od ? [h('button', { type: 'button', id: 'hp-try', 'data-k': 'try', onclick: () => { typed.clear(); ask = { ...asked!, od: ob.od! }; find(); } }, `Try ${whole(ob.od)} mm`)] : [])];
   };
