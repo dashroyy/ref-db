@@ -12,6 +12,7 @@ import { cleanName } from '../lib/game/naming.ts';
 import { h, idle, svg } from './dom.ts';
 import { tally } from './found.ts';
 import { makeWindow } from './report.ts';
+import { cue } from './sound/cue.ts';
 
 export interface CommunityHooks {
   service: string;
@@ -64,7 +65,7 @@ export function makeCommunity(hooks: CommunityHooks) {
     const n = h('b', {}), like = h('button', { type: 'button', className: 'cm-like', onclick: () => void toggle() }, h('span', {}, 'Like'), n), likes = h('span', { className: 'cm-likes' }), built = h('span', { className: 'cm-built' }), foot = h('div', { className: 'cm-foot' }), ask_ = h('div', { className: 'cm-ask', role: 'group' }), el = h('li', { className: `cm-card cm-${how}`, 'data-id': c.id });
     const toggle = async () => {
       if (liking) return; const want = !mine().liked.includes(c.id); liking = true; like.setAttribute('aria-busy', 'true');
-      ask_.replaceChildren(); try { const a = await ask<{ likes: number }>('like', { token: key(), id: c.id, on: want }), m = mine(); heard.set(c.id, { likes: Number(a.likes) || 0, until: Date.now() + HELD }); keep({ liked: withId(m.liked, c.id, want), ...(want && !m.praised.includes(c.id) ? { praised: withId(m.praised, c.id) } : {}) }); if (want && !m.praised.includes(c.id)) tally('liked'); say(''); }
+      ask_.replaceChildren(); try { const a = await ask<{ likes: number }>('like', { token: key(), id: c.id, on: want }), m = mine(); heard.set(c.id, { likes: Number(a.likes) || 0, until: Date.now() + HELD }); keep({ liked: withId(m.liked, c.id, want), ...(want && !m.praised.includes(c.id) ? { praised: withId(m.praised, c.id) } : {}) }); if (want && !m.praised.includes(c.id)) tally('liked'); if (want) cue('liked'); say(''); }
       catch (e) { const no = e as No; if (no.gone) { drop(c.id); say(no.message); } else tell(no.message); } finally { liking = false; like.removeAttribute('aria-busy'); for (const s of cards.values()) if (s.c.id === c.id) s.set(s.c); }
     };
     const open = () => { const d = readShared(c.code), m = mine(); if (!d) return; if (!m.shared.includes(c.id) && !m.built.includes(c.id)) { keep({ built: withId(m.built, c.id) }); tally('builton'); void ask('copy', { token: key(), id: c.id }).catch(() => { /* the copy opens all the same: only the count stays */ }); } hooks.open({ ...d }, { id: c.id, name: c.name, company: c.company }); };
@@ -142,7 +143,7 @@ export function makeCommunity(hooks: CommunityHooks) {
     const input = h('input', { type: 'text', id: 'cm-name', className: 'words', maxLength: MOST_NAME, autocomplete: 'off', spellcheck: false, placeholder: 'Such as Kestrel 2', value: typed?.d === d ? typed.name : cleanName(d.name ?? '', MOST_NAME) }), status = h('p', { className: 'cm-says', role: 'status' });
     input.oninput = () => { typed = { d, name: input.value }; }; const draft = cardOf({ id: 'draft0', name: cleanName(input.value, MOST_NAME) || 'Your motor', company: co.name || 'Your company', mark: co.mark, code: codeOf(d), likes: 0, built: 0, at: 0 }, 'draft');
     const go = h('button', { type: 'submit', className: 'main', ...(named && !held ? {} : { 'aria-disabled': 'true' }) }, shareIcon(), 'Share'), done = (id: string, name: string) => {
-      typed = null; keep({ shared: withId(mine().shared, id) }); tally('shared'); anew = Date.now() + FRESH + 5000; for (const t of Object.keys(got) as Sort[]) delete got[t]; own = null; tab = 'new'; if (box?.isConnected) void load(tab); const see = h('button', { type: 'button', className: 'main', textContent: 'See it in the community', onclick: () => { w.close(); hooks.show(); } });
+      typed = null; keep({ shared: withId(mine().shared, id) }); tally('shared'); cue('shared'); anew = Date.now() + FRESH + 5000; for (const t of Object.keys(got) as Sort[]) delete got[t]; own = null; tab = 'new'; if (box?.isConnected) void load(tab); const see = h('button', { type: 'button', className: 'main', textContent: 'See it in the community', onclick: () => { w.close(); hooks.show(); } });
       w.body.replaceChildren(h('div', { className: 'cm-share' }, h('p', { className: 'cm-done', role: 'status' }, h('b', {}, 'Shared. '), bdi(name), ' is in the community now, under the name of ', bdi(co.name), '.'), h('p', { className: 'hint' }, 'You can take it back at any time: Community, My designs.'), h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Close', onclick: () => w.close() }), see))); see.focus();
     };
     const send = async () => {

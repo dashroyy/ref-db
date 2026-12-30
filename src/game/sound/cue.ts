@@ -1,6 +1,7 @@
 // The small sounds of the page: any part of it can ask for one by name, and nothing happens until there is somebody to play it.
 import { detent } from '../../lib/game/acoustics.ts';
-export type Cue = 'tab' | 'step' | 'stop' | 'pass' | 'fail' | 'lock' | 'good' | 'short' | 'burst' | 'burned' | 'undelivered' | 'accepted' | 'returned' | 'medal';
+export type Cue = 'tab' | 'step' | 'stop' | 'pass' | 'fail' | 'lock' | 'good' | 'short' | 'burst' | 'burned' | 'undelivered' | 'accepted' | 'returned' | 'medal' | 'award' | 'egg' | 'shared' | 'liked' | 'ready';
+/** What the newer ones are for: `award` an achievement is earned, `egg` a surprise is found, `shared` a design has gone to the community, `liked` a like was given, `ready` a file to print is ready. */
 /** `pan`: −1 left, 1 right. `many`: how many of the same kind follow each other in this show. */
 export interface CueHow { pan?: number; many?: number; wait?: number }
 let player: ((c: Cue, how: CueHow) => void) | null = null;
