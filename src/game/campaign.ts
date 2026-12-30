@@ -4,6 +4,7 @@
 //   letterOf(mission, site, …)        what stands under the contract itself (letter.ts): the first draft, and what to read
 //   reads(word, pages, site)          links to sections of the site, also for the card in the panel (panel.ts)
 //   lessonOf(code, side, shots, site) the debrief of a batch, for its report (rack.ts), of the campaign or of a special contract, or null for another order
+import { ASK_LESSON, practiceOf } from '../lib/game/schools.ts';
 import { leadTo, type Lead } from './chiefside.ts';
 import { debriefOf, debriefOfSpecial, stagesOf, type Debrief, type Side, type Stage } from '../lib/game/campaign.ts';
 import type { Career } from '../lib/game/career.ts';
@@ -24,7 +25,9 @@ export const phaseSays = (name: string) => { const s = PHASE_SAYS[name] ?? ''; r
 /** "Read first: Trade study, “Musts and wants”; …", each page a link to that section of the site. */
 export const reads = (word: string, pages: Page[], site: string) => h('p', { className: 'pages' }, h('b', {}, `${word}: `), ...pages.flatMap((p, i) => [i ? '; ' : '', h('a', { href: `${site}${p.slug}/#${anchorOf(p.part)}`, target: '_blank', rel: 'noopener' }, `${p.title}, “${p.part}”`)]), '.');
 /** `fresh`: the player has no design for it yet, so the first draft would come on the bench. `done`: a customer has taken a batch. */
-export const letterOf = (m: Mission, site: string, fresh: boolean, done: boolean): Node[] => [...(fresh ? [h('p', { className: 'bench' }, m.bench)] : []), reads('Read first', m.before, site), ...(done ? [reads('Read on', m.after, site)] : [])];
+/** “Practise first: lesson 5, Strength for its weight (about 3 minutes)”: the lesson of Learn that teaches the decision of this contract (schools.ts). The page opens it. */
+const practise = (m: Mission): Node[] => { const p = practiceOf(m); return p ? [h('p', { className: 'pages practise', 'data-k': 'practise' }, h('b', {}, 'Practise first: '), h('button', { type: 'button', className: 'textual', textContent: p.says, onclick: (e: Event) => e.currentTarget!.dispatchEvent(new CustomEvent(ASK_LESSON, { detail: p.lesson.key, bubbles: true })) }), '.')] : []; };
+export const letterOf = (m: Mission, site: string, fresh: boolean, done: boolean): Node[] => [...(fresh ? [h('p', { className: 'bench' }, m.bench)] : []), ...practise(m), reads('Read first', m.before, site), ...(done ? [reads('Read on', m.after, site)] : [])];
 
 /** `paper`: the card of an order as on the other page of the board. `now`: the code of the order on the bench. `open`: the rows that are open, so that they stay so when the page is drawn again. */
 export interface CampaignHooks { career: Career; now: string; open: Set<string>; has(code: string): boolean; paper(m: Mission): HTMLElement }
