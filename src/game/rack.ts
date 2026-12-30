@@ -24,7 +24,7 @@ import { badge, letterhead } from './brand.ts';
 import { firm } from './company.ts';
 import type { Money } from '../lib/game/company.ts';
 import { phone } from './size.ts';
-import type { Loss, Moment, Step } from '../lib/game/next.ts';
+import { medalAhead, type Loss, type Moment, type Step } from '../lib/game/next.ts';
 import { askable, blameOf, type Blame, type Evidence, type Tally } from '../lib/game/cause.ts';
 import { causeCard, count as countCause, verdictOf } from './causecard.ts';
 
@@ -117,9 +117,10 @@ export function makeRack(box: HTMLElement, hooks: RackHooks) {
     // the one line that decided it stands right under the medal, with its word: the rest of the story is further down, and a button goes there. While a cause is open it would give that away
     const dec = out.decided, more = () => { const e = (took ? ['#mission-t', '.scores'] : ['.losses', '#mission-t']).map((q) => debrief.querySelector<HTMLElement>(q)).find(Boolean); if (!e) return; e.tabIndex = -1; e.scrollIntoView({ block: 'start' }); e.focus({ preventScroll: true }); };
     const decided = dec && !(wait && dec.more) ? [h('p', { className: 'decided', 'data-k': 'decided' }, h('b', {}, 'What decided it: '), ...termAs(dec.what, dec.word), '. ', ...(dec.mark ? [h('span', { className: dec.mark === 'ok' ? 'ok' : 'bad' }, dec.mark === 'ok' ? '✓ ' : '', dec.say)] : [dec.say]), ...(dec.more && (out.mission || !took) ? [' ', h('button', { type: 'button', className: 'textual', id: 'b-decided', textContent: took ? 'Read how' : 'See them', onclick: more })] : []))] : [];
+    const ahead = took ? medalAhead(s.total) : null; // the next medal, in sight under the one that was won
     const table = h('p', { id: 'b-table', role: 'status', hidden: true }); void out.league?.then((text) => { table.textContent = text ?? ''; table.hidden = !text; }); // the weekly table answers when it has worked the motor out
     debrief.className = `sheet ${took ? 'won' : 'returned'}`; debrief.replaceChildren(h('div', { className: 'num' }, h('span', {}, 'Report on the batch'), h('span', {}, `Contract ${lot.order.code}`)), h('div', { className: 'by' }, letterhead(lot.order.customer, 34)),
-      took ? h('div', { className: 'prize' }, medal(s.medal, 64), h('div', {}, h('p', { className: 'over' }, `Accepted by ${who}`), h('p', { className: 'total' }, h('b', {}, String(s.total)), ' of 100'), h('p', {}, h('b', {}, nameOf(s.medal!)), best === null ? '' : best < s.total ? `. Your best was ${best}.` : `. Your best stays ${best}.`)), h('p', { className: 'stamp yes', 'aria-hidden': 'true' }, 'Accepted')) : h('div', { className: 'prize' }, h('div', {}, h('p', { className: 'stamp' }, 'Sent back'), h('p', {}, h('i', {}, out.quip)))),
+      took ? h('div', { className: 'prize' }, medal(s.medal, 64), h('div', {}, h('p', { className: 'over' }, `Accepted by ${who}`), h('p', { className: 'total' }, h('b', {}, String(s.total)), ' of 100'), h('p', {}, h('b', {}, nameOf(s.medal!)), best === null ? '' : best < s.total ? `. Your best was ${best}.` : `. Your best stays ${best}.`), ...(ahead ? [h('p', { className: 'ahead' }, `${ahead.left} more for ${ahead.name.toLowerCase()}`)] : [])), h('p', { className: 'stamp yes', 'aria-hidden': 'true' }, 'Accepted')) : h('div', { className: 'prize' }, h('div', {}, h('p', { className: 'stamp' }, 'Sent back'), h('p', {}, h('i', {}, out.quip)))),
       ...decided, firm().line(lot.order, out.money, s.lines.find((l) => l.key === 'cost')?.yours), // right under the medal: a batch can be taken and still lose money
       ...(out.machines ? [h('p', { className: 'hint own-shop', 'data-k': 'own-shop' }, out.machines)] : []),
       ...news, ...(out.duel?.lines ?? []), h('p', {}, took ? s.verdict : `${who} did not take this batch. ${s.verdict} A batch that is sent back scores nothing.`),
