@@ -41,6 +41,7 @@ export interface Here {
   tab: 'design' | 'make' | 'fire'; bench: 'contract' | 'sandbox' | 'lesson'; who: string; qty: number; lines: number; read: boolean; missed: { key: string; label: string }[] | null; stale: boolean; row: { key: string; label: string; told?: boolean } | null; list: boolean; tries: number; made: boolean;
   call: string[] | 'locked'; own: boolean; gone: 'no' | 'count' | 'burning' | 'held' | 'lost'; batch: null | 'firing' | 'taken' | 'back'; goals?: boolean; nth: number; won: number | null; lost: Lost | null; bid: Worth | null; seen: string[];
   /** What one motor costs to make as it is planned now, and what the customer pays for it, £. Absent: nothing is said about money. */ price?: { cost: number; pays: number };
+  /** An order of the campaign turns on one decision (decided.ts): what it is about, and the places of its row on the page, or that it is made on Make. Absent: no order of the campaign. */ decision?: { what: string; choice?: string; at?: string[]; make?: boolean };
   /** The lesson on the bench was opened from a contract, which waits. */ home?: boolean; /** The motor is still the first draft of the order, as it came. */ draft: boolean; /** “Is one change enough?” has been pressed under the first missed line. */ asked: boolean; /** The strip has come back by itself for this order, after three checks that missed a line. */ back: boolean; /** A finger, which cannot rest on an option. */ touch: boolean;
 }
 /** `share`: of all motors, lost to this one cause. `any`: the chance to lose at least one of the batch. `few`: that chance is so small that it is not worth a word. `back`: on average more are lost than the customer takes (tooMany in score.ts), which is when the
@@ -95,17 +96,26 @@ export function pathOf(h: Here): Now {
   if (h.call === 'locked' && !l?.back) return to('deliver', 'Every line is met, and your call stands. Go to the range and deliver the batch.', range);
   if (h.tab === 'make') return onMake(h, to, range);
   // from the second contract on: what the bid is worth, and as long as the rival has more, where the points are
+  // an order of the campaign: its one decision is named before Make, while the rival is ahead. The first draft meets every line, and whoever followed the blue key delivered a bronze and read in the report what the contract had been about
+  const dec = w0(h) ? h.decision : undefined; if (dec && !h.seen.includes('decision')) {
+    const lead = `The rival leads by ${(h.bid!.rival - h.bid!.points).toFixed(1)}.`;
+    if (dec.at) return to('change', `${lead} This contract turns on one choice: ${dec.what}.`, dec.at);
+    if (!dec.make) return to('change', `${lead} This contract turns on ${dec.what}.`, ['#card .decision', '#card'], { next: 'Next', mark: 'decision' });
+    if (!h.made) return to('make', `${lead} This contract turns on ${dec.what}: that is on Make.`, toMake);
+  }
   const w = h.nth ? h.bid : null, mark = `bid ${w?.points.toFixed(1)}`;
   if (w?.most && w.points < w.rival && !h.seen.includes(mark)) return to('change', `Every line is met, for ${w.points.toFixed(1)} points. The rival has ${w.rival.toFixed(1)}. Most is left to win in the ${LEFT[w.most]}.`, ['#state .most', '#state'], { next: 'Next', mark });
   const met = w ? (w.most && w.points < w.rival ? `The rival leads by ${(w.rival - w.points).toFixed(1)}. Most is left in the ${LEFT[w.most]}.` /* told once already: it still says where most is left, before it leads on */ : `Every line is met, for ${w.points.toFixed(1)} points. The rival has ${w.rival.toFixed(1)}.`) : 'Every line is met.';
   return h.made ? to('call', `${met} Take the motor to the range.`, range) : to('make', `${met} Next: how the motors are made and inspected.`, toMake, { over: '#state' });
 }
+/** Is the offer behind the rival on paper, on an order after the first? Then there is something to say about where the points are. */
+const w0 = (h: Here) => !!h.nth && !!h.bid && h.bid.points < h.bid.rival;
 /** The key at the foot of the bench goes to Make as long as that is next (panel.ts), and the tab does so always. */
 const toMake = ['#b-check[data-to=make]', '[data-go=make]'];
 /** Which of the two keys at the foot of the bench is blue. 'none': the next step is somewhere else, such as Next on the strip, a row, or a place on Make. */
 export const blueOf = (n: Now): 'check' | 'make' | 'range' | 'none' => (n.next ? 'none' : n.at === toMake ? 'make' : n.at[0] === '#b-check' ? 'check' : n.at[0] === '#b-range' ? 'range' : 'none');
 /** Without the strip nobody presses its Next. So there the key is the one that the strip would lead to once all that is only to be read has been read: the same rule, with or without it. */
-export function blueAlone(h: Here): ReturnType<typeof blueOf> { let q = h; for (let i = 0; i < 6; i++) { const n = pathOf(q); if (!n.next) return blueOf(n); q = n.mark ? { ...q, seen: [...q.seen, n.mark] } : { ...q, read: true }; } return 'none'; }
+export function blueAlone(h: Here): ReturnType<typeof blueOf> { let q: Here = { ...h, seen: [...h.seen, 'decision'] }; /* nobody names the decision of a campaign order there but its card, so no key waits for it */ for (let i = 0; i < 6; i++) { const n = pathOf(q); if (!n.next) return blueOf(n); q = n.mark ? { ...q, seen: [...q.seen, n.mark] } : { ...q, read: true }; } return 'none'; }
 /** In the sandbox no strip leads, and the blue key is the one that the line above the keys talks about. Not checked, or changed since: the check. Checked and sound: a draft that the helper made for the
  * contract on the bench goes to that contract, and any other motor to the range. With a limit missed no key is blue: the red lines lead. A lesson has its own key. */
 export const blueInSandbox = (v: { checked: boolean; pass: boolean; forOrder: boolean }): 'check' | 'send' | 'range' | 'none' => (!v.checked ? 'check' : !v.pass ? 'none' : v.forOrder ? 'send' : 'range');

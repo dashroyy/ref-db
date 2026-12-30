@@ -8,6 +8,15 @@ import { CALL_SHARE, type Score, type ScoreLine } from './score.ts';
 
 /** The phases of the campaign whose one decision is made on Make, with what it is about (as campaign.ts calls it in the report). The page of Make says so at its head: a first draft that meets every line gives no other sign of where the work is. */
 export const ON_MAKE: Record<string, string> = { size: 'the flaw that nobody saw', make: 'what is made only once', spec: 'the checks before delivery' };
+/** The one decision of each order of the campaign, for the strip and for the card on the bench, before the report tells it: what it is about (as campaign.ts calls it), the row of the motor that it is made in (a choice by its
+ * key), or that it is made on Make, or neither: then it is a matter of the whole motor and has no row of its own. A first draft that meets every line gave no sign of where the work is. */
+export interface Decision { what: string; choice?: string; make?: boolean }
+export const DECISIONS: Record<string, Decision> = {
+  select: { what: 'the material of the case', choice: 'caseMat' }, motor: { what: 'the shape of the charge', choice: 'port' }, size: { what: ON_MAKE.size, make: true }, feature: { what: 'the joint of the closure', choice: 'joint' },
+  verify: { what: 'the coldest and the hottest day' }, detail: { what: 'the scatter from motor to motor' }, make: { what: ON_MAKE.make, make: true }, spec: { what: ON_MAKE.spec, make: true }, '': { what: 'all eight decisions' },
+};
+/** For the chip on the card of the contract: the name of the phase and the decision, as one short line. */
+export const decisionSays = (name: string, d: Decision) => `${name}: ${d.what}`;
 /** `mark`: the question of a campaign order is answered, or still open. `more`: the report says more about it further down. */
 export interface Decided { what: string; word: string; say: string; mark?: 'ok' | 'open'; more: boolean }
 /** The word of the page for the decision of each phase of the campaign, by the key of the phase ('' is the last order). Each has its meaning in words.ts, and a picture where there is one. */

@@ -76,6 +76,7 @@ import { valuesOf, type Place } from '../lib/game/places.ts';
 import { riskSteps, type Risky } from '../lib/game/risk.ts';
 import { mostOf, type Most } from '../lib/game/most.ts';
 import { benchScale } from './scalebar.ts';
+import { DECIDED_WORDS, DECISIONS } from '../lib/game/decided.ts';
 import { adviceBits, figuresBox, goesAsItIs, insertBox, metBox, moversRow, nozzleBox, sealBox, sendBox, textLink } from './usualcard.ts';
 
 export { h };
@@ -87,6 +88,9 @@ const KEY = 'refdb-motor-lab';
 
 /** `change` ends with a call of `show`. `bench` leaves the range, for a design that comes from outside. `called`: the call of this contract has been locked in another tab. `trial`: a motor to show while the picker tries it, or null for the one on the bench. `batch`: what the price is for. `blue`: the key at the foot that the strip leads to (path.ts), or null where it has no say. */
 export interface PanelHooks { blue(): 'check' | 'make' | 'range' | 'none' | null; change(d: MotorDesign, dragging: boolean): void; mode(sandbox: boolean): void; bench(): void; site: string; timeOf(y: number, cell?: number): number; end(): number; select(p: Item): void; seen(): Seen; lessons(files?: boolean): void; /** The file of a lost motor. */ file?(key: string): void; board(): void; tab(make: boolean): void; called?(): void; trial(t: Tried | null): void; batch(): Terms; say(text: string): void; start(tab?: 'ready' | 'helper' | 'saved'): void; /** Brings the rows of the picked part into sight on a phone. `quiet`: only the scroll. */ look(quiet?: boolean): void; tell?(k: Tip, done?: boolean): void; /** Lead the player to a choice, a size, or a page. */ lead(to: Place): void; /** The design has been checked: the results of the part may say more now. */ facts(): void; /** The contract on the bench is delivered: what it brought, and the step that follows (onBench of lib/game/next.ts). */ delivered?(): { say: string; button: string; go(): void } | null }
+
+/** The one decision of an order of the campaign, as a line on its card: the name of the phase as a chip, and what the contract turns on, with the picture of its word. */
+const decisionBox = (code: string): Node[] => { const m = missionOf(code), d = m && DECISIONS[m.phase]; return m && d ? [h('p', { className: 'decision', 'data-k': 'decision' }, h('span', { className: 'dec-ph' }, m.name), ' This contract turns on ', ...termAs(d.what, DECIDED_WORDS[m.phase] ?? 'Points'), '.')] : []; };
 
 export function makePanel(hooks: PanelHooks) {
   const depth = makeDepth(() => { if (begun) props(); }), asked = new Set<string>(); // asked: what the player has looked up in Simple although it is not one of its rows. It stays there for this visit
@@ -360,6 +364,7 @@ export function makePanel(hooks: PanelHooks) {
     const done_ = (benchDone = hooks.delivered?.() ?? null); // a contract that is delivered: the foot says what it brought and what follows, and not only “Not checked yet”
     return [[...noteBox(), ...adviceBox(), ...afterBox(), h('div', { className: 'order' }, badge(order.customer, 42), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, [CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name, firm().known(order.customer)].filter(Boolean).join(', ')))),
       h('dl', { className: 'block' }, ...([['Contract', order.code], ['Motors', `${order.qty} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
+      ...decisionBox(order.code), // an order of the campaign: its one decision, named before the report tells it
       ...(printOf(order) ? [h('p', { className: 'hint may', 'data-k': 'print' }, printOf(order))] : []), // a 3D-printed case: welcome, or not and why
       h('div', { className: 'order-links' }, link('t-about', 'Read the contract', () => letter.open()), link('t-rules', 'How you win the job', () => scored.open()), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
       ...(began ? [h('div', { className: 'told', 'data-k': 'about' }, whoOf(order))] : []), // who wants it and what for: what a first look needs. All of it is in the window
