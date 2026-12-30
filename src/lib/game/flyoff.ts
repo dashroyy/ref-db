@@ -106,7 +106,7 @@ const seedOf = (week: string) => { if (!isWeek(week)) throw new RangeError(`"${w
 /** The class of the week that begins on a Monday, the same for everybody. It takes no time: nothing is fired for it. */
 export function classOf(week: string): FlyClass {
   const seed = seedOf(week), r = stream(seed, 1), od = DIAMETERS[Math.floor(r() * DIAMETERS.length)], length = Math.round((od * (SLENDER[0] + (SLENDER[1] - SLENDER[0]) * r())) / 50) * 50;
-  const bar = 1750 * (Math.PI / 4) * (od / 1000) ** 2 * ((length - 1.4 * od) / 1000), mass = +(FULL * bar).toPrecision(2), least = +(0.3 * bar * 2000).toPrecision(2); // kg of a solid bar as long as the charge can be; a third of it at 2,000 N·s for each kg is easy to give
+  const bar = 1750 * (Math.PI / 4) * (od / 1000) ** 2 * ((length - 1.4 * od) / 1000), mass = +(FULL * bar).toPrecision(2), least = +(0.2 * bar * 2000).toPrecision(2); // kg of a solid bar as long as the charge can be; a fifth of it at 2,000 N·s for each kg is easy to give
   return { week, seed, od, length, mass, least, rocket: { mass: +(ROCKET.share * mass).toPrecision(2), d: (ROCKET.wider * od) / 1000, cd: ROCKET.cd } };
 }
 /** GAME: what the checks ask of every motor, as a contract does: it holds 1.5 × its highest pressure, its case stays under 180 °C, and it is checked for a day at 0 °C and one at +40 °C. */
@@ -201,6 +201,10 @@ export function* rivalSteps(c: FlyClass): Generator<void, Rival[]> {
   }
   return out;
 }
+/** A plain motor of the class to begin with: a small one that may be entered as it is, and leaves a lot to gain. Null if none can be sized, which has not happened. */
+export function starterOf(c: FlyClass): MotorDesign | null {
+  const o = orderOf(c); for (const share of [0.3, 0.27, 0.24, 0.2]) { const d = sizeMotor(IDEAS.modest[0], { od: c.od, impulse: share * c.mass * 2150, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.04 * o.burstFactor, tCase: 0.9 * o.tCase, exit: 0.5, liner: 0.0075 * c.od }); if (d && check(c, d).fits) return d; } return null;
+}
 /** The same in one go. */
 export function rivalsOf(c: FlyClass): Rival[] { const s = rivalSteps(c); for (;;) { const r = s.next(); if (r.done) return r.value; } }
 
@@ -224,12 +228,41 @@ export function ranked(rows: readonly Row[]): Placed[] {
 /** The rockets of the cut scene, out of a field in its order: the first eight, and the player's own among them wherever it ended: then it takes the eighth place of the picture. */
 export function stageOf(all: readonly Placed[], most = FIELD): Placed[] { const top = all.slice(0, most), own = all.find((r) => r.own); return own && !top.includes(own) ? [...top.slice(0, most - 1), own] : top; }
 
+// ---- the cut scene: who drops off when ----
+
+/** What becomes of one rocket in the picture. `out`: the moment its motor is spent and its smoke stops, s of the flight. `drop`: the moment at which it leaves the picture. `how`: it has reached its top and tips away; its motor failed; it is far behind and still climbing; or it is the one that flies on alone. */
+export interface Cue { out: number; drop: number; how: 'top' | 'fail' | 'behind' | 'wins' }
+/** `end`: the flight is shown up to the top of the winner, s. `split`: up to here it is the climb, shown fast; after it the rockets reach their tops one by one, shown slowly. `cues`: one for each row. */
+export interface Staging { end: number; split: number; cues: Cue[] }
+/** GAME: the parts of the cut scene, in seconds on the screen: the row on the ground with the count; the climb; the last part, in which they drop off; the winner alone. The first `liftoff[0]` s of the flight take `liftoff[1]` s. */
+export const SHOW = { intro: 3.6, climb: 11, last: 15, hold: 3.6, liftoff: [2, 2.6] as [number, number] }, SOON = 1.5;
+/**
+ * The plan of a cut scene, from the rockets in the order of their places. They drop off in that order, the last place first, so that the winner is the one left. A rocket drops off at the top of its own flight, where it has no more height to gain.
+ * Where a rocket of a worse place would still climb after a better one has dropped off (a long, slow burn can do that), it leaves the picture a moment before that one instead, far below and still climbing: the order of the places is what the picture
+ * has to tell. A motor that fails goes at the moment it fails. Every moment is one of the flights themselves, and the picture runs through them in one direction, so their order and the gaps between them are true.
+ */
+export function stagingOf(rows: readonly Pick<Placed, 'flight'>[]): Staging {
+  if (!rows.length) return { end: 0, split: 0, cues: [] }; const end = Math.max(rows[0].flight.at, 1), gap = 0.02 * end, cues: Cue[] = []; let before = end, first = end;
+  rows.forEach((r, i) => { const f = r.flight; if (!i) return void cues.push({ out: Math.min(f.out, end), drop: end, how: 'wins' }); if (f.fail) return void cues.push({ out: f.fail, drop: Math.min(f.fail, 0.97 * end), how: 'fail' });
+    const drop = Math.max(0.2 * end, Math.min(f.at, before - gap)); before = drop; first = Math.min(first, drop); cues.push({ out: Math.min(f.out, drop), drop, how: f.at - drop <= SOON ? 'top' : 'behind' }); });
+  return { end, split: Math.max(0.45 * end, Math.min(0.9 * end, first - 0.06 * end)), cues };
+}
+/** The moment of the flight that is on the screen `s` seconds after lift-off: the first two seconds nearly as they are, the climb fast, the last part slowly. It only ever goes forward, and ends at the top of the winner. */
+export function flightTime(p: Staging, s: number): number {
+  const [real, shown] = SHOW.liftoff, a = Math.min(real, 0.5 * p.split); if (s <= 0) return 0; if (s < shown) return (a * s) / shown; if (s < SHOW.climb) return a + ((p.split - a) * (s - shown)) / (SHOW.climb - shown);
+  return s >= SHOW.climb + SHOW.last ? p.end : p.split + ((p.end - p.split) * (s - SHOW.climb)) / SHOW.last;
+}
+/** The other way round: when a moment of the flight is on the screen, in seconds after lift-off. */
+export function shownAt(p: Staging, t: number): number {
+  const [real, shown] = SHOW.liftoff, a = Math.min(real, 0.5 * p.split); if (t <= 0) return 0; if (t < a) return (shown * t) / a; if (t < p.split) return shown + ((SHOW.climb - shown) * (t - a)) / (p.split - a); return t >= p.end ? SHOW.climb + SHOW.last : SHOW.climb + (SHOW.last * (t - p.split)) / (p.end - p.split);
+}
+
 // ---- the rewards ----
 
 /** What opens in the logo maker. `kind`: a pair of colours, or something that goes round the frame of a logo. `key`: of PAIRS, or of RIMS in mark.ts. */
 export interface Opened { kind: 'colours' | 'rim'; key: string; name: string }
 /** GAME: the colour pairs of the fly-off: the first and the second colour of a logo, #rrggbb. They are colours of a player's own, which every page and the service have always drawn. */
-export const PAIRS: Record<string, { name: string; one: string; two: string }> = { 'white-gold': { name: 'White and gold', one: '#f3f1ea', two: '#c89b2c' }, 'black-gold': { name: 'Black and gold', one: '#1b1e20', two: '#d4a936' }, 'champion-red': { name: 'Champion’s red', one: '#a3121e', two: '#e9c46a' } };
+export const PAIRS: Record<string, { name: string; one: string; two: string }> = { 'white-gold': { name: 'White and gold', one: '#f3f1ea', two: '#b8891f' }, 'black-gold': { name: 'Black and gold', one: '#1b1e20', two: '#d4a936' }, 'champion-red': { name: 'Champion’s red', one: '#a3121e', two: '#e9c46a' } };
 /** GAME: the prize money of the first three, £; what the first three open; and what the winner opens on top of it. */
 export const PRIZES = [25_000, 10_000, 5_000];
 export const PODIUM_OPENS: Opened[] = [{ kind: 'colours', key: 'white-gold', name: PAIRS['white-gold'].name }];

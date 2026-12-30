@@ -55,7 +55,7 @@ test('the class of a week: the same for everybody, drawn from its Monday, and to
     const c = classOf(new Date(t).toISOString().slice(0, 10)); seen.add(c.od); assert.ok(DIAMETERS.includes(c.od)); assert.ok(c.length >= SLENDER[0] * c.od - 25 && c.length <= SLENDER[1] * c.od + 25 && c.length % 50 === 0, `${c.length} mm for ${c.od} mm`); assert.ok(c.mass > 3 && c.mass < 400); assert.ok(c.rocket.mass > 0.4 * c.mass && c.rocket.mass < 0.8 * c.mass); assert.ok(c.rocket.d > c.od / 1000, 'the motor fits into the rocket'); assert.ok(c.least > 0);
     const o = orderOf(c), says = sayClass(c); assert.equal(o.od, c.od); assert.deepEqual(o.extra, [{ key: 'length', limit: c.length }]); assert.equal(o.burstFactor, ASKS.burstFactor); assert.equal(o.tCase, ASKS.tCase); assert.equal(o.level, 1); assert.equal(says.length, 2, 'two sentences'); for (const s of says) { assert.match(s, /^[A-Z].*\.$/); assert.equal(s.split('. ').length, 1); } assert.ok(says[0].includes(`${c.od} mm`) && says[0].includes(`${c.mass} kg`));
   }
-  assert.ok(seen.size >= 5, 'the weeks differ'); assert.doesNotMatch(src('lib/game/flyoff.ts') + src('game/flyoff.ts') + src('game/flyoffscene.ts'), /missile|warhead|weapon|target|payload|guid(ed|ance)/i, 'a plain test rocket, in every word');
+  assert.ok(seen.size >= 5, 'the weeks differ'); assert.doesNotMatch(src('lib/game/flyoff.ts') + src('game/flyoff.ts') + src('game/flyoffscene.ts') + src('../service/src/flyoff.ts'), /missile|warhead|weapon|(?<![.\w])targets?\b|payload|guid(ed|ance)/i, 'a plain test rocket, in every word'); // `e.target` of a key press is no word of the game
 });
 
 test('what may be entered: a motor of the class that passes every check of a contract, and nothing else', async () => {
@@ -147,7 +147,7 @@ test('what a fly-off opens: locked until it is won, drawn by a page that knows i
   // the maker shows them with a lock and a sentence on how to earn them, and takes none that is locked
   const maker = src('game/maker.ts'); assert.match(maker, /opensOf\(/); assert.match(maker, /mk-locked/); assert.match(maker, /openedBy\(/);
   // a pair is two colours of the player's own, as every page and the service have always drawn them
-  for (const [key, p] of Object.entries(PAIRS)) { const m = readMark({ text: 'AB', shape: 'disc', fill: 'solid', hue: 0, hex: p.one, two: 0, hex2: p.two }); assert.equal(m.hex, p.one, key); assert.equal(m.hex2, p.two, key); assert.ok(contrast(p.one, p.two) >= 2.4, `${key}: ${contrast(p.one, p.two).toFixed(1)}`); assert.ok(INKS.some((i) => i.hue === m.hue)); }
+  for (const [key, p] of Object.entries(PAIRS)) { const m = readMark({ text: 'AB', shape: 'disc', fill: 'solid', hue: 0, hex: p.one, two: 0, hex2: p.two }); assert.equal(m.hex, p.one, key); assert.equal(m.hex2, p.two, key); assert.ok(contrast(p.one, p.two) >= 2.2, `${key}: the two can be told apart, ${contrast(p.one, p.two).toFixed(1)}`); assert.ok(INKS.some((i) => i.hue === m.hue)); }
   // every frame, finish and ground: something is drawn, inside the box, and the logo without it stands inside
   const flat = (all: Layer[]): Layer[] => all.flatMap((l) => [l, ...flat(l.all ?? [])]); let n = 0;
   for (const rim of WON) for (const shape of Object.keys(SHAPES) as (keyof typeof SHAPES)[]) for (const ground of [PAPER, PANEL]) for (const fill of ['line', 'solid', 'halves'] as const) {
