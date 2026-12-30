@@ -60,5 +60,5 @@ test('every sensor of the page has its label and its colour', () => {
 test('a batch is judged by the limit of the customer, in the plan, on the stand and in the rival’s bid', () => {
   const o = CONTRACT, d = set(SANDBOX, { insulation: 3 }), b = bidOf(d, o).basis; assert.equal(b.limit, Math.min(o.tCase, 400)); assert.equal(deliver(d, o).basis.limit, b.limit);
   const t = termsOf(null, o), p = planOf(d, burnBackOf(d), t); assert.ok(p.risk.by.heat > 0.05 && p.risk.by.heat < 0.25, `${p.risk.by.heat}: some of these motors pass 180 °C after a hot firing`); assert.equal(planOf(d, burnBackOf(d), termsOf(12)).risk.by.heat, 0, 'in the sandbox the metal decides');
-  const q = both(d, 200, b.limit); assert.ok(Math.abs(q.paper.heat - q.of(':heat')) <= 2, JSON.stringify([q.by, q.paper])); // and at the edge the quick sample still agrees with the stand
+  const q = both(d, 200, b.limit); assert.ok(Math.abs(Math.round(q.paper.heat) - q.of(':heat')) <= 2, JSON.stringify([q.by, q.paper])); // and at the edge the quick sample still agrees with the stand, to 2 motors of 200. Rounded, because the sample gives 28.999999999999996 for 29
 });
