@@ -10,7 +10,7 @@ import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
 import { GLOW, areaRatio, heatRatio, wallHeat } from '../src/lib/nozzle.ts';
 import { massOf } from '../src/lib/game/mass.ts';
 import { LOOK_MOTOR as D, caseRi, endInsulOf, fire, grainOd, insulOf, liningOd, metalOf, propOf, segmentsOf, turnOf, GAME_PROPELLANT as P, type MotorDesign } from '../src/lib/game/motor.ts';
-import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, cloudOf, gasIn, gasTemp, glowOn, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
+import { ALLOY, ANGLES, DEPTHS, GRAPHITE, LATE, PHENOLIC, ROWS, RUBBER, RUNS, STATIONS, STEEL, T_AIR, T_FLAME, bartz, bondOf, bondPeakOf, cloudOf, endsRun, gasIn, gasTemp, glowOn, heatOf, throatMetal, wall, webToCase, type Trace } from '../src/lib/game/heat.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const f = fire(D, { tempC: 20 }), H = heatOf(D, f, [{ ratio: 1, layers: [{ m: GRAPHITE, t: 40 }] }, { ratio: 6, layers: [{ m: PHENOLIC, t: 8 }] }]);
@@ -179,6 +179,16 @@ test('random motors and the extremes of the sandbox give finite temperatures bet
 /** Times that end a step at `te`: short steps after the flame comes and after it goes. */
 const span = (te: number, last: number, n: number) => [0, ...Array.from({ length: n }, (_, i) => te * ((i + 1) / n) ** 1.5), ...Array.from({ length: n }, (_, i) => te + (last - te) * ((i + 1) / n) ** 2.2)];
 const THROAT = [{ m: GRAPHITE, t: 23.4, n: 48 }, { m: PHENOLIC, t: 7, n: 28 }, { m: ALLOY, t: 25, n: 25 }];
+
+test('no temperature that a picture shows inside the wall is below the start or above the gas, however fast the surface wears away', () => {
+  // cork wears fast and conducts little: before this was mended these read down to 455 °C below zero inside the insulation, while the case was right
+  const cork = (caseOd: number, endInsulation: number) => { const d = choose(setField(D, 'caseOd', caseOd, true, true), 'insul', 'cork'); return { ...d, endInsulation }; }, motors: [MotorDesign, string][] = [[cork(200, 14), 'sample'], [cork(270, 15.5), '270 mm'], [cork(200, 3), 'thin'], [{ ...D, endInsulation: 9 }, 'rubber']];
+  for (const [d, name] of motors) for (const t of [-40, 60]) {
+    const f = fire(d, { tempC: t, holds: true }), h = heatOf(d, f, nozzleStations(d), metalOf(d).heat), low = Math.min(t, T_AIR), top = propOf(d).tFlame - 273; let inside = 0;
+    for (const at of [0.05, 0.2, 0.5, 0.8, 1, 1.05, 1.3, 2, 5, 20, 60]) { const T = h.rowsAt(at * h.end); assert.equal(T.length, ROWS * DEPTHS); for (let i = 0; i < T.length; i++) { assert.ok(T[i] > low - 0.01 && T[i] < top + 0.01, `${name} from ${t} °C, at ${at} of the burn, row ${Math.floor(i / DEPTHS)}, depth ${i % DEPTHS}: ${T[i]} °C`); inside++; } }
+    const run = endsRun(d, f, metalOf(d).heat); if (t > T_AIR) /* the air warms a cold case from outside */ run.times.forEach((s, k) => { if (s > h.end) return; const q = run.rows[k]; for (let i = 1; i < DEPTHS; i++) assert.ok(q[i] <= q[i - 1] + 0.01, `${name} from ${t} °C, ${s} s: hotter at depth ${i} than nearer to the gas`); }); assert.ok(inside > 1000);
+  }
+});
 
 test('a ring in a steady state has the logarithmic profile of the textbook, and a flat wall the straight one', () => {
   const h = 800, rows = wall([{ m: GRAPHITE, t: 20, n: 40 }, { m: PHENOLIC, t: 10, n: 40 }], [0, 1e5, 1e6, 1e8], () => h, T_AIR, 48, 0, T_FLAME, () => 0, 15), last = rows[3]; // no radiation, so the outside has 12 W/m²K

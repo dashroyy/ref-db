@@ -78,8 +78,9 @@ function march(layers: Layer[], cells: number[], times: number[], hGas: (t: numb
     const dt = times[s] - times[s - 1], mid = (times[s] + times[s - 1]) / 2, h = hGas(mid), hot = h > 0 ? h : H_STILL, Tg = h > 0 ? flame : T_AIR, a = T[n - 1] + 273, b0 = T_AIR + 273, out = area(x) * (H_AIR + emissivity * 5.67e-8 * (a * a + b0 * b0) * (a + b0)); // air and radiation outside
     const was = 1 - gone / L0; gone = Math.min(0.97 * L0, gone + (h > 0 ? (wear(mid) / 1000) * dt : 0)); const left = 1 - gone / L0, sweep = (rc * L0 * (was - left)) / dt; // the moving nodes carry heat with them
     const per = 1 / dt, thin = 1 / left; let gl = 0, wl = 0;
+    // Where the nodes move faster than heat crosses a cell, the heat between two of them comes from the deeper, colder one alone (`max`): with both in equal parts the values would swing below the start.
     for (let i = 0; i < n; i++) { // solved by elimination
-      const own = i < k0, gr = i === n - 1 ? 0 : own ? G[i] * thin : G[i], wr = own ? (sweep / 2) * (1 - (i + 0.5) / k0) : 0, ext = i === 0 ? hot : i === n - 1 ? out : 0, low = wl - gl, prev = i ? i - 1 : 0;
+      const own = i < k0, wr = own ? (sweep / 2) * (1 - (i + 0.5) / k0) : 0, gr = i === n - 1 ? 0 : own ? Math.max(G[i] * thin, wr) : G[i], ext = i === 0 ? hot : i === n - 1 ? out : 0, low = wl - gl, prev = i ? i - 1 : 0;
       const b = 1 / ((C0[i] * left + C1[i]) * per + gl + gr + ext + wl - wr + (i ? 0 : sweep) - (i ? low * c[prev] : 0));
       c[i] = (-gr - wr) * b; d[i] = ((C0[i] * was + C1[i]) * per * T[i] + (i === 0 ? hot * Tg : ext * T_AIR) - (i ? low * d[prev] : 0)) * b; gl = gr; wl = wr;
     }
