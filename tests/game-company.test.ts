@@ -143,3 +143,10 @@ test('points, medals and orders do not know the money', () => {
 test('motors cost twice what they did, the pay went up with them, and old books are read at the new prices, once', () => {
   const { rate: _r, ...old } = { ...paid(70, 88e3), again: 7e3 }, now = readMoney(old)!; assert.equal(PRICE, 2); assert.deepEqual([now.pays, now.again, madeFor(now), now.rate], [20e3, 14e3, 176e3, 2]); assert.equal(netOf(now), 2 * netOf(old)); assert.deepEqual(readMoney(now), now); assert.deepEqual(readMoney(JSON.parse(JSON.stringify(now))), now);
 });
+
+test('when the game opens the window for the name of the company, one line says why', async () => {
+  // after “Begin the campaign” a newcomer got a logo maker without a word. first() opens it for a company without a name, and then the line stands over it; a player who opens it to change the name gets no such line
+  const { readFileSync: read } = await import('node:fs'), page = read(new URL('../src/game/company.ts', import.meta.url), 'utf8'), why = /const WHY_NAME = '([^']+)';/.exec(page)![1];
+  assert.match(why, /^First a name for your company\./); assert.match(why, /Skip it, and you can name it later under Contracts\.$/); assert.ok(why.length < 170, 'one line');
+  assert.match(page, /win\.body\.replaceChildren\(\.\.\.\(first \? \[h\('p', \{ className: 'hint mk-why' \}, WHY_NAME\)\] : \[\]\), made\.form\);/); assert.match(page, /first\(then\?: \(\) => void\) \{ if \(read\(\)\) then\?\.\(\); else ask\(true, then\); \}, edit\(then\?: \(\) => void\) \{ ask\(false, then\); \}/);
+});

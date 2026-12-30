@@ -10,7 +10,7 @@ import { AIR, CHOICES, HOLDS, LEAD, SIREN, SIRENS, amp, bang, blast, chuffing, e
 import type { Mode } from '../lib/game/chamber.ts';
 import type { Firing } from '../lib/game/motor.ts';
 import type { Heard } from '../lib/game/panic.ts';
-import { cuesTo, type Cue, type CueHow } from './sound/cue.ts';
+import { STAND_IN, cuesTo, type Cue, type CueHow, type Wanted } from './sound/cue.ts';
 import { makeDesk, type Desk } from './sound/desk.ts';
 import { makeHall, type Room } from './sound/hall.ts';
 import { FRONT } from './sound/make.ts';
@@ -53,8 +53,8 @@ export function makeSound(volumes: Volumes, choices: Choices = { ...CHOICES }) {
   const doze = () => { if (!real || !desk) return; clearTimeout(bed); if (rests()) { desk.volumes({ ...vol, on: false }, 0.01); bed = window.setTimeout(() => { jet.stop(undefined, 0.005); siren.stop(0.005); place.stop(0.005); hall.stop(0.005); desk!.cut(0.005); bed = window.setTimeout(() => { void real!.suspend().catch(() => {}); session(false); }, 3300); }, 80); } else { session(true, choices.phone); void real.resume().catch(() => {}); desk.volumes(vol, 0.05); } };
   for (const e of ['pointerdown', 'pointerup', 'keydown', 'click']) addEventListener(e, wake, { capture: true, passive: true }); document.addEventListener('visibilitychange', doze);
 
-  cuesTo((k, how: CueHow) => {
-    if (!desk || !heard()) return; const [loudness, wait, batch] = CUES[k], now = desk.ctx.currentTime, many = how.many ?? 1, since = now - (lastCue.get(k) ?? -9); if (since < wait / 1000) return; lastCue.set(k, now); const g = loudness * (k === 'step' ? Math.min(1, 0.55 + since) : 1); // steps that follow each other fast are softer: one is felt, a row of them only runs
+  cuesTo((name, how: CueHow) => {
+    const k = (name in CUES ? name : STAND_IN[name as Wanted]) as Cue | undefined; if (!desk || !heard() || !k) return; /* a name without a voice yet (Wanted of sound/cue.ts) is silent, or sounds as what it took the place of */ const [loudness, wait, batch] = CUES[k], now = desk.ctx.currentTime, many = how.many ?? 1, since = now - (lastCue.get(k) ?? -9); if (since < wait / 1000) return; lastCue.set(k, now); const g = loudness * (k === 'step' ? Math.min(1, 0.55 + since) : 1); // steps that follow each other fast are softer: one is felt, a row of them only runs
     desk.play(k, { at: now + (how.wait ?? 0) + (many > 1 ? 0.012 * Math.random() : 0), gain: g * Math.min(1, Math.sqrt(16 / Math.max(1, many))) * amp(2 * Math.random() - 1), rate: 0.97 + 0.06 * Math.random(), pan: how.pan ?? 0, to: batch ? 'rack' : 'tools' });
   });
 

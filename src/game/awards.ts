@@ -8,7 +8,7 @@
 // The first look of all counts what was done before there were achievements: quietly, with one notice for all of it. After that each new one gets a notice of its own, in a corner, for a few seconds.
 // A notice never lies on a count or a firing: it waits until that is over, and one that is up goes at once and comes again afterwards. No more than two are up, and the strip that says what to do next is never covered.
 
-import { AWARDS, AWARDS_KEY, GROUPS, NOTE_S, STATE_KEYS, grant, heldText, hotNow, mayShow, notesOf, readHeld, sayDay, sayHeld, stateOf, type Award, type Held, type Note } from '../lib/game/awards.ts';
+import { AWARDS, AWARDS_KEY, GROUPS, NOTE_S, STATE_KEYS, grant, heldText, hotNow, mayShow, noteSpot, notesOf, readHeld, sayDay, sayHeld, stateOf, type Award, type Held, type Note } from '../lib/game/awards.ts';
 import { BOX, blankOf, patchOf } from '../lib/game/awardpatch.ts';
 import { dayOf } from '../lib/game/career.ts';
 import { EGG_KEY, TALLY_KEY } from '../lib/game/eggs.ts';
@@ -68,12 +68,12 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || do
 /** A count, a firing or the firing of a batch has the picture. */
 const hot = () => { const rack = document.getElementById('batch'); return hotNow(document.body.dataset, rack && { hidden: rack.hidden, done: rack.dataset.done }); };
 function tell(n: Note) { waiting.push(n); pump(); }
-/** Where the notices stand: in the corner of the 3D picture, under the strip that says what to do; over an open window in the lower corner of that window. On a phone across the width, at the same height. */
+/** Where the notices stand (noteSpot of lib/game/awards.ts): in the corner of the 3D picture, under the strip that says what to do; beside a small window, and in the lower corner of one that fills the page; under the rack while the report of a batch is on the page. */
 const topWindow = () => [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop() ?? null;
 function place() {
-  if (!stack) return; const win = topWindow(), box = (win ?? document.getElementById('stage') ?? document.body).getBoundingClientRect(), strip = document.getElementById('path'), under = strip && !strip.hidden ? strip.getBoundingClientRect().bottom : 0, s = stack.style, gap = 12;
-  s.left = phone() ? `${Math.max(8, box.left + 8)}px` : 'auto'; s.right = `${Math.max(8, innerWidth - box.right + (phone() ? 8 : gap))}px`;
-  if (win) { s.top = 'auto'; s.bottom = `${Math.max(8, innerHeight - box.bottom + gap)}px`; } else { s.bottom = 'auto'; s.top = `${Math.max(8, under + 8, Math.min(box.top + gap, innerHeight - 160))}px`; }
+  if (!stack) return; const win = topWindow(), strip = document.getElementById('path'), rack = document.getElementById('batch'), floor = rack && !rack.hidden && rack.dataset.done === 'yes' ? rack.querySelector('.floor') : null, s = stack.style, px = (v: number | null) => (v === null ? 'auto' : `${v}px`);
+  const at = noteSpot({ w: innerWidth, h: innerHeight, stage: (document.getElementById('stage') ?? document.body).getBoundingClientRect(), win: win?.getBoundingClientRect(), floor: floor?.getBoundingClientRect(), under: strip && !strip.hidden ? strip.getBoundingClientRect().bottom : 0, phone: phone(), tall: stack.getBoundingClientRect().height });
+  s.left = px(at.left); s.right = px(at.right); s.top = px(at.top); s.bottom = px(at.bottom);
 }
 function show(note: Note) {
   if (!stack) { stack = h('div', { id: 'aw-notes', role: 'status', 'aria-live': 'polite' }); stack.setAttribute('popover', 'manual'); document.body.append(stack); addEventListener('resize', place); addEventListener('scroll', place, { passive: true }); }
@@ -86,8 +86,8 @@ function show(note: Note) {
 function raise(again_ = false) {
   if (!stack) return; try { if (again_ && stack.matches(':popover-open')) stack.hidePopover(); if (!stack.matches(':popover-open')) stack.showPopover(); } catch { /* an older browser: they lie on the page, under an open window */ } over = topWindow();
 }
-/** While notices are up: a window has opened or closed, so they move to their place beside it. */
-function tend() { if (!up.length && !leaving) { clearInterval(tending); tending = 0; return; } if (topWindow() !== over) { raise(true); place(); } }
+/** While notices are up: a window has opened or closed, or the report of a batch has come, so they move to their place beside it. */
+function tend() { if (!up.length && !leaving) { clearInterval(tending); tending = 0; return; } if (topWindow() !== over) raise(true); place(); /* a report may have come or gone under them too */ }
 /** A notice goes. `back`: a count has begun, so it goes at once and waits to come again. */
 function drop(box: HTMLElement, back = false) {
   const i = up.findIndex((q) => q.box === box); if (i < 0) return; const [q] = up.splice(i, 1); clearTimeout(q.timer); if (back) waiting.unshift(q.note);

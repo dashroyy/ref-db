@@ -4,7 +4,10 @@
 //
 //   afterBatch(q)            the step after the report of a batch
 //   onReturn(q)              the line on a later day, or null on the same one
+//   onBench(c, code, day)    the line and the step for a delivered contract that lies on the bench again
 //   momentsOf(before, after) what a delivery changed in the career, the best news first
+//   rankAhead(before, after) the next rank and the contracts still missing, when a delivery counted for it
+//   medalAhead(total)        the next medal and the points still missing, for the line under the medal of a report
 //   lessonOfLine(line), lessonOfLoss(causes)  the lesson about a line that is missed, or about what most motors of a batch were lost to
 //   taughtOf(line, done)     that lesson, once it is done: its recipe goes under the line
 
@@ -71,8 +74,10 @@ const low = (s: string) => s[0].toLowerCase() + s.slice(1), better = (a: Medal, 
  * What a delivery changed. `before`, `after`: the career without it and with it. `r`: the result, and `money` what it came to; a batch that was sent back has no good moments.
  * Only what is new is told: a second gold medal is no news, and neither is a customer who thinks the same as before.
  */
-export const momentsOf = (before: Career, after: Career, r: Done | null, money: Money): Moment[] => (r ? allOf(before, after, r, money).slice(0, MOST_MOMENTS) : []);
-function allOf(before: Career, after: Career, r: Done, money: Pick<Money, 'lost' | 'qty'> & Partial<Money>): Moment[] {
+export const momentsOf = (before: Career, after: Career, r: Done | null, money: Money, shop?: Till): Moment[] => (r ? allOf(before, after, r, money, shop).slice(0, MOST_MOMENTS) : []);
+/** The workshop, as far as a delivery cares: `deals`: how many machines were ever bought or sold. `cheapest`: the price of the cheapest machine, £. */
+export interface Till { deals: number; cheapest: number }
+function allOf(before: Career, after: Career, r: Done, money: Pick<Money, 'lost' | 'qty'> & Partial<Money>, shop?: Till): Moment[] {
   const out: Moment[] = [], who = { customer: r.customer }, name = nameOf(r.customer), a = standingOf(before, r.customer as CustomerKey), b = standingOf(after, r.customer as CustomerKey), medals = before.done.map((q) => q.medal), say = MEDALS.find((m) => m.key === r.medal)!.name.toLowerCase();
   const stages = stagesOf(after), all = stages.every((s) => s.done) && !stagesOf(before).every((s) => s.done), size = growthOf(after), rank = rankOf(after), net = money.bill ? netOf(money as Money) : 0, earned = (c: Career) => c.done.some((q) => q.money && netOf(q.money) > 0), sum = booksOf(after).result, were = booksOf(before);
   if (all) out.push({ key: 'campaign', head: 'The campaign is complete.', text: 'All nine contracts are delivered. Each keeps your best score, and can be taken again.', mark: 'company' });
@@ -80,11 +85,23 @@ function allOf(before: Career, after: Career, r: Done, money: Pick<Money, 'lost'
   if (rank.index > rankOf(before).index) out.push({ key: 'rank', head: `Your rank is ${low(rank.name)} now.`, text: `${rank.count} contracts at silver or better.`, mark: { medal: r.medal } });
   if (!medals.length) out.push({ key: 'first', head: 'Your first medal.', text: `The first contract of the company, and it is a ${say} one.`, mark: { medal: r.medal } }); else if (!medals.some((m) => m === r.medal || better(m, r.medal))) out.push({ key: 'medal', head: `Your first ${say} medal.`, text: `${r.total} of 100 points, more than on any contract before.`, mark: { medal: r.medal } });
   if (net > 0 && !earned(before)) out.push({ key: 'profit', head: 'The first contract that earns money.', text: `${pounds(net)} is left when all is paid.`, mark: 'company' }); else if (were.result < 0 && sum >= 0) out.push({ key: 'black', head: 'The books are out of the red.', text: `All contracts together have earned ${pounds(sum)}.`, mark: 'company' });
+  if (shop && !shop.deals && sum >= shop.cheapest && were.result < shop.cheapest) out.push({ key: 'machine', head: 'There is money for a first machine.', text: `${pounds(sum)} in hand. Contracts, Workshop: what a machine of your own would do.`, mark: 'company' }); // the day the till first holds the price: a reason to look in, told once
   if (b.level > a.level) out.push({ key: 'standing', head: `${name} ${low(STANDINGS[b.level].say)} now.`, text: b.level < 2 ? 'It is the first contract with them.' : b.n < 2 ? 'After a single contract.' : `${b.n} contracts with them so far.`, mark: who }); else if (a.n === 1 && b.n === 2) out.push({ key: 'again', head: `${name} came back.`, text: 'It is your second contract with them.', mark: who });
   const n = after.streak.n; if (r.daily && n > before.streak.n && n > 1) out.push({ key: 'run', head: `${n} days in a row.`, text: `Every contract of the day since ${short(dayOf(Date.parse(r.daily) - (n - 1) * 864e5))}.`, mark: 'company' });
   if (!money.lost && money.qty >= 8 && medals.length && before.done.every((q) => !q.money || q.money.lost || q.money.qty < 8)) out.push({ key: 'clean', head: 'Not one motor was lost.', text: `All ${money.qty} of this batch held, for the first time.`, mark: 'company' });
   return out;
 }
+/** A delivered contract that lies on the bench again, as when the page is opened again on the same day: what it brought, how far the next medal is, and the step that would follow its batch. So the bench never
+ * says only “Not checked yet” about a contract that is done. Null for one that is not delivered. */
+export function onBench(c: Career, code: string, day: string): { say: string; step: Step } | null {
+  const won = c.done.find((r) => r.code === code); if (!won) return null; const up = medalAhead(won.total), begun = c.done.some((r) => missionOf(r.code)), to = ((code === CONTRACT.code && !begun) || missionOf(code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c))) ?? offers(c), step = to.go === 'campaign' && !begun ? { ...to, button: 'Begin the campaign' } : to; // the same way on as after its batch (afterBatch)
+  return { say: `Delivered: ${won.total} points, ${MEDALS.find((m) => m.key === won.medal)!.name.toLowerCase()}.${up ? ` ${up.left} more for ${up.name.toLowerCase()}.` : ''}`, step };
+}
+/** The next rank, for the report of a delivery that counted towards it (a contract at silver or better that was not there before): how many such contracts are still missing. '' when this delivery did not
+ * count, and at the highest rank. The words are those of the Career page. */
+export function rankAhead(before: Career, after: Career): string { const a = rankOf(before), b = rankOf(after), r = b.next; return b.count > a.count && r ? `${r.left} more ${r.left === 1 ? 'contract' : 'contracts'} at silver or better for the rank of ${r.name.toLowerCase()}.` : ''; }
+/** The medal above the one that a batch won, and the points that are still missing: something to aim for with the same contract, in sight on the report. Null at platinum. `left` is whole points, and at least one. */
+export function medalAhead(total: number): { key: Medal; name: string; from: number; left: number } | null { const up = [...MEDALS].reverse().find((m) => m.from > total); return up ? { ...up, left: Math.max(1, Math.ceil(up.from - total)) } : null; }
 /** The milestones of the company, the newest first: its career told again from the first contract. An order counts with its best result, on the day of that. The small news of a day is left out: who has a card, who came again. */
 export function milestonesOf(c: Career): { when: string; m: Moment }[] {
   let was = newCareer(); const out: { when: string; m: Moment }[] = []; for (const r of [...c.done].sort((a, b) => (a.when < b.when ? -1 : 1))) { const now = record(was, r), level = standingOf(now, r.customer as CustomerKey).level; for (const m of allOf(was, now, r, r.money ?? { lost: 0, qty: 0 })) if (m.key !== 'again' && (m.key !== 'standing' || level > 1) && (m.key !== 'run' || [3, 7, 14, 30, 60, 100].includes(now.streak.n))) out.push({ when: r.when, m }); was = now; }

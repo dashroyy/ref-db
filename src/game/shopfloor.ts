@@ -11,8 +11,9 @@ import type { MotorDesign } from '../lib/game/motor.ts';
 import type { Plan } from '../lib/game/plan.ts';
 import { floorPlan, lines, machineLines, type Box } from '../lib/game/shopplan.ts';
 import { HALLS, MACHINES, WORKSHOP_NOTE, bringsNow, cashOf, deal, effectOn, effectsOf, floorOf, idleFor, machineOf, refuse, soldFor, spentOn, type Deal, type Machine, COUNTS } from '../lib/game/workshop.ts';
-import { pounds } from '../lib/game/company.ts';
-import { h, idle, morph, svg } from './dom.ts';
+import { countAt, pounds } from '../lib/game/company.ts';
+import { calmNow, countTo, h, idle, morph, svg } from './dom.ts';
+import { cue } from './sound/cue.ts';
 import { phone } from './size.ts';
 import { shop } from './workshop.ts';
 
@@ -37,7 +38,9 @@ export function makeShopfloor(hooks: FloorHooks) {
   // ---- buying and selling ----
   const result = () => booksOf(hooks.career()).result, focus = (sel: string) => box?.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
   const pick = (k: string, how: '' | 'plan' | 'list' = '') => { if (k !== at) said = ''; at = k; asks = ''; draw(); if (how === 'plan') focus(`.fl-plan [data-k='${k}']`); if (how === 'list') box!.querySelector('.fl-card')!.scrollIntoView({ block: 'nearest' }); job++; idle(() => step(job)); };
-  const settle = (what: Deal['what']) => { const m = machineOf(at)!, sum = what === 'buy' ? m.price : bringsNow(shop().all, at), why = refuse(shop().all, at, what, result()); asks = ''; const done = !why && shop().change((w) => deal(w, at, what, result())); said = done ? (what === 'buy' ? `Bought for ${pounds(sum)}. The ${low(m.name)}${m.key === 'jigs' ? ' stand' : ' stands'} in the ${low(HALLS.find((q) => q.key === m.hall)!.name)}.` : `Sold for ${pounds(sum)}.`) : why || 'Nothing has changed.'; fresh(); focus('.fl-act button, .fl-card h3'); };
+  /** The machine that was bought a moment ago: it is set down in its bay, once. A second drawing inside that moment goes on where the first one was. */
+  let set = '', setAt = 0;
+  const settle = (what: Deal['what']) => { const m = machineOf(at)!, sum = what === 'buy' ? m.price : bringsNow(shop().all, at), why = refuse(shop().all, at, what, result()); asks = ''; const had = cashOf(result(), shop().all), done = !why && shop().change((w) => deal(w, at, what, result())); said = done ? (what === 'buy' ? `Bought for ${pounds(sum)}. The ${low(m.name)}${m.key === 'jigs' ? ' stand' : ' stands'} in the ${low(HALLS.find((q) => q.key === m.hall)!.name)}.` : `Sold for ${pounds(sum)}.`) : why || 'Nothing has changed.'; set = done && what === 'buy' && !calmNow() ? at : ''; setAt = performance.now(); fresh(); setTimeout(() => (set = ''), 700); if (done) { cue(what === 'buy' ? 'bought' : 'sold'); const cell = box?.querySelector<HTMLElement>("tr[data-k='In hand'] td"); if (cell) countTo(cell, had, cashOf(result(), shop().all), pounds, countAt); } /* the till runs to its new sum, and the machine is set down in its bay */ focus('.fl-act button, .fl-card h3'); };
   const act = (m: Machine): Node => {
     const w = shop().all, own = shop().owned.includes(m.key), what = own ? 'sell' : 'buy', why = refuse(w, m.key, what, result()), sum = own ? bringsNow(w, m.key) : m.price, cash = cashOf(result(), w), ask = (v: typeof asks) => { asks = v; said = ''; draw(); focus(v ? '#fl-no' : '#fl-go'); };
     if (asks === what && !why) return h('div', { className: 'fl-act fl-ask', role: 'group', 'aria-labelledby': 'fl-q', 'data-k': 'ask', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ask(''); } } }, h('p', { id: 'fl-q' }, h('b', {}, `${own ? 'Sell' : 'Buy'} the ${low(m.name)} for ${pounds(sum)}?`), own ? ` It cost ${pounds(m.price)}, and it brings back 60%.` : ` Then ${pounds(cash - sum)} stay in hand. Sold again, it brings back 60%.`),
@@ -55,7 +58,7 @@ export function makeShopfloor(hooks: FloorHooks) {
     if (own.includes('xray')) out.push(r(p.room, { class: 'thick' }));
     for (const q of p.halls) { const y = q.aisle.y + 11.5, name = `${q.name}${up(q.key) ? '' : `: from “${SIZES[HALLS.find((v) => v.key === q.key)!.size].name}”, or its first machine`}`; out.push(word(q.aisle.x + 3, y, name, { class: up(q.key) ? 'aisle' : 'aisle no' })); if (q.key === 'first') out.push(r({ x: q.aisle.x + q.aisle.w - 11, y: q.aisle.y + 4.5, w: 8, h: 8 }, { class: 'kettle' }), word(q.aisle.x + q.aisle.w - 15, y, 'Kettle', { class: 'far small' })); }
     for (const m of MACHINES) {
-      const b = p.bays[m.key], mine = own.includes(m.key), name = lines(m.name, b.w - 10), now = m.key === at, e = svg('g', { class: `bay${mine ? ' has' : ''}${now ? ' on' : ''}${!mine && !refuse(shop().all, m.key, 'buy', result()) ? ' can' : ''}`, 'data-k': m.key, role: 'button', tabindex: now ? 0 : -1, 'aria-pressed': String(now), 'aria-label': `${m.name}, ${HALLS.find((q) => q.key === m.hall)!.name.toLowerCase()}: ${mine ? 'stands there' : `empty bay, ${pounds(m.price)}`}` }, r(b, { class: 'bed' }));
+      const b = p.bays[m.key], mine = own.includes(m.key), name = lines(m.name, b.w - 10), now = m.key === at, e = svg('g', { class: `bay${mine ? ' has' : ''}${m.key === set ? ' new' : ''}${now ? ' on' : ''}${!mine && !refuse(shop().all, m.key, 'buy', result()) ? ' can' : ''}`, 'data-k': m.key, role: 'button', tabindex: now ? 0 : -1, 'aria-pressed': String(now), 'aria-label': `${m.name}, ${HALLS.find((q) => q.key === m.hall)!.name.toLowerCase()}: ${mine ? 'stands there' : `empty bay, ${pounds(m.price)}`}`, ...(m.key === set ? { style: `--since: ${Math.round(performance.now() - setAt)}ms` } : {}) }, r(b, { class: 'bed' }));
       if (mine) { e.append(...machineLines(m.key, b).map((s) => svg('path', { class: s.as, d: s.d })), word(b.x + 5, b.y + 11.5, name.length > 1 && b.w < 100 ? name.join(' ') : m.name, { class: 'name' })); } else { const text = [...name, pounds(m.price)], y0 = b.y + b.h / 2 - 6.5 * (text.length - 1) + 3.5; text.forEach((s, i) => e.append(word(b.x + b.w / 2, y0 + 13 * i, s, { class: i < name.length ? 'mid name' : 'mid small' }))); }
       e.onclick = () => pick(m.key, 'plan'); out.push(e);
     }

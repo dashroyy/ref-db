@@ -10,7 +10,7 @@
 //   line(order, money, one)  what a delivery came to, for the debrief, with a button for its statement
 import { dayOf, holds, type Career } from '../lib/game/career.ts';
 import { knownTo } from '../lib/game/next.ts';
-import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, broughtOf, lossOf, growthOf, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money } from '../lib/game/company.ts';
+import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, broughtOf, countAt, lossOf, growthOf, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money } from '../lib/game/company.ts';
 import type { Order } from '../lib/game/contract.ts';
 import type { Room } from '../lib/game/livery.ts';
 import { oneIn } from '../lib/game/making.ts';
@@ -19,7 +19,7 @@ import { PANEL, PAPER } from '../lib/game/mark.ts';
 import { CUSTOMERS, readCode, type CustomerKey } from '../lib/game/orders.ts';
 import { medal, nameOf, type makeOrders } from './board.ts';
 import { badge, letterhead } from './brand.ts';
-import { h } from './dom.ts';
+import { countTo, h } from './dom.ts';
 import { logo, named, whole } from './logo.ts';
 import { makeWindow } from './report.ts';
 import { shop } from './workshop.ts';
@@ -43,11 +43,13 @@ function makeFirm() {
 
   // ---- the name and the logo ----
   let naming: ReturnType<typeof makeWindow> | null = null, settle: () => void = () => {}; const since = () => [dayOf(), ...career().done.map((r) => r.when.slice(0, 10)).filter((d) => d > '2000')].sort()[0]; // a player from before the companies has had one all along
+  /** Said over the window when the game opens it before the first contract of a company without a name, as after “Begin the campaign”. */
+  const WHY_NAME = 'First a name for your company. It stands on your motors, on your reports and on the weekly table. Skip it, and you can name it later under Contracts.';
   const ask = (first: boolean, then?: () => void) => {
     if (!naming) { naming = window_('firm', ''); naming.box.addEventListener('close', () => settle()); } const win = naming, was = read(), founded = was?.founded || since(); let saved = false; win.box.querySelector('h2')!.textContent = was?.name ? 'Name and logo' : 'Your company';
     settle = () => { settle = () => {}; if (!saved && !read()) put(blank(since())); then?.(); }; const wait = h('p', { className: 'hint mk-wait', role: 'status' }, 'One moment …'); win.body.replaceChildren(wait); win.open(); // skipped, or closed: it is not asked again
     void import('./maker.ts').then(({ makeMaker }) => { // it is large, and most visits do without it: so it is fetched when it is wanted
-      if (!wait.isConnected || !win.box.open) return; const made = makeMaker({ start: was?.name ? was : null, known: !!was?.name, first, blank: titleOf(null), year: founded.slice(0, 4), paper: (name, m) => paper({ name, mark: m, founded }), bench: () => hooks?.bench() ?? null, save: (name, m) => { saved = true; put({ name, mark: m, founded }); win.close(); }, cancel: () => win.close() }); win.body.replaceChildren(made.form); made.shown();
+      if (!wait.isConnected || !win.box.open) return; const made = makeMaker({ start: was?.name ? was : null, known: !!was?.name, first, blank: titleOf(null), year: founded.slice(0, 4), paper: (name, m) => paper({ name, mark: m, founded }), bench: () => hooks?.bench() ?? null, save: (name, m) => { saved = true; put({ name, mark: m, founded }); win.close(); }, cancel: () => win.close() }); win.body.replaceChildren(...(first ? [h('p', { className: 'hint mk-why' }, WHY_NAME)] : []), made.form); made.shown(); // opened by the game and not by the player: one line says why
     }, () => { wait.textContent = 'This window could not be loaded. Load the page again, and open it once more.'; });
   };
 
@@ -73,7 +75,8 @@ function makeFirm() {
   const line = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, m: Money, one?: number) => {
     const books = ledgerOf(career()).find((e) => e.code === o.code)?.money, stands = !books || books.when === m.when, net = netOf(m), brought = broughtOf(m, one), note = stands ? (m.taken ? '' : 'Deliver the contract after all, and this loss goes out of the books.') : `The books keep one delivery for each contract, the one with the best score. For this contract that is the one of ${short(books!.when)}, with a result of ${pounds(netOf(books!))}.`;
     const loss = lossOf(m, career().done.length <= EARLY); // the first orders of a company are small, and a loss there is normal: the line is not red, and says what brings a profit
-    return h('div', { className: 'co-line' }, h('p', {}, h('b', { className: net < 0 && !loss.mild ? 'bad' : '' }, brought.head), ` ${brought.why}`, ...(loss.tip ? [h('span', { className: 'profit', 'data-k': 'profit' }, ` ${loss.tip}`)] : []), ...(note ? [` ${note}`] : [])), h('button', { type: 'button', textContent: 'Statement', onclick: () => statement({ code: o.code, title: o.title, customer: o.customer, level: o.level, when: m.when, money: m, total: m.total, medal: null }, note) }));
+    const sum = /^(.*?)(£[\d,]+)(.*)$/.exec(brought.head), fig = h('span', { className: 'n' }, sum?.[2] ?? ''); if (sum && net) countTo(fig, 0, Math.abs(net), (v) => (v === Math.abs(net) ? sum[2] : pounds(10 * Math.round(v / 10))), countAt); // the result runs up as it is read: money that arrives, or goes
+    return h('div', { className: 'co-line' }, h('p', {}, h('b', { className: net < 0 && !loss.mild ? 'bad' : '' }, ...(sum ? [sum[1], fig, sum[3]] : [brought.head])), ` ${brought.why}`, ...(loss.tip ? [h('span', { className: 'profit', 'data-k': 'profit' }, ` ${loss.tip}`)] : []), ...(note ? [` ${note}`] : [])), h('button', { type: 'button', textContent: 'Statement', onclick: () => statement({ code: o.code, title: o.title, customer: o.customer, level: o.level, when: m.when, money: m, total: m.total, medal: null }, note) }));
   };
 
   // ---- the accounts ----

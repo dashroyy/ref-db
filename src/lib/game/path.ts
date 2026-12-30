@@ -6,6 +6,10 @@
 //   lostOf(d, p)   what the motors of a plan are mostly lost to, for the step on Make
 //   blueOf(now)    which key at the foot of the bench is blue: blue is always the next step, so it is the one that the strip leads to
 //   blueAlone(h)   the same when the strip is not on the page: what is only to be read counts as read
+//   blueInSandbox(v) the same for a motor in the sandbox, where no strip leads
+//   keyToPress(keys) the key that Ctrl + Enter presses on the bench: the blue one
+//   metMoment(v)     the sound of a check: the first “Every line is met” of a contract is its own moment
+//   deliverBlue(v)   whether “Deliver the batch” is blue on the range: not while a motor burns
 //   cautionOf(l,d) what stands in the place of “Every line is met” when the batch would hardly be taken: the number, what motors are lost to, and the rows that deal with it
 //   counter()      how often a line has been missed on this order, each check counted once
 //   followed(...)  whether the strip is there: until the second batch is accepted, unless it was closed, and later for who asks for it or is stuck
@@ -99,6 +103,18 @@ const toMake = ['#b-check[data-to=make]', '[data-go=make]'];
 export const blueOf = (n: Now): 'check' | 'make' | 'range' | 'none' => (n.next ? 'none' : n.at === toMake ? 'make' : n.at[0] === '#b-check' ? 'check' : n.at[0] === '#b-range' ? 'range' : 'none');
 /** Without the strip nobody presses its Next. So there the key is the one that the strip would lead to once all that is only to be read has been read: the same rule, with or without it. */
 export function blueAlone(h: Here): ReturnType<typeof blueOf> { let q = h; for (let i = 0; i < 6; i++) { const n = pathOf(q); if (!n.next) return blueOf(n); q = n.mark ? { ...q, seen: [...q.seen, n.mark] } : { ...q, read: true }; } return 'none'; }
+/** In the sandbox no strip leads, and the blue key is the one that the line above the keys talks about. Not checked, or changed since: the check. Checked and sound: a draft that the helper made for the
+ * contract on the bench goes to that contract, and any other motor to the range. With a limit missed no key is blue: the red lines lead. A lesson has its own key. */
+export const blueInSandbox = (v: { checked: boolean; pass: boolean; forOrder: boolean }): 'check' | 'send' | 'range' | 'none' => (!v.checked ? 'check' : !v.pass ? 'none' : v.forOrder ? 'send' : 'range');
+/** “Deliver the batch” is blue only while nothing burns and no verdict lies open with that key in it. While a motor burns it is there and plain: blue says “next”, and next is to watch the firing. Who is in a hurry can still press it. */
+export const deliverBlue = (v: { burning: boolean; verdict: boolean }): boolean => !v.burning && !v.verdict;
+/** What a check sounds like. The first time that every line of a contract is met is a moment of its own (`met-first`): the card then shows its lines once, each with its tick, before it folds them. `had`: the contracts that have had it. */
+export const metMoment = (v: { pass: boolean; code: string; had: ReadonlySet<string> }): 'met-first' | 'pass' | 'fail' => (!v.pass ? 'fail' : v.had.has(v.code) ? 'pass' : 'met-first');
+/** How long the lines stay open at that moment, ms, and the step from one tick to the next. */
+export const LANDING = { stay: 1600, step: 90 };
+/** Ctrl + Enter on the bench (Design and Make) presses the key that is blue there, so that a hand on the keyboard goes the whole way: check, check again, Make, the range. With no blue key it checks, if there
+ * is something to check. `keys`: the keys of the left pane, in the order of the page. `off`: it cannot be pressed now. It never fires: on the range the space bar does that. */
+export const keyToPress = <K>(keys: { key: K; blue: boolean; off: boolean; check?: boolean }[]): K | null => (keys.find((k) => k.blue && !k.off) ?? keys.find((k) => k.check && !k.off))?.key ?? null;
 /** The second duty of the strip, for the place where “Every line is met” stands: when more motors are lost on average than the customer takes, green would say “ready”. `head` says that it is not, `say` gives the number of the card and what the motors
  * are mostly lost to, and `rows` are the way: the group on Make that looks for the cause, or the rows of the motor that move it once that group is used up or has nothing to offer. It names rows, never which way to turn them. */
 export interface Caution { head: string; say: string; lead: string; rows: { word: string; to: Place }[] }

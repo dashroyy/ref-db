@@ -32,6 +32,10 @@ export const slowed = (speed: number) => (speed >= 1 ? 1 : Math.max(0.36, speed 
 // ---- a long burn ----
 /** Past `LONG` s a burn may be run through: the clock of the motor then goes `RUSH` times as fast, and what is written down stays the same. */
 export const LONG = 20, RUSH = 8;
+/** May this burn be run through? The first firing of a contract from `SOON` s of burning, and a firing that the player has watched once already from `AGAIN` s: nobody has to sit through the same eleven seconds twice.
+ * (LONG stays what calls a burn long: a replay of one is not in slow motion.) `seen`: a firing of this contract has been watched to its end. */
+export const SOON = 10, AGAIN = 4;
+export const mayRunThrough = (burnTime: number, seen: boolean): boolean => burnTime > (seen ? AGAIN : SOON);
 /** What is worth seeing at its own pace, [from, to] in s, in order: the ignition, each change of thrust by more than a seventh of the highest within two seconds, what the caller adds (a case that burns through), a burst, and the end. */
 export function sights(f: Firing, more: number[] = []): [from: number, to: number][] {
   const { top, fades } = endOf(f), F = (t: number) => frameAt(f, Math.max(0, Math.min(f.burnTime, t))).F, all: [number, number][] = [[-Infinity, 2], [Math.min(fades, f.burst?.t ?? Infinity) - 1.5, Infinity], ...more.map((t): [number, number] => [t - 1.5, t + 2.5])];

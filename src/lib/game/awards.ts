@@ -6,6 +6,7 @@
 //   deedsOf, sightsOf        what a delivery and a firing are worth telling: the counts for `tally` of src/game/found.ts, for what no store keeps. COUNTS: every count that a rule reads
 //   notesOf(look)            the notices of a look: ONE for all earlier work, and from then on one for each new achievement
 //   hotNow, mayShow          how many notices may come up now: none while a count or a firing has the picture, and never more than two
+//   noteSpot                 where they stand: never on the medal of a report, and not on the buttons of a small window
 //
 // A rule reads a store that is there already wherever one is. Only what nothing records (a firing watched, the infrared view, a film of the plan) is counted, by found.ts.
 // The hidden ones come from EGGS (eggs.ts): one for each, with the egg's own name and sentence, and one for all of them. Two more are hidden because they would give away the 3D-print files.
@@ -190,6 +191,25 @@ export function notesOf(g: { fresh: Award[]; first: boolean }): Note[] {
 /** How many notices are on the screen at most, and how long one stays, s. */
 export const MOST_NOTES = 2, NOTE_S = 6;
 /** Does a count, a firing or the firing of a batch have the picture? `hot`, `show`, `batch`: what the page writes on its body (looktest.ts, rack.ts). `rack`: the box of the batch, which says when its last motor has been fired. */
-export const hotNow = (b: { hot?: string; show?: string; batch?: string }, rack?: { hidden: boolean; done?: string } | null) => b.hot === 'yes' || b.show === 'yes' || (b.batch === 'yes' && !!rack && !rack.hidden && rack.done !== 'yes');
+export const hotNow = (b: { hot?: string; show?: string; batch?: string }, rack?: { hidden: boolean; done?: string } | null) => (b.batch === 'yes' && !!rack && !rack.hidden ? rack.done !== 'yes' /* the report of a batch covers the stand: only its own firing counts */ : b.hot === 'yes' || b.show === 'yes');
+/** The edges of a box on the page, px. */
+export interface Edges { left: number; top: number; right: number; bottom: number }
+/**
+ * Where the notices stand, px from the edges of the page (null: not set). They never lie on what they are about:
+ * beside a small window they stand under it, or over it, and only in a window that fills the page in its lower corner; with the report of a batch on the page at the foot of
+ * the rack (`floor`), because the head of the customer's letter beside it has the medal and the stamp; otherwise in the upper corner of the picture, under the strip that says what to do.
+ * `w`, `h`: the page. `under`: the lower edge of that strip, or 0. `tall`: the height of the notices. On a phone they take the width.
+ */
+export function noteSpot(v: { w: number; h: number; stage: Edges; win?: Edges | null; floor?: Edges | null; under: number; phone: boolean; tall: number }): { left: number | null; right: number; top: number | null; bottom: number | null } {
+  const gap = v.phone ? 8 : 12, box = v.win ?? v.floor ?? v.stage, left = v.phone ? Math.max(8, box.left + 8) : null, right = Math.max(8, v.w - box.right + gap);
+  if (v.win) {
+    const out = { left: v.phone ? Math.max(8, v.win.left) : null, right: Math.max(8, v.w - v.win.right) }, need = v.tall + 2 * gap;
+    if (v.h - v.win.bottom >= need) return { ...out, top: v.win.bottom + gap, bottom: null };
+    if (v.win.top - v.under >= need) return { ...out, top: null, bottom: v.h - v.win.top + gap };
+    return { left, right, top: null, bottom: Math.max(8, v.h - v.win.bottom + gap) };
+  }
+  if (v.floor) return v.phone ? { left: 8, right: 8, top: null, bottom: 8 } : { left, right, top: null, bottom: Math.max(8, v.h - Math.min(v.floor.bottom, v.h) + gap) };
+  return { left, right, top: Math.max(8, v.under + 8, Math.min(v.stage.top + gap, v.h - 160)), bottom: null };
+}
 /** How many of those that wait may come up now. `hot`: something has the picture, and nothing may lie on it; they wait until it is over. */
 export const mayShow = (v: { waiting: number; shown: number; hot: boolean }) => (v.hot ? 0 : Math.max(0, Math.min(v.waiting, MOST_NOTES - v.shown)));

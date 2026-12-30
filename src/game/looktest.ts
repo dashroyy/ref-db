@@ -47,7 +47,7 @@ import { makeFiles } from './failcard.ts';
 import { failureAt, lessonAt } from '../lib/game/failures.ts';
 import { makeSince } from './since.ts';
 import { BACK, makeNews } from './news.ts';
-import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
+import { afterBatch, momentsOf, onBench, rankAhead, type Step } from '../lib/game/next.ts';
 import { seen, type Seen } from '../lib/game/lessons.ts';
 import { hearProps } from './props/cue.ts';
 import { hearFilm } from '../lib/game/filmcues.ts';
@@ -70,7 +70,7 @@ import { makeSound } from './sound.ts';
 import { makeReel } from './sound/reel.ts';
 import { cue, feel } from './sound/cue.ts';
 import { makeFall } from './sound/fall.ts';
-import { LAST, LEAD, LONG, paceAt, VOLUME_KEY, jetMix, loudOf, readVolumes, riseTime, type Volumes } from '../lib/game/acoustics.ts';
+import { LAST, LEAD, LONG, mayRunThrough, paceAt, VOLUME_KEY, jetMix, loudOf, readVolumes, riseTime, type Volumes } from '../lib/game/acoustics.ts';
 import { makeFlow } from './flow.ts';
 import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
 import { airAt, jetOf, loudness, noiseOf, pitchTo, smokeOf } from '../lib/game/exhaust.ts';
@@ -85,7 +85,7 @@ import { makeMaking } from './makepage.ts';
 import { makeHallView } from './hall/view.ts';
 import { makeOf } from '../lib/game/make.ts';
 import { QTY, knownPlan, planOf, termsOf } from '../lib/game/making.ts';
-import { lostOf } from '../lib/game/path.ts';
+import { deliverBlue, keyToPress, lostOf } from '../lib/game/path.ts';
 import { termsFor } from '../lib/game/helper.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, liningOd, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
@@ -113,7 +113,7 @@ import { CALLING_KEY, callingOf, keepCalling, readCall } from '../lib/game/desk.
 import { makeBoard, makeOrders } from './board.ts';
 import { decisionOf, lessonOf } from './campaign.ts';
 import { decidedOf } from '../lib/game/decided.ts';
-import { withMachines } from '../lib/game/workshop.ts';
+import { MACHINES, withMachines } from '../lib/game/workshop.ts';
 import { burstIn } from '../lib/game/burstfirst.ts';
 import { chiefsOf } from '../lib/game/chiefs.ts';
 import { makeChiefSide } from './chiefside.ts';
@@ -359,7 +359,7 @@ function start() {
   /** Expert is on (depth.ts): only then the page has anything about the resonance of the chamber. */
   const deep = () => document.body.dataset.depth !== 'simple'; let inMotor = () => {}; // inMotor: the choices under Show that look inside the motor
   const go = (tab: typeof mode | 'make') => {
-    if (tab === 'range' && noCard()) return; if (tab === 'range') inMotor();
+    if (tab === 'range' && noCard()) return; if (tab === 'range') inMotor(); if (tab !== 'studio') panel.away(); /* a note on where the design came from has done its work */
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; document.body.dataset.show = ''; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     eye.limits(m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd), m === 'studio' ? 9 : 60); ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
@@ -763,7 +763,8 @@ function start() {
   const lose = (title: string, why: string, kind: keyof typeof QUIPS, wait: number, then: (() => void) | null = null) => { lostText = [title, why, quip(kind)]; lostIn = wait; lostFor = then ? 3.4 : 0; after = then; if (!wait) showLost(true); };
   const stepLost = (dt: number) => { if (lostIn > 0) { lostIn -= dt; if (lostIn <= 0) showLost(true); } else if (lostFor > 0) { lostFor -= dt; if (lostFor <= 0) { const f = after; endLost(); f?.(); } } };
   const redesign = (text: string, part: Item | null = null) => h('button', { type: 'button', className: `wide${part ? ' main' : ''}`, textContent: text, onclick: () => { go('studio'); if (part) pick(part); } });
-  const verdict = (title: string, text: string | Node, ...more: Node[]) => { endLost(); $('b-batch').classList.toggle('main', !title); /* the next step stands in the report while it is open */ const v = $('verdict'), had = document.activeElement; v.replaceChildren(); v.hidden = !title; if (title) v.append(h('h2', {}, title), typeof text === 'string' ? h('p', {}, text) : text, ...more); if (title) toStage(); if (had !== document.body && !had?.getClientRects().length) $('b-fire').focus({ preventScroll: true }); /* the button that had the focus has gone */ refit(); };
+  let hotWas = ''; const blueBatch = () => $('b-batch').classList.toggle('main', deliverBlue({ burning: document.body.dataset.hot === 'yes', verdict: !$('verdict').hidden })); /* the next step stands in the report while it is open, and while a motor burns the next step is to watch it */
+  const verdict = (title: string, text: string | Node, ...more: Node[]) => { endLost(); const v = $('verdict'), had = document.activeElement; v.replaceChildren(); v.hidden = !title; if (title) v.append(h('h2', {}, title), typeof text === 'string' ? h('p', {}, text) : text, ...more); if (title) toStage(); blueBatch(); if (had !== document.body && !had?.getClientRects().length) $('b-fire').focus({ preventScroll: true }); /* the button that had the focus has gone */ refit(); };
   /** On a phone the page goes to the picture. */
   const toStage = () => { if (!phone() || manual) return; const r = stage.getBoundingClientRect(), head = document.querySelector('header')!, over = getComputedStyle(head).position === 'fixed' ? head.offsetHeight : 0; if (r.top < over - 4 || r.top > innerHeight * 0.25) scrollTo({ top: scrollY + r.top - over, behavior: reduce ? 'auto' : 'smooth' }); };
   const pageLink = (p: string, text: string) => h('a', { href: `${site}${p}/`, target: '_blank', rel: 'noopener' }, text);
@@ -776,7 +777,7 @@ function start() {
     return { core: n.core, loud: loudOf(jetMix({ dB: loudness(n, dist, angle), hz: n.peakHz * pitchTo(angle), core: n.core, dist, share: 1, slow: 1, humidity: val('w-wet'), inside: false })) }; };
   /** A long burn is run through at the pace that `paceAt` gives. The button is there while it burns. */
   const setRush = (v: boolean) => { rush = v; if (!v && !skip && !range.burst) speedTo = 1; $('b-hurry').setAttribute('aria-pressed', String(v)); label($('b-hurry'), v ? 'Back to normal speed' : 'Run through the burn'); };
-  const rushable = () => !!firing && firing.burnTime > LONG && t > 0 && t < firing.burnTime - 2 && !range.burst;
+  const watched_ = new Set<string>(); /* contracts of which a firing was watched to its end */ const rushable = () => !!firing && mayRunThrough(firing.burnTime, shot === 'own' && !panel.sandbox && watched_.has(panel.order.code)) && t > 0 && t < firing.burnTime - 2 && !range.burst;
   const launch = (again = false) => {
     rack.hide(); again_ = again; told = false; lastLive = null; firedAt = performance.now(); let lead = LEAD; const contract = shot === 'own' && !panel.sandbox;
     if (!again || !firing) {
@@ -881,10 +882,13 @@ function start() {
   press('b-sound', (on) => setVolumes({ ...sound.volumes, on }), sound.volumes.on); $('volumes').hidden = !sound.volumes.on;
   for (const [id, k] of [['vol-all', 'all'], ['vol-range', 'range'], ['vol-place', 'place'], ['vol-tools', 'tools']] as const) { const e = $<HTMLInputElement>(id); e.value = String(sound.volumes[k]); showVal(id, (v) => `${v}%`); e.addEventListener('input', () => setVolumes({ ...sound.volumes, [k]: +e.value })); }
   document.addEventListener('input', (e) => { const q = e.target; if (q instanceof HTMLInputElement && q.type === 'range') feel(q.id, +q.value, +q.min, +q.max, +q.step || 1); });
+  // Ctrl + Enter (⌘ on a Mac) presses the blue key of the bench (keyToPress of lib/game/path.ts). A number that is being typed is taken first, as if the field had been left.
+  addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat || mode === 'range' || at.closest('dialog,#guide,#settings')) return; e.preventDefault(); if (at.matches('input, select')) at.blur();
+    setTimeout(() => { const keys = [...document.querySelectorAll<HTMLButtonElement>('aside.left.studio button')].filter((b) => b.getClientRects().length), b = keyToPress(keys.map((key) => ({ key, blue: key.classList.contains('main'), off: key.disabled || key.getAttribute('aria-disabled') === 'true', check: key.id === 'b-check' }))); if (b) { b.focus({ preventScroll: true }); b.click(); } }); });
   addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=radio], [type=checkbox], [type=range]),select,dialog,#guide')) return; const tab = ({ 1: 'studio', 2: 'make', 3: 'range' } as const)[e.key as '1' | '2' | '3']; if (tab) go(tab); if (at.closest('input,button,a,summary')) return; if (e.key === ' ' && mode === 'range' && !rack.on) { e.preventDefault(); if (!e.repeat) fireOrHurry(); } });
 
   const finishText = () => {
-    const f = firing!; chart(); tellCall(); $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat || unit?.end === 'burned'; label($('b-replay'), f.burnTime > LONG && !f.burst ? 'Replay' : 'Replay in slow motion'); tellStats();
+    const f = firing!; if (shot === 'own' && !panel.sandbox) watched_.add(panel.order.code); chart(); tellCall(); $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat || unit?.end === 'burned'; label($('b-replay'), f.burnTime > LONG && !f.burst ? 'Replay' : 'Replay in slow motion'); tellStats();
     if (shot === 'own') return ownText(f); if (shot === 'guest') return guestText(f);
     const T = temp(), m = taken!.report, w = plan!.report, sum = `${m.peak.v.toFixed(1)} MPa and ${amount(m.impulse.v)} kN·s in ${m.action.v.toFixed(1)} s`;
     if (f.burst) { const why = shot === 'weld' ? `the strength of the wall left under a 0.65\u00a0mm weld flaw. The seam was not X-rayed or proof tested.` : `more than the ${WEAK[f.weakest]} can take. ${shot === 'cracked' ? 'The cracks added burning surface, and a warm charge burns faster still.' : ''}`; verdict('Motor lost', `At ${f.burst.t.toFixed(2)} s the pressure reached ${f.burst.p.toFixed(1)} MPa, ${why}`, shot === 'weld' ? pageLink('make/ndt', 'NDT') : pageLink('make/grain-flaws', 'Grain flaws')); }
@@ -929,7 +933,7 @@ function start() {
       for (const k of deedsOf(o, score)) found.tally(k);
       if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */
       const one = all[firstOf(batch)]; if (one?.result && !one.result.firing.burst) reading = { code: o.code, d: own, q: standOf(own, one.result.firing, back, { seed: 1000 * o.seed + one.i + 1 }).report }; tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name, side.basis.floor?.key.split(',').length) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, side.basis.floor ? () => { const s = scoreOf(o, own, null); return s.state === 'accepted' ? s.lines : null; } : score.lines) : null, duel: duel.inReport(o, own, !!done), decided: decidedOf(score, decisionOf(o.code, side, all)), machines: missionOf(o.code) ? (withMachines(batch, o.qty, lost, shop().owned)?.says ?? '') : '', mission: lessonOf(o.code, side, all, site, { won: career.done.some((q) => q.code === o.code), see: () => chief_.open(o.code), compare: () => report.withChief(o.code) }),
-        moments: momentsOf(past, career, done, money), next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
+        rank: done ? rankAhead(past, career) : '', moments: momentsOf(past, career, done, money, { deals: shop().all.deals.length, cheapest: Math.min(...MACHINES.map((m) => m.price)) }), next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
     });
   };
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
@@ -1000,7 +1004,7 @@ function start() {
       if (studio.step(dt)) busy = true; if (Math.abs(1.05 - expo) > 2e-3) { expo += (1.05 - expo) * 0.2; busy = true; }
     } else {
       if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
-      const hot = firing && t > -20 && !ended() ? 'yes' : ''; if ((document.body.dataset.hot ?? '') !== hot) document.body.dataset.hot = hot; const canRush = rushable(); if ($('b-hurry').hidden === canRush) { $('b-hurry').hidden = !canRush; if (!canRush && rush) setRush(false); } if (rush && !skip) speedTo = paceAt(firing!, t, gone() ? [gone()!.t] : []);
+      const hot = firing && t > -20 && !ended() ? 'yes' : ''; if ((document.body.dataset.hot ?? '') !== hot) document.body.dataset.hot = hot; if (hotWas !== hot) { hotWas = hot; blueBatch(); } const canRush = rushable(); if ($('b-hurry').hidden === canRush) { $('b-hurry').hidden = !canRush; if (!canRush && rush) setRush(false); } if (rush && !skip) speedTo = paceAt(firing!, t, gone() ? [gone()!.t] : []);
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed, fast = !skip && speed > 1.05; t += h; if (firing) autoScale(!!heat && !firing.burst && t > firing.burnTime + 1);
       const heard = breathe(), dist = heard.dist, before = range.scene.children.length, hit = range.step(h, t, firing, Fref(), calm, heat, fast ? dt : h);
       if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; fall.take(range.scene.children.slice(before)); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 3.4); }
@@ -1076,7 +1080,7 @@ function start() {
   };
   const bare = ({ name: _n, paint: _p, make: _m, ...d }: MotorDesign) => JSON.stringify(d);
   let blue: ReturnType<typeof makePath>['blue'] = () => null; const panel = makePanel({
-    blue: () => blue(),
+    blue: () => blue(), delivered: () => { const s = onBench(board.career(), panel.order.code, dayOf()); return s && { say: s.say, button: s.step.button, go: () => follow(s.step) }; },
     site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: (to) => learn.open(to ? 'files' : 'lessons'), file: (key) => files.open(key), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
     mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-sandbox').hidden = !v; if (!v) newOrder(); addressNow(); num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); },
     trial, lead: (to) => lead(to), facts: () => { const p = parts()[item]; panel.show(item, p.name, p.rows, p.page); making_.update(); }, batch: () => batchOf(), say, start: (t) => start_.open(t),
@@ -1091,7 +1095,7 @@ function start() {
   // the Make tab. In a lesson the batch is that of the contract
   const benchFloor = () => (!panel.sandbox ? ownFloor() : panel.lesson ? undefined : shop().floorFor('sandbox')), batchOf = () => (panel.asked ? termsFor(panel.asked.q, panel.qty, benchFloor()) /* a draft of the helper is planned for what it was asked for */ : termsOf(panel.sandbox && !failureAt(panel.lesson) ? (panel.lesson ? lessonAt(panel.lesson)?.qty ?? QTY.start : panel.qty) : null, terms(), benchFloor())), making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson, ...(!panel.sandbox && panel.misses === 0 ? { charge: ref.propMass } : {}) }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit(), lead: (to) => lead(to) });
   // saved designs, the motors to start from, and the search
-  const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty, undefined, shop().floorFor('sandbox')), now: () => panel.design, order: () => panel.order, sandbox: () => panel.sandbox, site, load: (d, head, asked) => { panel.toSandbox(d, head, asked); if (mode !== 'studio' || making) go('studio'); select(null); } });
+  const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty, undefined, shop().floorFor('sandbox')), now: () => panel.design, order: () => panel.order, sandbox: () => panel.sandbox, site, load: (d, head, asked) => { panel.toSandbox(d, head, asked); if (mode !== 'studio' || making) go('studio'); select(null); }, use: (d, head) => { if (mode !== 'studio' || making) go('studio'); select(null); panel.toOrder(d, head); } });
   if (community.on) { const b = h('button', { type: 'button', id: 'b-post', title: 'Share this design with other players. It goes on the page Community of the company window', onclick: () => community.share() }, shareIcon(), 'Share'); $('b-save').after(b); }
   $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); if (name) panel.keepCredit(); tell(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };
   // the design studies (study.ts). They ask the same day of the shop, the same batch and the same lines as Make and the check
