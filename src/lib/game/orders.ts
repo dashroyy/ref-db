@@ -18,13 +18,13 @@ import { areaRatio, machFromPressure } from '../nozzle.ts';
 import { CONTRACT, SCATTER, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, heldMount, isWide, maxExpected, rangeOf, review, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
 import { bondOf } from './heat.ts';
 import { bothWalls } from './hotwall.ts';
-import { basisOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
+import { basisOf, makeOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
 import { fire, grainOd, isPlain, metalOf, pinsOf, portToThroat, propOf, ringOf, P_AMB, type Firing, type MotorDesign } from './motor.ts';
 import { scaledMount, type Mount } from './mount.ts';
 import { pinHolds, pinRoom } from './pins.ts';
 import { USES } from './contractwords.ts';
 import { missionAt, missionOf, specialAt, specialOf } from './missions.ts';
-import { LOST, compare, weighed } from './score.ts';
+import { LOST, SPAN, compare, weighed } from './score.ts';
 import { BOLT_AREA, BOLT_CLASS } from './stock.ts';
 
 export type Level = Order['level'];
@@ -32,6 +32,7 @@ export type Level = Order['level'];
 export const LEVELS: Record<Level, { name: string; about: string; slack: number }> = {
   0: { name: 'First contract', about: 'The first contract, the same for everyone', slack: 0.1 }, 1: { name: 'Routine', about: 'Easy: plenty of room in every limit', slack: 0.15 },
   2: { name: 'Demanding', about: 'Harder: little room in the limits', slack: 0.08 }, 3: { name: 'Severe', about: 'Hard: hardly any room in the limits', slack: 0.04 },
+  4: { name: 'Expert', about: 'For experts: hardly any room, and a rival that is hard to beat', slack: 0.04 }, // what is different there: EXPERT
 };
 export interface Customer { name: string; mark: string; hue: number }
 export const CUSTOMERS = {
@@ -84,7 +85,7 @@ export const codeFor = (level: Level, seed: number) => (level ? `${level}-${seed
 export const codeOf = (o: Pick<Order, 'level' | 'seed'>) => codeFor(o.level, o.seed);
 /** A code out of what a player types or pastes: the code itself, or a link with #c= and the code. Null if it is none. */
 export function readCode(text: string): { level: Level; seed: number } | null {
-  const s = String(text).trim().toLowerCase(), m = /(?:^|#c=)([0-3cx])-([0-9a-z]{1,5})$/.exec(s.length < 400 ? s : ''); if (!m) return null; if (m[1] === 'c' || m[1] === 'x') { const o = (m[1] === 'c' ? missionOf(`c-${m[2]}`) : specialOf(`x-${m[2]}`))?.order; return o ? { level: 0, seed: o.seed } : null; } const level = +m[1] as Level;
+  const s = String(text).trim().toLowerCase(), m = /(?:^|#c=)([0-4cx])-([0-9a-z]{1,5})$/.exec(s.length < 400 ? s : ''); if (!m) return null; if (m[1] === 'c' || m[1] === 'x') { const o = (m[1] === 'c' ? missionOf(`c-${m[2]}`) : specialOf(`x-${m[2]}`))?.order; return o ? { level: 0, seed: o.seed } : null; } const level = +m[1] as Level;
   return level ? { level, seed: parseInt(m[2], 36) } : m[2] === CONTRACT.code.slice(2) ? { level, seed: CONTRACT.seed } : null;
 }
 const seedFrom = (...k: number[]) => Math.floor(stream(k[0], ...k.slice(1))() * SEEDS);
@@ -95,9 +96,13 @@ export function dailyOf(date: string): { level: Level; seed: number } {
 }
 /** The kind of an order, before it is made. */
 export const briefOf = (level: Level, seed: number): BriefKey => (level ? stream(seed, level, 4)() < FIRST_SHARE ? 'first' : KEYS[Math.floor(stream(seed, level, 1)() * KEYS.length)] : (missionAt(seed) ?? specialAt(seed) ?? { order: CONTRACT }).order.brief);
-/** Three orders to choose from, one of each level and all of a different kind. */
+/** Three orders to choose from, one of each level from 1 to 3 and all of a different kind. The fourth offer, for experts, is expertOf: these three stay what they were before there was a level 4. */
 export function offersOf(seed: number): { level: Level; seed: number }[] {
   const out: { level: Level; seed: number }[] = [], kinds = new Set<BriefKey>(); for (const level of [1, 2, 3] as Level[]) for (let go = 0; ; go++) { const s = seedFrom(seed, level, go), k = briefOf(level, s); if (kinds.has(k)) continue; kinds.add(k); out.push({ level, seed: s }); break; } return out;
+}
+/** The offer at level 4 that goes with those three: of another kind than any of them. */
+export function expertOf(seed: number): { level: Level; seed: number } {
+  const kinds = new Set(offersOf(seed).map((q) => briefOf(q.level, q.seed))); for (let go = 0; ; go++) { const s = seedFrom(seed, 4, go); if (!kinds.has(briefOf(4, s))) return { level: 4, seed: s }; }
 }
 
 // ---- the sizes of a motor ----
@@ -170,11 +175,11 @@ function aftFor(r: Dice, short: boolean): Pick<Idea, 'nozzles' | 'submerged' | '
   const u = r(), v = r(), n = pick(r, [2, 3, 4, 4, 6]), s = pick(r, [0.15, 0.2, 0.25]), c = pick(r, [0.7, 0.8, 0.8, 0.9]), at = short ? [0.2, 0.4, 0.4] : [0.03, 0.06, 0.15]; return { ...(u < at[0] ? { nozzles: n } : u < at[1] ? { submerged: s } : {}), ...(v < at[2] ? { contour: c } : {}) };
 }
 /** Boost ÷ sustain thrust, at least, for each level; and how even the sustain has to be. In the length that these orders allow, a motor with one shape from end to end gets to about 2 (a search over all of them checked it), and one with slots near the nozzle to 3 and more. */
-export const BOOST: Record<Level, number> = { 0: 0, 1: 2.3, 2: 2.4, 3: 2.5 }, SUSTAIN = 2;
+export const BOOST: Record<Level, number> = { 0: 0, 1: 2.3, 2: 2.4, 3: 2.5, 4: 2.5 }, SUSTAIN = 2;
 /** The special lines that a level can add to those of a kind, and how many it adds: with more than four special lines nobody can keep them in mind. */
 const MORE: Extra['key'][] = ['skin', 'thrust', 'wear', 'length'], MOST = 4;
-export const demandsIn = (level: Level, B: Brief) => (level ? (B.own?.length ?? 0) + Math.min(level - 1, MOST - (B.own?.length ?? 0)) : 0);
-const TEMPS: Record<Level, [number, number][]> = { 0: [[-40, 60]], 1: [[-20, 50], [-30, 50], [-40, 60]], 2: [[-40, 60], [-46, 60]], 3: [[-46, 63], [-54, 71]] };
+export const demandsIn = (level: Level, B: Brief) => (level ? (B.own?.length ?? 0) + Math.min(Math.min(level, 3) - 1, MOST - (B.own?.length ?? 0)) : 0); // level 4 asks what level 3 asks: more lines would be more to read, and no harder (a search over 30 orders found that the lines a level adds hardly ever hold a good motor back)
+const TEMPS: Record<Level, [number, number][]> = { 0: [[-40, 60]], 1: [[-20, 50], [-30, 50], [-40, 60]], 2: [[-40, 60], [-46, 60]], 3: [[-46, 63], [-54, 71]], 4: [[-46, 63], [-54, 71]] };
 const up = (v: number, step: number) => +(Math.ceil(v / step - 1e-9) * step).toFixed(4), down = (v: number, step: number) => +(Math.floor(v / step + 1e-9) * step).toFixed(4);
 /** Two figures, rounded down. */
 const twoDown = (v: number) => down(v, 10 ** (Math.floor(Math.log10(v)) - 1));
@@ -186,14 +191,56 @@ const OTHERS: [mat: string, route: RouteKey, looks: Look[]][] = [['s4130', 'bar'
 /** The points that the best of them has to reach against a rival, before the call. A real design gets about ten points further, because it changes the charge as well: so no order is hopeless, and none is a gift. */
 const BEATEN: [number, number] = [70, 87];
 /** What those other cases would bid. It is an estimate without another firing: wall and insulation are sized for the hot firing of the rival, and the charge is as long as its new diameter asks for. */
-function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] {
+function casesOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis, spare = SPARE): { most: number; all: { d: MotorDesign; b: Basis; looks: Look[]; bare: number; limit: number }[] } {
   const hot = fire(d0, { tempC: o.tHot, holds: true }, bb), most = maxExpected(d0, hot).p, less = (1.01 * o.impulse) / Math.min(...basis.impulse), skin = o.extra.find((e) => e.key === 'skin')?.limit ?? 999; // `less`: the rival gives more than the order asks for
-  return OTHERS.flatMap(([mat, route, looks]) => {
-    let d = setMake(choose(choose(choose(choose(d0, 'caseMat', mat), 'joint', 'thread'), 'closureMat', 'al'), 'coneMat', 'gphen'), { route, look: looks[0], proof: 0, charge: 'none' }); const limit = caseLimit(d, o); d = put(d, 'wall', wallFor(d, 1.005 * o.burstFactor, most)); const [tube, ends, early] = linersFor(d, { ...hot, insul: SPARE }, Math.min(0.97 * limit, 0.985 * skin), 5); d = put(put(d, 'insulation', tube), 'endInsulation', ends); if (d.hotInsulation) d = put(d, 'hotInsulation', early);
+  return { most, all: OTHERS.map(([mat, route, looks]) => {
+    let d = setMake(choose(choose(choose(choose(d0, 'caseMat', mat), 'joint', 'thread'), 'closureMat', 'al'), 'coneMat', 'gphen'), { route, look: looks[0], proof: 0, charge: 'none' }); const limit = caseLimit(d, o); d = put(d, 'wall', wallFor(d, 1.005 * o.burstFactor, most)); const [tube, ends, early] = linersFor(d, { ...hot, insul: spare }, Math.min(0.97 * limit, 0.985 * skin), 5); d = put(put(d, 'insulation', tube), 'endInsulation', ends); if (d.hotInsulation) d = put(d, 'hotInsulation', early);
     const volume = isPlain(d) ? burnBackOf(d, 30).propVolume : bb.propVolume + (Math.PI / 4) * (grainOd(d) ** 2 - grainOd(d0) ** 2) * d.grainLength; // of a charge that changes along the way only the outside is counted anew
     d = put(d, 'grainLength', (d.grainLength * less * bb.propVolume) / volume); if (d.port.kind !== 'end') d = put(d, 'throatD', d.throatD * Math.sqrt(less)); const seen = (insul: number) => bothWalls(d, { ...hot, insul }, bb.web, limit), walls = seen(1), bare = walls.bare.peak, b: Basis = { ...basis, impulse: basis.impulse.map((v) => v * less), charge: basis.charge * less, limit, bare: [bare, bare, bare], walls: [walls, walls, walls], thin: seen(1 - 3 * SCATTER.insul), thick: seen(1 + 3 * SCATTER.insul), fast: null };
-    return [d, boltsFor(choose(d, 'joint', 'flange'), 1.01 * o.burstFactor * most)].flatMap((e) => looks.flatMap((look) => (bare > limit ? (['none', 'both'] as ChargeLook[]) : (['none'] as ChargeLook[])).map((charge) => bidOf(setMake(e, { look, charge }), o, bb, b, 300)))).filter((v) => v.lost < 0.03);
-  });
+    return { d, b, looks, bare, limit };
+  }) };
+}
+function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] {
+  const { most, all } = casesOf(d0, o, bb, basis);
+  return all.flatMap(({ d, b, looks, bare, limit }) => [d, boltsFor(choose(d, 'joint', 'flange'), 1.01 * o.burstFactor * most)].flatMap((e) => looks.flatMap((look) => (bare > limit ? (['none', 'both'] as ChargeLook[]) : (['none'] as ChargeLook[])).map((charge) => bidOf(setMake(e, { look, charge }), o, bb, b, 300)))).filter((v) => v.lost < 0.03));
+}
+
+// ---- level 4: a rival that has done its homework ----
+
+/** What is different at level 4, in one sentence for the board, the card and the report. The rules that go with it are in score.ts (STRICT) and workshop.ts. */
+export const EXPERT = 'The rival has already chosen its best case and its best checks, so the easy wins are gone.';
+/** What a bid is worth to the customer of an order, in the points of the score against `ref`, but without the two ends of each scale: so two bids that would both have 0 or both 100 points still differ. A share of lost motors below what the score counts for a rival is worth no more. */
+const worth = (o: Order, ref: Bid, b: Bid) => (['mass', 'cost', 'days'] as const).reduce((v, k) => v + (o.weights[k] * 0.5 * (1 - b[k] / ref[k])) / SPAN[k], 0) + o.weights.reliability * 0.5 * Math.log2(Math.max(LOST.rival[0], ref.lost) / Math.max(LOST.rival[0], b.lost));
+/** The same motor in the other plain cases, with a thread and with a bolted flange, and what each would bid without an inspection: estimates of casesOf, not yet checked. `spare`: how well its insulation has to hold at the least. */
+function plainCases(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis, spare = SPARE): { e: MotorDesign; b: Bid }[] {
+  const { most, all } = casesOf(d0, o, bb, basis, spare); return all.flatMap(({ d, b, looks }) => [d, boltsFor(choose(d, 'joint', 'flange'), 1.01 * o.burstFactor * most)].map((v) => { const e = setMake(v, { look: looks[0], charge: 'none' }); return { e, b: bidOf(e, o, bb, b, 300) }; }));
+}
+/** Another motor that meets every line of an order: the charge and the nozzle of its rival in another plain case, of another material. Null if no such case does. A level-4 order is only made if there is one, so it never hangs on its rival's motor alone. */
+export function alsoMeets(o: Order): MotorDesign | null {
+  const d = o.rival.design, bb = burnBackOf(d, FINE), mat = d.caseMat ?? 'd6ac', { most, all } = casesOf(d, o, bb, basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)));
+  for (const c of all) if ((c.d.caseMat ?? 'd6ac') !== mat) for (const e of [c.d, boltsFor(choose(c.d, 'joint', 'flange'), 1.01 * o.burstFactor * most)]) if (review(e, burnBackOf(e), o).pass) return e;
+  return null;
+}
+/** A rival of level 4 sizes its insulation for one that holds 90% as well as drawn, like every rival, or for one that holds 96%: thinner and lighter, and a few more motors are lost to heat. It takes what pays. */
+const TRIM = 0.96, BEST = 4;
+/**
+ * The order of level 4 out of a first motor and the lines written round it. At levels 1 to 3 the rival keeps the case that was drawn for it and the first inspection plan that loses a few motors in a hundred, and it only counts if another plain case would beat it (BEATEN).
+ * Here the rival does what a careful bidder does. It looks at its own motor and at the same motor in every other plain case; the BEST of them that really meet every line each get the inspection plan and the proof test that pay most; and of all those bids it sends in the one that this customer's weights like best.
+ */
+function sharper(d: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Order | null {
+  if (!review(d, bb, o).pass) return null; const some = 500, first = { e: d, b: bidOf(d, o, bb, basis, 300) }, ref = first.b, of = (b: Bid) => worth(o, ref, b), bids: Bid[] = [];
+  const all = [first, ...plainCases(d, o, bb, basis), ...plainCases(d, o, bb, basis, TRIM)].sort((p, q) => of(q.b) - of(p.b)); let built = 0;
+  for (const c of all) {
+    if (built >= BEST) break; const e0 = c.e, ebb = e0 === d ? bb : burnBackOf(e0, FINE); if (e0 !== d && !review(e0, ebb, o).pass) continue; built++;
+    // one choice of the plan after the other: how the case is inspected (as far as the joints stay as strong as drawn), how the charge is, and a proof test
+    const eb = e0 === d ? basis : basisOf(e0, ebb, o.tCold, o.tHot, caseLimit(e0, o)), burns = Math.max(...eb.bare) > eb.limit, bid = (e: MotorDesign) => { const b = bidOf(e, o, ebb, eb, some); if (b.lost >= LOST.rival[0] && b.lost <= MANY) bids.push(b); return b; };
+    let best = bid(e0); const tryAll = (plans: Partial<Make>[]) => { let top = best; for (const m of plans) { const e = setMake(best.design, m); if (e.jointEff !== e0.jointEff) continue; const b = bid(e); if (of(b) > of(top)) top = b; } best = top; };
+    tryAll(looksFor(makeOf(e0).route).filter((look) => look !== makeOf(e0).look).map((look) => ({ look }))); if (burns) tryAll((['bore', 'xray', 'both'] as ChargeLook[]).map((charge) => ({ charge }))); tryAll([{ proof: 1.1 }]);
+  }
+  if (!bids.length) return null; bids.sort((a, b) => of(b) - of(a));
+  // the bid is worked out like the one of a player, so that the same motor has the same bid; one whose share of lost motors then leaves what the score counts for a rival gives way to the next
+  for (const b of bids.slice(0, 4)) { const e = b.design, own = bidOf(e, o); if (own.lost < LOST.rival[0] || own.lost > MANY || !review(e, burnBackOf(e), o).pass) continue; const order: Order = { ...o, rival: { design: e, mass: own.mass, cost: own.cost, days: own.days, lost: own.lost } }; return alsoMeets(order) ? order : null; }
+  return null;
 }
 
 /** A motor that is sized already, with as much more insulation as SPARE asks for: its length and its throat still changed after the insulation was sized. Null where the thickest that the case has room for does not do, or if it does not come to an end. */
@@ -225,6 +272,7 @@ function draft(level: Level, seed: number, go: number): Order | null {
   const o: Order = { ...limits, code: codeFor(level, seed), seed, level, customer: B.customer, brief: key, title, text, why, qty, impulse, areaRatio: two || end ? NO_AREA : up(is('area') * (1 + s), 0.05), burstFactor, extra: special.map((k) => ({ key: k, limit: side[k]() })), weights: B.weights, ...(noPrint ? { noPrint: true as const } : {}) };
   // what is inspected and tested, in any order: the first plan that loses a few motors in a hundred. It leaves the joint efficiency as it is, and a look at the charge is only worth it where a crack can burn through
   const basis = basisOf(d, bb, tCold, tHot, caseLimit(d, o)), burns = Math.max(...basis.bare) > basis.limit, few = two || end ? FEWEST : FEW, some = two || end ? 1200 : 500, bid = (e: MotorDesign, n?: number) => bidOf(e, o, bb, basis, n), fits = (b: Bid) => b.lost >= few && b.lost <= MANY;
+  if (level === 4) return sharper(d, o, bb, basis);
   const plans = looksFor(route).flatMap((l) => (['none', ...(burns ? ['bore', 'xray', 'both'] : [])] as ChargeLook[]).flatMap((charge) => [0, 1.1].map((proof) => ({ at: r(), e: setMake(d, { look: l, proof, charge }) })))).filter((v) => v.e.jointEff === d.jointEff); if (bid(plans[0].e, some).lost < few || bid(plans[plans.length - 1].e, some).lost > MANY) return null; plans.sort((p, q) => p.at - q.at); // the first plan checks the least, and the last one the most: together they nearly always show at once that no plan fits
   let others: Bid[] | null = null; const beaten = (b: Bid) => { const v = Math.max(0, ...(others ??= othersOf(d, o, bb, basis)).map((q) => weighed(compare({ ...o, rival: b }, q)))); return v >= BEATEN[0] && v <= BEATEN[1]; };
   for (const { e } of plans) {

@@ -49,7 +49,7 @@ export interface Bid { design: MotorDesign; mass: number; cost: number; days: nu
  * `added`: an order that is written by hand takes a printed or a deposited case. Without it such an order is made by the four usual routes, as every one of them was before there were the two.
  */
 export interface Order {
-  code: string; seed: number; level: 0 | 1 | 2 | 3; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; why?: Why;
+  code: string; seed: number; level: 0 | 1 | 2 | 3 | 4; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; why?: Why;
   od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true; noPrint?: true;
 }
 /** Does this order take a case that is printed or deposited? The drawn orders do, if the customer does not say no, and the rival never bids one. The demonstration and the nine contracts of the campaign do not: their medals stay what they were. */

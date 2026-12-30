@@ -101,7 +101,8 @@ test('the rival can be beaten: another plain case for the same charge gets furth
 test('codes go out and come back, also out of a link, and nonsense is no code', () => {
   for (const o of ORDERS) assert.deepEqual(readCode(o.code), { level: o.level, seed: o.seed }); for (const s of [0, 1, 35, 36, SEEDS - 1]) { const c = codeFor(2, s); assert.match(c, /^2-[0-9a-z]{5}$/); assert.deepEqual(readCode(c), { level: 2, seed: s }); }
   assert.equal(codeOf(ORDERS[0]), ORDERS[0].code); assert.deepEqual(readCode('https://rocketengdatabase.com/game/#c=2-k3f9a'), readCode('2-k3f9a')); assert.deepEqual(readCode('  3-K3F9A '), { level: 3, seed: parseInt('k3f9a', 36) }); assert.deepEqual(readCode('1-7'), { level: 1, seed: 7 }); assert.deepEqual(readCode('0-demo'), { level: 0, seed: CONTRACT.seed });
-  for (const t of ['', '2', '4-k3f9a', '2-', '2-k3f9ab', '2 k3f9a', 'x2-k3f9a', '0-k3f9a', '#d=2-k3f9a', '2-k3f9a.', 'c=2-k3f9a#', '2-ä', 'a'.repeat(5000)]) assert.equal(readCode(t), null, t);
+  assert.deepEqual(readCode('4-k3f9a'), { level: 4, seed: parseInt('k3f9a', 36) }); // level 4 came in January 2027
+  for (const t of ['', '2', '5-k3f9a', '2-', '2-k3f9ab', '2 k3f9a', 'x2-k3f9a', '0-k3f9a', '#d=2-k3f9a', '2-k3f9a.', 'c=2-k3f9a#', '2-ä', 'a'.repeat(5000)]) assert.equal(readCode(t), null, t);
 });
 
 test('the daily order follows the day of the week, and is the same as its code', () => {
