@@ -123,7 +123,7 @@ import { SERVICE } from '../data/league.ts';
 import { member } from './league.ts';
 import { makeCommunity, shareIcon } from './community.ts';
 import { makeFlyoff } from './flyoff.ts';
-import type { ShowSound } from './flyoffscene.ts';
+import type { RangeStage, ShowSound } from './flyoffscene.ts';
 import { logo } from './logo.ts';
 import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
@@ -948,7 +948,14 @@ function start() {
       pop(pan) { sound.thing('panic.pop', 14, pan); }, stop() { if (!going) return; going = false; sound.still(0.3); sound.at(mode === 'range'); },
     };
   };
-  const flyoff = makeFlyoff({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark ?? readMark(null) }), found: (then) => firm().edit(then), logo: (m, size) => logo(m, size), bench: () => panel.design, table: () => member().token, low: () => q === 'low' || phone(), calm: () => reduce || calm, sound: flySound, board: () => board.open('contracts'),
+  /** The cut scene of the fly-off is filmed at the range itself: it gets the scene, the camera and the picture for as long as it runs, and the loop of the page draws nothing of its own meanwhile. Afterwards everything is as it was. */
+  const flyStage = (): RangeStage | null => { try {
+    const tab = making ? 'make' : mode, was_ = { fov: cam.fov, near: cam.near, far: cam.far }; go('range'); frame(0.02, true); /* one picture as always: the light and the exposure of this hour are set */ const r = theRange(), fog = r.scene.fog as THREE.FogExp2, dens = fog.density; document.body.dataset.fly = 'yes';
+    return { scene: r.scene, cam, guests: r.guests, box: stage, low: q === 'low' || phone(), run: (f) => { flyFrame = f; }, step: (dt) => { r.step(dt, -1e9, null, 1, reduce || calm, null, dt); }, haze: (k) => { fog.density = dens * k; },
+      draw: () => { renderer.shadowMap.needsUpdate = true; if (shade) shade.draw(renderer, cam, true); r.draw(cam, canvas.height); compose(); },
+      leave: () => { flyFrame = null; delete document.body.dataset.fly; fog.density = dens; Object.assign(cam, was_); cam.updateProjectionMatrix(); r.setDesign(shotDesign()); go(tab); wake(20); } };
+  } catch (e) { console.error(e); return null; } };
+  const flyoff = makeFlyoff({ stage: flyStage, service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark ?? readMark(null) }), found: (then) => firm().edit(then), logo: (m, size) => logo(m, size), bench: () => panel.design, table: () => member().token, low: () => q === 'low' || phone(), calm: () => reduce || calm, sound: flySound, board: () => board.open('contracts'),
     open: (d, say) => { for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); panel.toSandbox(d, say); if (mode !== 'studio' || making) go('studio'); select(null); } });
   const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest, curve: (date) => toCurve(date), duel: () => duel.row(), community: (into) => community.page(into), flyoff: { card: () => flyoff.card(), career: () => flyoff.career() } }); $('b-board').onclick = () => board.open();
   watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }, () => member().token); // in the bar along the foot, and in words above the weekly table
@@ -994,7 +1001,7 @@ function start() {
   let orderIs = ''; const newOrder = () => { const o = panel.order; addressNow(); temps.contract = tempOf(o, 0); watched = null; if (o.code === orderIs) return; orderIs = o.code; $('call').dataset.state = ''; rack.clear(); if (whose() === 'contract') setTemp(temps.contract); };
 
   // ---- the loop ----
-  let dev = 0, acc = 0, n = 0, fps = 0, was = performance.now(), told = false;
+  let dev = 0, acc = 0, n = 0, fps = 0, was = performance.now(), told = false, flyFrame: ((dt: number) => void) | null = null; // flyFrame: the cut scene of the fly-off has the picture
   const A = new THREE.Vector3(), B = new THREE.Vector3(), off = new THREE.Vector3();
   let drawn = 0, since = 0;
   /** One step of everything, and the picture of it. With `draw` null the picture is left as it is when nothing in it has changed. Returns true if it was drawn. */
@@ -1041,6 +1048,7 @@ function start() {
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
   const tick = () => {
+    if (flyFrame) { const now = performance.now(), dt = Math.min(0.1, (now - was) / 1000); was = now; drew = false; if (!document.hidden) flyFrame(dt); return; }
     if (rack.on || guide.film.on) { tellBar(); was = performance.now(); drew = false; pace?.rest(); return; } // the batch covers the picture
     const now = performance.now(), ms = now - was, dt = Math.min(0.1, ms / 1000), run = drew; was = now; drew = false; if (document.hidden) { pace?.rest(); return; }
     drew = frame(dt, null); num('fps-now', drew ? '' : ', resting now');

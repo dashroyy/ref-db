@@ -14,13 +14,13 @@ import { cleanName } from '../lib/game/naming.ts';
 import { GENERATOR } from '../lib/game/orders.ts';
 import { patch } from './awards.ts';
 import { h, idle, svg } from './dom.ts';
-import { showFlyoff, type Ranked, type ShowRow, type ShowSound } from './flyoffscene.ts';
+import { showFlyoff, type Ranked, type RangeStage, type ShowRow, type ShowSound } from './flyoffscene.ts';
 import { tally } from './found.ts';
 
 export interface FlyHooks {
   service: string; /** The company of this browser: its name, '' while it has none, and its logo. */ company(): { name: string; mark: Mark }; /** The window for the name and the logo. `then`: when it has closed. */ found(then: () => void): void; logo(m: Mark, size: number): Node;
   /** The motor on the bench. */ bench(): MotorDesign; /** Puts a motor on the bench of the sandbox, with a line that says what it is. */ open(d: MotorDesign, say: string): void; /** The key of the company on the weekly table, if it has joined: there its name is its own. */ table(): string;
-  /** Fewer puffs and clouds: the picture is on Low, or this is a phone. */ low(): boolean; /** Less movement is set. */ calm(): boolean; /** The sound of the game for a motor, if there is any. */ sound?(d: MotorDesign): ShowSound | undefined; /** Opens the board at the contracts. */ board(): void; now?(): number;
+  /** Fewer puffs and clouds: the picture is on Low, or this is a phone. */ low(): boolean; /** Less movement is set. */ calm(): boolean; /** The sound of the game for a motor, if there is any. */ sound?(d: MotorDesign): ShowSound | undefined; /** Opens the board at the contracts. */ board(): void; now?(): number; /** The range of the game, for the cut scene to be filmed at. */ stage?(): RangeStage | null;
 }
 /** Why something was not done, in words that can be shown. `shut`: the service is an older one, without the fly-off. `never`: it will not be taken later either. `looks`: it is the name or the logo. */
 type No = Error & { shut?: boolean; never?: boolean; looks?: boolean };
@@ -89,13 +89,13 @@ export function makeFlyoff(hooks: FlyHooks) {
   /** The field as it stands, with the player's own motor in it. */
   const watchNow = async () => {
     const e = entryNow(store(), now()); if (!e || busy) return; busy = 'field'; paint(); const c = await companies(e.week, e.code, e.at);
-    fieldNow(e.week, c.rows, (all) => { busy = ''; paint(); if (!all.some((r) => r.own)) { say('Your motor could not be flown here. Enter it again.', true); return; } const q = rowsFor(all); tally('flyoff-watched'); showFlyoff({ ...q, all: q.ranking, title: 'Weekly fly-off', sub: `${classOf(e.week).od} mm class, ${sayWeek(e.week)}. The field so far${c.reached ? '' : ', without the other companies: the service cannot be reached'}`, final: false, low: hooks.low(), calm: hooks.calm(), logo: hooks.logo, sound: soundFor(e.code) }); });
+    fieldNow(e.week, c.rows, (all) => { busy = ''; paint(); if (!all.some((r) => r.own)) { say('Your motor could not be flown here. Enter it again.', true); return; } const q = rowsFor(all); tally('flyoff-watched'); showFlyoff({ ...q, all: q.ranking, title: 'Weekly fly-off', sub: `${classOf(e.week).od} mm class, ${sayWeek(e.week)}. The field so far${c.reached ? '' : ', without the other companies: the service cannot be reached'}`, final: false, low: hooks.low(), calm: hooks.calm(), logo: hooks.logo, sound: soundFor(e.code), closed: () => hooks.board(), stage: hooks.stage, motor: readShared(e.code) }); });
   };
   /** The final of a week that is kept, once more. */
   const watchFinal = (f: Final) => {
     if (!f.rows.length) return; const rows: ShowRow[] = [...f.rows].sort((a, b) => a.place - b.place || (a.own ? -1 : 0)).map((r) => ({ id: r.id, name: r.name, mark: r.mark, place: r.place, flight: r.flight, own: !!r.own, rival: !!r.rival })), all: Ranked[] = rows.map((r) => ({ place: r.place, name: r.name, mark: r.mark, top: r.flight.top, fail: !!r.flight.fail, own: r.own, rival: r.rival }));
     tally('flyoff-final'); keep(seenFinal(store(), f.week)); dropNote(); paint();
-    showFlyoff({ rows, all, title: 'Weekly fly-off', sub: `${classOf(f.week).od} mm class, ${sayWeek(f.week)}. The final`, final: true, low: hooks.low(), calm: hooks.calm(), logo: hooks.logo, reward: () => rewardNodes(f), sound: soundFor(null) });
+    showFlyoff({ rows, all, title: 'Weekly fly-off', sub: `${classOf(f.week).od} mm class, ${sayWeek(f.week)}. The final`, final: true, low: hooks.low(), calm: hooks.calm(), logo: hooks.logo, reward: () => rewardNodes(f), sound: soundFor(null), closed: () => hooks.board(), stage: hooks.stage, motor: null });
   };
 
   // ---- the turn of the week: a final that is owed is settled once, and a notice offers its cut scene ----

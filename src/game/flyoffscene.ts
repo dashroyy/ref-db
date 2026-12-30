@@ -8,10 +8,14 @@
 // It has its own small renderer, so the bench and the range are left as they are, and it draws nothing while it is paused or closed. On Low and on a phone there are fewer puffs of smoke and fewer clouds, and the staging is the same.
 
 import * as THREE from 'three';
-import { SHOW, flightTime, heightAt, metres, nth, shownAt, stagingOf, type Cue, type Flight } from '../lib/game/flyoff.ts';
+import { CONTRACT } from '../lib/game/contract.ts';
+import { SHOW, airDensity, flightTime, heightAt, metres, nth, shownAt, stagingOf, type Cue, type Flight } from '../lib/game/flyoff.ts';
 import { BLACK, WHITE, contrast, paintsOf, type Mark } from '../lib/game/mark.ts';
+import type { MotorDesign } from '../lib/game/motor.ts';
 import { h, svg } from './dom.ts';
+import { paintName } from './livery.ts';
 import { fontsFor, paintLogo, ready } from './logo.ts';
+import type { rangeSteps } from './range.ts';
 
 /** One rocket of the picture. The rows come in the order of their places: the first one is the winner. */
 export interface ShowRow { id: string; name: string; mark: Mark; place: number; flight: Flight; own?: boolean; rival?: boolean }
@@ -19,118 +23,71 @@ export interface ShowRow { id: string; name: string; mark: Mark; place: number; 
 export interface Ranked { place: number; name: string; mark: Mark; top: number; fail: boolean; own?: boolean; rival?: boolean }
 /** What the sound of the game is asked for: the motor of the leader from lift-off on, moment by moment; a small pop for a motor that fails; and silence at the end. */
 export interface ShowSound { start(): void; frame(t: number, pace: number, dist: number): void; pop(pan: number): void; stop(): void }
+type Yard = ReturnType<typeof rangeSteps> extends Generator<unknown, infer R, unknown> ? R : never;
+/** The range of the game, lent for the cut scene: its scene and its camera; `guests`: its flames, smoke and light for things that are not the motor on the stand; `box`: where its picture stands on the page. `run`: the page asks this for each picture, and draws nothing of its own. `step`: the range lives on by so many s. `haze`: how much of its haze there is, 1 as it was. `leave`: all is as before. */
+export interface RangeStage { scene: THREE.Scene; cam: THREE.PerspectiveCamera; guests: Yard['guests']; box: HTMLElement; low: boolean; run(f: ((dt: number) => void) | null): void; step(dt: number): void; draw(): void; haze(k: number): void; leave(): void }
 export interface ShowHooks {
   rows: ShowRow[]; all: Ranked[]; /** Above the picture: "Weekly fly-off", and the class and the week. */ title: string; sub: string; /** The final of a week, or the field as it stands. */ final: boolean;
-  /** Fewer puffs and clouds. */ low: boolean; /** Less movement: the chart. */ calm: boolean; logo(m: Mark, size: number): Node; /** What the player's place has brought, for the foot of the ranking. */ reward?(): Node[]; sound?: ShowSound; /** It was closed. `seen`: after the winner was shown. */ closed?(seen: boolean): void;
+  /** Fewer puffs and clouds. */ low: boolean; /** Less movement: the chart. */ calm: boolean; logo(m: Mark, size: number): Node; /** What the player's place has brought, for the foot of the ranking. */ reward?(): Node[]; sound?: ShowSound; /** It was closed. `seen`: after the winner was shown. */ closed?(seen: boolean): void; /** The range to film at. Without one, the chart. */ stage?(): RangeStage | null; /** The motor whose flame the rockets have: the player's own, or none for a plain one. */ motor?: MotorDesign | null;
 }
 
 const TAU = 2 * Math.PI, clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a: number, b: number, k: number) => a + (b - a) * k, ease = (k: number) => { const u = clamp(k); return u * u * (3 - 2 * u); };
 const hashOf = (s: string) => { let v = 2166136261; for (let i = 0; i < s.length; i++) v = Math.imul(v ^ s.charCodeAt(i), 16777619) >>> 0; return v; }, dice = (seed: number) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; };
-/** GAME: the rocket of the picture, m; how fast the ground and the clouds pass (the larger, the slower); and the share of the winner's height at which the cloud begins and ends. */
-const LONG = 3.4, RADIUS = 0.23, WARP = 14, CLOUD: [number, number] = [0.1, 0.4], LENS = 24, HALF = 8.4; // LENS: a long lens, so that the rockets at the sides stand as straight as those in the middle. HALF: half the height of what it sees where the rockets are, m
+/** GAME: how fast the ground and the clouds pass (the larger, the slower); and the share of the winner's height at which the cloud begins and ends. */
+const WARP = 14, CLOUD: [number, number] = [0.1, 0.4];
 /** A height as the scenery has it: metres near the ground, and ever more metres in one unit above. */
 const warp = (m: number) => WARP * Math.log(1 + Math.max(0, m) / WARP);
 const short = (name: string, most: number) => (Array.from(name).length > most ? `${Array.from(name).slice(0, most - 1).join('').trimEnd()}…` : name);
 
-// ---- cards: puffs of smoke and clouds, each a flat picture that faces the camera ----
-/** A soft, lumpy puff: only how thick it is. The light comes from the same side on every card. */
-function puffPicture(seed: number): THREE.Texture {
-  const N = 96, c = document.createElement('canvas'), r = dice(seed); c.width = c.height = N; const g = c.getContext('2d')!, px = g.createImageData(N, N), blobs = Array.from({ length: 9 }, (_, i) => ({ x: 0.5 + (i ? 0.2 * (r() - 0.5) * 2 : 0), y: 0.5 + (i ? 0.2 * (r() - 0.5) * 2 : 0), s: i ? 0.1 + 0.09 * r() : 0.2 }));
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let d = 0; for (const b of blobs) { const dx = x / N - b.x, dy = y / N - b.y; d += Math.exp(-(dx * dx + dy * dy) / (2 * b.s * b.s)); } const edge = Math.hypot(x / N - 0.5, y / N - 0.5), a = clamp((d - 0.55) / 1.5) * clamp((0.5 - edge) / 0.12), i = 4 * (y * N + x); px.data[i] = px.data[i + 1] = px.data[i + 2] = 255; px.data[i + 3] = Math.round(255 * a ** 0.8); }
-  g.putImageData(px, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+// ---- a rocket: the same slender test rocket for all, a real thing of painted metal, told apart by its livery ----
+/** GAME: the test rocket of the picture, m: its length and the radius of its body. Near the ground the picture is true to scale. */
+const LONG = 3.2, RADIUS = 0.12, PARTS = { bell: 0.14, tail: 0.2, tube: 1.0, nose: 0.86 }; // the bell of the nozzle, the tail cone, each half of the body tube, the nose: together LONG
+const lathe = (pts: [number, number][], n = 28) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
+const tubeG = (half: 0 | 1) => { const g = new THREE.CylinderGeometry(RADIUS, RADIUS, PARTS.tube, 32, 1, true), uv = g.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setY(i, 0.5 * uv.getY(i) + 0.5 * half); return g; }; // the paint is one picture over both halves
+const GEO = (() => {
+  const nose: [number, number][] = []; for (let i = 0; i <= 18; i++) { const u = i / 18; nose.push([RADIUS * Math.sqrt(1 - u ** 2.1), PARTS.nose * u]); } // a rounded ogive
+  const fin = new THREE.Shape(); fin.moveTo(0, 0.02); fin.lineTo(0.3, -0.1); fin.lineTo(0.3, 0.16); fin.lineTo(0, 0.56); const finG = new THREE.ExtrudeGeometry(fin, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 }); finG.translate(0, 0, -0.006);
+  return { aft: tubeG(0), fore: tubeG(1), nose: lathe(nose), tail: lathe([[0.74 * RADIUS, 0], [RADIUS, PARTS.tail]]), bell: lathe([[0.62 * RADIUS, 0], [0.36 * RADIUS, PARTS.bell + 0.03]], 24), ring: new THREE.CylinderGeometry(1.03 * RADIUS, 1.03 * RADIUS, 0.03, 32, 1, true), fin: finG, rail: new THREE.BoxGeometry(0.06, 4.2, 0.06), foot: new THREE.BoxGeometry(0.9, 0.06, 0.9), stay: new THREE.CylinderGeometry(0.02, 0.02, 2.6, 8) };
+})();
+/** The paint of a rocket: white, the nose and the tail in the first colour of its company, a band in the second, the roll pattern that test rockets wear, the logo, and the name up the body in the stencil of the motors. */
+function paintBody(m: Mark, name: string): { map: THREE.CanvasTexture; one: string; two: string } {
+  const [A, second] = paintsOf(m), ground = '#e6e5df', one = contrast(A, ground) >= 1.35 ? A : '#2b2f33', two = second && contrast(second, ground) >= 1.25 && contrast(second, one) >= 1.3 ? second : contrast(one, BLACK) >= 3 ? '#23272a' : '#c9cdd0';
+  const W = 512, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; g.fillStyle = ground; g.fillRect(0, 0, W, H); g.fillStyle = one; g.fillRect(0, 0, W, 0.07 * H); g.fillRect(0, 0.9 * H, W, 0.1 * H); g.fillStyle = two; g.fillRect(0, 0.07 * H, W, 0.022 * H); g.fillRect(0, 0.878 * H, W, 0.022 * H);
+  g.fillStyle = '#1f2326'; for (let i = 0; i < 4; i++) if (i % 2) g.fillRect((i * W) / 4, 0.77 * H, W / 4, 0.075 * H); // two black quarters round the body: a film shows how it rolls
+  const side = 0.3 * W; paintLogo(g, m, (W - side) / 2, 0.16 * H, side, ground);
+  const tall = Math.round(0.32 * H), wide = Math.round(0.2 * W), n = document.createElement('canvas'); n.width = tall; n.height = wide; paintName(n.getContext('2d')!, { name, mark: { ...m, lay: 'word' } }, tall, wide, ground, '#23272a'); g.save(); g.translate(W / 2, 0.56 * H); g.rotate(-Math.PI / 2); g.drawImage(n, -tall / 2, -wide / 2); g.restore(); // the name runs up the body, as it is sprayed on a motor
+  g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 2; for (const y of [0.34, 0.5, 0.76]) { g.beginPath(); g.moveTo(0, y * H); g.lineTo(W, y * H); g.stroke(); } // the joints of its sections
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return { map, one, two };
 }
-/** A cloud: a heap of round lumps on a flat base, twice as wide as high. Only how thick it is; the light is the card's. */
-function cloudPicture(seed: number): THREE.Texture {
-  const W = 256, H = 128, c = document.createElement('canvas'), r = dice(seed); c.width = W; c.height = H; const g = c.getContext('2d')!; g.fillStyle = '#fff';
-  for (let i = 0; i < 52; i++) { const u = 0.8 * (r() + r() + r() - 1.5), span = 1 - Math.abs(u) / 1.5, rad = 12 + 16 * r() * span + 5 * span, x = W / 2 + u * W * 0.25, y = 0.78 * H - 0.5 * rad - r() * 0.4 * H * span * span; /* towards the sides they are small and low, so that none hangs in the air alone */ g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill(); }
-  const px = g.getImageData(0, 0, W, H), a = new Float32Array(W * H), b = new Float32Array(W * H); for (let i = 0; i < W * H; i++) a[i] = px.data[4 * i + 3] / 255;
-  for (let pass = 0; pass < 3; pass++) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0; for (let k = -2; k <= 2; k++) v += a[y * W + Math.max(0, Math.min(W - 1, x + k))]; b[y * W + x] = v / 5; } for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0; for (let k = -2; k <= 2; k++) v += b[Math.max(0, Math.min(H - 1, y + k)) * W + x]; a[y * W + x] = v / 5; } } // soft at the rim, and no more
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, base = clamp((0.86 * H - y) / (0.1 * H)), side = clamp(Math.min(x, W - 1 - x) / 14); px.data[4 * i] = px.data[4 * i + 1] = px.data[4 * i + 2] = 255; px.data[4 * i + 3] = Math.round(255 * clamp(1.25 * a[i]) * base * side); }
-  g.putImageData(px, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
-}
-function makeCards(max: number, map: THREE.Texture, additive = false) {
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-  const P = new Float32Array(4 * max), C = new Float32Array(4 * max), R = new Float32Array(2 * max), aP = new THREE.InstancedBufferAttribute(P, 4).setUsage(THREE.DynamicDrawUsage), aC = new THREE.InstancedBufferAttribute(C, 4).setUsage(THREE.DynamicDrawUsage), aR = new THREE.InstancedBufferAttribute(R, 2).setUsage(THREE.DynamicDrawUsage);
-  g.setAttribute('aP', aP); g.setAttribute('aC', aC); g.setAttribute('aR', aR);
-  const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: map } }, transparent: true, depthWrite: false, ...(additive ? { blending: THREE.AdditiveBlending } : {}),
-    vertexShader: /* glsl */ `attribute vec4 aP, aC; attribute vec2 aR; varying vec2 vUv, vQ; varying vec4 vC; // aP: where, and half its width; aC: colour and how thick; aR: its turn, and how much taller than wide
-      void main(){ vQ = position.xy; float c = cos(aR.x), s = sin(aR.x); vUv = vec2(c * vQ.x - s * vQ.y, s * vQ.x + c * vQ.y) * 0.5 + 0.5; vC = aC; vec4 mv = viewMatrix * vec4(aP.xyz, 1.0); mv.xy += vQ * aP.w * vec2(1.0, aR.y); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: /* glsl */ `uniform sampler2D uMap; varying vec2 vUv, vQ; varying vec4 vC;
-      void main(){ float d = texture2D(uMap, vUv).a, a = d * vC.a; if (a < 0.004) discard; float lit = clamp(0.56 + 0.5 * dot(vQ, vec2(0.3, 0.9)), 0.0, 1.0); gl_FragColor = vec4(vC.rgb * mix(vec3(0.66, 0.71, 0.8), vec3(1.0), lit), a); } // lit from above: a bright top and a grey-blue foot` });
-  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; let n = 0;
-  return { mesh, max, begin() { n = 0; }, add(x: number, y: number, z: number, size: number, r: number, gCol: number, b: number, a: number, turn = 0, tall = 1) { if (n >= max) return; P.set([x, y, z, size], 4 * n); C.set([r, gCol, b, a], 4 * n); R.set([turn, tall], 2 * n); n++; }, end() { g.instanceCount = n; aP.needsUpdate = aC.needsUpdate = aR.needsUpdate = true; } };
-}
-
-// ---- the sky: one picture behind everything, from the blue of the ground to the dark above, with the haze over the horizon ----
-function makeSky() {
-  const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uUp: { value: 0 }, uLine: { value: 0.3 }, uWide: { value: 1.6 }, uOver: { value: 0 } },
-    vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 1.0, 1.0); }`,
-    fragmentShader: /* glsl */ `uniform float uUp, uLine, uWide, uOver; varying vec2 vUv; // uUp: the share of the winner's height. uLine: where the horizon lies on the picture, from its foot
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      void main(){ float v = clamp((vUv.y - uLine) / (1.0 - uLine), 0.0, 1.0), up = uUp;
-        vec3 low = mix(vec3(0.72, 0.83, 0.93), vec3(0.34, 0.55, 0.86), up), high = mix(vec3(0.20, 0.44, 0.78), vec3(0.012, 0.022, 0.06), up), mid = mix(vec3(0.42, 0.63, 0.88), vec3(0.05, 0.11, 0.30), up);
-        vec3 c = v < 0.35 ? mix(low, mid, smoothstep(0.0, 0.35, v)) : mix(mid, high, smoothstep(0.35, 1.0, v)); c += vec3(0.5, 0.6, 0.7) * (0.25 + 0.5 * up) * exp(-v * mix(9.0, 26.0, up)); // the bright haze just over the horizon gets thinner with height
-        vec2 q = vec2((vUv.x - 0.5) * uWide, vUv.y), sun = vec2(0.36 * uWide, 0.86); float far = distance(q, sun); c += vec3(1.0, 0.93, 0.8) * (0.9 * exp(-far * far * 900.0) + 0.16 * exp(-far * 5.0)); // the sun, and its glow
-        vec2 grid = vec2(vUv.x * uWide, vUv.y) * 90.0, cell = floor(grid), spot = fract(grid) - 0.5 - 0.3 * (vec2(hash(cell + 1.0), hash(cell + 2.0)) - 0.5); float star = step(0.985, hash(cell)) * (0.4 + 0.6 * hash(cell + 3.0)) * smoothstep(0.012, 0.0, dot(spot, spot)); c += vec3(0.85, 0.9, 1.0) * star * smoothstep(0.45, 0.95, up) * smoothstep(0.1, 0.5, v) * 0.9; // a few stars, late
-        if (vUv.y < uLine) { float d = (uLine - vUv.y) / max(uLine, 0.001); vec3 land = mix(vec3(0.42, 0.52, 0.5), vec3(0.40, 0.55, 0.78), up); land = mix(land, mix(vec3(0.93, 0.95, 0.97), vec3(0.60, 0.70, 0.87), up * up) * (1.0 - 0.12 * d), uOver); c = mix(c, land, smoothstep(0.0, 0.05, d)); } // below the horizon: the land in its haze, and once the cloud is passed, the top of the cloud
-        gl_FragColor = vec4(c, 1.0); }` });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); mesh.frustumCulled = false; mesh.renderOrder = -10; return { mesh, u: mat.uniforms };
+function makeRocket(m: Mark, name: string) {
+  let paint = paintBody(m, name); const coat = { roughness: 0.42, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.22 }, body = new THREE.MeshPhysicalMaterial({ map: paint.map, ...coat }), solid = new THREE.MeshPhysicalMaterial({ color: paint.one, ...coat }), steel = new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.5, metalness: 0.7, side: THREE.DoubleSide }), band = new THREE.MeshStandardMaterial({ color: 0x8f979d, roughness: 0.35, metalness: 0.9 });
+  const group = new THREE.Group(), aft = new THREE.Group(), fore = new THREE.Group(), loose = new THREE.Group(), put = (to: THREE.Object3D, g: THREE.BufferGeometry, mat: THREE.Material, y: number) => { const q = new THREE.Mesh(g, mat); q.position.y = y; q.castShadow = q.receiveShadow = true; to.add(q); return q; }, y0 = PARTS.bell + PARTS.tail, mid = y0 + PARTS.tube;
+  // each half turns about its own middle when the rocket breaks up
+  aft.position.y = 0.5 * mid; fore.position.y = mid + 0.5 * (LONG - mid); put(aft, GEO.bell, steel, -0.5 * mid); put(aft, GEO.tail, solid, PARTS.bell - 0.5 * mid); put(aft, GEO.aft, body, y0 + 0.5 * PARTS.tube - 0.5 * mid).rotation.y = Math.PI; put(aft, GEO.ring, band, mid - 0.5 * mid);
+  put(fore, GEO.fore, body, 0.5 * PARTS.tube - 0.5 * (LONG - mid)).rotation.y = Math.PI; put(fore, GEO.nose, solid, PARTS.tube - 0.5 * (LONG - mid));
+  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(GEO.fin, solid); f.castShadow = f.receiveShadow = true; const hold = i === 3 ? loose : aft, at = new THREE.Group(); at.rotation.y = i * (Math.PI / 2) + Math.PI / 4; f.position.set(0.98 * RADIUS, PARTS.bell + 0.04 - (i === 3 ? 0 : 0.5 * mid), 0); at.add(f); hold.add(at); } // one fin is on its own: it is the one that flies off
+  group.add(aft, fore, loose);
+  return { group, aft, fore, loose, home: { aft: aft.position.y, fore: fore.position.y }, repaint() { const q = paintBody(m, name); body.map = q.map; body.needsUpdate = true; paint.map.dispose(); paint = q; }, dispose() { paint.map.dispose(); for (const q of [body, solid, steel, band]) q.dispose(); } };
 }
 
-// ---- the ground: a concrete apron in grass, with a wood behind it, as the range of the game has it ----
-function makeGround(xs: number[], low: boolean) {
-  const group = new THREE.Group(), c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d')!, r = dice(7); g.fillStyle = '#5d7b46'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < (low ? 2500 : 6000); i++) { g.fillStyle = `rgba(${40 + 60 * r()}, ${80 + 70 * r()}, ${30 + 40 * r()}, 0.35)`; g.fillRect(512 * r(), 512 * r(), 2 + 4 * r(), 1 + 2 * r()); }
-  const grassMap = new THREE.CanvasTexture(c); grassMap.wrapS = grassMap.wrapT = THREE.RepeatWrapping; grassMap.repeat.set(60, 60); grassMap.colorSpace = THREE.SRGBColorSpace; grassMap.anisotropy = 4;
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshLambertMaterial({ map: grassMap })); grass.rotation.x = -Math.PI / 2; group.add(grass);
-  const wide = Math.max(8, xs[xs.length - 1] - xs[0] + 8), slab = document.createElement('canvas'); slab.width = slab.height = 256; const q = slab.getContext('2d')!; q.fillStyle = '#aeaca4'; q.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { q.fillStyle = `rgba(${r() < 0.5 ? '60,60,58' : '230,228,220'}, ${0.05 + 0.1 * r()})`; q.fillRect(256 * r(), 256 * r(), 1 + 5 * r(), 1 + 3 * r()); } q.strokeStyle = 'rgba(40,40,38,0.55)'; q.lineWidth = 2; q.strokeRect(1, 1, 254, 254);
-  const slabMap = new THREE.CanvasTexture(slab); slabMap.wrapS = slabMap.wrapT = THREE.RepeatWrapping; slabMap.repeat.set(wide / 3, 4); slabMap.colorSpace = THREE.SRGBColorSpace; slabMap.anisotropy = 4; // concrete in slabs of three metres, as on the apron of the range
-  const apron = new THREE.Mesh(new THREE.PlaneGeometry(wide, 12), new THREE.MeshLambertMaterial({ map: slabMap })); apron.rotation.x = -Math.PI / 2; apron.position.set(0, 0.02, 1.5); group.add(apron);
-
-  // the wood behind: two rows of dark firs, each a flat cut-out, the far one paler in the haze
-  const fir = new THREE.Shape(); fir.moveTo(-1, 0); fir.lineTo(-0.16, 0); fir.lineTo(-0.16, 0.5); fir.lineTo(-1, 0.5); fir.lineTo(-0.5, 1.5); fir.lineTo(-0.8, 1.5); fir.lineTo(-0.3, 2.5); fir.lineTo(-0.55, 2.5); fir.lineTo(0, 3.8); fir.lineTo(0.55, 2.5); fir.lineTo(0.3, 2.5); fir.lineTo(0.8, 1.5); fir.lineTo(0.5, 1.5); fir.lineTo(1, 0.5); fir.lineTo(0.16, 0.5); fir.lineTo(0.16, 0); const firG = new THREE.ShapeGeometry(fir);
-  for (const [z, col, n, k] of [[-34, 0x2c4a33, low ? 50 : 90, 2.6], [-52, 0x47664f, low ? 40 : 70, 3.4]] as const) { const m = new THREE.InstancedMesh(firG, new THREE.MeshBasicMaterial({ color: col, fog: true }), n), q = new THREE.Object3D(); for (let i = 0; i < n; i++) { q.position.set((i - n / 2) * (150 / n) + 1.4 * (r() - 0.5), 0, z - 3 * r()); const s = k * (0.75 + 0.6 * r()); q.scale.set(s * (0.8 + 0.3 * r()), s, 1); q.updateMatrix(); m.setMatrixAt(i, q.matrix); } m.frustumCulled = false; group.add(m); }
-  // a rail behind each rocket, and a plate under it
-  const steel = new THREE.MeshLambertMaterial({ color: 0x5b6166 }), rail = new THREE.BoxGeometry(0.08, 4.6, 0.08), foot = new THREE.BoxGeometry(1, 0.1, 1);
-  for (const x of xs) { const a = new THREE.Mesh(rail, steel); a.position.set(x, 2.3, -0.36); const b = new THREE.Mesh(foot, steel); b.position.set(x, 0.05, -0.1); group.add(a, b); }
-  // under the firs it is dark: a band of undergrowth, so that no sky shows between the trunks
-  for (const [z, col, tall] of [[-36.5, 0x24402c, 2.6], [-55, 0x3d5c46, 3.4]] as const) { const m = new THREE.Mesh(new THREE.PlaneGeometry(400, tall), new THREE.MeshBasicMaterial({ color: col, fog: true })); m.position.set(0, tall / 2, z); group.add(m); }
-  return group;
-}
-/** The trail of a rocket: one long band of smoke from its nozzle down out of the picture, wider the further down. Its pattern stays where it is in the air while the rocket climbs past, and when the motor is spent its upper end falls away. */
-const trailG = new THREE.PlaneGeometry(1, 1, 1, 40);
-function makeTrail(seed: number) {
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uAt: { value: new THREE.Vector3() }, uLong: { value: 20 }, uCut: { value: 0 }, uFloor: { value: -99 }, uScroll: { value: 0 }, uSeed: { value: seed }, uHot: { value: 0 }, uThin: { value: 1 } },
-    vertexShader: /* glsl */ `uniform vec3 uAt; uniform float uLong; varying vec2 vQ; varying float vY; // vQ: across from -1 to 1, and how far below the nozzle
-      void main(){ float d = (0.5 - position.y) * uLong, w = 0.2 + 0.36 * sqrt(d) + 0.012 * d; vQ = vec2(position.x * 2.0, d); vY = uAt.y - d; gl_Position = projectionMatrix * viewMatrix * vec4(uAt.x + position.x * 2.0 * w, vY, uAt.z, 1.0); }`,
-    fragmentShader: /* glsl */ `uniform float uLong, uCut, uFloor, uScroll, uSeed, uHot, uThin; varying vec2 vQ; varying float vY;
+// ---- the sky high up: from where the cloud is passed, the sky of the range gives way to a darker one, with a horizon that bends a little and the sun on the tops of the cloud below ----
+/** GAME: the clear sky overhead and the haze on the horizon, for night, dusk and day, in the light units of the range (set by eye beside its own sky). */
+const BLUE = [[0.0035, 0.005, 0.012], [0.07, 0.085, 0.2], [0.07, 0.235, 0.66]], RIM = [[0.014, 0.018, 0.03], [0.9, 0.42, 0.2], [0.62, 0.76, 0.93]];
+function makeHigh() {
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide, toneMapped: false, uniforms: { uBlue: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector3() }, uSky: { value: new THREE.Vector3() }, uLit: { value: new THREE.Vector3() }, uShade: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uUp: { value: 0 }, uMix: { value: 0 }, uStars: { value: 0 }, uDrift: { value: 0 }, uGain: { value: 1 } },
+    vertexShader: /* glsl */ `varying vec3 vD, vV; void main(){ vD = normalize(position); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `uniform vec3 uBlue, uRim, uSky, uLit, uShade, uSun; uniform float uUp, uMix, uStars, uDrift, uGain; varying vec3 vD, vV; // uUp: the share of the winner's height. uMix: how much of this sky is there already
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
-      void main(){ float d = vQ.y; if (d < uCut || vY < uFloor) discard; vec2 p = vec2(vQ.x * 1.3 + uSeed, (d + uScroll) * 0.42); float lump = 0.55 * noise(p) + 0.3 * noise(p * 2.3 + 7.0) + 0.15 * noise(p * 5.1);
-        float edge = 1.0 - abs(vQ.x), body = smoothstep(0.04, 0.34, edge * (0.5 + lump)), a = body * smoothstep(uCut, uCut + 0.7, d) * smoothstep(0.0, 0.12, d) * (1.0 - smoothstep(0.82 * uLong, uLong, d)) * mix(0.97, 0.8, smoothstep(2.0, 16.0, d)) * uThin;
-        float lit = clamp(0.6 + 0.4 * vQ.x + 0.55 * (lump - 0.5), 0.0, 1.0); vec3 c = mix(vec3(0.56, 0.6, 0.67), vec3(1.0, 0.99, 0.97), lit); c = mix(c, vec3(1.0, 0.78, 0.5), uHot * exp(-d * 1.4)); gl_FragColor = vec4(c, a); }` });
-  const mesh = new THREE.Mesh(trailG, mat); mesh.frustumCulled = false; mesh.renderOrder = 1; return { mesh, u: mat.uniforms };
-}
-
-// ---- a rocket: a plain test rocket in the colours of its company, with its logo on the body ----
-const tube = new THREE.CylinderGeometry(RADIUS, RADIUS, 0.66 * LONG, 24, 1, true), noseG = (() => { const pts: THREE.Vector2[] = []; for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push(new THREE.Vector2(RADIUS * Math.sqrt(1 - (1 - u) ** 2.2), -0.24 * LONG * u)); } return new THREE.LatheGeometry(pts.reverse().map((p) => new THREE.Vector2(p.x, p.y + 0.24 * LONG)), 24); })();
-const finG = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0.5, -0.12); s.lineTo(0.5, 0.2); s.lineTo(0, 0.78); const g = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false }); g.translate(0, 0, -0.015); return g; })(), tailG = new THREE.CylinderGeometry(0.8 * RADIUS, 0.62 * RADIUS, 0.1 * LONG, 20, 1, false), bellG = new THREE.CylinderGeometry(0.4 * RADIUS, 0.62 * RADIUS, 0.08 * LONG, 16, 1, true);
-/** The paint of a rocket: white, with bands in its two colours, a roll pattern as test rockets have it, and the logo where the camera sees it. */
-function paintBody(m: Mark): { map: THREE.CanvasTexture; one: string; two: string } {
-  const [A, second] = paintsOf(m), one = contrast(A, '#e9e8e2') >= 1.35 ? A : '#2b2f33', two = second && contrast(second, '#e9e8e2') >= 1.25 && contrast(second, one) >= 1.3 ? second : contrast(one, BLACK) >= 3 ? '#2b2f33' : '#c9cdd0';
-  const W = 256, H = 400, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; g.fillStyle = '#e9e8e2'; g.fillRect(0, 0, W, H); g.fillStyle = one; g.fillRect(0, 0, W, 0.13 * H); g.fillRect(0, 0.86 * H, W, 0.14 * H); g.fillStyle = two; g.fillRect(0, 0.13 * H, W, 0.035 * H); g.fillRect(0, 0.825 * H, W, 0.035 * H);
-  g.fillStyle = '#23272a'; for (let i = 0; i < 4; i++) if (i % 2) g.fillRect((i * W) / 4, 0.7 * H, W / 4, 0.085 * H); // two black quarters round the body: the film shows how it rolls
-  const side = 0.33 * W; paintLogo(g, m, (W - side) / 2, 0.27 * H, side, '#e9e8e2'); g.strokeStyle = 'rgba(0,0,0,0.16)'; g.lineWidth = 1; for (const y of [0.2, 0.66]) { g.beginPath(); g.moveTo(0, y * H); g.lineTo(W, y * H); g.stroke(); }
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; return { map, one, two };
-}
-function makeRocket(m: Mark) {
-  const paint = paintBody(m), group = new THREE.Group(), body = new THREE.Mesh(tube, new THREE.MeshStandardMaterial({ map: paint.map, roughness: 0.5, metalness: 0.05, fog: false })), solid = new THREE.MeshStandardMaterial({ color: paint.one, roughness: 0.55, metalness: 0.05, fog: false }), dark = new THREE.MeshStandardMaterial({ color: 0x2a2d30, roughness: 0.6, metalness: 0.3, fog: false }); // the haze is for the ground and the wood: the rockets are near
-  body.rotation.y = Math.PI; body.position.y = 0.1 * LONG + 0.33 * LONG; const nose = new THREE.Mesh(noseG, solid); nose.position.y = 0.76 * LONG; const tail = new THREE.Mesh(tailG, solid); tail.position.y = 0.05 * LONG; const bell = new THREE.Mesh(bellG, dark); bell.position.y = -0.03 * LONG; group.add(body, nose, tail, bell);
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(finG, new THREE.MeshStandardMaterial({ color: i % 2 ? paint.two : paint.one, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide, fog: false })); f.position.set(0, 0.03 * LONG, 0); f.rotation.y = i * (Math.PI / 2) + Math.PI / 4; f.translateX(0.9 * RADIUS); group.add(f); }
-  // the flame: a cone of light under the nozzle, and a glow round it
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.72 * RADIUS, 1.9, 14, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uOn: { value: 0 } },
-    vertexShader: /* glsl */ `varying float vY; void main(){ vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */ `uniform float uT, uOn; varying float vY; void main(){ float k = vY, f = 0.85 + 0.15 * sin(uT * 61.0 + k * 9.0) * sin(uT * 37.0); vec3 c = mix(vec3(1.0, 0.42, 0.08), vec3(1.0, 0.95, 0.8), smoothstep(0.35, 1.0, k)); gl_FragColor = vec4(c * f, uOn * smoothstep(0.0, 0.5, k)); }` }));
-  flame.rotation.x = Math.PI; flame.position.y = -0.06 * LONG - 0.95; group.add(flame); return { group, flame, paint, dispose() { paint.map.dispose(); } };
+      float fbm(vec2 p){ return 0.5 * noise(p) + 0.25 * noise(p * 2.03 + 3.1) + 0.125 * noise(p * 4.1 + 7.7) + 0.0625 * noise(p * 8.3 + 1.3); }
+      void main(){ vec3 d = normalize(vD); float tx = vV.x / max(1e-4, -vV.z), bend = (0.1 + 0.5 * uUp) * tx * tx, dip = 0.012 + 0.05 * uUp, e = d.y + dip + bend; // the horizon lies lower the higher the camera is, and lower still towards the sides: the Earth is round
+        float lum = dot(uSky, vec3(0.3, 0.5, 0.2)); vec3 rim = uRim, top = uBlue * mix(1.0, 0.07, uUp), c;
+        if (e > 0.0) { c = mix(rim, top, 1.0 - exp(-e * mix(14.0, 40.0, uUp))); c += rim * 0.6 * exp(-e * 160.0) * uUp; // a thin bright line of air on the horizon
+          vec2 g = d.xz / max(0.05, d.y) * 1100.0 + 9.0, cell = floor(g), o = fract(g) - 0.5 - 0.3 * (vec2(hash(cell + 1.0), hash(cell + 2.0)) - 0.5); c += (uSky + vec3(lum)) * 26.0 * uStars * step(0.97, hash(cell)) * (0.3 + 0.7 * hash(cell + 3.0)) * smoothstep(0.03, 0.0, dot(o, o)) * smoothstep(0.02, 0.12, e);
+          float sd = max(dot(d, uSun), 0.0); c += uLit * (40.0 * smoothstep(0.99992, 0.99997, sd) + 1.2 * pow(sd, 600.0) + 0.25 * pow(sd, 24.0)); } // the sun, or the moon, and its glow
+        else { float az = atan(d.x, -d.z), far = log(max(-e, 0.003)); vec2 p = vec2(az * 22.0 + uDrift, far * 3.4), sun2 = vec2(sign(uSun.x + 1e-4) * 0.5, 0.35); float n = fbm(p), n2 = fbm(p + sun2 * 0.5), heap = smoothstep(0.3, 0.7, n), light = clamp(0.5 + 3.2 * (n - n2), 0.0, 1.0); // the cloud below: heaps of it, bright where they face the sun
+          c = mix(uShade * 1.6, uLit, light * (0.5 + 0.5 * heap)); c = mix(c, uShade * 1.1 + uBlue * 0.25, (1.0 - heap) * 0.6); c = mix(c, rim, exp(e * 45.0)); } // and far off it goes over into the haze of the horizon
+        gl_FragColor = vec4(c * uGain, uMix); }` });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 24), mat); mesh.frustumCulled = false; mesh.renderOrder = -6; return { mesh, u: mat.uniforms, dispose() { mat.dispose(); mesh.geometry.dispose(); } };
 }
 
 // ---- the ending, and the chart: plain pages over the picture ----
@@ -143,12 +100,14 @@ function ending(o: ShowHooks, again: () => void, close: () => void): HTMLElement
 
 export function showFlyoff(o: ShowHooks) {
   const rows = o.rows.slice(0, 8), n = rows.length, plan = stagingOf(rows), cues: Cue[] = plan.cues, top = Math.max(1, rows[0]?.flight.top ?? 1), TOTAL = SHOW.intro + SHOW.climb + SHOW.last + SHOW.hold, order = rows.map((_, i) => i).sort((a, b) => hashOf(`${rows[a].id}${top}`) - hashOf(`${rows[b].id}${top}`)); // who stands where does not give the result away
-  const slotOf = rows.map((_, i) => order.indexOf(i)), box = h('dialog', { className: `fo-show${o.calm ? ' chart' : ''}`, 'aria-label': `${o.title}: the fly-off` }), canvas = h('canvas', { 'aria-hidden': 'true' }), stage = h('div', { className: 'fo-stage' }, canvas), tags = h('div', { className: 'fo-tags', 'aria-hidden': 'true' }), count = h('div', { className: 'fo-count', 'aria-hidden': 'true' }), fog = h('div', { className: 'fo-fog', 'aria-hidden': 'true' });
+  for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); // the picture has the whole window
+  const stage = o.calm ? null : (o.stage?.() ?? null), charted = !stage; // without the range (less movement is set, or it cannot be had): the chart
+  const slotOf = rows.map((_, i) => order.indexOf(i)), box = h('dialog', { className: `fo-show${charted ? ' chart' : ' real'}`, 'aria-label': `${o.title}: the fly-off` }), frame_ = h('div', { className: 'fo-stage' }), tags = h('div', { className: 'fo-tags', 'aria-hidden': 'true' }), count = h('div', { className: 'fo-count', 'aria-hidden': 'true' }), fog = h('div', { className: 'fo-fog', 'aria-hidden': 'true' });
   const clock = h('span', { className: 'n' }), lead = h('span', { className: 'n' }), pause = h('button', { type: 'button', textContent: 'Pause', onclick: () => setPlaying(!playing) }), skip = h('button', { type: 'button', textContent: 'Skip', onclick: () => seek(TOTAL) }), shut = h('button', { type: 'button', className: 'quiet', textContent: 'Close', onclick: () => close() });
   const head = h('div', { className: 'fo-head' }, h('div', {}, h('b', {}, o.title), h('small', {}, o.sub)), h('div', { className: 'fo-read' }, clock, lead), h('div', { className: 'fo-keys' }, pause, skip, shut)), winner = h('div', { className: 'fo-winner', hidden: true }), said = h('p', { className: 'sr', role: 'status' });
   const cells = rows.map((r) => h('li', { className: r.own ? 'own' : '' }, o.logo(r.mark, 24), h('b', {}, h('bdi', {}, short(r.name, 20))), h('span', { className: 'n' }, '0 m'))), strip = h('ol', { className: 'fo-strip', 'aria-label': 'Who is still flying' }, ...order.map((i) => cells[i]));
   const labels = rows.map((r) => h('div', { className: `fo-tag${r.own ? ' own' : ''}` }, h('b', {}, h('bdi', {}, r.own ? `${short(r.name, 16)} · you` : short(r.name, 16))), h('span', { className: 'n' }, ''))); tags.append(...labels);
-  let finish: HTMLElement | null = null; stage.append(tags, fog, count, winner); box.append(head, stage, strip, said); document.body.append(box);
+  let finish: HTMLElement | null = null; frame_.append(tags, fog, count, winner); box.append(head, frame_, strip, said); document.body.append(box);
   let tau = 0, playing = true, frame = 0, last = 0, closed = false, seen = false, heard = false, popped = new Set<number>(), told = -1;
   const setPlaying = (v: boolean) => { playing = v; pause.textContent = v ? 'Pause' : 'Play'; pause.setAttribute('aria-pressed', String(!v)); if (v) { last = performance.now(); loop(); } else o.sound?.stop(); };
 
@@ -162,13 +121,13 @@ export function showFlyoff(o: ShowHooks) {
 
   // ---- the chart, for less movement ----
   let draw: (s: number) => void, resize = () => {}, dispose = () => {}, advance: ((s: number, dt: number) => void) | null = null, show = () => {}, reset: ((from: number) => void) | null = null;
-  if (o.calm) {
+  if (charted) {
     const W = 1000, H = 520, pad = { l: 64, r: 150, t: 22, b: 44 }, tMost = Math.max(...rows.map((r) => r.flight.at), 1), X = (t: number) => pad.l + ((W - pad.l - pad.r) * t) / tMost, Y = (m: number) => H - pad.b - ((H - pad.t - pad.b) * m) / (1.06 * top), art = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fo-chart', role: 'img', 'aria-label': 'Height of each rocket against time' });
     const tick = (v: number, unit: number) => { const raw = v / 5, p = 10 ** Math.floor(Math.log10(raw)), k = raw / p; return (k < 1.5 ? 1 : k < 3.5 ? 2 : k < 7.5 ? 5 : 10) * p * unit; }, dy = tick(1.06 * top, 1), dx = tick(tMost, 1);
     for (let m = 0; m <= 1.06 * top; m += dy) art.append(svg('path', { d: `M${pad.l} ${Y(m)}H${W - pad.r}`, class: 'grid' }), svg('text', { x: pad.l - 8, y: Y(m) + 4, 'text-anchor': 'end' }, m >= 1000 ? `${(m / 1000).toLocaleString('en-GB')} km` : `${m} m`)); for (let t = 0; t <= tMost; t += dx) art.append(svg('text', { x: X(t), y: H - pad.b + 20, 'text-anchor': 'middle' }, `${t} s`));
     art.append(svg('text', { x: pad.l, y: 14, class: 'axis' }, 'Height'), svg('text', { x: W - pad.r, y: H - 8, 'text-anchor': 'end', class: 'axis' }, 'Time since lift-off'));
     const lines = rows.map((r, i) => { const [A] = paintsOf(r.mark), tone = contrast(A, '#26282b') >= 2.6 ? A : contrast(WHITE, A) > 6 ? '#aeb9c0' : A, path = svg('path', { class: `line${r.own ? ' own' : ''}`, stroke: tone, d: '' }), dot = svg('circle', { r: r.own ? 5 : 3.5, fill: tone, class: r.own ? 'own' : '' }), name = svg('text', { class: `name${r.own ? ' own' : ''}`, x: 0, y: 0 }, short(r.name, 18)); art.append(path, dot, name); return { r, c: cues[i], path, dot, name }; });
-    stage.replaceChildren(art, count, winner); canvas.remove();
+    frame_.replaceChildren(art, count, winner);
     draw = (s: number) => {
       const a = at(s), ends: { y: number; e: SVGElement }[] = []; head_(s, a);
       lines.forEach((q, i) => { const stop = Math.min(a.t, q.r.flight.at); let d = ''; for (let k = 0; k <= 60; k++) { const t = (stop * k) / 60; d += `${k ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(heightAt(q.r.flight, t)).toFixed(1)}`; } q.path.setAttribute('d', d); const x = X(stop), y = Y(heightAt(q.r.flight, stop)); q.dot.setAttribute('cx', String(x)); q.dot.setAttribute('cy', String(y)); q.name.setAttribute('x', String(x + 9)); ends.push({ y, e: q.name }); sayState(i, a.t, a.hs[i]); q.path.classList.toggle('done', a.t >= q.r.flight.at); });
@@ -176,72 +135,78 @@ export function showFlyoff(o: ShowHooks) {
       if (tau >= TOTAL - SHOW.hold) showWinner(tau - (TOTAL - SHOW.hold)); if (tau >= TOTAL) ended();
     };
   } else {
-    // ---- the picture ----
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: !o.low, powerPreference: 'high-performance', alpha: false }); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, o.low ? 1.25 : 2));
-    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(LENS, 1, 0.5, 4000), sky = makeSky(), smokeMap = puffPicture(11), cloudMap = cloudPicture(29), smoke = makeCards(o.low ? 300 : 800, smokeMap), clouds = makeCards(o.low ? 44 : 110, cloudMap), near = makeCards(o.low ? 20 : 44, cloudMap), sparks = makeCards(80, smokeMap, true), rnd = dice(hashOf(rows.map((r) => r.id).join()));
-    scene.fog = new THREE.Fog(0xb9d4ea, 30, 420); scene.add(sky.mesh, new THREE.HemisphereLight(0xdfeaff, 0x56604a, 1.15)); const sun = new THREE.DirectionalLight(0xfff2dc, 2.1); sun.position.set(6, 9, 7); scene.add(sun);
-    let space = 2, xs = rows.map(() => 0), ground = makeGround(xs, o.low), half = 8, wideHalf = 12; clouds.mesh.renderOrder = 0; smoke.mesh.renderOrder = 2; near.mesh.renderOrder = 3; sparks.mesh.renderOrder = 4; scene.add(ground, smoke.mesh, clouds.mesh, near.mesh, sparks.mesh); // the clouds behind the rockets are drawn before the smoke, and those in front after it: nothing here writes how deep it is
-    const birds = rows.map((r, i) => { const q = makeRocket(r.mark), trail = makeTrail(3.7 * i + 1); scene.add(q.group, trail.mesh); return { ...q, trail, cut: 0, emit: 0, since: -1, lean: (rnd() < 0.5 ? -1 : 1) * (0.9 + 0.5 * rnd()), drift: (rnd() - 0.5) * 1.4, y: 0, x: 0 }; });
-    void Promise.all(rows.map((r) => ready(fontsFor(r.name, r.mark)))).then(() => { if (closed) return; birds.forEach((b, i) => { const p = paintBody(rows[i].mark); (b.group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>).material.map = p.map; b.paint.map.dispose(); b.paint = p; }); render(); }); // letters of a logo are painted again when their font has come
-    // puffs of smoke: where, how fast, how old. A ring of them, the oldest is taken over
-    const MAXP = smoke.max, px = new Float32Array(MAXP), py = new Float32Array(MAXP), pz = new Float32Array(MAXP), vx = new Float32Array(MAXP), vy = new Float32Array(MAXP), age = new Float32Array(MAXP).fill(9), life = new Float32Array(MAXP).fill(1), size = new Float32Array(MAXP), turn = new Float32Array(MAXP), tone = new Float32Array(MAXP), hot = new Float32Array(MAXP), stays = new Float32Array(MAXP); let nextP = 0; // stays: how much of the way of the air it does not go, because it comes along with its rocket
-    const puff = (x: number, y: number, z: number, ux: number, uy: number, s: number, l: number, t: number, warm = 0, stay = 0) => { const i = nextP; stays[i] = stay; nextP = (nextP + 1) % MAXP; px[i] = x; py[i] = y; pz[i] = z; vx[i] = ux; vy[i] = uy; age[i] = 0; life[i] = l; size[i] = s; turn[i] = TAU * rnd(); tone[i] = t; hot[i] = warm; };
-    const sp: { x: number; y: number; vx: number; vy: number; age: number }[] = [];
-    /** The clouds: where each one is across the picture, how deep, and at which share of the cloud's height. */
-    const puffs = Array.from({ length: clouds.max }, (_, i) => { const farOff = i % 3 === 0, high = i % 9 === 4; return { x: (rnd() - 0.5) * 2, z: farOff ? -70 + 45 * rnd() : -9 + 13 * rnd(), at: high ? 1.7 + 0.5 * rnd() : rnd(), size: farOff ? 14 + 16 * rnd() : high ? 6 + 6 * rnd() : 4 + 6 * rnd(), a: high ? 0.3 + 0.2 * rnd() : farOff ? 0.8 + 0.2 * rnd() : 0.55 + 0.4 * rnd(), flat: high ? 0.2 : 0.5 }; }); // a third of them far behind, large and slow; a few high and thin, long after the cloud
-    let wasWarp = 0, groundY = 0, wake = 0;
-    const layout = () => { const w = stage.clientWidth || 800, hh = stage.clientHeight || 500; renderer.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); const tall = HALF; half = tall; wideHalf = tall * cam.aspect; space = clamp((1.56 * wideHalf) / Math.max(1, n), 0.95, 2.9); xs = rows.map((_, i) => (slotOf[i] - (n - 1) / 2) * space); scene.remove(ground); ground = makeGround([...xs].sort((a, b) => a - b), o.low); scene.add(ground); birds.forEach((b, i) => { b.x = xs[i]; }); };
-    resize = () => { layout(); render(); };
-
-    /** Everything at a moment `s` after lift-off. `dt`: how much of the picture's time has passed since the last one, for the smoke; 0 while it stands still. */
-    const step = (s: number, dt: number) => {
-      const a = at(s), up = clamp(a.best / top), floor = -0.56 * half, goal = 0.34 * half, A = goal - floor, yLead = floor + A * (1 - Math.exp(-a.best / A)), w = warp(a.best), most = 0.86 * half, G = Math.max(most, 0.2 * a.best);
-      const sank = dt > 0 && s > 0 ? yLead - w - groundY : 0; /* how far the ground has sunk in the picture since the last one: the smoke that hangs over it sinks with it */ groundY = yLead - w; wake = dt > 0 ? mix(wake, clamp((w - wasWarp) / dt, 0, 34), 0.3) : wake; wasWarp = w; head_(s, a);
-      // the camera: along the row at first, then back to where all of them fit, with a slow sway; at the end towards the one that is left
-      const intro = ease(tau / (SHOW.intro - 0.4)), hold = ease((tau - (TOTAL - SHOW.hold - 1.5)) / 2.5), sway = 0.4 * Math.sin(0.23 * tau), full = HALF / Math.tan((LENS * Math.PI) / 360), far = mix(mix(0.36 * full, full, intro), 0.62 * full, hold), cx = mix(mix(-0.5 * (n - 1) * space * 0.6, sway, intro), birds[0].x, hold), cy = mix(mix(floor + 1.9, 0, intro), mix(0, yLead + 0.5 * LONG - 0.12 * half, hold), intro);
-      const rise = ease(s / 2.5); cam.position.set(cx, mix(floor + mix(1.3, 2.4, intro), cy - 0.115 * far, rise), far); cam.lookAt(mix(cx * 0.5, birds[0].x, hold), cy, 0); // on the pad from the height of somebody who stands there; then from a little below, so that the horizon lies in the lower quarter of the picture cam.rotation.z += 0.008 * Math.sin(0.31 * tau);
-      sky.u.uUp.value = up ** 0.75; sky.u.uWide.value = cam.aspect; { const v = new THREE.Vector3(0, cam.position.y, -2000).project(cam); sky.u.uLine.value = clamp(0.5 + 0.5 * v.y, 0, 0.9); }
-      { const u = up ** 0.75, f = scene.fog as THREE.Fog; f.color.setRGB(mix(0.42, 0.40, u), mix(0.52, 0.55, u), mix(0.5, 0.78, u), THREE.SRGBColorSpace); f.near = mix(60, 4, clamp(a.best / 500)); f.far = mix(520, 50, clamp(a.best / 900)); } // the haze has the colour of the land in the sky's picture: the ground goes over into it without a seam
-      ground.position.y = groundY; ground.visible = a.best < 1000;
-      // the cloud: two layers, and loose clouds between them that pass the rockets
-      const c0 = CLOUD[0] * top, c1 = CLOUD[1] * top, inCloud = clamp(Math.min((a.best - c0) / (0.04 * top), (c1 - a.best) / (0.04 * top))); fog.style.opacity = (0.2 * inCloud).toFixed(3); sky.u.uOver.value = clamp((a.best - c1) / (0.08 * top));
-      const dim = mix(1, 0.82, up * up); clouds.begin(); near.begin(); for (const q of puffs) { const hc = c0 + (c1 - c0) * q.at, par = q.z < 0 ? 1 / (1 - 0.035 * q.z) : 1 + 0.05 * q.z, y = (yLead - (w - warp(hc))) * par, x = q.x * (wideHalf + 8) * (q.z < -20 ? 2.4 : 1); if (y > -half * 2.6 - q.size && y < half * 2.6 + q.size) (q.z > 0.4 ? near : clouds).add(x, y, q.z, q.size, dim, mix(dim, 0.9, 0.4 * up), mix(1, 0.92, up), q.a * (q.z > 0.4 ? 0.5 : 1), 0, q.flat * clamp(1 + (wake * par) / 30, 1, 1.5)); } clouds.end(); near.end();
-      // the rockets
-      birds.forEach((b, i) => {
-        const c = cues[i], gap = Math.max(0, a.best - a.hs[i]), onPad = s <= 0 || (a.hs[i] < 0.2 && a.t < c.out); let y = onPad ? groundY + 0.1 : yLead - most * (1 - Math.exp(-gap / G)), x = b.x, rz = 0, rx = 0; const out = sayState(i, a.t, a.hs[i]), since = out ? Math.max(0, tau - (SHOW.intro + shownAt(plan, c.drop))) : -1; b.since = since;
-        if (since >= 0 && c.how === 'top') { rz = b.lean * 2.3 * ease(since / 1.5); y -= 1.1 * since * since + 0.4 * since; x += b.drift * since; } // it tips over at the top of its flight, and falls away
-        else if (since >= 0 && c.how === 'behind') { y -= 1.4 * since * since; rz = b.lean * 0.1 * ease(since); } // still climbing, far below: it slides out of the picture
-        else if (since >= 0 && c.how === 'fail') { rz = b.lean * (7 * since + 1.2 * Math.sin(5 * since)); rx = 0.9 * Math.sin(3.3 * since); y += 1.3 * since - 2.1 * since * since; x += b.drift * 1.2 * since + 0.25 * Math.sin(6 * since); } // a comic tumble: a little hop, end over end, and away
-        b.y = y; b.group.position.set(x, y, 0); b.group.rotation.set(rx, 0, rz); b.group.visible = y > -half - 9 && y < half + 9;
-        const burning = s > 0 && a.t < c.out, lit = burning ? clamp(a.t / 0.25) * clamp((c.out - a.t) / 0.5 + 0.35) : 0, u = (b.flame.material as THREE.ShaderMaterial).uniforms; u.uT.value = tau + i; u.uOn.value = 0.95 * lit; b.flame.visible = lit > 0.01; b.flame.scale.set(1, 0.7 + 0.5 * lit, 1);
-        // its trail: it begins at the nozzle while the motor burns, and falls away from it afterwards
-        if (dt > 0) b.cut = burning || s <= 0 ? 0 : Math.min(99, b.cut + dt * (4 + 0.8 * wake + 0.5 * b.cut)); const tr = b.trail.u; b.trail.mesh.visible = s > 0 && b.cut < 2.4 * half; (tr.uAt.value as THREE.Vector3).set(x - Math.sin(rz) * 0.2, y - 0.12, -0.05); tr.uLong.value = 2.5 * half; tr.uCut.value = b.cut; tr.uFloor.value = groundY + 0.15; tr.uScroll.value = warp(a.hs[i]) + 3 * i; tr.uHot.value = lit; tr.uThin.value = clamp(a.t / 0.4);
-        if (dt > 0 && burning && y - groundY < 5) { b.emit += dt * (o.low ? 16 : 40); while (b.emit >= 1) { b.emit--; puff(x + 0.3 * (rnd() - 0.5), groundY + 0.3 + 0.4 * rnd(), 0.8 * (rnd() - 0.5), (rnd() - 0.5) * 7.5, 0.4 + 1.3 * rnd(), 0.5 + 0.6 * rnd(), 1.8 + 1.6 * rnd(), 0.86 + 0.1 * rnd(), 0.4); } } // on the pad the smoke rolls out to the sides
-        if (c.how === 'fail' && since >= 0 && !popped.has(i)) { popped.add(i); if (dt > 0) { for (let k = 0; k < (o.low ? 16 : 34); k++) { const ang = TAU * rnd(), v = 0.8 + 3 * rnd(); puff(x, y + 0.6, 0.3, v * Math.cos(ang), v * Math.sin(ang) + 0.5, 0.6 + 0.6 * rnd(), 1.5 + 1 * rnd(), 0.36 + 0.22 * rnd(), 0, 0.985); } for (let k = 0; k < 14; k++) { const ang = TAU * rnd(), v = 3 + 5 * rnd(); sp.push({ x, y: y + 0.2, vx: v * Math.cos(ang), vy: v * Math.sin(ang) + 1.5, age: 0 }); } o.sound?.pop(clamp(x / wideHalf, -1, 1)); } } // a harmless puff
-        // its name and its height, beside it
-        const tag = labels[i], p = new THREE.Vector3(x, y + LONG + 0.25, 0).project(cam), shown = b.group.visible && p.z < 1 && tau > 0.6 && (since < 0 || since < 1.4) && tau < TOTAL - 0.2; tag.hidden = !shown; if (shown) { const wpx = stage.clientWidth, hpx = stage.clientHeight; tag.style.transform = `translate(${((0.5 + 0.5 * p.x) * wpx).toFixed(1)}px, ${((0.5 - 0.5 * p.y) * hpx).toFixed(1)}px) translate(-50%, -100%)`; const text = out ? nth(rows[i].place) : s > 0 ? metres(a.hs[i]) : ''; if (tag.lastElementChild!.textContent !== text) tag.lastElementChild!.textContent = text; tag.classList.toggle('out', out); tag.style.opacity = since > 0.7 ? String(clamp(1 - (since - 0.7) / 0.7)) : '1'; }
-      });
-      // the smoke moves: it stays behind, grows and thins
-      smoke.begin(); for (let i = 0; i < MAXP; i++) { if (age[i] >= life[i]) continue; if (dt > 0) { age[i] += dt; px[i] += vx[i] * dt; py[i] += vy[i] * dt + sank * (1 - stays[i]); vx[i] *= Math.exp(-1.6 * dt); if (py[i] < groundY + 0.2 && groundY > -half - 4 && !stays[i]) { py[i] = groundY + 0.2; vy[i] = 0.3; } size[i] += dt * (0.55 + 0.5 * size[i]); } const k = age[i] / life[i], aNow = 0.78 * (1 - k) ** 1.3 * clamp(age[i] / 0.06), glow = hot[i] * Math.max(0, 1 - age[i] / 0.22), t = tone[i]; smoke.add(px[i], py[i], pz[i], size[i], t + 0.5 * glow, t + 0.22 * glow, t - 0.06 * glow, aNow, turn[i]); } smoke.end();
-      sparks.begin(); for (let i = sp.length - 1; i >= 0; i--) { const q = sp[i]; if (dt > 0) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy -= 9 * dt; } if (q.age > 0.8) { sp.splice(i, 1); continue; } sparks.add(q.x, q.y, 0.2, 0.07, 1, 0.7, 0.3, 1 - q.age / 0.8); } sparks.end();
-      if (tau >= TOTAL - SHOW.hold) showWinner(tau - (TOTAL - SHOW.hold)); if (tau >= TOTAL) ended();
-      if (o.sound && dt > 0 && s > 0) { if (!heard) { heard = true; o.sound.start(); } o.sound.frame(a.t, dt > 0 ? clamp((flightTime(plan, s) - flightTime(plan, s - dt)) / dt, 0.2, 4) : 1, 30 + 0.4 * a.best); }
+    // ---- the picture: filmed at the range of the game, with its light, its ground, its smoke and its flames ----
+    const st = stage!, { scene, cam, guests: G } = st, rnd = dice(hashOf(rows.map((r) => r.id).join())), g = (v: number) => (rnd() - 0.5) * 2 * v, motor = o.motor ?? CONTRACT.rival.design, was = { at: cam.position.clone(), turn: cam.quaternion.clone() }, envWas = scene.environmentIntensity;
+    /** GAME: where the row stands on the apron, in the axes of the range (m): beside the path of the stand's jet, in the light of its lamps. The camera stands FAR m from it across the grass, with a long lens. */
+    const ROW_Z = 3.4, MID_X = 8.6, FAR = 46; let space = 2.1, half = 5, xs = rows.map(() => MID_X), wasWarp = 0, wake = 0, clouded = false;
+    const high = makeHigh(), gear = new THREE.Group(), steel = G.materials.steel; scene.add(high.mesh, gear); G.flood(true);
+    const birds = rows.map((r) => { const q = makeRocket(r.mark, r.name), flame = G.flame(motor); flame.mesh.rotation.z = -Math.PI / 2; flame.mesh.position.y = 0.03 - q.home.aft; q.aft.add(flame.mesh); scene.add(q.group); return { ...q, flame, emit: 0, dust: 0, lit: false, since: -1, y0: 0, lean: (rnd() < 0.5 ? -1 : 1) * (0.9 + 0.5 * rnd()), drift: g(0.7), x: 0, y: 0 }; });
+    void Promise.all(rows.map((r) => ready(fontsFor(r.name, r.mark)))).then(() => { if (!closed) for (const b of birds) b.repaint(); }); // letters are painted again when their font has come
+    const layout = () => {
+      const w = st.box.clientWidth || 800, hh = st.box.clientHeight || 500, aspect = w / hh, fits = (sp: number) => (1.12 * ((n - 1) * sp + 1.7)) / (2 * aspect); space = 2.1; if (fits(space) > 9.5) space = Math.max(0.85, ((2 * aspect * 9.5) / 1.12 - 1.7) / Math.max(1, n - 1)); half = Math.max(4.4, fits(space));
+      G.shadows(MID_X, ROW_Z, 0.5 * (n - 1) * space + 4); xs = rows.map((_, i) => MID_X + (slotOf[i] - (n - 1) / 2) * space); birds.forEach((b, i) => { b.x = xs[i]; }); gear.clear(); for (const x of xs) { const rail = new THREE.Mesh(GEO.rail, steel), foot = new THREE.Mesh(GEO.foot, steel), stay = new THREE.Mesh(GEO.stay, steel); rail.position.set(x, 2.1, ROW_Z - 0.2); foot.position.set(x, 0.03, ROW_Z - 0.1); stay.position.set(x, 1.1, ROW_Z - 0.75); stay.rotation.x = -0.42; for (const q of [rail, foot, stay]) { q.castShadow = q.receiveShadow = true; gear.add(q); } } // a rail behind each rocket, on a plate, with a stay
     };
-    const render = () => renderer.render(scene, cam);
-    draw = (s: number) => { step(s, 0); render(); };
-    advance = step; show = render;
-    dispose = () => { renderer.dispose(); smokeMap.dispose(); cloudMap.dispose(); for (const b of birds) b.dispose(); scene.traverse((v) => { const m = v as THREE.Mesh; m.geometry?.dispose?.(); const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []; for (const q of mats) { (q as THREE.MeshBasicMaterial).map?.dispose(); q.dispose(); } }); renderer.forceContextLoss(); };
-    /** From the beginning: no smoke in the air, nobody has gone yet. */
-    reset = (from: number) => { age.fill(9); sp.length = 0; popped = new Set(); wasWarp = warp(at(from).best); wake = 0; const t = flightTime(plan, from); birds.forEach((b, i) => { b.emit = 0; b.since = -1; b.cut = t >= cues[i].out ? 99 : 0; }); heard = false; };
+    resize = () => { layout(); if (!playing || tau >= TOTAL) { advance?.(tau - SHOW.intro, 0); show(); } };
+    const V = new THREE.Vector3(), mid = new THREE.Vector3(), restore = (b: (typeof birds)[number]) => { b.aft.position.set(0, b.home.aft, 0); b.fore.position.set(0, b.home.fore, 0); b.loose.position.set(0, 0, 0); for (const q of [b.aft, b.fore, b.loose, b.group]) q.rotation.set(0, 0, 0); };
+
+    /** Everything at a moment `s` after lift-off. `dt`: how much of the picture's time has passed since the last one, for the smoke and the range; 0 while it stands still. */
+    const step = (s: number, dt: number) => {
+      if (dt > 0) st.step(dt); // the range itself: its trees, its smoke, its rain
+      const a = at(s), up = clamp(a.best / top), floor = -0.62 * half, goal = 0.3 * half, A = goal - floor, yLead = floor + A * (1 - Math.exp(-a.best / A)), w = warp(a.best), most = 0.8 * half, Gap = Math.max(most, 0.2 * a.best), groundY = yLead - w, centre = -groundY; // `centre`: how high the middle of the picture is over the ground, m. Near the ground the picture is true to scale; higher up more and more metres go into one
+      wake = dt > 0 ? mix(wake, clamp((w - wasWarp) / dt, 0, 60), 0.3) : wake; wasWarp = w; head_(s, a);
+      // the camera: a long lens beside the field. Along the row at first, then all of it; it shakes a little at lift-off, climbs with the leader, and at the end closes in on the one that is left
+      const intro = ease(tau / (SHOW.intro - 0.4)), hold = ease((tau - (TOTAL - SHOW.hold - 1.5)) / 2.5), rise = ease(s / 2.5), zoom = mix(mix(0.46, 1, intro), 0.6, hold), sway = o.calm ? 0 : 0.35 * Math.sin(0.23 * tau), shake = !o.low && s > 0 && s < 2.4 ? (1 - s / 2.4) ** 2 : 0;
+      const lookX = mix(mix(MID_X - 0.3 * (n - 1) * space, MID_X, intro), birds[0].x, hold), lookY = centre + mix(0, yLead + 0.5 * LONG - 0.1 * half, hold) * intro + 0.05 * shake * Math.sin(71 * tau) * Math.sin(13 * tau), dark = Math.max(0.35 * up, clamp(a.best / 28000) ** 0.6), dip = 0.012 + 0.05 * dark, camY = Math.max(1.7, mix(1.7, lookY - FAR * Math.tan(0.5 * Math.atan((half * zoom) / FAR) - dip), rise)); // from a little below, so that the horizon lies in the lower quarter of the picture, however far it has sunk
+      cam.fov = (360 / Math.PI) * Math.atan((half * zoom) / FAR); cam.near = 0.6; cam.far = 6000; cam.updateProjectionMatrix(); cam.position.set(lookX + sway + mix(-6, 0, intro), camY, ROW_Z + FAR); cam.lookAt(lookX + 0.04 * shake * Math.sin(53 * tau), lookY, ROW_Z); cam.updateMatrixWorld();
+      // the sky: that of the range, and from the cloud on the darker one over it
+      const c0 = CLOUD[0] * top, c1 = CLOUD[1] * top, inCloud = clamp(Math.min((a.best - c0) / (0.04 * top), (c1 - a.best) / (0.04 * top))), look = G.look, H = high.u; fog.style.opacity = (0.08 * inCloud).toFixed(3); high.mesh.position.copy(cam.position);
+      H.uMix.value = Math.max(ease((a.best - (c0 + 0.35 * (c1 - c0))) / (0.75 * (c1 - c0))), G.hour === 0 ? ease((s - 0.3) / 1.2) : 0); /* at night from lift-off on: the long lens would make blots of the stars of the range's sky */ H.uUp.value = dark; (H.uSky.value as THREE.Vector3).copy(G.sky); (H.uBlue.value as THREE.Vector3).fromArray(BLUE[G.hour] ?? BLUE[2]); (H.uRim.value as THREE.Vector3).fromArray(RIM[G.hour] ?? RIM[2]); (H.uLit.value as THREE.Vector3).fromArray(look.lit); (H.uShade.value as THREE.Vector3).fromArray(look.shade); (H.uSun.value as THREE.Vector3).copy(look.sun); H.uStars.value = G.hour === 0 ? 1 : G.hour === 1 ? 0.5 * dark : clamp((dark - 0.8) / 0.2); H.uDrift.value = 0.004 * tau; high.mesh.visible = H.uMix.value > 0.002;
+      st.haze(mix(0.45, 0.12, clamp(centre / 40))); const open_ = ease((s - 1) / 5), moon = G.hour === 0 ? mix(1, 26, open_) : G.hour === 1 ? mix(1, 2.5, open_) : 1; scene.environmentIntensity = envWas * moon; G.sunlight(G.hour === 0 ? mix(1, 60, open_) : 1 + 1e-9); H.uGain.value = G.hour === 0 ? mix(1, 10, open_) : 1; // by night the pad is lit by lamps and the flight by nothing: the camera opens up for the rockets, as one that follows them would
+      if (dt > 0 && !clouded && w > warp(c0) - 26) { clouded = true; const y0 = warp(c0), y1 = warp(c1); for (let i = 0; i < (st.low ? 14 : 34); i++) { const near = i % 7 === 0; G.puff({ x: MID_X + g(near ? 16 : 46), y: y0 + rnd() * (y1 - y0), z: ROW_Z + (near ? 4 + 14 * rnd() : -12 - 70 * rnd()), vx: g(0.5), vy: 0, vz: g(0.3), size: near ? 5 + 5 * rnd() : 9 + 12 * rnd(), grow: 0.12, life: 11, heat: 0, alpha: near ? 0.22 : 0.6 + 0.3 * rnd(), tone: [1, 1, 1], calm: 1 }); } } // the cloud: heaps of it stand in the way up, lit as the smoke of the range is lit
+      // the rockets
+      let fires = 0, lo = 1e9, hi = -1e9; mid.set(0, 0, 0);
+      birds.forEach((b, i) => {
+        const c = cues[i], gap = Math.max(0, a.best - a.hs[i]), onPad = s <= 0 || (a.hs[i] < 0.2 && a.t < c.out); let y = onPad ? 0.06 : yLead - most * (1 - Math.exp(-gap / Gap)) - groundY, x = b.x; const out = sayState(i, a.t, a.hs[i]), since = out ? Math.max(0, tau - (SHOW.intro + shownAt(plan, c.drop))) : -1; b.since = since; restore(b);
+        if (since >= 0 && c.how === 'top') { b.group.rotation.z = b.lean * 2.3 * ease(since / 1.5); y -= 1.1 * since * since + 0.4 * since; x += b.drift * since; } // it tips over at the top of its flight, and falls away
+        else if (since >= 0 && c.how === 'behind') { y -= 1.4 * since * since; b.group.rotation.z = b.lean * 0.1 * ease(since); } // still climbing, far below: it slides out of the picture
+        else if (since >= 0 && c.how === 'fail') { // the motor fails: the rocket comes apart at its joint. The nose goes on for a moment and turns over, the tail spins, one fin flutters off on its own. Nothing of it hurts anybody
+          y -= 1.5 * since * since; b.fore.position.set(0.5 * b.lean * since, b.home.fore + 1.9 * since - 0.9 * since * since, 0); b.fore.rotation.set(0.7 * Math.sin(2.6 * since), 0, b.lean * 3.4 * since); b.aft.position.set(-0.35 * b.lean * since, b.home.aft - 0.3 * since, 0); b.aft.rotation.set(0.5 * Math.sin(3.1 * since), 2 * since, -b.lean * (5.2 * since + 0.8 * Math.sin(4 * since)));
+          b.loose.position.set(-1.3 * b.lean * since + 0.3 * Math.sin(9 * since), 0.9 * since - 0.5 * since * since, 0.5 * since); b.loose.rotation.set(11 * since, 3 * since, 7 * since);
+        }
+        b.y0 = b.y; b.y = y; b.group.position.set(x, y, ROW_Z); const seen = y > centre - half * 1.5 - 6 && y < centre + half * 1.5 + 6; b.group.visible = seen;
+        const burning = s > 0 && a.t < c.out, lit = burning ? clamp(a.t / 0.2) * clamp((c.out - a.t) / 0.4 + 0.3) : 0, air = clamp(airDensity(a.hs[i]) / 1.225); b.flame.set(lit, tau + 1.7 * i, o.calm, Math.max(0.04, air)); b.flame.mesh.visible = lit > 0.01 && seen;
+        if (lit > 0.01 && seen) { fires += lit * b.flame.bright; mid.x += x * lit; mid.y += (y - 0.4 * b.flame.long) * lit; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+        if (dt > 0 && burning && seen) {
+          // its trail: the smoke of the firing's own kind, left where the rocket was, thinner the thinner the air is
+          const thin = Math.sqrt(air), deep = Math.min(1, 0.35 + b.flame.smoke.depth / 4); const way = Math.abs(y - b.y0), nMost = st.low ? 3 : 7; b.emit += Math.min(nMost, Math.max(dt * (st.low ? 13 : 30), way / (st.low ? 1.2 : 0.55))); while (b.emit >= 1) { b.emit--; const k = rnd(); G.puff({ x: x + g(0.06), y: y - way * rnd() - b.flame.long * (0.55 + 0.6 * k), z: ROW_Z + g(0.06), vx: g(0.7), vy: -(1.2 + 2.6 * rnd()), vz: g(0.7), size: 0.15 + 0.12 * rnd(), grow: 0.9 + 0.5 * rnd(), life: 2.2 + 1.4 * rnd(), heat: 0.5 * (1 - k), alpha: 0.5 * deep * thin, calm: 0.5 }); }
+          if (y < 9) { b.dust += dt * (st.low ? 9 : 22); while (b.dust >= 1) { b.dust--; const ang = TAU * rnd(), v = 3 + 7 * rnd(); G.parcel({ x: x + 0.3 * Math.cos(ang), y: 0.25 + 0.5 * rnd(), z: ROW_Z + 0.3 * Math.sin(ang), vx: v * Math.cos(ang), vy: 0.4 + 1.6 * rnd(), vz: v * Math.sin(ang), r: 0.3 + 0.3 * rnd(), grow: 1 + rnd(), m: 0.45 * deep * (0.5 + rnd()), life: 9 + 9 * rnd(), soot: 0, lift: 0.5 + 1.2 * rnd() }); } } // on the pad the jet strikes the plate, and the smoke rolls out to all sides
+          if (!b.lit) { b.lit = true; for (let k = 0; k < (st.low ? 5 : 12); k++) { const ang = TAU * rnd(), v = 2 + 9 * rnd() ** 1.5; G.parcel({ x, y: 0.25, z: ROW_Z, vx: v * Math.cos(ang), vy: 0.4 + rnd(), vz: v * Math.sin(ang), r: 0.16 + 0.16 * rnd(), grow: 0.9 + 0.7 * rnd(), m: 0.2 * (0.5 + rnd()), life: 2 + 3 * rnd(), soot: 0.5, rise: 0 }); } } // what the first blow lifts from the apron
+        }
+        if (c.how === 'fail' && since >= 0 && !popped.has(i)) { popped.add(i); if (dt > 0) { for (let k = 0; k < (st.low ? 9 : 20); k++) { const ang = TAU * rnd(), v = 0.6 + 2.8 * rnd(); G.puff({ x, y: y + 0.35 * LONG, z: ROW_Z, vx: v * Math.cos(ang), vy: v * Math.sin(ang) + wake * 0.9, vz: g(1.2), size: 0.3 + 0.35 * rnd(), grow: 1.1 + 0.8 * rnd(), life: 1.8 + 1.6 * rnd(), heat: 0.7 * rnd(), alpha: 0.6, tone: [0.3, 0.29, 0.28], calm: 0.2 }); } for (let k = 0; k < 16; k++) { const ang = TAU * rnd(), v = 3 + 6 * rnd(); G.spark(x, y + 0.35 * LONG, ROW_Z, v * Math.cos(ang), v * Math.sin(ang) + 2, g(2), 0.3 + 0.9 * rnd()); } o.sound?.pop(clamp((x - MID_X) / 12, -1, 1)); } } // a puff of grey smoke and a few sparks, where its two halves part
+        // its name and its height, beside it
+        const tag = labels[i], p = V.set(x, y + LONG + 0.2, ROW_Z).project(cam), shown = seen && p.z < 1 && tau > 0.6 && (since < 0 || since < 1.4) && tau < TOTAL - 0.2; tag.hidden = !shown; if (shown) { const wpx = st.box.clientWidth, hpx = st.box.clientHeight; tag.style.transform = `translate(${((0.5 + 0.5 * p.x) * wpx).toFixed(1)}px, ${((0.5 - 0.5 * p.y) * hpx).toFixed(1)}px) translate(-50%, -100%)`; const text = out ? nth(rows[i].place) : s > 0 ? metres(a.hs[i]) : ''; if (tag.lastElementChild!.textContent !== text) tag.lastElementChild!.textContent = text; tag.classList.toggle('out', out); tag.style.opacity = since > 0.7 ? String(clamp(1 - (since - 0.7) / 0.7)) : '1'; }
+      });
+      if (fires > 0.01) G.glow({ x: mid.x / fires * 1, y: Math.max(0.6, mid.y / fires), z: ROW_Z }, Math.max(1, hi - lo), 0.55 * fires, o.calm); else if (s > 0) G.glow({ x: MID_X, y: 1, z: ROW_Z }, 1, 0, true); // the light of all their flames, as the range knows it: one glowing line
+      if (tau >= TOTAL - SHOW.hold) showWinner(tau - (TOTAL - SHOW.hold)); if (tau >= TOTAL) ended();
+      if (o.sound && dt > 0 && s > 0) { if (!heard) { heard = true; o.sound.start(); } o.sound.frame(a.t, clamp((flightTime(plan, s) - flightTime(plan, s - dt)) / dt, 0.2, 4), 30 + 0.4 * a.best); }
+    };
+    advance = step; show = () => st.draw(); draw = (s: number) => { step(s, 0); st.draw(); };
+    dispose = () => { st.run(null); for (const b of birds) { scene.remove(b.group); b.dispose(); } scene.remove(high.mesh, gear); high.dispose(); G.clear(); G.flood(false); G.sunlight(1); scene.environmentIntensity = envWas; cam.position.copy(was.at); cam.quaternion.copy(was.turn); st.leave(); };
+    /** From a moment on, as if nothing had happened before it: no smoke of theirs in the air, nobody gone. */
+    reset = (from: number) => { G.clear(); popped = new Set(); wasWarp = warp(at(from).best); wake = 0; clouded = warp(at(from).best) > warp(CLOUD[1] * top); const t = flightTime(plan, from); birds.forEach((b, i) => { b.emit = b.dust = 0; b.since = -1; b.lit = t > 0.5 && t < cues[i].out + 9; restore(b); }); heard = false; };
     layout();
   }
   /** To a moment of the picture, as if it had run up to there: the smoke of the last seconds is in the air. */
   function seek(to: number) { const goal = clamp(to, 0, TOTAL); reset?.(Math.max(0, goal - 3) - SHOW.intro); if (goal < TOTAL) { finish?.remove(); finish = null; box.classList.remove('over'); if (goal < TOTAL - SHOW.hold) winner.hidden = true; } tau = Math.max(0, goal - 3); if (advance) for (; tau < goal - 1e-6; tau = Math.min(goal, tau + 1 / 30)) advance(tau - SHOW.intro, tau > 0 ? 1 / 30 : 0); /* the smoke of the last three seconds, without a picture of each step */ tau = goal; draw(tau - SHOW.intro); o.sound?.stop(); heard = true; }
-  function loop() { cancelAnimationFrame(frame); if (closed || !playing) return; frame = requestAnimationFrame((now) => { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; if (tau < TOTAL) { tau = Math.min(TOTAL, tau + dt); if (advance) { advance(tau - SHOW.intro, dt); show(); } else draw(tau - SHOW.intro); const sec = Math.floor(tau); if (sec !== told && tau > SHOW.intro) { told = sec; const flying = rows.filter((_, i) => flightTime(plan, tau - SHOW.intro) < cues[i].drop).length; said.textContent = flying > 1 ? `${flying} rockets are still flying.` : ''; } } if (tau < TOTAL) loop(); }); }
-  function close() { if (closed) return; closed = true; cancelAnimationFrame(frame); o.sound?.stop(); sized?.disconnect(); removeEventListener('keydown', keys, true); document.removeEventListener('visibilitychange', hidden); dispose(); if (box.open) box.close(); box.remove(); delete (window as unknown as { flyoffShow?: unknown }).flyoffShow; o.closed?.(seen); }
+  /** One picture further. `dt`: s since the last one. */
+  const beat = (dt: number) => { if (tau >= TOTAL) return; tau = Math.min(TOTAL, tau + dt); if (advance) { advance(tau - SHOW.intro, dt); show(); } else draw(tau - SHOW.intro); const sec = Math.floor(tau); if (sec !== told && tau > SHOW.intro) { told = sec; const flying = rows.filter((_, i) => flightTime(plan, tau - SHOW.intro) < cues[i].drop).length; said.textContent = flying > 1 ? `${flying} rockets are still flying.` : ''; } };
+  /** The chart draws itself by its own clock. The picture at the range is drawn by the loop of the page, which asks here for each picture: while it is paused or over, the range lives on behind it. */
+  function loop() { cancelAnimationFrame(frame); if (stage || closed || !playing) return; frame = requestAnimationFrame((now) => { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; beat(dt); if (tau < TOTAL) loop(); }); }
+  stage?.run((dt) => { if (closed) return; if (playing && tau < TOTAL) beat(Math.min(0.05, dt)); else { advance?.(tau - SHOW.intro, tau >= TOTAL ? Math.min(0.05, dt) : 0); show(); } });
+  function close() { if (closed) return; closed = true; cancelAnimationFrame(frame); o.sound?.stop(); sized?.disconnect(); removeEventListener('keydown', keys, true); removeEventListener('resize', place); document.removeEventListener('visibilitychange', hidden); dispose(); if (box.open) box.close(); box.remove(); delete (window as unknown as { flyoffShow?: unknown }).flyoffShow; o.closed?.(seen); }
   const hidden = () => { if (document.hidden && playing && !closed) setPlaying(false); }, keys = (e: KeyboardEvent) => { if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); setPlaying(!playing); } };
   box.addEventListener('cancel', (e) => { e.preventDefault(); close(); }); box.addEventListener('close', () => close()); addEventListener('keydown', keys, true); document.addEventListener('visibilitychange', hidden);
-  const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { resize(); if (!playing) draw(tau - SHOW.intro); }); box.showModal(); sized?.observe(stage); resize(); draw(-SHOW.intro); last = performance.now(); loop(); pause.focus();
+  const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { place(); resize(); if (!playing && !stage) draw(tau - SHOW.intro); }); box.showModal(); sized?.observe(stage?.box ?? frame_); const place = () => { const r = frame_.getBoundingClientRect(); document.body.style.setProperty('--fo-top', `${r.top}px`); document.body.style.setProperty('--fo-foot', `${Math.max(0, innerHeight - r.bottom)}px`); }; place(); addEventListener('resize', place); resize(); draw(-SHOW.intro); last = performance.now(); loop(); pause.focus();
   const api = { close, seek, /** For the checks: one moment, standing still. */ still(to: number) { setPlaying(false); seek(to); }, get at() { return tau; }, total: TOTAL, plan };
   (window as unknown as { flyoffShow?: typeof api }).flyoffShow = api; return api;
 }
