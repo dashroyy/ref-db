@@ -125,7 +125,7 @@ test('the glow of the gas: the sample motor stays as it was, a clean gas in a sm
   // the same drawing in two sizes: the small one gets less heat for its film, and the big one more
   assert.ok(of(small, 0.004).times < 0.6 && glowOn(small, hold(small, 20)).times < 0.7 && glowOn(big, hold(big, 20)).times > 1.1 && of(big, 0.4).times > 1.15);
   // the page says so in plain words where it explains the heat, with the numbers of this motor
-  const say = (d: MotorDesign) => review(d).checks.find((c) => c.key === 'heat')!.working.join(' '); assert.match(say(CONTRACT.rival.design), /a clean propellant in a small chamber needs less insulation than a smoky one in a big chamber/); assert.match(say(small), /the gas glows [2-5]\d% as brightly as it could \(its emissivity\)\. In the sample motor that is 80%, so the insulation behind the charge gets \d\d% less heat here\./); assert.match(say(big), /gets [12]\d% more heat here/);
+  const say = (d: MotorDesign) => review(d).checks.find((c) => c.key === 'heat')!.working.join(' '); assert.match(say(CONTRACT.rival.design), /a clean propellant in a small chamber needs less insulation than a smoky one in a big chamber/); assert.match(say(small), /the gas glows [2-5]\d% as brightly as it could \(its emissivity\)\. In the sample motor that is 80%\. So for each degree between the gas and the surface of the insulation behind the charge, \d\d% less heat gets across here\. The case feels less of that difference.*That is an assumption: it is known for the flow alone/); assert.match(say(big), /[12]\d% more heat gets across here/);
 });
 
 test('in the nozzle the glow counts only where the gas is slow: in front of the throat, below about Mach 0.8', () => {

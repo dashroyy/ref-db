@@ -16,11 +16,11 @@ import { isFree } from '../grain.ts';
 import { thrustCoefficient } from '../nozzle.ts';
 import { billOf, type Masses } from './cost.ts';
 import { bondOf } from './heat.ts';
-import { explain, isWound, lostOver, routesFor, setMake, wallHeat, type Basis, type Cause, type Lots, type Result, type Unit } from './make.ts';
+import { explain, heatSpare, isWound, lostOver, routesFor, setMake, wallHeat, type Basis, type Cause, type Lots, type Result, type Unit } from './make.ts';
 import { oneIn } from './making.ts';
 import { adds } from './borescope.ts';
 import { massOf } from './mass.ts';
-import { P_AMB, T_REF, burnedShare, exitLoss, fire, insulationZones, metalOf, nozzleLoss, propOf, type MotorDesign } from './motor.ts';
+import { P_AMB, T_REF, aftInsulOf, burnedShare, endInsulOf, exitLoss, fire, insulationZones, metalOf, nozzleLoss, propOf, type MotorDesign } from './motor.ts';
 import { MOUNTS, scaledMount } from './mount.ts';
 import { overall } from './outline.ts';
 import { schedule, stepsOf, type Plan } from './plan.ts';
@@ -108,14 +108,15 @@ function shields(d: MotorDesign, o: Order | undefined, basis: Basis) {
 /** Is there a place where the flame comes early, so that only that has to have thick insulation? */
 const early = (d: MotorDesign) => !d.hotInsulation && insulationZones({ ...d, hotInsulation: 2 * d.insulation }).length > 1;
 /**
- * Some motors of a batch run hotter than the drawing, above all because their insulation holds the heat back less well. So the case of the hottest firing should stay 10% under its limit: then hardly one of them is lost to the heat after the burn.
- * Measured on the nine motors of the chief engineer, with both thicknesses set for it (version 7): just at the limit 4 to 10% of the motors were lost to it, 1 to 4% with 3% to spare, and 0.1% at the most with 10%, where most of them also had
- * their best score. An order whose motors are all fired on the same hot day loses more: 40%, 25% and 5%.
+ * Some motors of a batch run hotter than the drawing, above all because their insulation holds the heat back less well. So the case of the hottest firing should stay some way under its limit: far enough that no more than one motor in 500 is lost to the
+ * heat after the burn. How far depends on the days of the contract (heatSpare in make.ts). 
+ * Measured on the demonstration and the nine motors of the chief engineer, with both thicknesses set for it (version 7): just at the limit 2 to 8% of the motors were lost to it, and with the spare that this asks for (5 to 9%) no more than 0.2%.
+ * In c-6, whose motors are all fired on nearly the same cold day, 40% were lost just at the limit, and it asks for 18%.
  */
-const CALM = 0.9;
+const HARDLY = 1 / 500, calmUnder = (basis: Basis) => Math.max(0.03, heatSpare(basis, HARDLY));
 /** Could some of the insulation be thinner, on the tube or at the ends? Then the case still stays as far under its limit as the scatter of a batch asks for, and 5 °C under the limit of its outside, which is about what 0.1 mm is worth. */
-function spare(d: MotorDesign, o: Order) {
-  const b = bondOf(d, fire(d, { tempC: o.tHot, holds: true }, burnBackOf(d)), metalOf(d).heat), most = CALM * caseLimit(d, o), skin = (limitOf(o, 'skin') ?? Infinity) - 5; return [b.tube, b.ends].some((s) => s.peak < most && s.skin < skin);
+function spare(d: MotorDesign, o: Order, basis?: Basis) {
+  const b = bondOf(d, fire(d, { tempC: o.tHot, holds: true }, burnBackOf(d)), metalOf(d).heat), most = (1 - (basis ? calmUnder(basis) : 0.1)) * caseLimit(d, o), skin = (limitOf(o, 'skin') ?? Infinity) - 5; return [b.tube, b.ends].some((s) => s.peak < most && s.skin < skin);
 }
 /** Is there a propellant with more impulse for each kg in this nozzle, by 1% or more, that the lines on the exhaust and the action time allow? Each with the part of its c* that burns in the time that its gas stays inside. */
 function richer(d: MotorDesign, o: Order | undefined, p: number) {
@@ -131,8 +132,8 @@ function lossHint({ plan, basis, d, o }: Known): string {
     case null: return `On paper this plan loses ${oneIn(0, plan.risk.n)}, so what was lost was bad luck.`;
     case 'flaw': { const kic = TOUGH[d.caseMat ?? 'd6ac']?.kic; return `Here most losses start at ${wound ? 'damage' : 'flaws'} in the case. ${usually} ${either(m.look === 'none' ? 'an inspection of the case' : m.look !== 'both' && m.look !== 'ct' && 'a better inspection', m.route === 'lpbf' && !m.hip && 'hot isostatic pressing', !m.proof && 'a proof test', !wound && Object.values(TOUGH).some((q) => q.kic > kic) && 'a tougher metal', thicker)}.`; }
     case 'charge': { const burns = !basis || Math.max(...basis.bare) > basis.limit; return `Here most losses start in the charge${burns && d.hotInsulation ? ', where a crack or a bad bond lays the thin insulation bare' : ''}. ${usually} ${either(m.charge === 'xray' ? (!basis || adds(d, basis)) && 'a borescope besides the X-ray' : m.charge !== 'both' && 'an X-ray of the charge', !burns ? thicker : d.hotInsulation ? 'thick insulation everywhere' : !basis || shields(d, o, basis) ? 'insulation that holds even behind a crack' : metalOf(d).maxT < 400 && 'a case that stands more heat') || 'more insulation and a thicker wall'}.`; }
-    case 'heat': { const last = basis?.walls[basis.walls.length - 1].sound, ends = last?.hot === 'ends', wound = isWound(d), limit = basis?.limit ?? Infinity;
-      if (last && last.when > last.burnEnd) return `Here sound motors are lost after the burn: heat soaks through the insulation${ends ? ' at the ends' : ' behind the charge'}, and the case passes its limit of ${limit} °C. ${usually} ${either(`thicker insulation there, to stay ${Math.round(100 * (1 - CALM))}% under it on hot days`, metalOf(d).maxT <= limit && metalOf(d).maxT < (o?.tCase ?? 200) && 'a case that stands more heat')}. No check of the case finds this.`; return `Here sound motors burn through on hot days: the heat comes through the insulation${basis ? (ends ? ' at the ends' : ' behind the charge') : ''} while the pressure is on${wound ? `, and the resin of a wound case stands only ${metalOf(d).maxT} °C` : ''}. ${usually} ${either('thicker insulation there', metalOf(d).maxT < 200 && 'a case that stands more heat')}. No check of the case finds this.`; }
+    case 'heat': { const last = basis?.walls[basis.walls.length - 1].sound, ends = last?.hot === 'ends', place = !ends ? ' behind the charge' : aftInsulOf(d) === endInsulOf(d) ? ' at the ends' : last?.ends.aft ? ' at the nozzle end' : ' at the front end', wound = isWound(d), limit = basis?.limit ?? Infinity;
+      if (last && last.when > last.burnEnd) return `Here sound motors are lost after the burn: heat soaks through the insulation${place}, and the case passes its limit of ${limit} °C. ${usually} ${either(`thicker insulation there, to stay ${Math.ceil(100 * calmUnder(basis!) - 0.01)}% under it on the hottest day`, metalOf(d).maxT <= limit && metalOf(d).maxT < (o?.tCase ?? 200) && 'a case that stands more heat')}. No check of the case finds this.`; return `Here sound motors burn through on hot days: the heat comes through the insulation${basis ? place : ''} while the pressure is on${wound ? `, and the resin of a wound case stands only ${metalOf(d).maxT} °C` : ''}. ${usually} ${either('thicker insulation there', metalOf(d).maxT < 200 && 'a case that stands more heat')}. No check of the case finds this.`; }
     case 'design': return `Here sound motors fail too. ${usually} more margin in the wall and in the closure.`;
     case 'short': return `Here most losses are motors with too little push. ${usually} ${longer ? 'a slightly longer charge' : 'a little more propellant in the same length, with a smaller port or thinner insulation'}.`;
     case 'undelivered': return `Here most losses are motors that the shop cannot deliver, because no case passes its tests. ${usually} ${either(thicker, m.proof > 1.1 ? 'a milder proof test' : m.proof > 0 && 'no proof test')}.`;
@@ -153,7 +154,7 @@ function hint(key: LineKey, k: Known): string {
   if (key === 'mass') {
     const light = (q: { uts: number; eff: number; rho: number }) => (q.uts * q.eff) / q.rho, now = d && light(metalOf(d)), m = d && massOf(d, basis?.charge ?? 0); // strength for its weight
     const lighter = !now || !m || Object.values(CASE_METALS).some((q) => m.parts.case * (1 - now / light(q)) > 0.01 * m.total); // a thin wound case is so light already that a stronger fibre takes nothing off the motor
-    return `What usually moves it: ${either(lighter && 'a case with more strength for its weight', (!d || !o || spare(d, o)) && 'insulation that is only as thick as it must be', !!d && early(d) && 'insulation that is thick only where the flame comes early', (!d || richer(d, o, basis?.peak[1] ?? 7)) && 'a propellant with more push for each kg') || 'no more wall, bolts and charge than the lines ask for'}.`;
+    return `What usually moves it: ${either(lighter && 'a case with more strength for its weight', (!d || !o || spare(d, o, basis)) && 'insulation that is only as thick as it must be', !!d && early(d) && 'insulation that is thick only where the flame comes early', (!d || richer(d, o, basis?.peak[1] ?? 7)) && 'a propellant with more push for each kg') || 'no more wall, bolts and charge than the lines ask for'}.`;
   }
   if (key === 'cost') {
     const rows = plan ? [...plan.bill.rows.filter((r) => r.key !== 'assembly').map((r) => ({ name: r.name.toLowerCase(), one: r.each + r.once / plan.qty })), { name: 'work done again', one: plan.bill.rework / plan.qty }].sort((a, b) => b.one - a.one) : []; // the assembly goes with the size of the motor alone

@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CALL_SPAN, CONTRACT, bidOf, burnBackOf, callScore, choose, deliver, fireOne, firstOf, review, setField, setMetal, setPort, type Extra, type Order } from '../src/lib/game/contract.ts';
+import { CALL_SPAN, CONTRACT, bidOf, burnBackOf, callScore, caseLimit, choose, deliver, fireOne, firstOf, review, setField, setMetal, setPort, type Extra, type Order } from '../src/lib/game/contract.ts';
 import { UNSEEN, isWound, jointEffOf, looksFor, makeOf, setMake, type ChargeLook, type Make } from '../src/lib/game/make.ts';
 import { oneIn } from '../src/lib/game/making.ts';
+import { MISSIONS } from '../src/lib/game/missions.ts';
 import { fire, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
 import { strayOf } from '../src/lib/game/stray.ts';
 import { startFor } from '../src/lib/game/orders.ts';
@@ -98,7 +99,15 @@ test('the advice knows the new choices: two thicknesses, a port of two shapes, n
   assert.notEqual(step({ ...v.design, contour: 0.8, coneMat: 'cc' }), undefined); assert.equal(step({ ...v.design, contour: 0.8, coneMat: 'cc' }), 'cone');
   // a sound motor whose case passes its limit after the burn is lost. The advice says by how much it should stay under it, and that is enough
   const hot = (part: number) => { let lo = 4, hi = 16; for (let n = 0; n < 9; n++) { const t = (lo + hi) / 2, d = setField(setField(v.design, 'insulation', t), 'endInsulation', t); if (review(d, undefined, o).checks.find((q) => q.key === 'heat')!.is > part * o.tCase) lo = t; else hi = t; } return setField(setField(v.design, 'insulation', hi), 'endInsulation', hi); };
-  const easy: Order = { ...o, impulse: 0.9 * o.impulse }, over = bidOf(hot(1.03), easy), calm = bidOf(hot(0.9), easy); assert.ok(over.plan.risk.by.heat > 0.03, String(over.plan.risk.by.heat)); assert.ok(calm.plan.risk.by.heat < 0.002, String(calm.plan.risk.by.heat)); assert.match(adviceFor('reliability', over.design, easy, {}, over), /lost after the burn: heat soaks through the insulation.*passes its limit of 180 °C.*to stay 10% under it on hot days\. No check/);
+  const easy: Order = { ...o, impulse: 0.9 * o.impulse }, over = bidOf(hot(1.03), easy), says = adviceFor('reliability', over.design, easy, {}, over), calm = bidOf(hot(1 - +says.match(/to stay (\d+)% under it/)![1] / 100), easy); assert.ok(over.plan.risk.by.heat > 0.03, String(over.plan.risk.by.heat)); assert.ok(calm.plan.risk.by.heat <= 0.002, String(calm.plan.risk.by.heat)); assert.match(says, /lost after the burn: heat soaks through the insulation.*passes its limit of 180 °C.*to stay ([5-9]|1[0-2])% under it on the hottest day\. No check/);
+});
+
+test('how far the advice wants the case under its limit follows the temperatures of the contract, and is enough for each', () => {
+  const said: Record<string, number> = {}; for (const code of ['c-1', 'c-6', 'c-8']) {
+    const m = MISSIONS.find((q) => q.order.code === code)!, order = m.order, limit = caseLimit(m.chief, order), at = (part: number) => { let e = m.chief; for (const [key, where] of [['insulation', 'tube'], ['endInsulation', 'ends']] as const) { let lo = 0.5, hi = 18; for (let n = 0; n < 9; n++) { const t = (lo + hi) / 2, q = setField(e, key, t); if (bidOf(q, order, burnBackOf(q), undefined, 20).basis.walls[2].sound[where].peak > part * limit) lo = t; else hi = t; } e = setField(e, key, hi); } return bidOf(e, order); };
+    const edge = at(1), says = adviceFor('reliability', edge.design, order, {}, edge); said[code] = +says.match(/to stay (\d+)% under it on the hottest day/)![1]; const good = at(1 - said[code] / 100).plan.risk.by.heat; assert.ok(edge.plan.risk.by.heat > 0.02 && good <= 0.002, `${code}: ${edge.plan.risk.by.heat} at the limit, ${good} with ${said[code]}% to spare`);
+  }
+  assert.ok(said['c-6'] >= 15 && said['c-1'] <= 10 && said['c-8'] <= 10, JSON.stringify(said));
 });
 
 test('the step that the advice names is one that can be shortened, and the date moves with it', () => {

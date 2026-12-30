@@ -219,3 +219,8 @@ test('the first motor is lost as often on the stand as the plan says, where the 
   const bb = burnBackOf(d), B = 300; let lost = 0; for (let k = 0; k < B; k++) { const lot = deliver(d, { ...o, qty: 1 }, bb, 77 + 104729 * k); lost += fireOne(lot, 0).ok ? 0 : 1 / B; }
   assert.ok(Math.abs(first - lost) < 0.05 && first > 2 * rest && lost > 1.5 * rest, `${first} on paper, ${lost} on the stand, the others ${rest}`);
 });
+
+test('the story of a motor that is lost to heat names the end that was hotter, with the thickness of that end', () => {
+  const o = CONTRACT, of = (end: number, aft?: number) => { const d = { ...o.rival.design, insulation: 6, endInsulation: end, ...(aft === undefined ? {} : { aftInsulation: aft }) }, lot = deliver(d, { ...o, qty: 1 }), u = lot.made.units[0], r = K.fireUnit(d, u, 60, lot.basis); assert.equal(r.lost, 'burned'); return K.explain(d, u, r, lot.basis).what.join(' '); };
+  assert.match(of(9, 4.5), /The insulation at the nozzle end is 4\.5 mm thick as drawn/); assert.match(of(4.5, 11), /The insulation at the front end is 4\.5 mm thick as drawn/); assert.match(of(4.5), /The insulation at the ends is 4\.5 mm thick as drawn/);
+});

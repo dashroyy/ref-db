@@ -26,8 +26,8 @@ export const T_AIR = 20; // °C
  * `gas`: a clean gas glows as if a tenth of it were particles. That gives 0.35 in the sample motor and 0.6 in one twice as wide, close to what the charts for hot water vapour and carbon dioxide give (our estimate). `a` gives the sample motor
  * the GLOW of 0.8 that the nozzle page takes for an entrance. A bore of 50 mm with many particles at 2 MPa then has under 0.2, and a wide one at a high pressure nearly 1, as the monograph says. `wall`: K, of the char that the glow falls on.
  * The film of the game stands for the flow and the glow of the sample motor together, less what the charring takes up. The glow of a whole cloud may not simply be added to it, because nothing in this model takes up heat at the char (NASA
- * SP-8115, eq. 8). So only the difference to the sample counts: h × (h + ε·R) ÷ (h + 0.8·R), with h the film of the flow and R the film that the glow of a black cloud makes. The sample stays where it was. The cleaner, the smaller and the lower in
- * pressure a motor is, the less heat it gets. The wear goes with the heat (SP-8093, p. 40).
+ * SP-8115, eq. 8). ASSUMPTION: the charring blocks the same share of the glow as of the flow. The source has the blowing for the flow alone (SP-8115, p. 82): the gas that leaves the char pushes the hot gas away, and only smoke in it would stop light. So the heat of a motor that glows more than the sample may be read too low, and of one that glows less too high. So only the difference to the sample counts: h × (h + ε·R) ÷ (h + 0.8·R), with h the film of the flow and R the film that the glow of a black cloud makes. The sample stays where it was. The cleaner, the smaller and the lower in
+ * pressure a motor is, the less heat its gas gives to the surface; the case behind the insulation feels less of that difference than the film does. The wear goes with the heat (SP-8093, p. 40).
  */
 export const CLOUD = { a: 3.47, gas: 0.1, wall: 1500 };
 /** The emissivity of the gas in a chamber: share of particles, MPa, and the bore in mm. */
@@ -44,7 +44,7 @@ export function cloudIn(d: MotorDesign, f: Firing) {
   const a = f.frames, P = propOf(d), black = glowFilm(P.tFlame); let s = 0, q = 0; for (let i = 1; i < a.length; i++) { const dt = a[i].t - a[i - 1].t, m = (a[i].p + a[i - 1].p) / 2; s += m * dt; q += m * m * dt; }
   const p = s > 0 ? q / s : a[0].p, e = cloudOf(P.ash, p, liningOd(d)); return { p, e, times: (h: number, share = 1) => brighter(h, e, black, share) };
 }
-/** The heat onto the insulation behind the charge ÷ what it would get from the cloud of the sample motor, at the mean pressure. */
+/** The heat that the gas gives to the insulation behind the charge, for each degree between them, ÷ what it would get from the cloud of the sample motor, at the mean pressure. */
 export function glowOn(d: MotorDesign, f: Firing) { const { p, e, times } = cloudIn(d, f); return { e, times: times(bartz(p, d.throatD, propOf(d)) * heatRatio(Math.max(1, liningOd(d) / d.throatD) ** 2)) }; }
 const H_AIR = 12, H_STILL = 5; // W/m²K, outside in air, and inside after the burn
 
@@ -199,7 +199,7 @@ export function contacts(d: MotorDesign, f: Firing): { usual: number; early?: nu
   return { usual: least(false), early: segmentsOf(d).n > 1 ? 0 : least(true) }; // the gaps between segments have the thicker one
 }
 
-/** The two ends of the motor, bare from ignition: the front dome, where the gas has the whole bore, and the aft end up to where the wall turns in to the nozzle. The gas is faster there. By the law of the film it gives more heat, and it wears the insulation faster in the same measure (NASA SP-8093, pp. 40 and 41: the wear goes with the heat, and with the local speed). What is worn away takes its heat along, so after a long burn the front can be the hotter end by a degree or two. */
+/** The two ends of the motor, bare from ignition: the front dome, where the gas has the whole bore, and the aft end up to where the wall turns in to the nozzle. The gas is faster there. By the law of the film it gives more heat, and it wears the insulation faster in the same measure (NASA SP-8093, pp. 40 and 41: the wear goes with the heat, and with the local speed). What is worn away takes its heat along, so with much wear the front can be the hotter end by a degree or two. */
 const frontOf = (d: MotorDesign): Place => ({ t: endInsulOf(d), from: 0, flow: FLOW.ends }), aftOf = (d: MotorDesign): Place => { const ratio = Math.max(1, (2 * turnOf(d)) / d.throatD) ** 2; return { t: aftInsulOf(d), from: 0, flow: FLOW.ends * Math.max(1, heatRatio(ratio) / heatRatio(Math.max(1, (2 * (caseRi(d) - aftInsulOf(d))) / d.throatD) ** 2)), ratio }; };
 /** Both ends as one spot: the hotter, with the other in `other`. */
 const hotterEnd = (front: Spot, aft: Spot): Spot => (aft.peak >= front.peak ? { ...aft, aft: true, other: front } : { ...front, aft: false, other: aft });

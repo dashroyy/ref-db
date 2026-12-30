@@ -13,7 +13,7 @@
 import type { BurnBack } from '../grain.ts';
 import type { Advice } from './advice.ts';
 import { SCATTER, burnBackOf, review, reviewSteps, type Check, type Order, type Review } from './contract.ts';
-import { LOT, hotterBy, lostOver, lotsOf, probit, sampleTemp, type Basis } from './make.ts';
+import { LOT, bent, hotterBy, lostOver, lotsOf, probit, sampleTemp, type Basis } from './make.ts';
 import { CHANCE, chanceWord, percent, planOf, soundOf, type Terms } from './making.ts';
 import type { MotorDesign } from './motor.ts';
 import { lostOf, type Lost } from './path.ts';
@@ -42,7 +42,7 @@ export function* forecastSteps(d: MotorDesign, o: Order, bb: BurnBack = burnBack
  * high, in the unit of the line: a property of the batch, whatever the design. Null where the scatter has no single number (the burst).
  */
 export interface Just { key: 'impulse' | 'heat' | 'burst'; share: number; any: number; spare: number | null; unit: string }
-const MOTORS = 2000, lerp3 = (b: Basis, v: number[], T: number) => { const i = T <= b.temps[1] ? 0 : 1, w = b.temps[i + 1] - b.temps[i], k = w > 0 ? (T - b.temps[i]) / w : 0; return v[i] + k * (v[i + 1] - v[i]); }, bent = (b: Basis, v: number[], T: number) => { const w = b.temps[2] - b.temps[1], x = w > 0 ? (T - b.temps[1]) / w : 0; return v[1] + (x * (v[2] - v[0])) / 2 + x * x * ((v[2] + v[0]) / 2 - v[1]); };
+const MOTORS = 2000, lerp3 = (b: Basis, v: number[], T: number) => { const i = T <= b.temps[1] ? 0 : 1, w = b.temps[i + 1] - b.temps[i], k = w > 0 ? (T - b.temps[i]) / w : 0; return v[i] + k * (v[i + 1] - v[i]); };
 /** How far a line has to move until the chance that a motor of the batch misses it is no longer high. `any`: that chance, when it has moved by so much; `most`: more than enough. */
 function spareFor(any: (by: number) => number, most: number): number { let lo = 0, hi = most; for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (any(mid) >= CHANCE.dear) lo = mid; else hi = mid; } return hi; }
 export function justOf(b: Basis, p: Pick<Plan, 'qty' | 'risk'>, checks: Pick<Check, 'key' | 'is' | 'need' | 'pass'>[]): Just[] {
