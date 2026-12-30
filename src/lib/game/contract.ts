@@ -15,7 +15,7 @@ import { hotWall, strengthLeft } from './hotwall.ts';
 import { massOf, type Mass } from './mass.ts';
 import { MOUNTS, isLooseIn, isPotted, type Mount } from './mount.ts';
 import type { Floor } from './floor.ts';
-import { ROUTES, addedFor, basisOf, fireUnit, isAdded, madeIn, makeOf, setMake, stream, usualMake, type Basis, type Make, type Result, type Unit } from './make.ts';
+import { ROUTES, addedFor, basisOf, fireUnit, firstTemp, isAdded, madeIn, makeOf, setMake, spreadAt, stream, usualMake, type Basis, type Make, type Result, type Unit } from './make.ts';
 import type { BriefKey, CustomerKey } from './orders.ts';
 import { cleanName } from './naming.ts';
 import { exitMax, setOf, special, throatMax } from './nozzlepath.ts';
@@ -552,11 +552,11 @@ export interface Shot { i: number; unit: Unit; tempC: number; result: Result | n
 export const deliver = (d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), seed = o.seed, floor?: Floor): Lot => { const basis = madeIn(basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), floor); return { design: d, order: o, seed, basis, made: manufacture(d, basis, massOf(d, basis.charge).parts, seed, o.qty) }; };
 /**
  * The temperature of motor `i` on the stand, in whole °C. The first one is the acceptance firing: from the cold or the hot third of the range, and never within 20 K
- * of the 20 °C that every prediction is made for. The others are spread evenly over the range.
+ * of the 20 °C that every prediction is made for (firstTemp). The others are spread evenly over the range.
  */
 export function tempOf(o: Order, i: number, seed = o.seed) {
-  const r = stream(seed, 71), span = o.tHot - o.tCold, cold = r() < 0.5, u = r(), [a, b] = cold ? [o.tCold, Math.min(o.tCold + span / 3, 0)] : [Math.max(o.tHot - span / 3, 40), o.tHot];
-  return Math.round(i ? o.tCold + span * ((r() + i * 0.6180339887) % 1) : a + (b - a) * u);
+  const r = stream(seed, 71), span = o.tHot - o.tCold, cold = r() < 0.5, u = r();
+  return Math.round(i ? o.tCold + span * spreadAt(r(), i) : firstTemp(o.tCold, o.tHot, cold, u));
 }
 /** The motor of the acceptance firing: the first one that left the shop, or -1 if none did. */
 export const firstOf = (lot: Lot) => lot.made.units.findIndex((u) => u.delivered);

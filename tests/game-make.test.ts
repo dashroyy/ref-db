@@ -7,7 +7,7 @@ import { MATERIALS } from '../src/lib/materials.ts';
 import { pod } from '../src/lib/ndt.ts';
 import { hoopLame, pLame } from '../src/lib/pv.ts';
 import { CASE_METALS, FIBRE_E, TOUGH } from '../src/lib/game/stock.ts';
-import { CONTRACT, SANDBOX, SCATTER, batch, bidOf, burnBackOf, choose, fieldsOf, randomDesign, rangeOf, readDesign, setField, setMetal, toContract, tubeMass } from '../src/lib/game/contract.ts';
+import { CONTRACT, SANDBOX, SCATTER, batch, bidOf, burnBackOf, choose, deliver, fieldsOf, fireOne, randomDesign, rangeOf, readDesign, setField, setMetal, toContract, tubeMass } from '../src/lib/game/contract.ts';
 import { WOUND } from './game-samples.ts';
 import { PRICE, barStock, billOf, costOf, type Masses } from '../src/lib/game/cost.ts';
 import * as K from '../src/lib/game/make.ts';
@@ -208,4 +208,14 @@ test('the chance to lose a motor of a batch counts that its motors come from one
   // and the plan against batches that are made and fired: hardly any push to spare
   const o = { ...CONTRACT, impulse: 77e3 }, d = o.rival.design, p = bidOf(d, o).plan, B = 160; let any = 0, first = 0; for (let k = 0; k < B; k++) { const q = batch(d, 31 + 7919 * k, undefined, o); any += q.some((x) => !x.ok) ? 1 / B : 0; first += q[0].ok ? 0 : 1 / B; }
   assert.ok(Math.abs(p.any - any) < 0.1 && Math.abs(p.risk.lots!.all.reduce((s, q) => s + q.weight * q.first, 0) - first) < 0.09, `${p.any} ${any} ${first}`);
+});
+
+test('the acceptance firing stays inside the range of the order, also where that is all cold or all hot', () => {
+  for (const [cold, hot] of [[-30, -20], [-40, 60], [-20, 10], [5, 60], [25, 45], [0, 40]]) for (const inCold of [true, false]) for (let u = 0; u <= 1; u += 0.1) { const T = K.firstTemp(cold, hot, inCold, u); assert.ok(T >= cold && T <= hot && (inCold ? T <= cold + (hot - cold) / 3 + 1e-9 : T >= hot - (hot - cold) / 3 - 1e-9), `${cold} to ${hot}: ${T}`); if (cold <= 0 && hot >= 40) assert.ok(Math.abs(T - 20) >= 20 - 1e-9, `${T}`); }
+});
+
+test('the first motor is lost as often on the stand as the plan says, where the heat decides', () => {
+  const o = CONTRACT, d = setField(o.rival.design, 'insulation', 3.2), p = bidOf(d, o).plan, on = (f: (q: K.Lots[number]) => number) => p.risk.lots!.all.reduce((s, q) => s + q.weight * f(q), 0), first = on((q) => q.first), rest = on((q) => q.rest.reduce((s, v) => s + v, 0) / q.rest.length);
+  const bb = burnBackOf(d), B = 300; let lost = 0; for (let k = 0; k < B; k++) { const lot = deliver(d, { ...o, qty: 1 }, bb, 77 + 104729 * k); lost += fireOne(lot, 0).ok ? 0 : 1 / B; }
+  assert.ok(Math.abs(first - lost) < 0.05 && first > 2 * rest && lost > 1.5 * rest, `${first} on paper, ${lost} on the stand, the others ${rest}`);
 });
