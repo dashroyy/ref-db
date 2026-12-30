@@ -94,7 +94,7 @@ function allOf(before: Career, after: Career, r: Done, money: Pick<Money, 'lost'
 /** A delivered contract that lies on the bench again, as when the page is opened again on the same day: what it brought, how far the next medal is, and the step that would follow its batch. So the bench never
  * says only “Not checked yet” about a contract that is done. Null for one that is not delivered. */
 export function onBench(c: Career, code: string, day: string): { say: string; step: Step } | null {
-  const won = c.done.find((r) => r.code === code); if (!won) return null; const up = medalAhead(won.total), step = (missionOf(code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c))) ?? offers(c);
+  const won = c.done.find((r) => r.code === code); if (!won) return null; const up = medalAhead(won.total), begun = c.done.some((r) => missionOf(r.code)), to = ((code === CONTRACT.code && !begun) || missionOf(code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c))) ?? offers(c), step = to.go === 'campaign' && !begun ? { ...to, button: 'Begin the campaign' } : to; // the same way on as after its batch (afterBatch)
   return { say: `Delivered: ${won.total} points, ${MEDALS.find((m) => m.key === won.medal)!.name.toLowerCase()}.${up ? ` ${up.left} more for ${up.name.toLowerCase()}.` : ''}`, step };
 }
 /** The next rank, for the report of a delivery that counted towards it (a contract at silver or better that was not there before): how many such contracts are still missing. '' when this delivery did not

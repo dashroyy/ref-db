@@ -93,6 +93,8 @@ test('a delivered contract on the bench says what it brought and what follows, n
   const c0 = newCareer(); assert.equal(onBench(c0, '1-aaaaa', DAY), null, 'not delivered: nothing to say');
   const one = record(c0, done('1-aaaaa', 37, { customer: 'halden' })), a = onBench(one, '1-aaaaa', DAY)!; assert.equal(a.say, 'Delivered: 37 points, bronze. 23 more for silver.'); assert.ok(['campaign', 'daily', 'offers'].includes(a.step.go), 'a way on, never “improve”: the design is on the bench already'); assert.ok(a.step.button.length > 0);
   const top = record(c0, done('1-bbbbb', 97, { customer: 'halden' })); assert.equal(onBench(top, '1-bbbbb', DAY)!.say, 'Delivered: 97 points, platinum.'); assert.equal(onBench(top, '1-zzzzz', DAY), null, 'another contract');
+  // the first contract leads into the campaign, with the words of its report
+  const demo = record(c0, done(CONTRACT.code, 51, { customer: 'halden' })), d0 = onBench(demo, CONTRACT.code, DAY)!; assert.equal(d0.step.go, 'campaign'); assert.equal(d0.step.button, 'Begin the campaign'); assert.equal(d0.step.button, batch({ career: demo, code: CONTRACT.code }).button, 'as after its batch');
   // a campaign contract leads to the next one of the campaign, as the report of its batch does
   const first = MISSIONS[0], camp = record(c0, done(first.code, 61, { customer: first.order.customer })), b = onBench(camp, first.code, DAY)!; assert.equal(b.step.go, 'campaign'); assert.equal(b.step.key, MISSIONS[1].code); assert.match(b.say, /^Delivered: 61 points, silver\. 19 more for gold\.$/);
   // the page: the foot of the contract shows it while the design is not checked, with the one blue key on the step that follows as long as the design is untouched
