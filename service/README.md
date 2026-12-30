@@ -48,6 +48,26 @@ builds the service without publishing it. If that works, press **Retry build** i
 - A motor that cannot be sent now waits in the player's browser (`src/lib/game/waiting.ts`), and the game sends it again by itself. The
   status of an answer says whether that makes sense: 400 means never, and everything else means later.
 
+## The weekly fly-off
+
+One competition a week, Monday to Sunday (UTC), the same for everybody: each company enters one motor, every motor carries the same plain
+test rocket straight up, and the highest flight wins. The rules are in `src/lib/game/flyoff.ts`, which the page reads too; the books are in
+`src/flyoff.ts` here. It needs nothing new in the dashboard: no binding, no secret and no migration. Its one table lives in the store of
+the weekly table and is made when the service starts.
+
+- `POST /flyoff` enters a motor, or replaces the one before: the design as a code, under the name and the logo of the company. The service
+  checks the motor by every check of a contract and by the class of the week, and flies it itself. It believes no height that is sent.
+  With `off: true` the entry of that browser is taken back.
+- `GET /flyoff` is the field of this week: for each company its name, its logo and how its motor flew. No motor is sent, so nobody copies
+  one while its week runs. `?of=MONDAY` is the field of a week that is over (four are kept), and `&tag=TAG` adds the row of that browser.
+- The rivals that fill a field up to eight are not here: every page works them out, from the week alone, and gets the same seven.
+- Limits: 12 motors a day for a browser, 40 for a line of the network, 4,000 for everyone. Names go through the filter of the table, and a
+  company of the weekly table keeps its name for its own browser.
+- `POST /hide` with the tag of an entry takes it out of the fly-offs, as it takes a company off the table.
+
+A page from before the fly-off never asks for it. A service from before it answers "not found", and the page then flies the player against
+the rivals alone. So the service can be published before the page, or after it.
+
 ## Who is online
 
 The bar along the foot of the game says, for example, “3 online”. Each page that somebody looks at holds a line to the service (a WebSocket to
