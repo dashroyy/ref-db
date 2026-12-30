@@ -6,7 +6,7 @@ import { STANDINGS, growthOf, netOf, standingOf, type Money } from '../src/lib/g
 import { CONTRACT, linesOf } from '../src/lib/game/contract.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
-import { MOST_MOMENTS, afterBatch, knownTo, lessonOfLine, lessonOfLoss, medalAhead, momentsOf, onReturn, type Batch, type Loss, type Step } from '../src/lib/game/next.ts';
+import { MOST_MOMENTS, afterBatch, knownTo, lessonOfLine, lessonOfLoss, medalAhead, momentsOf, onBench, onReturn, type Batch, type Loss, type Step } from '../src/lib/game/next.ts';
 import { GENERATOR, codeFor, dailyOf } from '../src/lib/game/orders.ts';
 import { readFileSync } from 'node:fs';
 import { MEDALS, medalFor } from '../src/lib/game/score.ts';
@@ -87,4 +87,16 @@ test('the delivery that first fills the till for a machine says so, once', () =>
   assert.equal(netOf(first.money!), 12000); assert.ok(!keys(newCareer(), c1, first, shop).includes('machine'), '£12,000 is not enough yet'); const told = momentsOf(c1, c2, second, second.money!, shop).find((q) => q.key === 'machine')!; assert.ok(told, 'with £27,000 it is'); assert.match(told.head, /^There is money for a first machine\.$/); assert.match(told.text, /^£27,000 in hand\. Contracts, Workshop: /);
   const third = done('1-ccccc', 45, { customer: 'quillon', money: money(0, 10, 12100, 12000) }), c3 = record(c2, third); assert.ok(!keys(c2, c3, third, shop).includes('machine'), 'not a second time'); assert.ok(!keys(c1, c2, second, { deals: 1, cheapest: 22000 }).includes('machine'), 'not for who has dealt in machines'); assert.ok(!keys(c1, c2, second).includes('machine'), 'and not where the page knows no workshop');
   const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /momentsOf\(past, career, done, money, \{ deals: shop\(\)\.all\.deals\.length, cheapest: Math\.min\(\.\.\.MACHINES\.map\(\(m\) => m\.price\)\) \}\)/);
+});
+
+test('a delivered contract on the bench says what it brought and what follows, not only “Not checked yet”', () => {
+  const c0 = newCareer(); assert.equal(onBench(c0, '1-aaaaa', DAY), null, 'not delivered: nothing to say');
+  const one = record(c0, done('1-aaaaa', 37, { customer: 'halden' })), a = onBench(one, '1-aaaaa', DAY)!; assert.equal(a.say, 'Delivered: 37 points, bronze. 23 more for silver.'); assert.ok(['campaign', 'daily', 'offers'].includes(a.step.go), 'a way on, never “improve”: the design is on the bench already'); assert.ok(a.step.button.length > 0);
+  const top = record(c0, done('1-bbbbb', 97, { customer: 'halden' })); assert.equal(onBench(top, '1-bbbbb', DAY)!.say, 'Delivered: 97 points, platinum.'); assert.equal(onBench(top, '1-zzzzz', DAY), null, 'another contract');
+  // a campaign contract leads to the next one of the campaign, as the report of its batch does
+  const first = MISSIONS[0], camp = record(c0, done(first.code, 61, { customer: first.order.customer })), b = onBench(camp, first.code, DAY)!; assert.equal(b.step.go, 'campaign'); assert.equal(b.step.key, MISSIONS[1].code); assert.match(b.say, /^Delivered: 61 points, silver\. 19 more for gold\.$/);
+  // the page: the foot of the contract shows it while the design is not checked, with the one blue key on the step that follows as long as the design is untouched
+  const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'), main = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8');
+  assert.match(page, /: !now \? \(done_ \? \[h\('span', \{ className: 'ok' \}, done_\.say\), h\('div', \{ className: 'row', 'data-k': 'onward' \}, h\('button', \{ type: 'button', className: on\.contract\.past\.length \? '' : 'main', onclick: done_\.go \}, done_\.button\)\)\] : \['Not checked yet\.'\]\)/);
+  assert.match(main, /delivered: \(\) => \{ const s = onBench\(board\.career\(\), panel\.order\.code, dayOf\(\)\); return s && \{ say: s\.say, button: s\.step\.button, go: \(\) => follow\(s\.step\) \}; \}/);
 });

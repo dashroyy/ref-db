@@ -4,6 +4,7 @@
 //
 //   afterBatch(q)            the step after the report of a batch
 //   onReturn(q)              the line on a later day, or null on the same one
+//   onBench(c, code, day)    the line and the step for a delivered contract that lies on the bench again
 //   momentsOf(before, after) what a delivery changed in the career, the best news first
 //   medalAhead(total)        the next medal and the points still missing, for the line under the medal of a report
 //   lessonOfLine(line), lessonOfLoss(causes)  the lesson about a line that is missed, or about what most motors of a batch were lost to
@@ -88,6 +89,12 @@ function allOf(before: Career, after: Career, r: Done, money: Pick<Money, 'lost'
   const n = after.streak.n; if (r.daily && n > before.streak.n && n > 1) out.push({ key: 'run', head: `${n} days in a row.`, text: `Every contract of the day since ${short(dayOf(Date.parse(r.daily) - (n - 1) * 864e5))}.`, mark: 'company' });
   if (!money.lost && money.qty >= 8 && medals.length && before.done.every((q) => !q.money || q.money.lost || q.money.qty < 8)) out.push({ key: 'clean', head: 'Not one motor was lost.', text: `All ${money.qty} of this batch held, for the first time.`, mark: 'company' });
   return out;
+}
+/** A delivered contract that lies on the bench again, as when the page is opened again on the same day: what it brought, how far the next medal is, and the step that would follow its batch. So the bench never
+ * says only “Not checked yet” about a contract that is done. Null for one that is not delivered. */
+export function onBench(c: Career, code: string, day: string): { say: string; step: Step } | null {
+  const won = c.done.find((r) => r.code === code); if (!won) return null; const up = medalAhead(won.total), step = (missionOf(code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c))) ?? offers(c);
+  return { say: `Delivered: ${won.total} points, ${MEDALS.find((m) => m.key === won.medal)!.name.toLowerCase()}.${up ? ` ${up.left} more for ${up.name.toLowerCase()}.` : ''}`, step };
 }
 /** The medal above the one that a batch won, and the points that are still missing: something to aim for with the same contract, in sight on the report. Null at platinum. `left` is whole points, and at least one. */
 export function medalAhead(total: number): { key: Medal; name: string; from: number; left: number } | null { const up = [...MEDALS].reverse().find((m) => m.from > total); return up ? { ...up, left: Math.max(1, Math.ceil(up.from - total)) } : null; }
