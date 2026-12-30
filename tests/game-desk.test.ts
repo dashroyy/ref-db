@@ -8,6 +8,10 @@ import { AGAIN, CALLING_KEY, MOST_CALLING, MOST_JOBS, aboutOf, callOf, callingOf
 import { UNSEEN, isWound } from '../src/lib/game/make.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { GENERATOR, LEVELS, codeFor, makeOrder, type Level, draftFor, startFor } from '../src/lib/game/orders.ts';
+import { forecastOf } from '../src/lib/game/forecast.ts';
+import { planOf, termsOf } from '../src/lib/game/making.ts';
+import { cautionOf, lostOf } from '../src/lib/game/path.ts';
+import { scoreOf } from '../src/lib/game/score.ts';
 import { shortStory } from '../src/game/rack.ts';
 
 const wall = (v: number) => setField(SANDBOX, 'wall', v), first = (points: number): First => ({ call: { peak: 8, time: 3, impulse: 80 }, was: { peak: 8.1, time: 3.1, impulse: 79 }, points, v: GENERATOR });
@@ -52,13 +56,13 @@ test('two tabs: a call that is locked in one can not be made again in the other'
 /** What the page wrote with version 1 and with version 2 of the orders, each made by its own code: four orders with the rival's design, its call, and the medal for its batch. For version 2 also what the motor did when it was fired. */
 interface Stored { desk: Record<string, unknown> & { contract: unknown; code: string; jobs: Job[]; calls: Record<string, First> }; career: { done: Done[] }; orders: { code: string; impulse: number; rival: { mass: number; cost: number; days: number; lost: number }; fired?: { peak: number; impulse: number; action: number } }[] }
 const [V1, V2] = [1, 2].map((v) => JSON.parse(readFileSync(new URL(`./game-desk-v${v}.json`, import.meta.url), 'utf8')) as Stored);
-/** What version 6 gave for the four motors of the desk of version 2 with a throat that does not wear: MPa, N·s, s. Its throat wore from the first moment, and since version 7 it waits, so with their wear these motors no longer fire as they did. Without it they do, to the last digit. */
-const STILL: Record<string, [peak: number, impulse: number, action: number]> = { '0-demo': [7.824609198878249, 78428.755105592, 6.947686221059905], '1-00010': [5.309056017643449, 288179.5169561613, 15.640821089554679], '2-00011': [5.141177815870044, 284557.5704419991, 16.120860758262463], '3-00012': [7.747611565048457, 115134.93918768832, 3.685625729135763] };
+/** What version 6 gave for the four motors of the desk of version 2 with a throat that does not wear: MPa, N·s, s. Its throat wore from the first moment, and since version 7 it waits, so with their wear these motors no longer fire as they did. Without it they do, to the last digit, but for the third: it ends on a slope, and since version 7 the last picture of a burn is at the moment when it ends (284,557.6 N·s and 16.1209 s before). */
+const STILL: Record<string, [peak: number, impulse: number, action: number]> = { '0-demo': [7.824609198878249, 78428.755105592, 6.947686221059905], '1-00010': [5.309056017643449, 288179.5169561613, 15.640821089554679], '2-00011': [5.141177815870044, 284533.1383609547, 16.115340030019105], '3-00012': [7.747611565048457, 115134.93918768832, 3.685625729135763] };
 /** Since version 5 a wound case that nobody inspects counts for less. */
 const since5 = (d: MotorDesign): MotorDesign => (isWound(d) && d.make?.look === 'none' ? { ...d, jointEff: UNSEEN } : d);
 for (const [version, V] of [[1, V1], [2, V2]] as const) test(`a desk of version ${version}: every design loads, and no old call and no old draw counts for the order as it is now`, () => {
   const s = V.desk, old = readDesk(s); assert.ok(GENERATOR > version); assert.equal(old.code, s.code); assert.deepEqual(old.jobs, s.jobs.map((j) => ({ ...j, d: since5(j.d) }))); assert.equal(old.jobs.length, 3); assert.deepEqual(readDesign(s.contract), since5(s.contract as MotorDesign)); assert.equal((s.draw as { v: number }).v, version); assert.equal(versionOf(s), version); assert.equal(readDraw(s.draw), 1, 'the draw that worked then does not count');
-  assert.ok(isOld(s)); assert.ok(!isOld({ ...s, v: GENERATOR })); for (const v of [null, undefined, 3, {}, { code: '1-00001' }]) assert.ok(!isOld(v), 'nothing was kept, so there is nothing to tell'); assert.match(AGAIN.text, /designs are all here.*medals stay.*the rivals are new/);
+  assert.ok(isOld(s)); assert.ok(!isOld({ ...s, v: GENERATOR })); for (const v of [null, undefined, 3, {}, { code: '1-00001' }]) assert.ok(!isOld(v), 'nothing was kept, so there is nothing to tell'); assert.match(AGAIN.text, /designs are all here.*medals stay.*the rivals and their bids are new.*Motors of one batch now differ/);
   let desk = old; assert.equal(Object.keys(desk.calls).length, 4); for (const { code } of V.orders) { assert.equal(versionOf(desk.calls[code]), version); assert.equal(callOf(desk, code), null, `${code}: the call was for another motor`); } assert.deepEqual(readDesk(JSON.parse(JSON.stringify(desk))), desk);
   desk = lockCall(desk, s.code, { call: s.calls[s.code].call, was: s.calls[s.code].was, points: 12 }); assert.equal(callOf(desk, s.code)!.points, 12, 'a new call is locked'); assert.equal(callOf(lockCall(desk, s.code, first(99)), s.code)!.points, 12); assert.equal(callOf(readDesk(JSON.parse(JSON.stringify(desk))), s.code)!.points, 12);
   assert.equal(callOf(joined(desk, s).desk, s.code)!.points, 12, 'a tab that still has the old page open does not bring the old call back');
@@ -108,7 +112,8 @@ test('the acceptance firing takes the first motor that left the shop, at the tem
 });
 
 test('the first draft of the demonstration that is written down is the one that would be worked out, and an order and its draft survive the store', () => {
-  const out = draftFor(CONTRACT), ends = 6.5; assert.deepEqual(startFor(CONTRACT), { ...out, endInsulation: ends }, `write this one down in orders.ts: ${JSON.stringify(out)}`); assert.ok(out.endInsulation! <= ends && out.endInsulation! > ends - 0.4, 'the ends are a little thicker than it works out, for the test below');
+  const out = draftFor(CONTRACT), first = startFor(CONTRACT), { insulation: tube, endInsulation: ends } = first; assert.deepEqual(first, { ...out, insulation: tube, endInsulation: ends }, `write this one down in orders.ts, with its thicker insulation: ${JSON.stringify(out)}`);
+  assert.ok(tube > out.insulation && tube < out.insulation + 0.15 && ends! > out.endInsulation! && ends! < out.endInsulation! + 1.5, 'the insulation is a little thicker than it works out, for the test below');
   for (const [level, seed] of [[1, 5], [3, 99]] as const) { const o = makeOrder(level, seed); assert.deepEqual(JSON.parse(JSON.stringify(o)), o); const d = startFor(o); assert.equal(startFor(o), d); assert.deepEqual(JSON.parse(JSON.stringify(d)), d); assert.deepEqual(draftFor(JSON.parse(JSON.stringify(o))), d); }
 });
 
@@ -117,7 +122,8 @@ test('a call that counted against the drawing keeps the numbers of the drawing, 
   for (const bad of [true, null, 7, 'x', { peak: 'x' }]) { const calls = { '1-00001': { call, was: call, points: 50, v: GENERATOR, drawn: bad } }; assert.equal(callOf(readDesk({ calls }), '1-00001')!.drawn, undefined, JSON.stringify(bad)); }
 });
 
-test('the first minutes: the first draft misses the burst line and the heat, and a wall of 1.0 mm mends both, as 0.9 mm with thicker insulation does', () => {
-  const d = startFor(CONTRACT), missed = (e: MotorDesign) => review(e, burnBackOf(e), CONTRACT).checks.filter((c) => !c.pass).map((c) => c.key); assert.equal(d.wall, 0.8); assert.deepEqual(missed(d), ['burst', 'heat']);
-  assert.deepEqual(missed(setField(d, 'wall', 0.9)), ['heat']); for (const w of [1, 1.05, 1.1, 1.2, 1.4]) assert.deepEqual(missed(setField(d, 'wall', w)), [], `a wall of ${w} mm`); assert.deepEqual(missed(setField(setField(d, 'wall', 0.9), 'insulation', 2.2)), []);
+test('the first minutes: the first draft misses the burst line and the heat, a wall of 1.0 mm alone mends both with room for the scatter, and the batch is taken', () => {
+  const d = startFor(CONTRACT), look = (e: MotorDesign) => review(e, burnBackOf(e), CONTRACT).checks, missed = (e: MotorDesign) => look(e).filter((c) => !c.pass).map((c) => c.key), heat = (e: MotorDesign) => { const c = look(e).find((q) => q.key === 'heat')!; return c.need - c.is; }; assert.equal(d.wall, 0.8); assert.deepEqual(missed(d), ['burst', 'heat']); assert.ok(heat(d) < -4, 'not by a hair');
+  for (const w of [0.9, 1, 1.05, 1.1, 1.2, 1.4]) assert.deepEqual(missed(setField(d, 'wall', w)), [], `a wall of ${w} mm`);
+  const one = setField(d, 'wall', 1), t = termsOf(null, CONTRACT), p = planOf(one, burnBackOf(one), t); assert.ok(heat(one) > 5); assert.ok(p.risk.by.heat < 1 / 2000, `${p.risk.by.heat} lost to heat`); assert.equal(cautionOf(lostOf(one, p), one), null, 'no caution'); assert.deepEqual(forecastOf(one, CONTRACT, undefined, t).just, [], 'nothing is met only just'); assert.equal(scoreOf(CONTRACT, one, null).state, 'accepted');
 });
