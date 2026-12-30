@@ -87,6 +87,8 @@ export function readMoney(v: unknown): Money | null {
 /** Of two deliveries of one order the books keep one: the one with the better score, and of two with the same score the one that earned more. A batch that was taken goes before one that was sent back. */
 export const better = (a: Money | undefined, b: Money | undefined) => (!a ? b : !b ? a : b.taken !== a.taken ? (b.taken ? b : a) : b.total > a.total || (b.total === a.total && netOf(b) > netOf(a)) ? b : a);
 /** £ in words: £12,300 and −£4,100. */
+/** A sum that runs up as a till counts it: how much of `span` has been counted at the share `f` of the way, fast at first and slow at the end, and exactly all of it at the end. */
+export const countAt = (span: number, f: number): number => Math.round(span * (1 - (1 - Math.min(1, Math.max(0, f))) ** 3)) + 0; // + 0: never −0
 export const pounds = (v: number) => `${Math.round(v) < 0 ? '−' : ''}£${Math.abs(Math.round(v)).toLocaleString('en-GB')}`;
 
 // ---- the books ----

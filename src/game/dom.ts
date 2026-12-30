@@ -45,3 +45,8 @@ export const idle = (f: () => void) => ('requestIdleCallback' in window ? reques
 export const off = (b: HTMLElement, v: boolean) => { if (v) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); };
 /** Less movement: the player asked for it in Settings (“Less shake and flash”), or the device does. What moves then stands still, and says the same. */
 export const calmNow = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.getElementById('b-calm')?.getAttribute('aria-pressed') === 'true';
+/** A number that runs from one value to another in `ms`, as a till counts: it begins when the element is on the page, ends on `to` exactly, and with less movement asked for it says the end at once. `at`: how much of the way is done at a share of the time. */
+export function countTo(e: HTMLElement, from: number, to: number, say: (v: number) => string, at: (span: number, f: number) => number, ms = 600) {
+  e.textContent = say(to); if (calmNow() || from === to) return; let t0 = 0, tries = 0; e.textContent = say(from);
+  const step = (t: number) => { if (!e.isConnected) { if (++tries < 120) requestAnimationFrame(step); else e.textContent = say(to); return; } t0 ||= t; const f = (t - t0) / ms; e.textContent = say(f >= 1 ? to : from + at(to - from, f)); if (f < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+}
