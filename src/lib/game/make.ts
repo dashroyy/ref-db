@@ -229,9 +229,11 @@ export function wallSd(d: MotorDesign, route: RouteKey) {
   const tol = route === 'wound' ? 0.06 * d.wall : route === 'weld' ? process('sheet')!.tol[0] : route === 'flow' ? process('flow')!.tol[1] : route === 'lpbf' ? process('lpbf')!.tol[1] : process('turn')!.tol[1] * sizeScale(d.caseOd); return Math.min(0.06, (tol / 3 / d.wall) * tooThin(d, route));
 }
 const flawFrom = (r: () => number, q: Route, t: number): CaseFlaw => ({ a: Math.min(0.9, q.med * Math.exp(q.sd * g3(r))) * t, ac: q.flat[0] + (q.flat[1] - q.flat[0]) * r(), open: r() < q.open, u: { pt: r(), rt: r(), ut: r() } });
+/** One standard deviation of the wall and of the strength of a case, as ratios. 0.03: SITE, the delivered strength of 0.70 to 0.85 as ±3σ; 0.02 as in SCATTER. */
+const caseSd = (d: MotorDesign, route: RouteKey, floor?: Floor): [wall: number, strength: number] => [wallSd(d, route) * by(floor, `scatter.${route}`), route === 'wound' ? 0.03 : route === 'lpbf' ? PRINT.scatter : 0.02];
 /** One case as it comes from the shop, before anyone has looked at it. A better machine leaves some of the same flaws out, so the luck of a batch stays the same: it never adds one. */
-export function newCase(d: MotorDesign, m: Make, seed: number, unit: number, go: number, floor?: Floor): CaseTruth {
-  const r = stream(seed, SUBJECT.case, unit, go), q = ROUTES[m.route], wound = m.route === 'wound', printed = m.route === 'lpbf', fewer = by(floor, `flaws.${m.route}`), wall = 1 + wallSd(d, m.route) * by(floor, `scatter.${m.route}`) * g3(r), k = 1 + (wound ? 0.03 : printed ? PRINT.scatter : 0.02) * g3(r); // 0.03: SITE, the delivered strength of 0.70 to 0.85 as ±3σ; 0.02 as in SCATTER
+export function newCase(d: MotorDesign, m: Make, seed: number, unit: number, go: number, floor?: Floor, even: (dice: [wall: number, strength: number]) => [wall: number, strength: number] = (dice) => dice): CaseTruth {
+  const r = stream(seed, SUBJECT.case, unit, go), q = ROUTES[m.route], wound = m.route === 'wound', printed = m.route === 'lpbf', fewer = by(floor, `flaws.${m.route}`), [w, x] = even([g3(r), g3(r)]), sd = caseSd(d, m.route, floor), wall = 1 + sd[0] * w, k = 1 + sd[1] * x;
   const u = { pt: r(), rt: r(), ut: r() }, knock = r() < KNOCK * fewer, loss = wound && knock ? Math.min(KNOCK_MOST, q.med * Math.exp(q.sd * g3(r))) : 0; // GAME, up to the cap
   const f = stream(seed, SUBJECT.flaws, unit, go), t = d.wall * wall, born = printed ? Array.from({ length: poisson(f, perPrinted(d)) }, () => flawFrom(f, { ...q, med: q.med / t }, t)) : Array.from({ length: wound ? 0 : poisson(f, (q.per * d.grainLength) / 1000) }, () => flawFrom(f, q, d.wall * wall)), left = () => { const luck = stream(seed, SUBJECT.spared, unit, go); return flaws.filter(() => luck() < fewer); };
   const pressed = () => { const luck = stream(seed, SUBJECT.pressed, unit, go); return born.filter((x) => x.open || luck() < PRINT.left); }, flaws = printed && m.hip ? pressed() : born; // hot isostatic pressing shuts what does not reach a surface
@@ -360,10 +362,11 @@ export function heatSpare(b: Basis, share: number): number {
 /** What the burn rate of a lot of propellant is off by. */
 const lotOff = (seed: number, lot: number) => BURN_SCATTER.rate * LOT.lot * g3(stream(seed, SUBJECT.lot, lot));
 /** Make motor `i`: cases until one passes, and then a charge. After 8 cases the shop gives up, and the motor is not delivered. `lot`: the lot of propellant that it is cast from. The motors of a batch share one. */
-export function makeUnit(d: MotorDesign, b: Basis, seed: number, i: number, chance = crackChance(d, b), lot = 0): Unit {
+export function makeUnit(d: MotorDesign, b: Basis, seed: number, i: number, chance = crackChance(d, b), lot = 0, even?: Even): Unit {
+  const dice = stream(seed, SUBJECT.burn, i), burn = [g3(dice), g3(dice), g3(dice), g3(dice)]; // rate, area, throat, insulation
   const m = makeOf(d), shop = noShop(), notes: string[] = [], proof = m.proof * b.hotPeak; let truth!: CaseTruth, delivered = false;
   for (let go = 0; go < TRIES && !delivered; go++) {
-    truth = newCase(d, m, seed, i, go, b.floor); const t = d.wall * truth.wall, found = truth.flaws.filter((f) => sees(m.look, f, t, b.floor, d.caseOd)), mends = m.route === 'weld' || m.route === 'waam'; // weld metal is ground out and welded again, in a seam or in a wall that is deposited
+    truth = newCase(d, m, seed, i, go, b.floor, even && go === 0 ? (dice) => even(dice, burn) : undefined); const t = d.wall * truth.wall, found = truth.flaws.filter((f) => sees(m.look, f, t, b.floor, d.caseOd)), mends = m.route === 'weld' || m.route === 'waam'; // weld metal is ground out and welded again, in a seam or in a wall that is deposited
     if (seesLoss(m.look, truth, b.floor)) { shop.scrapped++; notes.push('Damage under the surface of a case: scrapped, and another one wound.'); continue; }
     if (found.length && !mends) { shop.scrapped++; notes.push(`A ${ROUTES[m.route].flaw}, ${mm(Math.max(...found.map((f) => f.a)))} deep: case scrapped, and another one made.`); continue; }
     if (found.length) { // ground out and welded again, and inspected again
@@ -377,7 +380,7 @@ export function makeUnit(d: MotorDesign, b: Basis, seed: number, i: number, chan
     delivered = true;
   }
   let crack: ChargeFlaw | null = null; for (let go = 0; go < TRIES; go++) { crack = newCharge(d, b, seed, i, go, chance); if (!crack || !seesCharge(m.charge, d, crack)) break; shop.recast++; notes.push(crackNote(d, crack.kind === 'crack') ?? (crack.kind === 'crack' ? 'A crack in the charge: cast again.' : `The charge had come away from ${skinOf(d)} at one place: cast again.`)); crack = null; }
-  const r = stream(seed, SUBJECT.burn, i), g = (sd: number) => 1 + sd * g3(r), off = lotOff(seed, lot); return { id: i, truth, crack, delivered, shop, notes, built: { rate: g(BURN_SCATTER.rate * LOT.own) + off, area: g(BURN_SCATTER.area), throat: g(BURN_SCATTER.throat), insul: g(BURN_SCATTER.insul), wall: truth.wall, strength: truth.strength } };
+  const g = (sd: number, k: number) => 1 + sd * burn[k]; return { id: i, truth, crack, delivered, shop, notes, built: { rate: g(BURN_SCATTER.rate * LOT.own, 0) + lotOff(seed, lot), area: g(BURN_SCATTER.area, 1), throat: g(BURN_SCATTER.throat, 2), insul: g(BURN_SCATTER.insul, 3), wall: truth.wall, strength: truth.strength } };
 }
 
 // ---- the firing ----
@@ -410,12 +413,25 @@ export function probit(p: number): number {
 export const SAMPLE = 20261, sampleTemp = (b: Basis, i: number) => b.cold + (b.hot - b.cold) * ((0.5 + i * 0.6180339887) % 1);
 /** The same for a first motor, and the band of the range (Lots) that a temperature is in. */
 const sampleFirst = (b: Basis, i: number) => firstTemp(b.cold, b.hot, i % 2 === 0, (0.5 + (i >> 1) * 0.6180339887) % 1), bandOf = (b: Basis, T: number) => Math.min(BANDS - 1, Math.floor((BANDS * (T - b.cold)) / (b.hot - b.cold || 1)));
+/** Moves the dice of one motor, for its first case (wall, strength) and for its burn (rate, area, throat, insulation; in place), before the shop looks at them. */
+type Even = (made: [wall: number, strength: number], burn: number[]) => [wall: number, strength: number];
 /**
- * Motor `i` of the big sample: made like any other, and always the same one. It comes from a lot of its own. How well its insulation holds is spread evenly over the scatter instead of drawn, as the temperature is over
- * the range: a loss to heat of 1 in 50 comes from the few motors at the edge of both, and with 2,500 dice for them the sample was off by up to a quarter of it. A real batch still draws its own (makeUnit).
+ * Motor `i` of the big sample: made like any other, and always the same one. It comes from a lot of its own. A sample of 2,500 has only a few dozen motors at the edge where they are lost, and with plain dice the share that is lost was off by up to a
+ * quarter of it. So what decides is spread evenly over the scatter instead of drawn, as the temperature is over the range: how well the insulation holds (heat), the lot, and how close the motor comes to a burst. That last one is a sum of five
+ * dice (wall, strength, rate, area, throat), each times what it moves the pressure or the strength by. The sum gets its even value, each die moves by its part in it, and what the five do besides stays as drawn. So every die still has the scatter that it
+ * has in a real batch, and none depends on another. A real batch draws its own (makeUnit). `own`: the burn rate without what the lot is off by.
  */
-export function sampleUnit(d: MotorDesign, b: Basis, seed: number, i: number, chance?: number): Unit { const u = makeUnit(d, b, seed, i, chance, i); u.built.insul = 1 + BURN_SCATTER.insul * evenly(seed, i); return u; }
-const evenly = (seed: number, i: number) => Math.max(-3, Math.min(3, probit((stream(seed, SUBJECT.even)() + (i + 0.5) * 0.5698402909980532) % 1 || 0.5)));
+export function sampler(d: MotorDesign, b: Basis, seed = SAMPLE, chance = crackChance(d, b)): (i: number) => { unit: Unit; own: number } {
+  const r = stream(seed, SUBJECT.even), from = [r(), r(), r()], step = [0.5698402909980532, 0.7548776662466927, 0.3247179572447461], even = (k: number, i: number) => clip3(probit((from[k] + (i + 0.5) * step[k]) % 1 || 0.5)); // insulation, lot, burst
+  const { route } = makeOf(d), sd = caseSd(d, route, b.floor), s = wallStrengths(d, { wall: 1, strength: realShare(matOf(d), route) / d.jointEff }), byCase = Math.min(s.case, s.dome) < closureStrength(d) ? 1 : 0; // where the closure is the weakest, the case has no part in it
+  const pull = [-sd[0] * byCase, -sd[1] * byCase, b.pRate * BURN_SCATTER.rate * LOT.own, b.pArea * BURN_SCATTER.area, -b.pRate * BURN_SCATTER.throat], size = Math.hypot(...pull) || 1, part = pull.map((v) => v / size);
+  return (i) => {
+    const unit = makeUnit(d, b, seed, i, chance, i, ([w, x], burn) => { const by = even(2, i) - (w * part[0] + x * part[1] + burn[0] * part[2] + burn[1] * part[3] + burn[2] * part[4]); for (let k = 0; k < 3; k++) burn[k] = clip3(burn[k] + by * part[k + 2]); return [clip3(w + by * part[0]), clip3(x + by * part[1])]; }), own = unit.built.rate - lotOff(seed, i);
+    unit.built.insul = 1 + BURN_SCATTER.insul * even(0, i); unit.built.rate = own + BURN_SCATTER.rate * LOT.lot * even(1, i); return { unit, own };
+  };
+}
+const clip3 = (v: number) => Math.max(-3, Math.min(3, v));
+export const sampleUnit = (d: MotorDesign, b: Basis, seed: number, i: number, chance?: number): Unit => sampler(d, b, seed, chance)(i).unit;
 /** The share of a very large batch that is lost, by what it was lost to. `flaw`: a flaw or damage of the case. `charge`: a crack or a bad bond. `design`: a sound motor that is too weak. `heat`: a sound motor whose insulation lets the case give way in the burn, or pass its limit after it. `short`: too little impulse. `undelivered`: no case passed. */
 export interface Risk { n: number; lost: number; by: { flaw: number; charge: number; design: number; heat: number }; short: number; undelivered: number; shop: Shop; /** For all that loses a motor, and for a sound motor that bursts (`by.design`). */ lots?: { all: Lots; design: Lots } }
 /**
@@ -469,14 +485,15 @@ export function robustness(d: MotorDesign, b: Basis, o: { n?: number; seed?: num
     };
   };
   const blank = (): Lots => LOTS.map(([, weight]) => ({ weight, first: 0, rest: new Array(BANDS).fill(0) })), lots = o.lots ? { all: blank(), design: blank() } : undefined, many = new Array<number>(BANDS).fill(0);
+  const motor = sampler(d, b, seed, chance);
   for (let i = 0; i < n; i++) {
-    const u = sampleUnit(d, b, seed, i, chance), T = sampleTemp(b, i); for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k] / n;
+    const { unit: u, own } = motor(i), T = sampleTemp(b, i); for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k] / n;
     const band = bandOf(b, T); many[band]++;
     if (!u.delivered) { undelivered++; for (const q of lots?.all ?? []) { q.first += 1 / n; q.rest[band]++; } continue; }
-    const here = fate(u, T), at = here(u.built.rate); if (at === 'short') short++; else if (at) by[at]++; if (!lots) continue;
-    // whatever loses a motor grows or falls with the burn rate, so one that lives in the slowest and in the fastest lot lives in all between
-    const own = u.built.rate - lotOff(seed, i), last = LOTS.length - 1, inLot = (f: typeof here, q: number) => f(own + BURN_SCATTER.rate * LOT.lot * LOTS[q][0]);
-    for (const [f, add] of [[here, (q: Lots[number]) => { q.rest[band]++; }], [fate(u, sampleFirst(b, i)), (q: Lots[number]) => { q.first += 1 / n; }]] as const) { const a = inLot(f, 0), z = inLot(f, last); if (a || z) for (let q = 0; q <= last; q++) { const end = q === 0 ? a : q === last ? z : inLot(f, q); if (end) add(lots.all[q]); if (end === 'design') add(lots.design[q]); } }
+    const here = fate(u, T), count = (at: ReturnType<typeof here>, times: number) => { if (at === 'short') short += times; else if (at) by[at] += times; }; if (!lots) { count(here(u.built.rate), 1); continue; }
+    // Whatever loses a motor grows or falls with the burn rate, so one that lives in the slowest and in the fastest lot lives in all between. The shares of all motors are the mean over the lots, which is steadier than one lot for each motor
+    const last = LOTS.length - 1, inLot = (f: typeof here, q: number) => f(own + BURN_SCATTER.rate * LOT.lot * LOTS[q][0]);
+    for (const [f, add] of [[here, (q: Lots[number]) => { q.rest[band]++; }], [fate(u, sampleFirst(b, i)), (q: Lots[number]) => { q.first += 1 / n; }]] as const) { const a = inLot(f, 0), z = inLot(f, last); if (a || z) for (let q = 0; q <= last; q++) { const end = q === 0 ? a : q === last ? z : inLot(f, q); if (!end) continue; add(lots.all[q]); if (end === 'design') add(lots.design[q]); if (f === here) count(end, LOTS[q][1]); } }
   }
   for (const q of lots ? [...lots.all, ...lots.design] : []) q.rest = q.rest.map((v, k) => v / Math.max(1, many[k]));
   for (const k of Object.keys(by) as (keyof typeof by)[]) by[k] /= n; return { n, by, lost: by.flaw + by.charge + by.design + by.heat, short: short / n, undelivered: undelivered / n, shop, ...(lots ? { lots } : {}) };

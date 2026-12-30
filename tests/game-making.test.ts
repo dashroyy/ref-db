@@ -147,5 +147,5 @@ test('the lesson about the seam has three ways out, and the cheap ones do not wo
   const l = LESSONS.find((q) => q.key === 'seam')!, met = (d: MotorDesign) => { const bb = burnBackOf(d), s = seen(d, fire(d, { tempC: 20, holds: true }, bb), bb); return l.goals.map((g) => (g.ok(s) ? 1 : 0)).join(''); }, s = l.start; assert.ok(l.make);
   assert.equal(met(s), '001'); for (const d of [made(s, { look: 'both' }), made(wall(s, 1.4), { look: 'ut' }), made(wall(s, 1.5), { proof: 1.1 })]) assert.equal(met(d), '111', madeBy(d));
   assert.equal(met(made(s, { look: 'rt' })), '011'); assert.equal(met(wall(s, 1.6)), '011'); assert.equal(met(made(s, { proof: 1.1 }))[1], '0'); // X-ray alone, a thicker wall alone, a proof test alone
-  assert.equal(oneIn(shareLost(look(s).p)), '1 in 9'); assert.match(l.task, /One motor in nine is lost/);
+  assert.equal(oneIn(shareLost(look(s).p)), '1 in 10'); assert.match(l.task, /One motor in ten is lost/);
 });
