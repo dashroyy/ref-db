@@ -496,7 +496,8 @@ export function robustness(d: MotorDesign, b: Basis, o: { n?: number; seed?: num
     for (const [f, add] of [[here, (q: Lots[number]) => { q.rest[band]++; }], [fate(u, sampleFirst(b, i)), (q: Lots[number]) => { q.first += 1 / n; }]] as const) { const a = inLot(f, 0), z = inLot(f, last); if (a || z) for (let q = 0; q <= last; q++) { const end = q === 0 ? a : q === last ? z : inLot(f, q); if (!end) continue; add(lots.all[q]); if (end === 'design') add(lots.design[q]); if (f === here) count(end, LOTS[q][1]); } }
   }
   for (const q of lots ? [...lots.all, ...lots.design] : []) q.rest = q.rest.map((v, k) => v / Math.max(1, many[k]));
-  for (const k of Object.keys(by) as (keyof typeof by)[]) by[k] /= n; return { n, by, lost: by.flaw + by.charge + by.design + by.heat, short: short / n, undelivered: undelivered / n, shop, ...(lots ? { lots } : {}) };
+  const share = (v: number) => (lots ? Math.round((1e4 * v) / n) / 1e4 : v / n); // a mean over the lots has many digits, and the sample cannot tell more than one motor in 10,000: a contract writes this down
+  for (const k of Object.keys(by) as (keyof typeof by)[]) by[k] = share(by[k]); return { n, by, lost: by.flaw + by.charge + by.design + by.heat, short: share(short), undelivered: undelivered / n, shop, ...(lots ? { lots } : {}) };
 }
 
 // ---- after the firing ----

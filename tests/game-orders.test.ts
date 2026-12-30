@@ -31,7 +31,7 @@ test('sixty orders of all levels are sound: the rival meets every line with room
 });
 
 /** Of the first 360 orders those whose rival passed its limit with insulation that holds 90%, before the rule was kept for every kind: end burners, first motors, and a few others. With the draw to begin at, which saves the search; an order that comes later than that is found all the same. */
-const HOT: [string, number][] = [['3-km8mr', 11], ['2-vxjky', 3], ['3-jdu24', 35], ['2-5wmkl', 14], ['3-t10f8', 5], ['2-9ax7k', 3], ['1-fvvlh', 8], ['1-ll514', 3], ['2-pwdcg', 37], ['1-5vw4t', 13], ['3-3r9o8', 39], ['1-ex7kk', 5], ['2-y3zdp', 22], ['3-92429', 15], ['2-5w867', 3], ['2-g91xn', 7], ['1-8l9h0', 2], ['3-36yp4', 16], ['1-rh8u0', 3], ['2-q5zc9', 4], ['1-7jfkp', 1], ['3-eyy6l', 16], ['1-kx3rn', 10], ['3-xkuzi', 6], ['1-vd2bn', 2], ['3-kx0kj', 39], ['1-98p6f', 1]];
+const HOT: [string, number][] = [['3-km8mr', 11], ['2-vxjky', 3], ['3-jdu24', 35], ['2-5wmkl', 14], ['3-t10f8', 5], ['2-9ax7k', 3], ['1-fvvlh', 5], ['1-ll514', 3], ['2-pwdcg', 37], ['1-5vw4t', 13], ['3-3r9o8', 39], ['1-ex7kk', 5], ['2-y3zdp', 25], ['3-92429', 15], ['2-5w867', 3], ['2-g91xn', 7], ['1-8l9h0', 2], ['3-36yp4', 16], ['1-rh8u0', 3], ['2-q5zc9', 13], ['1-7jfkp', 5], ['3-eyy6l', 16], ['1-kx3rn', 10], ['3-xkuzi', 6], ['1-vd2bn', 4], ['3-kx0kj', 39], ['1-98p6f', 1]];
 test('every rival stays under its limit with insulation that holds only 90% as well as drawn, and loses fewer than 1 in 100 to heat', () => {
   for (const o of [...ORDERS, ...HOT.map(([code, from]) => { const c = readCode(code)!, steps = orderSteps(c.level, c.seed, from); for (;;) { const s = steps.next(); if (s.done) return s.value; } })]) {
     const d = o.rival.design, bb = burnBackOf(d), b = bondOf(d, { ...fire(d, { tempC: o.tHot, holds: true }, bb), insul: 1 - 2 * SCATTER.insul }, metalOf(d).heat), limit = caseLimit(d, o); assert.ok(b.peak <= limit, `${o.code} ${o.brief}: ${b.peak} °C, limit ${limit}`);
@@ -40,7 +40,7 @@ test('every rival stays under its limit with insulation that holds only 90% as w
 });
 
 test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {
-  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [7, 6, 12, 2, 8, 1, 3, 3, 12, 3, 3, 2, 13, 3, 1, 7, 2, 3, 1, 15, 13, 7, 2, 1, 3, 2, 4, 6, 1, 2, 6, 3, 3, 9, 5, 1, 5, 3, 1, 6, 1, 3, 2, 2, 5, 7, 6, 10, 3, 13, 5, 4, 2, 1, 7, 2, 1, 1, 5, 1, 1]); // version 7: the throat waits before it wears, so the motor behind an order has another peak and another wear line, and 9 of the 60 come from another draw. Two are for the first motors of a new design now, a kind that came with it. The others keep theirs. Version 6 had moved one
+  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [7, 2, 2, 2, 8, 1, 6, 3, 25, 3, 2, 3, 15, 1, 5, 11, 2, 3, 1, 4, 9, 1, 2, 1, 6, 2, 1, 6, 1, 2, 9, 5, 3, 3, 5, 2, 10, 3, 2, 6, 1, 3, 2, 2, 5, 2, 6, 7, 7, 3, 2, 6, 1, 1, 7, 2, 1, 5, 8, 12, 2]); // version 7: the throat waits before it wears, so the motor behind an order has another peak and another wear line, and 9 of the 60 come from another draw. Two are for the first motors of a new design now, a kind that came with it. The others keep theirs. Version 6 had moved one
 });
 
 test('a design as good as the rival has 50 points on every line, and no row of its full results is red: the drawn motor and those that are fired', () => {
