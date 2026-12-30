@@ -90,6 +90,8 @@ export const STRICT_RULES = [
   `Platinum there takes ${MEDALS[0].from} points, a batch with no motor lost, and a better number than the rival on all four: weight, cost, delivery and failures.`,
   'Everyone works in the same shop there, as in the campaign: machines that you bought do not count.',
 ];
+/** All of it in two sentences, for the card of such a contract on the board and in its letter. */
+export const STRICT_CARD = 'Level 4 is for experts: the rival has already chosen its best case and its best checks. One lost motor costs the gold, platinum also takes a better number than the rival on all four, and bought machines do not count.';
 /** The medal of a batch that the customer took, or of a design that could be delivered as it stands (`lost` 0). Below level 4 the points alone decide. */
 export function medalOf(o: Pick<Order, 'level'>, total: number, lines: Pick<ScoreLine, 'better'>[], lost = 0): Medal {
   const m = medalFor(total); if (!isStrict(o)) return m; if (lost > 0) return m === 'bronze' ? m : 'silver'; return m === 'platinum' && !lines.every((l) => l.better) ? 'gold' : m;

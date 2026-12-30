@@ -49,12 +49,13 @@ const EARNS: Record<string, (s: State) => void> = {
   league: (s) => { s.table = true; }, duel: (s) => { s.duels = 1; }, keyring: withTally('keyring'), shared: withTally('shared'),
   lost: withTally('lost'), nightday: withTally('night', 'day'), rain: withTally('rain'), infrared: withTally('infrared'), film: withTally('film'), back: (s) => { s.career = career([], [sent('1-00001')]); }, model: withTally('model'), guest: withTally('guest'),
   eggs: (s) => { s.eggs = EGGS.map((e) => e.key); },
+  expert: (s) => { s.career = career([{ ...done('4-00001'), level: 4 }]); }, 'expert-gold': (s) => { s.career = career([{ ...done('4-00001', 'gold'), level: 4 }]); }, 'expert-platinum': (s) => { s.career = career([{ ...done('4-00001', 'platinum'), level: 4 }]); },
   flown: (s) => { s.flyoff = { finals: 1, best: 6 }; }, podium: (s) => { s.flyoff = { finals: 1, best: 3 }; }, champion: (s) => { s.flyoff = { finals: 2, best: 1 }; },
 };
 const earn = (a: Award): State => { const s = noState(), egg = EGGS.find((e) => a.key === `egg-${e.key}`); if (egg) s.eggs = [egg.key]; else EARNS[a.key]?.(s); return s; };
 
 test('every achievement has a rule that some state earns, and the empty state earns none', () => {
-  assert.equal(AWARDS.length, 42 + EGGS.length + (EGGS.length ? 1 : 0), 'the 42 of the list, one for each easter egg, and one for all of them'); assert.equal(awardsOf([]).length, 42); assert.equal(new Set(AWARDS.map((a) => a.key)).size, AWARDS.length);
+  assert.equal(AWARDS.length, 45 + EGGS.length + (EGGS.length ? 1 : 0), 'the 45 of the list (three came with level 4), one for each easter egg, and one for all of them'); assert.equal(awardsOf([]).length, 45); assert.equal(new Set(AWARDS.map((a) => a.key)).size, AWARDS.length);
   for (const a of AWARDS) { assert.ok(a.key.startsWith('egg-') || EARNS[a.key], `${a.key}: say here what earns it`); assert.equal(a.has(noState()), false, `${a.key} comes for nothing`); assert.equal(a.has(earn(a)), true, `${a.key} cannot be earned`); assert.ok(a.group in GROUPS, a.key); }
   for (const k of Object.keys(EARNS)) assert.ok(AWARDS.some((a) => a.key === k), `${k} is no achievement`);
   assert.deepEqual(Object.values(GROUPS), ['First steps', 'Engineering', 'Campaign', 'Workshop and company', 'Range', 'Hidden']); for (const g of Object.keys(GROUPS)) assert.ok(AWARDS.some((a) => a.group === g), g);
@@ -155,10 +156,10 @@ test('a store that is broken, or from a later page, is read without a crash and 
 });
 
 test('the hidden ones follow the list of easter eggs, however long it is: one for each with its own words, and one for all', () => {
-  const eggy = (all: Award[]) => all.filter((a) => a.key.startsWith('egg')), SECRET = ['keyring', 'model'], plain = keys(awardsOf([])), invent = (n: number): Egg[] => Array.from({ length: n }, (_, i) => ({ key: ['kettle', 'tea', 'robot', 'anchor', 'rocket'][i] ?? `thing${i}`, name: `Find number ${i + 1}`, say: `Sentence ${i + 1}.` }));
-  assert.equal(plain.length, 42); assert.deepEqual(keys(awardsOf([]).filter((a) => a.group === 'hidden')), SECRET, 'without eggs there is nothing to find, and nothing that asks for all of them');
+  const eggy = (all: Award[]) => all.filter((a) => a.key.startsWith('egg')), SECRET = ['keyring', 'model', 'expert-platinum'], plain = keys(awardsOf([])), invent = (n: number): Egg[] => Array.from({ length: n }, (_, i) => ({ key: ['kettle', 'tea', 'robot', 'anchor', 'rocket'][i] ?? `thing${i}`, name: `Find number ${i + 1}`, say: `Sentence ${i + 1}.` }));
+  assert.equal(plain.length, 45); assert.deepEqual(keys(awardsOf([]).filter((a) => a.group === 'hidden')), SECRET, 'without eggs there is nothing to find, and nothing that asks for all of them');
   for (const list of [EGGS, [...EGGS, ...invent(3)], invent(1), invent(5), invent(12), invent(40), [...invent(20), ...EGGS]]) {
-    const all = awardsOf(list), hidden = eggy(all), every = hidden.at(-1)!, name = `a list of ${list.length}`; assert.equal(all.length, 42 + list.length + 1, name); assert.equal(hidden.length, list.length + 1, name);
+    const all = awardsOf(list), hidden = eggy(all), every = hidden.at(-1)!, name = `a list of ${list.length}`; assert.equal(all.length, 45 + list.length + 1, name); assert.equal(hidden.length, list.length + 1, name);
     assert.deepEqual(keys(all.filter((a) => !a.key.startsWith('egg'))), plain, 'the rest of the list stays as it is'); assert.deepEqual(keys(all.filter((a) => a.hidden)), [...keys(hidden), ...SECRET]); assert.deepEqual(keys(all.filter((a) => a.group === 'hidden')), keys(all.filter((a) => a.hidden)));
     // one for each egg, in the order of the list, with the egg's own name and sentence, earned by that egg alone
     for (const [i, e] of list.entries()) { const a = hidden[i]; assert.equal(a.key, `egg-${e.key}`); assert.equal(a.name, e.name); assert.equal(a.how, e.say); assert.equal(a.has({ ...noState(), eggs: [e.key] }), true); assert.equal(a.has({ ...noState(), eggs: list.filter((q) => q !== e).map((q) => q.key) }), false); assert.equal(a.has(noState()), false); }

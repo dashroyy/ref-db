@@ -32,7 +32,7 @@ export type Level = Order['level'];
 export const LEVELS: Record<Level, { name: string; about: string; slack: number }> = {
   0: { name: 'First contract', about: 'The first contract, the same for everyone', slack: 0.1 }, 1: { name: 'Routine', about: 'Easy: plenty of room in every limit', slack: 0.15 },
   2: { name: 'Demanding', about: 'Harder: little room in the limits', slack: 0.08 }, 3: { name: 'Severe', about: 'Hard: hardly any room in the limits', slack: 0.04 },
-  4: { name: 'Expert', about: 'For experts: hardly any room, and a rival that is hard to beat', slack: 0.04 }, // what is different there: EXPERT
+  4: { name: 'Expert', about: 'For experts: hardly any room, and a rival that is hard to beat', slack: 0.04 }, // what is different there: the rival (sharper, below) and three rules of the score (STRICT_RULES of score.ts)
 };
 export interface Customer { name: string; mark: string; hue: number }
 export const CUSTOMERS = {
@@ -207,8 +207,6 @@ function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] 
 
 // ---- level 4: a rival that has done its homework ----
 
-/** What is different at level 4, in one sentence for the board, the card and the report. The rules that go with it are in score.ts (STRICT) and workshop.ts. */
-export const EXPERT = 'The rival has already chosen its best case and its best checks, so the easy wins are gone.';
 /** What a bid is worth to the customer of an order, in the points of the score against `ref`, but without the two ends of each scale: so two bids that would both have 0 or both 100 points still differ. A share of lost motors below what the score counts for a rival is worth no more. */
 const worth = (o: Order, ref: Bid, b: Bid) => (['mass', 'cost', 'days'] as const).reduce((v, k) => v + (o.weights[k] * 0.5 * (1 - b[k] / ref[k])) / SPAN[k], 0) + o.weights.reliability * 0.5 * Math.log2(Math.max(LOST.rival[0], ref.lost) / Math.max(LOST.rival[0], b.lost));
 /** The same motor in the other plain cases, with a thread and with a bolted flange, and what each would bid without an inspection: estimates of casesOf, not yet checked. `spare`: how well its insulation has to hold at the least. */

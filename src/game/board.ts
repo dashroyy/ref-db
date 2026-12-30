@@ -6,9 +6,9 @@
 //   medal, bidTable         the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
 
 import { CONTRACT, type Bid, type Order } from '../lib/game/contract.ts';
-import { BRIEFS, CUSTOMERS, EXPERT, briefOf, codeFor, dailyOf, expertOf, keepDraft, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
+import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, expertOf, keepDraft, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
-import { MEDALS, NAMES, RULES, STRICT_RULES, sayLine, type Medal } from '../lib/game/score.ts';
+import { MEDALS, NAMES, RULES, STRICT_CARD, STRICT_RULES, sayLine, type Medal } from '../lib/game/score.ts';
 import { compare } from '../lib/game/score.ts';
 import { scoreNow } from '../lib/game/figureof.ts';
 import { CAMPAIGN_KEY, campaignOf, withCampaign } from '../lib/game/campaign.ts';
@@ -115,7 +115,7 @@ export function makeBoard(hooks: BoardHooks) {
       const now = hooks.now().code === code, has = hooks.has(code);
       const go = h('button', { type: 'button', className: kind === 'wide' ? 'main' : '', textContent: !o ? 'Being drawn up…' : now ? 'Go on with it' : has ? 'Go back to it' : 'Take it', disabled: !o, 'aria-label': o ? `${now ? 'Go on with' : has ? 'Go back to' : 'Take'} the contract: ${o.title}` : 'Being drawn up', onclick: () => o && take(o) });
       box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Contract ${code}`), h('span', {}, ...(mission || specialOf(code) ? [] : [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3, 4].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))]), q.level === 4 ? 'Level 4 · for experts' : q.level ? `Level ${q.level}` : mission ? 'Campaign' : specialOf(code) ? 'Special' : 'First contract')),
-        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, letterhead(B.customer, small ? 30 : 38), h('h3', {}, o ? o.title : blank(170)), ...((t) => (t ? [h('small', {}, `${CUSTOMERS[B.customer].name} ${t}`)] : []))(knownTo(career(), B.customer))), h('p', { className: 'level' }, aboutOf(q.level, q.seed)), ...(q.level === 4 ? [h('p', { className: 'expert', 'data-k': 'expert' }, `${EXPERT} One lost motor costs the gold, and bought machines do not count.`)] : []), ...(o ? [whoOf(o), ...mustsOf(o, small), ...(small ? [] : [countOf(o)])] : [h('p', { className: 'whofor' }, blank(210)), ...[180, 230, 200, 215, 190].map((w) => h('p', { className: 'whofor' }, blank(w)))])),
+        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, letterhead(B.customer, small ? 30 : 38), h('h3', {}, o ? o.title : blank(170)), ...((t) => (t ? [h('small', {}, `${CUSTOMERS[B.customer].name} ${t}`)] : []))(knownTo(career(), B.customer))), h('p', { className: 'level' }, aboutOf(q.level, q.seed)), ...(q.level === 4 ? [h('p', { className: 'expert', 'data-k': 'expert' }, STRICT_CARD)] : []), ...(o ? [whoOf(o), ...mustsOf(o, small), ...(small ? [] : [countOf(o)])] : [h('p', { className: 'whofor' }, blank(210)), ...[180, 230, 200, 215, 190].map((w) => h('p', { className: 'whofor' }, blank(w)))])),
         h('div', { className: 'end' }, ...(o ? [winsBox(o, small)] : []), o ? bidTable(o) : bidTable({ weights: q.level ? B.weights : CONTRACT.weights, rival: { ...CONTRACT.rival, mass: NaN, cost: NaN, days: NaN, lost: NaN } }), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, o ? paysOf(o) : blank(90))), ...(small ? [h('div', {}, h('dt', {}, 'Motors'), h('dd', {}, o ? String(o.qty) : blank(30)))] : [])), ...(mission ? letterOf(mission, hooks.site, !now && !has, !!done) : [])),
         h('div', { className: 'row' }, ...(done ? [h('p', { className: 'best' }, medal(done.medal, 20), sayBest(done))] : []), go));
       box.setAttribute('aria-busy', String(!o));
