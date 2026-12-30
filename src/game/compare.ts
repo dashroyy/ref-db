@@ -8,7 +8,7 @@ import { CHOICES, PART_NAMES, nameOf, sizesOf, type Part } from '../lib/game/opt
 import { overall } from '../lib/game/outline.ts';
 import { action } from '../lib/game/results.ts';
 import { sideBySide } from '../lib/game/sketch.ts';
-import type { Chief } from '../lib/game/chiefs.ts';
+import { besideFirst, type Chief } from '../lib/game/chiefs.ts';
 import type { Batch, Taken } from '../lib/game/delivered.ts';
 import { massOf } from '../lib/game/mass.ts';
 import { TEMPLATES, buildTemplate } from '../lib/game/templates.ts';
@@ -69,7 +69,7 @@ export function makeCompare(body: HTMLElement, hooks: CompareHooks) {
   /** The ones that are ticked, in the order of the list. At first the last that were saved. */
   /** How many motors the cost and the days of a column are for. */
   const batchFor = (s: Partial<Motor>) => s.made?.qty ?? (s.terms ?? side!.terms).qty;
-  const shown = (): Full[] => { const all = entries(); picked = (picked ?? (shelf.all.length ? shelf.all.slice(-MOST).map(keyOf) : ['ready work'])).filter((k) => all.some((s) => s.key === k)); return all.filter((s) => picked!.includes(s.key)).map(built); };
+  const shown = (): Full[] => { const all = entries(); picked = (picked ?? besideFirst(shelf.all.map(keyOf), side && all.some((s) => s.key === chiefKey(side!.order.code)) ? chiefKey(side.order.code) : null, 'ready work', MOST)).filter((k) => all.some((s) => s.key === k)); return all.filter((s) => picked!.includes(s.key)).map(built); };
   /** Everything that can stand beside the motor on the bench. What was worked out for a row stays with it. */
   const rowsKept = new Map<string, Entry>(), entries = (): Entry[] => [...shelf.all.map((s): Entry => ({ key: keyOf(s), from: 'saved', name: s.name, saved: s, d: s.d, mass: s.mass })), ...taken.map((q): Entry => ({ key: `done ${q.code} ${JSON.stringify(q.d)}`, from: 'done', name: `${q.title} (${q.code})`, tip: q.left ? 'The design that you left on the desk for this contract. It may have changed since you delivered.' : `Delivered for ${q.total} points`, of: () => q.d, ...(q.made ? { made: q.made } : q.order ? { terms: termsOf(null, q.order) } : q.qty ? { terms: { ...side!.terms, qty: q.qty } } : {}) })), ...chiefs.map((q): Entry => ({ key: chiefKey(q.code), from: 'chief', name: `Chief engineer, ${q.code}`, tip: `${q.order.title}. A sound answer to this contract, and not the best there is.`, of: () => q.d, terms: termsOf(null, q.order) })), ...TEMPLATES.map((t): Entry => ({ key: `ready ${t.key}`, from: 'ready', name: t.name, tip: t.say, of: () => buildTemplate(t) }))].map((e) => { const old = rowsKept.get(e.key); if (old && !e.saved) { old.terms = e.terms; return old; } rowsKept.set(e.key, e); return e; });
   const built = (e: Entry): Full => { e.d ??= e.of!(); e.mass ??= massOf(e.d, 0).parts; return e as Full; };

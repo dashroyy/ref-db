@@ -2,7 +2,7 @@
 // it misses and why it looks like it does. It opens in the sandbox, and from there it can be sent to the contract.
 import { sayLimit } from '../lib/game/linenames.ts';
 import type { Order } from '../lib/game/contract.ts';
-import { askOf, askOfOrder, besideOf, burnWords, doesAll, draftFor, FAMILY, headOf, LIMITS, nameOfDraft, search, sizesFor, WANTS, whyOf, wrong, type Answer, type Ask, type Step, type Want } from '../lib/game/helper.ts';
+import { askOf, askOfOrder, besideOf, burnWords, doesAll, draftFor, FAMILY, headOf, LIMITS, nameOfDraft, search, sizesFor, wantOf, WANTS, whyOf, wrong, type Answer, type Ask, type Step, type Want } from '../lib/game/helper.ts';
 import { QTY, oneIn, pounds, sayDays } from '../lib/game/making.ts';
 import type { Floor } from '../lib/game/floor.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
@@ -34,6 +34,8 @@ export function makeHelper(hooks: HelperHooks) {
     try { worker = new Worker(new URL('./helper.worker.ts', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { if (mine === run) got(e.data); }; worker.onerror = () => { if (mine !== run) return; worker?.terminate(); worker = null; here(q, mine); }; worker.postMessage(q); } catch { worker = null; here(q, mine); }
   };
   /** The numbers of the motor on the bench, for as many as the sandbox makes. */
+  /** The numbers of the contract on the bench, with what matters most set to the line of the contract that counts most. */
+  const ofOrder = (): Ask => ({ ...askOfOrder(hooks.order(), hooks.now()), want: wantOf(hooks.order()) });
   const ofBench = (want?: Want): Ask => ({ ...askOf(hooks.now(), want), qty: hooks.batch().qty }), batchOf = (q: Ask) => `Batch of ${q.qty ?? QTY.start}`;
   const fill = (q: Ask) => { typed.clear(); bad = null; ask = q; paint(); };
   const form = () => {
@@ -42,7 +44,7 @@ export function makeHelper(hooks: HelperHooks) {
       ...FIELDS.map(([k, name, unit, tip]) => h('label', { 'data-k': `l-${k}`, title: tip }, h('span', {}, name), h('span', { className: 'in' }, h('input', { type: 'text', id: `hp-${k}`, inputMode: 'decimal', autocomplete: 'off', defaultValue: typed.get(k) ?? text(q[k] ?? null), ...(k === 'longest' ? { placeholder: 'any' } : {}), ...(bad?.key === k ? { 'aria-invalid': 'true', 'aria-describedby': 'hp-bad' } : {}), oninput: (e: Event) => typed.set(k, (e.currentTarget as HTMLInputElement).value) }), h('small', {}, unit)))),
       h('label', { 'data-k': 'l-want', title: 'The helper looks hardest for the best motor in this. It shows the best in the others too.' }, h('span', {}, 'What matters most'), h('select', { id: 'hp-want', onchange: (e: Event) => { ask = { ...ask!, want: (e.currentTarget as HTMLSelectElement).value as Want }; } }, ...(Object.keys(WANTS) as Want[]).map((w) => h('option', { value: w, selected: w === q.want }, WANTS[w].name)))),
       h('div', { className: 'ask-b', 'data-k': 'ask-b' }, h('button', { type: 'submit', className: 'main', id: 'hp-go' }, state === 'new' ? 'Find motors' : 'Find again'), ...(state === 'busy' ? [h('button', { type: 'button', id: 'hp-stop', onclick: () => { stop(); paint(); box.querySelector<HTMLElement>('#hp-go')?.focus(); } }, 'Stop')] : []),
-        h('button', { type: 'button', id: 'hp-bench', className: 'quiet', title: 'Its diameter, impulse and burn time, and the batch of the sandbox', onclick: () => fill(ofBench(ask!.want)) }, 'Numbers of the motor on the bench'), h('button', { type: 'button', id: 'hp-order', className: 'quiet', title: `${hooks.order().code}: its diameter, impulse, temperatures, limits and number of motors`, onclick: () => fill(askOfOrder(hooks.order(), hooks.now())) }, 'Numbers of the contract')),
+        h('button', { type: 'button', id: 'hp-bench', className: 'quiet', title: 'Its diameter, impulse and burn time, and the batch of the sandbox', onclick: () => fill(ofBench(ask!.want)) }, 'Numbers of the motor on the bench'), h('button', { type: 'button', id: 'hp-order', className: 'quiet', title: `${hooks.order().code}: its diameter, impulse, temperatures, limits and number of motors`, onclick: () => fill(ofOrder()) }, 'Numbers of the contract')),
       ...(q.rest ? [h('p', { className: 'ask-r', 'data-k': 'rest' }, `With the other limits of ${q.rest.code} too. ${burnWords(q) ?? 'The burn time is yours now, within 8%.'} `, h('button', { type: 'button', className: 'textual', id: 'hp-free', onclick: () => { const { rest: _, ...free } = ask!; ask = free; paint(); } }, 'Leave them out'))] : []));
   };
   const rows = () => {
@@ -66,5 +68,5 @@ export function makeHelper(hooks: HelperHooks) {
     const ob = why ?? { text: '', od: null }; return [h('p', { className: 'lead', role: 'status', 'data-k': 'say' }, `None of the ${own} motors that were tried does all of this${n ? '. The nearest are below' : ''}. ${ob.text}`), ...(ob.od ? [h('button', { type: 'button', id: 'hp-try', 'data-k': 'try', onclick: () => { typed.clear(); ask = { ...asked!, od: ob.od! }; find(); } }, `Try ${whole(ob.od)} mm`)] : [])];
   };
   const paint = () => { ask ??= ofBench(); morph(box, [form(), h('div', { className: 'ask-s', 'data-k': 'ask-s' }, ...say()), ...(answers.length ? [h('div', { className: 'mot-h drafts-h', 'aria-hidden': 'true', 'data-k': 'cols' }, ...COLS.map((c) => h('span', {}, c === 'Batch' ? batchOf(asked!) : c))), rows()] : [])]); };
-  return { box, open() { if (state === 'new' && !typed.size) ask = hooks.sandbox() ? ofBench(ask?.want) : askOfOrder(hooks.order(), hooks.now()); paint(); }, close: () => stop() };
+  return { box, open() { if (state === 'new' && !typed.size) ask = hooks.sandbox() ? ofBench(ask?.want) : ofOrder(); paint(); }, close: () => stop() };
 }

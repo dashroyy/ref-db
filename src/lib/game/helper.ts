@@ -25,6 +25,11 @@ export const draftFor = (q: Pick<Ask, 'rest'> | null | undefined, code: string):
 export interface Burn { time: number; from: number | null; to: number | null }
 /** Lines of a contract that need more than a plain draft: they are left to the player, and the helper says so. */
 const OWN = new Set(['boost', 'sustain', 'skin', 'tail', 'thrust']);
+/** What matters most in a contract, for the form of the helper: little smoke where the contract limits it, and else the line that counts most, so that the helper looks hardest where the points are.
+ * With two lines that count the same the first of weight, cost, delivery and failures is taken. */
+export function wantOf(o: Pick<Order, 'weights' | 'extra'>): Want {
+  if (o.extra.some((e) => e.key === 'ash')) return 'smoke'; const w = o.weights, by: [number, Want][] = [[w.mass, 'light'], [w.cost, 'cheap'], [w.days, 'soon'], [w.reliability, 'sure']], top = Math.max(...by.map(([v]) => v)); return by.find(([v]) => v === top)![1];
+}
 /** What a contract asks for. If it has no line for the time, it is that of the motor on the bench. */
 export function askOfOrder(o: Order, d: MotorDesign): Ask {
   const x = (k: Extra['key']) => o.extra.find((e) => e.key === k)?.limit, lo = x('burnMin'), hi = x('burnMax'), time = lo && hi ? (lo + hi) / 2 : lo ? 1.1 * lo : hi ? 0.9 * hi : askOf(d).time;
