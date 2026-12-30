@@ -21,6 +21,7 @@ import { badge } from './brand.ts';
 import { tables, type Other } from './chiefside.ts';
 import { firm } from './company.ts';
 import { h, svg } from './dom.ts';
+import { cue } from './sound/cue.ts';
 import { countOf, mustsOf, whoOf, winsBox } from './letter.ts';
 import { logo, named } from './logo.ts';
 import type { Guest } from './past.ts';
@@ -81,7 +82,7 @@ export function makeDuel(hooks: DuelHooks) {
   // ---- a link that goes out ----
   /** The link with its two buttons. `sent`: it has been copied. */
   const post = (l: Letter, title: string, sent: () => void): Node[] => {
-    const link = `${PAGE}${letterText(l)}`, box = h('input', { type: 'text', className: 'words', id: 'duel-link', readOnly: true, value: link, 'aria-label': 'The link', onfocus: (e: Event) => (e.currentTarget as HTMLInputElement).select(), oncopy: () => sent() }), said = h('p', { className: 'hint', role: 'status' }, ''), copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); said.textContent = `${what} Paste it into a chat or a mail.`; } catch { said.textContent = 'This browser does not let the page copy. Copy the link out of the box.'; box.focus(); } sent(); };
+    const link = `${PAGE}${letterText(l)}`, box = h('input', { type: 'text', className: 'words', id: 'duel-link', readOnly: true, value: link, 'aria-label': 'The link', onfocus: (e: Event) => (e.currentTarget as HTMLInputElement).select(), oncopy: () => sent() }), said = h('p', { className: 'hint', role: 'status' }, ''), copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); said.textContent = `${what} Paste it into a chat or a mail.`; cue('copied'); } catch { said.textContent = 'This browser does not let the page copy. Copy the link out of the box.'; box.focus(); } sent(); };
     const own = l.b ?? l.a, week = own.d && slotFor(l.code, Date.now());
     return [h('div', { className: 'duel-post' }, box, button('Copy the link', () => void copy(link, 'Copied.'), { main: true, id: 'duel-copy' }), button('Copy with a message', () => void copy(message(l, title, link), 'Copied with a line of text.'), { id: 'duel-copy-say' })), said,
       h('p', { className: 'hint' }, `${link.length} characters, short enough for any chat or mail. ${l.a.d && l.b?.d ? 'Both motors are in it.' : own.d ? 'Your motor is in it, packed and not locked: the page keeps it closed until the other side has delivered.' : `It holds the contract${own.name ? ', your name' : ''} and your logo.`}`),

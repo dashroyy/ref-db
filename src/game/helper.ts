@@ -2,6 +2,7 @@
 // it misses and why it looks like it does. It opens in the sandbox, and from there it can be sent to the contract.
 import { sayLimit } from '../lib/game/linenames.ts';
 import type { Order } from '../lib/game/contract.ts';
+import { cue } from './sound/cue.ts';
 import { askOf, askOfOrder, besideOf, burnWords, doesAll, draftFor, FAMILY, headOf, LIMITS, nameOfDraft, search, sizesFor, wantOf, WANTS, whyOf, wrong, type Answer, type Ask, type Step, type Want } from '../lib/game/helper.ts';
 import { QTY, oneIn, pounds, sayDays } from '../lib/game/making.ts';
 import type { Floor } from '../lib/game/floor.ts';
@@ -24,7 +25,7 @@ export function makeHelper(hooks: HelperHooks) {
   let ask: Ask | null = null, answers: Answer[] = [], asked: Ask | null = null, state: 'new' | 'busy' | 'done' | 'stopped' = 'new', done = 0, of = 1, bad: { key: string; text: string } | null = null, worker: Worker | null = null, run = 0, why: Step['why'] | null = null, wider = 0, own = 0;
   const box = h('div', { className: 'help' }), typed = new Map<string, string>();
   const stop = (to: typeof state = 'stopped') => { run++; worker?.terminate(); worker = null; if (state === 'busy') state = to; };
-  const got = (m: Step | null) => { if (!m) { state = 'done'; worker = null; } else ({ done, of, answers, why = null, wider = 0, own = done } = m); paint(); };
+  const got = (m: Step | null) => { if (!m) { state = 'done'; worker = null; cue('ready'); /* the search is through: the player may be looking elsewhere */ } else ({ done, of, answers, why = null, wider = 0, own = done } = m); paint(); };
   /** On the page, in small steps, where there is no worker. */
   const here = (q: Ask, mine: number) => { const s = search(q), step = () => { if (mine !== run) return; const n = s.next(); got(n.done ? null : n.value); if (!n.done) setTimeout(step, 20); }; setTimeout(step, 20); };
   const find = () => {

@@ -8,6 +8,8 @@ export interface CueHow { pan?: number; many?: number; wait?: number }
  * `met-first` the first “Every line is met” of a contract, `money-in` and `money-out` the result of a batch, `bought` and `sold` a machine, `rank-up` a rank gained or the company grown, `goal` the goal of a lesson met, `copied` a link copied, `answered` the decision of a campaign contract. */
 export type Wanted = 'met-first' | 'money-in' | 'money-out' | 'bought' | 'sold' | 'rank-up' | 'goal' | 'copied' | 'answered';
 export const WANTED: Wanted[] = ['met-first', 'money-in', 'money-out', 'bought', 'sold', 'rank-up', 'goal', 'copied', 'answered'];
+/** Two of them took the place of a check that passes, which has a voice: until they have their own they sound as that did, so that no moment is quieter than it was. */
+export const STAND_IN: Partial<Record<Wanted, Cue>> = { 'met-first': 'pass', goal: 'pass' };
 let player: ((c: Cue | Wanted, how: CueHow) => void) | null = null;
 export const cue = (c: Cue | Wanted, how: CueHow = {}) => player?.(c, how), cuesTo = (f: typeof player) => { player = f; };
 /** A size that is dragged: it clicks at its steps and stops at its ends. `id` tells one slider from another. */

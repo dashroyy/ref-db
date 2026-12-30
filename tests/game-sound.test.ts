@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CHOICES, LAST, LEAD, SIREN, SIRENS, VOLUMES, pushAt } from '../src/lib/game/acoustics.ts';
 import { LOOK_MOTOR, fire } from '../src/lib/game/motor.ts';
 import { readFileSync } from 'node:fs';
-import { WANTED, cue, type Cue } from '../src/game/sound/cue.ts';
+import { STAND_IN, WANTED, cue, type Cue } from '../src/game/sound/cue.ts';
 import { CUES, makeSound, type Moment } from '../src/game/sound.ts';
 import { makeReel } from '../src/game/sound/reel.ts';
 import { THINGS } from '../src/game/sound/things.ts';
@@ -166,5 +166,8 @@ test('three things can be had in two ways, and the first of each is what players
 test('a moment may ask for a sound that has no voice yet: its name is kept, and it is silent', () => {
   // the names the page uses where the moment happens. One that gets a voice moves from WANTED into CUES, and nothing else has to change
   assert.deepEqual([...WANTED].sort(), ['answered', 'bought', 'copied', 'goal', 'met-first', 'money-in', 'money-out', 'rank-up', 'sold']); for (const k of WANTED) assert.ok(!(k in CUES) || CUES[k as unknown as Cue], k);
-  const page = readFileSync(new URL('../src/game/sound.ts', import.meta.url), 'utf8'); assert.match(page, /if \(!desk \|\| !heard\(\) \|\| !\(name in CUES\)\) return;/, 'a name that is not voiced plays nothing and throws nothing'); assert.doesNotThrow(() => { for (const k of WANTED) cue(k); });
+  const page = readFileSync(new URL('../src/game/sound.ts', import.meta.url), 'utf8'); assert.match(page, /const k = \(name in CUES \? name : STAND_IN\[name as Wanted\]\) as Cue \| undefined; if \(!desk \|\| !heard\(\) \|\| !k\) return;/, 'a name that is not voiced plays nothing and throws nothing'); assert.deepEqual(STAND_IN, { 'met-first': 'pass', goal: 'pass' }, 'the two that took the place of a passed check sound as it did until they have a voice'); for (const v of Object.values(STAND_IN)) assert.ok(v in CUES); assert.doesNotThrow(() => { for (const k of WANTED) cue(k); });
+  // each name is asked for where its moment happens
+  const at = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8'), asked: [string, RegExp][] = [['panel.ts', /cue\(moment\)/], ['panel.ts', /cue\('goal'\)/], ['panel.ts', /cue\('copied'\)/], ['duel.ts', /cue\('copied'\)/], ['rack.ts', /'money-in' : 'money-out'/], ['rack.ts', /cue\('answered'/], ['rack.ts', /cue\('rank-up'/], ['shopfloor.ts', /'bought' : 'sold'/], ['helper.ts', /cue\('ready'\)/], ['studyrun.ts', /cue\('ready'\)/]];
+  for (const [f, re] of asked) assert.match(at(f), re, `${f} ${re}`);
 });
