@@ -58,3 +58,20 @@ test('formulas are cut into subscripts and powers', () => {
   assert.equal(show('F = C_F · p · A_t:'), 'F = C<sub F> · p · A<sub t>:'); assert.equal(show('σ (r_o² − r_i²)'), 'σ (r<sub o>² − r<sub i>²)'); assert.equal(show('p^0.35, in mm/s'), 'p<sup 0.35>, in mm/s');
   assert.equal(show('p = (ρ · K_n)^(1/(1−n)), with'), 'p = (ρ · K<sub n>)<sup 1/(1−n)>, with'); assert.equal(show('a^n and x^−2.'), 'a<sup n> and x<sup −2>.'); assert.equal(show('no formula, 5 % of 3'), 'no formula, 5 % of 3'); assert.equal(show(''), '');
 });
+
+test('a saved design knows where it came from, and one from before that loads unchanged', async () => {
+  const { nameFrom, sayFrom, sortSaved } = await import('../src/lib/game/link.ts');
+  const old = { name: 'One', d: SANDBOX, mass: { case: 7 } }, at = Date.UTC(2026, 11, 30, 12), full = { ...old, name: 'c-1 Weather rocket', from: { code: 'c-1', title: 'Light motor for a weather rocket', check: { met: 5, of: 6, points: null } }, at };
+  const [a, b] = readSaved(JSON.stringify([old, full])); assert.deepEqual(Object.keys(a), ['name', 'd', 'mass'], 'an old entry gets nothing that it did not have'); assert.deepEqual(plain(b as never).from, full.from); assert.equal(b.at, at);
+  assert.equal(sayFrom(a), '–'); assert.equal(sayFrom(b), 'c-1 Light motor for a weather rocket · 30 Dec 2026 · 5 of 6 lines'); assert.equal(sayFrom({ ...b, from: { ...b.from!, check: { met: 6, of: 6, points: 78.04 } } }), 'c-1 Light motor for a weather rocket · 30 Dec 2026 · every line met, 78.0 points'); assert.equal(sayFrom({ ...old, at }), 'Sandbox · 30 Dec 2026');
+  // what is broken in the origin is left out, and the design stays
+  const odd = readSaved(JSON.stringify([{ ...full, from: { code: '<b>', title: 'x' } }, { ...full, from: { code: 'c-2', title: 7, check: { met: 9, of: 6 } }, at: 'x' }, { ...full, name: 'A name of the longest kind 12' }]));
+  assert.equal(odd.length, 3); assert.equal(odd[0].from, undefined); assert.deepEqual(odd[1].from, { code: 'c-2', title: '7' }); assert.equal(odd[1].at, undefined); assert.equal(odd[2].name, 'A name of the longest kind 12', 'the number behind a long name is not cut off');
+  // the first name of a design saved from a contract
+  assert.equal(nameFrom('c-1', 'Light motor for a weather rocket'), 'c-1 Weather rocket'); assert.equal(nameFrom('0-demo', 'Motor for a small test rocket'), '0-demo Small test'); assert.equal(nameFrom('3-k9x2aa', 'Sixty motors for lonely weather stations'), '3-k9x2aa Sixty'); assert.equal(nameFrom('2-abcdefghijklmnop', 'Wonderfully long'), '2-abcdefghijklmnop design');
+  for (const [code, title] of [['c-1', 'Light motor for a weather rocket'], ['1-zz', 'The big motor for our research rocket'], ['c-9', 'Rescue rope motor for the coast']]) assert.ok(nameFrom(code, title).length <= 20, title);
+  assert.equal(freeName(nameFrom('c-1', 'Light motor for a weather rocket'), [{ name: 'c-1 Weather rocket' }]), 'c-1 Weather rocket 2');
+  // the order of the shelf
+  const s = (name: string, code: string, t?: number) => ({ ...old, name, ...(code ? { from: { code, title: '' } } : {}), ...(t ? { at: t } : {}) }), all = [s('old', ''), s('b1', 'c-2', 10), s('a1', 'c-1', 20), s('sand', '', 30), s('a2', 'c-1', 40)];
+  assert.equal(sortSaved(all, 'saved'), all); assert.deepEqual(sortSaved(all, 'newest').map((q) => q.name), ['a2', 'sand', 'a1', 'b1', 'old']); assert.deepEqual(sortSaved(all, 'contract').map((q) => q.name), ['a2', 'a1', 'b1', 'sand', 'old']); assert.deepEqual(all.map((q) => q.name), ['old', 'b1', 'a1', 'sand', 'a2'], 'the list itself stays as it was');
+});

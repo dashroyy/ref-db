@@ -555,6 +555,8 @@ export function makePanel(hooks: PanelHooks) {
     /** The batch of the sandbox. It is kept with the sandbox, but it is no part of a design. */
     get qty() { return qty; }, setQty(n: number) { qty = n; own.add('qty'); save(); },
     /** The history of checks: its window, the checks of the contract on the bench (for Compare), and the end of a contract's row when its batch is delivered. */
+    /** The check of the contract's motor on the bench, for a design that is saved: null before the check, or in the sandbox. */
+    get checkedAs() { if (sandbox || checked?.d !== design) return null; const r = checked.r; return { met: r.checks.filter((c) => c.pass).length, of: r.checks.length, points: r.pass ? worthOf(order, bidNow()) : null }; },
     history: { open: () => { if (!sandbox) past.open(); }, list: () => (sandbox ? [] : past.list()), drop: (code: string) => past.drop(code) },
   };
 }
