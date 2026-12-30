@@ -48,6 +48,8 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
       <h1>Rocket Engineer Simulator</h1>
       <nav aria-label="Steps"><button type="button" data-go="studio" data-icon="design" title="Design the motor (key 1)">Design</button><button type="button" data-go="make" data-icon="make" title="Make: how the case is made and inspected (key 2)">Make</button><button type="button" data-go="range" data-icon="fire" title="Fire it on the range (key 3)">Fire</button></nav>
       <p id="doc"></p>
+      <button type="button" id="b-find" class="bench" data-icon="find" title="Find a choice or a size by its name" aria-label="Find a choice or a size">Find</button>
+      <button type="button" id="b-firm" hidden></button>
       <div class="right">
         <button type="button" id="b-board" title="Contracts: the board, your career and your company" data-icon="contracts">Contracts</button>
         <button type="button" id="b-learn" title="Learn: short lessons, and files of lost motors" data-icon="learn">Learn</button>
@@ -954,6 +956,14 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .field .step { width: 4.6rem; font: 500 2.2rem/1 var(--ui); } .field .step.less { left: 0; border-right: 1px solid var(--line); } .field .step.more { right: 4.6rem; border-left: 1px solid var(--line); border-right: 1px solid var(--line); } .field .abc { right: 0; width: 4.6rem; color: var(--muted); font-size: var(--small); } .field .abc[aria-pressed='true'] { color: var(--acc); }
   .field .step[aria-disabled='true'] { color: #6c6f72; } .field .step:active:not([aria-disabled='true']) { background: var(--sel); }
   :is(.touch, .phone) .field:has(> .step) input[type='range'] { left: calc(4.6rem + 1.2rem); width: calc(100% - 13.8rem - 2.4rem); }
+  /* the company's chip in the header, and on a phone the key that opens the find box over the full width */
+  #b-firm { display: inline-flex; flex: none; align-self: stretch; min-height: 0; height: auto; margin-left: auto; padding: 0 1.2rem; gap: 0.7rem; background: none; border: 0; border-left: 1px solid #323436; border-radius: 0; color: var(--ink); font-weight: 500; } #b-firm:hover { background: var(--panel); } #b-firm:not([hidden]) + .right { margin-left: 0; } #b-firm .chip-m { display: inline-flex; } #b-firm .n { font-variant-numeric: tabular-nums; } #b-firm.counting .n { color: var(--acc); } #b-firm:focus-visible { outline-offset: -2px; }
+  #b-find { display: none; } .phone #b-find { display: inline-flex; order: 3; flex: none; min-height: 4.4rem; min-width: 4.8rem; padding: 0 0.6rem; background: none; border: 0; border-top: 1px solid #323436; border-left: 1px solid #323436; border-radius: 0; color: var(--muted); font-size: 0; gap: 0; } .phone #b-find .i { width: 2rem; height: 2rem; }
+  .phone header nav { flex: 1 1 50%; min-width: 0; } .phone header nav button { padding: 0 0.4rem; min-width: 0; } .phone #b-firm { order: 4; flex-direction: row; flex-wrap: nowrap; white-space: nowrap; min-height: 4.4rem; padding: 0 1rem; border-top: 1px solid #323436; font-size: var(--small); } .phone #b-firm .co-mark { flex: none; }
+  .phone .tools .set.find { display: none; } .phone.finding .tools .set.find { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 39; padding: 0.7rem 0.8rem; background: var(--app); border-bottom: 1px solid #63666a; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); } .phone.finding #find { max-width: none; height: 4.6rem; margin: 0; font-size: var(--text); }
+  /* the phone's toolbar: what is used most first, and a fade with an arrow at the cut edge that goes when the end is reached */
+  .phone .tools.studio > .set[data-name='Design'] { display: contents; } .phone .tools.studio > .set[data-name='Edit'] { order: -4; } .phone .tools.studio :is(#b-save, #b-shelf) { order: -3; } .phone .tools.studio #b-start { order: -2; } .phone .tools.studio :is(#b-post, #b-study) { order: 8; } .phone .tools.studio > .set[data-name='Design'] > button { flex: none; margin: 0.4rem 0 0.4rem 0.6rem; } .phone .tools.studio #b-study { margin-right: 0.6rem; }
+  .tools-more { display: none; } .phone .tools-more { display: flex; position: sticky; right: 0; order: 99; flex: none; align-self: stretch; width: 4.4rem; height: auto !important; min-width: 0 !important; margin-left: -4.4rem; padding: 0 0 0 1.6rem; justify-content: flex-end; align-items: center; border: 0; border-radius: 0; background: linear-gradient(90deg, transparent, var(--panel) 55%); color: var(--ink); font: 400 2.4rem/1 var(--ui); } .phone .tools.at-end .tools-more { display: none; }
   #state .earlier { display: inline; color: var(--muted); font-size: inherit; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

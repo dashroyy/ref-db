@@ -34,6 +34,11 @@ import { makeFind } from './find.ts';
 import type { Tried } from './picker.ts';
 import { makeShelf } from './saved.ts';
 import { makeCompanyFile } from './companyfile.ts';
+import { makeChip } from './chip.ts';
+import { prizes } from './flyoff.ts';
+import { cashOf } from '../lib/game/workshop.ts';
+import { booksOf } from '../lib/game/company.ts';
+import { calmNow } from './dom.ts';
 import { copyDue } from '../lib/game/companyfile.ts';
 import { sayChecked } from '../lib/game/checks.ts';
 import { makeStart } from './start.ts';
@@ -698,7 +703,8 @@ function start() {
   /** The company, with what its contracts have earned. It changes with a delivery, with another name and in another tab. */
   /** For whom the motors are and who makes them, on the crates and on the sheet at the stand. */
   const addressNow = () => { const c = firm().company; setAddress(panel.sandbox ? null : panel.order.customer, c?.name ? { name: c.name, mark: c.mark } : null); }; onAddress(() => wake(4));
-  const tellFirm = () => $('st-firm').replaceChildren(...firm().foot());
+  const chip = makeChip($<HTMLButtonElement>('b-firm'), { name: () => firm().name, logo: (size) => firm().logo(size), cash: () => cashOf(booksOf(board.career()).result + prizes(), shop().all), contracts: () => board.career().done.length, open: () => board.open('accounts') });
+  const tellFirm = () => { $('st-firm').replaceChildren(...firm().foot()); chip.paint(); };
   const tellBar = () => {
     if (phone()) return; const turn = 'Drag to turn, scroll to zoom, right-drag to move.', o = panel.order, own_ = mode === 'studio' || shot === 'own';
     num('st-hint', (spoken.until > performance.now() ? spoken.s : panel.picker.trying ? `Trying ${panel.picker.trying}. Click or press Enter to use it, Esc to go back.` : panel.picker.key ? 'Rest the pointer on an option to try it, or use the arrow keys. Click or press Enter to use it.' : '') || hinted() || (rack.on ? 'Choose a motor to read what became of it. The arrow keys go to the next one.' : '') || onPart || (making ? 'Choose how the case is made and what is inspected. The plan and the schedule follow.' : mode === 'range' ? (firing && t < firing.burnTime ? `Firing at ${deg(firing.tempC)}.` : `Space bar: fire. ${turn}`) : stress.on ? `Point at the wall to read the stress. ${turn}` : layer === 'map' ? `The colour is the time at which the flame arrives. ${turn}` : plain() ? `Drag a white handle to change a size, or beside the motor to turn it. Scroll to zoom, right-drag to move.` : `${turn} Click a part to select it.`));
@@ -1123,7 +1129,7 @@ function start() {
   const benchFloor = () => (!panel.sandbox ? ownFloor() : panel.lesson ? undefined : shop().floorFor('sandbox')), batchOf = () => (panel.asked ? termsFor(panel.asked.q, panel.qty, benchFloor()) /* a draft of the helper is planned for what it was asked for */ : termsOf(panel.sandbox && !failureAt(panel.lesson) ? (panel.lesson ? lessonAt(panel.lesson)?.qty ?? QTY.start : panel.qty) : null, terms(), benchFloor())), making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson, ...(!panel.sandbox && panel.misses === 0 ? { charge: ref.propMass } : {}) }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit(), lead: (to) => lead(to) });
   // saved designs, the motors to start from, and the search
   const shelf = makeShelf((d) => { if (panel.sandbox || d !== panel.design) return null; const c = panel.checkedAs; return { code: panel.order.code, title: panel.order.title, ...(c ? { check: c } : {}) }; }); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty, undefined, shop().floorFor('sandbox')), now: () => panel.design, order: () => panel.order, sandbox: () => panel.sandbox, site, load: (d, head, asked) => { panel.toSandbox(d, head, asked); if (mode !== 'studio' || making) go('studio'); select(null); }, use: (d, head) => { if (mode !== 'studio' || making) go('studio'); select(null); panel.toOrder(d, head); } });
-  if (community.on) { const b = h('button', { type: 'button', id: 'b-post', title: 'Share this design with other players. It goes on the page Community of the company window', onclick: () => community.share() }, shareIcon(), 'Share'); $('b-save').after(b); }
+  if (community.on) { const b = h('button', { type: 'button', id: 'b-post', title: 'Share this design with other players. It goes on the page Community of the company window', onclick: () => community.share() }, shareIcon(), 'Share'); $('b-shelf').after(b); }
   $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); if (name) panel.keepCredit(); tell(name ? (shelf.kept ? `Saved as ${name}. It is on the shelf “Your designs”, beside Save.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The shelf of your designs is full. Delete one there, or save over one.'); };
   $('b-shelf').onclick = () => start_.open('saved');
   // Ctrl + S saves the motor on the bench, as the key Save does. The browser's own "save this page" is of no use here, so it never opens.
@@ -1171,6 +1177,9 @@ function start() {
     return { tab: mode === 'range' ? 'fire' : making ? 'make' : 'design', bench: !panel.sandbox ? 'contract' : panel.lesson ? 'lesson' : 'sandbox', goals: !!panel.lesson && $('b-check').classList.contains('main'), home: panel.home, who: CUSTOMERS[o.customer as CustomerKey].name, qty: o.qty, lines: $('card').querySelectorAll('.lines details').length, row: panel.row && { ...panel.row, told: !!document.getElementById(`d-${panel.row.key}`) }, list: !!document.body.dataset.pick, own: shot === 'own',
       call: panel.call ? 'locked' : boxes.map(([id]) => id).filter((id) => !readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? '')), gone: !on ? 'no' : counting() ? 'count' : !over ? 'burning' : f!.burst || (unit && unit.end !== 'good' && unit.end !== 'short') || gone() ? 'lost' : 'held', batch: !rack.on ? null : !rack.done ? 'firing' : taken_ ? 'taken' : 'back', won: wonBy(), draft: panel.draft, lost: plan ? lostOf(D, plan) : null, bid: panel.worth };
   } }); tips.hush = () => path.on || howto.noted; blue = path.blue;
+  // the phone's toolbar says that it goes on: an arrow in a fade at its cut edge, until the end is reached. And the find box, which stood at its far end, opens from a key in the header over the full width
+  for (const bar of document.querySelectorAll<HTMLElement>('.tools')) { const more = h('button', { type: 'button', className: 'tools-more', textContent: '›', 'aria-label': 'More tools: scroll on', tabIndex: -1, onclick: () => bar.scrollBy({ left: 0.7 * bar.clientWidth, behavior: calmNow() ? 'auto' : 'smooth' }) }), at = () => bar.classList.toggle('at-end', bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 6); bar.append(more); bar.addEventListener('scroll', at, { passive: true }); addEventListener('resize', at); new MutationObserver(at).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'data-make'] }); setTimeout(at, 500); }
+  { const box = $<HTMLInputElement>('find'), root = document.documentElement; $('b-find').onclick = () => { root.classList.add('finding'); box.focus(); box.select(); }; box.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== box) root.classList.remove('finding'); }, 150)); }
   const companyFile = makeCompanyFile($('cf'), { tell: (s) => tell(s), shut: () => $('settings').removeAttribute('open') });
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
