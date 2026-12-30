@@ -263,7 +263,7 @@ test('the drop of pressure along the port hangs on port ÷ throat alone, also wh
 test('the throat wears with the gas, with its size and with its pressure', () => {
   const grow = (f: Firing) => 100 * ((f.frames[f.frames.length - 1].throat / f.frames[0].throat) ** 2 - 1), m = (v: string, D0: number) => ({ ...choose(SANDBOX, 'propellant', v), throatD: D0 });
   // the four gases, each with the throat that gave 8.5 MPa until version 6, when graphite lost 5.3, 4.9, 4.4 and 4% of its area: the cool gas (f) hardly touches it now, and without the wear nothing opens
-  for (const [v, D0, share] of [['a', 42.9, 1.95], ['b', 48.9, 2.82], ['c', 43.4, 1.69], ['f', 32.6, 0.04]] as const) { const fixed = fire(m(v, D0), { tempC: 20, ...only() }, bb), f = fire(m(v, D0), { tempC: 20, ...only('wear') }, bb); assert.equal(grow(fixed), 0); within(grow(f), share, 0.06, v); assert.ok(f.peak < fixed.peak, v); }
+  for (const [v, D0, share] of [['a', 42.9, 2.53], ['b', 48.9, 2.84], ['c', 43.4, 2.39], ['f', 32.6, 0.11]] as const) { const fixed = fire(m(v, D0), { tempC: 20, ...only() }, bb), f = fire(m(v, D0), { tempC: 20, ...only('wear') }, bb); assert.equal(grow(fixed), 0); within(grow(f), share, 0.03, v); assert.ok(f.peak < fixed.peak, v); }
   const lost = (d: MotorDesign, more = {}) => fire(d, { tempC: 20, holds: true, ...more }).throat!.lost.at(-1)!; assert.ok(lost(m('a', 40)) > 1.3 * lost(m('a', 48)), 'a smaller throat has more pressure too'); near(lost(SANDBOX, { wear: 2 }) / lost(SANDBOX), 2, 0.12, 'twice the wear');
 });
 
@@ -272,8 +272,8 @@ test('a motor with more burning area has more charge, and its specific impulse s
 });
 
 test('all together: the numbers of the three motors, the gas is the charge, and no pressure below the outside', () => {
-  // since version 7 the throat waits before it wears, and it wears less in all three: the first opens by 1.7% of its area and not by 5.4%, so the peak is 4 to 5% higher and the impulse 0.3% more. The second simulation (game-second) finds the same numbers in its own steps
-  const want = [[[7.812, 7.284, 77.91], [8.763, 6.467, 78.76], [9.468, 5.974, 79.27]], [[6.857, 7.836, 77.24], [7.698, 6.957, 78.39], [8.314, 6.426, 79.1]], [[8.229, 3.923, 34.78], [9.292, 3.484, 35.08], [10.074, 3.219, 35.26]]], isp = [223.1, 225.5, 227];
+  // since version 7 the throat waits before it wears, and it wears less in all three: the first opens by 2.4% of its area and not by 5.3%, so the peak is 3 to 4% higher and the impulse 0.3% more. The second simulation (game-second) finds the same numbers in its own steps
+  const want = [[[7.762, 7.298, 77.87], [8.7, 6.481, 78.71], [9.386, 5.987, 79.22]], [[6.82, 7.85, 77.2], [7.665, 6.968, 78.35], [8.272, 6.437, 79.05]], [[8.37, 3.914, 34.81], [9.432, 3.477, 35.1], [10.212, 3.213, 35.28]]], isp = [222.9, 225.3, 226.8];
   THREE.forEach(({ d, bb }, i) => [-40, 20, 60].forEach((tempC, j) => { const f = fire(d, { tempC, holds: true }, bb), [peak, act, imp] = want[i][j], m = `motor ${i} at ${tempC} °C`; near(f.peak, peak, 0.003, m); near(f.action, act, 0.003, m); near(f.impulse / 1000, imp, 0.003, m); if (!i) near(f.impulse / f.propMass / G0, isp[j], 0.003, m);
     const all = balance(d, f), last = f.frames[f.frames.length - 1]; assert.ok(all > 0.999 && all < 1.002, `${m}: gas ÷ charge ${all}`); assert.ok(f.frames.slice(0, -1).every((g) => g.p >= P_AMB && g.pHead >= g.p && g.mdot > 0)); assert.equal(last.p, 0); assert.equal(last.mdot, 0); }));
   within(good.frames[0].pHead, 5.66, 0.005, 'first level');

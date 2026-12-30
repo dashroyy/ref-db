@@ -32,7 +32,7 @@ test('one quantity, two numbers: each of the three pairs is two things, and the 
   const q = onTheStand(d, ref, bb).report; assert.equal(ref.peak.toFixed(1), '6.7'); assert.equal(q.peak.v.toFixed(1), '6.6'); assert.match(lowerSay(ref.peak, q.peak.v), /The design says 6\.7 MPa.*reads less/); assert.equal(lowerSay(6.71, 6.69), '');
   // the first firing and motor 1 of the batch are one motor: 7.0 MPa inside, 6.9 on the gauge
   const lot = deliver(d, CONTRACT, bb), i = firstOf(lot), shot = fireOne(lot, i), read = onTheStand(d, shot.result!.firing, bb, { seed: 1000 * CONTRACT.seed + i + 1 }).report; assert.equal(i, 0); assert.equal(shot.result!.firing.peak.toFixed(1), '7.0'); assert.equal(read.peak.v.toFixed(1), '6.9');
-  assert.match(gaugeLine({ q: read, first: true }), /motor that you fired first.*6\.9 MPa, 78\.7 kN·s and 5\.81 s/); assert.doesNotMatch(gaugeLine({ q: read, first: false }), /fired first/); assert.doesNotMatch(gaugeLine(null), /gauges/);
+  assert.match(gaugeLine({ q: read, first: true }), /motor that you fired first.*6\.9 MPa, 78\.6 kN·s and 5\.79 s/); assert.doesNotMatch(gaugeLine({ q: read, first: false }), /fired first/); assert.doesNotMatch(gaugeLine(null), /gauges/);
 });
 
 test('the check without an order has the numbers of the review and of the results, and asks for no impulse', () => {
