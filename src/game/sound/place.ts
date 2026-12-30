@@ -6,7 +6,7 @@ import { wetter } from '../../lib/game/bounce.ts';
 import { BIRDS } from './make.ts';
 import type { Desk, Roam } from './desk.ts';
 
-const LEVEL = { air: 0.9, deep: 1.5, leaves: 0.30, crickets: 0.0065, hum: 0.0017, bird: 0.040, rain: 0.105, roof: 0.050, ground: 0.030, drops: 0.09, drip: 0.022 }, HOURS = ['night', 'dusk', 'day'] as const;
+export const LEVEL = { air: 0.9, deep: 1.5, leaves: 0.30, crickets: 0.0065, hum: 0.0017, bird: 0.040, rain: 0.105, roof: 0.050, ground: 0.030, drops: 0.09, drip: 0.022 }, HOURS = ['night', 'dusk', 'day'] as const;
 /** The far rain is a wash without an edge: above this pitch it loses so many dB, for the treble of rain is the drops that land near by. An even hiss up to 6 kHz was heard as one. */
 const FAR = { hz: 1500, dB: -11 };
 /** Under a count and a firing the wind and the rain step back to this, and how soon they go and come back, s. The siren and the jet are heard for themselves, and the place is there again when it is over. */
@@ -40,7 +40,7 @@ export function makePlace(desk: Desk) {
   /** One drop from the edge of the roof or from a branch, somewhere round the listener: into a puddle, or flat on the concrete. */
   const drip = (now: number) => { const far = Math.random(); desk.play('drip', { at: now + 0.02, gain: LEVEL.drip * (0.35 + 0.65 * Math.random() ** 2) * (1 - 0.6 * far), rate: 0.85 + 0.4 * Math.random(), pan: 1.6 * Math.random() - 0.8, to: 'place', echo: 0.05 + 0.25 * far, low: 14000 - 9000 * far }); };
   return {
-    get on() { return !!live; }, /** How wet the place is to the ear, 0 to 1. */ get damp() { return damp; },
+    get on() { return !!live; }, /** How wet the place is to the ear, 0 to 1. */ get damp() { return damp; }, get low() { return low; },
     /** The wind and the rain step back under a count and a firing, and come back after it. */
     duck(on: boolean) { if (on === low) return; low = on; bed.gain.setTargetAtTime(on ? UNDER.to : 1, ctx.currentTime, on ? UNDER.down : UNDER.back); },
     world(h: number, w: number, rain = false) { if (h === hour && w === wind && rain === wet) return; if (h !== hour || rain !== wet) birdAt = 0; hour = h; wind = w; wet = rain; gustAt = 0; was = -1; },
