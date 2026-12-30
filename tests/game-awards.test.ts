@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEAD } from '../src/lib/game/acoustics.ts';
-import { AWARDS, AWARDS_KEY, CALLED, COUNTS, GROUPS, LEAGUE_KEY, LESSONS_KEY, MOST_NOTES, NEAR, STATE_KEYS, WHOLE, awardsOf, deedsOf, grant, heldText, hotNow, mayShow, noState, notesOf, opensOf, readHeld, sayDay, sayEarly, sayHeld, sightsOf, stateOf, type Award, type State } from '../src/lib/game/awards.ts';
+import { AWARDS, openedBy, AWARDS_KEY, CALLED, COUNTS, GROUPS, LEAGUE_KEY, LESSONS_KEY, MOST_NOTES, NEAR, STATE_KEYS, WHOLE, awardsOf, deedsOf, grant, heldText, hotNow, mayShow, noState, notesOf, opensOf, readHeld, sayDay, sayEarly, sayHeld, sightsOf, stateOf, type Award, type State } from '../src/lib/game/awards.ts';
 import { BOX, CLOTHS, RIBBON_TOP, blankOf, inkOn, patchOf } from '../src/lib/game/awardpatch.ts';
 import { CAMPAIGN_KEY } from '../src/lib/game/campaign.ts';
 import { CAREER_KEY, newCareer, type Career, type Done, type Sent } from '../src/lib/game/career.ts';
@@ -16,6 +16,7 @@ import { DAYS_KEY } from '../src/lib/game/daycurve.ts';
 import { DELIVERED_KEY } from '../src/lib/game/delivered.ts';
 import { DUELS_KEY, asked, duelsText } from '../src/lib/game/duel.ts';
 import { EGGS, EGG_KEY, TALLY_KEY, readTally, type Egg } from '../src/lib/game/eggs.ts';
+import { FLYOFF_KEY } from '../src/lib/game/flyoff.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import { setMake, waysOf } from '../src/lib/game/make.ts';
 import { SHAPES, contrast, type Layer, type Move } from '../src/lib/game/mark.ts';
@@ -48,11 +49,12 @@ const EARNS: Record<string, (s: State) => void> = {
   league: (s) => { s.table = true; }, duel: (s) => { s.duels = 1; }, keyring: withTally('keyring'), shared: withTally('shared'),
   lost: withTally('lost'), nightday: withTally('night', 'day'), rain: withTally('rain'), infrared: withTally('infrared'), film: withTally('film'), back: (s) => { s.career = career([], [sent('1-00001')]); }, model: withTally('model'), guest: withTally('guest'),
   eggs: (s) => { s.eggs = EGGS.map((e) => e.key); },
+  flown: (s) => { s.flyoff = { finals: 1, best: 6 }; }, podium: (s) => { s.flyoff = { finals: 1, best: 3 }; }, champion: (s) => { s.flyoff = { finals: 2, best: 1 }; },
 };
 const earn = (a: Award): State => { const s = noState(), egg = EGGS.find((e) => a.key === `egg-${e.key}`); if (egg) s.eggs = [egg.key]; else EARNS[a.key]?.(s); return s; };
 
 test('every achievement has a rule that some state earns, and the empty state earns none', () => {
-  assert.equal(AWARDS.length, 39 + EGGS.length + (EGGS.length ? 1 : 0), 'the 39 of the list, one for each easter egg, and one for all of them'); assert.equal(awardsOf([]).length, 39); assert.equal(new Set(AWARDS.map((a) => a.key)).size, AWARDS.length);
+  assert.equal(AWARDS.length, 42 + EGGS.length + (EGGS.length ? 1 : 0), 'the 42 of the list, one for each easter egg, and one for all of them'); assert.equal(awardsOf([]).length, 42); assert.equal(new Set(AWARDS.map((a) => a.key)).size, AWARDS.length);
   for (const a of AWARDS) { assert.ok(a.key.startsWith('egg-') || EARNS[a.key], `${a.key}: say here what earns it`); assert.equal(a.has(noState()), false, `${a.key} comes for nothing`); assert.equal(a.has(earn(a)), true, `${a.key} cannot be earned`); assert.ok(a.group in GROUPS, a.key); }
   for (const k of Object.keys(EARNS)) assert.ok(AWARDS.some((a) => a.key === k), `${k} is no achievement`);
   assert.deepEqual(Object.values(GROUPS), ['First steps', 'Engineering', 'Campaign', 'Workshop and company', 'Range', 'Hidden']); for (const g of Object.keys(GROUPS)) assert.ok(AWARDS.some((a) => a.group === g), g);
@@ -96,6 +98,7 @@ function played(): Record<string, string> {
     [WORKSHOP_KEY]: JSON.stringify({ deals: [...buy('rig', 'jigs'), { key: 'jigs', what: 'sell', sum: 14000, when: WHEN }], trial: false }), [LESSONS_KEY]: JSON.stringify([LESSONS[0].key, LESSONS[1].key, 'no-such-lesson']), [CAUSES_KEY]: JSON.stringify({ named: 3, right: 2, seen: ['c-1 3'] }),
     [DELIVERED_KEY]: JSON.stringify([{ code: '0-00001', title: 'A motor', total: 70, d: setMake(small, { route: 'weld' }) }, { code: 'c-1', title: 'A motor', total: 85, d: setMake(small, { route: 'lpbf' }) }]), [DAYS_KEY]: JSON.stringify({ '2026-12-27': { off: 0.21, port: null }, '2026-12-28': { off: 0.018, port: null } }),
     [DUELS_KEY]: duelsText(duel), [LEAGUE_KEY]: JSON.stringify({ token: '0123456789abcdef0123456789abcdef', tag: 'ab12', as: '', joined: true, wait: [], lost: [] }), [EGG_KEY]: JSON.stringify(EGGS.map((e) => e.key)), [TALLY_KEY]: JSON.stringify({ fired: 14, night: 12, day: 2, infrared: 1 }),
+    [FLYOFF_KEY]: JSON.stringify({ v: 1, key: '', entry: null, finals: [{ week: '2026-12-21', place: 2, of: 8, top: 9100, prize: 10000, rows: [] }, { week: '2026-12-14', place: 5, of: 8, top: 7000, prize: 0, rows: [] }] }), // second in one final of the weekly fly-off, fifth in another
   };
 }
 const from = (store: Record<string, string>) => stateOf((k) => store[k] ?? null), keys = (all: Award[]) => all.map((a) => a.key);
@@ -103,9 +106,9 @@ const from = (store: Record<string, string>) => stateOf((k) => store[k] ?? null)
 test('what the browser keeps already is read: the career, the company, the workshop, the lessons, the motors that were delivered', () => {
   const store = played(), s = from(store); for (const k of Object.keys(store)) assert.ok(STATE_KEYS.includes(k), `${k} is read, so a change of it has to be seen`); assert.equal(STATE_KEYS.length, Object.keys(store).length, 'and every store that is read is tried here');
   assert.equal(s.career.done.length, 3); assert.equal(s.career.back?.length, 1); assert.equal(s.company?.mark.art, 'rocket'); assert.equal(s.shop.deals.length, 3); assert.deepEqual(s.lessons, [LESSONS[0].key, LESSONS[1].key]); assert.equal(s.right, 2); assert.deepEqual([...s.routes].sort(), ['lpbf', 'weld']);
-  assert.equal(s.near, 0.018); assert.equal(s.duels, 1); assert.equal(s.table, true); assert.deepEqual(s.eggs, EGGS.map((e) => e.key)); assert.equal(s.tally.fired, 14);
+  assert.equal(s.near, 0.018); assert.equal(s.duels, 1); assert.equal(s.table, true); assert.deepEqual(s.eggs, EGGS.map((e) => e.key)); assert.equal(s.tally.fired, 14); assert.deepEqual(s.flyoff, { finals: 2, best: 2 });
   const got = keys(AWARDS.filter((a) => a.has(s))).sort(), hidden = keys(AWARDS.filter((a) => a.hidden));
-  assert.deepEqual(got, ['fired', 'delivered', 'named', 'logo', 'lesson', 'silver', 'gold', 'weathers', 'clean', 'cause', 'routes', 'printed', 'curve', 'c-first', 'machine', 'sold', 'grow', 'profit', 'loss', 'league', 'duel', 'lost', 'nightday', 'infrared', 'back', ...hidden.filter((k) => k.startsWith('egg'))].sort());
+  assert.deepEqual(got, ['fired', 'delivered', 'named', 'logo', 'lesson', 'silver', 'gold', 'weathers', 'clean', 'cause', 'routes', 'printed', 'curve', 'c-first', 'machine', 'sold', 'grow', 'profit', 'loss', 'league', 'duel', 'lost', 'nightday', 'infrared', 'back', 'flown', 'podium', ...hidden.filter((k) => k.startsWith('egg'))].sort());
   // the copy of the campaign counts when a page from before it has dropped those results from the career
   const cut = { ...store, [CAREER_KEY]: JSON.stringify(career([done('0-00001', 'silver')])) }; assert.ok(AWARDS.find((a) => a.key === 'c-first')!.has(from(cut)));
   // not on the table: a token without the word, or the word without a token
@@ -153,9 +156,9 @@ test('a store that is broken, or from a later page, is read without a crash and 
 
 test('the hidden ones follow the list of easter eggs, however long it is: one for each with its own words, and one for all', () => {
   const eggy = (all: Award[]) => all.filter((a) => a.key.startsWith('egg')), SECRET = ['keyring', 'model'], plain = keys(awardsOf([])), invent = (n: number): Egg[] => Array.from({ length: n }, (_, i) => ({ key: ['kettle', 'tea', 'robot', 'anchor', 'rocket'][i] ?? `thing${i}`, name: `Find number ${i + 1}`, say: `Sentence ${i + 1}.` }));
-  assert.equal(plain.length, 39); assert.deepEqual(keys(awardsOf([]).filter((a) => a.group === 'hidden')), SECRET, 'without eggs there is nothing to find, and nothing that asks for all of them');
+  assert.equal(plain.length, 42); assert.deepEqual(keys(awardsOf([]).filter((a) => a.group === 'hidden')), SECRET, 'without eggs there is nothing to find, and nothing that asks for all of them');
   for (const list of [EGGS, [...EGGS, ...invent(3)], invent(1), invent(5), invent(12), invent(40), [...invent(20), ...EGGS]]) {
-    const all = awardsOf(list), hidden = eggy(all), every = hidden.at(-1)!, name = `a list of ${list.length}`; assert.equal(all.length, 39 + list.length + 1, name); assert.equal(hidden.length, list.length + 1, name);
+    const all = awardsOf(list), hidden = eggy(all), every = hidden.at(-1)!, name = `a list of ${list.length}`; assert.equal(all.length, 42 + list.length + 1, name); assert.equal(hidden.length, list.length + 1, name);
     assert.deepEqual(keys(all.filter((a) => !a.key.startsWith('egg'))), plain, 'the rest of the list stays as it is'); assert.deepEqual(keys(all.filter((a) => a.hidden)), [...keys(hidden), ...SECRET]); assert.deepEqual(keys(all.filter((a) => a.group === 'hidden')), keys(all.filter((a) => a.hidden)));
     // one for each egg, in the order of the list, with the egg's own name and sentence, earned by that egg alone
     for (const [i, e] of list.entries()) { const a = hidden[i]; assert.equal(a.key, `egg-${e.key}`); assert.equal(a.name, e.name); assert.equal(a.how, e.say); assert.equal(a.has({ ...noState(), eggs: [e.key] }), true); assert.equal(a.has({ ...noState(), eggs: list.filter((q) => q !== e).map((q) => q.key) }), false); assert.equal(a.has(noState()), false); }
@@ -233,8 +236,13 @@ test('a patch for each: a frame, a symbol and at most two words, and no two alik
 });
 
 test('room for later, and its place on the page', () => {
-  // an achievement may open something for the look of a company. None does yet
-  assert.ok(AWARDS.every((a) => a.opens === undefined)); const gift: Award = { ...AWARDS[0], key: 'cup', opens: { kind: 'colours', key: 'gold-black', name: 'Gold on black' } };
+  // an achievement may open something for the look of a company. Those of the weekly fly-off do, and no other: the first three open a pair of colours, and the winner two more pairs and three things to go round a frame
+  assert.deepEqual(AWARDS.filter((a) => a.opens !== undefined).map((a) => a.key), ['podium', 'champion']); const of = (key: string) => AWARDS.find((a) => a.key === key)!, day = '2027-01-11';
+  assert.deepEqual(opensOf([{ key: 'flown', day }]), []); assert.deepEqual(opensOf([{ key: 'podium', day }]).map((o) => `${o.kind} ${o.key}`), ['colours white-gold']); assert.deepEqual(opensOf([{ key: 'flown', day }, { key: 'podium', day }, { key: 'champion', day }]).map((o) => `${o.kind} ${o.key}`), ['colours white-gold', 'colours black-gold', 'colours champion-red', 'rim laurel', 'rim stars', 'rim ribbon']);
+  assert.equal(openedBy('rim', 'laurel')?.key, 'champion'); assert.equal(openedBy('colours', 'white-gold')?.key, 'podium'); assert.equal(openedBy('rim', 'stitch'), undefined);
+  // a place in a final earns them, and nothing else: the fourth has flown and no more, and whoever has not been in a final has none
+  const st = (finals: number, best: number) => ({ ...noState(), flyoff: { finals, best } }); assert.deepEqual(['flown', 'podium', 'champion'].map((k) => of(k).has(st(1, 4))), [true, false, false]); assert.deepEqual(['flown', 'podium', 'champion'].map((k) => of(k).has(st(3, 2))), [true, true, false]); assert.deepEqual(['flown', 'podium', 'champion'].map((k) => of(k).has(st(0, 0))), [false, false, false]);
+  const gift: Award = { ...AWARDS[0], key: 'cup', opens: { kind: 'colours', key: 'gold-black', name: 'Gold on black' } };
   assert.deepEqual(opensOf([{ key: 'cup', day: '2027-01-10' }], [...AWARDS, gift]), [{ kind: 'colours', key: 'gold-black', name: 'Gold on black' }]); assert.deepEqual(opensOf([], [...AWARDS, gift]), []); assert.deepEqual(opensOf([{ key: 'fired', day: '2027-01-10' }]), []);
   // the Career page has the section, the page starts the look, and a phone shows three across
   assert.match(src('game/board.ts'), /awardsSection\(\), \.\.\.milestones\(c\)/); assert.match(src('game/looktest.ts'), /\n  startAwards\(\);/); const css = src('pages/game/index.astro'); assert.match(css, /\.phone \.aw-list \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/); assert.match(css, /#aw-notes \{ position: fixed;[^}]*pointer-events: none;/);

@@ -21,6 +21,7 @@ import { DAYS_KEY, readDays, type Days } from './daycurve.ts';
 import { DELIVERED_KEY, readDelivered } from './delivered.ts';
 import { DUELS_KEY, readDuels } from './duel.ts';
 import { EGGS, EGG_KEY, TALLY_KEY, readEggs, readTally, type Egg, type Tally } from './eggs.ts';
+import { FLYOFF_KEY, PODIUM_OPENS, WINNER_OPENS, readStore as readFlyoff, standingOf as flownOf } from './flyoff.ts';
 import { LESSONS } from './lessons.ts';
 import { makeOf, type RouteKey } from './make.ts';
 import type { FillKey, ShapeKey } from './mark.ts';
@@ -33,11 +34,11 @@ import { HALLS, WORKSHOP_KEY, machineOf, newWorkshop, ownedOf, readWorkshop, typ
 
 /** The stores of the page that have no key in src/lib: the lessons (learn.ts) and the weekly table (league.ts). */
 export const LESSONS_KEY = 'refdb-motor-lessons', LEAGUE_KEY = 'refdb-motor-league';
-/** `routes`: the ways in which the cases of delivered motors were made. `near`: the nearest that a drawn charge came to a curve of the day, 1 if none was drawn. `duels`: sent or answered. `table`: the company is on the weekly table. */
-export interface State { career: Career; company: Company | null; shop: Workshop; lessons: string[]; right: number; routes: RouteKey[]; near: number; duels: number; table: boolean; eggs: string[]; tally: Tally }
-export const noState = (): State => ({ career: newCareer(), company: null, shop: newWorkshop(), lessons: [], right: 0, routes: [], near: 1, duels: 0, table: false, eggs: [], tally: {} });
+/** `routes`: the ways in which the cases of delivered motors were made. `near`: the nearest that a drawn charge came to a curve of the day, 1 if none was drawn. `duels`: sent or answered. `table`: the company is on the weekly table. `flyoff`: the finals of the weekly fly-off that this browser was in, and its best place in one (0: none). */
+export interface State { career: Career; company: Company | null; shop: Workshop; lessons: string[]; right: number; routes: RouteKey[]; near: number; duels: number; table: boolean; eggs: string[]; tally: Tally; flyoff: { finals: number; best: number } }
+export const noState = (): State => ({ career: newCareer(), company: null, shop: newWorkshop(), lessons: [], right: 0, routes: [], near: 1, duels: 0, table: false, eggs: [], tally: {}, flyoff: { finals: 0, best: 0 } });
 /** The keys that stateOf reads: when none of their texts has changed, neither has the state. */
-export const STATE_KEYS = [CAREER_KEY, CAMPAIGN_KEY, COMPANY_KEY, WORKSHOP_KEY, LESSONS_KEY, CAUSES_KEY, DELIVERED_KEY, DAYS_KEY, DUELS_KEY, LEAGUE_KEY, EGG_KEY, TALLY_KEY];
+export const STATE_KEYS = [CAREER_KEY, CAMPAIGN_KEY, COMPANY_KEY, WORKSHOP_KEY, LESSONS_KEY, CAUSES_KEY, DELIVERED_KEY, DAYS_KEY, DUELS_KEY, LEAGUE_KEY, EGG_KEY, TALLY_KEY, FLYOFF_KEY];
 /** The state out of the stores. `get` gives the text under a key, or null. A store that is broken, or written by a later page, counts for what can be read of it. */
 export function stateOf(get: (key: string) => string | null): State {
   const text = (k: string) => { try { const v = get(k); return typeof v === 'string' ? v : null; } catch { return null; } }, or = <T>(f: () => T, none: T): T => { try { return f(); } catch { return none; } }, list = (k: string): unknown[] => or(() => { const v: unknown = JSON.parse(text(k) ?? '[]'); return Array.isArray(v) ? v : []; }, []);
@@ -46,7 +47,7 @@ export function stateOf(get: (key: string) => string | null): State {
     career: or(() => withCampaign(readCareer(text(CAREER_KEY)), readCareer(text(CAMPAIGN_KEY))), newCareer()), company: or(() => readCompany(text(COMPANY_KEY)), null), shop: or(() => readWorkshop(text(WORKSHOP_KEY)), newWorkshop()),
     lessons: list(LESSONS_KEY).filter((k): k is string => typeof k === 'string' && LESSONS.some((l) => l.key === k)), right: or(() => readCauses(text(CAUSES_KEY)).right, 0),
     routes: or(() => routesIn(text(DELIVERED_KEY)), []), near: Math.min(1, ...Object.values(days).map((q) => q.off)), duels: or(() => readDuels(text(DUELS_KEY)).filter((q) => q.role !== 'r').length, 0), table,
-    eggs: or(() => readEggs(text(EGG_KEY)), []), tally: or(() => readTally(text(TALLY_KEY)), {}),
+    eggs: or(() => readEggs(text(EGG_KEY)), []), tally: or(() => readTally(text(TALLY_KEY)), {}), flyoff: or(() => flownOf(readFlyoff(text(FLYOFF_KEY))), { finals: 0, best: 0 }),
   };
 }
 
@@ -60,10 +61,10 @@ export const GROUPS = { first: 'First steps', engineering: 'Engineering', campai
 export type GroupKey = keyof typeof GROUPS;
 /** How a patch looks: a frame and a symbol of the logo maker (mark.ts, signs.ts), and at most two words on its ribbon. `thread`: another colour than that of its group, #rrggbb. `size`, `dy`: the symbol in per cent, and how far it is moved, in 36ths. */
 export interface Patch { shape: ShapeKey; art: ArtKey; words: string; fill?: FillKey; thread?: string; size?: number; dy?: number; turn?: number }
-/** A thing for the look of a company that an achievement opens: a pair of colours or a symbol for the logo maker. None has one yet. */
-export interface Opens { kind: 'colours' | 'symbol'; key: string; name: string }
+/** A thing for the look of a company that an achievement opens: a pair of colours, a symbol, or something that goes round the frame, for the logo maker. Those of the weekly fly-off have some (flyoff.ts). */
+export interface Opens { kind: 'colours' | 'symbol' | 'rim'; key: string; name: string }
 /** `name`: two to four words. `how`: one plain sentence. `hidden`: name, sentence and patch show only once it is earned. */
-export interface Award { key: string; name: string; how: string; group: GroupKey; patch: Patch; has(s: State): boolean; hidden?: true; opens?: Opens }
+export interface Award { key: string; name: string; how: string; group: GroupKey; patch: Patch; has(s: State): boolean; hidden?: true; opens?: Opens | readonly Opens[] }
 
 const done = (s: State, code: string) => s.career.done.some((r) => r.code === code), paid = (s: State, f: (m: Money) => boolean) => s.career.done.some((r) => !!r.money?.taken && f(r.money)), n = (s: State, what: string) => s.tally[what] ?? 0;
 /** GAME: the batch that has to come through whole, the points of a call, and how near a drawn charge has to come to the curve of the day. */
@@ -111,6 +112,10 @@ const FIXED: Award[] = [
   a('range', 'film', 'Director’s cut', 'Play the plan on Make, and watch the film to its end.', { shape: 'plate', art: 'turbine', words: 'The film' }, (s) => n(s, 'film') > 0),
   a('range', 'back', 'Return to sender', 'Have a batch sent back by the customer.', { shape: 'diamond', art: 'parachute', words: 'Sent back' }, (s) => !!s.career.back?.length),
   a('range', 'guest', 'Looking over the fence', 'Watch the motor of another company at the range.', { shape: 'arch', art: 'swift', words: 'Visitor' }, (s) => n(s, 'guest') > 0),
+  // the weekly fly-off (flyoff.ts): they are for the final of a week, never for a run "so far". The first three open something for the logo maker, and the winner the most
+  a('range', 'flown', 'Off the pad', 'Have a motor in the final of a weekly fly-off.', { shape: 'flag', art: 'delta', words: 'Flown' }, (s) => s.flyoff.finals > 0),
+  { ...a('range', 'podium', 'On the podium', 'Finish a weekly fly-off among the first three.', { shape: 'shield', art: 'rings', words: 'Top three', thread: '#c9d0d4' }, (s) => s.flyoff.best >= 1 && s.flyoff.best <= 3), opens: PODIUM_OPENS },
+  { ...a('range', 'champion', 'Highest of all', 'Win a weekly fly-off.', { shape: 'crest', art: 'summit', words: 'Champion', thread: '#dfb24a' }, (s) => s.flyoff.best === 1), opens: WINNER_OPENS },
 ];
 /** Two that are hidden although no easter egg stands behind them: the 3D-print files are for those who find their window, and an achievement that named them would give them away. They have the cloth and the thread of the hidden ones. */
 const SECRET: Award[] = [
@@ -162,8 +167,10 @@ const rules = (q: Award, s: State) => { try { return q.has(s) === true; } catch 
 export const sayHeld = (held: number, of: number) => `Achievements, ${held} of ${of}`, sayEarly = (k: number) => `You already hold ${k === 1 ? 'one achievement' : `${k} achievements`}`;
 /** The day under a patch. */
 export const sayDay = (h: Held) => { const d = new Date(`${h.day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); return h.early ? `Before ${d}` : d; };
-/** What the held ones open for the look of a company. Nothing yet: it is here for a competition that is still to come. */
-export const opensOf = (held: readonly Held[], all: readonly Award[] = AWARDS): Opens[] => all.flatMap((q) => (q.opens && held.some((h) => h.key === q.key) ? [q.opens] : []));
+/** What the held ones open for the look of a company. */
+export const opensOf = (held: readonly Held[], all: readonly Award[] = AWARDS): Opens[] => all.flatMap((q) => (q.opens && held.some((h) => h.key === q.key) ? [q.opens].flat() : []));
+/** The achievement that opens a thing, for the sentence beside its lock. */
+export const openedBy = (kind: Opens['kind'], key: string, all: readonly Award[] = AWARDS): Award | undefined => all.find((q) => q.opens && [q.opens].flat().some((o) => o.kind === kind && o.key === key));
 
 // ---- what is told to found.ts ----
 

@@ -50,7 +50,7 @@ export function startAwards() {
 
 const card = (a: Award, at: Held | undefined) => {
   const open = !!at || !a.hidden; // a hidden one gives nothing away until it is held
-  return h('li', { className: `aw-card${at ? ' has' : ''}` }, patch(a, !!at, phone() ? 92 : 96), h('b', {}, open ? a.name : 'Hidden'), ...(open ? [h('small', {}, a.how)] : []), ...(at && a.opens ? [h('small', { className: 'aw-opens' }, `Opens: ${a.opens.name}`)] : []), at ? h('small', { className: 'aw-day n' }, sayDay(at)) : h('span', { className: 'sr' }, 'Not earned yet'));
+  return h('li', { className: `aw-card${at ? ' has' : ''}` }, patch(a, !!at, phone() ? 92 : 96), h('b', {}, open ? a.name : 'Hidden'), ...(open ? [h('small', {}, a.how)] : []), ...(a.opens && open ? [h('small', { className: 'aw-opens' }, `${at ? 'Opens' : 'Would open'} in the logo maker: ${[a.opens].flat().map((o) => o.name.toLowerCase()).join(', ')}`)] : []), at ? h('small', { className: 'aw-day n' }, sayDay(at)) : h('span', { className: 'sr' }, 'Not earned yet'));
 };
 function paint(box: HTMLElement) {
   const had = held ?? [], of = (a: Award) => had.find((q) => q.key === a.key), count = (all: Award[]) => all.filter(of).length;
