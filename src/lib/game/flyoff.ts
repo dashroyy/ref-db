@@ -61,17 +61,22 @@ const lerp = (xs: number[], ys: number[], x: number) => { if (!xs.length || x <=
  */
 export function fly(push: Push, rocket: Rocket, o: { air?: boolean; failAt?: number } = {}): Flight {
   const end = push.t.length ? push.t[push.t.length - 1] : 0, cut = o.failAt !== undefined && o.failAt < end ? Math.max(0, o.failAt) : Infinity, spent = Math.min(end, cut), area = (Math.PI * rocket.d ** 2) / 4, air = o.air !== false;
-  const F = (t: number) => (t >= spent ? 0 : Math.max(0, lerp(push.t, push.F, t))), mass = (t: number) => rocket.mass + lerp(push.t, push.m, Math.min(t, spent));
-  /** The acceleration at a moment, a height and a speed. */
-  const acc = (t: number, h: number, v: number) => { const m = mass(t), drag = air ? 0.5 * airDensity(h) * v * Math.abs(v) * rocket.cd * area : 0, a = (F(t) - drag) / m - G0; return h <= 0 && v <= 0 && a < 0 ? 0 : a; }; // it stands on the pad until it is pushed harder than it weighs
+  const F = (t: number, on: boolean) => (on ? Math.max(0, lerp(push.t, push.F, Math.min(t, spent))) : 0), mass = (t: number) => rocket.mass + lerp(push.t, push.m, Math.min(t, spent));
+  /** The acceleration at a moment, a height and a speed. `on`: the motor still pushes in this step. */
+  const acc = (t: number, h: number, v: number, on: boolean) => { const m = mass(t), drag = air ? 0.5 * airDensity(h) * v * Math.abs(v) * rocket.cd * area : 0, a = (F(t, on) - drag) / m - G0; return h <= 0 && v <= 0 && a < 0 ? 0 : a; }; // it stands on the pad until it is pushed harder than it weighs
+  /** One step of Runge-Kutta, from a height and a speed. */
+  const step = (t: number, h: number, v: number, dt: number, on: boolean): [number, number] => {
+    const a1 = acc(t, h, v, on), v2 = v + (dt / 2) * a1, a2 = acc(t + dt / 2, h + (dt / 2) * v, v2, on), v3 = v + (dt / 2) * a2, a3 = acc(t + dt / 2, h + (dt / 2) * v2, v3, on), v4 = v + dt * a3, a4 = acc(t + dt, h + dt * v3, v4, on);
+    return [h + (dt / 6) * (v + 2 * v2 + 2 * v3 + v4), v + (dt / 6) * (a1 + 2 * a2 + 2 * a3 + a4)];
+  };
   const hs: number[] = [0]; let t = 0, h = 0, v = 0, fast = 0, top = 0, at = 0;
   for (let n = 0; n < LONGEST / STEP; n++) {
-    const a1 = acc(t, h, v), a2 = acc(t + STEP / 2, h + (STEP / 2) * v, v + (STEP / 2) * a1), v2 = v + (STEP / 2) * a1, a3 = acc(t + STEP / 2, h + (STEP / 2) * v2, v + (STEP / 2) * a2), v3 = v + (STEP / 2) * a2, a4 = acc(t + STEP, h + STEP * v3, v + STEP * a3), v4 = v + STEP * a3;
-    const h1 = h + (STEP / 6) * (v + 2 * v2 + 2 * v3 + v4), v1 = v + (STEP / 6) * (a1 + 2 * a2 + 2 * a3 + a4);
-    if (t >= spent && v1 <= 0) { const k = v > 0 ? v / (v - v1) : 0; at = t + k * STEP; top = h + k * (h1 - h) + (k * (1 - k) * STEP * (v - v1)) / 2; break; } // the top lies inside this step: where the speed is nought, on the parabola through both ends
-    t += STEP; h = Math.max(0, h1); v = h <= 0 && v1 < 0 ? 0 : v1; hs.push(h); if (v > fast) fast = v; if (h > top) { top = h; at = t; }
+    let h1: number, v1: number; const next = (n + 1) * STEP; // the moment at which the motor is spent falls inside one step: that step is taken in two parts, so that no part of it has half a push
+    if (t < spent && next > spent) { [h1, v1] = step(t, h, v, spent - t, true); [h1, v1] = step(spent, Math.max(0, h1), v1, next - spent, false); } else [h1, v1] = step(t, h, v, STEP, t < spent);
+    if (t >= spent && v1 <= 0) { const k = v > 0 ? v / (v - v1) : 0, here = h + k * (h1 - h) + (k * (1 - k) * STEP * (v - v1)) / 2; if (here > top) { top = here; at = t + k * STEP; } break; } // the top lies inside this step: where the speed is nought, on the parabola through both ends
+    t = next; h = Math.max(0, h1); v = h <= 0 && v1 < 0 ? 0 : v1; hs.push(h); if (v > fast) fast = v; if (h > top) { top = h; at = t; }
   }
-  const dt = Math.max(0.25, Math.ceil((4 * at) / MOST_POINTS) / 4), k = Math.round(dt / STEP), sent: number[] = []; for (let i = 0; i * dt < at - 1e-9; i++) sent.push(Math.round(hs[Math.min(hs.length - 1, i * k)])); sent.push(Math.round(top));
+  const dt = Math.max(0.25, Math.ceil((4 * at) / MOST_POINTS) / 4), k = Math.round(dt / STEP), sent: number[] = []; for (let i = 0; i * dt < at - 1e-9; i++) sent.push(Math.round(hs[Math.min(hs.length - 1, i * k)])); sent.push(Math.round(top)); if (sent.length < 2) sent.unshift(0); // one that never left the pad
   return { top: Math.round(top), at: +at.toFixed(2), out: +spent.toFixed(2), fast: Math.round(fast), fail: cut < Infinity ? +cut.toFixed(2) : 0, dt, h: sent };
 }
 /** When the samples of a flight were taken, s: every `dt`, and the last one at the top. */
