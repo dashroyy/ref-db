@@ -29,11 +29,11 @@ vec3 bounced(vec3 view, vec3 N){ vec3 e = vec3(0.0); if (uBounceK.x > 0.0) {
 
 // Rain lies on what stands under the open sky. A wet thing has a film of water on it: the film is smooth and mirrors like water (2 % straight on, nearly all at a flat angle: Fresnel), what is
 // under it is as rough as before but shines a little more, and where water soaks in (dull paint, concrete, wood) it is darker. Faces that look down and places under a roof stay dry (the share of the
-// sky from the probes). Physics: the film's mirror law. Set by eye: how much smoother and how much darker. Cost: one more reading of the surroundings for each wet pixel.
+// sky from the probes). Physics: the film's mirror law. Set by eye: how much smoother and how much darker, and how much of a film a dull thing holds. Cost: one more reading of the surroundings for each wet pixel.
 const SHEEN = /* glsl */ `
 #ifndef OWN_WET
 if ( uBounceWet > 0.0 ) { wetFilm_ = uBounceWet * skyOpen_ * ( 0.35 + 0.65 * smoothstep( - 0.2, 0.6, ( vec4( normal, 0.0 ) * viewMatrix ).y ) ); float dull_ = material.roughness;
-  material.roughness = mix( dull_, min( dull_, 0.34 ), 0.7 * wetFilm_ ); material.diffuseColor *= 1.0 - 0.34 * wetFilm_ * smoothstep( 0.45, 0.9, dull_ ); }
+  material.diffuseColor *= 1.0 - 0.34 * wetFilm_ * smoothstep( 0.45, 0.9, dull_ ); wetFilm_ *= 1.0 - 0.85 * smoothstep( 0.55, 0.95, dull_ ); material.roughness = mix( dull_, min( dull_, 0.34 ), 0.7 * wetFilm_ ); } /* soil, bark and bare concrete soak the water up: they get darker, and hold little of a film that shines or mirrors. With all of it, thrown-up soil shone like foil */
 #endif`;
 const FILM = /* glsl */ `
 #if defined( USE_ENVMAP ) && defined( STANDARD ) && ! defined( OWN_WET )
