@@ -25,7 +25,7 @@ function rowsOf(d: MotorDesign, o: Order, key: string): Map<string, RowSays> {
 }
 /** The beginner's contract 2 at its fourth check: slots at the nozzle end, a round bore, the sizes of the lesson and a wall of 1.1 mm. */
 // the share and the width of the slots put the boost just over its limit of 2.4 with the fine march, and just under it with the quick one
-const SLED = (() => { const m = MISSIONS[1]; let d = swap(m.draft, choiceOf('rear'), 'slots', true, 32).design; d = swap(d, choiceOf('port'), 'circular', true, 32).design; for (const [k, v] of [['rear.share', 0.31], ['rear.slots', 10], ['rear.slotW', 9], ['rear.slotD', 152], ['wall', 1.1]] as const) d = setField(d, k, v); return { d, o: m.order }; })();
+const SLED = (() => { const m = MISSIONS[1]; let d = swap(m.draft, choiceOf('rear'), 'slots', true, 32).design; d = swap(d, choiceOf('port'), 'circular', true, 32).design; for (const [k, v] of [['rear.share', 0.31], ['rear.slots', 10], ['rear.slotW', 8.5], ['rear.slotD', 152], ['wall', 1.1]] as const) d = setField(d, k, v); return { d, o: m.order }; })();
 
 for (const m of MISSIONS) test(`one number of missed lines: ${m.name}, every option of every list`, () => {
   const d = m.draft, o = m.order, now = card(d, o); let n = 0;
@@ -40,7 +40,7 @@ test('the cause of "4 lines missed" beside "3 of 8 lines not met": the quick bur
   assert.ok(onCard.checks.find((c) => c.key === 'boost')!.pass && !quick.checks.find((c) => c.key === 'boost')!.pass);
   assert.equal(missed(linesOfOption(d, o)), 3, 'the list counts with the check of the card now');
   for (const { option, no } of offered(choiceOf('insul'), d, o)) { if (no) continue; const e = withOption(d, choiceOf('insul'), option.v); assert.equal(missed(linesOfOption(e, o)), missed(card(e, o)), option.v); }
-  const rows = rowsOf(d, o, 'insul'); assert.equal(rows.get('epdm')!.text, '3 lines missed'); assert.deepEqual([rows.get('cork')!.text, rows.get('cork')!.more, rows.get('cork')!.tone], ['2 lines missed', 'Case heat 250 °C → 148 °C', 'good']);
+  const rows = rowsOf(d, o, 'insul'); assert.equal(rows.get('epdm')!.text, '3 lines missed'); assert.deepEqual([rows.get('cork')!.text, rows.get('cork')!.more, rows.get('cork')!.tone], ['2 lines missed', 'Case heat 247 °C → 148 °C', 'good']);
   const picker = read('game/picker.ts'); assert.match(picker, /linesOfOption\(e\.d!, at!\.order\)/); assert.ok(!/linesFor\(/.test(picker), 'the list has no check of its own');
 });
 
