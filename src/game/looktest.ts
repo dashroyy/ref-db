@@ -69,7 +69,7 @@ import { makeSound } from './sound.ts';
 import { makeReel } from './sound/reel.ts';
 import { cue, feel } from './sound/cue.ts';
 import { makeFall } from './sound/fall.ts';
-import { LAST, LEAD, LONG, paceAt, VOLUME_KEY, jetMix, loudOf, readVolumes, riseTime, type Volumes } from '../lib/game/acoustics.ts';
+import { LAST, LEAD, LONG, mayRunThrough, paceAt, VOLUME_KEY, jetMix, loudOf, readVolumes, riseTime, type Volumes } from '../lib/game/acoustics.ts';
 import { makeFlow } from './flow.ts';
 import { makeFlowPanel, CODE, QUANTITIES, type Quantity } from './flowpanel.ts';
 import { airAt, jetOf, loudness, noiseOf, pitchTo, smokeOf } from '../lib/game/exhaust.ts';
@@ -774,7 +774,7 @@ function start() {
     return { core: n.core, loud: loudOf(jetMix({ dB: loudness(n, dist, angle), hz: n.peakHz * pitchTo(angle), core: n.core, dist, share: 1, slow: 1, humidity: val('w-wet'), inside: false })) }; };
   /** A long burn is run through at the pace that `paceAt` gives. The button is there while it burns. */
   const setRush = (v: boolean) => { rush = v; if (!v && !skip && !range.burst) speedTo = 1; $('b-hurry').setAttribute('aria-pressed', String(v)); label($('b-hurry'), v ? 'Back to normal speed' : 'Run through the burn'); };
-  const rushable = () => !!firing && firing.burnTime > LONG && t > 0 && t < firing.burnTime - 2 && !range.burst;
+  const watched_ = new Set<string>(); /* contracts of which a firing was watched to its end */ const rushable = () => !!firing && mayRunThrough(firing.burnTime, shot === 'own' && !panel.sandbox && watched_.has(panel.order.code)) && t > 0 && t < firing.burnTime - 2 && !range.burst;
   const launch = (again = false) => {
     rack.hide(); again_ = again; told = false; lastLive = null; firedAt = performance.now(); let lead = LEAD; const contract = shot === 'own' && !panel.sandbox;
     if (!again || !firing) {
@@ -885,7 +885,7 @@ function start() {
   addEventListener('keydown', (e) => { const at = e.target as HTMLElement; if (e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=radio], [type=checkbox], [type=range]),select,dialog,#guide')) return; const tab = ({ 1: 'studio', 2: 'make', 3: 'range' } as const)[e.key as '1' | '2' | '3']; if (tab) go(tab); if (at.closest('input,button,a,summary')) return; if (e.key === ' ' && mode === 'range' && !rack.on) { e.preventDefault(); if (!e.repeat) fireOrHurry(); } });
 
   const finishText = () => {
-    const f = firing!; chart(); tellCall(); $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat || unit?.end === 'burned'; label($('b-replay'), f.burnTime > LONG && !f.burst ? 'Replay' : 'Replay in slow motion'); tellStats();
+    const f = firing!; if (shot === 'own' && !panel.sandbox) watched_.add(panel.order.code); chart(); tellCall(); $<HTMLButtonElement>('b-replay').disabled = false; $('b-skip').hidden = !!f.burst || !heat || unit?.end === 'burned'; label($('b-replay'), f.burnTime > LONG && !f.burst ? 'Replay' : 'Replay in slow motion'); tellStats();
     if (shot === 'own') return ownText(f); if (shot === 'guest') return guestText(f);
     const T = temp(), m = taken!.report, w = plan!.report, sum = `${m.peak.v.toFixed(1)} MPa and ${amount(m.impulse.v)} kN·s in ${m.action.v.toFixed(1)} s`;
     if (f.burst) { const why = shot === 'weld' ? `the strength of the wall left under a 0.65\u00a0mm weld flaw. The seam was not X-rayed or proof tested.` : `more than the ${WEAK[f.weakest]} can take. ${shot === 'cracked' ? 'The cracks added burning surface, and a warm charge burns faster still.' : ''}`; verdict('Motor lost', `At ${f.burst.t.toFixed(2)} s the pressure reached ${f.burst.p.toFixed(1)} MPa, ${why}`, shot === 'weld' ? pageLink('make/ndt', 'NDT') : pageLink('make/grain-flaws', 'Grain flaws')); }
