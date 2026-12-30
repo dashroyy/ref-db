@@ -1,5 +1,6 @@
 // Rocket Engineer Simulator: a motor to design in the studio and to fire on the range, to judge the graphics and the ideas before the
 // game is built. Step 0 of docs/game-plan.md. The page is src/pages/game/index.astro.
+import './swapcompany.ts'; // first: a company that the player chose to load is put into the store before anything reads it
 import { sayLimit } from '../lib/game/linenames.ts';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -32,6 +33,8 @@ import { waysOf } from '../lib/game/grid.ts';
 import { makeFind } from './find.ts';
 import type { Tried } from './picker.ts';
 import { makeShelf } from './saved.ts';
+import { makeCompanyFile } from './companyfile.ts';
+import { copyDue } from '../lib/game/companyfile.ts';
 import { sayChecked } from '../lib/game/checks.ts';
 import { makeStart } from './start.ts';
 import { makeStudy } from './study.ts';
@@ -936,7 +939,7 @@ function start() {
       for (const k of deedsOf(o, score)) found.tally(k);
       if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */
       const one = all[firstOf(batch)]; if (one?.result && !one.result.firing.burst) reading = { code: o.code, d: own, q: standOf(own, one.result.firing, back, { seed: 1000 * o.seed + one.i + 1 }).report }; tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name, side.basis.floor?.key.split(',').length) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, side.basis.floor ? () => { const s = scoreOf(o, own, null); return s.state === 'accepted' ? s.lines : null; } : score.lines) : null, duel: duel.inReport(o, own, !!done), decided: decidedOf(score, decisionOf(o.code, side, all)), machines: missionOf(o.code) ? (withMachines(batch, o.qty, lost, shop().owned)?.says ?? '') : '', mission: lessonOf(o.code, side, all, site, { won: career.done.some((q) => q.code === o.code), see: () => chief_.open(o.code), compare: () => report.withChief(o.code) }),
-        rank: done ? rankAhead(past, career) : '', moments: momentsOf(past, career, done, money, { deals: shop().all.deals.length, cheapest: Math.min(...MACHINES.map((m) => m.price)) }), next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
+        rank: done ? rankAhead(past, career) : '', moments: [...momentsOf(past, career, done, money, { deals: shop().all.deals.length, cheapest: Math.min(...MACHINES.map((m) => m.price)) }), ...(done && career.done.length > past.done.length && copyDue(career.done.length) ? [{ key: 'copy', mark: 'company' as const, head: 'Keep a copy of your company', text: `${career.done.length} contracts delivered, all kept in this browser only. Settings saves the company as one file.` }] : [])], next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
     });
   };
   $('b-batch').onclick = (e) => { if (e.timeStamp - Math.max(firedAt, litAt) > 800) { deliver(); cameAt = performance.now(); } }; // the two buttons come in each other's place, under the second press of a double one
@@ -1168,6 +1171,7 @@ function start() {
     return { tab: mode === 'range' ? 'fire' : making ? 'make' : 'design', bench: !panel.sandbox ? 'contract' : panel.lesson ? 'lesson' : 'sandbox', goals: !!panel.lesson && $('b-check').classList.contains('main'), home: panel.home, who: CUSTOMERS[o.customer as CustomerKey].name, qty: o.qty, lines: $('card').querySelectorAll('.lines details').length, row: panel.row && { ...panel.row, told: !!document.getElementById(`d-${panel.row.key}`) }, list: !!document.body.dataset.pick, own: shot === 'own',
       call: panel.call ? 'locked' : boxes.map(([id]) => id).filter((id) => !readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? '')), gone: !on ? 'no' : counting() ? 'count' : !over ? 'burning' : f!.burst || (unit && unit.end !== 'good' && unit.end !== 'short') || gone() ? 'lost' : 'held', batch: !rack.on ? null : !rack.done ? 'firing' : taken_ ? 'taken' : 'back', won: wonBy(), draft: panel.draft, lost: plan ? lostOf(D, plan) : null, bid: panel.worth };
   } }); tips.hush = () => path.on || howto.noted; blue = path.blue;
+  const companyFile = makeCompanyFile($('cf'), { tell: (s) => tell(s), shut: () => $('settings').removeAttribute('open') });
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
@@ -1183,7 +1187,7 @@ function start() {
   if (!manual && !location.hash) guide.first(); // the film begins at once, and the workshop is prepared behind it
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink() && !duel.link()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, eggs, flyoff, /** For the checks: one step of the film of the fly-off by hand, s. */ fly: (dt: number) => flyFrame?.(dt), hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, eggs, flyoff, companyFile, /** For the checks: one step of the film of the fly-off by hand, s. */ fly: (dt: number) => flyFrame?.(dt), hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

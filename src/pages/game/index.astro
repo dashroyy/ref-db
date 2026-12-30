@@ -58,6 +58,8 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
           <div class="field pick"><label for="quality">Picture quality</label><select id="quality"><option value="auto" id="q-auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></div><p id="q-note"></p>
           <button type="button" id="b-calm" class="switch" data-icon="calm">Less shake and flash</button>
           <button type="button" id="b-people" class="switch" data-icon="person" title="Plain figures who walk about at the range and in the workshop, and run inside before a firing">People in the scene</button>
+          <h2>Your company</h2>
+          <div id="cf"></div>
           <h2>Sound</h2>
           <button type="button" id="b-sound" class="switch" data-icon="sound">Sound</button>
           <div id="volumes">
@@ -66,9 +68,10 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
             <div class="knob"><label for="vol-place">Surroundings</label><output id="vol-place-o" for="vol-place"></output><input id="vol-place" type="range" min="0" max="100" step="5" value="90" /></div>
             <div class="knob"><label for="vol-tools">Controls of this page</label><output id="vol-tools-o" for="vol-tools"></output><input id="vol-tools" type="range" min="0" max="100" step="5" value="75" /></div>
           </div>
-          <h2>Speed</h2>
-          <p><span id="fps" class="n">–</span><span id="fps-now"></span></p>
-          <button type="button" id="b-copy" data-icon="copy">Copy speed report</button>
+          <details id="wrong"><summary>Something wrong?</summary>
+            <p><span id="fps" class="n">–</span><span id="fps-now"></span></p>
+            <button type="button" id="b-copy" data-icon="copy">Copy speed report</button>
+          </details>
           <h2 class="keys">Keys</h2>
           <dl class="keys"><div><dt>1, 2, 3</dt><dd>Design, Make, Fire</dd></div><div><dt>Space</dt><dd>Fire, on the range. Again: skip the count</dd></div><div><dt>Ctrl + Enter</dt><dd>The blue key in Design and Make: check, go on</dd></div><div><dt>Ctrl + Z</dt><dd>Undo a change</dd></div><div><dt>/</dt><dd>Find a choice or a size</dd></div><div><dt>Arrows</dt><dd>Turn the picture that you clicked</dd></div><div><dt>+ and −</dt><dd>Zoom it</dd></div><div><dt>0</dt><dd>Go back to its first view</dd></div></dl>
           <p><a href={`${site}licences.txt`} target="_blank" rel="noopener">Typefaces, symbols and libraries by others</a></p>
@@ -939,8 +942,13 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .hist-w { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; } .hist-w b { font-weight: 600; } .hist-w small { flex-basis: 100%; color: var(--muted); font-size: var(--small); } .hist-w .ok { color: var(--good); } .hist-w .bad { color: var(--bad); }
   :is(.hist-best, .hist-on) { padding: 0 0.6rem; border: 1px solid var(--line2); border-radius: 2px; color: var(--muted); font-size: var(--small); white-space: nowrap; } .hist-best { border-color: var(--good); color: var(--good); }
   .hist .acts { display: flex; gap: 0.6rem; } .hist .acts button { min-height: var(--h); padding: 0 1.2rem; } .phone .hist li { grid-template-columns: minmax(0, 1fr); } .phone .hist .acts button { flex: 1; min-height: var(--key); }
-  .saved li { grid-template-columns: minmax(0, 1fr) !important; } .saved .acts { flex-wrap: wrap; padding: 0 0.8rem 0.9rem !important; } .saved .acts .use { border-color: var(--acc); } .saved .acts input { margin-left: auto; } .phone .saved .acts input { flex: 1 1 100% !important; order: 9; margin: 0; } .phone .saved .acts button { flex: 1 1 40%; min-height: var(--key); height: auto; } .mot-h:has(+ .saved) { width: 100% !important; }
+  .saved li { grid-template-columns: minmax(0, 1fr) !important; } .saved .acts { flex-wrap: wrap; padding: 0 0.8rem 0.9rem !important; } .saved .acts .use { border-color: var(--acc); } .saved .acts input { margin-left: auto; } .phone .saved .acts input { flex: 1 1 100% !important; order: 9; margin: 0; } .phone .saved .acts button { flex: 1 1 40%; min-height: var(--key); height: auto; } .phone .saved .acts { padding: 0 0 1.2rem !important; } .phone .saved .acts .use { flex-basis: 100%; } .mot-h:has(+ .saved) { width: 100% !important; }
   .saved .what > span { color: var(--muted); font-size: var(--small); } .shelf-by { max-width: 32rem; margin: 0 0 1rem; } .undo-bar { display: flex; align-items: center; gap: 1.2rem; margin: 0 0 1rem !important; padding: 0.5rem 0.6rem 0.5rem 1.2rem; border-left: 3px solid var(--warn); background: #303234; } .undo-bar button { margin-left: auto; min-height: var(--h); padding: 0 1.4rem; }
+  #cf { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; padding: 0.8rem var(--pad) 0; } #cf button { margin: 0 !important; min-height: var(--row); } #cf :is(#cf-new, #cf-undo, p) { grid-column: 1 / -1; } #cf #cf-undo { border-color: var(--warn); } #cf p { padding: 0.2rem 0 0.8rem; }
+  #wrong > summary { display: flex; align-items: center; min-height: var(--row); padding: 0 var(--pad); border-top: 1px solid var(--line); color: var(--muted); cursor: pointer; list-style: none; } #wrong > summary::-webkit-details-marker { display: none; } #wrong > summary::after { content: '▸'; margin-left: auto; } #wrong[open] > summary::after { content: '▾'; } #wrong > summary:hover { background: var(--hover); color: var(--ink); } #wrong > button { margin: 0.2rem var(--pad) 0.8rem; }
+  #companyfile { width: min(72rem, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); } #companyfile .win-b > * { margin: 0 0 1.2rem; } #companyfile .row { display: flex; flex-wrap: wrap; gap: 0.8rem; padding: 0; margin: 1.6rem 0 0; } #companyfile .row button { min-height: var(--key); padding: 0 1.6rem; } #companyfile .bad { color: var(--bad); }
+  .cf-card { display: flex; align-items: center; gap: 1.4rem; padding: 1rem 1.2rem; border: 1px solid var(--line); background: #303234; } .cf-card + .cf-card { opacity: 0.85; } .cf-card > div { display: grid; gap: 0.1rem; min-width: 0; } .cf-card small { color: var(--muted); font-size: var(--small); } .cf-card b { font-size: var(--big); font-weight: 600; overflow-wrap: anywhere; } .cf-card .hint { margin: 0; }
+  .cf-type { display: grid; gap: 0.5rem; } .cf-type input { height: var(--key); max-width: 40rem; text-align: left; } .phone #companyfile .row button { flex: 1 1 100%; }
   #state .earlier { display: inline; color: var(--muted); font-size: inherit; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
