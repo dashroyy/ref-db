@@ -213,7 +213,7 @@ test('a draft that the helper made for the contract on the bench goes straight t
   // the page: each such draft has the key, the contract's own fitting is used, the check follows at once, and Undo brings back what was there
   const helper = readFileSync(new URL('../src/game/helper.ts', import.meta.url), 'utf8'), page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8');
   assert.match(helper, /direct = !!hooks\.use && draftFor\(q, code\)/); assert.match(helper, /`Use for contract \$\{code\}`/); assert.match(helper, /'Open in the sandbox'/);
-  assert.match(page, /toOrder\(d: MotorDesign, head: string\) \{ const \{ design: fit, kept \} = toContract\(d, order\); lay\(false, fit, head, 'Undo brings back the contract design you had\.', kept\); turn\(false\); toCard\(\); const key = byId\('b-check'\); if \(key\.getAttribute\('aria-disabled'\) !== 'true'\) key\.click\(\); \}/);
+  assert.match(page, /toOrder\(d: MotorDesign, head: string\) \{ const \{ design: fit, kept \} = toContract\(d, order\); lay\(false, fit, head, 'Undo brings back the contract design you had\.', kept\); turn\(false\); toCard\(\); const key = byId\('b-check'\); if \(key\.getAttribute\('aria-disabled'\) !== 'true'\) \{ stay = true; key\.click\(\); \} \}/);
 });
 
 test('“Deliver the batch” is not blue while a motor burns', () => {
@@ -230,4 +230,12 @@ test('the first “Every line is met” of a contract is a moment of its own', (
   const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8');
   assert.match(page, /const moment = metMoment\(\{ pass: checked\.r\.pass, code: order\.code, had: metOnce \}\); if \(moment === 'met-first'\) \{ metOnce\.add\(order\.code\); land\(\); \} card\(\); hooks\.facts\(\); cue\(moment\);/); assert.match(page, /const land = \(\) => \{ if \(calmNow\(\)\) return; landing = design;/); assert.match(page, /all = flag\('met', shown\) \|\| landing === design/);
   assert.match(css, /#state:has\(\.fold\[aria-expanded='false'\]\) > \.risk \{ display: none; \}/); assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ #card\.landing \.lines details\.ok, #card\.landing \.lines details\.ok \.ck \{ animation: none; \} \}/);
+});
+
+test('a note on where a design came from goes with the next check by hand, or when the player leaves Design', () => {
+  const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'), main = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /let stay = false; const arrived = \(\) => \{ if \(note && !note\.go\) note = null; \};/, 'a note with something to do in it stays'); assert.match(page, /if \(stay\) stay = false; else arrived\(\); checked = \{ d: design,/, 'the check that follows “Use for contract” by itself keeps the note that says so');
+  assert.match(page, /away\(\) \{ if \(note && !note\.go\) \{ arrived\(\); card\(\); \} \}/); assert.match(main, /if \(tab !== 'studio'\) panel\.away\(\);/);
+  // two more that are looks: the mark of the open tab in a window on a phone is on its lower edge, and the dimensions step back under a tip
+  assert.match(css, /\.phone \.win-x \.seg button\[aria-pressed='true'\] \{ box-shadow: inset 0 -2px var\(--acc\); \}/); assert.match(css, /body:has\(#once:not\(\[hidden\]\)\) #dims \{ opacity: 0\.25; \}/);
 });

@@ -356,7 +356,7 @@ function start() {
   /** Expert is on (depth.ts): only then the page has anything about the resonance of the chamber. */
   const deep = () => document.body.dataset.depth !== 'simple'; let inMotor = () => {}; // inMotor: the choices under Show that look inside the motor
   const go = (tab: typeof mode | 'make') => {
-    if (tab === 'range' && noCard()) return; if (tab === 'range') inMotor();
+    if (tab === 'range' && noCard()) return; if (tab === 'range') inMotor(); if (tab !== 'studio') panel.away(); /* a note on where the design came from has done its work */
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; document.body.dataset.show = ''; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     eye.limits(m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd), m === 'studio' ? 9 : 60); ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
