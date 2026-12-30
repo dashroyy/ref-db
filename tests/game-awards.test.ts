@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEAD } from '../src/lib/game/acoustics.ts';
-import { AWARDS, AWARDS_KEY, CALLED, COUNTS, GROUPS, LEAGUE_KEY, LESSONS_KEY, MOST_NOTES, NEAR, STATE_KEYS, WHOLE, awardsOf, deedsOf, grant, heldText, hotNow, mayShow, noState, notesOf, opensOf, readHeld, sayDay, sayEarly, sayHeld, sightsOf, stateOf, type Award, type State } from '../src/lib/game/awards.ts';
+import { AWARDS, AWARDS_KEY, CALLED, COUNTS, GROUPS, LEAGUE_KEY, LESSONS_KEY, MOST_NOTES, NEAR, STATE_KEYS, WHOLE, awardsOf, deedsOf, grant, heldText, hotNow, mayShow, noState, noteSpot, notesOf, opensOf, readHeld, sayDay, sayEarly, sayHeld, sightsOf, stateOf, type Award, type State } from '../src/lib/game/awards.ts';
 import { BOX, CLOTHS, RIBBON_TOP, blankOf, inkOn, patchOf } from '../src/lib/game/awardpatch.ts';
 import { CAMPAIGN_KEY } from '../src/lib/game/campaign.ts';
 import { CAREER_KEY, newCareer, type Career, type Done, type Sent } from '../src/lib/game/career.ts';
@@ -175,6 +175,25 @@ test('the hidden ones follow the list of easter eggs, however long it is: one fo
   for (const a of AWARDS.filter((q) => !q.hidden)) assert.doesNotMatch(`${a.name} ${a.how} ${a.patch.words}`, /key ring|3D model|3D.print(?!ed)|\bSTL\b|\b3MF\b/i, a.key);
   // the page shows a hidden one as "?" until it is held, without its name, its sentence or its patch
   const page = src('game/awards.ts'); assert.match(page, /open \? a\.name : 'Hidden'/); assert.match(page, /\.\.\.\(open \? \[h\('small', \{\}, a\.how\)\] : \[\]\)/); assert.match(page, /held \? patchOf\(a, widthOf\) : blankOf\(a\)/);
+});
+
+test('a notice never lies on the medal of a report, nor on the buttons of a small window', () => {
+  // the box that the notices take, from where noteSpot puts them
+  const W = 1600, H = 900, tall = 170, wide = 360, stage = { left: 296, top: 142, right: 1296, bottom: 632 }, boxOf = (at: ReturnType<typeof noteSpot>, w = W, h = H, t = tall, across = wide) => { const right = w - at.right, left = at.left ?? right - across, top = at.top ?? h - at.bottom! - t; return { left, top, right, bottom: top + t }; }, meets = (a: { left: number; top: number; right: number; bottom: number }, b: typeof a) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  // the plain page: the upper corner of the picture, under the strip, as it was
+  assert.deepEqual(noteSpot({ w: W, h: H, stage, under: 141, phone: false, tall }), { left: null, right: 316, top: 154, bottom: null }); assert.deepEqual(noteSpot({ w: W, h: H, stage, under: 0, phone: false, tall }), { left: null, right: 316, top: 154, bottom: null });
+  // the report of a batch (1600 x 900 as the page lays it out): the rack on the left, the customer's letter with medal and stamp on the right
+  const floor = { left: 296, top: 110, right: 1160, bottom: 878 }, letter = { left: 1160, top: 110, right: 1600, bottom: 878 }, during = { left: 296, top: 78, right: 1600, bottom: 878 }, at = noteSpot({ w: W, h: H, stage: during, floor, under: 78, phone: false, tall }), b = boxOf(at);
+  assert.equal(meets(b, letter), false, 'not on the letter'); assert.ok(b.left >= floor.left && b.right <= floor.right && b.bottom <= floor.bottom, 'inside the rack’s part'); assert.ok(b.top > H / 2, 'at its foot'); assert.equal(meets(boxOf(noteSpot({ w: W, h: H, stage: during, under: 78, phone: false, tall })), letter), true, 'which the old place did cover');
+  // on a phone the letter takes the width, with the medal at its head: the notices go to the foot of the page
+  assert.deepEqual(noteSpot({ w: 390, h: 844, stage: { left: 0, top: 93, right: 390, bottom: 431 }, floor: { left: 0, top: -700, right: 390, bottom: -100 }, under: 83, phone: true, tall }), { left: 8, right: 8, top: null, bottom: 8 });
+  // a small window: under it when there is room, or else over it; never on it
+  for (const [win, w, h, phone] of [[{ left: 490, top: 198, right: 1110, bottom: 702 }, W, H, false], [{ left: 12, top: 315, right: 378, bottom: 530 }, 390, 844, true], [{ left: 12, top: 440, right: 378, bottom: 800 }, 390, 844, true]] as const) { const q = noteSpot({ w, h, stage, win, under: 0, phone, tall }), nb = boxOf(q, w, h, tall, phone ? w - 2 * 12 : wide); assert.equal(meets(nb, win), false, `beside a window of ${win.bottom - win.top} px`); assert.ok(nb.top >= 0 && nb.bottom <= h, 'and on the page'); }
+  // a window that fills the page has no room beside it: its lower corner, as it was
+  assert.deepEqual(noteSpot({ w: W, h: H, stage, win: { left: 240, top: 20, right: 1360, bottom: 880 }, under: 0, phone: false, tall }), { left: null, right: 252, top: null, bottom: 32 });
+  // the report is no firing: what it earned is told while it is read, even if the stand behind it still says that it is hot
+  assert.equal(hotNow({ hot: 'yes', show: 'yes', batch: 'yes' }, { hidden: false, done: 'yes' }), false); assert.equal(hotNow({ hot: 'yes', batch: 'yes' }, { hidden: true, done: 'yes' }), true, 'back at the stand the firing counts again');
+  const page = src('game/awards.ts'); assert.match(page, /const at = noteSpot\(\{ w: innerWidth, h: innerHeight, /); assert.match(page, /rack\.dataset\.done === 'yes' \? rack\.querySelector\('\.floor'\) : null/);
 });
 
 test('no notice during a count or a firing, and never more than two at once', () => {
