@@ -176,6 +176,16 @@ export const SIRENS = {
 } satisfies Record<string, SirenVoice>;
 /** The one that is heard on the range. */
 export const SIREN: keyof typeof SIRENS = 'heavy';
+/**
+ * Three things that can be had in two ways, for the owner to choose by ear; the first of each is what players hear. `siren`: under the jet the rotor 'runs' down by itself, for eight seconds, or it 'drops':
+ * a brake stops it as the motor lights, and it is gone in a second. `lost`: the tune over a lost motor is 'comic' (a bass that steps down, a trombone that cannot hold its note, a washer) or 'grave' (a
+ * drum and two low horns). `phone`: on an iPhone the game is 'playback', heard although the switch at the side says silent, which stops the player's own music; or 'ambient', which lets their music play
+ * and obeys the switch.
+ */
+export interface Choices { siren: 'runs' | 'drops'; lost: 'comic' | 'grave'; phone: 'playback' | 'ambient' }
+export const CHOICES: Choices = { siren: 'runs', lost: 'comic', phone: 'playback' };
+/** How soon the brake stops the rotor of a siren that drops, s. */
+export const BRAKE = 0.45;
 /** Is the motor of the siren switched on at this time of the count? */
 export const driven = (v: SirenVoice, t: number) => v.drive.reduce((on, [at, to]) => (at <= t ? to : on), 0);
 /** The speed of the rotor, 0–1, if the count has run from its start until now. `first`: the speed that the motor gives it at once. */
