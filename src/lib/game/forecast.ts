@@ -13,7 +13,7 @@
 import type { BurnBack } from '../grain.ts';
 import type { Advice } from './advice.ts';
 import { SCATTER, burnBackOf, review, reviewSteps, type Check, type Order, type Review } from './contract.ts';
-import { hotterBy, sampleTemp, type Basis } from './make.ts';
+import { hotterBy, probit, sampleTemp, type Basis } from './make.ts';
 import { CHANCE, chanceWord, percent, planOf, soundOf, type Terms } from './making.ts';
 import type { MotorDesign } from './motor.ts';
 import { lostOf, type Lost } from './path.ts';
@@ -42,12 +42,6 @@ export function* forecastSteps(d: MotorDesign, o: Order, bb: BurnBack = burnBack
  * high (CHANCE.dear, the word of making.ts), in the unit of the line: a property of the batch, whatever the design. Null where the scatter has no single number (the burst).
  */
 export interface Just { key: 'impulse' | 'heat' | 'burst'; share: number; spare: number | null; unit: string }
-/** The inverse of the normal distribution (Acklam), good to 1e-9: for a scatter that is the same every time. */
-function probit(p: number): number {
-  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239], b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572], c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], e = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
-  if (p < 0.02425) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((e[0] * q + e[1]) * q + e[2]) * q + e[3]) * q + 1); } if (p > 1 - 0.02425) return -probit(1 - p);
-  const q = p - 0.5, r = q * q; return ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
-}
 const MOTORS = 2000, lerp3 = (b: Basis, v: number[], T: number) => { const i = T <= b.temps[1] ? 0 : 1, w = b.temps[i + 1] - b.temps[i], k = w > 0 ? (T - b.temps[i]) / w : 0; return v[i] + k * (v[i + 1] - v[i]); }, bent = (b: Basis, v: number[], T: number) => { const w = b.temps[2] - b.temps[1], x = w > 0 ? (T - b.temps[1]) / w : 0; return v[1] + (x * (v[2] - v[0])) / 2 + x * x * ((v[2] + v[0]) / 2 - v[1]); };
 /** The share of a batch from which on a line is called "only just": with it, the chance that at least one of the `qty` motors misses the line is high. */
 export const justShare = (qty: number) => 1 - (1 - CHANCE.dear) ** (1 / Math.max(1, qty));

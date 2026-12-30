@@ -83,11 +83,19 @@ test('a sound motor is as strong as its metal: the joint efficiency is an allowa
 test('the quick sample agrees with fire(), motor by motor', () => {
   for (const d of [K.setMake(SANDBOX, { look: 'none' }), made('carbon', { look: 'none' }, 1.25), K.setMake(WOUND, { look: 'none' }), made('aluminium', { route: 'bar', look: 'none' })]) {
     const b = basis(d), n = 120; let lost = 0, flaw = 0; for (let i = 0; i < n; i++) {
-      const u = K.makeUnit(d, b, K.SAMPLE, i, undefined, i) /* a lot of its own, as in the sample */, T = K.sampleTemp(b, i), r = K.fireUnit(d, u, T, b), k = u.built; if (r.lost) lost++; if (r.lost && !['crack', 'unbond'].includes(K.explain(d, u, r, b).cause)) flaw++; if (r.firing.burst) continue;
+      const u = K.sampleUnit(d, b, K.SAMPLE, i), T = K.sampleTemp(b, i), r = K.fireUnit(d, u, T, b), k = u.built; if (r.lost) lost++; if (r.lost && !['crack', 'unbond'].includes(K.explain(d, u, r, b).cause)) flaw++; if (r.firing.burst) continue;
       near(K.peakAt(b, T) * (k.rate / k.throat) ** b.pRate * k.area ** b.pArea * K.crackRise(d, b, r.conditions.cracks), Math.max(...r.firing.frames.map((q) => q.pHead)), u.crack ? 0.1 : 0.01, `${d.caseMat} ${i}`);
     }
     const q = K.robustness(d, b, { n }); assert.ok(Math.abs(q.lost * n - lost) <= 1, `${d.caseMat}: ${q.lost * n} and ${lost}`); assert.ok(Math.abs((q.by.flaw + q.by.design + q.by.heat) * n - flaw) <= 1, d.caseMat);
   }
+});
+
+test('the big sample reads the loss to heat as a far larger one does, and its motors are always the same', () => {
+  // the insulation was drawn like the rest, and the one sample that every plan uses read 2.48% where 100,000 motors give 2.03%
+  const d = CONTRACT.rival.design, b0 = K.basisOf(d, burnBackOf(d), CONTRACT.tCold, CONTRACT.tHot, 400), top = b0.walls[2].sound.peak;
+  for (const room of [0, 5, 10]) { const b = { ...b0, limit: top + room }, far = Array.from({ length: 12 }, (_, k) => K.robustness(d, b, { n: 5000, seed: 500 + k }).by.heat).reduce((s, v) => s + v / 12, 0), one = K.robustness(d, b).by.heat; assert.ok(Math.abs(one - far) < 0.0035 && (room < 5 || Math.abs(one - far) < 0.002), `${room} K under the limit: ${one}, of 60,000 ${far}`); }
+  const z = Array.from({ length: 2500 }, (_, i) => (K.sampleUnit(d, b0, K.SAMPLE, i).built.insul! - 1) / 0.05), mean = z.reduce((s, v) => s + v, 0) / z.length, sd = Math.sqrt(z.reduce((s, v) => s + (v - mean) ** 2, 0) / z.length); assert.ok(Math.abs(mean) < 0.005 && Math.abs(sd - 1) < 0.01 && Math.max(...z.map(Math.abs)) <= 3 + 1e-9, `${mean} ${sd}`);
+  assert.deepEqual(K.sampleUnit(d, b0, K.SAMPLE, 7), K.sampleUnit(d, b0, K.SAMPLE, 7)); const u = K.makeUnit(d, b0, K.SAMPLE, 7, undefined, 7), v = K.sampleUnit(d, b0, K.SAMPLE, 7); assert.deepEqual({ ...v, built: { ...v.built, insul: 0 } }, { ...u, built: { ...u.built, insul: 0 } }, 'the rest of the motor is that of any other');
 });
 
 test('the quick sample raises the pressure of a cracked charge as fire() does', () => {

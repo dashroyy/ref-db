@@ -14,7 +14,7 @@ const set = (d: MotorDesign, o: Record<string, number>) => Object.entries(o).red
 /** A batch at every temperature of the range: what the stand loses, by cause, and what the quick sample says. */
 function both(design: MotorDesign, n: number, limit?: number, look: K.Look = 'none') {
   const d = K.setMake(design, { look, charge: 'none' }), b = K.basisOf(d, burnBackOf(d), -40, 60, limit), by: Record<string, number> = {}, says: Record<string, K.Story> = {}; let sound = 0, lost = 0;
-  for (let i = 0; i < n; i++) { const u = K.makeUnit(d, b, K.SAMPLE, i); if (!u.delivered) continue; const r = K.fireUnit(d, u, K.sampleTemp(b, i), b), s = K.explain(d, u, r, b), key = `${r.lost}:${s.cause}`; if (r.lost) { by[key] = (by[key] ?? 0) + 1; says[key] ??= s; } if (!u.crack && !u.truth.flaws.length && !u.truth.loss) { sound++; if (r.lost) lost++; } }
+  for (let i = 0; i < n; i++) { const u = K.sampleUnit(d, b, K.SAMPLE, i); if (!u.delivered) continue; const r = K.fireUnit(d, u, K.sampleTemp(b, i), b), s = K.explain(d, u, r, b), key = `${r.lost}:${s.cause}`; if (r.lost) { by[key] = (by[key] ?? 0) + 1; says[key] ??= s; } if (!u.crack && !u.truth.flaws.length && !u.truth.loss) { sound++; if (r.lost) lost++; } }
   const q = K.robustness(d, b, { n }); return { d, b, by, says, sound, lost, all: Object.values(by).reduce((a, v) => a + v, 0), of: (k: string) => Object.entries(by).reduce((a, [c, v]) => a + (c.endsWith(k) ? v : 0), 0), paper: { all: q.lost * n, flaw: q.by.flaw * n, charge: q.by.charge * n, design: q.by.design * n, heat: q.by.heat * n } };
 }
 

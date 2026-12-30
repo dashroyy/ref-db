@@ -215,7 +215,7 @@ export interface CaseTruth { wall: number; strength: number; flaws: CaseFlaw[]; 
 
 /** An own stream for every subject, motor and attempt, so that another inspection does not change the flaws. */
 export const stream = (seed: number, ...k: number[]) => { let h = seed | 0; for (const x of k) { h = Math.imul(h ^ (x + 0x9e3779b9), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; } return rng(h); };
-const SUBJECT = { case: 1, flaws: 2, repair: 3, burn: 4, temp: 5, charge: 6, spared: 7, pressed: 8, lot: 9 };
+const SUBJECT = { case: 1, flaws: 2, repair: 3, burn: 4, temp: 5, charge: 6, spared: 7, pressed: 8, lot: 9, even: 10 };
 const g3 = (r: () => number) => Math.max(-3, Math.min(3, gauss(r))), poisson = (r: () => number, mean: number) => { let n = 0, p = r(); const q = Math.exp(-mean); while (p > q && n < 50) { p *= r(); n++; } return n; };
 /**
  * One standard deviation of burn rate, burning area, throat area and how well the insulation holds: those of SCATTER in contract.ts (a test compares them). GAME: ± 10% for the insulation, two standard deviations as every ± of the game.
@@ -390,8 +390,20 @@ export interface Result { conditions: FiringConditions; firing: Firing; heat: Re
 /** Fire motor `u` at a temperature. */
 export function fireUnit(d: MotorDesign, u: Unit, tempC: number, b: Basis): Result { const c = conditions(d, u, tempC, b), firing = fire(d, c, b.bb), heat = burnsThrough(d, c, firing, b); return { conditions: c, firing, heat, lost: firing.burst ? 'burst' : heat?.lost ? 'burned' : '' }; }
 
+/** The inverse of the normal distribution (Acklam), good to 1e-9: for a scatter that is the same every time. */
+export function probit(p: number): number {
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239], b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572], c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], e = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  if (p < 0.02425) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((e[0] * q + e[1]) * q + e[2]) * q + e[3]) * q + 1); } if (p > 1 - 0.02425) return -probit(1 - p);
+  const q = p - 0.5, r = q * q; return ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
 /** The seed of the big sample, and the temperature of its motor `i`: spread evenly over the range of the contract. */
 export const SAMPLE = 20261, sampleTemp = (b: Basis, i: number) => b.cold + (b.hot - b.cold) * ((0.5 + i * 0.6180339887) % 1);
+/**
+ * Motor `i` of the big sample: made like any other, and always the same one. It comes from a lot of its own. How well its insulation holds is spread evenly over the scatter instead of drawn, as the temperature is over
+ * the range: a loss to heat of 1 in 50 comes from the few motors at the edge of both, and with 2,500 dice for them the sample was off by up to a quarter of it. A real batch still draws its own (makeUnit).
+ */
+export function sampleUnit(d: MotorDesign, b: Basis, seed: number, i: number, chance?: number): Unit { const u = makeUnit(d, b, seed, i, chance, i); u.built.insul = 1 + BURN_SCATTER.insul * evenly(seed, i); return u; }
+const evenly = (seed: number, i: number) => Math.max(-3, Math.min(3, probit((stream(seed, SUBJECT.even)() + (i + 0.5) * 0.5698402909980532) % 1 || 0.5)));
 /** The share of a very large batch that is lost, by what it was lost to. `flaw`: a flaw or damage of the case. `charge`: a crack or a bad bond. `design`: a sound motor that is too weak. `heat`: a sound motor whose insulation lets the case give way in the burn, or pass its limit after it. `short`: too little impulse. `undelivered`: no case passed. */
 export interface Risk { n: number; lost: number; by: { flaw: number; charge: number; design: number; heat: number }; short: number; undelivered: number; shop: Shop }
 /** What the heat of one motor goes by: its burn rate, and how well its insulation holds. */
@@ -406,7 +418,7 @@ export function robustness(d: MotorDesign, b: Basis, o: { n?: number; seed?: num
   const place = (k: 'sound' | 'bare', w: Where) => { const left = at(k, w, 'left'), most = at(k, w, 'most'); return (T: number, s: Heats): Kept => ({ left: left(T, s), most: most(T, s) }); }, kept = (k: 'sound' | 'bare') => { const tube = place(k, 'tube'), ends = place(k, 'ends'); return (T: number, s: Heats) => ({ tube: tube(T, s), ends: ends(T, s) }); }, sound = kept('sound'), bare = kept('bare'), hotter = hotterBy(b), laid = heldAs(b.thin.bare.peak, b.bare[2], b.thick.bare.peak), past = (T: number, s: Heats) => { if (LOST_AFTER) return between(b, b.bare, T) + laid(s.insul) > b.limit; const q = bare(T, s); return Math.max(q.tube.most, q.ends.most) > b.limit; }; // the case of a motor with bare insulation: over its limit at any time, or while the pressure is on
   const over = (T: number, s: Heats) => near && curved(b, hottest, T) + quick * (s.rate - 1) + hotter(s.insul) > b.limit; // too hot after the burn, without any flaw
   for (let i = 0; i < n; i++) {
-    const u = makeUnit(d, b, seed, i, chance, i), T = sampleTemp(b, i); for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k] / n;
+    const u = sampleUnit(d, b, seed, i, chance), T = sampleTemp(b, i); for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k] / n;
     if (!u.delivered) { undelivered++; continue; }
     const k = u.built, still = Math.exp(between(b, lnP, T)) * (k.rate / k.throat) ** b.pRate * k.area ** b.pArea, cracks = u.crack ? asCracks(d, b, u.crack, T) : undefined, p = still * crackRise(d, b, cracks), s = wallStrengths(d, u.truth, asWeldFlaw(d, m, u.truth, T)), holds = Math.min(s.case, s.dome, shut), whole = () => wallStrengths(d, { wall: k.wall, strength: k.strength / (1 - u.truth.loss) });
     if (p >= holds) { if (still < holds) by.charge++; else { const w = whole(); if (still < Math.min(w.case, w.dome, shut)) by.flaw++; else by.design++; } }
