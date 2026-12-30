@@ -38,7 +38,7 @@ test('one drawn order in twelve is for the first motors of a new design: one to 
 });
 
 // The charge of the rival, with the case in one good metal for each way, and sized three times so that it just meets the impulse, the strength and the heat. Of 30 orders this names the same kind of case as the search over every metal and route in 23, and errs to both sides; the search takes half a minute an order, and its shares stand in docs/game-plan.md.
-const WAYS: [mat: string, m: Partial<K.Make>, cone: string][] = [['s4130', { route: 'bar', look: 'none' }, 'cphen'], ['s4130', { route: 'bar', look: 'none' }, 'block'], ['maraging', { route: 'lpbf', look: 'none' }, 'block'], ['titanium', { route: 'lpbf', look: 'ct' }, 'block'], ['al2219', { route: 'waam', look: 'ut' }, 'cphen']];
+const WAYS: [mat: string, m: Partial<K.Make>, cone: string][] = [['s4130', { route: 'bar', look: 'none' }, 'cphen'], ['s4130', { route: 'bar', look: 'none' }, 'block'], ['maraging', { route: 'lpbf', look: 'none' }, 'block'], ['titanium', { route: 'lpbf', look: 'ct' }, 'block'], ['al2219', { route: 'waam', look: 'ut' }, 'cphen'], ['al2219', { route: 'waam', look: 'ut' }, 'block']];
 const held = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)), put = (d: MotorDesign, k: 'wall' | 'domeWall' | 'insulation' | 'endInsulation' | 'grainLength' | 'throatD' | 'exitD', v: number) => setField(d, k, v, false);
 function bestWay(o: Order): Record<string, number> {
   const at: Record<string, number> = {}, rival = o.rival.design, bb0 = burnBackOf(rival, 24, 48), p20 = review(rival, bb0, o).nominal.peak, most = maxExpected(rival, fire(rival, { tempC: o.tHot, holds: true }, bb0)).p;
