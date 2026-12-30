@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTRACT, OPENING, burnBackOf, callScore, tempOf, type Call, type Order } from '../src/lib/game/contract.ts';
-import { FAR, boxSays, callRule, callSays, offBy, ruleSays, tempSays, type CallRule } from '../src/lib/game/callrule.ts';
+import { CONTRACT, OPENING, burnBackOf, callScore, deliver, fireOne, firstOf, tempOf, type Call, type Order } from '../src/lib/game/contract.ts';
+import { FAR, MADE_SAYS, boxSays, callRule, callSays, madeSays, offBy, ruleSays, tempSays, type CallRule } from '../src/lib/game/callrule.ts';
+import { makeOrder, readCode } from '../src/lib/game/orders.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { readFor, standOf } from '../src/game/trace.ts';
@@ -15,7 +16,7 @@ test('a call that follows the rule of thumb brings most of the points, and it is
   for (const [o, d] of CASES) {
     const T = tempOf(o, 0), bb = burnBackOf(d), r = callRule(d, T, bb), at20 = standOf(d, fire(d, { tempC: 20 }, bb), bb).report, f = fire(d, { tempC: T }, bb), q = standOf(d, f, bb, { seed: 1000 * o.seed + 1 }).report;
     // what a player does: the numbers as the page writes them, the per cent of the rule, as often as it says
-    const [rule, often] = ruleSays(r), said = [/highest pressure about (\d+)%/, /time of the push about (\d+)%/].map((k) => +(rule.match(k)?.[1] ?? 0) / 100), n = +often.match(/count that ([\d.]+) times/)![1], s = r.warm ? 1 : -1;
+    const [rule, often] = ruleSays(r), said = [/highest pressure about ([\d.]+)%/, /time of the push about ([\d.]+)%/].map((k) => +(rule.match(k)?.[1] ?? 0) / 100), n = +often.match(/count that ([\d.]+) times/)![1], s = r.warm ? 1 : -1;
     const base: Call = { peak: +at20.peak.v.toFixed(1), time: +at20.action.v.toFixed(2), impulse: +at20.impulse.v.toFixed(1) }, call: Call = { peak: +(base.peak * (1 + s * n * said[0])).toFixed(1), time: +(base.time * (1 - s * n * said[1])).toFixed(2), impulse: base.impulse };
     const worth = (c: Call) => callScore(c, readFor(c, f, q).scored), points = worth(call); assert.ok(points > 70 && points < 100, `${o.code}: ${points.toFixed(1)} points`); assert.ok(points > worth(base) + 15, `${o.code}: better than the numbers of 20 °C, ${worth(base).toFixed(1)}`);
   }
@@ -27,10 +28,10 @@ test('the words say which way the numbers go, as the firings do', () => {
     for (const say of [tempSays(T), callSays(T)]) assert.match(say, up ? /warmer .*the pressure is higher, the push is shorter/ : /colder .*the pressure is lower, the push is longer/); assert.ok(tempSays(T).startsWith(`${Math.abs(T - 20)} degrees`));
   }
 });
-test('the rule is in whole per cent and says so', () => {
+test('the rule is in half per cents and says so', () => {
   assert.deepEqual(ruleSays({ warm: true, degrees: 24, times: 2.4, peak: 2, time: -2, impulse: 0 }), ['10 degrees warmer: highest pressure about 2% higher, time of the push about 2% shorter, total push about the same.', 'This firing is 24 degrees warmer than the predictions, so count that 2.4 times.']);
   assert.deepEqual(ruleSays({ warm: false, degrees: 40, times: 4, peak: -4, time: 4, impulse: -1 }), ['10 degrees colder: highest pressure about 4% lower, time of the push about 4% longer, total push about 1% lower.', 'This firing is 40 degrees colder than the predictions, so count that 4 times.']);
-  for (const [o, d] of CASES) { const r = callRule(d, tempOf(o, 0)); for (const v of [r.peak, r.time, r.impulse]) assert.ok(Number.isInteger(v) && !Object.is(v, -0)); }
+  for (const [o, d] of CASES) { const r = callRule(d, tempOf(o, 0)); for (const v of [r.peak, r.time, r.impulse]) assert.ok(Number.isInteger(2 * v) && !Object.is(v, -0)); }
   const r = callRule(OPENING, 44), say = callSays(44, r); assert.ok(say.length < 420 && !/!/.test(say)); assert.ok(say.includes(ruleSays(r)[0]), say);
 });
 test('the boxes say what is wrong in them, and a number far from the prediction is asked about', () => {
@@ -41,4 +42,23 @@ test('the boxes say what is wrong in them, and a number far from the prediction 
 test('after the firing the page says which number of the call cost the most', () => {
   assert.equal(offBy([7.0, 6.0, 90], [7.0, 6.01, 87.3]).says, 'The total push cost the most: called 3.1% too high.'); assert.equal(offBy([7.0, 6.6, 87], [7.0, 6.0, 87.3]).says, 'The time of the push cost the most: called 10.0% too long.'); assert.equal(offBy([7, 0, 87], [7, 6, 87]).says, 'The box “Time” was empty, and that cost the most.');
   const near = offBy([7.0, 6.0, 87.3], [7.02, 6.01, 87.3]); assert.equal(near.says, ''); assert.ok(near.off.every((v) => v !== null && Math.abs(v) < 0.5)); assert.deepEqual(offBy([0, 0, 0], [7, 6, 87]).off, [null, null, null]);
+});
+/** The call of somebody who takes the rule to the letter: the gauge numbers of 20 °C as the page writes them, each moved by its per cent as often as the rule says. */
+const letter = (o: Order, d: MotorDesign) => { const T = tempOf(o, 0), bb = burnBackOf(d), r = callRule(d, T, bb), at20 = standOf(d, fire(d, { tempC: 20 }, bb), bb).report, by = (v: number, k: number, digits: number) => +(v * (1 + (r.times * k) / 100)).toFixed(digits); return { T, bb, call: { peak: by(+at20.peak.v.toFixed(1), r.peak, 1), time: by(+at20.action.v.toFixed(2), r.time, 2), impulse: by(+at20.impulse.v.toFixed(1), r.impulse, 1) } as Call }; };
+// A drawn contract takes about two seconds to make (its rival is searched for), so the thirty of the measurement (3-00001 to 3-0000u) run with CALL_ALL=1, and every day the five of them on which the old rule was worst.
+const DRAWN = process.env.CALL_ALL ? '123456789abcdefghijklmnopqrstu'.split('') : ['3', '9', 'e', 'j', 'r'];
+test(`over the nine contracts of the campaign and ${DRAWN.length} drawn ones the rule, taken to the letter, is near for the motor as it is drawn`, () => {
+  const orders = [...MISSIONS.map((m) => m.order), ...DRAWN.map((c) => { const q = readCode(`3-0000${c}`)!; return makeOrder(q.level, q.seed); })]; assert.equal(new Set(orders.map((o) => o.code)).size, 9 + DRAWN.length);
+  const points = orders.map((o) => { const d = o.rival.design, { T, bb, call } = letter(o, d), f = fire(d, { tempC: T }, bb); return callScore(call, readFor(call, f, standOf(d, f, bb, { seed: 1 }).report).scored); }).sort((a, b) => a - b);
+  // in whole per cent from one step of ten degrees the worst of the 39 was 64, and four were under 80. Now: the worst 75 (campaign 5, which is 73 degrees from 20 °C), one under 80, the median 91
+  assert.ok(points[0] > 72, `the worst: ${points[0].toFixed(1)}`); assert.ok(points.filter((v) => v < 80).length <= 1, `under 80: ${points.filter((v) => v < 80).map((v) => v.toFixed(0))}`); assert.ok(points[points.length >> 1] > 86, `the median: ${points[points.length >> 1].toFixed(1)}`);
+});
+test('the motor on the stand is not its drawing: where that costs points of a call to the letter, the page says so', () => {
+  // the first motor of campaign 1 burns more slowly than drawn, for every player: the rule was right, and the call lost half its points
+  const o = MISSIONS[0].order, d = o.rival.design, { T, bb, call } = letter(o, d), lot = deliver(d, o, bb), shot = fireOne(lot, firstOf(lot)), f = shot.result!.firing, drawn = fire(d, { tempC: T }, bb); assert.equal(shot.tempC, T);
+  const made = readFor(call, f, standOf(d, f, bb, { seed: 1000 * o.seed + 1 }).report), plan = readFor(call, drawn, standOf(d, drawn, bb, { seed: 1 }).report), n = (c: Call) => [c.peak, c.time, c.impulse];
+  assert.ok(callScore(call, plan.scored) > 85, `as drawn ${callScore(call, plan.scored).toFixed(1)}`); assert.ok(callScore(call, made.scored) < 70, `as made ${callScore(call, made.scored).toFixed(1)}`);
+  const say = madeSays(n(made.was), n(plan.was)); assert.match(say, /^The motor on the stand burned a little more slowly than its drawing: [\d.]+ MPa where the drawing gives [\d.]+ MPa at this temperature, [\d.]+% lower\. Motors of one batch differ like that, and no rule can know which one is fired\.$/);
+  assert.equal(madeSays([7.0, 6.0, 87], [7.05, 6.03, 87.2]), '', 'as drawn: nothing to say'); assert.match(madeSays([7.3, 5.8, 87], [7.0, 6.0, 87]), /a little faster .*7\.3 MPa where the drawing gives 7\.0 MPa.*4\.3% higher/); assert.match(madeSays([7.05, 6.2, 87], [7.0, 6.0, 87]), /more slowly .*6\.20 s where the drawing gives 6\.00 s.*3\.3% longer/);
+  assert.equal(madeSays([0, 6, 87], [7, 6, 87]), ''); assert.ok(MADE_SAYS >= 1 && MADE_SAYS <= 2);
 });
