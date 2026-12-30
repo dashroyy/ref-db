@@ -92,6 +92,7 @@ import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBat
 import { explain as explainLoss } from '../lib/game/make.ts';
 import { GENERATOR, CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
 import { makeShade, type Shade } from './shade.ts';
+import { EFFECTS } from '../lib/game/bounce.ts';
 import { TONE_GLSL } from '../lib/game/tone.ts';
 import { CALL_SHARE, compare, faulty, sayLine, scoreOf, tally, weighed as pointsOf } from '../lib/game/score.ts';
 import { makeDealer } from '../lib/game/deal.ts';
@@ -143,10 +144,10 @@ import { COOL, DEPTHS, STATIONS, bareCase, gasTemp, heatOf, webToCase, type Heat
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
 const QUALITY = {
-  low: { px: 1, samples: 0, bloom: true, ao: false, mirror: false, mirrorSize: 256, steps: 18, density: 0.6, fireShadow: false, shadow: false },
-  medium: { px: 1, samples: 4, bloom: true, ao: false, mirror: true, mirrorSize: 640, steps: 30, density: 0.7, fireShadow: false, shadow: true },
-  high: { px: 1.5, samples: 4, bloom: true, ao: true, mirror: true, mirrorSize: 1024, steps: 44, density: 1, fireShadow: true, shadow: true },
-  ultra: { px: 2, samples: 8, bloom: true, ao: true, mirror: true, mirrorSize: 1600, steps: 80, density: 1.3, fireShadow: true, shadow: true },
+  low: { px: 1, samples: 0, bloom: true, ao: false, mirror: false, mirrorSize: 256, steps: 18, density: 0.6, fireShadow: false, shadow: false, ...EFFECTS.low },
+  medium: { px: 1, samples: 4, bloom: true, ao: false, mirror: true, mirrorSize: 640, steps: 30, density: 0.7, fireShadow: false, shadow: true, ...EFFECTS.medium },
+  high: { px: 1.5, samples: 4, bloom: true, ao: true, mirror: true, mirrorSize: 1024, steps: 44, density: 1, fireShadow: true, shadow: true, ...EFFECTS.high },
+  ultra: { px: 2, samples: 8, bloom: true, ao: true, mirror: true, mirrorSize: 1600, steps: 80, density: 1.3, fireShadow: true, shadow: true, ...EFFECTS.ultra },
 };
 type Q = keyof typeof QUALITY;
 type Yard = ReturnType<typeof rangeSteps> extends Steps<infer T> ? T : never; // the range
@@ -261,7 +262,7 @@ function start() {
   const tellQuality = () => { $<HTMLSelectElement>('quality').value = pace ? 'auto' : q; num('q-auto', pace ? `Automatic (${names[q]})` : 'Automatic'); num('q-note', !pace ? 'Your choice is kept for the next visit.' : pace.heldAt ? `Your screen draws about ${Math.round(1000 / pace.heldAt)} pictures a second, whatever the quality.` : q !== pace.first ? `Lowered from ${names[pace.first]}, because the picture was not smooth. Choose another quality to keep it.` : 'Automatic lowers the quality when the picture is not smooth.'); };
   const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; const top: Q = weak ? 'low' : 'ultra', low = own_ || remember ? null : lowered(); if (remember) { noteLow(null); rough = false; } pace = own_ || manual ? null : makePace(low ?? top, 60, top); q = own_ ? (v as Q) : manual ? top : (low ?? top); if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
   /** Shade close to things (shade.ts), for the two higher qualities: at the bench the contact only, at the range the soft shadows too. */
-  const shades: { studio?: Shade; range?: Shade; hall?: Shade } = {}, shadeOf = (m: typeof mode | 'hall'): Shade | null => { const on = QUALITY[q].ao; if (on) shades[m] ??= m === 'hall' ? makeShade(hallView.hall!.scene, hallView.hall!) : m === 'studio' ? makeShade(studio.scene) : makeShade(theRange().scene, theRange()); for (const s of Object.values(shades)) s.setOn(on); return on ? shades[m]! : null; };
+  const shades: { studio?: Shade; range?: Shade; hall?: Shade } = {}, shadeOf = (m: typeof mode | 'hall'): Shade | null => { const on = QUALITY[q].ao; if (on) shades[m] ??= m === 'hall' ? makeShade(hallView.hall!.scene, hallView.hall!, true) : m === 'studio' ? makeShade(studio.scene) : makeShade(theRange().scene, theRange(), true); for (const s of Object.values(shades)) s.setOn(on); return on ? shades[m]! : null; };
   // The buffers and the effects of the picture are made once and stay. At Ultra on a wide screen one set takes several hundred MB on the graphics card, so nothing of it may be left behind when the tab, the size or the quality changes.
   // Only the scene is drawn with several samples for each pixel and with depth. What comes after it covers the whole picture, so its buffer (the first of the two) has neither
   const effects = { finish: new ShaderPass(FINISH), sensor: new ShaderPass(SENSOR), bloom: makeBloom(8, 8), smaa: new SMAAPass(8, 8) }; let madeFor = '';
@@ -277,8 +278,9 @@ function start() {
     buffers(w, h, px, c.samples); eye.size(w, h); stale = true; pace?.rest(); refit();
     const inHall = hallView.on, scene = inHall ? hallView.hall!.scene : mode === 'studio' ? studio.scene : range.scene; if (inHall) hallView.hall!.quality(c); composer.passes = []; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
     shade = shadeOf(inHall ? 'hall' : mode); shade?.size(w * px, h * px, q === 'ultra', mode === 'studio' && !inHall ? 0.14 : 0.5); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); shade?.ready();
-    finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
+    finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null; yard?.bounce.show(view === 'normal'); hallView.hall?.bounce.show(view === 'normal'); // the views of a sensor are without bounced light
     if (view !== 'normal') { sensor = effects.sensor; sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
+    if (shade && c.ssr) composer.addPass(shade.keep); // the picture as the scene left it, for the reflections of the next one (shade.ts)
     if (c.bloom) composer.addPass((bloom = Object.assign(effects.bloom, GLOW))); // the range sets its own, by the time of day
     composer.addPass(finish); if (smoothed(c.samples, matchMedia('(pointer: coarse)').matches, rough)) composer.addPass(effects.smaa);
     if (gl.isContextLost()) return; // it is built again when the card is back

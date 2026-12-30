@@ -2,7 +2,7 @@
 // `decay` is below 0 is a line along the axis of the motor (x) that is −decay metres long, with its middle where the light stands.
 // The light on a face is the closed form of lineFace in scatter.ts, the gleam comes from the place on the line that the mirror
 // image shows, and a second, fainter line under the floor stands for what the lit apron throws back up (it reaches the underside
-// of the shelter and of the bed). Its shadow is sharp where the edge that casts it is near and soft further away, and softer along
+// of the shelter and of the bed; where the bounced light of bounce.ts is on, that takes its place: FLOOR_BACK). Its shadow is sharp where the edge that casts it is near and soft further away, and softer along
 // the jet than across it, as a long flame has it. One such light costs less than the three points it replaced. Each function has one
 // way out and each value a start, and the maps are read without gradients: Direct3D warns of, or slows down on, anything else.
 import * as THREE from 'three';
@@ -19,6 +19,9 @@ export function makeFire() {
 }
 
 C.lights_pars_begin = `${C.lights_pars_begin}
+#ifndef FLOOR_BACK
+#define FLOOR_BACK 1.0
+#endif
 #if NUM_POINT_LIGHTS > 0
 float lineFace(vec3 a, vec3 d, vec3 n){ // light on a face from the line a … a + d (seen from the point, 1 cd in all): the integral of cos ÷ r² along it, without the part behind the face
   float light = 0.0, na = dot(n, a), nd = dot(n, d), cut = clamp(-na / (nd < 0.0 ? min(nd, -1e-6) : max(nd, 1e-6)), 0.0, 1.0), s = nd > 0.0 && na < 0.0 ? cut : 0.0, e = nd < 0.0 && na > 0.0 ? cut : 1.0; 
@@ -42,7 +45,7 @@ C.lights_fragment_begin = swap(swap(C.lights_fragment_begin, 'getPointLightInfo(
 			vec3 ray_ = reflect( - geometryViewDir, geometryNormal ); float rd = dot( ray_, lineD ), ld = dot( lineD, lineD ), at_ = clamp( ( dot( ray_, lineA ) * rd - dot( lineA, lineD ) ) / max( ld - rd * rd, 1e-3 * ld ), 0.0, 1.0 ); vec3 q_ = lineA + lineD * at_; float r2_ = max( dot( q_, q_ ), 0.01 );
 			directLight.direction = q_ * inversesqrt( r2_ ); directLight.visible = true; directLight.color = pointLight.color * open_f / ( r2_ + 0.5 * ld ); /* a gleam that is drawn out along the line is not brighter for it */ RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 			vec3 low_ = lineA - up_ * ${(1.45 * HIGH).toFixed(3)}; float rise_ = - dot( up_, low_ + lineD * clamp( - dot( low_, lineD ) / ld, 0.0, 1.0 ) ); vec3 near_l = low_ + lineD * clamp( - dot( low_, lineD ) / ld, 0.0, 1.0 );
-			reflectedLight.directDiffuse = was_ + pointLight.color * ( open_f * lineFace( lineA, lineD, geometryNormal ) + 2.0 * ${SENT} * lineFace( low_, lineD, geometryNormal ) * max( 0.0, rise_ ) * inversesqrt( dot( near_l, near_l ) + 0.6 ) ) * BRDF_Lambert( material.diffuseColor );
+			reflectedLight.directDiffuse = was_ + pointLight.color * ( open_f * lineFace( lineA, lineD, geometryNormal ) + FLOOR_BACK * 2.0 * ${SENT} * lineFace( low_, lineD, geometryNormal ) * max( 0.0, rise_ ) * inversesqrt( dot( near_l, near_l ) + 0.6 ) ) * BRDF_Lambert( material.diffuseColor );
 		} } else {
 		getPointLightInfo( pointLight, geometryPosition, directLight ); if ( pointLight.decay > ${(DISC - 0.0005).toFixed(4)} ) directLight.color *= max( 0.0, - dot( directLight.direction, viewMatrix[ 0 ].xyz ) );`), /\}\s*#pragma unroll_loop_end/, `} }
 	#pragma unroll_loop_end`); // the first loop is that of the point lights
