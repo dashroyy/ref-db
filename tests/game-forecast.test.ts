@@ -109,7 +109,7 @@ test('joined with the caution and the lessons: a forecast speaks of the lines al
 });
 
 /** The second beginner's contract 1, as the journal has it: wound aramid, the insulation put right, and then the charge and the throat. `throat` moves the impulse by hairs. */
-const atTheTick = (throat: number) => { const m = MISSIONS[0]; let d = swap(m.draft, choiceOf('caseMat'), 'aramid', true, 32).design; for (const [k, v] of [['endInsulation', 6.7], ['insulation', 1.5], ['grainLength', 720], ['throatD', throat]] as const) d = setField(d, k, v); return { d, o: m.order, t: termsOf(null, m.order) }; };
+const atTheTick = (throat: number) => { const m = MISSIONS[0]; let d = swap(m.draft, choiceOf('caseMat'), 'aramid', true, 32).design; for (const [k, v] of [['endInsulation', 6.9], ['insulation', 1.7], ['grainLength', 725], ['throatD', throat]] as const) d = setField(d, k, v); return { d, o: m.order, t: termsOf(null, m.order) }; };
 
 for (const m of MISSIONS) test(`the risk in a forecast is that of the check: ${m.name}, with every change`, () => {
   const t = termsOf(null, m.order); let n = 0, back = 0; for (const d of [m.draft, m.chief, ...changesOf(m.draft), ...changesOf(m.chief).slice(0, 8)]) {
@@ -122,7 +122,7 @@ for (const m of MISSIONS) test(`the risk in a forecast is that of the check: ${m
 });
 
 test('the tick leads to the edge no more: a line that is met with too little spare for the batch says so, and what spare the batch needs', () => {
-  const far = atTheTick(54.1), near = atTheTick(54.4), edge = atTheTick(54.8), of = (q: ReturnType<typeof atTheTick>) => forecastOf(q.d, q.o, undefined, q.t), imp = (f: ReturnType<typeof of>) => f.checks.find((c) => c.key === 'impulse')!;
+  const far = atTheTick(54.4), near = atTheTick(54.8), edge = atTheTick(55.1), of = (q: ReturnType<typeof atTheTick>) => forecastOf(q.d, q.o, undefined, q.t), imp = (f: ReturnType<typeof of>) => f.checks.find((c) => c.key === 'impulse')!;
   const a = of(far), b = of(near), c = of(edge); for (const f of [a, b, c]) assert.ok(f.checks.every((q) => q.pass), 'every line is met in all three');
   assert.ok(imp(a).is > imp(b).is && imp(b).is > imp(c).is && imp(c).is >= 50 && imp(a).is < 50.4, `${imp(a).is} ${imp(b).is} ${imp(c).is}`);
   assert.deepEqual(a.just, [], 'with spare: no mark'); const jb = b.just.find((j) => j.key === 'impulse')!, jc = c.just.find((j) => j.key === 'impulse')!; assert.ok(jb && jc, 'at the edge: marked');
