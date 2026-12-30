@@ -27,6 +27,8 @@ export const PLAN = {
   sting: [-32, -25],
   /** A motor that fails in the film of the fly-off: soft. */
   thud: [-36, -27],
+  /** A rocket that falls away in it: a breath, under a tab of the tools. */
+  breath: [-48, -37],
 } as const satisfies Record<string, readonly [number, number]>;
 /** Nothing that is played as a single sound may be louder than this, LUFS: the burst is the top of the mix, and the limiter of the desk holds it at −1.9 dBFS. */
 export const TOP = -10;

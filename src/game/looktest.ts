@@ -952,9 +952,9 @@ function start() {
     if (less) return { start() {}, frame() {}, pop() {}, stop() {}, sting: (place) => sound.film.sting(place) };
     const d = own ?? panel.design, b = burnBackOf(d), f = fire(d, { tempC: 20 }, b), top = f.frames.reduce((x, y) => (y.F > x.F ? y : x)), most = noiseOf(d, jetOf(d, Math.max(0.3, top.p), top.throat)); let going = false, rockets = 1, lifted = false;
     return {
-      count() { sound.at(true); sound.film.count(); }, start(n) { rockets = n; lifted = false; },
-      frame(t, _pace, dist, now) { if (!going) { going = true; sound.at(true); } if (!lifted) { lifted = true; if (t < 0.6) sound.film.lift(rockets); } /* only at lift-off: a film that is taken up later has no ignitions */ sound.film.frame({ dB: loudness(most, dist, 60), hz: most.peakHz * pitchTo(60), core: most.core, dist, wet: val('w-wet'), ...now }); },
-      pop(pan) { sound.film.fail(pan); }, stop() { if (!going) return; going = false; sound.film.stop(); sound.at(mode === 'range'); }, sting: (place) => sound.film.sting(place),
+      count() { sound.at(true); sound.film.count(); }, start(n) { rockets = n; lifted = false; going = true; sound.at(true); },
+      frame(t, _pace, dist, now) { if (!going) return; if (!lifted) { lifted = true; if (t < 0.6) sound.film.lift(rockets); } /* only at lift-off: a film that is taken up later has no ignitions */ sound.film.frame({ dB: loudness(most, dist, 60), hz: most.peakHz * pitchTo(60), core: most.core, dist, wet: val('w-wet'), ...now }); },
+      pop(pan) { if (going) sound.film.fail(pan); }, drop(pan) { if (going) sound.film.drop(pan); }, stop() { if (!going) return; going = false; sound.film.stop(); sound.at(mode === 'range'); }, sting: (place) => sound.film.sting(place),
     };
   };
   /** The cut scene of the fly-off is filmed at the range itself: it gets the scene, the camera and the picture for as long as it runs, and the loop of the page draws nothing of its own meanwhile. Afterwards everything is as it was. */
@@ -1179,7 +1179,7 @@ function start() {
   if (!manual && !location.hash) guide.first(); // the film begins at once, and the workshop is prepared behind it
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink() && !duel.link()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, eggs, flyoff, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, eggs, flyoff, /** For the checks: one step of the film of the fly-off by hand, s. */ fly: (dt: number) => flyFrame?.(dt), hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

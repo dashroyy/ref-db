@@ -35,7 +35,7 @@ export const CUES: Record<Cue, [gain: number, wait: number, batch?: boolean]> = 
 /** The last two seconds of the count belong to the horn and the siren: no thing that moves is heard in them, s, and what still sounds is faded out just before. The picture is one step ahead of the sound: what starts with the ignition asks for its sound just before it. LATE: the same for a row that is `late`, which is over one second before. */
 const HUSH = 2.15, LATE = 1.125, EVE = 0.12;
 /** The wind and the rain stay back under the count and the firing (sound/place.ts, `UNDER`), and until so long after the last gas, s. `WIND`: the gain of the wind of the film of the fly-off at its full height. `TUNES`: the two tunes over a lost motor (`Choices.lost`) and their gain, which makes one as loud as the other. */
-const DUCKED = 1.2, WIND = 1.6; export const TUNES = { comic: ['lost', 0.17], grave: ['lostgrave', 0.2] } as const;
+const DUCKED = 1.2, WIND = 0.15; export const TUNES = { comic: ['lost', 0.17], grave: ['lostgrave', 0.2] } as const;
 /** The horn of the range, s before the ignition: three times the same, and the motor is the fourth. `loud` is its gain when the siren has its full voice. It stands on the pole of the siren. */
 const PIPS = { at: [-3, -2, -1], loud: 0.15, pan: -0.3, echo: 0.3 };
 /** What an iPhone is told: with 'playback' the game is heard although the switch at its side says silent, as a video is, and the player's own music stops; with 'ambient' their music plays on and the switch is obeyed (`Choices.phone`). 'auto' gives the phone back to what played before. Only Safari knows it. */
@@ -115,7 +115,7 @@ export function makeSound(volumes: Volumes, choices: Choices = { ...CHOICES }) {
       const g = Math.min(1, 6 / Math.max(3, dist)) * (kind === 'door' ? 0.16 : 0.055); if (g < 0.008) return; desk.play(kind === 'door' ? 'piece' : 'turf', { at: desk.ctx.currentTime + dist / AIR, gain: g, rate: kind === 'door' ? 0.62 : 1.7 + 0.3 * Math.random(), pan, echo: kind === 'door' ? 0.3 : 0.08, low: 9000 / (1 + dist / 25) }); },
     /**
      * The film of the weekly fly-off (flyoffscene.ts), with the voices of the range: the horn one second before, every rocket's ignition at its own moment, their jets as one noise that thins as they burn out, drop off and
-     * reach thin air, the wind of the climb in place of the range below, a soft thud for a motor that fails, and a dry knock on wood when the podium stands. It goes by the numbers in `FLIGHT` (acoustics.ts),
+     * reach thin air, the wind of the climb in place of the range below, a breath of air as each rocket falls away, a soft thud for a motor that fails, and a dry knock on wood when the podium stands. It goes by the numbers in `FLIGHT` (acoustics.ts),
      * stays under a firing, and has the volume of the range. `sting` alone is heard from anywhere, for the chart that stands in for the film has it too.
      */
     film: {
@@ -128,6 +128,7 @@ export function makeSound(volumes: Volumes, choices: Choices = { ...CHOICES }) {
         if (aloft) { aloft.turn(now); aloft.g.gain.setTargetAtTime(WIND * windAloft(m.high, m.alone) * (0.85 + 0.3 * Math.sin(now * 0.9) * Math.sin(now * 0.37 + 2)), now, m.alone ? 0.7 : 0.3); }
       },
       fail(pan: number) { if (desk && here && !calm) desk.play('flyfail', { at: desk.ctx.currentTime + 0.04, gain: FLIGHT.fail, pan: 0.6 * pan, echo: 0.25 }); },
+      drop(pan: number) { if (desk && here && !calm) desk.play('flydrop', { at: desk.ctx.currentTime + 0.03, gain: FLIGHT.drop * (0.8 + 0.4 * Math.random()), rate: 0.9 + 0.25 * Math.random(), pan: 0.7 * pan }); },
       sting(place: number) { if (!desk) return; const [voice, gain] = stingOf(place); desk.play(voice, { gain, to: 'rack' }); },
       stop() { if (!desk) return; jet.stop(undefined, 0.3); toGround(0.3); },
     },
