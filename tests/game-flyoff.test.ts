@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { AWARDS, opensOf } from '../src/lib/game/awards.ts';
 import { codeOf, readShared } from '../src/lib/game/community.ts';
 import { CONTRACT, SANDBOX, choose, idOf, readDesign, setField } from '../src/lib/game/contract.ts';
-import { A_DAY, ASKS, DIAMETERS, FIELD, FIRMS, FLYOFF_KEY, G0, KEPT_FINALS, PAIRS, PODIUM_OPENS, PRIZES, REPLAYS, SLENDER, STRENGTHS, WINNER_OPENS, airDensity, check, classOf, endOf, entryNow, failsAt, fieldOf, firmsOf, fly, heightAt, metres, motorFor, nth, openedBy, orderOf, owed, prizesOf, ranked, readFlight, readListing, readStore, rewardOf, rivalRows, rivalsOf, sayClass, seenFinal, sentRows, settle, speedAt, stageOf, standingOf, storeText, weekAt, weekBefore, withEntry, type Flight, type Placed, type Push, type Rocket, type Row, type Store } from '../src/lib/game/flyoff.ts';
+import { A_DAY, ASKS, DIAMETERS, FIELD, FIRMS, FLYOFF_KEY, G0, SHOW, flightTime, shownAt, stagingOf, KEPT_FINALS, PAIRS, PODIUM_OPENS, PRIZES, REPLAYS, SLENDER, STRENGTHS, WINNER_OPENS, airDensity, check, classOf, endOf, entryNow, failsAt, fieldOf, firmsOf, fly, heightAt, metres, motorFor, nth, openedBy, orderOf, owed, prizesOf, ranked, readFlight, readListing, readStore, rewardOf, rivalRows, rivalsOf, sayClass, seenFinal, sentRows, settle, speedAt, stageOf, standingOf, storeText, weekAt, weekBefore, withEntry, type Flight, type Placed, type Push, type Rocket, type Row, type Store } from '../src/lib/game/flyoff.ts';
 import { stream } from '../src/lib/game/make.ts';
 import { INKS, PANEL, PAPER, RIMS, SHAPES, contrast, layersOf, nearest, readMark, wonRim, type Layer, type Mark } from '../src/lib/game/mark.ts';
 import { ARTS } from '../src/lib/game/signs.ts';
@@ -97,6 +97,22 @@ test('the field: every company that entered, filled up to eight with rivals, in 
   // the cut scene has eight rockets: the first eight, and the player's own wherever it ended
   const many = ranked(Array.from({ length: 30 }, (_, i) => row(`c${String(i).padStart(2, '0')}`, 9000 - 10 * i, 1, i === 22 ? { own: true } : {}))), stage = stageOf(many); assert.equal(stage.length, 8); assert.deepEqual(stage.slice(0, 7), many.slice(0, 7)); assert.equal(stage[7].own, true); assert.equal(stage[7].place, 23);
   const high = ranked(Array.from({ length: 30 }, (_, i) => row(`c${String(i).padStart(2, '0')}`, 9000 - 10 * i, 1, i === 2 ? { own: true } : {}))); assert.deepEqual(stageOf(high), high.slice(0, 8)); assert.equal(stageOf(ranked([row('a', 1)])).length, 1); assert.equal(stageOf(many.map(({ own: _, ...r }) => r as Placed)).length, 8);
+});
+
+test('the cut scene drops them off in the order of their places, at moments of the flights themselves, and runs through them in one direction', () => {
+  const f = (top: number, at: number, out: number, fail = 0): { flight: Flight } => ({ flight: { top, at, out, fast: 500, fail, dt: at / 2, h: [0, Math.round(top / 2), top] } });
+  // a usual field: each one tips away at the top of its own flight, the last place first
+  const usual = [f(10000, 40, 6), f(9000, 38, 7), f(8000, 36, 5), f(7000, 33, 12), f(6000, 30, 4)], p = stagingOf(usual); assert.equal(p.end, 40); assert.deepEqual(p.cues.map((c) => c.how), ['wins', 'top', 'top', 'top', 'top']); assert.deepEqual(p.cues.map((c) => c.drop), [40, 38, 36, 33, 30]); assert.deepEqual(p.cues.map((c) => c.out), [6, 7, 5, 12, 4]);
+  // a slow, long burn that would still climb after better ones have gone: it leaves a moment before the next better one, far below, so that the order of the places is told
+  const slow = stagingOf([f(10000, 40, 6), f(9000, 38, 7), f(5000, 39.5, 30), f(4000, 25, 4)]); assert.deepEqual(slow.cues.map((c) => c.how), ['wins', 'top', 'behind', 'top']); for (let i = 2; i < 4; i++) assert.ok(slow.cues[i].drop < slow.cues[i - 1].drop, 'a worse place goes earlier'); assert.ok(slow.cues[2].drop <= 39.5 && slow.cues[2].out <= slow.cues[2].drop);
+  // a motor that fails goes when it fails, whatever its place; and whoever is first stays to the end, even if every motor failed
+  const failed = stagingOf([f(10000, 40, 6), f(3000, 20, 2.5, 2.5), f(9000, 38, 7)]); assert.deepEqual(failed.cues.map((c) => [c.how, c.drop]), [['wins', 40], ['fail', 2.5], ['top', 38]]); assert.equal(stagingOf([f(900, 12, 2, 2)]).cues[0].how, 'wins'); assert.deepEqual(stagingOf([]), { end: 0, split: 0, cues: [] });
+  for (const plan of [p, slow, failed]) { // the clock of the picture: from lift-off to the top of the winner, never backwards, and back again
+    assert.equal(flightTime(plan, 0), 0); assert.equal(flightTime(plan, -3), 0); assert.equal(flightTime(plan, SHOW.climb + SHOW.last), plan.end); assert.equal(flightTime(plan, 999), plan.end); assert.ok(plan.split > 0.4 * plan.end && plan.split <= 0.9 * plan.end);
+    let last = 0; for (let s = 0; s <= SHOW.climb + SHOW.last; s += 0.05) { const t = flightTime(plan, s); assert.ok(t >= last - 1e-9, `at ${s.toFixed(2)} s`); last = t; near(shownAt(plan, t), s, 1e-6); }
+    near(flightTime(plan, SHOW.liftoff[1]), Math.min(SHOW.liftoff[0], 0.5 * plan.split), 1e-9, 'the first seconds nearly as they are'); const drops = plan.cues.map((c) => shownAt(plan, c.drop)); assert.ok(Math.max(...drops) === SHOW.climb + SHOW.last);
+  }
+  assert.ok(SHOW.intro + SHOW.climb + SHOW.last + SHOW.hold >= 30 && SHOW.intro + SHOW.climb + SHOW.last + SHOW.hold <= 45, 'about 30 to 45 seconds');
 });
 
 test('the turn of the week: an entry flies "so far" until Sunday night, then its final is owed once, and the store keeps it', () => {
