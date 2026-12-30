@@ -12,6 +12,7 @@ import { h, svg } from './dom.ts';
 import { tally } from './found.ts';
 import { faceOf, fontsFor, paintAll, ready, widthOf } from './logo.ts';
 import { saveBlob } from './savefile.ts';
+import { cue } from './sound/cue.ts';
 
 // ---- the logo as a map of its colours ----
 
@@ -106,7 +107,7 @@ export function makeKeyRing(): { box: HTMLElement; shown(): void; hidden(): void
   };
   const give = async (kind: '3MF' | 'STL') => {
     const k = ring, co = firm().company; if (!k || !co) return; const title = `${co.name} key ring`; went.textContent = 'Making the file …'; busy(true); await new Promise((r) => setTimeout(r, 30)); let file = '';
-    try { if (kind === '3MF') { file = fileOf(co.name, wish.size, '.3mf'); saveBlob(file, new Blob([(await ringMf(k, title)) as BlobPart], { type: 'model/3mf' })); } else { const s = await ringStl(k, title); file = fileOf(co.name, wish.size, s.zipped ? '-stl.zip' : '.stl'); saveBlob(file, new Blob([s.bytes as BlobPart], { type: s.zipped ? 'application/zip' : 'model/stl' })); } tally('keyring'); went.textContent = `Saved as ${file}.`; } catch { went.textContent = 'The file could not be made. Try again.'; } busy(false);
+    try { if (kind === '3MF') { file = fileOf(co.name, wish.size, '.3mf'); saveBlob(file, new Blob([(await ringMf(k, title)) as BlobPart], { type: 'model/3mf' })); } else { const s = await ringStl(k, title); file = fileOf(co.name, wish.size, s.zipped ? '-stl.zip' : '.stl'); saveBlob(file, new Blob([s.bytes as BlobPart], { type: s.zipped ? 'application/zip' : 'model/stl' })); } tally('keyring'); cue('ready'); went.textContent = `Saved as ${file}.`; } catch { went.textContent = 'The file could not be made. Try again.'; } busy(false);
   };
   firm().on(() => { if (on) paint(); }); // a new name or a new logo: a new key ring
   return { box, shown() { on = true; paint(); }, hidden() { on = false; job++; view?.stop(); } };
