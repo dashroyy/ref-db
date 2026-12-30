@@ -72,7 +72,7 @@ export function makeBounce(scene: THREE.Scene, first: Grid) {
     m.customProgramCacheKey = () => `${named.call(m)}${on ? '|bounce' : ''}`; if (on) m.needsUpdate = true;
   };
   return {
-    u, get grid() { return G; }, get on() { return on; }, /** Whether there is still something to work out, or a grid still coming in. */ get busy() { return on && (!!(jobs.world || jobs.flame) || settling || !!sheets.world.to || !!sheets.flame.to); },
+    u, get grid() { return G; }, get on() { return on; }, /** Whether there is still something to work out, or a grid still coming in. */ get busy() { const t = performance.now(); return on && (!!(jobs.world || jobs.flame) || [sheets.world, sheets.flame].some((q) => !!q.to || (q.since >= 0 && t - q.since < TURN))); },
     setOn(v: boolean) { if (v === on) return; on = v; for (const m of all) m.needsUpdate = true; level(); },
     /** Not in the views of a sensor. */ show(v: boolean) { shown = v; level(); },
     /** All lit materials that are in the scene now. Cheap when nothing is new. */
