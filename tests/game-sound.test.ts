@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHOICES, LAST, LEAD, SIREN, SIRENS, VOLUMES, pushAt } from '../src/lib/game/acoustics.ts';
 import { LOOK_MOTOR, fire } from '../src/lib/game/motor.ts';
-import { cue, type Cue } from '../src/game/sound/cue.ts';
+import { readFileSync } from 'node:fs';
+import { WANTED, cue, type Cue } from '../src/game/sound/cue.ts';
 import { CUES, makeSound, type Moment } from '../src/game/sound.ts';
 import { makeReel } from '../src/game/sound/reel.ts';
 import { THINGS } from '../src/game/sound/things.ts';
@@ -160,4 +161,10 @@ test('three things can be had in two ways, and the first of each is what players
   const s = { type: 'auto' }, nav = globalThis.navigator as unknown as Record<string, unknown>, W = globalThis as unknown as Record<string, unknown>, later = globalThis.setTimeout, queue: (() => void)[] = []; Object.defineProperty(nav, 'audioSession', { value: s, configurable: true });
   const c = clock(), ctx = Object.assign(c.ctx as unknown as Record<string, unknown>, { state: 'running', resume: () => Promise.resolve(), suspend: () => Promise.resolve() }); W.AudioContext = function () { return ctx; }; W.setTimeout = (f: () => void) => queue.push(f);
   try { const on = makeSound({ ...VOLUMES }, { ...CHOICES, phone: 'ambient' }); on.wake(); assert.equal(s.type, 'ambient', 'their music plays on'); queue.length = 0; on.volumes = { ...VOLUMES, on: false }; for (let i = 0; i < 3; i++) for (const f of queue.splice(0)) f(); assert.equal(s.type, 'auto'); on.volumes = { ...VOLUMES }; assert.equal(s.type, 'ambient'); } finally { W.setTimeout = later; delete W.AudioContext; delete nav.audioSession; }
+});
+
+test('a moment may ask for a sound that has no voice yet: its name is kept, and it is silent', () => {
+  // the names the page uses where the moment happens. One that gets a voice moves from WANTED into CUES, and nothing else has to change
+  assert.deepEqual([...WANTED].sort(), ['answered', 'bought', 'copied', 'goal', 'met-first', 'money-in', 'money-out', 'rank-up', 'sold']); for (const k of WANTED) assert.ok(!(k in CUES) || CUES[k as unknown as Cue], k);
+  const page = readFileSync(new URL('../src/game/sound.ts', import.meta.url), 'utf8'); assert.match(page, /if \(!desk \|\| !heard\(\) \|\| !\(name in CUES\)\) return;/, 'a name that is not voiced plays nothing and throws nothing'); assert.doesNotThrow(() => { for (const k of WANTED) cue(k); });
 });
