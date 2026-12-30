@@ -12,7 +12,7 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
 import { accepted, mayLose, sentBack } from '../src/lib/game/score.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
-import { MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, deliverBlue, counter, followed, keyToPress, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { LANDING, MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, deliverBlue, counter, followed, keyToPress, lostOf, metMoment, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
 import { choicesOf as rowsOf } from '../src/lib/game/options.ts';
 import { choicesOf as groupsOf } from '../src/lib/game/making.ts';
 import { fieldsOf } from '../src/lib/game/contract.ts';
@@ -220,4 +220,14 @@ test('“Deliver the batch” is not blue while a motor burns', () => {
   assert.equal(deliverBlue({ burning: true, verdict: false }), false, 'blue says next, and next is to watch the firing'); assert.equal(deliverBlue({ burning: false, verdict: true }), false, 'the verdict has the blue key in it'); assert.equal(deliverBlue({ burning: false, verdict: false }), true); assert.equal(deliverBlue({ burning: true, verdict: true }), false);
   // the page asks when the count or the burn begins or ends and when a verdict opens or closes; the key itself stays, and can be pressed
   const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /const blueBatch = \(\) => \$\('b-batch'\)\.classList\.toggle\('main', deliverBlue\(\{ burning: document\.body\.dataset\.hot === 'yes', verdict: !\$\('verdict'\)\.hidden \}\)\);/); assert.match(page, /if \(hotWas !== hot\) \{ hotWas = hot; blueBatch\(\); \}/); assert.match(page, /all\.hidden = ours \|\| rack\.on;/, 'whether the key is there does not depend on the burn');
+});
+
+test('the first “Every line is met” of a contract is a moment of its own', () => {
+  const had = new Set<string>(); assert.equal(metMoment({ pass: false, code: 'c-1', had }), 'fail'); assert.equal(metMoment({ pass: true, code: 'c-1', had }), 'met-first'); had.add('c-1');
+  assert.equal(metMoment({ pass: true, code: 'c-1', had }), 'pass', 'the second time it is a check that passes'); assert.equal(metMoment({ pass: true, code: 'c-2', had }), 'met-first', 'each contract has its own'); assert.equal(metMoment({ pass: false, code: 'c-2', had }), 'fail');
+  assert.ok(LANDING.stay >= 1000 && LANDING.stay <= 2500, 'long enough to see, short enough not to wait'); assert.ok(12 * LANDING.step < LANDING.stay, 'the ticks of twelve lines are through before the lines fold');
+  // the page: the name of the sound is asked for, the lines stay open while it lands, nothing moves when less movement is asked for, and the long paragraph on the risk waits behind “More”
+  const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /const moment = metMoment\(\{ pass: checked\.r\.pass, code: order\.code, had: metOnce \}\); if \(moment === 'met-first'\) \{ metOnce\.add\(order\.code\); land\(\); \} card\(\); hooks\.facts\(\); cue\(moment\);/); assert.match(page, /const land = \(\) => \{ if \(calmNow\(\)\) return; landing = design;/); assert.match(page, /all = flag\('met', shown\) \|\| landing === design/);
+  assert.match(css, /#state:has\(\.fold\[aria-expanded='false'\]\) > \.risk \{ display: none; \}/); assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ #card\.landing \.lines details\.ok, #card\.landing \.lines details\.ok \.ck \{ animation: none; \} \}/);
 });

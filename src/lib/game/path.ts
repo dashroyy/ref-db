@@ -8,6 +8,7 @@
 //   blueAlone(h)   the same when the strip is not on the page: what is only to be read counts as read
 //   blueInSandbox(v) the same for a motor in the sandbox, where no strip leads
 //   keyToPress(keys) the key that Ctrl + Enter presses on the bench: the blue one
+//   metMoment(v)     the sound of a check: the first “Every line is met” of a contract is its own moment
 //   deliverBlue(v)   whether “Deliver the batch” is blue on the range: not while a motor burns
 //   cautionOf(l,d) what stands in the place of “Every line is met” when the batch would hardly be taken: the number, what motors are lost to, and the rows that deal with it
 //   counter()      how often a line has been missed on this order, each check counted once
@@ -107,6 +108,10 @@ export function blueAlone(h: Here): ReturnType<typeof blueOf> { let q = h; for (
 export const blueInSandbox = (v: { checked: boolean; pass: boolean; forOrder: boolean }): 'check' | 'send' | 'range' | 'none' => (!v.checked ? 'check' : !v.pass ? 'none' : v.forOrder ? 'send' : 'range');
 /** “Deliver the batch” is blue only while nothing burns and no verdict lies open with that key in it. While a motor burns it is there and plain: blue says “next”, and next is to watch the firing. Who is in a hurry can still press it. */
 export const deliverBlue = (v: { burning: boolean; verdict: boolean }): boolean => !v.burning && !v.verdict;
+/** What a check sounds like. The first time that every line of a contract is met is a moment of its own (`met-first`): the card then shows its lines once, each with its tick, before it folds them. `had`: the contracts that have had it. */
+export const metMoment = (v: { pass: boolean; code: string; had: ReadonlySet<string> }): 'met-first' | 'pass' | 'fail' => (!v.pass ? 'fail' : v.had.has(v.code) ? 'pass' : 'met-first');
+/** How long the lines stay open at that moment, ms, and the step from one tick to the next. */
+export const LANDING = { stay: 1600, step: 90 };
 /** Ctrl + Enter on the bench (Design and Make) presses the key that is blue there, so that a hand on the keyboard goes the whole way: check, check again, Make, the range. With no blue key it checks, if there
  * is something to check. `keys`: the keys of the left pane, in the order of the page. `off`: it cannot be pressed now. It never fires: on the range the space bar does that. */
 export const keyToPress = <K>(keys: { key: K; blue: boolean; off: boolean; check?: boolean }[]): K | null => (keys.find((k) => k.blue && !k.off) ?? keys.find((k) => k.check && !k.off))?.key ?? null;

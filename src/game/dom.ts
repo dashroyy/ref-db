@@ -43,3 +43,5 @@ function adopt(a: Node, b: Node) {
 export const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 300 }) : setTimeout(f, 16));
 /** A button that has nothing to do now. It keeps the focus, which `disabled` would throw away. */
 export const off = (b: HTMLElement, v: boolean) => { if (v) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); };
+/** Less movement: the player asked for it in Settings (“Less shake and flash”), or the device does. What moves then stands still, and says the same. */
+export const calmNow = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.getElementById('b-calm')?.getAttribute('aria-pressed') === 'true';
