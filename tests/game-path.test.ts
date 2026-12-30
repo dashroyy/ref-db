@@ -239,3 +239,13 @@ test('a note on where a design came from goes with the next check by hand, or wh
   // two more that are looks: the mark of the open tab in a window on a phone is on its lower edge, and the dimensions step back under a tip
   assert.match(css, /\.phone \.win-x \.seg button\[aria-pressed='true'\] \{ box-shadow: inset 0 -2px var\(--acc\); \}/); assert.match(css, /body:has\(#once:not\(\[hidden\]\)\) #dims \{ opacity: 0\.25; \}/);
 });
+test('the first contract: what a motor costs against what it pays, and where the points are still open, are said on Make before the range', () => {
+  const met = { read: true, missed: [], tab: 'make', made: true, lost: lost('charge'), bid: { points: 44.7, rival: 45, most: 'days' }, price: { cost: 17773, pays: 18160 } } as Partial<Here>, on = (o: Partial<Here> = {}) => pathOf(at({ ...met, ...o }));
+  assert.match(on().say, /^Most losses come from a fault in the charge/); const pay = on({ seen: ['lost charge'] });
+  assert.equal(pay.say, 'One motor costs £17,770 to make and pays £18,160: £390 are left, less the work done twice.'); assert.equal(pay.next, 'Next'); assert.equal(pay.mark, 'pays'); assert.equal(blueOf(pay), 'none'); assert.match(on({ seen: ['lost charge'], price: { cost: 18400, pays: 18160 } }).say, /: this plan loses money on every motor\.$/);
+  const last = on({ seen: ['lost charge', 'pays'] }); assert.equal(last.say, 'Most points are still open in the days: each row shows its days. Then go to the range.'); assert.equal(blueOf(last), 'range');
+  for (const [most, word] of [['mass', 'weight'], ['cost', 'cost'], ['reliability', 'motors lost']] as const) { const q = on({ seen: ['lost charge', 'pays'], bid: { points: 40, rival: 45, most } }); assert.match(q.say, new RegExp(`^Most points are still open in the ${word}`)); assert.equal(blueOf(q), 'range'); assert.ok(q.say.length <= 105 && q.say.split(/\s+/).length <= 20); }
+  // it names no row and no direction, and it is for the first contract only; without the strip the key is blue all the same
+  const TELLS = /\b(thicker|thinner|longer|shorter|wider|narrower|larger|smaller|more|increase|reduce|raise|lower|add)\b/i; assert.ok(!TELLS.test(`${pay.say} ${last.say}`)); assert.ok(pay.say.length <= 105 && pay.say.split(/\s+/).length <= 20);
+  const plain = 'Price, days and motors lost stand in every row. When you have chosen, go to the range.'; assert.equal(on({ seen: ['lost charge'], nth: 1 }).say, plain); assert.equal(on({ seen: ['lost charge'], price: undefined, bid: null }).say, plain); assert.equal(blueAlone(at(met)), 'range');
+});

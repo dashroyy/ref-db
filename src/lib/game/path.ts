@@ -18,7 +18,7 @@
 // lost to and which rows deal with it, and never which row to take. Its price, its days and its motors lost stand in it.
 import { TIPS } from './begin.ts';
 import { isWound, makeOf } from './make.ts';
-import { atLeastOne, chanceWord, percent } from './making.ts';
+import { atLeastOne, chanceWord, percent, pounds } from './making.ts';
 import { wordFor } from './most.ts';
 import type { MotorDesign } from './motor.ts';
 import { moversOf, type Place } from './places.ts';
@@ -40,6 +40,7 @@ export const STEPS: { key: Step; tab: 'studio' | 'make' | 'range'; name: string;
 export interface Here {
   tab: 'design' | 'make' | 'fire'; bench: 'contract' | 'sandbox' | 'lesson'; who: string; qty: number; lines: number; read: boolean; missed: { key: string; label: string }[] | null; stale: boolean; row: { key: string; label: string; told?: boolean } | null; list: boolean; tries: number; made: boolean;
   call: string[] | 'locked'; own: boolean; gone: 'no' | 'count' | 'burning' | 'held' | 'lost'; batch: null | 'firing' | 'taken' | 'back'; goals?: boolean; nth: number; won: number | null; lost: Lost | null; bid: Worth | null; seen: string[];
+  /** What one motor costs to make as it is planned now, and what the customer pays for it, £. Absent: nothing is said about money. */ price?: { cost: number; pays: number };
   /** The lesson on the bench was opened from a contract, which waits. */ home?: boolean; /** The motor is still the first draft of the order, as it came. */ draft: boolean; /** “Is one change enough?” has been pressed under the first missed line. */ asked: boolean; /** The strip has come back by itself for this order, after three checks that missed a line. */ back: boolean; /** A finger, which cannot rest on an option. */ touch: boolean;
 }
 /** `share`: of all motors, lost to this one cause. `any`: the chance to lose at least one of the batch. `few`: that chance is so small that it is not worth a word. `back`: on average more are lost than the customer takes (tooMany in score.ts), which is when the
@@ -61,6 +62,8 @@ const LOSSES: Record<Lost['key'], { by: string; to: string; rows?: 'look' | 'cha
   flaw: { by: 'a flaw in the case', to: 'flaws in the case', rows: 'look', do: 'These rows look for it' }, charge: { by: 'a fault in the charge', to: 'faults in the charge', rows: 'charge', do: 'These rows look for it' }, undelivered: { by: 'cases that fail their test', to: 'failed case tests', rows: 'proof', do: 'These rows set the test' },
   design: { by: 'too little margin', to: 'too little margin' }, heat: { by: 'heat through the insulation', to: 'too much heat' }, short: { by: 'too little push', to: 'too little push' },
 };
+/** On the first contract, before the range: the line of the score in which most points are still open, by the name that the report gives it (decided.ts). It names no row and no direction. */
+const OPEN: Record<LineKey, string> = { mass: 'Most points are still open in the weight, which is set on Design. Or go to the range.', cost: 'Most points are still open in the cost: each row shows its price. Then go to the range.', days: 'Most points are still open in the days: each row shows its days. Then go to the range.', reliability: 'Most points are still open in the motors lost: each row shows them. Then go to the range.' };
 const LEFT: Record<LineKey, string> = { mass: 'weight', cost: 'cost', days: 'delivery', reliability: 'failures' };
 const before = (s: Step) => STEPS.slice(0, STEPS.findIndex((q) => q.key === s)).map((q) => q.key), one = (n: number, a: string) => `${n} ${a}${n === 1 ? '' : 's'}`;
 
@@ -132,7 +135,9 @@ function onMake(h: Here, to: (step: Step, say: string, at?: string[], o?: Partia
   if (l.few) return to('make', `The chance to lose a motor of this batch is ${l.word}: ${l.any}. Take it to the range.`, range);
   const q = LOSSES[l.key], mark = `lost ${l.key}`, by = l.key === 'flaw' && l.wound ? 'damage in the case' : q.by, rows = q.rows && !l.spent;
   if (h.seen.includes(mark) && l.back) return to('make', `The batch ${l.back === 'will' ? 'will probably' : 'may'} still be sent back: ${l.any} chance to lose a motor. ${rows ? 'These rows deal with it' : 'That is settled on Design'}.`, rows ? [`#making .choice[data-k='${q.rows}'] fieldset`] : ['[data-go=studio]']);
-  if (h.seen.includes(mark)) return to('make', 'Price, days and motors lost stand in every row. When you have chosen, go to the range.', range);
+  // the first contract: what a motor costs against what it pays, and where the points are still open, are said here, before the range. Its report used to be decided by the days, and to end in a loss, and no step had named either
+  if (h.seen.includes(mark) && !h.nth && h.price && !h.seen.includes('pays')) { const left = h.price.pays - h.price.cost; return to('make', `One motor costs ${pounds(h.price.cost)} to make and pays ${pounds(h.price.pays)}: ${left > 0 ? `${pounds(left)} ${left < 15 ? 'is' : 'are'} left, less the work done twice.` : 'this plan loses money on every motor.'}`, ['#plan .sum', '#plan'], { next: 'Next', mark: 'pays' }); }
+  if (h.seen.includes(mark)) return to('make', !h.nth && h.bid?.most ? OPEN[h.bid.most] : 'Price, days and motors lost stand in every row. When you have chosen, go to the range.', range);
   return to('make', `Most losses come from ${by}: ${l.share} of all motors. ${rows ? q.do : 'That is settled on Design'}.`, rows ? [`#making .choice[data-k='${q.rows}'] fieldset`] : [`#plan li[data-k='${l.key}']`, '#plan'], { ...(rows ? { over: `#plan li[data-k='${l.key}']` } : {}), sweep: true, next: 'Next', mark });
 }
 

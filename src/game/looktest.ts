@@ -102,7 +102,7 @@ import { curveIn } from '../lib/game/daycurve.ts';
 import { shop } from './workshop.ts';
 import { missionOf } from '../lib/game/missions.ts';
 import type { Plan } from '../lib/game/plan.ts';
-import { growthOf, moneyOf, sayWeek, weekOf } from '../lib/game/company.ts';
+import { growthOf, moneyOf, payOf, sayWeek, weekOf } from '../lib/game/company.ts';
 import { readMark } from '../lib/game/mark.ts';
 import { roomOn } from '../lib/game/livery.ts';
 import { firm } from './company.ts';
@@ -1162,7 +1162,7 @@ function start() {
   const path = makePath($('path'), { found: () => (panel.sandbox ? null : panel.found), code: () => panel.order.code, delivered: () => board.career().done.length, blue: panel.again, moved: () => { refit(); wake(4); }, say, go: (to) => { if (to === (mode === 'range' ? mode : making ? 'make' : 'studio')) return false; go(to); return true; }, now: () => {
     const o = panel.order, plan = !panel.sandbox && (making || panel.misses === 0) ? knownPlan(D, batchOf()) : undefined, taken_ = !!rack.on && rack.done && $('debrief').classList.contains('won'); if (taken_) took = D; const on = mode === 'range' && !!firing, f = firing, over = on && (range.burst || t >= (f!.burst?.t ?? Math.max(f!.burnTime, taken ? lastOf(taken.record) : 0)));
     return { tab: mode === 'range' ? 'fire' : making ? 'make' : 'design', bench: !panel.sandbox ? 'contract' : panel.lesson ? 'lesson' : 'sandbox', goals: !!panel.lesson && $('b-check').classList.contains('main'), home: panel.home, who: CUSTOMERS[o.customer as CustomerKey].name, qty: o.qty, lines: $('card').querySelectorAll('.lines details').length, row: panel.row && { ...panel.row, told: !!document.getElementById(`d-${panel.row.key}`) }, list: !!document.body.dataset.pick, own: shot === 'own',
-      call: panel.call ? 'locked' : boxes.map(([id]) => id).filter((id) => !readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? '')), gone: !on ? 'no' : counting() ? 'count' : !over ? 'burning' : f!.burst || (unit && unit.end !== 'good' && unit.end !== 'short') || gone() ? 'lost' : 'held', batch: !rack.on ? null : !rack.done ? 'firing' : taken_ ? 'taken' : 'back', won: wonBy(), draft: panel.draft, lost: plan ? lostOf(D, plan) : null, bid: panel.worth };
+      call: panel.call ? 'locked' : boxes.map(([id]) => id).filter((id) => !readCall(document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? '')), gone: !on ? 'no' : counting() ? 'count' : !over ? 'burning' : f!.burst || (unit && unit.end !== 'good' && unit.end !== 'short') || gone() ? 'lost' : 'held', batch: !rack.on ? null : !rack.done ? 'firing' : taken_ ? 'taken' : 'back', won: wonBy(), draft: panel.draft, lost: plan ? lostOf(D, plan) : null, bid: panel.worth, ...(plan ? { price: { cost: plan.cost, pays: payOf(o) } } : {}) };
   } }); tips.hush = () => path.on || howto.noted; blue = path.blue;
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
