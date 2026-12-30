@@ -7,6 +7,7 @@
 //   bench −57 · hall −51 to −45 by machine · range, dry and calm −50 (day) to −46 (night) · rain −39 to −37 · wind of 8 m/s −33
 //   siren −25 (smallest motor) to −18 · jet −24 (40 mm) to −16 (1 m), with peaks to −2.5 dBFS · burst −12 for a moment, the loudest thing there is
 //   Wind and rain are 8 dB lower from the start of the count until the last gas has gone (UNDER in sound/place.ts).
+//   The film of the weekly fly-off: eight ignitions −17 for a moment, their jets −18 at the most (FLIGHT.top in acoustics.ts) and thinner from there, the wind of the climb −40, the winner alone −46.
 
 /** The loudest 0.4 s that each kind of single sound may have, LUFS: [softest, loudest]. A new voice goes into the row of its kind, and the tests hold it there. */
 export const PLAN = {
@@ -22,6 +23,10 @@ export const PLAN = {
   drip: [-62, -44],
   /** The tune over a lost motor, either of the two. */
   tune: [-26, -22],
+  /** The knock on wood for the podium of the fly-off: as much as a stamp at the most, the first place a little more than the others. */
+  sting: [-32, -25],
+  /** A motor that fails in the film of the fly-off: soft. */
+  thud: [-36, -27],
 } as const satisfies Record<string, readonly [number, number]>;
 /** Nothing that is played as a single sound may be louder than this, LUFS: the burst is the top of the mix, and the limiter of the desk holds it at −1.9 dBFS. */
 export const TOP = -10;

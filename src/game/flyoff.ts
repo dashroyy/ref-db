@@ -20,7 +20,7 @@ import { tally } from './found.ts';
 export interface FlyHooks {
   service: string; /** The company of this browser: its name, '' while it has none, and its logo. */ company(): { name: string; mark: Mark }; /** The window for the name and the logo. `then`: when it has closed. */ found(then: () => void): void; logo(m: Mark, size: number): Node;
   /** The motor on the bench. */ bench(): MotorDesign; /** Puts a motor on the bench of the sandbox, with a line that says what it is. */ open(d: MotorDesign, say: string): void; /** The key of the company on the weekly table, if it has joined: there its name is its own. */ table(): string;
-  /** Fewer puffs and clouds: the picture is on Low, or this is a phone. */ low(): boolean; /** Less movement is set. */ calm(): boolean; /** The sound of the game for a motor, if there is any. */ sound?(d: MotorDesign): ShowSound | undefined; /** Opens the board at the contracts. */ board(): void; now?(): number; /** The range of the game, for the cut scene to be filmed at. */ stage?(): RangeStage | null;
+  /** Fewer puffs and clouds: the picture is on Low, or this is a phone. */ low(): boolean; /** Less movement is set. */ calm(): boolean; /** The sound of the game for the film, with the jet of a motor (the player's own; without one, the motor on the bench). `calm`: less movement is set, and only the podium is heard. */ sound?(d: MotorDesign | null, calm: boolean): ShowSound | undefined; /** Opens the board at the contracts. */ board(): void; now?(): number; /** The range of the game, for the cut scene to be filmed at. */ stage?(): RangeStage | null;
 }
 /** Why something was not done, in words that can be shown. `shut`: the service is an older one, without the fly-off. `never`: it will not be taken later either. `looks`: it is the name or the logo. */
 type No = Error & { shut?: boolean; never?: boolean; looks?: boolean };
@@ -80,7 +80,7 @@ export function makeFlyoff(hooks: FlyHooks) {
 
   // ---- the cut scene ----
   const rowsFor = (all: Placed[]): { rows: ShowRow[]; ranking: Ranked[] } => ({ rows: stageOf(all).map((r) => ({ id: r.id, name: r.name, mark: r.mark, place: r.place, flight: r.flight, own: !!r.own, rival: !!r.rival })), ranking: all.map((r) => ({ place: r.place, name: r.name, mark: r.mark, top: r.flight.top, fail: !!r.flight.fail, own: !!r.own, rival: !!r.rival })) });
-  const soundFor = (code: string | null | undefined) => { const d = code ? readShared(code) : null; return d && !hooks.calm() ? hooks.sound?.(d) : undefined; };
+  const soundFor = (code: string | null | undefined) => hooks.sound?.(code ? readShared(code) : null, hooks.calm());
   /** What a place in a final has brought, for the foot of its ranking. */
   const rewardNodes = (f: Final): Node[] => {
     const r = rewardOf(f.place), won = AWARDS.filter((a) => a.key === 'flown' || (f.place <= 3 && a.key === 'podium') || (f.place === 1 && a.key === 'champion'));

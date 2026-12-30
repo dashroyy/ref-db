@@ -6,7 +6,7 @@
 //   room()             the quiet of the bench and of the hall of machines, once in each picture when the range is not there
 //   thing()            a thing that moves in the range or in the hall makes its sound: one name, how far, and from which side. The voices are the rows of sound/things.ts
 //   cue('tab')         a small sound of the page, from any file (sound/cue.ts)
-import { AIR, CHOICES, HOLDS, LEAD, SIREN, SIRENS, amp, bang, blast, chuffing, endOf, flutter, hush, ignition, jetMix, lastGas, loudest, puffs, pushAt, sirenUnder, slowed, swell, type Choices, type Volumes } from '../lib/game/acoustics.ts';
+import { AIR, CHOICES, FLIGHT, HOLDS, LEAD, SIREN, SIRENS, amp, flightMix, litAt, stingOf, windAloft, bang, blast, chuffing, endOf, flutter, hush, ignition, jetMix, lastGas, loudest, puffs, pushAt, sirenUnder, slowed, swell, type Choices, type Volumes } from '../lib/game/acoustics.ts';
 import type { Mode } from '../lib/game/chamber.ts';
 import type { Firing } from '../lib/game/motor.ts';
 import type { Heard } from '../lib/game/panic.ts';
@@ -24,15 +24,18 @@ import { work } from './sound/work.ts';
 /** One moment on the range: the time of the motor, how fast it runs, and what reaches the camera from the nozzle. `pan`: −1 left, 1 right. `hit`: it burst just now. `gone`: it has burst. */
 export interface Moment { t: number; speed: number; dist: number; dB: number; hz: number; pan: number; wet: number; modes: Mode[]; inside: boolean; hit: boolean; gone: boolean }
 /** What a firing needs beside its curve: how long the pressure takes to rise (s), the gas that a burst sets free (litres), how loud it will be in the wide view (LUFS), which the siren goes by, and how long the core of its jet is (m). */
+/** One moment of the film of the fly-off: what one motor is like from where the camera is (as in `Moment`, with the length of its core), how many burn, the air up there against the air at the ground, the height of the leader, m, and whether the winner flies alone. */
+export interface Aloft { dB: number; hz: number; core: number; dist: number; wet: number; burning: number; air: number; high: number; alone: boolean }
 export interface Charge { f: Firing; rise: number; litres: number; gamma: number; loud: number; core: number }
 
 /** How loud each small sound is, and how long the same one has to wait, ms. The motors of a batch have the volume of the range, the rest that of the tools. */
-export const CUES: Record<Cue, [gain: number, wait: number, batch?: boolean]> = { tab: [0.34, 120], step: [0.26, 75], stop: [0.34, 160], pass: [0.38, 200], fail: [0.40, 200], lock: [0.42, 300], good: [0.13, 22, true], short: [0.17, 30, true], burned: [0.10, 45, true], burst: [0.26, 45, true], undelivered: [0.15, 40, true], accepted: [0.50, 400, true], returned: [0.43, 400, true], medal: [0.14, 400, true], award: [0.30, 500], egg: [0.24, 500], shared: [0.18, 500], liked: [0.20, 150], ready: [0.31, 500] }; // the five newer ones lie between a tab and a check that passes, −39 to −34 LUFS at the volumes of a first visit: they tell, and do not call // the stamps carry a clack now, which takes 4 and 2 dB of their thump at the same peak: the gain gives that back. The medal was the softest of the three
+export const CUES: Record<Cue, [gain: number, wait: number, batch?: boolean]> = { tab: [0.34, 120], step: [0.26, 75], stop: [0.34, 160], pass: [0.38, 200], fail: [0.40, 200], lock: [0.42, 300], good: [0.13, 22, true], short: [0.17, 30, true], burned: [0.10, 45, true], burst: [0.26, 45, true], undelivered: [0.15, 40, true], accepted: [0.50, 400, true], returned: [0.43, 400, true], medal: [0.14, 400, true], award: [0.30, 500], egg: [0.24, 500], shared: [0.18, 500], liked: [0.20, 150], ready: [0.31, 500],
+  'met-first': [0.33, 900], 'money-in': [0.165, 500], 'money-out': [0.195, 500], bought: [0.31, 400], sold: [0.28, 400], 'rank-up': [0.26, 600], goal: [0.34, 300], copied: [0.22, 200], answered: [0.34, 500] }; // the moments of play: a lesson's goal is as loud as the passed check that it took the place of, the first "every line is met" a little more, a copied link the least // the five newer ones lie between a tab and a check that passes, −39 to −34 LUFS at the volumes of a first visit: they tell, and do not call // the stamps carry a clack now, which takes 4 and 2 dB of their thump at the same peak: the gain gives that back. The medal was the softest of the three
 
 /** The last two seconds of the count belong to the horn and the siren: no thing that moves is heard in them, s, and what still sounds is faded out just before. The picture is one step ahead of the sound: what starts with the ignition asks for its sound just before it. LATE: the same for a row that is `late`, which is over one second before. */
 const HUSH = 2.15, LATE = 1.125, EVE = 0.12;
-/** The wind and the rain stay back under the count and the firing (sound/place.ts, `UNDER`), and until so long after the last gas, s. `TUNES`: the two tunes over a lost motor (`Choices.lost`) and their gain, which makes one as loud as the other. */
-const DUCKED = 1.2; export const TUNES = { comic: ['lost', 0.17], grave: ['lostgrave', 0.2] } as const;
+/** The wind and the rain stay back under the count and the firing (sound/place.ts, `UNDER`), and until so long after the last gas, s. `WIND`: the gain of the wind of the film of the fly-off at its full height. `TUNES`: the two tunes over a lost motor (`Choices.lost`) and their gain, which makes one as loud as the other. */
+const DUCKED = 1.2, WIND = 1.6; export const TUNES = { comic: ['lost', 0.17], grave: ['lostgrave', 0.2] } as const;
 /** The horn of the range, s before the ignition: three times the same, and the motor is the fourth. `loud` is its gain when the siren has its full voice. It stands on the pole of the siren. */
 const PIPS = { at: [-3, -2, -1], loud: 0.15, pan: -0.3, echo: 0.3 };
 /** What an iPhone is told: with 'playback' the game is heard although the switch at its side says silent, as a video is, and the player's own music stops; with 'ambient' their music plays on and the switch is obeyed (`Choices.phone`). 'auto' gives the phone back to what played before. Only Safari knows it. */
@@ -58,7 +61,9 @@ export function makeSound(volumes: Volumes, choices: Choices = { ...CHOICES }) {
     desk.play(k, { at: now + (how.wait ?? 0) + (many > 1 ? 0.012 * Math.random() : 0), gain: g * Math.min(1, Math.sqrt(16 / Math.max(1, many))) * amp(2 * Math.random() - 1), rate: 0.97 + 0.06 * Math.random(), pan: how.pan ?? 0, to: batch ? 'rack' : 'tools' });
   });
 
-  const still = (soon = 0.05) => { if (desk) { jet.stop(undefined, soon); siren.stop(soon); place.duck(false); desk.cut(soon / 2, 'range', 'yard', 'late', 'going'); } c = null; t = -1e9; lit = false; dark = false; waves = [0, 0]; loud = -99; held = 0; };
+  let aloft: { g: GainNode; stop(at: number): void; turn(now: number): void } | null = null; // the wind of the film
+  const toGround = (soon: number) => { if (!desk) return; const now = desk.ctx.currentTime; if (aloft) { const a = aloft; aloft = null; a.g.gain.setTargetAtTime(0, now, soon); a.stop(now + 8 * soon); desk.airTo(1, now, Math.max(0.3, 2 * soon)); } };
+  const still = (soon = 0.05) => { if (desk) { jet.stop(undefined, soon); siren.stop(soon); place.duck(false); toGround(soon); desk.cut(soon / 2, 'range', 'yard', 'late', 'going'); } c = null; t = -1e9; lit = false; dark = false; waves = [0, 0]; loud = -99; held = 0; };
   return {
     /** For the checks: play into another context, with every sound made at once, and with another siren if one is named. */
     use(ctx: BaseAudioContext, voice?: keyof typeof SIRENS) { stopShop(); real = null; equip(ctx, voice); for (const w of work(ctx.sampleRate)) if (w) desk!.bring(w.name, w.data); },
@@ -108,6 +113,24 @@ export function makeSound(volumes: Volumes, choices: Choices = { ...CHOICES }) {
     feet(kind: Heard, dist: number, pan: number) { if (!desk || !here || calm) return; if (kind !== 'step' && kind !== 'door' && kind !== 'jet') return this.thing(kind, dist, pan);
       if (kind === 'jet') { const d = desk, b = heard() ? d.get('hiss') : null; if (!b) return; const at = d.ctx.currentTime + dist / AIR, s = d.ctx.createBufferSource(), out = d.side(pan, [d.near])[0], v = d.gain(0, out), f = d.pass('bandpass', 1700, 0.5, v); s.buffer = b; s.connect(f); d.free(s, v, f, ...(out === d.near ? [] : [out])); d.once(s, v); v.gain.setTargetAtTime(0.4 * Math.min(1, 7 / Math.max(3, dist)), at, 0.06); v.gain.setTargetAtTime(0, at + 0.6, 0.75); s.start(at); s.stop(at + 3.6); return; }
       const g = Math.min(1, 6 / Math.max(3, dist)) * (kind === 'door' ? 0.16 : 0.055); if (g < 0.008) return; desk.play(kind === 'door' ? 'piece' : 'turf', { at: desk.ctx.currentTime + dist / AIR, gain: g, rate: kind === 'door' ? 0.62 : 1.7 + 0.3 * Math.random(), pan, echo: kind === 'door' ? 0.3 : 0.08, low: 9000 / (1 + dist / 25) }); },
+    /**
+     * The film of the weekly fly-off (flyoffscene.ts), with the voices of the range: the horn one second before, every rocket's ignition at its own moment, their jets as one noise that thins as they burn out, drop off and
+     * reach thin air, the wind of the climb in place of the range below, a soft thud for a motor that fails, and a dry knock on wood when the podium stands. It goes by the numbers in `FLIGHT` (acoustics.ts),
+     * stays under a firing, and has the volume of the range. `sting` alone is heard from anywhere, for the chart that stands in for the film has it too.
+     */
+    film: {
+      count() { if (desk && here) desk.play('pip', { gain: 0.8 * PIPS.loud, echo: PIPS.echo }); },
+      lift(n: number) { if (!desk || !here || !heard()) return; const now = desk.ctx.currentTime, k = (calm ? 0.45 : 1) / Math.sqrt(Math.max(1, n)); for (let i = 0; i < n; i++) { const at = now + 0.02 + litAt(i, n, Math.random()), pan = n > 1 ? 0.8 * ((2 * ((i * 5) % n)) / (n - 1) - 1) : 0; desk.play('crack', { at, gain: 0.5 * k * (0.7 + 0.6 * Math.random()), rate: 0.88 + 0.26 * Math.random(), pan, echo: 0.5 }); desk.play('thump', { at: at + 0.015, gain: 0.42 * k, rate: 0.85 + 0.4 * Math.random(), pan: 0.5 * pan, echo: 0.3 }); } },
+      frame(m: Aloft) {
+        if (!desk || !here) return; if (!heard()) return toGround(0.05); const d = desk, now = d.ctx.currentTime; place.world(hour, wind, wet); place.step(); d.airTo(Math.max(0, 1 - m.high / FLIGHT.ground), now, 0.4);
+        if (m.burning > 0.01) jet.set({ mix: flightMix(jetMix({ dB: m.dB, hz: m.hz, core: m.core, dist: m.dist, share: 1, slow: 1, humidity: m.wet, inside: false }), m.burning, m.air), gas: 0, wobble: 1 + 0.06 * Math.sin(now * 5.3) * Math.sin(now * 3.1 + 1), pan: 0, dist: 20, slow: 1, tones: [] }, 0.14); else if (jet.on) jet.stop(now, 0.25);
+        if (!aloft && d.get('hiss')) { const g = d.gain(0, d.near), noises = [-1, 1].map((s) => { const [p] = d.side(0.7 * s, [g]), f = d.pass('bandpass', s < 0 ? 330 : 420, 0.45, p), q = d.roam('hiss', [f], now, 0.7 + 0.06 * s); return { q, nodes: [f, ...(p === g ? [] : [p])] }; }); aloft = { g, turn(t) { for (const n of noises) n.q.turn(t); }, stop(t) { for (const n of noises) n.q.stop(t); setTimeout(() => { g.disconnect(); for (const n of noises) for (const x of n.nodes) x.disconnect(); }, 1000 * Math.max(0, t - d.ctx.currentTime) + 500); } }; }
+        if (aloft) { aloft.turn(now); aloft.g.gain.setTargetAtTime(WIND * windAloft(m.high, m.alone) * (0.85 + 0.3 * Math.sin(now * 0.9) * Math.sin(now * 0.37 + 2)), now, m.alone ? 0.7 : 0.3); }
+      },
+      fail(pan: number) { if (desk && here && !calm) desk.play('flyfail', { at: desk.ctx.currentTime + 0.04, gain: FLIGHT.fail, pan: 0.6 * pan, echo: 0.25 }); },
+      sting(place: number) { if (!desk) return; const [voice, gain] = stingOf(place); desk.play(voice, { gain, to: 'rack' }); },
+      stop() { if (!desk) return; jet.stop(undefined, 0.3); toGround(0.3); },
+    },
     /** The motor is lost, and the title says so. */
     lost() { if (desk && here) desk.play(TUNES[choices.lost][0], { gain: TUNES[choices.lost][1], echo: 0.12 }); },
   };

@@ -946,13 +946,15 @@ function start() {
   // what players share with each other (community.ts): its page is in the company window, and Share stands beside Save. Without a service there is neither
   const community = makeCommunity({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark ?? readMark(null) }), found: (then) => firm().edit(then), mark: (m, size) => logo(m, size), bench: () => ({ d: panel.design, codes: !panel.sandbox ? [panel.order.code] : panel.lesson ? [] : panel.jobs().filter((j) => sameMotor(j.d, panel.design)).map((j) => j.code), after: panel.after }), table: () => member().token, show: () => board.open('community'),
     open: (d, c) => { for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); panel.toSandbox(d, `This is a copy of ${c.name}.`, undefined, c); if (mode !== 'studio' || making) go('studio'); select(null); } });
-  // the weekly fly-off (flyoff.ts): its card is on the board, and its cut scene has a picture of its own. Its sound is that of the range: the motor of the player's rocket from lift-off on, as far away as the leader is high
-  const flySound = (d: MotorDesign): ShowSound | undefined => {
-    const b = burnBackOf(d), f = fire(d, { tempC: 20 }, b); if (f.burst) return undefined; const top = f.frames.reduce((x, y) => (y.F > x.F ? y : x)), most = noiseOf(d, jetOf(d, Math.max(0.3, top.p), top.throat)); let going = false;
+  // the weekly fly-off (flyoff.ts): its card is on the board, and its cut scene has a picture of its own. Its sound is made of the voices of the range (`film` in sound.ts): the jet is that of the player's own motor, or of the one on
+  // the bench, as many times as rockets burn. With less movement the chart stands in for the film, and only the knock for the podium is heard
+  const flySound = (own: MotorDesign | null, less: boolean): ShowSound | undefined => {
+    if (less) return { start() {}, frame() {}, pop() {}, stop() {}, sting: (place) => sound.film.sting(place) };
+    const d = own ?? panel.design, b = burnBackOf(d), f = fire(d, { tempC: 20 }, b), top = f.frames.reduce((x, y) => (y.F > x.F ? y : x)), most = noiseOf(d, jetOf(d, Math.max(0.3, top.p), top.throat)); let going = false, rockets = 1, lifted = false;
     return {
-      start() { going = true; sound.at(true); sound.launch({ f, rise: riseTime(d, portAt(b, 0)), litres: (portAt(b, 0) * d.grainLength) / 1e6, gamma: propOf(d).gamma, core: most.core, loud: loudOf(jetMix({ dB: loudness(most, 40, 60), hz: most.peakHz * pitchTo(60), core: most.core, dist: 40, share: 1, slow: 1, humidity: val('w-wet'), inside: false })) }, 0.001); },
-      frame(t, pace, dist) { if (!going) return; const g = t < f.burnTime ? frameAt(f, t) : f.frames[f.frames.length - 1], n = noiseOf(d, jetOf(d, Math.max(0.3, g.p), g.throat)); sound.frame({ t, speed: Math.min(1, pace), dist, dB: loudness(n, dist, 60), hz: n.peakHz * pitchTo(60), pan: 0, wet: val('w-wet'), modes: [], inside: false, hit: false, gone: false }); },
-      pop(pan) { sound.thing('panic.pop', 14, pan); }, stop() { if (!going) return; going = false; sound.still(0.3); sound.at(mode === 'range'); },
+      count() { sound.at(true); sound.film.count(); }, start(n) { rockets = n; lifted = false; },
+      frame(t, _pace, dist, now) { if (!going) { going = true; sound.at(true); } if (!lifted) { lifted = true; if (t < 0.6) sound.film.lift(rockets); } /* only at lift-off: a film that is taken up later has no ignitions */ sound.film.frame({ dB: loudness(most, dist, 60), hz: most.peakHz * pitchTo(60), core: most.core, dist, wet: val('w-wet'), ...now }); },
+      pop(pan) { sound.film.fail(pan); }, stop() { if (!going) return; going = false; sound.film.stop(); sound.at(mode === 'range'); }, sting: (place) => sound.film.sting(place),
     };
   };
   /** The cut scene of the fly-off is filmed at the range itself: it gets the scene, the camera and the picture for as long as it runs, and the loop of the page draws nothing of its own meanwhile. Afterwards everything is as it was. */
