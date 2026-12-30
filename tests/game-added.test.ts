@@ -31,7 +31,7 @@ const planned = (d: MotorDesign, n: number) => planOf(d, burnBackOf(d), termsOf(
 const PRINTED = ['maraging', 'titanium', 'inconel', 'ph174'], WIRED = ['titanium', 'maraging', 'inconel', 'ph174', 's4130', 'cdv', 'al2219'];
 
 test('the four usual routes plan as they did before there were the two: plans, bills, schedules, cases with their flaws and made batches', () => {
-  // the digest was taken with the code before the two routes, over the same motors. Version 7 of the orders, whose throat waits before it wears, moved it from 9383ef31ef39e3252a82; with the throats held as they were drawn both have the same digest. The wear by the throat and the heat of version 7 moved it once more, from 69f18ef8d3ca89331447: pressures and temperatures, and what follows from them (flaws that burst, losses, repairs); masses, prices of the rows and the flaws that are born stayed the same to the digit. Eight digits of every number: Node 22 and Node 24 differ in the last ones
+  // the digest was taken with the code before the two routes, over the same motors. Version 7 of the orders, whose throat waits before it wears, moved it from 9383ef31ef39e3252a82; with the throats held as they were drawn both have the same digest. The wear by the throat and the heat of version 7 moved it once more, from 69f18ef8d3ca89331447: pressures and temperatures, and what follows from them (flaws that burst, losses, repairs); masses, prices of the rows and the flaws that are born stayed the same to the digit. The evenly spread sample of the plan moved it from 1e91bf75c8be48c7ac76: the losses that a plan reads, and the days and the money that follow from them; the cases, the made batches and the prices of the rows are the same to the digit. Eight digits of every number: Node 22 and Node 24 differ in the last ones
   const out: string[] = [], text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? (Number.isFinite(q) ? +q.toPrecision(8) : String(q)) : q));
   for (const [od, L] of [[200, 860], [150, 440]]) for (const mat of ['d6ac', 'maraging', 's4130', 'titanium', 'aluminium', 'al2219', 'carbon']) {
     const d0 = sized(od, L, mat); for (const route of K.routesFor(mat)) for (const look of K.looksFor(route)) {
@@ -40,7 +40,7 @@ test('the four usual routes plan as they did before there were the two: plans, b
       for (let i = 0; i < 8; i++) out.push(text(K.newCase(d, K.makeOf(d), 77 + od, i, i % 2))); const made = P.manufacture(d, b, m, 4242 + od, 5); out.push(text([made.delivered, made.shop, made.days, made.bill.total, made.reports, made.units.map((u) => [u.truth, u.crack, u.notes, u.built])]));
     }
   }
-  assert.equal(out.length, 1848); assert.equal(createHash('sha256').update(out.join('\n')).digest('hex').slice(0, 20), '1e91bf75c8be48c7ac76');
+  assert.equal(out.length, 1848); assert.equal(createHash('sha256').update(out.join('\n')).digest('hex').slice(0, 20), '96442a8c07ed89d36921');
   for (const mat of Object.keys(CASE_METALS)) for (const r of K.routesFor(mat)) assert.ok(!K.isAdded(r), `${mat}: routesFor has the usual routes alone, for the rivals and the searches`);
 });
 
