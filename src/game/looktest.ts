@@ -35,6 +35,7 @@ import type { Tried } from './picker.ts';
 import { makeShelf } from './saved.ts';
 import { makeCompanyFile } from './companyfile.ts';
 import { makeChip } from './chip.ts';
+import { makeKeys } from './keys.ts';
 import { prizes } from './flyoff.ts';
 import { cashOf } from '../lib/game/workshop.ts';
 import { booksOf } from '../lib/game/company.ts';
@@ -1180,6 +1181,7 @@ function start() {
   // the phone's toolbar says that it goes on: an arrow in a fade at its cut edge, until the end is reached. And the find box, which stood at its far end, opens from a key in the header over the full width
   for (const bar of document.querySelectorAll<HTMLElement>('.tools')) { const more = h('button', { type: 'button', className: 'tools-more', textContent: '›', 'aria-label': 'More tools: scroll on', tabIndex: -1, onclick: () => bar.scrollBy({ left: 0.7 * bar.clientWidth, behavior: calmNow() ? 'auto' : 'smooth' }) }), at = () => bar.classList.toggle('at-end', bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 6); bar.append(more); bar.addEventListener('scroll', at, { passive: true }); addEventListener('resize', at); new MutationObserver(at).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'data-make'] }); setTimeout(at, 500); }
   { const box = $<HTMLInputElement>('find'), root = document.documentElement; $('b-find').onclick = () => { root.classList.add('finding'); box.focus(); box.select(); }; box.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== box) root.classList.remove('finding'); }, 150)); }
+  const keys = makeKeys({ contracts: () => $('b-board').click(), learn: () => $('b-learn').click(), guide: () => $('b-guide').click(), history: () => { if (mode === 'studio') $('b-history').click(); } }); $('b-keys').onclick = () => { $('settings').removeAttribute('open'); keys.open(); };
   const companyFile = makeCompanyFile($('cf'), { tell: (s) => tell(s), shut: () => $('settings').removeAttribute('open') });
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });

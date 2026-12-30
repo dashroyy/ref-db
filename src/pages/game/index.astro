@@ -76,6 +76,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
           </details>
           <h2 class="keys">Keys</h2>
           <dl class="keys"><div><dt>1, 2, 3</dt><dd>Design, Make, Fire</dd></div><div><dt>Space</dt><dd>Fire, on the range. Again: skip the count</dd></div><div><dt>Ctrl + Enter</dt><dd>The blue key in Design and Make: check, go on</dd></div><div><dt>Ctrl + Z</dt><dd>Undo a change</dd></div><div><dt>/</dt><dd>Find a choice or a size</dd></div><div><dt>Arrows</dt><dd>Turn the picture that you clicked</dd></div><div><dt>+ and −</dt><dd>Zoom it</dd></div><div><dt>0</dt><dd>Go back to its first view</dd></div></dl>
+          <button type="button" id="b-keys" title="A card of every key of the game (key ?)">All keys <kbd>?</kbd></button>
           <p><a href={`${site}licences.txt`} target="_blank" rel="noopener">Typefaces, symbols and libraries by others</a></p>
         </div></details>
       </div>
@@ -964,6 +965,10 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   /* the phone's toolbar: what is used most first, and a fade with an arrow at the cut edge that goes when the end is reached */
   .phone .tools.studio > .set[data-name='Design'] { display: contents; } .phone .tools.studio > .set[data-name='Edit'] { order: -4; } .phone .tools.studio :is(#b-save, #b-shelf) { order: -3; } .phone .tools.studio #b-start { order: -2; } .phone .tools.studio :is(#b-post, #b-study) { order: 8; } .phone .tools.studio > .set[data-name='Design'] > button { flex: none; margin: 0.4rem 0 0.4rem 0.6rem; } .phone .tools.studio #b-study { margin-right: 0.6rem; }
   .tools-more { display: none; } .phone .tools-more { display: flex; position: sticky; right: 0; order: 99; flex: none; align-self: stretch; width: 4.4rem; height: auto !important; min-width: 0 !important; margin-left: -4.4rem; padding: 0 0 0 1.6rem; justify-content: flex-end; align-items: center; border: 0; border-radius: 0; background: linear-gradient(90deg, transparent, var(--panel) 55%); color: var(--ink); font: 400 2.4rem/1 var(--ui); } .phone .tools.at-end .tools-more { display: none; }
+  /* the card of keys */
+  #keycard { width: min(96rem, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); } .keys-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 3.2rem; } .keys-g h3 { margin: 0.8rem 0 0.4rem; } .keys-g dl { display: block; margin: 0; } .keys-g dl > div { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: baseline; min-height: 3rem; border-bottom: 1px solid var(--line); } .keys-g :is(dt, dd) { margin: 0; padding: 0.4rem 0; border: 0; min-height: 0; text-align: left; } .keys-g dt { color: var(--muted); font-size: var(--small); } .keys-g dd { color: var(--ink); }
+  kbd { display: inline-block; min-width: 2.2rem; padding: 0.1rem 0.5rem; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 3px; background: var(--field); color: var(--ink); font: 500 var(--small)/1.4 var(--ui); text-align: center; } #keycard .hint { margin: 1.4rem 0 0; } .phone .keys-g { grid-template-columns: minmax(0, 1fr); }
+  #settings #b-keys { display: flex; width: calc(100% - 2 * var(--pad)); justify-content: space-between; } :is(.phone, .touch) #settings #b-keys { display: none; }
   #state .earlier { display: inline; color: var(--muted); font-size: inherit; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
