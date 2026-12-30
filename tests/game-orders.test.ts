@@ -1,11 +1,13 @@
 import { USES } from '../src/lib/game/contractwords.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTRACT, bidOf, burnBackOf, deliver, fireOne, linesOf, review, toContract, type Order } from '../src/lib/game/contract.ts';
+import { CONTRACT, SCATTER, bidOf, burnBackOf, caseLimit, deliver, fireOne, linesOf, review, toContract, type Order } from '../src/lib/game/contract.ts';
 import { setMake, stream, type Look, type RouteKey } from '../src/lib/game/make.ts';
 import { drawOrder } from '../src/lib/game/desk.ts';
 import { compare, weighed } from '../src/lib/game/score.ts';
-import { fire, propOf, type MotorDesign } from '../src/lib/game/motor.ts';
+import { bondOf } from '../src/lib/game/heat.ts';
+import { planOf, termsOf } from '../src/lib/game/making.ts';
+import { fire, metalOf, propOf, type MotorDesign } from '../src/lib/game/motor.ts';
 import { BOOST, BRIEFS, CUSTOMERS, GENERATOR, LEVELS, SUSTAIN, briefOf, codeFor, codeOf, demandsIn, dailyOf, dailyOrder, makeOrder, offers, offersOf, orderSteps, readCode, sizeMotor, startFor, type Brief, type BriefKey, type Idea, type Level } from '../src/lib/game/orders.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
 import { wordFor } from '../src/lib/game/words.ts';
@@ -26,6 +28,15 @@ test('sixty orders of all levels are sound: the rival meets every line with room
     for (const l of linesOf(o)) { assert.ok(wordFor(l.label), l.label); assert.ok(!/undefined|NaN|\d{6}/.test(l.limit), l.limit); }
   }
   assert.equal(new Set(ORDERS.map((o) => o.brief)).size, 12, 'every kind of order comes up'); const bored = ORDERS.map((o) => `${o.rival.design.caseMat}/${o.rival.design.make!.route}`); assert.ok(new Set(bored).size >= 7, [...new Set(bored)].join()); assert.equal(new Set(ORDERS.map((o) => o.code)).size, 60);
+});
+
+/** Of the first 360 orders those whose rival passed its limit with insulation that holds 90%, before the rule was kept for every kind: end burners, first motors, and a few others. With the draw to begin at, which saves the search; an order that comes later than that is found all the same. */
+const HOT: [string, number][] = [['3-km8mr', 11], ['2-vxjky', 3], ['3-jdu24', 35], ['2-5wmkl', 14], ['3-t10f8', 5], ['2-9ax7k', 3], ['1-fvvlh', 8], ['1-ll514', 3], ['2-pwdcg', 37], ['1-5vw4t', 13], ['3-3r9o8', 39], ['1-ex7kk', 5], ['2-y3zdp', 22], ['3-92429', 15], ['2-5w867', 3], ['2-g91xn', 7], ['1-8l9h0', 2], ['3-36yp4', 16], ['1-rh8u0', 3], ['2-q5zc9', 4], ['1-7jfkp', 1], ['3-eyy6l', 16], ['1-kx3rn', 10], ['3-xkuzi', 6], ['1-vd2bn', 2], ['3-kx0kj', 39], ['1-98p6f', 1]];
+test('every rival stays under its limit with insulation that holds only 90% as well as drawn, and loses fewer than 1 in 100 to heat', () => {
+  for (const o of [...ORDERS, ...HOT.map(([code, from]) => { const c = readCode(code)!, steps = orderSteps(c.level, c.seed, from); for (;;) { const s = steps.next(); if (s.done) return s.value; } })]) {
+    const d = o.rival.design, bb = burnBackOf(d), b = bondOf(d, { ...fire(d, { tempC: o.tHot, holds: true }, bb), insul: 1 - 2 * SCATTER.insul }, metalOf(d).heat), limit = caseLimit(d, o); assert.ok(b.peak <= limit, `${o.code} ${o.brief}: ${b.peak} °C, limit ${limit}`);
+    const lost = planOf(d, bb, termsOf(null, o)).risk.by.heat; assert.ok(lost < 0.01, `${o.code} ${o.brief}: ${lost} lost to heat`);
+  }
 });
 
 test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {

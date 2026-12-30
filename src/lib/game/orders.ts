@@ -196,6 +196,15 @@ function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] 
   });
 }
 
+/** A motor that is sized already, with as much more insulation as SPARE asks for: its length and its throat still changed after the insulation was sized. Null where the thickest that the case has room for does not do, or if it does not come to an end. */
+function sparedFor(d: MotorDesign, bb: BurnBack, tHot: number, limit: number): MotorDesign | null {
+  for (let n = 0; n < 5; n++) {
+    const b = bondOf(d, { ...fire(d, { tempC: tHot, holds: true }, bb), insul: SPARE }, metalOf(d).heat), over = ([['insulation', b.tube.peak], ['hotInsulation', b.early?.peak ?? 0], ['endInsulation', b.ends.peak]] as const).filter(([, at]) => at > 0.997 * limit); if (!over.length) return d;
+    for (const [key, at] of over) { const was = d[key] ?? 2 * d.insulation; d = put(d, key, up(was * ((at - tHot) / (0.99 * limit - tHot)) ** 0.7, 0.1)); if (d[key]! <= was) return null; }
+    bb = quick(d);
+  }
+  return null;
+}
 /** One try: draw a rival, size it, fire it. Null if it is not a sound motor. */
 function draft(level: Level, seed: number, go: number): Order | null {
   const key = briefOf(level, seed), B: Brief = BRIEFS[key], r = stream(seed, level, 2, go), s = LEVELS[level].slack, { title, text, why } = USES[key][Math.floor(stream(seed, level, 3)() * USES[key].length)];
@@ -208,7 +217,7 @@ function draft(level: Level, seed: number, go: number): Order | null {
   const [least, highest] = B.load ?? [0.5, 1.6], task: Task = { od, impulse: 75e3 * (od / 200) ** 3 * (least + (highest - least) * r()), tCold, tHot, burstFactor: burstFactor * (1.02 + 0.04 * r()), tCase: more.includes('skin') ? Math.min(0.93 * most, tHot + 20 + 25 * r()) : (0.88 + 0.08 * r()) * most, exit: 0.46 + 0.2 * r(), liner: 0.0075 * od, holds: SPARE }; // a rival does not trust a very thin sheet of rubber
   // only one drawing in five of a charge with two shapes has two levels that are far enough apart. A look at each before it is sized takes a tenth of the time
   if (two) { const looks = () => { const d = sizeMotor(idea, task, 0), q = d && twoLevels(fire(d, { tempC: 20, holds: true }, quick(d))); return !!q && q.boost > BOOST[level] + 0.2 && q.sustain < 0.96 * SUSTAIN; }; let go = 0; while (!looks()) { if (++go > 14) return null; Object.assign(idea, { two: undefined }, portFor(r, B.ports)); } }
-  let d = sizeMotor(idea, task); if (!d) return null; if (d.wall < thinnest(d, route)) d = put(d, 'wall', up(thinnest(d, route), 0.05)); const bb = burnBackOf(d, FINE), limits: Order = { ...PLAIN, od, tCold, tHot, tCase, extra: special.map((k) => ({ key: k, limit: k === 'burnMin' || k === 'boost' || k === 'tail' ? 0 : 1e9 })) }, seen = review(d, bb, limits), is = (k: string) => seen.checks.find((c) => c.key === k)!.is, range = propOf(d).range;
+  let d = sizeMotor(idea, task); if (!d) return null; if (d.wall < thinnest(d, route)) d = put(d, 'wall', up(thinnest(d, route), 0.05)); let bb = burnBackOf(d, FINE); const spared = sparedFor(d, bb, tHot, most); if (!spared) return null; if (spared !== d) { d = spared; bb = burnBackOf(d, FINE); } const limits: Order = { ...PLAIN, od, tCold, tHot, tCase, extra: special.map((k) => ({ key: k, limit: k === 'burnMin' || k === 'boost' || k === 'tail' ? 0 : 1e9 })) }, seen = review(d, bb, limits), is = (k: string) => seen.checks.find((c) => c.key === k)!.is, range = propOf(d).range;
   if (!seen.pass || is('port') < 2.1 || is('nozzle') < 0.42 || (!two && is('area') > 2) || is('burst') < 1.01 * burstFactor || is('burst') > 1.2 * burstFactor || seen.hot.peak > Math.min(16, range[1]) || seen.nominal.peak < range[0] || d.grainLength > (end ? 2.6 : 9) * od || d.grainLength < (end ? 0.8 : 1.5) * od) return null;
   if (two && (is('boost') < 1.03 * BOOST[level] || is('sustain') > 0.985 * SUSTAIN)) return null;
   // the lines, round what this motor does
