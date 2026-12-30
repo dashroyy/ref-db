@@ -81,3 +81,10 @@ test('what would make it easier goes the way of what is missed: a shorter burn f
   assert.match(says({ time: 40 }, miss('burnMin', 'Action time, at least')), /burn time .*\. A shorter burn or a wider case/); assert.match(says({ time: 0.6 }, miss('burnMax', 'Action time, at most')), /\. A longer burn would/); assert.match(says({ time: 60 }, miss('heat', 'Case temperature')), /A shorter burn/);
   assert.match(says({}, miss('burst', 'Burst')), /More time, more length/); assert.match(says({ time: 60 }), /Ask for a shorter one/); assert.match(says({}), /a little more time/); assert.match(says({ od: 100, impulse: 16, time: 0.7 }), /a little more time/); assert.ok(![40, 60, 0.6].some((time) => /\.\./.test(says({ time }, miss('burnMin', 'Action time')))));
 });
+
+test('on a phone the form of the helper stands in two columns: no other rule widens its gap', async () => {
+  // the question of the rack is an .ask too. Its rule once stood bare, and its wider gap pushed the second field of each row of this form to a row of its own
+  const { readFileSync } = await import('node:fs'), css = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'), bare = [...css.matchAll(/(^|[;}]) *\.ask \{([^}]*)\}/gm)].map((m) => m[2]);
+  assert.equal(bare.length, 1, 'one rule for .ask alone: the form'); const gap = /gap: 1rem ([\d.]+)rem/.exec(bare[0])!, half = /\.phone \.ask label, \.phone \.ask label:has\(select\) \{ width: calc\(50% - ([\d.]+)rem\); \}/.exec(css)!;
+  assert.ok(gap && half); assert.ok(2 * Number(half[1]) >= Number(gap[1]), 'two fields and the gap between them fit the width'); assert.match(css, /#unit > \.ask \{ display: flex; align-items: center; gap: 1rem 2rem; \}/);
+});

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { burnBackFor, fire, type Firing, type MotorDesign } from '../src/lib/game/motor.ts';
 import { SANDBOX } from '../src/lib/game/contract.ts';
-import { LONG, RUSH, endOf, paceAt, sights } from '../src/lib/game/acoustics.ts';
+import { AGAIN, LONG, RUSH, SOON, endOf, mayRunThrough, paceAt, sights } from '../src/lib/game/acoustics.ts';
 import { jetOf, noiseOf } from '../src/lib/game/exhaust.ts';
 import { crowdOf, joined } from '../src/game/plume.ts';
 import { burnBack3, type Length } from '../src/lib/grain3d.ts';
@@ -66,4 +66,12 @@ test('the static-firing page: the numbers of the boost and sustain motor and of 
   says(`The thrust is ${(thrust / 1000).toFixed(2)} kN`, `error of ${(500 / thrust).toFixed(1)}%`, `the ${e.m.toFixed(1)} kg of propellant that leaves is ${(e.m * 9.80665).toFixed(0)} N, which is ${((100 * e.m * 9.80665) / thrust).toFixed(0)}% of the thrust`); near(e.at.at(-1)!.t, 75, 0.002, 'burn time');
   // F ÷ p does not change when the burning area grows, and climbs with the throat
   assert.ok(A > 1.07 && readTrace({ t: T, y: P }).burnTime > 8);
+});
+
+test('a burn may be run through from ten seconds, and one that has been watched before from four', async () => {
+  assert.ok(AGAIN < SOON && SOON < LONG, 'sooner than before, and sooner still the second time'); assert.equal(mayRunThrough(SOON, false), false); assert.equal(mayRunThrough(SOON + 0.1, false), true); assert.equal(mayRunThrough(16.6, false), true, 'the seventeen seconds of a campaign motor');
+  assert.equal(mayRunThrough(6, false), false, 'a first firing of six seconds is watched'); assert.equal(mayRunThrough(6, true), true, 'the same six seconds a second time need not be'); assert.equal(mayRunThrough(AGAIN, true), false); assert.equal(mayRunThrough(1.5, true), false, 'nothing to gain on a short one');
+  // the page: the key is offered by this rule, a firing counts as watched when it has ended, and only the player's own contract motor is remembered
+  const { readFileSync } = await import('node:fs'), page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8');
+  assert.match(page, /const rushable = \(\) => !!firing && mayRunThrough\(firing\.burnTime, shot === 'own' && !panel\.sandbox && watched_\.has\(panel\.order\.code\)\) && t > 0 && t < firing\.burnTime - 2 && !range\.burst;/); assert.match(page, /const f = firing!; if \(shot === 'own' && !panel\.sandbox\) watched_\.add\(panel\.order\.code\);/);
 });

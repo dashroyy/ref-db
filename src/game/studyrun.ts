@@ -1,6 +1,7 @@
 // Runs a design study beside the page: a few workers share its motors, a few at a time, and the page never waits. First every motor is fired and checked, the coarse picture before the fine one, and
 // then the batch of each is planned. A browser without workers does the same on the page, one motor at a time with a breath between.
 import { answer, checkAt, spotsOf, type Answer, type Ask, type Job, type Spot, type Step } from '../lib/game/study.ts';
+import { cue } from './sound/cue.ts';
 import { tally } from './found.ts'; // it tells the page, so only where there is one: the tests run a study without
 
 const MOST = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)), AT_ONCE = 3; // workers, and motors for each before it answers
@@ -17,7 +18,7 @@ export function makeRunner(heard: (r: Run) => void) {
   const next = (): Job | null => {
     if (!run || run.state !== 'going') return null; const q: Job = { n: run.n, check: check.splice(0, AT_ONCE), plan: [], trace: run.ask.kind !== 'two' }; if (!q.check.length) q.plan = plan.splice(0, AT_ONCE).map((s) => ({ s: { i: s.i, j: s.j }, d: s.d!, pass: s.pass })); return q.check.length || q.plan.length ? q : null;
   };
-  const over = () => { if (run?.state === 'going' && !check.length && !plan.length && !out) { run.state = 'done'; run.ms = performance.now() - began; if (typeof window === 'object') tally('study'); } };
+  const over = () => { if (run?.state === 'going' && !check.length && !plan.length && !out) { run.state = 'done'; run.ms = performance.now() - began; if (typeof window === 'object') { tally('study'); cue('ready'); } } };
   const end = (r: Run) => { r.state = 'stopped'; r.ms = performance.now() - began; check = []; plan = []; };
   const feed = (h: Hand) => {
     if (h.busy) return; const q = next(); if (!q) return; h.busy = true; out++; const r = run!; if (h.knows !== r.n) { q.ask = r.ask; h.knows = r.n; }

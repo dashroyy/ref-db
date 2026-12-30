@@ -62,9 +62,11 @@ export type LayKey = keyof typeof LAYS;
 /** How two letters stand. Not said: side by side. */
 export const DUOS = { lock: { name: 'Interlocked' }, join: { name: 'Joined' }, stack: { name: 'Stacked' }, step: { name: 'Large and small' }, cut: { name: 'Cut through' } };
 export type DuoKey = keyof typeof DUOS;
-/** What goes round the frame. */
-export const RIMS = { line: { name: 'Outer line' }, heavy: { name: 'Heavy outer line' }, stitch: { name: 'Stitched' }, studs: { name: 'Rivets' } };
+/** What goes round the frame. `won`: it opens for the winner of a weekly fly-off (flyoff.ts): the logo maker shows it with a lock until then. A page or a service from before them leaves it out, and draws the logo without it. */
+export const RIMS = { line: { name: 'Outer line' }, heavy: { name: 'Heavy outer line' }, stitch: { name: 'Stitched' }, studs: { name: 'Rivets' }, laurel: { name: 'Laurel wreath', won: true }, stars: { name: 'Ring of stars', won: true }, ribbon: { name: 'Champion’s ribbon', won: true } } satisfies Record<string, { name: string; won?: true }>;
 export type RimKey = keyof typeof RIMS;
+/** Is this one of those that a fly-off opens? */
+export const wonRim = (k: RimKey | undefined): boolean => !!k && (RIMS[k] as { won?: true }).won === true;
 /** What stands under the name. */
 export const TRIMS = { rule: { name: 'Line' }, twin: { name: 'Two lines' }, stripes: { name: 'Stripes' }, hazard: { name: 'Hazard stripe' }, chevrons: { name: 'Chevrons' }, ends: { name: 'Line with a gap' } };
 export type TrimKey = keyof typeof TRIMS;
@@ -146,7 +148,33 @@ function pairOf(kind: DuoKey, [one, two]: string[], F: Face, s: number, x: numbe
   if (kind === 'join') { const a = at(one, 1.16, -0.21, 0.58 * c, 0), b = at(two, 1.16, 0.21, 0.58 * c, 1); return [{ ...a, cut: [hole(b, 0.6 * GAP)] }, b]; }
   const a = at(one, 1.22, -0.17, 0.61 * c - 0.17, 0), b = at(two, 1.22, 0.17, 0.61 * c + 0.17, 1); return [{ ...a, cut: [hole(b, 0.75 * GAP, `M-9-9H45V${y}H-9z`)] }, { ...b, cut: [hole(a, 0.75 * GAP, `M-9 ${y}H45V45H-9z`)] }]; // each goes over the other once
 }
+// ---- what a winner puts round a frame: a wreath, a ring of stars, a prize ribbon. Each is worked out once, as paths in the box of 36 ----
+const n2 = (v: number) => +v.toFixed(2), ray = (cx: number, cy: number, r: number, a: number) => `${n2(cx + r * Math.sin(a))} ${n2(cy - r * Math.cos(a))}`; // an angle is counted from straight up, clockwise
+/** Two branches of laurel, from the foot up both sides and open at the top: seven pairs of leaves on each, and the two stems. */
+const LAUREL = (() => {
+  const R = 14.3, leaves: string[] = [], leaf = (x: number, y: number, a: number, L: number, w: number) => { const c = Math.sin(a), s = -Math.cos(a), at = (u: number, v: number) => `${n2(x + u * c - v * s)} ${n2(y + u * s + v * c)}`; return `M${at(0, 0)}Q${at(0.45 * L, w)} ${at(L, 0)}Q${at(0.45 * L, -w)} ${at(0, 0)}z`; };
+  for (const side of [-1, 1]) for (let i = 0; i < 7; i++) { const a = Math.PI - side * (0.2 + 0.37 * i), x = 18 + R * Math.sin(a), y = 18 - R * Math.cos(a), up = a - side * Math.PI / 2, L = 5 - 0.2 * i; leaves.push(leaf(x, y, up - side * 0.62, L, 1.2), leaf(x, y, up + side * 0.5, 0.84 * L, 1.05)); } // one leaf leans out and one in, and they get smaller towards the tips
+  const end = Math.PI - 0.2 - 0.37 * 6.6; return { leaves: leaves.join(''), stems: `M${ray(18, 18, R, Math.PI - 0.06)}A${R} ${R} 0 0 1 ${ray(18, 18, R, 2 * Math.PI - end)}M${ray(18, 18, R, Math.PI + 0.06)}A${R} ${R} 0 0 0 ${ray(18, 18, R, end)}`, tie: `M16.600 ${n2(18 + R - 0.8)}H19.400V${n2(18 + R + 1.4)}H16.600z` };
+})();
+const starAt = (cx: number, cy: number, r: number) => Array.from({ length: 10 }, (_, i) => `${i ? 'L' : 'M'}${ray(cx, cy, i % 2 ? 0.42 * r : r, (i * Math.PI) / 5)}`).join('') + 'z';
+/** Twelve stars on a ring. */
+const STARS = Array.from({ length: 12 }, (_, i) => starAt(18 + 15.4 * Math.sin((i * Math.PI) / 6), 18 - 15.4 * Math.cos((i * Math.PI) / 6), 2.05)).join('');
+/** A prize ribbon: a pleated rosette, with two tails that hang from it. The frame stands on its inner disc. */
+const ROSETTE = (() => {
+  const cx = 18, cy = 15.2, R = 12.4, n = 18, bump = (R * Math.PI) / n; let edge = `M${ray(cx, cy, R, 0)}`; for (let i = 1; i <= n; i++) edge += `A${n2(bump)} ${n2(bump)} 0 0 1 ${ray(cx, cy, R, (2 * Math.PI * i) / n)}`;
+  const pleats = Array.from({ length: n }, (_, i) => `M${ray(cx, cy, 9.6, (2 * Math.PI * i) / n)}L${ray(cx, cy, R, (2 * Math.PI * i) / n)}`).join('');
+  return { cx, cy, edge: `${edge}z`, pleats, inner: 9.6, tails: 'M11.400 23L17.600 25.600L13.800 35.800L11.400 32.800L7.600 34.400zM24.600 23L18.400 25.600L22.200 35.800L24.600 32.800L28.400 34.400z', bars: 'M12.700 27.400L9.600 33.600M23.300 27.400L26.400 33.600' };
+})();
+/** The logo inside one of them: the frame smaller, and what goes round it. `A`, `B`: its two colours as paint. */
+function wonLayers(m: Mark, ground: string): Layer[] {
+  const [A, two] = paintsOf(m), B = two ?? WHITE, seen = (c: string) => contrast(c, ground) >= 2.2, round = two !== undefined && seen(B) ? B : tintOn(A, ground, 2.8), at = { x: 0, y: 0, k: 1 }, inside = (k: number, cx: number, cy: number, on: string): Layer => ({ all: layersOf({ ...m, rim: undefined }, on), ...at, m: [k, 0, 0, k, cx - 18 * k, cy - 18 * k] });
+  if (m.rim === 'laurel') return [{ d: LAUREL.stems, ...at, line: round, wide: 0.7, round: true }, { d: LAUREL.leaves, ...at, fill: round }, { d: LAUREL.tie, ...at, fill: round }, inside(0.62, 18, 17.4, ground)];
+  if (m.rim === 'stars') return [{ d: STARS, ...at, fill: round }, inside(0.68, 18, 18, ground)];
+  const cloth = seen(A) ? A : tintOn(A, ground, 2.8), disc = contrast(B, cloth) >= 1.6 ? B : onTop(cloth), r = ROSETTE.inner, fold = blend(cloth, lum(cloth) < 0.18 ? WHITE : BLACK, 0.28); // the ribbon in the first colour, its middle in the second, and the frame on that
+  return [{ d: ROSETTE.tails, ...at, fill: cloth }, { d: ROSETTE.bars, ...at, line: disc, wide: 1.1 }, { d: ROSETTE.edge, ...at, fill: cloth }, { d: ROSETTE.pleats, ...at, line: fold, wide: 0.45 }, { d: `M${n2(ROSETTE.cx - r)} ${ROSETTE.cy}A${r} ${r} 0 1 0 ${n2(ROSETTE.cx + r)} ${ROSETTE.cy}A${r} ${r} 0 1 0 ${n2(ROSETTE.cx - r)} ${ROSETTE.cy}z`, ...at, fill: disc }, inside(0.47, ROSETTE.cx, ROSETTE.cy, disc)];
+}
 export function layersOf(m: Mark, ground = PAPER): Layer[] {
+  if (wonRim(m.rim)) return wonLayers(m, ground); // these go round a symbol without a frame too
   if (m.rim && m.shape !== 'bare') { // the frame gets smaller, and something goes round it
     const all = layersOf({ ...m, rim: undefined }, ground), d = SHAPES[m.shape].d, A = paintsOf(m)[0], line = tintOn(A, ground, 2.8), solid = (m.fill ?? 'line') !== 'line', off = 18 * (1 - RIM), B = paintsOf(m)[1] ?? WHITE, band: Layer = { d, x: 0, y: 0, k: 1 };
     const round: Layer[] = m.rim === 'line' ? [{ ...band, line, wide: 1.2 * wideOf(m) }] : m.rim === 'heavy' ? [{ ...band, line, wide: 2.4 * wideOf(m) }] : [{ ...band, ...(solid ? { fill: A } : {}), line, wide: 1 }, { ...band, x: 1.35, y: 1.35, k: 0.925, line: solid ? (contrast(A, B) >= 2 ? B : onTop(A)) : line, ...(m.rim === 'stitch' ? { wide: 0.9, dash: [2.1, 1.5] } : { wide: 1.35, dash: [0, 3.5], round: true }) }]; // a wide border, with its thread or its rivets on it

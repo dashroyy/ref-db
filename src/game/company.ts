@@ -10,7 +10,7 @@
 //   line(order, money, one)  what a delivery came to, for the debrief, with a button for its statement
 import { dayOf, holds, type Career } from '../lib/game/career.ts';
 import { knownTo } from '../lib/game/next.ts';
-import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, broughtOf, lossOf, growthOf, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money } from '../lib/game/company.ts';
+import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, broughtOf, countAt, lossOf, growthOf, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money } from '../lib/game/company.ts';
 import type { Order } from '../lib/game/contract.ts';
 import type { Room } from '../lib/game/livery.ts';
 import { oneIn } from '../lib/game/making.ts';
@@ -19,11 +19,12 @@ import { PANEL, PAPER } from '../lib/game/mark.ts';
 import { CUSTOMERS, readCode, type CustomerKey } from '../lib/game/orders.ts';
 import { medal, nameOf, type makeOrders } from './board.ts';
 import { badge, letterhead } from './brand.ts';
-import { h } from './dom.ts';
+import { countTo, h } from './dom.ts';
 import { logo, named, whole } from './logo.ts';
 import { makeWindow } from './report.ts';
 import { shop } from './workshop.ts';
 import { cashOf, machineOf, soldFor, spentOn, type Deal } from '../lib/game/workshop.ts';
+import { prizes } from './flyoff.ts'; // the prize money of the weekly fly-offs: it is in the accounts, and in the cash that buys machines
 
 /** What the board lends to the pages of the company. `codes`: the orders on the player's desk, the one on the bench first. */
 export interface FirmHooks { career(): Career; orders: ReturnType<typeof makeOrders>; codes(): string[]; kept(): boolean; /** The motor on the bench: its own name, and the room for a name on its case. */ bench(): { own: string; room: Room } }
@@ -43,11 +44,13 @@ function makeFirm() {
 
   // ---- the name and the logo ----
   let naming: ReturnType<typeof makeWindow> | null = null, settle: () => void = () => {}; const since = () => [dayOf(), ...career().done.map((r) => r.when.slice(0, 10)).filter((d) => d > '2000')].sort()[0]; // a player from before the companies has had one all along
+  /** Said over the window when the game opens it before the first contract of a company without a name, as after “Begin the campaign”. */
+  const WHY_NAME = 'First a name for your company. It stands on your motors, on your reports and on the weekly table. Skip it, and you can name it later under Contracts.';
   const ask = (first: boolean, then?: () => void) => {
     if (!naming) { naming = window_('firm', ''); naming.box.addEventListener('close', () => settle()); } const win = naming, was = read(), founded = was?.founded || since(); let saved = false; win.box.querySelector('h2')!.textContent = was?.name ? 'Name and logo' : 'Your company';
     settle = () => { settle = () => {}; if (!saved && !read()) put(blank(since())); then?.(); }; const wait = h('p', { className: 'hint mk-wait', role: 'status' }, 'One moment …'); win.body.replaceChildren(wait); win.open(); // skipped, or closed: it is not asked again
     void import('./maker.ts').then(({ makeMaker }) => { // it is large, and most visits do without it: so it is fetched when it is wanted
-      if (!wait.isConnected || !win.box.open) return; const made = makeMaker({ start: was?.name ? was : null, known: !!was?.name, first, blank: titleOf(null), year: founded.slice(0, 4), paper: (name, m) => paper({ name, mark: m, founded }), bench: () => hooks?.bench() ?? null, save: (name, m) => { saved = true; put({ name, mark: m, founded }); win.close(); }, cancel: () => win.close() }); win.body.replaceChildren(made.form); made.shown();
+      if (!wait.isConnected || !win.box.open) return; const made = makeMaker({ start: was?.name ? was : null, known: !!was?.name, first, blank: titleOf(null), year: founded.slice(0, 4), paper: (name, m) => paper({ name, mark: m, founded }), bench: () => hooks?.bench() ?? null, save: (name, m) => { saved = true; put({ name, mark: m, founded }); win.close(); }, cancel: () => win.close() }); win.body.replaceChildren(...(first ? [h('p', { className: 'hint mk-why' }, WHY_NAME)] : []), made.form); made.shown(); // opened by the game and not by the player: one line says why
     }, () => { wait.textContent = 'This window could not be loaded. Load the page again, and open it once more.'; });
   };
 
@@ -73,7 +76,8 @@ function makeFirm() {
   const line = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, m: Money, one?: number) => {
     const books = ledgerOf(career()).find((e) => e.code === o.code)?.money, stands = !books || books.when === m.when, net = netOf(m), brought = broughtOf(m, one), note = stands ? (m.taken ? '' : 'Deliver the contract after all, and this loss goes out of the books.') : `The books keep one delivery for each contract, the one with the best score. For this contract that is the one of ${short(books!.when)}, with a result of ${pounds(netOf(books!))}.`;
     const loss = lossOf(m, career().done.length <= EARLY); // the first orders of a company are small, and a loss there is normal: the line is not red, and says what brings a profit
-    return h('div', { className: 'co-line' }, h('p', {}, h('b', { className: net < 0 && !loss.mild ? 'bad' : '' }, brought.head), ` ${brought.why}`, ...(loss.tip ? [h('span', { className: 'profit', 'data-k': 'profit' }, ` ${loss.tip}`)] : []), ...(note ? [` ${note}`] : [])), h('button', { type: 'button', textContent: 'Statement', onclick: () => statement({ code: o.code, title: o.title, customer: o.customer, level: o.level, when: m.when, money: m, total: m.total, medal: null }, note) }));
+    const sum = /^(.*?)(£[\d,]+)(.*)$/.exec(brought.head), fig = h('span', { className: 'n' }, sum?.[2] ?? ''); if (sum && net) countTo(fig, 0, Math.abs(net), (v) => (v === Math.abs(net) ? sum[2] : pounds(10 * Math.round(v / 10))), countAt); // the result runs up as it is read: money that arrives, or goes
+    return h('div', { className: 'co-line' }, h('p', {}, h('b', { className: net < 0 && !loss.mild ? 'bad' : '' }, ...(sum ? [sum[1], fig, sum[3]] : [brought.head])), ` ${brought.why}`, ...(loss.tip ? [h('span', { className: 'profit', 'data-k': 'profit' }, ` ${loss.tip}`)] : []), ...(note ? [` ${note}`] : [])), h('button', { type: 'button', textContent: 'Statement', onclick: () => statement({ code: o.code, title: o.title, customer: o.customer, level: o.level, when: m.when, money: m, total: m.total, medal: null }, note) }));
   };
 
   // ---- the accounts ----
@@ -81,10 +85,10 @@ function makeFirm() {
     const c = career(), b = booksOf(c), g = growthOf(c), all = ledgerOf(c), bank = bankSays(b), row = (a: string, v: string, cls = '') => h('tr', { className: cls }, h('th', { scope: 'row' }, a), h('td', { className: 'n' }, v)), codes = (hooks?.codes() ?? []).filter((k) => !c.done.some((r) => r.code === k && (r.money || holds(r)))), book = h('td', { className: 'n' }, codes.length ? '…' : '£0'), count = h('small', {}, many(codes.length, 'contract')), FIRST = 12;
     // the orders in hand are made again to know what they pay: one after the other, beside the page
     let sum = 0, motors = 0, known = 0; const some = codes.slice(0, FIRST); for (const code of some) { const q = readCode(code); if (q) hooks!.orders.ask(q.level, q.seed, (o) => { sum += payOf(o) * o.qty; motors += o.qty; if (++known < some.length) return; book.textContent = `${codes.length > FIRST ? 'over ' : ''}${pounds(sum)}`; count.textContent = `${many(codes.length, 'contract')}, ${codes.length > FIRST ? 'over ' : ''}${many(motors, 'motor')}`; }); }
-    const w = shop().all, cash = cashOf(b.result, w), book_ = [...all.map((e) => ({ when: e.when, e, deal: null as Deal | null })), ...w.deals.map((deal) => ({ when: deal.when, e: null, deal }))].sort((x, y) => (x.when < y.when ? 1 : x.when > y.when ? -1 : 0)); // what was bought and sold for the workshop stands between the contracts, by its date
+    const w = shop().all, won = prizes(), cash = cashOf(b.result + won, w), book_ = [...all.map((e) => ({ when: e.when, e, deal: null as Deal | null })), ...w.deals.map((deal) => ({ when: deal.when, e: null, deal }))].sort((x, y) => (x.when < y.when ? 1 : x.when > y.when ? -1 : 0)); // what was bought and sold for the workshop stands between the contracts, by its date
     const need = !g.next ? '' : [g.next.contracts ? many(g.next.contracts, 'more contract') : '', g.next.customers ? `${many(g.next.customers, 'more customer')}` : ''].filter(Boolean).join(' and ');
     body.replaceChildren(h('article', { className: 'sheet accounts' }, paper(read() ?? blank()),
-      h('div', { className: 'co-two' }, h('section', {}, h('h3', {}, 'Accounts'), h('table', { className: 'money' }, h('tbody', {}, row('Turnover', pounds(b.turnover)), row('Cost of the batches', b.made ? minus(b.made) : '£0'), row('Replacing lost motors', b.again ? minus(b.again) : '£0')), h('tbody', {}, row('Result', pounds(b.result), `total${b.result < 0 ? ' bad' : ''}`)), ...(w.deals.length ? [h('tbody', {}, row('Machines bought', minus(spentOn(w))), ...(soldFor(w) ? [row('Machines sold', pounds(soldFor(w)))] : []), row('In hand', pounds(cash), `sum${cash < 0 ? ' bad' : ''}`))] : []), h('tbody', {}, row('Motors delivered', b.delivered.toLocaleString('en-GB')), row('Motors lost', b.lost ? `${b.lost.toLocaleString('en-GB')} (${oneIn(b.lost / Math.max(1, all.reduce((s, e) => s + (e.money?.qty ?? 0), 0)))})` : '0'), h('tr', {}, h('th', { scope: 'row' }, 'Contract book', count), book))),
+      h('div', { className: 'co-two' }, h('section', {}, h('h3', {}, 'Accounts'), h('table', { className: 'money' }, h('tbody', {}, row('Turnover', pounds(b.turnover)), row('Cost of the batches', b.made ? minus(b.made) : '£0'), row('Replacing lost motors', b.again ? minus(b.again) : '£0')), h('tbody', {}, row('Result', pounds(b.result), `total${b.result < 0 ? ' bad' : ''}`)), ...(w.deals.length || won ? [h('tbody', {}, ...(won ? [row('Prize money, weekly fly-offs', pounds(won))] : []), ...(w.deals.length ? [row('Machines bought', minus(spentOn(w))), ...(soldFor(w) ? [row('Machines sold', pounds(soldFor(w)))] : [])] : []), row('In hand', pounds(cash), `sum${cash < 0 ? ' bad' : ''}`))] : []), h('tbody', {}, row('Motors delivered', b.delivered.toLocaleString('en-GB')), row('Motors lost', b.lost ? `${b.lost.toLocaleString('en-GB')} (${oneIn(b.lost / Math.max(1, all.reduce((s, e) => s + (e.money?.qty ?? 0), 0)))})` : '0'), h('tr', {}, h('th', { scope: 'row' }, 'Contract book', count), book))),
         ...(bank ? [h('p', { className: 'bank' }, h('small', {}, 'From the bank'), `“${bank}”`)] : []),
         h('h3', {}, 'Size'), h('ol', { className: 'sizes' }, ...SIZES.map((s, i) => h('li', { className: i < g.index ? 'was' : i === g.index ? 'now' : '', ...(i === g.index ? { 'aria-current': 'step' } : {}) }, s.name))), h('p', { className: 'hint' }, `${g.next ? `${need[0].toUpperCase()}${need.slice(1)}, and the company is a ${g.next.name.toLowerCase()}.` : 'There is no larger size.'} The size changes the letterhead. It never decides what you may build.`)),
       h('section', {}, h('h3', {}, 'Customers'), h('table', { className: 'who' }, h('tbody', {}, ...standings(c).map((s) => h('tr', { className: s.level || s.back ? '' : 'none' }, h('td', {}, badge(s.key, 30)), h('th', { scope: 'row' }, s.name, h('small', {}, s.say)), h('td', { className: 'n' }, s.n ? many(s.n, 'contract') : '–'))))))),
@@ -111,7 +115,7 @@ function makeFirm() {
     /** What a customer thinks of the company, for the card of an order, or ''. The card is drawn with every step of a drag, so the career is read once a second at most. */
     known(key: string) { if (performance.now() - seenAt > 1000) { seenAt = performance.now(); seenIn = career(); } return knownTo(seenIn!, key); },
     /** The company in the bar along the foot: its size, its contracts and what they have earned. */
-    foot(): (Node | string)[] { const c = read(), q = career(), n = q.done.length; if (!c?.name) return []; return [bdi(c.name), `: ${growthOf(q).name.toLowerCase()}, ${n ? `${n} ${n === 1 ? 'contract' : 'contracts'}, ${pounds(cashOf(booksOf(q).result, shop().all))}${shop().all.deals.length ? ' in hand' : ''}` : 'no contract yet'}`]; }, // as the accounts: what was spent on machines is gone
+    foot(): (Node | string)[] { const c = read(), q = career(), n = q.done.length; if (!c?.name) return []; return [bdi(c.name), `: ${growthOf(q).name.toLowerCase()}, ${n ? `${n} ${n === 1 ? 'contract' : 'contracts'}, ${pounds(cashOf(booksOf(q).result + prizes(), shop().all))}${shop().all.deals.length || prizes() ? ' in hand' : ''}` : 'no contract yet'}`]; }, // as the accounts: what was spent on machines is gone
     /** The logo alone, for a line about the company. */
     logo: (size: number) => logo(read()?.mark ?? readMark(null), size),
     letterhead: () => { const c = read(); return c?.name ? paper(c) : null; }, line, page: (tab: FirmTab, body: HTMLElement) => (tab === 'week' ? week : accounts)(body),

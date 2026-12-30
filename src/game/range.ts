@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { buildMotor, domeOf, nozzlePath, outlineOf, revolve, sizeOf, FULL, HALF, type Motor } from './geometry.ts';
 import { dropView, makeEmber, makeField, radiating } from './views.ts';
 import { crowdOf, makePlume } from './plume.ts';
-import { BAND, flameOf, heatFlow, jetOf, liftFirst, reachBetween, type Level, type Smoke } from '../lib/game/exhaust.ts';
+import { BAND, flameOf, heatFlow, jetOf, jobsFor, liftFirst, reachBetween, sketch, smokeOf, type Level, type Smoke } from '../lib/game/exhaust.ts';
 import { makeGrit, makeSparks, makeTrails, stepPieces, type Piece } from './particles.ts';
-import { makeSmoke } from './smoke.ts';
-import { BANK, makeVeil } from './veil.ts';
+import { makeSmoke, type Puff } from './smoke.ts';
+import { BANK, makeVeil, type Parcel } from './veil.ts';
 import { lampsIn } from './air.ts';
 import { makeFire } from './firelight.ts';
 import { makeRain } from './rain.ts';
@@ -113,7 +113,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
     const s = new THREE.SpotLight(0xd3e4ff, 950 * k, 0, 0.36, 0.75, 2); s.position.set(x, 7.2, z); s.userData.full = s.intensity; scene.add(s, s.target); lamps.push(s);
     const len = x > 0 ? 19 : 15, cone = new THREE.Mesh(new THREE.ConeGeometry(4.6, len, 40, 1, true), beamM); cone.renderOrder = 4; cone.userData.beam = true; add(cone, undefined, false); cones.push(cone); posts.push({ pole, heads, cone, len });
   }
-  let mirrors = true, hour = 0, beams = 1, sway = 0.4, hold = 0; const look = { hour: 0, sun: new THREE.Vector3(), grey: undefined as readonly number[] | undefined, lit: [0, 0, 0] as readonly number[], shade: [0, 0, 0] as readonly number[], cover: 0.5 };
+  let mirrors = true, hour = 0, beams = 1, sway = 0.4, hold = 0, flameSteps = 20; const look = { hour: 0, sun: new THREE.Vector3(), grey: undefined as readonly number[] | undefined, lit: [0, 0, 0] as readonly number[], shade: [0, 0, 0] as readonly number[], cover: 0.5 };
   /** The place for this motor (lib/game/site.ts): built again only when it is another one. The lamps look at the middle of a long motor, and the map of the shadows takes in all of it. */
   let up: Site | null = null; const raise = (d: MotorDesign) => {
     const q = siteFor(d.caseOd, longOf(d)), t = Math.max(0, (q.s - 1) / 1.5); site = q; AXIS = q.axis; hx = q.head; if (up && sameSite(q, up)) return; up = q; around.raise(q); place.shelter(q.roof, q.s > 1); rain.roof(q.roof); trace.raise(q.axis);
@@ -240,8 +240,35 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
     const m = Math.max(1e-6, s.solids / Math.max(1e-6, prop.ash)), tone = 0.8 - 0.62 * Math.min(1, s.dark * 1.4); // m: the flow of gas, kg/s
     thick = s.depth * Math.sqrt(Math.min(1, outside / P_AMB)); /* the same smoke, in a jet that is wider by the root of the pressures */ veil.u.uCoarse.value = Math.min(1, s.depth / 5); plume.u.uVeil.value = (4.5 * Math.min(8, s.depth)) / K; plume.u.uHaze.value = (3000 * K * s.haze) / m; plume.u.uSoot.value = (5000 * K * s.soot) / m; plume.u.uTone.value.set(tone, tone * 0.985, tone * 0.97); smoke.tint.copy(plume.u.uTone.value); veil.u.uTone.value.copy(plume.u.uTone.value);
   };
+  // ---- guests: other things that burn at the range (the test rockets of the weekly fly-off, flyoffscene.ts). They are drawn by the range's own code, in the light of this hour ----
+  /** A flame like that of the stand, for another motor: the same picture, from the stand-in of its flow (it is seen from far, and never read as a result). Its box lies along +x from the exit; whoever has it turns it. */
+  const guestFlame = (d: MotorDesign) => {
+    const k = Math.min(8, Math.max(0.12, d.exitD / 121.4)), p = makePlume(d.exitD / 2000 / k), P = propOf(d), fl = flameOf(d), { throatX, exitX } = nozzlePath(d), jobs = jobsFor(d, 8, 8, { x: exitX - throatX, blend: 24 * sizeOf(d) }, P_AMB), jet = jetOf(d, jobs[0]?.p ?? 8, d.throatD, P_AMB), L = jobs.length ? sketch(jobs[0], jet) : null, U = p.u, clean = Math.max(0, 1 - P.ash / 0.12);
+    p.mesh.scale.setScalar(k); p.size(d.exitD / 2000 / k, [[-0.4, 0.03], [0, 0.03]], crowdOf(d)); if (L) p.flow(L, L, 0, 0); p.cut.visible = false;
+    U.uFlame.value = fl.bright; U.uAfter.value = fl.after; U.uBand.value = (BAND.solids * P.ash + BAND.gas) * k; U.uAsh.value = 900 * P.ash * k; U.uClean.value = clean; U.uHot.value = 2500 + 0.45 * (P.tFlame - 3100); U.uThin.value = 6 + 9 * clean; U.uTint.value.set(...((P as { flame?: readonly [number, number, number] }).flame ?? [1, 1 - 0.03 * clean, 1 - 0.16 * clean]));
+    const sm = smokeOf(d, jet, 50, 0, 5); if (sm.total > 0) { const m = Math.max(1e-6, sm.solids / Math.max(1e-6, P.ash)), tone = 0.8 - 0.62 * Math.min(1, sm.dark * 1.4); U.uVeil.value = (4.5 * Math.min(8, sm.depth)) / k; U.uHaze.value = (3000 * k * sm.haze) / m; U.uSoot.value = (5000 * k * sm.soot) / m; U.uTone.value.set(tone, tone * 0.985, tone * 0.97); }
+    const reach = L ? reachBetween(L, L, 0) : 20;
+    return { mesh: p.mesh, /** How long the flame is now, m. */ long: 0, /** How bright it is beside the stand's. */ bright: fl.bright, /** Its smoke: how thick, and its colour. */ smoke: { depth: sm.total > 0 ? sm.depth : 0, tone: U.uTone.value },
+      /** `power`: 0 to 1 of its full thrust. `clock`: s, for its flicker. `out`: the pressure of the air round it ÷ that at the ground. */
+      set(power: number, clock: number, calm: boolean, out = 1) { const S = plume.u, see = SEEN[hour]; U.uAmb.value.copy(S.uAmb.value); U.uGain.value = flameLight(hour, clean, calm).gain; U.uKeep.value = S.uKeep.value; U.uWarm.value = see.warm; U.uAir.value = air(); U.uOut.value = out; U.uReach.value = reach * see.long; U.uCool.value = 0; U.uRag.value = 1; U.uGrow.value = Math.max(0.1, power) ** 0.4 * (calm ? 1 : 1 + 0.03 * Math.sin(clock * 53)); p.quality(flameSteps); p.set(power, clock + 20, false, power); this.long = (U.uReach.value * U.uGrow.value * d.exitD) / 2000; } };
+  };
+  const guests = {
+    flame: guestFlame, /** A puff of smoke, lit as the smoke of a firing is. */ puff: (q: Puff) => smoke.add(q), /** The air is clear again: no puff and no spark is left in it. */ clear() { smoke.clear(); }, /** Smoke that stays, in the one body of smoke over the range. */ parcel: (q: Parcel) => veil.add(q), /** A spark: where, how fast, how long it lives, s. */ spark: (x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number) => sparks.add(x, y, z, vx, vy, vz, life),
+    /** The light of their flames together, as one glowing line along x: its middle, its length in m, and how many flames like the stand's at full thrust it is worth. It lights the ground, the smoke and the air; a firing on the stand puts the light back where it belongs. */
+    glow(mid: { x: number; y: number; z: number }, long: number, power: number, calm: boolean) {
+      const see = SEEN[hour], flick = calm ? 1 : 1 + 0.08 * Math.sin(performance.now() * 0.061) * Math.sin(performance.now() * 0.0373); fire.light.position.set(mid.x, mid.y, mid.z); fire.light.decay = -Math.max(0.05, long); fire.light.intensity = 105 * power * flick * see.light;
+      smoke.u.uGlow.value = Math.min(1.6, power) * flick * see.smoke; smoke.u.uFrom.value.set(mid.x, mid.y, mid.z); const a = veil.air; a.uFlameI.value = fire.light.intensity; a.uFlameC.value.copy(fire.light.color); a.uBody.value.set(mid.x - long / 2, Math.max(0.05, long), mid.y, mid.z); land.uFar.value.set(mid.x, mid.y, mid.z, fire.light.intensity); land.uFarC.value.copy(fire.light.color);
+    },
+    /** The shadows of the sun are worked out round another place on the apron: its middle, and half its width, m. The next motor on the stand brings them home. */
+    shadows(x: number, z: number, wide: number) { Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: 0.7 * wide, bottom: -0.7 * wide }); sun.shadow.camera.updateProjectionMatrix(); sun.target.position.set(x, 1, z); sun.target.updateMatrixWorld(); sun.position.copy(look.sun).multiplyScalar(32).add(sun.target.position); stir = 4; },
+    /** The light of the sun or the moon, so many times what the hour gives: a camera that follows something far up at night is opened for it. 1 puts it back. */
+    sunlight(k: number) { sun.userData.full ??= sun.intensity; if (k === 1) { sun.intensity = sun.userData.full; delete sun.userData.full; } else sun.intensity = sun.userData.full * k; },
+    /** The floodlights open wide, so that they light the whole apron under them, or close to the stand again. */
+    flood(on: boolean) { for (const l of lamps) { if (on === (l.angle > 0.5)) continue; l.angle = on ? 1.02 : 0.36; l.penumbra = on ? 0.9 : 0.75; l.intensity *= on ? 2.2 : 1 / 2.2; } stir = 4; },
+    /** The light of this hour: where the sun or the moon stands, the colours of sunlit and shaded cloud, and 0 for night, 1 for dusk, 2 for day. */ get look() { return look; }, get hour() { return hour; }, /** The light of the sky at this hour, as the smoke takes it. */ sky: smoke.u.uSky.value as THREE.Vector3, /** The wind, m/s. */ wind, /** The paint and the steel of the range. */ materials: M,
+  };
   return {
-    /** The people in the background (people.ts). */ people: people!,
+    /** The people in the background (people.ts). */ people: people!, guests,
     /** The sight of the motor is needed, for the heat that soaks through it: the bank of smoke that a firing leaves thins away. */
     settle() { veil.part(); },
     /** The figure of a person: it goes before a motor is fired. */
@@ -254,7 +281,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
     quality(q: { mirror: boolean; mirrorSize: number; steps: number; density: number; fireShadow: boolean; shadow: boolean; bounce?: boolean }) {
       if (!!q.bounce !== bounce.on) { bounce.setOn(!!q.bounce); if (look.sun.lengthSq() > 0) rebounce(); }
       const level = q.density >= 1.3 ? 3 : q.fireShadow ? 2 : q.mirror ? 1 : 0; wood.quality(level); fineGround(level); rain.quality(level); sky.size([2048, 3072, 4096, 6144][level]); sky.u.uFine.value = level ? 1 : 0; const map = level > 2 ? 4096 : 2048; if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); sun.shadow.map?.dispose(); sun.shadow.map = null; } stir = 4;
-      mirrors = q.mirror; land.uWet.value = mirrors ? Math.max(0, wet) : 0; /* the lowest quality has no mirrored ground, and its wet ground stays as it was: no film */ mirror.visible = mirrors && land.uDamp.value > 0.2; mirror.getRenderTarget().setSize(...((n: number): [number, number] => [n, Math.round((TALL * n * 9) / 16)])(level === 1 ? 448 : q.mirrorSize)); plume.quality(Math.round(q.steps * 0.85)); /* the steps are closer together where the flame is, so fewer do */ density = q.density; veil.quality(q.steps > 60 ? 3 : q.steps > 36 ? 2 : q.steps > 20 ? 1 : 0); fire.light.castShadow = q.fireShadow; beaming(); lamps[0].castShadow = q.shadow;
+      mirrors = q.mirror; land.uWet.value = mirrors ? Math.max(0, wet) : 0; /* the lowest quality has no mirrored ground, and its wet ground stays as it was: no film */ mirror.visible = mirrors && land.uDamp.value > 0.2; mirror.getRenderTarget().setSize(...((n: number): [number, number] => [n, Math.round((TALL * n * 9) / 16)])(level === 1 ? 448 : q.mirrorSize)); plume.quality(Math.round(q.steps * 0.85)); flameSteps = Math.max(12, Math.round(q.steps * 0.5)); /* a guest's flame is seen from far */ /* the steps are closer together where the flame is, so fewer do */ density = q.density; veil.quality(q.steps > 60 ? 3 : q.steps > 36 ? 2 : q.steps > 20 ? 1 : 0); fire.light.castShadow = q.fireShadow; beaming(); lamps[0].castShadow = q.shadow;
     },
     /**
      * Advance by dt (s of motor time) to the time t after ignition, following a computed firing. Returns true at the instant of a burst. `real`: the time that has passed for the player, s. When a long burn is run through, dt is

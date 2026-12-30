@@ -12,7 +12,7 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
 import { accepted, mayLose, sentBack } from '../src/lib/game/score.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
-import { MEANS, STEPS, STUCK, blueAlone, blueOf, cautionOf, counter, followed, lostOf, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { LANDING, MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, deliverBlue, counter, followed, keyToPress, lostOf, metMoment, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
 import { choicesOf as rowsOf } from '../src/lib/game/options.ts';
 import { choicesOf as groupsOf } from '../src/lib/game/making.ts';
 import { fieldsOf } from '../src/lib/game/contract.ts';
@@ -183,4 +183,59 @@ test('a check counts once, also when a lesson has hidden it for a while: three c
   assert.ok(c.see('c-2', a)); assert.ok(!c.see('c-2', a)); assert.ok(!c.see('c-2', null), 'the lesson has no check'); assert.ok(!c.see('c-2', a), 'and back at the order it is the same one'); assert.equal(c.missed, 1); assert.equal(c.tries, 1); assert.equal(c.line, 'boost');
   assert.ok(c.see('c-2', b)); c.see('c-2', null); c.see('c-2', b); assert.equal(c.missed, 2); assert.ok(c.missed < STUCK, 'the second check is not the third'); assert.ok(c.see('c-2', check('burst'))); assert.equal(c.missed, STUCK); assert.equal(c.tries, 2);
   c.see('c-2', check()); assert.equal(c.missed, 0); assert.equal(c.tries, 0); c.see('c-2', check('heat')); c.see('c-3', null); assert.equal(c.missed, 0, 'another order begins again'); assert.match(strip, /if \(checks\.see\(hooks\.code\(\), f\)\) \{/);
+});
+
+test('in the sandbox the blue key is the one that the line above the keys talks about', () => {
+  // not checked yet, or changed since the check: “Check it.” So the check is blue, whatever the motor was made for
+  for (const pass of [false, true]) for (const forOrder of [false, true]) assert.equal(blueInSandbox({ checked: false, pass, forOrder }), 'check');
+  // checked, with a limit missed: the red lines lead, and no key is blue
+  for (const forOrder of [false, true]) assert.equal(blueInSandbox({ checked: true, pass: false, forOrder }), 'none');
+  // checked and sound: a draft made for the contract on the bench goes there, any other motor to the range
+  assert.equal(blueInSandbox({ checked: true, pass: true, forOrder: true }), 'send'); assert.equal(blueInSandbox({ checked: true, pass: true, forOrder: false }), 'range');
+  // the page asks the rule, puts the blue on the two keys at the foot or on “Send to contract”, and leaves the key of a lesson alone
+  const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'); assert.match(page, /blueInSandbox\(\{ checked: !!now, pass: !!now\?\.pass, forOrder: draftFor\(q_, order\.code\) \}\)/); assert.match(page, /className: blue === 'send' \? 'main' : ''/); assert.match(page, /if \(!inLesson\) act\.classList\.toggle\('main', blue === 'check'\); byId\('b-range'\)\.classList\.toggle\('main', blue === 'range'\);/);
+});
+
+test('Ctrl + Enter presses the blue key of the bench, and never fires', () => {
+  const k = (key: string, blue = false, off = false) => ({ key, blue, off, check: key === 'check' });
+  assert.equal(keyToPress([k('check', true), k('range')]), 'check', 'not checked yet'); assert.equal(keyToPress([k('check', true, false), k('range', true)]), 'check', 'the first blue one in the order of the page');
+  assert.equal(keyToPress([k('check', false, true), k('range', true)]), 'range', 'every line met: on to the range'); assert.equal(keyToPress([k('send', true), k('check', false, true), k('range')]), 'send', 'a draft for the contract');
+  assert.equal(keyToPress([k('check'), k('range')]), 'check', 'lines missed and the motor changed: no key is blue, and it checks'); assert.equal(keyToPress([k('check', false, true), k('range')]), null, 'lines missed and nothing changed: it does nothing, and does not go to the range by itself');
+  assert.equal(keyToPress([k('check', true, true), k('range')]), null, 'a key that is off is not pressed'); assert.equal(keyToPress([]), null);
+  // the page: only on Design and Make, not in a window, and a number that is being typed counts first. The list of keys in Settings names it
+  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), html = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /e\.key !== 'Enter' \|\| !\(e\.ctrlKey \|\| e\.metaKey\) \|\| e\.altKey \|\| e\.shiftKey \|\| e\.repeat \|\| mode === 'range' \|\| at\.closest\('dialog,#guide,#settings'\)/); assert.match(page, /if \(at\.matches\('input, select'\)\) at\.blur\(\);/); assert.match(html, /<dt>Ctrl \+ Enter<\/dt><dd>The blue key in Design and Make: check, go on<\/dd>/);
+});
+
+test('a draft that the helper made for the contract on the bench goes straight to it', async () => {
+  const { draftFor } = await import('../src/lib/game/helper.ts'), rest = { code: 'c-2', tCase: 180, area: 2, extra: [] };
+  assert.equal(draftFor({ rest }, 'c-2'), true); assert.equal(draftFor({ rest }, 'c-3'), false, 'made for another contract: through the sandbox'); assert.equal(draftFor({}, 'c-2'), false, 'free numbers, or the limits left out'); assert.equal(draftFor(null, 'c-2'), false);
+  // the page: each such draft has the key, the contract's own fitting is used, the check follows at once, and Undo brings back what was there
+  const helper = readFileSync(new URL('../src/game/helper.ts', import.meta.url), 'utf8'), page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8');
+  assert.match(helper, /direct = !!hooks\.use && draftFor\(q, code\)/); assert.match(helper, /`Use for contract \$\{code\}`/); assert.match(helper, /'Open in the sandbox'/);
+  assert.match(page, /toOrder\(d: MotorDesign, head: string\) \{ const \{ design: fit, kept \} = toContract\(d, order\); lay\(false, fit, head, 'Undo brings back the contract design you had\.', kept\); turn\(false\); toCard\(\); const key = byId\('b-check'\); if \(key\.getAttribute\('aria-disabled'\) !== 'true'\) \{ stay = true; key\.click\(\); \} \}/);
+});
+
+test('“Deliver the batch” is not blue while a motor burns', () => {
+  assert.equal(deliverBlue({ burning: true, verdict: false }), false, 'blue says next, and next is to watch the firing'); assert.equal(deliverBlue({ burning: false, verdict: true }), false, 'the verdict has the blue key in it'); assert.equal(deliverBlue({ burning: false, verdict: false }), true); assert.equal(deliverBlue({ burning: true, verdict: true }), false);
+  // the page asks when the count or the burn begins or ends and when a verdict opens or closes; the key itself stays, and can be pressed
+  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /const blueBatch = \(\) => \$\('b-batch'\)\.classList\.toggle\('main', deliverBlue\(\{ burning: document\.body\.dataset\.hot === 'yes', verdict: !\$\('verdict'\)\.hidden \}\)\);/); assert.match(page, /if \(hotWas !== hot\) \{ hotWas = hot; blueBatch\(\); \}/); assert.match(page, /all\.hidden = ours \|\| rack\.on;/, 'whether the key is there does not depend on the burn');
+});
+
+test('the first “Every line is met” of a contract is a moment of its own', () => {
+  const had = new Set<string>(); assert.equal(metMoment({ pass: false, code: 'c-1', had }), 'fail'); assert.equal(metMoment({ pass: true, code: 'c-1', had }), 'met-first'); had.add('c-1');
+  assert.equal(metMoment({ pass: true, code: 'c-1', had }), 'pass', 'the second time it is a check that passes'); assert.equal(metMoment({ pass: true, code: 'c-2', had }), 'met-first', 'each contract has its own'); assert.equal(metMoment({ pass: false, code: 'c-2', had }), 'fail');
+  assert.ok(LANDING.stay >= 1000 && LANDING.stay <= 2500, 'long enough to see, short enough not to wait'); assert.ok(12 * LANDING.step < LANDING.stay, 'the ticks of twelve lines are through before the lines fold');
+  // the page: the name of the sound is asked for, the lines stay open while it lands, nothing moves when less movement is asked for, and the long paragraph on the risk waits behind “More”
+  const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /const moment = metMoment\(\{ pass: checked\.r\.pass, code: order\.code, had: metOnce \}\); if \(moment === 'met-first'\) \{ metOnce\.add\(order\.code\); land\(\); \} card\(\); hooks\.facts\(\); cue\(moment\);/); assert.match(page, /const land = \(\) => \{ if \(calmNow\(\)\) return; landing = design;/); assert.match(page, /all = flag\('met', shown\) \|\| landing === design/);
+  assert.match(css, /#state:has\(\.fold\[aria-expanded='false'\]\) > \.risk \{ display: none; \}/); assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ #card\.landing \.lines details\.ok, #card\.landing \.lines details\.ok \.ck \{ animation: none; \} \}/);
+});
+
+test('a note on where a design came from goes with the next check by hand, or when the player leaves Design', () => {
+  const page = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'), main = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /let stay = false; const arrived = \(\) => \{ if \(note && !note\.go\) note = null; \};/, 'a note with something to do in it stays'); assert.match(page, /if \(stay\) stay = false; else arrived\(\); const t = picker\.dropped\(\); checked = \{ d: design,/, 'the check that follows “Use for contract” by itself keeps the note that says so');
+  assert.match(page, /away\(\) \{ if \(note && !note\.go\) \{ arrived\(\); card\(\); \} \}/); assert.match(main, /if \(tab !== 'studio'\) panel\.away\(\);/);
+  // two more that are looks: the mark of the open tab in a window on a phone is on its lower edge, and the dimensions step back under a tip
+  assert.match(css, /\.phone \.win-x \.seg button\[aria-pressed='true'\] \{ box-shadow: inset 0 -2px var\(--acc\); \}/); assert.match(css, /body:has\(#once:not\(\[hidden\]\)\) #dims \{ opacity: 0\.25; \}/);
 });

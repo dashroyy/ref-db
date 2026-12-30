@@ -32,6 +32,10 @@ export const slowed = (speed: number) => (speed >= 1 ? 1 : Math.max(0.36, speed 
 // ---- a long burn ----
 /** Past `LONG` s a burn may be run through: the clock of the motor then goes `RUSH` times as fast, and what is written down stays the same. */
 export const LONG = 20, RUSH = 8;
+/** May this burn be run through? The first firing of a contract from `SOON` s of burning, and a firing that the player has watched once already from `AGAIN` s: nobody has to sit through the same eleven seconds twice.
+ * (LONG stays what calls a burn long: a replay of one is not in slow motion.) `seen`: a firing of this contract has been watched to its end. */
+export const SOON = 10, AGAIN = 4;
+export const mayRunThrough = (burnTime: number, seen: boolean): boolean => burnTime > (seen ? AGAIN : SOON);
 /** What is worth seeing at its own pace, [from, to] in s, in order: the ignition, each change of thrust by more than a seventh of the highest within two seconds, what the caller adds (a case that burns through), a burst, and the end. */
 export function sights(f: Firing, more: number[] = []): [from: number, to: number][] {
   const { top, fades } = endOf(f), F = (t: number) => frameAt(f, Math.max(0, Math.min(f.burnTime, t))).F, all: [number, number][] = [[-Infinity, 2], [Math.min(fades, f.burst?.t ?? Infinity) - 1.5, Infinity], ...more.map((t): [number, number] => [t - 1.5, t + 2.5])];
@@ -206,6 +210,28 @@ export function chopped(rows: [ports: number, strength: number][], rough: number
 }
 /** Birds are quiet while people are busy, for half a minute after a firing, and for longer after a burst, s. */
 export const hush = (burst: boolean) => (burst ? 45 : 26);
+
+// ---- the cut scene of the weekly fly-off ----
+/**
+ * GAME: how the film of the fly-off sounds. `top`: the loudest that its jets together may be, LUFS: under a firing of a metre (−15) and far under a burst (−12), for it is a film that is watched, not a test that
+ * is stood beside. `within`: all rockets light inside so many s, each at its own moment: eight at once would be one click. `ground`: by this height, m, the range below is no longer heard. `aloft`: from
+ * the first to the second height, m, the wind of the climb comes up; `held`: what is left of it while the winner flies alone. `stings`: the knock on wood for the podium by place, [voice, gain]: the first
+ * place a little more than the second and third, any other place one knock. `fail`: the gain of the thud of a motor that fails, and `drop` of the breath of air with which a rocket falls away.
+ */
+export const FLIGHT = { top: -18, within: 0.32, ground: 160, aloft: [40, 700] as [number, number], held: 0.45, fail: 0.2, drop: 0.04, stings: { first: ['sting1', 0.34], podium: ['sting2', 0.33], placed: ['sting', 0.28] } } as const;
+/**
+ * The jets of the film: the mix of one motor, of which `burning` burn (a fraction while one lights or dies), in air of `air` times the density at the ground. The power of sound adds up, so n jets are √n
+ * as strong as one; thin air carries less, with the root of its density. Never louder than `FLIGHT.top`.
+ */
+export function flightMix(one: JetMix, burning: number, air: number): JetMix {
+  const k0 = Math.sqrt(Math.max(0, burning) * clamp(air, 0, 1)), k = k0 * Math.min(1, amp(FLIGHT.top - loudOf({ ...one, soft: one.soft * k0, torn: one.torn * k0 }))); return { ...one, soft: one.soft * k, torn: one.torn * k, tear: one.tear * k, low: one.low * k, hiss: one.hiss * k };
+}
+/** When the i-th of n rockets lights, s after the first: in a row, each a little off its place in it (`chance` 0–1), so that they are heard as many and never as one. */
+export const litAt = (i: number, n: number, chance: number) => ((i + 0.7 * clamp(chance)) * FLIGHT.within) / Math.max(1, n);
+/** The wind of the climb, 0–1, at a height in m; `alone`: the winner flies on by itself, and all is held quiet. */
+export const windAloft = (high: number, alone: boolean) => { const k = clamp((high - FLIGHT.aloft[0]) / (FLIGHT.aloft[1] - FLIGHT.aloft[0])); return k * k * (3 - 2 * k) * (alone ? FLIGHT.held : 1); };
+/** Which knock the podium gets for a place: 0 or none is a place outside the picture. */
+export const stingOf = (place: number) => FLIGHT.stings[place === 1 ? 'first' : place === 2 || place === 3 ? 'podium' : 'placed'];
 
 // ---- the tools ----
 /** What a hand feels when a size moves from `was` to `now`: a stop at either end, a click at each step if there are few of them, or at every tenth. */

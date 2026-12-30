@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { batchPays, lossOf, payOf, type Money } from '../src/lib/game/company.ts';
+import { batchPays, countAt, lossOf, payOf, type Money } from '../src/lib/game/company.ts';
 import { burnBackOf, deliver } from '../src/lib/game/contract.ts';
 import { DECIDED_WORDS, decidedOf } from '../src/lib/game/decided.ts';
 import { figureOf } from '../src/lib/game/figureof.ts';
@@ -55,4 +55,16 @@ test('the one line that decided the medal stands right under it, with the word w
   const back = decidedOf(score(r, 80, o.qty), { phase: 'feature', what: 'the joint of the closure', answered: true }); assert.equal(back.what, 'the motors that were lost'); assert.equal(back.word, 'Motors lost'); assert.match(back.say, /came back\.$/);
   const rack = src('game/rack.ts'), i = rack.indexOf("took ? h('div', { className: 'prize' }"), j = rack.indexOf('...decided, firm().line('); assert.ok(i > 0 && j > i && j - i < 900, 'right under the medal, before the money'); assert.match(rack, /h\('b', \{\}, 'What decided it: '\), \.\.\.termAs\(dec\.what, dec\.word\)/); assert.match(rack, /const decided = dec && !\(wait && dec\.more\) \?/, 'while a cause is still open it would give it away');
   assert.match(src('game/looktest.ts'), /decided: decidedOf\(score, decisionOf\(o\.code, side, all\)\)/); assert.match(src('game/campaign.ts'), /return \{ phase: m\.phase, what: d\.what, answered: d\.answered \}/); assert.match(src('pages/game/index.astro'), /\.decided \{ margin: 1\.2rem 0 0;/);
+});
+
+test('money moves: the result of a batch and the till of the workshop run to their sum, and a machine is set down', () => {
+  // the count: nothing at the start, all of it at the end and after it, never back, most of the way in the first half
+  for (const span of [16240, -1065, 22000, 7, 0]) { assert.equal(countAt(span, 0), 0); assert.equal(countAt(span, 1), span); assert.equal(countAt(span, 3), span); assert.equal(countAt(span, -1), 0); let was = 0; for (let f = 0; f <= 1.0001; f += 0.05) { const v = countAt(span, f); assert.ok(Math.abs(v) >= Math.abs(was) && Math.abs(v) <= Math.abs(span) && Number.isInteger(v)); was = v; } }
+  assert.ok(countAt(1000, 0.5) > 800, 'fast at first, slow at the end');
+  // the pages: the figure in the first sentence of the report counts and ends on the very words of the sentence; the till of the workshop runs from what it held; the bought machine is set down once; sounds are asked for by name; and with less movement all of it stands still
+  const dom = readFileSync(new URL('../src/game/dom.ts', import.meta.url), 'utf8'), firm = readFileSync(new URL('../src/game/company.ts', import.meta.url), 'utf8'), floor = readFileSync(new URL('../src/game/shopfloor.ts', import.meta.url), 'utf8'), rack = readFileSync(new URL('../src/game/rack.ts', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8');
+  assert.match(dom, /e\.textContent = say\(to\); if \(calmNow\(\) \|\| from === to\) return;/, 'the end is said first, and alone when less movement is asked for'); assert.match(firm, /countTo\(fig, 0, Math\.abs\(net\), \(v\) => \(v === Math\.abs\(net\) \? sum\[2\] : pounds\(10 \* Math\.round\(v \/ 10\)\)\), countAt\)/);
+  assert.match(floor, /set = done && what === 'buy' && !calmNow\(\) \? at : '';/); assert.match(floor, /cue\(what === 'buy' \? 'bought' : 'sold'\)/); assert.match(floor, /countTo\(cell, had, cashOf\(result\(\), shop\(\)\.all\), pounds, countAt\)/);
+  assert.match(rack, /if \(net\) cue\(net > 0 \? 'money-in' : 'money-out', \{ wait: 1\.1 \}\);/); assert.match(rack, /if \(out\.decided\?\.mark === 'ok'\) cue\('answered', \{ wait: 1\.5 \}\);/); assert.match(rack, /m\.key === 'rank' \|\| m\.key === 'size'\)\) cue\('rank-up', \{ wait: 1\.9 \}\);/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.bay\.new \{ animation: none; \} \}/);
 });
