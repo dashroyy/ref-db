@@ -1,10 +1,10 @@
 // The sound of the game on a clock that is moved by hand: what is started and what is stopped, not how it sounds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LAST, LEAD, SIREN, SIRENS, VOLUMES, pushAt } from '../src/lib/game/acoustics.ts';
+import { CHOICES, LAST, LEAD, SIREN, SIRENS, VOLUMES, pushAt } from '../src/lib/game/acoustics.ts';
 import { LOOK_MOTOR, fire } from '../src/lib/game/motor.ts';
-import { cue } from '../src/game/sound/cue.ts';
-import { makeSound, type Moment } from '../src/game/sound.ts';
+import { cue, type Cue } from '../src/game/sound/cue.ts';
+import { CUES, makeSound, type Moment } from '../src/game/sound.ts';
 import { makeReel } from '../src/game/sound/reel.ts';
 import { THINGS } from '../src/game/sound/things.ts';
 
@@ -130,4 +130,34 @@ test('an iPhone is told that this is a sound to be heard, and is given back when
     const on = makeSound({ ...VOLUMES }); on.wake(); assert.equal(on.state, 'running'); assert.equal(s.type, 'playback'); queue.length = 0; on.volumes = { ...VOLUMES, on: false }; for (let i = 0; i < 3; i++) for (const f of queue.splice(0)) f(); assert.equal(s.type, 'auto'); on.volumes = { ...VOLUMES }; assert.equal(s.type, 'playback');
     Object.defineProperty(nav, 'audioSession', { get() { throw new Error('no'); }, configurable: true }); makeSound({ ...VOLUMES }).wake(); delete nav.audioSession; makeSound({ ...VOLUMES }).wake();
   } finally { W.setTimeout = later; delete W.AudioContext; delete nav.audioSession; }
+});
+
+test('each small sound of the page is played once when it is asked for, and none of them after "off", on a hidden page, or before there is anything to play it', () => {
+  const names = Object.keys(CUES) as Cue[]; assert.ok(names.length >= 19); for (const k of ['award', 'egg', 'shared', 'liked', 'ready'] as const) assert.ok(names.includes(k), k);
+  for (const k of names) { const c = clock(), sound = makeSound({ ...VOLUMES }); cue(k); assert.equal(c.all.length, 0, 'nothing to play it yet'); sound.use(c.ctx); const n = c.all.length; cue(k); assert.equal(c.all.length, n + 1, `${k} is heard`); assert.ok(!c.all[n].loop && c.all[n].buffer, k); cue(k); assert.equal(c.all.length, n + 1, `${k}: not twice at once`); c.to(c.now + 4); assert.ok(!c.playing().includes(c.all[n]), `${k} ends by itself`);
+    sound.volumes = { ...VOLUMES, on: false }; cue(k); assert.equal(c.all.length, n + 1, `${k} after "off"`); sound.volumes = { ...VOLUMES }; page.hidden = true; cue(k); page.hidden = false; assert.equal(c.all.length, n + 1, `${k} on a hidden page`); sound.volumes = { ...VOLUMES, all: 0, tools: 0 }; c.to(c.now + 1); cue(k); assert.ok(c.all.length <= n + 2, k); }
+});
+
+test('wind and rain step back for the count and the firing and come back after it, also when the firing is broken off', () => {
+  { const q = range(); q.run(1); assert.equal(q.sound.under, false); q.fire(); q.run(0.2); assert.equal(q.sound.under, true, 'from the start of the count'); q.run(LEAD + motor.burnTime - 0.5); assert.equal(q.sound.under, true, 'through the burn'); q.run(12); assert.equal(q.sound.under, false, 'and back when the last gas has gone'); }
+  for (const how of ['still', 'bench', 'off the stand']) { const q = range(); q.run(1); q.fire(); q.run(2); assert.equal(q.sound.under, true); if (how === 'bench') q.sound.at(false); else if (how === 'still') q.sound.still(0.12); q.away(); q.run(0.1); assert.equal(q.sound.under, false, how); }
+  { const q = range(burst); q.run(1); q.fire(); q.run(LEAD + 1.9); assert.equal(q.sound.under, true); q.run(0.3); assert.equal(q.sound.under, false, 'a burst has a silence of its own'); }
+});
+
+test('after rain the roof drips for as long as the ground is wet: fewer and fewer, none in the rain, and none after "off"', () => {
+  const q = range(), since = (n: number) => q.c.all.slice(n).filter((s) => !s.loop && s.buffer && s.buffer.duration < 0.2).length; q.sound.world(0, 1, false); q.run(8); const dry = q.c.all.length; q.run(20); assert.equal(since(dry), 0, 'a dry night has none');
+  q.sound.world(0, 1, true); const rain = q.c.all.length; q.run(30); assert.equal(since(rain), 0, 'while it rains the rain is heard, not single drops'); q.sound.world(0, 1, false); const stop = q.c.all.length; q.run(10); const first = since(stop); assert.ok(first >= 8 && first <= 40, `${first} in the first ten seconds`);
+  q.run(110); const later = q.c.all.length; q.run(10); assert.ok(since(later) >= 1 && since(later) < first, `${since(later)} two minutes on, ${first} at first`); q.run(240); const end = q.c.all.length; q.run(30); assert.equal(since(end), 0, 'and when the ground is dry, none');
+  q.sound.world(0, 1, true); q.run(30); q.sound.world(0, 1, false); q.sound.volumes = { ...VOLUMES, on: false }; const off = q.c.all.length; q.run(10); assert.equal(q.c.all.length, off, 'nothing starts after "off"'); q.sound.volumes = { ...VOLUMES }; q.sound.at(false); const bench = q.c.all.length; q.run(10); assert.equal(since(bench), 0, 'and none is heard from the bench');
+});
+
+test('three things can be had in two ways, and the first of each is what players hear: the siren, the tune over a lost motor, the session of a phone', () => {
+  assert.deepEqual(CHOICES, { siren: 'runs', lost: 'comic', phone: 'playback' }); assert.deepEqual(makeSound({ ...VOLUMES }).choices, CHOICES);
+  const wails = (q: ReturnType<typeof range>) => q.c.playing().filter((s) => s.loop && s.buffer && s.buffer.duration < 0.02).length;
+  for (const way of ['runs', 'drops'] as const) { const q = range(); q.sound.choose({ siren: way }); q.run(1); q.fire(); q.run(LEAD - 0.5); assert.equal(wails(q), 1, 'both wail through the count'); q.run(1.5); assert.equal(wails(q), 1, 'and through the ignition'); q.run(3); assert.equal(wails(q), way === 'runs' ? 1 : 0, `${way}: four seconds into the burn`); q.run(12); assert.equal(wails(q), 0); }
+  const tune = (way: 'comic' | 'grave') => { const q = range(); q.sound.choose({ lost: way }); q.run(1); const n = q.c.all.length; q.sound.lost(); assert.equal(q.c.all.length, n + 1); return q.c.all[n].buffer!.duration; }; assert.ok(tune('grave') > tune('comic') + 0.2, 'another tune');
+  { const q = range(); q.sound.choose({ lost: 'grave' }); q.sound.volumes = { ...VOLUMES, on: false }; const n = q.c.all.length; q.sound.lost(); assert.equal(q.c.all.length, n, 'and it too is silent after "off"'); }
+  const s = { type: 'auto' }, nav = globalThis.navigator as unknown as Record<string, unknown>, W = globalThis as unknown as Record<string, unknown>, later = globalThis.setTimeout, queue: (() => void)[] = []; Object.defineProperty(nav, 'audioSession', { value: s, configurable: true });
+  const c = clock(), ctx = Object.assign(c.ctx as unknown as Record<string, unknown>, { state: 'running', resume: () => Promise.resolve(), suspend: () => Promise.resolve() }); W.AudioContext = function () { return ctx; }; W.setTimeout = (f: () => void) => queue.push(f);
+  try { const on = makeSound({ ...VOLUMES }, { ...CHOICES, phone: 'ambient' }); on.wake(); assert.equal(s.type, 'ambient', 'their music plays on'); queue.length = 0; on.volumes = { ...VOLUMES, on: false }; for (let i = 0; i < 3; i++) for (const f of queue.splice(0)) f(); assert.equal(s.type, 'auto'); on.volumes = { ...VOLUMES }; assert.equal(s.type, 'ambient'); } finally { W.setTimeout = later; delete W.AudioContext; delete nav.audioSession; }
 });

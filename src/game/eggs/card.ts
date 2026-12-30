@@ -3,6 +3,7 @@
 import { EGGS } from '../../lib/game/eggs.ts';
 import { eggsFound, foundEgg } from '../found.ts';
 import { h } from '../dom.ts';
+import { cue } from '../sound/cue.ts';
 import { dashSvg } from './dashlogo.ts';
 
 const STAY = 9000, CSS = `
@@ -26,5 +27,5 @@ export function tell(key: string): boolean {
   shut(); const art = key === 'dashlabs' ? h('div', { className: 'egg-art' }) : null; if (art) art.innerHTML = dashSvg(); // the lettering is this code's own drawing: no text of a player is in it
   box = h('div', { id: 'egg', className: `${art ? 'art' : ''}${calm() ? '' : ' in'}`, role: 'status' }, ...(art ? [art] : []), h('p', { className: 'egg-k' }, h('i', {}, first ? 'Found' : 'Found before'), ` · ${all} of ${EGGS.length} surprises`), h('b', {}, e.name), h('p', { className: 'egg-s' }, e.say), h('button', { type: 'button', title: 'Close', 'aria-label': 'Close', onclick: shut }, '×'));
   box.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') shut(); }); box.addEventListener('pointerenter', () => clearTimeout(timer)); box.addEventListener('pointerleave', () => { timer = window.setTimeout(shut, STAY / 2); });
-  home.append(box); timer = window.setTimeout(shut, STAY); return first;
+  home.append(box); cue('egg'); timer = window.setTimeout(shut, STAY); return first;
 }

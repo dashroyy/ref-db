@@ -1,7 +1,7 @@
 // The warning siren of the range, on a pole to the left of the stand. It is not a recording and not a row of samples: a rotor is
 // turned here as the motor of a real one would turn it, and everything follows its speed, so that it can start in the middle of a count, be
 // hurried, and run down by itself. The numbers of it are in src/lib/game/acoustics.ts.
-import { HASTE, LEAD, amp, driven, chopped, rotorAt, throws, type SirenVoice } from '../../lib/game/acoustics.ts';
+import { BRAKE, HASTE, LEAD, amp, driven, chopped, rotorAt, throws, type SirenVoice } from '../../lib/game/acoustics.ts';
 import { rng } from './make.ts';
 import type { Desk } from './desk.ts';
 
@@ -11,6 +11,8 @@ const LEVEL = 0.083, CALM = 0.45, PAN = -0.35, ECHO = 0.32, RUSH = 0.35, SHAKE =
  * nothing more is sent there from early on, and the siren itself swells to make up for that. Then it steps back, and when the crack is over it is let up again.
  */
 const BACK = -0.42, ROOM = [{ from: -1.2, to: 1.25, far: 0, soon: 0.15 }, { from: BACK, to: 0.12, far: 0, soon: 0.07 }, { from: 0.35, to: 0.7, far: 1, soon: 0.6 }], REST = 0.1; // REST: a rotor that turns slower is not heard
+/** A siren that drops: it is not let up again after the crack, and it is over so long after the ignition, s. */
+const DROP = { from: 0.35, to: 0, far: 0, soon: 0.3 }, GONE = 1.6;
 
 export function makeSiren(desk: Desk, v: SirenVoice) {
   const { ctx, gain } = desk; let live: ReturnType<typeof start> | null = null;
@@ -35,13 +37,13 @@ export function makeSiren(desk: Desk, v: SirenVoice) {
   const stop = (soon = 0.03) => { if (!live) return; const l = live, now = ctx.currentTime; live = null; l.out.gain.setTargetAtTime(0, now, soon); l.stop(now + 9 * soon); };
   return {
     get on() { return !!live; }, stop,
-    /** Once in each picture: `t` is the time of the count, and `under` how far it stays under its full voice, dB. It starts only before the firing, and stops by itself when the rotor is at rest. */
-    turn(t: number, calm: boolean, under: number) {
+    /** Once in each picture: `t` is the time of the count, and `under` how far it stays under its full voice, dB. It starts only before the firing, and stops by itself when the rotor is at rest. `drops`: a brake stops the rotor as the motor lights. */
+    turn(t: number, calm: boolean, under: number, drops = false) {
       if (!live) { if (t < -LEAD || t >= BACK) return; live = start(ctx.currentTime + 0.005, t, calm, under); }
       const now = ctx.currentTime, l = live, on = driven(v, t), cut = t < 0 && t - l.t > 0.3; l.t = t; l.aired ||= l.air(now); // `cut`: the count has been cut short. The motor then gives all it has, so that the voice is there in time
-      if (on !== l.on || cut) { l.on = on; l.speed.gain.setTargetAtTime(on, now + 0.005, !on ? v.down : cut ? HASTE : v.up); }
+      if (on !== l.on || cut) { l.on = on; l.speed.gain.setTargetAtTime(on, now + 0.005, !on ? (drops && t > -1 ? BRAKE : v.down) : cut ? HASTE : v.up); }
       if (calm !== l.calm) { l.calm = calm; l.out.gain.setTargetAtTime(level(calm, under), now, 0.1); }
-      const next = ROOM[l.step]; if (next && t >= next.from) { l.step++; l.room.gain.setTargetAtTime(next.to, now, next.soon); l.far.gain.setTargetAtTime(ECHO * next.far, now, next.soon); } if (t > v.down * Math.log(1 / REST)) stop(0.2);
+      const next = drops && l.step === 2 ? DROP : ROOM[l.step]; if (next && t >= next.from) { l.step++; l.room.gain.setTargetAtTime(next.to, now, next.soon); l.far.gain.setTargetAtTime(ECHO * next.far, now, next.soon); } if (t > (drops ? GONE : v.down * Math.log(1 / REST))) stop(0.2);
     },
   };
 }

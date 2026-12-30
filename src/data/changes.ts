@@ -15,7 +15,7 @@ export interface Change {
   side?: 'unsafe' | 'safe';
 }
 
-const J1 = '2027-01-01', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
+const J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
   { date: J1, pages: ['materials/trade-study'], title: 'Ports compared at the same peak pressure, with a throat that waits before it wears',

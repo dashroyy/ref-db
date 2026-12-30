@@ -78,7 +78,7 @@ function place() {
 function show(note: Note) {
   if (!stack) { stack = h('div', { id: 'aw-notes', role: 'status', 'aria-live': 'polite' }); stack.setAttribute('popover', 'manual'); document.body.append(stack); addEventListener('resize', place); addEventListener('scroll', place, { passive: true }); }
   const box = h('div', { className: 'aw-note' }, h('div', { className: `aw-of${note.of.length > 1 ? ' many' : ''}` }, ...note.of.map((q) => patch(q, true, note.of.length > 1 ? 52 : 60))), h('div', {}, h('small', {}, note.of.length > 1 ? 'Achievements' : 'Achievement'), h('b', {}, note.name), h('span', {}, note.say)));
-  stack.append(box); raise(); place(); cue('pass'); if (!tending) tending = window.setInterval(tend, 300);
+  stack.append(box); raise(); place(); cue('award'); if (!tending) tending = window.setInterval(tend, 300);
   box.animate?.(still() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, translate: '2.4rem 0' }, { opacity: 1, translate: '0 0' }], { duration: still() ? 300 : 260, easing: 'ease-out' });
   up.push({ note, box, timer: window.setTimeout(() => drop(box), NOTE_S * 1000) });
 }
