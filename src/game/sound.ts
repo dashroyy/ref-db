@@ -9,6 +9,7 @@
 import { AIR, HOLDS, LEAD, SIREN, SIRENS, amp, bang, blast, chuffing, endOf, flutter, hush, ignition, jetMix, lastGas, loudest, puffs, pushAt, sirenUnder, slowed, swell, type Volumes } from '../lib/game/acoustics.ts';
 import type { Mode } from '../lib/game/chamber.ts';
 import type { Firing } from '../lib/game/motor.ts';
+import type { Heard } from '../lib/game/panic.ts';
 import { cuesTo, type Cue, type CueHow } from './sound/cue.ts';
 import { makeDesk, type Desk } from './sound/desk.ts';
 import { makeHall, type Room } from './sound/hall.ts';
@@ -28,8 +29,8 @@ export interface Charge { f: Firing; rise: number; litres: number; gamma: number
 /** How loud each small sound is, and how long the same one has to wait, ms. The motors of a batch have the volume of the range, the rest that of the tools. */
 const CUES: Record<Cue, [gain: number, wait: number, batch?: boolean]> = { tab: [0.34, 120], step: [0.26, 75], stop: [0.34, 160], pass: [0.38, 200], fail: [0.40, 200], lock: [0.42, 300], good: [0.13, 22, true], short: [0.17, 30, true], burned: [0.10, 45, true], burst: [0.26, 45, true], undelivered: [0.15, 40, true], accepted: [0.50, 400, true], returned: [0.43, 400, true], medal: [0.14, 400, true] }; // the stamps carry a clack now, which takes 4 and 2 dB of their thump at the same peak: the gain gives that back. The medal was the softest of the three
 
-/** The last seconds of the count belong to the horn and the siren: no thing that moves is heard in them, s. The picture is one step ahead of the sound: what starts with the ignition asks for its sound just before it. */
-const HUSH = 1.5, EVE = 0.12;
+/** The last two seconds of the count belong to the horn and the siren: no thing that moves is heard in them, s, and what still sounds is faded out just before. The picture is one step ahead of the sound: what starts with the ignition asks for its sound just before it. LATE: the same for a row that is `late`, which is over one second before. */
+const HUSH = 2.15, LATE = 1.125, EVE = 0.12;
 /** The horn of the range, s before the ignition: three times the same, and the motor is the fourth. `loud` is its gain when the siren has its full voice. It stands on the pole of the siren. */
 const PIPS = { at: [-3, -2, -1], loud: 0.15, pan: -0.3, echo: 0.3 };
 /** What an iPhone is told: with 'playback' the game is heard although the switch at its side says silent, as a video is, and 'auto' gives the phone back to what played before. Only Safari knows it. */
@@ -55,7 +56,7 @@ export function makeSound(volumes: Volumes) {
     desk.play(k, { at: now + (how.wait ?? 0) + (many > 1 ? 0.012 * Math.random() : 0), gain: g * Math.min(1, Math.sqrt(16 / Math.max(1, many))) * amp(2 * Math.random() - 1), rate: 0.97 + 0.06 * Math.random(), pan: how.pan ?? 0, to: batch ? 'rack' : 'tools' });
   });
 
-  const still = (soon = 0.05) => { if (desk) { jet.stop(undefined, soon); siren.stop(soon); desk.cut(soon / 2, 'range', 'yard', 'going'); } c = null; t = -1e9; lit = false; dark = false; waves = [0, 0]; loud = -99; held = 0; };
+  const still = (soon = 0.05) => { if (desk) { jet.stop(undefined, soon); siren.stop(soon); desk.cut(soon / 2, 'range', 'yard', 'late', 'going'); } c = null; t = -1e9; lit = false; dark = false; waves = [0, 0]; loud = -99; held = 0; };
   return {
     /** For the checks: play into another context, with every sound made at once, and with another siren if one is named. */
     use(ctx: BaseAudioContext, voice?: keyof typeof SIRENS) { stopShop(); real = null; equip(ctx, voice); for (const w of work(ctx.sampleRate)) if (w) desk!.bring(w.name, w.data); },
@@ -68,8 +69,8 @@ export function makeSound(volumes: Volumes) {
     room(where: Room, machine = '', station = '') { if (!desk || here) return; const s = `${where} ${station}`; if (s !== seat) { seat = s; desk.cut(0.06, 'room', ...(where === 'bench' ? ['going'] : [])); } if (heard()) hall.step(where, machine); },
     /** Something that moves in the range or in the hall is heard, by its name: `dist` m from the camera, `pan` −1 left, 1 right. What goes on is asked for in each picture. A name without a row in `THINGS` is silent. */
     thing(name: string, dist: number, pan: number) {
-      const q = Object.hasOwn(THINGS, name) ? THINGS[name] : null; if (!q || !desk || (here && c && t > -HUSH && t < -EVE)) return; const { loud: top, near, echo = 0, vary: [pitch, soft] = [0.03, 1.5], goes, wait = 0.05, like } = q, now = desk.ctx.currentTime, g = top * Math.min(1, near / Math.max(0.3, dist)); if (g < 0.0012) return;
-      const how = { gain: g, pan: 0.8 * pan /* no real place is heard with one ear alone */, to: here ? 'yard' : 'room', low: here ? 16000 / (1 + dist / 25) : 0 } as const; if (goes) return desk.keep(name, how); if (now - (lastCue.get(name) ?? -9) < wait) return; lastCue.set(name, now);
+      const q = Object.hasOwn(THINGS, name) ? THINGS[name] : null; if (!q || !desk || (here && c && t > -(q.late ? LATE : HUSH) && t < -EVE)) return; const { loud: top, near, echo = 0, vary: [pitch, soft] = [0.03, 1.5], goes, wait = 0.05, like } = q, now = desk.ctx.currentTime, g = top * Math.min(1, near / Math.max(0.3, dist)); if (g < 0.0012) return;
+      const how = { gain: g, pan: 0.8 * pan /* no real place is heard with one ear alone */, to: here ? (q.late ? 'late' : 'yard') : 'room', low: here ? 16000 / (1 + dist / 25) : 0 } as const; if (goes) return desk.keep(name, how); if (now - (lastCue.get(name) ?? -9) < wait) return; lastCue.set(name, now);
       desk.play(like ?? name, { ...how, at: now + dist / AIR, gain: g * amp(-soft * Math.random()), rate: 1 + pitch * (2 * Math.random() - 1), echo });
     },
     world(h: number, w: number, rain = false) { hour = h; wind = w; wet = rain; },
@@ -79,7 +80,7 @@ export function makeSound(volumes: Volumes) {
       if (!desk || !here) return; if (c && m.t < -1e8) still(); // the motor was taken off the stand
       const deaf = !heard(), end = c && endOf(c.f), far = 20 * Math.log10(Math.max(1, m.dist)); if (end && m.t >= 0 && m.t < end.gone && m.dB + far > loud) { loud = m.dB + far; pitch = m.hz; }
       if (deaf) { if (c) { t = m.t; lit ||= t >= 0; dark ||= m.hit || m.gone; } return; } // what nobody hears is over when the sound comes back. A siren that would still wail is heard from there on
-      const { ctx } = desk, now = ctx.currentTime, at = now + m.dist / AIR, slow = slowed(m.speed), near = Math.min(1, 3 / Math.max(1, m.dist)); place.world(hour, wind, wet); place.step(); if (!c || !end) return; const { f, rise } = c, before = t, dt = Math.min(1, Math.max(0, m.t - before)); t = m.t; if (before < -HUSH && t >= -HUSH) desk.cut(0.05, 'yard', 'going');
+      const { ctx } = desk, now = ctx.currentTime, at = now + m.dist / AIR, slow = slowed(m.speed), near = Math.min(1, 3 / Math.max(1, m.dist)); place.world(hour, wind, wet); place.step(); if (!c || !end) return; const { f, rise } = c, before = t, dt = Math.min(1, Math.max(0, m.t - before)); t = m.t; if (before < -HUSH && t >= -HUSH) desk.cut(0.015, 'yard', 'going'); if (before < -LATE && t >= -LATE) desk.cut(0.015, 'late');
       siren.turn(t, calm, sirenUnder(c.loud)); for (const p of PIPS.at) if (before < p && t >= p && t < p + 0.3) desk.play('pip', { gain: PIPS.loud * amp(sirenUnder(c.loud)) * (calm ? 0.45 : 1), pan: PIPS.pan, echo: PIPS.echo }); if (t < 0) return; // a count that is cut short jumps over the first two
       if (!lit) { lit = true; const i = ignition(rise, calm), g = amp(jetLoud(m)); if (!(f.burst && f.burst.t < 0.02)) { desk.play('crack', { at, gain: 0.62 * g * i.crack, rate: slow, pan: 0.5 * m.pan, echo: 0.55 }); desk.play('thump', { at: at + 0.35 * rise / m.speed, gain: 0.62 * g * i.thump * Math.min(1, (330 / m.hz) ** 0.5), rate: (i.hz / 100) * slow, pan: 0.3 * m.pan, echo: 0.35 }); } }
       if (m.hit) { burst(m, at); return; }
@@ -98,8 +99,8 @@ export function makeSound(volumes: Volumes) {
     },
     /** A piece of the motor comes down: how fast (m/s of the motor's time), how far from the camera, and on what. */
     land(kind: 'plate' | 'piece' | 'tail', speed: number, dist: number, pan: number, turf: boolean) { if (!desk || !here) return; const g = Math.min(1, speed / 16) ** 0.8 * Math.min(1, 7 / Math.max(3, dist)) ** 0.8, k = { plate: 0.20, piece: 0.16, tail: 0.34 }[kind]; if (g * k < 0.006) return; desk.play(turf ? 'turf' : kind, { at: desk.ctx.currentTime + dist / AIR, gain: k * g, rate: 0.86 + 0.3 * Math.random(), pan, echo: 0.32, low: 16000 / (1 + dist / 25) }); },
-    /** Somebody runs, or the last of them shuts the door, or one flies off with a hiss: quiet, under the siren. */
-    feet(kind: 'step' | 'door' | 'jet', dist: number, pan: number) { if (!desk || !here || calm) return;
+    /** Somebody runs, or the last of them shuts the door, or one flies off with a hiss, or it is a moment of the panic (lib/game/panic.ts): quiet, under the siren. */
+    feet(kind: Heard, dist: number, pan: number) { if (!desk || !here || calm) return; if (kind !== 'step' && kind !== 'door' && kind !== 'jet') return this.thing(kind, dist, pan);
       if (kind === 'jet') { const d = desk, b = heard() ? d.get('hiss') : null; if (!b) return; const at = d.ctx.currentTime + dist / AIR, s = d.ctx.createBufferSource(), out = d.side(pan, [d.near])[0], v = d.gain(0, out), f = d.pass('bandpass', 1700, 0.5, v); s.buffer = b; s.connect(f); d.free(s, v, f, ...(out === d.near ? [] : [out])); d.once(s, v); v.gain.setTargetAtTime(0.4 * Math.min(1, 7 / Math.max(3, dist)), at, 0.06); v.gain.setTargetAtTime(0, at + 0.6, 0.75); s.start(at); s.stop(at + 3.6); return; }
       const g = Math.min(1, 6 / Math.max(3, dist)) * (kind === 'door' ? 0.16 : 0.055); if (g < 0.008) return; desk.play(kind === 'door' ? 'piece' : 'turf', { at: desk.ctx.currentTime + dist / AIR, gain: g, rate: kind === 'door' ? 0.62 : 1.7 + 0.3 * Math.random(), pan, echo: kind === 'door' ? 0.3 : 0.08, low: 9000 / (1 + dist / 25) }); },
     /** The motor is lost, and the title says so. */

@@ -1,7 +1,9 @@
 // The window that gives the motor as a model, for a printer, a viewer or a CAD program: a drawing of it, its parts in the order in which they go together, a few choices, and one button. The way in is easy to miss, on purpose.
+// It has a second part: the company's logo as a key ring to print (keyring.ts), which is fetched when somebody turns to it. Nothing else on the page points there.
 import type { MotorDesign } from '../lib/game/motor.ts';
 import type { Pt } from '../lib/game/outline.ts';
 import { h } from './dom.ts';
+import { tally } from './found.ts';
 import { ABOUT, PRINT, bentPort, printFile, printSet, stlFile, wayIn, type Part, type PrintSet, type Printing } from './print.ts';
 import { makeWindow } from './report.ts';
 
@@ -52,7 +54,7 @@ export function makePrintBox(design: () => MotorDesign) {
   const told = () => { const notes = [...(set?.notes ?? []), ...(set && format === 'step' && bentPort(set) ? ['The port gets wider along the charge. Where its smooth line bends tightly, the STEP file has narrow flat faces in place of a round one.'] : [])]; said.replaceChildren(...notes.map((t) => h('p', {}, t))); said.hidden = !notes.length; };
   const give = async () => {
     if (!set) return; const f = FORMATS[format], s = set; save.disabled = true; save.textContent = 'Making the file …'; went.textContent = ''; await new Promise((r) => setTimeout(r, 30)); // the words first: a large motor takes a moment
-    try { const a = h('a', { href: URL.createObjectURL(new Blob([await f.file(s, { ...o }, name())], { type: f.type })), download: `${name().replace(/[^\w-]+/g, '-')}${f.ends}` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch { went.textContent = `The ${f.name} file could not be made. Try again, or take another format.`; } choose(format);
+    try { const a = h('a', { href: URL.createObjectURL(new Blob([await f.file(s, { ...o }, name())], { type: f.type })), download: `${name().replace(/[^\w-]+/g, '-')}${f.ends}` }); a.click(); tally('model'); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch { went.textContent = `The ${f.name} file could not be made. Try again, or take another format.`; } choose(format);
   };
   const went = h('p', { role: 'status', className: 'print-went' }), what = h('p', { className: 'print-what' }), lie = h('select', { onchange: () => { lying = o.together = lie.value === 'together'; } }, h('option', { value: 'plate' }, 'Side by side, to print'), h('option', { value: 'together' }, 'Put together, to look at'));
   const keys = (Object.keys(FORMATS) as Format[]).map((k) => h('button', { type: 'button', 'data-k': k, onclick: () => { went.textContent = ''; choose(k); if (k === 'step') void import('./cad.ts').catch(() => {}); } }, FORMATS[k].name));
@@ -63,5 +65,13 @@ export function makePrintBox(design: () => MotorDesign) {
     h('div', { className: 'print-form' }, h('div', { className: 'seg', role: 'group', 'aria-label': 'Format of the file' }, ...keys), what),
     h('div', { className: 'print-set' }, pick('Longest part', LENGTHS.map((v) => [String(v), `${v} mm`]), String(o.longest), (v) => { o.longest = +v; }), pick('Shape', [['cut', 'Cut open, a sector out'], ['whole', 'Whole']], o.cut ? 'cut' : 'whole', (v) => { o.cut = v === 'cut'; }), h('label', { className: 'field pick' }, h('span', {}, 'Lying'), lie), pick('Gap between parts', GAPS.map(([v, t]) => [String(v), t]), String(o.gap), (v) => { o.gap = +v; })), h('div', { className: 'print-go' }, save, went),
     h('table', { className: 'print-parts' }, h('caption', {}, 'In the order in which they go together'), h('thead', {}, h('tr', {}, ...['No.', 'Part', 'Pieces', 'How it goes in'].map((t) => h('th', { scope: 'col' } as never, t)))), rows), said, h('p', { className: 'note' }, ABOUT));
-  return { open() { build(); choose(format); win.open(); paint(); save.focus({ preventScroll: true }); } };
+  // ---- its two parts: the motor, and the key ring ----
+  let part: 'motor' | 'ring' = 'motor', ring: { box: HTMLElement; shown(): void; hidden(): void } | null = null; const tabs = (['motor', 'ring'] as const).map((k) => h('button', { type: 'button', textContent: k === 'motor' ? 'Motor' : 'Key ring of your logo', onclick: () => turn(k) }));
+  const turn = (k: 'motor' | 'ring') => {
+    part = k; job++; tabs.forEach((b, i) => b.setAttribute('aria-pressed', String((i ? 'ring' : 'motor') === k))); ring?.hidden(); win.body.scrollTop = 0; if (k === 'motor') { build(); choose(format); return paint(); }
+    if (ring) { win.body.replaceChildren(ring.box); return ring.shown(); } const wait = h('p', { className: 'hint', role: 'status' }, 'One moment …'); win.body.replaceChildren(wait); // it is large, and most visits do without it
+    void import('./keyring.ts').then(({ makeKeyRing }) => { ring ??= makeKeyRing(); if (part === 'ring' && win.box.open) { win.body.replaceChildren(ring.box); ring.shown(); } }, () => { wait.textContent = 'This part could not be loaded. Load the page again, and open it once more.'; });
+  };
+  win.top.append(h('div', { className: 'seg', role: 'group', 'aria-label': 'What to print' }, ...tabs)); win.box.addEventListener('close', () => ring?.hidden());
+  return { open() { win.open(); turn(part); if (part === 'motor') save.focus({ preventScroll: true }); } };
 }

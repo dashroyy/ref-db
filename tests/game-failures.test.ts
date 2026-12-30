@@ -25,7 +25,7 @@ for (const f of FAILURES) test(`“${f.title}”: at the bench the motor misses 
 });
 test('the glass case has to stay: steel would be too heavy, and only more insulation gives too little impulse', () => {
   const f = failureAt('glass')!, back = again(f, f.changes.find((c) => c.key === 'case')!).d; assert.deepEqual(goals('glass', back).filter((g) => !g.ok).map((g) => g.g), ['Mass, loaded ≤ 29 kg']);
-  assert.ok(goals('glass', { ...f.start, insulation: f.answer.insulation }).some((g) => !g.ok && /impulse/.test(g.g)));
+  assert.ok(goals('glass', { ...f.start, insulation: f.answer.insulation }).some((g) => !g.ok && /^Total push/.test(g.g)));
 });
 test('what the letters and the reasons say is what the model does', () => {
   const of = (k: string) => failureAt(k)!, kg = (d: MotorDesign) => { const b = burnBackOf(d); return massOf(d, fire(d, { tempC: 20, holds: true }, b).propMass).total; }, count = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];

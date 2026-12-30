@@ -1,4 +1,4 @@
-// Rocket Design Simulator: a motor to design in the studio and to fire on the range, to judge the graphics and the ideas before the
+// Rocket Engineer Simulator: a motor to design in the studio and to fire on the range, to judge the graphics and the ideas before the
 // game is built. Step 0 of docs/game-plan.md. The page is src/pages/game/index.astro.
 import { sayLimit } from '../lib/game/linenames.ts';
 import * as THREE from 'three';
@@ -46,12 +46,13 @@ import { doneLessons, makeLearn } from './learn.ts';
 import { makeFiles } from './failcard.ts';
 import { failureAt, lessonAt } from '../lib/game/failures.ts';
 import { makeSince } from './since.ts';
-import { makeNews } from './news.ts';
+import { BACK, makeNews } from './news.ts';
 import { afterBatch, momentsOf, type Step } from '../lib/game/next.ts';
 import { seen, type Seen } from '../lib/game/lessons.ts';
 import { hearProps } from './props/cue.ts';
 import { hearFilm } from '../lib/game/filmcues.ts';
 import { rangeSteps } from './props/yard.ts'; // the range (range.ts), with the things that stand round its stand
+import { startEggs } from './eggs/index.ts'; // small surprises, found by chance
 import type { Steps } from './steps.ts';
 import { following, LENS, LONG_LENS, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
@@ -92,6 +93,7 @@ import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBat
 import { explain as explainLoss } from '../lib/game/make.ts';
 import { GENERATOR, CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
 import { makeShade, type Shade } from './shade.ts';
+import { EFFECTS } from '../lib/game/bounce.ts';
 import { TONE_GLSL } from '../lib/game/tone.ts';
 import { CALL_SHARE, compare, faulty, sayLine, scoreOf, tally, weighed as pointsOf } from '../lib/game/score.ts';
 import { makeDealer } from '../lib/game/deal.ts';
@@ -104,6 +106,9 @@ import { growthOf, moneyOf, sayWeek, weekOf } from '../lib/game/company.ts';
 import { readMark } from '../lib/game/mark.ts';
 import { roomOn } from '../lib/game/livery.ts';
 import { firm } from './company.ts';
+import { startAwards } from './awards.ts';
+import * as found from './found.ts';
+import { deedsOf, sightsOf } from '../lib/game/awards.ts';
 import { CALLING_KEY, callingOf, keepCalling, readCall } from '../lib/game/desk.ts';
 import { makeBoard, makeOrders } from './board.ts';
 import { decisionOf, lessonOf } from './campaign.ts';
@@ -117,6 +122,8 @@ import { slotFor } from '../lib/game/league.ts';
 import { sameMotor } from '../lib/game/link.ts';
 import { SERVICE } from '../data/league.ts';
 import { member } from './league.ts';
+import { makeCommunity, shareIcon } from './community.ts';
+import { logo } from './logo.ts';
 import { online, sayOnline, watchOnline } from './online.ts';
 import { ENDS, makeRack, shortStory, storyNodes } from './rack.ts';
 import type { Place as Goal } from '../lib/game/places.ts';
@@ -139,10 +146,10 @@ import { wearIndex } from '../lib/game/erosion.ts';
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
 const QUALITY = {
-  low: { px: 1, samples: 0, bloom: true, ao: false, mirror: false, mirrorSize: 256, steps: 18, density: 0.6, fireShadow: false, shadow: false },
-  medium: { px: 1, samples: 4, bloom: true, ao: false, mirror: true, mirrorSize: 640, steps: 30, density: 0.7, fireShadow: false, shadow: true },
-  high: { px: 1.5, samples: 4, bloom: true, ao: true, mirror: true, mirrorSize: 1024, steps: 44, density: 1, fireShadow: true, shadow: true },
-  ultra: { px: 2, samples: 8, bloom: true, ao: true, mirror: true, mirrorSize: 1600, steps: 80, density: 1.3, fireShadow: true, shadow: true },
+  low: { px: 1, samples: 0, bloom: true, ao: false, mirror: false, mirrorSize: 256, steps: 18, density: 0.6, fireShadow: false, shadow: false, ...EFFECTS.low },
+  medium: { px: 1, samples: 4, bloom: true, ao: false, mirror: true, mirrorSize: 640, steps: 30, density: 0.7, fireShadow: false, shadow: true, ...EFFECTS.medium },
+  high: { px: 1.5, samples: 4, bloom: true, ao: true, mirror: true, mirrorSize: 1024, steps: 44, density: 1, fireShadow: true, shadow: true, ...EFFECTS.high },
+  ultra: { px: 2, samples: 8, bloom: true, ao: true, mirror: true, mirrorSize: 1600, steps: 80, density: 1.3, fireShadow: true, shadow: true, ...EFFECTS.ultra },
 };
 type Q = keyof typeof QUALITY;
 type Yard = ReturnType<typeof rangeSteps> extends Steps<infer T> ? T : never; // the range
@@ -180,6 +187,7 @@ function start() {
   const compiling = function* (): Steps<void> { const { scene } = theRange(); for (const o of [...scene.children]) { let lamp = false; o.traverse((q) => { lamp ||= (q as THREE.Light).isLight; }); if (lamp) continue; renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, cam, scene); renderer.setRenderTarget(null); yield; } }; let compiled: Steps<void> | null = null, done = false;
   const range = new Proxy({} as Yard, { get: (_, k) => Reflect.get(theRange(), k), set: (_, k, v) => Reflect.set(theRange(), k, v) });
   const cam = new THREE.PerspectiveCamera(LENS, 1, 0.03, 400), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = 0.07;
+  const eggs = startEggs({ canvas, stage, cam, range: () => (ready && mode === 'range' ? yard!.eggs : null), hall: () => (hallView.on ? hallView.hall : null), plain: () => view === 'normal', calm: () => calm });
   // At the bench a picture is drawn only when something has changed. Any code can ask for the next few frames with wake(), and a
   // frame a second is drawn in any case. What the player does, and what moves by itself, asks without help.
   let asked = 20, turning = 0, stale = true, touched = performance.now(); const wake = (frames = 4) => { asked = Math.max(asked, frames); };
@@ -256,7 +264,7 @@ function start() {
   const tellQuality = () => { $<HTMLSelectElement>('quality').value = pace ? 'auto' : q; num('q-auto', pace ? `Automatic (${names[q]})` : 'Automatic'); num('q-note', !pace ? 'Your choice is kept for the next visit.' : pace.heldAt ? `Your screen draws about ${Math.round(1000 / pace.heldAt)} pictures a second, whatever the quality.` : q !== pace.first ? `Lowered from ${names[pace.first]}, because the picture was not smooth. Choose another quality to keep it.` : 'Automatic lowers the quality when the picture is not smooth.'); };
   const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; const top: Q = weak ? 'low' : 'ultra', low = own_ || remember ? null : lowered(); if (remember) { noteLow(null); rough = false; } pace = own_ || manual ? null : makePace(low ?? top, 60, top); q = own_ ? (v as Q) : manual ? top : (low ?? top); if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
   /** Shade close to things (shade.ts), for the two higher qualities: at the bench the contact only, at the range the soft shadows too. */
-  const shades: { studio?: Shade; range?: Shade; hall?: Shade } = {}, shadeOf = (m: typeof mode | 'hall'): Shade | null => { const on = QUALITY[q].ao; if (on) shades[m] ??= m === 'hall' ? makeShade(hallView.hall!.scene, hallView.hall!) : m === 'studio' ? makeShade(studio.scene) : makeShade(theRange().scene, theRange()); for (const s of Object.values(shades)) s.setOn(on); return on ? shades[m]! : null; };
+  const shades: { studio?: Shade; range?: Shade; hall?: Shade } = {}, shadeOf = (m: typeof mode | 'hall'): Shade | null => { const on = QUALITY[q].ao; if (on) shades[m] ??= m === 'hall' ? makeShade(hallView.hall!.scene, hallView.hall!, true) : m === 'studio' ? makeShade(studio.scene) : makeShade(theRange().scene, theRange(), true); for (const s of Object.values(shades)) s.setOn(on); return on ? shades[m]! : null; };
   // The buffers and the effects of the picture are made once and stay. At Ultra on a wide screen one set takes several hundred MB on the graphics card, so nothing of it may be left behind when the tab, the size or the quality changes.
   // Only the scene is drawn with several samples for each pixel and with depth. What comes after it covers the whole picture, so its buffer (the first of the two) has neither
   const effects = { finish: new ShaderPass(FINISH), sensor: new ShaderPass(SENSOR), bloom: makeBloom(8, 8), smaa: new SMAAPass(8, 8) }; let madeFor = '';
@@ -272,8 +280,9 @@ function start() {
     buffers(w, h, px, c.samples); eye.size(w, h); stale = true; pace?.rest(); refit();
     const inHall = hallView.on, scene = inHall ? hallView.hall!.scene : mode === 'studio' ? studio.scene : range.scene; if (inHall) hallView.hall!.quality(c); composer.passes = []; renderPass = new RenderPass(scene, cam); composer.addPass(renderPass);
     shade = shadeOf(inHall ? 'hall' : mode); shade?.size(w * px, h * px, q === 'ultra', mode === 'studio' && !inHall ? 0.14 : 0.5); if (mode === 'range') range.quality(c); studio.shadows(c.shadow); shade?.ready();
-    finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null;
+    finish = effects.finish; finish.uniforms.uAsp.value = w / h; sensor = bloom = null; yard?.bounce.show(view === 'normal'); hallView.hall?.bounce.show(view === 'normal'); // the views of a sensor are without bounced light
     if (view !== 'normal') { sensor = effects.sensor; sensor.uniforms.uMode.value = VIEW_ID[view]; sensor.uniforms.uPx.value.set(1 / (w * px), 1 / (h * px)); composer.addPass(sensor); return; }
+    if (shade && c.ssr) composer.addPass(shade.keep); // the picture as the scene left it, for the reflections of the next one (shade.ts)
     if (c.bloom) composer.addPass((bloom = Object.assign(effects.bloom, GLOW))); // the range sets its own, by the time of day
     composer.addPass(finish); if (smoothed(c.samples, matchMedia('(pointer: coarse)').matches, rough)) composer.addPass(effects.smaa);
     if (gl.isContextLost()) return; // it is built again when the card is back
@@ -587,6 +596,7 @@ function start() {
   const setSection = press('b-section', (v) => { studio.setSection(v); if (!v && layer !== 'none') setLayer('none'); if (v && view === 'lamp') setView('normal'); refit(); }, true);
   const setExplode = press('b-explode', (v) => { studio.setExplode(v, reduce || manual); exploded = v; if (v && layer !== 'none') setLayer('none'); showSizes(); const keep = seat === 'studio.iso' || seat === 'studio.side' ? seat : 'studio.here'; if (mode === 'studio') aimAt(keep, 0.9); });
   const setView = (v: View, rebuild = true) => {
+    if (v === 'ir' && view !== 'ir') found.tally('infrared');
     if (v !== 'normal' && cfd) setCfd(null); if (v !== 'normal' && inside.see !== 'gas') setSee('gas');
     if (v !== view) { applyView(studio.scene, 'normal', studio.field, { ground: 20, lamp: 20 }); if (ready) applyView(range.scene, 'normal', range.field, { ground: 14, lamp: 20 }); view = v; studio.setTrace(v === 'ir'); dev = 0; if (v !== 'normal' && layer !== 'none') setLayer('none'); if (v === 'lamp') setSection(false); if (rebuild) build(); }
     menus(); legend(); showSizes(); refit();
@@ -600,7 +610,7 @@ function start() {
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
   // The people in the background (people.ts): a tick in Settings, fewer where the picture is small or simple, and none where it is too slow
-  const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { return localStorage.getItem(FOLK_KEY) === 'yes'; } catch { return false; } })(); // off until the player turns them on: not everybody wants company
+  const FOLK_KEY = 'refdb-motor-people'; let folk = (() => { try { const v = localStorage.getItem(FOLK_KEY); if (v === null) localStorage.setItem(FOLK_KEY, BACK ? 'no' : 'yes'); return v === null ? !BACK : v === 'yes'; } catch { return true; } })(); // somebody new starts with them on (the owner's wish of 29 December 2026); whoever had the game open before and never chose keeps them off; the switch decides after that
   // what the people have played lately, so that it does not come again soon: the names of the last 24 acts, the latest first
   const ACTS_KEY = 'refdb-motor-acts', [wasAct, wasExit] = (() => { try { return (localStorage.getItem(ACTS_KEY) ?? '').split(' - ').map((q) => q.split(' ').filter((s) => /^[a-z]{1,16}$/.test(s))); } catch { return []; } })(), keepActs = () => { try { localStorage.setItem(ACTS_KEY, `${acts.last.join(' ')} - ${exits.last.join(' ')}`); } catch { /* private window */ } }, acts = makeDealer(wasAct, keepActs), exits = makeDealer(wasExit, keepActs); // the acts, and after a dash the ways in at the siren
   let peopled: typeof hallView.hall = null;
@@ -798,6 +808,7 @@ function start() {
   const invite = (g: Guest) => {
     if (noCard()) return; for (const k of [...cache.keys()]) if (k.startsWith('guest')) cache.delete(k); const d = madeBy({ ...g.d }, { name: g.name, mark: readMark(g.mark) }); guest = { ...g, d, bb: burnBackOf(d) }; temps.guest = 20; $('guest').hidden = false; $('guest-name').textContent = g.name; $('guest-as').textContent = g.duel ? 'Your duel' : `${g.place ? `Place ${g.place}, ` : ''}week of ${sayWeek(weekOf(g.day))}`; $('b-guest-list').textContent = g.duel ? 'Back to the duel' : 'Back to the list'; $('b-guest-copy').hidden = !!g.duel && !!slotFor(g.code, Date.now()); /* its points still count */ $('guest-say').textContent = sayGuest(g);
     setShot('guest'); if (mode !== 'range') go('range'); else autoWas = ''; /* the picture is set up anew for a motor of another size */ launch(); $('b-fire').focus({ preventScroll: true });
+    found.tally('guest');
   };
   const guestText = (f: Firing) => {
     const g = guest!, m = taken!.report; if (f.burst) return verdict('Motor lost', `At ${f.burst.t.toFixed(2)} s the pressure reached ${f.burst.p.toFixed(1)} MPa, more than the ${WEAK[f.weakest]} can take.${temp() === 20 ? '' : ` It was fired at ${deg(temp())}. At 20 °C the motor holds.`}`, pageLink('verify/static-firing', 'Static firing'));
@@ -809,7 +820,7 @@ function start() {
   $('b-hurry').onclick = () => setRush(!rush);
   $('b-skip').onclick = () => { skip = true; range.settle(); $('b-fire').focus({ preventScroll: true }); $('b-skip').hidden = true; verdict('', ''); wide = false; if (view !== 'ir') setView('ir'); legend(); aimAt('range.close'); if (!sensors) toggleSensors(true); };
   const showVal = (id: string, f: (v: number) => string) => { const e = $<HTMLInputElement>(id), out = $(`${id}-o`), go = () => { out.textContent = f(+e.value); }; e.addEventListener('input', go); go(); return go; };
-  const world = () => { const w = { hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind'), rain: $<HTMLSelectElement>('w-sky').value === '1' }; yard?.setWorld(w); sound.world(w.hour, w.wind, w.rain); };
+  let rainy = false; const world = () => { const w = { hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind'), rain: $<HTMLSelectElement>('w-sky').value === '1' }; rainy = w.rain; yard?.setWorld(w); sound.world(w.hour, w.wind, w.rain); };
   /** The words under the number boxes go with the next thing that is done. */
   const quiet = () => { for (const e of document.querySelectorAll('.left .held')) e.remove(); };
   /** A row with a slider and a number box: each follows the other. A typed number moves the slider, which then tells everything that listens to it. `k` is what one step of the slider's scale is worth in the box. */
@@ -889,7 +900,7 @@ function start() {
     const was = f.burst ? `${went(f)} at ${when(f)}, at ${f.burst.p.toFixed(1)} MPa.` : `${gone() ? 'As if the case had held' : 'Measured'}: a peak of ${taken!.report.peak.v.toFixed(1)} MPa and ${amount(taken!.report.impulse.v)} kN·s in ${taken!.report.action.v.toFixed(1)} s.`;
     const T = f.burst ? 0 : (heat?.bond.peak ?? 0), limit = caseLimit(D, terms()), hot = T > limit ? ` The case ${heat!.bond.at === 'ends' ? 'at the ends' : 'behind the charge'} reached ${T.toFixed(0)}\u00a0°C. Its limit is ${limit}\u00a0°C.` : '', through = gone() ? sayLost(burn!)! : null, told = !f.burst && burn ? sayLost(burn) : null, held = told ? told.title : hot ? 'It held, but the case got too hot' : 'Firing complete', heatSays = through ? ` ${through.say} The pressure and the thrust on the plots run on as if the case had held, and in 3D only a glow marks the place.` : told ? ` ${told.say}` : hot;
     const more = f.burst ? reason() : null, page = more && pageLink(more.page, PAGES[more.page] ?? 'Read more');
-    if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : held, `${was}${heatSays}${more ? ` ${sayWhy(more)}` : heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)}\u00a0mm, and ${heat.char.toFixed(1)} of ${D.insulation}\u00a0mm of insulation charred.` : ''}${cold()}`, h('div', { className: 'row' }, ...(more ? [page!] : []), h('button', { type: 'button', textContent: 'Test report', onclick: () => report.open('test') }), h('button', { type: 'button', textContent: 'Full results', onclick: () => report.open('results') }), h('button', { type: 'button', textContent: 'Losses', onclick: () => report.open('losses') }), ...(more ? [redesign('Change the design', more.part)] : [])));
+    if (panel.sandbox) return verdict(f.burst ? 'Motor lost' : held, `${was}${heatSays}${more ? ` ${sayWhy(more)}` : heat ? ` The throat wore to ${f.frames[f.frames.length - 1].throat.toFixed(2)}\u00a0mm, and ${heat.char.toFixed(1)} of ${D.insulation}\u00a0mm of insulation charred.` : ''}${cold()}`, h('div', { className: 'row' }, ...(more ? [page!] : []), h('button', { type: 'button', textContent: 'Test report', onclick: () => report.open('test') }), h('button', { type: 'button', textContent: 'Full results', onclick: () => report.open('results') }), h('button', { type: 'button', textContent: 'Losses', onclick: () => report.open('losses') }), ...(community.on && !f.burst ? [h('button', { type: 'button', id: 'b-post2', title: 'Share this design with other players', onclick: () => community.share() }, 'Share')] : []), ...(more ? [redesign('Change the design', more.part)] : [])));
     // a motor of the order: the first one with the call, or another one of the batch that is watched again
     const u = unit!, end = u.end, i = u.i + 1, l = lot(), c = panel.call, ended = rack.holds(l), open_ = ended && rack.sealed(u.i), story = u.result!.lost && !open_ ? explainLoss(D, u.unit, u.result!, l.basis) : null, thin = story && ['thin', 'dome', 'closure'].includes(story.cause), name = end === 'burst' ? 'Case burst' : end === 'good' ? held : ENDS[end][0];
     // a motor that is far from its drawing is looked into: that is not the fault of the call, and no scatter. Which cause it was is not told before the batch
@@ -915,6 +926,7 @@ function start() {
     rack.run(batch, (all) => {
       const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); if (done) keepTaken({ code: o.code, title: o.title, total: done.total, d: own, made: { qty: o.qty, cost: bid.cost, days: bid.days }, v: GENERATOR }); greet.shut(); tellFirm();
       if (done) range.people.cheer(); // a medal: they hear of it too
+      for (const k of deedsOf(o, score)) found.tally(k);
       if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */
       const one = all[firstOf(batch)]; if (one?.result && !one.result.firing.burst) reading = { code: o.code, d: own, q: standOf(own, one.result.firing, back, { seed: 1000 * o.seed + one.i + 1 }).report }; tellCall(); const risk = side.plan.risk, shows = lotRows(lotReport(all, o, maxExpected(own, fire(own, { tempC: o.tHot, holds: true }, back)).p), risk.lost + risk.short); return { score, money, shows, best: before, share: done ? shareText(done, score, firm().name, side.basis.floor?.key.split(',').length) : null, quip: done ? '' : quip('contract'), league: done ? board.league(o.code, own, side.basis.floor ? () => { const s = scoreOf(o, own, null); return s.state === 'accepted' ? s.lines : null; } : score.lines) : null, duel: duel.inReport(o, own, !!done), decided: decidedOf(score, decisionOf(o.code, side, all)), machines: missionOf(o.code) ? (withMachines(batch, o.qty, lost, shop().owned)?.says ?? '') : '', mission: lessonOf(o.code, side, all, site, { won: career.done.some((q) => q.code === o.code), see: () => chief_.open(o.code), compare: () => report.withChief(o.code) }),
         moments: momentsOf(past, career, done, money), next: (causes) => afterBatch({ o, took: !!done, causes, called: !!panel.call && Object.values(panel.call.call).some(Boolean), career, day: dayOf(), lessons: doneLessons() }) };
@@ -925,7 +937,10 @@ function start() {
   /** A result that a friend sent: the address has the day of its curve. It opens the drawing board, and leaves the address. */
   const byLink = () => { const its = curveIn(location.hash, dayOf()), date = its ?? (location.hash.startsWith('#curve=') ? dayOf() : null); if (!date) return false; try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the address stays */ } for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); toCurve(date, its ? '' : 'The link names no day that has a curve, so this is the curve of today.'); return true; };
   addEventListener('hashchange', () => { if (!byLink()) duel.link(); });
-  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest, curve: (date) => toCurve(date), duel: () => duel.row() }); $('b-board').onclick = () => board.open();
+  // what players share with each other (community.ts): its page is in the company window, and Share stands beside Save. Without a service there is neither
+  const community = makeCommunity({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark ?? readMark(null) }), found: (then) => firm().edit(then), mark: (m, size) => logo(m, size), bench: () => ({ d: panel.design, codes: !panel.sandbox ? [panel.order.code] : panel.lesson ? [] : panel.jobs().filter((j) => sameMotor(j.d, panel.design)).map((j) => j.code), after: panel.after }), table: () => member().token, show: () => board.open('community'),
+    open: (d, c) => { for (const w of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) w.close(); panel.toSandbox(d, `This is a copy of ${c.name}.`, undefined, c); if (mode !== 'studio' || making) go('studio'); select(null); } });
+  const orders = makeOrders(), board = makeBoard({ site, orders, now: () => panel.order, take: (o) => panel.take(o), has: (code) => panel.has(code), codes: () => panel.codes(), bench: () => ({ own: D.name ?? '', room: roomOn(D) }), motor: benchMotor, watch: invite, copy: copyGuest, curve: (date) => toCurve(date), duel: () => duel.row(), community: (into) => community.page(into) }); $('b-board').onclick = () => board.open();
   watchOnline(SERVICE, () => { num('st-online', online ? `${online.toLocaleString('en-GB')} online` : ''); const e = document.getElementById('lg-online'); if (e) e.textContent = sayOnline(); }, () => member().token); // in the bar along the foot, and in words above the weekly table
   /** Go where the next step leads: to the design, a lesson, the campaign, or the board with today's order. */
   const follow = (s: Step) => { if (s.go === 'improve') { go('studio'); $('order-t').focus({ preventScroll: true }); } else if (s.go === 'lesson') { go('studio'); panel.learn(s.key!); } else board.open(s.go === 'campaign' ? 'campaign' : 'contracts', s.go === 'daily' ? s.key : ''); };
@@ -974,7 +989,7 @@ function start() {
   let drawn = 0, since = 0;
   /** One step of everything, and the picture of it. With `draw` null the picture is left as it is when nothing in it has changed. Returns true if it was drawn. */
   const frame = (dt: number, draw: boolean | null = true): boolean => {
-    tellPerson(); clock += dt; ctl.update(); stepLost(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
+    tellPerson(); clock += dt; ctl.update(); stepLost(dt); eggs.frame(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'range') { range.people.many = folkMany(); range.people.quiet = reduce && calm; }
     if (making && hallView.raise()) { busy = true; since = 0; }
@@ -989,12 +1004,13 @@ function start() {
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed, fast = !skip && speed > 1.05; t += h; if (firing) autoScale(!!heat && !firing.burst && t > firing.burnTime + 1);
       const heard = breathe(), dist = heard.dist, before = range.scene.children.length, hit = range.step(h, t, firing, Fref(), calm, heat, fast ? dt : h);
       if (hit) { shake = calm ? 0 : 1; speed = speedTo = 0.12; fall.take(range.scene.children.slice(before)); told = false; if (!again_) lose('Motor lost', `${went(firing!)} at ${when(firing!)}, at ${firing!.burst!.p.toFixed(1)} MPa`, firing!.burst!.t < 0.05 ? 'ignition' : 'burst', 3.4); }
+      if (hit && !again_ && shot === 'own') found.tally('lost');
       if (firing?.burst && t > firing.burst.t + 0.42) speedTo = 1;
       const m = firing && taken && t >= 0 && !range.burst && t < lastOf(taken.record) ? meterAt(taken.record, t) : null, g0 = firing?.frames[0]; readout(m ? Math.max(0, m.p) : firing ? airOf(firing) : air(), m && t < firing!.burnTime ? 1000 * Math.max(0, m.F) : 0, m && g0 ? (Math.max(0, m.p) * g0.hoop) / (g0.pHead || 1) : 0); // what the gauges read; the pressure is absolute, so it never falls to nothing
       if (counted !== counting()) { if (counted && firing) litAt = performance.now(); tellCall(); }
       num('count', firing && t < 0 && t > -LEAD - 1 ? `T − ${Math.min(LEAD, Math.ceil(-t))}` : firing && (t < firing.burnTime || (skip && t < 1e6)) ? `T + ${t.toFixed(skip ? 0 : 1)} s${!skip && speed > 1.5 ? ` × ${Math.round(speed)}` : ''}` : '');
       sound.frame({ ...heard, t: firing ? t : -1e9, speed: Math.min(1, speed), inside: opened || seat === 'range.close', hit, gone: range.burst }); fall.step(h);
-      const last = firing ? Math.max(firing.burnTime, taken ? lastOf(taken.record) : 0) : Infinity, over = last + (firing?.burst ? 1.6 : 0.8); if (firing && t > over && !told) { told = true; finishText(); } if (t < 0) told = false;
+      const last = firing ? Math.max(firing.burnTime, taken ? lastOf(taken.record) : 0) : Infinity, over = last + (firing?.burst ? 1.6 : 0.8); if (firing && t > over && !told) { told = true; finishText(); if (shot === 'own') for (const k of sightsOf({ again: again_, hour: range.hour, rain: rainy })) found.tally(k); } if (t < 0) told = false;
       { const show = onShow({ firing: !!firing, t, end: last, skip }) ? 'yes' : ''; if ((document.body.dataset.show ?? '') !== show) document.body.dataset.show = show; } // the picture has the window (lib/game/theatre.ts): the stage gets another size, and the observer below builds the picture anew
       if (draw !== false) range.draw(cam, canvas.height); if (Math.abs(t - drawn) > (skip ? 0.4 : 0.03)) { drawn = t; chart.tick(firing ? t : -1); }
       shake *= Math.exp(-dt * 2.2); const k = calm ? 0 : (0.007 * range.power * Math.min(1, 5 / dist) + 0.075 * shake); off.set(Math.sin(clock * 71) + Math.sin(clock * 113), Math.sin(clock * 83) + Math.sin(clock * 127), Math.sin(clock * 97)).multiplyScalar(k * 0.5); cam.position.add(off);
@@ -1038,7 +1054,7 @@ function start() {
   let sized = ''; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; if (s === sized || !stage.clientWidth || !stage.clientHeight) return; const first = !sized; sized = s; if (!first) { build(); showSizes(); chart(); } }).observe(stage);
   makeReading(); // the card and the tree in the left pane
   const resized = () => { named.fresh(); lines_.fresh(); showSizes(); panel.resized(); making_.update(); chart(); legend(); refit(); wake(20); }; startSize(resized); void document.fonts?.ready.then(resized); // what is drawn by code follows the size, and the letters when they have come
-  $('b-copy').onclick = async () => { const text = `Rocket Design Simulator: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
+  $('b-copy').onclick = async () => { const text = `Rocket Engineer Simulator: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
   setQuality(kept_);
   // ---- the design changes: redraw what depends on it. During a drag the 3D follows a moment later ----
   let later = 0; const timeOf = (y: number, cell = -1) => { const f = ref.frames, of = (g: Frame) => (cell < 0 ? g.y : (g.webs?.[cell] ?? g.y)); let a = 0, b = f.length - 1; if (y >= of(f[b])) return f[b].t; while (b - a > 1) { const m = (a + b) >> 1; if (of(f[m]) <= y) a = m; else b = m; } const u = of(f[a]); return f[a].t + ((y - u) / (of(f[b]) - u || 1)) * (f[b].t - f[a].t); }; // cell: in one length of a charge that changes along the way
@@ -1076,7 +1092,8 @@ function start() {
   const benchFloor = () => (!panel.sandbox ? ownFloor() : panel.lesson ? undefined : shop().floorFor('sandbox')), batchOf = () => (panel.asked ? termsFor(panel.asked.q, panel.qty, benchFloor()) /* a draft of the helper is planned for what it was asked for */ : termsOf(panel.sandbox && !failureAt(panel.lesson) ? (panel.lesson ? lessonAt(panel.lesson)?.qty ?? QTY.start : panel.qty) : null, terms(), benchFloor())), making_ = makeMaking({ site, now: () => ({ d: D, bb, t: batchOf(), own: panel.sandbox && !panel.lesson, ...(!panel.sandbox && panel.misses === 0 ? { charge: ref.propMass } : {}) }), set: panel.remake, setQty: (n) => { panel.setQty(n); told_ = true; /* the summary is out of date */ }, moved: () => refit(), lead: (to) => lead(to) });
   // saved designs, the motors to start from, and the search
   const shelf = makeShelf(); shelf.changed(() => { room = shelf.kept; tellBar(); }); const start_ = makeStart({ shelf, terms: () => termsOf(panel.qty, undefined, shop().floorFor('sandbox')), now: () => panel.design, order: () => panel.order, sandbox: () => panel.sandbox, site, load: (d, head, asked) => { panel.toSandbox(d, head, asked); if (mode !== 'studio' || making) go('studio'); select(null); } });
-  $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); tell(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };
+  if (community.on) { const b = h('button', { type: 'button', id: 'b-post', title: 'Share this design with other players. It goes on the page Community of the company window', onclick: () => community.share() }, shareIcon(), 'Share'); $('b-save').after(b); }
+  $('b-start').onclick = () => start_.open(); $('b-save').onclick = () => { const name = shelf.add(panel.design, massOf(panel.design, 0).parts); if (name) panel.keepCredit(); tell(name ? (shelf.kept ? `Saved as ${name}. Start from and Compare have it in their lists.` : `${name} is kept until you close this page: the browser has no room for it.`) : 'The list of saved designs is full. Delete one in Start from.'); };
   // the design studies (study.ts). They ask the same day of the shop, the same batch and the same lines as Make and the check
   const study = makeStudy({ now: () => ({ d: panel.design, sandbox: panel.sandbox, order: terms(), asked: panel.asked?.q ?? null, terms: batchOf(), mixes: panel.mixes.all, called: panel.sandbox || !!panel.call }), use: (d, said) => { if (mode !== 'studio' || making) go('studio'); panel.set(d); tell(`On the bench: ${said}. Undo brings the last one back.`); }, source: () => sourceOf(null), done: (said) => tell(`The design study is ready: ${said}. Study shows it.`) }); $('b-study').onclick = () => study.open();
   const print = makePrintBox(() => D); $('b-print').onclick = () => print.open();
@@ -1128,12 +1145,13 @@ function start() {
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   // what is new in the game, for a player who comes back: each line leads to its thing. Settings opens with the switch for the people in sight
-  makeNews($('news'), { go: (to) => { if (to === 'files') print.open(); else if (to === 'guide') howto.open(); else if (to === 'lines') { if (mode !== 'studio' || making) go('studio'); panel.sandboxOff(); at('#card'); } else if (to === 'make') { if (mode !== 'studio' || !making) go('make'); } else if (to === 'wear') { if (mode !== 'studio' || making) go('studio'); const v = $<HTMLSelectElement>('v-studio'); v.value = 'wear'; v.dispatchEvent(new Event('change')); } else { $('settings').setAttribute('open', ''); at('#b-people'); } }, moved: () => { refit(); wake(4); } }).look();
+  makeNews($('news'), { go: (to) => { if (to === 'files') print.open(); else if (to === 'guide') howto.open(); else if (to === 'lines') { if (mode !== 'studio' || making) go('studio'); panel.sandboxOff(); at('#card'); } else if (to === 'make') { if (mode !== 'studio' || !making) go('make'); } else if (to === 'wear') { if (mode !== 'studio' || making) go('studio'); const v = $<HTMLSelectElement>('v-studio'); v.value = 'wear'; v.dispatchEvent(new Event('change')); } else if (to === 'career') board.open('career'); else if (to === 'community') board.open('community'); else { $('settings').setAttribute('open', ''); at('#b-people'); } }, moved: () => { refit(); wake(4); } }).look();
   greet.look();
+  startAwards(); // the achievements: what the stores prove already is counted quietly, and from then on each new one is told
   if (!manual && !location.hash) guide.first(); // the film begins at once, and the workshop is prepared behind it
   if (manual) uncover(); else { renderer.setRenderTarget(composer.renderTarget1); const made = renderer.compileAsync(studio.scene, cam); renderer.setRenderTarget(null); let on = false; const go_ = () => { if (on) return; on = true; was = performance.now(); uncover(); renderer.setAnimationLoop(tick); if (!byLink() && !duel.link()) guide.first(); setTimeout(() => caseOf(D), 1500); }; made.then(go_, go_); setTimeout(go_, 5000); } // the first answer of the stress view is slow, because its code is not compiled yet
   // For screenshots: `#still` stops the clock, and this advances it
-  Object.assign(window, { lookTest: { runs, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
+  Object.assign(window, { lookTest: { runs, eggs, hall: hallView, get info() { return renderer.info; }, get stand() { return { taken, plan, burn }; }, get shade() { return shade; }, sound, cue, board, rack, orders, deliver, aimAt, wake, eye, show, pick, get seat() { return seat; }, get yard() { return ready; }, report, sheet, study, learn, flow, frame, go, look, viewOf, launch, guide, howto, tips, path, studio, range, setBurn, setLayer, setExplode, setView, toggleSensors, setShot, select, panel, world, stress, get quality() { return q; }, set quality(v: Q) { setQuality(v); build(); }, get t() { return t; }, cam } });
 }
 
 // The page shows an outline of the motor first, and then the work starts

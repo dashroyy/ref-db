@@ -5,7 +5,7 @@ import { h } from './dom.ts';
 
 const KEY = 'refdb-motor-news';
 /** Has this browser had the game open before? Asked when the page is loaded, before it writes anything of its own: the day of a visit, a delivery, or a design on the bench. */
-const BACK = (() => { try { return ['refdb-motor-visit', 'refdb-motor-career', 'refdb-motor-lab'].some((k) => localStorage.getItem(k) !== null); } catch { return false; } })();
+export const BACK = (() => { try { return ['refdb-motor-visit', 'refdb-motor-career', 'refdb-motor-lab'].some((k) => localStorage.getItem(k) !== null); } catch { return false; } })();
 
 export interface NewsHooks { /** Go where a line leads. */ go(to: NewsTo): void; /** The lines came or went, so the picture has another size. */ moved(): void }
 export function makeNews(box: HTMLElement, hooks: NewsHooks) {

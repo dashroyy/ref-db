@@ -228,8 +228,8 @@ test('whoever rolls lies on the ground all the way round: not in it, and not abo
 test('one door slams before the ignition, the last one, however many people there are', () => {
   let n = 0; for (let seed = 1; seed < 40; seed++) { const f = fired(four, seed), was = DOORS.map(() => 0); let slams = 0, last = -9; for (let t = -6; t < 0; t += 0.0167) { let shut = false; DOORS.forEach((_, d) => { const k = f.door(d, t); if (k === 0 && was[d] > 0) shut = true; was[d] = k; }); if (shut) { last = t; if (shutFrom(f, t)) slams++; } } if (last > -9) { n++; assert.equal(slams, 1, `deal ${seed}: ${slams} slams`); } } assert.ok(n > 30, `${n} firings with a door`);
 });
-test('the people are off until the player turns them on', () => {
-  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /localStorage\.getItem\(FOLK_KEY\) === 'yes'; \} catch \{ return false; \}/); assert.match(page, /localStorage\.setItem\(FOLK_KEY, v \? 'yes' : 'no'\)/);
+test('somebody new starts with the people on; whoever was here before and never chose keeps them off; the switch decides after that', () => {
+  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /const v = localStorage\.getItem\(FOLK_KEY\); if \(v === null\) localStorage\.setItem\(FOLK_KEY, BACK \? 'no' : 'yes'\); return v === null \? !BACK : v === 'yes'; \} catch \{ return true; \}/); assert.match(readFileSync(new URL('../src/game/news.ts', import.meta.url), 'utf8'), /export const BACK = \(\(\) => \{ try \{ return \['refdb-motor-visit', 'refdb-motor-career', 'refdb-motor-lab'\]\.some/, 'asked before the page writes anything of its own'); assert.match(page, /localStorage\.setItem\(FOLK_KEY, v \? 'yes' : 'no'\)/);
 });
 
 test('the figures stay in the background: charcoal by day and in the hall, a silhouette at night, and gone right in front of the lens', async () => {

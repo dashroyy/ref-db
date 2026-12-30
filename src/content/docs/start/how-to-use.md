@@ -42,7 +42,7 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
   through all the pages. The same links are also at the bottom of each page.
 - **The star map** shows the route as a solar system, with the same topics as the rail. Open it with the planet at the
   top of the page.
-- **Motor game**, at the top of the page, opens the Rocket Design Simulator: design a motor, have it made and fire it.
+- **Motor game**, at the top of the page, opens Rocket Engineer Simulator: design a motor, have it made and fire it.
 - **MODE** changes between the dark mission view (the default) and a light drawing-office view. **PAUSE MOTION** stops
   the background and all animations. The site remembers your selection, and it always obeys the reduced-motion setting
   of your system.

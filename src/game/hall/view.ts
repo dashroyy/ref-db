@@ -12,6 +12,7 @@ import type { Materials } from '../materials.ts';
 import type { Steps } from '../steps.ts';
 import { hallSteps, type Hall } from './scene.ts';
 import { makeBar, makeFilm } from './film/film.ts';
+import { tally } from '../found.ts';
 
 type View = 'near' | 'close' | 'wide';
 export interface HallHooks {
@@ -40,6 +41,7 @@ export function makeHallView(hooks: HallHooks) {
   const start = () => { const s = hooks.plan(); if (!s) return; if (!want) choose(true); if (phone() && !play) byId('stage').scrollIntoView({ block: 'center', behavior: hooks.calm ? 'auto' : 'smooth' }); wall.open = false; if (!hall) { waiting = true; label(); return; } waiting = false; play = { p: s.p, money: moneyOf(s.p) }; film.start(s.p, hooks.design()); date.hidden = false; label(); bar.hold.focus({ preventScroll: true }); };
   const tick = (dt: number) => {
     if (waiting && hall) start(); if (!play) { if (film.i >= 0 || film.running) { film.tick(dt); if (film.over) { film.stop(); hooks.aim(0, 'near'); dip(); } } words(); return; } if (hooks.plan()?.p !== play.p) { stop(); words(); return; } const { p } = play, was_ = film.over; film.tick(dt); const d = film.over ? p.days : film.day;
+    if (film.over && !was_) tally('film');
     if (film.over && !was_) read.textContent = `The plan has run: ${Math.round(p.days)} days and ${money(p.bill.total)} for ${p.qty > 1 ? `${p.qty} motors` : 'one motor'}.`; hooks.mark(d); set(date, `Day ${Math.round(d)} of ${Math.round(p.days)} · ${money(spentBy(p.slots, play.money, d))} of ${money(p.bill.total)}`); words(); bar.tell();
   };
   const choose = (v: boolean) => { const from = wall.open; want = v; try { localStorage.setItem(KEY, v ? 'yes' : 'no'); } catch { /* private window */ } if (!v) stop(); wall.open = !v; tell(); if (from !== wall.open) hooks.moved(); };
