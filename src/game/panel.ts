@@ -13,7 +13,7 @@ import { keepOrder, keptOrder } from './kept.ts';
 import { reads } from './campaign.ts';
 import { makeLetter, whoOf } from './letter.ts';
 import { printOf } from '../lib/game/contractwords.ts';
-import { CALL_SHARE, compare, weighed } from '../lib/game/score.ts';
+import { CALL_SHARE, compare, isStrict, weighed } from '../lib/game/score.ts';
 import { ALSO, ONLY, burstFirst, burstIn, burstOf, missedOf, type Burst } from '../lib/game/burstfirst.ts';
 import { metalOf, type MotorDesign } from '../lib/game/motor.ts';
 import { isLoose } from '../lib/game/free.ts';
@@ -360,6 +360,7 @@ export function makePanel(hooks: PanelHooks) {
     return [[...noteBox(), ...adviceBox(), ...afterBox(), h('div', { className: 'order' }, badge(order.customer, 42), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, [CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name, firm().known(order.customer)].filter(Boolean).join(', ')))),
       h('dl', { className: 'block' }, ...([['Contract', order.code], ['Motors', `${order.qty} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
       ...(printOf(order) ? [h('p', { className: 'hint may', 'data-k': 'print' }, printOf(order))] : []), // a 3D-printed case: welcome, or not and why
+      ...(isStrict(order) ? [h('p', { className: 'hint may', 'data-k': 'expert' }, 'Level 4: one lost motor costs the gold, and bought machines do not count.')] : []),
       h('div', { className: 'order-links' }, link('t-about', 'Read the contract', () => letter.open()), link('t-rules', 'How you win the job', () => scored.open()), h('button', { type: 'button', className: 'textual', 'data-k': 't-board', textContent: 'All contracts', onclick: hooks.board })),
       ...(began ? [h('div', { className: 'told', 'data-k': 'about' }, whoOf(order))] : []), // who wants it and what for: what a first look needs. All of it is in the window
       ...(began ? [h('p', { className: 'task', 'data-k': 'task' }, benchOf(order.code))] : []), // the one sentence that a first visit needs: never folded
