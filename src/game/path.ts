@@ -103,7 +103,7 @@ export function makePath(box: HTMLElement, hooks: PathHooks) {
       box.dataset.step = now.step ?? (now.done.length ? 'all' : ''); box.dataset.first = here.missed || now.step === null ? '' : 'yes'; // before the first check of an order the rows step back (CSS)
       if (say.textContent !== now.say) { say.textContent = now.say; if (!first && !still()) say.animate([{ opacity: 0, translate: '0 0.4rem' }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'ease-out' }); } next.hidden = !now.next; next.textContent = now.next ?? '';
     }
-    const row = now.step === 'change' && here.decision?.at && now.at === here.decision.at ? findOf(now.at) : null; for (const q of document.querySelectorAll('.decides-row')) if (q !== row) q.classList.remove('decides-row'); row?.classList.add('decides-row'); // the row of the decision is marked for as long as the strip names it
+    const row = now.row ? findOf(now.at) : null; for (const q of document.querySelectorAll('.decides-row')) if (q !== row) q.classList.remove('decides-row'); row?.classList.add('decides-row'); // the row of the decision is marked for as long as the strip names it
     const offer = !!hooks.works && !here.nth && now.step === 'order' && !hooks.worked?.(); if (how.hidden === offer) how.hidden = !offer;
     const e = target(); if (show.hidden === !!e) show.hidden = !e;
     // somebody who does nothing for a while gets a soft ring round what comes next, or round "Show me" if that is out of sight
