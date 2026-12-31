@@ -127,7 +127,7 @@ export function surfaceOf(d: MotorDesign, has: Has): Surface {
   return { ...s, name: `${s.name}, ${f.say}`, fresh: { ...s.fresh, camera: Math.min(s.hot.camera, +(s.fresh.camera * f.times).toFixed(3)) } };
 }
 /** What the infrared camera makes of a surface, in plain words. `''` for one between the two. */
-export const seenAs = (e: number) => (e < 0.45 ? 'Shiny metal: it sends out little heat and mirrors its colder surroundings, so it looks colder than it is' : e >= 0.75 ? 'Dull: it sends out nearly all it can, so the camera reads nearly right' : '');
+export const seenAs = (e: number) => (e < 0.45 ? 'Bare metal mirrors the cold things round it, so it looks colder than it is' : e >= 0.75 ? 'A dull surface reads nearly right' : '');
 /** How far heat has changed a surface for good, 0–1, from the hottest that it has been, °C. */
 export const changed = (s: Surface, peak: number) => { const k = Math.min(1, Math.max(0, (peak - s.from) / (s.to - s.from))); return k * k * (3 - 2 * k); };
 /** The emissivity of a surface that has been at `peak` °C. */
