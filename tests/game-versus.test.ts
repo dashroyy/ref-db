@@ -19,6 +19,6 @@ test('on the bench the bar shows the offer on paper and what the call can add, a
 });
 test('in a report the marks of the bar follow the medal that was given: at level 4 a medal can be held back although the points are there', async () => {
   const { readFileSync } = await import('node:fs'), src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), bar = src('game/scalebar.ts'), rack = src('game/rack.ts');
-  assert.match(bar, /solid >= m\.at && m\.at <= most \? ' won' : ''/); assert.match(bar, /most = given \? Math\.max\(RIVAL, MARKS\.find\(\(m\) => m\.key === given\)\?\.at \?\? RIVAL\) : 100/); assert.match(rack, /reportScale\(s\.total, who, s\.medal\)/);
+  assert.match(bar, /solid >= m\.at && m\.at <= most \? ' won' : ''/); assert.match(bar, /most = given \? Math\.max\(RIVAL, MARKS\.find\(\(m\) => m\.key === given\)\?\.at \?\? RIVAL\) : 100/); assert.match(rack, /reportScale\(s\.total, who, s\.medal, rivalName\(lot\.order\.code\)\)/); // and the name of the rival, since January 2027
   assert.match(rack, /\.\.\.right, \.\.\.held, \.\.\.decided,/, 'the headline over the medal, then what held a medal back, then what decided it');
 });
