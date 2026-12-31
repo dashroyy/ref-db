@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# Brings every colour that a rule of the game's stylesheet names by hand onto the tokens of the system (the ramp --g0…--g20, paper --w0…--w8, the roles).
+# Brings every colour that a rule of the game's stylesheet names by hand onto the tokens of the system (the ramp --g0…--g20, paper --w0…--w8, the roles),
+# and every size of text onto the scale (--label, --small, --text, --big, --lead, --read, --show, --huge, --giant).
 # It can be run again at any time, for example after a merge that brought in rules written before the system: what is already a token is left alone.
 # usage: python3 docs/design-directions/tools/onto-tokens.py [--check] src/pages/game/index.astro      (--check changes nothing and lists what it would change)
 import re, sys
@@ -44,10 +45,23 @@ def part(text):  # a piece of the sheet outside comments and outside the two blo
     if re.search(r'--[a-z0-9-]+:\s*$', before) or re.search(r'url\([^)]*$', text[max(0, m.start() - 400):m.start()]): out += m.group(0)
     else: out += hexrep(m) if m.group(0).startswith('#') else rgbrep(m)
   return out + text[pos:]
+SIZE = {'1rem': '--label', '1.1rem': '--label', '1.15rem': '--small', '1.2rem': '--small', '1.35rem': '--text', '1.5rem': '--big', '1.65rem': '--big', '1.7rem': '--big', '1.8rem': '--big', '2rem': '--lead', '2.2rem': '--lead', '2.4rem': '--read', '2.6rem': '--read',
+  '2.8rem': '--show', '3rem': '--show', '3.2rem': '--show', '3.6rem': '--show', '4rem': '--huge', '4.4rem': '--huge', '4.8rem': '--huge', '6rem': '--giant', '6.4rem': '--giant', '8rem': '--giant'}  # a size of text as it was written, and its step of the scale
+sized = []
+def sizes(text):
+  def one(v):
+    v2 = v.strip()
+    if v2 in SIZE: sized.append(v2); return f'var({SIZE[v2]})'
+    if re.fullmatch(r'calc\(1\.\d+ \* var\(--text\)\)', v2): sized.append(v2); return 'var(--text)'
+    if v2 in ('0.74em', '0.86em'): sized.append(v2); return '0.8em'
+    return v
+  text = re.sub(r'(font-size:\s*)([^;}!]+)', lambda m: m.group(1) + one(m.group(2)), text)
+  text = re.sub(r'((?:^|[;{\s])font:\s*(?:(?:\d00|italic|normal)\s+)*)(\d*\.?\d+rem)(?=[\s/])', lambda m: m.group(1) + one(m.group(2)), text)
+  return text
 keep = []
 def hold(m): keep.append(m.group(0)); return f'\x00{len(keep) - 1}\x00'
 t = re.sub(r'/\*.*?\*/', hold, css, flags=re.S); t = re.sub(r'(?m)^  :root \{.*?^  \}', hold, t, count=1, flags=re.S); t = re.sub(r'(?m)^  \.sheet \{[^}]*\}', hold, t, count=1)
-t = part(t); t = re.sub(r'\x00(\d+)\x00', lambda m: keep[int(m.group(1))], t)
-print(len(done), 'colours by hand brought onto tokens,', len(set(done)), 'different')
+t = sizes(part(t)); t = re.sub(r'\x00(\d+)\x00', lambda m: keep[int(m.group(1))], t)
+print(len(done), 'colours by hand brought onto tokens,', len(set(done)), 'different;', len(sized), 'sizes of text brought onto the scale,', len(set(sized)), 'different')
 if check: print(' '.join(sorted(set(done)))[:3000])
 else: open(path, 'w').write(page[:i0] + t + page[i1:])
