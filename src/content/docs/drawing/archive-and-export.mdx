@@ -26,9 +26,7 @@ an export, and the sender is responsible for it. Rocket motor hardware and its t
 control lists.
 
 <Analogy title="A letter in a sealed envelope">
-  A record is like a letter that must be read in 30 years. Write it in a language that will still be read (a neutral
-  format), seal the envelope (a checksum that shows nobody changed it), and write on the envelope who may open it
-  (the export-control marking).
+  A record is like a letter that must be read in 30 years. Write it in a language that will still be read (a neutral format). Seal the envelope (a checksum that shows nobody changed it). Write on the envelope who may open it (the export-control marking).
 </Analogy>
 
 ## Archive formats
@@ -42,8 +40,8 @@ control lists.
 
 - **PDF/A has parts.** PDF/A-2 suits most drawings. PDF/A-3 can also embed other files, for example the STEP file
   inside the drawing PDF.
-- **For model-based definition, the PMI must be semantic,** not only a picture of the annotation. Otherwise the model
-  that is the master cannot be read by the inspection software. The aerospace practice for long-term archiving of 3D
+- **For model-based definition, the PMI must be semantic,** not only a picture of the annotation. Otherwise the
+  inspection software cannot read the model that is the master. The aerospace practice for long-term archiving of 3D
   data is EN 9300 (LOTAR).
 - **Release the native files with the record, as reference.** They make the next change easier, but they do not
   define the part.
@@ -66,11 +64,11 @@ control lists.
   to transfer technology.
 - **US-origin content can bring ITAR or EAR obligations** on top of UK controls. They follow the data: a re-transfer
   can need US authorisation. US rules also treat a release to a foreign person inside the US as an export.
-- **An export needs the correct licence:** a SIEL, an OIEL or an applicable OGEL. Your export compliance team decides;
-  the designer marks.
+- **An export needs the correct licence:** a SIEL, an OIEL or an applicable OGEL. Your export compliance team decides.
+  The designer marks.
 
 <Aside type="caution" title="Trap">
-  Sending a drawing to a supplier or an overseas colleague without checking its classification. The sender is
+  Do not send a drawing to a supplier or an overseas colleague before you check its classification. The sender is
   responsible, not the recipient.
 </Aside>
 
@@ -91,8 +89,8 @@ or a licence.
 The aft closure is released at revision J ([Revision & sign-off](../revision-and-sign-off/#worked-example-a-deeper-gland-in-the-aft-closure)).
 Select **Load worked example**.
 
-1. **The package.** The drawing as PDF/A, the model as STEP AP242 with its PMI, the stress report, the inspection and
-   FAI records, and the material certificates are the record (5 items). The native CAD is kept for reference only.
+1. **The package.** The record has 5 items: the drawing as PDF/A, the model as STEP AP242 with its PMI, the stress
+   report, the inspection and FAI records, and the material certificates. The native CAD is kept for reference only.
 2. **How long.** For this example only, take a 15-year service life and 10 years after service. A release in 2026
    gives a record kept until **2051**: 25 years. The files must stay readable for all that time, so plan to check them
    and move them to new media.
@@ -106,7 +104,7 @@ Select **Load worked example**.
 
 ## Where this stops
 
-- **No classification and no licence.** The tool lists the decisions; your export compliance team makes them.
+- **No classification and no licence.** The tool lists the decisions. Your export compliance team makes them.
 - **Not legal advice.** Export law changes, and the control lists change. Use your company's export procedures.
 - **Retention periods and formats come from your contract** and your company's records procedure.
 - **Checksums show integrity, not authenticity.** A digital signature shows who released a file. A checksum shows
