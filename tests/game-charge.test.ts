@@ -27,7 +27,7 @@ const SHAPES: Record<string, MotorDesign> = {
   '3 grooves': { ...T, port: round(66), grooves: { n: 3, width: 10, d: 150 } }, 'wide star': { ...T, port: wide }, draught: { ...T, draft: 2 }, 'end burner': { ...END, endInsulation: 16 },
   'stepped bore': { ...T, port: round(56), rear: { port: round(90), share: 0.33 } }, 'wide star, rear slots, draught, two thicknesses': { ...T, throatD: 44, port: { ...wide, points: 8 } as Port, rear: { port: slots(80, 10, 150), share: 0.25 }, draft: 2, insulation: 5, hotInsulation: 9 },
 };
-const kinds = Object.entries(SHAPES), cold = CONTRACT.tCold, hot = CONTRACT.tHot, run = (d: MotorDesign, tempC = 20, cracks?: Cracks, bb = burnBackFor(d)) => fire(d, { tempC, holds: true, ...(cracks ? { cracks } : {}) }, bb), still = (d: MotorDesign, tempC = 20, cracks?: Cracks, bb = burnBackFor(d)) => fire(d, { tempC, holds: true, wear: 0, ...(cracks ? { cracks } : {}) }, bb); // still: with a throat that stays as it was made
+const kinds = Object.entries(SHAPES), cold = CONTRACT.tCold, hot = CONTRACT.tHot, run = (d: MotorDesign, tempC = 20, cracks?: Cracks, bb = burnBackFor(d)) => fire(d, { tempC, holds: true, ...(cracks ? { cracks } : {}) }, bb), still = (d: MotorDesign, tempC = 20, cracks?: Cracks, bb = burnBackFor(d)) => fire(d, { tempC, holds: true, wear: 0, outside: 0.1013, ...(cracks ? { cracks } : {}) }, bb); /* outside: the rounded pressure of the air that the game had before version 8 */ // still: with a throat that stays as it was made
 const row = (group: string, key: string, label: string, value: string, page: string, say: string, how: string[], mark?: Row['mark'], margin?: boolean): Row => ({ group, key, label, value, page, say, how, ...(mark ? { mark } : {}), ...(margin ? { margin } : {}) });
 const madeOf = (f: Firing) => f.frames.reduce((s, q, i, a) => s + (i ? ((q.mdot + a[i - 1].mdot) / 2) * (q.t - a[i - 1].t) : 0), 0) / f.propMass, u = { bore: 1, xray: 1 };
 const crack = (count: number, share: number, depth: number): K.ChargeFlaw => ({ kind: 'crack', count, share, depth, arc: 0, u }), unbond = (share: number, arc: number): K.ChargeFlaw => ({ kind: 'unbond', count: 1, share, depth: 0, arc, u });
@@ -73,9 +73,9 @@ const BEFORE = [
 
 test('the motors of before fire as before, to 1e-9: 36 on a grid and 40 at random', () => {
   const all = oldMotors(LOOK_MOTOR); assert.equal(all.length, 76); assert.equal(BEFORE.length, 76);
-  all.forEach(([d, tempC], i) => { assert.ok(isPlain(d)); const f = still(d, tempC), b = bondOf(d, f, metalOf(d).heat); [f.peak, f.impulse, f.frames.reduce((s, q) => s + q.t * q.mdot + q.throat, 0), b.tube.peak + b.ends.peak].forEach((v, j) => near(v, BEFORE[i][j], 1e-9, `motor ${i}, number ${j}`)); });
+  all.forEach(([d, tempC], i) => { assert.ok(isPlain(d)); const f = still(d, tempC), b = bondOf(d, f, metalOf(d).heat); /* the temperatures to 2e-6: the gas of the tail flows down to the pressure outside, which is 0.101325 MPa since version 8 */ [f.peak, f.impulse, f.frames.reduce((s, q) => s + q.t * q.mdot + q.throat, 0), b.tube.peak + b.ends.peak].forEach((v, j) => near(v, BEFORE[i][j], j === 3 ? 2e-6 : 1e-9, `motor ${i}, number ${j}`)); });
   // and with the wear of version 7: the sums over all of them, where version 6 had 840.18 MPa, 8632.4 kN·s and 3419.9 mm. A throat that waits keeps the pressure up
-  const f = all.map(([d, tempC]) => run(d, tempC)), sum = (of: (q: Firing) => number) => f.reduce((s, q) => s + of(q), 0); near(sum((q) => q.peak), 848.854384, 1e-6, 'peaks'); near(sum((q) => q.impulse), 8648751.8, 1e-6, 'impulses'); near(sum((q) => q.frames.at(-1)!.throat), 3382.38747, 1e-6, 'throats at the end');
+  const f = all.map(([d, tempC]) => run(d, tempC)), sum = (of: (q: Firing) => number) => f.reduce((s, q) => s + of(q), 0); near(sum((q) => q.peak), 848.854384, 1e-6, 'peaks'); near(sum((q) => q.impulse), 8648575.5 /* 8648751.8 with the outside pressure rounded, before version 8 */, 1e-6, 'impulses'); near(sum((q) => q.frames.at(-1)!.throat), 3382.38747, 1e-6, 'throats at the end');
 });
 
 test('closed forms: a step in the bore, a taper and an end burner', () => {

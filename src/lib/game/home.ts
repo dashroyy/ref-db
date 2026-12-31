@@ -44,7 +44,7 @@ export const sayLeft = (ms: number) => { const m = Math.max(0, Math.ceil(ms / 6e
 
 /** What the motor of each chief engineer is worth as an offer, in points: before a call, and with no motor lost. Worked out once (pointsFor(order, chiefOf(mission)) in campaign.ts takes a second or two
  * for all nine, too long for a page that opens), and held to that by tests/game-home.test.ts. */
-export const CHIEFS: Record<string, number> = { 'c-1': 65, 'c-2': 70, 'c-3': 67, 'c-4': 64, 'c-5': 69, 'c-6': 68, 'c-7': 68, 'c-8': 75, 'c-9': 66 };
+export const CHIEFS: Record<string, number> = { 'c-1': 65, 'c-2': 70, 'c-3': 67, 'c-4': 64, 'c-5': 70, 'c-6': 68, 'c-7': 68, 'c-8': 75, 'c-9': 66 };
 /** `yours`: the best scores of the delivered contracts together, of `of`. `chiefs`: their nine offers together. `ahead`: the contracts on which the player has more points than the chief engineer. `all`: nine delivered. */
 export interface Sum { yours: number; of: number; chiefs: number; delivered: number; ahead: string[]; all: boolean; beaten: boolean }
 export function sumOf(c: Career): Sum {

@@ -51,7 +51,7 @@ test('the campaign has a total, and a mark where the player is ahead of the chie
 test('the letter that closes the campaign reads the totals', () => {
   const low = closingOf(sumOf(of(...nine(() => 40)))), some = closingOf(sumOf(of(...nine((k) => (k === 'c-1' || k === 'c-7' ? 80 : 50))))), one = closingOf(sumOf(of(...nine((k) => (k === 'c-4' ? 80 : 50))))), all = closingOf(sumOf(of(...nine(() => 91))));
   for (const l of [low, some, one, all]) { assert.equal(l.text.length, 3); for (const t of [l.head, ...l.text, l.from, l.goal]) plain(t); assert.ok(l.text.join(' ').length < 520, 'short enough for a phone'); }
-  assert.match(low.text[1], /^Your nine come to 360 points, ours to 612\. On none of the nine/); assert.match(low.goal, /0 of 9 so far\.$/); assert.match(some.text[1], /On two of the nine your motor is the better offer, and we have looked at those twice\./); assert.match(one.text[1], /On one of the nine .* that one twice/); assert.match(some.goal, /2 of 9 so far/);
+  assert.match(low.text[1], /^Your nine come to 360 points, ours to 613\. On none of the nine/); assert.match(low.goal, /0 of 9 so far\.$/); assert.match(some.text[1], /On two of the nine your motor is the better offer, and we have looked at those twice\./); assert.match(one.text[1], /On one of the nine .* that one twice/); assert.match(some.goal, /2 of 9 so far/);
   assert.match(all.text[1], /you are 207 ahead on the whole\. On all nine/); assert.match(all.goal, /^You are ahead of the chief engineer on every contract\.$/); assert.notEqual(all.head, low.head); assert.equal(new Set([low, some, all].map((l) => l.text.join())).size, 3, 'three endings, three letters');
 });
 

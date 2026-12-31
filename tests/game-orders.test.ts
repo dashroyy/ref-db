@@ -41,7 +41,7 @@ test('every rival stays under its limit with insulation that holds only 90% as w
 });
 
 test('an order still comes from the same draw. A page keeps the number of that draw, so if these change, raise GENERATOR in orders.ts by one, and only then put the new numbers here', () => {
-  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [7, 2, 2, 2, 8, 1, 6, 3, 25, 3, 2, 3, 15, 1, 5, 11, 2, 3, 1, 4, 9, 1, 2, 1, 6, 2, 1, 6, 1, 2, 9, 5, 3, 3, 5, 2, 10, 3, 2, 6, 1, 3, 2, 2, 5, 2, 6, 7, 7, 3, 2, 6, 1, 1, 7, 2, 1, 5, 8, 12, 2]); // version 7: the throat waits before it wears, so the motor behind an order has another peak and another wear line, and 9 of the 60 come from another draw. Two are for the first motors of a new design now, a kind that came with it. The others keep theirs. Version 6 had moved one
+  assert.deepEqual([GENERATOR, ...DRAWN.map((q) => q.n)], [8, 2, 2, 2, 8, 1, 6, 3, 25, 3, 2, 3, 15, 1, 5, 11, 2, 3, 1, 4, 9, 1, 2, 1, 6, 2, 1, 6, 1, 2, 9, 5, 3, 3, 5, 2, 10, 3, 2, 6, 1, 3, 2, 2, 5, 2, 6, 7, 7, 3, 2, 6, 1, 1, 7, 2, 1, 5, 8, 12, 2]); // version 8: ten times the motors, and no other draw. Version 7: the throat waits before it wears, so the motor behind an order has another peak and another wear line, and 9 of the 60 come from another draw. Two are for the first motors of a new design now, a kind that came with it. The others keep theirs. Version 6 had moved one
 });
 
 test('a design as good as the rival has 50 points on every line, and no row of its full results is red: the drawn motor and those that are fired', () => {
@@ -78,9 +78,9 @@ test('an order for a boost and a sustain, for a very long burn, or for a slim ta
   for (const o of some('tail', 4)) { const d = o.rival.design, c = review(d, burnBackOf(d, 40), o).checks.find((q) => q.key === 'tail')!; assert.ok(d.tubeL && c.is >= 1.03 * c.need && c.need >= 80, `${o.code} ${c.value} ${c.limit}`); }
 });
 
-test('the first draft of the player is slotted with a screwed closure, misses two or three lines by a clear step, and is not the motor of the rival', () => {
+test('the first draft of the player is slotted with a screwed closure, misses two or three lines by a clear step, and is not the motor of the rival; at level 1 it is that motor with one or two slips, and misses no more than two', () => {
   for (const o of [CONTRACT, ...ORDERS.slice(0, 24)]) {
-    const d = startFor(o), miss = review(d, undefined, o).checks.filter((c) => !c.pass); assert.ok(miss.length >= 2 && miss.length <= 3, `${o.code} ${miss.map((c) => `${c.key} ${c.value}`)}`); assert.equal(d.caseOd, o.od); assert.deepEqual([d.port.kind, d.joint], ['slots', 'thread']); assert.notDeepEqual(d.port, o.rival.design.port);
+    const d = startFor(o), miss = review(d, undefined, o).checks.filter((c) => !c.pass), easy = o.level === 1, slips = (['wall', 'insulation', 'endInsulation', 'grainLength'] as const).filter((k) => d[k] !== o.rival.design[k]); assert.ok(miss.length >= (easy ? 1 : 2) && miss.length <= (easy ? 2 : 3), `${o.code} ${miss.map((c) => `${c.key} ${c.value}`)}`); assert.equal(d.caseOd, o.od); if (easy) { assert.ok(slips.length >= 1 && slips.length <= 3, slips.join()); assert.deepEqual({ ...d, wall: 0, insulation: 0, endInsulation: 0, grainLength: 0 }, { ...o.rival.design, wall: 0, insulation: 0, endInsulation: 0, grainLength: 0 }, `${o.code}: only what slipped differs`); for (const c of miss) assert.ok(c.need === 0 || Math.abs(c.is / c.need - 1) < 0.35, `${o.code} ${c.key} is within reach: ${c.value} ${c.limit}`); } else { assert.deepEqual([d.port.kind, d.joint], ['slots', 'thread']); assert.notDeepEqual(d.port, o.rival.design.port); }
     for (const c of miss) assert.ok(Math.abs(c.is / c.need - 1) > 0.02, `${o.code} ${c.key} ${c.value} ${c.limit}`); assert.deepEqual(toContract(d, o).kept, []); assert.deepEqual(startFor(o), d); const risk = bidOf(d, o).plan.risk; assert.ok(risk.by.heat < 0.6, `${o.code} the heat after the burn takes ${risk.by.heat} of the batch`);
   }
 });
