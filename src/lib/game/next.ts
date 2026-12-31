@@ -19,7 +19,7 @@ import { LESSONS, type Lesson } from './lessons.ts';
 import type { Cause } from './make.ts';
 import { MISSIONS, missionOf } from './missions.ts';
 import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, type CustomerKey } from './orders.ts';
-import { MEDALS, type Medal } from './score.ts';
+import { MEDALS, medalFor, type Medal } from './score.ts';
 
 /** What the button opens. `improve`: the design again. `campaign`: its page, where the next order lies open. `daily`, `offers`: the board. `lesson`: the lesson `key`. */
 export interface Step { text: string; button: string; go: 'improve' | 'campaign' | 'daily' | 'offers' | 'lesson'; key?: string }
@@ -94,8 +94,8 @@ function allOf(before: Career, after: Career, r: Done, money: Pick<Money, 'lost'
 /** A delivered contract that lies on the bench again, as when the page is opened again on the same day: what it brought, how far the next medal is, and the step that would follow its batch. So the bench never
  * says only “Not checked yet” about a contract that is done. Null for one that is not delivered. */
 export function onBench(c: Career, code: string, day: string): { say: string; step: Step } | null {
-  const won = c.done.find((r) => r.code === code); if (!won) return null; const up = medalAhead(won.total), begun = c.done.some((r) => missionOf(r.code)), to = ((code === CONTRACT.code && !begun) || missionOf(code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c))) ?? offers(c), step = to.go === 'campaign' && !begun ? { ...to, button: 'Begin the campaign' } : to; // the same way on as after its batch (afterBatch)
-  return { say: `Delivered: ${won.total} points, ${MEDALS.find((m) => m.key === won.medal)!.name.toLowerCase()}.${up ? ` ${up.left} more for ${up.name.toLowerCase()}.` : ''}`, step };
+  const won = c.done.find((r) => r.code === code); if (!won) return null; const by = medalFor(won.total), held = won.level === 4 && by !== won.medal ? (won.medal === 'gold' ? ' Platinum takes a better number than the rival on all four.' : ' Gold takes a batch with no motor lost.') : '', up = held ? null : medalAhead(won.total), begun = c.done.some((r) => missionOf(r.code)), to = ((code === CONTRACT.code && !begun) || missionOf(code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c))) ?? offers(c), step = to.go === 'campaign' && !begun ? { ...to, button: 'Begin the campaign' } : to; // the same way on as after its batch (afterBatch)
+  return { say: `Delivered: ${won.total} points, ${MEDALS.find((m) => m.key === won.medal)!.name.toLowerCase()}.${up ? ` ${up.left} more for ${up.name.toLowerCase()}.` : ''}${held}`, step }; // at level 4 a medal can be lower than its points (medalOf of score.ts): then the points are not what is missing
 }
 /** The next rank, for the report of a delivery that counted towards it (a contract at silver or better that was not there before): how many such contracts are still missing. '' when this delivery did not
  * count, and at the highest rank. The words are those of the Career page. */

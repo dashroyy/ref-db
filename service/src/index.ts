@@ -1,5 +1,5 @@
 // The service behind the weekly table (Cloudflare Workers). GET /week: the table. GET /week?of=MONDAY: that of a week that is over, and GET /motors?week=MONDAY&tag=TAG: the motors of a company in it. GET /online: the companies that have the game open. POST /result, /company, /leave: from the game. POST /hide: for the owner. A WebSocket to /here: how many people have the game open.
-// The community (community.ts): GET /community?sort=new|liked|week&from=N: a page of shared motors. POST /share, /like, /copy, /report, /withdraw, /mine: from the game. POST /shelf: for the owner.
+// The community (community.ts): GET /community?sort=new|liked|week|fly&from=N: a page of shared motors. POST /share, /like, /copy, /report, /withdraw, /mine: from the game. POST /shelf: for the owner.
 // The weekly fly-off (flyoff.ts): GET /flyoff: the field of this week; GET /flyoff?of=MONDAY: that of a week that is over; &tag=TAG: with the row of that browser. POST /flyoff: a motor is entered, or taken back.
 // All of the table runs in one Durable Object, because an ordinary request of the free plan has 10 ms of computing time and one batch of motors takes some hundred.
 import { DurableObject } from 'cloudflare:workers';
@@ -96,7 +96,7 @@ export default {
       if (!seen || Date.now() - seen.at > 4000) { const { count, tags } = await room().who(), a = await books().ask('online', JSON.stringify(tags), ''); if (a.status !== 200) return say(a.status, a.text); seen = { at: Date.now(), text: JSON.stringify({ count, ...JSON.parse(a.text) }) }; }
       return say(200, seen.text, { 'Cache-Control': 'no-cache' });
     }
-    if (request.method === 'GET' && what === 'community') { // only 30 pages can be asked for, whatever the address says
+    if (request.method === 'GET' && what === 'community') { // only 40 pages can be asked for (ten of each order), whatever the address says
       const sort = SORTS.find(([k]) => k === query.get('sort'))?.[0] ?? 'new', n = Number(query.get('from')), from = Number.isInteger(n) && n > 0 && n < PAGES * PAGE ? n - (n % PAGE) : 0, key = `${sort} ${from}`; let copy = shelves.get(key);
       if (!copy || Date.now() - copy.at > 30_000 || /no-cache/.test(request.headers.get('Cache-Control') ?? '')) { const a = await books().ask('community', JSON.stringify({ sort, from }), ''); if (a.status !== 200) return say(a.status, a.text); shelves.set(key, (copy = { at: Date.now(), text: a.text })); }
       return say(200, copy.text, { 'Cache-Control': 'public, max-age=30' });

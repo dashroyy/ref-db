@@ -3,8 +3,9 @@
 // Every list is read through an index and a limit, never the whole shelf: the free plan counts each row that is read.
 import { cleanName, readMark, weekOf } from '../../src/lib/game/company.ts';
 import { idOf, readDesign } from '../../src/lib/game/contract.ts';
-import { A_DAY, MOST_KEPT, MOST_NAME, PAGE, PAGES, bestOf, byNewest, codeOf, hiddenBy, isId, over, ranked, rawOf, weekStart, type Card, type Deed, type Listing, type Sort } from '../../src/lib/game/community.ts';
+import { A_DAY, HELD_SAYS, MOST_KEPT, MOST_NAME, PAGE, PAGES, bestOf, byNewest, codeOf, heldUntil, hiddenBy, isId, over, ranked, rawOf, weekStart, type Card, type Deed, type Listing, type Sort } from '../../src/lib/game/community.ts';
 import { LATER, NEVER, listed } from '../../src/lib/game/league.ts';
+import { FLY_HELD_SAYS, flyWeek, mayAnswer, purposeFor, readPurpose, waitsUntil } from '../../src/lib/game/purpose.ts';
 import { badMark, folded, mixed, rude } from './names.ts';
 import { No, hash, type Sql } from './table.ts';
 
@@ -16,9 +17,9 @@ const GONE = 'This design is not in the community any more.';
 /** Why a design is not taken today. */
 const FULL = { browser: `That is ${A_DAY.share.browser} designs today. Tomorrow you can share more.`, line: 'Many designs have come from your network today. Tomorrow there is room again.', all: 'The community has taken as many designs as it can today. Please try again tomorrow.' };
 /** A card with the motor that it was built on, if that one is still there and may be seen. */
-const COLS = 's.id, s.name, s.company, s.mark, s.code, s.likes, s.built, s.at, s.after, o.name AS oname, o.company AS oby', FROM = 'FROM shared s LEFT JOIN shared o ON o.id = s.after AND o.hidden = 0', BY = (index: string) => FROM.replace(' s ', ` s INDEXED BY ${index} `); // the index is named, so that no change of the planner ever makes a page read the whole shelf
+const COLS = 's.id, s.name, s.company, s.mark, s.code, s.likes, s.built, s.at, s.after, s.purpose, o.name AS oname, o.company AS oby', FROM = 'FROM shared s LEFT JOIN shared o ON o.id = s.after AND o.hidden = 0', BY = (index: string) => FROM.replace(' s ', ` s INDEXED BY ${index} `); // the index is named, so that no change of the planner ever makes a page read the whole shelf
 type Row = Record<string, unknown>;
-const cardOf = (r: Row): Card => ({ id: String(r.id), name: String(r.name), company: String(r.company), mark: JSON.parse(String(r.mark)), code: String(r.code), likes: Number(r.likes), built: Number(r.built), at: Number(r.at), ...(r.oname != null ? { after: { id: String(r.after), name: String(r.oname), company: String(r.oby) } } : {}) });
+const cardOf = (r: Row): Card => ({ id: String(r.id), name: String(r.name), company: String(r.company), mark: JSON.parse(String(r.mark)), code: String(r.code), likes: Number(r.likes), built: Number(r.built), at: Number(r.at), ...(r.oname != null ? { after: { id: String(r.after), name: String(r.oname), company: String(r.oby) } } : {}), ...(readPurpose(r.purpose) ? { for: String(r.purpose) } : {}) });
 const placed = (r: Row) => ({ id: String(r.id), likes: Number(r.likes), at: Number(r.at) }), marks = (n: number) => Array(n).fill('?').join(', ');
 const newId = () => [...crypto.getRandomValues(new Uint8Array(10))].map((v) => (v % 36).toString(36)).join('');
 
@@ -27,7 +28,8 @@ export class Shelf {
   constructor(sql: Sql) {
     this.sql = sql; // `key`: the hash of the browser's secret. `motor`: a hash of the motor itself, so that the same one is not shared twice. `hidden`: 1 after reports, 2 by the owner. `cleared`: the owner has looked, and reports hide it no more
     sql('CREATE TABLE IF NOT EXISTS shared (id TEXT PRIMARY KEY, key TEXT NOT NULL, name TEXT NOT NULL, company TEXT NOT NULL, mark TEXT NOT NULL, code TEXT NOT NULL, motor TEXT NOT NULL UNIQUE, after TEXT, at INTEGER NOT NULL, likes INTEGER NOT NULL DEFAULT 0, built INTEGER NOT NULL DEFAULT 0, reports INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0, cleared INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID');
-    sql('CREATE INDEX IF NOT EXISTS shared_new ON shared (at)'); sql('CREATE INDEX IF NOT EXISTS shared_liked ON shared (likes, at)');
+    try { sql('ALTER TABLE shared ADD COLUMN purpose TEXT'); } catch { /* it is there already */ } // what a motor answers: the code of a contract, or f- and the Monday of a fly-off (purpose.ts). NULL for a free design, and for all that were shared before
+    sql('CREATE INDEX IF NOT EXISTS shared_new ON shared (at)'); sql('CREATE INDEX IF NOT EXISTS shared_liked ON shared (likes, at)'); sql('CREATE INDEX IF NOT EXISTS shared_for ON shared (purpose, at)');
     sql('CREATE TABLE IF NOT EXISTS sign (id TEXT, what TEXT, key TEXT, line TEXT NOT NULL, PRIMARY KEY (id, what, key)) WITHOUT ROWID'); // one like ("l"), one report ("r") and one copy ("c") of each browser for each design
     sql('CREATE TABLE IF NOT EXISTS quota (day TEXT, who TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, who)) WITHOUT ROWID'); // how often something was done today. It goes the day after
     sql('CREATE TABLE IF NOT EXISTS note (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID'); // "n": how many designs there are. "salt": see lineOf
@@ -60,7 +62,8 @@ export class Shelf {
     let rows: Row[];
     if (sort === 'week') { // those of this week are few: they are put in order here, by the rule that the tests know
       const ids = ranked(this.sql('SELECT id, likes, at FROM shared INDEXED BY shared_new WHERE at >= ? AND hidden = 0', weekStart(now)).map(placed), 'week', now).slice(at, at + PAGE + 1).map((r) => r.id), by = new Map<string, Row>((ids.length ? this.sql(`SELECT ${COLS} ${FROM} WHERE s.id IN (${marks(ids.length)})`, ...ids) : []).map((r) => [String(r.id), r])); rows = ids.flatMap((id): Row[] => { const r = by.get(id); return r ? [r] : []; });
-    } else rows = this.sql(`SELECT ${COLS} ${BY(sort === 'liked' ? 'shared_liked' : 'shared_new')} WHERE s.hidden = 0 ORDER BY ${sort === 'liked' ? 's.likes DESC, s.at DESC, s.id DESC' : 's.at DESC, s.id DESC'} LIMIT ? OFFSET ?`, PAGE + 1, at);
+    } else if (sort === 'fly') rows = this.sql(`SELECT ${COLS} ${BY('shared_for')} WHERE s.purpose >= 'f-' AND s.purpose < 'f.' AND s.hidden = 0 ORDER BY s.purpose DESC, s.at DESC, s.id DESC LIMIT ? OFFSET ?`, PAGE + 1, at); // those that answer a fly-off: the last week first, as the index has them. None of them is of a week that still runs
+    else rows = this.sql(`SELECT ${COLS} ${BY(sort === 'liked' ? 'shared_liked' : 'shared_new')} WHERE s.hidden = 0 ORDER BY ${sort === 'liked' ? 's.likes DESC, s.at DESC, s.id DESC' : 's.at DESC, s.id DESC'} LIMIT ? OFFSET ?`, PAGE + 1, at);
     const l: Listing = { week, best: this.bestNow(now), rows: rows.slice(0, PAGE).map(cardOf), more: rows.length > PAGE && at < (PAGES - 1) * PAGE }; if (this.lists.size > 60) this.lists.clear(); this.lists.set(k, { at: now, l }); return l;
   }
   /** The design of the week that is over. A like of today can still change it, so it is looked up again every five minutes. */
@@ -81,6 +84,8 @@ export class Shelf {
     if (mixed(name) || mixed(company)) throw new No(422, 'A word of a name mixes the letters of two alphabets. Please write it in one.'); if (badMark(letters)) throw new No(422, 'The community takes letters and digits in a logo, and nothing else.');
     if (rude(company) || rude(letters)) throw new No(422, 'The community does not take the name of this company. Please choose another one.'); if (rude(name) || rude(`${name} ${company}`) || rude(`${company} ${name}`)) throw new No(422, 'The community does not take this name for a motor. Please choose another one.');
     const raw = rawOf(q.code), d = readDesign(raw); if (!d) throw new No(NEVER, 'This is not a motor that the community can read.'); if (!listed(raw)) throw new No(LATER, 'The community is being updated now. Please try again in a few minutes.'); // a material that is on no list here: the page was published first
+    const asked = readPurpose(q.for), mine = asked && !flyWeek(asked) ? asked : purposeFor([], d, now); if (waitsUntil(mine, now)) throw new No(409, FLY_HELD_SAYS); // a motor of the class of the fly-off that runs waits until Monday, whatever the page says it is for, unless it lies on a contract: nobody is given a motor that can still be entered
+    const purpose = asked && mayAnswer(asked, d, now) ? asked : null; if (purpose && heldUntil([purpose], now)) throw new No(409, HELD_SAYS); // an answer to a contract of the running week waits, as on the page; a purpose that the motor cannot have is left out, and the motor is shared as a free one
     const table = isKey(q.table) ? await hash(q.table) : '', motor = (await hash(idOf(d))).slice(0, 24), line = await this.lineOf(from); // every wait is over here: from now on the books are read and written in one go, so two calls at once cannot both find room
     // a company of the weekly table keeps its name: only the browser with its key shares under it. One that the owner took off the table does not come back here
     const firm = this.sql('SELECT key, hidden FROM company WHERE folded = ?', folded(company))[0]; if (firm?.hidden) throw new No(422, 'The community does not take the name of this company. Please choose another one.');
@@ -89,7 +94,7 @@ export class Shelf {
     if (same) throw new No(409, same.key === key ? `You have shared this motor already, as ${same.name}.` : same.hidden ? 'This motor is in the community already.' : `This motor is in the community already, as ${same.name} by ${same.company}.`);
     const full = this.spend('share', now, line, key.slice(0, 16)); if (full) throw new No(429, FULL[full]);
     const after = isId(q.after) && this.sql('SELECT 1 FROM shared WHERE id = ?', q.after).length ? q.after : null, id = newId(); // the motor that it was built on is named by its id only: its name and its maker are read from the books
-    this.sql('INSERT INTO shared (id, key, name, company, mark, code, motor, after, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, key, name, company, mark, codeOf(d), motor, after, now);
+    this.sql('INSERT INTO shared (id, key, name, company, mark, code, motor, after, at, purpose) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, key, name, company, mark, codeOf(d), motor, after, now, purpose);
     const n = this.count(1); if (n > MOST_KEPT) for (const r of this.sql('SELECT id FROM shared INDEXED BY shared_liked WHERE id <> ? ORDER BY likes ASC, at ASC, id ASC LIMIT ?', id, n - MOST_KEPT)) this.remove(String(r.id)); // dropped() of the rules, through the index
     this.forget(); return { id };
   }

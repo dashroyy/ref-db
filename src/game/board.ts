@@ -1,15 +1,15 @@
 // The contract board, a window of four pages. Contracts: each order is a row that opens to its card in place, with today's on top, then three offers, and the rest under "More" until three contracts are
 // delivered. Campaign (campaign.ts). Company: where the player stands (rank, money, medals, the next goal), and under it the parts that were pages once: Career, Achievements, Accounts, Workshop, This week.
-// Community: what players share, and a line that says who is online. An order takes a moment to make, so its row and its card show at once what is known, and the rest when it is ready.
+// Community: what players share, and a line that says who is online. The offer at level 4, for experts, is the fourth row under Offers. An order takes a moment to make, so its row and its card show at once what is known, and the rest when it is ready.
 //
 //   makeOrders()            makes orders beside the page, and keeps them: ask(level, seed, then). There is one for the whole page
 //   makeBoard(hooks)        the window: open(to), where `to` may still be one of the older names (lib/game/home.ts says where each leads), and the career: career(), keep(done)
 //   medal, bidTable         the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
 
 import { CONTRACT, type Bid, type Order } from '../lib/game/contract.ts';
-import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, keepDraft, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
+import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, expertOf, keepDraft, offersOf, orderSteps, readCode, type CustomerKey, type Level } from '../lib/game/orders.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
-import { MEDALS, NAMES, RULES, sayLine, type Medal } from '../lib/game/score.ts';
+import { MEDALS, NAMES, RULES, STRICT_CARD, STRICT_RULES, sayLine, type Medal } from '../lib/game/score.ts';
 import { compare } from '../lib/game/score.ts';
 import { scoreNow } from '../lib/game/figureof.ts';
 import { CAMPAIGN_KEY, campaignOf, withCampaign } from '../lib/game/campaign.ts';
@@ -63,6 +63,8 @@ export function bidTable(o: Pick<Order, 'weights' | 'rival'>, yours?: Pick<Bid, 
 }
 /** The rules of the score, as a list. */
 export const rulesList = () => h('ol', { className: 'rules' }, ...RULES.map((r) => h('li', {}, r)));
+/** What is stricter at level 4, under the rules: its own short list, so that the six rules stay the six that count everywhere. */
+export const strictList = () => h('div', { className: 'rules-expert' }, h('h4', {}, 'Level 4, for experts'), h('ul', { className: 'rules' }, ...STRICT_RULES.map((r) => h('li', {}, r))));
 
 // ---- making orders ----
 type Then = (o: Order) => void;
@@ -130,8 +132,8 @@ export function makeBoard(hooks: BoardHooks) {
     const fill = (o: Order | null) => {
       const now = hooks.now().code === code, has = hooks.has(code);
       const go = h('button', { type: 'button', className: kind === 'wide' ? 'main' : '', textContent: !o ? 'Being drawn up…' : now ? 'Go on with it' : has ? 'Go back to it' : 'Take it', disabled: !o, 'aria-label': o ? `${now ? 'Go on with' : has ? 'Go back to' : 'Take'} the contract: ${o.title}` : 'Being drawn up', onclick: () => o && take(o) });
-      box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Contract ${code}`), h('span', {}, ...(mission || specialOf(code) ? [] : [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))]), q.level ? `Level ${q.level}` : mission ? 'Campaign' : specialOf(code) ? 'Special' : 'First contract')),
-        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, letterhead(B.customer, small ? 30 : 38), h('h3', {}, o ? o.title : blank(170)), ...((t) => (t ? [h('small', {}, `${CUSTOMERS[B.customer].name} ${t}`)] : []))(knownTo(career(), B.customer))), h('p', { className: 'level' }, aboutOf(q.level, q.seed)), ...(o ? [whoOf(o), ...mustsOf(o, small), ...(small ? [] : [countOf(o)])] : [h('p', { className: 'whofor' }, blank(210)), ...[180, 230, 200, 215, 190].map((w) => h('p', { className: 'whofor' }, blank(w)))])),
+      box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Contract ${code}`), h('span', {}, ...(mission || specialOf(code) ? [] : [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3, 4].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))]), q.level === 4 ? 'Level 4 · for experts' : q.level ? `Level ${q.level}` : mission ? 'Campaign' : specialOf(code) ? 'Special' : 'First contract')),
+        h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, letterhead(B.customer, small ? 30 : 38), h('h3', {}, o ? o.title : blank(170)), ...((t) => (t ? [h('small', {}, `${CUSTOMERS[B.customer].name} ${t}`)] : []))(knownTo(career(), B.customer))), h('p', { className: 'level' }, aboutOf(q.level, q.seed)), ...(q.level === 4 ? [h('p', { className: 'expert', 'data-k': 'expert' }, STRICT_CARD)] : []), ...(o ? [whoOf(o), ...mustsOf(o, small), ...(small ? [] : [countOf(o)])] : [h('p', { className: 'whofor' }, blank(210)), ...[180, 230, 200, 215, 190].map((w) => h('p', { className: 'whofor' }, blank(w)))])),
         h('div', { className: 'end' }, ...(o ? [winsBox(o, small)] : []), o ? bidTable(o) : bidTable({ weights: q.level ? B.weights : CONTRACT.weights, rival: { ...CONTRACT.rival, mass: NaN, cost: NaN, days: NaN, lost: NaN } }), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, o ? paysOf(o) : blank(90))), ...(small ? [h('div', {}, h('dt', {}, 'Motors'), h('dd', {}, o ? String(o.qty) : blank(30)))] : [])), ...(mission ? letterOf(mission, hooks.site, !now && !has, !!done) : [])),
         h('div', { className: 'row' }, ...(done ? [h('p', { className: 'best' }, medal(done.medal, 20), sayBest(done))] : []), go));
       box.setAttribute('aria-busy', String(!o));
@@ -150,7 +152,7 @@ export function makeBoard(hooks: BoardHooks) {
     const title = h('b', {}), most = h('small', { className: 'above' }), pays = h('small', { className: 'pays' }), kind = q.level ? `Level ${q.level}` : m ? `Campaign, ${m.n} of ${MISSIONS.length}` : specialOf(code) ? 'Special' : 'First contract';
     const fill = (o: Order | null) => { title.replaceChildren(o ? o.title : blank(170)); most.textContent = weighsMost(o ? o.weights : q.level ? B.weights : CONTRACT.weights); pays.textContent = o ? `${o.qty} ${o.qty === 1 ? 'motor' : 'motors'}, pays ${pounds(batchPays(o))}` : ''; };
     fill(hooks.orders.known.get(code) ?? null); if (!hooks.orders.known.has(code)) hooks.orders.ask(q.level, q.seed, fill, first);
-    return fold(code, 'rw job', [badge(B.customer, 24), h('span', { className: 'ttl' }, ...(over ? [h('small', {}, over)] : []), title), h('span', { className: 'meta' }, h('small', { className: 'for' }, CUSTOMERS[B.customer].name), h('small', { className: 'lvl' }, ...(q.level ? [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))] : []), kind), most, pays),
+    return fold(code, 'rw job', [badge(B.customer, 24), h('span', { className: 'ttl' }, ...(over ? [h('small', {}, over)] : []), title), h('span', { className: 'meta' }, h('small', { className: 'for' }, CUSTOMERS[B.customer].name), h('small', { className: 'lvl' }, ...(q.level ? [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3, 4].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))] : []), kind), most, pays),
       h('span', { className: 'state' }, ...(done ? [medal(done.medal, 22), h('span', {}, h('b', { className: 'n' }, String(done.total)), ` ${nameOf(done.medal).toLowerCase()}`)] : so ? [h('span', { className: back ? 'bad' : 'next' }, so)] : []))], (box) => box.append(deal(q, 'wide', '', first)), shown, reveal);
   };
   /** A row that was opened comes into sight with as much of what it opened to as the window holds. Not scrollIntoView, which would move the window itself. */
@@ -181,9 +183,9 @@ export function makeBoard(hooks: BoardHooks) {
       h('p', {}, 'Each contract says what motor a customer needs. Design one that does all of it, then do better than the rival, another company that wants the same job. A row opens to the whole contract. ', ...(c.done.some((r) => missionOf(r.code)) ? [] : ['New here? ', h('button', { type: 'button', className: 'textual', textContent: 'Begin with the campaign', onclick: () => turn('campaign') }), ', or read ']), ...(c.done.some((r) => missionOf(r.code)) ? ['Read '] : []), h('button', { type: 'button', className: 'textual', textContent: 'how you win a job', onclick: rules }), '.'),
       ...(n ? [] : [lead('Start here', hint('The first contract is the same for everyone, and it is an easy one.')), rows(job({ level: 0, seed: CONTRACT.seed }))]), ...(few ? camp : []), // on top until a first contract is delivered; then the campaign, until three are
       lead('Today', hint(clock)), rows(job(daily, 'Contract of the day', true), ...(few ? [] : [puzzleRow]), ...(hooks.flyoff ? [fly()] : [])),
-      lead('Offers', h('button', { type: 'button', textContent: 'Other offers', id: 'board-other', onclick: () => { newOffers(); hooks.orders.drop(); contracts(); win.body.querySelector<HTMLElement>('#board-other')?.focus({ preventScroll: true }); } })), rows(...offersOf(offers).map((q) => job(q))),
+      lead('Offers', h('button', { type: 'button', textContent: 'Other offers', id: 'board-other', onclick: () => { newOffers(); hooks.orders.drop(); contracts(); win.body.querySelector<HTMLElement>('#board-other')?.focus({ preventScroll: true }); } })), rows(...offersOf(offers).map((q) => job(q)), job(expertOf(offers), 'Level 4 · for experts')), // the fourth offer is for experts, and is dealt again with the three
       ...(few ? [] : camp), ...rest,
-      h('div', { className: 'stages bd-foot' }, Object.assign(row('rules', '', 'How you win a job', 'The points, the medals, and what the rival has to do with them.', '', (b) => b.append(rulesList()), undefined, sign('help')), { id: 'board-rules' })), hint('Customers and rivals are invented. Costs, days and points are game values.')];
+      h('div', { className: 'stages bd-foot' }, Object.assign(row('rules', '', 'How you win a job', 'The points, the medals, and what the rival has to do with them.', '', (b) => b.append(rulesList(), strictList()), undefined, sign('help')), { id: 'board-rules' })), hint('Customers and rivals are invented. Costs, days and points are game values.')];
   });
 
   // ---- the page of the company ----

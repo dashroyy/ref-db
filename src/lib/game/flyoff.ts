@@ -6,6 +6,7 @@
 //   Entry     checkSteps(class, design): may this motor be entered, line by line, and how it would fly. A motor passes every check that a contract's motor passes, or it is not entered
 //   Flight    fly(push, rocket): height and speed over time, the moment the motor is spent, the greatest height. flightOf(...): the same from a firing of the game. heightAt, speedAt: read a flight
 //   Field     RIVALS, rivalSteps(class): seven invented firms with motors of three strengths. fieldOf(entries, rivals): the companies, filled up to eight. ranked(rows): the order, with ties. stageOf(...): the eight of the cut scene
+//   Bench     starterOf(class): a plain motor to begin with. standingIn(flight, others, rivals): where the motor on the bench would stand. enterKey(...): the key that enters it, and whether it is the blue one
 //   Rewards   rewardOf(place): money, a patch, and what opens in the logo maker. They are for the final of a week alone: settle(store, final, now) is the only way to one
 //   Store     readStore(text), storeText: what a browser keeps: its entry of the week, and the finals of past weeks
 //
@@ -201,9 +202,14 @@ export function* rivalSteps(c: FlyClass): Generator<void, Rival[]> {
   }
   return out;
 }
-/** A plain motor of the class to begin with: a small one that may be entered as it is, and leaves a lot to gain. Null if none can be sized, which has not happened. */
+/** GAME: what share of the class's greatest mass the starter aims to fill: a little more than a modest rival does (AIMS), so that it begins ahead of two of the field and has the fair and the strong ones still to catch. The smaller ones are for a class in which the first does not fit. */
+export const STARTER = [0.44, 0.41, 0.38, 0.34, 0.3, 0.27, 0.24, 0.2];
+/** A plain motor of the class to begin with: one that may be entered as it is, holds in this week's flight, is not last, and leaves a lot to gain. It is sized for the days of the usual limits (−40 to +60 °C), which are harder than those
+ *  of the class, so that the sandbox finds nothing wrong with it either. Null if none can be sized, which has not happened. */
 export function starterOf(c: FlyClass): MotorDesign | null {
-  const o = orderOf(c); for (const share of [0.3, 0.27, 0.24, 0.2]) { const d = sizeMotor(IDEAS.modest[0], { od: c.od, impulse: share * c.mass * 2150, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.04 * o.burstFactor, tCase: 0.9 * o.tCase, exit: 0.5, liner: 0.0075 * c.od }); if (d && check(c, d).fits) return d; } return null;
+  const o = orderOf(c); let first: MotorDesign | null = null;
+  for (const share of STARTER) { const d = sizeMotor(IDEAS.modest[0], { od: c.od, impulse: share * c.mass * 2150, tCold: CONTRACT.tCold, tHot: CONTRACT.tHot, burstFactor: 1.04 * o.burstFactor, tCase: 0.9 * o.tCase, exit: 0.5, liner: 0.0075 * c.od }), seen = d && check(c, d); if (d && seen?.fits && seen.flight) { if (!seen.flight.fail) return d; first ??= d; } }
+  return first; // every size fails in this week's draw: the largest of them, and the bench says so
 }
 /** The same in one go. */
 export function rivalsOf(c: FlyClass): Rival[] { const s = rivalSteps(c); for (;;) { const r = s.next(); if (r.done) return r.value; } }
@@ -224,6 +230,27 @@ export const fieldOf = (entries: readonly Row[], rivals: readonly Row[]): Row[] 
 export function ranked(rows: readonly Row[]): Placed[] {
   const all = rows.map((r) => ({ ...r, place: 0 })).sort((a, b) => (a.flight.fail ? 1 : 0) - (b.flight.fail ? 1 : 0) || b.flight.top - a.flight.top || a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   all.forEach((r, i) => { const p = all[i - 1]; r.place = p && p.flight.top === r.flight.top && !p.flight.fail === !r.flight.fail ? p.place : i + 1; }); return all;
+}
+/** Where a motor would stand. `near`: the company next to it: the one just ahead, or for a leader the one just behind; `by`: how far apart the two tops are, m. */
+export interface Standing { place: number; of: number; top: number; fail: number; near: { name: string; by: number; ahead: boolean } | null }
+/**
+ * Where a motor that is on the bench would stand in the field as it is now, if it were entered at this moment. `others`: the companies that have entered; this browser's own entry is left out, because this motor would take its place.
+ * `rivals`: those of the week, in the order of STRENGTHS. A motor that fails in the flight has nobody near it: it stands behind all that hold.
+ */
+export function standingIn(flight: Flight, others: readonly Row[], rivals: readonly Row[]): Standing {
+  const all = ranked(fieldOf([...others.filter((r) => !r.own), { id: 'bench', name: 'bench', mark: readMark(null), flight, at: Number.MAX_SAFE_INTEGER, own: true }], rivals)), i = all.findIndex((r) => r.own), me = all[i], up = all[i - 1], down = all[i + 1];
+  const near = flight.fail ? null : up ? { name: up.name, by: up.flight.top - flight.top, ahead: false } : down && !down.flight.fail ? { name: down.name, by: flight.top - down.flight.top, ahead: true } : null;
+  return { place: me.place, of: all.length, top: flight.top, fail: flight.fail, near };
+}
+/** The same in a few words, for the line under a check: "7th of 8, 620 m behind Orrery Works". */
+export const sayStanding = (s: Standing) => `${nth(s.place)} of ${s.of}${s.near ? (s.near.by ? `, ${metres(s.near.by)} ${s.near.ahead ? 'ahead of' : 'behind'} ${s.near.name}` : `, level with ${s.near.name}`) : ''}`;
+/**
+ * The key that enters the motor on the bench, once it was checked against the class. `main`: it is the next step, so it is the blue one: the motor may be entered, holds in the flight, and flies higher than the entry of this browser, if there is one.
+ * `off`: it is the entry already. Null: it may not be entered.
+ */
+export function enterKey(v: { fits: boolean; top: number; fail: number; same: boolean; entry: number | null }): { text: string; main: boolean; off: boolean } | null {
+  if (!v.fits) return null; if (v.same) return { text: 'This motor is entered', main: false, off: true };
+  return { text: v.entry === null ? 'Enter this motor' : 'Enter it in place of yours', main: !v.fail && (v.entry === null || v.top > v.entry), off: false };
 }
 /** The rockets of the cut scene, out of a field in its order: the first eight, and the player's own among them wherever it ended: then it takes the eighth place of the picture. */
 export function stageOf(all: readonly Placed[], most = FIELD): Placed[] { const top = all.slice(0, most), own = all.find((r) => r.own); return own && !top.includes(own) ? [...top.slice(0, most - 1), own] : top; }
