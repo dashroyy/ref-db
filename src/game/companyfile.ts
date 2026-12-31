@@ -30,7 +30,7 @@ export function makeCompanyFile(box: HTMLElement, hooks: { tell(text: string): v
   };
   const fresh = () => {
     const w = window_(), here = summaryOf(companyIn(storeNow())), word = here.contracts || here.designs ? here.name : '', typed = h('input', { type: 'text', className: 'words', id: 'cf-name', autocomplete: 'off', spellcheck: false, maxLength: 60 });
-    const go = h('button', { type: 'button', className: 'main', textContent: 'Start a new company', disabled: !!word, onclick: () => { if (!swap({ what: 'new', name: here.name, entries: {}, keep: true })) { w.close(); noRoom(); } } }); typed.oninput = () => { go.disabled = typed.value.trim().toLocaleLowerCase() !== word.toLocaleLowerCase(); };
+    const go = h('button', { type: 'button', className: 'danger', textContent: 'Start a new company', disabled: !!word, onclick: () => { if (!swap({ what: 'new', name: here.name, entries: {}, keep: true })) { w.close(); noRoom(); } } }); typed.oninput = () => { go.disabled = typed.value.trim().toLocaleLowerCase() !== word.toLocaleLowerCase(); };
     hooks.shut(); w.open(); w.body.replaceChildren(card('Here now', here, ''), h('p', {}, 'A new company starts with nothing: no contract, no money, no machine, no saved design, no achievement, and the first contract on the bench. Save a copy first if you may want this one back.'),
       ...(word ? [h('div', { className: 'cf-type' }, h('label', { htmlFor: 'cf-name' }, 'To go on, type the name of the company: ', h('b', {}, h('bdi', {}, word))), typed)] : []), h('p', { className: 'hint' }, 'Settings offers “Undo” until you close this page.'),
       h('div', { className: 'row' }, h('button', { type: 'button', textContent: 'Save a copy first', onclick: save }), go, h('button', { type: 'button', textContent: 'Cancel', onclick: () => w.close() }))); (word ? typed : go).focus({ preventScroll: true });
@@ -39,7 +39,7 @@ export function makeCompanyFile(box: HTMLElement, hooks: { tell(text: string): v
   const paint = () => { const was = before(); undo.hidden = !was; if (was) undo.textContent = `Undo: bring back ${summaryOf(was).name}`; };
   box.replaceChildren(h('button', { type: 'button', id: 'cf-save', textContent: 'Save a copy', title: 'One file with everything your company owns: career, money, machines, campaign, saved designs, achievements. Keep it, or load it on another device', onclick: save }),
     h('button', { type: 'button', id: 'cf-load', textContent: 'Load a copy', title: 'Put a company from a file in the place of this one. A card shows what the file holds before anything changes', onclick: () => picker.click() }),
-    h('button', { type: 'button', id: 'cf-new', textContent: 'Start a new company', title: 'Begin again with nothing. It asks first', onclick: fresh }), undo, picker,
+    h('button', { type: 'button', id: 'cf-new', className: 'danger', textContent: 'Start a new company', title: 'Begin again with nothing. It asks first', onclick: fresh }), undo, picker,
     h('p', {}, 'Everything is kept in this browser only. A copy is one file: keep it somewhere safe, or load it on your phone or another computer.'));
   paint();
   if (swapped) setTimeout(() => hooks.tell(swapped!.what === 'loaded' ? `The copy of ${swapped!.name} is loaded. Settings has “Undo” until you close this page.` : swapped!.what === 'new' ? 'A new company. Settings has “Undo” until you close this page.' : `${swapped!.name} is back as it was.`), 1200);
