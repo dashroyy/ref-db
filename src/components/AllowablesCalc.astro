@@ -2,7 +2,8 @@
 // Design allowables from test data: A- and B-basis (normal, one-sided tolerance limits), knockdowns, and margins.
 // Maths in src/lib/allowables.ts (unit-tested); this file is UI only.
 const DATA = [471, 458, 463, 449, 467, 455, 476, 452, 461, 444, 468, 459, 457, 472, 450, 464, 446, 462, 456, 469];
-const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium alloy'], ['steel', 'Low-alloy steel'], ['ss', 'Stainless steel'], ['ni', 'Nickel alloy']];
+import { HOT_STRENGTH } from '../lib/hotstrength.ts';
+const FAMS: [string, string][] = ['al', 'al6', 'al2219', 'ti', 'steel', 'ph', 'ss', 'ni', 'ni718', 'a286'].map((k) => [k, HOT_STRENGTH[k].name]);
 ---
 
 <div class="calc alcalc" data-alcalc>
@@ -28,7 +29,8 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
       <fieldset>
         <legend>Knockdowns to the design condition</legend>
         <div class="row2">
-          <label>Material family (temperature curve)<select name="fam">{FAMS.map(([k, n]) => <option value={k}>{n}</option>)}</select></label>
+          <label>Material (temperature curve)<select name="fam">{FAMS.map(([k, n]) => <option value={k}>{n}</option>)}</select></label>
+          <label>The tests measured<select name="what"><option value="y">Yield strength</option><option value="u">Ultimate strength</option></select></label>
           <label>Design temperature (°C)<input name="temp" type="number" step="any" value="100" /></label>
           <label>Temperature factor<input name="kt" type="number" min="0" max="1.2" step="0.01" placeholder="from curve" /></label>
           <label>Direction (L / LT / ST)<input name="kdir" type="number" min="0" max="1.2" step="0.01" value="0.88" /></label>
@@ -36,7 +38,7 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
           <label>Environment<input name="kenv" type="number" min="0" max="1.2" step="0.01" value="1" /></label>
           <label>Joint / weld efficiency<input name="kj" type="number" min="0" max="1.2" step="0.01" value="1" /></label>
         </div>
-        <p class="hint">Knockdown factors are property ratios from your own or handbook data, not safety factors. The temperature curve is a family screening estimate. Override it with data.</p>
+        <p class="hint">Knockdown factors are property ratios from your own or handbook data, not safety factors. The temperature curve is a screening estimate, and the notes give its source and its time at temperature. Override it with data.</p>
       </fieldset>
       <fieldset>
         <legend>The check</legend>
@@ -96,7 +98,8 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
 </style>
 
 <script>
-  import { basisValues, toleranceFactor, retention, andersonDarling, maxNormedResidual } from '../lib/allowables';
+  import { basisValues, toleranceFactor, andersonDarling, maxNormedResidual } from '../lib/allowables';
+  import { HOT_STRENGTH, hotShare } from '../lib/hotstrength';
   import { readFactor, awaitingMessage } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -136,7 +139,7 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
       const b = basisValues(xs);
       if (!(b.sd > 0)) { clearAll('Test results: all the values are the same, so the scatter cannot be estimated. Check the data.'); return; }
       const smin = field('smin').value.trim() === '' ? null : num('smin');
-      const temp = numB('temp'), tempCurve = Number.isFinite(temp) ? retention(field('fam').value, temp) : NaN;
+      const temp = numB('temp'), tempCurve = Number.isFinite(temp) ? hotShare(field('fam').value, temp, field('what').value as 'u' | 'y') : NaN;
       const ktIn = field('kt').value.trim();
       const kT = ktIn !== '' ? num('kt') : tempCurve;
       const kn = [['temperature', kT], ['direction', numB('kdir')], ['thickness', numB('kth')], ['environment', numB('kenv')], ['joint', numB('kj')]] as [string, number][];
@@ -191,7 +194,8 @@ const FAMS: [string, string][] = [['al', 'Aluminium alloy'], ['ti', 'Titanium al
       if (positive) out.push(['', `The ${path}-basis value is ${f(chosen.v, 1)} MPa: ${f(((b.mean - chosen.v) / b.mean) * 100, 1)}% below the mean and ${f(b.min - chosen.v, 1)} MPa below the lowest test. It bounds ${path === 'A' ? '99%' : '90%'} of the population with 95% confidence, not this sample.`]);
       const typA = (b.mean * kProd) / sapp, chA = allow / sapp;
       if (sapp > 0 && Number.isFinite(chA)) out.push(['', `Against ${f(sapp, 0)} MPa: the typical value gives a reserve of ${f(typA, 2)}, the ${path}-basis value ${f(chA, 2)}. Any factor of safety between the two would pass on the typical value and fail on the real allowable: the error a typical value hides.`]);
-      if (Number.isFinite(temp) && !Number.isFinite(tempCurve) && ktIn === '') out.push(['warn', 'The design temperature is beyond the family curve. Enter a temperature factor from data.']);
+      if (Number.isFinite(temp) && !Number.isFinite(tempCurve) && ktIn === '') out.push(['warn', 'The design temperature is beyond the curve of this material. Enter a temperature factor from data.']);
+      if (Number.isFinite(tempCurve) && ktIn === '' && temp > 20) { const q = HOT_STRENGTH[field('fam').value]; out.push(['', `Temperature factor ${f(tempCurve, 2)}. Time at temperature before the test: ${q.soak}. Source: ${q.src}.`]); }
       if (b.n < 10) out.push(['warn', `With ${b.n} tests, k is large (A-basis ${f(b.kA, 2)}). Handbook A- and B-basis values come from many tests across several material lots.`]);
       if (b.cv > 0.08) out.push(['warn', `Scatter is high (CV ${f(b.cv * 100, 1)}%). Check for mixed lots, orientations or test problems before computing an allowable.`]);
       if (smin !== null && smin > b.A) out.push(['warn', `The specification minimum (${f(smin, 0)} MPa) is above the A-basis value from these tests: this material may not reliably meet its specification.`]);

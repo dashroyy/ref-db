@@ -126,7 +126,7 @@ temperature. The mean is 460.0 MPa, the standard deviation is 9.0 MPa (2.0% scat
    sample. Before you use them, check the data. The readout **Normality (AD) · outlier (MNR)** gives an observed
    significance level of 0.797, above 0.05, so the Anderson–Darling test does not reject a normal distribution. The
    maximum normed residual is 1.78, below the limit of 2.71 for 20 tests, so no result is an outlier.
-3. **To the design condition:** 100 °C (0.90 from the aluminium screening curve), and a load in the short-transverse
+3. **To the design condition:** 100 °C (0.90 from the screening curve for the yield of 7075-T6 after 30 minutes), and a load in the short-transverse
    direction. In this example, your own tests give 88% of the longitudinal value for that direction. A-basis:
    $430.3 \times 0.90 \times 0.88 = 340.8$ MPa. The same knockdowns give 350.6 MPa on B-basis and 364.3 MPa on the
    typical value.
@@ -141,8 +141,10 @@ temperature. The mean is 460.0 MPa, the standard deviation is 9.0 MPa (2.0% scat
 - **Normal data from one population.** Real allowables use several material lots and test the distribution. The
   calculator assumes a normal distribution and one sample. It screens the data with the Anderson–Darling test and the
   maximum normed residual test of CMH-17. It does not fit a Weibull or lognormal distribution.
-- **Knockdowns are inputs.** The temperature curve is a screening estimate for the family. Use handbook data or test
-  data for the alloy, temper, product form and exposure time.
+- **Knockdowns are inputs.** The temperature curve is a screening estimate for one alloy or one family, after one time
+  at temperature. Time changes the result: 6061-T6 keeps 76% of its ultimate strength at 204 °C after 30 minutes, and
+  approximately 60% after 100 hours. Use handbook data or test data for the alloy, temper, product form and exposure
+  time.
 - **Composites** follow CMH-17 practice, which includes environmental conditioning, lay-up and damage. Their
   allowables are made in a very different way.
 - **The factor of safety** comes from your programme, not from this page.

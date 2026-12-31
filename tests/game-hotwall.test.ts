@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RETENTION, retention } from '../src/lib/allowables.ts';
+import { hotShare } from '../src/lib/hotstrength.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
 import { pLame } from '../src/lib/pv.ts';
 import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, randomDesign, setField } from '../src/lib/game/contract.ts';
@@ -113,9 +114,9 @@ test('after a cold firing the case mostly just warms up to the air: then the row
   assert.match(readFileSync(new URL('../src/lib/game/results.ts', import.meta.url), 'utf8'), /'Burst ÷ maximum expected'/); // the row it points to
 });
 
-test('the insulation page: its retention curves are those of the allowables calculator, and its worked example is this heat model', () => {
-  const page = readFileSync(new URL('../src/content/docs/motor/insulation.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' '), line = (fam: string) => [100, 200, 300, 400, 500, 600].map((T) => { const k = retention(fam, T); return Number.isNaN(k) ? '–' : k.toFixed(2); }).join(' | ');
-  for (const [n, fam] of [['Steels', 'steel'], ['Titanium alloys', 'ti'], ['Aluminium alloys', 'al']]) assert.ok(page.includes(`| ${n} | ${line(fam)} |`), `${n} | ${line(fam)}`);
+test('the insulation page: its retention curves are those of the site, and its worked example is this heat model', () => {
+  const page = readFileSync(new URL('../src/content/docs/motor/insulation.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' '), line = (fam: string) => [100, 200, 300, 400, 500, 600].map((T) => { const k = hotShare(fam, T); return Number.isNaN(k) ? '–' : k.toFixed(2); }).join(' | ');
+  for (const [n, fam] of [['Steels', 'steel'], ['Titanium alloys', 'ti'], ['Stainless steels, hardened (17-4PH)', 'ph'], ['Aluminium 7075-T6', 'al'], ['Aluminium 6061-T6', 'al6'], ['Aluminium 2219', 'al2219']]) assert.ok(page.includes(`| ${n} | ${line(fam)} |`), `${n} | ${line(fam)}`);
   const cold = pLame(1520 * 0.9, 98.8, 100), te = 8, p = 9; near(cold, 16.5, 0.002); const some = (a: number, b: number, n: number, k: number) => Array.from({ length: n }, (_, i) => a + (b - a) * ((i + 1) / n) ** k);
   const run = (t: number, from: number) => { const times = [0, ...(from ? some(0, from, 10, 1) : []), ...some(from, te, 400, 1.5), ...some(te, 600, 400, 2.2)], T = wall([{ m: RUBBER, t, n: 120 }, { m: STEEL, t: 1.2, n: 8 }], times, (x) => (x >= from && x < te ? 1000 : 0), 60, 120, 0.85, 2800, () => 0.025).map((r) => r[120]), end = times.findIndex((x) => x >= te - 1e-9), top = T.reduce((a, v, i) => (v > T[a] ? i : a), 0), holds = T.slice(0, end + 1).map((v) => (cold * strengthLeft(SANDBOX, v)) / p), gone = holds.findIndex((v) => v < 1); return { end: T[end], peak: T[top], when: times[top], least: Math.min(...holds), gone: times[gone], at: T[gone] }; };
   for (const [t, from, name] of [[4.8, 7.5, '4.8 mm, covered'], [4.8, 0, '4.8 mm, bare'], [2.5, 0, '2.5 mm, bare'], [1.5, 0, '1.5 mm, bare']] as const) { const q = run(t, from), m = page.match(new RegExp(`\\| ${name.replace('.', '\\.')} \\| (\\d+) °C \\| (\\d+) °C, after (\\d+) s \\| ([\\d.]+) \\|`))!; assert.ok(m, name); [q.end, q.peak, q.when, q.least].forEach((v, i) => off(+m[i + 1], v, i === 3 ? 0.006 : 1, name)); }
