@@ -28,27 +28,27 @@ const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url),
 /** A batch made and fired, and what it comes to: the score without a call, and the money. */
 const played = (o: Order, d: Parameters<typeof review>[0]) => { const bb = burnBackOf(d), r = review(d, bb, o), lot = deliver(d, o, bb), lost = lot.made.units.map((_, i) => fireOne(lot, i)).filter((s) => !s.ok).length, s = tally(o, { pass: r.pass, bid: bidOf(d, o, bb), call: 0, ended: { lost, qty: o.qty } }, d); return { s, lost, m: moneyOf(o, lot.made.bill, lost, s) }; };
 
-test('the first contract, played as its tour shows, ends a little in the black with the points it had; the same motor without the X-ray still ends in the red', () => {
+test('the first contract, played as its tour shows, ends a little in the black with the points it had; without the X-ray motors are lost, and with them the points for it', () => {
   assert.equal(feeOf(CONTRACT), FIRST_FEE); assert.equal(payOf(CONTRACT), Math.round((motor(CONTRACT) + FIRST_FEE / CONTRACT.qty) / 10) * 10); assert.equal(payOf(CONTRACT), 18540);
   const wall = setField(startFor(CONTRACT), 'wall', 1), tour = played(CONTRACT, setMake(wall, { charge: 'xray' })), bare = played(CONTRACT, wall);
   assert.equal(tour.s.state, 'accepted'); assert.equal(tour.lost, 0); assert.equal(tour.s.total, 44, 'the points on paper and for the batch are what they were: the pay is in no score'); assert.equal(tour.s.medal, 'bronze');
-  assert.ok(netOf(tour.m) > 500 && netOf(tour.m) < 4000, `a small gain: ${netOf(tour.m)}`); assert.equal(netOf(tour.m) - 8 * (18540 - 18160), -1419, 'it lost £1,420 at the pay of before');
-  assert.equal(bare.s.state, 'accepted'); assert.ok(bare.lost > 0 && netOf(bare.m) < -3000, `left as it was, a motor is lost and the contract loses money: ${netOf(bare.m)}`);
-  // the hint that sends the tour to the X-ray still comes: one lost motor costs more than the contract leaves. A fee of £6,500 or more would take it away
-  const hint = riskOf(wall, burnBackOf(wall), termsOf(null, CONTRACT))!; assert.equal(hint.cause, 'charge'); assert.deepEqual([hint.fix!.key, hint.fix!.value], ['charge', 'xray']); assert.ok(hint.each > hint.leaves + 2000); assert.equal(riskOf(setMake(wall, { charge: 'xray' }), burnBackOf(wall), termsOf(null, CONTRACT)), null);
+  assert.ok(netOf(tour.m) > 20000 && netOf(tour.m) < 0.05 * incomeOf(tour.m), `a small gain, a few per cent of what is paid: ${netOf(tour.m)}`); assert.ok(netOf(tour.m) < machineOf('jigs')!.price / 3, 'and no machine at once');
+  assert.equal(bare.s.state, 'accepted'); assert.ok(bare.lost > 0 && bare.m.again > 30000 && bare.s.total < tour.s.total, `left as it was, some motors are lost and made again, and the batch is worth less: ${bare.lost}, ${bare.s.total}`); assert.equal(bare.s.lines.find((l) => l.key === 'reliability')!.points, 0);
+  // the hint that sends the tour to the X-ray still comes: one lost in each lot costs more than the contract leaves. A fee of £65,000 or more would take it away
+  const hint = riskOf(wall, burnBackOf(wall), termsOf(null, CONTRACT))!; assert.equal(hint.cause, 'charge'); assert.deepEqual([hint.fix!.key, hint.fix!.value], ['charge', 'xray']); assert.ok(10 * hint.each > hint.leaves + 20000); assert.equal(riskOf(setMake(wall, { charge: 'xray' }), burnBackOf(wall), termsOf(null, CONTRACT)), null);
 });
 
 test('a contract pays a fee for its design on top of its motors: more at each level, a tenth more for each special demand, and nothing new for the campaign and the special contracts', () => {
-  assert.deepEqual(FEE, { 1: 6000, 2: 14000, 3: 26000, 4: 60000 }); for (const L of [2, 3, 4]) assert.ok(FEE[L] > 1.5 * FEE[L - 1]);
-  const at = (level: number, extra: number, qty = 12): Order => ({ ...CONTRACT, level: level as Level, code: `${level}-00007`, qty, extra: Array.from({ length: extra }, () => ({ key: 'length' as const, limit: 9999 })) });
-  for (const L of [1, 2, 3, 4]) for (const n of [0, 1, 3, 4]) { const o = at(L, n); assert.equal(feeOf(o), Math.round(FEE[L] * (1 + FEE_MORE * n))); assert.equal(payOf(o), Math.round((motor(o) + feeOf(o) / 12) / 10) * 10); assert.equal(batchPays(o), 12 * payOf(o)); }
-  // the same job at a higher level leaves more; and two motors are worth taking, because the design is the same work
-  const left = [1, 2, 3, 4].map((L) => leavesOf(at(L, 2))); for (let i = 1; i < 4; i++) assert.ok(left[i] > left[i - 1] + 5000, left.join()); assert.ok(leavesOf(at(3, 2, 2)) > 0.5 * leavesOf(at(3, 2, 24)), 'the fee does not shrink with the batch');
+  assert.deepEqual(FEE, { 1: 60000, 2: 140000, 3: 260000, 4: 600000 }); for (const L of [2, 3, 4]) assert.ok(FEE[L] > 1.5 * FEE[L - 1]);
+  const at = (level: number, extra: number, qty = 120): Order => ({ ...CONTRACT, level: level as Level, code: `${level}-00007`, qty, extra: Array.from({ length: extra }, () => ({ key: 'length' as const, limit: 9999 })) });
+  for (const L of [1, 2, 3, 4]) for (const n of [0, 1, 3, 4]) { const o = at(L, n); assert.equal(feeOf(o), Math.round(FEE[L] * (1 + FEE_MORE * n))); assert.equal(payOf(o), Math.round((motor(o) + feeOf(o) / 120) / 10) * 10); assert.equal(batchPays(o), 120 * payOf(o)); }
+  // the same job at a higher level leaves more; and twenty motors are worth taking, because the design is the same work
+  const left = [1, 2, 3, 4].map((L) => leavesOf(at(L, 2))); for (let i = 1; i < 4; i++) assert.ok(left[i] > left[i - 1] + 50000, left.join()); assert.ok(leavesOf(at(3, 2, 20)) > 0.5 * leavesOf(at(3, 2, 240)), 'the fee does not shrink with the batch');
   // by hand, and as before: the campaign, the special contracts, a fly-off's order, and a rival with weights alone
   for (const m of [...MISSIONS, ...SPECIALS]) { assert.equal(feeOf(m.order), 0, m.code); assert.equal(payOf(m.order), Math.round(motor(m.order) / 10) * 10, m.code); }
   assert.equal(feeOf({ ...CONTRACT, code: 'f-2027-01-04', level: 1 } as Order), 0); assert.equal(payOf({ rival: CONTRACT.rival, weights: CONTRACT.weights }), 18160); assert.equal(feeOf({}), 0);
-  // money that was earned stays what it was: a delivery keeps the pay of its day
-  const old = { pays: 18160, qty: 8, lost: 0, bill: { case: 100000, charge: 40000 }, again: 0, taken: true, total: 50, when: '2026-12-28T10:00:00.000Z', rate: readMoney({ pays: 1, qty: 1, lost: 0, bill: {}, again: 0, taken: true, total: 1, when: '2026-12-28T10:00:00.000Z' })!.rate }, back = readMoney(old)!; assert.equal(back.pays, 18160); assert.equal(incomeOf(back), 8 * 18160);
+  // money that was earned stays what it was: a delivery keeps the pay of its day, and its batch is read as the ten times larger one that it would be now
+  const old = { pays: 18160, qty: 8, lost: 0, bill: { case: 100000, charge: 40000 }, again: 0, taken: true, total: 50, when: '2026-12-28T10:00:00.000Z', rate: readMoney({ pays: 1, qty: 1, lost: 0, bill: {}, again: 0, taken: true, total: 1, when: '2026-12-28T10:00:00.000Z' })!.rate }, back = readMoney(old)!; assert.equal(back.pays, 18160); assert.equal(incomeOf(back), 80 * 18160);
   // the board says what a contract leaves, beside what it pays
   assert.match(src('game/board.ts'), /pays \$\{pounds\(batchPays\(o\)\)\}, about \$\{pounds\(leavesOf\(o\)\)\} left for you/); assert.match(src('game/letter.ts'), /h\('dt', \{\}, 'Left for you'\), h\('dd', \{\}, `about \$\{pounds\(leavesOf\(o\)\)\}, if your motors cost what the rival’s do`\)/);
 });
@@ -77,27 +77,27 @@ test('the four offers are a choice: they stay until one is delivered or the day 
 });
 
 test('the cheapest machine is felt: the jigs work on every motor and pay for themselves in three batches, the insulating bay follows, and the rig is no longer the first that money buys', () => {
-  const cheap = [...MACHINES].sort((a, b) => a.price - b.price); assert.deepEqual(cheap.slice(0, 4).map((m) => [m.key, m.price]), [['jigs', 22000], ['rig', 30000], ['tank', 34000], ['liner', 40000]]);
+  const cheap = [...MACHINES].sort((a, b) => a.price - b.price); assert.deepEqual(cheap.slice(0, 4).map((m) => [m.key, m.price]), [['jigs', 220000], ['rig', 300000], ['tank', 340000], ['liner', 400000]]);
   assert.deepEqual(machineOf('jigs')!.by, { '£assembly': 0.8, 'd.fit': 0.95 }); assert.deepEqual(machineOf('liner')!.by, { '£lining': 0.7, 'd.line': 0.92 }); assert.deepEqual(machineOf('line')!.by, { '£assembly': 0.94, 'd.fit': 0.95 }, 'the dear ones are as they were');
   // on the nine motors of the chief engineers, each for its own contract (the campaign itself is made in the standard shop: here they are only nine sound motors)
   const med = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1], gain = (key: string) => MISSIONS.map((m) => { const bb = burnBackOf(m.chief), at = (keys: string[]) => { const b = bidOf(m.chief, m.order, bb, undefined, undefined, floorOf(keys)); return { p: 0.9 * weighed(compare(m.order, b)), c: b.cost }; }, a = at([]), b = at([key]); return { p: b.p - a.p, save: (a.c - b.c) * m.order.qty }; });
-  const jigs = gain('jigs'), liner = gain('liner'); for (const g of jigs) assert.ok(g.p > 0.6 && g.save > 2000, `the jigs on every motor: ${g.p.toFixed(1)} points, £${Math.round(g.save)}`);
+  const jigs = gain('jigs'), liner = gain('liner'); for (const g of jigs) assert.ok(g.p > 0.6 && g.save > 20000, `the jigs on every motor: ${g.p.toFixed(1)} points, £${Math.round(g.save)}`);
   assert.ok(med(jigs.map((g) => g.p)) >= 1.5, 'they gave 0.5 before'); assert.ok(3 * med(jigs.map((g) => g.save)) >= machineOf('jigs')!.price, `three batches pay for them: ${Math.round(med(jigs.map((g) => g.save)))}`);
-  assert.ok(med(liner.map((g) => g.p)) >= 1 && med(liner.map((g) => g.save)) > 3000); const rig = gain('rig'); assert.ok(rig.filter((g) => g.save > 0).length <= 2 && Math.max(...rig.map((g) => g.save)) > 5000, 'the rig works where there is a proof test, and there it is felt');
+  assert.ok(med(liner.map((g) => g.p)) >= 1 && med(liner.map((g) => g.save)) > 30000); const rig = gain('rig'); assert.ok(rig.filter((g) => g.save > 0).length <= 2 && Math.max(...rig.map((g) => g.save)) > 50000, 'the rig works where there is a proof test, and there it is felt');
 });
 
 test('the report says once what the machines saved on a batch that they made, and the workshop names the best buy from the motors that were delivered last', () => {
   const m = MISSIONS[2], bb = burnBackOf(m.chief), own = deliver(m.chief, m.order, bb, m.order.seed, floorOf(['jigs'])), std = deliver(m.chief, m.order, bb), told = savedBy(own, m.order.qty, 0, ['jigs'])!;
-  assert.equal(savedBy(own, m.order.qty, 0, []), null); assert.equal(savedBy(own, m.order.qty, 0, ['plate']), null, 'a machine that needs another does not work alone'); assert.ok(told.saves > 20000 && told.std - told.own === told.saves && told.saves % 10 === 0);
+  assert.equal(savedBy(own, m.order.qty, 0, []), null); assert.equal(savedBy(own, m.order.qty, 0, ['plate']), null, 'a machine that needs another does not work alone'); assert.ok(told.saves > 200000 && told.std - told.own === told.saves && told.saves % 10 === 0);
   assert.match(told.says, /^Your machine saved £[\d,]+ on this batch: in the standard shop it would have cost £[\d,]+, and it cost £[\d,]+\.$/); assert.equal(told.saves, withMachines(std, m.order.qty, 0, ['jigs'])!.saves, 'the same sum as the campaign names, seen from the other side');
   assert.match(savedBy(deliver(m.chief, m.order, bb, m.order.seed, floorOf(['rig'])), m.order.qty, 0, ['rig'])!.says, /^Your machine saved nothing on this batch: it does not work on a motor like this one\.$/); assert.match(savedBy(own, m.order.qty, 1, ['jigs', 'liner'])!.says, /^Your 2 machines saved/);
   assert.match(src('game/looktest.ts'), /side\.basis\.floor \? \(savedBy\(batch, o\.qty, lost, shop\(\)\.owned\)\?\.says \?\? ''\)/);
   // the best buy: what would have saved most for its price on the last motors; never one that is owned or that cannot work yet
   const d = (n: number) => ({ ...m.chief, wall: n }) as MotorDesign, past = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ d: d(n), qty: 10 })), saves: Record<string, number> = { jigs: 300, rig: 0, tank: 40, liner: 500, line: 5000, bench: 500, flow: 3000 };
   const costOf = (q: MotorDesign, _qty: number, keys: readonly string[]) => 20000 - keys.reduce((a, k) => a + (saves[k] ?? 0), 0) - (q.wall > 2 ? 0 : 1e6 * keys.length /* the two oldest motors are not looked at */);
-  const b = bestBuy([], past, costOf)!; assert.equal(LAST, 5); assert.equal(b.of, 5); assert.equal(b.key, 'jigs', 'jigs: 300 × 10 × 5 for £22,000 is the most for the price; the line would save more, and cannot work without them'); assert.equal(b.saves, 15000); assert.equal(b.says, 'Best buy for you: on your last 5 contracts it would have saved £15,000.');
+  const b = bestBuy([], past, costOf)!; assert.equal(LAST, 5); assert.equal(b.of, 5); assert.equal(b.key, 'jigs', 'jigs: 300 × 10 × 5 for £220,000 is the most for the price; the line would save more, and cannot work without them'); assert.equal(b.saves, 15000); assert.equal(b.says, 'Best buy for you: on your last 5 contracts it would have saved £15,000.');
   assert.equal(bestBuy(['jigs'], past, costOf)!.key, 'line'); assert.equal(bestBuy(['jigs', 'line'], past, costOf)!.key, 'liner'); assert.equal(bestBuy([], [], costOf), null); assert.match(bestBuy([], past.slice(0, 1), costOf)!.says, /^Best buy for you: on your last contract it would have saved £[\d,]+\.$/);
-  assert.equal(bestBuy([], past, () => 20000), null, 'nothing to name where no machine would have saved anything'); assert.equal(WORTH_NAMING, 1000); assert.equal(bestBuy(MACHINES.map((q) => q.key), past, costOf), null, 'and with every machine bought');
+  assert.equal(bestBuy([], past, () => 20000), null, 'nothing to name where no machine would have saved anything'); assert.equal(WORTH_NAMING, 10000); assert.equal(bestBuy(MACHINES.map((q) => q.key), past, costOf), null, 'and with every machine bought');
   const page = src('game/shopfloor.ts'); assert.match(page, /bestBuy\(shop\(\)\.owned, past\(\),/); assert.match(page, /className: 'fl-best', 'data-k': 'best-mark' \}, 'Best buy for you'/); assert.match(page, /readDelivered\(localStorage\.getItem\(DELIVERED_KEY\)\)\.filter\(\(q\) => q\.made\)\.slice\(-LAST\)/);
 });
 

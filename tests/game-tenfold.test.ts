@@ -91,7 +91,7 @@ test('a batch that comes back costs the share of its lost motors, and that loss 
   let c = record(newCareer(), sentOf(back)); assert.equal(c.back!.length, 1); assert.equal(record(c, sentOf(back)).back!.length, 1, 'the same batch, told twice, counts once'); c = record(c, sentOf({ ...back, when: '2027-01-06T00:00:00.000Z' })); assert.equal(c.back!.length, 2, 'a second batch that comes back costs again');
   const before = booksOf(c).result; assert.equal(before, -450000); c = record(c, done); assert.equal(c.back!.length, 2, 'the delivery does not wipe them'); assert.equal(booksOf(c).result, before + netOf(took)); assert.equal(booksOf(c).back, 2);
   const again = readCareer(JSON.stringify(c)); assert.equal(again.back!.length, 2); assert.equal(booksOf(again).result, booksOf(c).result, 'and they are there after a reload');
-  assert.match(GAME_WORDS().find((g) => g.name === 'Batch sent back')!.say, /good motors are kept for the next batch.*stays in the books/);
+  assert.match(GAME_WORDS().find((g) => g.name === 'Batch sent back')!.say, /good motors are kept, so the loss is the share of the lost ones, and it stays in the books/);
 });
 
 test('the first motor of a campaign contract lies near its drawing, and the draft of level 1 is easy to mend', () => {
