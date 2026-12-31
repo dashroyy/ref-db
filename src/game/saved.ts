@@ -2,6 +2,7 @@
 // A design that is saved from the bench knows where it came from: the contract, the day and the last check (lib/game/link.ts). The page says that through `origin`.
 import { MOST_SAVED, freeName, nameFrom, readSaved, sameDesign, type Saved, type SavedFrom } from '../lib/game/link.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
+import { tally } from './found.ts';
 
 export { MOST_SAVED, type Saved };
 const KEY = 'refdb-motor-saved';
@@ -19,7 +20,7 @@ export function makeShelf(origin: (d: MotorDesign) => SavedFrom | null = () => n
     /** The next name that is free for this design. */
     nameFor: (d: MotorDesign) => freeName(firstName(d), all),
     /** The name under which it was saved, or null if there is no room. */
-    add(d: MotorDesign, mass: Record<string, number>, name = ''): string | null { all = read() ?? all; if (all.length >= MOST_SAVED) return null; const as = freeName(name.trim().slice(0, 24) || firstName(d), all); change((q) => [...q, entry(as, d, mass)]); return as; },
+    add(d: MotorDesign, mass: Record<string, number>, name = ''): string | null { all = read() ?? all; if (all.length >= MOST_SAVED) return null; const as = freeName(name.trim().slice(0, 24) || firstName(d), all); change((q) => [...q, entry(as, d, mass)]); tally('saved'); return as; },
     /** Save over: the entry keeps its name and its place, and holds this motor from now on. The entry as it is then, or null if it has gone. */
     over(s: Saved, d: MotorDesign, mass: Record<string, number>): Saved | null { let to: Saved | null = null; change((q) => { const i = q.findIndex((v) => same(v, s)); return q.map((v, j) => (j === i ? (to = entry(v.name, d, mass)) : v)); }); return to; },
     /** Take one away. What comes back puts it where it was (for "Deleted. Undo"), or does nothing if the list has no room any more. */

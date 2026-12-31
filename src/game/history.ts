@@ -5,6 +5,7 @@ import { sameMotor } from '../lib/game/link.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { GENERATOR } from '../lib/game/orders.ts';
 import { h } from './dom.ts';
+import { tally } from './found.ts';
 import { makeWindow } from './report.ts';
 
 export const CHECKS_KEY = 'refdb-motor-checks';
@@ -20,7 +21,7 @@ export function makeHistory(hooks: HistoryHooks) {
     w.body.replaceChildren(h('p', {}, q.length ? `Every check of ${o.title} is kept here with its result, the last ${q.length === 1 ? 'one' : q.length} of them. Bring one back and go on from there: Undo brings back the motor that you have now.` : `Nothing is checked yet for ${o.title}. Each press of “Check the design” puts a row here, with what it met and what had changed.`),
       ...(q.length ? [h('ul', { className: 'hist' }, ...q.map((c, i) => { const here = sameMotor(c.d, now), before = q[i - 1]; return h('li', { className: here ? 'hist-here' : '' },
         h('div', { className: 'hist-w' }, h('b', {}, `Check ${c.n}`), h('span', { className: c.met === c.of ? 'ok' : 'bad' }, sayChecked(c)), ...(i === best && uneven ? [h('span', { className: 'hist-best' }, 'Best so far')] : []), ...(here ? [h('span', { className: 'hist-on' }, 'On the bench')] : []), h('small', {}, `${before ? hooks.words(before.d, c.d) : 'The first check'} · ${sayAgo(c.t, t)}`)),
-        ...(here ? [] : [h('div', { className: 'acts' }, h('button', { type: 'button', textContent: 'Bring back', title: `Lay the motor of check ${c.n} on the bench. Undo brings back the one that you have now`, onclick: () => { w.close(); hooks.back(c); } }), ...(hooks.beside ? [h('button', { type: 'button', textContent: 'Beside', title: `Compare the motor of check ${c.n} with the one on the bench`, onclick: () => { w.close(); hooks.beside!(c); } })] : []))])); }).reverse())] : []));
+        ...(here ? [] : [h('div', { className: 'acts' }, h('button', { type: 'button', textContent: 'Bring back', title: `Lay the motor of check ${c.n} on the bench. Undo brings back the one that you have now`, onclick: () => { w.close(); tally('broughtback'); hooks.back(c); } }), ...(hooks.beside ? [h('button', { type: 'button', textContent: 'Beside', title: `Compare the motor of check ${c.n} with the one on the bench`, onclick: () => { w.close(); hooks.beside!(c); } })] : []))])); }).reverse())] : []));
   };
   return {
     /** A check of the contract `code` has been made. */
