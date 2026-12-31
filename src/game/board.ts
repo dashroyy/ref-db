@@ -40,8 +40,8 @@ import { makeLeague, member } from './league.ts';
 import { makePresent, sayOnline } from './online.ts';
 import type { Guest } from './past.ts';
 import { SERVICE } from '../data/league.ts';
-import { batchPays, growthOf, pounds, readMark } from '../lib/game/company.ts';
-import { countOf, mustsOf, paysOf, whoOf, winsBox } from './letter.ts';
+import { batchPays, growthOf, leavesOf, pounds, readMark } from '../lib/game/company.ts';
+import { countOf, mustsOf, leftOf, paysOf, whoOf, winsBox } from './letter.ts';
 import { makeShopfloor, type FloorHooks } from './shopfloor.ts';
 
 // ---- small drawings ----
@@ -134,7 +134,7 @@ export function makeBoard(hooks: BoardHooks) {
       const go = h('button', { type: 'button', className: kind === 'wide' ? 'main' : '', textContent: !o ? 'Being drawn up…' : now ? 'Go on with it' : has ? 'Go back to it' : 'Take it', disabled: !o, 'aria-label': o ? `${now ? 'Go on with' : has ? 'Go back to' : 'Take'} the contract: ${o.title}` : 'Being drawn up', onclick: () => o && take(o) });
       box.replaceChildren(h('div', { className: 'num' }, h('span', {}, `Contract ${code}`), h('span', {}, ...(mission || specialOf(code) ? [] : [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3, 4].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))]), q.level === 4 ? 'Level 4 · for experts' : q.level ? `Level ${q.level}` : mission ? 'Campaign' : specialOf(code) ? 'Special' : 'First contract')),
         h('div', { className: 'who' }, ...(over ? [h('p', { className: 'over' }, over)] : []), h('div', { className: 'top' }, letterhead(B.customer, small ? 30 : 38), h('h3', {}, o ? o.title : blank(170)), ...((t) => (t ? [h('small', {}, `${CUSTOMERS[B.customer].name} ${t}`)] : []))(knownTo(career(), B.customer))), h('p', { className: 'level' }, aboutOf(q.level, q.seed)), ...(q.level === 4 ? [h('p', { className: 'expert', 'data-k': 'expert' }, STRICT_CARD)] : []), ...(o ? [whoOf(o), ...mustsOf(o, small), ...(small ? [] : [countOf(o)])] : [h('p', { className: 'whofor' }, blank(210)), ...[180, 230, 200, 215, 190].map((w) => h('p', { className: 'whofor' }, blank(w)))])),
-        h('div', { className: 'end' }, ...(o ? [winsBox(o, small)] : []), o ? bidTable(o) : bidTable({ weights: q.level ? B.weights : CONTRACT.weights, rival: { ...CONTRACT.rival, mass: NaN, cost: NaN, days: NaN, lost: NaN } }), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, o ? paysOf(o) : blank(90))), ...(small ? [h('div', {}, h('dt', {}, 'Motors'), h('dd', {}, o ? String(o.qty) : blank(30)))] : [])), ...(mission ? letterOf(mission, hooks.site, !now && !has, !!done) : [])),
+        h('div', { className: 'end' }, ...(o ? [winsBox(o, small)] : []), o ? bidTable(o) : bidTable({ weights: q.level ? B.weights : CONTRACT.weights, rival: { ...CONTRACT.rival, mass: NaN, cost: NaN, days: NaN, lost: NaN } }), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, o ? paysOf(o) : blank(90))), ...(o ? [leftOf(o)] : []), ...(small ? [h('div', {}, h('dt', {}, 'Motors'), h('dd', {}, o ? String(o.qty) : blank(30)))] : [])), ...(mission ? letterOf(mission, hooks.site, !now && !has, !!done) : [])),
         h('div', { className: 'row' }, ...(done ? [h('p', { className: 'best' }, medal(done.medal, 20), sayBest(done))] : []), go));
       box.setAttribute('aria-busy', String(!o));
     };
@@ -150,7 +150,7 @@ export function makeBoard(hooks: BoardHooks) {
   const job = (q: { level: Level; seed: number }, over = '', first = false) => {
     const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], c = career(), done = c.done.find((r) => r.code === code && holds(r)) ?? c.done.find((r) => r.code === code), back = !done && !!c.back?.some((r) => r.code === code), m = missionOf(code), so = back ? 'Sent back' : hooks.now().code === code ? 'On the bench' : hooks.has(code) ? 'Begun' : '';
     const title = h('b', {}), most = h('small', { className: 'above' }), pays = h('small', { className: 'pays' }), kind = q.level ? `Level ${q.level}` : m ? `Campaign, ${m.n} of ${MISSIONS.length}` : specialOf(code) ? 'Special' : 'First contract';
-    const fill = (o: Order | null) => { title.replaceChildren(o ? o.title : blank(170)); most.textContent = weighsMost(o ? o.weights : q.level ? B.weights : CONTRACT.weights); pays.textContent = o ? `${o.qty} ${o.qty === 1 ? 'motor' : 'motors'}, pays ${pounds(batchPays(o))}` : ''; };
+    const fill = (o: Order | null) => { title.replaceChildren(o ? o.title : blank(170)); most.textContent = weighsMost(o ? o.weights : q.level ? B.weights : CONTRACT.weights); pays.textContent = o ? `${o.qty} ${o.qty === 1 ? 'motor' : 'motors'}, pays ${pounds(batchPays(o))}, about ${pounds(leavesOf(o))} left for you` : ''; pays.title = 'What is left when your motors cost what the rival’s do'; };
     fill(hooks.orders.known.get(code) ?? null); if (!hooks.orders.known.has(code)) hooks.orders.ask(q.level, q.seed, fill, first);
     return fold(code, 'rw job', [badge(B.customer, 24), h('span', { className: 'ttl' }, ...(over ? [h('small', {}, over)] : []), title), h('span', { className: 'meta' }, h('small', { className: 'for' }, CUSTOMERS[B.customer].name), h('small', { className: 'lvl' }, ...(q.level ? [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3, 4].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))] : []), kind), most, pays),
       h('span', { className: 'state' }, ...(done ? [medal(done.medal, 22), h('span', {}, h('b', { className: 'n' }, String(done.total)), ` ${nameOf(done.medal).toLowerCase()}`)] : so ? [h('span', { className: back ? 'bad' : 'next' }, so)] : []))], (box) => box.append(deal(q, 'wide', '', first)), shown, reveal);

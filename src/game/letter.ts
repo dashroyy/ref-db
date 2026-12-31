@@ -10,7 +10,7 @@ import { DESIGN, WINS, letterOf, sayDemand, type Demand } from '../lib/game/cont
 import { figureOf } from '../lib/game/figureof.ts';
 import { nameOfLine } from '../lib/game/linenames.ts';
 import { CUSTOMERS } from '../lib/game/orders.ts';
-import { batchPays, payOf, pounds } from '../lib/game/company.ts';
+import { batchPays, leavesOf, payOf, pounds } from '../lib/game/company.ts';
 import { STRICT_CARD, isStrict } from '../lib/game/score.ts';
 import { wordFor } from '../lib/game/words.ts';
 import { bidTable } from './board.ts';
@@ -30,6 +30,8 @@ export function mustsOf(o: Order, short = false): Node[] {
 export const winsBox = (o: Order, short = false): Node => { const all = letterOf(o).wins; return h('div', { className: 'wins' }, h('h4', {}, WINS), h('p', {}, h('b', {}, all[0]), all.length > 1 ? ` ${(short ? all.slice(1, 2) : all.slice(1)).join(' ')}` : '')); };
 export const countOf = (o: Order): Node => h('p', { className: 'count' }, letterOf(o).count);
 /** What the customer pays, in one line. */
+/** What is left of that when the motors cost what the rival's do: the pay says how large the batch is, and this says what the job is worth. */
+export const leftOf = (o: Order): Node => h('div', {}, h('dt', {}, 'Left for you'), h('dd', {}, `about ${pounds(leavesOf(o))}, if your motors cost what the rival’s do`));
 export const paysOf = (o: Order): string => (o.qty > 1 ? `${pounds(batchPays(o))}, or ${pounds(payOf(o))} for each motor` : pounds(payOf(o)));
 
 /** The window. `bench`: what the player is told about the first draft. `reads`: links to pages of the site, for a contract of the campaign. `again`: back to the first draft, or null while it is still on the bench. */
@@ -40,7 +42,7 @@ export function makeLetter(now: () => LetterNow) {
     const { order: o, bench, reads, again, known } = now();
     win.body.replaceChildren(h('article', { className: 'deal sheet wide', 'data-code': o.code }, h('div', { className: 'num' }, h('span', {}, `Contract ${o.code}`), h('span', {}, o.qty > 1 ? `${o.qty} motors` : 'One motor')),
       h('div', { className: 'who' }, h('div', { className: 'top' }, letterhead(o.customer, 38), h('h3', {}, o.title), ...(known ? [h('small', {}, `${CUSTOMERS[o.customer].name} ${known}`)] : [])), whoOf(o), ...mustsOf(o), countOf(o), ...(isStrict(o) ? [h('p', { className: 'expert', 'data-k': 'expert' }, h('b', {}, 'Level 4, for experts. '), STRICT_CARD)] : [])),
-      h('div', { className: 'end' }, winsBox(o), bidTable(o), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, paysOf(o)))), h('p', { className: 'bench' }, bench), ...reads),
+      h('div', { className: 'end' }, winsBox(o), bidTable(o), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, paysOf(o))), leftOf(o)), h('p', { className: 'bench' }, bench), ...reads),
       h('div', { className: 'row' }, ...(again ? [h('button', { type: 'button', textContent: 'Start again from the first draft', onclick: () => { win.close(); again(); } })] : []), h('button', { type: 'button', className: 'main', textContent: 'Go on with it', onclick: () => win.close() }))));
   };
   return { open() { paint(); win.open(); }, get on() { return win.box.open; } };
