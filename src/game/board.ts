@@ -6,6 +6,7 @@
 //   makeBoard(hooks)        the window: open(to), where `to` may still be one of the older names (lib/game/home.ts says where each leads), and the career: career(), keep(done)
 //   medal, bidTable         the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
 
+import { ASK_COPY, KEPT_SAYS } from '../lib/game/schools.ts';
 import { CONTRACT, type Bid, type Order } from '../lib/game/contract.ts';
 import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, expertOf, keepDraft, offersOf, orderSteps, readCode, titleFor, type CustomerKey, type Level } from '../lib/game/orders.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
@@ -55,12 +56,14 @@ export function medal(key: Medal | null, size = 48) {
 export const nameOf = (m: Medal) => MEDALS.find((q) => q.key === m)!.name;
 
 /** The four things that win the job: how much each counts, and what the rival has. With `yours` the player's own motor stands above that of the rival. */
-export function bidTable(o: Pick<Order, 'weights' | 'rival'>, yours?: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'> | null, before = false) { // before: that of the design as it was checked last
+export function bidTable(o: Pick<Order, 'weights' | 'rival'>, yours?: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'> | null, before = false, red = false) { // before: that of the design as it was checked last. red: it misses a line, so the customer takes none: “Failures: all of them” said that without saying why
   const say = (b: Pick<Bid, 'mass' | 'cost' | 'days' | 'lost'>) => [sayLine('mass', b.mass), sayLine('cost', b.cost), sayLine('days', b.days), sayLine('reliability', b.lost).replace(' lost', '').replace('fewer than ', '< ')], w = o.weights, KEYS = ['mass', 'cost', 'days', 'reliability'] as const, rival = say(o.rival), mine = yours ? say(yours) : null, better = yours ? [yours.mass < 0.999 * o.rival.mass, yours.cost < 0.999 * o.rival.cost, yours.days < 0.999 * o.rival.days, yours.lost < 0.999 * o.rival.lost] : [], top = Math.max(...KEYS.map((k) => w[k]));
   const now = (lit: string) => JSON.stringify(yours ? scoreNow(compare(o as Order, yours), null, lit) : { rows: [], lit }), head = (k: (typeof KEYS)[number]) => h('th', { scope: 'col', 'data-word': `${NAMES[k]} counts ${w[k]}%`, 'data-say': WEIGHED[k], 'data-fig': 'score', 'data-now': now(k) }, NAMES[k]);
   return h('table', { className: 'bid' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'What wins the job')), ...KEYS.map(head)), h('tr', { className: 'counts' }, h('th', { scope: 'row' }, 'Counts'), ...KEYS.map((k) => h('td', { className: w[k] === top ? 'most' : '' }, `${w[k]}%`))),
-    ...(mine ? [h('tr', { className: before ? 'before' : 'mine' }, h('th', { scope: 'row' }, ...(before ? ['Before'] : firm().tag())), ...mine.map((t, i) => h('td', { className: better[i] && !before ? 'ok' : '' }, t)))] : []), h('tr', {}, h('th', { scope: 'row' }, 'Rival'), ...rival.map((t) => h('td', {}, t))));
+    ...(mine ? [h('tr', { className: before ? 'before' : 'mine' }, h('th', { scope: 'row' }, ...(before ? ['Before'] : firm().tag())), ...mine.map((t, i) => (red && i === 3 ? h('td', { className: 'none', title: NO_DELIVERY.why }, NO_DELIVERY.cell) : h('td', { className: better[i] && !before ? 'ok' : '' }, t))))] : []), h('tr', {}, h('th', { scope: 'row' }, 'Rival'), ...rival.map((t) => h('td', {}, t))));
 }
+/** The cell “Failures” of a motor that misses a line of its contract. */
+export const NO_DELIVERY = { cell: 'no delivery', why: 'A line of the contract is missed, so the customer takes none of these motors: all of them count as lost until every line is met.' };
 /** The rules of the score, as a list. */
 export const rulesList = () => h('ol', { className: 'rules' }, ...RULES.map((r) => h('li', {}, r)));
 /** What is stricter at level 4, under the rules: its own short list, so that the six rules stay the six that count everywhere. */
@@ -226,7 +229,7 @@ export function makeBoard(hooks: BoardHooks) {
         h('ul', { className: 'medals' }, ...[...MEDALS].reverse().map((m) => { const k = c.done.filter((d) => d.medal === m.key).length; return h('li', { className: k ? '' : 'none' }, medal(k ? m.key : null, 34), h('b', { className: 'n' }, String(k)), h('small', {}, m.name)); })),
         h('div', { className: 'st-goal' }, h('small', {}, 'Next'), h('p', {}, goal.text), h('button', { type: 'button', className: 'main', id: 'board-goal', textContent: goal.button, onclick: reach }))),
       h('div', { className: 'stages co-parts' }, ...lines.map((p) => fold(p.key, 'rw co-part', [sign(PART_ICONS[p.key]), h('span', { className: 'ttl' }, h('b', {}, p.name)), h('span', { className: 'meta' }, h('small', {}, p.line)), h('span', { className: 'state' })], PART_INSIDE[p.key], shown, toggled))),
-      h('p', { className: 'hint' }, kept ? 'Career, books and machines are kept in this browser only.' : 'This browser window keeps nothing, so the company ends when the page is closed.')];
+      h('p', { className: 'hint', 'data-k': 'kept' }, ...(kept ? [`${KEPT_SAYS.where} `, h('button', { type: 'button', className: 'textual', textContent: KEPT_SAYS.key, onclick: (e: Event) => e.currentTarget!.dispatchEvent(new CustomEvent(ASK_COPY, { bubbles: true })) }), `: ${KEPT_SAYS.why}`] : ['This browser window keeps nothing, so the company ends when the page is closed.']))];
   });
   const community = () => page(() => { const s = h('section', { id: 'community' }); soon(() => hooks.community?.(s)); return [whoLine(), s]; });
 
