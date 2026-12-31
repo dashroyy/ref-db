@@ -56,18 +56,19 @@ export const sayLine = (key: LineKey, v: number) => (!Number.isFinite(v) ? '–'
 export interface Ended { lost: number; qty: number; first?: number }
 /**
  * The most lost motors that a customer takes. Before version 8 it was one for every 20 that were ordered, or part of 20, and none of a single motor. A batch is ten times as large now and made on ten lines, and each line is allowed
- * what a batch of its size was then: 10 of 80, 20 of 240, 30 of 600, 80 of 1,440. A batch of fewer than SMALL motors is the tenfold of one, two or three motors, of which hardly any could be lost: it is allowed a fifth,
- * 2 of 10 and 6 of 30, with which a design that loses 13% of its motors comes back about as often as its single motor was lost. Of a single motor none: with it lost, there is nothing to take.
+ * what a batch of its size was then: 10 of 80, 20 of 240, 30 of 600, 80 of 1,440. But never more than a fifth of the batch: a batch of 10 to 40 motors is the tenfold of one to four, of which one at the most could be lost, and
+ * ten of them would be a quarter or more. So 2 of 10, 4 of 20, 6 of 30, 8 of 40, and from 50 motors on the ten of the lines: a design that loses 13% of its motors comes back 13, 11, 10, 7 and 7 times in a hundred, and no size
+ * is far from its neighbours. Of a single motor none: with it lost, there is nothing to take. `fifthOf`: a fifth of a batch, one at the least.
  */
-export const SMALL = 40;
-export const mayLose = (qty: number) => (qty < 2 ? 0 : qty < SMALL ? Math.max(1, Math.round(qty / 5)) : linesOf(qty) * Math.max(1, Math.ceil(perLine(qty) / ONE_IN)));
+export const fifthOf = (qty: number) => Math.max(1, Math.round(qty / 5)), byLines = (qty: number) => linesOf(qty) * Math.max(1, Math.ceil(perLine(qty) / ONE_IN));
+export const mayLose = (qty: number) => (qty < 2 ? 0 : Math.min(fifthOf(qty), byLines(qty)));
 export const accepted = (o: Pick<Order, 'qty'>, lost: number) => lost <= mayLose(o.qty);
 /** Is a batch likely enough to come back for a warning? `lost`: how many are lost on average. More than the customer takes, which sends about one batch in four back or more; and for a single motor, of which none may be lost, that same chance. */
 export const tooMany = (lost: number, qty: number) => lost > (mayLose(qty) || 0.25);
 /** How likely it is that more are lost than that, when each motor is lost with the chance `share`; or with what the plan knows of a batch (Lots in make.ts). */
 export function sentBack(share: number, qty: number, lots?: Lots): number { if (lots) return lostOver(lots, qty, mayLose(qty)); if (share >= 1) return qty > mayLose(qty) ? 1 : 0; let p = (1 - share) ** qty, kept_ = p; for (let k = 1; k <= Math.min(qty, mayLose(qty)); k++) { p *= ((qty - k + 1) / k) * (share / (1 - share)); kept_ += p; } return Math.max(0, 1 - kept_); }
 /** The share of the points for reliability that is left after motors were lost. Each takes an equal part, and with the one that sinks the batch none is left. */
-export const kept = (e: Ended) => Math.max(0, 1 - e.lost / (mayLose(e.qty) + (e.qty < SMALL ? Math.max(1, mayLose(e.qty)) : linesOf(e.qty)))); // the same share lost costs the same points as before version 8: 10 of 80 halve the line, as 1 of 8 did; and so do the 2 that a batch of 10 may lose
+export const kept = (e: Ended) => Math.max(0, 1 - e.lost / (mayLose(e.qty) + (fifthOf(e.qty) < byLines(e.qty) ? Math.max(1, mayLose(e.qty)) : linesOf(e.qty)))); // the same share lost costs the same points as before version 8: 10 of 80 halve the line, as 1 of 8 did; and so do the 2 that a batch of 10 may lose, and the 8 of 40
 
 /** A line of the score. `yours` and `rivals` are kg, £ for each motor, days, and the share of motors lost; `said` is the same in words. `full` brings 100 points. */
 export interface ScoreLine { key: LineKey; name: string; yours: number; rivals: number; full: number; said: { yours: string; rivals: string; full: string }; points: number; weight: number; better: boolean; note: string } // better: than the rival, by more than rounding
@@ -237,7 +238,7 @@ export const RULES = [
   'Your motor has to meet every line of the contract, or it cannot be delivered. Its materials and its fuel come from the lists, with the numbers that they have there.',
   'Then it is compared with the motor of a rival: another company that wants the same job. Four things count: weight, cost, delivery and failures. The percentages in the contract say how much each one counts.',
   `As good as the rival brings 50 points, better brings more. 100 points take ${pct(SPAN.mass)} less weight, ${pct(SPAN.cost)} less cost or ${pct(SPAN.days)} fewer days. For failures they take a plan that loses no more than ${oneIn(LOST.best)} motors, or half as many as the rival if that is fewer.`,
-  `Then the motors of the batch are fired. A batch is made in ten lots, and the customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}, in each lot: ${mayLose(80)} of 80, ${mayLose(600)} of 600, ${mayLose(1440)} of ${(1440).toLocaleString('en-GB')}. A batch of fewer than ${SMALL} may lose a fifth. Each lost motor costs a share of the points for failures, and one more than that sends the batch back.`,
+  `Then the motors of the batch are fired. A batch is made in ten lots, and the customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}, in each lot: ${mayLose(80)} of 80, ${mayLose(600)} of 600, ${mayLose(1440)} of ${(1440).toLocaleString('en-GB')}. A batch never loses more than a fifth: 2 of 10, 8 of 40. Each lost motor costs a share of the points for failures, and one more than that sends the batch back.`,
   `Before the first firing you say what the gauges will read. That call is ${pct(CALL_SHARE)} of the score. Each number brings 100 points when it is exact, and none when it is ${pct(CALL_SPAN)} off. A burst counts too. If the shop left a fault in that motor, the drawing counts instead.`,
   `Medals. Bronze: a batch that the customer takes. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,
 ];

@@ -102,7 +102,7 @@ const WRITTEN: Written[] = [
     bid: [51.69, 13772, 169.7, 0.0112], rival: { make: { look: 'both' }, propellant: 'd', wall: 0.85, insulation: 9.2, endInsulation: 7.2, grainLength: 925, port: bore(72), segments: 2, ends: 2, throatD: 28.1, exitD: 97.9, coneMat: 'sphen' },
     bench: 'You start with a first draft, trimmed to the last gram. It meets every line.',
     draft: { make: { proof: 1.1, charge: 'both' }, propellant: 'd', wall: 0.8, insulation: 9.1, endInsulation: 7.2, grainLength: 925, port: bore(74), segments: 3, ends: 2, throatD: 28.1, exitD: 95.6 },
-    chief: { make: { proof: 1.1, charge: 'both' }, propellant: 'd', wall: 0.8, insulation: 0.7, hotInsulation: 9.8, endInsulation: 7.9, grainLength: 840, port: bore(74), segments: 3, ends: 2, throatD: 27.4, exitD: 81.8 },
+    chief: { make: { proof: 1.1, charge: 'both' }, propellant: 'd', wall: 0.85 /* 0.8 until version 8: of 400 motors the thinner wall lost 7, where of 40 it had lost none, and that cost the silver */, insulation: 0.7, hotInsulation: 9.8, endInsulation: 7.9, grainLength: 840, port: bore(74), segments: 3, ends: 2, throatD: 27.4, exitD: 81.8 },
     before: [page('drawing/tolerance-stack', 'Tolerance stack', 'Worst case and RSS'), page('motor/insulation', 'Insulation & liners', 'Exposure time sets the thickness')],
     after: [page('verify/reliability', 'Reliability', 'Margin and scatter'), page('motor/insulation', 'Insulation & liners', 'One thickness, or two')] },
 
@@ -117,14 +117,14 @@ const WRITTEN: Written[] = [
     before: [page('make/process-and-am', 'Process & AM', 'What each process can hold'), page('make/cost', 'Cost', 'Where the money goes')],
     after: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },
 
-  { phase: 'spec', name: 'Release', seed: 1018, customer: 'sollen', brief: 'endurance', title: 'Six hundred motors for lonely weather stations',
+  { phase: 'spec', name: 'Release', seed: 1022 /* 1018 until version 8: of 600 motors the draft loses 5.1%, where 5% are taken, and in that batch it lost just 30 and was taken. The lesson needs it to come back */, customer: 'sollen', brief: 'endurance', title: 'Six hundred motors for lonely weather stations',
     text: ['Small rockets carry instruments up from weather stations far away.', 'A ship comes only once a year, so a motor that fails costs a whole year.'],
     why: { fits: 'the launch tube', heat: 'to save the launch tube’s lining', temps: 'in frost and in strong sun', wins: 'Nobody out there can look inside a motor: what leaves your workshop is what flies.' },
     od: 200, qty: 600, from: [-40, 60], impulse: 75e3, burstFactor: 1.4, tCase: 170, extra: { length: 1400 }, weights: w(10, 20, 5, 65),
     bid: [54.17, 14891, 229.6, 0.0094], rival: { make: { look: 'ut', charge: 'both' }, wall: 1.15, insul: 'nbr', insulation: 5.4, endInsulation: 8.1, grainLength: 990, port: star(6, 130, 68), throatD: 48.6, exitD: 156.4, joint: 'pins', pins: { n: 8, size: 10 } },
     bench: 'You start with a first draft that meets every line. Its welds are X-rayed.',
     draft: { wall: 0.85, insulation: 5.4, endInsulation: 8.2, grainLength: 980, port: star(6, 130, 68), throatD: 48.5, exitD: 155.4 },
-    chief: { make: { look: 'both', charge: 'xray' }, wall: 1, insulation: 5.2, endInsulation: 8.2, grainLength: 980, port: star(6, 130, 68), throatD: 48.5, exitD: 155.4 },
+    chief: { make: { look: 'both', charge: 'xray' }, wall: 1.05 /* 1 until version 8: of 600 motors that wall lost 6, and with them the silver */, insulation: 5.2, endInsulation: 8.2, grainLength: 980, port: star(6, 130, 68), throatD: 48.5, exitD: 155.4 },
     before: [page('drawing/design-guides', 'Design guides', 'Choosing an NDT method'), page('make/grain-flaws', 'Grain flaws', 'The flaws')],
     after: [page('make/ndt', 'NDT', 'Every method has a blind orientation'), page('make/grain-flaws', 'Grain flaws', 'Setting the acceptance criteria')] },
 

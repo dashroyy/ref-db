@@ -20,7 +20,7 @@ import { LINES, lineOf, linesOf, lostOver, perLine } from '../src/lib/game/make.
 import { inALot, lotOf, lotsSay, QTY } from '../src/lib/game/making.ts';
 import { MISSIONS, SPECIALS } from '../src/lib/game/missions.ts';
 import { BRIEFS, GENERATOR, makeOrder, startFor } from '../src/lib/game/orders.ts';
-import { RULES, SMALL, firstLot, inFirstLot, kept, mayLose, medalOf, scoreOf, strictSays, tally } from '../src/lib/game/score.ts';
+import { RULES, fifthOf, firstLot, inFirstLot, kept, mayLose, medalOf, scoreOf, strictSays, tally } from '../src/lib/game/score.ts';
 import { MACHINES, THINGS, newWorkshop, readWorkshop } from '../src/lib/game/workshop.ts';
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
@@ -42,9 +42,9 @@ test('one motor costs what it did, and the batch takes as long: the bill and the
 });
 
 test('lost motors are counted as a share: what a customer takes, what a lost motor costs in points, and level 4 counts the first lot', () => {
-  assert.deepEqual([1, 2, 12, 40, 80, 160, 240, 600, 1440].map(mayLose), [0, 1, 2, 10, 10, 10, 20, 30, 80], '10 of 80 as 1 of 8 before, 30 of 600 as 3 of 60, 80 of 1,440 as 8 of 144');
-  assert.equal(SMALL, 40); assert.deepEqual([10, 20, 30].map(mayLose), [2, 4, 6], 'the tenfold of one, two or three motors may lose a fifth, not a half'); assert.equal(kept({ lost: 2, qty: 10 }), 0.5); assert.equal(kept({ lost: 1, qty: 10 }), 0.75); assert.equal(kept({ lost: 4, qty: 10 }), 0);
-  { const back = (share: number, n: number, may: number) => { let p = 0, c = 1; for (let k = 0; k <= may; k++) { p += c * share ** k * (1 - share) ** (n - k); c = (c * (n - k)) / (k + 1); } return 1 - p; }; assert.ok(Math.abs(back(0.13, 10, mayLose(10)) - 0.13) < 0.02, 'a design that loses 13% comes back about as often as its single motor was lost'); assert.ok(back(0.13, 30, mayLose(30)) > 0.05); }
+  assert.deepEqual([1, 2, 12, 50, 80, 160, 240, 600, 1440].map(mayLose), [0, 1, 2, 10, 10, 10, 20, 30, 80], '10 of 80 as 1 of 8 before, 30 of 600 as 3 of 60, 80 of 1,440 as 8 of 144');
+  assert.deepEqual([10, 20, 30, 40, 50, 60].map(mayLose), [2, 4, 6, 8, 10, 10], 'never more than a fifth: the tenfold of one to four motors may not lose ten'); assert.equal(fifthOf(40), 8); assert.equal(kept({ lost: 8, qty: 40 }), 0.5); assert.equal(kept({ lost: 10, qty: 50 }), 0.5); assert.equal(kept({ lost: 2, qty: 10 }), 0.5); assert.equal(kept({ lost: 1, qty: 10 }), 0.75); assert.equal(kept({ lost: 4, qty: 10 }), 0);
+  { const back = (share: number, n: number, may: number) => { let p = 0, c = 1; for (let k = 0; k <= may; k++) { p += c * share ** k * (1 - share) ** (n - k); c = (c * (n - k)) / (k + 1); } return 1 - p; }; const at = [10, 20, 30, 40, 50].map((n) => back(0.13, n, mayLose(n))); assert.ok(Math.abs(at[0] - 0.13) < 0.02, 'a design that loses 13% comes back about as often as its single motor was lost'); for (let i = 1; i < at.length; i++) assert.ok(at[i] > 0.05 && at[i] < 0.15 && Math.abs(at[i] - at[i - 1]) < 0.05, `no size is far from its neighbours: ${at.map((v) => (100 * v).toFixed(1)).join(', ')}`); }
   assert.equal(kept({ lost: 10, qty: 80 }), 0.5, 'as one lost of eight did'); assert.equal(kept({ lost: 0, qty: 80 }), 1); assert.equal(kept({ lost: 20, qty: 80 }), 0); assert.ok(Math.abs(kept({ lost: 30, qty: 600 }) - (1 - 30 / 40)) < 1e-12);
   // level 4: one lost motor of the first lot costs the gold, as one lost motor of the batch did when a batch was a tenth as large; so gold is lost exactly as often as before, whatever the size
   assert.deepEqual([10, 40, 80, 200, 600, 1440, 6].map(firstLot), [1, 4, 8, 20, 60, 144, 1]); assert.ok(inFirstLot(7, 80) && !inFirstLot(8, 80) && inFirstLot(143, 1440) && !inFirstLot(144, 1440));
@@ -53,7 +53,7 @@ test('lost motors are counted as a share: what a customer takes, what a lost mot
   assert.equal(score({ lost: 2, qty: o4.qty, first: 0 }).medal !== 'silver', true, 'two lost outside the first lot: the points decide'); assert.equal(score({ lost: 2, qty: o4.qty, first: 1 }).medal, 'silver'); assert.equal(score({ lost: 1, qty: o4.qty }).medal, 'silver', 'without the count of the first lot every lost motor counts, as before');
   const says = strictSays(four, { total: 85, lines: lines.map((l, i) => ({ ...l, key: (['mass', 'cost', 'days', 'reliability'] as const)[i] })) as never }, 1)!; assert.match(says.held, /^One motor of the first lot was lost\. At level 4 that keeps the medal at silver/); assert.match(says.ahead, /^Gold takes a first lot with no motor lost$/);
   assert.match(src('lib/game/score.ts'), /first: shots\.filter\(\(s\) => !s\.ok && inFirstLot\(s\.i, o\.qty\)\)\.length/); assert.match(src('game/looktest.ts'), /first: all\.filter\(\(v\) => !v\.ok && inFirstLot\(v\.i, all\.length\)\)\.length/); assert.match(src('game/rack.ts'), /strictSays\(lot\.order, s, lost\.filter\(\(q\) => inFirstLot\(q\.i, shots\.length\)\)\.length\)/);
-  assert.ok(RULES.some((r) => /ten lots/.test(r) && /10 of 80, 30 of 600, 80 of 1,440/.test(r) && /fewer than 40 may lose a fifth/.test(r)), 'the rules in words'); assert.ok(!RULES.some((r) => /single motor|all motors of the batch/.test(r)));
+  assert.ok(RULES.some((r) => /ten lots/.test(r) && /10 of 80, 30 of 600, 80 of 1,440/.test(r) && /never loses more than a fifth: 2 of 10, 8 of 40/.test(r)), 'the rules in words'); assert.ok(!RULES.some((r) => /single motor|all motors of the batch/.test(r)));
 });
 
 test('the chance to lose a motor is said for one lot, and the chance that a batch comes back counts ten lots that are lost independently', () => {
@@ -112,7 +112,7 @@ test('a made batch counts what was done again, and no comment swallows the code 
 
 test('the words and the stored numbers that named a batch name the tenfold one: the film, the lessons, a swap, the sandbox', () => {
   for (const f of ['game/scenes/open.ts', 'game/scenes/how.ts']) { const t = src(f); assert.match(t, /const SHOWN = 8;/); assert.match(t, /eighty motors/i); assert.ok(!/orders eight motors|needs eight rocket motors|All eight are fired|One motor of eight\b|'Eight motors'/.test(t), f); assert.ok(!/= CONTRACT\.qty, (gap|done)/.test(t), `${f} draws eight, not eighty`); }
-  assert.match(src('game/scenes/linescore.ts'), /lost <= mayLose\(10 \* n\) \/ 10/); assert.equal(mayLose(80) / 10, 1, 'one lost in a lot of eight is taken, two are not');
+  assert.match(src('game/scenes/linescore.ts'), /10 \* lost <= mayLose\(10 \* n\)/); assert.match(src('game/scenes/linescore.ts'), /First ten of them are lost, and the customer still takes the batch\. Then twenty are lost/);
   const lesson = (k: string) => LESSONS.find((l) => l.key === k)!; assert.deepEqual(['notool', 'twenty', 'scanner'].map((k) => lesson(k).qty), [40, 200, 20]); assert.match(lesson('notool').task, /^Forty of these small motors/); assert.match(lesson('twenty').task, /orders two hundred/); assert.match(lesson('scanner').task, /^Twenty wide motors/);
   assert.ok(LESSONS.some((l) => /^A hundred and twenty of these motors take 106 working days/.test(l.task))); for (const l of LESSONS) assert.ok(!/\b(Twelve|Four) of these|a batch of 12\b/.test(l.task), l.key);
   const d = startFor(CONTRACT), f = factsOf(d); assert.equal(f.cost, costOf(d, massOf(d, f.prop).parts, f.prop, 120).total, 'a swap prices a batch of 120'); assert.equal(daysOf(d), planOf(d, burnBackOf(d), termsOf(120)).days);

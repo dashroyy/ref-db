@@ -65,11 +65,11 @@ function small(p: Pens, x: number, y: number, state: number, lost: number) {
   const web = (r - 3 - 4) * (1 - state); g.fillStyle = state > 0 ? (hot ? '#ffb968' : '#26282a') : '#131415'; g.fillRect(x + 12, y - r + 3, L - 24, 2 * r - 6); if (web > 0.4) { g.fillStyle = '#b87840'; g.fillRect(x + 12, y - r + 3, L - 24, web); g.fillRect(x + 12, y + r - 3 - web, L - 24, web); }
 }
 export const batch = (): Scene => ({
-  key: 'batch', seconds: 13, still: 5.4, alt: `Eight motors are fired one after the other: one of the ten lots of a batch of eighty. First one of them bursts: with one lost in a lot the customer still takes the batch. Then two burst: with two in a lot the batch comes back.`,
+  key: 'batch', seconds: 13, still: 5.4, alt: `Eighty motors of a batch are fired, ten to each of eight tiles. First ten of them are lost, and the customer still takes the batch. Then twenty are lost, and the batch comes back.`,
   draw(p) {
     const { t } = p, n = 8, half = 6.5, i = t < half ? 0 : 1, v = t - i * half, bad = i ? [2, 5] : [5], show = 1 - ease(v, half - 0.35, half); p.sheet(false); p.at(show * ease(v, -0.25, 0.2), () => {
       let lost = 0; for (let k = 0; k < n; k++) { const x = 26 + (k % 2) * 298, y = 38 + Math.floor(k / 2) * 62, at = 0.5 + k * 0.42, u = Math.min(1, Math.max(0, (v - at) / 0.75)), gone = bad.includes(k) ? Math.min(1, Math.max(0, (v - at - 0.25) / 1)) : 0; if (gone > 0) lost++; small(p, x, y, Math.min(0.999, u) === u ? u : 1, gone); if (u >= 1) p.tick(x + 234, y, !bad.includes(k), 10); }
-      const ok = lost <= mayLose(10 * n) / 10, /* the eight stand for one of the ten lots of a batch of 80, which may lose 10 */ s = ease(v, 4.3, 4.8); p.at(s, () => { p.text(`${lost} lost in a lot`, 30, 326, { size: WORD + 6, bold: true, tone: ok ? INK.ink : INK.bad }); p.arrow(142, 316, 142 + 62 * s, 316, { tone: INK.muted, width: 6 }); p.text(ok ? 'the customer takes the batch' : 'the batch comes back', 224, 326, { size: WORD + 2, bold: true }); p.tick(610, 316, ok, 12); });
+      const ok = 10 * lost <= mayLose(10 * n), /* each of the eight stands for ten motors of a batch of 80, which may lose 10 wherever they fall */ s = ease(v, 4.3, 4.8); p.at(s, () => { p.text(`${10 * lost} of ${10 * n} lost`, 30, 326, { size: WORD + 6, bold: true, tone: ok ? INK.ink : INK.bad }); p.arrow(142, 316, 142 + 62 * s, 316, { tone: INK.muted, width: 6 }); p.text(ok ? 'the customer takes the batch' : 'the batch comes back', 224, 326, { size: WORD + 2, bold: true }); p.tick(610, 316, ok, 12); });
     });
   },
 });

@@ -83,7 +83,7 @@ const FIXED: Award[] = [
   a('engineering', 'gold', 'Gold standard', 'Score 80 points or more on a contract.', { shape: 'shield', art: 'crown', words: '80 points', thread: '#dfb24a' }, (s) => s.career.done.some((r) => r.medal === 'gold' || r.medal === 'platinum')),
   a('engineering', 'twice', 'Twice as strong', 'Deliver a motor that can hold 2.0 × its highest pressure and is lighter than the rival’s.', { shape: 'diamond', art: 'feather', words: '2.0 ×' }, (s) => n(s, 'twice-light') > 0),
   a('engineering', 'weathers', 'All weathers', 'Deliver a motor that meets every line at −40 and +60 °C.', { shape: 'disc', art: 'mountains', words: '−40 +60' }, (s) => n(s, 'cold-hot') > 0 || MISSIONS.some((m) => wide(m.order) && done(s, m.code))),
-  a('engineering', 'clean', 'Not one lost', `Deliver a batch of ${WHOLE} motors or more without losing one.`, { shape: 'bolt', art: 'flange', words: `All ${WHOLE}` }, (s) => paid(s, (m) => m.qty >= WHOLE && m.lost === 0)),
+  a('engineering', 'clean', 'Not one lost', `Deliver a large batch, of ${WHOLE} or more, without losing a motor.`, { shape: 'bolt', art: 'flange', words: `All ${WHOLE}` }, (s) => paid(s, (m) => m.qty >= WHOLE && m.lost === 0)),
   a('engineering', 'sweep', 'Clean sweep', 'Beat the rival on weight, cost, days and failures in one contract.', { shape: 'crest', art: 'diamonds', words: 'All four' }, (s) => n(s, 'all-four') > 0),
   a('engineering', 'called', 'Called it', `Score ${CALLED} points or more with your call of a firing.`, { shape: 'gear', art: 'gauge', words: 'Called it' }, (s) => n(s, 'called') > 0),
   a('engineering', 'cause', 'Case closed', 'Lose a motor, and name the cause before the report does.', { shape: 'round', art: 'beetle', words: 'Bug found' }, (s) => s.right > 0),
