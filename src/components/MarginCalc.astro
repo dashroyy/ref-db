@@ -236,7 +236,7 @@ const ROWS = [
       r('find').innerHTML = `${flags + heavy} <small>${flags} pairing · ${heavy} heavy</small>`;
       cls('find', flags ? 'warn' : '');
 
-      root.querySelector('[data-table]')!.innerHTML = `<table><thead><tr><th>Item · failure mode</th><th>Factor</th><th>Applied vs allowable</th><th class="num">MS</th></tr></thead><tbody>${all.map(({ x, row }) => {
+      root.querySelector('[data-table]')!.innerHTML = `<table><thead><tr><th>Item · failure mode</th><th>Factor</th><th>Applied against allowable</th><th class="num">MS</th></tr></thead><tbody>${all.map(({ x, row }) => {
         const ms = x.ms, c = !Number.isFinite(ms) ? '' : ms < 0 ? 'bad' : 'ok';
         const fac = `${row.mode}<br>${x.factor === null ? '<span class="flag">needed</span>' : f(x.factor, 3)}`;
         const isComb = !Number.isFinite(row.applied);
