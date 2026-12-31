@@ -6,6 +6,7 @@
 //                           On a phone the reasons of a long list fold behind one key
 //   winsBox(order)          the goals: what wins the job
 //   notesOf(order)          the notes of the whole contract
+//   strictBox(order)        what level 4 asks beyond that, as requirements X1 to X3. Nothing below level 4
 //   makeLetter(now)         the window with the whole contract, from the card of the contract on the bench
 import type { Order } from '../lib/game/contract.ts';
 import { DESIGN, NOTES, WINS, WORDS_SAY, letterOf, sayWhy, type Demand } from '../lib/game/contractwords.ts';
@@ -14,7 +15,7 @@ import { figureOf } from '../lib/game/figureof.ts';
 import { nameOfLine } from '../lib/game/linenames.ts';
 import { CUSTOMERS } from '../lib/game/orders.ts';
 import { batchPays, payOf, pounds } from '../lib/game/company.ts';
-import { STRICT_CARD, isStrict } from '../lib/game/score.ts';
+import { STRICT_NOTE, STRICT_SHALL, isStrict } from '../lib/game/score.ts';
 import { wordFor } from '../lib/game/words.ts';
 import { bidTable } from './board.ts';
 import { letterhead } from './brand.ts';
@@ -40,8 +41,9 @@ let whysOpen = false;
 export const winsBox = (o: Order, short = false): Node => { const l = letterOf(o); return h('div', { className: 'wins' }, h('h4', {}, WINS), ...(short ? [h('p', {}, h('b', {}, l.wins[0]), l.wins.length > 1 ? ` ${l.wins.slice(1, 2).join(' ')}` : '')] : [h('ol', { className: 'goals' }, ...l.goals.map((g) => h('li', {}, h('span', { className: 'rid' }, g.id), h('span', {}, g.should, ' ', h('small', {}, g.counts)))))])); };
 /** The notes of the whole contract: the customer's own word on what wins, and what the customer will do with the motors. */
 export const notesOf = (o: Order): Node => { const l = letterOf(o); return h('div', { className: 'notes-c' }, h('h4', {}, NOTES), ...l.notes.map((t) => h('p', {}, t))); };
-/** The number of motors is a requirement of the list now: where a card showed it apart, nothing stands. */
-export const countOf = (_o: Order): Node => document.createDocumentFragment();
+/** Level 4 asks more, in the same form: a note on the rival, and three requirements with numbers of their own. */
+export const strictBox = (o: Pick<Order, 'level'>): Node[] => (!isStrict(o) ? [] : [h('div', { className: 'expert', 'data-k': 'expert' }, h('p', {}, h('b', {}, 'Level 4, for experts. '), STRICT_NOTE),
+  h('ol', {}, ...STRICT_SHALL.map((r) => h('li', {}, h('span', { className: 'rid' }, r.id), h('span', {}, r.shall, ...(r.why ? [h('small', { className: 'why' }, sayWhy({ why: r.why }))] : []))))))]);
 /** What the customer pays, in one line. */
 export const paysOf = (o: Order): string => (o.qty > 1 ? `${pounds(batchPays(o))}, or ${pounds(payOf(o))} for each motor` : pounds(payOf(o)));
 
@@ -52,7 +54,7 @@ export function makeLetter(now: () => LetterNow) {
   const paint = () => {
     const { order: o, bench, reads, again, known } = now();
     win.body.replaceChildren(h('article', { className: 'deal sheet wide', 'data-code': o.code }, h('div', { className: 'num' }, h('span', {}, `Contract ${o.code}`), h('span', {}, o.qty > 1 ? `${o.qty} motors` : 'One motor')),
-      h('div', { className: 'who' }, h('div', { className: 'top' }, letterhead(o.customer, 38), h('h3', {}, o.title), ...(known ? [h('small', {}, `${CUSTOMERS[o.customer].name} ${known}`)] : [])), whoOf(o), ...mustsOf(o), countOf(o), ...(isStrict(o) ? [h('p', { className: 'expert', 'data-k': 'expert' }, h('b', {}, 'Level 4, for experts. '), STRICT_CARD)] : [])),
+      h('div', { className: 'who' }, h('div', { className: 'top' }, letterhead(o.customer, 38), h('h3', {}, o.title), ...(known ? [h('small', {}, `${CUSTOMERS[o.customer].name} ${known}`)] : [])), whoOf(o), ...mustsOf(o), ...strictBox(o)),
       h('div', { className: 'end' }, winsBox(o), notesOf(o), bidTable(o), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, paysOf(o)))), h('p', { className: 'bench' }, bench), ...reads),
       h('div', { className: 'row' }, ...(again ? [h('button', { type: 'button', textContent: 'Start again from the first draft', onclick: () => { win.close(); again(); } })] : []), h('button', { type: 'button', className: 'main', textContent: 'Go on with it', onclick: () => win.close() }))));
   };

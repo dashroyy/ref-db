@@ -86,14 +86,18 @@ export const isStrict = (o: Pick<Order, 'level'>) => o.level === 4;
 /** The same in words, for "How you win a job" and for the card of such a contract. */
 export const STRICT_RULES = [
   'At level 4 the rival has already chosen its best case and its best checks, so the easy wins are gone.',
-  'One lost motor costs the gold there: a batch with a lost motor gets silver at the most, whatever its points.',
-  `Platinum there takes ${MEDALS[0].from} points, a batch with no motor lost, and a better number than the rival on all four: weight, cost, delivery and failures.`,
-  'Everyone works in the same shop there, as in the campaign: machines that you bought do not count.',
+  'For gold or platinum there, the batch shall have no lost motor: a batch with a lost motor gets silver at the most, whatever its points.',
+  `For platinum there, the motor shall also beat the rival on all four goals: weight, cost, delivery and failures. It takes ${MEDALS[0].from} points, as everywhere.`,
+  'The supplier shall use the standard shop there, as in the campaign: machines that you bought do not count.',
 ];
-/** All of it in two sentences, for the card of such a contract on the board and in its letter: both say beside it that this is level 4. */
-export const STRICT_CARD = 'The rival has already chosen its best case and its best checks. One lost motor costs the gold, platinum also takes a better number than the rival on all four, and bought machines do not count.';
+/** The same as requirements of the contract, in its form (contractwords.ts): one “shall” each, with a number of its own. They stand on the card on the board and in the letter, with the note over them; both say beside it that this is level 4. */
+export const STRICT_NOTE = 'The rival has already chosen its best case and its best checks.', STRICT_SHALL: { id: string; shall: string; why?: string }[] = [
+  { id: 'X1', shall: 'For gold or platinum, the batch shall have no lost motor.' },
+  { id: 'X2', shall: 'For platinum, the motor shall also beat the rival on all four goals.' },
+  { id: 'X3', shall: 'The supplier shall use the standard shop.', why: 'machines that you bought do not count at this level' },
+];
 /** And for the window that explains the score of a level-4 contract on the bench. */
-export const STRICT_HERE = `One lost motor costs the gold: with it the batch gets silver at the most. Platinum takes ${MEDALS[0].from} points, a batch with no motor lost, and a better number than the rival on all four. Machines that you bought do not count here.`;
+export const STRICT_HERE = `For gold or platinum, the batch shall have no lost motor: with one, it gets silver at the most. For platinum, the motor shall also beat the rival on all four goals, with ${MEDALS[0].from} points. Machines that you bought do not count here.`;
 /** The medal of a batch that the customer took, or of a design that could be delivered as it stands (`lost` 0). Below level 4 the points alone decide. */
 export function medalOf(o: Pick<Order, 'level'>, total: number, lines: Pick<ScoreLine, 'better'>[], lost = 0): Medal {
   const m = medalFor(total); if (!isStrict(o)) return m; if (lost > 0) return m === 'bronze' ? m : 'silver'; return m === 'platinum' && !lines.every((l) => l.better) ? 'gold' : m;
