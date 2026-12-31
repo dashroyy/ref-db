@@ -189,7 +189,9 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
   const mount = () => { dropView(motor.group); scene.remove(motor.group); motor.dispose(); motor = buildMotor(design, M, open ? HALF : FULL, 128, true); motor.group.position.set(hx - motor.headX, AXIS, 0); scene.add(motor.group); };
   // The stress model (liveview.ts) stands in the place of the parts that it has: `without`. The charge, its insulation and the flame stay, and a wreck that rests in the cradle makes room for the last moment before the burst
   let model: THREE.Object3D | null = null, without: string[] = [];
-  const bare = () => { if (!model) return; model.position.copy(motor.group.position); for (const k of without) if (motor.parts[k as 'case']) motor.parts[k as 'case'].visible = false; for (const p of pieces) if (p.rest && !p.r) p.mesh.visible = false; };
+  const bare = () => { if (!model) return; model.position.copy(motor.group.position); for (const k of without) if (motor.parts[k as 'case']) motor.parts[k as 'case'].visible = false; if (burstDone) for (const p of pieces) p.mesh.visible = false; };
+  // after a burst the model shows the last moment before it: the flash, the fire and the smoke, which would cover it, are in a layer that no camera sees
+  let still_ = false; const calmed = () => { const v = !!model && burstDone; if (v) flash.intensity = fire.light.intensity = land.uFar.value.w = veil.air.uFlameI.value = 0; if (v === still_) return; still_ = v; for (const m of [veil.mesh, veil.shade, smoke.mesh, sparks.mesh, grit.mesh, trails.mesh, blaze]) m.layers.set(v ? 31 : 0); };
   const setModel = (g: THREE.Object3D | null, hide: string[]) => { if (model !== g) { if (model) scene.remove(model); if (g) scene.add(g); else for (const p of pieces) p.mesh.visible = true; } for (const k of without) if (motor.parts[k as 'case']) motor.parts[k as 'case'].visible = !hidden.includes(k); model = g; without = g ? hide : []; bare(); stir = 4; };
   const setOpen = (v: boolean) => { if (v === open) return; open = v; mount(); standFor(design, motor.group.position.x); for (const k of hidden) motor.parts[k as 'case'].visible = false; if (web >= 0) motor.setWeb(web, burstDone ? 0 : glow, webs); bare(); };
   let web = -1, webs: ArrayLike<number> | undefined, glow = 0, roomAt = 0; let lips = Infinity; const fromExit = (p: Pt[]) => { const { exitX } = nozzlePath(design); return p.map(([x, r]): [number, number] => [(x - exitX) / 1000 / K, r < 0 ? -1 : r / 1000 / K]); }, roomOf = (y: number) => fromExit(outlineOf(design, y).filter(([x]) => x < lips)); // lips: where the chamber ends and several nozzles begin, mm
@@ -358,6 +360,6 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
       people!.step(dt, t, f, real);
       return hit;
     },
-    draw(cam: THREE.Camera, tall = 540) { bare(); bounce.ready(); if (rain.on) rain.draw(tall, SEEN[hour].shutter); veil.draw(cam); smoke.draw(cam); sparks.u.uTall.value = tall; sparks.draw(SEEN[hour].shutter); },
+    draw(cam: THREE.Camera, tall = 540) { bare(); calmed(); bounce.ready(); if (rain.on) rain.draw(tall, SEEN[hour].shutter); veil.draw(cam); smoke.draw(cam); sparks.u.uTall.value = tall; sparks.draw(SEEN[hour].shutter); },
   };
 }
