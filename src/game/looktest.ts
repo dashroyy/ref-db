@@ -966,7 +966,7 @@ function start() {
   };
   /** The cut scene of the fly-off is filmed at the range itself: it gets the scene, the camera and the picture for as long as it runs, and the loop of the page draws nothing of its own meanwhile. Afterwards everything is as it was. */
   const flyStage = (): RangeStage | null => { try {
-    const tab = making ? 'make' : mode, was_ = { fov: cam.fov, near: cam.near, far: cam.far }; go('range'); frame(0.02, true); /* one picture as always: the light and the exposure of this hour are set */ const r = theRange(), fog = r.scene.fog as THREE.FogExp2, dens = fog.density; document.body.dataset.fly = 'yes';
+    const tab = making ? 'make' : mode, was_ = { fov: cam.fov, near: cam.near, far: cam.far }; go('range'); frame(0.02, true); /* one picture as always: the light and the exposure of this hour are set */ const r = theRange(), fog = r.scene.fog as THREE.FogExp2, dens = fog.density; document.body.dataset.fly = 'yes'; r.people.many = 0; /* nobody stands on the apron when rockets lift off from it: the crew is back with the next picture of the range itself */
     return { scene: r.scene, cam, guests: r.guests, box: stage, low: q === 'low' || phone(), run: (f) => { flyFrame = f; }, step: (dt) => { r.step(dt, -1e9, null, 1, reduce || calm, null, dt); }, haze: (k) => { fog.density = dens * k; },
       draw: () => { renderer.shadowMap.needsUpdate = true; if (shade) shade.draw(renderer, cam, true); r.draw(cam, canvas.height); compose(); },
       leave: () => { flyFrame = null; delete document.body.dataset.fly; fog.density = dens; Object.assign(cam, was_); cam.updateProjectionMatrix(); r.setDesign(shotDesign()); go(tab); wake(20); } };

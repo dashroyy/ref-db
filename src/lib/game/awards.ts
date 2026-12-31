@@ -193,7 +193,7 @@ export interface Note { of: Award[]; name: string; say: string }
 /** The notices of a look. Earlier work gets ONE for all of it, however much it is, with a patch of up to three of its groups. After that each new achievement has its own. */
 export function notesOf(g: { fresh: Award[]; first: boolean }): Note[] {
   if (!g.first) return g.fresh.map((q) => ({ of: [q], name: q.name, say: q.how })); const groups = new Map(g.fresh.map((q) => [q.group, q]));
-  return g.fresh.length ? [{ of: [...groups.values()].slice(0, 3), name: sayEarly(g.fresh.length), say: 'For what you did before. They are under Contracts, on the Career page.' }] : [];
+  return g.fresh.length ? [{ of: [...groups.values()].slice(0, 3), name: sayEarly(g.fresh.length), say: 'For what you did before. They are under Contracts, on the page Company.' }] : [];
 }
 /** How many notices are on the screen at most, and how long one stays, s. */
 export const MOST_NOTES = 2, NOTE_S = 6;
