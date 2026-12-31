@@ -111,6 +111,7 @@ import { shop } from './workshop.ts';
 import { missionOf } from '../lib/game/missions.ts';
 import { ASK_CAMPAIGN, ASK_COPY, ASK_LESSON, ASK_SAMPLE } from '../lib/game/schools.ts';
 import { makeRangeFold } from './rangefold.ts';
+import { isSimple } from './depth.ts';
 import type { Plan } from '../lib/game/plan.ts';
 import { growthOf, moneyOf, payOf, sayWeek, weekOf } from '../lib/game/company.ts';
 import { readMark } from '../lib/game/mark.ts';
@@ -416,14 +417,15 @@ function start() {
   let again = 1; const costNow = (settled: boolean) => { const quick = costOf(D, masses(), ref.propMass, batchOf().qty).total; if (settled) again = planOf(D, bb, batchOf()).cost / quick; return quick * again; };
   /** On a phone the sizes stand far under the picture: a small motor stays with them. */
   const mini = makeMini(stage, document.querySelector<HTMLElement>('.right-pane.studio')!, { wanted: () => mode === 'studio' && !making && !document.body.dataset.pick, up: () => stage.scrollIntoView({ block: 'end', behavior: calm ? 'auto' : 'smooth' }) }), KEEN = ['Peak pressure', 'Impulse', 'Total mass'];
-  const simple_ = () => document.body.dataset.depth === 'simple';
+  const simple_ = () => isSimple();
+  new MutationObserver(() => { if (document.body.dataset.ready) summary(true); }).observe(document.body, { attributes: true, attributeFilter: ['data-depth'] }); // Simple and Expert name the numbers differently: the summary follows the switch at once
   const summary = (settled: boolean) => {
     const sb = panel.sandbox, total = Object.values(masses()).reduce((a, b) => a + b, 0) + ref.propMass, g = 9.80665, two = (v: number) => v.toFixed(Math.abs(v) < 10 ? 2 : 1), money = (v: number) => sayLine('cost', v), num = (t: string) => +t.replace(/[^\d.]/g, ''); // a change is the difference of the two numbers as they stand on the screen
     const rows: [string, number, (v: number) => string][] = [['Total mass', total, (v) => `${v < 1000 ? two(v) : amount(v)} kg`], ...(panel.lesson === 'whole' ? [['Tube, liner, charge', tubeMass(D, ref.propMass).total, (v: number) => `${two(v)} kg`] as [string, number, (v: number) => string]] : []), ['Cost of one motor', Math.round((tried ? (tried.cost ?? costNow(false)) : costNow(settled)) / 10) * 10, money], ['Impulse', ref.impulse / 1e3, (v) => `${amount(v)} kN·s`], ['Specific impulse', ref.impulse / ref.propMass / g, (v) => `${v.toFixed(0)} s`], ['Peak pressure', ref.peak, (v) => `${v.toFixed(1)} MPa`], ['Action time', ref.action, (v) => `${v.toFixed(1)} s`]];
     const now = rows.map((r) => r[1]); if (sandboxWas !== sb) { last = base = null; sandboxWas = sb; mini.fresh(); }
     if (!own && last && now.some((v, i) => Math.abs(v - last![i]) > 1e-9 * Math.abs(v))) base ??= last; const from = own ? last : base; // a motor that is tried stands against the one on the bench
     stats.querySelector('summary')!.firstChild!.textContent = `${D.name ?? 'Motor summary'} `;
-    const called = (a: string) => sameName(a, document.body.dataset.depth === 'simple'); // one name for one thing: in Simple the contract's word (linenames.ts)
+    const called = (a: string) => sameName(a, simple_()); // one name for one thing: in Simple the contract's word (linenames.ts)
     stats.querySelector('dl')!.replaceChildren(...rows.flatMap(([a, v, f], i) => { const was = from ? f(from[i]) : f(v), text = f(v), up = num(text) - num(was), places = /\.(\d+)/.exec(text)?.[1].length ?? 0, by = text[0] === '£' ? f(Math.abs(up)) : Math.abs(up).toLocaleString('en-GB', { minimumFractionDigits: places, maximumFractionDigits: places }); return [h('div', {}, h('dt', {}, called(a)), h('dd', {}, text), h('dd', { className: 'ch' }, was === text ? '' : `${up > 0 ? '+' : '−'}${by}`))]; }));
     const told = [...stats.querySelectorAll('dl > div')].map((e) => [...e.children].map((q) => q.textContent ?? '')); if (!own) mini.set(D, settled, KEEN.map((name) => told.find((q) => q[0] === called(name))).flatMap((q) => (q ? [{ name: q[0].replace('Total mass', 'Mass'), value: q[1], by: q[2] }] : []))); if (settled && !own) { last = now; base = null; } for (const e of stats.querySelectorAll('dt')) explain(e); told_ = false; tellStats();
     if (settled && !own && stats.querySelector('dd.ch:not(:empty)')) { tips.done('missed'); if (tips.on === 'changed') tips.done('changed'); /* read, or not wanted */ else setTimeout(() => tips.tell('changed'), 500); }

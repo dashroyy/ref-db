@@ -18,6 +18,10 @@ test('the four lines of the score have the names of the contract’s card in the
   const line = (key: 'mass' | 'cost' | 'days' | 'reliability') => ({ key, name: '', yours: 1, rivals: 1, full: 1, said: { yours: '', rivals: '', full: '' }, points: key === 'days' ? 10 : 90, weight: 25, better: false, note: '' }), d = decidedOf({ state: 'accepted', lines: (['mass', 'cost', 'days', 'reliability'] as const).map(line), call: 100 } as never);
   assert.equal(d.what, 'the delivery'); assert.equal(d.word, 'Working days'); assert.match(src('lib/game/path.ts'), /const LEFT: Record<LineKey, string> = SCORE_NAMES;/); assert.match(src('lib/game/path.ts'), /days: 'Most points are still open in the delivery: each row shows its days\./);
 });
+test('in Simple the plain names stand from the first moment, before the switch has written itself on the page, and they follow the switch', () => {
+  const depth = src('game/depth.ts'), look = src('game/looktest.ts'); assert.match(depth, /export const isSimple = \(\): boolean => \{ const d = document\.body\.dataset\.depth; if \(d\) return d === 'simple';/); assert.match(depth, /v === 'simple' \|\| \(v !== 'expert' && !PLAYED\.some\(/, 'by the rule of the switch itself: a browser that has played before begins in Expert');
+  assert.match(look, /const simple_ = \(\) => isSimple\(\);/); assert.match(look, /const called = \(a: string\) => sameName\(a, simple_\(\)\);/); assert.match(look, /attributeFilter: \['data-depth'\]/, 'and the summary is written again when the switch is turned');
+});
 test('the places are wired: the motor summary and the strip over the rows, the firing, the motors of a batch and the form of the design helper', () => {
   const page = src('game/looktest.ts'); assert.match(page, /h\('dt', \{\}, called\(a\)\)/); assert.match(page, /told\.find\(\(q\) => q\[0\] === called\(name\)\)/); assert.match(page, /row\(sameName\('Impulse', simple_\(\)\)/); assert.match(src('game/rack.ts'), /cell\(sameName\('Impulse', simple\)/); assert.match(src('game/helper.ts'), /h\('span', \{\}, sameName\(name, document\.body\.dataset\.depth === 'simple'\)\)/);
 });
