@@ -1,12 +1,13 @@
 // The way from the views to the desk of the solid model (soliddesk.ts), which stands in a background worker or, without one, on the page. The states of the firings that were looked at are kept. A firing never waits for them.
 import { makeDesk, type Answer, type Body, type Built, type Job, type Shot } from './soliddesk.ts';
 import type { Firing, MotorDesign } from '../lib/game/motor.ts';
+import type { Heat } from '../lib/game/heat.ts';
 
 type Ask = Job extends infer J ? (J extends { n: number } ? Omit<J, 'n'> : never) : never;
 /** Sends jobs, and hears only the answers to the newest one. */
 export function makeLine(hear: (a: Answer) => void) {
   let send: ((j: Job) => void) | null = null, n = 0, last: Job | null = null; const got = (a: Answer) => { if (a.n === n) hear(a); }, here = () => { const desk = makeDesk(got, 6); send = (j) => void desk(j); };
-  const open = () => { try { const w = new Worker(new URL('./solid.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e: MessageEvent<Answer>) => got(e.data); w.onerror = () => { w.terminate(); here(); if (last) send!(last); }; send = (j) => w.postMessage(j); } catch { here(); } };
+  const open = () => { try { const w = new Worker(new URL('./solid.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e: MessageEvent<Answer>) => got(e.data); w.onerror = () => { w.terminate(); here(); if (last) send!(last); }; send = (j) => w.postMessage(j.do === 'firing' ? { ...j, heat: undefined } : j); } catch { here(); } };
   return {
     /** A new motor or a new firing: whatever ran before is left. */
     begin(j: Ask) { if (!send) open(); last = { ...j, n: ++n } as Job; try { send!(last); } catch { here(); send!(last); } },
@@ -24,7 +25,7 @@ export function makeSolidRun(changed: () => void) {
   const course = (key: object, j: Ask): Course => { const was = kept.get(key); if (was && (was.done || was === now)) return was; const c: Course = { body: null, shots: [], share: 0, done: false, none: false }; kept.set(key, c); now = c; line.begin(j); return c; };
   return {
     /** The states of this firing: all of them, or as many as there are yet. `d` is the motor as drawn, `built` how the real one differs from it, `outside` the air there, MPa. */
-    of: (d: MotorDesign, f: Firing, built?: Built, outside?: number) => course(f, { do: 'firing', d: { ...d }, f, built, outside }),
+    of: (d: MotorDesign, f: Firing, built?: Built, outside?: number, heat?: Heat | null) => course(f, { do: 'firing', d: { ...d }, f, built, outside, heat }),
     /** The mesh of a motor that has not been fired. */
     body: (d: MotorDesign) => course(d, { do: 'body', d: { ...d } }),
     /** Nothing is asked for any more: what is half done is left. */

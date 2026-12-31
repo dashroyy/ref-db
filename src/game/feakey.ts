@@ -1,5 +1,5 @@
 // What the colours of the solid model mean: the scale of each quantity, its bar with the numbers, and the words. The bench (strainview.ts) and the range (liveview.ts) share them.
-import { MOST_BANDS, OVER, REST, bandOf, type Scale } from './feamesh.ts';
+import { MOST_BANDS, NONE, OVER, REST, bandOf, type Scale } from './feamesh.ts';
 import { h } from './dom.ts';
 import { px } from './size.ts';
 import { minus, stepOf } from './stress.ts';
@@ -8,10 +8,10 @@ import type { Shot, Top } from './soliddesk.ts';
 
 /** The strain is shown in fixed steps, each about twice the last, for every motor alike: so a colour always means the same, and the first stretch shows as well as a large one. */
 export const STRAIN = [0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05];
-export const NAMES: Record<Show, string> = { use: 'How near its limit', vm: 'Stress, von Mises', principal: 'Strongest pull (principal)', hoop: 'Pull round the motor (hoop)', along: 'Pull along the wall (axial)', plastic: 'Plastic strain', temp: 'Temperature', move: 'Movement' };
+export const NAMES: Record<Show, string> = { use: 'Share of strength', vm: 'Stress, von Mises', principal: 'Strongest pull (principal)', hoop: 'Pull round the motor (hoop)', along: 'Pull along the wall (axial)', plastic: 'Plastic strain', temp: 'Temperature', move: 'Movement' };
 /** What the colours say, in one line. `fibre`: the case is wound, so nothing of it stretches for good. */
 export const says = (q: Show, fibre: boolean, whole = true): string => ({
-  use: fibre ? 'Red: near the stress at which the fibres of the case break, or a metal part starts to stretch for good.' : 'Red: near the stress at which this metal starts to stretch for good. Pink: past it.', vm: `Red: the highest stress of ${whole ? 'the whole firing' : 'this load'}, with the pulls in all directions taken together.`, principal: 'Red: the strongest pull, whichever way it points. Brittle parts crack across it.', hoop: 'Red: the strongest pull round the motor. Blue: pressed together.', along: 'Red: the strongest pull along the wall. Blue: pressed together.',
+  use: fibre ? 'Red: near the strength of the fibres, or the yield strength of a metal part.' : 'Red: near the stress at which this metal starts to stretch for good. Pink: past its yield strength.', vm: `Red: the highest stress of ${whole ? 'the whole firing' : 'this load'}, with the pulls in all directions taken together.`, principal: 'Red: the strongest pull, whichever way it points. Brittle parts are judged by it.', hoop: 'Red: the strongest pull round the motor. Blue: pressed together.', along: 'Red: the strongest pull along the wall. Blue: pressed together.',
   plastic: 'Yellow to dark red: stretched for good, like a paper clip that stays bent. Grey: it springs back.', temp: `Red: the hottest metal of ${whole ? 'the whole firing' : 'this load'}.`, move: 'Red: what moves furthest.',
 })[q];
 const units: Record<Show, string> = { use: '%', vm: 'MPa', principal: 'MPa', hoop: 'MPa', along: 'MPa', plastic: '%', temp: '°C', move: 'mm' };
@@ -29,14 +29,16 @@ export function scaleOf(q: Show, [a, b]: [number, number]): Scale {
 
 /** The bar with its numbers. A mark over it follows the highest value of now. */
 export function makeKey() {
-  const root = h('div', { className: 'key' }), at = h('span', { className: 'at', hidden: true }); let s: Scale | null = null, q: Show = 'use'; const css = (k: readonly number[]) => `rgb(${k.map((w) => Math.round(255 * w)).join(',')})`;
+  const root = h('div', { className: 'key' }), sign = (c: readonly number[], t: string) => { const e = h('i'); e.style.background = `rgb(${c.map((v) => Math.round(255 * v)).join(',')})`; return h('span', {}, e, t); }, none = sign(NONE, ''), signs = h('div', { className: 'signs' }, sign(REST, 'springs back'), none), at = h('span', { className: 'at', hidden: true }); let s: Scale | null = null, q: Show = 'use'; const css = (k: readonly number[]) => `rgb(${k.map((w) => Math.round(255 * w)).join(',')})`;
   const all = () => s!.edges.length - 1 + (s!.rest ? 1 : 0) + (s!.past ? 1 : 0);
+  /** Above 2% the model does not follow the change of shape: the scale says so there. */
+  const lowOf = () => { const e = h('b', { className: 'low' }, 'reads low'), i = s!.edges.findIndex((v) => v >= 0.02); e.style.left = `${(100 * (i + 1)) / all()}%`; return e; };
   return {
-    root,
+    root, /** What the greys mean. They stand under the scale of the strain. */ signs, none(on: boolean, t: string) { none.hidden = !on; none.lastChild!.textContent = t; },
     set(to: Scale, of: Show) {
       s = to; q = of; const n = s.edges.length - 1, a = s.rest ? 1 : 0, cols = [...(s.rest ? [REST] : []), ...Array.from({ length: n }, (_, i) => bandOf(i, n, s!.rest)), ...(s.past ? [OVER] : [])], step = Math.abs(s.edges[1] - s.edges[0]), num = (v: number) => (q === 'use' ? `${Math.round(100 * v)}` : q === 'plastic' ? few(v) : minus(v, step < 0.1 ? 2 : step < 1 ? 1 : 0));
       const wide = Math.max(...s.edges.map((v) => num(v).length)) * px(7.3) + px(8), each = (root.clientWidth || px(230)) / all(), every = Math.max(1, Math.ceil(wide / each)), last = s.past && !s.rest ? n - 1 : n; // the numbers stand at the edges of the bands, as many as there is room for
-      root.replaceChildren(h('div', {}, ...cols.map((k) => { const e = h('i'); e.style.background = css(k); return e; })), ...s.edges.map((v, i) => ({ v, i })).filter(({ i }) => i <= n && (i === n || (i % every === 0 && n - i >= every)) && (last === n || i <= n)).map(({ v, i }) => { const e = h('span', {}, num(v)); e.style.left = `${(100 * (i + a)) / all()}%`; if (!i && !a) e.className = 'first'; return e; }), h('em', {}, units[q]), at);
+      root.replaceChildren(h('div', {}, ...cols.map((k) => { const e = h('i'); e.style.background = css(k); return e; })), ...s.edges.map((v, i) => ({ v, i })).filter(({ i }) => i <= n && (i === n || (i % every === 0 && n - i >= every)) && (last === n || i <= n)).map(({ v, i }) => { const e = h('span', {}, num(v)); e.style.left = `${(100 * (i + a)) / all()}%`; if (!i && !a) e.className = 'first'; return e; }), h('em', {}, units[q]), ...(q === 'plastic' ? [lowOf()] : []), at); root.classList.toggle('strains', q === 'plastic'); signs.hidden = q !== 'plastic';
     },
     /** The highest value of now. */
     now(v: number | null) {

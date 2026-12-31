@@ -5,24 +5,26 @@ import { FULL, HALF } from './geometry.ts';
 import { h } from './dom.ts';
 import { NAMES, STRAIN, amountOf, makeKey, placeOf, says, scaleOf, spanOf } from './feakey.ts';
 import { makeFeaMesh } from './feamesh.ts';
-import { phone } from './size.ts';
+import { phone, px } from './size.ts';
 import { makeSolidRun, type Course } from './solidrun.ts';
 import type { Body, Built, Shot, Top } from './soliddesk.ts';
 import type { Show } from '../lib/game/plastic.ts';
 import type { Firing, MotorDesign } from '../lib/game/motor.ts';
+import type { Heat } from '../lib/game/heat.ts';
 
 /** The motor on the stand. `f`: null before it is fired. `built`: how the real motor differs from its drawing. `flaw`: a sentence, where it has a flaw or a crack that the model leaves out. */
-export interface Subject { d: MotorDesign; f: Firing | null; built?: Built; /** MPa, the air outside. */ outside?: number; flaw?: string }
+export interface Subject { d: MotorDesign; f: Firing | null; built?: Built; /** MPa, the air outside. */ outside?: number; heat?: Heat | null; flaw?: string }
 export type LiveKind = 'stress' | 'plastic';
 /** Between two moments: the value of the highest, and the place that it had in the nearer one. */
 const blend = (a: Top | null, b: Top | null, k: number): Top | null => (!a || !b ? null : { ...(k < 0.5 ? a : b), value: a.value + k * (b.value - a.value), T: a.T + k * (b.T - a.T) });
 
-export function makeLiveView(stage: HTMLElement, on: { /** The model has other parts, so the stand takes others away. */ parts(hide: string[]): void; /** Something is to be drawn. */ wake(): void }) {
+export function makeLiveView(stage: HTMLElement, on: { /** The model has other parts, so the stand takes others away. */ parts(hide: string[]): void; /** Something is to be drawn. */ wake(): void; /** The card has another height, so the motor is to be framed anew. */ fits(): void }) {
   const fea = makeFeaMesh(), run = makeSolidRun(() => { fresh = true; on.wake(); }); let kind: LiveKind | null = null, q: Show = 'use', sub: Subject | null = null, m: Body | null = null, course: Course | null = null, open = false, coarse = false, fresh = true, pair: [Shot | null, Shot | null] = [null, null], told = -1e9, scaled: Shot[] | null = null, top: Top | null = null, cold = false, deep = true, built = '';
 
   // ---- the panel ----
   const title = h('b'), what = h('p', { className: 'what' }), key = makeKey(), pick = h('select', { 'aria-label': 'What the colours show' }), dl = h('dl'), wait = h('p', { className: 'wait', role: 'status' }), after = h('div', { className: 'seg', role: 'group', 'aria-label': 'Moment after the burn' }), more = h('p', { className: 'hint' }), about = h('details', { className: 'about' }, h('summary', {}, 'What the model leaves out'), more);
-  const seg = ([['Still hot', false], ['Cold again', true]] as const).map(([t, v]) => h('button', { type: 'button', onclick: () => { cold = v; fresh = true; on.wake(); } }, t)); after.append(...seg); const flaw = h('p', { className: 'flaw' }), past = h('p', { className: 'flaw' }), nums = h('details', { className: 'nums', open: !phone() }, h('summary', {}, 'Numbers'), dl), panel = h('div', { className: 'live' }, title, what, key.root, pick, wait, nums, after, past, flaw, about); // on a phone the numbers are folded, so that the picture keeps its room
+  const seg = ([['Still hot', false], ['Cold again', true]] as const).map(([t, v]) => h('button', { type: 'button', onclick: () => { cold = v; fresh = true; on.wake(); } }, t)); after.append(...seg); const flaw = h('p', { className: 'flaw' }), past = h('p', { className: 'flaw' }), nums = h('details', { className: 'nums', open: !phone() }, h('summary', {}, 'Numbers'), dl), panel = h('div', { className: 'live' }, title, what, key.root, key.signs, pick, wait, nums, after, past, flaw, about); // on a phone the numbers are folded, so that the picture keeps its room
+  let tall = 0; new ResizeObserver(() => { const t = panel.offsetHeight; if (kind && t && Math.abs(t - tall) > px(24)) { tall = t; on.fits(); } }).observe(panel);
   pick.onchange = () => { q = pick.value as Show; scaled = null; fresh = true; on.wake(); }; const tag = h('div', { className: 'tag worst', hidden: true }, h('i'), h('span')), marks = h('div', { className: 'range live-marks', 'aria-hidden': 'true' }, tag); stage.insertBefore(marks, document.getElementById('legend')); // under the cards
 
   const wound = () => !!m?.wound, choices = (): Show[] => (kind === 'plastic' ? ['plastic'] : deep ? ['use', 'vm', 'principal', 'hoop', 'along', 'temp'] : ['use', 'temp']);
@@ -43,9 +45,9 @@ export function makeLiveView(stage: HTMLElement, on: { /** The model has other p
     const f = sub?.f ?? null, tail = course?.done ? course.shots.at(-1) : undefined, ends = tail?.when === 'burn' ? tail : null /* its last state has pressure on it: the motor burst, or the model gave up */, over = !!f && t >= f.burnTime, share = course ? Math.round(100 * course.share) : 0; title.textContent = `${kind === 'plastic' ? 'Plastic strain' : 'Stress'}${!f || t < 0 ? ', before the firing' : f.burst && t >= f.burst.t ? `, just before the burst at ${f.burst.t.toFixed(2)} s` : ends && t > ends.t + 1e-3 && !f.burst ? `, at ${ends.t.toFixed(1)} s, where the model stops` : over ? (cold ? ', cold again' : ', after the burn') : `, ${t.toFixed(1)} s`}`;
     wait.hidden = !course || course.done || !f; wait.textContent = `Working out the stress: ${share}%`; after.hidden = !(f && !f.burst && over && course?.done); seg.forEach((b, i) => b.setAttribute('aria-pressed', String(cold === !!i)));
     flaw.hidden = !sub?.flaw; flaw.textContent = sub?.flaw ?? ''; more.textContent = m ? [m.left, ...m.assumed].filter(Boolean).join(' ') : ''; about.hidden = !more.textContent; tag.hidden = !now; nums.hidden = !now; past.hidden = true; if (!now || !m) { top = null; key.now(null); return; }
-    const [a, b, k] = now; top = blend(a.top[q], b.top[q], k); key.now(top?.value ?? null); const vm = blend(a.metal, b.metal, k), use = blend(a.top.use, b.top.use, k), ep = blend(a.top.plastic, b.top.plastic, k), noz = blend(a.nozzle, b.nozzle, k), it = use ?? vm;
-    dl.replaceChildren(...(vm ? row(wound() ? 'Highest stress in metal' : 'Highest stress now', amountOf('vm', vm.value), placeOf(vm)) : []), ...(use ? row(use.kind === 'metal' ? 'Share of its yield' : 'Share of its strength', amountOf('use', use.value), !vm || use.at !== vm.at ? placeOf(use) : 'at the same place') : []), ...(noz && noz.at !== use?.at ? row('Nozzle, of its strength', amountOf('use', noz.value), placeOf(noz)) : []), ...(ep ? row('Stretched for good', amountOf('plastic', ep.value), ep.value > 1e-7 ? placeOf(ep) : 'all of the metal springs back') : []), ...(it ? row('Temperature there', amountOf('temp', it.T)) : []));
-    const say = noz && noz.kind === 'brittle' && noz.value > 1 ? `The ${noz.region} is past its strength, so it may crack. No rule of the game counts that.` : (k < 0.5 ? a : b).large ? 'More than 2% somewhere: the metal has changed its shape, and the model reads low from here on.' : ends && t > ends.t && !f?.burst ? 'From here the wall would stretch on by itself, and the model has no answer.' : ''; past.hidden = !say; past.textContent = say;
+    const [a, b, k] = now; top = blend(a.top[q], b.top[q], k); key.now(top?.value ?? null); const vm = blend(a.metal, b.metal, k), use = blend(a.shell, b.shell, k), ep = blend(a.top.plastic, b.top.plastic, k), noz = blend(a.nozzle, b.nozzle, k);
+    dl.replaceChildren(...(vm ? row(wound() ? 'Highest stress in metal' : 'Highest stress now', amountOf('vm', vm.value), `${placeOf(vm)}, ${amountOf('temp', vm.T)}`) : []), ...(use ? row(use.kind === 'metal' ? 'Share of yield strength' : 'Share of strength', amountOf('use', use.value), use.at !== vm?.at ? placeOf(use) : 'at the same place') : []), ...(noz ? row('Nozzle, share of strength', amountOf('use', noz.value), placeOf(noz)) : []), ...(ep ? row('Stretched for good', amountOf('plastic', ep.value), ep.value > 1e-7 ? placeOf(ep) : 'all of the metal springs back') : []));
+    const near = k < 0.5 ? a : b, say = near.tube > 0.5 ? 'The whole tube has reached its yield strength. A little more pressure would stretch it a lot.' : near.begun > 0.5 && !near.large ? 'The whole tube has begun to stretch, by a little.' : ep && ep.value >= STRAIN[0] && !near.large ? 'Only a narrow place has stretched, where the wall bends. A tough case survives that.' : (k < 0.5 ? a : b).large ? 'More than 2% somewhere: the metal has changed its shape, and the model reads low from here on.' : ends && t > ends.t && !f?.burst ? 'From here the wall would stretch on by itself, and the model has no answer.' : ''; past.hidden = !say; past.textContent = say;
     tag.hidden = !top || (q === 'plastic' && top.value < STRAIN[0]); if (top) (tag.lastChild as HTMLElement).replaceChildren(h('b', { className: 'n' }, amountOf(q, top.value)), ` ${placeOf(top)}`);
   };
   const v3 = new THREE.Vector3(), eye = new THREE.Vector3();
@@ -59,16 +61,16 @@ export function makeLiveView(stage: HTMLElement, on: { /** The model has other p
     look(o: boolean, simple: boolean, expert: boolean) { if (o === open && simple === coarse && expert === deep) return; open = o; coarse = simple; if (expert !== deep) { deep = expert; menu(); scaled = null; } if (kind) mesh(); },
     /** The motor on the stand and its firing. false: there is no answer for it. */
     bring(s: Subject): boolean {
-      if (!kind) return true; if (sub?.d === s.d && sub.f === s.f && course) return !course.none || !!course.body; if (sub?.f !== s.f) cold = false; sub = s; course = s.f ? run.of(s.d, s.f, s.built, s.outside) : run.body(s.d); m = null; scaled = null; pair = [null, null]; fresh = true; return true;
+      if (!kind) return true; if (sub?.d === s.d && sub.f === s.f && course) return !course.none || !!course.body; if (sub?.f !== s.f) cold = false; sub = s; course = s.f ? run.of(s.d, s.f, s.built, s.outside, s.heat) : run.body(s.d); m = null; scaled = null; pair = [null, null]; fresh = true; return true;
     },
     /** The picture and the words of the time t, s from ignition. */
     tick(t: number, clock: number) {
-      if (!kind || !course) return; if (course.body !== m) { m = course.body; if (m) { menu(); mesh(); scaled = null; pair = [null, null]; fresh = true; } } if (!m) return words(t, null); if (!scaled || fresh) colours(); const now = at(t), [a, b, k] = now ?? [null, null, 0]; if (fresh || a !== pair[0] || b !== pair[1]) { pair = [a, b]; fea.paint(a ? a.v[q] : zero(), b ? b.v[q] : undefined); told = -1e9; } fea.mix(k); fresh = false;
+      if (!kind || !course) return; if (course.body !== m) { m = course.body; if (m) { menu(); mesh(); key.none(m.regions.some((r) => r.kind !== 'metal'), 'cannot stretch for good'); scaled = null; pair = [null, null]; fresh = true; } } if (!m) return words(t, null); if (!scaled || fresh) colours(); const now = at(t), [a, b, k] = now ?? [null, null, 0]; if (fresh || a !== pair[0] || b !== pair[1]) { pair = [a, b]; fea.paint(a ? a.v[q] : zero(), b ? b.v[q] : undefined); told = -1e9; } fea.mix(k); fresh = false;
       if (Math.abs(clock - told) > 0.2) { told = clock; words(t, now); }
     },
     gain: fea.gain,
     /** What is under a ray, in words. */
-    under(ray: THREE.Raycaster): string { if (!m || !kind) return ''; const hit = fea.under(ray); if (!hit) return ''; const r = m.regions[m.region[hit.i >> 3]]; return `${r.name[0].toUpperCase()}${r.name.slice(1)} (${r.made}): ${pair[0] ? (Number.isFinite(hit.value) ? `${NAMES[q].toLowerCase()} ${amountOf(q, hit.value)}` : 'it cannot stretch for good') : 'no numbers yet'}`; },
+    under(ray: THREE.Raycaster): string { if (!m || !kind) return ''; const hit = fea.under(ray); if (!hit) return ''; const r = m.regions[m.region[hit.i >> 3]]; return `${r.name[0].toUpperCase()}${r.name.slice(1)} (${r.made}): ${pair[0] ? (Number.isFinite(hit.value) ? `${NAMES[q].toLowerCase()} ${amountOf(q, hit.value)}` : 'not judged here') : 'no numbers yet'}`; },
     mark(cam: THREE.Camera, W: number, H: number) {
       if (!kind || tag.hidden || !top) return; fea.group.updateMatrixWorld(); eye.copy(cam.position); fea.group.worldToLocal(eye); fea.spot(top.at, eye, v3); fea.group.localToWorld(v3).project(cam); const off = v3.z > 1 || Math.abs(v3.x) > 1.02 || Math.abs(v3.y) > 1.02; tag.style.display = off ? 'none' : ''; const x = (v3.x / 2 + 0.5) * W; tag.style.transform = `translate(${x.toFixed(1)}px, ${((0.5 - v3.y / 2) * H).toFixed(1)}px)`; tag.classList.toggle('left', x > Math.max(W - 300, W / 2));
     },
