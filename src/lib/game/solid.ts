@@ -3,7 +3,7 @@
 //
 // Plasticity: von Mises yield with the associated flow rule and isotropic hardening, brought back to the yield surface by radial return, with the consistent tangent, so that Newton's method converges in a few turns
 // (Simo and Hughes, Computational Inelasticity, chapter 3; de Souza Neto, Perić and Owen, chapter 7). Small strains: the shape that carries the load is the one before loading.
-// Heat: a stress-free strain α (T − 20 °C) in the axes of the wall. Stiffness and yield strength fall by the same share `keep`.
+// Heat: a stress-free strain α (T − 20 °C) in the axes of the wall. The strength falls by the share `keep` and the stiffness by its own, `soft`.
 // Links: springs between any movements of nodes, with a force of their own: a bond, a bolt with its preload, or a contact that only pushes.
 // Units: mm, N, MPa, °C. Forces are for one radian of the turn. x is the axis and r the radius.
 import { type Elastic, type Mesh } from './fem.ts';
@@ -22,8 +22,8 @@ export const ideal = (fy: number): Yield => ({ y0: fy, e0: 1e-4, m: 0, end: 0, E
 export function flowOf(y: Yield, ep: number): [stress: number, slope: number] { const e = Math.min(ep, y.end), u = 1 + e / y.e0, s = y.y0 * u ** y.m, d = (s * y.m) / (y.e0 * u), g = y.E === Infinity ? 1 : Math.exp(e + s / y.E); return [s * g, ep < y.end ? g * (d + (y.E === Infinity ? 0 : s * (1 + d / y.E))) : 0]; }
 export const flowStress = (y: Yield, ep: number) => flowOf(y, ep)[0];
 
-/** What a Gauss point is made of. `D`: stiffness in the axes of the wall at 20 °C. `a`: expansion along, through and round the wall, 1/K. `keep`: the share of stiffness and strength left at a temperature. `top`: above this temperature it does not expand any more, °C, as a char. `flow`: for a metal; its D must be isotropic. */
-export interface Matter { D: Elastic; a: readonly [number, number, number]; keep: (T: number) => number; top?: number; flow?: Yield }
+/** What a Gauss point is made of. `D`: stiffness in the axes of the wall at 20 °C. `a`: expansion along, through and round the wall, 1/K. `keep`: the share of the strength left at a temperature, and `soft`: that of the stiffness, the same one if it is not given. `top`: above this temperature it does not expand any more, °C, as a char. `flow`: for a metal; its D must be isotropic. */
+export interface Matter { D: Elastic; a: readonly [number, number, number]; keep: (T: number) => number; soft?: (T: number) => number; top?: number; flow?: Yield }
 /** A spring across a sum of movements e = Σ c·u, with dof 2 × node for x and 2 × node + 1 for r. It pulls with k e + f, where f is given with each load. `push`: a contact: it works only while e + gap < 0. */
 export interface Link { dof: number[]; c: number[]; k: number; push?: boolean; gap?: number }
 /** What acts at a moment. `F`: forces on the nodes. `mean`: temperature of each node, for expansion and stiffness. `hot`: for the strength, where the hottest place round the ring is hotter than the mean. `pull`: the own force of each link. */
@@ -146,7 +146,7 @@ export function solidOf(mesh: Mesh, matter: (e: number, x: number, r: number) =>
     if (act) links.forEach((l, i) => { let q = 0; for (let j = 0; j < l.dof.length; j++) q += l.c[j] * U[l.dof[j]]; const open = l.push ? q + (l.gap ?? 0) : q; on[i] = !l.push || open < 0 ? 1 : 0; if (on[i] !== was[i]) { changed = true; was[i] = on[i]; } if (on[i]) { const f = l.k * open + act.pull[i]; for (let j = 0; j < l.dof.length; j++) inner[l.dof[j]] += l.c[j] * f; } });
     return changed;
   };
-  const heat = (act: Act) => { for (let e = 0; e < ne; e++) for (let g = 0; g < 4; g++) { const q = 4 * e + g, sh = SHAPE[g].N, a = M[q].a; let T = 0, H = 0; for (let i = 0; i < 8; i++) { const v = el[8 * e + i]; T += sh[i] * act.mean[v]; H += sh[i] * act.hot[v]; } warm[q] = M[q].keep(T); hot[q] = M[q].keep(H); for (let i = 0; i < 3; i++) eth[3 * q + i] = a[i] * (Math.min(T, M[q].top ?? Infinity) - 20); } };
+  const heat = (act: Act) => { for (let e = 0; e < ne; e++) for (let g = 0; g < 4; g++) { const q = 4 * e + g, sh = SHAPE[g].N, a = M[q].a; let T = 0, H = 0; for (let i = 0; i < 8; i++) { const v = el[8 * e + i]; T += sh[i] * act.mean[v]; H += sh[i] * act.hot[v]; } warm[q] = (M[q].soft ?? M[q].keep)(T); hot[q] = M[q].keep(H); for (let i = 0; i < 3; i++) eth[3 * q + i] = a[i] * (Math.min(T, M[q].top ?? Infinity) - 20); } };
   const seen = new Map<number, number>(), kinds = 1 + Math.max(...mesh.mat), point = new Int32Array(8 * ne); for (let i = 0; i < 8 * ne; i++) { const k = el[i] * kinds + mesh.mat[i >> 3]; let p = seen.get(k); if (p === undefined) seen.set(k, (p = seen.size)); point[i] = p; }
   const points = seen.size, share = new Float64Array(points); for (const p of point) share[p]++;
   const inner = new Float64Array(N), R = new Float64Array(N), du = new Float64Array(N), blank = (): Rest => ({ U: new Float64Array(N), pl: new Float64Array(4 * ng), ep: new Float64Array(ng), s: new Float64Array(4 * ng) });
