@@ -91,6 +91,9 @@ const FIXED: Award[] = [
   a('engineering', 'printed', 'Hot off the printer', 'Deliver a motor whose case was printed or built up from wire.', { shape: 'plate', art: 'steps', words: 'Printed' }, (s) => s.routes.some((r) => r === 'lpbf' || r === 'waam')),
   a('engineering', 'curve', 'Steady hand', `Draw a charge that follows the curve of the day within ${Math.round(100 * NEAR)}%.`, { shape: 'arch', art: 'curve', words: `Within ${Math.round(100 * NEAR)}%` }, (s) => s.near < NEAR),
   a('engineering', 'study', 'Homework done', 'Run a study of your motor to its end.', { shape: 'home', art: 'atom', words: 'Study' }, (s) => n(s, 'study') > 0),
+  // level 4, for experts (orders.ts, score.ts): to be there, and to win gold where one lost motor costs it. Platinum there is one of the hidden ones
+  a('engineering', 'expert', 'Among experts', 'Deliver a contract of level 4.', { shape: 'hex', art: 'compass', words: 'Level 4' }, (s) => s.career.done.some((r) => r.level === 4)),
+  a('engineering', 'expert-gold', 'Hard-won gold', 'Win gold on a contract of level 4.', { shape: 'octagon', art: 'keystone', words: 'Expert gold', thread: '#dfb24a' }, (s) => s.career.done.some((r) => r.level === 4 && (r.medal === 'gold' || r.medal === 'platinum'))),
 
   a('campaign', 'c-first', 'Day one', 'Deliver the first contract of the campaign.', { shape: 'flag', art: 'sunrise', words: 'Day one' }, (s) => done(s, MISSIONS[0].code)),
   a('campaign', 'c-all', 'The full set', 'Deliver every contract of the campaign.', { shape: 'nose', art: 'rocket', words: 'Campaign' }, (s) => MISSIONS.every((m) => done(s, m.code))),
@@ -119,10 +122,11 @@ const FIXED: Award[] = [
   { ...a('range', 'podium', 'On the podium', 'Finish a weekly fly-off among the first three.', { shape: 'shield', art: 'rings', words: 'Top three', thread: '#c9d0d4' }, (s) => s.flyoff.best >= 1 && s.flyoff.best <= 3), opens: PODIUM_OPENS },
   { ...a('range', 'champion', 'Highest of all', 'Win a weekly fly-off.', { shape: 'crest', art: 'summit', words: 'Champion', thread: '#dfb24a' }, (s) => s.flyoff.best === 1), opens: WINNER_OPENS },
 ];
-/** Two that are hidden although no easter egg stands behind them: the 3D-print files are for those who find their window, and an achievement that named them would give them away. They have the cloth and the thread of the hidden ones. */
+/** Three that are hidden although no easter egg stands behind them. Two because the 3D-print files are for those who find their window, and an achievement that named them would give them away; and platinum at level 4. They have the cloth and the thread of the hidden ones. */
 const SECRET: Award[] = [
   a('hidden', 'keyring', 'Pocket sized', 'Download your logo as a key ring to print.', { shape: 'round', art: 'key', words: 'Key ring' }, (s) => n(s, 'keyring') > 0),
   a('hidden', 'model', 'Desk model', 'Download your motor as a 3D model.', { shape: 'bolt', art: 'motor', words: '3D model' }, (s) => n(s, 'model') > 0),
+  a('hidden', 'expert-platinum', 'Nothing left over', 'Win platinum on a contract of level 4.', { shape: 'pennant', art: 'prism', words: 'Platinum' }, (s) => s.career.done.some((r) => r.level === 4 && r.medal === 'platinum')), // hidden because few will ever see it: it takes the points, all four lines and a whole batch
 ].map((q) => ({ ...q, hidden: true as const }));
 /** A contract that asks for the cold and for the heat. */
 function wide(o: Pick<Order, 'tCold' | 'tHot'>) { return o.tCold <= -40 && o.tHot >= 60; }

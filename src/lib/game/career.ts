@@ -27,16 +27,17 @@ export function resultOf(o: Order, s: Score, when: Date | number = Date.now(), d
 /** A batch that was sent back, for the books. It is no result: it has no points and no medal. */
 export const sentOf = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, money: Money): Sent => ({ code: o.code, title: o.title, customer: o.customer, level: o.level, money, v: GENERATOR });
 /** The same order in the same version: what was drawn under a code before was another contract. The demonstration and the campaign are written by hand, so they stay the same ones. */
-export const sameOrder = (a: { code: string; v?: unknown }, b: { code: string; v?: unknown }) => a.code === b.code && (!/^[1-3]-/.test(a.code) || versionOf(a) === versionOf(b));
+export const sameOrder = (a: { code: string; v?: unknown }, b: { code: string; v?: unknown }) => a.code === b.code && (!/^[1-4]-/.test(a.code) || versionOf(a) === versionOf(b));
 /** Was this result won against the order as it is now? A medal from an earlier version stays, but that order had other lines and another rival, so its points say nothing about the bid of today. */
 export const holds = (r: Done) => versionOf(r) === GENERATOR;
 /** The best result of an order in words, for its card. */
 export const sayBest = (r: Done) => `${holds(r) ? 'Your best' : 'On an earlier version of this contract'}: ${r.total}, ${MEDALS.find((m) => m.key === r.medal)!.name.toLowerCase()}`;
-/** Adds a result. An order counts once, with its best total. A daily order counts for the streak only if it was delivered on its own day. A last day in the future comes from a wrong clock, and the streak starts again.
+const rank = (m: Medal) => -MEDALS.findIndex((q) => q.key === m);
+/** Adds a result. An order counts once, with its best total (at level 4: with its best medal, and then its best total). A daily order counts for the streak only if it was delivered on its own day. A last day in the future comes from a wrong clock, and the streak starts again.
  * In the books an order counts once too: the best delivery that was taken, or, until there is one, the best batch that was sent back. So nobody earns twice on an order, and a loss goes when the order is delivered after all. */
 export function record(c0: Career, r: Done | Sent): Career {
   if (!('medal' in r)) { if (c0.done.some((q) => sameOrder(q, r) && q.money)) return c0; const was = c0.back?.find((q) => sameOrder(q, r)), keep = better(was?.money, r.money); return was && keep === was.money ? c0 : { ...c0, back: [...(c0.back ?? []).filter((q) => q !== was), r] }; }
-  const c = r.money && c0.back?.some((q) => sameOrder(q, r)) ? withBack(c0, c0.back.filter((q) => !sameOrder(q, r))) : c0, old = c.done.find((q) => sameOrder(q, r)), up = !old || r.total > old.total || (r.total === old.total && versionOf(r) > versionOf(old)), top: Done = up ? { ...r, ...(old?.daily && !r.daily ? { daily: old.daily } : {}) } : r.daily && !old.daily ? { ...old, daily: r.daily } : old;
+  const c = r.money && c0.back?.some((q) => sameOrder(q, r)) ? withBack(c0, c0.back.filter((q) => !sameOrder(q, r))) : c0, old = c.done.find((q) => sameOrder(q, r)), up = !old || (/^4-/.test(r.code) && r.medal !== old.medal ? rank(r.medal) > rank(old.medal) /* at level 4 a lost motor keeps the medal down, so fewer points can be the better result */ : r.total > old.total || (r.total === old.total && versionOf(r) > versionOf(old))), top: Done = up ? { ...r, ...(old?.daily && !r.daily ? { daily: old.daily } : {}) } : r.daily && !old.daily ? { ...old, daily: r.daily } : old;
   const money = better(old?.money, r.money), paid = money === top.money ? top : { ...top, money }, week = (q: { when: string }) => weekOf(q.when.slice(0, 10)), late = !up && week(r) > week(old) && (!old.week || week(r) > week(old.week) || (week(r) === week(old.week) && r.total > old.week.total)); // a result of a later week that was not the best of all counts for its week
   const best = late ? { ...paid, week: { total: r.total, medal: r.medal, when: r.when } } : paid, done = old ? c.done.map((q) => (q === old ? best : q)) : [...c.done, best], s = c.streak;
   if (!r.daily || r.when.slice(0, 10) !== r.daily || r.daily === s.last) return { ...c, done }; const n = s.last === before(r.daily) ? s.n + 1 : 1; return { ...c, done, streak: { n, best: Math.max(s.best, n), last: r.daily } };
@@ -52,7 +53,7 @@ export function rankOf(c: Career): { name: string; index: number; count: number;
 }
 
 /** A letter in front, as in c-3, is an order of the campaign. One that this page does not know yet stays too: a newer page may have written it. */
-const CODE = /^[0-3a-z]-[0-9a-z]{1,5}$/, levelIn = (code: string) => +code[0] || 0, medalIn = (v: unknown) => MEDALS.find((m) => m.key === v)?.key;
+const CODE = /^[0-4a-z]-[0-9a-z]{1,5}$/, levelIn = (code: string) => +code[0] || 0, medalIn = (v: unknown) => MEDALS.find((m) => m.key === v)?.key;
 /** The career out of what was stored. Whatever is not a career, or not a result, is left out. */
 export function readCareer(text: string | null | undefined): Career {
   let v: unknown; try { v = JSON.parse(text ?? ''); } catch { return newCareer(); } if (!v || typeof v !== 'object') return newCareer();

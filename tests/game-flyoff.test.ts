@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import { AWARDS, opensOf } from '../src/lib/game/awards.ts';
 import { codeOf, readShared } from '../src/lib/game/community.ts';
 import { CONTRACT, SANDBOX, choose, idOf, readDesign, setField } from '../src/lib/game/contract.ts';
-import { A_DAY, ASKS, DIAMETERS, FIELD, FIRMS, FLYOFF_KEY, G0, SHOW, flightTime, shownAt, stagingOf, KEPT_FINALS, PAIRS, PODIUM_OPENS, PRIZES, REPLAYS, SLENDER, STRENGTHS, WINNER_OPENS, airDensity, check, classOf, endOf, entryNow, failsAt, fieldOf, firmsOf, fly, heightAt, metres, motorFor, nth, openedBy, orderOf, owed, prizesOf, ranked, readFlight, readListing, readStore, rewardOf, rivalRows, rivalsOf, sayClass, seenFinal, sentRows, settle, speedAt, stageOf, standingOf, storeText, weekAt, weekBefore, withEntry, type Flight, type Placed, type Push, type Rocket, type Row, type Store } from '../src/lib/game/flyoff.ts';
+import { A_DAY, ASKS, DIAMETERS, FIELD, FIRMS, FLYOFF_KEY, G0, SHOW, flightTime, shownAt, stagingOf, KEPT_FINALS, PAIRS, PODIUM_OPENS, PRIZES, REPLAYS, SLENDER, STARTER, STRENGTHS, WINNER_OPENS, airDensity, check, classOf, endOf, enterKey, entryNow, failsAt, fieldOf, firmsOf, fly, heightAt, metres, motorFor, nth, openedBy, orderOf, owed, prizesOf, ranked, readFlight, readListing, readStore, rewardOf, rivalRows, rivalsOf, sayClass, sayStanding, seenFinal, sentRows, settle, speedAt, stageOf, standingIn, standingOf, starterOf, storeText, weekAt, weekBefore, withEntry, type Flight, type Placed, type Push, type Rocket, type Row, type Store } from '../src/lib/game/flyoff.ts';
 import { stream } from '../src/lib/game/make.ts';
+import { usualCheck } from '../src/lib/game/usual.ts';
 import { INKS, PANEL, PAPER, RIMS, SHAPES, contrast, layersOf, nearest, readMark, wonRim, type Layer, type Mark } from '../src/lib/game/mark.ts';
 import { ARTS } from '../src/lib/game/signs.ts';
 
@@ -97,6 +98,32 @@ test('the field: every company that entered, filled up to eight with rivals, in 
   // the cut scene has eight rockets: the first eight, and the player's own wherever it ended
   const many = ranked(Array.from({ length: 30 }, (_, i) => row(`c${String(i).padStart(2, '0')}`, 9000 - 10 * i, 1, i === 22 ? { own: true } : {}))), stage = stageOf(many); assert.equal(stage.length, 8); assert.deepEqual(stage.slice(0, 7), many.slice(0, 7)); assert.equal(stage[7].own, true); assert.equal(stage[7].place, 23);
   const high = ranked(Array.from({ length: 30 }, (_, i) => row(`c${String(i).padStart(2, '0')}`, 9000 - 10 * i, 1, i === 2 ? { own: true } : {}))); assert.deepEqual(stageOf(high), high.slice(0, 8)); assert.equal(stageOf(ranked([row('a', 1)])).length, 1); assert.equal(stageOf(many.map(({ own: _, ...r }) => r as Placed)).length, 8);
+});
+
+test('the motor on the bench: where it would stand in the field as it is, in a few words, and when “Enter” is the blue key', () => {
+  const rivals = STRENGTHS.map((s, i) => row(`rival:${i}`, 5000 + 100 * i, 0, { rival: true, name: `Firm ${i}`, say: s })), at = (top: number, others: Row[] = [], fail = 0) => standingIn(flightOf(top, fail), others, rivals);
+  assert.deepEqual(at(5250), { place: 5, of: 8, top: 5250, fail: 0, near: { name: 'Firm 3', by: 50, ahead: false } }); assert.equal(sayStanding(at(5250)), '5th of 8, 50 m behind Firm 3'); assert.equal(sayStanding(at(4000)), '8th of 8, 1,000 m behind Firm 0');
+  assert.equal(sayStanding(at(7000)), '1st of 8, 1,400 m ahead of Firm 6', 'a leader hears who is behind it'); assert.equal(sayStanding(at(5300)), '4th of 8, level with Firm 3', 'a tie shares the place');
+  // a motor that fails in the flight stands behind all that hold, and has nobody near it
+  assert.deepEqual(at(9000, [], 2.1), { place: 8, of: 8, top: 9000, fail: 2.1, near: null }); assert.equal(sayStanding(at(9000, [], 2.1)), '8th of 8');
+  // the companies that entered take the room of the last rivals; this browser's own entry is left out, because the bench motor would replace it
+  const others = [row('c1', 6500, 5), row('c2', 5050, 6), row('here', 9999, 7, { own: true })], s = at(5250, others); assert.equal(s.of, 8); assert.equal(s.place, 4); assert.equal(s.near?.name, 'Firm 3', 'rivals 5 and 6 have gone, and the old entry does not count');
+  assert.equal(at(5250, Array.from({ length: 11 }, (_, i) => row(`c${i}`, 6000 + i))).of, 12, 'more than eight companies: no rival is left');
+  assert.equal(sayStanding(standingIn(flightOf(100), [], [])), '1st of 1'); const behindFailed = standingIn(flightOf(100), [{ ...row('x', 900), flight: flightOf(900, 2) }], []); assert.equal(behindFailed.place, 1); assert.equal(behindFailed.near, null, 'ahead of one that failed is no distance to name');
+  // the key: blue when the motor may be entered, holds, and is higher than the entry
+  assert.equal(enterKey({ fits: false, top: 9000, fail: 0, same: false, entry: null }), null); assert.deepEqual(enterKey({ fits: true, top: 5000, fail: 0, same: false, entry: null }), { text: 'Enter this motor', main: true, off: false });
+  assert.deepEqual(enterKey({ fits: true, top: 5000, fail: 0, same: false, entry: 4000 }), { text: 'Enter it in place of yours', main: true, off: false }); assert.equal(enterKey({ fits: true, top: 4000, fail: 0, same: false, entry: 4000 })!.main, false, 'no higher than the entry: not the next step');
+  assert.equal(enterKey({ fits: true, top: 3000, fail: 0, same: false, entry: 4000 })!.off, false, 'a lower one may still be entered'); assert.equal(enterKey({ fits: true, top: 9000, fail: 2.1, same: false, entry: null })!.main, false, 'one that would fail is not offered in blue');
+  assert.deepEqual(enterKey({ fits: true, top: 5000, fail: 0, same: true, entry: 5000 }), { text: 'This motor is entered', main: false, off: true });
+});
+
+test('the starter of a week may be entered as it is, holds in the flight, is not last and not first, and the sandbox finds nothing wrong with its strength', () => {
+  assert.ok(STARTER[0] > 0.42 && STARTER[0] < 0.5, 'between a modest rival and a fair one'); assert.deepEqual([...STARTER].sort((a, b) => b - a), STARTER);
+  for (const week of ['2026-12-28', '2027-01-04', '2027-01-11', '2027-01-25']) {
+    const c = classOf(week), d = starterOf(c)!, seen = check(c, d); assert.ok(seen.fits && seen.flight && !seen.flight.fail, `${week}: ${seen.why}`); assert.equal(d.caseOd, c.od);
+    const s = standingIn(seen.flight!, [], rivalRows(rivalsOf(c))); assert.equal(s.of, 8); assert.ok(s.place >= 3 && s.place <= 7, `${week}: the starter would be ${s.place} of 8`);
+    const u = usualCheck(d); assert.ok(u.checks.find((q) => q.key === 'burst')!.pass, `${week}: it holds on the hottest day of the usual limits too`); assert.deepEqual(starterOf(c), d, 'the same for everybody');
+  }
 });
 
 test('the cut scene drops them off in the order of their places, at moments of the flights themselves, and runs through them in one direction', () => {

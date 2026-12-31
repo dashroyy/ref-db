@@ -8,7 +8,7 @@ import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, demandsIn, orderSteps, rea
 import type { MotorDesign } from './motor.ts';
 
 /** The call of the first firing of an order, what was measured then, and its points, 0 to 100. `v`: the version of the orders at that time (GENERATOR). The first players had no number: that was version 1. */
-export interface First { call: Call; was: Call; points: number; v?: number; /** The first motor had a fault from the shop: these are the numbers of the motor as drawn, and the points are those against them. */ drawn?: Call; /** What the motor as drawn reads at the temperature of that firing. Absent in calls of before: then nothing is said about it. */ plan?: Call }
+export interface First { call: Call; was: Call; points: number; v?: number; /** The first motor had a fault from the shop: these are the numbers of the motor as drawn, and the points are those against them. */ drawn?: Call; /** What the motor as drawn reads at the temperature of that firing. Absent in calls of before: then nothing is said about it. */ plan?: Call; /** What the gauges would have read at 20 °C, where every call starts: for the words that name what the call got wrong (callsaid.ts). An older call has none. */ at20?: Call }
 export interface Job { code: string; d: MotorDesign }
 /** `jobs`: the designs of the other orders, the last one first. `calls`: by the code of the order. */
 export interface Desk { code: string; jobs: Job[]; calls: Record<string, First> }
@@ -23,7 +23,7 @@ export const tidyCode = (v: unknown) => { const c = typeof v === 'string' ? read
 export function readDesk(v: unknown): Desk {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, desk: Desk = { code: tidyCode(o.code) || CONTRACT.code, jobs: [], calls: {} };
   for (const q of Array.isArray(o.jobs) ? o.jobs.slice(0, MOST_JOBS) : []) { const code = tidyCode(q?.code), d = readDesign(q?.d); if (code && code !== desk.code && d && desk.jobs.length < MOST_JOBS && !desk.jobs.some((j) => j.code === code)) desk.jobs.push({ code, d }); }
-  if (o.calls && typeof o.calls === 'object') for (const [k, q] of Object.entries(o.calls as Record<string, Record<string, unknown> | null>).slice(-MOST_CALLS)) { const code = tidyCode(k), call = nums(q?.call), was = nums(q?.was); if (code && call && was) desk.calls[code] = { call, was, points: typeof q!.points === 'number' ? Math.max(0, Math.min(100, q!.points)) || 0 : 0, ...(versionOf(q) > 1 ? { v: versionOf(q) } : {}), ...(nums(q!.drawn) ? { drawn: nums(q!.drawn)! } : {}), ...(nums(q!.plan) ? { plan: nums(q!.plan)! } : {}) }; }
+  if (o.calls && typeof o.calls === 'object') for (const [k, q] of Object.entries(o.calls as Record<string, Record<string, unknown> | null>).slice(-MOST_CALLS)) { const code = tidyCode(k), call = nums(q?.call), was = nums(q?.was); if (code && call && was) desk.calls[code] = { call, was, points: typeof q!.points === 'number' ? Math.max(0, Math.min(100, q!.points)) || 0 : 0, ...(versionOf(q) > 1 ? { v: versionOf(q) } : {}), ...(nums(q!.drawn) ? { drawn: nums(q!.drawn)! } : {}), ...(nums(q!.plan) ? { plan: nums(q!.plan)! } : {}), ...(nums(q!.at20) ? { at20: nums(q!.at20)! } : {}) }; }
   return desk;
 }
 /** Was this store written with an earlier version of the orders? The designs in it all load, but the lines, and the rivals are new. The page says so once (AGAIN), and writes `v: GENERATOR` with its state from then on. */

@@ -1,8 +1,8 @@
 // How an order is scored: a table with the player's own motor beside that of the rival, a sentence for each of the four things, and the rules in full behind it.
 import { CALL_SAYS, scoreRows } from '../lib/game/begin.ts';
-import { MEDALS, mayLose } from '../lib/game/score.ts';
+import { MEDALS, STRICT_HERE, isStrict, mayLose } from '../lib/game/score.ts';
 import type { Bid, Order } from '../lib/game/contract.ts';
-import { rulesList } from './board.ts';
+import { rulesList, strictList } from './board.ts';
 import { h } from './dom.ts';
 import { makeWindow } from './report.ts';
 import { compare } from '../lib/game/score.ts';
@@ -24,7 +24,8 @@ export function makeScored(now: () => Scored) {
         h('tfoot', {}, row('Your offer', 'The four together, each by how much it counts.', [`${share}%`, '', '50', String(four)]), row('Your call', CALL_SAYS, [`${100 - share}%`, call === null ? 'not yet' : 'made', '–', call === null ? '–' : call.toFixed(0)]), row('Score', call === null ? 'On paper, without your call.' : 'With your call.', ['', '', '', `${total} of 100`], 'total'))),
       h('div', { className: 'scored-two' }, h('figure', {}, ...figureBox('call', { only: 'score' }), h('figcaption', {}, h('b', {}, 'Your call. '), CALL_SAYS)), h('figure', {}, ...figureBox('batch'), h('figcaption', {}, h('b', {}, 'The batch. '), o.qty === 1 ? 'You make one motor, so it may not be lost. If it is, there is nothing to deliver, and no medal.' : `At most ${mayLose(o.qty)} of these ${o.qty} motors may be lost. With one more the customer sends them back, and there is no medal.`))),
       h('p', {}, `${MEDALS.filter((m) => m.from).map((m) => `${m.name} from ${m.from}`).reverse().join(', ').replace('Gold', 'gold').replace('Platinum', 'platinum')} points. Bronze is any batch that the customer takes.`),
-      h('details', { className: 'about' }, h('summary', {}, 'The rules in full'), rulesList(), h('p', { className: 'hint' }, 'Rivals are invented. Costs, days and points are game values.')));
+      ...(isStrict(o) ? [h('p', { className: 'strict', 'data-k': 'strict' }, h('b', {}, 'This is level 4. '), STRICT_HERE)] : []),
+      h('details', { className: 'about' }, h('summary', {}, 'The rules in full'), rulesList(), strictList(), h('p', { className: 'hint' }, 'Rivals are invented. Costs, days and points are game values.')));
   };
   return { open() { paint(); win.open(); fillFigures(win.body); } };
 }

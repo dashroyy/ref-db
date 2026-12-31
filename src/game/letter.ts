@@ -11,6 +11,7 @@ import { figureOf } from '../lib/game/figureof.ts';
 import { nameOfLine } from '../lib/game/linenames.ts';
 import { CUSTOMERS } from '../lib/game/orders.ts';
 import { batchPays, payOf, pounds } from '../lib/game/company.ts';
+import { STRICT_CARD, isStrict } from '../lib/game/score.ts';
 import { wordFor } from '../lib/game/words.ts';
 import { bidTable } from './board.ts';
 import { letterhead } from './brand.ts';
@@ -38,7 +39,7 @@ export function makeLetter(now: () => LetterNow) {
   const paint = () => {
     const { order: o, bench, reads, again, known } = now();
     win.body.replaceChildren(h('article', { className: 'deal sheet wide', 'data-code': o.code }, h('div', { className: 'num' }, h('span', {}, `Contract ${o.code}`), h('span', {}, o.qty > 1 ? `${o.qty} motors` : 'One motor')),
-      h('div', { className: 'who' }, h('div', { className: 'top' }, letterhead(o.customer, 38), h('h3', {}, o.title), ...(known ? [h('small', {}, `${CUSTOMERS[o.customer].name} ${known}`)] : [])), whoOf(o), ...mustsOf(o), countOf(o)),
+      h('div', { className: 'who' }, h('div', { className: 'top' }, letterhead(o.customer, 38), h('h3', {}, o.title), ...(known ? [h('small', {}, `${CUSTOMERS[o.customer].name} ${known}`)] : [])), whoOf(o), ...mustsOf(o), countOf(o), ...(isStrict(o) ? [h('p', { className: 'expert', 'data-k': 'expert' }, h('b', {}, 'Level 4, for experts. '), STRICT_CARD)] : [])),
       h('div', { className: 'end' }, winsBox(o), bidTable(o), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, paysOf(o)))), h('p', { className: 'bench' }, bench), ...reads),
       h('div', { className: 'row' }, ...(again ? [h('button', { type: 'button', textContent: 'Start again from the first draft', onclick: () => { win.close(); again(); } })] : []), h('button', { type: 'button', className: 'main', textContent: 'Go on with it', onclick: () => win.close() }))));
   };

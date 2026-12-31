@@ -143,11 +143,13 @@ const CSSkey = (k: string) => k.replace(/\./g, '\\.');
 /** Two stages: first what most motors are lost to and the rows that deal with it, and then the range. */
 function onMake(h: Here, to: (step: Step, say: string, at?: string[], o?: Partial<Now>) => Now, range: string[]): Now {
   const l = h.lost; if (!l) return to('make', 'The shop works out what one motor costs, and what can go wrong.', ['#plan']);
-  if (l.few) return to('make', `The chance to lose a motor of this batch is ${l.word}: ${l.any}. Take it to the range.`, range);
+  // the first contract: what a motor costs against what it pays, and where the points are still open, are said here, before the range. Its report used to be decided by the days, and to end in a loss, and no step had named either
+  const first = !h.nth && !!h.price, pays = (): Now => { const left = h.price!.pays - h.price!.cost; return to('make', `One motor costs ${pounds(h.price!.cost)} to make and pays ${pounds(h.price!.pays)}: ${left > 0 ? `${pounds(left)} ${left < 15 ? 'is' : 'are'} left, less the work done twice.` : 'this plan loses money on every motor.'}`, ["#plan .tiles [data-k='Cost of one motor']", '#plan'], { next: 'Next', mark: 'pays' }); };
+  // few motors are lost, as after the inspection that the strip led to: then the line with most points open is another one, and that is the one to name
+  if (l.few) return first && !h.seen.includes('pays') ? pays() : to('make', first && h.bid?.most && h.bid.most !== 'reliability' ? OPEN[h.bid.most] : `The chance to lose a motor of this batch is ${l.word}: ${l.any}. Take it to the range.`, range);
   const q = LOSSES[l.key], mark = `lost ${l.key}`, by = l.key === 'flaw' && l.wound ? 'damage in the case' : q.by, rows = q.rows && !l.spent;
   if (h.seen.includes(mark) && l.back) return to('make', `The batch ${l.back === 'will' ? 'will probably' : 'may'} still be sent back: ${l.any} chance to lose a motor. ${rows ? 'These rows deal with it' : 'That is settled on Design'}.`, rows ? [`#making .choice[data-k='${q.rows}'] fieldset`] : ['[data-go=studio]']);
-  // the first contract: what a motor costs against what it pays, and where the points are still open, are said here, before the range. Its report used to be decided by the days, and to end in a loss, and no step had named either
-  if (h.seen.includes(mark) && !h.nth && h.price && !h.seen.includes('pays')) { const left = h.price.pays - h.price.cost; return to('make', `One motor costs ${pounds(h.price.cost)} to make and pays ${pounds(h.price.pays)}: ${left > 0 ? `${pounds(left)} ${left < 15 ? 'is' : 'are'} left, less the work done twice.` : 'this plan loses money on every motor.'}`, ["#plan .tiles [data-k='Cost of one motor']", '#plan'], { next: 'Next', mark: 'pays' }); }
+  if (h.seen.includes(mark) && first && !h.seen.includes('pays')) return pays();
   if (h.seen.includes(mark)) return to('make', !h.nth && h.bid?.most ? OPEN[h.bid.most] : 'Price, days and motors lost stand in every row. When you have chosen, go to the range.', range);
   return to('make', `Most losses come from ${by}: ${l.share} of all motors. ${rows ? q.do : 'That is settled on Design'}.`, rows ? [`#making .choice[data-k='${q.rows}'] fieldset`] : [`#plan li[data-k='${l.key}']`, '#plan'], { ...(rows ? { over: `#plan li[data-k='${l.key}']` } : {}), sweep: true, next: 'Next', mark });
 }

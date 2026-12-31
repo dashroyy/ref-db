@@ -7,7 +7,7 @@
 //   change(f)         a purchase, a sale or the switch of the sandbox. The store is read again first, because another tab may have bought something too
 //   on(f)             f is called after each change, also after one in another tab
 import type { Floor } from '../lib/game/floor.ts';
-import { WORKSHOP_KEY, floorOf, newWorkshop, ownedOf, readWorkshop, working, type Workshop } from '../lib/game/workshop.ts';
+import { WORKSHOP_KEY, floorOf, newWorkshop, ownedOf, readWorkshop, sameShop, working, type Workshop } from '../lib/game/workshop.ts';
 import { missionOf } from '../lib/game/missions.ts';
 import { h } from './dom.ts';
 
@@ -20,11 +20,11 @@ function makeShop() {
   return {
     get all() { return read(); }, get owned() { return ownedOf(read()); }, get kept() { return kept; }, on(f: () => void) { told.push(f); },
     /** The campaign and the lessons are made in the standard shop: there the motor of the player stands beside that of the chief engineer. In the sandbox the player decides. */
-    floorFor(what: string): Floor | undefined { const v = read(); return what === 'sandbox' ? (v.trial ? floor : undefined) : missionOf(what) ? undefined : floor; },
+    floorFor(what: string): Floor | undefined { const v = read(); if (sameShop(what)) return undefined; /* level 4: equal equipment */ return what === 'sandbox' ? (v.trial ? floor : undefined) : missionOf(what) ? undefined : floor; },
     choice(what: string): Node[] {
       const all = working(ownedOf(read())), n = all.length === 1 ? 'one machine' : `${all.length} machines`; if (!all.length || !what) return []; const names = all.map((m) => m.name).join(', ');
       return what === 'sandbox' ? [h('label', { className: 'check shop-in', 'data-k': 'shop', title: names }, h('input', { type: 'checkbox', id: 'm-shop', checked: read().trial, onchange: (e: Event) => { const trial = (e.currentTarget as HTMLInputElement).checked; this.change((v) => ({ ...v, trial })); } }), `With your workshop, ${n}`)]
-        : [h('p', { className: 'hint', 'data-k': 'shop', title: names }, missionOf(what) ? 'The campaign is made in the standard shop, like the motor of the chief engineer. Your own machines work in the other contracts.' : `Made in your workshop, with ${n}.`)];
+        : [h('p', { className: 'hint', 'data-k': 'shop', title: names }, sameShop(what) ? 'Level 4 is made in the standard shop, like the motor of the rival. Your own machines work at the other levels.' : missionOf(what) ? 'The campaign is made in the standard shop, like the motor of the chief engineer. Your own machines work in the other contracts.' : `Made in your workshop, with ${n}.`)];
     },
     change(f: (now: Workshop) => Workshop): boolean {
       const was = read(), v = f(was); if (v === was) return false; const s = JSON.stringify(v); take(v); try { localStorage.setItem(WORKSHOP_KEY, s); text = s; kept = true; } catch { kept = false; } tell(); return true;
