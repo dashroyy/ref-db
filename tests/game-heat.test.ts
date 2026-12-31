@@ -284,3 +284,8 @@ test('a wall that wears keeps its energy: the heat that went in is stored, lost 
   assert.ok(worn.worn > 0.3 && worn.worn < 1.5, `${worn.worn} mm worn`); assert.ok(worn.away > 0.25 * worn.into, 'a good part of the heat leaves with the char'); assert.ok(Math.abs(worn.miss) < 2e-4, `with wear ${worn.miss}`); assert.ok(worn.into > still.into && worn.stored < still.stored, 'a surface that is carried away stays cooler, so more heat goes in and less of it stays');
   assert.ok(Math.abs(thin.miss) < 2e-4, `a thin layer ${thin.miss}`); assert.ok(thin.out > 0 && thin.out > 10 * worn.out, 'through 3 mm some of it reaches the outside');
 });
+
+test('a bare metal case sends out little heat, so it gets hotter after the burn than one that is dull, and paint is no part of the sum', () => {
+  const d: MotorDesign = D, f = fire(d, { tempC: 20, holds: true }, burnBackOf(d)), at = (o: Partial<MotorDesign>, metal = metalOf(d).heat) => bondOf({ ...d, ...o }, f, metal).peak, bare = at({}), rough = at({ make: { route: 'lpbf' } as never }), dull = at({ caseMat: 'carbon' }); // the last with the heat data of the steel: only the surface differs
+  assert.ok(bare > rough && rough > dull, `${bare} ${rough} ${dull}`); assert.ok(bare - dull > 3 && bare - dull < 9, `${bare - dull}`); assert.equal(at({ paint: 'white' }), bare);
+});
