@@ -6,6 +6,7 @@
 //   lostOf(d, p)   what the motors of a plan are mostly lost to, for the step on Make
 //   blueOf(now)    which key at the foot of the bench is blue: blue is always the next step, so it is the one that the strip leads to
 //   blueAlone(h)   the same when the strip is not on the page: what is only to be read counts as read
+//   ringOf(now, s)  what gets the light after a while of nothing: the blue Next, the place itself, or “Show me”
 //   blueInSandbox(v) the same for a motor in the sandbox, where no strip leads
 //   keyToPress(keys) the key that Ctrl + Enter presses on the bench: the blue one
 //   metMoment(v)     the sound of a check: the first “Every line is met” of a contract is its own moment
@@ -133,6 +134,9 @@ const w0 = (h: Here) => !!h.nth && !!h.bid && h.bid.points < h.bid.rival;
 const toMake = ['#b-check[data-to=make]', '[data-go=make]'];
 /** Which of the two keys at the foot of the bench is blue. 'none': the next step is somewhere else, such as Next on the strip, a row, or a place on Make. */
 export const blueOf = (n: Now): 'check' | 'make' | 'range' | 'none' => (n.next ? 'none' : n.at === toMake ? 'make' : n.at[0] === '#b-check' ? 'check' : n.at[0] === '#b-range' ? 'range' : 'none');
+/** What gets the quiet light when nobody has done anything for a while. It is the next step itself: the blue Next of the strip while there is only something to read, else the place that the strip speaks of, and
+ * “Show me” only when that place is out of sight or has to be swept over. `sees`: the place can be seen now; null: it is not on the page. */
+export const ringOf = (n: Now, sees: boolean | null): 'next' | 'place' | 'show' | null => (n.next ? 'next' : sees === null ? null : sees && !n.sweep ? 'place' : 'show');
 /** Without the strip nobody presses its Next. So there the key is the one that the strip would lead to once all that is only to be read has been read: the same rule, with or without it. */
 export function blueAlone(h: Here): ReturnType<typeof blueOf> { let q: Here = { ...h, seen: [...h.seen, 'decision'] }; /* nobody names the decision of a campaign order there but its card, so no key waits for it */ for (let i = 0; i < 6; i++) { const n = pathOf(q); if (!n.next) return blueOf(n); q = n.mark ? { ...q, seen: [...q.seen, n.mark] } : { ...q, read: true }; } return 'none'; }
 /** In the sandbox no strip leads, and the blue key is the one that the line above the keys talks about. Not checked, or changed since: the check. Checked and sound: a draft that the helper made for the

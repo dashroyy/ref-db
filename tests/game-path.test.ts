@@ -12,7 +12,7 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
 import { accepted, mayLose, sentBack } from '../src/lib/game/score.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
-import { LANDING, MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, deliverBlue, counter, followed, keyToPress, lostOf, metMoment, pathOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { LANDING, MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, deliverBlue, counter, followed, keyToPress, lostOf, metMoment, pathOf, ringOf, type Here, type Lost } from '../src/lib/game/path.ts';
 import { choicesOf as rowsOf } from '../src/lib/game/options.ts';
 import { choicesOf as groupsOf } from '../src/lib/game/making.ts';
 import { fieldsOf } from '../src/lib/game/contract.ts';
@@ -64,6 +64,11 @@ test('a batch that the customer would hardly take is told before everything else
   }
   // whenever it is more likely than not that the batch comes back, more are lost on average than the customer takes. So this rule tells every such batch, and those just before it
   for (const qty of [1, 6, 8, 12, 20, 21, 30, 60]) for (let s = 0; s <= 1; s += 0.01) { const p = sentBack(s, qty); assert.ok(p >= 0 && p <= 1); if (p > 0.5) assert.ok(s * qty > mayLose(qty), `${qty} ${s}`); } let n = 0, seed = 1; const dice = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 4e4; i++) { let k = 0; for (let j = 0; j < 8; j++) k += +(dice() < 0.18); n += +!accepted({ qty: 8 }, k); } assert.ok(Math.abs(n / 4e4 - sentBack(0.18, 8)) < 0.01);
+});
+
+test('after a while of nothing the light goes to the next step itself: the blue Next, else its place, and “Show me” only for a place out of sight', () => {
+  for (const h of all()) { const q = pathOf(h); for (const sees of [true, false, null]) { const r = ringOf(q, sees); assert.equal(r === 'next', !!q.next, q.say); if (!q.next) assert.equal(r, sees === null ? null : sees && !q.sweep ? 'place' : 'show', q.say); } if (blueOf(q) !== 'none') assert.equal(ringOf(q, true), 'place', 'a blue key that is in sight has the light itself'); }
+  assert.match(strip, /const which = ringOf\(now, e \? !!seen\(e\) : null\)/); assert.match(page, /#glow::before, \.ring:not\(svg \*\)::before, \.decides-row::after \{/, 'one look for the light, the row and the tour');
 });
 
 test('blue is the next step: the key at the foot that the strip leads to, and none when it leads somewhere else', () => {
