@@ -46,8 +46,8 @@ the end of its life. Agree it before detail design starts. Every margin on the d
 | Assembly cycles | Thread wear, inserts, seal reuse | Assumed to be one |
 | Storage life and conditions | Elastomer ageing, corrosion, compression set | Treated as packaging |
 
-**If an input is unknown, write the assumption on the sheet with a name against it.** An assumption with an owner
-gets challenged. A blank gets filled in, without a record, by whoever does the drawing.
+**If an input is unknown, write the assumption on the sheet with a name against it.** An assumption with an owner is
+challenged. Whoever does the drawing fills in a blank, without a record.
 
 ## Count the cycles honestly
 
@@ -78,11 +78,11 @@ $$
 N_\text{eq} = \sum_i n_i \left(\frac{S_i}{S_\text{ref}}\right)^{m}
 $$
 
-Here $n_i$ is the count of event $i$ and $S_i$ its stress range (or pressure range, where stress is proportional to
+Here $n_i$ is the count of event $i$ and $S_i$ is its stress range (or pressure range, where stress is proportional to
 pressure). The slope is approximately 3 for welded joints and 5 to 10 for smooth parent metal. A steep slope makes the
-largest events count most: the proof test is often more than half of the damage of a single-use case, and
-low-pressure leak checks are almost nothing. The scatter factor of the programme then multiplies $N_\text{eq}$ into
-the life that analysis or test must show ([Fatigue](../fatigue/#variable-loads-miners-rule)).
+largest events count most: the proof test is often more than half of the damage of a single-use case, and low-pressure
+leak checks are almost nothing. The scatter factor of the programme then multiplies $N_\text{eq}$ into the life that
+analysis or test must show ([Fatigue](../fatigue/#variable-loads-miners-rule)).
 
 <Adv label="Rainflow counting of a measured history">
 
@@ -94,15 +94,15 @@ rainflow counting finds each closed loop. The metal remembers the large loop: af
 large loop as if the small cycle had not happened.
 
 The three-point rule: take the peaks and valleys in order. When the latest range is at least as large as the range
-before it, that earlier range is a cycle; remove it and continue. Ranges left at the end are half cycles. The largest
+before it, that earlier range is a cycle. Remove it and continue. Ranges left at the end are half cycles. The largest
 cycle always runs from the lowest to the highest value in the history, even when they are far apart in time.
 
 <RainflowLoops />
 
-The result is a list of ranges with their counts, which go into the equivalent-cycle sum or into Miner's rule with
-the S–N curve. Mean-stress correction, where it matters, is applied to each cycle ([Fatigue](../fatigue/#mean-stress)).
-The **Rainflow** tab of the calculator gives the range, the mean and the count of each group of cycles, and copies
-them as a table for a spreadsheet.
+The result is a list of ranges with their counts, which go into the equivalent-cycle sum or into Miner's rule with the
+S–N curve. Where it matters, apply the mean-stress correction to each cycle ([Fatigue](../fatigue/#mean-stress)). The
+**Rainflow** tab of the calculator gives the range, the mean and the count of each group of cycles. It also copies them
+as a table for a spreadsheet.
 
 </Adv>
 
@@ -131,11 +131,11 @@ A_\text{peak} = \frac{\pi (1 + e)\, v}{2\tau}
 $$
 
 The peak depends on the pulse duration as much as on the height. A hard floor gives a few milliseconds and very high
-accelerations; a cushion or a sprung cradle gives tens of milliseconds. Specify the handling limit (in g) that the
-motor, its grain and its igniter accept, and design the cradles and containers to keep inside it. MIL-STD-810 Method
-516 gives shock tests, and Method 514 vibration for transport ([Random vibration](../../verify/random-vibration/)).
-[Handling & transport](../../verify/handling-and-transport/) sizes the cradles and the lifts, and the response of
-the parts on mounts.
+accelerations. A cushion or a sprung cradle gives tens of milliseconds. Specify the handling limit (in g) that the
+motor, its grain and its igniter accept. Design the cradles and containers to keep inside it. MIL-STD-810 Method 516
+gives shock tests, and Method 514 gives vibration tests for transport
+([Random vibration](../../verify/random-vibration/)). [Handling & transport](../../verify/handling-and-transport/) sizes
+the cradles and the lifts, and the response of the parts on mounts.
 
 <Adv label="Calculator and worked example: the life of the case">
 
@@ -151,16 +151,16 @@ counts, the scatter factor of 4, the drop height and the handling limit of 30 g 
 
 1. **The pressure events.** One proof test at 11 MPa (1.1 × MEOP), four leak checks at 0.7 MPa
    ([Leak testing](../../make/leak-testing/)), and one flight at MEOP. That is six pressure cycles.
-2. **Equivalent cycles.** With $m = 3$ for the welds, the life is **2.33 MEOP cycles**. The proof test is **57%** of
-   it; the four leak checks together are 0.0014. With $m = 8$ for smooth parent metal, it is 3.14: the steeper slope
-   makes the proof count more.
+2. **Equivalent cycles.** With $m = 3$ for the welds, the life is **2.33 MEOP cycles**. The proof test is **57%** of it.
+   The four leak checks together are 0.0014. With $m = 8$ for smooth parent metal, it is 3.14: the steeper slope makes
+   the proof count more.
 3. **The life to show.** With a scatter factor of 4, the analysis must show **9.33 MEOP cycles**. The
    [NDT](../../make/ndt/#worked-example-can-ndt-clear-the-d6ac-case) page found 70 cycles of growth from the largest
    flaw that ultrasonic testing can miss: 7.5 times this requirement, at room-temperature toughness. The duty cycle and the inspection are two halves
    of one argument.
 4. **Rainflow of the pressure history.** The real flight has an ignition peak of 10.4 MPa and small oscillations. The
-   history 0, 11, 0, 0.7, 0, 0.7, 0, 0.7, 0, 0.7, 0, 10.4, 9.2, 10, 9.4, 10, 0 (MPa) gives **8 cycles**: 11, 10.4, four of
-   0.7, 0.8 and 0.6 MPa. The equivalent life is **2.46** MEOP cycles. The ignition peak adds 0.125; the two
+   history 0, 11, 0, 0.7, 0, 0.7, 0, 0.7, 0, 0.7, 0, 10.4, 9.2, 10, 9.4, 10, 0 (MPa) gives **8 cycles**: 11, 10.4, four
+   of 0.7, 0.8 and 0.6 MPa. The equivalent life is **2.46** MEOP cycles. The ignition peak adds 0.125. The two
    oscillations add 0.0007. The largest cycles control the damage.
 5. **Temperature.** Ten years in storage is approximately **3650 daily cycles**. They do not load the case wall, but
    they load the bond between the insulation and the propellant, the seals and the closure bolt preload. Each needs its
@@ -182,8 +182,9 @@ against it.
   later small cycles more damaging, or an overload can slow crack growth.
 - **One S–N slope** and no endurance limit. Real curves bend, and the slope changes with the detail.
 - **Rainflow without mean stress.** Apply a mean-stress correction to each cycle where it matters. The Rainflow tab of the calculator (ADVANCED) gives the mean of each cycle for this.
-- **A rigid body on a half-sine pulse** for the drop. A part on a flexible mount can amplify the shock; use a shock
-  response spectrum for components ([Handling & transport](../../verify/handling-and-transport/#drops-and-the-shock-response)).
+- **A rigid body on a half-sine pulse** for the drop. A part on a flexible mount can amplify the shock. Use a shock
+  response spectrum for components
+  ([Handling & transport](../../verify/handling-and-transport/#drops-and-the-shock-response)).
 - **Fatigue is not fracture.** For few cycles at high stress, the life comes from crack growth from the largest flaw
   that inspection can miss ([Leak before break](../../verify/leak-before-break/)).
 

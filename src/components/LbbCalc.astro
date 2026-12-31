@@ -196,7 +196,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
       out.push(['', `Irwin's simple screen (a flat-plate through crack with c = t) gives c<sub>crit</sub>/t = ${f(g.irwin / t, 2)}: ${g.irwin >= t ? 'leak' : 'break'}. This is the check on the case-sizing page.`]);
       if (g.a / t > 0.8) out.push(['', `Beyond a/t = 0.8 the Newman–Raju fit is extrapolated; the last ${f((1 - 0.8) * 100, 0)}% of the wall is approximate.`]);
       if (g.critMode === 'collapse') out.push(['', 'The through crack is limited by plastic collapse, not fracture: this material is tough enough that the ligament yields before it tears.']);
-      if (leak) out.push(['warn', 'A leak only helps if it is harmless and noticed. In a burning motor, hot gas through the wall usually is the failure: leak-before-break earns its keep on the proof-test stand and in long-life pressure vessels.']);
+      if (leak) out.push(['warn', 'A leak only helps if it is harmless and noticed. In a burning motor, hot gas through the wall usually is the failure: leak-before-break is useful on the proof-test stand and in long-life pressure vessels.']);
       notes.innerHTML = out.map(([c, x]) => `<li class="${c}">${x}</li>`).join('');
       drawWall(g, t, leak);
       drawFail(i, g, leak);

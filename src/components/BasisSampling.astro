@@ -35,7 +35,7 @@ const steps = [
   },
   {
     ms: ALLOW.ms[3],
-    html: `<b>More tests buy allowable.</b> The mean basis value goes from ${s5.meanBasis.toFixed(1)} to ${s30.meanBasis.toFixed(1)} MPa with 25 more tests: ${(s30.expect - s5.expect).toFixed(1)} MPa on average, about ${Math.round((100 * (s30.expect - s5.expect)) / mu)} % of the strength. Plan the number of tests from the value of the allowable, and test several lots: one lot gives a scatter that is too small.`,
+    html: `<b>More tests give a higher allowable.</b> The mean basis value goes from ${s5.meanBasis.toFixed(1)} to ${s30.meanBasis.toFixed(1)} MPa with 25 more tests: ${(s30.expect - s5.expect).toFixed(1)} MPa on average, about ${Math.round((100 * (s30.expect - s5.expect)) / mu)} % of the strength. Plan the number of tests from the value of the allowable, and test several lots: one lot gives a scatter that is too small.`,
   },
 ];
 ---

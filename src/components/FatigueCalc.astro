@@ -54,7 +54,7 @@ const ROWS = [
           <label>Notch radius (mm)<input name="r" type="number" min="0.01" step="any" value="2" /></label>
         </div>
         <p class="hint">Section size is the diameter of a rotating round bar. For a round bar that does not rotate, use 0.37 d. For a rectangle h × b in bending, use 0.808 √(hb) (Shigley, Table 6-3).</p>
-        <p class="hint">For combined loading, enter von Mises equivalent stresses and choose bending. Stresses below are nominal; the notch factor is applied to both amplitude and mean.</p>
+        <p class="hint">For combined loading, enter von Mises equivalent stresses and choose bending. Stresses below are nominal. The notch factor is applied to both amplitude and mean.</p>
       </fieldset>
       <fieldset>
         <legend>Load spectrum, per service life</legend>
@@ -108,9 +108,9 @@ const ROWS = [
     </div>
   </div>
   <div class="calc-foot">
-    Stress-life screening: Marin factors and Peterson notch sensitivity are correlations; the S-N curve is a Basquin
+    Stress-life screening: Marin factors and Peterson notch sensitivity are correlations. The S-N curve is a Basquin
     estimate between f·S<sub>ut</sub> at 10³ cycles and S<sub>e</sub>. In bending f is Shigley's fraction for steels
-    (0.90 to 0.78) and 0.9 for other alloys; in axial loading f is 0.75. Miner's rule ignores load sequence. Fatigue
+    (0.90 to 0.78) and 0.9 for other alloys. In axial loading f is 0.75. Miner's rule ignores load sequence. Fatigue
     scatter is a factor of ten in life: a fatigue-critical part is qualified by test.
   </div>
   <script type="application/json" data-mats set:html={JSON.stringify(MATS)}></script>

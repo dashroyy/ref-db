@@ -18,7 +18,7 @@ import OverAgeing from '../../../components/OverAgeing.astro';
 import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
-  <div><b>In one line</b>Each temper code and heat treatment is a position on a small number of diagrams. Learn the diagrams and the designations stop being arbitrary.</div>
+  <div><b>In one line</b>Each temper code and heat treatment is a position on a small number of diagrams. When you know the diagrams, the designations are no longer arbitrary.</div>
   <div><b>Then</b><a href="../../materials/selection/">Material selection</a> · <a href="../../materials/specification/">Material specs</a></div>
   <div><b>Related</b><a href="../../materials/residual-stress/">Residual stress</a> · <a href="../../make/welding/">Welding</a> · <a href="../../materials/allowables/">Allowables</a></div>
 </div>
@@ -27,11 +27,11 @@ import Adv from '../../../components/Adv.astro';
 
 The same steel can be soft enough to machine, hard enough to cut glass, or tough enough to contain a motor. Only the
 heat treatment is different. The same aluminium alloy can be strong and crack in a damp store, or a little weaker and
-safe. The datasheet gives one condition; your part gets the condition that its processing gave it.
+safe. The datasheet gives one condition. Your part gets the condition that its processing gave it.
 
-The designer controls this through a few lines on the drawing: the material specification and its condition, the
-heat treatment, the hardness or strength to verify, and the limits on later heat. Each line makes sense once you can
-see which diagram it refers to.
+The designer controls this through a few lines on the drawing: the material specification and its condition, the heat
+treatment, the hardness or strength to verify, and the limits on later heat. Each line makes sense when you can see
+which diagram it refers to.
 
 <Analogy title="Cooking, not chemistry">
   Bread, toast and a burnt crust are the same flour. The recipe and the oven, not the ingredients, decide which one
@@ -79,9 +79,9 @@ dislocations from moving makes the metal stronger, and usually less ductile.
 | Face-centred cubic (FCC) | Aluminium, nickel, copper, austenitic stainless steel | No transition; tough at cryogenic temperatures |
 | Hexagonal close-packed (HCP) | Titanium (α), magnesium, zinc | Fewer slip systems: properties change with direction (texture) in plate and forgings |
 
-**The most important result:** a BCC steel that is tough at room temperature can break in a brittle way when cold.
-FCC metals do not do this, which is why cryogenic hardware uses aluminium, austenitic stainless steel and nickel
-alloys. Nickel at 9% moves the transition of a ferritic steel far enough down to use it for liquefied natural gas.
+**The most important result:** a BCC steel that is tough at room temperature can break in a brittle way when cold. FCC
+metals do not do this. Thus cryogenic hardware uses aluminium, austenitic stainless steel and nickel alloys. Nickel at
+9% moves the transition of a ferritic steel far enough down to use it for liquefied natural gas.
 
 ## The six ways to make a metal stronger
 
@@ -100,8 +100,8 @@ toughness or ductility for strength.
 
 ## Iron and carbon
 
-The iron–carbon diagram is the map underneath every steel. Carbon content sets which phases can exist; temperature
-sets which of them do. The important points:
+The iron–carbon diagram is the map underneath every steel. Carbon content sets which phases can exist. Temperature sets
+which of them do. The important points:
 
 - **Austenite (γ, FCC)** dissolves up to 2.1% carbon. All hardening of steel starts by heating into austenite.
 - **Ferrite (α, BCC)** dissolves almost no carbon (0.022%). On slow cooling, the carbon leaves as **cementite**
@@ -125,8 +125,8 @@ austenite needs to change at each temperature.
   to body-centred tetragonal. It is very hard and very brittle. It starts to form at the **Ms** temperature.
 - **Hardness comes from carbon.** Fully martensitic steel has approximately $35 + 50\,C$ HRC (for 0.1 to 0.6% C).
   Alloying does not increase it.
-- **Hardenability comes from alloying.** Chromium, molybdenum, nickel and manganese move the curves to the right, so
-  a thick section or a slower (oil or gas) quench still makes martensite at its centre. The Jominy test (ASTM A255)
+- **Hardenability comes from alloying.** Chromium, molybdenum, nickel and manganese move the curves to the right. Thus a
+  thick section or a slower (oil or gas) quench still makes martensite at its centre. The Jominy test (ASTM A255)
   measures it. This is why 4340 hardens through a thick forging and a plain carbon steel of the same carbon does not.
 - **Quenching is violent.** The surface turns to martensite first and the core later, with a volume increase each
   time. Sharp corners, sudden changes of section and holes near edges cause quench cracks and distortion.
@@ -136,7 +136,7 @@ austenite needs to change at each temperature.
 ## Tempering
 
 As-quenched martensite is too brittle to use. **Tempering** reheats it below Ac1, so that fine carbides form and the
-lattice relaxes. Strength and hardness decrease; toughness increases. Time and temperature trade against each other
+lattice relaxes. Strength and hardness decrease. Toughness increases. Time and temperature trade against each other
 through the Hollomon–Jaffe parameter:
 
 $$
@@ -150,8 +150,8 @@ tempers with the same $P$ give approximately the same hardness. Three results fo
   to the temper. If its parameter is near the temper's, the strength decreases. Keep later heat a margin below the
   temper temperature (often 15 to 30 °C).
 - **Some temperature ranges are brittle.** Tempering at approximately 250 to 400 °C can cause tempered-martensite
-  embrittlement, and slow cooling through approximately 375 to 575 °C can cause temper embrittlement in some steels.
-  The material specification sets the temper to avoid them.
+  embrittlement. Slow cooling through approximately 375 to 575 °C can cause temper embrittlement in some steels. The
+  material specification sets the temper to avoid them.
 - **Double tempering** changes retained austenite to martensite in the first temper and tempers that martensite in
   the second.
 
@@ -191,8 +191,8 @@ Twice the depth needs four times the time. Three processes on the drawing follow
   strength. Heat-treat in vacuum or a protective atmosphere, leave material to machine off, and state the allowed
   depth on the drawing.
 - **Hydrogen embrittlement.** Hydrogen enters high-strength steel from plating, pickling, welding or corrosion, and
-  causes delayed brittle fracture under stress. Steels of about 1000 MPa (31 HRC) and above get a bake soon after
-  plating (ISO 9588, ASTM B850), so the hydrogen diffuses out before it does damage. The risk is highest above
+  causes delayed brittle fracture under stress. Steels of approximately 1000 MPa (31 HRC) and above get a bake soon
+  after plating (ISO 9588, ASTM B850), so the hydrogen diffuses out before it does damage. The risk is highest above
   approximately 39 HRC (1200 MPa) ([Coatings](../../materials/coatings/#hydrogen-embrittlement)).
 
 <Adv label="Metal families, calculator and worked example">
@@ -219,9 +219,9 @@ for. A metal added to the library appears here.
 - **Carbon sets the hardness; alloying sets the depth.** The as-quenched hardness depends on the carbon. Cr, Mo and
   Ni let a thick section harden through. British Standard bar is specified with a **limiting ruling section**: the
   largest section that reaches the properties of its condition.
-- **Weldability falls as carbon equivalent rises.** $CE = C + Mn/6 + (Cr + Mo + V)/5 + (Ni + Cu)/15$. Above about 0.45,
-  weld only with preheat, a qualified procedure and a post-weld heat treatment.
-- **Hydrogen embrittlement** above about 1000 MPa: bake after plating
+- **Weldability falls as carbon equivalent rises.** $CE = C + Mn/6 + (Cr + Mo + V)/5 + (Ni + Cu)/15$. Above
+  approximately 0.45, weld only with preheat, a qualified procedure and a post-weld heat treatment.
+- **Hydrogen embrittlement** above approximately 1000 MPa: bake after plating
   ([Drawing frame & notes](../../drawing/drawing-frame/) writes the note).
 - **These steels are BCC.** They have a ductile-to-brittle transition: test the impact energy at the lowest service
   temperature.
@@ -237,13 +237,14 @@ Chromium of at least 10.5% forms a thin oxide film that heals itself in air. The
 | Precipitation-hardening | Martensite with precipitates | Yes | Ageing (H900 to H1150) | 17-4PH, 15-5PH, 13-8Mo, Custom 465, FV520B | Fittings, actuators, shafts, fasteners |
 | Duplex | Half FCC, half BCC | Yes | Solid solution | 2205, 2507 (super duplex) | Seawater and chloride service |
 
-- **The H number of a PH stainless is its ageing temperature in °F.** H900 (482 °C) is the strongest and least tough;
+- **The H number of a PH stainless is its ageing temperature in °F.** H900 (482 °C) is the strongest and least tough.
   H1025 (552 °C) and H1150 (621 °C) trade strength for toughness and stress-corrosion resistance. 15-5PH and 13-8Mo are
   cleaner, tougher versions of 17-4PH for fracture-critical parts.
-- **Sensitisation.** Between about 450 and 850 °C, chromium carbides form at the grain boundaries of an austenitic
-  steel, and the chromium-poor zone beside them corrodes. Use the low-carbon (L) grades or the stabilised grades (321,
+- **Sensitisation.** Between approximately 450 and 850 °C, chromium carbides form at the grain boundaries of an
+  austenitic steel, and the chromium-poor zone beside them corrodes. Use the low-carbon (L) grades or the stabilised
+  grades (321,
   347) for welded parts.
-- **Pitting resistance** grows with $PREN = Cr + 3.3\,Mo + 16\,N$ (mass %): about 18 for 304, 25 for 316, 35 for
+- **Pitting resistance** grows with $PREN = Cr + 3.3\,Mo + 16\,N$ (mass %): approximately 18 for 304, 25 for 316, 35 for
   2205 and above 40 for 2507.
 - **Passivate after machining** (ASTM A967 or AMS 2700) to remove free iron from the surface.
 - **Austenitic threads gall.** Use a lubricant, or a different material for the nut or insert
@@ -251,13 +252,14 @@ Chromium of at least 10.5% forms a thin oxide film that heals itself in air. The
 
 ### Duplex and super duplex
 
-A duplex steel is about half austenite and half ferrite. The ferrite gives about twice the yield strength of 316L and
-much better resistance to chloride stress-corrosion cracking; the austenite gives toughness and weldability.
+A duplex steel is approximately half austenite and half ferrite. The ferrite gives approximately twice the yield
+strength of 316L and much better resistance to chloride stress-corrosion cracking. The austenite gives toughness and
+weldability.
 
-- **Keep it below about 250–300 °C.** The ferrite embrittles slowly between about 300 and 500 °C, fastest near 475 °C. Duplex is
-  not a hot-structure material.
+- **Keep it below approximately 250–300 °C.** The ferrite embrittles slowly between approximately 300 and 500 °C,
+  fastest near 475 °C. Duplex is not a hot-structure material.
 - **Weld with a qualified procedure.** The heat input and the filler must keep the phase balance near 50/50 and avoid
-  sigma phase, which makes the weld brittle and less resistant to corrosion.
+  sigma phase. Sigma phase makes the weld brittle and less resistant to corrosion.
 - **Where it fits on a motor programme:** seawater and marine test equipment, coolant and process pipework, and
   chloride environments where 316L cracks.
 
@@ -272,20 +274,20 @@ much better resistance to chloride stress-corrosion cracking; the austenite give
 | 7xxx | Zinc | Ageing | 7075, 7050, 7010, 7020 | The strongest: frames, fittings, forgings |
 | Al-Li | Lithium | Ageing | 2195, 2050, 2099 | Lighter and stiffer launch-vehicle tanks |
 
-**Tempers.** O is annealed, H is work hardened, T is heat treated. T3 and T4 are naturally aged; T6 is peak aged;
-T73, T74 and T76 are over-aged for stress-corrosion resistance. A "51" after the temper (T351, T651, T7351) means that
-the plate was stretched to relieve the quench stresses, so it moves less when you machine it.
+**Tempers.** O is annealed, H is work hardened, T is heat treated. T3 and T4 are naturally aged. T6 is peak aged. T73,
+T74 and T76 are over-aged for stress-corrosion resistance. A "51" after the temper (T351, T651, T7351) means that the
+plate was stretched to relieve the quench stresses, so it moves less when you machine it.
 
 - **Stress corrosion in 7xxx T6** is worst in the short-transverse direction of thick plate and forgings. Use T73 or
   T7451 where the part has sustained stress in that direction.
-- **Welds lose the temper.** The weld zone of 6061-T6 has a third to a half less strength; most 2xxx and 7xxx alloys are
+- **Welds lose the temper.** The weld zone of 6061-T6 has a third to a half less strength. Most 2xxx and 7xxx alloys are
   not fusion welded at all (friction stir welding is the exception).
 - **Galvanic corrosion** against steel, stainless steel, titanium and carbon fibre: isolate and seal the joint
   ([Galvanic](../../materials/galvanic/)).
 
 ### Titanium alloys
 
-Titanium is HCP (α) below about 880 °C and BCC (β) above. Aluminium, oxygen and tin keep the α; vanadium,
+Titanium is HCP (α) below approximately 880 °C and BCC (β) above. Aluminium, oxygen and tin keep the α. Vanadium,
 molybdenum and iron keep the β.
 
 | Class | Grades | Use |
@@ -310,18 +312,17 @@ Nickel is FCC at all temperatures, with chromium for oxidation resistance. The t
 - **Solid solution:** Inconel 625 and 600, Hastelloy X, Nimonic 75. Formed and welded sheet for combustors, ducting,
   bellows and heat shields. No over-ageing.
 - **Precipitation of γ′ (Ni₃(Al,Ti)) or γ″ (Ni₃Nb):** Inconel 718, Waspaloy, Nimonic 80A, 90 and C263, Haynes 282.
-  Inconel 718 is the workhorse to about 650–700 °C: its γ″ forms slowly, so it welds without strain-age cracking.
-  It is solution treated, then aged in two steps (about 720 °C, then 620 °C). The γ′ alloys go hotter but crack on
-  welding.
+  Inconel 718 is the usual choice up to approximately 650–700 °C: its γ″ forms slowly, so it welds without strain-age
+  cracking. It is solution treated, then aged in two steps (approximately 720 °C, then 620 °C). The γ′ alloys go hotter
+  but crack on welding.
 
 The Nimonic alloys are the British line: Nimonic 75 sheet, 80A and 90 blades, bolts and springs, and C263 combustors
 and casings. Monel 400 and K-500 (nickel-copper) resist seawater and burn less readily in oxygen. Invar 36 hardly
 expands near room temperature.
 
-- **Superalloys work harden as you machine them.** Use sharp tools, positive cuts and constant feed; budget for slow
+- **Superalloys work harden as you machine them.** Use sharp tools, positive cuts and constant feed. Budget for slow
   machining ([Machining cost](../../make/cost/)).
-- **Inconel 718 is embrittled by high-pressure hydrogen.** Check the environment before you use it in hydrogen
-  service.
+- **High-pressure hydrogen embrittles Inconel 718.** Check the environment before you use it in hydrogen service.
 
 ### Copper alloys: beryllium copper, bronzes and brasses
 
@@ -345,17 +346,17 @@ expands near room temperature.
 The CZ numbers come from the withdrawn BS 2870 to BS 2875 and are still on many UK drawings and stock lists. The CW
 numbers are their EN replacements. [Designations](../../materials/designations/) gives the full cross-reference.
 
-- **Brass is copper with zinc,** 30 to 40% in most engineering brasses. Up to about 37% zinc it is one phase (α):
-  ductile and good for cold work and deep drawing. Above that it has a second phase (β): stronger and good for hot working, but less ductile. Lead
-  (about 2 to 3%) makes it machine freely.
-- **Dezincification.** In water, and most of all in seawater, a brass with more than about 15% zinc can lose its zinc
-  and leave weak, porous copper. Use a DZR, naval or aluminium brass for parts that are wet in service.
+- **Brass is copper with zinc,** 30 to 40% in most engineering brasses. Up to approximately 37% zinc it is one phase
+  (α): ductile and good for cold work and deep drawing. Above that it has a second phase (β): stronger and good for hot
+  working, but less ductile. Lead (approximately 2 to 3%) makes it machine freely.
+- **Dezincification.** In water, and most of all in seawater, a brass with more than approximately 15% zinc can lose its
+  zinc and leave weak, porous copper. Use a DZR, naval or aluminium brass for parts that are wet in service.
 - **Season cracking.** Cold-worked brass can crack under its own residual stress in ammonia or its compounds. Stress
   relieve cold-worked parts, and do not store them near ammonia.
 - **No copper alloys near double-base propellant.** Copper speeds up the decomposition of nitrate esters: see the
   copper rule on the [Propellant](../../motor/propellant/#what-may-touch-it-materials-compatibility) page.
-- **Beryllium copper is aged at about 315 °C** after a solution treatment near 790 °C. The temper letters give the
-  condition: TB00 solution treated, TD04 work hardened, TF00 aged, TH04 work hardened and aged.
+- **Beryllium copper is aged at approximately 315 °C** after a solution treatment near 790 °C. The temper letters give
+  the condition: TB00 solution treated, TD04 work hardened, TF00 aged, TH04 work hardened and aged.
 - **Beryllium dust and fume are toxic.** Machining, grinding and welding beryllium copper need extraction and controls
   under your health and safety procedures. Finished solid parts are safe to handle.
 - **Bronze bushes run against steel** without galling. Aluminium bronze, beryllium copper and copper-nickel-tin are the
@@ -372,11 +373,11 @@ The 300 mm motor's case is D6AC ([Case sizing](../../motor/case-sizing/)). The h
 illustrative. The criteria for this example only: later heat stays 25 °C below the temper, and the allowed
 decarburisation is 0.08 mm. Push **Load worked example** in the calculator to load these inputs.
 
-1. **On the diagram.** Slowly cooled, the steel is 41% ferrite and 59% pearlite: soft enough to form and machine.
-   Ac1 is **730 °C** and Ac3 **814 °C**. Ac3 + 30 to 60 °C gives 845 to 875 °C, but D6AC is austenitised hotter, at
-   about 870 to 925 °C (1600 to 1700 °F), to dissolve its carbides: use the value of the heat-treatment specification
-   (AMS 2759/2 or the material specification). Ms is **292 °C**. Fully
-   martensitic, it has approximately **58 HRC**: this is the hardness of the as-quenched case, before tempering.
+1. **On the diagram.** Slowly cooled, the steel is 41% ferrite and 59% pearlite: soft enough to form and machine. Ac1 is
+   **730 °C** and Ac3 **814 °C**. Ac3 + 30 to 60 °C gives 845 to 875 °C, but D6AC is austenitised hotter, at
+   approximately 870 to 925 °C (1600 to 1700 °F), to dissolve its carbides: use the value of the heat-treatment
+   specification (AMS 2759/2 or the material specification). Ms is **292 °C**. Fully martensitic, it has approximately
+   **58 HRC**: this is the hardness of the as-quenched case, before tempering.
 2. **The temper.** 565 °C for 4 h in total gives $P = 838 \times (20 + \log_{10} 4) = 17\,268$. This is the condition
    that the allowables of the case belong to ([Allowables](../../materials/allowables/)).
 3. **The insulation cure.** The case-bonded insulation cures at 160 °C for 6 h. Its parameter is 9000: the same as a
@@ -406,9 +407,9 @@ later processes, and the decarburisation limit.
   The heating rate also moves Ac1 and Ac3.
 - **One Hollomon–Jaffe constant.** $C$ depends on the carbon content, and the parameter does not apply to secondary
   hardening steels (high Mo, V or W) or to precipitation-hardened alloys. Use the tempering curves of the alloy.
-- **Diffusion into a semi-infinite solid** with a constant surface concentration and one diffusion coefficient. In
-  a thin wall, both surfaces change and the profiles meet. Carbon diffusion in austenite increases with carbon
-  content. Hydrogen in high-strength steel is slowed by traps.
+- **Diffusion into a semi-infinite solid** with a constant surface concentration and one diffusion coefficient. In a
+  thin wall, both surfaces change and the profiles meet. Carbon diffusion in austenite increases with carbon content.
+  Traps slow the hydrogen in high-strength steel.
 - **No grain size, inclusions or texture.** These come from the melting and working of the material, controlled by
   the material specification ([Material specs](../../materials/specification/)).
 

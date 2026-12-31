@@ -23,7 +23,7 @@ import Adv from '../../../components/Adv.astro';
 ## Why this matters
 
 Each flight motor case gets a hydrostatic proof test, empty, before it gets its insulation and propellant. It is the
-**acceptance test** of the case, with NDE and a leak check before and after it. The Air Force standard for the cases of
+**acceptance test** of the case, with NDT and a leak check before and after it. The Air Force standard for the cases of
 launch-vehicle motors (SMC-S-006) requires this sequence for each case. It is the last check between manufacture and a
 vessel that will hold an energetic load for years. A proof test finds:
 
@@ -32,7 +32,8 @@ vessel that will hold an energetic load for years. A proof test finds:
   workmanship and material quality".
 - **Leaks** at welds, bosses and seals.
 - **A large defect that inspection missed.** This is rare, but it occurs. The 260-inch SL-1 case broke during its
-  hydrotest, at about 56% of its proof pressure, at a weld defect that the inspection had not found (NASA TM X-1194).
+  hydrotest, at approximately 56% of its proof pressure. It broke at a weld defect that the inspection had not found
+  (NASA TM X-1194).
 
 **Nobody puts cracks into a flight case.** Most cases have no crack that matters, and they pass. Cracks are machined
 only into test specimens and into damage-tolerance test articles.
@@ -94,7 +95,7 @@ A life analysis of a metal case (a damage-tolerance or safe-life analysis) needs
   the worst orientation. SMC-S-006 uses this for metal motor cases and for the metal joints of composite cases, with a
   life factor of 4. It is the usual basis for a motor case. See [NDT](../../make/ndt/#damage-tolerance-the-life-from-the-flaw-that-ndt-can-miss).
 - **Proof-test logic.** The deepest crack that can survive the proof test. Some fracture-control plans for pressure
-  vessels accept it where NDE cannot find the critical crack. Use it only where your standard and your fracture-control
+  vessels accept it where NDT cannot find the critical crack. Use it only where your standard and your fracture-control
   plan accept it.
 
 <Adv label="Crack size formulas, calculator and worked example">
@@ -197,7 +198,7 @@ $$
 For the 85-litre example case at 11 MPa, water stores approximately **2.3 kJ**, and the elastic strain energy of the
 steel wall adds 5.2 kJ. The total is 7.6 kJ, which is approximately 2 g of TNT. The same test with nitrogen stores
 approximately **1.7 MJ**, which is approximately 0.4 kg of TNT: **more than 200 times more**. This is why proof tests
-are hydrostatic unless there is a very good reason, and why a pneumatic proof test needs special approval, remote
+are hydrostatic unless there is a very good reason. It is also why a pneumatic proof test needs special approval, remote
 operation and much larger exclusion zones.
 
 **Trapped air** is gas energy inside a hydrostatic test. It is most important in large tests at low pressure, where
@@ -280,7 +281,7 @@ compare each gauge reading with these values. Gauges near domes, bosses and weld
 
 <Aside type="caution" title="Screening, not a fracture-control plan">
   These tools use linear-elastic fracture mechanics with a constant geometry factor and growth data typical of the
-  class. A released proof-test case uses measured toughness and crack-growth data at the correct temperature and
+  class. A released proof-test analysis uses all of these: measured toughness and crack-growth data at the correct temperature and
   environment, surface-crack and embedded-crack solutions, crack growth during the proof cycle, sustained-load
   (environment-assisted) cracking, and the factors of the applicable standard.
 </Aside>
@@ -289,7 +290,7 @@ compare each gauge reading with these values. Gauges near domes, bosses and weld
   elastic-plastic methods.
 - **Composite cases** are not screened in this way. Their proof logic is about damage, stress rupture and acoustic
   emission, not one crack. SMC-S-006 also puts an upper limit on the proof pressure of a composite case, because a high
-  proof can break fibres that NDE cannot see. See [Composite cases](../../motor/composite-cases/).
+  proof can break fibres that NDT cannot see. See [Composite cases](../../motor/composite-cases/).
 
 <Adv label="Corrections from REF·DB v1">
 
@@ -307,7 +308,7 @@ compare each gauge reading with these values. Gauges near domes, bosses and weld
 ## References and further reading
 
 - SMC-S-006, *Solid Rocket Motor Case Design and Test*, US Air Force Space and Missile Systems Center (2008) (the
-  acceptance sequence of NDE, proof and leak check for each case, and the NDE crack size for the safe-life analysis).
+  acceptance sequence of NDT, proof and leak check for each case, and the NDE crack size for the safe-life analysis).
 - J. B. Esgar & J. E. Srawley, *Investigation of hydrotest failure of Thiokol Chemical Corporation 260-inch-diameter
   SL-1 motor case*, NASA TM X-1194 (1966).
 - C. F. Tiffany & J. N. Masters, "Applied Fracture Mechanics", in *Fracture Toughness Testing and its Applications*,

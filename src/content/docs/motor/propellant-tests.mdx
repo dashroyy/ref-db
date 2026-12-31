@@ -11,7 +11,7 @@ import Dogbone from '../../../components/Dogbone.astro';
 import PropTestCalc from '../../../components/PropTestCalc.astro';
 
 <div class="glance">
-  <div><b>In one line</b>A grain margin is only as good as the capability behind it. Test over the rates and temperatures of the loads, shift the tests onto one master curve, take a statistical lower bound, and correct it for the stress state, the pressure and the age. Each step down is modest; together they can take a grain that passes below zero.</div>
+  <div><b>In one line</b>A grain margin is only as good as the capability behind it. Test over the rates and temperatures of the loads, and shift the tests onto one master curve. Then take a statistical lower bound, and correct it for the stress state, the pressure and the age. Each step down is modest. But together, the steps can make a positive margin negative.</div>
   <div><b>Before this</b><a href="../propellant/#strength-and-strain-capability">Propellant: strength and strain capability</a> · <a href="../../materials/allowables/">Allowables</a></div>
   <div><b>Leads to</b><a href="../propellant-grain/#part-2-structural-integrity">Propellant grain</a>, where the allowable is used · <a href="../../verify/storage-ageing/">Storage & ageing</a>, for the end of life</div>
 </div>
@@ -32,8 +32,7 @@ import PropTestCalc from '../../../components/PropTestCalc.astro';
 ## The intuition: designing for the weather
 
 <Analogy title="Designing for the weather">
-  One thermometer reading does not tell you the climate. You collect readings over the seasons and the hours, put them
-  on one chart, and design the house for the cold extreme, not for the average. Propellant capability is the same:
+  One thermometer reading does not tell you the climate. You collect readings over the seasons and the hours, and put them on one chart. Then you design the house for the cold extreme, not for the average. Propellant capability is the same:
   tests over rates and temperatures, put on one master curve, and the design uses its lower bound at the condition of
   each load.
 </Analogy>
@@ -64,16 +63,16 @@ import PropTestCalc from '../../../components/PropTestCalc.astro';
 
 ## The tensile test
 
-- **The specimen.** The JANNAF test methods use a dogbone: wide tabs for the grips and a narrow gauge section
-  (CPIA Publication 21). Their quick Class C method takes the strain as the crosshead travel over an effective gauge
-  length of 68.5 mm; the more accurate methods measure the strain in the gauge section.
+- **The specimen.** The JANNAF test methods use a dogbone: wide tabs for the grips and a narrow gauge section (CPIA
+  Publication 21). Their quick Class C method takes the strain as the crosshead travel over an effective gauge length of
+  68.5 mm. The more accurate methods measure the strain in the gauge section.
 - **The strain rate** is the crosshead speed over the effective gauge length: 50 mm/min over 68.5 mm is 0.012 per
   second.
 - **The results:** the maximum stress $\sigma_m$, the strain $\varepsilon_m$ at it, the strain at break
   $\varepsilon_b$, and the initial modulus. The programme states which strain its margins use.
-- **The test matrix** goes from the coldest to the hottest condition of the motor, and from slow rates near those of a
-  cool-down to fast rates near those of ignition. A cold ignition is both fast and cold, so it needs fast tests at cold
-  temperatures.
+- **The test matrix** goes from the coldest to the hottest condition of the motor. It also goes from slow rates near
+  those of a cool-down to fast rates near those of ignition. A cold ignition is both fast and cold, so it needs fast
+  tests at cold temperatures.
 
 ## From the tests to a master curve
 
@@ -93,10 +92,10 @@ import PropTestCalc from '../../../components/PropTestCalc.astro';
 
 ## From the curve to an allowable
 
-- **Take a statistical lower bound:** the curve less $k$ times the scatter, with $k$ for the fraction and the
-  confidence that your programme specifies, as for the A- and B-basis values of metals
-  ([Allowables](../../materials/allowables/)). For a fitted curve the bound is wider away from the centre of the data,
-  so a load at the edge of the tests gets a larger $k$.
+- **Take a statistical lower bound:** the curve less $k$ times the scatter, with $k$ for the fraction and the confidence
+  that your programme specifies. This is the same as for the A- and B-basis values of metals
+  ([Allowables](../../materials/allowables/)). For a fitted curve, the bound is wider away from the centre of the data.
+  Thus a load at the edge of the tests gets a larger $k$.
 - **Correct for the stress state.** The bore is strained in two directions, and the biaxial capability is lower than the
   uniaxial. Strip-biaxial tests give the ratio.
 - **Correct for the age.** Use the capability at the end of life, from accelerated and real-time ageing and from
@@ -114,22 +113,22 @@ $$
 <PropTestCalc />
 
 **Master curve** shifts each test to its reduced rate, fits the curve, and reads it at a cold ignition and in cold
-storage, with a lower bound from the tolerance factor of the fit. **Allowable and margin** applies the corrections and
-the factor, and shows each step down from the curve to the allowable. The tests are illustrative, not a real
-propellant. The strain of the cold ignition is the cool-down strain, scaled from the storage temperature to the
-ignition temperature, plus the pressure strain: a warmer ignition temperature lowers the strain as well as the
-reduced rate. The corrections and the factor start blank: enter your own, or push **Load worked example**.
+storage. It also gives a lower bound from the tolerance factor of the fit. **Allowable and margin** applies the
+corrections and the factor, and shows each step down from the curve to the allowable. The tests are illustrative, not a
+real propellant. The strain of the cold ignition is the cool-down strain, scaled from the storage temperature to the
+ignition temperature, plus the pressure strain: a warmer ignition temperature lowers the strain as well as the reduced
+rate. The corrections and the factor start blank: enter your own, or push **Load worked example**.
 
 ## Worked example: an allowable for the 300 mm grain
 
 The tests are the eight illustrative tensile tests of the calculator, from 74 °C to −54 °C and from 0.5 to 500 mm/min.
 The shift uses $T_s = -20$ °C and the general WLF constants, as on the Propellant page. The loads are those of the
 [grain example](../propellant-grain/#worked-example-htpb-grain-in-the-d6ac-case): 16.1% at a cold ignition at −40 °C
-(10.4% from the cool-down from the stress-free 60 °C and 5.7% from the pressure),
-with a strain rate of about 2 per second, and 10.4% from the cool-down to −40 °C in storage over eight hours,
-$3.6 \times 10^{-6}$ per second. The values are **for this example only**: a biaxial ratio of 0.85, 75% of the
-capability left at the end of life (as on the [Storage & ageing](../../verify/storage-ageing/) page), no pressure
-credit, a factor of safety of 1.5, and the B-basis bound. Push **Load worked example**.
+(10.4% from the cool-down from the stress-free 60 °C and 5.7% from the pressure), with a strain rate of approximately 2
+per second, and 10.4% from the cool-down to −40 °C in storage over eight hours, $3.6 \times 10^{-6}$ per second. The
+values are **for this example only**: a biaxial ratio of 0.85, 75% of the capability left at the end of life (as on the
+[Storage & ageing](../../verify/storage-ageing/) page), no pressure credit, a factor of safety of 1.5, and the B-basis
+bound. Push **Load worked example**.
 
 1. **The shift.** At −40 °C, $\log_{10} a_T = 8.86 \times 20 / 81.6 = 2.17$, so the cold ignition is at a reduced rate of
    $2 \times 10^{2.17} = 297$ per second. The test at −40 °C and 500 mm/min is at $10^{1.26}$, and the fastest test, at
@@ -144,9 +143,9 @@ credit, a factor of safety of 1.5, and the B-basis bound. Push **Load worked exa
    $1.5 \times 16.1 = 24.2\%$. **MS = −0.06: the grain fails at a cold ignition.**
 6. **Cold storage passes.** The cool-down is at a reduced rate of $10^{-3.27}$, near the middle of the data: 42.3% on the
    curve, 38.7% as the bound, and 24.7% after the corrections, against 15.6%. MS = +0.58.
-7. **The ways back.** A credit of 1.10 for the pressure of ignition, from tests under pressure, gives +0.03. Tests near
-   the ignition rate would make the bound tighter. A warmer minimum firing temperature lowers both the strain and the
-   reduced rate of the ignition.
+7. **Ways to a positive margin.** A credit of 1.10 for the pressure of ignition, from tests under pressure, gives +0.03.
+   Tests near the ignition rate would make the bound tighter. A warmer minimum firing temperature lowers both the strain
+   and the reduced rate of the ignition.
 
 <Aside type="tip" title="What the example shows">
   The grain that passes at +0.64 on the grain page fails at −0.06 here, with the same strain and almost the same mean

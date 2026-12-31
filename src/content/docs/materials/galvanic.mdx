@@ -31,7 +31,7 @@ real risk to a motor that does nothing:
 - **Seal grooves and seal faces pit.** A pit across the path of an O-ring is a leak path
   ([O-ring design](../../seals/o-ring-design/)).
 - **Walls get thinner.** A thin case wall is designed with little margin. A local loss of a few tenths of a millimetre
-  can be a large part of it ([Case sizing](../../motor/case-sizing/)).
+  can be a large part of the wall ([Case sizing](../../motor/case-sizing/)).
 - **Bonds fail.** Corrosion under the edge of a bonded skirt or liner lifts the bond.
 
 ## The galvanic cell
@@ -42,8 +42,8 @@ Al → Al³⁺ + 3e⁻. On the cathode, the electrons reduce the oxygen in the w
 protected: it corrodes less than it would alone.
 
 Three conditions are necessary: two metals with different potentials, an electrical path between them, and an
-electrolyte that touches both. A film of condensed water with some salt in it is sufficient. Remove any one of the
-three, and the cell stops.
+electrolyte that touches both. A film of condensed water with some salt in it is sufficient. If you remove any one of
+the three, the cell stops.
 
 <Analogy title="A lemon battery">
   Push a copper coin and a zinc-plated nail into a lemon and connect them with a wire. The wire carries a current, and
@@ -93,9 +93,9 @@ active and much more anodic.
 
 ## The area ratio
 
-The voltage tells which metal corrodes. The **area ratio** tells how fast. In water, the cathode reaction is usually
-the reduction of dissolved oxygen, and the rate of this reaction is limited by the diffusion of oxygen to the cathode
-surface. Thus the cathode area sets the total current, and the anode area carries it:
+The voltage tells which metal corrodes. The **area ratio** tells how fast. In water, the cathode reaction is usually the
+reduction of dissolved oxygen. The diffusion of oxygen to the cathode surface limits the rate of this reaction. Thus the
+cathode area sets the total current, and the anode area carries it:
 
 $$
 i_a = i_c\,\frac{A_c}{A_a}
@@ -118,9 +118,9 @@ with $i$ in µA/cm², the equivalent weight $EW$ in g and the density $\rho$ in 
 
 ## Coatings, platings and carbon fibre
 
-- **Use the finish that is in contact.** A cadmium-plated steel bolt is cadmium for galvanic purposes. Cadmium and
-  zinc platings are sacrificial: they protect the steel and the aluminium around them while they last. Cadmium is
-  restricted by environmental regulations in many countries, and zinc-nickel or aluminium coatings often replace it.
+- **Use the finish that is in contact.** A cadmium-plated steel bolt is cadmium for galvanic purposes. Cadmium and zinc
+  platings are sacrificial: they protect the steel and the aluminium around them while they last. Environmental
+  regulations restrict cadmium in many countries, and zinc-nickel or aluminium coatings often replace it.
 - **Anodizing and paint are barriers,** not finishes with a potential. They work while they are intact. Damage at a
   fastener hole or an edge exposes the base metal.
 - **Coat the cathode, or both.** If only the anode is coated, a small damage in the coating becomes a small anode next
@@ -147,8 +147,8 @@ In order of preference:
    [Storage & ageing](../../verify/storage-ageing/).
 
 **Isolation and electrical bonding conflict.** A vehicle usually needs an electrical bond between its structural parts
-for static discharge, electromagnetic compatibility and lightning. Isolating every joint can break that bond. Design a
-bonding path (a strap or a defined contact area) that is compatible with its two parts, and protect it.
+for static discharge, electromagnetic compatibility and lightning. If you isolate every joint, you can break that bond.
+Design a bonding path (a strap or a defined contact area) that is compatible with its two parts, and protect it.
 
 ## Calculator
 
@@ -171,12 +171,12 @@ only.
    the design needs titanium or stainless fasteners (for strength at temperature, or for no magnetism), isolate them
    and install them wet.
 2. **The joint stack.** A titanium bolt, a 300-series stainless washer, the aluminium closure and the steel case flange.
-   In the **Joint stack** tab, the contacts of the stack are 0.20 V, **0.40 V** and 0.05 V. The washer on the
-   aluminium fails. The bolt shank also touches each part in its hole: titanium in the aluminium is **0.60 V** and
-   titanium in the steel flange is **0.55 V**. Both fail, so removing the washer does not help. With a cadmium-plated
-   steel bolt and washer, the stack contacts are 0, 0.05 and 0.05 V and the hole contacts are 0.05 and 0.10 V. The
-   joint passes even the harsh limit. A sleeve that isolates the bolt in its holes removes the hole contacts: tick
-   **Fastener sleeved or isolated in its holes** only when the drawing calls for that sleeve.
+   In the **Joint stack** tab, the contacts of the stack are 0.20 V, **0.40 V** and 0.05 V. The washer on the aluminium
+   fails. The bolt shank also touches each part in its hole: titanium in the aluminium is **0.60 V** and titanium in the
+   steel flange is **0.55 V**. Both fail, so removing the washer does not help. With a cadmium-plated steel bolt and
+   washer, the stack contacts are 0, 0.05 and 0.05 V and the hole contacts are 0.05 and 0.10 V. The joint passes even
+   the harsh limit. A sleeve that isolates the bolt in its holes removes the hole contacts: tick
+   **Fastener sleeved or isolated in its holes** only when the drawing specifies that sleeve.
 3. **The carbon-fibre skirt on the steel case.** The skirt of [Load paths](../../joints/load-paths/) is bonded to the
    D6AC case. Steel against carbon fibre is 0.85 V, which fails every environment. The design puts a glass-fibre ply
    between the two, and a fillet of sealant over the edge of the bond. If the edge seal is damaged, the **Area &

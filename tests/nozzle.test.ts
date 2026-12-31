@@ -179,7 +179,7 @@ test('the propellant and instability pages: the stay time and the L* of the 300 
   const At = (Math.PI / 4) * 50 ** 2, V = (bore: number) => (Math.PI / 4) * bore ** 2 * 1000, ms = (bore: number) => 1000 * stayTime(V(bore), At, 1540, 1.2), text = page('propellant'), more = page('combustion-instability');
   for (const row of [`gives ${ms(100).toFixed(1)} ms at ignition`, `the gas stays ${ms(300).toFixed(0)} ms`, `a pressure that is ${(100 * (1 - 0.97 ** (1 / 0.65))).toFixed(1)}% lower`, '$\\Gamma^2 = 0.421$']) assert.ok(text.includes(row), row); close(1494 / 1540, 0.97, 2e-4);
   assert.ok(more.includes(`has $L^* = ${(V(100) / At / 1000).toFixed(1)}$ m`)); close(10 ** (2 * 0.35), 5, 0.02, 'p^−2n over a decade');
-  assert.ok(more.includes(`the free volume grows nine times during the burn, but at 0.2 MPa the $L^*$ that is needed is ${((10 / 0.2) ** (2 * 0.35)).toFixed(0)} times that at 10 MPa`)); assert.equal(V(300) / V(100), 9);
+  assert.ok(more.includes(`the free volume grows nine times during the burn. But at 0.2 MPa the $L^*$ that is needed is ${((10 / 0.2) ** (2 * 0.35)).toFixed(0)} times that at 10 MPa`)); assert.equal(V(300) / V(100), 9);
 });
 
 const BTU = 1055.056 / (0.0254 ** 2 * (5 / 9)), INCH = 25.4, PSI = 0.006894757; // W/m²K in one Btu/s·in²·°R

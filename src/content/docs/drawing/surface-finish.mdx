@@ -121,11 +121,12 @@ is approximately 1.1 to 1.25 × Ra. Rz cannot be converted exactly: approximatel
 - **A periodic profile,** such as a turned surface, gets its cutoff from the mean spacing RSm of the marks, which is
   approximately the feed (ISO 4288 Table 3). RSm over 0.04 to 0.13 mm gives 0.25 mm, over 0.13 to 0.4 mm gives
   0.8 mm, and over 0.4 to 1.3 mm gives 2.5 mm.
-- **The comparison rule.** ISO 1302 and ISO 4288 use the **16% rule** as the default: the surface passes if no more
-  than 16% of the measured values are above the upper limit. ISO 4288 gives the sequence. A first value at or below
-  70% of the limit accepts. Three values below the limit accept. Otherwise, take six values: not more than one can be
-  above the limit. If two are above it, take twelve values: not more than two can be above the limit. For a lower
-  limit, such as Rmr, count the values below it. The **max rule** ("Ra max 0.4") accepts no value above the limit.
+- **The comparison rule.** ISO 1302 and ISO 4288 use the **16% rule** as the default: the surface passes if no more than
+  16% of the measured values are above the upper limit. ISO 4288 gives the sequence. If the first value is at or below
+  70% of the limit, the surface passes. If three values are below the limit, the surface passes. Otherwise, take six
+  values: not more than one can be above the limit. If two are above it, take twelve values: not more than two can be
+  above the limit. For a lower limit, such as Rmr, count the values below it. The **max rule** ("Ra max 0.4") accepts no
+  value above the limit.
 - **The default changed in 2021.** ISO 21920 replaced ISO 1302, ISO 4287 and ISO 4288. On a drawing to ISO 21920-1 the
   **max rule is the default**: "Ra 0.4" with no other sign accepts no value above 0.4. The 16% rule applies only if
   the callout has the symbol T16%. The symbol of the max rule is Tmax, and the "max" of ISO 1302 is no longer
@@ -179,24 +180,25 @@ wear in the first hours of operation, and the clearance increases. See [Fits & l
 ### Fatigue-critical fillets
 
 Fatigue cracks usually start at the surface. Machining marks are small notches. The surface factor of Marin
-([Fatigue](../../fundamentals/fatigue/)) decreases from approximately 0.86 for a ground surface with no grinding burn to
-0.68 for a machined surface on a 1280 MPa steel. The stronger the steel, the larger the effect. Put the lay along the
-principal stress, so that the marks are not across the load. Shot peening adds compressive residual stress ([Residual
-stress](../../materials/residual-stress/)), but it also makes the surface rougher. Peen after the last machining
-operation.
+([Fatigue](../../fundamentals/fatigue/)) shows the effect. On a 1280 MPa steel, it decreases from approximately 0.86 for
+a ground surface with no grinding burn to 0.68 for a machined surface. The stronger the steel, the larger the effect.
+Put the lay along the principal stress, so that the marks are not across the load. Shot peening adds compressive
+residual stress ([Residual stress](../../materials/residual-stress/)), but it also makes the surface rougher. Peen after
+the last machining operation.
 
-Grinding gives that benefit only when it is gentle. An abusive pass on hardened steel can burn the surface: a hard,
-brittle skin, a soft layer below it, and tension. The finish and the size are the same as for a good grind, so a finish
-check and a size check cannot find it.
+Grinding gives the higher surface factor only when it is gentle. An abusive pass on hardened steel can burn the surface:
+a hard, brittle skin, a soft layer below it, and tension. The finish and the size are the same as for a good grind, so a
+finish check and a size check cannot find it.
 
 <GrindBurn />
 
 On a ground fatigue-critical surface of high-strength steel, specify low-stress grinding to SAE AMS 2453 and a temper
 etch inspection (MIL-STD-867D or SAE AMS 2649). MIL-STD-866C also gives low-stress grinding limits for these steels, but
-it is inactive for new design. Do the etch before plating or peening, because these hide the burn. NASA-STD-6016C says
-that low-stress practice, such as SAE AMS 2453, should be used. For mission-critical spaceflight parts, it also requires
-a check for machining damage when the steel has very low toughness and the part is fatigue driven or has low margins.
-The check is an examination of production parts, such as a nital etch, or metallography of sample parts.
+it is inactive for new design. Do the etch before plating or peening, because these processes hide the burn.
+NASA-STD-6016C says that low-stress practice, such as SAE AMS 2453, should be used. For mission-critical spaceflight
+parts, NASA-STD-6016C also requires a check for machining damage. This check is required when the steel has very low
+toughness and the part is fatigue driven or has low margins. The check is an examination of production parts, such as a
+nital etch, or metallography of sample parts.
 
 ### Bonded and insulated surfaces
 
@@ -235,9 +237,9 @@ that need it, and use the general default for all other surfaces.
 
 - **The symbol** points to the surface, or to an extension line from it. The bar means that material removal is
   required (MRR). The circle means that material removal is not permitted (NMR).
-- **Position a** gives the requirement: the parameter, the rule if it is not the default, and the value. "Ra max 0.4"
-  is the form of ISO 1302 for the max rule; ISO 21920-1 has the symbols Tmax and T16% instead. "Ra 0.4" uses the
-  default rule of the standard on the drawing: 16% in ISO 1302, max in ISO 21920-1.
+- **Position a** gives the requirement: the parameter, the rule if it is not the default, and the value. "Ra max 0.4" is
+  the form of ISO 1302 for the max rule. ISO 21920-1 has the symbols Tmax and T16% instead. "Ra 0.4" uses the default
+  rule of the standard on the drawing: 16% in ISO 1302, max in ISO 21920-1.
 - **An upper and a lower limit** use U and L: "U Ra 0.8" and "L Ra 0.2".
 - **The filter** can be given before the parameter, for example "0.0025-0.8/Ra 0.4" for λs 2.5 µm and λc 0.8 mm.
 - **Position c** gives the process (for example "ground"), and **position d** gives the lay: = parallel to the plane
@@ -278,8 +280,9 @@ example only**. Push **Load worked example** to apply it.
    [Fatigue page](../../fundamentals/fatigue/#worked-example-an-actuator-bracket) lasts 4.0 service lives as machined.
    If the fillet is ground to Ra 0.4 µm, the surface factor increases from 0.68 to 0.86, and the life increases to
    **8.5 service lives**. This is true only for a gentle grind with no burn: with the Metcut endurance loss, a burned
-   fillet with the same Ra would last fewer lives than the machined fillet. The callout is
-   "MRR ground · Ra 0.4 · lay =", with the lay along the bracket, parallel to the bending stress, and a note for low-stress grinding and a temper etch.
+   fillet with the same Ra would last fewer lives than the machined fillet. The callout is "MRR ground · Ra 0.4 · lay
+   =", with a note for low-stress grinding and a temper etch. The lay is along the bracket, parallel to the bending
+   stress.
 5. **The aluminium ring on the steel attach ring.** This is the ⌀310 H7/s6 fit of the
    [Fits page](../fits-and-limits/#worked-example-four-fits-on-the-motor), with an interference of 118–202 µm at 20 °C.
    The two parts are turned to Ra 1.6 µm, which gives Rz of approximately 6.3 µm. On assembly, **10 µm** of the

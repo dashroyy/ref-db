@@ -25,7 +25,7 @@ const at = (e: number, fn: (n: number) => number) => Y(fn(10 ** e));
     <desc id="sl-desc">
       Log-log plot of strain amplitude against reversals to failure. The total curve is the sum of a shallow elastic
       line and a steep plastic line, which cross at the transition life. Left of it, at few large cycles, plasticity
-      dominates and checks are strain-based; right of it, at many small cycles, the elastic part dominates and checks are
+      dominates and checks are strain-based. Right of it, at many small cycles, the elastic part dominates and checks are
       stress-based. A bracket from 100 thousand cycles upwards marks most vibration of metal parts.
     </desc>
     <rect x={L} y={T} width={xt - L} height={H - T - BOT} fill="var(--rd-warn)" fill-opacity="0.08"></rect>
@@ -65,8 +65,8 @@ const at = (e: number, fn: (n: number) => number) => Y(fn(10 ** e));
   <figcaption>
     Strain amplitude is the sum of an elastic part, (σ′<sub>f</sub>/E)(2N)<sup>b</sup>, and a plastic part,
     ε′<sub>f</sub>(2N)<sup>c</sup>.
-    The plastic part falls much faster, so below the transition life plasticity governs and the check must be on
-    strain; above it the strain is almost all elastic, stress and strain are proportional, and the familiar S-N
+    The plastic part falls much faster. Thus, below the transition life, plasticity governs and the check must be on
+    strain. Above it, the strain is almost all elastic, stress and strain are proportional, and the familiar S-N
     approach applies. Random vibration of metal hardware sits far to the right.
   </figcaption>
 </figure>

@@ -61,7 +61,7 @@ const EVENTS = [
           <label>Rebound (0 to 1)<input name="e" type="number" min="0" max="1" step="any" value="0.5" /></label>
           <label>Allowed acceleration (g)<input name="glim" type="number" min="0.1" step="any" placeholder="your value" /></label>
         </div>
-        <p class="hint">A hard floor gives a pulse of a few milliseconds; a cushion or a sprung cradle gives tens. Rebound 0 is a dead stop, 1 a perfect bounce.</p>
+        <p class="hint">A hard floor gives a pulse of a few milliseconds. A cushion or a sprung cradle gives tens. Rebound 0 is a dead stop, 1 a perfect bounce.</p>
       </fieldset>
       <p class="hint example-note" data-example-note hidden></p>
     </form>
@@ -193,7 +193,7 @@ const EVENTS = [
       const shown = lastTable.slice(0, 12);
       rows.push({ dt: 'Rainflow table', dd: `<table class="rf-table"><thead><tr><th>Range</th><th>Mean</th><th>Cycles</th></tr></thead><tbody>${shown.map((k) => `<tr><td>${sig(k.range)}</td><td>${sig(k.mean)}</td><td>${f(k.count, k.count % 1 ? 1 : 0)}</td></tr>`).join('')}</tbody></table>${lastTable.length > shown.length ? `<small>${lastTable.length - shown.length} more rows: copy the table to see all of them</small>` : ''}` });
       const small = c.filter((k) => k.range < 0.2 * ref).reduce((a, k) => a + k.count * (k.range / ref) ** m, 0);
-      notes.push(['', `Ranges below 20% of the reference give ${f((small / eq) * 100, 1)}% of the damage. The largest cycles control it; an extra small cycle hardly matters, an extra large one does.`]);
+      notes.push(['', `Ranges below 20% of the reference give ${f((small / eq) * 100, 1)}% of the damage. The largest cycles control it. An extra small cycle hardly matters, but an extra large one does.`]);
       notes.push(['', 'Rainflow counts the closed loops of the stress–strain response. The largest cycle runs from the lowest to the highest value in the history, even if they are far apart in time.']);
       return () => {
         const H = 356, W = frame(H), L = 56, R = 14;

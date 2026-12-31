@@ -72,9 +72,9 @@ This has two direct results:
 
 - **Tube (internal-burning cylinder).** The port only becomes larger, so the burning area and the thrust increase
   until the end: **progressive**. It is simple and robust, but the peak pressure at the end of the burn sizes the case.
-- **Star.** The area of the points decreases while the circular region increases. You can balance these to get an
-  almost **neutral** thrust. The disadvantage is a **sliver** behind the star valleys, unless the design adds fillets or
-  sliver-filling inserts.
+- **Star.** The area of the points decreases, and the circular region increases. You can balance these two effects to
+  get an almost **neutral** thrust. The disadvantage is a **sliver** behind the star valleys, unless the design adds
+  fillets or sliver-filling inserts.
 - **Core plus radial slots (wagon wheel, and the slotted section of a finocyl).** A very large initial burning area for
   a high-thrust boost. It is usually **regressive** as the slots open. The spokes of a wagon wheel are structurally weak
   and can crack, and the loading of the case is low.
@@ -82,8 +82,8 @@ This has two direct results:
   propellant for the case, but low thrust. Also, the case wall behind the face has hot gas on it for the full burn. See
   [Shapes that change along the charge](#shapes-that-change-along-the-charge).
 
-- **BATES (stacked short tubes, ends burning).** The bore increases while the ends become smaller. The two effects
-  almost cancel.
+- **BATES (stacked short tubes, ends burning).** The bore increases, and the ends become smaller. The two effects almost
+  cancel.
 - **Dendrite.** A highly branched port: a very large burning area for a very thin web. It gives very high thrust for a
   very short time, and it is structurally the most fragile family.
 - **Conocyl and slotted grains.** Conical or slotted features make part of the burning front move along the axis. They
@@ -330,10 +330,10 @@ $$
 \;\approx\; \tfrac{3}{2}\,(\alpha_p - \alpha_c)\,|\Delta T|\,(m^2 - 1)
 $$
 
-The approximate form is within $\alpha_c |\Delta T|$ (approximately 0.1%) of the full form. The important term is
-$m^2$: **the bore strain increases with the square of the outer-to-bore ratio**. A grain with a small bore and a thick
-web gives the most propellant, but it is the most difficult grain to keep free of cracks. This is the main structural
-trade in grain design.
+The approximate form is within $\alpha_c |\Delta T|$ (approximately 0.1%) of the full form. The important term is $m^2$:
+**the bore strain increases with the square of the outer-to-bore ratio**. A grain with a small bore and a thick web
+gives the most propellant. But it is the most difficult grain to keep free of cracks. This is the main structural trade
+in grain design.
 
 The same analysis gives the radial tension that pulls the grain off the case at the bond. It uses the relaxed modulus
 $E$ of the propellant for this slow load:
@@ -424,9 +424,7 @@ why star points get large fillet radii and their own detailed analysis.
 
 <Aside type="caution" title="Screening, not qualification">
   These are long-cylinder, elastic, closed-form results. A real structural analysis of a grain uses viscoelastic finite
-  elements with measured relaxation data. It includes the grain ends and all geometric features, adds the damage over
-  the full thermal and handling history, includes ageing, and is validated against instrumented motors and analogue
-  tests.
+  elements with measured relaxation data. It includes the grain ends, all geometric features and ageing, and it adds the damage over the full thermal and handling history. Instrumented motors and analogue tests validate it.
 </Aside>
 
 - **Ends and terminations.** Bond stresses at the grain ends can be several times the values above

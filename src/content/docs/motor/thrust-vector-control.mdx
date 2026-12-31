@@ -11,7 +11,7 @@ import MovableNozzle from '../../../components/MovableNozzle.astro';
 import TvcCalc from '../../../components/TvcCalc.astro';
 
 <div class="glance">
-  <div><b>In one line</b>A movable nozzle steers by turning the thrust through a few degrees. Its flexible bearing carries the full blow-off load in thin rubber pads, and the actuators must turn it against the stiffest rubber, at the cold end.</div>
+  <div><b>In one line</b>A movable nozzle steers by turning the thrust through a few degrees. Its flexible bearing carries the full blow-off load in thin rubber pads. The actuators must turn the bearing against the stiffest rubber, at the cold end.</div>
   <div><b>Before this</b><a href="../nozzle/">Nozzle design</a></div>
   <div><b>Leads to</b><a href="../../verify/static-firing/">Static firing</a>, where the bearing turns under real heat and pressure</div>
 </div>
@@ -29,8 +29,7 @@ the torque that the actuators must give, and that torque can double at the cold 
 ## The intuition: a bridge bearing
 
 <Analogy title="The rubber pads under a bridge">
-  A bridge beam sits on pads of rubber with thin steel plates moulded in. The pads carry the weight of the bridge with
-  almost no movement, but they let the beam tilt and slide as it grows in the sun. The plates stop the rubber from
+  A bridge beam sits on pads of rubber with thin steel plates moulded in. The pads carry the weight of the bridge with almost no movement. But they let the beam tilt and slide when it grows in the sun. The plates stop the rubber from
   bulging out, so the pad is stiff in compression. Nothing stops the rubber from shearing, so the pad stays soft in
   shear. A flexible bearing is the same idea, wrapped onto a sphere round the pivot of the nozzle.
 </Analogy>
@@ -105,7 +104,7 @@ $$
 E_c = 4G\,(1 + S^2)
 $$
 
-in series with the bulk modulus of the rubber. A pad 1 mm thick and 30 mm wide has $S = 15$, and it is about 900
+in series with the bulk modulus of the rubber. A pad 1 mm thick and 30 mm wide has $S = 15$, and it is approximately 900
 times stiffer in compression than in shear. The bulge also shears the rubber at the bonded edges:
 
 $$
@@ -137,7 +136,7 @@ $k$ grows as $R^4$. The calculator takes each pad at its own radius.
 ### The shims
 
 The shims stop the rubber from bulging, so the rubber pulls them toward its free edges. In a long strip, each face of a
-shim adds an in-plane stress of about
+shim adds an in-plane stress of approximately
 
 $$
 \sigma_s \approx 0.75\,\sigma\,\frac{t_e}{t_s}
@@ -151,8 +150,8 @@ so there the shim is in hoop compression. Codes for bridge bearings size their s
 
 - **The total rubber thickness** $n\,t_e$ sets the strain from the turn and the spring torque. More rubber gives less
   strain and less torque, but more axial movement under the load.
-- **The pad thickness** $t_e$ sets the shape factor. For the same total rubber, thinner pads cut the bulge strain and
-  the axial movement, and the stiffness does not change. They need more shims.
+- **The pad thickness** $t_e$ sets the shape factor. For the same total rubber, thinner pads decrease the bulge strain
+  and the axial movement, and the stiffness does not change. They need more shims.
 - **The radius** $R$ and the width of the band give the area that carries the load, and the torque grows as $R^4$.
 
 ## The torque budget
@@ -235,7 +234,7 @@ shims, and a 12 kN actuator) are **for this example only**. Push **Load worked e
   The limit of the rubber came from the load, not from the turn. Thinner pads fixed it, and the torque did not change.
   The actuator is sized at the cold end, where the spring torque is twice the warm value. The misalignment that the
   tolerance stack holds to 0.45 mm uses only 2.4% of the angle here. A vehicle without thrust vector control cannot
-  trim at all, and on such a vehicle the same 0.45 mm goes straight into its dispersion.
+  trim at all, and on such a vehicle the same 0.45 mm goes directly into its dispersion.
 </Aside>
 
 ## Where this stops

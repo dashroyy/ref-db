@@ -14,16 +14,16 @@ import SmallStep from '../../../components/SmallStep.astro';
 import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
-  <div><b>In one line</b>A finite-element model answers only the question that you put into it. Select the simplest model that answers the real question, show that the mesh has converged, and check that the result obeys physics before anyone reads it.</div>
+  <div><b>In one line</b>A finite-element model answers only the question that you put into it. Select the simplest model that answers the real question. Show that the mesh has converged. Check that the result obeys physics before anyone reads it.</div>
   <div><b>Before this</b><a href="../../fundamentals/hand-calcs/">Hand calculations</a> · <a href="../fea-cards/">FEA material cards</a></div>
   <div><b>Used by</b><a href="../proof-testing/">Proof testing</a> · <a href="../margin-policy/">Margin policy</a></div>
 </div>
 
 ## Why this matters
 
-A finite-element model always gives a result, in colour, to four significant figures. If the result is correct depends
-on decisions that the contour plot does not show: what the model does not include, how fine the mesh is where it is
-important, what holds the model, and how the loads are applied. Most incorrect analyses are not caused by a solver
+A finite-element model always gives a result, in colour, to four significant figures. Whether the result is correct
+depends on decisions that the contour plot does not show: what the model does not include, how fine the mesh is where it
+is important, what holds the model, and how the loads are applied. Most incorrect analyses are not caused by a solver
 failure. They are incorrect because the model answered a different question, and nobody checked.
 
 Two words help:
@@ -42,7 +42,7 @@ NASA-STD-7009 and ASME V&V 10 give the two processes for models whose results su
 
 ## From question to model
 
-Start with the question, for example the burst margin of the case, the seal-gap opening at the aft joint, a bolt load,
+Start with the question. Examples are the burst margin of the case, the seal-gap opening at the aft joint, a bolt load,
 or the natural frequency of a bracket. Then select the simplest model that can answer it:
 
 | Model | Good for | Does not include |
@@ -118,7 +118,7 @@ The **grid convergence index**, $\text{GCI} = 1.25\,|(f_2 - f_1)/f_1|\,/\,(r^p -
 
 - **Monotonic convergence.** The changes decrease and keep their sign. If they oscillate or increase, refine more, or
   look for a singularity. If the two finest meshes give the same result to the digits that you read, the result has
-  converged to those digits, but the method cannot give $p$ or the GCI.
+  converged to those digits. But the method cannot give $p$ or the GCI.
 - **The asymptotic range.** The observed order $p$ is near the theoretical order of the element, and
   $\text{GCI}_{32}/(r^p\,\text{GCI}_{21})$ is near 1. Meshes that are too coarse for the feature give results that
   look precise but are incorrect.
@@ -157,14 +157,14 @@ Table 2.3.5-1). Use second-order tetrahedra, or hexahedra where the shape permit
 
 **Why first-order elements lock.** A 4-node element has straight edges, so in bending it must also shear. This false
 shear stores energy that the real part does not have. In the Abaqus cantilever (150 × 5 mm, ν = 0), fully integrated
-4-node elements (CPS4) of 25 × 5 mm give 7.4% of the beam-theory tip deflection (Getting Started with Abaqus/CAE,
-Table 4-1). The error depends on the element length divided by the depth of the bent section. More layers alone do not
-help: 2 × 12 and 4 × 12 elements both give 24%. Prathap (1985) reported the same (quoted in the Abaqus Benchmarks
-Guide). A mesh study that refines only through the depth thus looks converged. Refine in all directions with one
-ratio. Then look at the observed order. Reduced integration removes the false shear, but it adds hourglass modes with
-zero strain at the integration point. With one element through the depth, only the artificial hourglass stiffness
-resists bending, and the deflection is about 20 times the beam-theory value (Table 4-2). Eight-node elements give
-99.4% with six elements. A locked model is still in equilibrium, so the reaction check does not find the error.
+4-node elements (CPS4) of 25 × 5 mm give 7.4% of the beam-theory tip deflection (Getting Started with Abaqus/CAE, Table
+4-1). The error depends on the element length divided by the depth of the bent section. More layers alone do not help: 2
+× 12 and 4 × 12 elements both give 24%. Prathap (1985) reported the same (quoted in the Abaqus Benchmarks Guide). A mesh
+study that refines only through the depth thus looks converged. Refine in all directions with one ratio. Then look at
+the observed order. Reduced integration removes the false shear, but it adds hourglass modes with zero strain at the
+integration point. With one element through the depth, only the artificial hourglass stiffness resists bending, and the
+deflection is approximately 20 times the beam-theory value (Table 4-2). Eight-node elements give 99.4% with six
+elements. A locked model is still in equilibrium, so the reaction check does not find the error.
 
 <ShearLocking />
 
@@ -173,7 +173,7 @@ root. If these values came from a locked first-order solid mesh, the frequency w
 each g too low.
 
 **Check the shape of the elements.** Each solver reports these metrics. A single bad element at a fillet can set the
-peak stress that you report. The limits below are typical starting values; your analysis procedure sets the real ones.
+peak stress that you report. The limits below are typical starting values. Your analysis procedure sets the real ones.
 
 | Metric | Good | Marginal | Reject | What it does |
 | --- | --- | --- | --- | --- |
@@ -186,7 +186,7 @@ peak stress that you report. The limits below are typical starting values; your 
 | Mid-side node position (second-order) | on the straight line or the surface | small offset | far from the middle | Curved edges that do not follow the geometry give false stresses |
 
 Look at the metrics where the stress is high, not only as a summary for the full model. A poor element far from the
-point of interest is usually acceptable; one at the peak is not.
+point of interest is usually acceptable. A poor element at the peak is not.
 
 </Adv>
 
@@ -204,8 +204,8 @@ The same occurs at point loads, point constraints, contact edges and the corners
   sufficiently fine to converge. The radius then becomes a drawing requirement.
 - **Read stresses where a method defines them.** Use through-thickness linearisation into membrane and bending for
   pressure-vessel codes, hot-spot extrapolation from fixed distances for welds, and stress intensity for cracks.
-- **Spread loads and supports** over a realistic area. Apply them with a coupling that does not make the part stiffer,
-  for example Nastran RBE3 or an Abaqus distributing coupling, unless the real part is rigid.
+- **Spread loads and supports** over a realistic area. Unless the real part is rigid, apply them with a coupling that
+  does not make the part stiffer. Examples are Nastran RBE3 and an Abaqus distributing coupling.
 
 ## Boundary conditions and loads
 

@@ -88,7 +88,7 @@ materials above it are better. This is the dashed guideline on the chart below.
 
 ### Fracture needs its own index
 
-The strength-for-weight index gives the best score to the strongest alloys. But toughness usually decreases as
+The strength-for-weight index gives the best score to the strongest alloys. But toughness usually decreases when
 strength increases. Two fracture indices show the other side:
 
 - **Yield before break,** $K_{IC}/\sigma_y$. The critical crack size at yield changes with its square:
@@ -114,14 +114,15 @@ row) to make it the reference for the guideline. Hover to see the values.
   - **Design temperature.** Yield and ultimate strength are scaled with a family-typical retention curve, and materials
     whose maximum service temperature is lower are removed. Alloys in one family can differ a lot: 2219 aluminium
     keeps its strength much better than 7075. Use the curve to screen, and the allowable at temperature to design.
-  - **Fatigue.** For metals, an estimated fatigue strength from the ultimate, with the Marin factors for surface,
-    loading, size and reliability ([Fatigue](../../fundamentals/fatigue/)), and a Goodman reduction for a mean stress.
-    The two fatigue indices rank materials for parts that cycle many times. These are mean estimates, not allowables.
+  - **Fatigue.** For metals, the chart estimates the fatigue strength from the ultimate, with the Marin factors for
+    surface, loading, size and reliability ([Fatigue](../../fundamentals/fatigue/)), and a Goodman reduction for a mean
+    stress. The two fatigue indices rank materials for parts that cycle many times. These are mean estimates, not
+    allowables.
 - **Cost indices** rank by strength or by stiffness for each pound spent: for tooling, fixtures, rigs and ground
-  equipment, where cost and not mass is the driver. The prices are indicative only: pounds for each kilogram, without tax,
-  for an order of some hundred kilograms. One metre from a stockist often costs two to three times as much for each
-  kilogram. The prices of metals move a lot. Those of copper and brass, tungsten, tantalum, hafnium and rhenium were set
-  again in December 2026.
+  equipment, where cost and not mass is the driver. The prices are indicative only: pounds for each kilogram, without
+  tax, for an order of some hundred kilograms. One metre from a stockist often costs two to three times as much for each
+  kilogram. The prices of metals move a lot. The prices of copper and brass, tungsten, tantalum, hafnium and rhenium
+  were set again in December 2026.
 - **Heat conduction** ranks on k, for a cooled liner or a heat sink. Yield is on the other axis, so that you can keep
   only the materials that are strong enough.
 - **The detail card** of a material also gives its domain (space, defence, both, or ground equipment) where REF·DB v1
@@ -158,10 +159,10 @@ temperature of at least 150 °C, and metallic (for this example). **Free variabl
    maraging 300, but it tolerates a crack almost two times larger. Ti-6Al-4V ELI loses 23%, but it tolerates a crack
    more than eight times deeper. These numbers show the yield-before-break trade.
 3. **Check what the chart cannot show.** D6AC is not in the first ten and is low on toughness, but it was used on many
-   large motors. The reasons are not on the chart. Large forgings and plate are available, the heat treatment and welding are
-   well known, the indicative price in the database is approximately a quarter to a third of that of maraging steel, and
-   many years of test data support it. Titanium has cost and availability problems in large sections. Maraging steels
-   have price and supply risk from cobalt.
+   large motors. The reasons are not on the chart. Large forgings and plate are available. The heat treatment and
+   welding are well known. The indicative price in the database is approximately a quarter to a third of that of
+   maraging steel. Many years of test data support D6AC. Titanium has cost and availability problems in large sections.
+   Maraging steels have price and supply risk from cobalt.
 4. **Composites.** Select the composites family. Filament-wound carbon/epoxy is far above all the metals, but this is
    the strength in the *fibre direction*. A real filament-wound case is a laminate, and the strength of its wall is a
    fraction of that number. It also has its own failure modes (matrix cracking, impact damage, stress rupture). But it
@@ -185,22 +186,22 @@ The same material class can be the correct choice in one domain and the incorrec
 are different. REF·DB v1 sorted the library into four domains:
 
 - **Space launch.** Performance first, cost tolerant, small production runs and qualification of each lot. Mass is the
-  main currency; cryogenic compatibility, outgassing in vacuum and fracture control (NASA-STD-5019) are important, and
+  main measure. Cryogenic compatibility, outgassing in vacuum and fracture control (NASA-STD-5019) are important, and
   small lots make exotic alloys economic.
 - **Defence and tactical.** Storage life first, mass produced and rugged. A storage life of 10 to 20 years with no
   maintenance, a wide storage envelope (typically −54 to +71 °C, MIL-STD-810), the insensitive-munitions response
   (STANAG 4439) and the unit cost drive the choice.
-- **Both domains.** Materials with an established history on both sides: a broad supply base, well-populated
-  allowables (MMPDS, CMH-17), and familiar to inspectors and stress authorities. Usually the practical default.
+- **Both domains.** Materials with an established history on both sides: a broad supply base, well-populated allowables
+  (MMPDS, CMH-17), and familiar to inspectors and stress authorities. These materials are usually the practical default.
 - **Ground and test equipment.** Test stands, ground support equipment, tooling and handling hardware. Cost,
-  availability from stock, weldability and repair on site govern; mass is nearly unimportant.
+  availability from stock, weldability and repair on site govern. Mass is nearly unimportant.
 
 ## Where this stops
 
 <Aside type="caution" title="Screening data, not allowables">
-  The chart uses room-temperature screening values from REF·DB v1: most are typical, and some are specification minima. Designs are sized with statistically based allowables
-  (for example MMPDS A-basis or B-basis) for the specific product form, thickness, grain direction and temperature, from
-  the approved data of your organisation.
+  The chart uses room-temperature screening values from REF·DB v1: most are typical, and some are specification minima.
+  Designs are sized with statistically based allowables (for example MMPDS A-basis or B-basis) for the specific product
+  form, thickness, grain direction and temperature, from the approved data of your organisation.
 </Aside>
 
 - **Temperature.** The strength and toughness at the service temperature, also after any thermal exposure, decide the

@@ -126,12 +126,12 @@ MEOP is the nominal pressure taken to the worst firing condition of the motor, p
 4. **Transients from firings.** These are the ignition spike, [erosive burning](../erosive-burning/) early in the burn in long, narrow bores,
    and grain deformation under pressure. They come from test data, and you add them to the result.
 
-**The variations do not cover an error of the prediction.** Before the first firing at full size, the nominal pressure is a
-calculation, and it can be wrong by the same amount for every motor. In some programmes the burn rate had to be scaled by
-5 to 7% to fit motors about ten times as large as the test motors (NASA SP-8039, p. 45). With $n = 0.35$ this is 8 to 11%
-in the pressure: more than all the variations of the example below together. So correct the nominal pressure with the first
-firings, and build the MEOP again: [Does the firing agree with the
-prediction?](../../verify/static-firing/#does-the-firing-agree-with-the-prediction)
+**The variations do not cover an error of the prediction.** Before the first firing at full size, the nominal pressure
+is a calculation, and it can be wrong by the same amount for every motor. In some programmes the burn rate had to be
+scaled by 5 to 7% to fit motors approximately ten times as large as the test motors (NASA SP-8039, p. 45). With
+$n = 0.35$ this is 8 to 11% in the pressure: more than all the variations of the example below together. So correct the
+nominal pressure with the first firings, and build the MEOP again:
+[Does the firing agree with the prediction?](../../verify/static-firing/#does-the-firing-agree-with-the-prediction)
 
 <Aside type="caution" title="Ask for the build-up, not only the number">
   A MEOP without its temperature range has little meaning. Ask your ballistics team for the build-up: the hottest
@@ -277,10 +277,10 @@ different between families.
 ## Double-base propellants: forms and properties
 
 Double-base propellant is nitrocellulose that is gelatinised by a liquid nitrate-ester plasticiser. Each of the two
-components carries fuel and oxidiser in its own molecules, so the propellant is one homogeneous phase, with no crystals
-and no separate binder. This gives it a low-smoke exhaust, a smooth burning surface, and the mechanical behaviour of a
-glassy polymer. It also gives it the two problems of the family: it is brittle when cold, and its nitrate esters
-migrate and decompose.
+components carries fuel and oxidiser in its own molecules. Thus the propellant is one homogeneous phase, with no
+crystals and no separate binder. This gives it a low-smoke exhaust, a smooth burning surface, and the mechanical
+behaviour of a glassy polymer. It also gives it the two problems of the family: it is brittle when cold, and its nitrate
+esters migrate and decompose.
 
 <DbFamily />
 
@@ -314,12 +314,12 @@ These are indicative comparisons from open textbooks. Use the data of your prope
 
 Some double-base propellants have a **plateau**. Over a band of pressure, the burn rate hardly changes, so the pressure
 exponent $n$ is close to zero. In a **mesa**, the burn rate falls as the pressure increases ($n$ below zero). In that
-band, the chamber pressure changes much less with the grain temperature and with small changes of burning area or
-throat area, because the amplification $1/(1-n)$ is close to 1. Try it in the [MEOP calculator](#calculator): with
-$n = 0.05$, a 1% change of burning area gives about 1.05% of pressure, and with $n = 0.35$ it gives 1.54%.
+band, the chamber pressure changes much less with the grain temperature and with small changes of burning area or throat
+area. This is because the amplification $1/(1-n)$ is close to 1. Try it in the [MEOP calculator](#calculator): with
+$n = 0.05$, a 1% change of burning area gives approximately 1.05% of pressure, and with $n = 0.35$ it gives 1.54%.
 
-Ask for the burn-rate law over the full range of pressure. Outside the plateau, the exponent can be high, and a motor
-that runs at the edge of its plateau can move off it on a hot day.
+Ask for the burn-rate law over the full range of pressure. Outside the plateau, the exponent can be high. A motor that
+runs at the edge of its plateau can move off it on a hot day.
 
 ### Free-standing or bonded to the case
 
@@ -333,8 +333,8 @@ that runs at the edge of its plateau can move off it on a hot day.
   burn, and the pressure increases.
 - **A grain bonded to the case** takes the strain of the cool-down and of ignition, and plain double-base has little
   strain capability when cold. In the [Propellant grain](../propellant-grain/#calculator) calculator, select the
-  double-base class at −40 °C: the 300 mm example grain has about 8% of cool-down strain against an illustrative
-  capability of about 2.5%. For this reason many double-base grains are free-standing, and EMCDB was developed.
+  double-base class at −40 °C: the 300 mm example grain has approximately 8% of cool-down strain against an illustrative
+  capability of approximately 2.5%. For this reason many double-base grains are free-standing, and EMCDB was developed.
 
 ### Ageing and the safe life
 

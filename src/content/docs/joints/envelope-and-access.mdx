@@ -24,7 +24,7 @@ fastener tightened to "as tight as it would go": an uncontrolled preload in a jo
 controlled.
 
 <Analogy title="A ship in a bottle">
-  A ship in a bottle fits perfectly once it is in. The skill is all in the order of assembly and the tools, which you
+  A ship in a bottle fits perfectly when it is in. The skill is all in the order of assembly and the tools, which you
   never see in the finished model. A motor is the same: every part must go in through a space that the parts already
   in place leave open.
 </Analogy>
@@ -50,7 +50,7 @@ controlled.
 | M16 | 24 | 10 | 24 | 14 | 26 | 35 |
 
 **Socket-head cap screws in counterbores** need much less space around them than hex heads: the tool is a hex key or a
-bit socket that is about the size of the head. They suit closely spaced bolts and fasteners near walls. The head
+bit socket that is approximately the size of the head. They suit closely spaced bolts and fasteners near walls. The head
 diameters in the table are for plain heads: a knurled head can be 0.22 mm larger at M5 and M6, and 0.27 mm larger from
 M8 to M12.
 
@@ -62,7 +62,7 @@ M8 to M12.
   lifts against, and the proof load of the lifting feature ([Handling & transport](../../verify/handling-and-transport/#lifts),
   [Mass properties](../../motor/mass-properties/)).
 - **Inspection access** for the CMM probe, the borescope and the NDT transducer. An ultrasonic probe needs a flat
-  surface and a path for the couplant; radiography needs the film or detector on the other side
+  surface and a path for the couplant. Radiography needs the film or detector on the other side
   ([NDT](../../make/ndt/)).
 - **Thermal clearance at the extremes.** Parts that fit at 20 °C can touch at the operating limit
   ([Differential expansion](../differential-expansion/)).
@@ -72,16 +72,17 @@ M8 to M12.
   too.
 
 **Design rule.** Model the critical tools as solids in the assembly: the socket with its extension and wrench head, the
-key, the borescope. It takes ten minutes and finds the problems that otherwise turn up on the shop floor.
+key, the borescope. It takes ten minutes and finds the problems that you otherwise find on the shop floor.
 
 ## Calculator
 
-**Socket** gives the outside diameter of the tool (an estimate, or the value you measure), the minimum
+**Socket** gives these values: the outside diameter of the tool (an estimate, or the value you measure), the minimum
 distance from the fastener axis to a wall, the minimum pitch to the next fastener, and how many fasteners fit on a bolt
 circle. The drawing is a plan view along the axis, to scale. **Wrench** gives the hand force and the smallest swing of
-the drive against the free angle. **Insertion and heat** gives the straight approach that a bolt needs, a gap across
-the temperature range with the expansion of two metals from the [material library](../../materials/datasheet/), and
-the smallest gap at assembly that keeps the parts apart at both ends of the range.
+the drive against the free angle. **Insertion and heat** gives the straight approach that a bolt needs. It also gives a
+gap across the temperature range, with the expansion of two metals from the
+[material library](../../materials/datasheet/), and the smallest gap at assembly that keeps the parts apart at both ends
+of the range.
 
 <AccessCalc />
 
@@ -92,12 +93,12 @@ tightened to 60 N·m ([Bolted joints](../bolted-joints/#worked-example-the-aft-c
 nearest wall is 22.5 mm from the bolt axes, there is 45 mm of straight approach above each hole, and the service range
 is −40 to +60 °C. Select **Load worked example**.
 
-1. **Socket.** A standard 16 mm socket is about 24.3 mm across. It needs 13.2 mm from the bolt axis to the wall
-   (22.5 mm is available) and a pitch of 22.4 mm to clear the next head. The bolts are 29.8 mm apart: **the socket
-   fits**. On this circle, at most 39 bolts can be tightened one at a time with this socket.
-2. **Cap screws instead.** Socket-head cap screws in ⌀18 counterbores with an 8 mm bit socket of about 18 mm need a
-   pitch of only 18.0 mm for the tool. At that pitch the counterbores touch, so leave a wall between them: a pitch of
-   22 mm leaves 4 mm. If the joint later needs more bolts, this is the way to fit them.
+1. **Socket.** A standard 16 mm socket is approximately 24.3 mm across. It needs 13.2 mm from the bolt axis to the wall
+   (22.5 mm is available) and a pitch of 22.4 mm to clear the next head. The bolts are 29.8 mm apart:
+   **the socket fits**. On this circle, at most 39 bolts can be tightened one at a time with this socket.
+2. **Cap screws instead.** Socket-head cap screws in ⌀18 counterbores with an 8 mm bit socket of approximately 18 mm
+   need a pitch of only 18.0 mm for the tool. At that pitch the counterbores touch, so leave a wall between them: a
+   pitch of 22 mm leaves 4 mm. If the joint later needs more bolts, this is the way to fit them.
 3. **Wrench.** 60 N·m on a 250 mm torque wrench is a hand force of **240 N**. A 72-tooth ratchet needs only 5° of
    swing (22 mm at the hand), and 40° is free. An open spanner needs 60°: **it does not fit**.
 4. **Insertion.** An M10 × 40 bolt needs 40 + 6.4 + 2 = **48.4 mm** of straight approach, and only 45 mm is available:

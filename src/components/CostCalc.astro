@@ -41,7 +41,7 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
           <label>Margin (%)<input name="mg" type="number" min="0" step="any" value="15" /></label>
         </div>
         <label>Complexity<select name="cx">{COMPLEXITY.map((c) => <option value={c.k} selected={c.key === 'moderate'}>{c.name}</option>)}</select></label>
-        <p class="hint">The cycle time is for a part at ±0.1 mm and Ra 3.2 µm; the tolerance, finish and complexity scale it. The tolerance and finish slow only the share of the cycle on the features that carry them (100% applies them to the full cycle). Illustrative values: use quotes for decisions.</p>
+        <p class="hint">The cycle time is for a part at ±0.1 mm and Ra 3.2 µm. The tolerance, finish and complexity scale it. The tolerance and finish slow only the share of the cycle on the features that carry them (100% applies them to the full cycle). Illustrative values: use quotes for decisions.</p>
       </fieldset>
 
       <fieldset data-panel="tol" hidden>
@@ -290,7 +290,7 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
 
     const RUN: Record<string, typeof runPart> = { part: runPart, tol: runTol, prog: runProg };
     const CAPS: Record<string, string> = {
-      part: 'Cost per part for different batch sizes, by item. Setup is shared over the batch, so it disappears at high quantity; your batch is marked.',
+      part: 'Cost per part for different batch sizes, by item. Setup is shared over the batch, so it disappears at high quantity. Your batch is marked.',
       tol: 'Cycle-time factor against the tightest tolerance (tighter to the right), with the usual process for each band. The curves show the tolerance alone and with the finish as drawn.',
       prog: 'Cost of each unit and the average cost per unit including the non-recurring cost, against the number of units.',
     };

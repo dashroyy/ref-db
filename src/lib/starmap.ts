@@ -49,13 +49,13 @@ export const TASKS = [
   { q: 'How thick does the case wall have to be?', z: 'pv' },
   { q: 'Will the grain survive cold soak?', z: 'grain' },
   { q: 'How thick does the insulation need to be?', z: 'ablative' },
-  { q: 'What does the proof test actually buy me?', z: 'proof' },
+  { q: 'What does the proof test give me?', z: 'proof' },
   { q: 'Will this O-ring seal at −40 °C?', z: 'oring' },
-  { q: 'How do I call this material up on a drawing?', z: 'matspec' },
+  { q: 'How do I specify this material on a drawing?', z: 'matspec' },
   { q: 'Does it leak or does it burst?', z: 'lbb' },
-  { q: 'Will it survive the ride?', z: 'vibration' },
+  { q: 'Will it survive the vibration?', z: 'vibration' },
   { q: 'How tight do I torque this bolt?', z: 'bolts' },
-  { q: 'Will my tolerances stack up?', z: 'stack' },
+  { q: 'Will the parts fit with my tolerances?', z: 'stack' },
   { q: 'Can these two metals touch?', z: 'galvanic' },
 ];
 

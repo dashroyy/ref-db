@@ -133,7 +133,7 @@ const t700 = FIBRES[0];
     Netting analysis: the fibres carry all the load at one delivered stress, and the resin carries none. Geodesic
     helicals on isotensoid domes, hoops on the cylinder only. The mass is the wound wall alone: no boss, skirt, shear
     ply, liner, insulation or minimum-gauge plies. It does not check the dome-to-boss region, the skirt joints, impact
-    damage, temperature, moisture or stress rupture. Screening for early sizing; the design needs a laminate analysis,
+    damage, temperature, moisture or stress rupture. Screening for early sizing. The design needs a laminate analysis,
     a finite-element model of the ends and burst tests.
   </div>
   <script type="application/json" data-mats set:html={JSON.stringify(Object.fromEntries(metals.map((m) => [m.key, m])))}></script>
@@ -292,7 +292,7 @@ const t700 = FIBRES[0];
       versus(c, s, m);
       fibreTable(bf, s, m);
 
-      notes.push(['', 'Netting ideal: fibre and resin only. Bosses, skirts, shear plies, the liner, the insulation and any minimum-gauge or impact plies come on top, so a real case is heavier and its p<sub>b</sub>V/W lower.']);
+      notes.push(['', 'Netting ideal: fibre and resin only. Bosses, skirts, shear plies, the liner, the insulation and any minimum-gauge or impact plies come on top. Thus a real case is heavier, and its p<sub>b</sub>V/W is lower.']);
       if (i.bore && s) notes.push([c.boreStrain > 2 * s.boreStrain ? 'warn' : '', `The case grows ${f(c.strain * 100, 2)}% at MEOP, along the case as much as around it. A grain bonded inside it takes ${f(c.boreStrain * 100, 1)}% at a ${f(i.bore, 0)} mm bore from pressure alone, ${f(c.boreStrain / s.boreStrain, 1)} times the ${f(s.boreStrain * 100, 1)}% in the metal case. Check the cold-ignition total in the <a href="../propellant-grain/#calculator">grain screen</a>.`]);
       const q = i.r0 / i.R;
       if (q > 0.5) notes.push(['warn', `Large polar opening (${f(q, 2)} R): the helicals cross the cylinder at ${f(c.alpha, 1)}°, the domes are tall and the boss is large. Check that the opening really needs to be this big.`]);
@@ -438,7 +438,7 @@ const t700 = FIBRES[0];
       $('[data-dnotes]').innerHTML = [
         `<li>Every isotensoid leaves the cylinder smoothly and turns parallel to the axis again just outside the opening. A larger opening gives a taller dome and a steeper wind angle.</li>`,
         `<li>The helical layer is ${f(d.buildUp(Math.min(1, 2 * q)), 2)} times its cylinder thickness at ${f(Math.min(1, 2 * q), 2)} R and keeps rising toward the opening. The width of the fibre band and the boss limit it in practice: the boss region needs its own analysis.</li>`,
-        q < 0.15 ? '<li class="warn">A small opening gives the lowest dome and the shallowest angle, but the band piles up at the pole and the boss must still pass the nozzle, the igniter and the winding shaft.</li>' : '',
+        q < 0.15 ? '<li class="warn">A small opening gives the lowest dome and the shallowest angle. But the band piles up at the pole, and the boss must still pass the nozzle, the igniter and the winding shaft.</li>' : '',
       ].join('');
     }
 

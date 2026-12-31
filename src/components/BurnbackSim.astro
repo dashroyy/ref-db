@@ -113,7 +113,7 @@ const presets = [
   <div class="calc-foot">
     Quasi-steady 0-D model: uniform burn rate everywhere, no erosive burning, ignition transient, throat erosion or
     nozzle losses. Star points are sharp (real stars have fillet radii that change the sliver). Good for understanding
-    and early layout; real motors are designed with full internal-ballistics codes and test data.
+    and early layout. Real motors are designed with full internal-ballistics codes and test data.
   </div>
 </div>
 
@@ -263,7 +263,7 @@ const presets = [
       if (p.pMax > 0 && p.pMax / Math.max(1e-6, p.pAvg) > 1.5)
         notes.push(['warn', `Peak pressure is ${f(p.pMax / p.pAvg, 2)}× the average. The case has to be sized for the peak (and then for MEOP), so a peaky trace costs case mass.`]);
       if (g.port.kind === 'end')
-        notes.push(['', 'An end burner has the most propellant and the longest burn for its size, but the lowest thrust, and the case is exposed to hot gas for the whole burn behind the receding face.']);
+        notes.push(['', 'An end burner has the most propellant and the longest burn for its size, but the lowest thrust. The case is exposed to hot gas for the whole burn behind the receding face.']);
       root.querySelector('[data-notes]')!.innerHTML = notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
     }
 
