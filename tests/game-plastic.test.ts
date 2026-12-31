@@ -101,6 +101,9 @@ test('a firing below yield: thrust, forces, heat, and nothing left at the end', 
 test('the case has the temperature of the heat model', () => {
   const f = fire(SANDBOX, { tempC: 20 }), m = solidModel(SANDBOX)!, h = heatOf(SANDBOX, f, nozzleStations(SANDBOX), metalOf(SANDBOX).heat), { states } = burn(m, f, 6), off = states.find((s) => s.when === 'after')!, late = states.filter((s) => s.when === 'after')[1]; near(peak(m, late, 'temp', (r) => r.part === 'case')!.value, h.bond.peak, 0.05); assert.ok(peak(m, off, 'temp', (r) => r.part === 'case')!.value <= h.bond.peak + 1); near(peak(m, states[states.length - 1], 'temp')!.value, 20, 1e-9);
 });
+test('the closure of a large motor is not taken for its hot insert', () => { // the rows of the heat model end 60 mm deep
+  const d = setField(SANDBOX, 'caseOd', 600, true, true), f = fire(d, { tempC: 20 }), m = solidModel(d)!, h = heatOf(d, f, nozzleStations(d), metalOf(d).heat), { states } = burn(m, f, 4); for (const s of states) if (s.when !== 'cold') assert.ok(peak(m, s, 'temp', 'aft closure')!.value < Math.max(60, 1.6 * h.behind!.at(s.t)), `${s.when} ${peak(m, s, 'temp', 'aft closure')!.value} ${h.behind!.at(s.t)}`);
+});
 test('a motor that bursts has its last state at the burst, and its plastic strain only grows', () => {
   const f = fire(AL, { tempC: 20 }), m = solidModel(AL)!; assert.ok(f.burst); const { states } = burn(m, f, 12), last = states[states.length - 1]; assert.equal(last.when, 'burn'); near(last.p, f.burst.p - 0.1013, 0.01); near(last.t, f.burst.t, 1e-6); let was = 0; for (const s of states) { const e = peak(m, s, 'plastic', (r) => r.part === 'case')!.value; assert.ok(e >= was - 1e-9); was = e; } assert.ok(was > 0.002);
   near(peak(m, burn(m, f, 24).states.at(-1)!, 'plastic')!.value, was, 0.02, 'more moments');
