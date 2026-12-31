@@ -232,6 +232,7 @@ const OWN: Record<string, string> = {
   'Throat wear': 'How much more or less the throat wears than the model has it. 1 is the model, 2 is twice as fast, and 0 is a throat that stays as it was made.',
   'Erosive burning': 'Fast gas along the port strips more heat into the charge, which then burns faster near the nozzle. 1 is the usual strength, and 0 leaves it out.',
   'Erosive start': 'At ignition the port is at its narrowest, so the gas rushes along it and the charge burns faster there (erosive burning). The pressure starts higher for it: the first number is the start without that, the second the start with it.',
+  'Rush at the start': 'At ignition the hole through the charge is at its narrowest, so the gas rushes along it and the charge burns faster there. The pressure starts higher for it: the first number is the start without that rush, the second the start with it. Engineers call it an erosive start.',
   Sky: 'Rain wets the range and sets the humidity to 95 %, so the smoke gets thicker. What the motor does stays the same.',
   'Humidity of the air': 'Part of the exhaust can take up water, and makes a thicker white trail in humid air.',
 };
