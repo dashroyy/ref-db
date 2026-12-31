@@ -69,8 +69,8 @@ local, at the supports.
 
 <CradleLift />
 
-Zick analysed a thin horizontal cylinder on two saddles, and his method is still the standard for pressure vessels. At
-a saddle of contact angle $\theta$ and width $b$, three stresses matter in a shell with no ring:
+Zick analysed a thin horizontal cylinder on two cradles (he calls them saddles), and his method is still the standard for pressure vessels. At
+a cradle of contact angle $\theta$ and width $b$, three stresses matter in a shell with no ring:
 
 $$
 \sigma_\text{long} = \frac{M_\text{support}}{K_1\,\pi R^2 t}
@@ -80,7 +80,7 @@ $$
 \sigma_\text{horn} = \frac{Q}{4t\,(b + 1.56\sqrt{Rt})} + \frac{3K_6\,Q}{2t^2}
 $$
 
-The last term is $12K_6\,Q\,R/(L\,t^2)$ when $L < 8R$. $V$ is the shear force just inside the saddle.
+The last term is $12K_6\,Q\,R/(L\,t^2)$ when $L < 8R$. $V$ is the shear force just inside the cradle.
 
 | Contact angle $\theta$ | $K_1$: the part of the section modulus that still works in bending | $K_2$: the shear, gathered near the horns | $K_6$: the ring bending at the horn |
 | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ Zick gives the coefficients for contact angles from 120° to 180°. The pressure
 guide only, and check the cradle with a finite-element model.
 
 - **The ring bending at the horn governs a thin case.** It grows as $1/t^2$, and the wall that the pressure sizes is
-  thin. Over the saddle, the case also flattens, and only an arc at the bottom still carries the beam bending.
+  thin. Over the cradle, the case also flattens, and only an arc at the bottom still carries the beam bending.
 - **What you can change:** a wider contact angle (150° or more), a wider cradle, a wear plate or a ring at the cradle,
   and cradles within approximately half a radius of a dome, where the dome stiffens the shell. A rubber pad on the
   cradle spreads the load and protects the surface.
@@ -188,7 +188,7 @@ of 100 g for a part on the motor) are **for this example only**. Push **Load wor
   specifications, and the real stresses from FEA and tests.
 </Aside>
 
-- **Zick's analysis** here is for an empty shell with no ring at the saddle. It does not include the grain, the bond
+- **Zick's analysis** here is for an empty shell with no ring at the cradle. It does not include the grain, the bond
   under the cradle, wear plates or rings (Zick and Moss give the last two).
 - **Lateral and longitudinal loads,** such as rail couplings, which load the skirts and the restraints of the motor.
 - **The restraint of the motor** in its cradles: straps, friction and the stops.
