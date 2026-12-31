@@ -23,6 +23,8 @@ export type NewsTo = keyof typeof NEWS_TO;
 export interface News { key: string; date: string; text: string; to: NewsTo }
 export const MOST_NEWS = 3, MOST_TEXT = 70;
 export const NEWS: News[] = [
+  { key: 'amber', date: '2026-12-31', text: 'Amber before a risky batch, and one key that sets the spare.', to: 'lines' },
+  { key: 'stepkeys', date: '2026-12-31', text: 'On a phone − and + stay under your finger, and Simple stays Simple.', to: 'people' },
   { key: 'home', date: '2026-12-31', text: 'Contracts as short rows. New page Company: rank, money, next goal.', to: 'board' },
   { key: 'level4', date: '2026-12-31', text: 'Level 4 for experts: a sharper rival, and a lost motor costs gold.', to: 'board' },
   { key: 'keep', date: '2026-12-31', text: 'Keep your company as a file, and go back to an earlier check.', to: 'people' },

@@ -39,7 +39,9 @@ export const sayLimit = (limit: string) => limit.replace(/^≥ /, 'min ').replac
  * One name for one thing. The contract says “Total push”, and the same number stood as “Impulse” over the rows, in the motor summary and in the report, as “Total impulse” in the design helper: a newcomer cannot
  * know that these are one. In Simple the word of the contract and of the call stands in those places; in Expert the engineer's name stays, as it is in the results and the data sheet. By the engineer's name.
  */
-export const SAME_NAME: Record<string, string> = { Impulse: LINE_NAMES.impulse.name, 'Total impulse': LINE_NAMES.impulse.name, 'Peak pressure': 'Highest pressure', 'Action time': 'Time of the push', 'Burn time': 'Time of the push', 'Burst factor': LINE_NAMES.burst.name };
+export const SAME_NAME: Record<string, string> = { Impulse: LINE_NAMES.impulse.name, 'Total impulse': LINE_NAMES.impulse.name, 'Peak pressure': 'Highest pressure', 'Action time': 'Time of the push', 'Burn time': 'Time of the push', 'Burst factor': LINE_NAMES.burst.name, 'Erosive start': 'Rush at the start' };
+/** The line of the chart that shows the same start without it: in Simple by the plain word too. */
+export const NO_RUSH = { plain: 'Without the rush at the start', term: 'Without erosive burning' };
 /** `simple`: the switch of Design stands on Simple. */
 export const sameName = (label: string, simple: boolean): string => (simple ? (SAME_NAME[label] ?? label) : label);
 /** The four lines of the score by the names of the contract's card, for a sentence: “Most is left to win in the delivery”. The strip, the bench and the report say the same four words. */

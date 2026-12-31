@@ -270,3 +270,16 @@ test('room for later, and its place on the page', () => {
   // no points and no money, and no line in a share text or on the weekly table
   for (const f of ['lib/game/career.ts', 'lib/game/league.ts', 'game/league.ts', 'lib/game/company.ts']) assert.doesNotMatch(src(f), /awards|achievement/i, f);
 });
+
+test('on a phone the notices never lie over the sentences of a report: they wait for a room of their own at its end, and come one at a time', async () => {
+  const { waitsForReport, mostNotes, roomTall, NOTE_TALL } = await import('../src/lib/game/awards.ts');
+  // they wait while the report is on a phone's page and its room is out of sight; with the room in sight, with the report shut, and on a wide screen they do not
+  assert.equal(waitsForReport({ phone: true, report: true, room: false }), true); assert.equal(waitsForReport({ phone: true, report: true, room: true }), false, 'the report has been read to its end');
+  assert.equal(waitsForReport({ phone: true, report: false, room: false }), false, 'the report is shut: what it earned is told now'); for (const room of [true, false]) for (const report of [true, false]) assert.equal(waitsForReport({ phone: false, report, room }), false, 'a wide screen has the foot of the rack for them');
+  assert.equal(mostNotes({ phone: true, report: true }), 1, 'one at a time in the room'); assert.equal(mostNotes({ phone: true, report: false }), MOST_NOTES); assert.equal(mostNotes({ phone: false, report: true }), MOST_NOTES);
+  assert.ok(roomTall() >= NOTE_TALL + 16 && roomTall(131.6) === 148, 'the room is as high as the notice that stands in it, and its gaps');
+  // the place that the page had for them on a phone stays what it was: not on the medal, at the foot. The room is there, at the end of the report
+  assert.deepEqual(noteSpot({ w: 390, h: 844, stage: { left: 0, top: 93, right: 390, bottom: 431 }, floor: { left: 0, top: -700, right: 390, bottom: -100 }, under: 83, phone: true, tall: 96 }), { left: 8, right: 8, top: null, bottom: 8 });
+  const page = src('game/awards.ts'); assert.match(page, /return waitsForReport\(\{ phone: phone\(\), report: !!reportUp\(\), room: roomSeen\(\) \}\) \|\| noPlace\(/, 'while they wait there is no place for them: nothing comes up, and what is up goes and comes again');
+  assert.match(page, /rack\.append\(room\)/, 'the room is the last thing of the report'); assert.match(page, /if \(!rack\) \{ room\?\.remove\(\); room = null; return null; \}/, 'and goes with it'); assert.match(page, /s\.top = px\(room\.getBoundingClientRect\(\)\.top \+ 8\)/, 'they stand in it');
+});

@@ -51,3 +51,16 @@ test('the orders can be met with the rows of Simple: a motor that passes each, w
 test('the whole motor can go to another size, and then it still holds', () => {
   const only = setField(OPENING, 'caseOd', 40, true, true), whole = atSize(OPENING, 40); assert.ok(only.grainLength > 1.9 * whole.grainLength, `${only.grainLength} ${whole.grainLength}`); assert.ok(Math.abs(whole.grainLength / whole.caseOd - OPENING.grainLength / OPENING.caseOd) < 0.05);
 });
+
+test('a row that the player is changing stays among what is set, when its value comes back to the usual one', async () => {
+  const { setField } = await import('../src/lib/game/contract.ts');
+  const d = setField(setField(OPENING, 'insulation', 1.9, true), 'endInsulation', 3.5, true), keys = (m: typeof d, kept?: Set<string>) => beyond('insulation', m, false, new Set(['insulation']), kept).set.sizes.map((f) => f.key);
+  assert.deepEqual(keys(d), ['endInsulation'], 'the ends are thinner than twice the thickness: that is set');
+  // one press of + after another, as a newcomer made them: at 3.7 mm the ends are twice the thickness again
+  const up = [3.6, 3.7, 3.8, 3.9, 4].map((v) => setField(d, 'endInsulation', v, true)); assert.deepEqual(up.map((m) => keys(m).length), [1, 0, 0, 0, 1], 'without a hand on it the row goes while the value is the usual one');
+  for (const m of up) assert.deepEqual(keys(m, new Set(['endInsulation'])), ['endInsulation'], 'in the hand it stays');
+  // the same for every size that Simple folds away, and for a choice at its plain option
+  const all = beyond('motor', OPENING, true); assert.equal(all.set.sizes.length + all.set.choices.length, 0); const names = [...all.sizes.map((f) => f.key), ...all.choices.map((c) => c.key)], held = beyond('motor', OPENING, true, new Set(), new Set(names));
+  assert.deepEqual(held.set.sizes.map((f) => f.key).sort(), all.sizes.map((f) => f.key).sort()); assert.deepEqual(held.set.choices.map((c) => c.key).sort(), all.choices.map((c) => c.key).sort());
+  assert.deepEqual(beyond('motor', OPENING, true, new Set(), new Set(['no such row'])).set, all.set, 'a name that is no row adds nothing');
+});
