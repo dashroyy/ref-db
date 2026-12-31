@@ -188,7 +188,7 @@ const WANTED: Wanted[] = [
   // the print looks tempting and loses: the first draft is the one that won x-1, and every one of twenty-four cases takes the machine for as long as the first
   { seed: 1103, customer: 'tessaly', brief: 'lightweight', title: 'Motors for a winter of northern lights',
     text: ['Small rockets measure the northern lights for us.', 'This winter we launch twenty-four of them, each with one of your motors.'],
-    says: { fits: 'the rocket', heat: 'because the rocket’s skin touches it', temps: 'because we launch in the far north', print: 'if that keeps the price down', wins: 'All of them come out of one small budget.', count: 'After this winter we shall not need any more.' },
+    says: { fits: 'the rocket', heat: 'because the rocket’s skin touches it', temps: 'because we launch in the far north', print: 'if that keeps the price down', wins: 'All of them come out of one small budget.', count: 'After this winter we will not need any more.' },
     od: 130, qty: 24, from: [-30, 50], impulse: 18e3, weights: w(10, 45, 20, 25), bid: [13.619, 6656, 92.5, 0.0024],
     about: 'Special: twenty-four small motors, and a small budget',
     bench: 'You start with a 3D-printed case, because it needs no tool. It meets every line. Now look at what twenty-four of them cost.',

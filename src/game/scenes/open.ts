@@ -18,7 +18,7 @@ import { paintBrand } from '../brand.ts';
 export const PARTS = [
   { at: 0, still: 3.6, title: 'Win the job', say: 'A customer needs eight rocket motors. A rival wants the job too.' },
   { at: 4.8, still: 9.25, title: 'Design the motor', say: 'You choose the case, the charge (the fuel), its port (the hole) and the nozzle.' },
-  { at: 10.6, still: 13.25, title: 'Check it', say: 'Each line of the contract is worked out. Red means: change the motor.' },
+  { at: 10.6, still: 13.25, title: 'Check it', say: 'Each requirement of the contract is checked. Red means: change the motor.' },
   { at: 16.4, still: 19.6, title: 'Fire it', say: 'The charge burns from the inside outwards. The gauges draw the push.' },
   { at: 22, still: 27.2, title: 'Deliver the batch', say: 'All eight are fired for the customer. A better motor brings a better medal.' },
 ], SECONDS = 27.6;

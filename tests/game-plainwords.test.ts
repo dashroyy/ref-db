@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { batchPays } from '../src/lib/game/company.ts';
 import { CONTRACT, SANDBOX, burnBackOf, choose, linesOf, setField, type Extra, type Order } from '../src/lib/game/contract.ts';
-import { DESIGN, USES, WINS, holdsUp, letterOf, plainText, sayDemand, winsOf } from '../src/lib/game/contractwords.ts';
+import { COUNTED, DESIGN, FIT_MIN, NOTES, ROOM_MIN, SHOULD, USES, WINS, WORDS_SAY, goalsOf, holdsUp, letterOf, plainText, reqIdOf, sayDemand, sayWhy, winsOf } from '../src/lib/game/contractwords.ts';
 import { LINE_NAMES, LINE_WORDS, nameOfLine, sayLimit, type LineName } from '../src/lib/game/linenames.ts';
 import { MISSIONS, SPECIALS, benchOf } from '../src/lib/game/missions.ts';
 import { BRIEFS, CUSTOMERS, LEVELS, codeFor, makeOrder, type BriefKey } from '../src/lib/game/orders.ts';
@@ -31,7 +31,10 @@ const NEVER = /\b(weapons?|missiles?|warheads?|targets?|munitions?|ammunition|bo
 const AMERICAN = /\b(?!(?:size|prize|seize)[sd]?\b)(color|center|meter|gray|aluminum|fiber|mold|program(?!m)|\w+(ize|izes|ized|izing))\b/i;
 const flat = (s: string) => s.replace(/\u00a0/g, ' '), count = (s: string) => flat(s).split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length, sentences = (s: string) => flat(s).split(/(?<=[.!?])\s+/).filter(Boolean);
 /** The parts of a contract that are read as one sentence each. */
-const partsOf = (o: Order) => { const l = letterOf(o); return [...l.who, ...l.must.map((d) => `${d.lead}: ${sayDemand(d)}`), ...l.wins, ...(l.print ? [l.print] : []), l.count].flatMap(sentences); };
+const partsOf = (o: Order) => { const l = letterOf(o); return [...l.who, ...l.must.flatMap((d) => [d.shall, ...(d.why ? [sayWhy(d)] : [])]), ...l.may, ...l.goals.flatMap((g) => [g.should, g.counts]), ...l.notes].flatMap(sentences); };
+/** What is read at a glance: who, the requirements without their reasons, what the supplier may do, and the goals. The reasons and the notes fold. The two checks that are the same for every motor were not counted
+ * before either, when they stood as one small paragraph under the list. */
+const glanceOf = (o: Order) => { const l = letterOf(o); return [o.title, ...l.who, ...l.must.filter((d) => d.key !== 'port' && d.key !== 'nozzle').map((d) => d.shall), ...l.may, ...l.goals.map((g) => g.should)].join(' '); }, notesOf = (o: Order) => { const l = letterOf(o); return [...l.must.map((d) => sayWhy(d)), ...l.notes].join(' '); };
 const MOST = 20, USUAL = 15; // words in one sentence: the longest one that there may be, and the average of a contract
 const WRITTEN = [CONTRACT, ...MISSIONS.map((m) => m.order), ...SPECIALS.map((s) => s.order)];
 
@@ -56,7 +59,7 @@ function plain(o: Order, name: string) {
 }
 
 test('every contract that is written by hand: plain words, short sentences, readable at a glance', () => {
-  for (const o of WRITTEN) { plain(o, o.code); const n = count([o.title, ...partsOf(o)].join(' ')); assert.ok(n <= 185, `${o.code}: ${n} words`); }
+  for (const o of WRITTEN) { plain(o, o.code); const n = count(glanceOf(o)); assert.ok(n <= 185, `${o.code}: ${n} words`); assert.ok(count(notesOf(o)) <= 120, `${o.code}: ${count(notesOf(o))} words of reasons and notes, which fold`); }
   // what the player begins with: “You start with …”, and not what to do about it
   for (const { order } of [...MISSIONS, ...SPECIALS]) { const b = benchOf(order.code); assert.match(b, /^You start with /, order.code); for (const s of sentences(b)) assert.ok(count(s) <= MOST, s); assert.ok(count(b) <= 30, `${order.code}: ${count(b)}`); for (const [word, say] of JARGON.filter(([w]) => !w.test('propellant'))) assert.doesNotMatch(b, word, `${order.code}: ${say}`); }
   for (const s of SPECIALS) { const all = [s.about.replace(/^Special: /, ''), s.learnt, s.why, s.how]; for (const t of all) { for (const q of sentences(t)) assert.ok(count(q) <= MOST, `${s.code}: ${q}`); for (const [word, say] of JARGON.filter(([w]) => !w.test('propellant'))) assert.doesNotMatch(t, word, `${s.code}: ${say}`); } assert.ok(count(s.why) <= 45 && count(s.how) <= 45, s.code); } // what a special contract taught
@@ -65,16 +68,33 @@ test('every contract that is written by hand: plain words, short sentences, read
 
 test('every contract that can be drawn: all 36 uses at each level, with every special demand', () => {
   assert.equal(Object.values(USES).flat().length, 36); assert.ok(DRAWN.length >= 400, `${DRAWN.length}`); assert.deepEqual(Object.keys(USES).sort(), Object.keys(BRIEFS).sort());
-  const seen = new Set<string>(); for (const o of DRAWN) { plain(o, `${o.brief}, ${o.title}`); for (const e of o.extra) seen.add(e.key); const n = count([o.title, ...partsOf(o)].join(' ')); assert.ok(n <= 245, `${o.title}: ${n} words with ${o.extra.length} special demands`); }
+  const seen = new Set<string>(); for (const o of DRAWN) { plain(o, `${o.brief}, ${o.title}`); for (const e of o.extra) seen.add(e.key); const n = count(glanceOf(o)); assert.ok(n <= 245, `${o.title}: ${n} words with ${o.extra.length} special demands`); assert.ok(count(notesOf(o)) <= 150, `${o.title}: ${count(notesOf(o))} words of reasons and notes`); }
   assert.equal(seen.size, 10, 'every special demand that there is'); assert.equal(new Set(Object.values(USES).flat().map((u) => u.title)).size, 36, 'no two uses with one name');
 });
 
-test('one pattern: “Design a motor that …” and then a verb, what it must do, and mostly why', () => {
-  assert.equal(DESIGN, 'Design a motor that …'); assert.equal(WINS, 'What wins the job'); const VERBS = /^(then |never )?(pushes|starts|gives|fits|has|is|keeps|may have|stays|makes|wears|works) /;
+test('one pattern, as in a requirement document: each requirement one sentence with one “shall”, each goal one with “should”, and the reason apart', () => {
+  assert.equal(DESIGN, 'Requirements'); assert.equal(WINS, 'Goals'); assert.equal(NOTES, 'Notes'); assert.match(WORDS_SAY, /^“shall” is binding: .* “should” is wanted, and scored\.$/);
+  // the subject is the thing: the motor, a part of it, or the supplier
+  const SUBJECT = /^(After the start, the push|At the nozzle’s end the jet|The (motor|case|supplier|burning surface inside|tube round the fuel|outside of that tube|exhaust|gas|hole through the fuel)) shall /, n = (t: string, w: RegExp) => (flat(t).match(w) ?? []).length;
   for (const o of [...WRITTEN, ...DRAWN]) {
-    const l = letterOf(o); for (const d of l.must) { assert.match(`${d.lead} `, VERBS, d.lead); assert.ok(count(d.lead) <= 6, d.lead); assert.match(d.say, /\d/, `${d.lead}: a number`); if (d.why) assert.match(d.why, /^(because|so that|to|in|from|enough) /, d.why); assert.ok(!/[.:]$/.test(sayDemand(d)), d.lead); }
-    assert.equal(new Set(l.must.map((d) => d.key)).size, l.must.length, 'each demand once'); assert.ok(l.must.filter((d) => d.why).length >= Math.min(3, l.must.length - 3), `${o.title}: reasons`); assert.ok(l.must.length >= 5 && l.must.length <= 12, `${o.title}: ${l.must.length}`);
-    const t = plainText(o); const many = o.qty === 1 ? 'one motor' : `${o.qty} motors`; for (const p of [o.title, DESIGN, WINS, many, ...(l.print ? [l.print] : [])]) assert.ok(flat(t).includes(p), `${o.code}: ${p}`); assert.ok(flat(l.count).includes(many));
+    const l = letterOf(o); for (const [i, d] of l.must.entries()) {
+      assert.equal(n(d.shall, /\bshall\b/g), 1, `${o.code} ${d.id}: one “shall” in “${d.shall}”`); assert.equal(n(d.shall, /\b(must|should|will|may|has to|have to)\b/g), 0, d.shall); assert.match(flat(d.shall), SUBJECT, d.shall); assert.equal(sentences(d.shall).length, 1, d.shall); assert.match(d.shall, /\.$/); assert.ok(count(d.shall) <= MOST, d.shall);
+      assert.match(d.shall, /\d|one motor|shall not be 3D-printed/, `${d.shall}: a number that can be checked`); assert.equal(d.id, `R${i + 1}`, 'numbered in the order of the list'); assert.ok(d.name && count(d.name) <= 6 && !/shall|must/.test(d.name), d.name); assert.ok(d.brief && !/[.:]$/.test(d.brief), d.brief);
+      // the reason stands apart, as a note: no “because” before it, no full stop of its own, and no word that binds
+      if (d.why) { assert.ok(!/^because |\.$|\b(shall|must)\b/.test(d.why), d.why); assert.match(sayWhy(d), /^Why: [a-z0-9“].*\.$/, d.why); assert.ok(count(sayWhy(d)) <= MOST, d.why); } else assert.equal(sayWhy(d), '');
+      assert.equal(sayDemand(d), d.shall); assert.equal(sayDemand(d, true), `${d.name}: ${d.brief}`);
+    }
+    assert.equal(new Set(l.must.map((d) => d.key)).size, l.must.length, 'each requirement once'); assert.ok(l.must.filter((d) => d.why).length >= Math.min(3, l.must.length - 3), `${o.title}: reasons`); assert.ok(l.must.length >= 8 && l.must.length <= 16, `${o.title}: ${l.must.length}`);
+    // the number of motors is the last requirement, and the supplier's own
+    const many = o.qty === 1 ? 'one motor' : `${o.qty} motors`, last = l.must[l.must.length - 1]; assert.equal(last.key, 'count'); assert.equal(flat(last.shall), `The supplier shall deliver ${many}.`); assert.equal(l.count, last.shall);
+    // the goals: four, each one “should”, the heaviest first, with what it counts
+    assert.equal(l.goals.length, 4); for (const [i, g] of l.goals.entries()) { assert.equal(n(g.should, /\bshould\b/g), 1, g.should); assert.equal(n(g.should, /\b(shall|must|will|may)\b/g), 0, g.should); assert.equal(g.id, `G${i + 1}`); assert.equal(g.should, SHOULD[g.key]); assert.equal(g.counts, `${COUNTED[g.key]} ${g.key === 'reliability' ? 'count' : 'counts'} ${o.weights[g.key]}%.`); if (i) assert.ok(o.weights[l.goals[i - 1].key] >= o.weights[g.key], 'the heaviest first'); }
+    assert.deepEqual(l.goals, goalsOf(o.weights)); assert.deepEqual(Object.values(COUNTED), Object.values(NAMES), 'under the names of the score');
+    // what the supplier may do, and what the customer will do: neither binds
+    for (const t of l.may) { assert.match(t, /^The supplier may /); assert.equal(n(t, /\b(shall|should|must)\b/g), 0, t); } for (const t of l.notes) assert.equal(n(t, /\b(shall|should|must)\b/g), 0, t); assert.ok(l.notes.some((t) => /^The customer will fire every motor once, /.test(flat(t))));
+    const t = flat(plainText(o)); for (const p of [o.title, DESIGN, WINS, NOTES, many, ...l.must.map((d) => `${d.id} ${d.name}. ${flat(d.shall)}`), ...l.goals.map((g) => `${g.id} ${g.should}`), ...l.may]) assert.ok(t.includes(flat(p)), `${o.code}: ${p}`);
+    // each line of the bench has its number
+    const ids = reqIdOf(o); for (const line of linesOf(o)) assert.match(ids.get(line.key) ?? '', /^R\d+$/, `${o.code}: ${line.key}`);
   }
 });
 
@@ -84,11 +104,10 @@ test('the numbers in the words are those of the lines, and they point the same w
   for (const o of orders) {
     plain(o, o.code); const must = new Map(letterOf(o).must.map((d) => [d.key as string, d]));
     for (const l of linesOf(o)) {
-      if (l.key === 'nozzle' || l.key === 'port') { assert.ok(letterOf(o).basic.includes(`“${nameOfLine(l.key)}”`), 'the two checks that are the same for every motor are named'); continue; }
-      const d = must.get(l.key === 'length' ? 'fits' : l.key)!; assert.ok(d, `${o.code}: nothing is said of ${l.key}`); const need = of(l.limit)[0]; assert.ok(of(d.say).includes(need), `${o.code}, ${l.key}: ${need} in “${d.say}”`);
-      if (l.key !== 'burst') assert.match(d.say, l.better === 'more' ? /at least/ : /at most|within|up to/, `${l.key}: ${d.say}`); else assert.match(d.say, /it can hold/);
+      const d = must.get(l.key)!; assert.ok(d, `${o.code}: nothing is said of ${l.key}`); assert.equal(d.name, nameOfLine(l.key), 'under the plain name of the line'); const need = of(l.limit)[0]; assert.ok(of(d.shall).includes(need), `${o.code}, ${l.key}: ${need} in “${d.shall}”`); assert.ok(of(d.brief).includes(need), d.brief);
+      if (l.key !== 'burst') assert.match(d.shall, l.better === 'more' ? /at least/ : /at most|within/, `${l.key}: ${d.shall}`); else assert.match(d.shall, /shall hold/);
     }
-    assert.ok(of(must.get('fits')!.say).includes(o.od)); assert.deepEqual(of(must.get('temps')!.say), [o.tCold, o.tHot]); assert.ok(linesOf(o).length <= must.size + 2, 'and nothing is asked that no line checks'); for (const k of must.keys()) assert.ok(k === 'fits' || k === 'temps' || linesOf(o).some((l) => l.key === k), k);
+    assert.ok(of(must.get('fits')!.shall).includes(o.od)); assert.deepEqual(of(must.get('temps')!.shall), [o.tCold, o.tHot]); assert.deepEqual([ROOM_MIN, FIT_MIN], [2, 0.4]); for (const k of must.keys()) assert.ok(['fits', 'temps', 'print', 'count'].includes(k) || linesOf(o).some((l) => l.key === k), `${k}: nothing is asked that no line checks`); assert.equal(must.has('print'), !!o.noPrint);
     const t = +holdsUp(o.impulse).replace(/[^\d.]/g, '') * (/tonne/.test(holdsUp(o.impulse)) ? 1000 : 1), true_ = o.impulse / 9.80665; assert.ok(t <= true_ && t > 0.9 * true_, `${o.impulse} N·s hold up ${t} kg`);
   }
 });
@@ -112,7 +131,7 @@ test('what stands round a contract is plain too: levels, rules, the four things 
   const src = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''), near = [...Object.values(LEVELS).flatMap((l) => [l.name, l.about]), ...RULES, ...Object.values(WEIGHED), ...Object.values(NAMES), aboutOf(1, 5), aboutOf(2, 6), aboutOf(3, 7), aboutOf(0, MISSIONS[1].order.seed), aboutOf(0, SPECIALS[0].order.seed)];
   for (const t of near) { for (const [word, say] of JARGON.filter(([w]) => !w.test('drawing'))) assert.doesNotMatch(t, word, `${t}: ${say}`); assert.doesNotMatch(t, /\bbatch acceptance\b|\breliability\b/i); for (const s of sentences(t)) assert.ok(count(s) <= 34, `${count(s)}: ${s}`); }
   for (const f of ['board.ts', 'letter.ts', 'scored.ts', 'daycard.ts']) for (const m of src(f).matchAll(/'([A-Z][^'\n]* [^'\n]*)'|`([A-Z][^`\n]* [^`\n]*)`/g)) assert.doesNotMatch(m[1] ?? m[2], /\b(bids?|tender|demonstration|burst factor|impulse)\b/i, f);
-  assert.match(src('panel.ts'), /'Read the contract'/); assert.match(src('panel.ts'), /sayLimit\(l\.limit\)/); assert.match(src('board.ts'), /mustsOf\(o, small\)/); assert.match(src('letter.ts'), /plainText|sayDemand/);
+  assert.match(src('panel.ts'), /'Read the contract'/); assert.match(src('panel.ts'), /sayLimit\(l\.limit\)/); assert.match(src('board.ts'), /mustsOf\(o, small\)/); assert.match(src('letter.ts'), /letterOf\(o\)/); assert.match(src('letter.ts'), /sayWhy\(d\)/);
   for (const c of Object.values(CUSTOMERS)) assert.ok(!('voice' in c)); assert.ok(batchPays(CONTRACT) > 0);
 });
 
