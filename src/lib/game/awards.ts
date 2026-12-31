@@ -7,6 +7,7 @@
 //   notesOf(look)            the notices of a look: ONE for all earlier work, and from then on one for each new achievement
 //   hotNow, mayShow          how many notices may come up now: none while a count or a firing has the picture, and never more than two
 //   noteSpot                 where they stand: never on the medal of a report, and not on the buttons of a small window
+//   noPlace                  whether what the player has just opened leaves no place for them: then they wait
 //
 // A rule reads a store that is there already wherever one is. Only what nothing records (a firing watched, the infrared view, a film of the plan) is counted, by found.ts.
 // The hidden ones come from EGGS (eggs.ts): one for each, with the egg's own name and sentence, and one for all of them. Two more are hidden because they would give away the 3D-print files.
@@ -90,6 +91,9 @@ const FIXED: Award[] = [
   a('engineering', 'printed', 'Hot off the printer', 'Deliver a motor whose case was printed or built up from wire.', { shape: 'plate', art: 'steps', words: 'Printed' }, (s) => s.routes.some((r) => r === 'lpbf' || r === 'waam')),
   a('engineering', 'curve', 'Steady hand', `Draw a charge that follows the curve of the day within ${Math.round(100 * NEAR)}%.`, { shape: 'arch', art: 'curve', words: `Within ${Math.round(100 * NEAR)}%` }, (s) => s.near < NEAR),
   a('engineering', 'study', 'Homework done', 'Run a study of your motor to its end.', { shape: 'home', art: 'atom', words: 'Study' }, (s) => n(s, 'study') > 0),
+  // level 4, for experts (orders.ts, score.ts): to be there, and to win gold where one lost motor costs it. Platinum there is one of the hidden ones
+  a('engineering', 'expert', 'Among experts', 'Deliver a contract of level 4.', { shape: 'hex', art: 'compass', words: 'Level 4' }, (s) => s.career.done.some((r) => r.level === 4)),
+  a('engineering', 'expert-gold', 'Hard-won gold', 'Win gold on a contract of level 4.', { shape: 'octagon', art: 'keystone', words: 'Expert gold', thread: '#dfb24a' }, (s) => s.career.done.some((r) => r.level === 4 && (r.medal === 'gold' || r.medal === 'platinum'))),
 
   a('campaign', 'c-first', 'Day one', 'Deliver the first contract of the campaign.', { shape: 'flag', art: 'sunrise', words: 'Day one' }, (s) => done(s, MISSIONS[0].code)),
   a('campaign', 'c-all', 'The full set', 'Deliver every contract of the campaign.', { shape: 'nose', art: 'rocket', words: 'Campaign' }, (s) => MISSIONS.every((m) => done(s, m.code))),
@@ -118,10 +122,11 @@ const FIXED: Award[] = [
   { ...a('range', 'podium', 'On the podium', 'Finish a weekly fly-off among the first three.', { shape: 'shield', art: 'rings', words: 'Top three', thread: '#c9d0d4' }, (s) => s.flyoff.best >= 1 && s.flyoff.best <= 3), opens: PODIUM_OPENS },
   { ...a('range', 'champion', 'Highest of all', 'Win a weekly fly-off.', { shape: 'crest', art: 'summit', words: 'Champion', thread: '#dfb24a' }, (s) => s.flyoff.best === 1), opens: WINNER_OPENS },
 ];
-/** Two that are hidden although no easter egg stands behind them: the 3D-print files are for those who find their window, and an achievement that named them would give them away. They have the cloth and the thread of the hidden ones. */
+/** Three that are hidden although no easter egg stands behind them. Two because the 3D-print files are for those who find their window, and an achievement that named them would give them away; and platinum at level 4. They have the cloth and the thread of the hidden ones. */
 const SECRET: Award[] = [
   a('hidden', 'keyring', 'Pocket sized', 'Download your logo as a key ring to print.', { shape: 'round', art: 'key', words: 'Key ring' }, (s) => n(s, 'keyring') > 0),
   a('hidden', 'model', 'Desk model', 'Download your motor as a 3D model.', { shape: 'bolt', art: 'motor', words: '3D model' }, (s) => n(s, 'model') > 0),
+  a('hidden', 'expert-platinum', 'Nothing left over', 'Win platinum on a contract of level 4.', { shape: 'pennant', art: 'prism', words: 'Platinum' }, (s) => s.career.done.some((r) => r.level === 4 && r.medal === 'platinum')), // hidden because few will ever see it: it takes the points, all four lines and a whole batch
 ].map((q) => ({ ...q, hidden: true as const }));
 /** A contract that asks for the cold and for the heat. */
 function wide(o: Pick<Order, 'tCold' | 'tHot'>) { return o.tCold <= -40 && o.tHot >= 60; }
@@ -193,7 +198,7 @@ export interface Note { of: Award[]; name: string; say: string }
 /** The notices of a look. Earlier work gets ONE for all of it, however much it is, with a patch of up to three of its groups. After that each new achievement has its own. */
 export function notesOf(g: { fresh: Award[]; first: boolean }): Note[] {
   if (!g.first) return g.fresh.map((q) => ({ of: [q], name: q.name, say: q.how })); const groups = new Map(g.fresh.map((q) => [q.group, q]));
-  return g.fresh.length ? [{ of: [...groups.values()].slice(0, 3), name: sayEarly(g.fresh.length), say: 'For what you did before. They are under Contracts, on the Career page.' }] : [];
+  return g.fresh.length ? [{ of: [...groups.values()].slice(0, 3), name: sayEarly(g.fresh.length), say: 'For what you did before. They are under Contracts, on the page Company.' }] : [];
 }
 /** How many notices are on the screen at most, and how long one stays, s. */
 export const MOST_NOTES = 2, NOTE_S = 6;
@@ -217,6 +222,16 @@ export function noteSpot(v: { w: number; h: number; stage: Edges; win?: Edges | 
   }
   if (v.floor) return v.phone ? { left: 8, right: 8, top: null, bottom: 8 } : { left, right, top: null, bottom: Math.max(8, v.h - Math.min(v.floor.bottom, v.h) + gap) };
   return { left, right, top: Math.max(8, v.under + 8, Math.min(v.stage.top + gap, v.h - 160)), bottom: null };
+}
+/** GAME: about the height of one notice, px, before it is on the page. */
+export const NOTE_TALL = 96;
+/**
+ * Is there no place for a notice that is free of what the player has just opened? Then it waits until that is shut, and one that is up goes and comes again. A notice lay on the first block of Settings on a phone, on the
+ * first rows of a list of options, and on a key of a window that fills the page: in its lower corner, where noteSpot puts it when nothing else is free. `win`: the window that is open, `settings`: the list of
+ * Settings is open, `list`: a list of options lies over the rows. On a wide screen neither of the two lists is where the notices stand. The report of a batch is no such thing: what it earned is told while it is read.
+ */
+export function noPlace(v: { h: number; under: number; tall: number; phone: boolean; win?: Edges | null; settings?: boolean; list?: boolean }): boolean {
+  if (v.phone && (v.settings || v.list)) return true; if (!v.win) return false; const need = v.tall + 2 * (v.phone ? 8 : 12); return v.h - v.win.bottom < need && v.win.top - v.under < need;
 }
 /** How many of those that wait may come up now. `hot`: something has the picture, and nothing may lie on it; they wait until it is over. */
 export const mayShow = (v: { waiting: number; shown: number; hot: boolean }) => (v.hot ? 0 : Math.max(0, Math.min(v.waiting, MOST_NOTES - v.shown)));

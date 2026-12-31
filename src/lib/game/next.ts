@@ -19,7 +19,7 @@ import { LESSONS, type Lesson } from './lessons.ts';
 import type { Cause } from './make.ts';
 import { MISSIONS, missionOf } from './missions.ts';
 import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, type CustomerKey } from './orders.ts';
-import { MEDALS, type Medal } from './score.ts';
+import { MEDALS, medalFor, type Medal } from './score.ts';
 
 /** What the button opens. `improve`: the design again. `campaign`: its page, where the next order lies open. `daily`, `offers`: the board. `lesson`: the lesson `key`. */
 export interface Step { text: string; button: string; go: 'improve' | 'campaign' | 'daily' | 'offers' | 'lesson'; key?: string }
@@ -85,7 +85,7 @@ function allOf(before: Career, after: Career, r: Done, money: Pick<Money, 'lost'
   if (rank.index > rankOf(before).index) out.push({ key: 'rank', head: `Your rank is ${low(rank.name)} now.`, text: `${rank.count} contracts at silver or better.`, mark: { medal: r.medal } });
   if (!medals.length) out.push({ key: 'first', head: 'Your first medal.', text: `The first contract of the company, and it is a ${say} one.`, mark: { medal: r.medal } }); else if (!medals.some((m) => m === r.medal || better(m, r.medal))) out.push({ key: 'medal', head: `Your first ${say} medal.`, text: `${r.total} of 100 points, more than on any contract before.`, mark: { medal: r.medal } });
   if (net > 0 && !earned(before)) out.push({ key: 'profit', head: 'The first contract that earns money.', text: `${pounds(net)} is left when all is paid.`, mark: 'company' }); else if (were.result < 0 && sum >= 0) out.push({ key: 'black', head: 'The books are out of the red.', text: `All contracts together have earned ${pounds(sum)}.`, mark: 'company' });
-  if (shop && !shop.deals && sum >= shop.cheapest && were.result < shop.cheapest) out.push({ key: 'machine', head: 'There is money for a first machine.', text: `${pounds(sum)} in hand. Contracts, Workshop: what a machine of your own would do.`, mark: 'company' }); // the day the till first holds the price: a reason to look in, told once
+  if (shop && !shop.deals && sum >= shop.cheapest && were.result < shop.cheapest) out.push({ key: 'machine', head: 'There is money for a first machine.', text: `${pounds(sum)} in hand. Contracts, Company, Workshop: what a machine of your own would do.`, mark: 'company' }); // the day the till first holds the price: a reason to look in, told once
   if (b.level > a.level) out.push({ key: 'standing', head: `${name} ${low(STANDINGS[b.level].say)} now.`, text: b.level < 2 ? 'It is the first contract with them.' : b.n < 2 ? 'After a single contract.' : `${b.n} contracts with them so far.`, mark: who }); else if (a.n === 1 && b.n === 2) out.push({ key: 'again', head: `${name} came back.`, text: 'It is your second contract with them.', mark: who });
   const n = after.streak.n; if (r.daily && n > before.streak.n && n > 1) out.push({ key: 'run', head: `${n} days in a row.`, text: `Every contract of the day since ${short(dayOf(Date.parse(r.daily) - (n - 1) * 864e5))}.`, mark: 'company' });
   if (!money.lost && money.qty >= 8 && medals.length && before.done.every((q) => !q.money || q.money.lost || q.money.qty < 8)) out.push({ key: 'clean', head: 'Not one motor was lost.', text: `All ${money.qty} of this batch held, for the first time.`, mark: 'company' });
@@ -94,8 +94,8 @@ function allOf(before: Career, after: Career, r: Done, money: Pick<Money, 'lost'
 /** A delivered contract that lies on the bench again, as when the page is opened again on the same day: what it brought, how far the next medal is, and the step that would follow its batch. So the bench never
  * says only “Not checked yet” about a contract that is done. Null for one that is not delivered. */
 export function onBench(c: Career, code: string, day: string): { say: string; step: Step } | null {
-  const won = c.done.find((r) => r.code === code); if (!won) return null; const up = medalAhead(won.total), begun = c.done.some((r) => missionOf(r.code)), to = ((code === CONTRACT.code && !begun) || missionOf(code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c))) ?? offers(c), step = to.go === 'campaign' && !begun ? { ...to, button: 'Begin the campaign' } : to; // the same way on as after its batch (afterBatch)
-  return { say: `Delivered: ${won.total} points, ${MEDALS.find((m) => m.key === won.medal)!.name.toLowerCase()}.${up ? ` ${up.left} more for ${up.name.toLowerCase()}.` : ''}`, step };
+  const won = c.done.find((r) => r.code === code); if (!won) return null; const by = medalFor(won.total), held = won.level === 4 && by !== won.medal ? (won.medal === 'gold' ? ' Platinum takes a better number than the rival on all four.' : ' Gold takes a batch with no motor lost.') : '', up = held ? null : medalAhead(won.total), begun = c.done.some((r) => missionOf(r.code)), to = ((code === CONTRACT.code && !begun) || missionOf(code) ? (mission(c) ?? daily(c, day)) : (daily(c, day) ?? mission(c))) ?? offers(c), step = to.go === 'campaign' && !begun ? { ...to, button: 'Begin the campaign' } : to; // the same way on as after its batch (afterBatch)
+  return { say: `Delivered: ${won.total} points, ${MEDALS.find((m) => m.key === won.medal)!.name.toLowerCase()}.${up ? ` ${up.left} more for ${up.name.toLowerCase()}.` : ''}${held}`, step }; // at level 4 a medal can be lower than its points (medalOf of score.ts): then the points are not what is missing
 }
 /** The next rank, for the report of a delivery that counted towards it (a contract at silver or better that was not there before): how many such contracts are still missing. '' when this delivery did not
  * count, and at the highest rank. The words are those of the Career page. */

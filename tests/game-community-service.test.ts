@@ -5,6 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { mock, test } from 'node:test';
 import { A_DAY, MOST_CODE, MOST_KEPT, MOST_NAME, PAGE, REPORTS, bestOf, codeOf, dropped, ranked, readCard, readListing, readShared, type Sort } from '../src/lib/game/community.ts';
 import { idOf, readDesign } from '../src/lib/game/contract.ts';
+import { classOf, starterOf } from '../src/lib/game/flyoff.ts';
+import { slotsOf } from '../src/lib/game/league.ts';
 import { LATER, NEVER } from '../src/lib/game/league.ts';
 import { goodMotor } from '../src/lib/game/options.ts';
 
@@ -132,6 +134,27 @@ async function serve() {
   const call = async (what: string, body?: unknown, o: { ip?: string; origin?: string; more?: Record<string, string> } = {}) => { const r = await door.fetch(new Request(`https://table.example/${what}`, { method: body === undefined ? 'GET' : 'POST', headers: { ...(o.origin === '' ? {} : { Origin: o.origin ?? PAGE_AT }), 'CF-Connecting-IP': o.ip ?? HOME, ...o.more }, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }) }), env as never); return { status: r.status, said: (await r.json()) as Record<string, unknown>, head: r.headers }; };
   return { call, asked, league };
 }
+test('a card carries what its motor answers; a motor of the fly-off that runs waits until Monday, and so does an answer to a contract of the running week; older books get the column', { skip }, async () => {
+  const { shelf, share, put, db, asked } = open(), week = '2026-12-28', MON = Date.parse('2027-01-04T00:00Z'), c = classOf(week), fly = starterOf(c)!, far = MOTORS.findIndex((m, i) => m.caseOd !== c.od && MOTORS[i + 1].caseOd !== c.od), forOf = (id: string, now = MON) => readListing(shelf.list('new', 0, (shelf.forget(), now)))!.rows.find((r) => r.id === id)!.for;
+  const flyer = (more: Record<string, unknown>, now: number, by = 1) => shelf.share({ token: token(by), name: 'Flyer', company: `Company No ${by + 100}`, mark: { text: 'AB' }, code: codeOf(fly), ...more }, HOME, now);
+  // while the week runs: no motor of its class is taken, whatever the page says it is for, to its last moment; a motor that lies on a contract is an answer to that
+  for (const more of [{ for: `f-${week}` }, {}, { for: 'nonsense' }, { for: 'f-2026-12-21' }]) await refused(flyer(more, T0), 409, /from Monday, when the fly-off is over/); await refused(flyer({ for: `f-${week}` }, MON - 1), 409, /when the fly-off is over/);
+  const a = await flyer({ for: `f-${week}` }, MON); assert.equal(forOf(a.id), `f-${week}`, 'on Monday it is taken, as what it was built for');
+  const b = await share(far, 2, { for: `f-${week}` }, HOME, MON); assert.equal(forOf(b.id), undefined, 'not a motor of that class: shared as a free design'); const d = await share(far + 1, 3, { for: 'c-3' }); assert.equal(forOf(d.id), 'c-3');
+  for (const [i, bad] of ['nonsense', 'C-3', 'f-2027-01-04', '<b>', 7, null].entries()) { const q = await share(2 + i, 4 + i, { for: bad }, lineNo(i), MON + 8 * DAY); assert.equal(forOf(q.id, MON + 8 * DAY), undefined, String(bad)); }
+  const day = slotsOf(week, T0)[0].code; await refused(share(12, 12, { for: day }, lineNo(20)), 409, /when its contract’s week is over/); assert.equal((await share(12, 12, { for: day }, lineNo(20), MON + 8 * DAY)).id.length, 10, 'after its week it is taken');
+  // the list of the fly-offs: only those that answer one, the last week first, through an index
+  put('free000001', MON + 5, 3); shelf.forget(); asked.length = 0; const l = readListing(shelf.list('fly', 0, MON + 10))!; assert.deepEqual(l.rows.map((r) => r.id), [a.id]); assert.equal(l.more, false);
+  const lists = asked.filter((x) => /s\.purpose >= 'f-'/.test(x)); assert.equal(lists.length, 1); assert.deepEqual(readListing(shelf.list('fly', 0, MON + 20 * DAY))!.rows.map((r) => r.id), [a.id], 'in later weeks too: the list is of the fly-offs that are over'); for (const q of lists) { const plan = (db.prepare(`EXPLAIN QUERY PLAN ${q}`).all(...Array((q.match(/\?/g) ?? []).length).fill(1)) as { detail: string }[]).map((x) => x.detail).join(' | '); assert.match(plan, /shared_for/); assert.doesNotMatch(plan, /SCAN s(?! USING)|TEMP B-TREE/, plan); }
+  assert.equal(((await shelf.mine({ token: token(1), ids: [a.id] })).rows[0] as { for?: string }).for, `f-${week}`);
+  // books from before the column: it is added once, what was there reads as before, and a second start changes nothing
+  const old = new DatabaseSync(':memory:'), run = (q: string, ...v: (string | number | null)[]) => (/^\s*SELECT/.test(q) ? (old.prepare(q).all(...v) as Record<string, unknown>[]) : (old.prepare(q).run(...v), []));
+  run('CREATE TABLE shared (id TEXT PRIMARY KEY, key TEXT NOT NULL, name TEXT NOT NULL, company TEXT NOT NULL, mark TEXT NOT NULL, code TEXT NOT NULL, motor TEXT NOT NULL UNIQUE, after TEXT, at INTEGER NOT NULL, likes INTEGER NOT NULL DEFAULT 0, built INTEGER NOT NULL DEFAULT 0, reports INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0, cleared INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID');
+  run('INSERT INTO shared (id, key, name, company, mark, code, motor, after, at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)', 'before0001', 'key', 'Old one', 'Company', '{"text":"AB","shape":"plate","hue":205}', code(0), 'motor', T0 - DAY);
+  new League(run); const again = new Shelf(run), had = readListing(again.list('new', 0, T0))!.rows; assert.equal(had.length, 1); assert.equal(had[0].name, 'Old one'); assert.equal('for' in had[0], false); again.salt = 'a word';
+  const made = await again.share({ token: token(1), name: 'Flyer', company: 'Company No 101', mark: { text: 'AB' }, code: codeOf(fly), for: `f-${week}` }, HOME, MON); const twice = new Shelf(run); assert.equal(readListing(twice.list('fly', 0, MON))!.rows[0].id, made.id); assert.equal(readListing(twice.list('new', 0, MON))!.rows.length, 2);
+});
+
 test('the front door: everyone reads the shelf, only the game writes on it, and only the owner tends it', { skip }, async () => {
   const { call, asked } = await serve(), body = (i: number, by = 0) => ({ token: token(by), name: `Motor ${i}`, company: `Company No ${by + 100}`, mark: { text: 'AB' }, code: code(i) });
   const none = await call('community'); assert.equal(none.status, 200); assert.deepEqual(none.said, { week: '2026-12-28', best: null, rows: [], more: false }); assert.equal(none.head.get('Cache-Control'), 'public, max-age=30'); assert.equal((await call('community?sort=liked', undefined, { origin: 'https://elsewhere.example' })).status, 200);

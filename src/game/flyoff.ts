@@ -3,15 +3,17 @@
 // rivals and the player. No name and no motor is sent before the player presses "Enter". Everything that a person typed goes in as text, never as HTML.
 //
 //   makeFlyoff(hooks)   card(): the card for the board; career(): the finals for the Career page; start(): once, when the page is there: a final that is owed is settled, and a notice offers its cut scene
+//                       bench(d, checked, sound): the fly-off on the bench, while a motor of the week's class stands in the sandbox: after every check how high it would fly and where it would stand, and the key that enters it
 //   prizes()            the prize money of all finals, £, for the accounts and for the cash that buys machines
 import { AWARDS } from '../lib/game/awards.ts';
 import { codeOf, readShared } from '../lib/game/community.ts';
 import { pounds, sayWeek } from '../lib/game/company.ts';
-import { FIELD, FLYOFF_KEY, PRIZES, check, checkSteps, classOf, endOf, entryNow, fieldOf, firmsOf, metres, nth, owed, prizesOf, ranked, readFlight, readListing, readStore, rewardOf, rivalRows, rivalSteps, sayClass, seenFinal, sentRows, settle, stageOf, starterOf, storeText, weekAt, weekBefore, withEntry, type Checked, type Final, type Flight, type Placed, type Row, type Store } from '../lib/game/flyoff.ts';
+import { FIELD, FLYOFF_KEY, PRIZES, check, checkSteps, classOf, endOf, enterKey, entryNow, fieldOf, firmsOf, metres, nth, owed, prizesOf, ranked, readFlight, readListing, readStore, rewardOf, rivalRows, rivalSteps, sayClass, sayStanding, seenFinal, sentRows, settle, stageOf, standingIn, starterOf, storeText, weekAt, weekBefore, withEntry, type Checked, type Final, type FlyClass, type Flight, type Placed, type Row, type Store } from '../lib/game/flyoff.ts';
 import { paintsOf, readMark, type Mark } from '../lib/game/mark.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { cleanName } from '../lib/game/naming.ts';
 import { GENERATOR } from '../lib/game/orders.ts';
+import { motorSection } from '../lib/game/sketch.ts';
 import { patch } from './awards.ts';
 import { h, idle, svg } from './dom.ts';
 import { showFlyoff, type Ranked, type RangeStage, type ShowRow, type ShowSound } from './flyoffscene.ts';
@@ -20,7 +22,7 @@ import { tally } from './found.ts';
 export interface FlyHooks {
   service: string; /** The company of this browser: its name, '' while it has none, and its logo. */ company(): { name: string; mark: Mark }; /** The window for the name and the logo. `then`: when it has closed. */ found(then: () => void): void; logo(m: Mark, size: number): Node;
   /** The motor on the bench. */ bench(): MotorDesign; /** Puts a motor on the bench of the sandbox, with a line that says what it is. */ open(d: MotorDesign, say: string): void; /** The key of the company on the weekly table, if it has joined: there its name is its own. */ table(): string;
-  /** Fewer puffs and clouds: the picture is on Low, or this is a phone. */ low(): boolean; /** Less movement is set. */ calm(): boolean; /** The sound of the game for the film, with the jet of a motor (the player's own; without one, the motor on the bench). `calm`: less movement is set, and only the podium is heard. */ sound?(d: MotorDesign | null, calm: boolean): ShowSound | undefined; /** Opens the board at the contracts. */ board(): void; now?(): number; /** The range of the game, for the cut scene to be filmed at. */ stage?(): RangeStage | null;
+  /** Fewer puffs and clouds: the picture is on Low, or this is a phone. */ low(): boolean; /** Less movement is set. */ calm(): boolean; /** The sound of the game for the film, with the jet of a motor (the player's own; without one, the motor on the bench). `calm`: less movement is set, and only the podium is heard. */ sound?(d: MotorDesign | null, calm: boolean): ShowSound | undefined; /** Opens the board at the contracts. */ board(): void; now?(): number; /** The card of the bench is drawn again: what the fly-off says there has changed. */ again?(): void; /** The motor in the sandbox, if the sandbox is what the bench shows now. */ inSandbox?(): MotorDesign | null; /** Shows the bench: every window closed, on the Design page. */ show?(): void; /** The range of the game, for the cut scene to be filmed at. */ stage?(): RangeStage | null;
 }
 /** Why something was not done, in words that can be shown. `shut`: the service is an older one, without the fly-off. `never`: it will not be taken later either. `looks`: it is the name or the logo. */
 type No = Error & { shut?: boolean; never?: boolean; looks?: boolean };
@@ -37,6 +39,19 @@ function banner(marks: Mark[]): SVGElement {
   e.append(svg('path', { d: 'M0 128q40-16 84-6t88-4 148 2v30H0z', fill: '#dfe9f2', opacity: 0.55 }), svg('path', { d: 'M0 138q60-12 120-4t200-6v22H0z', fill: '#f2f6fa', opacity: 0.8 }));
   marks.forEach((m, i) => { const [A, B] = paintsOf(m), x = ((i + 0.5) * W) / n, lift = [58, 22, 74, 40, 88, 30, 64, 48][i % 8], y = 112 - lift, g = svg('g', { transform: `translate(${x.toFixed(1)} ${y})` });
     g.append(svg('path', { d: `M-3 20q-5 ${(lift + 26) / 2} -9 ${lift + 26}h24q-4-${(lift + 26) / 2} -9-${lift + 26}z`, fill: '#eef2f5', opacity: 0.82 }), svg('path', { d: 'M-2.200 19l2.200 9 2.200-9z', fill: '#ffb54a' }), svg('path', { d: 'M-3-8h6v27h-6z', fill: '#ecebe6' }), svg('path', { d: 'M-3-8q0-9 3-14 3 5 3 14z', fill: A }), svg('path', { d: 'M-3 13l-4 7h4zM3 13l4 7h-4z', fill: A }), svg('path', { d: 'M-3-4h6v2.500h-6z', fill: B ?? '#2b2f33' })); e.append(g); });
+  return e;
+}
+
+/** What the fly-off says on the bench. `box`: for the card, under the note. `state`: the line over the keys at the foot. `blue`: "Enter" is the next step, so no other key is blue. */
+export interface OnBench { box: Node[]; state: (Node | string)[]; blue: boolean }
+/** The test rocket of a class with a motor in it, cut open along its axis, nose at the left. The rocket is the same for everybody: as long as the longest motor of the class and a bay for its instruments, so a short motor shows the room that it leaves.
+ *  Drawn from the numbers of the design and of the class, in mm. */
+const cuts = new WeakMap<MotorDesign, ReturnType<typeof motorSection>>(); // the card of the bench is drawn often for one design
+function rocketPic(c: FlyClass, d: MotorDesign): SVGElement {
+  let m = cuts.get(d); if (!m) cuts.set(d, (m = motorSection(d))); const [mx, my, mw, mh] = m.box, D = 1000 * c.rocket.d, R = D / 2, tail = mx + mw, bay = tail - c.length - 0.012 * mw, front = bay - 1.5 * D, tip = front - 2.4 * D, fin = 0.8 * D, pad = 0.12 * D, f = (v: number) => +v.toFixed(1);
+  const e = svg('svg', { viewBox: `${f(tip - pad)} ${f(-R - fin - pad)} ${f(tail - tip + 2 * pad)} ${f(2 * (R + fin + pad))}`, class: 'fo-rocket', role: 'img', 'aria-label': 'The test rocket, cut open, with this motor in it' }), inner = svg('svg', { x: f(mx), y: f(my), width: f(mw), height: f(mh), viewBox: m.box.map(f).join(' '), class: 'fo-motor' }); inner.innerHTML = m.svg;
+  e.append(svg('path', { class: 'fo-fins', d: `M${f(tail - 1.7 * D)} ${f(-R)}L${f(tail - 0.5 * D)} ${f(-R - fin)}H${f(tail)}V${f(-R)}zM${f(tail - 1.7 * D)} ${f(R)}L${f(tail - 0.5 * D)} ${f(R + fin)}H${f(tail)}V${f(R)}z` }),
+    svg('path', { class: 'fo-skin', d: `M${f(tip)} 0Q${f(tip + 1.3 * D)} ${f(-R)} ${f(front)} ${f(-R)}H${f(tail)}V${f(R)}H${f(front)}Q${f(tip + 1.3 * D)} ${f(R)} ${f(tip)} 0z` }), svg('path', { class: 'fo-bay', d: `M${f(front)} ${f(-R)}V${f(R)}M${f(bay)} ${f(-R)}V${f(R)}` }), inner);
   return e;
 }
 
@@ -89,7 +104,7 @@ export function makeFlyoff(hooks: FlyHooks) {
   /** The field as it stands, with the player's own motor in it. */
   const watchNow = async () => {
     const e = entryNow(store(), now()); if (!e || busy) return; busy = 'field'; paint(); const c = await companies(e.week, e.code, e.at);
-    fieldNow(e.week, c.rows, (all) => { busy = ''; paint(); if (!all.some((r) => r.own)) { say('Your motor could not be flown here. Enter it again.', true); return; } const q = rowsFor(all); tally('flyoff-watched'); showFlyoff({ ...q, all: q.ranking, title: 'Weekly fly-off', sub: `${classOf(e.week).od} mm class, ${sayWeek(e.week)}. The field so far${c.reached ? '' : ', without the other companies: the service cannot be reached'}`, final: false, low: hooks.low(), calm: hooks.calm(), logo: hooks.logo, sound: soundFor(e.code), closed: () => hooks.board(), stage: hooks.stage, motor: readShared(e.code) }); });
+    fieldNow(e.week, c.rows, (all) => { busy = ''; paint(); if (!all.some((r) => r.own)) { say('Your motor could not be flown here. Enter it again.', true); return; } const q = rowsFor(all); tally('flyoff-watched'); showFlyoff({ ...q, all: q.ranking, title: 'Weekly fly-off', sub: `${classOf(e.week).od} mm class, ${sayWeek(e.week)}. The field so far${c.reached ? '' : ', without the other companies: the service cannot be reached'}`, final: false, low: hooks.low(), calm: hooks.calm(), logo: hooks.logo, sound: soundFor(e.code), closed: () => hooks.board(), improve, stage: hooks.stage, motor: readShared(e.code) }); });
   };
   /** The final of a week that is kept, once more. */
   const watchFinal = (f: Final) => {
@@ -123,14 +138,40 @@ export function makeFlyoff(hooks: FlyHooks) {
   };
   /** The motor on the bench against the class, line by line. It takes a moment, in small steps. */
   const look = (then?: () => void) => {
-    const d = hooks.bench(), c = classOf(weekAt(now())), id = `${c.week} ${codeOf(d)}`; if (busy) return; if (seenFor === id && seen) { paint(); then?.(); return; } busy = 'check'; said = ''; paint(); const steps = checkSteps(c, d);
-    const go = () => { const s = steps.next(); if (!s.done) return void setTimeout(go, 12); seen = s.value; seenFor = id; busy = ''; paint(); then?.(); }; setTimeout(go, 30);
+    const d = hooks.bench(), c = classOf(weekAt(now())), id = `${c.week} ${codeOf(d)}`; if (busy) return; if (seenFor === id && seen) { flown.set(id, seen); paint(); then?.(); return; } busy = 'check'; said = ''; paint(); const steps = checkSteps(c, d);
+    const go = () => { const s = steps.next(); if (!s.done) return void setTimeout(go, 12); seen = s.value; seenFor = id; busy = ''; if (flown.size > 24) flown.delete(flown.keys().next().value!); flown.set(id, seen); if (cur?.id !== id) { prev = cur; cur = { id, top: seen.fits && seen.flight && !seen.flight.fail ? seen.flight.top : (cur?.top ?? 0) }; } paint(); then?.(); }; setTimeout(go, 30);
   };
   const enter = () => {
-    const named = () => { if (!hooks.company().name) return hooks.found(() => { if (hooks.company().name) enter(); }); look(() => { if (!seen?.fits || !seen.flight) return; const d = hooks.bench(), t = now(); keep(withEntry(store(), codeOf(d), seen.flight.top, t)); ownFlights.set(`${weekAt(t)} ${codeOf(d)}`, seen.flight); tally('flyoff-entered'); listing = null; say(''); void send().then(() => paint()); }); }; named();
+    const named = () => { if (!hooks.company().name) return hooks.found(() => { if (hooks.company().name) enter(); }); look(() => { if (!seen?.fits || !seen.flight) return; const d = hooks.bench(), t = now(), had = entryNow(store(), t); if (had && seen.flight.top > had.top && !seen.flight.fail) tally('flyoff-bettered'); keep(withEntry(store(), codeOf(d), seen.flight.top, t)); ownFlights.set(`${weekAt(t)} ${codeOf(d)}`, seen.flight); tally('flyoff-entered'); listing = null; say(''); void send().then(() => paint()); }); }; named();
   };
   const withdraw = async () => { const e = entryNow(store(), now()); if (!e) return; keep({ ...store(), entry: null }); listing = null; say('Your motor is out of the fly-off. You can enter another one until Sunday night.'); if (on && !shut && e.sent) try { await ask('flyoff', { token: key(), off: true }); } catch { /* it is out here; the service drops it with the week */ } };
   const starter = () => { const c = classOf(weekAt(now())); busy = 'starter'; paint(); setTimeout(() => { const d = starterOf(c); busy = ''; if (d) { hooks.open({ ...d, name: `Fly-off ${c.od}` }, `A plain motor for this week’s fly-off: ${c.od} mm, at most ${c.length.toLocaleString('en-GB')} mm and ${c.mass} kg. Make it fly higher.`); seen = null; } else say('No motor could be drawn up. Set the case diameter in the sandbox yourself.', true); paint(); }, 30); };
+
+  // ---- on the bench: while a motor of the week's class stands in the sandbox, the fly-off is there with it ----
+  // A check of the bench is followed by the check against the class (about 150 ms, in steps). What it found is kept for the last few motors, so that Undo shows a height at once.
+  const flown = new Map<string, Checked>(), wanted = new Set<string>(); let due = '', cur: { id: string; top: number } | null = null, prev: { id: string; top: number } | null = null;
+  const again = () => hooks.again?.(), fromBench = (go: () => void) => () => { go(); again(); };
+  const bench = (d: MotorDesign, checked: boolean, sound: boolean): OnBench | null => {
+    const t = now(), week = weekAt(t), c = classOf(week); if (d.caseOd !== c.od) return null;
+    const code = codeOf(d), id = `${week} ${code}`, e = entryNow(store(), t), same = !!e && e.code === code, got = flown.get(id) ?? null, working = busy === 'check' || due === id;
+    if (checked && !got && !working) { due = id; setTimeout(() => { if (due !== id) return; due = ''; if (codeOf(hooks.bench()) !== code) return; look(() => { if (on && !shut && !(listing && listing.week === week && now() - listing.at < 30_000)) void companies(week, e?.code ?? null, e?.at ?? 0).then((q) => { if (q.reached) again(); }); }); }, 0); } // the answer of the service brings the companies of the week into the field
+    if (!rivalsHeld.has(week) && !wanted.has(week)) { wanted.add(week); let here = true; rivals(week, () => { if (!here) again(); }); here = false; } const held = rivalsHeld.get(week); // worked out when the page has a moment (a second or two, once a week), and then the card is drawn again
+    const fl = got?.fits ? got.flight : null, st = fl && held ? standingIn(fl, listing && listing.week === week ? listing.rows : [], held) : null, key = got && fl ? enterKey({ fits: true, top: fl.top, fail: fl.fail, same, entry: e ? e.top : null }) : null, diff = fl && !fl.fail && prev && cur?.id === id ? fl.top - prev.top : 0;
+    const head = h('div', { className: 'fo-here-h' }, h('b', {}, 'Weekly fly-off'), h('span', {}, `${c.od} mm class · ends in ${left(endOf(week) - t)}`)), pic = h('figure', { className: 'fo-here-pic' }, rocketPic(c, d), h('figcaption', {}, `The test rocket is the same for everybody: ${c.rocket.mass} kg without the motor. The motor may be ${c.length.toLocaleString('en-GB')} mm long and weigh ${c.mass} kg loaded. `, h('button', { type: 'button', className: 'textual', textContent: 'Rules and prizes', onclick: () => hooks.board() })));
+    const rows = st && fl && held ? ranked(fieldOf([...(listing && listing.week === week ? listing.rows.filter((r) => !r.own) : []), { id: 'bench', name: 'This motor', mark: hooks.company().mark, flight: fl, at: Number.MAX_SAFE_INTEGER, own: true }], held)) : [];
+    const field = rows.length ? [h('details', { className: 'fo-here-field', 'data-k': 'fly-field' }, h('summary', {}, 'The field so far'), h('ol', {}, ...rows.map((r) => h('li', { className: `${r.own ? 'own' : ''}${r.flight.fail ? ' failed' : ''}` }, h('span', { className: 'n' }, nth(r.place)), hooks.logo(r.mark, 18), h('b', {}, h('bdi', {}, r.name)), h('span', { className: 'n' }, r.flight.fail ? 'motor fails' : metres(r.flight.top))))))] : [];
+    const missed = got ? got.lines.filter((l) => !l.pass) : [], result: Node[] = !got ? [h('p', { className: 'hint', 'data-k': 'fly-say' }, working ? 'Working out the flight …' : checked ? 'One moment …' : cur ? 'The design has changed. Check it again, and this box says how high it flies now.' : 'This motor is of this week’s class. Check it, and this box says how high it carries the test rocket.')]
+      : !got.fits || !fl ? [h('p', { className: 'fo-verdict no', 'data-k': 'fly-say' }, h('b', {}, 'Not for the fly-off yet. '), missed.length > 1 ? `${missed.length} lines of the class are missed.` : got.why || 'It bursts on the stand at 20 °C.'), ...(missed.length > 1 ? [h('ul', { className: 'fo-lines', 'data-k': 'fly-lines' }, ...missed.map((l) => h('li', { className: 'no' }, h('span', {}, l.label), h('b', { className: 'n' }, l.is), h('small', { className: 'n' }, l.limit))))] : [])]
+      : [h('p', { className: `fo-here-top${fl.fail ? ' no' : ''}`, 'data-k': 'fly-say' }, h('small', {}, fl.fail ? 'It would fail in this week’s flight, at' : 'Would fly to'), h('b', { className: 'n' }, metres(fl.top)), ...(st ? [h('span', {}, sayStanding(st))] : [])),
+        ...(fl.fail ? [h('p', { className: 'hint', 'data-k': 'fly-fail' }, `It may be entered, but its motor would go out after ${fl.fail.toFixed(1)} s: of such motors ${Math.round(100 * got.lost)} in 100 are lost, and this week’s draw is against it. Inspect more, or build it stronger.`)] : []),
+        ...(diff || (e && !fl.fail) ? [h('p', { className: 'fo-here-diff', 'data-k': 'fly-diff' }, ...(diff && !(e && !same && diff === fl.top - e.top) ? [h('b', { className: `n ${diff > 0 ? 'up' : 'down'}` }, `${diff > 0 ? '+' : '−'}${metres(Math.abs(diff))}`), ' against your last check. '] : []), ...(same ? ['This motor is your entry.'] : e ? [`Your entry reaches ${metres(e.top)}${fl.fail ? '' : fl.top > e.top ? `: this one flies ${metres(fl.top - e.top)} higher` : fl.top < e.top ? `: this one flies ${metres(e.top - fl.top)} lower` : ', as this one does'}.`] : []))] : []),
+        ...(checked && !sound ? [h('p', { className: 'hint', 'data-k': 'fly-days' }, 'The class is checked for 0 to +40 °C. The usual limits below are for −40 to +60 °C: they do not count in the fly-off.')] : []), ...field];
+    const keys = h('div', { className: 'row', 'data-k': 'fly-keys' }, ...(e ? [h('button', { type: 'button', className: same ? 'main' : '', textContent: busy === 'field' ? 'Getting the field…' : 'Watch the fly-off so far', onclick: () => void watchNow() })] : []), ...(key && !key.off ? [h('button', { type: 'button', className: key.main ? 'main' : '', textContent: key.text, onclick: fromBench(enter) })] : []));
+    const state: (Node | string)[] = !got ? [checked || working ? 'Working out the flight …' : 'A motor of this week’s fly-off class. Check it to see how high it would fly.'] : !got.fits || !fl ? [h('span', { className: 'bad' }, 'Not for the fly-off yet.'), ` ${got.why}`] : fl.fail ? [h('span', { className: 'bad' }, 'It would fail in this week’s flight.'), ' Inspect more, or build it stronger.'] : [h('span', { className: 'ok' }, `Would fly to ${metres(fl.top)}`), st ? `: ${sayStanding(st)}.` : '.', same ? ' It is your entry.' : ''];
+    return { box: [h('section', { className: 'fo-here', 'data-k': 'fly', 'aria-label': 'Weekly fly-off' }, head, pic, ...result, ...(said ? [h('p', { className: `hint${bad ? ' bad' : ''}`, 'data-k': 'fly-said', role: 'status' }, said)] : []), ...(e || (key && !key.off) ? [keys] : []))], state, blue: (!!key?.main || same) && !working }; // entered: the film of the field is the next step
+  };
+  /** After the ranking of the field so far: back to the bench, to make the motor fly higher. A motor of the class that is in the sandbox stays; else the entry goes there, as one step of Undo. */
+  const improve = () => { tally('flyoff-improve'); const e = entryNow(store(), now()), c = classOf(weekAt(now())), there = hooks.inSandbox?.(), d = e ? readShared(e.code) : null; if (there && there.caseOd === c.od) return hooks.show?.(); if (d) hooks.open({ ...d, name: `Fly-off ${c.od}` }, `Your entry for this week’s fly-off: it reaches ${metres(e!.top)}. Make it fly higher, check it, and enter it in its place.`); else hooks.show?.(); };
 
   // ---- the card ----
   const fill = (box: HTMLElement) => {
@@ -148,7 +189,7 @@ export function makeFlyoff(hooks: FlyHooks) {
       h('div', { className: 'fo-what' }, h('h3', {}, 'Weekly fly-off', h('small', {}, sayWeek(week))), h('p', { className: 'fo-say' }, what, ' ', wins), facts, field),
       h('div', { className: 'fo-do' }, entered, bench, ...(said ? [h('p', { className: `hint${bad ? ' bad' : ''}`, role: 'status' }, said)] : []), ...(last ? [h('p', { className: 'fo-last' }, `Last final, ${sayWeek(last.week)}: ${nth(last.place)} of ${last.of}. `, ...(last.rows.length ? [h('button', { type: 'button', className: 'textual', textContent: 'Watch it again', onclick: () => watchFinal(last) })] : []))] : [])));
   };
-  const paint = () => { for (const b of boxes) if (b.isConnected) { const at = document.activeElement, was = at instanceof HTMLElement && b.contains(at) ? at.textContent : null; fill(b); if (was) [...b.querySelectorAll('button')].find((q) => q.textContent === was)?.focus({ preventScroll: true }); } else boxes.delete(b); for (const l of lists) if (l.isConnected) fillCareer(l); else lists.delete(l); };
+  const paint = () => { again(); for (const b of boxes) if (b.isConnected) { const at = document.activeElement, was = at instanceof HTMLElement && b.contains(at) ? at.textContent : null; fill(b); if (was) [...b.querySelectorAll('button')].find((q) => q.textContent === was)?.focus({ preventScroll: true }); } else boxes.delete(b); for (const l of lists) if (l.isConnected) fillCareer(l); else lists.delete(l); };
   const fillCareer = (box: HTMLElement) => {
     const all = store().finals; box.replaceChildren(h('h3', {}, 'Weekly fly-offs'), all.length ? h('ul', { className: 'fo-past' }, ...all.map((f) => h('li', {}, h('b', { className: 'n' }, nth(f.place)), h('div', {}, h('b', {}, `${classOf(f.week).od} mm class, ${sayWeek(f.week)}`), h('small', {}, `Of ${f.of} rockets, at ${metres(f.top)}${f.prize ? `. Prize money ${pounds(f.prize)}` : ''}`)), ...(f.rows.length ? [h('button', { type: 'button', textContent: 'Watch', 'aria-label': `Watch the final of ${sayWeek(f.week)}`, onclick: () => watchFinal(f) })] : [h('span', {})])))) : h('p', { className: 'hint' }, 'None yet. Enter a motor in the weekly fly-off on the Contracts page, and its final stands here on Monday.'));
   };
@@ -161,6 +202,7 @@ export function makeFlyoff(hooks: FlyHooks) {
     career(): HTMLElement { const box = h('section', { className: 'fo-career', 'aria-label': 'Weekly fly-offs' }); lists.add(box); fillCareer(box); return box; },
     /** Once, when the page is there: a final that is owed is settled; one that nobody has watched yet is offered again; and the week before is looked at as soon as the service answers. */
     start() { const s = store(), open = s.finals.find((f) => !f.seen && f.rows.length && f.week === weekBefore(weekAt(now()))); if (open) note(open); if (owed(s, now())) void settleOwed(); setInterval(() => { if (!document.hidden && owed(store(), now())) void settleOwed(); }, 60_000); },
+    /** The fly-off on the bench, for the card of the sandbox: null unless the motor has the diameter of the week's class. `checked`: the bench has just checked this very design. `sound`: and it met the usual limits. */ bench,
     /** For the checks. */ watchNow, settleOwed,
   };
 }

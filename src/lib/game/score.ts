@@ -7,6 +7,7 @@
 //   tally(order, {...})                  gates, lines, call, total, medal and advice, out of parts that a page has already
 //   scoreOf(order, design, call, seed?)  the same from the design alone: it reviews, plans, makes and fires the whole batch
 //   accepted(order, lost)                how the customer judges a batch
+//   isStrict(order), medalOf, strictSays the rules of level 4, which is for experts: a lost motor keeps the medal at silver, and platinum needs more than points
 //   RULES                                the rules in words, for the page
 //
 // All points are game values.
@@ -78,12 +79,43 @@ export const weighed = (lines: ScoreLine[]) => lines.reduce((s, l) => s + (l.poi
 /** `state`: the design misses a line; it could be delivered; the customer took the batch; or sent it back. Points, total and medal are 0 and null unless the batch may be, or was, taken. */
 export interface Score { state: 'misses' | 'ready' | 'accepted' | 'rejected'; pass: boolean; lines: ScoreLine[]; call: number; total: number; medal: Medal | null; verdict: string; advice: string }
 export const medalFor = (total: number): Medal => MEDALS.find((m) => total >= m.from)!.key;
+
+// ---- level 4: for experts, and stricter ----
+/** Level 4 has three rules of its own. Its rival has already chosen its best case and checks (orders.ts), so what is left to win lies in the margins: there a lost motor has to cost something, and platinum has to mean more than points. And everyone works in the standard shop (workshop.ts). */
+export const isStrict = (o: Pick<Order, 'level'>) => o.level === 4;
+/** The same in words, for "How you win a job" and for the card of such a contract. */
+export const STRICT_RULES = [
+  'At level 4 the rival has already chosen its best case and its best checks, so the easy wins are gone.',
+  'One lost motor costs the gold there: a batch with a lost motor gets silver at the most, whatever its points.',
+  `Platinum there takes ${MEDALS[0].from} points, a batch with no motor lost, and a better number than the rival on all four: weight, cost, delivery and failures.`,
+  'Everyone works in the same shop there, as in the campaign: machines that you bought do not count.',
+];
+/** All of it in two sentences, for the card of such a contract on the board and in its letter: both say beside it that this is level 4. */
+export const STRICT_CARD = 'The rival has already chosen its best case and its best checks. One lost motor costs the gold, platinum also takes a better number than the rival on all four, and bought machines do not count.';
+/** And for the window that explains the score of a level-4 contract on the bench. */
+export const STRICT_HERE = `One lost motor costs the gold: with it the batch gets silver at the most. Platinum takes ${MEDALS[0].from} points, a batch with no motor lost, and a better number than the rival on all four. Machines that you bought do not count here.`;
+/** The medal of a batch that the customer took, or of a design that could be delivered as it stands (`lost` 0). Below level 4 the points alone decide. */
+export function medalOf(o: Pick<Order, 'level'>, total: number, lines: Pick<ScoreLine, 'better'>[], lost = 0): Medal {
+  const m = medalFor(total); if (!isStrict(o)) return m; if (lost > 0) return m === 'bronze' ? m : 'silver'; return m === 'platinum' && !lines.every((l) => l.better) ? 'gold' : m;
+}
+const listed = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
+/**
+ * What the report of a level-4 batch says under its medal. `held`: why the medal is lower than its points would give, '' if it is not: a player who loses gold to one lost motor reads it there.
+ * `ahead`: what the next medal takes, by the rules of this level, '' at platinum. Null below level 4, where the points alone say it (medalAhead of next.ts).
+ */
+export function strictSays(o: Pick<Order, 'level'>, s: Pick<Score, 'total' | 'lines'>, lost: number): { held: string; ahead: string } | null {
+  if (!isStrict(o)) return null; const by = medalFor(s.total), is = medalOf(o, s.total, s.lines, lost), name = (m: Medal) => MEDALS.find((q) => q.key === m)!.name.toLowerCase(), from = (m: Medal) => MEDALS.find((q) => q.key === m)!.from, more = (m: Medal) => Math.max(1, Math.ceil(from(m) - s.total));
+  const behind = s.lines.filter((l) => !l.better).map((l) => NAMES[l.key].toLowerCase()), all = behind.length ? `, and a better number than the rival on ${listed(behind)} too` : '';
+  if (lost > 0) return { held: by === is ? '' : `${lost === 1 ? 'One motor' : `${lost} motors`} of the batch ${lost === 1 ? 'was' : 'were'} lost. At level 4 that keeps the medal at silver: these ${s.total} points would otherwise be ${name(by)}.`, ahead: is === 'bronze' ? `${more('silver')} more for silver` : `Gold takes a batch with no motor lost${s.total < from('gold') ? `, and ${more('gold')} more points` : ''}` };
+  if (is === 'platinum') return { held: '', ahead: '' }; if (by === 'platinum') return { held: `At level 4 platinum also takes a better number than the rival on all four lines. Here the rival is still ahead on ${listed(behind)}.`, ahead: `Platinum takes a better number than the rival on ${listed(behind)} too` };
+  return { held: '', ahead: is === 'gold' ? `${more('platinum')} more for platinum${all}` : `${more(is === 'silver' ? 'gold' : 'silver')} more for ${is === 'silver' ? 'gold' : 'silver'}` };
+}
 /** The score out of its parts. `pass`: every line of the order is met. `call`: points of the first call, 0 to 100. `ended`: the batch as it was fired, if it was. `d`: the design, so that the advice asks for nothing that it has already. */
 export function tally(o: Order, p: { pass: boolean; bid: Pick<Bid, LineKeyOfBid> & { plan?: Plan; basis?: Basis; design?: MotorDesign }; call: number; ended?: Ended | null }, d: MotorDesign | undefined = p.bid.design): Score {
   const taken = !p.ended || accepted(p.ended, p.ended.lost), counts = p.pass && taken, state = !p.pass ? 'misses' : !p.ended ? 'ready' : taken ? 'accepted' : 'rejected', lines = compare(o, p.bid, p.ended).map((l) => (counts ? l : { ...l, points: 0 })), call = Math.max(0, Math.min(100, p.call || 0));
   const total = counts ? Math.round((1 - CALL_SHARE) * weighed(lines) + CALL_SHARE * call) : 0, may = mayLose(p.ended?.qty ?? o.qty), e = p.ended;
   const verdict = state === 'misses' ? 'The motor misses a line of the contract, so it cannot be delivered.' : state === 'ready' ? 'The motor meets every line of the contract.' : e!.qty === 1 ? (taken ? 'The one motor was good, so it was accepted.' : 'The one motor was lost, so there was nothing to deliver.') : `${e!.lost ? `${e!.lost} of ${e!.qty}` : `None of the ${e!.qty}`} motors ${e!.lost === 1 ? 'was' : 'were'} lost. This customer takes at most ${may} lost in a batch of ${e!.qty}, so it was ${taken ? 'accepted' : 'sent back'}.`;
-  return { state, pass: p.pass, lines, call, total, medal: counts ? medalFor(total) : null, verdict, advice: counts ? adviceOf(lines, call, { ...p.bid, d, o }) : '' };
+  return { state, pass: p.pass, lines, call, total, medal: counts ? medalOf(o, total, lines, e?.lost ?? 0) : null, verdict, advice: counts ? adviceOf(lines, call, { ...p.bid, d, o }) : '' };
 }
 // ---- the advice ----
 

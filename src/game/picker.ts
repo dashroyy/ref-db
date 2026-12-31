@@ -3,6 +3,7 @@
 // It never touches the design itself: what is tried goes to `trial`, and what is taken to `use`. The options of a material stand as rows or as
 // points on a chart (pickchart.ts), as the player likes: trying, using and leaving are the same for both.
 // What a row says of the order (lib/game/listed.ts) comes from the same check as the card's, with the full burn-back: the curves alone are drawn from the quick one.
+import { FAMILIES_SAY, FAMILY_BARS, familiesOf } from '../lib/game/families.ts';
 import { type Order, type Review } from '../lib/game/contract.ts';
 import { planOf, type Terms } from '../lib/game/making.ts';
 import { isWound } from '../lib/game/make.ts';
@@ -98,7 +99,11 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
   /** What each option makes of this motor, as axes of the chart: undefined until it is worked out. */
   const here = (): Axis[] => { const a = (key: string, label: string, unit: string, of: (e: Entry) => number | undefined): Axis => ({ key, label, unit, of: (o) => { const e = entry(o.v); return e ? of(e) : undefined; } }); return [a('mass', 'Total mass', 'kg', (e) => e.facts?.mass), a('cost', COST, '£', (e) => e.plan && Math.round(e.plan.cost / 10) * 10), ...(c!.fit === 'pressure' ? [a('impulse', 'Impulse', 'kN·s', (e) => e.facts?.impulse), a('time', 'Action time', 's', (e) => e.facts?.time)] : [])]; };
   /** The options as rows, or as points on the chart. */
-  const lay = () => { list.hidden = charted; plot.el.hidden = !charted; if (charted) { list.replaceChildren(); plot.fill(c!, all, now().o.v, here()); } else { plot.shut(); list.replaceChildren(...grouped(all)); } star(); mark(); };
+  /** In Simple, at the head of the case materials: the five families, each with two bars, before any trade name (families.ts). A press goes to the family and opens it. */
+  const toFamily = (g: string) => { const box = [...list.querySelectorAll<HTMLElement>('[data-g]')].find((q) => q.dataset.g === g); if (!box) return; if (box.classList.contains('shut')) box.querySelector<HTMLElement>('.opt-g.fold')?.click(); box.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const families = (): HTMLElement[] => { if (c?.key !== 'caseMat' || document.body.dataset.depth !== 'simple') return []; const rows = familiesOf(all.map((e) => e.o)), bar = (v: number, name: string) => { const b = h('i'); b.style.width = `${Math.round(100 * v)}%`; return h('span', { className: 'fam-b', title: name }, b); }, use = now()?.o.group; if (rows.length < 2) return [];
+    return [h('div', { className: 'fams', 'data-k': 'families' }, h('p', {}, h('b', {}, `${rows.length} families. `), FAMILIES_SAY), h('div', { className: 'fam fam-h', 'aria-hidden': 'true' }, h('span', {}), ...FAMILY_BARS.map((n) => h('small', {}, n))), ...rows.map((r) => h('button', { type: 'button', className: `fam${r.group === use ? ' on' : ''}`, 'aria-label': `${r.group}, ${r.n} materials${r.group === use ? ', in use' : ''}. ${FAMILY_BARS[0]}: ${Math.round(100 * r.light)}% of the best family. ${FAMILY_BARS[1]}: ${Math.round(100 * r.heat)}%.`, onclick: () => toFamily(r.group) }, h('span', {}, r.group, h('small', {}, ` ${r.n}${r.group === use ? ', in use' : ''}`)), bar(r.light, `Best: ${r.lightest}`), bar(r.heat, `Best: ${r.hottest}`))))]; };
+  const lay = () => { list.hidden = charted; plot.el.hidden = !charted; if (charted) { list.replaceChildren(); plot.fill(c!, all, now().o.v, here()); } else { plot.shut(); list.replaceChildren(...families(), ...grouped(all)); } star(); mark(); };
   /** The line that says what a star means, where there is one. */
   const star = () => { const s = head.querySelector<HTMLElement>('.star'); if (s) s.hidden = !(charted ? plot.starred : c!.options.some((o) => numbers(c!, o.v).includes('*'))); };
 

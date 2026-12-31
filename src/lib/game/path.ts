@@ -18,10 +18,11 @@
 // lost to and which rows deal with it, and never which row to take. Its price, its days and its motors lost stand in it.
 import { TIPS } from './begin.ts';
 import { isWound, makeOf } from './make.ts';
-import { atLeastOne, chanceWord, percent } from './making.ts';
+import { atLeastOne, chanceWord, percent, pounds } from './making.ts';
 import { wordFor } from './most.ts';
 import type { MotorDesign } from './motor.ts';
 import { moversOf, type Place } from './places.ts';
+import { SCORE_NAMES } from './linenames.ts';
 import type { Plan } from './plan.ts';
 import { DEAR } from './risk.ts';
 import { sentBack, tooMany, worstOf, type LineKey } from './score.ts';
@@ -40,6 +41,8 @@ export const STEPS: { key: Step; tab: 'studio' | 'make' | 'range'; name: string;
 export interface Here {
   tab: 'design' | 'make' | 'fire'; bench: 'contract' | 'sandbox' | 'lesson'; who: string; qty: number; lines: number; read: boolean; missed: { key: string; label: string }[] | null; stale: boolean; row: { key: string; label: string; told?: boolean } | null; list: boolean; tries: number; made: boolean;
   call: string[] | 'locked'; own: boolean; gone: 'no' | 'count' | 'burning' | 'held' | 'lost'; batch: null | 'firing' | 'taken' | 'back'; goals?: boolean; nth: number; won: number | null; lost: Lost | null; bid: Worth | null; seen: string[];
+  /** What one motor costs to make as it is planned now, and what the customer pays for it, £. Absent: nothing is said about money. */ price?: { cost: number; pays: number };
+  /** An order of the campaign turns on one decision (decided.ts): what it is about, and the places of its row on the page, or that it is made on Make. Absent: no order of the campaign. */ decision?: { what: string; choice?: string; at?: string[]; make?: boolean };
   /** The lesson on the bench was opened from a contract, which waits. */ home?: boolean; /** The motor is still the first draft of the order, as it came. */ draft: boolean; /** “Is one change enough?” has been pressed under the first missed line. */ asked: boolean; /** The strip has come back by itself for this order, after three checks that missed a line. */ back: boolean; /** A finger, which cannot rest on an option. */ touch: boolean;
 }
 /** `share`: of all motors, lost to this one cause. `any`: the chance to lose at least one of the batch. `few`: that chance is so small that it is not worth a word. `back`: on average more are lost than the customer takes (tooMany in score.ts), which is when the
@@ -61,7 +64,9 @@ const LOSSES: Record<Lost['key'], { by: string; to: string; rows?: 'look' | 'cha
   flaw: { by: 'a flaw in the case', to: 'flaws in the case', rows: 'look', do: 'These rows look for it' }, charge: { by: 'a fault in the charge', to: 'faults in the charge', rows: 'charge', do: 'These rows look for it' }, undelivered: { by: 'cases that fail their test', to: 'failed case tests', rows: 'proof', do: 'These rows set the test' },
   design: { by: 'too little margin', to: 'too little margin' }, heat: { by: 'heat through the insulation', to: 'too much heat' }, short: { by: 'too little push', to: 'too little push' },
 };
-const LEFT: Record<LineKey, string> = { mass: 'weight', cost: 'cost', days: 'delivery', reliability: 'failures' };
+/** On the first contract, before the range: the line of the score in which most points are still open, by its name on the contract's card (SCORE_NAMES). It names no row and no direction. */
+const OPEN: Record<LineKey, string> = { mass: 'Most points are still open in the weight, which is set on Design. Or go to the range.', cost: 'Most points are still open in the cost: each row shows its price. Then go to the range.', days: 'Most points are still open in the delivery: each row shows its days. Then go to the range.', reliability: 'Most points are still open in the failures: each row shows the motors lost. Then go to the range.' };
+const LEFT: Record<LineKey, string> = SCORE_NAMES; // the names of the contract's card (linenames.ts)
 const before = (s: Step) => STEPS.slice(0, STEPS.findIndex((q) => q.key === s)).map((q) => q.key), one = (n: number, a: string) => `${n} ${a}${n === 1 ? '' : 's'}`;
 
 export function pathOf(h: Here): Now {
@@ -92,17 +97,26 @@ export function pathOf(h: Here): Now {
   if (h.call === 'locked' && !l?.back) return to('deliver', 'Every line is met, and your call stands. Go to the range and deliver the batch.', range);
   if (h.tab === 'make') return onMake(h, to, range);
   // from the second contract on: what the bid is worth, and as long as the rival has more, where the points are
+  // an order of the campaign: its one decision is named before Make, while the rival is ahead. The first draft meets every line, and whoever followed the blue key delivered a bronze and read in the report what the contract had been about
+  const dec = w0(h) ? h.decision : undefined; if (dec && !h.seen.includes('decision')) {
+    const lead = `The rival leads by ${(h.bid!.rival - h.bid!.points).toFixed(1)}.`;
+    if (dec.at) return to('change', `${lead} This contract turns on one choice: ${dec.what}.`, dec.at);
+    if (!dec.make) return to('change', `${lead} This contract turns on ${dec.what}.`, ['#card .decision', '#card'], { next: 'Next', mark: 'decision' });
+    if (!h.made) return to('make', `${lead} This contract turns on ${dec.what}: that is on Make.`, toMake);
+  }
   const w = h.nth ? h.bid : null, mark = `bid ${w?.points.toFixed(1)}`;
   if (w?.most && w.points < w.rival && !h.seen.includes(mark)) return to('change', `Every line is met, for ${w.points.toFixed(1)} points. The rival has ${w.rival.toFixed(1)}. Most is left to win in the ${LEFT[w.most]}.`, ['#state .most', '#state'], { next: 'Next', mark });
   const met = w ? (w.most && w.points < w.rival ? `The rival leads by ${(w.rival - w.points).toFixed(1)}. Most is left in the ${LEFT[w.most]}.` /* told once already: it still says where most is left, before it leads on */ : `Every line is met, for ${w.points.toFixed(1)} points. The rival has ${w.rival.toFixed(1)}.`) : 'Every line is met.';
   return h.made ? to('call', `${met} Take the motor to the range.`, range) : to('make', `${met} Next: how the motors are made and inspected.`, toMake, { over: '#state' });
 }
+/** Is the offer behind the rival on paper, on an order after the first? Then there is something to say about where the points are. */
+const w0 = (h: Here) => !!h.nth && !!h.bid && h.bid.points < h.bid.rival;
 /** The key at the foot of the bench goes to Make as long as that is next (panel.ts), and the tab does so always. */
 const toMake = ['#b-check[data-to=make]', '[data-go=make]'];
 /** Which of the two keys at the foot of the bench is blue. 'none': the next step is somewhere else, such as Next on the strip, a row, or a place on Make. */
 export const blueOf = (n: Now): 'check' | 'make' | 'range' | 'none' => (n.next ? 'none' : n.at === toMake ? 'make' : n.at[0] === '#b-check' ? 'check' : n.at[0] === '#b-range' ? 'range' : 'none');
 /** Without the strip nobody presses its Next. So there the key is the one that the strip would lead to once all that is only to be read has been read: the same rule, with or without it. */
-export function blueAlone(h: Here): ReturnType<typeof blueOf> { let q = h; for (let i = 0; i < 6; i++) { const n = pathOf(q); if (!n.next) return blueOf(n); q = n.mark ? { ...q, seen: [...q.seen, n.mark] } : { ...q, read: true }; } return 'none'; }
+export function blueAlone(h: Here): ReturnType<typeof blueOf> { let q: Here = { ...h, seen: [...h.seen, 'decision'] }; /* nobody names the decision of a campaign order there but its card, so no key waits for it */ for (let i = 0; i < 6; i++) { const n = pathOf(q); if (!n.next) return blueOf(n); q = n.mark ? { ...q, seen: [...q.seen, n.mark] } : { ...q, read: true }; } return 'none'; }
 /** In the sandbox no strip leads, and the blue key is the one that the line above the keys talks about. Not checked, or changed since: the check. Checked and sound: a draft that the helper made for the
  * contract on the bench goes to that contract, and any other motor to the range. With a limit missed no key is blue: the red lines lead. A lesson has its own key. */
 export const blueInSandbox = (v: { checked: boolean; pass: boolean; forOrder: boolean }): 'check' | 'send' | 'range' | 'none' => (!v.checked ? 'check' : !v.pass ? 'none' : v.forOrder ? 'send' : 'range');
@@ -129,10 +143,14 @@ const CSSkey = (k: string) => k.replace(/\./g, '\\.');
 /** Two stages: first what most motors are lost to and the rows that deal with it, and then the range. */
 function onMake(h: Here, to: (step: Step, say: string, at?: string[], o?: Partial<Now>) => Now, range: string[]): Now {
   const l = h.lost; if (!l) return to('make', 'The shop works out what one motor costs, and what can go wrong.', ['#plan']);
-  if (l.few) return to('make', `The chance to lose a motor of this batch is ${l.word}: ${l.any}. Take it to the range.`, range);
+  // the first contract: what a motor costs against what it pays, and where the points are still open, are said here, before the range. Its report used to be decided by the days, and to end in a loss, and no step had named either
+  const first = !h.nth && !!h.price, pays = (): Now => { const left = h.price!.pays - h.price!.cost; return to('make', `One motor costs ${pounds(h.price!.cost)} to make and pays ${pounds(h.price!.pays)}: ${left > 0 ? `${pounds(left)} ${left < 15 ? 'is' : 'are'} left, less the work done twice.` : 'this plan loses money on every motor.'}`, ["#plan .tiles [data-k='Cost of one motor']", '#plan'], { next: 'Next', mark: 'pays' }); };
+  // few motors are lost, as after the inspection that the strip led to: then the line with most points open is another one, and that is the one to name
+  if (l.few) return first && !h.seen.includes('pays') ? pays() : to('make', first && h.bid?.most && h.bid.most !== 'reliability' ? OPEN[h.bid.most] : `The chance to lose a motor of this batch is ${l.word}: ${l.any}. Take it to the range.`, range);
   const q = LOSSES[l.key], mark = `lost ${l.key}`, by = l.key === 'flaw' && l.wound ? 'damage in the case' : q.by, rows = q.rows && !l.spent;
   if (h.seen.includes(mark) && l.back) return to('make', `The batch ${l.back === 'will' ? 'will probably' : 'may'} still be sent back: ${l.any} chance to lose a motor. ${rows ? 'These rows deal with it' : 'That is settled on Design'}.`, rows ? [`#making .choice[data-k='${q.rows}'] fieldset`] : ['[data-go=studio]']);
-  if (h.seen.includes(mark)) return to('make', 'Price, days and motors lost stand in every row. When you have chosen, go to the range.', range);
+  if (h.seen.includes(mark) && first && !h.seen.includes('pays')) return pays();
+  if (h.seen.includes(mark)) return to('make', !h.nth && h.bid?.most ? OPEN[h.bid.most] : 'Price, days and motors lost stand in every row. When you have chosen, go to the range.', range);
   return to('make', `Most losses come from ${by}: ${l.share} of all motors. ${rows ? q.do : 'That is settled on Design'}.`, rows ? [`#making .choice[data-k='${q.rows}'] fieldset`] : [`#plan li[data-k='${l.key}']`, '#plan'], { ...(rows ? { over: `#plan li[data-k='${l.key}']` } : {}), sweep: true, next: 'Next', mark });
 }
 

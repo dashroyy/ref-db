@@ -1,5 +1,6 @@
 // The design helper in the window "Start from": what the motor has to do, and drafts that do it in different ways. Each draft is a row like those of the ready-made motors, with what
 // it misses and why it looks like it does. It opens in the sandbox, and from there it can be sent to the contract.
+import { sameName } from '../lib/game/linenames.ts';
 import { sayLimit } from '../lib/game/linenames.ts';
 import type { Order } from '../lib/game/contract.ts';
 import { cue } from './sound/cue.ts';
@@ -42,7 +43,7 @@ export function makeHelper(hooks: HelperHooks) {
   const form = () => {
     const q = ask!, text = (v: number | null) => (v === null ? '' : String(v).replace('-', '−'));
     return h('form', { className: 'ask', noValidate: true, 'data-k': 'ask', onsubmit: (e: Event) => { e.preventDefault(); find(); } },
-      ...FIELDS.map(([k, name, unit, tip]) => h('label', { 'data-k': `l-${k}`, title: tip }, h('span', {}, name), h('span', { className: 'in' }, h('input', { type: 'text', id: `hp-${k}`, inputMode: 'decimal', autocomplete: 'off', defaultValue: typed.get(k) ?? text(q[k] ?? null), ...(k === 'longest' ? { placeholder: 'any' } : {}), ...(bad?.key === k ? { 'aria-invalid': 'true', 'aria-describedby': 'hp-bad' } : {}), oninput: (e: Event) => typed.set(k, (e.currentTarget as HTMLInputElement).value) }), h('small', {}, unit)))),
+      ...FIELDS.map(([k, name, unit, tip]) => h('label', { 'data-k': `l-${k}`, title: tip }, h('span', {}, sameName(name, document.body.dataset.depth === 'simple')), h('span', { className: 'in' }, h('input', { type: 'text', id: `hp-${k}`, inputMode: 'decimal', autocomplete: 'off', defaultValue: typed.get(k) ?? text(q[k] ?? null), ...(k === 'longest' ? { placeholder: 'any' } : {}), ...(bad?.key === k ? { 'aria-invalid': 'true', 'aria-describedby': 'hp-bad' } : {}), oninput: (e: Event) => typed.set(k, (e.currentTarget as HTMLInputElement).value) }), h('small', {}, unit)))),
       h('label', { 'data-k': 'l-want', title: 'The helper looks hardest for the best motor in this. It shows the best in the others too.' }, h('span', {}, 'What matters most'), h('select', { id: 'hp-want', onchange: (e: Event) => { ask = { ...ask!, want: (e.currentTarget as HTMLSelectElement).value as Want }; } }, ...(Object.keys(WANTS) as Want[]).map((w) => h('option', { value: w, selected: w === q.want }, WANTS[w].name)))),
       h('div', { className: 'ask-b', 'data-k': 'ask-b' }, h('button', { type: 'submit', className: 'main', id: 'hp-go' }, state === 'new' ? 'Find motors' : 'Find again'), ...(state === 'busy' ? [h('button', { type: 'button', id: 'hp-stop', onclick: () => { stop(); paint(); box.querySelector<HTMLElement>('#hp-go')?.focus(); } }, 'Stop')] : []),
         h('button', { type: 'button', id: 'hp-bench', className: 'quiet', title: 'Its diameter, impulse and burn time, and the batch of the sandbox', onclick: () => fill(ofBench(ask!.want)) }, 'Numbers of the motor on the bench'), h('button', { type: 'button', id: 'hp-order', className: 'quiet', title: `${hooks.order().code}: its diameter, impulse, temperatures, limits and number of motors`, onclick: () => fill(ofOrder()) }, 'Numbers of the contract')),

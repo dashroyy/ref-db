@@ -21,7 +21,7 @@ import { makeWorks } from './works.ts';
 export function point(e: Element | null | undefined) { if (!e) return; e.classList.remove('here'); void (e as HTMLElement).offsetWidth; /* so that it starts again */ e.classList.add('here'); setTimeout(() => e.classList.remove('here'), 1800); }
 
 type Chapter = (typeof HOWTO)[number];
-export interface HowtoHooks { site: string; /** Opens a lesson by its key. */ lesson(key: string): void; /** How the game stands. */ now(): Stand; /** To a part, a choice or a size. */ place(hit: NonNullable<Word['place']['hit']>): void }
+export interface HowtoHooks { site: string; /** Opens a lesson by its key. */ lesson(key: string): void; /** How the game stands. */ now(): Stand; /** To a part, a choice or a size. */ place(hit: NonNullable<Word['place']['hit']>): void; /** Opens a page of the window Contracts. */ tab?(page: NonNullable<Word['place']['tab']>): void }
 /** `go`: brings the player to the place, when the window is shut. */
 export function makeHowto(go: (way: Way) => void, hooks: HowtoHooks) {
   document.body.append(h('dialog', { id: 'howto', className: 'win' })); const win = makeWindow('howto', 'Guide'), calm = matchMedia('(prefers-reduced-motion: reduce)'), touch = () => matchMedia('(pointer: coarse)').matches || phone();
@@ -44,6 +44,7 @@ export function makeHowto(go: (way: Way) => void, hooks: HowtoHooks) {
   addEventListener('resize', () => { if (place) stand(); }); addEventListener('pointerdown', (e) => { if (place && !note.contains(e.target as Node)) hush(); }, true); addEventListener('keydown', (e) => { if (place && !note.contains(e.target as Node) && ['Escape', 'Enter', ' '].includes(e.key)) hush(); }, true);
   /** To the place of a word. Not every motor has every row: then the note says so. */
   const visit = (w: Word) => {
+    if (w.place.tab && hooks.tab) { win.close(); return hooks.tab(w.place.tab); } // a word of the game round the bench: its page of Contracts
     win.close(); const { hit, way, at } = w.place, there = `${w.name}: ${w.place.text[0].toLowerCase()}${w.place.text.slice(1)}.`; if (way) { go(way); return document.querySelector('dialog[open]') ? undefined : arrive([...(at ? [at] : []), ...(endOf(way, hooks.now())?.at ?? ['#card'])], there); } if (at) { go(at.startsWith('#card') ? 'order' : 'works'); return arrive([at], ''); } if (!hit) return; go('works'); /* the bench, without an open list over its rows */ hooks.place(hit);
     const row = hit.size ? (document.getElementById(`f-${hit.size}`)?.closest<HTMLElement>('.field') ?? [...document.querySelectorAll<HTMLElement>('#props .field')].find((e) => e.textContent!.startsWith(w.name))) : null, fold = row?.closest('details'); if (fold) fold.open = true;
     if (row) return arrive([row], row.querySelector('input, select') ? '' : `${w.name}: a contract fixes this number. In the sandbox you can change it.`); if (!hit.size && (!hit.choice || document.body.dataset.pick === hit.choice)) return hit.choice || hit.draw ? undefined : arrive(['#props'], '');
