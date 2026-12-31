@@ -233,5 +233,16 @@ export const NOTE_TALL = 96;
 export function noPlace(v: { h: number; under: number; tall: number; phone: boolean; win?: Edges | null; settings?: boolean; list?: boolean }): boolean {
   if (v.phone && (v.settings || v.list)) return true; if (!v.win) return false; const need = v.tall + 2 * (v.phone ? 8 : 12); return v.h - v.win.bottom < need && v.win.top - v.under < need;
 }
+/**
+ * On a phone the report of a batch is one long page that is read from top to bottom, and a notice at the foot of the screen lay over its sentences: two of them covered the lower fifth, on the line about the money.
+ * So there the notices have a room of their own at the end of the report, as high as one notice: they wait until that room has come into sight (the report has been read) or the report is shut,
+ * and then they come one at a time and stand in the room, on nothing. What a delivery earned is still told with its report, and never on its medal. On a wide screen nothing changes: there they stand at the foot of the rack.
+ * `report`: the report of a batch is on the page. `room`: its room is in sight, whole.
+ */
+export const waitsForReport = (v: { phone: boolean; report: boolean; room: boolean }) => v.phone && v.report && !v.room;
+/** How many notices may be up at once: two, and one in the room of a report on a phone. */
+export const mostNotes = (v: { phone: boolean; report: boolean }) => (v.phone && v.report ? 1 : MOST_NOTES);
+/** The height of that room, px: one notice and the gaps round it. */
+export const roomTall = (note = NOTE_TALL) => Math.round(note) + 16;
 /** How many of those that wait may come up now. `hot`: something has the picture, and nothing may lie on it; they wait until it is over. */
 export const mayShow = (v: { waiting: number; shown: number; hot: boolean }) => (v.hot ? 0 : Math.max(0, Math.min(v.waiting, MOST_NOTES - v.shown)));

@@ -32,7 +32,7 @@ test('the film misses one line and repairs it, and it is no line that the first 
 
 test('it can be skipped and paused, runs once, stands still for reduced motion, and never opens for somebody who has delivered', () => {
   const src = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8'), page = src('opening.ts'), guide = src('guide.ts'), look = src('looktest.ts');
-  assert.match(page, /loop: false/); assert.match(page, /'Skip'/); assert.match(page, /'Pause'/); assert.match(page, /prefers-reduced-motion/); assert.match(guide, /!seen\(\) && !known\(\)/); assert.match(look, /live, \(\) => board\.career\(\)\.done\.length > 0\)/); assert.match(look, /!manual && !location\.hash\) guide\.first\(\)/);
+  assert.match(page, /loop: false/); assert.match(page, /'Skip'/); assert.match(page, /'Pause'/); assert.match(page, /prefers-reduced-motion/); assert.match(guide, /!seen\(\) && !known\(\)/); assert.match(look, /live, \(\) => board\.career\(\)\.done\.length > 0, \(\) => sixPictures\(\)\)/); assert.match(look, /!manual && !location\.hash\) guide\.first\(\)/);
 });
 
 test('after the change every line of the film shows the value of the new motor, so a longer charge is seen to cost something elsewhere', () => {

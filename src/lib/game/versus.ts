@@ -22,5 +22,7 @@ export function scaleOf(paper: number, rival = 'the rival'): Scale {
   const say = side === 'ahead' ? `Ahead of ${rival} on paper, before your call.` : side === 'behind' ? `Behind ${rival}: ${n(RIVAL - top)} short even with an exact call.` : 'Your call decides who is ahead.';
   return { paper, top, side, say, label: `Your offer: ${n(paper)} points on paper, up to ${n(top)} with your call. The rival stands at ${RIVAL}. ${MEDALS.filter((m) => m.from > 0).reverse().map((m) => `${m.name} from ${m.from}`).join(', ')}.` };
 }
-/** The words under the bar of the bench, once: what solid and light mean, and why the rival is 50 here and 45 on paper. */
-export const SCALE_KEY = `Lighter: what your call can add. The rival: ${Math.round(RIVAL * (1 - CALL_SHARE))} on paper, ${RIVAL} with a call that is half right.`;
+/** The words under the bar of the bench, once: what the lighter part means, and that the rival's 50 has its call in it. One rival, one number: no 45 beside it. */
+export const SCALE_KEY = `Lighter: what your call can add. The rival stands at ${RIVAL}, its call included.`;
+/** The lowest medal has no mark of its own on the bar: it is what a batch gets that the customer takes, below the first mark. The bar names it there. */
+export const BRONZE_SAYS = `Bronze below ${MEDALS.filter((m) => m.from > 0).reverse()[0].from}`;

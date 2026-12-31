@@ -16,7 +16,7 @@ import { textLink } from './usualcard.ts';
 import { ask, saysOf } from './words.ts';
 
 /** `go`: to the row that a name stands for. `again`: draw the card again. */
-export interface AdviserHooks { /** `line`: the missed line under which the name was pressed. */ go(r: Row, line?: string): void; /** Rows that go together are moved as one step: the tick under the first of them is set, and the hand is led there (lib/game/pairs.ts). */ pair?(kind: 'cover' | 'nozzle' | 'length', line: string): void; again(): void; learn(key: string): void; say(text: string): void }
+export interface AdviserHooks { /** `line`: the missed line under which the name was pressed. */ go(r: Row, line?: string): void; /** Rows that go together are moved as one step: the tick under the first of them is set, and the hand is led there (lib/game/pairs.ts). */ pair?(kind: 'cover' | 'nozzle' | 'length', line: string): void; again(): void; learn(key: string): void; say(text: string): void; /** The choices that the player has made on this order, by their keys: an answer never names one of them. “Is one change enough?” answered “Case material” to somebody who had just chosen the material. */ made?(): string[] }
 
 /** The row of one line: a word before the names, the names, and what comes after them. */
 export const cureBox = (key: string, head: string, names: Cure[], go: (c: Cure, line?: string) => void, ...after: Node[]) => h('div', { className: 'cure', 'data-k': `cure-${key}`, tabIndex: -1 }, ...(names.length ? [h('span', {}, head)] : []), ...once(names).map((c) => cureName(key, c, go)), ...after);
@@ -28,7 +28,9 @@ const cureName = (key: string, c: Cure, go: (c: Cure, line?: string) => void) =>
 export function makeAdviser(hooks: AdviserHooks) {
   interface Ask { id: string; d: MotorDesign; o: Order; l: Line }
   const open = new Set<string>(), known = new Map<string, Found>(), queue: Ask[] = []; let now: Ask | null = null, n = 0, worker: Worker | null | undefined;
-  const heard = (f: Found) => { if (!now) return; const { id, l } = now; known.delete(id); known.set(id, f); if (known.size > 40) known.delete(known.keys().next().value!); if (f.done) { now = null; const k = f.list.length; hooks.say(k ? `One change can be enough for “${l.label}”: ${k === 1 ? 'one way' : `${k} ways`}.` : f.burst ? `“${l.label}” is cut short by the burst.` : `No single change is enough for “${l.label}”.`); } hooks.again(); next(); };
+  /** Without the ways that would take back a choice of the player's own. */
+  const own = (f: Found): Found => { const made = hooks.made?.() ?? [], list = made.length ? f.list.filter((a) => !made.includes(a.kind)) : f.list; return list.length === f.list.length ? f : { ...f, list }; };
+  const heard = (f: Found) => { if (!now) return; const { id, l } = now; known.delete(id); known.set(id, f); if (known.size > 40) known.delete(known.keys().next().value!); if (f.done) { now = null; const k = own(f).list.length; hooks.say(k ? `One change can be enough for “${l.label}”: ${k === 1 ? 'one way' : `${k} ways`}.` : f.burst ? `“${l.label}” is cut short by the burst.` : `No single change is enough for “${l.label}”.`); } hooks.again(); next(); };
   const here = (q: Ask, k: number) => void look(q.d, q.o, q.l.key, { slice: 12, rest: 12, tell: (f) => { if (k === n) heard(f); }, wanted: () => k === n });
   const next = () => {
     if (now || !queue.length) return; const q = (now = queue.shift()!), k = ++n;
@@ -62,10 +64,10 @@ export function makeAdviser(hooks: AdviserHooks) {
       const base = `${o.code} ${o.seed} ${idOf(d)} `, id = base + l.key, is = open.has(l.key), f = known.get(id);
       if (!is) return cureBox(l.key, 'Change', cures, goto, h('button', { type: 'button', className: 'textual ask', 'data-k': `ask-${l.key}`, title: 'Tries one row after another on this motor. It costs nothing', onclick: () => { open.add(l.key); hooks.again(); const box = document.querySelector<HTMLElement>(`#card [data-k='cure-${l.key}']`); if (box) box.focus({ preventScroll: true }); } }, 'Is one change enough?'));
       drop(base); if (!f?.done && now?.id !== id && !queue.some((q) => q.id === id)) { queue.push({ id, d, o, l }); queueMicrotask(next); }
-      return f && (f.done || f.list.length) ? answer(l, d, cures, f, missed) : cureBox(l.key, 'Change', cures, goto, said('more', 'Trying one change after another…'));
+      const g = f && own(f); return g && (g.done || g.list.length) ? answer(l, d, cures, g, missed) : cureBox(l.key, 'Change', cures, goto, said('more', 'Trying one change after another…'));
     },
     /** After a change, until the next check: the answer that the last check was given for the motor `d`, as it was told, with the rows of the motor `at` as it is now. Nothing is asked again. Null: there was no answer. */
-    kept(l: Line, cures: Cure[], d: MotorDesign, o: Order, missed: Lost[], at: MotorDesign): HTMLElement | null { const f = known.get(`${o.code} ${o.seed} ${idOf(d)} ${l.key}`); return open.has(l.key) && f && (f.done || f.list.length) ? answer(l, d, cures, f, missed, at) : null; },
+    kept(l: Line, cures: Cure[], d: MotorDesign, o: Order, missed: Lost[], at: MotorDesign): HTMLElement | null { const f = known.get(`${o.code} ${o.seed} ${idOf(d)} ${l.key}`), g = f && own(f); return open.has(l.key) && g && (g.done || g.list.length) ? answer(l, d, cures, g, missed, at) : null; },
     shut() { open.clear(); drop('\0'); },
   };
 }

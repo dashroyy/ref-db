@@ -105,8 +105,8 @@ test('a made batch counts what was done again, and no comment swallows the code 
   const d = setMake(startFor(CONTRACT), { route: 'weld', look: 'rt' }), bb = burnBackOf(d), b = basisOf(d, bb, -40, 60), made = P.manufacture(d, b, massOf(d, b.charge).parts, 4242, 400), sum = noShop(); for (const u of made.units) for (const k of Object.keys(sum) as (keyof typeof sum)[]) sum[k] += u.shop[k];
   assert.deepEqual(made.shop, sum); assert.ok(made.shop.repairs + made.shop.scrapped > 0, 'of 400 welded cases some are mended'); assert.ok(made.bill.rework > 0 && made.extra.cost === made.bill.rework);
   const code = /(for \((const|let) [\w\[\]{}, ]+ (of|in|=) |[;}] (const|let) \w+ = |[;}] return [\w({\[!])/, files = (dir: string): string[] => readdirSync(new URL(`../src/${dir}`, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : e.name.endsWith('.ts') ? [`${dir}/${e.name}`] : []));
-  const known = ['game/stand.ts:51'], found: string[] = []; // known: there before this round, and told to the coordinator: the bolts of the foot plate are not drawn
-  for (const f of [...files('lib/game'), ...files('game')]) src(f).split('\n').forEach((l, i) => { if (/^\s*(\/\/|\*|\/\*)/.test(l)) return; const m = /(?<![:'"`\/])\/\/(?!\/)(.*)$/.exec(l); if (m && code.test(m[1]) && !known.includes(`${f}:${i + 1}`)) found.push(`${f}:${i + 1}: ${m[1].slice(0, 80)}`); });
+  const found: string[] = [];
+  for (const f of [...files('lib/game'), ...files('game')]) src(f).split('\n').forEach((l, i) => { if (/^\s*(\/\/|\*|\/\*)/.test(l)) return; const m = /(?<![:'"`\/])\/\/(?!\/)(.*)$/.exec(l); if (m && code.test(m[1])) found.push(`${f}:${i + 1}: ${m[1].slice(0, 80)}`); });
   assert.deepEqual(found, [], 'code after a line comment on the same line is not run');
 });
 
