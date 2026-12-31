@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { USES } from '../src/lib/game/contractwords.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +9,7 @@ import { compare, weighed } from '../src/lib/game/score.ts';
 import { bondOf } from '../src/lib/game/heat.ts';
 import { planOf, termsOf } from '../src/lib/game/making.ts';
 import { fire, metalOf, propOf, type MotorDesign } from '../src/lib/game/motor.ts';
-import { BOOST, BRIEFS, CUSTOMERS, GENERATOR, LEVELS, SUSTAIN, briefOf, codeFor, codeOf, demandsIn, dailyOf, dailyOrder, makeOrder, offers, offersOf, orderSteps, readCode, sizeMotor, startFor, type Brief, type BriefKey, type Idea, type Level } from '../src/lib/game/orders.ts';
+import { BOOST, BRIEFS, CUSTOMERS, GENERATOR, LEVELS, SUSTAIN, briefOf, codeFor, codeOf, demandsIn, dailyOf, dailyOrder, makeOrder, offers, offersOf, orderSteps, readCode, sizeMotor, startFor, titleFor, type Brief, type BriefKey, type Idea, type Level } from '../src/lib/game/orders.ts';
 import { resultsOf } from '../src/lib/game/results.ts';
 import { wordFor } from '../src/lib/game/words.ts';
 
@@ -122,4 +123,11 @@ test('a motor is sized for its task, from the smallest case to the largest, and 
     assert.deepEqual(r.checks.filter((c) => !c.pass).map((c) => `${od} ${c.key} ${c.value}`), []); assert.ok(r.checks[0].is * 1e3 < 1.03 * task.impulse); near(r.nominal.peak, 8, 0.06); assert.ok(r.checks.find((c) => c.key === 'burst')!.is < 1.66);
   }
   const task = { od: 200, impulse: 75e3, tCold: -40, tHot: 60, burstFactor: 1.5, tCase: 160, exit: 0.5 }; for (const impulse of [1, 1e7, NaN]) assert.equal(sizeMotor(idea, { ...task, impulse }), null, `${impulse}`); assert.equal(sizeMotor({ ...idea, propellant: 'e', port: { kind: 'circular', d: 40 }, p20: 3 } as Idea, task) as MotorDesign | null, null);
+});
+
+test('the title of a drawn order is told by its code alone, so a row of the board has its name before the order is made', () => {
+  for (const o of ORDERS) assert.equal(titleFor(o.level as Level, o.seed), o.title, o.code);
+  for (const seed of [3, 1717]) assert.equal(titleFor(4, seed), makeOrder(4, seed).title, `level 4, ${seed}`);
+  assert.equal(titleFor(0, 7), '', 'the first contract and the campaign are not drawn: their orders are there at once');
+  const board = readFileSync(new URL('../src/game/board.ts', import.meta.url), 'utf8'); assert.match(board, /title\.replaceChildren\(o \? o\.title : titleFor\(q\.level, q\.seed\) \|\| blank\(170\)\)/); assert.match(board, /h\('h3', \{\}, o \? o\.title : titleFor\(q\.level, q\.seed\) \|\| blank\(170\)\)/);
 });
