@@ -37,6 +37,16 @@ The owner chose direction A (see `DIRECTIONS.md`). It now stands in the game's o
 
 The last line is the one thing that went down, and on purpose: the owner chose the key cap with a dark rim, and a dark rim on a dark panel cannot reach 3 to 1. The key is known by its words (9 to 1), its face and its sheen; WCAG 1.4.11 does not ask for a boundary on a key that has a label. If the rim is wanted at 3 to 1 after all, it is one token: `--edge: var(--g12)` gives 3.7 to 1 on every grey key at once.
 
+## On a phone
+
+Keys take the phone's own heights (44 px for anything that can be set or pressed). Measured on five screens at 390 × 844: of 234 keys, 22 were smaller than a thumb before and 20 are now. What is left is by design or not this job's: the seven thin segments of the strip's progress bar, the faces of the view cube, two lists at 43 px, the strip's close key (36 px wide) and one link inside a sentence. A rule written for the phone keeps the size it had on the phone: the tool maps it by the phone's steps.
+
+## Not done here
+
+- The next step is still drawn in more than one way (the blue key, the ring, "Next" in the strip): that is the work of another builder at this time, so only its colours and timing were brought onto the tokens.
+- A note that leaves goes at once; only arriving is animated.
+- Spacing has its five steps named in the head of the sheet, but paddings and gaps stay written as lengths.
+
 ## How to keep it
 
 - A new rule uses tokens. `python3 docs/design-directions/tools/onto-tokens.py --check src/pages/game/index.astro` lists every grey, every colour with a job and every size of text that a rule names by hand; without `--check` it brings them onto the tokens. It can be run after any merge.

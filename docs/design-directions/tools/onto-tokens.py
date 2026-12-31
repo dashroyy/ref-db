@@ -47,17 +47,22 @@ def part(text):  # a piece of the sheet outside comments and outside the two blo
   return out + text[pos:]
 SIZE = {'1rem': '--label', '1.1rem': '--label', '1.15rem': '--small', '1.2rem': '--small', '1.35rem': '--text', '1.5rem': '--big', '1.65rem': '--big', '1.7rem': '--big', '1.8rem': '--big', '2rem': '--lead', '2.2rem': '--lead', '2.4rem': '--read', '2.6rem': '--read',
   '2.8rem': '--show', '3rem': '--show', '3.2rem': '--show', '3.6rem': '--show', '4rem': '--huge', '4.4rem': '--huge', '4.8rem': '--huge', '6rem': '--giant', '6.4rem': '--giant', '8rem': '--giant'}  # a size of text as it was written, and its step of the scale
+PHONE = {'1.1rem': '--label', '1.2rem': '--label', '1.3rem': '--small', '1.35rem': '--small', '1.5rem': '--text', '1.65rem': '--big', '1.7rem': '--big', '1.8rem': '--big'}  # in a rule for the phone the steps are larger: a size written there keeps what it was
 sized = []
 def sizes(text):
-  def one(v):
-    v2 = v.strip()
-    if v2 in SIZE: sized.append(v2); return f'var({SIZE[v2]})'
-    if re.fullmatch(r'calc\(1\.\d+ \* var\(--text\)\)', v2): sized.append(v2); return 'var(--text)'
-    if v2 in ('0.74em', '0.86em'): sized.append(v2); return '0.8em'
-    return v
-  text = re.sub(r'(font-size:\s*)([^;}!]+)', lambda m: m.group(1) + one(m.group(2)), text)
-  text = re.sub(r'((?:^|[;{\s])font:\s*(?:(?:\d00|italic|normal)\s+)*)(\d*\.?\d+rem)(?=[\s/])', lambda m: m.group(1) + one(m.group(2)), text)
-  return text
+  """Every innermost rule by itself: a rule for the phone (.phone in its selector) by the phone's steps, any other by the scale."""
+  def rule(m):
+    table = PHONE if '.phone' in m.group(1) else SIZE
+    def one(v):
+      v2 = v.strip()
+      if v2 in table: sized.append(v2); return f'var({table[v2]})'
+      if table is SIZE and re.fullmatch(r'calc\(1\.\d+ \* var\(--text\)\)', v2): sized.append(v2); return 'var(--text)'
+      if v2 in ('0.74em', '0.86em'): sized.append(v2); return '0.8em'
+      return v
+    body = re.sub(r'(font-size:\s*)([^;}!]+)', lambda q: q.group(1) + one(q.group(2)), m.group(2))
+    body = re.sub(r'((?:^|[;{\s])font:\s*(?:(?:\d00|italic|normal)\s+)*)(\d*\.?\d+rem)(?=[\s/])', lambda q: q.group(1) + one(q.group(2)), body)
+    return m.group(1) + '{' + body + '}'
+  return re.sub(r'([^{}]*)\{([^{}]*)\}', rule, text)
 keep = []
 def hold(m): keep.append(m.group(0)); return f'\x00{len(keep) - 1}\x00'
 t = re.sub(r'/\*.*?\*/', hold, css, flags=re.S); t = re.sub(r'(?m)^  :root \{.*?^  \}', hold, t, count=1, flags=re.S); t = re.sub(r'(?m)^  \.sheet \{[^}]*\}', hold, t, count=1)
