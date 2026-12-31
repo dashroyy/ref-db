@@ -1,20 +1,33 @@
 // The motor as a solid body that can yield: stress and permanent (plastic) strain in the case, the closure and the nozzle, on the bench and through a firing.
 // It only shows. No score, burst rule or code reads it: what a motor holds stays with strengths() in motor.ts.
 //
-// STAND-IN: the types below are the contract, and stay. The numbers behind them are still those of the elastic model of shell.ts, with a rough guess of the plastic strain.
-import { caseOf, placeOf, sideOf, type CaseModel } from './shell.ts';
-import { vonMises, type Mesh } from './fem.ts';
-import { frameAt, metalOf, type Firing, type MotorDesign } from './motor.ts';
-import { ELASTIC } from './stock.ts';
-import type { Heat } from './heat.ts';
+// The mesh starts with that of shell.ts (case, closure, bolts or thread), and the parts of the nozzle stand behind it. The solver is solid.ts. On the bench the motor is closed, as in a proof test, so a cold motor that
+// does not yield has exactly the stress of shell.ts, and the parts of the nozzle are not loaded. In a firing the gas presses on every wall with its pressure of the moment and the place, the test stand holds the motor at its
+// front plug, and each part has the temperature that heat.ts gives it.
+//
+// Where its numbers come from. Yield, tensile strength, stiffness and expansion: stock.ts, and for the nozzle the site's material library (a test compares them). What is left when hot: the curves of hotwall.ts, for the
+// strength and for the stiffness alike. The library has no curve for the stiffness; that of the strength falls faster than a real one, so a hot metal gives more here than in a real motor. GAME marks what is only a typical value.
+//
+// How the parts meet. Bonded, so that they move together: the phenolic parts to the metal and to each other. Touching, without tension or friction: the throat insert in its seat, and the faces of the bolted joint.
+// Left out: large changes of shape, cracks and flaws, creep, the wear of the nozzle, the round holes, the insulation and the charge as bodies (they pass the pressure on), the weight and the shaking of the motor.
+import { frameAt, closureOf, coneOf, insertOf, liningOf, lined, metalOf, propOf, strengths, endInsulOf, aftInsulOf, P_AMB, type Firing, type Frame, type MotorDesign, portMach } from './motor.ts';
+import { caseModel, caseOf, placeOf, sideOf, type CaseModel } from './shell.ts';
+import { isotropic, laminate, press, vonMises, type Elastic, type Mesh } from './fem.ts';
+import { hardening, flowStress, solidOf, type Act, type Link, type Matter, type Rest, type Solid, type Yield } from './solid.ts';
+import { at200, boltsOf, nozzlePath, nozzleStations, oringOf, wallAt, WOUND } from './outline.ts';
+import { AFT, ALONG, ANGLES, DEPTHS, RUNS, STATIONS, T_AIR, heatOf, type Heat } from './heat.ts';
+import { machFromArea, pressureRatio, separatedThrust, throatPressureRatio } from '../nozzle.ts';
+import { oneOf, special, type Pt } from './nozzlepath.ts';
+import { strengthLeft } from './hotwall.ts';
+import { BOLT_AREA, BOLT_CLASS, CASE_METALS, ELASTIC, LAYERS, TOUGH, metalWord } from './stock.ts';
 
 /** How a part is judged. `metal`: it yields, hardens and keeps a permanent strain. `brittle`: graphite and the like, elastic until it cracks. `fibre`: a wound wall or a layered phenolic, elastic, with another stiffness along its layers than across them. */
 export type Kind = 'metal' | 'brittle' | 'fibre';
 export interface Region { name: string; part: 'case' | 'closure' | 'nozzle'; kind: Kind; made: string } // name: in plain words, as in "case tube" or "throat insert". made: the name of its material
 /**
  * What can be shown. `vm`: von Mises stress, MPa. `hoop`, `along`: the stress round the axis and along the wall, MPa, tension above 0. `principal`: the largest principal stress, MPa.
- * `use`: the share of its strength that a place uses, 1 is all of it: in a metal von Mises ÷ the yield strength at its temperature (above 1 it has yielded and hardened), in a brittle part the largest principal stress ÷ the strength in tension, or the
- * smallest ÷ that in compression, in a fibre part the share of the strength of its layers. `plastic`: permanent strain, as a share (0.01 is 1%). `temp`: °C. `move`: how far it has moved, mm.
+ * `use`: the share of its strength that a place uses, 1 is all of it: in a metal von Mises ÷ the yield strength at its temperature (1 leaves a permanent strain of 0.2%, which is what yield strength means, so the first small permanent strain comes a little below it), in a brittle part the largest principal stress ÷ the strength in tension, or the
+ * smallest ÷ that in compression, in a fibre part the share of the strength of its layers (1 at least where a wound wall is hotter than its resin bears). `plastic`: permanent strain, as a share (0.01 is 1%). `temp`: °C. `move`: how far it has moved, mm.
  */
 export type Show = 'vm' | 'hoop' | 'along' | 'principal' | 'use' | 'plastic' | 'temp' | 'move';
 
@@ -36,67 +49,309 @@ export interface SolidState {
   large: boolean; // the plastic strain is above LARGE somewhere: the model reads low from there on, because it does not follow the change of shape
   bolt: number; // N in each bolt, 0 where the model has none
   U: Float64Array; // mm in the real size, x and r of each node
-  S: Float64Array; ep: Float64Array; T: Float64Array; // stress (4 numbers), permanent strain and temperature at each point of `point` in the model's elements
+  S: Float64Array; ep: Float64Array; T: Float64Array; e: Float64Array; // stress (4 numbers), permanent strain, temperature, and the elastic strain along and round the wall (2, for a wound wall) at each point of `point` in the model's elements
 }
 /** Above this plastic strain the change of shape counts (a tube that is 2% wider has a wall that is 2% thinner, so its stress is 4% higher), and the model says so. And where it stops. */
 export const LARGE = 0.02, STOP = 0.05;
 
+// ---- the materials ----
+/**
+ * What the parts of a nozzle are like as solids, by the keys of INSERTS and CONES: stiffness (MPa), expansion (1/K) and tensile strength (MPa) of the site's library. GAME, typical values: Poisson's ratio; `squeeze`, the strength in compression ÷ that in
+ * tension; and for the layered phenolics 0.7 of the stiffness across the layers, 0.3 of it in shear. `char`: °C at which the resin turns to char, which here keeps a tenth of the stiffness, expands no further and is not judged. `hot`: how many times its strength a carbon has at 2,000 °C, where it is stronger than cold (the library says so; the 1.6 is a typical value).
+ */
+export interface NozzleSolid { lib: string; kind: 'brittle' | 'fibre'; E: number; nu: number; a: number; uts: number; squeeze: number; char?: number; hot?: number }
+const stone = (lib: string, E: number, a: number, uts: number, squeeze = 2, nu = 0.2): NozzleSolid => ({ lib, kind: 'brittle', E: 1e3 * E, nu, a: a * 1e-6, uts, squeeze, ...(nu === 0.2 ? { hot: 1.6 } : {}) }), layered = (lib: string, E: number, a: number, uts: number, char = 400): NozzleSolid => ({ lib, kind: 'fibre', E: 1e3 * E, nu: 0.2, a: a * 1e-6, uts, squeeze: 2, char });
+const GRAPHITE = stone('Bulk graphite (ATJ / POCO)', 11, 4.5, 30), CPHEN = layered('Carbon phenolic (ablative)', 15, 10, 70), SPHEN = layered('Silica phenolic (ablative)', 12, 12, 40), CC = stone('Carbon-carbon (2D / 3D)', 60, 1, 200, 1);
+export const NOZZLE_SOLID: Record<string, NozzleSolid> = {
+  graphite: GRAPHITE, block: GRAPHITE, fine: stone('Graphite SIGRAFINE R4550 (isostatic)', 11.5, 4.2, 60), cc: CC, pyro: stone('Pyrolytic graphite (plate, a direction)', 30.3, 0.36, 128),
+  tungsten: stone('Tungsten (pure, wrought)', 411, 4.5, 800, 1, 0.28), wcu: stone('Tungsten-copper (W-10Cu, infiltrated)', 330, 6.4, 545, 1, 0.28), moly: stone('Molybdenum (pure, stress relieved)', 320, 5, 640, 1, 0.31),
+  cphen: CPHEN, sphen: SPHEN, moulded: SPHEN, gphen: layered('Glass phenolic (ablative)', 18, 12, 120), cotton: layered('Tufnol Carp cotton/phenolic (PF CC 305)', 6.5, 19, 68, 300),
+};
+/** Expansion of a wound layer along and across its fibres, 1/K. Along: the library's tapes. Across: typical values of the resin (GAME). */
+const PLY_GROWS: Record<string, [number, number]> = { carbon: [-0.1e-6, 30e-6], t800: [-0.1e-6, 30e-6], bmi: [-0.1e-6, 30e-6], aramid: [-2e-6, 60e-6], glass: [4e-6, 25e-6] };
+/** The case metal that a closure metal is, for its expansion and its strength when hot. 6082 has the curve of 6061. */
+const AS_CASE: Record<string, string> = { al: 'aluminium', al7068: 'al7068', al6082: 'al6061', mg: 'mg', ti: 'titanium', steel: 's4130', d6ac: 'd6ac' };
+const FLOOR = 0.05; // the least that is left of anything, so that the sums stay solvable
+const metalLeft = (key: string) => { const d = { caseMat: key } as MotorDesign; return (T: number) => Math.max(FLOOR, strengthLeft(d, T)); }, charLeft = (at: number) => (T: number) => (T <= at ? 1 : Math.max(0.1, 1 - (0.9 * (T - at)) / 200));
+/** Stiffness of a layered part: the same along and round it, softer across the layers. */
+function layers({ E, nu }: NozzleSolid): Elastic { // the inverse of the three equations between strain and stress
+  const E2 = 0.7 * E, a = 1 / E, b = -nu / E, c = 1 / E2, k = (a + b) * c - 2 * b * b, on = ((a * c - b * b) / (a - b)) / k, off = (-(b * c - b * b) / (a - b)) / k; return Float64Array.from([on, -b / k, off, 0, -b / k, (a + b) / k, -b / k, 0, off, -b / k, on, 0, 0, 0, 0, 0.3 * E]);
+}
+/** GAME. Uniform elongation of the metals: that of the worked example of the site's material cards. The library has none; it gives the elongation at fracture for a few, 5 to 17%. */
+const UNIFORM = 0.05;
+interface Stuff { matter: Matter | ((x: number, r: number) => Matter); flow?: Yield; hold: (s: ArrayLike<number>, at: number, T: number, x: number, r: number, e: ArrayLike<number>) => number } // hold: the share of the strength that a stress uses. e: the elastic strain along and round the wall there
+const principals = (s: ArrayLike<number>, o: number): [number, number] => { const m = (s[o] + s[o + 1]) / 2, h = Math.hypot((s[o] - s[o + 1]) / 2, s[o + 3]); return [Math.max(s[o + 2], m + h), Math.min(s[o + 2], m - h)]; };
+function metalStuff(key: string, E: number, nu: number, a: number, fy: number, uts: number): Stuff {
+  const keep = metalLeft(key), flow = hardening(fy, uts, E, UNIFORM); return { flow, matter: { D: isotropic(E, nu), a: [a, a, a], keep, flow }, hold: (s, o, T) => vonMises(s[o], s[o + 1], s[o + 2], s[o + 3]) / (fy * keep(T)) };
+}
+function nozzleStuff(q: NozzleSolid): Stuff {
+  if (q.kind === 'brittle') return { matter: { D: isotropic(q.E, q.nu), a: [q.a, q.a, q.a], keep: () => 1 }, hold: (s, o, T) => { const [hi, lo] = principals(s, o); return Math.max(hi, -lo / q.squeeze, 0) / q.uts / (1 + ((q.hot ?? 1) - 1) * Math.min(1, Math.max(0, T - 20) / 1980)); } };
+  const char = q.char!; return { matter: { D: layers(q), a: [q.a, q.a, q.a], keep: charLeft(char), top: char }, hold: (s, o, T) => (T > char ? NaN : Math.max(s[o], s[o + 2], -s[o] / q.squeeze, -s[o + 2] / q.squeeze, 0) / q.uts) }; // the layers carry along and round the wall
+}
+/** The wound wall of shell.ts, with its expansion: what the layers would do by themselves, weighed with their stiffness. */
+function woundStuff(d: MotorDesign, Ro: number, x0: number): Stuff {
+  const key = d.caseMat ?? 'carbon', ply = LAYERS[key] ?? LAYERS.carbon, [a1, a2] = PLY_GROWS[key] ?? PLY_GROWS.carbon, turn = (r: number) => Math.asin(Math.min(1, WOUND.pole / r)), all = (1 + Math.tan(turn(Ro)) ** 2) / 3, known = new Map<number, Matter>(), share = 0.8 * ply.fibre, hottest = metalOf(d).maxT;
+  const at = (x: number, r: number): Matter => {
+    const key = x >= x0 ? 0 : Math.round(2 * r); let m = known.get(key); if (m) return m; const al = turn(key ? key / 2 : Ro), h = key ? 1 : all, D = laminate(ply, al, h), q = 1 - (ply.nu12 ** 2 * ply.E2) / ply.E1, Q11 = ply.E1 / q, Q22 = ply.E2 / q, Q12 = ply.nu12 * Q22, s1 = Q11 * a1 + Q12 * a2, s2 = Q12 * a1 + Q22 * a2, c = Math.cos(al) ** 2, s = 1 - c;
+    const n1 = h * (c * s1 + s * s2) + (1 - h) * s2, n3 = h * (s * s1 + c * s2) + (1 - h) * s1, det = D[0] * D[10] - D[2] * D[2]; m = { D, a: [(D[10] * n1 - D[2] * n3) / det, a2, (D[0] * n3 - D[2] * n1) / det], keep: () => 1 }; known.set(key, m); return m;
+  };
+  return { matter: at, hold(_, o, T, x, r, strain) { const e1 = strain[o / 2], e3 = strain[o / 2 + 1], tube = x >= x0, a = turn(tube ? Ro : r), e = e1 * Math.cos(a) ** 2 + e3 * Math.sin(a) ** 2, used = (ply.Ef * (tube ? Math.max(e, e3) : e)) / share; return T > hottest ? Math.max(1, used) : used; } }; // as in shell.ts. The game counts the resin as gone above its limit: then all of the strength is used, whatever the load
+}
+
+// ---- the mesh ----
+/** GAME. The seat of the throat insert leaves it room to grow, as a designer gives it: what it grows by when it is this much hotter, K, round it and at both ends, and at least the gap that is drawn, mm of a 200 mm case. */
+const ROOM = { hotter: 1500, least: 0.1 };
+interface Inside { // what the page need not see
+  stuff: Stuff[]; of: Uint8Array; // stuff of each region
+  bench: () => Solid; fire: () => Solid; links: Link[]; tied: Link[]; // links of the case and its closure, and those of the nozzle
+  bolt: number; F0: number; tight: { bench?: number; fire?: number }; perBolt: number; // the link of the bolts, their preload, and N in each bolt for a force of 1 in the link
+  unit: Float64Array; plug: number[]; bore: number[]; stem: number[]; mouth: number[]; gas: number[]; seal: number; seat: Pt[]; across: Map<number, [number, number]>; // seat: the inner line of the closure. across: for each node of the nozzle, the inside and the outside of its part there. The rest: lines of nodes with the metal on their left
+  words: Map<number, string>; sides: Map<number, string>; point: Int32Array; points: number; paths: Map<number, Path>;
+}
+const insides = new WeakMap<SolidModel, Inside>();
 const made = new WeakMap<MotorDesign, SolidModel | null>();
 /** The model of a design, made once for each design. `built`: the wall and the strength of one real motor against the drawing (1 is as drawn), as Built in motor.ts. null if it cannot be meshed. */
 export function solidModel(d: MotorDesign, built?: { wall: number; strength: number }): SolidModel | null {
-  if (!built) { const m = made.get(d); if (m !== undefined) return m; } const m = make(built ? { ...d, wall: d.wall * built.wall, uts: d.uts * built.strength } : d); if (!built) made.set(d, m); return m;
+  if (!built) { const m = made.get(d); if (m !== undefined) return m; } let m: SolidModel | null = null; try { m = makeModel(built ? { ...d, wall: d.wall * built.wall, uts: d.uts * built.strength } : d); } catch { m = null; } if (!built) made.set(d, m); return m;
 }
-function make(d: MotorDesign): SolidModel | null {
-  const c = caseOf(d); if (!c) return null; const kind: Kind = c.wound ? 'fibre' : 'metal', made = metalOf(d).name;
-  return { d, c, size: c.size, mesh: c.mesh, cased: c.mesh.mat.length, regions: ['front boss', 'front dome', 'case tube', 'end ring', 'aft closure'].map((name, i): Region => ({ name, part: i === 4 ? 'closure' : 'case', kind: i === 4 || i === 0 ? 'metal' : kind, made })), region: Uint8Array.from(c.mesh.group), left: c.left, assumed: [] };
+const steps = (n: number) => Array.from({ length: n + 1 }, (_, i) => i);
+/** `fine` and `nv`: as in caseModel, for a study of the mesh. */
+export function makeModel(d: MotorDesign, fine = 1, nv = 4): SolidModel | null {
+  const c = fine === 1 && nv === 4 ? caseOf(d) : caseModel(d, fine, nv); if (!c) return null; const q = at200(d), w = c.wall, { Ro, x0, fx, fw, thread } = w, wound = c.wound, [strip, ring, , spigot, ...house] = c.blocks, last = 2 * strip.nu, top = 2 * strip.nv;
+  const mesh: Mesh = { x: [...c.mesh.x], r: [...c.mesh.r], el: [...c.mesh.el], mat: [...c.mesh.mat], group: [...c.mesh.group] }, cased = mesh.mat.length, regions: Region[] = [], stuff: Stuff[] = [], region: number[] = [], add = (name: string, part: Region['part'], kind: Kind, made: string, s: Stuff) => { regions.push({ name, part, kind, made }); stuff.push(s); return regions.length - 1; };
+
+  // the regions of the case. The tube has the strength of its weld seam all round, as in the burst rule and in shell.ts
+  const own = d.caseMat ?? 'd6ac', M = metalOf(d), shut = closureOf(d), shutKey = d.closureMat ?? 'al', as = AS_CASE[shutKey] ?? 'aluminium', e = ELASTIC[own] ?? ELASTIC.d6ac, k = ELASTIC[shutKey] ?? ELASTIC.al, real = d.uts / M.uts, winding = wound ? woundStuff(q, Ro, x0) : null;
+  const caseMetal = (eff: number) => metalStuff(CASE_METALS[own] ? own : 'd6ac', e.E, e.nu, TOUGH[own]?.alpha ?? 12e-6, e.fy * real * eff, d.uts * eff), shutMetal = metalStuff(as, k.E, k.nu, shutKey === 'al6082' ? 23e-6 : TOUGH[as].alpha, k.fy, shut.uts), body = wound ? null : caseMetal(1), metalWall = body ?? shutMetal, kind: Kind = wound ? 'fibre' : 'metal', from = wound ? shut.name : M.name;
+  const base = [add('front boss', 'case', 'metal', from, metalWall), add('front dome', 'case', kind, M.name, winding ?? body!), add('case tube', 'case', kind, M.name, winding ?? caseMetal(d.jointEff)), add('end ring', 'case', 'metal', from, metalWall), add('aft closure', 'closure', 'metal', shut.name, shutMetal)], under = wound ? add('winding in the end ring', 'case', 'fibre', M.name, winding!) : -1;
+  for (let i = 0; i < cased; i++) region.push(wound && mesh.group[i] === 3 && mesh.mat[i] === 0 ? under : base[mesh.group[i]]);
+
+  // springs, bolts and contacts of the case and the closure, as in shell.ts
+  const links: Link[] = [], bore = steps(last).map((i) => strip.id(i, 0)), plug = steps(last).map((i) => strip.id(i, top)).filter((v) => mesh.r[v] < 46.5 && mesh.x[v] < x0), seal = oringOf(q).x, unit = new Float64Array(2 * c.fem.n), base1: Mesh = c.mesh; press(unit, base1, bore, 1, (x) => x < seal); for (const v of plug) unit[2 * v] -= WOUND.bore ** 2 / 2 / plug.length;
+  const same = (a: number, b: number, dir: 0 | 1, k: number) => links.push({ dof: [2 * a + dir, 2 * b + dir], c: [1, -1], k }), ground = (a: number, k: number) => links.push({ dof: [2 * a], c: [1], k });
+  let bolt = -1, F0 = 0, perBolt = 0, stem: number[] = [], mouth: number[] = [], line: number[] = [];
+  if (c.left) {
+    const pin = w.joint.pin, across = steps(last).flatMap((i) => steps(top).map((j) => strip.id(i, j))).filter((v) => v >= 0); for (const a of pin ? across.filter((v) => Math.abs(mesh.x[v] - pin.x) < 0.5 * pin.dia) : thread ? bore.filter((v) => mesh.x[v] > fx - 12.1) : steps(top).map((j) => strip.id(last, j))) ground(a, 1e9);
+  } else {
+    ground(plug[0], 1e10); stem = steps(2 * spigot.nu).map((i) => spigot.id(i, 2 * spigot.nv)); mouth = steps(2 * spigot.nv).map((j) => spigot.id(0, 2 * spigot.nv - j));
+    line = [...steps(2 * spigot.nu).map((i) => spigot.id(i, 0)), ...house.flatMap((b) => steps(2 * b.nu).slice(1).map((i) => b.id(i, 0)))]; const toA = 2 * spigot.nu + 2 * (house[0].nu + house[1].nu + house[2].nu);
+    press(unit, base1, [...mouth, ...line.slice(1, toA + 1)], 1); press(unit, base1, stem.slice().reverse(), 1, (x) => x < seal); let sum = 0; for (let i = 0; i < unit.length; i += 2) sum += unit[i]; const seat = steps(2 * house[2].nu).map((i) => house[2].id(i, 0)); for (const v of seat) unit[2 * v] -= sum / seat.length;
+    const pairs = steps(top).map((j): [number, number] => [strip.id(last, top - j), ring.id(j, 0)]), pcd = Ro + fw * 0.528, mid = pairs.reduce((p, q, i) => (Math.abs(mesh.r[q[0]] - pcd) < Math.abs(mesh.r[pairs[p][0]] - pcd) ? i : p), 0);
+    if (thread) { for (const v of stem) { const x = mesh.x[v], b = bore.find((i) => Math.abs(mesh.x[i] - x) < 0.01); if (b !== undefined && x > fx - 12.1) { same(b, v, 0, 1e9); same(b, v, 1, 1e9); } } }
+    else {
+      const [a0, b0] = pairs[mid]; same(b0, a0, 1, 1e9); for (const [a, b] of pairs) links.push({ dof: [2 * b, 2 * a], c: [1, -1], k: 1e9, push: true });
+      const B = d.bolts ?? { n: 24, size: 8, cls: '10.9' }, set = boltsOf(d).find((b) => b.part === 'bolts'), area = (B.n * BOLT_AREA[B.size]) / c.size ** 2 / (2 * Math.PI), s = c.stations; F0 = 0.6 * area * BOLT_CLASS[B.cls]; perBolt = (2 * Math.PI * c.size ** 2) / B.n;
+      const pull = (ids: number[]) => { const dia = Math.max(1.25 * (set?.dia ?? 8), fw / 4), near = ids.map((v): [number, number] => [v, Math.max(0, 1 - Math.abs(mesh.r[v] - pcd) / dia)]).filter((p) => p[1] > 0), a = near.reduce((t, [v, f]) => t + f * (mesh.r[v] - pcd), 0), b = near.reduce((t, [v, f]) => t + f * (mesh.r[v] - pcd) ** 2, 0), flat = near.map(([v, f]): [number, number] => [v, f * (1 - (a / b) * (mesh.r[v] - pcd))]), all = flat.reduce((t, p) => t + p[1], 0); return flat.map(([v, f]): [number, number] => [v, f / all]); };
+      const back = pull(steps(2 * ring.nu).map((j) => ring.id(j, 2 * ring.nv)).filter((v) => v >= 0)), front = pull(steps(last).filter((i) => s[i - (i % 2)] >= w.s.ring && s[i + (i % 2)] <= w.s.full + 0.1).map((i) => strip.id(i, top)));
+      bolt = links.length; links.push({ dof: [...back, ...front].map(([v]) => 2 * v), c: [...back.map((p) => p[1]), ...front.map((p) => -p[1])], k: set ? (area * 205000) / set.length : 0 });
+    }
+  }
+
+  // the parts of the nozzle, in three lengths: the lining of the funnel, the insert with what is behind it, and the cone. Their outside has the nodes of the closure's inner line
+  const tied: Link[] = [], words = new Map<number, string>(), sides = new Map<number, string>(), across = new Map<number, [number, number]>(); let gas: number[] = [];
+  if (!c.left) {
+    const o = oneOf(d), T = o.throatX, A = T + 24, X = o.exitX, share = liningOf(q, o), path = o.path, insertKey = d.insert ?? 'graphite', coneKey = d.coneMat ?? 'cphen', mI = NOZZLE_SOLID[insertKey] ?? GRAPHITE, mC = NOZZLE_SOLID[coneKey] ?? CPHEN, isLined = lined(q), sI = nozzleStuff(mI), sC = nozzleStuff(mC);
+    const phen = coneOf(d).name, rFun = add('lining in front of the throat', 'nozzle', mC.kind, phen, sC), rIns = add('throat insert', 'nozzle', mI.kind, insertOf(d).name, sI), rBack = share < 1 ? add('filler behind the insert', 'nozzle', isLined ? 'brittle' : mC.kind, isLined ? 'Bulk graphite' : phen, isLined ? nozzleStuff(GRAPHITE) : sC) : -1, rSl = add('sleeve behind the insert', 'nozzle', mC.kind, phen, sC), rCone = add('exit cone', 'nozzle', mC.kind, phen, sC);
+    const mat0 = 2, n1 = Math.max(1, Math.round(fine)), node = (x: number, r: number) => { mesh.x.push(x); mesh.r.push(r); return mesh.x.length - 1; };
+    /** A block from a line on the gas side to one outside, over the places `xs` (ends and middles of the elements), with the layers `cut` (shares from 0 to 1, ends and middles too). */
+    const block = (outer: [number, number][], inner: (x: number) => number, cut: number[] | ((x: number, r0: number, r1: number) => number[]), reg: number) => {
+      const row = outer.map(([x, r1]) => { const r0 = Math.min(inner(x), r1 - 0.5), v = typeof cut === 'function' ? cut(x, r0, r1) : cut; return { x, r0, r1, v }; }), ids = row.map((q, i) => q.v.map((v, j) => (i % 2 && j % 2 ? -1 : node(q.x, q.r0 + v * (q.r1 - q.r0)))));
+      for (let i = 0; i + 2 < row.length; i += 2) for (let j = 0; j + 2 < ids[0].length; j += 2) { mesh.el.push(ids[i][j], ids[i + 2][j], ids[i + 2][j + 2], ids[i][j + 2], ids[i + 1][j], ids[i + 2][j + 1], ids[i + 1][j + 2], ids[i][j + 1]); mesh.mat.push(mat0 + reg); mesh.group.push(5 + reg); region.push(reg); }
+      for (const l of ids) { const a = mesh.r[l[0]], b = mesh.r[l[l.length - 1]]; for (const v of l) if (v >= 0) across.set(v, [a, b]); } return ids;
+    };
+    const P = (v: number): [number, number] => [mesh.x[v], mesh.r[v]], g = (x: number) => wallAt(path, x), i1 = 2 * (spigot.nu + house[0].nu + house[1].nu), i2 = i1 + 2 * house[2].nu, halves = (a: number[]) => a.flatMap((v, i) => (i ? [(a[i - 1] + v) / 2, v] : [v])), split = (n: number, a: number, b: number) => Array.from({ length: n }, (_, i) => a + ((b - a) * (i + 1)) / n);
+    const nI = 3 * n1, nB = share < 1 ? 2 * n1 : 0, nS = 2 * n1, F = T - 36, seatLine = line.slice(i1, i2 + 1).map(P), ins = (x: number, r0: number, r1: number) => Math.min(o.ins(x), r1 - 2), edge = (x: number, r0: number, r1: number) => r0 + share * (ins(x, r0, r1) - r0);
+    const cuts = (x: number, r0: number, r1: number) => { const a = (edge(x, r0, r1) - r0) / (r1 - r0), b = (ins(x, r0, r1) - r0) / (r1 - r0); return halves([0, ...split(nI, 0, a), ...(nB ? split(nB, a, b) : []), ...split(nS, b, 1)]); }; // through the insert, what is behind it, and the sleeve
+    const r1F = mesh.r[line[i1]], atF = cuts(F, g(F), r1F), r1A = mesh.r[line[i2]], atA = cuts(A, g(A), r1A), kI = 2 * nI, kB = kI + 2 * nB;
+    const funnel = block(line.slice(0, i1 + 1).map(P), g, atF, rFun), part = (from: number, to: number) => (x: number, r0: number, r1: number) => cuts(x, r0, r1).slice(from, to + 1);
+    const insert = block(seatLine, g, part(0, kI), rIns), back = nB ? block(seatLine, g, part(kI, kB), rBack) : insert, sleeve = block(seatLine, g, part(kB, kB + 2 * nS), rSl);
+    const end = mesh.x[line[line.length - 1]], tail = Math.max(0, X - end), nT = tail > 1 ? Math.min(40, Math.max(2, Math.round((n1 * tail) / 10))) : 0, lip = steps(2 * nT).slice(1).map((i): [number, number] => { const x = end + (tail * i) / (2 * nT); return [x, o.out(x)]; }), cone = block([...line.slice(i2).map(P), ...(nT ? lip : [])], g, atA, rCone);
+    const roomR = Math.max(ROOM.least, mI.a * ROOM.hotter * o.ins(F)), roomX = Math.max(ROOM.least, mI.a * ROOM.hotter * 30), tie = (a: number, b: number) => { if (a >= 0 && b >= 0) tied.push({ dof: [2 * a, 2 * b], c: [1, -1], k: 1e8 }, { dof: [2 * a + 1, 2 * b + 1], c: [1, -1], k: 1e8 }); };
+    /** A face of the insert, at `a`, that may press on the part at `b`, which lies to the left of the way along the face. */
+    const touch = (a: number, b: number, nx: number, nr: number, gap: number) => { if (a >= 0 && b >= 0) { tied.push({ dof: [2 * b, 2 * b + 1, 2 * a, 2 * a + 1], c: [nx, nr, -nx, -nr], k: 1e8, push: true, gap }); for (const s of [0, 1]) tied.push({ dof: [2 * a + s, 2 * b + s], c: [1, -1], k: 100 }); } }; // and a spring that is far too soft to count keeps a loose insert in its place
+    line.slice(0, i1 + 1).forEach((v, i) => tie(funnel[i][atF.length - 1], v)); line.slice(i1, i2 + 1).forEach((v, i) => tie(sleeve[i][2 * nS], v)); line.slice(i2).forEach((v, i) => tie(cone[i][atA.length - 1], v));
+    if (nB) insert.forEach((_, i) => tie(insert[i][kI], back[i][0])); const outer = nB ? back : insert, jo = nB ? 2 * nB : kI, kk = insert.length - 1; // the insert and its filler are one body: a sleeve of metal is made in its block
+    insert.forEach((_, i) => { const a = seatLine[Math.max(0, i - 1)], b = seatLine[Math.min(kk, i + 1)], x = (p: [number, number]) => ins(p[0], g(p[0]), p[1]), dx = b[0] - a[0], dr = x(b) - x(a), l = Math.hypot(dx, dr); touch(outer[i][jo], sleeve[i][0], -dr / l, dx / l, roomR); });
+    for (let j = 0; j <= kB; j++) { const of = (i: number) => (j <= kI ? insert[i][j] : back[i][j - kI]); touch(of(0), funnel[funnel.length - 1][j], -1, 0, roomX); touch(of(kk), cone[0][j], 1, 0, roomX); }
+    for (let j = 0; j <= 2 * nS; j++) { tie(sleeve[0][j], funnel[funnel.length - 1][kB + j]); tie(sleeve[kk][j], cone[0][kB + j]); }
+    gas = [...funnel.map((v) => v[0]), -1, ...insert.map((v) => v[0]), -1, ...cone.map((v) => v[0])]; mouth = [...mouth, -1, ...funnel[0].slice().reverse()];
+    for (const v of gas) if (v >= 0) sides.set(v, 'inside'); for (const [ids, j] of [[funnel, atF.length - 1], [insert, kI], [sleeve, 2 * nS], [cone, atA.length - 1]] as const) for (const v of ids) sides.set(v[j], 'outside');
+    insert.forEach((v, i) => { const x = seatLine[i][0]; for (const n of v) words.set(n, Math.abs(x - T) < 7 ? 'throat insert, at the throat' : x < T ? 'throat insert, in front of the throat' : 'throat insert, behind the throat'); }); cone.forEach((v) => { const x = mesh.x[v[0]]; for (const n of v) words.set(n, x > X - 0.2 * (X - A) ? 'exit cone, at its lip' : x < A + 12 ? 'exit cone, beside the insert' : 'exit cone'); });
+  }
+
+  const of = Uint8Array.from(region), both = [...links, ...tied], matter = (e: number, x: number, r: number) => { const s = stuff[of[e]].matter; return typeof s === 'function' ? s(x, r) : s; }; let one: Solid | null = null, two: Solid | null = null;
+  const m: SolidModel = { d, c, size: c.size, mesh, cased, regions, region: of, left: c.left, assumed: assumptions(d, c) }, bench = () => (one ??= solidOf(c.mesh, matter, links)), fire = () => (two ??= c.left ? bench() : solidOf(mesh, matter, both)), seen = new Map<number, number>(), kinds = 1 + Math.max(...mesh.mat), point = Int32Array.from(mesh.el, (v, i) => { const k = v * kinds + mesh.mat[i >> 3]; let p = seen.get(k); if (p === undefined) seen.set(k, (p = seen.size)); return p; });
+  insides.set(m, { stuff, of, bench, fire, links, tied, bolt, F0, tight: {}, perBolt, unit, plug, bore, stem, mouth, gas, seal, seat: c.left ? [] : line.map((v): Pt => [mesh.x[v], mesh.r[v]]), across, words, sides, point, points: seen.size, paths: new Map() }); return m;
+}
+function assumptions(d: MotorDesign, c: CaseModel): string[] {
+  const wound = c.wound, metal = metalWord(closureOf(d));
+  return [
+    'The model takes the motor as round, so a flaw, a crack or a bolt hole is not in it. The bolts are a ring with the same area.',
+    ...(wound ? ['A wound wall does not yield: it holds or its fibres break. So it has no plastic strain, only a share of the strength of its fibres.'] : [`The tube has the strength of its weld seam all round${d.jointEff < 1 ? ` (${Math.round(100 * d.jointEff)}% of the metal)` : ''}, as in the burst rule.`]),
+    `The curve of the metal past its yield point is that of the site’s material cards (Ramberg–Osgood): the first permanent strain, 0.01%, comes a little below the yield strength, which stands for 0.2%. Above ${100 * LARGE}% of plastic strain the change of shape counts and the model reads low; at ${100 * STOP}% it stops.`,
+    ...(c.left ? [] : [`The phenolic parts are bonded to the ${metal} closure and to each other. The throat insert only touches its seat: it can press on it and come off it, and it slides without friction. Bonded, it would crack sooner when it gets hot.`, 'Graphite and other brittle parts do not yield. They are judged by the largest tension and the largest compression in them. Char at the hot face of a phenolic part keeps a tenth of its stiffness and is not judged.']),
+    'Hot metal loses stiffness by the same curve as strength. Real stiffness falls more slowly, so hot parts move a little more here.',
+  ];
 }
 
-function elastic(m: SolidModel, p: number, tempC: number, when: SolidState['when'], t: number): SolidState {
-  const s = m.c.at(p), n = s.S.length / 8, S = new Float64Array(4 * n), ep = new Float64Array(n), q = ELASTIC[m.d.caseMat ?? 'd6ac'] ?? ELASTIC.d6ac;
-  for (let i = 0; i < n; i++) { for (let k = 0; k < 4; k++) S[4 * i + k] = s.S[8 * i + k]; const v = vonMises(S[4 * i], S[4 * i + 1], S[4 * i + 2], S[4 * i + 3]); ep[i] = Math.max(0, v / q.fy - 1) * (q.fy / q.E); }
-  return { when, t, p, asked: p, large: false, bolt: s.bolt, U: s.U, S, ep, T: new Float64Array(n).fill(tempC) };
+// ---- what acts on it ----
+/** A pressure on a line of nodes with the metal on its left, as press() in fem.ts, but of the place. −1 breaks the line. */
+function pressOn(F: Float64Array, m: Mesh, line: number[], p: (x: number, r: number) => number) {
+  const g = Math.sqrt(0.6), points = [[-g, 5 / 9], [0, 8 / 9], [g, 5 / 9]]; let from = 0;
+  for (let to = 0; to <= line.length; to++) if (to === line.length || line[to] < 0) { for (let i = from; i + 2 < to; i += 2) { const v = [line[i], line[i + 1], line[i + 2]]; for (const [s, w] of points) { const N = [(s * (s - 1)) / 2, 1 - s * s, (s * (s + 1)) / 2], d = [s - 0.5, -2 * s, s + 0.5]; let x = 0, r = 0, dx = 0, dr = 0; for (let k = 0; k < 3; k++) { x += N[k] * m.x[v[k]]; r += N[k] * m.r[v[k]]; dx += d[k] * m.x[v[k]]; dr += d[k] * m.r[v[k]]; } const q = p(x, r) * r * w; for (let k = 0; k < 3; k++) { F[2 * v[k]] -= q * dr * N[k]; F[2 * v[k] + 1] += q * dx * N[k]; } } } from = to + 1; }
+}
+/**
+ * The gas on the walls at a moment, MPa above the air outside, over the places of a 200 mm case. Along the charge the pressure falls as the gas speeds up (constant port, gas added evenly), from that at the front to what the firing has at its end; behind it the gas is nearly at
+ * rest again. In the nozzle it is that of a one-dimensional flow without losses for the area there, and past the place where the jet lets go of the wall it is that of the air. `drag`: the push of the gas along the charge, N for one radian, which the charge hands to the tube.
+ */
+export function gasOn(m: SolidModel, f: Pick<Frame, 'p' | 'pHead'>, outside = P_AMB): { chamber(x: number): number; nozzle(x: number): number; drag: number } {
+  const d = m.d, q = at200(d), g = propOf(d).gamma, L = q.grainLength / 2, p0 = Math.max(outside, f.p), pH = Math.max(p0, f.pHead), ratio = p0 / pH, fall = (M: number) => (1 + ((g - 1) / 2) * M * M) ** (g / (g - 1)) / (1 + g * M * M); let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const M = (lo + hi) / 2; if (fall(M) > ratio) lo = M; else hi = M; }
+  const Me = ratio < 1 - 1e-9 ? lo : 0, alongPort = steps(16).map((i) => { const M = Me ? portMach(i / 16, Me, g) : 0; return pH / (1 + g * M * M); }), o = oneOf(d), rt = q.throatD / 2, chokes = p0 * throatPressureRatio(g) >= outside, off = chokes ? separatedThrust(g, (q.exitD / q.throatD) ** 2, p0, outside) : null, known = nozzleRatios(m), path = o.path;
+  return {
+    chamber(x) { if (x <= -L) return pH - outside; if (x >= L) return p0 - outside; const u = ((x + L) / (2 * L)) * 16, i = Math.min(15, Math.floor(u)); return alongPort[i] + (u - i) * (alongPort[i + 1] - alongPort[i]) - outside; },
+    nozzle(x) { const s = known(x), after = x > o.throatX; if (!chokes) return after ? 0 : (p0 - outside) * Math.max(0, (s - throatPressureRatio(g)) / (1 - throatPressureRatio(g))); const e = (wallAt(path, x) / rt) ** 2; return after && off!.state !== 'full' && e > off!.epsI ? 0 : p0 * s - outside; },
+    drag: ((pH - p0) * m.c.wall.Ri ** 2) / 2,
+  };
+}
+const ratios = new WeakMap<SolidModel, (x: number) => number>();
+/** Pressure on the wall of the nozzle ÷ that in the chamber, once for the places along it: the area against that of the throat does not change, as if the whole wall wore alike. */
+function nozzleRatios(m: SolidModel) {
+  let of = ratios.get(m); if (of) return of; const o = oneOf(m.d), rt = m.d.throatD / 2 / m.size, g = propOf(m.d).gamma, a = o.path[0][0], b = o.exitX, n = 400, v = steps(n).map((i) => { const x = a + ((b - a) * i) / n; return pressureRatio(machFromArea(Math.max(1, (wallAt(o.path, x) / rt) ** 2), g, x > o.throatX), g); });
+  ratios.set(m, (of = (x) => { const u = Math.min(n, Math.max(0, ((x - a) / (b - a)) * n)), i = Math.min(n - 1, Math.floor(u)); return v[i] + (u - i) * (v[i + 1] - v[i]); })); return of;
+}
+/** All forces of a moment of a firing on the nodes, and the thrust that they add up to, N. The stand holds the motor at its front plug. Where the closure is not in the mesh the thrust is that of the firing. */
+export function firingLoad(m: SolidModel, f: Pick<Frame, 'p' | 'pHead' | 'F'>, outside = P_AMB): { F: Float64Array; thrust: number } {
+  const q = insides.get(m)!, { mesh, c } = m, F = new Float64Array(2 * mesh.x.length), gas = gasOn(m, f, outside), L = at200(m.d).grainLength / 2, { seal, bore, plug } = q, head = gas.chamber(-L);
+  pressOn(F, mesh, bore, (x) => (x < seal ? gas.chamber(x) : 0)); for (const v of plug) F[2 * v] -= (head * WOUND.bore ** 2) / 2 / plug.length;
+  const under = bore.filter((v) => mesh.x[v] >= -L && mesh.x[v] <= L); for (const v of under) F[2 * v] += gas.drag / under.length;
+  if (c.left) { for (const v of plug) F[2 * v] += f.F / (2 * Math.PI * m.size ** 2) / plug.length; return { F, thrust: f.F }; } const aft = gas.chamber(L); pressOn(F, mesh, q.mouth, () => aft); pressOn(F, mesh, q.stem.slice().reverse(), (x) => (x < seal ? aft : 0)); pressOn(F, mesh, q.gas, (x) => gas.nozzle(x));
+  let sum = 0; for (let i = 0; i < F.length; i += 2) sum += F[i]; for (const v of plug) F[2 * v] -= sum / plug.length; return { F, thrust: -sum * 2 * Math.PI * m.size ** 2 };
+}
+
+/** The temperature of every node at a time of the firing: the mean round the ring, for expansion and stiffness, and the hottest place round it, for the strength. The flame reaches the case behind a star at some angles before others. */
+function warmth(m: SolidModel, h: Heat): (t: number) => { mean: Float64Array; hot: Float64Array } {
+  const { mesh, c, size, d } = m, strip = c.strip, n = mesh.x.length, top = 2 * strip.nv, wall = d.wall, cut = (ins: number) => ins / (ins + wall), slot = (ins: number, v: number) => (cut(ins) + v * (1 - cut(ins))) * (DEPTHS - 1);
+  const insOf = (r: number) => (r === RUNS ? endInsulOf(d) : r === AFT ? aftInsulOf(d) : d.insulation), V = [0, 0.5, 1], stations = steps(2 * strip.nu).map((i) => {
+    const a = strip.id(i, 0), x = mesh.x[a] * size, e = Math.min(1, Math.max(0, (x - h.x0) / (h.x1 - h.x0))) * (ALONG - 1), k = Math.min(ALONG - 2, Math.floor(e)), of = (q: number) => h.along[4 * k + q] + (e - k) * (h.along[4 * k + 4 + q] - h.along[4 * k + q]), rows = new Map<number, number>();
+    for (let j = 0; j < ANGLES; j++) { const r = Math.round(20 * Math.max(0, Math.min(h.angle[2 * j] + of(1) * (h.angle[2 * j + 1] - h.angle[2 * j]), of(0), RUNS - 1))) / 20; rows.set(r, (rows.get(r) ?? 0) + 1 / ANGLES); } return { rows: [...rows], ends: of(2), shut: of(3), end: x > 0 ? AFT : RUNS };
+  });
+  const nodes: { v: number; i: number; k: number }[] = []; for (let i = 0; i <= 2 * strip.nu; i++) { const a = strip.id(i, 0), b = strip.id(i, top), thick = Math.hypot(mesh.x[b] - mesh.x[a], mesh.r[b] - mesh.r[a]); for (let j = 0; j <= top; j++) { const v = strip.id(i, j); if (v >= 0) nodes.push({ v, i, k: Math.min(1, ((j / top) * thick * size) / wall) }); } }
+  // The nozzle: the heat model has walls of layers at some stations along it. A node takes the value at the same share of the same layer there, from the stations that have this layer, so that hot graphite never mixes with the cool part behind it
+  const rest: { v: number; a: number; b: number; k: number; za: number; zb: number }[] = []; if (!c.left) {
+    const { path, exitX, throatX } = nozzlePath(d), all = nozzleStations(d), x0 = path[0][0], o = oneOf(d), F = (o.throatX - 36) * size, A = (o.throatX + 24) * size, place = all.map((s, i) => (s.throat && special(d) ? throatX : x0 + ((exitX - x0) * i) / (STATIONS - 1))), inner = insides.get(m)!.seat, group = new Map<number, number>(); mesh.el.forEach((v, i) => { if (!group.has(v)) group.set(v, m.region[i >> 3]); });
+    const lists = { front: [] as number[], insert: [] as number[], back: [] as number[], metal: [] as number[] }; all.forEach((s, i) => { const x = place[i]; (x < F - 1e-6 ? lists.front : x > A + 1e-6 ? lists.back : lists.insert).push(i); if (s.layers.length > 1) lists.metal.push(i); });
+    const metalAt = (i: number) => all[i].layers.slice(0, -1).reduce((t, l) => t + l.t, 0), rows = insides.get(m)!.across;
+    for (const [v, g] of group) {
+      if (g < 4 || m.regions[g].part === 'case') continue; const x = mesh.x[v] * size, name = m.regions[g].name, list = name === 'aft closure' ? lists.metal : name === 'exit cone' ? lists.back : name === 'lining in front of the throat' ? lists.front : lists.insert, [r0, r1] = rows.get(v) ?? [0, 0], u = r1 > r0 ? (mesh.r[v] - r0) / (r1 - r0) : 0;
+      const deep = (i: number) => { const L = all[i].layers; return name === 'aft closure' ? metalAt(i) + Math.max(0, mesh.r[v] - wallAt(inner, mesh.x[v])) * size : name === 'sleeve behind the insert' ? metalAt(i) - L[L.length - 2].t * (1 - u) : name === 'filler behind the insert' ? L[0].t + u * L[1].t : u * L[0].t; }, z = (i: number) => Math.min(DEPTHS - 1.001, Math.max(0, (deep(i) / 60) * (DEPTHS - 1)));
+      let j = 0; while (j < list.length - 2 && place[list[j + 1]] < x) j++; const a = list[j], b = list[Math.min(j + 1, list.length - 1)], k = a === b ? 0 : Math.min(1, Math.max(0, (x - place[a]) / (place[b] - place[a]))); rest.push({ v, a, b, k, za: z(a), zb: z(b) });
+    }
+  }
+  let rows: Float32Array | undefined, noz: Float32Array | undefined;
+  return (t) => {
+    rows = h.rowsAt(t, rows); noz = c.left ? undefined : h.nozzleAt(t, noz); const mean = new Float64Array(n).fill(h.tempC), hot = new Float64Array(n).fill(h.tempC), at = (r: number, v: number) => { const z = slot(insOf(r), v), k = Math.min(DEPTHS - 2, Math.floor(z)); return rows![r * DEPTHS + k] + (z - k) * (rows![r * DEPTHS + k + 1] - rows![r * DEPTHS + k]); };
+    const base = V.map((v) => steps(RUNS + 2).map((r) => at(r, v))), wallT = stations.map((s) => V.map((_, b) => { let sum = 0, most = -Infinity; for (const [r, w] of s.rows) { const k = Math.min(RUNS - 2, Math.floor(r)), T = base[b][k] + (r - k) * (base[b][k + 1] - base[b][k]); sum += w * T; most = Math.max(most, T); } const mix = (T: number) => { const e = T + s.ends * (base[b][s.end] - T); return e + s.shut * (base[b][RUNS + 1] - e); }; return [mix(sum), mix(most)]; }));
+    for (const { v, i, k } of nodes) { const w = wallT[i], j = k < 0.5 ? 0 : 1, f = 2 * k - j; mean[v] = w[j][0] + f * (w[j + 1][0] - w[j][0]); hot[v] = w[j][1] + f * (w[j + 1][1] - w[j][1]); }
+    if (noz) for (const { v, a, b, k, za, zb } of rest) { const f = (s: number, z: number) => { const i = Math.floor(z), o = s * DEPTHS + i; return noz![o] + (z - i) * (noz![o + 1] - noz![o]); }; mean[v] = hot[v] = f(a, za) + k * (f(b, zb) - f(a, za)); }
+    return { mean, hot };
+  };
+}
+
+// ---- the march from state to state ----
+const BITE = 0.003; // the most plastic strain that one step may add
+const top = (v: Float64Array) => { let m = 0; for (let i = 0; i < v.length; i++) if (v[i] > m) m = v[i]; return m; };
+const mixed = (a: Act, b: Act, k: number): Act => { const f = (x: Float64Array, y: Float64Array) => { const o = new Float64Array(x.length); for (let i = 0; i < o.length; i++) o[i] = x[i] + k * (y[i] - x[i]); return o; }; return { F: f(a.F, b.F), mean: f(a.mean, b.mean), hot: f(a.hot, b.hot), pull: f(a.pull, b.pull) }; };
+const grows = (a: Rest, b: Rest) => { let m = 0; for (let i = 0; i < a.ep.length; i++) m = Math.max(m, b.ep[i] - a.ep[i]); return m; };
+/** From one load to the next in steps that are small enough. It gives back how far it got (1 is all the way) and the state there. It rests after each turn of the solution. */
+function* march(s: Solid, from: Rest, a: Act, b: Act, bite = BITE): Generator<void, { q: Rest; k: number }> {
+  let k = 0, h = 1, q = from; while (k < 1 - 1e-9) { const to = Math.min(1, k + h), r = yield* s.seek(q, to === 1 ? b : mixed(a, b, to)); if (r && grows(q, r) <= bite && top(r.ep) <= STOP) { q = r; k = to; h *= 1.6; } else { h = Math.min(h, to - k) / 2.5; if (h < 0.004) break; } } return { q, k };
+}
+const run = <T>(g: Generator<unknown, T>): T => { let r = g.next(); while (!r.done) r = g.next(); return r.value; };
+/** The motor put together at 20 °C, its bolts tightened, and then brought to its first temperature. The bolts are set so that they pull with their preload once the joint has settled. */
+function* assembled(m: SolidModel, on: 'bench' | 'fire', T: { mean: Float64Array; hot: Float64Array }): Generator<void, { q: Rest; act: Act; k: number }> {
+  const i = insides.get(m)!, s = i[on](), N = 2 * s.n, count = i.links.length + (on === 'fire' && !m.left ? i.tied.length : 0), cold = new Float64Array(s.n).fill(20), pull = (F: number) => { const p = new Float64Array(count); if (i.bolt >= 0) p[i.bolt] = F; return p; };
+  if (i.bolt >= 0 && i.tight[on] === undefined) { const act: Act = { F: new Float64Array(N), mean: cold, hot: cold, pull: pull(i.F0) }, q = s.find(s.start(), act, true); i.tight[on] = q ? i.F0 / s.force(q, act, i.bolt) : 1; yield; }
+  const none: Act = { F: new Float64Array(N), mean: cold, hot: cold, pull: pull(0) }, tight = { ...none, pull: pull(i.F0 * (i.tight[on] ?? 1)) }, first = i.bolt >= 0 ? (yield* march(s, s.start(), none, tight)).q : s.start(), act = { ...tight, mean: T.mean, hot: T.hot }, w = yield* march(s, first, tight, act); return { q: w.q, act, k: w.k };
+}
+function stateOf(m: SolidModel, on: 'bench' | 'fire', q: Rest, act: Act, about: Pick<SolidState, 'when' | 't' | 'p' | 'asked'>): SolidState {
+  const i = insides.get(m)!, s = i[on](), A = s.atPoints(q), n = m.mesh.x.length, U = new Float64Array(2 * n), S = new Float64Array(4 * i.points).fill(NaN), ep = new Float64Array(i.points).fill(NaN), T = new Float64Array(i.points).fill(NaN), e = new Float64Array(2 * i.points).fill(NaN); S.set(A.S); e.set(A.e); ep.set(A.ep); for (let k = 0; k < i.point.length; k++) { const v = m.mesh.el[k]; if (v < s.n) T[i.point[k]] = act.hot[v]; }
+  for (let k = 0; k < q.U.length; k++) U[k] = q.U[k] * m.size; if (s.n < n) { const a = 2 * i.stem[i.stem.length - 1]; for (let v = s.n; v < n; v++) U[2 * v] = U[a]; } // on the bench the nozzle rides along with its closure
+  return { ...about, large: top(q.ep) > LARGE, bolt: i.bolt < 0 ? 0 : s.force(q, act, i.bolt) * i.perBolt, U, S, ep, T, e };
+}
+
+interface Path { dp: number; rests: Rest[]; act: Act; end: number } // the states of a rising pressure, dp apart, as far as anybody has asked, and the pressure at which the model stopped
+const pressed = (m: SolidModel, base: Act, p: number): Act => { const { unit } = insides.get(m)!; return { ...base, F: unit.map((v) => v * p) }; };
+function pathOf(m: SolidModel, tempC: number): Path {
+  const i = insides.get(m)!; let w = i.paths.get(tempC); if (w) return w; const T = new Float64Array(m.c.fem.n).fill(tempC), a = run(assembled(m, 'bench', { mean: T, hot: T })), S = strengths(m.d); w = { dp: Math.min(S.case, S.dome) / 24, rests: [a.q], act: a.act, end: Infinity }; if (i.paths.size > 3) i.paths.clear(); i.paths.set(tempC, w); return w;
+}
+/** The state at a pressure on the way up: from the last of the steps below it, so that the answer does not hang on what was asked before. */
+function climb(m: SolidModel, w: Path, p: number): { q: Rest; p: number } {
+  const s = insides.get(m)!.bench(), n = Math.floor(p / w.dp + 1e-9), go = (from: Rest, a: number, b: number) => run(march(s, from, pressed(m, w.act, a), pressed(m, w.act, b)));
+  while (w.rests.length <= n && w.end === Infinity) { const a = (w.rests.length - 1) * w.dp, r = go(w.rests[w.rests.length - 1], a, a + w.dp); if (r.k < 1) w.end = a + r.k * w.dp; else w.rests.push(r.q); }
+  const i = Math.min(n, w.rests.length - 1), a = i * w.dp, to = Math.min(p, w.end); if (to - a < 1e-9 * w.dp) return { q: w.rests[i], p: a }; const r = go(w.rests[i], a, to); return { q: r.q, p: a + r.k * (to - a) };
 }
 /** The bench: a cold pressure test, closed at the nozzle, with the pressure raised from nothing to p (MPa) once, the whole motor at tempC. The parts of the nozzle are not loaded: they have no values (NaN). Quick to ask again for another pressure of the same model. */
-export const atPressure = (m: SolidModel, p: number, tempC = 20): SolidState => elastic(m, p, tempC, 'bench', NaN);
+export function atPressure(m: SolidModel, p: number, tempC = 20): SolidState { const w = pathOf(m, tempC), r = climb(m, w, Math.max(0, p)); return stateOf(m, 'bench', r.q, pressed(m, w.act, r.p), { when: 'bench', t: NaN, p: r.p, asked: p }); }
+/** The pressure let off again after the test: what stays, both the permanent strain and the stress that it leaves behind. */
+export function afterPressure(m: SolidModel, p: number, tempC = 20): SolidState { const w = pathOf(m, tempC), r = climb(m, w, Math.max(0, p)), none = pressed(m, w.act, 0), q = run(march(insides.get(m)!.bench(), r.q, pressed(m, w.act, r.p), none)).q; return stateOf(m, 'bench', q, none, { when: 'bench', t: NaN, p: 0, asked: 0 }); }
 
-/** The lowest pressure at which something yields on the bench, where, and on which side of the wall. null if nothing does before the model stops, as in a wound case. */
+/**
+ * The lowest pressure at which something on the bench keeps a permanent strain, where, and on which side of the wall. Below it field(…, 'plastic') is 0 everywhere. null if nothing does before the model stops, or up to twice the burst pressure. What the tightening of the bolts leaves
+ * under them does not count. It lies a little below the pressure of firstLimit() in shell.ts, where a place reaches its yield strength: that one stands for a permanent strain of 0.2%.
+ */
 export function firstYield(m: SolidModel, tempC = 20): { p: number; place: string; side: string } | null {
-  let lo = 0, hi = 1; const y = (p: number) => peak(m, atPressure(m, p, tempC), 'use')!; while (y(hi).value < 1 && hi < 400) { lo = hi; hi *= 1.5; } for (let i = 0; i < 12; i++) { const a = (lo + hi) / 2; if (y(a).value < 1) lo = a; else hi = a; } const q = y(hi); return { p: hi, place: q.place, side: q.side };
+  const w = pathOf(m, tempC), i = insides.get(m)!, s = i.bench(), old = w.rests[0], more = (q: Rest) => grows(old, q) > 1e-9; let lo = 0, hi = 0; for (let n = 1; n <= 48; n++) { const r = climb(m, w, n * w.dp); if (more(r.q)) { hi = r.p; break; } if (r.p < n * w.dp - 1e-6) return null; lo = r.p; } if (!hi) return null;
+  for (let k = 0; k < 9; k++) { const p = (lo + hi) / 2; if (more(climb(m, w, p).q)) hi = p; else lo = p; } const q = climb(m, w, hi).q, a = s.atPoints(q).ep, b = s.atPoints(old).ep; let at = 0, most = -1; for (let k = 0; k < 8 * m.cased; k++) { const v = a[i.point[k]] - b[i.point[k]]; if (v > most) { most = v; at = k; } } return { p: hi, place: placeAt(m, at), side: sideAt(m, at) };
 }
 
-export interface FiringOptions { heat?: Heat; count?: number } // heat: that of heatOf(d, firing, nozzleStations(d), metalOf(d).heat), if the page has it already. count: moments with pressure, 36 by default
+export interface FiringOptions { heat?: Heat; count?: number; outside?: number } // heat: that of heatOf(d, firing, nozzleStations(d), metalOf(d).heat), if the page has it already. count: moments with pressure, 36 by default. outside: MPa, the air outside, as in FiringConditions
 /** One slice of the work: `done` of `of` moments are ready, and the newest is `state`. */
 export interface Slice { done: number; of: number; state: SolidState | null }
+/** The moments of a firing that are worth a state: close together where the pressure moves fast. */
+export function momentsOf(f: Firing, count: number): number[] {
+  const a = f.frames.filter((q, i, all) => !i || q.t > all[i - 1].t), sum = [0]; for (let i = 1; i < a.length; i++) sum.push(sum[i - 1] + Math.abs(a[i].pHead - a[i - 1].pHead) / f.peak + (1.5 * (a[i].t - a[i - 1].t)) / f.burnTime); const all = sum[sum.length - 1], n = Math.max(2, count), out: number[] = []; let j = 0;
+  const peak = a.reduce((m, q) => (q.pHead > m.pHead ? q : m)).t; for (let i = 0; i < n; i++) { const want = (all * i) / (n - 1); while (j < sum.length - 2 && sum[j + 1] < want) j++; out.push(a[j].t + ((want - sum[j]) / (sum[j + 1] - sum[j] || 1)) * (a[j + 1].t - a[j].t)); }
+  let near = 1; for (let i = 1; i < n - 1; i++) if (Math.abs(out[i] - peak) < Math.abs(out[near] - peak)) near = i; if (peak > 0 && peak < out[n - 1]) out[near] = peak; return out.sort((x, y) => x - y); // the peak itself is always one of them
+}
 /**
  * The states of a firing in order, each from the one before, because a permanent strain stays. A generator: call next() in a pause of the page, once for each slice of work. A slice is a small part of a moment. The return value is the whole list:
- * `before`, the moments of the burn, and, if the case held, `after` and `cold`. A motor that burst has its last state at the burst and nothing after it.
+ * `before`, the moments of the burn, and, if the case held, `after` (when the pressure is gone, and when the case is at its hottest) and `cold`. A motor that burst has its last state at the burst and nothing after it. The same where the model stops.
  */
 export function* alongFiring(m: SolidModel, f: Firing, o: FiringOptions = {}): Generator<Slice, SolidState[]> {
-  const n = o.count ?? 36, out: SolidState[] = [], of = n + (f.burst ? 1 : 3), add = (s: SolidState): Slice => { out.push(s); return { done: out.length, of, state: s }; };
-  yield add(elastic(m, 0, f.tempC, 'before', 0)); for (let i = 1; i <= n; i++) { const t = (f.burnTime * i) / n; yield add(elastic(m, Math.max(0, frameAt(f, Math.min(t, f.burnTime * (1 - 1e-9))).pHead - 0.1013), f.tempC, 'burn', t)); }
-  if (!f.burst) { yield add(elastic(m, 0, f.tempC, 'after', f.burnTime + 1)); yield add(elastic(m, 0, 20, 'cold', f.burnTime + 2)); } return out;
-}
-
-/** The place of a node of an element in the arrays of a state. Nodes on the border of two materials have two. */
-const pointOf = (m: SolidModel, i: number) => m.c.fem.point[i];
-/** One value for each node of each element (8 × elements), NaN where the quantity has no meaning: a permanent strain in what cannot yield, or a stress in parts that the bench does not load. */
-export function field(m: SolidModel, s: SolidState, q: Show): Float64Array {
-  const out = new Float64Array(m.mesh.el.length), vals = q === 'use' ? m.c.values(m.c.at(s.p), 'use') : null;
-  for (let i = 0; i < out.length; i++) {
-    const k = pointOf(m, i), v = m.mesh.el[i], [a, b, c, g] = [S(s, k, 0), S(s, k, 1), S(s, k, 2), S(s, k, 3)];
-    out[i] = q === 'plastic' ? (m.regions[m.region[i >> 3]].kind === 'metal' ? s.ep[k] : NaN) : q === 'temp' ? s.T[k] : q === 'move' ? Math.hypot(s.U[2 * v], s.U[2 * v + 1]) : q === 'hoop' ? c : q === 'along' ? a : q === 'principal' ? Math.max(c, (a + b) / 2 + Math.hypot((a - b) / 2, g)) : q === 'vm' ? vonMises(a, b, c, g) : vals![i];
+  const out: SolidState[] = [], count = o.count ?? 36, outside = o.outside ?? P_AMB, i = insides.get(m)!, late = f.burst ? 0 : 3, of = 1 + count + late; yield { done: 0, of, state: null };
+  const heat = o.heat ?? heatOf(m.d, f, nozzleStations(m.d), metalOf(m.d).heat); yield { done: 0, of, state: null }; const T = warmth(m, heat), s = i.fire(); yield { done: 0, of, state: null };
+  const begin = assembled(m, 'fire', T(0)); let b = begin.next(); while (!b.done) { yield { done: 0, of, state: null }; b = begin.next(); } const a = b.value; let act = a.act, q = a.q; out.push(stateOf(m, 'fire', q, act, { when: 'before', t: 0, p: 0, asked: 0 })); yield { done: 1, of, state: out[0] };
+  const end = f.burnTime * (1 - 1e-9), hottest = Math.min(heat.bond[heat.bond.at].when, heat.end + 290), off = f.burnTime + 0.02, plan: { t: number; when: SolidState['when']; p: number; next: () => Act }[] = momentsOf(f, count).map((t) => { const w = frameAt(f, Math.min(t, end)); return { t, when: 'burn', p: Math.max(0, w.pHead - outside), next: () => ({ ...act, ...T(t), F: firingLoad(m, w, outside).F }) }; });
+  if (!f.burst) { const none = new Float64Array(act.F.length), air = new Float64Array(s.n).fill(T_AIR), hot = Math.max(off + 0.5, hottest); plan.push({ t: off, when: 'after', p: 0, next: () => ({ ...act, ...T(off), F: none }) }, { t: hot, when: 'after', p: 0, next: () => ({ ...act, ...T(hot), F: none }) }, { t: hot + 1, when: 'cold', p: 0, next: () => ({ ...act, mean: air, hot: air, F: none }) }); }
+  for (const g of plan) {
+    const to = g.next(), go = march(s, q, act, to), was = out[out.length - 1].p; let r = go.next(); while (!r.done) { yield { done: out.length, of, state: null }; r = go.next(); } const { k } = r.value; q = r.value.q; act = k < 1 ? mixed(act, to, k) : to;
+    const t0 = g.when === 'burn' && out.length === 1 ? 0 : out[out.length - 1].t; out.push(stateOf(m, 'fire', q, act, { when: g.when, t: t0 + k * (g.t - t0), p: was + k * (g.p - was), asked: g.p })); yield { done: out.length, of, state: out[out.length - 1] }; if (k < 1) break;
   }
   return out;
 }
-const S = (s: SolidState, k: number, j: number) => s.S[4 * k + j];
+
+// ---- what can be shown ----
+/** One value for each node of each element (8 × elements), NaN where the quantity has no meaning: a permanent strain in what cannot yield, a share of the strength in char, or a stress in parts that the bench does not load. */
+export function field(m: SolidModel, s: SolidState, q: Show): Float64Array {
+  const { point, stuff } = insides.get(m)!, { el, x, r } = m.mesh, out = new Float64Array(el.length), S = s.S;
+  for (let i = 0; i < out.length; i++) {
+    const g = m.region[i >> 3], k = point[i], o = 4 * k, v = el[i], u = stuff[g], ep = s.ep[k];
+    if (q === 'temp') out[i] = s.T[k]; else if (q === 'move') out[i] = Math.hypot(s.U[2 * v], s.U[2 * v + 1]); else if (q === 'plastic') out[i] = u.flow ? ep : NaN; else if (q === 'hoop') out[i] = S[o + 2]; else if (q === 'along') out[i] = S[o]; else if (q === 'principal') out[i] = principals(S, o)[0];
+    else { // a metal that has yielded cannot hold more than its flow stress: where the values carried to the surface pass it, that is an error of the carrying
+      const vm = vonMises(S[o], S[o + 1], S[o + 2], S[o + 3]), flow = u.flow && ep > 1e-6 ? flowStress(u.flow, ep) * (u.matter as Matter).keep(s.T[k]) : Infinity; out[i] = q === 'vm' ? Math.min(vm, flow) : u.hold(S, o, s.T[k], x[v], r[v], s.e) * Math.min(1, flow / vm || 1);
+    }
+  }
+  return out;
+}
 
 export interface Peak { value: number; at: number; region: string; place: string; side: string } // at: a node of an element, a place in field(). region: its name. place: closer, as in "tube, beside the dome". side: 'inside', 'outside' or ''
-/** The highest value, and where it is. `region`: only there (its name), or in one part of the motor. null where the quantity has no meaning anywhere. */
+const placeAt = (m: SolidModel, i: number) => (m.mesh.group[i >> 3] < 5 ? placeOf(m.c, i) : insides.get(m)!.words.get(m.mesh.el[i]) ?? m.regions[m.region[i >> 3]].name), sideAt = (m: SolidModel, i: number) => insides.get(m)!.sides.get(m.mesh.el[i]) ?? (m.mesh.group[i >> 3] < 5 ? sideOf(m.c, i) : '');
+/** The highest value, and where it is. `region`: only there (its name), or in the regions that a function picks. null where the quantity has no meaning anywhere. */
 export function peak(m: SolidModel, s: SolidState, q: Show, region?: string | ((r: Region) => boolean)): Peak | null {
   const v = field(m, s, q), ok = m.regions.map((r) => (!region ? true : typeof region === 'string' ? r.name === region : region(r))); let at = -1; for (let i = 0; i < v.length; i++) if (ok[m.region[i >> 3]] && v[i] === v[i] && (at < 0 || v[i] > v[at])) at = i;
-  return at < 0 ? null : { value: v[at], at, region: m.regions[m.region[at >> 3]].name, place: placeOf(m.c, at), side: sideOf(m.c, at) };
+  return at < 0 ? null : { value: v[at], at, region: m.regions[m.region[at >> 3]].name, place: placeAt(m, at), side: sideAt(m, at) };
 }
 /** A state between two others, a share k of the way from a to b, for a picture between two computed moments. */
 export function between(a: SolidState, b: SolidState, k: number): SolidState {
-  const mix = (x: number, y: number) => x + k * (y - x), all = (x: Float64Array, y: Float64Array) => x.map((v, i) => mix(v, y[i])); return { ...(k < 0.5 ? a : b), t: mix(a.t, b.t), p: mix(a.p, b.p), asked: mix(a.asked, b.asked), bolt: mix(a.bolt, b.bolt), U: all(a.U, b.U), S: all(a.S, b.S), ep: all(a.ep, b.ep), T: all(a.T, b.T) };
+  const mix = (x: number, y: number) => x + k * (y - x), all = (x: Float64Array, y: Float64Array) => { const o = new Float64Array(x.length); for (let i = 0; i < o.length; i++) o[i] = x[i] + k * (y[i] - x[i]); return o; }; return { ...(k < 0.5 ? a : b), t: mix(a.t, b.t), p: mix(a.p, b.p), asked: mix(a.asked, b.asked), bolt: mix(a.bolt, b.bolt), U: all(a.U, b.U), S: all(a.S, b.S), ep: all(a.ep, b.ep), T: all(a.T, b.T), e: all(a.e, b.e) };
 }
