@@ -104,7 +104,7 @@ export const STRICT_CARD = 'The rival has already chosen its best case and its b
  * a batch of 200 lost its gold twice as often or half as often as before. `firstLot`: its motors. `inFirstLot`: is motor `i` (from 0) one of them? */
 export const firstLot = (qty: number) => Math.max(1, Math.round(perLine(qty))), inFirstLot = (i: number, qty: number) => i < firstLot(qty);
 /** And for the window that explains the score of a level-4 contract on the bench. */
-export const STRICT_HERE = `One lost motor in the first lot, the first tenth of the batch, costs the gold: with it the batch gets silver at the most. Platinum takes ${MEDALS[0].from} points, a first lot with no motor lost, and a better number than the rival on all four. Machines that you bought do not count here.`;
+export const STRICT_HERE = `One lost motor in the first lot, the first tenth of the batch, costs the gold: silver at the most. Platinum takes ${MEDALS[0].from} points, a first lot with none lost, and a better number than the rival on all four. Machines that you bought do not count here.`;
 /** The medal of a batch that the customer took, or of a design that could be delivered as it stands (`lost` 0). Below level 4 the points alone decide. `lost`: the lost motors that level 4 counts, those of the first lot. */
 export function medalOf(o: Pick<Order, 'level'>, total: number, lines: Pick<ScoreLine, 'better'>[], lost = 0): Medal {
   const m = medalFor(total); if (!isStrict(o)) return m; if (lost > 0) return m === 'bronze' ? m : 'silver'; return m === 'platinum' && !lines.every((l) => l.better) ? 'gold' : m;

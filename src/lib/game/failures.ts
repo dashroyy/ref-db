@@ -106,7 +106,7 @@ export const FAILURES: Failure[] = [
   }),
   failure({
     key: 'summer', title: 'It worked all winter', part: 'case', page: 'motor/case-sizing', client: 'Marchbank Film Cars', from: 'Noor Castellan, effects', seed: 394, no: 5, blame: 'strength', wrong: 'wall',
-    letter: ['Five of these motors pulled our camera car between November and May, and each of them was perfect.', 'The sixth burst on the first hot afternoon of the year. The car is well and so is everybody else, and the director has it from four sides and is delighted.', 'We are less delighted. There are six motors left, and August is still to come.'],
+    letter: ['Five of these motors pulled our camera car between November and May, and each of them was perfect.', 'The sixth burst on the first hot afternoon of the year. The car is well and so is everybody else, and the director has it from four sides and is delighted.', 'We are less delighted. There are a hundred and fourteen motors left, and August is still to come.'],
     good: made('titanium', 1.3, { route: 'weld', look: 'rt', charge: 'xray' }, { caseOd: 150, insulation: 4.5, endInsulation: 6.8, grainLength: 785, port: { kind: 'star', points: 6, tipD: 98, valleyD: 51 }, throatD: 36.3, exitD: 115, propellant: 'c' }),
     changes: [
       { key: 'look', name: 'Check of the case', was: { make: { look: 'rt' } }, now: { make: { look: 'both' } }, say: looked, why: 'We never want to see a flaw again.', after: '' },
@@ -119,7 +119,7 @@ export const FAILURES: Failure[] = [
   }),
   failure({
     key: 'glass', title: 'Changed as little as possible', part: 'insulation', page: 'motor/composite-cases', client: 'Pellworth Rocket Club', from: 'Ines Halloran, secretary', seed: 5, no: 1, blame: 'insulation', wrong: 'case',
-    letter: ['Our old motor has a steel case and has never given us any trouble. It is also too heavy for two members and a ladder.', 'So we had it made with a wound glass case, and to be safe we changed as little else as we could.', 'The second one flew well and came home smelling of hot varnish, with a soft case. The club now has ten motors that it does not dare to light.'],
+    letter: ['Our old motor has a steel case and has never given us any trouble. It is also too heavy for two members and a ladder.', 'So we had it made with a wound glass case, and to be safe we changed as little else as we could.', 'The second one flew well and came home smelling of hot varnish, with a soft case. The club now has a hundred and eighteen motors that it does not dare to light.'],
     good: made('d6ac', 0.95, { route: 'weld', look: 'both', charge: 'both' }, { caseOd: 170, insulation: 2.7, endInsulation: 12.5, grainLength: 710, port: { kind: 'slots', slots: 8, coreD: 63, slotW: 8.5, slotD: 102 }, throatD: 42.3, exitD: 150, propellant: 'b', closureMat: 'ti' }),
     changes: [
       { key: 'exit', name: 'Exit of the nozzle', was: { exitD: 150 }, now: { exitD: 156.4 }, say: (d) => `${d.exitD} mm`, why: 'A little more push at no cost.', after: '' },

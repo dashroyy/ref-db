@@ -57,4 +57,4 @@ export function rowSays(q: { key: string; own: boolean; d: MotorDesign; now: Pic
   return { text, more, tone: fresh.length ? (each ? '' : 'bad') : off.length < m ? 'good' : '', rows };
 }
 /** What the strip under the list says of points that do not hold: the batch may be sent back with this option. Null where the points hold. */
-export function backSays(d: MotorDesign, plan: Plan, worth: number): string | null { const l = lostOf(d, plan); return l.back ? `The batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back. The chance to lose a motor is ${l.word}: ${l.any}. On paper your offer is worth ${points(worth)}, but putting that right costs points, so the row shows no gain.` : null; }
+export function backSays(d: MotorDesign, plan: Plan, worth: number): string | null { const l = lostOf(d, plan); return l.back ? `The batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back. The chance to lose ${l.lot} is ${l.word}: ${l.any}. On paper your offer is worth ${points(worth)}, but putting that right costs points, so the row shows no gain.` : null; }

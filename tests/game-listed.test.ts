@@ -48,10 +48,10 @@ test('honest rows, contract 1: the light cases name the rows that move what they
   const m = MISSIONS[0], rows = rowsOf(m.draft, m.order, 'caseMat'), carbon = rows.get('carbon')!, aged = rows.get('tista')!, maraging = rows.get('maraging')!;
   assert.deepEqual([carbon.text, carbon.more, carbon.tone], ['misses Strength and Case heat', 'moved by Closure joint, Throat and Insulation at the ends', ''], 'not painted as worse than staying');
   assert.match(maraging.text, /^\+\d+\.\d points$/); assert.equal(maraging.tone, '');
-  assert.deepEqual([aged.text, aged.tone], ['batch may be sent back', 'warn']); assert.match(aged.more, /^chance to lose a motor (high|very high): \d+%$/); assert.ok(!/points/.test(aged.text + aged.more), 'no "+8.4 points" on an option whose batch may come back');
+  assert.deepEqual([aged.text, aged.tone], ['batch will probably be sent back', 'warn']); /* 'may' before version 8: of 80 motors more are lost on average than the customer takes, where of 8 it took luck */ assert.match(aged.more, /^chance to lose a motor (high|very high): \d+%$/); assert.ok(!/points/.test(aged.text + aged.more), 'no "+8.4 points" on an option whose batch may come back');
   assert.match(rows.get('d6ac')!.text, /^\d+\.\d points$/);
   for (const [v, r] of rows) { assert.ok(!/breaks|all of them lost/.test(r.text + r.more), v); if (/^misses/.test(r.text)) assert.ok(r.rows.length && r.more.startsWith('moved by ') && r.tone === '', `${v}: ${r.text} · ${r.more}`); assert.ok((r.text + r.more).length <= 100, `${v}: few words`); }
-  const e = withOption(m.draft, choiceOf('caseMat'), 'tista'), f = factsOf(e, 32), p = planOf(e, f.bb, termsOf(null, m.order)), back = backSays(e, p, 31.1); assert.match(back!, /^The batch may be sent back\. The chance to lose a motor is (high|very high): \d+%\. On paper your offer is worth 31\.1 points, but putting that right costs points, so the row shows no gain\.$/);
+  const e = withOption(m.draft, choiceOf('caseMat'), 'tista'), f = factsOf(e, 32), p = planOf(e, f.bb, termsOf(null, m.order)), back = backSays(e, p, 31.1); assert.match(back!, /^The batch will probably be sent back\. The chance to lose a motor in a lot of \d+ is (high|very high): \d+%\. On paper your offer is worth 31\.1 points, but putting that right costs points, so the row shows no gain\.$/);
   assert.equal(backSays(m.draft, planOf(m.draft, factsOf(m.draft, 32).bb, termsOf(null, m.order)), 22.7), null);
 });
 

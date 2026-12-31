@@ -13,23 +13,23 @@ import { choiceOf } from '../src/lib/game/options.ts';
 import { WORDS } from '../src/lib/game/words.ts';
 
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b) + 1e-9, `${m} ${a} vs ${b}`), wall = (d: MotorDesign, v: number) => setField(d, 'wall', v, true), made = (d: MotorDesign, m: Partial<Make>) => setMake(d, m), metal = (k: string) => choose(SANDBOX, 'caseMat' as ChoiceKey, k);
-const box = termsOf(12), look = (d: MotorDesign, t: Terms = box) => { const bb = burnBackOf(d); return { d, t, bb, p: planOf(d, bb, t), b: soundOf(d, bb, t).b }; }, fitted = (d: MotorDesign, t: Terms = box): Fit => { const s = fitSteps(d, burnBackOf(d), t); let r = s.next(); while (!r.done) r = s.next(); return r.value; };
+const box = termsOf(120), look = (d: MotorDesign, t: Terms = box) => { const bb = burnBackOf(d); return { d, t, bb, p: planOf(d, bb, t), b: soundOf(d, bb, t).b }; }, fitted = (d: MotorDesign, t: Terms = box): Fit => { const s = fitSteps(d, burnBackOf(d), t); let r = s.next(); while (!r.done) r = s.next(); return r.value; };
 /** The same "random" motors in every run. */
 const dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 test('the terms come from the order, or from the sandbox with its own batch', () => {
   assert.deepEqual(termsOf(null), { qty: CONTRACT.qty, factor: CONTRACT.burstFactor, cold: CONTRACT.tCold, hot: CONTRACT.tHot, impulse: CONTRACT.impulse, order: CONTRACT });
-  assert.deepEqual(termsOf(40), { qty: 40, factor: CONTRACT.burstFactor, cold: CONTRACT.tCold, hot: CONTRACT.tHot });
-  const other = { ...CONTRACT, qty: 5, tHot: 45, burstFactor: 1.4 }; assert.deepEqual(termsOf(null, other), { ...termsOf(null), qty: 5, hot: 45, factor: 1.4, order: other }); // another order goes through this one door
+  assert.deepEqual(termsOf(400), { qty: 400, factor: CONTRACT.burstFactor, cold: CONTRACT.tCold, hot: CONTRACT.tHot });
+  const other = { ...CONTRACT, qty: 50, tHot: 45, burstFactor: 1.4 }; assert.deepEqual(termsOf(null, other), { ...termsOf(null), qty: 50, hot: 45, factor: 1.4, order: other }); // another order goes through this one door
   for (const [v, to] of [[0, QTY.min], [-3, QTY.min], [7.4, 7], [1e9, QTY.max], ['9', QTY.start], [NaN, QTY.start], [undefined, QTY.start]] as const) assert.equal(readQty(v), to, String(v));
 });
 
 test('the page works in small jobs, the present plan first, and does nothing twice', () => {
-  const d = made(SANDBOX, { look: 'ut' }), bb = burnBackOf(d), t = termsOf(17); assert.equal(knownPlan(d, t), undefined);
+  const d = made(SANDBOX, { look: 'ut' }), bb = burnBackOf(d), t = termsOf(170); assert.equal(knownPlan(d, t), undefined);
   const jobs = [...work(d, bb, t)], first = jobs.findIndex((j) => j !== 'rest'); assert.equal(jobs[first], 'plan'); assert.equal(jobs.filter((j) => j === 'plan').length, 1); assert.equal(jobs[jobs.length - 1], 'fit');
   const all = choicesOf(d).flatMap((c) => c.options); for (const o of all) assert.ok(knownPlan(o.design, t), o.name); assert.ok(knownFit(d, t) && knownSound(d, t)); assert.deepEqual([...work(d, bb, t)], []);
   // a name and a paint are no other motor, and another batch is another plan of the same firing
-  assert.equal(planOf({ ...d, name: 'X', paint: 'white' }, bb, t), knownPlan(d, t)); assert.equal(knownPlan(d, termsOf(18)), undefined); assert.ok(knownSound(d, termsOf(18)));
+  assert.equal(planOf({ ...d, name: 'X', paint: 'white' }, bb, t), knownPlan(d, t)); assert.equal(knownPlan(d, termsOf(180)), undefined); assert.ok(knownSound(d, termsOf(180)));
   // a long play with the slider of the batch must not push out what is on the screen
   for (let q = 20; q < 140; q++) planOf(d, bb, termsOf(q)); for (const _ of work(d, bb, t)); for (const o of choicesOf(d).flatMap((c) => c.options)) assert.ok(knownPlan(o.design, t), `${o.name} fell out`);
 });
