@@ -45,12 +45,16 @@ const odd = (d: MotorDesign, key: string) => (key === 'endInsulation' ? Math.abs
 const ALSO_ON: Partial<Record<Part, string>> = { plug: 'closureMat', bolts: 'joint', grid: 'mount' };
 /** What a pane of Simple leaves out, and what of it this motor has set: `set` is shown there all the same, folded, so that nothing of a motor is ever hidden without a word. */
 export interface Beyond { choices: Choice[]; sizes: SizeRow[]; set: { choices: Choice[]; sizes: SizeRow[] } }
-export function beyond(p: Part, d: MotorDesign, sandbox: boolean, shown: ReadonlySet<string> = new Set()): Beyond {
+/**
+ * `kept`: the rows that the player is changing in this pane. Such a row stays among what is set even when its value comes back to the usual one ("Thickness at the ends" at twice the thickness,
+ * a choice back at its plain option): a row that is in the hand never goes away, and what stood under it never comes up under the finger.
+ */
+export function beyond(p: Part, d: MotorDesign, sandbox: boolean, shown: ReadonlySet<string> = new Set(), kept: ReadonlySet<string> = new Set()): Beyond {
   const choices: Choice[] = [], sizes: SizeRow[] = [], out: Beyond = { choices, sizes, set: { choices: [], sizes: [] } }, seen = new Set<string>();
-  const guest = CHOICES.find((c) => c.key === ALSO_ON[p]); if (guest && !shown.has(guest.key) && (!guest.shown || guest.shown(d))) { choices.push(guest); if (guest.now(d) !== PLAIN[guest.key]) out.set.choices.push(guest); }
+  const guest = CHOICES.find((c) => c.key === ALSO_ON[p]); if (guest && !shown.has(guest.key) && (!guest.shown || guest.shown(d))) { choices.push(guest); if (guest.now(d) !== PLAIN[guest.key] || kept.has(guest.key)) out.set.choices.push(guest); }
   for (const part of partsOf(p)) {
-    const rows = sizesOf(part, d, sandbox).filter((f) => !isFirst(f.key) && !shown.has(f.key)); for (const c of choicesOf(part, d)) if (!isFirst(c.key) && !shown.has(c.key)) { choices.push(c); if (c.now(d) !== PLAIN[c.key]) { out.set.choices.push(c); for (const f of rows) if (optionOf(c, d).sizes?.includes(f.key) && !seen.has(f.key)) { seen.add(f.key); out.set.sizes.push(f); } } }
-    for (const f of rows) { sizes.push(f); if (!seen.has(f.key) && odd(d, f.key)) { seen.add(f.key); out.set.sizes.push(f); } }
+    const rows = sizesOf(part, d, sandbox).filter((f) => !isFirst(f.key) && !shown.has(f.key)); for (const c of choicesOf(part, d)) if (!isFirst(c.key) && !shown.has(c.key)) { choices.push(c); if (c.now(d) !== PLAIN[c.key] || kept.has(c.key)) { out.set.choices.push(c); for (const f of rows) if (optionOf(c, d).sizes?.includes(f.key) && !seen.has(f.key)) { seen.add(f.key); out.set.sizes.push(f); } } }
+    for (const f of rows) { sizes.push(f); if (!seen.has(f.key) && (odd(d, f.key) || kept.has(f.key))) { seen.add(f.key); out.set.sizes.push(f); } }
   } return out;
 }
 /** What is set beyond Simple, by name: 'Throat insert: Tungsten', 'Segments: 3'. `label`: how the pane calls a choice. */
