@@ -28,8 +28,8 @@ controls what makes the part operate.
 
 Most disagreements between a gauge and a coordinate-measuring machine (CMM), or between a supplier and a customer, come
 from the datums. The causes are their order, how they are simulated, and whether a datum feature at maximum material
-boundary could shift. It costs less to get the datums correct on the drawing, and to make sure that inspection does
-what the drawing says, than to make the part again.
+boundary could shift. Two actions cost less than to make the part again: get the datums correct on the drawing, and make
+sure that inspection does what the drawing says.
 
 ## Building a datum reference frame from function
 
@@ -124,7 +124,7 @@ the pattern can move half of it in any direction.
 A **functional gauge** is the assembly in hardware: a plate for A, a ring at the MMB of the pilot for B, a pin for C,
 and pins at the virtual condition of the holes on the basic pattern. If the part fits, it conforms, with the bonus and
 the datum shift included. The gauge is fast and its result is clear. But it gives no numbers and it cannot check a
-feature at RFS. Under an absolute policy, the tolerance and wear of the gauge come out of the tolerance of the part
+feature at RFS. Under an absolute policy, the tolerance and wear of the gauge are taken from the tolerance of the part
 (ASME Y14.43).
 
 A **CMM** measures points and calculates. Two things decide if it agrees with the gauge:
@@ -169,9 +169,9 @@ with illustrative inspection data. These are the starting values of the calculat
    hole uses **87%** of its zone. The calculator shows the same fit as a move of the zones, (0.042, −0.015) mm. The part
    conforms. The gauge got the same result, because the pilot moved into its correct position in the ⌀255.92 ring.
 4. **Is the shift real?** In service, the pilot fits in a flange bore of ⌀256.00–256.05 (illustrative). This gives a
-   clearance of at least 0.10, which is more than the 0.09 shift. The closure moves as far on the case as on the gauge,
-   and the threaded holes are located to that bore, so the bolts still start. If the pilot were a close fit, MMB would
-   give tolerance that the assembly cannot use.
+   clearance of at least 0.10, which is more than the 0.09 shift. The closure moves as far on the case as on the gauge.
+   The threaded holes are located to that bore, so the bolts still start. If the pilot were a close fit, MMB would give
+   tolerance that the assembly cannot use.
 5. **The gauge.** It has pins of ⌀10.500 at the virtual condition of the holes, a ring of ⌀255.920 at the MMB of the
    pilot, and a plate for A. You cannot gauge C at RFS with a fixed pin. Use an expanding pin, or refer to C at MMB if
    its fit permits. With a gauge tolerance of 5%, the pins are ⌀10.500–10.535. The gauge never accepts a bad part. To
