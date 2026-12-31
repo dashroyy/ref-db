@@ -212,3 +212,10 @@ export function makingRows<R>(d: MotorDesign, made: { p: Plan; t: Terms }, row: 
     add('deadly', 'Critical flaw', p.critical === null ? 'No single size' : p.critical < TINY ? 'Too weak without one' : p.critical < d.wall ? `${f2(p.critical)} mm` : p.long! < d.wall ? `Only a long one, ${f2(p.long!)} mm deep` : 'None inside the wall', 'verify/leak-before-break', 'The depth of the smallest flaw that bursts this case in the worst firing, cold or hot.', p.critical === null ? ['Broken fibres take away strength, and there is no crack that grows.'] : ['The flaw has the usual shape for this route. It fails by fracture (Newman and Raju) or when the metal under it gives way (NG-18), whichever comes first.', ...(p.leaves !== null ? [p.leaves >= d.wall ? 'No flaw of the usual shape that stays inside the wall would fail the proof test.' : `A flaw of the usual shape deeper than ${f2(p.leaves)} mm would fail the proof test.`] : [])]),
   ];
 }
+/** Make in Simple (the switch of Design): of the groups of choices only the one that the motors are mostly lost to stands open, and the cost row by row and the schedule wait behind one key. The page was 4,100 px of
+ * everything on a first contract. `worst`: what most motors are lost to (worstOf in score.ts). The group that looks for it, or the route of the case where no inspection deals with it. Every other group keeps its heading
+ * with what is chosen, one press away. */
+export const SIMPLE_GROUP: Record<string, string> = { flaw: 'look', charge: 'charge', undelivered: 'proof' };
+export const openInSimple = (worst: string | null | undefined): string => SIMPLE_GROUP[worst ?? ''] ?? 'route';
+/** The words of the key that shows and hides the rest. */
+export const ALL_OF_MAKING = { more: 'All of it: the cost row by row, and the schedule', less: 'Less: only the plan and what motors are lost to' };

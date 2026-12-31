@@ -2,12 +2,13 @@
 // on the left, the wall with its flaws under the motor, the plan on the right and the schedule at the foot. The sums are in
 // src/lib/game/making.ts and run in small jobs: a value that is not ready yet stays as it was, in grey.
 import { ASK_SAMPLE, AT_STAKE, SAMPLES } from '../lib/game/schools.ts';
+import { worstOf } from '../lib/game/score.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { degrees } from '../lib/game/contract.ts';
 import { printOf } from '../lib/game/contractwords.ts';
 import { ADDED_ALL, ADDED_SHUT, CHARGE_LOOKS, GAME_NOTE, ROUTES, addedFor, isAdded, makeOf, setMake, usualShape, isWound, type Make } from '../lib/game/make.ts';
 import { DAYS_NOTE, type Choice, type Plan, type Slot } from '../lib/game/plan.ts';
-import { QTY, addedIn, chanceOf, causesOf, changeOf, choicesOf, first, firstSays, knownFit, knownPlan, LONG, madeBy, oneIn, percent, pounds, readQty, sayAdded, sayDays, sayPrints, sayFit, sayKnock, sayLeak, sayLong, sayStep, sayWall, shareLost, soundOf, work, type Terms } from '../lib/game/making.ts';
+import { QTY, addedIn, chanceOf, causesOf, changeOf, choicesOf, first, firstSays, knownFit, knownPlan, LONG, madeBy, oneIn, percent, pounds, readQty, sayAdded, sayDays, sayPrints, sayFit, sayKnock, sayLeak, sayLong, sayStep, sayWall, shareLost, soundOf, work, type Terms, ALL_OF_MAKING, openInSimple } from '../lib/game/making.ts';
 import { sayBore } from '../lib/game/borescope.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { spread } from '../lib/game/view.ts';
@@ -69,9 +70,14 @@ export function makeMaking(hooks: MakeHooks) {
   const link = (page: string, text: string) => h('a', { href: `${hooks.site}${page}/`, target: '_blank', rel: 'noopener' }, text);
   /** Under an inspection: the sample motor of the range that shows by fire what it looks for (schools.ts). The page brings it to the range. */
   const toSample = (v: keyof typeof SAMPLES) => h('p', { className: 'hint to-sample', 'data-k': `sample-${v}` }, `${SAMPLES[v].see}: `, h('button', { type: 'button', className: 'textual', textContent: SAMPLES[v].key, onclick: (e: Event) => e.currentTarget!.dispatchEvent(new CustomEvent(ASK_SAMPLE, { detail: v, bubbles: true })) }), `. ${AT_STAKE}`);
+  /** A contract whose one decision is made on this page: what it is about. There every group stays open. */
+  const decided = (t: Terms): string | undefined => (t.order ? (specialOf(t.order.code) ? 'the way in which the case is made' : ON_MAKE[missionOf(t.order.code)?.phase ?? '']) : undefined); let simpleFor = '';
   const choices = () => {
     const { d, t, own, charge } = hooks.now(), qty = t.qty, now = knownPlan(d, t), fit = knownFit(d, t), knock = sayKnock(d, t), bore = sayBore(d, t);
-    const groups = choicesOf(d, addedIn(t)).map((c) => {
+    // in Simple, once for each order: only the group that the motors are mostly lost to stands open (openInSimple). What the player opens or shuts after that stays
+    const all = choicesOf(d, addedIn(t)), code = t.order?.code ?? (own ? 'sandbox' : 'lesson'); if (document.body.dataset.depth === 'simple' && now && simpleFor !== code && !decided(t)) { simpleFor = code; const keep = openInSimple(worstOf(now.risk)); shut = all.map((c) => c.key as string).filter((k) => k !== keep); }
+    if (aimed) shut = shut.filter((k) => k !== aimed); // a hint has led to a group: it opens
+    const groups = all.map((c) => {
       const chosen = c.options.find((o) => o.chosen)!, rows = c.options.map((o) => {
         const key = `${c.key}-${o.value}`, to = knownPlan(o.design, t); if (now && to) said.set(key, changeOf(now, to)); const say = said.get(key), fresh = !!(now && to), id = `m-${key}`, p = shown?.p;
         const [a, b, l] = o.chosen ? (p ? [pounds(p.cost), days(p.days), oneIn(shareLost(p), p.risk.n)] : ['…', '…', '…']) : say ? [say.cost, say.days, say.lost] : ['…', '…', '…'], words = o.chosen ? `Now: ${a} for one, ${b}, motors lost: ${l}.` : `Change: ${a} for one, ${b}. Motors lost: ${p ? `${oneIn(shareLost(p), p.risk.n)} now, then ` : ''}${l}.`;
@@ -91,7 +97,7 @@ export function makeMaking(hooks: MakeHooks) {
     const wallBox = h('div', { className: 'fit', 'data-k': 'fit' }, h('h2', {}, 'The wall'), h('p', {}, fit ? sayFit(d, fit, t) : 'Working out the wall.'), h('button', { type: 'button', className: 'wide', id: 'm-fit', onclick: () => { const q = hooks.now().d, f = knownFit(q, terms()); if (f && f.to !== f.from) hooks.set(f.design); } }, fit ? (fit.to === fit.from ? (fit.factor < t.factor ? 'No other wall helps' : `The wall fits: ${mm(fit.from)}`) : `Fit the wall: ${fit.from.toFixed(2)} → ${mm(fit.to)}`) : 'Fit the wall'));
     off(wallBox.querySelector('button')!, !fit || fit.to === fit.from);
     // a contract of the campaign whose one decision is made here says so at the head of the page
-    const about = !own && t.order ? (specialOf(t.order.code) ? 'the way in which the case is made' : ON_MAKE[missionOf(t.order.code)?.phase ?? '']) : undefined, decides = about ? [h('p', { className: 'hint decides', 'data-k': 'decides' }, h('b', {}, 'This contract is decided on this page. '), `It is about ${about}. Each row says what it costs, what it finds, and what it brings in points.`)] : [];
+    const about = !own && t.order ? decided(t) : undefined, decides = about ? [h('p', { className: 'hint decides', 'data-k': 'decides' }, h('b', {}, 'This contract is decided on this page. '), `It is about ${about}. Each row says what it costs, what it finds, and what it brings in points.`)] : [];
     morph(left, [...decides, size, ...shop().choice(own ? 'sandbox' : t.order?.code ?? ''), ...groups.slice(0, 2), wallBox, ...groups.slice(2)]);
   };
   let soon = 0; const batch = (n: number) => { clearTimeout(soon); hooks.setQty(n); update(); };
@@ -113,6 +119,7 @@ export function makeMaking(hooks: MakeHooks) {
       ...[sayLong(p, hooks.now().own)].filter(Boolean).map((w) => h('p', { className: 'caution', 'data-k': 'long' }, w)), ...p.warnings.map((w, i) => h('p', { className: 'caution', 'data-k': `w${i}` }, w)),
       h('h2', {}, 'What motors are lost to'), h('ul', { className: 'bars' }, ...causes.map((c) => h('li', { 'data-k': c.key }, h('b', {}, c.name), h('span', { className: 'n' }, percent(c.share)), h('div', {}, h('i', { style: `width:${Math.max(c.share > 0 ? 1 : 0, (100 * c.share) / top)}%` }))))),
       h('p', { className: 'hint' }, p.risk.undelivered > 0.995 ? 'No case passes its tests, so no motor is delivered.' : `Of ${p.risk.n.toLocaleString('en-GB')} motors made and fired on paper, from ${degrees(t.cold).replace(' °C', '')} to ${degrees(t.hot)}. ${t.qty > 1 ? `In a batch of ${t.qty} the chance to lose at least one` : 'The chance to lose this one'} is ${chanceOf(p)}. ${firstSays(t.qty)}`),
+      h('button', { type: 'button', className: 'wide', id: 'b-make-all', 'data-k': 'all', 'aria-expanded': String(document.body.dataset.makeAll === 'yes'), textContent: document.body.dataset.makeAll === 'yes' ? ALL_OF_MAKING.less : ALL_OF_MAKING.more, onclick: () => { document.body.dataset.makeAll = document.body.dataset.makeAll === 'yes' ? '' : 'yes'; plan(); hooks.moved(); } }),
       h('h2', { id: 'bill-t', tabIndex: -1 }, `${COST}, row by row`), ...save, h('table', { className: 'bill', id: 'bill' }, h('tr', {}, h('th', {}, h('span', { className: 'sr' }, 'Part')), h('th', { className: 'k-once' }, 'Paid once'), h('th', { className: 'k-each' }, 'Each motor')), ...rows.map((r) => cells(r.key, r.name.replace(/^Inspection of the c(.*)$/, 'C$1 inspection'), r.once, r.each)),
         h('tr', { className: 'sum' }, h('td', {}, t.qty > 1 ? `One of ${t.qty}` : 'This motor'), h('td', { className: 'n' }, tens(p.bill.once)), h('td', { className: 'n' }, tens(p.bill.each + again)))),
       h('p', { className: 'hint' }, `${tens(p.bill.once)} ÷ ${t.qty} + ${tens(p.bill.each + again)} = ${tens(p.cost)}.`), ...(isAdded(makeOf(d).route) ? [h('p', { className: 'hint', 'data-k': 'young' }, ADDED_ALL)] : []), h('p', { className: 'hint' }, GAME_NOTE), h('p', { className: 'hint' }, DAYS_NOTE)]);
