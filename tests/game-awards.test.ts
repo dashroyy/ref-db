@@ -7,6 +7,7 @@ import { LEAD } from '../src/lib/game/acoustics.ts';
 import { AWARDS, openedBy, AWARDS_KEY, CALLED, COUNTS, GROUPS, LEAGUE_KEY, LESSONS_KEY, MOST_NOTES, NEAR, STATE_KEYS, WHOLE, awardsOf, deedsOf, grant, heldText, hotNow, mayShow, noState, noteSpot, notesOf, opensOf, readHeld, sayDay, sayEarly, sayHeld, sightsOf, stateOf, type Award, type State } from '../src/lib/game/awards.ts';
 import { BOX, CLOTHS, RIBBON_TOP, blankOf, inkOn, patchOf } from '../src/lib/game/awardpatch.ts';
 import { CAMPAIGN_KEY } from '../src/lib/game/campaign.ts';
+import { PARTS } from '../src/lib/game/home.ts';
 import { CAREER_KEY, newCareer, type Career, type Done, type Sent } from '../src/lib/game/career.ts';
 import { CAUSES_KEY } from '../src/lib/game/cause.ts';
 import { COMPANY_KEY, netOf, readMark, type Money } from '../src/lib/game/company.ts';
@@ -263,8 +264,8 @@ test('room for later, and its place on the page', () => {
   const st = (finals: number, best: number) => ({ ...noState(), flyoff: { finals, best } }); assert.deepEqual(['flown', 'podium', 'champion'].map((k) => of(k).has(st(1, 4))), [true, false, false]); assert.deepEqual(['flown', 'podium', 'champion'].map((k) => of(k).has(st(3, 2))), [true, true, false]); assert.deepEqual(['flown', 'podium', 'champion'].map((k) => of(k).has(st(0, 0))), [false, false, false]);
   const gift: Award = { ...AWARDS[0], key: 'cup', opens: { kind: 'colours', key: 'gold-black', name: 'Gold on black' } };
   assert.deepEqual(opensOf([{ key: 'cup', day: '2027-01-10' }], [...AWARDS, gift]), [{ kind: 'colours', key: 'gold-black', name: 'Gold on black' }]); assert.deepEqual(opensOf([], [...AWARDS, gift]), []); assert.deepEqual(opensOf([{ key: 'fired', day: '2027-01-10' }]), []);
-  // the Career page has the section, the page starts the look, and a phone shows three across
-  assert.match(src('game/board.ts'), /awardsSection\(\), \.\.\.milestones\(c\)/); assert.match(src('game/looktest.ts'), /\n  startAwards\(\);/); const css = src('pages/game/index.astro'); assert.match(css, /\.phone \.aw-list \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/); assert.match(css, /#aw-notes \{ position: fixed;[^}]*pointer-events: none;/);
+  // the page "Company" has the section as a part of its own, right after the career, the page starts the look, and a phone shows three across
+  assert.match(src('game/board.ts'), /awards: \(box\) => box\.append\(awardsSection\(\)\)/); assert.deepEqual(PARTS.map((p) => p.key).slice(0, 2), ['career', 'awards']); assert.match(src('game/looktest.ts'), /\n  startAwards\(\);/); const css = src('pages/game/index.astro'); assert.match(css, /\.phone \.aw-list \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/); assert.match(css, /#aw-notes \{ position: fixed;[^}]*pointer-events: none;/);
   // no points and no money, and no line in a share text or on the weekly table
   for (const f of ['lib/game/career.ts', 'lib/game/league.ts', 'game/league.ts', 'lib/game/company.ts']) assert.doesNotMatch(src(f), /awards|achievement/i, f);
 });

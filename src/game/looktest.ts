@@ -37,9 +37,6 @@ import { makeCompanyFile } from './companyfile.ts';
 import { makeChip } from './chip.ts';
 import { makeKeys } from './keys.ts';
 import { makeBack } from './backkey.ts';
-import { prizes } from './flyoff.ts';
-import { cashOf } from '../lib/game/workshop.ts';
-import { booksOf } from '../lib/game/company.ts';
 import { calmNow } from './dom.ts';
 import { copyDue } from '../lib/game/companyfile.ts';
 import { sayChecked } from '../lib/game/checks.ts';
@@ -705,7 +702,7 @@ function start() {
   /** The company, with what its contracts have earned. It changes with a delivery, with another name and in another tab. */
   /** For whom the motors are and who makes them, on the crates and on the sheet at the stand. */
   const addressNow = () => { const c = firm().company; setAddress(panel.sandbox ? null : panel.order.customer, c?.name ? { name: c.name, mark: c.mark } : null); }; onAddress(() => wake(4));
-  const chip = makeChip($<HTMLButtonElement>('b-firm'), { name: () => firm().name, logo: (size) => firm().logo(size), cash: () => cashOf(booksOf(board.career()).result + prizes(), shop().all), contracts: () => board.career().done.length, open: () => board.open('accounts') });
+  const chip = makeChip($<HTMLButtonElement>('b-firm'), { name: () => firm().name, logo: (size) => firm().logo(size), cash: () => firm().cash(), contracts: () => board.career().done.length, open: () => board.open('company') });
   const tellFirm = () => { $('st-firm').replaceChildren(...firm().foot()); chip.paint(); };
   const tellBar = () => {
     if (phone()) return; const turn = 'Drag to turn, scroll to zoom, right-drag to move.', o = panel.order, own_ = mode === 'studio' || shot === 'own';
@@ -971,7 +968,7 @@ function start() {
   };
   /** The cut scene of the fly-off is filmed at the range itself: it gets the scene, the camera and the picture for as long as it runs, and the loop of the page draws nothing of its own meanwhile. Afterwards everything is as it was. */
   const flyStage = (): RangeStage | null => { try {
-    const tab = making ? 'make' : mode, was_ = { fov: cam.fov, near: cam.near, far: cam.far }; go('range'); frame(0.02, true); /* one picture as always: the light and the exposure of this hour are set */ const r = theRange(), fog = r.scene.fog as THREE.FogExp2, dens = fog.density; document.body.dataset.fly = 'yes';
+    const tab = making ? 'make' : mode, was_ = { fov: cam.fov, near: cam.near, far: cam.far }; go('range'); frame(0.02, true); /* one picture as always: the light and the exposure of this hour are set */ const r = theRange(), fog = r.scene.fog as THREE.FogExp2, dens = fog.density; document.body.dataset.fly = 'yes'; r.people.many = 0; /* nobody stands on the apron when rockets lift off from it: the crew is back with the next picture of the range itself */
     return { scene: r.scene, cam, guests: r.guests, box: stage, low: q === 'low' || phone(), run: (f) => { flyFrame = f; }, step: (dt) => { r.step(dt, -1e9, null, 1, reduce || calm, null, dt); }, haze: (k) => { fog.density = dens * k; },
       draw: () => { renderer.shadowMap.needsUpdate = true; if (shade) shade.draw(renderer, cam, true); r.draw(cam, canvas.height); compose(); },
       leave: () => { flyFrame = null; delete document.body.dataset.fly; fog.density = dens; Object.assign(cam, was_); cam.updateProjectionMatrix(); r.setDesign(shotDesign()); go(tab); wake(20); } };
