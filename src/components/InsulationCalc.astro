@@ -49,7 +49,7 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
           <label>Effective surface temp (°C)<input name="ts" type="number" step="any" value="1200" /></label>
           <label>Initial temp (°C)<input name="t0" type="number" step="any" value="20" /></label>
         </div>
-        <p class="hint">Erosion rates and the effective surface temperature are calibration values. Defaults are illustrative; fit them to char and erosion depths measured on your own firings.</p>
+        <p class="hint">Erosion rates and the effective surface temperature are calibration values. Defaults are illustrative. Fit them to char and erosion depths measured on your own firings.</p>
       </fieldset>
       <fieldset>
         <legend>Behind it</legend>
@@ -239,7 +239,7 @@ const CASE_WALL = Object.fromEntries(BACKUP_MATERIALS.map((c) => [c.key, c.wall]
         }
         if (resA.burnThrough) notes.push(['bad', 'Burn-through: the affected depth reaches the case.']);
         if (resA.tBondPeak > s.exposure * 1.5)
-          notes.push(['', `The bondline peaks ${f((resA.tBondPeak - s.exposure) / 60, 1)} minutes after burnout. That is soak-back: heat stored in the hot char and insulation keeps flowing inward once the gas has gone.`]);
+          notes.push(['', `The bondline peaks ${f((resA.tBondPeak - s.exposure) / 60, 1)} minutes after burnout. That is soak-back: heat stored in the hot char and insulation continues to flow inward after the gas has gone.`]);
         last = [L, resA, resR, s.caseT, s.bondLimit, s.exposure];
         redraw();
       } else {

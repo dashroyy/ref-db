@@ -43,7 +43,7 @@ const tests = [
           <label>C<sub>2</sub> (K)<input name="C2" type="number" step="any" value="101.6" /></label>
           <label>Effective gauge length (mm)<input name="Leff" type="number" min="1" step="any" value="68.5" /></label>
         </div>
-        <p class="hint">The general WLF constants, as on the Propellant page; fit your own to the relaxation tests. 68.5 mm is the gauge length that the ICRPG manual assumes for its quick Class C test.</p>
+        <p class="hint">The general WLF constants, as on the Propellant page. Fit your own to the relaxation tests. 68.5 mm is the gauge length that the ICRPG manual assumes for its quick Class C test.</p>
       </fieldset>
       <fieldset>
         <legend>Load cases</legend>
@@ -179,7 +179,7 @@ const tests = [
       else runAllow(notes, { ci, cc, bas });
       if (cleared) return;
       for (const [name, c, L] of [['cold ignition', ci, Li], ['cold storage', cc, Lc]] as const) {
-        if (!c.inside) notes.push(['warn', `The ${name} is outside the reduced rates of the tests (${f(fit.range[0], 1)} to ${f(fit.range[1], 1)}); it is at ${f(L, 1)}. The curve is extrapolated there, and the bound grows fast: add tests at that rate or temperature.`]);
+        if (!c.inside) notes.push(['warn', `The ${name} is outside the reduced rates of the tests (${f(fit.range[0], 1)} to ${f(fit.range[1], 1)}). It is at ${f(L, 1)}. The curve is extrapolated there, and the bound grows fast: add tests at that rate or temperature.`]);
       }
       $('[data-notes]').innerHTML = notes.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
     }

@@ -51,7 +51,7 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
           <label>Flaws of this size<input name="nf" type="number" min="1" step="1" value="1" /></label>
           <label>Independent inspections<input name="ni" type="number" min="1" max="5" step="1" value="1" /></label>
         </div>
-        <p class="hint">The method fills a<sub>90</sub> with its indicative size. Enter a<sub>90/95</sub> for a curve that is conservative. σ of 0.3–0.6 is usual; a large σ is a method that finds some small flaws but misses some large ones. Leave the flaw depth blank to use the critical depth from the first tab.</p>
+        <p class="hint">The method fills a<sub>90</sub> with its indicative size. Enter a<sub>90/95</sub> for a curve that is conservative. σ of 0.3–0.6 is usual. A large σ is a method that finds some small flaws but misses some large ones. Leave the flaw depth blank to use the critical depth from the first tab.</p>
       </fieldset>
 
       <fieldset data-panel="demo" hidden>
@@ -79,7 +79,7 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
   <div class="calc-foot">
     Screening only. Method sizes are indicative and hold only for a qualified procedure on a prepared surface. Critical
     depth and growth: Newman–Raju surface crack with a fixed shape, Paris law, no growth during proof or under sustained
-    load. POD: log-normal curve; repeated inspections are taken as independent, which is an upper limit on their benefit.
+    load. POD: log-normal curve. Repeated inspections are taken as independent, which is an upper limit on their benefit.
   </div>
 </div>
 
@@ -310,7 +310,7 @@ const SIZED = METHODS.filter((m) => m.key !== 'vt' && m.key !== 'lt');
           notes.push(lb >= T ? ['', `The trials demonstrate POD ≥ ${f(100 * T, 0)}% at ${f(100 * C, 0)}% confidence for flaws of this size.`] : ['bad', `The trials do not demonstrate ${f(100 * T, 0)}% at ${f(100 * C, 0)}% confidence. Each miss needs more flaws: see the flaws needed.`]);
         }
       }
-      notes.push(['', 'All the trial flaws must be real, of one size and type, in the material, geometry and surface condition of the part, and inspected blind by the procedure and the people who will inspect the hardware.']);
+      notes.push(['', 'All the trial flaws must be real, of one size and type, in the material, geometry and surface condition of the part. They must be inspected blind, by the procedure and the people who will inspect the hardware.']);
       return () => {
         svg.replaceChildren();
         const W = width(), H = W > 640 ? 320 : 280, L = 56, R = 82, Tp = 12, B = 42, lb = C === null ? NaN : podLowerBound(n, h, C);

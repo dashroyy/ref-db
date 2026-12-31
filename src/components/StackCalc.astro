@@ -85,7 +85,7 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
           <label>Assemblies to cover (%)<input name="r_p" type="number" min="0" max="100" step="any" placeholder="your requirement" autocomplete="off" /></label>
           <label>Limit on the offset (mm)<input name="r_lim" type="number" min="0" step="any" placeholder="your requirement" autocomplete="off" /></label>
         </div>
-        <p class="hint">Offsets at the plane that matters: here the thrust line at the centre of gravity. Kind: <b>zone</b>, anywhere in a position or coaxiality zone of that radius; <b>shift</b>, a clearance fully taken up in a random direction; <b>fixed</b>, a clearance taken up the same way every time. Write a tilt as “t/l”, a tolerance over the length it acts on; it is carried to the lever arm.</p>
+        <p class="hint">Offsets at the plane that matters: here the thrust line at the centre of gravity. Kind: <b>zone</b>, anywhere in a position or coaxiality zone of that radius; <b>shift</b>, a clearance fully taken up in a random direction; <b>fixed</b>, a clearance taken up the same way every time. Write a tilt as “t/l”, a tolerance over the length it acts on. It is carried to the lever arm.</p>
       </fieldset>
 
       <fieldset data-panel="fast" hidden>
@@ -693,7 +693,7 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
       else out.push({ dt: 'Requirement', dd: criterion('limit on the offset', 'check the stack against it') });
       const order = [...s.shares].sort((a, b) => b.wcShare - a.wcShare);
       out.push({ dt: 'Largest shares of the worst case', dd: shares(order.map((r): [string, number] => [r.name, r.wcShare])) });
-      notes.push(['warn', `Offsets in random directions add as vectors. The RSS of the radii, ${f(s.rssRadii)} mm, treats each like a ±3σ dimension; a clearance taken up fully is nothing like that, and ${pct(s.mc.above(s.rssRadii))} of assemblies exceed it. Use the Monte Carlo.`]);
+      notes.push(['warn', `Offsets in random directions add as vectors. The RSS of the radii, ${f(s.rssRadii)} mm, treats each like a ±3σ dimension. A clearance taken up fully is very different, and ${pct(s.mc.above(s.rssRadii))} of assemblies exceed it. Use the Monte Carlo.`]);
       if (p.rows.some((o) => o.kind === 'fixed')) notes.push(['', 'Fixed offsets all point the same way (to the right in the chart) and add arithmetically before the random ones spread around them.']);
       if (hasL && s.wc > lim && hasP && qp <= lim) notes.push(['warn', 'The worst case exceeds the limit but the required coverage meets it. That is acceptable only where the programme accepts a statistical requirement, and is best backed by measuring the alignment of every motor.']);
       if (p.rows.some((o) => o.kind === 'shift')) notes.push(['', 'A clearance shift is frozen when the bolts are tightened. A centring fixture removes it; horizontal assembly turns it into a fixed offset downwards.']);
@@ -744,7 +744,7 @@ const MATS = grouped(withProps(['alpha'])).map((g) => ({ label: g.label, items: 
     const CAPS: Record<string, string> = {
       lin: '',
       alloc: 'The new tolerance of each row (red) against its present tolerance (grey), relative to the largest.',
-      rad: 'Where the axis lands in simulated assemblies, with the worst case, the RSS of the radii and (once entered) the coverage and the limit.',
+      rad: 'Where the axis lands in simulated assemblies, with the worst case, the RSS of the radii and (when you enter them) the coverage and the limit.',
       fast: '',
     };
     const capLin = () => (view === 'share'

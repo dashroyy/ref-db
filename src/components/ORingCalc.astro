@@ -404,7 +404,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       const worst: Status = checks.some((c) => c[1] === 'bad') ? 'bad' : checks.some((c) => c[1] === 'warn') ? 'warn' : 'ok';
       const head = root.querySelector<HTMLElement>('[data-head]')!;
       head.className = `or-head ${worst}`;
-      head.innerHTML = `<p class="v">${touched ? '' : 'Example values. '}${worst === 'ok' ? 'The gland passes all the checks' : worst === 'warn' ? 'The gland passes; check the amber items' : `${checks.filter((c) => c[1] === 'bad').length} check${checks.filter((c) => c[1] === 'bad').length > 1 ? 's fail' : ' fails'}`}</p>
+      head.innerHTML = `<p class="v">${touched ? '' : 'Example values. '}${worst === 'ok' ? 'The gland passes all the checks' : worst === 'warn' ? 'The gland passes. Check the amber items' : `${checks.filter((c) => c[1] === 'bad').length} check${checks.filter((c) => c[1] === 'bad').length > 1 ? 's fail' : ' fails'}`}</p>
         <div><b>${pct(g.sqNom)}</b><span>nominal squeeze</span></div>
         <div><b>${pct(sqWorstMin, 0)}–${pct(g.sqMax, 0)}</b><span>worst-case range</span></div>
         <div><b>${pct(g.fillMax, 0)}</b><span>worst fill</span></div>`;

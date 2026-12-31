@@ -65,7 +65,7 @@ const TABS = [{ key: 'conv', name: 'Mesh convergence' }, { key: 'free', name: 'E
           <label>Weld: stress 0.4t from toe (MPa)<input name="d_s04" type="number" step="any" value="300" /></label>
           <label>Weld: stress 1.0t from toe (MPa)<input name="d_s10" type="number" step="any" value="250" /></label>
         </div>
-        <p class="hint">270° is a sharp 90° internal corner; 360° is a crack; up to 180° is not singular. Peaks and weld stresses here are illustrative.</p>
+        <p class="hint">270° is a sharp 90° internal corner, and 360° is a crack. Up to 180° is not singular. Peaks and weld stresses here are illustrative.</p>
       </fieldset>
 
       <fieldset data-panel="gauge" hidden>
@@ -347,8 +347,8 @@ const TABS = [{ key: 'conv', name: 'Mesh convergence' }, { key: 'free', name: 'E
     const CAPS: Record<string, string> = {
       conv: 'Results against element size, with the Richardson curve through them to zero size. For the built-in model, grey dots are two further halvings and the dashed green line the exact answer.',
       free: 'Each check as the model\'s value over the value it must have. Equilibrium must hold to round-off; far-field values to a few per cent.',
-      detail: 'Peak stress at a corner of this interior angle as the mesh is halved, relative to the coarsest mesh. A smooth or obtuse corner stays flat; a sharp one climbs for ever.',
-      gauge: 'Mohr\'s circle of strain from the three gauges: a, b and c sit 90° apart round it; the principal strains are where it crosses the axis.',
+      detail: 'Peak stress at a corner of this interior angle as the mesh is halved, relative to the coarsest mesh. A smooth or obtuse corner stays flat. A sharp one climbs without limit.',
+      gauge: 'Mohr\'s circle of strain from the three gauges: a, b and c sit 90° apart round it. The principal strains are where it crosses the axis.',
     };
 
     function run() {

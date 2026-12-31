@@ -307,7 +307,7 @@ Root joint stiffness, 0.35, 50`;
 
     const RUN: Record<string, typeof runGauges> = { gauges: runGauges, uncert: runUncert, modes: runModes, explain: runExplain };
     const CAPS: Record<string, string> = {
-      gauges: 'Each gauge as test ÷ model − 1. The shaded band is the acceptance criterion, once entered; red points are outside it.',
+      gauges: 'Each gauge as test ÷ model − 1. The shaded band is the acceptance criterion, when you enter it. Red points are outside it.',
       uncert: 'The contributions to one reading\'s uncertainty and their root sum of squares.',
       modes: 'MAC between every test mode (rows) and every model mode (columns). A good correlation has a strong diagonal and a weak rest.',
       explain: 'The change each parameter would need to close the gap on its own (dot), against how far it could plausibly be off (band).',

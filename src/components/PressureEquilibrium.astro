@@ -184,7 +184,7 @@
         v.textContent = `Stable, but very sensitive: any 1% change in burning area, burn rate or throat area moves pressure by ${fmt(pressureSensitivity(b.n), 1)}%. Real propellants are usually chosen with n around 0.3–0.5.`;
       } else {
         v.className = 'verdict ok';
-        v.textContent = 'Stable. Left of the balance point the motor makes gas faster than it can escape, so pressure rises; right of it, gas drains faster than it is made, so pressure falls. Either way it returns to the balance point.';
+        v.textContent = 'Stable. Left of the balance point the motor makes gas faster than it can escape, so pressure rises. Right of it, gas drains faster than it is made, so pressure falls. Either way it returns to the balance point.';
       }
     }
 

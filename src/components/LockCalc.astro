@@ -60,14 +60,14 @@ import { FEATURES } from '../lib/locking';
       </dl>
       <figure class="lk-fig">
         <svg viewBox="0 0 420 200" data-chart role="img" aria-label="Bars comparing the sideways load with the slip capacity, and the self-loosening moment with the locking feature's running torque"></svg>
-        <figcaption>Top: the joint holds while the slip capacity is larger than the load (dashed). Bottom: the moment that unscrews the bolt once the joint slips, against the running torque of a prevailing-torque feature.</figcaption>
+        <figcaption>Top: the joint holds while the slip capacity is larger than the load (dashed). Bottom: the moment that unscrews the bolt when the joint slips, against the running torque of a prevailing-torque feature.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
   </div>
   <div class="calc-foot">
     Slip capacity = interface friction × minimum clamp force × slip planes, with the clamp reduced by (1 − Φ) of the axial
-    load. Self-loosening moment once slipping: F·P/2π from the thread ramp; NASA-STD-5020B §4.6.1 gives the larger estimate F·P/2.
+    load. Self-loosening moment when the joint slips: F·P/2π from the thread ramp; NASA-STD-5020B §4.6.1 gives the larger estimate F·P/2.
   </div>
 </div>
 
@@ -163,7 +163,7 @@ import { FEATURES } from '../lib/locking';
       if (!okIndep) notes.push(['bad', 'NASA-STD-5020B §4.6.1: every threaded fastening system in spaceflight hardware needs at least one locking feature that does not depend on preload.']);
       if (!okRot) notes.push(['bad', '§4.6.2: a bolt subject to rotation in operation needs a mechanical locking feature such as safety wire or a cotter pin; wire the nut and bolt to each other only.']);
       if (key === 'prevailing') {
-        notes.push(['', `The feature's running torque, ${f(run, 1)} N·m, is far below the self-loosening moment once the joint slips (${f(ramp / 1000, 1)} N·m from the ramp, ${f(est / 1000, 1)} N·m by the standard's estimate): it keeps the fastener captive, while the preload depends on the joint never slipping. Fully formed threads must engage the feature (§4.7.4).`]);
+        notes.push(['', `The feature's running torque, ${f(run, 1)} N·m, is far below the self-loosening moment when the joint slips (${f(ramp / 1000, 1)} N·m from the ramp, ${f(est / 1000, 1)} N·m by the standard's estimate): it keeps the fastener captive, but the preload depends on the joint never slipping. Fully formed threads must engage the feature (§4.7.4).`]);
         if (!above && run === 0) notes.push(['warn', 'A prevailing-torque feature with no running torque entered: measure it at installation, and either specify torque above running torque or subtract it (§4.6.4, Table 4).']);
       }
       if (key === 'adhesive') notes.push(['', '§4.6.3: develop and validate the installation process (cleaning, primer, cure) before use. §4.6.4, Table 4: verify by torque tests on witness specimens of the same materials and processes, made at the same time. The NESC report (NASA/CR-2012-217760) notes that the usual witness specimens would not find inconsistent cure in blind holes.']);
@@ -198,7 +198,7 @@ import { FEATURES } from '../lib/locking';
       const y2 = 27 + 2 * PITCH + 26, bars2: [string, number, string][] = [['standard estimate F·P/2', est, 'var(--rd-warn)'], ['thread ramp F·P/2π', ramp, 'var(--rd-warn)'], ['feature running torque', running, 'var(--rd-blue)']];
       group(14, 'Sideways: load against grip', [['load, factored', load, 'var(--rd-accent)'], ['slip capacity', cap, cap >= load ? 'var(--rd-ok)' : 'var(--rd-accent)']], 'N', 1,
         { v: load, from: 0, to: 1, note: load > 0 ? [1, `${f(cap / load, 1)} × the load`] : undefined });
-      group(y2, 'Unscrewing moment once it slips', bars2, 'N·m', 1000,
+      group(y2, 'Unscrewing moment when it slips', bars2, 'N·m', 1000,
         { v: 0, from: 0, to: 0, note: Number.isFinite(running) && est > 0 ? [2, `${f((100 * running) / est, running / est < 0.1 ? 1 : 0)}% of the estimate`] : undefined });
       svg.setAttribute('viewBox', `0 0 ${W} ${y2 + 27 + (Number.isFinite(running) ? 2 : 1) * PITCH + BAR + 6}`);
     }

@@ -54,7 +54,7 @@ const lead = [cx + rCut * Math.cos(-0.61), cy + rCut * Math.sin(-0.61)];
       Left: a thin steel ring in a three-jaw chuck, seen along its axis, with the form drawn about 400 times larger. The
       jaws push the wall into three lobes, the bore is turned round while clamped, and when the jaws open the bore has three
       lobes, {Math.round(form.oor)} micrometres out of round, largest at the jaws. A two-point gauge turned through 180
-      degrees reads the same diameter within about {twoHalf} micrometres; a three-point gauge reading changes by
+      degrees reads the same diameter within about {twoHalf} micrometres. A three-point gauge reading changes by
       {Math.round(three.range)} micrometres. Right: the two readings against the angle of the gauge, then the
       out-of-roundness after release: {Math.round(form.oor)} micrometres at {LOBE.P} newtons on three jaws,
       {light.oor.toFixed(1)} at {LOBE.light} newtons, and {six.oor.toFixed(1)} with six jaws.
@@ -163,8 +163,8 @@ const lead = [cx + rCut * Math.cos(-0.61), cy + rCut * Math.sin(-0.61)];
   </svg>
   <Fragment slot="caption">
     Thin-ring theory: an inextensional ring under three equal point loads (the same method gives Roark's value for two
-    loads). The ring, the jaw force and the tolerance are for illustration only; a thick part distorts much less. The form
-    is drawn about 400 times larger; the wall and the stock are not to scale. Sources: Mitutoyo, Roundtest RA-10 brochure
+    loads). The ring, the jaw force and the tolerance are for illustration only. A thick part distorts much less. The form
+    is drawn about 400 times larger. The wall and the stock are not to scale. Sources: Mitutoyo, Roundtest RA-10 brochure
     (E15019(2)), on micrometers and odd-number lobing; G. Schuetz, Modern Machine Shop (2022), on odd lobes from three-jaw
     chucks; Machinery's Handbook on odd lobes; A. Görög and I. Görögová (2018), on clamp force, clamping rings and
     segment jaws; ISO 8015; ISO 12181-2.
