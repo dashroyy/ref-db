@@ -3,7 +3,7 @@
 //
 //   Codes    codeOf(design): the motor as a short text, without the words on its case. readShared(code): the motor again, every value held in its range, or null. shareBody(...): all that is sent
 //   Cards    readCard, readListing: what the service says, out of anything. What a newer service adds is left out, and a card with something wrong in it is left out whole
-//   Order    ranked(rows, sort, now): newest, most liked, this week, for this week's fly-off. bestOf(rows, now): the design of the week that is over
+//   Order    ranked(rows, sort, now): newest, most liked, this week, for a fly-off that is over. bestOf(rows, now): the design of the week that is over
 //   Wait     heldUntil(codes, now): a motor for a contract of the running week is shared only once that week is over
 //   Limits   A_DAY, over(): how much one browser, one address and everyone together may do in a day. hiddenBy(reports). dropped(rows, most): what goes when the shelf is full
 //   Credit   builtOn(c), afterOf(c): whose motor a copy began as. readCredits, withCredit, creditOf: how a browser keeps that with a motor
@@ -61,7 +61,7 @@ export interface Credit { id: string; name: string; company: string }
 export interface Card { id: string; name: string; company: string; mark: Mark; code: string; likes: number; built: number; at: number; after?: Credit; hidden?: true; for?: string }
 /** One page of cards. `week`: the Monday of this week. `best`: the design of the week that is over. */
 export interface Listing { week: string; best: Card | null; rows: Card[]; more: boolean }
-/** `fly`: the motors that were shared for the fly-off class of this week, the newest first. */
+/** `fly`: the motors that were shared for a fly-off, once its week was over: the last week first. */
 export type Sort = 'new' | 'liked' | 'week' | 'fly';
 export const SORTS: [Sort, string][] = [['new', 'Newest'], ['liked', 'Most liked'], ['week', 'This week'], ['fly', 'Fly-off']];
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), 1e15) : 0);

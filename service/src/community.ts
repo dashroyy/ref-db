@@ -5,7 +5,7 @@ import { cleanName, readMark, weekOf } from '../../src/lib/game/company.ts';
 import { idOf, readDesign } from '../../src/lib/game/contract.ts';
 import { A_DAY, HELD_SAYS, MOST_KEPT, MOST_NAME, PAGE, PAGES, bestOf, byNewest, codeOf, heldUntil, hiddenBy, isId, over, ranked, rawOf, weekStart, type Card, type Deed, type Listing, type Sort } from '../../src/lib/game/community.ts';
 import { LATER, NEVER, listed } from '../../src/lib/game/league.ts';
-import { flyPurpose, mayAnswer, readPurpose } from '../../src/lib/game/purpose.ts';
+import { FLY_HELD_SAYS, flyWeek, mayAnswer, purposeFor, readPurpose, waitsUntil } from '../../src/lib/game/purpose.ts';
 import { badMark, folded, mixed, rude } from './names.ts';
 import { No, hash, type Sql } from './table.ts';
 
@@ -62,7 +62,7 @@ export class Shelf {
     let rows: Row[];
     if (sort === 'week') { // those of this week are few: they are put in order here, by the rule that the tests know
       const ids = ranked(this.sql('SELECT id, likes, at FROM shared INDEXED BY shared_new WHERE at >= ? AND hidden = 0', weekStart(now)).map(placed), 'week', now).slice(at, at + PAGE + 1).map((r) => r.id), by = new Map<string, Row>((ids.length ? this.sql(`SELECT ${COLS} ${FROM} WHERE s.id IN (${marks(ids.length)})`, ...ids) : []).map((r) => [String(r.id), r])); rows = ids.flatMap((id): Row[] => { const r = by.get(id); return r ? [r] : []; });
-    } else if (sort === 'fly') rows = this.sql(`SELECT ${COLS} ${BY('shared_for')} WHERE s.purpose = ? AND s.hidden = 0 ORDER BY s.at DESC, s.id DESC LIMIT ? OFFSET ?`, flyPurpose(week), PAGE + 1, at); // those that answer the fly-off of this week
+    } else if (sort === 'fly') rows = this.sql(`SELECT ${COLS} ${BY('shared_for')} WHERE s.purpose >= 'f-' AND s.purpose < 'f.' AND s.hidden = 0 ORDER BY s.purpose DESC, s.at DESC, s.id DESC LIMIT ? OFFSET ?`, PAGE + 1, at); // those that answer a fly-off: the last week first, as the index has them. None of them is of a week that still runs
     else rows = this.sql(`SELECT ${COLS} ${BY(sort === 'liked' ? 'shared_liked' : 'shared_new')} WHERE s.hidden = 0 ORDER BY ${sort === 'liked' ? 's.likes DESC, s.at DESC, s.id DESC' : 's.at DESC, s.id DESC'} LIMIT ? OFFSET ?`, PAGE + 1, at);
     const l: Listing = { week, best: this.bestNow(now), rows: rows.slice(0, PAGE).map(cardOf), more: rows.length > PAGE && at < (PAGES - 1) * PAGE }; if (this.lists.size > 60) this.lists.clear(); this.lists.set(k, { at: now, l }); return l;
   }
@@ -84,7 +84,8 @@ export class Shelf {
     if (mixed(name) || mixed(company)) throw new No(422, 'A word of a name mixes the letters of two alphabets. Please write it in one.'); if (badMark(letters)) throw new No(422, 'The community takes letters and digits in a logo, and nothing else.');
     if (rude(company) || rude(letters)) throw new No(422, 'The community does not take the name of this company. Please choose another one.'); if (rude(name) || rude(`${name} ${company}`) || rude(`${company} ${name}`)) throw new No(422, 'The community does not take this name for a motor. Please choose another one.');
     const raw = rawOf(q.code), d = readDesign(raw); if (!d) throw new No(NEVER, 'This is not a motor that the community can read.'); if (!listed(raw)) throw new No(LATER, 'The community is being updated now. Please try again in a few minutes.'); // a material that is on no list here: the page was published first
-    const purpose = readPurpose(q.for) && mayAnswer(q.for as string, d, now) ? (q.for as string) : null; if (purpose && heldUntil([purpose], now)) throw new No(409, HELD_SAYS); // an answer to a contract of the running week waits, as on the page; a purpose that the motor cannot have is left out, and the motor is shared as a free one
+    const asked = readPurpose(q.for), mine = asked && !flyWeek(asked) ? asked : purposeFor([], d, now); if (waitsUntil(mine, now)) throw new No(409, FLY_HELD_SAYS); // a motor of the class of the fly-off that runs waits until Monday, whatever the page says it is for, unless it lies on a contract: nobody is given a motor that can still be entered
+    const purpose = asked && mayAnswer(asked, d, now) ? asked : null; if (purpose && heldUntil([purpose], now)) throw new No(409, HELD_SAYS); // an answer to a contract of the running week waits, as on the page; a purpose that the motor cannot have is left out, and the motor is shared as a free one
     const table = isKey(q.table) ? await hash(q.table) : '', motor = (await hash(idOf(d))).slice(0, 24), line = await this.lineOf(from); // every wait is over here: from now on the books are read and written in one go, so two calls at once cannot both find room
     // a company of the weekly table keeps its name: only the browser with its key shares under it. One that the owner took off the table does not come back here
     const firm = this.sql('SELECT key, hidden FROM company WHERE folded = ?', folded(company))[0]; if (firm?.hidden) throw new No(422, 'The community does not take the name of this company. Please choose another one.');

@@ -161,7 +161,7 @@ export function makePanel(hooks: PanelHooks) {
   /** One moment of a drag, or of an arrow key that is held. Each starts from the design before it, so that rounding does not add up, and all of it is one step to undo. */
   const drag = (to: (from: MotorDesign) => MotorDesign) => { base ??= design; const d = along(base, to(base)); if (sameDesign(d, design)) return; keep(base); put(d, true); };
   const drop = () => { const from = base; base = null; if (!from || design === from) return; const q = here(); if (sameDesign(design, from)) { if (q.past[q.past.length - 1] === from) q.past.pop(); design = q.d = from; } save(); update(false); };
-  const step = (from: 'past' | 'future', to: 'past' | 'future') => { const q = here(), d = q[from].pop(); if (!d) return; base = null; note = null; /* it spoke of the step that goes */ q[to].push(design); put(d); }, undo = () => step('past', 'future'), redo = () => step('future', 'past');
+  const step = (from: 'past' | 'future', to: 'past' | 'future') => { const q = here(), d = q[from].pop(); if (!d) return; base = null; note = null; /* it spoke of the step that goes */ q[to].push(design); had.start(d); /* the motor that comes back is itself, not one made of the motor that leaves: whose copy that was (community.ts) stays with it, and comes back with it */ put(d); }, undo = () => step('past', 'future'), redo = () => step('future', 'past');
   /** The hand has left the sliders, or the key is up. A slider that is back where it started sends no event of its own. */
   const letGo = () => { if (!held.size) return; held.clear(); keyed = false; drop(); props(); };
   /** What differs between two motors, in one line. */
