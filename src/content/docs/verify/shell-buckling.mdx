@@ -138,8 +138,8 @@ pressure on the end closures of a sealed case also adds axial compression: $q\,\
 ### Does buckling govern at all?
 
 If $\gamma\,\sigma_\text{cl}$ is more than yield, the wall yields first, and buckling is not the problem. Between the
-two, as the buckling stress approaches the proportional limit of the material, the elastic formula gives a value that
-is too high, and a plasticity correction is necessary. The calculator tells you in which regime you are.
+two, the buckling stress is near the proportional limit of the material. Then the elastic formula gives a value that is
+too high, and a plasticity correction is necessary. The calculator tells you in which regime you are.
 
 <Aside type="tip" title="Internal pressure is a stiffener">
   Even a small internal pressure puts the wall in tension, removes imperfections and cancels compression. The
@@ -178,9 +178,8 @@ yield is 1450 MPa. The mean radius is $r = 150 + 1.377/2 = 150.69$ mm.
    0.67. The loads could increase only **1.50 times** before the case buckles. With the cylinder length of 1000 mm
    alone, the reserve would be 1.65: 10% too high.
 
-The case that holds 12.5 MPa from inside has a reserve of only 1.50 against 0.1 MPa from outside. If this passes
-depends on the buckling factor of safety of your programme. Any factor above 1.50 fails. The solutions, in the
-calculator:
+The case that holds 12.5 MPa from inside has a reserve of only 1.50 against 0.1 MPa from outside. The buckling factor of
+safety of your programme decides if this passes. Any factor above 1.50 fails. The solutions, in the calculator:
 
 - **Vent the case.** Never put a vacuum in, or seal and cool, a thin empty case before you check this load case.
 - **Add a ring at mid-length.** Each bay is then 500 mm of cylinder plus one third of a dome depth, $L = 550$ mm.
@@ -188,8 +187,9 @@ calculator:
 - **Make the wall 10% thicker.** The buckling pressure increases by 27%, and the reserve becomes 1.90. But this adds
   mass everywhere.
 
-When you enter your factor of safety, the calculator also gives the least wall and the longest unsupported length
-for a margin of zero. Each one holds all the other inputs. The longest length is the ring spacing that you need.
+When you enter your factor of safety, the calculator also gives the least wall and the longest unsupported length for a
+margin of zero. For each one, all the other inputs stay as they are. The longest length is the ring spacing that you
+need.
 
 ## Where this stops
 
