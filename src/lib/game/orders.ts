@@ -304,12 +304,15 @@ export function draftFor(o: Order): MotorDesign {
   const task: Task = { od: o.od, impulse: 1.05 * o.impulse, tCold: o.tCold, tHot: o.tHot, burstFactor: 1.04 * o.burstFactor, tCase: 0.92 * coolest, exit: 0.6, liner: 0.0075 * o.od }, idea = { caseMat: 'd6ac', joint: 'thread' as const, make: { route: 'weld', look: 'rt' } as Partial<Make>, propellant: 'a', p20: 7 };
   const shapes = [slots(whole(r, 6, 8), 70, 115), slots(6, 75, 130), slots(7, 85, 125), slots(6, 100, 140), slots(8, 60, 100)];
   let best: { d: MotorDesign; off: number } | null = null; const order = o.level ? SLIPS.map((s, i) => ({ s, at: i < 4 ? r() : i })).sort((a, b) => a.at - b.at).map((v) => v.s) : SLIPS;
-  for (const insert of [undefined, 'tungsten']) for (const p of shapes) { const sized = sizeMotor({ ...idea, insert, ...p }, task, 2); if (sized) for (const slips of order) { // the next shape only where no slip of this one gives a clear miss, and a throat that hardly wears only where graphite misses one line too many with every shape
+  // Level 1 is the easy one, and its draft has to be easy to mend: it misses two lines at the most, each within reach of one size. A motor that is sized without a look at the special lines of its kind cannot promise that
+  // (before version 8 a draft could push for 9 s where 3 s were allowed, or have no tube where one was asked for). So the draft of level 1 is the motor of the rival, which meets every line, with one or two slips
+  const ideas: (MotorDesign | null)[] = o.level === 1 && o.rival.design ? [o.rival.design] : [undefined, 'tungsten'].flatMap((insert) => shapes.map((p) => sizeMotor({ ...idea, insert, ...p }, task, 2)));
+  for (const sized of ideas) { if (sized) for (const slips of o.level === 1 ? order.filter((q) => q.length && q.length < 3) : order) { // the next shape only where no slip of this one gives a clear miss, and a throat that hardly wears only where graphite misses one line too many with every shape
     let d = sized;
     if (slips.includes('wall')) d = put(d, 'wall', 0.82 * d.wall); if (slips.includes('short')) d = put(d, 'grainLength', 0.86 * d.grainLength);
     if (slips.includes('heat')) for (let n = 0; n < 3; n++) { const [tube, ends] = linersFor(d, fire(d, { tempC: o.tHot, holds: true }, quick(d)), 1.045 * coolest); d = put(put(d, 'insulation', Math.max(0.75 * d.insulation, tube)), 'endInsulation', Math.max(0.75 * d.endInsulation!, ends)); } // last, because the wall and the length change the heat too. In small steps: thinner rubber makes a thicker charge, and that burns longer
     const lines = review(d, burnBackOf(d, FINE), o).checks, miss = lines.filter((c) => !c.pass), clear = miss.every((c) => c.need === 0 || (Math.abs(c.is / c.need - 1) > 0.03 && !(c.key === 'heat' && c.is > (c.need < 150 ? 1.25 : 1.1) * c.need))), // not by a hair, and not so hot that most of the batch is lost
-      off = (miss.length < 2 ? 2 - miss.length : Math.max(0, miss.length - 3)) + (clear ? 0 : 0.5); if (!best || off < best.off) best = { d, off }; if (!off) return d;
+      off = (o.level === 1 ? (miss.length < 1 ? 1 : Math.max(0, miss.length - 2)) : miss.length < 2 ? 2 - miss.length : Math.max(0, miss.length - 3)) + (clear ? 0 : 0.5); if (!best || off < best.off) best = { d, off }; if (!off) return d;
   } }
   return best?.d ?? put({ ...OPENING }, 'caseOd', o.od);
 }

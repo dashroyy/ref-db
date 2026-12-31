@@ -7,7 +7,7 @@
 import type { BurnBack } from '../grain.ts';
 import { moneyOf, netOf } from './company.ts';
 import { isWound } from './make.ts';
-import { CHANCE, addedIn, atLeastOne, chanceWord, choicesOf, percent, planOf, pounds, shareLost, soundOf, type Terms } from './making.ts';
+import { CHANCE, addedIn, atLeastOne, inALot, lotsSay, chanceWord, choicesOf, percent, planOf, pounds, shareLost, soundOf, type Terms } from './making.ts';
 import { massOf } from './mass.ts';
 import { bidFrom, worthOf } from './worth.ts';
 import type { MotorDesign } from './motor.ts';
@@ -36,7 +36,7 @@ export function* riskSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<vo
 }
 function say(d: MotorDesign, qty: number, p: Plan, r: Omit<Risky, 'text'>): string {
   const most = mayLose(qty), pays = r.each > r.leaves && r.leaves > 0 ? `, more than the ${pounds(r.leaves)} that the contract leaves` : r.leaves > 0 ? `, out of the ${pounds(r.leaves)} that the contract leaves` : ', and the contract leaves nothing to pay for it', back = qty === 1 ? ' If this one is lost, there is nothing to deliver.' : p.lost > most ? ` With more than ${most} lost the customer sends the batch back.` : '', f = r.fix;
-  const first = `The chance to lose ${qty === 1 ? 'the one motor' : 'a motor'} of this batch is ${chanceWord(r.any)}: ${percent(r.any)}, most likely to ${r.cause === 'flaw' && isWound(d) ? 'damage in the case' : FROM[r.cause]}. A new one in its place costs ${pounds(r.each)}${pays}.${back}`; if (!f) return `${first} ${HELP[r.cause]}`;
+  const first = `${lotsSay(qty)}The chance to lose ${inALot(qty)} is ${chanceWord(r.any)}: ${percent(r.any)}, most likely to ${r.cause === 'flaw' && isWound(d) ? 'damage in the case' : FROM[r.cause]}. A new one in its place costs ${pounds(r.each)}${pays}.${back}`; if (!f) return `${first} ${HELP[r.cause]}`;
   const one = apart(f.p.cost, p.cost, tens), costs = [one > 0 ? `${pounds(one * qty)} (${pounds(one)} a motor)` : '', f.days > 0 ? `${f.days} day${f.days === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and '), what = f.key === 'proof' ? `a proof test at ${(f.value as number).toFixed(2)} × the hottest peak` : LOOK[`${f.key} ${f.value}`]; return `${first} ${costs ? `For ${costs}, ${what}` : `At no cost, ${what}`} brings that to ${atLeastOne(f.p)}, which is ${chanceWord(f.p.any)}.`;
 }
 /** All of it at once, for the tests. */

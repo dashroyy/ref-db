@@ -18,7 +18,7 @@
 // lost to and which rows deal with it, and never which row to take. Its price, its days and its motors lost stand in it.
 import { TIPS } from './begin.ts';
 import { isWound, makeOf } from './make.ts';
-import { atLeastOne, chanceWord, percent, pounds } from './making.ts';
+import { atLeastOne, chanceWord, inALot, percent, pounds } from './making.ts';
 import { wordFor } from './most.ts';
 import type { MotorDesign } from './motor.ts';
 import { moversOf, type Place } from './places.ts';
@@ -47,10 +47,10 @@ export interface Here {
 }
 /** `share`: of all motors, lost to this one cause. `any`: the chance to lose at least one of the batch. `few`: that chance is so small that it is not worth a word. `back`: on average more are lost than the customer takes (tooMany in score.ts), which is when the
  * foot of the card says so too (risk.ts): then it 'may' send the batch back, or 'will' if that is more likely than not. `spent`: every inspection that looks for this cause is taken already. */
-export interface Lost { key: NonNullable<ReturnType<typeof worstOf>>; wound: boolean; share: string; any: string; /** That chance in the one word of the page: low, moderate, high or very high (chanceWord in making.ts). */ word: string; few: boolean; back: 'may' | 'will' | null; spent: boolean }
+export interface Lost { key: NonNullable<ReturnType<typeof worstOf>>; wound: boolean; share: string; any: string; /** What that chance is of: a motor in a lot (inALot of making.ts). */ lot: string; /** That chance in the one word of the page: low, moderate, high or very high (chanceWord in making.ts). */ word: string; few: boolean; back: 'may' | 'will' | null; spent: boolean }
 /** Points on paper, without the call. `most`: where most is left to win. */
 export interface Worth { points: number; rival: number; most: LineKey | null }
-export function lostOf(d: MotorDesign, p: Plan): Lost { const k = worstOf(p.risk); return { key: k ?? 'charge', wound: isWound(d), share: percent(!k ? 0 : k === 'short' || k === 'undelivered' ? p.risk[k] : p.risk.by[k]), any: atLeastOne(p), word: chanceWord(p.any), few: !k || p.any < DEAR, back: !k || !tooMany(p.lost, p.qty) ? null : sentBack(Math.min(1, p.lost / p.qty), p.qty, p.risk.lots?.all) > 0.5 ? 'will' : 'may', spent: (k === 'charge' && makeOf(d).charge === 'both') || (k === 'flaw' && makeOf(d).look === 'both') }; }
+export function lostOf(d: MotorDesign, p: Plan): Lost { const k = worstOf(p.risk); return { key: k ?? 'charge', wound: isWound(d), share: percent(!k ? 0 : k === 'short' || k === 'undelivered' ? p.risk[k] : p.risk.by[k]), any: atLeastOne(p), lot: inALot(p.qty), word: chanceWord(p.any), few: !k || p.any < DEAR, back: !k || !tooMany(p.lost, p.qty) ? null : sentBack(Math.min(1, p.lost / p.qty), p.qty, p.risk.lots?.all) > 0.5 ? 'will' : 'may', spent: (k === 'charge' && makeOf(d).charge === 'both') || (k === 'flaw' && makeOf(d).look === 'both') }; }
 /** `say`: one sentence or two short ones. `at`: where the pointer goes, the first of these that is on the page. `over`: what it passes on its way, to show what the words speak of. `sweep`: it runs down the thing, line by line, and does not press. `next`: a button of the strip itself, for a deed that is only reading. `mark`: what that button remembers for this order. */
 export interface Now { step: Step | null; done: Step[]; say: string; at: string[]; over?: string; sweep?: boolean; next?: string; mark?: string }
 
@@ -93,7 +93,7 @@ export function pathOf(h: Here): Now {
     return to('change', `${MEANS[first.key] ?? `It misses ${one(miss.length, 'line')}.`} Press one of the rows under the red line: each changes it.`, ways, { over: `#card details[data-k='${first.key}'] summary` });
   }
   // a batch that will hardly be taken: that goes before everything else, and first it leads to what the motors are lost to
-  const l = h.lost; if (l?.back && h.tab !== 'make') { const rows = !h.made && !l.spent && !!LOSSES[l.key].rows; return to(rows ? 'make' : 'change', `The batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back: ${l.any} chance to lose a motor, mostly to ${l.key === 'flaw' && l.wound ? 'damage in the case' : LOSSES[l.key].to}.`, rows ? toMake : ['#state .risk', '#state']); }
+  const l = h.lost; if (l?.back && h.tab !== 'make') { const rows = !h.made && !l.spent && !!LOSSES[l.key].rows; return to(rows ? 'make' : 'change', `The batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back: ${l.any} chance to lose ${l.lot}, mostly to ${l.key === 'flaw' && l.wound ? 'damage in the case' : LOSSES[l.key].to}.`, rows ? toMake : ['#state .risk', '#state']); }
   if (h.call === 'locked' && !l?.back) return to('deliver', 'Every line is met, and your call stands. Go to the range and deliver the batch.', range);
   if (h.tab === 'make') return onMake(h, to, range);
   // from the second contract on: what the bid is worth, and as long as the rival has more, where the points are
@@ -135,7 +135,7 @@ export interface Caution { head: string; say: string; lead: string; rows: { word
 const MOVES: Record<Lost['key'], string> = { flaw: 'burst', charge: 'heat', undelivered: 'burst', design: 'burst', heat: 'heat', short: 'impulse' };
 export function cautionOf(l: Lost | null, d: MotorDesign): Caution | null {
   if (!l?.back) return null; const q = LOSSES[l.key], make = q.rows && !l.spent ? ({ make: q.rows } as Place) : null;
-  return { head: `Every line is met, but the batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back.`, say: `The chance to lose a motor is ${l.word}: ${l.any}, mostly to ${l.key === 'flaw' && l.wound ? 'damage in the case' : q.to}.`, lead: !make ? 'What moves it' : l.key === 'undelivered' ? 'What sets the test' : 'What looks for it', rows: make ? [{ word: wordFor(make), to: make }] : moversOf(MOVES[l.key], d).slice(0, 3) };
+  return { head: `Every line is met, but the batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back.`, say: `The chance to lose ${l.lot} is ${l.word}: ${l.any}, mostly to ${l.key === 'flaw' && l.wound ? 'damage in the case' : q.to}.`, lead: !make ? 'What moves it' : l.key === 'undelivered' ? 'What sets the test' : 'What looks for it', rows: make ? [{ word: wordFor(make), to: make }] : moversOf(MOVES[l.key], d).slice(0, 3) };
 }
 /** A key such as rear.share in a selector. */
 const CSSkey = (k: string) => k.replace(/\./g, '\\.');
@@ -146,9 +146,9 @@ function onMake(h: Here, to: (step: Step, say: string, at?: string[], o?: Partia
   // the first contract: what a motor costs against what it pays, and where the points are still open, are said here, before the range. Its report used to be decided by the days, and to end in a loss, and no step had named either
   const first = !h.nth && !!h.price, pays = (): Now => { const left = h.price!.pays - h.price!.cost; return to('make', `One motor costs ${pounds(h.price!.cost)} to make and pays ${pounds(h.price!.pays)}: ${left > 0 ? `${pounds(left)} ${left < 15 ? 'is' : 'are'} left, less the work done twice.` : 'this plan loses money on every motor.'}`, ["#plan .tiles [data-k='Cost of one motor']", '#plan'], { next: 'Next', mark: 'pays' }); };
   // few motors are lost, as after the inspection that the strip led to: then the line with most points open is another one, and that is the one to name
-  if (l.few) return first && !h.seen.includes('pays') ? pays() : to('make', first && h.bid?.most && h.bid.most !== 'reliability' ? OPEN[h.bid.most] : `The chance to lose a motor of this batch is ${l.word}: ${l.any}. Take it to the range.`, range);
+  if (l.few) return first && !h.seen.includes('pays') ? pays() : to('make', first && h.bid?.most && h.bid.most !== 'reliability' ? OPEN[h.bid.most] : `The chance to lose ${l.lot} is ${l.word}: ${l.any}. Take it to the range.`, range);
   const q = LOSSES[l.key], mark = `lost ${l.key}`, by = l.key === 'flaw' && l.wound ? 'damage in the case' : q.by, rows = q.rows && !l.spent;
-  if (h.seen.includes(mark) && l.back) return to('make', `The batch ${l.back === 'will' ? 'will probably' : 'may'} still be sent back: ${l.any} chance to lose a motor. ${rows ? 'These rows deal with it' : 'That is settled on Design'}.`, rows ? [`#making .choice[data-k='${q.rows}'] fieldset`] : ['[data-go=studio]']);
+  if (h.seen.includes(mark) && l.back) return to('make', `The batch ${l.back === 'will' ? 'will probably' : 'may'} still be sent back: ${l.any} chance to lose ${l.lot}. ${rows ? 'These rows deal with it' : 'That is settled on Design'}.`, rows ? [`#making .choice[data-k='${q.rows}'] fieldset`] : ['[data-go=studio]']);
   if (h.seen.includes(mark) && first && !h.seen.includes('pays')) return pays();
   if (h.seen.includes(mark)) return to('make', !h.nth && h.bid?.most ? OPEN[h.bid.most] : 'Price, days and motors lost stand in every row. When you have chosen, go to the range.', range);
   return to('make', `Most losses come from ${by}: ${l.share} of all motors. ${rows ? q.do : 'That is settled on Design'}.`, rows ? [`#making .choice[data-k='${q.rows}'] fieldset`] : [`#plan li[data-k='${l.key}']`, '#plan'], { ...(rows ? { over: `#plan li[data-k='${l.key}']` } : {}), sweep: true, next: 'Next', mark });

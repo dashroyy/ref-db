@@ -50,7 +50,7 @@ export interface Bid { design: MotorDesign; mass: number; cost: number; days: nu
  */
 export interface Order {
   code: string; seed: number; level: 0 | 1 | 2 | 3 | 4; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; why?: Why;
-  od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true; noPrint?: true;
+  od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true; noPrint?: true; /** The first motor fired lies near its drawing (deliver): the contracts of the campaign. */ near?: true;
 }
 /** Does this order take a case that is printed or deposited? The drawn orders do, if the customer does not say no, and the rival never bids one. The demonstration and the nine contracts of the campaign do not: their medals stay what they were. */
 export const addedOpen = (o: Pick<Order, 'level' | 'added' | 'noPrint'>) => !o.noPrint && (o.level > 0 || o.added === true);
@@ -549,7 +549,15 @@ export interface Lot { design: MotorDesign; order: Order; seed: number; basis: B
 /** One motor of a batch on the stand. `short`: it held, but gave too little impulse. `undelivered`: no case that was made for it passed. */
 export interface Shot { i: number; unit: Unit; tempC: number; result: Result | null; end: 'good' | 'short' | 'burst' | 'burned' | 'undelivered'; ok: boolean }
 /** Make the batch of an order. The seed belongs to the order, so everyone has the same luck: a flaw waits in the same motor until an inspection looks for it. */
-export const deliver = (d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), seed = o.seed, floor?: Floor): Lot => { const basis = madeIn(basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), floor); return { design: d, order: o, seed, basis, made: manufacture(d, basis, massOf(d, basis.charge).parts, seed, o.qty) }; };
+export const deliver = (d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), seed = o.seed, floor?: Floor): Lot => {
+  const basis = madeIn(basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), floor), lot: Lot = { design: d, order: o, seed, basis, made: manufacture(d, basis, massOf(d, basis.charge).parts, seed, o.qty) };
+  // a contract that teaches (`near`: the campaign's nine) fires a first motor that lies near its drawing: whatever its burn rate, its charge and its throat are off by is scaled down until its pressure is within NEAR_FIRST of the
+  // prediction for its temperature. So the call by the rule of thumb is right there, and the scatter is met in the rest of the batch. Before version 8 the first motor of campaign 1 burned 4.6% low for every player
+  const u = o.near ? lot.made.units[firstOf(lot)] : undefined; if (u) { const k = u.built, off = basis.pRate * (k.rate - k.throat) + basis.pArea * (k.area - 1), f = Math.min(1, NEAR_FIRST / Math.max(1e-9, Math.abs(off))); k.rate = 1 + f * (k.rate - 1); k.area = 1 + f * (k.area - 1); k.throat = 1 + f * (k.throat - 1); }
+  return lot;
+};
+/** GAME: how far the peak pressure of the first motor of a teaching contract may lie from its drawing, as a share. */
+export const NEAR_FIRST = 0.015;
 /**
  * The temperature of motor `i` on the stand, in whole °C. The first one is the acceptance firing: from the cold or the hot third of the range, and never within 20 K
  * of the 20 °C that every prediction is made for (firstTemp). The others are spread evenly over the range.

@@ -86,27 +86,30 @@ export const isStrict = (o: Pick<Order, 'level'>) => o.level === 4;
 /** The same in words, for "How you win a job" and for the card of such a contract. */
 export const STRICT_RULES = [
   'At level 4 the rival has already chosen its best case and its best checks, so the easy wins are gone.',
-  'One lost motor costs the gold there: a batch with a lost motor gets silver at the most, whatever its points.',
-  `Platinum there takes ${MEDALS[0].from} points, a batch with no motor lost, and a better number than the rival on all four: weight, cost, delivery and failures.`,
+  'Lost motors cost the gold there: with more than one lost in every two hundred, and with a second lost motor in a smaller batch, it gets silver at the most, whatever its points.',
+  `Platinum there takes ${MEDALS[0].from} points, a batch that stays within that, and a better number than the rival on all four: weight, cost, delivery and failures.`,
   'Everyone works in the same shop there, as in the campaign: machines that you bought do not count.',
 ];
 /** All of it in two sentences, for the card of such a contract on the board and in its letter: both say beside it that this is level 4. */
-export const STRICT_CARD = 'The rival has already chosen its best case and its best checks. One lost motor costs the gold, platinum also takes a better number than the rival on all four, and bought machines do not count.';
+export const STRICT_CARD = 'The rival has already chosen its best case and its best checks. More than one lost motor in two hundred costs the gold, platinum also takes a better number than the rival on all four, and bought machines do not count.';
+/** GAME. How many lost motors a level-4 batch may have and still get gold: one in two hundred, and one in a smaller batch. Before version 8 a batch was a tenth as large, and one lost motor cost the gold;
+ * with this allowance a design loses its gold about as often as it did then (a design that loses 0.4% of its motors: 3% of the time with 80 motors, 22% with 600, as with 8 and 60 before). `qty` unknown: none. */
+export const strictMay = (qty?: number) => (qty ? Math.max(1, Math.round(qty / 200)) : 0);
 /** And for the window that explains the score of a level-4 contract on the bench. */
-export const STRICT_HERE = `One lost motor costs the gold: with it the batch gets silver at the most. Platinum takes ${MEDALS[0].from} points, a batch with no motor lost, and a better number than the rival on all four. Machines that you bought do not count here.`;
+export const STRICT_HERE = `Lost motors cost the gold: with more than one in two hundred lost, the batch gets silver at the most. Platinum takes ${MEDALS[0].from} points, a batch within that, and a better number than the rival on all four. Machines that you bought do not count here.`;
 /** The medal of a batch that the customer took, or of a design that could be delivered as it stands (`lost` 0). Below level 4 the points alone decide. */
-export function medalOf(o: Pick<Order, 'level'>, total: number, lines: Pick<ScoreLine, 'better'>[], lost = 0): Medal {
-  const m = medalFor(total); if (!isStrict(o)) return m; if (lost > 0) return m === 'bronze' ? m : 'silver'; return m === 'platinum' && !lines.every((l) => l.better) ? 'gold' : m;
+export function medalOf(o: Pick<Order, 'level'> & Partial<Pick<Order, 'qty'>>, total: number, lines: Pick<ScoreLine, 'better'>[], lost = 0): Medal {
+  const m = medalFor(total); if (!isStrict(o)) return m; if (lost > strictMay(o.qty)) return m === 'bronze' ? m : 'silver'; return m === 'platinum' && !lines.every((l) => l.better) ? 'gold' : m;
 }
 const listed = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
 /**
  * What the report of a level-4 batch says under its medal. `held`: why the medal is lower than its points would give, '' if it is not: a player who loses gold to one lost motor reads it there.
  * `ahead`: what the next medal takes, by the rules of this level, '' at platinum. Null below level 4, where the points alone say it (medalAhead of next.ts).
  */
-export function strictSays(o: Pick<Order, 'level'>, s: Pick<Score, 'total' | 'lines'>, lost: number): { held: string; ahead: string } | null {
+export function strictSays(o: Pick<Order, 'level'> & Partial<Pick<Order, 'qty'>>, s: Pick<Score, 'total' | 'lines'>, lost: number): { held: string; ahead: string } | null {
   if (!isStrict(o)) return null; const by = medalFor(s.total), is = medalOf(o, s.total, s.lines, lost), name = (m: Medal) => MEDALS.find((q) => q.key === m)!.name.toLowerCase(), from = (m: Medal) => MEDALS.find((q) => q.key === m)!.from, more = (m: Medal) => Math.max(1, Math.ceil(from(m) - s.total));
   const behind = s.lines.filter((l) => !l.better).map((l) => NAMES[l.key].toLowerCase()), all = behind.length ? `, and a better number than the rival on ${listed(behind)} too` : '';
-  if (lost > 0) return { held: by === is ? '' : `${lost === 1 ? 'One motor' : `${lost} motors`} of the batch ${lost === 1 ? 'was' : 'were'} lost. At level 4 that keeps the medal at silver: these ${s.total} points would otherwise be ${name(by)}.`, ahead: is === 'bronze' ? `${more('silver')} more for silver` : `Gold takes a batch with no motor lost${s.total < from('gold') ? `, and ${more('gold')} more points` : ''}` };
+  const may = strictMay(o.qty), most = may === 1 ? 'one lost motor' : `${may} lost motors`; if (lost > may) return { held: by === is ? '' : `${lost === 1 ? 'One motor' : `${lost} motors`} of the batch ${lost === 1 ? 'was' : 'were'} lost. At level 4 ${may ? `more than ${may} ` : 'that '}keeps the medal at silver: these ${s.total} points would otherwise be ${name(by)}.`, ahead: is === 'bronze' ? `${more('silver')} more for silver` : `Gold takes a batch with ${may ? `no more than ${most}` : 'no motor lost'}${s.total < from('gold') ? `, and ${more('gold')} more points` : ''}` };
   if (is === 'platinum') return { held: '', ahead: '' }; if (by === 'platinum') return { held: `At level 4 platinum also takes a better number than the rival on all four lines. Here the rival is still ahead on ${listed(behind)}.`, ahead: `Platinum takes a better number than the rival on ${listed(behind)} too` };
   return { held: '', ahead: is === 'gold' ? `${more('platinum')} more for platinum${all}` : `${more(is === 'silver' ? 'gold' : 'silver')} more for ${is === 'silver' ? 'gold' : 'silver'}` };
 }

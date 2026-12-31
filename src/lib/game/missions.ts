@@ -62,8 +62,8 @@ const WRITTEN: Written[] = [
     before: [page('motor/propellant-grain', 'Propellant grain', 'Shape sets the thrust curve'), page('verify/static-firing', 'Static firing', 'Boost and sustain')],
     after: [page('motor/propellant-grain', 'Propellant grain', 'Shapes that change along the charge'), page('motor/insulation', 'Insulation & liners', 'One thickness, or two')] },
 
-  { phase: 'size', name: 'Size', seed: 1076, customer: 'quillon', brief: 'shortpulse', title: 'Forty motors for a fast test sled',
-    text: ['Your motor brings a sled up to full speed on our test track.', 'Three motors of our last supplier burst, although the sums on paper were right.'],
+  { phase: 'size', name: 'Size', seed: 1076, customer: 'quillon', brief: 'shortpulse', title: 'Four hundred motors for a fast test sled',
+    text: ['Your motor brings a sled up to full speed on our test track.', 'Thirty motors of our last supplier burst, although the sums on paper were right.'],
     why: { burnMax: 'because the measuring starts after that', fits: 'the clamps of the sled', heat: 'because the clamps hold it', temps: 'because the track is outdoors', wins: 'Each motor that bursts costs us a sled and a month.' },
     od: 250, qty: 400, from: [-40, 60], impulse: 165e3, burstFactor: 1.4, tCase: 180, extra: { burnMax: 3 }, weights: w(15, 20, 20, 45),
     bid: [118.25, 26985, 234, 0.0131], rival: { caseOd: 250, make: { look: 'ut', charge: 'both' }, propellant: 'e', wall: 1.9, insulation: 2.4, endInsulation: 4.7, grainLength: 1285, port: star(8, 175, 95), throatD: 85, exitD: 230, closureMat: 'steel' },
@@ -106,8 +106,8 @@ const WRITTEN: Written[] = [
     before: [page('drawing/tolerance-stack', 'Tolerance stack', 'Worst case and RSS'), page('motor/insulation', 'Insulation & liners', 'Exposure time sets the thickness')],
     after: [page('verify/reliability', 'Reliability', 'Margin and scatter'), page('motor/insulation', 'Insulation & liners', 'One thickness, or two')] },
 
-  { phase: 'make', name: 'Make', seed: 1003, customer: 'osmund', brief: 'rush', title: 'Four motors in a hurry',
-    text: ['Our last supplier let us down, but our launch day has not moved.', 'We need four motors for our rocket as soon as you can make them.'],
+  { phase: 'make', name: 'Make', seed: 1003, customer: 'osmund', brief: 'rush', title: 'Forty motors in a hurry',
+    text: ['Our last supplier let us down, but our launch day has not moved.', 'We need forty motors for our rockets as soon as you can make them.'],
     why: { fits: 'the rocket', heat: 'because the rocket’s skin touches it', wins: 'Every day that we have them early is a day to practise.', count: 'There will never be a fifth.' },
     od: 150, qty: 40, from: [-20, 50], impulse: 30e3, burstFactor: 1.5, tCase: 180, extra: { length: 1050 }, weights: w(5, 30, 50, 15),
     bid: [24.99, 10666, 63.1, 0.0224], rival: { caseOd: 150, make: { look: 'none' }, wall: 1.35, insulation: 6.5, endInsulation: 5.2, grainLength: 665, port: bore(54), segments: 2, ends: 2, throatD: 26.9, exitD: 93.8, coneMat: 'sphen', closureMat: 'steel' },
@@ -117,7 +117,7 @@ const WRITTEN: Written[] = [
     before: [page('make/process-and-am', 'Process & AM', 'What each process can hold'), page('make/cost', 'Cost', 'Where the money goes')],
     after: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },
 
-  { phase: 'spec', name: 'Release', seed: 1018, customer: 'sollen', brief: 'endurance', title: 'Sixty motors for lonely weather stations',
+  { phase: 'spec', name: 'Release', seed: 1018, customer: 'sollen', brief: 'endurance', title: 'Six hundred motors for lonely weather stations',
     text: ['Small rockets carry instruments up from weather stations far away.', 'A ship comes only once a year, so a motor that fails costs a whole year.'],
     why: { fits: 'the launch tube', heat: 'to save the launch tube’s lining', temps: 'in frost and in strong sun', wins: 'Nobody out there can look inside a motor: what leaves your workshop is what flies.' },
     od: 200, qty: 600, from: [-40, 60], impulse: 75e3, burstFactor: 1.4, tCase: 170, extra: { length: 1400 }, weights: w(10, 20, 5, 65),
@@ -143,7 +143,7 @@ const WRITTEN: Written[] = [
 const NO_AREA = 9; // an order with this number sets no line for the burning area (linesOf in contract.ts)
 export const MISSIONS: Mission[] = WRITTEN.map((v, i) => {
   const { phase, name, bench, before, after, bid: [mass, cost, days, lost], from: [tCold, tHot], extra = {}, rival, draft, chief, ...o } = v, code = `c-${i + 1}`;
-  const order: Order = { code, level: 0, tCold, tHot, areaRatio: NO_AREA, ...o, text: o.text.map(bound), extra: (Object.entries(extra) as [Extra['key'], number][]).map(([key, limit]) => ({ key, limit })), rival: { design: motor(rival), mass, cost, days, lost } };
+  const order: Order = { code, level: 0, tCold, tHot, areaRatio: NO_AREA, ...o, text: o.text.map(bound), extra: (Object.entries(extra) as [Extra['key'], number][]).map(([key, limit]) => ({ key, limit })), near: true, rival: { design: motor(rival), mass, cost, days, lost } }; // near: the first motor fired lies near its drawing, so the campaign teaches the rule of the call before it teaches scatter
   return { n: i + 1, code, phase, name, order, bench: bound(bench), draft: motor(draft), chief: motor(chief), before, after };
 });
 export const missionOf = (code: string): Mission | null => MISSIONS.find((m) => m.code === code) ?? null;
@@ -162,36 +162,36 @@ interface Wanted extends Omit<Special, 'code' | 'order' | 'draft' | 'chief'> { s
 const alike = (all: object) => (v: object) => ({ closureMat: 'steel', segments: 2, ends: 2, ...all, ...v }), small = alike({ caseOd: 160, port: bore(58), exitD: 72 }), wide = alike({ caseOd: 600, port: bore(222), exitD: 180, coneMat: 'gphen' }), many = alike({ caseOd: 130, port: bore(48), exitD: 73, coneMat: 'gphen' });
 const WANTED: Wanted[] = [
   // the print wins: two short motors against the clock, where a tool and forged stock never pay. Two and not one: one is a spare, and of two the customer takes one that is lost. Too small for a deposited case
-  { seed: 1101, customer: 'halden', brief: 'demonstration', title: 'Two motors before the big meeting',
+  { seed: 1101, customer: 'halden', brief: 'demonstration', title: 'Twenty motors before the big meeting',
     text: ['In eleven weeks our board wants to see a motor fire.', 'One motor is for that day, and one is a spare.'],
     says: { fits: 'our test stand', heat: 'because the clamps hold it', print: 'if that is quicker', wins: 'The day of the meeting is fixed, so we cannot wait.', count: 'No more will follow, because the design may still change.' },
     od: 160, qty: 20, from: [-20, 50], impulse: 20e3, extra: { length: 800 }, weights: w(5, 20, 60, 15), bid: [20.81, 10315, 53.8, 0],
-    about: 'Special: two small motors, as soon as possible',
+    about: 'Special: twenty small motors, as soon as possible',
     bench: 'You start with a first draft in the favourite steel of this workshop. It meets every line, but it comes late. Which part do you wait for longest?',
     rival: small({ caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.5, insulation: 7.1, endInsulation: 7.1, grainLength: 440, throatD: 28.9, coneMat: 'gphen' }),
     draft: small({ caseMat: 'maraging', make: { route: 'flow', look: 'ut', charge: 'xray' }, wall: 0.9, insulation: 7.1, endInsulation: 7.1, grainLength: 440, throatD: 28.9, closureMat: 'al' }),
     chief: small({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.7, insulation: 7.8, endInsulation: 7.1, grainLength: 425, throatD: 28.5, coneMat: 'block' }),
-    learnt: 'A printed case waits for no tool.', why: 'Tools and special steel are ordered first, and that takes weeks. Metal powder lies on the shelf. For two motors, the days that this saves are worth the higher price.',
+    learnt: 'A printed case waits for no tool.', why: 'Tools and special steel are ordered first, and that takes weeks. Metal powder lies on the shelf. For twenty motors, the days that this saves are worth the higher price.',
     how: 'A case printed in titanium, and a scan that looks into its wall. Then a simple nozzle, so that nothing else keeps the motor waiting.', read: [page('make/process-and-am', 'Process & AM', 'Additive manufacturing'), page('make/process-and-am', 'Process & AM', 'Cost and quantity')] },
   // the deposited case wins: at this width the ring forgings and the tools take months. Far too wide for the powder bed
-  { seed: 1102, customer: 'varrick', brief: 'boost', title: 'A motor for the big sled on the ice',
-    text: ['Our biggest sled runs on a frozen lake.', 'Your motor has to push it before the ice melts.'],
-    says: { fits: 'under the sled', burst: 'because our crew stands on the ice', heat: 'because the sled touches it', temps: 'because it is winter out there', print: 'to save time', wins: 'When the ice is gone, we have to wait a whole year.', count: 'We have one sled, and it makes one run.' },
+  { seed: 1102, customer: 'varrick', brief: 'boost', title: 'Ten motors for the big sleds on the ice',
+    text: ['Our biggest sleds run on a frozen lake.', 'Your motors have to push them before the ice melts.'],
+    says: { fits: 'under the sled', burst: 'because our crew stands on the ice', heat: 'because the sled touches it', temps: 'because it is winter out there', print: 'to save time', wins: 'When the ice is gone, we have to wait a whole year.', count: 'We have ten sleds, and each makes one run.' },
     od: 600, qty: 10, from: [-30, 20], impulse: 900e3, weights: w(10, 20, 55, 15), bid: [664.297, 128808, 71.4, 0.0055],
-    about: 'Special: one very wide motor, before the ice melts',
+    about: 'Special: ten very wide motors, before the ice melts',
     bench: 'You start with a case that is rolled out of one thick steel ring. It meets every line, but a ring this wide takes months to come.',
     rival: wide({ make: { route: 'weld', look: 'both' }, wall: 2.5, insulation: 10.6, endInsulation: 8.6, grainLength: 1090, throatD: 80.3, closureMat: 'al' }),
     draft: wide({ make: { route: 'flow', look: 'pt' }, wall: 2.4, insulation: 10.6, endInsulation: 8.6, grainLength: 1090, throatD: 80.2, closureMat: 'al' }),
     chief: wide({ caseMat: 'al2219', make: { route: 'waam', look: 'ut' }, wall: 8.8, insulation: 7, endInsulation: 4.8, grainLength: 1105, throatD: 80.1, closureMat: 'al' }),
     learnt: 'A wide case can be built up from wire.', why: 'Wide rings and wide tools are made to order, and that takes months. A welding robot needs only wire, and builds the case in days. The printer with metal powder is too small for this one.',
     how: 'A case of aluminium wire, laid down by a robot and turned smooth. All of its wall is weld metal, so it is thick, and sound waves search it for faults.', read: [page('make/process-and-am', 'Process & AM', 'Additive manufacturing'), page('make/ndt', 'NDT', 'Every method has a blind orientation')] },
-  // the print looks tempting and loses: the first draft is the one that won x-1, and every one of twenty-four cases takes the machine for as long as the first
+  // the print looks tempting and loses: the first draft is the one that won x-1, and every one of two hundred and forty cases takes the machine for as long as the first
   { seed: 1103, customer: 'tessaly', brief: 'lightweight', title: 'Motors for a winter of northern lights',
-    text: ['Small rockets measure the northern lights for us.', 'This winter we launch twenty-four of them, each with one of your motors.'],
+    text: ['Small rockets measure the northern lights for us.', 'This winter we launch two hundred and forty of them, each with one of your motors.'],
     says: { fits: 'the rocket', heat: 'because the rocket’s skin touches it', temps: 'because we launch in the far north', print: 'if that keeps the price down', wins: 'All of them come out of one small budget.', count: 'After this winter we shall not need any more.' },
     od: 130, qty: 240, from: [-30, 50], impulse: 18e3, weights: w(10, 45, 20, 25), bid: [13.619, 6656, 92.5, 0.0024],
-    about: 'Special: twenty-four small motors, and a small budget',
-    bench: 'You start with a 3D-printed case, because it needs no tool. It meets every line. Now look at what twenty-four of them cost.',
+    about: 'Special: two hundred and forty small motors, and a small budget',
+    bench: 'You start with a 3D-printed case, because it needs no tool. It meets every line. Now look at what two hundred and forty of them cost.',
     rival: many({ make: { route: 'weld', look: 'rt' }, wall: 0.6, insulation: 7.3, endInsulation: 6.2, grainLength: 575, throatD: 24.4, closureMat: 'al' }),
     draft: many({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.95, insulation: 7.2, endInsulation: 6.1, grainLength: 570, throatD: 24.3, closureMat: 'al' }),
     chief: many({ caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.4, insulation: 6.4, endInsulation: 5.3, grainLength: 565, throatD: 24.3, closureMat: 'al' }),

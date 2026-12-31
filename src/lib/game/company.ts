@@ -47,35 +47,40 @@ export const MARGIN = { least: 0.03, more: 0.07, all: 50 };
  * £19,000, £17,000, £23,000 and £27,000 before there was a fee, so the hardest contracts paid no better than the easiest and a batch of two was not worth taking). FIRST: the first contract of all, so that the path its tour shows
  * (the wall to 1.0 mm, the X-ray of the charge) ends a little in the black and not £1,420 in the red. The campaign and the special contracts are written by hand and pay as they did.
  */
-export const FEE: Record<number, number> = { 1: 6000, 2: 14000, 3: 26000, 4: 60000 }, FEE_MORE = 0.1, FIRST_FEE = 3000;
+export const FEE: Record<number, number> = { 1: 60000, 2: 140000, 3: 260000, 4: 600000 }, FEE_MORE = 0.1, FIRST_FEE = 30000; // ten times those of the batches before version 8, as the batches are
+/** The scale of the money. Since version 8 of the contracts a batch is ten times as large, and so is every sum; books, machines and prizes from before are multiplied by ten when they are read, once: what is written carries this number. */
+export const MONEY = 8, TENFOLD = 10;
 /** The fee of an order, by its code: a drawn one of levels 1 to 4, or the first contract. 0 for every other, and for whatever has no code. */
 export const feeOf = (o: Partial<Pick<Order, 'code' | 'extra'>>) => { const level = /^[1-4]-/.test(o.code ?? '') ? +o.code![0] : 0; return level ? Math.round(FEE[level] * (1 + FEE_MORE * (o.extra?.length ?? 0))) : o.code === '0-demo' ? FIRST_FEE : 0; };
 /** What the customer pays for each motor, £: the motor, and its share of the fee for the design. It comes from the order alone, so it is known before anyone has bid. Without a code and a number of motors (a rival and weights alone) it is the motor alone, as before there was a fee. */
 export const payOf = (o: Pick<Order, 'rival' | 'weights'> & Partial<Pick<Order, 'code' | 'extra' | 'qty'>>) => Math.round((o.rival.cost * (1 + MARGIN.least + MARGIN.more * Math.max(0, 1 - o.weights.cost / MARGIN.all)) + (o.qty ? feeOf(o) / o.qty : 0)) / 10) * 10;
-/** What an order leaves when the motor is as good as the rival's: the pay less the rival's cost, for the whole batch, in whole £1,000 (£100 below £10,000). The board says it, because the sum that is paid says more about the size of the batch than about the job. */
-export const leavesOf = (o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra'>>) => { const v = (payOf(o) - o.rival.cost) * o.qty, to = Math.abs(v) < 1e4 ? 100 : 1000; return Math.round(v / to) * to; };
+/** What an order leaves when the motor is as good as the rival's: the pay less the rival's cost, for the whole batch, in whole £10,000 (£1,000 below £100,000). The board says it, because the sum that is paid says more about the size of the batch than about the job. */
+export const leavesOf = (o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra'>>) => { const v = (payOf(o) - o.rival.cost) * o.qty, to = Math.abs(v) < 1e5 ? 1000 : 10000; return Math.round(v / to) * to; };
 
 /** What a delivery came to, whole £. `pays`: for each motor. `bill`: what the batch cost to make, by the rows of the shop's bill. `again`: motors made anew for those that were lost. `taken`: false for a batch that was sent back, which pays nothing. `total`: its score. `rate`: the PRICE of that day (cost.ts); books from before it have none, and are read at today's prices. */
-export interface Money { pays: number; qty: number; lost: number; bill: Record<string, number>; again: number; taken: boolean; total: number; when: string; rate?: number }
+export interface Money { pays: number; qty: number; lost: number; bill: Record<string, number>; again: number; taken: boolean; total: number; when: string; rate?: number; /** The scale of these sums (MONEY); books from before version 8 have none, and are read tenfold. */ v?: number }
 export const ROWS: Record<string, string> = { case: 'Cases', look: 'Inspection of the cases', proof: 'Proof tests', insulation: 'Insulation', charge: 'Charges', chargeLook: 'Inspection of the charges', grid: 'Support grids', nozzle: 'Nozzles', closures: 'Closures', assembly: 'Assembly', redone: 'Work done again in the shop' };
 /** The money of a batch that was fired. A lost motor is made again at what one motor of this batch cost without its tooling. */
 export function moneyOf(o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra'>>, b: Pick<Bill, 'rows' | 'rework' | 'each'>, lost: number, s: Pick<Score, 'state' | 'total'>, when: Date | number = Date.now()): Money {
   const taken = s.state === 'accepted', bill: Record<string, number> = {}; for (const r of b.rows) { const v = Math.round(r.once + r.each * o.qty); if (v) bill[r.key] = v; } if (Math.round(b.rework)) bill.redone = Math.round(b.rework);
-  return { pays: payOf(o), qty: o.qty, lost, bill, again: taken ? Math.round(lost * b.each) : 0, taken, total: taken ? s.total : 0, when: new Date(when).toISOString(), rate: PRICE };
+  return { pays: payOf(o), qty: o.qty, lost, bill, again: taken ? Math.round(lost * b.each) : 0, taken, total: taken ? s.total : 0, when: new Date(when).toISOString(), rate: PRICE, v: MONEY };
 }
 export const incomeOf = (m: Money) => (m.taken ? m.pays * m.qty : 0), madeFor = (m: Money) => Object.values(m.bill).reduce((a, v) => a + v, 0);
-/** The result of a contract, £: income − what the batch cost − the motors that were made again. */
-export const netOf = (m: Money) => incomeOf(m) - madeFor(m) - m.again;
+/** GAME. A batch that comes back is not paid, but its good motors are kept for the next batch of that contract: what is gone is the share of the lost ones. Before version 8 the whole batch was gone, and one careless
+ * batch of the campaign left a new company £190,000 in the red before it had earned anything. `keptOf`: what the good motors of a batch that came back are worth, £; 0 for a batch that was taken. */
+export const keptOf = (m: Money) => (m.taken ? 0 : Math.round(madeFor(m) * (1 - Math.min(1, m.lost / Math.max(1, m.qty)))));
+/** The result of a contract, £: income − what the batch cost − the motors that were made again, + what is kept of a batch that came back. */
+export const netOf = (m: Money) => incomeOf(m) - madeFor(m) - m.again + keptOf(m);
 /**
  * What a contract brought, for the report of its delivery: the result first, and then everything that made it so. Whole £10, as the bench says its costs, and the parts add up to the result.
  * `one`: the cost of one motor on paper, as the bid said it. It counts on the work that is done again on average, so the batch cost its motors × that only by chance: the line says by how much it did not, and why.
  * Without it the line says how much of the cost was work done again.
  */
 export function broughtOf(m: Money, one?: number): { head: string; why: string } {
-  const made = tens(madeFor(m)), again = tens(m.again), paid = tens(incomeOf(m)), net = paid - made - again, redone = tens(m.bill.redone ?? 0), head = net < 0 ? `This contract lost ${pounds(-net)}.` : `This contract brought ${pounds(net)}.`;
+  const made = tens(madeFor(m)), again = tens(m.again), paid = tens(incomeOf(m)), kept = tens(keptOf(m)), net = paid - made - again + kept, redone = tens(m.bill.redone ?? 0), head = net < 0 ? `This contract lost ${pounds(-net)}.` : `This contract brought ${pounds(net)}.`;
   const off = one ? made - m.qty * tens(one) : 0, real = one ? madeFor(m) - m.qty * one : 0, told = Math.abs(real) >= 5 && off * real > 0; // a few £ of rounding are no work
   const plan = told ? ` The batch cost ${pounds(Math.abs(off))} ${off > 0 ? 'more' : 'less'} than ${m.qty === 1 ? `the ${pounds(tens(one!))} on paper` : `${m.qty}\u00a0×\u00a0${pounds(tens(one!))}`}, because ${off > 0 ? 'more' : 'less'} work was done again in the shop than on average.` : '', part = !one && redone ? `, ${pounds(redone)} of it for work done again in the shop` : '';
-  if (!m.taken) return { head, why: `A batch that is sent back pays nothing, and this one cost ${pounds(made)} to make${part}.${plan}` };
+  if (!m.taken) return { head, why: `A batch that is sent back pays nothing. This one cost ${pounds(made)} to make${part}. Its ${m.qty - m.lost === 1 ? 'one good motor waits' : `${Math.max(0, m.qty - m.lost)} good motors wait`} for your next batch, so ${pounds(made - kept)} is gone: the share of the ${m.lost === 1 ? 'one that was lost' : `${m.lost} that were lost`}.${plan}` };
   const lost = again ? `, and ${m.lost === 1 ? 'a new motor for the one that was lost' : `${m.lost} new motors for those that were lost`} ${pounds(again)}` : '';
   return { head, why: `The customer paid ${pounds(paid)}, ${net < 0 && !lost ? 'but ' : ''}the batch cost ${pounds(made)}${part}${lost}.${plan}` };
 }
@@ -92,8 +97,8 @@ export const sane = (ms: number) => ms >= 0 && ms < 2.5e14;
 /** Money out of what was stored, or null. */
 export function readMoney(v: unknown): Money | null {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, num = (q: unknown, most: number) => (typeof q === 'number' && Number.isFinite(q) && q >= 0 && q <= most ? Math.round(q) : NaN), qty = num(o.qty, 1e4), lost = num(o.lost, qty), pays = num(o.pays, 1e7), again = num(o.again, 1e9), total = num(o.total, 100), when = typeof o.when === 'string' ? Date.parse(o.when.slice(0, 40)) : NaN;
-  if (!(qty > 0) || !sane(when) || [lost, pays, again, total].some(Number.isNaN) || !o.bill || typeof o.bill !== 'object') return null; const up = o.rate === PRICE ? 1 : PRICE, bill: Record<string, number> = {}; for (const k of Object.keys(ROWS)) { if (!Object.hasOwn(o.bill, k)) continue; const q = num((o.bill as Record<string, unknown>)[k], 1e9); if (Number.isNaN(q)) return null; bill[k] = up * q; }
-  return { pays: up * pays, qty, lost, bill, again: up * again, taken: o.taken === true, total, when: new Date(when).toISOString(), rate: PRICE };
+  if (!(qty > 0) || !sane(when) || [lost, pays, again, total].some(Number.isNaN) || !o.bill || typeof o.bill !== 'object') return null; const ten = o.v === MONEY ? 1 : TENFOLD, up = (o.rate === PRICE ? 1 : PRICE) * ten, bill: Record<string, number> = {}; // ten: a batch from before version 8 is read as the tenfold batch that it would be now, at the same price for a motor for (const k of Object.keys(ROWS)) { if (!Object.hasOwn(o.bill, k)) continue; const q = num((o.bill as Record<string, unknown>)[k], 1e9); if (Number.isNaN(q)) return null; bill[k] = up * q; }
+  return { pays: (up / ten) * pays, qty: ten * qty, lost: ten * lost, bill, again: up * again, taken: o.taken === true, total, when: new Date(when).toISOString(), rate: PRICE, v: MONEY };
 }
 /** Of two deliveries of one order the books keep one: the one with the better score, and of two with the same score the one that earned more. A batch that was taken goes before one that was sent back. */
 export const better = (a: Money | undefined, b: Money | undefined) => (!a ? b : !b ? a : b.taken !== a.taken ? (b.taken ? b : a) : b.total > a.total || (b.total === a.total && netOf(b) > netOf(a)) ? b : a);
@@ -115,7 +120,7 @@ export function ledgerOf(c: Career): Entry[] {
 export interface Books { contracts: number; turnover: number; made: number; again: number; result: number; delivered: number; lost: number; back: number; before: number }
 export function booksOf(c: Career): Books {
   const b: Books = { contracts: 0, turnover: 0, made: 0, again: 0, result: 0, delivered: 0, lost: 0, back: 0, before: 0 };
-  for (const { money: m } of ledgerOf(c)) { if (!m) { b.before++; continue; } b.contracts++; b.turnover += incomeOf(m); b.made += madeFor(m); b.again += m.again; b.result += netOf(m); b.lost += m.lost; if (m.taken) b.delivered += m.qty; else b.back++; } return b;
+  for (const { money: m } of ledgerOf(c)) { if (!m) { b.before++; continue; } b.contracts++; b.turnover += incomeOf(m); b.made += madeFor(m) - keptOf(m); b.again += m.again; b.result += netOf(m); b.lost += m.lost; if (m.taken) b.delivered += m.qty; else b.back++; } return b;
 }
 /** A company in the red can go on as before: it only gets a letter. '' while there is nothing to write about. */
 export function bankSays(b: Books): string {

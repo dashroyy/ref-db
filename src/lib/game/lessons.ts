@@ -14,10 +14,10 @@ import { overall } from './outline.ts';
 import type { Plan } from './plan.ts';
 
 /** What a goal can read: the design, its firing at 20 °C and its burn-back. The rest is worked out once, when it is asked for. `bond` is for the hottest firing. */
-export interface Seen { d: MotorDesign; f: Firing; bb: BurnBack; hot: Firing; cold: Firing; bond: Bond; plan: Plan } // plan: of a batch of 12
+export interface Seen { d: MotorDesign; f: Firing; bb: BurnBack; hot: Firing; cold: Firing; bond: Bond; plan: Plan } // plan: of a batch of 120
 export function seen(d: MotorDesign, f: Firing, bb: BurnBack): Seen {
   let hot: Firing | null = null, cold: Firing | null = null, bond: Bond | null = null, plan: Plan | null = null;
-  return { d, f, bb, get hot() { return (hot ??= fire(d, { tempC: CONTRACT.tHot, holds: true }, bb)); }, get cold() { return (cold ??= fire(d, { tempC: CONTRACT.tCold, holds: true }, bb)); }, get bond() { return (bond ??= bondOf(d, this.hot, metalOf(d).heat)); }, get plan() { return (plan ??= planOf(d, bb, termsOf(12))); } };
+  return { d, f, bb, get hot() { return (hot ??= fire(d, { tempC: CONTRACT.tHot, holds: true }, bb)); }, get cold() { return (cold ??= fire(d, { tempC: CONTRACT.tCold, holds: true }, bb)); }, get bond() { return (bond ??= bondOf(d, this.hot, metalOf(d).heat)); }, get plan() { return (plan ??= planOf(d, bb, termsOf(120))); } };
 }
 export interface Goal { label: string; now(s: Seen): string; ok(s: Seen): boolean }
 /** `showed`: its recipe in one line, for the contract that it was opened from. It stands under a missed line there, so it names what decides, never a direction or an amount. Every lesson has one; the file of a lost motor has none. */
@@ -38,7 +38,7 @@ const few: Goal = { label: 'Motors lost ≤ 1 in 200', now: (s) => oneIn(shareLo
 /** A round bore with room for a second shape, a charge in three pieces with thick insulation all along, and a charge without a port. */
 const slim = with_(round, { d: 60 }), thick = with_(round, { segments: 3, ends: 2, throatD: 40, insulation: 9, endInsulation: 11 }), full = setPort(SANDBOX, 'end');
 const pieces = with_(round, { segments: 3, ends: 2, throatD: 40 });
-/** Goals and motors of the lessons on time, wear, checks, size, height and days. Cost and days are those of a batch of 12. */
+/** Goals and motors of the lessons on time, wear, checks, size, height and days. Cost and days are those of a batch of 120. */
 const pick = (d: MotorDesign, o: Record<string, string>) => Object.entries(o).reduce((e, [k, v]) => choiceOf(k).set(e, v), d), dear = (most: number): Goal => ({ label: `Cost of one motor ≤ £${most.toLocaleString('en-GB')}`, now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= most });
 /** The pressure at the front when 97% of the web has burned ÷ that at ignition: the main burn of the trace, without its tail. */
 const held = (s: Seen) => { const on = s.f.frames.filter((q) => Math.max(q.y, q.yAft) <= 0.97 * s.bb.web); return on[on.length - 1].pHead / on[0].pHead; }, opened = (s: Seen) => 100 * ((s.f.frames[s.f.frames.length - 1].throat / s.f.frames[0].throat) ** 2 - 1), spread = (s: Seen) => (s.d.exitD / s.d.throatD) ** 2;
@@ -47,7 +47,7 @@ const rod = pick(setPort(SANDBOX, 'rod'), { insert: 'moulded' }), soon = pick(ro
 /** In the digits of the row in the full results. A throat that never opens waits for the whole burn. */
 const waited = (s: Seen) => { const t = throatOf(s.d, s.f)?.starts ?? -1; return t < 0 ? s.f.burnTime : t; }, later: Goal = { label: 'Wear of the throat starts after ≥ 1 s', now: (s) => waited(s).toFixed(waited(s) < 0.095 ? 2 : 1), ok: (s) => +waited(s).toFixed(1) >= 1 };
 
-/** The plan of another batch than 12, for a lesson with a `qty` of its own. Its goals read this one, and the Make tab shows the same. */
+/** The plan of another batch than 120, for a lesson with a `qty` of its own. Its goals read this one, and the Make tab shows the same. */
 const planIn = (n: number) => (s: Seen) => planOf(s.d, s.bb, termsOf(n)), fewIn = (n: number): Goal => ({ label: 'Motors lost ≤ 1 in 200', now: (s) => oneIn(shareLost(planIn(n)(s)), planIn(n)(s).risk.n), ok: (s) => shareLost(planIn(n)(s)) <= 1 / 200 });
 /** The motors of the three lessons on a case that is printed: a short one of 150 mm in maraging steel, and a wide one of 350 mm. Both fit the powder bed in one piece. */
 const short = choose(setField(setField(SANDBOX, 'caseOd', 150, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), wide = with_(choose(setField(setField(SANDBOX, 'caseOd', 350, true, true), 'grainLength', 440, true, true), 'caseMat', 'maraging'), { wall: 1.2, throatD: 40.25 });
@@ -111,14 +111,14 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'wear', title: 'The charge burns level, the pressure falls', showed: 'A trace that falls has two possible reasons: the burning area, or a throat that wears.', part: 'charge', page: 'motor/nozzle', start: rod,
-    task: 'Look at the trace. A rod stands in this charge: what the rod loses in burning surface, the bore round it gains. So the pressure should stay level, but it falls by a third. Something else changes during the burn. Find it, and bring the end of the trace to 0.99 of its start or more, for no more than £18,500 a motor in a batch of 12.',
+    task: 'Look at the trace. A rod stands in this charge: what the rod loses in burning surface, the bore round it gains. So the pressure should stay level, but it falls by a third. Something else changes during the burn. Find it, and bring the end of the trace to 0.99 of its start or more, for no more than £18,500 a motor in a batch of 120.',
     goals: [between('Even push', (s) => s.f.areaRatio, -Infinity, 1.1, '', 2), between('Pressure at the end ÷ at the start', held, 0.99, Infinity, '', 2), dear(18500)],
     hint: 'The pressure follows the burning area ÷ the throat area. The first one is level, so look at the second. Pick the throat and compare its diameter before and after the burn: this cheap insert wears fast. Then compare the wear and the price of the others.',
     why: 'The area of the throat grew by 30%, and that to the power −1.54 leaves 67% of the pressure. So a trace that falls has two possible reasons, less burning surface or a wider throat, and a look at the throat after the firing says which. The impulse was only 2% lower, because the same propellant left through nearly the same nozzle.', answer: pick(rod, { insert: 'wcu' }),
   },
   {
     key: 'waits', title: 'The throat that waits', showed: 'A throat of carbon waits until its surface is hot, and only then it wears.', part: 'throat', page: 'motor/nozzle', start: soon,
-    task: 'The charge burns level, but the pressure falls from the first moment, because this insert starts to wear at once. Choose Throat wear under Show and look at the two curves. Then make the throat wait for a second or more before it opens, for no more than £17,000 a motor in a batch of 12.',
+    task: 'The charge burns level, but the pressure falls from the first moment, because this insert starts to wear at once. Choose Throat wear under Show and look at the two curves. Then make the throat wait for a second or more before it opens, for no more than £17,000 a motor in a batch of 120.',
     goals: [later, between('Wear of the nozzle', opened, -Infinity, 1.5, '%'), between('Total push', impulse, 71, Infinity, ' kN·s'), dear(17000)],
     hint: 'A cool wall of carbon hardly reacts. Graphite leads the heat away into the whole insert, so its surface warms slowly. Compare the graphites, and see when each of them starts. A lower pressure brings less heat to the wall too.',
     why: 'Carbon phenolic hardly leads heat away, so its surface is hot within hundredths of a second, and its resin gives off gas. In graphite the heat spreads through the whole insert. Its surface needs nearly two seconds to get to 1,800 °C, and until then it loses next to nothing. In a short burn that wait is worth more than anything that comes after it.', answer: pick(soon, { insert: 'fine' }),
@@ -152,7 +152,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'seam', title: 'The seam nobody X-rayed', showed: 'An inspection has to find a flaw before it is deep enough to burst the case.', part: 'case', page: 'make/ndt', make: true, start: setMake(SANDBOX, { look: 'none' }),
-    task: 'This case is rolled and welded, and nobody has looked into the seam. One motor in ten is lost, although each of them looks sound. Bring that below 1 in 200 and the strength against bursting to 1.5, for no more than £16,200 a motor in a batch of 12. The choices are in the Make tab.',
+    task: 'This case is rolled and welded, and nobody has looked into the seam. One motor in ten is lost, although each of them looks sound. Bring that below 1 in 200 and the strength against bursting to 1.5, for no more than £16,200 a motor in a batch of 120. The choices are in the Make tab.',
     goals: [few, between('Strength against bursting', burst, 1.5, Infinity, '', 2), { label: 'Cost of one motor ≤ £16,200', now: (s) => `£${(Math.round(s.plan.cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => s.plan.cost <= 16200 }],
     hint: 'Compare two numbers on the drawing of the wall: the flaw that the inspection finds, and the smaller one that bursts the case. The first has to come below the second. Two inspections do it. So does ultrasonic, which finds 0.76 mm in any wall, if you make the wall a little thicker in Design.',
     why: 'A burst factor covers what is not known, but a deep flaw in a seam takes more than the whole factor. What counts is whether the inspection finds a flaw before it is large enough to burst the case. A thicker wall helps twice: the stress falls, and the critical flaw gets deeper. A proof test does the same job another way, because a case that has held more than the hottest peak has no flaw that would burst it at that temperature. A cold case is less tough, and the proof factor has to cover that too.',
@@ -160,7 +160,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     key: 'checks', title: 'Three checks, and none of them finds it', showed: 'A check finds only what it looks at: first ask what the motors are lost to.', part: 'case', page: 'make/grain-flaws', make: true, start: checked,
-    task: 'Each case of this batch is X-rayed, looked at with ultrasonic and proof tested. Still one motor in thirty is lost. Find out what they are lost to, and choose the checks that find it: no more than 1 in 200 lost, for no more than £16,000 a motor in a batch of 12, with the total push as it is.',
+    task: 'Each case of this batch is X-rayed, looked at with ultrasonic and proof tested. Still one motor in thirty is lost. Find out what they are lost to, and choose the checks that find it: no more than 1 in 200 lost, for no more than £16,000 a motor in a batch of 120, with the total push as it is.',
     goals: [few, dear(16000), between('Total push', impulse, 87, Infinity, ' kN·s')],
     hint: 'The list “What motors are lost to” names a fault in the charge, and no check of a case can see that. X-ray the charges. Then save the money on the cases: ultrasonic alone finds flaws that are smaller than the one that bursts this wall.',
     why: 'In about 3 of 100 charges the propellant has come away from the case somewhere (a game value). Gas gets in there at ignition, so 2 mm of insulation has to last for nine seconds and not only for the last moment. A check finds only what it looks at, so first ask what the motors are lost to. Thicker insulation does it too: 3.5 mm would last, and take the room of one and a half kilograms of propellant.', answer: setMake(checked, { look: 'ut', proof: 0, charge: 'xray' }),
@@ -221,19 +221,19 @@ export const LESSONS: Lesson[] = [
   },
   // a case that is printed from powder: where it wins, where it loses, and what its inspection cannot do. Every number of it is a game value (ADDED_NOTE of make.ts)
   {
-    key: 'notool', title: 'No tool to wait for', showed: 'A printed case waits for no tool and no forged stock, until another step sets the date.', part: 'case', page: 'make/process-and-am', make: true, qty: 4, start: rolled,
+    key: 'notool', title: 'No tool to wait for', showed: 'A printed case waits for no tool and no forged stock, until another step sets the date.', part: 'case', page: 'make/process-and-am', make: true, qty: 40, start: rolled,
     task: 'Four of these small motors take 90 working days, and the customer has 65. Their cases are flow formed, and the rollers wait 55 days for their tools. Here a case may be printed from metal powder. Bring the days to 65 or fewer, with a strength against bursting of 1.5 and no more than 1 motor in 200 lost. The choices are in the Make tab.',
     goals: [between('Working days', (s) => planIn(4)(s).days, -Infinity, 65, '', 0), between('Strength against bursting', burst, 1.5, Infinity, '', 2), fewIn(4)],
     hint: 'Choose “Printed in a powder bed” as the route of the case. Its powder lies ready, and it needs no tool. Then read what the wall counts for: 0.80 of the metal while nobody has looked inside it. Choose the CT scan as well.',
-    why: 'Tools and forged stock are ordered and waited for. Powder lies on a shelf. So a printed case is there weeks sooner, and with four motors nobody misses the tool. Look at the bars now: the core for the port sets the date, so a still faster case would save nothing more. The price is the machine: each case takes it for a day, the fourth as long as the first. All of these numbers are game values, because we found no public data on printed motor cases.',
+    why: 'Tools and forged stock are ordered and waited for. Powder lies on a shelf. So a printed case is there weeks sooner, and with forty motors nobody misses the tools. Look at the bars now: the core for the port sets the date, so a still faster case would save nothing more. The price is the machine: each case takes it for a day, the fourth as long as the first. All of these numbers are game values, because we found no public data on printed motor cases.',
     answer: printed,
   },
   {
-    key: 'twenty', title: 'Twenty of them', showed: 'A batch shares the price of a tool, but every case pays for its own machine hours.', part: 'case', page: 'make/process-and-am', make: true, qty: 20, start: printed,
+    key: 'twenty', title: 'Two hundred of them', showed: 'A batch shares the price of a tool, but every case pays for its own machine hours.', part: 'case', page: 'make/process-and-am', make: true, qty: 200, start: printed,
     task: 'The four printed motors did well, and now the customer orders twenty. Printed, each costs about £12,400. Bring that to £9,500 or less, with a strength against bursting of 1.5 and no more than 1 motor in 200 lost.',
     goals: [{ label: 'Cost of one motor ≤ £9,500', now: (s) => `£${(Math.round(planIn(20)(s).cost / 10) * 10).toLocaleString('en-GB')}`, ok: (s) => planIn(20)(s).cost <= 9500 }, between('Strength against bursting', burst, 1.5, Infinity, '', 2), fewIn(20)],
-    hint: 'Try each route, and read “Paid once” and “Each motor” in the bill. Rolled and welded, with an X-ray of the seam, has a tool to pay once, and twenty motors share it. So has flow forming.',
-    why: 'A printed case takes the same hours of a dear machine whether it is the first or the twentieth, so its price stays where it is. A tool costs much once, and little for each case after that. Divide the tool by the batch, and there is a number of motors from which it pays: here five for the rollers of the flow former. The welded case is cheaper from the first motor on. With four motors the print is still ready ten days before it, and with twenty that lead is gone, because every case waits for the machine. Game values, all of them.',
+    hint: 'Try each route, and read “Paid once” and “Each motor” in the bill. Rolled and welded, with an X-ray of the seam, has its tools to pay once, and two hundred motors share them. So has flow forming.',
+    why: 'A printed case takes the same hours of a dear machine whether it is the first or the twentieth, so its price stays where it is. A tool costs much once, and little for each case after that. Divide the tool by the batch, and there is a number of motors from which it pays: here five for the rollers of the flow former. The welded case is cheaper from the first motor on. With forty motors the print is still ready ten days before it, and with twenty that lead is gone, because every case waits for the machine. Game values, all of them.',
     answer: setMake(printed, { route: 'weld', look: 'rt' }),
   },
   {

@@ -70,7 +70,7 @@ export interface Award { key: string; name: string; how: string; group: GroupKey
 
 const done = (s: State, code: string) => s.career.done.some((r) => r.code === code), paid = (s: State, f: (m: Money) => boolean) => s.career.done.some((r) => !!r.money?.taken && f(r.money)), n = (s: State, what: string) => s.tally[what] ?? 0;
 /** GAME: the batch that has to come through whole, the points of a call, and how near a drawn charge has to come to the curve of the day. */
-export const WHOLE = 20, CALLED = 90, NEAR = 0.03;
+export const WHOLE = 200, CALLED = 90, NEAR = 0.03;
 const a = (group: GroupKey, key: string, name: string, how: string, patch: Patch, has: (s: State) => boolean): Award => ({ key, name, how, group, patch, has });
 const FIXED: Award[] = [
   a('first', 'fired', 'Smoke test', 'Watch a firing of your motor to its end.', { shape: 'disc', art: 'fire', words: 'Smoke test' }, (s) => n(s, 'fired') > 0 || s.career.done.length > 0 || !!s.career.back?.length),

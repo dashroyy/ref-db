@@ -20,7 +20,7 @@
 // Left out: the thrust that a nozzle gains in thin air; the rise of drag near the speed of sound; wind, the rail, and any turn away from straight up; the weakening of gravity with height (1% at 32 km);
 // the heating of the nose. So a height here is good for telling two motors apart, and it is not a prediction for a real rocket.
 
-import { weekOf } from './company.ts';
+import { TENFOLD, weekOf } from './company.ts';
 import { CONTRACT, bidOf, burnBackOf, idOf, readDesign, reviewSteps, toContract, type Check, type Order, type Review } from './contract.ts';
 import { PROOFS, stream } from './make.ts';
 import { readMark, type Mark } from './mark.ts';
@@ -291,7 +291,7 @@ export interface Opened { kind: 'colours' | 'rim'; key: string; name: string }
 /** GAME: the colour pairs of the fly-off: the first and the second colour of a logo, #rrggbb. They are colours of a player's own, which every page and the service have always drawn. */
 export const PAIRS: Record<string, { name: string; one: string; two: string }> = { 'white-gold': { name: 'White and gold', one: '#f3f1ea', two: '#b8891f' }, 'black-gold': { name: 'Black and gold', one: '#1b1e20', two: '#d4a936' }, 'champion-red': { name: 'Champion’s red', one: '#a3121e', two: '#e9c46a' } };
 /** GAME: the prize money of the first three, £; what the first three open; and what the winner opens on top of it. */
-export const PRIZES = [25_000, 10_000, 5_000];
+export const PRIZES = [250_000, 100_000, 50_000]; // ten times those before version 8 of the contracts, as all money is
 export const PODIUM_OPENS: Opened[] = [{ kind: 'colours', key: 'white-gold', name: PAIRS['white-gold'].name }];
 export const WINNER_OPENS: Opened[] = [{ kind: 'colours', key: 'black-gold', name: PAIRS['black-gold'].name }, { kind: 'colours', key: 'champion-red', name: PAIRS['champion-red'].name }, { kind: 'rim', key: 'laurel', name: 'Laurel wreath' }, { kind: 'rim', key: 'stars', name: 'Ring of stars' }, { kind: 'rim', key: 'ribbon', name: 'Champion’s ribbon' }];
 /** What a place in a final brings. Everyone who entered gets the patch of the fly-off; the first three get money and a pair of colours; the winner gets the trophy and the rest. */
@@ -319,7 +319,7 @@ const readRow = (v: unknown): KeptRow | null => { const o = (v && typeof v === '
 export function readStore(textIn: string | null | undefined): Store {
   let v: unknown; try { v = JSON.parse(textIn ?? ''); } catch { v = null; } const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>, e = (o.entry && typeof o.entry === 'object' ? o.entry : null) as Record<string, unknown> | null, whole = (q: unknown, most: number) => (typeof q === 'number' && Number.isFinite(q) && q >= 0 && q <= most ? Math.round(q) : -1);
   const entry: Entry | null = e && isWeek(e.week) && typeof e.code === 'string' && /^[\w-]{1,4000}$/.test(e.code) && whole(e.at, 2.5e14) >= 0 ? { week: e.week, code: e.code, at: whole(e.at, 2.5e14), ...(e.sent === true ? { sent: true as const } : {}), top: Math.max(0, whole(e.top, 5e6)) } : null, finals: Final[] = [];
-  for (const q of Array.isArray(o.finals) ? o.finals.slice(0, 200) : []) { const f = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, place = whole(f.place, 1e6), of = whole(f.of, 1e6), top = whole(f.top, 5e6), prize = whole(f.prize, 1e7); if (!isWeek(f.week) || place < 1 || of < place || top < 0 || prize < 0 || finals.some((x) => x.week === f.week)) continue; finals.push({ week: f.week, place, of, top, prize: prize === rewardOf(place).prize ? prize : 0, rows: (Array.isArray(f.rows) ? f.rows.slice(0, FIELD) : []).flatMap((r) => readRow(r) ?? []), ...(f.seen === true ? { seen: true as const } : {}) }); }
+  for (const q of Array.isArray(o.finals) ? o.finals.slice(0, 200) : []) { const f = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, place = whole(f.place, 1e6), of = whole(f.of, 1e6), top = whole(f.top, 5e6), prize = whole(f.prize, 1e7); if (!isWeek(f.week) || place < 1 || of < place || top < 0 || prize < 0 || finals.some((x) => x.week === f.week)) continue; finals.push({ week: f.week, place, of, top, prize: prize === rewardOf(place).prize || TENFOLD * prize === rewardOf(place).prize ? rewardOf(place).prize : 0, /* a prize from before version 8 was a tenth of it, and is read as today's */ rows: (Array.isArray(f.rows) ? f.rows.slice(0, FIELD) : []).flatMap((r) => readRow(r) ?? []), ...(f.seen === true ? { seen: true as const } : {}) }); }
   return { key: /^[0-9a-f]{32}$/.test(text(o.key, 32)) ? text(o.key, 32) : '', entry, finals: finals.sort((a, b) => (a.week < b.week ? 1 : -1)).slice(0, KEPT_FINALS) };
 }
 /** The store as text. The rockets of the last few finals are kept for a replay; older finals keep their place and their prize. */
