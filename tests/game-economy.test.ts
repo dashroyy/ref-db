@@ -8,6 +8,7 @@ import { CONTRACT, bidOf, burnBackOf, deliver, fireOne, review, setField, type O
 import { setMake } from '../src/lib/game/make.ts';
 import { MISSIONS, SPECIALS } from '../src/lib/game/missions.ts';
 import { makeOrder, startFor, type Level } from '../src/lib/game/orders.ts';
+import { FREE, OFFERS_KEY, dealAgain, dealSays, dealtNow, dealtText, mayDeal, readDealt } from '../src/lib/game/offered.ts';
 import { tally } from '../src/lib/game/score.ts';
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), motor = (o: Pick<Order, 'rival' | 'weights'>) => o.rival.cost * (1 + MARGIN.least + MARGIN.more * Math.max(0, 1 - o.weights.cost / MARGIN.all));
@@ -40,4 +41,22 @@ test('a contract pays a fee for its design on top of its motors: more at each le
 test('on drawn orders a motor as good as the rival\'s leaves more at each level, and level 4 pays best', () => {
   const med = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1], at = ([1, 2, 3, 4] as Level[]).map((L) => med([1, 2, 3, 4, 5, 6, 7].map((seed) => leavesOf(makeOrder(L, seed)))));
   for (let i = 1; i < 4; i++) assert.ok(at[i] > at[i - 1], `the middle one of seven at each level: ${at.join()}`); assert.ok(at[3] > 2.5 * at[0], at.join());
+});
+
+test('the four offers are a choice: they stay until one is delivered or the day ends, and other offers may be asked for once a day', () => {
+  const dice = (v: number) => () => v, A = '2027-01-05', B = '2027-01-06'; assert.equal(OFFERS_KEY, 'refdb-motor-offers'); assert.equal(FREE, 1);
+  // what earlier pages stored was the seed alone: its offers stay, and the free deal of today is still there
+  assert.deepEqual(readDealt('123456', A), { seed: 123456, day: A, again: 0 }); const d = readDealt(dealtText({ seed: 77, day: A, again: 1 }), B); assert.deepEqual(d, { seed: 77, day: A, again: 1 });
+  for (const junk of [null, undefined, '', '{', 'null', '0', '-4', '1.5', '"x"', '[]', '{"seed":0,"day":"2027-01-05"}', '{"seed":5,"day":"soon"}', String(2 ** 31)]) { const q = readDealt(junk, A, dice(0.5)); assert.equal(q.day, A, String(junk)); assert.equal(q.again, 0); assert.ok(Number.isInteger(q.seed) && q.seed > 0 && q.seed < 2 ** 31, String(junk)); }
+  // they stay
+  const now = { seed: 77, day: A, again: 0 }; assert.deepEqual(dealtNow(now, A, false), { d: now, why: '' }); assert.deepEqual(dealtNow(now, '2027-01-04', false), { d: now, why: '' }, 'a clock that was set back deals nothing');
+  // one of them was delivered or sent back: four new ones, and what was asked for today stays counted
+  const after = dealtNow({ ...now, again: 1 }, A, true, dice(0.25)); assert.equal(after.why, 'delivered'); assert.notEqual(after.d.seed, 77); assert.equal(after.d.day, A); assert.equal(after.d.again, 1);
+  // a new day
+  const next = dealtNow({ ...now, again: 1 }, B, false, dice(0.75)); assert.equal(next.why, 'day'); assert.notEqual(next.d.seed, 77); assert.deepEqual([next.d.day, next.d.again], [B, 0]);
+  // other offers on request: once a day
+  assert.equal(mayDeal(now, A), true); const one = dealAgain(now, A, dice(0.1))!; assert.notEqual(one.seed, 77); assert.deepEqual([one.day, one.again], [A, 1]); assert.equal(mayDeal(one, A), false); assert.equal(dealAgain(one, A), null); assert.equal(mayDeal(one, B), true); assert.equal(dealAgain(one, B, dice(0.2))!.again, 1);
+  assert.match(dealSays(now, A), /Once a day you may ask for others\.$/); assert.match(dealSays(one, A), /New ones come when you deliver one of them, and tomorrow at 00:00 UTC\.$/); for (const t of [dealSays(now, A), dealSays(one, A)]) assert.ok(t.length < 170 && !/!|undefined/.test(t));
+  // the page: the key is off when the deal of the day is used, the rule stands under the heading, and a delivered offer deals anew
+  const board = src('game/board.ts'); assert.match(board, /id: 'board-other', disabled: !mayDeal\(dealt, dayOf\(\)\)/); assert.match(board, /hint\(dealSays\(dealt, dayOf\(\)\)\)/); assert.match(board, /gone = c\.done\.some\(\(r\) => codes\.includes\(r\.code\)\) \|\| !!c\.back\?\.some\(\(r\) => codes\.includes\(r\.code\)\), now = dealtNow\(dealt, dayOf\(\), gone\)/);
 });
