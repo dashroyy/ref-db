@@ -19,9 +19,9 @@ import BasisSampling from '../../../components/BasisSampling.astro';
 ## Why this matters
 
 A datasheet says that an alloy has a yield strength of 460 MPa. This is a **typical** value, the middle of the test
-results. Approximately half of all production material is weaker. If you use it in a margin calculation, the margin is
-not real. A **design allowable** is a lower limit on the strength of the material that will be built, at the condition
-that it will be in. If you use a typical value in a margin, the design review will find the error.
+results. Approximately half of all production material is weaker. If you use the typical value in a margin calculation,
+the margin is not real. A **design allowable** is a lower limit on the strength of the material that will be built, at
+the condition that it will be in. If you use a typical value in a margin, the design review will find the error.
 
 ## The bases
 
@@ -69,7 +69,7 @@ closed-form approximations, which agree within 1% for ten or more tests.
 
 <BasisSampling />
 
-The statistics have assumptions, and these can be incorrect:
+The statistics have assumptions, and these assumptions can be incorrect:
 
 - **A normal distribution.** Real data can be skewed. Handbook practice tests the fit, and uses Weibull, lognormal or a
   non-parametric method when the normal distribution does not fit.
@@ -88,14 +88,14 @@ These are property ratios from data, not safety factors:
 
 | Knockdown | Why |
 | --- | --- |
-| Temperature, and time at temperature | Strength decreases with temperature; short-time and long-exposure allowables are different curves |
+| Temperature, and time at temperature | Strength decreases with temperature. Short-time and long-exposure allowables are different curves |
 | Direction | In thick wrought products, the short-transverse (through-thickness) strength and ductility can be much lower than longitudinal |
-| Thickness and product form | The quench rate decreases with thickness, so heavy sections do not get thin-section properties; plate, forging and extrusion are different |
+| Thickness and product form | The quench rate decreases with thickness, so heavy sections do not get thin-section properties. Plate, forging and extrusion are different |
 | Environment | Moisture and heat ("hot-wet") for composites; corrosion and stress corrosion for metals |
 | Joints and welds | The weld efficiency comes from the code and the procedure qualification, not from the parent metal |
 | Process | Castings and additively manufactured parts have allowables related to the qualified process and supplier |
 
-For a propellant, the same statistics apply to a fitted master curve, and the knockdowns are the stress state, the
+For a propellant, the same statistics apply to a fitted master curve. The knockdowns are the stress state, the
 pressure and the age ([Propellant tests](../../motor/propellant-tests/#from-the-curve-to-an-allowable)).
 
 ## How the allowable feeds the margin
@@ -140,7 +140,7 @@ temperature. The mean is 460.0 MPa, the standard deviation is 9.0 MPa (2.0% scat
 
 - **Normal data from one population.** Real allowables use several material lots and test the distribution. The
   calculator assumes a normal distribution and one sample. It screens the data with the Anderson–Darling test and the
-  maximum normed residual test of CMH-17, but it does not fit a Weibull or lognormal distribution.
+  maximum normed residual test of CMH-17. It does not fit a Weibull or lognormal distribution.
 - **Knockdowns are inputs.** The temperature curve is a screening estimate for the family. Use handbook data or test
   data for the alloy, temper, product form and exposure time.
 - **Composites** follow CMH-17 practice, which includes environmental conditioning, lay-up and damage. Their
