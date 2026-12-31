@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { AFT, ALONG, ANGLES, DEPTHS, ROWS, RUNS, STATIONS, T_AIR, type Heat } from '../lib/game/heat.ts';
 import { NOZZLE_GLSL, POINTS, nozzleWay, readNozzle } from '../lib/game/nozzleread.ts';
-import { BURNT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, SURFACES, TEMPER, TEMPER_GLSL, glow, openTo, skinsOf, slopeFor, temperOf, type Has, type Skin } from '../lib/game/radiate.ts';
+import { BURNT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, TEMPER, TEMPER_GLSL, glow, openTo, skinsOf, slopeFor, surfaceOf, temperOf, type Has, type Skin, type Surface } from '../lib/game/radiate.ts';
 import { aftInsulOf, caseRi, type MotorDesign } from '../lib/game/motor.ts';
 import type { Materials } from './materials.ts';
 import { DISC } from './firelight.ts';
@@ -30,8 +30,8 @@ export function makeField() {
     uBars: { value: T_AIR }, // °C, what the steel of a support grid may have reached by now. Drawn, not calculated: see `warming`
     uRead: { value: 0 }, uRound: { value: new THREE.Vector2(20, 20) }, // the emissivity that is set in the infrared camera, or 0 for the temperature itself; what bare metal mirrors from below and from above, °C
   };
-  const skins = {} as Record<Has, { skin: Skin; eye: { value: THREE.Vector4 }; camera: { value: THREE.Vector4 }; metal: { value: number }; temper: { value: THREE.Vector2 } }>, stuff = new WeakMap<THREE.Material, Has>(), parts: THREE.Mesh[] = [];
-  const skin = (d: MotorDesign | null) => { for (const [k, s] of Object.entries(d ? skinsOf(d) : skinsOf({} as MotorDesign)) as [Has, Skin][]) { const q = (skins[k] ??= { skin: s, eye: { value: new THREE.Vector4() }, camera: { value: new THREE.Vector4() }, metal: { value: 0 }, temper: { value: new THREE.Vector2() } }), f = SURFACES[s]; q.skin = s; q.eye.value.set(f.fresh.eye, f.hot.eye, f.from, f.to); q.camera.value.set(f.fresh.camera, f.hot.camera, f.from, f.to); q.metal.value = +f.metal; q.temper.value.set(...temperOf(s)); } }; skin(null);
+  const skins = {} as Record<Has, { skin: Skin; surface: Surface; eye: { value: THREE.Vector4 }; camera: { value: THREE.Vector4 }; metal: { value: number }; temper: { value: THREE.Vector2 } }>, stuff = new WeakMap<THREE.Material, Has>(), parts: THREE.Mesh[] = [];
+  const skin = (d: MotorDesign | null) => { const of = d ?? ({} as MotorDesign); for (const [k, s] of Object.entries(skinsOf(of)) as [Has, Skin][]) { const f = surfaceOf(of, k), q = (skins[k] ??= { skin: s, surface: f, eye: { value: new THREE.Vector4() }, camera: { value: new THREE.Vector4() }, metal: { value: 0 }, temper: { value: new THREE.Vector2() } }); q.skin = s; q.surface = f; q.eye.value.set(f.fresh.eye, f.hot.eye, f.from, f.to); q.camera.value.set(f.fresh.camera, f.hot.camera, f.from, f.to); q.metal.value = +f.metal; q.temper.value.set(...temperOf(s)); } }; skin(null);
   /** The hottest so far. It goes on from the last time, and starts again when the time goes back or the motor changes. */
   const climb = (h: Heat, t: number, again: boolean) => { if (again || t < seen) { seen = 0; for (const a of top) a.fill(-273); } const n = Math.min(24, Math.max(1, Math.ceil((t - seen) / 0.3))); for (let i = 1; i <= n; i++) { const s = seen + (t - seen) * (i / n) ** 2.5; h.rowsAt(s, now[0]); h.nozzleAt(s, now[1]); now.forEach((a, k) => { const b = top[k]; for (let j = 0; j < a.length; j++) if (a[j] > b[j]) b[j] = a[j]; }); } seen = t; };
   const send = () => [u.uCase.value, u.uNoz.value].forEach((q, k) => { const o = data(q), a = now[k], b = top[k]; for (let j = 0; j < a.length; j++) { o[2 * j] = a[j]; o[2 * j + 1] = b[j]; } q.needsUpdate = true; });
@@ -59,10 +59,10 @@ export function makeField() {
     shine(open: number, hold: number, most = 100) { const T = this.hottest(), top = glow(T + 273)[0], k = Math.min(open, most / top); /* most: how far too bright it may be */ u.uGlow.value.set(T < 480 ? 0 : k, slopeFor(k * top, hold)); },
     /** The light, red, green and blue, that leaves the wall of the cone `far` of the way from the throat to the exit. */
     mouth(far = 0.6) { const s = u.uAx.value, x = s.y + (s.z - s.y) * (1 / 3 + (2 / 3) * far), T = readNozzle(now[1], data(path), (x - s.y) / (s.z - s.y), 0); return glow(T + 273).map((v) => v * 0.9) as [number, number, number]; },
-    /** The computed temperature at a point of a part, in the axes of the motor (m): °C now, and the hottest so far. The same sums as in the shader below. */
-    at(p: THREE.Vector3, k: Has): [now: number, top: number] {
-      const x = u.uAx.value, q = u.uRad.value, r = Math.hypot(p.y, p.z); if (k === 'bolts' || k === 'seal' || k === 'charge') return [u.uSoak.value, u.uSoak.value];
-      if (k !== 'case' && k !== 'insulation' && k !== 'coat') { if (p.x < 0) return [u.uSoak.value, u.uSoak.value]; const s = (p.x - x.y) / (x.z - x.y); return [now, top].map((a) => readNozzle(a[1], data(path), s, r)) as [number, number]; }
+    /** The computed temperature at a point of a part, in the axes of the motor (m): °C now, and the hottest so far. The same sums as in the shader below. `on`: the part that the piece belongs to: the metal boss and the end ring of a wound case take the heat of the case. */
+    at(p: THREE.Vector3, k: Has, on?: string): [now: number, top: number] {
+      const x = u.uAx.value, q = u.uRad.value, r = Math.hypot(p.y, p.z); if (k === 'charge' || on === 'plug') return [u.uSoak.value, u.uSoak.value];
+      if (k !== 'case' && k !== 'insulation' && k !== 'coat' && on !== 'case') { if (p.x < 0) return [u.uSoak.value, u.uSoak.value]; const s = (p.x - x.y) / (x.z - x.y); return [now, top].map((a) => readNozzle(a[1], data(path), s, r)) as [number, number]; }
       let d = (r - q.x) / (q.y - q.x), e = r; if (p.x < x.x) { e = q.y * Math.hypot((p.x - x.x) / x.w, r / q.y); d = (e - q.x) / (q.y - q.x); } const rim = p.x > 0 ? u.uAft.value : q.z, de = (e - rim) / (q.y - rim), an = data(u.uAngle.value), al = data(u.uAlong.value), f = ((((Math.atan2(p.z, p.y) / (2 * Math.PI)) % 1) + 1) % 1) * ANGLES, i = Math.floor(f) % ANGLES, j = (i + 1) % ANGLES, mix = (a: number, b: number, c: number) => a + c * (b - a);
       const l = Math.min(1, Math.max(0, (p.x - u.uReach.value.x) / (u.uReach.value.y - u.uReach.value.x))) * (ALONG - 1), n = Math.min(ALONG - 2, Math.floor(l)), a = (c: number) => mix(al[4 * n + c], al[4 * n + 4 + c], l - n), w = (c: number) => mix(an[2 * i + c], an[2 * j + c], f - Math.floor(f));
       return [now, top].map((t) => mix(mix(read(t[0], DEPTHS, d, Math.min(mix(w(0), w(1), a(1)), a(0))), read(t[0], DEPTHS, de, p.x > 0 ? AFT : RUNS), a(2)), read(t[0], DEPTHS, d, RUNS + 1), a(3))) as [number, number];
@@ -155,8 +155,8 @@ export const dropView = (root: THREE.Object3D) => root.traverse((o) => { const m
  */
 export function radiating(M: Materials, F: Field) {
   warming(M.grid, F);
-  cases.set(M, F); for (const [m, k] of [[M.case, 'case'], [M.closure, 'closure'], [M.rubber, 'insulation'], [M.wrap, 'wrap'], [M.graphite, 'insert'], [M.backing, 'backing'], [M.cone, 'cone'], [M.seal, 'seal'], [M.black, 'bolts'], [M.sleeve, 'insulation'], [M.filler, 'insulation']] as [THREE.MeshStandardMaterial, Has][]) { // a sleeve or a filler takes the heat of the insulation behind it: its own is not calculated
-    F.stuff.set(m, k); if (k === 'seal' || k === 'bolts') continue; const s_ = F.skins[k], tube = k === 'case' || k === 'insulation', at = tube ? 'caseF' : 'nozF', tints = k === 'case';
+  cases.set(M, F); for (const [m, k] of [[M.case, 'case'], [M.closure, 'closure'], [M.rubber, 'insulation'], [M.wrap, 'wrap'], [M.graphite, 'insert'], [M.backing, 'backing'], [M.cone, 'cone'], [M.seal, 'seal'], [M.black, 'bolts'], [M.pin, 'steel'], [M.steel, 'steel'], [M.sleeve, 'insulation'], [M.filler, 'insulation']] as [THREE.MeshStandardMaterial, Has][]) { // a sleeve or a filler takes the heat of the insulation behind it: its own is not calculated
+    F.stuff.set(m, k); if (k === 'seal' || k === 'bolts' || k === 'steel') continue; const s_ = F.skins[k], tube = k === 'case' || k === 'insulation', at = tube ? 'caseF' : 'nozF', tints = k === 'case';
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, F.u, { uSkin: s_.eye, uBare: s_.metal, uTemper: s_.temper });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMot, vMotN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMot = position; vMotN = normal;');
