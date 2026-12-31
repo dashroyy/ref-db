@@ -3,7 +3,7 @@
 //
 //   Codes    codeOf(design): the motor as a short text, without the words on its case. readShared(code): the motor again, every value held in its range, or null. shareBody(...): all that is sent
 //   Cards    readCard, readListing: what the service says, out of anything. What a newer service adds is left out, and a card with something wrong in it is left out whole
-//   Order    ranked(rows, sort, now): newest, most liked, this week. bestOf(rows, now): the design of the week that is over
+//   Order    ranked(rows, sort, now): newest, most liked, this week, for a fly-off that is over. bestOf(rows, now): the design of the week that is over
 //   Wait     heldUntil(codes, now): a motor for a contract of the running week is shared only once that week is over
 //   Limits   A_DAY, over(): how much one browser, one address and everyone together may do in a day. hiddenBy(reports). dropped(rows, most): what goes when the shelf is full
 //   Credit   builtOn(c), afterOf(c): whose motor a copy began as. readCredits, withCredit, creditOf: how a browser keeps that with a motor
@@ -16,6 +16,7 @@ import { linkOf, readLink } from './link.ts';
 import { readMark, type Mark } from './mark.ts';
 import type { MotorDesign } from './motor.ts';
 import { cleanName } from './naming.ts';
+import { readPurpose } from './purpose.ts';
 
 /** GAME: the longest name of a shared motor, in characters; the longest code of a design, in signs (a motor with a drawn port and a drawn nozzle has about 1,500); cards on one page; pages that can be turned. */
 export const MOST_NAME = 24, MOST_CODE = 4000, PAGE = 24, PAGES = 10;
@@ -42,8 +43,9 @@ export function readShared(code: unknown): MotorDesign | null {
 }
 
 /** What goes to the service when a motor is shared: the motor, its name, and the name and the logo of the company. Nothing else of the player or of the game. `key`: the random secret of this browser, so that only it can take the motor back.
- *  `after`: the motor that this one was built on, by its id alone: the service reads its name from its own books. `table`: the key of the company on the weekly table, if it has joined, because there its name is its own. */
-export const shareBody = (key: string, name: string, company: { name: string; mark: unknown }, d: MotorDesign, after: Credit | null = null, table = '') => ({ token: key, name: cleanName(name, MOST_NAME), company: cleanName(company.name), mark: readMark(company.mark), code: codeOf(d), ...(after ? { after: after.id } : {}), ...(table ? { table } : {}) });
+ *  `after`: the motor that this one was built on, by its id alone: the service reads its name from its own books. `table`: the key of the company on the weekly table, if it has joined, because there its name is its own.
+ *  `purpose`: what the motor answers, a contract or a fly-off (purpose.ts); a free design sends none. */
+export const shareBody = (key: string, name: string, company: { name: string; mark: unknown }, d: MotorDesign, after: Credit | null = null, table = '', purpose = '') => ({ token: key, name: cleanName(name, MOST_NAME), company: cleanName(company.name), mark: readMark(company.mark), code: codeOf(d), ...(after ? { after: after.id } : {}), ...(table ? { table } : {}), ...(readPurpose(purpose) ? { for: purpose } : {}) });
 
 /** A motor that is on the bench for a contract of the running week cannot be shared yet: nobody is given a motor whose points still count, as with the firings of other companies, which can be watched only once their week is over.
  *  `codes`: the contracts that this motor is for: the one on the bench, or those on the desk whose design is this same motor. Returns the Monday, 00:00 UTC, from which it can be shared, or 0 if it can be shared now.
@@ -55,19 +57,20 @@ export const HELD_SAYS = 'You can share this motor from Monday, when its contrac
 
 /** Whose motor a copy began as. */
 export interface Credit { id: string; name: string; company: string }
-/** One shared motor. `at`: when it was shared, ms. `built`: how many browsers have opened a copy. `hidden`: only its maker is told so. */
-export interface Card { id: string; name: string; company: string; mark: Mark; code: string; likes: number; built: number; at: number; after?: Credit; hidden?: true }
+/** One shared motor. `at`: when it was shared, ms. `built`: how many browsers have opened a copy. `hidden`: only its maker is told so. `for`: what it answers, a contract or a fly-off (purpose.ts); a free design, and every card of an older service, has none. */
+export interface Card { id: string; name: string; company: string; mark: Mark; code: string; likes: number; built: number; at: number; after?: Credit; hidden?: true; for?: string }
 /** One page of cards. `week`: the Monday of this week. `best`: the design of the week that is over. */
 export interface Listing { week: string; best: Card | null; rows: Card[]; more: boolean }
-export type Sort = 'new' | 'liked' | 'week';
-export const SORTS: [Sort, string][] = [['new', 'Newest'], ['liked', 'Most liked'], ['week', 'This week']];
+/** `fly`: the motors that were shared for a fly-off, once its week was over: the last week first. */
+export type Sort = 'new' | 'liked' | 'week' | 'fly';
+export const SORTS: [Sort, string][] = [['new', 'Newest'], ['liked', 'Most liked'], ['week', 'This week'], ['fly', 'Fly-off']];
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), 1e15) : 0);
 export function readCredit(v: unknown): Credit | null { const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, name = cleanName(o.name, MOST_NAME), company = cleanName(o.company); return isId(o.id) && name && company ? { id: o.id, name, company } : null; }
 /** A card out of anything. Every text is cut to its length and stays text; the logo and the motor go through their own readers. Null if it has no name, no company or no motor. */
 export function readCard(v: unknown): Card | null {
   if (!v || typeof v !== 'object') return null; const o = v as Record<string, unknown>, name = cleanName(o.name, MOST_NAME), company = cleanName(o.company), after = readCredit(o.after);
   if (!isId(o.id) || !name || !company || !readShared(o.code)) return null;
-  return { id: o.id, name, company, mark: readMark(o.mark), code: o.code as string, likes: count(o.likes), built: count(o.built), at: count(o.at), ...(after ? { after } : {}), ...(o.hidden === true ? { hidden: true } : {}) };
+  return { id: o.id, name, company, mark: readMark(o.mark), code: o.code as string, likes: count(o.likes), built: count(o.built), at: count(o.at), ...(after ? { after } : {}), ...(o.hidden === true ? { hidden: true } : {}), ...(readPurpose(o.for) ? { for: o.for as string } : {}) };
 }
 /** A page of cards out of anything, or null if it is none. A card twice is one. */
 export function readListing(v: unknown): Listing | null {
@@ -87,7 +90,7 @@ export const byLikes = (a: Placed, b: Placed) => b.likes - a.likes || byNewest(a
 /** When this week began: Monday 00:00 UTC, as for the weekly table. */
 export const weekStart = (now: number) => Date.parse(weekOf(dayAt(now)));
 /** The cards in the order of a page. "This week": those shared since Monday, the most liked first. */
-export function ranked<T extends Placed>(rows: readonly T[], sort: Sort, now: number): T[] { const from = weekStart(now); return sort === 'new' ? [...rows].sort(byNewest) : sort === 'liked' ? [...rows].sort(byLikes) : rows.filter((r) => r.at >= from).sort(byLikes); }
+export function ranked<T extends Placed>(rows: readonly T[], sort: Sort, now: number): T[] { const from = weekStart(now); return sort === 'new' || sort === 'fly' ? [...rows].sort(byNewest) : sort === 'liked' ? [...rows].sort(byLikes) : rows.filter((r) => r.at >= from).sort(byLikes); }
 /** The design of the week: the most liked of those that were shared in the last full week, Monday to Sunday (UTC). Of two with as many likes the one that was shared first. Without a like there is none. */
 export function bestOf<T extends Placed>(rows: readonly T[], now: number): T | null { const to = weekStart(now), from = to - 7 * DAY; return rows.filter((r) => r.at >= from && r.at < to && r.likes > 0).sort((a, b) => b.likes - a.likes || a.at - b.at || later(b.id, a.id))[0] ?? null; }
 

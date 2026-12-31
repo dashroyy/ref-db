@@ -8,7 +8,7 @@ import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, demandsIn, orderSteps, rea
 import type { MotorDesign } from './motor.ts';
 
 /** The call of the first firing of an order, what was measured then, and its points, 0 to 100. `v`: the version of the orders at that time (GENERATOR). The first players had no number: that was version 1. */
-export interface First { call: Call; was: Call; points: number; v?: number; /** The first motor had a fault from the shop: these are the numbers of the motor as drawn, and the points are those against them. */ drawn?: Call }
+export interface First { call: Call; was: Call; points: number; v?: number; /** The first motor had a fault from the shop: these are the numbers of the motor as drawn, and the points are those against them. */ drawn?: Call; /** What the gauges would have read at 20 °C, where every call starts: for the words that name what the call got wrong (callsaid.ts). An older call has none. */ at20?: Call }
 export interface Job { code: string; d: MotorDesign }
 /** `jobs`: the designs of the other orders, the last one first. `calls`: by the code of the order. */
 export interface Desk { code: string; jobs: Job[]; calls: Record<string, First> }
