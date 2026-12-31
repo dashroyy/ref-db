@@ -7,7 +7,8 @@ import { bandOf, makeFeaMesh, MOST_BANDS } from '../src/game/feamesh.ts';
 import { NAMES, STRAIN, amountOf, placeOf, says, scaleOf, spanOf } from '../src/game/feakey.ts';
 import { makeSolidRun, type Course } from '../src/game/solidrun.ts';
 import { mesher } from '../src/lib/game/fem.ts';
-import { field, peak, solidModel, type Show } from '../src/lib/game/plastic.ts';
+import { SHOWS, type Shot } from '../src/game/soliddesk.ts';
+import type { Show } from '../src/lib/game/plastic.ts';
 import { fire, LOOK_MOTOR } from '../src/lib/game/motor.ts';
 
 /** A tube of 4 × 3 elements, its bore at 50 and its wall as thick as asked. */
@@ -39,10 +40,11 @@ test('values are said with their units, and no strain is not a small one', () =>
 });
 
 test('without a worker the page works out a firing in slices, in the order of time, and keeps it', async () => {
-  const f = fire(LOOK_MOTOR, { tempC: 20 }); let c: Course, calls = 0, longest = 0; const run = makeSolidRun(() => calls++); c = run.of(LOOK_MOTOR, f); assert.ok(!c.done && !c.states.length); const until = Date.now() + 100000; let was = Date.now(); while (!c.done && Date.now() < until) { await new Promise((go) => setTimeout(go, 5)); longest = Math.max(longest, Date.now() - was); was = Date.now(); }
-  assert.ok(c.done && !c.none, `not ready: ${c.share}`); assert.ok(calls > 3); assert.equal(run.of(LOOK_MOTOR, f), c, 'worked out twice'); for (let i = 1; i < c.states.length; i++) assert.ok(c.states[i].t > c.states[i - 1].t); const m = c.m!, [a, b] = spanOf(m, c.states, 'vm'); assert.ok(a >= 0 && b > 300); const p = peak(m, c.states[5], 'vm')!; assert.ok(placeOf(p).length > 4 && field(m, c.states[5], 'vm')[p.at] === p.value); assert.ok(longest < 1500, `the page stood still for ${longest} ms`);
+  const f = fire(LOOK_MOTOR, { tempC: 20 }); let c: Course, calls = 0, longest = 0; const run = makeSolidRun(() => calls++); c = run.of(LOOK_MOTOR, f); assert.ok(!c.done && !c.shots.length); const until = Date.now() + 100000; let was = Date.now(); while (!c.done && Date.now() < until) { await new Promise((go) => setTimeout(go, 5)); longest = Math.max(longest, Date.now() - was); was = Date.now(); }
+  assert.ok(c.done && !c.none, `not ready: ${c.share}`); assert.ok(calls > 3); assert.equal(run.of(LOOK_MOTOR, f), c, 'worked out twice'); for (let i = 1; i < c.shots.length; i++) assert.ok(c.shots[i].t >= c.shots[i - 1].t); const [a, b] = spanOf(c.shots, 'vm'); assert.ok(a >= 0 && b > 300);
+  const body = c.body!, whole = (s: Shot) => { for (const q of SHOWS) { assert.equal(s.v[q].length, body.el.length); const p = s.top[q]; if (!p) continue; assert.ok(Math.abs(s.v[q][p.at] - p.value) <= 1e-6 * Math.abs(p.value) + 1e-9, `${q} ${s.t}`); assert.ok(placeOf(p).length > 4); } for (let i = 0; i < body.el.length; i++) assert.equal(Number.isNaN(s.v.plastic[i]), body.regions[body.region[i >> 3]].kind !== 'metal'); }; for (const s of [c.shots[0], c.shots[9], c.shots.at(-1)!]) whole(s); assert.ok(c.shots.some((s) => s.metal && s.metal.value > 300)); assert.equal(c.shots.at(-1)!.when, 'cold'); assert.ok(longest < 1500, `the page stood still for ${longest} ms`);
 });
-test('a firing that is no longer looked at is dropped, and begun anew when it is asked for again', async () => { const f = fire(LOOK_MOTOR, { tempC: 10 }), run = makeSolidRun(() => {}), a = run.of(LOOK_MOTOR, f); run.stop(); const n = a.states.length; await new Promise((go) => setTimeout(go, 60)); assert.equal(a.states.length, n); assert.notEqual(run.of(LOOK_MOTOR, f), a); run.stop(); });
+test('a firing that is no longer looked at is dropped, and begun anew when it is asked for again', async () => { const f = fire(LOOK_MOTOR, { tempC: 10 }), run = makeSolidRun(() => {}), a = run.of(LOOK_MOTOR, f); run.stop(); const n = a.shots.length; await new Promise((go) => setTimeout(go, 60)); assert.equal(a.shots.length, n); assert.notEqual(run.of(LOOK_MOTOR, f), a); run.stop(); });
 
 test('both places have the two views in their lists, and nothing that scores reads them', () => {
   const page = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'), at = (id: string) => { const i = page.indexOf(`id="${id}"`); return page.slice(i, page.indexOf('</select>', i)); }; for (const [id, vs] of [['v-studio', ['stress', 'strain']], ['v-range', ['fea-stress', 'fea-plastic']]] as const) for (const v of vs) assert.ok(at(id).includes(`value="${v}"`), v);

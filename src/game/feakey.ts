@@ -3,7 +3,8 @@ import { MOST_BANDS, OVER, REST, bandOf, type Scale } from './feamesh.ts';
 import { h } from './dom.ts';
 import { px } from './size.ts';
 import { minus, stepOf } from './stress.ts';
-import { field, type Peak, type Show, type SolidModel, type SolidState } from '../lib/game/plastic.ts';
+import type { Show } from '../lib/game/plastic.ts';
+import type { Shot, Top } from './soliddesk.ts';
 
 /** The strain is shown in fixed steps, each about twice the last, for every motor alike: so a colour always means the same, and the first stretch shows as well as a large one. */
 export const STRAIN = [0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05];
@@ -19,7 +20,7 @@ const few = (v: number) => String(+(100 * v).toPrecision(2)); // a strain in %, 
 export const amountOf = (q: Show, v: number) => (!Number.isFinite(v) ? '–' : q === 'use' ? `${minus(100 * v)}%` : q === 'plastic' ? (v < STRAIN[0] ? (v > 1e-7 ? 'under 0.01%' : 'none') : `${few(v)}%`) : q === 'temp' ? `${minus(v)} °C` : q === 'move' ? `${v < 0.1 ? v.toFixed(3) : v.toFixed(2)} mm` : `${minus(v)} MPa`);
 
 /** The lowest and the highest value of some states. */
-export function spanOf(m: SolidModel, states: readonly SolidState[], q: Show): [number, number] { let a = Infinity, b = -Infinity; for (const s of states) { const v = field(m, s, q); for (let i = 0; i < v.length; i++) { if (v[i] < a) a = v[i]; if (v[i] > b) b = v[i]; } } return a <= b ? [a, b] : [0, 1]; }
+export function spanOf(shots: readonly Shot[], q: Show): [number, number] { let a = Infinity, b = -Infinity; for (const s of shots) { const v = s.v[q]; for (let i = 0; i < v.length; i++) { if (v[i] < a) a = v[i]; if (v[i] > b) b = v[i]; } } return a <= b ? [a, b] : [0, 1]; }
 /** The scale of a quantity. The share of a limit and the strain have fixed ones. The others go from the lowest to the highest value, in round steps. */
 export function scaleOf(q: Show, [a, b]: [number, number]): Scale {
   if (q === 'plastic') return { edges: STRAIN, rest: true, past: true }; if (q === 'use') return { edges: Array.from({ length: 11 }, (_, i) => i / 10), rest: false, past: true };
@@ -44,4 +45,4 @@ export function makeKey() {
   };
 }
 /** "0.42% where the dome meets the tube, inside": the value and its place, for a row or a mark on the picture. */
-export const placeOf = (p: Peak) => `${p.place}${p.side && !/inside|outside/.test(p.place) ? `, ${p.side}` : ''}`;
+export const placeOf = (p: Pick<Top, 'place' | 'side'>) => `${p.place}${p.side && !/inside|outside/.test(p.place) ? `, ${p.side}` : ''}`;
