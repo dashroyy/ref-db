@@ -25,6 +25,7 @@ import { firm } from './company.ts';
 import { netOf, type Money } from '../lib/game/company.ts';
 import { phone } from './size.ts';
 import { reportScale } from './scalebar.ts';
+import { ASK_SAMPLE, AT_STAKE, SAMPLES } from '../lib/game/schools.ts';
 import { CONTRACT } from '../lib/game/contract.ts';
 import { medalAhead, type Loss, type Moment, type Step } from '../lib/game/next.ts';
 import { askable, blameOf, type Blame, type Evidence, type Tally } from '../lib/game/cause.ts';
@@ -113,7 +114,9 @@ export function makeRack(box: HTMLElement, hooks: RackHooks) {
     // while a cause is open, what would give it away waits: which check would have found it, the lesson about it, and the notes on an order of the campaign
     const wait = shut.length > 0, tells = (to: Place) => hooks.design(advice, to), counsel = wait && !took ? `Which check would have found ${shut.length > 1 ? 'them' : 'it'}, and what to change, is told with the cause.` : advice;
     const step = out.next((wait ? [] : lost).map((q) => (q.end === 'short' || q.end === 'undelivered' ? q.end : stories[q.i]!.cause))), stay = step.go === 'improve', on = stay ? button(step.button, () => hooks.design(advice), 'b-improve', true) : button(step.button, () => hooks.next(step), 'b-next', true);
-    const acts = h('div', { className: 'next' }, h('p', { id: 'next-t' }, h('b', {}, 'What next? '), step.text), h('div', { className: 'row acts' }, on, stay ? button('All contracts', () => hooks.next(null), 'b-next') : button('Improve this design', () => hooks.design(advice), 'b-improve'), button('Data sheet', hooks.sheet, 'b-sheet'), ...(out.share ? [copy] : []), ...(out.duel?.button ? [out.duel.button] : []))); on.setAttribute('aria-describedby', 'next-t');
+    // after the first contract of all: the sample with the cracked charge teaches what an inspection is for, by fire, and nobody was sent to it
+    const sample = lot.order.code === CONTRACT.code ? [h('p', { className: 'hint to-sample', 'data-k': 'sample' }, `${SAMPLES.cracked.see}: `, h('button', { type: 'button', className: 'textual', id: 'b-sample', textContent: SAMPLES.cracked.key, onclick: (e: Event) => e.currentTarget!.dispatchEvent(new CustomEvent(ASK_SAMPLE, { detail: 'cracked', bubbles: true })) }), `. ${AT_STAKE}`)] : [];
+    const acts = h('div', { className: 'next' }, h('p', { id: 'next-t' }, h('b', {}, 'What next? '), step.text), h('div', { className: 'row acts' }, on, stay ? button('All contracts', () => hooks.next(null), 'b-next') : button('Improve this design', () => hooks.design(advice), 'b-improve'), button('Data sheet', hooks.sheet, 'b-sheet'), ...(out.share ? [copy] : []), ...(out.duel?.button ? [out.duel.button] : [])), ...sample); on.setAttribute('aria-describedby', 'next-t');
     const sign = (m: Moment['mark']) => (m === 'company' ? firm().logo(28) : 'medal' in m ? medal(m.medal, 28) : badge(m.customer, 28)), news = out.moments.length ? [h('ul', { className: 'moments', 'aria-label': 'What it means for the company' }, ...out.moments.map((m) => h('li', {}, sign(m.mark), h('div', {}, h('b', {}, m.head), h('small', {}, m.text)))))] : [];
     const notes = !out.mission ? [] : wait ? [h('p', { className: 'hint' }, 'The notes on this contract speak of the motors that were lost, so they open with the cause.')] : out.mission;
     // the one line that decided it stands right under the medal, with its word: the rest of the story is further down, and a button goes there. While a cause is open it would give that away

@@ -101,7 +101,8 @@ import { dayOf, holds, resultOf, sameOrder, sentOf, shareText } from '../lib/gam
 import { curveIn } from '../lib/game/daycurve.ts';
 import { shop } from './workshop.ts';
 import { missionOf } from '../lib/game/missions.ts';
-import { ASK_CAMPAIGN, ASK_LESSON } from '../lib/game/schools.ts';
+import { ASK_CAMPAIGN, ASK_LESSON, ASK_SAMPLE } from '../lib/game/schools.ts';
+import { makeRangeFold } from './rangefold.ts';
 import type { Plan } from '../lib/game/plan.ts';
 import { growthOf, moneyOf, payOf, sayWeek, weekOf } from '../lib/game/company.ts';
 import { readMark } from '../lib/game/mark.ts';
@@ -361,12 +362,13 @@ function start() {
   const setMaking = (v: boolean) => { if (v === making) return; if (v) { show(''); if (exploded) setExplode(false); } making = v; document.body.dataset.make = v ? 'yes' : ''; if (v) { openWas = studio.section; setSection(false); } else { if (openWas && !studio.section) setSection(true); openWas = null; } if (D.paint || D.name || firm().name) studio.restyle(worn()); select(v ? null : item); };
   /** Expert is on (depth.ts): only then the page has anything about the resonance of the chamber. */
   const deep = () => document.body.dataset.depth !== 'simple'; let inMotor = () => {}; // inMotor: the choices under Show that look inside the motor
+  let rangeFold: ReturnType<typeof makeRangeFold> | null = null;
   const go = (tab: typeof mode | 'make') => {
     if (tab === 'range' && noCard()) return; if (tab === 'range') inMotor(); if (tab !== 'studio') panel.away(); /* a note on where the design came from has done its work */
     const m = tab === 'make' ? 'studio' : tab; panel.picker.leave(); endLost(); rack.hide(); watched = null; cue('tab'); sound.at(m === 'range'); setMaking(tab === 'make'); if (mode === 'studio' && view !== 'normal') { setView('normal', false); home(false); }
     mode = m; document.body.dataset.mode = m; document.body.dataset.show = ''; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     eye.limits(m === 'studio' ? (stress.on ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd), m === 'studio' ? 9 : 60); ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
-    autoScale(false); if (m === 'range') { warned = null; sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); range.people.enter(); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); } verdict('', '');
+    autoScale(false); if (m === 'range') { warned = null; sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); range.people.enter(); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); rangeFold?.enter(whose() === 'contract'); } verdict('', '');
     if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
     setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; tips.close(); making_.show(making); hallView.tell(); if (making) hallView.hall?.folk.enter(); hallView.follow(); limits(hallView.on); if (making) setTimeout(() => tips.tell('make'), 400); aimAt(hallView.on ? 'hall.near' : making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
@@ -872,7 +874,7 @@ function start() {
   };
   $('x-temp').addEventListener('input', () => { setTemp(null); if (firing) clear(); else chart(); }); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-temp]')) b.onclick = () => { setTemp(+b.dataset.temp!); clear(); };
   { let was = ''; $('w-sky').addEventListener('input', () => { const on = $<HTMLSelectElement>('w-sky').value === '1', q = $<HTMLInputElement>('w-wet'); if (on !== q.disabled) { if (on) was = q.value; q.value = on ? '95' : was || '50'; q.disabled = $<HTMLInputElement>('w-wet-o').disabled = on; for (const n of ['input', 'change']) q.dispatchEvent(new Event(n, { bubbles: true })); } world(); }); } // in the rain the air is damp: the smoke model reads it from there. Afterwards the player's own value comes back
-  for (const id of ['w-hour', 'w-wind']) $(id).addEventListener('input', world); for (const id of ['x-cracks', 'x-depth', 'x-weld', 'x-wear', 'x-erosion']) $(id).addEventListener('change', () => { if (firing) clear(); });
+  for (const id of ['w-hour', 'w-wind']) $(id).addEventListener('input', world); rangeFold = makeRangeFold(); rangeFold.restore(); /* the weather of the last visit, and the folds of the range */ for (const id of ['x-cracks', 'x-depth', 'x-weld', 'x-wear', 'x-erosion']) $(id).addEventListener('change', () => { if (firing) clear(); });
   const kmText = showBox('x-km', 1), airText = () => { const p = airAt(height()).p; $('air-any').hidden = $<HTMLSelectElement>('x-air').value !== 'any'; num('air-says', `${p < 0.01 ? (1000 * p).toFixed(p < 0.001 ? 2 : 1) + ' kPa' : `${p.toFixed(3)} MPa`} outside.${height() ? ' The jet swells and the thrust grows. A real stand does this in a chamber that is pumped down. The picture around it stays the same.' : ''}`); }; kmText(); airText(); document.querySelector('label[for=x-air]')!.replaceChildren(...term('Outside pressure', 'The pressure of the air around the motor. High up it is lower, so the jet pushes harder and spreads wider. The chamber pressure hardly changes.'));
   $('x-air').addEventListener('change', () => { airText(); if (firing) clear(); else { chart(); tellStats(); } }); $('x-km').addEventListener('input', () => { airText(); if (firing) clear(); else chart(); });
   $('b-range').onclick = () => { if (noCard()) return; go('range'); setShot('own'); cameAt = performance.now(); toStage(); };
@@ -1140,6 +1142,7 @@ function start() {
   }), toLesson = (key: string) => { if (mode !== 'studio') go('studio'); panel.learn(key); }, files = makeFiles({ bench: toLesson }), learn = makeLearn(toLesson, files.open);
   // the three schools point to each other (schools.ts): a card of the campaign asks for its lesson, and a finished lesson for the campaign
   document.addEventListener(ASK_LESSON, (e) => { for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close(); toLesson((e as CustomEvent<string>).detail); }); document.addEventListener(ASK_CAMPAIGN, () => board.open('campaign'));
+  document.addEventListener(ASK_SAMPLE, (e) => { const v = (e as CustomEvent<string>).detail; if (v !== 'cracked' && v !== 'weld') return; for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close(); if (mode !== 'range') go('range'); if (mode !== 'range') return; rack.hide(); rangeFold?.sample(); setShot(v); $('b-fire').focus({ preventScroll: true }); say(`The ${v === 'cracked' ? 'sample with the cracked charge' : 'sample with the missed weld flaw'} stands on the range. Nothing is at stake.`); });
   shop().on(() => { known = null; tellFirm(); panel.priced(); summary(true); making_.update(); if (mode === 'range') tellCall(); }); // a machine more or less, or the switch in the sandbox: another price, other days, the same motor
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
   // the first visit: the tour, then the bench with its order and one blue key. The hints come later, one at a time, each at its place

@@ -109,7 +109,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
       </aside>
       <aside class="left range" aria-label="Firing">
         <div class="roll">
-        <h2>Motor to fire</h2>
+        <details class="sec fold" id="shots-fold" open><summary><span>Motor to fire</span><small id="shots-now"></small></summary>
         <fieldset>
           <legend class="sr">Motor to fire</legend>
           <label><input type="radio" name="shot" id="s-own" value="own" checked /><span id="own-name">Your contract motor</span></label>
@@ -119,6 +119,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
           <label><input type="radio" name="shot" id="s-weld" value="weld" /><span>Sample, missed weld flaw<small>0.65 mm deep in a 1.2 mm wall</small></span></label>
         </fieldset>
         <div id="guest-more" hidden><p class="hint" id="guest-say"></p><div class="row"><button type="button" id="b-guest-list">Back to the list</button><button type="button" id="b-guest-copy">Open in the sandbox</button></div></div>
+        </details>
         <h2>Conditioning</h2>
         <p id="temp-set" hidden></p>
         <div id="call-help" hidden></div>
@@ -141,11 +142,12 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
             <div class="field"><label for="x-erosion-o">Erosive burning</label><input type="text" id="x-erosion-o" autocomplete="off" title="You can type a sum, such as 20 + 2*5" /><span>×</span><input id="x-erosion" type="range" aria-label="Erosive burning" min="0" max="2" step="0.1" value="1" /></div>
           </div>
         </div>
-        <h2>Weather</h2>
+        <details class="sec fold" id="weather-fold" open><summary><span>Weather</span><small id="weather-now"></small></summary>
         <div class="field pick"><label for="w-hour">Time of day</label><select id="w-hour"><option value="0" selected>Night</option><option value="1">Dusk</option><option value="2">Day</option></select></div>
         <div class="field pick"><label for="w-sky">Sky</label><select id="w-sky" title="Rain sets the humidity of the air to 95 %, which makes the smoke thicker. It does not change what the motor does"><option value="0" selected>Dry</option><option value="1">Rain</option></select></div>
         <div class="field"><label for="w-wind-o">Wind</label><input type="text" id="w-wind-o" autocomplete="off" title="You can type a sum, such as 20 + 2*5" /><span>m/s</span><input id="w-wind" type="range" aria-label="Wind" min="0" max="8" step="0.5" value="1" /></div>
         <div class="field"><label for="w-wet-o">Humidity of the air</label><input type="text" id="w-wet-o" autocomplete="off" title="You can type a sum, such as 20 + 2*5" /><span>%</span><input id="w-wet" type="range" aria-label="Humidity of the air" min="0" max="100" step="5" value="50" /></div>
+        </details>
         </div>
         <div class="act"><div id="call" hidden></div><button type="button" id="b-hurry" aria-pressed="false" hidden>Run through the burn</button><button type="button" id="b-skip" data-icon="heat" hidden>Watch the heat soak out</button><button type="button" id="b-replay" data-icon="replay" disabled>Replay in slow motion</button><button type="button" id="b-fire" class="main" data-icon="fire" title="Fire (space bar)">Fire</button><button type="button" id="b-batch" class="main" data-icon="batch" hidden>Deliver the batch</button></div>
       </aside>
@@ -964,4 +966,6 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .path-how { display: block; margin-top: 0.3rem; font-size: var(--small); } .path-how[hidden] { display: none; }
   /* the three schools point to each other (schools.ts) */
   .school-map { margin: 1.2rem 0 0; } .school-map > summary { font-weight: 600; } .lessons.map { margin-top: 0.6rem; } .lessons.map .none { display: flex; align-items: baseline; gap: 1.2rem; padding: 0.9rem 0.8rem; border-bottom: 1px solid var(--line); color: var(--muted); } .lessons.map .none small, .lessons.map button small { display: block; } .for-customer { margin: 0.8rem 0 0; } .pages.practise .textual { text-align: left; }
+  /* the range: the sample motors and the weather fold behind their headings on a contract (rangefold.ts) */
+  .sec.fold > summary { cursor: pointer; } .sec.fold > summary small { margin-left: auto; color: var(--muted); font: 400 var(--small) var(--ui); } .sec.fold[open] > summary small { display: none; }
 </style>

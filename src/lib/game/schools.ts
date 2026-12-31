@@ -22,3 +22,5 @@ export interface Stop { m: Mission; what: string; lesson: Lesson | null; n: numb
 export const mapOf = (done: readonly string[]): Stop[] => MISSIONS.map((m) => { const p = practiceOf(m); return { m, what: DECISIONS[m.phase].what, lesson: p?.lesson ?? null, n: p?.n ?? 0, done: !!p && done.includes(p.lesson.key) }; });
 /** The names of the two events by which a page of another part is asked for, so that no part needs the other's hooks: the lesson by its key, and the campaign. The page (looktest.ts) listens. */
 export const ASK_LESSON = 'refdb-lesson', ASK_CAMPAIGN = 'refdb-campaign';
+/** The same for a sample motor of the range, by its key: 'cracked' (six cracks in the charge) or 'weld' (a flaw that the inspection missed). They teach a flaw by fire, and nobody was sent to them. */
+export const ASK_SAMPLE = 'refdb-sample', SAMPLES = { cracked: { see: 'See what a crack in the charge does', key: 'fire the cracked sample' }, weld: { see: 'See what a missed flaw in the case does', key: 'fire the sample with the weld flaw' } } as const, AT_STAKE = 'Nothing is at stake.';
