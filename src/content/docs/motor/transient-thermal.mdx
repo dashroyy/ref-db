@@ -31,7 +31,7 @@ to steady state. It heats and cools in transients. Three problems occur frequent
   the heat. The propellant itself takes days. Thus a thermocouple on the case tells very little about the grain, and
   MEOP depends on the grain.
 - **Fast heating causes gradients.** When heat arrives faster than it can spread, the surface and the core can have a
-  difference of hundreds of degrees, with the related thermal stresses and strains.
+  difference of hundreds of degrees. This causes thermal stresses and strains.
 
 ## Lumped capacitance: one temperature
 
@@ -56,8 +56,8 @@ cylinder, and $R/3$ for a sphere.
 - **$h$ is usually the least accurate input.** Typical film coefficients are 2–25 W/m²K for free convection in air,
   25–250 for forced air, and up to tens of thousands for liquids and boiling. Combustion gas inside a motor gets to
   thousands, with the highest values at the nozzle throat. The Bartz correlation is the usual estimate:
-  [Nozzle design](../nozzle/#where-the-heat-goes) says how far it can be trusted, and how much radiation adds. Radiation has
-  an equivalent $h_r = \varepsilon\sigma\,(T_s^2 + T_\infty^2)(T_s + T_\infty)$.
+  [Nozzle design](../nozzle/#where-the-heat-goes) says how far you can trust it, and how much radiation adds. Radiation
+  has an equivalent $h_r = \varepsilon\sigma\,(T_s^2 + T_\infty^2)(T_s + T_\infty)$.
 
 ## When one temperature is not enough: the Biot number
 
@@ -207,8 +207,8 @@ the table for a measurement: measure the emissivity of the real surface.
 
 ### 1: A thin case follows the weather
 
-This is the 1.377 mm steel case from [case sizing](../case-sizing/#worked-example), alone, in still air
-($h \approx 8$ W/m²K), when the air temperature increases from 20 °C to 40 °C. Use the **Thin case, weather** preset.
+This is the 1.377 mm steel case from [case sizing](../case-sizing/#worked-example), alone, in still air ($h \approx 8$
+W/m²K). The air temperature increases from 20 °C to 40 °C. Use the **Thin case, weather** preset.
 
 - $Bi = 8 \times 0.001377 / 43 = 2.6 \times 10^{-4}$. The case is fully lumped.
 - $\tau = 7850 \times 480 \times 0.001377 / 8 = 649$ s, approximately **11 minutes**.
@@ -265,7 +265,7 @@ liner is.
 ## Where this stops
 
 - **Heating from the outside in flight.** The heat transfer coefficient and the recovery temperature of aerodynamic
-  heating are on [External heating](../external-heating/), which uses this solver for the case and its external
+  heating are on [External heating](../external-heating/). That page uses this solver for the case and its external
   insulation.
 - **Constant properties.** Conductivity and specific heat change with temperature, and polymers decompose.
 - **Perfect contact.** Real joints between layers have a contact resistance. At bolted and pressed interfaces, this
@@ -284,13 +284,13 @@ liner is.
   different from its maximum for years.
 - **Specify the conditioning fully:** the temperature, the tolerance, the minimum soak time, and where to measure the
   temperature. Measure it on the grain or in a representative dummy, not on the case.
-- **Give the warm-up of a cold motor in the handling procedure.** Keep the motor closed in its container or bag while
-  it warms. Open the container or bag only when the case sensor reads above the hall dew point, plus a margin. Until
-  then, keep the joints, the sealing faces, the connectors and the ports closed. For condensation on the outside, the
-  case surface is the temperature that counts. The bore warms last. Keep a closure or port that opens to the bore
-  closed until the bore is also above the dew point. In the animation, the bore is still at about −20 to −5 °C when the
-  case passes the dew point (computed here). This is physics and general practice: the programme procedure governs. A
-  pressure-decay check on a case that still warms also drifts: see
+- **Give the warm-up of a cold motor in the handling procedure.** Keep the motor closed in its container or bag while it
+  warms. Open the container or bag only when the case sensor reads above the hall dew point, plus a margin. Until then,
+  keep the joints, the sealing faces, the connectors and the ports closed. For condensation on the outside, the
+  temperature of the case surface is the important one. The bore warms last. Keep a closure or port that opens to the
+  bore closed until the bore is also above the dew point. In the animation, the bore is still at approximately −20 to
+  −5 °C when the case passes the dew point (computed here). This is physics and general practice: the programme procedure
+  governs. A pressure-decay check on a case that still warms also drifts: see
   [Pressure decay, done correctly](../../make/leak-testing/#pressure-decay-done-correctly).
 - **Put thermocouples where the peaks are** (behind the liners, at the seals and at the bondlines), and continue to
   record after burnout. The important peak can be ten minutes later.

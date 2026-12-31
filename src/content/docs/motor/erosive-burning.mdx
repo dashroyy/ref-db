@@ -27,9 +27,9 @@ it is not:
   so at the nozzle end, all the gas of the grain flows through the port. The pressure falls along the port.
 - **Fast gas makes the propellant burn faster.** This is **erosive burning**. More gas gives a higher pressure, and the
   pressure amplifies the change by $1/(1-n)$.
-- **The case and the forward closure see the head-end pressure.** It is higher than the pressure of the uniform model.
+- **The case and the forward closure get the head-end pressure.** It is higher than the pressure of the uniform model.
   MEOP must include the difference.
-- **The nozzle end burns back faster.** It reaches the case first, so the insulation there sees the hot gas for longer.
+- **The nozzle end burns back faster.** It reaches the case first, so the insulation there is in the hot gas for longer.
 - **The pressure drop pushes the grain toward the nozzle.** The bond carries this load at ignition.
 
 The effects are largest at ignition, when the port is smallest. As the port opens, the flow slows down and the effects
@@ -38,7 +38,7 @@ go away.
 ## The intuition: wind on a fire
 
 <Analogy title="Blowing on a campfire">
-  Blow across a campfire, and the wood burns faster. The moving air pushes the flame closer to the wood and stirs the
+  If you blow across a campfire, the wood burns faster. The moving air pushes the flame closer to the wood and stirs the
   hot gas, so more heat gets into the wood. In a motor, the gas that flows along the port does the same to the burning
   surface. The faster the flow, the thinner the layer of hot gas between the flame and the propellant, and the more
   heat reaches the surface.
@@ -93,12 +93,12 @@ at the end of the port, as the area ratio of a nozzle does. For $\gamma = 1.2$:
 | 4 | 0.15 | 2.6% | 1.013 |
 | 6 | 0.10 | 1.2% | 1.006 |
 
-- **The stagnation pressure falls too.** The gas in the port must speed up each new part of gas that the grain adds,
-  and this costs pressure. At a ratio of 2, the nozzle sees 5% less than the head end.
+- **The stagnation pressure falls too.** The gas in the port must speed up each new part of gas that the grain adds, and
+  this costs pressure. At a ratio of 2, the nozzle gets 5% less than the head end.
 - **At a ratio of 1, the port chokes at its end.** Then the port, not the throat, controls the flow. Keep well clear of
   this.
 - **The thrust comes from the nozzle pressure, the case load from the head-end pressure.** The difference is small for
-  the thrust, but it goes straight into MEOP.
+  the thrust, but it goes directly into MEOP.
 
 ### The real flow in the port
 
@@ -165,8 +165,7 @@ For the propellant of the grain page at 2.66 MPa ($r_0 = 5.70$ mm/s) in an 80 mm
 
 <Aside type="caution" title="Use a correlation inside its data">
   Mukunda and Paul checked their law with firings of motors that had ports of 20 to 90 mm. Kibbey (2014) compared
-  erosive-burning models with the large booster motors of the Space Shuttle and its successor, which have ports of
-  about 1.5 m. Models fitted on small motors, the Lenoir–Robillard model among them, predicted much more erosive
+  erosive-burning models with the large booster motors of the Space Shuttle and its successor, which have ports of approximately 1.5 m. Models fitted on small motors, the Lenoir–Robillard model among them, predicted much more erosive
   burning than these motors showed. For a real design, fit the law to firings of your own propellant at your own
   scale.
 </Aside>
@@ -188,8 +187,8 @@ For the propellant of the grain page at 2.66 MPa ($r_0 = 5.70$ mm/s) in an 80 mm
 
 - **A neutral or regressive grain:** the spike at ignition is the peak of the burn. It adds directly to MEOP.
 - **A progressive tube:** the uniform model has its peak at the end of the burn. Erosive burning gives a hump at
-  ignition, at a lower pressure, and the peak at the end can be a little lower, because the nozzle end has already
-  stopped burning. MEOP does not change, but the aft insulation does (below).
+  ignition, at a lower pressure. The peak at the end can be a little lower, because the nozzle end has already stopped
+  burning. MEOP does not change, but the aft insulation does (below).
 - **Temperature:** the erosive ratio changes with the burn rate. Check the allowance at the hot and the cold end of
   the firing range.
 - **In the MEOP build-up,** enter the allowance as "Other" in the
@@ -198,15 +197,15 @@ For the propellant of the grain page at 2.66 MPa ($r_0 = 5.70$ mm/s) in an 80 mm
 
 ### The head end and the nozzle
 
-- **The case, the forward closure and the igniter see the head-end pressure.** Measure the pressure for MEOP at the
-  head end.
+- **The case, the forward closure and the igniter get the head-end pressure.** Measure the pressure for MEOP at the head
+  end.
 - **The thrust comes from the stagnation pressure at the nozzle,** which is lower. In a firing, c\* calculated from
   the head-end pressure is a little too high early in the burn ([Static firing](../../verify/static-firing/)).
 
 ### The aft end burns through first
 
-- **The nozzle end reaches the case first.** It burns back faster, so the insulation at the aft end sees the hot gas
-  for longer, and the gas there is the fastest in the motor. Size the aft insulation for its own exposure time
+- **The nozzle end reaches the case first.** It burns back faster, so the insulation at the aft end is in the hot gas
+  for longer. The gas there is also the fastest in the motor. Size the aft insulation for its own exposure time
   ([Insulation](../insulation/#exposure-time-sets-the-thickness)).
 - **With no erosive burning, the reverse is true.** The pressure at the nozzle end is lower, so that end burns a
   little more slowly and reaches the case last.
@@ -233,7 +232,7 @@ $$
 
 The push above takes the port as a fixed shape. At a slot in a segmented or slotted grain, that can be wrong. The grain
 behind the slot can be a step into fast gas. Then the pressure on the face of the slot is higher than the pressure on
-the bore. The difference turns the end of the grain into the port. The port is then narrower at that station, the
+the bore. The difference rotates the end of the grain into the port. The port is then narrower at that station, the
 pressure drop is larger, and the grain end moves further.
 
 The movement can stop, or it can continue. One flow run and one stress run cannot show which of the two occurs.
@@ -295,11 +294,11 @@ termination. Push **Load worked example** for the long tube, and then the **Star
    $2.663 \times 10^6 / (1540 \times 1.902) = 909$ kg/m²·s, almost twice the threshold. With $r_0 = 5.70$ mm/s,
    $g_0 = 909 / (1770 \times 0.00570) = 90.0$, $Re_0 = 9500$ and $g = 90.0 \times 9.50^{-0.125} = 68.0$. So
    $\eta = 1 + 0.023\,(68.0^{0.8} - 35^{0.8}) = 1.28$: the propellant at the nozzle end burns 28% faster.
-4. **At ignition,** the calculator also includes the higher pressure that this gives. It puts the head end at
-   3.20 MPa, 20% above the 2.66 MPa of the uniform model. The port flow alone gives 7%, and erosive burning gives the
-   rest. Erosive burning starts at 53% of the length, and $\eta = 1.33$ at the nozzle end.
+4. **At ignition,** the calculator also includes the higher pressure that this gives. It gives 3.20 MPa at the head end,
+   20% above the 2.66 MPa of the uniform model. The port flow alone gives 7%, and erosive burning gives the rest.
+   Erosive burning starts at 53% of the length, and $\eta = 1.33$ at the nozzle end.
 5. **Through the burn,** the hump at ignition goes away as the port opens at the nozzle end. The nozzle end reaches the
-   case at 4.70 s and the head end at 5.05 s, so the aft insulation sees the gas for 0.35 s longer: 7% of the burn.
+   case at 4.70 s and the head end at 5.05 s. Thus the aft insulation is in the gas for 0.35 s longer: 7% of the burn.
    The peak at the end of the burn is 6.72 MPa, 4% below the uniform model, because the nozzle end has stopped burning.
    This progressive grain does not need a higher MEOP.
 6. **The push on the grain** at ignition: the pressure falls 0.37 MPa along the port, which puts 4.7 kN on the grain

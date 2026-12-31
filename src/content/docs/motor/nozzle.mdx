@@ -15,7 +15,7 @@ import Adv from '../../../components/Adv.astro';
 import Problems from '../../../components/Problems.astro';
 
 <div class="glance">
-  <div><b>In one line</b>The throat sets the chamber pressure, the exit cone turns that pressure into speed, and every part must keep its shape in the hottest and fastest gas in the motor for the whole burn.</div>
+  <div><b>In one line</b>The throat sets the chamber pressure, and the exit cone turns that pressure into speed. For the whole burn, every part must keep its shape in the hottest and fastest gas in the motor.</div>
   <div><b>Before this</b><a href="../insulation/">Internal insulation and ablative liners</a></div>
   <div><b>Leads to</b><a href="../../joints/bolted-joints/">Bolted joints</a>, for the nozzle joint</div>
 </div>
@@ -23,9 +23,9 @@ import Problems from '../../../components/Problems.astro';
 ## Why this matters
 
 The nozzle makes the thrust, and it has the worst conditions in the motor. At the throat, the gas is at approximately
-3000 K, it moves at the speed of sound, and it carries droplets of aluminium oxide that blast the surface. The throat
-must keep its size, because the chamber pressure depends on it. Many motor failures start in the nozzle: a throat
-insert that cracks or is ejected, a liner that erodes through, or hot gas that gets to a joint seal.
+3000 K and moves at the speed of sound. It carries droplets of aluminium oxide that blast the surface. The throat must
+keep its size, because the chamber pressure depends on it. Many motor failures start in the nozzle: a throat insert that
+cracks or is ejected, a liner that erodes through, or hot gas that gets to a joint seal.
 
 For the hardware designer, the nozzle is also a set of structural parts: a housing that bolts to the aft closure or
 the boss, liners that must stay bonded while they char, and an exit cone that the gas pushes forward. This page
@@ -60,7 +60,7 @@ under heat and pressure all go into the pressure and thrust predictions.
 ## The exit cone: from pressure to speed
 
 Downstream of the throat, the gas expands and speeds up. For ideal one-dimensional flow with a constant ratio of
-specific heats $\gamma$, the area ratio sets the exit Mach number $M_e$, and the Mach number sets the exit pressure:
+specific heats $\gamma$, the area ratio sets the exit Mach number $M_e$. The Mach number then sets the exit pressure:
 
 $$
 \varepsilon = \frac{A_e}{A_t} = \frac{1}{M_e}\left[\frac{2}{\gamma+1}\left(1 + \frac{\gamma-1}{2}M_e^2\right)\right]^{\frac{\gamma+1}{2(\gamma-1)}}
@@ -121,14 +121,15 @@ $$
 
 For the 300 mm motor's nozzle ($\varepsilon = 8$, 15°) at sea level, the jet starts to leave the wall when the chamber
 pressure falls below 2.17 MPa. The exit pressure is then 0.36 times the ambient pressure. The 0.4 line warns a little
-sooner, at 2.40 MPa. Below an area ratio of about 5 it is the other way round: at $\varepsilon = 3$ the jet leaves below
-0.70 MPa, and the 0.4 line is at 0.62 MPa. The two are close enough for 0.4 to be a good first screen.
+sooner, at 2.40 MPa. Below an area ratio of approximately 5, the opposite is true: at $\varepsilon = 3$ the jet leaves
+below 0.70 MPa, and the 0.4 line is at 0.62 MPa. The two are close enough for 0.4 to be a good first screen.
 
 **The thrust after separation.** The thrust formula above is for a cone that flows full. Below the separation pressure
 it gives **too little** thrust, because its pressure term keeps growing: it lets the outside air pull back the whole
-cone. In a separated nozzle the jet makes a shorter cone. From the point where it leaves, the pressure on the wall
-climbs back to 0.95 times the ambient pressure over a short distance and stays near it, so the rest of the cone adds
-almost nothing and takes almost nothing. The monograph adds up the thrust in these parts (its equations 66 to 67). For the same nozzle:
+cone. In a separated nozzle the jet makes a shorter cone. From the point where the jet leaves, the pressure on the wall
+increases to 0.95 times the ambient pressure over a short distance, and stays near it. Thus the rest of the cone adds
+almost nothing and takes almost nothing. The monograph adds up the thrust in these parts (its equations 66 to 67). For
+the same nozzle:
 
 | Chamber pressure | Jet leaves at the area ratio | $C_F$, full flow | $C_F$, separated | Thrust |
 | --- | --- | --- | --- | --- |
@@ -201,9 +202,9 @@ comparison of shapes and not for a real motor.
 | 4 nozzles, straight | 1.7% | 5.7% | 17.10 kN | 5.4% | 1115 mm | 18.0 kg |
 | Submerged by 40 mm | 1.7% | 4.0% | 17.24 kN | 2.6% | 1212 mm | 18.9 kg |
 
-The gain is in length and mass, and the price is in thrust, erosion, work and heat. Thus a contoured cone is the first step when
-the length is limited, several nozzles or a submerged one are for a motor that must be very short, and the straight cone
-stays the cheapest.
+The gain is in length and mass, and the price is in thrust, erosion, work and heat. Thus a contoured cone is the first
+step when the length is limited. Several nozzles or a submerged one are for a motor that must be very short. The
+straight cone stays the cheapest.
 
 ## Where the heat goes
 
@@ -219,8 +220,9 @@ for the change of properties across the boundary layer. Three results are import
 
 - **The throat is the hottest place.** Away from it, $h$ falls approximately as $(A_t/A)^{0.9}$: at the exit of an
   $\varepsilon = 8$ cone it is 15% of the throat value.
-- **Pressure costs heat.** $h$ increases as $p_c^{0.8}$: twice the pressure gives 1.74 times the heat transfer.
-- **Small nozzles have it worse.** $h$ increases as $D_t^{-0.2}$, and a small throat has less material to absorb the
+- **More pressure gives more heat.** $h$ increases as $p_c^{0.8}$: twice the pressure gives 1.74 times the heat
+  transfer.
+- **Small nozzles get more heat.** $h$ increases as $D_t^{-0.2}$, and a small throat has less material to absorb the
   heat.
 
 <NozzleSection />
@@ -230,10 +232,10 @@ compared it with measurements later. At the throat and in the exit cone, 70 to 1
 so the result is on the safe side there. At the wall of a wide chamber, nearly twice the calculated heat was measured.
 
 **Radiation comes on top.** The formula counts only the heat that the flow brings to the wall. But the hot gas and its
-particles also glow. At the throat this is little against the flow. In the entrance of the nozzle it is normally 25 to 50%
-of the heat (NASA SP-8115, p. 106), and in the chamber it was measured at two to three times the heat of the flow (NASA
-SP-8093, p. 35). Thus do not scale the heat at the throat down with the area to size the insulation of the case: that
-gives much too little.
+particles also glow. At the throat this is little against the flow. In the entrance of the nozzle, the radiation is
+normally 25 to 50% of the heat (NASA SP-8115, p. 106). In the chamber, it was measured at two to three times the heat of
+the flow (NASA SP-8093, p. 35). Thus do not scale the heat at the throat down with the area to size the insulation of
+the case: that gives much too little.
 
 Two more mechanisms remove material from a carbon throat. **Chemical erosion:** the oxidising species in the exhaust
 (water vapour, carbon dioxide and the OH radical) react with the hot carbon surface. This is usually the main
@@ -276,11 +278,11 @@ $$
 q_r = \varepsilon\,\sigma_{SB}\,\left(T_c^4 - T_w^4\right)
 $$
 
-with the temperatures in kelvin and $\sigma_{SB} = 5.67 \times 10^{-8}$ W/m²K⁴. The effective emissivity $\varepsilon$ is near
-1 for a large motor at a high pressure. A value of 0.2 was found in small motors at a low pressure (NASA SP-8093, p. 35). In
-the entrance, 0.8 covers all the heat that the flow does not bring. At the back of a submerged nozzle, nearly all the heat is
-radiation: use 1 there (NASA SP-8115, p. 106). Radiation does not depend on the speed of the gas. So it counts where the
-flow is slow, below about Mach 0.8.
+with the temperatures in kelvin and $\sigma_{SB} = 5.67 \times 10^{-8}$ W/m²K⁴. The effective emissivity $\varepsilon$
+is near 1 for a large motor at a high pressure. A value of 0.2 was found in small motors at a low pressure (NASA
+SP-8093, p. 35). In the entrance, 0.8 covers all the heat that the flow does not bring. At the back of a submerged
+nozzle, nearly all the heat is radiation: use 1 there (NASA SP-8115, p. 106). Radiation does not depend on the speed of
+the gas. So it is important where the flow is slow, below approximately Mach 0.8.
 
 **The 300 mm motor.** The table is for the [worked example](#worked-example-the-300-mm-motors-nozzle), with a flame
 temperature of 3100 K and a surface at 2300 K (both illustrative). It gives the heat flux in MW/m²: that of the flow by the
@@ -295,10 +297,10 @@ formula, that of radiation, and the two together, with the flow as low and as hi
 
 The chamber wall gets a quarter of the heat flux of the throat. The area alone would give $36^{-0.9} = 4\%$.
 
-**The liner answers back.** These values are for a surface that does not char. Gas that leaves a charring liner keeps some
-of the heat away from the wall, and charring takes up heat. Both are hard to calculate. Thus the thickness of a liner comes
-from measured erosion and char depths ([Insulation](../insulation/)), and a new motor usually gets 25 to 50% more than was
-calculated (NASA SP-8093, p. 39).
+**The liner protects itself.** These values are for a surface that does not char. Gas that leaves a charring liner keeps
+some of the heat away from the wall, and charring takes up heat. Both are hard to calculate. Thus the thickness of a
+liner comes from measured erosion and char depths ([Insulation](../insulation/)). A new motor usually gets 25 to 50%
+more than was calculated (NASA SP-8093, p. 39).
 
 </Adv>
 
@@ -332,10 +334,11 @@ The results are not obvious:
 - **The burn changes shape.** The pressure and thrust fall toward the end, and the burn gets longer. The grain designer
   can make the grain slightly progressive to hold the pressure up.
 - **The scatter matters.** A small erosion has a large effect on the pressure. The scatter of the erosion from motor to
-  motor belongs in the tolerance on pressure and thrust, with those of the burn rate and the throat diameter. It counts
-  for the maximum pressure only when the pressure peaks late in the burn, because a peak at ignition comes before the
-  erosion. The thrust at the end and the burn time feel it always: in the [worked example](#worked-example-the-300-mm-motors-nozzle),
-  0.07 or 0.13 mm/s in place of 0.10 gives 9.30 or 8.76 MPa at the end, not 9.02 MPa, and 30.6 or 29.8 kN, not 30.2 kN.
+  motor belongs in the tolerance on pressure and thrust. The scatter of the burn rate and of the throat diameter belongs
+  there too. It counts for the maximum pressure only when the pressure peaks late in the burn, because a peak at
+  ignition comes before the erosion. The scatter always changes the thrust at the end and the burn time: in the
+  [worked example](#worked-example-the-300-mm-motors-nozzle), 0.07 or 0.13 mm/s in place of 0.10 gives 9.30 or 8.76 MPa
+  at the end, not 9.02 MPa, and 30.6 or 29.8 kN, not 30.2 kN.
 
 MEOP is usually set near ignition, before the throat erodes, so erosion does not increase it. But a throat that
 erodes less than predicted gives a pressure higher than predicted at the end of the burn. Measure the throat before
@@ -387,7 +390,7 @@ $$
   $(p_{\text{test}} - p_a)\,\pi d_s^2/4$. The proof test runs above MEOP, at your proof factor times MEOP. Size the
   joint for the test as well as for the firing.
 
-Thermal loads, the side loads of separation, steering loads on a movable nozzle and vibration come on top of these.
+Thermal loads, the side loads of separation, steering loads on a movable nozzle and vibration add to these loads.
 
 <Adv label="Calculator and worked example: the 300 mm nozzle">
 
@@ -405,12 +408,12 @@ measurements.
 
 ## Worked example: the 300 mm motor's nozzle
 
-This is the nozzle of the 300 mm motor at its MEOP of 10 MPa, with the illustrative 50 mm throat and the 110 mm
-nozzle seal of the [load-path example](../../joints/load-paths/#worked-example-the-300-mm-motors-load-path). The exit
-cone is a 15° cone with an area ratio of 8. $\gamma = 1.2$ and $c^* = 1540$ m/s are illustrative values for a
-metallised composite propellant. The grain is taken as neutral, and it burns its 111.2 kg in 8.7 s. The throat erodes
-at an illustrative 0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP), for this example only. Push
-**Load worked example** to load these inputs.
+This is the nozzle of the 300 mm motor at its MEOP of 10 MPa. It has the illustrative 50 mm throat and the 110 mm nozzle
+seal of the [load-path example](../../joints/load-paths/#worked-example-the-300-mm-motors-load-path). The exit cone is a
+15° cone with an area ratio of 8. $\gamma = 1.2$ and $c^* = 1540$ m/s are illustrative values for a metallised composite
+propellant. The grain is taken as neutral, and it burns its 111.2 kg in 8.7 s. The throat erodes at an illustrative
+0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP), for this example only. Push **Load worked example** to load
+these inputs.
 
 1. **Exit.** $\varepsilon = 8$ gives $M_e = 3.12$ and $p_e/p_c = 0.0169$, so $p_e = 169$ kPa. This is 1.66 times the
    sea-level pressure: the nozzle is **underexpanded** at sea level.
@@ -438,7 +441,7 @@ at an illustrative 0.10 mm/s. The proof test pressure is 11.0 MPa (1.10 × MEOP)
 <Aside type="tip" title="What the example shows">
   Two results are not obvious. First, the throat erosion changes the shape of the burn much more than its impulse: the
   pressure at the end is 10% lower, but the impulse changes by less than half a per cent. Second, the largest load on
-  the nozzle joint is in the pressure test, not in the firing, because the test has no thrust to relieve it. Size the
+  the nozzle joint is in the pressure test, not in the firing. The test has no thrust to relieve this load. Size the
   joint for the test.
 </Aside>
 

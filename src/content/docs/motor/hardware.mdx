@@ -23,10 +23,10 @@ import FilmScan from '../../../components/FilmScan.astro';
 
 A solid motor has few parts: a case with two closures, insulation, the propellant grain, a nozzle, an igniter, and the
 joints and seals between them. When a motor fails, the cause is usually one of these hardware parts, or the interface
-between two of them. It is usually not the propellant chemistry. The Space Shuttle *Challenger* was lost in January
-1986 because the seals of a booster field joint could not follow the joint as it opened under pressure (see
-[O-ring design](../../seals/o-ring-design/)). Later that year, a Titan 34D was lost after insulation separated from the
-case of one of its solid boosters and let the flame get to the steel.
+between two of them. It is usually not the propellant chemistry. The Space Shuttle *Challenger* was lost in
+January 1986. The seals of a booster field joint could not follow the joint as it opened under pressure (see
+[O-ring design](../../seals/o-ring-design/)). Later that year, a Titan 34D was lost. Insulation separated from the case
+of one of its solid boosters and let the flame get to the steel.
 
 After the propellant has burned, all of these parts are dead weight. Hardware design must balance these two
 requirements: sufficient strength, temperature capability and margin to survive, and no more mass than necessary.
@@ -55,9 +55,9 @@ Each pressure-carrying part is judged against three pressures:
 | **Proof** | A pressure above MEOP, applied to each unit (or a defined sample) | No yield, no leak, no permanent set; the test also screens for flaws |
 | **Burst** | The demonstrated ultimate capability | Analysis, and test to destruction of qualification articles |
 
-**The factors are not yours to select.** The proof and burst factors come from the governing requirement: for example
-DEF STAN 07-085, AIAA S-080 and S-081 for pressure vessels, or the design rules of your programme. Do not take them from
-a textbook or from a different programme. See [Case sizing](../case-sizing/), [Proof testing](../../verify/proof-testing/)
+**You do not select the factors.** The proof and burst factors come from the governing requirement: for example DEF STAN
+07-085, AIAA S-080 and S-081 for pressure vessels, or the design rules of your programme. Do not take them from a
+textbook or from a different programme. See [Case sizing](../case-sizing/), [Proof testing](../../verify/proof-testing/)
 and [Margin policy](../../verify/margin-policy/).
 
 ## The number every part answers to: mass fraction
@@ -68,7 +68,7 @@ $$
 \zeta = \frac{m_p}{m_p + m_\text{inert}}
 $$
 
-The rocket equation tells what this gives. $m_0$ is the mass at ignition and $m_f$ is the mass at burnout:
+The rocket equation shows what this gives. $m_0$ is the mass at ignition and $m_f$ is the mass at burnout:
 
 $$
 \Delta v = I_{sp}\,g_0 \ln\frac{m_0}{m_f}
@@ -170,7 +170,7 @@ level, and what it costs.
 <Aside type="caution" title="Peripheral coarse grain">
   Extrusions and forgings in some aluminium alloys have a layer of coarse grain at the surface, which has lower
   fatigue and stress-corrosion resistance. Where the drawing does not permit it on loaded surfaces, the minimum stock
-  removal sets the minimum size of the bar or forging, adds machining time, and can need a heavier starting billet. Agree
+  removal sets the minimum size of the bar or forging. It also adds machining time, and can need a heavier starting billet. Agree
   the requirement before you size the part, or the finished wall may not be possible after the skin is removed. See
   [Material specifications](../../materials/specification/#peripheral-coarse-grain) for the drawing lines.
 </Aside>
@@ -236,7 +236,7 @@ process it makes possible. That is usually where the real improvement is. See [P
 | Combustion chamber liner | NARloy-Z (Cu-3Ag-0.5Zr), forged and machined with much waste | GRCop-42 and GRCop-84 (Cu-Cr-Nb), printed by laser powder bed fusion with internal cooling channels; bimetallic chambers with a superalloy jacket added by directed energy deposition | Silver cost and machining waste. GRCop makes a stable oxide where NARloy-Z blanches. Printing puts the cooling channels in the part instead of brazing them on |
 | Hot structure and manifolds | René 41 and Waspaloy (strain-age cracking when welded); Hastelloy X sheet | Haynes 282 (weldable); GRX-810 oxide-dispersion-strengthened alloy, made for printing; printed Inconel 939 | A little peak strength traded for weldability and printability, which usually wins once repairs and scrap are counted |
 | Hydrogen-side hardware | Inconel 718 with a hydrogen-embrittlement penalty; A286 | NASA HR-1 (resists hydrogen embrittlement); JBK-75 | An alloy designed for the environment is better than a reduced allowable on one that is not |
-| Cryogenic tanks | 2219-T87; 2014 and early Al-Li alloys | Al-Li 2195, friction-stir welded (about 5% lighter and stiffer than 2219); 2050 and 2099; 301 and 304L stainless for large reusable structures | Al-Li gives mass fraction directly. Stainless becomes stronger when cold, costs less, welds well and survives entry heating |
+| Cryogenic tanks | 2219-T87; 2014 and early Al-Li alloys | Al-Li 2195, friction-stir welded (approximately 5% lighter and stiffer than 2219); 2050 and 2099; 301 and 304L stainless for large reusable structures | Al-Li gives mass fraction directly. Stainless becomes stronger when cold, costs less, welds well and survives entry heating |
 | Nozzle extensions | C-103 niobium with a silicide coating; carbon phenolic | Printed C-103; SiC/SiC ceramic-matrix composites; carbon–carbon | The material almost did not change; the process did. Printing removes most of the forming and joining |
 | Small thruster chambers | Molybdenum with a disilicide coating; C-103 | Rhenium with an iridium coating; printed refractory and CMC chambers | Life and duty cycle: Ir/Re operates hotter for longer, at a very high price |
 
@@ -339,7 +339,7 @@ Active venting systems that cut the case are energetic devices. They are outside
   without an inspection requirement is a joint that nobody has verified. Also require a check of the bare surface
   before the primer. A film of grease or silicone that nobody can see can weaken some bonds.
 - **Peripheral coarse grain.** Where coarse grain is not permitted on loaded surfaces of aluminium extrusions and
-  forgings, give the minimum stock removal, and size the starting material for it.
+  forgings, give the minimum stock removal. Size the starting material for it.
 - **Example callouts** for the main parts are in the component cards above. They are illustrative: the specifications
   and classes come from your programme.
 
@@ -363,8 +363,8 @@ The tests behind the animation give more detail:
 - **The reading.** Heavy grease gives off electrons too, so the reading can rise again above 50 mg/ft². The reading
   changes with the metal, the finish and the gain. Mattes calls the method a good process control when the readings are
   compared at equal times in the process.
-- **The distance.** Mattes gives about 1% of the reading for each 0.001 in (0.025 mm) away from 0.250 in (6.35 mm). On a
-  chrome plate, Gause found little change closer than 0.25 in and a steep fall from about 0.275 in.
+- **The distance.** Mattes gives approximately 1% of the reading for each 0.001 in (0.025 mm) away from 0.250 in (6.35
+  mm). On a chrome plate, Gause found little change closer than 0.25 in and a steep fall from approximately 0.275 in.
 
 Give these items in the process specification that the drawing calls:
 
