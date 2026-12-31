@@ -215,28 +215,43 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 </html>
 
 <style is:global>
-  /* THE TOKENS. Neutral graphite in four steps (--app, --field, --panel, --head), two hairlines, two inks. One colour for what is
-     selected (--sel, --acc for thin lines and links). Strong colours belong to data (--c1 pressure, --c2 thrust, --c3 stress), to the state of
-     a check (--good, --warn, --bad, always with a sign or a word) and to one action: only firing is red (--fire).
-     1rem is 10 px at the size 100%: fitSize() above sets --size and the classes phone, low, compact, wide, vast, short, tall and touch on <html>.
-     Every length is in rem, only hairlines are in px, so the whole interface follows the size.
+  /* THE SYSTEM (Graphite). Every colour, size, corner and movement of the page is one of the tokens below; a value written by hand in a rule
+     is a drawing's colour (a flame, a material in a key, the fly-off's picture) and nothing else. docs/design-directions/ has the audit behind it.
+     THE RAMP. 21 neutral greys from black (--g0) to white (--g20). The roles point into it: --app the stage, --field a well (darker than its panel),
+     --panel, --head a title strip, --btn the face of a key, --hover, two hairlines (--line, --line2), two inks (--ink, --muted), --edge the dark rim of a key.
+     Paper has 9 warm steps of its own (--w0 to --w8) and is for documents only (.sheet): orders, bids and results, with title block, number, ruled tables, one stamp.
+     COLOUR WITH A MEANING. Solid blue (--sel) is the key of the next step and nothing else: what is chosen is slate with a line of light (--pick, --acc),
+     what is switched on is --on. Green, amber and red are the state of a check (--good, --warn, --bad, always with a sign or a word) and never the
+     ground of a key, but for the one that fires (--fire). Strong colours else belong to data (--c1 pressure, --c2 thrust, --c3 stress).
+     KEYS. Four kinds: primary (.main, the one blue), secondary (a grey cap with a dark rim), quiet (.quiet, no cap until the pointer is on it) and
+     danger (.danger, red words: it cannot be undone). A key is lighter under the pointer, goes down 1 px and darker while it is held, and is flat and grey when it cannot act.
+     SIZES. 1rem is 10 px at the size 100%: fitSize() above sets --size and the classes phone, low, compact, wide, vast, short, tall and touch on <html>.
+     Every length is in rem, only hairlines are in px, so the whole interface follows the size. Text: --label 11 (capitals that only name), --small 12,
+     --text 13.5, --big 16.5 for titles and what is read at one instant, --read 24 for a result, --show 32 and --huge 44 for a verdict (px at 100%).
+     Heights: --strip 22 for what is only read, --row 26 for what can be set, --key 32 for keys and bars; a finger gets 44. Space steps by 4, 6, 8, 12, 16.
+     Corners are square; a key and a field have --rad (2 px), a window --rad-win (3 px).
+     MOTION. Four speeds with one job each: --t-press (a key under the finger), --t-state (the pointer on it, a tab, a switch), --t-open (a window, a row,
+     a list opening) and --t-result (a bar filling; then the number in --t-count and the stamp in --t-stamp). One curve (--ease); what lands uses --ease-land.
+     "Less shake and flash" and the system's reduced motion set all of them to 0: see the end of this sheet. Nothing moves the layout under a finger.
      THE RULES. Panels are docked and meet at a hairline; nothing floats over the picture but its own annotations. A section is a title
-     strip, and rows under it: name, value, unit in columns on one line of writing, one rule for each row. Corners are square.
-     Sizes of text: --small 12, --text 13.5, --big 16.5 for titles and what is read at one instant, --read 24 for a result (px at 100%).
-     Heights: --strip 22 for what is only read, --row 26 for what can be set, --key 32 for keys and bars; a finger gets 44. Weight and
-     position rank the rest. A key is lighter under the pointer, darker while it is held, and does not change when it cannot act.
-     Words get a box only if they are a message.
-     Orders, bids and results are paper (.sheet): title block, number, ruled tables, one stamp. */
+     strip, and rows under it: name, value, unit in columns on one line of writing, one rule for each row. Weight and position rank the rest.
+     Words get a box only if they are a message. */
   :root {
     color-scheme: dark; font-size: calc(62.5% * var(--size, 1));
-    --app: #1a1b1c; --field: #1f2021; --panel: #2a2b2c; --head: #37393a; --line: #424446; --line2: #7a7d80; --ink: #ecece9; --muted: #b6b8b8;
-    --hover: #3f4143; --btn: #3b3d3f; --sel: #2b659c; --pick: #3a4856; --on: #35536f; --acc: #83bcec; --fire: #c93a1f; --warn: #e8b14a; --good: #83c795; --bad: #ff927c;
-    --c1: #dd7a30; --c2: #4a8fdf; --c3: #2f9e6e; --ghost: #a2a5a8; --mk: #e2c044; --bar: #6f93b5; --bar2: #c98b4b;
+    --g0: #000000; --g1: #0b0c0d; --g2: #111214; --g3: #17181a; --g4: #1c1d1f; --g5: #26282a; --g6: #313437; --g7: #383b3e; --g8: #3d4043; --g9: #474a4e; --g10: #54585c;
+    --g11: #5f6367; --g12: #7b7f84; --g13: #8d9195; --g14: #a4a8ab; --g15: #b4b7ba; --g16: #c9cbcc; --g17: #d9dad9; --g18: #e9eae7; --g19: #f3f3f0; --g20: #ffffff;
+    --w0: #ffffff; --w1: #f8f6f1; --w2: #eeece6; --w3: #e0ddd4; --w4: #d9d5ca; --w5: #c9c5ba; --w6: #b8b4a7; --w7: #9c988c; --w8: #77746c;
+    --app: var(--g3); --field: var(--g4); --panel: var(--g5); --head: var(--g6); --btn: var(--g7); --line: var(--g8); --hover: var(--g9); --line2: var(--g11); --muted: var(--g15); --ink: var(--g18); --edge: var(--g1); --ghost: var(--g14);
+    --sel: #2f6fb5; --sel-up: #3b80c9; --sel-down: #245a94; --sel-edge: #133a60; --acc: #86bdee; --pick: #2b3947; --pick-up: #36475a; --pick-down: #22303d; --on: #2d4660; --on-up: #38567a; --on-down: #243a50; --on-edge: #6b93b8; --changed: #232c36;
+    --fire: #c93a1f; --fire-up: #dc4a2e; --fire-down: #9c2b14; --fire-edge: #5e170a; --warn: #e8b14a; --good: #83c795; --bad: #ff927c; --bad-soft: #ffd0c5; --alarm: #ff6a4d; --own: #2a2718;
+    --c1: #dd7a30; --c2: #4a8fdf; --c3: #2f9e6e; --mk: #e2c044; --bar: #6f93b5; --bar2: #c98b4b;
     --ui: 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif; --title: 'Barlow Condensed', 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; --stencil: 'Saira Stencil One', var(--title);
-    --text: 1.35rem; --small: 1.2rem; --big: 1.65rem; --read: 2.4rem; --strip: 2.2rem; --row: 2.6rem; --key: 3.2rem; --h: var(--row); --pad: 1rem; --l: 29.6rem; --r: 30.4rem;
+    --label: 1.1rem; --small: 1.2rem; --text: 1.35rem; --big: 1.65rem; --read: 2.4rem; --show: 3.2rem; --huge: 4.4rem; --strip: 2.2rem; --row: 2.6rem; --key: 3.2rem; --h: var(--row); --pad: 1rem; --l: 29.6rem; --r: 30.4rem;
+    --rad: 2px; --rad-win: 3px; --sheen: linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 60%); --lift-1: 0 3px 10px rgb(0 0 0 / 0.45); --lift-2: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1.6rem 4.8rem rgb(0 0 0 / 0.6); --off: 0.45;
+    --t-press: 70ms; --t-state: 110ms; --t-open: 180ms; --t-result: 600ms; --t-count: 260ms; --t-stamp: 320ms; --ease: cubic-bezier(0.2, 0, 0, 1); --ease-land: cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .phone { --text: 1.5rem; --small: 1.3rem; --big: 1.8rem; --strip: 2.8rem; --pad: 1.4rem; } .phone, .touch { --row: 4.4rem; --key: 4.4rem; } .wide { --l: 33rem; --r: 34rem; } .vast { --l: 38rem; --r: 38rem; } .compact { --l: 26.4rem; --r: 27rem; }
-  .sheet { color-scheme: light; --field: #ffffff; --panel: #eeece6; --head: #e0ddd4; --line: #c9c5ba; --line2: #77746c; --ink: #1c1d1e; --muted: #55565a; --hover: #d9d5ca; --btn: #dcd9cf; --acc: #1b5a94; --on: #c5d6e6; --good: #1f6b36; --bad: #a8301b; --warn: #8a5a00; --bar: #44729c; --bar2: #a86422; --mk: #7a5b00; --c1: #b4501a; --ghost: #77746c; background: var(--panel); color: var(--ink); }
+  .phone { --label: 1.2rem; --text: 1.5rem; --small: 1.3rem; --big: 1.8rem; --strip: 2.8rem; --pad: 1.4rem; } .phone, .touch { --row: 4.4rem; --key: 4.4rem; } .wide { --l: 33rem; --r: 34rem; } .vast { --l: 38rem; --r: 38rem; } .compact { --l: 26.4rem; --r: 27rem; }
+  .sheet { color-scheme: light; --field: var(--w0); --panel: var(--w2); --head: var(--w3); --line: var(--w5); --line2: var(--w8); --ink: var(--g4); --muted: var(--g10); --hover: var(--w4); --btn: var(--w3); --edge: var(--w7); --acc: #1b5a94; --on: #c5d6e6; --good: #1f6b36; --bad: #a8301b; --warn: #8a5a00; --bar: #44729c; --bar2: #a86422; --mk: #7a5b00; --c1: #b4501a; --ghost: var(--w8); --sheen: none; background: var(--panel); color: var(--ink); }
   * { box-sizing: border-box; min-width: 0; }
   html, body { height: 100%; }
   body { margin: 0; background: var(--app); color: var(--ink); font: 400 var(--text)/1.4 var(--ui); font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden; }
