@@ -6,8 +6,8 @@ export const QUIZ: Quiz = {
   questions: [
     {
       id: 'orient-tap', page: 'primer-srm', at: 'why-chamber-pressure-settles-at-one-value', level: 1, kind: 'one',
-      ask: 'A solid motor has no valve and no regulator. Why does its chamber pressure settle at one value all the same?',
-      why: 'The gas that leaves grows in step with the pressure, the gas that is made only with p<sup>n</sup>. While n is below 1, the throat wins. At n = 1 or more it never would, for any size of throat.',
+      ask: 'A solid motor has no valve and no regulator. Why does its chamber pressure still settle at one value?',
+      why: 'The gas that leaves grows in proportion to the pressure, the gas that is made only with p<sup>n</sup>. While n is below 1, the throat wins. At n = 1 or more it never would, for any size of throat.',
       options: [
         { t: 'A higher pressure drives out more gas than it makes', right: true },
         { t: 'The propellant burns at the same rate at any pressure', no: 'It burns faster under pressure. The pressure settles in spite of that.' },
