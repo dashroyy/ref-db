@@ -18,6 +18,9 @@ export interface Change {
 const J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: J2, pages: ['materials/datasheet', 'motor/transient-thermal', 'motor/insulation', 'motor/external-heating'], title: 'Heat capacity of single alloys',
+    before: 'Many metals had only the heat capacity of their family: titanium 6Al-4V 560 J/kg·K, 17-4PH (H1025) 500, maraging 250 480, 4130 480 and 2219-T87 900.',
+    now: 'These alloys have their own: 526, 460, 450, 477 and 864 J/kg·K. Pure tungsten has 134, where there was none. A thin wall behind insulation gets hotter by the same share, up to 8%.' },
   { date: J2, pages: ['materials/allowables', 'materials/selection', 'motor/insulation'], title: 'Strength of hot stainless steel, aluminium and nickel alloys',
     before: 'Two calculators had different curves with no source. For stainless steel at 300 °C, Design allowables kept 65% of the strength and the material chart 85%. For aluminium at 200 °C, they kept 42% and 50%. 2219 and 6061 had the curve of 7075, and 17-4PH had that of the annealed stainless steels.',
     now: 'One table for both, with a source and a time at temperature for each curve. Annealed stainless steel at 300 °C keeps 80% of its ultimate strength and 62% of its yield, and 17-4PH keeps 85% of its ultimate strength. At 200 °C, 7075-T6 keeps 52%, 2219 66% and 6061-T6 77%. Inconel 718 and A286 have their own curves, and at 760 °C they keep 51% and 39%, where the calculator gave 65%.' },

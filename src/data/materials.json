@@ -73,6 +73,7 @@
       "spec": "ASTM B209 plate, AMS 4143 and AMS 4144 forgings. The weldable aerospace aluminium: propellant tanks and pressure shells. It keeps its toughness at cryogenic temperature.",
       "E": 73,
       "k": 120,
+      "cp": 864,
       "cte": 22.3,
       "kic": 29.7,
       "kicIsFamilyDefault": false
@@ -187,6 +188,7 @@
       "spec": "AMS 4911 sheet / 4928 bar / 4954 wire. Structure, closures, brackets, pressure parts. Galls: coat or anti-seize.",
       "E": 114,
       "k": 6.7,
+      "cp": 526,
       "cte": 8.6,
       "kic": 75,
       "kicIsFamilyDefault": false
@@ -206,6 +208,7 @@
       "spec": "AMS 4907 sheet / 4930 and 4931 bar / 4956 wire. Extra-low interstitial: lower strength, much better fracture toughness. Use where a damage-tolerance case is required.",
       "E": 114,
       "k": 6.7,
+      "cp": 526,
       "cte": 8.6,
       "kic": 100,
       "kicIsFamilyDefault": false
@@ -320,6 +323,7 @@
       "spec": "AMS 5662/5663 bar, AMS 5596 sheet. Hot structure, injectors, high-load fasteners, AM chambers. Strongest common Ni alloy but drops off above approximately 700 °C.",
       "E": 200,
       "k": 11.4,
+      "cp": 435,
       "cte": 13,
       "kic": 110,
       "kicIsFamilyDefault": false
@@ -494,6 +498,7 @@
       "spec": "AMS 5643. Valve bodies, shafts, fittings. ALWAYS state the H-condition: H900 strongest, H1025/H1075 better SCC and toughness.",
       "E": 196,
       "k": 17.9,
+      "cp": 460,
       "cte": 10.8,
       "kic": 60,
       "kicIsFamilyDefault": false
@@ -722,6 +727,7 @@
       "spec": "AMS 6512 bar/forgings, AMS 6520 sheet. VIM+VAR. Ages at approximately 480 °C with almost no distortion; welds in annealed state. Classic case and flexure material.",
       "E": 186,
       "k": 25.5,
+      "cp": 450,
       "cte": 9.7,
       "kic": 100,
       "kicIsFamilyDefault": false
@@ -855,6 +861,7 @@
       "spec": "AMS 6345/6360. Welded structure, test rigs, nozzle shells, tube frames. The cheap weldable option below 15CDV6.",
       "E": 205,
       "k": 42,
+      "cp": 477,
       "cte": 12.2,
       "kic": 110,
       "kicIsFamilyDefault": false
@@ -969,6 +976,7 @@
       "spec": "ASTM B107 extrusion. Best specific strength of the common Mg alloys; not weldable, poor corrosion: protect thoroughly.",
       "E": 45,
       "k": 121,
+      "cp": 1025,
       "cte": 26,
       "kic": 14,
       "kicIsFamilyDefault": false
@@ -1026,6 +1034,7 @@
       "spec": "ASTM B760. Melts at 3422 °C and very good erosion resistance: throat inserts. Very heavy and brittle below its DBTT; usually infiltrated (W-Cu), or used as an insert in a lighter structure.",
       "E": 411,
       "k": 170,
+      "cp": 134,
       "cte": 4.5,
       "kic": 10,
       "kicIsFamilyDefault": false
@@ -5223,6 +5232,7 @@
       "spec": "AMS-QQ-A-250/30, AMS 4031 sheet and plate. Use it for parts that are solution treated after forming or welding. Weaker than T87.",
       "E": 72.4,
       "k": 125,
+      "cp": 864,
       "cte": 22.3,
       "yield": 248,
       "nu": 0.33
