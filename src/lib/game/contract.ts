@@ -470,7 +470,7 @@ export function linesOf(o: Order = CONTRACT, d?: MotorDesign): Line[] {
     line('impulse', 'more', o.impulse / 1e3, ' kN·s', `on every day from ${cold.replace(' °C', '')} to ${hot}`, 'motor/propellant-grain', places(o.impulse / 1e3)),
     ...(o.areaRatio >= 9 ? [] : [line('area', 'less', o.areaRatio, '', 'largest ÷ smallest burning surface', 'motor/propellant-grain', 2)]),
     line('burst', 'more', o.burstFactor, '', `× its highest pressure, fired at ${hot}`, 'motor/case-sizing', 2),
-    line('heat', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', `${d && ownLimit(d, o) ? 'the material’s limit' : 'its hottest'}${coat}, fired at ${hot}`, 'motor/insulation', 0, d && ownLimit(d, o) ? ` Here it does: ${metalOf(d).name.replace(/, no weld$/, '')} stands ${caseLimit(d, o)} °C, and the contract would allow ${o.tCase} °C.` : ''),
+    line('heat', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', `${d && ownLimit(d, o) ? 'the material’s limit' : 'its hottest'}${coat}, ${d && ownLimit(d, o) ? '' : 'fired '}at ${hot}`, 'motor/insulation', 0, d && ownLimit(d, o) ? ` Here it does: ${metalOf(d).name.replace(/, no weld$/, '')} stands ${caseLimit(d, o)} °C, and the contract would allow ${o.tCase} °C.` : ''),
     line('nozzle', 'more', 0.4, '', `jet ÷ air pressure, fired at ${cold}`, 'motor/nozzle', 1),
     line('port', 'more', 2, '', '× the nozzle’s opening, at ignition', 'motor/erosive-burning', 1),
     ...o.extra.map((e) => extra[e.key](e.limit)),

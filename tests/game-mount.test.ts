@@ -64,9 +64,9 @@ test('the wall warms sooner behind a gap with gas in it, and later behind a fill
 
 test('the shop makes such a charge beside the case: fewer days, for more money', () => {
   for (const d0 of [SANDBOX, OPENING]) {
-    const of = (d: MotorDesign) => planOf(d, burnBackOf(d), termsOf(12)), b = of(d0); assert.ok(!b.slots.some((s) => s.key === 'load'));
+    const of = (d: MotorDesign) => planOf(d, burnBackOf(d), termsOf(120)), b = of(d0); assert.ok(!b.slots.some((s) => s.key === 'load'));
     for (const v of WAYS) { const d = has(d0, v), p = of(d), step = (k: string) => p.slots.find((s) => s.key === k)!; assert.ok(p.days < b.days - 3 && p.cost > b.cost, `${v} ${p.days} ${b.days} ${p.cost} ${b.cost}`); assert.ok(step('cast').start < step('line').end && step('load').start >= Math.max(step('line').end, step('cast').end) - 1e-9 && step('fit').start >= step('load').end - 1e-9); }
-    for (const s of stepsOf(setMake(has(d0, 'loose'), { charge: 'xray' }), 12)) if (s.key === 'load') assert.deepEqual(s.after, ['line', 'chargeLook']);
+    for (const s of stepsOf(setMake(has(d0, 'loose'), { charge: 'xray' }), 120)) if (s.key === 'load') assert.deepEqual(s.after, ['line', 'chargeLook']);
   }
   const cheap = (gap: number) => planOf(setField(has(SANDBOX, 'loose'), 'mount.gap', gap, true), burnBackOf(SANDBOX), termsOf(12)).cost; assert.ok(cheap(0.5) > cheap(1) && cheap(1) > cheap(3));
 });

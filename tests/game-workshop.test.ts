@@ -82,11 +82,12 @@ test('nobody buys on credit, a sale gives back 60%, and what works together is b
 });
 
 test('what was stored is read with care', () => {
-  for (const t of [null, undefined, '', '{', '[]', '7', 'null', '{"deals":7}', '{"deals":[7,null,"x",{}]}']) assert.deepEqual(readWorkshop(t), { deals: [], trial: false }, String(t));
-  const when = '2026-12-25T10:00:00.000Z', of = (...deals: unknown[]) => ownedOf(readWorkshop(JSON.stringify({ deals, trial: 'yes' }))), buy = { key: 'rig', what: 'buy', sum: 22000, when }; assert.deepEqual(of(buy), ['rig']); assert.equal(readWorkshop(JSON.stringify({ deals: [buy], trial: true })).trial, true);
-  for (const bad of [{ sum: -1 }, { sum: 1e9 }, { sum: '22000' }, { sum: null }, { when: 'soon' }, { when: 7 }, { when: '9999-99-99' }, { what: 'take' }, { key: '<b>' }, { key: 'constructor1' }, { key: 5 }]) assert.deepEqual(of({ ...buy, ...bad }), [], JSON.stringify(bad));
-  const twice = readWorkshop(JSON.stringify({ deals: [buy, buy, { ...buy, what: 'sell', sum: 13200 }, { ...buy, what: 'sell', sum: 13200 }] })); assert.equal(twice.deals.length, 2); assert.equal(cashOf(0, twice), 13200 - 22000); // two tabs, one machine
-  const newer = readWorkshop(JSON.stringify({ deals: [{ key: 'robot', what: 'buy', sum: 5000, when }] })); assert.deepEqual(ownedOf(newer), ['robot']); assert.equal(floorOf(ownedOf(newer)), undefined); assert.equal(cashOf(9000, newer), 4000); assert.deepEqual(readWorkshop(JSON.stringify(newer)), newer);
+  for (const t of [null, undefined, '', '{', '[]', '7', 'null', '{"deals":7}', '{"deals":[7,null,"x",{}]}']) assert.deepEqual(readWorkshop(t), { deals: [], trial: false, v: 8 }, String(t));
+  const when = '2026-12-25T10:00:00.000Z', of = (...deals: unknown[]) => ownedOf(readWorkshop(JSON.stringify({ v: 8, deals, trial: 'yes' }))), buy = { key: 'rig', what: 'buy', sum: 220000, when }; assert.deepEqual(of(buy), ['rig']); assert.equal(readWorkshop(JSON.stringify({ v: 8, deals: [buy], trial: true })).trial, true);
+  for (const bad of [{ sum: -1 }, { sum: 1e9 }, { sum: '220000' }, { sum: null }, { when: 'soon' }, { when: 7 }, { when: '9999-99-99' }, { what: 'take' }, { key: '<b>' }, { key: 'constructor1' }, { key: 5 }]) assert.deepEqual(of({ ...buy, ...bad }), [], JSON.stringify(bad));
+  const twice = readWorkshop(JSON.stringify({ v: 8, deals: [buy, buy, { ...buy, what: 'sell', sum: 132000 }, { ...buy, what: 'sell', sum: 132000 }] })); assert.equal(twice.deals.length, 2); assert.equal(cashOf(0, twice), 132000 - 220000); // two tabs, one machine
+  const old = readWorkshop(JSON.stringify({ deals: [{ ...buy, sum: 22000 }], things: [{ key: 'flag', sum: 30000, when }] })); assert.equal(cashOf(0, old), -520000, 'what was paid before version 8 is read tenfold, once'); assert.deepEqual(readWorkshop(JSON.stringify(old)), old);
+  const newer = readWorkshop(JSON.stringify({ v: 8, deals: [{ key: 'robot', what: 'buy', sum: 5000, when }] })); assert.deepEqual(ownedOf(newer), ['robot']); assert.equal(floorOf(ownedOf(newer)), undefined); assert.equal(cashOf(9000, newer), 4000); assert.deepEqual(readWorkshop(JSON.stringify(newer)), newer);
 });
 
 const BEST = JSON.parse(readFileSync(new URL('./game-balance.json', import.meta.url), 'utf8')) as { code: string; design: MotorDesign }[], points = (o: Order, d: MotorDesign, floor?: Floor) => { const bb = burnBackOf(d), b = basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)); return 0.9 * weighed(compare(o, bidOf(d, o, bb, b, undefined, floor))); };
@@ -103,8 +104,8 @@ test('with every machine the same motor gains some 10 to 15 points and no more, 
 test('the list holds together: every machine has its hall, its words and a price that a company of that size can have', () => {
   assert.ok(MACHINES.length >= 10 && MACHINES.length <= 14); assert.equal(new Set(ALL).size, ALL.length); for (const h of HALLS) { assert.ok(h.size < SIZES.length); assert.ok(MACHINES.some((m) => m.hall === h.key)); }
   for (const m of MACHINES) { assert.match(m.key, /^[a-z]{2,12}$/); assert.match(m.about, /\.$/); assert.match(m.until, /\.$/); for (const v of Object.values(m.by)) assert.ok(v > 0 && v < 1); if (m.needs) assert.ok(MACHINES.findIndex((q) => q.key === m.needs) < MACHINES.indexOf(m)); for (const [name, change] of effectsOf(m)) assert.ok(!/undefined|NaN|\$|£/.test(name + change), name); assert.equal(new Set(effectsOf(m).map((e) => e[0])).size, effectsOf(m).length); }
-  const prices = MACHINES.map((m) => m.price), first = MACHINES.filter((m) => m.hall === 'first').map((m) => m.price); assert.ok(Math.min(...prices) >= 20000 && Math.min(...prices) <= 40000 && Math.max(...prices) <= 450000 && Math.max(...first) < 65000); assert.equal(booksOf(newCareer()).result, 0);
-  assert.ok(shareLost(planOf(SANDBOX, burnBackOf(SANDBOX), termsOf(12))) < 1);
+  const prices = MACHINES.map((m) => m.price), first = MACHINES.filter((m) => m.hall === 'first').map((m) => m.price); assert.ok(Math.min(...prices) >= 200000 && Math.min(...prices) <= 400000 && Math.max(...prices) <= 4500000 && Math.max(...first) < 650000); assert.equal(booksOf(newCareer()).result, 0);
+  assert.ok(shareLost(planOf(SANDBOX, burnBackOf(SANDBOX), termsOf(120))) < 1);
 });
 
 test('the floor plan has a bay for every machine, inside its hall and beside the others, and every machine is drawn inside its bay', () => {

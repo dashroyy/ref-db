@@ -401,7 +401,7 @@ export function makePanel(hooks: PanelHooks) {
         : [...lines].sort(inOrder).map((l) => lineRow(l)); // before the check they stand in the order of the contract; after it, what is missed stands first
     const done_ = (benchDone = hooks.delivered?.() ?? null); // a contract that is delivered: the foot says what it brought and what follows, and not only “Not checked yet”
     return [[...noteBox(), ...adviceBox(), ...afterBox(), h('div', { className: 'order' }, badge(order.customer, 42), h('div', {}, h('h2', { id: 'order-t', tabIndex: -1 }, order.title), h('small', {}, [CUSTOMERS[order.customer as keyof typeof CUSTOMERS].name, firm().known(order.customer)].filter(Boolean).join(', ')))),
-      h('dl', { className: 'block' }, ...([['Contract', order.code], ['Motors', `${order.qty} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
+      h('dl', { className: 'block' }, ...([['Contract', order.code], ['Motors', `${order.qty.toLocaleString('en-GB')} at ${pounds(payOf(order))}`], ['Case', `⌀ ${order.od} mm`]] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
       ...decisionBox(order.code), // an order of the campaign: its one decision, named before the report tells it
       ...(printOf(order) ? [h('p', { className: 'hint may', 'data-k': 'print' }, printOf(order))] : []), // a 3D-printed case: welcome, or not and why
       ...(isStrict(order) ? [h('p', { className: 'hint may', 'data-k': 'expert' }, 'Level 4: for gold, the first lot shall have no lost motor. Machines that you bought do not count.')] : []),

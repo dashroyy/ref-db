@@ -158,7 +158,7 @@ export function again(f: Failure, c: Change): { d: MotorDesign; shot: Shot; lost
 export function papersOf(f: Failure): [string, string][] {
   const d = f.start, m = makeOf(d), { shot, before } = fileOf(f), name = (k: Parameters<typeof choiceOf>[0]) => nameOf(choiceOf(k), d), span = before.length > 1 ? `${degrees(Math.min(...before)).replace(' °C', '')} to ${degrees(Math.max(...before))}` : before.length ? degrees(before[0]) : '';
   return [['Case', `${name('caseMat')}, ${low(ROUTES[m.route].name)}, ${d.caseOd} mm, wall ${d.wall} mm`], ['Closure', `${low(name('joint'))}, ${low(name('closureMat'))}${d.joint === 'flange' ? `, ${d.bolts!.n} bolts M${d.bolts!.size}` : ''}`], ['Insulation', `${d.insulation} mm behind the charge, ${d.endInsulation} mm at the ends`], ['Charge', `${low(chargeWords(d))}, ${low(name('propellant'))}`], ['Throat', `${d.throatD} mm, ${low(name('insert'))}`],
-    ['Made for', `${degrees(f.order.tCold).replace(' °C', '')} to ${degrees(f.order.tHot)}, a strength against bursting of ${f.order.burstFactor}, a case below ${caseLimit(d, f.order)} °C`], ['Fired', `motor ${f.no + 1} of ${f.order.qty}, at ${degrees(shot.tempC)}`], ['Before it', before.length ? `${before.length} good ${before.length === 1 ? 'one' : 'ones'}, at ${span}` : 'none of this batch']];
+    ['Made for', `${degrees(f.order.tCold).replace(' °C', '')} to ${degrees(f.order.tHot)}, a strength against bursting of ${f.order.burstFactor}, a case below ${caseLimit(d, f.order)} °C`], ['Fired', `motor ${f.no + 1} of ${f.order.qty.toLocaleString('en-GB')}, at ${degrees(shot.tempC)}`], ['Before it', before.length ? `${before.length} good ${before.length === 1 ? 'one' : 'ones'}, at ${span}` : 'none of this batch']];
 }
 
 // ---- what this browser has done ----

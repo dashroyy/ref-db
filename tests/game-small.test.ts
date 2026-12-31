@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CALL_KNOWN, ruleOpen } from '../src/lib/game/callrule.ts';
 import { burnBackOf, caseLimit, choose, limitSays, linesOf, ownLimit, setField } from '../src/lib/game/contract.ts';
-import { CHANCE, chanceOf, chanceWord, planOf, termsOf } from '../src/lib/game/making.ts';
+import { CHANCE, chanceOf, chanceWord, inALot, lotsSay, planOf, termsOf } from '../src/lib/game/making.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { lostOf, pathOf, type Here } from '../src/lib/game/path.ts';
 import { DEAR, EVEN, riskOf } from '../src/lib/game/risk.ts';
@@ -22,9 +22,9 @@ test('a material that moves the limit of “Case behind insulation” says so: i
 test('the chance to lose a motor has one scale of words, the same everywhere: what follows a number that was high is not called low', () => {
   assert.deepEqual([0, 0.05, 0.099, 0.1, 0.14, 0.249, 0.25, 0.28, 0.499, 0.5, 0.97, 1].map(chanceWord), ['low', 'low', 'low', 'moderate', 'moderate', 'moderate', 'high', 'high', 'high', 'very high', 'very high', 'very high']); assert.equal(CHANCE.dear, DEAR); assert.equal(CHANCE.even, EVEN);
   for (const m of MISSIONS) for (const d of [m.draft, m.chief]) { const bb = burnBackOf(d), t = termsOf(null, m.order), p = planOf(d, bb, t), l = lostOf(d, p), r = riskOf(d, bb, t); assert.equal(l.word, chanceWord(p.any)); assert.equal(chanceOf(p), `${l.word}: ${l.any}`);
-    if (r) { assert.ok(r.text.startsWith(`The chance to lose a motor of this batch is ${l.word}: ${l.any}, most likely to `), r.text); assert.ok(p.any >= DEAR && l.word !== 'low' && l.word !== 'moderate', 'the page speaks up from “high” on'); if (r.fix) assert.ok(r.text.endsWith(`, which is ${chanceWord(r.fix.p.any)}.`), 'and says what the better number is called'); }
-    if (l.few) { const h: Here = { tab: 'make', bench: 'contract', who: 'x', qty: 8, lines: 6, read: true, missed: [], stale: false, row: null, list: false, tries: 0, made: true, call: [], own: true, gone: 'no', batch: null, nth: 3, won: null, lost: l, bid: null, seen: [], draft: false, asked: false, touch: false, back: false }; assert.equal(pathOf(h).say, `The chance to lose a motor of this batch is ${l.word}: ${l.any}. Take it to the range.`); assert.ok(['low', 'moderate'].includes(l.word)); } }
-  assert.ok(!/is low:/.test(src('lib/game/path.ts') + src('lib/game/risk.ts')), 'no word of its own anywhere'); assert.match(src('game/makepage.ts'), /the chance to lose at least one` : 'The chance to lose this one'\} is \$\{chanceOf\(p\)\}\. \$\{firstSays\(t\.qty\)\}/);
+    if (r) { assert.ok(r.text.startsWith(`${lotsSay(m.order.qty)}The chance to lose ${inALot(m.order.qty)} is ${l.word}: ${l.any}, most likely to `), r.text); assert.ok(p.any >= DEAR && l.word !== 'low' && l.word !== 'moderate', 'the page speaks up from “high” on'); if (r.fix) assert.ok(r.text.endsWith(`, which is ${chanceWord(r.fix.p.any)}.`), 'and says what the better number is called'); }
+    if (l.few) { const h: Here = { tab: 'make', bench: 'contract', who: 'x', qty: 8, lines: 6, read: true, missed: [], stale: false, row: null, list: false, tries: 0, made: true, call: [], own: true, gone: 'no', batch: null, nth: 3, won: null, lost: l, bid: null, seen: [], draft: false, asked: false, touch: false, back: false }; assert.equal(pathOf(h).say, `The chance to lose ${inALot(m.order.qty)} is ${l.word}: ${l.any}. Take it to the range.`); assert.ok(['low', 'moderate'].includes(l.word)); } }
+  assert.ok(!/is low:/.test(src('lib/game/path.ts') + src('lib/game/risk.ts')), 'no word of its own anywhere'); assert.match(src('game/makepage.ts'), /The chance to lose \$\{inALot\(t\.qty\)\}` : 'The chance to lose this one'\} is \$\{chanceOf\(p\)\}\. \$\{firstSays\(t\.qty\)\}/);
 });
 
 test('the rule of thumb for the call stays open until a call has brought 80 points, on the fifth contract as on the first', () => {

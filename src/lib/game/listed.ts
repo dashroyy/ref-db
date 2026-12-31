@@ -46,7 +46,7 @@ export function rowSays(q: { key: string; own: boolean; d: MotorDesign; now: Pic
   if (q.bid) { // every line is met now
     if (q.own) return { text: points(worthOf(q.bid.o, q.bid.a)), more: '', tone: '', rows: [] };
     if (off.length) { const limit = off.some((c) => c.key === 'heat') ? limitNote(q.from, q.d, q.bid.o) : ''; return { text: off.length > 2 ? `misses ${count(off.length)}` : `misses ${shorts(off)}`, more: [limit, moved].filter(Boolean).join('; '), tone: each ? '' : 'bad', rows }; }
-    const l = lostOf(q.d, q.bid.plan); if (l.back) return { text: `batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back`, more: `chance to lose a motor ${l.word}: ${l.any}`, tone: 'warn', rows: [] }; // the one scale of words for that chance (chanceWord)
+    const l = lostOf(q.d, q.bid.plan); if (l.back) return { text: `batch ${l.back === 'will' ? 'will probably' : 'may'} be sent back`, more: `${l.gone} lost`, tone: 'warn', rows: [] }; // the same words as in the strip (path.ts)
     return { text: sayWorth(q.bid.o, q.bid.a, q.bid.b).short, more: '', tone: '', rows: [] };
   }
   // how far the line in hand moves: its number now and with the option, as the check of the card reads them (the numbers of a forecast). Without a line in hand, the first that the motor misses now

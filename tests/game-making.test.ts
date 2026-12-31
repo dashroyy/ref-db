@@ -29,7 +29,7 @@ test('the page works in small jobs, the present plan first, and does nothing twi
   const jobs = [...work(d, bb, t)], first = jobs.findIndex((j) => j !== 'rest'); assert.equal(jobs[first], 'plan'); assert.equal(jobs.filter((j) => j === 'plan').length, 1); assert.equal(jobs[jobs.length - 1], 'fit');
   const all = choicesOf(d).flatMap((c) => c.options); for (const o of all) assert.ok(knownPlan(o.design, t), o.name); assert.ok(knownFit(d, t) && knownSound(d, t)); assert.deepEqual([...work(d, bb, t)], []);
   // a name and a paint are no other motor, and another batch is another plan of the same firing
-  assert.equal(planOf({ ...d, name: 'X', paint: 'white' }, bb, t), knownPlan(d, t)); assert.equal(knownPlan(d, termsOf(180)), undefined); assert.ok(knownSound(d, termsOf(180)));
+  assert.equal(planOf({ ...d, name: 'X' }, bb, t), knownPlan(d, t)); const white = planOf({ ...d, paint: 'white' }, bb, t); assert.notEqual(white, knownPlan(d, t), 'paint cools the case after the burn'); assert.equal(planOf({ ...d, paint: 'red' }, bb, t), white, 'and its colour does not count'); assert.equal(knownPlan(d, termsOf(180)), undefined); assert.ok(knownSound(d, termsOf(180)));
   // a long play with the slider of the batch must not push out what is on the screen
   for (let q = 20; q < 140; q++) planOf(d, bb, termsOf(q)); for (const _ of work(d, bb, t)); for (const o of choicesOf(d).flatMap((c) => c.options)) assert.ok(knownPlan(o.design, t), `${o.name} fell out`);
 });

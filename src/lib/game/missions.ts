@@ -117,7 +117,7 @@ const WRITTEN: Written[] = [
     before: [page('make/process-and-am', 'Process & AM', 'What each process can hold'), page('make/cost', 'Cost', 'Where the money goes')],
     after: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },
 
-  { phase: 'spec', name: 'Release', seed: 1022 /* 1018 until version 8: of 600 motors the draft loses 5.1%, where 5% are taken, and in that batch it lost just 30 and was taken. The lesson needs it to come back */, customer: 'sollen', brief: 'endurance', title: 'Six hundred motors for lonely weather stations',
+  { phase: 'spec', name: 'Release', seed: 1022 /* 1018 until version 8: of 600 motors the draft loses 5.1%, where 5% are taken, and in that batch it lost just 30 and was taken. The lesson needs it to come back */, customer: 'sollen', brief: 'endurance', title: '600 motors for lonely weather stations',
     text: ['Small rockets carry instruments up from weather stations far away.', 'A ship comes only once a year, so a motor that fails costs a whole year.'],
     why: { fits: 'the launch tube', heat: 'to save the launch tube’s lining', temps: 'in frost and in strong sun', wins: 'Nobody out there can look inside a motor: what leaves your workshop is what flies.' },
     od: 200, qty: 600, from: [-40, 60], impulse: 75e3, burstFactor: 1.4, tCase: 170, extra: { length: 1400 }, weights: w(10, 20, 5, 65),
