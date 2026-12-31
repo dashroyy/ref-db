@@ -280,6 +280,6 @@ test('on a phone the notices never lie over the sentences of a report: they wait
   assert.ok(roomTall() >= NOTE_TALL + 16 && roomTall(131.6) === 148, 'the room is as high as the notice that stands in it, and its gaps');
   // the place that the page had for them on a phone stays what it was: not on the medal, at the foot. The room is there, at the end of the report
   assert.deepEqual(noteSpot({ w: 390, h: 844, stage: { left: 0, top: 93, right: 390, bottom: 431 }, floor: { left: 0, top: -700, right: 390, bottom: -100 }, under: 83, phone: true, tall: 96 }), { left: 8, right: 8, top: null, bottom: 8 });
-  const page = src('game/awards.ts'); assert.match(page, /\|\| waitsForReport\(\{ phone: phone\(\), report: !!reportUp\(\), room: roomSeen\(\) \}\); \};/, 'while they wait nothing comes up, and what is up goes and comes again');
+  const page = src('game/awards.ts'); assert.match(page, /return waitsForReport\(\{ phone: phone\(\), report: !!reportUp\(\), room: roomSeen\(\) \}\) \|\| noPlace\(/, 'while they wait there is no place for them: nothing comes up, and what is up goes and comes again');
   assert.match(page, /rack\.append\(room\)/, 'the room is the last thing of the report'); assert.match(page, /if \(!rack\) \{ room\?\.remove\(\); room = null; return null; \}/, 'and goes with it'); assert.match(page, /s\.top = px\(room\.getBoundingClientRect\(\)\.top \+ 8\)/, 'they stand in it');
 });
