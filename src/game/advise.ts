@@ -67,7 +67,7 @@ export function makeAdviser(hooks: AdviserHooks) {
       const g = f && own(f); return g && (g.done || g.list.length) ? answer(l, d, cures, g, missed) : cureBox(l.key, 'Change', cures, goto, said('more', 'Trying one change after another…'));
     },
     /** After a change, until the next check: the answer that the last check was given for the motor `d`, as it was told, with the rows of the motor `at` as it is now. Nothing is asked again. Null: there was no answer. */
-    kept(l: Line, cures: Cure[], d: MotorDesign, o: Order, missed: Lost[], at: MotorDesign): HTMLElement | null { const f0 = known.get(`${o.code} ${o.seed} ${idOf(d)} ${l.key}`), f = f0 && own(f0); return open.has(l.key) && f && (f.done || f.list.length) ? answer(l, d, cures, f, missed, at) : null; },
+    kept(l: Line, cures: Cure[], d: MotorDesign, o: Order, missed: Lost[], at: MotorDesign): HTMLElement | null { const f = known.get(`${o.code} ${o.seed} ${idOf(d)} ${l.key}`), g = f && own(f); return open.has(l.key) && g && (g.done || g.list.length) ? answer(l, d, cures, g, missed, at) : null; },
     shut() { open.clear(); drop('\0'); },
   };
 }

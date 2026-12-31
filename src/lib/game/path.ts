@@ -124,7 +124,8 @@ const CALL = Math.round(100 * CALL_SHARE), onPaper = (w: Worth) => `${w.points.t
 export function justSays(j: NonNullable<Here['just']>, qty: number): string {
   const head = j.has ? `${j.label}: ${j.has} spare is too little for ${qty} motors.` : `${j.label} is met only just for ${qty} motors.`, aim = j.rows.filter((r) => r.to), cap = (t: string) => `${t[0].toUpperCase()}${t.slice(1)}`;
   const tail = (n: number) => (aim.length ? `${aim.slice(0, n).map((r, i) => `${i ? r.word : `${cap(r.word)}: try`} ${r.to}`).join(', ')}.` : j.rows.length ? `What moves it: ${j.rows.slice(0, n).map((r) => r.word).join(', ')}.` : ''), fits = (t: string) => t.length <= 105 && t.split(/\s+/).length <= 20;
-  const both = `${head} ${tail(2)}`.trim(); return fits(both) ? both : `${head} ${tail(1)}`.trim();
+  // both targets go before the spare in numbers: one of two sizes alone does not do it
+  const both = `${head} ${tail(2)}`.trim(), short = `${j.label}: too little spare for ${qty} motors. ${tail(2)}`.trim(); return fits(both) ? both : fits(short) ? short : `${head} ${tail(1)}`.trim();
 }
 /** Is the offer behind the rival on paper, on an order after the first? Then there is something to say about where the points are. */
 const w0 = (h: Here) => !!h.nth && !!h.bid && h.bid.points < h.bid.rival;
