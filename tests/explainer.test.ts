@@ -3819,7 +3819,7 @@ test('silicone page: the cold-soak animation, its texts and its sources', () => 
   assert.ok(page.indexOf('<PottingBox />') < page.indexOf('### A long cold soak hardens a standard silicone') && page.indexOf('### A long cold soak hardens a standard silicone') < page.indexOf('<SiliconeFreeze />'));
   const flat = page.replace(/\s+/g, ' ');
   for (const txt of ['false positive', '72 hours', '−45 °C', '0.079 MPa', 'Procedure II', 'Set **Coldest** to −54 °C', 'LA-UR-13-25885', 'MIL-STD-810H, Method 502.7', 'Form No. 06-1009-01', 'so a check of hardness or function at room temperature cannot find the change']) assert.ok(flat.includes(txt), txt);
-  for (const txt of ['phenyl grades to', '(phenyl)', '−55 °C for standard silicone', 'silicone works from about −55 °C']) assert.ok(!flat.includes(txt), txt);
+  for (const txt of ['phenyl grades to', '(phenyl)', '−55 °C for standard silicone', 'silicone works from about −55 °C', 'silicone works from approximately −55 °C']) assert.ok(!flat.includes(txt), txt);
   // the free-surface stress of the worked example at −54 °C, as the calculator prints it
   const ps = pottingStress(elastomer('si-add'), 23.6e-6, 25, -54);
   assert.equal(ps.free.toFixed(3), '0.079');

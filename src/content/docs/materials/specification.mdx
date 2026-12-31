@@ -64,11 +64,11 @@ two results for the drawing:
 ### Stress corrosion from a fit
 
 Stress corrosion cracking needs a susceptible material, a sustained tensile stress and a corrosive environment. The
-stress does not have to come from a service load. MSFC-STD-3029 says that assembly stresses, from press fits,
-overtorque and poor fit-up, have often been the main cause of stress corrosion failures. It puts each alloy and temper
-in one of three tables. Table I (high resistance) needs no approval. Table II (moderate) and Table III (low) need NASA
-approval, and in a Table III material the sustained stress in the critical grain direction, from any cause, must be
-much lower than the stress corrosion threshold.
+stress does not have to come from a service load. MSFC-STD-3029 says that assembly stresses, from press fits, overtorque
+and poor fit-up, have often been the main cause of stress corrosion failures. It puts each alloy and temper in one of
+three tables. Table I (high resistance) needs no approval. Table II (moderate) and Table III (low) need NASA approval.
+In a Table III material, the sustained stress in the critical grain direction, from any cause, must be much lower than
+the stress corrosion threshold.
 
 <StressCorrosion />
 
@@ -77,8 +77,8 @@ much lower than the stress corrosion threshold.
 The heat-treatable aluminium alloys (2xxx, 6xxx and 7xxx) can grow a layer of coarse, recrystallised grains at the
 surface of extrusions and forgings. This is **peripheral coarse grain (PCG)**. It starts during extrusion or forging and
 grows during the solution heat treatment. Its depth can be a fraction of a millimetre or several millimetres. The die
-design, the ram speed, the section thickness and the heat treatment set the depth, so it is a process control of the
-supplier as much as a design item.
+design, the ram speed, the section thickness and the heat treatment set the depth. Thus the depth is a process control
+of the supplier as much as a design item.
 
 The layer is weaker than the core. It lowers the fatigue strength (cracks start in it), the fracture toughness, the
 resistance to stress-corrosion cracking and the quality of a machined or anodised surface. The 7xxx alloys are the most
@@ -109,17 +109,17 @@ Where your programme does not permit PCG on the finished part, the drawing must 
 ## Builder
 
 Select a sheet, then each of the three parts. The builder makes the block from the standards on that sheet. The extra
-lines add heat treatment with furnace pyrometry, the hydrogen-embrittlement bake after plating a steel, penetrant
-inspection, the edge condition, the grain direction and the peripheral coarse grain requirement. The PCG lines are on by
-default for the alloys that can grow it. Below the callout are an example callout and the manufacturing considerations
-for the material.
+lines add these items: heat treatment with furnace pyrometry, the hydrogen-embrittlement bake after plating a steel,
+penetrant inspection, the edge condition, the grain direction and the peripheral coarse grain requirement. The PCG lines
+are on by default for the alloys that can grow it. Below the callout are an example callout and the manufacturing
+considerations for the material.
 
-Every metal in the [material library](../selection/) is in the list. A full sheet covers every steel and stainless
-steel of the library, the copper alloys for tooling (the brasses, the bronzes and the beryllium coppers), and the
-aluminium, titanium, nickel, cobalt, magnesium and refractory alloys that are bought to public standards. The other
-metals are at the end of the list. Most of them are bought to a producer, engine-maker or programme specification
-(for example GRCop, CMSX-4 and IMI 834). They give a skeleton callout, with the designation filled in and the product
-form, the standard, the condition and the finish left as placeholders for you to complete.
+Every metal in the [material library](../selection/) is in the list. A full sheet covers these metals: every steel and
+stainless steel of the library, the copper alloys for tooling (the brasses, the bronzes and the beryllium coppers), and
+the aluminium, titanium, nickel, cobalt, magnesium and refractory alloys that are bought to public standards. The other
+metals are at the end of the list. Most of them are bought to a producer, engine-maker or programme specification (for
+example GRCop, CMSX-4 and IMI 834). They give a skeleton callout with the designation filled in. The product form, the
+standard, the condition and the finish are placeholders for you to complete.
 
 <SpecBuilder />
 
@@ -149,8 +149,8 @@ This example uses D6AC, a case steel. The builder in the ADVANCED part of this p
 
 <Aside type="caution" title="Check the current issue">
   Standards are revised and superseded, and sometimes they are withdrawn. The sheets here are a starting point from
-  REF·DB v1, with v2 additions (the case steels and the brasses). Use the issue that your programme specifies, and use the preferred specifications of
-  your organisation where they exist.
+  REF·DB v1, with v2 additions (the case steels and the brasses). Use the issue that your programme specifies, and use
+  the preferred specifications of your organisation where they exist.
 </Aside>
 
 - **Equivalent is not identical.** Two specifications for "the same" alloy can have different impurity limits, melt
