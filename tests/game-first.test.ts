@@ -33,7 +33,7 @@ const cased = (o: Order, mat: string, m: Partial<K.Make>) => K.setMake(setMetal(
 
 test('one drawn order in twelve is for the first motors of a new design: one to three of them, at every level, and no other code changed its kind', () => {
   let n = 0, all = 0; const levels = new Set<Level>(); for (let s = 1; s <= 4000; s++) for (const level of [1, 2, 3] as Level[]) { all++; if (briefOf(level, s) === 'first') { n++; levels.add(level); } } assert.ok(Math.abs(n / all - 1 / 12) < 0.008, `${n} of ${all}`); assert.equal(levels.size, 3);
-  for (const o of first) { assert.ok(o.qty >= 10 && o.qty <= 30, `${o.code}: ${o.qty}`); /* one to three before version 8 */ assert.ok(o.od >= BRIEFS.first.od![0] && o.od <= BRIEFS.first.od![1], `${o.code}: ${o.od} mm`); assert.ok(addedOpen(o) && !o.noPrint, o.code); assert.ok(o.weights.days >= 50, 'the date counts most'); assert.match(plainText(o), /You may 3D-print the case/, o.code); assert.ok(!K.isAdded(K.makeOf(o.rival.design).route)); assert.ok(review(o.rival.design, burnBackOf(o.rival.design), o).pass, `${o.code}: the rival`); }
+  for (const o of first) { assert.ok(o.qty >= 10 && o.qty <= 30, `${o.code}: ${o.qty}`); /* one to three before version 8 */ assert.ok(o.od >= BRIEFS.first.od![0] && o.od <= BRIEFS.first.od![1], `${o.code}: ${o.od} mm`); assert.ok(addedOpen(o) && !o.noPrint, o.code); assert.ok(o.weights.days >= 50, 'the date counts most'); assert.match(plainText(o), /The supplier may 3D-print the case/, o.code); assert.ok(!K.isAdded(K.makeOf(o.rival.design).route)); assert.ok(review(o.rival.design, burnBackOf(o.rival.design), o).pass, `${o.code}: the rival`); }
   assert.deepEqual([...new Set(first.map((o) => o.qty))].sort(), [10, 20, 30]);
 });
 
@@ -59,12 +59,14 @@ test('for the first motors of a new design an added case is often the best one a
 });
 
 test('every drawn order says whether its case may be 3D-printed, in the same words on the card, in the letter and on Make', () => {
-  for (const o of [...first, ...refusing]) { const say = printOf(o), l = letterOf(o); assert.equal(l.print, say); assert.ok(plainText(o).includes(say)); assert.match(say, o.noPrint ? /^No 3D-printed case: [a-z][^.]*\.$/ : /^You may 3D-print the case[^.]*\.$/, o.code); }
-  for (const o of [CONTRACT, ...MISSIONS.map((m) => m.order)]) assert.equal(printOf(o), '', `${o.code} says nothing: it is made by the usual routes, as ever`); for (const s of SPECIALS) assert.match(printOf(s.order), /^You may 3D-print the case /);
+  for (const o of [...first, ...refusing]) { const say = printOf(o), l = letterOf(o), no = l.must.find((d) => d.key === 'print'); assert.match(say, o.noPrint ? /^The case shall not be 3D-printed: [a-z][^.]*\.$/ : /^The supplier may 3D-print the case[^.]*\.$/, o.code);
+    // in the letter a case that may not be printed is a requirement with its reason apart, and one that may be is a line of what the supplier may do
+    if (o.noPrint) { assert.equal(no!.shall, 'The case shall not be 3D-printed.'); assert.equal(`${no!.shall.slice(0, -1)}: ${no!.why}.`, say); assert.ok(plainText(o).includes(no!.shall)); } else { assert.equal(no, undefined); assert.ok(l.may.includes(say)); assert.ok(plainText(o).includes(say)); } }
+  for (const o of [CONTRACT, ...MISSIONS.map((m) => m.order)]) assert.equal(printOf(o), '', `${o.code} says nothing: it is made by the usual routes, as ever`); for (const s of SPECIALS) assert.match(printOf(s.order), /^The supplier may 3D-print the case /);
   const kinds = Object.entries(BRIEFS).filter(([, b]) => 'noPrint' in b).map(([k]) => k); assert.deepEqual(kinds, ['coldstore', 'longburn', 'endurance'], 'people stand beside it, or nothing may fail');
   // whoever asks for a very strong case, because people stand close, takes none either, whatever the kind is
   let strong = 0; for (let s = 1; s < 60 && strong < 2; s++) if (briefOf(2, s) === 'shortpulse') { const o = makeOrder(2, s); assert.equal(!!o.noPrint, o.burstFactor >= 1.6, o.code); if (o.noPrint) strong++; } assert.ok(strong > 0);
-  for (const f of ['game/letter.ts', 'game/makepage.ts', 'game/panel.ts']) assert.match(src(f), /printOf|l\.print/, f); assert.match(src('game/makepage.ts'), /'data-k': `shut-\$\{v\}`/, 'a refused route is on the list, and shut');
+  for (const f of ['game/letter.ts', 'game/makepage.ts', 'game/panel.ts']) assert.match(src(f), /printOf|l\.may/, f); assert.match(src('game/makepage.ts'), /'data-k': `shut-\$\{v\}`/, 'a refused route is on the list, and shut');
 });
 
 test('a refusal holds everywhere: on Make, in Study, for the helper, for the rival, in a duel and in the service, and there is always a motor that passes', () => {
@@ -93,7 +95,7 @@ test('a batch of a single motor, as the sandbox still makes one: none may be los
   const bid = bidOf(d, o, bb), good = tally(o, { pass: true, bid, call: 50, ended: { lost: 0, qty: 1 } }), bad = tally(o, { pass: true, bid, call: 50, ended: { lost: 1, qty: 1 } }); assert.equal(good.state, 'accepted'); assert.equal(bad.state, 'rejected'); assert.equal(bad.total, 0); assert.ok(!/1 motors|motors were|of 1 /.test(`${good.verdict} ${bad.verdict} ${good.advice} ${bad.advice}`), `${good.verdict} | ${bad.verdict}`);
   // the money: paid for one, and with it lost nothing comes in
   assert.equal(batchPays(o), payOf(o)); const won = moneyOf(o, p.bill, 0, { state: 'accepted', total: good.total }), gone = moneyOf(o, p.bill, 1, { state: 'rejected', total: 0 }); assert.equal(incomeOf(won), payOf(o)); assert.equal(incomeOf(gone), 0); assert.ok(netOf(gone) < 0 && netOf(won) > netOf(gone));
-  assert.match(plainText(o), /We need one motor\./); assert.ok(!/\b1 motors\b/.test(plainText(o))); assert.match(src('game/scored.ts'), /You make one motor, so it may not be lost\./);
+  assert.match(plainText(o), /The supplier shall deliver one motor\./); assert.ok(!/\b1 motors\b/.test(plainText(o))); assert.match(src('game/scored.ts'), /You make one motor, so it may not be lost\./);
 });
 
 /** The four ways that are compared below, each with the thinnest wall that passes. */

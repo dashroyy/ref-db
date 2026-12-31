@@ -75,3 +75,8 @@ test('a saved design knows where it came from, and one from before that loads un
   const s = (name: string, code: string, t?: number) => ({ ...old, name, ...(code ? { from: { code, title: '' } } : {}), ...(t ? { at: t } : {}) }), all = [s('old', ''), s('b1', 'c-2', 10), s('a1', 'c-1', 20), s('sand', '', 30), s('a2', 'c-1', 40)];
   assert.equal(sortSaved(all, 'saved'), all); assert.deepEqual(sortSaved(all, 'newest').map((q) => q.name), ['a2', 'sand', 'a1', 'b1', 'old']); assert.deepEqual(sortSaved(all, 'contract').map((q) => q.name), ['a2', 'a1', 'b1', 'sand', 'old']); assert.deepEqual(all.map((q) => q.name), ['old', 'b1', 'a1', 'sand', 'a2'], 'the list itself stays as it was');
 });
+
+test('a page that is opened from a link to a design starts: what lay() writes to is made before the address is read', async () => {
+  const { readFileSync } = await import('node:fs'), s = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'), read = s.indexOf(' linked(); addEventListener('), lay = /const lay = [^\n]*\n?[^\n]*/.exec(s)![0]; assert.ok(read > 0);
+  assert.match(lay, /\busual = null/); assert.ok(s.indexOf('let usual:') > 0 && s.indexOf('let usual:') < read);
+});

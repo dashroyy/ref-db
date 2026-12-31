@@ -126,7 +126,7 @@ const TELL: Record<string, (k: Known) => Told> = {
   },
   size(k) {
     const { o, you, chief, draft } = k, { row, line } = rows(k), p = you.plan, c = chief.plan, how = guardOf(you), burst = lostTo(k, ...FLAW), wall = mm(you.d.wall), look = p.make.look === 'none' ? '' : LOOKS[p.make.look].name, find = p.make.look === 'both' ? 'find' : 'finds', long = how === 'any' && p.long! < you.d.wall;
-    const tail = burst ? `In this batch ${burst} of ${o.qty} motors burst from one.` : `In this batch none burst from one, and in a large one ${oneIn(p.risk.by.flaw, p.risk.n)} would.`;
+    const tail = burst ? `In this batch ${burst} of ${o.qty.toLocaleString('en-GB')} motors burst from one.` : `In this batch none burst from one, and in a large one ${oneIn(p.risk.by.flaw, p.risk.n)} would.`;
     return { what: 'the flaw that nobody saw',
       said: ['The strength against bursting is worked out for a sound wall. A flaw in the metal is not in it, and on a cold day a small one is enough. That decided this contract.',
         how === 'wound' ? `You took ${named(you.d)}, which has no seam and no cracks that grow. What can hide in it is damage from a knock: it costs your plan ${oneIn(p.risk.by.flaw, p.risk.n)} motors.`

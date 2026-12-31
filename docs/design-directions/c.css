@@ -1,0 +1,51 @@
+/* DIRECTION C, WORKS: an official aerospace product. The works are dark (the stage, the bench, the range); everything that comes from the office is paper and ink:
+   every window and every document. The mark of the firm is ink and paper themselves; what is selected carries an ink line, so the one blue stays the next step.
+   IBM Plex Sans Condensed for the panels, IBM Plex Sans for reading, IBM Plex Mono for the numbers of a document (all SIL OFL 1.1). */
+:root { color-scheme: dark;
+  --app: #0d141b; --field: #111a22; --panel: #18222c; --head: #212e3b; --btn: #293746; --hover: #33465a; --line: #2f3f50; --line2: #506478; --ink: #efede7; --muted: #b3bfc9;
+  --sel: #2468b0; --acc: #8cc0ee; --pick: #223346; --on: #2a3b4e; --fire: #c93a1f; --good: #86c99a; --warn: #e9b44c; --bad: #f58f7a; --mk: #e2c044;
+  --ui: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif; --title: 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif; --doc: 'IBM Plex Sans', system-ui, sans-serif; --num: 'IBM Plex Mono', ui-monospace, monospace;
+  --text: 1.3rem; --small: 1.15rem; --big: 1.7rem; --read: 2.6rem;
+  --x-rad: 3px; --x-rad-win: 6px; --x-press: 80ms; --x-hover: 140ms; --x-open: 240ms; --x-result: 800ms; --x-ease: cubic-bezier(0.3, 0, 0.1, 1); --x-out: cubic-bezier(0.16, 1, 0.3, 1); }
+/* paper: every window, the menu of Settings, the list of Find. The same names of tokens, turned over */
+.win, #settings > div, #found, .sheet, #card { color-scheme: light; --app: #e9e6de; --field: #fbfaf7; --panel: #f4f2ec; --head: #e6e2d9; --btn: #fbfaf7; --hover: #e9e5db; --line: #d6d2c7; --line2: #8a867c; --ink: #1a1c1f; --muted: #55565a;
+  --sel: #2468b0; --acc: #1b5a94; --pick: #e3e9ee; --on: #d9e3ec; --good: #1f6b36; --bad: #a8301b; --warn: #8a5a00; --mk: #7a5b00; --bar: #44729c; --bar2: #a86422; --c1: #b4501a; --c2: #2a6fb8; --c3: #1f7d55; --ghost: #77746c; color: var(--ink); }
+.win, #settings > div, #found, #card { background: var(--panel); }
+/* keys: in the works a slate cap, on paper a white card with a hairline; the next step is the same blue on both */
+button, #settings summary { background-color: var(--btn); border: 1px solid #44576a; font-weight: 500; }
+select { border: 1px solid #44576a; }
+button:hover:where(:not(:disabled, [aria-disabled='true'])), select:hover { background-color: var(--hover); border-color: #6b7f92; }
+button:active:where(:not(:disabled, [aria-disabled='true'])) { background-color: #18222c; transform: translateY(1px); }
+button[aria-pressed='true'] { background-color: var(--on); border-color: #6b7f92; }
+button:disabled, button[aria-disabled='true'] { opacity: 0.5; }
+:is(.win, #settings > div, #found, .sheet, #card) :is(button, select, #settings summary) { border-color: #b9b4a8; box-shadow: 0 1px 0 rgb(40 30 10 / 0.08); }
+:is(.win, #settings > div, #found, .sheet, #card) :is(button, select):hover:where(:not(:disabled, [aria-disabled='true'])) { background-color: #ffffff; border-color: #55565a; }
+:is(.win, #settings > div, #found, .sheet, #card) button:active:where(:not(:disabled, [aria-disabled='true'])) { background-color: #e6e2d9; box-shadow: inset 0 1px 2px rgb(40 30 10 / 0.2); }
+:is(.win, #settings > div, #found, .sheet, #card) button[aria-pressed='true'] { background-color: var(--on); border-color: #44729c; }
+.main, :is(.win, .sheet) .main { background: var(--sel); border-color: #174c86; color: #fff; font-weight: 600; box-shadow: 0 1px 0 rgb(0 0 0 / 0.18); }
+.main:hover:where(:not(:disabled, [aria-disabled='true'])), :is(.win, .sheet) .main:hover:where(:not(:disabled, [aria-disabled='true'])) { background: #2e78c6; border-color: #174c86; }
+.main:active:where(:not(:disabled, [aria-disabled='true'])), :is(.win, .sheet) .main:active:where(:not(:disabled, [aria-disabled='true'])) { background: #1b5391; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3); }
+#b-fire.main { background: var(--fire); border-color: #7a1f0d; }
+.quiet, .x-quiet, :is(.win, .sheet) :is(.quiet, .x-quiet) { background: none; border-color: transparent; box-shadow: none; } .textual, :is(.win, .sheet) .textual { box-shadow: none; }
+.x-danger { color: var(--bad) !important; border-color: var(--bad) !important; }
+/* what is selected carries an ink line (paper-white in the works, ink on paper) */
+header nav button[aria-pressed='true'], .seg button[aria-pressed='true'] { background: var(--panel); color: var(--ink); box-shadow: inset 0 2px var(--ink); }
+.phone .win-x .seg button[aria-pressed='true'] { box-shadow: inset 0 -2px var(--ink); }
+.tools button[aria-pressed='true'] { background: var(--on); border-color: #6b7f92; box-shadow: inset 0 -2px var(--ink); }
+/* the firm's band: the name of the product set wide, on the deepest ink, with one paper rule under the whole bar */
+header { background: #0a1016; box-shadow: inset 0 -1px #2f3f50; } h1 { font-weight: 600; letter-spacing: 0.14em; color: var(--ink); } .back { color: var(--ink); background: #18222c; }
+/* fields */
+input[type='text'] { background: var(--field); border: 1px solid #44576a; } :is(.win, .sheet) input[type='text'] { border-color: #b9b4a8; } input[type='text']:focus { outline: 2px solid var(--acc); outline-offset: -1px; }
+/* a window is a sheet laid on the bench: round corners, a real shadow, a title block ruled in ink */
+.win { border: 0; border-radius: var(--x-rad-win); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 2.4rem 7rem rgb(0 0 0 / 0.6); } .win::backdrop { background: rgb(6 10 14 / 0.62); }
+.win-t { background: var(--panel); border-bottom: 2px solid var(--ink); } .win-t h2 { font-weight: 600; letter-spacing: 0.01em; }
+.win-b, .sheet { font-family: var(--doc); } .win-b :is(h2, h3, h4), .sheet :is(h2, h3, h4) { font-family: var(--doc); letter-spacing: 0; }
+:is(.win, .sheet) .num { font-family: var(--num); font-size: 0.92em; letter-spacing: -0.01em; }
+.win .seg { background: var(--head); } .win .seg button { border-right-color: var(--line); color: var(--muted); } .win .seg button[aria-pressed='true'] { background: var(--panel); color: var(--ink); }
+/* notices */
+.note, .caution { border: 1px solid var(--line); border-left: 3px solid var(--line2); background: var(--field); border-radius: var(--x-rad); } .caution { border-left-color: var(--warn); } .note.done { border-left-color: var(--good); }
+.vs-t, .meter { border-radius: 1rem; } .vs-t .solid { border-radius: 1rem 0 0 1rem; }
+:is(.win, #card, #settings > div) .badge { --b1: var(--p1); --b2: var(--p2); } /* the customer's mark in its colours for paper */
+#card { border-bottom: 1px solid #0a1016; } aside .order h2, #card h2 { color: var(--ink); }
+/* on a phone: the wider face takes a step down, so that the bars keep their one line */
+.phone { --text: 1.4rem; --small: 1.22rem; --big: 1.65rem; } .phone h1 { font-size: 1.25rem; letter-spacing: 0.08em; } .phone .win-t button { padding: 0 0.9rem; font-size: var(--small); } .phone .win-b, .phone .sheet { font-size: 1.4rem; } .phone .prize .ahead { white-space: normal; } .phone .prize { gap: 1rem; }

@@ -76,7 +76,7 @@ export interface ScoreLine { key: LineKey; name: string; yours: number; rivals: 
 export function compare(o: Order, bid: Pick<Bid, LineKeyOfBid>, ended?: Ended | null): ScoreLine[] {
   return KEYS.map((key) => {
     const of = (b: Pick<Bid, LineKeyOfBid>) => (key === 'reliability' ? b.lost : key === 'days' ? Math.round(b.days) : b[key]), yours = of(bid), rivals = of(o.rival), full = fullAt(key, rivals), hit = key === 'reliability' && ended && ended.lost > 0;
-    return { key, name: NAMES[key], yours, rivals, full, said: { yours: sayLine(key, yours), rivals: sayLine(key, rivals), full: sayLine(key, full) }, points: pointsOf(key, yours, rivals) * (hit ? kept(ended) : 1), weight: o.weights[key], better: yours < 0.999 * rivals, note: hit ? `${ended.qty === 1 ? 'The only motor was' : `${ended.lost} of ${ended.qty} motors ${ended.lost === 1 ? 'was' : 'were'}`} lost, and that takes ${Math.round(100 * (1 - kept(ended)))}% of these points.` : '' };
+    return { key, name: NAMES[key], yours, rivals, full, said: { yours: sayLine(key, yours), rivals: sayLine(key, rivals), full: sayLine(key, full) }, points: pointsOf(key, yours, rivals) * (hit ? kept(ended) : 1), weight: o.weights[key], better: yours < 0.999 * rivals, note: hit ? `${ended.qty === 1 ? 'The only motor was' : `${ended.lost} of ${ended.qty.toLocaleString('en-GB')} motors ${ended.lost === 1 ? 'was' : 'were'}`} lost, and that takes ${Math.round(100 * (1 - kept(ended)))}% of these points.` : '' };
   });
 }
 type LineKeyOfBid = 'mass' | 'cost' | 'days' | 'lost';
@@ -93,18 +93,22 @@ export const isStrict = (o: Pick<Order, 'level'>) => o.level === 4;
 /** The same in words, for "How you win a job" and for the card of such a contract. */
 export const STRICT_RULES = [
   'At level 4 the rival has already chosen its best case and its best checks, so the easy wins are gone.',
-  'One lost motor in the first lot costs the gold there. The first lot is the first tenth of the batch, the motors of the first line: with one of them lost the batch gets silver at the most, whatever its points.',
-  `Platinum there takes ${MEDALS[0].from} points, a first lot with no motor lost, and a better number than the rival on all four: weight, cost, delivery and failures.`,
-  'Everyone works in the same shop there, as in the campaign: machines that you bought do not count.',
+  'For gold or platinum there, the first lot shall have no lost motor. The first lot is the first tenth of the batch, the motors of the first line: with one of them lost the batch gets silver at the most, whatever its points.',
+  `For platinum there, the motor shall also beat the rival on all four goals: weight, cost, delivery and failures. It takes ${MEDALS[0].from} points, as everywhere.`,
+  'The supplier shall use the standard shop there, as in the campaign: machines that you bought do not count.',
 ];
-/** All of it in two sentences, for the card of such a contract on the board and in its letter: both say beside it that this is level 4. */
-export const STRICT_CARD = 'The rival has already chosen its best case and its best checks. One lost motor in the first lot, the first tenth of the batch, costs the gold. Platinum also takes a better number than the rival on all four, and bought machines do not count.';
+/** The same as requirements of the contract, in its form (contractwords.ts): one “shall” each, with a number of its own. They stand on the card on the board and in the letter, with the note over them; both say beside it that this is level 4. */
+export const STRICT_NOTE = 'The rival has already chosen its best case and its best checks.', STRICT_SHALL: { id: string; shall: string; why?: string }[] = [
+  { id: 'X1', shall: 'For gold or platinum, the first lot shall have no lost motor.', why: 'the first lot is the first tenth of the batch' },
+  { id: 'X2', shall: 'For platinum, the motor shall also beat the rival on all four goals.' },
+  { id: 'X3', shall: 'The supplier shall use the standard shop.', why: 'machines that you bought do not count at this level' },
+];
 /** GAME. Level 4 counts the lost motors of the first lot: the motors of the first line, a tenth of the batch (the whole of a batch of fewer than ten). Before version 8 a batch was a tenth as large, and one lost motor of it cost the gold;
  * the first lot is that batch, so a design loses its gold exactly as often as it did then, whatever the size of the batch. An allowance for the whole batch could not do that: lost motors come in ones and twos, and with one more allowed
  * a batch of 200 lost its gold twice as often or half as often as before. `firstLot`: its motors. `inFirstLot`: is motor `i` (from 0) one of them? */
 export const firstLot = (qty: number) => Math.max(1, Math.round(perLine(qty))), inFirstLot = (i: number, qty: number) => i < firstLot(qty);
 /** And for the window that explains the score of a level-4 contract on the bench. */
-export const STRICT_HERE = `One lost motor in the first lot, the first tenth of the batch, costs the gold: silver at the most. Platinum takes ${MEDALS[0].from} points, a first lot with none lost, and a better number than the rival on all four. Machines that you bought do not count here.`;
+export const STRICT_HERE = `For gold or platinum, the first lot, the first tenth of the batch, shall have no lost motor: with one, the batch gets silver at the most. For platinum, the motor shall also beat the rival on all four goals, with ${MEDALS[0].from} points. Machines that you bought do not count here.`;
 /** The medal of a batch that the customer took, or of a design that could be delivered as it stands (`lost` 0). Below level 4 the points alone decide. `lost`: the lost motors that level 4 counts, those of the first lot. */
 export function medalOf(o: Pick<Order, 'level'>, total: number, lines: Pick<ScoreLine, 'better'>[], lost = 0): Medal {
   const m = medalFor(total); if (!isStrict(o)) return m; if (lost > 0) return m === 'bronze' ? m : 'silver'; return m === 'platinum' && !lines.every((l) => l.better) ? 'gold' : m;

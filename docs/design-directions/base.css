@@ -1,0 +1,21 @@
+/* WHAT THE THREE DIRECTIONS SHARE: the skeleton of a system. Each direction sets the tokens (--x-…) and its own parts.
+   Motion has four speeds and each has one job: --x-press (a key under the finger), --x-hover (a state changing), --x-open (a panel, a row, a window opening),
+   --x-result (a value or a result arriving). Nothing else moves. With "Less shake and flash" or the system's reduce-motion, all four are 0. */
+:root { --x-press: 70ms; --x-hover: 110ms; --x-open: 180ms; --x-result: 600ms; --x-ease: cubic-bezier(0.2, 0, 0, 1); --x-out: cubic-bezier(0.16, 1, 0.3, 1); --x-rad: 2px; --x-rad-win: 0px; --x-ring: var(--acc); --x-ring-w: 2px; }
+body { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; }
+button, select, summary, a, input[type='text'], .tools button, #tree button, .seg button, header nav button, #found li, .notes button { transition: background-color var(--x-hover) var(--x-ease), border-color var(--x-hover) var(--x-ease), color var(--x-hover) var(--x-ease), box-shadow var(--x-hover) var(--x-ease), opacity var(--x-hover) var(--x-ease), transform var(--x-press) var(--x-ease); }
+button:active:where(:not(:disabled, [aria-disabled='true'])) { transition-duration: var(--x-press); }
+:focus-visible { outline: var(--x-ring-w) solid var(--x-ring); outline-offset: 2px; }
+button, select, #settings summary, input[type='text'] { border-radius: var(--x-rad); }
+/* a row, a section and a menu open: their content comes in from 4 px above; a window rises 8 px. A key goes down 1 px while it is held */
+@keyframes x-open { from { opacity: 0; transform: translateY(-0.4rem); } } @keyframes x-rise { from { opacity: 0; transform: translateY(0.8rem); } } @keyframes x-veil { from { opacity: 0; } }
+details.stage[open] > :not(summary), #settings[open] > div, .bd-more[open] > :not(summary) { animation: x-open var(--x-open) var(--x-out) both; }
+dialog.win[open] { animation: x-rise var(--x-open) var(--x-out) both; } dialog.win[open]::backdrop { animation: x-veil var(--x-open) linear both; }
+/* a result arrives in order: the bar fills, then the number, then the stamp comes down */
+@keyframes x-fill { from { transform: scaleX(0); } } @keyframes x-in { from { opacity: 0; transform: translateY(0.4rem); } } @keyframes x-stamp { from { opacity: 0; transform: scale(1.5) rotate(-6deg); } 70% { opacity: 1; transform: scale(0.97) rotate(-4deg); } }
+#debrief .vs-t .solid { transform-origin: 0 50%; animation: x-fill var(--x-result) var(--x-ease) 120ms both; }
+#debrief .vs-m .mk { animation: x-veil 200ms linear calc(var(--x-result) + 120ms) both; }
+#debrief .prize .total { animation: x-in 260ms var(--x-out) calc(var(--x-result) + 160ms) both; }
+#debrief .stamp { animation: x-stamp 320ms var(--x-out) calc(var(--x-result) + 420ms) both; }
+@media (prefers-reduced-motion: reduce) { :root { --x-press: 0ms; --x-hover: 0ms; --x-open: 0ms; --x-result: 0ms; } #debrief :is(.vs-t .solid, .vs-m .mk, .prize .total, .stamp), dialog.win[open], details.stage[open] > :not(summary) { animation: none; } }
+#aw-notes.x-hide { display: none !important; }
