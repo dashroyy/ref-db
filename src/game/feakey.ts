@@ -32,16 +32,16 @@ export function scaleOf(q: Show, [a, b]: [number, number]): Scale {
 
 /** The bar with its numbers. A mark over it follows the highest value of now. */
 export function makeKey() {
-  const head = h('b', { className: 'head' }), root = h('div', { className: 'key' }), sign = (c: readonly number[], t: string) => { const e = h('i'); e.style.background = `rgb(${c.map((v) => Math.round(255 * v)).join(',')})`; return h('span', {}, e, t); }, none = sign(NONE, ''), signs = h('div', { className: 'signs' }, sign(REST, 'elastic: springs back'), none), at = h('span', { className: 'at', hidden: true }); let s: Scale | null = null, q: Show = 'use'; const css = (k: readonly number[]) => `rgb(${k.map((w) => Math.round(255 * w)).join(',')})`;
+  const head = h('b', { className: 'head' }), root = h('div', { className: 'key' }), sign = (c: readonly number[], t: string) => { const e = h('i'); e.style.background = `rgb(${c.map((v) => Math.round(255 * v)).join(',')})`; return h('span', {}, e, t); }, none = sign(NONE, ''), rest = sign(REST, 'elastic: springs back'), signs = h('div', { className: 'signs' }, rest, none), at = h('span', { className: 'at', hidden: true }); let s: Scale | null = null, q: Show = 'use'; const css = (k: readonly number[]) => `rgb(${k.map((w) => Math.round(255 * w)).join(',')})`;
   const all = () => s!.edges.length - 1 + (s!.rest ? 1 : 0) + (s!.past ? 1 : 0);
   /** Above 2% the model does not follow the change of shape: the scale says so there. */
   const lowOf = () => { const e = h('b', { className: 'low' }, 'reads low'), i = s!.edges.findIndex((v) => v >= 0.02); e.style.left = `${(100 * (i + 1)) / all()}%`; return e; };
   return {
-    root, /** What the scale is of, with its unit: it stands over the scale. `more`: a word on the moment or the part. */ head, name(of: Show, more = '', name = NAMES[of]) { head.textContent = `${name}, ${units[of]}${more ? `, ${more}` : ''}`; }, /** What the greys mean. They stand under the scale of the strain. */ signs, none(on: boolean, t: string) { none.hidden = !on; none.lastChild!.textContent = t; },
+    root, /** What the scale is of, with its unit: it stands over the scale. `more`: a word on the moment or the part. */ head, name(of: Show, more = '', name = NAMES[of]) { head.textContent = `${name}, ${units[of]}${more ? `, ${more}` : ''}`; }, /** What the greys mean. They stand under the scale of the strain. */ signs, told(springs: boolean, plain: string) { rest.hidden = !springs; none.hidden = !plain; none.lastChild!.textContent = plain; signs.hidden = !springs && !plain; }, // `plain`: what the dark grey is, or ''
     set(to: Scale, of: Show) {
       s = to; q = of; const n = s.edges.length - 1, a = s.rest ? 1 : 0, cols = [...(s.rest ? [REST] : []), ...Array.from({ length: n }, (_, i) => bandOf(i, n, s!.rest)), ...(s.past ? [OVER] : [])], step = Math.abs(s.edges[1] - s.edges[0]), num = (v: number) => (q === 'use' ? `${Math.round(100 * v)}` : q === 'plastic' ? few(v) : minus(v, step < 0.1 ? 2 : step < 1 ? 1 : 0));
       const wide = Math.max(...s.edges.map((v) => num(v).length)) * px(7.3) + px(8), each = (root.clientWidth || px(230)) / all(), every = Math.max(1, Math.ceil(wide / each)), last = s.past && !s.rest ? n - 1 : n; // the numbers stand at the edges of the bands, as many as there is room for
-      root.replaceChildren(h('div', {}, ...cols.map((k) => { const e = h('i'); e.style.background = css(k); return e; })), ...s.edges.map((v, i) => ({ v, i })).filter(({ i }) => i <= n && (i === n || (i % every === 0 && n - i >= every)) && (last === n || i <= n)).map(({ v, i }) => { const e = h('span', {}, num(v)); e.style.left = `${(100 * (i + a)) / all()}%`; if (!i && !a) e.className = 'first'; return e; }), ...(q === 'plastic' ? [lowOf()] : []), at); root.classList.toggle('strains', q === 'plastic'); signs.hidden = q !== 'plastic';
+      root.replaceChildren(h('div', {}, ...cols.map((k) => { const e = h('i'); e.style.background = css(k); return e; })), ...s.edges.map((v, i) => ({ v, i })).filter(({ i }) => i <= n && (i === n || (i % every === 0 && n - i >= every)) && (last === n || i <= n)).map(({ v, i }) => { const e = h('span', {}, num(v)); e.style.left = `${(100 * (i + a)) / all()}%`; if (!i && !a) e.className = 'first'; return e; }), ...(q === 'plastic' ? [lowOf()] : []), at); root.classList.toggle('strains', q === 'plastic');
     },
     /** The highest value of now. */
     now(v: number | null) {
@@ -49,5 +49,7 @@ export function makeKey() {
     },
   };
 }
+/** What the model takes for granted, as sentences. The parts that are no bodies in it are named first. */
+export const aboutOf = (m: { left: string | null; assumed: string[] }): string[] => ['The bolts, the thread, the O-ring, the insulation and the charge are not bodies in this model, so they have no colour: they only hold, or pass on the load.', ...(m.left ? [m.left] : []), ...m.assumed.filter((s) => !s.startsWith('The insulation and the charge are not bodies'))];
 /** "0.42% where the dome meets the tube, inside": the value and its place, for a row or a mark on the picture. */
 export const placeOf = (p: Pick<Top, 'place' | 'side'>) => `${p.place}${p.side && !/inside|outside/.test(p.place) ? `, ${p.side}` : ''}`;

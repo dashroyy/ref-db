@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { bandOf, makeFeaMesh, MOST_BANDS } from '../src/game/feamesh.ts';
-import { NAMES, STRAIN, amountOf, placeOf, says, scaleOf, spanOf } from '../src/game/feakey.ts';
+import { NAMES, STRAIN, aboutOf, amountOf, placeOf, says, scaleOf, spanOf } from '../src/game/feakey.ts';
 import { makeSolidRun, type Course } from '../src/game/solidrun.ts';
 import { mesher } from '../src/lib/game/fem.ts';
-import { SHOWS, type Shot } from '../src/game/soliddesk.ts';
-import type { Show } from '../src/lib/game/plastic.ts';
+import { SHOWS, makeDesk, shotOf, type Answer, type Shot } from '../src/game/soliddesk.ts';
+import { alongFiring, solidModel, type Show } from '../src/lib/game/plastic.ts';
 import { fire, LOOK_MOTOR } from '../src/lib/game/motor.ts';
 
 /** A tube of 4 × 3 elements, its bore at 50 and its wall as thick as asked. */
@@ -47,6 +47,13 @@ test('without a worker the page works out a firing in slices, in the order of ti
   const f = fire(LOOK_MOTOR, { tempC: 20 }); let c: Course, calls = 0, longest = 0; const run = makeSolidRun(() => calls++); c = run.of(LOOK_MOTOR, f); assert.ok(!c.done && !c.shots.length); const until = Date.now() + 100000; let was = Date.now(); while (!c.done && Date.now() < until) { await new Promise((go) => setTimeout(go, 5)); longest = Math.max(longest, Date.now() - was); was = Date.now(); }
   assert.ok(c.done && !c.none, `not ready: ${c.share}`); assert.ok(calls > 3); assert.equal(run.of(LOOK_MOTOR, f), c, 'worked out twice'); for (let i = 1; i < c.shots.length; i++) assert.ok(c.shots[i].t >= c.shots[i - 1].t); const [a, b] = spanOf(c.shots, 'vm'); assert.ok(a >= 0 && b > 300);
   const body = c.body!, whole = (s: Shot) => { for (const q of SHOWS) { assert.equal(s.v[q].length, body.el.length); const p = s.top[q]; if (!p) continue; assert.ok(Math.abs(s.v[q][p.at] - p.value) <= 1e-6 * Math.abs(p.value) + 1e-9, `${q} ${s.t}`); assert.ok(placeOf(p).length > 4); } for (let i = 0; i < body.el.length; i++) assert.equal(Number.isNaN(s.v.plastic[i]), body.regions[body.region[i >> 3]].kind !== 'metal'); }; for (const s of [c.shots[0], c.shots[9], c.shots.at(-1)!]) whole(s); assert.ok(c.shots.some((s) => s.metal && s.metal.value > 300)); for (const s of c.shots) { assert.ok(s.tube <= s.begun, 'the yield strength comes after the first yield'); if (s.shell) assert.notEqual(body.regions[body.region[s.shell.at >> 3]].part, 'nozzle'); if (s.nozzle) assert.equal(body.regions[body.region[s.nozzle.at >> 3]].part, 'nozzle'); } assert.equal(c.shots.at(-1)!.when, 'cold'); assert.ok(longest < 1500, `the page stood still for ${longest} ms`);
+});
+test('a stack of washers gets no share of its strength, a nozzle of bulk graphite none for now, and a metal insert can stretch for good', async () => {
+  const seen = async (d: typeof LOOK_MOTOR) => { const said: Answer[] = [], desk = makeDesk((a) => said.push(a), 1e9); await desk({ n: 1, do: 'body', d }); const m = solidModel(d)!, g = alongFiring(m, fire(d, { tempC: 20 }), { count: 4 }); let r = g.next(); while (!r.done) r = g.next(); const body = (said.find((a) => a.say === 'body') as Extract<Answer, { say: 'body' }>).body, part = (name: string) => body.regions.findIndex((q) => q.name === name); return { body, part, shots: r.value.map((s) => shotOf(m, s)) }; };
+  const none = (s: Shot, body: { region: ArrayLike<number> }, g: number) => s.v.use.every((v, i) => body.region[i >> 3] !== g || Number.isNaN(v)), pyro = await seen({ ...LOOK_MOTOR, insert: 'pyro' }); assert.match(pyro.body.mute!.why, /washers/); for (const s of pyro.shots) { assert.ok(none(s, pyro.body, pyro.part('throat insert'))); assert.ok(s.nozzle && s.nozzle.region !== 'throat insert'); }
+  const block = await seen({ ...LOOK_MOTOR, coneMat: 'block' }); for (const s of block.shots) { assert.equal(s.nozzle, null); assert.notEqual(block.body.regions[block.body.region[s.top.use!.at >> 3]].part, 'nozzle'); }
+  const metal = await seen({ ...LOOK_MOTOR, insert: 'tungsten' }), g = metal.part('throat insert'); assert.equal(metal.body.mute, null); assert.equal(metal.body.regions[g].kind, 'metal'); assert.ok(metal.shots.every((s) => s.v.plastic.every((v, i) => metal.body.region[i >> 3] !== g || v >= 0)));
+  const about = aboutOf(metal.body).join(' '); for (const w of ['bolts', 'thread', 'insulation', 'charge', 'O-ring']) assert.ok(about.includes(w), w); assert.ok(metal.body.rule.p > 0);
 });
 test('a firing that is no longer looked at is dropped, and begun anew when it is asked for again', async () => { const f = fire(LOOK_MOTOR, { tempC: 10 }), run = makeSolidRun(() => {}), a = run.of(LOOK_MOTOR, f); run.stop(); const n = a.shots.length; await new Promise((go) => setTimeout(go, 60)); assert.equal(a.shots.length, n); assert.notEqual(run.of(LOOK_MOTOR, f), a); run.stop(); });
 
