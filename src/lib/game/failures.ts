@@ -54,7 +54,7 @@ const closure = (d: MotorDesign) => `${nameOf(choiceOf('closureMat'), d)}`, thro
 export const FAILURES: Failure[] = [
   failure({
     key: 'rings', title: 'Two brown rings', part: 'insulation', page: 'motor/insulation', client: 'Fennimore Sleds', from: 'Ambrose Tole, workshop', seed: 3, no: 0, blame: 'insulation', wrong: 'ends',
-    letter: ['Our sled motor pushed as it always does, and it came back with a brown ring round each end, where the paint used to be grey.', 'Nobody was near it. The tortoise that lives behind the stand has moved to the other side.', 'It is the first of a new batch of a hundred and twenty, and we would like to fire the other eleven.'],
+    letter: ['Our sled motor pushed as it always does, and it came back with a brown ring round each end, where the paint used to be grey.', 'Nobody was near it. The tortoise that lives behind the stand has moved to the other side.', 'It is the first of a new batch of a hundred and twenty, and we would like to fire the other hundred and nineteen.'],
     good: made('cdv', 1.15, { route: 'weld', look: 'both', charge: 'xray' }, { caseOd: 180, insulation: 10, endInsulation: 8.6, grainLength: 835, port: { kind: 'circular', d: 67 }, segments: 3, ends: 2, throatD: 27, exitD: 88.8, propellant: 'd', closureMat: 'ti' }),
     changes: [
       { key: 'ends', name: 'Insulation at the ends', was: { endInsulation: 8.6 }, now: { endInsulation: 4.1 }, say: (d) => `${d.endInsulation} mm`, why: 'To save weight. The ends are only covers, after all.', after: 'The flame stands at both ends of the case from the first moment to the last. Behind the charge the propellant itself keeps it away for most of the burn.' },

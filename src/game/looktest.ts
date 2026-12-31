@@ -105,7 +105,7 @@ import { GENERATOR, CUSTOMERS, readCode, type CustomerKey } from '../lib/game/or
 import { makeShade, type Shade } from './shade.ts';
 import { EFFECTS } from '../lib/game/bounce.ts';
 import { TONE_GLSL } from '../lib/game/tone.ts';
-import { CALL_SHARE, compare, faulty, sayLine, scoreOf, tally, weighed as pointsOf } from '../lib/game/score.ts';
+import { CALL_SHARE, compare, faulty, sayLine, scoreOf, tally, weighed as pointsOf, inFirstLot } from '../lib/game/score.ts';
 import { makeDealer } from '../lib/game/deal.ts';
 import { dayOf, holds, resultOf, sameOrder, sentOf, shareText } from '../lib/game/career.ts';
 import { curveIn } from '../lib/game/daycurve.ts';
@@ -954,7 +954,7 @@ function start() {
     }
     const bid = panel.bid(), points = panel.call?.points ?? 0, batch = lot(), own = D, back = bb, side = { ...bid, d: own, r, plan: planOf(own, back, batchOf()), basis: batch.basis }; pending = ''; // the design as it was delivered: the player can change it while the motors are still being fired
     rack.run(batch, (all) => {
-      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); if (done) keepTaken({ code: o.code, title: o.title, total: done.total, d: own, made: { qty: o.qty, cost: bid.cost, days: bid.days }, v: GENERATOR }); if (done) panel.history.drop(o.code); /* the batch is taken: its row of checks has done its work */ greet.shut(); tellFirm();
+      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length, first: all.filter((v) => !v.ok && inFirstLot(v.i, all.length)).length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); if (done) keepTaken({ code: o.code, title: o.title, total: done.total, d: own, made: { qty: o.qty, cost: bid.cost, days: bid.days }, v: GENERATOR }); if (done) panel.history.drop(o.code); /* the batch is taken: its row of checks has done its work */ greet.shut(); tellFirm();
       if (done) range.people.cheer(); // a medal: they hear of it too
       for (const k of deedsOf(o, score)) found.tally(k);
       if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */

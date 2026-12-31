@@ -6,7 +6,7 @@
 // motor costs more than the contract leaves, so that it turns the contract into a loss. Of 90 rivals, which are good designs, 13 get it; a chance of one in four alone would have told 39 of 87.
 import type { BurnBack } from '../grain.ts';
 import { moneyOf, netOf } from './company.ts';
-import { isWound } from './make.ts';
+import { isWound, linesOf } from './make.ts';
 import { CHANCE, addedIn, atLeastOne, inALot, lotsSay, chanceWord, choicesOf, percent, planOf, pounds, shareLost, soundOf, type Terms } from './making.ts';
 import { massOf } from './mass.ts';
 import { bidFrom, worthOf } from './worth.ts';
@@ -26,7 +26,7 @@ const HELP: Record<Risky['cause'], string> = { flaw: 'What helps is a thicker wa
 
 export function* riskSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<void, Risky | null> {
   const o = t.order; if (!o) return null; const p = planOf(d, bb, t), cause = worstOf(p.risk), lost = shareLost(p); if (!cause || p.any < DEAR) return null;
-  const each = p.bill.each, leaves = netOf(moneyOf(o, p.bill, 0, { state: 'accepted', total: 0 })); if (p.any < EVEN && each <= leaves) return null;
+  const each = p.bill.each, leaves = netOf(moneyOf(o, p.bill, 0, { state: 'accepted', total: 0 })); if (p.any < EVEN && each * linesOf(t.qty) <= leaves) return null; // one lost in each of the ten lots, against what the whole contract leaves: as one lost motor against a tenth of it before version 8
   const at: Choice[] = cause === 'charge' ? ['charge'] : cause === 'flaw' ? ['look', 'proof'] : [], to: { key: Choice; value: unknown; p: Plan; gain: number }[] = [];
   const charge = soundOf(d, bb, t).b.charge, worth = (e: MotorDesign, q: Plan) => worthOf(o, bidFrom(massOf(e, charge).total, q)), now = worth(d, p);
   for (const c of choicesOf(d, addedIn(t))) if (at.includes(c.key)) for (const q of c.options) if (!q.chosen) { yield; const plan = planOf(q.design, bb, t); to.push({ key: c.key, value: q.value, p: plan, gain: worth(q.design, plan) - now }); }
@@ -35,8 +35,8 @@ export function* riskSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<vo
   return { any: p.any, cause, each, leaves, fix, text: say(d, t.qty, p, { any: p.any, cause, each, leaves, fix }) };
 }
 function say(d: MotorDesign, qty: number, p: Plan, r: Omit<Risky, 'text'>): string {
-  const most = mayLose(qty), pays = r.each > r.leaves && r.leaves > 0 ? `, more than the ${pounds(r.leaves)} that the contract leaves` : r.leaves > 0 ? `, out of the ${pounds(r.leaves)} that the contract leaves` : ', and the contract leaves nothing to pay for it', back = qty === 1 ? ' If this one is lost, there is nothing to deliver.' : p.lost > most ? ` With more than ${most} lost the customer sends the batch back.` : '', f = r.fix;
-  const first = `${lotsSay(qty)}The chance to lose ${inALot(qty)} is ${chanceWord(r.any)}: ${percent(r.any)}, most likely to ${r.cause === 'flaw' && isWound(d) ? 'damage in the case' : FROM[r.cause]}. A new one in its place costs ${pounds(r.each)}${pays}.${back}`; if (!f) return `${first} ${HELP[r.cause]}`;
+  const most = mayLose(qty), lots = linesOf(qty), all = r.each * lots, pays = all > r.leaves && r.leaves > 0 ? `, more than the ${pounds(r.leaves)} that the contract leaves` : r.leaves > 0 ? `, out of the ${pounds(r.leaves)} that the contract leaves` : ', and the contract leaves nothing to pay for it', back = qty === 1 ? ' If this one is lost, there is nothing to deliver.' : p.lost > most ? ` With more than ${most} lost the customer sends the batch back.` : '', f = r.fix;
+  const first = `${lotsSay(qty)}The chance to lose ${inALot(qty)} is ${chanceWord(r.any)}: ${percent(r.any)}, most likely to ${r.cause === 'flaw' && isWound(d) ? 'damage in the case' : FROM[r.cause]}. ${lots > 1 ? `One lost in each of the ${lots} lots costs ${pounds(all)} to make again` : `A new one in its place costs ${pounds(r.each)}`}${pays}.${back}`; if (!f) return `${first} ${HELP[r.cause]}`;
   const one = apart(f.p.cost, p.cost, tens), costs = [one > 0 ? `${pounds(one * qty)} (${pounds(one)} a motor)` : '', f.days > 0 ? `${f.days} day${f.days === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and '), what = f.key === 'proof' ? `a proof test at ${(f.value as number).toFixed(2)} × the hottest peak` : LOOK[`${f.key} ${f.value}`]; return `${first} ${costs ? `For ${costs}, ${what}` : `At no cost, ${what}`} brings that to ${atLeastOne(f.p)}, which is ${chanceWord(f.p.any)}.`;
 }
 /** All of it at once, for the tests. */

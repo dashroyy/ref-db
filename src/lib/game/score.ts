@@ -52,16 +52,22 @@ export const fullAt = (key: LineKey, rivals: number) => (key === 'reliability' ?
 export const sayLine = (key: LineKey, v: number) => (!Number.isFinite(v) ? '–' : key === 'mass' ? `${v.toFixed(1)} kg` : key === 'cost' ? `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}` : key === 'days' ? `${Math.round(v)} days` : `${oneIn(v)} lost`);
 
 /** What came back from the stand: motors lost (burst, burned through, short of impulse, or never delivered) out of all that were ordered. */
-export interface Ended { lost: number; qty: number }
-/** The most lost motors that a customer takes: one for every 20 that were ordered, or part of 20. So one alone never sinks a batch of two or more. Of a single motor none: with it lost, there is nothing to take. On average that costs a sound plan as little as one lost motor costs a batch of eight: about one point in a hundred of what it had. */
-export const mayLose = (qty: number) => (qty < 2 ? 0 : Math.max(1, Math.min(Math.floor(qty / 2), linesOf(qty) * Math.max(1, Math.ceil(perLine(qty) / ONE_IN))))); // for each of the ten lines what a batch of its size was allowed before version 8: 10 of 80, 30 of 600, 80 of 1,440
+/** `first`: the lost motors of the first lot, which is what level 4 counts (FIRST_LOT); without it all lost motors count, as before version 8. */
+export interface Ended { lost: number; qty: number; first?: number }
+/**
+ * The most lost motors that a customer takes. Before version 8 it was one for every 20 that were ordered, or part of 20, and none of a single motor. A batch is ten times as large now and made on ten lines, and each line is allowed
+ * what a batch of its size was then: 10 of 80, 20 of 240, 30 of 600, 80 of 1,440. A batch of fewer than SMALL motors is the tenfold of one, two or three motors, of which hardly any could be lost: it is allowed a fifth,
+ * 2 of 10 and 6 of 30, with which a design that loses 13% of its motors comes back about as often as its single motor was lost. Of a single motor none: with it lost, there is nothing to take.
+ */
+export const SMALL = 40;
+export const mayLose = (qty: number) => (qty < 2 ? 0 : qty < SMALL ? Math.max(1, Math.round(qty / 5)) : linesOf(qty) * Math.max(1, Math.ceil(perLine(qty) / ONE_IN)));
 export const accepted = (o: Pick<Order, 'qty'>, lost: number) => lost <= mayLose(o.qty);
 /** Is a batch likely enough to come back for a warning? `lost`: how many are lost on average. More than the customer takes, which sends about one batch in four back or more; and for a single motor, of which none may be lost, that same chance. */
 export const tooMany = (lost: number, qty: number) => lost > (mayLose(qty) || 0.25);
 /** How likely it is that more are lost than that, when each motor is lost with the chance `share`; or with what the plan knows of a batch (Lots in make.ts). */
 export function sentBack(share: number, qty: number, lots?: Lots): number { if (lots) return lostOver(lots, qty, mayLose(qty)); if (share >= 1) return qty > mayLose(qty) ? 1 : 0; let p = (1 - share) ** qty, kept_ = p; for (let k = 1; k <= Math.min(qty, mayLose(qty)); k++) { p *= ((qty - k + 1) / k) * (share / (1 - share)); kept_ += p; } return Math.max(0, 1 - kept_); }
 /** The share of the points for reliability that is left after motors were lost. Each takes an equal part, and with the one that sinks the batch none is left. */
-export const kept = (e: Ended) => Math.max(0, 1 - e.lost / (mayLose(e.qty) + linesOf(e.qty))); // the same share lost costs the same points as before version 8: 10 of 80 halve the line, as 1 of 8 did
+export const kept = (e: Ended) => Math.max(0, 1 - e.lost / (mayLose(e.qty) + (e.qty < SMALL ? Math.max(1, mayLose(e.qty)) : linesOf(e.qty)))); // the same share lost costs the same points as before version 8: 10 of 80 halve the line, as 1 of 8 did; and so do the 2 that a batch of 10 may lose
 
 /** A line of the score. `yours` and `rivals` are kg, £ for each motor, days, and the share of motors lost; `said` is the same in words. `full` brings 100 points. */
 export interface ScoreLine { key: LineKey; name: string; yours: number; rivals: number; full: number; said: { yours: string; rivals: string; full: string }; points: number; weight: number; better: boolean; note: string } // better: than the rival, by more than rounding
@@ -86,30 +92,31 @@ export const isStrict = (o: Pick<Order, 'level'>) => o.level === 4;
 /** The same in words, for "How you win a job" and for the card of such a contract. */
 export const STRICT_RULES = [
   'At level 4 the rival has already chosen its best case and its best checks, so the easy wins are gone.',
-  'Lost motors cost the gold there: with more than one lost in every two hundred, and with a second lost motor in a smaller batch, it gets silver at the most, whatever its points.',
-  `Platinum there takes ${MEDALS[0].from} points, a batch that stays within that, and a better number than the rival on all four: weight, cost, delivery and failures.`,
+  'One lost motor in the first lot costs the gold there. The first lot is the first tenth of the batch, the motors of the first line: with one of them lost the batch gets silver at the most, whatever its points.',
+  `Platinum there takes ${MEDALS[0].from} points, a first lot with no motor lost, and a better number than the rival on all four: weight, cost, delivery and failures.`,
   'Everyone works in the same shop there, as in the campaign: machines that you bought do not count.',
 ];
 /** All of it in two sentences, for the card of such a contract on the board and in its letter: both say beside it that this is level 4. */
-export const STRICT_CARD = 'The rival has already chosen its best case and its best checks. More than one lost motor in two hundred costs the gold, platinum also takes a better number than the rival on all four, and bought machines do not count.';
-/** GAME. How many lost motors a level-4 batch may have and still get gold: one in two hundred, and one in a smaller batch. Before version 8 a batch was a tenth as large, and one lost motor cost the gold;
- * with this allowance a design loses its gold about as often as it did then (a design that loses 0.4% of its motors: 3% of the time with 80 motors, 22% with 600, as with 8 and 60 before). `qty` unknown: none. */
-export const strictMay = (qty?: number) => (qty ? Math.max(1, Math.round(qty / 200)) : 0);
+export const STRICT_CARD = 'The rival has already chosen its best case and its best checks. One lost motor in the first lot, the first tenth of the batch, costs the gold. Platinum also takes a better number than the rival on all four, and bought machines do not count.';
+/** GAME. Level 4 counts the lost motors of the first lot: the motors of the first line, a tenth of the batch (the whole of a batch of fewer than ten). Before version 8 a batch was a tenth as large, and one lost motor of it cost the gold;
+ * the first lot is that batch, so a design loses its gold exactly as often as it did then, whatever the size of the batch. An allowance for the whole batch could not do that: lost motors come in ones and twos, and with one more allowed
+ * a batch of 200 lost its gold twice as often or half as often as before. `firstLot`: its motors. `inFirstLot`: is motor `i` (from 0) one of them? */
+export const firstLot = (qty: number) => Math.max(1, Math.round(perLine(qty))), inFirstLot = (i: number, qty: number) => i < firstLot(qty);
 /** And for the window that explains the score of a level-4 contract on the bench. */
-export const STRICT_HERE = `Lost motors cost the gold: with more than one in two hundred lost, the batch gets silver at the most. Platinum takes ${MEDALS[0].from} points, a batch within that, and a better number than the rival on all four. Machines that you bought do not count here.`;
-/** The medal of a batch that the customer took, or of a design that could be delivered as it stands (`lost` 0). Below level 4 the points alone decide. */
-export function medalOf(o: Pick<Order, 'level'> & Partial<Pick<Order, 'qty'>>, total: number, lines: Pick<ScoreLine, 'better'>[], lost = 0): Medal {
-  const m = medalFor(total); if (!isStrict(o)) return m; if (lost > strictMay(o.qty)) return m === 'bronze' ? m : 'silver'; return m === 'platinum' && !lines.every((l) => l.better) ? 'gold' : m;
+export const STRICT_HERE = `One lost motor in the first lot, the first tenth of the batch, costs the gold: with it the batch gets silver at the most. Platinum takes ${MEDALS[0].from} points, a first lot with no motor lost, and a better number than the rival on all four. Machines that you bought do not count here.`;
+/** The medal of a batch that the customer took, or of a design that could be delivered as it stands (`lost` 0). Below level 4 the points alone decide. `lost`: the lost motors that level 4 counts, those of the first lot. */
+export function medalOf(o: Pick<Order, 'level'>, total: number, lines: Pick<ScoreLine, 'better'>[], lost = 0): Medal {
+  const m = medalFor(total); if (!isStrict(o)) return m; if (lost > 0) return m === 'bronze' ? m : 'silver'; return m === 'platinum' && !lines.every((l) => l.better) ? 'gold' : m;
 }
 const listed = (w: string[]) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
 /**
  * What the report of a level-4 batch says under its medal. `held`: why the medal is lower than its points would give, '' if it is not: a player who loses gold to one lost motor reads it there.
  * `ahead`: what the next medal takes, by the rules of this level, '' at platinum. Null below level 4, where the points alone say it (medalAhead of next.ts).
  */
-export function strictSays(o: Pick<Order, 'level'> & Partial<Pick<Order, 'qty'>>, s: Pick<Score, 'total' | 'lines'>, lost: number): { held: string; ahead: string } | null {
+export function strictSays(o: Pick<Order, 'level'>, s: Pick<Score, 'total' | 'lines'>, lost: number): { held: string; ahead: string } | null { // lost: in the first lot
   if (!isStrict(o)) return null; const by = medalFor(s.total), is = medalOf(o, s.total, s.lines, lost), name = (m: Medal) => MEDALS.find((q) => q.key === m)!.name.toLowerCase(), from = (m: Medal) => MEDALS.find((q) => q.key === m)!.from, more = (m: Medal) => Math.max(1, Math.ceil(from(m) - s.total));
   const behind = s.lines.filter((l) => !l.better).map((l) => NAMES[l.key].toLowerCase()), all = behind.length ? `, and a better number than the rival on ${listed(behind)} too` : '';
-  const may = strictMay(o.qty), most = may === 1 ? 'one lost motor' : `${may} lost motors`; if (lost > may) return { held: by === is ? '' : `${lost === 1 ? 'One motor' : `${lost} motors`} of the batch ${lost === 1 ? 'was' : 'were'} lost. At level 4 ${may ? `more than ${may} ` : 'that '}keeps the medal at silver: these ${s.total} points would otherwise be ${name(by)}.`, ahead: is === 'bronze' ? `${more('silver')} more for silver` : `Gold takes a batch with ${may ? `no more than ${most}` : 'no motor lost'}${s.total < from('gold') ? `, and ${more('gold')} more points` : ''}` };
+  if (lost > 0) return { held: by === is ? '' : `${lost === 1 ? 'One motor' : `${lost} motors`} of the first lot ${lost === 1 ? 'was' : 'were'} lost. At level 4 that keeps the medal at silver: these ${s.total} points would otherwise be ${name(by)}.`, ahead: is === 'bronze' ? `${more('silver')} more for silver` : `Gold takes a first lot with no motor lost${s.total < from('gold') ? `, and ${more('gold')} more points` : ''}` };
   if (is === 'platinum') return { held: '', ahead: '' }; if (by === 'platinum') return { held: `At level 4 platinum also takes a better number than the rival on all four lines. Here the rival is still ahead on ${listed(behind)}.`, ahead: `Platinum takes a better number than the rival on ${listed(behind)} too` };
   return { held: '', ahead: is === 'gold' ? `${more('platinum')} more for platinum${all}` : `${more(is === 'silver' ? 'gold' : 'silver')} more for ${is === 'silver' ? 'gold' : 'silver'}` };
 }
@@ -118,7 +125,7 @@ export function tally(o: Order, p: { pass: boolean; bid: Pick<Bid, LineKeyOfBid>
   const taken = !p.ended || accepted(p.ended, p.ended.lost), counts = p.pass && taken, state = !p.pass ? 'misses' : !p.ended ? 'ready' : taken ? 'accepted' : 'rejected', lines = compare(o, p.bid, p.ended).map((l) => (counts ? l : { ...l, points: 0 })), call = Math.max(0, Math.min(100, p.call || 0));
   const total = counts ? Math.round((1 - CALL_SHARE) * weighed(lines) + CALL_SHARE * call) : 0, may = mayLose(p.ended?.qty ?? o.qty), e = p.ended;
   const verdict = state === 'misses' ? 'The motor misses a line of the contract, so it cannot be delivered.' : state === 'ready' ? 'The motor meets every line of the contract.' : e!.qty === 1 ? (taken ? 'The one motor was good, so it was accepted.' : 'The one motor was lost, so there was nothing to deliver.') : `${e!.lost ? `${e!.lost} of ${e!.qty}` : `None of the ${e!.qty}`} motors ${e!.lost === 1 ? 'was' : 'were'} lost. This customer takes at most ${may} lost in a batch of ${e!.qty}, so it was ${taken ? 'accepted' : 'sent back'}.`;
-  return { state, pass: p.pass, lines, call, total, medal: counts ? medalOf(o, total, lines, e?.lost ?? 0) : null, verdict, advice: counts ? adviceOf(lines, call, { ...p.bid, d, o }) : '' };
+  return { state, pass: p.pass, lines, call, total, medal: counts ? medalOf(o, total, lines, e ? e.first ?? e.lost : 0) : null, verdict, advice: counts ? adviceOf(lines, call, { ...p.bid, d, o }) : '' };
 }
 // ---- the advice ----
 
@@ -221,7 +228,7 @@ export function scoreOf(o: Order, d: Bid['design'], call: Call | null, seed = o.
   const bb = burnBackOf(d), r = review(d, bb, o), bid = bidOf(d, o, bb, undefined, undefined, floor); if (!r.pass) return tally(o, { pass: false, bid, call: 0 });
   const lot = deliver(d, o, bb, seed, floor), shots = lot.made.units.map((_, i) => quickOne(lot, i)), first = shots.find((s) => s.result);
   const heard = () => { const drawn = fire(d, { tempC: first!.tempC, holds: true }, bb), r = first!.result!; return faulty(d, first!.unit, r, lot.basis, strayOf(d, drawn.peak, r.firing.peak)) ? drawn : r.firing; };
-  return tally(o, { pass: true, bid, call: call && first ? callScore(call, heard()) : 0, ended: { lost: shots.filter((s) => !s.ok).length, qty: o.qty } });
+  return tally(o, { pass: true, bid, call: call && first ? callScore(call, heard()) : 0, ended: { lost: shots.filter((s) => !s.ok).length, qty: o.qty, first: shots.filter((s) => !s.ok && inFirstLot(s.i, o.qty)).length } });
 }
 
 const pct = (v: number) => `${Math.round(100 * v)}%`;
@@ -230,7 +237,7 @@ export const RULES = [
   'Your motor has to meet every line of the contract, or it cannot be delivered. Its materials and its fuel come from the lists, with the numbers that they have there.',
   'Then it is compared with the motor of a rival: another company that wants the same job. Four things count: weight, cost, delivery and failures. The percentages in the contract say how much each one counts.',
   `As good as the rival brings 50 points, better brings more. 100 points take ${pct(SPAN.mass)} less weight, ${pct(SPAN.cost)} less cost or ${pct(SPAN.days)} fewer days. For failures they take a plan that loses no more than ${oneIn(LOST.best)} motors, or half as many as the rival if that is fewer.`,
-  `Then all motors of the batch are fired. The customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}. Each one costs a share of the points for failures, and one more than that sends the batch back. A contract for a single motor is lost with it.`,
+  `Then the motors of the batch are fired. A batch is made in ten lots, and the customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}, in each lot: ${mayLose(80)} of 80, ${mayLose(600)} of 600, ${mayLose(1440)} of ${(1440).toLocaleString('en-GB')}. A batch of fewer than ${SMALL} may lose a fifth. Each lost motor costs a share of the points for failures, and one more than that sends the batch back.`,
   `Before the first firing you say what the gauges will read. That call is ${pct(CALL_SHARE)} of the score. Each number brings 100 points when it is exact, and none when it is ${pct(CALL_SPAN)} off. A burst counts too. If the shop left a fault in that motor, the drawing counts instead.`,
   `Medals. Bronze: a batch that the customer takes. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,
 ];

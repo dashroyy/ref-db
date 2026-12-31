@@ -109,7 +109,7 @@ export function optionsOf(d: MotorDesign, b: Basis, mass: Masses, qty: number, w
 /** `reports`: what the shop says about the batch. It holds nothing that nobody looked for. `extra`: £ and days on top of a batch in which nothing was done again. */
 export interface Batch { units: Unit[]; delivered: number; shop: Shop; bill: Bill; slots: Slot[]; days: number; extra: { cost: number; days: number }; reports: string[] }
 export function manufacture(d: MotorDesign, b: Basis, mass: Masses, seed: number, qty: number): Batch {
-  const units = Array.from({ length: qty }, (_, i) => makeUnit(d, b, seed, i, undefined, lineOf(i, qty))), shop = noShop(); // each line casts from a lot of its own for (const u of units) for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k];
+  const units = Array.from({ length: qty }, (_, i) => makeUnit(d, b, seed, i, undefined, lineOf(i, qty))), shop = noShop(); /* each line casts from a lot of its own */ for (const u of units) for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k];
   const bill = billOf(d, mass, b.charge, qty, shop, b.floor), { slots, days } = schedule(stepsOf(d, qty, shop, b.floor)); return { units, delivered: units.filter((u) => u.delivered).length, shop, bill, slots, days, extra: { cost: bill.rework, days: days - schedule(stepsOf(d, qty, undefined, b.floor)).days }, reports: reportsOf(d, b, units, shop) };
 }
 function reportsOf(d: MotorDesign, b: Basis, units: Unit[], shop: Shop): string[] {

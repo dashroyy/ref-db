@@ -18,7 +18,7 @@ export interface Against { firm: Firm; won: number; lost: number; level: number 
 /** The record against each firm that was met, the one with the most contracts first. Each contract counts once, with its best result; one that only ever came back counts as lost. */
 export function againstOf(c: Career): Against[] {
   const by = new Map<string, Against>(), at = (code: string) => { const firm = rivalOf(code); let a = by.get(firm.key); if (!a) by.set(firm.key, (a = { firm, won: 0, lost: 0, level: 0 })); return a; };
-  for (const r of c.done) if (rivalName(r.code)) at(r.code)[endOf(r.total)]++; for (const r of c.back ?? []) if (rivalName(r.code) && !c.done.some((q) => q.code === r.code)) at(r.code).lost++;
+  for (const r of c.done) if (rivalName(r.code)) at(r.code)[endOf(r.total)]++; for (const code of new Set((c.back ?? []).map((r) => r.code))) if (rivalName(code) && !c.done.some((q) => q.code === code)) at(code).lost++; // a contract that only ever came back, once, however often
   return [...by.values()].sort((a, b) => b.won + b.lost + b.level - (a.won + a.lost + a.level) || b.won - a.won || (a.firm.name < b.firm.name ? -1 : 1));
 }
 /** "3 won, 1 lost", "1 won", "2 lost, 1 level". */

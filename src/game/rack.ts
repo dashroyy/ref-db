@@ -10,7 +10,7 @@ import { EXAMINED, degrees, gauged, opened as withFiring, quickOne, type Lot, ty
 import { explain, type Story } from '../lib/game/make.ts';
 import { CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
 import { rivalName } from '../lib/game/rivals.ts';
-import { CALL_SHARE, strictSays, type Score } from '../lib/game/score.ts';
+import { CALL_SHARE, strictSays, type Score, inFirstLot } from '../lib/game/score.ts';
 import { h, svg } from './dom.ts';
 import { cue } from './sound/cue.ts';
 import { rich, term, termAs } from './words.ts';
@@ -137,7 +137,7 @@ export function makeRack(box: HTMLElement, hooks: RackHooks) {
     // the first contract of all: what went right stands before what decided it. Who did as the strip said has met every line, and should read that first
     const right = took && lot.order.code === CONTRACT.code && best === null ? [h('p', { className: 'went-right', 'data-k': 'right' }, h('b', {}, 'What went right: '), `every line of the contract is met, and ${lost.length ? `${lot.order.qty - lost.length} of the ${lot.order.qty} motors held` : lot.order.qty === 1 ? 'the motor held' : `all ${lot.order.qty} motors held`}.`)] : [];
     const ahead = took ? medalAhead(s.total) : null; // the next medal, in sight under the one that was won
-    const strict = took ? strictSays(lot.order, s, lost.length) : null; // at level 4 the medal follows more than the points: what held it back, and what the next one takes
+    const strict = took ? strictSays(lot.order, s, lost.filter((q) => inFirstLot(q.i, shots.length)).length) : null; // at level 4 the medal follows more than the points: what held it back, and what the next one takes
     const goal = strict ? (strict.ahead && !strict.held /* the line below the medal says it then, with the reason */ ? [h('p', { className: 'ahead', 'data-k': 'ahead' }, strict.ahead)] : []) : ahead ? [h('p', { className: 'ahead' }, `${ahead.left} more for ${ahead.name.toLowerCase()}`)] : [], held = strict?.held ? [h('p', { className: 'decided held', 'data-k': 'held' }, strict.held)] : [];
     const table = h('p', { id: 'b-table', role: 'status', hidden: true }); void out.league?.then((text) => { table.textContent = text ?? ''; table.hidden = !text; }); // the weekly table answers when it has worked the motor out
     debrief.className = `sheet ${took ? 'won' : 'returned'}`; debrief.replaceChildren(h('div', { className: 'num' }, h('span', {}, 'Report on the batch'), h('span', {}, `Contract ${lot.order.code}`)), h('div', { className: 'by' }, letterhead(lot.order.customer, 34)),
