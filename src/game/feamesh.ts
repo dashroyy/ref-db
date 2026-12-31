@@ -7,8 +7,8 @@ import { untone as lightOf } from '../lib/game/tone.ts';
 
 /** A mesh of 8-node elements, corners first: `el` has 8 nodes for each element, x and r are in units of `unit` metres, `region` is a number for each element. */
 export interface Meshed { el: ArrayLike<number>; x: ArrayLike<number>; r: ArrayLike<number>; unit: number; region: ArrayLike<number> }
-/** How the numbers become colours: bands of one step from lo to hi. `rest`: what is below the first band's foot (nothing yielded) is plain grey. `past`: more than hi has a colour of its own. */
-export interface Scale { lo: number; hi: number; bands: number; rest: boolean; past: boolean }
+/** How the numbers become colours: the edges of the bands, from low to high. `rest`: what is below the first edge (nothing yielded) is plain grey, and the bands have the colours of the strain. `past`: more than the last edge has a colour of its own. */
+export interface Scale { edges: number[]; rest: boolean; past: boolean }
 
 export const MOST_BANDS = 12, OVER = [0.86, 0.2, 0.72] as const, REST = [0.55, 0.6, 0.64] as const, NONE = [0.3, 0.31, 0.32] as const; // past the scale: a colour that it does not have; springy metal; a part that cannot have this value
 const EDGES = [[0, 4, 1], [1, 5, 2], [2, 6, 3], [3, 7, 0]], FAN = [0, 4, 7, 1, 5, 4, 2, 6, 5, 3, 7, 6, 4, 5, 6, 4, 6, 7], XI = [0, 1, 1, 0, 0.5, 1, 0.5, 0], ET = [0, 0, 1, 1, 0, 0.5, 1, 0.5], LINES = 5; // degrees between two mesh lines on the skin
@@ -21,10 +21,10 @@ export function bandOf(i: number, n: number, heat = false): number[] {
 }
 
 const VERT = 'attribute vec3 aV; attribute vec2 aG; attribute float aK; varying vec2 vV, vG; varying float vK; varying vec3 vN, vP; uniform float uMix; void main(){ vV = vec2(mix(aV.x, aV.y, uMix), aV.z); vG = aG; vK = aK; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }';
-const FRAG = /* glsl */ `uniform vec3 uC[${MOST_BANDS + 1}], uRest, uNone; uniform float uN, uLo, uHi, uMesh, uGain, uFoot; varying vec2 vV, vG; varying float vK; varying vec3 vN, vP;
+const FRAG = /* glsl */ `uniform vec3 uC[${MOST_BANDS + 1}], uRest, uNone; uniform float uE[${MOST_BANDS + 1}], uN, uMesh, uGain, uFoot; varying vec2 vV, vG; varying float vK; varying vec3 vN, vP;
   void main(){ vec3 N = normalize(vN), V = normalize(-vP), L = normalize(vec3(-0.25, 0.85, 0.6)); float d = max(dot(N, L), 0.0), e = abs(dot(N, V)), light = 0.56 + 0.4 * d + 0.12 * e + 0.12 * pow(max(dot(N, normalize(L + V)), 0.0), 40.0); if (vK > 0.5) light = 1.0;
     vec3 c; if (vV.y < 0.99) { float w = 6.0, h = abs(fract((gl_FragCoord.x + gl_FragCoord.y) / (1.4 * w)) - 0.5) * 2.0; c = uNone * (0.86 + 0.5 * smoothstep(0.62, 0.8, h)); } // hatched: this part cannot have such a value
-    else { float s = (vV.x - uLo) / (uHi - uLo) * uN, k = floor(s + 0.5), a = clamp((s - k) / max(fwidth(s), 1e-4) + 0.5, 0.0, 1.0); int n = int(uN), hi = clamp(int(k), 0, n), lo = clamp(int(k) - 1, 0, n); c = mix(uC[lo], uC[hi], a); // the bands meet over one pixel
+    else { float s = min(0.0, (vV.x - uE[0]) / (uE[1] - uE[0])), z = 1.0; int top = int(uN); for (int i = 0; i < ${MOST_BANDS}; i++) if (i < top) { z = uE[i + 1] - uE[i]; s += clamp((vV.x - uE[i]) / z, 0.0, 1.0); if (i == top - 1) s += max(0.0, (vV.x - uE[i + 1]) / z); } float k = floor(s + 0.5), a = clamp((s - k) / max(fwidth(s), 1e-4) + 0.5, 0.0, 1.0); int n = int(uN), hi = clamp(int(k), 0, n), lo = clamp(int(k) - 1, 0, n); c = mix(uC[lo], uC[hi], a); // the bands meet over one pixel
       if (uFoot > 0.0) { float t = (vV.x - uFoot) / max(fwidth(vV.x), 1e-9), on = clamp(t + 0.5, 0.0, 1.0); c = mix(uRest, c, on); c = mix(c, vec3(0.02), 0.85 * clamp(1.6 - abs(t - 0.6), 0.0, 1.0)); } } // a dark line runs round what has yielded
     vec2 g = max(fwidth(vG), vec2(1e-6)), l = (1.0 - clamp(abs(fract(vG - 0.5) - 0.5) / g - 0.15, 0.0, 1.0)) * clamp((1.0 / g - 4.0) / 9.0, 0.0, 1.0); // the lines fade where they would be closer than a few pixels
     gl_FragColor = vec4(c * light * uGain * (1.0 - 0.62 * uMesh * max(l.x, l.y)), 1.0); }`;
@@ -32,7 +32,7 @@ const FRAG = /* glsl */ `uniform vec3 uC[${MOST_BANDS + 1}], uRest, uNone; unifo
 interface Edge { e: number; n: number[]; prev: number; next: number }
 
 export function makeFeaMesh() {
-  const uC = Array.from({ length: MOST_BANDS + 1 }, () => new THREE.Vector3()), light = (c: readonly number[]) => new THREE.Vector3(...lightOf(c)), u = { uC: { value: uC }, uRest: { value: light(REST) }, uNone: { value: light(NONE) }, uN: { value: 10 }, uLo: { value: 0 }, uHi: { value: 1 }, uMesh: { value: 1 }, uGain: { value: 1 }, uFoot: { value: 0 }, uMix: { value: 0 } };
+  const uC = Array.from({ length: MOST_BANDS + 1 }, () => new THREE.Vector3()), light = (c: readonly number[]) => new THREE.Vector3(...lightOf(c)), u = { uC: { value: uC }, uRest: { value: light(REST) }, uNone: { value: light(NONE) }, uN: { value: 10 }, uE: { value: Array.from({ length: MOST_BANDS + 1 }, (_, i) => i) }, uMesh: { value: 1 }, uGain: { value: 1 }, uFoot: { value: 0 }, uMix: { value: 0 } };
   const geo = new THREE.BufferGeometry(), solid = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG })), group = new THREE.Group(); solid.castShadow = true; solid.frustumCulled = false; group.add(solid);
   let m: Meshed | null = null, arc: Arc = { from: 0, to: 1 }, turn = 1, COS: number[] = [], SIN: number[] = [], edges: Edge[] = [], ne = 0, skin = 0, cuts = 0, pos = new Float32Array(0), nor = new Float32Array(0), val = new Float32Array(0), of = new Int32Array(0), lists: number[][] = [], U: ArrayLike<number> | null = null, grow = 0;
   /** What does not change with the load: the skin, the cut faces and which values each place has. `step`: degrees between two sections of the skin. */
@@ -80,7 +80,7 @@ export function makeFeaMesh() {
     get mesh() { return m; }, get arc() { return arc; },
     /** Between the two moments: 0 is the first and 1 the second. */
     mix(k: number) { u.uMix.value = k; }, lines(on: boolean) { u.uMesh.value = on ? 1 : 0; }, /** 1 ÷ the exposure of the picture, so that the colours are those of the scale. */ gain(v: number) { u.uGain.value = v; },
-    scale(s: Scale) { uC.forEach((c, i) => c.set(...(lightOf(i < s.bands ? bandOf(i, s.bands, s.rest) : s.past ? OVER : bandOf(s.bands - 1, s.bands, s.rest)) as [number, number, number]))); u.uN.value = s.bands; u.uLo.value = s.lo; u.uHi.value = s.hi; u.uFoot.value = s.rest ? Math.max(1e-7, 1e-3 * s.hi) : 0; },
+scale(s: Scale) { const n = s.edges.length - 1; uC.forEach((c, i) => c.set(...(lightOf(i < n ? bandOf(i, n, s.rest) : s.past ? OVER : bandOf(n - 1, n, s.rest)) as [number, number, number]))); u.uN.value = n; u.uE.value = Array.from({ length: MOST_BANDS + 1 }, (_, i) => s.edges[Math.min(i, n)]); u.uFoot.value = s.rest ? s.edges[0] : 0; },
     /** Where a node of an element is drawn: on the cut face that stands up, or, on a whole motor, on the side of `eye` (in the space of the group). */
     spot(i: number, eye: THREE.Vector3, out: THREE.Vector3) { const [X, R] = place(m!.el[i]); if (cuts) return out.set(X, R * COS[turn], R * SIN[turn]); const l = Math.hypot(eye.y, eye.z) || 1; return out.set(X, (R * eye.y) / l, (R * eye.z) / l); },
     /** The place under a ray: the node of an element that is nearest, and the value there. `skin`: it lies on the skin, whose value is the highest through a thin wall. */

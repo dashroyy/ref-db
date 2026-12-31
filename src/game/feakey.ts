@@ -1,0 +1,47 @@
+// What the colours of the solid model mean: the scale of each quantity, its bar with the numbers, and the words. The bench (strainview.ts) and the range (liveview.ts) share them.
+import { MOST_BANDS, OVER, REST, bandOf, type Scale } from './feamesh.ts';
+import { h } from './dom.ts';
+import { px } from './size.ts';
+import { minus, stepOf } from './stress.ts';
+import { field, type Peak, type Show, type SolidModel, type SolidState } from '../lib/game/plastic.ts';
+
+/** The strain is shown in fixed steps, each about twice the last, for every motor alike: so a colour always means the same, and the first stretch shows as well as a large one. */
+export const STRAIN = [0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05];
+export const NAMES: Record<Show, string> = { use: 'How near its limit', vm: 'Stress, von Mises', principal: 'Strongest pull (principal)', hoop: 'Pull round the motor (hoop)', along: 'Pull along the wall (axial)', plastic: 'Plastic strain', temp: 'Temperature', move: 'Movement' };
+/** What the colours say, in one line. `fibre`: the case is wound, so nothing of it stretches for good. */
+export const says = (q: Show, fibre: boolean, whole = true): string => ({
+  use: fibre ? 'Red: near the stress at which the fibres of the case break, or a metal part starts to stretch for good.' : 'Red: near the stress at which this metal starts to stretch for good. Pink: past it.', vm: `Red: the highest stress of ${whole ? 'the whole firing' : 'this load'}, with the pulls in all directions taken together.`, principal: 'Red: the strongest pull, whichever way it points. Brittle parts crack across it.', hoop: 'Red: the strongest pull round the motor. Blue: pressed together.', along: 'Red: the strongest pull along the wall. Blue: pressed together.',
+  plastic: 'Yellow to dark red: stretched for good, like a paper clip that stays bent. Grey: it springs back.', temp: `Red: the hottest metal of ${whole ? 'the whole firing' : 'this load'}.`, move: 'Red: what moves furthest.',
+})[q];
+const units: Record<Show, string> = { use: '%', vm: 'MPa', principal: 'MPa', hoop: 'MPa', along: 'MPa', plastic: '%', temp: '°C', move: 'mm' };
+const few = (v: number) => String(+(100 * v).toPrecision(2)); // a strain in %, two figures
+/** A value in words. */
+export const amountOf = (q: Show, v: number) => (!Number.isFinite(v) ? '–' : q === 'use' ? `${minus(100 * v)}%` : q === 'plastic' ? (v < STRAIN[0] ? (v > 1e-7 ? 'under 0.01%' : 'none') : `${few(v)}%`) : q === 'temp' ? `${minus(v)} °C` : q === 'move' ? `${v < 0.1 ? v.toFixed(3) : v.toFixed(2)} mm` : `${minus(v)} MPa`);
+
+/** The lowest and the highest value of some states. */
+export function spanOf(m: SolidModel, states: readonly SolidState[], q: Show): [number, number] { let a = Infinity, b = -Infinity; for (const s of states) { const v = field(m, s, q); for (let i = 0; i < v.length; i++) { if (v[i] < a) a = v[i]; if (v[i] > b) b = v[i]; } } return a <= b ? [a, b] : [0, 1]; }
+/** The scale of a quantity. The share of a limit and the strain have fixed ones. The others go from the lowest to the highest value, in round steps. */
+export function scaleOf(q: Show, [a, b]: [number, number]): Scale {
+  if (q === 'plastic') return { edges: STRAIN, rest: true, past: true }; if (q === 'use') return { edges: Array.from({ length: 11 }, (_, i) => i / 10), rest: false, past: true };
+  const lo_ = q === 'temp' ? a : Math.min(0, a), hi_ = Math.max(lo_ + (q === 'temp' ? 10 : q === 'move' ? 0.01 : 1), b), step = stepOf(lo_, hi_, MOST_BANDS - 1), lo = Math.floor(lo_ / step + 1e-6), hi = Math.ceil(hi_ / step - 1e-6); return { edges: Array.from({ length: hi - lo + 1 }, (_, i) => (lo + i) * step), rest: false, past: false };
+}
+
+/** The bar with its numbers. A mark over it follows the highest value of now. */
+export function makeKey() {
+  const root = h('div', { className: 'key' }), at = h('span', { className: 'at', hidden: true }); let s: Scale | null = null, q: Show = 'use'; const css = (k: readonly number[]) => `rgb(${k.map((w) => Math.round(255 * w)).join(',')})`;
+  const all = () => s!.edges.length - 1 + (s!.rest ? 1 : 0) + (s!.past ? 1 : 0);
+  return {
+    root,
+    set(to: Scale, of: Show) {
+      s = to; q = of; const n = s.edges.length - 1, a = s.rest ? 1 : 0, cols = [...(s.rest ? [REST] : []), ...Array.from({ length: n }, (_, i) => bandOf(i, n, s!.rest)), ...(s.past ? [OVER] : [])], step = Math.abs(s.edges[1] - s.edges[0]), num = (v: number) => (q === 'use' ? `${Math.round(100 * v)}` : q === 'plastic' ? few(v) : minus(v, step < 0.1 ? 2 : step < 1 ? 1 : 0));
+      const wide = Math.max(...s.edges.map((v) => num(v).length)) * px(7.3) + px(8), each = (root.clientWidth || px(230)) / all(), every = Math.max(1, Math.ceil(wide / each)), last = s.past && !s.rest ? n - 1 : n; // the numbers stand at the edges of the bands, as many as there is room for
+      root.replaceChildren(h('div', {}, ...cols.map((k) => { const e = h('i'); e.style.background = css(k); return e; })), ...s.edges.map((v, i) => ({ v, i })).filter(({ i }) => i <= n && (i === n || (i % every === 0 && n - i >= every)) && (last === n || i <= n)).map(({ v, i }) => { const e = h('span', {}, num(v)); e.style.left = `${(100 * (i + a)) / all()}%`; if (!i && !a) e.className = 'first'; return e; }), h('em', {}, units[q]), at);
+    },
+    /** The highest value of now. */
+    now(v: number | null) {
+      at.hidden = v === null || !s || !Number.isFinite(v); if (at.hidden || v === null || !s) return; const n = s.edges.length - 1; let x = 0; if (s.rest) x = v < s.edges[0] ? 0.5 : 1; for (let i = 0; i < n; i++) x += Math.min(1, Math.max(0, (v - s.edges[i]) / (s.edges[i + 1] - s.edges[i]))); if (s.past && v > s.edges[n]) x += 0.5; const u = (100 * x) / all(); at.style.left = `${u}%`; at.classList.toggle('before', u > 45); at.textContent = `${q === 'temp' ? 'hottest' : 'highest'} ${amountOf(q, v)}`;
+    },
+  };
+}
+/** "0.42% where the dome meets the tube, inside": the value and its place, for a row or a mark on the picture. */
+export const placeOf = (p: Peak) => `${p.place}${p.side && !/inside|outside/.test(p.place) ? `, ${p.side}` : ''}`;
