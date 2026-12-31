@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { FEE, FEE_MORE, FIRST_FEE, MARGIN, batchPays, feeOf, incomeOf, leavesOf, moneyOf, netOf, payOf, readMoney } from '../src/lib/game/company.ts';
 import { CONTRACT, bidOf, burnBackOf, deliver, fireOne, review, setField, type Order } from '../src/lib/game/contract.ts';
 import { setMake } from '../src/lib/game/make.ts';
+import { termsOf } from '../src/lib/game/making.ts';
+import { riskOf } from '../src/lib/game/risk.ts';
 import { MISSIONS, SPECIALS } from '../src/lib/game/missions.ts';
 import { makeOrder, startFor, type Level } from '../src/lib/game/orders.ts';
 import { FREE, OFFERS_KEY, dealAgain, dealSays, dealtNow, dealtText, mayDeal, readDealt } from '../src/lib/game/offered.ts';
@@ -23,6 +25,8 @@ test('the first contract, played as its tour shows, ends a little in the black w
   assert.equal(tour.s.state, 'accepted'); assert.equal(tour.lost, 0); assert.equal(tour.s.total, 44, 'the points on paper and for the batch are what they were: the pay is in no score'); assert.equal(tour.s.medal, 'bronze');
   assert.ok(netOf(tour.m) > 500 && netOf(tour.m) < 4000, `a small gain: ${netOf(tour.m)}`); assert.equal(netOf(tour.m) - 8 * (18540 - 18160), -1419, 'it lost £1,420 at the pay of before');
   assert.equal(bare.s.state, 'accepted'); assert.ok(bare.lost > 0 && netOf(bare.m) < -3000, `left as it was, a motor is lost and the contract loses money: ${netOf(bare.m)}`);
+  // the hint that sends the tour to the X-ray still comes: one lost motor costs more than the contract leaves. A fee of £6,500 or more would take it away
+  const hint = riskOf(wall, burnBackOf(wall), termsOf(null, CONTRACT))!; assert.equal(hint.cause, 'charge'); assert.deepEqual([hint.fix!.key, hint.fix!.value], ['charge', 'xray']); assert.ok(hint.each > hint.leaves + 2000); assert.equal(riskOf(setMake(wall, { charge: 'xray' }), burnBackOf(wall), termsOf(null, CONTRACT)), null);
 });
 
 test('a contract pays a fee for its design on top of its motors: more at each level, a tenth more for each special demand, and nothing new for the campaign and the special contracts', () => {

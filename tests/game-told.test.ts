@@ -49,7 +49,7 @@ test('after the batch the story of a motor that held says what its cracks did to
 });
 
 // ---- the inspection of a wound case ----
-const wound = (wall: number): MotorDesign => ({ ...setMake(setMetal(SANDBOX, 'carbon'), { route: 'wound', look: 'none' }), wall, insulation: 6 }), order = termsOf(null);
+const wound = (wall: number): MotorDesign => ({ ...setMake(setMetal(SANDBOX, 'carbon'), { route: 'wound', look: 'none' }), wall, insulation: 6 }), order = termsOf(null, { ...CONTRACT, code: '0-told' }); // the lines and the rival of the first contract, paid for its motors alone as it was until January 2027: with its fee for the design (company.ts) this motor's hint would need another example
 const planned = (d: MotorDesign) => { const bb = burnBackOf(d), p = planOf(d, bb, order), s = strengths(d); return { p, has: Math.min(s.case, s.dome) / d.jointEff /* what the real case holds: the allowance for one that nobody looked at is on paper only */ / soundOf(d, bb, order).most, says: sayKnock(d, order) }; };
 
 test('a wound case that keeps enough strength after the largest knock: no inspection saves a motor, and the page says so', () => {
@@ -95,6 +95,6 @@ test('a lesson that weighs the tube says tube, not case, in its task', () => {
 });
 
 test('a machine that a company in debt cannot buy: the sum that is missing counts the debt', () => {
-  const m = MACHINES.find((q) => q.key === 'rig')!, none = { deals: [], trial: false }; assert.equal(m.price, 22000); assert.equal(refuse(none, 'rig', 'buy', -7635), '£29,635 more is needed: £22,000 for the machine, and £7,635 to get the company out of the red.'); assert.equal(refuse(none, 'rig', 'buy', 2000), '£20,000 more is needed.'); assert.equal(refuse(none, 'rig', 'buy', 22000), '');
+  const m = MACHINES.find((q) => q.key === 'jigs')!, none = { deals: [], trial: false }; assert.equal(m.price, 22000); /* the cheapest machine: the rig until January 2027, the jigs since */ assert.equal(refuse(none, 'jigs', 'buy', -7635), '£29,635 more is needed: £22,000 for the machine, and £7,635 to get the company out of the red.'); assert.equal(refuse(none, 'jigs', 'buy', 2000), '£20,000 more is needed.'); assert.equal(refuse(none, 'jigs', 'buy', 22000), '');
   const names = SIZES.map((s) => s.name); assert.equal(new Set(names).size, 5); assert.ok(!names.includes('Workshop'), 'that is the page with the machines');
 });
