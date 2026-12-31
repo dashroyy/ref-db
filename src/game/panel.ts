@@ -17,6 +17,7 @@ import { printOf, reqIdOf } from '../lib/game/contractwords.ts';
 import { CALL_SHARE, compare, isStrict, weighed } from '../lib/game/score.ts';
 import { ALSO, ONLY, burstFirst, burstIn, burstOf, missedOf, type Burst } from '../lib/game/burstfirst.ts';
 import { metalOf, type MotorDesign } from '../lib/game/motor.ts';
+import { isPainted } from '../lib/game/radiate.ts';
 import { isLoose } from '../lib/game/free.ts';
 import { heatHint } from '../lib/game/freewords.ts';
 import { BOLT_CLASS, PAINTS } from '../lib/game/stock.ts';
@@ -494,7 +495,7 @@ export function makePanel(hooks: PanelHooks) {
     const bend = () => { const no = design.profile ? refusal(design, true) : null; return [wide(design.profile ? 'Change the drawing' : 'Draw the nozzle', () => bender.open(), 'bend'), ...(no ? [h('p', { className: 'hint warn', 'data-k': 'bent' }, `${no} Until then ${Math.round(100 * (1 - NO_ANSWER))}% of the push counts as lost to the sides (a game value).`)] : [])]; };
     const wide = (text: string, go: () => void, key = text.slice(0, 12)) => h('button', { type: 'button', className: 'wide', textContent: text, 'data-k': key, onclick: go });
     // the look changes nothing that was checked
-    const restyle = (d: MotorDesign) => { if (sameDesign(d, design)) return; if (checked?.d === design) checked = { ...checked, d }; if (usual?.d === design) usual = { ...usual, d }; if (note?.d === design) note = { ...note, d }; set(d); };
+    const restyle = (d: MotorDesign) => { if (sameDesign(d, design)) return; if (isPainted(d) !== isPainted(design)) { set(d); props(); return; } /* paint counts for the heat of the case, its colour does not */ if (checked?.d === design) checked = { ...checked, d }; if (usual?.d === design) usual = { ...usual, d }; if (note?.d === design) note = { ...note, d }; set(d); };
     const words = () => h('div', { className: 'field pick', 'data-k': 'k-name' }, h('label', { htmlFor: 'p-name' }, 'Name'), h('input', { type: 'text', id: 'p-name', className: 'words', maxLength: 18, defaultValue: design.name ?? '', placeholder: firm().name ? 'Painted under the company' : 'Painted on the case', autocomplete: 'off', onchange: (e: Event) => { restyle(nameIt(design, field(e).value)); field(e).value = field(e).defaultValue = design.name ?? ''; } }));
     const owner = () => { const c = firm().company; return h('div', { className: 'field pick', 'data-k': 'k-firm' }, h('label', { htmlFor: 'p-firm' }, 'Company'), h('button', { type: 'button', id: 'p-firm', className: 'open', 'aria-haspopup': 'dialog', title: 'Its name and logo stand on every motor', onclick: () => firm().edit() }, ...(c?.name ? [logo(c.mark, 20, PANEL)] : []), h('span', {}, c?.name || 'Give it a name and a logo'), h('i', { 'aria-hidden': 'true' }, '…'))); };
     /** The numbers of the propellant as one of the player's own: its name, and whether it is on the list. */
@@ -517,7 +518,7 @@ export function makePanel(hooks: PanelHooks) {
     };
     /** The line under a row that says what it does. */
     const says = (e: HTMLElement, key: string) => { if (FIRST[key]) { e.append(h('p', { className: 'does', id: `d-${key}`, ...(key === 'caseOd' && sandbox ? { role: 'status' } : {}) }, ...(key === 'caseOd' ? grown() : [FIRST[key]]))); e.querySelector('input, .open')?.setAttribute('aria-describedby', `d-${key}`); } return e; };
-    const look = (): Node[] => [h('h2', {}, 'Look'), owner(), words(), pick('p-paint', 'Paint', Object.entries(PAINTS).map(([k, q]) => [k, q.name]), design.paint ?? 'bare', (v) => restyle(paintIt(design, v)))];
+    const look = (): Node[] => [h('h2', {}, 'Look'), owner(), words(), pick('p-paint', 'Paint', Object.entries(PAINTS).map(([k, q]) => [k, q.name]), design.paint ?? 'bare', (v) => restyle(paintIt(design, v))), ...(metalOf(design).look === 'wound' ? [] : [h('p', { className: 'hint', 'data-k': 'paint-heat' }, 'Paint of any colour gives off heat better than bare metal, so a painted case gets less hot after the burn.')])];
     /** Simple: the rows that decide most, each with a line on what it does; what the lesson or the order turns on; and folded, by name, what else is set on this motor. */
     const few = (): Node[] => {
       const mission = !sandbox ? (missionOf(order.code) ?? specialOf(order.code)) : null, chief = mission ? CHOICES.filter((c) => (!c.shown || c.shown(mission.chief)) && c.now(mission.draft) !== c.now(mission.chief) && !isFirst(c.key)).map((c) => c.key) : []; // a contract of the campaign, or a special one, turns on these: the report names them, so Simple has to have their rows

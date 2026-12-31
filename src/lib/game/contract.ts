@@ -31,6 +31,7 @@ import { DIAMETERS, LARGER, finely, fineRange, gridOf, isFine, large, pinSpan, p
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
 import { inWordsOf, throatOf } from './liner.ts';
 import { aftInsulOf, burnBackFor, burnLaw, caseRi, chargeOf, domeWallOf, each, endInsulOf, fire, grainOd, insulOf, isPlain, liningOd, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, startPressure, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { isPainted } from './radiate.ts';
 
 /**
  * A special line of an order. length: the whole motor, mm, at most. ash: the solid share of the exhaust, at most. burnMin, burnMax: the action time at 20 °C, s.
@@ -380,8 +381,8 @@ export function readDesign(v: unknown): MotorDesign | null {
   return setBolts(d, { ...(typeof b.n === 'number' ? { n: b.n } : {}), ...(typeof b.size === 'number' ? { size: b.size } : {}), ...(typeof b.cls === 'string' ? { cls: b.cls } : {}) });
 }
 
-/** One text for one motor: the keys in alphabetical order, without name and paint, and without the name of its propellant. The order in which the choices were made does not count. For comparing, and for whatever keeps results. */
-export const idOf = (d: MotorDesign): string => { const { name: _n, paint: _p, mixName: _m, ...r } = d; return JSON.stringify(r, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)); };
+/** One text for one motor: the keys in alphabetical order, without its name, without the colour of its paint, and without the name of its propellant. That it is painted counts, because a painted case sends out more heat (heat.ts); a motor without paint has the text that it always had. The order in which the choices were made does not count. For comparing, and for whatever keeps results. */
+export const idOf = (d: MotorDesign): string => { const { name: _n, paint: _p, mixName: _m, ...q } = d, r = isPainted(d) ? { ...q, painted: true } : q; return JSON.stringify(r, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)); };
 
 /** The stock of the first games. A random design picks from it, so that the same numbers go on giving the same motors: a test compares 3000 of them with those of that time. */
 const FIRST: Record<ChoiceKey | 'caseMat', string> = { caseMat: 'd6ac maraging s4130 titanium aluminium al2219 cdv tista al6061 inconel carbon aramid glass', insul: 'epdm epdmc nbr silicone', insert: 'graphite fine cc tungsten cphen', coneMat: 'cphen sphen gphen cc', closureMat: 'al ti steel', sealMat: 'fkm epdm nbr vmq', propellant: 'a b c d e f' };
@@ -452,14 +453,14 @@ export interface Review { checks: Check[]; pass: boolean; nominal: Firing; hot: 
 export const degrees = (t: number) => `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(t)} °C`;
 /** The lines of an order. The heat line depends on the case of the design, because some materials take less than the customer allows. */
 export function linesOf(o: Order = CONTRACT, d?: MotorDesign): Line[] {
-  const hot = degrees(o.tHot), cold = degrees(o.tCold), line = (key: keyof typeof LINE_NAMES, better: Line['better'], need: number, unit: string, when: string, page: string, k = 0, more = ''): Line => { const { name, term, says } = LINE_NAMES[key]; return { key, label: name, term, better, need, limit: `${better === 'more' ? '≥' : '≤'} ${need.toFixed(k)}${unit}`, when, page, say: says + more }; }, places = (v: number) => (Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1);
+  const hot = degrees(o.tHot), cold = degrees(o.tCold), coat = !d || metalOf(d).look === 'wound' ? '' : isPainted(d) ? ', painted' : ', bare metal' /* paint sends out more heat, so a painted case stays cooler (heat.ts); resin does so by itself */, line = (key: keyof typeof LINE_NAMES, better: Line['better'], need: number, unit: string, when: string, page: string, k = 0, more = ''): Line => { const { name, term, says } = LINE_NAMES[key]; return { key, label: name, term, better, need, limit: `${better === 'more' ? '≥' : '≤'} ${need.toFixed(k)}${unit}`, when, page, say: says + more }; }, places = (v: number) => (Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1);
   const extra: Record<Extra['key'], (v: number) => Line> = {
     length: (v) => line('length', 'less', v, ' mm', 'front plug to end of the nozzle', 'motor/charge-design'),
     ash: (v) => line('ash', 'less', 100 * v, '%', 'solid particles, share of the exhaust', 'motor/propellant', places(100 * v)),
     burnMin: (v) => line('burnMin', 'more', v, ' s', 'time of the push, fired at +20 °C', 'motor/charge-design', 1),
     burnMax: (v) => line('burnMax', 'less', v, ' s', 'time of the push, fired at +20 °C', 'motor/charge-design', 1),
     wear: (v) => line('wear', 'less', v, '%', 'growth of its opening, fired at +20 °C', 'motor/nozzle', 1),
-    skin: (v) => line('skin', 'less', v, ' °C', `its hottest, fired at ${hot}`, 'motor/insulation'),
+    skin: (v) => line('skin', 'less', v, ' °C', `its hottest${coat}, fired at ${hot}`, 'motor/insulation'),
     boost: (v) => line('boost', 'more', v, '', 'start ÷ what follows, fired at +20 °C', 'motor/propellant-grain', 2),
     sustain: (v) => line('sustain', 'less', v, '', 'strongest ÷ weakest push, fired at +20 °C', 'motor/propellant-grain', 2),
     tail: (v) => line('tail', 'more', v, ' mm', 'length of the tube behind the case', 'motor/nozzle'),
@@ -469,7 +470,7 @@ export function linesOf(o: Order = CONTRACT, d?: MotorDesign): Line[] {
     line('impulse', 'more', o.impulse / 1e3, ' kN·s', `on every day from ${cold.replace(' °C', '')} to ${hot}`, 'motor/propellant-grain', places(o.impulse / 1e3)),
     ...(o.areaRatio >= 9 ? [] : [line('area', 'less', o.areaRatio, '', 'largest ÷ smallest burning surface', 'motor/propellant-grain', 2)]),
     line('burst', 'more', o.burstFactor, '', `× its highest pressure, fired at ${hot}`, 'motor/case-sizing', 2),
-    line('heat', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', d && ownLimit(d, o) ? `the material’s limit, at ${hot}` : `its hottest, fired at ${hot}`, 'motor/insulation', 0, d && ownLimit(d, o) ? ` Here it does: ${metalOf(d).name.replace(/, no weld$/, '')} stands ${caseLimit(d, o)} °C, and the contract would allow ${o.tCase} °C.` : ''),
+    line('heat', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', `${d && ownLimit(d, o) ? 'the material’s limit' : 'its hottest'}${coat}, fired at ${hot}`, 'motor/insulation', 0, d && ownLimit(d, o) ? ` Here it does: ${metalOf(d).name.replace(/, no weld$/, '')} stands ${caseLimit(d, o)} °C, and the contract would allow ${o.tCase} °C.` : ''),
     line('nozzle', 'more', 0.4, '', `jet ÷ air pressure, fired at ${cold}`, 'motor/nozzle', 1),
     line('port', 'more', 2, '', '× the nozzle’s opening, at ignition', 'motor/erosive-burning', 1),
     ...o.extra.map((e) => extra[e.key](e.limit)),

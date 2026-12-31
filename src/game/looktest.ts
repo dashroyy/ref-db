@@ -1130,7 +1130,7 @@ function start() {
     if (same) studio.restyle(worn()); remodel(!same); chief_.changed();
     select(item); summary(settled); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; taken = plan = burn = null; } if (settled) wantFlow(D, ref, true); pace?.rest(); refit();
   };
-  const bare = ({ name: _n, paint: _p, make: _m, ...d }: MotorDesign) => JSON.stringify(d);
+  const bare = ({ name: _n, paint, make: _m, ...d }: MotorDesign) => JSON.stringify([d, !!paint && paint !== 'bare']);
   let blue: ReturnType<typeof makePath>['blue'] = () => null; const panel = makePanel({ fly: (d, checked, sound) => flyoff.bench(d, checked, sound),
     blue: () => blue(), beside: (c) => report.withCheck(c.n), delivered: () => { const s = onBench(board.career(), panel.order.code, dayOf()); return s && { say: s.say, button: s.step.button, go: () => follow(s.step) }; },
     site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: (to) => learn.open(to ? 'files' : 'lessons'), file: (key) => files.open(key), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
@@ -1139,7 +1139,7 @@ function start() {
     look: (quiet) => toRows(quiet), tell: (k, done) => (done ? tips.done(k) : tips.tell(k)),
     change: (d, dragging) => {
       const was = turned; if (own) { untry(); $('trying').hidden = true; turned = false; } // was: the model still shows the motor that was tried
-      // another name or paint leaves the motor, the firing and every number as they are. So does another way to make it, if its joint efficiency (a number of its own in the design) is the same
+      // another name, or another colour of paint, leaves the motor, the firing and every number as they are (paint on bare metal does not: the case stays cooler). So does another way to make it, if its joint efficiency (a number of its own in the design) is the same
       if (d !== D && !was && !dragging && !later && !firing && bare(d) === bare(D)) { D = d; known = null; studio.restyle(worn()); summary(true); making_.update(); listParts(); probesOf = null; setProbes(D); wake(); return; }
       const other = d !== D, same = other && !coarse && !was && !later && bare({ ...d, jointEff: 1 }) === bare({ ...D, jointEff: 1 }), fresh = other || (coarse && !dragging); D = d; if (fresh) { known = hottest.d = null; solve(dragging); panel.burned(bb); chart(); } if (dragging) { if (!later) later = window.setTimeout(() => redraw(false), 160); } else redraw(true, same); making_.update(); wake();
     },

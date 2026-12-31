@@ -36,7 +36,7 @@ export const checkKey = (n: number) => `check ${n}`;
 interface Facts { f: Firing; rows: (number | string)[] }
 const MOST = 4, BURST = 'Burst ÷ maximum expected', sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
 const LINES: [name: string, unit: string, digits: number][] = [['Total mass', 'kg', 1], ['Propellant', 'kg', 1], ['Overall length', 'mm', 0], ['Cost of one motor', '£', 0], ['Working days', '', 0], ['Impulse', 'kN·s', 1], ['Impulse ÷ mass', 'kN·s/kg', 2], ['Specific impulse', 's', 0], ['Peak thrust', 'kN', 1], ['Mean thrust', 'kN', 1], ['Peak pressure', 'MPa', 1], ['Action time', 's', 1], [BURST, '', 2], ['Made by', '', 0]];
-const bare = ({ name: _n, paint: _p, ...d }: MotorDesign) => d; // the look changes no number
+const bare = ({ name: _n, paint, ...d }: MotorDesign): MotorDesign => (paint && paint !== 'bare' ? { ...d, paint: 'white' } : d); // the look changes no number, but for paint on a bare case, which keeps it cooler: one colour stands for all
 
 export function makeCompare(body: HTMLElement, hooks: CompareHooks) {
   const { shelf } = hooks, idOf = (s: Motor) => JSON.stringify([bare(s.d), s.mass, s.made ?? (s.terms ?? side!.terms).qty]), facts = new Map<string, Facts>(), keyOf = (s: Saved) => `${s.name} ${JSON.stringify([bare(s.d), s.mass])}`; let oneScale = true, seek = false, chiefs: Chief[] = [], taken: ReturnType<CompareHooks['delivered']> = [] /* read once, when the page is opened */, side: Side | null = null, stamp = '', picked: string[] | null = null, pin = '', differ = true, run = 0; // stamp: for whom the facts were worked out
