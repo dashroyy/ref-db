@@ -170,7 +170,7 @@ test('the window is wired: a pause on every picture, no focus for a canvas, and 
   assert.match(how, /role: 'status'/); const css = src('pages/game/index.astro'); assert.match(css, /:is\(#once, #arrived\) \{ position: fixed/); assert.match(css, /@media \(orientation: landscape\)[^@]*\.phone \.wk \{ display: grid/); // on a phone on its side the picture stands beside what moves it
 });
 test('Guide knows the game round the bench: medals, the rival, rank, money, levels, a batch that comes back, the table, the fly-off, Community, achievements, the campaign', async () => {
-  const { GAME_WORDS } = await import('../src/lib/game/glossary.ts'), { MEDALS } = await import('../src/lib/game/score.ts'), { RANKS } = await import('../src/lib/game/career.ts'), all = glossary(), game = GAME_WORDS(); assert.equal(game.length, 12);
+  const { GAME_WORDS } = await import('../src/lib/game/glossary.ts'), { PARTS, placeOf } = await import('../src/lib/game/home.ts'), { MEDALS } = await import('../src/lib/game/score.ts'), { RANKS } = await import('../src/lib/game/career.ts'), all = glossary(), game = GAME_WORDS(); assert.equal(game.length, 12);
   // what a newcomer typed and found nothing for, or a wrong thing: “level 2” found a resonance, “how do I earn money” found “Take another contract”
   const ASKED: [string, string][] = [['fly-off', 'Fly-off'], ['flyoff', 'Fly-off'], ['community', 'Community'], ['rank', 'Rank'], ['achievement', 'Achievement'], ['achievements', 'Achievement'], ['bronze', 'Medal'], ['silver', 'Medal'], ['gold medal', 'Medal'], ['medal', 'Medal'], ['weekly table', 'Weekly table'], ['how do I earn money', 'Money'], ['what is money for', 'Money'],
     ['why did I lose', 'Batch sent back'], ['why was my batch sent back', 'Batch sent back'], ['level 2', 'Level of a contract'], ['level', 'Level of a contract'], ['did I win', 'Ahead of the rival'], ['what is the campaign', 'Campaign'], ['online now', 'Community'], ['company size', 'Size of the company'], ['how do I become an engineer', 'Rank'], ['contract of the day', 'Weekly table'], ['share my motor', 'Community']];
@@ -180,7 +180,9 @@ test('Guide knows the game round the bench: medals, the rival, rank, money, leve
   for (const w of game) {
     assert.ok(all.includes(all.find((q) => q.name === w.name)!), w.name); assert.ok(w.say.split(/\s+/).length <= 62 && !/!|undefined|NaN/.test(w.say), `${w.name}: ${w.say.split(/\s+/).length} words`); assert.ok(w.also.length >= 4);
     // each ends at its place: a page of the window Contracts, or a place on the page
-    assert.ok(w.place.tab ? w.place.way === 'board' && /^In Contracts, on /.test(w.place.text) : w.place.at || w.place.way, w.name);
+    assert.ok(w.place.tab ? w.place.way === 'board' && /^In Contracts, /.test(w.place.text) : w.place.at || w.place.way, w.name);
+    // the place is one that the board has: a page, or a part of the page Company, by the name that stands there
+    if (w.place.tab) { const at = placeOf(w.place.tab); assert.ok(at.page === w.place.tab || at.part === w.place.tab, `${w.name}: ${w.place.tab}`); if (at.part) assert.ok(w.place.text.endsWith(`on the page Company, under ${PARTS.find((q) => q.key === at.part)!.name}`), w.place.text); }
   }
   const medal = game.find((w) => w.name === 'Medal')!; for (const m of MEDALS.filter((q) => q.from > 0)) assert.ok(medal.say.includes(`${m.name.toLowerCase()} from ${m.from}`), m.name); const rank = game.find((w) => w.name === 'Rank')!; for (const r of RANKS) assert.ok(rank.say.includes(r.name.toLowerCase()), r.name);
   assert.match(src('game/howto.ts'), /if \(w\.place\.tab && hooks\.tab\) \{ win\.close\(\); return hooks\.tab\(w\.place\.tab\); \}/, 'the window goes to that page');
