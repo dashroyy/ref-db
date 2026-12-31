@@ -5,8 +5,8 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
 
 ## Two ways in
 
-- **Do you want to learn a topic?** Start at the top of a page and read down. All topics are written in the same
-  sequence. When you have read one page, you know where to find all the items on the other pages.
+- **Do you want to learn a topic?** Start at the top of a page and read down. All topics have the same sequence.
+  After you read one page, you know where to find all the items on the other pages.
 - **Do you need a number or a tool?** Push <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd> to search. The search finds the
   words of the pages, and it also gives values: type *M10 tap drill*, *6082-T6*, *25 H7/g6*, *60 ksi* or *K_IC*. The
   [list of calculators](../calculators/) has every tool, and the **Calculator** button at the top of a page goes straight
@@ -22,8 +22,8 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
   works and its parts, the propellant, the grain, the case, the insulation and the nozzle, the materials, the margins,
   the FEA and the tests, the drawing (GD&T, fits, stacks and surface finish), threads, bolted joints and seals, and how
   a part is made, inspected and released. Read these pages first. Most design work also starts on them.
-- **ADVANCED**, at the top of the rail, shows all the topics, with the specialised ones such as bondlines, combustion
-  instability, thrust vector control, welding and galvanic corrosion. Push it again to show only the key topics. The
+- **ADVANCED**, at the top of the rail, shows all the topics. These include the specialised topics, such as bondlines,
+  combustion instability, thrust vector control, welding and galvanic corrosion. Push it again to show only the key topics. The
   button at the end of the rail does the same. The site remembers your selection. Search always finds every page, and
   the page that you are on always shows in the rail.
 - **Simple pages first.** With ADVANCED off, a key topic page shows the main ideas, the rules and what goes on the
@@ -37,8 +37,8 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
 - **The orbit map** at the top of the rail shows the phases as planets, with the icon of your current topic in the
   sun. Select a planet to go to that phase in the list.
 - **The topic banner** at the top of each page shows your location. When ADVANCED is off, it shows the number of the
-  key topic, for example *Size · Key topic 16 of 42*, and **Previous / Next** go through the key topics. When ADVANCED is
-  on, it shows the phase and the topic, for example *Size · Topic 1 of 8*, and **Previous / Next** go
+  key topic, for example *Size · Key topic 16 of 42*. Then **Previous / Next** go through the key topics. When ADVANCED
+  is on, it shows the phase and the topic, for example *Size · Topic 1 of 8*. Then **Previous / Next** go
   through all the pages. The same links are also at the bottom of each page.
 - **The star map** shows the route as a solar system, with the same topics as the rail. Open it with the planet at the
   top of the page.
@@ -78,7 +78,7 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
   calculator, the table or the foot of the page: it opens a text on GitHub that you can read and change before you send it.
 
 :::caution[Screening values, not design allowables]
-All the content is for learning and early sizing. Before you build anything, verify against the current issue of the
-applicable standard, the design rules of your organisation and approved allowables. The responsible authority must
-approve the analysis.
+Before you build anything, verify the content against the current issue of the applicable standard, the design rules
+of your organisation and approved allowables. The responsible authority must approve the analysis. All the content is
+for learning and early sizing.
 :::
