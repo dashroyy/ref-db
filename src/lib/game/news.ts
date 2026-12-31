@@ -23,6 +23,11 @@ export type NewsTo = keyof typeof NEWS_TO;
 export interface News { key: string; date: string; text: string; to: NewsTo }
 export const MOST_NEWS = 3, MOST_TEXT = 70;
 export const NEWS: News[] = [
+  { key: 'home', date: '2026-12-31', text: 'Contracts as short rows. New page Company: rank, money, next goal.', to: 'board' },
+  { key: 'level4', date: '2026-12-31', text: 'Level 4 for experts: a sharper rival, and a lost motor costs gold.', to: 'board' },
+  { key: 'keep', date: '2026-12-31', text: 'Keep your company as a file, and go back to an earlier check.', to: 'people' },
+  { key: 'versus', date: '2026-12-31', text: 'The rival on one bar, each campaign decision named, Make in Simple.', to: 'lines' },
+  { key: 'flybench', date: '2026-12-31', text: 'Fly-off: the bench says how high your motor flies, and its place.', to: 'board' },
   { key: 'flyoff', date: '2026-12-30', text: 'Weekly fly-off: every motor flies a test rocket. Watch them race.', to: 'board' },
   { key: 'flow', date: '2026-12-30', text: 'Helper drafts go straight to the contract; money and ticks move.', to: 'lines' },
   { key: 'wear', date: '2026-12-30', text: 'The opening of the nozzle now gets hot before it wears. Watch it.', to: 'wear' },
