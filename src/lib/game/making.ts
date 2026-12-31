@@ -27,7 +27,7 @@ export interface Terms { qty: number; factor: number; cold: number; hot: number;
 export const addedIn = (t: Pick<Terms, 'order'>) => !t.order || addedOpen(t.order);
 export const termsOf = (qty: number | null, c: Order = CONTRACT, floor?: Floor): Terms => ({ qty: qty ?? c.qty, factor: c.burstFactor, cold: c.tCold, hot: c.tHot, ...(qty === null ? { impulse: c.impulse, order: c } : {}), ...(floor ? { floor } : {}) });
 /** The batch of the sandbox. */
-export const QTY = { min: 1, max: 200, start: 12 }, readQty = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(QTY.max, Math.max(QTY.min, Math.round(v))) : QTY.start);
+export const QTY = { min: 1, max: 2000, start: 120 }, readQty = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(QTY.max, Math.max(QTY.min, Math.round(v))) : QTY.start);
 
 // ---- the plans, each worked out once ----
 

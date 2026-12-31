@@ -44,7 +44,7 @@ const goalsOf = (a: Asked, o: Order): Goal[] => [
 /** What a file is written from. `good`: the motor of the last good batch. `answer`: what mends it, if that is not simply the wrong change taken back. */
 interface Told extends Omit<Failure, 'start' | 'goals' | 'order' | 'answer'> { seed: number; good: MotorDesign; asked: Asked; answer?: Part }
 function failure({ good, asked, seed, answer, ...rest }: Told): Failure {
-  const start = tidy(rest.changes.reduce((d, c) => put(d, c.now), good)), order: Order = { ...CONTRACT, code: `f-${rest.key}`, seed, title: rest.title, text: rest.letter, od: asked.od, qty: 12, impulse: asked.impulse * 1e3 };
+  const start = tidy(rest.changes.reduce((d, c) => put(d, c.now), good)), order: Order = { ...CONTRACT, code: `f-${rest.key}`, seed, title: rest.title, text: rest.letter, od: asked.od, qty: 120, impulse: asked.impulse * 1e3 };
   return { ...rest, start, order, goals: goalsOf(asked, order), answer: tidy(put(start, answer ?? rest.changes.find((c) => c.key === rest.wrong)!.was)) };
 }
 const only = (d: Part, ...keys: (keyof MotorDesign)[]): Part => Object.fromEntries(keys.map((k) => [k, d[k]])) as Part, metal = (caseMat: string, wall: number, make: Partial<Make>): Part => ({ ...only(setMetal(SANDBOX, caseMat), 'caseMat', 'uts', 'caseRho'), wall, make });

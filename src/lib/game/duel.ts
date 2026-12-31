@@ -8,7 +8,7 @@
 // `a` is the player who asks and `b` the one who answers. One challenge can go to a whole office: each answer has a number of its own (`j`), and is a duel of its own.
 // The points are those of the weekly table: the four lines against the rival, with the standard shop and without the call, which nobody but the player's own browser saw.
 
-import { bidOf, burnBackOf, deliver, fireOne, idOf, readDesign, review, type Order, type Shot } from './contract.ts';
+import { bidOf, burnBackOf, deliver, idOf, readDesign, review, type Order, type Shot, quickOne } from './contract.ts';
 import { tidyCode, versionOf } from './desk.ts';
 import { listed, motorFor, worth } from './league.ts';
 import { oneIn } from './making.ts';
@@ -78,7 +78,7 @@ export interface Judged { d: MotorDesign; state: Score['state']; missed: string[
 /** Checks, plans, makes and fires a motor for an order, a few milliseconds at a time. It yields how much of the work is done. The seed of the batch is that of the order, so both players have the same luck. */
 export function* judging(o: Order, d: MotorDesign): Generator<number, Judged> {
   const bb = burnBackOf(d); yield 0.05; const r = review(d, bb, o), firing = fire(d, { tempC: 20, holds: true }, bb); yield 0.1; const bid = bidOf(d, o, bb), ends: Shot['end'][] = []; yield 0.3; let ended: Ended = { lost: 0, qty: o.qty };
-  if (r.pass) { const lot = deliver(d, o, bb), n = lot.made.units.length; yield 0.35; for (let i = 0; i < n; i++) { ends.push(fireOne(lot, i).end); yield 0.35 + (0.65 * (i + 1)) / n; } ended = { lost: ends.filter((e) => e !== 'good').length, qty: n }; }
+  if (r.pass) { const lot = deliver(d, o, bb), n = lot.made.units.length; yield 0.35; for (let i = 0; i < n; i++) { ends.push(quickOne(lot, i).end); yield 0.35 + (0.65 * (i + 1)) / n; } ended = { lost: ends.filter((e) => e !== 'good').length, qty: n }; }
   const s = tally(o, { pass: r.pass, bid, call: 0, ...(r.pass ? { ended } : {}) }, d); return { d, state: s.state, missed: r.checks.filter((c) => !c.pass).map((c) => c.label), lines: s.lines, points: s.state === 'accepted' ? worth(s.lines) : 0, ended, firing, ends };
 }
 export const judged = (o: Order, d: MotorDesign): Judged => { const g = judging(o, d); for (;;) { const s = g.next(); if (s.done) return s.value; } };

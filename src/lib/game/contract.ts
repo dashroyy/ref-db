@@ -15,7 +15,7 @@ import { hotWall, strengthLeft } from './hotwall.ts';
 import { massOf, type Mass } from './mass.ts';
 import { MOUNTS, isLooseIn, isPotted, type Mount } from './mount.ts';
 import type { Floor } from './floor.ts';
-import { ROUTES, addedFor, basisOf, fireUnit, firstTemp, isAdded, madeIn, makeOf, setMake, spreadAt, stream, usualMake, type Basis, type Make, type Result, type Unit } from './make.ts';
+import { ROUTES, addedFor, basisOf, fateFor, fireUnit, firstTemp, isAdded, madeIn, makeOf, setMake, spreadAt, stream, usualMake, type Basis, type Make, type Result, type Unit } from './make.ts';
 import type { BriefKey, CustomerKey } from './orders.ts';
 import { cleanName } from './naming.ts';
 import { exitMax, setOf, special, throatMax } from './nozzlepath.ts';
@@ -560,13 +560,23 @@ export function tempOf(o: Order, i: number, seed = o.seed) {
 }
 /** The motor of the acceptance firing: the first one that left the shop, or -1 if none did. */
 export const firstOf = (lot: Lot) => lot.made.units.findIndex((u) => u.delivered);
+/**
+ * Motor `i` of a batch as the customer finds it. Since version 8 a batch has hundreds of motors, and firing each one would take seconds, so they are judged as the big sample on paper is (fateFor of make.ts): quickly,
+ * from the firings of the design. That judgement decides, for the page and for the service alike. Only the first motor is fired in earnest: the player watches it and calls it. The others have no `result`:
+ * whoever wants to see one fires it (fireOne), and of 11,000 motors that were tried both ways, 6 came out differently.
+ */
+const fates = new WeakMap<Lot, ReturnType<typeof fateFor>>();
+export function quickOne(lot: Lot, i: number): Shot {
+  const unit = lot.made.units[i]; if (!unit.delivered || i === firstOf(lot)) return fireOne(lot, i); let fate = fates.get(lot); if (!fate) fates.set(lot, (fate = fateFor(lot.design, lot.basis, lot.order.impulse)));
+  const tempC = tempOf(lot.order, i, lot.seed), how: { burst?: boolean } = {}, lost = fate(unit, tempC)(unit.built.rate, how); return lost ? { i, unit, tempC, result: null, end: lost === 'short' ? 'short' : how.burst ? 'burst' : 'burned', ok: false } : { i, unit, tempC, result: null, end: 'good', ok: true };
+}
 /** Fire motor `i` of a batch, as it was made. It is good if it did not burst or burn through and gave the impulse of the order. */
 export function fireOne(lot: Lot, i: number): Shot {
   const unit = lot.made.units[i], tempC = tempOf(lot.order, i === firstOf(lot) ? 0 : i, lot.seed); if (!unit.delivered) return { i, unit, tempC, result: null, end: 'undelivered', ok: false };
   const result = fireUnit(lot.design, unit, tempC, lot.basis), end = result.lost || (result.firing.impulse < lot.order.impulse ? 'short' : 'good'); return { i, unit, tempC, result, end, ok: end === 'good' };
 }
 /** Make the batch and fire all of it, about 5 ms for each motor. A page that has to stay alive calls deliver() and fires one at a time. */
-export const batch = (d: MotorDesign, seed?: number, bb?: BurnBack, o: Order = CONTRACT, floor?: Floor): Shot[] => { const lot = deliver(d, o, bb, seed, floor); return lot.made.units.map((_, i) => fireOne(lot, i)); };
+export const batch = (d: MotorDesign, seed?: number, bb?: BurnBack, o: Order = CONTRACT, floor?: Floor): Shot[] => { const lot = deliver(d, o, bb, seed, floor); return lot.made.units.map((_, i) => quickOne(lot, i)); };
 
 export interface Call { peak: number; time: number; impulse: number } // MPa, s, kN·s
 export const CALL_SPAN = 0.08; // the error at which a prediction is worth nothing
@@ -580,6 +590,6 @@ export function callScore(c: Call, f: Firing) {
 export const CONTRACT: Order = {
   code: '0-demo', seed: 7, level: 0, customer: 'halden', brief: 'demonstration', title: 'Motor for a small test rocket',
   text: ['We launch small test rockets from a rail.', 'Your motor pushes the rocket off that rail and into the air.'], why: { fits: 'the rocket', heat: 'because the rocket’s paint touches it', wins: 'We need them soon, because our test day is already booked.' },
-  od: 200, qty: 8, tCold: -40, tHot: 60, impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, extra: [], weights: { mass: 20, cost: 25, days: 35, reliability: 20 },
+  od: 200, qty: 80, tCold: -40, tHot: 60, impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, extra: [], weights: { mass: 20, cost: 25, days: 35, reliability: 20 },
   rival: { design: { ...SANDBOX, wall: 1, insulation: 3.9, endInsulation: 7.6, grainLength: 875, port: { kind: 'star', points: 6, tipD: 118, valleyD: 58 }, segments: 1, ends: 0, throatD: 44.9, exitD: 140, coneDeg: 15, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', bolts: { n: 20, size: 6, cls: '10.9' }, make: { route: 'weld', look: 'rt', proof: 0, charge: 'xray' } }, mass: 53.50, cost: 17053, days: 83.0, lost: 0.0153 },
 };

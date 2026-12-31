@@ -12,12 +12,12 @@
 //
 // All points are game values.
 
-import { CALL_SPAN, FIELDS, bidOf, burnBackOf, callScore, caseLimit, deliver, fireOne, rangeOf, review, setMetal, setPort, type Bid, type Call, type Extra, type Order, type Weights } from './contract.ts';
+import { CALL_SPAN, FIELDS, bidOf, burnBackOf, callScore, caseLimit, deliver, rangeOf, review, setMetal, setPort, type Bid, type Call, type Extra, type Order, type Weights, quickOne } from './contract.ts';
 import { isFree } from '../grain.ts';
 import { thrustCoefficient } from '../nozzle.ts';
 import { billOf, type Masses } from './cost.ts';
 import { bondOf } from './heat.ts';
-import { explain, heatSpare, isWound, lostOver, routesFor, setMake, wallHeat, type Basis, type Cause, type Lots, type Result, type Unit } from './make.ts';
+import { explain, heatSpare, isWound, lostOver, routesFor, setMake, wallHeat, type Basis, type Cause, type Lots, type Result, type Unit, linesOf, perLine } from './make.ts';
 import { oneIn } from './making.ts';
 import { adds } from './borescope.ts';
 import { massOf } from './mass.ts';
@@ -54,14 +54,14 @@ export const sayLine = (key: LineKey, v: number) => (!Number.isFinite(v) ? '–'
 /** What came back from the stand: motors lost (burst, burned through, short of impulse, or never delivered) out of all that were ordered. */
 export interface Ended { lost: number; qty: number }
 /** The most lost motors that a customer takes: one for every 20 that were ordered, or part of 20. So one alone never sinks a batch of two or more. Of a single motor none: with it lost, there is nothing to take. On average that costs a sound plan as little as one lost motor costs a batch of eight: about one point in a hundred of what it had. */
-export const mayLose = (qty: number) => (qty < 2 ? 0 : Math.max(1, Math.ceil(qty / ONE_IN)));
+export const mayLose = (qty: number) => (qty < 2 ? 0 : Math.max(1, Math.min(Math.floor(qty / 2), linesOf(qty) * Math.max(1, Math.ceil(perLine(qty) / ONE_IN))))); // for each of the ten lines what a batch of its size was allowed before version 8: 10 of 80, 30 of 600, 80 of 1,440
 export const accepted = (o: Pick<Order, 'qty'>, lost: number) => lost <= mayLose(o.qty);
 /** Is a batch likely enough to come back for a warning? `lost`: how many are lost on average. More than the customer takes, which sends about one batch in four back or more; and for a single motor, of which none may be lost, that same chance. */
 export const tooMany = (lost: number, qty: number) => lost > (mayLose(qty) || 0.25);
 /** How likely it is that more are lost than that, when each motor is lost with the chance `share`; or with what the plan knows of a batch (Lots in make.ts). */
 export function sentBack(share: number, qty: number, lots?: Lots): number { if (lots) return lostOver(lots, qty, mayLose(qty)); if (share >= 1) return qty > mayLose(qty) ? 1 : 0; let p = (1 - share) ** qty, kept_ = p; for (let k = 1; k <= Math.min(qty, mayLose(qty)); k++) { p *= ((qty - k + 1) / k) * (share / (1 - share)); kept_ += p; } return Math.max(0, 1 - kept_); }
 /** The share of the points for reliability that is left after motors were lost. Each takes an equal part, and with the one that sinks the batch none is left. */
-export const kept = (e: Ended) => Math.max(0, 1 - e.lost / (mayLose(e.qty) + 1));
+export const kept = (e: Ended) => Math.max(0, 1 - e.lost / (mayLose(e.qty) + linesOf(e.qty))); // the same share lost costs the same points as before version 8: 10 of 80 halve the line, as 1 of 8 did
 
 /** A line of the score. `yours` and `rivals` are kg, £ for each motor, days, and the share of motors lost; `said` is the same in words. `full` brings 100 points. */
 export interface ScoreLine { key: LineKey; name: string; yours: number; rivals: number; full: number; said: { yours: string; rivals: string; full: string }; points: number; weight: number; better: boolean; note: string } // better: than the rival, by more than rounding
@@ -216,7 +216,7 @@ export const faulty = (d: Bid['design'], u: Unit, r: Result, b: Basis, far: Stra
 /** Review, plan, make and fire a design for an order. The first motor that left the shop is the acceptance firing that `call` was made for. About 3 ms for each motor, and 50 ms besides. */
 export function scoreOf(o: Order, d: Bid['design'], call: Call | null, seed = o.seed, floor?: Floor): Score {
   const bb = burnBackOf(d), r = review(d, bb, o), bid = bidOf(d, o, bb, undefined, undefined, floor); if (!r.pass) return tally(o, { pass: false, bid, call: 0 });
-  const lot = deliver(d, o, bb, seed, floor), shots = lot.made.units.map((_, i) => fireOne(lot, i)), first = shots.find((s) => s.result);
+  const lot = deliver(d, o, bb, seed, floor), shots = lot.made.units.map((_, i) => quickOne(lot, i)), first = shots.find((s) => s.result);
   const heard = () => { const drawn = fire(d, { tempC: first!.tempC, holds: true }, bb), r = first!.result!; return faulty(d, first!.unit, r, lot.basis, strayOf(d, drawn.peak, r.firing.peak)) ? drawn : r.firing; };
   return tally(o, { pass: true, bid, call: call && first ? callScore(call, heard()) : 0, ended: { lost: shots.filter((s) => !s.ok).length, qty: o.qty } });
 }

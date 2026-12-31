@@ -113,7 +113,7 @@ export function classOf(week: string): FlyClass {
 /** GAME: what the checks ask of every motor, as a contract does: it holds 1.5 × its highest pressure, its case stays under 180 °C, and it is checked for a day at 0 °C and one at +40 °C. */
 export const ASKS = { burstFactor: 1.5, tCase: 180, tCold: 0, tHot: 40 };
 /** The class as the lines of a contract, so that a motor for the fly-off is checked by the same checks, and so that nothing is allowed here that no contract allows. It has no customer and no rival: nothing of it is ever scored. */
-export const orderOf = (c: FlyClass): Order => ({ ...CONTRACT, code: `f-${c.week}`, seed: c.seed, level: 1, title: 'Weekly fly-off', text: [], why: undefined, od: c.od, qty: 8, ...ASKS, impulse: c.least, areaRatio: 9, extra: [{ key: 'length', limit: c.length }] });
+export const orderOf = (c: FlyClass): Order => ({ ...CONTRACT, code: `f-${c.week}`, seed: c.seed, level: 1, title: 'Weekly fly-off', text: [], why: undefined, od: c.od, qty: 80, ...ASKS, impulse: c.least, areaRatio: 9, extra: [{ key: 'length', limit: c.length }] });
 /** The two sentences of the card: what to design, and what wins. */
 export const sayClass = (c: FlyClass) => [`Design a motor with a case of ${c.od} mm, at most ${c.length.toLocaleString('en-GB')} mm long and ${c.mass} kg when loaded.`, 'Every motor carries the same test rocket straight up, and the highest flight wins.'];
 
