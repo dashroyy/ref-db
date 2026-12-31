@@ -21,9 +21,9 @@ import Adv from '../../../components/Adv.astro';
 ## Why this matters
 
 Each joint in a motor is a possible leak path for gas at MEOP and at approximately 3000 K. The joints are case to
-closure, segment joints, nozzle to case, the igniter boss, and the pressure-transducer and test ports. A leak is
-seldom a slow loss of pressure. Hot gas cuts a channel through metal very quickly. The Challenger accident started at a
-booster field joint, where the O-rings could not follow the joint as it opened on a cold morning.
+closure, segment joints, nozzle to case, the igniter boss, and the pressure-transducer and test ports. A leak is seldom
+a slow loss of pressure. Hot gas cuts a channel through metal very quickly. The Challenger accident started at a booster
+field joint, where the O-rings could not follow the joint when it opened on a cold morning.
 
 The O-ring page sizes one seal. This page is about the **strategy**: which seal, where, how many, how to check them, and
 how the joint keeps them working.
@@ -32,14 +32,14 @@ how the joint keeps them working.
 
 | Seal | How it seals | Good for | Possible problems |
 | --- | --- | --- | --- |
-| O-ring, bore (radial) | Squeezed between bore and spigot; pressure pushes it onto the far groove wall | Closures, nozzle to case, igniters | Radial growth of the bore, extrusion gap, cold resilience |
-| O-ring, face (axial) | Squeezed in a groove in a flange face | Flanged closures, port covers | Flange lift and rotation; depends on bolt preload |
+| O-ring, bore (radial) | Squeezed between bore and spigot. Pressure pushes it onto the far groove wall | Closures, nozzle to case, igniters | Radial growth of the bore, extrusion gap, cold resilience |
+| O-ring, face (axial) | Squeezed in a groove in a flange face | Flanged closures, port covers | Flange lift and rotation. It depends on bolt preload |
 | Back-up rings | Stiff rings adjacent to the O-ring that close the clearance | High pressure or larger clearances | Install on the low-pressure side, or on the two sides if the pressure can reverse |
 | Spring-energised PTFE | A metal spring inside a PTFE or filled-polymer jacket pushes the lips onto the surfaces | Wide temperature range, aggressive fluids, dynamic duty, low friction | Needs a fine finish and a split or open groove to install; little elastic recovery after a gap opens |
 | Metal seals: C, E, metal O-rings, crush gaskets | Elastic or plastic metal contact under a high seating load | High temperature, long storage, aggressive fluids | High bolt load, very fine finish, little springback, usually used one time only |
 | Port seals: O-ring bosses, bonded washers | An O-ring under the shoulder of a fitting | Transducer and test ports, plugs | The plug is part of the seal count |
 | Joint fillers: putty, RTV | Fill the joint gap in front of the seal | Keep particles and hot gas away from the elastomer | Not pressure seals. A fill that holds the pressure and then gives way at one place makes a hot jet on one spot of the O-ring |
-| Thermal barriers: porous fibre rope, insulation J-leg | A rope lets the gas through all round and cools it; a J-leg closes all round under pressure | Keep hot gas away from the elastomer | Not pressure seals. Behind a J-leg the O-ring gets no pressure, so the joint must open very little |
+| Thermal barriers: porous fibre rope, insulation J-leg | A rope lets the gas through all round and cools it. A J-leg closes all round under pressure | Keep hot gas away from the elastomer | Not pressure seals. Behind a J-leg the O-ring gets no pressure, so the joint must open very little |
 | Thread sealants: tapered pipe threads, anaerobics | Fill the thread clearance | Low-pressure fittings | Do not use as the only seal in a critical pressure path |
 
 <SealArrangements />
@@ -53,8 +53,8 @@ flange lifts or turns. Each type is the better choice where the other type is we
 | Face (axial) | Radial movement, a diameter mismatch between the parts | Joint gapping, flatness of the faces, loss of bolt preload |
 | Bore (radial) | Axial movement, joint gapping | Dilation of the bore, eccentricity, the extrusion gap |
 
-If the joint can open a little under load, a bore seal continues to seal while a face seal unloads. This one fact
-decides many motor layouts.
+If the joint can open a little under load, a bore seal continues to seal, but a face seal unloads. This one fact decides
+many motor layouts.
 
 **Which family for which duty:**
 
@@ -182,7 +182,7 @@ MEOP is 10 MPa, and the closure spigot grows by approximately 0.02 mm.
 
 - **Thin-wall growth only.** At the joint ring, the junction with the dome or the next segment bends and turns. To get
   the real gap opening, you need a joint analysis or a finite-element model.
-- **Static.** At ignition, the gap opens in milliseconds. If a cold ring can follow is a
+- **Static.** At ignition, the gap opens in milliseconds. Whether a cold ring can follow is a
   [viscoelastic](../../fundamentals/viscoelasticity/) question.
 - **Simplified pressure-decay physics:** ideal gas and constant volume. The calculator (ADVANCED) does not include the
   gas that the rubber seals absorb. Helium permeation through elastomers sets a
