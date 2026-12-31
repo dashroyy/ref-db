@@ -25,7 +25,7 @@ import { pinHolds, pinRoom } from './pins.ts';
 import { USES } from './contractwords.ts';
 import { missionAt, missionOf, specialAt, specialOf } from './missions.ts';
 import { LOST, SPAN, compare, weighed } from './score.ts';
-import { BOLT_AREA, BOLT_CLASS } from './stock.ts';
+import { BOLT_AREA, boltUts } from './stock.ts';
 
 export type Level = Order['level'];
 /** `slack`: how much room a line leaves beside what the rival does. */
@@ -118,7 +118,7 @@ const put = (d: MotorDesign, key: string, v: number) => setField(d, key, v, true
 const quick = (d: MotorDesign) => burnBackOf(d, FINE, 32); // while the sizes are still sought. Only a charge that changes along the way is coarser then
 /** The fewest and smallest bolts that hold a pressure on the closure, MPa. */
 export function boltsFor(d: MotorDesign, p: number): MotorDesign {
-  const push = p * Math.PI * (d.caseOd / 2 - d.wall) ** 2, sizes = boltSizes(d).filter((v, i, all) => v >= 0.028 * d.caseOd || i === all.length - 1); for (const cls of ['10.9', '12.9']) for (const size of sizes) { const n = Math.max(8, Math.ceil(push / (BOLT_AREA[size] * BOLT_CLASS[cls]))); if (n <= boltRoom(d, size)) return setBolts(d, { n, size, cls }); }
+  const push = p * Math.PI * (d.caseOd / 2 - d.wall) ** 2, sizes = boltSizes(d).filter((v, i, all) => v >= 0.028 * d.caseOd || i === all.length - 1); for (const cls of ['10.9', '12.9']) for (const size of sizes) { const n = Math.max(8, Math.ceil(push / (BOLT_AREA[size] * boltUts(cls, size)))); if (n <= boltRoom(d, size)) return setBolts(d, { n, size, cls }); }
   const size = sizes[sizes.length - 1]; return setBolts(d, { n: boltRoom(d, size), size, cls: '12.9' });
 }
 /** The fewest pins that hold a pressure on the closure, MPa. */

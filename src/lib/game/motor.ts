@@ -10,7 +10,7 @@ import { thrustCoefficient, separatedThrust, separationStart, divergence, machFr
 import { constantPort } from '../erosive.ts';
 import { threadedClosure } from '../closures.ts';
 import { burnPort, type PortBurn } from './portburn.ts';
-import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, ELASTIC, INSERTS, INSULATION, PROPELLANTS, SEALS, type Propellant, type Solid } from './stock.ts';
+import { BOLT_AREA, boltUts, CASE_METALS, CLOSURES, CONES, ELASTIC, INSERTS, INSULATION, PROPELLANTS, SEALS, type Propellant, type Solid } from './stock.ts';
 import { eroder } from './erosion.ts';
 import type { Make } from './make.ts';
 import { bellOnly, drawnShare, oneOf, special, entranceSet, volumeOf, wideOf, type One, type Pt } from './nozzlepath.ts';
@@ -22,7 +22,7 @@ import { pinHolds, pinRing, type PinJoint } from './pins.ts';
 
 export const GAME_PROPELLANT = PROPELLANTS.a;
 export const T_REF = 20; // °C, the temperature at which `a` holds
-export const P_AMB = 0.1013; // MPa, the outside pressure at sea level
+export const P_AMB = 0.101325; // MPa, the outside pressure at sea level
 
 export interface MotorDesign {
   caseOd: number; wall: number; // mm
@@ -207,7 +207,7 @@ export type Weak = 'case' | 'dome' | 'closure';
  * The pressure at which each part would fail, MPa. Case: Lamé. Dome: at its crown an ellipse of depth ratio r carries
  * 1/(2r) of the hoop stress of the tube in membrane theory, so a dome flatter than 2:1 fails first, unless its wall is
  * thicker. The bending at the edge of the dome yields early but does not burst a tough case (shell.ts). Closure: the bolts in
- * tension, or for a thread the lower of two: half of its length in shear at 0.577 of the strength of the weaker part, and the ring
+ * tension, or for a thread the lower of two: half of its length in shear at 0.6 of the strength of the weaker part, as on the page about closures, and the ring
  * round it at its strength (threadHolds). The closure counts only when the design says how it is held; bending of the flange,
  * prying and preload are left out.
  */
@@ -218,9 +218,11 @@ export function wallStrengths(d: MotorDesign, as: Pick<Built, 'wall' | 'strength
   return { case: pLame(s, ri, Math.max(ri, ro - flaw)), dome: pLame(s, ri - d.wall * as.wall * (domeWallOf(d) - 1), ro) * Math.min(1, 2 * (d.dome ?? 0.5)) };
 }
 export function closureStrength(d: MotorDesign): number {
-  const ri = caseRi(d), push = Math.PI * ri * ri; if (d.joint === 'pins') return pinHolds(pinsOf(d), ringOf(d)).p; if (d.joint !== 'thread') return d.bolts ? (d.bolts.n * BOLT_AREA[d.bolts.size] * BOLT_CLASS[d.bolts.cls]) / push : Infinity;
-  return Math.min((0.577 * Math.min(d.uts, closureOf(d).uts) * Math.PI * 2 * ri * threadLength(d) * 0.5) / push, threadHolds(d));
+  const ri = caseRi(d), push = Math.PI * ri * ri; if (d.joint === 'pins') return pinHolds(pinsOf(d), ringOf(d)).p; if (d.joint !== 'thread') return d.bolts ? (d.bolts.n * BOLT_AREA[d.bolts.size] * boltUts(d.bolts.cls, d.bolts.size)) / push : Infinity;
+  return Math.min((THREAD_SHEAR * Math.min(d.uts, closureOf(d).uts) * Math.PI * 2 * ri * threadLength(d) * 0.5) / push, threadHolds(d));
 }
+/** The shear strength of a thread against the tensile strength of its metal (shearAllow of closures.ts). */
+export const THREAD_SHEAR = 0.6;
 export const threadLength = (d: MotorDesign) => 0.06 * d.caseOd; // mm, as drawn
 /**
  * The pressure, MPa, at which the ring round the thread reaches its strength: the net section of the closures page, with the gas pressure

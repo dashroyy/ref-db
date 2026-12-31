@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { RETENTION, retention } from '../src/lib/allowables.ts';
-import { hotShare } from '../src/lib/hotstrength.ts';
+import { curveKey, curveOf, hotShare } from '../src/lib/hotstrength.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
 import { pLame } from '../src/lib/pv.ts';
 import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, randomDesign, setField } from '../src/lib/game/contract.ts';
@@ -21,14 +20,14 @@ test('the strength that is left follows the curve of the family of the material 
   for (const [k, m] of Object.entries(CASE_METALS)) {
     const d = choose(SANDBOX, 'caseMat', k); if (!m.lib) { assert.equal(strengthLeft(d, m.maxT), 1); assert.equal(strengthLeft(d, m.maxT + 0.1), 0); continue; } // wound: whole up to the fixed limit
     if (m.look === 'wound') { assert.equal(strengthLeft(d, m.maxT), 1); assert.equal(strengthLeft(d, m.maxT + 0.1), 0); continue; } // a tape has no curve either
-    const own = MATERIALS.find((q) => q.name === m.lib)!.family, fam = own === 'mg' ? 'al' : own, [end, last] = RETENTION[fam].at(-1)!, none = NOTHING_LEFT[fam]; for (const T of [-40, 20, 60, 130, end]) assert.equal(strengthLeft(d, T), retention(fam, T), `${k} ${T}`);
-    assert.ok(Number.isNaN(retention(fam, end + 1))); near(strengthLeft(d, end + 1e-6), last, 1e-6); near(strengthLeft(d, (end + none) / 2), last / 2, 1e-9); assert.equal(strengthLeft(d, none), 0); assert.equal(strengthLeft(d, 3000), 0); assert.ok(none > end);
+    const own = MATERIALS.find((q) => q.name === m.lib)!.family, fam = curveKey(m.lib, own), [end, last] = curveOf(fam).points.at(-1)!, none = NOTHING_LEFT[fam]; for (const T of [-40, 20, 60, 130, end]) assert.equal(strengthLeft(d, T), hotShare(fam, T), `${k} ${T}`);
+    assert.ok(Number.isNaN(hotShare(fam, end + 1))); near(strengthLeft(d, end + 1e-6), last, 1e-6); near(strengthLeft(d, (end + none) / 2), last / 2, 1e-9); assert.equal(strengthLeft(d, none), 0); assert.equal(strengthLeft(d, 3000), 0); assert.ok(none > end);
   }
 });
 
 test('bare from ignition on the hottest day: cold when the burn ends, hot in the soak, and only very thin insulation burns through', () => {
-  // °C when the burn ends, at the hottest and when (s), and the least strength ÷ pressure. Two other solvers gave the same temperatures. Since a small chamber delivers less c*, the pressure is 1.5% lower: the strength ÷ pressure went up by that much, and the temperatures moved by 3 °C at the most. Since version 7 the throat waits before it wears, so the hot peak is 3.9% higher: the strength ÷ pressure went down by that much, and the temperatures stayed within 3 °C. The glow of the gas counts since then too: at the pressure of the hottest day the sample motor gets 3% more heat, and a case under 1.5 mm or less 5 to 9 °C more
-  const rows: [string, MotorDesign, number, number, number, number][] = [['steel 4.8', steel(4.8), 59, 249, 107, 1.72], ['steel 2.5', steel(2.5), 116, 395, 41, 1.673], ['steel 1.5', steel(1.5), 357, 532, 20, 1.597], ['steel 1.0', steel(1), 615, 665, 12, 1.467], ['2219', of('al2219', 4, 2.5), 87, 280, 56, 1.277], ['7075', of('aluminium', 3.5), 60, 207, 136, 2.098], ['carbon', of('carbon', 1.2), 59, 286, 87, 2.008], ['titanium', of('titanium', 2), 59, 245, 110, 1.757]];
+  // °C when the burn ends, at the hottest and when (s), and the least strength ÷ pressure. Two other solvers gave the same temperatures. Since a small chamber delivers less c*, the pressure is 1.5% lower: the strength ÷ pressure went up by that much, and the temperatures moved by 3 °C at the most. Since version 7 the throat waits before it wears, so the hot peak is 3.9% higher: the strength ÷ pressure went down by that much, and the temperatures stayed within 3 °C. The glow of the gas counts since then too: at the pressure of the hottest day the sample motor gets 3% more heat, and a case under 1.5 mm or less 5 to 9 °C more. Since version 8 each alloy has its own curve of the site's table, and 2219 keeps 1% more at 87 °C than 7075, whose curve it had
+  const rows: [string, MotorDesign, number, number, number, number][] = [['steel 4.8', steel(4.8), 59, 249, 107, 1.72], ['steel 2.5', steel(2.5), 116, 395, 41, 1.673], ['steel 1.5', steel(1.5), 357, 532, 20, 1.597], ['steel 1.0', steel(1), 615, 665, 12, 1.467], ['2219', of('al2219', 4, 2.5), 87, 280, 56, 1.291], ['7075', of('aluminium', 3.5), 60, 207, 136, 2.098], ['carbon', of('carbon', 1.2), 59, 286, 87, 2.008], ['titanium', of('titanium', 2), 59, 245, 110, 1.757]];
   for (const [n, d, end, peak, when, least] of rows) { const h = bare(d); off(h.tube.end, end, 2, n); off(h.tube.peak, peak, 2, n); near(h.tube.when, when, 0.03, n); near(h.least, least, 0.01, n); assert.equal(h.tube.through, null, n); assert.equal(h.lost?.how ?? null, h.peak > metalOf(d).maxT ? 'over' : null, n); }
   const h = bare(steel(0.6)); assert.equal(h.lost!.how, 'through'); assert.equal(h.lost!.where, 'tube'); near(h.lost!.t, 3.81, 0.01); off(h.end, 886, 3); off(h.lost!.temp, 521, 5); assert.ok(h.lost!.after < -4 && h.tube.over! < h.lost!.t);
   // at that moment the strength that is left is just the pressure

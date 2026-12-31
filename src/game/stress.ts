@@ -8,7 +8,7 @@ import { px } from './size.ts';
 import { turbo, untone } from './studio.ts';
 import { degrees } from '../lib/game/contract.ts';
 import { REGIONS, caseOf, firstLimit, highest, placeOf, sideOf, wallLine, type CaseModel, type CaseState, type First, type Line, type Quantity } from '../lib/game/shell.ts';
-import { BOLT_AREA, BOLT_CLASS, ELASTIC } from '../lib/game/stock.ts';
+import { BOLT_AREA, boltUts, ELASTIC } from '../lib/game/stock.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 
 const MM = 0.001, STEP = 2.5, LINES = 5, BANDS = 11; // degrees between two sections of the skin and between two mesh lines on it; bands of the scale at the most
@@ -150,7 +150,7 @@ export function makeStress(root: THREE.Group, marks: HTMLElement) {
   const under = (ray: THREE.Raycaster) => {
     if (c?.left && state) { const g = ray.intersectObjects(grey.children, false)[0], s = g && ray.intersectObject(solid, false)[0]; if (g && (!s || g.distance < s.distance)) return { part: 'closure' as const, station: -1, text: `Closure, not in the model. ${byHand()}` }; }
     const hit = c && state ? ray.intersectObject(solid, false)[0] : undefined; if (!hit?.face || !c || !state) return null; const f = [hit.face.a, hit.face.b, hit.face.c], B = c.d.bolts ?? { size: 8, cls: '10.9' };
-    if (f[0] >= skin + cut) return { part: 'bolts' as const, station: -1, text: `Bolt: ${(state.bolt / 1e3).toFixed(1)} kN of ${((BOLT_AREA[B.size] * BOLT_CLASS[B.cls]) / 1e3).toFixed(1)} kN. The model has the bolts as a ring, and does not colour them.` };
+    if (f[0] >= skin + cut) return { part: 'bolts' as const, station: -1, text: `Bolt: ${(state.bolt / 1e3).toFixed(1)} kN of ${((BOLT_AREA[B.size] * boltUts(B.cls, B.size)) / 1e3).toFixed(1)} kN. The model has the bolts as a ring, and does not colour them.` };
     const p = f.map((i) => new THREE.Vector3().fromArray(pos, 3 * i)), w = new THREE.Vector3(); THREE.Triangle.getBarycoord(group.worldToLocal(hit.point.clone()), p[0], p[1], p[2], w); const v = lo + (hi - lo) * (val[2 * f[0]] * w.x + val[2 * f[1]] * w.y + val[2 * f[2]] * w.z), near = of[f[w.x >= w.y && w.x >= w.z ? 0 : w.y >= w.z ? 1 : 2]], i = near < 0 ? through[-1 - near].at(-1)! : near, node = c.mesh.el[i], s = station.get(node) ?? -1, part = REGIONS[c.mesh.group[i >> 3]] === 'aft closure' ? ('closure' as const) : ('case' as const), place = placeOf(c, i);
     return { part, station: s, text: s >= 0 && f[0] < skin ? wallText(s, place) : `${place[0].toUpperCase()}${place.slice(1)}: ${show(v)}.` };
   };
