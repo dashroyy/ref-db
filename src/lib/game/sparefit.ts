@@ -15,9 +15,12 @@ export interface SpareFit { key: 'heat' | 'impulse'; target: number; unit: strin
 const WORDS: Record<string, string> = { insulation: 'Insulation', endInsulation: 'at the ends', grainLength: 'Charge length' }, MOST = 12; // checks at the most: each is some tens of ms
 const field = (key: string) => FIELDS.find((f) => f.key === key)!, up = (v: number, step: number) => +(Math.ceil(v / step - 1e-9) * step).toFixed(4);
 /** The burst has no single number of spare (forecast.ts), and the wall has its own fit on Make: null. Null too where the line is not met, or no size of the range is enough. */
-export function* spareFitSteps(d: MotorDesign, o: Order, j: Pick<Just, 'key' | 'spare'>): Generator<void, SpareFit | null> {
+/** GAME: the spare that a missed case temperature is fitted with, as a share of its limit: about what a batch takes (3 to 5 °C at 150 °C). The batch's own number is known only once the line is met. */
+export const RED_SPARE = 0.03;
+/** `missed`: the line is missed now (the case temperature in red): the fit brings it under its limit with `j.spare` to spare. Two rows traded the hottest place there, 0.1 mm a press, and each sent the player to the other. */
+export function* spareFitSteps(d: MotorDesign, o: Order, j: Pick<Just, 'key' | 'spare'>, missed = false): Generator<void, SpareFit | null> {
   if (j.key === 'burst' || !j.spare) return null; const look = function* (e: MotorDesign): Generator<void, Review> { const r = yield* reviewSteps(e, burnBackOf(e), o); yield; return r; }, of = (r: Review) => r.checks.find((c) => c.key === j.key) as Check | undefined;
-  const first = yield* look(d), c0 = of(first); if (!c0?.pass) return null; const heat = j.key === 'heat', target = heat ? c0.need - j.spare : c0.need + j.spare, enough = (c: Check) => (heat ? c.is <= target : c.is >= target);
+  const first = yield* look(d), c0 = of(first); if (!c0 || c0.pass === missed) return null; const heat = j.key === 'heat', target = heat ? c0.need - j.spare : c0.need + j.spare, enough = (c: Check) => (heat ? c.is <= target : c.is >= target);
   let e = d, r = first; const last = new Map<string, { v: number; is: number }>();
   for (let i = 0; i < MOST && !enough(of(r)!); i++) {
     const c = of(r)!, key = !heat ? 'grainLength' : hotAtEnds(c) ? 'endInsulation' : 'insulation', f = field(key), v = getField(e, key), gap = Math.abs(c.is - target), was = last.get(key);
@@ -30,7 +33,7 @@ export function* spareFitSteps(d: MotorDesign, o: Order, j: Pick<Just, 'key' | '
   const c = of(r); if (!c || e === d) return null; const rows = ['insulation', 'endInsulation', 'grainLength'].filter((k) => getField(e, k) !== getField(d, k)).map((k) => ({ size: k, word: WORDS[k], from: getField(d, k), to: getField(e, k), unit: field(k).unit ?? 'mm' }));
   return { key: j.key, target, unit: heat ? '°C' : 'kN·s', rows, design: e, after: c.is, done: enough(c), breaks: first.checks.filter((q) => q.pass && !r.checks.find((x) => x.key === q.key)?.pass).map((q) => q.label) };
 }
-export function spareFit(d: MotorDesign, o: Order, j: Pick<Just, 'key' | 'spare'>): SpareFit | null { const s = spareFitSteps(d, o, j); for (;;) { const q = s.next(); if (q.done) return q.value; } }
+export function spareFit(d: MotorDesign, o: Order, j: Pick<Just, 'key' | 'spare'>, missed = false): SpareFit | null { const s = spareFitSteps(d, o, j, missed); for (;;) { const q = s.next(); if (q.done) return q.value; } }
 const mm = (v: number, unit: string) => `${unit === 'mm' && v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString('en-GB')}`;
 /** The sizes of a fit in a few words: for the key, and with `short` for the strip ("Insulation: try 1.9 mm, at the ends 6.3 mm"). */
 export const fitSays = (f: Pick<SpareFit, 'rows'>, short = false): string => f.rows.map((r, i) => (short ? `${i ? r.word : `${r.word[0].toUpperCase()}${r.word.slice(1)}: try`} ${mm(r.to, r.unit)} ${r.unit}` : `${i ? r.word : `${r.word[0].toUpperCase()}${r.word.slice(1)}`} ${mm(r.from, r.unit)} → ${mm(r.to, r.unit)} ${r.unit}`)).join(', ');

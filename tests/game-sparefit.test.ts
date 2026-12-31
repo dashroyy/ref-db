@@ -6,7 +6,7 @@ import { forecastOf } from '../src/lib/game/forecast.ts';
 import { CHANCE, termsOf } from '../src/lib/game/making.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
-import { fitOffered, fitSays, hasSays, justHead, justSay, spareFit, spareFitSteps } from '../src/lib/game/sparefit.ts';
+import { RED_SPARE, fitOffered, fitSays, hasSays, justHead, justSay, spareFit, spareFitSteps } from '../src/lib/game/sparefit.ts';
 import { swap } from '../src/lib/game/swap.ts';
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
@@ -28,6 +28,13 @@ test('where one row is enough the fit moves one row, and it never moves a motor 
   const d = motor(1.7, 5.0), j = forecastOf(d, o, undefined, t).just.find((q) => q.key === 'heat')!, fit = spareFit(d, o, j)!; assert.ok(fitOffered(fit)); assert.deepEqual(fit.rows.map((r) => r.size), ['insulation']);
   assert.equal(spareFit(d, o, { key: 'burst', spare: null }), null); assert.equal(spareFit(d, o, { key: 'heat', spare: 0 }), null); assert.equal(spareFit(motor(1.5, 5.7), o, { key: 'heat', spare: 3 }), null, 'a line that is missed is no matter of spare');
   assert.equal(fitOffered(null), false); assert.equal(fitOffered({ ...fit, done: false }), false); assert.equal(fitOffered({ ...fit, breaks: ['Total push'] }), false, 'a fit that would break another line is not offered as a key');
+});
+test('a case temperature that is missed gets one key for both thicknesses: under the limit with spare, where two rows sent the player to each other', () => {
+  // the wound case as it stands after the material is chosen: far too hot, first behind the charge and then at the ends
+  const d = motor(1.2, 3.5), heat = (e: typeof d) => review(e, burnBackOf(e), o).checks.find((c) => c.key === 'heat')!, c = heat(d); assert.ok(!c.pass && c.is > c.need + 20, `${c.value}`);
+  const fit = spareFit(d, o, { key: 'heat', spare: RED_SPARE * c.need }, true)!; assert.ok(fit.done); assert.deepEqual(fit.rows.map((r) => r.size), ['insulation', 'endInsulation']); assert.ok(heat(fit.design).pass); assert.ok(heat(fit.design).is <= c.need * (1 - RED_SPARE) + 1e-9);
+  assert.ok(heat(fit.design).is > c.need * (1 - RED_SPARE) - 12, 'and not far more than that'); assert.equal(spareFit(d, o, { key: 'heat', spare: 3 }), null, 'asked as for a line that is met, it has no answer'); assert.equal(spareFit(motor(1.9, 5.7), o, { key: 'heat', spare: 3 }, true), null, 'and a line that is met is not asked as a missed one');
+  assert.match(src('game/panel.ts'), /lineRow\(l, of\(l\), undefined, endsHot\(now\)\), \.\.\.redFit\(l, of\(l\)\),/); assert.ok(RED_SPARE > 0.01 && RED_SPARE < 0.06);
 });
 test('the words: what the line has, what the batch takes, and the amber head in the place of the green one', () => {
   assert.equal(hasSays({ key: 'heat', is: 147.2, need: 150 }), '2 °C'); assert.equal(hasSays({ key: 'heat', is: 149.6, need: 150 }), 'under 1 °C'); assert.equal(hasSays({ key: 'impulse', is: 50.78, need: 50 }), '0.7 kN·s'); assert.equal(hasSays({ key: 'burst', is: 2.3, need: 2.25 }), '');

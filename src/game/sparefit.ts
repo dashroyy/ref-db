@@ -11,7 +11,7 @@ export function makeSpareFits(again: () => void) {
   const step = () => { timer = 0; const j = job; if (!j) return; const from = performance.now(); try { for (;;) { const q = j.s.next(); if (q.done) { put(j.d, j.k, q.value); job = null; again(); return; } if (performance.now() - from > SLICE) break; } } catch { put(j.d, j.k, null); job = null; return; } if (job === j) timer = window.setTimeout(step); };
   return {
     /** The fit for this design and this line: null if there is none, undefined while it is worked out. */
-    want(d: MotorDesign, o: Order, j: Pick<Just, 'key' | 'spare'>): SpareFit | null | undefined { const k = `${o.code} ${j.key} ${(j.spare ?? 0).toFixed(3)}`, m = known.get(d); if (m?.has(k)) return m.get(k); if (job?.d !== d || job.k !== k) { job = { d, k, s: spareFitSteps(d, o, j) }; if (!timer) timer = window.setTimeout(step); } return undefined; },
+    want(d: MotorDesign, o: Order, j: Pick<Just, 'key' | 'spare'>, missed = false): SpareFit | null | undefined { const k = `${o.code} ${j.key} ${(j.spare ?? 0).toFixed(3)} ${missed}`, m = known.get(d); if (m?.has(k)) return m.get(k); if (job?.d !== d || job.k !== k) { job = { d, k, s: spareFitSteps(d, o, j, missed) }; if (!timer) timer = window.setTimeout(step); } return undefined; },
     /** For the tests of the page: do what is waiting at once. */
     finish() { while (job) { clearTimeout(timer); step(); } },
   };
