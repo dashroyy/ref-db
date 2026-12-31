@@ -12,7 +12,7 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
 import { accepted, mayLose, sentBack } from '../src/lib/game/score.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
-import { LANDING, MEANS, STEPS, STUCK, blueAlone, blueInSandbox, blueOf, cautionOf, deliverBlue, counter, followed, keyToPress, lostOf, metMoment, pathOf, ringOf, type Here, type Lost } from '../src/lib/game/path.ts';
+import { LANDING, MEANS, STEPS, STUCK, afterFirst, blueAlone, blueInSandbox, blueOf, cautionOf, deliverBlue, counter, followed, keyToPress, lostOf, metMoment, pathOf, ringOf, type Here, type Lost } from '../src/lib/game/path.ts';
 import { choicesOf as rowsOf } from '../src/lib/game/options.ts';
 import { choicesOf as groupsOf } from '../src/lib/game/making.ts';
 import { fieldsOf } from '../src/lib/game/contract.ts';
@@ -44,7 +44,7 @@ test('the way of a first contract, one deed after the other', () => {
   assert.equal(step({ read: true, missed: [BURST], stale: true }), 'check #b-check'); assert.equal(step({ read: true, missed: [BURST], tries: 3 }), "change #card [data-k='ask-burst']");
   assert.equal(step(met), 'make #b-check[data-to=make]'); assert.deepEqual(pathOf(at(met)).at.slice(1), ['[data-go=make]']); assert.equal(step({ ...met, tab: 'make', made: true, lost: lost('charge') }), "make #making .choice[data-k='charge'] fieldset"); assert.equal(step({ ...met, tab: 'make', made: true, lost: lost('charge'), seen: ['lost charge'] }), 'make #b-range'); assert.equal(step({ ...met, made: true }), 'call #b-range');
   assert.equal(step({ ...met, tab: 'fire' }), 'call #c-peak'); assert.equal(step({ ...met, tab: 'fire', call: ['c-imp'] }), 'call #c-imp'); assert.equal(step({ ...met, tab: 'fire', call: [] }), 'fire #b-fire');
-  assert.equal(step({ ...met, tab: 'fire', call: 'locked', gone: 'held' }), 'deliver #b-batch'); assert.equal(step({ ...met, tab: 'fire', batch: 'taken' }), 'null #b-next'); assert.equal(pathOf(at({ ...met, batch: 'taken' })).done.length, STEPS.length);
+  assert.equal(step({ ...met, tab: 'fire', call: 'locked', gone: 'held' }), 'deliver #verdict .main'); assert.equal(step({ ...met, tab: 'fire', batch: 'taken' }), 'null #b-next'); assert.equal(pathOf(at({ ...met, batch: 'taken' })).done.length, STEPS.length);
 });
 
 test('on Make the strip first shows what most motors are lost to and the rows that deal with it, then the range, and names no row to take', () => {
@@ -64,6 +64,11 @@ test('a batch that the customer would hardly take is told before everything else
   }
   // whenever it is more likely than not that the batch comes back, more are lost on average than the customer takes. So this rule tells every such batch, and those just before it
   for (const qty of [1, 6, 8, 12, 20, 21, 30, 60]) for (let s = 0; s <= 1; s += 0.01) { const p = sentBack(s, qty); assert.ok(p >= 0 && p <= 1); if (p > 0.5) assert.ok(s * qty > mayLose(qty), `${qty} ${s}`); } let n = 0, seed = 1; const dice = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 4e4; i++) { let k = 0; for (let j = 0; j < 8; j++) k += +(dice() < 0.18); n += +!accepted({ qty: 8 }, k); } assert.ok(Math.abs(n / 4e4 - sentBack(0.18, 8)) < 0.01);
+});
+
+test('after the first firing the strip and the blue key of the verdict say the same: deliver, or change the motor first', () => {
+  for (const back of [null, 'may', 'will'] as const) for (const gone of ['held', 'lost'] as const) { const q = pathOf(at({ tab: 'fire', read: true, made: true, missed: [], call: 'locked', gone, lost: lost('charge', { back }) })), then = afterFirst({ held: gone === 'held', pass: true, back }); assert.deepEqual(q.at, ['#verdict .main', then === 'deliver' ? '#b-batch' : '[data-go=studio]'], `${gone} ${back}`); assert.equal(q.step, then); assert.ok(q.say.length <= 105 && q.say.split(' ').length <= 20, q.say); }
+  assert.equal(afterFirst({ held: true, pass: false }), 'change'); assert.match(src('game/looktest.ts'), /ended \|\| afterFirst\(/);
 });
 
 test('after a while of nothing the light goes to the next step itself: the blue Next, else its place, and “Show me” only for a place out of sight', () => {

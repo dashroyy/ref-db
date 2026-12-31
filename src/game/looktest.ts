@@ -93,7 +93,7 @@ import { makeMaking } from './makepage.ts';
 import { makeHallView } from './hall/view.ts';
 import { makeOf } from '../lib/game/make.ts';
 import { QTY, knownPlan, planOf, termsOf } from '../lib/game/making.ts';
-import { deliverBlue, keyToPress, lostOf, sentAt } from '../lib/game/path.ts';
+import { afterFirst, deliverBlue, keyToPress, lostOf, sentAt } from '../lib/game/path.ts';
 import { termsFor } from '../lib/game/helper.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, liningOd, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
@@ -934,7 +934,8 @@ function start() {
     // a motor that is far from its drawing is looked into: that is not the fault of the call, and no scatter. Which cause it was is not told before the batch
     const out = f.burst ? null : taken!.far, far = out ? [h('p', {}, h('b', {}, 'This motor is not like its drawing. '), `${sayFar(out, u.tempC)} ${sayKinds(out)} ${ended ? 'The batch report says what it was.' : 'A test engineer would look into this motor first. The batch report will say what it was.'}`)] : [];
     const asDrawn = c?.drawn && c.was.peak === taken!.report.peak.v ? ' It counts against the motor as you drew it, because this one had a fault from the shop.' : '';
-    const on = h('button', { type: 'button', className: ended || (end === 'good' && !(panel.checked && !panel.review().pass)) ? 'main' : '', textContent: ended ? 'Back to the batch' : l.order.qty === 1 ? 'Deliver the motor' : `Deliver the batch of ${l.order.qty}`, onclick: () => deliver() }), back = redesign('Change the design', more && !open_ ? more.part : 'motor'); if (story && !ended) rack.knows(l, u.i); back.className = on.className ? '' : 'main';
+    const oddsNow = () => { const p = panel.misses === 0 ? knownPlan(D, batchOf()) : undefined; return p ? lostOf(D, p) : null; }; /* as the strip has them */
+    const on = h('button', { type: 'button', className: ended || afterFirst({ held: end === 'good' || end === 'short', pass: !(panel.checked && !panel.review().pass), back: oddsNow()?.back }) === 'deliver' ? 'main' : '', textContent: ended ? 'Back to the batch' : l.order.qty === 1 ? 'Deliver the motor' : `Deliver the batch of ${l.order.qty}`, onclick: () => deliver() }), back = redesign('Change the design', more && !open_ ? more.part : 'motor'); if (story && !ended) rack.knows(l, u.i); back.className = on.className ? '' : 'main';
     verdict(watched === null ? name : `Motor ${i}: ${name.toLowerCase()}`, `${watched === null ? '' : `Fired at ${degrees(u.tempC)}. `}${was}${end === 'good' ? heatSays : end === 'short' ? ` ${shortStory(l, u)[0]}${heatSays}` : end === 'burned' ? heatSays || ' The case was lost to the heat.' : ''}${cold()}`, ...far, ...(watched === null && c ? [h('p', {}, 'Your call is worth ', h('b', {}, `${c.points.toFixed(0)} of 100 points`), `. It was locked at the first firing of this contract.${asDrawn}`)] : []),
       ...(open_ ? [h('p', {}, h('b', {}, 'Its cause is still open. '), 'The evidence lies in the report of the batch. Name the cause there, or let the report tell it.')] : []),
       ...(story ? [...storyNodes({ ...story, what: story.what.filter((w) => !w.startsWith('It burst')) }, site, true), ...(thin ? [h('p', {}, sayWhy(more!, true, l.order.burstFactor))] : [])] : []), h('div', { className: 'row' }, on, back));

@@ -7,6 +7,7 @@
 //   blueOf(now)    which key at the foot of the bench is blue: blue is always the next step, so it is the one that the strip leads to
 //   blueAlone(h)   the same when the strip is not on the page: what is only to be read counts as read
 //   ringOf(now, s)  what gets the light after a while of nothing: the blue Next, the place itself, or “Show me”
+//   afterFirst(v)   what is blue in the verdict on the first motor: to deliver, or to change it
 //   blueInSandbox(v) the same for a motor in the sandbox, where no strip leads
 //   keyToPress(keys) the key that Ctrl + Enter presses on the bench: the blue one
 //   metMoment(v)     the sound of a check: the first “Every line is met” of a contract is its own moment
@@ -137,6 +138,10 @@ export const blueOf = (n: Now): 'check' | 'make' | 'range' | 'none' => (n.next ?
 /** What gets the quiet light when nobody has done anything for a while. It is the next step itself: the blue Next of the strip while there is only something to read, else the place that the strip speaks of, and
  * “Show me” only when that place is out of sight or has to be swept over. `sees`: the place can be seen now; null: it is not on the page. */
 export const ringOf = (n: Now, sees: boolean | null): 'next' | 'place' | 'show' | null => (n.next ? 'next' : sees === null ? null : sees && !n.sweep ? 'place' : 'show');
+const deliverAt = ['#verdict .main', '#b-batch']; // the blue key: in the verdict while that lies open, else at the foot (deliverBlue)
+/** The blue key of the verdict on the first motor, and the place that the strip leads to then: one rule for both. A motor that misses a line, or a lost one whose batch would hardly be taken, goes back to the bench; any other batch is delivered.
+ * The strip said “deliver” over a blue “Change the design”. */
+export const afterFirst = (v: { held: boolean; pass: boolean; back?: Lost['back'] }): 'deliver' | 'change' => (v.pass && (v.held || !v.back) ? 'deliver' : 'change');
 /** Without the strip nobody presses its Next. So there the key is the one that the strip would lead to once all that is only to be read has been read: the same rule, with or without it. */
 export function blueAlone(h: Here): ReturnType<typeof blueOf> { let q: Here = { ...h, seen: [...h.seen, 'decision'] }; /* nobody names the decision of a campaign order there but its card, so no key waits for it */ for (let i = 0; i < 6; i++) { const n = pathOf(q); if (!n.next) return blueOf(n); q = n.mark ? { ...q, seen: [...q.seen, n.mark] } : { ...q, read: true }; } return 'none'; }
 /** In the sandbox no strip leads, and the blue key is the one that the line above the keys talks about. Not checked, or changed since: the check. Checked and sound: a draft that the helper made for the
@@ -187,9 +192,10 @@ function onRange(h: Here, to: (step: Step, say: string, at?: string[], o?: Parti
   const miss = h.missed?.length ?? 0, open = !h.missed || h.stale, why = h.missed ? 'This motor has changed since its check.' : 'This motor is not checked since the page was opened.';
   if (open) return h.call === 'locked' || h.gone !== 'no' ? to('check', `${why} Go back and check it before the batch.`, ['[data-go=studio]']) : to('check', h.missed ? `${why} Check it before you fire.` : 'This motor is not checked. Check it before you fire: a missed line means no delivery.', ['#call-warn button', '[data-go=studio]']);
   if (miss) return to('change', `It misses ${one(miss, 'line')} of the contract, so the customer will not take it. Put that right first.`, ['#call-warn .missed button', '[data-go=studio]']);
-  if (h.gone === 'lost') return to('deliver', `This one was lost, and the report says why. The customer still takes the batch if few are lost.`, ['#b-batch']);
+  if (h.gone === 'lost' && afterFirst({ held: false, pass: true, back: h.lost?.back }) === 'change') return to('change', `This one was lost: the report says why. The batch ${h.lost!.back === 'will' ? 'will probably' : 'may'} come back too: change the motor first.`, ['#verdict .main', '[data-go=studio]']);
+  if (h.gone === 'lost') return to('deliver', `This one was lost, and the report says why. The customer still takes the batch if few are lost.`, deliverAt);
   if (h.sent && h.gone === 'no') return to('change', 'This motor was sent back as it stands. Change it before the next batch.', ['[data-go=studio]']);
-  if (h.call === 'locked') return to('deliver', h.gone === 'held' ? `It held. Now deliver: all ${h.qty} motors are fired for the customer.` : `Your call stands. Deliver the batch: all ${h.qty} motors are fired.`, ['#b-batch']);
+  if (h.call === 'locked') return to('deliver', h.gone === 'held' ? `It held. Now deliver: all ${h.qty} motors are fired for the customer.` : `Your call stands. Deliver the batch: all ${h.qty} motors are fired.`, deliverAt);
   if (h.call.length) return to('call', h.call.length === 3 ? 'Make your call: what will the gauges read? The numbers for 20 °C stand under the boxes.' : `${h.call.length === 2 ? 'Two boxes are' : 'One box is'} left. An empty box brings no points.`, h.call.map((id) => `#${id}`), h.call.length === 3 ? { over: '#call-note' } : {});
   return to('fire', 'The call is ready. Fire the first motor.', ['#b-fire']);
 }

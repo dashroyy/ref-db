@@ -37,19 +37,35 @@ The owner chose direction A (see `DIRECTIONS.md`). It now stands in the game's o
 
 The last line is the one thing that went down, and on purpose: the owner chose the key cap with a dark rim, and a dark rim on a dark panel cannot reach 3 to 1. The key is known by its words (9 to 1), its face and its sheen; WCAG 1.4.11 does not ask for a boundary on a key that has a label. If the rim is wanted at 3 to 1 after all, it is one token: `--edge: var(--g12)` gives 3.7 to 1 on every grey key at once.
 
+The face of a grey key, against the panel it stands on (after the owner's word that the dark rim stays): 1.31 → **1.61**, on a title strip 1.11 → 1.36, on the strip and a well 1.50 → 1.83. Its words are still 7.6 to 1 on it, small grey words 4.6, the red words of a key that cannot be undone 4.9 (`--danger`). Measured again after that on 22 desktop screens and the phone: 2,202 texts, none below AA.
+
+## The next step, drawn one way
+
+`src/lib/game/path.ts` decides, the sheet draws, and nothing else says "next":
+
+- **It is a key:** the one solid blue key. While the strip has a "Next", that is the blue one and the foot of the bench has none (`blueOf`). In the verdict on the first motor the blue key and the strip follow one function (`afterFirst`): deliver, or change it first if the batch would hardly be taken.
+- **It is a place** (a row, a list, a tab): four corners in the accent. The light of "Show me", the row that the strip names (`.decides-row`, the whole row and not only its box) and the tour of Guide are one rule in the sheet. On paper the corners take the accent of paper.
+- **It is one of a list** (a step of the strip, a contract of the campaign, a lesson): slate with a line of light (`--pick`, `--acc`).
+- After nine seconds of nothing the light goes to the next step itself: the blue Next, else the place, and "Show me" only if the place is out of sight (`ringOf`).
+
+A **closed** ring is the keyboard and nothing else: `--ring` (3 px at 100%), 2 px clear of the thing or just inside a row, 7 to 1 on a panel, and at full strength on a key that cannot act.
+
 ## On a phone
 
-Keys take the phone's own heights (44 px for anything that can be set or pressed). Measured on five screens at 390 × 844: of 234 keys, 22 were smaller than a thumb before and 20 are now. What is left is by design or not this job's: the seven thin segments of the strip's progress bar, the faces of the view cube, two lists at 43 px, the strip's close key (36 px wide) and one link inside a sentence. A rule written for the phone keeps the size it had on the phone: the tool maps it by the phone's steps.
+Keys take the phone's own heights (44 px for anything that can be set or pressed). `tools/thumb.cjs` (steps for a page driver) measured 19 screens and windows at 390 × 844, folds open: 1,266 targets, 100 looks of them too small before and none now, but for the strip's thin bars, the faces of the view cube, links inside a sentence ("Read first: …"), and a few question marks that are 42 px where two rows meet. A box or a list in a row is `--well` high: a pixel less than its row for a mouse, the whole 44 for a finger. A rule written for the phone keeps the size it had on the phone: the tool maps it by the phone's steps.
+
+## The parts of the two fix packages
+
+"Only just" is the amber of a check: the rule on the left, the sign and the number, one filled word. "Set for the spare" and the letters key are plain secondary keys; − and + are two flush cells of their row with the face of a key. The notices at a report's end are notices like the others.
 
 ## Not done here
 
-- The next step is still drawn in more than one way (the blue key, the ring, "Next" in the strip): that is the work of another builder at this time, so only its colours and timing were brought onto the tokens.
 - A note that leaves goes at once; only arriving is animated.
 - Spacing has its five steps named in the head of the sheet, but paddings and gaps stay written as lengths.
 
 ## How to keep it
 
 - A new rule uses tokens. `python3 docs/design-directions/tools/onto-tokens.py --check src/pages/game/index.astro` lists every grey, every colour with a job and every size of text that a rule names by hand; without `--check` it brings them onto the tokens. It can be run after any merge.
-- A new key is one of the four kinds. A new thing that opens gets its animation on the thing that opens (the `open` or `rise` keyframes), never on lines that are written again when a number changes.
+- A new key is one of the four kinds. A key that has the face of a key takes `--btn-up` under the pointer; `--hover` is for rows and tools, and is the face of a key itself. A new thing that opens gets its animation on the thing that opens (the `open` or `rise` keyframes), never on lines that are written again when a number changes.
 - A new duration is one of the six tokens, so that "Less shake and flash" covers it without another line.
 - Colours that pictures take in TypeScript (charts drawn on a canvas, the 3D scene) were not touched: they are close to the ramp but are not tokens yet.
