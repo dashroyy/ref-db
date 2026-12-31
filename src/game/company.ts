@@ -6,7 +6,7 @@
 //   first(), edit()     the window for the name and the logo (maker.ts): once, before the first contract, and at any time
 //   head(box), tag()    the title bar of the contract board; the player's side in a table of bids
 //   letterhead()        for a sheet of paper, or null without a name
-//   page(tab, body)     the pages of the board: 'accounts' and 'week'
+//   page(tab, body)     two parts of the page “Company” of the board: 'accounts' and 'week'. cash(): the money in hand, for the head of that page
 //   line(order, money, one)  what a delivery came to, for the debrief, with a button for its statement
 import { dayOf, holds, type Career } from '../lib/game/career.ts';
 import { knownTo } from '../lib/game/next.ts';
@@ -116,6 +116,8 @@ function makeFirm() {
     known(key: string) { if (performance.now() - seenAt > 1000) { seenAt = performance.now(); seenIn = career(); } return knownTo(seenIn!, key); },
     /** The company in the bar along the foot: its size, its contracts and what they have earned. */
     foot(): (Node | string)[] { const c = read(), q = career(), n = q.done.length; if (!c?.name) return []; return [bdi(c.name), `: ${growthOf(q).name.toLowerCase()}, ${n ? `${n} ${n === 1 ? 'contract' : 'contracts'}, ${pounds(cashOf(booksOf(q).result + prizes(), shop().all))}${shop().all.deals.length || prizes() ? ' in hand' : ''}` : 'no contract yet'}`]; }, // as the accounts: what was spent on machines is gone
+    /** The money in hand, £: what the contracts and the fly-offs have brought, less what the machines cost. As the accounts say it. */
+    cash: () => cashOf(booksOf(career()).result + prizes(), shop().all),
     /** The logo alone, for a line about the company. */
     logo: (size: number) => logo(read()?.mark ?? readMark(null), size),
     letterhead: () => { const c = read(); return c?.name ? paper(c) : null; }, line, page: (tab: FirmTab, body: HTMLElement) => (tab === 'week' ? week : accounts)(body),

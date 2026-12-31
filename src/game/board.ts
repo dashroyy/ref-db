@@ -1,8 +1,9 @@
-// The contract board: the order of the day, three offers, the demonstration and a box for a code; the campaign (campaign.ts); and the career of the player.
-// Each order is a card. An order takes a moment to make, so the card shows at once what is known, and the rest when it is ready.
+// The contract board, a window of four pages. Contracts: each order is a row that opens to its card in place, with today's on top, then three offers, and the rest under "More" until three contracts are
+// delivered. Campaign (campaign.ts). Company: where the player stands (rank, money, medals, the next goal), and under it the parts that were pages once: Career, Achievements, Accounts, Workshop, This week.
+// Community: what players share, and a line that says who is online. An order takes a moment to make, so its row and its card show at once what is known, and the rest when it is ready.
 //
 //   makeOrders()            makes orders beside the page, and keeps them: ask(level, seed, then). There is one for the whole page
-//   makeBoard(hooks)        the window: open(tab), and the career: career(), keep(done)
+//   makeBoard(hooks)        the window: open(to), where `to` may still be one of the older names (lib/game/home.ts says where each leads), and the career: career(), keep(done)
 //   medal, bidTable         the small drawings, also for the card in the panel (panel.ts) and for the debrief (rack.ts)
 
 import { CONTRACT, type Bid, type Order } from '../lib/game/contract.ts';
@@ -16,22 +17,30 @@ import { knownTo, milestonesOf } from '../lib/game/next.ts';
 import { CAREER_KEY, RANKS, dayOf, holds, linkTo, rankOf, readCareer, record, sayBest, streakOn, type Career, type Done, type Sent } from '../lib/game/career.ts';
 import { aboutOf, tidyCode } from '../lib/game/desk.ts';
 import { MISSIONS, SPECIALS, missionOf, specialOf } from '../lib/game/missions.ts';
-import { campaignPage, letterOf } from './campaign.ts';
+import { campaignPage, fold, letterOf } from './campaign.ts';
+import { PARTS, folded, goalOf, partsOf, placeOf, sayLeft, weighsMost, type Page, type Part } from '../lib/game/home.ts';
+import { AWARDS, AWARDS_KEY, readHeld } from '../lib/game/awards.ts';
+import { sayDays } from '../lib/game/daycurve.ts';
+import { FLYOFF_KEY, classOf, endOf, entryNow, metres, readStore, weekAt } from '../lib/game/flyoff.ts';
+import { stagesOf } from '../lib/game/campaign.ts';
+import { icon } from './icons.ts';
+import { tally as count } from './found.ts';
+import { shop } from './workshop.ts';
 import { WEIGHED } from '../lib/game/begin.ts';
 import { sayTally } from '../lib/game/cause.ts';
 import { tally } from './causecard.ts';
-import { dayLine } from './daycard.ts';
+import { dayLine, days } from './daycard.ts';
 import { h, svg } from './dom.ts';
 import { makeWindow } from './report.ts';
-import { firm, type FirmHooks, type FirmTab } from './company.ts';
+import { firm, type FirmHooks } from './company.ts';
 import { awardsSection } from './awards.ts';
 import { badge, letterhead } from './brand.ts';
 import { logo } from './logo.ts';
 import { makeLeague, member } from './league.ts';
-import { makePresent } from './online.ts';
+import { makePresent, sayOnline } from './online.ts';
 import type { Guest } from './past.ts';
 import { SERVICE } from '../data/league.ts';
-import { readMark } from '../lib/game/company.ts';
+import { batchPays, growthOf, pounds, readMark } from '../lib/game/company.ts';
 import { countOf, mustsOf, paysOf, whoOf, winsBox } from './letter.ts';
 import { makeShopfloor, type FloorHooks } from './shopfloor.ts';
 
@@ -80,32 +89,41 @@ function startOrders() {
 }
 
 // ---- the board ----
-export type BoardTab = 'contracts' | 'campaign' | 'career' | 'online' | 'workshop' | 'community' | FirmTab;
+/** A page of the board is asked for by its name. Four are pages; the other names were pages once, and lead now to their part of the page "Company", or to the line of "Community" that says who is online (placeOf in lib/game/home.ts). */
+export type BoardTab = Page | Part | 'online';
 /** `take` puts an order on the bench. `has`: is there a design of the player for this code? `site`: where the pages of the site begin. */
 export interface BoardHooks { site: string; orders: ReturnType<typeof makeOrders>; now(): Order; take(o: Order): void; has(code: string): boolean; codes(): string[]; bench: FirmHooks['bench']; /** The motor on the bench, for the page of the workshop. */ motor: FloorHooks['motor']; /** The motor of another company, from a week that is over: at the range, or on the player's own bench. */ watch(g: Guest): void; copy(g: Guest): void; /** The drawing board with the thrust curve of this day. */ curve(date: string): void;
   /** The line about duels by link (duel.ts). */ duel(): Node[];
   /** The page of the motors that players share (community.ts), drawn into a place of this window. */ community?(into: HTMLElement): void;
   /** The weekly fly-off (flyoff.ts): its card for the contracts, and its finals for the career. */ flyoff?: { card(): HTMLElement; career(): HTMLElement } }
-const MOST_MILES = 8, OFFERS = 'refdb-motor-offers', TABS: [BoardTab, string][] = [['contracts', 'Contracts'], ['campaign', 'Campaign'], ['career', 'Career'], ['accounts', 'Accounts'], ['workshop', 'Workshop'], ['week', 'This week'], ...(SERVICE ? [['online', 'Online now'] as [BoardTab, string]] : [])], blank = (w: number) => { const s = h('span', { className: 'blank' }); s.style.width = `${w / 10}rem`; return s; };
-const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-if (SERVICE) TABS.splice(6, 0, ['community', 'Community']); // beside the weekly table: what players share with each other. Without a service there is no such page
+const MOST_MILES = 8, OFFERS = 'refdb-motor-offers', ENDED = 'refdb-motor-campaign-end', TABS: [Page, string][] = [['contracts', 'Contracts'], ['campaign', 'Campaign'], ['company', 'Company'], ...(SERVICE ? [['community', 'Community'] as [Page, string]] : [])], blank = (w: number) => { const s = h('span', { className: 'blank' }); s.style.width = `${w / 10}rem`; return s; };
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), PART_ICONS: Record<Part, string> = { career: 'report', awards: 'check', accounts: 'compare', workshop: 'make', week: 'range' };
+/** The first cell of a row that has no customer: an icon of the game's family. That of the fly-off is a rocket, drawn here in the same hand: lines of 1.5, and one solid part. */
+const sign = (name: string) => h('span', { className: 'sign', 'aria-hidden': 'true' }, name === 'rocket' ? svg('svg', { viewBox: '0 0 20 20', class: 'i' }, svg('path', { d: 'M10 1.75c2.5 2.25 3.25 5 3.25 8v4.5h-6.5v-4.5c0-3 .75-5.75 3.250-8zM6.75 10.5l-3 3.250v3l3-1.500M13.250 10.500l3 3.250v3l-3-1.500' }), svg('path', { class: 'solid', d: 'M9 6.750h2v2.250H9zM8.500 15.500h3L10 19z' })) : icon(name));
 
 export function makeBoard(hooks: BoardHooks) {
-  const win = makeWindow('board', 'Contracts'); let tab: BoardTab = 'contracts', timer = 0, day = dayOf(), typed: { level: Level; seed: number } | null = null;
+  const win = makeWindow('board', 'Contracts'); let tab: Page = 'contracts', part: Part | '' = '', who = false, endOpen = false, more: boolean | null = null, timer = 0, day = dayOf(), typed: { level: Level; seed: number } | null = null, late: (() => void)[] | null = null, endSeen = false;
+  /** The rows that are open: on the page of the contracts by the code of their order, and the part of the company's page. They stay open when the page is drawn again. */
+  const shown = new Set<string>();
+  /** A page is built, and put into the window. What a part does once it stands on the page (the weekly table, the floor of the workshop and the list of who is online ask whether they are there) waits until then. */
+  const soon = (f: () => void) => { if (late) late.push(f); else f(); }, page = (build: () => (Node | string)[]) => { late = []; const kids = build(); win.body.replaceChildren(...kids); const all = late; late = null; for (const f of all) f(); };
   // the career is read again before each change, because another tab may have changed it too
   // the campaign has a second copy, because a page from before it, still open in another tab, drops its results when it writes
   let mem = readCareer(null), kept = true; const career = (): Career => { try { if (kept) mem = withCampaign(readCareer(localStorage.getItem(CAREER_KEY)), readCareer(localStorage.getItem(CAMPAIGN_KEY))); } catch { kept = false; } return mem; };
   const keep = (r: Done | Sent) => { mem = record(career(), r); try { localStorage.setItem(CAREER_KEY, JSON.stringify(mem)); if (missionOf(r.code)) localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaignOf(mem))); kept = true; } catch { kept = false; /* private window: the career lives as long as the page */ } return mem; };
   let offers = (() => { try { const n = Number(localStorage.getItem(OFFERS)); return Number.isInteger(n) && n > 0 && n < 2 ** 31 ? n : 0; } catch { return 0; } })(); const newOffers = () => { offers = 1 + Math.floor(Math.random() * (2 ** 31 - 2)); try { localStorage.setItem(OFFERS, String(offers)); } catch { /* private window */ } }; if (!offers) newOffers();
+  const stored = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+  /** The page that closes the campaign is shown once by itself: when all nine are delivered, and nobody has seen it. */
+  const ended = () => endSeen || stored(ENDED) === '1', endDue = () => !ended() && stagesOf(career()).every((s) => s.done), seeEnd = () => { if (ended()) return; endSeen = true; try { localStorage.setItem(ENDED, '1'); } catch { /* private window */ } count('campaign-end'); };
 
   const take = (o: Order) => { win.close(); hooks.take(o); };
   firm().wire({ career, orders: hooks.orders, codes: hooks.codes, kept: () => kept, bench: hooks.bench });
-  /** The table that all companies share. It stands on the page "This week", if there is a service for it. */
+  /** The table that all companies share. It stands in the part "This week" of the company's page, if there is a service for it. */
   const league = makeLeague({ service: SERVICE, company: () => ({ name: firm().name, mark: firm().company?.mark }), found: (then) => firm().edit(then), mark: (v, size) => logo(readMark(v), size), take: (s, done) => hooks.orders.ask(s.level, s.seed, (o) => { done(); if (win.box.open) take(o); }, true), best: (code) => career().done.find((d) => d.code === code && holds(d))?.total ?? null, watch: (g) => { win.close(); hooks.watch(g); }, bench: (g) => { win.close(); hooks.copy(g); } });
   /** Which companies of that table have the game open now. */
-  const present = makePresent({ service: SERVICE, own: () => member().tag, mark: (v, size) => logo(readMark(v), size), join: () => turn('week') });
+  const present = makePresent({ service: SERVICE, own: () => member().tag, mark: (v, size) => logo(readMark(v), size), join: () => go('week') });
   /** The machines of the company, on a floor plan (shopfloor.ts). */
-  const floor = makeShopfloor({ career, motor: hooks.motor, counts: () => { turn('contracts'); const q = dailyOf(day), box = win.body.querySelector<HTMLElement>(`.deal[data-code='${codeFor(q.level, q.seed)}']`), go = box?.querySelector<HTMLElement>('button:not(:disabled)'); if (!box) return; box.scrollIntoView({ block: 'nearest' }); box.previousElementSibling?.scrollIntoView({ block: 'nearest' }); /* its heading too; 'start' would move the window itself */ if (!go) box.tabIndex = -1; (go ?? box).focus({ preventScroll: true }); } });
+  const floor = makeShopfloor({ career, motor: hooks.motor, counts: () => { turn('contracts'); const q = dailyOf(day), box = win.body.querySelector<HTMLElement>(`.deal[data-code='${codeFor(q.level, q.seed)}']`) ?? unfold(codeFor(q.level, q.seed)), go = box?.querySelector<HTMLElement>('.row > button:not(:disabled)'); if (!box) return; /* the key that takes it, not the first word with a picture */ box.scrollIntoView({ block: 'nearest' }); box.previousElementSibling?.scrollIntoView({ block: 'nearest' }); /* its row too; 'start' would move the window itself */ if (!go) box.tabIndex = -1; (go ?? box).focus({ preventScroll: true }); } });
   /** The card of an order. What the code tells stands there at once; the rest follows. An order of the campaign brings its whole letter. */
   const deal = (q: { level: Level; seed: number }, kind: 'wide' | 'offer', over = '', first = false) => {
     const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], box = h('article', { className: `deal sheet ${kind}`, 'data-code': code, 'aria-busy': 'true' }), done = career().done.find((r) => r.code === code && holds(r)) ?? career().done.find((r) => r.code === code), mission = missionOf(code), small = kind === 'offer';
@@ -122,51 +140,112 @@ export function makeBoard(hooks: BoardHooks) {
   };
   const left = () => { const m = Math.max(1, Math.ceil((864e5 - (Date.now() % 864e5)) / 6e4)), H = Math.floor(m / 60); return `${H ? `${H} h ` : ''}${m % 60} min left. A new one comes at 00:00 UTC.`; };
 
-  const contracts = () => {
-    const daily = dailyOf(day), won = career().done.some((r) => r.daily === day), clock = h('span', { id: 'board-clock' }, left()), said = h('p', { className: 'hint', role: 'status' }), spot = h('div', {}), box = h('input', { type: 'text', id: 'board-code', autocomplete: 'off', placeholder: '2-0k3f9', spellcheck: false });
-    const show = () => { const c = readCode(box.value); if (!c) { typed = null; spot.replaceChildren(); said.className = 'hint bad'; said.textContent = box.value.trim() ? 'That is no contract code. One looks like 2-0k3f9 or c-3, and a link ends with it.' : 'Type a code, or paste a link.'; box.focus(); return; } typed = c; said.className = 'hint'; said.textContent = ''; spot.replaceChildren(deal(c, 'wide', '', true)); spot.scrollIntoView({ block: 'nearest' }); hooks.orders.ask(c.level, c.seed, () => setTimeout(() => spot.scrollIntoView({ block: 'nearest' })), true); /* the card grows when the order is ready */ };
-    const first = [h('div', { className: 'lead' }, h('h3', {}, 'Start here'), h('p', { className: 'hint' }, 'The first contract is the same for everyone, and it is an easy one.')), deal({ level: 0, seed: CONTRACT.seed }, 'wide')]; // on top until a first contract is delivered
-    win.body.replaceChildren(
-      h('p', {}, 'Each contract says what motor a customer needs. Design one that does all of it. Then do better than the rival, another company that wants the same job, on weight, cost, delivery and failures. The percentages say how much each of the four counts. New here? ', h('button', { type: 'button', className: 'textual', textContent: 'Begin with the campaign', onclick: () => turn('campaign') }), ', or read ', h('button', { type: 'button', className: 'textual', textContent: 'how you win a job', onclick: () => win.body.scrollBy({ top: win.body.querySelector('#board-rules')!.getBoundingClientRect().top - win.body.getBoundingClientRect().top - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) /* not scrollIntoView, which would move the window itself */ })),
-      ...(career().done.length ? [] : first), ...(hooks.flyoff ? [hooks.flyoff.card()] : []), // the competition of the week: one card, larger than the others
-      h('div', { className: 'lead' }, h('h3', {}, 'Contract of the day'), h('p', { className: 'hint' }, won ? 'Delivered. ' : '', clock)), deal(daily, 'wide', '', true),
-      ...dayLine(day, () => { win.close(); hooks.curve(day); }),
-      ...hooks.duel(),
-      h('div', { className: 'lead' }, h('h3', {}, 'Offers'), h('button', { type: 'button', textContent: 'Other offers', id: 'board-other', onclick: () => { newOffers(); hooks.orders.drop(); contracts(); win.body.querySelector<HTMLElement>('#board-other')?.focus({ preventScroll: true }); } })), h('div', { className: 'deals' }, ...offersOf(offers).map((q) => deal(q, 'offer'))),
-      // written by hand like the campaign, and no part of it: the place to try a case that is printed or deposited, and to learn when not to
-      h('div', { className: 'lead' }, h('h3', {}, 'Special contracts'), h('p', { className: 'hint' }, 'When is it worth it to 3D-print a case? Each of the three gives another answer.')), h('div', { className: 'deals', id: 'board-specials' }, ...SPECIALS.map((s) => deal({ level: 0, seed: s.order.seed }, 'offer'))),
-      ...(career().done.length ? first : []),
-      h('div', { className: 'lead' }, h('h3', {}, 'Open a contract by its code')), h('form', { className: 'save', onsubmit: (e: Event) => { e.preventDefault(); show(); } }, h('label', { htmlFor: 'board-code' }, 'Code or link'), box, h('button', { type: 'submit' }, 'Open')), said, spot,
-      h('div', { className: 'lead', id: 'board-rules' }, h('h3', {}, 'How you win a job')), rulesList(), h('p', { className: 'hint' }, 'Customers and rivals are invented. Costs, days and points are game values.'));
-    if (typed) { box.value = codeFor(typed.level, typed.seed); spot.replaceChildren(deal(typed, 'wide', '', true)); }
+  // ---- rows ----
+  /** A row that is not an order: its sign, its name, one line, and what stands at its end. It opens in place like the others. */
+  const row = (key: string, cls: string, name: string, about: string, state: Node | string, inside: (box: HTMLDetailsElement) => void, toggled?: (box: HTMLDetailsElement) => void, mark: Node = sign('contracts')) => fold(key, `rw ${cls}`, [mark, h('span', { className: 'ttl' }, h('b', {}, name)), h('span', { className: 'meta' }, h('small', {}, about)), h('span', { className: 'state' }, ...(state ? [typeof state === 'string' ? h('span', {}, state) : state] : []))], inside, shown, toggled ?? reveal);
+  /** The row of an order: the customer, the title, the level, the line that counts most, the batch and what it pays, and how far the player is with it. What the code tells stands there at once, and the rest when the order
+   * is made. A press opens its card in place. `over`: a word above the title, as for the contract of the day. */
+  const job = (q: { level: Level; seed: number }, over = '', first = false) => {
+    const code = codeFor(q.level, q.seed), B = BRIEFS[briefOf(q.level, q.seed)], c = career(), done = c.done.find((r) => r.code === code && holds(r)) ?? c.done.find((r) => r.code === code), back = !done && !!c.back?.some((r) => r.code === code), m = missionOf(code), so = back ? 'Sent back' : hooks.now().code === code ? 'On the bench' : hooks.has(code) ? 'Begun' : '';
+    const title = h('b', {}), most = h('small', { className: 'above' }), pays = h('small', { className: 'pays' }), kind = q.level ? `Level ${q.level}` : m ? `Campaign, ${m.n} of ${MISSIONS.length}` : specialOf(code) ? 'Special' : 'First contract';
+    const fill = (o: Order | null) => { title.replaceChildren(o ? o.title : blank(170)); most.textContent = weighsMost(o ? o.weights : q.level ? B.weights : CONTRACT.weights); pays.textContent = o ? `${o.qty} ${o.qty === 1 ? 'motor' : 'motors'}, pays ${pounds(batchPays(o))}` : ''; };
+    fill(hooks.orders.known.get(code) ?? null); if (!hooks.orders.known.has(code)) hooks.orders.ask(q.level, q.seed, fill, first);
+    return fold(code, 'rw job', [badge(B.customer, 24), h('span', { className: 'ttl' }, ...(over ? [h('small', {}, over)] : []), title), h('span', { className: 'meta' }, h('small', { className: 'for' }, CUSTOMERS[B.customer].name), h('small', { className: 'lvl' }, ...(q.level ? [h('span', { className: 'pips', 'aria-hidden': 'true' }, ...[1, 2, 3].map((n) => h('i', { className: n <= q.level ? 'on' : '' })))] : []), kind), most, pays),
+      h('span', { className: 'state' }, ...(done ? [medal(done.medal, 22), h('span', {}, h('b', { className: 'n' }, String(done.total)), ` ${nameOf(done.medal).toLowerCase()}`)] : so ? [h('span', { className: back ? 'bad' : 'next' }, so)] : []))], (box) => box.append(deal(q, 'wide', '', first)), shown, reveal);
   };
+  /** A row that was opened comes into sight with as much of what it opened to as the window holds. Not scrollIntoView, which would move the window itself. */
+  const reveal = (box: HTMLElement) => { if (!(box as HTMLDetailsElement).open) return; const r = box.getBoundingClientRect(), w = win.body.getBoundingClientRect(); if (r.bottom > w.bottom) win.body.scrollTop += Math.min(r.top - w.top - 6, r.bottom - w.bottom + 6); };
+  /** Opens the row with this key, and the fold that it stands in. Its card, if it has one. */
+  const unfold = (key: string) => { const r = win.body.querySelector<HTMLDetailsElement>(`.stage[data-k='${key}']`), up = r?.parentElement?.closest('details'); if (up && !up.open) up.open = true; if (r && !r.open) { r.open = true; (r.ontoggle as ((e: Event) => void) | null)?.call(r, new Event('toggle')); } return r?.querySelector<HTMLElement>('.deal') ?? null; };
+  /** The fly-off of the week as a row: its class, the time that is left, and the height of the motor that is entered. It opens to its card (flyoff.ts). */
+  const fly = () => { const t = Date.now(), week = weekAt(t), cls = classOf(week), e = entryNow(readStore(stored(FLYOFF_KEY)), t); return row('fly', 'event', 'Weekly fly-off', `A motor of ${cls.od} mm carries a test rocket straight up. The highest flight wins. Ends in ${sayLeft(endOf(week) - t)}.`, e ? h('span', {}, h('b', { className: 'n' }, metres(e.top)), ' entered') : h('span', { className: 'next' }, 'Not entered'), (box) => box.append(hooks.flyoff!.card()), undefined, sign('rocket')); };
+  /** Who has the game open now: one line, which opens to the list of the companies (online.ts). */
+  const whoLine = () => { const box = h('details', { className: 'who-on', open: who }, h('summary', {}, h('i', { className: `on-dot${sayOnline() ? '' : ' off'}`, id: 'board-dot', 'aria-hidden': 'true' }), h('span', { id: 'board-online' }, sayOnline() || 'Who has the game open now?'))), fill = () => { if (!box.open || box.childElementCount > 1) return; const s = h('section', { id: 'online' }); box.append(s); soon(() => present.show(s)); }; fill(); box.ontoggle = () => { who = box.open; fill(); }; return box; };
 
+  // ---- the page of the contracts ----
+  const contracts = () => page(() => {
+    const c = career(), n = c.done.length, few = folded(c), daily = dailyOf(day), clock = h('span', { id: 'board-clock' }, left()), said = h('p', { className: 'hint', role: 'status' }), spot = h('div', {}), box = h('input', { type: 'text', id: 'board-code', autocomplete: 'off', placeholder: '2-0k3f9', spellcheck: false });
+    const show = () => { const q = readCode(box.value); if (!q) { typed = null; spot.replaceChildren(); said.className = 'hint bad'; said.textContent = box.value.trim() ? 'That is no contract code. One looks like 2-0k3f9 or c-3, and a link ends with it.' : 'Type a code, or paste a link.'; box.focus(); return; } typed = q; said.className = 'hint'; said.textContent = ''; spot.replaceChildren(deal(q, 'wide', '', true)); spot.scrollIntoView({ block: 'nearest' }); hooks.orders.ask(q.level, q.seed, () => setTimeout(() => spot.scrollIntoView({ block: 'nearest' })), true); /* the card grows when the order is ready */ };
+    const rows = (...all: Node[]) => h('div', { className: 'stages' }, ...all), lead = (name: string, ...kids: (Node | string)[]) => h('div', { className: 'lead' }, h('h3', {}, name), ...kids), hint = (t: Node | string) => h('p', { className: 'hint' }, t);
+    const stage = stagesOf(c).find((s) => s.next), camp = !n || !stage ? [] : [lead('Campaign', hint(`${stage.m.n} of ${MISSIONS.length}`), h('button', { type: 'button', textContent: 'All nine', onclick: () => turn('campaign') })), rows(job({ level: 0, seed: stage.m.order.seed }, c.done.some((r) => missionOf(r.code)) ? 'Next in the campaign' : 'The campaign comes next'))];
+    const duel = hooks.duel(), waits = (duel[0] as Element | undefined)?.querySelector?.('.hint')?.textContent?.trim() ?? '', puzzle = dayLine(day, () => { win.close(); hooks.curve(day); }), rules = () => { const r = win.body.querySelector<HTMLDetailsElement>('#board-rules')!; unfold('rules'); win.body.scrollBy({ top: r.getBoundingClientRect().top - win.body.getBoundingClientRect().top - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); /* not scrollIntoView, which would move the window itself */ };
+    if (typed) shown.add('code'); if (waits && more === null) shown.add('duel');
+    const puzzleRow = row('curve', '', 'Puzzle of the day', 'You see how a motor pushes, and you draw the hole in the charge that makes it push like that.', (puzzle[0] as Element).querySelector('.hint')?.textContent ?? sayDays(days(), day), (b) => b.append(puzzle[1]), undefined, sign('draw'));
+    const specials = [lead('Special contracts', hint('When is it worth it to 3D-print a case? Each of the three gives another answer.')), h('div', { className: 'stages', id: 'board-specials' }, ...SPECIALS.map((s) => job({ level: 0, seed: s.order.seed })))]; // written by hand like the campaign, and no part of it: the place to try a case that is printed or deposited, and to learn when not to
+    const others = [row('duel', '', 'Duel by link', 'You and a colleague get the same contract, and the better motor wins.', waits ? h('span', { className: 'next' }, waits) : '', (b) => b.append(...duel.slice(1)), undefined, sign('link')),
+      row('code', '', 'A contract by its code', 'Somebody sent you a code or a link: open that contract here.', '', (b) => { b.append(h('form', { className: 'save', onsubmit: (e: Event) => { e.preventDefault(); show(); } }, h('label', { htmlFor: 'board-code' }, 'Code or link'), box, h('button', { type: 'submit' }, 'Open')), said, spot); }, (b) => { reveal(b); if (b.open && !typed) box.focus({ preventScroll: true }); }),
+      ...(n ? [job({ level: 0, seed: CONTRACT.seed })] : [])];
+    const rest = few ? [h('details', { className: 'bd-more', open: more ?? (!!typed || !!waits), ontoggle: (e: Event) => { more = (e.currentTarget as HTMLDetailsElement).open; } }, h('summary', {}, h('h3', {}, 'More'), h('span', { className: 'hint' }, 'Three special contracts, the puzzle of the day, a duel by link, a contract by its code')), rows(puzzleRow), ...specials, lead('And'), rows(...others))] : [...specials, lead('More'), rows(...others)];
+    if (typed) { box.value = codeFor(typed.level, typed.seed); spot.replaceChildren(deal(typed, 'wide', '', true)); }
+    return [
+      h('p', {}, 'Each contract says what motor a customer needs. Design one that does all of it, then do better than the rival, another company that wants the same job. A row opens to the whole contract. ', ...(c.done.some((r) => missionOf(r.code)) ? [] : ['New here? ', h('button', { type: 'button', className: 'textual', textContent: 'Begin with the campaign', onclick: () => turn('campaign') }), ', or read ']), ...(c.done.some((r) => missionOf(r.code)) ? ['Read '] : []), h('button', { type: 'button', className: 'textual', textContent: 'how you win a job', onclick: rules }), '.'),
+      ...(n ? [] : [lead('Start here', hint('The first contract is the same for everyone, and it is an easy one.')), rows(job({ level: 0, seed: CONTRACT.seed }))]), ...(few ? camp : []), // on top until a first contract is delivered; then the campaign, until three are
+      lead('Today', hint(clock)), rows(job(daily, 'Contract of the day', true), ...(few ? [] : [puzzleRow]), ...(hooks.flyoff ? [fly()] : [])),
+      lead('Offers', h('button', { type: 'button', textContent: 'Other offers', id: 'board-other', onclick: () => { newOffers(); hooks.orders.drop(); contracts(); win.body.querySelector<HTMLElement>('#board-other')?.focus({ preventScroll: true }); } })), rows(...offersOf(offers).map((q) => job(q))),
+      ...(few ? [] : camp), ...rest,
+      h('div', { className: 'stages bd-foot' }, Object.assign(row('rules', '', 'How you win a job', 'The points, the medals, and what the rival has to do with them.', '', (b) => b.append(rulesList()), undefined, sign('help')), { id: 'board-rules' })), hint('Customers and rivals are invented. Costs, days and points are game values.')];
+  });
+
+  // ---- the page of the company ----
   const kindOf = (d: Done) => { const m = missionOf(d.code); return d.level ? `Level ${d.level}` : m ? `Campaign, ${m.name}` : specialOf(d.code) ? 'Special contract' : 'First contract'; };
   /** The career told again: what was new for the company, and when. */
   const milestones = (c: Career) => { const all = milestonesOf(c); return all.length ? [h('h3', {}, 'Milestones'), h('ul', { className: 'miles' }, ...all.slice(0, MOST_MILES).map(({ when, m }) => h('li', {}, h('span', { className: 'n' }, dateOf(when)), h('b', {}, m.head.replace(/\.$/, '')), h('small', {}, m.text))))] : []; };
-  const careerPage = () => {
-    const c = career(), r = rankOf(c), n = streakOn(c), top = RANKS[r.index].from, bar = h('i'); bar.style.width = `${r.next ? (100 * (r.count - top)) / (r.next.from - top) : 100}%`; const all = [...c.done].sort((a, b) => (a.when < b.when ? 1 : -1)), days = (k: number) => `${k} ${k === 1 ? 'day' : 'days'}`;
+  /** The part "Career": the milestones, the finals of the fly-offs and every finished contract. The rank and the medals stand at the head of the page, and the days in a row with the week. */
+  const careerPart = (): Node[] => {
+    const c = career(), all = [...c.done].sort((a, b) => (a.when < b.when ? 1 : -1));
     const again = (d: Done) => h('button', { type: 'button', textContent: hooks.now().code === d.code ? 'Go on' : 'Again', 'aria-label': `Again: ${d.title}`, onclick: (e: Event) => { const b = e.currentTarget as HTMLButtonElement, q = readCode(d.code); if (!q) return; b.textContent = 'Wait…'; hooks.orders.ask(q.level, q.seed, (o) => { if (win.box.open && b.isConnected) take(o); }, true); } });
     const copy = (d: Done) => h('button', { type: 'button', className: 'quiet', textContent: 'Copy link', 'aria-label': `Copy a link to: ${d.title}`, onclick: async (e: Event) => { const b = e.currentTarget as HTMLElement; try { await navigator.clipboard.writeText(linkTo(d.code)); b.textContent = 'Copied'; } catch { prompt('Copy this link', linkTo(d.code)); } setTimeout(() => (b.textContent = 'Copy link'), 2500); } });
-    win.body.replaceChildren(
-      h('section', { className: 'rank sheet' }, h('div', {}, h('small', {}, 'Your rank'), h('b', {}, r.name), h('div', { className: 'meter', role: 'img', 'aria-label': r.next ? `${r.count} of ${r.next.from} contracts at silver or better` : 'The highest rank' }, bar), h('p', { className: 'hint' }, r.next ? `${r.next.left} more ${r.next.left === 1 ? 'contract' : 'contracts'} at silver or better for the rank of ${r.next.name.toLowerCase()}.` : 'There is no higher rank.')),
-        h('ul', { className: 'medals' }, ...[...MEDALS].reverse().map((m) => { const k = c.done.filter((d) => d.medal === m.key).length; return h('li', { className: k ? '' : 'none' }, medal(k ? m.key : null, 40), h('b', { className: 'n' }, String(k)), h('small', {}, m.name)); })),
-        h('div', {}, h('small', {}, 'Contracts of the day, in a row'), h('b', {}, days(n)), h('p', { className: 'hint' }, `${c.streak.best > n ? `Your best is ${days(c.streak.best)}. ` : ''}It counts when the batch is accepted on the day of the contract (UTC).`))),
-      ...(tally().named ? [h('p', { className: 'causes-of' }, h('b', {}, sayTally(tally())), ' of motors that were lost, before the report told them. It brings no points, only practice.')] : []),
-      awardsSection(), ...milestones(c), ...(hooks.flyoff ? [hooks.flyoff.career()] : []), h('h3', {}, 'Finished contracts'), all.length ? h('ul', { className: 'finished' }, ...all.map((d) => h('li', {}, medal(d.medal, 28), h('div', {}, h('b', {}, d.title), h('small', { className: 'for' }, badge(d.customer, 18), `${CUSTOMERS[d.customer as CustomerKey]?.name ?? 'Customer'}. ${kindOf(d)}, ${dateOf(d.when)}${d.daily ? ', contract of the day' : ''}`)), h('span', {}, h('b', { className: 'n' }, String(d.total)), h('small', {}, nameOf(d.medal))), h('div', { className: 'acts' }, again(d), copy(d))))) : h('p', { className: 'hint' }, 'None yet. When a customer accepts a batch, its contract stands here with your best score.'),
-      h('p', { className: 'hint' }, kept ? 'The career is kept in this browser only.' : 'This browser window keeps nothing, so the career ends when the page is closed.'));
+    return [...(tally().named ? [h('p', { className: 'causes-of' }, h('b', {}, sayTally(tally())), ' of motors that were lost, before the report told them. It brings no points, only practice.')] : []),
+      ...milestones(c), ...(hooks.flyoff ? [hooks.flyoff.career()] : []), h('h3', {}, 'Finished contracts'), all.length ? h('ul', { className: 'finished' }, ...all.map((d) => h('li', {}, medal(d.medal, 28), h('div', {}, h('b', {}, d.title), h('small', { className: 'for' }, badge(d.customer, 18), `${CUSTOMERS[d.customer as CustomerKey]?.name ?? 'Customer'}. ${kindOf(d)}, ${dateOf(d.when)}${d.daily ? ', contract of the day' : ''}`)), h('span', {}, h('b', { className: 'n' }, String(d.total)), h('small', {}, nameOf(d.medal))), h('div', { className: 'acts' }, again(d), copy(d))))) : h('p', { className: 'hint' }, 'None yet. When a customer accepts a batch, its contract stands here with your best score.'),
+      h('p', { className: 'hint' }, kept ? 'The career is kept in this browser only.' : 'This browser window keeps nothing, so the career ends when the page is closed.')];
   };
-  const rows = new Set<string>(), campaign = () => campaignPage(win.body, { career: career(), now: hooks.now().code, open: rows, has: hooks.has, paper: (m) => deal({ level: 0, seed: m.order.seed }, 'wide') });
-  const turn = (k: BoardTab) => { tab = k; if (k === 'week') league.now(); paint(); win.body.scrollTop = 0; (win.top.querySelector('[aria-pressed=true]') as HTMLElement | null)?.focus(); };
+  /** What a part of the company's page opens to. Each was a page of its own once, and is drawn as it was. */
+  const PART_INSIDE: Record<Part, (box: HTMLElement) => void> = {
+    career: (box) => box.append(...careerPart()), awards: (box) => box.append(awardsSection()), accounts: (box) => { const s = h('div', {}); box.append(s); firm().page('accounts', s); },
+    workshop: (box) => { const s = h('section', { id: 'workshop' }); box.append(s); soon(() => floor.paint(s)); },
+    /** One part for all that runs by the week: the contracts of the day in a row, the fly-off with the time that is left, the table of all companies with its seven days, and the player's own best. */
+    week: (box) => { const s = h('div', {}), c = career(), n = streakOn(c), days_ = (k: number) => `${k} ${k === 1 ? 'day' : 'days'}`; box.append(...(SERVICE ? [whoLine()] : []), h('p', { className: 'co-run' }, 'Contracts of the day, in a row: ', h('b', {}, days_(n)), '. ', h('span', { className: 'hint' }, `${c.streak.best > n ? `Your best is ${days_(c.streak.best)}. ` : ''}It counts when the batch is accepted on the day of the contract (UTC).`)), ...(hooks.flyoff ? [h('div', { className: 'stages' }, fly())] : []), s); firm().page('week', s); soon(() => league.show(s.querySelector<HTMLElement>('#league')!)); },
+  };
+  /** Where the company stands in each of its parts, as it is now. */
+  const standNow = () => { const t = Date.now(); return partsOf({ career: career(), day, cash: firm().cash(), owned: shop().owned, held: readHeld(stored(AWARDS_KEY))?.length ?? 0, awards: AWARDS.length, flyEnds: hooks.flyoff ? endOf(weekAt(t)) : 0, flew: hooks.flyoff ? (entryNow(readStore(stored(FLYOFF_KEY)), t)?.top ?? null) : null, now: t }); };
+  /** A machine was bought or sold while the page is open: the money at its head and the lines of its rows say so at once. The part that is open stays as it is. */
+  shop().on(() => { if (!win.box.open || tab !== 'company') return; const cash = win.body.querySelector('#board-cash'); if (cash) cash.textContent = pounds(firm().cash()); for (const p of standNow()) { const e = win.body.querySelector(`.co-part[data-k='${p.key}'] > summary .meta small`); if (e) e.textContent = p.line; } });
+  const company = () => page(() => {
+    const c = career(), r = rankOf(c), top = RANKS[r.index].from, bar = h('i'), cash = firm().cash(), g = growthOf(c), n = c.done.length, goal = goalOf(c, day); bar.style.width = `${r.next ? (100 * (r.count - top)) / (r.next.from - top) : 100}%`;
+    const lines = standNow();
+    const reach = () => { if (goal.go === 'first') return take(CONTRACT); if (goal.go === 'campaign' || goal.go === 'chiefs') { rows.clear(); rows.add(goal.key!); return turn('campaign'); } if (goal.key) shown.add(goal.key); turn('contracts'); const b = goal.key ? win.body.querySelector<HTMLElement>(`.deal[data-code='${goal.key}']`) : null; b?.parentElement?.scrollIntoView({ block: 'nearest' }); b?.querySelector<HTMLElement>('.row > button:not(:disabled)')?.focus({ preventScroll: true }); };
+    /** One part is open at a time: the page stays short, and the row that was pressed comes to the top. */
+    const toggled = (box: HTMLDetailsElement) => { const key = box.dataset.k as Part; if (!box.open) { if (part === key) part = ''; return; } if (key === 'week' && part !== key) league.now(); /* the week starts with this week */ part = key; for (const o of win.body.querySelectorAll<HTMLDetailsElement>('.co-part[open]')) if (o !== box) { o.open = false; shown.delete(o.dataset.k!); } win.body.scrollTop += box.getBoundingClientRect().top - win.body.getBoundingClientRect().top - 6; };
+    for (const p of PARTS) shown[p.key === part ? 'add' : 'delete'](p.key);
+    return [
+      h('section', { className: 'stand sheet', 'aria-label': 'Where your company stands' },
+        h('div', { className: 'st-rank' }, h('small', {}, 'Your rank'), h('b', {}, r.name), h('div', { className: 'meter', role: 'img', 'aria-label': r.next ? `${r.count} of ${r.next.from} contracts at silver or better` : 'The highest rank' }, bar), h('p', { className: 'hint' }, r.next ? `${r.next.left} more ${r.next.left === 1 ? 'contract' : 'contracts'} at silver or better for the rank of ${r.next.name.toLowerCase()}.` : 'There is no higher rank.')),
+        h('div', { className: 'st-cash' }, h('small', {}, 'In hand'), h('b', { className: `n${cash < 0 && n > 2 ? ' bad' : ''}`, id: 'board-cash' }, pounds(cash)), h('p', { className: 'hint' }, `${g.name}, ${n} ${n === 1 ? 'contract' : 'contracts'}. Money buys machines for the workshop.`)),
+        h('ul', { className: 'medals' }, ...[...MEDALS].reverse().map((m) => { const k = c.done.filter((d) => d.medal === m.key).length; return h('li', { className: k ? '' : 'none' }, medal(k ? m.key : null, 34), h('b', { className: 'n' }, String(k)), h('small', {}, m.name)); })),
+        h('div', { className: 'st-goal' }, h('small', {}, 'Next'), h('p', {}, goal.text), h('button', { type: 'button', className: 'main', id: 'board-goal', textContent: goal.button, onclick: reach }))),
+      h('div', { className: 'stages co-parts' }, ...lines.map((p) => fold(p.key, 'rw co-part', [sign(PART_ICONS[p.key]), h('span', { className: 'ttl' }, h('b', {}, p.name)), h('span', { className: 'meta' }, h('small', {}, p.line)), h('span', { className: 'state' })], PART_INSIDE[p.key], shown, toggled))),
+      h('p', { className: 'hint' }, kept ? 'Career, books and machines are kept in this browser only.' : 'This browser window keeps nothing, so the company ends when the page is closed.')];
+  });
+  const community = () => page(() => { const s = h('section', { id: 'community' }); soon(() => hooks.community?.(s)); return [whoLine(), s]; });
+
+  const rows = new Set<string>(), campaign = () => campaignPage(win.body, { career: career(), now: hooks.now().code, open: rows, has: hooks.has, paper: (m) => deal({ level: 0, seed: m.order.seed }, 'wide'), fresh: endOpen || !ended(), seen: () => { endOpen = true; seeEnd(); } }); // once it has opened by itself, the closing page stays open for as long as the window does
+  const turn = (k: Page) => { tab = k; paint(); win.body.scrollTop = 0; (win.top.querySelector('[aria-pressed=true]') as HTMLElement | null)?.focus(); };
+  /** To a page by any of its names, the older ones too: a part of the company's page opens, and comes into sight. */
+  const go = (to: BoardTab) => { const p = placeOf(to, !!SERVICE); part = p.part ?? ''; who = !!p.online; if (part === 'week') league.now(); turn(p.page); settle(); }, settle = () => { const at = part ? win.body.querySelector<HTMLElement>(`.co-part[data-k='${part}']`) : null; if (at) win.body.scrollTop = at.getBoundingClientRect().top - win.body.getBoundingClientRect().top + win.body.scrollTop - 6; };
   const paint = () => {
-    firm().head(win.box, 'Contracts'); win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => turn(k) })))); if (tab === 'contracts') contracts(); else if (tab === 'campaign') campaign(); else if (tab === 'career') careerPage(); else if (tab === 'workshop') { const s = h('section', { id: 'workshop' }); win.body.replaceChildren(s); floor.paint(s); } else if (tab === 'online') { const s = h('section', { id: 'online' }); win.body.replaceChildren(s); present.show(s); } else if (tab === 'community') { const s = h('section', { id: 'community' }); win.body.replaceChildren(s); hooks.community?.(s); } else firm().page(tab, win.body); if (tab === 'week') league.show(document.getElementById('league')!);
+    firm().head(win.box, 'Contracts'); win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Pages' }, ...TABS.map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => turn(k) })))); if (tab === 'contracts') contracts(); else if (tab === 'campaign') campaign(); else if (tab === 'company') company(); else community();
   };
-  const tick = () => { const now = dayOf(), c = document.getElementById('board-clock'); if (now !== day) { day = now; if (tab === 'contracts' || tab === 'week') paint(); } else if (c && c.textContent !== left()) c.textContent = left(); };
+  const tick = () => { const now = dayOf(), c = document.getElementById('board-clock'), o = document.getElementById('board-online'), said = sayOnline(); if (o && said && o.textContent !== said) { o.textContent = said; document.getElementById('board-dot')?.classList.remove('off'); } if (now !== day) { day = now; if (tab === 'contracts' || tab === 'company') paint(); } else if (c && c.textContent !== left()) c.textContent = left(); };
   win.box.addEventListener('close', () => { clearInterval(timer); hooks.orders.drop(); }); firm().on(() => { if (win.box.open) paint(); void league.renamed(); });
   addEventListener('storage', (e) => { if ((e.key === CAREER_KEY || e.key === CAMPAIGN_KEY) && win.box.open) paint(); });
   return {
-    /** While an order of the campaign is on the bench, the window opens at the campaign. `at`: the order whose card gets the focus. While it is still being drawn up the card itself has it, and then its button. */
-    open(to: BoardTab = missionOf(hooks.now().code) ? 'campaign' : 'contracts', at = '') { tab = to; day = dayOf(); typed = null; rows.clear(); paint(); win.open(); if (tab === 'campaign') win.body.querySelector('.stage[open]')?.scrollIntoView({ block: 'nearest' }); clearInterval(timer); timer = window.setInterval(tick, 5000); firm().first(() => { const box = at ? win.body.querySelector<HTMLElement>(`.deal[data-code='${at}']`) : null, go = (box ?? win.body).querySelector<HTMLElement>(box ? 'button:not(:disabled)' : '.deal button:not(:disabled)'); if (box && !go) box.tabIndex = -1; (go ?? box)?.focus({ preventScroll: !box }); }); },
+    /** While an order of the campaign is on the bench, the window opens at the campaign. `to` may be an older name of a page: it leads to where that page is now. `at`: the order whose row is opened, and whose card gets the focus.
+     * While it is still being drawn up the card itself has it, and then its button. The first time that the contracts are asked for after the ninth delivery of the campaign, the window opens at the page that closes it. */
+    open(to: BoardTab = missionOf(hooks.now().code) ? 'campaign' : 'contracts', at = '') {
+      const p = placeOf(to, !!SERVICE); tab = p.page === 'contracts' && endDue() ? 'campaign' : p.page; part = p.part ?? ''; who = !!p.online; more = null; endOpen = false; day = dayOf(); typed = null; rows.clear(); shown.clear(); if (at) shown.add(at); if (!career().done.length) shown.add(CONTRACT.code); /* a newcomer sees the first contract in full */
+      paint(); win.open(); settle(); if (tab === 'campaign') win.body.querySelector('.stage[open]')?.scrollIntoView({ block: 'nearest' }); if (at) unfold(at); clearInterval(timer); timer = window.setInterval(tick, 5000);
+      firm().first(() => { const box = at ? win.body.querySelector<HTMLElement>(`.deal[data-code='${at}']`) : null, go_ = (box ?? win.body).querySelector<HTMLElement>(box ? '.row > button:not(:disabled)' : '.deal > .row > button:not(:disabled)'); if (box && !go_) box.tabIndex = -1; (go_ ?? box ?? win.top.querySelector<HTMLElement>('[aria-pressed=true]'))?.focus({ preventScroll: !box }); }); // with no card in sight, the page that is open has it
+    },
     /** The page from which a motor came to the range. */ visit(g: Guest) { this.open('week'); league.visit(g); },
     close: win.close, career, keep, /** Sends a delivered motor to the weekly table. The words for the debrief, or null. */ league: league.deliver,
     /** The date of the daily contract that a code is, if it is that of today or, just after midnight, of yesterday. */
