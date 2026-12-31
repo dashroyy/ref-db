@@ -21,9 +21,9 @@ import PlateCurl from '../../../components/PlateCurl.astro';
 ## Why this matters
 
 The process decides more than the cost. It decides the properties of the material (grain flow, porosity, residual
-stress), the tolerance and finish that the shop holds without extra work, the inspection that the part needs, and
-the lead time. A drawing that ignores the process can ask for a tolerance that only grinding holds on a feature that a
-forging leaves rough, or for an internal passage that no tool can reach.
+stress), and the tolerance and finish that the shop holds without extra work. It also decides the inspection that the
+part needs, and the lead time. A drawing that ignores the process can ask for a tolerance that only grinding holds, on a
+feature that a forging leaves rough. It can also ask for an internal passage that no tool can reach.
 
 Most of a motor is machined: closures, bosses, nozzle housings, joint rings. The material for these parts comes as
 plate, bar, forging or ring. Cases are welded from rolled sheet, flow formed, or wound in composite. Additive
@@ -31,8 +31,7 @@ manufacturing (AM) has a place where it removes joints or makes internal passage
 machinable part more expensively.
 
 <Analogy title="Carving and moulding">
-  A sculptor can carve a figure from a block of wood, or mould it in clay and fire it. Carving is quick to start but
-  wastes most of the block, and the grain of the wood runs straight through the arms and the neck, where it is weak.
+  A sculptor can carve a figure from a block of wood, or mould it in clay and fire it. Carving is quick to start but wastes most of the block. The grain of the wood runs straight through the arms and the neck, where the wood is weak.
   Moulding needs a mould, which costs time and money, but each figure after the first is cheap and the shape can be
   anything. Machining from bar, forging and casting are the same choice, made with steel.
 </Analogy>
@@ -49,7 +48,7 @@ machinable part more expensively.
   drawing where it matters.
 - **Rolled rings** give circumferential grain for flanges, joint rings and skirt rings.
 - **The allowables must be for the form that you buy.** A forging allowable does not apply to a part machined from
-  plate, and a thin-section allowable does not apply to a thick section, because the quench rate is lower. See
+  plate. A thin-section allowable does not apply to a thick section, because the quench rate is lower. See
   [Allowables](../../materials/allowables/) and [Material specification](../../materials/specification/).
 - **[Peripheral coarse grain](../../materials/specification/#peripheral-coarse-grain)** in some aluminium extrusions
   and forgings must be machined off loaded surfaces. Size the starting material for it
@@ -102,9 +101,9 @@ several parts and joints that one part can replace, lattices or topology-optimis
 candidates are simple prismatic parts, large flat sealing faces, high quantities, and parts with no route to
 qualification.
 
-**Laser powder bed fusion (LPBF) rules of thumb:**
+**General rules for laser powder bed fusion (LPBF):**
 
-- Surfaces steeper than about 45° from the build plate support themselves. Shallower down-facing surfaces need
+- Surfaces steeper than approximately 45° from the build plate support themselves. Shallower down-facing surfaces need
   supports, which leave marks and must be removed.
 - Horizontal holes up to approximately 6–8 mm build without support. Larger holes need a teardrop shape, or support,
   and machining.
@@ -119,13 +118,14 @@ internal features. The as-built surface (Ra 6–15 µm) has a large effect on fa
 surfaces.
 
 **Stress relieve the part before it comes off the plate.** Each layer shrinks as it cools, but it is joined to the
-colder material below it. Thus the top of the part stays in tension, and the base and the plate go into compression.
-The plate is bolted to the machine, so the part stays flat while it is on the plate, and a dimension measured there
-can look correct. Cut the part free and it curls. For AM Bench 2018, NIST built 75 mm bridges in IN625 and in 15-5 PH,
-cut them from the plate by EDM except at one end, and measured the free part. The parts were not stress relieved. At
-the first ridge the free end rose 1.28 mm (IN625) and 1.17 mm (15-5 PH). MSFC-SPEC-3717 (A4.1.3) says that the stress
-relief cycle is most commonly done before the parts come off the platform, while the platform and the supports hold
-them, and that this helps the parts keep their shape when the platform and the supports are removed.
+colder material below it. Thus the top of the part stays in tension, and the base and the plate go into compression. The
+plate is bolted to the machine, so the part stays flat while it is on the plate. Thus a dimension measured there can
+look correct. When you cut the part free, it curls. For AM Bench 2018, NIST built 75 mm bridges in IN625 and in 15-5 PH.
+NIST cut the bridges from the plate by EDM except at one end, and measured the free part. The parts were not stress
+relieved. At the first ridge the free end rose 1.28 mm (IN625) and 1.17 mm (15-5 PH). MSFC-SPEC-3717 (A4.1.3) says that
+the stress relief cycle is most commonly done before the parts come off the platform, while the platform and the
+supports hold them. It also says that this helps the parts keep their shape when the platform and the supports are
+removed.
 
 <PlateCurl />
 
@@ -142,8 +142,8 @@ them, and that this helps the parts keep their shape when the platform and the s
 Ti-6Al-4V by CT through a standard HIP cycle. The internal pores shrank below the resolution of the CT, approximately
 5 µm. Flaws connected to the surface stayed open: the argon goes into them, so it cannot push them shut. A gas pore does
 not close fully, because its argon stays in it. A β-anneal at 1035 °C after the HIP grew the largest pore back to
-18.6 µm (53.3 µm as built). Thus do a heat treatment that is hotter than the HIP before the HIP, machine the as-built
-surface off after it, and do the CT after the last hot step.
+18.6 µm (53.3 µm as built). Thus if a heat treatment is hotter than the HIP, do it before the HIP. Machine the
+as-built surface off after the HIP, and do the CT after the last hot step.
 
 <HipPores />
 
@@ -161,11 +161,12 @@ $$
 C = \frac{C_\text{tooling}}{N} + \text{BTF}\cdot m\cdot p + C_\text{process} + h\cdot r
 $$
 
-with $N$ the quantity, BTF the buy-to-fly ratio, $m$ the finished mass, $p$ the material price, $h$ the machining
-hours and $r$ the hourly rate. A route with tooling (a forging die, a casting pattern) is expensive at low quantity
-and cheaper at high quantity. The **break-even quantity** between a route $a$ without tooling and a route $b$ with
-tooling is the tooling cost of $b$ divided by the saving of $b$ on each part. For expensive materials such as titanium
-and nickel alloys, the buy-to-fly ratio is usually the largest term. See [Cost](../cost/) for setups, tolerances, inspection and the learning curve.
+with $N$ the quantity, BTF the buy-to-fly ratio, $m$ the finished mass, $p$ the material price, $h$ the machining hours
+and $r$ the hourly rate. A route with tooling (a forging die, a casting pattern) is expensive at low quantity and
+cheaper at high quantity. The **break-even quantity** compares a route $a$ without tooling and a route $b$ with tooling.
+It is the tooling cost of $b$ divided by the saving of $b$ on each part. For expensive materials such as titanium and
+nickel alloys, the buy-to-fly ratio is usually the largest term. See [Cost](../cost/) for setups, tolerances, inspection
+and the learning curve.
 
 ## Calculator
 
@@ -176,18 +177,18 @@ and nickel alloys, the buy-to-fly ratio is usually the largest term. See [Cost](
 The starting values in each tab of the calculator are the values of this example. The route costs are illustrative.
 
 1. **The tightest feature of the closure** is the nozzle seal bore: ⌀150 H8 (±0.0315 mm) and Ra 0.4 µm
-   ([Surface finish](../../drawing/surface-finish/#worked-example-the-surfaces-of-the-300-mm-motor)). In the **Process
-   screen**, the feature size of 150 mm makes the table tolerances 1.49 times wider. Grinding and honing hold the bore
-   as usual; turning, milling and EDM hold it only with care. Flow forming, forging, casting and AM hold it only after
-   machining. Thus the route is a forging or bar, turned, with the seal bore finish-turned under tool control or
-   honed.
+   ([Surface finish](../../drawing/surface-finish/#worked-example-the-surfaces-of-the-300-mm-motor)). In the
+   **Process screen**, the feature size of 150 mm makes the table tolerances 1.49 times wider. Grinding and honing hold
+   the bore as usual. Turning, milling and EDM hold it only with care. Flow forming, forging, casting and AM hold it
+   only after machining. Thus the route is a forging or bar, turned, with the seal bore finish-turned under tool control
+   or honed.
 2. **The cost.** The closure is D6AC, 6 kg finished, at £12/kg from the material library and £90/h. At 20 closures,
    **bar** costs approximately **£1,476** each, an investment casting £1,533, a forging £2,190 and LPBF £2,819. The
    casting is cheaper than bar above 22 parts, and the forging above 46 parts. At 200 parts, the forging costs £1,065.
-3. **The decision.** A cast pressure closure needs a casting factor, more inspection and a qualification of the
-   foundry, so the cost of the casting route is higher than the table shows. For a development batch of 20, buy bar
-   and machine it. For production, forge it: the grain then follows the boss, and the short-transverse properties at
-   the fillets are better.
+3. **The decision.** A cast pressure closure needs a casting factor, more inspection and a qualification of the foundry.
+   Thus the cost of the casting route is higher than the table shows. For a development batch of 20, buy bar and machine
+   it. For production, forge it: the grain then follows the boss, and the short-transverse properties at the fillets are
+   better.
 4. **A port manifold in AM.** The pressure transducer, the leak-check port and the vent of the aft closure use three
    fittings and two drilled cross-holes. One LPBF part in 316L or Ti-6Al-4V can replace them, with internal channels of
    ⌀3 mm and 150 mm long. In the **AM design check**: the channels have L/D 50, which is at the limit for removing the
@@ -199,7 +200,7 @@ The starting values in each tab of the calculator are the values of this example
 - **Typical capabilities.** Shops and machines differ. Use the capability data of your supplier, demonstrated on your
   material.
 - **Simple cost model.** No scrap, inspection, lead time or overhead, and one batch. Use quotes for decisions.
-- **AM rules of thumb.** They are for common metal powders on common machines. The qualified parameter set and the
+- **General rules for AM.** They are for common metal powders on common machines. The qualified parameter set and the
   design guide of your supplier give the real limits.
 - **No propellant processing.** The casting and curing of propellant are energetics processes, outside the scope of
   this site.

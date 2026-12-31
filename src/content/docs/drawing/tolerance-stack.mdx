@@ -84,10 +84,10 @@ $$
 - **RSS.** This method assumes that each part is independent, normal and centred, and that its tolerance is ±3σ. It
   increases only as the square root of the number of contributors. Thus it is much smaller on long stacks. Even when all
   the assumptions are correct, approximately 0.27% of assemblies are outside the RSS band.
-- **Which method to use.** This is a decision. Use the worst case when one failure is not acceptable and the assembly
-  check will not find it, when the quantity is small, or when you do not have process data for the statistics. A
-  statistical stack is applicable to many contributors, to large quantities, and to failures that an inspection finds
-  or that are acceptable at the predicted rate.
+- **Which method to use.** This is a decision. Use the worst case in each of these conditions: one failure is not
+  acceptable and the assembly check will not find it, the quantity is small, or you do not have process data for the
+  statistics. A statistical stack is applicable to many contributors, to large quantities, and to failures that an
+  inspection finds or that are acceptable at the predicted rate.
 
 <Adv label="Geometric tolerances, statistics, radial stacks, calculator and worked example">
 
@@ -126,8 +126,8 @@ across their tolerance, for example because of tool wear between resets, or beca
 these parts, $\sigma = t/\sqrt{3}$, which is 1.7 times the normal value. If you do not know the capability of the
 parts, a traditional allowance multiplies the RSS by 1.5 (Bender).
 
-**Monte Carlo.** Take a sample of each part from its distribution. Calculate the result with the real function, also
-if it is nonlinear (for example a squeeze as a percentage of the sampled section, or a vector sum). Then count the
+**Monte Carlo.** Take a sample of each part from its distribution. Calculate the result with the real function, even if
+it is nonlinear (for example a squeeze as a percentage of the sampled section, or a vector sum). Then count the
 failures. This method does not need a normal assumption, but it needs sufficient samples. To see a failure rate of 1 in
 10,000, use some hundred thousand samples. The result is only as good as the distributions that you use.
 
@@ -144,7 +144,7 @@ they use their part of the target first. Then share the remainder among the othe
 | Method | Weight of each row | Use it when |
 | --- | --- | --- |
 | Scale | The present tolerance | The present balance is correct and only the size of the tolerances must change |
-| By size | The ISO 286 tolerance factor $i = 0.45\sqrt[3]{D} + 0.001D$ of the size $D$ | The rows are made by similar processes. Each row gets about the same IT grade, so each process works equally hard |
+| By size | The ISO 286 tolerance factor $i = 0.45\sqrt[3]{D} + 0.001D$ of the size $D$ | The rows are made by similar processes. Each row gets approximately the same IT grade, so each process works equally hard |
 | Equal effect | $1/|s_i|$ | Each row must have the same effect on the result |
 
 With weights $w_i$, the worst-case allocation is $t_i = k\,w_i$ with $k = T_\text{free} / \sum |s_i| w_i$. The RSS
@@ -186,8 +186,8 @@ The calculator has four tabs:
   its radius, and a position at MMC can take its bonus. One table compares the worst case, RSS, Bender's 1.5 × RSS, the
   Cpk-based band and the Monte Carlo against your limits. You can also paste the rows as text, for example from a
   spreadsheet.
-- **Assemble and Budget views.** **Build assemblies** draws simulated assemblies one at a time: each part moves inside
-  its tolerance band, the result lands on the result line, and a histogram builds against the worst-case and RSS bands
+- **Assemble and Budget views.** **Build assemblies** draws simulated assemblies one at a time. Each part moves inside
+  its tolerance band, and the result lands on the result line. A histogram builds against the worst-case and RSS bands
   and your limits. **Run all** shows the full Monte Carlo. **Budget** shows the share of each row in the variance and in
   the worst case.
 - **Allocate.** Shares a target on the result among the rows, by one of the three methods above, and writes the new
@@ -228,20 +228,21 @@ added to the drawing:
    of the 100,000 Monte Carlo assemblies is below the minimum.
 4. **A possible cost saving.** Change the runout to the general tolerance of 0.2. The worst case is then **0.692 mm**.
    This is 9.2% at the end of life, which is below the minimum. RSS gives 0.819 mm, which passes. Nobody measures a
-   general tolerance, thus use a uniform distribution for the runout (“-0.1, 0.1, u”). The runout is then 74% of the
+   general tolerance. Thus use a uniform distribution for the runout (“-0.1, 0.1, u”). The runout is then 74% of the
    variance and the Cpk of the assembly decreases to 1.23. The normal estimate gives 1 assembly in 10,000 below the
-   minimum. The Monte Carlo of 100,000 assemblies finds one, by chance: the calculated rate is about 1 in 4 million. A
-   uniform part has no tails, and the normal approximation does not show this. One hit in a sample tells almost nothing
-   about so small a rate.
+   minimum. The Monte Carlo of 100,000 assemblies finds one, by chance: the calculated rate is approximately 1 in 4
+   million. A uniform part has no tails, and the normal approximation does not show this. One hit in a sample tells
+   almost nothing about such a small rate.
 5. **Decision: use the worst case and keep the 0.05.** At assembly, you cannot see a seal that has too little squeeze.
    Its failure causes a burn-through, and the quantity made is small. The statistics would accept a risk that the
    programme must not accept. The runout has no cost if the groove and the pilot are machined in one setup.
-6. **How much tolerance is there?** In the **Allocate** tab, the target is the distance from the nominal to the
-   minimum: $0.9885 - 0.74 = 0.2485$ mm. The O-ring section is fixed, because it is a bought part. It uses 0.130 mm of
-   the worst case, and 0.1185 mm is left for the machined rows. **Scale** gives a factor of **1.30**: every machined
-   tolerance can open by 30% and the worst case still passes. **By size** gives about IT8 on the bore, the pilot and the
+6. **How much tolerance is there?** In the **Allocate** tab, the target is the distance from the nominal to the minimum:
+   $0.9885 - 0.74 = 0.2485$ mm. The O-ring section is fixed, because it is a bought part. It uses 0.130 mm of the worst
+   case, and 0.1185 mm is left for the machined rows. **Scale** gives a factor of **1.30**: every machined tolerance can
+   open by 30% and the worst case still passes. **By size** gives approximately IT8 on the bore, the pilot and the
    groove root (± 0.042, ± 0.042 and ± 0.041 mm), and a runout of 0.07. The present drawing is tighter than necessary on
-   the pilot (± 0.020) and looser on the groove root (± 0.050). This is a cost decision for the supplier and the designer to make together.
+   the pilot (± 0.020) and looser on the groove root (± 0.050). This is a cost decision for the supplier and the
+   designer to make together.
 
 ### The nozzle alignment
 

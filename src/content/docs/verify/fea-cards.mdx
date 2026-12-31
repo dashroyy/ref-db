@@ -20,10 +20,10 @@ import Adv from '../../../components/Adv.astro';
 
 ## Why this matters
 
-You can see a bad mesh. You cannot see a bad material card. Some examples are a density in incorrect units, a Poisson's
-ratio of 0.49 for propellant, an engineering stress–strain curve entered as true values, or a temperature table that
-stops below the operating temperature. Each of these runs, converges and gives smooth, plausible contours. Card errors
-are some of the most frequent errors in finite-element work, and some of the easiest to find.
+You can see a bad mesh. You cannot see a bad material card. These are examples: a density in incorrect units, a
+Poisson's ratio of 0.49 for propellant, an engineering stress–strain curve entered as true values, or a temperature
+table that stops below the operating temperature. Each of these runs, converges and gives smooth, plausible contours.
+Card errors are some of the most frequent errors in finite-element work, and some of the easiest to find.
 
 Each card is also a set of decisions. Which data? On which basis (typical or minimum)? At which temperature and rate?
 In which form (elastic, plastic, orthotropic, hyperelastic or viscoelastic)? A motor model needs all of them: a steel
@@ -134,7 +134,7 @@ $$
 - **Hyperelastic forms** (neo-Hookean with $C_{10} = G/2$ and $D_1 = 2/K$, Mooney–Rivlin, Ogden) are fitted to
   uniaxial, planar and equibiaxial tests together. A fit to one test only can become unstable in a different mode.
   Check the stability over the strain range of the model.
-- **Viscoelastic.** Stiffness depends on rate and temperature, thus a card is for one load case. Time-dependent loads
+- **Viscoelastic.** Stiffness depends on rate and temperature. Thus a card is for one load case. Time-dependent loads
   need a Prony series and a shift function (see [Viscoelasticity](../../fundamentals/viscoelasticity/)). Thermal loads
   need the stress-free temperature ([Propellant grain](../../motor/propellant-grain/)).
 - **Use hybrid (mixed) elements.** Usual elements lock when the material is almost incompressible, and they are much
@@ -245,8 +245,8 @@ constants and the expansion coefficients are illustrative.
    ([Propellant grain](../../motor/propellant-grain/)). Thus $\nu = 0.499829$, $G = 1.20$ MPa, $C_{10} = 0.600$ MPa and
    $D_1 = 5.7 \times 10^{-4}$ MPa⁻¹. An estimated $\nu = 0.49$ gives $K = 60$ MPa, which is **58 times too soft** in
    volume. At 10 MPa, the volume of the grain would decrease by 16.7%, not 0.29%. The ignition-strain term that uses
-   $p/K$ on the grain page would be $10/60$, not $10/3500$, and the predicted bore strain would increase from 5.7% to
-   71%. If you round in the other direction, to 0.4999, $K$ is 1.7 times too stiff.
+   $p/K$ on the grain page would be $10/60$, not $10/3500$. The predicted bore strain would increase from 5.7% to 71%.
+   If you round in the other direction, to 0.4999, $K$ is 1.7 times too stiff.
 5. **Aluminium closure, thermal values.** After burnout, heat goes back into an aluminium closure and it gets to
    150 °C. The instantaneous $\alpha$ increases from $21 \times 10^{-6}$/K at −50 °C to $25 \times 10^{-6}$/K at
    150 °C. The closure is assembled at 20 °C, and this is the reference temperature. The secant coefficient to 150 °C
