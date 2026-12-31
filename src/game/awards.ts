@@ -8,7 +8,7 @@
 // The first look of all counts what was done before there were achievements: quietly, with one notice for all of it. After that each new one gets a notice of its own, in a corner, for a few seconds.
 // A notice never lies on a count or a firing: it waits until that is over, and one that is up goes at once and comes again afterwards. No more than two are up, and the strip that says what to do next is never covered.
 
-import { AWARDS, AWARDS_KEY, GROUPS, NOTE_S, STATE_KEYS, grant, heldText, hotNow, mayShow, noteSpot, notesOf, readHeld, sayDay, sayHeld, stateOf, type Award, type Held, type Note } from '../lib/game/awards.ts';
+import { AWARDS, AWARDS_KEY, GROUPS, NOTE_S, STATE_KEYS, grant, heldText, hotNow, mayShow, NOTE_TALL, noPlace, noteSpot, notesOf, readHeld, sayDay, sayHeld, stateOf, type Award, type Held, type Note } from '../lib/game/awards.ts';
 import { BOX, blankOf, patchOf } from '../lib/game/awardpatch.ts';
 import { dayOf } from '../lib/game/career.ts';
 import { EGG_KEY, TALLY_KEY } from '../lib/game/eggs.ts';
@@ -66,7 +66,9 @@ const waiting: Note[] = [], up: { note: Note; box: HTMLElement; timer: number }[
 /** Less movement: the player asked for it in Settings, or the device does. Then a notice fades and does not slide. */
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.getElementById('b-calm')?.getAttribute('aria-pressed') === 'true' || document.documentElement.classList.contains('motion-off');
 /** A count, a firing or the firing of a batch has the picture. */
-const hot = () => { const rack = document.getElementById('batch'); return hotNow(document.body.dataset, rack && { hidden: rack.hidden, done: rack.dataset.done }); };
+const hot = () => { const rack = document.getElementById('batch'); return hotNow(document.body.dataset, rack && { hidden: rack.hidden, done: rack.dataset.done }) || covered(); }; // or what the player has just opened leaves no place for a notice: then it waits as well
+/** What the player has just opened leaves no place for a notice (noPlace): a window that fills the page, and on a phone the list of Settings or a list of options. */
+const covered = () => { const win = topWindow(), strip = document.getElementById('path'); return noPlace({ h: innerHeight, under: strip && !strip.hidden ? strip.getBoundingClientRect().bottom : 0, tall: Math.max(NOTE_TALL, stack?.getBoundingClientRect().height ?? 0), phone: phone(), win: win?.getBoundingClientRect(), settings: !!document.getElementById('settings')?.hasAttribute('open'), list: !!document.body.dataset.pick }); };
 function tell(n: Note) { waiting.push(n); pump(); }
 /** Where the notices stand (noteSpot of lib/game/awards.ts): in the corner of the 3D picture, under the strip that says what to do; beside a small window, and in the lower corner of one that fills the page; under the rack while the report of a batch is on the page. */
 const topWindow = () => [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop() ?? null;
@@ -78,6 +80,7 @@ function place() {
 function show(note: Note) {
   if (!stack) { stack = h('div', { id: 'aw-notes', role: 'status', 'aria-live': 'polite' }); stack.setAttribute('popover', 'manual'); document.body.append(stack); addEventListener('resize', place); addEventListener('scroll', place, { passive: true }); }
   const box = h('div', { className: 'aw-note' }, h('div', { className: `aw-of${note.of.length > 1 ? ' many' : ''}` }, ...note.of.map((q) => patch(q, true, note.of.length > 1 ? 52 : 60))), h('div', {}, h('small', {}, note.of.length > 1 ? 'Achievements' : 'Achievement'), h('b', {}, note.name), h('span', {}, note.say)));
+  box.title = 'Press to send it away'; box.onclick = () => drop(box); /* a notice can lie on a key for its six seconds: a press sends it away */
   stack.append(box); raise(); place(); cue('award'); if (!tending) tending = window.setInterval(tend, 300);
   box.animate?.(still() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, translate: '2.4rem 0' }, { opacity: 1, translate: '0 0' }], { duration: still() ? 300 : 260, easing: 'ease-out' });
   up.push({ note, box, timer: window.setTimeout(() => drop(box), NOTE_S * 1000) });
@@ -87,7 +90,7 @@ function raise(again_ = false) {
   if (!stack) return; try { if (again_ && stack.matches(':popover-open')) stack.hidePopover(); if (!stack.matches(':popover-open')) stack.showPopover(); } catch { /* an older browser: they lie on the page, under an open window */ } over = topWindow();
 }
 /** While notices are up: a window has opened or closed, or the report of a batch has come, so they move to their place beside it. */
-function tend() { if (!up.length && !leaving) { clearInterval(tending); tending = 0; return; } if (topWindow() !== over) raise(true); place(); /* a report may have come or gone under them too */ }
+function tend() { if (!up.length && !leaving) { clearInterval(tending); tending = 0; return; } if (up.length && covered()) return pump(); /* something has opened under them: they go, and come again when it is shut */ if (topWindow() !== over) raise(true); place(); /* a report may have come or gone under them too */ }
 /** A notice goes. `back`: a count has begun, so it goes at once and waits to come again. */
 function drop(box: HTMLElement, back = false) {
   const i = up.findIndex((q) => q.box === box); if (i < 0) return; const [q] = up.splice(i, 1); clearTimeout(q.timer); if (back) waiting.unshift(q.note);

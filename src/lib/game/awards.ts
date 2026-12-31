@@ -7,6 +7,7 @@
 //   notesOf(look)            the notices of a look: ONE for all earlier work, and from then on one for each new achievement
 //   hotNow, mayShow          how many notices may come up now: none while a count or a firing has the picture, and never more than two
 //   noteSpot                 where they stand: never on the medal of a report, and not on the buttons of a small window
+//   noPlace                  whether what the player has just opened leaves no place for them: then they wait
 //
 // A rule reads a store that is there already wherever one is. Only what nothing records (a firing watched, the infrared view, a film of the plan) is counted, by found.ts.
 // The hidden ones come from EGGS (eggs.ts): one for each, with the egg's own name and sentence, and one for all of them. Two more are hidden because they would give away the 3D-print files.
@@ -217,6 +218,16 @@ export function noteSpot(v: { w: number; h: number; stage: Edges; win?: Edges | 
   }
   if (v.floor) return v.phone ? { left: 8, right: 8, top: null, bottom: 8 } : { left, right, top: null, bottom: Math.max(8, v.h - Math.min(v.floor.bottom, v.h) + gap) };
   return { left, right, top: Math.max(8, v.under + 8, Math.min(v.stage.top + gap, v.h - 160)), bottom: null };
+}
+/** GAME: about the height of one notice, px, before it is on the page. */
+export const NOTE_TALL = 96;
+/**
+ * Is there no place for a notice that is free of what the player has just opened? Then it waits until that is shut, and one that is up goes and comes again. A notice lay on the first block of Settings on a phone, on the
+ * first rows of a list of options, and on a key of a window that fills the page: in its lower corner, where noteSpot puts it when nothing else is free. `win`: the window that is open, `settings`: the list of
+ * Settings is open, `list`: a list of options lies over the rows. On a wide screen neither of the two lists is where the notices stand. The report of a batch is no such thing: what it earned is told while it is read.
+ */
+export function noPlace(v: { h: number; under: number; tall: number; phone: boolean; win?: Edges | null; settings?: boolean; list?: boolean }): boolean {
+  if (v.phone && (v.settings || v.list)) return true; if (!v.win) return false; const need = v.tall + 2 * (v.phone ? 8 : 12); return v.h - v.win.bottom < need && v.win.top - v.under < need;
 }
 /** How many of those that wait may come up now. `hot`: something has the picture, and nothing may lie on it; they wait until it is over. */
 export const mayShow = (v: { waiting: number; shown: number; hot: boolean }) => (v.hot ? 0 : Math.max(0, Math.min(v.waiting, MOST_NOTES - v.shown)));
