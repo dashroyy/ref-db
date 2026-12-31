@@ -25,6 +25,7 @@ import { firm } from './company.ts';
 import { netOf, type Money } from '../lib/game/company.ts';
 import { phone } from './size.ts';
 import { reportScale } from './scalebar.ts';
+import { sameName } from '../lib/game/linenames.ts';
 import { ASK_SAMPLE, AT_STAKE, SAMPLES } from '../lib/game/schools.ts';
 import { CONTRACT } from '../lib/game/contract.ts';
 import { medalAhead, type Loss, type Moment, type Step } from '../lib/game/next.ts';
@@ -82,8 +83,9 @@ export function makeRack(box: HTMLElement, hooks: RackHooks) {
     cells.forEach((c, k) => { c.setAttribute('aria-pressed', String(k === i)); c.tabIndex = k === i ? 0 : -1; }); const s = shots[i]; if (!s || !lot) { unit.replaceChildren(); return; } if (focus) cells[i].focus();
     const f = s.result?.firing, cell = (a: string, b: string, bad = false) => h('div', { className: bad ? 'bad' : '' }, h('dt', {}, a), h('dd', {}, b)), t = s.end === 'undelivered' ? null : (stories[i] ??= explain(lot.design, s.unit, s.result!, lot.basis)), shut = sealed(i), heading = s.end === 'burst' && !shut ? `Burst, ${lower(t!.title)}` : ENDS[s.end][0];
     const step = (by: number, text: string, name: string) => h('button', { type: 'button', textContent: text, 'aria-label': name, disabled: i + by < 0 || i + by >= shots.length, onclick: () => { pick(i + by); unit.querySelector<HTMLElement>(by < 0 ? '.to button:first-child' : '.to button:last-child')?.focus({ preventScroll: true }); } });
+    const simple = document.body.dataset.depth === 'simple'; // one name for one thing: in Simple the contract's word (linenames.ts)
     unit.dataset.end = s.end; unit.replaceChildren(h('div', { className: 'head' }, h('h3', {}, `Motor ${i + 1}: ${lower(heading)}`), h('div', { className: 'to' }, step(-1, '‹', 'The motor before'), step(1, '›', 'The next motor'))),
-      ...(f ? [h('dl', { className: 'figures' }, cell('Fired at', degrees(s.tempC)), cell('Peak pressure', `${f.peak.toFixed(1)} MPa`, !!f.burst), cell('Impulse', `${(f.impulse / 1e3).toFixed(1)} kN·s${s.end === 'short' ? `, ${gapOf(lot, s)} short` : ''}`, f.impulse < lot.order.impulse), cell(f.burst ? 'Burst after' : 'Action time', `${(f.burst ? f.burst.t : f.action).toFixed(2)} s`, !!f.burst))] : []),
+      ...(f ? [h('dl', { className: 'figures' }, cell('Fired at', degrees(s.tempC)), cell(sameName('Peak pressure', simple), `${f.peak.toFixed(1)} MPa`, !!f.burst), cell(sameName('Impulse', simple), `${(f.impulse / 1e3).toFixed(1)} kN·s${s.end === 'short' ? `, ${gapOf(lot, s)} short` : ''}`, f.impulse < lot.order.impulse), cell(f.burst ? 'Burst after' : sameName('Action time', simple), `${(f.burst ? f.burst.t : f.action).toFixed(2)} s`, !!f.burst))] : []),
       ...(f && !f.burst ? [h('p', { className: 'hint', id: 'unit-read' }, gaugeLine(hooks.read(lot, s)))] : []),
       ...(shut ? causeCard(files[i]!, { bb: lot.basis.bb, seed: 1000 * lot.order.seed + i + 1, no: i + 1, say: (b) => answer(i, b) }) : files[i] && said[i] ? verdictOf(files[i]!, said[i]!.said, i, said[i]!.now) : t && !files[i] && files.some(Boolean) && !known.get(lot)?.has(i) ? [h('p', { className: 'hint' }, 'The evidence on this one points two ways, or nowhere. That would be no fair question, so the report tells it.')] : []),
       ...(shut ? [] : s.unit.notes).map((n) => h('p', { className: 'hint' }, `In the shop: ${lower(n)}`)),

@@ -22,6 +22,7 @@ import { atLeastOne, chanceWord, percent, pounds } from './making.ts';
 import { wordFor } from './most.ts';
 import type { MotorDesign } from './motor.ts';
 import { moversOf, type Place } from './places.ts';
+import { SCORE_NAMES } from './linenames.ts';
 import type { Plan } from './plan.ts';
 import { DEAR } from './risk.ts';
 import { sentBack, tooMany, worstOf, type LineKey } from './score.ts';
@@ -63,9 +64,9 @@ const LOSSES: Record<Lost['key'], { by: string; to: string; rows?: 'look' | 'cha
   flaw: { by: 'a flaw in the case', to: 'flaws in the case', rows: 'look', do: 'These rows look for it' }, charge: { by: 'a fault in the charge', to: 'faults in the charge', rows: 'charge', do: 'These rows look for it' }, undelivered: { by: 'cases that fail their test', to: 'failed case tests', rows: 'proof', do: 'These rows set the test' },
   design: { by: 'too little margin', to: 'too little margin' }, heat: { by: 'heat through the insulation', to: 'too much heat' }, short: { by: 'too little push', to: 'too little push' },
 };
-/** On the first contract, before the range: the line of the score in which most points are still open, by the name that the report gives it (decided.ts). It names no row and no direction. */
-const OPEN: Record<LineKey, string> = { mass: 'Most points are still open in the weight, which is set on Design. Or go to the range.', cost: 'Most points are still open in the cost: each row shows its price. Then go to the range.', days: 'Most points are still open in the days: each row shows its days. Then go to the range.', reliability: 'Most points are still open in the motors lost: each row shows them. Then go to the range.' };
-const LEFT: Record<LineKey, string> = { mass: 'weight', cost: 'cost', days: 'delivery', reliability: 'failures' };
+/** On the first contract, before the range: the line of the score in which most points are still open, by its name on the contract's card (SCORE_NAMES). It names no row and no direction. */
+const OPEN: Record<LineKey, string> = { mass: 'Most points are still open in the weight, which is set on Design. Or go to the range.', cost: 'Most points are still open in the cost: each row shows its price. Then go to the range.', days: 'Most points are still open in the delivery: each row shows its days. Then go to the range.', reliability: 'Most points are still open in the failures: each row shows the motors lost. Then go to the range.' };
+const LEFT: Record<LineKey, string> = SCORE_NAMES; // the names of the contract's card (linenames.ts)
 const before = (s: Step) => STEPS.slice(0, STEPS.findIndex((q) => q.key === s)).map((q) => q.key), one = (n: number, a: string) => `${n} ${a}${n === 1 ? '' : 's'}`;
 
 export function pathOf(h: Here): Now {
