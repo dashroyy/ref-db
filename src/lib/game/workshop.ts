@@ -9,6 +9,9 @@
 //
 // A machine makes nothing possible that was not possible before: every motor may be built from the first day. It makes the same motor cheaper, sooner or surer.
 // Every price and every factor here is a game value, tried on 60 orders: with all of them the same bid gains 10 to 15 points (tests/game-workshop.test.ts).
+// The cheap end was set anew in January 2027 (w77, on 180 delivered motors of levels 1 to 3): the jigs are the cheapest and work on every motor (1.6 points and £8,500 a batch in the middle, where they gave 0.5
+// and £2,500, so they pay for themselves in three batches), the second insulating bay follows (0.8 points and £3,600, from 0.3 and £950), and the rig and the tank, which only work for a plan with a proof test
+// or an ultrasonic look, save more where they work. What they gain is in pounds: their days are as they were, or all machines together would be a gift. The dear machines are as they were.
 
 import { billOf, type Bill } from './cost.ts';
 import { by, type Floor, type Lever } from './floor.ts';
@@ -28,15 +31,15 @@ export const HALLS: { key: HallKey; name: string; size: number }[] = [{ key: 'fi
 /** `about`: what it is. `until`: how the work is done without it. `needs`: the machine that has to be there first. `route`: it works on these cases alone. */
 export interface Machine { key: string; name: string; hall: HallKey; price: number; about: string; until: string; needs?: string; route?: RouteKey; by: Partial<Record<Lever, number>> }
 export const MACHINES: Machine[] = [
-  { key: 'rig', name: 'Proof test rig', hall: 'first', price: 22000, about: 'A pit with a pump and its fittings. A rig is no longer built for each contract.', until: 'A rig is built for each contract that asks for one.', by: { '£rig': 0.2, '£proof': 0.6, 'd.proof': 0.6 } },
-  { key: 'jigs', name: 'Assembly jigs', hall: 'first', price: 28000, about: 'Cradles and frames that hold a motor while it is put together.', until: 'Every motor is lined up by hand.', by: { '£assembly': 0.94, 'd.fit': 0.95 } },
-  { key: 'tank', name: 'Ultrasonic tank', hall: 'first', price: 34000, about: 'The case turns under water, and the probe reads all of the wall. It finds smaller flaws than a probe held by hand.', until: 'The probe is held by hand.', by: { '£look.ut': 0.5, 'd.look.ut': 0.7, 'sees.ut': 0.94 } },
+  { key: 'rig', name: 'Proof test rig', hall: 'first', price: 30000, about: 'A pit with a pump and its fittings. A rig is no longer built for each contract.', until: 'A rig is built for each contract that asks for one.', by: { '£rig': 0.1, '£proof': 0.3, 'd.proof': 0.5 } },
+  { key: 'jigs', name: 'Assembly jigs', hall: 'first', price: 22000, about: 'Cradles and frames that hold a motor while it is put together.', until: 'Every motor is lined up by hand.', by: { '£assembly': 0.8, 'd.fit': 0.95 } },
+  { key: 'tank', name: 'Ultrasonic tank', hall: 'first', price: 34000, about: 'The case turns under water, and the probe reads all of the wall. It finds smaller flaws than a probe held by hand.', until: 'The probe is held by hand.', by: { '£look.ut': 0.3, 'd.look.ut': 0.7, 'sees.ut': 0.94 } },
   { key: 'bench', name: 'Second welding bench', hall: 'first', price: 58000, route: 'weld', about: 'With a head that follows the seam by itself. Two cases are welded side by side, and fewer seams have a flaw.', until: 'One bench, and a torch in the hand.', by: { '£work.weld': 0.93, 'd.case.weld': 0.94, 'flaws.weld': 0.92, '£repair': 0.7, 'd.repair': 0.8 } },
   { key: 'lathe', name: 'Large lathe', hall: 'cases', price: 65000, about: 'It takes a whole case, and holds it at both ends. It turns the closures too.', until: 'The work waits for a lathe that others use as well.', by: { '£work.bar': 0.9, 'd.case.bar': 0.9, 'scatter.bar': 0.7, '£closures': 0.88 } },
   { key: 'tools', name: 'Tool room', hall: 'cases', price: 95000, about: 'The tools of a batch, for its cases and for its ports, are made in the house.', until: 'Tools are ordered from outside.', by: { '£tools': 0.85, 'd.tools': 0.93, 'd.core': 0.9 } },
   { key: 'wind', name: 'Winding machine', hall: 'cases', price: 260000, route: 'wound', about: 'A machine of your own, with a stand on which the cases cure and wait without a knock.', until: 'Cases are wound on a hired machine.', by: { '£tool.wound': 0.75, 'd.tool.wound': 0.9, '£work.wound': 0.92, 'd.case.wound': 0.92, 'flaws.wound': 0.9 } },
   { key: 'flow', name: 'Flow-forming machine', hall: 'cases', price: 340000, route: 'flow', about: 'Three rollers on a bed of your own. The mandrels, the round formers that a tube is rolled out on, stay from one contract to the next.', until: 'Cases are formed on a hired machine.', by: { '£tool.flow': 0.75, 'd.tool.flow': 0.92, '£work.flow': 0.92, 'd.case.flow': 0.92, 'flaws.flow': 0.9 } },
-  { key: 'liner', name: 'Second insulating bay', hall: 'casting', price: 48000, about: 'Two cases are insulated at the same time.', until: 'One case after the other.', by: { '£lining': 0.92, 'd.line': 0.92 } },
+  { key: 'liner', name: 'Second insulating bay', hall: 'casting', price: 40000, about: 'Two cases are insulated at the same time.', until: 'One case after the other.', by: { '£lining': 0.7, 'd.line': 0.92 } },
   { key: 'xray', name: 'X-ray bay', hall: 'casting', price: 90000, about: 'A room with thick walls and a source of your own, for cases and for charges.', until: 'Cases and charges are sent away to be X-rayed.', by: { '£look.rt': 0.7, 'd.look.rt': 0.75 } },
   { key: 'plate', name: 'Digital detector', hall: 'casting', price: 140000, needs: 'xray', about: 'In the place of film in the X-ray bay. It shows a smaller difference in thickness, so it finds shallower flaws in a case.', until: 'The bay works with film.', by: { '£look.rt': 0.9, 'sees.rt': 0.95 } },
   { key: 'house', name: 'Second casting house', hall: 'casting', price: 420000, about: 'More of a batch is under way at the same time.', until: 'One house for all charges.', by: { 'd.cast': 0.94 } },
@@ -131,4 +134,29 @@ export function withMachines(lot: { design: MotorDesign; basis: { charge: number
   const floor = floorOf(owned), n = working(owned).length; if (!floor || !n) return null; const tens = (v: number) => Math.round(v / 10) * 10, sum = (b: Bill) => tens(b.rows.reduce((s, r) => s + Math.round(r.once + r.each * qty), 0) + Math.round(b.rework)) + tens(lost * b.each);
   const own = billOf(lot.design, massOf(lot.design, lot.basis.charge).parts, lot.basis.charge, qty, lot.made.shop, floor), was = sum(lot.made.bill), is = sum(own), saves = was - is, mine = n === 1 ? 'your machine' : `your ${n} machines`, pounds = (v: number) => `£${v.toLocaleString('en-GB')}`;
   return { n, was, is, saves, says: saves >= 10 ? `With ${mine} the same batch would have cost ${pounds(is)} instead of ${pounds(was)}: ${pounds(saves)} less. ${where} is made in the standard shop; in the other contracts ${n === 1 ? 'it counts' : 'they count'}.` : `With ${mine} this batch would have cost the same: ${n === 1 ? 'it does not work' : 'none of them works'} on a motor like this one. ${where} is made in the standard shop; in the other contracts ${n === 1 ? 'it counts' : 'they count'}.` };
+}
+
+// ---- what the machines saved, and which one to buy next ----
+
+/** A batch that the player's own machines made (an offer, the contract of the day): what the very same motors and the same work would have cost in the standard shop, and so what the machines saved. The report says it once for each batch.
+ * Whole £10. Null without a machine that works. */
+export function savedBy(lot: { design: MotorDesign; basis: { charge: number }; made: { bill: Bill; shop: Shop } }, qty: number, lost: number, owned: readonly string[]): { n: number; std: number; own: number; saves: number; says: string } | null {
+  const n = working(owned).length; if (!floorOf(owned) || !n) return null; const tens = (v: number) => Math.round(v / 10) * 10, sum = (b: Bill) => tens(b.rows.reduce((s, r) => s + Math.round(r.once + r.each * qty), 0) + Math.round(b.rework)) + tens(lost * b.each);
+  const plain = billOf(lot.design, massOf(lot.design, lot.basis.charge).parts, lot.basis.charge, qty, lot.made.shop), std = sum(plain), own = sum(lot.made.bill), saves = std - own, mine = n === 1 ? 'Your machine' : `Your ${n} machines`, pounds = (v: number) => `£${v.toLocaleString('en-GB')}`;
+  return { n, std, own, saves, says: saves >= 10 ? `${mine} saved ${pounds(saves)} on this batch: in the standard shop it would have cost ${pounds(std)}, and it cost ${pounds(own)}.` : `${mine} saved nothing on this batch: ${n === 1 ? 'it does not work' : 'none of them works'} on a motor like this one.` };
+}
+/** How many of the motors that were delivered last the advice looks at, and the least that a machine has to have saved on them to be named, £. */
+export const LAST = 5, WORTH_NAMING = 1000;
+export interface Buy { key: string; saves: number; of: number; says: string }
+/**
+ * The machine to buy next, for this player: of those that can be bought (not owned, and the one that it needs is there), the one that would have saved the most for its price on the motors that were delivered last.
+ * So a player who never proof tests is not sent to the rig, and one who welds is shown the bench. `costOf`: £ for one motor of such a batch on paper, with these machines. Null with no delivered motor, or where no machine would have saved £1,000 on them.
+ */
+export function bestBuy(owned: readonly string[], past: readonly { d: MotorDesign; qty: number }[], costOf: (d: MotorDesign, qty: number, owned: readonly string[]) => number): Buy | null {
+  const last = past.slice(-LAST), have = owned.filter((k) => machineOf(k)); if (!last.length) return null; let best: Buy | null = null, rate = 0; const was = last.map((q) => costOf(q.d, q.qty, have));
+  for (const m of MACHINES) {
+    if (have.includes(m.key) || (m.needs && !have.includes(m.needs))) continue; const saves = Math.round(last.reduce((s, q, i) => s + (was[i] - costOf(q.d, q.qty, [...have, m.key])) * q.qty, 0) / 100) * 100;
+    if (saves >= WORTH_NAMING && saves / m.price > rate) { rate = saves / m.price; best = { key: m.key, saves, of: last.length, says: `Best buy for you: on your last ${last.length === 1 ? 'contract' : `${last.length} contracts`} it would have saved £${saves.toLocaleString('en-GB')}.` }; }
+  }
+  return best;
 }
