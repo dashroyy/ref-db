@@ -22,11 +22,11 @@ import Problems from '../../../components/Problems.astro';
 
 ## Why this matters
 
-The case is usually the heaviest inert part of a solid motor. Each kilogram of case is a kilogram of propellant that
-the motor cannot carry. The **propellant mass fraction** (propellant mass divided by total motor mass) is the hardware
+The case is usually the heaviest inert part of a solid motor. Each kilogram of case is a kilogram of propellant that the
+motor cannot carry. The **propellant mass fraction** (propellant mass divided by total motor mass) is the hardware
 parameter with the largest effect on performance. Thus case sizing is a balance. The case must be light enough to give
-performance, and strong enough to never fail, because there is no leak warning and there is an energetic payload
-inside.
+performance. It must also be strong enough to never fail, because there is no leak warning and there is an energetic
+payload inside.
 
 ## The intuition: why cylinders split lengthwise
 
@@ -48,9 +48,9 @@ $$
 $$
 
 A **sphere** has no "long direction". All cuts are the same as cut B. Thus its wall stress is $p\,r/2t$ in all
-directions. This is why a hemispherical dome needs only **half the wall** of the cylinder that it closes, and why the
-sphere is the lightest possible pressure vessel. Domes are bubbles. Flat closures are plates in bending, and they are
-heavy.
+directions. This is why a hemispherical dome needs only **half the wall** of the cylinder that it closes. It is also why
+the sphere is the lightest possible pressure vessel. Domes are bubbles. Flat closures are plates in bending, and they
+are heavy.
 
 <Adv label="Animation: why a flat head compresses its knuckle">
 
@@ -137,9 +137,9 @@ checks the through crack that it becomes, with bulging and plastic collapse.
   their strength increases. This moves you towards the balloon.
 </Analogy>
 
-This is only a screening check. Real fracture-control plans use solutions for surface cracks and embedded cracks,
-measured toughness at the correct orientation, temperature and thickness, and a crack-growth analysis over the pressure
-history of the motor.
+This is only a screening check. Real fracture-control plans use solutions for surface cracks and embedded cracks. They
+use measured toughness at the correct orientation, temperature and thickness. They also include a crack-growth analysis
+over the pressure history of the motor.
 
 <Adv label="Calculator and worked example: the 300 mm D6AC case">
 
@@ -147,8 +147,8 @@ history of the motor.
 
 <CaseSizingCalc />
 
-When the factors are entered, the table under the calculator sizes the same case in every material of the list and
-ranks them by case mass, with the wall, what governs it, the leak-before-break screen and the maximum service
+When you enter the factors, the table under the calculator sizes the same case in every material of the list. It ranks
+the materials by case mass, and gives the wall, what governs it, the leak-before-break screen and the maximum service
 temperature. Mass is the first filter, not the decision. See [Materials](../../materials/selection/) for the full
 selection method.
 

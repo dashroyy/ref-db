@@ -19,13 +19,13 @@ import ReqCalc from '../../../components/ReqCalc.astro';
 
 ## Why this matters
 
-The first job on a new part is not geometry. It is to turn the specification into a list of numbered requirements,
-each with the method that will prove it. A requirement with no number cannot be met or failed; a requirement with
-no verification method will be argued about at the end, when changes are most expensive.
+The first job on a new part is not geometry. It is to turn the specification into a list of numbered requirements, each
+with the method that will prove it. A requirement with no number cannot be met or failed. A requirement with no
+verification method causes an argument at the end, when changes are most expensive.
 
-Most problems found at integration are at interfaces: a bolt that one team thought the other would supply, a load
-given at a point that nobody stated, a seal face that both sides thought the other would finish. These are boundaries
-between teams, and an interface control document (ICD) is how they are managed.
+Most problems found at integration are at interfaces: a bolt that one team thought the other would supply, a load given
+at a point that nobody stated, a seal face that both sides thought the other would finish. Interfaces are boundaries
+between teams, and an interface control document (ICD) manages them.
 
 <Analogy title="A kitchen brief">
   Ask a builder for "a good kitchen with enough storage" and you will get the builder's idea of good and enough. Ask
@@ -44,10 +44,10 @@ Convert the specification into a compliance matrix: one row for each requirement
 | Inspection | Dimensions, markings, finish, material | Inspection record, certificate |
 | Demonstration | Assembly, access, operation | Witnessed record |
 
-Each row also has the parent requirement it comes from, the owner, the evidence and its status. The matrix is the
-plan for verification, and at the end it is the proof. In the calculator, **Copy as compliance matrix** on the
-**Requirement check** tab gives one row for each requirement, with the issues found and a suggested method, to paste
-into a spreadsheet.
+Each row also has the parent requirement it comes from, the owner, the evidence and its status. The matrix is the plan
+for verification, and at the end it is the proof. In the calculator, **Copy as compliance matrix** on the
+**Requirement check** tab gives one row for each requirement, with the issues found and a suggested method. Paste the
+rows into a spreadsheet.
 
 <ReqAnatomy />
 
@@ -62,8 +62,8 @@ into a spreadsheet.
 | "should", "may" | Not binding in most specifications | "shall", or move it to guidance |
 | Two "shall" in one sentence | Two requirements in one | One row each |
 
-**Track every TBD and TBC** in the same matrix, with an owner and a date. A TBD that reaches drawing release becomes
-whatever the designer assumed on the day.
+**Track every TBD (to be determined) and TBC (to be confirmed)** in the same matrix, with an owner and a date. A TBD
+that reaches drawing release becomes whatever the designer assumed on the day.
 
 ## Derived requirements
 
@@ -87,8 +87,8 @@ When the parent changes, you can then find every feature that it drives.
 | Bonding and earthing | Electrical continuity requirement and surface preparation |
 | Freeze date | When it stops changing, and the change route after that |
 
-**Design to the ICD, not to the other team's current model.** It feels efficient until they move a hole. The ICD is
-the only document that both teams can be held to, and each change goes through it with both signatures.
+**Design to the ICD, not to the other team's current model.** To design to their model feels efficient until they move a
+hole. The ICD is the only document that binds both teams, and each change goes through it with both signatures.
 
 ## Interface loads
 
@@ -108,10 +108,10 @@ bending moment $M$ adds at most $4M/(nD)$ to the most loaded bolt. Then add the 
 Mass, power, leak rate and tolerances are shared quantities. A budget allocates each to the items that use it and
 keeps a reserve at the system level.
 
-- **Values grow as designs mature.** A sketch is light; the part that is made is heavier. A growth allowance on each
-  item, by its maturity (a few per cent for a measured part, 20% or more for a layout), predicts the final value.
-  AIAA S-120 and ISO 22010 give such allowances for mass.
-- **The reserve belongs to the system owner,** not to any item. It is released by a decision.
+- **Values grow as designs mature.** A sketch is light. The part that is made is heavier. A growth allowance on each
+  item, by its maturity (a few per cent for a measured part, 20% or more for a layout), predicts the final value. AIAA
+  S-120 and ISO 22010 give such allowances for mass.
+- **The reserve belongs to the system owner,** not to any item. A decision releases it.
 - **Track the predicted margin,** not the current one. A budget that fits with current values and fails with the
   growth allowances needs action now, while changes are cheap.
 
@@ -121,9 +121,9 @@ keeps a reserve at the system level.
 
 ## Worked example: the nozzle interface of the 300 mm motor
 
-The motor team owns the aft closure; a supplier makes the nozzle. The first draft of their ICD has six requirements.
-The load set, the bolt pattern, the growth allowances, the 30 kg allowable inert mass and the 1.5 kg reserve are **for
-this example only**. Push **Load worked example** in the calculator to load them.
+The motor team owns the aft closure. A supplier makes the nozzle. The first draft of their ICD has six requirements. The
+load set, the bolt pattern, the growth allowances, the 30 kg allowable inert mass and the 1.5 kg reserve are
+**for this example only**. Push **Load worked example** in the calculator to load them.
 
 1. **The wording.** Requirement 1, "suitable for the motor environment", has no threshold: rewrite it to reference
    the environment specification and its revision. Requirement 3, "should be minimised", has no binding verb and no
@@ -142,8 +142,8 @@ this example only**. Push **Load worked example** in the calculator to load them
    layout, 25%). With the current values, the margin is **+1.89 kg**. With the growth allowances, the predicted total
    is 29.82 kg and the margin is **−1.32 kg**. The budget fits today and fails at maturity: the time to act is now.
 
-Two requirements to rewrite, one to delete, one open item, a load set with its point, and a budget that needs a
-decision: each is cheap now and expensive after the drawings are released.
+The result is two requirements to rewrite, one to delete, one open item, a load set with its point, and a budget that
+needs a decision. Each is cheap now and expensive after the drawings are released.
 
 ## Where this stops
 

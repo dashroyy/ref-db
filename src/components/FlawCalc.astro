@@ -54,7 +54,7 @@
             <select name="uo"><option value="yes">Yes: at a termination</option><option value="no">No: closed, in the cylinder</option></select>
           </label>
         </div>
-        <p class="hint">A size of 0 removes that flaw. The depth of a void is that of its centre. An unbond at a termination is open to the port from ignition; one in the middle of the cylinder is closed until the web burns through.</p>
+        <p class="hint">A size of 0 removes that flaw. The depth of a void is that of its centre. An unbond at a termination is open to the port from ignition. One in the middle of the cylinder is closed until the web burns through.</p>
       </fieldset>
       <fieldset data-panel="zone" hidden>
         <legend>The web at the worst case</legend>
@@ -67,7 +67,7 @@
           <label>Modulus at ignition, cold (MPa)<input name="ef" type="number" min="0" step="any" placeholder="your test value" autocomplete="off" /></label>
           <label>Strain concentration at a void<input name="kv" type="number" min="1" step="any" value="2.0" /></label>
         </div>
-        <p class="hint">The bore strains of the cold ignition, from the Propellant grain page. The case strains are its free shrinkage in the cool-down (α<sub>c</sub>·ΔT) and its hoop strain at MEOP: the crack sees only the part of the bore strain that the case does not share. A spherical void in an incompressible solid concentrates the strain by 1.7 to 1.9 (Goodier); a void near a surface, or a long one, by more. Get it for your flaw shapes from FEA.</p>
+        <p class="hint">The bore strains of the cold ignition, from the Propellant grain page. The case strains are its free shrinkage in the cool-down (α<sub>c</sub>·ΔT) and its hoop strain at MEOP: the crack sees only the part of the bore strain that the case does not share. A spherical void in an incompressible solid concentrates the strain by 1.7 to 1.9 (Goodier). A void near a surface, or a long void, concentrates it by more. Get it for your flaw shapes from FEA.</p>
       </fieldset>
       <fieldset>
         <legend>Your criteria</legend>
@@ -79,7 +79,7 @@
           <label data-panel="zone" hidden>Fracture energy (J/m²)<input name="gc" type="number" min="0" step="any" placeholder="your test value" autocomplete="off" /></label>
           <label data-panel="zone" hidden>Smallest crack your inspection finds at 90/95 (mm)<input name="pod" type="number" min="0" step="any" placeholder="optional" autocomplete="off" /></label>
         </div>
-        <p class="hint">The allowed rise and the factor come from your programme; the exposure from the insulation design; the capability and the fracture energy from tests of your propellant at the rate and the temperature of the load.</p>
+        <p class="hint">The allowed rise and the factor come from your programme. The exposure comes from the insulation design. The capability and the fracture energy come from tests of your propellant at the rate and the temperature of the load.</p>
         <p class="hint example-note" data-example-note hidden></p>
       </fieldset>
     </form>
@@ -95,7 +95,7 @@
         </dl>
         <figure class="fl-fig">
           <svg data-pchart role="img" aria-label="Chamber pressure against time with and without the flaws"></svg>
-          <figcaption>The pressure with the flaws (solid) and without them (dashed). An unbond open at ignition lifts the early pressure; once its slice has burned through, the grain has less burning surface than a grain without flaws.</figcaption>
+          <figcaption>The pressure with the flaws (solid) and without them (dashed). An unbond open at ignition lifts the early pressure. After its slice has burned through, the grain has less burning surface than a grain without flaws.</figcaption>
         </figure>
       </div>
       <div data-out="zone" hidden>
@@ -114,8 +114,8 @@
     </div>
   </div>
   <div class="calc-foot">
-    Screening values for early design. Pressure: 0-D, quasi-steady, every surface burns at r = a·pⁿ; a closed void adds
-    its own area once the flame reaches it (Huygens), a crack open to the bore adds its two faces, and an unbond open to
+    Screening values for early design. Pressure: 0-D and quasi-steady. Every surface burns at r = a·pⁿ. A closed void adds
+    its own area when the flame reaches it (Huygens). A crack open to the bore adds its two faces. An unbond open to
     the port burns its slice from both sides. Zones: the elastic strain field of an incompressible thick cylinder, a
     concentration factor at a void, and the energy release rate of a shallow crack at the bore. Not included: the flame
     entering a narrow crack, crack growth during the burn, viscoelastic crack growth over time, flaws near the grain

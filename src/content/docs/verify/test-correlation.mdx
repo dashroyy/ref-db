@@ -90,8 +90,8 @@ mode that has the highest MAC. Do not use the nearest frequency, because modes c
 - **MAC does not use mass.** If you can reduce the mass matrix of the model to the test points, cross-orthogonality
   $\Phi_a^{\mathsf T} M \Phi_t$ is a better check.
 - **Criteria** come from standards such as NASA-STD-5002 and ECSS-E-ST-32-11. Typical values are a few per cent on the
-  frequencies of the main modes, and a cross-orthogonality of approximately 0.9 on the diagonal, with the off-diagonal
-  terms at approximately 0.1 or less. Use the values of your applicable document.
+  frequencies of the main modes, and a cross-orthogonality of approximately 0.9 on the diagonal. The off-diagonal terms
+  are at approximately 0.1 or less. Use the values of your applicable document.
 
 ## Finding why they differ
 
@@ -142,9 +142,9 @@ The readings, mode shapes and frequencies are illustrative. The criteria (±5% o
 MAC of at least 0.9) are **for this example only**. Push **Load worked example** to apply them.
 
 1. **Proof-test gauges.** The 300 mm D6AC case has a proof test at 11 MPa with eight gauges. From the nominal 1.377 mm
-   wall, the model predicts membrane strains of 5021 µε hoop and 1233 µε axial on the cylinder, and 4169 µε on the
-   hemispherical aft dome. Six gauges agree within 2.2%. **G5 and G6** are hoop and axial gauges at one station, 250 mm
-   from the forward dome. They read 6.8% and 6.7% low. The mean ratio is 0.985, the scatter is 3.5%, and two gauges
+   wall, the model predicts membrane strains of 5021 µε hoop and 1233 µε axial on the cylinder. On the hemispherical aft
+   dome, it predicts 4169 µε. Six gauges agree within 2.2%. **G5 and G6** are hoop and axial gauges at one station, 250
+   mm from the forward dome. They read 6.8% and 6.7% low. The mean ratio is 0.985, the scatter is 3.5%, and two gauges
    are outside ±5%.
 2. **The pattern.** The two directions at one station are low by the same ratio. A gauge fault affects one direction.
    A global error affects all gauges. The same ratio, in two directions, at one location, shows that the wall is

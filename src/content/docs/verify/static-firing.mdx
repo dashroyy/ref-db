@@ -15,21 +15,21 @@ import PredictionCalc from '../../../components/PredictionCalc.astro';
 import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
-  <div><b>In one line</b>A static firing records pressure and thrust against time; the data reduction turns the two traces into the burn rate, c*, C<sub>F</sub> and specific impulse. They must match the prediction within its ±.</div>
+  <div><b>In one line</b>A static firing records pressure and thrust against time. The data reduction turns the two traces into the burn rate, c*, C<sub>F</sub> and specific impulse. These results must agree with the prediction within its ±.</div>
   <div><b>Before this</b><a href="../../motor/nozzle/">Nozzle design</a> and <a href="../proof-testing/">Proof testing</a></div>
   <div><b>Leads to</b><a href="../test-correlation/">Test correlation</a></div>
 </div>
 
 ## Why this matters
 
-A static firing is the only test that loads every part of the motor together, at the real pressure and temperature,
-for the real time. The proof test checks the case; the firing checks the case, the grain, the insulation, the nozzle,
-the joints and the seals as one system. It also calibrates the predictions. The burn rate, the efficiencies of the
-nozzle and the combustion, and the scatter between motors all come from firings, and they decide MEOP
+A static firing is the only test that loads every part of the motor together, at the real pressure and temperature, for
+the real time. The proof test checks the case. The firing checks the case, the grain, the insulation, the nozzle, the
+joints and the seals as one system. It also calibrates the predictions. The burn rate, the efficiencies of the nozzle
+and the combustion, and the scatter between motors all come from firings. They decide MEOP
 ([Propellant](../../motor/propellant/#building-meop)) and the performance that the vehicle can rely on.
 
 A firing is expensive, and each motor fires once. Thus the instrumentation, the stand and the data reduction must be
-right the first time. Most of what goes wrong is in the measurement, not in the motor.
+correct the first time. Most errors are in the measurement, not in the motor.
 
 ## The intuition: a dynamometer for a rocket
 
@@ -76,15 +76,15 @@ and use the same one for every firing. Four rules help the calculator with trace
 shapes:
 
 - **A sharp knee is its own web burnout.** The pressure of a plain bore climbs to the end and then falls at once. There
-  the corner of the two tangents lies on the trace, and the calculator takes the point of the trace that is nearest to
-  the corner on the bisector.
-- **The tail-off is looked for after half of the pressure integral.** A steep fall just after ignition is not a
-  tail-off.
+  the corner of the two tangents lies on the trace. The calculator takes the point of the trace that is nearest to the
+  corner on the bisector.
+- **The calculator looks for the tail-off after half of the pressure integral.** A steep fall just after ignition is not
+  a tail-off.
 - **A trace with no knee has no burn time.** A grain in short segments with burning ends gets shorter as it burns, so its
   pressure falls from the start. The calculator looks for the point where the slope leaves that of the main burn. If the
   steepest part of the tail-off is less than twice as steep as the main burn, it gives no burn time.
-- **Noise is not a peak.** The maximum and the marks are read on a running mean over 10 ms, where a record has 200
-  samples per second or more. Where it is slower, it is read as it is.
+- **Noise is not a peak.** The calculator reads the maximum and the marks on a running mean over 10 ms, where a record
+  has 200 samples per second or more. It reads a slower record as it is.
 
 <Adv label="How the chamber fills and empties">
 
@@ -108,37 +108,37 @@ $$
 $$
 
 - **The volume grows as the grain burns,** so the chamber is slower at the end. The motor of the worked example below
-  has a 100 mm bore and 1 m of grain, which is 7.9 litres of port and a time constant of 7.6 ms at ignition. At web
+  has a 100 mm bore and 1 m of grain. This is 7.9 litres of port and a time constant of 7.6 ms at ignition. At web
   burnout the case holds 70.7 litres of gas, and the time constant is 62 ms.
 - **The rise** takes a few time constants, and also the time that the flame needs to cover the grain. The second is
   usually the longer one.
 - **The tail-off.** When nothing burns, the pressure falls as $e^{-t/\tau}$: to a tenth in 2.3 time constants, which is
   0.14 s for this motor. A tail-off that takes longer, such as the 0.6 s of the example, is propellant that still burns:
   the slivers, or a web that ends at the front and at the nozzle at different times.
-- **A short peak is cut.** The chamber follows the balance with a delay of about $\tau/(1-n)$. A peak that lasts only
-  as long as that, such as an erosive peak at ignition, comes out lower in the record than the balance gives.
+- **A short peak is cut.** The chamber follows the balance with a delay of approximately $\tau/(1-n)$. A peak that lasts
+  only as long as this delay is lower in the record than the balance gives. An erosive peak at ignition is an example.
 
 </Adv>
 
 ## Traces that are not one level
 
-The rules above fit a motor that burns at about one pressure. Two kinds of motor need more care. The numbers are those of
-the two example charges of the [grain page](../../motor/propellant-grain/#shapes-that-change-along-the-charge), which
-have the same case and the same propellant. They are computed, not measured.
+The rules above fit a motor that burns at approximately one pressure. Two kinds of motor need more care. The numbers are
+those of the two example charges of the [grain page](../../motor/propellant-grain/#shapes-that-change-along-the-charge),
+which have the same case and the same propellant. They are computed, not measured.
 
 ### Boost and sustain
 
-The pressure climbs to 7.0 MPa, falls to 2.1 MPa when the slotted part of the charge is gone, and climbs again to
-3.4 MPa at the end.
+The pressure climbs to 7.0 MPa. It falls to 2.1 MPa when the slotted part of the charge is gone, and climbs again to 3.4
+MPa at the end.
 
 - **The step is not a tail-off.** Web burnout is at the last knee of the trace, at 8.1 s, not at the end of the boost.
   The calculator looks for the tail-off after half of the pressure integral. In this motor the boost gives 49% of the
   impulse. If a boost gives much more than half, check which knee the calculator took.
 - **The sustain must be above the 10% level.** Here the level is 0.7 MPa. A sustain at less than a tenth of the boost
   would fall outside the action time, and most of the burn with it. Then use a lower level, and state it.
-- **Reduce the two parts apart.** One burn rate for the whole burn is 50 mm in 8.1 s, 6.2 mm/s at a mean of 3.5 MPa.
-  That mixes two levels. The boost burns 20.2 mm in 2.94 s, 6.87 mm/s at a mean of 4.71 MPa. The sustain burns the other
-  29.8 mm in 5.18 s, 5.75 mm/s at 2.74 MPa. Thus one firing gives two points of $r = a\,p^n$, and
+- **Reduce the two parts separately.** One burn rate for the whole burn is 50 mm in 8.1 s, 6.2 mm/s at a mean of 3.5
+  MPa. That mixes two levels. The boost burns 20.2 mm in 2.94 s, 6.87 mm/s at a mean of 4.71 MPa. The sustain burns the
+  other 29.8 mm in 5.18 s, 5.75 mm/s at 2.74 MPa. Thus one firing gives two points of $r = a\,p^n$, and
   $n = \ln(6.87/5.75)/\ln(4.71/2.74) = 0.33$. The charge was computed with 0.35: the pressure is not constant in either
   part, and the mean hides that. The web of the boost comes from the burn-back, not from the trace.
 - **The thrust falls more than the pressure.** One nozzle serves both levels. With $\gamma$ = 1.2, an area ratio of 6 and
@@ -157,8 +157,8 @@ measurement too.
   That is only 0.29 mm on a throat of 8.4 mm. The thrust falls by only 3.6%.
 - **A pressure that climbs is more burning surface.** A flame in a gap along the wall adds area, and so does a face that
   burns into a cone. With 10% more area the pressure is 16% higher.
-- **Thrust divided by pressure tells the two apart.** $F/p = C_F\,A_t$. It climbs when the throat wears. It stays almost
-  constant when the burning area grows. This check works for every motor.
+- **Thrust divided by pressure separates the two causes.** $F/p = C_F\,A_t$. It climbs when the throat wears. It stays
+  almost constant when the burning area grows. This check works for every motor.
 - **The end is slow, but the knee is sharp.** The whole face gets to the front end at the same time. Then the empty case
   holds 10.6 litres of gas, and it can leave only through a throat of 8.4 mm. The time constant is 0.30 s, so the
   pressure takes 0.7 s to fall to a tenth. A knee that is round shows that the face was not flat.
@@ -186,33 +186,34 @@ $$
   follows the heat transfer ([Nozzle design](../../motor/nozzle/#throat-erosion)). The plain mean of the two areas is a
   check.
 - **An erosion rate goes with the action time.** The throat is measured after the tail-off, so its growth includes the
-  erosion of the tail-off. Divide it by the action time, and quote the mean pressure of the action time. For a star grain
-  with a long tail-off in this site's [design game](../../game/), division by the burn time gives a rate that is about
-  30% too high for its pressure.
+  erosion of the tail-off. Divide it by the action time, and quote the mean pressure of the action time. For a star
+  grain with a long tail-off in this site's [design game](../../game/), division by the burn time gives a rate that is
+  approximately 30% too high for its pressure.
 - **Know where the pressure is measured.** While the port is small, the head-end pressure is above the stagnation
-  pressure at the nozzle, so c\* from the head-end pressure is a little high early in the burn
-  ([Erosive burning](../../motor/erosive-burning/#the-head-end-and-the-nozzle)). In the motors of the
-  design game, this makes c\* 0.3% high with a port 3.7 times the throat, and 1.7% high with a long
-  charge and a port 1.5 times the throat.
+  pressure at the nozzle. Thus c\* from the head-end pressure is a little high early in the burn
+  ([Erosive burning](../../motor/erosive-burning/#the-head-end-and-the-nozzle)). In the motors of the design game, this
+  makes c\* 0.3% high with a port 3.7 times the throat. It makes c\* 1.7% high with a long charge and a port 1.5 times
+  the throat.
 - **Their product is the specific impulse:** $C_F\,c^* = I_{sp}\,g_0$. This is a check of the arithmetic, because the
   three come from the same two integrals.
 - **The standard specific impulse** makes two propellants comparable, because a delivered value holds the pressure and
   the nozzle of its own motor. Multiply the delivered value by the ideal $C_F$ at four fixed conditions, and divide it
-  by the ideal $C_F$ of the firing. The conditions are a chamber pressure of 6.895 MPa (1000 psia), an outside pressure
+  by the ideal $C_F$ of the firing. The conditions are: a chamber pressure of 6.895 MPa (1000 psia), an outside pressure
   of 0.1013 MPa (14.7 psia), the area ratio that fits the two, and a cone half-angle of 0° (NASA SP-8039). Report it
   only together with the delivered value and a description of the motor.
 - **Efficiencies** compare the results with the ideal values: $\eta_{c^*}$ against the thermochemical $c^*$ of the
   propellant, and $\eta_{C_F}$ against the ideal nozzle ([Nozzle design](../../motor/nozzle/#the-exit-cone-from-pressure-to-speed)).
 - **The burn rate** is the web divided by the burn time, at the mean pressure of the burn time. This holds only if the
   knee is the end of the web. If the flame reaches the case much earlier at one end than at the other, the knee lies
-  between the two, and the trace gives no burn rate. One firing gives one
-  point of $r = a\,p^n$. Firings at two or more pressures (with different throats) give $a$ and $n$, and firings at the
-  hot and the cold conditioning temperatures give the temperature sensitivity.
+  between the two, and the trace gives no burn rate. One firing gives one point of $r = a\,p^n$. Firings at two or more
+  pressures (with different throats) give $a$ and $n$. Firings at the hot and the cold conditioning temperatures give
+  the temperature sensitivity.
 
-**A motor that is built to test a propellant** has a shape that makes the reduction easy. NASA SP-8039 asks for a trace
-that stays within ±10% of its level, a burn time of at least 0.87 of the action time, less than 5% of the pressure
-integral in the tail-off, a port at least six times the throat, a length of no more than two diameters, and a burn of 2
-to 10 s. A flight motor meets few of these, and does not have to: they make a good measurement, not a good motor.
+**A motor that is built to test a propellant** has a shape that makes the reduction easy. NASA SP-8039 asks for all of
+these: a trace that stays within ±10% of its level, a burn time of at least 0.87 of the action time, less than 5% of the
+pressure integral in the tail-off, a port at least six times the throat, a length of no more than two diameters, and a
+burn of 2 to 10 s. A flight motor meets few of these, and does not have to: they make a good measurement, not a good
+motor.
 
 ## The thrust stand
 
@@ -225,7 +226,7 @@ to 10 s. A flight motor meets few of these, and does not have to: they make a go
   flexures are stiff sideways and soft along the axis. Their small axial stiffness is in the calibration.
 - **The stand rings.** The motor and its mount are a mass on a spring (the load cell and the structure). Its natural
   frequency is $f_n = \frac{1}{2\pi}\sqrt{k/m}$, and it rises as the propellant burns. A thrust rise that is fast
-  compared with the period makes the stand ring, and the load cell then reads the thrust plus an inertia force. After a
+  compared with the period makes the stand ring. The load cell then reads the thrust plus an inertia force. After a
   linear rise of duration $t_r$, the ringing is $|\sin(\pi f_n t_r)|/(\pi f_n t_r)$ of the step.
 - **Vertical stands** read the thrust plus or minus the weight, and the weight falls as the propellant burns. Correct
   for the mass history.
@@ -246,17 +247,17 @@ to 10 s. A flight motor meets few of these, and does not have to: they make a go
 
 A firing is one of the loudest things that an engineer meets. NASA SP-8072 gives rules for a first estimate:
 
-- **About 0.5% of the power of the jet becomes sound.** The power of the jet is $\tfrac{1}{2} F\,U_e$, with $U_e$ the
-  speed of the jet. For an estimate, $I_{sp}\,g_0$ is close enough to it.
+- **Approximately 0.5% of the power of the jet becomes sound.** The power of the jet is $\tfrac{1}{2} F\,U_e$, with
+  $U_e$ the speed of the jet. For an estimate, $I_{sp}\,g_0$ is close enough to it.
 - **The loudest pitch** is where $f\,d_e/U_e \approx 0.02$, with $d_e$ the exit diameter. A larger motor has a deeper
   sound.
-- **The loudest direction** is about 50° from the axis of the jet, not straight behind it.
+- **The loudest direction** is approximately 50° from the axis of the jet, not straight behind it.
 - **The sound comes from the jet, not from the nozzle.** Most of it is made one to two core lengths down the jet, where
   the fast core mixes with the air. Thus a microphone near the motor is not at the distance from the nozzle that you
   measure on the ground.
 
-For the motor of the worked example, 20.2 kN at 2209 m/s is a jet of 22.3 MW. The sound is about 112 kW, which is a
-sound power level of 170 dB. Its loudest pitch is near 340 Hz. Spread evenly over a half sphere, that is 122 dB at
+For the motor of the worked example, 20.2 kN at 2209 m/s is a jet of 22.3 MW. The sound is approximately 112 kW, which
+is a sound power level of 170 dB. Its loudest pitch is near 340 Hz. Spread evenly over a half sphere, that is 122 dB at
 100 m, and more in the loudest direction. The distances and the hearing protection come from the approved procedures of
 the test site.
 
@@ -309,12 +310,12 @@ $C_F$ (ε = 8, a 15° cone, sea level). The data have 0.3% noise and 100 samples
 3. **Impulse.** $I_t = 254.5$ kN·s, so $I_{sp} = 254\,514 / (115.2 \times 9.807) = $ **225.3 s**.
 4. **c\* and C<sub>F</sub>.** With the area history, c\* = **1493 m/s** and $C_F$ = **1.480**. The firing was made with
    1494 m/s: the reduction gets it back within 0.1%. The ideal $C_F$ at the mean pressure of 7.95 MPa and the mean area
-   ratio of 7.62 is 1.583, so the nozzle efficiency is **93.5%**, as it was made. At the four standard conditions the
+   ratio of 7.62 is 1.583. Thus the nozzle efficiency is **93.5%**, as it was made. At the four standard conditions the
    area ratio is 8.87 and the ideal $C_F$ is 1.597, so the standard specific impulse is $225.3 \times 1.597/1.583 = $
    **227 s**.
 5. **Burn rate.** $100 / 11.96 = 8.36$ mm/s at the burn-time mean of 8.15 MPa. The law gives 8.44 mm/s at that pressure.
-   The reduction is 1% low, because the knee of the trace is rounded and the tangent-bisector point is a definition, not
-   the instant that the flame reaches the case.
+   The reduction is 1% low. The knee of the trace is rounded, and the tangent-bisector point is a definition, not the
+   instant that the flame reaches the case.
 6. **The stand.** A 500 kN/mm load cell and a 300 kN/mm structure in series give 187.5 kN/mm. With 141.8 kg of motor and
    a 20 kg mount, $f_n = 171$ Hz at ignition and 319 Hz at burnout. The 120 ms ignition rise is twenty periods long, so
    the ringing is 1.5% of the step. On a vertical stand, the weight would change by 1.13 kN, which is 5.1% of the peak
@@ -350,11 +351,11 @@ Three spreads lie between the two numbers, and each has its own cause and its ow
 
 NASA SP-8039 gives numbers for real motors:
 
-- **From motor to motor,** full-scale motors of one design scatter by 2.0% in pressure and in action time, and by 2.1% in
-  mean thrust, but only by 0.3% in total impulse. These are typical values of one standard deviation, for $n = 0.2$
-  (table III, p. 53).
-- **From a small test motor to full size,** the burn rate can change. In some programmes it had to be scaled by 5 to 7% to
-  fit motors with about ten times the diameter (p. 45).
+- **From motor to motor,** full-scale motors of one design scatter by 2.0% in pressure and in action time, and by 2.1%
+  in mean thrust. In total impulse they scatter by only 0.3%. These are typical values of one standard deviation, for
+  $n = 0.2$ (table III, p. 53).
+- **From a small test motor to full size,** the burn rate can change. In some programmes it had to be scaled by 5 to 7%
+  to fit motors with approximately ten times the diameter (p. 45).
 - **The nozzle** usually gives 0.92 to 0.98 of its ideal thrust coefficient (p. 32).
 
 <PredictionBands />
@@ -415,8 +416,8 @@ $$
 \left|\frac{x_\text{measured}}{x_\text{predicted}} - 1\right| \;\le\; 2\sqrt{u_\text{model}^2 + u_\text{motors}^2 + u_\text{gauges}^2}
 $$
 
-- **Outside is a finding.** About one right prediction in 20 falls outside by chance, but look for the cause before the next
-  firing.
+- **Outside is a finding.** Approximately one right prediction in 20 falls outside by chance, but look for the cause
+  before the next firing.
 - **Inside is not a proof.** If the ± is wide, a wrong model agrees too.
 
 ### What a difference tells about the inputs
@@ -432,9 +433,9 @@ $$
 \hat C_F\,\hat A_t = \frac{\hat F}{\hat p}
 $$
 
-Weigh the propellant, and measure the throat and the temperature of the grain before the firing. Make the prediction with these
-values. Then the second result is $c^*$, and the third is $C_F$. The burn rate moves neither the pressure
-integral nor the impulse, so these two tell the other causes apart:
+Weigh the propellant, and measure the throat and the temperature of the grain before the firing. Make the prediction
+with these values. Then the second result is $c^*$, and the third is $C_F$. The burn rate moves neither the pressure
+integral nor the impulse, so these two separate the other causes:
 
 | Pressure integral | Total impulse | Look at |
 | --- | --- | --- |
@@ -463,7 +464,7 @@ It is not a part of the scatter.
 ### Worked example: the 300 mm motor is fired once
 
 The prediction is the synthetic firing of the first example. The "firing" is calculated too, with a burn rate that is 5%
-higher, a c\* that is 0.5% lower and a $C_F$ that is 2.5% lower, and it is reduced in the same way. **It is not test data.**
+higher, a c\* that is 0.5% lower and a $C_F$ that is 2.5% lower. It is reduced in the same way. **It is not test data.**
 Because we know what was changed, we can see how much of it a firing shows. The numbers are the starting values of the
 calculator.
 
@@ -506,11 +507,11 @@ calculator.
   gas. Use the propellant mass for $I_{sp}$, and record the inert loss separately.
 - **The burn rate.** Burn time by tangent-bisector is a definition. Ballistic test motors and other methods (for
   example, measuring the time for the flame to pass sensors in the web) give the burn rate more directly.
-- **A prediction against a firing.** The powers hold for a steady level and a fixed $C_F$. At sea level a higher pressure
-  also gives a higher $C_F$: in seventeen motors of the [design game](../../game/), 1% more burn rate gives 0.08 to 0.16% more
-  impulse, not zero. For a trace that climbs, falls or has a peak at ignition, run the full model again with one input
-  changed at a time. The ± beside the results of the design game is made in this way, and there erosive burning and the
-  erosion of the throat are inputs too.
+- **A prediction against a firing.** The powers hold for a steady level and a fixed $C_F$. At sea level a higher
+  pressure also gives a higher $C_F$: in seventeen motors of the [design game](../../game/), 1% more burn rate gives
+  0.08 to 0.16% more impulse, not zero. For a trace that climbs, falls or has a peak at ignition, run the full model
+  again with one input changed at a time. The ± beside the results of the design game is made in this way. There,
+  erosive burning and the erosion of the throat are inputs too.
 - **How many firings.** What a set of firings demonstrates about reliability, and what it cannot, is on
   [Reliability](../reliability/#what-firings-can-show).
 - **The test site.** Safety, the firing circuit and the igniter are outside the scope of this site.

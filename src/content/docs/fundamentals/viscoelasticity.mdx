@@ -12,7 +12,7 @@ import ViscoCalc from '../../../components/ViscoCalc.astro';
 import SealRecovery from '../../../components/SealRecovery.astro';
 
 <div class="glance">
-  <div><b>In one line</b>In an elastic material, stress depends on strain. In a viscoelastic material, it depends on the full history of strain: how fast the strain was applied and how long you waited.</div>
+  <div><b>In one line</b>In an elastic material, stress depends on strain. In a viscoelastic material, it depends on the full history of strain: how fast you applied the strain and how long you waited.</div>
   <div><b>Used by</b><a href="../../seals/o-ring-design/">O-ring design</a> · <a href="../../motor/propellant/">Propellant properties</a> · <a href="../../motor/propellant-grain/">Propellant grain</a></div>
   <div><b>Related</b><a href="../../verify/storage-ageing/">Storage & ageing</a> (slow chemistry, not slow mechanics)</div>
 </div>
@@ -95,9 +95,9 @@ normalised values are the same. If the bulk modulus also relaxes, it needs its o
 
 **Cold has the same effect as a fast load.** A lower temperature makes all relaxation processes slower by the same
 factor $a_T$, and a higher temperature makes them faster. Thus a hot test over a few hours shows what occurs at room
-temperature over months, and a cold test shows what occurs in the first moments of a fast load. If you move
-short tests at several temperatures along the log-time axis until they overlap, you get a **master curve**. It covers
-many more decades than one test.
+temperature over months. A cold test shows what occurs in the first moments of a fast load. If you move short tests at
+several temperatures along the log-time axis until they overlap, you get a **master curve**. It covers many more decades
+than one test.
 
 Above the glass transition, the shift factor follows the WLF equation:
 
@@ -156,7 +156,7 @@ use.
 
 - **The sealing force relaxes in storage,** and real compounds also take a chemical set as they age. Design the minimum
   squeeze for the relaxed, aged condition. See [Storage & ageing](../../verify/storage-ageing/).
-- **The low-temperature recovery** is measured by the temperature-retraction (TR) test. Specify it at the lowest
+- **The temperature-retraction (TR) test** measures the low-temperature recovery. Specify this recovery at the lowest
   temperature at which the seal must *follow movement*, not only at the lowest temperature that it must survive.
 - **Below the glass transition,** a seal is a hard plastic, and it cannot seal a part that moves.
 
@@ -172,8 +172,8 @@ use.
 ### Composites and adhesives
 
 - **Fibre-dominated** properties (along the carbon fibres) almost do not creep. **Matrix-dominated** properties (shear,
-  transverse and through-thickness) do creep, and more so as the temperature approaches the glass transition of the
-  matrix. Moisture decreases that glass transition. Thus hot and wet is the critical condition.
+  transverse and through-thickness) do creep, and they creep more as the temperature approaches the glass transition of
+  the matrix. Moisture decreases that glass transition. Thus hot and wet is the critical condition.
 - **Bolted composite joints lose preload** as the laminate creeps through its thickness. The usual solutions are metal
   inserts or bushes, checks of the preload loss over time, and a retorque policy where permitted.
 - **Stress rupture.** Aramid and glass fibres can fail after long periods under a constant load. Carbon fibre is much

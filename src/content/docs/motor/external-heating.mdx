@@ -12,17 +12,17 @@ import HeatingCalc from '../../../components/HeatingCalc.astro';
 import GasBlister from '../../../components/GasBlister.astro';
 
 <div class="glance">
-  <div><b>In one line</b>In supersonic flight the boundary layer heats the case toward the recovery temperature, hundreds of degrees above the air; a thin case gets there in seconds, so a composite case needs a few millimetres of external insulation.</div>
+  <div><b>In one line</b>In supersonic flight the boundary layer heats the case toward the recovery temperature, hundreds of degrees above the air. A thin case gets there in seconds, so a composite case needs a few millimetres of external insulation.</div>
   <div><b>Before this</b><a href="../transient-thermal/">Transient thermal</a></div>
   <div><b>Leads to</b><a href="../composite-cases/">Composite cases</a>, whose resin sets the limit</div>
 </div>
 
 ## Why this matters
 
-The [internal insulation](../insulation/) protects the case from the combustion gas. The outside of the case also
-heats. In flight, the air that the boundary layer brings to rest heats up by friction and compression. At Mach 3 and
-10 km the air is at −50 °C, but a wall that loses no heat would reach about 300 °C. The heat flux into a cooler wall is
-of the order of 100 kW/m².
+The [internal insulation](../insulation/) protects the case from the combustion gas. The outside of the case also heats.
+In flight, the air that the boundary layer brings to rest heats up by friction and compression. At Mach 3 and 10 km the
+air is at −50 °C, but a wall that loses no heat would reach approximately 300 °C. The heat flux into a cooler wall is of
+the order of 100 kW/m².
 
 - **A composite case** has a resin that softens at approximately 120 to 200 °C ([Composite cases](../composite-cases/#temperature-moisture-and-the-resin)).
   A bare case of 1.2 mm gets to that temperature in seconds.
@@ -35,7 +35,7 @@ Thus the outside of the case is designed with a flight: how fast, how high, for 
 ## The intuition: a bicycle pump
 
 <Analogy title="The end of a bicycle pump gets hot">
-  Pump a tyre hard and the end of the pump gets warm. Squeezing air heats it. A body flying at Mach 3 squeezes and
+  If you pump a tyre hard, the end of the pump gets warm. Air gets hot when you squeeze it. A body that flies at Mach 3 squeezes and
   shears the air next to its surface in the same way: the boundary layer brings the air to rest against the skin, and
   its kinetic energy becomes heat. The skin cannot be colder than that air for long, unless something stops the heat
   getting in.
@@ -86,19 +86,19 @@ With $h$ = 469 W/m²K (Mach 2.5 at 6 km, 1.5 m from the nose):
 - **The 1.20 mm carbon/epoxy case:** $\tau = 1570 \times 1000 \times 0.0012 / 469 = 4$ s. The conductivity through its
   thickness is low (a Biot number of 0.7), so its outer surface heats faster still.
 
-A flight lasts tens of seconds, so both cases get close to the recovery temperature. The steel can take it, with the
-right allowables. The resin cannot.
+A flight lasts tens of seconds, so both cases get close to the recovery temperature. The steel can withstand it, with
+the right allowables. The resin cannot.
 
 ## Limits of the case and its bonds
 
-- **Composite resin:** the case allowables fall well before the glass transition, and absorbed moisture lowers it.
-  Use the hot and wet allowables of your laminate, below its glass transition with a margin.
+- **Composite resin:** the case allowables fall well before the glass transition, and absorbed moisture lowers the glass
+  transition. Use the hot and wet allowables of your laminate, below its glass transition with a margin.
 - **The bond of the external insulation** is at the hot face of the case, so its adhesive needs the same limit, or a
   higher one.
 - **Metal cases:** use the allowables at the temperature of the case while it carries pressure
   ([Allowables](../../materials/allowables/)). The heat also makes the case grow, which matters for the joints.
-- **The grain** next to the case wall has its own temperature limits; most of the heat is taken by the case and the
-  internal insulation first.
+- **The grain** next to the case wall has its own temperature limits. The case and the internal insulation take most of
+  the heat first.
 
 ## External thermal protection
 
@@ -111,7 +111,7 @@ A few millimetres of a material with a low conductivity and a low density take m
 | Low-density ablators | Sprayed or gunned epoxy-novolac or silicone systems | Fills complex shapes; good at high heat flux | Process control; thickness inspection; gas sealed in the pores by the finish |
 | Intumescent coatings | Paints that swell when heated | Thin; mostly for fire | Little help at the heat fluxes of fast flight |
 
-- **Size it for the whole flight**, from the hottest starting temperature, and to the case limit at its peak, which
+- **Size it for the whole flight**, from the hottest starting temperature, and to the case limit at its peak. The peak
   can come after the motor burns out.
 - **Include the bond:** surface preparation, primer, adhesive and cure. A disbond that stays closed does not expose the
   case: its thin gas gap even insulates a little. One danger is the gas: under a sealed porous layer, it can crack the
@@ -123,13 +123,13 @@ A few millimetres of a material with a low conductivity and a low density take m
 
 ## Other external heat
 
-- **The base and the plume.** At the aft end, the hot particles in the plume radiate onto the nozzle, the skirt and
-  any steering actuators, and hot gas can flow back into the base region, more so at altitude where the plume
-  expands. Aft skirts and actuators often carry their own insulation or shields.
-- **On the ground.** A motor in the sun runs much hotter than the air: MIL-HDBK-310 gives a hot-dry design day with
-  air at about 49 °C and sunshine of about 1120 W/m². A light-coloured finish with a low solar absorptance helps. The
-  grain temperature follows the daily cycle ([Transient thermal](../transient-thermal/#1-a-thin-case-follows-the-weather)),
-  and it sets the hot-day MEOP.
+- **The base and the plume.** At the aft end, the hot particles in the plume radiate onto the nozzle, the skirt and any
+  steering actuators. Hot gas can also flow back into the base region, more so at altitude where the plume expands. Aft
+  skirts and actuators often carry their own insulation or shields.
+- **On the ground.** A motor in the sun is much hotter than the air: MIL-HDBK-310 gives a hot-dry design day with air at
+  approximately 49 °C and sunshine of approximately 1120 W/m². A light-coloured finish with a low solar absorptance
+  helps. The grain temperature follows the daily cycle
+  ([Transient thermal](../transient-thermal/#1-a-thin-case-follows-the-weather)), and it sets the hot-day MEOP.
 - **In a fire.** External insulation slows the heating of the case in a fuel fire, which changes the response of the
   motor to fast cook-off ([Designing the case to fail gently](../hardware/#designing-the-case-to-fail-gently)).
 
@@ -138,17 +138,17 @@ A few millimetres of a material with a low conductivity and a low density take m
 <HeatingCalc />
 
 The **Aeroheating** tab gives the recovery temperature, the heat transfer coefficient and the heat flux at one flight
-condition, and the heat flux against the Mach number at four altitudes. The **Case and insulation** tab heats the case
-through up to three flight phases, with or without external insulation, and finds the insulation thickness that keeps
-the case at its limit. It also gives the case temperature at the end of phase 1. When phase 1 is the burn, the case
-still carries pressure at that temperature, so use the allowables at that temperature. A phase at Mach 0 has no flow:
-the tool takes its surface as insulated, which gives the upper bound of the soak-back.
+condition. It also gives the heat flux against the Mach number at four altitudes. The **Case and insulation** tab heats
+the case through up to three flight phases, with or without external insulation. It finds the insulation thickness that
+keeps the case at its limit. It also gives the case temperature at the end of phase 1. When phase 1 is the burn, the
+case still carries pressure at that temperature, so use the allowables at that temperature. A phase at Mach 0 has no
+flow: the tool takes its surface as insulated, which gives the upper bound of the soak-back.
 
 ## Worked example: the 300 mm motor as a booster
 
-The 300 mm motor is the booster of a tactical vehicle. It burns for 9 s, at an average of Mach 2.5 at 6 km, and the
-vehicle then coasts for 20 s at Mach 3 and 12 km. The motor case starts 1.5 m behind the nose, and the boundary layer
-is turbulent. The case starts at 20 °C, and its inner face is taken as adiabatic. Push **Load worked example**.
+The 300 mm motor is the booster of a tactical vehicle. It burns for 9 s, at an average of Mach 2.5 at 6 km. The vehicle
+then coasts for 20 s at Mach 3 and 12 km. The motor case starts 1.5 m behind the nose, and the boundary layer is
+turbulent. The case starts at 20 °C, and its inner face is taken as adiabatic. Push **Load worked example**.
 
 1. **Heating.** In the burn, $h$ = 469 W/m²K and $T_r$ = 254 °C: 110 kW/m² into a 20 °C wall. In the coast, the air is
    thinner: 252 W/m²K, but $T_r$ = 291 °C.
@@ -159,14 +159,14 @@ is turbulent. The case starts at 20 °C, and its inner face is taken as adiabati
 4. **Cork phenolic:** 1.62 mm keeps the case at 120 °C. It is 0.76 kg/m², or 0.72 kg on the 300 × 1000 mm cylinder.
    From a hot-day start at 50 °C it needs 1.96 mm. A cork/silicone ablator does it with 1.65 mm and 0.43 kg/m².
 5. **With 2 mm of cork phenolic,** the case is at 35 °C at burnout, and reaches 98 °C at the end of the coast. The cork
-   surface gets to 258 °C. That is above the approximately 200 °C at which cork starts to decompose (Şen et al.),
-   so the surface starts to char. The conduction model does not include the char: check the thickness that is left.
+   surface gets to 258 °C. That is above the approximately 200 °C at which cork starts to decompose (Şen and
+   co-authors), so the surface starts to char. The conduction model does not include the char: check the thickness that
+   is left.
 
 <Aside type="tip" title="What the example shows">
   The wound case saves 9.8 kg on this motor ([Composite cases](../composite-cases/#worked-example)). A bare wound
   case would not survive its first two seconds of flight. Less than 1 kg of cork keeps it below its limit for the whole
-  flight. The protection is part of the composite case, not an extra: size them together. The case peaks at the end
-  of the coast, after the motor has burned out, so the flight after burnout belongs in the analysis too.
+  flight. The protection is part of the composite case, not an extra: size them together. The case is hottest at the end of the coast, after the motor has burned out. Thus the flight after burnout belongs in the analysis too.
 </Aside>
 
 ### When the finish seals gas into the layer

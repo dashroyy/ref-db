@@ -12,7 +12,7 @@ import FlawCalc from '../../../components/FlawCalc.astro';
 import FlawBurn from '../../../components/FlawBurn.astro';
 
 <div class="glance">
-  <div><b>In one line</b>A small void deep in the web does nothing; the same void next to the bore can crack the grain, and an unbond at the end of the bond lets the gas get behind the grain at ignition. Set the acceptance criteria by zone, from the effect of each flaw, and make sure the inspection finds the ones that matter.</div>
+  <div><b>In one line</b>A small void deep in the web does nothing. The same void next to the bore can crack the grain. An unbond at the end of the bond lets the gas get behind the grain at ignition. Set the acceptance criteria by zone, from the effect of each flaw, and make sure the inspection finds the ones that matter.</div>
   <div><b>Before this</b><a href="../../motor/propellant-grain/#part-2-structural-integrity">Propellant grain: structural integrity</a> · <a href="../../motor/bondlines/">Bondlines</a> · <a href="../ndt/">NDT</a></div>
   <div><b>Leads to</b><a href="../../motor/insulation/#exposure-time-sets-the-thickness">Insulation</a>, for the exposure behind a flaw · <a href="../../verify/storage-ageing/">Storage & ageing</a>, for flaws that grow</div>
 </div>
@@ -27,16 +27,14 @@ import FlawBurn from '../../../components/FlawBurn.astro';
   pressure and more growth.
 - **An unbond lets the gas get behind the grain.** The insulation there is often sized for a short exposure at the end
   of the burn, and it can see the whole burn.
-- **Both errors are expensive.** Criteria that are too strict scrap good motors; criteria that are too loose fly a motor
+- **Both errors are expensive.** Criteria that are too strict scrap good motors. Criteria that are too loose fly a motor
   that fails.
 
 ## The intuition: a split log
 
 <Analogy title="A split log">
   A log with a split burns from inside the split as well as from outside: the fire has more surface, and it gets deep
-  into the wood. A small knot hole deep in the log makes no difference. A grain is the same. The flaws that matter are
-  the ones at the surface and at the ends; the small ones deep inside do not. Its acceptance criteria follow from where
-  each flaw is.
+  into the wood. A small knot hole deep in the log makes no difference. A grain is the same. The flaws that matter are the ones at the surface and at the ends. The small ones deep inside do not matter. The acceptance criteria of the grain follow from where each flaw is.
 </Analogy>
 
 <FlawMap />
@@ -65,8 +63,8 @@ $$
 - **When the flame reaches a closed void,** the void fills with hot gas and burns outward, ahead of the main front. The
   front then carries a bump as high as the void is wide.
 - **Huygens' construction gives the extra area of the bump exactly:** $\pi(R + h)^2$, where $R$ is the radius of the
-  burning sphere and $h$ the height of its centre above the main front. $R + h$ stays equal to the void diameter $d$,
-  so the extra area stays $\pi d^2$, the surface area of the void, until the bump reaches the case.
+  burning sphere and $h$ the height of its centre above the main front. Until the bump reaches the case, $R + h$ stays
+  equal to the void diameter $d$. Thus the extra area stays $\pi d^2$, the surface area of the void.
 - **So voids add little.** Ten 5 mm voids add 785 mm², 0.16% of the burning area of the 300 mm grain at that point.
 - **The bump reaches the case $d$ early,** so the insulation behind it sees the gas for a little longer.
 
@@ -151,8 +149,8 @@ $$
 - **The propellant is viscoelastic.** Its fracture energy and its modulus change with the rate and the temperature, and
   a crack can also grow slowly under a held strain (Schapery). Use this screen for its scale, and test your propellant
   ([Propellant tests](../../motor/propellant-tests/)).
-- **The usual result is that no crack at the bore is acceptable.** The critical depth at a cold ignition is about a
-  millimetre, smaller than radiography finds with confidence. Inspect the bore surface directly.
+- **The usual result is that no crack at the bore is acceptable.** The critical depth at a cold ignition is
+  approximately a millimetre, smaller than radiography finds with confidence. Inspect the bore surface directly.
 
 ## Setting the acceptance criteria
 
@@ -173,11 +171,11 @@ $$
 
 <FlawCalc />
 
-**Pressure and exposure** burns a tubular grain with a cluster of voids, a crack at the bore and an unbond at the case,
-and gives the pressure against time with and without them, and how long the insulation behind each flaw sees the gas.
-**Where a flaw is acceptable** gives the strain across the web, the depth from the bore inside which no void is
-acceptable, and the critical crack at the bore. The criteria and the test values start blank: enter your own, or push
-**Load worked example**.
+**Pressure and exposure** burns a tubular grain with a cluster of voids, a crack at the bore and an unbond at the case.
+It gives the pressure against time with and without these flaws, and how long the insulation behind each flaw sees the
+gas. **Where a flaw is acceptable** gives three results: the strain across the web, the depth from the bore inside which
+no void is acceptable, and the critical crack at the bore. The criteria and the test values start blank: enter your own,
+or push **Load worked example**.
 
 ## Worked example: the radiographs of the 300 mm grain
 
@@ -206,11 +204,10 @@ Push **Load worked example**.
    on the stress. The 5 mm crack has MS = −0.71: it grows at the cold ignition. **Reject.** No crack at the bore that
    radiography can find is acceptable.
 5. **The unbond:** the gas gets in at ignition. The extra area is $2\pi \times 150 \times 50 = 47\,100$ mm², 15% of the
-   area at ignition, so the pressure at ignition goes from 1.62 to 2.01 MPa: +24% (2.02 MPa with the crack as well,
-   as the calculator shows with all three findings). At half the web the slice has gone,
-   and the final peak is 7.6% lower, at 8.13 MPa. MEOP is safe, but the insulation behind the unbond sees the gas for
-   14.7 s, the whole burn, against the 1 s that it is sized for. **Reject,** unless the insulation there is made to last
-   the whole burn.
+   area at ignition, so the pressure at ignition goes from 1.62 to 2.01 MPa: +24% (2.02 MPa with the crack as well, as
+   the calculator shows with all three findings). At half the web the slice has gone, and the final peak is 7.6% lower,
+   at 8.13 MPa. MEOP is safe. But the insulation behind the unbond sees the gas for 14.7 s, the whole burn, and it is
+   sized for only 1 s. **Reject,** unless the insulation there is made to last the whole burn.
 6. **If the crack grows through the web,** 100 mm deep over the same length, its faces add 20,000 mm² at ignition: +10%.
    The gas also reaches the insulation behind it at ignition, for the whole burn.
 

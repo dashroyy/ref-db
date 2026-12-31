@@ -1,6 +1,6 @@
 ---
 title: Leak before break
-description: If a crack that grows in the case wall causes a leak or a burst. Surface-flaw growth through the wall, the stability of the through crack that it becomes (with bulging), why high-strength cases usually do not pass the test, and what this means for a motor.
+description: Whether a crack that grows in the case wall causes a leak or a burst. Surface-flaw growth through the wall, the stability of the through crack that it becomes (with bulging), why high-strength cases usually do not pass the test, and what this means for a motor.
 sidebar:
   order: 0
 ---
@@ -28,12 +28,12 @@ two results:
   when it is already too long to be stable. The case bursts with no warning, and it releases all of its stored energy
   at one time.
 
-Toughness, stress and wall thickness decide which result occurs. This is a design decision, also if nobody makes it on
+Toughness, stress and wall thickness decide which result occurs. This is a design decision, even if nobody makes it on
 purpose.
 
 <Analogy title="A slow puncture or a blowout">
   A slow puncture makes a hissing noise, the tyre becomes soft, and you stop. A blowout gives no warning. The two start
-  with damage in the wall. The difference is if the hole stays small when it opens. This depends on the toughness of
+  with damage in the wall. The difference is whether the hole stays small when it opens. This depends on the toughness of
   the wall compared with the force that pulls it.
 </Analogy>
 
@@ -109,7 +109,7 @@ large case that bursts, in the same material at the same stress.
 <Aside type="caution" title="A leak in a burning motor is not safe">
   In flight, a crack through the case of a burning motor releases hot combustion gas. This gas usually burns through
   and stops the flight. Leak before break does not make a flight failure safe. Fracture-control standards for
-  spaceflight hardware give credit for leak before burst only where the leak itself is not hazardous.
+  spaceflight hardware give credit for leak before break only where the leak itself is not hazardous.
 </Aside>
 
 Where it is useful:
@@ -119,7 +119,7 @@ Where it is useful:
 - **As a measure of robustness.** The ratio of the stable length to the breakthrough length tells how much a flaw that
   was not found could grow before it is important.
 - **In the remainder of the system.** Pressurant bottles and actuator accumulators contain gas whose leak can be
-  harmless. There, leak before burst can be an important part of the fracture-control case.
+  harmless. There, leak before break can be an important part of the fracture-control case.
 
 Where leak before break is not true (most high-strength steel cases), safety depends on **screening and inspection**.
 The [proof test](../proof-testing/) makes sure that no flaw larger than its screened size stays. [NDT](../../make/ndt/) and the
@@ -129,10 +129,10 @@ crack-growth life then continue the protection.
 
 <LbbCalc />
 
-The table under the calculator puts the same case, pressure and starting flaw into every alloy of the list, and ranks
-them by the stable through-crack length divided by the length at breakthrough. Alloys that yield at this hoop stress go
-to the bottom. Each alloy would need its own wall in a real design, so use the table to find candidates, then size each
-one on the [case-sizing page](../../motor/case-sizing/).
+The table under the calculator puts the same case, pressure and starting flaw into every alloy of the list. It ranks the
+alloys by the stable through-crack length divided by the length at breakthrough. Alloys that yield at this hoop stress
+go to the bottom. In a real design, each alloy would need its own wall. Thus use the table to find candidates, then size
+each one on the [case-sizing page](../../motor/case-sizing/).
 
 ## Worked example: three cases at the same MEOP
 
@@ -180,7 +180,7 @@ alloy can get it back without the mass, but the material costs more.
   their own check where axial loads or bending loads are high.
 - **Environment.** Stress-corrosion cracking and sustained-load cracking are not included.
 - **Detection.** A leak is useful only if somebody finds it in time to act. This page does not calculate that part of
-  the case.
+  the fracture-control case.
 
 ## On the drawing
 

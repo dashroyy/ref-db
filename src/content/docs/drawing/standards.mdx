@@ -18,17 +18,16 @@ import Adv from '../../../components/Adv.astro';
 
 ## Why this matters
 
-A drawing is short because it borrows. "To BS 8888" brings in the meaning of every symbol; "AMS 6431" brings in the
-chemistry, the melting practice and the tests of the steel; "ASTM E1444" brings in how the part is inspected. Each
+A drawing is short because it borrows. "To BS 8888" brings in the meaning of every symbol. "AMS 6431" brings in the
+chemistry, the melting practice and the tests of the steel. "ASTM E1444" brings in how the part is inspected. Each
 reference is a part of the requirement that the drawing does not write out.
 
-That only works if the reference is exact. A standard that was withdrawn twenty years ago, an undated reference that
-changed under the supplier, or two tolerancing systems on one sheet all give a part that passes inspection and still
-does not do what you meant.
+That only works if the reference is exact. Each of these faults gives a part that passes inspection and still does not
+do what you meant: a standard that was withdrawn twenty years ago, an undated reference that changed under the supplier,
+or two tolerancing systems on one sheet.
 
 <Analogy title="A recipe that says 'as Grandma made it'">
-  A recipe that says "make the sauce as Grandma did" is short, and it works only if everyone has the same Grandma and
-  she never changed her mind. A reference to a standard is the same: it saves writing, but only if it names one
+  A recipe that says "make the sauce as Grandma did" is short. But it works only if everyone has the same Grandma and she never changed her mind. A reference to a standard is the same: it saves writing, but only if it names one
   document, at one issue, that the reader can get.
 </Analogy>
 
@@ -78,8 +77,8 @@ to the extent that they say.
 | ISO 9001:2015 | ISO 9001:2026 | Replaced in September 2026. Certificates to the 2015 edition stay valid until September 2029 |
 
 These replacements were read in the public lists of the publishers and resellers in December 2026. A released drawing
-keeps the document that it names, until somebody revises it. Thus a replaced standard on an old drawing is not an
-error: but you need the old edition to read that drawing.
+keeps the document that it names, until somebody revises it. Thus a replaced standard on an old drawing is not an error.
+But you need the old edition to read that drawing.
 
 ## Where to get them
 
@@ -100,20 +99,20 @@ document from its publisher or your company library, and record the issue you us
 
 ## Tailoring and deviations
 
-Tailoring is legitimate; silent tailoring is not. If a part does not meet a clause of an invoked standard, record the
-deviation with its justification and get it agreed by the authority that invoked the standard. The register of
+Tailoring is legitimate. Silent tailoring is not. If a part does not meet a clause of an invoked standard, record the
+deviation with its justification. Then get the agreement of the authority that invoked the standard. The register of
 deviations is part of the release ([Revision & sign-off](../revision-and-sign-off/)).
 
 <Adv label="Standards register, reference checker and worked example">
 
 ## Calculator
 
-**Find** searches the register: 144 standards in nine groups, with what each one covers, why you would reach for it,
-where to get it, and the pages of this site that cite it. The page list is built from the text of the site, so it
-stays current as pages are added. The chart shows each group, and the dark part is the standards that the site cites.
-**Check references** reads a list of references, one on each line, as on a drawing or a specification. It finds
-withdrawn standards, undated references, ISO 2768 without a class or with a class from the withdrawn part 2, and a
-list that mixes ISO and ASME tolerancing. Each line that it recognises has a register card under it.
+**Find** searches the register: 144 standards in nine groups, with what each one covers, why you would use it, where to
+get it, and the pages of this site that cite it. The page list is built from the text of the site, so it stays current
+as pages are added. The chart shows each group, and the dark part is the standards that the site cites.
+**Check references** reads a list of references, one on each line, as on a drawing or a specification. It finds these
+faults: withdrawn standards, undated references, ISO 2768 without a class or with a class from the withdrawn part 2, and
+a list that mixes ISO and ASME tolerancing. Each line that it recognises has a register card under it.
 
 <StandardsCalc />
 
@@ -141,7 +140,7 @@ The issues in this example show the form of a dated reference. Use the issues th
 - **The reference checker reads patterns.** It is in the ADVANCED part of this page. It knows the register and a list of withdrawn standards. It cannot tell if an issue
   is the current one, or if the contract invokes a different one.
 - **The register of standards is a starting list.** It is not complete. It is in the ADVANCED part of this page. Your programme's document list governs.
-- **Out of scope:** standards for energetic materials, their qualification and stability, and initiation systems sit
+- **Out of scope:** standards for energetic materials, their qualification and stability, and initiation systems belong
   with your energetics and safety specialists.
 
 ## On the drawing

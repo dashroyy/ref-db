@@ -19,10 +19,10 @@ import ChillBolt from '../../../components/ChillBolt.astro';
 
 ## Why this matters
 
-Cold changes three things at once. Parts shrink by different amounts, so fits, joints and seals that work on the
-bench open or close. Some metals lose their toughness and break like glass. And the fluids bring hazards of their own:
-liquid oxygen ignites materials that are safe in air, and hydrogen embrittles some metals and leaks through gaps that
-hold other gases.
+Cold changes three things at once. Parts shrink by different amounts, so fits, joints and seals that work on the bench
+open or close. Some metals lose their toughness and break like glass. The fluids also bring hazards of their own. Liquid
+oxygen ignites materials that are safe in air. Hydrogen embrittles some metals and leaks through gaps that hold other
+gases.
 
 Most mistakes come from treating the cold as a larger temperature change. It is not. The expansion coefficient falls
 as the temperature falls, the toughness of some metals drops suddenly, and in oxygen the question is ignition, not
@@ -31,7 +31,7 @@ strength.
 <Analogy title="A crowd that stops fidgeting">
   Atoms in a solid vibrate about their places, like people in a crowd who fidget. Fidgeting takes room, so a warm crowd
   takes more space. Calm the crowd and it shrinks, but not in a straight line: when most people already stand still,
-  more calming makes almost no difference. Below about 40 K most metals have almost stopped shrinking. A
+  more calming makes almost no difference. Below approximately 40 K most metals have almost stopped shrinking. A
   room-temperature expansion coefficient assumes that the crowd keeps calming at the same rate, so for most metals it
   over-predicts the movement.
 </Analogy>
@@ -46,7 +46,7 @@ strength.
 | Liquid hydrogen (LH2) | 20.3 K (−253 °C) | 70.8 kg/m³ | 446 kJ/kg | 845 L | Embrittlement, permeation, leaks, wide flammability limits |
 | Liquid helium (LHe) | 4.2 K (−269 °C) | 125 kg/m³ | 20.6 kJ/kg | 749 L | A very small latent heat: one watt boils 1.4 L an hour |
 
-Values from the NIST WebBook at 1 atm, hydrogen as parahydrogen. Gas at 20 °C and 1 atm.
+The values are from the NIST WebBook at 1 atm, with hydrogen as parahydrogen. The gas is at 20 °C and 1 atm.
 
 The gas column gives a rule: **every volume that can trap liquid needs a relief path.** Liquid that is caught between
 two closed valves warms, boils and tries to expand several hundred times. The pressure rises until something fails. A
@@ -64,8 +64,8 @@ relief valve or a burst disc on each such volume is part of the design.
 
 FCC metals have close-packed slip planes in many directions, so dislocations keep moving at any temperature
 ([Metallurgy](../../fundamentals/metallurgy/#crystals-grains-and-dislocations)). In BCC metals, dislocations need
-thermal energy to move. Take the energy away and the metal cleaves instead of yielding: a carbon steel that is tough in
-the workshop can break like glass at −100 °C.
+thermal energy to move. Without this energy, the metal cleaves instead of yielding: a carbon steel that is tough in the
+workshop can break like glass at −100 °C.
 
 Two exceptions to the simple rule:
 
@@ -96,11 +96,11 @@ Integrated contraction from 293 K, (L293 − LT)/L293, from the NIST curve fits.
 1. **Most of the movement happens above 77 K.** Austenitic stainless steel has done 93% of its total contraction by
    77 K. A test in LN2 shows almost all the movement of LH2 service.
 2. **A constant room-temperature α over-predicts.** For 6061-T6 to 20 K, the library α (23.6 µm/m·K) × 273 K gives
-   0.644%: 55% more than the real 0.415%. Above about 200 K a constant α is within about 15%, and the
-   [Differential expansion](../../joints/differential-expansion/) tools are good enough, for example for a −54 °C cold
-   soak.
-3. **The differences cause the trouble.** Aluminium shrinks about 0.1% more than stainless steel. On a 40 mm fit at
-   LOX temperature that is 42 µm: as much as the largest interference of an H7/p6 fit.
+   0.644%: 55% more than the real 0.415%. Above approximately 200 K, a constant α is within approximately 15%. The
+   [Differential expansion](../../joints/differential-expansion/) tools are then good enough, for example for a −54 °C
+   cold soak.
+3. **The differences cause the trouble.** Aluminium shrinks approximately 0.1% more than stainless steel. On a 40 mm fit
+   at LOX temperature that is 42 µm: as much as the largest interference of an H7/p6 fit.
 
 ## Fits and joints change on cooldown
 
@@ -108,19 +108,19 @@ Integrated contraction from 293 K, (L293 − LT)/L293, from the NIST curve fits.
   loosens, and the part can move or leak.
 - **An aluminium flange clamped by stainless steel or A-286 bolts loses preload:** over the grip, the flange shrinks
   more than the bolt. In the worked example the joint loses 29% of its preload.
-- **To keep the preload,** use conical spring (Belleville) washers; bolts that shrink as much as the flange; a
-  low-expansion spacer under the nut, sized so that the stack and the bolt shrink by the same amount; or a higher
-  assembly preload, checked against the bolt and the warm case. A spacer or a bolt that shrinks as much as the flange
-  balances only the cold, steady state. While the bolts are warmer than the flange, the stiffness of the joint and the
-  preload margin decide ([Restraint and chilldown](#restraint-and-chilldown)).
+- **To keep the preload,** use one of these: conical spring (Belleville) washers; bolts that shrink as much as the
+  flange; a low-expansion spacer under the nut, sized so that the stack and the bolt shrink by the same amount; or a
+  higher assembly preload, checked against the bolt and the warm case. A spacer or a bolt that shrinks as much as the
+  flange balances only the cold, steady state. While the bolts are warmer than the flange, the stiffness of the joint
+  and the preload margin decide ([Restraint and chilldown](#restraint-and-chilldown)).
 - **Size each fit at both temperatures.** The room-temperature limits come from
-  [Fits & limits](../../drawing/fits-and-limits/), and the movement comes from here. The warm case governs assembly;
-  the cold case governs service.
+  [Fits & limits](../../drawing/fits-and-limits/), and the movement comes from here. The warm case governs assembly. The
+  cold case governs service.
 
 ## Restraint and chilldown
 
 A part that cannot shrink takes the strain as stress: σ = E × contraction. A 316L line held between two anchors at LOX
-temperature would see 193 GPa × 0.27% = 521 MPa, far past its yield. Cryogenic lines need a way to move: bellows,
+temperature would carry 193 GPa × 0.27% = 521 MPa, far past its yield. Cryogenic lines need a way to move: bellows,
 expansion loops or sliding supports.
 
 Chilldown adds stress of its own. The wetted surface cools first, a thick flange lags a thin wall, and the first liquid
@@ -129,14 +129,18 @@ into a warm line boils and surges. Chill down with cold gas or a small flow firs
 Chilldown also loads bolted joints. The liquid cools the flange first. The bolts touch the flange only at the head and
 the nut, so they cool later. While the bolts are warmer than the flange, they shrink less than in the cold check. The
 preload loss then follows most of the flange contraction, not only the difference between the two metals. The cold,
-steady check does not show this. Check the joint with the flange cold and the bolts still warm. Alternatively, find by
-test how far the bolts lag the flange. NASA SP-8119 (1976) lists "loss of preload because of a thermal gradient" as one
-cause of coupling problems in cryogenic and hot-gas applications. Fukuoka and Yao (2015) tested a stainless steel pipe
-flange with stainless steel bolts in liquid nitrogen. The bolt force fell to about 65% at the cold steady state. The
-flange and the bolts were the same metal, so the loss came from the bolts being warmer than the flange. A finite element
-study of the same joint on a horizontal pipe calculated 37% at the bottom bolt while the pipe filled. Its steady value
-was about 60% to a little over 70% (Fukuoka and co-authors, 2019). That study uses one high film coefficient on the
-wetted wall from the start.
+steady check does not show this.
+
+Check the joint with the flange cold and the bolts still warm. Alternatively, find by test how far the bolts lag the
+flange.
+
+NASA SP-8119 (1976) lists "loss of preload because of a thermal gradient" as one cause of coupling problems in cryogenic
+and hot-gas applications. Fukuoka and Yao (2015) tested a stainless steel pipe flange with stainless steel bolts in
+liquid nitrogen. The bolt force fell to approximately 65% at the cold steady state. The flange and the bolts were the
+same metal, so the loss came because the bolts were warmer than the flange. A finite element study of the same joint on
+a horizontal pipe calculated 37% at the bottom bolt while the pipe filled. Its steady value was approximately 60% to a
+little over 70% (Fukuoka and co-authors, 2019). That study uses one high film coefficient on the wetted wall from the
+start.
 
 <ChillBolt />
 
@@ -167,18 +171,18 @@ ranks Ti-6Al-4V high for a pressure vessel. If the vessel holds oxygen, that ans
 an impact or a fresh scratch, and then it burns. No performance index sees this, so screen for the fluid before you
 rank.
 
-**Cleanliness is a design requirement.** Clean LOX hardware to a stated particle and non-volatile residue level
-(ASTM G93), assemble it with oxygen-compatible lubricants only, and keep it sealed until use. A well-designed part
-that carries cutting fluid is a hazard. The metals and the polymers are assessed by ASTM G94 and ASTM G63; LOX impact
-by ASTM G86 or NASA-STD-6001 Test 13A.
+**Cleanliness is a design requirement.** Clean LOX hardware to a stated particle and non-volatile residue level (ASTM
+G93). Assemble it with oxygen-compatible lubricants only. Keep it sealed until use. A well-designed part that carries
+cutting fluid is a hazard. The metals and the polymers are assessed to ASTM G94 and ASTM G63. LOX impact is tested to
+ASTM G86 or NASA-STD-6001 Test 13A.
 
 ## Hydrogen: two problems at once
 
 LH2 brings the cold and hydrogen together.
 
-- **Embrittlement.** Hydrogen enters some metals and lowers their ductility. It is worst in warm, high-pressure gas,
-  not in the liquid: at 20 K hydrogen hardly diffuses. In austenitic stainless steel the effect peaks near 200 K, so
-  chilldown and warm-up count, and the number of cycles counts as much as the time cold.
+- **Embrittlement.** Hydrogen enters some metals and lowers their ductility. It is worst in warm, high-pressure gas, not
+  in the liquid: at 20 K hydrogen hardly diffuses. In austenitic stainless steel the effect peaks near 200 K, so
+  chilldown and warm-up count. The number of cycles counts as much as the time cold.
 - **Which metals.** Aluminium alloys, copper and stable austenitic stainless steel (316L, 21-6-9, A-286) resist it.
   Metastable 304L, the nickel superalloys (718, 625, Monel K-500) and high-strength steels are sensitive. Titanium
   absorbs hydrogen and forms brittle hydrides when warm. Hydrogen piping follows ASME B31.12, and ANSI/AIAA G-095A
@@ -190,10 +194,10 @@ LH2 brings the cold and hydrogen together.
 
 ## Seals and polymers in the cold
 
-Elastomers go glassy between about −20 °C (FKM) and −120 °C (silicone), so no elastomer O-ring seals at 77 K.
-Cryogenic seals are:
+Elastomers become glassy between approximately −20 °C (FKM) and −120 °C (silicone), so no elastomer O-ring seals at
+77 K. Cryogenic seals are:
 
-- **Spring-energised PTFE seals:** the spring keeps the load on as the PTFE shrinks.
+- **Spring-energised PTFE seals:** the spring keeps the load on when the PTFE shrinks.
 - **Metal seals:** C-rings and E-rings, often with a soft plating (silver, gold, indium) on the seal face.
 - **PCTFE or PTFE seats** in valves, held by metal so that the shrinkage closes on the seat, not away from it.
 
@@ -204,8 +208,8 @@ and [Plastics](../plastics/).
 ## Composites microcrack before they break
 
 Carbon/epoxy gains strength and stiffness when cold. But the resin shrinks much more than the fibre, and the mismatch
-drives transverse microcracks in each ply. The cracks join into leak paths long before any structural failure. In the
-X-33 composite LH2 tank (1999), microcracks in the inner skin let hydrogen into the honeycomb core; when the tank
+causes transverse microcracks in each ply. The cracks join into leak paths long before any structural failure. In the
+X-33 composite LH2 tank (1999), microcracks in the inner skin let hydrogen into the honeycomb core. When the tank
 warmed, the gas debonded the outer skin. Toughened resins, thin plies and liners are the answers. Where a composite
 meets a metal fitting, the difference in contraction loads the bond: see the bonded overlap in
 [Differential expansion](../../joints/differential-expansion/).
@@ -227,48 +231,48 @@ between the two temperatures.
 
 Conductivity integrals from the NIST curve fits.
 
-For the same section and length, G-10CR conducts about one twentieth as much as stainless steel, and Ti-6Al-4V less
-than half. Aluminium and copper suit thermal straps, not supports. Every watt boils fluid: one watt boils 22 mL of LN2
-an hour, and 1.4 L of LHe.
+For the same section and length, G-10CR conducts approximately one twentieth as much as stainless steel, and Ti-6Al-4V
+less than half. Aluminium and copper suit thermal straps, not supports. Every watt boils fluid: one watt boils 22 mL of
+LN2 an hour, and 1.4 L of LHe.
 
 ## Calculator
 
-All five tabs share the **service fluid** at the top, which sets the temperature; type a temperature to use another
-one. **Contraction** gives the shrinkage of a part in any library material that has a curve, against what a constant
-room-temperature α would say, and the stress if the part is held at both ends. **Fit** moves the room-temperature
-limits of a fit to the service temperature, with the contact pressure. **Joint** gives the preload of a bolted joint
-when cold, and the low-expansion spacer that would balance it. **Heat leak** gives the heat that supports conduct and
-the boil-off it causes, with every NIST material on one chart. **Screen** rates any library material for toughness in
-the cold, oxygen and hydrogen, with a chart of every class in every cryogen.
+All five tabs share the **service fluid** at the top, which sets the temperature. Type a temperature to use another one.
+**Contraction** gives the shrinkage of a part in any library material that has a curve, against what a constant
+room-temperature α would say. It also gives the stress if the part is held at both ends. **Fit** moves the
+room-temperature limits of a fit to the service temperature, with the contact pressure. **Joint** gives the preload of a
+bolted joint when cold, and the low-expansion spacer that would balance it. **Heat leak** gives the heat that supports
+conduct and the boil-off it causes, with every NIST material on one chart. **Screen** rates any library material for
+toughness in the cold, oxygen and hydrogen, with a chart of every class in every cryogen.
 
 <CryoCalc />
 
 ## Worked example: a LOX valve on a test stand
 
 A LOX valve on an engine test stand has a 6061-T6 body with a 316L seat sleeve pressed into it. Eight M8 A-286 bolts
-clamp a 6061-T6 flange with a 20 mm grip, at 12 kN each; the seal needs at least 6 kN a bolt. A 2 m 316L line joins
-the valve between two anchors. A bracket in Ti-6Al-4V was proposed to save mass. The valve stands on four G-10CR legs,
-each 10 × 10 mm and 100 mm long, on a frame at 293 K. Service is LOX at 90.2 K. These are the default values of the
+clamp a 6061-T6 flange with a 20 mm grip, at 12 kN each. The seal needs at least 6 kN a bolt. A 2 m 316L line joins the
+valve between two anchors. A bracket in Ti-6Al-4V was proposed to save mass. The valve stands on four G-10CR legs, each
+10 × 10 mm and 100 mm long, on a frame at 293 K. Service is LOX at 90.2 K. These are the default values of the
 calculator.
 
 1. **Screen the bracket.** Ti-6Al-4V in LOX: prohibited. Make the bracket in 316L or Inconel 718.
 2. **The line.** 316L shrinks 0.270% to 90.2 K, so the 2 m line gets 5.40 mm shorter. Held at both anchors it would
    carry 521 MPa, far past its 220 MPa yield. Add a bellows or a loop.
-3. **The sleeve.** The fit is H7/p6 on 40 mm: 1 to 42 µm of interference at 20 °C. The aluminium body shrinks
-   0.376% and the sleeve 0.270%, so the fit tightens by 42.5 µm, to 44 to 85 µm. At the largest interference the
-   contact pressure is 35.5 MPa and the hoop stress in the body 92 MPa, against 275 MPa yield. At the smallest
-   interference the contact pressure is 18.3 MPa: this value sets the holding force and the sealing. The fit holds;
-   check the press force at assembly with the warm limits.
+3. **The sleeve.** The fit is H7/p6 on 40 mm: 1 to 42 µm of interference at 20 °C. The aluminium body shrinks 0.376% and
+   the sleeve 0.270%, so the fit tightens by 42.5 µm, to 44 to 85 µm. At the largest interference the contact pressure
+   is 35.5 MPa and the hoop stress in the body 92 MPa, against 275 MPa yield. At the smallest interference the contact
+   pressure is 18.3 MPa: this value sets the holding force and the sealing. The fit holds. Check the press force at
+   assembly with the warm limits.
 4. **The flange.** Over the 20 mm grip the aluminium shrinks 21 µm more than the A-286 bolt. The preload falls from
    12 kN to 8.54 kN, a loss of 29%. That is still above the 6 kN that the seal needs: the cold check passes. During
    chilldown, the flange can be cold while the bolts are still warm. In the limit, with the flange at 90.2 K and the
    bolts at 293 K, the grip shrinks the full 75 µm of the aluminium. The joint then goes slack. With the bolts at 293 K,
-   the preload falls below 6 kN once the flange is more than 84 K colder. An Invar spacer of 9.2 mm under each nut, with
-   longer bolts, would balance the cold contraction. It would not cover the warm-bolt limit. A joint of about 80 kN/mm or
-   less keeps 6 kN in both cases. Conical spring washers in series with the bolts can give this. Chill down with cold gas
-   or a small flow first. Also watch for leaks during the chilldown, not only when the joint is cold.
-5. **The legs.** Four G-10CR legs conduct 0.53 W from 293 K to 90.2 K: about 0.19 L of LOX a day. The same legs in
-   304 stainless steel would conduct 9.95 W, 19 times as much.
+   the preload falls below 6 kN when the flange is more than 84 K colder. An Invar spacer of 9.2 mm under each nut, with
+   longer bolts, would balance the cold contraction. It would not cover the warm-bolt limit. A joint of approximately
+   80 kN/mm or less keeps 6 kN in both cases. Conical spring washers in series with the bolts can give this. Chill down
+   with cold gas or a small flow first. Also watch for leaks during the chilldown, not only when the joint is cold.
+5. **The legs.** Four G-10CR legs conduct 0.53 W from 293 K to 90.2 K: approximately 0.19 L of LOX a day. The same legs
+   in 304 stainless steel would conduct 9.95 W, 19 times as much.
 
 ## Where this stops
 

@@ -81,7 +81,7 @@ export const FORMULAS: FormulaPage[] = [
     list: [
       { is: 'S_e = k_a', name: 'Endurance limit of a real part (Marin factors)', calc: [1] },
       { is: 'K_f = 1', name: 'Fatigue notch factor and notch sensitivity', say: 'Peterson’s form of the sensitivity.', calc: [1, 2] },
-      { is: 'D = ', name: 'Damage of a spectrum of loads (Miner’s rule)', say: 'Failure is predicted at D = 1; tests scatter from about 0.3 to 3.', skip: 'i D' },
+      { is: 'D = ', name: 'Damage of a spectrum of loads (Miner’s rule)', say: 'Failure is predicted at D = 1. Tests scatter from approximately 0.3 to 3.', skip: 'i D' },
     ],
   },
   {
@@ -248,7 +248,7 @@ export const FORMULAS: FormulaPage[] = [
       { is: '\\delta_\\text{trim}', name: 'Nozzle angle that holds a misalignment', calc: [1] },
       { is: 'F_{ax}', name: 'Axial load on a flexible bearing', calc: [1] },
       { is: '\\sigma = ', name: 'Pressure on the pads of a flexible bearing', calc: [1], sym: { 'F_{ax}': 'axial load on the bearing|N|90000' } },
-      { is: 'E_c', name: 'Compression modulus of a bonded rubber pad', say: 'A long strip; the rubber itself does not compress (Gent).', calc: [1] },
+      { is: 'E_c', name: 'Compression modulus of a bonded rubber pad', say: 'A long strip. The rubber itself does not compress (Gent).', calc: [1] },
       { is: '\\gamma_c', name: 'Shear of a rubber pad from the compression', calc: [1], sym: { '\\sigma': 'pressure on the pad|MPa|7' } },
       { is: '\\gamma_r', name: 'Shear of a rubber pad from the turn', calc: [1] },
       { is: 'k = ', name: 'Stiffness of one pad against the turn', say: 'In N·mm for each radian. The pads act in series.', calc: [1] },

@@ -28,7 +28,7 @@ const sections = [['AS568', SECTIONS], ['BS 4518', METRIC_SECTIONS], ['ISO 3601-
           <label>Gland depth (mm)<input name="gd" type="number" min="0" step="any" placeholder="optional" /></label>
           <label>Standard and section<select name="cs">{sections.map(([std, list]) => <optgroup label={std}>{list.map((cs) => <option value={`${std}|${cs}`} selected={std === 'AS568' && cs === 5.33}>{std} · {cs.toFixed(2)} mm</option>)}</optgroup>)}</select></label>
         </div>
-        <p class="hint">Piston: stretch 0–8% at nominal size. Rod: the ID 0–5% under the rod. The table gives the stretch at the tolerance limits of the ring. Enter the radial gland depth to add the nominal squeeze of each ring after stretch; the O-ring calculator gives the worst case.</p>
+        <p class="hint">Piston: stretch 0–8% at nominal size. Rod: the ID 0–5% under the rod. The table gives the stretch at the tolerance limits of the ring. Enter the radial gland depth to add the nominal squeeze of each ring after stretch. The O-ring calculator gives the worst case.</p>
       </fieldset>
     </form>
     <div class="os-out">
@@ -153,7 +153,7 @@ const sections = [['AS568', SECTIONS], ['BS 4518', METRIC_SECTIONS], ['ISO 3601-
       const gdNote = gdRaw !== '' && !sqOn ? '<li class="bad">Enter the gland depth as more than zero, or clear it.</li>'
         : sqOn ? `<li>Squeeze: the section after stretch against the ${gd} mm gland depth, at nominal sizes. Green is the ${band.nom[0]}–${band.nom[1]}% static target; red is outside ${band.wc[0]}–${band.wc[1]}%.</li>` : '';
       $('[data-notes]').innerHTML = gdNote + (arr === 'piston'
-        ? '<li>Aim for 1–5% stretch at nominal. A ring that can be loose at its largest ID (negative stretch) can roll or be pinched on assembly; above about 5%, the section thins and the life falls.</li><li>The O-ring calculator above uses the same library: its ID list and ID tolerance come from here.</li>'
+        ? '<li>Aim for 1–5% stretch at nominal. A ring that can be loose at its largest ID (negative stretch) can roll or be pinched on assembly. Above about 5%, the section thins and the life falls.</li><li>The O-ring calculator above uses the same library: its ID list and ID tolerance come from here.</li>'
         : '<li>A rod ring sits at or slightly under the rod: its ID up to about 5% smaller. A ring larger than the rod is loose in its groove.</li>');
     }
 

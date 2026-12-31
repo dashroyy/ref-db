@@ -56,8 +56,8 @@ $RF \ge 1$.
 
 The formula is correct with stresses only when the stress is proportional to the load. For **buckling, contact,
 preloaded joints, large deflections and plasticity,** apply the factor to the *load*, and do the analysis at the
-factored load: $MS = \text{failure load} / (k \times \text{limit load}) - 1$. It is a programme rule if thermal
-stresses and preloads get a factor, and which factor. Give this rule in the report.
+factored load: $MS = \text{failure load} / (k \times \text{limit load}) - 1$. The rules of your programme tell if
+thermal stresses and preloads get a factor, and which factor. Give this rule in the report.
 
 <Analogy title="A bathroom scale">
   A scale that shows pounds and a weight limit in kilograms can both be correct, and the comparison can still be
@@ -70,11 +70,10 @@ stresses and preloads get a factor, and which factor. Give this rule in the repo
 ### When the stress is not in proportion to the load
 
 In a crooked strut, the bow adds moment and the moment adds bow, so the stress increases faster than the load. Thus a
-margin on the stress is larger than the margin on the load. The thrust rod of the
+margin on the stress is larger than the margin on the load. With the factor on the stress, the thrust rod of the
 [hand-calcs worked example](../../fundamentals/hand-calcs/#worked-example-hand-checks-for-the-300-mm-motors-test-campaign)
-gets +0.56 when the factor goes on the stress, and +0.53 from the stress ratio at the factored load. But the load can
-increase by only 35% before the rod yields, so the margin is +0.35. Find the load that gives the allowable, and divide
-it by the factored load.
+gets +0.56. The stress ratio at the factored load gives +0.53. But the load can increase by only 35% before the rod
+yields, so the margin is +0.35. Find the load that gives the allowable, and divide it by the factored load.
 
 <CrookedRod />
 
@@ -82,9 +81,9 @@ it by the factored load.
 
 ### Pairing: the most common finding
 
-The [case-sizing worked example](../../motor/case-sizing/#worked-example) has a hoop stress of 1094 MPa at MEOP, a
-yield allowable of 1305 MPa and an ultimate allowable of 1368 MPa (with the weld efficiency), with example factors of
-1.10 and 1.25:
+The [case-sizing worked example](../../motor/case-sizing/#worked-example) has a hoop stress of 1094 MPa at MEOP, a yield
+allowable of 1305 MPa and an ultimate allowable of 1368 MPa (with the weld efficiency). The example factors are 1.10 and
+1.25:
 
 | Pairing | Margin | Result |
 | --- | --- | --- |

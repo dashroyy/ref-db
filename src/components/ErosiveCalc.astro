@@ -57,7 +57,7 @@ const presets = [
           <label>Grain length (mm)<input name="L" type="number" min="10" step="any" value="600" /></label>
           <label>Throat diameter (mm)<input name="dt" type="number" min="1" step="any" value="33.5" /></label>
         </div>
-        <p class="hint">A prismatic grain: the same section for its full length, with inhibited ends. A round port can open linearly to a larger diameter at the nozzle end (a taper). The section burns back as on the Propellant grain page. The head end is closed; the nozzle is at the other end.</p>
+        <p class="hint">A prismatic grain: the same section for its full length, with inhibited ends. A round port can open linearly to a larger diameter at the nozzle end (a taper). The section burns back as on the Propellant grain page. The head end is closed. The nozzle is at the other end.</p>
       </fieldset>
       <fieldset>
         <legend>Propellant and gas</legend>
@@ -297,7 +297,7 @@ const presets = [
       if (ratio < 2) notes.push(['warn', `The port is only ${f(ratio, 2)} times the throat area. A common rule of thumb asks for 2 or more. The mass flux and the size of the port decide, not the ratio alone.`]);
       if (sec.dh(0) < 0.9 * Math.sqrt((4 * sec.A0) / Math.PI)) notes.push(['', `This port has a hydraulic diameter of ${f(dh, 1)} mm, less than the ${f(Math.sqrt((4 * sec.A0) / Math.PI), 1)} mm of a round port of the same area. At the same mass flux, a narrow port erodes more.`]);
       if (law && (dh < 20 || dh > 90)) notes.push(['warn', `The motors that Mukunda and Paul used to check their law had ports of 20 to 90 mm. This port is ${f(dh, 0)} mm. Correlations from small motors are known to overpredict erosive burning in large motors: calibrate the law on your own firings.`]);
-      notes.push(['', `The pressure falls toward the nozzle, so the gas pushes the grain aft with ${f(gl.force, 2)} kN. At the nozzle end the gradient is like ${f(gl.gAft, 0)} g of acceleration on the propellant, and the bond carries it, as it carries the flight loads on the Bondlines page.`]);
+      notes.push(['', `The pressure falls toward the nozzle, so the gas pushes the grain aft with ${f(gl.force, 2)} kN. At the nozzle end the gradient is like ${f(gl.gAft, 0)} g of acceleration on the propellant. The bond carries this load, as it carries the flight loads on the Bondlines page.`]);
       drawNow(fl, p0D, L, first ? first.x - L / N / 2 : NaN);
     }
 

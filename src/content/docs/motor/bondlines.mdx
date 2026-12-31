@@ -13,28 +13,25 @@ import RingDown from '../../../components/RingDown.astro';
 import BondCalc from '../../../components/BondCalc.astro';
 
 <div class="glance">
-  <div><b>In one line</b>A case-bonded grain is only as good as its bonds. The long cylinder is easy; the ends of the grain, where the bond stops, carry the highest stresses. End the bond in rubber with a stress-relief flap, and inspect every bondline.</div>
+  <div><b>In one line</b>A case-bonded grain is only as good as its bonds. The long cylinder is easy. The ends of the grain, where the bond stops, carry the highest stresses. End the bond in rubber with a stress-relief flap, and inspect every bondline.</div>
   <div><b>Before this</b><a href="../propellant-grain/#part-2-structural-integrity">Propellant grain: structural integrity</a></div>
   <div><b>Leads to</b><a href="../../make/ndt/">NDT</a>, to find what the bond has done</div>
 </div>
 
 ## Why this matters
 
-Most solid motors bond the grain to the case. The bond makes the case and the grain one structure: the grain cannot
-move in the case, and gas cannot get between them. If the bond lets go, a new surface burns. The burning area and the
-pressure go up, and hot gas reaches the insulation before its time. A separation is not a cosmetic defect: it can burst
-the case.
+Most solid motors bond the grain to the case. The bond makes the case and the grain one structure: the grain cannot move
+in the case, and gas cannot get between them. If the bond fails, a new surface burns. The burning area and the pressure
+go up, and hot gas reaches the insulation too early. A separation is not a cosmetic defect: it can burst the case.
 
 In the long cylinder, the bond has an easy job. The [grain page](../propellant-grain/#cool-down-why-the-bore-cracks)
-puts its radial tension at a fraction of an MPa. The bond is weakest where it stops, and bond failures usually start
-at a termination: the end of the grain, the edge of a flap, or a defect in the bondline.
+shows that its radial tension is a fraction of an MPa. The bond is weakest where it stops, and bond failures usually
+start at a termination: the end of the grain, the edge of a flap, or a defect in the bondline.
 
 ## The intuition: a strip of tape
 
 <Analogy title="Tape on a box">
-  A strip of tape on a box does not fail in its middle. It fails at its edge, where you start to peel it. Pull the tape
-  along its length, and the load goes into the box over a short length near the end; the rest of the strip carries
-  almost nothing. A bonded grain is the same. The cylinder holds, and failures start where the bond stops.
+  A strip of tape on a box does not fail in its middle. It fails at its edge, where you start to peel it. If you pull the tape along its length, the load goes into the box over a short length near the end. The rest of the strip carries almost nothing. A bonded grain is the same. The cylinder holds, and failures start where the bond stops.
 </Analogy>
 
 ## The layers from the case to the propellant
@@ -49,8 +46,8 @@ at a termination: the end of the grain, the edge of a flap, or a defect in the b
 
 Each interface must be stronger than the propellant itself. A good bond, pulled to failure, tears the propellant and
 leaves propellant on both faces: a **cohesive** failure. A bond that fails at an interface, an **adhesive** failure,
-shows a process problem. Examples are a contaminated or badly prepared surface, a liner that was cured too far or not
-far enough before the cast, or a liquid that moved across the bond.
+shows a process problem. Examples are a contaminated or badly prepared surface, and a liner that was cured too far or
+not far enough before the cast. A liquid that moved across the bond is another example.
 
 ## How a bond is tested
 
@@ -125,11 +122,11 @@ the end. Two results follow:
 - **The end movement grows with the size of the grain,** as $1/\lambda$ does, but the end shear does not grow much. The
   end of a large grain moves by tens of millimetres.
 
-The shear lag gives the average stress near the end. At the edge itself, where the bond meets the free face of the
-grain, elastic theory gives a stress with no upper limit, like the stress at the tip of a crack (Bogy). Its value
-depends on the angle between the bond and the free face, on the mesh of a finite element model, and on how the
-propellant relaxes there. Get the stress near the edge from FEA of the real grain end, and compare it with bond tests
-that have the same kind of edge. The calculator takes this as a concentration factor on the long-cylinder values.
+The shear lag gives the average stress near the end. The edge itself is where the bond meets the free face of the grain.
+There, elastic theory gives a stress with no upper limit, like the stress at the tip of a crack (Bogy). Its value
+depends on the angle between the bond and the free face, and on how the propellant relaxes there. In a finite element
+model, it also depends on the mesh. Get the stress near the edge from FEA of the real grain end. Compare it with bond
+tests that have the same kind of edge. The calculator takes this as a concentration factor on the long-cylinder values.
 
 ## Stress-relief flaps
 
@@ -144,8 +141,8 @@ A stress-relief flap moves the end of the bond away from the propellant.
   propellant.
 - **Size the flap for the end movement.** At the coldest temperature, it must open by $u_\text{end}$, plus the shrinkage
   of the propellant along the flap itself, without tearing at its root. Give the root a large radius.
-- **The gap is part of the chamber.** At ignition, gas fills it. The flap and the dome insulation must stand the heat
-  there, and the gap must not let gas flow along the bondline.
+- **The gap is part of the chamber.** At ignition, gas fills it. The flap and the dome insulation must withstand the
+  heat there, and the gap must not let gas flow along the bondline.
 - **The release layer must work, and stay where it is.** A release agent that moves into the bond weakens it. One that
   does not work leaves the flap bonded to the dome, and then the flap does nothing. Radiography of the motor at a cold
   temperature shows whether each flap opened.
@@ -155,12 +152,12 @@ A stress-relief flap moves the end of the bond away from the propellant.
 ## Ignition, cycling and ageing
 
 - **Ignition** pushes the grain onto the case, so the bond in the cylinder is in compression. But at the ends of the
-  grain and in the flap gaps, the gas pushes on surfaces that no bond holds, and it can force open a small separation
-  at a termination. Treat a separation at a termination as a crack. The flow along the port also pushes the grain
-  toward the nozzle. It acts like an acceleration, and the
-  [Erosive burning page](../erosive-burning/#the-push-on-the-grain) gives its size in g.
-- **Temperature cycling** works a separation at a termination like a crack in fatigue. It can grow a little with each
-  cycle. The bond can see nearly all of the daily cycle, even in a large motor
+  grain and in the flap gaps, the gas pushes on surfaces that no bond holds. It can force open a small separation at a
+  termination. Treat a separation at a termination as a crack. The flow along the port also pushes the grain toward the
+  nozzle. It acts like an acceleration, and the [Erosive burning page](../erosive-burning/#the-push-on-the-grain) gives
+  its size in g.
+- **Temperature cycling** acts on a separation at a termination as fatigue acts on a crack. The separation can grow a
+  little with each cycle. Nearly all of the daily cycle can reach the bond, even in a large motor
   ([Thermal cycles & damage](../../verify/thermal-cycles/#how-a-cycle-reaches-the-grain)).
 - **Ageing** changes the bond. Liquids move across the interfaces, and the propellant near the bond can get harder.
   Surveillance tests of bond samples and of motors that are cut up follow the bond strength through the storage life
@@ -173,17 +170,18 @@ A stress-relief flap moves the end of the bond away from the propellant.
   and the flaps from the angles where they line up with the beam. NASA SP-8075 (1971) says that, in production motors,
   these bonds are usually inspected by X-ray. It adds that large segmented motors often get only a simple visual check.
 - **Ultrasound** finds unbonded areas between a metal case and its insulation, from the outside of the case. The pulse
-  rings between the two faces of the steel. At each bounce on a bonded face, about 14% of the energy goes into the
-  rubber. Over an unbond, the steel reflects almost all of it. Thus the first echo changes by less than 1 dB, but the
-  difference adds up to about 7 dB at the tenth echo (computed here). The Evident ring-down note uses the decay of the
-  echoes (the ring-down). Madaras and co-authors (1988) use a resonance of the wall. Neither uses the height of the
-  first echo. Keep the coupling the same over the inspected area. A thin wall needs a high frequency, or the echoes
-  overlap. In the Evident range chart, the 1.38 mm wall of the worked example is near the lower limit of 5 MHz probes.
+  rings between the two faces of the steel. At each bounce on a bonded face, approximately 14% of the energy goes into
+  the rubber. Over an unbond, the steel reflects almost all of it. Thus the first echo changes by less than 1 dB, but
+  the difference adds up to approximately 7 dB at the tenth echo (computed here). The Evident ring-down note uses the
+  decay of the echoes (the ring-down). Madaras and co-authors (1988) use a resonance of the wall. Neither uses the
+  height of the first echo. Keep the coupling the same over the inspected area. A thin wall needs a high frequency, or
+  the echoes overlap. In the Evident range chart, the 1.38 mm wall of the worked example is near the lower limit of 5
+  MHz probes.
 - **The bond to the propellant is much harder to see from the outside.** Its echo comes back through lossy rubber and
   under the ringing of the steel. NASA Langley researchers tested samples with 12.7 mm of steel (Madaras and co-authors,
-  1988). Behind 2.5 mm of insulation, standard pulse-echo did not resolve a delamination between the liner and the
-  inert propellant. A tone burst at a resonance of the steel resolved it. Behind 12.7 mm of insulation, the signal at
-  the first steel resonance changed by only about 2 to 3 dB at the disbond. Thus demonstrate the method for each
+  1988). Behind 2.5 mm of insulation, standard pulse-echo did not resolve a delamination between the liner and the inert
+  propellant. A tone burst at a resonance of the steel resolved it. Behind 12.7 mm of insulation, the signal at the
+  first steel resonance changed by only approximately 2 to 3 dB at the disbond. Thus demonstrate the method for each
   insulation thickness (cylinder and domes).
 - **Ultrasound shows that a bond is there, not how strong it is.** A compressed unbond with its faces in contact (a
   kissing unbond) can pass. The requirement for the Shuttle RSRM bondline tool, quoted in the Thiokol qualification
@@ -234,8 +232,8 @@ strength of 0.6 MPa in tension and 0.5 MPa in shear at the cold end, a factor of
    In a cold flight, the cool-down shear and the flight shear add at the forward end of the bond. There the bond
    pulls the grain forward for both loads. The sum is $0.129 + 0.018 = 0.147$ MPa, or 0.44 MPa at the termination:
    MS = −0.24, against −0.14 for the cool-down alone.
-8. **Slump.** Standing on its end in storage, the bore moves 0.05 mm: nothing. A grain 3.7 m across with a 1 m bore
-   and the same propellant slumps 9.3 mm.
+8. **Slump.** When the motor stands on its end in storage, the bore moves 0.05 mm: nothing. A grain 3.7 m across with a
+   1 m bore and the same propellant slumps 9.3 mm.
 
 <Aside type="tip" title="What the example shows">
   The same bond passes in the cylinder and fails at the end of the grain, by the concentration factor alone. Every
@@ -247,8 +245,7 @@ strength of 0.6 MPa in tension and 0.5 MPa in shear at the cold end, a factor of
 ## Where this stops
 
 <Aside type="caution" title="Long-cylinder and one-dimensional values">
-  These relations size the bond away from its edges and give the scale of the end zone. They do not give the stress at
-  a termination, which needs FEA of the real grain end and bond tests with the same kind of edge.
+  These relations size the bond away from its edges and give the scale of the end zone. They do not give the stress at a termination. That stress needs FEA of the real grain end and bond tests with the same kind of edge.
 </Aside>
 
 - **The edge of the bond:** the stress at the termination, and fracture mechanics for a separation there.

@@ -18,14 +18,14 @@ const ROWS = [
         <div class="row2">
           <label>Yield factor<input name="fy" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
           <label>Ultimate factor<input name="fu" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
-          <label>Other (e.g. buckling)<input name="fo" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
+          <label>Other (such as buckling)<input name="fo" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
         </div>
         <p class="hint">Factors come from your governing requirement, not from this site. Special factors (fitting, bearing, casting, weld, model uncertainty) go on the row they apply to and multiply the basic factor.</p>
         <p class="hint example-note" data-example-note hidden></p>
       </fieldset>
       <fieldset>
         <legend>Report rows</legend>
-        <p class="hint">Open a row to edit it; the report below lists them all. Leave applied or allowable blank to drop a row. Push Add row to add a row.</p>
+        <p class="hint">Open a row to edit it. The report below lists them all. Leave applied or allowable blank to drop a row. Push Add row to add a row.</p>
       <div class="mg-rows" data-rows>
       {ROWS.map((r, k) => (
         <details class="mg-row">
@@ -236,7 +236,7 @@ const ROWS = [
       r('find').innerHTML = `${flags + heavy} <small>${flags} pairing · ${heavy} heavy</small>`;
       cls('find', flags ? 'warn' : '');
 
-      root.querySelector('[data-table]')!.innerHTML = `<table><thead><tr><th>Item · failure mode</th><th>Factor</th><th>Applied vs allowable</th><th class="num">MS</th></tr></thead><tbody>${all.map(({ x, row }) => {
+      root.querySelector('[data-table]')!.innerHTML = `<table><thead><tr><th>Item · failure mode</th><th>Factor</th><th>Applied against allowable</th><th class="num">MS</th></tr></thead><tbody>${all.map(({ x, row }) => {
         const ms = x.ms, c = !Number.isFinite(ms) ? '' : ms < 0 ? 'bad' : 'ok';
         const fac = `${row.mode}<br>${x.factor === null ? '<span class="flag">needed</span>' : f(x.factor, 3)}`;
         const isComb = !Number.isFinite(row.applied);

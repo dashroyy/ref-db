@@ -1,0 +1,36 @@
+/* DIRECTION A, GRAPHITE: the present dark engineering suite, with every decision made once.
+   Neutral graphite in 6 fixed steps under 2 hairlines and 2 inks; Barlow as now; a key is a key cap (a dark edge and a sheen), never a wire box. */
+:root { color-scheme: dark;
+  --app: #17181a; --field: #1c1d1f; --panel: #26282a; --head: #313437; --btn: #383b3e; --hover: #474a4e; --line: #3d4043; --line2: #5f6367; --ink: #e9eae7; --muted: #b4b7ba;
+  --sel: #2f6fb5; --acc: #86bdee; --pick: #2b3947; --on: #2d4660; --fire: #c93a1f; --good: #83c795; --warn: #e8b14a; --bad: #ff927c; --mk: #e2c044;
+  --x-rad: 2px; --x-rad-win: 3px; --x-edge: #0b0c0d; --x-sheen: linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 60%); --x-press: 70ms; --x-hover: 110ms; --x-open: 180ms; --x-result: 600ms; }
+/* keys: four ranks. Secondary is the grey cap; primary is the one blue cap; quiet has no cap until the pointer is on it; danger is red, and only firing is solid red */
+button, #settings summary { background-color: var(--btn); background-image: var(--x-sheen); border: 1px solid var(--x-edge); }
+select { border: 1px solid var(--x-edge); }
+button:hover:where(:not(:disabled, [aria-disabled='true'])), select:hover { background-color: var(--hover); border-color: var(--x-edge); }
+button:active:where(:not(:disabled, [aria-disabled='true'])) { background-color: #2b2d30; background-image: none; transform: translateY(1px); }
+button[aria-pressed='true'] { background-color: var(--on); border-color: #16283a; box-shadow: inset 0 0 0 1px rgb(134 189 238 / 0.35); }
+button:disabled, button[aria-disabled='true'] { opacity: 1; color: #7b7f84; background-image: none; background-color: #2b2d30; border-color: #1a1b1d; }
+.main { background: var(--sel) linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0) 60%); border-color: #133a60; color: #fff; text-shadow: 0 1px 0 rgb(0 0 0 / 0.25); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16); }
+.main:hover:where(:not(:disabled, [aria-disabled='true'])) { background: #3b80c9 linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0) 60%); border-color: #133a60; }
+.main:active:where(:not(:disabled, [aria-disabled='true'])) { background: #245a94; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4); }
+.main:disabled, .main[aria-disabled='true'] { background: #2a3a4b; color: #8fa3b6; border-color: #1a1b1d; box-shadow: none; text-shadow: none; }
+#b-fire.main { background: var(--fire) linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0) 60%); border-color: #5e170a; }
+.quiet, .x-quiet { background: none; border-color: transparent; box-shadow: none; }
+.x-danger { color: var(--bad); border-color: #5e170a; } .x-danger:hover { background-color: #4a2019 !important; }
+.textual { background-image: none; }
+/* fields are wells: darker than the panel they sit in, one hairline, the accent on focus */
+input[type='text'] { background: var(--field); border: 1px solid var(--line); } input[type='text']:hover { border-color: var(--line2); } input[type='text']:focus { border-color: var(--acc); outline: 2px solid rgb(134 189 238 / 0.45); outline-offset: 0; }
+/* windows: one border, one shadow */
+.win { border: 1px solid #0b0c0d; border-radius: var(--x-rad-win); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1.6rem 4.8rem rgb(0 0 0 / 0.6); } .win::backdrop { background: rgb(8 9 10 / 0.66); }
+/* notices: a well with a rule of the state's colour on the left; never a box of full colour */
+.note, .caution { border: 1px solid var(--line); border-left: 3px solid var(--line2); background: var(--field); border-radius: 0 var(--x-rad) var(--x-rad) 0; }
+/* a tool that is on is lit and underlined with the accent: no blue box, so that the one solid blue stays the next step */
+.tools button[aria-pressed='true'] { background-color: #3d4043; background-image: none; border-color: var(--x-edge); box-shadow: inset 0 -2px var(--acc); color: #fff; }
+.tools button { background-image: none; } header nav button, .seg button, #tree button, .right > button, #settings summary, .win-t button, .notes button, .stage button.q, .q { background-image: none; }
+/* heads of sections: Barlow Condensed in capitals, the face at its best; one size, one tracking */
+aside h2, aside .part > summary, .sec > summary, #settings h2, #wall > summary, #verdict > h2 { font: 600 1.3rem/1.2 var(--title); letter-spacing: 0.07em; text-transform: uppercase; border-top: 1px solid #474a4e; border-bottom: 1px solid #111214; }
+.sec > summary small { text-transform: none; letter-spacing: 0; } aside .order h2, #card h2 { text-transform: none; letter-spacing: 0.02em; font: 600 var(--big)/1.12 var(--title); border: 0; }
+.phone :is(aside h2, aside .part > summary, .sec > summary, #settings h2) { font-size: 1.45rem; }
+.read .n { color: #fff; } .caution { border-left-color: var(--warn); } .note.done { border-left-color: var(--good); }
+.win-t { background: #111214; border-bottom: 1px solid #0b0c0d; }

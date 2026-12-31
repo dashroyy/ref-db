@@ -33,8 +33,7 @@ $10^{-5}$. A test that drifts with temperature can fail a good joint or pass a b
 in the same way as the joint.
 
 <Analogy title="A slow puncture">
-  To find a slow puncture, you pump up the tyre, wait a day and check the pressure. If the night was cold, the pressure
-  is lower even with no puncture; if the sun was on the tyre, it is higher even with one. To find where the air comes
+  To find a slow puncture, you pump up the tyre, wait a day and check the pressure. If the night was cold, the pressure is lower even with no puncture. If the sun was on the tyre, the pressure is higher even with one. To find where the air comes
   out, you put the tube in water and look for bubbles. Pressure decay and tracer tests are these two methods, made
   quantitative.
 </Analogy>
@@ -104,7 +103,7 @@ than the leak. Thus:
 - **Rubber seals absorb the test gas.** The pressure then falls with no leak. The effect is important for a small
   allowable and a large area of rubber. A smaller test volume does not help. Do the same test on a known-good joint with
   new seals of the same size and compound, and with the same timing. Compare the results.
-- **A pass clears everything; a fail locates nothing.** Decay measures the sum of all leaks from the test volume, and
+- **A pass clears everything. A fail locates nothing.** Decay measures the sum of all leaks from the test volume, and
   the gas that the seals absorb. Use a tracer or a bubble test to find the leak.
 
 <LeakDecay />
@@ -148,11 +147,11 @@ a hold is the difference between the values at its end and at its start.
 
 ## Helium tracer methods
 
-Helium is used because it is inert, light (it goes through small paths), and rare in air (approximately 5 ppm), so a
+Helium is used because it is inert, light (it goes through small paths), and rare in air (approximately 5 ppm). Thus a
 mass-spectrometer detector sees a small amount above the background.
 
 - **Sniffer:** a probe moved along a pressurised part finds where helium comes out. Its sensitivity depends on the
-  distance and the speed of the probe and on the background. It locates; it does not measure the total.
+  distance and the speed of the probe and on the background. It locates a leak, but it does not measure the total.
 - **Accumulation (hood):** a sealed hood of free volume $V$ around the part collects the leak. The concentration
   increases by $\Delta C$ in the time $t$, so $Q_\text{He} = \Delta C\,V\,p_\text{atm}/t$. Divide by the helium fraction
   in the part to get the total leak. A longer time and a smaller hood find smaller leaks.
@@ -174,15 +173,16 @@ $$
 \text{molecular:}\quad Q = \frac{\pi}{12}\,\bar v\,\frac{d^3}{L}\,(p_1 - p_2),\quad \bar v = \sqrt{\frac{8RT}{\pi M}}
 $$
 
-Viscous flow applies when the path is much larger than the mean free path of the gas, $\lambda = \tfrac{\mu}{p}\sqrt{\pi RT/2M}$
-(Knudsen number $\lambda/d$ below about 0.01). It is usual for leaks above approximately $10^{-5}$ mbar·L/s. Molecular
-flow applies to very small leaks and low pressures. In viscous flow the rate increases with the square of the pressure,
-so a leak at MEOP can be hundreds of times the leak in a low-pressure test.
+Viscous flow applies when the path is much larger than the mean free path of the gas,
+$\lambda = \tfrac{\mu}{p}\sqrt{\pi RT/2M}$ (Knudsen number $\lambda/d$ below approximately 0.01). It is usual for leaks
+above approximately $10^{-5}$ mbar·L/s. Molecular flow applies to very small leaks and low pressures. In viscous flow
+the rate increases with the square of the pressure. Thus a leak at MEOP can be hundreds of times the leak in a
+low-pressure test.
 
 Two results for the design:
 
-- **Write the requirement as a test rate,** with its gas, pressures and method, and keep the argument that relates it
-  to the service condition in the analysis.
+- **Write the requirement as a test rate,** with its gas, pressures and method. Keep the argument that relates the test
+  rate to the service condition in the analysis.
 - **Pressure-energised seals close as the pressure increases.** An O-ring at MEOP usually leaks less than the viscous
   estimate. A crack or a porous weld does not close.
 
@@ -228,24 +228,23 @@ Push **Load worked example** in the calculator to load these inputs.
 
 1. **The test volume.** The space between the seals is 2 cm³, but the port, the line and the gauge add 10 cm³. The test
    volume is **12 cm³**. A shorter line would make every result below better.
-2. **Pressure decay.** Nitrogen at 700 kPa gauge, a 600 s hold, a gauge resolution of 20 Pa and a temperature
-   resolution of 0.02 K. The pressure falls by 150 Pa and the gas cools by 0.05 K. Without the temperature correction,
-   the leak is $3.0 \times 10^{-5}$ std cm³/s: three times the allowable, and the joint would be rejected. The cooling
-   explains 137 Pa of the drop. The corrected leak is $2.6 \times 10^{-6} \pm 1.6 \times 10^{-5}$ std cm³/s:
-   **inconclusive**, because the uncertainty is larger than the allowable. The allowable is for helium. Through a
-   viscous path, nitrogen flows approximately 1.1 times as fast as helium (the ratio of the viscosities), which does
-   not change the verdict here. This calculation takes seals that absorb no gas. If the rings were NBR, they would
-   take approximately 480 Pa out of this volume in the hold, after a 10 minute soak (computed here). That is 9.5 times
-   the allowable with no leak path. For FKM rings, as in item 4, there is only an estimated lower limit: 0.2 to 1.2
-   times the allowable. A known-good joint with new rings of the same type and the same timing gives the value to
-   subtract.
-3. **What controls the uncertainty.** One reading of 0.02 K is 55 Pa at this pressure, against 20 Pa for the gauge.
-   With these instruments, the uncertainty equals the allowable after a 16 minute hold, and half of it after 33 minutes,
-   if the temperature stays stable for that long. A better temperature measurement or a smaller volume is the better
-   answer. But neither removes the gas uptake of the seals. In a smaller volume, the uptake and the leak both make the
-   pressure fall more, in the same ratio. At the 600 s hold, a temperature resolution of 0.011 K makes the uncertainty
-   equal to the allowable.
-4. **Helium hood.** The space between the seals is filled with helium at 700 kPa, and a 5 L hood collects for 10
+2. **Pressure decay.** Nitrogen at 700 kPa gauge, a 600 s hold, a gauge resolution of 20 Pa and a temperature resolution
+   of 0.02 K. The pressure falls by 150 Pa and the gas cools by 0.05 K. Without the temperature correction, the leak is
+   $3.0 \times 10^{-5}$ std cm³/s: three times the allowable, and the joint would be rejected. The cooling explains 137
+   Pa of the drop. The corrected leak is $2.6 \times 10^{-6} \pm 1.6 \times 10^{-5}$ std cm³/s: **inconclusive**,
+   because the uncertainty is larger than the allowable. The allowable is for helium. Through a viscous path, nitrogen
+   flows approximately 1.1 times as fast as helium (the ratio of the viscosities), which does not change the verdict
+   here. This calculation assumes seals that absorb no gas. If the rings were NBR, they would take approximately 480 Pa
+   out of this volume in the hold, after a 10 minute soak (computed here). That is 9.5 times the allowable with no leak
+   path. For FKM rings, as in item 4, there is only an estimated lower limit: 0.2 to 1.2 times the allowable. A
+   known-good joint with new rings of the same type and the same timing gives the value to subtract.
+3. **What controls the uncertainty.** One reading of 0.02 K is 55 Pa at this pressure, against 20 Pa for the gauge. If
+   the temperature stays stable for the full hold, the uncertainty with these instruments equals the allowable after 16
+   minutes. It is half of the allowable after 33 minutes. A better temperature measurement or a smaller volume is the
+   better answer. But neither removes the gas uptake of the seals. In a smaller volume, the uptake and the leak both
+   make the pressure fall more, in the same ratio. At the 600 s hold, a temperature resolution of 0.011 K makes the
+   uncertainty equal to the allowable.
+4. **Helium hood.** The space between the seals is filled with helium at 700 kPa. Then a 5 L hood collects for 10
    minutes on the outside of the joint. The rise is 0.05 ppm, below the 0.1 ppm resolution of the detector. The leak of
    the secondary seal is less than $8.3 \times 10^{-7}$ std cm³/s: **12 times below** the allowable. Permeation only
    adds to the reading, so the bound on a leak path holds. The reading ends 10 minutes after the fill, before most of
@@ -257,7 +256,7 @@ Push **Load worked example** in the calculator to load these inputs.
 5. **Test to service.** The allowable is the flow through a capillary of approximately 1.7 µm over the 3 mm seal
    contact. With air at the 10 MPa MEOP, the flow is viscous and the same path passes **175 times** more:
    $1.7 \times 10^{-3}$ std cm³/s, or 1 cm³ at 1 bar every 9 minutes. The O-ring is pressure-energised, so the real
-   service leak is less; a crack would not be.
+   service leak is less. The leak of a crack would not be less.
 
 </Adv>
 

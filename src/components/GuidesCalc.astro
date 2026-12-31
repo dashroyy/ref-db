@@ -270,7 +270,7 @@ const AL = slug('Al 2024-T3');
         + (sP ? ro(sP.max <= tu ? 'ok' : 'bad', `At ${P} N`, `${f(sP.max, 1)} MPa peak`, `average ${f(sP.avg, 1)} MPa; τu ${tu} MPa`) : ''));
       notes([
         ['', 'The adhesive carries the load near the ends of the overlap; the middle carries little. More width adds strength; more length past the useful overlap only adds a low-stress middle, which helps against creep.'],
-        ['', 'Elastic, shear only. A toughened adhesive yields at the ends and carries more; a single lap also bends and peels. Test the joint as it will be made.'],
+        ['', 'Elastic, shear only. A toughened adhesive yields at the ends and carries more. A single lap also bends and peels. Test the joint as it will be made.'],
         ['', 'Surface preparation is the joint: degrease first, then anodise, etch or abrade, and prime or bond within the stated time. On aluminium, a dry lap-shear test can pass a poor surface. Test the preparation with a hot, wet wedge test (ASTM D3762). Keep silicone away from the bond shop.'],
       ]);
       const alu = m1?.family === 'al' && m2?.family === 'al'; // ASTM D3762 is the wedge test for aluminium
@@ -296,7 +296,7 @@ const AL = slug('Al 2024-T3');
       p.push(`<polyline points="${cap}" fill="none" stroke="var(--rd-accent)" stroke-width="2.2"/><circle cx="${X2(j.L).toFixed(1)}" cy="${Y2(c.P).toFixed(1)}" r="4.5" fill="var(--rd-accent)"/>`);
       p.push(`<line x1="${X2(u).toFixed(1)}" x2="${X2(u).toFixed(1)}" y1="${top + 14}" y2="${top + H2 - 26}" stroke="var(--rd-ok)" stroke-dasharray="3 3"/><text x="${(X2(u) + 4).toFixed(1)}" y="${top + H2 - 30}" font-size="11.5" fill="var(--rd-ok)" class="halo">useful overlap ${f(u, 1)} mm</text>`);
       p.push(`<text x="${Lp}" y="${top + 6}" font-size="12" fill="var(--rd-ink)">Capacity, kN, against the overlap, mm</text><text class="halo" x="${(X2(Lav) + (Lav > 0.7 * Lmax ? -14 : 30)).toFixed(1)}" y="${(Y2(tu * j.b * Lav) + 14).toFixed(1)}" text-anchor="${Lav > 0.7 * Lmax ? 'end' : 'start'}" font-size="12" fill="var(--rd-warn)">average stress, b·L·τu</text>`);
-      draw(W, H, p.join(''), 'Top: shear along the overlap, as a multiple of the average; it peaks at the ends. Bottom: elastic capacity against overlap length; it levels off, while the average-stress estimate (dashed) keeps rising and promises too much.');
+      draw(W, H, p.join(''), 'Top: shear along the overlap, as a multiple of the average. It peaks at the ends. Bottom: elastic capacity against overlap length. It levels off, while the average-stress estimate (dashed) keeps rising and promises too much.');
     }
 
     const run = () => (mode === 'sheet' ? runSheet() : mode === 'spring' ? runSpring() : runLap());
