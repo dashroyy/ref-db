@@ -14,6 +14,7 @@ import { compare } from '../lib/game/score.ts';
 import { scoreNow } from '../lib/game/figureof.ts';
 import { CAMPAIGN_KEY, campaignOf, withCampaign } from '../lib/game/campaign.ts';
 import { knownTo, milestonesOf } from '../lib/game/next.ts';
+import { rankGift } from '../lib/game/gifts.ts';
 import { OFFERS_KEY, dealAgain, dealSays, dealtNow, dealtText, mayDeal, readDealt, type Dealt } from '../lib/game/offered.ts';
 import { CAREER_KEY, RANKS, dayOf, holds, linkTo, rankOf, readCareer, record, sayBest, streakOn, type Career, type Done, type Sent } from '../lib/game/career.ts';
 import { aboutOf, tidyCode } from '../lib/game/desk.ts';
@@ -226,7 +227,7 @@ export function makeBoard(hooks: BoardHooks) {
     for (const p of PARTS) shown[p.key === part ? 'add' : 'delete'](p.key);
     return [
       h('section', { className: 'stand sheet', 'aria-label': 'Where your company stands' },
-        h('div', { className: 'st-rank' }, h('small', {}, 'Your rank'), h('b', {}, r.name), h('div', { className: 'meter', role: 'img', 'aria-label': r.next ? `${r.count} of ${r.next.from} contracts at silver or better` : 'The highest rank' }, bar), h('p', { className: 'hint' }, r.next ? `${r.next.left} more ${r.next.left === 1 ? 'contract' : 'contracts'} at silver or better for the rank of ${r.next.name.toLowerCase()}.` : 'There is no higher rank.')),
+        h('div', { className: 'st-rank' }, h('small', {}, 'Your rank'), h('b', {}, r.name), h('div', { className: 'meter', role: 'img', 'aria-label': r.next ? `${r.count} of ${r.next.from} contracts at silver or better` : 'The highest rank' }, bar), h('p', { className: 'hint' }, r.next ? `${r.next.left} more ${r.next.left === 1 ? 'contract' : 'contracts'} at silver or better for the rank of ${r.next.name.toLowerCase()}.${rankGift(r.index + 1) ? ` It opens the colours “${rankGift(r.index + 1)!.name}” for your logo.` : ''}` : 'There is no higher rank.')),
         h('div', { className: 'st-cash' }, h('small', {}, 'In hand'), h('b', { className: `n${cash < 0 && n > 2 ? ' bad' : ''}`, id: 'board-cash' }, pounds(cash)), h('p', { className: 'hint' }, `${g.name}, ${n} ${n === 1 ? 'contract' : 'contracts'}. Money buys machines for the workshop.`)),
         h('ul', { className: 'medals' }, ...[...MEDALS].reverse().map((m) => { const k = c.done.filter((d) => d.medal === m.key).length; return h('li', { className: k ? '' : 'none' }, medal(k ? m.key : null, 34), h('b', { className: 'n' }, String(k)), h('small', {}, m.name)); })),
         h('div', { className: 'st-goal' }, h('small', {}, 'Next'), h('p', {}, goal.text), h('button', { type: 'button', className: 'main', id: 'board-goal', textContent: goal.button, onclick: reach }))),

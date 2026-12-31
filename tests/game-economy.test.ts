@@ -10,6 +10,12 @@ import { termsOf } from '../src/lib/game/making.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
 import { MISSIONS, SPECIALS } from '../src/lib/game/missions.ts';
 import { makeOrder, startFor, type Level } from '../src/lib/game/orders.ts';
+import { RANKS, newCareer, rankOf, record, type Career, type Done } from '../src/lib/game/career.ts';
+import { SIZES, growthOf } from '../src/lib/game/company.ts';
+import { PAIRS } from '../src/lib/game/flyoff.ts';
+import { STEP_PAIRS, earnedBy, giftsOf, rankGift, sayGift, sizeGift } from '../src/lib/game/gifts.ts';
+import { momentsOf } from '../src/lib/game/next.ts';
+import { GENERATOR } from '../src/lib/game/orders.ts';
 import { FREE, OFFERS_KEY, dealAgain, dealSays, dealtNow, dealtText, mayDeal, readDealt } from '../src/lib/game/offered.ts';
 import { compare, tally, weighed } from '../src/lib/game/score.ts';
 import { LAST, MACHINES, WORTH_NAMING, bestBuy, floorOf, machineOf, savedBy, withMachines } from '../src/lib/game/workshop.ts';
@@ -90,4 +96,21 @@ test('the report says once what the machines saved on a batch that they made, an
   assert.equal(bestBuy(['jigs'], past, costOf)!.key, 'line'); assert.equal(bestBuy(['jigs', 'line'], past, costOf)!.key, 'liner'); assert.equal(bestBuy([], [], costOf), null); assert.match(bestBuy([], past.slice(0, 1), costOf)!.says, /^Best buy for you: on your last contract it would have saved £[\d,]+\.$/);
   assert.equal(bestBuy([], past, () => 20000), null, 'nothing to name where no machine would have saved anything'); assert.equal(WORTH_NAMING, 1000); assert.equal(bestBuy(MACHINES.map((q) => q.key), past, costOf), null, 'and with every machine bought');
   const page = src('game/shopfloor.ts'); assert.match(page, /bestBuy\(shop\(\)\.owned, past\(\),/); assert.match(page, /className: 'fl-best', 'data-k': 'best-mark' \}, 'Best buy for you'/); assert.match(page, /readDelivered\(localStorage\.getItem\(DELIVERED_KEY\)\)\.filter\(\(q\) => q\.made\)\.slice\(-LAST\)/);
+});
+
+const done = (code: string, total: number, customer: string, medal: Done['medal'] = total >= 80 ? 'gold' : total >= 60 ? 'silver' : 'bronze'): Done => ({ code, title: 'A motor', customer, level: +code[0] || 0, total, medal, when: '2027-01-05T10:00:00.000Z', v: GENERATOR });
+test('every rank and every size of the company gives a pair of colours for the logo, said in the report of the delivery that reached it', () => {
+  const keys = Object.keys(STEP_PAIRS); assert.equal(keys.length, RANKS.length - 1 + SIZES.length - 1); for (const k of keys) { const q = STEP_PAIRS[k]; assert.match(q.one, /^#[0-9a-f]{6}$/); assert.match(q.two, /^#[0-9a-f]{6}$/); assert.notEqual(q.one, q.two); assert.ok(q.name.length > 5 && q.name.length < 24 && !Object.hasOwn(PAIRS, k), k); assert.ok(earnedBy(k).length > 20, k); }
+  assert.equal(new Set(keys.map((k) => STEP_PAIRS[k].name)).size, keys.length); assert.equal(new Set(keys.map((k) => STEP_PAIRS[k].one + STEP_PAIRS[k].two)).size, keys.length); for (const p of Object.values(PAIRS)) assert.ok(!keys.some((k) => STEP_PAIRS[k].name === p.name));
+  assert.equal(rankGift(0), null); assert.equal(sizeGift(0), null); for (let i = 1; i < RANKS.length; i++) assert.equal(rankGift(i)!.kind, 'colours'); for (let i = 1; i < SIZES.length; i++) assert.ok(sizeGift(i)); assert.equal(rankGift(9), null);
+  assert.equal(earnedBy('office-blue'), 'Reach the rank of engineer: 3 contracts at silver or better.'); assert.equal(earnedBy('works-green'), 'Grow the company into a works: 3 contracts for 2 customers.'); assert.equal(earnedBy('nothing'), '');
+  // a career as it grows: nothing at first, and whoever has a rank already has its colours at once
+  let c: Career = newCareer(); assert.deepEqual(giftsOf(c), []); const who = ['halden', 'corrow', 'tessaly', 'norrvik', 'brannock', 'ilmar', 'quillon', 'varrick'], told: string[] = [];
+  for (let i = 0; i < 60; i++) { const r = done(`2-${String(i).padStart(5, '0')}`, 70, who[i % who.length]), next = record(c, r), m = momentsOf(c, next, r, { lost: 0, qty: 4 }); for (const q of m) if (q.key === 'rank' || q.key === 'size') told.push(q.text); c = next; }
+  assert.equal(rankOf(c).index, RANKS.length - 1); assert.equal(growthOf(c).index, SIZES.length - 1); assert.deepEqual(giftsOf(c).map((g) => g.key).sort(), [...keys].sort(), 'at the top every pair is open');
+  assert.equal(told.length, keys.length, 'each step was told once'); for (const k of keys) assert.ok(told.some((t) => t.endsWith(`It opens the colours “${STEP_PAIRS[k].name}” in the logo maker.`)), k); assert.equal(sayGift(rankGift(1)!), 'It opens the colours “Drawing-office blue” in the logo maker.');
+  const three = [0, 1, 2].reduce((q, i) => record(q, done(`1-0000${i}`, 65, i ? 'corrow' : 'halden')), newCareer()); assert.deepEqual(giftsOf(three).map((g) => g.key), ['office-blue', 'works-green']); assert.deepEqual(giftsOf(record(newCareer(), done('1-00001', 40, 'halden'))), []);
+  // the logo maker: a row of them, each with a lock until its step; the Company page names the gift of the next step
+  const maker = src('game/maker.ts'); assert.match(maker, /row\('From rank and size', 'mk-pair', \.\.\.stepPairs\)/); assert.match(maker, /if \(!given\.includes\(k\)\) lock\(e, `\$\{STEP_PAIRS\[k\]\.name\}\. Locked\. \$\{earnedBy\(k\)\}`\)/); assert.match(maker, /giftsOf\(withCampaign\(readCareer\(localStorage\.getItem\(CAREER_KEY\)\), readCareer\(localStorage\.getItem\(CAMPAIGN_KEY\)\)\)\)/);
+  assert.match(src('game/board.ts'), /It opens the colours “\$\{rankGift\(r\.index \+ 1\)!\.name\}” for your logo\./); assert.match(src('game/company.ts'), /That opens the colours “\$\{sizeGift\(g\.index \+ 1\)!\.name\}” for your logo\./);
 });
