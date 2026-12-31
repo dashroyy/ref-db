@@ -3,7 +3,7 @@
 //
 //   makePath(box, hooks)   show(): what "Show me" does. open(): the strip comes back (from Guide). on: is it on the page?
 //   makeHand()             the pointer and the ring by themselves: point(find, ...) goes to an element
-import { STEPS, STUCK, blueAlone, blueOf, counter, followed, pathOf, type Here, type Now, type Step } from '../lib/game/path.ts';
+import { STEPS, STUCK, blueAlone, blueOf, counter, followed, pathOf, ringOf, type Here, type Now, type Step } from '../lib/game/path.ts';
 import { h, svg } from './dom.ts';
 import { icon } from './icons.ts';
 import { phone, px } from './size.ts';
@@ -51,7 +51,7 @@ export function makeHand() {
   /** Does something lie over it, such as a window or the list on a phone? */
   const free = (b: Box) => { if (document.querySelector('dialog[open], #guide:not([hidden])')) return false; const x = Math.min(innerWidth - 2, (b.left + b.right) / 2), y = (b.top + b.bottom) / 2, q = document.elementFromPoint(x, y); return !!q && !!on && (on.contains(q) || q.contains(on) || !!q.closest('#hand, #glow, #tip')); };
   const place = () => { id = 0; if (!on) return; if (!on.isConnected || !on.getClientRects().length) { on = again?.() ?? null; if (!on) return off(); } const b = seen(on); if (n++ % 12 === 0) ring.classList.toggle('under', !b || !free(b)); if (b) { const w = 3; Object.assign(ring.style, { left: `${b.left - w}px`, top: `${b.top - w}px`, width: `${b.right - b.left + 2 * w}px`, height: `${b.bottom - b.top + 2 * w}px` }); } id = requestAnimationFrame(place); };
-  const off = () => { on = null; again = null; cancelAnimationFrame(id); id = 0; ring.hidden = true; }, light = (e: HTMLElement, soft = false, more: (() => HTMLElement | null) | null = null) => { on = e; again = more; n = 0; ring.hidden = true; void ring.offsetWidth; ring.className = soft ? 'soft' : ''; ring.hidden = false; if (!id) place(); };
+  const off = () => { on = null; again = null; cancelAnimationFrame(id); id = 0; ring.hidden = true; }, light = (e: HTMLElement, soft = false, more: (() => HTMLElement | null) | null = null) => { on = e; again = more; n = 0; ring.hidden = true; void ring.offsetWidth; ring.className = `${soft ? 'soft' : ''}${e.closest('.sheet') ? ' paper' : ''}`; /* on a paper document it is drawn in the accent of paper */ ring.hidden = false; if (!id) place(); };
   const gone = () => { job++; hand.hidden = true; for (const a of [...hand.getAnimations(), ...inner.getAnimations(), ...tip.getAnimations(), ...wave.getAnimations()]) a.cancel(); };
   /** Along a soft arc: across and down each have a pace of their own. */
   const glide = async (a: [number, number], b: [number, number], ms: number) => { hand.style.translate = `${b[0]}px 0`; inner.style.translate = `0 ${b[1]}px`; if (still()) return wait(250); hand.animate([{ translate: `${a[0]}px 0` }, { translate: `${b[0]}px 0` }], { duration: ms, easing: 'cubic-bezier(.45,.05,.25,1)' }); await inner.animate([{ translate: `0 ${a[1]}px` }, { translate: `0 ${b[1]}px` }], { duration: ms, easing: 'cubic-bezier(.65,.02,.35,1)' }).finished.catch(() => {}); };
@@ -103,11 +103,11 @@ export function makePath(box: HTMLElement, hooks: PathHooks) {
       box.dataset.step = now.step ?? (now.done.length ? 'all' : ''); box.dataset.first = here.missed || now.step === null ? '' : 'yes'; // before the first check of an order the rows step back (CSS)
       if (say.textContent !== now.say) { say.textContent = now.say; if (!first && !still()) say.animate([{ opacity: 0, translate: '0 0.4rem' }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'ease-out' }); } next.hidden = !now.next; next.textContent = now.next ?? '';
     }
-    const row = now.row ? findOf(now.at) : now.shows && now.over ? findOf([now.over]) : null; for (const q of document.querySelectorAll('.decides-row')) if (q !== row) q.classList.remove('decides-row'); row?.classList.add('decides-row'); // the row of the decision is marked for as long as the strip names it
+    const at_ = now.row ? findOf(now.at) : now.shows && now.over ? findOf([now.over]) : null, row = at_?.closest<HTMLElement>('.field') ?? at_; /* a size's box or a choice's name stands for its whole row */ for (const q of document.querySelectorAll('.decides-row')) if (q !== row) q.classList.remove('decides-row'); row?.classList.add('decides-row'); // the row of the decision is marked for as long as the strip names it
     const offer = !!hooks.works && !here.nth && now.step === 'order' && !hooks.worked?.(); if (how.hidden === offer) how.hidden = !offer;
     const e = target(); if (show.hidden === !!e) show.hidden = !e;
-    // somebody who does nothing for a while gets a soft ring round what comes next, or round "Show me" if that is out of sight
-    if (!hand.busy && !hand.on && performance.now() - Math.max(deed, told) > IDLE && !document.hidden && !document.querySelector('dialog[open], #guide:not([hidden])')) { if (e && seen(e) && !now.sweep) hand.light(e, true, target); else if (e) hand.light(show, true); }
+    // somebody who does nothing for a while gets a soft light at what comes next: the blue Next, the place itself, or "Show me" if that is out of sight (ringOf)
+    if (!hand.busy && !hand.on && performance.now() - Math.max(deed, told) > IDLE && !document.hidden && !document.querySelector('dialog[open], #guide:not([hidden])')) { const which = ringOf(now, e ? !!seen(e) : null); if (which === 'place') hand.light(e!, true, target); else if (which) hand.light(which === 'next' ? next : show, true); }
   };
   const point = async (from: HTMLElement, find: () => HTMLElement | null, o: { over?: string; sweep?: boolean } = {}, focus = false) => { deed = performance.now(); if (focus) find()?.focus({ preventScroll: true }); await hand.point(from, find, o); deed = performance.now(); }, run = (focus = false) => { if (now) { unfold(now.at); void point(show, target, { over: now.over, sweep: now.sweep }, focus); } }; // the keyboard has no use for a pointer, so there the focus goes along
   /** A press on a step goes to its tab, and then shows its place there. */
