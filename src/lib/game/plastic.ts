@@ -382,9 +382,9 @@ export function field(m: SolidModel, s: SolidState, q: Show): Float64Array {
 
 export interface Peak { value: number; at: number; region: string; place: string; side: string } // at: a node of an element, a place in field(). region: its name. place: closer, as in "tube, beside the dome". side: 'inside', 'outside' or ''
 const placeAt = (m: SolidModel, i: number) => (m.mesh.group[i >> 3] < 5 ? placeOf(m.c, i) : insides.get(m)!.words.get(m.mesh.el[i]) ?? m.regions[m.region[i >> 3]].name), sideAt = (m: SolidModel, i: number) => insides.get(m)!.sides.get(m.mesh.el[i]) ?? (m.mesh.group[i >> 3] < 5 ? sideOf(m.c, i) : '');
-/** The highest value, and where it is. `region`: only there (its name), or in the regions that a function picks. null where the quantity has no meaning anywhere. */
-export function peak(m: SolidModel, s: SolidState, q: Show, region?: string | ((r: Region) => boolean)): Peak | null {
-  const v = field(m, s, q), ok = m.regions.map((r) => (!region ? true : typeof region === 'string' ? r.name === region : region(r))); let at = -1; for (let i = 0; i < v.length; i++) if (ok[m.region[i >> 3]] && v[i] === v[i] && (at < 0 || v[i] > v[at])) at = i;
+/** The highest value, and where it is. `region`: only there (its name), or in the regions that a function picks. `skip`: elements that are passed over, 1 for each. null where the quantity has no meaning anywhere. */
+export function peak(m: SolidModel, s: SolidState, q: Show, region?: string | ((r: Region) => boolean), skip?: ArrayLike<number>): Peak | null {
+  const v = field(m, s, q), ok = m.regions.map((r) => (!region ? true : typeof region === 'string' ? r.name === region : region(r))); let at = -1; for (let i = 0; i < v.length; i++) if (ok[m.region[i >> 3]] && !skip?.[i >> 3] && v[i] === v[i] && (at < 0 || v[i] > v[at])) at = i;
   return at < 0 ? null : { value: v[at], at, region: m.regions[m.region[at >> 3]].name, place: placeAt(m, at), side: sideAt(m, at) };
 }
 /** A state between two others, a share k of the way from a to b, for a picture between two computed moments. */

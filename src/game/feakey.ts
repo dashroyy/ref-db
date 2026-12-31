@@ -50,6 +50,6 @@ export function makeKey() {
   };
 }
 /** What the model takes for granted, as sentences. The parts that are no bodies in it are named first. */
-export const aboutOf = (m: { left: string | null; assumed: string[] }): string[] => ['The bolts, the thread, the O-ring, the insulation and the charge are not bodies in this model, so they have no colour: they only hold, or pass on the load.', ...(m.left ? [m.left] : []), ...m.assumed.filter((s) => !s.startsWith('The insulation and the charge are not bodies'))];
+export const aboutOf = (m: { left: string | null; assumed: string[] }): string[] => ['The bolts, the thread, the O-ring, the insulation and the charge are not bodies in this model, so they have no colour: they only hold, or pass on the load.', ...(m.left ? [m.left] : ['The numbers are rough at corners where two parts of the nozzle meet: such a place has its colour, but the highest value is taken beside it.']), ...m.assumed.filter((s) => !s.startsWith('The insulation and the charge are not bodies'))];
 /** "0.42% where the dome meets the tube, inside": the value and its place, for a row or a mark on the picture. */
 export const placeOf = (p: Pick<Top, 'place' | 'side'>) => `${p.place}${p.side && !/inside|outside/.test(p.place) ? `, ${p.side}` : ''}`;
