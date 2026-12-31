@@ -20,7 +20,8 @@ import { sharper } from '../lib/game/workshop.ts';
 import { bidFrom, breaks, points, sayWorth, worthOf } from '../lib/game/worth.ts';
 import { linesFor } from '../lib/game/swap.ts';
 import { massOf } from '../lib/game/mass.ts';
-import { idOf } from '../lib/game/contract.ts';
+import { CONTRACT, idOf } from '../lib/game/contract.ts';
+const FIRST_CODE = CONTRACT.code; // the first contract of all, whose steps are told by the strip
 import { COST, leversOf, ranked, savingSteps, saysSaving, type Saving } from '../lib/game/costways.ts';
 import type { Place } from '../lib/game/places.ts';
 import { textLink } from './usualcard.ts';
@@ -94,8 +95,10 @@ export function makeMaking(hooks: MakeHooks) {
     });
     const size = !own ? h('p', { className: 'hint', 'data-k': 'size' }, `${t.impulse ? 'The contract asks for' : 'This lesson plans'} ${t.qty === 1 ? 'one motor that works' : `${t.qty} motors that work`} from ${degrees(t.cold).replace(' °C', '')} to ${degrees(t.hot)}.`) : h('div', { className: 'field', 'data-k': 'size' }, h('div', { className: 'lab' }, h('label', { htmlFor: 'm-qty' }, 'Motors in the batch')),
       h('input', { type: 'text', id: 'm-qty', inputMode: 'numeric', autocomplete: 'off', defaultValue: String(qty), onchange: (e: Event) => { const q = e.currentTarget as HTMLInputElement, n = Number(q.value.trim() || NaN); if (!Number.isFinite(n)) { q.setAttribute('aria-invalid', 'true'); return; } q.removeAttribute('aria-invalid'); batch(readQty(n)); q.value = q.defaultValue = String(readQty(n)); } }), h('span', {}, ''), range(qty));
-    const wallBox = h('div', { className: 'fit', 'data-k': 'fit' }, h('h2', {}, 'The wall'), h('p', {}, fit ? sayFit(d, fit, t) : 'Working out the wall.'), h('button', { type: 'button', className: 'wide', id: 'm-fit', onclick: () => { const q = hooks.now().d, f = knownFit(q, terms()); if (f && f.to !== f.from) hooks.set(f.design); } }, fit ? (fit.to === fit.from ? (fit.factor < t.factor ? 'No other wall helps' : `The wall fits: ${mm(fit.from)}`) : `Fit the wall: ${fit.from.toFixed(2)} → ${mm(fit.to)}`) : 'Fit the wall'));
-    off(wallBox.querySelector('button')!, !fit || fit.to === fit.from);
+    // the first contract of all: its steps had the player make the wall thicker until the motor held, and here a key offered to make it thinner again. There the key offers no thinner wall: the words still say that one would do
+    const kept = !!fit && fit.to < fit.from && t.order?.code === FIRST_CODE;
+    const wallBox = h('div', { className: 'fit', 'data-k': 'fit' }, h('h2', {}, 'The wall'), h('p', {}, fit ? sayFit(d, fit, t) : 'Working out the wall.'), h('button', { type: 'button', className: 'wide', id: 'm-fit', onclick: () => { const q = hooks.now().d, f = knownFit(q, terms()); if (f && f.to !== f.from && !(f.to < f.from && terms().order?.code === FIRST_CODE)) hooks.set(f.design); } }, fit ? (fit.to === fit.from || kept ? (fit.factor < t.factor ? 'No other wall helps' : `The wall ${kept ? 'holds' : 'fits'}: ${mm(fit.from)}`) : `Fit the wall: ${fit.from.toFixed(2)} → ${mm(fit.to)}`) : 'Fit the wall'));
+    off(wallBox.querySelector('button')!, !fit || fit.to === fit.from || kept);
     // a contract of the campaign whose one decision is made here says so at the head of the page
     const about = !own && t.order ? decided(t) : undefined, decides = about ? [h('p', { className: 'hint decides', 'data-k': 'decides' }, h('b', {}, 'This contract is decided on this page. '), `It is about ${about}. Each row says what it costs, what it finds, and what it brings in points.`)] : [];
     morph(left, [...decides, size, ...shop().choice(own ? 'sandbox' : t.order?.code ?? ''), ...groups.slice(0, 2), wallBox, ...groups.slice(2)]);

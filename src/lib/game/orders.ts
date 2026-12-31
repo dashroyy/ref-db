@@ -250,6 +250,8 @@ function sparedFor(d: MotorDesign, bb: BurnBack, tHot: number, limit: number): M
   }
   return null;
 }
+/** The title of a drawn order. Its code alone tells it, long before the order is made (a third of a second and more each, four times that on a phone): so the board has the titles of its rows at once. '' for an order that is not drawn. */
+export const titleFor = (level: Level, seed: number): string => (level ? (USES[briefOf(level, seed)]?.[Math.floor(stream(seed, level, 3)() * USES[briefOf(level, seed)].length)]?.title ?? '') : '');
 /** One try: draw a rival, size it, fire it. Null if it is not a sound motor. */
 function draft(level: Level, seed: number, go: number): Order | null {
   const key = briefOf(level, seed), B: Brief = BRIEFS[key], r = stream(seed, level, 2, go), s = LEVELS[level].slack, { title, text, why } = USES[key][Math.floor(stream(seed, level, 3)() * USES[key].length)];

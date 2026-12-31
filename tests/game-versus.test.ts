@@ -15,7 +15,7 @@ test('on the bench the bar shows the offer on paper and what the call can add, a
   const b = scaleOf(24.5); assert.equal(b.side, 'behind'); assert.equal(b.say, 'Behind the rival: 15.5 short even with an exact call.'); const c = scaleOf(63.2); assert.equal(c.side, 'ahead'); assert.equal(c.say, 'Ahead of the rival on paper, before your call.');
   assert.equal(scaleOf(40).side, 'open', 'an exact call reaches the rival'); assert.equal(scaleOf(39.9).side, 'behind'); assert.equal(scaleOf(50).side, 'ahead'); assert.equal(scaleOf(95).top, 100, 'the bar ends at 100');
   // why the rival is 50 here and 45 in the sentence on paper
-  assert.equal(SCALE_KEY, 'Lighter: what your call can add. The rival: 45 on paper, 50 with a call that is half right.');
+  assert.equal(SCALE_KEY, 'Lighter: what your call can add. The rival stands at 50, its call included.'); assert.ok(!/45/.test(SCALE_KEY + a.say + b.say + c.say + a.label), 'one rival, one number');
 });
 test('in a report the marks of the bar follow the medal that was given: at level 4 a medal can be held back although the points are there', async () => {
   const { readFileSync } = await import('node:fs'), src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), bar = src('game/scalebar.ts'), rack = src('game/rack.ts');
