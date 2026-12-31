@@ -12,7 +12,7 @@ import ReliabilityCalc from '../../../components/ReliabilityCalc.astro';
 import Problems from '../../../components/Problems.astro';
 
 <div class="glance">
-  <div><b>In one line</b>A motor fires once, and no programme can fire enough motors to prove 0.99. A few firings show that no failure mode is missing; the margins and their scatter, process control and inspection carry the number.</div>
+  <div><b>In one line</b>A motor fires once, and no programme can fire enough motors to prove 0.99. A few firings show that no failure mode is missing. The number comes from the margins and their scatter, process control and inspection.</div>
   <div><b>Before this</b><a href="../static-firing/">Static firing</a> · <a href="../margin-policy/">Margin policy</a></div>
   <div><b>Leads to</b><a href="../storage-ageing/">Storage &amp; ageing</a>, for a reliability that lasts the service life</div>
 </div>
@@ -43,7 +43,8 @@ import Problems from '../../../components/Problems.astro';
   conditions. For a motor that fires once, it is the chance that one firing succeeds.
 - **Confidence:** how sure the statement is. "99% at 90% confidence" names a method that gives a lower bound, and
   that bound is below the true reliability nine times in ten.
-- **Demonstrated and predicted:** demonstrated from the results of tests; predicted from analysis and data.
+- **Demonstrated and predicted:** a demonstrated reliability comes from the results of tests. A predicted reliability
+  comes from analysis and data.
 - **Attributes and variables:** a test that only passes or fails gives an attribute. A test that measures a margin,
   such as a burst pressure or a strain at failure, gives a variable, and a variable says much more.
 
@@ -98,19 +99,19 @@ $$
 | 4 | 1 in 32,000 | 99.997% |
 | 5 | 1 in 3.5 million | 99.99997% |
 
-- **The same ratio, different reliability.** With the mean capability 1.5 times the mean load, a steel case with 2%
-  and 3% scatter has β = 11: it does not fail by burst. A bond with 10% and 20% scatter has β = 1.8, and about one in
-  26 fails (the figure above).
-- **The scatter is a design variable.** Process control, inspection and proof tests make the capability narrower;
-  better analysis and firing data make the load narrower. Less scatter can do what a much larger factor does, at no
+- **The same ratio, different reliability.** With the mean capability 1.5 times the mean load, a steel case with 2% and
+  3% scatter has β = 11: it does not fail by burst. A bond with 10% and 20% scatter has β = 1.8, and approximately one
+  in 26 fails (the figure above).
+- **The scatter is a design variable.** Process control, inspection and proof tests make the capability narrower. Better
+  analysis and firing data make the load narrower. Less scatter can do what a much larger factor does, without more
   mass.
 - **Where the scatters come from:** the [MEOP build-up](../../motor/propellant/#building-meop) and the firings give
   the scatter of the pressure. [Allowables](../../materials/allowables/#the-statistics-behind-them) and burst tests
   give the strength of the metal. [Propellant tests](../../motor/propellant-tests/#from-the-curve-to-an-allowable) and
   bond tests give the grain and the bonds.
-- **Do not trust the far tails.** At β = 5 the probability is 3 in 10 million, but no test reaches that deep, and
-  there the normal and lognormal shapes differ by orders of magnitude. A β above about 4.5 says that the mode is not a
-  concern. It does not give a number to quote.
+- **Do not trust the far tails.** At β = 5 the probability is 3 in 10 million, but no test goes that far into the tail.
+  There the normal and lognormal shapes differ by orders of magnitude. A β above approximately 4.5 says that the mode is
+  not a concern. It does not give a number to quote.
 
 ## The motor is a chain
 
@@ -120,11 +121,11 @@ $$
   critical modes, each needs 99.874%: a β of 3.0.
 - **The list of modes comes from the DFMEA**
   ([Criticality & DFMEA](../../fundamentals/criticality/#a-design-fmea-that-is-useful)): the case, the closures and
-  their seals, the insulation, the nozzle, the grain and its bonds. The igniter and the safe-and-arm device are
-  outside the scope of this site; your energetics specialists give their share.
-- **Common causes break the chain rule.** One bad lot of material, one process change or one cold season can make
-  many motors fail together ([Redundancy and common cause](../../fundamentals/criticality/#redundancy-and-common-cause)).
-  Process control and lot acceptance are there for these.
+  their seals, the insulation, the nozzle, the grain and its bonds. The igniter and the safe-and-arm device are outside
+  the scope of this site. Your energetics specialists give their share.
+- **Common causes break the chain rule.** One bad lot of material, one process change or one cold season can make many
+  motors fail together ([Redundancy and common cause](../../fundamentals/criticality/#redundancy-and-common-cause)).
+  Process control and lot acceptance are there for these causes.
 
 ## What a qualification programme shows
 
@@ -160,24 +161,24 @@ of 0.99 at 90% confidence, and the DFMEA lists 8 critical failure modes. Push **
 1. **The firings.** The programme fires 12 motors of the final design with no failure. They demonstrate 82.5% at 90%
    confidence. To demonstrate 99% with firings alone needs 230 firings with no failure, or 388 if one fails.
 2. **The shares.** Over 8 modes, each needs 99.874%: a β of 3.02.
-3. **The case at burst.** At the hot limit, the peak pressure has a mean of 9.53 MPa and a scatter of 1.7%: the 5.14%
-   of the [MEOP build-up](../../motor/propellant/#worked-example-building-the-10-mpa-meop), taken as three standard
-   deviations. NASA SP-8039 gives 2.0% as typical for full-scale motors. The design burst of 12.5 MPa ([Case sizing](../../motor/case-sizing/#worked-example)) is a minimum.
-   For this example only, take it as 2.5 standard deviations below the mean, with a scatter of 3%. Enter 12.5 as the
-   capability and 2.5 as k: the mean burst is about 8% higher, 13.5 MPa. Then β is approximately 10, and the case
-   does not fail by burst.
-4. **A bond.** An illustrative bond has a mean capability 1.5 times its mean load, with a scatter of 10% on the load
-   and 20% on the capability. β = 1.76: about one bond in 26 fails, far short of its share.
-5. **Two ways out.** A central factor of 1.99 meets the share with these scatters. Or make the capability scatter
-   10% with process control and inspection: then a factor of 1.54 is enough. With normal scatter instead of
-   lognormal, the factor would have to be 2.61: the shape of the tail matters.
+3. **The case at burst.** At the hot limit, the peak pressure has a mean of 9.53 MPa and a scatter of 1.7%: the 5.14% of
+   the [MEOP build-up](../../motor/propellant/#worked-example-building-the-10-mpa-meop), taken as three standard
+   deviations. NASA SP-8039 gives 2.0% as typical for full-scale motors. The design burst of 12.5 MPa
+   ([Case sizing](../../motor/case-sizing/#worked-example)) is a minimum. For this example only, take it as 2.5 standard
+   deviations below the mean, with a scatter of 3%. Enter 12.5 as the capability and 2.5 as k: the mean burst is
+   approximately 8% higher, 13.5 MPa. Then β is approximately 10, and the case does not fail by burst.
+4. **A bond.** An illustrative bond has a mean capability 1.5 times its mean load, with a scatter of 10% on the load and
+   20% on the capability. β = 1.76: approximately one bond in 26 fails. That is much worse than its share allows.
+5. **Two solutions.** A central factor of 1.99 meets the share with these scatters. Or make the capability scatter 10%
+   with process control and inspection: then a factor of 1.54 is enough. With normal scatter instead of lognormal, the
+   factor would have to be 2.61: the shape of the tail matters.
 6. **Lot acceptance.** Two motors fired from each lot, with no failure allowed, pass a lot with 5% defective motors
    90% of the time. The plan rejects a lot nine times in ten only when 68% of it is defective.
 
 <Aside type="tip" title="What the example shows">
-  Twelve clean firings cannot carry 0.99, and no programme can fire 230 motors. The claim rests on the margins of each
+  Twelve firings with no failure cannot demonstrate 0.99, and no programme can fire 230 motors. The claim rests on the margins of each
   failure mode. The weak links are not the steel: they are the parts with a large scatter, such as the bonds. There,
-  process control and inspection buy as much reliability as a larger factor, at no mass.
+  process control and inspection give as much reliability as a larger factor, without more mass.
 </Aside>
 
 ## Problems to solve
