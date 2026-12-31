@@ -1,0 +1,50 @@
+// The picture of the solid model: which values its skin shows, what a colour means, and how the page gets the states of a firing.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { bandOf, makeFeaMesh, MOST_BANDS } from '../src/game/feamesh.ts';
+import { NAMES, STRAIN, amountOf, placeOf, says, scaleOf, spanOf } from '../src/game/feakey.ts';
+import { makeSolidRun, type Course } from '../src/game/solidrun.ts';
+import { mesher } from '../src/lib/game/fem.ts';
+import { field, peak, solidModel, type Show } from '../src/lib/game/plastic.ts';
+import { fire, LOOK_MOTOR } from '../src/lib/game/motor.ts';
+
+/** A tube of 4 × 3 elements, its bore at 50 and its wall as thick as asked. */
+const tube = (wall: number) => { const { mesh, block } = mesher(); block(0, [0, 0.25, 0.5, 0.75, 1], 3, (u, v) => [100 * u, 50 + wall * v], () => [0, 0]); return { mesh, drawn: { el: mesh.el, x: mesh.x, r: mesh.r, unit: 0.001, region: mesh.group } }; };
+const vecs = (f: ReturnType<typeof makeFeaMesh>) => { const g = (f.group.children[0] as THREE.Mesh).geometry, p = g.attributes.position.array as Float32Array, v = g.attributes.aV.array as Float32Array, k = g.attributes.aK.array as Float32Array; return Array.from(k, (kind, i) => ({ x: p[3 * i], r: Math.hypot(p[3 * i + 1], p[3 * i + 2]), a: v[3 * i], b: v[3 * i + 1], ok: v[3 * i + 2], kind })); };
+
+test('the skin of a thin wall shows the highest value through it, and that of a thick part its own', () => {
+  for (const [wall, thin] of [[2, true], [30, false]] as const) { const { mesh, drawn } = tube(wall), f = makeFeaMesh(); f.build(drawn, { from: Math.PI, to: 2 * Math.PI }, 10); const v = Float64Array.from(mesh.el, (n) => mesh.r[n]); f.paint(v); // the value is the radius, so the highest is at the outside
+    const bore = vecs(f).filter((q) => q.kind === 0 && Math.abs(q.r - 0.05) < 1e-6 && q.x > 0.001 && q.x < 0.099); assert.ok(bore.length > 20); for (const q of bore) assert.ok(Math.abs(q.a - (thin ? 50 + wall : 50)) < 1e-4, `${wall} mm: ${q.a}`); f.dispose(); }
+});
+test('a cut face shows every element with its own values, and a whole motor has no cut face', () => {
+  const { mesh, drawn } = tube(2), f = makeFeaMesh(); f.build(drawn, { from: Math.PI, to: 2 * Math.PI }, 10); const v = Float64Array.from(mesh.el, (_, i) => i); f.paint(v); const cut = vecs(f).filter((q) => q.kind === 1); assert.equal(cut.length, 2 * v.length); cut.forEach((q, i) => assert.equal(q.a, i % v.length)); f.build(drawn, { from: 0, to: 2 * Math.PI }, 10); assert.equal(vecs(f).filter((q) => q.kind === 1).length, 0);
+});
+test('what has no value is marked as such, and is never shown as zero', () => {
+  const { mesh, drawn } = tube(2), f = makeFeaMesh(); f.build(drawn, { from: Math.PI, to: 2 * Math.PI }, 10); f.paint(new Float64Array(mesh.el.length).fill(NaN)); assert.ok(vecs(f).every((q) => q.ok === 0)); f.paint(new Float64Array(mesh.el.length)); assert.ok(vecs(f).every((q) => q.ok === 1 && q.a === 0));
+});
+test('two moments lie side by side in the picture, for the card to mix', () => { const { mesh, drawn } = tube(2), f = makeFeaMesh(); f.build(drawn, { from: Math.PI, to: 2 * Math.PI }, 10); f.paint(new Float64Array(mesh.el.length).fill(100), new Float64Array(mesh.el.length).fill(300)); assert.ok(vecs(f).every((q) => q.a === 100 && q.b === 300)); });
+test('the skin is closed: every free edge has a neighbour at both ends, and the wall grows by as much as it is told', () => {
+  const { mesh, drawn } = tube(2), f = makeFeaMesh(); f.build(drawn, { from: Math.PI, to: 2 * Math.PI }, 10); const U = Float64Array.from({ length: 2 * mesh.x.length }, (_, i) => (i % 2 ? 0.1 : 0)); f.move(U, 10); const r = vecs(f).map((q) => q.r); assert.ok(Math.abs(Math.max(...r) - 0.053) < 1e-6 && Math.abs(Math.min(...r) - 0.051) < 1e-6);
+});
+
+test('a scale holds all of its values in round steps, and that of the strain and of the limit is the same for every motor', () => {
+  for (const q of Object.keys(NAMES) as Show[]) for (const [a, b] of [[0, 0], [-300, 1250], [20, 640], [0, 0.4], [18, 21]] as [number, number][]) { const s = scaleOf(q, [a, b]); assert.ok(s.edges.length >= 2 && s.edges.length <= MOST_BANDS + 1, `${q} ${a} ${b}: ${s.edges.length}`); for (let i = 1; i < s.edges.length; i++) assert.ok(s.edges[i] > s.edges[i - 1]); if (q !== 'plastic' && q !== 'use') assert.ok(s.edges[0] <= a + 1e-9 && s.edges.at(-1)! >= b - 1e-9, `${q} ${a} ${b}`); }
+  assert.deepEqual(scaleOf('plastic', [0, 1]), scaleOf('plastic', [0, 1e-3])); assert.equal(scaleOf('use', [0, 9]).edges.at(-1), 1);
+});
+test('the strain only gets darker, so it can be read without colours', () => { const n = STRAIN.length - 1, light = Array.from({ length: n }, (_, i) => { const [r, g, b] = bandOf(i, n, true).map((v) => ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }); for (let i = 1; i < n; i++) assert.ok(light[i] < light[i - 1] * 0.9, `${i}: ${light}`); });
+test('values are said with their units, and no strain is not a small one', () => {
+  assert.equal(amountOf('plastic', 0), 'none'); assert.equal(amountOf('plastic', 5e-5), 'under 0.01%'); assert.equal(amountOf('plastic', 0.0042), '0.42%'); assert.equal(amountOf('use', 0.934), '93%'); assert.equal(amountOf('hoop', -120), '−120 MPa'); assert.equal(amountOf('plastic', NaN), '–'); for (const q of Object.keys(NAMES) as Show[]) for (const w of [true, false]) assert.ok(says(q, w).length < 125 && says(q, w).endsWith('.'), says(q, w));
+});
+
+test('without a worker the page works out a firing in slices, in the order of time, and keeps it', async () => {
+  const f = fire(LOOK_MOTOR, { tempC: 20 }); let c: Course, calls = 0, longest = 0; const run = makeSolidRun(() => calls++); c = run.of(LOOK_MOTOR, f); assert.ok(!c.done && !c.states.length); const until = Date.now() + 100000; let was = Date.now(); while (!c.done && Date.now() < until) { await new Promise((go) => setTimeout(go, 5)); longest = Math.max(longest, Date.now() - was); was = Date.now(); }
+  assert.ok(c.done && !c.none, `not ready: ${c.share}`); assert.ok(calls > 3); assert.equal(run.of(LOOK_MOTOR, f), c, 'worked out twice'); for (let i = 1; i < c.states.length; i++) assert.ok(c.states[i].t > c.states[i - 1].t); const m = c.m!, [a, b] = spanOf(m, c.states, 'vm'); assert.ok(a >= 0 && b > 300); const p = peak(m, c.states[5], 'vm')!; assert.ok(placeOf(p).length > 4 && field(m, c.states[5], 'vm')[p.at] === p.value); assert.ok(longest < 1500, `the page stood still for ${longest} ms`);
+});
+test('a firing that is no longer looked at is dropped, and begun anew when it is asked for again', async () => { const f = fire(LOOK_MOTOR, { tempC: 10 }), run = makeSolidRun(() => {}), a = run.of(LOOK_MOTOR, f); run.stop(); const n = a.states.length; await new Promise((go) => setTimeout(go, 60)); assert.equal(a.states.length, n); assert.notEqual(run.of(LOOK_MOTOR, f), a); run.stop(); });
+
+test('both places have the two views in their lists, and nothing that scores reads them', () => {
+  const page = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'), at = (id: string) => { const i = page.indexOf(`id="${id}"`); return page.slice(i, page.indexOf('</select>', i)); }; for (const [id, vs] of [['v-studio', ['stress', 'strain']], ['v-range', ['fea-stress', 'fea-plastic']]] as const) for (const v of vs) assert.ok(at(id).includes(`value="${v}"`), v);
+  for (const f of ['contract', 'score', 'motor', 'make', 'burstfirst', 'lot', 'league']) assert.ok(!/plastic\.ts/.test(readFileSync(new URL(`../src/lib/game/${f}.ts`, import.meta.url), 'utf8')), f);
+});
