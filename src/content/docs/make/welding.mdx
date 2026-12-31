@@ -22,9 +22,9 @@ import GirthShrink from '../../../components/GirthShrink.astro';
 ## Why this matters
 
 Welds join the cylinders, domes, skirts and bosses of metal motor cases, and they hold together much of the test
-hardware: heavyweight cases, stands and pressure lines. A weld is not parent metal. It has a different
-microstructure, residual stress near yield, a heat-affected zone that can be harder or softer than the plate, and
-flaws that the process leaves.
+hardware: heavyweight cases, stands and pressure lines. A weld is not parent metal. It has a different microstructure
+and residual stress near yield. It also has a heat-affected zone that can be harder or softer than the plate, and flaws
+that the process leaves.
 
 Most weld failures start from one of three causes: a crack from hydrogen in a hard heat-affected zone, a flaw that
 inspection did not find, or a weld put at a point of high cyclic stress. Each cause is controlled on the drawing and
@@ -70,9 +70,9 @@ Hydrogen cracking (cold cracking) occurs when four conditions are present togeth
 3. **Tensile stress,** from restraint and the residual stress of the weld.
 4. **A low temperature,** below approximately 150 °C.
 
-The crack can appear hours after welding, as the hydrogen diffuses to the hard zone. Remove one condition and it does
-not occur. **Preheat** slows the cooling, which makes the HAZ softer, and keeps the joint warm while the hydrogen
-diffuses out.
+The crack can appear hours after welding, as the hydrogen diffuses to the hard zone. If you remove one condition, the
+crack does not occur. **Preheat** slows the cooling, which makes the HAZ softer, and keeps the joint warm while the
+hydrogen diffuses out.
 
 EN 1011-2 gives two methods to calculate the minimum preheat. Method B uses the carbon equivalent:
 
@@ -84,8 +84,8 @@ $$
 T_p = 697\,\text{CET} + 160\tanh\!\left(\frac{d}{35}\right) + 62\,\text{HD}^{0.35} + (53\,\text{CET} - 32)\,Q - 328
 $$
 
-Here $T_p$ is in °C, $d$ is the plate thickness in mm, HD the diffusible hydrogen in ml per 100 g of weld metal and
-$Q$ the heat input in kJ/mm. The method applies for CET 0.2 to 0.5, $d$ 10 to 90 mm, HD 1 to 20 and $Q$ 0.5 to
+Here $T_p$ is in °C and $d$ is the plate thickness in mm. HD is the diffusible hydrogen in ml per 100 g of weld metal,
+and $Q$ is the heat input in kJ/mm. The method applies for CET 0.2 to 0.5, $d$ 10 to 90 mm, HD 1 to 20 and $Q$ 0.5 to
 4.0 kJ/mm. Method A uses the IIW carbon equivalent
 $\text{CEV} = \text{C} + \text{Mn}/6 + (\text{Cr} + \text{Mo} + \text{V})/5 + (\text{Ni} + \text{Cu})/15$ and charts.
 
@@ -103,8 +103,8 @@ preheat, a controlled interpass temperature, and a stress relief or temper befor
 
 ## Cooling time
 
-EN 1011-2 Annex D gives $t_{8/5}$ for two cases. In thick plate, heat flows in three directions (3D); in thin plate,
-it flows in two (2D):
+EN 1011-2 Annex D gives $t_{8/5}$ for two cases. In thick plate, heat flows in three directions (3D). In thin plate, it
+flows in two (2D):
 
 $$
 t_{8/5}^{\,3D} = (6700 - 5T_0)\,Q\left(\frac{1}{500 - T_0} - \frac{1}{800 - T_0}\right)F_3
@@ -143,16 +143,16 @@ Each process has a different heat input and a different set of flaws. Choose the
 
 <WeldDefects />
 
-ISO 5817 gives three quality levels for steel welds: **B** (stringent), **C** (intermediate) and **D** (moderate).
-Each sets limits for each type of flaw, for example the size of porosity, the depth of undercut and the misalignment.
-For aerospace fusion welds, AWS D17.1 gives classes A, B and C, with Class A for welds whose failure would cause the
-loss of the vehicle. The class sets the NDT, as in [NDT](../ndt/).
+ISO 5817 gives three quality levels for steel welds: **B** (stringent), **C** (intermediate) and **D** (moderate). Each
+sets limits for each type of flaw, for example the size of porosity, the depth of undercut and the misalignment. For
+aerospace fusion welds, AWS D17.1 gives classes A, B and C. Class A is for welds whose failure would cause the loss of
+the vehicle. The class sets the NDT, as in [NDT](../ndt/).
 
 - **Planar flaws are the dangerous ones.** Lack of fusion and cracks are sharp. Porosity is round and usually less
   important for strength, but it shows a process that is not under control.
 - **Solidification cracking** (hot cracking) runs along the centre of the weld as it freezes. The causes are a
   susceptible composition, a deep narrow bead, high restraint or a crater at the stop. Choose the filler and the bead
-  shape against it: 6xxx aluminium welded without filler cracks nearly every time (use 4043 or 5356 filler).
+  shape to prevent it: 6xxx aluminium welded without filler cracks nearly every time (use 4043 or 5356 filler).
 - **A repair weld is a new weld.** It has its own heat cycle, residual stress and HAZ, often in a part that was
   already heat-treated. Limit the number of repairs at one location, and repeat the NDT.
 
@@ -178,10 +178,9 @@ enters the case wall directly ([Case sizing](../../motor/case-sizing/)). Two fur
 
 ## Fatigue of welded joints
 
-A welded joint fails in fatigue at a much lower stress range than the parent metal. The weld toe is a sharp notch,
-there are small flaws at it from the start, and the residual stress is near yield. For these reasons, the fatigue
-strength of a welded joint **does not increase with the strength of the steel**, and the mean stress has little
-effect.
+A welded joint fails in fatigue at a much lower stress range than the parent metal. The weld toe is a sharp notch, there
+are small flaws at it from the start, and the residual stress is near yield. For these reasons, the fatigue strength of
+a welded joint **does not increase with the strength of the steel**. The mean stress also has little effect.
 
 Codes give S–N curves by **detail class**. In the IIW recommendations, the FAT class is the stress range in MPa for
 2 million cycles, on a slope of 3:
@@ -203,7 +202,7 @@ Aluminium classes are approximately 0.4 of the steel values. Three effects chang
 
 - **Misalignment.** An axial offset $e$ between two plates of thickness $t$ adds bending. For equal thicknesses, the
   stress increases by $k_m = 1 + 3e/t$. The class already includes 1.15 to 1.3, which is an offset of up to
-  $(k_m - 1)\,t/3$; more than that adds to the stress range. The calculator gives this offset, so that you can put it
+  $(k_m - 1)\,t/3$. A larger offset adds to the stress range. The calculator gives this offset, so that you can put it
   on the drawing as the misalignment limit.
 - **Shell bending.** Near a flange, a closure or a change of thickness, the wall bends
   ([Hand calculations](../../fundamentals/hand-calcs/#thin-shells)). Include this bending in the stress range at the weld.
@@ -226,7 +225,8 @@ Here $A_w$ is the area of the weld cross-section, $t$ the thickness and $g$ the 
 shrinkage, so a narrow groove, a double-V groove or a beam process distorts less. A girth weld makes a cylinder shorter
 and pulls its diameter in at the weld. Thus:
 
-- **Add the shrinkage to the cut length,** and take it into the length stack ([Tolerance stack](../../drawing/tolerance-stack/)).
+- **Add the shrinkage to the cut length,** and include it in the length stack
+  ([Tolerance stack](../../drawing/tolerance-stack/)).
 - **Machine the datums after welding** and after the heat treatment, where the tolerances are tight.
 - **Weld in a balanced sequence,** in a fixture, and control the interpass temperature.
 
@@ -251,14 +251,14 @@ and pulls its diameter in at the weld. Thus:
 ## Welding motor hardware
 
 - **High-strength steel cases** (D6AC, 4340 types) are welded with TIG or electron beam before the final hardening and
-  tempering. The weld gets a preheat and a stress relief before it cools, then the full case is hardened and tempered,
-  then inspected. A repair weld after the final heat treatment needs its own qualified procedure.
+  tempering. The weld gets a preheat and a stress relief before it cools. Then the full case is hardened and tempered,
+  and then inspected. A repair weld after the final heat treatment needs its own qualified procedure.
 - **Maraging steels** weld well in the solution-annealed condition, because the martensite is soft. The case is aged
   after welding.
 - **Weldable low-alloy steels** such as 15CDV6 are welded in the hardened condition, with a modest preheat and a stress
   relief below the tempering temperature. They suit test hardware and some flight cases.
-- **Titanium** needs a full inert shield on both sides of the weld until it is below approximately 400 °C. The colour
-  of the weld shows contamination: silver or light straw is acceptable; blue, grey or white is not.
+- **Titanium** needs a full inert shield on both sides of the weld until it is below approximately 400 °C. The colour of
+  the weld shows contamination: silver or light straw is acceptable. Blue, grey or white is not.
 - **Aluminium alloys** such as 2219 weld with TIG, variable-polarity plasma arc or friction stir. Design for the
   welded strength of the HAZ.
 - **Qualify everything.** The welding procedure is qualified by test (ISO 15614-1, or AWS D17.1 for aerospace) and the
@@ -279,16 +279,16 @@ a $t_{8/5}$ window of 8 to 20 s, a partial factor $\gamma_{Mf} = 1.25$, and 1000
 
 1. **The steel.** The certificate of the heat gives 0.15 C, 1.0 Mn, 1.4 Cr, 0.9 Mo, 0.25 V, 0.1 Ni and 0.1 Cu
    (typical values for this example). CET is **0.42**, inside method B. CEV is 0.84, which shows a hardenable steel.
-2. **Heat input.** The fill passes use 12 V, 200 A and 1.3 mm/s. The arc energy is 1.85 kJ/mm; with $k = 0.6$ for
-   TIG, $Q$ is **1.11 kJ/mm**.
-3. **Preheat.** With a 12 mm plate and scale D hydrogen (5 ml/100 g), the minimum preheat is **114 °C**. The
-   procedure says 125 °C, to allow for the measurement. With damp filler at 10 ml/100 g, it would need 144 °C; with
-   3 ml/100 g, 96 °C.
+2. **Heat input.** The fill passes use 12 V, 200 A and 1.3 mm/s. The arc energy is 1.85 kJ/mm. With $k = 0.6$ for TIG,
+   $Q$ is **1.11 kJ/mm**.
+3. **Preheat.** With a 12 mm plate and scale D hydrogen (5 ml/100 g), the minimum preheat is **114 °C**. The procedure
+   says 125 °C, to allow for the measurement. With damp filler at 10 ml/100 g, it would need 144 °C. With 3 ml/100 g, it
+   would need 96 °C.
 4. **Cooling time.** At 125 °C, the fill passes cool from 800 to 500 °C in **14.2 s**, inside the window. The plate is
-   below the transition thickness of 16.9 mm, so the heat flows in 2D. The root pass (10 V, 100 A, 1.0 mm/s, so
-   0.6 kJ/mm) cools in **4.2 s**: too fast. The window needs 0.83 to 1.32 kJ/mm at this preheat. Either increase the
-   heat input of the root pass, or show with hardness tests in the procedure qualification that the next passes temper
-   the root HAZ enough.
+   below the transition thickness of 16.9 mm, so the heat flows in 2D. The root pass (10 V, 100 A, 1.0 mm/s, so 0.6
+   kJ/mm) cools in **4.2 s**: too fast. The window needs 0.83 to 1.32 kJ/mm at this preheat. There are two solutions.
+   Increase the heat input of the root pass, or show with hardness tests in the procedure qualification that the next
+   passes temper the root HAZ enough.
 5. **Shrinkage.** A 60° groove with a 2 mm gap and a 1.5 mm root face has an area of 88 mm². Each girth weld shortens
    the case by approximately **1.6 mm**, so 3.1 mm for the two. Cut the tube long by that amount, and machine the
    flange faces and the seal grooves after welding and stress relief.
