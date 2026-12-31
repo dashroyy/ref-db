@@ -59,6 +59,8 @@ import { afterBatch, momentsOf, onBench, rankAhead, type Step } from '../lib/gam
 import { seen, type Seen } from '../lib/game/lessons.ts';
 import { hearProps } from './props/cue.ts';
 import { hearFilm } from '../lib/game/filmcues.ts';
+import { hallThings } from './hall/scene.ts';
+import { thingsOf } from '../lib/game/workshop.ts';
 import { rangeSteps } from './props/yard.ts'; // the range (range.ts), with the things that stand round its stand
 import { startEggs } from './eggs/index.ts'; // small surprises, found by chance
 import type { Steps } from './steps.ts';
@@ -193,7 +195,9 @@ function start() {
     const y = yard = yield* rangeSteps(shotDesign(), M, renderer, weak); yield; if (!manual) { y.people.luck = Math.floor(1e6 * Math.random()); y.people.dealer = acts; y.people.exits = exits; } /* who is there and what they do, dealt anew each time */ y.people.eye = cam; y.people.ear = (kind, x, z) => { const p = new THREE.Vector3(x, 0.2, z); sound.feet(kind, cam.position.distanceTo(p), panOf(p)); }; yield; y.smoke.bake(renderer, weak ? 96 : 256); yield; y.setOpen(opened); y.quality(QUALITY[q]); signIt(); yield; world(); seeing(); if (QUALITY[q].ao) shadeOf('range')!.ready();
   };
   const raiseMore = () => { working = true; try { ready = (rising ??= raise()).next().done!; } catch (e) { rising = yard = null; throw e; } finally { working = false; } };
-  const theRange = () => { while (!ready && !working) raiseMore(); return yard!; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); };
+  const theRange = () => { while (!ready && !working) raiseMore(); return yard!; }, signIt = () => { const c = firm().company; yard?.sign(c?.name ? { name: c.name, mark: c.mark } : null); dressIt(); };
+  /** What the company bought to be looked at (THINGS of workshop.ts) stands there from the moment it is bought: the van and the flag at the range, its floodlights, the plant in the hall. */
+  const WARM = 0xffd8a8, dressIt = () => { const c = firm().company, t = thingsOf(shop().all); hallThings(t); if (!yard) return; if (yard.props.dress({ van: t.includes('van'), flag: t.includes('flag'), who: c?.name ? { name: c.name, mark: c.mark } : null }, () => { yard?.touch(); wake(4); })) yard.touch(); yard.lights(t.includes('lights') ? WARM : null); wake(4); };
   /** The range cannot be built without the graphics card. The message over the picture says what is wrong. */
   const noCard = () => !ready && gl.isContextLost();
   /** Its shaders, one object after the other, for the graphics card to compile beside the page. Objects with a lamp in them are left for the first picture, or the lamp would count twice. */
@@ -1164,7 +1168,7 @@ function start() {
   // the three schools point to each other (schools.ts): a card of the campaign asks for its lesson, and a finished lesson for the campaign
   document.addEventListener(ASK_LESSON, (e) => { for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close(); toLesson((e as CustomEvent<string>).detail); }); document.addEventListener(ASK_CAMPAIGN, () => board.open('campaign'));
   document.addEventListener(ASK_SAMPLE, (e) => { const v = (e as CustomEvent<string>).detail; if (v !== 'cracked' && v !== 'weld') return; for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close(); if (mode !== 'range') go('range'); if (mode !== 'range') return; rack.hide(); rangeFold?.sample(); setShot(v); $('b-fire').focus({ preventScroll: true }); say(`The ${v === 'cracked' ? 'sample with the cracked charge' : 'sample with the missed weld flaw'} stands on the range. Nothing is at stake.`); });
-  shop().on(() => { known = null; tellFirm(); panel.priced(); summary(true); making_.update(); if (mode === 'range') tellCall(); }); // a machine more or less, or the switch in the sandbox: another price, other days, the same motor
+  shop().on(() => { dressIt(); known = null; tellFirm(); panel.priced(); summary(true); making_.update(); if (mode === 'range') tellCall(); }); // a machine more or less, or the switch in the sandbox: another price, other days, the same motor
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
   // the first visit: the tour, then the bench with its order and one blue key. The hints come later, one at a time, each at its place
   const toBench = () => { $('settings').removeAttribute('open'); panel.picker.leave(); if (mode !== 'studio' || making) go('studio'); };

@@ -80,8 +80,23 @@ export function idleFor(m: Machine, d: MotorDesign): string {
 export const BACK = 0.6; // GAME: what a used machine still brings, as a share of what was paid for it
 /** A line of the accounts. `sum`: £, what was paid or what came back. `when`: ISO time in UTC. */
 export interface Deal { key: string; what: 'buy' | 'sell'; sum: number; when: string }
-/** `trial`: in the sandbox, too, motors are made in the workshop. */
-export interface Workshop { deals: Deal[]; trial: boolean }
+/** `trial`: in the sandbox, too, motors are made in the workshop. `things`: what was bought to be looked at (THINGS); absent in a workshop that was saved before January 2027, which is none. */
+export interface Workshop { deals: Deal[]; trial: boolean; things?: Bought[] }
+/** A thing that shows and changes no number. `where`: the place it stands. `price`: £. */
+export interface Thing { key: string; name: string; price: number; where: 'range' | 'hall'; say: string }
+export interface Bought { key: string; sum: number; when: string }
+/** GAME: things to save for. They cost about what one to three good contracts leave, they are kept for good, and no motor is lighter, cheaper or sooner for them. */
+export const THINGS: Thing[] = [
+  { key: 'plant', name: 'A plant for the hall', price: 15000, where: 'hall', say: 'A rubber plant in a tub by the door of the hall, where everybody passes it.' },
+  { key: 'flag', name: 'A company flag', price: 30000, where: 'range', say: 'Your colours and your logo on a mast of their own by the gate of the range.' },
+  { key: 'lights', name: 'Warm floodlights', price: 60000, where: 'range', say: 'The three floodlights of the range in a warm white. They show at night and at dusk.' },
+  { key: 'van', name: 'A van in your colours', price: 90000, where: 'range', say: 'The grey van at the range gives way to one in your first colour, with a band in the second.' },
+];
+export const thingOf = (key: string) => THINGS.find((t) => t.key === key);
+/** The keys of the things that are there. */
+export const thingsOf = (w: Workshop): string[] => (w.things ?? []).map((t) => t.key);
+/** What they cost together, £. */
+export const spentOnThings = (w: Workshop) => (w.things ?? []).reduce((s, t) => s + t.sum, 0);
 export const newWorkshop = (): Workshop => ({ deals: [], trial: false });
 /** The machines that stand there now, by their keys. A key that this page does not know stays: a newer page may have bought it. */
 export const ownedOf = (w: Workshop): string[] => { const at = new Set<string>(); for (const d of w.deals) if (d.what === 'buy') at.add(d.key); else at.delete(d.key); return [...at]; };
@@ -90,7 +105,7 @@ const paidFor = (w: Workshop, key: string) => [...w.deals].reverse().find((d) =>
 export const bringsNow = (w: Workshop, key: string) => Math.round(BACK * paidFor(w, key));
 export const spentOn = (w: Workshop) => w.deals.reduce((s, d) => s + (d.what === 'buy' ? d.sum : 0), 0), soldFor = (w: Workshop) => w.deals.reduce((s, d) => s + (d.what === 'sell' ? d.sum : 0), 0);
 /** The money in hand, £: the result of all contracts, less what the machines cost, and with what they brought when they were sold. */
-export const cashOf = (result: number, w: Workshop) => result - spentOn(w) + soldFor(w);
+export const cashOf = (result: number, w: Workshop) => result - spentOn(w) + soldFor(w) - spentOnThings(w);
 const pounds = (v: number) => `£${Math.round(v).toLocaleString('en-GB')}`;
 /** Why a machine cannot be bought or sold now, in a sentence. '' if it can. Nobody buys on credit. */
 export function refuse(w: Workshop, key: string, what: Deal['what'], result: number): string {
@@ -103,6 +118,10 @@ export function refuse(w: Workshop, key: string, what: Deal['what'], result: num
 export function deal(w: Workshop, key: string, what: Deal['what'], result: number, when: Date | number = Date.now()): Workshop {
   return refuse(w, key, what, result) ? w : { ...w, deals: [...w.deals, { key, what, sum: what === 'buy' ? machineOf(key)!.price : bringsNow(w, key), when: new Date(when).toISOString() }] };
 }
+/** Why a thing cannot be bought now, in a sentence. '' if it can. */
+export function refuseThing(w: Workshop, key: string, result: number): string { const t = thingOf(key), cash = cashOf(result, w); return !t ? 'There is no such thing.' : thingsOf(w).includes(key) ? 'It is yours already.' : cash < t.price ? `${pounds(t.price - cash)} more is needed.` : ''; }
+/** The workshop after a thing was bought, or the same one if that cannot be done. A thing is kept: it is not sold again. */
+export function buyThing(w: Workshop, key: string, result: number, when: Date | number = Date.now()): Workshop { return refuseThing(w, key, result) ? w : { ...w, things: [...(w.things ?? []), { key, sum: thingOf(key)!.price, when: new Date(when).toISOString() }] }; }
 /** The workshop out of what was stored. A line that is no purchase and no sale is left out, and so is one that cannot be: a machine that was there already, or that was not there to be sold. */
 export function readWorkshop(text: string | null | undefined): Workshop {
   let v: unknown; try { v = JSON.parse(text ?? ''); } catch { return newWorkshop(); } if (!v || typeof v !== 'object') return newWorkshop(); const o = v as Record<string, unknown>, deals: Deal[] = [], at = new Set<string>();
@@ -110,7 +129,9 @@ export function readWorkshop(text: string | null | undefined): Workshop {
     const r = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, when = typeof r.when === 'string' ? Date.parse(r.when.slice(0, 40)) : NaN, buys = r.what === 'buy';
     if (typeof r.key !== 'string' || !/^[a-z]{2,12}$/.test(r.key) || (!buys && r.what !== 'sell') || typeof r.sum !== 'number' || !(r.sum >= 0 && r.sum <= 1e7) || !(when >= 0 && when < 2.5e14) || at.has(r.key) === buys) continue;
     if (buys) at.add(r.key); else at.delete(r.key); deals.push({ key: r.key, what: buys ? 'buy' : 'sell', sum: Math.round(r.sum), when: new Date(when).toISOString() });
-  } return { deals, trial: o.trial === true };
+  }
+  const things: Bought[] = []; for (const q of Array.isArray(o.things) ? (o.things as unknown[]).slice(0, 100) : []) { const r = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, when = typeof r.when === 'string' ? Date.parse(r.when.slice(0, 40)) : NaN; if (typeof r.key === 'string' && /^[a-z]{2,12}$/.test(r.key) && typeof r.sum === 'number' && r.sum >= 0 && r.sum <= 1e7 && when >= 0 && when < 2.5e14 && !things.some((t) => t.key === r.key)) things.push({ key: r.key, sum: Math.round(r.sum), when: new Date(when).toISOString() }); }
+  return things.length ? { deals, trial: o.trial === true, things } : { deals, trial: o.trial === true }; // a thing that this page does not know stays: a newer page may have bought it
 }
 
 // ---- what a machine does for a motor ----
