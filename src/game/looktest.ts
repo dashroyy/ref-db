@@ -633,7 +633,7 @@ function start() {
   // The figure of a person: beside a large motor by itself, beside any motor when it is asked for. It goes before a firing, and other cameras, the stress model and the views close to one end do without it
   let person: boolean | null = null, personWas = '', sizedFor: MotorDesign | null = null, large = false; const personOn = () => { const d = mode === 'range' ? shotDesign() : D; if (d !== sizedFor) { sizedFor = d; large = wantsFigure(d.caseOd, overall(d).length / 1000); } return person ?? large; };
   const tellPerson = () => {
-    const on = personOn(), seen = on && view === 'normal' && !making && !fea() && !(mode === 'range' && (firing || inMetal.on)) && !/^studio\.(nozzle|dome|joint|wear)$/.test(seat), s = `${mode} ${on} ${seen} ${!!yard}`; if (s === personWas) return; personWas = s;
+    const on = personOn(), seen = on && view === 'normal' && !making && !fea() && !(mode === 'range' && firing) && !(mode === 'range' && inMetal.on) && !/^studio\.(nozzle|dome|joint|wear)$/.test(seat), s = `${mode} ${on} ${seen} ${!!yard}`; if (s === personWas) return; personWas = s;
     for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(on)); studio.setFigure(mode === 'studio' && seen, reduce || manual); if (ready) range.setFigure(mode === 'range' && seen); showSizes(); tellBar(); refit();
   };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-person]')) b.onclick = () => { person = !personOn(); tellPerson(); wake(5); };
