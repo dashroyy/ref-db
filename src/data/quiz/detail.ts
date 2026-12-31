@@ -109,7 +109,7 @@ export const QUIZ: Quiz = { phase: 'detail', questions: [
   },
   {
     id: 'd-lying-down', kind: 'one', page: 'stack', at: 'radial-stacks', level: 2,
-    ask: 'The same parts, the same bolts, the same torque. But since the motors are assembled lying down, more nozzles are too far off the axis. Why?',
+    ask: 'The same parts, the same bolts, the same torque. But now the motors are assembled lying down, and more nozzles are too far off the axis. Why?',
     options: [
       { t: 'Gravity takes up every clearance in the same direction', right: true },
       { t: 'The case sags, and the drawing does not allow for this', no: 'A loaded case hardly bends under its own weight. The clearances of the pilots move much further.' },

@@ -27,12 +27,11 @@ material, orientation and location where the process makes them.
 
 Thus the question is not "which NDT do we specify?". The question is "is the critical flaw larger than the flaw that
 the inspection can miss?". If the critical flaw is smaller, more of the same inspection does not help. Change the design (a
-lower stress, a tougher material or a better method). A proof test limits the flaws too, but it replaces NDE only where
+lower stress, a tougher material or a better method). A proof test limits the flaws too, but it replaces NDT only where
 the fracture-control plan accepts it ([Proof testing](../../verify/proof-testing/#what-a-pass-says-about-cracks)).
 
 <Analogy title="A metal detector on a beach">
-  You search a beach for a lost ring with a metal detector. A large ring you find nearly every time. A small ring you
-  find only sometimes, and a ring under a rock you never find, however carefully you sweep. If someone asks "is there
+  You search a beach for a lost ring with a metal detector. You find a large ring nearly every time. You find a small ring only sometimes, and you never find a ring under a rock, however carefully you sweep. If someone asks "is there
   a ring on this beach?", the honest answer is "no ring larger than this size, in the places that I could sweep". NDT
   gives the same answer about cracks.
 </Analogy>
@@ -94,7 +93,7 @@ worse. Thus:
 
 - **$a_{90/95}$ is not a size that is always found.** One flaw in ten of that size is missed. Damage tolerance therefore
   assumes that a flaw of that size is present in every part, and calculates the life from it.
-- **A large spread is a bad method,** even with a good $a_{90}$: it misses some large flaws.
+- **A method with a large spread is a bad method,** even with a good $a_{90}$: it misses some large flaws.
 - **A repeat inspection by the same method helps less than you expect.** It misses for the same reasons: orientation,
   access, a tight crack. A second, different method helps more.
 
@@ -103,8 +102,8 @@ worse. Thus:
 ### Demonstration: 29 of 29
 
 A method shows its POD by trials on real flaws of known size, inspected blind. If all of the trials find the flaw, the
-lower confidence bound on POD after $n$ trials is $(1 - C)^{1/n}$. For 90% at 95% confidence, $0.05^{1/29} = 0.902$:
-thus **29 found of 29** is the least that demonstrates 90/95 at one flaw size. One miss needs 46 flaws (45 found), and
+lower confidence bound on POD after $n$ trials is $(1 - C)^{1/n}$. For 90% at 95% confidence, $0.05^{1/29} = 0.902$.
+Thus **29 found of 29** is the least that demonstrates 90/95 at one flaw size. One miss needs 46 flaws (45 found), and
 two misses need 61. A full POD curve needs more trials, at several sizes, and a hit/miss or signal-response analysis
 (MIL-HDBK-1823A). The same statistics give the reliability that a set of firings demonstrates
 ([Reliability](../../verify/reliability/#what-firings-can-show)).
@@ -127,11 +126,12 @@ The fracture-control argument for a flight part:
 3. The cycles between the two sizes must be at least the service life times the life factor of the programme. Flight
    pressure vessel standards usually use four.
 
-The crack grows faster as it gets deeper, because $\Delta K$ increases with the depth. In the figure, a crack that starts
-at the eddy-current size uses half of its life to go from 0.51 to 0.65 mm. The other half takes it to 0.88 mm. Thus a
-method that finds a smaller flaw gives much more life. The standard for motor cases (SMC-S-006) takes the starting crack from NDE in
-this way. Some fracture-control plans for pressure vessels also accept the proof test as the starting size where no
-method can find a flaw sufficiently small ([Proof testing](../../verify/proof-testing/#what-a-pass-says-about-cracks)).
+The crack grows faster as it gets deeper, because $\Delta K$ increases with the depth. In the figure, a crack that
+starts at the eddy-current size uses half of its life to go from 0.51 to 0.65 mm. The other half takes it to 0.88 mm.
+Thus a method that finds a smaller flaw gives much more life. The standard for motor cases (SMC-S-006) takes the
+starting crack from NDE in this way. Some fracture-control plans for pressure vessels also accept the proof test as the
+starting size where no method can find a sufficiently small flaw
+([Proof testing](../../verify/proof-testing/#what-a-pass-says-about-cracks)).
 
 ## Preparation, access and people
 
@@ -196,15 +196,15 @@ only. Push **Load worked example** in the calculator to load these inputs.
 Result: eddy current and penetrant can clear the outer surface. The inner surface has only the ultrasonic method, and a
 slightly higher stress or a cold day takes its margin away. So give eddy current access to the inside, or choose a thicker
 wall or a tougher steel. The proof test is the second, independent check, cold if the toughness falls at low temperature. It
-replaces NDE only where the fracture-control plan accepts it ([Proof testing](../../verify/proof-testing/)).
+replaces NDT only where the fracture-control plan accepts it ([Proof testing](../../verify/proof-testing/)).
 
 </Adv>
 
 ## Where this stops
 
-- **The method depths are indicative.** Use the sizes that your NDE procedure has demonstrated on your parts, or the
+- **The method depths are indicative.** Use the sizes that your NDT procedure has demonstrated on your parts, or the
   standard sizes of your programme with their conditions.
-- **One flaw shape** for the critical size and the growth. Real flaws change shape as they grow; corner cracks at holes
+- **One flaw shape** for the critical size and the growth. Real flaws change shape as they grow. Corner cracks at holes
   and embedded flaws need their own solutions.
 - **No growth during proof, no growth under sustained load,** and no environment. These can shorten the life a lot.
 - **POD from one curve.** Real POD depends on the operator, the surface, the geometry and the orientation. A
@@ -234,5 +234,5 @@ replaces NDE only where the fracture-control plan accepts it ([Proof testing](..
 
 <Aside type="note">
   This is guidance on method from general practice, with indicative values. The inspection of your hardware comes
-  from your fracture-control plan, your NDE procedures and your programme requirements.
+  from your fracture-control plan, your NDT procedures and your programme requirements.
 </Aside>

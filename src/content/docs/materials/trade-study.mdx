@@ -24,14 +24,14 @@ A performance index ranks materials on one question ([Material selection](../sel
 several: mass, damage tolerance, cost, heritage, supply, schedule. A weighted trade study puts them on one page and
 gives each option a total.
 
-The total looks objective, but it comes from choices: which criteria, which scales and which weights. Change the
-weights and the winner can change. That is not a fault of the method; it is the information the method gives. The
+The total looks objective, but it comes from choices: which criteria, which scales and which weights. If you change the
+weights, the winner can change. That is not a fault of the method. It is the information that the method gives. The
 weights, not the totals, are what a design review should question.
 
 <Analogy title="Buying a car">
   Score three cars on price, economy, boot space and comfort, weight each criterion, and add. One car wins by two
   points. Then your partner says comfort matters more than you thought, and another car wins. The sheet did not tell
-  you which car is best; it told you that the decision depends on how much comfort matters, and that is the question
+  you which car is best. It told you that the decision depends on how much comfort matters, and that is the question
   to settle.
 </Analogy>
 
@@ -40,7 +40,7 @@ weights, not the totals, are what a design review should question.
 <TradeFunnel />
 
 - **Musts are screens.** A requirement that must be met (a service temperature, weldability, a mass limit, an export
-  restriction) is pass or fail. An option that fails it is out. Never give a must a weight: a weighted sum lets a
+  restriction) is pass or fail. An option that fails it is removed. Never give a must a weight: a weighted sum lets a
   strength in one criterion pay for a failure in another.
 - **Wants are scored.** Everything that is better when larger or smaller, but has no hard limit, goes into the matrix
   with a weight.
@@ -100,12 +100,12 @@ and the wall for the same strength:
 | Wound carbon case | 43.1 | 1.10 | 8.5 | 2.03 | 47.5 | 77.5 | 1.632 | 12.0 | 6.5 |
 
 - **The lead of the slotted port was pressure.** At the same peak it falls from 2.8% to 0.8%, and the round bore is now
-  ahead of the star. The three ports are equal within 1%. What the port does choose is the shape of the push: 14.8 kN
-  for 5.3 s, or 10.2 kN for 7.7 s. That is a requirement, not a score.
+  ahead of the star. The three ports are equal within 1%. But the port does choose the shape of the push: 14.8 kN for
+  5.3 s, or 10.2 kN for 7.7 s. That is a requirement, not a score.
 - **The lead of the carbon case is real.** It stays when the strength is the same: 16.9% more impulse for each kilogram.
   Its price and its longer schedule are the other side of the trade, and they belong in the matrix too.
 
-To repeat it, choose **Start from** and *Workhorse* in the game, open the port shape, and switch the tick for the same
+To repeat it, choose **Start from** and *Workhorse* in the game. Open the port shape. Then switch the tick for the same
 peak pressure on and off. **Compare** puts four saved designs side by side.
 
 ## Weights
@@ -131,14 +131,14 @@ options in general. Fix the set of options before the final scoring, and screen 
 
 ## Sensitivity
 
-Hold all weights but one, and find the weight $w_c$ at which another option $b$ ties with the leader $a$:
+Hold all weights except one, and find the weight $w_c$ at which another option $b$ ties with the leader $a$:
 
 $$
 w_c^{*} = -\,\frac{\sum_{k \ne c} w_k\,(s_{ak} - s_{bk})}{s_{ac} - s_{bc}}
 $$
 
 If a small change of one weight (less than approximately 25%) changes the leader, the weights cannot support the
-decision: no one knows them that well. If no single weight within reason changes it, the decision is robust.
+decision: no one knows them that well. If no reasonable change of one weight changes the leader, the decision is robust.
 
 ## Uncertainty
 
@@ -161,10 +161,10 @@ each concept is strong and weak, and it suggests hybrids that take the strengths
 
 ## Worked example: the case-material shortlist
 
-The [material-selection example](../selection/#worked-example-choosing-a-case-material) ranked the metals for the
-300 mm case. The programme now asks whether a filament-wound carbon/epoxy case is worth it. The shortlist is D6AC,
-maraging 250, Ti-6Al-4V ELI and carbon/epoxy. The judged scores, the laminate mass index and the weights are **for
-this example only**. Push **Load worked example** in the calculator to load them.
+The [material-selection example](../selection/#worked-example-choosing-a-case-material) ranked the metals for the 300 mm
+case. The programme now asks whether a filament-wound carbon/epoxy case is a better choice. The shortlist is D6AC,
+maraging 250, Ti-6Al-4V ELI and carbon/epoxy. The judged scores, the laminate mass index and the weights are
+**for this example only**. Push **Load worked example** in the calculator to load them.
 
 1. **Musts.** All four meet the service temperature and have a qualified joining or winding route. They pass the
    screen.
@@ -174,18 +174,18 @@ this example only**. Push **Load worked example** in the calculator to load them
    3.
 3. **Weights and totals.** Mass 30, damage tolerance 25, cost 20, heritage 15, supply 10. Carbon/epoxy **45.8**,
    D6AC **45.0**, maraging 27.2, titanium 25.4. Carbon/epoxy leads by 0.8 points.
-4. **Sensitivity.** The mass weight falling from 30 to **29.2** (−3%) makes D6AC tie. So does the cost weight rising
-   from 20 to 21 (+5%). For titanium to tie, the damage-tolerance weight must nearly double, to 45.5. The first two are
-   a tie; the other two are clearly behind.
+4. **Sensitivity.** If the mass weight falls from 30 to **29.2** (−3%), D6AC ties. D6AC also ties if the cost weight
+   rises from 20 to 21 (+5%). For titanium to tie, the damage-tolerance weight must nearly double, to 45.5. The first
+   two are a tie. The other two are clearly behind.
 5. **Uncertainty.** With ±0.15 on each scaled score and ±30% on each weight, carbon/epoxy wins **51%** of 4000 trials
    and D6AC **49%**. Maraging and titanium almost never win.
 6. **Adding an option.** Add 4130 steel in the fifth column of the calculator: mass index 130, damage tolerance 4,
    relative cost 0.8, heritage 5 and supply risk 1 (cheap and well known). It "wins" with **61.7**, although it cannot
-   meet the mass of the case: it should have failed a must. And D6AC (47.9) now ranks **above** carbon/epoxy (44.0),
+   meet the mass of the case: it should have failed a must. Also, D6AC (47.9) now ranks **above** carbon/epoxy (44.0),
    although nothing about either changed.
 
 The matrix says clearly that maraging and titanium are not the answer for these weights, and that it cannot choose
-between D6AC and carbon/epoxy. The choice between them rests on what the matrix leaves out: qualification cost and
+between D6AC and carbon/epoxy. The choice between them depends on what the matrix leaves out: qualification cost and
 schedule, the facilities, and the risk of a first composite case. Record that reasoning with the matrix.
 
 </Adv>
@@ -195,9 +195,9 @@ schedule, the facilities, and the risk of a first composite case. Record that re
 - **A weighted sum is compensatory.** A high score on one criterion pays for a low score on another. Use screens for
   anything that must not be traded.
 - **Min–max scaling** depends on the options in the set and stretches small differences. Other scales (ratio to the
-  best, fixed ranges) behave differently; state which one you use.
-- **Judged scores are opinions** with an anchor. Two people should score them independently, and the differences be
-  discussed.
+  best, fixed ranges) behave differently. State which one you use.
+- **Judged scores are opinions** with an anchor. Two people should score them independently, and then discuss the
+  differences.
 - **Uniform random variation** in the Monte Carlo is a simple model. Correlated uncertainties (cost and schedule, for
   example) can change the result.
 - **The matrix does not decide.** People decide, with the matrix as evidence.

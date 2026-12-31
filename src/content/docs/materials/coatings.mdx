@@ -21,10 +21,10 @@ import AnodiseFatigue from '../../../components/AnodiseFatigue.astro';
 
 ## Why this matters
 
-A finish is often the last line on the drawing, and it is often chosen last. But a coating is a layer of a
-different material on the surface of the part, where fatigue cracks start, where threads engage, where seals sit and
-where electrical bonds are made. A thread that no longer accepts its gauge, a bolt that breaks days after assembly, a
-joint that lost a quarter of its preload, a bracket that cracks early: each can come from the finish.
+A finish is often the last line on the drawing, and it is often chosen last. But a coating is a layer of a different
+material on the surface of the part. The surface is where fatigue cracks start, where threads engage, where seals sit
+and where electrical bonds are made. Each of these faults can come from the finish: a thread that no longer accepts its
+gauge, a bolt that breaks days after assembly, a joint that lost a quarter of its preload, a bracket that cracks early.
 
 Choose the coating for a function (corrosion, wear, friction, insulation, appearance) and then check what else it
 does. The drawing must say both.
@@ -56,18 +56,18 @@ does. The drawing must say both.
 
 ## Size: where the thickness goes
 
-A plating sits on top of the surface. An anodise converts the aluminium into oxide, so part of it grows into the
-metal. MIL-A-8625 expects a growth of one half of the coating thickness on each surface, especially for Type III. For
-Type II, finishing guides give from about one third to one half outward; ask your finisher for the value of their
+A plating sits on top of the surface. An anodise converts the aluminium into oxide, so part of it grows into the metal.
+MIL-A-8625 expects a growth of one half of the coating thickness on each surface, especially for Type III. For Type II,
+finishing guides give from approximately one third to one half outward. Ask your finisher for the value of their
 process.
 
 <CoatingGrowth />
 
 - **A diameter changes by twice the build-up.** A shaft becomes larger and a bore smaller.
-- **A thread pitch diameter changes by four times it.** On a 60° flank, a coating of thickness $t$ moves the flank
-  by $2t$ toward the outside, along the radius, on each side ([Threads](../../joints/threads/#plating-galling-and-lubrication)). ISO 965-1
-  gives the positions g, f and e for external threads to leave room for a coating. After coating, the thread must
-  still accept the GO gauge of position h.
+- **A thread pitch diameter changes by four times the build-up.** On a 60° flank, a coating of thickness $t$ moves the
+  flank by $2t$ toward the outside, along the radius, on each side
+  ([Threads](../../joints/threads/#plating-galling-and-lubrication)). ISO 965-1 gives the positions g, f and e for
+  external threads to leave room for a coating. After coating, the thread must still accept the GO gauge of position h.
 - **Say when the dimension applies.** The drawing must say whether each dimension applies before or after coating.
   If not, the machinist and the inspector make different assumptions.
 - **The thickness range uses the tolerance.** A coating of 40 to 60 µm on a diameter takes 40 µm of its tolerance
@@ -81,8 +81,8 @@ process.
 Most hard coatings decrease the fatigue strength of the part, because the crack starts in the coating and grows into
 the metal:
 
-- **Anodise** is a brittle oxide on the surface. Thick and hard anodise cause a large debit on high-strength
-  aluminium; thin sulphuric and chromic anodise a smaller one.
+- **Anodise** is a brittle oxide on the surface. Thick and hard anodise cause a large debit on high-strength aluminium.
+  Thin sulphuric and chromic anodise cause a smaller debit.
 - **Hard chrome and electroless nickel** have tensile residual stress and microcracks. Shot peen high-strength steel
   before plating to recover most of the debit.
 - **Shot peening** gives a layer of compressive residual stress that increases the fatigue strength
@@ -97,22 +97,22 @@ Use fatigue data for the coated condition where the part is fatigue-critical ([F
 Electroplating and acid cleaning put hydrogen into the steel. In high-strength steel, the hydrogen causes delayed
 brittle fracture under a sustained stress, sometimes days after assembly
 ([Metallurgy](../../fundamentals/metallurgy/#diffusion)). ASTM B850 covers the bake for steel of 1000 MPa (31 HRC) and
-above. Fastener standards often draw the line at 39 HRC (about 1200 MPa), where the risk becomes high.
+above. Fastener standards often set the limit at 39 HRC (approximately 1200 MPa), where the risk becomes high.
 
 <HydrogenBake />
 
-- **Bake soon after plating,** from about 1000 MPa. ASTM B850 and ISO 9588 give the temperature and time, usually 190
-  to 220 °C for hours, started within a short time after plating. The bake is a heat exposure too: it must stay below the temper
-  of the steel.
+- **Bake soon after plating,** from approximately 1000 MPa. ASTM B850 and ISO 9588 give the temperature and time,
+  usually 190 to 220 °C for hours, started within a short time after plating. The bake is a heat exposure too: it must
+  stay below the temper of the steel.
 - **Avoid the hydrogen.** Zinc flake and mechanical plating put no hydrogen into the steel. ISO 4042 warns against
   electroplating fasteners of class 12.9 and above.
 - **Test it.** ASTM F519 tests notched specimens under sustained load to qualify a plating process.
 
 ## Friction and torque
 
-A coating or a lubricant on the thread and under the head changes the friction coefficient $\mu$, and most of the
-torque goes into friction ([Bolted joints](../../joints/bolted-joints/#torque-and-preload)). At the same torque, a
-lower friction gives more preload, and a higher friction less. VDI 2230 groups surfaces into friction classes:
+A coating or a lubricant on the thread and under the head changes the friction coefficient $\mu$. Most of the torque
+goes into friction ([Bolted joints](../../joints/bolted-joints/#torque-and-preload)). At the same torque, a lower
+friction gives more preload, and a higher friction gives less. VDI 2230 groups surfaces into friction classes:
 
 | Class | $\mu$ | Examples |
 | --- | --- | --- |
@@ -122,15 +122,15 @@ lower friction gives more preload, and a higher friction less. VDI 2230 groups s
 | D | 0.20 to 0.35 | Dry austenitic stainless steel |
 | E | 0.30 and above | Dry aluminium and magnesium; hot-dip galvanising |
 
-Change the finish, and you change the torque that gives the design preload. Set the torque from a torque–tension
-test of the coated parts (ISO 16047), and put the torque and the finish on the drawing together.
+If you change the finish, you change the torque that gives the design preload. Set the torque from a torque–tension test
+of the coated parts (ISO 16047), and put the torque and the finish on the drawing together.
 
 ## Corrosion protection
 
 Coatings protect in three ways:
 
-- **Barrier:** paint, anodise and sealers keep water away from the metal. They work while they are intact; a scratch
-  is a bare spot.
+- **Barrier:** paint, anodise and sealers keep water away from the metal. They work while they are intact. A scratch is
+  a bare spot.
 - **Sacrificial:** zinc and cadmium corrode in place of the steel, and protect it at scratches and cut edges. They
   are consumed, so their life depends on the thickness and the environment.
 - **Inhibiting:** chromate and other inhibitors in conversion coatings and primers slow corrosion at damage.
@@ -152,18 +152,18 @@ need their own check ([Galvanic](../galvanic/)).
 
 ## Conductivity and bonding
 
-Anodise and paint insulate. A part that must be electrically bonded (for static discharge, lightning, or the
-grounding of the igniter circuit and instrumentation) needs a masked contact area with a conductive finish, usually a
-conversion coating, and a bonding resistance that is measured. Write the bonding points on the drawing.
+Anodise and paint insulate. A part that must be electrically bonded (for static discharge, lightning, or the grounding
+of the igniter circuit and instrumentation) needs a masked contact area with a conductive finish, usually a conversion
+coating. The part also needs a measured bonding resistance. Write the bonding points on the drawing.
 
 ## Coatings on motor hardware
 
-- **The case exterior** is primed and painted for storage and handling. The interior is prepared for the insulation
-  bond by the bond procedure (cleaning, grit blast, primer), not painted.
+- **The case exterior** is primed and painted for storage and handling. The bond procedure (cleaning, grit blast,
+  primer) prepares the interior for the insulation bond. The interior is not painted.
 - **Seal surfaces and O-ring glands** are masked or finished to the surface roughness that the seal needs, after any
   coating ([O-ring design](../../seals/o-ring-design/)).
-- **Closure and nozzle bolts** of high-strength steel get zinc flake or another finish that puts no hydrogen into
-  them, and the torque is set for that finish.
+- **Closure and nozzle bolts** of high-strength steel get zinc flake or another finish that puts no hydrogen into them.
+  The torque is set for that finish.
 - **Stainless steel parts** are passivated. **Aluminium housings** are anodised or conversion-coated, with masked
   bonding points.
 - **Carbon parts against metal** need sealed and insulated joints ([Galvanic](../galvanic/#coatings-platings-and-carbon-fibre)).
@@ -180,9 +180,9 @@ The bolts need protection for storage. The values in this example (the coating t
 environment and the 10 year requirement) are **for this example only**. Push **Load worked example** in the
 calculator to load them.
 
-1. **The finish.** Class 12.9 is approximately 39 to 44 HRC. Electroplated zinc-nickel would put hydrogen into a
-   steel that is sensitive to it, and ISO 4042 warns against it. The bolts get **zinc flake** to ISO 10683, 8 to
-   12 µm, with an integral lubricant. The process puts no hydrogen into the steel.
+1. **The finish.** Class 12.9 is approximately 39 to 44 HRC. Electroplated zinc-nickel would put hydrogen into a steel
+   that is sensitive to hydrogen, and ISO 4042 warns against it. The bolts get **zinc flake** to ISO 10683, 8 to 12 µm,
+   with an integral lubricant. The process puts no hydrogen into the steel.
 2. **The thread.** After coating, the pitch diameter must not be above the basic size (it must accept the 6h GO
    gauge) and not below the 6g minimum: 8.862 to 9.026 mm. The coating adds 32 to 48 µm. Before coating, the pitch
    diameter must be **8.830 to 8.978 mm**, a tolerance of 148 µm. A bolt made to 6g (8.862 to 8.994 mm) can be up to
@@ -195,9 +195,9 @@ calculator to load them.
    it, in red. The torque at the mean friction of 0.115 for the design preload is **57.9 N·m**. Confirm it with a
    torque–tension test of the coated bolts.
 4. **The life.** The motor is stored in an unheated building near a city: category C3. Ten micrometres of zinc lasts
-   **4.8 to 14 years** there, against the 10 years required: only at the low end of the rate. The
-   thinnest coating, 8 µm, lasts 3.8 to 11 years. In a controlled store (C2), ten micrometres last more than 14 years.
-   Either the store is controlled, or the bolts need a topcoat whose rate the coating maker can show.
+   **4.8 to 14 years** there. This meets the 10 years required only at the low end of the rate. The thinnest coating,
+   8 µm, lasts 3.8 to 11 years. In a controlled store (C2), ten micrometres last more than 14 years. Either the store is
+   controlled, or the bolts need a topcoat whose rate the coating maker can show.
 5. **What not to coat.** The closure's O-ring glands and seal faces, the insulation bond surface inside the case and
    the electrical bonding point are masked.
 
@@ -210,7 +210,7 @@ The finish changed the thread tolerance, the torque and the storage requirement.
 - **One build-up fraction.** The fraction of anodise that grows outward changes with the alloy and the process.
 - **One friction coefficient** for the thread and the head. Real parts have scatter, and the first tightening
   differs from later ones.
-- **Constant zinc corrosion rates.** ISO 9223 gives first-year rates; the long-term rate is often lower. Chlorides,
+- **Constant zinc corrosion rates.** ISO 9223 gives first-year rates. The long-term rate is often lower. Chlorides,
   wetness and contact with other metals change it.
 - **No fatigue debit values for design.** The animation shows one published test series as an example. The debit
   depends on the alloy, the product form, the etch, the coating, the thickness and the sealing. Use test data.

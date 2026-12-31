@@ -18,7 +18,7 @@ export const QUIZ: Quiz = {
       spots: [
         { x: 16, y: 50, name: 'the contact under the wall', right: true },
         { x: 65, y: 50, name: 'the contact beside the bolt', no: 'Here the clamp is at its strongest. The gap gets here late, if at all.' },
-        { x: 82, y: 50, name: 'the outer edge of the flanges', no: 'Here they press on each other all the harder. The flange turns on this edge, and the bolt has to pay for that force too.' },
+        { x: 82, y: 50, name: 'the outer edge of the flanges', no: 'Here they press on each other all the harder. The flange turns on this edge, and the bolt has to carry that force too.' },
         { x: 60.2, y: 67.9, name: 'the washer under the nut', no: 'The load squeezes this washer between the flange and the nut. It is pressed harder, not opened.' },
       ],
       why: 'A thin flange bends, so its wall side lifts long before the simple calculation says that the joint opens. A face seal between the wall and the bolts sits in that gap. A stiffer flange is the cure.',
@@ -82,7 +82,7 @@ export const QUIZ: Quiz = {
         { t: 'The inserts: take some with more running torque', no: 'They did what they can do: no screw fell out. A slipping joint turns a screw back with several times the torque that an insert resists.' },
         { t: 'The heads: put a split washer under each one', no: 'It is flat at a small part of the preload. After that, it is an expensive flat washer.' },
         { t: 'The clamp: enough preload to stop the slip', right: true },
-        { t: 'The pitch: a finer thread does not turn back', no: 'Its ramp is less steep, but a joint that slides to and fro turns it back all the same.' },
+        { t: 'The pitch: a finer thread does not turn back', no: 'Its ramp is less steep, but a joint that slides to and fro still turns it back.' },
       ],
       why: 'A screw turns back because the joint slips sideways: during the slip, friction no longer holds it. Enough clamp force stops the slip, and dowels can take the shear. The locking feature is the second line.',
     },
@@ -157,7 +157,7 @@ export const QUIZ: Quiz = {
     },
     {
       kind: 'one', id: 'join-almost-the-same-ring', page: 'primer-oringdata', at: 'which-size-standard', level: 2,
-      ask: 'The store is out of rings with a 5.33 mm section. A 5.7 mm ring of the right inside diameter goes into the same groove without trouble. What is the catch?',
+      ask: 'The store is out of rings with a 5.33 mm section. A 5.7 mm ring of the right inside diameter goes into the same groove without trouble. What is the hidden problem?',
       options: [
         { t: 'None: more squeeze always seals better', no: 'More squeeze is welcome in the cold. But the rubber needs space as well, and this ring has taken it.' },
         { t: 'It has much less room to grow when it is hot', right: true },

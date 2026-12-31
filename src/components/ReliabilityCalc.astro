@@ -56,7 +56,7 @@
           <label>Failures allowed<input name="lc" type="number" min="0" step="1" placeholder="your value" autocomplete="off" /></label>
           <label>Lot defective rate to check (%)<input name="lp" type="number" min="0.001" max="100" step="any" value="5" /></label>
         </div>
-        <p class="hint">The plan comes from your programme or a sampling standard. A unit is defective if it would fail its test; the lot passes if no more than the allowed number of tested units fail.</p>
+        <p class="hint">The plan comes from your programme or a sampling standard. A unit is defective if it would fail its test. The lot passes if no more than the allowed number of tested units fail.</p>
       </fieldset>
       <p class="hint example-note" data-example-note hidden></p>
     </form>
@@ -102,7 +102,7 @@
   <div class="calc-foot">
     Screening values for planning. Firings: the one-sided lower confidence bound of Clopper and Pearson on a binomial
     success probability. Margin: stress–strength interference with independent normal or lognormal load and
-    capability; far into the tails the result depends on the shape that you assume. The motor: independent failure
+    capability. Far into the tails, the result depends on the shape that you assume. The motor: independent failure
     modes in series, with equal allocation. Lot acceptance: the binomial operating characteristic (lots large against
     the sample). Not included: common-cause failures, Bayesian use of earlier motors, and reliability growth.
   </div>
@@ -351,7 +351,7 @@
         r('pa').innerHTML = `${f(pa * 100, 1)}% <small>of the time, with ${f(p * 100, p < 0.01 ? 2 : 1)}% of its units defective</small>`;
         r('p95').innerHTML = `up to ${f(p95 * 100, p95 < 0.01 ? 2 : 1)}% <small>defective: they pass 95% of the time</small>`;
         r('p10').innerHTML = `${f(p10 * 100, p10 < 0.01 ? 2 : 1)}% <small>defective or more: they pass only 10% of the time</small>`;
-        notes.push(['', `This plan catches a lot that is ${f(p10 * 100, 0)}% defective nine times in ten. It checks the process; it does not screen the units. Inspection and proof tests screen units.`]);
+        notes.push(['', `This plan catches a lot that is ${f(p10 * 100, 0)}% defective nine times in ten. It checks the process. It does not screen the units. Inspection and proof tests screen units.`]);
       }
       drawLot(plan, p);
     }

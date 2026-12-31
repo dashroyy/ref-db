@@ -314,7 +314,7 @@ const ROWS = [
     const RUN: Record<string, typeof runCls> = { cls: runCls, fmea: runFmea, pair: runPair };
     const CAPS: Record<string, string> = {
       cls: 'The class (top) and, for a part that holds pressure, the energy stored in each fluid at your pressure and volume. Your fluid is in bold. The scale is logarithmic.',
-      fmea: 'Each failure mode by severity and occurrence; the circle grows as the failure gets harder to detect. A mode in the shaded band, or at your RPN limit, needs a named control.',
+      fmea: 'Each failure mode by severity and occurrence. The circle grows as the failure gets harder to detect. A mode in the shaded band, or at your RPN limit, needs a named control.',
       pair: 'Failure probability of one tested seal and of the pair, with and without a port between the seals. Your case is in bold. The scale is logarithmic.',
     };
     function run() {

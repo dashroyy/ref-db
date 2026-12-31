@@ -240,7 +240,7 @@ const BP = [
 
       // where the simple model stops
       if (!resonant) notes.push(['warn', `f<sub>n</sub> = ${f(fn, 0)} Hz is outside the input band (${f(points[0].f, 0)}–${f(points[points.length - 1].f, 0)} Hz): the part isn't resonating in this environment, so ${fn > points[points.length - 1].f ? 'it moves with the base and the load is close to the input level' : 'it is isolated from the input'}; the fatigue cycle count doesn't apply. Check the band covers the part, and that nothing outside it (sine, transient) excites the mode.`]);
-      else if (Math.abs(diff) > 0.1) notes.push(['warn', `Miles' equation is ${f(100 * Math.abs(diff), 0)}% ${diff > 0 ? 'high' : 'low'} here because the input isn't flat around f<sub>n</sub>. Use the exact value.`]);
+      else if (Math.abs(diff) > 0.1) notes.push(['warn', `Miles' equation is ${f(100 * Math.abs(diff), 0)}% ${diff > 0 ? 'high' : 'low'} here because the input is not flat around f<sub>n</sub>. Use the exact value.`]);
       if (Q < 5) notes.push(['warn', 'Q below 5 is heavy damping for a structure; Miles assumes light damping. Rely on the exact value.']);
       if (cycles > 0) notes.push(['', `In ${f(cycles, 0)} cycles about ${f(peaksAbove(3, cycles), 0)} peaks exceed 3σ and ${f(peaksAbove(4, cycles), peaksAbove(4, cycles) < 1 ? 1 : 0)} exceed 4σ. If a single overload breaks the part (a brittle material, a bond, a ceramic) size it beyond 3σ.`]);
       say();

@@ -62,7 +62,7 @@ const TABS = [{ key: 'decay', name: 'Pressure decay' }, { key: 'hood', name: 'He
           <label>Service, upstream (kPa abs)<input name="p1s" type="number" min="0" step="any" value="10101.3" /></label>
           <label>Service, downstream (kPa abs)<input name="p2s" type="number" min="0" step="any" value="101.3" /></label>
         </div>
-        <p class="hint">The path length is the length of the leak path, for example the width of the seal contact. Use air or nitrogen for cold combustion gas at the seal; hot gas is more viscous.</p>
+        <p class="hint">The path length is the length of the leak path, for example the width of the seal contact. Use air or nitrogen for cold combustion gas at the seal. Hot gas is more viscous.</p>
       </fieldset>
       <p class="hint example-note" data-example-note hidden></p>
     </form>
@@ -176,7 +176,7 @@ const TABS = [{ key: 'decay', name: 'Pressure decay' }, { key: 'hood', name: 'He
       }
       if (Math.abs(d.thermal) > Math.abs(d.dpLeak)) notes.push(['warn', `The temperature change gives more of the pressure drop (${f(d.thermal, 0)} Pa) than the leak does (${f(d.dpLeak, 0)} Pa). Soak until the temperature is stable, and record it.`]);
       if (d.dpLeak < 0) notes.push([wrong ? 'bad' : 'warn', `The corrected drop is negative: the temperature correction is larger than the measured drop. The temperature measurement may not represent the gas.${wrong ? ' This test is not a pass. Correct the temperature measurement and do the test again.' : ''}`]);
-      notes.push(['', 'A decay test measures the sum of all leaks from the test volume: both seals, the port plug, the fittings and the gauge. A pass clears all of them; a fail does not say which one.']);
+      notes.push(['', 'A decay test measures the sum of all leaks from the test volume: both seals, the port plug, the fittings and the gauge. A pass clears all of them. A fail does not say which one.']);
       notes.push(['', 'Rubber seals absorb the test gas, and the test reads this as a leak. This calculator does not include it. For a small allowable, do the same test on a known-good joint with new seals of the same size and compound, and the same timing.']);
       notes.push(['', 'The allowable must be for the test gas and the test pressure. If it is for another gas or pressure, convert it on the Test to service tab first.']);
       return () => {

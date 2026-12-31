@@ -15,7 +15,7 @@ const massNew = (K.crit[0].weight * rkScore(0, 0, 1)).toFixed(1);
 const steps = [
   { ms: K.ms[0], html: `<b>Every scale starts at the worst option.</b> For each criterion, the worst of the four options gets 0 and the best gets 1. The score times the weight gives the points. D6AC is the worst on mass, so it gets no points there. Carbon/epoxy leads with ${f(rkT4, 3)}, and D6AC has ${f(rkT4, 0)}.` },
   { ms: K.ms[1], html: `<b>One more option stretches the scales.</b> 4130 steel is heavier, cheaper and easier to get than the others, so three scales get a new end. The markers of D6AC and carbon/epoxy stay where they are. The scale moves below them. D6AC is no longer the worst on mass, and goes from 0 to ${massNew} points.` },
-  { ms: K.ms[2], html: `<b>The order changes.</b> D6AC goes up to ${f(rkT5, 0)} and carbon/epoxy goes down to ${f(rkT5, 3)}. D6AC is now ahead, although no value of the two changed. 4130 gets the highest total, ${f(rkT5, 4)}. Its points on the four other criteria pay for a mass that the case cannot accept.` },
+  { ms: K.ms[2], html: `<b>The order changes.</b> D6AC goes up to ${f(rkT5, 0)} and carbon/epoxy goes down to ${f(rkT5, 3)}. D6AC is now ahead, although no value of the two changed. 4130 gets the highest total, ${f(rkT5, 4)}. Its points on the four other criteria compensate for a mass that the case cannot accept.` },
   { ms: K.ms[3], html: `<b>Screen first, then score.</b> 4130 fails a must, so remove it before the scoring. The first order returns. Fix the set of options, or fix the ends of the scales, before you score. The two leaders are only ${(rkT4[3] - rkT4[0]).toFixed(1)} points apart, so test the weights before you decide.` },
 ];
 const PX = [496, 554];

@@ -19,13 +19,13 @@ import RiskCalc from '../../../components/RiskCalc.astro';
 
 ## Why this matters
 
-Two parts can have the same margin of safety and very different risk. A cable clip that breaks is a nuisance; a
-closure bolt that breaks can destroy the vehicle. The difference is not in the stress analysis. It is in the
-consequence of failure, and the consequence decides how much proof each part needs: the allowable basis, the
-inspection of every part or of a sample, and the review before release.
+Two parts can have the same margin of safety and very different risk. A cable clip that breaks is a nuisance. A closure
+bolt that breaks can destroy the vehicle. The difference is not in the stress analysis. It is in the consequence of
+failure. The consequence decides how much proof each part needs: the allowable basis, the inspection of every part or of
+a sample, and the review before release.
 
-Assign the class at concept. If a part is found to be critical after release, everything that depends on the class
-must be done again: new allowables, new analysis, new inspection of the parts already made.
+Assign the class at concept. If you find after release that a part is critical, you must do again everything that
+depends on the class: new allowables, new analysis, new inspection of the parts already made.
 
 <Analogy title="Triage">
   In an emergency room, a nurse sorts patients by how serious their condition is, not by how long they have waited or
@@ -44,14 +44,14 @@ must be done again: new allowables, new analysis, new inspection of the parts al
 | Mission-critical | A- or B-basis by load path | NDT of critical features, first-article inspection | Design authority |
 | Standard | B-basis or specification minimum | Sample inspection | Normal route |
 
-Your company's classes and their requirements differ in detail; this is the shape, not the rule. The allowable basis
-comes from the load path ([Allowables](../../materials/allowables/)), and the inspection from the flaw that it must
-find ([NDT](../../make/ndt/)).
+Your company's classes and their requirements differ in detail. This table is the shape, not the rule. The allowable
+basis comes from the load path ([Allowables](../../materials/allowables/)), and the inspection from the flaw that it
+must find ([NDT](../../make/ndt/)).
 
 ## Fracture control
 
 Fracture-control standards for spaceflight hardware (NASA-STD-5019) start from one question: can a crack in this part
-cause a catastrophic hazard? If it can, the part is **fracture-critical**, unless it is shown to be one of the
+cause a catastrophic hazard? If it can, the part is **fracture-critical**, unless you show that it is one of the
 accepted exceptions:
 
 - **Fail-safe:** a redundant load path carries the load after the part fails, with no hazardous release of debris.
@@ -61,11 +61,11 @@ accepted exceptions:
 A fracture-critical part needs a damage-tolerance analysis from the largest flaw that inspection can miss, NDT of each
 part, and full traceability ([Certs & traceability](../../make/certs/)).
 
-**Pressure vessels are always in scope.** NASA-STD-5019 and AIAA S-080 define a pressure vessel as one that stores
-19 310 J (14 240 ft·lbf) or more, operates above 0.69 MPa (100 psi), or holds a fluid that is hazardous if released.
-The stored energy of a gas is much larger than that of a liquid at the same pressure, which is why proof tests use
-liquid ([Proof testing](../../verify/proof-testing/#test-media-and-safety)). A solid motor case is a pressure vessel
-in operation; its burst is catastrophic.
+**Pressure vessels are always in scope.** NASA-STD-5019 and AIAA S-080 define a pressure vessel as one that stores 19
+310 J (14 240 ft·lbf) or more, operates above 0.69 MPa (100 psi), or holds a fluid that is hazardous if released. The
+stored energy of a gas is much larger than that of a liquid at the same pressure. Thus proof tests use liquid
+([Proof testing](../../verify/proof-testing/#test-media-and-safety)). A solid motor case is a pressure vessel in
+operation. Its burst is catastrophic.
 
 ## A design FMEA that is useful
 
@@ -77,8 +77,8 @@ what controls it.
 - **For each function, list how it fails and what happens next,** up to the effect on the motor and the people near
   it.
 - **Score severity (S) without looking at occurrence.** A rare catastrophic mode is still catastrophic. Occurrence (O)
-  is how likely the cause is; detection (D) is how likely the design controls are to find it before it reaches
-  service (10 is not found).
+  is how likely the cause is. Detection (D) is how likely the design controls are to find it before it reaches service
+  (10 is not found).
 - **Name the control and its owner.** For each severity 9 or 10 line, name the design feature, the analysis or the
   test that controls it, and the person who owns it.
 - **The severity 9 and 10 lines are the chain** that the reliability requirement applies to: each one needs its share
@@ -91,7 +91,7 @@ replaced RPN with an action priority that looks at severity first. Whatever the 
 
 ## Redundancy and common cause
 
-A redundant barrier is only worth something if it is independent and if it can be tested.
+A redundant barrier has value only if it is independent and if you can test it.
 
 <SealTest />
 
@@ -109,7 +109,7 @@ Q_\text{pair} = \left[(1 - \beta)\,Q\right]^2 + \beta\,Q
 $$
 
 With $Q = 2 \times 10^{-4}$ and $\beta = 0.05$, the independent term is $3.6 \times 10^{-8}$ and the common-cause term
-$1 \times 10^{-5}$: almost all of the pair failure. A different design for the second barrier decreases $\beta$.
+is $1 \times 10^{-5}$: almost all of the pair failure. A different design for the second barrier decreases $\beta$.
 
 ## Calculator
 
@@ -125,7 +125,7 @@ this example only**. Push **Load worked example** in the calculator to load them
 1. **The case.** A burst destroys the vehicle and endangers people: catastrophic, so **Class A**. It is one load path,
    and the [leak-before-break](../../verify/leak-before-break/) check fails for high-strength steel cases, so it is
    not fail-safe: **fracture-critical**. Each case gets NDT, a proof test and full traceability.
-2. **Its proof test.** At 11 MPa in the 85 L case, nitrogen stores **1.74 MJ** (approximately 0.4 kg of TNT); water
+2. **Its proof test.** At 11 MPa in the 85 L case, nitrogen stores **1.74 MJ** (approximately 0.4 kg of TNT). Water
    stores **2.3 kJ**, 745 times less and below the 19 310 J limit. The case is a pressure vessel either way, because of
    its pressure. Proof-test with water.
 3. **A harness bracket.** If it fails, a cable moves and the motor still works: marginal, **Class C**, with sample
@@ -135,16 +135,16 @@ this example only**. Push **Load worked example** in the calculator to load them
    7: 140) and the wrong O-ring compound (10, 2, 4: 80). By RPN, the corrosion mode is **second**, above three
    severity-10 modes. By severity first, it is last. The wrong compound has an RPN of only 80, below the threshold,
    but severity 10: it needs a control (a material certificate and batch marking). **All five** need a named control.
-5. **The seal pair.** Each seal: a random failure of $1 \times 10^{-4}$, an assembly defect of 1 in 100, a leak test
+5. **The seal pair.** Each seal has: a random failure of $1 \times 10^{-4}$, an assembly defect of 1 in 100, a leak test
    that finds 99% of defects, and $\beta = 0.05$. One tested seal fails at $2 \times 10^{-4}$. With a port between the
    seals, the pair fails at **$1.0 \times 10^{-5}$**: 20 times better, and common cause is almost all of it. Without a
-   port, the average is almost the same, $1.3 \times 10^{-5}$, because the joint test still finds a cut in **both** rings.
-   But it never finds a cut in one: **198 joints in 10 000** fly with a hidden cut, against 2 with the port. Each of
-   them has only one good seal, and it fails at $1 \times 10^{-4}$, ten times the tested pair. The calculator also
-   solves for the test at the port: to meet $1 \times 10^{-4}$, the leak test of each seal must find at least **81.7%** of assembly defects. The
-   99% test meets this. Write that number into the test-port procedure.
+   port, the average is almost the same, $1.3 \times 10^{-5}$, because the joint test still finds a cut in **both**
+   rings. But it never finds a cut in one: **198 joints in 10 000** fly with a hidden cut, against 2 with the port. Each
+   of them has only one good seal, and it fails at $1 \times 10^{-4}$, ten times the tested pair. The calculator also
+   solves for the test at the port: to meet $1 \times 10^{-4}$, the leak test of each seal must find at least **81.7%**
+   of assembly defects. The 99% test meets this. Write that number into the test-port procedure.
 
-The class of the case set its inspection and proof test, and the FMEA and the seal-pair numbers set one feature on the
+The class of the case set its inspection and proof test. The FMEA and the seal-pair numbers set one feature on the
 closure drawing: the port between the seals.
 
 ## Where this stops
@@ -152,8 +152,8 @@ closure drawing: the port between the seals.
 - **A generic three-class scheme.** Use the classes, names and requirements of your programme and company.
 - **The pressure-vessel definition** is from the fracture-control standards for spaceflight hardware. Ground
   equipment follows its own pressure codes (for example the Pressure Equipment Directive or ASME VIII).
-- **FMEA scores are judgement.** Calibrate the scales with your team before scoring, and review the scores with people
-  who did not make them.
+- **FMEA scores are judgement.** Calibrate the scales with your team before scoring. Review the scores with people who
+  did not make them.
 - **The β-factor model** is the simplest common-cause model, with one parameter for all causes. The probabilities in
   the example are illustrative.
 - **No system-level analysis.** Fault trees and hazard analyses combine the parts into the system risk.

@@ -107,9 +107,9 @@ conformance:
 Agree the rule in the contract or the inspection plan (ISO/TR 14253-6, ASME B89.7.3.1), before the first part is measured.
 
 **False accept and false reject.** For a process with a normal distribution and a gauge with a normal error, the
-probabilities follow from the process capability and the uncertainty. A capable process (small spread, centred) has
-few parts near the limits, so the decision rule has a small effect. A process that is not capable puts many parts
-near the limits, and the rule decides how many bad parts go to the customer and how many good parts go to scrap.
+probabilities follow from the process capability and the uncertainty. A capable process (small spread, centred) has few
+parts near the limits, so the decision rule has a small effect. A process that is not capable puts many parts near the
+limits. The rule then decides how many bad parts go to the customer and how many good parts go to scrap.
 
 <GuardDecision />
 
@@ -132,9 +132,9 @@ TV = \sqrt{GRR^2 + PV^2}
 $$
 
 The result is a percentage. **%GRR of the tolerance** ($6\,GRR$ ÷ tolerance) tells if the gauge can accept and reject
-parts. **%GRR of the total variation** tells if the gauge can see the process for SPC. The usual AIAG guidance is: under
-10% is acceptable, 10% to 30% can be acceptable for the application, and over 30% is not acceptable. The **number of
-distinct categories**, $1.41\,PV/GRR$, must be at least 5 for process control.
+parts. **%GRR of the total variation** tells if the gauge can see the process for SPC (statistical process control). The
+usual AIAG guidance is: under 10% is acceptable, 10% to 30% can be acceptable for the application, and over 30% is not
+acceptable. The **number of distinct categories**, $1.41\,PV/GRR$, must be at least 5 for process control.
 
 Select parts that cover the range of the process. If the parts in the study are all almost the same, PV is small, and
 the gauge looks worse than it is.
@@ -148,16 +148,16 @@ tell how near to a limit the part is.
 <TaylorGauges />
 
 **Taylor's principle.** The GO gauge represents the mating part. It has the full form and the full length of the
-feature, so it checks the envelope: size and form together. The NOGO gauge checks one local size at a time, so it
-must be a two-point gauge (a flat pin or a snap gauge), and it is used in more than one direction.
+feature, so it checks the envelope: size and form together. The NOGO gauge checks one local size at a time, so it must
+be a two-point gauge (a flat pin or a snap gauge). Use it in more than one direction.
 
 <TaylorPrinciple />
 
 **The gauge tolerances use part of the work tolerance.** The gauge-maker needs a tolerance, and a GO gauge wears, so it
-needs a wear allowance. If both are inside the work tolerance, a gauge in tolerance never accepts a bad part. But a
-good part near a limit can be rejected. With a gauge tolerance of 10% and a wear allowance of 5% of the work tolerance,
-only 75% of the tolerance is accepted by all gauges. ISO 1938-1 and ASME B89.1.5 give the gauge tolerances by size and
-by class (in US practice, the gauge-maker classes XX, X, Y, Z and ZZ).
+needs a wear allowance. If both are inside the work tolerance, a gauge in tolerance never accepts a bad part. But a good
+part near a limit can be rejected. With a gauge tolerance of 10% and a wear allowance of 5% of the work tolerance, all
+gauges accept only 75% of the tolerance. ISO 1938-1 and ASME B89.1.5 give the gauge tolerances by size and by class (in
+US practice, the gauge-maker classes XX, X, Y, Z and ZZ).
 
 **Functional gauges** check the position of a pattern of features at MMC. Each pin of the gauge is at the virtual
 condition of its hole: the MMC size minus the position tolerance. A part that goes onto the gauge will assemble with
@@ -182,10 +182,10 @@ position tolerance, as the [Datums & position](../datums-and-position/) calculat
 | Surface finish | Stylus instrument | The cutoff and the rule: see [Surface finish](../surface-finish/) |
 | Large diameters | Pi tape, CMM, laser tracker | Temperature over a large part; the part can be out of round when it is not supported |
 
-**A thin case is flexible.** A 300 mm case with a 1.4 mm wall can be several tenths of a millimetre oval when it lies
-on a bench, and round when it is pressurised. Measure on a defined support, or measure the circumference (pi tape) and
-the form separately. The drawing must say in which condition the part is measured (ISO 10579, the "free state" notes of
-ASME Y14.5).
+**A thin case is flexible.** A 300 mm case with a 1.4 mm wall can be several tenths of a millimetre oval when it lies on
+a bench. The same case can be round when it is pressurised. Measure on a defined support, or measure the circumference
+(pi tape) and the form separately. The drawing must say in which condition the part is measured (ISO 10579, the "free
+state" notes of ASME Y14.5).
 
 **A part clamped in a chuck springs back.** The bore of a thin ring turned in a three-jaw chuck is round while the ring
 is clamped. When the jaws open, the bore springs into three lobes. A two-point gauge cannot see them, because the width
@@ -199,8 +199,8 @@ oval.
 velocity is an error of 1% in the thickness. Calibrate the gauge on a step block of the same material and heat
 treatment, at the same temperature. Thin walls need a high-frequency probe with a delay line.
 
-**CMM.** A coordinate measuring machine can measure size, form and position in one setup, but its result depends on
-the number of points, the filter and the fitting algorithm (least squares, minimum zone, maximum inscribed). Give the
+**CMM.** A coordinate measuring machine can measure size, form and position in one setup. But its result depends on the
+number of points, the filter and the fitting algorithm (least squares, minimum zone, maximum inscribed). Give the
 evaluation method in the inspection plan, because two machines with different settings give different results on the
 same part.
 
@@ -232,9 +232,9 @@ at most 20% of the tolerance) are **for this example only**. Push **Load worked 
    Repeatability (1.26 µm) and reproducibility (1.16 µm) are almost equal: the method and the gauge need the same
    attention.
 5. **Limit gauges for the shop floor.** With a gauge tolerance of 10% and a wear allowance of 5%, the GO plug is
-   150.0032 to 150.0095 mm when new and is scrapped at 150.000 mm. The NOGO plug is 150.0567 to 150.0630 mm. All
-   gauges in tolerance accept 150.0095 to 150.0567 mm: **75% of the tolerance**. The bore gauge with guard bands keeps
-   83%, and it gives the numbers for SPC. Thus the plugs are a quick check at the machine, and the bore gauge gives the
+   150.0032 to 150.0095 mm when new. It is scrapped at 150.000 mm. The NOGO plug is 150.0567 to 150.0630 mm. All gauges
+   in tolerance accept 150.0095 to 150.0567 mm: **75% of the tolerance**. The bore gauge with guard bands keeps 83%, and
+   it gives the numbers for SPC. Thus the plugs are a quick check at the machine, and the bore gauge gives the
    acceptance of the local size. After the part is unclamped, the GO plug or a CMM fit of the largest inscribed cylinder
    still checks the envelope Ⓔ. A bore with three lobes can read in tolerance at every angle on a two-point gauge and
    not take the GO plug ([Measuring motor hardware](#measuring-motor-hardware)). A GO plug used while the part is

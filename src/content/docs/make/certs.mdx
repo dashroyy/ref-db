@@ -13,7 +13,7 @@ import CertCalc from '../../../components/CertCalc.astro';
 import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
-  <div><b>In one line</b>A datasheet value is a claim; a certificate against a specification is evidence, but only for the material that carries its heat or lot number.</div>
+  <div><b>In one line</b>A datasheet value is a claim. A certificate against a specification is evidence, but only for the material that carries its heat or lot number.</div>
   <div><b>Before this</b><a href="../../materials/specification/">Material specifications</a> · <a href="../ndt/">NDT</a></div>
   <div><b>Related</b><a href="../../materials/allowables/">Allowables</a> · <a href="../../drawing/gauging/">Gauging</a> · <a href="../process-and-am/">Process & AM</a></div>
 </div>
@@ -21,12 +21,13 @@ import Adv from '../../../components/Adv.astro';
 ## Why this matters
 
 Many properties of a part cannot be measured on the finished part: the chemistry, the melt practice, the tensile
-strength, the toughness, the heat treatment that it had. The design analysis assumes them. The only evidence that the
-part has them is a set of documents that link the part, step by step, to the tests that showed them.
+strength, the toughness, the heat treatment that it had. The design analysis assumes them. A set of documents is the
+only evidence that the part has these properties. The documents link the part, step by step, to the tests that showed
+them.
 
-If one link is missing, the evidence is lost. A correct certificate for the wrong heat, an offcut without its heat
-number, or a heat treatment without its furnace record makes good material into material of unknown quality. On a
-pressure part, unknown quality means scrap or a concession, however good the metal actually is.
+If one link is missing, the evidence is lost. Each of these faults makes good material into material of unknown quality:
+a correct certificate for the wrong heat, an offcut without its heat number, or a heat treatment without its furnace
+record. On a pressure part, unknown quality means scrap or a concession, however good the metal actually is.
 
 <Analogy title="Chain of custody">
   In court, a piece of evidence counts only if its chain of custody is complete: who had it, when, and what they did
@@ -92,7 +93,7 @@ test of each part after heat treatment shows that each part, not only the coupon
 - **Lot traceability:** each part is linked to its heat, its heat-treatment load and its process lots. This is the
   minimum for structural parts.
 - **Serial traceability:** each part has its own serial number and record. Use it for fracture-critical and pressure
-  parts, so that a problem found in one part leads to the exact set of parts that shares its history.
+  parts. Then a problem found in one part leads to the exact set of parts that shares its history.
 - **Trace back and trace forward.** Back from a part to the melt, for a failure investigation. Forward from a bad heat,
   a bad furnace load or a bad batch of fasteners to every motor that contains it, for a recall. Test both directions
   on your records before you need them.
@@ -111,9 +112,9 @@ test of each part after heat treatment shows that each part, not only the coupon
 | Dot peen or vibro-peen | Non-critical surfaces; makes small indentations |
 | Low-stress impression stamp | Thick sections away from stress; never on fracture-critical or thin parts |
 
-Mark after final machining, at a location shown on the drawing, away from high stress, seal faces and fatigue-critical
-surfaces, and where the mark stays readable after the finish. SAE AS478 describes the methods; MIL-STD-130 gives
-unique identification for US defence items.
+Mark after final machining, at a location shown on the drawing. The location must be away from high stress, seal faces
+and fatigue-critical surfaces, and the mark must stay readable after the finish. SAE AS478 describes the methods.
+MIL-STD-130 gives unique identification for US defence items.
 
 ## Suspect and counterfeit material
 
@@ -159,10 +160,10 @@ $\binom{N-D}{n} / \binom{N}{n}$. Enter the lot size in the calculator to use it.
 
 ## Worked example: a D6AC closure forging
 
-The supplier forged and heat-treated a lot of aft closures from D6AC bar, and sends a 3.1 certificate for the hardened
-and double-tempered condition, with a copy of the producer's certificate. The drawing gives minimums of 1520 MPa UTS,
-1450 MPa yield and 8% elongation for this example. The required type (3.1) and the confidence (95%) are for this
-example only. Push **Load worked example** in the calculator to load these inputs.
+The supplier forged and heat-treated a lot of aft closures from D6AC bar. The supplier sends a 3.1 certificate for the
+hardened and double-tempered condition, with a copy of the producer's certificate. The drawing gives minimums of 1520
+MPa UTS, 1450 MPa yield and 8% elongation for this example. The required type (3.1) and the confidence (95%) are for
+this example only. Push **Load worked example** in the calculator to load these inputs.
 
 1. **The documents.** The type, the specification (AMS 6431, written with and without a space), the condition and the
    heat number H41872 all agree. The results, 1586 MPa UTS, 1475 MPa yield and 9% elongation, meet the minimums. The
@@ -173,14 +174,14 @@ example only. Push **Load worked example** in the calculator to load these input
 3. **Test direction.** The tests are in the longitudinal direction. The closure boss carries its load across the grain
    (short transverse), where the properties are usually lower. The result does not represent the load path.
 4. **Verdict: query the supplier.** Nothing fails, but the certificate is not yet evidence. The supplier's records show
-   that the hardness was on an offcut from a different furnace load, tempered at a higher temperature; a test of the
+   that the hardness was on an offcut from a different furnace load, tempered at a higher temperature. A test of the
    coupon gives 47 HRC (approximately 1560 MPa, 2% from the UTS). The drawing requires short-transverse tests for this
    part, and the supplier adds them. All checks are then correct.
 5. **Receiving sample.** A hardness check on 13 closures, accepted only if all 13 pass, accepts a lot with 1% outside
    the limits 88% of the time. It accepts 95% of lots at 0.39% defective (AQL) and rejects 90% of lots at 16.2% (LTPD).
-   To catch a lot with 5% defective with 95% confidence needs **59** parts. For a fracture-critical closure, this is
-   why each part gets a hardness test, and not a sample. For illustration only, enter a lot size of 20: one defective
-   closure in 20 is 5%, and a sample must then take 19 of the 20 closures to catch it with 95% confidence.
+   To catch a lot with 5% defective with 95% confidence, the sample must have **59** parts. For a fracture-critical
+   closure, this is why each part gets a hardness test, and not a sample. For illustration only, enter a lot size of 20:
+   one defective closure in 20 is 5%, and a sample must then take 19 of the 20 closures to catch it with 95% confidence.
 
 </Adv>
 
@@ -188,7 +189,8 @@ example only. Push **Load worked example** in the calculator to load these input
 
 - **A review aid, not an acceptance.** Your inspection plan and your quality procedures decide what is accepted, and
   by whom.
-- **The hardness conversion in the calculator is approximate** (about ±10%) and for carbon and low-alloy steels only. The calculator is in the ADVANCED part of this page.
+- **The hardness conversion in the calculator is approximate** (approximately ±10%) and for carbon and low-alloy steels
+  only. The calculator is in the ADVANCED part of this page.
 - **Sampling assumes random samples and a test that finds every defect.** Without a lot size, it also assumes a lot
   much larger than the sample.
 - **Composites and non-metallics** are traced by batch of fibre, resin and prepreg, with shelf life and out-time, and

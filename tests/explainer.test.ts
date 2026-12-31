@@ -2921,7 +2921,7 @@ test('external heating page: the gas animation, its texts and its sources', () =
     `${f(BLIS.burn.pa)} kPa, with the gas at the bond temperature, ${f(BLIS.burn.t)} °C. Δp is ${f(dB)} kPa, so disbonds over about ${Math.round(blCrit(dB))} mm across crack (${Math.round(blCrit(dB, blK.lo))} to ${Math.round(blCrit(dB, blK.hi))} mm;`,
     `the air is at ${f(BLIS.coast.pa)} kPa and the bond at ${f(BLIS.coast.t)} °C. The gas is at ${f(blGas(BLIS.coast.t))} kPa, and Δp is ${f(dC)} kPa`,
     `Disbonds over about ${Math.round(blCrit(dC))} mm across crack (${Math.round(blCrit(dC, blK.lo))} to ${Math.round(blCrit(dC, blK.hi))} mm;`,
-    `The altitude alone gives ${f(dA)} kPa; the heat adds ${f(dC - dA)} kPa`,
+    `The altitude alone gives ${f(dA)} kPa. The heat adds ${f(dC - dA)} kPa`,
     `${f(BLIS.worst.t)} °C at the end of the coast. In a vacuum, Δp is then ${f(dW)} kPa, and disbonds over about ${Math.round(blCrit(dW))} mm crack (${Math.round(blCrit(dW, blK.lo))} to ${Math.round(blCrit(dW, blK.hi))} mm;`,
     `the mean of Table I (${f(blK.lo)} to ${f(blK.hi)} kPa√m)`,
   ]) assert.ok(src.includes(txt), txt);
@@ -2948,7 +2948,7 @@ test('external heating page: the gas animation, its texts and its sources', () =
     `meets the crack line at about ${Math.round(blCrit(dW))} millimetres`,
     `In Table I, test C1 cracked a ${Math.round(50.8 * c1.a)} mm disbond at ${f(c1.dp * BLIS.psi)} kPa`,
     `Table I covers ${range} and ${Math.round(Math.min(...ps))} to ${Math.round(Math.max(...ps))} kPa, so ${Math.round(blCrit(dC))} mm is an extrapolation`,
-    `the heat adds ${f(dC - dA)} kPa, a third more`,
+    `The heat adds ${f(dC - dA)} kPa, a third more`,
     `A lift of three times the gap halves its pressure (computed here)`,
     `sealed at ${f(BLIS.pS)} kPa and ${BLIS.tS} °C (assumed)`,
     `at about the ground pressure, here ${f(BLIS.pS)} kPa and ${BLIS.tS} °C (assumed)`,
@@ -3819,7 +3819,7 @@ test('silicone page: the cold-soak animation, its texts and its sources', () => 
   assert.ok(page.indexOf('<PottingBox />') < page.indexOf('### A long cold soak hardens a standard silicone') && page.indexOf('### A long cold soak hardens a standard silicone') < page.indexOf('<SiliconeFreeze />'));
   const flat = page.replace(/\s+/g, ' ');
   for (const txt of ['false positive', '72 hours', '−45 °C', '0.079 MPa', 'Procedure II', 'Set **Coldest** to −54 °C', 'LA-UR-13-25885', 'MIL-STD-810H, Method 502.7', 'Form No. 06-1009-01', 'so a check of hardness or function at room temperature cannot find the change']) assert.ok(flat.includes(txt), txt);
-  for (const txt of ['phenyl grades to', '(phenyl)', '−55 °C for standard silicone', 'silicone works from about −55 °C']) assert.ok(!flat.includes(txt), txt);
+  for (const txt of ['phenyl grades to', '(phenyl)', '−55 °C for standard silicone', 'silicone works from about −55 °C', 'silicone works from approximately −55 °C']) assert.ok(!flat.includes(txt), txt);
   // the free-surface stress of the worked example at −54 °C, as the calculator prints it
   const ps = pottingStress(elastomer('si-add'), 23.6e-6, 25, -54);
   assert.equal(ps.free.toFixed(3), '0.079');

@@ -114,9 +114,9 @@ programme meets most:
   where the gauge plane falls. For a stress check or a fit, take the diameter at the section from the gauge-plane
   diameter and the distance: $d(x) = d_\text{gauge} - x/16$, at both limit positions of the gauge plane. In the
   calculator below, enter the distance of the section to get these diameters for R, Rc and NPT.
-- **Taper threads wedge.** Tightening a taper thread into a boss puts the boss in hoop tension. Thin aluminium bosses
-  split. On flight hardware, prefer a straight-thread port that seals on an O-ring (AS5202 or ISO 6149 with an AS568
-  900-series or metric ring).
+- **Taper threads wedge.** When you tighten a taper thread into a boss, the boss gets hoop tension. Thin aluminium
+  bosses split. On flight hardware, prefer a straight-thread port that seals on an O-ring (AS5202 or ISO 6149 with an
+  AS568 900-series or metric ring).
 - **Do not mix the forms.** G does not seal in Rc. BSPT (55°) and NPT (60°) have different profiles. Their
   pitches also differ, except at ½ and ¾ in, where both have 14 threads per inch. A mixed joint can feel correct at
   these two sizes, but it leaks.
@@ -127,9 +127,9 @@ programme meets most:
 
 ## Rolled or cut
 
-**Rolled** threads are formed, not machined. The grain flows around the thread form, and the root stays in
-compression. Rolled threads are much better in fatigue than cut threads, especially when they are rolled **after** heat
-treatment, so that the heat treatment does not relieve the compressive layer
+**Rolled** threads are formed, not machined. The grain flows around the thread form, and the root stays in compression.
+Rolled threads are much better in fatigue than cut threads. The gain is largest when they are rolled **after** heat
+treatment, because the heat treatment then does not relieve the compressive layer
 ([Residual stress](../../materials/residual-stress/)). Aerospace bolts are rolled. A thread cut on a lathe is a weaker
 and rougher feature, and the root of a cut thread is a sharp notch for [fatigue](../../fundamentals/fatigue/).
 
@@ -146,9 +146,10 @@ and rougher feature, and the root of a cut thread is a sharp notch for [fatigue]
 - **Write the order on the drawing.** The order does not show on the part. Write "threads rolled after heat treatment"
   on the drawing, or use a bolt standard that requires it. ECSS-E-HB-32-23A says to make thread rolling, and the cold
   work of the under-head radius, the last operation.
-- **NASA-STD-5020B, Appendix C** lets you verify an A-286 bolt for fatigue by similarity when its UNJ or MJ threads are
-  rolled after heat treatment and the factored limit load is not more than 50% of its allowable ultimate load (40% for
-  UNR threads). Other conditions also apply, for example on the load spectrum and on the modulus of the clamped parts.
+- **NASA-STD-5020B, Appendix C** lets you verify an A-286 bolt for fatigue by similarity when these conditions apply:
+  its UNJ or MJ threads are rolled after heat treatment and the factored limit load is not more than 50% of its
+  allowable ultimate load (40% for UNR threads). Other conditions also apply, for example on the load spectrum and on
+  the modulus of the clamped parts.
 
 ## Thread stripping
 
@@ -234,8 +235,8 @@ load moves to the adjacent bolts, and it is easy to repair.
 ## Worked example: the bracket screws
 
 The four M6 class 10.9 screws that hold the electronics unit on the aft skirt (from
-[Locking & retention](../locking-and-retention/)) go into a 6061-T6 bracket, with a shear ultimate of approximately
-186 MPa (use your allowable).
+[Locking & retention](../locking-and-retention/)) go into a 6061-T6 bracket. The bracket has a shear ultimate of
+approximately 186 MPa (use your allowable).
 
 1. **The bolt** breaks at $1040 \times 20.1 = 20.9$ kN.
 2. **Tapped 6 mm deep (1 d):** the threads of the bracket shear on $\tfrac78 \pi \times 6 \times 6 = 99$ mm², at

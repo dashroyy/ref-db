@@ -33,7 +33,7 @@ export const QUIZ: Quiz = {
       options: [
         { t: 'Nothing: the margin on burst is the same as before', no: 'It is, for a wall without a crack. With a crack, the stress is higher and the toughness is lower, and both count against you.' },
         { t: 'A little stiffness: the case grows more under pressure', no: 'It does grow more, and the seals and the grain feel it. But you have lost something that you would miss more.' },
-        { t: 'Nothing: a thinner wall leaks sooner, so it warns sooner', no: 'The wall gets thinner in step with the stress. The crack that it can stand gets smaller with the square of the stress.' },
+        { t: 'Nothing: a thinner wall leaks sooner, so it warns sooner', no: 'The wall gets thinner with the stress. The crack that it can stand gets smaller with the square of the stress.' },
         { t: 'The warning: the case may now break before it leaks', right: true },
       ],
       why: 'The critical crack goes with (K<sub>IC</sub>/σ)², so it shrinks faster than the wall. A crack can then run while it is still below the surface. You have moved from the football to the balloon.',

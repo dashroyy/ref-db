@@ -32,9 +32,9 @@ combustion gas cuts through metal in seconds. The worst known example is the los
 
 <Analogy title="A plug-type aircraft door">
   The passenger door of an airliner is slightly larger than its frame, and it fits from the inside. Thus the cabin
-  pressure pushes it harder into the frame as the aircraft climbs. An O-ring works in the same way. The squeeze from
+  pressure pushes it harder into the frame when the aircraft climbs. An O-ring works in the same way. The squeeze from
   assembly gives it an initial seal. The system pressure then pushes it harder into the low-pressure corner of the
-  groove. The seal becomes tighter as the pressure increases, until the pressure is sufficient to push rubber through
+  groove. The seal becomes tighter when the pressure increases, until the pressure is sufficient to push rubber through
   the clearance gap.
 </Analogy>
 
@@ -59,7 +59,7 @@ width $w$:
 | --- | --- | --- |
 | **Squeeze** | $s = \dfrac{d - g}{d}$ | Too little: no initial seal, especially when cold. Too much: overstress, set, high assembly force |
 | **Gland fill** | $\phi = \dfrac{\pi d^2 / 4}{w\,g}$ | More than approximately 90%: no space to expand. Hydraulic lock, cracked groove lands, extrusion |
-| **Stretch** | $\varepsilon = \dfrac{D_\text{groove} - ID}{ID}$ | Too much makes the section thinner and decreases the life; negative leaves the ring loose, and it can roll |
+| **Stretch** | $\varepsilon = \dfrac{D_\text{groove} - ID}{ID}$ | Too much makes the section thinner and decreases the life. Negative leaves the ring loose, and it can roll |
 | **Extrusion gap** | Diametral clearance at the low-pressure side | Too wide for the pressure and hardness: the gap cuts small pieces from the rubber |
 
 When you stretch a ring onto a groove, its cross-section becomes thinner. With constant volume, the stretched section
@@ -96,7 +96,7 @@ Then add the changes that occur after assembly:
 
 Every tool on this site that takes an O-ring reads it from one **O-ring library**. The O-ring calculator and the size finder use four standards. These two are the most common for new hardware here:
 
-- **SAE AS568:** all 369 inch sizes. Each dash number has its inside diameter and its ID tolerance; each series has its
+- **SAE AS568:** all 369 inch sizes. Each dash number has its inside diameter and its ID tolerance. Each series has its
   section and its section tolerance. 349 of the sizes are also in ISO 3601-1. The 20 boss-port sizes (-901 to -932) are
   only in AS568.
 - **BS 4518:** the 203 UK metric sizes, designated by the ID and the section in tenths of a millimetre (0545-30 is
@@ -121,13 +121,13 @@ machines). Select one in step 2 of the calculator, or in the size finder. [O-rin
 **Name the class when you order to ISO 3601-1.** Class A has the AS568 tolerances. Class B is wider: for a ring of 133 mm
 inside diameter it permits ±1.05 mm, and class A permits ±0.94 mm.
 
-The standards do not mix: a 3.0 mm BS 4518 ring needs its own groove, not a 3.53 mm AS568 groove. The O-ring
-calculator offers both, and its ID list and ID tolerance follow the standard of the section you select.
+The standards do not mix: a 3.0 mm BS 4518 ring needs its own groove, not a 3.53 mm AS568 groove. The O-ring calculator
+offers both, and its ID list and ID tolerance follow the standard of the section that you select.
 
-The ID tolerance steps up with the diameter, not with the section. A large ring can be several millimetres off its
-nominal ID. This decides the stretch, and with it the section after stretching and the squeeze. For a model of the seal
-at its extremes, use the smallest ring (ID and section at their minimum) for the least squeeze, and the largest ring
-for the most squeeze and fill.
+The ID tolerance increases in steps with the diameter, not with the section. A large ring can be several millimetres off
+its nominal ID. This decides the stretch, and with it the section after stretching and the squeeze. For a model of the
+seal at its extremes, use the smallest ring (ID and section at their minimum) for the least squeeze, and the largest
+ring for the most squeeze and fill.
 
 **Use stock sizes, and check that a size is real.** An ID that is standard in one series is not always standard in
 another: 139.29 mm is AS568-254, a 3.53 mm ring. The nearest 5.33 mm rings are -356 (135.89 mm) and -357 (139.07 mm).
@@ -185,12 +185,15 @@ The result comes first:
   drawing; and each compound against your temperatures and medium.
 
 The inputs are in five short steps under the result. **Design a ring and groove** (at the top of the steps) uses the
-bore and the plug (or the rod, or the groove diameter of a face seal), the pressure and the targets. It selects the
-section from the diameter, a stock ring with 1–5% stretch (or against the pressure side of a face groove), the groove for
-the target squeeze and fill, and back-up rings if the extrusion check needs them, and writes them into the steps.
+bore and the plug (or the rod, or the groove diameter of a face seal), the pressure and the targets. It selects these
+items: the section from the diameter, a stock ring with 1–5% stretch (or against the pressure side of a face groove),
+the groove for the target squeeze and fill, and back-up rings if the extrusion check needs them. It writes them into the
+steps.
 
-The housing material comes from the [material library](../../materials/selection/), so its expansion is the same as
-in the other tools. Its section and ID list come from the O-ring library, and the ID tolerance follows the ring you select. For a ring that is in none of the four standards, select **Other** and type the section, the ID and their tolerances.
+The housing material comes from the [material library](../../materials/selection/), so its expansion is the same as in
+the other tools. The section and ID list come from the O-ring library, and the ID tolerance follows the ring that you
+select. For a ring that is in none of the four standards, select **Other** and type the section, the ID and their
+tolerances.
 
 Step 4 has general values for each compound family. You can also select a **named compound**, and the checks then use the temperature limits, the TR-10 and the hardness class of that compound.
 
@@ -272,14 +275,14 @@ The animation uses the secondary seal of the
 [leak-testing worked example](../../make/leak-testing/#worked-example-the-aft-closure-seals). For this example only, the
 seal is an AS568-379 ring in a 4.27 mm gland on the 300 mm bore. The steady rate uses Parker's permeability for the FKM
 compound V0747-75 at 25 °C. At steady state, the ring passes approximately 3 to 16 times the allowable (computed here).
-Parker gives no diffusion coefficient. Sturm et al. fitted the helium flow through a Viton A O-ring at about 20 °C.
-Their permeability and solubility give a diffusion coefficient of approximately 6.6 × 10⁻¹⁰ m²/s (computed here). Their
-ring thickness of 1.7 mm is an estimate, so this value is approximate. The three curves use it on paths of 0.8, 0.9
-and 1.0 times the equal-area width. A hood read in the first 10 minutes passes this perfect ring on every curve. The
-helium permeability of Sturm et al., converted here to Parker's units, is 15.1 × 10⁻⁸, near Parker's 12.7 × 10⁻⁸.
-Greene Tweed reports helium through an O-ring with a 3.53 mm cross-section after approximately 30 seconds. The compound
-and the temperature are not stated. A thinner ring, a hotter ring, a more permeable compound or a more sensitive
-detector shows helium sooner.
+Parker gives no diffusion coefficient. Sturm et al. fitted the helium flow through a Viton A O-ring at approximately
+20 °C. Their permeability and solubility give a diffusion coefficient of approximately 6.6 × 10⁻¹⁰ m²/s (computed here).
+Their ring thickness of 1.7 mm is an estimate, so this value is approximate. The three curves use it on paths of 0.8,
+0.9 and 1.0 times the equal-area width. A hood read in the first 10 minutes passes this perfect ring on every curve. The
+helium permeability of Sturm et al., converted here to Parker's units, is 15.1 × 10⁻⁸, near Parker's 12.7 × 10⁻⁸. Greene
+Tweed reports helium through an O-ring with a 3.53 mm cross-section after approximately 30 seconds. The compound and the
+temperature are not stated. A thinner ring, a hotter ring, a more permeable compound or a more sensitive detector shows
+helium sooner.
 
 To get a useful result from a helium test of an elastomer seal:
 
@@ -296,8 +299,8 @@ To get a useful result from a helium test of an elastomer seal:
 - **Surface finish.** Static sealing faces are usually approximately Ra 0.8 µm (finer for gases and vacuum), dynamic
   counterfaces Ra 0.2–0.4 µm, and groove walls approximately Ra 1.6–3.2 µm. The machining lay must not cross the seal.
   See [Surface finish](../../drawing/surface-finish/).
-- **Lead-in chamfers** of 15–20°, deburred and blended, on all edges that the ring moves over. Assembly cuts more
-  O-rings than service failures, and you cannot see a cut ring after it is installed.
+- **Lead-in chamfers** of 15–20°, deburred and blended, on all edges that the ring moves over. More O-rings are cut at
+  assembly than fail in service, and you cannot see a cut ring after it is installed.
 - **Groove corner radii** sufficiently small for the ring to sit correctly, but never sharp.
 - **Back-up rings** on the low-pressure side, or on the two sides if the pressure can reverse. Add their width to the
   groove.

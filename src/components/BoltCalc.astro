@@ -42,7 +42,7 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
           <label>Preload loss (%)<input name="loss" type="number" min="0" max="50" step="any" value="0" /></label>
           <label>Embedding f<sub>Z</sub> (µm)<input name="fz" type="number" min="0" max="100" step="any" value="0" /></label>
         </div>
-        <p class="hint">The surface condition fills both frictions with typical values: measure them for your lubricant and coating when the preload matters. The scatter of preload for your tightening method comes from your programme's standard. Embedding f<sub>Z</sub> is the length that the contact faces settle; the tool changes it to a force with k<sub>b</sub>k<sub>m</sub>/(k<sub>b</sub> + k<sub>m</sub>). Loss covers relaxation.</p>
+        <p class="hint">The surface condition fills both frictions with typical values: measure them for your lubricant and coating when the preload matters. The scatter of preload for your tightening method comes from your programme's standard. Embedding f<sub>Z</sub> is the length that the contact faces settle. The tool changes it to a force with k<sub>b</sub>k<sub>m</sub>/(k<sub>b</sub> + k<sub>m</sub>). Loss covers relaxation.</p>
       </fieldset>
       <fieldset>
         <legend>Load and temperature</legend>
@@ -54,7 +54,7 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
           <label>Cold change from assembly, ΔT (°C)<input name="tmin" type="number" step="any" value="-60" /></label>
           <label>Hot change from assembly, ΔT (°C)<input name="tmax" type="number" step="any" value="40" /></label>
         </div>
-        <p class="hint">The pressure acts over the seal diameter and is shared equally; use the extra load for bending, prying or side loads per bolt. Extra load is a tension per bolt; a compressive load cannot open the joint. Enter the temperatures as changes from assembly: assembly at 20 °C and coldest −40 °C is −60.</p>
+        <p class="hint">The pressure acts over the seal diameter and is shared equally. Use the extra load for bending, prying or side loads per bolt. Extra load is a tension per bolt. A compressive load cannot open the joint. Enter the temperatures as changes from assembly: assembly at 20 °C and coldest −40 °C is −60.</p>
       </fieldset>
       <fieldset>
         <legend>Your programme's factors</legend>
@@ -81,7 +81,7 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
       </dl>
       <figure class="bt-fig">
         <svg viewBox="0 0 420 280" data-chart role="img" aria-label="Joint diagram: bolt and clamped-member force against deflection"></svg>
-        <figcaption>Joint diagram. The bolt stretches and the members compress under the same preload; an external load P raises the bolt force by only ΦP and takes the rest out of the clamp force. When the clamp force reaches zero the joint opens.</figcaption>
+        <figcaption>Joint diagram. The bolt stretches and the members compress under the same preload. An external load P raises the bolt force by only ΦP and takes the rest out of the clamp force. When the clamp force reaches zero the joint opens.</figcaption>
       </figure>
       <ul class="pv-notes" data-notes></ul>
     </div>
@@ -143,7 +143,7 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
         for (const k of ['sep', 'yld', 'ult', 'tight', 'therm']) cls(k, '');
         root.querySelector<SVGSVGElement>('[data-chart]')!.replaceChildren();
         last = null;
-        root.querySelector('[data-notes]')!.innerHTML = '<li class="bad">Fill in the bolt, joint and tightening values; the bearing face must be larger than the thread.</li>';
+        root.querySelector('[data-notes]')!.innerHTML = '<li class="bad">Fill in the bolt, joint and tightening values. The bearing face must be larger than the thread.</li>';
         return;
       }
 

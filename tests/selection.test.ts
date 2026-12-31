@@ -48,8 +48,9 @@ test('worked example on the selection page: mass index then crack at yield', () 
 
 import { retention, withConditions, ROOM } from '../src/lib/selection.ts';
 test('service conditions: strength retention with temperature and an estimated fatigue strength', () => {
-  assert.equal(retention('steel', 20), 1); assert.equal(retention('al', 150), 0.75);
-  close(retention('al', 175), 0.625); assert.equal(retention('cc', 2000), 1); assert.equal(retention('unknown', 500), 1);
+  const of = (family: string, name = '') => ({ name, family });
+  assert.equal(retention(of('steel'), 20), 1); assert.equal(retention(of('al', 'Al 7075-T6'), 149), 0.74); close(retention(of('al'), 163), 0.68); close(retention(of('al', 'Al 6061-T6'), 204), 0.76); assert.equal(retention(of('al', 'Al 6061-T6'), 204, 'y'), 0.78);
+  assert.equal(retention(of('cc'), 2000), 1); assert.equal(retention(of('unknown'), 500), 1); assert.equal(retention(of('mg'), 300), 0.4, 'beyond its curve a material keeps the last share');
   const d6 = get('D6AC');
   const room = withConditions([d6], ROOM)[0];
   assert.equal(room.yield, d6.yield); assert.ok(room.fatigue! > 0 && room.fatigue! < 0.5 * d6.uts);

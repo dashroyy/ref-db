@@ -30,9 +30,9 @@ shows. They can be as large as yield. They add to the service stress at each poi
   high-strength steel part can crack in storage with no load on it.
 - **Distortion.** If you machine away a stressed layer, the part moves.
 
-On a solid motor, residual stress is in the welds of a high-strength steel case, the ground surfaces near them, rolled
-threads, peened fillets, and quenched aluminium skirts and closures. There are also thermal residual stresses in
-composite cases, bonded joints and the propellant grain.
+On a solid motor, residual stress is in these places: the welds of a high-strength steel case, the ground surfaces near
+them, rolled threads, peened fillets, and quenched aluminium skirts and closures. There are also thermal residual
+stresses in composite cases, bonded joints and the propellant grain.
 
 ## What it is
 
@@ -67,7 +67,7 @@ section, the stresses in the remaining material balance again, and the part dist
 | --- | --- | --- | --- |
 | Welding | Weld and heat-affected zone | Tension near yield along the weld; compression away from it | Lower across the weld. Phase changes in steels change the pattern |
 | Machining | A thin surface layer, up to some tenths of a millimetre | Compression from sharp tools and light cuts; tension from heat | Abusive grinding leaves tension, patches hardened again and a softened (over-tempered) layer below them |
-| Quenching | Through the section | Non-transforming alloys: surface compression, core tension | Thick aluminium sections distort when machined; transforming steels can have the opposite pattern |
+| Quenching | Through the section | Non-transforming alloys: surface compression, core tension | Thick aluminium sections distort when machined. Transforming steels can have the opposite pattern |
 | Shot peening, deep rolling, thread rolling, cold expansion of holes | Surface, approximately 0.1–1 mm deep | Compression, a large fraction of yield | Balanced by a small tension below; lost if machined off after |
 | Straightening and forming | Where it bent | Tension on one side | For this reason, straightening of hardened high-strength steel is restricted |
 | Autofrettage | Bore of a thick cylinder | Hoop compression at the bore | Yield the inner wall one time, then unload |
@@ -82,8 +82,8 @@ that no service load explains.
 
 While all the material is elastic, the residual stress and the service stress add. This has three results.
 
-**The static strength of a ductile part almost does not change.** The residual stress balances itself, so it yields
-away as the part approaches collapse. This is not true for brittle parts, buckling and distortion. In these cases the
+**The static strength of a ductile part almost does not change.** The residual stress balances itself, so it yields away
+when the part approaches collapse. This is not true for brittle parts, buckling and distortion. In these cases the
 residual stress stays.
 
 **Yield sets a limit.** If the service stress plus the residual stress is more than yield, the excess yields away, and
@@ -104,7 +104,7 @@ $$
 $$
 
 Then use Goodman or a different mean-stress rule, as on the [Fatigue](../../fundamentals/fatigue/) page. Tension moves
-the cycle towards failure. Compression moves it away. This page, as the fatigue page, gives credit to compression only
+the cycle towards failure. Compression moves it away. This page, like the fatigue page, gives credit to compression only
 until it cancels the tensile mean stress.
 
 **In fracture it is a crack-driving stress, with or without a load:**
@@ -133,13 +133,13 @@ $$
 p_A = F_{ty}\left[\ln\frac{c}{a} + \frac{b^2 - c^2}{2b^2}\right]
 $$
 
-This goes from first yield at $F_{ty}(b^2-a^2)/2b^2$ to full overstrain at $F_{ty}\ln(b/a)$. In service, the pressure
-cycles the bore around a compressive mean. Thus cracks at the bore almost do not open, and the peak stress moves out to
-the edge of the yielded zone. Too much overstrain on a thick wall causes **reverse** yield of the bore when you remove
-the pressure. In real steels this occurs sooner, because the reverse yield strength decreases after overstrain (the
-Bauschinger effect). Autofrettage is used on gun tubes, high-pressure pumps and tubing, and on the metal liners of
-composite-overwrapped pressure vessels. The liner yields one time. After that it operates elastically, in compression
-at zero pressure.
+This pressure goes from first yield at $F_{ty}(b^2-a^2)/2b^2$ to full overstrain at $F_{ty}\ln(b/a)$. In service, the
+pressure cycles the bore around a compressive mean. Thus cracks at the bore almost do not open, and the peak stress
+moves out to the edge of the yielded zone. Too much overstrain on a thick wall causes **reverse** yield of the bore when
+you remove the pressure. In real steels this occurs sooner, because the reverse yield strength decreases after
+overstrain (the Bauschinger effect). Autofrettage is used on gun tubes, high-pressure pumps and tubing, and on the metal
+liners of composite-overwrapped pressure vessels. The liner yields one time. After that it operates elastically, in
+compression at zero pressure.
 
 ## Measuring it
 
@@ -168,9 +168,9 @@ is applicable to them.
 - **Mechanical relief.** After quenching, aluminium plate and forgings are stretched or compressed by a few per cent
   (the T651, T7351 and T652 tempers), because heat would over-age the alloy. A proof test relieves tensile residual
   stress where it causes yield.
-- **Process control.** Control the welding sequence and heat input ([Welding](../../make/welding/#shrinkage-and-distortion)).
-  Use sharp tools and light finishing cuts. Grind
-  with controlled feeds and coolant, and inspect for burns. For parts that easily distort: machine roughly, relieve the
+- **Process control.** Control the welding sequence and heat input
+  ([Welding](../../make/welding/#shrinkage-and-distortion)). Use sharp tools and light finishing cuts. Grind with
+  controlled feeds and coolant, and inspect for burns. For parts that easily distort, machine roughly, relieve the
   stress, then finish.
 - **Put compression where cracks start.** Use shot peening, laser peening, deep rolling, threads rolled after heat
   treatment, and cold-expanded holes. Peen after the last machining operation. Check at temperature, because peened
@@ -222,10 +222,10 @@ The starting values in each tab of the calculator are the values of this example
    salty air, $K_{ISCC}$ can be a small fraction of $K_{IC}$. If it is less than 10.9 MPa√m for this steel, heat
    treatment and storage environment, that flaw grows with no pressure in the case. Enter your $K_{ISCC}$ in the
    **Fracture & SCC** tab to see the deepest flaw that is safe in storage.
-3. **The actuator bracket.** The 4340 bracket from the [Fatigue](../../fundamentals/fatigue/#worked-example-an-actuator-bracket)
-   page lasts 4.0 service lives as machined. Its fillet has local cycles of 444 on 444 MPa in handling, and 320 on
-   107 MPa in firings. The S-N line is the one of the fatigue page: 996 MPa at $10^3$ cycles (Shigley's $f = 0.778$)
-   to 310 MPa at $10^6$.
+3. **The actuator bracket.** The 4340 bracket from the
+   [Fatigue](../../fundamentals/fatigue/#worked-example-an-actuator-bracket) page lasts 4.0 service lives as machined.
+   Its fillet has local cycles of 444 on 444 MPa in handling, and 320 on 107 MPa in firings. The S-N line is the line of
+   the fatigue page: 996 MPa at $10^3$ cycles (Shigley's $f = 0.778$) to 310 MPa at $10^6$.
    - **Shot peened,** with −400 MPa at the surface. The handling mean decreases to 44 MPa, the equivalent amplitude
      decreases from 680 to 460 MPa, and the handling life increases from 9,600 to 97,000 cycles. Firings get less
      benefit, because their mean becomes compressive and compression gets no credit. The bracket lasts **22 service

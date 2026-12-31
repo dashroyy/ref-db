@@ -120,7 +120,7 @@ const SECTIONS = [
           <label>Yield factor<input name="fy" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
           <label>Ultimate factor<input name="fu" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
         </div>
-        <p class="hint">Each multiplies the load you enter. Buckling and the lug checks use the ultimate factor; first yield uses the yield factor.</p>
+        <p class="hint">Each multiplies the load you enter. Buckling and the lug checks use the ultimate factor. First yield uses the yield factor.</p>
         <p class="hint example-note" data-example-note hidden></p>
       </fieldset>
     </form>
@@ -341,7 +341,7 @@ const SECTIONS = [
         msRow('Ultimate margin', fu, 'ultimate factor', num('s_ftu'), s.hoop),
       );
       if (s.thick) notes.push(['warn', `r/t = ${f(r / t, 1)}: below about 10 the wall is thick and thin-shell theory under-predicts the inner-surface stress. Use Lamé's thick-cylinder solution. See <a href="../../motor/case-sizing/">Case sizing</a>.`]);
-      notes.push(['', `Membrane stresses hold only away from edges, closures, rings and openings. Within about ${g3(s.decayLength)} mm of a stiff edge the wall bends; a fully clamped edge raises the axial surface stress to ${f(s.peakAxial / s.hoop, 2)} × the hoop stress.`]);
+      notes.push(['', `Membrane stresses hold only away from edges, closures, rings and openings. Within about ${g3(s.decayLength)} mm of a stiff edge the wall bends. A fully clamped edge raises the axial surface stress to ${f(s.peakAxial / s.hoop, 2)} × the hoop stress.`]);
       notes.push(['', 'Under external pressure or axial compression a thin shell buckles long before it yields. See <a href="../../verify/shell-buckling/">Shell buckling</a>.']);
       return () => {
         const xmax = 3 * s.decayLength, xs = Array.from({ length: 121 }, (_, i) => (xmax * i) / 120);
@@ -435,9 +435,9 @@ const SECTIONS = [
     const CAPS: Record<string, string> = {
       beam: 'Top: the load, the supports and the deflected shape (not to scale). Below: the bending moment along the span. Sagging is positive.',
       plate: 'Surface stresses across a circular plate, or the stress coefficient of a rectangular plate against its aspect ratio: the dot is this plate.',
-      shell: 'Stresses near a clamped edge. The hoop stress is suppressed at the edge, and bending adds and subtracts from the axial stress on the two surfaces; both settle to membrane values beyond the edge zone.',
+      shell: 'Stresses near a clamped edge. The hoop stress is suppressed at the edge, and bending adds and subtracts from the axial stress on the two surfaces. Both settle to membrane values beyond the edge zone.',
       lug: 'Each check as a share of its allowable. The longest bar governs.',
-      column: 'Critical stress against slenderness: Johnson\'s parabola below the transition, Euler above it. The dot on the curve is this column\'s buckling stress; the red dot is its stress under the load (factored once the ultimate factor is entered).',
+      column: 'Critical stress against slenderness: Johnson\'s parabola below the transition, Euler above it. The dot on the curve is this column\'s buckling stress. The red dot is its stress under the load (factored after you enter the ultimate factor).',
     };
 
     function run() {

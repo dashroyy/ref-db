@@ -85,7 +85,7 @@ export const QUIZ: Quiz = {
         { t: 'The light Ti-6Al-4V bracket', right: true },
         { t: 'The tin of mineral grease', right: true },
         { t: 'The sleeve in 316L stainless steel', no: 'Austenitic stainless steel is the usual choice for valves and lines of liquid oxygen.' },
-        { t: 'The seat in PTFE, tested for impact', no: 'PTFE is a standard seat, once it has passed its impact test.' },
+        { t: 'The seat in PTFE, tested for impact', no: 'PTFE is a standard seat, after it has passed its impact test.' },
       ],
     },
     {
@@ -119,7 +119,7 @@ export const QUIZ: Quiz = {
     {
       id: 'select-bush', page: 'plastics', at: 'plastics-against-metal', level: 1, kind: 'one',
       ask: 'You press a PEEK bush into an aluminium bracket. On the bench it sits tight. When does it fall out?',
-      why: 'Plastics move much more with temperature than metals. A bush in a metal bore is tight when hot and loose when cold; a ring on a shaft does the opposite. Hold the bush with a shoulder, not with friction alone.',
+      why: 'Plastics move much more with temperature than metals. A bush in a metal bore is tight when hot and loose when cold. A ring on a shaft does the opposite. Hold the bush with a shoulder, not with friction alone.',
       options: [
         { t: 'In the cold: it shrinks more than the bore', right: true },
         { t: 'In the heat: the bore grows away from it', no: 'The bush grows more than the bore, so it gets tighter there.' },

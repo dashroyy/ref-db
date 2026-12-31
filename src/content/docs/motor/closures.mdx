@@ -15,7 +15,7 @@ import ClosureCalc from '../../../components/ClosureCalc.astro';
 import Adv from '../../../components/Adv.astro';
 
 <div class="glance">
-  <div><b>In one line</b>The closure joint carries the full pressure end load, many times the thrust: size it at proof and burst like the case, keep its seal closed, and put its groove, holes or thread in a thick joint ring.</div>
+  <div><b>In one line</b>The closure joint carries the full pressure end load, many times the thrust. Size it at proof and burst like the case, keep its seal closed, and put its groove, holes or thread in a thick joint ring.</div>
   <div><b>Before this</b><a href="../case-sizing/">Case &amp; pressure vessel sizing</a></div>
   <div><b>Leads to</b><a href="../../seals/sealing-strategy/">Sealing strategy</a>, for the seal at the joint</div>
 </div>
@@ -37,7 +37,7 @@ still fail at any of these.
 <Analogy title="A lid on a jar of something that ferments">
   The thread of the lid holds it on against the pressure of the gas inside, and it rarely strips. What fails is the
   seal: the lid bulges, its rim lifts a little, and the gas escapes past the rubber ring. A motor closure is the same
-  problem with a thousand times the pressure. The joint must be strong enough not to let go, and stiff enough that the
+  problem with a thousand times the pressure. The joint must be strong enough to hold, and stiff enough that the
   seal does not lift.
 </Analogy>
 
@@ -49,11 +49,11 @@ $$
 F = p\,\frac{\pi d_s^2}{4}
 $$
 
-where $d_s$ is the diameter of the seal that closes the joint. A seal on a smaller diameter carries less load: this
-is one reason for flanged closures with face seals inboard, and for small polar openings. Size the joint at the
-**proof pressure** (no yield) and at the **design burst pressure** (no rupture), as for the case, with the fitting
-factor that your programme applies to joints. A pressure test has no thrust, so the closure carries the full load; in
-firing, an aft closure that holds the nozzle carries a little less.
+where $d_s$ is the diameter of the seal that closes the joint. A seal on a smaller diameter carries less load: this is
+one reason for flanged closures with face seals inboard, and for small polar openings. Size the joint at the
+**proof pressure** (no yield) and at the **design burst pressure** (no rupture), as for the case. Use the fitting factor
+that your programme applies to joints. A pressure test has no thrust, so the closure carries the full load. In firing,
+an aft closure that holds the nozzle carries a little less.
 
 ## Choosing the joint
 
@@ -106,8 +106,8 @@ $$
 with the bearing allowable for the edge distance (MMPDS gives bearing values at $e/d$ = 1.5 and 2), and the same checks
 on the closure skirt. These are the lug checks of [Hand calculations](../../fundamentals/hand-calcs/#lugs-and-pins). The
 check divides the load evenly, but each pin has its own gap. Every pin touches long before MEOP, and the first pins to
-touch keep a larger share: the pin stiffness times their head start in gap. Drill the case and the skirt together, or
-put the gaps into the analysis (NASA-STD-5020B calls the equal share non-conservative for clearance holes).
+touch keep a larger share: the pin stiffness times the difference between the gaps. Drill the case and the skirt
+together, or put the gaps into the analysis (NASA-STD-5020B calls the equal share non-conservative for clearance holes).
 
 <PinShare />
 
@@ -117,9 +117,9 @@ $\tfrac{3}{4}\pi D_1 L_e$. The 30° flanks also push the case outward with $F\ta
 hoop stress $F\tan 30° / (2\pi L_e t)$ in the case at the thread. For a large closure, this can be larger than the hoop
 stress from the gas.
 
-**In each case, check the net section of the case** at the groove, the holes or the thread, with the axial stress of
-the end load and the hoop stress together. A seal on the pressure side of the joint keeps the gas away from this
-section; the calculator still includes the gas pressure there, which is conservative.
+**For each joint type, check the net section of the case** at the groove, the holes or the thread. Use the axial stress
+of the end load and the hoop stress together. A seal on the pressure side of the joint keeps the gas away from this
+section. The calculator still includes the gas pressure there, which is conservative.
 
 </Adv>
 
@@ -135,8 +135,8 @@ thick at its end: a **joint ring**, forged and welded to the cylinder, or machin
 - **The taper from the membrane** to the joint ring is a discontinuity. It adds bending as the thin wall grows more than
   the thick ring. Make the taper gradual, and analyse it.
 - **The groove root, the hole and the thread root** are the highest stress concentrations of the case. Give them
-  generous radii and a good surface. Check fatigue and fracture there: for a high-strength steel case, the critical
-  crack is small ([Leak before break](../../verify/leak-before-break/)), so these features need surface NDT (magnetic
+  generous radii and a good surface. Check fatigue and fracture there. For a high-strength steel case, the critical
+  crack is small ([Leak before break](../../verify/leak-before-break/)). Thus these features need surface NDT (magnetic
   particle or eddy current) after machining and after the proof test.
 - **Stiffness for the seal:** keep the closure stiff, so that it does not dish and pull the seal away from the case.
 
@@ -168,7 +168,7 @@ same ring, the net section of the case governs, at 35.2 MPa. The ring weighs lit
 stay outside the seal, or each one is a leak path.
 
 **The plate loses its metal where it needs it.** For a first check, the closure is a flat plate, clamped at its edge, with
-the stress $\sigma = 3pa^2/(4t^2)$ of Roark. At 16.5 MPa and 570 MPa, the plate must be 14.6 mm thick. $N$ holes of
+the stress $\sigma = 3pa^2/(4t^2)$ of Roark. At a pressure of 16.5 MPa and a stress of 570 MPa, the plate must be 14.6 mm thick. $N$ holes of
 diameter $d_h$ on a circle of radius $r_h$ leave this share of the metal on that circle:
 
 $$
@@ -181,9 +181,9 @@ Four nozzles with the same total throat area as one need holes of 55.8 mm on a c
 28% of the metal, so the plate must be 27.4 mm thick, 1.9 times as much. Two nozzles leave 46%, and need 21.4 mm.
 The thinnest metal, between two holes, is only 14.2 mm wide.
 
-This rule spreads the bending of the full plate over the metal that is left. It does not include the stress concentration at the edges of
-the holes, and it gives no credit for the nozzle bodies that stiffen them. Use it to choose a thickness, and FEA to
-check it. The other effects of several nozzles are on the
+This rule spreads the bending of the full plate over the metal that is left. It does not include the stress
+concentration at the edges of the holes, and it ignores the nozzle bodies that stiffen them. Use it to choose a
+thickness, and FEA to check it. The other effects of several nozzles are on the
 [Nozzle page](../nozzle/#other-shapes-of-nozzle).
 
 ## Assembly after casting
@@ -222,18 +222,18 @@ rotation, a **third O-ring**, and **heaters** that keep the joint warm. The gene
 
 <ClosureCalc />
 
-The three tabs size a lock ring, radial pins or a threaded closure on the same case. The table gives each check at
-MEOP, and its margin at proof (against yield) and at design burst (against ultimate) when the factors are entered. For
-a bolted flange, use the [bolted-joint calculator](../../joints/bolted-joints/#calculator), which includes the preload
-and the joint diagram.
+The three tabs size a lock ring, radial pins or a threaded closure on the same case. The table gives each check at MEOP,
+and its margin at proof (against yield) and at design burst (against ultimate) when you enter the factors. For a bolted
+flange, use the [bolted-joint calculator](../../joints/bolted-joints/#calculator), which includes the preload and the
+joint diagram.
 
 ## Worked example: a lock-ring aft closure for the 300 mm case
 
 The 300 mm D6AC case has a 16.5 mm joint ring at its aft end, from the
-[sealing-strategy example](../../seals/sealing-strategy/#worked-example-the-aft-closure-seal). The closure is a
-7075-T73 aluminium plug that seals on the 300 mm bore. It is held by a 17-4PH (H1025) lock ring, 5 mm high, in
-grooves 2.5 mm deep in the case and in the closure. The case land is 12 mm and the closure land 20 mm. MEOP is 10 MPa.
-The factors (proof 1.10, burst 1.25, fitting 1.15) are **for this example only**. Push **Load worked example**.
+[sealing-strategy example](../../seals/sealing-strategy/#worked-example-the-aft-closure-seal). The closure is a 7075-T73
+aluminium plug that seals on the 300 mm bore. A 17-4PH (H1025) lock ring, 5 mm high, holds it in grooves 2.5 mm deep in
+the case and in the closure. The case land is 12 mm and the closure land 20 mm. MEOP is 10 MPa. The factors (proof 1.10,
+burst 1.25, fitting 1.15) are **for this example only**. Push **Load worked example**.
 
 1. **End load.** $10 \times \pi \times 150^2 = 707$ kN at MEOP. With the fitting factor, this is 894 kN at proof and
    1016 kN at design burst.
@@ -253,7 +253,7 @@ The factors (proof 1.10, burst 1.25, fitting 1.15) are **for this example only**
   to steel and the ring shear governs, at MS = +1.98. Change to the **Radial pins** tab: 24 pins of ⌀10 mm in 4340
   through the joint ring and a 10 mm aluminium skirt give MS = +0.42 in pin shear, with the skirt bearing at +0.98. The
   bolted flange of the [bolted-joints example](../../joints/bolted-joints/#worked-example-the-aft-closure) seals on a
-  260 mm diameter, so it carries 25% less load, but it needs 30 preloaded bolts and two flanges.
+  260 mm diameter, so it carries 25% less load. But it needs 30 preloaded bolts and two flanges.
 </Aside>
 
 </Adv>
@@ -286,7 +286,7 @@ The factors (proof 1.10, burst 1.25, fitting 1.15) are **for this example only**
 - **The lock ring:** material, condition and the gap of a split ring; the seating check.
 - **Pins:** material, fit class and the match-drilling instruction.
 - **Threads:** the thread form and class, the coating or lubricant, and the assembly torque (if any).
-- **NDT of the joint ring** after machining and after proof, and the proof test that the joint sees.
+- **NDT of the joint ring** after machining and after proof, and the proof test that the joint gets.
 - **The seals and the leak check** of the joint ([O-ring design](../../seals/o-ring-design/)).
 
 ## References and further reading

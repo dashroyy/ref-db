@@ -242,7 +242,7 @@ const PRICE = Object.fromEntries(PRICED.map((m) => [m.key, m.price]));
         return x.n < 1 ? 'always cheaper' : `above ${m} part${m === 1 ? '' : 's'}`;
       };
       rows.push({ dt: 'Break-even against bar', dd: `<small>${be.map((x) => `${x.r.name.split(',')[0]}: ${beTxt(x)}`).join(' · ')}</small>` });
-      notes.push(['', 'Cost is only one criterion. A forging gives grain flow and better short-transverse properties; a casting usually needs a casting factor and more inspection; an AM part needs its own qualification. Compare the routes that give the properties you need.']);
+      notes.push(['', 'Cost is only one criterion. A forging gives grain flow and better short-transverse properties. A casting usually needs a casting factor and more inspection. An AM part needs its own qualification. Compare the routes that give the properties you need.']);
       notes.push(['warn', 'The route values are illustrative. Use quotes for your part, material and quantity, and include inspection, scrap and lead time.']);
       return () => {
         svg.replaceChildren();
@@ -312,7 +312,7 @@ const PRICE = Object.fromEntries(PRICED.map((m) => [m.key, m.price]));
     const RUN: Record<string, typeof runScreen> = { screen: runScreen, cost: runCost, am: runAm };
     const CAPS: Record<string, string> = {
       screen: 'Each process as a box from its best to its usual capability, with the colour of its family. Strong boxes can make your feature as made, and faint boxes cannot. The green area at the lower left meets the requirement.',
-      cost: 'Cost per part against quantity for each route. Tooling makes forging and casting expensive at low quantity; material and machining decide at high quantity.',
+      cost: 'Cost per part against quantity for each route. Tooling makes forging and casting expensive at low quantity. Material and machining decide at high quantity.',
       am: 'Section through a build, not to scale: the overhang, a horizontal hole, an internal channel and the thinnest wall, coloured by the checks.',
     };
     function run() {

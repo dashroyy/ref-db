@@ -53,7 +53,7 @@ const Frame = (k: string) => {
 <figure class="viz ctr">
   <p class="viz-title">Four ways a card goes wrong</p>
   <div class="ctr-grid">
-    <svg viewBox="0 0 400 236" role="img" aria-label="Engineering and true stress–strain curves: engineering stress peaks at necking and falls; true stress keeps rising. A card's table ends at necking and the solver holds the last stress flat beyond it.">
+    <svg viewBox="0 0 400 236" role="img" aria-label="Engineering and true stress–strain curves: engineering stress peaks at necking and falls. True stress keeps rising. A card's table ends at necking and the solver holds the last stress flat beyond it.">
       <g set:html={Frame('A')} />
       <path d={line(mA, engA, eA, 0.1, 400)} fill="none" stroke={cold} stroke-width="2.2"></path>
       <path d={line(mA, truA, eA, 0.1, 400)} fill="none" stroke={ink} stroke-width="2.2"></path>
@@ -66,7 +66,7 @@ const Frame = (k: string) => {
       <text x={mA.X(0.1)} y={mA.Y(0.85) + 15} text-anchor="end" font-size="12.5" fill={cold}>engineering</text>
     </svg>
 
-    <svg viewBox="0 0 400 236" role="img" aria-label="Yield strength against temperature: the card has data from minus 50 to 100 degrees; the model reaches 300 degrees and the solver holds the 100 degree value, while the real strength keeps falling.">
+    <svg viewBox="0 0 400 236" role="img" aria-label="Yield strength against temperature: the card has data from minus 50 to 100 degrees. The model reaches 300 degrees and the solver holds the 100 degree value, while the real strength keeps falling.">
       <rect x={mB.X(100)} y={TOP} width={X1 - mB.X(100)} height={BOT - TOP} fill={hot} fill-opacity="0.09"></rect>
       <g set:html={Frame('B')} />
       <path d={line(mB, yB, 100, 300)} fill="none" stroke={ink} stroke-width="1.8" stroke-dasharray="2 4"></path>
@@ -111,7 +111,7 @@ const Frame = (k: string) => {
   </div>
   <figcaption>
     None of these stops the solver: each runs, converges and gives a plausible-looking answer. The checks on this page are
-    how they get caught. The two charts at the top are sketches; the two below are plotted from formulas.
+    how they get caught. The two charts at the top are sketches. The two below are plotted from formulas.
   </figcaption>
 </figure>
 
