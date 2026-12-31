@@ -23,4 +23,4 @@ export function scaleOf(paper: number): Scale {
   return { paper, top, side, say, label: `Your offer: ${n(paper)} points on paper, up to ${n(top)} with your call. The rival stands at ${RIVAL}. ${MEDALS.filter((m) => m.from > 0).reverse().map((m) => `${m.name} from ${m.from}`).join(', ')}.` };
 }
 /** The words under the bar of the bench, once: what solid and light mean, and why the rival is 50 here and 45 on paper. */
-export const SCALE_KEY = `Solid: on paper. Lighter: what your call can add. The rival stands at ${RIVAL}: ${Math.round(RIVAL * (1 - CALL_SHARE))} on paper and a call that is half right.`;
+export const SCALE_KEY = `Lighter: what your call can add. The rival: ${Math.round(RIVAL * (1 - CALL_SHARE))} on paper, ${RIVAL} with a call that is half right.`;
