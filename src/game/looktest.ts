@@ -17,7 +17,7 @@ import { makeStress } from './stress.ts';
 import { makeStrainView } from './strainview.ts';
 import { makeLiveView, type LiveKind } from './liveview.ts';
 import { SENSOR, VIEW_ID, applyView, coolSpan, iron, onScale, scaleAt, type View } from './views.ts';
-import { SURFACES, emissivity, reads } from '../lib/game/radiate.ts';
+import { emissivity, reads, seenAs } from '../lib/game/radiate.ts';
 import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, icon, label } from './icons.ts';
 import { makeCube } from './cube.ts';
@@ -658,15 +658,15 @@ function start() {
   const irChoice = () => {
     const pick = h('select', { 'aria-label': 'Shown by the infrared camera' }, ...([['', 'Temperature'], ['1', 'What the camera reads']] as const).map(([v, n]) => h('option', { value: v, selected: !!v === asRead }, n))); pick.onchange = () => { asRead = !!pick.value; legend(); wake(20); };
     if (!asRead) return h('div', { className: 'ir' }, pick); const set = h('input', { type: 'text', id: 'ir-e', inputMode: 'decimal', autocomplete: 'off', value: camE.toFixed(2) }); set.onchange = () => { const v = Number(set.value.replace(',', '.')); if (set.value.trim() && Number.isFinite(v)) camE = Math.min(1, Math.max(0.1, v)); set.value = camE.toFixed(2); wake(20); };
-    return h('div', { className: 'ir' }, pick, h('label', { htmlFor: 'ir-e' }, 'Emissivity set'), set, h('p', {}, 'Bare metal sends out little heat and mirrors what is round it, so it reads wrong. Paint and carbon read nearly right. ', h('a', { href: `${site}motor/transient-thermal/#what-an-infrared-camera-reads`, target: '_blank', rel: 'noopener' }, 'Emissivity')));
+    return h('div', { className: 'ir' }, pick, h('label', { htmlFor: 'ir-e' }, 'Emissivity set'), set, h('p', {}, 'A shiny case can be hot and look cold: bare metal sends out little heat and mirrors the cold things round it. Paint and carbon tell nearly the truth. A rough printed skin lies between. ', h('a', { href: `${site}motor/transient-thermal/#what-an-infrared-camera-reads`, target: '_blank', rel: 'noopener' }, 'Emissivity')));
   };
   /** What the infrared picture holds at the place under the pointer. */
   const irAt = (name: string, hit: THREE.Intersection): string => {
     if (hit.object.userData.part === 'grid') return `${name}: its glow is drawn. No model calculates how hot it gets.`;
-    const F = (mode === 'studio' ? studio : range).field, m = hit.object as THREE.Mesh, has = m.userData.part === 'charge' ? 'charge' : F.stuff.get((m.userData.plain ?? m.material) as THREE.Material); if (!has) return ''; const [T, top] = F.at(m.worldToLocal(hit.point.clone()), has), e = emissivity(SURFACES[F.skins[has].skin], 'camera', top);
-    return `${name}: ${deg(Math.round(T))}, reads ${deg(Math.round(reads(T, e, camE)))} with ${camE.toFixed(2)} set, emissivity ${e.toFixed(2)}, ${SURFACES[F.skins[has].skin].name.toLowerCase()}`;
+    const F = (mode === 'studio' ? studio : range).field, m = hit.object as THREE.Mesh, has = m.userData.part === 'charge' ? 'charge' : F.stuff.get((m.userData.plain ?? m.material) as THREE.Material); if (!has) return ''; const part = m.userData.part as string | undefined, [T, top] = F.at(m.worldToLocal(hit.point.clone()), has, part), s = F.skins[has].surface, e = emissivity(s, 'camera', top), why = seenAs(e), still = part === 'plug' || part === 'charge';
+    return `${name}, ${s.name.replace(/^[A-Z](?=[a-z]+[ ,-]|[a-z]+$)/, (c) => (s.name.startsWith('Inconel') ? c : c.toLowerCase()))}: ${deg(Math.round(T))}${still ? ' as before the firing, for the model leaves its heating out' : ''}, reads ${deg(Math.round(reads(T, e, camE)))} (emissivity ${e.toFixed(2)}, ${camE.toFixed(2)} set).${why ? ` ${why}.` : ''}`;
   };
-  const irTold = { studio: true, range: false }; // whether the words of the infrared camera are open
+  const irTold = { studio: !phone(), range: false }; // whether the words of the infrared camera are open
   const legend = () => {
     const box = $('legend'); box.hidden = true; const Q5 = [0, 0.25, 0.5, 0.75, 1]; /** The key of a plot: its name, what is shown for which case, the colours with their numbers from low to high, and a note. */
     const put = (title: string, of: string, scale: ((x: number) => number[]) | null, ends: string[], note: string, ...more: Node[]) => { box.hidden = false; box.replaceChildren(h('b', {}, title), ...(of ? [h('div', { className: 'case' }, of)] : []), ...(scale ? [h('div', { className: 'plot-key' }, h('div', { className: 'bar' }), h('div', { className: 'ends' }, ...ends.map((e) => h('span', {}, e))))] : []), h('small', { id: 'l-note' }, note), ...more); if (scale) (box.querySelector('.bar') as HTMLElement).style.setProperty('--steps', steps(scale)); };

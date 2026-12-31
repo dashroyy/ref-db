@@ -27,7 +27,7 @@ test('the spot meter prints a reading no finer than it can be read', () => {
 
 test('the words of the infrared camera open under a slim bar, and stay open at the bench', () => {
   const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8');
-  assert.match(page, /irTold = \{ studio: true, range: false \}/); assert.match(css, /#legend:has\(> \.ir-more:not\(\[open\]\)\) \{ width: 11rem; \}/);
+  assert.match(page, /irTold = \{ studio: !phone\(\), range: false \}/); assert.match(css, /#legend:has\(> \.ir-more:not\(\[open\]\)\) \{ width: 11rem; \}/);
 });
 
 test('the drawn jet has no rings: its light changes in small steps, it closes before its picture ends, and the last picture goes over into the first', () => {
