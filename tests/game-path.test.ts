@@ -290,3 +290,12 @@ test('after a batch was sent back the strip is at Change, and never leads the sa
   // once the motor is changed it is another motor: the page drops `sent`, and the strip goes on as ever
   assert.equal(pathOf(at({ ...met, sent: null })).step, 'deliver'); assert.equal(pathOf(at({ ...met, sent: null, stale: true })).step, 'check');
 });
+test('Make on the first contract pulls one way: what the strip speaks of is shown and marked, and nothing offers to undo an earlier step', () => {
+  const met = { read: true, missed: [], tab: 'make', made: true, price: { cost: 17773, pays: 18160 }, seen: ['lost charge', 'pays'] } as Partial<Here>, on = (o: Partial<Here> = {}) => pathOf(at({ ...met, ...o })), few = lost('charge', { any: '9.3%', word: 'low', few: true });
+  // “each row shows its days”: the days of the chosen route are shown on the way to the blue key, and marked; for the motors lost it is the group that looks for the cause
+  const days = on({ lost: few, bid: { points: 44.4, rival: 45, most: 'days' } }); assert.match(days.say, /each row shows its days/); assert.equal(days.over, "#making .choice[data-k='route'] .opt.on .by"); assert.ok(days.shows); assert.equal(blueOf(days), 'range', 'the key that the words lead to stays blue');
+  assert.equal(on({ lost: few, bid: { points: 44, rival: 45, most: 'cost' } }).over, "#making .choice[data-k='route'] .opt.on .by"); assert.equal(on({ lost: lost('charge'), bid: { points: 40, rival: 45, most: 'reliability' } }).over, "#making .choice[data-k='charge'] .opt.on .by"); assert.equal(on({ lost: lost('flaw'), bid: { points: 40, rival: 45, most: 'reliability' }, seen: ['lost flaw', 'pays'] }).over, "#making .choice[data-k='look'] .opt.on .by");
+  const mass = on({ lost: few, bid: { points: 44, rival: 45, most: 'mass' } }); assert.match(mass.say, /which is set on Design/); assert.ok(!mass.over && !mass.shows);
+  // the wall: on the first contract the key of Make offers no thinner wall, which the steps had just made thicker
+  const make = readFileSync(new URL('../src/game/makepage.ts', import.meta.url), 'utf8'); assert.match(make, /const kept = !!fit && fit\.to < fit\.from && t\.order\?\.code === FIRST_CODE;/); assert.match(make, /off\(wallBox\.querySelector\('button'\)!, !fit \|\| fit\.to === fit\.from \|\| kept\);/); assert.match(readFileSync(new URL('../src/game/path.ts', import.meta.url), 'utf8'), /now\.shows && now\.over \? findOf\(\[now\.over\]\)/);
+});
