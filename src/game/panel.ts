@@ -213,6 +213,7 @@ export function makePanel(hooks: PanelHooks) {
   /** Lay a design on the bench of the contract or of the sandbox, where Undo brings back the one that was there. In the sandbox it ends a lesson. */
   const lay = (v: boolean, d: MotorDesign, head = '', text = '', list?: string[]) => { sandbox = v; if (v && lesson) { lesson = null; own.add('lesson'); } base = null; const q = here(), was = q.d; if (!sameDesign(d, was)) { keep(was); q.d = d; own.add(which()); creditFor(d); if (v) usual = null; else checked = null; /* another motor: the last check says nothing of it */ } design = q.d; note = head ? { d: design, head, list, text: q.d === was ? '' : text, v } : null; };
   const BACK = 'Undo brings back the design that you had here.';
+  let usual: { d: MotorDesign; u: Usual } | null = null; // it stands here, before linked() below: a design in the address goes through lay() while the page still starts, and a name that is made later stops the whole page
   /** `asked`: a draft of the design helper comes with the question that it answers. The check, the price and the plan are then for that. */
   /** `after`: the motor is a copy from the community, and this is the shared motor that it was built on. */
   const toSandbox = (d: MotorDesign, head = '', asked?: Ask, after?: Credit | null) => { lay(true, d, head, BACK); if (asked) { had.askFor(design, asked); if (asked.qty) { qty = asked.qty; own.add('qty'); } usual = null; } if (after) had.afterFor(design, after); turn(true); };
@@ -254,7 +255,7 @@ export function makePanel(hooks: PanelHooks) {
       all ? [h('span', { className: 'ok' }, goals.length > 1 ? 'Every goal is met.' : 'The goal is met.'), readWhy()] : [goals.length > 1 ? `${met} of ${goals.length} goals met. ` : '', `${miss!.label}: now `, h('b', { className: 'n' }, miss!.now(s))]];
   };
   /** The check of a motor without an order, against the usual limits. */
-  let usual: { d: MotorDesign; u: Usual } | null = null, sending: MotorDesign | null = null, lastBid: { r: Review; b: Bid } | null = null;
+  let sending: MotorDesign | null = null, lastBid: { r: Review; b: Bid } | null = null;
   const endsHot = (r: Review) => hotAtEnds(r.checks.find((c) => c.key === 'heat'));
   // ---- the advice of the last batch: it stays on the card until what it speaks of has been changed, or it is closed ----
   const TIP = 'refdb-motor-advice'; let tip: { code: string; text: string; was: string[] } | null = (() => { try { const v = JSON.parse(localStorage.getItem(TIP) ?? 'null'); return v && typeof v.code === 'string' && typeof v.text === 'string' && Array.isArray(v.was) ? v : null; } catch { return null; } })();
