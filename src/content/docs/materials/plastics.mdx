@@ -10,7 +10,7 @@ import Analogy from '../../../components/Analogy.astro';
 import PlasticsCalc from '../../../components/PlasticsCalc.astro';
 
 <div class="glance">
-  <div><b>In one line</b>Datasheets lead with the hottest temperature. Plastic parts fail at the cold end, under sustained load, and where they meet metal.</div>
+  <div><b>In one line</b>Datasheets give the hottest temperature first. Plastic parts fail at the cold end, under sustained load, and where they meet metal.</div>
   <div><b>Before this</b><a href="../selection/">Material selection</a> · <a href="../datasheet/">Material datasheet</a></div>
   <div><b>Related</b><a href="../../joints/differential-expansion/#fits-that-change-with-temperature">Differential expansion</a> · <a href="../../seals/o-ring-design/#choosing-the-compound">O-ring compounds</a></div>
 </div>
@@ -47,26 +47,26 @@ hard and brittle, with almost no elastic recovery. Standard FKM stiffens near �
 grades exist. Silicone and PTFE stay useful much colder than almost anything else.
 
 - **Read the minimum temperature, not only the maximum.** A seal that works at 200 °C can leak at −30 °C.
-- **A Tg inside the service window** means that the stiffness changes a lot across the window. Nylon (Tg about 60 °C,
-  lower when wet) is a common example.
+- **A Tg inside the service window** means that the stiffness changes a lot across the window. Nylon (Tg approximately
+  60 °C, lower when wet) is a common example.
 - **Semi-crystalline polymers** (POM, PP, PE, PEEK, PTFE) keep their crystals above Tg, so they stay useful there. The
-  amorphous ones (PC, PSU, PEI) soften sharply as they approach Tg.
+  amorphous polymers (PC, PSU, PEI) soften sharply when they approach Tg.
 
 ## Creep and relaxation
 
-A plastic under constant load creeps; held at constant strain, it relaxes. Both are faster when hot, and the rate
-rises steeply near the service limit.
+A plastic under constant load creeps. When it is held at constant strain, it relaxes. Both are faster when hot, and the
+rate rises steeply near the service limit.
 
-- **The service temperatures in this page are continuous-service guides,** not limits under load. A loaded part needs
+- **The service temperatures on this page are continuous-service guides,** not limits under load. A loaded part needs
   creep data at its temperature (ISO 899-1, ASTM D2990).
 - **An interference fit loses its pressure with time.** Do not rely on it alone to carry load or to retain a part.
 - **PTFE cold-flows** at room temperature. A PTFE seat or back-up ring needs a groove that contains it.
 
 ## Water moves dimensions
 
-Nylon absorbs up to about 1.8% water in 24 hours, and more to saturation, and grows as it does. The water also acts
-as a plasticiser: stiffness and strength fall, and toughness rises. For precision parts, use POM or PET, which absorb
-little. PA11 and PA12 absorb much less than PA6 and PA66.
+Nylon absorbs up to approximately 1.8% water in 24 hours, and more to saturation. It grows when it absorbs water. The
+water also acts as a plasticiser: stiffness and strength fall, and toughness rises. For precision parts, use POM or PET,
+which absorb little. PA11 and PA12 absorb much less than PA6 and PA66.
 
 ## Vacuum, outgassing and radiation
 
@@ -84,8 +84,8 @@ plastic part fits to a metal part, the fit changes a lot with temperature:
 
 - **A plastic bush in a metal bore** is tight when hot and loose when cold.
 - **A plastic ring on a metal shaft** is tight when cold and loose when hot.
-- **A pressed-in bush bore closes** by about the interference. Machine the bore after pressing, or size it for the
-  closure.
+- **A pressed-in bush bore closes** by approximately the interference. Machine the bore after pressing, or size it for
+  the closure.
 
 The physics is the same as for metal fits ([Differential expansion](../../joints/differential-expansion/#fits-that-change-with-temperature)),
 with much larger numbers.
@@ -106,10 +106,10 @@ tight.
 
 ## Worked example: a guide bush in the handling fixture
 
-The handling fixture of the 300 mm motor has a guide bush, ⌀30 mm outside and ⌀25 mm bore, pressed into an
-aluminium 6061-T6 bracket (⌀50 mm boss) with 0.05 mm interference at 20 °C. The fixture is stored and used outdoors,
-and goes into a vacuum chamber with the motor. Select **Load worked example**. The service window, −54 to +71 °C, is
-for this example only.
+The handling fixture of the 300 mm motor has a guide bush, ⌀30 mm outside and ⌀25 mm bore. The bush is pressed into an
+aluminium 6061-T6 bracket (⌀50 mm boss) with 0.05 mm interference at 20 °C. The fixture is stored and used outdoors, and
+goes into a vacuum chamber with the motor. Select **Load worked example**. The service window, −54 to +71 °C, is for
+this example only.
 
 **1. Screen.** With water absorption of 0.3% at most and low outgassing, 10 of the 37 polymers pass: UHMWPE, PSU,
 PEI, PEEK, PEKK, PAI, PTFE, PFA/FEP, ETFE and PCTFE. POM, the usual bush material, fails twice: it is rated only to
@@ -123,13 +123,13 @@ PEI, PEEK, PEKK, PAI, PTFE, PFA/FEP, ETFE and PCTFE. POM, the usual bush materia
 | 20 °C | 0.050 mm interference | 1.1 MPa |
 | +71 °C | 0.086 mm interference | 2.0 MPa |
 
-The 0.05 mm interference is all used up by the cold end. The comparison lists the plastics rated for the window:
-PBI keeps at least 0.049 mm of interference across the window (its loosest point is +71 °C, because it expands a
-little less than the aluminium), and PAI (Torlon, 31 µm/m·K) keeps 0.034 mm at −54 °C. PEKK keeps only 0.002 mm, which
-is no margin. POM, which is not rated for the window, would have 0.142 mm of clearance.
+The cold end uses all of the 0.05 mm interference. The comparison lists the plastics rated for the window: PBI keeps at
+least 0.049 mm of interference across the window (its loosest point is +71 °C, because it expands a little less than the
+aluminium). PAI (Torlon, 31 µm/m·K) keeps 0.034 mm at −54 °C. PEKK keeps only 0.002 mm, which is no margin. POM, which
+is not rated for the window, would have 0.142 mm of clearance.
 
-**3. The bore.** Pressing the PEEK bush in closes its bore by 0.052 mm at 20 °C, and by 0.089 mm at +71 °C. Machine the
-bore after pressing, and check the running clearance on the guide pin at the hot end.
+**3. The bore.** When the PEEK bush is pressed in, its bore closes by 0.052 mm at 20 °C, and by 0.089 mm at +71 °C.
+Machine the bore after pressing, and check the running clearance on the guide pin at the hot end.
 
 **4. The decision.** Do not rely on the interference: retain the bush with a shoulder and a retaining ring, or change
 to PAI. More interference would keep PEEK tight at −54 °C, but it raises the stress and the relaxation at +71 °C. The
@@ -142,13 +142,13 @@ readout **Least fit at 20 °C to stay tight** gives 0.052 mm. At +71 °C that fi
   strength a lot, and in different directions along and across the flow. Use the grade's datasheet.
 - **No creep and no relaxation** in the fit. The pressure at 20 °C after a year at +71 °C is lower than the tool shows.
 - **The modulus falls with temperature,** most sharply near Tg. The tool uses the room-temperature value.
-- **Ratings are a screen.** Outgassing, radiation and chemical resistance depend on the compound; test or use data
-  for the actual grade.
+- **Ratings are a screen.** Outgassing, radiation and chemical resistance depend on the compound. Test, or use data for
+  the actual grade.
 
 ## On the drawing
 
 - **The grade and the form,** not only the polymer: for example "PEEK, unfilled, extruded rod, annealed", with the
-  specification or the classification (ASTM D4000) your programme uses.
+  specification or the classification (ASTM D4000) that your programme uses.
 - **The conditioning before inspection,** for any polymer that absorbs water: measure after conditioning, at 20 °C.
 - **Tolerances that the material can hold.** Plastic parts move with temperature and water. Moulded parts follow
   ISO 20457.
