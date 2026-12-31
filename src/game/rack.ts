@@ -9,6 +9,7 @@
 import { degrees, fireOne, type Lot, type Shot } from '../lib/game/contract.ts';
 import { explain, type Story } from '../lib/game/make.ts';
 import { CUSTOMERS, type CustomerKey } from '../lib/game/orders.ts';
+import { rivalName } from '../lib/game/rivals.ts';
 import { CALL_SHARE, strictSays, type Score } from '../lib/game/score.ts';
 import { h, svg } from './dom.ts';
 import { cue } from './sound/cue.ts';
@@ -131,7 +132,7 @@ export function makeRack(box: HTMLElement, hooks: RackHooks) {
     const goal = strict ? (strict.ahead && !strict.held /* the line below the medal says it then, with the reason */ ? [h('p', { className: 'ahead', 'data-k': 'ahead' }, strict.ahead)] : []) : ahead ? [h('p', { className: 'ahead' }, `${ahead.left} more for ${ahead.name.toLowerCase()}`)] : [], held = strict?.held ? [h('p', { className: 'decided held', 'data-k': 'held' }, strict.held)] : [];
     const table = h('p', { id: 'b-table', role: 'status', hidden: true }); void out.league?.then((text) => { table.textContent = text ?? ''; table.hidden = !text; }); // the weekly table answers when it has worked the motor out
     debrief.className = `sheet ${took ? 'won' : 'returned'}`; debrief.replaceChildren(h('div', { className: 'num' }, h('span', {}, 'Report on the batch'), h('span', {}, `Contract ${lot.order.code}`)), h('div', { className: 'by' }, letterhead(lot.order.customer, 34)),
-      ...(took ? [reportScale(s.total, who, s.medal)] : []), took ? h('div', { className: 'prize' }, medal(s.medal, 64), h('div', {}, h('p', { className: 'over' }, `Accepted by ${who}`), h('p', { className: 'total' }, h('b', {}, String(s.total)), ' of 100'), h('p', {}, h('b', {}, nameOf(s.medal!)), best === null ? '' : best < s.total ? `. Your best was ${best}.` : `. Your best stays ${best}.`), ...goal), h('p', { className: 'stamp yes', 'aria-hidden': 'true' }, 'Accepted')) : h('div', { className: 'prize' }, h('div', {}, h('p', { className: 'stamp' }, 'Sent back'), h('p', {}, h('i', {}, out.quip)))),
+      ...(took ? [reportScale(s.total, who, s.medal, rivalName(lot.order.code))] : []), took ? h('div', { className: 'prize' }, medal(s.medal, 64), h('div', {}, h('p', { className: 'over' }, `Accepted by ${who}`), h('p', { className: 'total' }, h('b', {}, String(s.total)), ' of 100'), h('p', {}, h('b', {}, nameOf(s.medal!)), best === null ? '' : best < s.total ? `. Your best was ${best}.` : `. Your best stays ${best}.`), ...goal), h('p', { className: 'stamp yes', 'aria-hidden': 'true' }, 'Accepted')) : h('div', { className: 'prize' }, h('div', {}, h('p', { className: 'stamp' }, 'Sent back'), h('p', {}, h('i', {}, out.quip)))),
       ...right, ...held, ...decided, firm().line(lot.order, out.money, s.lines.find((l) => l.key === 'cost')?.yours), // right under the medal: a batch can be taken and still lose money
       ...(out.machines ? [h('p', { className: 'hint own-shop', 'data-k': 'own-shop' }, out.machines)] : []),
       ...news, ...(took && out.rank ? [h('p', { className: 'hint rank-on', 'data-k': 'rank-on' }, out.rank)] : []), ...(out.duel?.lines ?? []), h('p', {}, took ? s.verdict : `${who} did not take this batch. ${s.verdict} A batch that is sent back scores nothing.`),

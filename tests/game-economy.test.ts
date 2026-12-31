@@ -16,6 +16,9 @@ import { PAIRS } from '../src/lib/game/flyoff.ts';
 import { STEP_PAIRS, earnedBy, giftsOf, rankGift, sayGift, sizeGift } from '../src/lib/game/gifts.ts';
 import { momentsOf } from '../src/lib/game/next.ts';
 import { GENERATOR } from '../src/lib/game/orders.ts';
+import { againstOf, endOf, rivalName, rivalOf, sayRecord } from '../src/lib/game/rivals.ts';
+import { FIRMS } from '../src/lib/game/flyoff.ts';
+import { scaleOf, versusOf } from '../src/lib/game/versus.ts';
 import { FREE, OFFERS_KEY, dealAgain, dealSays, dealtNow, dealtText, mayDeal, readDealt } from '../src/lib/game/offered.ts';
 import { compare, tally, weighed } from '../src/lib/game/score.ts';
 import { LAST, MACHINES, WORTH_NAMING, bestBuy, floorOf, machineOf, savedBy, withMachines } from '../src/lib/game/workshop.ts';
@@ -113,4 +116,23 @@ test('every rank and every size of the company gives a pair of colours for the l
   // the logo maker: a row of them, each with a lock until its step; the Company page names the gift of the next step
   const maker = src('game/maker.ts'); assert.match(maker, /row\('From rank and size', 'mk-pair', \.\.\.stepPairs\)/); assert.match(maker, /if \(!given\.includes\(k\)\) lock\(e, `\$\{STEP_PAIRS\[k\]\.name\}\. Locked\. \$\{earnedBy\(k\)\}`\)/); assert.match(maker, /giftsOf\(withCampaign\(readCareer\(localStorage\.getItem\(CAREER_KEY\)\), readCareer\(localStorage\.getItem\(CAMPAIGN_KEY\)\)\)\)/);
   assert.match(src('game/board.ts'), /It opens the colours “\$\{rankGift\(r\.index \+ 1\)!\.name\}” for your logo\./); assert.match(src('game/company.ts'), /That opens the colours “\$\{sizeGift\(g\.index \+ 1\)!\.name\}” for your logo\./);
+});
+
+test('the rival of a contract has the name of a house firm, the same one for a code, and the company keeps a record against each', () => {
+  const codes = [...Array.from({ length: 400 }, (_, i) => `${1 + (i % 4)}-${(i * 7919 + 13).toString(36).padStart(5, '0').slice(-5)}`), ...Array.from({ length: 9 }, (_, i) => `c-${i + 1}`), 'x-1', 'x-2', 'x-3', '0-demo'];
+  for (const k of codes) { const f = rivalOf(k); assert.ok(FIRMS.includes(f), k); assert.equal(rivalOf(k), f, 'the same code, the same firm'); assert.equal(rivalName(k), f.name); }
+  const met = new Map<string, number>(); for (const k of codes) met.set(rivalOf(k).key, (met.get(rivalOf(k).key) ?? 0) + 1); assert.equal(met.size, FIRMS.length, 'every firm is somebody’s rival'); for (const [k, n] of met) assert.ok(n > codes.length / FIRMS.length / 2 && n < (codes.length / FIRMS.length) * 2, `${k}: ${n}`);
+  assert.equal(new Set(Array.from({ length: 9 }, (_, i) => rivalOf(`c-${i + 1}`).key)).size >= 5, true, 'the campaign meets several of them'); assert.equal(rivalName('f-2027-01-04'), undefined, 'in the fly-off the firms fly themselves'); assert.equal(rivalName(undefined), undefined);
+  // the name changes words only: the order, its rival's numbers and the score know nothing of it
+  const o = makeOrder(3, 12345), before = JSON.stringify(o); rivalOf(o.code); assert.equal(JSON.stringify(makeOrder(3, 12345)), before); assert.ok(!('firm' in o.rival) && !('name' in o.rival), 'the rival of an order is its motor and four numbers, as before');
+  assert.equal(versusOf(72, 'Halden').head, 'Ahead of the rival: 72 to 50'); assert.equal(versusOf(72, 'Halden', 'Tarn Works').head, 'Ahead of Tarn Works: 72 to 50'); assert.equal(versusOf(50, 'Halden', 'Tarn Works').head, 'Level with Tarn Works: 50 to 50'); assert.equal(versusOf(41, 'Halden', 'Tarn Works').head, 'Behind Tarn Works: 41 to 50'); assert.equal(versusOf(41, 'Halden', 'Tarn Works').side, versusOf(41, 'Halden').side);
+  assert.equal(scaleOf(60, 'Tarn Works').say, 'Ahead of Tarn Works on paper, before your call.'); assert.deepEqual({ ...scaleOf(30, 'Tarn Works'), say: '' }, { ...scaleOf(30), say: '' }, 'the bar itself is the same');
+  // won and lost: by the headline of the report, more than the rival's 50 or fewer; each contract once, with its best result; one that only came back is lost
+  assert.equal(endOf(50.4), 'level'); assert.equal(endOf(51), 'won'); assert.equal(endOf(49.4), 'lost'); assert.equal(endOf(90, false), 'lost');
+  const a = codes.find((k) => rivalOf(k).key === 'tarn')!, b = codes.find((k) => rivalOf(k).key === 'tarn' && k !== a)!, d = codes.find((k) => rivalOf(k).key === 'umber')!, e = codes.find((k) => rivalOf(k).key === 'umber' && k !== d)!;
+  let c: Career = newCareer(); assert.deepEqual(againstOf(c), []); c = record(c, done(a, 72, 'halden')); c = record(c, done(b, 44, 'corrow')); c = record(c, done(d, 50, 'halden')); c = { ...c, back: [{ code: e, title: 'A motor', customer: 'halden', level: 2, money: { qty: 8, pays: 1000, bill: 9000, lost: 3 }, v: GENERATOR }] } as Career;
+  const rec = againstOf(c); assert.deepEqual(rec.map((r) => [r.firm.key, r.won, r.lost, r.level]), [['tarn', 1, 1, 0], ['umber', 0, 1, 1]]); assert.equal(sayRecord(rec[0]), '1 won, 1 lost'); assert.equal(sayRecord(rec[1]), '1 lost, 1 level'); assert.equal(sayRecord({ won: 3, lost: 0, level: 0 }), '3 won');
+  assert.deepEqual(againstOf(record(c, done(b, 66, 'corrow'))).map((r) => [r.firm.key, r.won, r.lost]), [['tarn', 2, 0], ['umber', 0, 1]], 'the same contract again, better: it counts once, as won');
+  // the page: the card and the letter name the firm above its numbers, the bar of the bench and the headline of the report say its name, Company has the record
+  assert.match(src('game/letter.ts'), /winsBox\(o\), rivalLine\(o\), bidTable\(o\)/); assert.match(src('game/board.ts'), /\[winsBox\(o, small\), rivalLine\(o\)\]/); assert.match(src('game/panel.ts'), /benchScale\(\(1 - CALL_SHARE\) \* weighed\(compare\(order, bid!\)\), rivalName\(order\.code\)\)/); assert.match(src('game/rack.ts'), /reportScale\(s\.total, who, s\.medal, rivalName\(lot\.order\.code\)\)/); assert.match(src('game/company.ts'), /'Against the rivals'/);
 });
