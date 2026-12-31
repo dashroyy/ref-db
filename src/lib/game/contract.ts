@@ -578,13 +578,23 @@ export function quickOne(lot: Lot, i: number): Shot {
   const unit = lot.made.units[i]; if (!unit.delivered || i === firstOf(lot)) return fireOne(lot, i); let fate = fates.get(lot); if (!fate) fates.set(lot, (fate = fateFor(lot.design, lot.basis, lot.order.impulse)));
   const tempC = tempOf(lot.order, i, lot.seed), how: { burst?: boolean } = {}, lost = fate(unit, tempC)(unit.built.rate, how); return lost ? { i, unit, tempC, result: null, end: lost === 'short' ? 'short' : how.burst ? 'burst' : 'burned', ok: false } : { i, unit, tempC, result: null, end: 'good', ok: true };
 }
+/** A motor that was judged quickly, with the numbers of its own firing, if that ends as the judgement said; else as it is. Kept, so that a motor is fired once. */
+const fired_ = new WeakMap<Lot, Map<number, Shot>>();
+export function opened(lot: Lot, s: Shot): Shot { if (s.result || s.end === 'undelivered') return s; let all = fired_.get(lot); if (!all) fired_.set(lot, (all = new Map())); let full = all.get(s.i); if (!full) all.set(s.i, (full = fireOne(lot, s.i))); return full.end === s.end ? { ...s, result: full.result } : s; }
+/** GAME: how many of the motors that held carry gauges, and how many of the lost ones are examined, in a batch that is larger than that. */
+export const GAUGED = 24, EXAMINED = 40;
+/** The shots of a batch with the numbers of some firings: of GAUGED motors that held, spread evenly over the batch, and of the first EXAMINED that were lost. What the firings prove (lot.ts) and what a debrief says are read from these. */
+export function gauged(lot: Lot, shots: readonly Shot[]): Shot[] {
+  const held = shots.filter((s) => s.end === 'good' || s.end === 'short'), pick = new Set(held.length <= GAUGED ? held.map((s) => s.i) : Array.from({ length: GAUGED }, (_, k) => held[Math.floor((k * held.length) / GAUGED)].i)); let lost = 0;
+  return shots.map((s) => (s.result || s.end === 'undelivered' ? s : s.ok || s.end === 'short' ? (pick.has(s.i) ? opened(lot, s) : s) : lost++ < EXAMINED ? opened(lot, s) : s));
+}
 /** Fire motor `i` of a batch, as it was made. It is good if it did not burst or burn through and gave the impulse of the order. */
 export function fireOne(lot: Lot, i: number): Shot {
   const unit = lot.made.units[i], tempC = tempOf(lot.order, i === firstOf(lot) ? 0 : i, lot.seed); if (!unit.delivered) return { i, unit, tempC, result: null, end: 'undelivered', ok: false };
   const result = fireUnit(lot.design, unit, tempC, lot.basis), end = result.lost || (result.firing.impulse < lot.order.impulse ? 'short' : 'good'); return { i, unit, tempC, result, end, ok: end === 'good' };
 }
 /** Make the batch and fire all of it, about 5 ms for each motor. A page that has to stay alive calls deliver() and fires one at a time. */
-export const batch = (d: MotorDesign, seed?: number, bb?: BurnBack, o: Order = CONTRACT, floor?: Floor): Shot[] => { const lot = deliver(d, o, bb, seed, floor); return lot.made.units.map((_, i) => quickOne(lot, i)); };
+export const batch = (d: MotorDesign, seed?: number, bb?: BurnBack, o: Order = CONTRACT, floor?: Floor): Shot[] => { const lot = deliver(d, o, bb, seed, floor); return gauged(lot, lot.made.units.map((_, i) => quickOne(lot, i))); };
 
 export interface Call { peak: number; time: number; impulse: number } // MPa, s, kN·s
 export const CALL_SPAN = 0.08; // the error at which a prediction is worth nothing
