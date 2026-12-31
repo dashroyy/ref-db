@@ -88,7 +88,7 @@ export function pathOf(h: Here): Now {
   const miss = h.missed, first = miss?.[0], range = ['#b-range'];
   if (h.list) return to('change', h.touch ? TIPS.list.touch! : 'Point at an option to see your motor with it. Press it to take it.', ['#pick-l [role=option]:not([aria-selected=true])', '#pick-l']);
   if (!miss && !h.read && h.tab === 'make') return to('order', 'The contract comes first. It stands on Design.', ['[data-go=studio]']);
-  if (!miss) return h.read ? to('check', h.draft ? 'Does this first draft do what the customer asks? Check it.' : 'This motor is not checked since the page was opened. Does it do what the customer asks?', ['#b-check']) : to('order', `${h.who} wants ${h.qty === 1 ? 'one motor' : one(h.qty, 'motor')}. These ${h.lines} lines say what ${h.qty === 1 ? 'it' : 'each one'} must do.`, ['#card .lines'], { over: '#order-t', sweep: true, next: 'Next' });
+  if (!miss) return h.read ? to('check', h.draft ? 'Does this first draft do what the customer asks? Check it.' : 'This motor is not checked since the page was opened. Does it do what the customer asks?', ['#b-check']) : to('order', `${h.who} wants ${h.qty === 1 ? 'one motor' : one(h.qty, 'motor')}. These ${h.lines} lines say what ${h.qty === 1 ? 'it' : 'each one'} shall do.`, ['#card .lines'], { over: '#order-t', sweep: true, next: 'Next' });
   if (h.stale) return to('check', miss.length ? 'The motor has changed. Check it again: are the red lines met now?' : 'The motor has changed. Check it again.', ['#b-check']);
   if (first) {
     if (h.tab === 'make') return to('change', `${MEANS[first.key] ?? `It misses ${one(miss.length, 'line')}.`} That is put right on Design, before the making.`, ['[data-go=studio]']); // the rows that move a line are not on this page

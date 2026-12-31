@@ -2,7 +2,7 @@
 // The page (src/game/flyoff.ts), the cut scene (src/game/flyoffscene.ts) and the service (service/src/flyoff.ts) all read these rules, so that neither takes the other's word. Pure: no page, no store, no clock.
 // The rocket carries instruments and nothing else. Companies, rivals and motors are invented; £ and prizes are game values.
 //
-//   Week      classOf(week): the class of a week (case diameter, greatest length, greatest loaded mass) and its test rocket. orderOf(class): the same as the lines of a contract, for the checks
+//   Week      classOf(week): the class of a week (case diameter, greatest length, greatest loaded mass) and its test rocket. orderOf(class): the same as the lines of a contract, for the checks. asksOf(class): the same as numbered requirements, for the card
 //   Entry     checkSteps(class, design): may this motor be entered, line by line, and how it would fly. A motor passes every check that a contract's motor passes, or it is not entered
 //   Flight    fly(push, rocket): height and speed over time, the moment the motor is spent, the greatest height. flightOf(...): the same from a firing of the game. heightAt, speedAt: read a flight
 //   Field     RIVALS, rivalSteps(class): seven invented firms with motors of three strengths. fieldOf(entries, rivals): the companies, filled up to eight. ranked(rows): the order, with ties. stageOf(...): the eight of the cut scene
@@ -22,6 +22,7 @@
 
 import { weekOf } from './company.ts';
 import { CONTRACT, bidOf, burnBackOf, idOf, readDesign, reviewSteps, toContract, type Check, type Order, type Review } from './contract.ts';
+import { letterOf, type Demand } from './contractwords.ts';
 import { PROOFS, stream } from './make.ts';
 import { readMark, type Mark } from './mark.ts';
 import type { Firing, MotorDesign } from './motor.ts';
@@ -114,8 +115,15 @@ export function classOf(week: string): FlyClass {
 export const ASKS = { burstFactor: 1.5, tCase: 180, tCold: 0, tHot: 40 };
 /** The class as the lines of a contract, so that a motor for the fly-off is checked by the same checks, and so that nothing is allowed here that no contract allows. It has no customer and no rival: nothing of it is ever scored. */
 export const orderOf = (c: FlyClass): Order => ({ ...CONTRACT, code: `f-${c.week}`, seed: c.seed, level: 1, title: 'Weekly fly-off', text: [], why: undefined, od: c.od, qty: 8, ...ASKS, impulse: c.least, areaRatio: 9, extra: [{ key: 'length', limit: c.length }] });
-/** The two sentences of the card: what to design, and what wins. */
-export const sayClass = (c: FlyClass) => [`Design a motor with a case of ${c.od} mm, at most ${c.length.toLocaleString('en-GB')} mm long and ${c.mass} kg when loaded.`, 'Every motor carries the same test rocket straight up, and the highest flight wins.'];
+/** One requirement of the class, in the form of a contract's: `key` is that of its line in the check. */
+export type FlyDemand = Pick<Demand, 'id' | 'name' | 'shall' | 'why'> & { key: string };
+/** The class in the form of a requirement document: what a motor shall do to be entered, in the words of a contract (contractwords.ts) and in the order of a contract, with the greatest mass, which only the fly-off asks for. */
+export function asksOf(c: FlyClass): FlyDemand[] {
+  const all = letterOf({ ...orderOf(c), why: { fits: 'the test rocket' } }).must.filter((d) => d.key !== 'count').flatMap(({ key, name, shall, why }) => [{ key: key === 'fits' ? 'od' : (key as string), name, shall, why }, ...(key === 'length' ? [{ key: 'mass', name: 'Weight when loaded', shall: `The motor shall weigh at most ${c.mass}\u00a0kg when loaded.`, why: 'to keep the contest fair' }] : [])]);
+  return all.map((d, i) => ({ id: `R${i + 1}`, ...d }));
+}
+/** The two sentences of the card: what every motor does, and the goal that wins. */
+export const sayClass = (c: FlyClass) => [`Every motor carries the same test rocket of ${c.rocket.mass}\u00a0kg straight up.`, 'The motor should take it as high as possible: the highest flight wins.'];
 
 // ---- may it be entered, and how would it fly ----
 

@@ -19,7 +19,7 @@ export const tourOf = (sandbox: boolean): Card[] => [
   { at: '#stage', live: 'apart', title: 'Your motor', text: 'A case, a charge with a hole through it, a nozzle. Click a part to change it.' },
   { at: '#stage', to: '#chart', live: 'burn', title: 'How it burns', text: 'From the hole outwards. The curves show the pressure inside and the thrust.' },
   sandbox ? { at: '#card', title: 'Contract or sandbox', text: 'This is the sandbox: no customer, no limits. Contract, beside it, holds a job for a customer.' }
-    : { at: '#card', title: 'What the customer wants', text: 'These lines say what your motor must do. Below them is the rival’s motor: beat it.' },
+    : { at: '#card', title: 'What the customer wants', text: 'Each line is something your motor shall do. Below them is the rival’s motor: beat it.' },
 ];
 /** The same words for a finger. `column`: the page stands in one column, as on a phone, so there is no left and no right. */
 export const forTouch = (s: string, column = false) => { const t = s.replace('Click', 'Tap').replace(' The key / goes there.', ''); return !column ? t : t.replace('in the list on the left', 'in the list of parts').replace('in the left column, over the parts of the motor', 'under the picture, over the list of parts').replace('in the right column', 'under the list of parts'); };
@@ -33,8 +33,8 @@ export interface More { lesson?: string; page?: [slug: string, title: string] }
 export const HOWTO: { way: Way; group: 0 | 1 | 2; want: string; how: string; also?: string; more?: More }[] = [
   { way: 'works', group: 0, want: 'How a motor works', how: 'Six pictures, and in each of them you move one thing. Start here if this is your first motor.', also: 'parts charge burn port shape thrust throat pressure nozzle speed heat insulation propellant basics rocket begin beginner start explain' },
   { way: 'film', group: 0, want: 'Watch the opening', how: 'The whole game in half a minute, from the contract to the medal.', also: 'film video intro start' },
-  { way: 'path', group: 0, want: 'See what to do next', how: 'A strip over the picture names the next step. Show me points at its button.', also: 'path strip help next show me stuck what do i do now begin start first grey confused' },
-  { way: 'order', group: 0, want: 'See what the customer wants', how: 'Each contract says what the motor must do. A rival wants the job too, and you win with the better motor.', also: 'contract requirements limits rival score bid win winning beat goal' },
+  { way: 'path', group: 0, want: 'See what to do next', how: 'A strip over the picture names the next step. Show me points at its button.', also: 'path strip help next show me stuck what do i do now what should i do begin start first grey confused' },
+  { way: 'order', group: 0, want: 'See what the customer wants', how: 'What the motor “shall” do is binding. What it “should” do is scored against the motor of a rival, and the better motor wins.', also: 'contract requirements requirement shall should binding must limits rival score bid win winning beat goal' },
   { way: 'check', group: 0, want: 'Find out what a design misses', how: 'Check the design goes down the lines of the contract. What is missed turns red and names the rows that change it.', also: 'red line margin burst review check checked wrong missed mistake error problem fix deliver ready' },
   { way: 'part', group: 0, want: 'Change a size or a material', how: 'Pick a part in the list or on the motor. Change one of its rows, and the motor and its numbers follow at once.', also: 'wall metal steel simple expert row undo', more: { lesson: 'hot', page: ['motor/case-sizing', 'Case sizing'] } },
   { way: 'make', group: 0, want: 'Say how it is made and inspected', how: 'Each way to make the case has its price, its days and its risk. An inspection finds flaws that would lose a motor.', also: 'weld cost days x-ray proof test flaw route', more: { lesson: 'seam', page: ['make/ndt', 'NDT'] } },
