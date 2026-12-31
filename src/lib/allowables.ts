@@ -80,7 +80,10 @@ export function basisValues(xs: number[]) {
   return { ...st, kA, kB, A: st.mean - kA * st.sd, B: st.mean - kB * st.sd };
 }
 
-/** Fraction of room-temperature strength retained at temperature: family screening curves (linear between points). */
+/**
+ * The older hot-strength curves (linear between points). Only the game reads them now: the site has the curves of hotstrength.ts, each with its source and its time at temperature.
+ * They differ for stainless steel, aluminium and nickel, and the game changes with a new version of its contracts.
+ */
 export const RETENTION: Record<string, [number, number][]> = {
   al: [[20, 1], [100, 0.9], [150, 0.68], [200, 0.42], [250, 0.24], [300, 0.13]],
   ti: [[20, 1], [100, 0.9], [200, 0.8], [300, 0.72], [400, 0.65], [500, 0.58]],

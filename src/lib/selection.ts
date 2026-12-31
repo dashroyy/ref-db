@@ -2,6 +2,7 @@
 // Each index M is "bigger is better"; on log axes y = C·xˢ, materials above the
 // guideline through a reference point score higher. Derivations on /materials/selection/.
 import { baseFatigueStrength, marin } from './fatigue.ts';
+import { curveKey, hotShare, lastShare } from './hotstrength.ts';
 
 export interface Material {
   name: string; family: string; summary: string; spec: string;
@@ -99,32 +100,13 @@ export const guideline = (x: number, x0: number, y0: number, s: number) => y0 * 
 // ---------- Service conditions ----------
 
 /**
- * Family-typical retention of yield and ultimate strength with temperature (fraction of the room-temperature value),
- * as points (°C, fraction) with linear interpolation. Screening curves only: alloys in one family differ a lot (2219
- * keeps its strength much better than 7075), and design values come from the allowable at temperature.
+ * The share of its strength that a material keeps at a temperature: the curve of its alloy or of its family in hotstrength.ts. Screening only: design
+ * values come from the allowable at temperature. A material above the end of its curve keeps the last share, because the caller filters by the
+ * maximum service temperature; a family with no curve keeps its values.
  */
-export const RETENTION: Record<string, [number, number][]> = {
-  steel: [[20, 1], [200, 0.95], [300, 0.88], [400, 0.8], [500, 0.65], [600, 0.4]],
-  ss: [[20, 1], [200, 0.9], [300, 0.85], [400, 0.8], [500, 0.7], [600, 0.6], [700, 0.45]],
-  ti: [[20, 1], [100, 0.9], [200, 0.8], [300, 0.7], [400, 0.62], [500, 0.55]],
-  al: [[20, 1], [100, 0.9], [150, 0.75], [200, 0.5], [250, 0.3]],
-  ni: [[20, 1], [300, 0.95], [500, 0.92], [600, 0.88], [700, 0.8], [800, 0.55], [900, 0.35]],
-  mg: [[20, 1], [100, 0.8], [150, 0.6], [200, 0.4]],
-  cu: [[20, 1], [100, 0.9], [200, 0.8], [300, 0.6]],
-  refract: [[20, 1], [500, 0.7], [1000, 0.5], [1500, 0.35]],
-  comp: [[20, 1], [80, 0.9], [120, 0.7], [150, 0.45]],
-  poly: [[20, 1], [60, 0.8], [100, 0.55], [150, 0.3]],
-  elast: [[20, 1], [100, 0.7], [200, 0.4]],
-  cc: [[20, 1], [3000, 1]],
-};
-export function retention(family: string, T: number) {
-  const c = RETENTION[family];
-  if (!c || T <= c[0][0]) return 1;
-  for (let i = 1; i < c.length; i++) if (T <= c[i][0]) {
-    const [t0, f0] = c[i - 1], [t1, f1] = c[i];
-    return f0 + ((f1 - f0) * (T - t0)) / (t1 - t0);
-  }
-  return c[c.length - 1][1];
+export function retention(m: { name: string; family: string }, T: number, of: 'u' | 'y' = 'u') {
+  const k = curveKey(m.name, m.family), f = hotShare(k, T, of);
+  return Number.isNaN(f) ? lastShare(k, of) : f;
 }
 
 export interface Conditions { T: number; surface: string; load: string; dMm: number; reliability: string; meanStress: number }
@@ -132,19 +114,19 @@ export const ROOM: Conditions = { T: 20, surface: 'machined', load: 'axial', dMm
 const METALS = new Set(['steel', 'ss', 'ti', 'al', 'ni', 'mg', 'cu']);
 
 /**
- * The materials at the design conditions: yield and ultimate scaled by the family retention at temperature T, and for
+ * The materials at the design conditions: yield and ultimate each scaled by its own curve at temperature T, and for
  * metals a fatigue strength, Marin-corrected for surface, loading, size and reliability, with a Goodman reduction for a
  * mean stress. Materials above their maximum service temperature keep their values; the caller filters them out.
  */
 export function withConditions(materials: Material[], c: Conditions) {
   return materials.map((m) => {
-    const f = retention(m.family, c.T), uts = m.uts * f, y = m.yield * f;
+    const f = retention(m, c.T), fy = retention(m, c.T, 'y'), uts = m.uts * f, y = m.yield * fy;
     let fatigue: number | undefined;
     if (METALS.has(m.family) && uts > 0) {
       const base = baseFatigueStrength(m.family, uts);
       const se = marin({ uts, sePrime: base.se, surface: c.surface, load: c.load, dMm: c.dMm, kd: 1, reliability: c.reliability }).se;
       fatigue = Math.max(0, se * (1 - Math.max(0, c.meanStress) / uts));
     }
-    return { ...m, uts, yield: y, fatigue: fatigue && fatigue > 0 ? fatigue : undefined, retention: f };
+    return { ...m, uts, yield: y, fatigue: fatigue && fatigue > 0 ? fatigue : undefined, retention: f, yieldRetention: fy };
   });
 }

@@ -204,16 +204,21 @@ The case has two temperatures that count, and each one answers a different quest
   if the case will be used again.
 
 For a metal, the first question needs a retention curve: the share of the ultimate strength that is left at a
-temperature. The calculator on [Design allowables](../../materials/allowables/) uses these screening curves:
+temperature. The calculator on [Design allowables](../../materials/allowables/) uses these screening curves for the
+ultimate strength, and gives the source of each one:
 
 | Metal | 100 °C | 200 °C | 300 °C | 400 °C | 500 °C | 600 °C |
 | --- | --- | --- | --- | --- | --- | --- |
 | Steels | 0.96 | 0.92 | 0.88 | 0.80 | 0.62 | 0.38 |
 | Titanium alloys | 0.90 | 0.80 | 0.72 | 0.65 | 0.58 | – |
-| Aluminium alloys | 0.90 | 0.42 | 0.13 | – | – | – |
+| Stainless steels, hardened (17-4PH) | 0.96 | 0.90 | 0.85 | 0.79 | 0.66 | – |
+| Aluminium 7075-T6 | 0.87 | 0.52 | – | – | – | – |
+| Aluminium 6061-T6 | 0.96 | 0.77 | 0.33 | – | – | – |
+| Aluminium 2219 | 0.91 | 0.66 | – | – | – | – |
 
-One curve for a family is a rough guide: alloys and tempers differ, and the time at temperature counts. Use data for
-your alloy in a design. A composite case has no curve here. Its resin sets a limit for both moments.
+One curve for a family is a rough guide: alloys and tempers differ. The time at temperature also counts. A motor case is
+hot for seconds to minutes, so the curves of 7075 and 6061 are for 30 minutes. The curve of 2219 is for 100 hours, which
+is on the safe side. Use data for your alloy in a design. A composite case has no curve here. Its resin sets a limit for both moments.
 
 <Adv label="Worked example: one steel case, five insulations">
 
