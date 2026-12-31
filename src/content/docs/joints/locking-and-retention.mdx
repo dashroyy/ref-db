@@ -85,8 +85,8 @@ feature**. If the slip check fails, a locking feature only limits the damage. To
 | --- | --- | --- | --- |
 | Safety wire, cable, cotter pin | Positive: the part turns only until the wire is tight, then it cannot come off | Yes, mechanical | Visual inspection after installation |
 | Adhesive thread locker, cured | Holds preload better than the other features, also in severe vibration, if it cured in that joint | Yes | Torque test on witness specimens of the same materials and processes, made at the same time |
-| Prevailing torque: deformed thread, insert, patch | Keeps the fastener captive; does not hold preload after the joint slips | Yes | Running torque measured during installation |
-| Serrated bearing face | Works well, but only while preload stays; can damage the bearing surface | No | (none) |
+| Prevailing torque: deformed thread, insert, patch | Keeps the fastener captive. It does not hold preload after the joint slips | Yes | Running torque measured during installation |
+| Serrated bearing face | Works well, but only while preload stays. It can damage the bearing surface | No | (none) |
 | Jam nut | Uses its own preload | No | (none) |
 | Split or tooth lock washer | Becomes flat at a small fraction of preload: little or no locking | No | Do not use as a secondary lock |
 
@@ -176,9 +176,9 @@ NASA-STD-5020B §4.6 gives the rules for NASA spaceflight hardware. Other progra
   the same materials and processes as the hardware, and are made at the same time. Table 4, note 2 allows plain cure
   samples for adhesives that are not sensitive to the fastener materials or configuration. The NESC tests show that an
   anaerobic thread locker is sensitive to both.
-- **Running torque and preload.** If the torque is not specified as "above running torque", subtract the maximum
-  running torque from the minimum specified torque, and the minimum breakaway torque from the maximum specified torque,
-  before you calculate the preload (Appendix A.2, Eqs. 27–30).
+- **Running torque and preload.** If the torque is not specified as "above running torque", correct it before you
+  calculate the preload. Subtract the maximum running torque from the minimum specified torque, and the minimum
+  breakaway torque from the maximum specified torque (Appendix A.2, Eqs. 27–30).
 - **Thread engagement.** The fastener must be sufficiently long for fully formed threads to engage a prevailing-torque
   feature (§4.7.4).
 
@@ -201,16 +201,16 @@ slip factor of 1.25 are **for this example only**. Push **Load worked example**.
 3. **Preload:** 9.5 kN at mid-range torque, and 6.6 kN at the minimum torque with −25% scatter.
 4. **Slip:** with an interface friction of 0.15, the joint grips $0.15 \times 6.6 = 1.0$ kN for each screw, against
    $1.25 \times 284 = 355$ N. **MS = +1.81**. The joint does not slip, so it does not self-loosen. The preload does the
-   locking. The preload loss input takes embedding, relaxation and temperature off the minimum preload. A 20% loss
+   locking. The preload loss input subtracts embedding, relaxation and temperature from the minimum preload. A 20% loss
    (for this example only) decreases the margin to MS = +1.24.
 5. **The insert:** it does not depend on preload, so it meets §4.6.1. Measure the running torque at installation to
    verify it. But its 0.4 N·m is much less than the 1.5 N·m ramp torque (4.8 N·m with the estimate of the standard). It
    keeps the screws captive. It would not hold their preload if the joint slipped.
 
 **Snug-tight at 2 N·m** is a frequent shortcut on a "light" bracket. It gives only 1.2 kN of minimum preload after the
-0.4 N·m running torque comes off, and a grip of 175 N, which is less than the factored 355 N: **MS = −0.51**. The joint
-slips on each large cycle of the qualification test. The screws turn back to the running torque of the inserts, and
-the unit rattles. This is a test failure, but no screw falls out.
+0.4 N·m running torque is subtracted. The grip is 175 N, which is less than the factored 355 N: **MS = −0.51**. The
+joint slips on each large cycle of the qualification test. The screws turn back to the running torque of the inserts,
+and the unit rattles. This is a test failure, but no screw falls out.
 
 </Adv>
 
@@ -233,7 +233,7 @@ the unit rattles. This is a test failure, but no screw falls out.
   subtract.
 - **Verification:** running torque recorded at installation, break-loose torque in the loosening direction on witness
   specimens for adhesive, and inspection of wire and pins. The NASA-STD-5020B best practice is five witness specimens
-  per configuration, for each batch and technician (Appendix B.5.7).
+  for each configuration, batch and technician (Appendix B.5.7).
 - **Reuse limits.** Prevailing-torque features lose torque with each use. Tell if fasteners can be used again.
 
 ## References and further reading
