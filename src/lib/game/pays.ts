@@ -26,7 +26,7 @@ import { bidFrom, worthOf, type Offer } from './worth.ts';
 /** `word`: the row by its name on the page. `how`: its option, or the way to turn the size. `gain`: points on paper. `lines`: what each line of the score gains or loses by it. `d`: the motor with it. */
 export interface Way { word: string; how: string; to: Place; gain: number; lines: Record<LineKey, number>; d: MotorDesign }
 /** Below this a row says "same points" (sayWorth). */
-const LEAST = 0.05, TRY = 10;
+const LEAST = 0.05, TRY = 18, FULL = 6; // of what it is made of: as many are held against the lines, and as many get a whole plan
 /** A hint names nothing for less than half a point, which is what a line has to leave open to be worth a sentence (most.ts), and no more than three rows. */
 const NAMED = 0.5, ROWS = 3;
 /** The sizes that a player turns for weight, price and days, and how far each is tried, as a share. The first step says whether it pays; the best of them counts. */
@@ -47,8 +47,8 @@ export function* paysSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<vo
   for (const g of groupsOf(d, addedIn(t))) for (const q of g.options) if (!q.chosen) { const r = tried(q.design, true); if (r) keep({ word: MAKE_WORDS[g.key], how: q.name, to: { make: g.key }, d: q.design, ...r }); yield; }
   // what it is made of: the best few by their weight, price and days
   const all: { word: string; how: string; to: Place; of: () => MotorDesign; by: number }[] = [];
-  for (const key of [...TRIED, 'port']) { const c = choiceOf(key); if (!choicesOf(c.part, d).includes(c)) continue; for (const { option, no } of offered(c, d, o)) if (!no && option.v !== c.now(d)) { const quick = c.set(d, option.v); if (quick !== d) all.push({ word: choiceWord(c), how: option.name, to: { part: c.part, choice: key }, of: () => swap(d, c, option.v).design, by: rough(quick) }); } }
-  yield; for (const c of all.filter((q) => q.by > LEAST).sort((a, b) => b.by - a.by).slice(0, TRY)) { const e = c.of(), r = tried(e, false); if (r) keep({ word: c.word, how: c.how, to: c.to, d: e, ...r }); yield; }
+  for (const key of [...TRIED, 'port']) { const c = choiceOf(key); if (!choicesOf(c.part, d).includes(c)) continue; for (const { option, no } of offered(c, d, o)) if (!no && option.v !== c.now(d)) { const sized = () => swap(d, c, option.v).design, e = key === 'caseMat' ? sized() : c.set(d, option.v); /* a metal is judged with the wall that it needs; the throat of another propellant takes longer to size */ if (e !== d) all.push({ word: choiceWord(c), how: option.name, to: { part: c.part, choice: key }, of: sized, by: rough(e) }); } yield; }
+  let full = 0; for (const { of, by: _, ...c } of all.filter((q) => q.by > LEAST).sort((a, b) => b.by - a.by).slice(0, TRY)) { const e = of(); yield; const r = tried(e, false); yield; if (!r) continue; keep({ ...c, d: e, ...r }); if (++full >= FULL) break; }
   // its sizes, one way and the other, as far as each step is better than the one before
   for (const [part, size, less, more] of SIZES) { if (!fieldsOf(d, false).some((f) => f.key === size)) continue; for (const up of [-1, 1]) { let top = LEAST, last = getField(d, size); for (const s of SHARES) { const e = setField(d, size, getField(d, size) * (1 + up * s)), v = getField(e, size); if (!Number.isFinite(v) || v === last) continue; last = v; const r = tried(e, false); yield; if (!r || r.gain <= top) break; top = r.gain; keep({ word: wordFor({ size }), how: up < 0 ? less : more, to: { part, size }, d: e, ...r }); } } }
   return [...best.values()].sort((a, b) => b.gain - a.gain);

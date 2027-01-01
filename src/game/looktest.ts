@@ -900,7 +900,10 @@ function start() {
   /** What the gauges read of the first motor of the design on the desk, once it was fired. */
   let reading: { code: string; d: MotorDesign; q: Taken['report'] } | null = null;
   let helped: MotorDesign | null = null; // the design that the help of the call was written for
+  /** The batch would lose money: the amber line of Design and Make stands at the range too, over “Fire the first motor” and “Deliver the batch”, until the batch is made. */
+  const tellLoss = () => { const box = $('range-loss'), says = mode === 'range' && shot === 'own' && !panel.sandbox && !panel.misses && !rack.on && watched === null && !(made?.design === D && rack.holds(made)) ? lossLine(D, panel.order, planOf(D, bb, batchOf()), batchOf(), undefined, firm().more(panel.order)) : []; box.hidden = !says.length; box.replaceChildren(...says); };
   const tellCall = () => {
+    tellLoss();
     if (firing && firing === locking && t >= firing.burnTime) pending = '';
     const own_ = shot === 'own' && !panel.sandbox, o = panel.order, T = tempOf(o, 0), c = own_ ? panel.call : null, first = !!c && pending === o.code, fire_ = $('b-fire'), all = $('b-batch'), box = $('call'), wait = (counted = counting()), ours = !c || (wait && watched === null) || (first && !firing); box.hidden = !own_; all.hidden = ours || rack.on; fire_.classList.toggle('main', ours); fire_.classList.remove('wary'); label(fire_, wait ? 'Fire now' : !own_ ? 'Fire' : c && !(first && !firing) ? 'Fire the first motor again' : 'Fire the first motor'); if (c) label(all, rack.holds(lot()) ? 'See the batch again' : `Deliver the batch of ${o.qty.toLocaleString('en-GB')}`);
     $('temp-free').hidden = own_; $('air-free').hidden = whose() !== 'sandbox'; $('temp-set').hidden = !own_; $('call-help').hidden = true; if (!own_) return; const mean = Math.abs(T - 20);

@@ -19,7 +19,7 @@ import { WORKSHOP_KEY, cashOf, readWorkshop } from './workshop.ts';
 export const ENDED_KEY = 'refdb-motor-campaign-end';
 /** What goes and what stays, one line each. */
 export const GOES = ['The money, and what is owed', 'The machines, and what you bought for the range and the hall', 'The contracts done, with their medals', 'Your rank, the size of the company, and what customers think of it', 'The campaign: it starts again at the first contract'];
-export const STAYS = ['The name and the logo', 'Your saved designs, and the designs on the bench', 'Your achievements, and the colours and frames you have won', 'Your points and results of this week, and your days in a row'];
+export const STAYS = ['The name and the logo', 'Your saved designs, and the motor on the bench joins them', 'Your achievements, and the colours and frames you have won', 'Your points and results of this week, and your days in a row'];
 
 const careerIn = (e: Record<string, string>) => withCampaign(readCareer(e[CAREER_KEY]), readCareer(e[CAMPAIGN_KEY]));
 /** The money in hand as the accounts say it. */
