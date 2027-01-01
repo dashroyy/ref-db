@@ -1021,7 +1021,7 @@ function start() {
     return {
       count() { sound.at(true); sound.film.count(); }, start(n) { rockets = n; lifted = false; going = true; sound.at(true); },
       frame(t, _pace, dist, now) { if (!going) return; if (!lifted) { lifted = true; if (t < 0.6) sound.film.lift(rockets); } /* only at lift-off: a film that is taken up later has no ignitions */ sound.film.frame({ dB: loudness(most, dist, 60), hz: most.peakHz * pitchTo(60), core: most.core, dist, wet: val('w-wet'), ...now }); },
-      pop(pan) { if (going) sound.film.fail(pan); }, drop(pan) { if (going) sound.film.drop(pan); }, stop() { if (!going) return; going = false; sound.film.stop(); sound.at(mode === 'range'); }, sting: (place) => sound.film.sting(place),
+      pop(pan) { if (going) sound.film.fail(pan); }, drop(pan) { if (going) sound.film.drop(pan); }, gust(pan) { if (going) sound.film.gust(pan); }, pass(pan) { if (going) sound.film.pass(pan); }, stop() { if (!going) return; going = false; sound.film.stop(); sound.at(mode === 'range'); }, sting: (place) => sound.film.sting(place),
     };
   };
   /** The cut scene of the fly-off is filmed at the range itself: it gets the scene, the camera and the picture for as long as it runs, and the loop of the page draws nothing of its own meanwhile. Afterwards everything is as it was. */

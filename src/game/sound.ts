@@ -129,6 +129,9 @@ export function makeSound(volumes: Volumes, choices: Choices = { ...CHOICES }) {
       },
       fail(pan: number) { if (desk && here && !calm) desk.play('flyfail', { at: desk.ctx.currentTime + 0.04, gain: FLIGHT.fail, pan: 0.6 * pan, echo: 0.25 }); },
       drop(pan: number) { if (desk && here && !calm) desk.play('flydrop', { at: desk.ctx.currentTime + 0.03, gain: FLIGHT.drop * (0.8 + 0.4 * Math.random()), rate: 0.9 + 0.25 * Math.random(), pan: 0.7 * pan }); },
+      /** Race day: a gust goes by, and one of the first passes another. */
+      gust(pan: number) { if (desk && here && !calm) desk.play('flygust', { at: desk.ctx.currentTime + 0.02, gain: FLIGHT.gust * (0.85 + 0.3 * Math.random()), rate: 0.92 + 0.2 * Math.random(), pan: 0.7 * pan }); },
+      pass(pan: number) { if (desk && here && !calm) desk.play('flypass', { gain: FLIGHT.pass, pan: 0.5 * pan, echo: 0.1 }); },
       sting(place: number) { if (!desk) return; const [voice, gain] = stingOf(place); desk.play(voice, { gain, to: 'rack' }); },
       stop() { if (!desk) return; jet.stop(undefined, 0.3); toGround(0.3); },
     },
