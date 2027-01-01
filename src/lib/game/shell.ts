@@ -59,9 +59,11 @@ export function caseModel(real: MotorDesign, fine = 1, nv = 4): CaseModel {
 
   // The wall. The elements are short where it bends: round the boss, at the end of the dome and before the ring. There the
   // bending dies out over about 2.4 √(R t)
+  // In a flat dome the knuckle is tight: b, the smallest radius of the ellipse, is 12 mm at a dome of 0.35, and the elements there have to follow it (checked against a second program)
+  const b = 100 * (real.dome ?? 0.5) ** 2, knuckle = (s: number) => 0.15 * (b + Math.max(0, Math.abs(s - (at.dome - 0.6 * b)) - b));
   const wave = Math.sqrt(Ro * w.wall), spots = [at.boss, at.dome, at.ring], fillet = at.boss - 1.35 * 18, long = (s: number) => {
     if (s < at.boss) return (s < fillet ? 5 : 2) / fine; if (s > at.ring) return (thread ? 3 : 4) / fine;
-    const away = Math.min(...spots.map((p) => Math.abs(s - p))); return Math.min(away < 2.4 * wave ? Math.min(0.45 * wave * (1 + away / wave / 2), 20) : 2.4 * wave, 25) / fine;
+    const away = Math.min(...spots.map((p) => Math.abs(s - p))); return Math.min(away < 2.4 * wave ? Math.min(0.45 * wave * (1 + away / wave / 2), 20) : 2.4 * wave, 25, knuckle(s)) / fine;
   };
   const stops = [0, at.boss, at.dome, at.ring, at.full, at.end], us = [0]; for (let i = 1; i < stops.length; i++) for (const v of spread(stops[i] - stops[i - 1], (s) => long(stops[i - 1] + s)).slice(1)) us.push((stops[i - 1] + v * (stops[i] - stops[i - 1])) / at.end);
   // half of the elements across a wound end ring are in the winding and the others in the metal round it

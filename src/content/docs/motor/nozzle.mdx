@@ -392,6 +392,43 @@ $$
 
 Thermal loads, the side loads of separation, steering loads on a movable nozzle and vibration add to these loads.
 
+## Stress from heat
+
+A part that is hot on one face and cold on the other has stress without any load. The hot face tries to grow and the
+cold part prevents this. The hot face is then in compression and the cold part is in tension. The figure on [thermal
+shock](#materials-for-each-zone) shows this in the throat insert.
+
+- **Graphite and other brittle parts.** The tension at the cold outside starts the crack, because graphite is much
+  stronger in compression than in tension. Compare the **largest principal stress** with the tensile strength, at the
+  temperature of that place and in that direction of the grain.
+- **Tungsten and molybdenum.** When they are hot they yield, and they are brittle when they are cold. The hot face
+  yields in compression and becomes shorter. When the insert cools, the same face is pulled. Thus tension stays in a
+  metal that is now brittle.
+- **The metal housing.** The heat comes to the housing late, and its strength decreases as its temperature increases.
+  The hot parts inside also push against it. A clearance or a soft layer between the two decreases this load.
+
+**The stress is not highest at the end of the burn.** The table shows three firings in the model of the [design
+game](../../game/). The motors are invented, the housings are aluminium 7075-T6, and the values are approximate. They
+are the results of a model and not measurements.
+
+| Motor | Insert: highest stress in the burn | Housing: largest share of its yield strength |
+|---|---|---|
+| 200 mm case, graphite insert, 8.7 s burn | 31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 94% five minutes later |
+| 100 mm case, graphite insert, 4.3 s burn | 25 MPa of tension at the outside, 2 s after ignition | 21% in the burn. Approximately 100% three minutes later: a small zone yields, with 0.2% of plastic strain |
+| 200 mm case, tungsten insert, 8.7 s burn | It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 100% five minutes later |
+
+Thus look at two times. The insert has its highest tension in the first half of the burn, when the difference in
+temperature is large. The housing can have its worst moment minutes after the burn, with no pressure in the motor,
+because the heat arrives then. A thermal and stress model that stops at the end of the burn does not show it.
+
+The late values for the housing are too high. The heat model of the game calculates each place along the nozzle alone,
+but in a real housing the heat also flows along the metal. We did a check that includes this flow, with the same heat into the
+housing. The housings of the two motors with graphite inserts stayed below 50% of their yield strength. Also, a small hot
+zone that yields after the burn is not a failure of the housing, because there is no pressure then.
+
+In the game, set the menu Show to Stress (FEA) on the test stand, and compare the burn with the moment after it. [How to
+read a plastic result](../../verify/fea-and-test/#how-to-read-a-plastic-result) tells you which values to trust.
+
 <Adv label="Calculator and worked example: the 300 mm nozzle">
 
 ## Calculator

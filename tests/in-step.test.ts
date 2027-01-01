@@ -19,14 +19,16 @@ import { performance } from '../src/lib/grain.ts';
 import { divergence, throatFilm, thrustCoefficient } from '../src/lib/nozzle.ts';
 import { sizeCase } from '../src/lib/pv.ts';
 import { surfaceCriticalDepth } from '../src/lib/lbb.ts';
-import { burnBackOf } from '../src/lib/game/contract.ts';
+import { SANDBOX, burnBackOf } from '../src/lib/game/contract.ts';
 import { CASE, CLOSURE, HOT, HOUR, INSUL, PRICE, billOf, sizeOf } from '../src/lib/game/cost.ts';
 import { bartz } from '../src/lib/game/heat.ts';
 import { KNOCK_MOST, ROUTES, a90, chanceOf, flawStress, makeOf, realShare, tooThin } from '../src/lib/game/make.ts';
 import { massOf } from '../src/lib/game/mass.ts';
 import { P_AMB, TERMS, caseRi, fire, nozzleLoss, propOf, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
 import { CHOICES } from '../src/lib/game/options.ts';
+import { LARGE, alongFiring, atPressure, peak, solidModel, type SolidModel, type SolidState } from '../src/lib/game/plastic.ts';
 import { RIG } from '../src/lib/game/record.ts';
+import { STIFF, along } from '../src/lib/game/solidstuff.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, ELASTIC, FIBRE_E, INSERTS, INSULATION, LAYERS, SEALS, TOUGH, familyOf, isGame, taped, type Stock } from '../src/lib/game/stock.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
@@ -143,4 +145,19 @@ test('every link leads somewhere: the pages and sections that the game names, an
 test('no difference in the list is stale, and each has its reason', () => {
   for (const [k, [, , why]] of Object.entries(APART)) { assert.ok(seen.has(k), `${k} is compared nowhere`); assert.ok(why.length > 15, k); }
   console.log(`${pairs} pairs, ${seen.size} apart on purpose or waiting`);
+});
+
+test('the pages that explain the stress view quote the solver', () => { // a number there comes from a run of the model, so a change of the model has to change the page as well
+  const firing = (d: MotorDesign, count: number): [SolidModel, SolidState[]] => { const m = solidModel(d)!, g = alongFiring(m, fire(d, { tempC: 20, holds: true }, burnBackOf(d)), { count }); let r = g.next(); while (!r.done) r = g.next(); return [m, r.value]; };
+  const says = (slug: string, ...bits: string[]) => { const t = read(page(slug)!).replace(/\s+/g, ' '); for (const b of bits) assert.ok(t.includes(b), `${slug} no longer says “${b}”`); }, near = (v: number, want: number, by: number, what: string) => assert.ok(Math.abs(v - want) <= by, `${what}: the page has ${want} and the model ${v}`);
+  assert.equal(LARGE, 0.02); says('verify/fea-and-test', 'above a plastic strain of approximately 2%');
+  says('verify/fea-cards', 'After 30 minutes at 200 °C, aluminium 7075-T6 keeps approximately 80% of its modulus, but only 57% of its yield strength'); near(along(STIFF.al7, 200), 0.8, 0.02, 'stiffness of 7075 at 200 °C'); near(hotShare('al', 200, 'y'), 0.57, 0.005, 'yield strength of 7075 at 200 °C');
+  { says('verify/fea-and-test', 'at 14.2 MPa. The front dome had 0.19% of plastic strain in the firing and 0.34% in the pressure test'); const [m, all] = firing({ ...SANDBOX, throatD: 36 }, 36), top = all.reduce((a, b) => (b.p > a.p ? b : a)), pc = (s: SolidState) => 100 * peak(m, s, 'plastic', 'front dome')!.value; near(top.p, 14.2, 0.1, 'pressure'); near(pc(top), 0.19, 0.01, 'firing'); near(pc(atPressure(m, top.p)), 0.34, 0.01, 'pressure test'); }
+  says('motor/nozzle', '31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 94% five minutes later', '25 MPa of tension at the outside, 2 s after ignition | 21% in the burn. Approximately 100% three minutes later: a small zone yields, with 0.2% of plastic strain', 'It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 100% five minutes later');
+  for (const [key, insert, mpa, when, burn, share, later] of [['work', 'graphite', 31, 1.6, 8.7, 0.29, 0.94], ['shop', 'graphite', 25, 2, 4.3, 0.21, 1], ['work', 'tungsten', 0, 0, 8.7, 0.3, 1]] as const) {
+    const d = { ...buildTemplate(TEMPLATES.find((t) => t.key === key)!), insert } as MotorDesign, [m, all] = firing(d, 24), hot = all.filter((s) => s.when === 'burn'), what = `${key}, ${insert}`, most = (q: 'use' | 'principal' | 'plastic', part: string, of: SolidState[]) => of.map((s) => ({ t: s.t, ...peak(m, s, q, part)! })).reduce((a, b) => (b.value > a.value ? b : a)); near(hot.at(-1)!.t, burn, 0.05, `${what}: burn`);
+    near(most('use', 'aft closure', hot).value, share, 0.012, `${what}: housing in the burn`); const after = most('use', 'aft closure', all); near(after.value, later, 0.02, `${what}: housing later`); near((after.t - burn) / 60, key === 'shop' ? 3 : 5, 0.5, `${what}: minutes after the burn`);
+    if (insert === 'tungsten') { near(100 * most('plastic', 'throat insert', all).value, 0.6, 0.05, `${what}: strain of the insert`); assert.ok(hot.some((s) => s.t < 1 && peak(m, s, 'plastic', 'throat insert')!.value > 1e-3), 'it yields in the first second'); } else { const p = most('principal', 'throat insert', hot); near(p.value, mpa, 0.5, `${what}: tension of the insert`); near(p.t, when, 0.15, `${what}: its moment`); assert.equal(p.side, 'outside'); assert.ok(p.t < burn / 2); }
+    if (key === 'shop') near(100 * most('plastic', 'aft closure', all).value, 0.2, 0.05, 'strain of the housing');
+  }
 });
