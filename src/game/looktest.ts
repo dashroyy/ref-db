@@ -168,8 +168,8 @@ import { sealOutside } from '../lib/game/usual.ts';
 import { DELIVERED_KEY, allDelivered, putDelivered, readDelivered, type Delivered } from '../lib/game/delivered.ts';
 import { saveFile } from './savefile.ts';
 import { lotReport, lotRows } from '../lib/game/lot.ts';
-import { hotWall, sayLost, type HotWall } from '../lib/game/hotwall.ts';
-import { COOL, DEPTHS, STATIONS, bareCase, gasTemp, heatOf, webToCase, type Heat } from '../lib/game/heat.ts';
+import { hotWall, oneWallOff, sayLost, type HotWall } from '../lib/game/hotwall.ts';
+import { COOL, DEPTHS, STATIONS, bareCase, gasTemp, heatOf, spreadMetal, webToCase, type Heat } from '../lib/game/heat.ts';
 import { wearIndex } from '../lib/game/erosion.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -205,7 +205,7 @@ function start() {
   renderer.debug.checkShaderErrors = manual; // to ask each of some hundred programs for its errors makes the page wait for the graphics card, at the first picture of the bench and of the range. The tests with `#still` ask
   const M = makeMaterials(), env = studioEnvironment(renderer), studio = makeStudio(LOOK_MOTOR, M, env), sound = makeSound(readVolumes((() => { try { return localStorage.getItem(VOLUME_KEY); } catch { return null; } })())), stress = makeStress(studio.root, $('marks'));
   // the stress and the strain of the solid model: on the bench under a pressure that the player sets, and on the range live with the firing
-  const strain = makeStrainView(studio.root, $('marks'), document.body.dataset.site ?? '/', () => refit()), fea = () => stress.on || strain.on, inMetal = makeLiveView(stage, document.body.dataset.site ?? '/', { parts: (k) => yard?.setModel(inMetal.group, k), wake: () => { if (mode === 'range') wake(1); }, fits: () => { if (mode === 'range') refit(); } });
+  const strain = makeStrainView(studio.root, $('marks'), document.body.dataset.site ?? '/', () => refit()), fea = () => stress.on || strain.on, inMetal = makeLiveView(stage, document.body.dataset.site ?? '/', { parts: (k) => yard?.setModel(inMetal.group, k), wake: () => { if (mode === 'range') wake(1); }, fits: () => { if (mode === 'range') refit(); }, metal: () => { if (mode === 'range' && sensors) chart(); } });
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', highest: Q = topStep(gpu, innerWidth, innerHeight, matchMedia('(pointer: coarse)').matches), weak = highest === 'low';
   // the range is built when something first asks for it, or bit by bit while the player rests at the bench: all of it at once holds the page for half a second on a good computer, and for some seconds on a phone
   let yard: Yard | null = null, ready = false, working = false, rising: Steps<void> | null = null; // ready: all of it stands. working: one of its steps is running, and may ask for the range itself
@@ -521,7 +521,7 @@ function start() {
     /** The frame of a plot, with its marks on the inside. */
     const box_ = (x0: number, x1: number, y0: number, y1: number, xs: number[], ys: number[]) => el('path', { d: `M${x0} ${y0}H${x1}V${y1}H${x0}Z${xs.map((x) => `M${x} ${y1}v-5M${x} ${y0}v4`).join('')}${ys.map((y) => `M${x0} ${y}h5M${x1} ${y}h-4`).join('')}`, class: 'axis' });
     const key = (lead: string, all: [cls: string, name: string][]) => $('chart-t').replaceChildren(lead, ...all.map(([c, n]) => h('span', { className: `k ${c}` }, n)));
-    const hot = sensors ? (mode === 'studio' ? bench : heat) : null; if (sensors) { key('Temperature, °C. The cooling after the burn is squeezed.', []); }
+    const hot = sensors ? (mode === 'studio' ? bench : heat) : null; if (sensors) { key(`Temperature, °C. The cooling after the burn is squeezed.${t6() ? '' : ` ${t6Say()}`}`, []); }
     for (const id of ['b-csv', 'b-marks', 'looks']) $(id).hidden = !done || sensors; $('chart-s').hidden = !ranged || sensors; $('chart-m').hidden = !done || sensors || !marked; for (const b of $('looks').children as unknown as HTMLButtonElement[]) { b.setAttribute('aria-pressed', String(b.dataset.look === looking)); b.disabled = !!got && !windowOf(b.dataset.look as Look, got); }
     if (sensors) {
       cursor = el('line', { y1: top, y2: H - b, class: 'cursor' }) as SVGLineElement; dot = el('circle', { r: 4, class: 'dot' }) as SVGCircleElement; const hide = (v: boolean) => { cursor.style.display = v ? 'none' : ''; }, R = r + 18; chart.at = () => null;
@@ -716,10 +716,12 @@ function start() {
   const cool = () => mode === 'range' && wide && !scaled && t < -0.3 && folkMany() > 0;
   const soak = () => (mode === 'studio' ? 20 : (heat?.tempC ?? temp())), span = (): [number, number] => cool() ? coolSpan(soak()) : [Math.min(wide ? -20 : mode === 'range' ? 0 : 10, soak() - (wide || mode === 'range' ? 20 : 10)) /* the case scale begins below the air on the range, or the yard is black */, wide ? 3000 : Math.max(150, 50 * Math.ceil(((mode === 'studio' ? bench : heat)?.bondPeak ?? 0) / 50))];
   // ---- sensors: places on the motor where the computed temperature is read ----
+  /** T6 has the heat that spreads in the closure where the stress of this firing was worked out, and else the heat model of one wall, and then it says so. */
+  const t6 = () => (mode === 'range' && firing ? spreadMetal.get(firing) : undefined), t6Say = () => `T6 is in one dimension: ${oneWallOff(mode === 'studio' ? D : shotDesign()).short}.`; let way6 = '';
   interface Probe { key: string; name: string; x: number; r: number; th: number; read(h: Heat, t: number, n: Readonly<Float32Array>): number }
   let probes: Probe[] = [], probesOf: MotorDesign | null = null;
   const setProbes = (d: MotorDesign) => {
-    if (probesOf === d) return; probesOf = d; const deg = Array.from({ length: 56 }, (_, i) => 118 + i), w = webToCase(d.port, grainOd(d) / 2, deg.map((a) => (a * Math.PI) / 180)), tip = deg[w.indexOf(Math.min(...w))], gap = d.port.kind === 'circular' ? tip + 30 : deg[w.indexOf(Math.max(...w))], { path, throatX, exitX } = nozzlePath(d), x0 = path[0][0];
+    if (probesOf === d) return; probesOf = d; way6 = oneWallOff(d).way; const deg = Array.from({ length: 56 }, (_, i) => 118 + i), w = webToCase(d.port, grainOd(d) / 2, deg.map((a) => (a * Math.PI) / 180)), tip = deg[w.indexOf(Math.min(...w))], gap = d.port.kind === 'circular' ? tip + 30 : deg[w.indexOf(Math.max(...w))], { path, throatX, exitX } = nozzlePath(d), x0 = path[0][0];
     const noz = nozzleStations(d), row = (x: number) => Math.round(((x - x0) / (exitX - x0)) * (STATIONS - 1)), inNozzle = (x: number, deep: number) => { const v = Math.min(DEPTHS - 1, (deep / 60) * (DEPTHS - 1)), i = Math.min(DEPTHS - 2, Math.floor(v)), j = row(x) * DEPTHS + i; return (_: Heat, _t: number, n: Readonly<Float32Array>) => n[j] + (v - i) * (n[j + 1] - n[j]); }, rad = (a: number) => (a * Math.PI) / 180, star = d.port.kind !== 'circular' && !isLoose(d), points = d.port.kind === 'slots' ? ['over a slot', 'between slots'] : d.port.kind === 'drawn' ? ['over an arm', 'between arms'] : ['over a tip', 'between tips'];
     const s = segmentsOf(d), half = d.grainLength / 2, dome = domeOf(d), nearest = (a: number[], x: number) => a.reduce((p, q) => (Math.abs(q - x) < Math.abs(p - x) ? q : p)), piece = (i: number) => -half + i * (s.each + s.gap), on = (key: string, name: string, x: number, r: number, th: number): Probe => ({ key, name, x, r, th, read: (h, t) => h.outside(t, x, th) });
     const x1 = nearest(Array.from({ length: s.n }, (_, i) => piece(i) + s.each / 2), 0.2 * half), x2 = s.n > 1 ? nearest(Array.from({ length: s.n - 1 }, (_, i) => piece(i + 1) - s.gap / 2), -0.29 * half) : s.ends ? half - 4 * (d.caseOd / 200) : -0.29 * half; // T2 is where the insulation is bare, if there is such a place
@@ -727,8 +729,8 @@ function start() {
     probes = [
       on('t1', `T1 case${star ? `, ${points[0]}` : s.n > 1 ? ', over the charge' : ''}`, s.n > 1 ? x1 : (s.ends ? -0.2 : 0.2) * half, d.caseOd / 2, rad(tip)), on('t2', `T2 case${s.n > 1 ? ', over a gap' : s.ends && d.port.kind !== 'sticks' ? ', at the burning end' : star ? `, ${points[1]}` : ''}`, x2, d.caseOd / 2, rad(gap)),
       { key: 't3', name: `T3 throat insert, ${deep} mm deep`, x: throatX, r: d.throatD / 2 + deep, th: rad(100), read: inNozzle(throatX, deep) }, { key: 't4', name: 'T4 exit cone, outside', x: xc, r: wallAt(path, xc) + skin, th: rad(125), read: inNozzle(xc, skin) }, on('t5', 'T5 front dome', dome.x - dome.depth * Math.sin(0.5), (d.caseOd / 2) * Math.cos(0.5), rad(98)),
-      // in one dimension, from the throat outwards; nothing loads this metal while it is hottest, so it is only told
-      { key: 't6', name: 'T6 closure, behind the throat', x: throatX, r: noz[row(throatX)].r! + noz[row(throatX)].layers.slice(0, -1).reduce((a, l) => a + l.t, 0), th: rad(112), read: (h, t) => h.behind?.at(t) ?? h.tempC },
+      // nothing loads this metal while it is hottest, so it is only told
+      { key: 't6', name: 'T6 closure, behind the throat', x: throatX, r: noz[row(throatX)].r! + noz[row(throatX)].layers.slice(0, -1).reduce((a, l) => a + l.t, 0), th: rad(112), read: (h, t) => (t6() ?? h.behind)?.at(t) ?? h.tempC },
     ];
   };
   const cube = makeCube($('cube'), (from) => { hereDir = from; hereLens = LONG_LENS; eye.go(viewOf('studio.here'), 0.5); seat = 'studio.here'; marks(); });
@@ -783,7 +785,7 @@ function start() {
   const tags = $('tags'), tagEls = ['t1', 't2', 't3', 't4', 't5', 't6'].map((k) => { const e = h('div', { className: `tag ${k}` }, h('i'), h('span')); tags.append(e); return e; }), at3 = new THREE.Vector3();
   const drawTags = () => {
     tags.hidden = !sensors; if (!sensors) return; setProbes(mode === 'studio' ? D : shotDesign()); const F = mode === 'studio' ? studio : range, hot = mode === 'studio' ? bench : heat, at = mode === 'studio' ? webT : Math.max(0, t), n = F.field.nozzle, W = stage.clientWidth, H = stage.clientHeight; if (mode === 'studio') studio.root.updateMatrixWorld(); const laid: number[][] = []; // where the words of the others stand
-    probes.forEach((p, i) => { at3.set(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)); F.toWorld(at3).project(cam); const e = tagEls[i], off = at3.z > 1 || Math.abs(at3.x) > 1.05 || (mode === 'range' && range.burst); e.style.display = off ? 'none' : ''; if (off) return; const x = (at3.x / 2 + 0.5) * W, y = (0.5 - at3.y / 2) * H; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; const s = `${p.name} `, v = `${(hot ? p.read(hot, at, n) : temp()).toFixed(0)} °C`.replace('-', '−'), left = x > W - px(p.key === 't3' ? 250 : 215); e.classList.toggle('left', left);
+    probes.forEach((p, i) => { at3.set(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)); F.toWorld(at3).project(cam); const e = tagEls[i], off = at3.z > 1 || Math.abs(at3.x) > 1.05 || (mode === 'range' && range.burst); e.style.display = off ? 'none' : ''; if (off) return; const x = (at3.x / 2 + 0.5) * W, y = (0.5 - at3.y / 2) * H; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; const s = `${p.name} `, T = hot ? p.read(hot, at, n) : temp(), v = `${T.toFixed(0)} °C${p.key === 't6' && hot && T > hot.tempC + 5 && !t6() ? `, ${way6}` : ''}`.replace('-', '−'), left = x > W - px(p.key === 't3' ? 250 : 215); e.classList.toggle('left', left);
       const w = px(22 + 6.7 * (s + v).length), beside = left || p.key === 't2' ? x - px(14) - w : x + px(14), x0 = Math.max(px(4), Math.min(W - w - px(4), beside)); e.style.setProperty('--dx', `${(x0 - beside).toFixed(0)}px`); // the words stay in the picture
       if (p.key !== 't3') { const y0 = y + px(12); let y1 = y0; for (const [a, b, c] of [...laid].sort((m, k) => m[2] - k[2])) if (x0 < b && x0 + w > a && y1 < c + px(26) && y1 + px(26) > c) y1 = c + px(26); laid.push([x0, x0 + w, y1]); e.style.setProperty('--dy', `${(y1 - y0).toFixed(0)}px`); }
       const q = e.lastChild as HTMLElement; if (q.textContent !== s + v) q.replaceChildren(s, h('b', { className: 'n' }, v)); });
@@ -872,7 +874,7 @@ function start() {
   $('b-guest-copy').onclick = () => guest && copyGuest(guest); $('b-guest-list').onclick = () => guest && (guest.duel ? guest.duel() : board.visit(guest));
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=shot]')) r.onchange = () => setShot(r.value as Shot);
   $('b-hurry').onclick = () => setRush(!rush);
-  $('b-skip').onclick = () => { skip = true; range.settle(); $('b-fire').focus({ preventScroll: true }); $('b-skip').hidden = true; verdict('', ''); wide = false; if (view !== 'ir') setView('ir'); legend(); aimAt('range.close'); if (!sensors) toggleSensors(true); };
+  $('b-skip').onclick = () => { skip = true; range.settle(); $('b-fire').focus({ preventScroll: true }); $('b-skip').hidden = true; verdict('', ''); wide = false; if (view !== 'ir' && !inMetal.on) setView('ir'); /* who looks at the stress sees there how it changes as the heat spreads */ legend(); aimAt('range.close'); if (!sensors && !inMetal.on) toggleSensors(true); /* but for T6 the sensors read the heat model, in which the case gets no heat from the closure: beside the stress view that would be a second answer */ };
   const showVal = (id: string, f: (v: number) => string) => { const e = $<HTMLInputElement>(id), out = $(`${id}-o`), go = () => { out.textContent = f(+e.value); }; e.addEventListener('input', go); go(); return go; };
   let rainy = false; const world = () => { const w = { hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind'), rain: $<HTMLSelectElement>('w-sky').value === '1' }; rainy = w.rain; yard?.setWorld(w); sound.world(w.hour, w.wind, w.rain); };
   /** The words under the number boxes go with the next thing that is done. */
@@ -1089,7 +1091,7 @@ function start() {
       if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; label($('b-play'), 'Play', 'play'); } setBurn(v); }
       if (studio.step(dt)) busy = true; if (Math.abs(1.05 - expo) > 2e-3) { expo += (1.05 - expo) * 0.2; busy = true; }
     } else {
-      if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
+      if (skip && firing) { const to = Math.max(firing.burnTime + COOL, inMetal.on ? inMetal.until : 0) /* a large motor is hottest inside after that */; speedTo = t < to ? 1 + Math.min(59, Math.max(14, (to - firing.burnTime) / 20)) * Math.min(1, (t - firing.burnTime) / 12) : 0; }
       const hot = firing && t > -20 && !ended() ? 'yes' : ''; if ((document.body.dataset.hot ?? '') !== hot) document.body.dataset.hot = hot; if (hotWas !== hot) { hotWas = hot; blueBatch(); } const canRush = rushable(); if ($('b-hurry').hidden === canRush) { $('b-hurry').hidden = !canRush; if (!canRush && rush) setRush(false); } if (rush && !skip) speedTo = paceAt(firing!, t, gone() ? [gone()!.t] : []);
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed, fast = !skip && speed > 1.05; t += h; if (firing) autoScale(!!heat && !firing.burst && t > firing.burnTime + 1);
       const heard = breathe(), dist = heard.dist, before = range.scene.children.length, hit = range.step(h, t, firing, Fref(), calm, heat, fast ? dt : h);
