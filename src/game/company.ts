@@ -13,7 +13,7 @@ import { knownTo } from '../lib/game/next.ts';
 import { againstOf, sayRecord } from '../lib/game/rivals.ts';
 import { spentOnThings } from '../lib/game/workshop.ts';
 import { sizeGift } from '../lib/game/gifts.ts';
-import { COMPANY_KEY, ROWS, SIZES, bankSays, bestOf, booksOf, broughtOf, countAt, lossOf, growthOf, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money, keptOf } from '../lib/game/company.ts';
+import { COMPANY_KEY, ROWS, SIZES, EARLY_LOSS, IN_DEBT, bankSays, bestOf, booksOf, broughtOf, countAt, lossOf, growthOf, incomeOf, ledgerOf, madeFor, netOf, payOf, pounds, readCompany, readMark, sayDay, sayWeek, standings, titleOf, weekOf, type Best, type Company, type Entry, type Money, keptOf } from '../lib/game/company.ts';
 import type { Order } from '../lib/game/contract.ts';
 import type { Room } from '../lib/game/livery.ts';
 import { oneIn } from '../lib/game/making.ts';
@@ -76,11 +76,11 @@ function makeFirm() {
   /** GAME: how many delivered contracts count as the first ones of a company. */
   const EARLY = 2;
   /** What a delivery came to, for the debrief. `one`: the cost of one motor as the bid said it, which the batch seldom costs to the pound. */
-  const line = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, m: Money, one?: number) => {
+  const line = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, m: Money, one?: number, told = false) => {
     const books = ledgerOf(career()).find((e) => e.code === o.code)?.money, stands = !books || books.when === m.when, net = netOf(m), brought = broughtOf(m, one), note = stands ? (m.taken ? '' : 'Deliver the contract after all, and this loss goes out of the books.') : `The books keep one delivery for each contract, the one with the best score. For this contract that is the one of ${short(books!.when)}, with a result of ${pounds(netOf(books!))}.`;
     const loss = lossOf(m, career().done.length <= EARLY); // the first orders of a company are small, and a loss there is normal: the line is not red, and says what brings a profit
     const sum = /^(.*?)(£[\d,]+)(.*)$/.exec(brought.head), fig = h('span', { className: 'n' }, sum?.[2] ?? ''); if (sum && net) countTo(fig, 0, Math.abs(net), (v) => (v === Math.abs(net) ? sum[2] : pounds(10 * Math.round(v / 10))), countAt); // the result runs up as it is read: money that arrives, or goes
-    return h('div', { className: 'co-line' }, h('p', {}, h('b', { className: net < 0 && !loss.mild ? 'bad' : '' }, ...(sum ? [sum[1], fig, sum[3]] : [brought.head])), ` ${brought.why}`, ...(loss.tip ? [h('span', { className: 'profit', 'data-k': 'profit' }, ` ${loss.tip}`)] : []), ...(note ? [` ${note}`] : [])), h('button', { type: 'button', textContent: 'Statement', onclick: () => statement({ code: o.code, title: o.title, customer: o.customer, level: o.level, when: m.when, money: m, total: m.total, medal: null }, note) }));
+    return h('div', { className: 'co-line' }, h('p', {}, h('b', { className: net < 0 && !loss.mild ? 'bad' : '' }, ...(sum ? [sum[1], fig, sum[3]] : [brought.head])), ` ${brought.why}`, ...(told && loss.tip ? [loss.mild ? ` ${EARLY_LOSS}` : ''] : loss.tip ? [h('span', { className: 'profit', 'data-k': 'profit' }, ` ${loss.tip}`)] : []), ...(net < 0 && booksOf(career()).result < 0 ? [` ${IN_DEBT}`] : []), ...(note ? [` ${note}`] : [])), h('button', { type: 'button', textContent: 'Statement', onclick: () => statement({ code: o.code, title: o.title, customer: o.customer, level: o.level, when: m.when, money: m, total: m.total, medal: null }, note) }));
   };
 
   // ---- the accounts ----

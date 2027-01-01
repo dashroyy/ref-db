@@ -49,7 +49,7 @@ export function ranked(b: Bill, qty: number): CostRow[] {
 /** `saves`: £ for one motor, as the page rounds it. `points`: what the bid gains on paper with it, in tenths. `kind`: the choice, for the list that opens. */
 export interface Saving { word: string; option: string; to: Place; saves: number; points: number }
 /** The choices of the motor that a row of the bill hangs on. The shapes of the port and of the nozzle are left out: they are chosen for the thrust, not for the price. */
-const TRIED = ['caseMat', 'insul', 'zones', 'mount', 'propellant', 'insert', 'coneMat', 'joint', 'closureMat', 'sealMat'];
+export const TRIED = ['caseMat', 'insul', 'zones', 'mount', 'propellant', 'insert', 'coneMat', 'joint', 'closureMat', 'sealMat'];
 export function* savingSteps(d: MotorDesign, bb: BurnBack, t: Terms, charge: number, most = 12): Generator<void, Saving | null> {
   const o = t.order; if (!o) return null; const p = planOf(d, bb, t), bare = (e: MotorDesign) => billOf(e, massOf(e, charge).parts, charge, t.qty, undefined, t.floor).one, base = bare(d), now = worthOf(o, bidFrom(massOf(d, charge).total, p));
   const all: { word: string; option: string; to: Place; of: () => MotorDesign; by: number }[] = [];

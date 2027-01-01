@@ -9,7 +9,7 @@ import { pens } from './scene.ts';
 import { phone } from './size.ts';
 
 /** A number with its name, and the change as text, or ''. */
-export interface Fact { name: string; value: string; by: string }
+export interface Fact { name: string; value: string; by: string; /** In amber: it costs more than the customer pays. */ warn?: boolean }
 const HIGH = 54; // of the drawing, in CSS pixels
 /** How many pixels a millimetre gets. It stays while a size is moved, so that a longer motor looks longer, until the motor no longer fits or has become small. */
 export const scaleOf = (d: MotorDesign, w: number, was: number) => { const o = overall(d), most = Math.min((w - 28) / o.length, (HIGH - 8) / o.dia); return was > 0 && was <= most && was > 0.72 * most ? was : most; };
@@ -21,7 +21,7 @@ export function makeMini(stage: HTMLElement, rows: HTMLElement, hooks: { wanted(
   const draw = () => {
     due = 0; if (box.hidden || !d) return; const w = canvas.clientWidth || innerWidth, r = Math.min(3, devicePixelRatio || 1), g = canvas.getContext('2d')!; canvas.width = Math.round(w * r); canvas.height = Math.round(HIGH * r); g.setTransform(r, 0, 0, r, 0, 0); k = scaleOf(d, w, k);
     if (before) { g.globalAlpha = 0.75; line(g, before, w); g.globalAlpha = 1; } pens(g, 0, 1).motor(d, { x: w / 2, y: HIGH / 2, k, burn: null, lit: lit ? [lit] : undefined, hush: 0.6 });
-    dl.replaceChildren(...facts.map((f) => h('span', {}, h('small', {}, f.name), h('b', {}, f.value), h('i', {}, f.by))));
+    dl.replaceChildren(...facts.map((f) => h('span', {}, h('small', {}, f.name), h('b', { className: f.warn ? 'warn' : '' }, f.value), h('i', {}, f.by))));
   };
   const soon = () => { if (!due && !box.hidden) due = requestAnimationFrame(draw); };
   /** Wanted: on a phone that stands upright, at the bench, with the sizes in sight and the picture out of it. */

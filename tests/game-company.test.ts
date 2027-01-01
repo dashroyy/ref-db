@@ -80,7 +80,7 @@ test('the report says why the batch did not cost its motors × the cost of one',
   const less = { ...m({}).bill, redone: 1200 }; assert.match(broughtOf(m({ bill: less }), one).why, /The batch cost £760 less than 8\u00a0×\u00a0£17,050, because less work was done again in the shop than on average\.$/); assert.match(broughtOf(m({ bill: less, taken: false }), one).why, /^A batch that is sent back pays nothing, and this one cost £135,640 to make\. The batch cost £760 less than/);
   const even = { ...m({}).bill, redone: 1930 }; assert.ok(!/shop/.test(broughtOf(m({ bill: even }), one).why), 'as planned to £2: nothing to say'); assert.ok(!/shop/.test(broughtOf(m({ bill: { ...even, redone: 1948 } }), one).why), '£20 more, where the rounded numbers of the page are £20 less: that is rounding, and no work');
   assert.match(broughtOf(m({})).why, /the batch cost £138,040, £3,600 of it for work done again in the shop, and a new motor/, 'without the cost of one: how much of it was done again');
-  const page = readFileSync(new URL('../src/game/rack.ts', import.meta.url), 'utf8'); assert.match(page, /firm\(\)\.line\(lot\.order, out\.money, s\.lines\.find\(\(l\) => l\.key === 'cost'\)\?\.yours\)/, 'the report gives the line the cost of one of the bid');
+  const page = readFileSync(new URL('../src/game/rack.ts', import.meta.url), 'utf8'); assert.match(page, /firm\(\)\.line\(lot\.order, out\.money, s\.lines\.find\(\(l\) => l\.key === 'cost'\)\?\.yours, !!out\.loss\)/, 'the report gives the line the cost of one of the bid');
 });
 
 test('an order counts once in the books, with its best result, and cannot be farmed', () => {
