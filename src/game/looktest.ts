@@ -70,7 +70,7 @@ import { makeNames } from './callouts.ts';
 import { makePrintBox } from './printbox.ts';
 import { makeSheet } from './datasheet.ts';
 import { makeDims } from './dims.ts';
-import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, smoothed, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
+import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, smoothed, STEPS, topStep, type Inset, type Rect, type V3 } from '../lib/game/view.ts';
 import { nearer, standScale, wantsFigure } from '../lib/game/site.ts';
 import { onShow, staysWide } from '../lib/game/theatre.ts';
 import { SEEN, exposureAt, seatLook } from '../lib/game/seen.ts';
@@ -161,6 +161,8 @@ import { COOL, DEPTHS, STATIONS, bareCase, gasTemp, heatOf, webToCase, type Heat
 import { wearIndex } from '../lib/game/erosion.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
+/** One calm message with a way on, for what the game cannot get past by itself. It stands in the page (index.astro), where it works also when this file does not come. */
+const mishap = (kind: 'card' | 'start' | 'stuck', e: unknown) => (window as unknown as { mishap(kind: string, detail: unknown): void }).mishap(kind, e);
 
 const QUALITY = {
   low: { px: 1, samples: 0, bloom: true, ao: false, mirror: false, mirrorSize: 256, steps: 18, density: 0.6, fireShadow: false, shadow: false, ...EFFECTS.low },
@@ -192,7 +194,7 @@ function start() {
   const M = makeMaterials(), env = studioEnvironment(renderer), studio = makeStudio(LOOK_MOTOR, M, env), sound = makeSound(readVolumes((() => { try { return localStorage.getItem(VOLUME_KEY); } catch { return null; } })())), stress = makeStress(studio.root, $('marks'));
   // the stress and the strain of the solid model: on the bench under a pressure that the player sets, and on the range live with the firing
   const strain = makeStrainView(studio.root, $('marks'), document.body.dataset.site ?? '/', () => refit()), fea = () => stress.on || strain.on, inMetal = makeLiveView(stage, document.body.dataset.site ?? '/', { parts: (k) => yard?.setModel(inMetal.group, k), wake: () => { if (mode === 'range') wake(1); }, fits: () => { if (mode === 'range') refit(); } });
-  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', weak = /swiftshader|llvmpipe|basic render/i.test(gpu) || innerWidth < 800;
+  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown', highest: Q = topStep(gpu, innerWidth, innerHeight, matchMedia('(pointer: coarse)').matches), weak = highest === 'low';
   // the range is built when something first asks for it, or bit by bit while the player rests at the bench: all of it at once holds the page for half a second on a good computer, and for some seconds on a phone
   let yard: Yard | null = null, ready = false, working = false, rising: Steps<void> | null = null; // ready: all of it stands. working: one of its steps is running, and may ask for the range itself
   const raise = function* (): Steps<void> {
@@ -278,11 +280,11 @@ function start() {
   let pace: ReturnType<typeof makePace> | null = null;
   // What Automatic has come down to on this graphics card is where the next visit begins, or each one would start with some slow seconds. After two weeks it tries again from the top, and so it does when the player chooses Automatic, or with a much larger or smaller window
   const LOW_KEY = 'refdb-motor-pace', span_ = () => Math.round(Math.log2(Math.max(1, innerWidth * innerHeight * devicePixelRatio ** 2))), noteLow = (v: Q | null) => { try { if (v) localStorage.setItem(LOW_KEY, JSON.stringify({ q: v, rough, gpu, wide: span_(), at: Date.now() })); else localStorage.removeItem(LOW_KEY); } catch { /* private window */ } };
-  const lowered = (): Q | null => { try { const s = JSON.parse(localStorage.getItem(LOW_KEY) ?? 'null'); if (!s || !(s.q in QUALITY) || s.gpu !== gpu || s.wide !== span_() || Math.abs(Date.now() - s.at) > 14 * 864e5) return null; rough = !!s.rough; return s.q as Q; } catch { return null; } };
+  const lowered = (): Q | null => { try { const s = JSON.parse(localStorage.getItem(LOW_KEY) ?? 'null'); if (!s || !(s.q in QUALITY) || s.gpu !== gpu || s.wide !== span_() || Math.abs(Date.now() - s.at) > 14 * 864e5) return null; rough = !!s.rough; return STEPS[Math.min(STEPS.indexOf(s.q), STEPS.indexOf(highest))]; } catch { return null; } };
   // The picture of a phone is small, and at one pixel to a point it is blurred three times over. So Automatic gives a small picture more pixels, up to what the lowest quality draws in a laptop's window. rough: that was too much for this one
   let rough = false; const SMALL = 5e5, sharp = (w: number, h: number, most: number) => Math.min(devicePixelRatio || 1, pace && !rough ? Math.max(most, Math.min(2, Math.sqrt(SMALL / Math.max(1, w * h)))) : most);
   const tellQuality = () => { $<HTMLSelectElement>('quality').value = pace ? 'auto' : q; num('q-auto', pace ? `Automatic (${names[q]})` : 'Automatic'); num('q-note', !pace ? 'Your choice is kept for the next visit.' : pace.heldAt ? `Your screen draws about ${Math.round(1000 / pace.heldAt)} pictures a second, whatever the quality.` : q !== pace.first ? `Lowered from ${names[pace.first]}, because the picture was not smooth. Choose another quality to keep it.` : 'Automatic lowers the quality when the picture is not smooth.'); };
-  const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; const top: Q = weak ? 'low' : 'ultra', low = own_ || remember ? null : lowered(); if (remember) { noteLow(null); rough = false; } pace = own_ || manual ? null : makePace(low ?? top, 60, top); q = own_ ? (v as Q) : manual ? top : (low ?? top); if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
+  const setQuality = (v: string | null, remember = false) => { const own_ = v && v in QUALITY; const top = highest, low = own_ || remember ? null : lowered(); if (remember) { noteLow(null); rough = false; } pace = own_ || manual ? null : makePace(low ?? top, 60, top); q = own_ ? (v as Q) : manual ? top : (low ?? top); if (remember) try { if (own_) localStorage.setItem(Q_KEY, q); else localStorage.removeItem(Q_KEY); } catch { /* private window */ } tellQuality(); };
   /** Shade close to things (shade.ts), for the two higher qualities: at the bench the contact only, at the range the soft shadows too. */
   const shades: { studio?: Shade; range?: Shade; hall?: Shade } = {}, shadeOf = (m: typeof mode | 'hall'): Shade | null => { const on = QUALITY[q].ao; if (on) shades[m] ??= m === 'hall' ? makeShade(hallView.hall!.scene, hallView.hall!, true) : m === 'studio' ? makeShade(studio.scene) : makeShade(theRange().scene, theRange(), true); for (const s of Object.values(shades)) s.setOn(on); return on ? shades[m]! : null; };
   // The buffers and the effects of the picture are made once and stay. At Ultra on a wide screen one set takes several hundred MB on the graphics card, so nothing of it may be left behind when the tab, the size or the quality changes.
@@ -1093,7 +1095,8 @@ function start() {
     if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (hallView.on) hallView.hall!.draw(renderer, cam); if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } compose(); meter.show(view === 'ir' ? hover : null, composer.renderTarget2, stage.clientWidth, stage.clientHeight); drawTags(); tellBar(); if (mode === 'studio' && !hallView.on) { cube.turn(cam); drawDims(); drawNames(); chief_.label(studio.beside, studio.body.x0, D.caseOd / 2000, (x, y) => onScreen(x, y, 0)); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); strain.mark(cam, stage.clientWidth, stage.clientHeight); } if (mode === 'range') inMetal.mark(cam, stage.clientWidth, stage.clientHeight); } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
-  const tick = () => {
+  let stuck = 0; const tick = () => { try { pulse(); stuck = 0; } catch (e) { was = performance.now(); if (!stuck++) console.error(e); if (stuck === 20) mishap('stuck', e); } }; // one fault must not end the loop, as it would inside three.js: most pass with the next picture. If they do not, the player is told
+  const pulse = () => {
     if (flyFrame) { const now = performance.now(), dt = Math.min(0.1, (now - was) / 1000); was = now; drew = false; if (!document.hidden) flyFrame(dt); return; }
     if (rack.on || guide.film.on) { tellBar(); was = performance.now(); drew = false; pace?.rest(); return; } // the batch covers the picture
     const now = performance.now(), ms = now - was, dt = Math.min(0.1, ms / 1000), run = drew; was = now; drew = false; if (document.hidden) { pace?.rest(); return; }
@@ -1235,5 +1238,5 @@ function start() {
 }
 
 // The page shows an outline of the motor first, and then the work starts
-const begin = () => { try { start(); } catch (e) { console.error(e); $('fail').hidden = false; document.body.dataset.ready = 'failed'; } };
+const begin = () => { try { start(); } catch (e) { const card = /WebGL/i.test(String(e)) || !document.createElement('canvas').getContext('webgl2'); document.body.dataset.ready = 'failed'; mishap(card ? 'card' : 'start', e); } };
 if (document.hidden) begin(); else requestAnimationFrame(() => setTimeout(begin, 0));

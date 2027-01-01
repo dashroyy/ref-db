@@ -28,6 +28,12 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <Count />
+    <style is:inline>
+      /* The one message that has to be readable without the sheet of the game (see #mishap below). No tokens here: they live in the sheet */
+      #mishap { position: fixed; z-index: 90; left: 50%; bottom: 12px; transform: translateX(-50%); box-sizing: border-box; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; margin: 0; padding: 16px 18px; background: #26282a; color: #e9eae7; border: 1px solid #5f6367; border-left: 3px solid #e8b14a; border-radius: 3px; box-shadow: 0 16px 48px rgb(0 0 0 / 0.6); font: 400 15px/1.45 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif; text-align: left; outline: 0; } #mishap[hidden] { display: none; }
+      #mishap.whole { top: 50%; bottom: auto; transform: translate(-50%, -50%); box-shadow: 0 0 0 200vmax #17181a; } #mishap h2 { margin: 0 0 6px; font-size: 19px; line-height: 1.2; font-weight: 600; } #mishap p { margin: 0 0 12px; } #mishap #mishap-s { margin: 10px 0 0; color: #b4b7ba; } #mishap #mishap-s:empty { display: none; }
+      #mishap div { display: flex; flex-wrap: wrap; gap: 8px; } #mishap button { font: 500 15px/1.2 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif; min-height: 44px; padding: 8px 14px; color: #e9eae7; background: #45484c; border: 1px solid #0b0c0d; border-radius: 2px; cursor: pointer; } #mishap button[hidden] { display: none; } #mishap #mishap-go { background: #3274ba; color: #fff; font-weight: 600; }
+    </style>
   </head>
   <body data-site={site} data-mode="studio">
     <script is:inline>
@@ -41,7 +47,48 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
         const is = { phone, low, compact: !phone && w <= 1240, wide: w >= 1680, vast: w >= 2500, short: !phone && h <= 820, tall: !phone && h >= 1060, touch }; for (const k in is) root.classList.toggle(k, is[k]);
         return { unit, auto };
       };
+      // An iPhone zooms into the page at every tap on a box with letters under 16 px, and does not zoom out again. With this it does not, and two fingers still zoom as the player likes
+      if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
       try { fitSize(localStorage.getItem('refdb-motor-size')); } catch { fitSize(null); } // a private window may not let us read
+    </script>
+    <div id="mishap" role="alertdialog" aria-labelledby="mishap-t" aria-describedby="mishap-p" tabindex="-1" hidden><h2 id="mishap-t"></h2><p id="mishap-p"></p><div><button type="button" id="mishap-go">Load the page again</button><button type="button" id="mishap-copy">Save a copy of your company</button><button type="button" id="mishap-new" hidden>Begin with a new company</button><button type="button" id="mishap-on" hidden>Go on</button></div><p id="mishap-s" role="status"></p></div>
+    <script is:inline>
+      // No dead page without a word. When the game cannot load, cannot start, stands still or meets a fault, one calm message says so and gives a way on. It stands here in plain script,
+      // with its looks written by hand, because it has to work when the code or the sheet of the game has not come. src/game/looktest.ts calls it too; tests/game-mishap.test.ts runs it.
+      (() => {
+        const part = Object.fromEntries([...document.querySelectorAll('#mishap [id]')].map((e) => [e.id, e])), $ = (id) => part[id], box = document.getElementById('mishap'), KEEP = (k) => (/^refdb-motor-[a-z0-9-]{1,40}$/.test(k) || k === 'refdb-found') && !/^refdb-motor-(picture|size|pace|sound|people|order)$/.test(k), FAILS = 'refdb-motor-fails';
+        const SAID = { // the title, what has happened, and what helps
+          load: ['The game did not load completely', 'A file is missing. The connection may have dropped for a moment. Load the page again to go on from what is here already.'],
+          slow: ['Still loading', 'The connection is slow. The game is about 1.6 MB, and your browser keeps it for the next visit. You can wait, or load the page again.'],
+          card: ['This browser cannot draw in 3D at the moment', 'The game needs the graphics card (WebGL 2). Close other tabs and load the page again. If that does not help, turn on “hardware acceleration” in the settings of the browser, or use another browser.'],
+          start: ['The game could not start', 'Something went wrong while it was being set up. Load the page again. If it happens again, save a copy of your company before you try anything else.'],
+          stuck: ['The picture stands still', 'The game has met a fault that it cannot get past. Load the page again: what you have done is kept.'],
+          fault: ['Something went wrong', 'If a key no longer answers, load the page again: what you have done is kept. You can also go on.'],
+        };
+        const read = () => { const all = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (KEEP(k)) all[k] = localStorage.getItem(k) ?? ''; } } catch { /* nothing is kept here */ } return all; };
+        const copy = () => { const entries = read(), when = new Date(); let name = 'Your company'; try { name = JSON.parse(entries['refdb-motor-company']).name || name; } catch { /* no name yet */ } // the same file as Settings makes (src/lib/game/companyfile.ts)
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ kind: 'rocket-engineer-simulator company', version: 1, saved: when.toISOString(), name, entries }, null, 1)], { type: 'application/json;charset=utf-8' })); a.download = `company-${when.toISOString().slice(0, 10)}.rocket.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); $('mishap-s').textContent = 'The copy is saved as a file. “Load a copy” in Settings reads it, here or on another device.'; };
+        const fails = (n) => { try { if (n !== undefined) sessionStorage.setItem(FAILS, String(n)); return Number(sessionStorage.getItem(FAILS)) || 0; } catch { return 0; } };
+        let now = '', hushed = false, early = null, at = 0, seen = 0; const hide = () => { box.hidden = true; now = ''; }, RANK = ['fault', 'slow', 'stuck', 'load', 'start', 'card'];
+        window.mishap = (kind, detail) => {
+          if (detail) console.error(detail); if ((hushed && kind === 'fault') || RANK.indexOf(kind) <= RANK.indexOf(now)) return; now = kind; const whole = ['load', 'start', 'card'].includes(kind), [title, text] = SAID[kind], has = Object.keys(read()).length > 0;
+          $('mishap-t').textContent = title; $('mishap-p').textContent = text; $('mishap-s').textContent = ''; $('mishap-copy').hidden = !has || kind === 'slow'; $('mishap-on').hidden = !['fault', 'slow'].includes(kind); $('mishap-on').textContent = kind === 'slow' ? 'Wait' : 'Go on';
+          $('mishap-new').hidden = !(has && kind === 'start' && fails(fails() + 1) > 1); /* only when loading again has not helped: what is kept here may be what it stumbles over */ box.className = whole ? 'whole' : ''; let open = [...document.querySelectorAll('dialog[open]')]; if (whole) { for (const d of open) try { d.close(); } catch { /* it had a fault of its own */ } open = []; for (const e of document.querySelectorAll('body > header, body > main')) e.inert = true; } (open.pop() ?? document.body).append(box); /* in the open window, for what is outside of it cannot be pressed */ box.hidden = false; if (whole) box.focus({ preventScroll: true });
+        };
+        document.addEventListener('close', (e) => { if (e.target.contains(box)) document.body.append(box); }, true); // the window goes, the message stays
+        $('mishap-go').onclick = () => location.reload(); $('mishap-copy').onclick = copy; $('mishap-on').onclick = () => { if (now === 'fault') hushed = true; hide(); };
+        $('mishap-new').onclick = () => { const b = $('mishap-new'); if (b.dataset.sure !== 'yes') { copy(); b.dataset.sure = 'yes'; b.textContent = 'Yes, begin again'; $('mishap-s').textContent = 'A copy of your company is saved as a file first. Look that you have it. Then press once more: the game begins with a new company, and “Load a copy” in Settings brings the old one back.'; return; } try { for (const k of Object.keys(read())) localStorage.removeItem(k); } catch { /* nothing was kept */ } fails(0); location.reload(); };
+        // what the browser reports: a file of the game that did not come, and a fault in the code of the game. Code of others in the page (an extension, the browser of another app) is not ours to speak of
+        const start = () => !document.body.dataset.ready, ours = (s) => (document.querySelector('script[type="module"][src]') ? /\/_astro\//.test(s) : !/-extension:|webkit-masked/.test(s)), real = (e) => e instanceof Error && !/^(Abort|NotAllowed|Network|Timeout|Security|QuotaExceeded|InvalidState|NotSupported)Error$/.test(e.name) && !/fetch|load failed|networkerror|importing a module|ResizeObserver/i.test(e.message);
+        addEventListener('error', (e) => {
+          const t = e.target; if (t && t !== window && t.tagName) { if (start() && ((t.tagName === 'SCRIPT' && t.type === 'module') || (t.tagName === 'LINK' && t.rel === 'stylesheet'))) window.mishap('load'); return; }
+          if (e.error && ours(`${e.filename} ${e.error.stack ?? ''}`)) { if (start()) early = e.error; else if (real(e.error)) window.mishap('fault'); }
+        }, true);
+        addEventListener('unhandledrejection', (e) => { if (!start() && real(e.reason) && ours(String(e.reason.stack ?? ''))) window.mishap('fault'); });
+        const watch = setInterval(() => { // until the game stands: a fault in its first seconds counts only if the game does not come after all
+          if (!start()) { clearInterval(watch); if (now === 'slow') hide(); if (document.body.dataset.ready === 'yes') fails(0); return; } at++; if (early && at - (seen ||= at) > 12) { clearInterval(watch); window.mishap('start'); } else if (at === 50) window.mishap('slow');
+        }, 500);
+      })();
     </script>
     <header>
       <a class="back" href={site} title="Back to the reference site">REF·DB</a>
@@ -172,7 +219,6 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
         <p id="trying" class="studio" hidden></p>
         <p id="count" class="n range"></p>
         <div id="lost" class="range" role="status" hidden></div>
-        <p id="fail" hidden>The 3D view could not start. Check that hardware acceleration is on in the browser.</p>
         </section>
         <details id="wall" class="make" open><summary>The wall and its flaws <small></small></summary></details>
         <details id="beside" class="sec studio bench" hidden></details>
@@ -258,7 +304,8 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   .phone { --label: 1.2rem; --text: 1.5rem; --small: 1.3rem; --big: 1.8rem; --strip: 2.8rem; --pad: 1.4rem; } .phone, .touch { --row: 4.4rem; --well: 4.4rem; --key: 4.4rem; } .wide { --l: 33rem; --r: 34rem; } .vast { --l: 38rem; --r: 38rem; } .compact { --l: 26.4rem; --r: 27rem; }
   .sheet { color-scheme: light; --field: var(--w0); --panel: var(--w2); --head: var(--w3); --line: var(--w5); --line2: var(--w8); --ink: var(--g4); --muted: var(--g10); --hover: var(--w4); --btn: var(--w3); --btn-up: var(--w4); --btn-down: var(--w5); --edge: var(--w8); --acc: #1b5a94; --on: #c5d6e6; --good: #1f6b36; --bad: #a8301b; --warn: #8a5a00; --bar: #44729c; --bar2: #a86422; --mk: #7a5b00; --c1: #b4501a; --ghost: var(--w8); --sheen: none; --danger-up: #ecd3cc; --danger: var(--bad); background: var(--panel); color: var(--ink); }
   * { box-sizing: border-box; min-width: 0; }
-  html, body { height: 100%; }
+  html, body { height: 100%; } html { overscroll-behavior: none; /* a pull at the top of the page would load it again, in the middle of a firing too */ -webkit-text-size-adjust: 100%; text-size-adjust: 100%; /* a phone on its side makes no text larger by itself */ }
+  :where(.phone, .touch) :where(button, summary, a, select, label) { touch-action: manipulation; } /* two quick taps on a key are two taps, and not a zoom */
   body { margin: 0; background: var(--app); color: var(--ink); font: 400 var(--text)/1.4 var(--ui); font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden; }
   body[data-mode='studio'] .range, body[data-mode='range'] .studio, [hidden], body[data-make='yes'] .bench, body:not([data-make='yes']) .make { display: none !important; }
   .sr { position: absolute; clip-path: inset(50%); }
@@ -439,7 +486,7 @@ const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   #spot { position: absolute; left: 0; top: 0; pointer-events: none; } #spot i { position: absolute; left: -0.9rem; top: -0.9rem; width: 1.8rem; height: 1.8rem; background: linear-gradient(var(--g20), var(--g20)) 50% 0 / 1px 0.5rem, linear-gradient(var(--g20), var(--g20)) 50% 100% / 1px 0.5rem, linear-gradient(var(--g20), var(--g20)) 0 50% / 0.5rem 1px, linear-gradient(var(--g20), var(--g20)) 100% 50% / 0.5rem 1px; background-repeat: no-repeat; } #spot span { position: absolute; left: 1.6rem; top: 0.8rem; padding: 0.1rem 0.6rem 0.2rem; white-space: nowrap; background: var(--app); border: 1px solid var(--g11); } #spot.left span { left: auto; right: 1.6rem; } #spot.up span { top: auto; bottom: 0.8rem; }
   .tag { position: absolute; left: 0; top: 0; font-size: var(--text); white-space: nowrap; } .tag i { position: absolute; left: -0.4rem; top: -0.4rem; width: 0.8rem; height: 0.8rem; border: 1px solid var(--g1); background: var(--c); box-shadow: 0 0 0 1px var(--g20); } .tag span { position: absolute; left: 1.4rem; top: 1.2rem; margin-top: var(--dy, 0); translate: var(--dx, 0) 0; background: var(--app); border: 1px solid var(--g11); border-top: 2px solid var(--c); padding: 0.1rem 0.8rem 0.2rem; } .tag.left span { left: auto; right: 1.4rem; } .tag.t3 span { top: -3.6rem; } .tag.t2 span { left: auto; right: 1.4rem; } .tag b { font-weight: 600; } .t1 { --c: #dd7a30; } .t2 { --c: #4a8fdf; } .t3 { --c: #b8930f; } .t4 { --c: #9a7be0; } .t5 { --c: #2f9e6e; } .t6 { --c: #cf5170; } #route-tag { --c: var(--g19); pointer-events: none; } #route-tag span { top: 1.8rem; }
   #keys { position: absolute; left: 50%; bottom: 1rem; translate: -50% 0; z-index: 2; background: var(--app); border: 1px solid var(--line2); padding: 0.4rem 1.2rem; font-size: var(--text); white-space: nowrap; pointer-events: none; opacity: 0; } #view:focus-visible ~ #keys { opacity: 1; }
-  #loading { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 1.4rem; color: var(--ink); background: var(--g5); } #loading svg { width: min(52rem, 74cqw); fill: none; stroke: var(--g14); stroke-width: 1.5; } #loading .in { stroke: var(--g11); } body[data-ready] #loading { display: none; } #fail { position: absolute; inset: 40% 10% auto; text-align: center; }
+  #loading { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 1.4rem; color: var(--ink); background: var(--g5); } #loading svg { width: min(52rem, 74cqw); fill: none; stroke: var(--g14); stroke-width: 1.5; } #loading .in { stroke: var(--g11); } body[data-ready] #loading { display: none; }
   #gone { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 1.2rem; padding: 2rem; text-align: center; color: var(--ink); background: var(--g5); } #gone[hidden] { display: none; }
   /* the cube turns with the camera, and each face is a view */
   #cube { --half: 2.7rem; position: absolute; right: 2.8rem; bottom: 2.8rem; width: calc(2 * var(--half)); height: calc(2 * var(--half)); pointer-events: none; } #cube div { position: absolute; inset: 0; transform-style: preserve-3d; } #cube button { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; justify-content: center; font: 600 var(--small) var(--title); letter-spacing: 0.05em; color: var(--g18); background: var(--g9); border: 1px solid var(--g14); border-radius: 0; backface-visibility: hidden; pointer-events: auto; } #cube button:hover, #cube button:focus-visible { background: var(--on-up); color: var(--g20); } #cube button:nth-child(3) { background: var(--g10); } #cube button:nth-child(3):is(:hover, :focus-visible) { background: var(--on-up); }
