@@ -117,7 +117,7 @@ export function raceOf(week: string, field: { id: string; flight: Flight; plan: 
  */
 export function raceField(week: string, rows: readonly Row[], seed: string, practice = false): { race: Race; all: Placed[] } {
   const race = raceOf(week, rows.map((r) => ({ id: r.id, flight: r.flight, at: r.at, plan: r.plan ?? (r.rival || (practice && !r.own) ? planFrom(seed, r.id) : 'safe') })), seed, practice), by = new Map(rows.map((r) => [r.id, r]));
-  return { race, all: ranked(race.rows.map(({ id, plan, paper, paperPlace, flight, happened }) => ({ ...by.get(id)!, flight, plan, paper, paperPlace, happened }))) };
+  const all = ranked(race.rows.map(({ id, plan, paper, paperPlace, flight, happened }) => ({ ...by.get(id)!, flight, plan, paper, paperPlace, happened }))); all.forEach((r, i) => { if (r.stands && !practice) [r.place, r.paperPlace] = r.stands; else if (!practice && i && all[i - 1].stands) r.place = Math.max(r.place, all[i - 1].place); }); return { race, all }; // more companies than were sent: the service has counted them all
 }
 /** A seed: 128 random bits. In a real race it is the service that draws it, once; the page draws its own for practice, and for a final without a service. */
 export const newSeed = () => [...crypto.getRandomValues(new Uint8Array(16))].map((v) => v.toString(16).padStart(2, '0')).join('');
