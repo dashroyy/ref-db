@@ -43,11 +43,11 @@ export const titleOf = (c: Company | null) => c?.name || UNNAMED;
 export const MARGIN = { least: 0.03, more: 0.07, all: 50 };
 /**
  * A fee for the design, £ for the whole contract, on top of what the motors pay: the work of a design is the same for two motors and for a hundred, and it grows with what is asked. By the level of a drawn order, and a tenth more
- * for each special demand. Game values, set on the 90 orders of levels 1 to 4 that the measuring runs delivered (w77): a motor as good as the rival's leaves about £26,000, £34,000, £58,000 and £100,000 at levels 1 to 4 (it left
- * £19,000, £17,000, £23,000 and £27,000 before there was a fee, so the hardest contracts paid no better than the easiest and a batch of two was not worth taking). FIRST: the first contract of all, so that the path its tour shows
+ * for each special demand. Game values, set on sixty drawn orders of each level: a motor as good as the rival's leaves about £280,000, £390,000, £580,000 and £970,000 at levels 1 to 4 (before there was a fee, and with batches a tenth as large, it left
+ * £19,000, £17,000, £23,000 and £27,000, so the hardest contracts paid no better than the easiest and a batch of two was not worth taking). FIRST: the first contract of all, so that the path its tour shows
  * (the wall to 1.0 mm, the X-ray of the charge) ends a little in the black and not £1,420 in the red. The campaign and the special contracts are written by hand and pay as they did.
  */
-export const FEE: Record<number, number> = { 1: 60000, 2: 140000, 3: 260000, 4: 600000 }, FEE_MORE = 0.1, FIRST_FEE = 30000; // ten times those of the batches before version 8, as the batches are
+export const FEE: Record<number, number> = { 1: 60000, 2: 180000, 3: 280000, 4: 600000 }, FEE_MORE = 0.1, FIRST_FEE = 30000; // ten times those of the batches before version 8, as the batches are
 /** The scale of the money. Since version 8 of the contracts a batch is ten times as large, and so is every sum; books, machines and prizes from before are multiplied by ten when they are read, once: what is written carries this number. */
 export const MONEY = 8, TENFOLD = 10;
 /** The fee of an order, by its code: a drawn one of levels 1 to 4, or the first contract. 0 for every other, and for whatever has no code. */
