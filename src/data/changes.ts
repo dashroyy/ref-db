@@ -15,9 +15,12 @@ export interface Change {
   side?: 'unsafe' | 'safe';
 }
 
-const J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
+const J3 = '2027-01-01', J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: J3, side: 'unsafe', pages: ['motor/insulation', 'motor/hardware'], title: 'Insulation of a bare steel case, which cools slowly after the burn',
+    before: 'The examples let the case glow like a dark surface, with an emissivity of 0.85. One thickness of insulation had to be 9.5 mm, and with two it was 10.2 mm at the gap. The impulse was 74.3 and 85.5 kN·s, a gain of 15%. On the hardware page a thin part of 2 mm lost 2.5% of the motors.',
+    now: 'Turned steel without paint has 0.21, so it gives off less heat and gets hotter after the burn. It needs 10.4 mm, or 11.3 mm at the gap. The impulse is 72.5 and 84.8 kN·s, a gain of 17%, and the loss is 3.2%. A painted case stays cooler.' },
   { date: J2, pages: ['motor/transient-thermal'], title: 'Emissivity of bare metals and of graphite for an infrared camera',
     before: 'The table gave 0.14 for steel, 0.15 for Inconel, 0.25 for titanium and 0.85 for graphite. The values for Inconel, titanium and graphite had no source, and every metal counted as machined.',
     now: '0.21 for turned steel, stainless steel and Inconel, 0.15 for titanium and 0.83 for graphite, each with its source. New rows give coated aluminium and magnesium, dark steel, molybdenum, wound fibre and fine-grained graphite. Rolled sheet has about 0.8 times the value of a turned surface, and a printed skin about 1.5 times.' },
