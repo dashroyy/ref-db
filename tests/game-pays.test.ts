@@ -11,11 +11,13 @@ import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { choiceOf, choicesOf } from '../src/lib/game/options.ts';
 import { makeOrder, startFor } from '../src/lib/game/orders.ts';
 import { lostOf } from '../src/lib/game/path.ts';
-import { paidLead, paidRows, paidSays, paysOf, type Way } from '../src/lib/game/pays.ts';
+import { paidLead, paidRows, paidSays, paysOf, turnTo, type Way } from '../src/lib/game/pays.ts';
 import { placesIn } from '../src/lib/game/places.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
 import { tally } from '../src/lib/game/score.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
+import { bigInList, bigStep } from '../src/lib/game/bigstep.ts';
+import { swap } from '../src/lib/game/swap.ts';
 
 const at = (d: MotorDesign, ...to: [string, number][]) => to.reduce((e, [k, v]) => setField(e, k, v), d);
 /** Every row that is named for this motor, followed: the offer is worth more, the lines are met, and the batch is no likelier to come back. Returns the ways, or null for a motor that misses a line. */
@@ -26,11 +28,14 @@ function followed(o: Order, d: MotorDesign, say: string): Way[] | null {
     const b2 = burnBackOf(w.d); assert.ok(review(w.d, b2, o).pass, `${say}: ${w.word} breaks a line`); const to = bidOf(w.d, o, b2), is = worthOf(o, to); assert.ok(is > now, `${say}: ${w.word} (${w.how}) takes ${now.toFixed(1)} to ${is.toFixed(1)}`); assert.ok(Math.abs(is - now - w.gain) < 0.05, `${say}: ${w.word} says ${w.gain}, and brings ${is - now}`);
     if (w.and) { assert.ok(w.to.make && w.and.to.make && ways.every((q) => q === w || q.gain < w.gain), `${say}: a pair that a single change beats`); assert.ok(placesIn(text).some((p) => p.t === w.and!.word && JSON.stringify(p.to) === JSON.stringify(w.and!.to)), `${say}: ${text}`); }
     if (!lostOf(d, bid.plan).back) assert.equal(lostOf(w.d, to.plan).back, null, `${say}: with ${w.word} the batch would come back`);
-    assert.ok(placesIn(text).some((p) => p.t === w.word && JSON.stringify(p.to) === JSON.stringify(w.to)), `${say}: “${w.word}” leads nowhere in ${text}`); if (w.to.choice) assert.ok(choicesOf(w.to.part!, d).includes(choiceOf(w.to.choice)), say);
+    assert.ok(placesIn(text).some((p) => p.t === w.word && JSON.stringify(p.to) === JSON.stringify(w.to)), `${say}: “${w.word}” leads nowhere in ${text}`); if (w.to.size) { const typed = turnTo(d, w.to.size, parseFloat(w.value!)); assert.deepEqual(typed, w.d, `${say}: ${w.word} set to ${w.value} by hand is the motor that was promised points`); assert.ok(text.includes(`${w.word} (${w.how}: ${w.value}, `), text); } if (w.to.choice) assert.ok(choicesOf(w.to.part!, d).includes(choiceOf(w.to.choice)), say);
   }
   const report = tally(o, { pass: true, bid, call: 100, ended: { lost: 0, qty: o.qty }, paid: (key) => paidSays(key, ways) }, d).advice; assert.ok(report.endsWith(text), `${say}: ${report}`); assert.doesNotMatch(report, /What usually moves it|undefined|NaN/); return ways;
 }
 
+/** Two motors of a first player, January 2027: the fourth contract with its row of pins, and the first of the campaign in wound carbon. */
+const PINS: MotorDesign = { caseOd: 400, wall: 2, uts: 1520, jointEff: 0.9, caseRho: 7850, insulation: 3.9, grainLength: 810, port: { kind: 'star', points: 6, tipD: 260, valleyD: 136 }, throatD: 62.9, exitD: 200, coneDeg: 15, dome: 0.5, joint: 'pins', bolts: { n: 24, size: 8, cls: '10.9' }, insul: 'epdm', insert: 'graphite', coneMat: 'gphen', closureMat: 'al6082', propellant: 'a', caseMat: 'd6ac', make: { route: 'weld', look: 'ut', proof: 0, charge: 'xray' }, endInsulation: 7.5, segments: 1, ends: 0, pins: { n: 12, size: 20 } } as MotorDesign;
+const MENDED: MotorDesign = { caseOd: 180, wall: 2, uts: 1568, jointEff: 1, caseRho: 1560, insulation: 2.7, grainLength: 735, port: { kind: 'slots', slots: 8, coreD: 72, slotW: 9, slotD: 117 }, throatD: 54.3, exitD: 169.7, coneDeg: 15, dome: 0.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' }, insul: 'cork', insert: 'graphite', coneMat: 'cphen', closureMat: 'mg', propellant: 'e', caseMat: 'carbon', make: { route: 'wound', look: 'rt', proof: 0, charge: 'xray' }, endInsulation: 7, segments: 1, ends: 0 } as MotorDesign;
 const WALLS = at(startFor(CONTRACT), ['wall', 0.9], ['insulation', 1.5]); // what the lines of the first contract ask of its draft
 test('the first contract: what is named brings points, for the motors that a first player is likely to have', () => {
   const ways = followed(CONTRACT, WALLS, 'first')!; assert.ok(ways.length); assert.equal(paidRows('reliability', ways).rows.some((w) => w.to.make === 'charge'), false, 'the inspection of the charge, which a player followed to fewer points'); assert.equal(ways[0].word, 'Charge length'); assert.equal(ways[0].how, 'shorter');
@@ -47,9 +52,24 @@ test('two inspections that pay only together are named together', () => {
 test('where nothing on the line pays, that is said, and where nothing pays at all', () => {
   const w = (gain: number, mass: number, reliability: number): Way => ({ word: 'Wall', how: 'thinner', to: { part: 'case', size: 'wall' }, gain, lines: { mass, cost: 0, days: 0, reliability }, d: CONTRACT.rival.design });
   assert.equal(paidSays('mass', [w(2, 2, 0)]), 'What brings points: Wall (thinner: +2.0).'); assert.equal(paidSays('reliability', [w(2, 2, 0)]), 'No change there is worth its price on this motor. What brings points: Wall (thinner: +2.0).');
-  assert.equal(paidSays('mass', [w(0.3, 0.3, 0)]), 'No single change to this motor brings more points.'); assert.equal(paidLead(paidRows('mass', [])), 'No single change to this motor brings more points.');
+  const none = 'No single change that was tried on this motor brings half a point.'; assert.equal(paidSays('mass', [w(0.3, 0.3, 0)]), none); assert.equal(paidLead(paidRows('mass', [])), none);
+  assert.equal(paidSays('mass', [{ ...w(4.5, 4.5, 0), how: 'thicker', value: '2.1 mm' }]), 'What brings points: Wall (thicker: 2.1 mm, +4.5).', 'a size says which way, and how far');
+  assert.deepEqual(paidRows('mass', [w(1, 1, 0), { ...w(5, 0, 5), word: 'Proof test' }]).rows.map((r) => r.word), ['Proof test', 'Wall'], 'the row that brings most of all is always named');
 });
 test('the hint on the losses says it when its inspection costs more points than it brings', () => {
   let said = 0, dear = 0; for (const [o, d] of [[CONTRACT, WALLS], [CONTRACT, at(WALLS, ['insulation', 1.3])], ...MISSIONS.flatMap((m) => [{}, { charge: 'none' }, { look: 'none', proof: 0 }].map((q) => [m.order, setMake(m.order.rival.design, { ...m.order.rival.design.make, ...q } as never)]))] as [Order, MotorDesign][]) { const r = riskOf(d, burnBackOf(d), termsOf(null, o)); if (!r?.fix) continue; assert.equal(/costs more than it brings/.test(r.text), r.fix.gain < 0, r.text); said++; if (r.fix.gain < 0) dear++; } assert.ok(said > 5 && dear > 0, `${said}, ${dear}`);
 });
-test('the page shows the rows that pay, and no row before they are known', () => { const read = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8'); assert.match(read('panel.ts'), /Working out what brings points…/); assert.doesNotMatch(read('panel.ts'), /m\.rows/); assert.match(read('looktest.ts'), /paid: \(key\) => paidSays\(key, ways\)/); });
+test('the page shows the rows that pay, and no row before they are known', () => { const read = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8'); assert.match(read('panel.ts'), /Working out what brings points…/); assert.doesNotMatch(read('panel.ts'), /m\.rows/); assert.match(read('looktest.ts'), /paid: \(key\) => paidSays\(key, ways, bigStep\(o, own, bid\)\)/); });
+test('where the sizes that are tried first bring nothing, every other row is tried before the page says so', () => {
+  // the fourth contract as a player had it in January 2027: 52 points, twelve pins, and the card said that no single change brings more. Ten pins did
+  const o = MISSIONS[3].order, d = PINS, ways = paysOf(d, burnBackOf(d), termsOf(null, o)), pins = ways.find((w) => w.to.size === 'pins.n')!; assert.ok(pins, 'the pins are tried'); assert.equal(pins.how, 'fewer'); followed(o, d, 'twelve pins');
+  const e = setField(d, 'pins.n', 10), by = worthOf(o, bidOf(e, o, burnBackOf(e))) - worthOf(o, bidOf(d, o, burnBackOf(d))); assert.ok(by >= 0.5 && pins.gain >= by - 0.05, `${by}, ${pins.gain}`);
+});
+test('the big step of a contract is named until it is taken, goes before the smaller steps, and brings what it says', () => {
+  const worth = (o: Order, d: MotorDesign) => worthOf(o, bidOf(d, o, burnBackOf(d))); let n = 0;
+  for (const m of MISSIONS) { const o = m.order, d = m.draft, b = bidOf(d, o, burnBackOf(d)), big = bigStep(o, d, b); if (!big) continue; n++; assert.equal(bigStep(o, m.chief, bidOf(m.chief, o, burnBackOf(m.chief))), '', `${o.code}: the chief engineer has taken it`);
+    const ways = paysOf(d, burnBackOf(d), termsOf(null, o)), text = paidSays(mostOf(o, b, d)!.key, ways, big); assert.ok(text.startsWith(big)); assert.doesNotMatch(text, /worth its price|No single change/); assert.ok(placesIn(big).filter((p) => p.to).length >= 1, big); assert.ok(worth(o, m.chief) > worth(o, d) + Math.max(0, ...ways.map((w) => w.gain)) + 20, `${o.code}: far more than any single step`);
+    for (const p of placesIn(big)) if (p.to?.choice) { const e = swap(d, choiceOf(p.to.choice), p.to.v!).design; assert.notEqual(e, d); assert.ok(bigInList(o, d, b, 'caseMat')); } }
+  assert.equal(n, 2); assert.match(bigStep(MISSIONS[0].order, MISSIONS[0].draft, { days: 90 }), /^The big step needs more than one change: take a wound fibre case, then mend the red lines\.$/); assert.equal(bigStep(CONTRACT, WALLS, { days: 90 }), '');
+  const o = MISSIONS[0].order; assert.ok(review(MENDED, burnBackOf(MENDED), o).pass); assert.equal(bigStep(o, MENDED, { days: 100 }), ''); assert.ok(worth(o, MENDED) > worth(o, MISSIONS[0].draft) + 35, 'a wound carbon case, mended, as the player had it');
+});

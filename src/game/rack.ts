@@ -14,7 +14,7 @@ import { CALL_SHARE, strictSays, type Score, inFirstLot } from '../lib/game/scor
 import { h, svg } from './dom.ts';
 import { cue } from './sound/cue.ts';
 import { rich, term, termAs } from './words.ts';
-import type { Decided } from '../lib/game/decided.ts';
+import { sealedDecided, type Decided } from '../lib/game/decided.ts';
 import type { Place } from '../lib/game/places.ts';
 import { adviceBits } from './usualcard.ts';
 import type { Row } from '../lib/game/results.ts';
@@ -131,9 +131,9 @@ export function makeRack(box: HTMLElement, hooks: RackHooks) {
     const acts = h('div', { className: 'next' }, h('p', { id: 'next-t' }, h('b', {}, 'What next? '), step.text), h('div', { className: 'row acts' }, on, stay ? button('All contracts', () => hooks.next(null), 'b-next') : button('Improve this design', () => hooks.design(advice), 'b-improve'), button('Data sheet', hooks.sheet, 'b-sheet'), ...(out.share ? [copy] : []), ...(out.duel?.button ? [out.duel.button] : [])), ...sample); on.setAttribute('aria-describedby', 'next-t');
     const sign = (m: Moment['mark']) => (m === 'company' ? firm().logo(28) : 'medal' in m ? medal(m.medal, 28) : badge(m.customer, 28)), news = out.moments.length ? [h('ul', { className: 'moments', 'aria-label': 'What it means for the company' }, ...out.moments.map((m) => h('li', {}, sign(m.mark), h('div', {}, h('b', {}, m.head), h('small', {}, m.text)))))] : [];
     const notes = !out.mission ? [] : wait ? [h('p', { className: 'hint' }, 'The notes on this contract speak of the motors that were lost, so they open with the cause.')] : out.mission;
-    // the one line that decided it stands right under the medal, with its word: the rest of the story is further down, and a button goes there. While a cause is open it would give that away
-    const dec = out.decided, more = () => { const e = (took ? ['#mission-t', '.scores'] : ['.losses', '#mission-t']).map((q) => debrief.querySelector<HTMLElement>(q)).find(Boolean); if (!e) return; e.tabIndex = -1; e.scrollIntoView({ block: 'start' }); e.focus({ preventScroll: true }); };
-    const decided = dec && !(wait && dec.more) ? [h('p', { className: 'decided', 'data-k': 'decided' }, h('b', {}, 'What decided it: '), ...termAs(dec.what, dec.word), '. ', ...(dec.mark ? [h('span', { className: dec.mark === 'ok' ? 'ok' : 'bad' }, dec.mark === 'ok' ? '✓ ' : '', dec.say)] : [dec.say]), ...(dec.more && (out.mission || !took) ? [' ', h('button', { type: 'button', className: 'textual', id: 'b-decided', textContent: took ? 'Read how' : 'See them', onclick: more })] : []))] : [];
+    // the one line that decided it stands right under the medal, with its word, whatever follows: the rest of the story is further down, and a button goes there. While a cause is open it names the thing alone
+    const dec = out.decided && wait && took ? sealedDecided(out.decided) : out.decided, more = () => { const e = (wait && took ? ['.losses'] : took ? ['#mission-t', '.scores'] : ['.losses', '#mission-t']).map((q) => debrief.querySelector<HTMLElement>(q)).find(Boolean); if (!e) return; e.tabIndex = -1; e.scrollIntoView({ block: 'start' }); e.focus({ preventScroll: true }); };
+    const decided = dec ? [h('p', { className: 'decided', 'data-k': 'decided' }, h('b', {}, 'What decided it: '), ...termAs(dec.what, dec.word), '. ', ...(dec.mark ? [h('span', { className: dec.mark === 'ok' ? 'ok' : 'bad' }, dec.mark === 'ok' ? '✓ ' : '', dec.say)] : [dec.say]), ...(dec.more && (out.mission || !took) ? [' ', h('button', { type: 'button', className: 'textual', id: 'b-decided', textContent: wait && took ? 'Go there' : took ? 'Read how' : 'See them', onclick: more })] : []))] : [];
     // the first contract of all: what went right stands before what decided it. Who did as the strip said has met every line, and should read that first
     const right = took && lot.order.code === CONTRACT.code && best === null ? [h('p', { className: 'went-right', 'data-k': 'right' }, h('b', {}, 'What went right: '), `every line of the contract is met, and ${lost.length ? `${lot.order.qty - lost.length} of the ${lot.order.qty.toLocaleString('en-GB')} motors held` : lot.order.qty === 1 ? 'the motor held' : `all ${lot.order.qty.toLocaleString('en-GB')} motors held`}.`)] : [];
     const ahead = took ? medalAhead(s.total) : null; // the next medal, in sight under the one that was won

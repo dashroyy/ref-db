@@ -19,6 +19,9 @@ import type { MotorDesign } from './motor.ts';
 import { lostOf, type Lost } from './path.ts';
 import { LINE_NAMES, type LineName } from './linenames.ts';
 import type { Plan } from './plan.ts';
+import { massOf } from './mass.ts';
+import { apart, tenths } from './shown.ts';
+import { bidFrom, worthOf } from './worth.ts';
 
 /** A line as a forecast has it: a line of the check, with its working, so that the heat can say where it is hottest. */
 export type Fore = Check;
@@ -27,9 +30,9 @@ export type Fore = Check;
  * `lost`: what the batch would lose (lostOf of path.ts), from the plan that the check itself works out a moment after it: the same 2,500 motors on paper, so a caution in a forecast is the caution of the
  * check. Null: not worked out, because no batch was given (`t`). `just`: the lines that are met with too little spare for the scatter of the batch.
  */
-export interface Forecast { checks: Fore[]; weakest: Review['hot']['weakest']; lost: Lost | null; just: Just[] }
+export interface Forecast { checks: Fore[]; weakest: Review['hot']['weakest']; lost: Lost | null; just: Just[]; /** What the offer would be worth on paper, in points, by the sums of the score (worth.ts). Null without a batch: it needs the plan. */ worth: number | null }
 /** The risk of the batch: its plan (five firings for the basis, 16 to 33 ms, and the motors on paper, 5 to 15 ms). It is the plan of making.ts, kept there, so the page that asks again gets the same one. */
-const risked = (d: MotorDesign, bb: BurnBack, t: Terms | undefined, checks: Fore[]): Pick<Forecast, 'lost' | 'just'> => { if (!t) return { lost: null, just: [] }; const p = planOf(d, bb, t); return { lost: lostOf(d, p), just: justOf(soundOf(d, bb, t).b, p, checks) }; };
+const risked = (d: MotorDesign, bb: BurnBack, t: Terms | undefined, checks: Fore[]): Pick<Forecast, 'lost' | 'just' | 'worth'> => { if (!t) return { lost: null, just: [], worth: null }; const p = planOf(d, bb, t), b = soundOf(d, bb, t).b; return { lost: lostOf(d, p), just: justOf(b, p, checks), worth: t.order ? worthOf(t.order, bidFrom(massOf(d, b.charge).total, p)) : null }; };
 /** `t`: the batch of the order, for the risk. Without it the forecast speaks of the lines alone. */
 export const forecastOf = (d: MotorDesign, o: Order, bb: BurnBack = burnBackOf(d), t?: Terms): Forecast => { const r = review(d, bb, o); return { checks: r.checks, weakest: r.hot.weakest, ...risked(d, bb, t, r.checks) }; };
 /** Each step is one firing or the heat: 3 to 11 ms on a desktop. The risk comes last, in one piece of 25 to 45 ms: a page that works in steps leaves it out while a hand is on a size. */
@@ -102,6 +105,13 @@ export function sayFore(t: Turned[], tried = false, risk = false, just: string[]
   if (on) return { ok, tone: 'warn', head: `Forecast: ${on}.`, rest: ` The ${t.length - edge.length === 1 ? 'other line' : `other ${t.length - edge.length} lines`} would be met.${edge.some((q) => just.includes(q.label)) ? ' A batch needs more spare than that.' : ''} ${counts}` };
   if (just.length) return { ok: true, tone: 'warn', head: `Forecast: every line would be met, ${just.map((l) => `“${l}”`).join(' and ')} only just.`, rest: ` ${counts}` }; // `just`: the labels of the lines that are met with too little spare for the batch
   return { ok: true, tone: 'ok', head: 'Forecast: every line would be met.', rest: tried || risk ? ` ${counts}` : ' The check makes it count, and says whether the batch would be taken.' };
+}
+
+/** What a change brings in points, behind the head of the forecast: a size that was typed said only that every line would be met, and whether it had paid came with the next check. `was`: what the offer of the last check is worth, or null where that
+ * check missed a line, which has no offer. `is`: Forecast.worth. '' without one, or where a line would be missed. */
+export function sayGain(t: Turned[], is: number | null, was: number | null): string {
+  if (is === null || !t.every((q) => q.is.pass)) return ''; const by = was === null ? 0 : apart(is, was, tenths), on = `${is.toFixed(1)} on paper`;
+  return was === null ? `On paper it would be worth about ${is.toFixed(1)} points.` : !by ? `It brings no points: ${on}, as now.` : by > 0 ? `It brings about +${by.toFixed(1)} points: ${on}.` : `It costs about ${Math.abs(by).toFixed(1)} points: ${on}.`;
 }
 
 /**
