@@ -159,7 +159,7 @@ export const missionAt = (seed: number): Mission | null => MISSIONS.find((m) => 
  * answer in one sentence, `why` it is so, `how` the chief engineer did it, and what to `read`. The numbers of a rival are those of bidOf (a test holds them), and its insulation leaves room for the scatter of the heat, as the generator does.
  */
 export interface Special { code: string; order: Order; about: string; bench: string; draft: MotorDesign; chief: MotorDesign; learnt: string; why: string; how: string; read: Page[] }
-interface Wanted extends Omit<Special, 'code' | 'order' | 'draft' | 'chief'> { seed: number; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; says: Why; od: number; qty: number; from: [tCold: number, tHot: number]; impulse: number; extra?: Partial<Record<Extra['key'], number>>; weights: Weights; bid: [mass: number, cost: number, days: number, lost: number]; rival: object; draft: object; chief: object }
+interface Wanted extends Omit<Special, 'code' | 'order' | 'draft' | 'chief'> { seed: number; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; says: Why; od: number; qty: number; from: [tCold: number, tHot: number]; impulse: number; extra?: Partial<Record<Extra['key'], number>>; /** null: no limit for the ring at the nozzle end. */ tRing?: null; weights: Weights; bid: [mass: number, cost: number, days: number, lost: number]; rival: object; draft: object; chief: object }
 /** The motors of one contract differ from each other in little: `all` is what they share. */
 const alike = (all: object) => (v: object) => ({ closureMat: 'steel', segments: 2, ends: 2, ...all, ...v }), small = alike({ caseOd: 160, port: bore(58), exitD: 72 }), wide = alike({ caseOd: 600, port: bore(222), exitD: 180, coneMat: 'gphen' }), many = alike({ caseOd: 130, port: bore(48), exitD: 73, coneMat: 'gphen' });
 const WANTED: Wanted[] = [
@@ -167,12 +167,12 @@ const WANTED: Wanted[] = [
   { seed: 1101, customer: 'halden', brief: 'demonstration', title: 'Twenty motors before the big meeting',
     text: ['In eleven weeks our board wants to see a motor fire.', 'One motor is for that day, and one is a spare.'],
     says: { fits: 'our test stand', heat: 'because the clamps hold it', print: 'if that is quicker', wins: 'The day of the meeting is fixed, so we cannot wait.', count: 'No more will follow, because the design may still change.' },
-    od: 160, qty: 20, from: [-20, 50], impulse: 20e3, extra: { length: 800 }, weights: w(5, 20, 60, 15), bid: [21.167, 10395, 53.8, 0],
+    od: 160, qty: 20, from: [-20, 50], impulse: 20e3, extra: { length: 800 }, tRing: null /* they are fired on a stand and then thrown away: nobody minds how hot the end gets afterwards, so the quick cone of solid graphite may be used */, weights: w(5, 20, 60, 15), bid: [21.167, 10395, 53.8, 0],
     about: 'Special: twenty small motors, as soon as possible',
     bench: 'You start with a first draft in the favourite steel of this workshop. It meets every line, but it comes late. Which part do you wait for longest?',
     rival: small({ caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.5, insulation: 7.6, endInsulation: 7.5, grainLength: 450, throatD: 29.1, coneMat: 'gphen' }),
     draft: small({ caseMat: 'maraging', make: { route: 'flow', look: 'ut', charge: 'xray' }, wall: 0.9, insulation: 7.7, endInsulation: 7.6, grainLength: 445, throatD: 28.9, closureMat: 'al' }),
-    chief: small({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.7, insulation: 8.4, endInsulation: 7.6, grainLength: 430, throatD: 28.5, coneMat: 'gphen' }),
+    chief: small({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.7, insulation: 8.4, endInsulation: 7.6, grainLength: 430, throatD: 28.5, coneMat: 'block' }),
     learnt: 'A printed case waits for no tool.', why: 'Tools and special steel are ordered first, and that takes weeks. Metal powder lies on the shelf. For twenty motors, the days that this saves are worth the higher price.',
     how: 'A case printed in titanium, and a scan that looks into its wall. Then a simple nozzle, so that nothing else keeps the motor waiting.', read: [page('make/process-and-am', 'Process & AM', 'Additive manufacturing'), page('make/process-and-am', 'Process & AM', 'Cost and quantity')] },
   // the deposited case wins: at this width the ring forgings and the tools take months. Far too wide for the powder bed
@@ -201,8 +201,8 @@ const WANTED: Wanted[] = [
     how: 'A case turned from a bar of plain steel. It is a little heavier, but it costs far less. The lathe also has all twenty-four ready first.', read: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },
 ];
 export const SPECIALS: Special[] = WANTED.map((v, i) => {
-  const { about, bench, learnt, why, how, read, says, rival, draft, chief, bid: [mass, cost, days, lost], from: [tCold, tHot], extra = {}, ...o } = v, code = `x-${i + 1}`;
-  const order: Order = { code, level: 0, tCold, tHot, areaRatio: NO_AREA, burstFactor: 1.5, tCase: 180, tRing: RING, ...o, text: o.text.map(bound), why: says, extra: (Object.entries(extra) as [Extra['key'], number][]).map(([key, limit]) => ({ key, limit })), added: true, rival: { design: motor(rival), mass, cost, days, lost } };
+  const { about, bench, learnt, why, how, read, says, rival, draft, chief, bid: [mass, cost, days, lost], from: [tCold, tHot], extra = {}, tRing, ...o } = v, code = `x-${i + 1}`;
+  const order: Order = { code, level: 0, tCold, tHot, areaRatio: NO_AREA, burstFactor: 1.5, tCase: 180, ...(tRing === null ? {} : { tRing: RING }), ...o, text: o.text.map(bound), why: says, extra: (Object.entries(extra) as [Extra['key'], number][]).map(([key, limit]) => ({ key, limit })), added: true, rival: { design: motor(rival), mass, cost, days, lost } };
   return { code, order, about, bench: bound(bench), draft: motor(draft), chief: motor(chief), learnt, why: bound(why), how: bound(how), read };
 });
 export const specialOf = (code: string): Special | null => SPECIALS.find((s) => s.code === code) ?? null;
