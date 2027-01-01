@@ -81,7 +81,7 @@ test('a sound motor is as strong as its metal: the joint efficiency is an allowa
 });
 
 test('the quick sample agrees with fire(), motor by motor', () => {
-  for (const d of [K.setMake(SANDBOX, { look: 'none' }), made('carbon', { look: 'none' }, 1.25), K.setMake(WOUND, { look: 'none' }), made('aluminium', { route: 'bar', look: 'none' })]) {
+  for (const d of [K.setMake(SANDBOX, { look: 'none' }), made('carbon', { look: 'none' }, 1.25), K.setMake(WOUND, { look: 'none' }), { ...made('aluminium', { route: 'bar', look: 'none' }), insulation: 5.2 } /* 4.8 mm until the outside of a case cooled by its own bare surface: with that, two of its motors ended within 0.8 °C of the limit, where the quick sample cannot tell */]) {
     const b = basis(d), n = 120; let lost = 0, flaw = 0; for (let i = 0; i < n; i++) {
       const u = K.sampleUnit(d, b, K.SAMPLE, i), T = K.sampleTemp(b, i), r = K.fireUnit(d, u, T, b), k = u.built; if (r.lost) lost++; if (r.lost && !['crack', 'unbond'].includes(K.explain(d, u, r, b).cause)) flaw++; if (r.firing.burst) continue;
       near(K.peakAt(b, T) * (k.rate / k.throat) ** b.pRate * k.area ** b.pArea * K.crackRise(d, b, r.conditions.cracks), Math.max(...r.firing.frames.map((q) => q.pHead)), u.crack ? 0.1 : 0.01, `${d.caseMat} ${i}`);
