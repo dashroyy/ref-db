@@ -16,7 +16,7 @@ import { startFor } from '../src/lib/game/orders.ts';
 import { LONG_STUCK, lostOf, pathOf, type Here } from '../src/lib/game/path.ts';
 import { scoreOf } from '../src/lib/game/score.ts';
 import { linesFor } from '../src/lib/game/swap.ts';
-import { FELT, moneySays, tradeOf } from '../src/lib/game/trade.ts';
+import { FELT, batchSays, moneySays, tradeOf } from '../src/lib/game/trade.ts';
 import { bidFrom, worthOf } from '../src/lib/game/worth.ts';
 
 const a = (batch: number, qty = 80) => ({ batch, qty }), row = (name: string, by: number, batch: number, back = false) => ({ name, by, a: a(batch), back });
@@ -27,6 +27,7 @@ test('the row with the most points says what it does to the money of the batch, 
   const same = tradeOf(a(50000), [row('a', 3, 90000), row('b', 1, 60000)]); assert.equal(same.say, '+3.0 points, about £40,000 more for the batch'); assert.equal(same.rich, null, 'one row has both: nothing to weigh'); assert.ok(!same.warn);
   assert.equal(tradeOf(a(50000), [row('a', 0.4, 50000 - FELT + 1)]).say, '+0.4 points', 'a small difference is not worth a word'); assert.equal(tradeOf(a(50000), [row('a', 0, 40000), row('b', -3, 40000)]).best, null);
   assert.equal(moneySays(a(-300000), a(-100000)), 'the batch then still loses about £100,000'); assert.equal(moneySays(a(50000), a(-LEAST * 80 + 1)), 'about £54,000 less for the batch', 'as little as that is no loss on any other line of the page'); assert.match(moneySays(a(0, 1), a(-90000, 1)), /^the motor then loses/);
+  assert.deepEqual(batchSays(a(50000), a(-518000)), { say: 'The batch then loses about £520,000.', warn: true }); assert.deepEqual(batchSays(a(50000), a(20000)), { say: 'About £30,000 less for the batch.', warn: false }); assert.deepEqual(batchSays(a(50000), a(45000)), { say: '', warn: false }); assert.equal(batchSays(a(-300000), a(-100000)).warn, false, 'a smaller loss is good news');
 });
 
 test('a row whose batch would come back is named for neither: its points and its money would never be paid', () => {
