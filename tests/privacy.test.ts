@@ -32,8 +32,8 @@ test('the times and the numbers are those of the service', () => {
   assert.match(src('service/wrangler.jsonc'), /"invocation_logs": false/); says('keeps no log of visits');
 });
 
-test('the plan for race day: the page says that it is sent, that it stays secret for the week, and that everyone sees it in the final', () => {
-  says('the name and the logo of your company and your plan for race day'); says('Your plan stays secret until the week is over. Then everyone sees it in the final.'); says('changes of the plan'); assert.match(src('src/game/flyoff.ts'), /ask<[^(]*>\('flyoff', \{ token: key\(\), v: GENERATOR, week: e\.week, name: c\.name, mark: c\.mark, code: e\.code, plan: planOf\(e\), \.\.\.\(hooks\.table\(\) \? \{ table: hooks\.table\(\) \} : \{\}\) \}\)/, 'this is all that is sent');
+test('the plan for race day: the page says that it is sent, and that nobody sees it before the race', () => {
+  says('one motor and your plan for race day, with the name and the logo of your company'); says('Your plan is shown only after the race.'); says('changes of the plan'); assert.match(src('src/game/flyoff.ts'), /ask<[^(]*>\('flyoff', \{ token: key\(\), v: GENERATOR, week: e\.week, name: c\.name, mark: c\.mark, code: e\.code, plan: planOf\(e\), \.\.\.\(hooks\.table\(\) \? \{ table: hooks\.table\(\) \} : \{\}\) \}\)/, 'this is all that is sent');
   const pad = src('service/src/flyoff.ts'); assert.match(pad, /if \(now >= endOf\(w\) && hasRace\(w\)\) return this\.final\(/); assert.match(pad, /`\$\{what\} b \$\{browser\}`, line: `\$\{what\} l \$\{line\}`/); // that no list of a running week has a plan in it is held in game-raceday-service.test.ts
 });
 
