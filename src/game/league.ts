@@ -1,7 +1,7 @@
 // The weekly table on the page: joining and leaving it, the table, and sending a delivered motor. Without an address of the service there is none. No company, name or motor is sent before the player has joined.
 // A delivered motor goes on a list in this browser first (src/lib/game/waiting.ts), and only an answer of the service takes it off again. What the service will never take is told on the page, until the player has seen it.
 import { COUNTED, MOST, NEVER, slotNear, slotsOf, worth, type Slot, type Table, type Told } from '../lib/game/league.ts';
-import { GENERATOR } from '../lib/game/orders.ts';
+import { GENERATOR, versionNow } from '../lib/game/orders.ts';
 import { weekOf } from '../lib/game/company.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import type { ScoreLine } from '../lib/game/score.ts';
@@ -81,7 +81,7 @@ export function makeLeague(hooks: LeagueHooks) {
 
   /** A batch has been accepted. If its contract is one of the table, the motor goes there. `scored`: its score against the rival, or what works it out for the standard shop, with null if the batch would be sent back there. The words for the debrief, or null if there is nothing to say. */
   const deliver = async (code: string, design: MotorDesign, scored: ScoreLine[] | (() => ScoreLine[] | null)): Promise<string | null> => {
-    const s = on ? slotNear(code, now()) : null; if (!s) return null;
+    const s = on ? slotNear(code, now()) : null; if (!s) return null; if (versionNow(code) !== GENERATOR) return 'You took this contract before the contracts changed, so the weekly table does not count it.';
     // a motor from the player's workshop is worked out again for the standard shop, as the table does it, when the debrief stands
     const own_ = typeof scored === 'function'; if (own_) await new Promise((go) => setTimeout(go, 1500)); const lines = own_ ? scored() : scored; if (!lines) return 'The weekly table counts every motor without a workshop. Made in the standard shop this batch would have been sent back, so it does not go there.';
     const { name: _n, ...plain } = design, m: Waiting = { code: s.code, v: GENERATOR, points: worth(lines), design: plain as MotorDesign }; // the name of a motor is the player's own words, and the table has no use for it

@@ -34,7 +34,7 @@ import { prizes } from './flyoff.ts'; // the prize money of the weekly fly-offs:
 /** What the board lends to the pages of the company. `codes`: the orders on the player's desk, the one on the bench first. */
 export interface FirmHooks { career(): Career; orders: ReturnType<typeof makeOrders>; codes(): string[]; kept(): boolean; /** The motor on the bench: its own name, and the room for a name on its case. */ bench(): { own: string; room: Room } }
 export type FirmTab = 'accounts' | 'week';
-type Agreed = Pick<Order, 'code' | 'extra' | 'customer'>;
+type Agreed = Pick<Order, 'code' | 'extra' | 'customer' | 'was'>;
 
 const bdi = (name: string) => h('bdi', {}, name), many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`, minus = (v: number) => pounds(-v), nameFor = (key: string) => CUSTOMERS[key as CustomerKey]?.name ?? 'Customer', short = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 /** A small line of a few facts. It breaks between them, and not inside an order number. */
