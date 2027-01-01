@@ -1,5 +1,6 @@
 // "Is one change enough?": the demonstration and the nine contracts of the campaign, line by line. The generated orders are in game-advice-orders.test.ts.
 import test from 'node:test';
+import { ONE_STAR } from './game-samples.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { adviceFor, look, once, rowId, rowsOf, wayOf, whyNot, type Advice, type Found, type Near } from '../src/lib/game/advice.ts';
@@ -47,9 +48,9 @@ test('where one change is not enough, one sentence says why, from what the searc
   assert.equal(whyNot(f({ none: { why: 'price', lines: [HEAT, PORT] } })), 'What would bring it close costs “Case behind insulation” and “Port ÷ throat area”: the lines pull against each other.'); assert.equal(whyNot(f({ none: { why: 'short' } })), 'Even the best one closes only a small part of the gap.'); assert.equal(whyNot(f({ none: { why: 'still' } })), 'No row alone brings this line closer.');
   for (const no of [f({ done: false, none: { why: 'short' } }), f({ burst: true, none: { why: 'short' } }), f({ list: [near({})], none: { why: 'short' } }), f({})]) assert.equal(whyNot(no), '', 'nothing to add while it looks, after a burst, or when a row is enough');
   for (const left of [0, 0.1, 0.34, 0.36, 0.59, 0.61, 0.69]) for (const stop of [null, PORT]) for (const breaks of [[], [HEAT]]) { const s = whyNot(f({ near: near({ left, stop, breaks }) })).replaceAll('“Port ÷ throat area”', 'X'); assert.doesNotMatch(s, NO_TELL, s); assert.ok(s.split(' ').length <= 20, s); }
-  // the second contract of the campaign as it comes: no single change brings the boost near. (Until version 6 a charge that burns on its end only seemed to, because its small throat opened fast and the thrust fell.) With an insert
+  // the second contract of the campaign as it came until January 2027: no single change brings the boost near. (Until version 6 a charge that burns on its end only seemed to, because its small throat opened fast and the thrust fell.) With an insert
   // that does wear fast it still does so, at the price of three other lines, and the sentence names them
-  const m = MISSIONS.find((q) => q.code === 'c-2')!, boost = answerTo(m.draft, m.order, 'boost'); assert.deepEqual([boost.list.length, boost.near, boost.none?.why], [0, null, 'short']); assert.equal(whyNot(boost), 'Even the best one closes only a small part of the gap.');
+  const m = { order: MISSIONS.find((q) => q.code === 'c-2')!.order, draft: ONE_STAR }, boost = answerTo(m.draft, m.order, 'boost'); assert.deepEqual([boost.list.length, boost.near, boost.none?.why], [0, null, 'short']); assert.equal(whyNot(boost), 'Even the best one closes only a small part of the gap.');
   const soft = answerTo({ ...m.draft, insert: 'moulded' }, m.order, 'boost'); assert.deepEqual([soft.list.length, soft.near], [0, null]); assert.equal(soft.none?.why, 'price'); assert.match(whyNot(soft), /^What would bring it close costs “[^”]+”(, “[^”]+”)*( and “[^”]+”)?: the lines pull against each other\.$/);
   const page = readFileSync(new URL('../src/game/advise.ts', import.meta.url), 'utf8'); assert.match(page, /const why = whyNot\(f\);/); assert.match(page, /`No single change is enough, and none comes near\.\$\{why && ` \$\{why\}`\} It takes two or more together\.`/); assert.ok(!/Further on it would cost/.test(page), 'the sentence of the search says what stops it');
 });

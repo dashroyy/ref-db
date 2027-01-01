@@ -7,7 +7,7 @@
 //   SPECIALS          contracts that are written by hand as well, and are no part of the campaign: specialOf(code) for a code such as x-1, specialAt(seed)
 //
 // The orders are at level 0 like the demonstration: they do not come out of the generator, and its version does not change them. Each has a seed of its own, for the luck of its batch. The seeds
-// are far from the small numbers, and chosen: the first draft of missions 3, 6 and 8 comes back, and the chief engineer loses no motor. The numbers of the rivals are those of bidOf. Tests hold all of this.
+// are far from the small numbers, and chosen: the first draft of mission 8 comes back, and the chief engineer loses no motor. The first drafts of missions 3 and 6 came back every time until January 2027, to players who had seen no red line: now the customer takes them, just, and the page warns. The numbers of the rivals are those of bidOf. Tests hold all of this.
 
 import { readDesign, type Extra, type Order, type Weights } from './contract.ts';
 import type { MotorDesign } from './motor.ts';
@@ -56,8 +56,9 @@ const WRITTEN: Written[] = [
     why: { boost: 'because the brakes are on', sustain: 'because we measure at one speed', fits: 'under the sled', heat: 'because the sled’s paint would burn', temps: 'because we test all year round', wins: 'With a lighter motor the sled is easier to get moving.' },
     od: 170, qty: 100, from: [-30, 50], impulse: 42e3, burstFactor: 1.5, tCase: 180, extra: { boost: 2.4, sustain: 2, length: 1100 }, weights: w(30, 25, 20, 25),
     bid: [33.775, 13478, 86.7, 0.0226], rival: { caseOd: 170, make: { look: 'ut', charge: 'both' }, wall: 0.8, insulation: 8.6, endInsulation: 8.4, grainLength: 805, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 133) }, throatD: 36.2, exitD: 86, joint: 'flange', bolts: { n: 19, size: 5, cls: '10.9' } },
-    bench: 'You start with the motor of an ordinary sled. The hole through its charge is one star from end to end.',
-    draft: { caseOd: 170, make: { look: 'ut', charge: 'xray' }, wall: 1, insulation: 4, endInsulation: 6.8, grainLength: 750, port: star(6, 111, 58), throatD: 37.5, exitD: 125.6 },
+    bench: 'You start with a round hole through the charge, and slots at the nozzle end that give the strong start. They are not deep enough yet.',
+    // until January 2027 this was a star from end to end, and no single change came near the two lines of the curve: the second contract was a wall. Now the slots are there, and making them strong enough is left to the player
+    draft: { caseOd: 170, make: { look: 'ut', charge: 'xray' }, wall: 1, insulation: 9, endInsulation: 8.8, grainLength: 790, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 110) }, throatD: 36, exitD: 86 },
     chief: { caseOd: 170, make: { look: 'both', charge: 'xray' }, wall: 0.95, insulation: 0.6, hotInsulation: 9.5, endInsulation: 8.5, grainLength: 710, port: bore(49), rear: { share: 0.33, port: slots(10, 49, 13, 137) }, throatD: 33.9, exitD: 79.4 },
     before: [page('motor/propellant-grain', 'Propellant grain', 'Shape sets the thrust curve'), page('verify/static-firing', 'Static firing', 'Boost and sustain')],
     after: [page('motor/propellant-grain', 'Propellant grain', 'Shapes that change along the charge'), page('motor/insulation', 'Insulation & liners', 'One thickness, or two')] },
@@ -68,7 +69,7 @@ const WRITTEN: Written[] = [
     od: 250, qty: 400, from: [-40, 60], impulse: 165e3, burstFactor: 1.4, tCase: 180, extra: { burnMax: 3 }, weights: w(15, 20, 20, 45),
     bid: [118.263, 26986, 234, 0.0082], rival: { caseOd: 250, make: { look: 'ut', charge: 'both' }, propellant: 'e', wall: 1.9, insulation: 2.4, endInsulation: 4.9, grainLength: 1285, port: star(8, 175, 95), throatD: 85, exitD: 230, closureMat: 'steel' },
     bench: 'You start with a first draft that meets every line. Its welds are X-rayed.',
-    draft: { caseOd: 250, make: { charge: 'xray' }, propellant: 'e', wall: 1.85, insulation: 2.6, endInsulation: 5.4, grainLength: 1280, port: star(8, 175, 95), throatD: 85, exitD: 234 },
+    draft: { caseOd: 250, make: { charge: 'xray' }, propellant: 'e', wall: 2.9 /* 1.85 until January 2027, and the batch came back every time. This one may come back, about one time in three, still from flaws that the X-ray misses */, insulation: 2.6, endInsulation: 5.4, grainLength: 1310, port: star(8, 175, 95), throatD: 85, exitD: 234, closureMat: 'steel' /* as the rival has it: with the light one the better inspection alone earned silver, and the lesson is the inspection and the wall together */ },
     chief: { caseOd: 250, make: { look: 'ut', charge: 'xray' }, propellant: 'e', wall: 2.4, insulation: 1.7, endInsulation: 4, grainLength: 1275, port: star(8, 175, 95), throatD: 84.8, exitD: 230 },
     before: [page('motor/case-sizing', 'Case sizing', 'The three pressures'), page('materials/selection', 'Material selection', 'Fracture needs its own index')],
     after: [page('make/ndt', 'NDT', 'Worked example: can NDT clear the D6AC case?'), page('verify/proof-testing', 'Proof testing', 'What a pass says about cracks')] },
@@ -101,7 +102,7 @@ const WRITTEN: Written[] = [
     od: 200, qty: 400, from: [-30, -20], impulse: 75e3, burstFactor: 1.5, tCase: 160, extra: { burnMin: 10, length: 1300 }, weights: w(35, 10, 10, 45),
     bid: [52.032, 13842, 170.3, 0.011], rival: { make: { look: 'both' }, propellant: 'd', wall: 0.85, insulation: 9.7, endInsulation: 7.4, grainLength: 935, port: bore(72), segments: 2, ends: 2, throatD: 28.2, exitD: 97.9, coneMat: 'sphen' },
     bench: 'You start with a first draft, trimmed to the last gram. It meets every line.',
-    draft: { make: { proof: 1.1, charge: 'both' }, propellant: 'd', wall: 0.8, insulation: 9.7, endInsulation: 7.5, grainLength: 940, port: bore(74), segments: 3, ends: 2, throatD: 28.3, exitD: 95.6 },
+    draft: { make: { proof: 1.1, charge: 'both' }, propellant: 'd', wall: 0.8, insulation: 10, endInsulation: 7.6, grainLength: 950 /* 940 until January 2027: a quarter of the motors fell short. Now about 16 of 400 do, where 20 are taken */, port: bore(74), segments: 3, ends: 2, throatD: 28.3, exitD: 95.6 },
     chief: { make: { proof: 1.1, charge: 'both' }, propellant: 'd', wall: 0.85 /* 0.8 until version 8: of 400 motors the thinner wall lost 7, where of 40 it had lost none, and that cost the silver */, insulation: 0.7, hotInsulation: 10.5, endInsulation: 8.3, grainLength: 845, port: bore(74), segments: 3, ends: 2, throatD: 27.4, exitD: 81.8 },
     before: [page('drawing/tolerance-stack', 'Tolerance stack', 'Worst case and RSS'), page('motor/insulation', 'Insulation & liners', 'Exposure time sets the thickness')],
     after: [page('verify/reliability', 'Reliability', 'Margin and scatter'), page('motor/insulation', 'Insulation & liners', 'One thickness, or two')] },
