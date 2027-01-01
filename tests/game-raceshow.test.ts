@@ -22,9 +22,9 @@ test('the captions: never more than two at once, one for a rocket, long enough t
   let mine = 0, due = 0; for (const { rows, plan, own } of RACES) {
     const caps = captionsOf(rows, plan, own); assert.ok(caps.length >= 1 && caps.every((c, i) => !i || caps[i - 1].at <= c.at));
     for (let s = 0; s < 32; s += 0.05) { const now = caps.filter((c) => s >= c.at && s < c.to); assert.ok(now.length <= CAPTION.most, `${now.length} at ${s.toFixed(2)}`); assert.equal(new Set(now.map((c) => c.row)).size, now.length); }
-    for (const c of caps) { assert.ok(c.to - c.at >= CAPTION.least - 1e-9 && c.to - c.at <= CAPTION.stands + 1e-9); assert.ok(c.text.length <= 30, c.text); assert.match(c.text, /^[A-Z][^−+]* [−+]\d+(\.\d)?%$/); assert.equal(c.good, c.gain > 0); const q = rows[c.row].happened!.find((x) => x.key === c.key)!; assert.equal(q.gain, c.gain); if (c.t > 0) assert.ok(c.at >= SHOW.intro + raceShown(plan, c.t) - 1e-9 && c.at <= SHOW.intro + raceShown(plan, c.t) + CAPTION.late + 0.01, 'at its moment'); else assert.ok(c.to <= SHOW.intro + 0.41, 'what happens on the pad is told on the pad'); }
+    for (const c of caps) { assert.ok(c.to - c.at >= CAPTION.least - 1e-9 && c.to - c.at <= CAPTION.stands + 1e-9); assert.ok(c.text.length <= 30, c.text); assert.match(c.text, /^[A-Z][^−+]* [−+]\d+(\.\d)?%$/); assert.equal(c.good, c.gain > 0); const q = rows[c.row].happened!.find((x) => x.key === c.key)!; assert.equal(q.gain, c.gain); if (c.t > 0) assert.ok(c.at >= SHOW.intro + raceShown(plan, c.t) - 1e-9 && c.at <= SHOW.intro + raceShown(plan, c.t) + (c.row === own ? CAPTION.own : CAPTION.late) + 0.01, 'at its moment'); else assert.ok(c.to <= SHOW.intro + 0.41, 'what happens on the pad is told on the pad'); }
     due += rows[own].happened!.filter((q) => Math.abs(q.gain) >= CAPTION.small).length; mine += caps.filter((c) => c.row === own).length;
-  } assert.ok(mine > 0.8 * due, `${mine} of ${due} things that happened to the player are told`);
+  } assert.ok(mine > 0.9 * due, `${mine} of ${due} things that happened to the player are told`);
 });
 
 test('the overtakings: read from the flights, each pair once, among the first three, one after the other', () => {

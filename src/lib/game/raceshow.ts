@@ -20,8 +20,8 @@ const along = (c: [number, number][], v: number, from: 0 | 1, to: 0 | 1) => { if
 /** The moment of the flight that is on the screen `s` seconds after lift-off, and the other way round. They only go forward, and end at the top of the winner, as flightTime and shownAt do. */
 export const raceTime = (p: Staging, s: number) => along(corners(p), s, 0, 1), raceShown = (p: Staging, t: number) => along(corners(p), t, 1, 0);
 
-/** GAME: how long a caption stands, s on the screen; the least that is worth showing; how late one may come after its moment, if the place is taken; how many stand at once; and the smallest share of the height that gets one. */
-export const CAPTION = { stands: 2.6, least: 1.4, late: 0.9, most: 2, small: 0.004 }, FIRST = 0.5;
+/** GAME: how long a caption stands, s on the screen; the least that is worth showing; how late one may come after its moment, if the place is taken, and how late one of the player's own; how many stand at once; and the smallest share of the height that gets one. */
+export const CAPTION = { stands: 2.6, least: 1.4, late: 0.9, own: 2.7, most: 2, small: 0.004 }, FIRST = 0.5;
 /** What happened, twice: short, for a caption at a rocket in flight, and as part of a sentence of the report. The full words of each are in HAPPENINGS; a new one without an entry here is told in those. */
 export const WORDS: Record<string, [short: string, part: string]> = {
   clean: ['Clean start', 'a clean start'], crew: ['Good breakfast', 'a launch team after a good breakfast'], sticky: ['Sticky rail', 'a sticky rail'], seagull: ['Seagull on the pad', 'a seagull on the pad'], hat: ['Hat on the rail', 'a hat on the launch rail'],
@@ -38,10 +38,10 @@ const onScreen = (plan: Staging, t: number) => (t <= 0 ? FIRST : SHOW.intro + ra
 const orderAt = (rows: readonly Seen[], t: number) => { const h = rows.map((r) => heightAt(r.flight, Math.min(t, r.flight.at))), by = rows.map((_, i) => i).sort((a, b) => h[b] - h[a] || a - b); return rows.map((_, i) => by.indexOf(i)); };
 /** What happened, as captions. `own`: the row of the player, or -1. */
 export function captionsOf(rows: readonly Seen[], plan: Staging, own: number): Caption[] {
-  const all = rows.flatMap((r, row) => (r.happened ?? []).filter((q) => Math.abs(q.gain) >= CAPTION.small && HAPPENINGS[q.key]).map((q) => ({ q, row, rank: row === own ? -1 : orderAt(rows, Math.max(2, q.t))[row] }))).sort((a, b) => a.rank - b.rank || Math.abs(b.q.gain) - Math.abs(a.q.gain) || a.q.t - b.q.t), out: Caption[] = [];
+  const all = rows.flatMap((r, row) => (r.happened ?? []).filter((q) => Math.abs(q.gain) >= CAPTION.small && HAPPENINGS[q.key]).map((q) => ({ q, row, rank: row === own ? -1 : orderAt(rows, Math.max(2, q.t))[row] }))).sort((a, b) => a.rank - b.rank || (a.row === own ? a.q.t - b.q.t : 0) || Math.abs(b.q.gain) - Math.abs(a.q.gain) || a.q.t - b.q.t), out: Caption[] = [];
   for (const { q, row } of all) {
     const gone = plan.cues[row].how === 'wins' ? Infinity : SHOW.intro + raceShown(plan, plan.cues[row].drop) + 0.6, from = onScreen(plan, q.t), lift = q.t <= 0 ? SHOW.intro + 0.4 : Infinity; // one of the pad is over soon after the rocket has left it
-    for (let at = from; at <= from + (q.t <= 0 ? SHOW.intro : CAPTION.late) + 1e-9; at += 0.1) {
+    for (let at = from; at <= from + (q.t <= 0 ? SHOW.intro : row === own ? CAPTION.own : CAPTION.late) + 1e-9; at += 0.1) {
       const to = Math.min(at + CAPTION.stands, gone, lift); if (to - at < CAPTION.least) break; const with_ = out.filter((c) => c.at < to && c.to > at), busy = with_.some((c) => c.row === row) || with_.some((c) => with_.filter((d) => d.at < Math.min(to, c.to) && d.to > Math.max(at, c.at)).length >= CAPTION.most);
       if (!busy) { out.push({ row, at, to, t: q.t, key: q.key, gain: q.gain, text: `${WORDS[q.key]?.[0] ?? HAPPENINGS[q.key].says} ${share(q.gain)}`, good: q.gain > 0 }); break; }
     }
