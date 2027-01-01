@@ -11,7 +11,7 @@ import { GRADES, metricThread } from '../src/lib/bolts.ts';
 import { shearAllow } from '../src/lib/closures.ts';
 import { FIBRES, RESIN_RHO } from '../src/lib/composite.ts';
 import { cumulativeCost } from '../src/lib/cost.ts';
-import { MATERIALS } from '../src/lib/materials.ts';
+import { material } from '../src/lib/materials.ts';
 import { curveKey, hotShare } from '../src/lib/hotstrength.ts';
 import { METHODS, pod } from '../src/lib/ndt.ts';
 import { performance } from '../src/lib/grain.ts';
@@ -34,7 +34,7 @@ import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
 const ROOT = join(import.meta.dirname, '..'), read = (f: string) => readFileSync(join(ROOT, f), 'utf8'), DOCS = 'src/content/docs';
 const page = (slug: string) => ['.mdx', '.md'].map((x) => `${DOCS}/${slug}${x}`).find((f) => existsSync(join(ROOT, f)));
-const lib = (n: string) => MATERIALS.find((m) => m.name === n) ?? assert.fail(`${n} is not in the library`);
+const lib = (n: string) => material(n) ?? assert.fail(`${n} is not in the library`);
 type Value = number | string | boolean | undefined;
 
 /** What differs on purpose: the value of the game, the value of the site, and why. A pair that agrees again has to leave this list. Values marked `game` in stock.ts have their own test in game-stock. */
@@ -145,11 +145,11 @@ test('the pages that explain the stress view quote the solver', () => { // a num
   assert.equal(LARGE, 0.02); says('verify/fea-and-test', 'above a plastic strain of approximately 2%');
   says('verify/fea-cards', 'After 30 minutes at 200 °C, aluminium 7075-T6 keeps approximately 80% of its modulus, but only 57% of its yield strength'); near(along(STIFF.al7, 200), 0.8, 0.02, 'stiffness of 7075 at 200 °C'); near(hotShare('al', 200, 'y'), 0.57, 0.005, 'yield strength of 7075 at 200 °C');
   { says('verify/fea-and-test', 'at 14.2 MPa. The front dome had 0.19% of plastic strain in the firing and 0.34% in the pressure test'); const [m, all] = firing({ ...SANDBOX, throatD: 36 }, 36), top = all.reduce((a, b) => (b.p > a.p ? b : a)), pc = (s: SolidState) => 100 * peak(m, s, 'plastic', 'front dome')!.value; near(top.p, 14.2, 0.1, 'pressure'); near(pc(top), 0.19, 0.01, 'firing'); near(pc(atPressure(m, top.p)), 0.34, 0.01, 'pressure test'); }
-  says('motor/nozzle', '31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 90% five minutes later', '28 MPa of tension at the outside, 2.4 s after ignition | 21% in the burn. Approximately 97% five minutes later: a small zone has 0.06% of plastic strain', 'It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 97% five minutes later');
-  for (const [key, insert, mpa, when, burn, share, later] of [['work', 'graphite', 31, 1.6, 8.7, 0.29, 0.9], ['shop', 'graphite', 28, 2.4, 4.3, 0.21, 0.97], ['work', 'tungsten', 0, 0, 8.7, 0.3, 0.97]] as const) {
+  says('motor/nozzle', '31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 90% five minutes later', '28 MPa of tension at the outside, 2.4 s after ignition | 21% in the burn. Approximately 100% five minutes later: a small zone has 0.13% of plastic strain', 'It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 97% five minutes later');
+  for (const [key, insert, mpa, when, burn, share, later] of [['work', 'graphite', 31, 1.6, 8.7, 0.29, 0.9], ['shop', 'graphite', 28, 2.4, 4.3, 0.21, 1], ['work', 'tungsten', 0, 0, 8.7, 0.3, 0.97]] as const) {
     const d = { ...buildTemplate(TEMPLATES.find((t) => t.key === key)!), insert } as MotorDesign, [m, all] = firing(d, 24), hot = all.filter((s) => s.when === 'burn'), what = `${key}, ${insert}`, most = (q: 'use' | 'principal' | 'plastic', part: string, of: SolidState[]) => of.map((s) => ({ t: s.t, ...peak(m, s, q, part)! })).reduce((a, b) => (b.value > a.value ? b : a)); near(hot.at(-1)!.t, burn, 0.05, `${what}: burn`);
     near(most('use', 'aft closure', hot).value, share, 0.012, `${what}: housing in the burn`); const after = most('use', 'aft closure', all); near(after.value, later, 0.02, `${what}: housing later`); near((after.t - burn) / 60, 5, 0.5, `${what}: minutes after the burn`);
     if (insert === 'tungsten') { near(100 * most('plastic', 'throat insert', all).value, 0.6, 0.05, `${what}: strain of the insert`); assert.ok(hot.some((s) => s.t < 1 && peak(m, s, 'plastic', 'throat insert')!.value > 1e-3), 'it yields in the first second'); } else { const p = most('principal', 'throat insert', hot); near(p.value, mpa, 0.5, `${what}: tension of the insert`); near(p.t, when, 0.15, `${what}: its moment`); assert.equal(p.side, 'outside'); assert.ok(p.t < 0.6 * burn, 'long before the end of the burn'); }
-    if (key === 'shop') near(100 * most('plastic', 'aft closure', all).value, 0.06, 0.02, 'strain of the housing');
+    if (key === 'shop') near(100 * most('plastic', 'aft closure', all).value, 0.13, 0.02, 'strain of the housing');
   }
 });

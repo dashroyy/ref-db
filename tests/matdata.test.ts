@@ -157,3 +157,12 @@ test('the basis of the strengths that readers use most is on record, and it fits
   assert.equal(mat('S355 structural steel').Ftu, 470);
   assert.equal(mat('S355 structural steel').Fty, 355);
 });
+
+test('the materials added in January 2027: a source that was read, and a field without a source is empty and named', () => {
+  const raw = JSON.parse(readFileSync(new URL('../src/data/materials.json', import.meta.url), 'utf8')).materials as Record<string, unknown>[], WORD: Record<string, RegExp> = { pricePerKg: /price/, maxServiceTemp: /limit/, corrosion: /corrosion/, k: /heat values|conductivity/, cte: /expansion|heat values/, E: /stiffness/ };
+  for (const n of ['Custom 465 (H1000)', 'Inconel 718 fastener, 220 ksi (NASM85604)', 'A286 fastener, 160 ksi (NAS4003)', 'Ti-6Al-4V fastener, 160 ksi', 'E-glass/epoxy (one direction)', '50K industrial carbon/epoxy (one direction)', 'Graphite-cloth phenolic (ablative)',
+    'Low-density carbon phenolic (ablative)', 'Carbon-silica phenolic (ablative)', 'Nylon phenolic (ablative)', 'W-25Re (tungsten-rhenium)', 'Flexible graphite sheet']) {
+    const d = DETAIL[n], m = raw.find((x) => x.name === n)!; assert.ok(d?.src.length && m, n); assert.ok(mat(n).rho, n); assert.match(String(m.spec), /[Cc]hoose|needs no coating/, `${n}: when to choose it`);
+    for (const [k, w] of Object.entries(WORD)) if (m[k] === undefined || m[k] === null) { assert.match(d.note ?? '', /No source was found/, `${n}: ${k}`); assert.match(d.note!.slice(d.note!.indexOf('No source was found')), w, `${n}: ${k} is empty without a word`); }
+  }
+});

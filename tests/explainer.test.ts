@@ -1564,7 +1564,7 @@ test('seat: the worked example of the sealing page, and a joint ring that the se
 
 test('insert: the graphite of the materials library, 27.4 MPa on the cold outside at 1.44 s, and a bore in compression', () => {
   const lib = JSON.parse(readFileSync(new URL('../src/data/materials.json', import.meta.url), 'utf8'));
-  const g = lib.materials.find((x: { name: string }) => x.name === 'Bulk graphite (ATJ / POCO)');
+  const g = lib.materials.find((x: { name: string }) => x.name === 'Bulk graphite (ATJ)');
   assert.equal(INSERT.k, g.k);
   assert.equal(INSERT.rho, 1000 * g.density);
   assert.ok(INSERT.cp > g.cp, 'a warm mean value: the library holds the room-temperature value'); assert.equal(INSERT.cp, 1000);
@@ -1577,7 +1577,7 @@ test('insert: the graphite of the materials library, 27.4 MPa on the cold outsid
   const n = m.r.length;
   assert.equal(m.peak.s.toFixed(1), '27.4');
   assert.equal(m.peak.t.toFixed(2), '1.44');
-  assert.equal(((100 * m.peak.s) / INSERT.ft).toFixed(0), '91');
+  assert.equal(((100 * m.peak.s) / INSERT.ft).toFixed(0), '101');
   assert.equal(Math.max(...m.sb), m.peak.s);
   assert.ok(m.sa.every((s) => s <= 0), 'the bore stays in compression');
   assert.equal(Math.min(...m.sa).toFixed(0), '-80');
@@ -1593,7 +1593,7 @@ test('insert: the graphite of the materials library, 27.4 MPa on the cold outsid
   assert.ok(Math.abs(f) < 0.5, `net ${f}`);
   assert.equal(insert([1, 0, 0, 0]).rd.text, '0.30 s · bore 1419 °C, −74 MPa · outside 21 °C, +12.8 MPa');
   assert.equal(insert([1, 1, 0, 0]).rd.text, '1.44 s · bore 1929 °C, −75 MPa · outside 273 °C, +27.4 MPa');
-  assert.equal(insert([1, 1, 1, 1]).rd.text, 'the outside: 27.4 MPa at 1.44 s, 91% of the strength');
+  assert.equal(insert([1, 1, 1, 1]).rd.text, 'the outside: 27.4 MPa at 1.44 s, 101% of the strength');
 });
 
 test('ptz: the fixed fasteners of the GD&T page, a bolt that touches the hole 7.5 mm above the face, and Ⓟ 24', () => {

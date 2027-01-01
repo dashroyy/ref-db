@@ -356,6 +356,18 @@ and after each development firing, and get the rate at the hot and the cold firi
 | Housing | Steel, aluminium, titanium | It carries the pressure and the joint loads, and seals to the case | Its temperature at the end of the soak-back after burnout |
 | Exit cone shell | Glass or carbon composite, aluminium, steel; carbon-carbon or niobium alloy for a radiation-cooled extension | It carries the exit cone load and the side loads | Thermal expansion mismatch with the liner |
 
+**Choices for a special reason.** These are less usual. Each is good at one thing, and each costs you something else.
+
+| Material | Choose it when | It costs you |
+| --- | --- | --- |
+| Silicon carbide, sintered | A small throat must not grow in a clean gas, over a long burn. Steam at 1600 °C takes only about 0.4 µm an hour | Thermal shock can split it, so keep the throat small. We found no report of a firing that gives its loss |
+| W-25Re, tungsten with rhenium | A tungsten insert must not crack during assembly or at ignition: this alloy stretches 20% at room temperature | As heavy as tungsten, and a quarter of it is rhenium: very dear |
+| Graphite-cloth phenolic | The entrance of a large throat wears too fast in carbon phenolic | About a third more money, and more heat into the shell. In a throat of 7 mm it lost 0.16 mm/s, twice as much as graphite |
+| Low-density carbon phenolic | The exit cone must be lighter | Not for the throat: it lost 0.23 mm/s at 8.6 mm, about twice as much as plain carbon phenolic |
+| Carbon-silica phenolic | The price of the material decides, in a very large nozzle | It wears faster, 0.27 to 0.35 mm/s in a throat of 330 mm. For the same life it cost more than carbon phenolic, and a test nozzle made of it burned through (NASA CR-72973) |
+
+The losses depend on the gas, the pressure and the size of the throat of each test, so compare them only within one row.
+
 Size the liners in each zone with the [insulation calculator](../insulation/#calculator), which has the nozzle
 materials: use the exposure, the surface temperature and the erosion rate of that zone. The erosion rates in the
 material library are illustrative values for moderate flow. Throat rates are higher, and they come from firings.
@@ -414,7 +426,7 @@ are the results of a model and not measurements.
 | Motor | Insert: highest stress in the burn | Housing: largest share of its yield strength |
 |---|---|---|
 | 200 mm case, graphite insert, 8.7 s burn | 31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 90% five minutes later |
-| 100 mm case, graphite insert, 4.3 s burn | 28 MPa of tension at the outside, 2.4 s after ignition | 21% in the burn. Approximately 97% five minutes later: a small zone has 0.06% of plastic strain |
+| 100 mm case, graphite insert, 4.3 s burn | 28 MPa of tension at the outside, 2.4 s after ignition | 21% in the burn. Approximately 100% five minutes later: a small zone has 0.13% of plastic strain |
 | 200 mm case, tungsten insert, 8.7 s burn | It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 97% five minutes later |
 
 Thus look at two times. The insert has its highest tension long before the end of the burn, when the difference in
@@ -534,6 +546,11 @@ these inputs.
   of a new motor: p. 39).
 - NASA SP-8124, *Liquid Rocket Engine Self-Cooled Combustion Chambers* (1977) (free on NTRS, 19780013268) (the range of the Bartz
   formula: pp. 52 to 54).
+- NASA CR-72973, *Low-cost ablative nozzles* (1971) (free on NTRS, 19710026641), and NASA CR-72641 (1970) (19700010530)
+  (carbon-silica and low-density carbon phenolic); NASA TN D-1658 (1963) and TN D-3428 (1966) (small throats of twelve
+  materials behind three gases).
+- J. Mouche and K. Terrani, *Steam pressure and velocity effects on high-temperature SiC oxidation*, ORNL (2019) (OSTI
+  1649587).
 - NASA SP-8114, *Solid Rocket Thrust Vector Control* (1974) (free on NTRS).
 - NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971) (free on NTRS, 19720011135) (separation:
   eq. 32; the thrust of a separated nozzle: eqs. 66 to 67).

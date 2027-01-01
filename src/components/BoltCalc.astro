@@ -20,6 +20,7 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
           <label>Tensile, R<sub>m</sub> (MPa)<input name="rm" type="number" min="1" step="any" value="1220" /></label>
         </div>
         <label>Bolt material<MaterialSelect name="bm" list={MATERIALS.filter((m) => m.family !== 'al' && m.family !== 'mg')} selected={D.boltSteel} /></label>
+        <p class="hint">The grade brings its strengths and its metal. Below the stainless and steel grades are four aerospace bolts for hot, wet or light joints: see Choosing the bolt metal.</p>
       </fieldset>
       <fieldset>
         <legend>Joint</legend>
@@ -102,6 +103,7 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
 
 <script>
   import { THREADS, GRADES, MATERIALS, FRICTION, torquePreload, boltStiffness, memberStiffness, loadFactor, jointState, thermalPreload, tighteningStress, boltMargins } from '../lib/bolts';
+  import { DEFAULTS as D } from '../lib/materials';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -123,9 +125,10 @@ import { THREADS, GRADES, MATERIALS, FRICTION } from '../lib/bolts';
     };
     let last: Parameters<typeof chart> | null = null;
 
-    // presets fill their fields; any field can then be edited
+    // presets fill their fields; any field can then be edited. A grade also brings its metal: a titanium bolt stretches more, and an A286 bolt expands more
+    const bolts = Object.fromEntries(GRADES.map((g) => [g.key, MATERIALS.find((m) => m.name === g.mat)?.key ?? D.boltSteel]));
     field('th').addEventListener('change', () => { const t = THREADS.find((x) => x.name === field('th').value)!; field('dw').value = String(Math.round(1.5 * t.d)); field('dh').value = String(t.d + 1); });
-    field('gr').addEventListener('change', () => { const g = GRADES.find((x) => x.key === field('gr').value)!; field('rp').value = String(g.Rp); field('rm').value = String(g.Rm); });
+    field('gr').addEventListener('change', () => { const g = GRADES.find((x) => x.key === field('gr').value)!; field('rp').value = String(g.Rp); field('rm').value = String(g.Rm); field('bm').value = bolts[g.key]; });
     // the surface condition fills both frictions; typing your own values changes it to "your measured values"
     field('fric').addEventListener('change', () => { const p = FRICTION.find((x) => x.key === field('fric').value); if (p) { field('mut').value = String(p.mu); field('muh').value = String(p.mu); } });
     const syncFric = () => { const p = FRICTION.find((x) => x.mu === num('mut') && x.mu === num('muh')); field('fric').value = p ? p.key : 'own'; };

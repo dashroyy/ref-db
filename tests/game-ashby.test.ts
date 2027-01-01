@@ -25,7 +25,7 @@ test('a chart is there for the materials and the propellants, and its numbers ar
 
 test('a number that is a game value has its star on the chart, and only that one', () => {
   const star = (key: string, a: string) => { const c = choiceOf(key); return c.options.filter((o) => axis(c, a).star?.(o)).map((o) => o.v); };
-  assert.deepEqual(star('caseMat', 'hot'), ['glass']); assert.deepEqual(star('caseMat', 'density'), []); assert.deepEqual(star('insul', 'hot'), Object.keys(INSULATION).filter((v) => INSULATION[v].game?.includes('char'))); assert.deepEqual([star('insert', 'wear').length, star('coneMat', 'wear').length, star('propellant', 'attack').length], [9, 6, 12]); /* what the game works out with its own numbers */
+  assert.deepEqual(star('caseMat', 'hot'), ['glass']); assert.deepEqual(star('caseMat', 'density'), []); assert.deepEqual(star('insul', 'hot'), Object.keys(INSULATION).filter((v) => INSULATION[v].game?.includes('char'))); assert.deepEqual([star('insert', 'wear').length, star('coneMat', 'wear').length, star('propellant', 'attack').length], [9, 7, 12]); /* what the game works out with its own numbers */
   const c = choiceOf('insul'), q = chartOf(c, axis(c, 'density'), axis(c, 'wear'), { W: 303, H: 330 }, wide, 'epdm')!; assert.deepEqual(q.points.filter((p) => p.name.endsWith('*')).map((p) => p.o.v), ['cork', 'cotton']); assert.ok(chartOf(c, axis(c, 'density'), axis(c, 'price'), { W: 303, H: 330 }, wide)!.points.every((p) => !p.name.includes('*')));
   assert.equal(withUnit(axis(c, 'price'), 12), '£12/kg'); assert.equal(withUnit(axis(c, 'wear'), 0.35, true), '0.35* mm/s'); assert.equal(sayValue(-20), '−20'); assert.equal(sayValue(7850), '7850'); assert.equal(sayValue(19300), '19,300'); assert.equal(sayValue(17012.4), '17,012');
 });

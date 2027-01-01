@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { THREADS, FRICTION, metricThread, torquePreload, boltStiffness, memberStiffness, loadFactor, jointState, thermalPreload, tighteningStress, boltMargins } from '../src/lib/bolts.ts';
+import { readFileSync } from 'node:fs';
+import { THREADS, GRADES, MATERIALS, FRICTION, metricThread, torquePreload, boltStiffness, memberStiffness, loadFactor, jointState, thermalPreload, tighteningStress, boltMargins } from '../src/lib/bolts.ts';
+import { material } from '../src/lib/materials.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const M10 = THREADS.find((t) => t.name === 'M10')!;
@@ -81,4 +83,13 @@ test('friction presets: unique, inside the input range, lubricated below dry', (
   assert.ok(mu('oiled') < mu('dry') && mu('mos2') < mu('oiled') && mu('ptfe') < mu('mos2'));
   assert.ok(mu('ssas') < mu('ssdry'), 'anti-seize lowers the friction of stainless');
   assert.equal(mu('oiled'), 0.12, 'the default preset matches the default inputs of the calculator');
+});
+
+test('a grade brings its own metal, and the table of the page has the numbers of the calculator', () => {
+  const page = readFileSync(new URL('../src/content/docs/joints/bolted-joints.mdx', import.meta.url), 'utf8');
+  for (const g of GRADES) {
+    if (g.mat) assert.ok(MATERIALS.some((m) => m.name === g.mat), g.mat);
+    if (!g.tau) continue; const m = material(g.mat!)!; assert.ok(g.tau / g.Rm > 0.55 && g.tau / g.Rm < 0.62, g.key); assert.equal(m.Fty, g.Rp, g.key); assert.ok(Math.abs(m.Ftu! / g.Rm - 1) < 0.002, g.key);
+    const row = page.split('\n').find((l) => l.startsWith(`| ${g.name.split(' (')[0]} `)) ?? assert.fail(g.name); assert.ok(row.includes(`| ${g.Rm} / ${g.tau} MPa |`) && row.includes(`| ${m.maxT} °C |`) && row.includes(`| ${(m.rho! / 1000).toFixed(2)} g/cm³ |`), row);
+  }
 });
