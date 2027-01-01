@@ -146,6 +146,11 @@ test('a line on its limit does not flicker: it has one mark and one sentence on 
   assert.deepEqual(othersOf(turnsOf(was, was), null, [{ key: 'impulse' }]).map((q) => `${q.kind} ${q.t.key}`), ['just impulse']);
 });
 
+test('the forecast counts the lines as the check will: one that is a hair under its limit is missed too', () => {
+  const m = MISSIONS[0], was = checked(m.draft, m.order), now = was.map((c) => (c.key === 'burst' ? { ...c, is: c.need * (1 - 0.0013), value: '2.247', pass: false } : c.key === 'impulse' ? { ...c, is: 49.5, value: '49.5 kN·s', pass: false } : c)), t = turnsOf(was, now), says = sayFore(t);
+  assert.ok(t.find((q) => q.key === 'burst')!.edge); assert.match(says.head, new RegExp(`^Forecast: ${now.filter((c) => !c.pass).length} of ${now.length} lines would be missed$`)); assert.match(says.rest, /^, and all were met at the last check\. “Strength against bursting” stands right on its limit\./);
+});
+
 test('every line has a short name, and no two of an order are alike', () => {
   for (const o of [CONTRACT, ...MISSIONS.map((m) => m.order)]) { const names = linesOf(o).map((l) => shortOf(l.key, l.label)); assert.equal(new Set(names).size, names.length, `${o.code}: ${names}`); for (const [i, n] of names.entries()) assert.ok(n.length <= 12 && n !== linesOf(o)[i].key, n); }
   assert.equal(shortOf('unknown', 'Some new line'), 'Some new line');

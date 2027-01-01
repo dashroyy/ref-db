@@ -92,11 +92,11 @@ export const turnsOf = (was: Pick<Check, 'key' | 'value' | 'pass' | 'limit'>[], 
 export const FORE_SAYS = 'A forecast of your change. Only a check counts.';
 /**
  * The foot of the card. `ok`: every line would be met. `tried`: the forecast is for an option that a list is trying. `risk`: the risk of the batch is in the forecast (Forecast.lost); without it the forecast
- * speaks of the lines alone, and says that the check decides whether the batch would be taken. A line on its limit is named as that and counted with neither side, so the sentence stands still while
+ * speaks of the lines alone, and says that the check decides whether the batch would be taken. A line on its limit is named as that, and where no other line is missed the sentence has no number, so it stands still while
  * another size is dragged. `tone`: how the head is painted.
  */
 export function sayFore(t: Turned[], tried = false, risk = false, just: string[] = []): { ok: boolean; tone: 'ok' | 'bad' | 'warn'; head: string; rest: string } {
-  const edge = t.filter((q) => q.edge), miss = t.filter((q) => !q.is.pass && !q.edge).length, broke = t.filter((q) => q.turn === 'broke' && !q.edge).length, counts = tried ? 'Take the option and check, to make it count.' : 'Check to make it count.', ok = t.every((q) => q.is.pass);
+  const edge = t.filter((q) => q.edge), sure = t.some((q) => !q.is.pass && !q.edge), miss = sure ? t.filter((q) => !q.is.pass).length : 0, broke = t.filter((q) => q.turn === 'broke').length, /* the number is the one that the check will give: a line a hair under its limit is missed there too */ counts = tried ? 'Take the option and check, to make it count.' : 'Check to make it count.', ok = t.every((q) => q.is.pass);
   const on = edge.length ? `${edge.map((q) => `“${q.label}”`).join(' and ')} ${edge.length > 1 ? 'stand' : 'stands'} right on ${edge.length > 1 ? 'their limits' : 'its limit'}` : '';
   if (miss) return { ok, tone: 'bad', head: `Forecast: ${miss} of ${t.length} lines would be missed`, rest: `${broke ? `, ${broke === miss ? (broke === 1 ? 'and it was met' : 'and all were met') : `${broke} of them met`} at the last check` : ''}.${on ? ` ${on}.` : ''} ${counts}` };
   if (on) return { ok, tone: 'warn', head: `Forecast: ${on}.`, rest: ` The ${t.length - edge.length === 1 ? 'other line' : `other ${t.length - edge.length} lines`} would be met.${edge.some((q) => just.includes(q.label)) ? ' A batch needs more spare than that.' : ''} ${counts}` };
