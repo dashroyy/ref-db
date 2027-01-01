@@ -211,3 +211,9 @@ test('old logos are unchanged: every logo without one of the new things draws ex
   for (let i = 0; i < 600; i++) { const m: Mark = readMark({ text: one(['ST', 'A', 'WM', 'Q7']), shape: one(Object.keys(SHAPES)), hue: one(INKS).hue, art: maybe(0.6, () => one(arts)), fill: maybe(0.8, () => one(['solid', 'ring', 'edge', 'halves', 'slant', 'base', 'quarters', 'sash', 'chevron', 'stripes'])), two: maybe(0.7, () => one(INKS).hue), face: maybe(0.5, () => one(['plain', 'stencil', 'italic', 'heavy', 'slab'])), rim: maybe(0.5, () => one(['line', 'heavy', 'stitch', 'studs'])), duo: maybe(0.3, () => one(['lock', 'join', 'stack', 'step', 'cut'])), thick: maybe(0.3, () => one(['fine', 'bold'])), hex: maybe(0.2, () => '#3a6f52'), art2: maybe(0.2, () => one(arts)), size: maybe(0.2, () => 120), turn: maybe(0.2, () => 30) }); all += JSON.stringify([layersOf(m, PAPER), layersOf(m, PANEL)]); }
   assert.equal(fnv(all), '8d5fd142');
 });
+
+test('whoever sends a motor reads first what is sent and who sees it: the table, the fly-off and the community', () => {
+  assert.match(src('game/flyoff.ts'), /on && checked\?\.fits && !same \? \[h\('p', \{ className: 'hint' \}, 'If you enter, this motor and the name and the logo of your company are sent/);
+  assert.match(src('game/league.ts'), /If you join, the name and the logo of your company and the motors that you deliver for these contracts are sent/);
+  const said = src('game/community.ts'); assert.match(said, /'What is sent: '/); assert.match(said, /A random key of this browser goes with them/); // shareBody() sends the key
+});

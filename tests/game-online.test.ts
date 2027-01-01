@@ -46,3 +46,8 @@ test('the page “Online now” asks soon after a change, seldom in a busy room,
   assert.equal(M.askAt(100_000, 0, Infinity), 105_000); assert.equal(M.askAt(100_000, 99_000, Infinity), 109_000); assert.equal(M.askAt(100_000, 99_000, 104_000), 104_000);
   for (const every of [200, 1500, 4000, 9000]) { const asked: number[] = []; let last = 0, due = 20_000; for (let t = 0; t <= 120_000; t += 100) { if (t >= due) { asked.push(t); last = t; due = t + 20_000; } if (t % every === 0) due = M.askAt(t, last, due); } const gaps = asked.slice(1).map((t, i) => t - asked[i]); assert.ok(asked[0] <= 10_000 && Math.min(...gaps) >= 10_000 && Math.max(...gaps) <= 15_000, `${every}: ${asked}`); }
 });
+test('a list that just stands there is asked for less and less, and a service that drops each line at once is not hammered', () => {
+  assert.deepEqual([0, 60_000, 120_000, 360_000, 36e5].map((t) => M.calm(t, 20_000)), [20_000, 20_000, 20_000, 60_000, 120_000]); let t = 0, n = 0; while (t < 36e5) { t += M.calm(t, 10_000); n++; } assert.ok(n < 70, `${n} questions in an hour in a room where people come and go all the time`);
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] }); Line.all.length = 0; M.watchOnline('https://table.example', () => {}); for (let i = 0; i < 3600; i++) { if (last().readyState === 0) { last().open(5); last().cut(); } turn(1); } assert.ok(Line.all.length >= 8 && Line.all.length <= 30, `${Line.all.length} lines in an hour`);
+  for (let i = 0; i < 900 && last().readyState !== 0; i++) turn(1); last().open(5); turn(11); const before = Line.all.length; last().cut(); turn(5); assert.equal(Line.all.length, before + 1, 'a line that held for a while comes back at once'); mock.timers.reset();
+});

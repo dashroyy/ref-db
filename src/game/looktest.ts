@@ -104,6 +104,7 @@ import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, liningOd, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
 import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBatch, evaluate, fireOne, firstOf, idOf, maxExpected, review, tempOf, tubeMass, type Lot, type Order, type Review, type Shot as Fired } from '../lib/game/contract.ts';
 import { explain as explainLoss } from '../lib/game/make.ts';
+import { buildOf, problemUrl } from '../lib/game/problem.ts';
 import { GENERATOR, CUSTOMERS, readCode, type CustomerKey } from '../lib/game/orders.ts';
 import { makeShade, type Shade } from './shade.ts';
 import { EFFECTS } from '../lib/game/bounce.ts';
@@ -1192,6 +1193,7 @@ function start() {
   document.addEventListener(ASK_SAMPLE, (e) => { const v = (e as CustomEvent<string>).detail; if (v !== 'cracked' && v !== 'weld') return; for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close(); if (mode !== 'range') go('range'); if (mode !== 'range') return; rack.hide(); rangeFold?.sample(); setShot(v); $('b-fire').focus({ preventScroll: true }); say(`The ${v === 'cracked' ? 'sample with the cracked charge' : 'sample with the missed weld flaw'} stands on the range. Nothing is at stake.`); });
   shop().on(() => { dressIt(); known = null; tellFirm(); panel.priced(); summary(true); making_.update(); if (mode === 'range') tellCall(); }); // a machine more or less, or the switch in the sandbox: another price, other days, the same motor
   $('b-report').onclick = () => report.open('results'); $('b-compare').onclick = () => report.open('compare'); $('b-learn').onclick = () => learn.open();
+  { const a = $<HTMLAnchorElement>('b-problem'), fill = () => { a.href = problemUrl({ rules: GENERATOR, build: buildOf(import.meta.url), browser: navigator.userAgent, window: `${innerWidth} × ${innerHeight}`, contract: panel.sandbox ? 'sandbox' : panel.order.code }); }; for (const e of ['pointerdown', 'focus', 'click']) a.addEventListener(e, fill); } // filled in when it is asked for. Nothing goes out before the player sends the form on GitHub
   // the first visit: the tour, then the bench with its order and one blue key. The hints come later, one at a time, each at its place
   const toBench = () => { $('settings').removeAttribute('open'); panel.picker.leave(); if (mode !== 'studio' || making) go('studio'); };
   // while the tour is open, the motor does what the card speaks of. Afterwards the picture is as the player had it

@@ -372,4 +372,4 @@ export function readListing(v: unknown): Listing | null {
 /** The rows of a listing as rows of a field. `tag`: of this browser, whose row is marked as its own. */
 export const sentRows = (l: Listing, tag: string): Row[] => [...l.rows, ...(l.mine && !l.rows.some((r) => r.tag === l.mine!.tag) ? [l.mine] : [])].map((r) => ({ id: r.tag, name: r.name, mark: r.mark, flight: r.flight, at: r.at, ...(r.tag === tag ? { own: true as const } : {}) }));
 /** GAME: how often a browser, a line of the network and everyone together may enter or replace a motor in one day. A motor is checked and flown by the service each time, which takes it a moment. */
-export const A_DAY = { browser: 12, line: 40, all: 4000 };
+export const A_DAY = { browser: 12, line: 150, all: 3000 };

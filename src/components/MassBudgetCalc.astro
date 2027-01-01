@@ -209,7 +209,7 @@ const ITEMS = [
       if (z0 >= z1 && z0 <= z2) {
         svg.append(el('line', { x1: X(z0), x2: X(z0), y1: Y(dv0), y2: H - B, stroke: 'var(--rd-muted)', 'stroke-dasharray': '3 3' }));
         svg.append(el('circle', { cx: X(z0), cy: Y(dv0), r: 5.5, fill: 'var(--rd-panel)', stroke: 'var(--rd-ink)', 'stroke-width': 2.5 }));
-        const right = X(z0) > L + 190;
+        const right = X(z0) > L + 190 || X(z0) + 165 > W;
         svg.append(el('text', { x: X(z0) + (right ? -8 : 10), y: Y(dv0) + (right ? -12 : 26), 'text-anchor': right ? 'end' : 'start', 'font-size': 12, 'font-weight': 600, fill: 'var(--rd-ink)', class: 'halo' }, `your motor, ${f(dv0, 0)} m/s`));
       }
     }

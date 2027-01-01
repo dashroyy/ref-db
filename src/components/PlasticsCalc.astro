@@ -154,7 +154,7 @@ const TABS = [{ key: 'select', name: 'Select' }, { key: 'fit', name: 'In a metal
       const s: string[] = [], step = [50, 100, 200, 500].find((v) => ((W - L - R) * v) / (hi - lo) >= 44) ?? 1000;
       const text = (x: number, y: number, t: string, col: string, anchor = 'middle', more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="12" fill="${col}" ${more}>${t}</text>`;
       const halo = 'stroke="var(--rd-panel)" stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
-      for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) s.push(`<line x1="${X(t)}" x2="${X(t)}" y1="${top - 4}" y2="${end}" stroke="var(--rd-line)"/>`, need.some((v) => Math.abs(X(v) - X(t)) < 18) ? '' : text(X(t), top - 10, deg(t), 'var(--rd-muted)'), text(X(t), end + 16, deg(t), 'var(--rd-muted)'));
+      for (let t = Math.ceil(lo / step) * step, _k = 0; t <= hi && _k < 200; t += step, _k++) s.push(`<line x1="${X(t)}" x2="${X(t)}" y1="${top - 4}" y2="${end}" stroke="var(--rd-line)"/>`, need.some((v) => Math.abs(X(v) - X(t)) < 18) ? '' : text(X(t), top - 10, deg(t), 'var(--rd-muted)'), text(X(t), end + 16, deg(t), 'var(--rd-muted)'));
       s.push(text((L + W - R) / 2, end + 35, 'temperature, °C', 'var(--rd-ink)'));
       if (need.length) {
         const [a, b] = need.map(X), lab = `required ${deg(need[0])} to ${deg(need[1])} °C`, w = lab.length * 7.3;
