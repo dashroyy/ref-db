@@ -22,7 +22,7 @@ import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, icon, label } from './icons.ts';
 import { makeCube } from './cube.ts';
 import { makeSpot } from './spot.ts';
-import { phone, px, startSize } from './size.ts';
+import { phone, px, startSize, tight } from './size.ts';
 import { makeReading } from './reading.ts';
 import { explain, saysOf, startWords, term } from './words.ts';
 import { PARTS } from '../lib/game/words.ts';
@@ -436,7 +436,7 @@ function start() {
     };
   };
   // ---- the summary beside the picture: always there, with the change from the design before ----
-  const stats = $<HTMLDetailsElement>('stats'); if (phone()) stats.open = false; let last: number[] | null = null, base: number[] | null = null, sandboxWas: boolean | null = null;
+  const stats = $<HTMLDetailsElement>('stats'); if (phone()) stats.open = false; stats.addEventListener('click', () => { folded = false; }); let folded = false; new MutationObserver(() => { const list = !!document.body.dataset.pick; if (list && stats.open && tight()) { folded = true; stats.open = false; } else if (!list && folded) { folded = false; stats.open = true; } }).observe(document.body, { attributes: true, attributeFilter: ['data-pick'] }); /* while a list of options is open on a low window the summary folds, unless the player opens it there: of 21 options one and a half were in sight */ let last: number[] | null = null, base: number[] | null = null, sandboxWas: boolean | null = null;
   /** The cost of one motor of the batch, as in its plan. A plan takes some 40 ms, so while a size is dragged the quick sum stands in for it, times what the plan came to against it the last time. */
   let again = 1; const costNow = (settled: boolean) => { const quick = costOf(D, masses(), ref.propMass, batchOf().qty).total; if (settled) again = planOf(D, bb, batchOf()).cost / quick; return quick * again; };
   /** On a phone the sizes stand far under the picture: a small motor stays with them. */
