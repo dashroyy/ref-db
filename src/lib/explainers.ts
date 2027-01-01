@@ -6108,7 +6108,7 @@ export function seat(p: number[]): State {
 // The throat insert of the illustrative 50 mm throat of the 300 mm motor's nozzle, as a long cylinder of bulk graphite
 // with a 20 mm wall. The gas heats the bore at 2800 °C with h = 20 kW/m²·K, for illustration only, for the 8.7 s burn of
 // the nozzle example. The outside is adiabatic, against an insulating backup. The properties are constant: those of
-// "Bulk graphite (ATJ / POCO)" in src/data/materials.json (tests/explainer.test.ts checks them), with ν = 0.2. Implicit
+// "Bulk graphite (ATJ)" in src/data/materials.json (tests/explainer.test.ts checks them), with ν = 0.2. Implicit
 // finite volumes in r. The stresses are those of a long cylinder with free ends (Timoshenko and Goodier): at a surface,
 // the hoop stress is Eα/(1 − ν) times the mean temperature less the temperature there.
 export const INSERT = {
@@ -6121,7 +6121,7 @@ export const INSERT = {
   E: 11000, // MPa
   alpha: 4.5e-6, // 1/K
   nu: 0.2,
-  ft: 30, // MPa: the tensile strength
+  ft: 27, // MPa: the tensile strength along the grain
   h: 20000, // W/m²·K
   Tg: 2800, // °C
   T0: 20, // °C

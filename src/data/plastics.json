@@ -907,7 +907,7 @@
    "name": "Perfluoroelastomer",
    "alt": "Kalrez, Chemraz, Isolast",
    "fam": "elastomer",
-   "tmax": 300,
+   "tmax": 275,
    "tmin": -15,
    "tg": -5,
    "wabs": 0.1,
@@ -932,8 +932,8 @@
    "name": "Silicone rubber",
    "alt": "VMQ, PVMQ, Silastic",
    "fam": "elastomer",
-   "tmax": 230,
-   "tmin": -60,
+   "tmax": 204,
+   "tmin": -54,
    "tg": -120,
    "wabs": 0.3,
    "cof": 0.55,
@@ -941,7 +941,7 @@
    "rad": "good",
    "app": "Extreme-temperature static seals, gaskets, thermal pads, medical and food contact.",
    "good": [
-    "Widest temperature range of the common elastomers, roughly −60 to +230 °C",
+    "Widest temperature range of the common elastomers, −54 to 204 °C for a general compound in long use",
     "Excellent ozone, UV and weather resistance",
     "Physiologically inert; food and medical grades",
     "Very low compression set hot"

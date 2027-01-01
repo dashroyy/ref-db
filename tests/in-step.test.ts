@@ -11,7 +11,7 @@ import { GRADES, metricThread } from '../src/lib/bolts.ts';
 import { shearAllow } from '../src/lib/closures.ts';
 import { FIBRES, RESIN_RHO } from '../src/lib/composite.ts';
 import { cumulativeCost } from '../src/lib/cost.ts';
-import { MATERIALS } from '../src/lib/materials.ts';
+import { material } from '../src/lib/materials.ts';
 import { RETENTION, retention } from '../src/lib/allowables.ts';
 import { curveKey, hotShare } from '../src/lib/hotstrength.ts';
 import { METHODS, pod } from '../src/lib/ndt.ts';
@@ -32,7 +32,7 @@ import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
 const ROOT = join(import.meta.dirname, '..'), read = (f: string) => readFileSync(join(ROOT, f), 'utf8'), DOCS = 'src/content/docs';
 const page = (slug: string) => ['.mdx', '.md'].map((x) => `${DOCS}/${slug}${x}`).find((f) => existsSync(join(ROOT, f)));
-const lib = (n: string) => MATERIALS.find((m) => m.name === n) ?? assert.fail(`${n} is not in the library`);
+const lib = (n: string) => material(n) ?? assert.fail(`${n} is not in the library`);
 type Value = number | string | boolean | undefined;
 
 /** What differs on purpose, or waits for a new version of the contracts because it moves scores: the value of the game, the value of the site, and why. A pair that agrees again has to leave this list. Values marked `game` in stock.ts have their own test in game-stock. */
@@ -46,6 +46,7 @@ const APART: Record<string, [game: Value, site: Value, why: string]> = {
   'class 8.8 above M16': [800, 830, 'one strength for every size, on the safe side. It moves the joint, so it waits for the next version of the contracts'],
   'thread shear ÷ tensile strength': [0.577, 0.6, 'the game takes von Mises, the closures page 0.6 of ultimate: 4% on the safe side. It moves the joint, so it waits for the next version of the contracts'],
   'outside pressure, MPa': [0.1013, 0.101325, 'rounded: 0.02%. It moves the thrust a little, so it waits for the next version of the contracts'],
+  'INSERTS pyro k': [199, 346, 'the site has the value along the layers at 20 °C now, and the game still the one at 538 °C. It moves the throat, so it waits for the next version of the contracts'],
   'history of the throat, share of its growth': [0.15, 0.1, 'a game value: a throat that waits until it is hot opens later than the law of the page'],
 };
 /** Case metals that keep another share of their strength in the game than on the site (hotstrength.ts), at a temperature that they may reach. The change moves contracts, so it waits. */

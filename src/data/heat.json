@@ -101,7 +101,7 @@
     "Tufnol Carp cotton/phenolic (PF CC 305)": {
       "k": ["search", "producer", "0.37"], "cp": ["search", "producer", "1500"], "rho": ["search", "producer", "1360"]
     },
-    "Bulk graphite (ATJ / POCO)": {
+    "Bulk graphite (ATJ)": {
       "k": ["read", "sp8115", "121 along and 69 across the grain, cold; 95 is the mean"], "cp": ["none", "", "the value at 20 °C, not confirmed: SP-8115 has 1046 cold and 2512 at 2,204 °C (read). The wear at the throat is worked out with 1720, the mean of a hot wall"], "rho": ["read", "sp8115", "1750"]
     },
     "Graphite SIGRAFINE R4550 (isostatic)": {
@@ -111,7 +111,7 @@
       "k": ["search", "producer", "2 to 21 through and 10 to 233 in the plane (NASA TM-4787); SP-8115 has 31 and 14 for a light one (read)"], "cp": ["read", "sp8115", "1298 cold, 2261 hot"], "rho": ["none", "", "typical of a dense one; the one of SP-8115 has 1450"]
     },
     "Pyrolytic graphite (plate, a direction)": {
-      "k": ["read", "sp8115", "in the plane of the washers: 346 cold and 69 at 2,204 °C. Ours, 199, is the one at 538 °C"], "cp": ["none", "", "GAME: as the bulk graphite at 20 °C; SP-8115 has 921"], "rho": ["read", "sp8115", "2200"]
+      "k": ["read", "sp8115", "346 cold in the plane of the washers, 199 at 538 °C and 69 at 2,204 °C. The game has 199 until its next version"], "cp": ["read", "sp8115", "921 cold, 2093 hot. The game has 710 until its next version"], "rho": ["read", "sp8115", "2200"]
     },
     "Tungsten (pure, wrought)": {
       "k": ["read", "snp", "175 at 27 °C"], "cp": ["read", "snp", "133 at 27 °C"], "rho": ["read", "snp", "19250"]

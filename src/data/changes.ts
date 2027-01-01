@@ -15,9 +15,32 @@ export interface Change {
   side?: 'unsafe' | 'safe';
 }
 
-const J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
+const J3 = '2027-01-01', J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: J3, side: 'unsafe', pages: ['materials/datasheet', 'motor/nozzle'], title: 'Strength of bulk graphite',
+    before: 'The entry was named “Bulk graphite (ATJ / POCO)” and had 30 MPa. The animation of the throat insert said that the tension on its cold side reaches 91% of the strength.',
+    now: 'ATJ graphite has 27 MPa along the grain and 20 MPa across it (Westinghouse WANL-TME-956). The 30 MPa was the best of three kinds of specimen. POCO graphite is stronger and has its own entry. The tension in the insert reaches 101% of the strength, so expect it to crack.' },
+  { date: J3, side: 'unsafe', pages: ['materials/datasheet', 'materials/selection'], title: 'Yield strength of rhenium',
+    before: 'The entry had 943 MPa and a yield of 590 MPa, the values of rolled sheet.',
+    now: '1070 MPa and a yield of 290 MPa, for annealed sheet (data sheet of a producer). A chamber is annealed by its first firing, so the yield strength of rolled sheet is not there when you need it.' },
+  { date: J3, side: 'unsafe', pages: ['materials/datasheet', 'materials/plastics', 'seals/o-ring-design'], title: 'Highest temperature of silicone and of perfluoroelastomer seals',
+    before: 'The material library and the page about plastics had 230 °C for silicone and 300 °C for FFKM. The O-ring table had 204 °C and 275 °C.',
+    now: '204 °C and 275 °C everywhere. 204 °C is for a general silicone in long use. Heat-rated compounds stand 221 to 232 °C for 1,000 h, and an hour or two at 270 to 290 °C (Sandia SAND94-2207).' },
+  { date: J3, side: 'safe', pages: ['materials/datasheet', 'materials/selection'], title: 'Density of PBO/epoxy',
+    before: 'Zylon PBO/epoxy had 1.56 g/cm³, which is the density of the fibre without resin.',
+    now: '1.41 g/cm³ with 60% fibre: the fibre has 1.54 g/cm³ (OSTI 1580648) and the epoxy 1.2. Its strength of 3400 MPa is in doubt, and the entry says so.' },
+  { date: J3, pages: ['materials/datasheet'], title: 'Strength and stiffness of glass phenolic and silica phenolic',
+    before: 'Glass phenolic had 120 MPa, a yield of 100 MPa, 18 GPa and an expansion of 12 µm/m·K. Silica phenolic had 40 MPa and 12 µm/m·K. None had a source or a direction.',
+    now: 'Glass cloth along its warp has 414 MPa, 31.7 GPa and 8.3 µm/m·K (NASA SP-8115). Chopped glass has only 34 MPa. Silica phenolic has 52 MPa along its plies (NASA CR-72973), 7 µm/m·K along them and 30 across.' },
+  { date: J3, pages: ['materials/datasheet'], title: 'Heat values of pyrolytic graphite',
+    before: 'The entry had 199 W/m·K, its value at 538 °C, and no heat capacity. All other entries have the value at room temperature.',
+    now: '346 W/m·K along the layers and 921 J/kg·K at 20 °C (NASA SP-8115). The conductivity falls to 199 W/m·K at 538 °C and 69 at 2204 °C. Across the layers it is 2.1 W/m·K.' },
+  { date: J3, pages: ['materials/datasheet'], title: 'Silicon carbide and fine graphite: what the numbers are',
+    before: 'Sintered silicon carbide had a limit of 1600 °C. The 185 W/m·K of reaction-bonded silicon carbide had no temperature. The 60 MPa of R4550 graphite stood as a tensile strength.',
+    now: 'The limit is 1900 °C in air, as a producer gives it. The 185 W/m·K is for 20 °C, and another grade keeps 35 W/m·K at 1000 °C. The strength of the two carbides and of R4550 is in bending: in tension, expect less.' },
+  { date: J3, pages: ['materials/density'], title: 'Density of C/SiC in the density table',
+    before: 'The table had 2.2 g/cm³, and the material library 2.08.', now: '2.08 g/cm³ in both.' },
   { date: J2, side: 'safe', pages: ['motor/insulation', 'motor/hardware'], title: 'Hot steel case behind thin insulation',
     before: 'The steel of the worked example had one heat capacity, the one at 20 °C. Bare insulation of 4.8, 2.5 and 1.5 mm let it reach 289, 459 and 624 °C, and 1.0 mm burned through after 6.6 s. With two thicknesses, a bad bond let the steel get hotter than 550 °C, and 3.2% of the motors of the hardware page were lost.',
     now: 'The heat capacity rises with the temperature, by a quarter at 300 °C. The case reaches 280, 428 and 551 °C, and 1.0 mm burns through after 7.6 s. A bad bond leads to about 500 °C, and to a loss of 2.5%. The calculators still take one number, so they read a hot case a little too hot.' },

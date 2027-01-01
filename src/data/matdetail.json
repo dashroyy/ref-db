@@ -5432,7 +5432,7 @@
       ],
       "scc": "high",
       "sccNote": "7475-T73 is in Table I. T76 is in Table II and T6 is in Table III.",
-      "note": "The A-basis minimum is 483/407 MPa for 6 to 38 mm. KIC is 51.6 L-T, 40.7 T-L and 33.0 S-L.",
+      "note": "The A-basis minimum is 483/407 MPa for 6 to 38 mm. KIC is 51.6 L-T, 40.7 T-L and 33.0 S-L. NASA measured 40.4 and 41.8 MPa√m in 1976, so plates differ: use the value of your own plate.",
       "src": [
         "almg-k7475",
         "almg-j37",
@@ -11733,10 +11733,11 @@
     "Silicon carbide (reaction bonded, SiSiC)": {
       "form": "three-point bend",
       "basis": "typ",
-      "note": "Another producer gives 462 MPa, 125 W/m·K and a limit of 1000 °C. Grades differ in silicon content.",
+      "note": "Another producer gives 462 MPa, 125 W/m·K and a limit of 1000 °C. A third gives 320 MPa at 20 and at 1200 °C, 35 W/m·K at 1000 °C and a limit of 1500 °C. Grades differ in silicon content, so name the grade.",
       "src": [
         "cucc-kyo",
-        "cucc-coors"
+        "cucc-coors",
+        "rd-silit"
       ]
     },
     "Boron nitride hBN (hot pressed, HP)": {
@@ -11850,9 +11851,10 @@
     "Pyrolytic graphite (plate, a direction)": {
       "form": "plate, in plane (a direction), tensile",
       "basis": "typ",
-      "note": "At 538 °C conductivity is 199 W/m·K in plane and only 1.0 across. Expansion is 0.36 in plane and 22.7 across.",
+      "note": "At 538 °C conductivity is 199 W/m·K in plane and only 1.0 across. Expansion is 0.36 in plane and 22.7 across. The heat capacity rises from 921 J/kg·K cold to 2093 hot.",
       "src": [
-        "cucc-pg6086"
+        "cucc-pg6086",
+        "rd-sp8115"
       ]
     },
     "IM7/8552 carbon/epoxy UD tape (57% fibre, 0°)": {
@@ -12554,6 +12556,162 @@
       "note": "Annealed metal has only 241/46 MPa.",
       "src": [
         "cucc-cr134806"
+      ]
+    },
+    "Bulk graphite (ATJ)": {
+      "form": "moulded block, tension along the grain",
+      "basis": "typ",
+      "hot": [
+        [
+          20,
+          null,
+          27
+        ],
+        [
+          1720,
+          null,
+          36
+        ],
+        [
+          2390,
+          null,
+          47
+        ]
+      ],
+      "hotNote": "along the grain, without air",
+      "note": "Across the grain the strength is 20 MPa. Three kinds of specimen gave 24.7, 27.7 and 30.1 MPa along the grain, and 18.7 to 20.8 MPa across it. The density is 1.72 to 1.78 g/cm³.",
+      "src": [
+        "rd-atj",
+        "rd-sp8124",
+        "rd-sp8115"
+      ]
+    },
+    "Rhenium (with Ir coating)": {
+      "form": "annealed sheet",
+      "basis": "typ",
+      "el": 15,
+      "hot": [
+        [
+          20,
+          290,
+          1070
+        ],
+        [
+          800,
+          null,
+          620
+        ],
+        [
+          1200,
+          null,
+          410
+        ]
+      ],
+      "note": "The elongation is 15 to 25%. Annealed rhenium yields at little more than a quarter of its ultimate strength, and then hardens a lot.",
+      "src": [
+        "rd-re",
+        "rd-snp"
+      ]
+    },
+    "Silicone / VMQ": {
+      "form": "O-ring, static",
+      "basis": "typ",
+      "note": "In leak tests with helium, four compounds began to leak at −37, −43, −56 and −65 °C on average, well above the cold limit of their makers (−51 to −73 °C). Strength, modulus and expansion are typical values without a source.",
+      "src": [
+        "rd-sand94",
+        "comppoly-parkere"
+      ]
+    },
+    "Zylon PBO/epoxy": {
+      "form": "one direction, 60% fibre by rule",
+      "basis": "typ",
+      "note": "Only the density has a source that was read. Do not use the strength for a design without a test of your own.",
+      "src": [
+        "rd-pbo"
+      ]
+    },
+    "Silicon carbide (sintered)": {
+      "form": "bending strength",
+      "basis": "typ",
+      "note": "One producer gives 380 MPa in four-point and 550 MPa in three-point bending, 4.6 MPa√m, 430 GPa, and 126 W/m·K at 20 °C, 103 at 200 °C and 78 at 400 °C. The heat capacity is a mean value of the producer, and 1900 °C is its limit in air. In steam at 1600 °C the surface loses about 0.4 µm in an hour. No report of a firing with the loss of a silicon carbide throat was found.",
+      "src": [
+        "rd-hexoloy",
+        "rd-sp8124",
+        "rd-steam"
+      ]
+    },
+    "Glass phenolic (ablative)": {
+      "form": "glass cloth, along the warp, 20 °C",
+      "basis": "typ",
+      "note": "The strength is for a flat laminate pulled along its warp. Across the plies only the resin holds, so a tape-wrapped cone is much weaker there. K_IC is typical, without a source.",
+      "src": [
+        "rd-sp8115",
+        "rd-sp8093"
+      ]
+    },
+    "Silica phenolic (ablative)": {
+      "form": "silica cloth, along the plies",
+      "basis": "typ",
+      "hot": [
+        [
+          24,
+          null,
+          52
+        ],
+        [
+          954,
+          null,
+          9.7
+        ]
+      ],
+      "note": "Other reports give 41 MPa, and 83 MPa along the warp (52 MPa at 399 °C). The modulus is 6 to 18 GPa in three reports. A part is accepted at 1.70 to 1.76 g/cm³.",
+      "src": [
+        "rd-cr72973",
+        "rd-sp8115",
+        "rd-cr72641",
+        "rd-sp8093",
+        "rd-sp8124"
+      ]
+    },
+    "Carbon phenolic (ablative)": {
+      "form": "carbon cloth, along the plies",
+      "basis": "min",
+      "hot": [
+        [
+          27,
+          null,
+          117
+        ],
+        [
+          93,
+          null,
+          124
+        ],
+        [
+          316,
+          null,
+          97
+        ],
+        [
+          538,
+          null,
+          41
+        ]
+      ],
+      "hotNote": "measured along the plies; nothing is left at 1093 °C",
+      "note": "The table holds measured strengths, and the property list the lower limit for acceptance. In compression the plies held 303 MPa cold and 28 MPa at 538 °C. A cheap grade broke at 47 MPa.",
+      "src": [
+        "rd-cr72973",
+        "rd-sp8115",
+        "rd-cr72641"
+      ]
+    },
+    "Mg WE43 / Elektron 43": {
+      "form": "casting, T6",
+      "basis": "typ",
+      "note": "The extruded bar is a different product from the casting: see its values in the text. Its producer has a data sheet for each.",
+      "src": [
+        "rd-lux"
       ]
     }
   },
@@ -14174,6 +14332,74 @@
     "tiref-am4902": {
       "t": "Aircraft Materials, titanium Grade 2, AMS 4902 (search result text only)",
       "u": "https://aircraftmaterials.com/data/titanium/cpgr2.html"
+    },
+    "rd-atj": {
+      "t": "Westinghouse WANL-TME-956, Properties of ATJ graphite (1964), OSTI 4211375",
+      "u": "https://www.osti.gov/biblio/4211375"
+    },
+    "rd-sp8124": {
+      "t": "NASA SP-8124, Liquid rocket engine self-cooled combustion chambers (1977), NTRS 19780013268",
+      "u": "https://ntrs.nasa.gov/citations/19780013268"
+    },
+    "rd-sp8115": {
+      "t": "NASA SP-8115, Solid rocket motor nozzles (1975), Tables II and III, NTRS 19760013126",
+      "u": "https://ntrs.nasa.gov/citations/19760013126"
+    },
+    "rd-sp8093": {
+      "t": "NASA SP-8093, Solid rocket motor internal insulation (1976), Tables I and II, NTRS 19770023227",
+      "u": "https://ntrs.nasa.gov/citations/19770023227"
+    },
+    "rd-cr72973": {
+      "t": "NASA CR-72973, Low-cost ablative nozzles (1971), Tables 23 to 43, NTRS 19710026641",
+      "u": "https://ntrs.nasa.gov/citations/19710026641"
+    },
+    "rd-cr72641": {
+      "t": "NASA CR-72641, Development of low cost ablative nozzles (1970), Vol. I, NTRS 19700010530",
+      "u": "https://ntrs.nasa.gov/citations/19700010530"
+    },
+    "rd-re": {
+      "t": "Rhenium Alloys, Inc., property table of annealed rhenium",
+      "u": "https://rhenium.com/wp-content/uploads/properties_tables/Rhenium_Annealed_Properties.pdf"
+    },
+    "rd-snp": {
+      "t": "NASA SNP-HDBK-0008, Space Nuclear Propulsion Material Property Handbook, Rev. 2.1 (2023), NTRS 20240004217",
+      "u": "https://ntrs.nasa.gov/citations/20240004217"
+    },
+    "rd-pbo": {
+      "t": "Converting PBO fibers into carbon fibers (2019), density of the bought fibre, OSTI 1580648",
+      "u": "https://www.osti.gov/biblio/1580648"
+    },
+    "rd-silit": {
+      "t": "Saint-Gobain, Silit SKD H reaction-bonded silicon carbide, data sheet",
+      "u": "https://www.ceramicsrefractories.saint-gobain.com/fr/files/4711/view"
+    },
+    "rd-hexoloy": {
+      "t": "Saint-Gobain, Hexoloy SA sintered silicon carbide, technical data (form B-1045, 2012)",
+      "u": "https://www.ceramicsrefractories.saint-gobain.com/de/files/4731/view"
+    },
+    "rd-steam": {
+      "t": "Mouche and Terrani (ORNL), Steam pressure and velocity effects on high-temperature SiC oxidation (2019), OSTI 1649587",
+      "u": "https://www.osti.gov/biblio/1649587"
+    },
+    "rd-sand94": {
+      "t": "Sandia SAND94-2207, Performance testing of elastomeric seal materials under low and high temperature conditions (2000), OSTI 756442",
+      "u": "https://www.osti.gov/biblio/756442"
+    },
+    "rd-lux": {
+      "t": "Luxfer MEL, Datasheet 490, Elektron 43 extruded products",
+      "u": "https://www.luxfermeltechnologies.com/wp-content/uploads/2026/05/DS-490-Elektron-43-0526.pdf"
+    },
+    "rd-srl": {
+      "t": "Capeletti, Savannah River Laboratory DP-MS-75-88, fracture toughness of 17-4 PH, OSTI 7148791",
+      "u": "https://www.osti.gov/servlets/purl/7148791"
+    },
+    "rd-armco174": {
+      "t": "ARMCO 17-4 PH product data bulletin, Tables 2, 3 and 10",
+      "u": "https://www.aksteel.nl/files/downloads/clf_datasheet_armco_17-4_ph_pdb_euro_102022_89.pdf"
+    },
+    "rd-armco138": {
+      "t": "ARMCO PH 13-8 Mo product data bulletin, Tables 2, 3, 10 and 15",
+      "u": "https://www.aksteel.nl/files/downloads/clf_productdata__armco_ph_13-8_mo_pdb_euro_final_102022_95.pdf"
     }
   }
 }
