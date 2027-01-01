@@ -47,7 +47,7 @@ test('the cause of "4 lines missed" beside "3 of 8 lines not met": the quick bur
 
 test('honest rows, contract 1: the light cases name the rows that move what they miss, and the gain that does not hold is not shown', () => {
   const m = MISSIONS[0], rows = rowsOf(m.draft, m.order, 'caseMat'), carbon = rows.get('carbon')!, aged = rows.get('tista')!, maraging = rows.get('maraging')!;
-  assert.deepEqual([carbon.text, carbon.more, carbon.tone], ['misses Strength and Case heat', 'moved by Closure joint, Throat and Insulation at the ends', ''], 'not painted as worse than staying');
+  assert.deepEqual([carbon.text, carbon.more, carbon.tone], ['misses 3 lines', 'moved by Closure joint, Throat, Insulation at the ends and more', ''], 'not painted as worse than staying'); // the third is the ring at the nozzle end, where the resin has its own limit too: since version 9
   assert.match(maraging.text, /^\+\d+\.\d points$/); assert.equal(maraging.tone, '');
   assert.deepEqual([aged.text, aged.tone], ['batch will probably be sent back', 'warn']); /* 'may' before version 8: of 80 motors more are lost on average than the customer takes, where of 8 it took luck */ assert.match(aged.more, /^about \d+ of 120 motors lost$/); assert.ok(!/points/.test(aged.text + aged.more), 'no "+8.4 points" on an option whose batch may come back');
   assert.match(rows.get('d6ac')!.text, /^\d+\.\d points$/);

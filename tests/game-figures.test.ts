@@ -16,7 +16,7 @@ import { pens, type Scene } from '../src/game/scene.ts';
 import { placeBeside } from '../src/game/words.ts';
 
 const EXTRAS: Extra['key'][] = ['length', 'ash', 'burnMin', 'burnMax', 'wear', 'skin', 'thrust', 'boost', 'sustain', 'tail'];
-const ALL = { ...CONTRACT, extra: EXTRAS.map((key) => ({ key, limit: 1 })) };
+const ALL = { ...CONTRACT, tRing: 250, extra: EXTRAS.map((key) => ({ key, limit: 1 })) };
 
 /** A canvas that counts: how often it is drawn on, what is written, and whether a number is no number. */
 function paper() {
