@@ -7,7 +7,7 @@ import { CONTRACT, SANDBOX, bidOf, caseLimit, linesOf, review, setBolts, setFiel
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { moversOf } from '../src/lib/game/places.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
-import { choiceOf, choicesOf, nameOf, readSize, sizesOf, writeSize } from '../src/lib/game/options.ts';
+import { lengthOf, choiceOf, choicesOf, nameOf, readSize, sizesOf, writeSize } from '../src/lib/game/options.ts';
 import { startFor } from '../src/lib/game/orders.ts';
 import { compare, weighed } from '../src/lib/game/score.ts';
 
@@ -41,8 +41,8 @@ const EVERY: Extra['key'][] = ['length', 'ash', 'burnMin', 'burnMax', 'wear', 's
 test('every line of an order names a row to change, and the row is there for this motor', () => {
   const o = { ...CONTRACT, extra: EVERY.map((key) => ({ key, limit: 1 })) } as Order;
   for (const d of [startFor(CONTRACT), SANDBOX, ...MISSIONS.map((m) => m.draft)]) for (const l of linesOf(o, d)) for (const weak of ['case', 'dome', 'closure'] as const) {
-    const all = curesOf(l.key, d, weak); assert.ok(all.length >= 1 && all.length <= 3, `${l.key}: ${all.length}`);
-    for (const c of all) { if (c.choice) assert.ok(choicesOf(c.part, d).some((q) => q.key === c.key) && c.now === nameOf(choiceOf(c.key), d), c.key); else assert.ok(sizesOf(c.part, d, false).some((f) => f.key === c.key && !f.shut) && c.now.startsWith(String(readSize(d, c.key))), c.key); }
+    const all = curesOf(l.key, d, weak); assert.ok(all.length >= 1 && all.length <= (d.rear && (l.key === 'boost' || l.key === 'sustain') ? 7 : 3) /* a port at the nozzle end has sizes of its own, and tests/game-movers.test.ts wants them all named */, `${l.key}: ${all.length}`);
+    for (const c of all) { if (c.choice) assert.ok(choicesOf(c.part, d).some((q) => q.key === c.key) && c.now === nameOf(choiceOf(c.key), d), c.key); else assert.ok(sizesOf(c.part, d, false).some((f) => f.key === c.key && !f.shut) && (c.key === 'rear.share' ? c.now === lengthOf(d, c.key) : c.now.startsWith(String(readSize(d, c.key)))) /* a share of the charge is said in mm */, c.key); }
   }
   assert.deepEqual(curesOf('nonsense', SANDBOX), []);
 });

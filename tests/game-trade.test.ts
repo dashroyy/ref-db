@@ -18,6 +18,8 @@ import { mayLose, scoreOf, sentBack, tooMany } from '../src/lib/game/score.ts';
 import { linesFor } from '../src/lib/game/swap.ts';
 import { FELT, batchSays, moneySays, tradeOf } from '../src/lib/game/trade.ts';
 import { bidFrom, worthOf } from '../src/lib/game/worth.ts';
+import { curesOf } from '../src/lib/game/begin.ts';
+import { ONE_STAR } from './game-samples.ts';
 import { paysOf } from '../src/lib/game/pays.ts';
 
 const a = (batch: number, qty = 80) => ({ batch, qty }), row = (name: string, by: number, batch: number, back = false) => ({ name, by, a: a(batch), back });
@@ -62,8 +64,16 @@ test('who misses lines check after check is led to the design helper, once, and 
   assert.equal(led.say, 'Still not met after 5 checks. The design helper drafts a motor for this contract: see Start from.'); assert.ok(led.say.length <= 105 && led.say.split(/\s+/).length <= 20); assert.equal(led.at[0], '#b-start'); assert.ok(led.next, 'it can be passed');
   for (const o of [{ missedFor: LONG_STUCK - 1, tries: 3, asked: true }, { missedFor: LONG_STUCK, tries: 3, asked: false }, { missedFor: 9, tries: 3, asked: true, seen: ['helper'] }, { tries: 3, asked: true }]) assert.doesNotMatch(stuck(o).say, /design helper/); // first the rows, then the question, and only then the helper
   const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); assert.match(src('pages/game/index.astro'), /id="b-start"/); assert.match(src('game/advise.ts'), /textLink\('design helper', \(\) => hooks\.helper!\(\)\)/); assert.match(src('game/looktest.ts'), /helper: \(\) => start_\.open\('helper'\)/);
-  // the second contract of the campaign is such a place: no row comes near the push at its start
-  const m = missionOf('c-2')!, f = adviceFor(m.draft, m.order, 'boost'); assert.deepEqual([f.list.length, f.near], [0, null]);
+  // the first draft of the second contract was such a place until January 2027: no row comes near the push at its start
+  const m = missionOf('c-2')!, f = adviceFor(ONE_STAR, m.order, 'boost'); assert.deepEqual([f.list.length, f.near], [0, null]);
+});
+test('the second contract is no wall: its first link mends the strong start, one more line follows, and the batch is taken', () => {
+  const m = missionOf('c-2')!, o = m.order, miss = (d: MotorDesign) => linesFor(d, o).checks.filter((c) => !c.pass).map((c) => c.key); assert.deepEqual(miss(m.draft), ['boost', 'sustain']);
+  const ways = curesOf('boost', m.draft); assert.equal(ways[0].key, 'rear.slotD'); const f = adviceFor(m.draft, o, 'boost').list; assert.equal(f[0].kind, 'rear.slotD'); assert.deepEqual(miss(f[0].d), ['impulse'], 'both lines of the curve are met by the one change');
+  const g = adviceFor(f[0].d, o, 'impulse').list[0].d; assert.deepEqual(miss(g), []); const s = scoreOf(o, g, null); assert.equal(s.state, 'accepted'); assert.ok(s.total >= 45 && s.total < 60, `${s.total}: bronze without a call, and silver is left to win`); assert.equal(lostOf(g, planOf(g, burnBackOf(g), termsOf(null, o))).back, null);
+});
+test('the first drafts of contracts 3 and 6 are taken with the luck of their own batch, and the page still warns of what they teach', () => {
+  for (const [code, key] of [['c-3', 'flaw'], ['c-6', 'short']] as const) { const { order: o, draft: d } = missionOf(code)!, p = planOf(d, burnBackOf(d), termsOf(null, o)), l = lostOf(d, p), chance = sentBack(Math.min(1, p.lost / p.qty), p.qty, p.risk.lots?.all); assert.ok(linesFor(d, o).pass, code); assert.deepEqual([l.key, l.back], [key, 'may'], code); assert.ok(chance < 0.4, `${code}: ${chance}`); assert.equal(scoreOf(o, d, null).state, 'accepted', code); }
 });
 test('a link to a contract of the campaign starts the game: what the bench makes only later is not touched while the page reads its address', () => {
   // such a contract is there at once, so bring() runs inside makePanel, at the line that reads the address. Everything that is declared below that line may only be used once the page has begun: the first page of a link like #c=c-2 was an error and no game

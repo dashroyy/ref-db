@@ -1,6 +1,7 @@
 // What the row of an option says of the order (lib/game/listed.ts): its count of missed lines is the card's, for every option of every list on the campaign's contracts, and its words say what follows.
 // The find box takes an option that is named in it, and a check never drops a trial without a word.
 import test from 'node:test';
+import { ONE_STAR } from './game-samples.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { burnBackOf, review, setField, type Check, type Order, type Review } from '../src/lib/game/contract.ts';
@@ -25,7 +26,7 @@ function rowsOf(d: MotorDesign, o: Order, key: string): Map<string, RowSays> {
 }
 /** The beginner's contract 2 at its fourth check: slots at the nozzle end, a round bore, the sizes of the lesson and a wall of 1.1 mm. */
 // the share and the width of the slots put the boost just over its limit of 2.4 with the fine march, and just under it with the quick one
-const SLED = (() => { const m = MISSIONS[1]; let d = swap(m.draft, choiceOf('rear'), 'slots', true, 32).design; d = swap(d, choiceOf('port'), 'circular', true, 32).design; for (const [k, v] of [['rear.share', 0.31], ['rear.slots', 10], ['rear.slotW', 8.5], ['rear.slotD', 152], ['wall', 1.1]] as const) d = setField(d, k, v); return { d, o: m.order }; })();
+const SLED = (() => { const m = MISSIONS[1]; let d = swap(ONE_STAR, choiceOf('rear'), 'slots', true, 32).design; d = swap(d, choiceOf('port'), 'circular', true, 32).design; for (const [k, v] of [['rear.share', 0.31], ['rear.slots', 10], ['rear.slotW', 8.5], ['rear.slotD', 152], ['wall', 1.1]] as const) d = setField(d, k, v); return { d, o: m.order }; })();
 
 for (const m of MISSIONS) test(`one number of missed lines: ${m.name}, every option of every list`, () => {
   const d = m.draft, o = m.order, now = card(d, o); let n = 0;
@@ -56,7 +57,7 @@ test('honest rows, contract 1: the light cases name the rows that move what they
 });
 
 test('honest rows, contract 2: the step of the lesson is not red, and says which row moves the line that it would miss', () => {
-  const m = MISSIONS[1], rear = rowsOf(m.draft, m.order, 'rear'), port = rowsOf(m.draft, m.order, 'port');
+  const m = MISSIONS[1], rear = rowsOf(ONE_STAR, m.order, 'rear'), port = rowsOf(ONE_STAR, m.order, 'port'); // the first draft until January 2027
   assert.deepEqual([rear.get('same')!.text, rear.get('same')!.more, rear.get('same')!.tone], ['2 lines missed', 'Strong start 0.85', '']);
   assert.deepEqual([rear.get('slots')!.text, rear.get('slots')!.more, rear.get('slots')!.tone], ['3 lines missed', 'Strong start 0.85 → 0.97; new: Case heat, moved by Insulation', '']);
   assert.match(port.get('circular')!.more, /^Strong start 0\.85 → 0\.42; meets Steadiness; new: /); assert.equal(port.get('rod')!.tone, 'good');
@@ -64,7 +65,7 @@ test('honest rows, contract 2: the step of the lesson is not red, and says which
 });
 
 test('a row says how far the line in hand moves, and its numbers are those of the forecast', async () => {
-  const { forecastOf } = await import('../src/lib/game/forecast.ts'); const m = MISSIONS[1], d = m.draft, o = m.order, now = linesOfOption(d, o), c = choiceOf('rear');
+  const { forecastOf } = await import('../src/lib/game/forecast.ts'); const m = MISSIONS[1], d = ONE_STAR, o = m.order, now = linesOfOption(d, o), c = choiceOf('rear');
   for (const line of ['boost', 'sustain']) for (const { option } of offered(c, d, o)) { const own = c.now(d) === option.v, e = withOption(d, c, option.v), r = rowSays({ key: 'rear', own, d: e, now, to: linesOfOption(e, o), line }), was = now.checks.find((q) => q.key === line)!, is = forecastOf(e, o).checks.find((q) => q.key === line)!, short = line === 'boost' ? 'Strong start' : 'Steadiness';
     assert.ok(r.more.startsWith(own || is.value === was.value ? `${short} ${was.value}` : `${short} ${was.value} → ${is.value}`), `${option.v} ${line}: ${r.more}`); }
   assert.equal(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o), line: 'boost' }).more, 'Strong start 0.85 → 0.97; new: Case heat, moved by Insulation');
