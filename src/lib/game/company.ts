@@ -59,17 +59,17 @@ export const MARGIN = { least: 0.03, more: 0.07, all: 50 };
  * A fee for the design, £ for the whole contract, on top of what the motors pay: the work of a design is the same for two motors and for a hundred, and it grows with what is asked. By the level of a drawn order, and a tenth more
  * for each special demand. Game values, set on sixty drawn orders of each level: a motor as good as the rival's leaves about £280,000, £390,000, £580,000 and £970,000 at levels 1 to 4 (before there was a fee, and with batches a tenth as large, it left
  * £19,000, £17,000, £23,000 and £27,000, so the hardest contracts paid no better than the easiest and a batch of two was not worth taking). FIRST: the first contract of all, so that the path its tour shows
- * (the wall to 1.0 mm, the X-ray of the charge) ends a little in the black and not £1,420 in the red. The campaign and the special contracts are written by hand and pay as they did.
+ * (the wall to 1.0 mm, the X-ray of the charge) ends a little in the black and not £1,420 in the red. The campaign and the special contracts are written by hand: three of the campaign name a fee of their own (Order.fee, missions.ts), and the others pay as they did.
  */
 export const FEE: Record<number, number> = { 1: 60000, 2: 180000, 3: 280000, 4: 600000 }, FEE_MORE = 0.1, FIRST_FEE = 30000; // ten times those of the batches before version 8, as the batches are
 /** The scale of the money. Since version 8 of the contracts a batch is ten times as large, and so is every sum; books, machines and prizes from before are multiplied by ten when they are read, once: what is written carries this number. */
 export const MONEY = 8, TENFOLD = 10;
-/** The fee of an order, by its code: a drawn one of levels 1 to 4, or the first contract. 0 for every other, and for whatever has no code. */
-export const feeOf = (o: Partial<Pick<Order, 'code' | 'extra'>>) => { const level = /^[1-4]-/.test(o.code ?? '') ? +o.code![0] : 0; return level ? Math.round(FEE[level] * (1 + FEE_MORE * (o.extra?.length ?? 0))) : o.code === '0-demo' ? FIRST_FEE : 0; };
+/** The fee of an order: its own, or by its code that of a drawn one of levels 1 to 4 or of the first contract. 0 for every other, and for whatever has no code. */
+export const feeOf = (o: Partial<Pick<Order, 'code' | 'extra' | 'fee'>>) => { if (o.fee) return o.fee; const level = /^[1-4]-/.test(o.code ?? '') ? +o.code![0] : 0; return level ? Math.round(FEE[level] * (1 + FEE_MORE * (o.extra?.length ?? 0))) : o.code === '0-demo' ? FIRST_FEE : 0; };
 /** What the customer pays for each motor, £: the motor, and its share of the fee for the design. It comes from the order alone, so it is known before anyone has bid. Without a code and a number of motors (a rival and weights alone) it is the motor alone, as before there was a fee. */
-export const payOf = (o: Pick<Order, 'rival' | 'weights'> & Partial<Pick<Order, 'code' | 'extra' | 'qty' | 'was'>>) => o.was?.pay ?? Math.round((o.rival.cost * (1 + MARGIN.least + MARGIN.more * Math.max(0, 1 - o.weights.cost / MARGIN.all)) + (o.qty ? feeOf(o) / o.qty : 0)) / 10) * 10;
+export const payOf = (o: Pick<Order, 'rival' | 'weights'> & Partial<Pick<Order, 'code' | 'extra' | 'qty' | 'was' | 'fee'>>) => o.was?.pay ?? Math.round((o.rival.cost * (1 + MARGIN.least + MARGIN.more * Math.max(0, 1 - o.weights.cost / MARGIN.all)) + (o.qty ? feeOf(o) / o.qty : 0)) / 10) * 10;
 /** What an order leaves when the motor is as good as the rival's: the pay less the rival's cost, for the whole batch, in whole £10,000 (£1,000 below £100,000). The board says it, because the sum that is paid says more about the size of the batch than about the job. `more`: what the customer pays on top for the design (extraOf). */
-export const leavesOf = (o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra' | 'was'>>, more = 0) => { const v = (payOf(o) - o.rival.cost) * o.qty + more, to = Math.abs(v) < 1e5 ? 1000 : 10000; return Math.round(v / to) * to; };
+export const leavesOf = (o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra' | 'was' | 'fee'>>, more = 0) => { const v = (payOf(o) - o.rival.cost) * o.qty + more, to = Math.abs(v) < 1e5 ? 1000 : 10000; return Math.round(v / to) * to; };
 
 /** GAME. What a customer who knows the company pays on top of the fee for the design, as a share of it, by its standing there (STANDINGS): 10% more at each step. It is money and nothing else: no line, no rival and no point of a contract knows of it.
  * Only the contracts that are drawn for the board have it (levels 1 to 4): the campaign, the special contracts and the first one are written by hand, and pay everybody the same. */
@@ -83,7 +83,7 @@ export const sayMore = (standing: number) => (MORE[standing] ? `pays ${Math.roun
 export interface Money { pays: number; qty: number; lost: number; bill: Record<string, number>; again: number; taken: boolean; total: number; when: string; rate?: number; /** The scale of these sums (MONEY); books from before version 8 have none, and are read tenfold. */ v?: number; /** Of a batch that came back: what its good motors are worth, which is kept for the next batch (keptOf). Absent: nothing, as in every batch that came back before version 8. */ kept?: number; /** What the customer agreed to pay on top for the design, £ for the whole batch (extraOf). Absent: nothing. */ extra?: number }
 export const ROWS: Record<string, string> = { case: 'Cases', look: 'Inspection of the cases', proof: 'Proof tests', insulation: 'Insulation', charge: 'Charges', chargeLook: 'Inspection of the charges', grid: 'Support grids', nozzle: 'Nozzles', closures: 'Closures', assembly: 'Assembly', redone: 'Work done again in the shop' };
 /** The money of a batch that was fired. A lost motor is made again at what one motor of this batch cost without its tooling. `extra`: what was agreed on top for the design (terms.ts). */
-export function moneyOf(o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra' | 'was'>>, b: Pick<Bill, 'rows' | 'rework' | 'each'>, lost: number, s: Pick<Score, 'state' | 'total'>, when: Date | number = Date.now(), extra = 0): Money {
+export function moneyOf(o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra' | 'was' | 'fee'>>, b: Pick<Bill, 'rows' | 'rework' | 'each'>, lost: number, s: Pick<Score, 'state' | 'total'>, when: Date | number = Date.now(), extra = 0): Money {
   const taken = s.state === 'accepted', bill: Record<string, number> = {}; for (const r of b.rows) { const v = Math.round(r.once + r.each * o.qty); if (v) bill[r.key] = v; } if (Math.round(b.rework)) bill.redone = Math.round(b.rework);
   return { pays: payOf(o), qty: o.qty, lost, bill, again: taken ? Math.round(lost * b.each) : 0, taken, total: taken ? s.total : 0, when: new Date(when).toISOString(), rate: PRICE, v: MONEY, ...(extra > 0 ? { extra } : {}), ...(taken ? {} : { kept: keepsOf(Object.values(bill).reduce((a, v) => a + v, 0), lost, o.qty) }) };
 }
@@ -115,7 +115,7 @@ export function lossOf(m: Money, early = false): { mild: boolean; tip: string } 
   return { mild: early, tip: `${early ? `${EARLY_LOSS} ` : ''}A profit comes when one motor costs less than the ${pounds(m.pays)} that the customer pays for it${m.lost ? ', and none is lost' : ''}.` };
 }
 /** What a delivery pays for the whole batch, for the board: the price of one motor × the motors of the order, and `more` that the customer pays on top for the design. */
-export const batchPays = (o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra' | 'was'>>, more = 0) => payOf(o) * o.qty + more;
+export const batchPays = (o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra' | 'was' | 'fee'>>, more = 0) => payOf(o) * o.qty + more;
 /** A moment that has a year of four figures, so that its date can be cut from its text. */
 export const sane = (ms: number) => ms >= 0 && ms < 2.5e14;
 /** Money out of what was stored, or null. */

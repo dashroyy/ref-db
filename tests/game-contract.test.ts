@@ -143,7 +143,7 @@ test('one line for the heat is enough: a case that keeps its limit at its hottes
 
 test('any design can be checked against any line, also the wild ones', () => {
   let s = 5; const R = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
-  for (let i = 0; i < 25; i++) { const d = randomDesign(R), q = review(d, undefined, { ...WIDE, tCold: -54, tHot: 71 }); assert.equal(q.checks.length, 14); for (const c of q.checks) { assert.ok(!/NaN|undefined|Infinity/.test(c.value + c.limit + c.working.join(' ')), `${c.key} ${c.value} ${JSON.stringify(d)}`); if (!Number.isFinite(c.is)) assert.ok(!c.pass); } assert.equal(q.pass, q.checks.every((c) => c.pass)); }
+  for (let i = 0; i < 25; i++) { const d = randomDesign(R), q = review(d, undefined, { ...WIDE, tCold: -54, tHot: 71, ...(i % 2 ? { tRing: 250 } : {}) }); assert.equal(q.checks.length, i % 2 ? 14 : 13); for (const c of q.checks) { assert.ok(!/NaN|undefined|Infinity/.test(c.value + c.limit + c.working.join(' ')), `${c.key} ${c.value} ${JSON.stringify(d)}`); if (!Number.isFinite(c.is)) assert.ok(!c.pass); } assert.equal(q.pass, q.checks.every((c) => c.pass)); }
   for (const od of [80, 110, 310, 400]) { const d = setField(SANDBOX, 'caseOd', od, true, true), q = review(d, undefined, { ...WIDE, od }); assert.ok(q.checks.every((c) => Number.isFinite(c.is)), `${od}`); }
 });
 

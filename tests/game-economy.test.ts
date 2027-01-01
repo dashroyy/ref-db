@@ -45,7 +45,8 @@ test('a contract pays a fee for its design on top of its motors: more at each le
   // the same job at a higher level leaves more; and twenty motors are worth taking, because the design is the same work
   const left = [1, 2, 3, 4].map((L) => leavesOf(at(L, 2))); for (let i = 1; i < 4; i++) assert.ok(left[i] > left[i - 1] + 50000, left.join()); assert.ok(leavesOf(at(3, 2, 20)) > 0.5 * leavesOf(at(3, 2, 240)), 'the fee does not shrink with the batch');
   // by hand, and as before: the campaign, the special contracts, a fly-off's order, and a rival with weights alone
-  for (const m of [...MISSIONS, ...SPECIALS]) { assert.equal(feeOf(m.order), 0, m.code); assert.equal(payOf(m.order), Math.round(motor(m.order) / 10) * 10, m.code); }
+  // three contracts of the campaign name a fee of their own, so that the motor of the chief engineer leaves about £150,000 there too; the others written by hand pay for their motors alone
+  const own: Record<string, number> = { 'c-1': 120000, 'c-6': 200000, 'c-7': 110000 }; for (const m of [...MISSIONS, ...SPECIALS]) { const fee = own[m.code] ?? 0; assert.equal(feeOf(m.order), fee, m.code); assert.equal(payOf(m.order), Math.round((motor(m.order) + fee / m.order.qty) / 10) * 10, m.code); }
   assert.equal(feeOf({ ...CONTRACT, code: 'f-2027-01-04', level: 1 } as Order), 0); assert.equal(payOf({ rival: CONTRACT.rival, weights: CONTRACT.weights }), 18210); assert.equal(feeOf({}), 0);
   // money that was earned stays what it was: a delivery keeps the pay of its day, and its batch is read as the ten times larger one that it would be now
   const old = { pays: 18160, qty: 8, lost: 0, bill: { case: 100000, charge: 40000 }, again: 0, taken: true, total: 50, when: '2026-12-28T10:00:00.000Z', rate: readMoney({ pays: 1, qty: 1, lost: 0, bill: {}, again: 0, taken: true, total: 1, when: '2026-12-28T10:00:00.000Z' })!.rate }, back = readMoney(old)!; assert.equal(back.pays, 18160); assert.equal(incomeOf(back), 80 * 18160);

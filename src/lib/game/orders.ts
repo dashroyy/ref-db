@@ -15,7 +15,7 @@
 
 import type { BurnBack, Port } from '../grain.ts';
 import { areaRatio, machFromPressure } from '../nozzle.ts';
-import { CONTRACT, SCATTER, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, heldMount, isWide, maxExpected, rangeOf, review, ringLimit, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
+import { CONTRACT, RING, SCATTER, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, heldMount, isWide, maxExpected, rangeOf, review, ringLimit, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
 import { bondOf } from './heat.ts';
 import { bothWalls } from './hotwall.ts';
 import { basisOf, makeOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
@@ -60,13 +60,13 @@ export interface Brief { name: string; customer: CustomerKey; weights: Weights; 
 const w = (mass: number, cost: number, days: number, reliability: number): Weights => ({ mass, cost, days, reliability });
 const WELD: RouteKey[] = ['weld'], FLOW: RouteKey[] = ['flow'], BAR: RouteKey[] = ['bar'], WIND: RouteKey[] = ['wound'];
 export const BRIEFS = {
-  demonstration: { name: 'Demonstration', customer: 'halden', weights: w(20, 25, 35, 20), qty: [40, 80, 10], factors: [1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', WELD, 3], ['al2219', WELD, 1], ['aluminium', BAR, 1]], ports: 'any' },
-  production: { name: 'Production', customer: 'corrow', weights: w(20, 45, 15, 20), qty: [600, 1440, 120], od: [110, 200], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', [...WELD, ...FLOW], 3], ['glass', WIND, 2], ['al2219', WELD, 1], ['cdv', WELD, 1]], ports: 'any' },
-  lightweight: { name: 'Lightweight', customer: 'tessaly', weights: w(50, 10, 15, 25), qty: [80, 240, 20], factors: [1.4, 1.5], propellants: 'abbe', p20: [7, 11], ways: [['titanium', WELD, 2], ['aluminium', FLOW, 2], ['maraging', [...WELD, ...FLOW], 2], ['glass', WIND, 1], ['tista', WELD, 1]], ports: 'any', own: ['length'] },
-  coldstore: { name: 'Cold store', customer: 'norrvik', weights: w(20, 20, 15, 45), qty: [120, 360, 20], factors: [1.6, 1.75], propellants: 'aabd', p20: [6, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', WELD, 2], ['aluminium', FLOW, 1], ['cdv', WELD, 1]], ports: 'any', temps: [-54, 71], noPrint: true },
-  clean: { name: 'Clean exhaust', customer: 'ilmar', weights: w(25, 30, 20, 25), qty: [240, 480, 40], factors: [1.4, 1.5], propellants: 'ccf', p20: [5, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['aluminium', FLOW, 1], ['al2219', WELD, 2]], ports: 'any', own: ['ash'] },
+  demonstration: { name: 'Demonstration', customer: 'halden', weights: w(20, 25, 35, 20), qty: [40, 80, 10], factors: [1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', WELD, 2], ['al2219', WELD, 1], ['aluminium', BAR, 2]], ports: 'any' },
+  production: { name: 'Production', customer: 'corrow', weights: w(20, 45, 15, 20), qty: [600, 1440, 120], od: [110, 200], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['d6ac', [...WELD, ...FLOW], 3], ['glass', WIND, 2], ['al2219', [...WELD, ...BAR], 2]], ports: 'any' },
+  lightweight: { name: 'Lightweight', customer: 'tessaly', weights: w(50, 10, 15, 25), qty: [80, 240, 20], factors: [1.4, 1.5], propellants: 'abbe', p20: [7, 11], ways: [['titanium', WELD, 2], ['aluminium', [...FLOW, ...BAR], 3], ['maraging', [...WELD, ...FLOW], 2], ['glass', WIND, 1], ['tista', WELD, 1]], ports: 'any', own: ['length'] },
+  coldstore: { name: 'Cold store', customer: 'norrvik', weights: w(20, 20, 15, 45), qty: [120, 360, 20], factors: [1.6, 1.75], propellants: 'aabd', p20: [6, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', WELD, 1], ['aluminium', [...FLOW, ...BAR], 2], ['cdv', WELD, 1]], ports: 'any', temps: [-54, 71], noPrint: true },
+  clean: { name: 'Clean exhaust', customer: 'ilmar', weights: w(25, 30, 20, 25), qty: [240, 480, 40], factors: [1.4, 1.5], propellants: 'ccf', p20: [5, 9], ways: [['d6ac', [...WELD, ...FLOW], 3], ['aluminium', [...FLOW, ...BAR], 2], ['al2219', WELD, 1]], ports: 'any', own: ['ash'] },
   longburn: { name: 'Long burn', customer: 'brannock', weights: w(35, 25, 15, 25), qty: [120, 480, 40], factors: [1.4, 1.5], propellants: 'ddf', p20: [5, 8], ways: [['d6ac', [...WELD, ...FLOW], 3], ['titanium', WELD, 2], ['glass', WIND, 1]], ports: 'thick', own: ['burnMin'], noPrint: true },
-  shortpulse: { name: 'Short pulse', customer: 'quillon', weights: w(35, 20, 25, 20), qty: [80, 240, 20], factors: [1.5, 1.6], propellants: 'eeec', p20: [7, 11], ways: [['maraging', [...WELD, ...FLOW], 2], ['d6ac', WELD, 3], ['titanium', WELD, 2]], ports: 'thin', own: ['burnMax'] },
+  shortpulse: { name: 'Short pulse', customer: 'quillon', weights: w(35, 20, 25, 20), qty: [80, 240, 20], factors: [1.5, 1.6], propellants: 'eeec', p20: [7, 11], ways: [['maraging', FLOW, 2], ['d6ac', [...WELD, ...FLOW], 3], ['titanium', WELD, 2]], ports: 'thin', own: ['burnMax'] },
   rush: { name: 'Rush order', customer: 'osmund', weights: w(20, 20, 45, 15), qty: [40, 120, 10], od: [110, 260], factors: [1.4, 1.5], propellants: 'aabd', p20: [6, 10], ways: [['aluminium', BAR, 2], ['d6ac', [...WELD, ...BAR], 3], ['glass', WIND, 1]], ports: 'any', own: ['length'] },
   boost: { name: 'Boost and sustain', customer: 'varrick', weights: w(30, 25, 20, 25), qty: [80, 240, 20], od: [130, 260], factors: [1.4, 1.5], propellants: 'aabd', p20: [6.5, 11], ways: [['d6ac', [...WELD, ...FLOW], 3], ['maraging', FLOW, 1], ['titanium', WELD, 2], ['cdv', WELD, 1]], ports: 'two', load: [0.75, 1.3], own: ['boost', 'sustain', 'length'], more: ['skin', 'wear'] },
   endurance: { name: 'Endurance', customer: 'sollen', weights: w(25, 25, 20, 30), qty: [60, 180, 20], od: [130, 220], factors: [1.4, 1.5], propellants: 'aaab', p20: [5.5, 9.5], ways: [['d6ac', [...WELD, ...FLOW], 3], ['s4130', BAR, 1], ['cdv', WELD, 1], ['titanium', WELD, 2], ['maraging', FLOW, 1]], ports: 'end', load: [0.26, 0.48], own: ['burnMin', 'length'], more: ['wear', 'thrust'], inserts: ['tungsten'], noPrint: true },
@@ -261,8 +261,8 @@ export const ringAt = (d: MotorDesign, tHot: number, bb: BurnBack): number => { 
 export function cooledFor(d: MotorDesign, tHot: number, tRing: number, bb: BurnBack): MotorDesign | null {
   const limit = ringLimit(d, { ...CONTRACT, tRing }) - RING_SPARE; for (const m of COOLER) { if (Object.entries(m).every(([k, v]) => d[k as 'coneMat'] === v) && Object.keys(m).length) continue; const e = tidy({ ...d, ...m }); if (ringAt(e, tHot, bb) <= limit) return e; } return null;
 }
-/** GAME. The ring may get to 250 °C. At levels 3 and 4 some customers allow less: then the insert, the cone and the closure are a decision of their own. */
-export const RING = 250, RING_TIGHT = 200, TIGHT: Record<Level, number> = { 0: 0, 1: 0, 2: 0, 3: 0.35, 4: 0.35 };
+/** GAME. The ring may get to 250 °C (RING). At levels 3 and 4 some customers allow less: then the insert, the cone and the closure are a decision of their own. */
+export const RING_TIGHT = 200, TIGHT: Record<Level, number> = { 0: 0, 1: 0, 2: 0, 3: 0.35, 4: 0.35 };
 /** The title of a drawn order. Its code alone tells it, long before the order is made (a third of a second and more each, four times that on a phone): so the board has the titles of its rows at once. '' for an order that is not drawn. */
 export const titleFor = (level: Level, seed: number): string => (level ? (USES[briefOf(level, seed)]?.[Math.floor(stream(seed, level, 3)() * USES[briefOf(level, seed)].length)]?.title ?? '') : '');
 /** One try: draw a rival, size it, fire it. Null if it is not a sound motor. */

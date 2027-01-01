@@ -3,13 +3,13 @@
 // of an order (review) say whether the motor does what was asked. The page takes one step after the other in a worker, so the first drafts are there while it still looks for better ones.
 // The answers are drafts with some room in them, not the best there is. Every material and price is that of the game.
 import { apart, tens, wholes } from './shown.ts';
-import { CONTRACT, burnBackOf, degrees, review, type Check, type Extra, type Order } from './contract.ts';
+import { CONTRACT, RING, burnBackOf, degrees, review, type Check, type Extra, type Order } from './contract.ts';
 import { smokeOf, jetOf } from './exhaust.ts';
 import { QTY, planOf, shareLost, termsOf, type Terms } from './making.ts';
 import { LOOK_MOTOR as CASE, P_AMB, grainOd, metalOf, type MotorDesign } from './motor.ts';
 import { harder, widerFor, type Aim, type Built, type Guess, type Kind } from './helpdeep.ts';
 import { choiceOf, optionOf } from './options.ts';
-import { sizeMotor, type Idea } from './orders.ts';
+import { cooledFor, sizeMotor, type Idea } from './orders.ts';
 import type { Floor } from './floor.ts';
 import { PROPELLANTS } from './stock.ts';
 import { factsOf } from './swap.ts';
@@ -18,7 +18,7 @@ import { amount } from './span.ts';
 export type Want = 'light' | 'cheap' | 'soon' | 'smoke' | 'short' | 'sure';
 /** mm, kN·s, s, mm, °C. `longest`: the whole motor, or null. `rest`: the lines of a contract that the form has no field for. */
 /** `qty`: how many are made, 12 if it is not said. `floor`: the machines of the player's own workshop, where the sandbox uses them. */
-export interface Ask { qty?: number; floor?: Floor; od: number; impulse: number; time: number; longest: number | null; cold: number; hot: number; factor: number; want: Want; rest?: { code: string; tCase: number; area: number; extra: Extra[]; burn?: Burn } }
+export interface Ask { qty?: number; floor?: Floor; od: number; impulse: number; time: number; longest: number | null; cold: number; hot: number; factor: number; want: Want; rest?: { code: string; tCase: number; /** The limit of the ring at the nozzle end, if the contract has one. */ tRing?: number; area: number; extra: Extra[]; burn?: Burn } }
 /** Was this draft asked for with the numbers and the other limits of the contract `code`? Then it may go straight to that contract, and need not pass through the sandbox. */
 export const draftFor = (q: Pick<Ask, 'rest'> | null | undefined, code: string): boolean => !!q?.rest && q.rest.code === code;
 /** What a contract says about the time, s: from and to, or null. It counts for as long as the form keeps `time`, which is only where the search starts. */
@@ -33,7 +33,7 @@ export function wantOf(o: Pick<Order, 'weights' | 'extra'>): Want {
 /** What a contract asks for. If it has no line for the time, it is that of the motor on the bench. */
 export function askOfOrder(o: Order, d: MotorDesign): Ask {
   const x = (k: Extra['key']) => o.extra.find((e) => e.key === k)?.limit, lo = x('burnMin'), hi = x('burnMax'), time = lo && hi ? (lo + hi) / 2 : lo ? 1.1 * lo : hi ? 0.9 * hi : askOf(d).time;
-  return { qty: o.qty, od: o.od, impulse: +(o.impulse / 1e3).toPrecision(4), time: +time.toPrecision(3), longest: x('length') ?? null, cold: o.tCold, hot: o.tHot, factor: o.burstFactor, want: x('ash') ? 'smoke' : 'cheap', rest: { code: o.code, tCase: o.tCase, area: o.areaRatio, extra: o.extra.filter((e) => !['burnMin', 'burnMax', 'length'].includes(e.key)), burn: { time: +time.toPrecision(3), from: lo ?? null, to: hi ?? null } } };
+  return { qty: o.qty, od: o.od, impulse: +(o.impulse / 1e3).toPrecision(4), time: +time.toPrecision(3), longest: x('length') ?? null, cold: o.tCold, hot: o.tHot, factor: o.burstFactor, want: x('ash') ? 'smoke' : 'cheap', rest: { code: o.code, tCase: o.tCase, ...(o.tRing === undefined ? {} : { tRing: o.tRing }), area: o.areaRatio, extra: o.extra.filter((e) => !['burnMin', 'burnMax', 'length'].includes(e.key)), burn: { time: +time.toPrecision(3), from: lo ?? null, to: hi ?? null } } };
 }
 export const WANTS: Record<Want, { name: string; best: string }> = {
   light: { name: 'Light', best: 'lightest' }, cheap: { name: 'Cheap', best: 'cheapest' }, soon: { name: 'Soon', best: 'soonest' }, smoke: { name: 'Little smoke', best: 'cleanest' }, short: { name: 'Short', best: 'shortest' }, sure: { name: 'Few motors lost', best: 'surest' },
@@ -111,7 +111,7 @@ export const burnOf = (q: Ask): [from: number | null, to: number | null] => { co
 /** What a contract says about the burn time, for the form. Null where the form's own time counts. */
 export function burnWords(q: Ask): string | null { const b = q.rest?.burn; if (!b || b.time !== q.time) return null; const n = (v: number) => `${amount(v, v < 100 ? 1 : 0)} s`; return b.from && b.to ? `It may burn ${n(b.from)} to ${n(b.to)}.` : b.from ? `It has to burn ${n(b.from)} or longer.` : b.to ? `It may burn ${n(b.to)} at the most.` : 'It sets no burn time: the one in the form is only where the search starts.'; }
 /** The question as an order: its lines are checked like those of a contract. */
-export const orderOf = (q: Ask): Order => ({ ...CONTRACT, od: q.od, impulse: q.impulse * 1e3, tCold: q.cold, tHot: q.hot, burstFactor: q.factor, areaRatio: q.rest?.area ?? 9, tCase: q.rest?.tCase ?? CONTRACT.tCase, extra: [...(q.rest?.extra ?? []), ...(['burnMin', 'burnMax'] as const).flatMap((key, i) => { const limit = burnOf(q)[i]; return limit === null ? [] : [{ key, limit }]; }), ...(q.longest ? [{ key: 'length' as const, limit: q.longest }] : [])] });
+export const orderOf = (q: Ask): Order => ({ ...CONTRACT, od: q.od, impulse: q.impulse * 1e3, tCold: q.cold, tHot: q.hot, burstFactor: q.factor, areaRatio: q.rest?.area ?? 9, tCase: q.rest?.tCase ?? CONTRACT.tCase, tRing: q.rest ? q.rest.tRing : RING, extra: [...(q.rest?.extra ?? []), ...(['burnMin', 'burnMax'] as const).flatMap((key, i) => { const limit = burnOf(q)[i]; return limit === null ? [] : [{ key, limit }]; }), ...(q.longest ? [{ key: 'length' as const, limit: q.longest }] : [])] });
 /** `by`: what it is ÷ what it should be. */
 const missOf = (c: Check): Miss => ({ key: c.key, label: c.label, is: c.value, limit: c.limit, by: c.is / c.need });
 /** What a batch of drafts is planned for. The numbers of a contract: as the contract itself plans it, with its limit for the case and its impulse. Others: the days and the factor of the form. */
@@ -126,6 +126,8 @@ const limitOf = (q: Ask, key: Extra['key']) => q.rest?.extra.find((e) => e.key =
 const tailOf = (q: Ask): Partial<Idea> => { const t = limitOf(q, 'tail'); return t ? { tubeL: Math.ceil((20 * t) / q.od + 0.01) / 20, tubeA: 3 } : {}; }, coolest = (q: Ask) => Math.min(orderOf(q).tCase, limitOf(q, 'skin') ?? Infinity);
 /** What the throat is made of: dense graphite where the burn is long or the order has a line for the throat, and tungsten where that opens too far. Graphite of the plain kind does for the rest. */
 const HARDER = { insert: 'tungsten' }, throatFor = (q: Ask, long: boolean, time: number): { insert?: string } => (time > 25 ? HARDER : long || limitOf(q, 'wear') !== undefined ? { insert: 'fine' } : {});
+/** A design against the lines. Is only the ring at its nozzle end too hot, or that too? Then it gets another nozzle or closure (cooledFor), which moves no other line by much. */
+function judged(d: MotorDesign, bb: ReturnType<typeof burnBackOf>, o: Order): { d: MotorDesign; checks: Check[] } { const r = review(d, bb, o); if (o.tRing === undefined || r.checks.every((c) => c.key !== 'ring' || c.pass)) return { d, checks: r.checks }; const e = cooledFor(d, o.tHot, o.tRing, bb); return e ? { d: e, checks: review(e, bb, o).checks } : { d, checks: r.checks }; }
 /** Sizes one trial. A draft that misses a line by a little is sized again, with another web for the time, more room for heat or impulse, or a shorter cone. */
 function build(t: Trial, q: Ask): Draft | null {
   let web = 1, heat = ROOM.heat, more = ROOM.impulse, exit = 0.46, best: MotorDesign | null = null, least = Infinity, was = Infinity; const o = orderOf(q), end = t.family === 'end';
@@ -134,7 +136,7 @@ function build(t: Trial, q: Ask): Draft | null {
     const s = shapeOf(t.family, end ? 0 : webFor(t.family as Plain, t.propellant, t.p, q, web).web, q.od), L = lengthFor(s, t.propellant, t.p, q).L, segments = t.family === 'bore' ? Math.min(6, Math.max(1, Math.round(L / (1.75 * q.od)))) : 1;
     const d = sizeMotor({ caseMat: 'd6ac', make: {}, joint: 'thread', closureMat: 'al', ...t.stuff, ...throat, ...tailOf(q), propellant: t.propellant, p20: t.p, port: s.port, segments, ends: s.ends }, { od: q.od, impulse: q.impulse * 1e3 * more, tCold: q.cold, tHot: q.hot, burstFactor: q.factor * ROOM.factor, tCase: coolest(q) - heat, exit }, i ? 4 : 2); if (!d) break; // the first is only to see how long it burns
     const f = factsOf(d), long = q.time / f.time, rich = f.impulse / q.impulse; if (!end && (!i || (i < 3 && Math.abs(Math.log(long)) > 0.06))) { web *= long; best ??= d; continue; }
-    const miss = review(d, f.bb, o).checks.filter((c) => !c.pass && !OWN.has(c.key)).map(missOf), far = miss.reduce((a, m) => a + 0.2 + Math.abs(Math.log(m.by)), 0) + Math.max(0, rich - 1.08), by = (key: string) => miss.find((m) => m.key === key)?.by; if (far < least) { least = far; best = d; } if (!far) break; if (by('wear') && throat !== HARDER) { throat = HARDER; continue; } if (far > 0.98 * was) break; was = far; if (!miss.length) { more *= 1.03 / rich; continue; }
+    const held = judged(d, f.bb, o), miss = held.checks.filter((c) => !c.pass && !OWN.has(c.key)).map(missOf), far = miss.reduce((a, m) => a + 0.2 + Math.abs(Math.log(m.by)), 0) + Math.max(0, rich - 1.08), by = (key: string) => miss.find((m) => m.key === key)?.by; if (far < least) { least = far; best = held.d; } if (!far) break; if (by('wear') && throat !== HARDER) { throat = HARDER; continue; } if (far > 0.98 * was) break; was = far; if (!miss.length) { more *= 1.03 / rich; continue; }
     const I = by('impulse'), h = by('heat'), e = by('nozzle'); if (miss.some((m) => !['impulse', 'heat', 'nozzle', 'burnMin', 'burnMax'].includes(m.key))) break; if (I) more *= 1.005 / I; if (h) heat += (h - 1) * o.tCase + 5; if (e) exit += 0.12; if (!end && (by('burnMin') || by('burnMax'))) web *= long;
   } return best && draftOf(best, q, t.family);
 }
@@ -154,7 +156,7 @@ function buildGuess(g: Guess, q: Ask, stuff: Partial<Idea>, D: number): (Built<M
     const segments = s.kind === 'bore' ? Math.min(6, Math.max(1, Math.round(g.is.charge / (1.75 * q.od)))) : 1;
     const d = sizeMotor({ caseMat: 'd6ac', make: {}, joint: 'thread', closureMat: 'al', ...stuff, ...throat, ...tailOf(q), ...aft.idea, propellant: g.propellant, p20: g.p, port, segments, ends: s.ends, ...(rear ? { rear, two: true } : {}) }, { od: q.od, impulse: q.impulse * 1e3 * more, tCold: q.cold, tHot: q.hot, burstFactor: q.factor * strong, tCase: coolest(q) - heat, exit }, i ? 4 : 2); if (!d) return best;
     if (!i && s.kind !== 'end') { const by = grainOd(d) / k - D; if (Math.abs(by) > 0.8) { port = shifted(port, by); if (rear) rear = { ...rear, port: { ...(shifted(rear.port, by) as typeof rear.port), ...(rear.port.kind === 'slots' && port.kind === 'circular' ? { coreD: port.d } : {}) } as typeof rear.port }; } continue; }
-    const f = factsOf(d), miss = review(d, f.bb, o).checks.filter((c) => !c.pass), far = miss.reduce((a, c) => a + 0.2 + Math.abs(Math.log(c.is / c.need || 9)), 0); if (!best || far < best.far) best = { it: d, family: KIN[s.kind], far, did: { time: f.time, length: f.length, port: f.port, boost: f.boost, sustain: f.sustain, level: f.f.areaRatio } };
+    const f = factsOf(d), held = judged(d, f.bb, o), miss = held.checks.filter((c) => !c.pass), far = miss.reduce((a, c) => a + 0.2 + Math.abs(Math.log(c.is / c.need || 9)), 0); if (!best || far < best.far) best = { it: held.d, family: KIN[s.kind], far, did: { time: f.time, length: f.length, port: f.port, boost: f.boost, sustain: f.sustain, level: f.f.areaRatio } };
     const by = (key: string) => { const c = miss.find((m) => m.key === key); return c && c.is / c.need; }, I = by('impulse'), h = by('heat') ?? by('skin'), e = by('nozzle'), b = by('burst'); if (by('wear') && throat !== HARDER) { throat = HARDER; continue; } if (!far || miss.some((c) => !['impulse', 'heat', 'skin', 'nozzle', 'burst'].includes(c.key))) break; if (I) more *= 1.005 / I; if (h) heat += (h - 1) * coolest(q) + 5; if (e) exit += 0.12; if (b) strong *= 1.01 / b;
   } return best;
 }
@@ -250,6 +252,6 @@ export const askWords = (q: Ask) => `${(q.qty ?? QTY.start) === 1 ? 'one motor' 
 /** A question from the store of the browser, or null if it is none. The machines of the workshop are not kept with it: the page knows them. */
 export function readAsk(v: unknown): Ask | null {
   if (!v || typeof v !== 'object') return null; const { floor: _f, ...q } = v as Ask, r = q.rest as Ask['rest'] | undefined, num = (x: unknown) => typeof x === 'number' && Number.isFinite(x); if (wrong(q) || !Object.hasOwn(WANTS, String(q.want))) return null;
-  if (r !== undefined && !(r && typeof r.code === 'string' && num(r.tCase) && num(r.area) && Array.isArray(r.extra) && r.extra.every((e) => e && EXTRAS.has(e.key) && num(e.limit)) && (r.burn === undefined || (r.burn && num(r.burn.time) && [r.burn.from, r.burn.to].every((v) => v === null || num(v)))))) return null; return q;
+  if (r !== undefined && !(r && typeof r.code === 'string' && num(r.tCase) && (r.tRing === undefined || num(r.tRing)) && num(r.area) && Array.isArray(r.extra) && r.extra.every((e) => e && EXTRAS.has(e.key) && num(e.limit)) && (r.burn === undefined || (r.burn && num(r.burn.time) && [r.burn.from, r.burn.to].every((v) => v === null || num(v)))))) return null; return q;
 }
 const EXTRAS = new Set<string>(['length', 'ash', 'burnMin', 'burnMax', 'wear', 'skin', 'thrust', 'boost', 'sustain', 'tail'] satisfies Extra['key'][]);

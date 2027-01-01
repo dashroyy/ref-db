@@ -1,7 +1,7 @@
 // The lines that a wall decides: what the case holds against what the pressure comes to, how warm it gets behind its insulation and on its outside, and how much of the throat is worn away.
 // The numbers come from the check and from the heat model of the game, for the motor of these figures on the hottest day of the demonstration order.
 import { heatRatio } from '../../lib/nozzle.ts';
-import { CONTRACT, burnBackOf, caseLimit, maxExpected, metalOf } from '../../lib/game/contract.ts';
+import { CONTRACT, RING, burnBackOf, caseLimit, maxExpected, metalOf } from '../../lib/game/contract.ts';
 import { bartz, bondOf, contacts, gasIn, wall, type Layer } from '../../lib/game/heat.ts';
 import { caseRi, fire, insulOf, propOf } from '../../lib/game/motor.ts';
 import { setOf } from '../../lib/game/nozzlepath.ts';
@@ -53,7 +53,7 @@ export const heat = warm('heat', 'A cut through the wall of a motor: hot gas, th
 export const skin = warm('skin', 'A cut through the wall of a motor, with something of the customer’s that touches the outside of the case. Heat soaks through after the burn, and a curve of the temperature outside rises for a minute or more. Its highest point has to stay below the limit.');
 
 /** The nozzle end through the minutes after the burn: the ring as the check works it out. */
-const afterwards = kept(() => { const { f } = hot(), line: Pt[] = [], r = ringOf(M, f, bondOf(M, f, metalOf(M).heat).ends, line), last = 1.9 * r.when, k = 1 / 60; return { end: gasIn(M, f).end, last, limit: CONTRACT.tRing ?? 250, line: line.filter(([s]) => s <= last).map(([s, T]): Pt => [s * k, T]), at: (s: number) => { const i = Math.max(1, line.findIndex(([q]) => q >= s)), [a, b] = [line[i - 1], line[i] ?? line[line.length - 1]]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (s - a[0]) / (b[0] - a[0] || 1))); } }; });
+const afterwards = kept(() => { const { f } = hot(), line: Pt[] = [], r = ringOf(M, f, bondOf(M, f, metalOf(M).heat).ends, line), last = 1.9 * r.when, k = 1 / 60; return { end: gasIn(M, f).end, last, limit: RING, line: line.filter(([s]) => s <= last).map(([s, T]): Pt => [s * k, T]), at: (s: number) => { const i = Math.max(1, line.findIndex(([q]) => q >= s)), [a, b] = [line[i - 1], line[i] ?? line[line.length - 1]]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (s - a[0]) / (b[0] - a[0] || 1))); } }; });
 export const ring = (now?: Now): Scene => ({
   key: 'ring', seconds: 10, still: 7.8, alt: 'The nozzle end of a motor, cut open. In the burn the nozzle and the end closure get hot. After the burn that heat creeps outwards into the ring at the end of the case, which is marked. A curve of its temperature rises for minutes, and its highest point has to stay below the limit.',
   draw(p) {

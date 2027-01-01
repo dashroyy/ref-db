@@ -9,7 +9,7 @@
 // The orders are at level 0 like the demonstration: they do not come out of the generator, and its version does not change them. Each has a seed of its own, for the luck of its batch. The seeds
 // are far from the small numbers, and chosen: the first draft of mission 8 comes back, and the chief engineer loses no motor. The first drafts of missions 3 and 6 came back every time until January 2027, to players who had seen no red line: now the customer takes them, just, and the page warns. The numbers of the rivals are those of bidOf. Tests hold all of this.
 
-import { readDesign, type Extra, type Order, type Weights } from './contract.ts';
+import { RING, readDesign, type Extra, type Order, type Weights } from './contract.ts';
 import type { MotorDesign } from './motor.ts';
 import type { Why } from './contractwords.ts';
 import type { BriefKey, CustomerKey } from './orders.ts';
@@ -36,14 +36,14 @@ const page = (slug: string, title: string, part: string): Page => ({ slug, title
 
 /** An order as it is written below. `bid`: what the rival offers with its motor: kg, £, days and the share of motors lost. */
 interface Written {
-  phase: string; name: string; seed: number; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; why: Why; od: number; qty: number; from: [tCold: number, tHot: number]; impulse: number; burstFactor: number; tCase: number; extra?: Partial<Record<Extra['key'], number>>; weights: Weights;
+  phase: string; name: string; seed: number; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; why: Why; od: number; qty: number; from: [tCold: number, tHot: number]; impulse: number; burstFactor: number; tCase: number; tRing?: number; extra?: Partial<Record<Extra['key'], number>>; weights: Weights; fee?: number;
   bid: [mass: number, cost: number, days: number, lost: number]; rival: object; draft: object; chief: object; bench: string; before: Page[]; after: Page[];
 }
 const WRITTEN: Written[] = [
   { phase: 'select', name: 'Select', seed: 1001, customer: 'tessaly', brief: 'lightweight', title: 'Light motor for a weather rocket',
     text: ['We launch small weather rockets.', 'Your motor gives the rocket a short, hard push at the start.'],
     why: { burnMax: 'because the rocket drops the empty motor then', fits: 'the rocket', burst: 'because our crew works beside it', heat: 'because nothing touches it', wins: 'Every kilogram you save is one more for our instruments.' },
-    od: 180, qty: 120, from: [-20, 50], impulse: 50e3, burstFactor: 2.25, tCase: 250, extra: { length: 1150, burnMax: 1.6 }, weights: w(60, 10, 10, 20),
+    od: 180, qty: 120, from: [-20, 50], impulse: 50e3, burstFactor: 2.25, tCase: 250, extra: { length: 1150, burnMax: 1.6 }, weights: w(60, 10, 10, 20), fee: 120e3 /* since version 9: the chief's fibre case brought £37,000, for the work that earns the most points here */,
     bid: [32.48, 15053, 106.3, 0.01], rival: { caseOd: 180, caseMat: 'glass', make: { charge: 'xray' }, propellant: 'e', wall: 2.7, insul: 'nbr', insulation: 2.2, endInsulation: 6, grainLength: 755, port: slots(8, 72, 9, 117), throatD: 55.6, exitD: 165.6, coneMat: 'gphen' },
     bench: 'You start with a first draft in D6AC steel, the metal that this workshop uses for most of its cases. It meets every line.',
     draft: { caseOd: 180, make: { charge: 'xray' }, propellant: 'e', wall: 2.25, insulation: 0.6, endInsulation: 1.3, grainLength: 700, port: slots(8, 72, 9, 117), throatD: 52.9, exitD: 165.6 },
@@ -58,7 +58,7 @@ const WRITTEN: Written[] = [
     bid: [33.775, 13478, 86.7, 0.0226], rival: { caseOd: 170, make: { look: 'ut', charge: 'both' }, wall: 0.8, insulation: 8.6, endInsulation: 8.4, grainLength: 805, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 133) }, throatD: 36.2, exitD: 86, joint: 'flange', bolts: { n: 19, size: 5, cls: '10.9' } },
     bench: 'You start with a round hole through the charge, and slots at the nozzle end that give the strong start. They are not deep enough yet.',
     // until January 2027 this was a star from end to end, and no single change came near the two lines of the curve: the second contract was a wall. Now the slots are there, and making them strong enough is left to the player
-    draft: { caseOd: 170, make: { look: 'ut', charge: 'xray' }, wall: 1, insulation: 9, endInsulation: 8.8, grainLength: 790, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 110) }, throatD: 36, exitD: 86 },
+    draft: { caseOd: 170, make: { look: 'ut', charge: 'xray' }, wall: 1, insulation: 9, endInsulation: 8.8, grainLength: 790, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 110) }, throatD: 36, exitD: 86, coneMat: 'gphen' /* the line of the boost is enough for a second contract: with carbon the nozzle end came to 237 °C here, and went over its limit on the way */ },
     chief: { caseOd: 170, make: { look: 'both', charge: 'xray' }, wall: 0.95, insulation: 0.6, hotInsulation: 9.5, endInsulation: 8.5, grainLength: 710, port: bore(49), rear: { share: 0.33, port: slots(10, 49, 13, 137) }, throatD: 33.9, exitD: 79.4, coneMat: 'gphen' /* carbon until version 9: the ring at its nozzle end got to 257 °C */ },
     before: [page('motor/propellant-grain', 'Propellant grain', 'Shape sets the thrust curve'), page('verify/static-firing', 'Static firing', 'Boost and sustain')],
     after: [page('motor/propellant-grain', 'Propellant grain', 'Shapes that change along the charge'), page('motor/insulation', 'Insulation & liners', 'One thickness, or two')] },
@@ -99,7 +99,7 @@ const WRITTEN: Written[] = [
   { phase: 'detail', name: 'Detail', seed: 1016, customer: 'brannock', brief: 'longburn', title: 'Long push for a test turbine',
     text: ['Hot gas from your motor turns a test turbine in our cold chamber.', 'A test counts only if the motor gives its full push.'],
     why: { burnMin: 'because the turbine needs that long to settle', fits: 'our test stand', heat: 'because rubber clamps hold it', temps: 'because our chamber is that cold', wins: 'Two people carry each motor in by hand, so a light one helps.' },
-    od: 200, qty: 400, from: [-30, -20], impulse: 75e3, burstFactor: 1.5, tCase: 160, extra: { burnMin: 10, length: 1300 }, weights: w(35, 10, 10, 45),
+    od: 200, qty: 400, from: [-30, -20], impulse: 75e3, burstFactor: 1.5, tCase: 160, extra: { burnMin: 10, length: 1300 }, weights: w(35, 10, 10, 45), fee: 200e3 /* since version 9: the chief's motor, which no batch loses, cost £43,000 more than it brought */,
     bid: [52.032, 13842, 170.3, 0.011], rival: { make: { look: 'both' }, propellant: 'd', wall: 0.85, insulation: 9.7, endInsulation: 7.4, grainLength: 935, port: bore(72), segments: 2, ends: 2, throatD: 28.2, exitD: 97.9, coneMat: 'sphen' },
     bench: 'You start with a first draft, trimmed to the last gram. It meets every line.',
     draft: { make: { proof: 1.1, charge: 'both' }, propellant: 'd', wall: 0.8, insulation: 10, endInsulation: 7.6, grainLength: 950 /* 940 until January 2027: a quarter of the motors fell short. Now about 16 of 400 do, where 20 are taken */, port: bore(74), segments: 3, ends: 2, throatD: 28.3, exitD: 95.6 },
@@ -110,7 +110,7 @@ const WRITTEN: Written[] = [
   { phase: 'make', name: 'Make', seed: 1003, customer: 'osmund', brief: 'rush', title: 'Forty motors in a hurry',
     text: ['Our last supplier let us down, but our launch day has not moved.', 'We need forty motors for our rockets as soon as you can make them.'],
     why: { fits: 'the rocket', heat: 'because the rocket’s skin touches it', wins: 'Every day that we have them early is a day to practise.', count: 'There will never be a fifth.' },
-    od: 150, qty: 40, from: [-20, 50], impulse: 30e3, burstFactor: 1.5, tCase: 180, extra: { length: 1050 }, weights: w(5, 30, 50, 15),
+    od: 150, qty: 40, from: [-20, 50], impulse: 30e3, burstFactor: 1.5, tCase: 180, extra: { length: 1050 }, weights: w(5, 30, 50, 15), fee: 110e3 /* since version 9: forty motors pay for little else than themselves */,
     bid: [25.221, 10719, 63.1, 0.0232], rival: { caseOd: 150, make: { look: 'none' }, wall: 1.35, insulation: 6.9, endInsulation: 5.4, grainLength: 675, port: bore(54), segments: 2, ends: 2, throatD: 27.1, exitD: 93.8, coneMat: 'sphen', closureMat: 'steel' },
     bench: 'You start with a first draft, made in the way that gives the best case. It meets every line.',
     draft: { caseOd: 150, make: { route: 'flow', look: 'ut', charge: 'xray' }, wall: 0.65, insulation: 4.5, endInsulation: 7.2, grainLength: 720, port: star(6, 98, 51), throatD: 35.8, exitD: 117, coneMat: 'gphen' },
@@ -131,17 +131,17 @@ const WRITTEN: Written[] = [
 
   { phase: '', name: 'Finale', seed: 1010, customer: 'halden', brief: 'demonstration', title: 'The big motor for our research rocket',
     text: ['We have worked on this research rocket for five years.', 'Now it needs the motor that carries it up.'],
-    why: { boost: 'because its launch rail is short', sustain: 'so that the rocket climbs smoothly', fits: 'the rocket', heat: 'because the rocket’s glue would melt', temps: 'from the far north to the desert', wins: 'Each of our four board members cares about one of them.' },
-    od: 260, qty: 200, from: [-46, 63], impulse: 170e3, burstFactor: 1.5, tCase: 170, extra: { boost: 2.3, sustain: 2, length: 1700 }, weights: w(25, 25, 25, 25),
+    why: { boost: 'because its launch rail is short', sustain: 'so that the rocket climbs smoothly', fits: 'the rocket', heat: 'because the rocket’s glue would melt', ring: 'the fins are glued to that ring', temps: 'from the far north to the desert', wins: 'Each of our four board members cares about one of them.' },
+    od: 260, qty: 200, from: [-46, 63], impulse: 170e3, burstFactor: 1.5, tCase: 170, tRing: 200, extra: { boost: 2.3, sustain: 2, length: 1700 }, weights: w(25, 25, 25, 25),
     bid: [132.19, 26978, 155, 0.0124], rival: { caseOd: 260, make: { look: 'ut', charge: 'both' }, wall: 1.5, insulation: 10.9, endInsulation: 10.2, grainLength: 1275, port: bore(75), rear: { share: 0.3, port: slots(10, 75, 18, 203) }, throatD: 54.4, exitD: 135.6, coneMat: 'gphen', closureMat: 'steel' },
     bench: 'You start with a first draft that somebody made in a hurry. Check it to see what it misses.',
-    draft: { caseOd: 260, wall: 1.25, insulation: 4.5, endInsulation: 7.8, grainLength: 1205, port: star(6, 169, 88), throatD: 58.8, exitD: 205.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' } },
-    chief: { caseOd: 260, make: { look: 'both', charge: 'both' }, wall: 1.65, insulation: 0.8, hotInsulation: 11.9, endInsulation: 10.9, grainLength: 1190, port: bore(78), rear: { share: 0.34, port: slots(10, 78, 17, 208) }, throatD: 55.6, exitD: 127.3, joint: 'pins', pins: { n: 8, size: 14 } },
+    // until version 9 this was a star from end to end, 0.83 of the 2.3 that the boost asks for, and no single change came near: the last contract was a wall. Now it is the motor of the second contract again, grown and short of slots, and the ring at its nozzle end is the new thing to learn
+    draft: { caseOd: 260, make: { look: 'ut', charge: 'xray' }, wall: 1.25, insulation: 7.5, endInsulation: 8.5, grainLength: 1235, port: bore(75), rear: { share: 0.3, port: slots(10, 75, 18, 172) }, throatD: 55, exitD: 136, joint: 'pins', pins: { n: 8, size: 14 } },
+    chief: { caseOd: 260, make: { look: 'both', charge: 'both' }, wall: 1.65, insulation: 0.8, hotInsulation: 11.9, endInsulation: 10.9, grainLength: 1190, port: bore(78), rear: { share: 0.34, port: slots(10, 78, 17, 208) }, throatD: 55.6, exitD: 127.3, coneMat: 'gphen', joint: 'pins', pins: { n: 8, size: 14 } },
     before: [page('fundamentals/worked-example', 'Worked example', 'How the steps connect'), page('fundamentals/requirements', 'Requirements & ICD', 'Budgets and margins')],
     after: [page('fundamentals/worked-example', 'Worked example', 'What the example shows'), page('drawing/revision-and-sign-off', 'Revision & sign-off', 'The sign-off route')] },
 ];
 
-const RING = 250; // GAME. How hot the ring at the nozzle end may get, °C, where a contract does not say another limit (insulation.mdx gives the reasons)
 const NO_AREA = 9; // an order with this number sets no line for the burning area (linesOf in contract.ts)
 export const MISSIONS: Mission[] = WRITTEN.map((v, i) => {
   const { phase, name, bench, before, after, bid: [mass, cost, days, lost], from: [tCold, tHot], extra = {}, rival, draft, chief, ...o } = v, code = `c-${i + 1}`;

@@ -2,7 +2,7 @@
 // which is which; the pane (panel.ts) and the tests read it. The motor, the check, Undo, links and orders know nothing of the switch.
 // How they were picked: on six motors every choice was tried with all of its options, and every size from 0.8 to 1.25 times. Those that are here move the mass, the price, the pressure, the push
 // or the burn time by a third or more, or decide whether the case holds. More nozzles do less than that, but nobody would look for them in Expert.
-import type { Order } from './contract.ts';
+import { RING, type Order } from './contract.ts';
 import type { Lesson } from './lessons.ts';
 import type { MotorDesign } from './motor.ts';
 import { CHOICES, choicesOf, nameOf, optionOf, readSize, sizesOf, type Choice, type Part, type SizeRow } from './options.ts';
@@ -70,4 +70,5 @@ export function lessonNeeds(l: Lesson): string[] {
 }
 /** What an order turns on, beyond the rows of Simple: a hard start and then a steady push need a second port, little growth of the throat a harder insert, a slim tail a tube. Every other line can be met with the usual rows (a search over the campaign and 48 orders). */
 const TURNS: Partial<Record<Order['extra'][number]['key'], string>> = { boost: 'rear', sustain: 'rear', wear: 'insert', tail: 'seat' };
-export const orderNeeds = (o: Pick<Order, 'extra'>): string[] => [...new Set(o.extra.map((e) => TURNS[e.key]).filter((k): k is string => !!k))];
+/** And a limit for the ring at the nozzle end that is lower than usual: a thinner insert and another cone. At the usual limit the red line leads there, where a motor needs it. */
+export const orderNeeds = (o: Pick<Order, 'extra' | 'tRing'>): string[] => [...new Set([...o.extra.map((e) => TURNS[e.key]).filter((k): k is string => !!k), ...(o.tRing !== undefined && o.tRing < RING ? ['insertT', 'coneMat'] : [])])];

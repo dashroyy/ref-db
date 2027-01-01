@@ -11,12 +11,12 @@
 //
 // The rules for all of it, which a test holds (game-plainwords.test.ts): no word of the trade, at most about 16 words a sentence, and no text longer than a glance. The names of the lines are in linenames.ts.
 
-import type { Extra, Order, Weights } from './contract.ts';
+import { RING, type Extra, type Order, type Weights } from './contract.ts';
 import type { BriefKey } from './orders.ts';
 import { LINE_NAMES } from './linenames.ts';
 
 /** The points of a contract that can have a reason. `fits`: what the motor has to fit into, after “fits”. `wins`: a sentence of its own under what wins the job. `count`: another one after the number of motors. `print`: the end of what is said about a 3D-printed case; the reason, if the customer takes none. All others are the end of a sentence: “because …”, “so that …”. */
-export type Why = Partial<Record<Extra['key'] | 'impulse' | 'area' | 'burst' | 'temps' | 'heat' | 'fits' | 'wins' | 'count' | 'print', string>>;
+export type Why = Partial<Record<Extra['key'] | 'impulse' | 'area' | 'burst' | 'temps' | 'heat' | 'ring' | 'fits' | 'wins' | 'count' | 'print', string>>;
 export interface Use { title: string; text: string[]; why: Why }
 
 const SAME = 'to keep all runs alike', FLIGHT = 'to keep all flights alike', PAINT = 'because the rocket’s paint touches it', CLAMPS = 'because rubber clamps hold it', CABLES = 'because cables run along it';
@@ -130,7 +130,9 @@ export function letterOf(o: Order): Letter {
   if (L === undefined) may.push('The supplier may choose the length.'); else put('length', `The motor shall be at most ${num(L)} mm long.`, `at most ${num(L)} mm long`, '');
   has(x('tail'), (v) => put('tail', `The motor shall have a thin back end at least ${num(v)} mm long.`, `at least ${num(v)} mm long`));
   put('burst', `The motor shall hold ${num(o.burstFactor)} times the highest gas pressure inside it.`, `${num(o.burstFactor)} times the highest gas pressure`, why.burst ?? (o.burstFactor >= 1.6 ? NEAR : 'some motors come out weaker'));
-  put('heat', o.tRing === undefined ? `The tube round the fuel shall reach at most ${num(o.tCase)} °C.` : `The case shall reach at most ${num(o.tCase)} °C round the fuel, and at most ${num(o.tRing)} °C in the ring at its nozzle end.`, o.tRing === undefined ? `at most ${num(o.tCase)} °C` : `at most ${num(o.tCase)} °C, and ${num(o.tRing)} °C at the nozzle end`, x('skin') === undefined ? why.heat : 'a hot tube is weaker' /* what touches the motor is then the reason of the next requirement */);
+  // two places, two reasons: what touches the tube, and what sits in the ring. Where less is allowed in the ring than usual, something is glued to it there
+  const touch = x('skin') === undefined ? (why.heat ?? 'a hot tube is weaker') : 'a hot tube is weaker' /* what touches the motor is then the reason of the next requirement */, both = o.tRing === undefined ? touch : `${touch}${/^to /.test(touch) ? ' and ' : ', and '}${o.tRing < RING ? (why.ring ?? 'our bracket is glued to that ring') : /^to /.test(touch) ? 'the rubber seal in the ring' : 'a rubber seal sits in the ring'}`;
+  put('heat', o.tRing === undefined ? `The tube round the fuel shall reach at most ${num(o.tCase)} °C.` : o.tRing === o.tCase ? `The case shall reach at most ${num(o.tCase)} °C, also at its nozzle end.` : `The case shall reach at most ${num(o.tCase)} °C round the fuel, and at its nozzle end at most ${num(o.tRing)} °C.`, o.tRing === undefined ? `at most ${num(o.tCase)} °C` : `at most ${num(o.tCase)} °C, and ${num(o.tRing)} °C at the nozzle end`, both);
   has(x('skin'), (v) => put('skin', `The outside of that tube shall reach at most ${num(v)} °C.`, `at most ${num(v)} °C`));
   has(x('ash'), (v) => put('ash', `The exhaust shall hold at most ${num(100 * v)}% fine dust.`, `at most ${num(100 * v)}% fine dust`));
   has(x('wear'), (v) => put('wear', `The gas shall widen the nozzle’s opening by at most ${num(v)}% in area.`, `at most ${num(v)}% wider`));

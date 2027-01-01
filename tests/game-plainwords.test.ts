@@ -44,7 +44,7 @@ const DRAWN: Order[] = (() => {
   const LIMIT: Record<Extra['key'], () => number> = { ash: () => 0.06, length: () => within(700, 3400, 10), burnMin: () => within(3, 25, 0.1), burnMax: () => within(1.5, 8, 0.1), wear: () => within(3, 20, 0.5), skin: () => within(85, 140, 1), thrust: () => within(8, 240, 1), boost: () => within(1.9, 2.4, 0.1), sustain: () => 2, tail: () => within(100, 420, 5) };
   for (const [key, uses] of Object.entries(USES) as [BriefKey, (typeof USES)[BriefKey]][]) for (const [n, u] of uses.entries()) for (const level of [1, 2, 3] as const) {
     const B = BRIEFS[key], own = B.own ?? [], more = (B.more ?? (['length', 'wear', 'skin', 'thrust'] as Extra['key'][])).filter((k) => !own.includes(k)), T = [[-20, 50], [-40, 60], [-54, 71]][level - 1];
-    for (const k of [[], ...more.map((v) => [v]), more]) out.push({ ...CONTRACT, code: codeFor(level, 1 + n), level, seed: 1 + n, customer: B.customer, brief: key, ...u, od: within(110, 310, 10), qty: within(B.qty[0], B.qty[1], 1), tCold: B.temps?.[0] ?? T[0], tHot: B.temps?.[1] ?? T[1], impulse: 1000 * within(11, 640, 1), burstFactor: B.factors[Math.floor(r() * B.factors.length)], ...(B.noPrint ? { noPrint: true as const } : {}), tCase: [120, 150, 165, 180][Math.floor(r() * 4)], areaRatio: own.includes('boost') || B.ports === 'end' ? 9 : within(1.15, 2, 0.05), extra: [...own, ...k].map((q) => ({ key: q, limit: LIMIT[q]() })), weights: B.weights });
+    for (const k of [[], ...more.map((v) => [v]), more]) out.push({ ...CONTRACT, code: codeFor(level, 1 + n), level, seed: 1 + n, customer: B.customer, brief: key, ...u, od: within(110, 310, 10), qty: within(B.qty[0], B.qty[1], 1), tCold: B.temps?.[0] ?? T[0], tHot: B.temps?.[1] ?? T[1], impulse: 1000 * within(11, 640, 1), burstFactor: B.factors[Math.floor(r() * B.factors.length)], ...(B.noPrint ? { noPrint: true as const } : {}), tCase: [120, 150, 165, 180][Math.floor(r() * 4)], tRing: level === 3 && n % 2 ? 200 : 250, areaRatio: own.includes('boost') || B.ports === 'end' ? 9 : within(1.15, 2, 0.05), extra: [...own, ...k].map((q) => ({ key: q, limit: LIMIT[q]() })), weights: B.weights });
   }
   return out;
 })();
@@ -102,9 +102,9 @@ test('the numbers in the words are those of the lines, and they point the same w
   const of = (s: string) => (flat(s).replace(/(\d),(?=\d{3})/g, '$1').match(/[−]?\d+(\.\d+)?/g) ?? []).map((v) => +v.replace('−', '-'));
   const orders = [...WRITTEN, ...DRAWN, ...([[1, 11], [2, 12], [3, 13], [1, 14], [2, 15], [3, 16]] as [1 | 2 | 3, number][]).map(([l, s]) => makeOrder(l, s))]; // the last six are drawn in full
   for (const o of orders) {
-    plain(o, o.code); const must = new Map(letterOf(o).must.map((d) => [d.key as string, d]));
+    plain(o, o.code); const must = new Map(letterOf(o).must.map((d) => [d.key as string, d])), two = (k: string) => (k === 'ring' ? 'heat' : k); // the ring at the nozzle end is the second place of the requirement on the heat of the case
     for (const l of linesOf(o)) {
-      const d = must.get(l.key)!; assert.ok(d, `${o.code}: nothing is said of ${l.key}`); assert.equal(d.name, nameOfLine(l.key), 'under the plain name of the line'); const need = of(l.limit)[0]; assert.ok(of(d.shall).includes(need), `${o.code}, ${l.key}: ${need} in “${d.shall}”`); assert.ok(of(d.brief).includes(need), d.brief);
+      const d = must.get(two(l.key))!; assert.ok(d, `${o.code}: nothing is said of ${l.key}`); assert.equal(d.name, nameOfLine(two(l.key)), 'under the plain name of the line'); const need = of(l.limit)[0]; assert.ok(of(d.shall).includes(need), `${o.code}, ${l.key}: ${need} in “${d.shall}”`); assert.ok(of(d.brief).includes(need), d.brief);
       if (l.key !== 'burst') assert.match(d.shall, l.better === 'more' ? /at least/ : /at most|within/, `${l.key}: ${d.shall}`); else assert.match(d.shall, /shall hold/);
     }
     assert.ok(of(must.get('fits')!.shall).includes(o.od)); assert.deepEqual(of(must.get('temps')!.shall), [o.tCold, o.tHot]); assert.deepEqual([ROOM_MIN, FIT_MIN], [2, 0.4]); for (const k of must.keys()) assert.ok(['fits', 'temps', 'print', 'count'].includes(k) || linesOf(o).some((l) => l.key === k), `${k}: nothing is asked that no line checks`); assert.equal(must.has('print'), !!o.noPrint);
@@ -118,7 +118,7 @@ test('what wins the job says the weights of the customer in words, the heaviest 
 });
 
 test('every line has one plain name, and the name that engineers use stands behind it', () => {
-  const all = Object.entries(LINE_NAMES) as [string, LineName][]; assert.equal(new Set(all.map(([, l]) => l.name)).size, all.length); assert.equal(all.length, 16);
+  const all = Object.entries(LINE_NAMES) as [string, LineName][]; assert.equal(new Set(all.map(([, l]) => l.name)).size, all.length); assert.equal(all.length, 17);
   for (const [key, l] of all) {
     assert.ok(count(l.name) <= 6 && l.short.length <= 12, l.name); for (const [word, say] of JARGON) assert.doesNotMatch(`${l.name} ${l.short}`, word, `${l.name}: ${say}`); assert.ok(LINE_WORDS[l.name].includes(l.term), l.name); assert.ok(l.term.length > 3 && l.term !== l.name, key);
     for (const s of sentences(l.says)) assert.ok(count(s) <= 32, `${l.name}: ${s}`);

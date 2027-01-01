@@ -52,7 +52,7 @@ export interface Bid { design: MotorDesign; mass: number; cost: number; days: nu
  */
 export interface Order {
   code: string; seed: number; level: 0 | 1 | 2 | 3 | 4; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; why?: Why;
-  od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; /** The hottest that the ring at the nozzle end may get after the burn, °C (ringheat.ts). Absent: the contract sets no limit there, as in every one before version 9. */ tRing?: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true; noPrint?: true; /** The first motor fired lies near its drawing (deliver): the contracts of the campaign. */ near?: true; /** An open contract that an earlier version drew (drawn.ts): that version, and what was agreed, £ for each motor and £ on top for the design. Absent: drawn by this version. */ was?: { v: number; pay: number; more: number };
+  od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; /** The hottest that the ring at the nozzle end may get after the burn, °C (ringheat.ts). Absent: the contract sets no limit there, as in every one before version 9. */ tRing?: number; extra: Extra[]; weights: Weights; rival: Bid; /** £ for the design, for the whole contract, where a contract written by hand pays one (feeOf in company.ts). */ fee?: number; added?: true; noPrint?: true; /** The first motor fired lies near its drawing (deliver): the contracts of the campaign. */ near?: true; /** An open contract that an earlier version drew (drawn.ts): that version, and what was agreed, £ for each motor and £ on top for the design. Absent: drawn by this version. */ was?: { v: number; pay: number; more: number };
 }
 /** Does this order take a case that is printed or deposited? The drawn orders do, if the customer does not say no, and the rival never bids one. The demonstration and the nine contracts of the campaign do not: their medals stay what they were. */
 export const addedOpen = (o: Pick<Order, 'level' | 'added' | 'noPrint'>) => !o.noPrint && (o.level > 0 || o.added === true);
@@ -440,6 +440,8 @@ export const caseLimit = (d: MotorDesign, o: Order = CONTRACT) => Math.min(o.tCa
 /** The material of the case stands less heat than the order allows, so the limit of the line is its own. The line says so in the few words that its row has room for, and in full when it is opened: a limit that changes with a material looked like a mistake. */
 export const ownLimit = (d: MotorDesign, o: Order = CONTRACT) => metalOf(d).maxT < o.tCase;
 /** The hottest that the ring at the nozzle end may get after the burn, °C. Nothing loads it then, so a metal may get hotter there than round the charge. The end of a wound case is held in resin, and a resin that has gone soft lets go of it: so there the limit of the material stays. Infinity: the contract has none. */
+/** GAME. How hot the ring at the nozzle end may get after the burn in nearly every contract, °C (insulation.mdx gives the reasons). The first contract of all does not speak of it: six lines are enough to begin with. */
+export const RING = 250;
 export const ringLimit = (d: MotorDesign, o: Order = CONTRACT) => (o.tRing === undefined ? Infinity : metalOf(d).look === 'wound' ? Math.min(o.tRing, metalOf(d).maxT) : o.tRing);
 /** What to say at the moment a change of the motor changes that limit: which it is now, and why. '' while it stays. */
 export function limitSays(from: MotorDesign, to: MotorDesign, o: Order = CONTRACT): string {
@@ -614,6 +616,6 @@ export function callScore(c: Call, f: Firing) {
 export const CONTRACT: Order = {
   code: '0-demo', seed: 7, level: 0, customer: 'halden', brief: 'demonstration', title: 'Motor for a small test rocket',
   text: ['We launch small test rockets from a rail.', 'Your motor pushes the rocket off that rail and into the air.'], why: { fits: 'the rocket', heat: 'because the rocket’s paint touches it', wins: 'We need them soon, because our test day is already booked.' },
-  od: 200, qty: 80, tCold: -40, tHot: 60, impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, tRing: 250, extra: [], weights: { mass: 20, cost: 25, days: 35, reliability: 20 },
+  od: 200, qty: 80, tCold: -40, tHot: 60, impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, extra: [], weights: { mass: 20, cost: 25, days: 35, reliability: 20 },
   rival: { design: { ...SANDBOX, wall: 1, insulation: 4.1, endInsulation: 8.2, grainLength: 880, port: { kind: 'star', points: 6, tipD: 118, valleyD: 58 }, segments: 1, ends: 0, throatD: 45, exitD: 140, coneDeg: 15, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', bolts: { n: 20, size: 6, cls: '10.9' }, make: { route: 'weld', look: 'rt', proof: 0, charge: 'xray' } }, mass: 53.71, cost: 17095, days: 83.1, lost: 0.0148 },
 };
