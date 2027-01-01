@@ -413,13 +413,18 @@ are the results of a model and not measurements.
 
 | Motor | Insert: highest stress in the burn | Housing: largest share of its yield strength |
 |---|---|---|
-| 200 mm case, graphite insert, 8.7 s burn | 31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. More than 50% some minutes later |
-| 100 mm case, graphite insert, 4.3 s burn | 25 MPa of tension at the outside, 2 s after ignition | 21% in the burn. More than 100% some minutes later: a small zone yields, with 0.2% of plastic strain |
-| 200 mm case, tungsten insert, 8.7 s burn | It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. More than 70% some minutes later |
+| 200 mm case, graphite insert, 8.7 s burn | 31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 94% five minutes later |
+| 100 mm case, graphite insert, 4.3 s burn | 25 MPa of tension at the outside, 2 s after ignition | 21% in the burn. Approximately 100% three minutes later: a small zone yields, with 0.2% of plastic strain |
+| 200 mm case, tungsten insert, 8.7 s burn | It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 100% five minutes later |
 
 Thus look at two times. The insert has its highest tension in the first half of the burn, when the difference in
 temperature is large. The housing can have its worst moment minutes after the burn, with no pressure in the motor,
 because the heat arrives then. A thermal and stress model that stops at the end of the burn does not show it.
+
+The late values for the housing are too high. The heat model of the game calculates each place along the nozzle alone,
+but in a real housing the heat also flows along the metal. We did a check that includes this flow, with the same heat into the
+housing. The housings of the two motors with graphite inserts stayed below 50% of their yield strength. Also, a small hot
+zone that yields after the burn is not a failure of the housing, because there is no pressure then.
 
 In the game, set the menu Show to Stress (FEA) on the test stand, and compare the burn with the moment after it. [How to
 read a plastic result](../../verify/fea-and-test/#how-to-read-a-plastic-result) tells you which values to trust.

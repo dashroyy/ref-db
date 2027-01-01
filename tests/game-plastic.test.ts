@@ -15,6 +15,7 @@ import { BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS } from '../src/lib/ga
 import { closurePlateOf } from '../src/lib/game/nozzleset.ts';
 import { separatedThrust } from '../src/lib/nozzle.ts';
 import { firstLimit } from '../src/lib/game/shell.ts';
+import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import { heatOf } from '../src/lib/game/heat.ts';
 import { nozzleStations } from '../src/lib/game/outline.ts';
 import { WOUND } from './game-samples.ts';
@@ -97,11 +98,12 @@ test('the bench past yield: where it starts, what grows, what stays, and the bal
 test('a finer mesh changes the peaks little', () => {
   const a = solidModel(SANDBOX)!, b = makeModel(SANDBOX, 2, 4)!; for (const p of [9, 15]) near(peak(a, atPressure(a, p), 'vm', body_)!.value, peak(b, atPressure(b, p), 'vm', body_)!.value, 0.02, 'stress'); near(peak(a, atPressure(a, 15), 'plastic')!.value, peak(b, atPressure(b, 15), 'plastic')!.value, 0.05, 'plastic strain');
 });
-test('a firing below yield: thrust, forces, heat, and nothing left at the end', () => {
+test('a firing below yield: thrust, forces, heat, and nothing left in the case at the end', () => {
   const f = fire(SANDBOX, { tempC: 20 }), m = solidModel(SANDBOX)!, w = frameAt(f, 0.4 * f.burnTime), L = firingLoad(m, w); const lost = nozzleLoss(SANDBOX), cf = (D: number, spread: number) => separatedThrust(propOf(SANDBOX).gamma, (SANDBOX.exitD / D) ** 2, w.p, P_AMB, spread).cf;
   near((L.thrust * (1 - lost.particles - lost.wall) * cf(w.throat, exitLoss(SANDBOX, (SANDBOX.exitD / w.throat) ** 2)) * w.throat ** 2) / cf(SANDBOX.throatD, 1) / SANDBOX.throatD ** 2, w.F, 0.01, 'the pressure on the walls adds up to the thrust, less what the game takes off for particles, friction, the spread of the jet, and the worn throat');
-  const { states, slices } = burn(m, f, 12); assert.ok(slices > 30); assert.deepEqual(states.map((s) => s.when), ['before', ...Array(12).fill('burn'), 'after', 'after', 'cold']); for (let i = 1; i < states.length; i++) assert.ok(states[i].t >= states[i - 1].t); near(top(states.map((s) => s.p)), f.peak - 0.1013, 1e-3, 'the peak is one of the moments');
-  assert.ok(states.every((s) => peak(m, s, 'plastic', body_)!.value === 0)); near(peak(m, states[states.length - 1], 'vm', body_)!.value, peak(m, states[0], 'vm', body_)!.value, 1e-3, 'as before');
+  const { states, slices } = burn(m, f, 12); assert.ok(slices > 30); const whens = states.map((s) => s.when), rests = whens.filter((w) => w === 'after').length; assert.ok(rests >= 2 && rests <= 4, 'the pressure gone, and at most three hot moments'); assert.deepEqual(whens, ['before', ...Array(12).fill('burn'), ...Array(rests).fill('after'), 'cold']); for (let i = 1; i < states.length; i++) assert.ok(states[i].t >= states[i - 1].t); near(top(states.map((s) => s.p)), f.peak - 0.1013, 1e-3, 'the peak is one of the moments');
+  const keeps = (s: SolidState, part: Region['part']) => peak(m, s, 'plastic', (r) => r.part === part)!.value; assert.ok(states.every((s) => keeps(s, 'case') === 0)); assert.ok(states.slice(0, 14).every((s) => keeps(s, 'closure') === 0), 'nor the closure, as long as there is pressure');
+  const late = keeps(states.at(-1)!, 'closure'); assert.ok(late > 0 && late < 5e-4, `the heat that comes to the closure minutes later leaves a trace in it: ${late}`); near(peak(m, states[states.length - 1], 'vm', body_)!.value, peak(m, states[0], 'vm', body_)!.value, 1e-3, 'as before');
   const hot = states.reduce((a, s) => (s.p > a.p ? s : a)), all = m.c.wall.Ri * m.size, tube = alongTube(m, hot), wf = frameAt(f, hot.t), load = firingLoad(m, wf); assert.ok(tube < hot.p * Math.PI * all * all && tube > hot.p * Math.PI * all * all - 1.1 * load.thrust, 'the thrust comes off the end load');
   for (const [name, kind] of [['throat insert', 'brittle'], ['exit cone', 'fibre']]) { const r = m.regions.find((q) => q.name === name)!; assert.equal(r.kind, kind); assert.equal(peak(m, hot, 'plastic', name), null); assert.ok(peak(m, hot, 'principal', name)!.value > 0); assert.equal(peak(m, atPressure(m, 5), 'vm', name), null, 'the bench does not load it'); }
   assert.ok(peak(m, hot, 'temp', 'throat insert')!.value > 1000); const mid = between(states[2], states[3], 0.5); near(mid.p, (states[2].p + states[3].p) / 2, 1e-12);
@@ -188,6 +190,13 @@ test('away from its corners a cone of bulk graphite is at its limit, whatever th
 test('the cone has the temperature of the wall that stands behind it: metal up to the end of the closure, air beyond', () => {
   const d = { ...SANDBOX, coneMat: 'block' }, m = solidModel(d)!, { states } = burn(m, fire(d, { tempC: 20 }), 6), s = states.filter((q) => q.when === 'burn').at(-2)!, T = field(m, s, 'temp'), of = (name: string) => { const o = new Map<string, number>(); m.mesh.el.forEach((v, i) => { if (m.regions[m.region[i >> 3]].name === name) o.set(`${m.mesh.x[v].toFixed(3)} ${m.mesh.r[v].toFixed(3)}`, T[i]); }); return o; }, metal = of('aft closure'), cone = of('exit cone'); let n = 0;
   for (const [k, v] of cone) if (metal.has(k)) { n++; assert.ok(Math.abs(v - metal.get(k)!) < 150, `${k}: ${v} against ${metal.get(k)}`); } assert.ok(n > 5);
+});
+test('the moments after the burn are those at which the closure and the case have their highest share, and the closure never holds more than it can', () => {
+  for (const [key, insert] of [['shop', 'graphite'], ['work', 'graphite'], ['work', 'tungsten']] as const) {
+    const d = { ...buildTemplate(TEMPLATES.find((t) => t.key === key)!), insert } as MotorDesign, f = fire(d, { tempC: 20, holds: true }), m = solidModel(d)!, heat = heatOf(d, f, nozzleStations(d), metalOf(d).heat), run_ = (late?: number[]) => { const g = alongFiring(m, f, { count: 8, heat, ...(late ? { late } : {}) }); let r = g.next(); while (!r.done) r = g.next(); return r.value; };
+    const few = run_(), many = run_([5, 10, 20, 30, 45, 60, 80, 100, 130, 160, 200, 245, 290].map((t) => f.burnTime + t)); for (const part of ['closure', 'case'] as const) { const [a, b] = [few, many].map((s) => Math.max(...s.map((q) => peak(m, q, 'use', (r) => r.part === part)!.value))); near(a, b, 0.03, `${key}, ${insert}, ${part}`); if (part === 'closure') assert.ok(b < 1.05 && b > 0.9, `${key}: ${b}`); } // once 156%: a stress that was carried from cool points to a hot face
+  }
+  assert.ok(solidModel(SANDBOX)!.assumed.some((q) => /does not spread along the closure/.test(q)));
 });
 test('random designs give an answer, on the bench and in a firing', () => {
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; const sorts: MotorDesign[] = [{ ...SANDBOX, contour: 0.8 }, { ...SANDBOX, submerged: 0.15 }, { ...SANDBOX, insert: 'tungsten' }, { ...SANDBOX, insertT: 0.5 }, { ...SANDBOX, coneMat: 'cc', insert: 'cc' }, ...Array.from({ length: 5 }, () => randomDesign(rnd))];
