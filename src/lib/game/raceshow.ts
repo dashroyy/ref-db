@@ -21,7 +21,7 @@ const along = (c: [number, number][], v: number, from: 0 | 1, to: 0 | 1) => { if
 export const raceTime = (p: Staging, s: number) => along(corners(p), s, 0, 1), raceShown = (p: Staging, t: number) => along(corners(p), t, 1, 0);
 
 /** GAME: how long a caption stands, s on the screen; the least that is worth showing; how late one may come after its moment, if the place is taken, and how late one of the player's own; how many stand at once; and the smallest share of the height that gets one. */
-export const CAPTION = { stands: 2.6, least: 1.4, late: 0.9, own: 2.7, most: 2, small: 0.004 }, FIRST = 0.5;
+export const CAPTION = { stands: 2.6, least: 1.4, late: 0.9, own: 2.7, most: 2, small: 0.004 }, FIRST = 1;
 /** What happened, twice: short, for a caption at a rocket in flight, and as part of a sentence of the report. The full words of each are in HAPPENINGS; a new one without an entry here is told in those. */
 export const WORDS: Record<string, [short: string, part: string]> = {
   clean: ['Clean start', 'a clean start'], crew: ['Good breakfast', 'a launch team after a good breakfast'], sticky: ['Sticky rail', 'a sticky rail'], seagull: ['Seagull on the pad', 'a seagull on the pad'], hat: ['Hat on the rail', 'a hat on the launch rail'],
@@ -82,7 +82,7 @@ const tells = (q: Happening) => Math.abs(q.gain) >= CAPTION.small;
 /** A rocket of a race as the ranking has it. */
 export type Told = Pick<Placed, 'flight' | 'place' | 'plan' | 'paper' | 'paperPlace' | 'happened'>;
 /** The small line under a name in the ranking: its place on paper, its plan, and what happened to it. '' if there was no race day. */
-export const sayRow = (r: Told) => (r.paperPlace === undefined || !r.plan ? '' : [`${nth(r.paperPlace)} on paper`, PLANS[r.plan].name, ...(r.happened?.some(tells) ? [r.happened.filter(tells).map((q) => `${WORDS[q.key]?.[0] ?? HAPPENINGS[q.key]?.says ?? 'Something'} ${share(q.gain)}`).join(', ')] : [])].join(' · '));
+export const sayRow = (r: Told) => (r.paperPlace === undefined || !r.plan ? '' : [`${nth(r.paperPlace)} on paper`, PLANS[r.plan].name, ...(r.happened?.some(tells) ? [r.happened.filter(tells).map((q) => `${WORDS[q.key]?.[0] ?? HAPPENINGS[q.key]?.says ?? 'Something'} ${share(q.gain)}`.replaceAll(' ', '\u00a0')).join(', ')] : [])].join(' · '));
 /** The sentence on the player's own race: where the motor stood on paper and on the day, what did most of it, and what the plan had to do with it. */
 export function sayReport(r: Told, weather: Weather): string {
   if (r.paperPlace === undefined) return ''; const head = `${nth(r.paperPlace)} on paper, ${nth(r.place)} on the day`, up = r.paperPlace - r.place; if (r.flight.fail) return `${head}: the motor failed, and no luck helps there.`;
