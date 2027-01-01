@@ -109,11 +109,11 @@ export function bothWalls(d: MotorDesign, f: Firing, web: number, limit = metalO
 export const behindThroat = (d: MotorDesign, f: Firing): ThroatMetal => throatMetal(d, f, nozzleStations(d))!;
 /**
  * How far that number of one wall lies from the one of the solid model, where the heat spreads in the closure (plastic.ts): `way` in two words, `short` for the end of a sentence, and `say` in full. From 13 ready-made and 40 random motors of 40 to 315 mm, the highest of one wall less that of the solid model: aluminium behind phenolic −15 to +248 °C, about 100 in the
- * middle of the ready-made ones; steel −89 to +26; titanium −351 to −21; and behind a bare cone −320 to −125.
+ * middle of the ready-made ones; steel −26 to +40, and −90 to +50 in a second solver; titanium −194 to −23; and behind a bare cone −320 to −125.
  */
 export function oneWallOff(d: MotorDesign): { way: string; short: string; say: string } {
   const metal = metalWord(closureOf(d)); if (bareWall(nozzleStations(d))) return { way: 'reads low', short: 'too low by 100 to 300 °C', say: `One wall leaves out the heat that gets into the ${metal} closure beside the insert, through a cone that insulates nothing. So the number is too low, by 100 to 300 °C.` };
-  if (metal === 'titanium') return { way: 'reads low', short: 'mostly too low, often by more than 100 °C', say: 'One wall leaves out what goes on beside it. In a titanium closure the number is mostly too low, often by more than 100 °C.' }; if (metal === 'steel') return { way: 'rough', short: 'up to 90 °C too low or 30 °C too high', say: 'One wall leaves out what goes on beside it. In a steel closure the number can be up to 90 °C too low or 30 °C too high.' };
+  if (metal === 'titanium') return { way: 'reads low', short: 'mostly too low, by 50 to 100 °C', say: 'One wall leaves out what goes on beside it. In a titanium closure the number is mostly too low, by 50 to 100 °C.' }; if (metal === 'steel') return { way: 'rough', short: 'up to 90 °C too low or 50 °C too high', say: 'One wall leaves out what goes on beside it. In a steel closure the number can be up to 90 °C too low or 50 °C too high.' };
   return { way: 'reads high', short: 'mostly too high, often by about 100 °C', say: `In a real closure the heat runs on into the rest of the metal. So the number is mostly too high: often by about 100 °C, and by up to 250 °C.` };
 }
 
