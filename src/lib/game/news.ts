@@ -24,7 +24,7 @@ export interface News { key: string; date: string; text: string; to: NewsTo }
 export const MOST_NEWS = 3, MOST_TEXT = 70;
 export const NEWS: News[] = [
   { key: 'tenfold', date: '2027-01-01', text: 'Ten times the motors in every contract, and ten times the money.', to: 'board' },
-  { key: 'bare', date: '2027-01-01', text: 'Bare metal cases stay hot longer: paint one, or insulate more.', to: 'lines' },
+  { key: 'bare', date: '2027-01-01', text: 'Bare metal cases stay hot longer: paint one, or add more rubber.', to: 'lines' },
   { key: 'fees', date: '2027-01-01', text: 'Pay follows the level, and named rivals keep a record with you.', to: 'board' },
   { key: 'shown', date: '2027-01-01', text: 'Buy a flag, a van or warm lights, and see them at the range.', to: 'board' },
   { key: 'waits', date: '2027-01-01', text: 'If the weekly table is down, your motor is kept and sent later.', to: 'board' },
