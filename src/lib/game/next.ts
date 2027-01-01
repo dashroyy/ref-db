@@ -62,7 +62,7 @@ export interface Return { last: string; day: string; career: Career; code: strin
 /** What has changed since, and what to do with it. Null if nothing has: on the same day, at a first visit, or with a clock that ran back. */
 export function onReturn({ last, day, career: c, code }: Return): Step | null {
   if (!last || last >= day) return null; const at = Date.parse(last), next = dayOf(at + 864e5) === day, won = c.done.find((r) => r.code === code), step = (won ? (mission(c) ?? daily(c, day)) : daily(c, day)) ?? offers(c), n = streakOn(c, day), run = n > 0 && step.go === 'daily' ? ` Today’s would make ${n + 1} days in a row.` : '';
-  const news = `Since ${next ? 'yesterday' : short(last)} there is a new contract of the day${weekOf(day) !== weekOf(last) ? '; a new week has begun too, and on the weekly table everyone starts again from nothing' : ''}.`;
+  const news = `Since ${next ? 'yesterday' : short(last)} there is a new contract of the day${weekOf(day) !== weekOf(last) ? '; a new week has begun, and the weekly table starts again from nothing' : ''}.`;
   return { ...step, text: `${won ? `This contract is delivered: ${won.total} points. ` : ''}${news}${step.go === 'campaign' ? ` ${step.text}` : run}` };
 }
 

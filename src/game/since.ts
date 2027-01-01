@@ -12,12 +12,12 @@ const keep = (v: Visit) => { try { localStorage.setItem(KEY, JSON.stringify(v));
 
 export interface SinceHooks { career(): Career; /** The order on the bench. */ code(): string; follow(s: Step): void; /** The strip came or went, so the picture has another size. */ moved(): void }
 export function makeSince(box: HTMLElement, hooks: SinceHooks) {
-  let at: Visit | null = null; const hide = () => { if (!box.hidden) { box.hidden = true; hooks.moved(); } }, shut = () => { if (at) keep((at = { ...at, shut: true })); hide(); };
+  let at: Visit | null = null; const hide = () => { if (!box.hidden) { box.hidden = true; document.body.dataset.back = ''; hooks.moved(); } }, shut = () => { if (at) keep((at = { ...at, shut: true })); hide(); };
   /** The visit of today. A page that stays open over midnight asks again when the player looks at it. */
   const look = () => {
     const day = dayOf(), was = at ?? read(), c = hooks.career(), before = c.done.map((r) => r.when.slice(0, 10)).sort().pop() ?? ''; // careers from before this line: the last delivery stands for the last visit
     if (at?.day === day) return; at = was?.day === day ? was : { day, last: was?.day ?? before, shut: false }; keep(at); const s = at.shut || !at.last ? null : onReturn({ last: at.last, day, career: c, code: hooks.code() }); if (!s) return hide();
-    box.replaceChildren(h('span', {}, s.text), h('button', { type: 'button', textContent: s.button, onclick: () => { shut(); hooks.follow(s); } }), h('button', { type: 'button', className: 'quiet', textContent: '×', title: 'Close this line', 'aria-label': 'Close this line', onclick: () => { const next = box.parentElement?.nextElementSibling?.querySelector<HTMLElement>('button:not(:disabled)'); shut(); next?.focus({ preventScroll: true }); } })); box.hidden = false; hooks.moved();
+    box.replaceChildren(h('span', {}, s.text), h('button', { type: 'button', textContent: s.button, onclick: () => { shut(); hooks.follow(s); } }), h('button', { type: 'button', className: 'quiet', textContent: '×', title: 'Close this line', 'aria-label': 'Close this line', onclick: () => { const next = box.parentElement?.nextElementSibling?.querySelector<HTMLElement>('button:not(:disabled)'); shut(); next?.focus({ preventScroll: true }); } })); box.hidden = false; if (c.done.length) document.body.dataset.back = 'yes'; /* who has delivered once and comes back on another day reads this line also beside the strip that says what to do next: it is the one that tells them why today is another day */ hooks.moved();
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && at) look(); }); return { look, shut };
 }

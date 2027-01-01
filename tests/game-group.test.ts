@@ -1,8 +1,9 @@
 // What a small group of players reads of each other: the row and the lines of the weekly table, the end of a week, and the texts that go into a chat
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { bareOf, codeOf, readShared } from '../src/lib/game/community.ts';
-import { linkTo, shareText, type Done } from '../src/lib/game/career.ts';
+import { linkTo, newCareer, shareText, type Done } from '../src/lib/game/career.ts';
 import { CONTRACT } from '../src/lib/game/contract.ts';
 import { curveIn } from '../src/lib/game/daycurve.ts';
 import { letterText, message, readLetter } from '../src/lib/game/duel.ts';
@@ -11,6 +12,7 @@ import { endOf, placed, slotsOf, type Row } from '../src/lib/game/league.ts';
 import { linkOf, readLink, sameDesign } from '../src/lib/game/link.ts';
 import { readMark } from '../src/lib/game/mark.ts';
 import { GENERATOR, readCode } from '../src/lib/game/orders.ts';
+import { onReturn } from '../src/lib/game/next.ts';
 import type { Score } from '../src/lib/game/score.ts';
 
 const row = (tag: string, name: string, days: (number | null)[], at = 0): Row => ({ tag, name, mark: null, days, at }), table = (...r: Row[]) => { const rows = placed(r); return { rows, count: rows.length }; };
@@ -46,4 +48,12 @@ test('the texts for a chat name the game, say what is there, and end with their 
 });
 test('a hard contract that comes with a link says so to somebody who has delivered nothing, and to nobody else', () => {
   assert.match(firstHint(3, 0), /level 3, which is hard for a first motor\. “All contracts” has an easy one/); assert.notEqual(firstHint(2, 0), ''); for (const [l, n] of [[0, 0], [1, 0], [3, 1], [4, 20]]) assert.equal(firstHint(l, n), '', `${l} ${n}`);
+});
+test('who comes back on a later day after a first delivery reads what is new, also while the strip still says what to do next', () => {
+  const back = onReturn({ last: '2027-01-03', day: '2027-01-04', career: newCareer(), code: 'c-1' })!; assert.match(back.text, /^Since yesterday there is a new contract of the day; a new week has begun, and the weekly table starts again from nothing\./); assert.doesNotMatch(onReturn({ last: '2027-01-04', day: '2027-01-05', career: newCareer(), code: 'c-1' })!.text, /week/);
+  const at = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), page = at('pages/game/index.astro'), since = at('game/since.ts'); assert.ok(page.includes("body[data-path='yes']:not([data-back='yes']) #since { display: none; }")); assert.match(since, /if \(c\.done\.length\) document\.body\.dataset\.back = 'yes'/); assert.match(since, /box\.hidden = true; document\.body\.dataset\.back = ''/);
+});
+test('the report of a batch leads to the table, high up, and the row among the contracts asks without a key', () => {
+  const at = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8'), rack = at('rack.ts'), league = at('league.ts'); assert.ok(rack.indexOf('out.league ? [table]') < rack.indexOf("className: 'scores' }") && rack.indexOf('out.league ? [table]') > 0); assert.match(rack, /textContent: 'Open the weekly table', onclick: hooks\.table/); assert.match(at('looktest.ts'), /table: \(\) => board\.open\('week'\)/);
+  assert.match(league, /row\(then[^\n]*void load\(\)\.then\(say\)/); assert.match(league, /ask<Table>\('week', undefined, fresh\)/, 'the question for the table carries nothing of the player'); assert.match(at('community.ts'), /linkOf\(\{ \.\.\.bareOf\(m\.d\), name: m\.name \}\)/, 'a link for a chat carries no other words of its maker');
 });
