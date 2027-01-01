@@ -588,7 +588,9 @@ function start() {
 
   // ---- controls ----
   const press = (id: string, on: (v: boolean) => void, v = false) => { const b = $<HTMLButtonElement>(id); b.setAttribute('aria-pressed', String(v)); b.onclick = () => { const n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(n)); on(n); }; return (n: boolean) => { b.setAttribute('aria-pressed', String(n)); on(n); }; };
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.onclick = () => go(b.dataset.go as typeof mode | 'make');
+  /** Who goes to the range before it is built waits for it, on a phone for some seconds: a word says so first, for while it is built the page cannot show anything. */
+  let rises = false; const built = (then: () => void) => { if (ready || manual) return then(); if (rises) return; rises = true; const word = h('p', { id: 'raising', role: 'status', textContent: 'Preparing the range …' }); document.body.append(word); requestAnimationFrame(() => setTimeout(() => { rises = false; try { then(); } finally { word.remove(); } }, 20)); };
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.onclick = () => { const to = b.dataset.go as typeof mode | 'make'; if (to === 'range') built(() => go(to)); else go(to); };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.onclick = () => { borrowed = false; aimAt(b.dataset.view!); };
   canvas.addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === '0') aimAt(hallView.on ? 'hall.near' : making ? 'studio.case' : mode === 'studio' ? 'studio.iso' : 'range.auto'); else if (!eye.key(e.key, e.shiftKey && e.key.startsWith('Arrow') ? 3 : 1)) return; e.preventDefault(); });
   // one layer at a time on the cutaway, and one camera at a time
@@ -911,7 +913,7 @@ function start() {
   for (const id of ['w-hour', 'w-wind']) $(id).addEventListener('input', world); rangeFold = makeRangeFold(); rangeFold.restore(); /* the weather of the last visit, and the folds of the range */ for (const id of ['x-cracks', 'x-depth', 'x-weld', 'x-wear', 'x-erosion']) $(id).addEventListener('change', () => { if (firing) clear(); });
   const kmText = showBox('x-km', 1), airText = () => { const p = airAt(height()).p; $('air-any').hidden = $<HTMLSelectElement>('x-air').value !== 'any'; num('air-says', `${p < 0.01 ? (1000 * p).toFixed(p < 0.001 ? 2 : 1) + ' kPa' : `${p.toFixed(3)} MPa`} outside.${height() ? ' The jet swells and the thrust grows. A real stand does this in a chamber that is pumped down. The picture around it stays the same.' : ''}`); }; kmText(); airText(); document.querySelector('label[for=x-air]')!.replaceChildren(...term('Outside pressure', 'The pressure of the air around the motor. High up it is lower, so the jet pushes harder and spreads wider. The chamber pressure hardly changes.'));
   $('x-air').addEventListener('change', () => { airText(); if (firing) clear(); else { chart(); tellStats(); } }); $('x-km').addEventListener('input', () => { airText(); if (firing) clear(); else chart(); });
-  $('b-range').onclick = () => { if (noCard()) return; go('range'); setShot('own'); cameAt = performance.now(); toStage(); };
+  $('b-range').onclick = () => { if (noCard()) return; built(() => { go('range'); setShot('own'); cameAt = performance.now(); toStage(); }); };
   $<HTMLSelectElement>('quality').onchange = (e) => { setQuality((e.target as HTMLSelectElement).value, true); build(); acc = n = 0; };
   // the motor comes to the stand whole, with the name of its maker on it. Whoever wants to see into it presses Section, and finds it open the next time too
   const OPEN_KEY = 'refdb-motor-open'; setOpen((() => { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; } })()); $('b-open').addEventListener('click', () => { try { localStorage.setItem(OPEN_KEY, opened ? '1' : '0'); } catch { /* private window */ } });
