@@ -108,7 +108,7 @@ export const STRICT_NOTE = 'The rival has already chosen its best case and its b
  * a batch of 200 lost its gold twice as often or half as often as before. `firstLot`: its motors. `inFirstLot`: is motor `i` (from 0) one of them? */
 export const firstLot = (qty: number) => Math.max(1, Math.round(perLine(qty))), inFirstLot = (i: number, qty: number) => i < firstLot(qty);
 /** And for the window that explains the score of a level-4 contract on the bench. */
-export const STRICT_HERE = `For gold or platinum, the first lot, the first tenth of the batch, shall have no lost motor: with one, the batch gets silver at the most. For platinum, the motor shall also beat the rival on all four goals, with ${MEDALS[0].from} points. Machines that you bought do not count here.`;
+export const STRICT_HERE = `For gold or platinum, the first lot (the first tenth of the batch) shall have no lost motor: with one, silver at the most. For platinum, the motor shall also beat the rival on all four goals, with ${MEDALS[0].from} points. Machines that you bought do not count here.`;
 /** The medal of a batch that the customer took, or of a design that could be delivered as it stands (`lost` 0). Below level 4 the points alone decide. `lost`: the lost motors that level 4 counts, those of the first lot. */
 export function medalOf(o: Pick<Order, 'level'>, total: number, lines: Pick<ScoreLine, 'better'>[], lost = 0): Medal {
   const m = medalFor(total); if (!isStrict(o)) return m; if (lost > 0) return m === 'bronze' ? m : 'silver'; return m === 'platinum' && !lines.every((l) => l.better) ? 'gold' : m;
@@ -242,7 +242,7 @@ export const RULES = [
   'Your motor has to meet every line of the contract, or it cannot be delivered. Its materials and its fuel come from the lists, with the numbers that they have there.',
   'Then it is compared with the motor of a rival: another company that wants the same job. Four things count: weight, cost, delivery and failures. The percentages in the contract say how much each one counts.',
   `As good as the rival brings 50 points, better brings more. 100 points take ${pct(SPAN.mass)} less weight, ${pct(SPAN.cost)} less cost or ${pct(SPAN.days)} fewer days. For failures they take a plan that loses no more than ${oneIn(LOST.best)} motors, or half as many as the rival if that is fewer.`,
-  `Then the motors are fired. A batch is made in ten lots, and the customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}, in each lot: ${mayLose(80)} of 80, ${mayLose(600)} of 600, but never more than a fifth. Each one costs points, and one too many sends the batch back.`,
+  `Then the motors are fired. A batch is made in ten lots. The customer takes one failed motor for every ${ONE_IN}, or part of ${ONE_IN}, in each lot: ${mayLose(80)} of 80, ${mayLose(600)} of 600, but never more than a fifth. Each one costs points, and one too many sends the batch back.`,
   `Before the first firing you say what the gauges will read. That call is ${pct(CALL_SHARE)} of the score. Each number brings 100 points when it is exact, and none when it is ${pct(CALL_SPAN)} off. A burst counts too. If the shop left a fault in that motor, the drawing counts instead.`,
   `Medals. Bronze: a batch that the customer takes. ${['silver', 'gold', 'platinum'].map((k) => { const m = MEDALS.find((q) => q.key === k)!; return `${m.name}: ${m.from} points`; }).join('. ')}.`,
 ];

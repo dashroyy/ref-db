@@ -55,7 +55,7 @@ const done = (code: string, total: number, o: Partial<Done> = {}): Done => ({ co
 const sent = (code: string, made = 100e3) => sentOf({ code, title: 'Sled motor', customer: 'corrow', level: +code[0] as 1 }, paid(0, made, { taken: false, lost: 4 }));
 
 test('what an order pays comes from the order alone, and lies a little above the cost of the rival', () => {
-  assert.equal(payOf(CONTRACT), 18540); /* 18,160 for its motors, and since January 2027 a fee of £3,000 for the design, shared over its eight (tests/game-economy.test.ts) */ const o = { rival: { ...CONTRACT.rival, cost: 10e3 }, weights: { mass: 25, cost: 0, days: 25, reliability: 50 } }; assert.equal(payOf(o), 11e3); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 50 } }), 10300); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 90 } }), 10e3 * (1 + MARGIN.least));
+  assert.equal(payOf(CONTRACT), 18580); /* 18,210 for its motors, and a fee of £30,000 for the design, shared over its eighty (tests/game-economy.test.ts) */ const o = { rival: { ...CONTRACT.rival, cost: 10e3 }, weights: { mass: 25, cost: 0, days: 25, reliability: 50 } }; assert.equal(payOf(o), 11e3); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 50 } }), 10300); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 90 } }), 10e3 * (1 + MARGIN.least));
 });
 
 test('the statement of a real batch adds up to the bill of the shop', () => {

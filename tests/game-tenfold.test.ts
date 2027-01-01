@@ -38,7 +38,7 @@ test('one motor costs what it did, and the batch takes as long: the bill and the
   assert.ok(Math.abs(a.plan.bill.once - 10 * (few.plan.bill.once / 10)) < 1e-6, 'ten lines pay for their tools, whether each makes one motor or eight'); assert.equal(a.plan.bill.once, twice.plan.bill.once);
   assert.ok(twice.cost < a.cost && few.cost > a.cost, 'more motors on each line: its tools are shared by more, and its people have learnt more'); assert.ok(twice.days > a.days && few.days < a.days);
   assert.ok(Math.abs(a.plan.bill.total - (a.plan.bill.once + 80 * a.plan.bill.each + a.plan.bill.rework)) < 1e-6); assert.ok(Math.abs(a.cost - a.plan.bill.total / 80) < 1e-9);
-  assert.equal(payOf(CONTRACT), 18540, 'the first contract pays for a motor what it did: its fee of £30,000 is shared by 80 as £3,000 was by 8');
+  assert.equal(payOf(CONTRACT), 18580, 'the first contract pays for a motor what it did: its fee of £30,000 is shared by 80 as £3,000 was by 8');
 });
 
 test('lost motors are counted as a share: what a customer takes, what a lost motor costs in points, and level 4 counts the first lot', () => {
@@ -53,7 +53,7 @@ test('lost motors are counted as a share: what a customer takes, what a lost mot
   assert.equal(score({ lost: 2, qty: o4.qty, first: 0 }).medal !== 'silver', true, 'two lost outside the first lot: the points decide'); assert.equal(score({ lost: 2, qty: o4.qty, first: 1 }).medal, 'silver'); assert.equal(score({ lost: 1, qty: o4.qty }).medal, 'silver', 'without the count of the first lot every lost motor counts, as before');
   const says = strictSays(four, { total: 85, lines: lines.map((l, i) => ({ ...l, key: (['mass', 'cost', 'days', 'reliability'] as const)[i] })) as never }, 1)!; assert.match(says.held, /^One motor of the first lot was lost\. At level 4 that keeps the medal at silver/); assert.match(says.ahead, /^Gold takes a first lot with no motor lost$/);
   assert.match(src('lib/game/score.ts'), /first: shots\.filter\(\(s\) => !s\.ok && inFirstLot\(s\.i, o\.qty\)\)\.length/); assert.match(src('game/looktest.ts'), /first: all\.filter\(\(v\) => !v\.ok && inFirstLot\(v\.i, all\.length\)\)\.length/); assert.match(src('game/rack.ts'), /strictSays\(lot\.order, s, lost\.filter\(\(q\) => inFirstLot\(q\.i, shots\.length\)\)\.length\)/);
-  assert.ok(RULES.some((r) => /ten lots/.test(r) && /10 of 80, 30 of 600, 80 of 1,440/.test(r) && /never loses more than a fifth: 2 of 10, 8 of 40/.test(r)), 'the rules in words'); assert.ok(!RULES.some((r) => /single motor|all motors of the batch/.test(r)));
+  assert.ok(RULES.some((r) => /ten lots/.test(r) && /10 of 80, 30 of 600, but never more than a fifth/.test(r)), 'the rules in words'); assert.ok(!RULES.some((r) => /single motor|all motors of the batch/.test(r)));
 });
 
 test('the chance to lose a motor is said for one lot, and the chance that a batch comes back counts ten lots that are lost independently', () => {

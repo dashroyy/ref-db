@@ -9,7 +9,7 @@ import { hoopLame } from '../pv.ts';
 import type { BurnBack } from '../grain.ts';
 import { roughly } from './cost.ts';
 import { CONTRACT, FIELDS, addedOpen, burnBackOf, caseLimit, degrees, maxExpected, rangeOf, review, setField, type Order } from './contract.ts';
-import { surfaceOf } from './radiate.ts';
+import { caseSends } from './heat.ts';
 import { ADDED_NOTE, CHARGE_LOOKS, HIP, KNOCK_MOST, LOOKS, PRINT, PROOFS, ROUTES, UNSEEN, a90, addedFor, basisOf, countsFor, isAdded, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, setMake, usualShape, wallFor, waysOf, whyNot, type Basis, type ChargeLook, type Look, type Make, type RouteKey, linesOf, perLine } from './make.ts';
 import { massOf } from './mass.ts';
 import { caseRi, fire, metalOf, strengths, type Firing, type MotorDesign } from './motor.ts';
@@ -40,9 +40,7 @@ const memo = <T>(most: number) => { const m = new Map<string, T>(); return { get
 const sounds = memo<Sound>(6), plans = memo<Plan>(120), fits = memo<Fit>(20);
 /** Where a case of this batch is lost to heat, °C: the limit of its material, or a lower one of the customer. */
 const limitFor = (d: MotorDesign, t: Terms) => (t.order ? caseLimit(d, t.order) : metalOf(d).maxT);
-/** The heat that the outside of the case sends out (heat.ts): it goes with its paint and with its route. */
-const sends = (d: MotorDesign) => surfaceOf(d, 'case').fresh.camera;
-const soundKey = (d: MotorDesign, t: Terms) => JSON.stringify([body(d), sends(d), t.cold, t.hot, limitFor(d, t)]), planKey = (d: MotorDesign, t: Terms) => JSON.stringify([looks(d), sends(d), makeOf(d), { ...t, order: undefined }, limitFor(d, t)]);
+const soundKey = (d: MotorDesign, t: Terms) => JSON.stringify([body(d), caseSends(d), t.cold, t.hot, limitFor(d, t)]), planKey = (d: MotorDesign, t: Terms) => JSON.stringify([looks(d), caseSends(d), makeOf(d), { ...t, order: undefined }, limitFor(d, t)]);
 const fitKey = (d: MotorDesign, t: Terms) => { const o = t.order; return planKey(d, { ...t, qty: 0 }) + (o ? JSON.stringify([o.areaRatio, o.tCase, o.extra]) : ''); }; // a plan does not need the other lines of the order, but the wall does
 export function soundOf(d: MotorDesign, bb: BurnBack, t: Terms): Sound {
   const k = soundKey(d, t), old = sounds.get(k); if (old) return old; const b = basisOf(d, bb, t.cold, t.hot, limitFor(d, t));

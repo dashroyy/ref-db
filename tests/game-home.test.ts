@@ -42,7 +42,7 @@ test('the row of a contract names the line that counts most', () => {
 
 test('the campaign has a total, and a mark where the player is ahead of the chief engineer', () => {
   const none = sumOf(newCareer()); assert.deepEqual({ yours: none.yours, of: none.of, delivered: none.delivered, ahead: none.ahead, all: none.all, beaten: none.beaten }, { yours: 0, of: 900, delivered: 0, ahead: [], all: false, beaten: false });
-  const two = sumOf(of(demo, done('c-1', 37), done('c-2', 71), done('2-abcde', 99))); assert.equal(two.yours, 108, 'only the nine count'); assert.equal(two.delivered, 2); assert.deepEqual(two.ahead, ['c-2'], '71 against 70'); assert.match(saySum(two), /^108 of 900 points from 2 of 9 contracts\. The chief engineers’ nine motors: \d+\.$/);
+  const two = sumOf(of(demo, done('c-1', 37), done('c-2', 72), done('2-abcde', 99))); assert.equal(two.yours, 109, 'only the nine count'); assert.equal(two.delivered, 2); assert.deepEqual(two.ahead, ['c-2'], '72 against 71'); assert.match(saySum(two), /^109 of 900 points from 2 of 9 contracts\. The chief engineers’ nine motors: \d+\.$/);
   const level = sumOf(of(...nine((k) => CHIEFS[k]))); assert.equal(level.yours, level.chiefs); assert.ok(level.all && !level.beaten); assert.deepEqual(level.ahead, [], 'level is not ahead');
   const best = sumOf(of(...nine((k) => CHIEFS[k] + 1))); assert.ok(best.all && best.beaten); assert.equal(best.ahead.length, 9); assert.match(saySum(best), /^\d+ of 900 points\. The chief/);
   const back: Career = { ...newCareer(), back: [{ code: 'c-3', title: 't', customer: 'quillon', level: 0, money: { pays: 1, qty: 1, lost: 1, bill: {}, again: 0, taken: false, total: 0, when: at(DAY) } }] }; assert.equal(sumOf(back).delivered, 0, 'a batch that was sent back is no delivery'); plain(CHIEFS_SAY); plain(AHEAD_SAY);
@@ -51,8 +51,8 @@ test('the campaign has a total, and a mark where the player is ahead of the chie
 test('the letter that closes the campaign reads the totals', () => {
   const low = closingOf(sumOf(of(...nine(() => 40)))), some = closingOf(sumOf(of(...nine((k) => (k === 'c-1' || k === 'c-7' ? 80 : 50))))), one = closingOf(sumOf(of(...nine((k) => (k === 'c-4' ? 80 : 50))))), all = closingOf(sumOf(of(...nine(() => 91))));
   for (const l of [low, some, one, all]) { assert.equal(l.text.length, 3); for (const t of [l.head, ...l.text, l.from, l.goal]) plain(t); assert.ok(l.text.join(' ').length < 520, 'short enough for a phone'); }
-  assert.match(low.text[1], /^Your nine come to 360 points, ours to 613\. On none of the nine/); assert.match(low.goal, /0 of 9 so far\.$/); assert.match(some.text[1], /On two of the nine your motor is the better offer, and we have looked at those twice\./); assert.match(one.text[1], /On one of the nine .* that one twice/); assert.match(some.goal, /2 of 9 so far/);
-  assert.match(all.text[1], /you are 207 ahead on the whole\. On all nine/); assert.match(all.goal, /^You are ahead of the chief engineer on every contract\.$/); assert.notEqual(all.head, low.head); assert.equal(new Set([low, some, all].map((l) => l.text.join())).size, 3, 'three endings, three letters');
+  assert.match(low.text[1], /^Your nine come to 360 points, ours to 615\. On none of the nine/); assert.match(low.goal, /0 of 9 so far\.$/); assert.match(some.text[1], /On two of the nine your motor is the better offer, and we have looked at those twice\./); assert.match(one.text[1], /On one of the nine .* that one twice/); assert.match(some.goal, /2 of 9 so far/);
+  assert.match(all.text[1], /you are 204 ahead on the whole\. On all nine/); assert.match(all.goal, /^You are ahead of the chief engineer on every contract\.$/); assert.notEqual(all.head, low.head); assert.equal(new Set([low, some, all].map((l) => l.text.join())).size, 3, 'three endings, three letters');
 });
 
 test('one next goal: the first contract, the campaign, the contract of the day, the chief engineers, then the offers', () => {

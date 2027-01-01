@@ -54,6 +54,8 @@ const H_AIR = 12, H_STILL = 5; // W/m²K, outside in air, and inside after the b
  * The shares there are those for all the heat of a surface near room temperature, or for the camera's band, which holds nearly half of it.
  * Paint counts, whatever its colour: a painted steel case stays 5 to 14 °C cooler at its hottest than a bare one. So idOf (contract.ts) tells a painted motor from a bare one, and a check is of the one or the other.
  */
+/** What the outside of a new case sends out, as a share of a black body: it goes with the paint and with the route, and with both the heat. */
+export const caseSends = (d: MotorDesign) => surfaceOf(d, 'case').fresh.camera;
 const sends = (s: Surface) => { let top = -273; return (T: number) => shareOf(s, 'camera', (top = Math.max(top, T))); };
 
 type Gas = Pick<Propellant, 'gamma' | 'cStar' | 'tFlame'>;

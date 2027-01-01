@@ -29,7 +29,7 @@ const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url),
 const played = (o: Order, d: Parameters<typeof review>[0]) => { const bb = burnBackOf(d), r = review(d, bb, o), lot = deliver(d, o, bb), lost = lot.made.units.map((_, i) => fireOne(lot, i)).filter((s) => !s.ok).length, s = tally(o, { pass: r.pass, bid: bidOf(d, o, bb), call: 0, ended: { lost, qty: o.qty } }, d); return { s, lost, m: moneyOf(o, lot.made.bill, lost, s) }; };
 
 test('the first contract, played as its tour shows, ends a little in the black with the points it had; without the X-ray motors are lost, and with them the points for it', () => {
-  assert.equal(feeOf(CONTRACT), FIRST_FEE); assert.equal(payOf(CONTRACT), Math.round((motor(CONTRACT) + FIRST_FEE / CONTRACT.qty) / 10) * 10); assert.equal(payOf(CONTRACT), 18540);
+  assert.equal(feeOf(CONTRACT), FIRST_FEE); assert.equal(payOf(CONTRACT), Math.round((motor(CONTRACT) + FIRST_FEE / CONTRACT.qty) / 10) * 10); assert.equal(payOf(CONTRACT), 18580);
   const wall = setField(startFor(CONTRACT), 'wall', 1), tour = played(CONTRACT, setMake(wall, { charge: 'xray' })), bare = played(CONTRACT, wall);
   assert.equal(tour.s.state, 'accepted'); assert.equal(tour.lost, 0); assert.equal(tour.s.total, 44, 'the points on paper and for the batch are what they were: the pay is in no score'); assert.equal(tour.s.medal, 'bronze');
   assert.ok(netOf(tour.m) > 20000 && netOf(tour.m) < 0.05 * incomeOf(tour.m), `a small gain, a few per cent of what is paid: ${netOf(tour.m)}`); assert.ok(netOf(tour.m) < machineOf('jigs')!.price / 3, 'and no machine at once');
@@ -46,7 +46,7 @@ test('a contract pays a fee for its design on top of its motors: more at each le
   const left = [1, 2, 3, 4].map((L) => leavesOf(at(L, 2))); for (let i = 1; i < 4; i++) assert.ok(left[i] > left[i - 1] + 50000, left.join()); assert.ok(leavesOf(at(3, 2, 20)) > 0.5 * leavesOf(at(3, 2, 240)), 'the fee does not shrink with the batch');
   // by hand, and as before: the campaign, the special contracts, a fly-off's order, and a rival with weights alone
   for (const m of [...MISSIONS, ...SPECIALS]) { assert.equal(feeOf(m.order), 0, m.code); assert.equal(payOf(m.order), Math.round(motor(m.order) / 10) * 10, m.code); }
-  assert.equal(feeOf({ ...CONTRACT, code: 'f-2027-01-04', level: 1 } as Order), 0); assert.equal(payOf({ rival: CONTRACT.rival, weights: CONTRACT.weights }), 18160); assert.equal(feeOf({}), 0);
+  assert.equal(feeOf({ ...CONTRACT, code: 'f-2027-01-04', level: 1 } as Order), 0); assert.equal(payOf({ rival: CONTRACT.rival, weights: CONTRACT.weights }), 18210); assert.equal(feeOf({}), 0);
   // money that was earned stays what it was: a delivery keeps the pay of its day, and its batch is read as the ten times larger one that it would be now
   const old = { pays: 18160, qty: 8, lost: 0, bill: { case: 100000, charge: 40000 }, again: 0, taken: true, total: 50, when: '2026-12-28T10:00:00.000Z', rate: readMoney({ pays: 1, qty: 1, lost: 0, bill: {}, again: 0, taken: true, total: 1, when: '2026-12-28T10:00:00.000Z' })!.rate }, back = readMoney(old)!; assert.equal(back.pays, 18160); assert.equal(incomeOf(back), 80 * 18160);
   // the board says what a contract leaves, beside what it pays
@@ -134,5 +134,5 @@ test('the rival of a contract has the name of a house firm, the same one for a c
   const rec = againstOf(c); assert.deepEqual(rec.map((r) => [r.firm.key, r.won, r.lost, r.level]), [['tarn', 1, 1, 0], ['umber', 0, 1, 1]]); assert.equal(sayRecord(rec[0]), '1 won, 1 lost'); assert.equal(sayRecord(rec[1]), '1 lost, 1 level'); assert.equal(sayRecord({ won: 3, lost: 0, level: 0 }), '3 won');
   assert.deepEqual(againstOf(record(c, done(b, 66, 'corrow'))).map((r) => [r.firm.key, r.won, r.lost]), [['tarn', 2, 0], ['umber', 0, 1]], 'the same contract again, better: it counts once, as won');
   // the page: the card and the letter name the firm above its numbers, the bar of the bench and the headline of the report say its name, Company has the record
-  assert.match(src('game/letter.ts'), /winsBox\(o\), rivalLine\(o\), bidTable\(o\)/); assert.match(src('game/board.ts'), /\[winsBox\(o, small\), rivalLine\(o\)\]/); assert.match(src('game/panel.ts'), /benchScale\(\(1 - CALL_SHARE\) \* weighed\(compare\(order, bid!\)\), rivalName\(order\.code\)\)/); assert.match(src('game/rack.ts'), /reportScale\(s\.total, who, s\.medal, rivalName\(lot\.order\.code\)\)/); assert.match(src('game/company.ts'), /'Against the rivals'/);
+  assert.match(src('game/letter.ts'), /winsBox\(o\), notesOf\(o\), rivalLine\(o\), bidTable\(o\)/); assert.match(src('game/board.ts'), /\[winsBox\(o, small\), rivalLine\(o\)\]/); assert.match(src('game/panel.ts'), /benchScale\(\(1 - CALL_SHARE\) \* weighed\(compare\(order, bid!\)\), rivalName\(order\.code\)\)/); assert.match(src('game/rack.ts'), /reportScale\(s\.total, who, s\.medal, rivalName\(lot\.order\.code\)\)/); assert.match(src('game/company.ts'), /'Against the rivals'/);
 });
