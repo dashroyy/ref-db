@@ -63,6 +63,8 @@ import { cue, feel } from './sound/cue.ts';
 import { cureBox, cureShut, makeAdviser } from './advise.ts';
 import { foreRow, makeLive } from './live.ts';
 import { makeSpareFits } from './sparefit.ts';
+import { onPays, paysNow } from './payways.ts';
+import { paidLead, paidRows, plus } from '../lib/game/pays.ts';
 import { RED_SPARE, fitOffered, fitSays, hasSays, justHead, justSay, type SpareFit } from '../lib/game/sparefit.ts';
 import { FORE_SAYS, justOf, lineOfLoss, sayFore, sayJust, shortOf, turnsOf, type Just, type Turned } from '../lib/game/forecast.ts';
 import { rich, term, termAs, tied } from './words.ts';
@@ -343,8 +345,10 @@ export function makePanel(hooks: PanelHooks) {
   const backOf = (d: MotorDesign) => { const p = bb && !sandbox ? knownPlan(d, hooks.batch()) : undefined; return p ? cautionOf(lostOf(d, p), d) : null; }, backNow = () => backOf(design);
   /** Under a forecast: the caution that the last check gave, as it was told, until the next check. */
   const keptCaution = (c: ReturnType<typeof backOf>): Node[] => { if (!c) return []; const all = metBox(c, hooks.lead); for (const n of all) if (n instanceof HTMLElement) { n.classList.add('kept'); n.prepend(h('span', { className: 'from' }, 'Last check')); } return all; };
-  /** Where the points are, once every line is met: which of the four things leaves most to win, and the rows that move it. Worked out once for each bid. */
-  const mosts = new WeakMap<Bid, Most | null>(), mostBox = (bid: Bid): Node[] => { let m = mosts.get(bid); if (m === undefined) mosts.set(bid, (m = mostOf(order, bid, design))); return m ? [h('p', { className: 'most', 'data-k': 'most' }, m.text, ...(m.rows.length ? [' What moves it: ', ...m.rows.flatMap((q, i) => [...(i ? [', '] : []), textLink(q.word, () => hooks.lead(q.to))]), '.'] : []))] : []; };
+  /** Where the points are, once every line is met: which of the four things leaves most to win, and the rows that bring points on this very motor, each with what it can bring (pays.ts). They are worked out beside the page, about a second after the check. */
+  const mosts = new WeakMap<Bid, Most | null>(), mostFor = (bid: Bid) => { let m = mosts.get(bid); if (m === undefined) mosts.set(bid, (m = mostOf(order, bid, design))); return m; }, paidFor = (m: Most) => { const all = bb ? paysNow(design, bb, hooks.batch()) : undefined; return all && { ...paidRows(m.key, all), all: all.flatMap((w) => w.to.make ?? []) }; };
+  const mostBox = (bid: Bid): Node[] => { const m = mostFor(bid); if (!m) return []; const q = paidFor(m); return [h('p', { className: 'most', 'data-k': 'most' }, m.text, ...(q ? [` ${paidLead(q)}`, ...q.rows.flatMap((w, i) => [i ? ', ' : ' ', textLink(w.word, () => hooks.lead(w.to)), ` ${plus(w)}`]), ...(q.rows.length ? ['.'] : [])] : [' Working out what brings points…']))]; };
+  onPays(() => { if (begun && !sandbox && checked?.d === design) card(); });
   // ---- the live lines: what the lines would read with a change that has not been checked (live.ts). A forecast: nothing of it is kept, and whatever counts asks `checked` ----
   /** `tryD`: the motor that a list is trying. `came`: the missed line and the row of the name that was pressed under it; it stays marked until the next check. `hand`: the size that was changed last. */
   let tryD: MotorDesign | null = null, came: { line: string; key: string } | null = null, hand = '';
@@ -581,7 +585,7 @@ export function makePanel(hooks: PanelHooks) {
     /** How many lines of the order the design misses, or null before the check. */
     get misses() { return checked?.d === design ? checked.r.checks.filter((c) => !c.pass).length : null; },
     /** What the bid is worth on paper, once a check has met every line, and where most is left to win. */
-    get worth() { if (sandbox || checked?.d !== design || !checked.r.pass) return null; const b = bidNow(); return { points: worthOf(order, b), rival: worthOf(order, order.rival), most: mosts.get(b)?.key ?? null }; },
+    get worth() { if (sandbox || checked?.d !== design || !checked.r.pass) return null; const b = bidNow(), m = mostFor(b), q = m && paidFor(m); return { points: worthOf(order, b), rival: worthOf(order, order.rival), most: m?.key ?? null, ...(q ? { pays: { mine: q.mine, rows: q.rows.map((w) => ({ word: w.word, make: w.to.make })), all: q.all } } : {}) }; },
     /** Is the motor still the first draft of the order, as it came? */
     get draft() { if (first_?.d !== design || first_.o !== order) first_ = { d: design, o: order, is: !sandbox && sameDesign(design, startFor(order)) }; return first_.is; },
     /** For the strip: a line that the checked motor meets only just, with what it has of spare, and the rows to go to, with their targets where the fit is known. */

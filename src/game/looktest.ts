@@ -121,6 +121,8 @@ import { isSimple } from './depth.ts';
 import type { Plan } from '../lib/game/plan.ts';
 import { aheadOf, lossAhead } from '../lib/game/ahead.ts';
 import { lossLine, profitLine } from './lossline.ts';
+import { paysAtOnce, paysNow } from './payways.ts';
+import { paidSays } from '../lib/game/pays.ts';
 import { growthOf, moneyOf, netOf, payOf, pounds, sayWeek, weekOf } from '../lib/game/company.ts';
 import { readMark } from '../lib/game/mark.ts';
 import { roomOn } from '../lib/game/livery.ts';
@@ -978,8 +980,9 @@ function start() {
       const miss = panel.missed(); return verdict('Not ready to deliver', `${who} takes only a motor that meets every requirement. This one misses ${miss.length === 1 ? 'one' : miss.length} of the ${r.checks.length} that a check covers, so the batch is not made and there is no score yet.`, missedList(miss), h('div', { className: 'row' }, h('button', { type: 'button', className: 'main', textContent: miss.length === 1 ? 'Go to the missed line' : 'Go to the first missed line', onclick: () => toLine(miss[0].key) }), h('button', { type: 'button', textContent: 'Back to the design', onclick: () => go('studio') })));
     }
     const bid = panel.bid(), points = panel.call?.points ?? 0, batch = lot(), own = D, back = bb, side = { ...bid, d: own, r, plan: planOf(own, back, batchOf()), basis: batch.basis }; pending = ''; // the design as it was delivered: the player can change it while the motors are still being fired
+    const forThis = batchOf(); paysNow(own, back, forThis); // what would bring this motor points, for the advice of the report: worked out while the batch is fired
     rack.run(batch, (all) => {
-      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length, first: all.filter((v) => !v.ok && inFirstLot(v.i, all.length)).length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when, firm().more(o)), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); if (done) keepTaken({ code: o.code, title: o.title, total: done.total, d: own, made: { qty: o.qty, cost: bid.cost, days: bid.days }, v: GENERATOR }); if (done) panel.history.drop(o.code); /* the batch is taken: its row of checks has done its work */ greet.shut(); tellFirm();
+      const lost = all.filter((v) => !v.ok).length, ways = paysAtOnce(own, back, forThis), score = tally(o, { pass: true, bid, call: points, paid: (key) => paidSays(key, ways), ended: { lost, qty: all.length, first: all.filter((v) => !v.ok && inFirstLot(v.i, all.length)).length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when, firm().more(o)), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); if (done) keepTaken({ code: o.code, title: o.title, total: done.total, d: own, made: { qty: o.qty, cost: bid.cost, days: bid.days }, v: GENERATOR }); if (done) panel.history.drop(o.code); /* the batch is taken: its row of checks has done its work */ greet.shut(); tellFirm();
       if (done) range.people.cheer(); // a medal: they hear of it too
       for (const k of deedsOf(o, score)) found.tally(k);
       if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */
