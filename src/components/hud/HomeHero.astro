@@ -185,6 +185,9 @@ const names: { key: string; part: string; x: number; y: number; to: Pt }[] = [
   .motor a:focus-visible { outline: none; }
   .count { margin: 0.9rem 0 0; font-size: 0.875rem; color: var(--sl-color-gray-3); }
   @media (max-width: 50rem) {
+    .home-hero { padding-top: 0; }
+    .ask { margin-top: 1.1rem; }
+    .try :global(button:last-child) { display: none; } /* the examples stay on one line */
     .field { font-size: 1rem; padding-inline: 0.8rem; }
     .field :is(kbd, i) { display: none; }
     .ways { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
