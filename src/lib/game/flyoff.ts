@@ -315,8 +315,9 @@ export const metres = (m: number) => `${Math.round(m).toLocaleString('en-GB')} m
 // ---- what a browser keeps ----
 
 export const FLYOFF_KEY = 'refdb-motor-flyoff';
-/** The motor that this browser has entered. `code`: the design as a short text (community.ts). `at`: when, ms. `sent`: the service has it. `top`: what it reached when it was checked here, m. `plan`: for race day; without one it plays it safe. `told`: the plan that the service has said it has. */
-export interface Entry { week: string; code: string; at: number; sent?: true; top: number; plan?: PlanKey; told?: PlanKey }
+/** The motor that this browser has entered. `code`: the design as a short text (community.ts). `at`: when, ms. `sent`: the service has it. `top`: what it reached when it was checked here, m. `plan`: for race day; without one it plays it safe. `told`: the plan that the service has said it has.
+ *  `doubt`: something was sent this week and no answer has come: the service may have it, or not. */
+export interface Entry { week: string; code: string; at: number; sent?: true; top: number; plan?: PlanKey; told?: PlanKey; doubt?: true }
 /** What race day adds to a rocket of a final: its plan, its height and its place on paper, and what happened to it. All of them, or none in a final of before race day. */
 export interface OnTheDay { plan?: PlanKey; paper?: number; paperPlace?: number; happened?: Happening[] }
 /** One rocket of a final as it is kept, so that the cut scene can be played again. */
@@ -337,21 +338,25 @@ const readRow = (v: unknown): KeptRow | null => { const o = (v && typeof v === '
 /** What a browser keeps, out of anything. It never throws; what cannot be read is left out. */
 export function readStore(textIn: string | null | undefined): Store {
   let v: unknown; try { v = JSON.parse(textIn ?? ''); } catch { v = null; } const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>, e = (o.entry && typeof o.entry === 'object' ? o.entry : null) as Record<string, unknown> | null, whole = (q: unknown, most: number) => (typeof q === 'number' && Number.isFinite(q) && q >= 0 && q <= most ? Math.round(q) : -1);
-  const entry: Entry | null = e && isWeek(e.week) && typeof e.code === 'string' && /^[\w-]{1,4000}$/.test(e.code) && whole(e.at, 2.5e14) >= 0 ? { week: e.week, code: e.code, at: whole(e.at, 2.5e14), ...(e.sent === true ? { sent: true as const } : {}), top: Math.max(0, whole(e.top, 5e6)), ...(readPlan(e.plan) ? { plan: readPlan(e.plan)! } : {}), ...(readPlan(e.told) ? { told: readPlan(e.told)! } : {}) } : null, finals: Final[] = [];
+  const entry: Entry | null = e && isWeek(e.week) && typeof e.code === 'string' && /^[\w-]{1,4000}$/.test(e.code) && whole(e.at, 2.5e14) >= 0 ? { week: e.week, code: e.code, at: whole(e.at, 2.5e14), ...(e.sent === true ? { sent: true as const } : {}), top: Math.max(0, whole(e.top, 5e6)), ...(readPlan(e.plan) ? { plan: readPlan(e.plan)! } : {}), ...(readPlan(e.told) ? { told: readPlan(e.told)! } : {}), ...(e.doubt === true ? { doubt: true as const } : {}) } : null, finals: Final[] = [];
   for (const q of Array.isArray(o.finals) ? o.finals.slice(0, 200) : []) { const f = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, race = readRace(f.race), place = whole(f.place, 1e6), of = whole(f.of, 1e6), top = whole(f.top, 5e6), prize = whole(f.prize, 1e7); if (!isWeek(f.week) || place < 1 || of < place || top < 0 || prize < 0 || finals.some((x) => x.week === f.week)) continue; finals.push({ week: f.week, place, of, top, prize: prize === rewardOf(place).prize || TENFOLD * prize === rewardOf(place).prize ? rewardOf(place).prize : 0, /* a prize from before version 8 was a tenth of it, and is read as today's */ rows: (Array.isArray(f.rows) ? f.rows.slice(0, FIELD) : []).flatMap((r) => readRow(r) ?? []), ...(f.seen === true ? { seen: true as const } : {}), ...(race ? { race } : {}) }); }
   return { key: /^[0-9a-f]{32}$/.test(text(o.key, 32)) ? text(o.key, 32) : '', entry, finals: finals.sort((a, b) => (a.week < b.week ? 1 : -1)).slice(0, KEPT_FINALS) };
 }
 /** The store as text. The rockets of the last few finals are kept for a replay; older finals keep their place and their prize. */
 export const storeText = (s: Store) => JSON.stringify({ v: 1, key: s.key, entry: s.entry, finals: s.finals.slice(0, KEPT_FINALS).map((f, i) => (i < REPLAYS ? f : { ...f, rows: [] })) });
-/** A motor is entered for the week of `now`, in place of the one before. The plan of the week stays as it was chosen. */
-export const withEntry = (s: Store, code: string, top: number, now: number, sent = false): Store => { const was = entryNow(s, now); return { ...s, entry: { week: weekAt(now), code, at: now, top: Math.round(top), ...(sent ? { sent: true as const } : {}), ...(was?.plan ? { plan: was.plan } : {}), ...(was?.told ? { told: was.told } : {}) } }; };
+/** A motor is entered for the week of `now`, in place of the one before. The plan of the week stays as it was chosen. The service may still have the one before, until it has answered to this one. */
+export const withEntry = (s: Store, code: string, top: number, now: number, sent = false): Store => { const was = entryNow(s, now); return { ...s, entry: { week: weekAt(now), code, at: now, top: Math.round(top), ...(sent ? { sent: true as const } : {}), ...(was?.plan ? { plan: was.plan } : {}), ...(was?.told ? { told: was.told } : {}), ...(was && mayHave(was) ? { doubt: true as const } : {}) } }; };
 /** Another plan for the entry of the running week. Without an entry there is nothing to plan for. */
 export const withPlan = (s: Store, plan: PlanKey, now: number): Store => (entryNow(s, now) ? { ...s, entry: { ...s.entry!, plan } } : s);
 export const planOf = (e: Entry | null): PlanKey => e?.plan ?? 'safe';
 /** The service has still to be told of this entry, or of its plan. A service from before race day takes the motor and never says that it has the plan: then the plan is sent again later, when there is one that does. */
-export const unsent = (e: Entry) => !e.sent || planOf(e) !== (e.told ?? 'safe');
+export const unsent = (e: Entry) => !e.sent || !!e.doubt || planOf(e) !== (e.told ?? 'safe');
+/** The service has something of this browser for the week, or may have it: then it must hear of it when the entry is taken back, and its word on the final is waited for. */
+export const mayHave = (e: Entry) => !!(e.sent || e.doubt);
+/** An entry goes out. It is written down before the answer comes, because a telephone can lose the answer after the service has taken the plan: the plan that the player then goes back to would else never be sent. */
+export const sending = (s: Store, e: Entry): Store => (s.entry?.code === e.code && s.entry.week === e.week ? { ...s, entry: { ...s.entry, doubt: true } } : s);
 /** The service has taken what was sent: the motor, and the plan that it says it has (none, if it is from before race day). Unless the player has entered another motor meanwhile. */
-export const taken = (s: Store, sent: Entry, plan: unknown): Store => (s.entry?.code === sent.code && s.entry.week === sent.week ? { ...s, entry: { ...s.entry, sent: true, ...(readPlan(plan) ? { told: readPlan(plan)! } : {}) } } : s);
+export const taken = (s: Store, sent: Entry, plan: unknown): Store => { if (s.entry?.code !== sent.code || s.entry.week !== sent.week) return s; const { doubt: _, ...e } = s.entry; return { ...s, entry: { ...e, sent: true, ...(readPlan(plan) ? { told: readPlan(plan)! } : {}) } }; };
 /** The entry of this browser that still flies "so far": that of the running week. */
 export const entryNow = (s: Store, now: number): Entry | null => (s.entry && s.entry.week === weekAt(now) ? s.entry : null);
 /** The week whose final this browser is still owed: it entered, the week is over, and no final of it is kept. Null if there is none. An entry of long ago is owed nothing: only the last week can still be settled. */
