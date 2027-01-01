@@ -15,9 +15,12 @@ export interface Change {
   side?: 'unsafe' | 'safe';
 }
 
-const J3 = '2027-01-01', J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
+const J11 = '2027-01-11', J3 = '2027-01-01', J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: J11, side: 'unsafe', pages: ['motor/insulation', 'motor/transient-thermal'], title: 'Heat at the nozzle end of the case',
+    before: 'The case temperature of the design game did not include the heat that the nozzle and the end closure store. The pages said so, but gave no size for it.',
+    now: 'The game calculates the ring at the nozzle end after the burn, and most contracts have a limit of 250 °C for it. In many small motors this ring gets to between 150 and 250 °C, which is hotter than the tube. The insulation page gives the reasons for the limit, and what makes the ring cooler.' },
   { date: J3, side: 'unsafe', pages: ['motor/nozzle'], title: 'Late stress in the housing of a small nozzle',
     before: 'The table of three firings said that the aluminium housing of the 100 mm motor reaches 97% of its yield strength five minutes after the burn, with 0.06% of plastic strain.',
     now: 'It reaches approximately 100%, with 0.13% of plastic strain. The glass phenolic cone of that motor now has the stiffness and the expansion of its source (NASA SP-8115): 31.7 GPa and 8.3 µm/m·K, not 18 and 12.' },
