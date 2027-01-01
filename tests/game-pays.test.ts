@@ -16,6 +16,7 @@ import { placesIn } from '../src/lib/game/places.ts';
 import { riskOf } from '../src/lib/game/risk.ts';
 import { tally } from '../src/lib/game/score.ts';
 import { worthOf } from '../src/lib/game/worth.ts';
+import { curesOf } from '../src/lib/game/begin.ts';
 import { bigInList, bigStep } from '../src/lib/game/bigstep.ts';
 import { swap } from '../src/lib/game/swap.ts';
 
@@ -65,9 +66,16 @@ test('where the sizes that are tried first bring nothing, every other row is tri
   const o = MISSIONS[3].order, d = PINS, ways = paysOf(d, burnBackOf(d), termsOf(null, o)), pins = ways.find((w) => w.to.size === 'pins.n')!; assert.ok(pins, 'the pins are tried'); assert.equal(pins.how, 'fewer'); followed(o, d, 'twelve pins');
   const e = setField(d, 'pins.n', 10), by = worthOf(o, bidOf(e, o, burnBackOf(e))) - worthOf(o, bidOf(d, o, burnBackOf(d))); assert.ok(by >= 0.5 && pins.gain >= by - 0.05, `${by}, ${pins.gain}`);
 });
+test('contract 9: the big step is the slots at the nozzle end, and that one choice opens it', () => {
+  const { order: o, draft: d, chief } = MISSIONS[8], b = { days: 90 }, line = (e: MotorDesign, key: string) => review(e, burnBackOf(e), o).checks.find((c) => c.key === key)!, red = (e: MotorDesign) => review(e, burnBackOf(e), o).checks.filter((c) => !c.pass).map((c) => c.key);
+  assert.equal(bigStep(o, d, b), 'The big step needs more than one change: take slots at the nozzle end and make them deeper, then mend the red lines.'); assert.equal(bigStep(o, chief, b), ''); assert.ok(bigInList(o, d, b, 'rear')); assert.equal(bigInList(o, d, b, 'caseMat'), '');
+  const to = placesIn(bigStep(o, d, b)).flatMap((p) => p.to ?? []); assert.deepEqual(to, [{ part: 'charge', choice: 'rear', v: 'slots' }]); const e = swap(d, choiceOf('rear'), 'slots').design; assert.equal(bigStep(o, e, b), '', 'taken');
+  assert.deepEqual(red(d), ['burst', 'boost', 'sustain']); assert.deepEqual(red(e), ['burst', 'boost', 'sustain']); assert.ok(line(e, 'sustain').is < line(d, 'sustain').is + 0.05, 'the steady push is not spoiled by it'); assert.ok(line(e, 'boost').is > 3 * line(d, 'boost').is && line(e, 'boost').is > 1.9, 'the strong start comes most of the way'); for (const v of ['same', 'star']) assert.ok(line(swap(d, choiceOf('rear'), v).design, 'boost').is < 1.2, `${v} does not`);
+  assert.equal(curesOf('boost', e)[0].key, 'rear.slotD', 'and the first link is the next step'); const deep = setField(setField(e, 'wall', 1.5), 'rear.slotD', 220); assert.deepEqual(red(deep), [], 'deeper slots and the wall for them: every line is met');
+});
 test('the big step of a contract is named until it is taken, goes before the smaller steps, and brings what it says', () => {
   const worth = (o: Order, d: MotorDesign) => worthOf(o, bidOf(d, o, burnBackOf(d))); let n = 0;
-  for (const m of MISSIONS) { const o = m.order, d = m.draft, b = bidOf(d, o, burnBackOf(d)), big = bigStep(o, d, b); if (!big) continue; n++; assert.equal(bigStep(o, m.chief, bidOf(m.chief, o, burnBackOf(m.chief))), '', `${o.code}: the chief engineer has taken it`);
+  for (const m of MISSIONS) { const o = m.order, d = m.draft, b = bidOf(d, o, burnBackOf(d)), big = bigStep(o, d, b); if (!big || o.code === 'c-9' /* its draft misses lines, so there are no points to weigh yet: the next test */) continue; n++; assert.equal(bigStep(o, m.chief, bidOf(m.chief, o, burnBackOf(m.chief))), '', `${o.code}: the chief engineer has taken it`);
     const ways = paysOf(d, burnBackOf(d), termsOf(null, o)), text = paidSays(mostOf(o, b, d)!.key, ways, big); assert.ok(text.startsWith(big)); assert.doesNotMatch(text, /worth its price|No single change/); assert.ok(placesIn(big).filter((p) => p.to).length >= 1, big); assert.ok(worth(o, m.chief) > worth(o, d) + Math.max(0, ...ways.map((w) => w.gain)) + 20, `${o.code}: far more than any single step`);
     for (const p of placesIn(big)) if (p.to?.choice) { const e = swap(d, choiceOf(p.to.choice), p.to.v!).design; assert.notEqual(e, d); assert.ok(bigInList(o, d, b, 'caseMat')); } }
   assert.equal(n, 2); assert.match(bigStep(MISSIONS[0].order, MISSIONS[0].draft, { days: 90 }), /^The big step needs more than one change: take a wound fibre case, then mend the red lines\.$/); assert.equal(bigStep(CONTRACT, WALLS, { days: 90 }), '');

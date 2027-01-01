@@ -12,6 +12,7 @@ const HEAD = 'The big step needs more than one change:';
 const STEPS: Record<string, { open(o: Order, d: MotorDesign, b: Pick<Bid, 'days'>): boolean; says: string; list: Record<string, string> }> = {
   'c-1': { open: (_, d) => !isWound(d), says: 'take a wound fibre case, then mend the red lines.', list: { caseMat: 'A wound fibre misses some lines at first. Take it, then mend them: that is the big step here.' } },
   'c-7': { open: (o, d, b) => b.days > o.rival.days && (d.caseMat !== 's4130' || d.port.kind !== 'circular'), says: 'a case of 4130 steel, turned from bar, and a round hole in the charge. Then mend the red lines.', list: { caseMat: '4130 steel misses some lines at first. Take it with a round hole in the charge, then mend them: that is the big step here.' } },
+  'c-9': { open: (_, d) => d.rear?.port.kind !== 'slots', says: 'take slots at the nozzle end and make them deeper, then mend the red lines.', list: { rear: 'Slots give the strong start, and the round hole in front the steady push. Take them, then make them deeper: that is the big step here.' } },
 };
 export const bigStep = (o: Order, d: MotorDesign, b: Pick<Bid, 'days'>): string => { const s = STEPS[o.code]; return s?.open(o, d, b) ? `${HEAD} ${s.says}` : ''; };
 /** What the list of a choice says of it, or ''. */
