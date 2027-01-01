@@ -113,7 +113,7 @@ export function pathOf(h: Here): Now {
   if (j && !named) return h.tab === 'make' ? to('change', `“${j.label}” is met only just. That is put right on Design, before the making.`, ['[data-go=studio]']) : to('change', justSays(j, h.qty), [...j.rows.map((r) => (r.size ? `#f-${CSSkey(r.size)}` : `#c-${CSSkey(r.choice!)}`)), `#card [data-k='just-${j.key}']`, '#card .checks'], { row: true });
   // the motor that was just sent back, unchanged: the strip never leads it to the range again
   if (h.sent && !l?.back) return to('change', 'This motor was sent back as it stands. Change it first: the note on the card says what.', h.sent.at, { row: true });
-  if (h.call === 'locked' && !l?.back) return to('deliver', 'Every line is met, and your call stands. Go to the range and deliver the batch.', range);
+  if (h.call === 'locked' && !l?.back) return to('deliver', w0(h) ? 'Your call stands, but the rival is ahead on paper. Improve the motor, or deliver the batch as it is.' : 'Every line is met, and your call stands. Go to the range and deliver the batch.', range);
   if (h.tab === 'make') return onMake(h, to, range);
   // from the second contract on: what the bid is worth, and as long as the rival has more, where the points are
   // an order of the campaign: its one decision is named before Make, while the rival is ahead. The first draft meets every line, and whoever followed the blue key delivered a bronze and read in the report what the contract had been about

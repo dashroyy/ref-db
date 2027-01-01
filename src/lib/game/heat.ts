@@ -56,6 +56,8 @@ const H_AIR = 12, H_STILL = 5; // W/m²K, outside in air, and inside after the b
  */
 /** What the outside of a new case sends out, as a share of a black body: it goes with the paint and with the route, and with both the heat. */
 export const caseSends = (d: MotorDesign) => surfaceOf(d, 'case').fresh.camera;
+/** The same share for the outside of any part, once it has been at `top` °C: for the heat after the burn in the strain view (plastic.ts), which must not read the surfaces itself. */
+export const sendsOf = (d: MotorDesign, part: Parameters<typeof surfaceOf>[1]) => { const s = surfaceOf(d, part); return (top: number): number => shareOf(s, 'camera', top); };
 const sends = (s: Surface) => { let top = -273; return (T: number) => shareOf(s, 'camera', (top = Math.max(top, T))); };
 
 type Gas = Pick<Propellant, 'gamma' | 'cStar' | 'tFlame'>;
