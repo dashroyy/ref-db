@@ -30,7 +30,7 @@ test('each of them has a short meaning under the label as it stands, and Guide f
 
 test('where each stands, the page brings its meaning: the sign of a film, the “?”, or the word itself under the pointer', () => {
   // two are lines of an order: the label of a line is a word with its picture
-  assert.match(panel, /h\('span', \{ className: 'word' \}, \.\.\.term\(l\.label, undefined, now\), \.\.\.\(l\.term/); assert.equal(figureOf('Burst ÷ maximum expected'), 'burst'); assert.equal(figureOf('Evenness of the sustain'), 'sustain');
+  assert.match(panel, /h\('span', \{ className: 'word' \}, \.\.\.rid\(l\.key\), \.\.\.term\(l\.label, undefined, now\), \.\.\.\(l\.term/); assert.equal(figureOf('Burst ÷ maximum expected'), 'burst'); assert.equal(figureOf('Evenness of the sustain'), 'sustain');
   // the bid: in the sentence under the card of a design that meets every line
   assert.match(panel, /' On paper ', \.\.\.termAs\('your offer', 'Offer'\), ' is worth '/); assert.match(words, /export const termAs = \(shown: string, label: string\)[^\n]*\[h\('span', \{ className: 't' \}, shown\), mark\(label, say\)\]/);
   // the closure joint: a name under a missed line. The pointer on the name, or the "?" behind it

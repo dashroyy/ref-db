@@ -19,10 +19,10 @@ const facts = kept<Facts>(60), checks = kept<Review>(60), days = kept<number>(60
 /** What a motor is worth: one firing at 20 °C of a case that holds, its mass, and its price in a batch of 12. `nodes`: as in burnBackOf, 32 while the pointer moves. `tempC`: another temperature of the motor, for a study. */
 export const factsOf = (d: MotorDesign, nodes = 96, tempC = 20): Facts => facts(`${nodes}${tempC === 20 ? '' : ` at ${tempC} `}${idOf(d)}`, () => {
   const bb = burnBackOf(d, 240, nodes), f = fire(d, { tempC, holds: true }, bb), m = massOf(d, f.propMass), two = twoLevels(f);
-  return { bb, f, mass: m.total, prop: f.propMass, cost: costOf(d, m.parts, f.propMass, 12).total, impulse: f.impulse / 1e3, time: f.action, peak: f.peak, thrust: Math.max(...f.frames.map((q) => q.F)) / 1e3, mean: f.impulse / 1e3 / f.action, length: overall(d).length, hold: holds(d), port: portToThroat(d, bb), boost: two.boost, sustain: two.sustain };
+  return { bb, f, mass: m.total, prop: f.propMass, cost: costOf(d, m.parts, f.propMass, 120).total, impulse: f.impulse / 1e3, time: f.action, peak: f.peak, thrust: Math.max(...f.frames.map((q) => q.F)) / 1e3, mean: f.impulse / 1e3 / f.action, length: overall(d).length, hold: holds(d), port: portToThroat(d, bb), boost: two.boost, sustain: two.sustain };
 });
 /** Working days of a batch. About 30 ms, so only for the option that is looked at. */
-export const daysOf = (d: MotorDesign, qty = 12): number => days(qty + idOf(d), () => planOf(d, burnBackOf(d), termsOf(qty)).days);
+export const daysOf = (d: MotorDesign, qty = 120): number => days(qty + idOf(d), () => planOf(d, burnBackOf(d), termsOf(qty)).days);
 /** The lines of an order for a motor. */
 export const linesFor = (d: MotorDesign, o: Order, nodes = 96): Review => checks(`${nodes} ${o.code} ${o.seed}${idOf(d)}`, () => review(d, burnBackOf(d, 240, nodes), o));
 

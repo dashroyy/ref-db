@@ -9,7 +9,7 @@ export const LENS = 34, LONG_LENS = 4;
 /** Where the camera stands, what it looks at, how far (px) the middle of the view is moved off the middle of the picture, and its lens if that is not the usual one. */
 export type Place = readonly [pos: readonly number[], target: readonly number[], shift?: readonly number[], lens?: number];
 
-export function makeCamera(cam: THREE.PerspectiveCamera, ctl: OrbitControls, on: { wake(): void; taken(): void; back(): void; jump: boolean }) {
+export function makeCamera(cam: THREE.PerspectiveCamera, ctl: OrbitControls, on: { wake(): void; taken(): void; back(): void; jump: boolean; /** Puts a camera that the player has turned back where it may stand. Returns whether it moved it. */ keep?(at: THREE.Vector3, aim: THREE.Vector3): boolean }) {
   const from = new THREE.Spherical(), to = new THREE.Spherical(), s = new THREE.Spherical(), v = new THREE.Vector3(), t0 = new THREE.Vector3(), t1 = new THREE.Vector3(), shift = [0, 0], s0 = [0, 0], s1 = [0, 0], held = new THREE.Vector3(), aim = new THREE.Vector3(), a1 = new THREE.Vector3(), a2 = new THREE.Vector3();
   const half = (deg: number) => Math.tan((deg * Math.PI) / 360), far = { min: 0.25, max: 9 }; let at = 1, long = 0.5, W = 1, H = 1, down = false, k0 = half(cam.fov), k1 = k0, k = k0; // k: half the height of the picture at a distance of 1
   /** The lens of angle 2 atan(k). A longer one stands further off, so that the motor stays as large, and what is nearest to it is moved off too, or the depth of the picture would lose its fineness. */
@@ -19,10 +19,12 @@ export function makeCamera(cam: THREE.PerspectiveCamera, ctl: OrbitControls, on:
   const still = () => { ctl.enableDamping = false; ctl.update(); ctl.enableDamping = true; };
   const put = () => { v.setFromSpherical(s); cam.position.copy(ctl.target).add(v); ctl.update(); on.wake(); };
   const stop = () => { at = 1; };
+  /** A view that the page takes is fitted to the place: only the hand can leave it. */
+  const keep = () => { if (at >= 1 && on.keep?.(cam.position, ctl.target)) { cam.lookAt(ctl.target); on.wake(); } };
   ctl.addEventListener('start', () => { stop(); down = true; held.copy(cam.position); aim.copy(ctl.target); });
   // a click that picks a part is no wish for another view
   ctl.addEventListener('end', () => { down = false; if (held.distanceTo(cam.position) + aim.distanceTo(ctl.target) > 1e-3 * held.distanceTo(aim)) on.taken(); else on.back(); });
-  ctl.addEventListener('change', on.wake);
+  ctl.addEventListener('change', () => { on.wake(); keep(); });
   return {
     /** The size of the picture, px. */
     size(w: number, h: number) { W = w; H = h; cam.aspect = w / h; lens(); cam.updateProjectionMatrix(); },
@@ -42,7 +44,7 @@ export function makeCamera(cam: THREE.PerspectiveCamera, ctl: OrbitControls, on:
     },
     /** Where the camera stands now. */
     place: (): Place => [cam.position.toArray(), ctl.target.toArray(), [...shift], (Math.atan(k) * 360) / Math.PI],
-    stop, get moving() { return at < 1; }, get held() { return down; },
+    stop, keep, get moving() { return at < 1; }, get held() { return down; },
     /** Arrow keys turn, + and − zoom. Returns false for a key that it does not know. */
     key(k: string, far = 1): boolean {
       const turn = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k], zoom = k === '+' || k === '=' ? 1 / 1.12 : k === '-' || k === '_' || k === '−' ? 1.12 : 0; if (!turn && !zoom) return false;

@@ -190,7 +190,7 @@ const OWN: Record<string, string> = {
   'Standard specific impulse': 'The specific impulse worked out for one agreed case, so that motors and propellants can be compared: 6.9 MPa in the chamber, a cone that fits the air at sea level, and a half-angle of 0°.',
   // the closures
   'Held by': 'A bolted flange is heavier than a thread, and usually wider. A thread needs a thick ring round it, and cutting it costs more money and days on a wide case. Those prices and days are game values.',
-  Class: 'Strength class of the bolts. The first number × 100 is about the tensile strength in MPa: 8.8, 10.9 and 12.9 give 800, 1040 and 1220 MPa.',
+  Class: 'Strength class of the bolts. The first number × 100 is about the tensile strength in MPa: 8.8, 10.9 and 12.9 give 800 (830 above M16), 1040 and 1220 MPa.',
   'Seal diameter': 'The bore that the O-ring seals. The pressure pushes on the closure over this whole area.',
   'Thread length': 'Length of the thread, as drawn. Half of it is counted to carry the load in shear.',
   Joint: JOINT, 'Closure joint': JOINT,
@@ -247,7 +247,7 @@ export const minus = (s: string) => s.replace(/(^|[\s(=×÷→≈~£])-(?=[\d.])
 /** A formula in plain text, cut into pieces: C_F and r_o have a subscript, p^0.35 and x^(1/(1−n)) a power. */
 export interface Piece { t: string; as?: 'sub' | 'sup' }
 export function pieces(s: string): Piece[] {
-  const out: Piece[] = [], re = /(?<=[\p{L}*])_([A-Za-z0-9]+)|\^(?:\(((?:[^()]|\([^()]*\))*)\)|([−-]?\d+(?:\.\d+)?|[A-Za-z]))/gu; let at = 0;
-  for (const m of s.matchAll(re)) { if (m.index > at) out.push({ t: s.slice(at, m.index) }); out.push(m[1] ? { t: m[1], as: 'sub' } : { t: m[2] ?? m[3], as: 'sup' }); at = m.index + m[0].length; }
+  const out: Piece[] = [], re = /_([A-Za-z0-9]+)|\^(?:\(((?:[^()]|\([^()]*\))*)\)|([−-]?\d+(?:\.\d+)?|[A-Za-z]))/gu; let at = 0;
+  for (const m of s.matchAll(re)) { if (m[1] && !/[\p{L}*]$/u.test(s.slice(0, m.index))) continue; /* a subscript stands after a letter. Not asked with a look back inside `re`: Safari before 16.4 cannot read one, and would not start the page */ if (m.index > at) out.push({ t: s.slice(at, m.index) }); out.push(m[1] ? { t: m[1], as: 'sub' } : { t: m[2] ?? m[3], as: 'sup' }); at = m.index + m[0].length; }
   if (at < s.length) out.push({ t: s.slice(at) }); return out;
 }

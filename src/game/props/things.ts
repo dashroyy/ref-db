@@ -82,8 +82,9 @@ export function mast(b: Bag) {
 export const beaconFoot = (b: Bag, at: V3) => { b.box('body', STEEL, [0.26, 0.05, 0.26], [at[0], at[1] + 0.025, at[2]], { r: 0.5, c: 0.008 }); b.bar('body', DARK, 0.075, 0.07, [at[0], at[1] + 0.085, at[2]], 'y', { r: 0.5, c: 0.008, seg: 18 }); b.pipe('body', DARK, [[at[0] + 0.07, at[1] + 0.07, at[2]], [at[0] + 0.2, at[1] + 0.02, at[2]], [at[0] + 0.5, at[1] + 0.012, at[2] - 0.1]], 0.011, { sides: 5, per: 3, r: 0.6 }); };
 
 /** A panel van without a name on it: 5.2 m long, with its nose along +x. */
-export function van(b: Bag) {
-  const BODY = 0x9aa1a4, TRIM = 0x26282a, w = 1.9, side: Pt[] = [[-2.6, 0.46], [2.48, 0.46], [2.6, 0.62], [2.6, 0.94], [2.52, 1.05], [1.98, 1.20], [1.32, 2.02], [1.06, 2.16], [-2.46, 2.20], [-2.58, 2.12], [-2.6, 2.0]];
+export function van(b: Bag, BODY = 0x9aa1a4, band?: number) { // band: a stripe along both sides, for the van that a company bought in its colours
+  if (band !== undefined) for (const e of [-1, 1]) b.box('body', band, [3.0, 0.2, 0.006], [-0.98, 1.0, e * (1.9 / 2 + 0.003)], { r: 0.4, c: 0 });
+  const TRIM = 0x26282a, w = 1.9, side: Pt[] = [[-2.6, 0.46], [2.48, 0.46], [2.6, 0.62], [2.6, 0.94], [2.52, 1.05], [1.98, 1.20], [1.32, 2.02], [1.06, 2.16], [-2.46, 2.20], [-2.58, 2.12], [-2.6, 2.0]];
   b.plate('body', BODY, side, w, [0, 0, 0], { r: 0.34, c: 0.07 }); b.box('body', 0x18191b, [4.5, 0.26, w - 0.34], [0, 0.4, 0], { r: 0.8, c: 0.02 }); b.box('body', 0x2f3234, [3.0, 0.13, w + 0.012], [0.02, 0.535, 0], { r: 0.6, c: 0.02 }); // the body, what is under it, and the dark sill between the wheels
   for (const x of [-1.62, 1.66]) for (const e of [-1, 1]) { b.bar('body', 0x101112, 0.44, 0.03, [x, 0.40, e * (w / 2 - 0.008)], 'z', { r: 0.8, c: 0.006, seg: 26 }); b.bar('body', RUBBER, 0.345, 0.235, [x, 0.345, e * (w / 2 - 0.115)], 'z', { r: 0.86, c: 0.045, seg: 26 }); b.turned('body', 0x5b6063, [[0, 0.205], [0.012, 0.205], [0.02, 0.19], [0.02, 0.10], [0.035, 0.09], [0.035, 0.0]], [x, 0.345, e * (w / 2 - 0.004)], 'z', { r: 0.32, seg: 20, turn: [0, e > 0 ? -Math.PI / 2 : Math.PI / 2, 0] }); for (let i = 0; i < 5; i++) b.bar('body', 0x2a2c2e, 0.016, 0.012, [x + 0.065 * Math.cos(i * 1.2566), 0.345 + 0.065 * Math.sin(i * 1.2566), e * (w / 2 + 0.034)], 'z', { r: 0.4, seg: 6 }); }
   // glass: the screen, the windows of the cab, two small ones in the back doors
@@ -96,6 +97,9 @@ export function van(b: Bag) {
   b.box('body', TRIM, [0.16, 0.22, w + 0.02], [2.58, 0.56, 0], { r: 0.6, c: 0.035 }); b.box('body', TRIM, [0.14, 0.2, w + 0.02], [-2.6, 0.54, 0], { r: 0.6, c: 0.03 }); b.box('body', 0x1b1c1e, [0.02, 0.13, 0.9], [2.592, 0.78, 0], { r: 0.6, c: 0.004 }); for (let i = 0; i < 3; i++) b.box('body', 0x33363a, [0.006, 0.012, 0.84], [2.604, 0.745 + 0.036 * i, 0], { r: 0.4, c: 0 }); b.box('body', 0xd9d9d2, [0.006, 0.11, 0.5], [2.662, 0.54, 0], { r: 0.5, c: 0 });
   for (const x of [-1.5, 0.2]) { b.box('body', 0x9da2a4, [0.045, 0.03, w - 0.1], [x, 2.26, 0], { r: 0.35, c: 0.006 }); for (const e of [-1, 1]) b.box('body', TRIM, [0.06, 0.07, 0.04], [x, 2.22, e * (w / 2 - 0.09)], { r: 0.5, c: 0.008 }); } b.turned('body', 0x8a4f10, [[0, 0.07], [0.06, 0.07], [0.085, 0.045], [0.095, 0]], [0.62, 2.17, 0], 'y', { r: 0.2, seg: 14 });
 }
+
+/** The mast of the company's own flag: shorter than the red one's, with a foot of concrete. It stands at the origin. */
+export const ownMast = (b: Bag, tall: number) => { b.box('body', 0x8d8f8c, [0.5, 0.16, 0.5], [0, 0.08, 0], { r: 0.9, c: 0.02 }); b.bar('metal', 0xc3c7c9, 0.038, tall, [0, 0.16 + tall / 2, 0], 'y', { r: 0.35, seg: 12 }); b.bar('metal', 0xd8b24a, 0.06, 0.05, [0, 0.185 + tall, 0], 'y', { r: 0.3, seg: 12 }); };
 
 /** The fire point: a red board with two extinguishers, a reel of hose and a bucket of sand. It hangs on a wall at z = 0 and looks along +z. */
 export function firePoint(b: Bag) {

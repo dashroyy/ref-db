@@ -100,23 +100,24 @@ If you make the insulation thick only at these places, the charge can have a lar
 
 The motor is invented. The case has an outside diameter of 200 mm. The charge is 900 mm long, in two segments with a
 round bore of 66 mm, and both ends of each segment burn. The insulation is aramid-filled EPDM. The limit for the steel
-behind it is 150 °C, for a firing that starts at 50 °C.
+behind it is 150 °C, for a firing that starts at 50 °C. The steel is turned and has no paint (emissivity 0.21). A painted
+case cools faster after the burn.
 
 | Insulation | Case at the gap and the ends | Case under the rest of the charge | Propellant | Total impulse at 20 °C |
 | --- | --- | --- | --- | --- |
-| 9.5 mm everywhere | 146 °C | cooler than at the gap | 34.2 kg | 74.3 kN·s |
-| 10.2 mm there, 1.6 mm elsewhere | 146 °C | 75 °C | 39.2 kg | 85.5 kN·s |
+| 10.4 mm everywhere | 145 °C | cooler than at the gap | 33.4 kg | 72.5 kN·s |
+| 11.3 mm there, 1.6 mm elsewhere | 146 °C | 77 °C | 38.9 kg | 84.8 kN·s |
 
 1. **The gap sets the thickness.** The insulation at the gap is in the gas for the full burn. Under the charge, the
-   flame arrives 8.7 s after ignition, only 0.1 s before the pressure falls to a tenth of its peak.
-2. **The thin part gives more propellant.** The propellant has 15% more mass, and the impulse is 15% higher, in the same
+   flame arrives 8.6 s after ignition, only 0.1 s before the pressure falls to a tenth of its peak.
+2. **The thin part gives more propellant.** The propellant has 17% more mass, and the impulse is 17% higher, in the same
    case.
-3. **The thick part becomes a little thicker.** With more propellant, the burn is approximately 1 s longer, so the gap
-   needs 10.2 mm and not 9.5 mm.
+3. **The thick part becomes a little thicker.** With more propellant, the burn is approximately 1.2 s longer, so the gap
+   needs 11.3 mm and not 10.4 mm.
 
 **The price is less protection against a bad bond.** An unbond can let the flame reach the thin insulation at ignition.
-With 9.5 mm everywhere, the case behind it stays at 150 °C or less, and the motor survives. With 1.6 mm, the steel gets
-to about 500 °C. In a calculation with 2500 motors, a motor was lost if its steel got hotter than 400 °C. Bad bonds
+With 10.4 mm everywhere, the case behind it stays at 150 °C or less, and the motor survives. With 1.6 mm, the steel gets
+to about 510 °C. In a calculation with 2500 motors, a motor was lost if its steel got hotter than 400 °C. Bad bonds
 and cracks caused the loss of 3.2% of the motors without an X-ray inspection, and of 0.1% with it. The rate of these flaws
 is an invented value of the [design game](../../game/). Do not use the percentages. Use the conclusion: thin insulation
 makes the inspection of the bond necessary
@@ -190,6 +191,11 @@ nozzle opening, venting, and heat absorbed by continued pyrolysis. Two assumptio
 wall (polar bosses, nozzle housings, seal grooves), see
 [Transient thermal](../transient-thermal/#3-soak-back-into-a-seal-behind-a-boss).
 
+**The ends of the case get more heat than this.** The calculation on this page, and the case temperature of the [design
+game](../../game/), use one place of the wall. The heat that the nozzle and the end closure store and send into the end of
+the case after the burn is not counted. In a real small motor the end of the case gets hotter than this. Use a model of the
+full joint, or measure there.
+
 <InsulSoak />
 
 ### Heat during the burn against strength, heat after it against limits
@@ -236,7 +242,7 @@ unbond.
 | 1.5 mm, bare | 324 °C | 551 °C, after 21 s | 1.58 |
 | 1.0 mm, bare | burns through after 7.6 s, at 532 °C | – | below 1 |
 
-1. **The case is cold while it works.** With 4.8 mm of insulation, the metal has not become warmer when the burn ends,
+1. **The case is cold while it works.** With 4.8 mm of insulation, the heat has not reached the metal when the burn ends: it has lost 1 °C to the air outside,
    and it keeps 98% of its strength. The peak comes more than a minute and a half later.
 2. **A hot case is not always a lost motor.** With 1.5 mm, the wall gets to 551 °C, where half of its strength
    is left. But the pressure is gone by then. During the burn, it always holds 1.58 times the pressure or more.

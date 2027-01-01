@@ -2,8 +2,8 @@
 // Like the table it knows nothing of Cloudflare: `sql` runs one statement, so that the tests can use the database of Node. It lives in the store of the table, in tables of its own, so the service needs no second store.
 // Every list is read through an index and a limit, never the whole shelf: the free plan counts each row that is read.
 import { cleanName, readMark, weekOf } from '../../src/lib/game/company.ts';
-import { idOf, readDesign } from '../../src/lib/game/contract.ts';
-import { A_DAY, HELD_SAYS, MOST_KEPT, MOST_NAME, PAGE, PAGES, bestOf, byNewest, codeOf, heldUntil, hiddenBy, isId, over, ranked, rawOf, weekStart, type Card, type Deed, type Listing, type Sort } from '../../src/lib/game/community.ts';
+import { readDesign } from '../../src/lib/game/contract.ts';
+import { A_DAY, HELD_SAYS, MOST_KEPT, MOST_NAME, PAGE, PAGES, bestOf, byNewest, codeOf, heldUntil, hiddenBy, isId, over, ranked, rawOf, shelfId, weekStart, type Card, type Deed, type Listing, type Sort } from '../../src/lib/game/community.ts';
 import { LATER, NEVER, listed } from '../../src/lib/game/league.ts';
 import { FLY_HELD_SAYS, flyWeek, mayAnswer, purposeFor, readPurpose, waitsUntil } from '../../src/lib/game/purpose.ts';
 import { badMark, folded, mixed, rude } from './names.ts';
@@ -86,7 +86,7 @@ export class Shelf {
     const raw = rawOf(q.code), d = readDesign(raw); if (!d) throw new No(NEVER, 'This is not a motor that the community can read.'); if (!listed(raw)) throw new No(LATER, 'The community is being updated now. Please try again in a few minutes.'); // a material that is on no list here: the page was published first
     const asked = readPurpose(q.for), mine = asked && !flyWeek(asked) ? asked : purposeFor([], d, now); if (waitsUntil(mine, now)) throw new No(409, FLY_HELD_SAYS); // a motor of the class of the fly-off that runs waits until Monday, whatever the page says it is for, unless it lies on a contract: nobody is given a motor that can still be entered
     const purpose = asked && mayAnswer(asked, d, now) ? asked : null; if (purpose && heldUntil([purpose], now)) throw new No(409, HELD_SAYS); // an answer to a contract of the running week waits, as on the page; a purpose that the motor cannot have is left out, and the motor is shared as a free one
-    const table = isKey(q.table) ? await hash(q.table) : '', motor = (await hash(idOf(d))).slice(0, 24), line = await this.lineOf(from); // every wait is over here: from now on the books are read and written in one go, so two calls at once cannot both find room
+    const table = isKey(q.table) ? await hash(q.table) : '', motor = (await hash(shelfId(d))).slice(0, 24), line = await this.lineOf(from); // every wait is over here: from now on the books are read and written in one go, so two calls at once cannot both find room
     // a company of the weekly table keeps its name: only the browser with its key shares under it. One that the owner took off the table does not come back here
     const firm = this.sql('SELECT key, hidden FROM company WHERE folded = ?', folded(company))[0]; if (firm?.hidden) throw new No(422, 'The community does not take the name of this company. Please choose another one.');
     if (firm && firm.key !== table) throw new No(409, 'A company of the weekly table has this name, and only its own browser shares under it. Please choose another name for yours.');

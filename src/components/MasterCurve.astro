@@ -82,7 +82,7 @@ const PRESETS = [
 
   const NS = 'http://www.w3.org/2000/svg';
   const f = (v: number, d = 1) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
-  const sci = (v: number) => { const e = Math.floor(Math.log10(v)); const m = v / 10 ** e; return Math.abs(e) <= 2 ? f(v, Math.max(0, 2 - e)) : `${f(m, 1)}×10${String(e).replace(/-/, '⁻').replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d])}`; };
+  const sci = (v: number) => { const e = Math.floor(Math.log10(v)); const m = v / 10 ** e; return !Number.isFinite(e) ? f(v) : Math.abs(e) <= 2 ? f(v, Math.max(0, 2 - e)) : `${f(m, 1)}×10${String(e).replace(/-/, '⁻').replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d])}`; };
   const deg = (T: number) => `${String(T).replace('-', '−')} °C`;
   const dur = (s: number) => s < 1 ? `${f(s * 1000, s < 0.01 ? 1 : 0)} ms` : s < 120 ? `${f(s, s < 10 ? 1 : 0)} s` : s < 7200 ? `${f(s / 60, 0)} min` : s < 2 * 86400 ? `${f(s / 3600, 1)} h` : s < 3.156e7 ? `${f(s / 86400, 0)} days` : `${f(s / 3.156e7, s < 3.156e9 ? 1 : 0)} years`;
 

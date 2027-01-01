@@ -33,7 +33,7 @@ export const CASE_METALS: Record<string, CaseStock> = {
   ph174: { name: '17-4PH stainless steel', lib: '17-4PH (H1025)', uts: 1070, rho: 7800, eff: 0.9, maxT: 300, heat: { k: 17.9, rho: 7800, cp: 460 }, look: 'metal', color: 0xc6cbcd, fam: 'ss' },
   titanium: { name: 'Titanium 6Al-4V', lib: 'Ti-6Al-4V (Gr 5)', uts: 950, rho: 4430, eff: 0.9, maxT: 400, heat: { k: 6.7, rho: 4430, cp: 526, warm: TI_CP }, look: 'metal', color: 0xa89f97 },
   tista: { name: 'Titanium 6Al-4V, aged', lib: 'Ti-6Al-4V (STA)', uts: 1170, rho: 4430, eff: 0.9, maxT: 350, heat: { k: 6.7, rho: 4430, cp: 526, warm: TI_CP }, look: 'metal', color: 0xa39a92 },
-  aluminium: { name: 'Aluminium 7075-T6, no weld', lib: 'Al 7075-T6', game: 'cp', uts: 570, rho: 2810, eff: 1, maxT: 120, heat: { k: 130, rho: 2800, cp: 900 }, look: 'metal', color: 0xdfe5ea },
+  aluminium: { name: 'Aluminium 7075-T6, no weld', lib: 'Al 7075-T6', game: 'cp', uts: 570, rho: 2810, eff: 1, maxT: 120, heat: { k: 130, rho: 2810, cp: 900 }, look: 'metal', color: 0xdfe5ea },
   al7068: { name: 'Aluminium 7068-T6511, no weld', lib: 'Al 7068-T6511', game: 'cp', uts: 683, rho: 2850, eff: 1, maxT: 120, heat: { k: 125, rho: 2850, cp: 900 }, look: 'metal', color: 0xdadfe2 },
   al2219: { name: 'Aluminium 2219-T87', lib: 'Al 2219-T87', uts: 476, rho: 2840, eff: 0.65, maxT: 200, heat: { k: 120, rho: 2840, cp: 864 }, look: 'metal', color: 0xd2d8dc },
   alli: { name: 'Aluminium-lithium 2195', lib: 'Al-Li 2195', game: 'cp', uts: 565, rho: 2710, eff: 0.65, maxT: 150, heat: { k: 90, rho: 2710, cp: 900 }, look: 'metal', color: 0xd5dbd9 },
@@ -124,7 +124,7 @@ export const FIBRE_E: Record<string, number> = { carbon: 230e3, t800: 294e3, bmi
 export const metalWord = (s: Stock) => (/steel/i.test(s.name) ? 'steel' : s.name.split(/[ ,-]/)[0].toLowerCase());
 export interface ClosureStock extends Stock { uts: number; heat: Solid; color: number }
 export const CLOSURES: Record<string, ClosureStock> = {
-  al: { name: 'Aluminium 7075-T6', lib: 'Al 7075-T6', game: 'k cp', uts: 570, heat: { k: 150, rho: 2800, cp: 900 }, color: 0xd8dde0 },
+  al: { name: 'Aluminium 7075-T6', lib: 'Al 7075-T6', game: 'cp', uts: 570, heat: { k: 130, rho: 2810, cp: 900 }, color: 0xd8dde0 },
   al7068: { name: 'Aluminium 7068-T6511', lib: 'Al 7068-T6511', game: 'cp', uts: 683, heat: { k: 125, rho: 2850, cp: 900 }, color: 0xd4d9dc },
   al6082: { name: 'Aluminium 6082-T6', lib: 'Al 6082-T6', game: 'cp', uts: 310, heat: { k: 170, rho: 2700, cp: 900 }, color: 0xd2d8dd },
   mg: { name: 'Magnesium ZK60A-T5', lib: 'Mg ZK60A-T5', uts: 340, heat: { k: 121, rho: 1830, cp: 1025 }, color: 0xcac8be },
@@ -141,6 +141,8 @@ export const SEALS: Record<string, Stock & { min: number; max: number; color: nu
 export const BOLT_AREA: Record<number, number> = { 5: 14.2, 6: 20.1, 8: 36.6, 10: 58, 12: 84.3, 16: 157, 20: 245, 24: 353,
   3: 5.03, 4: 8.78, 30: 561, 36: 817, 42: 1120, 48: 1470, 56: 2030 }; // for cases under 80 mm and over 400 mm (threadsFor in span.ts)
 export const BOLT_CLASS: Record<string, number> = { '8.8': 800, '10.9': 1040, '12.9': 1220 };
+/** Above M16 class 8.8 is rolled from a steel that hardens deeper, and the norm gives it more. */
+export const boltUts = (cls: string, size: number): number => (cls === '8.8' && size > 16 ? 830 : BOLT_CLASS[cls]);
 
 /** Stiffness (MPa), Poisson's ratio and yield strength (MPa) of the metals, for the stress view. The keys are those of CASE_METALS and CLOSURES. */
 export interface Springy { E: number; nu: number; fy: number }

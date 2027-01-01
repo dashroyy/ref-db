@@ -44,7 +44,7 @@ const goalsOf = (a: Asked, o: Order): Goal[] => [
 /** What a file is written from. `good`: the motor of the last good batch. `answer`: what mends it, if that is not simply the wrong change taken back. */
 interface Told extends Omit<Failure, 'start' | 'goals' | 'order' | 'answer'> { seed: number; good: MotorDesign; asked: Asked; answer?: Part }
 function failure({ good, asked, seed, answer, ...rest }: Told): Failure {
-  const start = tidy(rest.changes.reduce((d, c) => put(d, c.now), good)), order: Order = { ...CONTRACT, code: `f-${rest.key}`, seed, title: rest.title, text: rest.letter, od: asked.od, qty: 12, impulse: asked.impulse * 1e3 };
+  const start = tidy(rest.changes.reduce((d, c) => put(d, c.now), good)), order: Order = { ...CONTRACT, code: `f-${rest.key}`, seed, title: rest.title, text: rest.letter, od: asked.od, qty: 120, impulse: asked.impulse * 1e3 };
   return { ...rest, start, order, goals: goalsOf(asked, order), answer: tidy(put(start, answer ?? rest.changes.find((c) => c.key === rest.wrong)!.was)) };
 }
 const only = (d: Part, ...keys: (keyof MotorDesign)[]): Part => Object.fromEntries(keys.map((k) => [k, d[k]])) as Part, metal = (caseMat: string, wall: number, make: Partial<Make>): Part => ({ ...only(setMetal(SANDBOX, caseMat), 'caseMat', 'uts', 'caseRho'), wall, make });
@@ -54,7 +54,7 @@ const closure = (d: MotorDesign) => `${nameOf(choiceOf('closureMat'), d)}`, thro
 export const FAILURES: Failure[] = [
   failure({
     key: 'rings', title: 'Two brown rings', part: 'insulation', page: 'motor/insulation', client: 'Fennimore Sleds', from: 'Ambrose Tole, workshop', seed: 3, no: 0, blame: 'insulation', wrong: 'ends',
-    letter: ['Our sled motor pushed as it always does, and it came back with a brown ring round each end, where the paint used to be grey.', 'Nobody was near it. The tortoise that lives behind the stand has moved to the other side.', 'It is the first of a new batch of twelve, and we would like to fire the other eleven.'],
+    letter: ['Our sled motor pushed as it always does, and it came back with a brown ring round each end, where the paint used to be grey.', 'Nobody was near it. The tortoise that lives behind the stand has moved to the other side.', 'It is the first of a new batch of a hundred and twenty, and we would like to fire the other hundred and nineteen.'],
     good: made('cdv', 1.15, { route: 'weld', look: 'both', charge: 'xray' }, { caseOd: 180, insulation: 10, endInsulation: 8.6, grainLength: 835, port: { kind: 'circular', d: 67 }, segments: 3, ends: 2, throatD: 27, exitD: 88.8, propellant: 'd', closureMat: 'ti' }),
     changes: [
       { key: 'ends', name: 'Insulation at the ends', was: { endInsulation: 8.6 }, now: { endInsulation: 4.1 }, say: (d) => `${d.endInsulation} mm`, why: 'To save weight. The ends are only covers, after all.', after: 'The flame stands at both ends of the case from the first moment to the last. Behind the charge the propellant itself keeps it away for most of the burn.' },
@@ -106,7 +106,7 @@ export const FAILURES: Failure[] = [
   }),
   failure({
     key: 'summer', title: 'It worked all winter', part: 'case', page: 'motor/case-sizing', client: 'Marchbank Film Cars', from: 'Noor Castellan, effects', seed: 394, no: 5, blame: 'strength', wrong: 'wall',
-    letter: ['Five of these motors pulled our camera car between November and May, and each of them was perfect.', 'The sixth burst on the first hot afternoon of the year. The car is well and so is everybody else, and the director has it from four sides and is delighted.', 'We are less delighted. There are six motors left, and August is still to come.'],
+    letter: ['Five of these motors pulled our camera car between November and May, and each of them was perfect.', 'The sixth burst on the first hot afternoon of the year. The car is well and so is everybody else, and the director has it from four sides and is delighted.', 'We are less delighted. There are a hundred and fourteen motors left, and August is still to come.'],
     good: made('titanium', 1.3, { route: 'weld', look: 'rt', charge: 'xray' }, { caseOd: 150, insulation: 4.5, endInsulation: 6.8, grainLength: 785, port: { kind: 'star', points: 6, tipD: 98, valleyD: 51 }, throatD: 36.3, exitD: 115, propellant: 'c' }),
     changes: [
       { key: 'look', name: 'Check of the case', was: { make: { look: 'rt' } }, now: { make: { look: 'both' } }, say: looked, why: 'We never want to see a flaw again.', after: '' },
@@ -119,7 +119,7 @@ export const FAILURES: Failure[] = [
   }),
   failure({
     key: 'glass', title: 'Changed as little as possible', part: 'insulation', page: 'motor/composite-cases', client: 'Pellworth Rocket Club', from: 'Ines Halloran, secretary', seed: 5, no: 1, blame: 'insulation', wrong: 'case',
-    letter: ['Our old motor has a steel case and has never given us any trouble. It is also too heavy for two members and a ladder.', 'So we had it made with a wound glass case, and to be safe we changed as little else as we could.', 'The second one flew well and came home smelling of hot varnish, with a soft case. The club now has ten motors that it does not dare to light.'],
+    letter: ['Our old motor has a steel case and has never given us any trouble. It is also too heavy for two members and a ladder.', 'So we had it made with a wound glass case, and to be safe we changed as little else as we could.', 'The second one flew well and came home smelling of hot varnish, with a soft case. The club now has a hundred and eighteen motors that it does not dare to light.'],
     good: made('d6ac', 0.95, { route: 'weld', look: 'both', charge: 'both' }, { caseOd: 170, insulation: 2.7, endInsulation: 12.5, grainLength: 710, port: { kind: 'slots', slots: 8, coreD: 63, slotW: 8.5, slotD: 102 }, throatD: 42.3, exitD: 150, propellant: 'b', closureMat: 'ti' }),
     changes: [
       { key: 'exit', name: 'Exit of the nozzle', was: { exitD: 150 }, now: { exitD: 156.4 }, say: (d) => `${d.exitD} mm`, why: 'A little more push at no cost.', after: '' },
@@ -158,7 +158,7 @@ export function again(f: Failure, c: Change): { d: MotorDesign; shot: Shot; lost
 export function papersOf(f: Failure): [string, string][] {
   const d = f.start, m = makeOf(d), { shot, before } = fileOf(f), name = (k: Parameters<typeof choiceOf>[0]) => nameOf(choiceOf(k), d), span = before.length > 1 ? `${degrees(Math.min(...before)).replace(' °C', '')} to ${degrees(Math.max(...before))}` : before.length ? degrees(before[0]) : '';
   return [['Case', `${name('caseMat')}, ${low(ROUTES[m.route].name)}, ${d.caseOd} mm, wall ${d.wall} mm`], ['Closure', `${low(name('joint'))}, ${low(name('closureMat'))}${d.joint === 'flange' ? `, ${d.bolts!.n} bolts M${d.bolts!.size}` : ''}`], ['Insulation', `${d.insulation} mm behind the charge, ${d.endInsulation} mm at the ends`], ['Charge', `${low(chargeWords(d))}, ${low(name('propellant'))}`], ['Throat', `${d.throatD} mm, ${low(name('insert'))}`],
-    ['Made for', `${degrees(f.order.tCold).replace(' °C', '')} to ${degrees(f.order.tHot)}, a strength against bursting of ${f.order.burstFactor}, a case below ${caseLimit(d, f.order)} °C`], ['Fired', `motor ${f.no + 1} of ${f.order.qty}, at ${degrees(shot.tempC)}`], ['Before it', before.length ? `${before.length} good ${before.length === 1 ? 'one' : 'ones'}, at ${span}` : 'none of this batch']];
+    ['Made for', `${degrees(f.order.tCold).replace(' °C', '')} to ${degrees(f.order.tHot)}, a strength against bursting of ${f.order.burstFactor}, a case below ${caseLimit(d, f.order)} °C`], ['Fired', `motor ${f.no + 1} of ${f.order.qty.toLocaleString('en-GB')}, at ${degrees(shot.tempC)}`], ['Before it', before.length ? `${before.length} good ${before.length === 1 ? 'one' : 'ones'}, at ${span}` : 'none of this batch']];
 }
 
 // ---- what this browser has done ----

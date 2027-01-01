@@ -14,7 +14,7 @@ import { metalOf, type MotorDesign } from './motor.ts';
 import { bellOnly, special } from './nozzlepath.ts';
 import { plateByHand } from './nozzleset.ts';
 import { nozzlesOf } from './size.ts';
-import { BOLT_AREA, BOLT_CLASS, ELASTIC, LAYERS } from './stock.ts';
+import { BOLT_AREA, boltUts, ELASTIC, LAYERS } from './stock.ts';
 
 /** The regions of the model, for names and for the strength that counts there. */
 export const REGIONS = ['front boss', 'front dome', 'case tube', 'end ring', 'aft closure'] as const;
@@ -59,9 +59,11 @@ export function caseModel(real: MotorDesign, fine = 1, nv = 4): CaseModel {
 
   // The wall. The elements are short where it bends: round the boss, at the end of the dome and before the ring. There the
   // bending dies out over about 2.4 √(R t)
+  // In a flat dome the knuckle is tight: b, the smallest radius of the ellipse, is 12 mm at a dome of 0.35, and the elements there have to follow it (checked against a second program)
+  const b = 100 * (real.dome ?? 0.5) ** 2, knuckle = (s: number) => 0.15 * (b + Math.max(0, Math.abs(s - (at.dome - 0.6 * b)) - b));
   const wave = Math.sqrt(Ro * w.wall), spots = [at.boss, at.dome, at.ring], fillet = at.boss - 1.35 * 18, long = (s: number) => {
     if (s < at.boss) return (s < fillet ? 5 : 2) / fine; if (s > at.ring) return (thread ? 3 : 4) / fine;
-    const away = Math.min(...spots.map((p) => Math.abs(s - p))); return Math.min(away < 2.4 * wave ? Math.min(0.45 * wave * (1 + away / wave / 2), 20) : 2.4 * wave, 25) / fine;
+    const away = Math.min(...spots.map((p) => Math.abs(s - p))); return Math.min(away < 2.4 * wave ? Math.min(0.45 * wave * (1 + away / wave / 2), 20) : 2.4 * wave, 25, knuckle(s)) / fine;
   };
   const stops = [0, at.boss, at.dome, at.ring, at.full, at.end], us = [0]; for (let i = 1; i < stops.length; i++) for (const v of spread(stops[i] - stops[i - 1], (s) => long(stops[i - 1] + s)).slice(1)) us.push((stops[i - 1] + v * (stops[i] - stops[i - 1])) / at.end);
   // half of the elements across a wound end ring are in the winding and the others in the metal round it
@@ -97,7 +99,7 @@ export function caseModel(real: MotorDesign, fine = 1, nv = 4): CaseModel {
   // The joint. Its unknowns are the forces between the faces, which can only push, and the force in the bolts. The rest of
   // the model is linear, so it is solved once for each of them, and any pressure then needs only these few numbers.
   const cols: Float64Array[] = [fem.solve(load)], unit = (list: [number, number][]) => { const q = new Float64Array(n); for (const [v, f] of list) q[2 * v] += f; return q; };
-  const B = real.bolts ?? { n: 24, size: 8, cls: '10.9' }, set = boltsOf(real).find((b) => b.part === 'bolts'), area = (B.n * BOLT_AREA[B.size]) / size ** 2 / (2 * Math.PI), kb = set ? (area * 205000) / set.length : 0, F0 = 0.6 * area * BOLT_CLASS[B.cls], m = pairs.length;
+  const B = real.bolts ?? { n: 24, size: 8, cls: '10.9' }, set = boltsOf(real).find((b) => b.part === 'bolts'), area = (B.n * BOLT_AREA[B.size]) / size ** 2 / (2 * Math.PI), kb = set ? (area * 205000) / set.length : 0, F0 = 0.6 * area * boltUts(B.cls, B.size), m = pairs.length;
   const pull = (ids: number[]) => { const dia = Math.max(1.25 * (set?.dia ?? 8), w.fw / 4), near = ids.map((v): [number, number] => [v, Math.max(0, 1 - Math.abs(mesh.r[v] - pcd) / dia)]).filter((q) => q[1] > 0), a = near.reduce((t, [v, f]) => t + f * (mesh.r[v] - pcd), 0), b = near.reduce((t, [v, f]) => t + f * (mesh.r[v] - pcd) ** 2, 0), even_ = near.map(([v, f]): [number, number] => [v, f * (1 - (a / b) * (mesh.r[v] - pcd))]), all = even_.reduce((t, q) => t + q[1], 0); return even_.map(([v, f]): [number, number] => [v, f / all]); }; // spread over the washer, with its middle on the bolt circle
   const loads = thread ? [] : [...pairs.map(([a, b]) => unit([[b, 1], [a, -1]])), unit([...pull(steps(2 * nv).map((j) => ring.id(j, 2 * n2)).filter((v) => v >= 0)).map(([v, f]): [number, number] => [v, -f]), ...pull(steps(last).filter((i) => us[Math.floor(i / 2)] * at.end >= at.ring && us[Math.ceil(i / 2)] * at.end <= at.full + 0.1).map((i) => strip.id(i, 2 * nv)))])];
   for (const q of loads) cols.push(fem.solve(q));

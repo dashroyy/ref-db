@@ -23,7 +23,7 @@ test('every material has a price, and a part that is heavier costs more', () => 
 });
 
 test('a thread costs more than bolts on a wide case and less on a narrow one, in money and in days', () => {
-  const at = (od: number, joint: string) => setField(choose(SANDBOX, 'joint', joint), 'caseOd', od, true, true), more = (od: number) => costOf(at(od, 'thread'), M, 30).total - costOf(at(od, 'flange'), M, 30).total, days = (od: number, n: number) => { const of = (joint: string) => stepsOf(at(od, joint), n).find((s) => s.key === 'case')!.days; return of('thread') - of('flange'); };
+  const at = (od: number, joint: string) => setField(choose(SANDBOX, 'joint', joint), 'caseOd', od, true, true), more = (od: number) => costOf(at(od, 'thread'), M, 30).total - costOf(at(od, 'flange'), M, 30).total, days = (od: number, n: number) => { const of = (joint: string) => stepsOf(at(od, joint), 10 * n).find((s) => s.key === 'case')!.days; /* n: on each of the ten lines (version 8) */ return of('thread') - of('flange'); };
   assert.ok(more(120) < 0 && more(200) > 100 && more(300) > 3 * more(200), [120, 200, 300].map(more).join()); assert.ok(days(120, 12) > 1 && days(300, 12) > days(120, 12) + 1 && days(200, 40) > days(200, 4) + 3); assert.match(GAME_NOTE, /threads/);
 });
 

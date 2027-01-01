@@ -70,7 +70,7 @@ export interface Award { key: string; name: string; how: string; group: GroupKey
 
 const done = (s: State, code: string) => s.career.done.some((r) => r.code === code), paid = (s: State, f: (m: Money) => boolean) => s.career.done.some((r) => !!r.money?.taken && f(r.money)), n = (s: State, what: string) => s.tally[what] ?? 0;
 /** GAME: the batch that has to come through whole, the points of a call, and how near a drawn charge has to come to the curve of the day. */
-export const WHOLE = 20, CALLED = 90, NEAR = 0.03;
+export const WHOLE = 200, CALLED = 90, NEAR = 0.03;
 const a = (group: GroupKey, key: string, name: string, how: string, patch: Patch, has: (s: State) => boolean): Award => ({ key, name, how, group, patch, has });
 const FIXED: Award[] = [
   a('first', 'fired', 'Smoke test', 'Watch a firing of your motor to its end.', { shape: 'disc', art: 'fire', words: 'Smoke test' }, (s) => n(s, 'fired') > 0 || s.career.done.length > 0 || !!s.career.back?.length),
@@ -83,7 +83,7 @@ const FIXED: Award[] = [
   a('engineering', 'gold', 'Gold standard', 'Score 80 points or more on a contract.', { shape: 'shield', art: 'crown', words: '80 points', thread: '#dfb24a' }, (s) => s.career.done.some((r) => r.medal === 'gold' || r.medal === 'platinum')),
   a('engineering', 'twice', 'Twice as strong', 'Deliver a motor that can hold 2.0 × its highest pressure and is lighter than the rival’s.', { shape: 'diamond', art: 'feather', words: '2.0 ×' }, (s) => n(s, 'twice-light') > 0),
   a('engineering', 'weathers', 'All weathers', 'Deliver a motor that meets every line at −40 and +60 °C.', { shape: 'disc', art: 'mountains', words: '−40 +60' }, (s) => n(s, 'cold-hot') > 0 || MISSIONS.some((m) => wide(m.order) && done(s, m.code))),
-  a('engineering', 'clean', 'Not one lost', `Deliver a batch of ${WHOLE} motors or more without losing one.`, { shape: 'bolt', art: 'flange', words: `All ${WHOLE}` }, (s) => paid(s, (m) => m.qty >= WHOLE && m.lost === 0)),
+  a('engineering', 'clean', 'Not one lost', `Deliver a large batch, of ${WHOLE} or more, without losing a motor.`, { shape: 'bolt', art: 'flange', words: `All ${WHOLE}` }, (s) => paid(s, (m) => m.qty >= WHOLE && m.lost === 0)),
   a('engineering', 'sweep', 'Clean sweep', 'Beat the rival on weight, cost, days and failures in one contract.', { shape: 'crest', art: 'diamonds', words: 'All four' }, (s) => n(s, 'all-four') > 0),
   a('engineering', 'called', 'Called it', `Score ${CALLED} points or more with your call of a firing.`, { shape: 'gear', art: 'gauge', words: 'Called it' }, (s) => n(s, 'called') > 0),
   a('engineering', 'cause', 'Case closed', 'Lose a motor, and name the cause before the report does.', { shape: 'round', art: 'beetle', words: 'Bug found' }, (s) => s.right > 0),
@@ -222,6 +222,13 @@ export function noteSpot(v: { w: number; h: number; stage: Edges; win?: Edges | 
   }
   if (v.floor) return v.phone ? { left: 8, right: 8, top: null, bottom: 8 } : { left, right, top: null, bottom: Math.max(8, v.h - Math.min(v.floor.bottom, v.h) + gap) };
   return { left, right, top: Math.max(8, v.under + 8, Math.min(v.stage.top + gap, v.h - 160)), bottom: null };
+}
+/**
+ * On a phone a notice covered the choices that one came to read: it is nearly as wide as the page. There it stands only where it lies on nothing that can be pressed: at its usual height, or the nearest one inside
+ * `room` (the 3D picture, or the free strip beside a small window). Null where there is no such place: then it waits. `taken`: every key, row and box on the screen. Lengths in px, `top` the one it would have.
+ */
+export function clearTop(v: { top: number; tall: number; left: number; right: number; room: { top: number; bottom: number }; taken: readonly Edges[] }): number | null {
+  const free = (y: number) => y >= v.room.top && y + v.tall <= v.room.bottom && !v.taken.some((q) => q.left < v.right && q.right > v.left && q.top < y + v.tall && q.bottom > y); for (let d = 0; d < 2000; d += 8) for (const y of d ? [v.top + d, v.top - d] : [v.top]) if (free(y)) return y; return null;
 }
 /** GAME: about the height of one notice, px, before it is on the page. */
 export const NOTE_TALL = 96;

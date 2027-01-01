@@ -130,7 +130,7 @@ test('the tick leads to the edge no more: a line that is met with too little spa
   assert.ok(imp(b).is - 50 < jb.spare! && imp(a).is - 50 >= jb.spare! - 0.02, 'and the mark goes where the line has that spare');
   // the share on paper is that of the plan, within the luck of two samples
   const short = planOf(edge.d, burnBackOf(edge.d), edge.t).risk.short; assert.ok(short > 0 && jc.share / short > 0.5 && jc.share / short < 2, `${jc.share} against ${short}`);
-  const says = sayJust(jc, 12); assert.match(says, /^Met, but only just: the chance that one of the 12 motors falls short of it is (high|very high), \d+%\. Motors differ, and so do the days of the contract\. A batch like this needs about 0\.\d kN·s of spare over the limit\.$/); assert.equal(spareSays(jc), `A batch like this needs about ${(Math.ceil(jc.spare! * 10) / 10).toFixed(1)} kN·s of spare over the limit.`);
+  const says = sayJust(jc, 120); assert.match(says, /^Met, but only just: the chance that a motor in a lot of 12 falls short of it is (high|very high), \d+%\. Motors differ, and so do the days of the contract\. A batch like this needs about 0\.\d kN·s of spare over the limit\.$/); assert.equal(spareSays(jc), `A batch like this needs about ${(Math.ceil(jc.spare! * 10) / 10).toFixed(1)} kN·s of spare over the limit.`);
   assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|larger|smaller|raise|lower|increase|reduce|charge|throat|insulation/i.test(says), 'a property of the batch: no row and no direction');
   assert.equal(lineOfLoss({ key: 'short', back: 'may' }), 'impulse'); assert.equal(lineOfLoss({ key: 'heat', back: 'will' }), 'heat'); assert.equal(lineOfLoss({ key: 'flaw', back: 'will' }), null, 'a flaw is looked for on Make: no line'); assert.equal(lineOfLoss({ key: 'short', back: null }), null);
 });
@@ -144,6 +144,11 @@ test('a line on its limit does not flicker: it has one mark and one sentence on 
   const off = turnsOf(was, at(need * (1 - 3 * EDGE))); assert.ok(!off.find((q) => q.key === 'burst')!.edge); assert.deepEqual(othersOf(off, 'impulse').map((q) => q.kind), ['breaks']); assert.equal(sayFore(off).tone, 'bad');
   assert.deepEqual(othersOf(turnsOf(was, at(need * (1 + 3 * EDGE))), 'impulse'), [], 'met with room again: nothing to show'); assert.deepEqual(othersOf(turnsOf(was, was), null), []);
   assert.deepEqual(othersOf(turnsOf(was, was), null, [{ key: 'impulse' }]).map((q) => `${q.kind} ${q.t.key}`), ['just impulse']);
+});
+
+test('the forecast counts the lines as the check will: one that is a hair under its limit is missed too', () => {
+  const m = MISSIONS[0], was = checked(m.draft, m.order), now = was.map((c) => (c.key === 'burst' ? { ...c, is: c.need * (1 - 0.0013), value: '2.247', pass: false } : c.key === 'impulse' ? { ...c, is: 49.5, value: '49.5 kN·s', pass: false } : c)), t = turnsOf(was, now), says = sayFore(t);
+  assert.ok(t.find((q) => q.key === 'burst')!.edge); assert.match(says.head, new RegExp(`^Forecast: ${now.filter((c) => !c.pass).length} of ${now.length} lines would be missed$`)); assert.match(says.rest, /^, and all were met at the last check\. “Strength against bursting” stands right on its limit\./);
 });
 
 test('every line has a short name, and no two of an order are alike', () => {

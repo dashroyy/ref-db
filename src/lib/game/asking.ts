@@ -12,7 +12,7 @@ export interface Found { ways: Way[]; words: Word[]; word: boolean; near: string
 const MOST = 9;
 
 /** Small letters, and only what counts: a dot in kN·s, the degree sign and the star of c* do not keep a word from being found, and neither does the mark of a question. */
-const plain = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[·°*_]/g, '').replace(/[^\p{L}\p{N}÷.,-]+/gu, ' ').replace(/[.,÷-]+(?= |$)|(?<=^| )[.,÷-]+/g, '').replace(/\s+/g, ' ').trim();
+const plain = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[·°*_]/g, '').replace(/[^\p{L}\p{N}÷.,-]+/gu, ' ').replace(/[.,÷-]+(?= |$)/g, '').replace(/(^| )[.,÷-]+/g, '$1').replace(/\s+/g, ' ').trim();
 /** What makes a question of a word, and says nothing of what is asked. */
 const LITTLE = new Set(('a an the this that these those it its i im ive my me mine we our you your he she they their them is are was were be been am isnt arent wasnt do does did done doing dont doesnt didnt can could cant couldnt should shouldnt would will wont shall must may might of to for in into on at by with from out and or but so if than then as about ' +
   'what whats which who whose when where wheres how hows why whys please tell explain say says said mean means meaning meant want wants need needs have has had get gets getting got go goes going happen happens happened here there just really very all any some not no much many more most ever again always now let lets out up through worked im').split(' '));
@@ -53,6 +53,7 @@ const nearest = (want: string[]) => want.filter((w) => w.length > 2 && !/\d/.tes
 export function lookFor(text: string): Found {
   const q = plain(text); if (!q) return { ways: HOWTO.map((v) => v.way), words: [], word: false, near: [] };
   const raw = q.split(' '), left = raw.filter((w) => !LITTLE.has(w)), some = left.filter((w) => !WEAK.has(w)), want = some.length ? some : left.length ? left : raw; // "what do I do now" has only little words, and they are the question
+  const asked = /^what(?:s| is| does)? (?:an? |the )?(shall|should)(?: means?)?$/.exec(q); if (asked) return lookFor(asked[1]); // “what does shall mean”: only here are these two what is asked for, and not little words of a question
   for (const t of new Set([q, left.join(' '), want.join(' '), want.map(stem).join(' ')])) { if (!t) continue; const all = rank((e) => fit(t, e) + (t !== q && !some.length && e.word ? 1 : 0)); /* “how does a motor work” asks for the chapter, and not for one part */ if (all.length) return split(all, t.length < 2 && all[0].r < 1 ? 0.5 : Infinity); }
   const { many, all } = book(), stems = want.map(stem), weigh = (w: string) => { const n = many.get(w) ?? (w.length > 2 ? [...many].reduce((a, [o, c]) => a + (o.startsWith(w) ? c : 0), 0) : 0); return n ? Math.log(1 + all.length / n) : all.some((e) => e.said.has(w)) ? 2 : 0; }; // a word that nobody here has said counts nothing
   const good = rank((e) => share(stems, e, weigh)); return good.length ? split(good, 1 - 0.6 * (1 - good[0].r)) : { ways: [], words: [], word: false, near: nearest(want) };

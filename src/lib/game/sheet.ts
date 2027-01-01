@@ -3,6 +3,7 @@
 // A contract keeps two secrets, and its sheet keeps them too: the margins until the design has been checked, and the firings at the two ends of the temperature range until
 // the design has been checked and the first firing has locked the call of the player. The sheet then says what is missing, and why.
 import type { BurnBack } from '../grain.ts';
+import { reqIdOf } from './contractwords.ts';
 import { degrees, linesOf, maxExpected, type Line, type Order, type Review, type Shot } from './contract.ts';
 import { lotReport, type Fit } from './lot.ts';
 import { CHARGE_LOOKS, HIP, LOOKS, ROUTES, makeOf } from './make.ts';
@@ -23,7 +24,7 @@ export interface Fact { label: string; v: string; unit: string }
 export interface Run { tempC: number; f: Firing; act: ReturnType<typeof action>; burn: number; isp: number; vac: number }
 export interface Item { key: PartKey; no: number; name: string; stuff: string; how: string; kg: number; share: number }
 /** A line of the order. `pass`: null as long as nobody has checked it. */
-export interface Tested extends Pick<Line, 'key' | 'label' | 'limit' | 'when'> { value: string; pass: boolean | null }
+export interface Tested extends Pick<Line, 'key' | 'label' | 'limit' | 'when'> { /** The number of its requirement in the contract. */ id?: string; value: string; pass: boolean | null }
 export interface Batch { said: string; shown: string; from: number; to: number; at: number; rows: { label: string; unit: string; at: string; perK: string; scatter: string }[] }
 export interface Sheet {
   about: string; sizes: Fact[]; mass: Mass; runs: Run[]; table: { label: string; unit: string; v: string[] }[]; items: Item[]; /** The shape of the burn and the propellant. */ charge: Fact[]; made: Fact[];
@@ -123,7 +124,7 @@ const GRID_LEFT = 'The support grid is drawn, weighed and priced, and its sizes 
 export function sheetOf(a: Asked): Sheet {
   const { d, bb, order: o, sandbox, review: r } = a, temps = sandbox || (a.called && r) ? [...new Set([o.tCold, T_REF, o.tHot])].sort((p, q) => p - q) : [T_REF];
   const runs = temps.map((tempC) => runOf(d, tempC, (r && (tempC === T_REF ? r.nominal : tempC === o.tHot ? r.hot : r.cold)) || fire(d, { tempC }, bb), bb)), at20 = runs.find((q) => q.tempC === T_REF)!, mass = massOf(d, at20.f.propMass), lost = runs.filter((q) => q.f.burst);
-  const table = ROWS.map(([label, unit, of, k]) => { const n = digits(runs.map(of), k); return { label, unit, v: runs.map((q) => (q.f.burst && WHOLE.has(label) ? 'burst' : n ? fix(of(q), n) : amount(of(q)))) }; }), checks = sandbox ? [] : linesOf(o, d).map((l): Tested => { const c = r?.checks.find((q) => q.key === l.key); return { key: l.key, label: l.label, limit: l.limit, when: l.when, value: c?.value ?? '–', pass: c ? c.pass : null }; }), miss = checks.filter((c) => c.pass === false).length;
+  const table = ROWS.map(([label, unit, of, k]) => { const n = digits(runs.map(of), k); return { label, unit, v: runs.map((q) => (q.f.burst && WHOLE.has(label) ? 'burst' : n ? fix(of(q), n) : amount(of(q)))) }; }), ids = sandbox ? new Map<string, string>() : reqIdOf(o), checks = sandbox ? [] : linesOf(o, d).map((l): Tested => { const c = r?.checks.find((q) => q.key === l.key); return { key: l.key, id: ids.get(l.key), label: l.label, limit: l.limit, when: l.when, value: c?.value ?? '–', pass: c ? c.pass : null }; }), miss = checks.filter((c) => c.pass === false).length;
   return {
     about: aboutOf(d), sizes: sizesOf(d, mass), mass, runs, table, items: itemsOf(d, mass), charge: burnOf(d, bb, at20.f, sandbox || !!r), made: madeOf(d), lines: checks, strength: sandbox && r ? strengthOf(d, r) : [], batch: a.shots?.some((s) => s.result) ? batchOf(a.shots, o) : null,
     left: isLoose(d) ? [...LEFT, GRID_LEFT] : LEFT,

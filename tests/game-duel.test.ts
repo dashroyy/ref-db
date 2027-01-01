@@ -72,7 +72,7 @@ test('line by line: who is better, by how much, and gains that add up to the lea
 });
 
 test('a motor lost by chance counts as in the contract, and it is said', () => {
-  const o = first.order, a = judged(o, first.chief), kept = 0.5, b: Judged = { ...a, ended: { lost: 1, qty: a.ended.qty }, points: a.points - 5, lines: a.lines.map((l) => (l.key === 'reliability' ? { ...l, points: l.points * kept, note: `1 of ${a.ended.qty} motors was lost, and that takes 50% of these points.` } : l)) }, v = versus(a, b), r = v.rows.find((q) => q.key === 'reliability')!;
+  const o = first.order, a0 = judged(o, first.chief), a: Judged = { ...a0, ended: { lost: 0, qty: a0.ended.qty } } /* a batch in which none was lost: of the 120 of version 8 the chief's own batch loses one */, kept = 0.5, b: Judged = { ...a, ended: { lost: 1, qty: a.ended.qty }, points: a.points - 5, lines: a.lines.map((l) => (l.key === 'reliability' ? { ...l, points: l.points * kept, note: `1 of ${a.ended.qty} motors was lost, and that takes 50% of these points.` } : l)) }, v = versus(a, b), r = v.rows.find((q) => q.key === 'reliability')!;
   assert.equal(r.won, 'a'); assert.equal(r.by, '1 motor fewer lost'); assert.match(sayLuck(o, a, b, { a: 'You', b: 'Quernby' }, 'a'), new RegExp(`Quernby lost 1 of ${a.ended.qty}, and that took 50% of its points`)); assert.match(sayLuck(o, a, a, { a: 'You', b: 'Quernby' }, 'a'), /No motor was lost on either side/); assert.ok(LOST.best);
 });
 
@@ -134,7 +134,7 @@ test('an answer to the same challenge from somebody else does not open the motor
 
 test('what is as good in print can still decide, and whoever lost fewer motors has the better of the line', () => {
   const j = judged(first.order, first.chief), line = (k: string, c: object) => j.lines.map((l) => (l.key === k ? { ...l, ...c } : l)), near = { ...j, lines: line('mass', { yours: j.lines[0].yours + 0.01, points: j.lines[0].points - 0.5 }), points: j.points - 0.2 }, v = versus(j, near); assert.equal(v.rows[0].by, 'less than 0.1 kg lighter'); assert.equal(v.rows[0].won, 'a'); assert.match(sayWhy(v), /^The mass decides it: less than 0\.1 kg lighter, worth 0\.2 points\.$/);
-  const none = { ...j, lines: line('reliability', { points: 0 }) }, worse = { ...none, lines: none.lines.map((l) => (l.key === 'reliability' ? { ...l, yours: 0.2 } : l)), ended: { lost: 1, qty: j.ended.qty } }, w = versus(none, worse).rows.find((r) => r.key === 'reliability')!; assert.deepEqual([w.won, w.by, w.gain], ['a', '1 motor fewer lost', 0]);
+  const none = { ...j, lines: line('reliability', { points: 0 }), ended: { lost: 0, qty: j.ended.qty } }, worse = { ...none, lines: none.lines.map((l) => (l.key === 'reliability' ? { ...l, yours: 0.2 } : l)), ended: { lost: 1, qty: j.ended.qty } }, w = versus(none, worse).rows.find((r) => r.key === 'reliability')!; assert.deepEqual([w.won, w.by, w.gain], ['a', '1 motor fewer lost', 0]);
 });
 
 test('a forged letter is turned away, and all that a worker sends back can be sent', () => {
@@ -145,7 +145,7 @@ test('a forged letter is turned away, and all that a worker sends back can be se
 test('a link that is copied stands under “Your duels” at once', () => {
   // the line under the heading says “When you copy a link, or open one, its duel stands here”: so the copy redraws the list, and does not wait until the window is opened again
   const page = readFileSync(new URL('../src/game/duel.ts', import.meta.url), 'utf8');
-  assert.match(page, /return post\(l, o\.title, \(\) => \{ keep\(asked\(list\(\), l, old\?\.when \?\? iso\(\), o\.title\)\); then\?\.\(\); \}\);/, 'what is kept is shown');
+  assert.match(page, /return post\(l, o\.title, \(\) => \{ keep\(asked\(list\(\), l, old\?\.when \?\? iso\(\), o\.title\)\); then\?\.\(\); \}, true\);/, 'what is kept is shown');
   assert.match(page, /\.\.\.challenge\(\{ code: k, title \}, own && put\.checked \? own\.d : null, mine_\)/); assert.match(page, /mine_ = \(\) => \{ const duels = shown\(\), rows = [^;]+; yours\.replaceChildren\(/);
   assert.equal(page.split('None yet. When you copy a link, or open one, its duel stands here.').length, 2, 'said in one place');
 });

@@ -46,3 +46,13 @@ export function feet(b: Bag, at: readonly V3[], r = 0.05) { for (const [x, y, z]
 /** A round dial with a white face; its needle is the caller's. */
 export function dial(b: Bag, at: V3, r: number) { b.turned('metal', TONE.steel, [[-0.35 * r, 0], [-0.35 * r, 0.92 * r], [-0.30 * r, r], [0.10 * r, r], [0.14 * r, 0.94 * r], [0.04 * r, 0.90 * r]], at, 'z', { r: 0.22, seg: 40 }); b.turned('body', TONE.white, [[0.0, 0.92 * r], [0.0, 0]], at, 'z', { r: 0.5, seg: 40 }); }
 void circle;
+
+/** A rubber plant in a tub, about 1.7 m high: a thing that a company buys to be looked at (THINGS of lib/game/workshop.ts). It stands at the origin. */
+export function plant(b: Bag) {
+  b.turned('body', 0x6f4a35, [[0, 0.19], [0.03, 0.205], [0.40, 0.25], [0.44, 0.262], [0.47, 0.262], [0.47, 0.235]], [0, 0, 0], 'y', { r: 0.8, seg: 28 }); b.bar('body', 0x231a14, 0.232, 0.02, [0, 0.445, 0], 'y', { r: 0.95, seg: 28 });
+  const LEAF: [number, number][] = [[0, 0.012], [0.07, 0.06], [0.18, 0.085], [0.29, 0.07], [0.37, 0.03], [0.41, 0], [0.37, -0.03], [0.29, -0.07], [0.18, -0.085], [0.07, -0.06], [0, -0.012]], GREEN = [0x1e5a36, 0x266b3e, 0x1a4d30, 0x2f7a48];
+  [[0, 0.02, 1.32], [0.09, -0.05, 1.05], [-0.08, 0.06, 0.86]].forEach(([x, z, top], s) => { // three stems, each with leaves that turn round it by the golden angle and droop more the lower they are
+    b.rod('body', 0x4a3a26, [x * 0.4, 0.44, z * 0.4], [x, 0.44 + top, z], 0.017 - 0.003 * s); const n = Math.round(top / 0.12);
+    for (let i = 0; i < n; i++) { const k = (i + 1) / n, y = 0.44 + top * (0.22 + 0.78 * k), turn = 2.4 * i + 1.3 * s, up = -0.35 + 0.95 * k, size = 0.75 + 0.35 * (1 - Math.abs(k - 0.55)); b.within([x * k, y, z * k], [0, turn, 0], () => b.within([0, 0, 0], [0, 0, up], () => b.plate('body', GREEN[(i + s) % 4], LEAF.map(([p, q]): [number, number] => [p * size, q * size]), 0.006, [0.02, 0, 0], { turn: [-Math.PI / 2, 0, 0], r: 0.3, c: 0.002 }))); }
+  });
+}

@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dayOf, newCareer, rankOf, record, type Career, type Done } from '../src/lib/game/career.ts';
-import { STANDINGS, growthOf, netOf, standingOf, type Money } from '../src/lib/game/company.ts';
+import { CAPITAL, STANDINGS, growthOf, netOf, standingOf, type Money } from '../src/lib/game/company.ts';
 import { CONTRACT, linesOf } from '../src/lib/game/contract.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
-import { MOST_MOMENTS, afterBatch, knownTo, lessonOfLine, lessonOfLoss, medalAhead, momentsOf, onBench, onReturn, rankAhead, type Batch, type Loss, type Step } from '../src/lib/game/next.ts';
+import { MOST_MOMENTS, afterBatch, knownTo, lessonOfLine, lessonOfLoss, medalAhead, momentsOf, onBench, onReturn, rankAhead, todayStep, type Batch, type Loss, type Step } from '../src/lib/game/next.ts';
 import { GENERATOR, codeFor, dailyOf } from '../src/lib/game/orders.ts';
 import { readFileSync } from 'node:fs';
 import { MEDALS, medalFor } from '../src/lib/game/score.ts';
@@ -44,9 +44,9 @@ test('each lesson that a line or a loss names is there', () => {
 
 test('coming back: nothing on the same day, and one line on a later one', () => {
   const c = of(demo), back = (last: string, day = DAY, code = '0-demo', career = c) => onReturn({ last, day, career, code }); assert.equal(back(DAY), null); assert.equal(back('2026-12-31'), null, 'a clock that ran back'); assert.equal(back(''), null, 'no visit before');
-  const s = back('2026-12-29')!; assert.match(s.text, /^This contract is delivered: 41 points\. Since yesterday there is a new contract of the day\./); assert.doesNotMatch(s.text, /week/); assert.equal(s.go, 'campaign'); const w = back('2026-12-25')!; assert.match(w.text, /Since 25 December/); assert.match(w.text, /new week/);
-  const open = back('2026-12-29', DAY, 'c-1')!; assert.equal(open.go, 'daily', 'the order on the bench is not finished: only the news'); assert.equal(open.key, today); assert.doesNotMatch(open.text, /delivered/);
-  const run = of(done('2-00001', 70, { daily: '2026-12-28', when: at('2026-12-28') }), done('2-00002', 70, { daily: '2026-12-29', when: at('2026-12-29') })); assert.match(back('2026-12-29', DAY, '3-00001', run)!.text, /3 days in a row/);
+  const s = back('2026-12-29')!; assert.match(s.text, /^There is a new contract of the day since yesterday\.\nNext in the campaign: 1 of 9, “[^”]+”\.$/); assert.doesNotMatch(s.text, /week/); assert.equal(s.go, 'campaign'); assert.match(back('2026-12-28')!.text, /since 28 December\./); const w = back('2026-12-25')!; assert.match(w.text, /^New week, new contract of the day\.\n/);
+  const open = back('2026-12-29', DAY, 'c-1')!; assert.equal(open.go, 'daily', 'the order on the bench is not finished: only the news'); assert.equal(open.key, today); assert.match(open.text, /\nIt is of level \d, for [^.]+\.$/);
+  const run = of(done('2-00001', 70, { daily: '2026-12-28', when: at('2026-12-28') }), done('2-00002', 70, { daily: '2026-12-29', when: at('2026-12-29') })); assert.match(back('2026-12-29', DAY, '3-00001', run)!.text, /3 days in a row/); assert.equal(todayStep(DAY).key, today); assert.equal(todayStep(DAY).go, 'daily');
 });
 
 test('the good moments: only what is new, the best news first, and never more than three', () => {
@@ -83,10 +83,10 @@ test('the report of a batch names the next medal and the points still missing', 
 });
 
 test('the delivery that first fills the till for a machine says so, once', () => {
-  const first = done('1-aaaaa', 45, { customer: 'halden', money: money(0, 8, 14000, 12500) }), c1 = record(newCareer(), first), second = done('1-bbbbb', 45, { customer: 'corrow', money: money(0, 10, 13500, 12000) }), c2 = record(c1, second), shop = { deals: 0, cheapest: 22000 }, keys = (a: Career, b: Career, r: Done, t?: typeof shop) => momentsOf(a, b, r, r.money!, t).map((q) => q.key);
-  assert.equal(netOf(first.money!), 12000); assert.ok(!keys(newCareer(), c1, first, shop).includes('machine'), '£12,000 is not enough yet'); const told = momentsOf(c1, c2, second, second.money!, shop).find((q) => q.key === 'machine')!; assert.ok(told, 'with £27,000 it is'); assert.match(told.head, /^There is money for a first machine\.$/); assert.match(told.text, /^£27,000 in hand\. Contracts, Company, Workshop: /);
-  const third = done('1-ccccc', 45, { customer: 'quillon', money: money(0, 10, 12100, 12000) }), c3 = record(c2, third); assert.ok(!keys(c2, c3, third, shop).includes('machine'), 'not a second time'); assert.ok(!keys(c1, c2, second, { deals: 1, cheapest: 22000 }).includes('machine'), 'not for who has dealt in machines'); assert.ok(!keys(c1, c2, second).includes('machine'), 'and not where the page knows no workshop');
-  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /momentsOf\(past, career, done, money, \{ deals: shop\(\)\.all\.deals\.length, cheapest: Math\.min\(\.\.\.MACHINES\.map\(\(m\) => m\.price\)\) \}\)/);
+  const first = done('1-aaaaa', 45, { customer: 'halden', money: money(0, 8, 14000, 12500) }), c1 = record(newCareer(), first), second = done('1-bbbbb', 45, { customer: 'corrow', money: money(0, 10, 13500, 12000) }), c2 = record(c1, second), shop = { deals: 0, cheapest: CAPITAL + 22000 /* dearer than what a company starts with */ }, keys = (a: Career, b: Career, r: Done, t?: typeof shop) => momentsOf(a, b, r, r.money!, t).map((q) => q.key);
+  assert.equal(netOf(first.money!), 12000); assert.ok(!keys(newCareer(), c1, first, shop).includes('machine'), '£12,000 is not enough yet'); const told = momentsOf(c1, c2, second, second.money!, shop).find((q) => q.key === 'machine')!; assert.ok(told, 'with £27,000 it is'); assert.match(told.head, /^There is money for a first machine\.$/); assert.match(told.text, /^£527,000 in hand\. Contracts, Company, Workshop: /);
+  const third = done('1-ccccc', 45, { customer: 'quillon', money: money(0, 10, 12100, 12000) }), c3 = record(c2, third); assert.ok(!keys(c2, c3, third, shop).includes('machine'), 'not a second time'); assert.ok(!keys(c1, c2, second, { deals: 1, cheapest: CAPITAL + 22000 }).includes('machine'), 'not for who has dealt in machines'); assert.ok(!keys(c1, c2, second).includes('machine'), 'and not where the page knows no workshop');
+  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /momentsOf\(past, career, done, money, \{ deals: shop\(\)\.all\.deals\.length, cheapest: Math\.min\(\.\.\.MACHINES\.map\(\(m\) => m\.price\)\), other: firm\(\)\.beside\(\) \}\)/);
 });
 
 test('a delivered contract on the bench says what it brought and what follows, not only “Not checked yet”', () => {

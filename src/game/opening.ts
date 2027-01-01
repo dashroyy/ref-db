@@ -6,6 +6,7 @@
 import { h } from './dom.ts';
 import { label } from './icons.ts';
 import { makePlayer } from './scene.ts';
+import { SAFETY } from '../lib/game/problem.ts';
 import { PARTS, SECONDS, openScene } from './scenes/open.ts';
 import { phone } from './size.ts';
 
@@ -13,7 +14,7 @@ import { phone } from './size.ts';
 export function makeOpening(closed: (first: boolean, works: boolean) => void) {
   const still = matchMedia('(prefers-reduced-motion: reduce)'), sheet = h('div', { className: 'film-p' }), title = h('h2', { id: 'film-t' }), text = h('p', {}), run = h('button', { type: 'button', className: 'quiet' }), go = h('button', { type: 'button', id: 'b-film' }), how = h('button', { type: 'button', id: 'b-film-how', hidden: true }, h('span', {}, 'First: how a motor works'), h('small', {}, 'Six pictures, about 2 minutes'));
   const fills = PARTS.map(() => h('i')), parts = PARTS.map((q, i) => h('button', { type: 'button', title: `Go to: ${q.title}`, onclick: () => jump(i) }, h('span', {}, q.title), h('b', { 'aria-hidden': 'true' }, fills[i])));
-  const box = h('dialog', { id: 'film', 'aria-labelledby': 'film-t' }, sheet, h('div', { className: 'film-b' }, h('div', { className: 'film-w', role: 'status' }, title, text), h('div', { className: 'film-k' }, run, how, go), h('div', { className: 'film-l', role: 'group', 'aria-label': 'Parts of the opening' }, ...parts))); document.body.append(box);
+  const safe = h('p', { className: 'film-safe', textContent: SAFETY }), box = h('dialog', { id: 'film', 'aria-labelledby': 'film-t' }, sheet, h('div', { className: 'film-b' }, h('div', { className: 'film-w', role: 'status' }, title, text), h('div', { className: 'film-k' }, run, how, go), h('div', { className: 'film-l', role: 'group', 'aria-label': 'Parts of the opening' }, ...parts), safe)); /* said once, on a first visit, in the window that is there anyway */ document.body.append(box);
   let play: ReturnType<typeof makePlayer> | null = null, part = -1, first = false, stopped = false, ended = false, toWorks = false;
   const end = (i: number) => PARTS[i + 1]?.at ?? SECONDS, last = PARTS.length - 1;
   const tell = (t: number) => {
@@ -28,6 +29,6 @@ export function makeOpening(closed: (first: boolean, works: boolean) => void) {
   box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'ArrowRight' && part < last) jump(part + 1); else if (e.key === 'ArrowLeft') jump(Math.max(0, part - 1)); else if (e.key === ' ' && e.target === box) { e.preventDefault(); run.click(); } });
   return {
     get on() { return box.open; },
-    open(v = false) { first = v; stopped = ended = toWorks = false; part = -1; box.showModal(); play = makePlayer(sheet, openScene(phone()), { loop: false, on: tell }); if (still.matches) play.seek(PARTS[0].still); keys(); (still.matches ? run : go).focus({ preventScroll: true }); },
+    open(v = false) { first = v; safe.hidden = !v; stopped = ended = toWorks = false; part = -1; box.showModal(); play = makePlayer(sheet, openScene(phone()), { loop: false, on: tell }); if (still.matches) play.seek(PARTS[0].still); keys(); (still.matches ? run : go).focus({ preventScroll: true }); },
   };
 }

@@ -25,13 +25,13 @@ import Problems from '../../../components/Problems.astro';
 The case is usually the heaviest inert part of a solid motor. Each kilogram of case is a kilogram of propellant that the
 motor cannot carry. The **propellant mass fraction** (propellant mass divided by total motor mass) is the hardware
 parameter with the largest effect on performance. Thus case sizing is a balance. The case must be light enough to give
-performance. It must also be strong enough to never fail, because there is no leak warning and there is an energetic
-payload inside.
+performance. It must also be strong enough to never fail. A thin case of high-strength metal can burst with no leak as a
+warning, and it is full of propellant.
 
 ## The intuition: why cylinders split lengthwise
 
 <Analogy title="A sausage in a hot pan">
-  Overcooked sausages and frozen water pipes always split **along their length**, never around their circumference.
+  Overcooked sausages and frozen water pipes split **along their length**, almost never around their circumference.
   This is not a weakness in the skin. It is geometry. The force that tries to open a lengthwise seam increases with the
   *diameter*. The force that tries to pull the end off increases with the end *area*, and the full circumference
   resists it. The calculation shows that the lengthwise seam has exactly two times the stress.
@@ -115,6 +115,29 @@ If the proof pressure is more than $\sigma_y/\sqrt{3}$, the bore yields in any w
 
 </Adv>
 
+## After the first yield
+
+Below its yield strength, the metal of a case is almost fully elastic: it returns to its size when the pressure goes.
+Above its yield strength, a part of the strain stays. This part is the **plastic strain**. A plastic strain of 1% means
+that 100 mm of metal stays 101 mm long. The yield strength in a data sheet is the stress that leaves 0.2%, so the first
+small plastic strain comes a little below it.
+
+**First yield is not burst.** Where a dome joins the cylinder, the wall bends, and the stress is highest at one face.
+That face yields first. The metal next to it is still elastic and takes more of the load. Thus a small yielded zone in a
+ductile metal does not usually decide the burst pressure.
+
+**The plain cylinder is different.** Away from its ends, the full thickness has almost the same stress. If that wall
+yields, no other metal can take the load. The diameter then grows and the wall becomes thinner. In a high-strength
+steel, whose yield strength is near its UTS, the burst pressure is then near.
+
+**A plastic strain at a junction is still important.** It uses a part of the ductility of the metal, and a flaw can grow
+there at each pressure cycle. A metal with low toughness can break at a flaw before the wall yields. Thus do the
+fracture check of the next section also.
+
+In the [design game](../../game/), set the menu Show to Plastic strain (FEA) and increase the pressure. You can see
+where a case yields first, and the pressure at which the full cylinder yields. To read such a picture correctly, see
+[How to read a plastic result](../../verify/fea-and-test/#how-to-read-a-plastic-result).
+
 ## Leak before break
 
 A case can fail in two ways. In **leak before break**, a crack grows through the wall, releases gas, and somebody
@@ -192,8 +215,9 @@ example only. Push **Load worked example** in the calculator to load these input
 
 - **Junctions between dome and cylinder.** A cylinder and a dome at the same pressure try to grow by different
   amounts. When they are forced to match, local bending occurs, which can increase the stress to much more than the
-  membrane values. A 2:1 ellipsoidal head also has a **compressive hoop stress** in its knuckle, which can buckle thin
-  heads.
+  membrane values. [Hand calculations](../../fundamentals/hand-calcs/#thin-shells) gives the bending stress at a wall
+  that is held at its edge. A 2:1 ellipsoidal head also has a **compressive hoop stress** in its knuckle, which can
+  buckle thin heads.
 - **Closures, bosses and joints.** Load paths concentrate at polar bosses, bolted or pinned closure joints, clevis
   joints and skirt attachments. These need their own analysis (usually FEA). See
   [Load paths & joints](../../joints/load-paths/), and [Case closures](../closures/) for the closure joint.

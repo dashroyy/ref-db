@@ -49,7 +49,7 @@ export async function startSearch(el: HTMLElement) {
     text = hits.length ? `<div role="group" aria-label="In the text"><p class="f-h" aria-hidden="true">In the text <span class="n">${res!.results.length} ${res!.results.length === 1 ? 'page' : 'pages'}</span></p>${hits.map((h, i) => { const s = best(h), title = h.meta.title ?? ''; return option(`t${i}`, { ico: 'file-text', href: s?.url ?? h.url, t: esc(title) + (s && s.title !== title && s.url.includes('#') ? ` <span class="k">${esc(s.title)}</span>` : ''), s: s?.excerpt ?? h.excerpt }); }).join('')}${res!.results.length > more ? `<div class="f-r" role="option" id="find-more" data-more aria-selected="false" tabindex="-1"><span></span><span class="t">Show more pages</span></div>` : ''}</div>`
       : found.length ? '' : `<p class="f-none">Nothing for “${esc(q)}”. Try one word, a symbol, or a size such as M10. The <a href="${base}start/calculators/">list of calculators</a> and the <a href="${base}start/site-map/">site map</a> show everything there is.</p>`;
     draw(true);
-    const n = found.length + hits.length; say.textContent = n ? `${found.length} ${found.length === 1 ? 'answer' : 'answers'}, ${res?.results.length ?? 0} pages` : 'No results';
+    const n = found.length + hits.length; say.textContent = n ? `${found.length} ${found.length === 1 ? 'answer' : 'answers'}, ${res?.results.length ?? 0} ${res?.results.length === 1 ? 'page' : 'pages'}` : 'No results';
   }
 
   input.addEventListener('input', () => {

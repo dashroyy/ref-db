@@ -2,7 +2,7 @@
 // the page on insulation). Each curve is the share of the strength at room temperature, tested AT the temperature, with straight lines between its points, and says
 // where it is from and how long the metal was hot before the test. A motor case is hot for seconds to minutes, so a curve for 30 minutes is taken where there is one: age-hardened
 // aluminium loses much more in 100 hours. Screening only: a design takes the allowable of its own alloy, temper and time.
-// The game still has its older curves (RETENTION in allowables.ts), because these ones would move its contracts. tests/in-step.test.ts names what differs.
+// The game judges its hot cases by the same table since version 8 of its contracts (strengthLeft in game/hotwall.ts); tests/in-step.test.ts holds the two together.
 
 export type Curve = [temp: number, share: number][];
 /** `u`: ultimate strength. `y`: yield strength, where the source gives one; without it the yield is taken to fall as the ultimate does. `soak`: time at temperature before the test. */
@@ -50,5 +50,7 @@ export function hotShare(key: string, T: number, of: 'u' | 'y' = 'u'): number {
   for (let i = 1; i < c.length; i++) if (T <= c[i][0]) { const [t0, f0] = c[i - 1], [t1, f1] = c[i]; return f0 + ((f1 - f0) * (T - t0)) / (t1 - t0); }
   return NaN;
 }
+/** The points of a curve, and whether it has a source. */
+export const curveOf = (key: string, of: 'u' | 'y' = 'u'): { points: Curve; sourced: boolean } => { const q = HOT_STRENGTH[key]; return { points: (q && (of === 'y' ? q.y : q.u)) ?? q?.u ?? NO_SOURCE[key] ?? [], sourced: !!q }; };
 /** The last share of a curve, for a chart that has to put every material somewhere. */
 export const lastShare = (key: string, of: 'u' | 'y' = 'u'): number => { const q = HOT_STRENGTH[key], c = (q && (of === 'y' ? q.y : q.u)) ?? q?.u ?? NO_SOURCE[key]; return c ? c[c.length - 1][1] : 1; };

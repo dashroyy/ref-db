@@ -2,7 +2,7 @@
 // The page (src/game/flyoff.ts), the cut scene (src/game/flyoffscene.ts) and the service (service/src/flyoff.ts) all read these rules, so that neither takes the other's word. Pure: no page, no store, no clock.
 // The rocket carries instruments and nothing else. Companies, rivals and motors are invented; £ and prizes are game values.
 //
-//   Week      classOf(week): the class of a week (case diameter, greatest length, greatest loaded mass) and its test rocket. orderOf(class): the same as the lines of a contract, for the checks
+//   Week      classOf(week): the class of a week (case diameter, greatest length, greatest loaded mass) and its test rocket. orderOf(class): the same as the lines of a contract, for the checks. asksOf(class): the same as numbered requirements, for the card
 //   Entry     checkSteps(class, design): may this motor be entered, line by line, and how it would fly. A motor passes every check that a contract's motor passes, or it is not entered
 //   Flight    fly(push, rocket): height and speed over time, the moment the motor is spent, the greatest height. flightOf(...): the same from a firing of the game. heightAt, speedAt: read a flight
 //   Field     RIVALS, rivalSteps(class): seven invented firms with motors of three strengths. fieldOf(entries, rivals): the companies, filled up to eight. ranked(rows): the order, with ties. stageOf(...): the eight of the cut scene
@@ -20,8 +20,9 @@
 // Left out: the thrust that a nozzle gains in thin air; the rise of drag near the speed of sound; wind, the rail, and any turn away from straight up; the weakening of gravity with height (1% at 32 km);
 // the heating of the nose. So a height here is good for telling two motors apart, and it is not a prediction for a real rocket.
 
-import { weekOf } from './company.ts';
+import { TENFOLD, weekOf } from './company.ts';
 import { CONTRACT, bidOf, burnBackOf, idOf, readDesign, reviewSteps, toContract, type Check, type Order, type Review } from './contract.ts';
+import { letterOf, type Demand } from './contractwords.ts';
 import { PROOFS, stream } from './make.ts';
 import { readMark, type Mark } from './mark.ts';
 import type { Firing, MotorDesign } from './motor.ts';
@@ -113,9 +114,16 @@ export function classOf(week: string): FlyClass {
 /** GAME: what the checks ask of every motor, as a contract does: it holds 1.5 × its highest pressure, its case stays under 180 °C, and it is checked for a day at 0 °C and one at +40 °C. */
 export const ASKS = { burstFactor: 1.5, tCase: 180, tCold: 0, tHot: 40 };
 /** The class as the lines of a contract, so that a motor for the fly-off is checked by the same checks, and so that nothing is allowed here that no contract allows. It has no customer and no rival: nothing of it is ever scored. */
-export const orderOf = (c: FlyClass): Order => ({ ...CONTRACT, code: `f-${c.week}`, seed: c.seed, level: 1, title: 'Weekly fly-off', text: [], why: undefined, od: c.od, qty: 8, ...ASKS, impulse: c.least, areaRatio: 9, extra: [{ key: 'length', limit: c.length }] });
-/** The two sentences of the card: what to design, and what wins. */
-export const sayClass = (c: FlyClass) => [`Design a motor with a case of ${c.od} mm, at most ${c.length.toLocaleString('en-GB')} mm long and ${c.mass} kg when loaded.`, 'Every motor carries the same test rocket straight up, and the highest flight wins.'];
+export const orderOf = (c: FlyClass): Order => ({ ...CONTRACT, code: `f-${c.week}`, seed: c.seed, level: 1, title: 'Weekly fly-off', text: [], why: undefined, od: c.od, qty: 80, ...ASKS, impulse: c.least, areaRatio: 9, extra: [{ key: 'length', limit: c.length }] });
+/** One requirement of the class, in the form of a contract's: `key` is that of its line in the check. */
+export type FlyDemand = Pick<Demand, 'id' | 'name' | 'shall' | 'why'> & { key: string };
+/** The class in the form of a requirement document: what a motor shall do to be entered, in the words of a contract (contractwords.ts) and in the order of a contract, with the greatest mass, which only the fly-off asks for. */
+export function asksOf(c: FlyClass): FlyDemand[] {
+  const all = letterOf({ ...orderOf(c), why: { fits: 'the test rocket' } }).must.filter((d) => d.key !== 'count').flatMap(({ key, name, shall, why }) => [{ key: key === 'fits' ? 'od' : (key as string), name, shall, why }, ...(key === 'length' ? [{ key: 'mass', name: 'Weight when loaded', shall: `The motor shall weigh at most ${c.mass}\u00a0kg when loaded.`, why: 'to keep the contest fair' }] : [])]);
+  return all.map((d, i) => ({ id: `R${i + 1}`, ...d }));
+}
+/** The two sentences of the card: what every motor does, and the goal that wins. */
+export const sayClass = (c: FlyClass) => [`Every motor carries the same test rocket of ${c.rocket.mass}\u00a0kg straight up.`, 'The motor should take it as high as possible: the highest flight wins.'];
 
 // ---- may it be entered, and how would it fly ----
 
@@ -291,7 +299,7 @@ export interface Opened { kind: 'colours' | 'rim'; key: string; name: string }
 /** GAME: the colour pairs of the fly-off: the first and the second colour of a logo, #rrggbb. They are colours of a player's own, which every page and the service have always drawn. */
 export const PAIRS: Record<string, { name: string; one: string; two: string }> = { 'white-gold': { name: 'White and gold', one: '#f3f1ea', two: '#b8891f' }, 'black-gold': { name: 'Black and gold', one: '#1b1e20', two: '#d4a936' }, 'champion-red': { name: 'Champion’s red', one: '#a3121e', two: '#e9c46a' } };
 /** GAME: the prize money of the first three, £; what the first three open; and what the winner opens on top of it. */
-export const PRIZES = [25_000, 10_000, 5_000];
+export const PRIZES = [250_000, 100_000, 50_000]; // ten times those before version 8 of the contracts, as all money is
 export const PODIUM_OPENS: Opened[] = [{ kind: 'colours', key: 'white-gold', name: PAIRS['white-gold'].name }];
 export const WINNER_OPENS: Opened[] = [{ kind: 'colours', key: 'black-gold', name: PAIRS['black-gold'].name }, { kind: 'colours', key: 'champion-red', name: PAIRS['champion-red'].name }, { kind: 'rim', key: 'laurel', name: 'Laurel wreath' }, { kind: 'rim', key: 'stars', name: 'Ring of stars' }, { kind: 'rim', key: 'ribbon', name: 'Champion’s ribbon' }];
 /** What a place in a final brings. Everyone who entered gets the patch of the fly-off; the first three get money and a pair of colours; the winner gets the trophy and the rest. */
@@ -319,7 +327,7 @@ const readRow = (v: unknown): KeptRow | null => { const o = (v && typeof v === '
 export function readStore(textIn: string | null | undefined): Store {
   let v: unknown; try { v = JSON.parse(textIn ?? ''); } catch { v = null; } const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>, e = (o.entry && typeof o.entry === 'object' ? o.entry : null) as Record<string, unknown> | null, whole = (q: unknown, most: number) => (typeof q === 'number' && Number.isFinite(q) && q >= 0 && q <= most ? Math.round(q) : -1);
   const entry: Entry | null = e && isWeek(e.week) && typeof e.code === 'string' && /^[\w-]{1,4000}$/.test(e.code) && whole(e.at, 2.5e14) >= 0 ? { week: e.week, code: e.code, at: whole(e.at, 2.5e14), ...(e.sent === true ? { sent: true as const } : {}), top: Math.max(0, whole(e.top, 5e6)) } : null, finals: Final[] = [];
-  for (const q of Array.isArray(o.finals) ? o.finals.slice(0, 200) : []) { const f = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, place = whole(f.place, 1e6), of = whole(f.of, 1e6), top = whole(f.top, 5e6), prize = whole(f.prize, 1e7); if (!isWeek(f.week) || place < 1 || of < place || top < 0 || prize < 0 || finals.some((x) => x.week === f.week)) continue; finals.push({ week: f.week, place, of, top, prize: prize === rewardOf(place).prize ? prize : 0, rows: (Array.isArray(f.rows) ? f.rows.slice(0, FIELD) : []).flatMap((r) => readRow(r) ?? []), ...(f.seen === true ? { seen: true as const } : {}) }); }
+  for (const q of Array.isArray(o.finals) ? o.finals.slice(0, 200) : []) { const f = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, place = whole(f.place, 1e6), of = whole(f.of, 1e6), top = whole(f.top, 5e6), prize = whole(f.prize, 1e7); if (!isWeek(f.week) || place < 1 || of < place || top < 0 || prize < 0 || finals.some((x) => x.week === f.week)) continue; finals.push({ week: f.week, place, of, top, prize: prize === rewardOf(place).prize || TENFOLD * prize === rewardOf(place).prize ? rewardOf(place).prize : 0, /* a prize from before version 8 was a tenth of it, and is read as today's */ rows: (Array.isArray(f.rows) ? f.rows.slice(0, FIELD) : []).flatMap((r) => readRow(r) ?? []), ...(f.seen === true ? { seen: true as const } : {}) }); }
   return { key: /^[0-9a-f]{32}$/.test(text(o.key, 32)) ? text(o.key, 32) : '', entry, finals: finals.sort((a, b) => (a.week < b.week ? 1 : -1)).slice(0, KEPT_FINALS) };
 }
 /** The store as text. The rockets of the last few finals are kept for a replay; older finals keep their place and their prize. */
@@ -364,4 +372,4 @@ export function readListing(v: unknown): Listing | null {
 /** The rows of a listing as rows of a field. `tag`: of this browser, whose row is marked as its own. */
 export const sentRows = (l: Listing, tag: string): Row[] => [...l.rows, ...(l.mine && !l.rows.some((r) => r.tag === l.mine!.tag) ? [l.mine] : [])].map((r) => ({ id: r.tag, name: r.name, mark: r.mark, flight: r.flight, at: r.at, ...(r.tag === tag ? { own: true as const } : {}) }));
 /** GAME: how often a browser, a line of the network and everyone together may enter or replace a motor in one day. A motor is checked and flown by the service each time, which takes it a moment. */
-export const A_DAY = { browser: 12, line: 40, all: 4000 };
+export const A_DAY = { browser: 12, line: 150, all: 3000 };

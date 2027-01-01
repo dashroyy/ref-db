@@ -8,7 +8,7 @@
 // The first look of all counts what was done before there were achievements: quietly, with one notice for all of it. After that each new one gets a notice of its own, in a corner, for a few seconds.
 // A notice never lies on a count or a firing: it waits until that is over, and one that is up goes at once and comes again afterwards. No more than two are up, and the strip that says what to do next is never covered.
 
-import { AWARDS, AWARDS_KEY, GROUPS, NOTE_S, STATE_KEYS, grant, heldText, hotNow, mayShow, mostNotes, NOTE_TALL, noPlace, noteSpot, roomTall, waitsForReport, notesOf, readHeld, sayDay, sayHeld, stateOf, type Award, type Held, type Note } from '../lib/game/awards.ts';
+import { AWARDS, AWARDS_KEY, GROUPS, NOTE_S, STATE_KEYS, grant, heldText, hotNow, mayShow, mostNotes, NOTE_TALL, noPlace, clearTop, noteSpot, roomTall, waitsForReport, notesOf, readHeld, sayDay, sayHeld, stateOf, type Award, type Held, type Note } from '../lib/game/awards.ts';
 import { BOX, blankOf, patchOf } from '../lib/game/awardpatch.ts';
 import { dayOf } from '../lib/game/career.ts';
 import { EGG_KEY, TALLY_KEY } from '../lib/game/eggs.ts';
@@ -69,7 +69,7 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || do
 /** A count, a firing or the firing of a batch has the picture. */
 const hot = () => { const rack = document.getElementById('batch'); return hotNow(document.body.dataset, rack && { hidden: rack.hidden, done: rack.dataset.done }) || covered(); }; // or what the player has just opened leaves no place for a notice: then it waits as well
 /** What the player has just opened leaves no place for a notice (noPlace): a window that fills the page, and on a phone the list of Settings or a list of options. */
-const covered = () => { const win = topWindow(), strip = document.getElementById('path'); return waitsForReport({ phone: phone(), report: !!reportUp(), room: roomSeen() }) || noPlace({ h: innerHeight, under: strip && !strip.hidden ? strip.getBoundingClientRect().bottom : 0, tall: Math.max(NOTE_TALL, stack?.getBoundingClientRect().height ?? 0), phone: phone(), win: win?.getBoundingClientRect(), settings: !!document.getElementById('settings')?.hasAttribute('open'), list: !!document.body.dataset.pick }); }; // or, on a phone, the report of a batch is being read and its room for the notices is not in sight yet
+const covered = () => { const win = topWindow(), strip = document.getElementById('path'); return waitsForReport({ phone: phone(), report: !!reportUp(), room: roomSeen() }) || noPlace({ h: innerHeight, under: strip && !strip.hidden ? strip.getBoundingClientRect().bottom : 0, tall: Math.max(NOTE_TALL, stack?.getBoundingClientRect().height ?? 0), phone: phone(), win: win?.getBoundingClientRect(), settings: !!document.getElementById('settings')?.hasAttribute('open'), list: !!document.body.dataset.pick }) || (phone() && !reportUp() && clear() === null); }; // or, on a phone, the report of a batch is being read and its room for the notices is not in sight yet
 /** The report of a batch, when it is on the page, and its room for the notices on a phone (waitsForReport): a band at its end, there while a notice waits or is up, and gone with the report. */
 const reportUp = () => { const rack = document.getElementById('batch'); return rack && !rack.hidden && rack.dataset.done === 'yes' ? rack : null; };
 let room: HTMLElement | null = null;
@@ -78,10 +78,18 @@ const roomSeen = () => { const e = roomFor(); if (!e) return false; const r = e.
 function tell(n: Note) { waiting.push(n); pump(); }
 /** Where the notices stand (noteSpot of lib/game/awards.ts): in the corner of the 3D picture, under the strip that says what to do; beside a small window, and in the lower corner of one that fills the page; under the rack while the report of a batch is on the page. */
 const topWindow = () => [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop() ?? null;
+/** On a phone: the height at which the notices lie on nothing that can be pressed (clearTop), or null. */
+const KEYS = "button, a[href], input, select, summary, textarea, [role='button'], [data-say]";
+const clear = () => {
+  const win = topWindow(), strip = document.getElementById('path'), under = strip && !strip.hidden ? strip.getBoundingClientRect().bottom : 0, stage = (document.getElementById('stage') ?? document.body).getBoundingClientRect(), tall = Math.max(NOTE_TALL, stack?.getBoundingClientRect().height ?? 0), at = noteSpot({ w: innerWidth, h: innerHeight, stage, win: win?.getBoundingClientRect(), under, phone: true, tall });
+  const top = at.top ?? innerHeight - at.bottom! - tall, left = at.left ?? 8, right = innerWidth - at.right, end = innerHeight - 8, room = win ? { top: Math.max(8, under), bottom: end } : { top: Math.max(8, under, stage.top), bottom: Math.min(end, stage.bottom) };
+  const taken = [...document.querySelectorAll<HTMLElement>(KEYS)].filter((e) => !stack?.contains(e) && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && (!win || win.contains(e))).map((e) => e.getBoundingClientRect()); return clearTop({ top, tall, left, right, room, taken: win ? [...taken, win.getBoundingClientRect()] : taken });
+};
 function place() {
   if (!stack) return; const win = topWindow(), strip = document.getElementById('path'), rack = document.getElementById('batch'), floor = rack && !rack.hidden && rack.dataset.done === 'yes' ? rack.querySelector('.floor') : null, s = stack.style, px = (v: number | null) => (v === null ? 'auto' : `${v}px`);
   const at = noteSpot({ w: innerWidth, h: innerHeight, stage: (document.getElementById('stage') ?? document.body).getBoundingClientRect(), win: win?.getBoundingClientRect(), floor: floor?.getBoundingClientRect(), under: strip && !strip.hidden ? strip.getBoundingClientRect().bottom : 0, phone: phone(), tall: stack.getBoundingClientRect().height });
   s.left = px(at.left); s.right = px(at.right); s.top = px(at.top); s.bottom = px(at.bottom);
+  if (phone() && !reportUp()) { const top = clear(); if (top !== null) { s.top = px(top); s.bottom = 'auto'; } } // on nothing that can be pressed
   if (room?.isConnected && phone()) { s.top = px(room.getBoundingClientRect().top + 8); s.bottom = 'auto'; } // on a phone, in the room at the end of the report
 }
 function show(note: Note) {

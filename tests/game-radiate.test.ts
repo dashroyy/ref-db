@@ -1,9 +1,10 @@
 // Emissivity: the light of hot parts, and what an infrared camera makes of them (src/lib/game/radiate.ts), against Planck's law and against the page of the site.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { BANDS, BURNT, CHARRED, END_SKIN, GLOW_AT, HOT_SKIN, KNEE, LINER_SKIN, NIT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, SOURCES, SURFACES, TEMPER, WHITE, cavity, changed, emissivity, fromBand, glow, inBand, openTo, openingOf, reads, shoulder, skinsOf, slopeFor, temperOf, type Skin } from '../src/lib/game/radiate.ts';
-import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS } from '../src/lib/game/stock.ts';
+import { readFileSync, readdirSync } from 'node:fs';
+import { BANDS, BURNT, CHARRED, END_SKIN, GLOW_AT, CASE_SKIN, HOT_SKIN, KNEE, LINER_SKIN, MARKS, NIT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, SOURCES, SURFACES, TEMPER, WHITE, cavity, changed, emissivity, fromBand, glow, inBand, openTo, openingOf, reads, routeOf, seenAs, shoulder, skinsOf, slopeFor, surfaceOf, temperOf, type Skin } from '../src/lib/game/radiate.ts';
+import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, familyOf } from '../src/lib/game/stock.ts';
+import { ROUTES, addedFor, makeOf, routesFor, setMake, type RouteKey } from '../src/lib/game/make.ts';
 import { LOOK_MOTOR, type MotorDesign } from '../src/lib/game/motor.ts';
 
 const text = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'), near = (a: number, b: number, by: number, say = '') => assert.ok(Math.abs(a - b) <= by, `${say} ${a} is not within ${by} of ${b}`);
@@ -28,11 +29,33 @@ test('the glow follows Planck’s law for red light and for its brightness', () 
 });
 
 test('every material of the lists has its own surface, and a metal has that of its family', () => {
-  for (const [list, skins] of [[{ ...INSERTS, ...CONES }, HOT_SKIN], [CLOSURES, END_SKIN], [INSULATION, LINER_SKIN]] as const) assert.deepEqual(Object.keys(skins).sort(), Object.keys(list).sort());
+  for (const [list, skins] of [[CASE_METALS, CASE_SKIN], [{ ...INSERTS, ...CONES }, HOT_SKIN], [CLOSURES, END_SKIN], [INSULATION, LINER_SKIN]] as const) assert.deepEqual(Object.keys(skins).sort(), Object.keys(list).sort());
   for (const [k, m] of Object.entries({ ...INSERTS, ...CONES })) assert.equal(SURFACES[HOT_SKIN[k]].metal, m.look === 'metal', k);
   for (const [k, m] of Object.entries(CLOSURES)) assert.equal(END_SKIN[k], m.heat.rho < 2000 ? 'mg' : m.heat.rho < 3000 ? 'al' : m.heat.rho < 5000 ? 'ti' : 'steel', k);
   assert.equal(skinsOf({ ...LOOK_MOTOR, caseMat: 'ph174' }).case, 'ss'); assert.equal(skinsOf({ ...LOOK_MOTOR, caseMat: 'mg' }).case, 'mg'); assert.equal(skinsOf({ ...LOOK_MOTOR, caseMat: 't800' }).case, 'wound');
   const [a, b] = temperOf('ss'); near(a + b * 290, 215, 3, 'the first straw of stainless steel'); near(a + b * 600, 320, 3, 'and its blue');
+});
+
+test('no part borrows the surface of another material: every choice of the game gives the surface of that choice, for every part that it makes', () => {
+  const of = (o: Partial<MotorDesign>) => skinsOf({ ...LOOK_MOTOR, ...o });
+  for (const k of Object.keys(CASE_METALS)) { const fam = familyOf(k), s = of({ caseMat: k }).case; assert.equal(s, CASE_SKIN[k], k); const good: Record<string, Skin[]> = { steel: ['steel', 'furnace'], al: ['al', 'alcoat'], ss: ['ss'], ti: ['ti'], ni: ['ni'], mg: ['mg'], wound: ['wound'] }; assert.ok(good[fam].includes(s), `${k}: ${s} is not of its family`); }
+  for (const k of Object.keys(CLOSURES)) assert.equal(of({ closureMat: k }).closure, END_SKIN[k], k); for (const k of Object.keys(INSULATION)) assert.equal(of({ insul: k }).insulation, LINER_SKIN[k], k); for (const k of Object.keys(INSERTS)) assert.equal(of({ insert: k }).insert, HOT_SKIN[k], k);
+  for (const k of Object.keys(CONES)) { const q = of({ coneMat: k }); assert.equal(q.cone, HOT_SKIN[k], k); assert.equal(q.wrap, q.cone, `${k}: the wrap is of the material of the cone, as in the heat model`); }
+  for (const k of Object.keys(PAINTS)) assert.equal(of({ paint: k }).case === 'paint', k !== 'bare', k); // one share for all colours: they differ to the eye, not at 8 to 14 µm
+  assert.deepEqual(Object.keys(MARKS).sort(), Object.keys(ROUTES).sort()); assert.equal(of({ caseMat: 'gone', closureMat: 'gone', insert: 'gone', coneMat: 'toString', insul: 'gone' }).cone, 'phenolic', 'an old key counts as the material that the model takes for it'); assert.equal(of({ closureMat: 'gone' }).closure, 'al');
+});
+
+test('the way a case is made shows on bare metal: sheet and rollers leave it smoother, a printer rougher, and paint, resin and a coat hide it', () => {
+  const at = (caseMat: string, route: RouteKey, o: Partial<MotorDesign> = {}) => { const d = { ...LOOK_MOTOR, caseMat, ...o } as MotorDesign; return emissivity(surfaceOf({ ...d, make: { ...makeOf(d), route } }, 'case'), 'camera'); };
+  for (const m of ['maraging', 'titanium', 'inconel', 'ph174']) { assert.ok(addedFor(m, 200).includes('lpbf')); assert.ok(at(m, 'weld') < at(m, 'bar') && at(m, 'bar') < at(m, 'lpbf'), m); assert.equal(at(m, 'waam'), at(m, 'bar'), 'a deposited case is turned at the end'); assert.ok(at(m, 'lpbf') < 0.45, 'and a printed one is still far from paint'); assert.equal(at(m, 'lpbf', { paint: 'white' }), 0.9); }
+  assert.ok(at('ph174', 'lpbf') > 0.28 && at('ph174', 'lpbf') < 0.37, 'near what a camera for 8 to 13 µm found on printed 316 steel (SAND2018-8585C)'); assert.equal(at('mg', 'bar'), 0.65); assert.equal(at('carbon', 'wound'), 0.88); assert.equal(at('al2219', 'weld'), 0.11, 'the coat covers it');
+  for (const m of Object.keys(CASE_METALS)) { const d = { ...LOOK_MOTOR, caseMat: m } as MotorDesign; assert.equal(routeOf(d), makeOf(d).route, m); for (const r of routesFor(m)) for (const has of ['case', 'closure', 'bolts'] as const) { const s = surfaceOf({ ...d, make: { ...makeOf(d), route: r } }, has); assert.ok(s.fresh.camera <= s.hot.camera + 0.13 && s.name.length > 3, `${m} ${r} ${has}`); } }
+  assert.equal(surfaceOf(setMake({ ...LOOK_MOTOR, caseMat: 'ph174' }, { route: 'bar' } as never), 'case').name, 'Stainless steel, turned');
+  assert.match(seenAs(0.21), /looks colder than it is/); assert.match(seenAs(0.9), /nearly right/); assert.equal(seenAs(0.65), '');
+});
+
+test('only pictures read the surfaces, and heat.ts for the outside of the case: nothing else that scores, costs or judges a motor knows them', () => {
+  const dir = new URL('../src/lib/game/', import.meta.url), use = readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'radiate.ts' && f !== 'heat.ts' && /from '\.\/radiate\.ts'/.test(readFileSync(new URL(f, dir), 'utf8'))); for (const f of use) assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8'), /import \{[^}]*\b(?:SURFACES|surfaceOf|skinsOf|emissivity|MARKS)\b[^}]*\} from '\.\/radiate\.ts'/, f);
 });
 
 test('a bright part keeps its order, its start and its limit in the picture', () => {
@@ -63,7 +86,7 @@ test('every material that can be chosen has a surface, and every surface has two
   for (const caseMat of Object.keys(CASE_METALS)) ok({ caseMat }); for (const insert of Object.keys(INSERTS)) ok({ insert }); for (const coneMat of Object.keys(CONES)) ok({ coneMat }); for (const insul of Object.keys(INSULATION)) ok({ insul }); for (const closureMat of Object.keys(CLOSURES)) ok({ closureMat }); for (const paint of Object.keys(PAINTS)) ok({ paint });
   assert.equal(of({ caseMat: 'inconel' }).case, 'ni'); assert.equal(of({ caseMat: 'carbon' }).case, 'wound'); assert.equal(of({ paint: 'black' }).case, 'paint'); assert.equal(of({ paint: 'bare' }).case, 'steel'); assert.equal(of({ insert: 'tungsten' }).insert, 'tungsten'); assert.equal(of({ coneMat: 'sphen' }).cone, 'glassy'); assert.equal(of({ coneMat: 'cc' }).cone, 'cc');
   for (const [k, s] of Object.entries(SURFACES)) for (const f of [s.fresh, s.hot]) { for (const b of ['eye', 'camera'] as const) assert.ok(f[b] > 0 && f[b] < 1, k); for (const q of [f.eyeFrom, f.cameraFrom]) assert.ok(!q || SOURCES[q]); }
-  const s = SURFACES.steel; assert.equal(emissivity(s, 'camera'), 0.14); assert.equal(emissivity(s, 'camera', 900), 0.75); assert.equal(changed(s, 425), 0.5);
+  const s = SURFACES.steel; assert.equal(emissivity(s, 'camera'), 0.21); assert.equal(emissivity(s, 'camera', 900), 0.75); assert.equal(changed(s, 425), 0.5);
 });
 
 test('temper colours: straw comes before blue, and titanium takes them later', () => {
@@ -81,8 +104,9 @@ test('the page of the site has the same numbers and the same table', () => {
   const raw = text('src/content/docs/motor/transient-thermal.mdx'), page = raw.replace(/\s+/g, ' '), whole = (...a: Parameters<typeof reads>) => Math.round(reads(...a)); assert.ok(raw.includes('\n## What an infrared camera reads\n')); assert.ok(text('src/game/looktest.ts').includes('motor/transient-thermal/#what-an-infrared-camera-reads'));
   assert.ok(page.includes(`($\\varepsilon = 0.90$): the camera reads **${whole(100, 0.9, 0.95)} °C**`)); assert.ok(page.includes(`($\\varepsilon = 0.08$): the camera reads **${whole(100, 0.08, 0.95)} °C**`));
   assert.ok(page.includes(`Set 0.08 for the aluminium, and the camera reads ${whole(100, 0.08, 0.08)} °C. But if the real surroundings are at 30 °C and not at 20 °C, it reads **${whole(100, 0.08, 0.08, 30)} °C**.`)); assert.ok(page.includes(`the same error gives ${whole(100, 0.9, 0.9, 30)} °C.`));
-  const mark = { henninger: 'a', richmond: 'b', branstetter: 'c', wilson: 'd' } as const, cell = (v: number, from?: keyof typeof SOURCES) => v.toFixed(2) + (from ? ` (${mark[from]})` : '');
-  for (const [name, ...skins] of [['Aluminium, machined', 'al'], ['Steel, machined', 'steel'], ['Inconel, machined', 'ni'], ['Titanium, machined', 'ti'], ['Tungsten, machined', 'tungsten'], ['Paint, any colour', 'paint'], ['Rubber insulation, carbon phenolic', 'rubber', 'phenolic'], ['Graphite', 'graphite']] as [string, ...Skin[]][])
+  const mark = { henninger: 'a', richmond: 'b', branstetter: 'c', wilson: 'd', shurtz: 'e', taylor: 'f', gonzalez: 'g', adebayo: 'h' } as const, cell = (v: number, from?: keyof typeof SOURCES) => v.toFixed(2) + (from ? ` (${mark[from]})` : '');
+  for (const [name, ...skins] of [['Aluminium, turned', 'al'], ['Aluminium with a conversion coat', 'alcoat'], ['Magnesium with a chromate coat', 'mg'], ['Steel, turned', 'steel'], ['Steel, dark from the furnace', 'furnace'], ['Stainless steel, turned', 'ss'], ['Inconel, turned', 'ni'], ['Titanium, turned', 'ti'], ['Tungsten, polished', 'tungsten'], ['Molybdenum, turned', 'moly'], ['Wound fibre under a coat of resin', 'wound'], ['Fine-grained graphite', 'fine'], ['Paint, any colour', 'paint'], ['Rubber insulation, carbon phenolic', 'rubber', 'phenolic'], ['Graphite', 'graphite']] as [string, ...Skin[]][])
     for (const k of skins) { const { fresh: f, hot: h } = SURFACES[k]; assert.ok(raw.includes(`| ${name} | ${cell(f.camera, f.cameraFrom)} | ${cell(h.camera, h.cameraFrom)} | ${cell(h.eye, h.eyeFrom)} |`), `${name}: ${cell(f.camera, f.cameraFrom)} ${cell(h.camera, h.cameraFrom)} ${cell(h.eye, h.eyeFrom)}`); }
-  for (const s of Object.values(SOURCES)) assert.ok(page.replace(/[*]/g, '').includes(/NASA (?:RP|TN D|Memo)[- ][\dW-]+/.exec(s)![0]), s);
+  for (const s of Object.values(SOURCES)) assert.ok(page.replace(/[*]/g, '').includes(/NASA (?:RP|TN D|Memo)[- ][\dW-]+|SAND\d{4}-\d+J?|OSTI \d+/.exec(s)![0]), s);
+  for (const t of [`by ${MARKS.weld.times} for rolled sheet and for a flow-formed case`, `by ${MARKS.lpbf.times} for a printed skin`]) assert.ok(page.includes(t), t); assert.equal(MARKS.flow.times, MARKS.weld.times);
 });

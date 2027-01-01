@@ -12,22 +12,24 @@ import { shearAllow } from '../src/lib/closures.ts';
 import { FIBRES, RESIN_RHO } from '../src/lib/composite.ts';
 import { cumulativeCost } from '../src/lib/cost.ts';
 import { material } from '../src/lib/materials.ts';
-import { RETENTION, retention } from '../src/lib/allowables.ts';
 import { curveKey, hotShare } from '../src/lib/hotstrength.ts';
 import { METHODS, pod } from '../src/lib/ndt.ts';
 import { performance } from '../src/lib/grain.ts';
 import { divergence, throatFilm, thrustCoefficient } from '../src/lib/nozzle.ts';
 import { sizeCase } from '../src/lib/pv.ts';
 import { surfaceCriticalDepth } from '../src/lib/lbb.ts';
-import { burnBackOf } from '../src/lib/game/contract.ts';
+import { SANDBOX, burnBackOf, choose } from '../src/lib/game/contract.ts';
+import { strengthLeft } from '../src/lib/game/hotwall.ts';
 import { CASE, CLOSURE, HOT, HOUR, INSUL, PRICE, billOf, sizeOf } from '../src/lib/game/cost.ts';
 import { bartz } from '../src/lib/game/heat.ts';
 import { KNOCK_MOST, ROUTES, a90, chanceOf, flawStress, makeOf, realShare, tooThin } from '../src/lib/game/make.ts';
 import { massOf } from '../src/lib/game/mass.ts';
-import { P_AMB, TERMS, caseRi, fire, nozzleLoss, propOf, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
-import { CHOICES } from '../src/lib/game/options.ts';
+import { P_AMB, TERMS, THREAD_SHEAR, caseRi, fire, nozzleLoss, propOf, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
 import { RIG } from '../src/lib/game/record.ts';
-import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, ELASTIC, FIBRE_E, INSERTS, INSULATION, LAYERS, SEALS, TOUGH, familyOf, isGame, taped, type Stock } from '../src/lib/game/stock.ts';
+import { BOLT_AREA, BOLT_CLASS, boltUts, CASE_METALS, CLOSURES, CONES, ELASTIC, FIBRE_E, INSERTS, INSULATION, LAYERS, SEALS, TOUGH, familyOf, isGame, taped, type Stock } from '../src/lib/game/stock.ts';
+import { CHOICES } from '../src/lib/game/options.ts';
+import { LARGE, alongFiring, atPressure, peak, solidModel, type SolidModel, type SolidState } from '../src/lib/game/plastic.ts';
+import { STIFF, along } from '../src/lib/game/solidstuff.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
 const ROOT = join(import.meta.dirname, '..'), read = (f: string) => readFileSync(join(ROOT, f), 'utf8'), DOCS = 'src/content/docs';
@@ -35,22 +37,15 @@ const page = (slug: string) => ['.mdx', '.md'].map((x) => `${DOCS}/${slug}${x}`)
 const lib = (n: string) => material(n) ?? assert.fail(`${n} is not in the library`);
 type Value = number | string | boolean | undefined;
 
-/** What differs on purpose, or waits for a new version of the contracts because it moves scores: the value of the game, the value of the site, and why. A pair that agrees again has to leave this list. Values marked `game` in stock.ts have their own test in game-stock. */
+/** What differs on purpose: the value of the game, the value of the site, and why. A pair that agrees again has to leave this list. Values marked `game` in stock.ts have their own test in game-stock. */
 const APART: Record<string, [game: Value, site: Value, why: string]> = {
   'price of a motor ÷ metal, hours and tools': [2, 1, 'a shop asks for its rent, paperwork and profit: the owner asked for doubled prices, and everyone pays them'],
-  'aluminium density for heat': [2800, 2810, 'rounded: 0.4%. It moves case temperatures a little, so it waits for the next version of the contracts'],
-  'al density': [2800, 2810, 'rounded: 0.4%. It moves the mass of a closure, so it waits for the next version of the contracts'],
   'carbon density against the library': [1560, 1570, 'worked out from fibre and resin at 60% fibre, as the page on composite cases does'],
   'aramid density against the library': [1344, 1380, 'worked out from fibre and resin at 60% fibre, as the page on composite cases does'],
   'glass density against the library': [1956, 2000, 'worked out from fibre and resin at 60% fibre, as the page on composite cases does'],
-  'class 8.8 above M16': [800, 830, 'one strength for every size, on the safe side. It moves the joint, so it waits for the next version of the contracts'],
-  'thread shear ÷ tensile strength': [0.577, 0.6, 'the game takes von Mises, the closures page 0.6 of ultimate: 4% on the safe side. It moves the joint, so it waits for the next version of the contracts'],
-  'outside pressure, MPa': [0.1013, 0.101325, 'rounded: 0.02%. It moves the thrust a little, so it waits for the next version of the contracts'],
   'INSERTS pyro k': [199, 346, 'the site has the value along the layers at 20 °C now, and the game still the one at 538 °C. It moves the throat, so it waits for the next version of the contracts'],
   'history of the throat, share of its growth': [0.15, 0.1, 'a game value: a throat that waits until it is hot opens later than the law of the page'],
 };
-/** Case metals that keep another share of their strength in the game than on the site (hotstrength.ts), at a temperature that they may reach. The change moves contracts, so it waits. */
-const HOT_APART = ['al2219', 'al6061', 'al7068', 'alli', 'aluminium', 'inconel', 'mg', 'ph174'];
 const seen = new Set<string>(); let pairs = 0;
 const same = (what: string, game: Value, site: Value, by = 1e-9) => {
   pairs++; const equal = game === site || (typeof game === 'number' && typeof site === 'number' && Math.abs(game - site) <= by * Math.abs(site)), a = APART[what];
@@ -63,7 +58,7 @@ test('materials: density, strength, stiffness, toughness, heat and price', () =>
   type Any = Stock & { lib?: string; look?: string; rho?: number; uts?: number; maxT?: number; char?: number; erosion?: number; heat: { k: number; cp: number; rho: number } };
   for (const [table, list] of Object.entries({ CASE_METALS, CLOSURES, INSERTS, CONES, INSULATION })) for (const [k, m] of Object.entries(list) as [string, Any][]) {
     if (!m.lib) continue; const q = lib(m.lib), at = `${table} ${k}`, own = (p: string, v: Value, w: Value) => { if (v !== undefined && !isGame(m, p)) same(`${at} ${p}`, v, w); };
-    if (m.rho) { same(`${at} density`, m.rho, q.rho); same(k === 'aluminium' ? 'aluminium density for heat' : `${at} density for heat`, m.heat.rho, q.rho); } else same(table === 'CLOSURES' && k === 'al' ? 'al density' : `${at} density`, m.heat.rho, q.rho);
+    if (m.rho) { same(`${at} density`, m.rho, q.rho); same(`${at} density for heat`, m.heat.rho, q.rho); } else same(`${at} density`, m.heat.rho, q.rho);
     if (m.uts) same(`${at} strength`, m.uts, m.look === 'wound' ? taped(q.Ftu!) : q.Ftu); own('k', m.heat.k, q.k); own('cp', m.heat.cp, q.cp); own('maxT', m.maxT, q.maxT); own('char', m.char, q.tPyro); own('erosion', m.erosion, q.erosion); same(`${at} price`, price[table as keyof typeof price](k), q.price);
     const e = ELASTIC[k], t = table === 'CASE_METALS' ? TOUGH[k] : undefined; if (e) { same(`${at} E`, e.E, q.E); same(`${at} ν`, e.nu, q.nu); same(`${at} yield`, e.fy, q.Fty); }
     if (t) { same(`${at} yield for a flaw`, t.fty, q.Fty); same(`${at} toughness`, t.kic, q.kic); same(`${at} E for a flaw`, t.E, q.E); same(`${at} ν for a flaw`, t.nu, q.nu); same(`${at} expansion`, t.alpha, q.alpha); same(`${at} weld`, t.weld, q.weldable); same(`${at} machinability`, t.cut, q.machinability); same(`${at} family`, familyOf(k), q.family); }
@@ -79,13 +74,12 @@ test('seals, bolts and threads', () => {
   for (const [k, s] of Object.entries(SEALS)) { const q = orings.compounds.find((v) => v.code === s.code) ?? assert.fail(`${k} has no compound of the O-ring page`); same(`${k} coldest`, s.min, q.tMin); same(`${k} hottest`, s.max, q.tMax); }
   const pitch: Record<string, number> = { 42: 4.5, 48: 5, 56: 5.5 }; // coarse threads that the table of proof loads does not reach
   for (const [d, A] of Object.entries(BOLT_AREA)) { const q = threads.proofLoads.find((r) => r.d === +d); if (q) same(`M${d} stress area`, A, q.As); else same(`M${d} stress area`, A, metricThread(`M${d}`, +d, pitch[d]).As, 0.004); }
-  for (const [c, Rm] of Object.entries(BOLT_CLASS)) same(`class ${c}`, Rm, GRADES.find((g) => g.key === c)!.Rm); same('class 8.8 above M16', BOLT_CLASS['8.8'], GRADES.find((g) => g.key === '8.8L')!.Rm);
-  assert.match(read('src/lib/game/motor.ts'), /\(0\.577 \* Math\.min\(d\.uts, closureOf\(d\)\.uts\)/); same('thread shear ÷ tensile strength', 0.577, shearAllow({ uts: 1, yield: 1 }).u);
+  for (const [c, Rm] of Object.entries(BOLT_CLASS)) same(`class ${c}`, Rm, GRADES.find((g) => g.key === c)!.Rm); for (const size of [18, 20, 24, 30]) same('class 8.8 above M16', boltUts('8.8', size), GRADES.find((g) => g.key === '8.8L')!.Rm);
+  same('thread shear ÷ tensile strength', THREAD_SHEAR, shearAllow({ uts: 1, yield: 1 }).u);
 });
-test('strength when hot: the game keeps its older curves until its contracts change, and only these metals differ from the site', () => {
-  const T = [100, 150, 200, 300, 400, 500], off: string[] = []; for (const [k, m] of Object.entries(CASE_METALS)) { if (!m.lib || m.look === 'wound') continue; const fam = familyOf(k), own = fam === 'mg' ? 'al' : fam, site = curveKey(m.lib, lib(m.lib).family); if (T.some((t) => t <= (m.maxT ?? 0) && Math.abs(retention(own, t) - hotShare(site, t)) > 0.02)) off.push(k); }
-  assert.deepEqual(off.sort(), HOT_APART.slice().sort()); assert.ok(RETENTION.steel && RETENTION.ti);
-  for (const f of ['steel', 'ti']) for (const t of T) same(`${f} at ${t} °C`, retention(f, t), hotShare(f, t));
+test('strength when hot: a case in the game keeps the share of its strength that the site gives its alloy, and falls to nothing only beyond the end of that curve', () => {
+  const T = [20, 60, 100, 150, 200, 300, 400, 500]; for (const [k, m] of Object.entries(CASE_METALS)) { if (!m.lib || m.look === 'wound') continue; const key = curveKey(m.lib, lib(m.lib).family), d = choose(SANDBOX, 'caseMat', k); for (const t of T) if (!Number.isNaN(hotShare(key, t))) same(`${k} at ${t} °C`, strengthLeft(d, t), hotShare(key, t)); }
+  for (const [k, key] of [['ph174', 'ph'], ['al6061', 'al6'], ['al2219', 'al2219'], ['inconel', 'ni718'], ['aluminium', 'al'], ['d6ac', 'steel']]) assert.equal(curveKey(CASE_METALS[k].lib!, lib(CASE_METALS[k].lib!).family), key, k);
 });
 test('making and inspecting: tolerances, depths that are found, seams, learning and the price of an hour', () => {
   for (const wall of [1, 1.4, 3]) for (const e of ['ut', 'rt'] as const) { const q = METHODS.find((m) => m.key === e)!.depth(wall)!; same(`${e} depth at ${wall} mm`, a90(e, wall), q); for (const a of [0.3, 0.8, 1.6]) same(`${e} chance for ${a} mm at ${wall} mm`, chanceOf(e, { a, open: false } as Parameters<typeof chanceOf>[1], wall), pod(a, q, 0.4)); }
@@ -120,7 +114,7 @@ test('the same motor on both sides: pressure, burn time, stress, burst, thrust, 
     const route = makeOf(d).route, kic = m.kic! * ROUTES[route].tough, a = surfaceCriticalDepth(c.hoopMeop, 0.4, d.wall, kic)!; if (a < 0.95 * d.wall) { const s = flawStress(a, 0.4, d.wall, ri, d.uts * realShare(k, route), kic); assert.ok(s <= 1.002 * c.hoopMeop && s > 0.93 * c.hoopMeop, `${key} critical flaw of ${a} mm: ${s} for ${c.hoopMeop}`); }
     if (!ROUTES[route].buy) continue; // a bar is bought by its own size, not by the mass of the case
     // the case: metal, work that is learnt and tools, by the page's sums
-    const g = fire(d, { tempC: 20, holds: true }, bb), kg = massOf(d, g.propMass).parts, bill = billOf(d, kg, g.propMass, 12).rows[0], q12 = ROUTES[route], work = q12.work * CASE[k][1] * sizeOf(d) * tooThin(d, route); near(bill.each + bill.once / 12, PRICE * (kg.case * q12.buy * m.price! + cumulativeCost(work, 12, q12.lr) / 12 + (q12.tool * (d.caseOd / 200) * (0.5 + 0.5 * CASE[k][1])) / 12), 0.002, `${key} cost of a case`);
+    const g = fire(d, { tempC: 20, holds: true }, bb), kg = massOf(d, g.propMass).parts, bill = billOf(d, kg, g.propMass, 120).rows[0] /* since version 8 a batch is made on ten lines, each with its tools and its own learning: 120 motors are ten times the 12 of the page's sum */, q12 = ROUTES[route], work = q12.work * CASE[k][1] * sizeOf(d) * tooThin(d, route); near(bill.each + bill.once / 120, PRICE * (kg.case * q12.buy * m.price! + cumulativeCost(work, 12, q12.lr) / 12 + (q12.tool * (d.caseOd / 200) * (0.5 + 0.5 * CASE[k][1])) / 12), 0.002, `${key} cost of a case`);
   }
 });
 
@@ -144,4 +138,19 @@ test('every link leads somewhere: the pages and sections that the game names, an
 test('no difference in the list is stale, and each has its reason', () => {
   for (const [k, [, , why]] of Object.entries(APART)) { assert.ok(seen.has(k), `${k} is compared nowhere`); assert.ok(why.length > 15, k); }
   console.log(`${pairs} pairs, ${seen.size} apart on purpose or waiting`);
+});
+
+test('the pages that explain the stress view quote the solver', () => { // a number there comes from a run of the model, so a change of the model has to change the page as well
+  const firing = (d: MotorDesign, count: number): [SolidModel, SolidState[]] => { const m = solidModel(d)!, g = alongFiring(m, fire(d, { tempC: 20, holds: true }, burnBackOf(d)), { count }); let r = g.next(); while (!r.done) r = g.next(); return [m, r.value]; };
+  const says = (slug: string, ...bits: string[]) => { const t = read(page(slug)!).replace(/\s+/g, ' '); for (const b of bits) assert.ok(t.includes(b), `${slug} no longer says “${b}”`); }, near = (v: number, want: number, by: number, what: string) => assert.ok(Math.abs(v - want) <= by, `${what}: the page has ${want} and the model ${v}`);
+  assert.equal(LARGE, 0.02); says('verify/fea-and-test', 'above a plastic strain of approximately 2%');
+  says('verify/fea-cards', 'After 30 minutes at 200 °C, aluminium 7075-T6 keeps approximately 80% of its modulus, but only 57% of its yield strength'); near(along(STIFF.al7, 200), 0.8, 0.02, 'stiffness of 7075 at 200 °C'); near(hotShare('al', 200, 'y'), 0.57, 0.005, 'yield strength of 7075 at 200 °C');
+  { says('verify/fea-and-test', 'at 14.2 MPa. The front dome had 0.19% of plastic strain in the firing and 0.34% in the pressure test'); const [m, all] = firing({ ...SANDBOX, throatD: 36 }, 36), top = all.reduce((a, b) => (b.p > a.p ? b : a)), pc = (s: SolidState) => 100 * peak(m, s, 'plastic', 'front dome')!.value; near(top.p, 14.2, 0.1, 'pressure'); near(pc(top), 0.19, 0.01, 'firing'); near(pc(atPressure(m, top.p)), 0.34, 0.01, 'pressure test'); }
+  says('motor/nozzle', '31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 90% five minutes later', '28 MPa of tension at the outside, 2.4 s after ignition | 21% in the burn. Approximately 97% five minutes later: a small zone has 0.06% of plastic strain', 'It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 97% five minutes later');
+  for (const [key, insert, mpa, when, burn, share, later] of [['work', 'graphite', 31, 1.6, 8.7, 0.29, 0.9], ['shop', 'graphite', 28, 2.4, 4.3, 0.21, 0.97], ['work', 'tungsten', 0, 0, 8.7, 0.3, 0.97]] as const) {
+    const d = { ...buildTemplate(TEMPLATES.find((t) => t.key === key)!), insert } as MotorDesign, [m, all] = firing(d, 24), hot = all.filter((s) => s.when === 'burn'), what = `${key}, ${insert}`, most = (q: 'use' | 'principal' | 'plastic', part: string, of: SolidState[]) => of.map((s) => ({ t: s.t, ...peak(m, s, q, part)! })).reduce((a, b) => (b.value > a.value ? b : a)); near(hot.at(-1)!.t, burn, 0.05, `${what}: burn`);
+    near(most('use', 'aft closure', hot).value, share, 0.012, `${what}: housing in the burn`); const after = most('use', 'aft closure', all); near(after.value, later, 0.02, `${what}: housing later`); near((after.t - burn) / 60, 5, 0.5, `${what}: minutes after the burn`);
+    if (insert === 'tungsten') { near(100 * most('plastic', 'throat insert', all).value, 0.6, 0.05, `${what}: strain of the insert`); assert.ok(hot.some((s) => s.t < 1 && peak(m, s, 'plastic', 'throat insert')!.value > 1e-3), 'it yields in the first second'); } else { const p = most('principal', 'throat insert', hot); near(p.value, mpa, 0.5, `${what}: tension of the insert`); near(p.t, when, 0.15, `${what}: its moment`); assert.equal(p.side, 'outside'); assert.ok(p.t < 0.6 * burn, 'long before the end of the burn'); }
+    if (key === 'shop') near(100 * most('plastic', 'aft closure', all).value, 0.06, 0.02, 'strain of the housing');
+  }
 });

@@ -190,6 +190,7 @@
       const prop = { rhoP: num('rho'), a: num('a'), n: num('n'), cStar: num('cstar') };
       if (!(prop.rhoP > 0 && prop.a > 0 && prop.n >= 0 && prop.n < 1 && prop.cStar > 0 && num('pk') > 0)) { clear('Enter the propellant: a, n below 1, the density, c* and the nominal peak.'); return; }
       const fl = flaws();
+      if (fl.some((x) => x.kind !== 'void' && x.l > tube.L)) { clear('A crack or an unbond is longer than the grain: check its length.'); return; }
       const web = tube.b - tube.a0;
       if (fl.some((x) => x.kind === 'void' && x.depth + x.d / 2 > web)) notes.push(['warn', 'The void reaches past the case: check its depth and size.']);
       const bw = burnWithFlaws(tube, prop, num('pk'), fl);

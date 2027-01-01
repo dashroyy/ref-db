@@ -6,7 +6,7 @@ import { CALL_SHARE, MEDALS } from '../src/lib/game/score.ts';
 test('one scale against the rival: the rival stands at 50, and the headline of a batch says who is ahead', () => {
   assert.equal(RIVAL, 50); assert.deepEqual(MARKS.map((m) => m.at), [50, 60, 80, 94]); assert.deepEqual(MARKS.slice(1).map((m) => m.at), MEDALS.filter((m) => m.from > 0).map((m) => m.from).reverse());
   assert.deepEqual(versusOf(69, 'Tessaly'), { side: 'ahead', head: 'Ahead of the rival: 69 to 50', say: '' }); assert.deepEqual(versusOf(50, 'Tessaly'), { side: 'level', head: 'Level with the rival: 50 to 50', say: '' });
-  assert.deepEqual(versusOf(27, 'Tessaly'), { side: 'behind', head: 'Behind the rival: 27 to 50', say: 'Tessaly took the batch all the same, so it is a bronze.' }); assert.equal(versusOf(49.6, 'x').side, 'level', 'the whole points of the report decide'); assert.equal(versusOf(50.4, 'x').side, 'level');
+  assert.deepEqual(versusOf(27, 'Tessaly'), { side: 'behind', head: 'Behind the rival: 27 to 50', say: 'Tessaly took the batch and pays the same. Only the medal is lower: a bronze.' }); assert.equal(versusOf(49.6, 'x').side, 'level', 'the whole points of the report decide'); assert.equal(versusOf(50.4, 'x').side, 'level');
   for (let t = 0; t <= 100; t++) { const v = versusOf(t, 'Halden Dynamics'); assert.equal(v.side, t > 50 ? 'ahead' : t < 50 ? 'behind' : 'level'); assert.ok(v.head.includes(`${t} to 50`)); if (v.side === 'behind') assert.ok(t < MEDALS.find((m) => m.key === 'silver')!.from, 'behind the rival is always a bronze'); }
 });
 test('on the bench the bar shows the offer on paper and what the call can add, and says whether the call decides', () => {
@@ -19,6 +19,6 @@ test('on the bench the bar shows the offer on paper and what the call can add, a
 });
 test('in a report the marks of the bar follow the medal that was given: at level 4 a medal can be held back although the points are there', async () => {
   const { readFileSync } = await import('node:fs'), src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), bar = src('game/scalebar.ts'), rack = src('game/rack.ts');
-  assert.match(bar, /solid >= m\.at && m\.at <= most \? ' won' : ''/); assert.match(bar, /most = given \? Math\.max\(RIVAL, MARKS\.find\(\(m\) => m\.key === given\)\?\.at \?\? RIVAL\) : 100/); assert.match(rack, /reportScale\(s\.total, who, s\.medal\)/);
+  assert.match(bar, /solid >= m\.at && m\.at <= most \? ' won' : ''/); assert.match(bar, /most = given \? Math\.max\(RIVAL, MARKS\.find\(\(m\) => m\.key === given\)\?\.at \?\? RIVAL\) : 100/); assert.match(rack, /reportScale\(s\.total, who, s\.medal, rivalName\(lot\.order\.code\)\)/); // and the name of the rival, since January 2027
   assert.match(rack, /\.\.\.right, \.\.\.held, \.\.\.decided,/, 'the headline over the medal, then what held a medal back, then what decided it');
 });

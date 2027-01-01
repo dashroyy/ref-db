@@ -2,6 +2,7 @@
 // choice, the size or the page that it speaks of, so that the page can put a link on the words. A test sends the advice for many motors through it.
 import { choiceOf, choicesOf } from './options.ts';
 import { fieldsOf, getField } from './contract.ts';
+import { MAKE_WORDS, TRIED, choiceWord } from './costways.ts';
 import { makeOf } from './make.ts';
 import type { MotorDesign } from './motor.ts';
 import type { Part } from './options.ts';
@@ -29,11 +30,14 @@ const PHRASES: [RegExp, Place][] = [
   [/the step that the date waits for|The Make tab shows them/, { make: 'dates' }],
   [/your call/, { call: true }],
 ];
+/** The rows by their names on the page, as the report writes them with what to do in brackets: “Charge length (shorter: +7.9)” (pays.ts). Made when they are first asked for. */
+let named: [RegExp, Place][] | null = null;
+const rowNames = () => (named ??= ([...Object.entries(MAKE_WORDS).map(([make, word]) => [word, { make }]), ...[...TRIED, 'port'].map((key) => { const c = choiceOf(key); return [choiceWord(c), { part: c.part, choice: key }]; }), ['Charge length', { part: 'charge', size: 'grainLength' }], ['Wall', { part: 'case', size: 'wall' }], ['Insulation', { part: 'insulation', size: 'insulation' }], ['Insulation at the ends', { part: 'insulation', size: 'endInsulation' }]] as [string, Place][]).map(([word, to]) => [new RegExp(`${word}(?= \\()`), to]));
 export interface Bit { t: string; to?: Place }
 /** The advice in pieces: plain words, and words that lead somewhere. Each place is linked once. */
 export function placesIn(text: string): Bit[] {
   const found: { at: number; t: string; to: Place }[] = [];
-  for (const [re, to] of PHRASES) { const m = re.exec(text); if (m && !found.some((f) => m.index < f.at + f.t.length && f.at < m.index + m[0].length)) found.push({ at: m.index, t: m[0], to }); }
+  for (const [re, to] of [...PHRASES, ...rowNames()]) { const m = re.exec(text); if (m && !found.some((f) => m.index < f.at + f.t.length && f.at < m.index + m[0].length)) found.push({ at: m.index, t: m[0], to }); }
   const out: Bit[] = []; let at = 0; for (const f of found.sort((a, b) => a.at - b.at)) { if (f.at > at) out.push({ t: text.slice(at, f.at) }); out.push({ t: f.t, to: f.to }); at = f.at + f.t.length; }
   if (at < text.length) out.push({ t: text.slice(at) }); return out;
 }
@@ -58,4 +62,8 @@ export function moversOf(key: string, d: MotorDesign, ends = false): { word: str
   const early = !ends && d.hotInsulation ? [{ word: 'Insulation where the flame is early', to: { part: 'insulation', size: 'hotInsulation' } as Place }] : []; // the thick places have a size of their own, and mostly they are the hottest
   const tail = ends && d.aftInsulation ? [{ word: 'Insulation at the nozzle end', to: { part: 'insulation', size: 'aftInsulation' } as Place }] : [];
   return ({ impulse: [long, port, mix], area: d.rear ? [port, behind] : [port, ...rows(pieceRows(d))], burst: [wall, throat], heat: [...early, liner, ...tail, stuff, metal], hotwall: [...early, liner, ...tail, stuff, wall], port: [port, mix, throat], nozzle: [cone, throat], range: [throat, mix], steady: [throat], closure: d.joint === 'flange' || !d.joint ? [{ word: 'Joint', to: { part: 'closure', choice: 'joint' } }] : [wall, { word: 'Joint', to: { part: 'closure', choice: 'joint' } }], length: [long, port], ash: [mix], burnMin: [port, mix, throat], burnMax: [port, mix, throat], wear: [{ word: 'Throat insert', to: { part: 'throat', choice: 'insert' } }, throat, mix], skin: [...early, liner, ...tail, stuff], thrust: [port, mix, throat], boost: levels, sustain: levels, tail: [d.tubeL ? { word: 'Tube length', to: { part: 'closure', size: 'tubeL' } } : { word: 'Place of the nozzle', to: { part: 'closure', choice: 'seat' } }] } as Record<string, { word: string; to: Place }[]>)[key] ?? [];
+}
+/** The other way round: the line of an order that a size moves most, or null. `moversOf` names the strongest row first, so the line that has it highest in its list wins. */
+export function lineOfSize(size: string, d: MotorDesign): string | null {
+  let best: string | null = null, at = Infinity; for (const key of ['burst', 'impulse', 'nozzle', 'heat']) { const i = size === 'endInsulation' || size === 'aftInsulation' ? (key === 'heat' ? 0 : -1) : moversOf(key, d).findIndex((m) => m.to.size === size); if (i >= 0 && i < at) { best = key; at = i; } } return best;
 }

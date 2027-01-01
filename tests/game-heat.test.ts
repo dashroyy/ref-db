@@ -8,6 +8,7 @@ import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, fieldsOf, getField, r
 import { CASE_METALS, INSULATION, PROPELLANTS, isGame, type Solid } from '../src/lib/game/stock.ts';
 import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
 import { GLOW, areaRatio, heatRatio, wallHeat } from '../src/lib/nozzle.ts';
+import { emissivity, surfaceOf } from '../src/lib/game/radiate.ts';
 import { massOf } from '../src/lib/game/mass.ts';
 import { stream } from '../src/lib/game/make.ts';
 import { randomMotor } from '../src/lib/game/options.ts';
@@ -103,7 +104,7 @@ test('at the ends nothing covers the insulation, so the same thickness is far ho
   const b = peaks({ ...D, endInsulation: D.insulation }), n = peaks(D); assert.ok(b.ends.peak > b.tube.peak + 60 && b.at === 'ends', JSON.stringify(b)); assert.ok(b.ends.worn > 4 * b.tube.worn && b.ends.char > b.ends.worn); assert.equal(endInsulOf(D), 2 * D.insulation); assert.ok(n.peak <= caseLimit(D));
   // the peak of a thick piece comes later than five minutes after the burn, and is still found
   const deep = { ...D, insulation: 14, endInsulation: 28 }, late = heatOf(deep, hold(deep, 20), []), top = late.bond.ends.peak; assert.ok(top > 28 && top < n.ends.peak, String(top)); assert.ok(late.outside(late.end + 300, -470, 0) < top - 1);
-  near(peaks(deep).ends.peak, 60, 1e-6); // a warm case behind 28 mm only cools: the heat of the burn comes later than the cool air
+  near(peaks({ ...deep, paint: 'white' }).ends.peak, 60, 1e-6); near(peaks(deep).ends.peak, 62.6, 0.02); // a warm painted case behind 28 mm only cools: the heat of the burn comes later than the cool air. Bare metal keeps its own heat longer and passes 60 °C a little, 24 minutes later: 62.6 °C from the solver of second.ts
   // when the motor bursts early, only the bare places have been hot
   const g = fire({ ...D, uts: 700 }, { tempC: 20 }); assert.ok(g.burst); const e = bondOf(D, g); near(e.tube.peak, 20, 1e-6); assert.ok(e.ends.peak > 40);
 });
@@ -140,7 +141,7 @@ test('the nozzle end is a place of its own: the gas is faster there, so it gives
   for (const d of [D, round, pieces, CONTRACT.rival.design]) for (const tempC of [20, 60]) {
     const g = hold(d, tempC), m = metalOf(d).heat, b = bondOf(d, g, m), aft = b.ends.aft ? b.ends : b.ends.other!, front = b.ends.aft ? b.ends.other! : b.ends, bore = caseRi(d) - endInsulOf(d), k = (bore / turnOf(d)) ** 1.8, glow = glowIn(d, g); assert.ok(b.ends.peak >= b.ends.other!.peak && k > 1.05 && k < 1.6, String(k)); near(aft.worn, k * front.worn, 0.02, 'wear'); assert.ok(aft.char > front.char && Math.abs(aft.peak - front.peak) < 8);
     // the front stays what it was: the film of the whole bore, on a wall that wears at the rate of the insulation. And a wall of its own, with the film and the wear times k, gives the nozzle end
-    const gas = gasIn(d, g), times = Array.from({ length: 4001 }, (_, i) => (i < 2000 ? (gas.end * i) / 2000 : gas.end + 300 * ((i - 2000) / 2000) ** 2)), P0 = propOf(d), h0 = bartz(1, d.throatD, P0) * heatRatio((2 * bore / d.throatD) ** 2), own = (x: number) => { const t = endInsulOf(d), rows = wall([{ m: insulOf(d).heat, t }, { m, t: d.wall }], times, (q) => x * h0 * gas.p(q) ** 0.8 * glow(x * h0 * gas.p(q) ** 0.8), tempC, 120, 0.85, P0.tFlame - 273, (q) => x * insulOf(d).erosion * (gas.p(q) / 7) ** 0.8 * glow(x * h0 * gas.p(q) ** 0.8)); return Math.max(...rows.map((r) => r[120])); };
+    const gas = gasIn(d, g), times = Array.from({ length: 4001 }, (_, i) => (i < 2000 ? (gas.end * i) / 2000 : gas.end + 300 * ((i - 2000) / 2000) ** 2)), P0 = propOf(d), h0 = bartz(1, d.throatD, P0) * heatRatio((2 * bore / d.throatD) ** 2), own = (x: number) => { const t = endInsulOf(d), rows = wall([{ m: insulOf(d).heat, t }, { m, t: d.wall }], times, (q) => x * h0 * gas.p(q) ** 0.8 * glow(x * h0 * gas.p(q) ** 0.8), tempC, 120, emissivity(surfaceOf(d, 'case'), 'camera'), P0.tFlame - 273, (q) => x * insulOf(d).erosion * (gas.p(q) / 7) ** 0.8 * glow(x * h0 * gas.p(q) ** 0.8)); return Math.max(...rows.map((r) => r[120])); };
     near(front.peak, own(1), 0.012, 'front'); near(aft.peak, own(k), 0.012, 'nozzle end');
   }
   // the picture has them apart too, on the outside of the case
@@ -229,8 +230,8 @@ test('the stations of the nozzle know their radius, and one of them is at the th
 });
 
 test('as the ring it is, the throat insert is some 400 °C cooler than as a plate, and the metal behind it 130 to 190 °C', () => {
-  // an explicit solver of its own, with cells of 0.25 mm, gave these: 8 mm deep in the insert when the burn ends and at its hottest, and the hottest metal within 300 s of the burn; plate, then ring
-  const small = setField(SANDBOX, 'caseOd', 80, true), rows: [MotorDesign, number, number[], number[]][] = [[SANDBOX, 8, [1898, 1943, 413], [1483, 1558, 230]], [CONTRACT.rival.design, 8, [1933, 1976, 419], [1530, 1598, 237]], [small, 2, [2322, 2560, 484], [2197, 2464, 341]]];
+  // an explicit solver of its own, with cells of 0.25 mm and bare aluminium outside (it sends out 0.08 of a black body; with 0.85 the metal read 6 to 23 °C less), gave these: 8 mm deep in the insert when the burn ends and at its hottest, and the hottest metal within 300 s of the burn; plate, then ring
+  const small = setField(SANDBOX, 'caseOd', 80, true), rows: [MotorDesign, number, number[], number[]][] = [[SANDBOX, 8, [1898, 1943, 428], [1483, 1558, 236]], [CONTRACT.rival.design, 8, [1933, 1976, 434], [1530, 1598, 245]], [small, 2, [2322, 2560, 507], [2197, 2464, 353]]];
   for (const [d, deep, plate, ring] of rows) { const g = hold(d, 20), st = nozzleStations(d), j = st.findIndex((q) => q.throat); for (const [as, want] of [[st.map((q) => ({ ...q, r: undefined })), plate], [st, ring]] as const) {
     const h = heatOf(d, g, [...as]), v = (deep / 60) * (DEPTHS - 1), i = Math.floor(v), read = (t: number) => { const n = h.nozzleAt(t); return n[j * DEPTHS + i] + (v - i) * (n[j * DEPTHS + i + 1] - n[j * DEPTHS + i]); }; let top = 0, metal = 0; for (let t = 0; t <= h.end + 300; t += 0.5) { top = Math.max(top, read(t)); metal = Math.max(metal, h.behind!.at(t)); }
     near(read(h.end), want[0], 0.012); near(top, want[1], 0.012); near(metal, want[2], 0.012); } }
@@ -241,17 +242,17 @@ test('the metal behind the throat is read inside the metal, and at its hottest, 
   assert.ok(n[j * DEPTHS + i] > 300 && b.end < 45, `${n[j * DEPTHS + i]} in the sleeve, ${b.end} in the metal`); // between two points of the picture the sleeve would mix in
   near(b.at(h.end), b.end, 1e-6); near(b.at(b.when), b.peak, 2e-3); assert.ok(b.at(1e9) < b.peak && b.at(0) === 20);
   // a large closure is at its hottest long after the pictures end
-  const late = throatMetal(SANDBOX, hold(SANDBOX), nozzleStations(SANDBOX))!; assert.ok(late.when > 400 && late.when < 600, String(late.when)); near(late.peak, 268, 0.02); near(late.end, 60, 0.02); assert.ok(late.at(308) < late.peak - 8); // 268 °C at 477 s from the same second solver
+  const late = throatMetal(SANDBOX, hold(SANDBOX), nozzleStations(SANDBOX))!; assert.ok(late.when > 400 && late.when < 600, String(late.when)); near(late.peak, 285.8, 0.02); near(late.end, 60, 0.02); assert.ok(late.at(308) < late.peak - 8); // 285.8 °C at 576 s from the same second solver
   for (const od of [40, 600]) { const d = setField(SANDBOX, 'caseOd', od, true), t = throatMetal(d, hold(d), nozzleStations(d))!; assert.ok(t.when > 5 && t.at(t.when * 3) < t.peak, `${od} mm: ${t.when} s`); }
   assert.deepEqual({ ...heatOf(SANDBOX, hold(SANDBOX), nozzleStations(SANDBOX)).behind!, at: 0 }, { ...late, at: 0 }); assert.equal(throatMetal(SANDBOX, hold(SANDBOX), []), null);
 });
 
 test('the case is cold while it works: its temperature when the burn ends, and its hottest moment minutes later', () => {
-  const b = peaks(SANDBOX), g = hold(SANDBOX); near(b.tube.end, 59, 0.02); near(b.ends.end, 59, 0.02); near(b.tube.peak, 142.5, 0.01) /* 143.8 while the heat capacity of the steel was the one at 20 °C at every temperature */; near(b.tube.when, 117.7, 0.02); near(b.ends.peak, 128, 0.01); near(b.ends.when, 280, 0.02);
+  const b = peaks(SANDBOX), g = hold(SANDBOX); near(b.tube.end, 59, 0.02); near(b.ends.end, 59, 0.02); near(b.tube.peak, 148.8, 0.01) /* from the solver of second.ts with bare steel outside, as are the next three; 142.4 at 116 s if it sent out 0.85 of a black body */; near(b.tube.when, 128, 0.02); near(b.ends.peak, 136.6, 0.01); near(b.ends.when, 306, 0.02);
   const h = heatOf(SANDBOX, g, []), T = (t: number) => h.outside(t, 0, 0); assert.ok(T(b.tube.when) > T(b.tube.when - 60) && T(b.tube.when) > T(b.tube.when + 60)); // T1 of the page sees the same moment
   for (const at of ['tube', 'ends'] as const) near(peaks(SANDBOX, 60, 4)[at].when, b[at].when, 0.02); const c = peaks(SANDBOX, -40); assert.ok(c.tube.end < -30 && c.tube.when > 100);
-  // a warm case behind very thick insulation only cools: it was never hotter than at the start
-  const deep = peaks({ ...SANDBOX, insulation: 14, endInsulation: 28 }); assert.equal(deep.ends.when, 0); assert.equal(deep.ends.peak, 60);
+  // a warm painted case behind very thick insulation only cools: it was never hotter than at the start
+  const deep = peaks({ ...SANDBOX, insulation: 14, endInsulation: 28, paint: 'white' }); assert.equal(deep.ends.when, 0); assert.equal(deep.ends.peak, 60);
 });
 
 test('a hottest moment that is only the end of the calculation says so: a cold case that drifts to the air is still rising', () => {
@@ -286,6 +287,10 @@ test('a wall that wears keeps its energy: the heat that went in is stored, lost 
   assert.ok(Math.abs(thin.miss) < 2e-4, `a thin layer ${thin.miss}`); assert.ok(thin.out > 0 && thin.out > 10 * worn.out, 'through 3 mm some of it reaches the outside');
 });
 
+test('a bare metal case sends out little heat, so it gets hotter after the burn than one that is dull, and paint of any colour makes it dull', () => {
+  const d: MotorDesign = D, f = fire(d, { tempC: 20, holds: true }, burnBackOf(d)), at = (o: Partial<MotorDesign>, metal = metalOf(d).heat) => bondOf({ ...d, ...o }, f, metal).peak, bare = at({}), rough = at({ make: { route: 'lpbf' } as never }), dull = at({ caseMat: 'carbon' }); // the last with the heat data of the steel: only the surface differs
+  assert.ok(bare > rough && rough > dull, `${bare} ${rough} ${dull}`); assert.ok(bare - dull > 3 && bare - dull < 9, `${bare - dull}`); const white = at({ paint: 'white' }); assert.ok(white < bare - 3 && Math.abs(white - dull) < 0.5, `painted ${white}, bare ${bare}`); assert.equal(at({ paint: 'black' }), white, 'its colour does not count'); assert.equal(at({ paint: 'bare' }), bare);
+});
 test('a case whose heat capacity goes with the temperature: against another program, which carries the enthalpy', () => {
   // 1.25 mm of metal behind so many mm of EPDM, 5 s of gas at 2800 °C and 1500 W/m²K, then still air inside and 12 W/m²K and radiation outside. The other program was written apart from heat.ts: explicit, cell by cell, and the temperature comes out of the enthalpy. °C at the hottest, with the curves of stock.ts
   const REF: [string, number, number][] = [['d6ac', 5, 220.3], ['d6ac', 2.5, 354.2], ['d6ac', 1.5, 456.1], ['d6ac', 1, 535.5], ['titanium', 5, 242.4], ['titanium', 2.5, 416.8], ['titanium', 1.8, 514.8], ['inconel', 5, 225.2], ['inconel', 2.5, 368.1], ['inconel', 1.8, 441.7]];
