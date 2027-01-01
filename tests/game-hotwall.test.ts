@@ -5,10 +5,11 @@ import { curveKey, curveOf, hotShare } from '../src/lib/hotstrength.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
 import { pLame } from '../src/lib/pv.ts';
 import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, randomDesign, setField } from '../src/lib/game/contract.ts';
-import { RUBBER, STEEL, bondOf, wall } from '../src/lib/game/heat.ts';
-import { LOADED, NOTHING_LEFT, behindThroat, burnsOut, getsWarm, givesWay, heatRows, hotWall, sayLost, strengthLeft } from '../src/lib/game/hotwall.ts';
+import { RUBBER, STEEL, bondOf, metalFrom, spreadMetal, wall } from '../src/lib/game/heat.ts';
+import { LOADED, NOTHING_LEFT, behindThroat, burnsOut, getsWarm, givesWay, heatRows, hotWall, oneWallOff, sayLost, strengthLeft } from '../src/lib/game/hotwall.ts';
 import { wallHeat } from '../src/lib/game/make.ts';
 import { fire, metalOf, wallStrengths, type MotorDesign } from '../src/lib/game/motor.ts';
+import { linesFor } from '../src/lib/game/files.ts';
 import type { Row } from '../src/lib/game/results.ts';
 import { CASE_METALS } from '../src/lib/game/stock.ts';
 
@@ -96,9 +97,17 @@ test('the rows of the results: both moments side by side, the least margin of th
   const rowsOf = (d: MotorDesign, tempC = 20) => { const bb = burnBackOf(d), at = (T: number) => fire(d, { tempC: T, holds: true }, bb); return heatRows({ d, f: at(tempC), hot: at(60), web: bb.web, limit: caseLimit(d), ringTo: 250, tHot: '+60 °C' }, row); };
   const rows = rowsOf(SANDBOX), by = Object.fromEntries(rows.map((q) => [q.key, q])), b = bondOf(SANDBOX, hot(SANDBOX, 20).f), worst = hotWall(SANDBOX, hot(SANDBOX).f, 0, caseLimit(SANDBOX)); assert.deepEqual(rows.map((q) => q.key), ['bond', 'ends', 'ring', 'hotwall', 'throatmetal']); assert.ok(rows.every((q) => q.group === 'Heat'));
   assert.equal(by.bond.value, `${b.tube.end.toFixed(0)} °C, then ${b.tube.peak.toFixed(0)} °C`); assert.equal(by.ends.value, `${b.ends.end.toFixed(0)} °C, then ${b.ends.peak.toFixed(0)} °C`); assert.match(by.bond.how[0], /\+60 °C: 59 °C when the burn ends, and 149 °C at 12\d s\. Limit used here: \d+ °C/); assert.match(by.ring.value, /^\d+ °C, then \d+ °C$/); assert.match(by.ring.how[0], /on the hottest day, starting at \+60 °C.*Limit used here: 250 °C\./i); assert.equal(by.hotwall.value, worst.least.toFixed(2)); assert.match(by.hotwall.how[1], /0\.80 at 400 °C, 0\.62 at 500 °C, 0\.38 at 600 °C.*900 °C \(a game value\)/); assert.match(by.hotwall.how[2], /no jet of gas/);
-  const throat = behindThroat(SANDBOX, hot(SANDBOX, 20).f); assert.equal(by.throatmetal.value, `${throat.peak.toFixed(0)} °C`); assert.equal(by.throatmetal.mark, undefined); assert.match(by.throatmetal.say, /one-dimensional; nothing loads the metal then/); assert.match(by.throatmetal.how[1], /there are 36 mm³ of insert\. A flat plate as thick would have 23\./);
+  const throat = behindThroat(SANDBOX, hot(SANDBOX, 20).f); assert.equal(by.throatmetal.value, `${throat.peak.toFixed(0)} °C in one dimension`); assert.match(by.throatmetal.say, /mostly too high: often by about 100 °C/); assert.equal(by.throatmetal.mark, undefined); assert.match(by.throatmetal.say, /one-dimensional; nothing loads the metal then/); assert.match(by.throatmetal.how[1], /there are 36 mm³ of insert\. A flat plate as thick would have 23\./);
   assert.equal(by.bond.mark, 'ok'); assert.equal(Object.fromEntries(rowsOf(steel(0.6)).map((q) => [q.key, q])).bond.mark, 'bad'); assert.match(rowsOf(of('carbon', 1.2))[3].how[1], /no curve/); assert.match(rowsOf({ ...SANDBOX, insulation: 16 }, 60)[1].say, /before the firing/); assert.match(rowsOf(steel(0.6))[3].how[2], /burns through there at \d/); assert.match(by.hotwall.say, /a tenth of its peak \(a game value\).*Below 1 the case, as it is drawn, burns through/); assert.match(by.hotwall.how[0], /with the joint efficiency of 0\.90/);
   for (const d of [SANDBOX, steel(0.6), of('carbon', 1.2), of('inconel', 1.2), CONTRACT.rival.design]) for (const T of [-40, 60]) for (const q of rowsOf(d, T)) assert.doesNotMatch(`${q.value} ${q.say} ${q.how.join(' ')}`, /NaN|Infinity|undefined|null|-\d/, q.key);
+});
+
+test('the metal behind the throat: one wall says how far it is off, and where the stress was worked out the row has the heat that spreads', () => {
+  const row = (group: string, key: string, label: string, value: string, page: string, say: string, how: string[], mark?: Row['mark'], margin = false): Row => ({ key, group, label, value, page, say, how, mark, margin });
+  assert.equal(oneWallOff(SANDBOX).way, 'reads high'); for (const more of [{ coneMat: 'block' }, { coneMat: 'cc' }, { closureMat: 'ti' }]) assert.equal(oneWallOff({ ...SANDBOX, ...more } as MotorDesign).way, 'reads low'); assert.equal(oneWallOff({ ...SANDBOX, closureMat: 'steel' }).way, 'rough');
+  const bb = burnBackOf(SANDBOX), at = (T: number) => fire(SANDBOX, { tempC: T, holds: true }, bb), f = at(20), one = behindThroat(SANDBOX, f), of = () => heatRows({ d: SANDBOX, f, hot: at(60), web: bb.web, limit: caseLimit(SANDBOX), tHot: '+60 °C' }, row).find((q) => q.key === 'throatmetal')!; assert.match(of().value, /in one dimension$/);
+  spreadMetal.set(f, metalFrom({ t: [0, 9, 100, 300, 600], T: [20, 20, 120, 161, 150] }, f.burnTime)); const q = of(); assert.equal(q.value, '161 °C'); assert.match(q.say, /The heat spreads in the closure here/); assert.ok(q.how[2].includes(`it would be ${one.peak.toFixed(0)} °C`)); assert.equal(q.mark, undefined); assert.equal(linesFor(q, '').length, 1);
+  const line = linesFor({ ...q, value: '260 °C in one dimension' }, '')[0]; assert.deepEqual([line[2], line[3]], ['260', '°C']);
 });
 
 test('after a cold firing the case mostly just warms up to the air: then the rows give no hottest moment', () => {

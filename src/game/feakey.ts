@@ -44,8 +44,8 @@ export function makeKey() {
       root.replaceChildren(h('div', {}, ...cols.map((k) => { const e = h('i'); e.style.background = css(k); return e; })), ...s.edges.map((v, i) => ({ v, i })).filter(({ i }) => i <= n && (i === n || (i % every === 0 && n - i >= every)) && (last === n || i <= n)).map(({ v, i }) => { const e = h('span', {}, num(v)); e.style.left = `${(100 * (i + a)) / all()}%`; if (!i && !a) e.className = 'first'; return e; }), ...(q === 'plastic' ? [lowOf()] : []), at); root.classList.toggle('strains', q === 'plastic');
     },
     /** The highest value of now. */
-    now(v: number | null) {
-      at.hidden = v === null || !s || !Number.isFinite(v); if (at.hidden || v === null || !s) return; const n = s.edges.length - 1; let x = 0; if (s.rest) x = v < s.edges[0] ? 0.5 : 1; for (let i = 0; i < n; i++) x += Math.min(1, Math.max(0, (v - s.edges[i]) / (s.edges[i + 1] - s.edges[i]))); if (s.past && v > s.edges[n]) x += 0.5; const u = (100 * x) / all(); at.style.left = `${u}%`; at.classList.toggle('before', u > 45); at.textContent = `${q === 'temp' ? 'hottest' : 'highest'} ${amountOf(q, v)}`;
+    now(v: number | null, word = '') { // word: what stands there instead of the number
+      at.hidden = v === null || !s || !Number.isFinite(v); if (at.hidden || v === null || !s) return; const n = s.edges.length - 1; let x = 0; if (s.rest) x = v < s.edges[0] ? 0.5 : 1; for (let i = 0; i < n; i++) x += Math.min(1, Math.max(0, (v - s.edges[i]) / (s.edges[i + 1] - s.edges[i]))); if (s.past && v > s.edges[n]) x += 0.5; const u = (100 * x) / all(); at.style.left = `${u}%`; at.classList.toggle('before', u > 45); at.textContent = `${q === 'temp' ? 'hottest' : 'highest'}${word ? `: ${word}` : ` ${amountOf(q, v)}`}`;
     },
   };
 }

@@ -27,6 +27,13 @@ export const about = (v: number) => { const k = 10 ** Math.max(1, Math.floor(Mat
 /** `one`: what a motor costs on paper, `pays`: what the customer gives for it, whole £10 as the page says them. `lost`: motors lost on average. `batch`: what the whole batch would bring, £: below 0 it is a loss. */
 export interface Ahead { one: number; pays: number; qty: number; lost: number; batch: number; /** What the customer pays on top for the design, £ for the whole batch (terms.ts). */ more?: number }
 export const aheadOf = (o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra'>>, p: Pick<Plan, 'cost' | 'lost'> & { bill: Pick<Plan['bill'], 'each'> }, more = 0): Ahead => { const pays = payOf(o); return { one: tens(p.cost), pays, qty: o.qty, lost: p.lost, batch: (pays - p.cost) * o.qty - p.lost * p.bill.each + more, more }; };
+/** Under the plan on Make: what the customer pays, and what the batch would bring, if somebody takes it. `missed`: the lines of the contract that the check missed, or null before a check. `back`: the customer may or will send the batch back (lostOf of
+ * path.ts). The sum stood beside “No delivery yet”: a promise of £65,000 for a motor that nobody would take. */
+export function paysSays(a: Ahead, missed: number | null, back: 'may' | 'will' | null): string {
+  const loss = a.batch < -LEAST * a.qty, each = `The customer pays ${pounds(a.pays)} for each${a.more ? `, and ${pounds(a.more)} on top for the design` : ''}`, it = a.qty > 1 ? 'the batch' : 'the motor';
+  if (missed) return `${each}, but takes none yet: ${missed} ${missed === 1 ? 'line of the contract is' : 'lines of the contract are'} not met.`; if (back === 'will') return `${each}, but ${it} will probably be sent back.`;
+  return `${each}.${loss ? '' : missed === null ? ` Once every line is met, ${it} would bring about ${about(a.batch)}.` : back ? ` If ${it} is taken, it brings about ${about(a.batch)}.` : ` T${it.slice(1)} would bring about ${about(a.batch)}.`}`;
+}
 /** Nothing is said of a loss below £50 for each motor: that is luck, and not the design. */
 export const LEAST = 50;
 export function lossAhead(a: Ahead | null): { head: string; say: string } | null {

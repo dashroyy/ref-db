@@ -216,7 +216,9 @@ steel housing, and a service range of −40 to +60 °C. The ring is AS568-357: a
 3. **Extrusion.** The clearance can be up to 0.203 mm. At 10 MPa, a 70 Shore ring needs approximately 0.08 mm, and even
    a 90 Shore ring needs approximately 0.15 mm. **A back-up ring is necessary,** or a tighter fit and a harder compound.
 4. **Compound.** Standard FKM usually has a limit of approximately −20 °C. At −40 °C, it does not pass the temperature
-   check. Use a low-temperature fluoroelastomer grade or a different compound, and confirm the TR-10.
+   check. A low-temperature FKM does not solve this: three of them with a rating of −40 °C began to leak between −7 and
+   −41 °C in helium leak tests (Sandia SAND94-2207). Keep the joint warmer, or choose a different compound. Then prove
+   the seal by a test at −40 °C with this squeeze.
 5. **Joint opening.** With the joint closed, the minimum squeeze check gives an allowable opening of 0.046 mm. Enter
    0.25 mm of radial opening under pressure. The minimum squeeze decreases to **6.8%**, and the minimum-squeeze and
    cold-resilience checks fail. This is the Challenger situation on a small scale. Make the joint stiffer. Do not
@@ -229,7 +231,8 @@ steel housing, and a service range of −40 to +60 °C. The ring is AS568-357: a
 7. **Redesign with a back-up ring.** Push **Design the ring and groove**. It keeps the -357 ring, moves the groove
    root to Ø141.529–141.629 for 20% nominal squeeze, and adds one back-up ring because of item 3: the groove width
    becomes 8.31–8.51 mm. The minimum squeeze after compression set increases to 11.3%, and the extrusion check passes.
-   The compound check still fails until you select a low-temperature grade.
+   The compound check still fails with FKM. With a colder family, for example EPDM where there is no oil, the check goes
+   to amber: seals of EPDM leaked from −24 °C in the same tests, so a cold leak test of this seal must decide.
 
 </Adv>
 
@@ -241,19 +244,22 @@ experienced engineers:
 - **EPDM with petroleum grease.** EPDM is very good in water, steam and phosphate-ester fluids. But it swells and fails
   in mineral oil, which includes the assembly lubricant. Specify the lubricant on the drawing, adjacent to the
   compound.
-- **Standard FKM when cold.** It is very good when hot and in fuels, but standard grades become stiff at approximately
-  −20 °C. Type GLT has a TR-10 of −30 °C, and type A has −17 °C. Specify the grade by its TR-10. In leak tests with
-  helium, plain FKM began to leak at −18 °C and GLT at −33 °C on average, although the maker of GLT rates it to −40 °C
-  (Sandia SAND94-2207). GLT costs several times as much.
-- **Silicone at its cold limit.** In the same tests, four silicones began to leak between −37 and −65 °C, before the
-  limit that their makers give.
+- **FKM when cold.** It is very good when hot and in fuels, but standard grades become stiff at approximately −20 °C.
+  In helium leak tests, a plain FKM began to leak between −12 and −29 °C (Sandia SAND94-2207).
+- **A TR-10 or a rating taken as the temperature at which a seal holds.** TR-10 is a property of the rubber. Type A has
+  −17 °C and type GLT has −30 °C, so GLT stays soft in more cold. But in the same tests a GLT compound began to leak
+  between −28 and −35 °C (9 tests). Another FKM leaked between −7 and −41 °C (17 tests, −31 °C on average). Their makers
+  rate both to −40 °C. Use the TR-10 to compare compounds. Then prove your own seal by a test at its coldest
+  temperature, with its own squeeze. GLT costs several times as much.
+- **Silicone at its cold limit.** In the same tests, four silicones began to leak between −37 and −65 °C on average, and
+  single seals from −18 °C. Three of the four leaked above the limit that their makers give.
 - **Silicone in dynamic duty.** It has a wide temperature range, but poor tear strength and abrasion strength. Use it
   for static seals only.
 - **Oxygen service.** Elastomers can ignite in oxygen. A chemical rating of "good" in oxygen gas does not tell you about
   ignition, and the same compounds are not suitable for liquid oxygen. LOX seals and high-pressure oxygen seals use
   specially tested materials and controlled cleanliness.
-- **The brittle point is not the limit.** The seal fails at a temperature much higher than the brittle point. Use TR-10
-  or resilience data.
+- **The brittle point is not the limit.** The seal fails at a temperature much higher than the brittle point. Compare
+  compounds by TR-10 or resilience data, and prove the seal by a cold leak test.
 - **Helium goes through every elastomer.** A helium leak test of an O-ring joint also measures permeation through the
   compound. Put the compound and the lubricant on the drawing, and the read window in the test procedure (ADVANCED).
 
@@ -329,7 +335,7 @@ To get a useful result from a helium test of an elastomer seal:
 - Parker Hannifin, *O-Ring Handbook* (ORD 5700) (groove design, extrusion limits and compound data; 3.12.1, Figure
   3-11 and Table 3-24 for gas leakage by permeation).
 - Sandia SAND94-2207, *Performance testing of elastomeric seal materials under low and high temperature conditions* (2000),
-  OSTI 756442 (the temperature at which seals begin to leak helium).
+  OSTI 756442 (the temperature at which seals begin to leak helium: Table 3).
 - NASA-STD-7012A, *Leak Test Requirements*, NASA (2023), 5.2 (accumulation: a 30 minute hold before the reading on
   joints with elastomeric seals).
 - F. Vo and C. Nguyen, Greene Tweed, *Methods for Evaluation of Seal Leakage & Prediction of Thermal Degradation*

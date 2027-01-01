@@ -11,7 +11,8 @@ import ref from '../data/oringref.json';
 // named compounds of the families in the list, only the fields that the checks use
 // The extrusion table uses the hardness class of the name ("NBR 70"), not the measured value of the data sheet (68).
 const GRADES = ref.compounds.filter((c: any) => data.compounds.some((d) => d.code === c.family) && c.tMin != null && c.tMax != null)
-  .map(({ code, family, name, hard, tMin, tMax, tr10, media, note }: any) => ({ code, family, name, tMin, tMax, tr10, media, note,
+  .map(({ code, family, name, hard, tMin, tMax, tr10, media, note, leak }: any) => ({ code, family, name, tMin, tMax, tr10, media, note,
+    leak: leak ?? data.compounds.find((d) => d.code === (/\bGLT\b/.test(name) ? 'FKM GLT' : family))?.leak,
     cls: +(/\b(\d{2})\b/.exec(name)?.[1] ?? (hard ? Math.round(hard / 5) * 5 : 0)) || undefined }));
 const HOUSINGS = withProps(['alpha'], ['metal', 'composite']);
 const ALPHA = Object.fromEntries(HOUSINGS.map((m) => [m.key, m.alpha]));
@@ -241,7 +242,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
 </style>
 
 <script>
-  import { analyseGland, nearestId, designFrom, pointSqueeze, glandAt, CS_TOL, type ORingInputs, type Arrangement, type Duty, type Corner } from '../lib/oring';
+  import { analyseGland, coldCheck, nearestId, designFrom, pointSqueeze, glandAt, CS_TOL, type ORingInputs, type Arrangement, type Duty, type Corner } from '../lib/oring';
   import { monteCarlo } from '../lib/stack';
   import { ringsFor, ISO_A_SECTIONS, JIS_SECTIONS, type RingStd } from '../lib/oringdb';
 
@@ -374,7 +375,7 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       const i = inputs(), g = analyseGland(i);
       const fam = data.compounds.find((c: any) => c.code === val('cmp')), gr = grade(), med = val('med');
       // a named compound replaces the limits of its family; a medium that its data does not give stays at the family value
-      const cmp = { ...fam, label: gr ? `${gr.code} (${fam.code})` : fam.code, ...(gr ? { tMin: gr.tMin, tMax: gr.tMax, media: { ...fam.media, ...gr.media } } : {}) };
+      const cmp = { ...fam, label: gr ? `${gr.code} (${fam.code})` : fam.code, ...(gr ? { tMin: gr.tMin, tMax: gr.tMax, tr10: gr.tr10, leak: gr.leak, media: { ...fam.media, ...gr.media } } : {}) };
       // above the limit of the family, the higher limit of a named compound is often for a short life
       const longLife = gr && i.tMax > fam.tMax && i.tMax <= cmp.tMax ? ` This is above the usual ${fam.tMax} °C for ${fam.code}: confirm the life at this temperature with the maker.` : '';
       const note = gr?.note ? ` Data note: ${gr.note}` : '';
@@ -393,8 +394,8 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
       if (buN > 0) checks.push(['Extrusion', 'ok', `${buN === 1 ? 'One back-up ring' : 'Two back-up rings'} fitted (the fill uses the width left for the O-ring). Diametral clearance up to ${g.clearancePressurised.toFixed(3)} mm: confirm it against the back-up ring maker's limit (ISO 3601-4).${buN === 1 ? ' Put it on the low-pressure side; use two if the pressure can reverse.' : ''}`]);
       else if (i.hardness < 70) checks.push(['Extrusion', g.backupNeeded ? 'bad' : 'warn', `The extrusion table covers 70 to 90 Shore A. A ${i.hardness} Shore ring extrudes at a smaller gap than the 70 Shore value${g.extrusionLimit > 0 ? ` (approximately ${g.extrusionLimit.toFixed(2)} mm at ${i.pressure} MPa)` : ''}, and the diametral clearance is up to ${g.clearancePressurised.toFixed(3)} mm. Fit a back-up ring or use the maker's data.`]);
       else checks.push(['Extrusion', !g.backupNeeded ? 'ok' : 'bad', g.extrusionLimit === 0 ? `At ${i.pressure} MPa a ${i.hardness} Shore ring needs a back-up ring at any gap.` : `Diametral clearance up to ${g.clearancePressurised.toFixed(3)} mm against approximately ${g.extrusionLimit.toFixed(2)} mm for ${i.hardness} Shore at ${i.pressure} MPa. Make the fit tighter, use a harder ring, or fit a back-up ring on the low-pressure side.`]);
-      const tOk = i.tMin >= cmp.tMin && i.tMax <= cmp.tMax;
-      checks.push(['Temperature', !tOk ? 'bad' : longLife ? 'warn' : 'ok', `${cmp.label} is usually good for ${cmp.tMin} to ${cmp.tMax} °C; the service is ${i.tMin} to ${i.tMax} °C.${longLife}${note}`]);
+      const tOk = i.tMin >= cmp.tMin && i.tMax <= cmp.tMax, cold = coldCheck(i.tMin, cmp);
+      checks.push(['Temperature', !tOk || cold.s === 'bad' ? 'bad' : longLife || cold.s === 'warn' ? 'warn' : 'ok', `The rubber of ${cmp.label} is usually good for ${cmp.tMin} to ${cmp.tMax} °C; the service is ${i.tMin} to ${i.tMax} °C.${cold.why}${longLife}${note}`]);
       const m = cmp.media[med];
       checks.push(['Medium', m === 'ok' ? 'ok' : m === 'lim' ? 'warn' : 'bad', `${cmp.label} in ${data.media.find((x: any) => x.key === med).name.toLowerCase()}: ${m === 'ok' ? 'usually compatible' : m === 'lim' ? 'limited: check the grade' : 'not compatible'}.${med === 'gox' || med === 'lox' ? ' A rating is not an ignition approval: the exact seal must pass an ignition test in oxygen.' : ''}`]);
       if (i.opening > 0 && i.tMin < recover) checks.push(['Cold recovery', 'bad', `The joint opens under pressure while the ring is near its low-temperature limit.${gr ? (gr.tr10 != null ? ` The TR-10 of ${gr.code} is ${gr.tr10} °C.` : ` The data gives no TR-10 for ${gr.code}.`) : ''} A cold ring recovers slowly and may not follow the gap: the Challenger failure mechanism. Check recovery at temperature (TR-10), keep the ring warm, or design the joint not to open.`]);
@@ -569,8 +570,8 @@ const VIEWS = [{ key: 'range', name: 'Squeeze range' }, { key: 'temp', name: 'Te
         const { cmp, med } = last;
         const gr = grade(), list = gr ? [{ ...cmp, code: gr.code, name: gr.name, note: gr.note ?? '', watch: '', named: true }, ...data.compounds] : data.compounds;
         html.innerHTML = `<div class="tw"><table><thead><tr><th>Compound</th><th>Range °C</th><th>Fit</th><th>Notes</th></tr></thead><tbody>${list.map((c: any) => {
-          const tOk = i.tMin >= c.tMin && i.tMax <= c.tMax, m = c.media[med], fit = !tOk || m === 'no' ? 'bad' : m === 'lim' ? 'warn' : 'ok';
-          return `<tr class="${gr ? (c.named ? 'sel' : '') : c.code === cmp.code ? 'sel' : ''}"><td><b>${c.code}</b> ${c.name}</td><td>${c.tMin} to ${c.tMax}</td><td class="st-${fit}">${fit === 'ok' ? '✓ suitable' : fit === 'warn' ? '! check grade' : '✗ ' + (!tOk ? 'temperature' : 'medium')}</td><td>${c.note} <em>${c.watch}</em></td></tr>`;
+          const tOk = i.tMin >= c.tMin && i.tMax <= c.tMax, m = c.media[med], cold = coldCheck(i.tMin, c), fit = !tOk || cold.s === 'bad' || m === 'no' ? 'bad' : m === 'lim' || cold.s === 'warn' ? 'warn' : 'ok';
+          return `<tr class="${gr ? (c.named ? 'sel' : '') : c.code === cmp.code ? 'sel' : ''}"><td><b>${c.code}</b> ${c.name}</td><td>${c.tMin} to ${c.tMax}</td><td class="st-${fit}">${fit === 'ok' ? '✓ suitable' : fit === 'warn' ? (cold.s === 'warn' ? '! prove it cold' : '! check grade') : '✗ ' + (!tOk || cold.s === 'bad' ? 'temperature' : 'medium')}</td><td>${c.note} <em>${c.watch}</em></td></tr>`;
         }).join('')}</tbody></table></div>`;
         cap.textContent = `Each compound against this temperature range and medium. ${gr ? 'The first row is your named compound. The other rows are general values.' : 'Select a compound in step 4.'}`;
       }

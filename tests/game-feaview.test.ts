@@ -7,9 +7,10 @@ import { bandOf, makeFeaMesh, MOST_BANDS } from '../src/game/feamesh.ts';
 import { NAMES, STRAIN, aboutOf, amountOf, placeOf, says, scaleOf, spanOf } from '../src/game/feakey.ts';
 import { makeSolidRun, type Course } from '../src/game/solidrun.ts';
 import { mesher } from '../src/lib/game/fem.ts';
-import { SHOWS, cornersOf, makeDesk, shotOf, type Answer, type Shot } from '../src/game/soliddesk.ts';
-import { alongFiring, solidModel, type Show } from '../src/lib/game/plastic.ts';
+import { SHOWS, SURE, UNTOLD, cornersOf, makeDesk, shotOf, type Answer, type Shot } from '../src/game/soliddesk.ts';
+import { alongFiring, atPressure, solidModel, type Show } from '../src/lib/game/plastic.ts';
 import { fire, LOOK_MOTOR, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
+import { spreadMetal } from '../src/lib/game/heat.ts';
 import { hotWall } from '../src/lib/game/hotwall.ts';
 import { realShare } from '../src/lib/game/make.ts';
 import { whyLost } from '../src/game/whylost.ts';
@@ -48,8 +49,13 @@ test('the scales carry the names that analysis software and the site use, the Gu
 });
 test('without a worker the page works out a firing in slices, in the order of time, and keeps it', async () => {
   const f = fire(LOOK_MOTOR, { tempC: 20 }); let c: Course, calls = 0, longest = 0; const run = makeSolidRun(() => calls++); c = run.of(LOOK_MOTOR, f); assert.ok(!c.done && !c.shots.length); const until = Date.now() + 100000; let was = Date.now(); while (!c.done && Date.now() < until) { await new Promise((go) => setTimeout(go, 5)); longest = Math.max(longest, Date.now() - was); was = Date.now(); }
-  assert.ok(c.done && !c.none, `not ready: ${c.share}`); assert.ok(calls > 3); assert.equal(run.of(LOOK_MOTOR, f), c, 'worked out twice'); for (let i = 1; i < c.shots.length; i++) assert.ok(c.shots[i].t >= c.shots[i - 1].t); const [a, b] = spanOf(c.shots, 'vm'); assert.ok(a >= 0 && b > 300);
+  assert.ok(c.done && !c.none, `not ready: ${c.share}`); assert.ok(calls > 3); assert.equal(run.of(LOOK_MOTOR, f), c, 'worked out twice'); const metal = spreadMetal.get(f)!; assert.ok(metal.peak > 60 && metal.peak < 400, 'and the sensor T6 has its temperature from it'); for (let i = 1; i < c.shots.length; i++) assert.ok(c.shots[i].t >= c.shots[i - 1].t); const [a, b] = spanOf(c.shots, 'vm'); assert.ok(a >= 0 && b > 300);
   const body = c.body!, whole = (s: Shot) => { for (const q of SHOWS) { assert.equal(s.v[q].length, body.el.length); const p = s.top[q]; if (!p) continue; assert.ok(Math.abs(s.v[q][p.at] - p.value) <= 1e-6 * Math.abs(p.value) + 1e-9, `${q} ${s.t}`); assert.ok(placeOf(p).length > 4); } for (let i = 0; i < body.el.length; i++) assert.equal(Number.isNaN(s.v.plastic[i]), body.regions[body.region[i >> 3]].kind !== 'metal'); }; for (const s of [c.shots[0], c.shots[9], c.shots.at(-1)!]) whole(s); assert.ok(c.shots.some((s) => s.metal && s.metal.value > 300)); for (const s of c.shots) { assert.ok(s.tube <= s.begun, 'the yield strength comes after the first yield'); if (s.shell) assert.notEqual(body.regions[body.region[s.shell.at >> 3]].part, 'nozzle'); if (s.nozzle) assert.equal(body.regions[body.region[s.nozzle.at >> 3]].part, 'nozzle'); } assert.equal(c.shots.at(-1)!.when, 'cold'); assert.ok(longest < 1500, `the page stood still for ${longest} ms`);
+});
+test('behind a cone that insulates nothing the picture says that the closure has yielded, and no number of its strain', () => {
+  const d = { ...LOOK_MOTOR, coneMat: 'block' } as MotorDesign, m = solidModel(d)!, g = alongFiring(m, fire(d, { tempC: 20 }), { count: 8 }); let r = g.next(); while (!r.done) r = g.next(); const shots = r.value.map((s) => shotOf(m, s)), shut = (i: number) => m.regions[m.region[i >> 3]].part === 'closure'; let yielded = 0;
+  for (const s of shots) { const told = new Set([...s.v.plastic].filter((v, i) => shut(i) && v >= SURE).map((v) => +v.toFixed(6))); assert.ok(told.size < 2 && [...told].every((v) => v === UNTOLD)); assert.equal(!!s.kept?.over, told.size > 0); assert.equal(!!s.top.plastic?.over, told.size > 0); if (told.size) { yielded++; assert.equal(s.kept!.region, 'aft closure'); } assert.ok(!s.large, 'the strain of the closure never counts as large'); } assert.ok(yielded > 3, String(yielded));
+  const s = alongFiring(solidModel(LOOK_MOTOR)!, fire(LOOK_MOTOR, { tempC: 20 }), { count: 4 }); let q = s.next(); while (!q.done) q = s.next(); assert.ok(q.value.every((v) => !shotOf(solidModel(LOOK_MOTOR)!, v).kept?.over)); const press = atPressure(m, 2 * m.rule.p); assert.ok(!shotOf(m, press).kept?.over, 'a cold pressure test has its numbers');
 });
 test('a stack of washers gets no share of its strength, the highest value in a nozzle never stands on a corner of the mesh, and a metal insert can stretch for good', async () => {
   const seen = async (d: typeof LOOK_MOTOR) => { const said: Answer[] = [], desk = makeDesk((a) => said.push(a), 1e9); await desk({ n: 1, do: 'body', d }); const m = solidModel(d)!, g = alongFiring(m, fire(d, { tempC: 20 }), { count: 4 }); let r = g.next(); while (!r.done) r = g.next(); const body = (said.find((a) => a.say === 'body') as Extract<Answer, { say: 'body' }>).body, part = (name: string) => body.regions.findIndex((q) => q.name === name); return { body, part, shots: r.value.map((s) => shotOf(m, s)) }; };

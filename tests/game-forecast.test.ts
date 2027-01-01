@@ -2,8 +2,8 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { CONTRACT, burnBackOf, choose, fieldsOf, getField, rangeOf, review, reviewSteps, setField, toContract, type Check, type Order } from '../src/lib/game/contract.ts';
-import { EDGE, FORE_SAYS, forecastOf, forecastSteps, lineOfLoss, makeAsker, marksOf, othersOf, sayFore, sayJust, shortOf, spareSays, turnsOf } from '../src/lib/game/forecast.ts';
+import { CONTRACT, bidOf, burnBackOf, choose, fieldsOf, getField, rangeOf, review, reviewSteps, setField, toContract, type Check, type Order } from '../src/lib/game/contract.ts';
+import { EDGE, FORE_SAYS, forecastOf, forecastSteps, lineOfLoss, makeAsker, marksOf, othersOf, sayFore, sayGain, sayJust, shortOf, spareSays, turnsOf } from '../src/lib/game/forecast.ts';
 import { CHANCE, planOf, termsOf } from '../src/lib/game/making.ts';
 import { cautionOf, lostOf } from '../src/lib/game/path.ts';
 import { swap } from '../src/lib/game/swap.ts';
@@ -12,6 +12,7 @@ import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
 import { linesOf } from '../src/lib/game/contract.ts';
 import { startFor } from '../src/lib/game/orders.ts';
+import { worthOf } from '../src/lib/game/worth.ts';
 import { stepOf } from '../src/lib/game/span.ts';
 
 const STARTER = toContract(startFor(CONTRACT)).design, read = (name: string) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
@@ -163,4 +164,12 @@ test('an answer as marks: what it meets, breaks, sets further off and leaves', (
   assert.equal(m[1].says, '“Boost ÷ sustain thrust” is met now, and would be missed'); assert.equal(m[3].says, '“Case behind insulation” stays missed');
   assert.deepEqual(marksOf({ breaks: [], worse: [], meets: [] }, missed.slice(0, 1), 'nozzle'), [], 'one missed line and a clean answer: nothing to mark');
   for (const q of m) assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|raise|lower|\d/i.test(q.says), q.says);
+});
+test('a change says what it brings in points, by the sums of the check that follows', () => {
+  const o = CONTRACT, d = setField(setField(startFor(o), 'wall', 1), 'insulation', 1.5), t = termsOf(null, o), was = worthOf(o, bidOf(d, o, burnBackOf(d))), lines = review(d, burnBackOf(d), o).checks;
+  for (const [key, v] of [['wall', 1.1], ['endInsulation', 9], ['insulation', 1.7], ['grainLength', 800]] as const) { const e = setField(d, key, v), f = forecastOf(e, o, undefined, t), is = worthOf(o, bidOf(e, o, burnBackOf(e))); assert.ok(Math.abs(f.worth! - is) < 1e-6, `${key}: ${f.worth} and ${is}`); const turns = turnsOf(lines, f.checks), say = sayGain(turns, f.worth, was); if (f.checks.every((c) => c.pass)) assert.match(say, is.toFixed(1) === was.toFixed(1) ? /^It brings no points: \d+\.\d on paper, as now\.$/ : is > was ? /^It brings about \+\d+\.\d points: \d+\.\d on paper\.$/ : /^It costs about \d+\.\d points: \d+\.\d on paper\.$/); else assert.equal(say, ''); }
+  const met = turnsOf(lines, lines); assert.match(sayGain(met, 41.23, null), /^On paper it would be worth about 41\.2 points\.$/); assert.match(sayGain(met, 41.23, 41.22), /^It brings no points: 41\.2 on paper, as now\.$/); assert.equal(sayGain(met, null, 40), ''); assert.equal(sayGain([{ ...met[0], is: { ...met[0].is, pass: false } }], 50, 40), '', 'no points for a motor that misses a line'); assert.equal(forecastOf(d, o).worth, null, 'without a batch there is no offer');
+});
+test('the wheel never leaves an option on trial that has gone from under the pointer, and a list gets the room of the summary on a low window', () => {
+  const read = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8'); assert.match(read('picker.ts'), /if \(near !== beneath\(\)\) rest\(\);/); assert.match(read('looktest.ts'), /if \(list && stats\.open && tight\(\)\) \{ folded = true; stats\.open = false; \}/);
 });

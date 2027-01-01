@@ -47,6 +47,12 @@ test('the way of a first contract, one deed after the other', () => {
   assert.equal(step({ ...met, tab: 'fire', call: 'locked', gone: 'held' }), 'deliver #verdict .main'); assert.equal(step({ ...met, tab: 'fire', batch: 'taken' }), 'null #b-next'); assert.equal(pathOf(at({ ...met, batch: 'taken' })).done.length, STEPS.length);
 });
 
+test('with the call locked the strip sends a motor to the batch, and says so when the rival is ahead on paper', () => {
+  const on = (o: Partial<Here>) => pathOf(at({ read: true, missed: [], made: true, call: 'locked', nth: 2, ...o }));
+  const behind = on({ bid: { points: 23.2, rival: 45, most: 'mass' } }), ahead = on({ bid: { points: 61, rival: 45, most: 'mass' } });
+  assert.equal(behind.step, 'deliver'); assert.match(behind.say, /the rival is ahead on paper\. Improve the motor, or deliver/); assert.equal(ahead.step, 'deliver'); assert.match(ahead.say, /Go to the range and deliver the batch/); assert.deepEqual(behind.at, ahead.at);
+});
+
 test('on Make the strip first shows what most motors are lost to and the rows that deal with it, then the range, and names no row to take', () => {
   const on = (o: Partial<Here>) => pathOf(at({ tab: 'make', made: true, read: true, missed: [], ...o })), groups = { flaw: 'look', charge: 'charge', undelivered: 'proof' } as Record<string, string>;
   for (const k of CAUSES) { const q = on({ lost: lost(k) }), g = groups[k]; assert.equal(q.next, 'Next'); assert.equal(q.mark, `lost ${k}`); assert.match(q.say, /^Most losses come from .*: 3\.0% of all motors\./); assert.ok(!/X-ray|borescope|ultrasonic|penetrant|cheap|better|£|take\b/i.test(q.say), q.say); assert.ok(g ? q.at[0].includes(`[data-k='${g}']`) : !q.at.some((s) => s.includes('.choice')), q.at[0]); assert.deepEqual(on({ lost: lost(k), seen: [`lost ${k}`] }).at, ['#b-range']); assert.ok(on({ lost: lost(k), seen: ['lost none'] }).next, 'another cause is told again'); }

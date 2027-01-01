@@ -30,6 +30,18 @@ export interface ORingInputs {
   opening: number; // gap increase under pressure (radial for radial seals, axial for face seals), mm
 }
 
+export interface LeakTest { first: number; last: number; tests: number; compounds?: number } // °C: the warmest and the coldest temperature at which a seal began to leak helium (Sandia SAND94-2207, Table 3)
+const deg = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)} °C`;
+/** The cold end of a seal. The limit of a rubber and its TR-10 are properties of the rubber: neither says that a seal holds. So at or under the TR-10 the answer is no, and where seals leaked in a test, or within 10 °C of the TR-10, it is "prove it". */
+export function coldCheck(t: number, c: { tMin: number; tr10?: number; leak?: LeakTest }): { s: 'ok' | 'warn' | 'bad'; why: string } {
+  const prove = ' Prove the seal by a test at its coldest temperature, with its own squeeze.', leak = c.leak && t <= c.leak.first ? ` In ${c.leak.tests} helium leak tests, ${c.leak.compounds === undefined || c.leak.compounds === 1 ? 'one compound' : `${c.leak.compounds} compounds`} of this kind began to leak between ${deg(c.leak.first)} and ${deg(c.leak.last)} (Sandia SAND94-2207).` : '';
+  if (c.tr10 !== undefined && t <= c.tr10) return { s: 'bad', why: ` This is at or under its TR-10 of ${deg(c.tr10)}, and a seal needs a rubber that still springs back.${leak}` };
+  if (t < c.tMin) return { s: 'bad', why: leak };
+  if (leak) return { s: 'warn', why: leak + prove };
+  if (c.tr10 !== undefined && t < c.tr10 + 10) return { s: 'warn', why: ` This is less than 10 °C above its TR-10 of ${deg(c.tr10)}.${prove}` };
+  return { s: 'ok', why: '' };
+}
+
 /** Cross-section after stretching onto a diameter, assuming constant volume: d / √(1 + s). */
 export const stretchedCs = (cs: number, stretch: number) => (stretch > 0 ? cs / Math.sqrt(1 + stretch) : cs);
 
