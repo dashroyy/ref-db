@@ -872,7 +872,7 @@ function start() {
   $('b-guest-copy').onclick = () => guest && copyGuest(guest); $('b-guest-list').onclick = () => guest && (guest.duel ? guest.duel() : board.visit(guest));
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=shot]')) r.onchange = () => setShot(r.value as Shot);
   $('b-hurry').onclick = () => setRush(!rush);
-  $('b-skip').onclick = () => { skip = true; range.settle(); $('b-fire').focus({ preventScroll: true }); $('b-skip').hidden = true; verdict('', ''); wide = false; if (view !== 'ir') setView('ir'); legend(); aimAt('range.close'); if (!sensors) toggleSensors(true); };
+  $('b-skip').onclick = () => { skip = true; range.settle(); $('b-fire').focus({ preventScroll: true }); $('b-skip').hidden = true; verdict('', ''); wide = false; if (view !== 'ir' && !inMetal.on) setView('ir'); /* who looks at the stress sees there how it changes as the heat spreads */ legend(); aimAt('range.close'); if (!sensors && !inMetal.on) toggleSensors(true); /* the sensors read the heat model of one wall, in which the closure keeps its heat to itself: beside the stress view that would be a second answer */ };
   const showVal = (id: string, f: (v: number) => string) => { const e = $<HTMLInputElement>(id), out = $(`${id}-o`), go = () => { out.textContent = f(+e.value); }; e.addEventListener('input', go); go(); return go; };
   let rainy = false; const world = () => { const w = { hour: +$<HTMLSelectElement>('w-hour').value, wind: val('w-wind'), rain: $<HTMLSelectElement>('w-sky').value === '1' }; rainy = w.rain; yard?.setWorld(w); sound.world(w.hour, w.wind, w.rain); };
   /** The words under the number boxes go with the next thing that is done. */
@@ -1089,7 +1089,7 @@ function start() {
       if (playing) { const e = ref.burnTime; let v = webT < e ? webT + dt : tOf(uOf(webT, e) + dt * 0.055, e); if (v >= e + COOL) { v = e + COOL; playing = false; label($('b-play'), 'Play', 'play'); } setBurn(v); }
       if (studio.step(dt)) busy = true; if (Math.abs(1.05 - expo) > 2e-3) { expo += (1.05 - expo) * 0.2; busy = true; }
     } else {
-      if (skip && firing) { speedTo = t < firing.burnTime + COOL ? 1 + 14 * Math.min(1, (t - firing.burnTime) / 12) : 0; }
+      if (skip && firing) { const to = Math.max(firing.burnTime + COOL, inMetal.on ? inMetal.until : 0) /* a large motor is hottest inside after that */; speedTo = t < to ? 1 + Math.min(59, Math.max(14, (to - firing.burnTime) / 20)) * Math.min(1, (t - firing.burnTime) / 12) : 0; }
       const hot = firing && t > -20 && !ended() ? 'yes' : ''; if ((document.body.dataset.hot ?? '') !== hot) document.body.dataset.hot = hot; if (hotWas !== hot) { hotWas = hot; blueBatch(); } const canRush = rushable(); if ($('b-hurry').hidden === canRush) { $('b-hurry').hidden = !canRush; if (!canRush && rush) setRush(false); } if (rush && !skip) speedTo = paceAt(firing!, t, gone() ? [gone()!.t] : []);
       speed += (speedTo - speed) * (1 - Math.exp(-dt * 6)); const h = dt * speed, fast = !skip && speed > 1.05; t += h; if (firing) autoScale(!!heat && !firing.burst && t > firing.burnTime + 1);
       const heard = breathe(), dist = heard.dist, before = range.scene.children.length, hit = range.step(h, t, firing, Fref(), calm, heat, fast ? dt : h);

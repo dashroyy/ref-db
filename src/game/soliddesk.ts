@@ -2,13 +2,13 @@
 // (solid.worker.ts) or, in a browser without one, on the page itself, and it answers in between: no slice of the work is long.
 import { afterPressure, alongFiring, atPressure, field, firstYield, peak, solidModel, strengthGone, type Kind, type Region, type Show, type SolidModel, type SolidState } from '../lib/game/plastic.ts';
 import { NOZZLE_SOLID } from '../lib/game/solidstuff.ts';
-import { closureOf, type Firing, type MotorDesign } from '../lib/game/motor.ts';
+import { closureOf, metalOf, type Firing, type MotorDesign } from '../lib/game/motor.ts';
 import { metalWord } from '../lib/game/stock.ts';
 import type { Heat } from '../lib/game/heat.ts';
 
 export const SHOWS: readonly Show[] = ['use', 'vm', 'principal', 'hoop', 'along', 'plastic', 'temp', 'move'];
 /** The mesh as the picture needs it. `unit`: metres for 1 of its lengths. `wound`: the case is a wound one, which cannot yield. */
-export interface Body { el: ArrayLike<number>; x: ArrayLike<number>; r: ArrayLike<number>; size: number; region: ArrayLike<number>; regions: Region[]; left: string | null; assumed: string[]; wound: boolean; rule: SolidModel['rule']; /** Above this the closure has no strength left, °C, and its metal in a word. */ gone: number; metal: string; /** The strength of the throat insert is not well known, so its share is rough. */ rough: boolean; /** Parts that get no share of their strength, by their numbers in `regions`, and why in a few words. */ mute: { regions: number[]; why: string } | null }
+export interface Body { el: ArrayLike<number>; x: ArrayLike<number>; r: ArrayLike<number>; size: number; region: ArrayLike<number>; regions: Region[]; left: string | null; assumed: string[]; wound: boolean; rule: SolidModel['rule']; /** Above this the closure has no strength left, °C, and its metal in a word. */ gone: number; metal: string; /** Above this the resin of a wound case has no strength left, °C. */ bears: number; /** The strength of the throat insert is not well known, so its share is rough. */ rough: boolean; /** Parts that get no share of their strength, by their numbers in `regions`, and why in a few words. */ mute: { regions: number[]; why: string } | null }
 /** The highest value of a quantity and where it is. T: °C there. */
 export interface Top { value: number; at: number; place: string; side: string; region: string; kind: Kind; T: number }
 /** A state in numbers for the picture: every quantity for each node of each element, and the highest of each. `metal`: the highest von Mises stress in a metal. `shell`, `nozzle`: the place in the case with its closure, and in the nozzle, that uses most of its strength. */
@@ -30,7 +30,7 @@ export function cornersOf(m: SolidModel): Uint8Array {
 }
 /** A stack of loose washers is one block in the model, so the stress in it is not that of the real part. */
 const muteOf = (m: SolidModel): Body['mute'] => { const of = (ok: (r: Region) => boolean) => m.regions.flatMap((r, i) => (ok(r) ? [i] : [])), stack = NOZZLE_SOLID[m.d.insert ?? 'graphite']?.stack; if (m.left) return null; return stack ? { regions: of((r) => r.name === 'throat insert'), why: 'a stack of washers: not judged' } : null; };
-const bodyOf = (m: SolidModel): Body => ({ el: Int32Array.from(m.mesh.el), x: Float64Array.from(m.mesh.x), r: Float64Array.from(m.mesh.r), size: m.size, region: Uint8Array.from(m.region), regions: m.regions, left: m.left, assumed: m.assumed, wound: m.regions.some((r) => r.part === 'case' && r.kind === 'fibre'), rule: m.rule, gone: strengthGone(m.d), metal: metalWord(closureOf(m.d)), rough: !m.left && !!NOZZLE_SOLID[m.d.insert ?? 'graphite']?.rough, mute: muteOf(m) });
+const bodyOf = (m: SolidModel): Body => ({ el: Int32Array.from(m.mesh.el), x: Float64Array.from(m.mesh.x), r: Float64Array.from(m.mesh.r), size: m.size, region: Uint8Array.from(m.region), regions: m.regions, left: m.left, assumed: m.assumed, wound: m.regions.some((r) => r.part === 'case' && r.kind === 'fibre'), rule: m.rule, gone: strengthGone(m.d), metal: metalWord(closureOf(m.d)), bears: metalOf(m.d).maxT, rough: !m.left && !!NOZZLE_SOLID[m.d.insert ?? 'graphite']?.rough, mute: muteOf(m) });
 /** How much of the case tube has reached its yield strength. */
 function tubeOf(m: SolidModel, use: ArrayLike<number>, from = 0.995): number { const g = m.regions.findIndex((r) => r.name === 'case tube' && r.kind === 'metal'); let n = 0, all = 0; for (let i = 0; i < use.length; i++) if (m.region[i >> 3] === g) { all++; if (use[i] >= from) n++; } return all ? n / all : 0; }
 export function shotOf(m: SolidModel, s: SolidState): Shot {
