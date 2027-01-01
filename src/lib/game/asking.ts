@@ -12,7 +12,7 @@ export interface Found { ways: Way[]; words: Word[]; word: boolean; near: string
 const MOST = 9;
 
 /** Small letters, and only what counts: a dot in kN·s, the degree sign and the star of c* do not keep a word from being found, and neither does the mark of a question. */
-const plain = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[·°*_]/g, '').replace(/[^\p{L}\p{N}÷.,-]+/gu, ' ').replace(/[.,÷-]+(?= |$)|(?<=^| )[.,÷-]+/g, '').replace(/\s+/g, ' ').trim();
+const plain = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[·°*_]/g, '').replace(/[^\p{L}\p{N}÷.,-]+/gu, ' ').replace(/[.,÷-]+(?= |$)/g, '').replace(/(^| )[.,÷-]+/g, '$1').replace(/\s+/g, ' ').trim();
 /** What makes a question of a word, and says nothing of what is asked. */
 const LITTLE = new Set(('a an the this that these those it its i im ive my me mine we our you your he she they their them is are was were be been am isnt arent wasnt do does did done doing dont doesnt didnt can could cant couldnt should shouldnt would will wont shall must may might of to for in into on at by with from out and or but so if than then as about ' +
   'what whats which who whose when where wheres how hows why whys please tell explain say says said mean means meaning meant want wants need needs have has had get gets getting got go goes going happen happens happened here there just really very all any some not no much many more most ever again always now let lets out up through worked im').split(' '));

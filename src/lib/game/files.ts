@@ -95,7 +95,7 @@ type Cell = string | number | undefined;
 export const COLUMNS = ['Group', 'Quantity', 'Value', 'Unit', 'Predicted', 'Measured', 'Plus or minus', 'What it means', 'How it is worked out', 'Topic page'] as const;
 type Line = [group: string, name: string, value?: Cell, unit?: string, predicted?: Cell, measured?: Cell, u?: Cell, say?: string, how?: string, page?: string];
 
-const NUMBER = /([+−-]?)£?(\d[\d,]*(?:\.\d+)?)(?: ± (\d[\d,]*(?:\.\d+)?))?|(?<=^|\s)–(?=$|[\s,])/g, plain = (s = '') => s.replace(/,/g, '');
+const NUMBER = /([+−-]?)£?(\d[\d,]*(?:\.\d+)?)(?: ± (\d[\d,]*(?:\.\d+)?))?|(?:^|\s)–(?=$|[\s,])/g, plain = (s = '') => s.replace(/,/g, '');
 /** The numbers in a value as the page shows it, each with its ±, and with the digits that they have there: "8.0" stays "8.0". A "–" is a number that nobody knows, and gives ''. */
 export const numbersIn = (s: string): { v: string; u: string }[] => [...s.matchAll(NUMBER)].map((m) => ({ v: m[2] ? `${m[1] === '−' || m[1] === '-' ? '-' : ''}${plain(m[2])}` : '', u: plain(m[3]) }));
 /** One number and its unit, and nothing else: "8.62 ± 0.09 MPa", "£15,620", "81%". Not "1 in 63". */
