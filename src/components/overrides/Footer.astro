@@ -3,7 +3,6 @@
 // through the key topics and the phase list shows its key topics, with a button that shows the rest; with ADVANCED
 // on, they go through every v2 page. Replaces Starlight's pagination, which followed the sidebar config instead of the
 // topic plan.
-import LastUpdated from '@astrojs/starlight/components/LastUpdated.astro';
 import Ico from '../hud/Ico.astro';
 import Count from '../Count.astro';
 import Visits from '../Visits.astro';
@@ -26,6 +25,7 @@ const ph = here ? PHASES.find((p) => p.k === here.phase)! : null;
 const phaseRest = here ? items.filter((z) => z.phase === here.phase && z.key !== here.key) : [];
 const hidden = phaseRest.filter((z) => !z.core).length;
 const checked = lastCorrected(slug); // a page with a correction: the day of the newest correction, and how many there are
+const updated = Astro.locals.starlightRoute?.lastUpdated?.toISOString().slice(0, 10); // Starlight writes the month first, the site writes 31 December 2026
 // the values of a tool never go in here: the calculators, the tables and the problems have a report button of their own
 const wrong = { kind: 'Page' as const, name: Astro.locals.starlightRoute?.entry.data.title ?? slug, page: new URL(Astro.url.pathname, Astro.site).href };
 const phaseOfItem = (k: string) => PHASES.find((p) => p.k === k)!;
@@ -33,7 +33,7 @@ const phaseOfItem = (k: string) => PHASES.find((p) => p.k === k)!;
 
 <footer class="route-foot">
   <div class="rf-meta">
-    <LastUpdated />
+    {updated && <p>Last updated: <time datetime={updated}>{day(updated)}</time></p>}
     {checked && <p class="rf-checked">Last corrected: <time datetime={checked.date}>{day(checked.date)}</time>. <a href={`${base.replace(/\/?$/, '/')}start/changes/?page=${slug}`}>{checked.n === 1 ? 'One correction' : `${checked.n} corrections`}</a></p>}
     <a class="rf-wrong" href={issueUrl(`Error: ${wrong.name}`, bodyOf(wrong)).url} target="_blank" rel="noopener noreferrer" title="Opens a new issue on GitHub that you can read and change before you submit it">Report an error on this page</a>
   </div>
