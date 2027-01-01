@@ -6,7 +6,7 @@ import { plasticTable } from '../src/lib/feacards.ts';
 import { autofrettage } from '../src/lib/residual.ts';
 import { misesLame } from '../src/lib/pv.ts';
 import { readFileSync } from 'node:fs';
-import { NOZZLE_SOLID, afterPressure, alongFiring, atPressure, between, caseShares, field, firingLoad, firstYield, makeModel, peak, solidModel, type AsBuilt, type Region, followed, strengthGone, warmth, type SolidModel, type SolidState } from '../src/lib/game/plastic.ts';
+import { NOZZLE_SOLID, afterPressure, alongFiring, atPressure, between, caseShares, field, firingLoad, firstYield, makeModel, peak, solidModel, type AsBuilt, type Region, followed, strengthGone, warmth, type Behind, type SolidModel, type SolidState } from '../src/lib/game/plastic.ts';
 import { conductor, film } from '../src/lib/game/spread.ts';
 import { CLOSURE_METAL, FRACTURE, MEASURED, STIFF, along, solidMetal, uniform } from '../src/lib/game/solidstuff.ts';
 import { SANDBOX, choose, randomDesign, setField } from '../src/lib/game/contract.ts';
@@ -17,7 +17,7 @@ import { closurePlateOf } from '../src/lib/game/nozzleset.ts';
 import { separatedThrust } from '../src/lib/nozzle.ts';
 import { firstLimit } from '../src/lib/game/shell.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
-import { heatOf } from '../src/lib/game/heat.ts';
+import { heatOf, metalFrom } from '../src/lib/game/heat.ts';
 import { nozzleStations } from '../src/lib/game/outline.ts';
 import { surfaceOf } from '../src/lib/game/radiate.ts';
 import { WOUND } from './game-samples.ts';
@@ -179,9 +179,9 @@ test('the gas gets behind the insert, and a hot metal insert yields instead of c
 test('every insert and cone that the game offers goes through a firing with a sound share of its strength', () => { // 3 is no limit of a material: it is far above what these parts reach (at most 2.5, at corners where two parts of graphite meet, and those values grow with a finer mesh), and it catches a number that belongs to the model and not to the part, as the 18 that a stack of washers once had as one block
   for (const over of [...Object.keys(INSERTS).map((insert) => ({ insert })), ...Object.keys(CONES).map((coneMat) => ({ coneMat }))]) {
     const d = { ...SANDBOX, ...over } as MotorDesign, m = solidModel(d)!; assert.ok(m, JSON.stringify(over)); const { states } = burn(m, fire(d, { tempC: 20 }), 6); for (const r of m.regions.filter((q) => q.part === 'nozzle')) { const v: number[] = states.map((s: SolidState) => peak(m, s, 'use', r.name)?.value ?? NaN).filter((x) => x === x), loose = r.name === 'throat insert' && NOZZLE_SOLID[d.insert ?? 'graphite'].stack; assert.equal(v.length > 0, !loose, `${JSON.stringify(over)} ${r.name}`); const bulk = 'coneMat' in over && over.coneMat === 'block' && r.name === 'sleeve behind the insert'; if (v.length && !bulk) assert.ok(Math.max(...v) < 3, `${JSON.stringify(over)} ${r.name} ${Math.max(...v)}`);
-      // and away from the ends of a part, where its corners are, no part comes near that. The sleeve of bulk graphite is judged only there: at its front corner three parts meet, and the value goes from 3 to 4.4 and 4.8 with a mesh twice and three times as fine, while from 6 mm on it stays at 1.3
+      // and away from the ends of a part, where its corners are, no part comes near that. The sleeve of bulk graphite is judged only there: at its front corner three parts meet, and the value goes from 3 to 4.4 and 4.8 with a mesh twice and three times as fine. From 6 mm on it reads 1.94 (1.8 on the finer mesh), so it is over its strength there too, and this bound of 2 passes it by only 3%
       const xs = [...m.mesh.el].filter((_, i) => m.regions[m.region[i >> 3]] === r).map((n) => m.mesh.x[n]), lo = Math.min(...xs) + 6, hi = Math.max(...xs) - 6; if (v.length) for (const s of states) { const u = field(m, s, 'use'); let most = 0; m.mesh.el.forEach((n, i) => { if (m.regions[m.region[i >> 3]] === r && m.mesh.x[n] > lo && m.mesh.x[n] < hi && u[i] > most) most = u[i]; }); assert.ok(most < 2, `${JSON.stringify(over)} ${r.name}, away from its ends: ${most}`); } }
-    if (over && 'insert' in over && NOZZLE_SOLID[over.insert!].stack) assert.ok(m.assumed.some((q) => /loose washers/.test(q)), 'and the text says why'); if (d.coneMat === 'block') assert.ok(m.assumed.some((q) => /may well crack on its outside/.test(q)));
+    if (over && 'insert' in over && NOZZLE_SOLID[over.insert!].stack) assert.ok(m.assumed.some((q) => /loose washers/.test(q)), 'and the text says why'); if (d.coneMat === 'block') assert.ok(m.assumed.some((q) => /may well crack on its outside/.test(q)) && m.assumed.some((q) => /A sleeve of bulk graphite is over its strength near its front end/.test(q)));
   }
 });
 test('a hot metal insert carries no more than its flow stress, a graphite cone is not glued in, and what is borrowed is said', () => {
@@ -229,6 +229,15 @@ test('behind a cone that insulates nothing the wall is solved together with the 
 test('a motor whose burn ends at once still has temperatures', () => { // a burst at the first moment: steps of no length once gave no number at all
   const f = fire({ ...SANDBOX, throatD: 24 }, { tempC: 20 }), d = { ...SANDBOX, throatD: 24 }; assert.ok(f.burst); const m = solidModel(d)!, h = heatOf(d, f, nozzleStations(d), metalOf(d).heat); for (const t of [0, h.end, h.end + 1]) assert.ok(warmth(m, h)(t).mean.every(Number.isFinite), `${h.end}, ${t}`);
   const at0: typeof h = { ...h, end: 0 }; for (const t of [0, 1]) assert.ok(warmth(m, at0)(t).mean.every(Number.isFinite), `no burn, ${t}`);
+});
+test('after the burn the bolts grow with the flange that they hold, and pull as at first when all is cold again', () => { // left at 20 °C they once pulled 37 to 53 kN, where an M8 of class 10.9 breaks at 38
+  const bolts = (d: MotorDesign, tempC: number) => { const m = solidModel(d)!, { states } = burn(m, fire(d, { tempC }), 4); return { first: states[0].bolt / 1e3, late: states.filter((s) => s.when === 'after').slice(1).map((s) => s.bolt / 1e3), cold: states.at(-1)!.bolt / 1e3, used: Math.max(...states.filter((s) => s.when === 'after').map((s) => peak(m, s, 'use', 'aft closure')!.value)) }; };
+  const a = bolts(SANDBOX, 20), holds = (36.6 * BOLT_CLASS['10.9']) / 1e3; near(a.first, 0.6 * holds, 0.01, 'as tightened'); near(a.cold, a.first, 0.005, 'cold again'); near(Math.max(...a.late), 28, 0.03, 'hot'); near(a.used, 0.3, 0.05, 'the closure');
+  const steel = bolts({ ...SANDBOX, closureMat: 'steel' }, 20); assert.ok(Math.max(...steel.late) < 1.1 * steel.first, 'a flange that grows like the bolts pulls them little'); for (const coneMat of ['block', 'cc']) assert.ok(Math.max(...bolts({ ...SANDBOX, coneMat }, 20).late) < holds, coneMat);
+  const warm = bolts(SANDBOX, 60), chilly = bolts(SANDBOX, -40); assert.ok(chilly.first < a.first && a.first < warm.first && warm.first < 1.1 * a.first); assert.ok(solidModel(SANDBOX)!.assumed.some((q) => /just as warm as the flange/.test(q)));
+});
+test('the metal behind the throat is told from the field, and lies inside it', () => {
+  for (const [d, low, high] of [[SANDBOX, 155, 170], [{ ...SANDBOX, coneMat: 'block' }, 640, 700]] as [MotorDesign, number, number][]) { let q: Behind | null = null; const m = solidModel(d)!, f = fire(d, { tempC: 20 }), g = alongFiring(m, f, { count: 4, behind: (b) => (q = b) }); let r = g.next(); while (!r.done) r = g.next(); const { t, T } = q!; assert.equal(t.length, T.length); const k = metalFrom({ t, T }, f.burnTime); assert.ok(k.peak > low && k.peak < high, String(k.peak)); near(k.at(k.when), k.peak, 0.02); assert.ok(k.end <= k.peak && !k.rising); }
 });
 test('the metal round the end of a wound case has one temperature, and is not taken for the hot winding in it', () => { // its nodes on the winding once had the temperature of the winding, 277 °C beside 135, and it read 355% of its yield strength
   const f = fire(WOUND, { tempC: 20, holds: true }), m = solidModel(WOUND)!, g = alongFiring(m, f, { count: 4, late: [5, 10, 20, 40].map((t) => f.burnTime + t) }); let r = g.next(); while (!r.done) r = g.next(); for (const s of r.value) assert.ok(peak(m, s, 'use', 'end ring')!.value < 1, `${s.t}: ${peak(m, s, 'use', 'end ring')!.value}`);

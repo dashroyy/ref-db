@@ -426,9 +426,9 @@ A small housing has less metal to hold the heat. Thus the housing of the 100 mm 
 
 The late values for the housing are approximate. In the model, the heat flows along the housing, through the joint into
 the end of the case, and to the air. The values for the joint and the air are typical values. Also, the heat that comes
-through the nozzle does not decrease in the model when the housing becomes hot. In a real motor it decreases, so the late
-values are a little too high. A small hot zone that yields after the burn is not a failure of the housing, because there
-is no pressure then.
+through the nozzle does not decrease in the model when the housing becomes hot. In a real motor it decreases. Thus the
+late increase of temperature can be about a tenth too high or too low. A small hot zone that yields after the burn is not
+a failure of the housing, because there is no pressure then.
 
 **The end of the case becomes hot too.** The joint carries the heat of the housing into the end of the case. In the 200 mm
 motor with the graphite insert, the end of the case is hottest approximately ten minutes after the burn, at 134 °C. A
@@ -437,8 +437,8 @@ larger motor needs more time: the time increases with the square of the size.
 **Do not put a bare carbon cone on an aluminium housing.** In the table, the cone is phenolic, which is an insulator.
 Bulk graphite and carbon-carbon conduct heat well. If such a cone touches the housing with no insulator between them, the
 thin end of the housing overheats. In the model of the 200 mm motor, it reaches approximately 1080 °C with a cone of bulk
-graphite and 720 °C with a cone of carbon-carbon. The game assumes that aluminium has no strength above 450 °C, and it
-melts below 660 °C.
+graphite and 720 °C with a cone of carbon-carbon. The model does not include melting, and aluminium melts long before
+that, at 660 °C or less. The game assumes that aluminium has no strength above 450 °C.
 
 In the game, set the menu Show to Stress (FEA) on the test stand, and compare the burn with the moment after it. [How to
 read a plastic result](../../verify/fea-and-test/#how-to-read-a-plastic-result) tells you which values to trust.

@@ -274,6 +274,11 @@ export interface Station { ratio: number; layers: Layer[]; r?: number; throat?: 
  * `rising`: as for a Spot.
  */
 export interface ThroatMetal { end: number; peak: number; when: number; rising: boolean; at(t: number): number }
+/** Is there a place where only graphite or carbon stands between the gas and the metal? Such a wall insulates nothing. */
+export const bareWall = (stations: readonly Station[]) => stations.some((s) => s.layers.length > 1 && s.layers.slice(0, -1).every((l) => l.m.k > 10));
+/** The same metal as the solid model has it (plastic.ts), where the heat spreads in the closure: kept for each firing for which that was worked out. */
+export const spreadMetal = new WeakMap<Firing, ThroatMetal>();
+export function metalFrom({ t, T }: { t: number[]; T: number[] }, burnEnd: number): ThroatMetal { const m: Trace = { t, T: Float64Array.from(T) }, at = (s: number) => { const [a, k] = when(t, s); return T[a] + k * (T[a + 1] - T[a]); }; return { end: at(burnEnd), peak: Math.max(...T), when: topOf(m), rising: stillUp(m), at }; }
 /** Where a time lies between the steps of a solution: the step before it, and the share of the way to the next. */
 const when = (times: number[], t: number) => { const x = Math.max(0, Math.min(times[times.length - 1] - 1e-9, t)); let a = 0, b = times.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (times[m] <= x) a = m; else b = m; } return [a, (x - times[a]) / (times[b] - times[a])] as const; };
 /** Solves places of the nozzle of one motor. The metal behind the throat gets hottest late, so that place is followed for longer than the pictures need. */
