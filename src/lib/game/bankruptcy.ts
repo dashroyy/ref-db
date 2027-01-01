@@ -8,6 +8,7 @@
 import { CAMPAIGN_KEY, withCampaign } from './campaign.ts';
 import { CAREER_KEY, newCareer, readCareer } from './career.ts';
 import { COMPANY_KEY, UNNAMED, bestOf, fundsOf, readCompany, readMark, weekOf, type Company } from './company.ts';
+import { DELIVERED_KEY, readDelivered } from './delivered.ts';
 import { FLYOFF_KEY, prizesOf, readStore, storeText } from './flyoff.ts';
 import { looksOf } from './gifts.ts';
 import { lettersOf } from './naming.ts';
@@ -30,5 +31,6 @@ export function foundAgain(entries: Record<string, string>, when: Date): Record<
   out[CAREER_KEY] = JSON.stringify({ ...newCareer(), streak: c.streak, ...(was.length ? { was } : {}) });
   out[COMPANY_KEY] = JSON.stringify({ ...co, again: { n: (co.again?.n ?? 0) + 1, when: day }, ...(looks.length ? { looks } : {}) });
   if (entries[FLYOFF_KEY] !== undefined) { const s = readStore(entries[FLYOFF_KEY]); out[FLYOFF_KEY] = storeText({ ...s, finals: s.finals.map((f) => ({ ...f, prize: 0 })) }); }
+  if (entries[DELIVERED_KEY] !== undefined) out[DELIVERED_KEY] = JSON.stringify(readDelivered(entries[DELIVERED_KEY]).map(({ made: _, ...q }) => q)); // the drawings stay; the batches were the old company's, and the workshop's advice no longer counts them
   return out;
 }

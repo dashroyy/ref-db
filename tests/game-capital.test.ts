@@ -9,6 +9,7 @@ import { CAPITAL, COMPANY_KEY, FEE, MONEY, MORE, STANDINGS, bankSays, batchPays,
 import { companyIn, fileOf, ofCompany, readFile, saySummary, summaryOf, withCompany } from '../src/lib/game/companyfile.ts';
 import { CONTRACT, type Order } from '../src/lib/game/contract.ts';
 import { PRICE } from '../src/lib/game/cost.ts';
+import { DELIVERED_KEY, readDelivered } from '../src/lib/game/delivered.ts';
 import { FLYOFF_KEY, PRIZES, openedBy, prizesOf, readStore } from '../src/lib/game/flyoff.ts';
 import { GAME_WORDS } from '../src/lib/game/glossary.ts';
 import { giftsOf, looksOf } from '../src/lib/game/gifts.ts';
@@ -98,6 +99,7 @@ test('after a bankruptcy the money, the machines, the contracts, the medals, the
   assert.ok(giftsOf(before).length > 0); assert.deepEqual(giftsOf(c), []); assert.deepEqual(looksOf(c, co), looksOf(before, null)); const fly = readStore(now[FLYOFF_KEY]); assert.equal(prizesOf(fly), 0); assert.equal(fly.finals[0].place, 1); assert.equal(openedBy(fly).length, openedBy(readStore(was[FLYOFF_KEY])).length); assert.equal(fly.key, 'a'.repeat(32));
   // the week keeps its results, and the days in a row; the best of all time begins anew. A result of last month is not in this week
   assert.deepEqual(bestOf(c, monday), bestOf(before, monday)); assert.equal(bestOf(c, monday).length, 4); assert.deepEqual(bestOf(c), []); assert.deepEqual(c.streak, before.streak); const more = record(c, won('1-00001', 'gold', { when: DAY.toISOString() })); assert.equal(bestOf(more, monday).filter((b) => b.code === '1-00001').length, 1, 'an order counts once'); assert.equal(bestOf(more, monday).find((b) => b.code === '1-00001')!.total, 85); assert.deepEqual(readCareer(JSON.stringify(more)).was, more.was);
+  const sold = { [DELIVERED_KEY]: JSON.stringify([{ code: '1-00001', title: 'A motor', total: 70, d: CONTRACT.rival.design, made: { qty: 80, cost: 100, days: 9 }, v: GENERATOR }]) }, kept = readDelivered(foundAgain({ ...was, ...sold }, DAY)[DELIVERED_KEY]); assert.ok(readDelivered(sold[DELIVERED_KEY])[0].made); assert.equal(kept.length, 1); assert.deepEqual(kept[0].d, readDelivered(sold[DELIVERED_KEY])[0].d, 'the drawing stays'); assert.equal(kept[0].made, undefined, 'and its batch is no advice for the new workshop');
   // a second one counts on, and keeps what the first had kept
   const twice = foundAgain({ ...now, [CAREER_KEY]: JSON.stringify(record(c, sentOf({ code: '3-00009', title: 'B', customer: 'osmund', level: 3 }, LOSS))) }, new Date('2027-02-10T09:00:00.000Z')), co2 = readCompany(twice[COMPANY_KEY])!; assert.equal(sayFounded(co2), 'Founded again on 10 February 2027 after two bankruptcies'); assert.deepEqual(co2.looks, co.looks); assert.equal(handOf(twice), CAPITAL); assert.equal(readCareer(twice[CAREER_KEY]).was, undefined);
   for (const s of [{}, { [COMPANY_KEY]: 'x', [CAREER_KEY]: '[]', [FLYOFF_KEY]: '{' }]) { const q = foundAgain(s as Record<string, string>, DAY); assert.equal(handOf(q), CAPITAL); assert.equal(readCompany(q[COMPANY_KEY])!.again!.n, 1); }
