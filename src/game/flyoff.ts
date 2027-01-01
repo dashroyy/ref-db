@@ -15,6 +15,7 @@ import type { MotorDesign } from '../lib/game/motor.ts';
 import { cleanName } from '../lib/game/naming.ts';
 import { GENERATOR } from '../lib/game/orders.ts';
 import { motorSection } from '../lib/game/sketch.ts';
+import { pause } from '../lib/game/waiting.ts';
 import { patch } from './awards.ts';
 import { h, idle, svg } from './dom.ts';
 import { showFlyoff, type Ranked, type RangeStage, type ShowRow, type ShowSound } from './flyoffscene.ts';
@@ -69,7 +70,7 @@ export function makeFlyoff(hooks: FlyHooks) {
   const ask = async <T>(what: string, body?: object, fresh = false): Promise<T> => {
     const no = (text: string, how: Partial<No> = {}): No => Object.assign(new Error(text), how); let r: Response; try { r = await fetch(`${hooks.service}/${what}`, { method: body ? 'POST' : 'GET', cache: fresh ? 'reload' : 'default', ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(25_000) }); } catch { throw no(OFF); }
     const a = await r.json().catch(() => null) as (T & { error?: string }) | null; if (r.status === 404 && (!a || a.error === 'Not found.')) throw no(OFF, { shut: true }); // a service from before the fly-off: it goes live a little before the page, or after it
-    if (!r.ok || !a) throw no(a?.error || OFF, { never: r.status === 400, looks: r.status === 409 || r.status === 422 }); return a;
+    if (!r.ok || !a) throw no(a?.error || OFF, { never: r.status === 400, looks: r.status === 409 || r.status === 422 }); if (body && !('off' in body) && !Number.isFinite((a as { top?: unknown }).top)) throw no(OFF); /* an answer, but not one of the fly-off: the entry stays to be sent */ return a;
   };
 
   // ---- the rivals of a week: sized and flown here, a little at a time, and kept for the week ----
@@ -131,11 +132,12 @@ export function makeFlyoff(hooks: FlyHooks) {
 
   // ---- entering ----
   const say = (t: string, wrong = false) => { said = t; bad = wrong; paint(); };
-  /** Sends the entry of this browser, if the service does not have it yet. True if the field has changed. */
-  const send = async (): Promise<boolean> => {
+  /** Sends the entry of this browser, if the service does not have it yet, and again by itself after longer and longer waits if the service could not take it now. True if the field has changed. */
+  let tries = 0, retry: ReturnType<typeof setTimeout> | undefined; const send = async (): Promise<boolean> => {
+    clearTimeout(retry);
     const e = entryNow(store(), now()); if (!on || shut || !e || e.sent) return false; const c = hooks.company();
-    try { await ask('flyoff', { token: key(), v: GENERATOR, week: e.week, name: c.name, mark: c.mark, code: e.code, ...(hooks.table() ? { table: hooks.table() } : {}) }); const s = store(); if (s.entry?.code === e.code && s.entry.week === e.week) keep({ ...s, entry: { ...s.entry, sent: true } }); listing = null; return true; }
-    catch (err) { const no = err as No; if (no.shut) { shut = true; return false; } say(no.looks ? `${no.message} The button “Name and logo” is at the top of the Contracts window. Until then your motor flies against the rivals alone.` : no.never ? `${no.message} It flies against the rivals alone.` : `${no.message} Your motor is kept here, and is sent when the fly-off can be reached again.`, true); return false; }
+    try { await ask('flyoff', { token: key(), v: GENERATOR, week: e.week, name: c.name, mark: c.mark, code: e.code, ...(hooks.table() ? { table: hooks.table() } : {}) }); const s = store(); if (s.entry?.code === e.code && s.entry.week === e.week) keep({ ...s, entry: { ...s.entry, sent: true } }); listing = null; tries = 0; return true; }
+    catch (err) { const no = err as No; if (no.shut) { shut = true; return false; } if (!no.never && !no.looks) retry = setTimeout(() => void send().then((done) => { if (done) { say(''); paint(); } }), pause(++tries)); say(no.looks ? `${no.message} The button “Name and logo” is at the top of the Contracts window. Until then your motor flies against the rivals alone.` : no.never ? `${no.message} It flies against the rivals alone.` : `${no.message} Your motor is kept here, and the game sends it again by itself.`, true); return false; }
   };
   /** The motor on the bench against the class, line by line. It takes a moment, in small steps. */
   const look = (then?: () => void) => {
@@ -145,7 +147,9 @@ export function makeFlyoff(hooks: FlyHooks) {
   const enter = () => {
     const named = () => { if (!hooks.company().name) return hooks.found(() => { if (hooks.company().name) enter(); }); look(() => { if (!seen?.fits || !seen.flight) return; const d = hooks.bench(), t = now(), had = entryNow(store(), t); if (had && seen.flight.top > had.top && !seen.flight.fail) tally('flyoff-bettered'); keep(withEntry(store(), codeOf(d), seen.flight.top, t)); ownFlights.set(`${weekAt(t)} ${codeOf(d)}`, seen.flight); tally('flyoff-entered'); listing = null; say(''); void send().then(() => paint()); }); }; named();
   };
-  const withdraw = async () => { const e = entryNow(store(), now()); if (!e) return; keep({ ...store(), entry: null }); listing = null; say('Your motor is out of the fly-off. You can enter another one until Sunday night.'); if (on && !shut && e.sent) try { await ask('flyoff', { token: key(), off: true }); } catch { /* it is out here; the service drops it with the week */ } };
+  const withdraw = async () => { const e = entryNow(store(), now()); if (!e) return; keep({ ...store(), entry: null }); listing = null; say('Your motor is out of the fly-off. You can enter another one until Sunday night.'); if (on && !shut && e.sent) { tries = 0; await takeBack(); } };
+  /** The service is told too, again and again if it must be, unless another motor has been entered meanwhile. */
+  const takeBack = async (): Promise<void> => { clearTimeout(retry); if (entryNow(store(), now())) return; try { await ask('flyoff', { token: key(), off: true }); tries = 0; } catch { retry = setTimeout(() => void takeBack(), pause(++tries)); } };
   const starter = () => { const c = classOf(weekAt(now())); busy = 'starter'; paint(); setTimeout(() => { const d = starterOf(c); busy = ''; if (d) { hooks.open({ ...d, name: `Fly-off ${c.od}` }, `A plain motor for this week’s fly-off: ${c.od} mm, at most ${c.length.toLocaleString('en-GB')} mm and ${c.mass} kg. Make it fly higher.`); seen = null; } else say('No motor could be drawn up. Set the case diameter in the sandbox yourself.', true); paint(); }, 30); };
 
   // ---- on the bench: while a motor of the week's class stands in the sandbox, the fly-off is there with it ----
@@ -204,8 +208,8 @@ export function makeFlyoff(hooks: FlyHooks) {
     card(): HTMLElement { const box = h('article', { className: 'fo-card', 'aria-label': 'Weekly fly-off' }); boxes.add(box); fill(box); void settleOwed(); const e = entryNow(store(), now()); if (on && !shut) void (async () => { const changed = await send(); const c = await companies(weekAt(now()), e?.code ?? null, e?.at ?? 0, changed); if (c.reached && box.isConnected) fill(box); })(); rivals(weekAt(now()), () => {}); return box; },
     /** The finals of past weeks, for the Career page. */
     career(): HTMLElement { const box = h('section', { className: 'fo-career', 'aria-label': 'Weekly fly-offs' }); lists.add(box); fillCareer(box); return box; },
-    /** Once, when the page is there: a final that is owed is settled; one that nobody has watched yet is offered again; and the week before is looked at as soon as the service answers. */
-    start() { const s = store(), open = s.finals.find((f) => !f.seen && f.rows.length && f.week === weekBefore(weekAt(now()))); if (open) note(open); if (owed(s, now())) void settleOwed(); setInterval(() => { if (!document.hidden && owed(store(), now())) void settleOwed(); }, 60_000); },
+    /** Once, when the page is there: an entry that the service does not have yet is sent, some seconds later; a final that is owed is settled; one that nobody has watched yet is offered again; and the week before is looked at as soon as the service answers. */
+    start() { const s = store(), open = s.finals.find((f) => !f.seen && f.rows.length && f.week === weekBefore(weekAt(now()))); if (open) note(open); if (owed(s, now())) void settleOwed(); const e = entryNow(s, now()); if (on && e && !e.sent) retry = setTimeout(() => void send(), 1e4 * (0.5 + Math.random())); setInterval(() => { if (!document.hidden && owed(store(), now())) void settleOwed(); }, 60_000); },
     /** The fly-off on the bench, for the card of the sandbox: null unless the motor has the diameter of the week's class. `checked`: the bench has just checked this very design. `sound`: and it met the usual limits. */ bench,
     /** For the checks. */ watchNow, settleOwed,
   };
