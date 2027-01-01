@@ -145,7 +145,7 @@ test('a forged letter is turned away, and all that a worker sends back can be se
 test('a link that is copied stands under “Your duels” at once', () => {
   // the line under the heading says “When you copy a link, or open one, its duel stands here”: so the copy redraws the list, and does not wait until the window is opened again
   const page = readFileSync(new URL('../src/game/duel.ts', import.meta.url), 'utf8');
-  assert.match(page, /return post\(l, o\.title, \(\) => \{ keep\(asked\(list\(\), l, old\?\.when \?\? iso\(\), o\.title\)\); then\?\.\(\); \}\);/, 'what is kept is shown');
+  assert.match(page, /return post\(l, o\.title, \(\) => \{ keep\(asked\(list\(\), l, old\?\.when \?\? iso\(\), o\.title\)\); then\?\.\(\); \}, true\);/, 'what is kept is shown');
   assert.match(page, /\.\.\.challenge\(\{ code: k, title \}, own && put\.checked \? own\.d : null, mine_\)/); assert.match(page, /mine_ = \(\) => \{ const duels = shown\(\), rows = [^;]+; yours\.replaceChildren\(/);
   assert.equal(page.split('None yet. When you copy a link, or open one, its duel stands here.').length, 2, 'said in one place');
 });

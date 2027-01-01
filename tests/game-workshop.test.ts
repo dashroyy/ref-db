@@ -119,7 +119,7 @@ test('the floor plan has a bay for every machine, inside its hall and beside the
 });
 
 test('the words to share say when machines helped, and an order of the campaign is known as one', () => {
-  const o = makeOrder(1, 1000), s = scoreOf(o, o.rival.design, null), r = resultOf(o, { ...s, state: 'accepted', total: 60, medal: 'silver' }, 1.7e12, '2023-11-14')!; assert.equal(shareText(r, s, '', 0), shareText(r, s)); assert.ok(!/workshop/.test(shareText(r, s))); assert.match(shareText(r, s, 'Skerrow Motors', 3), /Made with 3 machines of my own workshop\nhttps/); assert.match(shareText(r, s, '', 1), /with a machine of/); assert.ok(missionOf('c-3') && !missionOf('0-demo'));
+  const o = makeOrder(1, 1000), s = scoreOf(o, o.rival.design, null), r = resultOf(o, { ...s, state: 'accepted', total: 60, medal: 'silver' }, 1.7e12, '2023-11-14')!; assert.equal(shareText(r, s, '', 0), shareText(r, s)); assert.ok(!/workshop/.test(shareText(r, s))); assert.match(shareText(r, s, 'Skerrow Motors', 3), /Made with 3 machines of my own workshop\nCan you beat it\? https/); assert.match(shareText(r, s, '', 1), /with a machine of/); assert.ok(missionOf('c-3') && !missionOf('0-demo'));
 });
 
 test('where players are compared, machines give no advantage: the campaign, the weekly table, the contract of the day, a duel and the fly-off', async () => {

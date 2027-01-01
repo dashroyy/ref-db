@@ -18,6 +18,7 @@ import { mayLose, scoreOf, sentBack, tooMany } from '../src/lib/game/score.ts';
 import { linesFor } from '../src/lib/game/swap.ts';
 import { FELT, batchSays, moneySays, tradeOf } from '../src/lib/game/trade.ts';
 import { bidFrom, worthOf } from '../src/lib/game/worth.ts';
+import { paysOf } from '../src/lib/game/pays.ts';
 
 const a = (batch: number, qty = 80) => ({ batch, qty }), row = (name: string, by: number, batch: number, back = false) => ({ name, by, a: a(batch), back });
 
@@ -75,4 +76,10 @@ test('the page warns of a batch that may come back by the chance of it, and not 
   const at_ = (d: MotorDesign, o: Order) => { const p = planOf(d, burnBackOf(d), termsOf(null, o)); return { p, back: lostOf(d, p).back, chance: sentBack(Math.min(1, p.lost / p.qty), p.qty, p.risk.lots?.all) }; };
   const m = missionOf('c-8')!, q = at_(m.draft, m.order); assert.ok(q.p.lost <= mayLose(q.p.qty) && !tooMany(q.p.lost, q.p.qty), `${q.p.lost}`); assert.ok(q.chance > 0.3 && q.chance < 0.5, `${q.chance}`); assert.equal(q.back, 'may');
   for (const c of MISSIONS) { const r = at_(c.chief, c.order); assert.ok(r.chance < MAY_COME_BACK / 3, `${c.order.code} ${r.chance}`); assert.equal(r.back, null, `${c.order.code}: a sound motor gets no caution`); }
+});
+test('the advice for points and the heads of Make say one thing: the same option, the same points and the same money', () => {
+  const o = missionOf('c-6')!.order, d = missionOf('c-6')!.chief, t = termsOf(null, o), bb = burnBackOf(d), ways = paysOf(d, bb, t).filter((w) => w.to.make && !w.and), now = aheadOf(o, planOf(d, bb, t)), charge = soundOf(d, bb, t).b.charge, worth = (e: MotorDesign) => worthOf(o, bidFrom(massOf(e, charge).total, planOf(e, bb, t))); let n = 0;
+  for (const m of ways) { const rows = choicesOf(d).find((c) => c.key === m.to.make)!.options.filter((q) => !q.chosen && linesFor(q.design, o).pass).map((q) => { const p = planOf(q.design, bb, t); return { name: q.name, by: worth(q.design) - worth(d), a: aheadOf(o, p), back: !!lostOf(q.design, p).back }; }), h = tradeOf(now, rows); assert.equal(h.best!.name, m.how); assert.ok(Math.abs(h.best!.by - m.gain) < 1e-6); assert.equal(moneySays(now, h.best!.a), moneySays(now, m.a!)); n++; }
+  assert.ok(n > 0, 'the motor has an option on Make that brings points'); for (const w of paysOf(d, bb, t)) assert.ok(w.a && Number.isFinite(w.a.batch), `${w.word} has its money`);
+  const panel = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'); assert.match(panel, /\$\{plus\(w\)\}\$\{costsOf\(w\)\}/); assert.match(readFileSync(new URL('../src/lib/game/path.ts', import.meta.url), 'utf8'), /What brings points: /, '“pays” is a word for money');
 });

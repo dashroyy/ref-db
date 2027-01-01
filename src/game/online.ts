@@ -9,6 +9,9 @@ const BEAT = 50_000, REST = 60_000, SOON = 3000, LATE = 600_000, HOLD = 15_000, 
 export let online: number | null = null;
 export const sayOnline = () => (online === null ? '' : online === 1 ? 'Nobody else has the game open now.' : `${online.toLocaleString('en-GB')} people have the game open now, you included.`);
 
+/** The same above the weekly table, where a player who is alone need not be told so once more. */
+export const sayOthers = () => (online !== null && online > 1 ? sayOnline() : '');
+
 /** Says again which company plays here: after it has joined or left the table, or has another key. */
 export let sayWho = () => {};
 /** The page “Online now” hears of each new count too. */
