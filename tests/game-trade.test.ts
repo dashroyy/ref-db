@@ -51,5 +51,5 @@ test('on the first contract that is so: with the 20 °C numbers typed as they st
   assert.match(unmoved(at20.map(String), at20, T), /°C$/); assert.equal(unmoved(at20.map((v, i) => String(v * by[i])), at20, T), ''); assert.equal(unmoved(['', '1', '2'], at20, T), ''); assert.equal(unmoved(at20.map(String), at20, 21), '', 'so near to 20 °C nothing has to move');
 });
 test('the page gives both to these rules', () => {
-  const src = (f: string) => readFileSync(new URL(`../src/game/${f}.ts`, import.meta.url), 'utf8'); assert.match(src('makepage'), /'Most points here: ', textLink\(best\.name, toBest\), `: \$\{trade!\.say\}\.`/); assert.match(src('makepage'), /'Most money here: '/); assert.match(src('looktest'), /at20: mode === 'range' && !panel\.sandbox && !panel\.call \? sameAt20\(\) : ''/);
+  const src = (f: string) => readFileSync(new URL(`../src/game/${f}.ts`, import.meta.url), 'utf8'); assert.match(src('makepage'), /'Most points here: ', textLink\(best\.name, toBest\), `, \$\{trade!\.say\}\.`/); assert.match(src('makepage'), /'Most money here: '/); assert.match(src('looktest'), /at20: mode === 'range' && !panel\.sandbox && !panel\.call \? sameAt20\(\) : ''/);
 });
