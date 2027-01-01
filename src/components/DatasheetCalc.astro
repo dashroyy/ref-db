@@ -32,7 +32,7 @@ const DATA = Object.fromEntries(MATERIALS.map((m) => [m.key, {
   // the spec-builder sheet: its own key, so that it does not replace the library text in `spec`
   sheet: matchRows(m, SHEETS.filter((s) => sheetCovers(m, s))).slice(0, 1).map((s) => ({ name: s.name, designation: s.designation, forms: s.forms.length, tempers: s.tempers.length }))[0] ?? null,
   domain: DOM_OF[m.name] ? { name: DOM[DOM_OF[m.name][0]].name, note: DOM_OF[m.name][1] } : null,
-  caseOk: ['steel', 'ss', 'ti', 'al', 'ni'].includes(m.family) && !!m.Fty && !!m.Ftu && !!m.rho,
+  caseOk: ['steel', 'ss', 'ti', 'al', 'ni'].includes(m.family) && !/fastener/.test(m.name) && !!m.Fty && !!m.Ftu && !!m.rho,
 }]));
 ---
 

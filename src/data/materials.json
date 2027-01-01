@@ -1257,7 +1257,7 @@
       "yield": 63,
       "weldable": false,
       "pricePerKg": 90,
-      "spec": "Carbon and silica cloth in phenolic, tested to make a large nozzle cheaper. The material costs a quarter less than carbon phenolic, but it wears faster: 0.27 to 0.35 mm/s in a throat of about 330 mm, and 0.66 at the worst spot. For the same life it cost 18 against 16 for carbon phenolic, and a test nozzle made of it burned through.",
+      "spec": "Carbon and silica cloth in phenolic, tested to make a large nozzle cheaper. Choose it only where the price of the material decides. It costs a quarter less than carbon phenolic, but it wears faster: 0.27 to 0.35 mm/s in a throat of about 330 mm, and 0.66 at the worst spot. For the same life it cost 18 against 16 for carbon phenolic, and a test nozzle made of it burned through.",
       "E": 9.6
     },
     {
