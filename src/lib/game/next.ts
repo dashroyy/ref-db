@@ -59,12 +59,14 @@ export function afterBatch({ o, took, causes, called, career: c, day, lessons }:
 const short = (day: string) => new Date(Date.parse(day)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 /** `last`: the day of the visit before, YYYY-MM-DD in UTC. `code`: the order on the bench. */
 export interface Return { last: string; day: string; career: Career; code: string }
-/** What has changed since, and what to do with it. Null if nothing has: on the same day, at a first visit, or with a clock that ran back. */
+/** What has changed since, in two short lines, and what to do with it. Null if nothing has: on the same day, at a first visit, or with a clock that ran back. */
 export function onReturn({ last, day, career: c, code }: Return): Step | null {
-  if (!last || last >= day) return null; const at = Date.parse(last), next = dayOf(at + 864e5) === day, won = c.done.find((r) => r.code === code), step = (won ? (mission(c) ?? daily(c, day)) : daily(c, day)) ?? offers(c), n = streakOn(c, day), run = n > 0 && step.go === 'daily' ? ` Today’s would make ${n + 1} days in a row.` : '';
-  const news = `Since ${next ? 'yesterday' : short(last)} there is a new contract of the day${weekOf(day) !== weekOf(last) ? ', and a new week has begun on the table' : ''}.`;
-  return { ...step, text: `${won ? `This contract is delivered: ${won.total} points. ` : ''}${news}${step.go === 'campaign' ? ` ${step.text}` : run}` };
+  if (!last || last >= day) return null; const won = c.done.some((r) => r.code === code), step = (won ? (mission(c) ?? daily(c, day)) : daily(c, day)) ?? offers(c), n = streakOn(c, day), q = today(day);
+  const then = step.go === 'campaign' ? step.text.replace(/, for [^”]*$/, '.') : step.go === 'daily' ? (n > 0 ? `It would make ${n + 1} days in a row.` : `It is of level ${q.level}, for ${q.who}.`) : step.text;
+  return { ...step, text: `${weekOf(day) !== weekOf(last) ? 'New week, new contract of the day.' : `There is a new contract of the day since ${dayOf(Date.parse(last) + 864e5) === day ? 'yesterday' : short(last)}.`}\n${then}` };
 }
+/** The step beside news of the weekly table: today's contract, also when it is delivered already, because a better motor for it counts. */
+export const todayStep = (day: string): Step => { const q = today(day); return { text: `It is of level ${q.level}, for ${q.who}.`, button: 'Today’s contract', go: 'daily', key: q.code }; };
 
 // ---- the good moments ----
 /** `head`: the news in a few words. `mark`: the sign beside it: a medal, the badge of the customer, or the logo of the company. */

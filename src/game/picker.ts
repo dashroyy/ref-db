@@ -28,6 +28,9 @@ import { apart, tenths, wholes } from '../lib/game/shown.ts';
 import { bidFrom, points, sayWorth, worthOf } from '../lib/game/worth.ts';
 import { LONG, changeOf, more, oneIn, sayDays, shareLost } from '../lib/game/making.ts';
 import { COST } from '../lib/game/costways.ts';
+import { aheadOf } from '../lib/game/ahead.ts';
+import { batchSays } from '../lib/game/trade.ts';
+import { firm } from './company.ts';
 
 /** A motor that is tried. */
 export interface Tried { d: MotorDesign; facts: Facts; name: string; cost?: number } // cost: of one in this batch, once its plan is worked out
@@ -47,6 +50,8 @@ const figure = (s: string) => +s.replace(/[^\d.−]/g, '').replace('−', '-');
 export const pounds = (v: number) => `£${(Math.round(v / 10) * 10).toLocaleString('en-GB')}`;
 
 export function makePicker(box: HTMLElement, hooks: PickHooks) {
+  /** What the batch of this contract would bring when it is made by this plan. */
+  const batchOf = (p: Plan) => aheadOf(at!.order!, p, firm().more(at!.order!));
   let c: Choice | null = null, at: Bench | null = null, all: Entry[] = [], fair = true, run = 0, timer = 0, late = 0, tried: Entry | null = null, near: Entry | null = null, want: Entry | null = null, spot = '', finger = false; // near: whose price is shown. want: under the pointer, and not tried yet
   const list = h('div', { id: 'pick-l', role: 'listbox' }), strip = h('div', { id: 'pick-s', role: 'status' }), head = h('div', { className: 'pick-h' }), foot = h('div', { className: 'pick-f' }), plot = makePlot(() => star()); box.append(head, list, plot.el, strip, foot);
   const entry = (v: string | null | undefined) => all.find((e) => e.o.v === v) ?? null, of = (t: EventTarget | null) => entry((t as Element | null)?.closest?.('.opt, .pt')?.getAttribute('data-v')), now = () => all.find((e) => e.d === at!.d)!;
@@ -115,7 +120,7 @@ export function makePicker(box: HTMLElement, hooks: PickHooks) {
     const missed = is?.checks.filter((q) => !q.pass).length ?? 0, days = e.plan && now().plan ? apart(e.plan.days, now().plan!.days, wholes) : 0, n = at.terms.qty;
     strip.replaceChildren(charted && !e.no ? h('p', {}, h('b', {}, e.o.name), `. ${e.o.why} ${e.o.price}`) : h('p', {}, h('b', {}, `${e.o.name}: `), e.no ?? `${e.o.price[0].toLowerCase()}${e.o.price.slice(1)}`),
       ...(bad.length ? [h('p', { className: 'bad' }, `Breaks: ${bad.join(', ')}`), ...(mend.size ? [h('p', { className: 'm' }, `This can often be put right afterwards. What moves ${bad.length > 1 ? 'these lines' : 'this line'}: ${[...mend].join(', ')}.`)] : [])] : []), ...(was && is && at.order && heatSays(at.d, e.d!, at.order, was, is) ? [h('p', { className: 'm', 'data-k': 'heat-says' }, heatSays(at.d, e.d!, at.order, was, is))] : []), ...(good.length ? [h('p', { className: 'good' }, `Meets: ${good.join(', ')}`)] : []), ...(is && !bad.length && !good.length ? [h('p', { className: 'm' }, missed ? `The same ${missed === 1 ? 'line' : `${missed} lines`} of the contract stay${missed === 1 ? 's' : ''} unmet.` : 'Every line of the contract is still met.')] : []),
-      ...(at.bids && is && !missed && e.plan && now().plan ? [((b) => { const back = backSays(e.d!, e.plan!, worthOf(at!.order!, b)); return h('p', back ? { className: 'warn' } : {}, back ?? sayWorth(at!.order!, bidFrom(now().facts!.mass, now().plan!), b).text); })(bidFrom(e.facts!.mass, e.plan))] : []), ...(e.said ? [h('p', { className: 'm' }, e.said)] : []),
+      ...(at.bids && is && !missed && e.plan && now().plan ? [((b) => { const back = backSays(e.d!, e.plan!, worthOf(at!.order!, b)), money = back ? null : batchSays(batchOf(now().plan!), batchOf(e.plan!)); return h('p', back || money?.warn ? { className: 'warn' } : {}, back ?? [sayWorth(at!.order!, bidFrom(now().facts!.mass, now().plan!), b).text, money!.say].filter(Boolean).join(' ')); })(bidFrom(e.facts!.mass, e.plan))] : []), ...(e.said ? [h('p', { className: 'm' }, e.said)] : []),
       ...(!at.bids && e !== now() && e.plan && days ? [h('p', { className: 'm' }, Math.round(e.plan.days) > LONG ? `A batch of ${n} would take ${sayDays(e.plan.days)}.` : `Working days for ${n}: ${Math.round(e.plan.days)}, ${Math.abs(days)} ${days > 0 ? 'more' : 'fewer'} than now.`)] : [])); // beside the points the row has the days already
     if (foot.childElementCount) keys(e);
   };

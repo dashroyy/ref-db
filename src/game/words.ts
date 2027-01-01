@@ -47,13 +47,13 @@ const stripEnd = (e: Element) => { const s = phone() && !e.closest('dialog') ? d
 
 export function startWords() {
   const tip = h('div', { id: 'tip', hidden: true, 'aria-hidden': 'true' }), shutKey = h('button', { type: 'button', className: 'tip-x', tabIndex: -1, 'aria-label': 'Close', textContent: '×', onclick: () => hide() }); /* on a phone: there is no pointer to take away */ let of: HTMLElement | null = null, show_: ReturnType<typeof playIn> | null = null, pinned = false, timer = 0, spot = '', finger = false, shut = -1e9; // finger: the last touch was not a mouse, though the browser still sends the page a mouse at that place
-  const hide = () => { clearTimeout(timer); if (of) shut = performance.now(); show_?.shut(); show_ = null; of = null; pinned = false; tip.hidden = true; };
+  const hide = () => { clearTimeout(timer); if (of) shut = performance.now(); show_?.shut(); show_ = null; of = null; pinned = false; tip.dataset.pin = ''; tip.hidden = true; };
   /** An opened line of the order has its picture in it already. */
   const there = (e: HTMLElement) => !!e.closest('details[open]')?.querySelector(':scope > .fig')?.getClientRects().length;
   const show = (e: HTMLElement, pin = false) => {
     clearTimeout(timer); if (!e.isConnected) return hide(); const same = of === e && !tip.hidden; of = e; pinned = pin; const home = e.closest('dialog') ?? document.body; if (tip.parentNode !== home) home.append(tip); // a window hides what is outside it
     if (!same) { show_?.shut(); show_ = null; const fig = hasFigure(e.dataset.fig) && !there(e) ? e.dataset.fig : null, frame = h('div', { className: 'fig' }); tip.classList.toggle('has-film', !!fig); tip.classList.remove('flat'); tip.replaceChildren(...(fig ? [frame] : []), shutKey, h('b', {}, e.dataset.word!), h('span', {}, ...rich(e.dataset.say!))); tip.hidden = false; if (fig) { show_ = playIn(frame, fig, e.dataset.now ? JSON.parse(e.dataset.now) : undefined, false); if (!/^score$/.test(fig)) films.meet(); } }
-    place(e);
+    tip.dataset.pin = pin ? 'yes' : ''; place(e); // pinned: the Back key of a phone closes it (backkey.ts)
   };
   /** A word of a list or of a pane, its heading too: the box stands beside the whole list, over the picture, at the height of the row. So the next words stay in sight, and the pointer finds them. Any other word has its box under it, or over it. */
   const place = (e: HTMLElement) => {

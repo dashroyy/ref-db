@@ -107,11 +107,12 @@ export function broughtOf(m: Money, one?: number): { head: string; why: string }
   const lost = again ? `, and ${m.lost === 1 ? 'a new motor for the one that was lost' : `${m.lost} new motors for those that were lost`} ${pounds(again)}` : '';
   return { head, why: `The customer paid ${pounds(paid)}, ${net < 0 && !lost ? 'but ' : ''}the batch cost ${pounds(made)}${part}${lost}.${plan}` };
 }
+export const EARLY_LOSS = 'A loss on one of the first orders is normal.', IN_DEBT = 'Every contract stays open to a company below zero.';
 /** A batch that was taken at a loss, for the line of the report. `mild`: it is one of the first orders of the company (`early`), where a loss is normal and no bad news, so the line is not red.
  * `tip`: what brings a profit, in one line. Nothing for a batch that earned money, or that came back: that one has its own words. */
 export function lossOf(m: Money, early = false): { mild: boolean; tip: string } {
   if (!m.taken || tens(incomeOf(m)) - tens(madeFor(m)) - tens(m.again) >= 0) return { mild: false, tip: '' };
-  return { mild: early, tip: `${early ? 'A loss on one of the first orders is normal. ' : ''}A profit comes when one motor costs less than the ${pounds(m.pays)} that the customer pays for it${m.lost ? ', and none is lost' : ''}.` };
+  return { mild: early, tip: `${early ? `${EARLY_LOSS} ` : ''}A profit comes when one motor costs less than the ${pounds(m.pays)} that the customer pays for it${m.lost ? ', and none is lost' : ''}.` };
 }
 /** What a delivery pays for the whole batch, for the board: the price of one motor × the motors of the order, and `more` that the customer pays on top for the design. */
 export const batchPays = (o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra'>>, more = 0) => payOf(o) * o.qty + more;
@@ -144,6 +145,10 @@ export interface Books { contracts: number; turnover: number; made: number; agai
 export function booksOf(c: Career): Books {
   const b: Books = { contracts: 0, turnover: 0, made: 0, again: 0, result: 0, delivered: 0, lost: 0, back: 0, before: 0 };
   for (const { money: m } of ledgerOf(c)) { if (!m) { b.before++; continue; } b.contracts++; b.turnover += incomeOf(m); b.made += madeFor(m) - keptOf(m); b.again += m.again; b.result += netOf(m); b.lost += m.lost; if (m.taken) b.delivered += m.qty; else b.back++; } return b;
+}
+/** Why the sums of a company from before version 8 are ten times what its player remembers, with the result that they last saw, or '' for a company that has only known the large batches. It stands where a press on the money leads. */
+export function tenfoldSays(c: Career): string {
+  const old = c.done.filter((r) => r.money && (r.v ?? 0) < MONEY).map((r) => netOf(r.money!)), sum = old.reduce((a, v) => a + v, 0); return !old.length ? '' : `Every batch is ten times as large now, and so is all money. Your contracts from before were multiplied by ten: ${pounds(sum / TENFOLD).replace('−', '−\u2060')} is now ${pounds(sum).replace('−', '−\u2060')}. Nothing was lost.`; // the minus stays with its sum at the end of a line
 }
 /** What a company has had to spend so far, £: its starting capital, what its contracts came to, and the prize money of the fly-offs. The workshop takes its machines from it (cashOf of workshop.ts). */
 export const fundsOf = (c: Career, prizes = 0) => CAPITAL + booksOf(c).result + prizes;

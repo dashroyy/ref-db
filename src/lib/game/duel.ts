@@ -69,7 +69,7 @@ export function sayTrouble(q: Exclude<Read, { is: 'none' } | { is: 'ok' }>): { h
   return { head: 'This duel was meant for an earlier version of the contracts.', text: `Since then the contracts have been drawn up again, and ${q.letter.code} is another contract now. Two motors for two contracts cannot be compared, so this duel has to rest. A new challenge is sent in a moment.` };
 }
 /** What stands beside a link in a chat. */
-export const message = (l: Letter, title: string, link: string) => `${l.b ? `${l.b.name || 'We'} ${l.b.name ? 'has' : 'have'} answered the duel over ${title} (${l.code}).` : `${l.a.name ? `${l.a.name} asks` : 'I ask'} you to a duel: ${title} (${l.code}). The same contract for both, and the better motor wins.`}\n${link}`;
+export const message = (l: Letter, title: string, link: string) => `${l.b ? `${l.b.name || 'We'} ${l.b.name ? 'has' : 'have'} answered the duel over ${title} (${l.code}).` : `${l.a.name ? `${l.a.name} asks` : 'I ask'} you to a duel: ${title} (${l.code}). The same contract for both, and the better motor wins. It is a free game in the browser: Rocket Engineer Simulator.`}\n${link}`;
 
 // ---- the judging ----
 

@@ -4,7 +4,7 @@ import { TIPS, type Tip } from '../lib/game/begin.ts';
 import { h } from './dom.ts';
 import { phone } from './size.ts';
 
-const KEY = 'refdb-motor-tips';
+const KEY = 'refdb-motor-tips', READ = 2500; // ms
 type Box = { left: number; top: number; right: number; bottom: number };
 const meets = (a: Box, b: Box, gap = 0) => a.left < b.right + gap && a.right > b.left - gap && a.top < b.bottom + gap && a.bottom > b.top - gap;
 /**
@@ -20,7 +20,7 @@ export function spotFor(r: Box, w: number, h: number, room: Box, taken: Box[], r
 
 export function makeTips() {
   const read = (): string[] | null => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return Array.isArray(v) ? v.map(String) : null; } catch { return null; } }; let told = read();
-  const text = h('p', {}), shut = h('button', { type: 'button', textContent: 'Close', onclick: () => close() }), box = h('div', { id: 'once', role: 'status', hidden: true }, text, shut); document.body.append(box); let on: Tip | null = null, timer = 0;
+  const text = h('p', {}), shut = h('button', { type: 'button', textContent: 'Close', onclick: () => close() }), box = h('div', { id: 'once', role: 'status', hidden: true }, text, shut); document.body.append(box); let on: Tip | null = null, timer = 0, since = 0;
   const busy = () => !!document.querySelector('dialog[open], #guide:not([hidden])');
   /** The part of a place that is on the screen now, or null. */
   const seenOf = (at: string) => { const e = document.querySelector<HTMLElement>(at), r = e?.getClientRects().length ? e.getBoundingClientRect() : null; if (!r) return null; const top = Math.max(0, r.top), bottom = Math.min(innerHeight, r.bottom); return bottom - top > 24 ? { left: r.left, right: r.right, top, bottom } : null; };
@@ -33,6 +33,8 @@ export function makeTips() {
     box.dataset.side = right ? 'right' : 'left'; box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, at.x))}px`; box.style.top = `${Math.max(8, Math.min(innerHeight - t - 8, at.y))}px`;
   };
   const close = () => { clearInterval(timer); on = null; box.hidden = true; };
+  // on a phone it lies over rows: the first touch of anything else sends it away, once there was time to read it
+  addEventListener('pointerdown', (e) => { if (on && phone() && performance.now() - since > READ && !box.contains(e.target as Node)) close(); }, { capture: true, passive: true });
   addEventListener('resize', place); addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !on || busy() || (e.target as Element).closest?.('input[type=text], #pick')) return; close(); });
   let hush = () => false;
   return {
@@ -42,7 +44,7 @@ export function makeTips() {
     /** Say it, if it has not been said and nothing else is. Otherwise it waits for the next time. */
     tell(k: Tip) {
       if (!told || hush() || told.includes(k) || on || busy() || !seenOf(TIPS[k].at)) return; told.push(k); try { localStorage.setItem(KEY, JSON.stringify(told)); } catch { /* private window */ }
-      const q = TIPS[k]; on = k; text.textContent = (matchMedia('(pointer: coarse)').matches || phone()) && q.touch ? q.touch : q.text; box.hidden = false; place(); clearInterval(timer); timer = window.setInterval(place, 250); // the panels move under it, and it goes when its place does
+      const q = TIPS[k]; on = k; text.textContent = (matchMedia('(pointer: coarse)').matches || phone()) && q.touch ? q.touch : q.text; box.hidden = false; since = performance.now(); place(); clearInterval(timer); timer = window.setInterval(place, 250); // the panels move under it, and it goes when its place does
     },
     /** It has been taken up. */
     done(k: Tip) { if (on === k) close(); }, close, get on() { return on; },

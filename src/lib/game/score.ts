@@ -126,16 +126,16 @@ export function strictSays(o: Pick<Order, 'level'>, s: Pick<Score, 'total' | 'li
   return { held: '', ahead: is === 'gold' ? `${more('platinum')} more for platinum${all}` : `${more(is === 'silver' ? 'gold' : 'silver')} more for ${is === 'silver' ? 'gold' : 'silver'}` };
 }
 /** The score out of its parts. `pass`: every line of the order is met. `call`: points of the first call, 0 to 100. `ended`: the batch as it was fired, if it was. `d`: the design, so that the advice asks for nothing that it has already. */
-export function tally(o: Order, p: { pass: boolean; bid: Pick<Bid, LineKeyOfBid> & { plan?: Plan; basis?: Basis; design?: MotorDesign }; call: number; ended?: Ended | null }, d: MotorDesign | undefined = p.bid.design): Score {
+export function tally(o: Order, p: { pass: boolean; bid: Pick<Bid, LineKeyOfBid> & { plan?: Plan; basis?: Basis; design?: MotorDesign }; call: number; ended?: Ended | null; /** What brings points on this motor (paidSays in pays.ts). */ paid?: Known['paid'] }, d: MotorDesign | undefined = p.bid.design): Score {
   const taken = !p.ended || accepted(p.ended, p.ended.lost), counts = p.pass && taken, state = !p.pass ? 'misses' : !p.ended ? 'ready' : taken ? 'accepted' : 'rejected', lines = compare(o, p.bid, p.ended).map((l) => (counts ? l : { ...l, points: 0 })), call = Math.max(0, Math.min(100, p.call || 0));
   const total = counts ? Math.round((1 - CALL_SHARE) * weighed(lines) + CALL_SHARE * call) : 0, may = mayLose(p.ended?.qty ?? o.qty), e = p.ended;
   const verdict = state === 'misses' ? 'The motor misses a line of the contract, so it cannot be delivered.' : state === 'ready' ? 'The motor meets every line of the contract.' : e!.qty === 1 ? (taken ? 'The one motor was good, so it was accepted.' : 'The one motor was lost, so there was nothing to deliver.') : `${e!.lost ? `${e!.lost} of ${e!.qty.toLocaleString('en-GB')}` : `None of the ${e!.qty.toLocaleString('en-GB')}`} motors ${e!.lost === 1 ? 'was' : 'were'} lost. This customer takes at most ${may} lost in a batch of ${e!.qty.toLocaleString('en-GB')}, so it was ${taken ? 'accepted' : 'sent back'}.`;
-  return { state, pass: p.pass, lines, call, total, medal: counts ? medalOf(o, total, lines, e ? e.first ?? e.lost : 0) : null, verdict, advice: counts ? adviceOf(lines, call, { ...p.bid, d, o }) : '' };
+  return { state, pass: p.pass, lines, call, total, medal: counts ? medalOf(o, total, lines, e ? e.first ?? e.lost : 0) : null, verdict, advice: counts ? adviceOf(lines, call, { ...p.bid, d, o, paid: p.paid }) : '' };
 }
 // ---- the advice ----
 
 /** What the advice can look at. Without the design and its plan it stays general. */
-export interface Known { plan?: Plan; basis?: Basis; d?: MotorDesign; o?: Order }
+export interface Known { plan?: Plan; basis?: Basis; d?: MotorDesign; o?: Order; /** What brings points on this very motor (paidSays in pays.ts). It takes the place of what usually moves a line, which can cost more than it brings. */ paid?: (key: LineKey) => string }
 /** What a plan loses most motors to, and null if it lost none on paper. `short`: too little impulse. `undelivered`: no case passed its tests. */
 export function worstOf({ by, short, undelivered }: Pick<Plan['risk'], 'by' | 'short' | 'undelivered'>) {
   const all = { ...by, short, undelivered }, k = (Object.keys(all) as (keyof typeof all)[]).reduce((a, q) => (all[q] > all[a] ? q : a)); return all[k] > 0 ? k : null;
@@ -221,7 +221,7 @@ export const movesIt = (key: LineKey, k: Known) => hint(key, k);
 /** Where the most was left to win for this customer, and what usually moves it. The call is locked after the first firing, so the best of the four lines always comes with it. */
 export function adviceOf(lines: ScoreLine[], call: number, k: Known = {}): string {
   const l = mostIn(lines), more = leftIn(l), calls = CALL_SHARE * (100 - call); if (Math.max(more, calls) < 0.5) return 'There is nothing left to win on this contract.';
-  const rest = more < 0.5 ? '' : `most to win is in the ${sayIn(l)}. ${hint(l.key, k)}`;
+  const rest = more < 0.5 ? '' : `most to win is in the ${sayIn(l)}. ${k.paid ? `${hint(l.key, k).split('What usually moves it:')[0].trim()} ${k.paid(l.key)}`.trim() : hint(l.key, k)}`;
   return calls <= more ? `The ${rest}` : `The most that was left to win was your call: before the first firing, work out what the temperature does to the highest pressure and to the time of the push.${rest && ` After that, the ${rest}`}`;
 }
 /** The causes of a burst that came from the shop. The others lie in the drawing. */

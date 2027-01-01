@@ -13,7 +13,7 @@ export interface Versus { side: 'ahead' | 'level' | 'behind'; head: string; say:
 /** `total`: the points of the batch, whole. A batch is taken when few enough motors are lost, whatever the rival offered: behind the rival it is still a bronze, and the headline says so. */
 export function versusOf(total: number, who: string, rival = 'the rival'): Versus { // rival: its name, where the contract has one (rivals.ts)
   const t = Math.round(total); if (t > RIVAL) return { side: 'ahead', head: `Ahead of ${rival}: ${t} to ${RIVAL}`, say: '' }; if (t === RIVAL) return { side: 'level', head: `Level with ${rival}: ${t} to ${RIVAL}`, say: '' };
-  return { side: 'behind', head: `Behind ${rival}: ${t} to ${RIVAL}`, say: `${who} took the batch all the same, so it is a bronze.` };
+  return { side: 'behind', head: `Behind ${rival}: ${t} to ${RIVAL}`, say: `${who} took the batch and pays the same. Only the medal is lower: a bronze.` };
 }
 export interface Scale { paper: number; top: number; side: 'ahead' | 'open' | 'behind'; say: string; label: string }
 /** `paper`: the points of the offer without the call. `top`: with a call that is exactly right. */

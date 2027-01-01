@@ -21,7 +21,7 @@ test('the small motor fits its box at every size, and a longer motor looks longe
 });
 test('it is wired: only on a phone that stands upright, at the bench, over the sizes, and nothing is drawn while it is hidden', () => {
   assert.match(mini, /phone\(\) && !document\.documentElement\.classList\.contains\('low'\) && hooks\.wanted\(\)/); assert.match(mini, /if \(box\.hidden \|\| !d\) return/); assert.match(look, /wanted: \(\) => mode === 'studio' && !making && !document\.body\.dataset\.pick/); assert.match(look, /KEEN = \['Peak pressure', 'Impulse', 'Total mass'\]/);
-  assert.match(page, /html\.phone:not\(\.low\) \.tools\.range \{ order: -3; \}/); assert.match(page, /body\[data-hot='yes'\] :is\(#call, #b-replay\) \{ display: none; \}/); assert.match(look, /document\.body\.dataset\.hot = hot/);
+  assert.match(page, /html\.phone:not\(\.low\) \.tools\.range \{ order: -5; \}/, 'directly under the picture, so that infrared and strain can be chosen while the motor burns'); assert.match(page, /body\[data-hot='yes'\] :is\(#call, #b-replay\) \{ display: none; \}/); assert.match(look, /document\.body\.dataset\.hot = hot/);
 });
 test('an option that breaks a line names it, and the rows that can put it right again', () => {
   const pick = src('game/picker.ts'); assert.match(pick, /rowSays\(\{ key: c!\.key, own, d: e\.d!, now: lines\(n\)!, to: e\.lines, bid:/); assert.match(src('lib/game/listed.ts'), /`misses \$\{shorts\(off\)\}`, more: \[limit, moved\]\.filter\(Boolean\)\.join\('; '\),/); // the row names the lines and the rows that move them (listed.ts) assert.match(pick, /This can often be put right afterwards\. What moves/); assert.ok(!/smaller|larger|thicker|thinner|more of|less of/.test(/This can often[^`]*`/.exec(pick)![0]), 'no direction');
