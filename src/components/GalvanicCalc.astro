@@ -138,8 +138,9 @@ const opts = (sel: string, blank = false) => [
         el('line', { x1: x, x2: x, y1: y0 - 5, y2: y0 + 5, stroke: 'var(--rd-blue)', 'stroke-width': 2 });
       });
       rows.forEach(({ k, m }, i) => {
-        const x = X(m!.index), s = `${short(k)}, ${f(m!.index, 2)} V`, left = x + 8 + s.length * 7 > W - 2;
-        txt(left ? x - 8 : x + 8, at(i), s, 'var(--rd-ink)', left ? 'end' : 'start');
+        const x = X(m!.index), s = `${short(k)}, ${f(m!.index, 2)} V`, len = s.length * 7.2, left = x + 8 + len > W - 2;
+        if (left && x - 8 - len < 2) txt(W - 2, at(i), s, 'var(--rd-ink)', 'end'); // a phone has room on neither side: the name crosses its line
+        else txt(left ? x - 8 : x + 8, at(i), s, 'var(--rd-ink)', left ? 'end' : 'start');
       });
       el('line', { x1: L, x2: W - R, y1: y0, y2: y0, stroke: 'var(--rd-muted)' });
       el('text', { x: 4, y: 14, 'font-size': 12, fill: 'var(--rd-ok)' }, `green: up to ${f(limit, 2)} V from the most noble`);

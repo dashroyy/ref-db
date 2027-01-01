@@ -275,7 +275,7 @@ const rows = [
       for (let v = 0, _k = 0; (v <= yHi + 1e-12) && _k < 2000; v += s2, _k++) row(Y2(v), f(v, d2));
       for (let k = 0; k <= 4; k++) out.push(text(X(k / 4), T2 + H2 + 17, `${k * 25}`, 'var(--rd-muted)', 'middle'));
       out.push(text((Lm + W - R) / 2, H - 7, 'propellant burned, %', INK, 'middle'));
-      out.push(text(Lm, T1 - 11, 'along the axis, forward at the top', INK, 'start', 'font-weight="600"'), text(Lm, T2 - 11, 'across the axis', INK, 'start', 'font-weight="600"'));
+      out.push(text(Lm, T1 - 11, W < 420 ? 'along the axis, forward is up' : 'along the axis, forward at the top', INK, 'start', 'font-weight="600"'), text(Lm, T2 - 11, 'across the axis', INK, 'start', 'font-weight="600"'));
       for (const [t, h, s] of [[T1, H1, 'CG position x, mm'], [T2, H2, 'lateral offset, mm']] as const) out.push(text(13, t + h / 2, s, INK, 'middle', `transform="rotate(-90 13 ${t + h / 2})"`));
       // the curves, and the limit
       const line = (pts: P[], Y: (v: number) => number, col: string) => `<polyline points="${pts.map((q) => `${X(q.u).toFixed(1)},${Y(q.v).toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round"/>`;
