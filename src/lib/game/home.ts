@@ -44,7 +44,7 @@ export const sayLeft = (ms: number) => { const m = Math.max(0, Math.ceil(ms / 6e
 
 /** What the motor of each chief engineer is worth as an offer, in points: before a call, and with no motor lost. Worked out once (pointsFor(order, chiefOf(mission)) in campaign.ts takes a second or two
  * for all nine, too long for a page that opens), and held to that by tests/game-home.test.ts. */
-export const CHIEFS: Record<string, number> = { 'c-1': 65, 'c-2': 70, 'c-3': 67, 'c-4': 64, 'c-5': 69, 'c-6': 63, 'c-7': 68, 'c-8': 62, 'c-9': 66 };
+export const CHIEFS: Record<string, number> = { 'c-1': 66, 'c-2': 71, 'c-3': 69, 'c-4': 63, 'c-5': 70, 'c-6': 68, 'c-7': 67, 'c-8': 74, 'c-9': 67 };
 /** `yours`: the best scores of the delivered contracts together, of `of`. `chiefs`: their nine offers together. `ahead`: the contracts on which the player has more points than the chief engineer. `all`: nine delivered. */
 export interface Sum { yours: number; of: number; chiefs: number; delivered: number; ahead: string[]; all: boolean; beaten: boolean }
 export function sumOf(c: Career): Sum {
@@ -77,7 +77,7 @@ export function goalOf(c: Career, day: string): Goal {
   if (next) return { text: `${begun ? 'Next in the campaign' : 'The campaign comes next'}: ${next.m.n} of ${MISSIONS.length}, “${next.m.order.title}”, for ${whoOf(next.m.order.customer)}.`, button: begun ? 'Next in the campaign' : 'Begin the campaign', go: 'campaign', key: next.m.code };
   if (!c.done.some((r) => r.daily === day)) { const q = dailyOf(day); return { text: `Today’s contract is still open: level ${q.level}, for ${whoOf(BRIEFS[briefOf(q.level, q.seed)].customer)}.`, button: 'Today’s contract', go: 'daily', key: codeFor(q.level, q.seed) }; }
   const s = sumOf(c), open = MISSIONS.find((m) => !s.ahead.includes(m.code)); if (open) return { text: `The chief engineers are still ahead on ${MISSIONS.length - s.ahead.length} of the ${MISSIONS.length} contracts of the campaign.`, button: 'Take one again', go: 'chiefs', key: open.code };
-  const r = rankOf(c).next; return { text: r ? `${r.left} more ${r.left === 1 ? 'contract' : 'contracts'} at silver or better, and your rank is ${r.name.toLowerCase()}.` : 'There are three offers on the board, and other ones whenever you ask.', button: 'See the offers', go: 'offers' };
+  const r = rankOf(c).next; return { text: r ? `${r.left} more ${r.left === 1 ? 'contract' : 'contracts'} at silver or better, and your rank is ${r.name.toLowerCase()}.` : 'There are four offers on the board, and new ones when you deliver one of them.', button: 'See the offers', go: 'offers' };
 }
 
 /** What the page "Company" knows when it is drawn. `cash`: the money in hand, £. `owned`: the keys of the machines. `held`, `awards`: achievements held, and how many there are. `flyEnds`: when the fly-off of the week ends, ms, or 0 without one.

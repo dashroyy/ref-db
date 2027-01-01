@@ -80,24 +80,6 @@ export function basisValues(xs: number[]) {
   return { ...st, kA, kB, A: st.mean - kA * st.sd, B: st.mean - kB * st.sd };
 }
 
-/**
- * The older hot-strength curves (linear between points). Only the game reads them now: the site has the curves of hotstrength.ts, each with its source and its time at temperature.
- * They differ for stainless steel, aluminium and nickel, and the game changes with a new version of its contracts.
- */
-export const RETENTION: Record<string, [number, number][]> = {
-  al: [[20, 1], [100, 0.9], [150, 0.68], [200, 0.42], [250, 0.24], [300, 0.13]],
-  ti: [[20, 1], [100, 0.9], [200, 0.8], [300, 0.72], [400, 0.65], [500, 0.58]],
-  steel: [[20, 1], [100, 0.96], [200, 0.92], [300, 0.88], [400, 0.8], [500, 0.62], [600, 0.38]],
-  ss: [[20, 1], [100, 0.82], [200, 0.72], [300, 0.65], [400, 0.6], [500, 0.56]],
-  ni: [[20, 1], [200, 0.94], [400, 0.9], [600, 0.88], [700, 0.8], [760, 0.65]],
-};
-export function retention(family: string, t: number) {
-  const c = RETENTION[family] ?? RETENTION.steel;
-  if (t <= c[0][0]) return 1;
-  for (let i = 1; i < c.length; i++) if (t <= c[i][0]) { const [t0, f0] = c[i - 1], [t1, f1] = c[i]; return f0 + ((f1 - f0) * (t - t0)) / (t1 - t0); }
-  return NaN; // beyond the curve: no estimate
-}
-
 /** Student t quantile: bisection on the central t CDF (the noncentral CDF with δ = 0). Use for ν ≥ 2. */
 export function tQuantile(p: number, nu: number) {
   let lo = 0, hi = 1000;

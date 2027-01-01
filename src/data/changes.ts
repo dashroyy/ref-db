@@ -15,12 +15,24 @@ export interface Change {
   side?: 'unsafe' | 'safe';
 }
 
-const J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
+const J3 = '2027-01-01', J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: J3, side: 'unsafe', pages: ['motor/insulation', 'motor/hardware'], title: 'Insulation of a bare steel case, which cools slowly after the burn',
+    before: 'The examples let the case glow like a dark surface, with an emissivity of 0.85. One thickness of insulation had to be 9.5 mm, and with two it was 10.2 mm at the gap. The impulse was 74.3 and 85.5 kN·s, a gain of 15%. On the hardware page a thin part of 2 mm lost 2.5% of the motors.',
+    now: 'Turned steel without paint has 0.21, so it gives off less heat and gets hotter after the burn. It needs 10.4 mm, or 11.3 mm at the gap. The impulse is 72.5 and 84.8 kN·s, a gain of 17%, and the loss is 3.2%. A painted case stays cooler.' },
   { date: J2, pages: ['motor/transient-thermal'], title: 'Emissivity of bare metals and of graphite for an infrared camera',
     before: 'The table gave 0.14 for steel, 0.15 for Inconel, 0.25 for titanium and 0.85 for graphite. The values for Inconel, titanium and graphite had no source, and every metal counted as machined.',
     now: '0.21 for turned steel, stainless steel and Inconel, 0.15 for titanium and 0.83 for graphite, each with its source. New rows give coated aluminium and magnesium, dark steel, molybdenum, wound fibre and fine-grained graphite. Rolled sheet has about 0.8 times the value of a turned surface, and a printed skin about 1.5 times.' },
+  { date: J2, side: 'safe', pages: ['motor/insulation', 'motor/hardware'], title: 'Hot steel case behind thin insulation',
+    before: 'The steel of the worked example had one heat capacity, the one at 20 °C. Bare insulation of 4.8, 2.5 and 1.5 mm let it reach 289, 459 and 624 °C, and 1.0 mm burned through after 6.6 s. With two thicknesses, a bad bond let the steel get hotter than 550 °C, and 3.2% of the motors of the hardware page were lost.',
+    now: 'The heat capacity rises with the temperature, by a quarter at 300 °C. The case reaches 280, 428 and 551 °C, and 1.0 mm burns through after 7.6 s. A bad bond leads to about 500 °C, and to a loss of 2.5%. The calculators still take one number, so they read a hot case a little too hot.' },
+  { date: J2, pages: ['materials/datasheet', 'motor/transient-thermal', 'motor/insulation'], title: 'Heat values of glass phenolic, silica phenolic, NBR rubber and 300M',
+    before: 'Glass phenolic had 0.6 W/m·K, 1.80 g/cm³ and 1150 J/kg·K, and silica phenolic 0.6 W/m·K. Silica-filled NBR had 0.25 W/m·K, 1.25 g/cm³ and 1600 J/kg·K. 300M had the 480 J/kg·K of its family. None had a source.',
+    now: 'Glass cloth in phenolic has 0.28 W/m·K, 1.94 g/cm³ and 921 J/kg·K, and silica phenolic 0.52 W/m·K across its plies (NASA SP-8115). NBR has 0.225 W/m·K, 1.22 g/cm³ and 1675 J/kg·K (NASA SP-8093), and 300M 448 J/kg·K (its producer).' },
+  { date: J2, pages: ['materials/datasheet', 'motor/transient-thermal', 'motor/insulation', 'motor/external-heating'], title: 'Heat capacity of single alloys',
+    before: 'Many metals had only the heat capacity of their family: titanium 6Al-4V 560 J/kg·K, 17-4PH (H1025) 500, maraging 250 480, 4130 480 and 2219-T87 900.',
+    now: 'These alloys have their own: 526, 460, 450, 477 and 864 J/kg·K. Pure tungsten has 134, where there was none. A thin wall behind insulation gets hotter by the same share, up to 8%.' },
   { date: J2, pages: ['materials/allowables', 'materials/selection', 'motor/insulation'], title: 'Strength of hot stainless steel, aluminium and nickel alloys',
     before: 'Two calculators had different curves with no source. For stainless steel at 300 °C, Design allowables kept 65% of the strength and the material chart 85%. For aluminium at 200 °C, they kept 42% and 50%. 2219 and 6061 had the curve of 7075, and 17-4PH had that of the annealed stainless steels.',
     now: 'One table for both, with a source and a time at temperature for each curve. Annealed stainless steel at 300 °C keeps 80% of its ultimate strength and 62% of its yield, and 17-4PH keeps 85% of its ultimate strength. At 200 °C, 7075-T6 keeps 52%, 2219 66% and 6061-T6 77%. Inconel 718 and A286 have their own curves, and at 760 °C they keep 51% and 39%, where the calculator gave 65%.' },

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalCdf, normalQuantile, noncentralTCdf, toleranceFactor, kAApprox, kBApprox, sampleStats, basisValues, retention, tQuantile, maxNormedResidual, andersonDarling } from '../src/lib/allowables.ts';
+import { normalCdf, normalQuantile, noncentralTCdf, toleranceFactor, kAApprox, kBApprox, sampleStats, basisValues, tQuantile, maxNormedResidual, andersonDarling } from '../src/lib/allowables.ts';
 
 const close = (a: number, b: number, tol: number, msg?: string) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -48,13 +48,6 @@ test('worked example: 20 tests give B 442.6 and A 430.3 MPa; five tests give les
   close(b.A, 430.3, 0.1);
   const b5 = basisValues(xs.slice(0, 5));
   assert.ok(b5.A < b.A - 15); // fewer tests, bigger k, lower allowable
-});
-
-test('retention curves interpolate and refuse to extrapolate', () => {
-  close(retention('al', 100), 0.9, 1e-12);
-  close(retention('al', 125), 0.79, 1e-12);
-  close(retention('steel', 20), 1, 1e-12);
-  assert.ok(Number.isNaN(retention('al', 400)));
 });
 
 // the calculator's default data: 20 coupon results, MPa

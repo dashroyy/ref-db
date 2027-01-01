@@ -167,7 +167,7 @@ export function pipeLoss(g: number, area: number, long: number, n = 2000) {
 
 // ---------- the heat ----------
 
-export interface Stuff { k: number; rho: number; cp: number } // W/m·K, kg/m³, J/kg·K
+export interface Stuff { k: number; rho: number; cp: number; warm?: [number, number][] } // W/m·K, kg/m³, J/kg·K
 /** erfc(x)·exp(x²), by its continued fraction or its series, to about 1e-12. */
 function erfcx(x: number) { if (x < 2.5) { let s = 0, t = x; for (let n = 0; n < 200; n++) { s += t / (2 * n + 1); t *= (-x * x) / (n + 1); } return Math.exp(x * x) * (1 - (2 / Math.sqrt(PI)) * s); } let f = 0; for (let n = 80; n > 0; n--) f = n / 2 / (x + f); return 1 / (x + f) / Math.sqrt(PI); }
 /** How far a deep wall has warmed at a depth x (mm) after t s, from 0 to 1, under gas that gives it h W/m²K (Carslaw and Jaeger). */
@@ -195,18 +195,19 @@ export interface Wall {
   first: Stuff; t1: number; second: Stuff; t2: number; // the insulation and the case, mm
   start: number; flame: number; air: number; // °C
   film(t: number): number; wear(t: number): number; // W/m²K at the hot face, 0 when there is no gas; mm/s
-  still: number; outside: number; emissivity: number; // W/m²K: inside when there is no gas, and outside
+  still: number; outside: number; emissivity: number | ((top: number) => number); // W/m²K: inside when there is no gas, and outside. The emissivity as a number, or from the hottest that the outside has been, °C: bare metal grows a skin of oxide
 }
 export interface Soaked { peak: number; when: number; end(t: number): number; entered: number; stored: number; lost: number; worn: number } // °C of the metal at the insulation; J/m²: through the hot face, more in the wall at the end than at the start, out at the back, and gone with the worn insulation, above its first temperature
 /** Follow the wall for `last` s. The first slice gets thinner as it wears, and what is left of a very thin one joins the next: a different way of wearing from a grid that shrinks as a whole. What wears away leaves with the heat of the surface. */
 export function soak(w: Wall, last: number, n1 = 60, n2 = 6): Soaked {
   const N = n1 + n2, m = (i: number) => (i < n1 ? w.first : w.second), dx = Float64Array.from({ length: N }, (_, i) => (i < n1 ? w.t1 / n1 : w.t2 / n2) / 1000), T = new Float64Array(N).fill(w.start), G = new Float64Array(N + 1), C = new Float64Array(N), Q = new Float64Array(N + 1), half = (i: number) => dx[i] / 2 / m(i).k, set = (i: number) => { C[i] = m(i).rho * m(i).cp * dx[i]; if (i) G[i] = 1 / (half(i - 1) + half(i)); };
-  for (let i = 0; i < N; i++) set(i); let i0 = 0, t = 0, peak = w.start, when = 0, entered = 0, lost = 0, worn = 0, rest = Infinity, k = 0; const seen: [number, number][] = []; for (let i = 2; i < N; i++) rest = Math.min(rest, C[i] / (G[i] + (G[i + 1] || 0))); // the longest step that the slices behind the first two can take
+  const line = w.second.warm, cpAt = (v: number) => { const c = line!; if (v <= c[0][0]) return c[0][1]; for (let i = 1; i < c.length; i++) if (v <= c[i][0]) return c[i - 1][1] + ((v - c[i - 1][0]) * (c[i][1] - c[i - 1][1])) / (c[i][0] - c[i - 1][0]); return c[c.length - 1][1]; }, took = new Float64Array(N), hold = (i: number) => { C[i] = w.second.rho * cpAt(T[i]) * dx[i]; }; // a metal whose heat capacity goes with the temperature: each slice has the value of its own temperature, and `took` counts its heat
+  for (let i = 0; i < N; i++) set(i); if (line) for (let i = n1; i < N; i++) hold(i); let i0 = 0, t = 0, peak = w.start, when = 0, entered = 0, lost = 0, worn = 0, rest = Infinity, k = 0, top = -273; const e = typeof w.emissivity === 'number' ? () => w.emissivity as number : w.emissivity, seen: [number, number][] = []; for (let i = 2; i < N; i++) rest = Math.min(rest, C[i] / (G[i] + (G[i + 1] || 0))); // the longest step that the slices behind the first two can take
   while (t < last) {
-    const h = w.film(t), hot = 1 / (1 / (h > 0 ? h : w.still) + half(i0)), a = T[N - 1] + 273, b = w.air + 273, back = 1 / (1 / (w.outside + w.emissivity * 5.67e-8 * (a * a + b * b) * (a + b)) + half(N - 1)), dt = Math.min(0.4 * rest, (0.4 * C[i0]) / (hot + G[i0 + 1]), (0.4 * C[i0 + 1]) / (G[i0 + 1] + G[i0 + 2]), last - t);
-    Q[i0] = ((h > 0 ? w.flame : w.air) - T[i0]) * hot; for (let i = i0 + 1; i < N; i++) Q[i] = (T[i - 1] - T[i]) * G[i]; Q[N] = (T[N - 1] - w.air) * back; entered += Q[i0] * dt; lost += Q[N] * dt; for (let i = i0; i < N; i++) T[i] += ((Q[i] - Q[i + 1]) * dt) / C[i];
+    const h = w.film(t), hot = 1 / (1 / (h > 0 ? h : w.still) + half(i0)), a = T[N - 1] + 273, b = w.air + 273, back = 1 / (1 / (w.outside + e((top = Math.max(top, T[N - 1]))) * 5.67e-8 * (a * a + b * b) * (a + b)) + half(N - 1)), dt = Math.min(0.4 * rest, (0.4 * C[i0]) / (hot + G[i0 + 1]), (0.4 * C[i0 + 1]) / (G[i0 + 1] + G[i0 + 2]), last - t);
+    Q[i0] = ((h > 0 ? w.flame : w.air) - T[i0]) * hot; for (let i = i0 + 1; i < N; i++) Q[i] = (T[i - 1] - T[i]) * G[i]; Q[N] = (T[N - 1] - w.air) * back; entered += Q[i0] * dt; lost += Q[N] * dt; for (let i = i0; i < N; i++) T[i] += ((Q[i] - Q[i + 1]) * dt) / C[i]; if (line) for (let i = n1; i < N; i++) { took[i] += (Q[i] - Q[i + 1]) * dt; hold(i); }
     if (h > 0 && i0 < n1 - 2) { const e = (w.wear(t) / 1000) * dt, face = T[i0] + Q[i0] * half(i0); worn += e * w.first.rho * w.first.cp * (face - w.start); T[i0] = (T[i0] * dx[i0] - face * e) / (dx[i0] - e); dx[i0] -= e; if (dx[i0] < (0.3 * w.t1) / 1000 / n1) { T[i0 + 1] = (T[i0] * dx[i0] + T[i0 + 1] * dx[i0 + 1]) / (dx[i0] + dx[i0 + 1]); dx[i0 + 1] += dx[i0]; i0++; } set(i0); set(i0 + 1); }
     t += dt; const v = T[n1 - 1] + ((T[n1] - T[n1 - 1]) * half(n1 - 1)) / (half(n1 - 1) + half(n1)); if (v > peak) { peak = v; when = t; } if (k++ % 20 === 0) seen.push([t, v]);
   }
-  let stored = 0; for (let i = i0; i < N; i++) stored += C[i] * (T[i] - w.start); return { peak, when, entered, stored, lost, worn, end(s) { let i = 0; while (i < seen.length - 1 && seen[i][0] < s) i++; return seen[i][1]; } };
+  let stored = 0; for (let i = i0; i < N; i++) stored += line && i >= n1 ? took[i] : C[i] * (T[i] - w.start); return { peak, when, entered, stored, lost, worn, end(s) { let i = 0; while (i < seen.length - 1 && seen[i][0] < s) i++; return seen[i][1]; } };
 }

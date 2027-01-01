@@ -53,9 +53,9 @@ test('the same motor is on the shelf once, whatever its name and paint', { skip 
   const { share, shelf } = open(); await share(0, 0, { name: 'First' }); await refused(share(0, 0, { name: 'Again' }), 409, /You have shared this motor already, as First\./); await refused(share(0, 1, { name: 'Mine now' }), 409, /in the community already, as First by Company No 100\./);
   await refused(share(0, 1, { code: codeOf({ ...MOTORS[0], paint: 'red', name: 'OTHER' }) }), 409); await shelf.withdraw({ token: token(0), id: shelf.list('new', 0, T0).rows[0].id }); await share(0, 1, { name: 'Mine now' }); // once it is withdrawn, the motor is free again
 });
-test('six designs a day from one browser, twelve from one address, five hundred from everyone; the next day starts afresh', { skip }, async () => {
-  const { share, sql, shelf } = open(); assert.deepEqual(A_DAY.share, { browser: 6, line: 12, all: 500 });
-  for (let i = 0; i < 6; i++) await share(i, 0); await refused(share(6, 0), 429, /six|6 designs today/); for (let i = 6; i < 12; i++) await share(i, 1); await refused(share(12, 2), 429, /from your network/); await share(12, 2, {}, lineNo(1)); // the neighbour is served
+test('six designs a day from one browser, forty from one address, five hundred from everyone; the next day starts afresh', { skip }, async () => {
+  const { share, sql, shelf } = open(); assert.deepEqual(A_DAY.share, { browser: 6, line: 40, all: 500 });
+  for (let i = 0; i < 6; i++) await share(i, 0); await refused(share(6, 0), 429, /six|6 designs today/); for (let i = 6; i < 12; i++) await share(i, 1); sql("UPDATE quota SET n = 40 WHERE who LIKE 'share l %'"); await refused(share(12, 2), 429, /from your network/); await share(12, 2, {}, lineNo(1)); // the neighbour is served
   await refused(share(13, 0, {}, lineNo(2)), 429, /6 designs today/); // the browser has its six, from wherever it calls
   sql("UPDATE quota SET n = 499 WHERE who = 'share *'"); await share(13, 3, {}, lineNo(3)); await refused(share(14, 4, {}, lineNo(4)), 429, /as many designs as it can today/);
   await share(14, 0, {}, HOME, T0 + DAY); shelf.daily(T0 + DAY); assert.deepEqual(sql('SELECT day FROM quota GROUP BY day').map((r) => r.day), ['2026-12-31'], 'the counts of yesterday are gone');
@@ -66,7 +66,7 @@ test('a like counts once for each browser and can be taken back; none for one’
   assert.deepEqual(await like(1), { likes: 1 }); assert.deepEqual(await like(1), { likes: 1 }, 'twice is once'); assert.deepEqual(await like(2), { likes: 2 }); assert.deepEqual(await like(1, false), { likes: 1 }); assert.deepEqual(await like(1, false), { likes: 1 }); assert.deepEqual(await like(3, false), { likes: 1 }, 'nothing to take back');
   await refused(like(0), NEVER, /your own design/); await refused(shelf.like({ token: token(1), id: 'nosuchdesign' }, HOME, T0), 404); await refused(shelf.like({ token: token(1), id: '<b>' }, HOME, T0), NEVER); assert.equal(shelf.list('liked', 0, T0 + 6e4).rows[0].likes, 1);
   assert.equal(A_DAY.like.line, 150); sql("UPDATE quota SET n = 150 WHERE who LIKE 'like l %'"); await refused(like(4), 429, /likes from your network/); assert.deepEqual(await like(2, false), { likes: 0 }, 'taking one back is always possible'); assert.deepEqual(await like(4, true, lineNo(7)), { likes: 1 });
-  sql("UPDATE quota SET n = 6000 WHERE who = 'like *'"); await refused(like(5, true, lineNo(8)), 429, /as many likes as it can/);
+  sql("UPDATE quota SET n = 3000 WHERE who = 'like *'"); await refused(like(5, true, lineNo(8)), 429, /as many likes as it can/);
 });
 test('a copy to build on counts once for each browser and never for the maker; the card of a shared copy names the original from the books', { skip }, async () => {
   const { share, shelf } = open(), { id } = await share(0, 0, { name: 'Sparrow' }), copy = (by: number) => shelf.copy({ token: token(by), id }, HOME, T0);
@@ -170,5 +170,5 @@ test('the community leaves the weekly table alone: a like does not make the tabl
   const { call, asked } = await serve(), made = await call('share', { token: token(0), name: 'Motor', company: 'Company No 100', mark: { text: 'AB' }, code: code(0) }), id = String(made.said.id); assert.equal((await call('week')).status, 200); asked.length = 0;
   await call('like', { token: token(1), id }); await call('copy', { token: token(1), id }); await call('report', { token: token(1), id }); await call('mine', { token: token(0), ids: [id] }); await call('share', { token: token(1), name: 'Motor', company: 'Company No 101', mark: { text: 'AB' }, code: code(1) }); assert.equal((await call('week')).status, 200); assert.equal(asked.filter((q) => /FROM result|FROM company c|JOIN company/.test(q)).length, 0, 'the copy of the table stays');
   assert.equal((await call('company', { token: token(5), name: 'Company No 105', mark: { text: 'AB' } })).status, 200); assert.equal((await call('leave', { token: token(5) })).status, 200); assert.equal((await call('nothing')).status, 404); assert.equal((await call('hide', { admin: 'wrong', tag: 'x' }, { origin: '' })).status, 404);
-  for (let i = 0; i < 70; i++) await call('like', { token: token(1), id, on: i % 2 === 0 }); assert.equal((await call('like', { token: token(1), id })).status, 429, 'sixty calls in ten minutes for each address, as for the table'); assert.equal((await call('community')).status, 200, 'and reading is free');
+  for (let i = 0; i < 190; i++) await call('like', { token: token(1), id, on: i % 2 === 0 }); assert.equal((await call('like', { token: token(1), id })).status, 429, '180 calls in ten minutes for each address, as for the table'); assert.equal((await call('community')).status, 200, 'and reading is free');
 });

@@ -86,7 +86,7 @@ test('one pattern, as in a requirement document: each requirement one sentence w
     }
     assert.equal(new Set(l.must.map((d) => d.key)).size, l.must.length, 'each requirement once'); assert.ok(l.must.filter((d) => d.why).length >= Math.min(3, l.must.length - 3), `${o.title}: reasons`); assert.ok(l.must.length >= 8 && l.must.length <= 16, `${o.title}: ${l.must.length}`);
     // the number of motors is the last requirement, and the supplier's own
-    const many = o.qty === 1 ? 'one motor' : `${o.qty} motors`, last = l.must[l.must.length - 1]; assert.equal(last.key, 'count'); assert.equal(flat(last.shall), `The supplier shall deliver ${many}.`); assert.equal(l.count, last.shall);
+    const many = o.qty === 1 ? 'one motor' : `${o.qty.toLocaleString('en-GB')} motors`, last = l.must[l.must.length - 1]; assert.equal(last.key, 'count'); assert.equal(flat(last.shall), `The supplier shall deliver ${many}.`); assert.equal(l.count, last.shall);
     // the goals: four, each one “should”, the heaviest first, with what it counts
     assert.equal(l.goals.length, 4); for (const [i, g] of l.goals.entries()) { assert.equal(n(g.should, /\bshould\b/g), 1, g.should); assert.equal(n(g.should, /\b(shall|must|will|may)\b/g), 0, g.should); assert.equal(g.id, `G${i + 1}`); assert.equal(g.should, SHOULD[g.key]); assert.equal(g.counts, `${COUNTED[g.key]} ${g.key === 'reliability' ? 'count' : 'counts'} ${o.weights[g.key]}%.`); if (i) assert.ok(o.weights[l.goals[i - 1].key] >= o.weights[g.key], 'the heaviest first'); }
     assert.deepEqual(l.goals, goalsOf(o.weights)); assert.deepEqual(Object.values(COUNTED), Object.values(NAMES), 'under the names of the score');

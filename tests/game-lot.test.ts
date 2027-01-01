@@ -54,7 +54,7 @@ test('with fewer than five motors that held there is the bound and no line', () 
 });
 
 test('a batch of the game goes through, and the pages behind the rows exist', () => {
-  const d = CONTRACT.rival.design, r = lotReport(batch(d, undefined, burnBackOf(d), CONTRACT), CONTRACT, 8.53), rows = lotRows(r, 0); clean(rows); assert.equal(r.fired, 8); assert.equal(rows.length, 6); for (const x of rows) assert.ok(page(x.page), x.page); assert.equal(new Set(rows.map((x) => x.key)).size, rows.length);
+  const d = CONTRACT.rival.design, r = lotReport(batch(d, undefined, burnBackOf(d), CONTRACT), CONTRACT, 8.53), rows = lotRows(r, 0); clean(rows); assert.equal(r.fired, 80); assert.equal(rows.length, 6); for (const x of rows) assert.ok(page(x.page), x.page); assert.equal(new Set(rows.map((x) => x.key)).size, rows.length);
   assert.ok(100 * r.peak!.perK > 0.1 && 100 * r.peak!.perK < 0.3 && r.time!.perK < 0, 'the pressure sensitivity is that of the propellant, σ_p ÷ (1 − n)');
 });
 

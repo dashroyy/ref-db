@@ -15,14 +15,14 @@ import { hotWall, strengthLeft } from './hotwall.ts';
 import { massOf, type Mass } from './mass.ts';
 import { MOUNTS, isLooseIn, isPotted, type Mount } from './mount.ts';
 import type { Floor } from './floor.ts';
-import { ROUTES, addedFor, basisOf, fireUnit, firstTemp, isAdded, madeIn, makeOf, setMake, spreadAt, stream, usualMake, type Basis, type Make, type Result, type Unit } from './make.ts';
+import { ROUTES, addedFor, basisOf, fateFor, fireUnit, firstTemp, isAdded, madeIn, makeOf, setMake, spreadAt, stream, usualMake, type Basis, type Make, type Result, type Unit } from './make.ts';
 import type { BriefKey, CustomerKey } from './orders.ts';
 import { cleanName } from './naming.ts';
 import { exitMax, setOf, special, throatMax } from './nozzlepath.ts';
 import { overall } from './outline.ts';
 import { SPAN, soundProfile } from './profile.ts';
 import { printOf, type Why } from './contractwords.ts';
-import { LINE_NAMES } from './linenames.ts';
+import { LINE_NAMES, STORED } from './linenames.ts';
 import { pinRoom } from './pins.ts';
 import { mainWeb, webTimes } from './record.ts';
 import { manufacture, plan, type Batch, type Plan } from './plan.ts';
@@ -31,6 +31,7 @@ import { DIAMETERS, LARGER, finely, fineRange, gridOf, isFine, large, pinSpan, p
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
 import { inWordsOf, throatOf } from './liner.ts';
 import { aftInsulOf, burnBackFor, burnLaw, caseRi, chargeOf, domeWallOf, each, endInsulOf, fire, grainOd, insulOf, isPlain, liningOd, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, startPressure, strengths, LOOK_MOTOR, P_AMB, T_REF, type Built, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { isPainted } from './radiate.ts';
 
 /**
  * A special line of an order. length: the whole motor, mm, at most. ash: the solid share of the exhaust, at most. burnMin, burnMax: the action time at 20 °C, s.
@@ -50,7 +51,7 @@ export interface Bid { design: MotorDesign; mass: number; cost: number; days: nu
  */
 export interface Order {
   code: string; seed: number; level: 0 | 1 | 2 | 3 | 4; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; why?: Why;
-  od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true; noPrint?: true;
+  od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true; noPrint?: true; /** The first motor fired lies near its drawing (deliver): the contracts of the campaign. */ near?: true;
 }
 /** Does this order take a case that is printed or deposited? The drawn orders do, if the customer does not say no, and the rival never bids one. The demonstration and the nine contracts of the campaign do not: their medals stay what they were. */
 export const addedOpen = (o: Pick<Order, 'level' | 'added' | 'noPrint'>) => !o.noPrint && (o.level > 0 || o.added === true);
@@ -380,8 +381,8 @@ export function readDesign(v: unknown): MotorDesign | null {
   return setBolts(d, { ...(typeof b.n === 'number' ? { n: b.n } : {}), ...(typeof b.size === 'number' ? { size: b.size } : {}), ...(typeof b.cls === 'string' ? { cls: b.cls } : {}) });
 }
 
-/** One text for one motor: the keys in alphabetical order, without name and paint, and without the name of its propellant. The order in which the choices were made does not count. For comparing, and for whatever keeps results. */
-export const idOf = (d: MotorDesign): string => { const { name: _n, paint: _p, mixName: _m, ...r } = d; return JSON.stringify(r, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)); };
+/** One text for one motor: the keys in alphabetical order, without its name, without the colour of its paint, and without the name of its propellant. That it is painted counts, because a painted case sends out more heat (heat.ts); a motor without paint has the text that it always had. The order in which the choices were made does not count. For comparing, and for whatever keeps results. */
+export const idOf = (d: MotorDesign): string => { const { name: _n, paint: _p, mixName: _m, ...q } = d, r = isPainted(d) ? { ...q, painted: true } : q; return JSON.stringify(r, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)); };
 
 /** The stock of the first games. A random design picks from it, so that the same numbers go on giving the same motors: a test compares 3000 of them with those of that time. */
 const FIRST: Record<ChoiceKey | 'caseMat', string> = { caseMat: 'd6ac maraging s4130 titanium aluminium al2219 cdv tista al6061 inconel carbon aramid glass', insul: 'epdm epdmc nbr silicone', insert: 'graphite fine cc tungsten cphen', coneMat: 'cphen sphen gphen cc', closureMat: 'al ti steel', sealMat: 'fkm epdm nbr vmq', propellant: 'a b c d e f' };
@@ -452,14 +453,14 @@ export interface Review { checks: Check[]; pass: boolean; nominal: Firing; hot: 
 export const degrees = (t: number) => `${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(t)} °C`;
 /** The lines of an order. The heat line depends on the case of the design, because some materials take less than the customer allows. */
 export function linesOf(o: Order = CONTRACT, d?: MotorDesign): Line[] {
-  const hot = degrees(o.tHot), cold = degrees(o.tCold), line = (key: keyof typeof LINE_NAMES, better: Line['better'], need: number, unit: string, when: string, page: string, k = 0, more = ''): Line => { const { name, term, says } = LINE_NAMES[key]; return { key, label: name, term, better, need, limit: `${better === 'more' ? '≥' : '≤'} ${need.toFixed(k)}${unit}`, when, page, say: says + more }; }, places = (v: number) => (Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1);
+  const hot = degrees(o.tHot), cold = degrees(o.tCold), coat = !d || metalOf(d).look === 'wound' ? '' : isPainted(d) ? ', painted' : ownLimit(d, o) ? ', bare' : ', bare metal' /* paint sends out more heat, so a painted case stays cooler (heat.ts); resin does so by itself */, line = (key: keyof typeof LINE_NAMES, better: Line['better'], need: number, unit: string, when: string, page: string, k = 0, more = ''): Line => { const { name, term, says } = LINE_NAMES[key]; return { key, label: name, term, better, need, limit: `${better === 'more' ? '≥' : '≤'} ${need.toFixed(k)}${unit}`, when, page, say: says + more }; }, places = (v: number) => (Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1);
   const extra: Record<Extra['key'], (v: number) => Line> = {
     length: (v) => line('length', 'less', v, ' mm', 'front plug to end of the nozzle', 'motor/charge-design'),
     ash: (v) => line('ash', 'less', 100 * v, '%', 'solid particles, share of the exhaust', 'motor/propellant', places(100 * v)),
     burnMin: (v) => line('burnMin', 'more', v, ' s', 'time of the push, fired at +20 °C', 'motor/charge-design', 1),
     burnMax: (v) => line('burnMax', 'less', v, ' s', 'time of the push, fired at +20 °C', 'motor/charge-design', 1),
     wear: (v) => line('wear', 'less', v, '%', 'growth of its opening, fired at +20 °C', 'motor/nozzle', 1),
-    skin: (v) => line('skin', 'less', v, ' °C', `its hottest, fired at ${hot}`, 'motor/insulation'),
+    skin: (v) => line('skin', 'less', v, ' °C', `its hottest${coat}, fired at ${hot}`, 'motor/insulation'),
     boost: (v) => line('boost', 'more', v, '', 'start ÷ what follows, fired at +20 °C', 'motor/propellant-grain', 2),
     sustain: (v) => line('sustain', 'less', v, '', 'strongest ÷ weakest push, fired at +20 °C', 'motor/propellant-grain', 2),
     tail: (v) => line('tail', 'more', v, ' mm', 'length of the tube behind the case', 'motor/nozzle'),
@@ -469,7 +470,7 @@ export function linesOf(o: Order = CONTRACT, d?: MotorDesign): Line[] {
     line('impulse', 'more', o.impulse / 1e3, ' kN·s', `on every day from ${cold.replace(' °C', '')} to ${hot}`, 'motor/propellant-grain', places(o.impulse / 1e3)),
     ...(o.areaRatio >= 9 ? [] : [line('area', 'less', o.areaRatio, '', 'largest ÷ smallest burning surface', 'motor/propellant-grain', 2)]),
     line('burst', 'more', o.burstFactor, '', `× its highest pressure, fired at ${hot}`, 'motor/case-sizing', 2),
-    line('heat', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', d && ownLimit(d, o) ? `the material’s limit, at ${hot}` : `its hottest, fired at ${hot}`, 'motor/insulation', 0, d && ownLimit(d, o) ? ` Here it does: ${metalOf(d).name.replace(/, no weld$/, '')} stands ${caseLimit(d, o)} °C, and the contract would allow ${o.tCase} °C.` : ''),
+    line('heat', 'less', d ? caseLimit(d, o) : o.tCase, ' °C', `${d && ownLimit(d, o) ? 'the material’s limit' : 'its hottest'}${coat}, ${d && ownLimit(d, o) ? '' : 'fired '}at ${hot}`, 'motor/insulation', 0, d && ownLimit(d, o) ? ` Here it does: ${metalOf(d).name.replace(/, no weld$/, '')} stands ${caseLimit(d, o)} °C, and the contract would allow ${o.tCase} °C.` : ''),
     line('nozzle', 'more', 0.4, '', `jet ÷ air pressure, fired at ${cold}`, 'motor/nozzle', 1),
     line('port', 'more', 2, '', '× the nozzle’s opening, at ignition', 'motor/erosive-burning', 1),
     ...o.extra.map((e) => extra[e.key](e.limit)),
@@ -492,7 +493,7 @@ export function* reviewSteps(d: MotorDesign, bb: BurnBack = burnBackOf(d), o: Or
     impulse: () => [low / 1e3, 1, ' kN·s', ['Impulse is the area under the thrust curve: I = ∫ F dt, with F = C_F · p · A_t. The wear of the throat is included.', `At ${COLD}: ${f(cold.impulse / 1e3)} kN·s. At ${HOT}: ${f(hot.impulse / 1e3)} kN·s. The lower one counts.`, `The charge holds ${f(nominal.propMass)} kg.`]],
     area: () => [nominal.areaRatio, 2, '', ['The surface moves back along its own normal, and its area is followed until the flame first reaches the case.', d.port.kind === 'end' ? 'It has no port. The flame moves from the nozzle end to the front, so the area stays that of the whole section.' : bb.cells ? `The port changes along this charge, so the area is followed until the flame is at the case all along, or nine tenths of the charge have burned. Web ${f(Math.min(...bb.cells.map((q) => q.web)))} to ${f(Math.max(...bb.cells.map((q) => q.web)))} mm.` : `Web ${f(bb.web)} mm. A long, thin star starts with more area and stays flatter.`]],
     burst: () => [factor, 2, '', ['Lamé, at the bore: p_burst = σ (r_o² − r_i²) / (r_o² + r_i²).', `σ = ${d.uts} × ${d.jointEff} = ${f(d.uts * d.jointEff, 0)} MPa, r_i = ${f(ri, 2)} mm, r_o = ${f(ro, 1)} mm, so p_burst = ${f(holds.case)} MPa.`, ...(weak === 'case' ? [] : [`The ${weak === 'dome' ? 'domes fail' : 'closure fails'} first, at ${f(hot.burstPressure)} MPa, and that is what counts.`]), `At ${HOT} the pressure at the front of the charge peaks at ${f(most.hot)} MPa. Motors differ, and three standard deviations of their pressure are ${f(300 * most.sigma)}%, so the maximum expected pressure is ${f(most.p)} MPa. The factor is ${f(hot.burstPressure)} ÷ ${f(most.p)}.`]],
-    heat: () => [bond.peak, 0, ' °C', [`Judged on the hottest day: the motor starts at ${HOT}, and the air outside is at 20 °C. The hotter of two places counts, and here that is ${bond.hot === 'ends' ? 'at the ends' : 'behind the charge'}.`, `While the pressure is on, the case gets to ${f(loaded, 0)} °C at the most${later > 0.5 ? `. It is at its hottest, ${f(spot.peak, 0)} °C, only ${later < 90 ? `${f(later, 0)} s` : `${f(later / 60)} minutes`} after the burn, when heat has soaked through and nothing loads it any more` : ', and it does not get hotter after the burn'}. The limit is for both, so this line covers the burn as well.${bond.least >= 1 && Number.isFinite(bond.least) ? ` In the burn the hot case holds at least ${f(bond.least, 2)} times the pressure on it, with ${f(100 * strengthLeft(d, bond.at.temp), 0)}% of its strength left at that moment.` : ''}`, `Behind the charge: ${f(bond.tube.peak, 0)} °C under ${f(d.insulation)} mm${d.hotInsulation ? `, or under ${f(d.hotInsulation)} mm where the flame comes early. The hotter of these two places is shown` : ''}, ${d.port.kind === 'end' ? 'which is bare at the nozzle end from ignition, and further forward from the moment the flame has passed' : bareCase(d) ? 'which is bare from ignition at the gaps or the burning ends' : `from the moment the flame gets there, in the last ${100 * LATE}% of the burn at the latest (a game value)`}.`, `At the ends: ${f(bond.ends.peak, 0)} °C under ${f(bond.ends.aft ? aftInsulOf(d) : endInsulOf(d))} mm, bare from ignition. That is the ${bond.ends.aft ? 'nozzle' : 'front'} end, the hotter of the two. The gas wears ${f(bond.ends.worn)} mm away, with the heat that is in it, and the char goes ${f(bond.ends.char)} mm deep. At the nozzle end the gas is faster, so it gives more heat and wears more away.`, `A large part of the heat is glow, above all that of the hot particles in the gas. It grows with the share of particles, the pressure and the width of the chamber. So a clean propellant in a small chamber needs less insulation than a smoky one in a big chamber. Here the gas glows ${f(100 * glow.e, 0)}% as brightly as it could (its emissivity). In the sample motor that is 80%${gain ? `. So for each degree between the gas and the surface of the insulation behind the charge, ${Math.abs(gain)}% ${gain > 0 ? 'more' : 'less'} heat gets across here. The case feels less of that difference, because the insulation holds back most of the heat` : ''}. The model takes it that the gas from the char keeps out the same share of the glow as of the heat of the flow. That is an assumption: it is known for the flow alone (NASA SP-8115, p. 82).`, 'Heat flow through the insulation and the wall, in one dimension, with the gas side from the Bartz correlation.', 'Left out: heat along the wall, and the heat that charring takes up.', ...(tMax < o.tCase ? [`The customer allows ${o.tCase} °C, but this case material only ${tMax} °C.`] : [])]],
+    heat: () => [bond.peak, 0, ' °C', [`Judged on the hottest day: the motor starts at ${HOT}, and the air outside is at 20 °C. The hotter of two places counts, and here that is ${bond.hot === 'ends' ? 'at the ends' : 'behind the charge'}.`, `While the pressure is on, the case gets to ${f(loaded, 0)} °C at the most${later > 0.5 ? `. It is at its hottest, ${f(spot.peak, 0)} °C, only ${later < 90 ? `${f(later, 0)} s` : `${f(later / 60)} minutes`} after the burn, when heat has soaked through and nothing loads it any more` : ', and it does not get hotter after the burn'}. The limit is for both, so this line covers the burn as well.${bond.least >= 1 && Number.isFinite(bond.least) ? ` In the burn the hot case holds at least ${f(bond.least, 2)} times the pressure on it, with ${f(100 * strengthLeft(d, bond.at.temp), 0)}% of its strength left at that moment.` : ''}`, `Behind the charge: ${f(bond.tube.peak, 0)} °C under ${f(d.insulation)} mm${d.hotInsulation ? `, or under ${f(d.hotInsulation)} mm where the flame comes early. The hotter of these two places is shown` : ''}, ${d.port.kind === 'end' ? 'which is bare at the nozzle end from ignition, and further forward from the moment the flame has passed' : bareCase(d) ? 'which is bare from ignition at the gaps or the burning ends' : `from the moment the flame gets there, in the last ${100 * LATE}% of the burn at the latest (a game value)`}.`, `At the ends: ${f(bond.ends.peak, 0)} °C under ${f(bond.ends.aft ? aftInsulOf(d) : endInsulOf(d))} mm, bare from ignition. That is the ${bond.ends.aft ? 'nozzle' : 'front'} end, the hotter of the two. The gas wears ${f(bond.ends.worn)} mm away, with the heat that is in it, and the char goes ${f(bond.ends.char)} mm deep. At the nozzle end the gas is faster, so it gives more heat and wears more away.`, `A large part of the heat is glow, above all that of the hot particles in the gas. It grows with the share of particles, the pressure and the width of the chamber. So a clean propellant in a small chamber needs less insulation than a smoky one in a big chamber. Here the gas glows ${f(100 * glow.e, 0)}% as brightly as it could (its emissivity). In the sample motor that is 80%${gain ? `. So for each degree between the gas and the surface of the insulation behind the charge, ${Math.abs(gain)}% ${gain > 0 ? 'more' : 'less'} heat gets across here. The case feels less of that difference, because the insulation holds back most of the heat` : ''}. The model takes it that the gas from the char keeps out the same share of the glow as of the heat of the flow. That is an assumption: it is known for the flow alone (NASA SP-8115, p. 82).`, 'Heat flow through the insulation and the wall, in one dimension, with the gas side from the Bartz correlation.', 'Left out: heat along the wall, and the heat that charring takes up.', STORED, ...(tMax < o.tCase ? [`The customer allows ${o.tCase} °C, but this case material only ${tMax} °C.`] : [])]],
     nozzle: () => [jet.ratio, 2, '', ['Below about 0.4 of the outside pressure the jet is likely to separate from the cone (Summerfield).', `Area ratio ${f(eps)} gives Mach ${f(jet.Me, 2)} at the exit. The lowest pressure before the flame reaches the case, in a firing at ${COLD}, is ${f(jet.p)} MPa, and the jet then leaves at ${f(jet.pe, 3)} MPa.`]],
     port: () => [J, 2, '',  d.port.kind === 'end' ? ['An end burner has no port. The gas leaves straight from the burning face, so it never rushes along the charge.'] : ['A port that is small for its throat makes the gas fast, and the charge then burns faster near the nozzle: erosive burning. The firing counts it, and so does the strength against bursting.', fast.say, bb.cells ? `Throat ${f(At, 0)} mm². The port changes along the way, so each length is held against the gas that has come together there, and the tightest one counts.` : `Port ${f(bb.portArea0, 0)} mm², throat ${f(At, 0)} mm².`, 'Why at least 2: the jump at the start grows steeply as the port gets tighter. In a long star of propellant A erosive burning raises the start by 1.2 times at a ratio of 3, by 1.5 times at 2 and by 1.8 times at 1.5. Below 2 the strength against bursting would hang on a law that no firing of this motor has checked.']],
     length: () => { const all = overall(d), k = d.caseOd / 200, L = d.grainLength; return [all.length, 0, ' mm', [`The charge takes ${f(L, 0)} mm, the front dome with its boss and plug ${f(-all.head - L / 2, 0)} mm, and the closure with the nozzle ${f(all.exitX - L / 2, 0)} mm, as drawn.`, special(d) ? `From the throat to the exit it is ${f(setOf(d).exitX - setOf(d).throatX, 0)} mm.${nozzlesOf(d) > 1 ? ` One nozzle as large as all ${nozzlesOf(d)} would be longer.` : ''}` : `The cone alone is ${f(all.exitX - L / 2 - 130 * k, 0)} mm long: (exit radius − throat radius) ÷ tan of the half-angle, about.`]]; },
@@ -549,7 +550,15 @@ export interface Lot { design: MotorDesign; order: Order; seed: number; basis: B
 /** One motor of a batch on the stand. `short`: it held, but gave too little impulse. `undelivered`: no case that was made for it passed. */
 export interface Shot { i: number; unit: Unit; tempC: number; result: Result | null; end: 'good' | 'short' | 'burst' | 'burned' | 'undelivered'; ok: boolean }
 /** Make the batch of an order. The seed belongs to the order, so everyone has the same luck: a flaw waits in the same motor until an inspection looks for it. */
-export const deliver = (d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), seed = o.seed, floor?: Floor): Lot => { const basis = madeIn(basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), floor); return { design: d, order: o, seed, basis, made: manufacture(d, basis, massOf(d, basis.charge).parts, seed, o.qty) }; };
+export const deliver = (d: MotorDesign, o: Order = CONTRACT, bb: BurnBack = burnBackOf(d), seed = o.seed, floor?: Floor): Lot => {
+  const basis = madeIn(basisOf(d, bb, o.tCold, o.tHot, caseLimit(d, o)), floor), lot: Lot = { design: d, order: o, seed, basis, made: manufacture(d, basis, massOf(d, basis.charge).parts, seed, o.qty) };
+  // a contract that teaches (`near`: the campaign's nine) fires a first motor that lies near its drawing: whatever its burn rate, its charge and its throat are off by is scaled down until its pressure is within NEAR_FIRST of the
+  // prediction for its temperature. So the call by the rule of thumb is right there, and the scatter is met in the rest of the batch. Before version 8 the first motor of campaign 1 burned 4.6% low for every player
+  const u = o.near ? lot.made.units[firstOf(lot)] : undefined; if (u) { const k = u.built, off = basis.pRate * (k.rate - k.throat) + basis.pArea * (k.area - 1), f = Math.min(1, NEAR_FIRST / Math.max(1e-9, Math.abs(off))); k.rate = 1 + f * (k.rate - 1); k.area = 1 + f * (k.area - 1); k.throat = 1 + f * (k.throat - 1); }
+  return lot;
+};
+/** GAME: how far the peak pressure of the first motor of a teaching contract may lie from its drawing, as a share. */
+export const NEAR_FIRST = 0.015;
 /**
  * The temperature of motor `i` on the stand, in whole °C. The first one is the acceptance firing: from the cold or the hot third of the range, and never within 20 K
  * of the 20 °C that every prediction is made for (firstTemp). The others are spread evenly over the range.
@@ -560,13 +569,33 @@ export function tempOf(o: Order, i: number, seed = o.seed) {
 }
 /** The motor of the acceptance firing: the first one that left the shop, or -1 if none did. */
 export const firstOf = (lot: Lot) => lot.made.units.findIndex((u) => u.delivered);
+/**
+ * Motor `i` of a batch as the customer finds it. Since version 8 a batch has hundreds of motors, and firing each one would take seconds, so they are judged as the big sample on paper is (fateFor of make.ts): quickly,
+ * from the firings of the design. That judgement decides, for the page and for the service alike. Only the first motor is fired in earnest: the player watches it and calls it. The others have no `result`:
+ * whoever wants to see one fires it (fireOne), and of 11,000 motors that were tried both ways, 6 came out differently.
+ */
+const fates = new WeakMap<Lot, ReturnType<typeof fateFor>>();
+export function quickOne(lot: Lot, i: number): Shot {
+  const unit = lot.made.units[i]; if (!unit.delivered || i === firstOf(lot)) return fireOne(lot, i); let fate = fates.get(lot); if (!fate) fates.set(lot, (fate = fateFor(lot.design, lot.basis, lot.order.impulse)));
+  const tempC = tempOf(lot.order, i, lot.seed), how: { burst?: boolean } = {}, lost = fate(unit, tempC)(unit.built.rate, how); return lost ? { i, unit, tempC, result: null, end: lost === 'short' ? 'short' : how.burst ? 'burst' : 'burned', ok: false } : { i, unit, tempC, result: null, end: 'good', ok: true };
+}
+/** A motor that was judged quickly, with the numbers of its own firing, if that ends as the judgement said; else as it is. Kept, so that a motor is fired once. */
+const fired_ = new WeakMap<Lot, Map<number, Shot>>();
+export function opened(lot: Lot, s: Shot): Shot { if (s.result || s.end === 'undelivered') return s; let all = fired_.get(lot); if (!all) fired_.set(lot, (all = new Map())); let full = all.get(s.i); if (!full) all.set(s.i, (full = fireOne(lot, s.i))); return full.end === s.end ? { ...s, result: full.result } : s; }
+/** GAME: how many of the motors that held carry gauges, and how many of the lost ones are examined, in a batch that is larger than that. */
+export const GAUGED = 24, EXAMINED = 40;
+/** The shots of a batch with the numbers of some firings: of GAUGED motors that held, spread evenly over the batch, and of the first EXAMINED that were lost. What the firings prove (lot.ts) and what a debrief says are read from these. */
+export function gauged(lot: Lot, shots: readonly Shot[]): Shot[] {
+  const held = shots.filter((s) => s.end === 'good' || s.end === 'short'), pick = new Set(held.length <= GAUGED ? held.map((s) => s.i) : Array.from({ length: GAUGED }, (_, k) => held[Math.floor((k * held.length) / GAUGED)].i)); let lost = 0;
+  return shots.map((s) => (s.result || s.end === 'undelivered' ? s : s.ok || s.end === 'short' ? (pick.has(s.i) ? opened(lot, s) : s) : lost++ < EXAMINED ? opened(lot, s) : s));
+}
 /** Fire motor `i` of a batch, as it was made. It is good if it did not burst or burn through and gave the impulse of the order. */
 export function fireOne(lot: Lot, i: number): Shot {
   const unit = lot.made.units[i], tempC = tempOf(lot.order, i === firstOf(lot) ? 0 : i, lot.seed); if (!unit.delivered) return { i, unit, tempC, result: null, end: 'undelivered', ok: false };
   const result = fireUnit(lot.design, unit, tempC, lot.basis), end = result.lost || (result.firing.impulse < lot.order.impulse ? 'short' : 'good'); return { i, unit, tempC, result, end, ok: end === 'good' };
 }
 /** Make the batch and fire all of it, about 5 ms for each motor. A page that has to stay alive calls deliver() and fires one at a time. */
-export const batch = (d: MotorDesign, seed?: number, bb?: BurnBack, o: Order = CONTRACT, floor?: Floor): Shot[] => { const lot = deliver(d, o, bb, seed, floor); return lot.made.units.map((_, i) => fireOne(lot, i)); };
+export const batch = (d: MotorDesign, seed?: number, bb?: BurnBack, o: Order = CONTRACT, floor?: Floor): Shot[] => { const lot = deliver(d, o, bb, seed, floor); return gauged(lot, lot.made.units.map((_, i) => quickOne(lot, i))); };
 
 export interface Call { peak: number; time: number; impulse: number } // MPa, s, kN·s
 export const CALL_SPAN = 0.08; // the error at which a prediction is worth nothing
@@ -580,6 +609,6 @@ export function callScore(c: Call, f: Firing) {
 export const CONTRACT: Order = {
   code: '0-demo', seed: 7, level: 0, customer: 'halden', brief: 'demonstration', title: 'Motor for a small test rocket',
   text: ['We launch small test rockets from a rail.', 'Your motor pushes the rocket off that rail and into the air.'], why: { fits: 'the rocket', heat: 'because the rocket’s paint touches it', wins: 'We need them soon, because our test day is already booked.' },
-  od: 200, qty: 8, tCold: -40, tHot: 60, impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, extra: [], weights: { mass: 20, cost: 25, days: 35, reliability: 20 },
-  rival: { design: { ...SANDBOX, wall: 1, insulation: 3.9, endInsulation: 7.6, grainLength: 875, port: { kind: 'star', points: 6, tipD: 118, valleyD: 58 }, segments: 1, ends: 0, throatD: 44.9, exitD: 140, coneDeg: 15, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', bolts: { n: 20, size: 6, cls: '10.9' }, make: { route: 'weld', look: 'rt', proof: 0, charge: 'xray' } }, mass: 53.50, cost: 17053, days: 83.0, lost: 0.0153 },
+  od: 200, qty: 80, tCold: -40, tHot: 60, impulse: 75e3, areaRatio: 1.5, burstFactor: 1.5, tCase: 180, extra: [], weights: { mass: 20, cost: 25, days: 35, reliability: 20 },
+  rival: { design: { ...SANDBOX, wall: 1, insulation: 4.1, endInsulation: 8.2, grainLength: 880, port: { kind: 'star', points: 6, tipD: 118, valleyD: 58 }, segments: 1, ends: 0, throatD: 45, exitD: 140, coneDeg: 15, propellant: 'a', insert: 'graphite', caseMat: 'd6ac', bolts: { n: 20, size: 6, cls: '10.9' }, make: { route: 'weld', look: 'rt', proof: 0, charge: 'xray' } }, mass: 53.71, cost: 17095, days: 83.1, lost: 0.0148 },
 };

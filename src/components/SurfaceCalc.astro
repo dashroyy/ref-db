@@ -131,6 +131,7 @@ const READINGS = '0.31, 0.29, 0.36, 0.42, 0.33, 0.30\n0.34, 0.28, 0.32, 0.35, 0.
       root.querySelectorAll<HTMLElement>('[data-sub]').forEach((e) => (e.hidden = (e.dataset.sub === 'turned') !== turned));
       const fd = num('p_f'), nr = num('p_r'), ra0 = num('p_ra'), wa = Math.max(0, num('p_wa') || 0), wl = num('p_wl') || 3, cPct = Number.isFinite(num('p_c')) ? num('p_c') : 25;
       if (turned ? !(fd > 0 && nr > 0) : !(ra0 > 0)) { notes.push(['bad', turned ? 'Enter a feed and a nose radius.' : 'Enter a roughness Ra.']); return null; }
+      if (turned && fd >= 2 * nr) { notes.push(['bad', 'The feed must be less than two times the nose radius. Above that, the tool leaves metal between its passes.']); return null; }
       const dx = lc / 1600;
       const z = makeProfile({ kind, length: 7 * lc, dx, feed: fd, nose: nr, rq: 1.25 * ra0, corr: kind === 'blasted' ? 0.03 : 0.01, plateau: 0.3, wavAmp: wa, wavLen: wl, seed: 3 });
       const flt = gaussianFilter(z, dx, lc), p = roughnessParams(flt.roughness, dx, lc), mr = materialRatio(flt.roughness, (cPct / 100) * p.Rz);

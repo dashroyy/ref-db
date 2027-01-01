@@ -11,15 +11,15 @@ export const RIVAL = 50;
 export const MARKS: { at: number; name: string; key: string }[] = [{ at: RIVAL, name: 'Rival', key: 'rival' }, ...MEDALS.filter((m) => m.from > 0).map((m) => ({ at: m.from, name: m.name, key: m.key as string })).reverse()];
 export interface Versus { side: 'ahead' | 'level' | 'behind'; head: string; say: string }
 /** `total`: the points of the batch, whole. A batch is taken when few enough motors are lost, whatever the rival offered: behind the rival it is still a bronze, and the headline says so. */
-export function versusOf(total: number, who: string): Versus {
-  const t = Math.round(total); if (t > RIVAL) return { side: 'ahead', head: `Ahead of the rival: ${t} to ${RIVAL}`, say: '' }; if (t === RIVAL) return { side: 'level', head: `Level with the rival: ${t} to ${RIVAL}`, say: '' };
-  return { side: 'behind', head: `Behind the rival: ${t} to ${RIVAL}`, say: `${who} took the batch all the same, so it is a bronze.` };
+export function versusOf(total: number, who: string, rival = 'the rival'): Versus { // rival: its name, where the contract has one (rivals.ts)
+  const t = Math.round(total); if (t > RIVAL) return { side: 'ahead', head: `Ahead of ${rival}: ${t} to ${RIVAL}`, say: '' }; if (t === RIVAL) return { side: 'level', head: `Level with ${rival}: ${t} to ${RIVAL}`, say: '' };
+  return { side: 'behind', head: `Behind ${rival}: ${t} to ${RIVAL}`, say: `${who} took the batch all the same, so it is a bronze.` };
 }
 export interface Scale { paper: number; top: number; side: 'ahead' | 'open' | 'behind'; say: string; label: string }
 /** `paper`: the points of the offer without the call. `top`: with a call that is exactly right. */
-export function scaleOf(paper: number): Scale {
+export function scaleOf(paper: number, rival = 'the rival'): Scale {
   const call = 100 * CALL_SHARE, top = Math.min(100, paper + call), side = paper >= RIVAL ? 'ahead' : top < RIVAL ? 'behind' : 'open', n = (v: number) => v.toFixed(1);
-  const say = side === 'ahead' ? 'Ahead of the rival on paper, before your call.' : side === 'behind' ? `Behind the rival: ${n(RIVAL - top)} short even with an exact call.` : 'Your call decides who is ahead.';
+  const say = side === 'ahead' ? `Ahead of ${rival} on paper, before your call.` : side === 'behind' ? `Behind ${rival}: ${n(RIVAL - top)} short even with an exact call.` : 'Your call decides who is ahead.';
   return { paper, top, side, say, label: `Your offer: ${n(paper)} points on paper, up to ${n(top)} with your call. The rival stands at ${RIVAL}. ${MEDALS.filter((m) => m.from > 0).reverse().map((m) => `${m.name} from ${m.from}`).join(', ')}.` };
 }
 /** The words under the bar of the bench, once: what the lighter part means, and that the rival's 50 has its call in it. One rival, one number: no 45 beside it. */

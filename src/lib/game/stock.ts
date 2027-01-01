@@ -2,7 +2,7 @@
 // library (a test compares them); a value that the library does not give is marked. The propellants are invented for the
 // game: a set of performance numbers at textbook level, and nothing about what is in them.
 
-export interface Solid { k: number; rho: number; cp: number; hot?: [number, number] } // W/m·K, kg/m³, J/kg·K; `hot`: k and cp as the mean between 20 °C and 1,730 °C, for a wall in the gas (HOT below)
+export interface Solid { k: number; rho: number; cp: number; hot?: [number, number]; warm?: [number, number][] } // W/m·K, kg/m³, J/kg·K; `hot`: k and cp as the mean between 20 °C and 1,730 °C, for a wall in the gas (HOT below); `warm`: cp against the temperature, [°C, J/kg·K], for a wall behind insulation (heat.ts)
 
 /** `lib`: the library name of an entry, for the test that compares the values. `game`: which of its numbers are game values, by their keys: the library gives none, or another one. The page marks those that it shows. */
 export interface Stock { name: string; lib?: string; game?: string }
@@ -15,23 +15,31 @@ export interface CaseStock extends Stock { uts: number; rho: number; eff: number
  * strength is delivered (both assumed). A tape comes with the strength of the finished layer, so only the 2/3 is left.
  */
 export const wound = (fibre: number) => Math.round((2 / 3) * 0.6 * 0.8 * fibre), taped = (layer: number) => Math.round((2 / 3) * layer);
+/**
+ * The heat capacity of the case metals against the temperature: [°C, J/kg·K]. It rises as a metal warms, so a case gets less hot than its value at 20 °C says: by 1 to 2 °C at the 150 °C of most contracts, and by 8 (titanium), 12 (steel) and 4 °C (718) near 300 °C.
+ * `cp` stays the number of the library, for everything but the march of heat.ts. The steels: SA 508, a low-alloy steel (INAC 2011, table 1); 4130 agrees with it within 4%, and 300M has it lowered to its own 448. Titanium and 718: NASA SNP-HDBK-0008.
+ * No curve: aluminium and magnesium, whose cases may not get hotter than 200 °C (under 1 °C), and maraging steel and 17-4PH, for which none was found. Nor the phenolics: with the values of NASA CR-72080 the metal behind 7 to 20 mm of carbon phenolic gets 70 to 100 °C
+ * hotter than with one number, and behind silica phenolic 10 to 60 °C. But that report counts the heat that the resin takes up when it turns to gas, which is left out here, and the losses of LOSS were fitted with the one number. So the metal behind a thin phenolic can be read too cold.
+ */
+const STEEL_CP: [number, number][] = [[21, 461], [50, 486], [150, 519], [200, 532], [250, 557], [300, 574], [350, 599], [450, 662], [550, 749], [650, 846], [700, 1432], [750, 950], [850, 900]], S300M_CP = STEEL_CP.map(([T, c]): [number, number] => [T, Math.round((448 / 461) * c)]);
+const TI_CP: [number, number][] = [[22, 536], [77, 557], [127, 574], [227, 601], [327, 622], [427, 640], [527, 657]], NI_CP: [number, number][] = [[22, 420], [127, 445], [227, 471], [327, 500], [427, 529], [527, 560], [727, 624]];
 export const CASE_METALS: Record<string, CaseStock> = {
-  d6ac: { name: 'D6AC steel', lib: 'D6AC (AMS 6431)', game: 'cp', uts: 1520, rho: 7850, eff: 0.9, maxT: 400, heat: { k: 43, rho: 7850, cp: 460 }, look: 'metal', color: 0xb9c2ca },
-  maraging: { name: 'Maraging 250 steel', lib: 'Maraging 18Ni-250', game: 'cp', uts: 1725, rho: 8000, eff: 0.9, maxT: 400, heat: { k: 25.5, rho: 8000, cp: 450 }, look: 'metal', color: 0xa9b0b8 },
-  s300m: { name: '300M steel, no weld', lib: '300M', game: 'cp', uts: 1930, rho: 7830, eff: 1, maxT: 245, heat: { k: 37.5, rho: 7830, cp: 460 }, look: 'metal', color: 0xa2abb4 },
-  hp9430: { name: 'HP 9-4-30 steel', lib: 'HP 9-4-30', game: 'cp', uts: 1520, rho: 7830, eff: 0.9, maxT: 480, heat: { k: 23, rho: 7830, cp: 460 }, look: 'metal', color: 0xb3bac0 },
-  cdv: { name: '15CDV6 steel', lib: '15CDV6 (1.7734)', game: 'cp', uts: 980, rho: 7800, eff: 0.9, maxT: 400, heat: { k: 46, rho: 7800, cp: 460 }, look: 'metal', color: 0xb1b9bf },
-  s4130: { name: '4130 steel', lib: '4130 (25CrMo4)', game: 'cp', uts: 655, rho: 7850, eff: 0.9, maxT: 400, heat: { k: 42, rho: 7850, cp: 477 }, look: 'metal', color: 0x9aa3ab },
-  ph174: { name: '17-4PH stainless steel', lib: '17-4PH (H1025)', game: 'cp', uts: 1070, rho: 7800, eff: 0.9, maxT: 300, heat: { k: 17.9, rho: 7800, cp: 460 }, look: 'metal', color: 0xc6cbcd, fam: 'ss' },
-  titanium: { name: 'Titanium 6Al-4V', lib: 'Ti-6Al-4V (Gr 5)', game: 'cp', uts: 950, rho: 4430, eff: 0.9, maxT: 400, heat: { k: 6.7, rho: 4430, cp: 526 }, look: 'metal', color: 0xa89f97 },
-  tista: { name: 'Titanium 6Al-4V, aged', lib: 'Ti-6Al-4V (STA)', uts: 1170, rho: 4430, eff: 0.9, maxT: 350, heat: { k: 6.7, rho: 4430, cp: 526 }, look: 'metal', color: 0xa39a92 },
-  aluminium: { name: 'Aluminium 7075-T6, no weld', lib: 'Al 7075-T6', game: 'cp', uts: 570, rho: 2810, eff: 1, maxT: 120, heat: { k: 130, rho: 2800, cp: 900 }, look: 'metal', color: 0xdfe5ea },
+  d6ac: { name: 'D6AC steel', lib: 'D6AC (AMS 6431)', game: 'cp', uts: 1520, rho: 7850, eff: 0.9, maxT: 400, heat: { k: 43, rho: 7850, cp: 480, warm: STEEL_CP }, look: 'metal', color: 0xb9c2ca },
+  maraging: { name: 'Maraging 250 steel', lib: 'Maraging 18Ni-250', uts: 1725, rho: 8000, eff: 0.9, maxT: 400, heat: { k: 25.5, rho: 8000, cp: 450 }, look: 'metal', color: 0xa9b0b8 },
+  s300m: { name: '300M steel, no weld', lib: '300M', uts: 1930, rho: 7830, eff: 1, maxT: 245, heat: { k: 37.5, rho: 7830, cp: 448, warm: S300M_CP }, look: 'metal', color: 0xa2abb4 },
+  hp9430: { name: 'HP 9-4-30 steel', lib: 'HP 9-4-30', game: 'cp', uts: 1520, rho: 7830, eff: 0.9, maxT: 480, heat: { k: 23, rho: 7830, cp: 480, warm: STEEL_CP }, look: 'metal', color: 0xb3bac0 },
+  cdv: { name: '15CDV6 steel', lib: '15CDV6 (1.7734)', game: 'cp', uts: 980, rho: 7800, eff: 0.9, maxT: 400, heat: { k: 46, rho: 7800, cp: 480, warm: STEEL_CP }, look: 'metal', color: 0xb1b9bf },
+  s4130: { name: '4130 steel', lib: '4130 (25CrMo4)', uts: 655, rho: 7850, eff: 0.9, maxT: 400, heat: { k: 42, rho: 7850, cp: 477, warm: STEEL_CP }, look: 'metal', color: 0x9aa3ab },
+  ph174: { name: '17-4PH stainless steel', lib: '17-4PH (H1025)', uts: 1070, rho: 7800, eff: 0.9, maxT: 300, heat: { k: 17.9, rho: 7800, cp: 460 }, look: 'metal', color: 0xc6cbcd, fam: 'ss' },
+  titanium: { name: 'Titanium 6Al-4V', lib: 'Ti-6Al-4V (Gr 5)', uts: 950, rho: 4430, eff: 0.9, maxT: 400, heat: { k: 6.7, rho: 4430, cp: 526, warm: TI_CP }, look: 'metal', color: 0xa89f97 },
+  tista: { name: 'Titanium 6Al-4V, aged', lib: 'Ti-6Al-4V (STA)', uts: 1170, rho: 4430, eff: 0.9, maxT: 350, heat: { k: 6.7, rho: 4430, cp: 526, warm: TI_CP }, look: 'metal', color: 0xa39a92 },
+  aluminium: { name: 'Aluminium 7075-T6, no weld', lib: 'Al 7075-T6', game: 'cp', uts: 570, rho: 2810, eff: 1, maxT: 120, heat: { k: 130, rho: 2810, cp: 900 }, look: 'metal', color: 0xdfe5ea },
   al7068: { name: 'Aluminium 7068-T6511, no weld', lib: 'Al 7068-T6511', game: 'cp', uts: 683, rho: 2850, eff: 1, maxT: 120, heat: { k: 125, rho: 2850, cp: 900 }, look: 'metal', color: 0xdadfe2 },
-  al2219: { name: 'Aluminium 2219-T87', lib: 'Al 2219-T87', game: 'cp', uts: 476, rho: 2840, eff: 0.65, maxT: 200, heat: { k: 120, rho: 2840, cp: 864 }, look: 'metal', color: 0xd2d8dc },
+  al2219: { name: 'Aluminium 2219-T87', lib: 'Al 2219-T87', uts: 476, rho: 2840, eff: 0.65, maxT: 200, heat: { k: 120, rho: 2840, cp: 864 }, look: 'metal', color: 0xd2d8dc },
   alli: { name: 'Aluminium-lithium 2195', lib: 'Al-Li 2195', game: 'cp', uts: 565, rho: 2710, eff: 0.65, maxT: 150, heat: { k: 90, rho: 2710, cp: 900 }, look: 'metal', color: 0xd5dbd9 },
   al6061: { name: 'Aluminium 6061-T6', lib: 'Al 6061-T6', game: 'cp', uts: 310, rho: 2700, eff: 0.65, maxT: 150, heat: { k: 167, rho: 2700, cp: 900 }, look: 'metal', color: 0xd8dee3 },
-  mg: { name: 'Magnesium ZK60A-T5, no weld', lib: 'Mg ZK60A-T5', game: 'cp', uts: 340, rho: 1830, eff: 1, maxT: 150, heat: { k: 121, rho: 1830, cp: 1025 }, look: 'metal', color: 0xcfcdc4, fam: 'mg' },
-  inconel: { name: 'Inconel 718', lib: 'Inconel 718', game: 'cp', uts: 1375, rho: 8190, eff: 0.9, maxT: 700, heat: { k: 11.4, rho: 8190, cp: 435 }, look: 'metal', color: 0xb5aa9b },
+  mg: { name: 'Magnesium ZK60A-T5, no weld', lib: 'Mg ZK60A-T5', uts: 340, rho: 1830, eff: 1, maxT: 150, heat: { k: 121, rho: 1830, cp: 1025 }, look: 'metal', color: 0xcfcdc4, fam: 'mg' },
+  inconel: { name: 'Inconel 718', lib: 'Inconel 718', uts: 1375, rho: 8190, eff: 0.9, maxT: 700, heat: { k: 11.4, rho: 8190, cp: 435, warm: NI_CP }, look: 'metal', color: 0xb5aa9b },
   carbon: { name: 'Wound carbon/epoxy (T700)', uts: wound(4900), rho: 1560, eff: 1, maxT: 120, heat: { k: 0.8, rho: 1560, cp: 1000 }, look: 'wound', color: 0x3b3f44 },
   t800: { name: 'Wound T800 carbon/epoxy', uts: wound(5880), rho: 1560, eff: 1, maxT: 120, heat: { k: 0.8, rho: 1560, cp: 1000 }, look: 'wound', color: 0x33373c },
   bmi: { name: 'Wound carbon/bismaleimide', lib: 'AS4/5250-3 carbon/BMI UD tape (0°)', game: 'k cp', uts: taped(1740), rho: 1600, eff: 1, maxT: 177, heat: { k: 0.8, rho: 1600, cp: 1000 }, look: 'wound', color: 0x453f38 },
@@ -47,7 +55,7 @@ export interface InsulStock extends Stock { heat: Solid; char: number; erosion: 
 export const INSULATION: Record<string, InsulStock> = {
   epdm: { name: 'EPDM, aramid filled', lib: 'EPDM insulation (aramid filled)', heat: { k: 0.25, rho: 1100, cp: 2000 }, char: 450, erosion: 0.1 },
   epdmc: { name: 'EPDM, carbon-fibre filled', lib: 'EPDM insulation (carbon-fibre filled)', heat: { k: 0.35, rho: 1150, cp: 1800 }, char: 450, erosion: 0.07 },
-  nbr: { name: 'NBR, silica filled', lib: 'NBR insulation (silica filled)', heat: { k: 0.25, rho: 1250, cp: 1600 }, char: 420, erosion: 0.12 },
+  nbr: { name: 'NBR, silica filled', lib: 'NBR insulation (silica filled)', heat: { k: 0.225, rho: 1220, cp: 1675 }, char: 420, erosion: 0.12 },
   silicone: { name: 'Silicone, silica filled', lib: 'Silicone insulation (silica filled)', heat: { k: 0.3, rho: 1400, cp: 1250 }, char: 500, erosion: 0.15 },
   cork: { name: 'Cork phenolic', lib: 'Cork phenolic (Norcoat type)', game: 'cp char erosion', heat: { k: 0.09, rho: 470, cp: 1700 }, char: 200, erosion: 0.8 }, // cp and char: those of the site's heating calculator, for cork on the outside of a case. Inside, its light char goes fast
   cotton: { name: 'Cotton phenolic tube', lib: 'Tufnol Carp cotton/phenolic (PF CC 305)', game: 'char erosion', heat: { k: 0.37, rho: 1360, cp: 1500 }, char: 300, erosion: 0.3 },
@@ -68,9 +76,9 @@ const melt = (rho: number, fail: number, q: number): Loss => ({ kind: 'melt', rh
  * Carbon-carbon comes close to bulk graphite and is smoother when eroded, and loses a third to a half of what the phenolics lose (NASA SP-8115, pp. 39 and 50). Pyrolytic graphite resists better than both (p. 94), and no number is published. Char of carbon phenolic: 1,207 kg/m³ (NTRS 20230009322).
  * Silica phenolic lets go near 2,200 K (NASA CR-72080, fig. 17) and loses 0.40 to 0.46 mm/s at 3.1 MPa in a 36 mm throat (NASA CR-72641): `q` is fitted to that, with the heating of the material behind left to the march. Glass takes the same share less.
  * Dense tungsten lost 0.09 to 0.13 mm where moulded graphite lost 0.77. Molybdenum lost nothing there, and 1.24 mm behind a flame 1,700 °F above its melting point (NASA TN D-3428): its `react` and `oxid` stand between the two, and no firing here reaches its melting point, so its `q` is only chosen. */
-const LOSS = { graphite: carbon(1750, 2, 1.15, 1, 203), fine: carbon(1830, 0.6, 1.05, 1.4, 203), cc: carbon(1750, 1.2, 1.05, 1.6), pyro: carbon(2210, 0.5, 1, 1.3, 381), cphen: char(1200, 1.25, 0.1, 0.6), cotton: char(550, 1.5, 0.15, 0.25), sphen: melt(1700, 2200, 8.1e6), gphen: melt(1800, 1900, 6.6e6),
+const LOSS = { graphite: carbon(1750, 2, 1.15, 1, 203), fine: carbon(1830, 0.6, 1.05, 1.4, 203), cc: carbon(1750, 1.2, 1.05, 1.6), pyro: carbon(2210, 0.5, 1, 1.3, 381), cphen: char(1200, 1.25, 0.1, 0.6), cotton: char(550, 1.5, 0.15, 0.25), sphen: melt(1700, 2200, 8.1e6), gphen: melt(1940, 1900, 6.6e6),
   tungsten: metal(19300, 3683, 30e6, 0.06, 8, 190), wcu: metal(17000, 3683, 30e6, 0.15, 5, 190), moly: { ...metal(10200, 2896, 6e6, 4, 6, 190), react: 0.15 } };
-/** A carbon on its way from 20 to 1,730 °C: on the mean half of its conductivity at room temperature, and 1,720 J/kg·K where the library has 710. Measured on a dense graphite (NTRS 19690030691, figs. 11 and 12); the same share for the other graphites is GAME, and so are three quarters for carbon-carbon. The metals: NASA SNP-HDBK-0008, tables of 3.1.1 and 3.2.1. */
+/** A carbon on its way from 20 to 1,730 °C: on the mean half of its conductivity at room temperature, and 1,720 J/kg·K where the library has 710. Measured on a dense graphite (NTRS 19690030691, figs. 11 and 12); the same share for the other graphites is GAME, and so are three quarters for carbon-carbon. Too low for pyrolytic graphite, whose 199 is already a warm value: with 346, 199 and 69 W/m·K in the plane of the washers at 20, 538 and 2,204 °C the mean is 164. But then the washers lose a fifth of what they lose now, less than molybdenum, and no firing says which is right. So they keep the lower one, which wears more. The metals: NASA SNP-HDBK-0008, tables of 3.1.1 and 3.2.1. */
 const HOT = (k: number): [number, number] => [k / 2, 1720];
 /** `loss`: how the gas takes it (erosion.ts). The library's erosion rates are not used: the loss comes out of the wall, the gas and these numbers. */
 export interface HotStock extends Stock { heat: Solid; loss: Loss; look: 'graphite' | 'weave' | 'metal'; color: number }
@@ -79,16 +87,16 @@ export const INSERTS: Record<string, HotStock> = {
   fine: { name: 'Fine-grained graphite', lib: 'Graphite SIGRAFINE R4550 (isostatic)', game: 'cp', heat: { k: 105, rho: 1830, cp: 710, hot: HOT(105) }, loss: LOSS.fine, look: 'graphite', color: 0x34373c },
   cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200, hot: [30, 1720] }, loss: LOSS.cc, look: 'weave', color: 0x3c3a3a },
   pyro: { name: 'Pyrolytic graphite washers', lib: 'Pyrolytic graphite (plate, a direction)', game: 'cp', heat: { k: 199, rho: 2210, cp: 710, hot: HOT(199) }, loss: LOSS.pyro, look: 'graphite', color: 0x2c2f35 },
-  tungsten: { name: 'Tungsten', lib: 'Tungsten (pure, wrought)', game: 'cp', heat: { k: 170, rho: 19300, cp: 134, hot: [123, 152] }, loss: LOSS.tungsten, look: 'metal', color: 0x8f949a },
+  tungsten: { name: 'Tungsten', lib: 'Tungsten (pure, wrought)', heat: { k: 170, rho: 19300, cp: 134, hot: [123, 152] }, loss: LOSS.tungsten, look: 'metal', color: 0x8f949a },
   wcu: { name: 'Tungsten-copper', lib: 'Tungsten-copper (W-10Cu, infiltrated)', game: 'cp', heat: { k: 180, rho: 17000, cp: 160, hot: [130, 182] }, loss: LOSS.wcu, look: 'metal', color: 0xa08873 },
   moly: { name: 'Molybdenum', lib: 'Molybdenum (pure, stress relieved)', heat: { k: 138, rho: 10200, cp: 249, hot: [110, 310] }, loss: LOSS.moly, look: 'metal', color: 0x9b9fa6 },
   cphen: { name: 'Carbon phenolic', lib: 'Carbon phenolic (ablative)', heat: { k: 0.8, rho: 1450, cp: 1600 }, loss: LOSS.cphen, look: 'weave', color: 0x33302e },
-  moulded: { name: 'Moulded silica phenolic', lib: 'Silica phenolic (ablative)', heat: { k: 0.6, rho: 1700, cp: 1200 }, loss: LOSS.sphen, look: 'weave', color: 0xa98f68 },
+  moulded: { name: 'Moulded silica phenolic', lib: 'Silica phenolic (ablative)', heat: { k: 0.52, rho: 1700, cp: 1200 }, loss: LOSS.sphen, look: 'weave', color: 0xa98f68 },
 };
 export const CONES: Record<string, HotStock> = {
   cphen: { name: 'Carbon phenolic', lib: 'Carbon phenolic (ablative)', heat: { k: 0.8, rho: 1450, cp: 1600 }, loss: LOSS.cphen, look: 'weave', color: 0x33302e },
-  sphen: { name: 'Silica phenolic', lib: 'Silica phenolic (ablative)', heat: { k: 0.6, rho: 1700, cp: 1200 }, loss: LOSS.sphen, look: 'weave', color: 0xa98f68 },
-  gphen: { name: 'Glass phenolic', lib: 'Glass phenolic (ablative)', heat: { k: 0.6, rho: 1800, cp: 1150 }, loss: LOSS.gphen, look: 'weave', color: 0x8b7a4c },
+  sphen: { name: 'Silica phenolic', lib: 'Silica phenolic (ablative)', heat: { k: 0.52, rho: 1700, cp: 1200 }, loss: LOSS.sphen, look: 'weave', color: 0xa98f68 },
+  gphen: { name: 'Glass phenolic', lib: 'Glass phenolic (ablative)', heat: { k: 0.28, rho: 1940, cp: 921 }, loss: LOSS.gphen, look: 'weave', color: 0x8b7a4c },
   cotton: { name: 'Cotton phenolic', lib: 'Tufnol Carp cotton/phenolic (PF CC 305)', heat: { k: 0.37, rho: 1360, cp: 1500 }, loss: LOSS.cotton, look: 'weave', color: 0x8a5a33 },
   block: { name: 'Bulk graphite', lib: 'Bulk graphite (ATJ / POCO)', heat: { k: 95, rho: 1750, cp: 710, hot: HOT(95) }, loss: LOSS.graphite, look: 'graphite', color: 0x3a3d42 },
   cc: { name: 'Carbon-carbon', lib: 'Carbon-carbon (2D / 3D)', heat: { k: 40, rho: 1750, cp: 1200, hot: [30, 1720] }, loss: LOSS.cc, look: 'weave', color: 0x3c3a3a },
@@ -116,13 +124,13 @@ export const FIBRE_E: Record<string, number> = { carbon: 230e3, t800: 294e3, bmi
 export const metalWord = (s: Stock) => (/steel/i.test(s.name) ? 'steel' : s.name.split(/[ ,-]/)[0].toLowerCase());
 export interface ClosureStock extends Stock { uts: number; heat: Solid; color: number }
 export const CLOSURES: Record<string, ClosureStock> = {
-  al: { name: 'Aluminium 7075-T6', lib: 'Al 7075-T6', game: 'k cp', uts: 570, heat: { k: 150, rho: 2800, cp: 900 }, color: 0xd8dde0 },
+  al: { name: 'Aluminium 7075-T6', lib: 'Al 7075-T6', game: 'cp', uts: 570, heat: { k: 130, rho: 2810, cp: 900 }, color: 0xd8dde0 },
   al7068: { name: 'Aluminium 7068-T6511', lib: 'Al 7068-T6511', game: 'cp', uts: 683, heat: { k: 125, rho: 2850, cp: 900 }, color: 0xd4d9dc },
   al6082: { name: 'Aluminium 6082-T6', lib: 'Al 6082-T6', game: 'cp', uts: 310, heat: { k: 170, rho: 2700, cp: 900 }, color: 0xd2d8dd },
-  mg: { name: 'Magnesium ZK60A-T5', lib: 'Mg ZK60A-T5', game: 'cp', uts: 340, heat: { k: 121, rho: 1830, cp: 1025 }, color: 0xcac8be },
-  ti: { name: 'Titanium 6Al-4V', lib: 'Ti-6Al-4V (Gr 5)', game: 'cp', uts: 950, heat: { k: 6.7, rho: 4430, cp: 526 }, color: 0xa89f97 },
-  steel: { name: '4130 steel', lib: '4130 (25CrMo4)', game: 'cp', uts: 655, heat: { k: 42, rho: 7850, cp: 477 }, color: 0x9aa3ab },
-  d6ac: { name: 'D6AC steel', lib: 'D6AC (AMS 6431)', game: 'cp', uts: 1520, heat: { k: 43, rho: 7850, cp: 460 }, color: 0xa7b0b8 },
+  mg: { name: 'Magnesium ZK60A-T5', lib: 'Mg ZK60A-T5', uts: 340, heat: { k: 121, rho: 1830, cp: 1025 }, color: 0xcac8be },
+  ti: { name: 'Titanium 6Al-4V', lib: 'Ti-6Al-4V (Gr 5)', uts: 950, heat: { k: 6.7, rho: 4430, cp: 526, warm: TI_CP }, color: 0xa89f97 },
+  steel: { name: '4130 steel', lib: '4130 (25CrMo4)', uts: 655, heat: { k: 42, rho: 7850, cp: 477, warm: STEEL_CP }, color: 0x9aa3ab },
+  d6ac: { name: 'D6AC steel', lib: 'D6AC (AMS 6431)', game: 'cp', uts: 1520, heat: { k: 43, rho: 7850, cp: 480, warm: STEEL_CP }, color: 0xa7b0b8 },
 };
 /** O-ring rubbers, with the usual temperature range of a static seal (typical values, not a limit for a real seal). `code`: the compound of the O-ring page that the range is from. */
 export const SEALS: Record<string, Stock & { min: number; max: number; color: number; code?: string }> = {
@@ -133,6 +141,8 @@ export const SEALS: Record<string, Stock & { min: number; max: number; color: nu
 export const BOLT_AREA: Record<number, number> = { 5: 14.2, 6: 20.1, 8: 36.6, 10: 58, 12: 84.3, 16: 157, 20: 245, 24: 353,
   3: 5.03, 4: 8.78, 30: 561, 36: 817, 42: 1120, 48: 1470, 56: 2030 }; // for cases under 80 mm and over 400 mm (threadsFor in span.ts)
 export const BOLT_CLASS: Record<string, number> = { '8.8': 800, '10.9': 1040, '12.9': 1220 };
+/** Above M16 class 8.8 is rolled from a steel that hardens deeper, and the norm gives it more. */
+export const boltUts = (cls: string, size: number): number => (cls === '8.8' && size > 16 ? 830 : BOLT_CLASS[cls]);
 
 /** Stiffness (MPa), Poisson's ratio and yield strength (MPa) of the metals, for the stress view. The keys are those of CASE_METALS and CLOSURES. */
 export interface Springy { E: number; nu: number; fy: number }

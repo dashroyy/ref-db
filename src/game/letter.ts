@@ -14,8 +14,10 @@ import { phone } from './size.ts';
 import { figureOf } from '../lib/game/figureof.ts';
 import { nameOfLine } from '../lib/game/linenames.ts';
 import { CUSTOMERS } from '../lib/game/orders.ts';
-import { batchPays, payOf, pounds } from '../lib/game/company.ts';
+import { batchPays, leavesOf, payOf, pounds } from '../lib/game/company.ts';
 import { STRICT_NOTE, STRICT_SHALL, isStrict } from '../lib/game/score.ts';
+import { rivalName, rivalOf } from '../lib/game/rivals.ts';
+import { logo } from './logo.ts';
 import { wordFor } from '../lib/game/words.ts';
 import { bidTable } from './board.ts';
 import { letterhead } from './brand.ts';
@@ -45,6 +47,10 @@ export const notesOf = (o: Order): Node => { const l = letterOf(o); return h('di
 export const strictBox = (o: Pick<Order, 'level'>): Node[] => (!isStrict(o) ? [] : [h('div', { className: 'expert', 'data-k': 'expert' }, h('p', {}, h('b', {}, 'Level 4, for experts. '), STRICT_NOTE),
   h('ol', {}, ...STRICT_SHALL.map((r) => h('li', {}, h('span', { className: 'rid' }, r.id), h('span', {}, r.shall, ...(r.why ? [h('small', { className: 'why' }, sayWhy({ why: r.why }))] : []))))))]);
 /** What the customer pays, in one line. */
+/** What is left of that when the motors cost what the rival's do: the pay says how large the batch is, and this says what the job is worth. */
+export const leftOf = (o: Order): Node => h('div', {}, h('dt', {}, 'Left for you'), h('dd', {}, `about ${pounds(leavesOf(o))}, if your motors cost what the rival’s do`));
+/** Who the rival is: one of the house firms, by the code of the contract (rivals.ts), with its logo. Its numbers stand in the table under this line. */
+export const rivalLine = (o: Pick<Order, 'code'>): Node => { const f = rivalOf(o.code); return !rivalName(o.code) ? h('span', { hidden: true }) : h('p', { className: 'rival-is', 'data-k': 'rival' }, logo(f.mark, 22), h('span', {}, h('b', {}, f.name), ' wants this job too. ', h('small', {}, `${f.say}.`))); };
 export const paysOf = (o: Order): string => (o.qty > 1 ? `${pounds(batchPays(o))}, or ${pounds(payOf(o))} for each motor` : pounds(payOf(o)));
 
 /** The window. `bench`: what the player is told about the first draft. `reads`: links to pages of the site, for a contract of the campaign. `again`: back to the first draft, or null while it is still on the bench. */
@@ -53,9 +59,9 @@ export function makeLetter(now: () => LetterNow) {
   document.body.append(h('dialog', { id: 'letter', className: 'win' })); const win = makeWindow('letter', 'The contract');
   const paint = () => {
     const { order: o, bench, reads, again, known } = now();
-    win.body.replaceChildren(h('article', { className: 'deal sheet wide', 'data-code': o.code }, h('div', { className: 'num' }, h('span', {}, `Contract ${o.code}`), h('span', {}, o.qty > 1 ? `${o.qty} motors` : 'One motor')),
+    win.body.replaceChildren(h('article', { className: 'deal sheet wide', 'data-code': o.code }, h('div', { className: 'num' }, h('span', {}, `Contract ${o.code}`), h('span', {}, o.qty > 1 ? `${o.qty.toLocaleString('en-GB')} motors` : 'One motor')),
       h('div', { className: 'who' }, h('div', { className: 'top' }, letterhead(o.customer, 38), h('h3', {}, o.title), ...(known ? [h('small', {}, `${CUSTOMERS[o.customer].name} ${known}`)] : [])), whoOf(o), ...mustsOf(o), ...strictBox(o)),
-      h('div', { className: 'end' }, winsBox(o), notesOf(o), bidTable(o), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, paysOf(o)))), h('p', { className: 'bench' }, bench), ...reads),
+      h('div', { className: 'end' }, winsBox(o), notesOf(o), rivalLine(o), bidTable(o), h('dl', { className: 'figures' }, h('div', {}, h('dt', {}, 'You are paid'), h('dd', {}, paysOf(o))), leftOf(o)), h('p', { className: 'bench' }, bench), ...reads),
       h('div', { className: 'row' }, ...(again ? [h('button', { type: 'button', textContent: 'Start again from the first draft', onclick: () => { win.close(); again(); } })] : []), h('button', { type: 'button', className: 'main', textContent: 'Go on with it', onclick: () => win.close() }))));
   };
   return { open() { paint(); win.open(); }, get on() { return win.box.open; } };
