@@ -25,25 +25,27 @@ export class League extends DurableObject<Env> {
     try { this.off = partsIn(JSON.parse(String(sql("SELECT v FROM note WHERE k = 'off'")[0]?.v ?? '[]'))); } catch { /* everything is on */ }
     void ctx.blockConcurrencyWhile(async () => { if (this.books.blank || (await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 1000); });
   }
-  async alarm() { const now = Date.now(); await this.ctx.storage.setAlarm((Math.floor(now / DAY) + 1) * DAY + 5000); this.books.daily(now); this.shelf.daily(now); this.pad.daily(now); }
+  async alarm() { const now = Date.now(); this.tidy(now); await this.ctx.storage.setAlarm((Math.floor(now / DAY) + 1) * DAY + 5000); this.books.daily(now); this.shelf.daily(now); this.pad.daily(now); }
+  /** No address stays longer than it is needed: one whose last call is ten minutes old goes, and all of the day before go with the first thing that happens after midnight UTC, at the latest the alarm five seconds after it. Every question, the alarm and the timers that keep the object awake come by here; once it sleeps, everything is forgotten anyway. */
+  tidy(now: number) { const day = Math.floor(now / DAY); if (day !== this.day) { this.day = day; this.days.clear(); } for (const [from, at] of this.calls) if ((at.at(-1) ?? 0) <= now - SPAN) this.calls.delete(from); }
   /**
    * Stops a flood: 180 calls in ten minutes and 5,000 in a day for each line, so that a school or an office behind one address can play, and one script cannot write the day full. Whoever guesses the password has 60 tries in ten minutes.
-   * They stay in memory and are never written down. The object falls asleep after ten quiet seconds and forgets them, so from the second call of a line on a timer that does nothing keeps it awake. One call in ten seconds is within the limits anyway.
+   * They stay in memory and are never written down. The object falls asleep after ten quiet seconds and forgets them, so from the second call of a line on a timer keeps it awake. One call in ten seconds is within the limits anyway.
    */
   brake(from: string, now: number, most = CALLS) {
-    const lately = (this.calls.get(from) ?? []).filter((t) => t > now - SPAN), day = Math.floor(now / DAY); if (day !== this.day) { this.day = day; this.days.clear(); } const today = this.days.get(from) ?? 0;
+    const lately = (this.calls.get(from) ?? []).filter((t) => t > now - SPAN), today = this.days.get(from) ?? 0;
     if (lately.length >= most) throw new No(429, 'That was a lot at once. Please try again in a few minutes.'); if (today >= A_DAY) throw new No(429, 'A lot has come from your network today. Tomorrow there is room again.');
-    if (this.calls.size > 2000) this.calls.clear(); if (this.days.size > 20_000) this.days.clear(); this.calls.set(from, [...lately, now]); this.days.set(from, today + 1); if (lately.length) { clearTimeout(this.awake); this.awake = setTimeout(() => {}, SPAN); }
+    if (this.calls.size > 2000) this.calls.clear(); if (this.days.size > 20_000) this.days.clear(); this.calls.set(from, [...lately, now]); this.days.set(from, today + 1); if (lately.length) { clearTimeout(this.awake); this.awake = setTimeout(() => this.tidy(Date.now()), SPAN); }
   }
   /** For the room, which knows its pages only by their keys. */
   async tagOf(token: string) { try { return await this.books.tagOf(token); } catch { return null; } }
   /** `from`: the line of the caller. */
   async ask(what: string, text: string, from: string): Promise<{ status: number; text: string }> {
-    const now = Date.now(), done = (body: unknown, status = 200) => ({ status, text: JSON.stringify(body) }); try {
+    const now = Date.now(), done = (body: unknown, status = 200) => ({ status, text: JSON.stringify(body) }); this.tidy(now); try {
       const part = WAITS[what]; if (part && this.off.includes(part) && !(what === 'flyoff' && /"off":true/.test(text))) throw new No(LATER, `${PARTS[part]} is paused for now.`);
       if (what === 'community') { const { sort, from: at } = JSON.parse(text) as { sort: Sort; from: number }; return done(this.shelf.list(sort, at, now)); } // whoever looks at the shelf does not keep the server awake: a page of it costs a few rows
       if (what === 'field') { const { of, tag } = JSON.parse(text || '{}') as { of?: string; tag?: string }; return done(this.pad.list(of ?? '', tag ?? '', now)); } // whoever looks at the field keeps nothing awake either
-      if (what === 'week' || what === 'online') { clearTimeout(this.watched); this.watched = setTimeout(() => {}, SPAN); /* somebody else looks soon: until then the object stays awake and does not read all the books anew. Awake all day it costs 11,000 of the 13,000 GB-s of the free plan, and never more */ if (what === 'online') return done(this.books.here(JSON.parse(text) as string[], now)); const { of, tag } = JSON.parse(text || '{}') as { of?: string; tag?: string }; return done(tag !== undefined ? this.books.visit(of, tag, now) : of !== undefined ? this.books.past(of, now) : this.books.table(now)); }
+      if (what === 'week' || what === 'online') { clearTimeout(this.watched); this.watched = setTimeout(() => this.tidy(Date.now()), SPAN); /* somebody else looks soon: until then the object stays awake and does not read all the books anew. Awake all day it costs 11,000 of the 13,000 GB-s of the free plan, and never more */ if (what === 'online') return done(this.books.here(JSON.parse(text) as string[], now)); const { of, tag } = JSON.parse(text || '{}') as { of?: string; tag?: string }; return done(tag !== undefined ? this.books.visit(of, tag, now) : of !== undefined ? this.books.past(of, now) : this.books.table(now)); }
       let q: Record<string, unknown> | null = null; try { const v = JSON.parse(text); if (v && typeof v === 'object' && !Array.isArray(v)) q = v; } catch { /* it is told below */ }
       const door = OWNER.includes(what), owner = door && !!this.env.ADMIN && q?.admin === this.env.ADMIN; if (!owner) this.brake(door ? `${from} ?` : from, now, door ? GUESSES : CALLS); /* so whoever guesses the password is braked */ if (!q) throw new No(NEVER, 'The service could not read this.');
       if (what === 'result' || what === 'company') {

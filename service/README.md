@@ -133,8 +133,10 @@ taken off is gone from the old weeks too.
   points is kept too, because of two companies with the same points the first one stands first, but nobody can see it.
 - A hash of a random key that stands in the player's browser. No account, no email address, no internet address. Cloudflare's log of every
   visit would keep the address for some days, so it is off (`invocation_logs` in `wrangler.jsonc`), and only errors are written down.
-- To stop a flood, the service counts the calls of each internet address in the last ten minutes. This count is only in the memory of the
-  server and is never written down.
+- To stop a flood, the service holds two lists of internet addresses: the calls of the last ten minutes, and how many calls came today. Both are
+  only in the memory of the server and are never written down. An address goes from the first list ten minutes after its last call, as soon as
+  anybody asks the service for something, and at the latest after twenty minutes. The second list is emptied at midnight UTC. Both are gone
+  sooner when the server sleeps or starts again.
 
 - Of the community: each shared design with its name, the name and the logo of the company, and the hash of a random key of the browser that
   shared it, so that only that browser can withdraw it. For each like, report and counted copy, the id of the design and the hash of the key

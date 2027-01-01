@@ -27,7 +27,7 @@ test('the times and the numbers are those of the service', () => {
   const table = src('service/src/table.ts'), shelf = src('service/src/community.ts'), pad = src('service/src/flyoff.ts'), index = src('service/src/index.ts');
   assert.equal(KEPT_WEEKS, 5); assert.match(pad, /KEPT = 5 \* 7 \* DAY/); says('the results for about five weeks'); says('for about five weeks.'); assert.match(table, /then = now - 7 \* DAY/); says('deleted a week after it was last here');
   assert.equal(MOST_KEPT, 3000); says('more than 3,000 motors'); assert.match(shelf, /\.slice\(0, 4\)/); says('65,536'); assert.match(shelf, /DELETE FROM quota WHERE day < \?/); says('The counts are deleted the next day.');
-  assert.match(index, /SPAN = 600_000/); says('in ten minutes and in a day'); assert.match(index, /getWebSockets\(from\)\.length >= 40/); says('cannot open more than 40');
+  assert.match(index, /SPAN = 600_000/); says('in ten minutes and in a day'); says('at the latest after twenty minutes'); says('at midnight (UTC)'); /* held with a moved clock in game-service.test.ts */ assert.match(index, /getWebSockets\(from\)\.length >= 40/); says('cannot open more than 40');
   assert.match(src('src/game/online.ts'), /REST = 60_000/); says('in the background for a minute'); assert.match(src('src/scripts/recent.ts'), /\.slice\(0, 12\)/); says('the last 12 pages');
   assert.match(src('service/wrangler.jsonc'), /"invocation_logs": false/); says('keeps no log of visits');
 });
