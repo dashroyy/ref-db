@@ -46,3 +46,4 @@ test('a game that will not start twice running offers to begin again, and never 
 });
 test('a browser that refuses its store still gets the message', () => { const g = open({}, { refused: true }); g.w.mishap('card'); assert.equal(g.box.hidden, false); assert.deepEqual(g.keys(), ['go', 'site']); });
 test('the game calls it when it cannot start and when its picture stands still', () => { assert.match(look, /mishap\(card \? 'card' : 'start', e\)/); assert.match(look, /if \(stuck === 20\) mishap\('stuck', e\)/); assert.match(page, /#mishap \{ position: fixed/); });
+test('what went wrong is kept for the speed report that a player can copy, and not without end', () => { const g = open(); g.body.dataset.ready = 'yes'; for (let i = 0; i < 9; i++) g.fire('error', fault(`no ${i}`)); assert.equal(g.w.mishap.noted.length, 5); assert.match(g.w.mishap.noted[0], /^TypeError: no 0 at f \(index\.js:1:2\)/); });
