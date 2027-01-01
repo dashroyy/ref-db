@@ -239,6 +239,7 @@ export const BRIEFING = [
   { slug: 'start/design-note', label: 'Design note' },
   { slug: 'start/site-map', label: 'Site map' },
   { slug: 'start/changes', label: 'What changed' },
+  { slug: 'privacy', label: 'Privacy and contact' },
 ];
 
 /**

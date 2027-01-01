@@ -94,7 +94,8 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
   <script type="application/json" data-mats set:html={JSON.stringify(MATS)}></script>
 </div>
 
-<style is:global>  .lb-fig { margin: 0.9rem 0 0 !important; }
+<style is:global>
+  .lb-fig { margin: 0.9rem 0 0 !important; }
   .lb-fig svg { width: 100%; height: auto; font-family: var(--sl-font-mono); }
   .lb-fig figcaption { font-size: var(--sl-text-xs); color: var(--rd-muted); }
   .lb-cmp { padding: 0 1rem 1rem; }
@@ -303,7 +304,7 @@ const MATS = Object.fromEntries(metals.map((m) => [m.key, { name: m.name, kic: m
       svg.append(el('line', { x1: L, x2: W - R, y1: yS, y2: yS, stroke: 'var(--rd-accent)', 'stroke-width': 1.6 }));
       svg.append(el('line', { x1: xC, x2: xC, y1: T, y2: H - B, stroke: col, 'stroke-width': 2 }));
       svg.append(el('circle', { cx: xD, cy: yS, r: 5, fill: 'var(--rd-blue)', stroke: 'var(--rd-panel)', 'stroke-width': 1.5 }));
-      svg.append(label(xC + 7, T + 14, `${g.outcome === 'runs' ? 'crack runs at' : 'at breakthrough'} ${f(2 * g.c, 2)} mm`, col, 'start', true));
+      const says = `${g.outcome === 'runs' ? (W < 420 ? 'runs at' : 'crack runs at') : 'at breakthrough'} ${f(2 * g.c, 2)} mm`, fits = xC + 7 + says.length * 7.4 < W; svg.append(label(fits ? xC + 7 : xC - 7, T + 14, says, col, fits ? 'start' : 'end', true));
       // The names go on the free side of each line.
       const stable = `longest stable ${f(2 * g.cCrit, 2)} mm`, wS = stable.length * 7.4;
       const dotRight = xC < xD, tight = dotRight && xD + 12 + wS > W - R - 185;

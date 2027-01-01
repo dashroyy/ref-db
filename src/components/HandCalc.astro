@@ -160,7 +160,7 @@ const SECTIONS = [
   const g3 = (v: number) => (Math.abs(v) >= 100 ? f(v, 0) : Math.abs(v) >= 10 ? f(v, 1) : Math.abs(v) >= 1 ? f(v, 2) : f(v, 3));
   // a least thickness is rounded up, with the digits of g3
   const least3 = (v: number) => g3(leastShown(v, v >= 100 ? 0 : v >= 10 ? 1 : v >= 1 ? 2 : 3));
-  const sci = (v: number) => { const e = Math.floor(Math.log10(Math.abs(v))); return e >= -2 && e < 5 ? g3(v) : `${f(v / 10 ** e, 2)}×10<sup>${e}</sup>`; };
+  const sci = (v: number) => { const e = Math.floor(Math.log10(Math.abs(v))); return !Number.isFinite(e) ? f(v) : e >= -2 && e < 5 ? g3(v) : `${f(v / 10 ** e, 2)}×10<sup>${e}</sup>`; };
   const sgn = (v: number) => `${v >= 0 ? '+' : ''}${f(v, 2)}`;
   const DIMS: Record<SectionKind, (string | null)[]> = {
     tube: ['Outside ⌀ (mm)', 'Wall (mm)', null], round: ['Diameter (mm)', null, null],

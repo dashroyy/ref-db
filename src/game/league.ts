@@ -5,12 +5,12 @@ import { GENERATOR } from '../lib/game/orders.ts';
 import { weekOf } from '../lib/game/company.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import type { ScoreLine } from '../lib/game/score.ts';
-import { ROOM, drop, put, readWaiting, type Waiting } from '../lib/game/waiting.ts';
+import { ROOM, drop, pause, put, readWaiting, type Waiting } from '../lib/game/waiting.ts';
 import { h, morph } from './dom.ts';
 import { sayOnline, sayWho } from './online.ts';
 import { DAYS, NAMES, firstOf, makePast, pts, sayRest, tableOf, type Guest, type PastHooks } from './past.ts';
 
-const KEY = 'refdb-motor-league', DAY = 864e5, AGAIN = 9e5;
+const KEY = 'refdb-motor-league', DAY = 864e5;
 /** What this browser keeps: the secret that makes the row the player's own, the name and logo that the table has (`as`), the motors that wait to be sent, and what is still to be said of motors that will never be taken. */
 interface Kept { token: string; tag: string; as: string; joined: boolean; wait: Waiting[]; lost: string[] }
 /** Why something was not done, in words that can be shown. `never`: this motor will not be taken later either. `stop`: there is no use in asking for the next one now. `looks`: the table does not take the name or the logo. */
@@ -29,7 +29,7 @@ const asOf = (as: string) => { try { const v = JSON.parse(as); return Array.isAr
 export let member = () => ({ token: '', tag: '' });
 
 export function makeLeague(hooks: LeagueHooks) {
-  const now = hooks.now ?? Date.now, on = !!hooks.service; let mem = read(null), kept = true, table: Table | null = null, at = 0, nth = 0, wrong = '', refused = '', later = '', told: string[] = [], box: HTMLElement | null = null, busy = false, timer: ReturnType<typeof setTimeout> | undefined;
+  const now = hooks.now ?? Date.now, on = !!hooks.service; let mem = read(null), kept = true, table: Table | null = null, at = 0, nth = 0, wrong = '', refused = '', later = '', told: string[] = [], box: HTMLElement | null = null, busy = false, tries = 0, timer: ReturnType<typeof setTimeout> | undefined;
   const mine = () => { if (kept) try { mem = read(localStorage.getItem(KEY)); } catch { kept = false; } return mem; }, keep = (k: Partial<Kept>) => { mem = { ...mine(), ...k }; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { kept = false; } };
   member = () => { const { joined, token, tag } = mine(); return joined ? { token, tag } : { token: '', tag: '' }; };
   if (on && typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === KEY) sayWho(); }); // another tab has joined or left
@@ -37,17 +37,18 @@ export function makeLeague(hooks: LeagueHooks) {
   const ask = async <T>(what: string, body?: object, fresh = false): Promise<T> => {
     const no = (text: string, how: Partial<Refusal> = {}): Refusal => Object.assign(new Error(text), how);
     let r: Response; try { r = await fetch(`${hooks.service}/${what}`, { method: body ? 'POST' : 'GET', cache: fresh ? 'reload' : 'default', ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20_000) }); } catch { throw no('The table cannot be reached now.', { stop: true }); }
-    const a = await r.json().catch(() => null) as (T & { error?: string }) | null; if (!r.ok || !a) throw a?.error ? no(a.error, { never: r.status === NEVER, stop: r.status === 429, looks: r.status === 409 || r.status === 422 }) : no('The table is not available now.', { stop: true }); return a;
+    const a = await r.json().catch(() => null) as (T & { error?: string }) | null; if (!r.ok || !a) throw a?.error ? no(a.error, { never: r.status === NEVER, stop: r.status === 429, looks: r.status === 409 || r.status === 422 }) : no('The table is not available now.', { stop: true });
+    if (what === 'week' ? !Array.isArray((a as Partial<Table>).rows) || !Number.isFinite((a as Partial<Table>).ends) : what === 'result' ? !['points', 'best', 'total', 'place', 'count'].every((k) => Number.isFinite((a as Record<string, unknown>)[k])) : what === 'company' && typeof (a as { tag?: unknown }).tag !== 'string') throw no('The table is not available now.', { stop: true }); /* an answer, but not one of the table: a network in between has put its own word there. The motor stays on the list */ return a;
   };
   /** What changes the table goes one after the other, so that no motor arrives after its company has left. */
   let last: Promise<unknown> = Promise.resolve(); const inTurn = <T>(f: () => Promise<T>): Promise<T> => { const p = last.then(f); last = p.catch(() => {}); return p; };
   const who = () => { const c = hooks.company(); return { token: mine().token, name: c.name, mark: c.mark }; }, looks = () => { const c = hooks.company(); return JSON.stringify([c.name, c.mark]); }, words = (no: Refusal) => `${no.message}${no.looks ? ' The button “Name and logo” is at the top of this window.' : ''}`;
-  /** The clock here can be ahead: then the week in the answer is over already. The page asks again after 1, 2, 4 … minutes, and at most every 15, for as long as the table is looked at. */
+  /** For as long as the table is looked at, the page asks again by itself: when the week ends, within a minute by chance, and after an answer that did not come, or that is of a week that is over (the clock here can be ahead), with longer and longer waits. */
   let early = 0, wake: ReturnType<typeof setTimeout> | undefined; const load = async (fresh = false) => {
     if (on && (fresh || !table || now() - at >= 6e4)) {
       const n = ++nth; let got: Table | null = null, no = ''; try { got = await ask<Table>('week', undefined, fresh); if (!fresh && got.ends <= now()) got = await ask<Table>('week', undefined, true); /* that was a copy from before Monday */ } catch (e) { no = (e as Error).message; }
       if (n !== nth) return; /* a later question has the newer answer */ wrong = no; if (got) { table = got; at = now(); }
-      clearTimeout(wake); if (!got || got.ends > now()) early = 0; else wake = setTimeout(() => { if (box?.isConnected && !box.hidden) void load(true); }, 6e4 * Math.min(15, 2 ** early++));
+      clearTimeout(wake); const good = !!got && got.ends > now(); if (good) early = 0; wake = setTimeout(() => { if (box?.isConnected && !box.hidden) { if (table && table.ends <= now()) table = null; void load(true); } }, good ? Math.min(2 ** 31 - 1, got!.ends - now() + 2000 + 58_000 * Math.random()) : pause(++early));
     } paint();
   };
 
@@ -66,7 +67,7 @@ export function makeLeague(hooks: LeagueHooks) {
       if (here) asked.set(text, a); if (no?.stop) halt = no; if (no && !no.never) { later = words(no); continue; } news ||= !no;
       keep({ wait: drop(mine().wait, w), lost: [...mine().lost, ...(no && !here && (!joining || slotNear(w.code, now())?.open) ? [`Your ${motors([w])} is not on the table. ${no.message}`] : [])] });
     }
-    if (mine().joined && mine().wait.length) timer = setTimeout(() => void update(), AGAIN); return news;
+    if (mine().joined && mine().wait.length) timer = setTimeout(() => void update(), pause(++tries)); else tries = 0; return news;
   });
   /** Brings the table up to date with this browser: when the page is opened, when the company has a new name or logo, and from time to time while a motor waits. The name goes first, because it can be the reason why a motor waits. */
   let soon: Promise<void> | null = null; const update = () => (soon ??= Promise.resolve().then(async () => { /* asked for twice at once, by the tab and by the new name, it runs once */
@@ -109,7 +110,7 @@ export function makeLeague(hooks: LeagueHooks) {
       h('ol', { className: 'slots' }, ...week.map((s, i) => { const wait = taking.has(s.code), act = wait ? 'Wait …' : hooks.best(s.code) === null ? 'Open' : 'Again'; return h('li', { className: s.open ? '' : 'shut' }, h('b', {}, NAMES[i]), h('small', {}, `Level ${s.level}`), s.open ? h('button', { type: 'button', textContent: act, 'aria-label': `${act}: contract of ${NAMES[i]}, level ${s.level}`, ...(wait ? { 'aria-disabled': 'true' } : {}), onclick: () => { if (taking.has(s.code)) return; taking.add(s.code); paint(); hooks.take(s, () => { taking.delete(s.code); paint(); }); } }) : h('small', {}, 'Not open yet')); })),
       ...(rows.length ? [tableOf(rows, 'The companies of this week, with their points for each day', me.tag, hooks.mark), ...sayRest(table!.count, rows.length), h('p', { className: 'hint' }, 'When the week is over, you can look at the motors of these companies here and watch them fire.')] : [h('p', { className: 'hint' }, wrong ? '' : table ? 'No company has points yet this week.' : 'Asking for the table …')]),
       ...(table?.last ? [h('p', { className: 'won' }, h('b', {}, 'Last week: '), ...table.last.rows.flatMap((r, i) => [`${i ? '   ' : ''}${r.place}.\u00a0`, h('bdi', {}, r.name), `, ${pts(r.points)}`]), ...(ended.includes(table.last.week) ? ['   ', h('button', { type: 'button', className: 'textual co', textContent: 'Look at their motors', onclick: () => void past.go(table!.last!.week) })] : []))] : []),
-      h('div', { role: 'status', className: 'said' }, ...[...new Set([refused, wrong, ...told, ...me.lost, me.joined && me.wait.length ? `Your ${motors(me.wait)} ${me.wait.length === 1 ? 'waits' : 'wait'} to be sent. ${later && later !== wrong ? `${later} ` : ''}The game tries again by itself, until the week is over.` : ''])].filter(Boolean).map((q) => h('p', {}, q))),
+      h('div', { role: 'status', className: 'said' }, ...[...new Set([refused, wrong && !(me.joined && me.wait.length) ? `${wrong} The game asks again by itself.` : wrong, ...told, ...me.lost, me.joined && me.wait.length ? `Your ${motors(me.wait)} ${me.wait.length === 1 ? 'waits' : 'wait'} to be sent. ${later && later !== wrong ? `${later} ` : ''}The game tries again by itself, until the week is over.` : ''])].filter(Boolean).map((q) => h('p', {}, q))),
       me.joined ? h('div', { className: 'row' }, h('span', { className: 'hint' }, h('bdi', {}, asOf(me.as) || hooks.company().name), ' is on the table. Motors that you deliver for these contracts go there by themselves.'), h('button', { type: 'button', id: 'lg-leave', className: 'quiet', textContent: 'Leave the table', ...idle, onclick: () => void leave() }))
         : h('div', { className: 'join' }, h('p', {}, `If you join, the name and the logo of your company and the motors that you deliver for these contracts are sent to the server of the table. Everyone can see the name, the logo and the points, and when your company has the game open. Once the week is over, everyone can also look at your motors and watch them fire.${mineNow.length ? ` Your ${motors(mineNow)}, delivered already, ${mineNow.length === 1 ? 'goes' : 'go'} there too.` : ''}`), h('p', {}, `Use an invented name, not your own and not that of a real company. You can leave at any time, from this browser. Then all of it is deleted, and after 30 days it is gone from the backups of the server too. Only the name of a company that had to be taken off the table is kept, so that it does not come back.`), h('button', { type: 'button', id: 'lg-join', className: 'main', textContent: busy ? 'Wait …' : hooks.company().name ? `Join as ${hooks.company().name}` : 'Name the company and join', ...idle, onclick: () => void join() }))]);
     past.settle(box); if (here && !box.contains(document.activeElement)) box.querySelector<HTMLElement>('#lg-leave, #lg-join')?.focus({ preventScroll: true }); // the other one of the two has come

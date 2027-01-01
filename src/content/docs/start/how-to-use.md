@@ -18,7 +18,7 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
 
 ## Finding your way
 
-- **Key topics first.** The mission rail (on the left; the ☰ menu on a phone) shows the key topics: how a solid motor
+- **Key topics first.** The rail (the list on the left; the ☰ menu on a phone) shows the key topics: how a solid motor
   works and its parts, the propellant, the grain, the case, the insulation and the nozzle, the materials, the margins,
   the FEA and the tests, the drawing (GD&T, fits, stacks and surface finish), threads, bolted joints and seals, and how
   a part is made, inspected and released. Read these pages first. Most design work also starts on them.
@@ -27,7 +27,7 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
   button at the end of the rail does the same. The site remembers your selection. Search always finds every page, and
   the page that you are on always shows in the rail.
 - **Simple pages first.** With ADVANCED off, a key topic page shows the main ideas, the rules and what goes on the
-  drawing. Its calculators, tools, worked examples and deeper sections are behind buttons marked *ADVANCED*. Push one
+  drawing. Its calculators, tools, worked examples and deeper sections are behind buttons marked *Show in Advanced*. Push one
   of these buttons, or the ADVANCED switch, to show them all. A link to a hidden section also turns ADVANCED on.
 - **The phases.** The topics are in nine phases, in the sequence that a part is designed: learn the basics, choose the
   materials, design the motor, size the structure, design the joints and seals, prove that it survives, define the
@@ -43,9 +43,9 @@ description: How the key topics and ADVANCED work, how topic pages are arranged,
 - **The star map** shows the route as a solar system, with the same topics as the rail. Open it with the planet at the
   top of the page.
 - **Motor game**, at the top of the page, opens Rocket Engineer Simulator: design a motor, have it made and fire it.
-- **MODE** changes between the dark mission view (the default) and a light drawing-office view. **PAUSE MOTION** stops
-  the background and all animations. The site remembers your selection, and it always obeys the reduced-motion setting
-  of your system.
+- **The sun** at the top of the page changes the dark view (the default) to a light view, and the moon changes it back.
+  **The pause sign** beside them stops the background and all animations. On a phone, these buttons are at the foot of
+  the ☰ menu. The site remembers your selection, and it always obeys the reduced-motion setting of your system.
 
 ## How every topic page is laid out
 

@@ -98,7 +98,7 @@ export function bestOf<T extends Placed>(rows: readonly T[], now: number): T | n
 
 /** GAME: how often something may be done in a day (UTC): from one address, and by everyone together; a share also by one browser. The address is what counts, because a browser can call itself a new one at any time.
  *  "All" keeps a flood from many addresses away from the limits of the free plan, which the weekly table shares. */
-export const A_DAY = { share: { browser: 6, line: 12, all: 500 }, like: { line: 150, all: 6000 }, copy: { line: 100, all: 3000 }, report: { line: 10, all: 500 } } as const;
+export const A_DAY = { share: { browser: 6, line: 40, all: 500 }, like: { line: 150, all: 3000 }, copy: { line: 100, all: 2000 }, report: { line: 10, all: 300 }, join: { line: 40, all: 2500 } } as const; // `join`: a company that is new on the weekly table. The same books count it
 export type Deed = keyof typeof A_DAY;
 /** Who has done it too often today, or '' if it may be done once more. `done`: how often each has done it today. */
 export const over = (what: Deed, done: { browser?: number; line: number; all: number }): '' | 'browser' | 'line' | 'all' => { const m: { browser?: number; line: number; all: number } = A_DAY[what]; return m.browser !== undefined && (done.browser ?? 0) >= m.browser ? 'browser' : done.line >= m.line ? 'line' : done.all >= m.all ? 'all' : ''; };

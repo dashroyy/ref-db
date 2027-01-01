@@ -198,7 +198,7 @@ const MAT = Object.fromEntries(PRICED.map((m) => [m.key, { price: m.price, rho: 
         }
         let lx = 6, ly = 7;
         if (!direct) for (const [key, n] of PARTS) { const w = 22 + n.length * 7; if (lx + w > W - 4) { lx = 6; ly += 15; } el('rect', { x: lx, y: ly, width: 9, height: 9, fill: COL[key], ...(key === 'margin' ? { 'fill-opacity': 0.3, stroke: COL[key] } : {}) }); txt(lx + 13, ly + 9, n, 'var(--rd-ink)', 'start', 11.5); lx += w; }
-        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, 'batch quantity (bar: cost of each part)');
+        el('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--rd-ink)' }, W < 380 ? 'batch quantity (bar: cost of a part)' : 'batch quantity (bar: cost of each part)');
       };
     }
 

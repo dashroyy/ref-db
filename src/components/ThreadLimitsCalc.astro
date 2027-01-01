@@ -121,7 +121,7 @@ import ThreadSelect from './ThreadSelect.astro';
         // the allowance: from the largest bolt to the smallest nut at the pitch diameter
         if (k === 1 && c !== null && ci - eb > 0.5) {
           const by = ye + h + 6, x0 = X(eb), x1 = X(ci);
-          parts.push(`<path d="M${x0.toFixed(1)},${by - 4} v8 M${x1.toFixed(1)},${by - 4} v8 M${x0.toFixed(1)},${by} H${x1.toFixed(1)}" fill="none" stroke="var(--rd-ink)" stroke-width="1.3"/><text class="halo" x="${(x1 + 8).toFixed(1)}" y="${by + 2}" font-size="12" fill="var(--rd-ink)">allowance ${Math.round(ci - eb)} µm</text>`);
+          parts.push(`<path d="M${x0.toFixed(1)},${by - 4} v8 M${x1.toFixed(1)},${by - 4} v8 M${x0.toFixed(1)},${by} H${x1.toFixed(1)}" fill="none" stroke="var(--rd-ink)" stroke-width="1.3"/><text class="halo" x="${Math.min(x1 + 8, W - 112).toFixed(1)}" y="${by + 2}" font-size="12" fill="var(--rd-ink)">allowance ${Math.round(ci - eb)} µm</text>`);
         }
       });
       svg.innerHTML = parts.join('');

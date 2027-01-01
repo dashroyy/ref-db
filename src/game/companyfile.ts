@@ -45,7 +45,7 @@ export function makeCompanyFile(box: HTMLElement, hooks: { tell(text: string): v
   box.replaceChildren(h('button', { type: 'button', id: 'cf-save', textContent: 'Save a copy', title: 'One file with everything your company owns: career, money, machines, campaign, saved designs, achievements. Keep it, or load it on another device', onclick: save }),
     h('button', { type: 'button', id: 'cf-load', textContent: 'Load a copy', title: 'Put a company from a file in the place of this one. A card shows what the file holds before anything changes', onclick: () => picker.click() }),
     h('button', { type: 'button', id: 'cf-new', className: 'danger', textContent: 'Start a new company', title: 'Begin again with nothing. It asks first', onclick: fresh }), undo, picker,
-    h('p', {}, 'Everything is kept in this browser only. A copy is one file: keep it somewhere safe, or load it on your phone or another computer.'));
+    h('p', {}, 'Your company is kept in this browser. A copy is one file: keep it somewhere safe, or load it on your phone or another computer. Give it to nobody: with it, others can act as your company.'));
   paint();
   if (swapped) setTimeout(() => hooks.tell(swapped!.what === 'loaded' ? `The copy of ${swapped!.name} is loaded. Settings has “Undo” until you close this page.` : swapped!.what === 'new' ? `A new company, with ${pounds(CAPITAL)}. Settings has “Undo” until you close this page.` : swapped!.what === 'again' ? `${swapped!.name} starts again, with ${pounds(CAPITAL)}. Settings has “Undo” until you close this page.` : `${swapped!.name} is back as it was.`), 1200);
   return { /** For the tests of the page: offer a file's text as if it had been picked. */ offer };

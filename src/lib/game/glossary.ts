@@ -6,7 +6,7 @@ import { gasTemp } from './heat.ts';
 import { propOf } from './motor.ts';
 import type { Way } from './begin.ts';
 import { FIELDS, LATER, caseLimit } from './contract.ts';
-import { LINE_NAMES, type LineName } from './linenames.ts';
+import { LINE_NAMES, STORED, type LineName } from './linenames.ts';
 import { figureOf } from './figureof.ts';
 import { CHOICES, PART_NAMES, type Part } from './options.ts';
 import { PARTS, WORDS } from './words.ts';
@@ -122,7 +122,7 @@ export function glossary(): Word[] {
   for (const w of GAME_WORDS()) add(w);
   for (const [key, say] of Object.entries(PARTS) as [Part, string][]) add({ name: PART_NAMES[key], say, also: ({ throat: ['throat', 'nozzle'], cone: ['nozzle', 'cone'], seal: ['seal', 'O ring', 'gasket'], charge: ['grain', 'fuel', 'propellant'], case: ['tube', 'chamber'], insulation: ['liner', 'lining', 'rubber'], plug: ['plug', 'head end'], closure: ['closure'], bolts: ['bolts'], grid: ['grid'], motor: ['motor'] } as Partial<Record<Part, string[]>>)[key] ?? [], pic: partPic(key), place: { text: 'In the list of the parts, and on the motor', hit: { part: key } } });
   const rows = new Map<string, Place>(); for (const c of CHOICES) rows.set(c.label, { text: `${rowsOf(c.part)}, as a list`, hit: { part: c.part, choice: c.key } }); for (const q of [...FIELDS, ...LATER]) if (!rows.has(q.label)) rows.set(q.label, { text: rowsOf(q.part as Part), hit: { part: q.part as Part, size: q.key } }); for (const [place, labels] of STANDS) for (const l of labels) if (!rows.has(l)) rows.set(l, place);
-  const told = new Set<string>(); for (const [name, say] of Object.entries(WORDS)) { if (told.has(say) && !ALSO[name]) continue; told.add(say); const place = rows.get(name) ?? RESULTS, fig = figureOf(name); add({ name, say, also: ALSO[name] ?? [], pic: PICS[name] ?? (fig ? `fig:${fig}` : partPic(place.hit?.part ?? 'motor')), place }); }
+  const told = new Set<string>(); for (const [name, say] of Object.entries(WORDS)) { if (told.has(say) && !ALSO[name]) continue; told.add(say); const place = rows.get(name) ?? RESULTS, fig = figureOf(name); add({ name, say: name === LINE_NAMES.heat.name ? `${say} ${STORED}` : say /* the Guide has the room; the box at the word stays short */, also: ALSO[name] ?? [], pic: PICS[name] ?? (fig ? `fig:${fig}` : partPic(place.hit?.part ?? 'motor')), place }); }
   for (const c of CHOICES) if (c.look === 'stock') for (const o of c.options) if (o.why && !SAID.includes(o.name)) add({ name: o.name, say: `${o.why} ${o.price}`, also: [], pic: c.key === 'caseMat' ? 'fig:caseMat' : c.key === 'propellant' ? 'fig:propellant' : partPic(c.part), place: { text: c.key === 'propellant' ? 'In the list of propellants' : `In the list of materials for the ${c.key === 'insert' ? 'throat insert' : c.part === 'seal' ? 'O-ring' : lower(PART_NAMES[c.part])}`, hit: { part: c.part, choice: c.key, v: o.v } } });
   return (kept = all);
 }
