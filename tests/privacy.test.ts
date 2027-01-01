@@ -38,7 +38,7 @@ test('the page names the buttons with which things are taken back, as the game w
 
 test('the page is found from every foot, from the search and from the Settings of the game', () => {
   assert.match(src('src/components/overrides/Footer.astro'), /privacy\/`\}>Privacy and contact/); assert.match(src('src/lib/lookupdata.ts'), /b\.slug === 'privacy'/); assert.match(src('src/data/zones.mjs'), /slug: 'privacy', label: 'Privacy and contact'/);
-  const game = src('src/pages/game/index.astro'); assert.match(game, /\$\{site\}privacy\//); assert.match(game, /id="b-report"/); assert.match(game, /\{REPORT_SAYS\}/); assert.match(game, /\{SAFETY\}/); assert.match(src('src/game/opening.ts'), /textContent: SAFETY/); assert.match(src('src/components/hud/HomeHero.astro'), /\{SAFETY\}/);
+  const game = src('src/pages/game/index.astro'); assert.match(game, /\$\{site\}privacy\//); assert.match(game, /<a id="b-problem"/); assert.match(game, /\{REPORT_SAYS\}/); assert.match(game, /\{SAFETY\}/); assert.match(src('src/game/opening.ts'), /textContent: SAFETY/); assert.match(src('src/components/hud/HomeHero.astro'), /\{SAFETY\}/);
   assert.match(SAFETY, /for learning/); assert.match(SAFETY, /invented/); assert.match(SAFETY, /Do not use/);
 });
 
@@ -47,4 +47,8 @@ test('a report of a problem carries the version, the browser and the contract, a
   assert.ok(url.startsWith(`${ISSUES}?`) && url.length < 6000); assert.equal(body, problemBody(f)); assert.match(body, /Game: rules 7, build CZLuiSqT\nBrowser: Mozilla\/5\.0 x \(Test\)\nWindow: 390 × 844\nContract: L2-5F$/); assert.match(REPORT_SAYS, /free account/); assert.match(REPORT_SAYS, /public/);
   assert.equal(buildOf('https://a.example/_astro/index.astro_astro_type_script_index_0_lang.CZLuiSqT.js'), 'CZLuiSqT'); assert.equal(buildOf('file:///src/game/looktest.ts'), 'not published');
   const fill = /problemUrl\(\{(.*?)\}\)/s.exec(src('src/game/looktest.ts'))![1]; assert.ok(!/firm|member|token|design|name\b/.test(fill), 'no company, key or motor goes into the form');
+});
+
+test('no id stands twice on the page of the game: the second one would take the work of the first', () => {
+  const ids = [...src('src/pages/game/index.astro').matchAll(/<[a-z][^<>]*?\sid="([\w-]+)"/g)].map((m) => m[1]); assert.ok(ids.length > 100); assert.deepEqual(ids.filter((v, i) => ids.indexOf(v) !== i), []);
 });
