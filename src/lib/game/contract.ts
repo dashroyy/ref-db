@@ -51,7 +51,7 @@ export interface Bid { design: MotorDesign; mass: number; cost: number; days: nu
  */
 export interface Order {
   code: string; seed: number; level: 0 | 1 | 2 | 3 | 4; customer: CustomerKey; brief: BriefKey; title: string; text: string[]; why?: Why;
-  od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true; noPrint?: true; /** The first motor fired lies near its drawing (deliver): the contracts of the campaign. */ near?: true;
+  od: number; qty: number; tCold: number; tHot: number; impulse: number; areaRatio: number; burstFactor: number; tCase: number; extra: Extra[]; weights: Weights; rival: Bid; added?: true; noPrint?: true; /** The first motor fired lies near its drawing (deliver): the contracts of the campaign. */ near?: true; /** An open contract that an earlier version drew (drawn.ts): that version, and what was agreed, £ for each motor and £ on top for the design. Absent: drawn by this version. */ was?: { v: number; pay: number; more: number };
 }
 /** Does this order take a case that is printed or deposited? The drawn orders do, if the customer does not say no, and the rival never bids one. The demonstration and the nine contracts of the campaign do not: their medals stay what they were. */
 export const addedOpen = (o: Pick<Order, 'level' | 'added' | 'noPrint'>) => !o.noPrint && (o.level > 0 || o.added === true);

@@ -10,7 +10,7 @@ import { LONGEST, cleanName } from '../lib/game/naming.ts';
 import { CUSTOMERS, GENERATOR, codeFor, readCode, startFor } from '../lib/game/orders.ts';
 import { AGAIN, isOld, callOf, drawOrder, joined, lockCall, readDesk, readDraw, stowed, turnTo, unstowed, type First } from '../lib/game/desk.ts';
 import { benchOf, missionOf, specialOf } from '../lib/game/missions.ts';
-import { keepOrder, keptOrder } from './kept.ts';
+import { dropDrawn, keepOpen, keepOrder, keptOrder } from './kept.ts';
 import { reads } from './campaign.ts';
 import { lossLine } from './lossline.ts';
 import { makeLetter, whoOf } from './letter.ts';
@@ -122,7 +122,7 @@ export function makePanel(hooks: PanelHooks) {
   /** Three motors, each with an undo of its own. A lesson has a motor to itself, so it never touches the one in the player's sandbox. */
   interface Slot { d: MotorDesign; past: MotorDesign[]; future: MotorDesign[] }
   // the order that is worked on, and what the player has for the others. An order is made again from its code, so it is the same for everyone
-  const orders = makeOrders(); let desk = readDesk(saved.s); const c0 = readCode(desk.code), made = c0 ? (keptOrder(desk.code) ?? drawOrder(c0.level, c0.seed, saved.draw)) : { o: CONTRACT, n: 1 }; let order: Order = made.o, fresh = !saved.contract; orders.keep(order, made.n); // fresh: the player sees this order for the first time
+  const orders = makeOrders(); let desk = readDesk(saved.s); const c0 = readCode(desk.code), there = orders.known.get(desk.code), made = there ? { o: there, n: 1 } : c0 ? (keptOrder(desk.code) ?? drawOrder(c0.level, c0.seed, saved.draw)) : { o: CONTRACT, n: 1 }; let order: Order = made.o, fresh = !saved.contract; orders.keep(order, made.n); // fresh: the player sees this order for the first time
   const slot = (d: MotorDesign): Slot => ({ d, past: [], future: [] }), on = { contract: slot(toContract(saved.contract ?? startFor(order), order).design), sandbox: slot(saved.sandbox ?? OPENING), lesson: slot(saved.trial ?? saved.lesson?.start ?? SANDBOX) };
   let sandbox = saved.mode === 'sandbox', lesson: Lesson | null = saved.lesson, home: { contract: boolean; make: boolean; part: Item; /** The contract of the campaign whose card led to the lesson: Leave brings that one to the bench, and not the one that stood there before. */ from?: string } = { contract: saved.home, make: false, part: 'motor' } /* where the lesson was opened: Leave goes back there */, hint = 0, qty = saved.qty; // how much help the lesson shows
   const which = () => (!sandbox ? 'contract' : lesson ? 'lesson' : 'sandbox'), here = () => on[which()];
@@ -140,7 +140,7 @@ export function makePanel(hooks: PanelHooks) {
   const join = () => { const now = stored(); if (!now || now === kept) return; kept = now; saved = read(now); const r = joined(desk, saved.s); desk = r.desk; saved.contract = r.back; if (!own.has('qty')) qty = saved.qty; for (const k of ['contract', 'sandbox'] as const) if (k !== which()) adopt(k); };
   const save = () => {
     join(); loose = false; const was = full, n = orders.draws.get(desk.code) ?? 1, mine = own.has('lesson'); saved = { ...saved, contract: own.has('contract') ? on.contract.d : (saved.contract ?? on.contract.d), sandbox: own.has('sandbox') ? on.sandbox.d : (saved.sandbox ?? on.sandbox.d), lesson: mine ? lesson : saved.lesson, home: mine ? home.contract : saved.home, trial: mine ? on.lesson.d : saved.trial, qty };
-    try { const s = JSON.stringify({ v: GENERATOR, ...stowed(desk, saved.contract), ...(n > 1 ? { draw: { v: GENERATOR, n } } : {}), sandbox: saved.sandbox, qty, mode: sandbox ? 'sandbox' : 'contract', ...(saved.lesson ? { lesson: saved.lesson.key, trial: saved.trial ?? saved.lesson.start, ...(saved.home ? { home: 'contract' } : {}) } : {}) }); localStorage.setItem(KEY, s); kept = s; own.clear(); full = false; } catch { full = true; /* private window, or no room */ } if (full !== was && begun) card(); keepAsk(); keepAfter();
+    try { const s = JSON.stringify({ v: GENERATOR, ...stowed(desk, saved.contract), ...(n > 1 ? { draw: { v: GENERATOR, n } } : {}), sandbox: saved.sandbox, qty, mode: sandbox ? 'sandbox' : 'contract', ...(saved.lesson ? { lesson: saved.lesson.key, trial: saved.trial ?? saved.lesson.start, ...(saved.home ? { home: 'contract' } : {}) } : {}) }); try { localStorage.setItem(KEY, s); } catch (e) { if (!dropDrawn()) throw e; localStorage.setItem(KEY, s); } kept = s; own.clear(); full = false; } catch { full = true; /* private window, or no room */ } if (full !== was && begun) card(); keepAsk(); keepAfter(); keepOpen(desk, orders, firm().more);
   };
   addEventListener('storage', (e) => { if (e.key !== KEY) return; const was = callOf(desk, order.code); join(); if (!begun) return; card(); if (!was && callOf(desk, order.code)) hooks.called?.(); });
   // back in this tab, after another one has gone on with the motor that is on the bench here
@@ -604,7 +604,7 @@ export function makePanel(hooks: PanelHooks) {
     get order() { return order; }, take, has: (code: string) => desk.code === code || desk.jobs.some((j) => j.code === code), codes: () => [desk.code, ...desk.jobs.map((j) => j.code)], /** The designs that lie on the desk, by the code of their order. */ jobs: () => [{ code: desk.code, d: on.contract.d }, ...desk.jobs], bid: bidNow,
     /** The call of the first firing of this order. It is kept for good: a second one changes nothing. */
     get full() { return full; }, get call() { return callOf(desk, order.code); }, /** The points of the best call that was locked so far, on any order. */ get bestCall() { return Math.max(0, ...Object.values(desk.calls).map((c) => c.points)); }, lockCall(f: First) { join(); desk = lockCall(desk, order.code, f); fresh = false; save(); card(); },
-    start() { begun = true; keepOrder(order, made.n); if (isOld(saved.s) && !note) { note = { d: design, ...AGAIN }; save(); } hooks.mode(sandbox); hooks.change(design, false); card(); buttons(); recheckSoon(); },
+    start() { begun = true; keepOpen(desk, orders, firm().more, 4000); keepOrder(order, made.n); if (isOld(saved.s) && !note) { note = { d: design, ...AGAIN }; save(); } hooks.mode(sandbox); hooks.change(design, false); card(); buttons(); recheckSoon(); },
     show(p: Item, t: string, rows: [string, string][], pg: string) { if (p !== part) inHand.clear(); part = p; title = t; facts = rows; page = pg; props(); },
     burned(b: BurnBack) { bb = b; cross.fresh(); }, picker, mixes,
     /** An option that the player has named in the find box is taken, as one step of Undo, and the card says so. False: it cannot be taken, and its list stands open at it. */

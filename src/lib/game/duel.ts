@@ -15,7 +15,7 @@ import { oneIn } from './making.ts';
 import { readMark, type Mark } from './mark.ts';
 import { fire, type Firing, type MotorDesign } from './motor.ts';
 import { cleanName } from './naming.ts';
-import { GENERATOR, readCode } from './orders.ts';
+import { GENERATOR, readCode, versionNow } from './orders.ts';
 import { pack, unpack } from './pack.ts';
 import { tally, type Ended, type LineKey, type Score, type ScoreLine } from './score.ts';
 import { apart, tens, tenths, wholes } from './shown.ts';
@@ -56,7 +56,7 @@ export function readLetter(hash: string): Read {
   const letter: Letter = { id, j, code, v, a, b }; return { is: stands(letter) ? 'ok' : 'old', letter };
 }
 /** Is the contract of a letter still the same one? Those of the campaign and the demonstration are written by hand, so no version changes them. */
-export const stands = (l: Pick<Letter, 'code' | 'v'>) => l.v === GENERATOR || readCode(l.code)?.level === 0;
+export const stands = (l: Pick<Letter, 'code' | 'v'>) => l.v === versionNow(l.code) || readCode(l.code)?.level === 0;
 /** A player out of anything. The name goes through the filter of all names, the logo through that of all logos, and every size of the motor is held in its range. 'unknown': a motor with a material that this page does not have. */
 function readParty(v: unknown, strict = false): Party | null | 'unknown' {
   if (!v || typeof v !== 'object') return null; const q = v as Record<string, unknown>, raw = q.d, d = raw === undefined || raw === null ? null : readDesign(raw); if (raw && !d) return null; if (strict && d && !listed(raw)) return 'unknown'; return { name: cleanName(q.n), mark: readMark(q.m), d };
@@ -179,7 +179,7 @@ export const replyOf = (q: Duel): Letter => { const [a, b] = q.role === 'b' ? [q
 /** How a duel stands, in one line for the list. `n`: the answers that have come to a challenge. */
 export const sayState = (q: Duel, n = 0): string => (!stands(q) ? 'From an earlier version of the contracts' : !q.them ? (n ? `${n} ${n === 1 ? 'answer has' : 'answers have'} come` : 'Sent. No answer yet') : q.role === 'r' ? (q.points && q.open ? `${tenth(q.points[0])} to ${tenth(q.points[1])}` : 'A duel of two others') : q.points && q.open ? (q.points[0] === q.points[1] ? `Level, ${tenth(q.points[0])} each` : `${q.points[0] > q.points[1] ? 'Won' : 'Lost'}, ${tenth(q.points[0])} to ${tenth(q.points[1])}`) : q.open ? 'Open' : q.them.d ? 'Their motor is here, and still closed' : 'Waiting for your motor');
 /** The challenge that went out for this contract with this motor, or without one: the same link serves for the next colleague. */
-export const sentBefore = (all: readonly Duel[], code: string, d: MotorDesign | null) => all.find((q) => q.role === 'a' && !q.j && !q.gone && q.code === code && stands(q) && q.v === GENERATOR && (d ? !!q.me.d && idOf(q.me.d) === idOf(d) : !q.me.d));
+export const sentBefore = (all: readonly Duel[], code: string, d: MotorDesign | null) => all.find((q) => q.role === 'a' && !q.j && !q.gone && q.code === code && stands(q) && q.v === versionNow(code) && (d ? !!q.me.d && idOf(q.me.d) === idOf(d) : !q.me.d));
 export const without = (all: readonly Duel[], q: Duel): Duel[] => all.flatMap((p) => (!sameDuel(p, q) ? [p] : p.me.d ? [{ ...p, gone: true as const }] : []));
 /** The duels that a delivery for this contract could open now. */
 export const waitingFor = (all: readonly Duel[], code: string) => all.filter((q) => !q.gone && q.code === code && stands(q) && !q.open && !!q.them && q.role !== 'r');
