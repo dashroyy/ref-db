@@ -191,10 +191,36 @@ nozzle opening, venting, and heat absorbed by continued pyrolysis. Two assumptio
 wall (polar bosses, nozzle housings, seal grooves), see
 [Transient thermal](../transient-thermal/#3-soak-back-into-a-seal-behind-a-boss).
 
-**The ends of the case get more heat than this.** The calculation on this page, and the case temperature of the [design
-game](../../game/), use one place of the wall. The heat that the nozzle and the end closure store and send into the end of
-the case after the burn is not counted. In a real small motor the end of the case gets hotter than this. Use a model of the
-full joint, or measure there.
+**The nozzle end of the case gets more heat than this.** The calculation on this page uses one place of the wall. The
+nozzle and the end closure also store heat in the burn. After the burn, this heat flows into the ring at the end of the
+case. This ring is often the hottest metal of a small motor, some minutes after the burn. Three parts set how hot it gets:
+
+- **The throat insert.** Graphite stores much heat and conducts it well. A thinner insert with more phenolic behind it
+  stores less. In the [design game](../../game/), an insert with 40% of the full thickness makes the ring approximately
+  50 to 90 °C cooler.
+- **The cone.** Glass phenolic conducts less heat than carbon phenolic, and silica phenolic is between them. A cone of
+  solid graphite sends most of its heat into the ring.
+- **The end closure.** A steel closure takes more heat for each degree than the same closure of aluminium, and is heavier.
+
+The game calculates this ring as one part that takes heat from its neighbours. Against a finite-element model of 133
+motors whose ring stayed below 260 °C, its error was 12 °C (root mean square), and the largest error was 42 °C. Above
+260 °C the game usually shows a ring that is too hot. Thus use a model of the full joint, or measure there, before you
+make a real motor.
+
+**Which limit has the ring?** Most contracts of the game permit **250 °C** in the ring, but only 150 to 180 °C in the
+tube around the propellant. This number is a choice of the game. These are the reasons:
+
+- **The seal.** The O-ring of the closure is in this ring. An FKM compound that has a limit of 200 °C for long use was
+  still tight after two hours at 260 °C, and then also at −40 °C (Sandia SAND94-2207). The ring is that hot only for
+  minutes.
+- **The metal.** When the ring is hottest, there is no pressure and no load on it. Steel does not change below the
+  temperature of its last heat treatment, which is 302 °C or more for the steels of the game. Aluminium does lose strength
+  for ever at 250 °C. That is acceptable only because these motors burn one time. For a case that you use again, the limit
+  of the heat treatment applies.
+- **The bond.** The adhesive of the insulation is the reason for the lower limit in the tube. NASA SP-8093 says that
+  such an adhesive usually stays below 121 °C (250 °F), and that the insulation did not do its work if it gets hotter.
+- **A wound case.** Its resin is softer above its glass transition, so there the limit of the resin applies to the ring
+  also: 120 to 150 °C for most of them.
 
 <InsulSoak />
 
@@ -367,6 +393,8 @@ Select in this sequence:
 
 - NASA SP-8093, *Solid Rocket Motor Internal Insulation* (1976) (free on NTRS, 19770023227) (the margin of a new motor: p. 39; the wear of
   rubbers and phenolics: Fig. 6).
+- Sandia SAND94-2207, *Performance testing of elastomeric seal materials under low and high temperature conditions*
+  (2000), OSTI 756442 (the FKM seal at 260 °C: section 4.13 and table 14).
 - NASA SP-8115, *Solid Rocket Motor Nozzles* (1975) (properties of the ablatives: Tables II and III).
 - NASA CR-72973, *Low-cost ablative nozzles* (1971) (free on NTRS, 19710026641), and NASA CR-72641 (1970) (19700010530)
   (low-density carbon phenolic in a throat).

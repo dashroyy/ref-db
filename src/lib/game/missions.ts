@@ -59,7 +59,7 @@ const WRITTEN: Written[] = [
     bench: 'You start with a round hole through the charge, and slots at the nozzle end that give the strong start. They are not deep enough yet.',
     // until January 2027 this was a star from end to end, and no single change came near the two lines of the curve: the second contract was a wall. Now the slots are there, and making them strong enough is left to the player
     draft: { caseOd: 170, make: { look: 'ut', charge: 'xray' }, wall: 1, insulation: 9, endInsulation: 8.8, grainLength: 790, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 110) }, throatD: 36, exitD: 86 },
-    chief: { caseOd: 170, make: { look: 'both', charge: 'xray' }, wall: 0.95, insulation: 0.6, hotInsulation: 9.5, endInsulation: 8.5, grainLength: 710, port: bore(49), rear: { share: 0.33, port: slots(10, 49, 13, 137) }, throatD: 33.9, exitD: 79.4 },
+    chief: { caseOd: 170, make: { look: 'both', charge: 'xray' }, wall: 0.95, insulation: 0.6, hotInsulation: 9.5, endInsulation: 8.5, grainLength: 710, port: bore(49), rear: { share: 0.33, port: slots(10, 49, 13, 137) }, throatD: 33.9, exitD: 79.4, coneMat: 'gphen' /* carbon until version 9: the ring at its nozzle end got to 257 °C */ },
     before: [page('motor/propellant-grain', 'Propellant grain', 'Shape sets the thrust curve'), page('verify/static-firing', 'Static firing', 'Boost and sustain')],
     after: [page('motor/propellant-grain', 'Propellant grain', 'Shapes that change along the charge'), page('motor/insulation', 'Insulation & liners', 'One thickness, or two')] },
 
@@ -91,8 +91,8 @@ const WRITTEN: Written[] = [
     od: 160, qty: 160, from: [-54, 71], impulse: 38e3, burstFactor: 1.6, tCase: 170, extra: { thrust: 16 }, weights: w(30, 20, 15, 35),
     bid: [29.853, 12073, 106.9, 0.0067], rival: { caseOd: 160, make: { look: 'both', proof: 1.1, charge: 'xray' }, propellant: 'd', wall: 0.7, insul: 'nbr', insulation: 6.2, endInsulation: 8.9, grainLength: 850, port: star(6, 104, 54), throatD: 31.6, exitD: 104, joint: 'flange', bolts: { n: 17, size: 5, cls: '10.9' } },
     bench: 'You start with a first draft that was worked out for a mild day at +20 °C. On such a day it does all that is asked.',
-    draft: { caseOd: 160, make: { look: 'both', charge: 'xray' }, propellant: 'b', wall: 0.75, insulation: 4.7, endInsulation: 7.8, grainLength: 750, port: star(6, 104, 54), throatD: 42.3, exitD: 146 },
-    chief: { caseOd: 160, make: { look: 'both', charge: 'xray' }, wall: 0.85, insulation: 5.8, endInsulation: 8.6, grainLength: 830, port: star(6, 104, 54), throatD: 39.3, exitD: 127.8 },
+    draft: { caseOd: 160, make: { look: 'both', charge: 'xray' }, propellant: 'b', wall: 0.75, insulation: 4.7, endInsulation: 7.8, grainLength: 750, port: star(6, 104, 54), throatD: 42.3, exitD: 146, coneMat: 'gphen' },
+    chief: { caseOd: 160, make: { look: 'both', charge: 'xray' }, wall: 0.85, insulation: 5.8, endInsulation: 8.6, grainLength: 830, port: star(6, 104, 54), throatD: 39.3, exitD: 127.8, coneMat: 'sphen' },
     before: [page('verify/margin-policy', 'Margin policy', 'Load levels'), page('fundamentals/duty-cycle', 'Duty cycle & environment', 'Temperature')],
     after: [page('motor/propellant', 'Propellant properties', 'Temperature: why the hot day sets MEOP'), page('verify/margin-policy', 'Margin policy', 'Pairing: the most common finding')] },
 
@@ -113,7 +113,7 @@ const WRITTEN: Written[] = [
     od: 150, qty: 40, from: [-20, 50], impulse: 30e3, burstFactor: 1.5, tCase: 180, extra: { length: 1050 }, weights: w(5, 30, 50, 15),
     bid: [25.221, 10719, 63.1, 0.0232], rival: { caseOd: 150, make: { look: 'none' }, wall: 1.35, insulation: 6.9, endInsulation: 5.4, grainLength: 675, port: bore(54), segments: 2, ends: 2, throatD: 27.1, exitD: 93.8, coneMat: 'sphen', closureMat: 'steel' },
     bench: 'You start with a first draft, made in the way that gives the best case. It meets every line.',
-    draft: { caseOd: 150, make: { route: 'flow', look: 'ut', charge: 'xray' }, wall: 0.65, insulation: 4.5, endInsulation: 7.2, grainLength: 720, port: star(6, 98, 51), throatD: 35.8, exitD: 117 },
+    draft: { caseOd: 150, make: { route: 'flow', look: 'ut', charge: 'xray' }, wall: 0.65, insulation: 4.5, endInsulation: 7.2, grainLength: 720, port: star(6, 98, 51), throatD: 35.8, exitD: 117, coneMat: 'gphen' },
     chief: { caseOd: 150, caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.5, insulation: 6.9, endInsulation: 5.5, grainLength: 695, port: bore(56), segments: 3, ends: 2, throatD: 28.3, exitD: 99.2, coneMat: 'gphen', joint: 'flange', bolts: { n: 15, size: 5, cls: '10.9' } },
     before: [page('make/process-and-am', 'Process & AM', 'What each process can hold'), page('make/cost', 'Cost', 'Where the money goes')],
     after: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },
@@ -141,10 +141,11 @@ const WRITTEN: Written[] = [
     after: [page('fundamentals/worked-example', 'Worked example', 'What the example shows'), page('drawing/revision-and-sign-off', 'Revision & sign-off', 'The sign-off route')] },
 ];
 
+const RING = 250; // GAME. How hot the ring at the nozzle end may get, °C, where a contract does not say another limit (insulation.mdx gives the reasons)
 const NO_AREA = 9; // an order with this number sets no line for the burning area (linesOf in contract.ts)
 export const MISSIONS: Mission[] = WRITTEN.map((v, i) => {
   const { phase, name, bench, before, after, bid: [mass, cost, days, lost], from: [tCold, tHot], extra = {}, rival, draft, chief, ...o } = v, code = `c-${i + 1}`;
-  const order: Order = { code, level: 0, tCold, tHot, areaRatio: NO_AREA, ...o, text: o.text.map(bound), extra: (Object.entries(extra) as [Extra['key'], number][]).map(([key, limit]) => ({ key, limit })), near: true, rival: { design: motor(rival), mass, cost, days, lost } }; // near: the first motor fired lies near its drawing, so the campaign teaches the rule of the call before it teaches scatter
+  const order: Order = { code, level: 0, tCold, tHot, areaRatio: NO_AREA, tRing: RING, ...o, text: o.text.map(bound), extra: (Object.entries(extra) as [Extra['key'], number][]).map(([key, limit]) => ({ key, limit })), near: true, rival: { design: motor(rival), mass, cost, days, lost } }; // near: the first motor fired lies near its drawing, so the campaign teaches the rule of the call before it teaches scatter
   return { n: i + 1, code, phase, name, order, bench: bound(bench), draft: motor(draft), chief: motor(chief), before, after };
 });
 export const missionOf = (code: string): Mission | null => MISSIONS.find((m) => m.code === code) ?? null;
@@ -171,7 +172,7 @@ const WANTED: Wanted[] = [
     bench: 'You start with a first draft in the favourite steel of this workshop. It meets every line, but it comes late. Which part do you wait for longest?',
     rival: small({ caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.5, insulation: 7.6, endInsulation: 7.5, grainLength: 450, throatD: 29.1, coneMat: 'gphen' }),
     draft: small({ caseMat: 'maraging', make: { route: 'flow', look: 'ut', charge: 'xray' }, wall: 0.9, insulation: 7.7, endInsulation: 7.6, grainLength: 445, throatD: 28.9, closureMat: 'al' }),
-    chief: small({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.7, insulation: 8.4, endInsulation: 7.6, grainLength: 430, throatD: 28.5, coneMat: 'block' }),
+    chief: small({ caseMat: 'titanium', make: { route: 'lpbf', look: 'ct' }, wall: 0.7, insulation: 8.4, endInsulation: 7.6, grainLength: 430, throatD: 28.5, coneMat: 'gphen' }),
     learnt: 'A printed case waits for no tool.', why: 'Tools and special steel are ordered first, and that takes weeks. Metal powder lies on the shelf. For twenty motors, the days that this saves are worth the higher price.',
     how: 'A case printed in titanium, and a scan that looks into its wall. Then a simple nozzle, so that nothing else keeps the motor waiting.', read: [page('make/process-and-am', 'Process & AM', 'Additive manufacturing'), page('make/process-and-am', 'Process & AM', 'Cost and quantity')] },
   // the deposited case wins: at this width the ring forgings and the tools take months. Far too wide for the powder bed
@@ -201,7 +202,7 @@ const WANTED: Wanted[] = [
 ];
 export const SPECIALS: Special[] = WANTED.map((v, i) => {
   const { about, bench, learnt, why, how, read, says, rival, draft, chief, bid: [mass, cost, days, lost], from: [tCold, tHot], extra = {}, ...o } = v, code = `x-${i + 1}`;
-  const order: Order = { code, level: 0, tCold, tHot, areaRatio: NO_AREA, burstFactor: 1.5, tCase: 180, ...o, text: o.text.map(bound), why: says, extra: (Object.entries(extra) as [Extra['key'], number][]).map(([key, limit]) => ({ key, limit })), added: true, rival: { design: motor(rival), mass, cost, days, lost } };
+  const order: Order = { code, level: 0, tCold, tHot, areaRatio: NO_AREA, burstFactor: 1.5, tCase: 180, tRing: RING, ...o, text: o.text.map(bound), why: says, extra: (Object.entries(extra) as [Extra['key'], number][]).map(([key, limit]) => ({ key, limit })), added: true, rival: { design: motor(rival), mass, cost, days, lost } };
   return { code, order, about, bench: bound(bench), draft: motor(draft), chief: motor(chief), learnt, why: bound(why), how: bound(how), read };
 });
 export const specialOf = (code: string): Special | null => SPECIALS.find((s) => s.code === code) ?? null;
