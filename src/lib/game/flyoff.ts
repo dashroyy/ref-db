@@ -28,6 +28,7 @@ import { readMark, type Mark } from './mark.ts';
 import type { Firing, MotorDesign } from './motor.ts';
 import { cleanName } from './naming.ts';
 import { sizeMotor, type Idea } from './orders.ts';
+import type { Happening, PlanKey } from './raceday.ts';
 
 const DAY = 864e5, dayAt = (t: number) => new Date(t).toISOString().slice(0, 10), isWeek = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && Number.isFinite(Date.parse(v)) && dayAt(Date.parse(v)) === v && weekOf(v) === v;
 /** The Monday of the week of a moment, and the moment at which that week is over. */
@@ -224,8 +225,9 @@ export function rivalsOf(c: FlyClass): Rival[] { const s = rivalSteps(c); for (;
 
 // ---- the field and its order ----
 
-/** Somebody in a field. `id`: the tag of a company, or `rival:` and the key of a firm. `at`: when it entered, ms (0 for a rival). `own`: the company of this browser. */
-export interface Row { id: string; name: string; mark: Mark; flight: Flight; at: number; rival?: true; own?: true; say?: string }
+/** Somebody in a field. `id`: the tag of a company, or `rival:` and the key of a firm. `at`: when it entered, ms (0 for a rival). `own`: the company of this browser.
+ *  `plan`: for race day (raceday.ts), if it is known. After the race `flight` is that of the day, and `paper`, `paperPlace`, `happened` say how high it flies on paper, its place there, and what happened. */
+export interface Row { id: string; name: string; mark: Mark; flight: Flight; at: number; rival?: true; own?: true; say?: string; plan?: PlanKey; paper?: number; paperPlace?: number; happened?: Happening[] }
 export interface Placed extends Row { place: number }
 /** The rivals as rows. */
 export const rivalRows = (all: readonly Rival[]): Row[] => all.map((q) => ({ id: `rival:${q.firm.key}`, name: q.firm.name, mark: q.firm.mark, flight: q.flight, at: 0, rival: true as const, say: q.firm.say }));
