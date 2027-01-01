@@ -121,3 +121,26 @@ test('the floor plan has a bay for every machine, inside its hall and beside the
 test('the words to share say when machines helped, and an order of the campaign is known as one', () => {
   const o = makeOrder(1, 1000), s = scoreOf(o, o.rival.design, null), r = resultOf(o, { ...s, state: 'accepted', total: 60, medal: 'silver' }, 1.7e12, '2023-11-14')!; assert.equal(shareText(r, s, '', 0), shareText(r, s)); assert.ok(!/workshop/.test(shareText(r, s))); assert.match(shareText(r, s, 'Skerrow Motors', 3), /Made with 3 machines of my own workshop\nhttps/); assert.match(shareText(r, s, '', 1), /with a machine of/); assert.ok(missionOf('c-3') && !missionOf('0-demo'));
 });
+
+test('where players are compared, machines give no advantage: the campaign, the weekly table, the contract of the day, a duel and the fly-off', async () => {
+  // a browser whose company owns every machine, and has switched them on for the sandbox too
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), kept = new Map([['refdb-motor-workshop', JSON.stringify({ v: 8, trial: true, deals: ALL.map((key) => ({ key, what: 'buy', sum: 1, when: '2027-01-01T10:00:00.000Z' })) })]]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } });
+  try {
+    const { shop } = await import('../src/game/workshop.ts'), { WORKSHOP_KEY } = await import('../src/lib/game/workshop.ts'), { MISSIONS } = await import('../src/lib/game/missions.ts'), { judged } = await import('../src/lib/game/duel.ts'), { slotsOf } = await import('../src/lib/game/league.ts'), F = await import('../src/lib/game/flyoff.ts');
+    assert.ok(kept.has(WORKSHOP_KEY)); assert.equal(shop().owned.length, ALL.length); const mine = shop().floorFor('1-00001'); assert.ok(mine && mine.key === floorOf(ALL)!.key, 'in an offer they do work, so the rest of this test is no empty one');
+    for (const m of MISSIONS) assert.equal(shop().floorFor(m.code), undefined, `campaign ${m.code}`); // campaign: floorFor in src/game/workshop.ts
+    // the weekly table and the contract of the day are one thing: each of its seven contracts is that of a day. What the player delivers may be made with machines, what is compared is worked out again without them, by judge in league.ts, on the page and in the service
+    const now = Date.parse('2027-01-06T12:00:00Z'), o = makeOrder(1, 1000), d = o.rival.design, std = Math.round(10 * weighed(scoreOf(o, d, null).lines)) / 10; assert.equal(judge(o, d), std); assert.ok(weighed(scoreOf(o, d, null, o.seed, mine).lines) > std + 3, 'with the machines it would have had more');
+    for (const t of slotsOf('2027-01-04', now).slice(0, 2)) { const q = makeOrder(t.level, t.seed); assert.equal(q.code, t.code); assert.equal(judge(q, q.rival.design), Math.round(10 * weighed(scoreOf(q, q.rival.design, null).lines)) / 10, `the contract of the day ${t.date}`); }
+    assert.equal(judged(o, d).points, std, 'a duel'); // judging in duel.ts
+    const c = F.classOf('2027-01-04'), start = F.starterOf(c)!, a = F.check(c, start), lostStd = bidOf(F.motorFor(c, start)!, F.orderOf(c)).plan.risk.lost; assert.equal(a.lost, lostStd, 'the fly-off reads the losses of the standard shop'); // checkSteps in flyoff.ts
+  } finally { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete (globalThis as { localStorage?: unknown }).localStorage; }
+  // and none of the files that compare knows of a workshop, so that nobody can hand them one
+  for (const f of ['src/lib/game/league.ts', 'src/lib/game/duel.ts', 'src/lib/game/flyoff.ts', 'service/src/table.ts', 'service/src/flyoff.ts']) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /from '[^']*(?:workshop|floor)\.ts'|floorFor|floorOf/, f);
+  assert.match(readFileSync(new URL('../service/src/table.ts', import.meta.url), 'utf8'), /points = judge\(o, d\)/); assert.match(readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), /floorFor\(panel\.order\.code\)/);
+});
+
+test('all machines together over 60 drawn orders: a mean gain of 14.5 points at the most', () => {
+  const all = floorOf(ALL)!, gains = Array.from({ length: 60 }, (_, i) => { const o = makeOrder((1 + (i % 3)) as 1, 1000 + 37 * i), d = o.rival.design; return points(o, d, all) - points(o, d); }), mean = gains.reduce((a, v) => a + v, 0) / 60; assert.ok(mean > 8 && mean <= 14.5, `${mean.toFixed(2)} on average, ${Math.max(...gains).toFixed(1)} at the most`);
+});
