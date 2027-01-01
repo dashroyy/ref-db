@@ -8,6 +8,7 @@ import { motorSection, path as line, oRing, type Pt } from '../../lib/draw';
 import { route, hrefOf } from '../../data/zones.mjs';
 import { EXAMPLES, TOOLS } from '../../data/tools';
 import { MATERIALS } from '../../lib/materials';
+import { SAFETY } from '../../lib/game/problem';
 
 interface Props { id: string }
 const { id } = Astro.props;
@@ -62,6 +63,7 @@ const names: { key: string; part: string; x: number; y: number; to: Pt }[] = [
   </div>
 
   <GameBanner />
+  <p class="safety">{SAFETY}</p>
 
   <ul class="ways">
     <li><h2>Learn</h2><p>Start with <a href={hrefOf(start, base)}>how a solid motor works</a>, follow <a href="#the-route-through">the route</a>, or start from <a href="#start-a-task">a question</a>.</p></li>
@@ -146,6 +148,7 @@ const names: { key: string; part: string; x: number; y: number; to: Pt }[] = [
 </script>
 
 <style>
+  .safety { margin: 0.7rem 0 0; max-width: var(--rd-text-width); font-size: 0.85rem; line-height: 1.5; color: var(--sl-color-gray-3); text-wrap: pretty; }
   .home-hero { padding: 1.25rem 0 0.25rem; }
   h1 {
     margin: 0; max-width: 56rem; font-size: clamp(2rem, 4.2vw, 2.9rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.026em;

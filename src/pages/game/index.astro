@@ -17,6 +17,7 @@ import '@fontsource/besley/800.css';
 import '@fontsource/cinzel/700.css';
 import '@fontsource/yellowtail/400.css';
 import Count from '../../components/Count.astro';
+import { REPORT_SAYS, SAFETY, plainUrl } from '../../lib/game/problem.ts';
 const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 // what a shared link shows, with the address in full, because the apps that draw the card do not know the page it stands on. scripts/share-pictures.cjs makes the picture
 const abs = (path: string) => new URL(`${site}${path}`, Astro.site ?? Astro.url).href, title = 'Rocket Engineer Simulator';
@@ -93,6 +94,11 @@ const about = 'A free 3D game in your browser. Design a solid rocket motor, have
           <h2 class="keys">Keys</h2>
           <dl class="keys"><div><dt>1, 2, 3</dt><dd>Design, Make, Fire</dd></div><div><dt>Space</dt><dd>Fire, on the range. Again: skip the count</dd></div><div><dt>Ctrl + Enter</dt><dd>The blue key in Design and Make: check, go on</dd></div><div><dt>Ctrl + Z</dt><dd>Undo a change</dd></div><div><dt>/</dt><dd>Find a choice or a size</dd></div><div><dt>Arrows</dt><dd>Turn the picture that you clicked</dd></div><div><dt>+ and −</dt><dd>Zoom it</dd></div><div><dt>0</dt><dd>Go back to its first view</dd></div></dl>
           <button type="button" id="b-keys" title="A card of every key of the game (key ?)">All keys <kbd>?</kbd></button>
+          <h2>About</h2>
+          <p class="first"><a id="b-report" href={plainUrl()} target="_blank" rel="noopener noreferrer">Report a problem</a></p>
+          <p>{REPORT_SAYS}</p>
+          <p>{SAFETY}</p>
+          <p><a href={`${site}privacy/`} target="_blank" rel="noopener">Privacy: what is kept, and what is sent</a></p>
           <p><a href={`${site}licences.txt`} target="_blank" rel="noopener">Typefaces, symbols and libraries by others</a></p>
         </div></details>
       </div>
@@ -574,6 +580,7 @@ const about = 'A free 3D game in your browser. Design a solid rocket motor, have
   /* the opening: a film as large as the window lets it be, on a ground of its own colour, and its title, bar and keys under it */
   #film { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: var(--ink); background: var(--g3); overflow: hidden; } #film[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; } #film::backdrop { background: var(--g3); } .film-p { container-type: size; display: grid; place-items: center; } .film-p canvas { display: block; width: min(100cqw, 177.7cqh); aspect-ratio: 16 / 9; }
   .film-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1.6rem 3rem; width: min(100%, 150rem); margin: 0 auto; padding: 0.8rem 3.2rem 2.4rem; } .film-w h2 { font-size: var(--show); line-height: 1.1; letter-spacing: 0.03em; text-transform: uppercase; } .film-w p { margin: 0.4rem 0 0; min-height: 1.35em; font-size: var(--lead); line-height: 1.35; color: var(--g17); } .film-k { display: flex; gap: 0.8rem; } .film-k button { min-height: 4rem; padding: 0 1.8rem; font-size: var(--big); } #b-film.main { padding: 0 2.6rem; font-size: var(--big); }
+  .film-safe { grid-column: 1 / -1; order: 4; margin: 0; font-size: var(--small); line-height: 1.4; color: var(--muted); } .film-safe[hidden] { display: none; }
   .film-l { grid-column: 1 / -1; display: grid; grid-template-columns: 4.8fr 5.8fr 5.8fr 5.6fr 5.6fr; gap: 0.6rem; } .film-l button { display: block; min-height: 0; padding: 0.6rem 0 0; background: none !important; border: 0; border-radius: 0; text-align: left; font-size: var(--text); color: var(--g13); } .film-l :is(button:hover, [aria-current]) { color: var(--g20); } .film-l b { display: block; height: 3px; margin-top: 0.7rem; background: var(--g7); } .film-l i { display: block; height: 100%; background: var(--acc); transform-origin: 0 0; scale: 0 1; }
   .phone #film[open] { grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr); } .phone .film-p { place-items: end center; } .phone .film-b { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2rem; height: 100%; padding: 1.6rem 1.8rem calc(1.6rem + env(safe-area-inset-bottom)); } .phone .film-w { min-height: 11.5rem; } .phone .film-w p { font-size: var(--big); } .phone .film-l { order: 2; } .phone .film-l button { min-height: 2.4rem; } .phone .film-l span { display: none; } .phone .film-k { order: 3; } .phone .film-k button { flex: 1; min-height: 5rem; padding: 0 0.8rem; white-space: nowrap; } .phone #b-film.main { flex: 1.8; }
   .low #film[open] { grid-template-rows: none; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .low .film-p { place-items: center; } .low .film-b { align-content: center; }

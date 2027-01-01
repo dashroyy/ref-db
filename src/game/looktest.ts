@@ -102,6 +102,7 @@ import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, liningOd, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
 import { CONTRACT, burnBackOf, callScore, caseLimit, degrees, deliver as makeBatch, evaluate, fireOne, firstOf, idOf, maxExpected, review, tempOf, tubeMass, type Lot, type Order, type Review, type Shot as Fired } from '../lib/game/contract.ts';
 import { explain as explainLoss } from '../lib/game/make.ts';
+import { buildOf, problemUrl } from '../lib/game/problem.ts';
 import { GENERATOR, CUSTOMERS, readCode, type CustomerKey } from '../lib/game/orders.ts';
 import { makeShade, type Shade } from './shade.ts';
 import { EFFECTS } from '../lib/game/bounce.ts';
@@ -1118,6 +1119,7 @@ function start() {
   let sized = ''; new ResizeObserver(() => { const s = `${stage.clientWidth} ${stage.clientHeight} ${devicePixelRatio}`; if (s === sized || !stage.clientWidth || !stage.clientHeight) return; const first = !sized; sized = s; if (!first) { build(); showSizes(); chart(); } }).observe(stage);
   makeReading(); // the card and the tree in the left pane
   const resized = () => { named.fresh(); lines_.fresh(); showSizes(); panel.resized(); making_.update(); chart(); legend(); refit(); wake(20); }; startSize(resized); void document.fonts?.ready.then(resized); // what is drawn by code follows the size, and the letters when they have come
+  { const a = $<HTMLAnchorElement>('b-report'), fill = () => { a.href = problemUrl({ rules: GENERATOR, build: buildOf(import.meta.url), browser: navigator.userAgent, window: `${innerWidth} × ${innerHeight}`, contract: panel.sandbox ? 'sandbox' : panel.order.code }); }; for (const e of ['pointerdown', 'focus', 'click']) a.addEventListener(e, fill); } // filled in when it is asked for. Nothing goes out before the player sends the form on GitHub
   $('b-copy').onclick = async () => { const text = `Rocket Engineer Simulator: ${fps.toFixed(0)} fps, ${mode}, ${q}, ${canvas.width}×${canvas.height} px, ${gpu}`; try { await navigator.clipboard.writeText(text); num('b-copy', 'Copied'); } catch { num('b-copy', text); } setTimeout(() => num('b-copy', 'Copy speed report'), 4000); };
   setQuality(kept_);
   // ---- the design changes: redraw what depends on it. During a drag the 3D follows a moment later ----
