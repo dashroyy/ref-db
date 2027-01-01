@@ -30,3 +30,12 @@ test('each phase has its picture for a shared link: PNG, 1200 by 630, and small'
     assert.ok(png.length < 160_000, `${k}: ${png.length} bytes`);
   }
 });
+
+test('a shared link to the game shows its name, a sentence and a picture, and the tab has the icon of the site', () => {
+  const page = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8').split('</head>')[0];
+  const about = /const about = '(.+)';/.exec(page)![1]; assert.ok(about.length >= 50 && about.length <= 165, `${about.length} characters`);
+  for (const k of ['name="description"', 'property="og:title"', 'property="og:description"', 'property="og:image"', 'name="twitter:card"', 'rel="icon"']) assert.ok(page.includes(k), k);
+  const jpg = readFileSync(new URL('../public/share/game.jpg', import.meta.url)); assert.equal(jpg.readUInt16BE(0), 0xffd8); assert.ok(jpg.length < 160_000, `${jpg.length} bytes`);
+  let i = 2; while (jpg[i + 1] < 0xc0 || jpg[i + 1] > 0xc2) i += 2 + jpg.readUInt16BE(i + 2); // the part of the file that holds the size
+  assert.deepEqual([jpg.readUInt16BE(i + 7), jpg.readUInt16BE(i + 5)], [1200, 630]);
+});

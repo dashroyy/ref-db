@@ -139,7 +139,7 @@ export function letterOf(o: Order): Letter {
   put('port', `The hole through the fuel shall have at least ${num(ROOM_MIN)} times the area of the nozzle’s opening.`, `at least ${num(ROOM_MIN)} times the nozzle’s opening`, 'the gas inside has to flow out freely');
   put('nozzle', `At the nozzle’s end the jet shall keep at least ${num(FIT_MIN)} times the pressure of the air.`, `at least ${num(FIT_MIN)} times the pressure of the air`, 'a jet that is thinner comes off the wall');
   if (o.noPrint) put('print', `${NO_PRINT}.`, 'no 3D-printed case', why.print ?? 'people work beside it'); else if (printOf(o)) may.push(printOf(o));
-  put('count', `The supplier shall deliver ${o.qty > 1 ? `${o.qty} motors` : 'one motor'}.`, o.qty > 1 ? `${o.qty} motors` : 'one motor', why.count);
+  put('count', `The supplier shall deliver ${o.qty > 1 ? `${o.qty.toLocaleString('en-GB')} motors` : 'one motor'}.`, o.qty > 1 ? `${o.qty.toLocaleString('en-GB')} motors` : 'one motor', why.count);
   return { who: o.text, must: out, may, goals: goalsOf(o.weights), notes: [...(why.wins ? [why.wins] : []), tie(`The customer will fire every motor once, between ${deg(o.tCold)} and ${deg(o.tHot)} °C.`)], wins: winsOf(o.weights), count: out[out.length - 1].shall };
 }
 /** The number of the requirement that a line of the bench belongs to, by the key of the line. */

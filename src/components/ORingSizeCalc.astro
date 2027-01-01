@@ -100,7 +100,7 @@ const sections = [['AS568', SECTIONS], ['BS 4518', METRIC_SECTIONS], ['ISO 3601-
       const p: string[] = [], text = (x: number, y: number, t: string, c = 'var(--rd-muted)', a = 'start', more = '') => p.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" font-size="12" fill="${c}" ${more}>${t}</text>`);
       for (const v of [0, 0.5, 1, 1.5, 2, 2.5, 3]) { p.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rd-line)"/>`); text(L - 7, Y(v) + 4, String(v), undefined, 'end'); }
       for (const v of [2, 10, 50, 100, 200, 400, 650]) { p.push(`<line x1="${X(v)}" x2="${X(v)}" y1="${H - B}" y2="${H - B + 4}" stroke="var(--rd-muted)"/>`); text(X(v), H - B + 17, String(v), undefined, 'middle'); }
-      text((L + W - R) / 2, H - 6, 'inside diameter, mm (square-root scale)', 'var(--rd-ink)', 'middle');
+      text((L + W - R) / 2, H - 6, W > 430 ? 'inside diameter, mm (square-root scale)' : 'inside diameter, mm (√ scale)', 'var(--rd-ink)', 'middle');
       text(14, (T + H - B) / 2, 'tolerance on the ID, ±mm', 'var(--rd-ink)', 'middle', `transform="rotate(-90 14 ${(T + H - B) / 2})"`);
       // BS 4518: hollow squares; its ID tolerance steps with the ISO 286 size ranges
       for (const r of BS4518) p.push(`<rect x="${(X(r.id) - 2.5).toFixed(1)}" y="${(Y(r.idTol) - 2.5).toFixed(1)}" width="5" height="5" fill="none" stroke="${same(r) ? 'var(--rd-accent)' : 'var(--rd-muted)'}" stroke-width="1.1"/>`);
@@ -116,7 +116,7 @@ const sections = [['AS568', SECTIONS], ['BS 4518', METRIC_SECTIONS], ['ISO 3601-
       const key = (mark: string, t: string) => { p.push(mark); text(lx + 9, 16, t, 'var(--rd-ink)'); lx += t.length * 7.3 + 30; };
       key(`<circle cx="${lx}" cy="12" r="3" fill="var(--rd-blue)" fill-opacity="0.6"/>`, 'AS568');
       key(`<rect x="${lx - 3}" y="9" width="6" height="6" fill="none" stroke="var(--rd-muted)" stroke-width="1.2"/>`, 'BS 4518');
-      if (sel) key(`<circle cx="${lx}" cy="12" r="3.2" fill="var(--rd-accent)"/>`, W > 430 ? `section ${sel.cs.toFixed(2)} mm, as selected` : `section ${sel.cs.toFixed(2)}`);
+      if (sel) key(`<circle cx="${lx}" cy="12" r="3.2" fill="var(--rd-accent)"/>`, W > 430 ? `section ${sel.cs.toFixed(2)} mm, as selected` : `${sel.cs.toFixed(2)} mm`);
       svg.innerHTML = p.join('');
     }
 

@@ -54,8 +54,8 @@ test('the way a case is made shows on bare metal: sheet and rollers leave it smo
   assert.match(seenAs(0.21), /looks colder than it is/); assert.match(seenAs(0.9), /nearly right/); assert.equal(seenAs(0.65), '');
 });
 
-test('only pictures read the surfaces: nothing that scores, costs or judges a motor knows them', () => {
-  const dir = new URL('../src/lib/game/', import.meta.url), use = readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'radiate.ts' && /from '\.\/radiate\.ts'/.test(readFileSync(new URL(f, dir), 'utf8'))); for (const f of use) assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8'), /import \{[^}]*\b(?:SURFACES|surfaceOf|skinsOf|emissivity|MARKS)\b[^}]*\} from '\.\/radiate\.ts'/, f);
+test('only pictures read the surfaces, and heat.ts for the outside of the case: nothing else that scores, costs or judges a motor knows them', () => {
+  const dir = new URL('../src/lib/game/', import.meta.url), use = readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'radiate.ts' && f !== 'heat.ts' && /from '\.\/radiate\.ts'/.test(readFileSync(new URL(f, dir), 'utf8'))); for (const f of use) assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8'), /import \{[^}]*\b(?:SURFACES|surfaceOf|skinsOf|emissivity|MARKS)\b[^}]*\} from '\.\/radiate\.ts'/, f);
 });
 
 test('a bright part keeps its order, its start and its limit in the picture', () => {

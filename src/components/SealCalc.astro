@@ -181,7 +181,7 @@ import { MATERIALS } from '../lib/bolts';
       if (Number.isFinite(comp)) {
         const X = (v: number) => L + (v / Math.max(comp, gap, 1e-9)) * (W - L - R), top = y + 40, h = 22;
         const over = gap >= comp, a = X(over ? 0 : left), b = X(over ? gap : comp), c = X(comp);
-        text(L, y, 'Radial: what is left of the compression', { 'font-weight': 600, 'font-size': 13 });
+        text(L, y, 'Radial: the compression that is left', { 'font-weight': 600, 'font-size': 13 });
         svg.append(el('path', { d: `M${L},${top - 4} V${top - 11} H${c} V${top - 4}`, fill: 'none', stroke: 'var(--rd-ink)', 'stroke-width': 1.2 }));
         const t0 = `compressed at assembly ${f(comp, 2)} mm`, mid = Math.max(L + t0.length * 3.7, (L + c) / 2);
         text(mid, top - 16, t0, { 'text-anchor': 'middle' });

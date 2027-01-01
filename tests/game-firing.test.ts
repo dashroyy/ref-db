@@ -232,7 +232,7 @@ const THREE = [SANDBOX, RIVAL, LONG].map((d) => ({ d, bb: burnBackOf(d) })), onl
 
 test('with every new part switched off, the firing is the one it was before', () => {
   const was = [[[8.0284, 7.2128, 78.593], [9.0559, 6.3984, 79.561], [9.813, 5.9071, 80.159]], [[7.0369, 7.7564, 77.66], [7.9375, 6.881, 78.992], [8.6011, 6.3529, 79.812]], [[8.7012, 3.8531, 35.676], [9.8264, 3.4219, 36], [10.656, 3.1612, 36.198]]]; // what version 6 of the orders gave for a throat that does not wear. Until then this part of the model was switched back to a steady 0.1 mm/s; since version 7 there is no such rate, and without the wear the throat stays as it is drawn
-  THREE.forEach(({ d, bb }, i) => [-40, 20, 60].forEach((tempC, j) => { const f = fire(d, { tempC, ...only() }, bb), [peak, act, imp] = was[i][j]; within(f.peak, peak, 1e-4); within(f.action, act, 1e-4); within(f.impulse / 1000, imp, 1e-3); assert.ok(f.frames.every((g) => g.cEff === 1)); }));
+  THREE.forEach(({ d, bb }, i) => [-40, 20, 60].forEach((tempC, j) => { const f = fire(d, { tempC, outside: 0.1013 /* the rounded pressure that the game had before version 8 */, ...only() }, bb), [peak, act, imp] = was[i][j]; within(f.peak, peak, 1e-4); within(f.action, act, 1e-4); within(f.impulse / 1000, imp, 1e-3); assert.ok(f.frames.every((g) => g.cEff === 1)); }));
 });
 
 test('the jet that leaves the wall: more thrust in the tail, and nothing else changes', () => {

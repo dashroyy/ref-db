@@ -98,7 +98,7 @@ export function bestOf<T extends Placed>(rows: readonly T[], now: number): T | n
 
 /** GAME: how often something may be done in a day (UTC): from one address, and by everyone together; a share also by one browser. The address is what counts, because a browser can call itself a new one at any time.
  *  "All" keeps a flood from many addresses away from the limits of the free plan, which the weekly table shares. */
-export const A_DAY = { share: { browser: 6, line: 12, all: 500 }, like: { line: 150, all: 6000 }, copy: { line: 100, all: 3000 }, report: { line: 10, all: 500 } } as const;
+export const A_DAY = { share: { browser: 6, line: 40, all: 500 }, like: { line: 150, all: 3000 }, copy: { line: 100, all: 2000 }, report: { line: 10, all: 300 }, join: { line: 40, all: 2500 } } as const; // `join`: a company that is new on the weekly table. The same books count it
 export type Deed = keyof typeof A_DAY;
 /** Who has done it too often today, or '' if it may be done once more. `done`: how often each has done it today. */
 export const over = (what: Deed, done: { browser?: number; line: number; all: number }): '' | 'browser' | 'line' | 'all' => { const m: { browser?: number; line: number; all: number } = A_DAY[what]; return m.browser !== undefined && (done.browser ?? 0) >= m.browser ? 'browser' : done.line >= m.line ? 'line' : done.all >= m.all ? 'all' : ''; };
@@ -113,8 +113,10 @@ export function dropped<T extends Placed>(rows: readonly T[], most = MOST_KEPT, 
 export const builtOn = (c: Credit) => `Built on ${c.name} by ${c.company}`;
 /** On the card of a copy that was shared. */
 export const afterOf = (c: Credit) => `after ${c.name} by ${c.company}`;
-/** One short text for one motor, whatever its name and paint: a sum over idOf (FNV-1a). Two motors with one sum are rare, and harmless here. */
-export const motorKey = (d: MotorDesign): string => { const s = idOf(d); let n = 0x811c9dc5; for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 0x01000193) >>> 0; return n.toString(36).padStart(7, '0'); };
+/** The text of a motor for the shelf, whatever its name and paint: paint cools a case (heat.ts), but a motor that somebody else has painted is no new motor. Motors that were shared before paint counted keep the text that they had. */
+export const shelfId = (d: MotorDesign): string => { const { paint: _, ...bare } = d; return idOf(bare); };
+/** One short text for one motor: a sum over shelfId (FNV-1a). Two motors with one sum are rare, and harmless here. */
+export const motorKey = (d: MotorDesign): string => { const s = shelfId(d); let n = 0x811c9dc5; for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 0x01000193) >>> 0; return n.toString(36).padStart(7, '0'); };
 /** The credits that a browser keeps, each with the key of its motor. `now`: those of the motors on the benches, the one in the sandbox and those of the contracts: such an entry moves on with every change of its motor.
  *  `kept`: those of designs that were saved, which stay until newer ones push them out. The newest last. */
 export interface Credits { now: [key: string, c: Credit][]; kept: [key: string, c: Credit][] }

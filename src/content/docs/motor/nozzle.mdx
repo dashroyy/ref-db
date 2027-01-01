@@ -350,7 +350,7 @@ and after each development firing, and get the rate at the hot and the cold firi
 
 | Zone | Usual materials | Why | Watch for |
 | --- | --- | --- | --- |
-| Throat insert | Bulk graphite; carbon-carbon (2D, 3D or 4D); pyrolytic graphite washers; tungsten in older or small motors | Low erosion at the highest heat flux. Graphite is cheap and easy to machine; carbon-carbon is strong and tough; tungsten does not erode, but it is heavy | Graphite cracks from thermal shock at ignition. Carbon-carbon is costly, with a long lead time. Oxidising species erode all carbon throats |
+| Throat insert | Bulk graphite; carbon-carbon (2D, 3D or 4D); pyrolytic graphite washers; tungsten in older or small motors | Low erosion at the highest heat flux. Graphite is cheap and easy to machine; carbon-carbon is strong and tough; tungsten erodes very little, but it is heavy | Graphite cracks from thermal shock at ignition. Carbon-carbon is costly, with a long lead time. Oxidising species erode all carbon throats |
 | Entrance and throat backup | Carbon phenolic, tape-wrapped or moulded; silica phenolic | They char and erode slowly, and insulate the housing | Ply lift and pocketing: plies that separate or erode unevenly. Voids and delaminations at the bond lines |
 | Exit cone liner | Carbon phenolic near the throat; silica or glass phenolic further aft | The heat transfer falls with the area ratio, so lighter and cheaper liners will do | The wrap angle of the tape to the surface; bond to the shell |
 | Housing | Steel, aluminium, titanium | It carries the pressure and the joint loads, and seals to the case | Its temperature at the end of the soak-back after burnout |
@@ -413,15 +413,15 @@ are the results of a model and not measurements.
 
 | Motor | Insert: highest stress in the burn | Housing: largest share of its yield strength |
 |---|---|---|
-| 200 mm case, graphite insert, 8.7 s burn | 31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 94% five minutes later |
-| 100 mm case, graphite insert, 4.3 s burn | 25 MPa of tension at the outside, 2 s after ignition | 21% in the burn. Approximately 100% three minutes later: a small zone yields, with 0.2% of plastic strain |
-| 200 mm case, tungsten insert, 8.7 s burn | It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 100% five minutes later |
+| 200 mm case, graphite insert, 8.7 s burn | 31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 90% five minutes later |
+| 100 mm case, graphite insert, 4.3 s burn | 28 MPa of tension at the outside, 2.4 s after ignition | 21% in the burn. Approximately 97% five minutes later: a small zone has 0.06% of plastic strain |
+| 200 mm case, tungsten insert, 8.7 s burn | It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 97% five minutes later |
 
-Thus look at two times. The insert has its highest tension in the first half of the burn, when the difference in
+Thus look at two times. The insert has its highest tension long before the end of the burn, when the difference in
 temperature is large. The housing can have its worst moment minutes after the burn, with no pressure in the motor,
 because the heat arrives then. A thermal and stress model that stops at the end of the burn does not show it.
 
-The late values for the housing are too high. The heat model of the game calculates each place along the nozzle alone,
+The late values for the housing are too high. The heat model of the game stops five minutes after the burn. It calculates each place along the nozzle alone,
 but in a real housing the heat also flows along the metal. We did a check that includes this flow, with the same heat into the
 housing. The housings of the two motors with graphite inserts stayed below 50% of their yield strength. Also, a small hot
 zone that yields after the burn is not a failure of the housing, because there is no pressure then.

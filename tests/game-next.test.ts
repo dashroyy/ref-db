@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dayOf, newCareer, rankOf, record, type Career, type Done } from '../src/lib/game/career.ts';
-import { STANDINGS, growthOf, netOf, standingOf, type Money } from '../src/lib/game/company.ts';
+import { CAPITAL, STANDINGS, growthOf, netOf, standingOf, type Money } from '../src/lib/game/company.ts';
 import { CONTRACT, linesOf } from '../src/lib/game/contract.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
@@ -83,10 +83,10 @@ test('the report of a batch names the next medal and the points still missing', 
 });
 
 test('the delivery that first fills the till for a machine says so, once', () => {
-  const first = done('1-aaaaa', 45, { customer: 'halden', money: money(0, 8, 14000, 12500) }), c1 = record(newCareer(), first), second = done('1-bbbbb', 45, { customer: 'corrow', money: money(0, 10, 13500, 12000) }), c2 = record(c1, second), shop = { deals: 0, cheapest: 22000 }, keys = (a: Career, b: Career, r: Done, t?: typeof shop) => momentsOf(a, b, r, r.money!, t).map((q) => q.key);
-  assert.equal(netOf(first.money!), 12000); assert.ok(!keys(newCareer(), c1, first, shop).includes('machine'), '£12,000 is not enough yet'); const told = momentsOf(c1, c2, second, second.money!, shop).find((q) => q.key === 'machine')!; assert.ok(told, 'with £27,000 it is'); assert.match(told.head, /^There is money for a first machine\.$/); assert.match(told.text, /^£27,000 in hand\. Contracts, Company, Workshop: /);
-  const third = done('1-ccccc', 45, { customer: 'quillon', money: money(0, 10, 12100, 12000) }), c3 = record(c2, third); assert.ok(!keys(c2, c3, third, shop).includes('machine'), 'not a second time'); assert.ok(!keys(c1, c2, second, { deals: 1, cheapest: 22000 }).includes('machine'), 'not for who has dealt in machines'); assert.ok(!keys(c1, c2, second).includes('machine'), 'and not where the page knows no workshop');
-  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /momentsOf\(past, career, done, money, \{ deals: shop\(\)\.all\.deals\.length, cheapest: Math\.min\(\.\.\.MACHINES\.map\(\(m\) => m\.price\)\) \}\)/);
+  const first = done('1-aaaaa', 45, { customer: 'halden', money: money(0, 8, 14000, 12500) }), c1 = record(newCareer(), first), second = done('1-bbbbb', 45, { customer: 'corrow', money: money(0, 10, 13500, 12000) }), c2 = record(c1, second), shop = { deals: 0, cheapest: CAPITAL + 22000 /* dearer than what a company starts with */ }, keys = (a: Career, b: Career, r: Done, t?: typeof shop) => momentsOf(a, b, r, r.money!, t).map((q) => q.key);
+  assert.equal(netOf(first.money!), 12000); assert.ok(!keys(newCareer(), c1, first, shop).includes('machine'), '£12,000 is not enough yet'); const told = momentsOf(c1, c2, second, second.money!, shop).find((q) => q.key === 'machine')!; assert.ok(told, 'with £27,000 it is'); assert.match(told.head, /^There is money for a first machine\.$/); assert.match(told.text, /^£527,000 in hand\. Contracts, Company, Workshop: /);
+  const third = done('1-ccccc', 45, { customer: 'quillon', money: money(0, 10, 12100, 12000) }), c3 = record(c2, third); assert.ok(!keys(c2, c3, third, shop).includes('machine'), 'not a second time'); assert.ok(!keys(c1, c2, second, { deals: 1, cheapest: CAPITAL + 22000 }).includes('machine'), 'not for who has dealt in machines'); assert.ok(!keys(c1, c2, second).includes('machine'), 'and not where the page knows no workshop');
+  const page = readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'); assert.match(page, /momentsOf\(past, career, done, money, \{ deals: shop\(\)\.all\.deals\.length, cheapest: Math\.min\(\.\.\.MACHINES\.map\(\(m\) => m\.price\)\), other: firm\(\)\.beside\(\) \}\)/);
 });
 
 test('a delivered contract on the bench says what it brought and what follows, not only “Not checked yet”', () => {

@@ -14,7 +14,7 @@ import type { BurnBack } from '../grain.ts';
 import type { Advice } from './advice.ts';
 import { SCATTER, burnBackOf, review, reviewSteps, type Check, type Order, type Review } from './contract.ts';
 import { LOT, bent, hotterBy, lostOver, lotsOf, probit, sampleTemp, type Basis } from './make.ts';
-import { CHANCE, chanceWord, percent, planOf, soundOf, type Terms } from './making.ts';
+import { CHANCE, chanceWord, percent, planOf, soundOf, type Terms, inALot, lotOf } from './making.ts';
 import type { MotorDesign } from './motor.ts';
 import { lostOf, type Lost } from './path.ts';
 import { LINE_NAMES, type LineName } from './linenames.ts';
@@ -46,7 +46,7 @@ const MOTORS = 2000, lerp3 = (b: Basis, v: number[], T: number) => { const i = T
 /** How far a line has to move until the chance that a motor of the batch misses it is no longer high. `any`: that chance, when it has moved by so much; `most`: more than enough. */
 function spareFor(any: (by: number) => number, most: number): number { let lo = 0, hi = most; for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (any(mid) >= CHANCE.dear) lo = mid; else hi = mid; } return hi; }
 export function justOf(b: Basis, p: Pick<Plan, 'qty' | 'risk'>, checks: Pick<Check, 'key' | 'is' | 'need' | 'pass'>[]): Just[] {
-  const out: Just[] = [], line = (key: string) => checks.find((c) => c.key === key && c.pass), z = (i: number) => probit(((i + 0.5) * 0.7548776662466927) % 1 || 0.5), zs = Array.from({ length: MOTORS }, (_, i) => z(i)), chance = (lost: (T: number, off: number, i: number) => boolean) => lostOver(lotsOf(b, MOTORS, lost), p.qty), shareOf = (f: (i: number) => boolean) => { let n = 0; for (let i = 0; i < MOTORS; i++) if (f(i)) n++; return n / MOTORS; };
+  const out: Just[] = [], line = (key: string) => checks.find((c) => c.key === key && c.pass), z = (i: number) => probit(((i + 0.5) * 0.7548776662466927) % 1 || 0.5), zs = Array.from({ length: MOTORS }, (_, i) => z(i)), chance = (lost: (T: number, off: number, i: number) => boolean) => lostOver(lotsOf(b, MOTORS, lost), lotOf(p.qty), 0, 1), /* in one lot, as every chance of the page since version 8 (inALot of making.ts) */ shareOf = (f: (i: number) => boolean) => { let n = 0; for (let i = 0; i < MOTORS; i++) if (f(i)) n++; return n / MOTORS; };
   // the impulse: the day of the firing, and the scatter of rate, throat and area with the powers of this motor (as robustness of make.ts has them), of which the lot has its part in common
   const imp = line('impulse'); if (imp) {
     const sd = Math.hypot(b.iRate * SCATTER.rate, b.iRate * SCATTER.throat, b.iArea * SCATTER.area), lot = b.iRate * SCATTER.rate * LOT.lot, own = Math.sqrt(sd * sd - lot * lot), low = (by: number) => (T: number, off: number, i: number) => (lerp3(b, b.impulse, T) * Math.exp(lot * off + own * zs[i])) / 1e3 + by < imp.need, any = chance(low(0));
@@ -58,7 +58,7 @@ export function justOf(b: Basis, p: Pick<Plan, 'qty' | 'risk'>, checks: Pick<Che
     if (any >= CHANCE.dear) out.push({ key: 'heat', share: shareOf((i) => bent(b, hottest, sampleTemp(b, i)) + quick * zs[i] + felt[i] > heat.need), any, spare: Math.max(0, heat.need + spareFor((by) => chance(high(by)), heat.need) - heat.is), unit: ' °C' });
   }
   // the burst: the motors that the plan loses although nothing hides in them
-  const bursts = p.risk.by.design, any = p.risk.lots ? lostOver(p.risk.lots.design, p.qty) : 1 - (1 - bursts) ** p.qty; if (line('burst') && any >= CHANCE.dear) out.push({ key: 'burst', share: bursts, any, spare: null, unit: '' });
+  const bursts = p.risk.by.design, any = p.risk.lots ? lostOver(p.risk.lots.design, lotOf(p.qty), 0, 1) : 1 - (1 - bursts) ** lotOf(p.qty); if (line('burst') && any >= CHANCE.dear) out.push({ key: 'burst', share: bursts, any, spare: null, unit: '' });
   return out;
 }
 /** The line of the order that a cause of loss belongs to, where it is a matter of spare. A flaw or a fault of the charge is looked for on Make, and has no line. */
@@ -67,7 +67,7 @@ const about = (v: number, unit: string) => `${unit === ' °C' ? Math.max(1, Math
 /** The spare that the batch takes, in a few words: for the row of a size. '' where the scatter has no single number. */
 export const spareSays = (j: Just): string => (j.spare ? `A batch like this needs about ${about(j.spare, j.unit)} of spare ${j.key === 'heat' ? 'under' : 'over'} the limit.` : '');
 /** In one sentence or two, under the line. It names the scatter of the batch and the spare that it takes, never a row and never which way to turn one. `qty`: the motors of the batch. */
-export const sayJust = (j: Just, qty: number): string => { return `Met, but only just: the chance that one of the ${qty} motors ${j.key === 'impulse' ? 'falls short of it' : j.key === 'heat' ? 'passes it' : 'does not hold'} is ${chanceWord(j.any)}, ${percent(j.any)}. Motors differ, and so do the days of the contract.${spareSays(j) ? ` ${spareSays(j)}` : ''}`; };
+export const sayJust = (j: Just, qty: number): string => { return `Met, but only just: the chance that ${inALot(qty)} ${j.key === 'impulse' ? 'falls short of it' : j.key === 'heat' ? 'passes it' : 'does not hold'} is ${chanceWord(j.any)}, ${percent(j.any)}. Motors differ, and so do the days of the contract.${spareSays(j) ? ` ${spareSays(j)}` : ''}`; };
 
 /** What the row of a size shows of the other lines, each once and in a steady order: one that was met and would be missed, one on its limit, one that is met only just, one that would be met. `own`: the line of the row itself, which is left out. */
 export interface Other { t: Turned; kind: 'breaks' | 'edge' | 'just' | 'meets' }

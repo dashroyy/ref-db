@@ -6,6 +6,8 @@
 //   termOf(name)      the engineer's name for a plain one, or ''
 //   sayLimit(limit)   "≥ 75 kN·s" as a contract writes it: "min 75 kN·s"
 
+/** What the case temperature leaves out. An independent 2-D check found it (1 January 2027); counting it moves the rivals and the drawn orders, so it waits for the next version of the contracts. */
+export const STORED = 'The heat that the nozzle and the end closure store and send into the end of the case after the burn is not counted. In a real small motor the end of the case gets hotter than this.';
 export interface LineName { name: string; term: string; short: string; says: string }
 const EVERY = 'Every motor has to pass this check.';
 export const LINE_NAMES = {

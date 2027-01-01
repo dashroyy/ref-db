@@ -7,6 +7,8 @@
 import { sayLimit } from '../../lib/game/linenames.ts';
 import { INK, W, during, ease, firingOf, luck, mix, type Pens, type Scene } from '../scene.ts';
 import { CONTRACT, linesOf, review } from '../../lib/game/contract.ts';
+/** The film draws eight motors for the eighty of the first contract: each stands for ten. */
+const SHOWN = 8;
 import { CUSTOMERS, type CustomerKey } from '../../lib/game/orders.ts';
 import type { MotorDesign } from '../../lib/game/motor.ts';
 import { overall, solidsOf, type Pt } from '../../lib/game/outline.ts';
@@ -16,11 +18,11 @@ import { tonesOn } from '../../lib/game/brands.ts';
 import { paintBrand } from '../brand.ts';
 
 export const PARTS = [
-  { at: 0, still: 3.6, title: 'Win the job', say: 'A customer needs eight rocket motors. A rival wants the job too.' },
+  { at: 0, still: 3.6, title: 'Win the job', say: 'A customer needs eighty rocket motors. A rival wants the job too.' },
   { at: 4.8, still: 9.25, title: 'Design the motor', say: 'You choose the case, the charge (the fuel), its port (the hole) and the nozzle.' },
   { at: 10.6, still: 13.25, title: 'Check it', say: 'Each requirement of the contract is checked. Red means: change the motor.' },
   { at: 16.4, still: 19.6, title: 'Fire it', say: 'The charge burns from the inside outwards. The gauges draw the push.' },
-  { at: 22, still: 27.2, title: 'Deliver the batch', say: 'All eight are fired for the customer. A better motor brings a better medal.' },
+  { at: 22, still: 27.2, title: 'Deliver the batch', say: 'All eighty are fired for the customer. A better motor brings a better medal.' },
 ], SECONDS = 27.6;
 
 export const GOOD: MotorDesign = CONTRACT.rival.design, SHORT: MotorDesign = { ...GOOD, grainLength: GOOD.grainLength - 115 }, GROW = GOOD.grainLength - SHORT.grainLength, PAPER = '#eeece6', PEN = '#26313b';
@@ -101,7 +103,7 @@ function delivers(p: Pens, t: number, near: boolean) {
     g.save(); g.beginPath(); g.rect(D0, D2, D1 - D0, floor - D2); g.clip(); const sky = g.createLinearGradient(0, D2, 0, floor); sky.addColorStop(0, '#6f8da3'); sky.addColorStop(0.72, '#d9dfdc'); sky.addColorStop(0.73, '#7d8583'); sky.addColorStop(1, '#a3a9a6'); g.fillStyle = sky; g.fillRect(D0, D2, D1 - D0, floor - D2); g.restore();
     p.at(0.2 * up, () => { g.fillStyle = '#dfe8ea'; g.beginPath(); g.moveTo(D0, floor); g.lineTo(D1, floor); g.lineTo(D1 - 60, floor + 40); g.lineTo(D0 - 190, floor + 40); g.fill(); });
     const y1 = mix(floor, D2 + 14, up); g.fillStyle = '#3a3f42'; g.fillRect(D0, D2, D1 - D0, y1 - D2); g.fillStyle = '#4a5054'; for (let y = y1 - 4; y > D2; y -= 13) g.fillRect(D0, y, D1 - D0, 1.6); // the shutter goes up
-    g.save(); g.beginPath(); g.rect(-20, 0, D1 + 20, 360); g.clip(); const X0 = 46 + roll, all = CONTRACT.qty, gap = 40; g.fillStyle = '#70787d'; g.fillRect(X0 - 24, floor - 12, all * gap + 8, 5); g.fillStyle = '#23272a'; g.strokeStyle = '#8b9398'; g.lineWidth = 1.4; for (const v of [0, 0.5, 1]) { g.beginPath(); g.arc(X0 - 6 + v * (all * gap - 28), floor - 4, 4.6, 0, 7); g.fill(); g.stroke(); }
+    g.save(); g.beginPath(); g.rect(-20, 0, D1 + 20, 360); g.clip(); const X0 = 46 + roll, all = SHOWN, gap = 40; g.fillStyle = '#70787d'; g.fillRect(X0 - 24, floor - 12, all * gap + 8, 5); g.fillStyle = '#23272a'; g.strokeStyle = '#8b9398'; g.lineWidth = 1.4; for (const v of [0, 0.5, 1]) { g.beginPath(); g.arc(X0 - 6 + v * (all * gap - 28), floor - 4, 4.6, 0, 7); g.fill(); g.stroke(); }
     const s = skinOf(); for (let i = 0; i < all; i++) { const x = X0 + gap * i, y = floor - 12, at = Math.min(1, Math.max(0, (x - D0 + 20) / 40)), r = 118 * k, G = g.createLinearGradient(x - r, 0, x + r, 0), dark = mix(1, 0.62, at), c = (a: number, b: number, d: number) => `rgb(${Math.round(a * dark)},${Math.round(b * dark)},${Math.round(d * dark)})`; if (x > D1 + 30) continue; G.addColorStop(0, c(78, 86, 92)); G.addColorStop(0.3, c(176, 187, 194)); G.addColorStop(0.55, c(126, 136, 143)); G.addColorStop(1, c(52, 58, 63)); const pts: Pt[] = [...s.map(([a, q]): Pt => [x + q * k, y - L + a * k]), ...s.slice().reverse().map(([a, q]): Pt => [x - q * k, y - L + a * k])]; p.path(pts); g.fillStyle = G; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 0.6; g.stroke(); g.fillStyle = c(60, 66, 70); g.fillRect(x - r * 0.86, y - L * 0.62, r * 1.72, 1.2); }
     g.restore(); g.fillStyle = '#202325'; g.fillRect(D1, D2, W - D1, floor - D2); g.fillStyle = '#596167'; g.fillRect(D0 - 5, D2 - 5, D1 - D0 + 10, 5); g.fillRect(D0 - 5, D2, 5, floor - D2); g.fillRect(D1, D2, 5, floor - D2);
   });
@@ -117,6 +119,6 @@ function medalAt(p: Pens, x: number, y: number, s: number) { const g = p.g, poly
 /** What takes time is worked out before the first picture, so that no part begins with a hitch. */
 const ready = () => { checked(); firingOf(SHORT); firingOf(GOOD); outlines(); skinOf(); };
 export const openScene = (near = false): Scene => (ready(), {
-  key: 'open', seconds: SECONDS, still: PARTS[1].still, alt: 'The game in half a minute. A customer orders eight motors. The motor is drawn and comes apart into case, charge, insulation and nozzle. A check turns one line of the contract red, the motor is made longer, and the line turns green. It burns on the test range and draws its thrust. Eight motors leave through the door, and a gold medal lands.',
+  key: 'open', seconds: SECONDS, still: PARTS[1].still, alt: 'The game in half a minute. A customer orders eighty motors. The motor is drawn and comes apart into case, charge, insulation and nozzle. A check turns one line of the contract red, the motor is made longer, and the line turns green. It burns on the test range and draws its thrust. The motors leave through the door, eight of them in the picture, and a gold medal lands.',
   draw(p) { const { t } = p; let i = PARTS.length - 1; while (i && t < PARTS[i].at) i--; p.sheet(false); [order, design, check, fires, delivers][i](p, t - PARTS[i].at, near); },
 });

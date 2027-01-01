@@ -51,7 +51,7 @@ export const thrust = (now?: Now): Scene => ({
 });
 
 /** The ready-made motor “Boost and sustain” as buildTemplate() makes it, which takes too long to do on the way to a picture. A test holds that it is the same. */
-export const TWO_LEVELS: MotorDesign = { caseOd: 200, wall: 1.3, uts: 1520, jointEff: 0.9, caseRho: 7850, insulation: 3, grainLength: 900, port: { kind: 'circular', d: 70 }, throatD: 29.8, exitD: 84.3, coneDeg: 15, dome: 0.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' }, rear: { share: 0.3, port: { kind: 'slots', slots: 10, coreD: 70, slotW: 12, slotD: 164 } }, hotInsulation: 10, propellant: 'd', endInsulation: 13, name: 'Boost and sustain' };
+export const TWO_LEVELS: MotorDesign = { caseOd: 200, wall: 1.3, uts: 1520, jointEff: 0.9, caseRho: 7850, insulation: 3, grainLength: 900, port: { kind: 'circular', d: 70 }, throatD: 29.6, exitD: 83.7, coneDeg: 15, dome: 0.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' }, rear: { share: 0.3, port: { kind: 'slots', slots: 10, coreD: 70, slotW: 12, slotD: 160 } }, hotInsulation: 10, propellant: 'd', endInsulation: 13, name: 'Boost and sustain' };
 /** Its thrust, and where its two parts lie: until a quarter of its impulse, and from 40 to 90% of it. The same shares as in twoLevels(). */
 const two = kept(() => {
   const d = TWO_LEVELS, f = firingOf(d), c = thrustOf(f), sum = [0]; for (let i = 1; i < c.length; i++) sum.push(sum[i - 1] + ((c[i][1] + c[i - 1][1]) / 2) * (c[i][0] - c[i - 1][0]));

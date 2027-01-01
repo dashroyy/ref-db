@@ -9,7 +9,7 @@
 
 import { HELD, JOINT, LINING, SHAPE, addedStock, billOf, barStock, coneDays, coreOf, sizeOf, stepsIn, type Bill, type Masses } from './cost.ts';
 import { burnsOut } from './hotwall.ts';
-import { ARC, CHARGE_LOOKS, HIP, LOOKS, PRINT, PROOF, PROOFS, REPAIR, ROUTES, UNSEEN, casePieces, countsFor, criticalFlaw, isAdded, isWound, jointEffOf, longShape, looksFor, makeOf, makeUnit, missedBy, lostIn, lostOver, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit } from './make.ts';
+import { ARC, CHARGE_LOOKS, HIP, LOOKS, PRINT, PROOF, PROOFS, REPAIR, ROUTES, UNSEEN, casePieces, countsFor, criticalFlaw, isAdded, isWound, jointEffOf, longShape, looksFor, makeOf, makeUnit, missedBy, lostIn, lostOver, noShop, proofLeaves, proofLimits, realShare, robustness, routesFor, setMake, thinnest, tooThin, type Basis, type ChargeLook, type Look, type Make, type Risk, type Shop, type Unit, lineOf, linesOf, perLine } from './make.ts';
 import { massOf } from './mass.ts';
 import { wallStrengths, type MotorDesign } from './motor.ts';
 import { chargeReport, freeSteps, lookSay } from './freemake.ts';
@@ -38,14 +38,15 @@ export function schedule(steps: Step[]): { slots: Slot[]; days: number } {
 }
 /** The steps of a batch. `shop` is what had to be done again, and may be an expected (broken) number. `floor`: the machines that make it, or none for the standard shop. */
 export function stepsOf(d: MotorDesign, qty: number, shop: Shop = noShop(), floor?: Floor): Step[] {
-  const steps = isLoose(d) ? freeSteps(d, Math.max(1, Math.round(qty)) * sizeOf(d), inOnePiece(d, qty, shop, floor)) : inOnePiece(d, qty, shop, floor); if (!floor) return steps;
-  const m = makeOf(d), load = Math.max(1, Math.round(qty)) * sizeOf(d), took = (q: { days: [number, number] }) => q.days[0] + q.days[1] * load, factor = (s: Step): number => { switch (s.key) {
+  // the ten lines of the works run side by side (LINES of make.ts): the batch is ready when one line is, with its share of the motors and of what is done again
+  const L = linesOf(qty), per = perLine(qty), mine = times(shop, 1 / L), steps = isLoose(d) ? freeSteps(d, per * sizeOf(d), inOnePiece(d, per, mine, floor)) : inOnePiece(d, per, mine, floor); if (!floor) return steps;
+  const m = makeOf(d), load = per * sizeOf(d), took = (q: { days: [number, number] }) => q.days[0] + q.days[1] * load, factor = (s: Step): number => { switch (s.key) {
     case 'tool': return by(floor, 'd.tools') * by(floor, `d.tool.${m.route}`); case 'case': return by(floor, `d.case.${m.route}`); case 'stock': case 'blank': case 'core': case 'line': case 'cast': case 'fit': case 'proof': return by(floor, `d.${s.key}`);
     case 'look': return looking(floor, 'd.look', m.look, 1, (l) => took(LOOKS[l])); case 'chargeLook': return seeing(floor, 'd.look', m.charge, 1, (l) => took(CHARGE_LOOKS[l])); default: return 1; } };
   return steps.map((s) => ({ ...s, days: s.days * factor(s) }));
 }
-function inOnePiece(d: MotorDesign, qty: number, shop: Shop, floor?: Floor): Step[] {
-  const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, Math.round(qty)), size = sizeOf(d), run = ([a, b]: [number, number]) => a + b * n * size, lead = (t: Record<string, number>, key: string | undefined, first: string) => t[key ?? first] ?? t[first];
+function inOnePiece(d: MotorDesign, qty: number, shop: Shop, floor?: Floor): Step[] { // qty: the motors of one line
+  const m = makeOf(d), q = ROUTES[m.route], n = Math.max(1, qty), size = sizeOf(d), run = ([a, b]: [number, number]) => a + b * n * size, lead = (t: Record<string, number>, key: string | undefined, first: string) => t[key ?? first] ?? t[first];
   const am = isAdded(m.route) ? { ...ADDED_DAYS[m.route], ...addedStock(d, massOf(d, 0).parts.case), last: m.route === 'lpbf' ? 'finish' : 'heat' } : null; // the hours of the machine set the days, and the furnace and the lathe follow
   // the machine is on one case while the lathe is on the one before it: so the slower of the two sets the pace, and the other works once more at the end. The pieces of a long case are made side by side
   const cell = am ? (am.hours * am.share) / am.day + (am.pieces - 1) * am.girth : 0, turned = am ? am.lathe / ADDED_DAYS.lathe : 0, pace = am ? Math.max(cell, turned) : m.route === 'bar' ? q.days[2] * size + barStock(d).hours / 8 : q.days[2] * size * tooThin(d, m.route), rest = am ? Math.min(cell, turned) : 0, each = pace + rest, again = shop.repairs * REPAIR.days * by(floor, 'd.repair') + shop.scrapped * (each + 1) + (shop.burst + shop.stretched) * (each + 3), made = m.proof ? 'proof' : m.look !== 'none' ? 'look' : am ? am.last : 'case', cut = d.joint === 'thread' || d.joint === 'pins' ? JOINT.days[0] + JOINT.days[1] * n * (d.caseOd / 200) ** 2 : 0, core = coreOf(d), steps = stepsIn(d), held = d.mount && HELD[d.mount.kind], lining = LINING[d.insul ?? 'epdm'] ?? LINING.epdm; // after a burst on the rig someone has to find out why; `cut`: the thread in the case, or the holes for the pins
@@ -71,7 +72,7 @@ export interface Plan { make: Make; qty: number; cost: number; bill: Bill; days:
 export interface PlanOptions { n?: number; impulse?: number }
 const times = (s: Shop, k: number): Shop => ({ repairs: s.repairs * k, scrapped: s.scrapped * k, burst: s.burst * k, stretched: s.stretched * k, recast: s.recast * k });
 export function plan(d: MotorDesign, b: Basis, mass: Masses, qty: number, o: PlanOptions = {}): Plan {
-  const make = makeOf(d), risk = robustness(d, b, { ...o, lots: o.n === undefined }), shop = times(risk.shop, qty), bill = billOf(d, mass, b.charge, qty, shop, b.floor), { slots, days } = schedule(stepsOf(d, qty, shop, b.floor)), all = risk.lost + risk.short + risk.undelivered, batch = risk.lots ? { lost: lostIn(risk.lots.all, qty), any: lostOver(risk.lots.all, qty) } : { lost: all * qty, any: 1 - (1 - Math.min(1, all)) ** qty }; // a quick estimate with fewer motors takes every motor for itself
+  const make = makeOf(d), risk = robustness(d, b, { ...o, lots: o.n === undefined }), shop = times(risk.shop, qty), bill = billOf(d, mass, b.charge, qty, shop, b.floor), { slots, days } = schedule(stepsOf(d, qty, shop, b.floor)), all = risk.lost + risk.short + risk.undelivered, lot = Math.max(1, Math.round(perLine(qty))), batch = risk.lots ? { lost: lostIn(risk.lots.all, qty), any: lostOver(risk.lots.all, lot, 0, 1) } : { lost: all * qty, any: 1 - (1 - Math.min(1, all)) ** lot }; // any: the chance to lose a motor in one lot, the motors of one line. For the whole batch of version 8 that chance is near 1 for every design, and says nothing // a quick estimate with fewer motors takes every motor for itself
   return { make, qty, cost: bill.one, bill, days, slots, risk, ...batch, missed: missedBy(d, undefined, b.floor), critical: criticalFlaw(d, b), long: criticalFlaw(d, b, longShape(make)), leaves: proofLeaves(d, b), warnings: warningsOf(d, b) };
 }
 /** What an engineer would say about this choice, in plain words. Nothing here depends on luck. */
@@ -108,7 +109,7 @@ export function optionsOf(d: MotorDesign, b: Basis, mass: Masses, qty: number, w
 /** `reports`: what the shop says about the batch. It holds nothing that nobody looked for. `extra`: £ and days on top of a batch in which nothing was done again. */
 export interface Batch { units: Unit[]; delivered: number; shop: Shop; bill: Bill; slots: Slot[]; days: number; extra: { cost: number; days: number }; reports: string[] }
 export function manufacture(d: MotorDesign, b: Basis, mass: Masses, seed: number, qty: number): Batch {
-  const units = Array.from({ length: qty }, (_, i) => makeUnit(d, b, seed, i)), shop = noShop(); for (const u of units) for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k];
+  const units = Array.from({ length: qty }, (_, i) => makeUnit(d, b, seed, i, undefined, lineOf(i, qty))), shop = noShop(); /* each line casts from a lot of its own */ for (const u of units) for (const k of Object.keys(shop) as (keyof Shop)[]) shop[k] += u.shop[k];
   const bill = billOf(d, mass, b.charge, qty, shop, b.floor), { slots, days } = schedule(stepsOf(d, qty, shop, b.floor)); return { units, delivered: units.filter((u) => u.delivered).length, shop, bill, slots, days, extra: { cost: bill.rework, days: days - schedule(stepsOf(d, qty, undefined, b.floor)).days }, reports: reportsOf(d, b, units, shop) };
 }
 function reportsOf(d: MotorDesign, b: Basis, units: Unit[], shop: Shop): string[] {
