@@ -126,7 +126,7 @@ export const CLOSURES: Record<string, ClosureStock> = {
 };
 /** O-ring rubbers, with the usual temperature range of a static seal (typical values, not a limit for a real seal). `code`: the compound of the O-ring page that the range is from. */
 export const SEALS: Record<string, Stock & { min: number; max: number; color: number; code?: string }> = {
-  fkm: { name: 'FKM (Viton)', min: -20, max: 200, color: 0x7a4a2c }, epdm: { name: 'EPDM', min: -45, max: 150, color: 0x5b3f8f }, nbr: { name: 'Nitrile (NBR)', min: -30, max: 100, color: 0x23262a }, vmq: { name: 'Silicone (VMQ)', min: -55, max: 230, color: 0xd8432a },
+  fkm: { name: 'FKM (Viton)', code: 'FKM', min: -20, max: 200, color: 0x7a4a2c }, epdm: { name: 'EPDM', code: 'EPDM', min: -50, max: 150, color: 0x5b3f8f }, nbr: { name: 'Nitrile (NBR)', code: 'NBR', min: -34, max: 100, color: 0x23262a }, vmq: { name: 'Silicone (VMQ)', code: 'VMQ', min: -54, max: 204, color: 0xd8432a },
   hnbr: { name: 'HNBR (hydrogenated nitrile)', code: 'HNBR', min: -30, max: 150, color: 0x2f5b46 }, fvmq: { name: 'Fluorosilicone (FVMQ)', code: 'FVMQ', min: -60, max: 175, color: 0x3f6fa8 }, ffkm: { name: 'Perfluoroelastomer (FFKM)', code: 'FFKM', min: -15, max: 275, color: 0x16181a },
 };
 /** Tensile stress area of coarse metric threads, mm², and the strength of the bolt classes, MPa (ISO 898-1). */

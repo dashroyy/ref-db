@@ -1,6 +1,7 @@
 // Rocket Engineer Simulator: a motor to design in the studio and to fire on the range, to judge the graphics and the ideas before the
 // game is built. Step 0 of docs/game-plan.md. The page is src/pages/game/index.astro.
 import './swapcompany.ts'; // first: a company that the player chose to load is put into the store before anything reads it
+import { reqIdOf } from '../lib/game/contractwords.ts';
 import { NO_RUSH, sameName, sayLimit } from '../lib/game/linenames.ts';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -14,7 +15,7 @@ import { makeStudio, studioEnvironment, turbo, type FlowOf } from './studio.ts';
 import { makeWearView } from './wearview.ts';
 import { makeStress } from './stress.ts';
 import { SENSOR, VIEW_ID, applyView, coolSpan, iron, onScale, scaleAt, type View } from './views.ts';
-import { SURFACES, emissivity, reads } from '../lib/game/radiate.ts';
+import { emissivity, reads, seenAs } from '../lib/game/radiate.ts';
 import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, icon, label } from './icons.ts';
 import { makeCube } from './cube.ts';
@@ -93,7 +94,7 @@ import { makeMaking } from './makepage.ts';
 import { makeHallView } from './hall/view.ts';
 import { makeOf } from '../lib/game/make.ts';
 import { QTY, knownPlan, planOf, termsOf } from '../lib/game/making.ts';
-import { deliverBlue, keyToPress, lostOf, sentAt } from '../lib/game/path.ts';
+import { afterFirst, deliverBlue, keyToPress, lostOf, sentAt } from '../lib/game/path.ts';
 import { termsFor } from '../lib/game/helper.ts';
 import type { BurnBack } from '../lib/grain.ts';
 import { LOOK_MOTOR, P_AMB, caseRi, closureOf, coneOf, fire, frameAt, grainOd, insertOf, insulOf, isPlain, liningOd, metalOf, propOf, sealOf, segmentsOf, strengths, threadLength, type Weak, type Firing, type FiringConditions, type Frame, type MotorDesign } from '../lib/game/motor.ts';
@@ -647,15 +648,15 @@ function start() {
   const irChoice = () => {
     const pick = h('select', { 'aria-label': 'Shown by the infrared camera' }, ...([['', 'Temperature'], ['1', 'What the camera reads']] as const).map(([v, n]) => h('option', { value: v, selected: !!v === asRead }, n))); pick.onchange = () => { asRead = !!pick.value; legend(); wake(20); };
     if (!asRead) return h('div', { className: 'ir' }, pick); const set = h('input', { type: 'text', id: 'ir-e', inputMode: 'decimal', autocomplete: 'off', value: camE.toFixed(2) }); set.onchange = () => { const v = Number(set.value.replace(',', '.')); if (set.value.trim() && Number.isFinite(v)) camE = Math.min(1, Math.max(0.1, v)); set.value = camE.toFixed(2); wake(20); };
-    return h('div', { className: 'ir' }, pick, h('label', { htmlFor: 'ir-e' }, 'Emissivity set'), set, h('p', {}, 'Bare metal sends out little heat and mirrors what is round it, so it reads wrong. Paint and carbon read nearly right. ', h('a', { href: `${site}motor/transient-thermal/#what-an-infrared-camera-reads`, target: '_blank', rel: 'noopener' }, 'Emissivity')));
+    return h('div', { className: 'ir' }, pick, h('label', { htmlFor: 'ir-e' }, 'Emissivity set'), set, h('p', {}, 'A shiny case can be hot and look cold: bare metal sends out little heat and mirrors the cold things round it. Paint and carbon tell nearly the truth. A rough printed skin lies between. ', h('a', { href: `${site}motor/transient-thermal/#what-an-infrared-camera-reads`, target: '_blank', rel: 'noopener' }, 'Emissivity')));
   };
   /** What the infrared picture holds at the place under the pointer. */
   const irAt = (name: string, hit: THREE.Intersection): string => {
     if (hit.object.userData.part === 'grid') return `${name}: its glow is drawn. No model calculates how hot it gets.`;
-    const F = (mode === 'studio' ? studio : range).field, m = hit.object as THREE.Mesh, has = m.userData.part === 'charge' ? 'charge' : F.stuff.get((m.userData.plain ?? m.material) as THREE.Material); if (!has) return ''; const [T, top] = F.at(m.worldToLocal(hit.point.clone()), has), e = emissivity(SURFACES[F.skins[has].skin], 'camera', top);
-    return `${name}: ${deg(Math.round(T))}, reads ${deg(Math.round(reads(T, e, camE)))} with ${camE.toFixed(2)} set, emissivity ${e.toFixed(2)}, ${SURFACES[F.skins[has].skin].name.toLowerCase()}`;
+    const F = (mode === 'studio' ? studio : range).field, m = hit.object as THREE.Mesh, has = m.userData.part === 'charge' ? 'charge' : F.stuff.get((m.userData.plain ?? m.material) as THREE.Material); if (!has) return ''; const part = m.userData.part as string | undefined, [T, top] = F.at(m.worldToLocal(hit.point.clone()), has, part), s = F.skins[has].surface, e = emissivity(s, 'camera', top), why = seenAs(e), still = part === 'plug' || part === 'charge';
+    return `${name}, ${s.name.replace(/^[A-Z](?=[a-z]+[ ,-]|[a-z]+$)/, (c) => (s.name.startsWith('Inconel') ? c : c.toLowerCase()))}: ${deg(Math.round(T))}${still ? ' as before the firing, for the model leaves its heating out' : ''}, reads ${deg(Math.round(reads(T, e, camE)))} (emissivity ${e.toFixed(2)}, ${camE.toFixed(2)} set).${why ? ` ${why}.` : ''}`;
   };
-  const irTold = { studio: true, range: false }; // whether the words of the infrared camera are open
+  const irTold = { studio: !phone(), range: false }; // whether the words of the infrared camera are open
   const legend = () => {
     const box = $('legend'); box.hidden = true; const Q5 = [0, 0.25, 0.5, 0.75, 1]; /** The key of a plot: its name, what is shown for which case, the colours with their numbers from low to high, and a note. */
     const put = (title: string, of: string, scale: ((x: number) => number[]) | null, ends: string[], note: string, ...more: Node[]) => { box.hidden = false; box.replaceChildren(h('b', {}, title), ...(of ? [h('div', { className: 'case' }, of)] : []), ...(scale ? [h('div', { className: 'plot-key' }, h('div', { className: 'bar' }), h('div', { className: 'ends' }, ...ends.map((e) => h('span', {}, e))))] : []), h('small', { id: 'l-note' }, note), ...more); if (scale) (box.querySelector('.bar') as HTMLElement).style.setProperty('--steps', steps(scale)); };
@@ -867,7 +868,7 @@ function start() {
   /** Over the Fire button, until the call is locked: which lines the design misses, each with its way there. */
   const warnCall = () => { const box = $('call-warn'), r = panel.checked ? panel.review() : null, miss = r && panel.missed(), w = warnOf(miss, r?.checks.length ?? 0, warned === D), key = JSON.stringify([w, miss?.map((c) => [c.key, c.value])]); box.hidden = !w; label($('b-fire'), counting() ? 'Fire now' : (w?.fire ?? 'Fire the first motor')); $('b-fire').classList.toggle('wary', !!miss?.length); if (box.dataset.state === key) return; box.dataset.state = key; box.replaceChildren(...(w ? [h('h3', {}, w.title), ...(miss ? [missedList(miss)] : []), h('p', {}, w.text), ...(miss ? [] : [h('button', { type: 'button', textContent: 'Check it now', onclick: () => { cue(panel.review().pass ? 'pass' : 'fail'); tellCall(); $(panel.misses ? 'call-warn' : 'b-fire').focus({ preventScroll: true }); } })])] : [])); };
   /** The lines that a check found missing. Each name leads to its line on the card of the order. */
-  const missedList = (miss: Review['checks']) => h('div', {}, missedRows(miss), ...[burstIn(panel.review())].flatMap((b) => (b ? [h('p', {}, b.says)] : []))), missedRows = (miss: Review['checks']) => h('ul', { className: 'missed' }, ...miss.map((c) => h('li', {}, h('button', { type: 'button', className: 'textual', textContent: c.label, title: 'Goes to this line of the contract', onclick: () => toLine(c.key) }), h('span', { className: 'n' }, c.value, h('small', {}, sayLimit(c.limit)))))), toLine = (key: string) => { go('studio'); panel.toLine(key); };
+  const reqs = () => reqIdOf(panel.order), missedList = (miss: Review['checks']) => h('div', {}, missedRows(miss), ...[burstIn(panel.review())].flatMap((b) => (b ? [h('p', {}, b.says)] : []))), missedRows = (miss: Review['checks']) => h('ul', { className: 'missed' }, ...miss.map((c) => h('li', {}, h('button', { type: 'button', className: 'textual', textContent: `${reqs().get(c.key) ?? ''} ${c.label}`.trim(), title: 'Goes to this line of the contract', onclick: () => toLine(c.key) }), h('span', { className: 'n' }, c.value, h('small', {}, sayLimit(c.limit)))))), toLine = (key: string) => { go('studio'); panel.toLine(key); };
   /** Where Enter goes from a box: to the next empty one, and from a box that is filled also back to one before it. After that to the Fire button, which it never presses. */
   const nextBox = (id: string) => { const all = boxes.map(([k]) => k), i = all.indexOf(id), empty = (k: string) => !readCall($<HTMLInputElement>(k).value); return all.slice(i + 1).find(empty) ?? (empty(id) ? null : all.slice(0, i).find(empty)) ?? 'b-fire'; };
   /** What the gauges read of the first motor of the design on the desk, once it was fired. */
@@ -934,7 +935,8 @@ function start() {
     // a motor that is far from its drawing is looked into: that is not the fault of the call, and no scatter. Which cause it was is not told before the batch
     const out = f.burst ? null : taken!.far, far = out ? [h('p', {}, h('b', {}, 'This motor is not like its drawing. '), `${sayFar(out, u.tempC)} ${sayKinds(out)} ${ended ? 'The batch report says what it was.' : 'A test engineer would look into this motor first. The batch report will say what it was.'}`)] : [];
     const asDrawn = c?.drawn && c.was.peak === taken!.report.peak.v ? ' It counts against the motor as you drew it, because this one had a fault from the shop.' : '';
-    const on = h('button', { type: 'button', className: ended || (end === 'good' && !(panel.checked && !panel.review().pass)) ? 'main' : '', textContent: ended ? 'Back to the batch' : l.order.qty === 1 ? 'Deliver the motor' : `Deliver the batch of ${l.order.qty}`, onclick: () => deliver() }), back = redesign('Change the design', more && !open_ ? more.part : 'motor'); if (story && !ended) rack.knows(l, u.i); back.className = on.className ? '' : 'main';
+    const oddsNow = () => { const p = panel.misses === 0 ? knownPlan(D, batchOf()) : undefined; return p ? lostOf(D, p) : null; }; /* as the strip has them */
+    const on = h('button', { type: 'button', className: ended || afterFirst({ held: end === 'good' || end === 'short', pass: !(panel.checked && !panel.review().pass), back: oddsNow()?.back }) === 'deliver' ? 'main' : '', textContent: ended ? 'Back to the batch' : l.order.qty === 1 ? 'Deliver the motor' : `Deliver the batch of ${l.order.qty}`, onclick: () => deliver() }), back = redesign('Change the design', more && !open_ ? more.part : 'motor'); if (story && !ended) rack.knows(l, u.i); back.className = on.className ? '' : 'main';
     verdict(watched === null ? name : `Motor ${i}: ${name.toLowerCase()}`, `${watched === null ? '' : `Fired at ${degrees(u.tempC)}. `}${was}${end === 'good' ? heatSays : end === 'short' ? ` ${shortStory(l, u)[0]}${heatSays}` : end === 'burned' ? heatSays || ' The case was lost to the heat.' : ''}${cold()}`, ...far, ...(watched === null && c ? [h('p', {}, 'Your call is worth ', h('b', {}, `${c.points.toFixed(0)} of 100 points`), `. It was locked at the first firing of this contract.${asDrawn}`)] : []),
       ...(open_ ? [h('p', {}, h('b', {}, 'Its cause is still open. '), 'The evidence lies in the report of the batch. Name the cause there, or let the report tell it.')] : []),
       ...(story ? [...storyNodes({ ...story, what: story.what.filter((w) => !w.startsWith('It burst')) }, site, true), ...(thin ? [h('p', {}, sayWhy(more!, true, l.order.burstFactor))] : [])] : []), h('div', { className: 'row' }, on, back));
@@ -948,7 +950,7 @@ function start() {
     sound.still(); if (rack.holds(lot())) { if (counting()) clear(); /* or it would go on without its siren when the player comes back */ return rack.show(); } const r = panel.review(), o = panel.order, who = CUSTOMERS[o.customer as CustomerKey].name; clear();
     if (!r.pass) { // a gate: nothing is made, and nothing is scored
       cue('fail');
-      const miss = panel.missed(); return verdict('Not ready to deliver', `${who} takes only a motor that does all that the contract asks. This one misses ${miss.length === 1 ? 'one' : miss.length} of ${r.checks.length}, so the batch is not made and there is no score yet.`, missedList(miss), h('div', { className: 'row' }, h('button', { type: 'button', className: 'main', textContent: miss.length === 1 ? 'Go to the missed line' : 'Go to the first missed line', onclick: () => toLine(miss[0].key) }), h('button', { type: 'button', textContent: 'Back to the design', onclick: () => go('studio') })));
+      const miss = panel.missed(); return verdict('Not ready to deliver', `${who} takes only a motor that meets every requirement. This one misses ${miss.length === 1 ? 'one' : miss.length} of the ${r.checks.length} that a check covers, so the batch is not made and there is no score yet.`, missedList(miss), h('div', { className: 'row' }, h('button', { type: 'button', className: 'main', textContent: miss.length === 1 ? 'Go to the missed line' : 'Go to the first missed line', onclick: () => toLine(miss[0].key) }), h('button', { type: 'button', textContent: 'Back to the design', onclick: () => go('studio') })));
     }
     const bid = panel.bid(), points = panel.call?.points ?? 0, batch = lot(), own = D, back = bb, side = { ...bid, d: own, r, plan: planOf(own, back, batchOf()), basis: batch.basis }; pending = ''; // the design as it was delivered: the player can change it while the motors are still being fired
     rack.run(batch, (all) => {

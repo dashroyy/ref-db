@@ -66,7 +66,7 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
           <label>Section size (mm)<input name="dd" type="number" min="1" step="any" value="10" /></label>
           <label>Reliability<select name="rl">{RELIABILITY.map((x) => <option value={x.key} selected={x.key === '50'}>{x.name}</option>)}</select></label>
         </div>
-        <p class="hint">Strengths are scaled to the design temperature with a family-typical curve, and the fatigue strength is estimated from the ultimate (metals only). Both are screening values.</p>
+        <p class="hint">Strengths are scaled to the design temperature with the curve of the alloy or of its family, and the fatigue strength is estimated from the ultimate (metals only). Both are screening values.</p>
       </fieldset>
     </form>
     <div class="mc-plot">
@@ -364,7 +364,7 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
         <span class="mc-idx">${idx && v !== undefined ? `#${pos + 1} · M = ${fmt(v)}` : ''}</span>
         <p class="mc-sum">${m.summary}. ${m.spec}</p>
         ${DOMAINS[m.name] ? `<p class="mc-sum mc-dom"><b>${DOMAINS[m.name][0]}.</b> ${DOMAINS[m.name][1]}</p>` : ''}
-        <p class="mc-props">${['density', 'yield', 'uts', 'fatigue', 'E', 'kic', 'tmax', 'cte', 'k'].map(p).filter(Boolean).join('')}${(m as any).retention !== undefined && (m as any).retention < 1 ? `<span>strengths at ${field('T').value} °C: ${Math.round(100 * (m as any).retention)}% of room temperature</span>` : ''}${m.weldable ? '<span>weldable</span>' : ''}${m.kicIsFamilyDefault ? '<span>K<sub>IC</sub> is a family default</span>' : ''}</p>
+        <p class="mc-props">${['density', 'yield', 'uts', 'fatigue', 'E', 'kic', 'tmax', 'cte', 'k'].map(p).filter(Boolean).join('')}${(m as any).retention !== undefined && (m as any).retention < 1 ? `<span>at ${field('T').value} °C: ${Math.round(100 * (m as any).yieldRetention)}% of the yield and ${Math.round(100 * (m as any).retention)}% of the ultimate at room temperature</span>` : ''}${m.weldable ? '<span>weldable</span>' : ''}${m.kicIsFamilyDefault ? '<span>K<sub>IC</sub> is a family default</span>' : ''}</p>
       </div>`;
     }
 

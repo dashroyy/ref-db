@@ -15,9 +15,15 @@ export interface Change {
   side?: 'unsafe' | 'safe';
 }
 
-const J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
+const J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: J2, pages: ['motor/transient-thermal'], title: 'Emissivity of bare metals and of graphite for an infrared camera',
+    before: 'The table gave 0.14 for steel, 0.15 for Inconel, 0.25 for titanium and 0.85 for graphite. The values for Inconel, titanium and graphite had no source, and every metal counted as machined.',
+    now: '0.21 for turned steel, stainless steel and Inconel, 0.15 for titanium and 0.83 for graphite, each with its source. New rows give coated aluminium and magnesium, dark steel, molybdenum, wound fibre and fine-grained graphite. Rolled sheet has about 0.8 times the value of a turned surface, and a printed skin about 1.5 times.' },
+  { date: J2, pages: ['materials/allowables', 'materials/selection', 'motor/insulation'], title: 'Strength of hot stainless steel, aluminium and nickel alloys',
+    before: 'Two calculators had different curves with no source. For stainless steel at 300 °C, Design allowables kept 65% of the strength and the material chart 85%. For aluminium at 200 °C, they kept 42% and 50%. 2219 and 6061 had the curve of 7075, and 17-4PH had that of the annealed stainless steels.',
+    now: 'One table for both, with a source and a time at temperature for each curve. Annealed stainless steel at 300 °C keeps 80% of its ultimate strength and 62% of its yield, and 17-4PH keeps 85% of its ultimate strength. At 200 °C, 7075-T6 keeps 52%, 2219 66% and 6061-T6 77%. Inconel 718 and A286 have their own curves, and at 760 °C they keep 51% and 39%, where the calculator gave 65%.' },
   { date: J1, pages: ['materials/trade-study'], title: 'Ports compared at the same peak pressure, with a throat that waits before it wears',
     before: 'The throats wore from the first moment, at a rate from one formula. With one throat for all, the slotted motor ran at 11.1 MPa. At the same peak the star had a throat of 42.6 mm, the slotted port led by 0.5%, and the round bore acted for 7.6 s.',
     now: 'A graphite throat stays as it was drawn until its surface is hot, so a throat for the same peak is wider: 43.1 mm for the star. The slotted motor runs at 10.7 MPa with the throat of the others. At the same peak it leads by 0.8%, the three ports are equal within 1%, and the round bore acts for 7.7 s. No verdict of the page changes.' },
