@@ -6108,7 +6108,9 @@ export function seat(p: number[]): State {
 // The throat insert of the illustrative 50 mm throat of the 300 mm motor's nozzle, as a long cylinder of bulk graphite
 // with a 20 mm wall. The gas heats the bore at 2800 °C with h = 20 kW/m²·K, for illustration only, for the 8.7 s burn of
 // the nozzle example. The outside is adiabatic, against an insulating backup. The properties are constant: those of
-// "Bulk graphite (ATJ / POCO)" in src/data/materials.json (tests/explainer.test.ts checks them), with ν = 0.2. Implicit
+// "Bulk graphite (ATJ)" in src/data/materials.json (tests/explainer.test.ts checks them), with ν = 0.2. The hoop runs along
+// the grain, so the expansion and the strength are both those along the grain (WANL-TME-956, mean expansion from 20 to
+// 1090 °C; the library has one value without a direction). `acrossGrain` has both for a block that is cut the wrong way. Implicit
 // finite volumes in r. The stresses are those of a long cylinder with free ends (Timoshenko and Goodier): at a surface,
 // the hoop stress is Eα/(1 − ν) times the mean temperature less the temperature there.
 export const INSERT = {
@@ -6119,9 +6121,10 @@ export const INSERT = {
   rho: 1750, // kg/m³
   cp: 1000, // J/kg·K: a warm mean value (the library has 710 at room temperature)
   E: 11000, // MPa
-  alpha: 4.5e-6, // 1/K
+  alpha: 3.1e-6, // 1/K: along the grain
   nu: 0.2,
-  ft: 30, // MPa: the tensile strength
+  ft: 27, // MPa: the tensile strength along the grain
+  acrossGrain: { alpha: 4.3e-6, ft: 20 },
   h: 20000, // W/m²·K
   Tg: 2800, // °C
   T0: 20, // °C
@@ -6252,7 +6255,7 @@ export function insert(p: number[]): State {
   const worst = t < tp ? sb : m.peak.s; // the most tension that the outside has had so far
   const r0 = insertZero(now.sg, m.r);
   const hold = k === 3 ? ease(seg(u, 0.1, 0.45)) : 0;
-  const crack = clamp01((worst / ft - 0.7) / 0.15);
+  const crack = clamp01((worst / ft - 0.55) / 0.1); // the place where a crack would start: it shows before the peak, which is 70% of the strength
   const s: State = {
     stat: { text: TI_TEXT[k] },
     gas: { opacity: r2(0.7 * clamp01(t / 0.05)) },

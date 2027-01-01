@@ -24,12 +24,12 @@ export function readTerms(text: string | null | undefined): Terms {
 export const termsText = (t: Terms) => JSON.stringify({ v: GENERATOR, t: Object.fromEntries(Object.entries(t).slice(-MOST_TERMS)) });
 
 /** What the customer pays on top for the design of this contract, £. A contract that stands in the books without an agreement was taken before there were any, and keeps the pay that it had. */
-export function termOf(t: Terms, c: Career, o: Pick<Order, 'code' | 'extra' | 'customer'>): number {
-  if (!DRAWN.test(o.code)) return 0; if (Object.hasOwn(t, o.code)) return t[o.code]; const at = { code: o.code, v: GENERATOR }, books = c.done.find((r) => sameOrder(r, at))?.money ?? c.back?.find((r) => sameOrder(r, at))?.money;
+export function termOf(t: Terms, c: Career, o: Pick<Order, 'code' | 'extra' | 'customer' | 'was'>): number {
+  if (!DRAWN.test(o.code)) return 0; if (o.was) return o.was.more; if (Object.hasOwn(t, o.code)) return t[o.code]; const at = { code: o.code, v: GENERATOR }, books = c.done.find((r) => sameOrder(r, at))?.money ?? c.back?.find((r) => sameOrder(r, at))?.money;
   return books ? (books.extra ?? 0) : extraOf(o, standingOf(c, o.customer as CustomerKey).level);
 }
 /** The agreements with this contract among them. The same object if it is there already, or if it is no drawn contract. */
-export const agree = (t: Terms, c: Career, o: Pick<Order, 'code' | 'extra' | 'customer'>): Terms => (!DRAWN.test(o.code) || Object.hasOwn(t, o.code) ? t : { ...t, [o.code]: termOf(t, c, o) });
+export const agree = (t: Terms, c: Career, o: Pick<Order, 'code' | 'extra' | 'customer' | 'was'>): Terms => (!DRAWN.test(o.code) || o.was || Object.hasOwn(t, o.code) ? t : { ...t, [o.code]: termOf(t, c, o) });
 
 // ---- the offer that fits ----
 

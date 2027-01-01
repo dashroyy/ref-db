@@ -4220,12 +4220,13 @@
         -1,
         "smooth"
       ],
-      "note": "KIC is 36.3 L-T, 31.9 T-L and 24.2 S-L. The producer gives a useful range from −269 to 316 °C.",
+      "note": "KIC is 36.3 L-T, 31.9 T-L and 24.2 S-L. The producer gives a useful range from −269 to 316 °C. T81 keeps 92% of its ultimate strength at 93 °C, 88% at 121, 75% at 177, 54% at 232 and 37% at 288 °C, each after half an hour.",
       "src": [
         "almg-k2219",
         "almg-j32",
         "almg-j31",
-        "almg-msfc"
+        "almg-msfc",
+        "rd-wanl2219"
       ]
     },
     "Al-Li 2090-T83": {
@@ -5432,12 +5433,13 @@
       ],
       "scc": "high",
       "sccNote": "7475-T73 is in Table I. T76 is in Table II and T6 is in Table III.",
-      "note": "The A-basis minimum is 483/407 MPa for 6 to 38 mm. KIC is 51.6 L-T, 40.7 T-L and 33.0 S-L.",
+      "note": "The A-basis minimum is 483/407 MPa for 6 to 38 mm. KIC is 51.6 L-T, 40.7 T-L and 33.0 S-L. A report for NASA has 41.8 L-T for a 32 mm plate and 40.4 for a 76 mm one (1976), so plates differ: use the value of your own plate.",
       "src": [
         "almg-k7475",
         "almg-j37",
         "almg-j31",
-        "almg-msfc"
+        "almg-msfc",
+        "rd-kaiser76"
       ]
     },
     "Al-Li 8090-T8151": {
@@ -11733,10 +11735,11 @@
     "Silicon carbide (reaction bonded, SiSiC)": {
       "form": "three-point bend",
       "basis": "typ",
-      "note": "Another producer gives 462 MPa, 125 W/m·K and a limit of 1000 °C. Grades differ in silicon content.",
+      "note": "Another producer gives 462 MPa, 125 W/m·K and a limit of 1000 °C. A third gives 320 MPa at 20 and at 1200 °C, 35 W/m·K at 1000 °C and a limit of 1500 °C. Grades differ in silicon content, so name the grade.",
       "src": [
         "cucc-kyo",
-        "cucc-coors"
+        "cucc-coors",
+        "rd-silit"
       ]
     },
     "Boron nitride hBN (hot pressed, HP)": {
@@ -11850,9 +11853,10 @@
     "Pyrolytic graphite (plate, a direction)": {
       "form": "plate, in plane (a direction), tensile",
       "basis": "typ",
-      "note": "At 538 °C conductivity is 199 W/m·K in plane and only 1.0 across. Expansion is 0.36 in plane and 22.7 across.",
+      "note": "At 538 °C conductivity is 199 W/m·K in plane and only 1.0 across. Expansion is 0.36 in plane and 22.7 across. The heat capacity rises from 921 J/kg·K cold to 2093 hot.",
       "src": [
-        "cucc-pg6086"
+        "cucc-pg6086",
+        "rd-sp8115"
       ]
     },
     "IM7/8552 carbon/epoxy UD tape (57% fibre, 0°)": {
@@ -12405,12 +12409,13 @@
       "basis": "typ",
       "el": 270,
       "hard": "Shore A 76",
-      "note": "Another GLT compound has TR10 at −30 °C. Expansion, 267 µm/m·K, is an ASTM E831 value from search text. Do not compare it with the FKM entry, which uses a different method. E is the secant value at 100% strain.",
+      "note": "Another GLT compound has TR10 at −30 °C: TR10 compares rubbers, and it is no temperature at which a seal holds. Expansion, 267 µm/m·K, is an ASTM E831 value from search text. Do not compare it with the FKM entry, which uses a different method. E is the secant value at 100% strain. Helium leak tests (SAND94-2207, Table 3): compound 19657-GLT, 9 tests, began to leak between −28 and −35 °C, −33 on average; compound V0835-75, 17 tests, between −7 and −41 °C, −31 on average. The makers rate both to −40 °C. It is rated for 1,000 h at 204 °C, and stayed tight after 2 h at 260 °C.",
       "src": [
         "comppoly-glto",
         "comppoly-glta",
         "comppoly-gltm",
-        "comppoly-parkere"
+        "comppoly-parkere",
+        "rd-sand94"
       ]
     },
     "SBR sheet (70 Shore A)": {
@@ -12474,10 +12479,98 @@
     "Inconel 718": {
       "form": "solution treated and aged",
       "basis": "typ",
-      "note": "The minimum is lower: 1276/1034 MPa along the grain for aged bar and forgings (AMS 5662 and 5663), and 1241/1034 MPa for sheet and plate (AMS 5596).",
+      "note": "The minimum is lower: 1276/1034 MPa along the grain for aged bar and forgings (AMS 5662 and 5663), and 1241/1034 MPa for sheet and plate (AMS 5596). The section size counts: 1448 MPa in a 13 mm bar and 1267 MPa in a 102 mm billet. At −253 °C the weakest of three tests across a 102 mm billet had 1668 MPa and a yield of 1339 MPa; the others had 1684 and 1726. K_IC was 126 MPa√m at 24 °C, 121 at 427 °C and 100 at 538 °C.",
       "src": [
-        "nasa-718"
-      ]
+        "nasa-718",
+        "rd-ct718",
+        "rd-han718"
+      ],
+      "comp": [
+        [
+          "Ni+Co",
+          50,
+          55
+        ],
+        [
+          "Cr",
+          17,
+          21
+        ],
+        [
+          "Nb+Ta",
+          4.75,
+          5.5
+        ],
+        [
+          "Mo",
+          2.8,
+          3.3
+        ],
+        [
+          "Ti",
+          0.6,
+          1.15
+        ],
+        [
+          "Al",
+          0.35,
+          0.8
+        ],
+        [
+          "C",
+          null,
+          0.08
+        ],
+        [
+          "Fe",
+          "bal",
+          null
+        ]
+      ],
+      "ht": "Heat to 954 to 982 °C and age, for the best strength and life when hot. Heat to 1066 °C and age, for the best toughness and for cryogenic parts.",
+      "hot": [
+        [
+          21,
+          1207,
+          1448
+        ],
+        [
+          93,
+          1172,
+          1407
+        ],
+        [
+          204,
+          1124,
+          1365
+        ],
+        [
+          316,
+          1096,
+          1344
+        ],
+        [
+          427,
+          1076,
+          1317
+        ],
+        [
+          538,
+          1069,
+          1276
+        ],
+        [
+          649,
+          1027,
+          1158
+        ],
+        [
+          760,
+          758,
+          758
+        ]
+      ],
+      "hotNote": "13 mm bar; the source gives no time at heat."
     },
     "A286 (Fe-Ni-Cr)": {
       "form": "solution treated at 982 °C and aged",
@@ -12502,8 +12595,48 @@
       "basis": "min",
       "el": 12,
       "src": [
-        "ss-ssa174"
-      ]
+        "ss-ssa174",
+        "rd-armco174",
+        "rd-srl",
+        "ss-msfc3029"
+      ],
+      "hard": "HRC 35 min",
+      "hot": [
+        [
+          24,
+          1158,
+          1200
+        ],
+        [
+          316,
+          931,
+          1007
+        ],
+        [
+          371,
+          903,
+          979
+        ],
+        [
+          427,
+          883,
+          945
+        ],
+        [
+          482,
+          814,
+          869
+        ],
+        [
+          538,
+          696,
+          731
+        ]
+      ],
+      "hotNote": "The source gives no time at heat.",
+      "scc": "moderate",
+      "sccNote": "Table II for all tempers.",
+      "note": "Typical values are 1172/1138 MPa. 1,000 h at 371 °C cut the impact energy to a sixth, so do not use it hot for long. For fasteners the limit is 316 °C."
     },
     "13-8Mo PH (H1000)": {
       "form": "bar",
@@ -12554,6 +12687,523 @@
       "note": "Annealed metal has only 241/46 MPa.",
       "src": [
         "cucc-cr134806"
+      ]
+    },
+    "Bulk graphite (ATJ)": {
+      "form": "moulded block, tension along the grain",
+      "basis": "typ",
+      "hot": [
+        [
+          20,
+          null,
+          27
+        ],
+        [
+          1720,
+          null,
+          36
+        ],
+        [
+          2390,
+          null,
+          47
+        ]
+      ],
+      "hotNote": "along the grain, without air",
+      "note": "Across the grain the strength is 20 MPa. Three kinds of specimen gave 24.7, 27.7 and 30.1 MPa along the grain, and 18.7 to 20.8 MPa across it. Mean expansion from 20 to 1090 °C: 3.1 µm/m·K along the grain and 4.3 across it. The 4.5 of this entry has no source and no direction, and it is above both. The density is 1.72 to 1.78 g/cm³.",
+      "src": [
+        "rd-atj",
+        "rd-sp8124",
+        "rd-sp8115"
+      ]
+    },
+    "Rhenium (with Ir coating)": {
+      "form": "annealed sheet",
+      "basis": "typ",
+      "el": 15,
+      "hot": [
+        [
+          20,
+          290,
+          1070
+        ],
+        [
+          800,
+          null,
+          620
+        ],
+        [
+          1200,
+          null,
+          410
+        ]
+      ],
+      "note": "The elongation is 15 to 25%. Annealed rhenium yields at little more than a quarter of its ultimate strength, and then hardens a lot.",
+      "src": [
+        "rd-re",
+        "rd-snp"
+      ]
+    },
+    "Silicone / VMQ": {
+      "form": "O-ring, static",
+      "basis": "typ",
+      "note": "In leak tests with helium, four compounds began to leak at −37, −43, −56 and −65 °C on average. Three of them did so above the cold limit of their makers, and single seals leaked from −18 °C. Strength, modulus and expansion are typical values without a source.",
+      "src": [
+        "rd-sand94",
+        "comppoly-parkere"
+      ]
+    },
+    "Zylon PBO/epoxy": {
+      "form": "one direction, 60% fibre by rule",
+      "basis": "typ",
+      "note": "Only the density has a source that was read. The strength, the stiffness and the price have none. Do not use the strength for a design without a test of your own.",
+      "src": [
+        "rd-pbo"
+      ]
+    },
+    "Silicon carbide (sintered)": {
+      "form": "bending strength",
+      "basis": "typ",
+      "note": "One producer gives 380 MPa in four-point and 550 MPa in three-point bending, 4.6 MPa√m, 430 GPa, and 126 W/m·K at 20 °C, 103 at 200 °C and 78 at 400 °C. The heat capacity is a mean value of the producer, and 1900 °C is its limit in air. In steam at 1600 °C, 0.1 MPa and 1.4 m/s the surface lost about 0.4 µm in an hour (a 24-hour test in a furnace). A throat has far more pressure and speed, and the loss grows with both, so this is no loss of a throat. No report of a firing with the loss of a silicon carbide throat was found.",
+      "src": [
+        "rd-hexoloy",
+        "rd-sp8124",
+        "rd-steam"
+      ]
+    },
+    "Glass phenolic (ablative)": {
+      "form": "glass cloth, along the warp, 20 °C",
+      "basis": "typ",
+      "note": "The strength is for a flat laminate pulled along its warp. SP-8093, Table II, gives 41 to 690 MPa by the direction of the cloth. Across the plies only the resin holds, so a tape-wrapped cone is much weaker there. The conductivity is along the warp as well: none was found across the plies. K_IC is typical, without a source.",
+      "src": [
+        "rd-sp8115",
+        "rd-sp8093"
+      ]
+    },
+    "Silica phenolic (ablative)": {
+      "form": "silica cloth, along the plies",
+      "basis": "typ",
+      "hot": [
+        [
+          24,
+          null,
+          52
+        ],
+        [
+          954,
+          null,
+          9.7
+        ]
+      ],
+      "note": "Other reports give 41 MPa, and 83 MPa along the warp (52 MPa at 399 °C). The modulus is 6 to 18 GPa in three reports. A part is accepted at 1.70 to 1.76 g/cm³.",
+      "src": [
+        "rd-cr72973",
+        "rd-sp8115",
+        "rd-cr72641",
+        "rd-sp8093",
+        "rd-sp8124"
+      ]
+    },
+    "Carbon phenolic (ablative)": {
+      "form": "carbon cloth, along the plies",
+      "basis": "min",
+      "hot": [
+        [
+          27,
+          null,
+          117
+        ],
+        [
+          93,
+          null,
+          124
+        ],
+        [
+          316,
+          null,
+          97
+        ],
+        [
+          538,
+          null,
+          41
+        ]
+      ],
+      "hotNote": "measured along the plies; nothing is left at 1093 °C",
+      "note": "The table holds measured strengths, and the property list the lower limit for acceptance. In compression the plies held 303 MPa cold and 28 MPa at 538 °C. A cheap grade broke at 47 MPa.",
+      "src": [
+        "rd-cr72973",
+        "rd-sp8115",
+        "rd-cr72641"
+      ]
+    },
+    "Mg WE43 / Elektron 43": {
+      "form": "casting, T6",
+      "basis": "typ",
+      "note": "The extruded bar is a different product from the casting: see its values in the text. Its producer has a data sheet for each.",
+      "src": [
+        "rd-lux"
+      ]
+    },
+    "AerMet 100": {
+      "form": "bar, aged at 482 °C",
+      "basis": "typ",
+      "el": 14,
+      "comp": [
+        [
+          "Co",
+          13.4,
+          13.4
+        ],
+        [
+          "Ni",
+          11.1,
+          11.1
+        ],
+        [
+          "Cr",
+          3.1,
+          3.1
+        ],
+        [
+          "Mo",
+          1.2,
+          1.2
+        ],
+        [
+          "C",
+          0.23,
+          0.23
+        ],
+        [
+          "Fe",
+          "bal",
+          null
+        ]
+      ],
+      "ht": "885 °C for 1 h, air cool, chill at −73 °C for 1 h, then age at 482 °C for 5 h.",
+      "hot": [
+        [
+          20,
+          null,
+          2041
+        ],
+        [
+          93,
+          null,
+          1939
+        ],
+        [
+          149,
+          null,
+          1857
+        ],
+        [
+          204,
+          null,
+          1796
+        ],
+        [
+          260,
+          null,
+          1735
+        ],
+        [
+          316,
+          null,
+          1694
+        ],
+        [
+          371,
+          null,
+          1633
+        ],
+        [
+          427,
+          null,
+          1592
+        ]
+      ],
+      "hotNote": "The source gives no time at heat, and the points are read from its curve.",
+      "scc": "low",
+      "sccNote": "Table III for the age at 482 °C",
+      "note": "The minimum of AMS 6532 is 1931/1620 MPa. K_IC is 126 along and 110 across the grain. The conductivity of 28 W/m·K is in doubt: a search result shows 24.8. The producer advises a limit of 427 °C.",
+      "src": [
+        "rd-cta100",
+        "rd-sato",
+        "rd-ctguide",
+        "ss-msfc3029"
+      ]
+    },
+    "Custom 465": {
+      "form": "bar, 76 to 229 mm, aged at 510 °C (H950)",
+      "basis": "typ",
+      "el": 12,
+      "hard": "HRC 49.5",
+      "note": "This producer gives 1765/1655 MPa along the grain of this bar. K_IC is 104 MPa√m at 23 °C and 58 at −54 °C: for a cold part, take H1000.",
+      "src": [
+        "rd-ct465"
+      ]
+    },
+    "Custom 465 (H1000)": {
+      "form": "bar, 76 to 229 mm, along the grain",
+      "basis": "typ",
+      "el": 14,
+      "hard": "HRC 47.5",
+      "comp": [
+        [
+          "Cr",
+          11,
+          12.5
+        ],
+        [
+          "Ni",
+          10.75,
+          11.25
+        ],
+        [
+          "Ti",
+          1.5,
+          1.8
+        ],
+        [
+          "Mo",
+          0.75,
+          1.25
+        ],
+        [
+          "Mn",
+          null,
+          0.25
+        ],
+        [
+          "Si",
+          null,
+          0.25
+        ],
+        [
+          "C",
+          null,
+          0.02
+        ],
+        [
+          "Fe",
+          "bal",
+          null
+        ]
+      ],
+      "ht": "Solution treat at 982 °C, cool, chill to −73 °C, then age at 538 °C for 4 h.",
+      "hot": [
+        [
+          23,
+          1558,
+          1620
+        ],
+        [
+          260,
+          1317,
+          1393
+        ],
+        [
+          316,
+          1289,
+          1372
+        ],
+        [
+          371,
+          1262,
+          1310
+        ],
+        [
+          427,
+          1186,
+          1227
+        ]
+      ],
+      "hotNote": "51 mm bar; the source gives no time at heat.",
+      "note": "K_IC is the lowest of three values: 120 MPa√m across the grain of a forged bar, 133 along it, and 142 in a 108 mm bar. That bar had 96 at −54 °C. After 1,000 h at 427 °C the strength is 6% higher and the impact energy is halved. The expansion is from 25 to 200 °C. A search result shows a minimum of 1517/1379 MPa. No source was found for the heat capacity.",
+      "src": [
+        "rd-ct465"
+      ]
+    },
+    "MP35N (cold worked and aged)": {
+      "form": "bar for bolts of 260 ksi (AS7468)",
+      "basis": "typ",
+      "hot": [
+        [
+          20,
+          1965,
+          2027
+        ],
+        [
+          149,
+          1758,
+          1834
+        ],
+        [
+          204,
+          1710,
+          1793
+        ],
+        [
+          260,
+          1662,
+          1744
+        ],
+        [
+          316,
+          1627,
+          1724
+        ],
+        [
+          371,
+          1586,
+          1689
+        ],
+        [
+          426,
+          1551,
+          1655
+        ]
+      ],
+      "hotNote": "22 mm bar to AMS 5845, which is stronger than the bolt; the source gives no time at heat.",
+      "note": "The bolt has 1793 MPa as its class. Bar of this strength yields at 1731 MPa, so the 1580 MPa is careful. Its shear strength stands here as 1000 MPa (145 ksi), a careful value: AS7468 was not read, and a search result shows 1034. The price is an estimate.",
+      "src": [
+        "rd-ctmp",
+        "rd-std5019"
+      ]
+    },
+    "Inconel 718 fastener, 220 ksi (NASM85604)": {
+      "form": "bolts to NASM85604 (or MIL-B-85604A)",
+      "basis": "min",
+      "note": "Shear strength 862 MPa. Standard tables give the bolts at 482 °C 79% of their strength at 20 °C; aged bar keeps 88%. No second source confirms the 79%, or the yield strength, which was seen only in a search (AMS 5962). No source was found for the price of bolts, so that field is empty; bar costs about £55/kg. Stiffness and heat values are those of bar.",
+      "src": [
+        "rd-std5019",
+        "rd-rp1228",
+        "rd-ct718"
+      ]
+    },
+    "A286 fastener, 160 ksi (NAS4003)": {
+      "form": "bolts to NAS4003",
+      "basis": "min",
+      "note": "Shear strength 655 MPa. Aged bar keeps 92% of its strength at 204 °C, 89% at 427 and 82% at 538 °C after up to 1,000 hours at heat (NASA handbook, Fig. 7.4141). A producer gives more for one bar: 99%, 95% and 90%. The yield strength was seen only in a search (AMS 5853), and no second source confirms it. Cold-worked types reach 200 ksi. No source was found for the price of bolts, so that field is empty; bar costs about £30/kg. Stiffness and heat values are those of bar.",
+      "src": [
+        "rd-std5019",
+        "rd-rp1228",
+        "rd-ct286",
+        "nasa-a286"
+      ]
+    },
+    "Ti-6Al-4V fastener, 160 ksi": {
+      "form": "bolts, up to 16 mm",
+      "basis": "min",
+      "note": "The yield strength is an estimate: 0.94 of the ultimate, as in aged bar. A search result shows a shear strength of 655 MPa, which no second source confirms. Annealed metal keeps 90% of its strength at 93 °C, 80% at 204 and 75% at 316 °C. No source was found for the price of bolts, so that field is empty; bar costs about £55/kg. Stiffness and heat values are those of bar.",
+      "src": [
+        "rd-rp1228",
+        "rd-std5019",
+        "nasa-ti64"
+      ]
+    },
+    "E-glass/epoxy (one direction)": {
+      "form": "flat plate, 57% fibre, along the fibre",
+      "basis": "typ",
+      "note": "In compression 744 MPa. The density is for 60% fibre, as in a wound wall. These are estimates: the limit, the conductivity and the heat capacity (as G10), the expansion (as S-glass) and the price (an eighth of carbon). No source was found for the ratings of corrosion and machining. A strand of the fibre has 2848 MPa.",
+      "src": [
+        "rd-sand19",
+        "rd-ppg"
+      ]
+    },
+    "50K industrial carbon/epoxy (one direction)": {
+      "form": "pultruded plate, 62% fibre, along the fibre",
+      "basis": "typ",
+      "note": "In compression 1505 MPa, across the fibres 50 MPa. Plates of lesser quality gave 1564 and 1726 MPa. The limit, the expansion and the price are estimates. No source was found for the heat values and for the ratings of corrosion and machining. A strand of the fibre has 4137 MPa and 242 GPa.",
+      "src": [
+        "rd-sand19",
+        "rd-zoltek"
+      ]
+    },
+    "Graphite-cloth phenolic (ablative)": {
+      "form": "cloth, along the warp, 20 °C",
+      "basis": "typ",
+      "hot": [
+        [
+          20,
+          null,
+          72
+        ],
+        [
+          399,
+          null,
+          52
+        ]
+      ],
+      "note": "The conductivity is across the plies: 3.96 W/m·K along them, and 1.59 across at 399 °C. The heat capacity is for 20 °C: 1633 J/kg·K at 399 °C. Across the plies it has 5.1 MPa and expands by 32 µm/m·K. The limit and the price are estimates from carbon phenolic. No source was found for the ratings of corrosion and machining.",
+      "src": [
+        "rd-sp8115",
+        "rd-sp8124",
+        "rd-d1658",
+        "rd-d3428"
+      ]
+    },
+    "Low-density carbon phenolic (ablative)": {
+      "form": "cloth, cured part",
+      "basis": "typ",
+      "note": "The test motor burned 15 s at about 2.8 MPa, and its throat was graphite. A large-booster programme wrote that such a liner wears faster than the plain one and leaves a step where the two meet: only its abstract was read (NTRS 19940012804). No source was found for strength, stiffness, expansion and the ratings of corrosion and machining: expect less strength than plain carbon phenolic. Conductivity, heat capacity, limit and price are estimates from plain carbon phenolic.",
+      "src": [
+        "rd-cr72641",
+        "rd-sp8115"
+      ]
+    },
+    "Carbon-silica phenolic (ablative)": {
+      "form": "cloth, along the plies",
+      "basis": "typ",
+      "note": "Across the plies 7.4 MPa. In compression it held 155 MPa cold, 41 at 1371 °C and 12 at 1649 °C. The heat values and the expansion were read from curves (Figs. 23 to 25), so they are rounded. Conductivity at 20 °C: 0.9 W/m·K across the plies and 0.8 along them; the char has 1.1 across and 5.3 along at about 1340 °C. Heat capacity: 1000 J/kg·K at 20 °C, 1420 at 200 °C, and 1670 for the char at 1600 °C. Expansion: 11 µm/m·K is the mean from 35 to 240 °C along the plies; across them it grew by 0.67% up to 170 °C. The price is an estimate. No source was found for the limit and the ratings of corrosion and machining, so those fields are empty.",
+      "src": [
+        "rd-cr72973",
+        "rd-cr72641"
+      ]
+    },
+    "Nylon phenolic (ablative)": {
+      "form": "moulded, 20 °C",
+      "basis": "typ",
+      "note": "The strength is 17 to 30 MPa by the type. No source was found for stiffness, expansion, limit, price and the ratings of corrosion and machining, so those fields are empty.",
+      "src": [
+        "rd-sp8093",
+        "rd-d1658",
+        "rd-d3428"
+      ]
+    },
+    "W-25Re (tungsten-rhenium)": {
+      "form": "annealed",
+      "basis": "typ",
+      "el": 20,
+      "melt": [
+        3050,
+        3050
+      ],
+      "comp": [
+        [
+          "Re",
+          25,
+          25
+        ],
+        [
+          "W",
+          "bal",
+          null
+        ]
+      ],
+      "note": "The expansion is at 500 °C; at 1000 °C it is 5.04. Search results show 228 MPa at 1650 °C and a ductile metal from −100 to 25 °C upwards. No source was found for the yield strength, the conductivity, the limit, the price and the ratings of corrosion and machining, so those fields are empty.",
+      "src": [
+        "rd-wre"
+      ]
+    },
+    "Flexible graphite sheet": {
+      "form": "sheet, one layer, grade with an oxidation inhibitor",
+      "basis": "typ",
+      "note": "A pressure of 35 MPa squeezes it by 43%. No source was found for stiffness, toughness, heat values, price and the ratings of corrosion and machining, so those fields are empty.",
+      "src": [
+        "rd-gtb"
       ]
     }
   },
@@ -14174,6 +14824,150 @@
     "tiref-am4902": {
       "t": "Aircraft Materials, titanium Grade 2, AMS 4902 (search result text only)",
       "u": "https://aircraftmaterials.com/data/titanium/cpgr2.html"
+    },
+    "rd-atj": {
+      "t": "Westinghouse WANL-TME-956, Properties of ATJ graphite (1964), OSTI 4211375",
+      "u": "https://www.osti.gov/biblio/4211375"
+    },
+    "rd-sp8124": {
+      "t": "NASA SP-8124, Liquid rocket engine self-cooled combustion chambers (1977), NTRS 19780013268",
+      "u": "https://ntrs.nasa.gov/citations/19780013268"
+    },
+    "rd-sp8115": {
+      "t": "NASA SP-8115, Solid rocket motor nozzles (1975), Tables II and III, NTRS 19760013126",
+      "u": "https://ntrs.nasa.gov/citations/19760013126"
+    },
+    "rd-sp8093": {
+      "t": "NASA SP-8093, Solid rocket motor internal insulation (1976), Tables I and II, NTRS 19770023227",
+      "u": "https://ntrs.nasa.gov/citations/19770023227"
+    },
+    "rd-cr72973": {
+      "t": "NASA CR-72973, Low-cost ablative nozzles (1971), Tables 10 and 23 to 43, Figs. 23 to 25, NTRS 19710026641",
+      "u": "https://ntrs.nasa.gov/citations/19710026641"
+    },
+    "rd-cr72641": {
+      "t": "NASA CR-72641, Development of low cost ablative nozzles (1970), Vol. I, NTRS 19700010530",
+      "u": "https://ntrs.nasa.gov/citations/19700010530"
+    },
+    "rd-re": {
+      "t": "Rhenium Alloys, Inc., property table of annealed rhenium",
+      "u": "https://rhenium.com/wp-content/uploads/properties_tables/Rhenium_Annealed_Properties.pdf"
+    },
+    "rd-snp": {
+      "t": "NASA SNP-HDBK-0008, Space Nuclear Propulsion Material Property Handbook, Rev. 2.1 (2023), NTRS 20240004217",
+      "u": "https://ntrs.nasa.gov/citations/20240004217"
+    },
+    "rd-pbo": {
+      "t": "Converting PBO fibers into carbon fibers (2019), density of the bought fibre, OSTI 1580648",
+      "u": "https://www.osti.gov/biblio/1580648"
+    },
+    "rd-silit": {
+      "t": "Saint-Gobain, Silit SKD H reaction-bonded silicon carbide, data sheet",
+      "u": "https://www.ceramicsrefractories.saint-gobain.com/fr/files/4711/view"
+    },
+    "rd-hexoloy": {
+      "t": "Saint-Gobain, Hexoloy SA sintered silicon carbide, technical data (form B-1045, 2012)",
+      "u": "https://www.ceramicsrefractories.saint-gobain.com/de/files/4731/view"
+    },
+    "rd-steam": {
+      "t": "Mouche and Terrani (ORNL), Steam pressure and velocity effects on high-temperature SiC oxidation (2019), OSTI 1649587",
+      "u": "https://www.osti.gov/biblio/1649587"
+    },
+    "rd-kaiser76": {
+      "t": "Kaiser CFT RR 76-32 for NASA (1976), toughness of 7475 and other plates, NTRS 19770019328",
+      "u": "https://ntrs.nasa.gov/citations/19770019328"
+    },
+    "rd-sand94": {
+      "t": "Sandia SAND94-2207, Performance testing of elastomeric seal materials under low and high temperature conditions (2000), OSTI 756442",
+      "u": "https://www.osti.gov/biblio/756442"
+    },
+    "rd-lux": {
+      "t": "Luxfer MEL, Datasheet 490, Elektron 43 extruded products",
+      "u": "https://www.luxfermeltechnologies.com/wp-content/uploads/2026/05/DS-490-Elektron-43-0526.pdf"
+    },
+    "rd-srl": {
+      "t": "Capeletti, Savannah River Laboratory DP-MS-75-88, fracture toughness of 17-4 PH, OSTI 7148791",
+      "u": "https://www.osti.gov/servlets/purl/7148791"
+    },
+    "rd-armco174": {
+      "t": "ARMCO 17-4 PH product data bulletin, Tables 2, 3 and 10",
+      "u": "https://www.aksteel.nl/files/downloads/clf_datasheet_armco_17-4_ph_pdb_euro_102022_89.pdf"
+    },
+    "rd-armco138": {
+      "t": "ARMCO PH 13-8 Mo product data bulletin, Tables 2, 3, 10 and 15",
+      "u": "https://www.aksteel.nl/files/downloads/clf_productdata__armco_ph_13-8_mo_pdb_euro_final_102022_95.pdf"
+    },
+    "rd-cta100": {
+      "t": "Carpenter, AerMet 100 data sheet",
+      "u": "https://www.carpentertechnology.com/hubfs/Data%20Sheets/AerMet100.pdf"
+    },
+    "rd-ctguide": {
+      "t": "Carpenter, Guide to Selecting Specialty Alloys",
+      "u": "https://www.carpentertechnology.com/hubfs/PDFs/carpenterguidetoselecting.pdf"
+    },
+    "rd-sato": {
+      "t": "Sato, toughness of ultrahigh strength steel, Table 1.5, OSTI 803864",
+      "u": "https://www.osti.gov/servlets/purl/803864"
+    },
+    "rd-ct465": {
+      "t": "Carpenter, Custom 465 data sheet",
+      "u": "https://www.carpentertechnology.com/hubfs/Data%20Sheets/Custom_465_Datasheet.pdf"
+    },
+    "rd-ct718": {
+      "t": "Carpenter, 718 data sheet",
+      "u": "https://www.carpentertechnology.com/hubfs/7407324/Material%20Saftey%20Data%20Sheets/718.pdf"
+    },
+    "rd-han718": {
+      "t": "Alloy 718, tensile strength and fracture toughness after two heat treatments, OSTI 6390876",
+      "u": "https://www.osti.gov/servlets/purl/6390876"
+    },
+    "rd-wanl2219": {
+      "t": "Westinghouse WANL-TME-1956 (1969), strength of 2219 when hot, from MIL-HDBK-5A, OSTI 4227192",
+      "u": "https://www.osti.gov/servlets/purl/4227192"
+    },
+    "rd-std5019": {
+      "t": "NASA-STD-5019A, fasteners of low fracture risk: the list of alloys and specifications",
+      "u": "https://standards.nasa.gov/"
+    },
+    "rd-rp1228": {
+      "t": "NASA RP-1228 (1990), Fastener Design Manual, Tables I and II",
+      "u": "https://engineeringlibrary.org/reference/fastener-design-criteria-nasa"
+    },
+    "rd-ct286": {
+      "t": "Carpenter, A-286 data sheet",
+      "u": "https://www.carpentertechnology.com/hubfs/7407324/Material%20Saftey%20Data%20Sheets/A-286.pdf"
+    },
+    "rd-ctmp": {
+      "t": "Carpenter, MP35N data sheet",
+      "u": "https://www.carpentertechnology.com/hubfs/7407324/Material%20Saftey%20Data%20Sheets/MP35N.pdf"
+    },
+    "rd-sand19": {
+      "t": "Sandia SAND2019-14173, Optimized carbon fiber composites in wind turbine blade design (2019), OSTI 1592956",
+      "u": "https://www.osti.gov/biblio/1592956"
+    },
+    "rd-ppg": {
+      "t": "PPG, Hexagon Lincoln and PNNL, High-strength fiber glass for hydrogen storage, final report (2017), OSTI 1361198",
+      "u": "https://www.osti.gov/biblio/1361198"
+    },
+    "rd-zoltek": {
+      "t": "Zoltek, PX35 continuous tow, data sheet",
+      "u": "https://zoltek.com/wp-content/uploads/TDS_PX35_Continuious_Tow-1.pdf"
+    },
+    "rd-d1658": {
+      "t": "NASA TN D-1658, twelve nozzle materials fired (1963), NTRS 19630003055",
+      "u": "https://ntrs.nasa.gov/citations/19630003055"
+    },
+    "rd-d3428": {
+      "t": "NASA TN D-3428, nozzle materials behind three gases (1966), NTRS 19660015713",
+      "u": "https://ntrs.nasa.gov/citations/19660015713"
+    },
+    "rd-wre": {
+      "t": "Rhenium Alloys, Inc., property table of tungsten-rhenium alloys",
+      "u": "https://rhenium.com/wp-content/uploads/properties_tables/Tungsten-Rhenium_Alloys_Properties.pdf"
+    },
+    "rd-gtb": {
+      "t": "NeoGraf, GTB flexible graphite, data sheet 436",
+      "u": "https://www.neograf.com/wp-content/uploads/2023/04/TDS436-GTB-Flexible-Graphite.pdf"
     }
   }
 }

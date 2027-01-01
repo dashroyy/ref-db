@@ -1,5 +1,5 @@
 {
-  "source": "Compound families. Limits and ratings: Parker O-Ring Handbook ORD 5700 (2007), ERIKS O-ring handbook and Marco Rubber data sheets, each value checked in a second source. Sizes and sections: src/lib/oringdb.ts.",
+  "source": "Compound families. Limits and ratings: Parker O-Ring Handbook ORD 5700 (2007), ERIKS O-ring handbook and Marco Rubber data sheets, each value checked in a second source. Sizes and sections: src/lib/oringdb.ts. leak: the helium leak tests of Sandia SAND94-2207, Table 3: the warmest and the coldest temperature (°C) at which a seal of the family began to leak. For FKM GLT: the three fluorocarbons that their makers rate to −40 °C.",
   "compounds": [
     {
       "code": "NBR",
@@ -46,6 +46,12 @@
       "name": "Fluoroelastomer (Viton)",
       "tMin": -20,
       "tMax": 200,
+      "leak": {
+        "first": -12,
+        "last": -29,
+        "tests": 6,
+        "compounds": 1
+      },
       "hardness": "75 (70–90)",
       "media": {
         "oil": "ok",
@@ -59,13 +65,45 @@
         "lox": "no"
       },
       "note": "The aerospace and high-temperature workhorse. Wide chemical range, low gas permeability, excellent compression set hot.",
-      "watch": "Check the COLD end. TR-10 is −17 °C for type A, −14 °C for B and −7 °C for F. The low-temperature types are GLT (−30 °C) and GFLT (−24 °C). Makers claim −26 °C for static seals only. Not for ketones, amines or phosphate esters of the Skydrol type. Bisphenol-cured type A is not for steam or hot water. Peroxide-cured GF, GLT and GFLT types are much better there."
+      "watch": "Check the COLD end. TR-10 is −17 °C for type A, −14 °C for B, −7 °C for F, −24 °C for GFLT and −30 °C for GLT. It compares rubbers, and it is no temperature at which a seal holds: in helium leak tests a GLT seal leaked from −28 °C and a plain one from −12 °C (Sandia SAND94-2207). Makers claim −26 °C for static seals only. Not for ketones, amines or phosphate esters of the Skydrol type. Bisphenol-cured type A is not for steam or hot water. Peroxide-cured GF, GLT and GFLT types are much better there."
+    },
+    {
+      "code": "FKM GLT",
+      "name": "Low-temperature fluoroelastomer",
+      "tMin": -20,
+      "tMax": 200,
+      "leak": {
+        "first": -7,
+        "last": -41,
+        "tests": 32,
+        "compounds": 3
+      },
+      "hardness": "75",
+      "media": {
+        "oil": "ok",
+        "fuel": "ok",
+        "water": "lim",
+        "steam": "no",
+        "phos": "no",
+        "acid": "ok",
+        "ozone": "ok",
+        "gox": "lim",
+        "lox": "no"
+      },
+      "note": "FKM whose rubber stays soft at a lower temperature. Its TR-10 is −30 °C, but TR-10 compares rubbers: it is no temperature at which a seal holds. Rated for 1,000 h at 204 °C.",
+      "watch": "In helium leak tests (Sandia SAND94-2207) a GLT compound began to leak between −28 and −35 °C (9 tests), and another FKM with a rating of −40 °C between −7 and −41 °C (17 tests, −31 on average). So this table gives it the limit of plain FKM, −20 °C. Prove your own seal by a test at its coldest temperature, with its own squeeze. It costs several times as much as plain FKM."
     },
     {
       "code": "FFKM",
       "name": "Perfluoroelastomer (Kalrez)",
       "tMin": -15,
       "tMax": 275,
+      "leak": {
+        "first": -7,
+        "last": -12,
+        "tests": 5,
+        "compounds": 1
+      },
       "hardness": "75 (70–90)",
       "media": {
         "oil": "ok",
@@ -79,13 +117,19 @@
         "lox": "no"
       },
       "note": "Near-universal chemical resistance with the highest temperature capability of any elastomer. The hot limit is 220 to 327 °C by grade.",
-      "watch": "Extraordinarily expensive: often priced per seal. General grades have a TR-10 of −2 to −5 °C. Some low-temperature grades exist. Some grades are not for steam. Specify only where nothing else works."
+      "watch": "Extraordinarily expensive: often priced per seal. General grades have a TR-10 of −2 to −5 °C. In helium leak tests one grade leaked from −7 °C. Some low-temperature grades exist. Some grades are not for steam. Specify only where nothing else works."
     },
     {
       "code": "EPDM",
       "name": "Ethylene propylene diene",
       "tMin": -50,
       "tMax": 150,
+      "leak": {
+        "first": -24,
+        "last": -68,
+        "tests": 15,
+        "compounds": 2
+      },
       "hardness": "70 (50–90)",
       "media": {
         "oil": "no",
@@ -106,6 +150,12 @@
       "name": "Silicone",
       "tMin": -54,
       "tMax": 204,
+      "leak": {
+        "first": -18,
+        "last": -69,
+        "tests": 51,
+        "compounds": 4
+      },
       "hardness": "70 (40–80)",
       "media": {
         "oil": "no",
@@ -118,14 +168,20 @@
         "gox": "lim",
         "lox": "no"
       },
-      "note": "Widest temperature range of the common elastomers, physiologically inert, excellent compression set when hot. Special compounds go to −115 °C or 260 °C.",
-      "watch": "Poor tear, abrasion and tensile strength. STATIC DUTY ONLY. Permeable to gases. Silicone contamination can weaken adhesive bonds nearby."
+      "note": "Widest temperature range of the common elastomers, physiologically inert, excellent compression set when hot. Special compounds go to −115 °C or 260 °C. 204 °C is for a general compound in long use. Heat-rated compounds stand 221 to 232 °C for 1,000 h, and an hour or two at 270 to 290 °C.",
+      "watch": "Poor tear, abrasion and tensile strength. STATIC DUTY ONLY. Permeable to gases. Silicone contamination can weaken adhesive bonds nearby. In helium leak tests, four compounds began to leak between −37 and −65 °C on average, three of them above the limit of their makers, and single seals leaked from −18 °C."
     },
     {
       "code": "FVMQ",
       "name": "Fluorosilicone",
       "tMin": -60,
       "tMax": 175,
+      "leak": {
+        "first": -23,
+        "last": -68,
+        "tests": 9,
+        "compounds": 1
+      },
       "hardness": "70",
       "media": {
         "oil": "lim",
@@ -139,13 +195,19 @@
         "lox": "no"
       },
       "note": "Silicone's cold capability with fuel resistance: a classic aerospace fuel-system seal for cold environments. TR-10 is −59 to −64 °C.",
-      "watch": "Weak mechanically like silicone; static duty. Expensive."
+      "watch": "Weak mechanically like silicone; static duty. Expensive. In nine helium leak tests one compound began to leak between −23 and −68 °C."
     },
     {
       "code": "CR",
       "name": "Neoprene (chloroprene)",
       "tMin": -40,
       "tMax": 121,
+      "leak": {
+        "first": -34,
+        "last": -57,
+        "tests": 18,
+        "compounds": 2
+      },
       "hardness": "70",
       "media": {
         "oil": "lim",
@@ -206,6 +268,12 @@
       "name": "Butyl",
       "tMin": -40,
       "tMax": 120,
+      "leak": {
+        "first": -23,
+        "last": -64,
+        "tests": 23,
+        "compounds": 3
+      },
       "hardness": "70",
       "media": {
         "oil": "no",
@@ -226,6 +294,12 @@
       "name": "FEP-encapsulated, silicone core",
       "tMin": -60,
       "tMax": 205,
+      "leak": {
+        "first": -7,
+        "last": -68,
+        "tests": 35,
+        "compounds": 3
+      },
       "hardness": "85–90 (hollow core 75–80)",
       "media": {
         "oil": "ok",
@@ -246,6 +320,12 @@
       "name": "FEP-encapsulated, FKM core",
       "tMin": -20,
       "tMax": 205,
+      "leak": {
+        "first": -12,
+        "last": -46,
+        "tests": 15,
+        "compounds": 2
+      },
       "hardness": "90–95",
       "media": {
         "oil": "ok",

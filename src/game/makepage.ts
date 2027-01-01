@@ -24,7 +24,7 @@ import { CONTRACT, idOf } from '../lib/game/contract.ts';
 /** On the first contract the key offers no thinner wall, because the steps have just made it thicker. But a case that holds more than twice what is asked for (a first player had 8.5 for 1.5, at £2,300 more than the pay) is no step of the strip. */
 const farTooThick = (factor: number, asked: number) => factor > 2 * asked;
 const FIRST_CODE = CONTRACT.code; // the first contract of all, whose steps are told by the strip
-import { about, aheadOf } from '../lib/game/ahead.ts';
+import { aheadOf, paysSays } from '../lib/game/ahead.ts';
 import { firm } from './company.ts';
 import { tradeOf } from '../lib/game/trade.ts';
 import { lostOf } from '../lib/game/path.ts';
@@ -38,7 +38,7 @@ import { CASE_METALS } from '../lib/game/stock.ts';
 import { point as pointAt } from './howto.ts';
 
 /** `now`: the motor on the bench, and the batch that it is planned for; `own`: the player chooses the batch. `set`: one change, one step to undo. `moved`: the card over the picture has another size. */
-export interface MakeHooks { site: string; now(): { d: MotorDesign; bb: BurnBack; t: Terms; own: boolean; /** The propellant in the motor, kg, while its design is checked and meets every line of the order: then each option shows its points. */ charge?: number }; set(d: MotorDesign): void; setQty(n: number): void; moved(): void; /** To the choice or the size that sets a row of the cost. */ lead?(to: Place): void }
+export interface MakeHooks { site: string; now(): { d: MotorDesign; bb: BurnBack; t: Terms; own: boolean; /** The propellant in the motor, kg, while its design is checked and meets every line of the order: then each option shows its points. */ charge?: number; /** The lines of the order that its check missed; null: it is not checked. */ missed?: number | null }; set(d: MotorDesign): void; setQty(n: number): void; moved(): void; /** To the choice or the size that sets a row of the cost. */ lead?(to: Place): void }
 
 const byId = (id: string) => document.getElementById(id)!, NS = 'http://www.w3.org/2000/svg';
 const draw = (n: string, a: Record<string, string | number>, ...kids: (Node | string)[]) => { const e = document.createElementNS(NS, n); for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v)); e.append(...kids); return e; };
@@ -47,7 +47,7 @@ const mm = (v: number) => `${v.toFixed(2)} mm`, tens = (v: number) => `£${(v < 
 export function makeMaking(hooks: MakeHooks) {
   const left = byId('making'), right = byId('plan'), foot = byId('dates'), card = byId('wall') as HTMLDetailsElement; let on = false, timer = 0, late = 0, shut = phone() ? ['proof', 'charge'] : [] as string[];
   /** What is on the page now: the last plan that was ready, and the one before it, for the changes in blue. */
-  let shown: { d: MotorDesign; t: Terms; p: Plan } | null = null, before: Plan | null = null, painted = false, job: ReturnType<typeof work> | null = null, aimed = ''; /* aimed: the group that a hint has led to: its row with the most points is brought into sight once it is known */ const said = new Map<string, { cost: string; days: string; lost: string }>();
+  let shown: { d: MotorDesign; t: Terms; p: Plan; missed: number | null } | null = null, before: Plan | null = null, painted = false, job: ReturnType<typeof work> | null = null, aimed = ''; /* aimed: the group that a hint has led to: its row with the most points is brought into sight once it is known */ const said = new Map<string, { cost: string; days: string; lost: string }>();
   if (!phone() && innerWidth < px(1180)) card.open = false; // there it would hide the motor
   const terms = () => hooks.now().t;
 
@@ -66,8 +66,8 @@ export function makeMaking(hooks: MakeHooks) {
   const step = () => { if (!job) return; const from = performance.now(); let done = false, news = false; while (!done && performance.now() - from < 10) { const s = job.next(); done = !!s.done; if (!s.done && s.value !== 'rest') news = true; } if (done) stop(); if (news || done) refresh(); if (!done) timer = window.setTimeout(step, 0); };
   const grey = (v: boolean) => { for (const e of [right, foot, card]) e.classList.toggle('old', v); };
   const refresh = () => {
-    const { d } = hooks.now(), t = terms(), p = knownPlan(d, t); choices(); if (!p) return; clearTimeout(late); grey(false); if (shown?.p === p && painted) return;
-    if (shown && shown.p !== p) before = same(shown.d, d) ? shown.p : null; shown = { d, t, p }; painted = true; plan(); wall(); dates();
+    const { d, missed = null } = hooks.now(), t = terms(), p = knownPlan(d, t); choices(); if (!p) return; clearTimeout(late); grey(false); if (shown?.p === p && shown.missed === missed && painted) return;
+    if (shown && shown.p !== p) before = same(shown.d, d) ? shown.p : null; shown = { d, t, p, missed }; painted = true; plan(); wall(); dates();
   };
   /** Is it the same motor, made in another way? Only then is a change worth showing. */
   const same = (a: MotorDesign, b: MotorDesign) => a.caseOd === b.caseOd && a.grainLength === b.grainLength && a.caseMat === b.caseMat;
@@ -119,14 +119,14 @@ export function makeMaking(hooks: MakeHooks) {
 
   // ---- right: the plan in numbers ----
   const plan = () => {
-    const { d, t, p } = shown!, share = shareLost(p), was = before, tile = (name: string, value: string) => h('div', { 'data-k': name }, h('span', {}, ...term(name)), h('b', { className: 'n' }, value)), money = t.order ? aheadOf(t.order, p, firm().more(t.order)) : null;
+    const { d, t, p, missed } = shown!, share = shareLost(p), was = before, tile = (name: string, value: string) => h('div', { 'data-k': name }, h('span', {}, ...term(name)), h('b', { className: 'n' }, value)), money = t.order ? aheadOf(t.order, p, firm().more(t.order)) : null;
     const causes = causesOf(d, p), top = Math.max(0.004, ...causes.map((c) => c.share)), rows = ranked(p.bill, t.qty), again = p.bill.rework / t.qty, big = Math.max(...rows.map((r) => r.one)), go = hooks.lead;
     // a row leads to what sets it: the cost has its levers on Make and in the motor, and the table is the way in. The largest row stands first
     const cells = (key: string, name: string, once: number, each: number) => { const to = go ? leversOf(key, d) : []; return h('tr', { 'data-k': key }, h('td', {}, name, h('div', { className: 'two-bar', 'aria-hidden': 'true' }, h('i', { className: 'each', style: `width:${(100 * each) / big}%` }), h('i', { className: 'once', style: `width:${(100 * once) / t.qty / big}%` })), ...(to.length ? [h('div', { className: 'levers' }, h('span', { className: 'sr' }, 'Set by: '), ...to.flatMap((l, i) => [...(i ? [' · '] : []), textLink(l.word, () => go!(l.to))]))] : [])), h('td', { className: 'n' }, once >= 0.5 ? tens(once) : ''), h('td', { className: 'n' }, tens(each))); };
     const charge = hooks.now().charge, known = saved.has(saveKey(d, t)), best = saysSaving(saved.get(saveKey(d, t)) ?? null), found = saved.get(saveKey(d, t));
     const save = !go || !t.order ? [] : [h('p', { className: 'hint saves', 'data-k': 'saves', role: 'status' }, ...(charge === undefined ? ['Each row leads to what sets it. Once the design is checked and meets every line, this also says which single choice saves most.'] : !known ? ['Each row leads to what sets it. Looking for the single choice that saves most…'] : [best.head, ...(found ? [textLink(best.link, () => go(found.to))] : []), best.tail]))];
     morph(right, [h('h2', {}, 'The plan'), h('p', { className: 'hint' }, `${madeBy(d)}${t.floor ? ', in your own workshop' : ''}. Charge ${makeOf(d).charge === 'none' ? 'not inspected' : `inspected by ${CHARGE_LOOKS[makeOf(d).charge].name.replace(/^[BC]/, (v) => v.toLowerCase())}`}.`),
-      h('div', { className: 'tiles' }, tile('Cost of one motor', pounds(p.cost)), tile('Working days', Math.round(p.days) > LONG ? `over ${LONG}` : String(Math.round(p.days))), tile('Motors lost', oneIn(share, p.risk.n).replace('fewer than', '<'))), ...(money ? [h('p', { className: `one-pays${wouldLose(money) ? ' warn' : ''}`, 'data-k': 'pays' }, `The customer pays ${pounds(money.pays)} for each${money.more ? `, and ${pounds(money.more)} on top for the design` : ''}.${wouldLose(money) ? '' : ` The batch would bring about ${about(money.batch)}.`}`)] : []), h('p', { className: 'was', 'data-k': 'was' }, was ? `Before: ${pounds(was.cost)}, ${days(was.days)}, ${lost(oneIn(shareLost(was), was.risk.n))}` : ''),
+      h('div', { className: 'tiles' }, tile('Cost of one motor', pounds(p.cost)), tile('Working days', Math.round(p.days) > LONG ? `over ${LONG}` : String(Math.round(p.days))), tile('Motors lost', oneIn(share, p.risk.n).replace('fewer than', '<'))), ...(money ? [h('p', { className: `one-pays${wouldLose(money) || missed ? ' warn' : ''}`, 'data-k': 'pays' }, paysSays(money, missed, lostOf(d, p).back))] : []), h('p', { className: 'was', 'data-k': 'was' }, was ? `Before: ${pounds(was.cost)}, ${days(was.days)}, ${lost(oneIn(shareLost(was), was.risk.n))}` : ''),
       ...[sayLong(p, hooks.now().own)].filter(Boolean).map((w) => h('p', { className: 'caution', 'data-k': 'long' }, w)), ...p.warnings.map((w, i) => h('p', { className: 'caution', 'data-k': `w${i}` }, w)),
       h('h2', {}, 'What motors are lost to'), h('ul', { className: 'bars' }, ...causes.map((c) => h('li', { 'data-k': c.key }, h('b', {}, c.name), h('span', { className: 'n' }, percent(c.share)), h('div', {}, h('i', { style: `width:${Math.max(c.share > 0 ? 1 : 0, (100 * c.share) / top)}%` }))))),
       h('p', { className: 'hint' }, p.risk.undelivered > 0.995 ? 'No case passes its tests, so no motor is delivered.' : `Of ${p.risk.n.toLocaleString('en-GB')} motors made and fired on paper, from ${degrees(t.cold).replace(' °C', '')} to ${degrees(t.hot)}. ${t.qty > 1 ? `${lotsSay(t.qty)}The chance to lose ${inALot(t.qty)}` : 'The chance to lose this one'} is ${chanceOf(p)}. ${firstSays(t.qty)}`),

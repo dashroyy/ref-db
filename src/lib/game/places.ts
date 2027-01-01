@@ -1,14 +1,15 @@
 // Where a piece of advice leads. The advice of score.ts is one sentence that names what usually helps; here each of its phrases is tied to the
 // choice, the size or the page that it speaks of, so that the page can put a link on the words. A test sends the advice for many motors through it.
-import { choiceOf, choicesOf } from './options.ts';
-import { fieldsOf, getField } from './contract.ts';
-import { MAKE_WORDS, TRIED, choiceWord } from './costways.ts';
+import { CHOICES, choiceOf, choicesOf } from './options.ts';
+import { FIELDS, LATER, fieldsOf, getField } from './contract.ts';
+import { MAKE_WORDS, choiceWord } from './costways.ts';
 import { makeOf } from './make.ts';
+import { sizeWord } from './most.ts';
 import type { MotorDesign } from './motor.ts';
 import type { Part } from './options.ts';
 
 /** One place of the page: a choice or a size of a part, a group of the Make tab (`plan`: its bill and its dates), or the range. */
-export interface Place { part?: Part; choice?: string; size?: string; make?: 'route' | 'look' | 'hip' | 'proof' | 'charge' | 'plan' | 'dates'; call?: boolean }
+export interface Place { part?: Part; choice?: string; /** The option at which its list opens, tried. */ v?: string; size?: string; make?: 'route' | 'look' | 'hip' | 'proof' | 'charge' | 'plan' | 'dates'; call?: boolean }
 
 /** The phrases of the advice, the longer ones before those that are a part of them. */
 const PHRASES: [RegExp, Place][] = [
@@ -29,10 +30,15 @@ const PHRASES: [RegExp, Place][] = [
   [/the largest parts of your bill/, { make: 'plan' }],
   [/the step that the date waits for|The Make tab shows them/, { make: 'dates' }],
   [/your call/, { call: true }],
+  // the big step of a contract (bigstep.ts)
+  [/a wound fibre case/, { part: 'case', choice: 'caseMat', v: 'carbon' }],
+  [/a case of 4130 steel/, { part: 'case', choice: 'caseMat', v: 's4130' }],
+  [/turned from bar/, { make: 'route' }],
+  [/a round hole in the charge/, { part: 'charge', choice: 'port', v: 'circular' }],
 ];
 /** The rows by their names on the page, as the report writes them with what to do in brackets: “Charge length (shorter: +7.9)” (pays.ts). Made when they are first asked for. */
 let named: [RegExp, Place][] | null = null;
-const rowNames = () => (named ??= ([...Object.entries(MAKE_WORDS).map(([make, word]) => [word, { make }]), ...[...TRIED, 'port'].map((key) => { const c = choiceOf(key); return [choiceWord(c), { part: c.part, choice: key }]; }), ['Charge length', { part: 'charge', size: 'grainLength' }], ['Wall', { part: 'case', size: 'wall' }], ['Insulation', { part: 'insulation', size: 'insulation' }], ['Insulation at the ends', { part: 'insulation', size: 'endInsulation' }]] as [string, Place][]).map(([word, to]) => [new RegExp(`${word}(?= \\()`), to]));
+const rowNames = () => (named ??= ([...Object.entries(MAKE_WORDS).map(([make, word]) => [word, { make }]), ...CHOICES.flatMap((c) => (c.key === 'draft' ? [] : [[choiceWord(c), { part: c.part, choice: c.key }]])), ...[...FIELDS, ...LATER].flatMap((f) => (f.sandbox || f.part === 'motor' ? [] : [[sizeWord(f), { part: f.part, size: f.key }]]))] as [string, Place][]).map(([word, to]) => [new RegExp(`${word.replace(/[()?*+.]/g, '\\$&')}(?= \\()`), to]));
 export interface Bit { t: string; to?: Place }
 /** The advice in pieces: plain words, and words that lead somewhere. Each place is linked once. */
 export function placesIn(text: string): Bit[] {

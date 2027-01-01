@@ -3,7 +3,7 @@
 // A name that came with a link goes in as text, never as HTML. Nothing here touches the career, the books or the weekly table.
 //
 //   makeDuel(hooks)   link(): a duel in the address. open(): the window. row(): its line among the contracts. inReport(...): its part of the report of a batch
-import { CUSTOMERS, GENERATOR, codeFor, dailyOf, readCode, type CustomerKey } from '../lib/game/orders.ts';
+import { CUSTOMERS, codeFor, dailyOf, readCode, versionNow, type CustomerKey } from '../lib/game/orders.ts';
 import { PAGE, dayOf, holds, type Career } from '../lib/game/career.ts';
 import { otherwise, sayOtherwise } from '../lib/game/chiefs.ts';
 import { readMark, sayDay } from '../lib/game/company.ts';
@@ -91,7 +91,7 @@ export function makeDuel(hooks: DuelHooks) {
       ...(week ? [h('p', { className: 'hint warn' }, 'This contract counts for the weekly table until Sunday. Whoever opens the duel sees your motor.')] : []), ...(own.name ? [] : [h('p', { className: 'hint' }, `Your company has no name yet, so the link says “${A_COLLEAGUE}”. `, h('button', { type: 'button', className: 'textual', textContent: 'Name your company', onclick: () => firm().edit() }))])];
   };
   /** A challenge for a contract. The same motor for the same contract has the same link, so one challenge can go to a whole office. */
-  const challenge = (o: Pick<Order, 'code' | 'title'>, d: MotorDesign | null, then?: () => void): Node[] => { const old = sentBefore(list(), o.code, d), l: Letter = { id: old?.id ?? newId(), j: '', code: o.code, v: GENERATOR, a: { ...me(), d }, b: null }; return post(l, o.title, () => { keep(asked(list(), l, old?.when ?? iso(), o.title)); then?.(); }, true); };
+  const challenge = (o: Pick<Order, 'code' | 'title'>, d: MotorDesign | null, then?: () => void): Node[] => { const old = sentBefore(list(), o.code, d), l: Letter = { id: old?.id ?? newId(), j: '', code: o.code, v: versionNow(o.code), a: { ...me(), d }, b: null }; return post(l, o.title, () => { keep(asked(list(), l, old?.when ?? iso(), o.title)); then?.(); }, true); };
   const answer = (q0: Duel, title: string): Node[] => { const q = { ...q0, me: { ...me(), d: q0.me.d } }; return post(replyOf(q), title, () => keep(sentOn(list(), q))); };
 
   // ---- the window: a new challenge, and all duels ----

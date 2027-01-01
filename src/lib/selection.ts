@@ -12,7 +12,7 @@ export interface Material {
   k?: number; // W/m·K
   cte?: number; // µm/m·K
   kic?: number; // MPa·√m
-  maxServiceTemp: number; // °C
+  maxServiceTemp?: number; // °C; some entries have no source for it
   weldable: boolean;
   corrosion: number | null; machinability: number | null; pricePerKg: number | null;
   kicIsFamilyDefault?: boolean;
@@ -85,9 +85,12 @@ export interface Filters {
   families: string[]; minServiceTemp: number; weldableOnly: boolean; hideDefaultToughness: boolean;
 }
 
+/** True if the material is for use at T. Without a known limit it only stays in the list at room temperature and below. */
+export const stands = (m: Pick<Material, 'maxServiceTemp'>, T: number) => (m.maxServiceTemp === undefined ? T <= ROOM.T : m.maxServiceTemp >= T);
+
 export function rank(materials: Material[], idx: Index, f: Filters) {
   return materials
-    .filter((m) => f.families.includes(m.family) && m.maxServiceTemp >= f.minServiceTemp && (!f.weldableOnly || m.weldable))
+    .filter((m) => f.families.includes(m.family) && stands(m, f.minServiceTemp) && (!f.weldableOnly || m.weldable))
     .filter((m) => !(f.hideDefaultToughness && (idx.key === 'ybb' || idx.key === 'lbb') && m.kicIsFamilyDefault))
     .map((m) => ({ m, v: idx.value(m) }))
     .filter((r): r is { m: Material; v: number } => r.v !== undefined && Number.isFinite(r.v) && r.v > 0)

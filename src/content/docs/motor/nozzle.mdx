@@ -356,6 +356,18 @@ and after each development firing, and get the rate at the hot and the cold firi
 | Housing | Steel, aluminium, titanium | It carries the pressure and the joint loads, and seals to the case | Its temperature at the end of the soak-back after burnout |
 | Exit cone shell | Glass or carbon composite, aluminium, steel; carbon-carbon or niobium alloy for a radiation-cooled extension | It carries the exit cone load and the side loads | Thermal expansion mismatch with the liner |
 
+**Choices for a special reason.** These are less usual. Each is good at one thing, and each costs you something else.
+
+| Material | Choose it when | It costs you |
+| --- | --- | --- |
+| Silicon carbide, sintered | A small throat must not grow in a clean gas, over a long burn. Steam at 1600 °C took about 0.4 µm an hour, but at 0.1 MPa and 1.4 m/s: in a throat it will take more | Thermal shock can split it, so keep the throat small. We found no report of a firing that gives its loss |
+| W-25Re, tungsten with rhenium | A tungsten insert must not crack during assembly or at ignition: this alloy stretches 20% at room temperature | As heavy as tungsten, and a quarter of it is rhenium: very dear |
+| Graphite-cloth phenolic | The entrance of a large throat wears too fast in carbon phenolic | A third to a half more money, and more heat into the shell. In a throat of 7 mm it lost 0.16 mm/s, twice as much as graphite |
+| Low-density carbon phenolic | The exit cone must be lighter | A higher price. In the entrance and the exit cone of a small motor it lost 0.23 mm/s, equal to any standard carbon phenolic (NASA CR-72641, p. 10). We found no test of it in a throat |
+| Carbon-silica phenolic | The price of the material decides, in a very large nozzle | It wears faster. In the entrance it lost 1.36 mm/s, and the test nozzle burned through there. In the throat of 330 mm it lost 0.27 to 0.35 mm/s on the side that wore least. For the same life it cost more than carbon phenolic in the throat (NASA CR-72973) |
+
+The losses depend on the gas, the pressure and the size of the throat of each test, so compare them only within one row.
+
 Size the liners in each zone with the [insulation calculator](../insulation/#calculator), which has the nozzle
 materials: use the exposure, the surface temperature and the erosion rate of that zone. The erosion rates in the
 material library are illustrative values for moderate flow. Throat rates are higher, and they come from firings.
@@ -413,18 +425,32 @@ are the results of a model and not measurements.
 
 | Motor | Insert: highest stress in the burn | Housing: largest share of its yield strength |
 |---|---|---|
-| 200 mm case, graphite insert, 8.7 s burn | 31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 90% five minutes later |
-| 100 mm case, graphite insert, 4.3 s burn | 28 MPa of tension at the outside, 2.4 s after ignition | 21% in the burn. Approximately 97% five minutes later: a small zone has 0.06% of plastic strain |
-| 200 mm case, tungsten insert, 8.7 s burn | It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 97% five minutes later |
+| 200 mm case, graphite insert, 8.7 s burn | 31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 28% six minutes later |
+| 100 mm case, graphite insert, 4.3 s burn | 28 MPa of tension at the outside, 2.4 s after ignition | 21% in the burn. Approximately 39% four minutes later, at 190 °C |
+| 200 mm case, tungsten insert, 8.7 s burn | It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 36% eight minutes later |
 
 Thus look at two times. The insert has its highest tension long before the end of the burn, when the difference in
 temperature is large. The housing can have its worst moment minutes after the burn, with no pressure in the motor,
 because the heat arrives then. A thermal and stress model that stops at the end of the burn does not show it.
 
-The late values for the housing are too high. The heat model of the game stops five minutes after the burn. It calculates each place along the nozzle alone,
-but in a real housing the heat also flows along the metal. We did a check that includes this flow, with the same heat into the
-housing. The housings of the two motors with graphite inserts stayed below 50% of their yield strength. Also, a small hot
-zone that yields after the burn is not a failure of the housing, because there is no pressure then.
+A small housing has less metal to hold the heat. Thus the housing of the 100 mm motor becomes much hotter than that of the
+200 mm motor, although less heat goes into it.
+
+The late values for the housing are approximate. In the model, the heat flows along the housing, through the joint into
+the end of the case, and to the air. The values for the joint and the air are typical values. Also, the heat that comes
+through the nozzle does not decrease in the model when the housing becomes hot. In a real motor it decreases. Thus the
+late increase of temperature can be about a tenth too high or too low. A small hot zone that yields after the burn is not
+a failure of the housing, because there is no pressure then.
+
+**The end of the case becomes hot too.** The joint carries the heat of the housing into the end of the case. In the 200 mm
+motor with the graphite insert, the end of the case is hottest approximately ten minutes after the burn, at 134 °C. A
+larger motor needs more time: the time increases with the square of the size.
+
+**Do not put a bare carbon cone on an aluminium housing.** In the table, the cone is phenolic, which is an insulator.
+Bulk graphite and carbon-carbon conduct heat well. If such a cone touches the housing with no insulator between them, the
+thin end of the housing overheats. In the model of the 200 mm motor, it reaches approximately 1080 °C with a cone of bulk
+graphite and 720 °C with a cone of carbon-carbon. The model does not include melting, and aluminium melts long before
+that, at 660 °C or less. The game assumes that aluminium has no strength above 450 °C.
 
 In the game, set the menu Show to Stress (FEA) on the test stand, and compare the burn with the moment after it. [How to
 read a plastic result](../../verify/fea-and-test/#how-to-read-a-plastic-result) tells you which values to trust.
@@ -534,6 +560,11 @@ these inputs.
   of a new motor: p. 39).
 - NASA SP-8124, *Liquid Rocket Engine Self-Cooled Combustion Chambers* (1977) (free on NTRS, 19780013268) (the range of the Bartz
   formula: pp. 52 to 54).
+- NASA CR-72973, *Low-cost ablative nozzles* (1971) (free on NTRS, 19710026641), and NASA CR-72641 (1970) (19700010530)
+  (carbon-silica and low-density carbon phenolic); NASA TN D-1658 (1963) and TN D-3428 (1966) (small throats of twelve
+  materials behind three gases).
+- J. Mouche and K. Terrani, *Steam pressure and velocity effects on high-temperature SiC oxidation*, ORNL (2019) (OSTI
+  1649587).
 - NASA SP-8114, *Solid Rocket Thrust Vector Control* (1974) (free on NTRS).
 - NASA SP-8039, *Solid Rocket Motor Performance Analysis and Prediction* (1971) (free on NTRS, 19720011135) (separation:
   eq. 32; the thrust of a separated nozzle: eqs. 66 to 67).

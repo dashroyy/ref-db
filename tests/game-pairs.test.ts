@@ -1,5 +1,6 @@
 // The seesaw: rows that go together are moved as one step, and "Is one change enough?" names the two rows that come nearest together where it takes two.
 import test from 'node:test';
+import { THIN_WALL } from './game-samples.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { adviceFor, measure, rowsOf, rowId } from '../src/lib/game/advice.ts';
@@ -44,7 +45,7 @@ test('where it takes two, the answer names the two rows that come nearest togeth
 // ---- Make: the row that gains most; the heat says where ----
 test('Make: the hint names the option that gains most points, and that row is marked and brought into sight', async () => {
   const { riskOf } = await import('../src/lib/game/risk.ts'), { choicesOf, planOf, soundOf, termsOf } = await import('../src/lib/game/making.ts'), { massOf } = await import('../src/lib/game/mass.ts'), { bidFrom, worthOf } = await import('../src/lib/game/worth.ts'), { ON_MAKE } = await import('../src/lib/game/decided.ts');
-  const m = MISSIONS[2], d = m.draft, o = m.order, bb = burnBackOf(d), t = termsOf(null, o), r = riskOf(d, bb, t)!; assert.ok(r?.fix, 'contract 3: every line is met, and most motors are lost');
+  const m = MISSIONS[2], d = THIN_WALL, o = m.order, bb = burnBackOf(d), t = termsOf(null, o), r = riskOf(d, bb, t)!; assert.ok(r?.fix, 'contract 3: every line is met, and most motors are lost');
   // the points of every option of that group, as its rows on Make show them
   const charge = soundOf(d, bb, t).b.charge, worth = (e: MotorDesign) => worthOf(o, bidFrom(massOf(e, charge).total, planOf(e, bb, t))), look = choicesOf(d).find((c) => c.key === 'look')!, gains = look.options.filter((q) => !q.chosen).map((q) => ({ v: q.value, name: q.name, gain: worth(q.design) - worth(d) })).sort((a, b) => b.gain - a.gain);
   assert.equal(r.fix!.key, 'look'); assert.equal(r.fix!.value, gains[0].v, `the hint names ${gains[0].name}, the row with ${gains[0].gain.toFixed(1)} points`); assert.ok(gains[0].gain > 20 && gains[0].gain > gains[1].gain + 5, 'far more than the next');

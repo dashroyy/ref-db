@@ -71,10 +71,10 @@ test('the same case in D6AC matches the case-sizing example, and grows much less
 });
 
 test('fibre data are in sane ranges', () => {
-  for (const f of FIBRES) {
-    assert.ok(f.strength > 3000 && f.strength < 7000, f.name);
+  for (const f of FIBRES) { // E-glass is the weakest and the densest
+    assert.ok(f.strength > 2500 && f.strength < 7000, f.name);
     assert.ok(f.E > 80 && f.E < 300, f.name);
-    assert.ok(f.rho > 1.4 && f.rho < 2.6, f.name);
+    assert.ok(f.rho > 1.4 && f.rho < 2.7, f.name);
     assert.ok(f.strength / (f.E * 1000) < 0.05, `${f.name}: failure strain`);
   }
 });

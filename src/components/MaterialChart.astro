@@ -144,7 +144,7 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
 </style>
 
 <script>
-  import { INDICES, prop, index, rank, guideline, withConditions, type Material, type Index } from '../lib/selection';
+  import { INDICES, prop, index, rank, stands, guideline, withConditions, type Material, type Index } from '../lib/selection';
 
   const NS = 'http://www.w3.org/2000/svg';
   const fmt = (v: number) => (!Number.isFinite(v) ? '—' : v >= 1000 ? v.toFixed(0) : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toPrecision(2));
@@ -203,7 +203,7 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
         : 'Free axes: pick any two properties.';
       const ranked = s.idx ? rank(materials, s.idx, s.filters) : [];
       const pass = new Set((s.idx ? ranked.map((r) => r.m) : materials.filter((m) =>
-        s.fams.includes(m.family) && m.maxServiceTemp >= s.filters.minServiceTemp && (!s.filters.weldableOnly || m.weldable))).map((m) => m.name));
+        s.fams.includes(m.family) && stands(m, s.filters.minServiceTemp) && (!s.filters.weldableOnly || m.weldable))).map((m) => m.name));
       if (s.idx && (!refName || !ranked.some((r) => r.m.name === refName))) refName = ranked[0]?.m.name ?? null;
       const ref = materials.find((m) => m.name === refName) ?? null;
 
@@ -377,7 +377,7 @@ const DEFAULT_FAMS = ['steel', 'ss', 'ti', 'al', 'ni']; // the worked example: m
       body.innerHTML = top.map((r, i) => `<tr data-name="${r.m.name.replace(/"/g, '&quot;')}" class="${r.m.name === refName ? 'ref' : ''}">
         <td>${i + 1}</td><td><span class="sw" style="background:${famColor[r.m.family]}"></span>${r.m.name}</td>
         <td>${fmt(r.v)} <small style="opacity:.6">${((r.v / best) * 100).toFixed(0)}%</small></td>
-        <td>${fmt(s.x.get(r.m) ?? NaN)}</td><td>${fmt(s.y.get(r.m) ?? NaN)}</td><td>${r.m.maxServiceTemp}</td></tr>`).join('') ||
+        <td>${fmt(s.x.get(r.m) ?? NaN)}</td><td>${fmt(s.y.get(r.m) ?? NaN)}</td><td>${r.m.maxServiceTemp ?? '—'}</td></tr>`).join('') ||
         '<tr><td colspan="6">Nothing passes these filters.</td></tr>';
       body.querySelectorAll<HTMLTableRowElement>('tr[data-name]').forEach((tr) => tr.addEventListener('click', () => { refName = tr.dataset.name!; run(); }));
     }

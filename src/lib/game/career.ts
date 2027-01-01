@@ -3,7 +3,7 @@
 
 import { better, readMoney, sane, weekOf, type Best, type Money } from './company.ts';
 import { versionOf } from './desk.ts';
-import { GENERATOR } from './orders.ts';
+import { versionNow } from './orders.ts';
 import { MEDALS, type Medal, type Score } from './score.ts';
 import type { Order } from './contract.ts';
 
@@ -23,14 +23,14 @@ export const dayOf = (t: Date | number = Date.now()) => new Date(t).toISOString(
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && Number.isFinite(Date.parse(v)) && dayOf(Date.parse(v)) === v, before = (day: string) => dayOf(Date.parse(day) - 864e5);
 /** The result of a score, to keep. Null if the customer did not take the batch. `daily`: the date of the daily order that it was. `money`: what it came to (moneyOf of company.ts). */
 export function resultOf(o: Order, s: Score, when: Date | number = Date.now(), daily?: string, money?: Money): Done | null {
-  return s.state === 'accepted' && s.medal ? { code: o.code, title: o.title, customer: o.customer, level: o.level, total: s.total, medal: s.medal, when: new Date(when).toISOString(), ...(daily ? { daily } : {}), v: GENERATOR, ...(money ? { money } : {}) } : null;
+  return s.state === 'accepted' && s.medal ? { code: o.code, title: o.title, customer: o.customer, level: o.level, total: s.total, medal: s.medal, when: new Date(when).toISOString(), ...(daily ? { daily } : {}), v: versionNow(o.code), ...(money ? { money } : {}) } : null;
 }
 /** A batch that was sent back, for the books. It is no result: it has no points and no medal. */
-export const sentOf = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, money: Money): Sent => ({ code: o.code, title: o.title, customer: o.customer, level: o.level, money, v: GENERATOR });
+export const sentOf = (o: Pick<Order, 'code' | 'title' | 'customer' | 'level'>, money: Money): Sent => ({ code: o.code, title: o.title, customer: o.customer, level: o.level, money, v: versionNow(o.code) });
 /** The same order in the same version: what was drawn under a code before was another contract. The demonstration and the campaign are written by hand, so they stay the same ones. */
 export const sameOrder = (a: { code: string; v?: unknown }, b: { code: string; v?: unknown }) => a.code === b.code && (!/^[1-4]-/.test(a.code) || versionOf(a) === versionOf(b));
 /** Was this result won against the order as it is now? A medal from an earlier version stays, but that order had other lines and another rival, so its points say nothing about the bid of today. */
-export const holds = (r: Done) => versionOf(r) === GENERATOR;
+export const holds = (r: Done) => versionOf(r) === versionNow(r.code);
 /** The best result of an order in words, for its card. */
 export const sayBest = (r: Done) => `${holds(r) ? 'Your best' : 'On an earlier version of this contract'}: ${r.total}, ${MEDALS.find((m) => m.key === r.medal)!.name.toLowerCase()}`;
 const rank = (m: Medal) => -MEDALS.findIndex((q) => q.key === m);

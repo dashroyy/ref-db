@@ -27,7 +27,7 @@
     {"name": "Mg Elektron 21 (EV31A)", "was": {"k": 110}},
     {"name": "C-103 Niobium (Nb-10Hf-1Ti)", "was": {"E": 97, "cte": 7.5}},
     {"name": "Tantalum Ta-10W", "was": {"uts": 760, "yield": 660}},
-    {"name": "Bulk graphite (ATJ / POCO)", "was": {"cp": 1000}},
+    {"name": "Bulk graphite (ATJ)", "was": {"cp": 1000}},
     {"name": "C/SiC ceramic composite", "was": {"density": 2.2, "k": 15}},
     {"name": "Carbon/epoxy UD ply, fibre direction", "was": {"cte": 0.5}},
     {"name": "PEEK", "was": {"E": 3.6, "k": 0.25}},
