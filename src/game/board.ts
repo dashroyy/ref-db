@@ -30,6 +30,7 @@ import { linkIn } from '../lib/game/group.ts';
 import { FLYOFF_KEY, classOf, endOf, entryNow, metres, readStore, weekAt } from '../lib/game/flyoff.ts';
 import { stagesOf } from '../lib/game/campaign.ts';
 import { icon } from './icons.ts';
+import { heldOrders } from './kept.ts';
 import { tally as count } from './found.ts';
 import { shop } from './workshop.ts';
 import { WEIGHED } from '../lib/game/begin.ts';
@@ -79,7 +80,7 @@ type Then = (o: Order) => void;
 /** Orders by their code. Each is made once, one after the other: beside the page, or in small steps on it where that cannot be. `draws`: the number of the draw that made each. */
 let maker: ReturnType<typeof startOrders> | null = null; export const makeOrders = () => (maker ??= startOrders());
 function startOrders() {
-  const known = new Map<string, Order>([CONTRACT, ...MISSIONS.map((m) => m.order), ...SPECIALS.map((s) => s.order)].map((o) => [o.code, o])), draws = new Map<string, number>(), waits = new Map<string, { then: Then; stay: boolean }[]>(), queue: { level: Level; seed: number }[] = []; let busy = false, worker: Worker | null | undefined;
+  const known = new Map<string, Order>([CONTRACT, ...MISSIONS.map((m) => m.order), ...SPECIALS.map((s) => s.order), ...heldOrders() /* an open contract from an earlier version, in the place of the one of today */].map((o) => [o.code, o])), draws = new Map<string, number>(), waits = new Map<string, { then: Then; stay: boolean }[]>(), queue: { level: Level; seed: number }[] = []; let busy = false, worker: Worker | null | undefined;
   const done = (o: Order, n: number) => { known.set(o.code, o); draws.set(o.code, n); busy = false; const all = waits.get(o.code) ?? []; waits.delete(o.code); for (const w of all) w.then(o); next(); };
   const here = (q: { level: Level; seed: number }) => { const steps = orderSteps(q.level, q.seed); let n = 1; const step = () => { const s = steps.next(); if (s.done) done(s.value, n); else { n = s.value + 1; setTimeout(step, 20); } }; setTimeout(step, 20); };
   const next = () => {
@@ -93,6 +94,10 @@ function startOrders() {
     ask(level: Level, seed: number, then: Then, first = false, stay = false) {
       const code = codeFor(level, seed), o = known.get(code); if (o) return then(o); const w = waits.get(code); if (w) w.push({ then, stay }); else { waits.set(code, [{ then, stay }]); queue[first ? 'unshift' : 'push']({ level, seed }); } next();
     },
+    /** Are orders made beside the page, and not on it? */
+    beside: () => worker !== null && typeof Worker === 'function',
+    /** Makes one that nobody waits for, after all the others. */
+    quiet(code: string, then: () => void) { const q = readCode(code); if (q) this.ask(q.level, q.seed, then, false, true); },
     /** The board waits for these no more. One that is being made is still kept. */
     drop() { for (const [code, w] of waits) waits.set(code, w.filter((q) => q.stay)); for (const q of queue.splice(0)) { const code = codeFor(q.level, q.seed); if (waits.get(code)?.length) queue.push(q); else waits.delete(code); } },
   };

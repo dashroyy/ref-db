@@ -4,7 +4,7 @@
 
 import { CONTRACT, evaluate, readDesign, type Call, type Order } from './contract.ts';
 import { MISSIONS, missionAt, missionOf, specialAt } from './missions.ts';
-import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, demandsIn, orderSteps, readCode, type Level } from './orders.ts';
+import { BRIEFS, GENERATOR, LEVELS, briefOf, codeFor, demandsIn, orderSteps, readCode, versionNow, type Level } from './orders.ts';
 import type { MotorDesign } from './motor.ts';
 
 /** The call of the first firing of an order, what was measured then, and its points, 0 to 100. `v`: the version of the orders at that time (GENERATOR). The first players had no number: that was version 1. */
@@ -56,11 +56,11 @@ export function turnTo(desk: Desk, code: string, d: MotorDesign): { desk: Desk; 
   return { desk: { ...desk, code, jobs: [{ code: desk.code, d }, ...desk.jobs.filter((j) => j.code !== code && j.code !== desk.code)].slice(0, MOST_JOBS) }, back };
 }
 /** The first call of an order is kept for good: a second one changes nothing, whatever the design. A call that was made for an earlier version of the order was for another motor, so it makes way. */
-export function lockCall(desk: Desk, code: string, first: First): Desk { return callOf(desk, code) ? desk : { ...desk, calls: Object.fromEntries([...Object.entries(desk.calls).filter(([k]) => k !== code), [code, { ...first, v: GENERATOR }] as const].slice(-MOST_CALLS)) }; }
+export function lockCall(desk: Desk, code: string, first: First): Desk { return callOf(desk, code) ? desk : { ...desk, calls: Object.fromEntries([...Object.entries(desk.calls).filter(([k]) => k !== code), [code, { ...first, v: versionNow(code) }] as const].slice(-MOST_CALLS)) }; }
 /** The demonstration and the campaign are written by hand, and have been the same contracts since this version. */
 const BY_HAND = 4;
 /** The locked call of an order as it is now. */
-export const callOf = (desk: Desk, code: string): First | null => (Object.hasOwn(desk.calls, code) && (versionOf(desk.calls[code]) === GENERATOR || (readCode(code)?.level === 0 && versionOf(desk.calls[code]) >= BY_HAND)) ? desk.calls[code] : null);
+export const callOf = (desk: Desk, code: string): First | null => (Object.hasOwn(desk.calls, code) && (versionOf(desk.calls[code]) === versionNow(code) || (readCode(code)?.level === 0 && versionOf(desk.calls[code]) >= BY_HAND)) ? desk.calls[code] : null);
 /** What a player typed in a box of the call: a number or a sum, with a point or a comma, and its unit if they like. 0 stands for an empty box and for anything else. */
 export const readCall = (text: string) => { const v = evaluate(String(text).trim().replace(/\s*(mpa|kn\s*[·*.]?\s*s|s)\.?$/i, '').replace(/,/g, '.')); return Number.isFinite(v) && v > 0 ? v : 0; }; // here a comma is always a decimal point: no number of a call is in the thousands with three more digits after it
 
