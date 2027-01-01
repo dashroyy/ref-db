@@ -51,5 +51,7 @@ export function makeKey() {
 }
 /** What the model takes for granted, as sentences. The parts that are no bodies in it are named first. */
 export const aboutOf = (m: { left: string | null; assumed: string[] }): string[] => ['The bolts, the thread, the O-ring, the insulation and the charge are not bodies in this model, so they have no colour: they only hold, or pass on the load.', ...(m.left ? [m.left] : ['The numbers are rough at corners where two parts of the nozzle meet: such a place has its colour, but the highest value is taken beside it.']), ...m.assumed.filter((s) => !s.startsWith('The insulation and the charge are not bodies'))];
+/** The sections of the website that explain such a picture, as links: `bench` is the closed pressure test, and the firing has the heat as well. */
+export const readOn = (site: string, bench: boolean) => ['Read more: ', ...([['verify/fea-and-test/#how-to-read-a-plastic-result', 'How to read a plastic result'], bench ? ['motor/case-sizing/#after-the-first-yield', 'After the first yield'] : ['motor/nozzle/#stress-from-heat', 'Stress from heat']] as const).flatMap(([at, name], i) => [i ? ', ' : '', h('a', { href: `${site}${at}`, target: '_blank', rel: 'noopener' }, name)]), '.'];
 /** "0.42% where the dome meets the tube, inside": the value and its place, for a row or a mark on the picture. */
 export const placeOf = (p: Pick<Top, 'place' | 'side'>) => `${p.place}${p.side && !/inside|outside/.test(p.place) ? `, ${p.side}` : ''}`;

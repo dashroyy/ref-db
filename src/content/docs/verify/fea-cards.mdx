@@ -81,6 +81,10 @@ $$
 **Temperature.** Each property that changes over the range of the model needs a table against temperature. The table
 must cover the full range. Outside the range, most solvers keep the end values. They do not extrapolate.
 
+Yield strength and Young's modulus do not decrease at the same rate. Give each its own table. After 30 minutes at
+200 °C, aluminium 7075-T6 keeps approximately 80% of its modulus, but only 57% of its yield strength. If you use the
+curve of the strength for the modulus, the hot part is too soft: it moves too much, and its stress from heat is too low.
+
 **Thermal expansion.** Handbooks give the **instantaneous** coefficient (the slope of the expansion curve at a
 temperature) or the **secant** (mean) coefficient from a reference temperature. Solvers need secant values and the
 reference temperature for them (Abaqus ZERO, the Ansys reference temperature, Nastran TREF):

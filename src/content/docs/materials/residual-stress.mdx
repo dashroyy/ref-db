@@ -97,6 +97,12 @@ There is the same limit in compression. Thus one large load (a proof test or an 
 relief, and it can leave compression at notches that yielded. Also, large fatigue cycles remove residual stress. Thus
 residual stress has the largest effect in high-cycle fatigue.
 
+A motor case can do the same. The proof test can yield one face of the wall near a junction. That face then stays longer
+in the direction of the pull. When the pressure goes, the elastic metal round it presses it back. A compressive stress
+then stays in the face in that direction. A second test at the same pressure can then cause no new plastic strain. The
+case can also stay a little larger, so measure it before and after the [proof test](../../verify/proof-testing/). The
+[design game](../../game/) shows this stress: set the menu Show to Plastic strain (FEA) and tick Release the pressure.
+
 **In fatigue it is a mean stress.** At the surface where cracks start, the residual stress adds to the service mean:
 
 $$

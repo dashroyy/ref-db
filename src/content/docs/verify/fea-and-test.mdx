@@ -280,6 +280,41 @@ and no char. It shows a solver effect. It does not size insulation.
 
 </Adv>
 
+## How to read a plastic result
+
+If the stress is above the yield strength, a linear model gives a stress that the metal cannot have. A model with
+plasticity gives the plastic strain, the part of the strain that stays. Read it as follows:
+
+- **Do not read a value at a sharp corner between two parts.** There the stress and the plastic strain grow each time
+  you make the mesh finer. Such a value comes from the mesh. It is not a limit of the material. Read the value a short
+  distance from the corner, or model the real radius and the real bond.
+- **Look at the plastic strain, not at the stress.** After yield, the stress changes little and the strain changes much.
+  Two places with almost the same stress can have very different plastic strains.
+- **Compare the plastic strain with the ductility** of the metal at that temperature. A notch or a thick wall holds the
+  metal in three directions, and this decreases the ductility.
+- **Find the size of the yielded zone.** A zone at one face is local, and the elastic metal round it holds it. A zone
+  through the full wall, all round the part, can be the start of collapse.
+- **Use the von Mises stress for ductile metals and the largest principal stress for brittle parts.** Graphite does not
+  yield. It cracks across the largest tensile stress. Some metals change with temperature: tungsten and molybdenum yield
+  when they are hot, and they are brittle when they are cold.
+- **Use the strength of the metal as it was made.** If the metal of a weld is weaker than the plate, give the weld its
+  own strength. But the joint efficiency of a welded case can also include an allowance for flaws that nobody looked
+  for. That part is a rule for flaws and not the strength of the metal, so it does not belong in the model. Do a
+  [fracture check](../leak-before-break/) for the flaws.
+- **Do not read more than the model has.** A small-strain model keeps the initial shape. If a tube becomes 2% wider, its
+  wall becomes approximately 2% thinner, and its hoop stress is approximately 4% higher. Thus above a plastic strain of
+  approximately 2%, such a model shows too little.
+- **Do the load steps in their sequence.** Plastic strain stays, so the result depends on the loads before.
+- **Load the model as the test loads the part.** In a closed pressure test, the full pressure on the front dome pulls on
+  the case. On a test stand that pushes on the front end, the thrust takes a part of this load away. Near yield, a small
+  change of load makes a large change of plastic strain. An example is a 200 mm steel motor of the [design
+  game](../../game/) at 14.2 MPa. The front dome had 0.19% of plastic strain in the firing and 0.34% in the pressure
+  test.
+
+The game shows the two cases: its bench is a closed pressure test, and its test stand pushes on the front end. [Case
+sizing](../../motor/case-sizing/#after-the-first-yield) tells you what a yielded zone means for a case, and [Nozzle
+design](../../motor/nozzle/#stress-from-heat) tells you about the stress that heat causes.
+
 ## Before the results go in a report
 
 1. **Inputs.** Geometry at the drawing revision, checked [material cards](../fea-cards/), and units.
