@@ -14,7 +14,7 @@ import { freeAt, portOutline, webTo, type Port } from '../grain.ts';
 import { GLOW, GLOW_MACH, gasConstant, heatRatio, machFromArea, throatFilm } from '../nozzle.ts';
 import { CLOSURES, CASE_METALS, INSERTS, INSULATION, CONES, type Propellant, type Solid } from './stock.ts';
 import { sectorOf, webAt } from '../grain3d.ts';
-import { aftInsulOf, chargeOf, closureOf, isPlain, each, caseRi, endInsulOf, grainOd, insulOf, liningOd, propOf, segmentsOf, GAME_PROPELLANT, P_AMB, THROAT_WEAR, turnOf, type Firing, type MotorDesign } from './motor.ts';
+import { aftInsulOf, chargeOf, closureOf, isPlain, each, nozzlesOf, caseRi, endInsulOf, grainOd, insulOf, liningOd, propOf, segmentsOf, GAME_PROPELLANT, P_AMB, THROAT_WEAR, turnOf, type Firing, type MotorDesign } from './motor.ts';
 import { coverOf, stillOf } from './mount.ts';
 import { emissivity as shareOf, surfaceOf, type Surface } from './radiate.ts';
 
@@ -47,7 +47,7 @@ export function cloudIn(d: MotorDesign, f: Firing) {
 }
 /** The heat that the gas gives to the insulation behind the charge, for each degree between them, ÷ what it would get from the cloud of the sample motor, at the mean pressure. */
 export function glowOn(d: MotorDesign, f: Firing) { const { p, e, times } = cloudIn(d, f); return { e, times: times(bartz(p, d.throatD, propOf(d)) * heatRatio(Math.max(1, liningOd(d) / d.throatD) ** 2)) }; }
-const H_AIR = 12, H_STILL = 5; // W/m²K, outside in air, and inside after the burn
+export const H_AIR = 12; const H_STILL = 5; // W/m²K, outside in air, and inside after the burn
 
 /**
  * How much of the heat that a black body would send out leaves the outside of a wall, by its surface (radiate.ts): bare metal sends out a fifth or less of it, paint and resin nearly all. What heat has made of the surface stays, so it goes by the hottest so far.
@@ -56,7 +56,7 @@ const H_AIR = 12, H_STILL = 5; // W/m²K, outside in air, and inside after the b
  */
 /** What the outside of a new case sends out, as a share of a black body: it goes with the paint and with the route, and with both the heat. */
 export const caseSends = (d: MotorDesign) => surfaceOf(d, 'case').fresh.camera;
-const sends = (s: Surface) => { let top = -273; return (T: number) => shareOf(s, 'camera', (top = Math.max(top, T))); };
+export const sends = (s: Surface) => { let top = -273; return (T: number) => shareOf(s, 'camera', (top = Math.max(top, T))); };
 
 type Gas = Pick<Propellant, 'gamma' | 'cStar' | 'tFlame'>;
 export { gasConstant };
@@ -153,7 +153,7 @@ const GRID = { rubber: 40, metal: 6, before: 8, burn: 160, empty: 16, cool: 200 
 /** The largest speed of the wear × cell ÷ diffusivity in the insulation, and the most cells for one of the usual grid to stay below it. */
 const SKIN = 1, FINEST = 8;
 /** Time steps, s: short ones just after the flame arrives and after the burn, when the heat moves fast. A step ends at each of those moments. */
-function steps(g: { before: number; burn: number; empty: number; cool: number }, from: number, gas: { end: number; off: number }, last: number, fine = 1) {
+export function steps(g: { before: number; burn: number; empty: number; cool: number }, from: number, gas: { end: number; off: number }, last: number, fine = 1) {
   const some = (n: number, a: number, b: number, pow: number) => (b > a ? Array.from({ length: n * fine }, (_, i) => a + (b - a) * ((i + 1) / (n * fine)) ** pow) : []);
   return [0, ...some(g.before, 0, from, 1), ...some(g.burn, from, gas.end, 1.6), ...some(g.empty, gas.end, gas.off, 1), ...some(g.cool, gas.off, last, 2.6)];
 }
@@ -272,14 +272,27 @@ export interface Station { ratio: number; layers: Layer[]; r?: number; throat?: 
 export interface ThroatMetal { end: number; peak: number; when: number; rising: boolean; at(t: number): number }
 /** Where a time lies between the steps of a solution: the step before it, and the share of the way to the next. */
 const when = (times: number[], t: number) => { const x = Math.max(0, Math.min(times[times.length - 1] - 1e-9, t)); let a = 0, b = times.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (times[m] <= x) a = m; else b = m; } return [a, (x - times[a]) / (times[b] - times[a])] as const; };
+/** What the gas gives the wall at a place of the nozzle at any time, W/m²K: the flow, and the glow of the chamber as far as the place sees it. */
+function filmIn(d: MotorDesign, f: Firing) {
+  const P = propOf(d), gas = gasIn(d, f), more = cloudIn(d, f).times, film = bartz(1, each(d, d.throatD), P);
+  return (q: Station) => { const h = film * heatRatio(Math.max(1, q.ratio)), slow = q.before ? Math.min(1, Math.max(0, (GLOW_MACH + 0.1 - machFromArea(Math.max(1, q.ratio), P.gamma, false)) / 0.2)) : 0; return (t: number) => { const now = h * gas.p(t) ** 0.8; return slow ? now * more(now, slow) : now; }; };
+}
+/** What a wall of the nozzle has let into its last layer, the metal of the closure, at each of these times: J for each mm along the nozzle, all round, and for all nozzles. The heat is taken where the last layer begins. */
+export function intoMetal(d: MotorDesign, f: Firing, times: number[]): (q: Station) => number[] {
+  const film = filmIn(d, f), flame = propOf(d).tFlame - 273, skin = surfaceOf(d, 'closure'), n = nozzlesOf(d);
+  return (q) => {
+    const layers = q.layers, cells = cellsOf(layers, 48), m = layers.length - 2, at = cells.slice(0, m + 1).reduce((a, b) => a + b, 0), cell = layers[m].t / cells[m], deep = layers.slice(0, m + 1).reduce((a, l) => a + l.t, 0), r0 = q.r ?? 0, G = ((1000 * layers[m].m.k) / cell) * (r0 ? 1 + (deep - cell / 2) / r0 : 1), out = [0];
+    march(layers, cells, times, film(q), f.tempC, sends(skin), flame, () => 0, (T, _, s) => { if (s) out.push(out[s - 1] + G * (T[at - 1] - T[at]) * (times[s] - times[s - 1])); }, r0); const round = 2 * Math.PI * (r0 / 1000) * n * 1e-3; return out.map((v) => v * round);
+  };
+}
 /** Solves places of the nozzle of one motor. The metal behind the throat gets hottest late, so that place is followed for longer than the pictures need. */
 function nozzleSolver(d: MotorDesign, f: Firing) {
-  const P = propOf(d), gas = gasIn(d, f), more = cloudIn(d, f).times, film = bartz(1, each(d, d.throatD), P), shown = steps(NOZZLE_GRID, 0, gas, gas.end + COOL), later = Array.from({ length: LATER }, (_, i) => gas.end + COOL + 1500 * (d.caseOd / 200) ** 2 * ((i + 1) / LATER) ** 1.5); // the time that heat takes grows as the square of the size
+  const P = propOf(d), gas = gasIn(d, f), film = filmIn(d, f), shown = steps(NOZZLE_GRID, 0, gas, gas.end + COOL), later = Array.from({ length: LATER }, (_, i) => gas.end + COOL + 1500 * (d.caseOd / 200) ** 2 * ((i + 1) / LATER) ** 1.5); // the time that heat takes grows as the square of the size
   return (q: Station): Run & { behind: ThroatMetal | null } => {
     const layers = q.layers, cells = cellsOf(layers, 48), X = [0]; layers.forEach((l, j) => { const a = X[X.length - 1]; for (let i = 1; i <= cells[j]; i++) X.push(a + (l.t * i) / cells[j]); });
     const at = Array.from({ length: DEPTHS }, (_, i) => Math.max(1, X.findIndex((v) => v >= Math.min(X[X.length - 1], (60 * i) / (DEPTHS - 1)) - 1e-9))), share = at.map((j, i) => Math.min(1, ((60 * i) / (DEPTHS - 1) - X[j - 1]) / (X[j] - X[j - 1])));
-    const h = film * heatRatio(Math.max(1, q.ratio)), slow = q.before ? Math.min(1, Math.max(0, (GLOW_MACH + 0.1 - machFromArea(Math.max(1, q.ratio), P.gamma, false)) / 0.2)) : 0, times = q.throat ? [...shown, ...later] : shown, rows: Float32Array[] = [], node = X.length - cells[cells.length - 1], metal: Trace = { t: times, T: new Float64Array(times.length) }; let end = f.tempC; // the first node inside the last layer
-    march(layers, cells, times, (t) => { const now = h * gas.p(t) ** 0.8; return slow ? now * more(now, slow) : now; }, f.tempC, sends(surfaceOf(d, layers[layers.length - 1].m === closureOf(d).heat ? 'closure' : 'cone')), P.tFlame - 273, () => 0, (T, _, s) => {
+    const times = q.throat ? [...shown, ...later] : shown, rows: Float32Array[] = [], node = X.length - cells[cells.length - 1], metal: Trace = { t: times, T: new Float64Array(times.length) }; let end = f.tempC; // the first node inside the last layer
+    march(layers, cells, times, film(q), f.tempC, sends(surfaceOf(d, layers[layers.length - 1].m === closureOf(d).heat ? 'closure' : 'cone')), P.tFlame - 273, () => 0, (T, _, s) => {
       metal.T[s] = T[node]; if (times[s] <= gas.end + 1e-9) end = T[node]; if (s >= shown.length) return;
       const out = new Float32Array(DEPTHS); for (let i = 0; i < DEPTHS; i++) { const j = at[i]; out[i] = T[j - 1] + share[i] * (T[j] - T[j - 1]); } rows.push(out);
     }, q.r);
