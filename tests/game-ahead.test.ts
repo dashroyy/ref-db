@@ -32,6 +32,12 @@ test('the report names the part that lies furthest above the rival’s', () => {
   const q = dearest(FIRST, o, plan(FIRST), t)!; assert.equal(q.key, 'case'); assert.ok(q.one > 1.8 * q.rival); assert.ok(q.to); assert.match(saysDear(q), /^case, £7,\d{3} for each motor\. The rival’s cost £3,\d{3}\.$/); const r = dearest(o.rival.design, o, plan(o.rival.design), t); assert.equal(r, null, 'the rival’s own motor is nowhere dearer');
 });
 
+test('what a customer who knows the company pays on top counts before the batch as it does in the books', () => {
+  const p = plan(FIRST), a = aheadOf(o, p), b = aheadOf(o, p, 40000), m = (more: number) => netOf(moneyOf(o, p.bill, p.lost, { state: 'accepted', total: 50 }, 0, more)); assert.ok(Math.abs(b.batch - a.batch - 40000) < 1e-6); assert.ok(Math.abs(m(40000) - b.batch) < 20 + 1e-5 * p.cost * o.qty, `${m(40000)} and ${b.batch}`);
+  assert.match(lossAhead(b)!.say, /and pays £18,580, with £40,000 on top for the design\.$/); assert.equal(lossAhead(aheadOf(o, p, 4e5)), null, 'enough on top, and it is no loss');
+  assert.ok(profitOf(FIRST, t, 40000)!.batch > profitOf(FIRST, t)!.batch + 39000); for (const f of ['game/panel.ts', 'game/looktest.ts', 'game/makepage.ts']) assert.match(src(f), /firm\(\)\.more\((t\.order|order|o|l\.order)\)/, f);
+});
+
 test('the way to a profit is one or two changes, and it is true', () => {
   const w = profitOf(FIRST, t)!; assert.equal(w.ways.length, 1); assert.match(w.ways[0].words, /^a case of D6AC steel, rolled and welded, with a wall of 1\.\d+ mm$/); assert.ok(w.one < w.pays && w.batch > 0); assert.deepEqual(w.ways[0].bits!.filter((b) => b.to).map((b) => b.to), [{ part: 'case', choice: 'caseMat' }, { make: 'route' }, { part: 'case', size: 'wall' }], 'the metal, the route and the wall each have a way of their own'); const says = saysProfit(w); assert.match(says.head, /profit/); assert.match(says.tail, /brings about £/);
   const wall = +/wall of ([\d.]+)/.exec(w.ways[0].words)![1], d = { ...FIRST, caseMat: 'd6ac', uts: 1520, jointEff: 0.9, caseRho: 7850, wall, make: { route: 'weld', look: 'rt', proof: 0, charge: 'none' } } as MotorDesign; assert.ok(review(d, burnBackOf(d), o).pass, 'every line is met with it'); assert.ok(Math.abs(plan(d).cost - w.one) < 400, `${plan(d).cost} and ${w.one}`);

@@ -1,7 +1,7 @@
 // The money of a batch before it is made, and after a loss what would have brought a profit. A first player lost £61,837 on a motor that met every line: the pay stood on Design, the cost stood on Make, and no place put the two together
 // unless the strip was open. So the loss is told in one amber line where the player decides, and the report says which part cost the most and what to change. The loss itself stays: it is the lesson. No page in here.
 //
-//   aheadOf(o, p)          what a batch made by this plan would bring on average, £: the pay less the cost, and less the motors that are made again for the lost ones (as moneyOf counts them)
+//   aheadOf(o, p, more)    what a batch made by this plan would bring on average, £: the pay less the cost, and less the motors that are made again for the lost ones (as moneyOf counts them)
 //   lossAhead(a)           the amber line, or null while the batch would bring money: a head with the sum, and the two numbers of one motor
 //   dearest(d, o, p, t)    the row of the bill that lies furthest above the rival's motor: what made the loss
 //   for (const _ of profitSteps(d, t))   looks for the one or two changes that would have brought a profit (some 0.1 s a step). Every one of them keeps the lines met and the batch taken. Returns them, or null
@@ -25,13 +25,13 @@ const tens = (v: number) => Math.round(v / 10) * 10;
 export const about = (v: number) => { const k = 10 ** Math.max(1, Math.floor(Math.log10(Math.max(1, Math.abs(v)))) - 1); return pounds(Math.round(Math.abs(v) / k) * k); };
 
 /** `one`: what a motor costs on paper, `pays`: what the customer gives for it, whole £10 as the page says them. `lost`: motors lost on average. `batch`: what the whole batch would bring, £: below 0 it is a loss. */
-export interface Ahead { one: number; pays: number; qty: number; lost: number; batch: number }
-export const aheadOf = (o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra'>>, p: Pick<Plan, 'cost' | 'lost'> & { bill: Pick<Plan['bill'], 'each'> }): Ahead => { const pays = payOf(o); return { one: tens(p.cost), pays, qty: o.qty, lost: p.lost, batch: (pays - p.cost) * o.qty - p.lost * p.bill.each }; };
+export interface Ahead { one: number; pays: number; qty: number; lost: number; batch: number; /** What the customer pays on top for the design, £ for the whole batch (terms.ts). */ more?: number }
+export const aheadOf = (o: Pick<Order, 'rival' | 'weights' | 'qty'> & Partial<Pick<Order, 'code' | 'extra'>>, p: Pick<Plan, 'cost' | 'lost'> & { bill: Pick<Plan['bill'], 'each'> }, more = 0): Ahead => { const pays = payOf(o); return { one: tens(p.cost), pays, qty: o.qty, lost: p.lost, batch: (pays - p.cost) * o.qty - p.lost * p.bill.each + more, more }; };
 /** Nothing is said of a loss below £50 for each motor: that is luck, and not the design. */
 export const LEAST = 50;
 export function lossAhead(a: Ahead | null): { head: string; say: string } | null {
   if (!a || a.batch > -LEAST * a.qty) return null; const many = a.qty > 1;
-  return { head: many ? `This batch would lose about ${about(a.batch)}.` : `This motor would lose about ${about(a.batch)}.`, say: a.one > a.pays ? `One motor costs ${pounds(a.one)} and pays ${pounds(a.pays)}.` : `One motor costs ${pounds(a.one)} and pays ${pounds(a.pays)}, and each lost one is made again.` };
+  return { head: many ? `This batch would lose about ${about(a.batch)}.` : `This motor would lose about ${about(a.batch)}.`, say: a.one > a.pays ? `One motor costs ${pounds(a.one)} and pays ${pounds(a.pays)}${a.more ? `, with ${pounds(a.more)} on top for the design` : ''}.` : `One motor costs ${pounds(a.one)} and pays ${pounds(a.pays)}, and each lost one is made again.` };
 }
 
 /** The row of the bill that is furthest above the same row of the rival's motor, £ for one motor. Null where no row is dearer than the rival's: then the loss comes from the motors that were lost. */
@@ -67,11 +67,11 @@ function* choicesIn(d: MotorDesign, t: Terms): Generator<void, Way[]> {
   for (const g of groupsOf(d, addedIn(t))) if (g.key !== 'route') for (const q of g.options) if (!q.chosen) out.push({ words: `${low(MAKE_WORDS[g.key])}: ${low(q.name)}`, to: { make: g.key }, design: q.design }); return out;
 }
 /** The search. One change that is enough goes before two; of several the one that brings most. */
-export function* profitSteps(d: MotorDesign, t: Terms): Generator<void, Profit | null> {
-  const o = t.order; if (!o) return null; const now = aheadOf(o, planOf(d, burnBackOf(d), t)).batch; type Found = Way & { a: Ahead };
+export function* profitSteps(d: MotorDesign, t: Terms, extra = 0): Generator<void, Profit | null> {
+  const o = t.order; if (!o) return null; const now = aheadOf(o, planOf(d, burnBackOf(d), t), extra).batch; type Found = Way & { a: Ahead };
   const best = function* (all: Way[], most: number): Generator<void, Found | null> {
-    let top: Found | null = null; const sorted: (Way & { by: number })[] = []; for (const w of all) { sorted.push({ ...w, by: aheadOf(o, planOf(w.design, burnBackOf(w.design), t)).batch }); yield; }
-    for (const w of sorted.sort((a, b) => b.by - a.by).slice(0, most)) { const p = planOf(w.design, burnBackOf(w.design), t); if (!tooMany(p.lost, t.qty) && linesFor(w.design, o).pass) { top = { ...w, a: aheadOf(o, p) }; break; } yield; } return top;
+    let top: Found | null = null; const sorted: (Way & { by: number })[] = []; for (const w of all) { sorted.push({ ...w, by: aheadOf(o, planOf(w.design, burnBackOf(w.design), t), extra).batch }); yield; }
+    for (const w of sorted.sort((a, b) => b.by - a.by).slice(0, most)) { const p = planOf(w.design, burnBackOf(w.design), t); if (!tooMany(p.lost, t.qty) && linesFor(w.design, o).pass) { top = { ...w, a: aheadOf(o, p, extra) }; break; } yield; } return top;
   };
   const say = (ways: Way[], a: Ahead): Profit => ({ ways: ways.map(({ words, to, bits }) => ({ words, to, ...(bits ? { bits } : {}) })), one: a.one, pays: a.pays, batch: a.batch });
   const cases = yield* casesOf(d, t), others = yield* choicesIn(d, t), one = yield* best([...cases, ...others], 24); if (!one || one.a.batch <= now) return null; if (one.a.batch >= 0) return say([one], one.a);
@@ -79,7 +79,7 @@ export function* profitSteps(d: MotorDesign, t: Terms): Generator<void, Profit |
   return two && two.a.batch > one.a.batch ? say([one, two], two.a) : say([one], one.a);
 }
 /** All of it at once, for the tests. */
-export function profitOf(d: MotorDesign, t: Terms): Profit | null { const g = profitSteps(d, t); for (;;) { const s = g.next(); if (s.done) return s.value; } }
+export function profitOf(d: MotorDesign, t: Terms, extra = 0): Profit | null { const g = profitSteps(d, t, extra); for (;;) { const s = g.next(); if (s.done) return s.value; } }
 /** `head`, then the changes, each a link, then `tail`. */
 export const saysProfit = (w: Profit | null): { head: string; tail: string } => (!w ? { head: 'No one or two changes to this motor would have brought a profit: start from another one.', tail: '' }
   : w.batch >= 0 ? { head: 'With this it would have made a profit: ', tail: `. One motor then costs ${pounds(w.one)}, and the batch brings about ${about(w.batch)}.` } : { head: 'This would have made the loss much smaller: ', tail: `. One motor then costs ${pounds(w.one)}, and the batch loses about ${about(w.batch)}.` });

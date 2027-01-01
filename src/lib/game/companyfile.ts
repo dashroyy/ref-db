@@ -3,7 +3,7 @@
 // readers that the store goes through at every start, so a file from an older version loads as an old store does, and a file made by hand can break nothing.
 // What belongs to the device and not to the company stays out: the picture's quality, the size of the page, the pace, the sound, and what was only kept to start faster.
 import { CAREER_KEY, readCareer } from './career.ts';
-import { COMPANY_KEY, booksOf, pounds, readCompany, titleOf } from './company.ts';
+import { COMPANY_KEY, fundsOf, pounds, readCompany, titleOf } from './company.ts';
 import { FLYOFF_KEY, prizesOf, readStore } from './flyoff.ts';
 import type { Mark } from './mark.ts';
 import { WORKSHOP_KEY, cashOf, readWorkshop } from './workshop.ts';
@@ -25,7 +25,7 @@ export const companyIn = (store: Record<string, string>): Record<string, string>
 export function summaryOf(entries: Record<string, string>): Summary {
   const co = readCompany(entries[COMPANY_KEY]), career = readCareer(entries[CAREER_KEY]); let prizes = 0, designs = 0;
   try { prizes = prizesOf(readStore(entries[FLYOFF_KEY] ?? null)); } catch { /* no fly-off yet */ } try { const s = JSON.parse(entries['refdb-motor-saved'] ?? '[]'); designs = Array.isArray(s) ? s.length : 0; } catch { /* none */ }
-  return { name: titleOf(co), mark: co?.mark ?? null, contracts: career.done.length, cash: cashOf(booksOf(career).result + prizes, readWorkshop(entries[WORKSHOP_KEY])), designs, founded: co?.founded ?? '' };
+  return { name: titleOf(co), mark: co?.mark ?? null, contracts: career.done.length, cash: cashOf(fundsOf(career, prizes), readWorkshop(entries[WORKSHOP_KEY])), designs, founded: co?.founded ?? '' };
 }
 /** "3 contracts delivered · £16,240 in hand · 5 saved designs". */
 export const saySummary = (s: Summary) => `${s.contracts === 1 ? '1 contract' : `${s.contracts} contracts`} delivered · ${pounds(s.cash)} in hand · ${s.designs === 1 ? '1 saved design' : `${s.designs} saved designs`}`;
