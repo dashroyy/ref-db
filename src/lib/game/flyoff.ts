@@ -360,12 +360,13 @@ export const owed = (s: Store, now: number): string | null => (s.entry && endOf(
  * The final of a week is written down, and with it the reward. This is the only way to a reward: it takes a field in its order with the player's own rocket in it, and a week that is over.
  * A run "so far" is never settled: before the end of its week this returns the store as it was. A week that is settled already stays as it was settled.
  * `seed`: that of the race day, if the week had one: then `all` is the field as raceField() of raceday.ts gives it back, and the places, the heights and the prize are those of the day.
+ * `count`: how many companies entered, if that is more than the service sent.
  */
-export function settle(s: Store, week: string, all: readonly Placed[], now: number, seed?: string): Store {
+export function settle(s: Store, week: string, all: readonly Placed[], now: number, seed?: string, count = 0): Store {
   const own = all.find((r) => r.own); if (!own || !isWeek(week) || now < endOf(week) || s.finals.some((f) => f.week === week)) return s;
   const rows = stageOf(all).map((r): KeptRow => ({ id: r.id, name: r.name, mark: r.mark, place: r.place, flight: r.flight, ...(r.rival ? { rival: true as const } : {}), ...(r.own ? { own: true as const } : {}), ...(r.paper ? { plan: r.plan, paper: r.paper, paperPlace: r.paperPlace, happened: r.happened } : {}) })), best = all.find((r) => r.paperPlace === 1);
   const race = seed && best && own.paper && own.paperPlace ? { seed, weather: weatherOf(week, seed), paper: own.paper, paperPlace: own.paperPlace, best: { name: best.name, mark: best.mark, paper: best.paper!, place: best.place, ...(best.own ? { own: true as const } : {}) } } : undefined;
-  return { ...s, entry: s.entry?.week === week ? null : s.entry, finals: [{ week, place: own.place, of: all.length, top: own.flight.top, prize: rewardOf(own.place).prize, rows, ...(race ? { race } : {}) }, ...s.finals].sort((a, b) => (a.week < b.week ? 1 : -1)).slice(0, KEPT_FINALS) };
+  return { ...s, entry: s.entry?.week === week ? null : s.entry, finals: [{ week, place: own.place, of: Math.max(all.length, count, own.place), top: own.flight.top, prize: rewardOf(own.place).prize, rows, ...(race ? { race } : {}) }, ...s.finals].sort((a, b) => (a.week < b.week ? 1 : -1)).slice(0, KEPT_FINALS) };
 }
 /** The player has seen the final of a week. */
 export const seenFinal = (s: Store, week: string): Store => ({ ...s, finals: s.finals.map((f) => (f.week === week ? { ...f, seen: true as const } : f)) });

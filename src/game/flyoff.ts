@@ -128,7 +128,7 @@ export function makeFlyoff(hooks: FlyHooks) {
     const week = owed(store(), now()), e = store().entry; if (!week || !e || settling) return; settling = true;
     try { const c = await companies(week, e.code, e.at, true); if (!c.reached && e.sent) return; /* the service has the entry, and cannot be asked now: later */ if (!c.final) return;
       const seed = !hasRace(week) ? undefined : c.seed ?? (c.reached && on && !shut ? undefined : newSeed()); // the service has drawn the luck for everybody; without one, this browser does, once: what is settled stays
-      await new Promise<void>((done) => fieldNow(week, c.rows, (paper) => { const all = seed ? raceField(week, paper, seed).all : paper, next = settle(store(), week, all, now(), seed); if (next !== mem) { keep(next); listing = null; note(next.finals.find((f) => f.week === week)!); paint(); } done(); })); } finally { settling = false; }
+      await new Promise<void>((done) => fieldNow(week, c.rows, (paper) => { const all = seed ? raceField(week, paper, seed).all : paper, next = settle(store(), week, all, now(), seed, c.count); if (next !== mem) { keep(next); listing = null; note(next.finals.find((f) => f.week === week)!); paint(); } done(); })); } finally { settling = false; }
   };
   /** A small notice in the corner of the page: the fly-off of last week is over. It stays until the player has watched the final, or has closed it. */
   let noteBox: HTMLElement | null = null; const dropNote = () => { noteBox?.remove(); noteBox = null; };
