@@ -69,7 +69,7 @@ export interface Now { step: Step | null; done: Step[]; say: string; at: string[
 
 /** What a missed line means, for somebody who meets it for the first time. It names no direction and no amount. */
 export const MEANS: Record<string, string> = {
-  impulse: 'It pushes too little in all.', area: 'Its push is too uneven.', burst: 'The motor is too weak for its pressure.', heat: 'The case gets too hot.', nozzle: 'The nozzle does not fit its jet.', port: 'The gas has too little room inside.', length: 'It is too long.', ash: 'Its smoke is too thick.',
+  impulse: 'It pushes too little in all.', area: 'Its push is too uneven.', burst: 'The motor is too weak for its pressure.', heat: 'The case gets too hot.', ring: 'The ring at its nozzle end gets too hot after the burn.', nozzle: 'The nozzle does not fit its jet.', port: 'The gas has too little room inside.', length: 'It is too long.', ash: 'Its smoke is too thick.',
   burnMin: 'It burns out too soon.', burnMax: 'It burns for too long.', wear: 'The nozzle wears too much.', skin: 'Its outside gets too hot.', boost: 'The start is too weak against the rest.', sustain: 'The push after the start is not steady.', tail: 'The tail is too short.', thrust: 'It pushes too hard.',
 };
 /** What most motors are lost to, and the group of rows on Make that deals with it, with what these rows do. The rest is a matter of the motor itself. */

@@ -2,10 +2,11 @@
 // The numbers come from the check and from the heat model of the game, for the motor of these figures on the hottest day of the demonstration order.
 import { heatRatio } from '../../lib/nozzle.ts';
 import { CONTRACT, burnBackOf, caseLimit, maxExpected, metalOf } from '../../lib/game/contract.ts';
-import { bartz, contacts, gasIn, wall, type Layer } from '../../lib/game/heat.ts';
+import { bartz, bondOf, contacts, gasIn, wall, type Layer } from '../../lib/game/heat.ts';
 import { caseRi, fire, insulOf, propOf } from '../../lib/game/motor.ts';
 import { setOf } from '../../lib/game/nozzlepath.ts';
-import { overall } from '../../lib/game/outline.ts';
+import { overall, solidsOf } from '../../lib/game/outline.ts';
+import { ringOf } from '../../lib/game/ringheat.ts';
 import { INK, during, ease, firingOf, luck, mix, type Scene } from '../scene.ts';
 import { M, RUBBER, STEEL, WORD, area, dim, foot, heatTone, kept, level, open, type Now, type Pens, type Pt } from './lineparts.ts';
 
@@ -50,6 +51,21 @@ const warm = (key: 'heat' | 'skin', alt: string) => (now?: Now): Scene => ({
 });
 export const heat = warm('heat', 'A cut through the wall of a motor: hot gas, the insulation, the case. After the burn the heat goes on soaking through the insulation. A curve of the temperature of the case rises for a minute or more, and its highest point has to stay below the limit.');
 export const skin = warm('skin', 'A cut through the wall of a motor, with something of the customer’s that touches the outside of the case. Heat soaks through after the burn, and a curve of the temperature outside rises for a minute or more. Its highest point has to stay below the limit.');
+
+/** The nozzle end through the minutes after the burn: the ring as the check works it out. */
+const afterwards = kept(() => { const { f } = hot(), line: Pt[] = [], r = ringOf(M, f, bondOf(M, f, metalOf(M).heat).ends, line), last = 1.9 * r.when, k = 1 / 60; return { end: gasIn(M, f).end, last, limit: CONTRACT.tRing ?? 250, line: line.filter(([s]) => s <= last).map(([s, T]): Pt => [s * k, T]), at: (s: number) => { const i = Math.max(1, line.findIndex(([q]) => q >= s)), [a, b] = [line[i - 1], line[i] ?? line[line.length - 1]]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (s - a[0]) / (b[0] - a[0] || 1))); } }; });
+export const ring = (now?: Now): Scene => ({
+  key: 'ring', seconds: 10, still: 7.8, alt: 'The nozzle end of a motor, cut open. In the burn the nozzle and the end closure get hot. After the burn that heat creeps outwards into the ring at the end of the case, which is marked. A curve of its temperature rises for minutes, and its highest point has to stay below the limit.',
+  draw(p) {
+    const { t, g } = p, q = afterwards(), s = t < 0.5 ? 0 : t < 2.6 ? (q.end * (t - 0.5)) / 2.1 : q.end + (q.last - q.end) * ease(t, 2.6, 8) ** 1.5, T = q.at(s), o = overall(M), k = 0.94, x0 = M.grainLength / 2 - 36, X = (x: number) => 14 + (x - x0) * k, y = 146, burn = during(t, 0.5, 2.6, 0.25), left = Math.max(0, 1 - (s - q.end) / (0.6 * q.last)), glow = burn > 0 ? 1 : t < 0.5 ? 0 : left, b = { x: 356, y: 40, w: 256, h: 228 }; open(p, now);
+    g.save(); g.beginPath(); g.rect(0, 0, 340, 281); g.clip(); const warm = (v: number) => heatTone(20 + 2.1 * (v - 20)); // drawn warmer than it is: steel at 200 °C looks as it does when it is cold
+    for (const q_ of solidsOf(M)) { const all = q_.outline; if (all.every(([x]) => x < x0)) continue; const end = q_.part === 'closure' || (q_.part === 'case' && q_.stuff === 'closure'), hotPart = q_.part === 'throat' || q_.part === 'cone'; for (const sgn of [1, -1]) { p.path(all.map(([x, r]): Pt => [X(x), y - sgn * r * k])); g.fillStyle = q_.part === 'charge' ? '#a86f3c' : q_.part === 'insulation' ? RUBBER : end ? warm(T) : hotPart ? heatTone(20 + 1500 * glow) : q_.part === 'case' ? warm(0.45 * T + 12) : STEEL; g.fill(); g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 1.2; g.stroke(); } }
+    if (burn > 0) { const th = setOf(M).throatX; p.at(burn, () => { const G = g.createLinearGradient(X(x0), 0, X(o.exitX) + 40, 0); G.addColorStop(0, 'rgba(255,190,110,0.5)'); G.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = G; for (const [a, c, r0, r1] of [[x0, th, 0.8 * M.throatD, M.throatD / 2], [th, o.exitX + 60, M.throatD / 2, M.exitD / 2]] as const) { g.beginPath(); g.moveTo(X(a), y - r0 * k); g.lineTo(X(c), y - r1 * k); g.lineTo(X(c), y + r1 * k); g.lineTo(X(a), y + r0 * k); g.fill(); } }); }
+    const rx = X(M.grainLength / 2 + 24), ry = (M.caseOd / 2) * k; p.at(during(t, 2.9, 7.4, 0.5), () => { const u = 7 * Math.sin(3 * t); for (const sgn of [1, -1]) { const a = y - sgn * (0.5 * ry + u); p.arrow(rx + 34, a, rx + 14, a - sgn * 36, { tone: '#fff0d8', width: 8 }); } }); // the heat goes outwards
+    p.at(ease(t, 2.4, 3), () => { g.strokeStyle = INK.acc; g.lineWidth = 3.4; for (const sgn of [1, -1]) { g.beginPath(); g.roundRect(rx - 16, sgn > 0 ? y - ry - 9 : y + ry - 15, 58, 24, 6); g.stroke(); } p.text('the ring', rx + 52, y - ry + 13, { size: WORD, bold: true, tone: INK.acc }); }); g.restore();
+    const H = 1.3 * q.limit, Y = (v: number) => b.y + b.h - (v / H) * b.h; area(p, b, q.line, { x: q.last / 60, y: H, to: Math.max(0.01, s / 60), tone: '#ffb060', fill: 0.14, dot: t < 8 }); level(p, b.x, b.x + b.w, Y(q.limit), INK.warn, 1); p.text('limit', b.x + b.w - 2, Y(q.limit) - 9, { size: WORD, tone: INK.warn, align: 'right' }); p.at(ease(t, 3.4, 4.2), () => p.text('minutes later', b.x + 0.54 * b.w, b.y + b.h - 18, { size: WORD, tone: INK.muted, align: 'center' })); foot(p, now);
+  },
+});
 
 const TIMES = 12; /** The throat over a firing at 20 °C: first it waits until its surface is hot, and then it opens. Drawn 12 times as much, or nobody would see it. */
 export const wear = (now?: Now): Scene => ({

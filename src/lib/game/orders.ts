@@ -15,7 +15,7 @@
 
 import type { BurnBack, Port } from '../grain.ts';
 import { areaRatio, machFromPressure } from '../nozzle.ts';
-import { CONTRACT, SCATTER, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, heldMount, isWide, maxExpected, rangeOf, review, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
+import { CONTRACT, SCATTER, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, heldMount, isWide, maxExpected, rangeOf, review, ringLimit, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
 import { bondOf } from './heat.ts';
 import { bothWalls } from './hotwall.ts';
 import { basisOf, makeOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
@@ -24,6 +24,7 @@ import { scaledMount, type Mount } from './mount.ts';
 import { pinHolds, pinRoom } from './pins.ts';
 import { USES } from './contractwords.ts';
 import { missionAt, missionOf, specialAt, specialOf } from './missions.ts';
+import { ringOf as afterBurn } from './ringheat.ts';
 import { LOST, SPAN, compare, weighed } from './score.ts';
 import { BOLT_AREA, boltUts } from './stock.ts';
 
@@ -191,18 +192,18 @@ const OTHERS: [mat: string, route: RouteKey, looks: Look[]][] = [['s4130', 'bar'
 /** The points that the best of them has to reach against a rival, before the call. A real design gets about ten points further, because it changes the charge as well: so no order is hopeless, and none is a gift. */
 const BEATEN: [number, number] = [70, 87];
 /** What those other cases would bid. It is an estimate without another firing: wall and insulation are sized for the hot firing of the rival, and the charge is as long as its new diameter asks for. */
-function casesOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis, spare = SPARE): { most: number; all: { d: MotorDesign; b: Basis; looks: Look[]; bare: number; limit: number }[] } {
+function casesOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis, spare = SPARE): { most: number; all: { d: MotorDesign; b: Basis; looks: Look[]; bare: number; limit: number; /** Is its ring at the nozzle end under the limit too? */ cool: boolean }[] } {
   const hot = fire(d0, { tempC: o.tHot, holds: true }, bb), most = maxExpected(d0, hot).p, less = (1.01 * o.impulse) / Math.min(...basis.impulse), skin = o.extra.find((e) => e.key === 'skin')?.limit ?? 999; // `less`: the rival gives more than the order asks for
   return { most, all: OTHERS.map(([mat, route, looks]) => {
-    let d = setMake(choose(choose(choose(choose(d0, 'caseMat', mat), 'joint', 'thread'), 'closureMat', 'al'), 'coneMat', 'gphen'), { route, look: looks[0], proof: 0, charge: 'none' }); const limit = caseLimit(d, o); d = put(d, 'wall', wallFor(d, 1.005 * o.burstFactor, most)); const [tube, ends, early] = linersFor(d, { ...hot, insul: spare }, Math.min(0.97 * limit, 0.985 * skin), 5); d = put(put(d, 'insulation', tube), 'endInsulation', ends); if (d.hotInsulation) d = put(d, 'hotInsulation', early);
+    let d = setMake(choose(choose(choose(choose(d0, 'caseMat', mat), 'joint', 'thread'), 'closureMat', d0.closureMat === 'steel' ? 'steel' : 'al'), 'coneMat', 'gphen'), { route, look: looks[0], proof: 0, charge: 'none' }); const limit = caseLimit(d, o); d = put(d, 'wall', wallFor(d, 1.005 * o.burstFactor, most)); const [tube, ends, early] = linersFor(d, { ...hot, insul: spare }, Math.min(0.97 * limit, 0.985 * skin), 5); d = put(put(d, 'insulation', tube), 'endInsulation', ends); if (d.hotInsulation) d = put(d, 'hotInsulation', early);
     const volume = isPlain(d) ? burnBackOf(d, 30).propVolume : bb.propVolume + (Math.PI / 4) * (grainOd(d) ** 2 - grainOd(d0) ** 2) * d.grainLength; // of a charge that changes along the way only the outside is counted anew
     d = put(d, 'grainLength', (d.grainLength * less * bb.propVolume) / volume); if (d.port.kind !== 'end') d = put(d, 'throatD', d.throatD * Math.sqrt(less)); const seen = (insul: number) => bothWalls(d, { ...hot, insul }, bb.web, limit), walls = seen(1), bare = walls.bare.peak, b: Basis = { ...basis, impulse: basis.impulse.map((v) => v * less), charge: basis.charge * less, limit, bare: [bare, bare, bare], walls: [walls, walls, walls], thin: seen(1 - 3 * SCATTER.insul), thick: seen(1 + 3 * SCATTER.insul), fast: null };
-    return { d, b, looks, bare, limit };
+    return { d, b, looks, bare, limit, cool: afterBurn(d, hot, walls.sound.ends).peak <= ringLimit(d, o) };
   }) };
 }
 function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] {
   const { most, all } = casesOf(d0, o, bb, basis);
-  return all.flatMap(({ d, b, looks, bare, limit }) => [d, boltsFor(choose(d, 'joint', 'flange'), 1.01 * o.burstFactor * most)].flatMap((e) => looks.flatMap((look) => (bare > limit ? (['none', 'both'] as ChargeLook[]) : (['none'] as ChargeLook[])).map((charge) => bidOf(setMake(e, { look, charge }), o, bb, b, 300)))).filter((v) => v.lost < 0.03));
+  return all.filter((c) => c.cool).flatMap(({ d, b, looks, bare, limit }) => [d, boltsFor(choose(d, 'joint', 'flange'), 1.01 * o.burstFactor * most)].flatMap((e) => looks.flatMap((look) => (bare > limit ? (['none', 'both'] as ChargeLook[]) : (['none'] as ChargeLook[])).map((charge) => bidOf(setMake(e, { look, charge }), o, bb, b, 300)))).filter((v) => v.lost < 0.03));
 }
 
 // ---- level 4: a rival that has done its homework ----
@@ -211,7 +212,7 @@ function othersOf(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis): Bid[] 
 const worth = (o: Order, ref: Bid, b: Bid) => (['mass', 'cost', 'days'] as const).reduce((v, k) => v + (o.weights[k] * 0.5 * (1 - b[k] / ref[k])) / SPAN[k], 0) + o.weights.reliability * 0.5 * Math.log2(Math.max(LOST.rival[0], ref.lost) / Math.max(LOST.rival[0], b.lost));
 /** The same motor in the other plain cases, with a thread and with a bolted flange, and what each would bid without an inspection: estimates of casesOf, not yet checked. `spare`: how well its insulation has to hold at the least. */
 function plainCases(d0: MotorDesign, o: Order, bb: BurnBack, basis: Basis, spare = SPARE): { e: MotorDesign; b: Bid }[] {
-  const { most, all } = casesOf(d0, o, bb, basis, spare); return all.flatMap(({ d, b, looks }) => [d, boltsFor(choose(d, 'joint', 'flange'), 1.01 * o.burstFactor * most)].map((v) => { const e = setMake(v, { look: looks[0], charge: 'none' }); return { e, b: bidOf(e, o, bb, b, 300) }; }));
+  const { most, all } = casesOf(d0, o, bb, basis, spare); return all.filter((c) => c.cool).flatMap(({ d, b, looks }) => [d, boltsFor(choose(d, 'joint', 'flange'), 1.01 * o.burstFactor * most)].map((v) => { const e = setMake(v, { look: looks[0], charge: 'none' }); return { e, b: bidOf(e, o, bb, b, 300) }; }));
 }
 /** Another motor that meets every line of an order: the charge and the nozzle of its rival in another plain case, of another material. Null if no such case does. A level-4 order is only made if there is one, so it never hangs on its rival's motor alone. */
 export function alsoMeets(o: Order): MotorDesign | null {
@@ -250,6 +251,18 @@ function sparedFor(d: MotorDesign, bb: BurnBack, tHot: number, limit: number): M
   }
   return null;
 }
+/** What keeps the heat of the nozzle from the ring at the end of the case, the cheapest first: phenolic behind a thin throat insert, a cone of glass phenolic, both, and last a closure of steel, which takes more heat for each degree and weighs more. */
+const COOLER: readonly Partial<MotorDesign>[] = [{}, { insertT: 0.4 }, { coneMat: 'gphen' }, { insertT: 0.4, coneMat: 'gphen' }, { closureMat: 'steel', coneMat: 'gphen' }, { insertT: 0.4, coneMat: 'gphen', closureMat: 'steel' }];
+/** How much cooler than its limit a rival keeps the ring, °C. */
+const RING_SPARE = 4;
+/** The ring at the nozzle end of a motor after its hottest firing, °C. */
+export const ringAt = (d: MotorDesign, tHot: number, bb: BurnBack): number => { const f = fire(d, { tempC: tHot, holds: true }, bb); return afterBurn(d, f, bondOf(d, f, metalOf(d).heat).ends).peak; };
+/** The motor with the first of these that keeps the ring under a limit, °C. Null where none does: a throat of tungsten leads too much heat for some. */
+export function cooledFor(d: MotorDesign, tHot: number, tRing: number, bb: BurnBack): MotorDesign | null {
+  const limit = ringLimit(d, { ...CONTRACT, tRing }) - RING_SPARE; for (const m of COOLER) { if (Object.entries(m).every(([k, v]) => d[k as 'coneMat'] === v) && Object.keys(m).length) continue; const e = tidy({ ...d, ...m }); if (ringAt(e, tHot, bb) <= limit) return e; } return null;
+}
+/** GAME. The ring may get to 250 °C. At levels 3 and 4 some customers allow less: then the insert, the cone and the closure are a decision of their own. */
+export const RING = 250, RING_TIGHT = 200, TIGHT: Record<Level, number> = { 0: 0, 1: 0, 2: 0, 3: 0.35, 4: 0.35 };
 /** The title of a drawn order. Its code alone tells it, long before the order is made (a third of a second and more each, four times that on a phone): so the board has the titles of its rows at once. '' for an order that is not drawn. */
 export const titleFor = (level: Level, seed: number): string => (level ? (USES[briefOf(level, seed)]?.[Math.floor(stream(seed, level, 3)() * USES[briefOf(level, seed)].length)]?.title ?? '') : '');
 /** One try: draw a rival, size it, fire it. Null if it is not a sound motor. */
@@ -264,7 +277,9 @@ function draft(level: Level, seed: number, go: number): Order | null {
   const [least, highest] = B.load ?? [0.5, 1.6], task: Task = { od, impulse: 75e3 * (od / 200) ** 3 * (least + (highest - least) * r()), tCold, tHot, burstFactor: burstFactor * (1.02 + 0.04 * r()), tCase: more.includes('skin') ? Math.min(0.93 * most, tHot + 20 + 25 * r()) : (0.88 + 0.08 * r()) * most, exit: 0.46 + 0.2 * r(), liner: 0.0075 * od, holds: SPARE }; // a rival does not trust a very thin sheet of rubber
   // only one drawing in five of a charge with two shapes has two levels that are far enough apart. A look at each before it is sized takes a tenth of the time
   if (two) { const looks = () => { const d = sizeMotor(idea, task, 0), q = d && twoLevels(fire(d, { tempC: 20, holds: true }, quick(d))); return !!q && q.boost > BOOST[level] + 0.2 && q.sustain < 0.96 * SUSTAIN; }; let go = 0; while (!looks()) { if (++go > 14) return null; Object.assign(idea, { two: undefined }, portFor(r, B.ports)); } }
-  let d = sizeMotor(idea, task); if (!d) return null; if (d.wall < thinnest(d, route)) d = put(d, 'wall', up(thinnest(d, route), 0.05)); let bb = burnBackOf(d, FINE); const spared = sparedFor(d, bb, tHot, most); if (!spared) return null; if (spared !== d) { d = spared; bb = burnBackOf(d, FINE); } const limits: Order = { ...PLAIN, od, tCold, tHot, tCase, extra: special.map((k) => ({ key: k, limit: k === 'burnMin' || k === 'boost' || k === 'tail' ? 0 : 1e9 })) }, seen = review(d, bb, limits), is = (k: string) => seen.checks.find((c) => c.key === k)!.is, range = propOf(d).range;
+  let d = sizeMotor(idea, task); if (!d) return null; if (d.wall < thinnest(d, route)) d = put(d, 'wall', up(thinnest(d, route), 0.05)); let bb = burnBackOf(d, FINE); const spared = sparedFor(d, bb, tHot, most); if (!spared) return null; if (spared !== d) { d = spared; bb = burnBackOf(d, FINE); }
+  const hard = r() < TIGHT[level] ? cooledFor(d, tHot, RING_TIGHT, bb) : null, cool = hard ?? cooledFor(d, tHot, RING, bb), tRing = hard ? RING_TIGHT : RING; if (!cool) return null; d = cool;
+  const limits: Order = { ...PLAIN, od, tCold, tHot, tCase, tRing, extra: special.map((k) => ({ key: k, limit: k === 'burnMin' || k === 'boost' || k === 'tail' ? 0 : 1e9 })) }, seen = review(d, bb, limits), is = (k: string) => seen.checks.find((c) => c.key === k)!.is, range = propOf(d).range;
   if (!seen.pass || is('port') < 2.1 || is('nozzle') < 0.42 || (!two && is('area') > 2) || is('burst') < 1.01 * burstFactor || is('burst') > 1.2 * burstFactor || seen.hot.peak > Math.min(16, range[1]) || seen.nominal.peak < range[0] || d.grainLength > (end ? 2.6 : 9) * od || d.grainLength < (end ? 0.8 : 1.5) * od) return null;
   if (two && (is('boost') < 1.03 * BOOST[level] || is('sustain') > 0.985 * SUSTAIN)) return null;
   // the lines, round what this motor does
@@ -314,7 +329,7 @@ export function draftFor(o: Order): MotorDesign {
   // Level 1 is the easy one, and its draft has to be easy to mend: it misses two lines at the most, each within reach of one size. A motor that is sized without a look at the special lines of its kind cannot promise that
   // (before version 8 a draft could push for 9 s where 3 s were allowed, or have no tube where one was asked for). So the draft of level 1 is the motor of the rival, which meets every line, with one or two slips
   const ideas: (MotorDesign | null)[] = o.level === 1 && o.rival.design ? [o.rival.design] : [undefined, 'tungsten'].flatMap((insert) => shapes.map((p) => sizeMotor({ ...idea, insert, ...p }, task, 2)));
-  for (const sized of ideas) { if (sized) for (const slips of o.level === 1 ? order.filter((q) => q.length && q.length < 3) : order) { // the next shape only where no slip of this one gives a clear miss, and a throat that hardly wears only where graphite misses one line too many with every shape
+  for (const made of ideas) { const sized = made && o.level > 1 && o.tRing !== undefined ? (cooledFor(made, o.tHot, RING, quick(made)) ?? made) : made; /* a tight limit for the ring is left for the player: that is the decision of such a contract */ if (sized) for (const slips of o.level === 1 ? order.filter((q) => q.length && q.length < 3) : order) { // the next shape only where no slip of this one gives a clear miss, and a throat that hardly wears only where graphite misses one line too many with every shape
     let d = sized;
     if (slips.includes('wall')) d = put(d, 'wall', 0.82 * d.wall); if (slips.includes('short')) d = put(d, 'grainLength', 0.86 * d.grainLength);
     if (slips.includes('heat')) for (let n = 0; n < 3; n++) { const [tube, ends] = linersFor(d, fire(d, { tempC: o.tHot, holds: true }, quick(d)), 1.045 * coolest); d = put(put(d, 'insulation', Math.max(0.75 * d.insulation, tube)), 'endInsulation', Math.max(0.75 * d.endInsulation!, ends)); } // last, because the wall and the length change the heat too. In small steps: thinner rubber makes a thicker charge, and that burns longer

@@ -8,13 +8,15 @@
 //   measure(d, o, key)      the number of one line without the rest of the review, because the search asks for it some hundred times
 import type { BurnBack } from '../grain.ts';
 import { rowAt, type Cure } from './begin.ts';
-import { boltRoom, boltSizes, burnBackOf, caseLimit, fieldsOf, getField, maxExpected, rangeOf, review, setBolts, setField, tidy, twoLevels, weakJet, type Check, type Order, type Review } from './contract.ts';
+import { boltRoom, boltSizes, burnBackOf, caseLimit, fieldsOf, getField, maxExpected, rangeOf, review, ringLimit, setBolts, setField, tidy, twoLevels, weakJet, type Check, type Order, type Review } from './contract.ts';
 import { costOf } from './cost.ts';
+import { bondOf } from './heat.ts';
 import { hotWall } from './hotwall.ts';
 import { looksFor, makeOf, routesFor, setMake } from './make.ts';
-import { T_REF, fire, portToThroat, propOf, type MotorDesign } from './motor.ts';
+import { T_REF, fire, metalOf, portToThroat, propOf, type MotorDesign } from './motor.ts';
 import { CHOICES, PART_NAMES, choiceOf, offered, wordsOf, type Part } from './options.ts';
 import { overall } from './outline.ts';
+import { ringOf } from './ringheat.ts';
 import { stepOf } from './span.ts';
 import { swap } from './swap.ts';
 
@@ -37,6 +39,7 @@ export function measure(d: MotorDesign, o: Order, key: string, bb?: BurnBack): n
   if (key === 'port') return portToThroat(d, b); if (key === 'nozzle') return weakJet(d, at(o.tCold), b).ratio; if (key === 'area') return at(T_REF).areaRatio;
   if (key === 'impulse') return Math.min(at(o.tHot).impulse, at(o.tCold).impulse) / 1e3; if (key === 'burst') { const f = held(o.tHot); return f.burstPressure / maxExpected(d, f).p; }
   if (key === 'thrust') return Math.max(...held(o.tHot).frames.map((q) => q.F)) / 1e3; if (key === 'heat' || key === 'skin') { const w = hotWall(d, held(o.tHot), 0, caseLimit(d, o)); return key === 'heat' ? w.peak : Math.max(w.tube.skin, w.ends.skin); }
+  if (key === 'ring') { const f = held(o.tHot); return ringOf(d, f, bondOf(d, f, metalOf(d).heat).ends).peak; }
   const f = held(T_REF); if (key === 'burnMin' || key === 'burnMax') return f.action; if (key === 'wear') return 100 * ((f.frames[f.frames.length - 1].throat / d.throatD) ** 2 - 1);
   const two = twoLevels(f); return key === 'boost' ? two.boost : key === 'sustain' ? two.sustain : NaN;
 }
@@ -47,12 +50,12 @@ interface Lever { kind: string; least: number; most: number; at(j: number): Moto
 /** What an engineer reaches for first, line by line; the other sizes come after it. At the `|` the best of what has been found can be shown, before the search is over. */
 const FIRST: Record<string, string> = {
   impulse: 'length grainLength | exitD throatD nozzle insulation', area: 'slotD slotW coreD tipD valleyD d ends segments | length', burst: 'wall | throatD nozzle domeWall dome bolts pins.n pins.size', heat: 'insulation endInsulation cover | hotInsulation aftInsulation wall',
-  nozzle: 'exitD | throatD', port: 'coreD valleyD d | slotD tipD throatD nozzle', length: 'coneDeg exitD | length contour profile.len dome submerged', burnMin: 'nozzle throatD | coreD slotD valleyD tipD d', burnMax: 'nozzle throatD | coreD slotD valleyD tipD d',
+  ring: 'insertT | endInsulation aftInsulation throatD', nozzle: 'exitD | throatD', port: 'coreD valleyD d | slotD tipD throatD nozzle', length: 'coneDeg exitD | length contour profile.len dome submerged', burnMin: 'nozzle throatD | coreD slotD valleyD tipD d', burnMax: 'nozzle throatD | coreD slotD valleyD tipD d',
   wear: 'nozzle throatD | insertT', skin: 'insulation cover endInsulation | wall', thrust: 'nozzle throatD | length coreD slotD valleyD tipD d', boost: 'rear.share slotD rear.slotD rear.slotW rear.tipD rear.valleyD d |', sustain: 'rear.share d rear.slotD coreD slotD |', tail: 'tubeL |', ash: '',
 };
 /** The choices that can move a line. Those that never do are not fired. `!`: some do it only with a size of their own, and that is looked for too. */
 const STOCK: Record<string, string> = {
-  impulse: 'propellant port insul contour insert nozzles seat zones caseMat mount tips', area: 'port rear grooves tips draft', burst: 'caseMat joint closureMat propellant port tips rear', heat: 'insul caseMat zones propellant port', nozzle: 'propellant insert nozzles', port: 'port draft rear tips', length: 'contour seat nozzles joint',
+  impulse: 'propellant port insul contour insert nozzles seat zones caseMat mount tips', area: 'port rear grooves tips draft', burst: 'caseMat joint closureMat propellant port tips rear', heat: 'insul caseMat zones propellant port', ring: 'coneMat closureMat insert caseMat propellant', nozzle: 'propellant insert nozzles', port: 'port draft rear tips', length: 'contour seat nozzles joint',
   burnMin: 'propellant port', burnMax: 'propellant port', wear: 'insert propellant nozzles', skin: 'insul caseMat propellant port', thrust: 'propellant port tips insert', boost: 'rear! port grooves! tips', sustain: 'rear! port grooves! tips', tail: 'seat!', ash: 'propellant',
 };
 
@@ -89,7 +92,7 @@ export function* adviceSteps(d: MotorDesign, o: Order, key: string, late: () => 
   const tell = (more: Partial<Found> = {}): Found => ({ key, list: shown ? [shown] : [], near: null, burst: false, done: false, ...more }); if (!line || line.pass) return tell({ done: true });
   const bursts = !!(was.hot.burst || was.cold.burst); if (key === 'impulse' && bursts) { const I = [o.tCold, o.tHot].map((tempC) => fire(d, { tempC, holds: true }, bb).impulse); if (Math.min(...I) >= o.impulse) return tell({ burst: true, done: true }); }
   const day = was.hot.impulse < was.cold.impulse ? o.tHot : o.tCold; // of the two days the one that counts now. The search looks at that one, and the full check at both
-  const gap = (e: MotorDesign) => gapOf(key === 'impulse' ? fire(e, { tempC: day }, burnBackOf(e)).impulse / 1e3 : measure(e, o, key), key === 'heat' ? { ...line, need: caseLimit(e, o) } : line), start = gapOf(line.is, line);
+  const gap = (e: MotorDesign) => gapOf(key === 'impulse' ? fire(e, { tempC: day }, burnBackOf(e)).impulse / 1e3 : measure(e, o, key), key === 'heat' ? { ...line, need: caseLimit(e, o) } : key === 'ring' ? { ...line, need: ringLimit(e, o) } : line), start = gapOf(line.is, line);
   const W = o.weights, price = (r: Review, e: MotorDesign) => costOf(e, r.mass.parts, r.nominal.propMass, o.qty).total, cost = price(was, d), up = (now: number, to: number) => Math.max(0, to / now - 1);
   /** How much of a motor a change touches: the sizes by their share, a choice as a whole. */
   const moved = (e: MotorDesign, kind: string) => { const size = Object.hasOwn(e, kind) || kind in FAMILY || ['length', 'nozzle', 'cover'].includes(kind); return size ? Math.min(1, wordsOf(d, e).reduce((s, t) => { const n = t.match(/: ([\d.]+) to ([\d.]+)/); return s + (n ? Math.abs(+n[1] - +n[2]) / Math.max(+n[1], +n[2], 1e-9) : 0.5); }, 0)) : 0.6; };

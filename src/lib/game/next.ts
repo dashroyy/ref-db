@@ -26,7 +26,7 @@ import { MEDALS, medalFor, type Medal } from './score.ts';
 export interface Step { text: string; button: string; go: 'improve' | 'campaign' | 'daily' | 'offers' | 'lesson'; key?: string }
 
 // ---- lessons ----
-const LINES: Record<string, string> = { area: 'port', burst: 'hot', heat: 'insulation', skin: 'insulation', nozzle: 'cone', port: 'loading', length: 'cluster', burnMin: 'endburner', boost: 'levels', sustain: 'levels' };
+const LINES: Record<string, string> = { area: 'port', burst: 'hot', heat: 'insulation', ring: 'insulation', skin: 'insulation', nozzle: 'cone', port: 'loading', length: 'cluster', burnMin: 'endburner', boost: 'levels', sustain: 'levels' };
 /** What a motor was lost to. A crack, a bad bond, a knock on a wound case and a closure have no lesson yet. */
 export type Loss = Cause | 'short' | 'undelivered';
 const LOSSES: Partial<Record<Loss, string>> = { flaw: 'seam', thin: 'hot', dome: 'hot', heat: 'insulation' };

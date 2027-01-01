@@ -5,7 +5,7 @@ import type { Check, Line } from './contract.ts';
 import { LINE_NAMES } from './linenames.ts';
 
 /** The lines that an order can have, by their keys (linesOf in contract.ts). */
-export const LINE_FIGURES = ['impulse', 'area', 'burst', 'heat', 'nozzle', 'port', 'length', 'ash', 'burnMin', 'burnMax', 'wear', 'skin', 'boost', 'sustain', 'tail', 'thrust'] as const;
+export const LINE_FIGURES = ['impulse', 'area', 'burst', 'heat', 'ring', 'nozzle', 'port', 'length', 'ash', 'burnMin', 'burnMax', 'wear', 'skin', 'boost', 'sustain', 'tail', 'thrust'] as const;
 /** The rows of Simple, by their keys (FIRST in depth.ts). `shape` is the choice of the port, because `port` is a line. */
 export const SIZE_FIGURES = ['propellant', 'shape', 'points', 'tipD', 'd', 'slots', 'slotD', 'rodD', 'boreD', 'sticks', 'stickD', 'arms', 'grainLength', 'caseOd', 'caseMat', 'wall', 'insulation', 'throatD', 'exitD', 'nozzles'] as const;
 export const OTHER_FIGURES = ['score', 'call', 'batch'] as const;
@@ -14,7 +14,7 @@ export type FigureKey = (typeof LINE_FIGURES)[number] | (typeof SIZE_FIGURES)[nu
 /** The words as the page writes them. A word that means the same as a line or a row has its picture too, wherever it stands. */
 const WORDS: Record<string, FigureKey> = {
   ...(Object.fromEntries(Object.entries(LINE_NAMES).map(([key, l]) => [l.name, key])) as Record<string, FigureKey>), // the plain names of the lines, and under them what engineers call these
-  'Total impulse': 'impulse', Impulse: 'impulse', 'Burning area, max ÷ min': 'area', 'Burst ÷ maximum expected': 'burst', 'Case behind insulation': 'heat', 'Exit ÷ outside pressure': 'nozzle', 'Port ÷ throat area': 'port', 'Length of the motor': 'length', 'Overall length': 'length',
+  'Total impulse': 'impulse', Impulse: 'impulse', 'Burning area, max ÷ min': 'area', 'Burst ÷ maximum expected': 'burst', 'Case behind insulation': 'heat', 'Soak-back into the aft ring': 'ring', 'Ring at the nozzle end': 'ring', 'Exit ÷ outside pressure': 'nozzle', 'Port ÷ throat area': 'port', 'Length of the motor': 'length', 'Overall length': 'length',
   'Particles in the exhaust': 'ash', 'Action time': 'burnMin', 'Action time, at least': 'burnMin', 'Action time, at most': 'burnMax', 'Growth of the throat': 'wear', 'Outside of the case': 'skin', 'Boost ÷ sustain thrust': 'boost', 'Evenness of the sustain': 'sustain', 'Slim tail behind the case': 'tail', 'Peak thrust': 'thrust',
   Propellant: 'propellant', 'Port shape': 'shape', 'Star points': 'points', 'Tip diameter': 'tipD', Bore: 'd', Slots: 'slots', 'Slot tip diameter': 'slotD', 'Rod diameter': 'rodD', 'Bore around the rod': 'boreD', Sticks: 'sticks', 'Stick diameter': 'stickD', Arms: 'arms',
   'Charge length': 'grainLength', 'Case diameter': 'caseOd', 'Case material': 'caseMat', Wall: 'wall', Thickness: 'insulation', 'Throat diameter': 'throatD', 'Exit diameter': 'exitD', 'Number of nozzles': 'nozzles',

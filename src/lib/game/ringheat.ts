@@ -1,7 +1,7 @@
 // The heat that the nozzle and the aft closure store in the burn and send into the end of the case afterwards. bondOf (heat.ts) has the end of the case behind its own insulation alone; this is the part that comes the other way.
 // Checked against an independent program for the whole joint in two dimensions (ringheat.test): it gives the hottest place of the case beyond the charge within about 15 °C. Pure: no DOM.
 //
-//   ringOf(d, f, line)   the hottest that the ring at the end of the case gets, and when. `line`: the end of the case behind its insulation, out of bondOf
+//   ringOf(d, f, line)   the hottest that the ring at the end of the case gets, and when. `line`: the end of the case behind its insulation, out of bondOf. `keep`: gets the ring moment by moment, for a picture
 import { COOL, H_AIR, STATIONS, gasIn, intoMetal, sends, steps, type Spot } from './heat.ts';
 import { caseRi, closureOf, metalOf, type Firing, type MotorDesign } from './motor.ts';
 import type { Pt } from './nozzlepath.ts';
@@ -21,7 +21,7 @@ export interface Ring { peak: number; when: number; end: number } // °C, s from
 /** A closed outline, less what lies behind x. */
 function before(o: Pt[], x: number): Pt[] { const out: Pt[] = []; o.forEach((a, i) => { const b = o[(i + 1) % o.length]; if (a[0] <= x) out.push(a); if (a[0] <= x !== b[0] <= x) out.push([x, a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1])]); }); return out; }
 
-export function ringOf(d: MotorDesign, f: Firing, line: Pick<Spot, 'peak' | 'when'>): Ring {
+export function ringOf(d: MotorDesign, f: Firing, line: Pick<Spot, 'peak' | 'when'>, keep?: [s: number, T: number][]): Ring {
   const k = sizeOf(d), walls = nozzleStations(d), { path, exitX } = nozzlePath(d), step = (exitX - path[0][0]) / (STATIONS - 1), gas = gasIn(d, f), metal = metalOf(d), stuff = closureOf(d).heat, top = (d.caseOd / 2 + jointOf(d).fw * k) / 1000, emits = sends(surfaceOf(d, 'closure'));
   // the walls with metal behind them: in front of the insert, the insert, and the cone. A blast tube is one of the first kind, with thin metal
   const held = walls.map((_, i) => i).filter((i) => walls[i].layers.length > 1), insert = held.filter((i) => walls[i].layers.length > 2), thin = d.tubeL ? walls.findIndex((q, i) => i < insert[0] && q.layers[1].t < 0.6 * walls[0].layers[1].t) : -1, tube = thin > 0;
@@ -36,7 +36,7 @@ export function ringOf(d: MotorDesign, f: Firing, line: Pick<Spot, 'peak' | 'whe
   for (let s = 1; s < times.length; s++) {
     const t = times[s], dt = t - times[s - 1], h = film(T), G = fin(d.caseOd / 2000, w, kc, rho * cp, h, t), by = line.peak - 20, side = 20 + by * (t < line.when ? t / Math.max(line.when, 1) : Math.exp((line.when - t) / (GLUE * k))); let on = 0; // `side`: the case in front of the ring, behind its own insulation
     if (got) { const c = (2 * Math.PI * rp * tp * stuff.rho * stuff.cp) / dt, a = film(Tp) * 2 * Math.PI * (rp + tp); Tp = (c * Tp + (got[s] - got[s - 1]) / dt + a * 20) / (c + a); on = fin(rp, tp, stuff.k, stuff.rho * stuff.cp, h, t); }
-    T = ((C / dt) * T + (q[s] - q[s - 1]) / dt + h * A * 20 + G * side + on * Tp) / (C / dt + h * A + G + on); if (t <= gas.end + 1e-9) end = T; if (T > peak) { peak = T; when = t; }
+    T = ((C / dt) * T + (q[s] - q[s - 1]) / dt + h * A * 20 + G * side + on * Tp) / (C / dt + h * A + G + on); keep?.push([t, 20 + share * (T - 20)]); if (t <= gas.end + 1e-9) end = T; if (T > peak) { peak = T; when = t; }
   }
   const said = (v: number) => 20 + share * (v - 20); return { peak: said(peak), when, end: said(end) };
 }

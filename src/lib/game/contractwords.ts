@@ -130,7 +130,7 @@ export function letterOf(o: Order): Letter {
   if (L === undefined) may.push('The supplier may choose the length.'); else put('length', `The motor shall be at most ${num(L)} mm long.`, `at most ${num(L)} mm long`, '');
   has(x('tail'), (v) => put('tail', `The motor shall have a thin back end at least ${num(v)} mm long.`, `at least ${num(v)} mm long`));
   put('burst', `The motor shall hold ${num(o.burstFactor)} times the highest gas pressure inside it.`, `${num(o.burstFactor)} times the highest gas pressure`, why.burst ?? (o.burstFactor >= 1.6 ? NEAR : 'some motors come out weaker'));
-  put('heat', `The tube round the fuel shall reach at most ${num(o.tCase)} °C.`, `at most ${num(o.tCase)} °C`, x('skin') === undefined ? why.heat : 'a hot tube is weaker' /* what touches the motor is then the reason of the next requirement */);
+  put('heat', o.tRing === undefined ? `The tube round the fuel shall reach at most ${num(o.tCase)} °C.` : `The case shall reach at most ${num(o.tCase)} °C round the fuel, and at most ${num(o.tRing)} °C in the ring at its nozzle end.`, o.tRing === undefined ? `at most ${num(o.tCase)} °C` : `at most ${num(o.tCase)} °C, and ${num(o.tRing)} °C at the nozzle end`, x('skin') === undefined ? why.heat : 'a hot tube is weaker' /* what touches the motor is then the reason of the next requirement */);
   has(x('skin'), (v) => put('skin', `The outside of that tube shall reach at most ${num(v)} °C.`, `at most ${num(v)} °C`));
   has(x('ash'), (v) => put('ash', `The exhaust shall hold at most ${num(100 * v)}% fine dust.`, `at most ${num(100 * v)}% fine dust`));
   has(x('wear'), (v) => put('wear', `The gas shall widen the nozzle’s opening by at most ${num(v)}% in area.`, `at most ${num(v)}% wider`));
@@ -143,7 +143,7 @@ export function letterOf(o: Order): Letter {
   return { who: o.text, must: out, may, goals: goalsOf(o.weights), notes: [...(why.wins ? [why.wins] : []), tie(`The customer will fire every motor once, between ${deg(o.tCold)} and ${deg(o.tHot)} °C.`)], wins: winsOf(o.weights), count: out[out.length - 1].shall };
 }
 /** The number of the requirement that a line of the bench belongs to, by the key of the line. */
-export const reqIdOf = (o: Order): Map<string, string> => new Map(letterOf(o).must.map((d) => [d.key as string, d.id]));
+export const reqIdOf = (o: Order): Map<string, string> => new Map(letterOf(o).must.flatMap((d) => [d.key as string, ...(d.key === 'heat' && o.tRing !== undefined ? ['ring'] : [])].map((k) => [k, d.id]))); // the case and the ring at its nozzle end are two places of one requirement
 /** One requirement as it is read. `short`: its name and its number alone, where several contracts stand side by side. */
 export const sayDemand = (d: Demand, short = false) => (short ? `${d.name}: ${d.brief}` : d.shall);
 /** The note under a requirement: “Why: …”, or '' where the customer gives no reason. */

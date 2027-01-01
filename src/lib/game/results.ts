@@ -2,7 +2,7 @@
 // goes, and what a small change of each dimension would do.
 import { expansionState, machFromPressure, optimumAreaRatio, separatedThrust, throatPressureRatio, thrustCoefficient } from '../nozzle.ts';
 import { isFree, type BurnBack } from '../grain.ts';
-import { CONTRACT, LATER, FIELDS, burnBackOf, caseLimit, degrees, fieldsOf, getField, maxExpected, rangeOf, startOf, tidy, tubeMass, twoLevels, weakJet, type Field, type Order } from './contract.ts';
+import { CONTRACT, LATER, FIELDS, burnBackOf, caseLimit, degrees, fieldsOf, getField, maxExpected, rangeOf, ringLimit, startOf, tidy, tubeMass, twoLevels, weakJet, type Field, type Order } from './contract.ts';
 import { bulkMode, stayTime, type Bulk } from './chamber.ts';
 import { LOUDEST, SAFE, at100, likened, quietFrom } from './exhaust.ts';
 import { bondOf, bondPeakOf, firsts } from './heat.ts';
@@ -155,7 +155,7 @@ export function resultsOf(n: Of): Row[] {
     row('Strength', 'burst', 'Burst ÷ maximum expected', fix(factor, 2), 'motor/case-sizing', `The burst factor: how much stronger the motor is than the maximum expected pressure needs. Here ${weak} would fail first, at ${fix(hot.burstPressure)} MPa.`, [`Lamé, at the bore: p = σ (r_o² − r_i²) ÷ (r_o² + r_i²), with σ = ${fix(d.uts * d.jointEff, 0)} MPa.`, `${fix(hot.burstPressure, 2)} ÷ ${fix(most.p, 2)} MPa = ${fix(factor, 2)}.`, ...(Math.abs(f.burstPressure - hot.burstPressure) > 0.005 ? [`That is the motor as drawn. The motor of this firing, as it was built, holds ${fix(f.burstPressure, 2)} MPa.`] : []), `Hoop stress at the peak of this firing: ${fix(Math.max(...f.frames.map((q) => q.hoop)), 0)} MPa. Thin-wall check: p · r ÷ t = ${fix((f.peak * ri) / d.wall, 0)} MPa.`], factor >= o.burstFactor ? 'ok' : 'bad', true),
     row('Strength', 'mass', 'Total mass and propellant share', `${amount(all)} kg, ${fix((100 * f.propMass) / all, 0)}%`, 'motor/mass-properties', 'The share is the part of the motor that does the work. Large motors reach a higher share than small ones.', [`${amount(f.propMass)} kg of propellant in a motor of ${amount(all)} kg, as drawn.`, `Tube, liner and charge alone: ${fix((100 * f.propMass) / tubeMass(d, f.propMass).total, 0)}%.`]),
     ...stressRows(d, hot.peak, row),
-    ...heatRows({ d, f, hot, web: bb.web, limit: caseLimit(d, o), tHot: HOT }, row), ...earlyRow(d, hot, caseLimit(d, o), HOT, row),
+    ...heatRows({ d, f, hot, web: bb.web, limit: caseLimit(d, o), ringTo: ringLimit(d, o), tHot: HOT }, row), ...earlyRow(d, hot, caseLimit(d, o), HOT, row),
     ...(n.made ? makingRows(d, n.made, row) : []),
     ...(n.report || n.read ? reportRows(seen, n.read) : []),
   ]);

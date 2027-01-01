@@ -11,11 +11,11 @@ import { makePlayer, type Scene } from './scene.ts';
 import { actionTime, boost, burning, impulse, sustain, thrust } from './scenes/linecurves.ts';
 import { ash, length, nozzle, port, tail } from './scenes/lineflow.ts';
 import { batch, call, score } from './scenes/linescore.ts';
-import { burst, heat, skin, wear } from './scenes/linewalls.ts';
+import { burst, heat, ring, skin, wear } from './scenes/linewalls.ts';
 import { arms, boreD, d, points, rodD, shape, slotD, slots, stickD, sticks, tipD } from './scenes/sizeholes.ts';
 import { caseMat, caseOd, exitD, grainLength, insulation, nozzles, propellant, throatD, wall } from './scenes/sizeparts.ts';
 
-const SCENES: Record<FigureKey, (now?: never) => Scene> = { impulse, area: burning, burst, heat, nozzle, port, length, ash, burnMin: actionTime('burnMin'), burnMax: actionTime('burnMax'), wear, skin, boost, sustain, tail, thrust,
+const SCENES: Record<FigureKey, (now?: never) => Scene> = { impulse, area: burning, burst, heat, ring, nozzle, port, length, ash, burnMin: actionTime('burnMin'), burnMax: actionTime('burnMax'), wear, skin, boost, sustain, tail, thrust,
   propellant, shape, points, tipD, d, slots, slotD, rodD, boreD, sticks, stickD, arms, grainLength, caseOd, caseMat, wall, insulation, throatD, exitD, nozzles, score, call, batch };
 export const hasFigure = (key: string | undefined): key is FigureKey => !!key && Object.hasOwn(SCENES, key);
 export const sceneOf = (key: FigureKey, now?: unknown): Scene => SCENES[key](now as never);
