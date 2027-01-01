@@ -17,5 +17,5 @@ export const wouldLose = (a: Ahead | null) => !!lossAhead(a);
 /** For the report. What to change is looked for beside the page, in small steps, and stands there when it is found. */
 export function profitLine(d: MotorDesign, o: Order, p: Plan, t: Terms, go: Go): HTMLElement {
   const q = dearest(d, o, p, t), way = h('p', { 'data-k': 'profit-way', role: 'status' }, 'Working out what would have brought a profit…'), box = h('div', { className: 'loss-why', 'data-k': 'loss-why' }, ...(q ? [h('p', {}, h('b', {}, 'What cost the most: '), saysDear(q))] : []), way);
-  const work = profitSteps(d, t), step = () => { const s = work.next(); if (!s.done) return void setTimeout(step); const w = s.value, says = saysProfit(w); way.replaceChildren(h('b', {}, says.head), ...(w?.ways ?? []).flatMap((e, i) => [...(i ? [', and '] : []), textLink(e.words, () => go(e.to))]), says.tail); }; setTimeout(step, 400); return box;
+  const work = profitSteps(d, t), step = () => { const s = work.next(); if (!s.done) return void setTimeout(step); const w = s.value, says = saysProfit(w); way.replaceChildren(h('b', {}, says.head), ...(w?.ways ?? []).flatMap((e, i) => [...(i ? [', and '] : []), ...(e.bits ?? [{ t: e.words, to: e.to }]).map((b) => (b.to ? textLink(b.t, () => go(b.to!)) : b.t))]), says.tail); }; setTimeout(step, 400); return box;
 }

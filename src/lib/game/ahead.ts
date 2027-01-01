@@ -44,9 +44,10 @@ export function dearest(d: MotorDesign, o: Order, p: Pick<Plan, 'bill'>, t: Term
 export const saysDear = (q: Dear): string => `${low(q.name)}, ${pounds(q.one)} for each motor${q.rival ? `. The rival’s cost ${pounds(q.rival)}` : ', and the rival has none'}.`;
 
 /** One change: its words, where it is made, and the motor with it. */
-interface Way { words: string; to: Place; design: MotorDesign }
+interface Way { words: string; to: Place; /** The same words cut up where a change is made in more than one place: a case is its metal, its route and its wall, and each has a way of its own. */ bits?: Bit[]; design: MotorDesign }
+export interface Bit { t: string; to?: Place }
 /** `ways`: one change, or two. `one`: what a motor costs then. `batch`: what the batch would bring then, £: below 0 where two changes only make the loss smaller. */
-export interface Profit { ways: { words: string; to: Place }[]; one: number; pays: number; batch: number }
+export interface Profit { ways: { words: string; to: Place; bits?: Bit[] }[]; one: number; pays: number; batch: number }
 const low = (s: string) => (/^[A-Z][a-z ]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s), mm = (v: number) => `${+v.toFixed(2)} mm`;
 /** The case: a thinner wall, the same metal by another route, and the metal of the rival by each of its routes, each with the wall that it needs. The metal alone would keep the strength of a wall that was far too thick, and a metal that
  * cannot be welded keeps its dear route. Other metals may bring more, but the report does not give that away: it says the nearest way to a profit. */
@@ -55,7 +56,7 @@ function* casesOf(d: MotorDesign, t: Terms): Generator<void, Way[]> {
   const thin = yield* fitted(d); if (thin.wall < d.wall) out.push({ words: `a wall of ${mm(thin.wall)}, not ${mm(d.wall)}`, to: { part: 'case', size: 'wall' }, design: thin }); const own = c.now(d), his = t.order!.rival.design.caseMat ?? 'd6ac', may = new Map(offered(c, d, t.order).filter((q) => !q.no).map((q) => [q.option.v, q.option.name]));
   for (const v of new Set([own, his])) for (const route of routesFor(v)) {
     if (!may.has(v) || (v === own && route === was.route)) continue; const usual = usualMake(v), looks = looksFor(route), make = { ...was, route, look: looks.includes(was.look) && was.look !== 'none' ? was.look : usual.route === route ? usual.look : looks[1] };
-    const e = yield* fitted(setMake(v === own ? thin : swap(thin, c, v, true, 96, make).design, make)); out.push({ words: `a case of ${low(may.get(v)!)}, ${low(ROUTES[route].name)}, with a wall of ${mm(e.wall)}`, to: { part: 'case', choice: 'caseMat' }, design: e }); yield;
+    const e = yield* fitted(setMake(v === own ? thin : swap(thin, c, v, true, 96, make).design, make)); const bits: Bit[] = [{ t: 'a case of ' }, { t: low(may.get(v)!), to: { part: 'case', choice: 'caseMat' } }, { t: ', ' }, { t: low(ROUTES[route].name), to: { make: 'route' } }, { t: ', with ' }, { t: `a wall of ${mm(e.wall)}`, to: { part: 'case', size: 'wall' } }]; out.push({ words: bits.map((b) => b.t).join(''), to: { part: 'case', choice: 'caseMat' }, bits, design: e }); yield;
   } return out;
 }
 /** Every other choice that a row of the bill hangs on, if the bare bill is smaller with it, each with its fair swap; and the inspections and the proof test, which can be worth their money. */
@@ -72,7 +73,7 @@ export function* profitSteps(d: MotorDesign, t: Terms): Generator<void, Profit |
     let top: Found | null = null; const sorted: (Way & { by: number })[] = []; for (const w of all) { sorted.push({ ...w, by: aheadOf(o, planOf(w.design, burnBackOf(w.design), t)).batch }); yield; }
     for (const w of sorted.sort((a, b) => b.by - a.by).slice(0, most)) { const p = planOf(w.design, burnBackOf(w.design), t); if (!tooMany(p.lost, t.qty) && linesFor(w.design, o).pass) { top = { ...w, a: aheadOf(o, p) }; break; } yield; } return top;
   };
-  const say = (ways: Way[], a: Ahead): Profit => ({ ways: ways.map(({ words, to }) => ({ words, to })), one: a.one, pays: a.pays, batch: a.batch });
+  const say = (ways: Way[], a: Ahead): Profit => ({ ways: ways.map(({ words, to, bits }) => ({ words, to, ...(bits ? { bits } : {}) })), one: a.one, pays: a.pays, batch: a.batch });
   const cases = yield* casesOf(d, t), others = yield* choicesIn(d, t), one = yield* best([...cases, ...others], 24); if (!one || one.a.batch <= now) return null; if (one.a.batch >= 0) return say([one], one.a);
   const case_ = one.to.part === 'case' && (one.to.size === 'wall' || one.to.choice === 'caseMat'), next = yield* choicesIn(one.design, t), more = case_ ? next : [...next, ...(yield* casesOf(one.design, t))], two = yield* best(more.filter((w) => w.words.split(':')[0] !== one.words.split(':')[0]), 24);
   return two && two.a.batch > one.a.batch ? say([one, two], two.a) : say([one], one.a);

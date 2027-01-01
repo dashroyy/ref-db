@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { aheadOf, dearest, lossAhead, profitOf, saysDear, saysProfit } from '../src/lib/game/ahead.ts';
-import { lossOf, moneyOf, netOf, payOf, readMoney } from '../src/lib/game/company.ts';
+import { lossOf, moneyOf, netOf, payOf, readMoney, tenfoldSays } from '../src/lib/game/company.ts';
+import { newCareer } from '../src/lib/game/career.ts';
 import { CONTRACT as o, burnBackOf, readDesign, review } from '../src/lib/game/contract.ts';
 import { planOf, termsOf } from '../src/lib/game/making.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
@@ -30,16 +31,17 @@ test('the report names the part that lies furthest above the rival’s', () => {
 });
 
 test('the way to a profit is one or two changes, and it is true', () => {
-  const w = profitOf(FIRST, t)!; assert.equal(w.ways.length, 1); assert.match(w.ways[0].words, /^a case of D6AC steel, rolled and welded, with a wall of 1\.\d+ mm$/); assert.ok(w.one < w.pays && w.batch > 0); const says = saysProfit(w); assert.match(says.head, /profit/); assert.match(says.tail, /brings about £/);
+  const w = profitOf(FIRST, t)!; assert.equal(w.ways.length, 1); assert.match(w.ways[0].words, /^a case of D6AC steel, rolled and welded, with a wall of 1\.\d+ mm$/); assert.ok(w.one < w.pays && w.batch > 0); assert.deepEqual(w.ways[0].bits!.filter((b) => b.to).map((b) => b.to), [{ part: 'case', choice: 'caseMat' }, { make: 'route' }, { part: 'case', size: 'wall' }], 'the metal, the route and the wall each have a way of their own'); const says = saysProfit(w); assert.match(says.head, /profit/); assert.match(says.tail, /brings about £/);
   const wall = +/wall of ([\d.]+)/.exec(w.ways[0].words)![1], d = { ...FIRST, caseMat: 'd6ac', uts: 1520, jointEff: 0.9, caseRho: 7850, wall, make: { route: 'weld', look: 'rt', proof: 0, charge: 'none' } } as MotorDesign; assert.ok(review(d, burnBackOf(d), o).pass, 'every line is met with it'); assert.ok(Math.abs(plan(d).cost - w.one) < 400, `${plan(d).cost} and ${w.one}`);
   const two = profitOf({ ...FIRST, insert: 'tungsten', coneMat: 'cc' } as MotorDesign, t); assert.ok(two && two.ways.length <= 2); assert.match(saysProfit(null).head, /^No one or two changes/);
   for (const text of [says.head, says.tail, saysProfit(null).head, saysProfit({ ...w, batch: -5e4 }).tail]) assert.ok(!/margin|overhead|break.?even/i.test(text), text);
 });
 
 test('the loss stands where the player decides: the foot of the bench, Make, and over the button that delivers', () => {
-  const panel = src('game/panel.ts'); assert.match(panel, /metBox\(backNow\(\) \?\? justCaution\(\), hooks\.lead\), \.\.\.lossNow\(design\)/); assert.match(src('game/makepage.ts'), /data-k': 'pays'/); assert.match(src('game/looktest.ts'), /end === 'good' \? lossHere\(\)/);
+  const panel = src('game/panel.ts'); assert.match(panel, /metBox\(backNow\(\) \?\? justCaution\(\), hooks\.lead\), \.\.\.costNow\(design\), \.\.\.lossNow\(design\)/); assert.match(src('game/makepage.ts'), /data-k': 'pays'/); assert.match(src('game/looktest.ts'), /end === 'good' \? lossHere\(\)/);
 });
 
 test('a company from before version 8 reads tenfold, and the loss of its first contract with it', () => {
   const old = { pays: 18160, qty: 8, lost: 2, bill: { case: 176171 }, again: 30946, taken: true, total: 20, when: '2027-01-01T05:00:00.000Z', rate: 2 }, m = readMoney(old)!; assert.equal(18160 * 8 - 176171 - 30946, -61837); assert.equal(netOf(m), -618370); assert.ok(lossOf(m, true).mild);
+  const c = (v: number) => ({ ...newCareer(), done: [{ code: '0-demo', title: 'Motor', customer: 'halden', level: 0, total: 20, medal: 'bronze' as const, when: old.when, v, money: m }] }); assert.match(tenfoldSays(c(7)).replaceAll('\u2060', ''), /−£61,837 is now −£618,370\. Nothing was lost\.$/); assert.equal(tenfoldSays(c(8)), ''); assert.equal(tenfoldSays(newCareer()), '');
 });

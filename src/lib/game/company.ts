@@ -124,6 +124,10 @@ export function booksOf(c: Career): Books {
   const b: Books = { contracts: 0, turnover: 0, made: 0, again: 0, result: 0, delivered: 0, lost: 0, back: 0, before: 0 };
   for (const { money: m } of ledgerOf(c)) { if (!m) { b.before++; continue; } b.contracts++; b.turnover += incomeOf(m); b.made += madeFor(m) - keptOf(m); b.again += m.again; b.result += netOf(m); b.lost += m.lost; if (m.taken) b.delivered += m.qty; else b.back++; } return b;
 }
+/** Why the sums of a company from before version 8 are ten times what its player remembers, with the result that they last saw, or '' for a company that has only known the large batches. It stands where a press on the money leads. */
+export function tenfoldSays(c: Career): string {
+  const old = c.done.filter((r) => r.money && (r.v ?? 0) < MONEY).map((r) => netOf(r.money!)), sum = old.reduce((a, v) => a + v, 0); return !old.length ? '' : `Every batch is ten times as large now, and so is all money. Your contracts from before were multiplied by ten: ${pounds(sum / TENFOLD).replace('−', '−\u2060')} is now ${pounds(sum).replace('−', '−\u2060')}. Nothing was lost.`; // the minus stays with its sum at the end of a line
+}
 /** A company in the red can go on as before: it only gets a letter. '' while there is nothing to write about. */
 export function bankSays(b: Books): string {
   if (b.result >= 0) return ''; const deep = -b.result / Math.max(1, b.turnover);
