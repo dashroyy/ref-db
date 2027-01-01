@@ -67,6 +67,10 @@ import { thingsOf } from '../lib/game/workshop.ts';
 import { rangeSteps } from './props/yard.ts'; // the range (range.ts), with the things that stand round its stand
 import { startEggs } from './eggs/index.ts'; // small surprises, found by chance
 import type { Steps } from './steps.ts';
+import { twice as doubleTap, type Tap } from '../lib/game/finger.ts';
+import { aimIn, keepIn, type At } from '../lib/game/keepin.ts';
+import { startOverKeys } from './overkeys.ts';
+import { startSlides } from './slides.ts';
 import { following, LENS, LONG_LENS, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
 import { makePrintBox } from './printbox.ts';
@@ -121,6 +125,9 @@ import { isSimple } from './depth.ts';
 import type { Plan } from '../lib/game/plan.ts';
 import { aheadOf, lossAhead } from '../lib/game/ahead.ts';
 import { lossLine, profitLine } from './lossline.ts';
+import { swapped } from './swapcompany.ts';
+import { paysAtOnce, paysNow } from './payways.ts';
+import { paidSays } from '../lib/game/pays.ts';
 import { growthOf, moneyOf, netOf, payOf, pounds, sayWeek, weekOf } from '../lib/game/company.ts';
 import { readMark } from '../lib/game/mark.ts';
 import { roomOn } from '../lib/game/livery.ts';
@@ -332,7 +339,8 @@ function start() {
       'studio.map': [[1.25, 0.62, 1.15], [0, 0, 0]], 'range.stand': [[range.exit.x - 0.46 * Lm - 0.5, range.exit.y + 0.12, 1.28 * wide_ + 1], [range.exit.x - 0.46 * Lm, range.exit.y - 0.1, 0]], 'range.after': [[2.2 + dx - 3.4 * k, hy + 0.85, 9.4 * k], [2.2 + dx, hy + 0.25, 0]],
     } as Record<string, [number[], number[]]>)[name];
   };
-  const eye = makeCamera(cam, ctl, { wake: () => { turning = 2; }, taken: () => { seat = ''; hallView.film.let(); marks(); }, back: () => refit(), jump: reduce || manual });
+  const at3v = (v: THREE.Vector3): At => [v.x, v.y, v.z];
+  const eye = makeCamera(cam, ctl, { wake: () => { turning = 2; }, taken: () => { seat = ''; hallView.film.let(); marks(); }, back: () => refit(), jump: reduce || manual, keep: (at, aim) => { if (mode !== 'range') return false; const r = range.roof, t = aimIn(at3v(aim), r); if (t) { at.set(at.x + t[0] - aim.x, at.y + t[1] - aim.y, at.z + t[2] - aim.z); aim.set(...t); } const p = keepIn(at3v(at), at3v(aim), r, range.middle); if (p) at.set(...p); return !!(t || p); } });
   // `seat` is the view in use. It is fitted again when the motor, the picture or a card over it changes. '' when the player has turned it
   let seat = '', fitSoon = false, hereDir = [0, 0, 1], hereLens = LENS; const refit = () => { fitSoon = true; wake(); }, marks = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === (wish || seat))); };
   /** What a view has to show, as points in the scene, and the room that it leaves round them, px. Null for a view with a place of its own. */
@@ -394,7 +402,7 @@ function start() {
     mode = m; document.body.dataset.mode = m; document.body.dataset.show = ''; stats.hidden = m === 'range' && shot !== 'own'; for (const b of document.querySelectorAll<HTMLButtonElement>('[data-go]')) b.setAttribute('aria-pressed', String(b.dataset.go === tab));
     eye.limits(m === 'studio' ? (fea() ? 0.07 : 0.25) : 0.45 * nearer(shotDesign().caseOd), m === 'studio' ? 9 : 60); ctl.maxPolarAngle = m === 'studio' ? Math.PI * 0.62 : Math.PI * 0.492;
     autoScale(false); if (m === 'range') { warned = null; sound.still(0.12); fall.clear(); range.setDesign(shotDesign()); range.people.enter(); firing = null; t = -1e9; fan = []; heat = null; skip = false; resetReadout(); if (whose() === 'contract') setTemp(temps.contract = tempOf(panel.order, 0)); tellCall(); rangeFold?.enter(whose() === 'contract'); } verdict('', '');
-    if (!document.activeElement?.getClientRects().length || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
+    if (!document.activeElement?.getClientRects().length || (m === 'range' && document.activeElement.matches('[data-go=range]')) /* the space bar fires after the tab as it does after “Take it to the range”: on the tab it would only press the tab again */ || (document.body.dataset.ready && document.activeElement === document.body)) $(m === 'range' ? 'b-fire' : 'b-check').focus({ preventScroll: true }); // the button that was pressed has gone
     setView('normal', false); build(); chart(); legend(); tellStats(); if (m === 'studio') setBurn(webT); /* the readings are those of the slider again */ autoWas = ''; tips.close(); making_.show(making); hallView.tell(); if (making) hallView.hall?.folk.enter(); hallView.follow(); limits(hallView.on); if (making) setTimeout(() => tips.tell('make'), 400); aimAt(hallView.on ? 'hall.near' : making ? 'studio.case' : m === 'studio' ? (layer === 'map' ? 'studio.map' : 'studio.iso') : 'range.auto', 0); wake(20);
   };
 
@@ -484,6 +492,8 @@ function start() {
   $('tree').addEventListener('keydown', (e) => { const all = partKeys(), i = all.indexOf(e.target as HTMLButtonElement), to = all[{ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key] ?? -1]; if (!to) return; e.preventDefault(); e.stopPropagation(); to.focus(); });
   const ray = new THREE.Raycaster(); let down = [0, 0];
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+  // at the range a double tap of a finger brings the usual view back, as the key 0 does
+  let tapped: Tap | null = null; canvas.addEventListener('pointerup', (e) => { if (mode !== 'range' || e.pointerType === 'mouse' || !e.isPrimary || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) { tapped = null; return; } const q = { x: e.clientX, y: e.clientY, when: e.timeStamp }; if (doubleTap(tapped, q)) { tapped = null; borrowed = false; aimAt('range.auto'); } else tapped = q; });
   canvas.addEventListener('pointerup', (e) => {
     if (mode !== 'studio' || making || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
     const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam);
@@ -897,7 +907,10 @@ function start() {
   /** What the gauges read of the first motor of the design on the desk, once it was fired. */
   let reading: { code: string; d: MotorDesign; q: Taken['report'] } | null = null;
   let helped: MotorDesign | null = null; // the design that the help of the call was written for
+  /** The batch would lose money: the amber line of Design and Make stands at the range too, over “Fire the first motor” and “Deliver the batch”, until the batch is made. */
+  const tellLoss = () => { const box = $('range-loss'), says = mode === 'range' && shot === 'own' && !panel.sandbox && !panel.misses && !rack.on && watched === null && !(made?.design === D && rack.holds(made)) ? lossLine(D, panel.order, planOf(D, bb, batchOf()), batchOf(), undefined, firm().more(panel.order)) : []; box.hidden = !says.length; box.replaceChildren(...says); };
   const tellCall = () => {
+    tellLoss();
     if (firing && firing === locking && t >= firing.burnTime) pending = '';
     const own_ = shot === 'own' && !panel.sandbox, o = panel.order, T = tempOf(o, 0), c = own_ ? panel.call : null, first = !!c && pending === o.code, fire_ = $('b-fire'), all = $('b-batch'), box = $('call'), wait = (counted = counting()), ours = !c || (wait && watched === null) || (first && !firing); box.hidden = !own_; all.hidden = ours || rack.on; fire_.classList.toggle('main', ours); fire_.classList.remove('wary'); label(fire_, wait ? 'Fire now' : !own_ ? 'Fire' : c && !(first && !firing) ? 'Fire the first motor again' : 'Fire the first motor'); if (c) label(all, rack.holds(lot()) ? 'See the batch again' : `Deliver the batch of ${o.qty.toLocaleString('en-GB')}`);
     $('temp-free').hidden = own_; $('air-free').hidden = whose() !== 'sandbox'; $('temp-set').hidden = !own_; $('call-help').hidden = true; if (!own_) return; const mean = Math.abs(T - 20);
@@ -978,8 +991,9 @@ function start() {
       const miss = panel.missed(); return verdict('Not ready to deliver', `${who} takes only a motor that meets every requirement. This one misses ${miss.length === 1 ? 'one' : miss.length} of the ${r.checks.length} that a check covers, so the batch is not made and there is no score yet.`, missedList(miss), h('div', { className: 'row' }, h('button', { type: 'button', className: 'main', textContent: miss.length === 1 ? 'Go to the missed line' : 'Go to the first missed line', onclick: () => toLine(miss[0].key) }), h('button', { type: 'button', textContent: 'Back to the design', onclick: () => go('studio') })));
     }
     const bid = panel.bid(), points = panel.call?.points ?? 0, batch = lot(), own = D, back = bb, side = { ...bid, d: own, r, plan: planOf(own, back, batchOf()), basis: batch.basis }; pending = ''; // the design as it was delivered: the player can change it while the motors are still being fired
+    const forThis = batchOf(); paysNow(own, back, forThis); // what would bring this motor points, for the advice of the report: worked out while the batch is fired
     rack.run(batch, (all) => {
-      const lost = all.filter((v) => !v.ok).length, score = tally(o, { pass: true, bid, call: points, ended: { lost, qty: all.length, first: all.filter((v) => !v.ok && inFirstLot(v.i, all.length)).length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when, firm().more(o)), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); if (done) keepTaken({ code: o.code, title: o.title, total: done.total, d: own, made: { qty: o.qty, cost: bid.cost, days: bid.days }, v: GENERATOR }); if (done) panel.history.drop(o.code); /* the batch is taken: its row of checks has done its work */ greet.shut(); tellFirm();
+      const lost = all.filter((v) => !v.ok).length, ways = paysAtOnce(own, back, forThis), score = tally(o, { pass: true, bid, call: points, paid: (key) => paidSays(key, ways), ended: { lost, qty: all.length, first: all.filter((v) => !v.ok && inFirstLot(v.i, all.length)).length } }, own), before = board.career().done.find((d) => d.code === o.code && holds(d))?.total ?? null, when = Date.now(), money = moneyOf(o, batch.made.bill, lost, score, when, firm().more(o)), done = resultOf(o, score, when, board.dailyDate(o.code), money), past = board.career(), career = board.keep(done ?? sentOf(o, money)); if (done) keepTaken({ code: o.code, title: o.title, total: done.total, d: own, made: { qty: o.qty, cost: bid.cost, days: bid.days }, v: GENERATOR }); if (done) panel.history.drop(o.code); /* the batch is taken: its row of checks has done its work */ greet.shut(); tellFirm();
       if (done) range.people.cheer(); // a medal: they hear of it too
       for (const k of deedsOf(o, score)) found.tally(k);
       if (rack.on) { fan = all.flatMap((v) => (v.result ? [v.result.firing] : [])); chart(); } /* or another motor has come to the stand meanwhile */
@@ -1065,7 +1079,7 @@ function start() {
   let drawn = 0, since = 0;
   /** One step of everything, and the picture of it. With `draw` null the picture is left as it is when nothing in it has changed. Returns true if it was drawn. */
   const frame = (dt: number, draw: boolean | null = true): boolean => {
-    tellPerson(); clock += dt; ctl.update(); stepLost(dt); eggs.frame(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
+    tellPerson(); clock += dt; ctl.update(); eye.keep(); stepLost(dt); eggs.frame(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'range') { range.people.many = folkMany(); range.people.quiet = reduce && calm; }
     if (making && hallView.raise()) { busy = true; since = 0; }
@@ -1155,7 +1169,7 @@ function start() {
   const bare = ({ name: _n, paint: _p, make: _m, ...d }: MotorDesign) => JSON.stringify(d), sends = (d: MotorDesign) => surfaceOf(d, 'case').fresh.camera;
   let blue: ReturnType<typeof makePath>['blue'] = () => null; const panel = makePanel({ fly: (d, checked, sound) => flyoff.bench(d, checked, sound),
     blue: () => blue(), beside: (c) => report.withCheck(c.n), delivered: () => { const s = onBench(board.career(), panel.order.code, dayOf()); return s && { say: s.say, button: s.step.button, go: () => follow(s.step) }; },
-    site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: (to) => learn.open(to ? 'files' : 'lessons'), file: (key) => files.open(key), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
+    site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: (to) => learn.open(to ? 'files' : 'lessons'), file: (key) => files.open(key), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio' || making) go('studio'); } /* from Make too: a contract begins on Design */, called: () => { if (mode === 'range') tellCall(); },
     mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-sandbox').hidden = !v; if (!v) newOrder(); addressNow(); num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); },
     trial, done: () => board.career().done.length, lead: (to) => lead(to), facts: () => { const p = parts()[item]; panel.show(item, p.name, p.rows, p.page); making_.update(); }, batch: () => batchOf(), say, start: (t) => start_.open(t),
     look: (quiet) => toRows(quiet), tell: (k, done) => (done ? tips.done(k) : tips.tell(k)),
@@ -1190,9 +1204,9 @@ function start() {
   const report = makeReport({
     site, delivered: () => allDelivered(readTaken(), board.career().done, panel.jobs()).map((q) => { const order = missionOf(q.code)?.order ?? orders.known.get(q.code); return order ? { ...q, order } : q; }), chiefs: () => chiefsOf(board.career().done), checks: () => panel.history.list().map((c) => ({ n: c.n, d: c.d, say: sayChecked(c) })), shelfOpen: () => start_.open('saved'), beside: (code) => chief_.open(code), load: (d, head) => { panel.toSandbox(d, head); if (mode !== 'studio') go('studio'); }, shelf, pinned: (p) => { pin = p; chart(); }, sheet: () => sheet.open(),
     now: () => { const own_ = mode === 'range' && shot === 'own' && ended() ? firing : null, mass = { ...studio.mass }, as_ = own_ ? plan! : standOf(D, ref, bb); return { d: D, f: own_ ?? ref, bb, tempC: own_ ? temp() : 20, cond: own_ ? cond : undefined, order: terms(), dry: Object.values(mass).reduce((a, b) => a + b, 0), mass, when: own_ ? `This firing, at ${firedSo()}` : 'Predicted at 20 °C', plan: as_, report: as_.report, taken: own_ ? taken : null, outside: own_ ? airOf(own_) : P_AMB, motor: unit && own_ ? `No. ${unit.i + 1} of the batch, as built` : own_ ? 'As built in the sandbox' : 'As drawn', save: saveTrace, src: sourceOf(own_), no: unit && own_ ? unit.i + 1 : 0, burn: own_ ? burn : null, sandbox: panel.sandbox, checked: panel.checked, called: panel.sandbox || !!panel.call, sealed: !!unit && !!own_ && (!rack.holds(lot()) || rack.sealed(unit.i)), made: { p: planOf(D, bb, batchOf()), t: batchOf() } }; },
-  }), toLesson = (key: string) => { if (mode !== 'studio') go('studio'); panel.learn(key); }, files = makeFiles({ bench: toLesson }), learn = makeLearn(toLesson, files.open);
+  }), toLesson = (key: string, from = '') => { if (mode !== 'studio') go('studio'); panel.learn(key, from); }, files = makeFiles({ bench: (key) => toLesson(key) }), learn = makeLearn((key) => toLesson(key), files.open);
   // the three schools point to each other (schools.ts): a card of the campaign asks for its lesson, and a finished lesson for the campaign
-  document.addEventListener(ASK_LESSON, (e) => { for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close(); toLesson((e as CustomEvent<string>).detail); }); document.addEventListener(ASK_CAMPAIGN, () => board.open('campaign'));
+  document.addEventListener(ASK_LESSON, (e) => { const from = (e.target as HTMLElement).closest?.<HTMLElement>('.deal[data-code]')?.dataset.code; /* the card in the campaign that the lesson was opened from: its contract follows the lesson */ for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close(); toLesson((e as CustomEvent<string>).detail, from); }); document.addEventListener(ASK_CAMPAIGN, () => board.open('campaign'));
   // “kept in this browser only” leads to where a copy is made: Settings, Your company (companyfile.ts)
   document.addEventListener(ASK_COPY, () => { for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close(); $('settings').setAttribute('open', ''); const e = document.getElementById('cf-save') ?? document.getElementById('companyfile'); e?.scrollIntoView({ block: 'center' }); e?.focus({ preventScroll: true }); showAt(e); });
   document.addEventListener(ASK_SAMPLE, (e) => { const v = (e as CustomEvent<string>).detail; if (v !== 'cracked' && v !== 'weld') return; for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close(); if (mode !== 'range') go('range'); if (mode !== 'range') return; rack.hide(); rangeFold?.sample(); setShot(v); $('b-fire').focus({ preventScroll: true }); say(`The ${v === 'cracked' ? 'sample with the cracked charge' : 'sample with the missed weld flaw'} stands on the range. Nothing is at stake.`); });
@@ -1229,14 +1243,14 @@ function start() {
   for (const bar of document.querySelectorAll<HTMLElement>('.tools')) { const more = h('button', { type: 'button', className: 'tools-more', textContent: '›', 'aria-label': 'More tools: scroll on', tabIndex: -1, onclick: () => bar.scrollBy({ left: 0.7 * bar.clientWidth, behavior: calmNow() ? 'auto' : 'smooth' }) }), at = () => bar.classList.toggle('at-end', bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 6); bar.append(more); bar.addEventListener('scroll', at, { passive: true }); addEventListener('resize', at); new MutationObserver(at).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'data-make', 'data-hall', 'data-hall-ready'] }); at(); setTimeout(at, 500); }
   { const box = $<HTMLInputElement>('find'), root = document.documentElement; $('b-find').onclick = () => { root.classList.add('finding'); box.focus(); box.select(); }; box.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== box) root.classList.remove('finding'); }, 150)); }
   const keys = makeKeys({ contracts: () => $('b-board').click(), learn: () => $('b-learn').click(), guide: () => $('b-guide').click(), history: () => { if (mode === 'studio') $('b-history').click(); } }); $('b-keys').onclick = () => { $('settings').removeAttribute('open'); keys.open(); };
-  const back = makeBack({ picking: () => !!panel.picker.key, leavePicker: () => panel.picker.leave(), away: () => mode !== 'studio' || making, toDesign: () => go('studio'), tell: (s) => tell(s) });
+  const back = makeBack({ picking: () => !!panel.picker.key, leavePicker: () => panel.picker.leave(), away: () => mode !== 'studio' || making, toDesign: () => go('studio'), endTour: () => guide.close(), stopFilm: () => hallView.stop(), tell: (s) => tell(s) });
   const companyFile = makeCompanyFile($('cf'), { tell: (s) => tell(s), shut: () => $('settings').removeAttribute('open') });
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
-  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { tellFirm(); setMaker(c?.name ? c : null); signIt(); addressNow(); /* the range is not made only for this */ studio.restyle(worn()); wake(); });
+  startWords(); startSlides(); startOverKeys(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { tellFirm(); setMaker(c?.name ? c : null); signIt(); addressNow(); /* the range is not made only for this */ studio.restyle(worn()); wake(); });
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); strain.load(tests()); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
-  addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
+  addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); if (swapped?.what === 'again') { /* the saved design first: it is the one on the bench until the new start */ const old = panel.sandbox || panel.draft ? '' : (shelf.add(panel.design, massOf(panel.design, 0).parts, 'Before the new start') ?? ''); panel.startAgain(old); } const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   // what is new in the game, for a player who comes back: each line leads to its thing. Settings opens with the switch for the people in sight
   makeNews($('news'), { go: (to) => { if (to === 'files') print.open(); else if (to === 'guide') howto.open(); else if (to === 'lines') { if (mode !== 'studio' || making) go('studio'); panel.sandboxOff(); at('#card'); } else if (to === 'make') { if (mode !== 'studio' || !making) go('make'); } else if (to === 'wear') { if (mode !== 'studio' || making) go('studio'); const v = $<HTMLSelectElement>('v-studio'); v.value = 'wear'; v.dispatchEvent(new Event('change')); } else if (to === 'career') board.open('career'); else if (to === 'community') board.open('community'); else if (to === 'board') board.open('contracts'); else { $('settings').setAttribute('open', ''); at('#b-people'); } }, moved: () => { refit(); wake(4); } }).look();

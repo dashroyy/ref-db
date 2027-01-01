@@ -15,12 +15,12 @@ import { spentOnThings } from '../lib/game/workshop.ts';
 import { TERMS_KEY, agree, readTerms, termOf, termsText, type Terms } from '../lib/game/terms.ts';
 import { askBankruptcy } from './bankrupt.ts';
 import { sizeGift } from '../lib/game/gifts.ts';
-import { CAPITAL, COMPANY_KEY, ROWS, SIZES, EARLY_LOSS, IN_DEBT, tenfoldSays, batchPays, bankSays, bestOf, booksOf, broughtOf, countAt, feeOf, fundsOf, lossOf, growthOf, incomeOf, ledgerOf, madeFor, netOf, pounds, readCompany, readMark, sayFounded, sayMore, sayWeek, standingOf, standings, STANDINGS, titleOf, weekOf, type Best, type Company, type Entry, type Money, keptOf } from '../lib/game/company.ts';
+import { CAPITAL, COMPANY_KEY, cleanName, ROWS, SIZES, EARLY_LOSS, IN_DEBT, tenfoldSays, batchPays, bankSays, bestOf, booksOf, broughtOf, countAt, feeOf, fundsOf, lossOf, growthOf, incomeOf, ledgerOf, madeFor, netOf, pounds, readCompany, readMark, sayFounded, sayMore, sayWeek, standingOf, standings, STANDINGS, titleOf, weekOf, type Best, type Company, type Entry, type Money, keptOf } from '../lib/game/company.ts';
 import type { Order } from '../lib/game/contract.ts';
 import type { Room } from '../lib/game/livery.ts';
 import { oneIn } from '../lib/game/making.ts';
 import { isNew } from '../lib/game/lockup.ts';
-import { PANEL, PAPER } from '../lib/game/mark.ts';
+import { PANEL, PAPER, type Mark } from '../lib/game/mark.ts';
 import { CUSTOMERS, readCode, type CustomerKey } from '../lib/game/orders.ts';
 import { medal, nameOf, type makeOrders } from './board.ts';
 import { badge, letterhead } from './brand.ts';
@@ -55,11 +55,16 @@ function makeFirm() {
   let naming: ReturnType<typeof makeWindow> | null = null, settle: () => void = () => {}; const since = () => [dayOf(), ...career().done.map((r) => r.when.slice(0, 10)).filter((d) => d > '2000')].sort()[0]; // a player from before the companies has had one all along
   /** Said over the window when the game opens it before the first contract of a company without a name, as after “Begin the campaign”. */
   const WHY_NAME = 'First a name for your company. It starts with £500,000, and its name stands on your motors and the weekly table. Skip it, and you can name it later under Contracts.';
+  /** The same for a company without a name that has played already: with the sum that it has, and not the one that it began with. */
+  const whyName = () => { const cash = cashOf(fundsOf(career(), prizes()), shop().all); return cash === CAPITAL ? WHY_NAME : WHY_NAME.replace(`It starts with ${pounds(CAPITAL)},`, cash < 0 ? `It is ${pounds(-cash)} below zero,` : `It has ${pounds(cash)} in hand,`); };
+  /** What was typed in the window before it was closed without a name: Back and Skip must not lose it. It stays until this tab closes. */
+  const LEFT_KEY = 'refdb-game-naming'; let left: { name: string; mark: Mark } | null = (() => { try { const q = JSON.parse(sessionStorage.getItem(LEFT_KEY) ?? 'null'), name = cleanName(String(q?.name ?? '')); return name ? { name, mark: readMark(q.mark) } : null; } catch { return null; } })();
+  const leave = (q: typeof left) => { left = q; try { if (q) sessionStorage.setItem(LEFT_KEY, JSON.stringify(q)); else sessionStorage.removeItem(LEFT_KEY); } catch { /* private window: as long as the page */ } };
   const ask = (first: boolean, then?: () => void) => {
-    if (!naming) { naming = window_('firm', ''); naming.box.addEventListener('close', () => settle()); } const win = naming, was = read(), founded = was?.founded || since(); let saved = false; win.box.querySelector('h2')!.textContent = was?.name ? 'Name and logo' : 'Your company';
-    settle = () => { settle = () => {}; if (!saved && !read()) put(blank(since())); then?.(); }; const wait = h('p', { className: 'hint mk-wait', role: 'status' }, 'One moment …'); win.body.replaceChildren(wait); win.open(); // skipped, or closed: it is not asked again
+    if (!naming) { naming = window_('firm', ''); naming.box.addEventListener('close', () => settle()); } const win = naming, was = read(), founded = was?.founded || since(); let saved = false, form: { left(): typeof left } | null = null; win.box.querySelector('h2')!.textContent = was?.name ? 'Name and logo' : 'Your company';
+    settle = () => { settle = () => {}; if (saved) leave(null); else if (!was?.name) leave(form?.left() ?? left); if (!saved && !read()) put(blank(since())); then?.(); }; const wait = h('p', { className: 'hint mk-wait', role: 'status' }, 'One moment …'); win.body.replaceChildren(wait); win.open(); // skipped, or closed: it is not asked again
     void import('./maker.ts').then(({ makeMaker }) => { // it is large, and most visits do without it: so it is fetched when it is wanted
-      if (!wait.isConnected || !win.box.open) return; const made = makeMaker({ start: was?.name ? was : null, known: !!was?.name, first, blank: titleOf(null), year: founded.slice(0, 4), paper: (name, m) => paper({ name, mark: m, founded, ...(was?.again ? { again: was.again } : {}) }), bench: () => hooks?.bench() ?? null, save: (name, m) => { saved = true; const now = read(); put({ ...now, name, mark: m, founded: now?.founded || founded }); /* read again: another tab may have closed the company meanwhile */ win.close(); }, cancel: () => win.close() }); win.body.replaceChildren(...(first ? [h('p', { className: 'hint mk-why' }, WHY_NAME)] : []), made.form); made.shown(); // opened by the game and not by the player: one line says why
+      if (!wait.isConnected || !win.box.open) return; const made = makeMaker({ start: was?.name ? was : left, known: !!was?.name, first, blank: titleOf(null), year: founded.slice(0, 4), paper: (name, m) => paper({ name, mark: m, founded, ...(was?.again ? { again: was.again } : {}) }), bench: () => hooks?.bench() ?? null, save: (name, m) => { saved = true; const now = read(); put({ ...now, name, mark: m, founded: now?.founded || founded }); /* read again: another tab may have closed the company meanwhile */ win.close(); }, cancel: () => win.close() }); form = made; win.body.replaceChildren(...(first ? [h('p', { className: 'hint mk-why' }, whyName())] : []), made.form); made.shown(); // opened by the game and not by the player: one line says why
     }, () => { wait.textContent = 'This window could not be loaded. Load the page again, and open it once more.'; });
   };
 

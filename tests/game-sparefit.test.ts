@@ -6,6 +6,7 @@ import { forecastOf } from '../src/lib/game/forecast.ts';
 import { CHANCE, termsOf } from '../src/lib/game/making.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
+import { startFor } from '../src/lib/game/orders.ts';
 import { RED_SPARE, fitOffered, fitSays, hasSays, justHead, justSay, spareFit, spareFitSteps } from '../src/lib/game/sparefit.ts';
 import { swap } from '../src/lib/game/swap.ts';
 
@@ -46,4 +47,15 @@ test('the page is wired: the amber foot, the key under the line, the strip, and 
   assert.match(panel, /now\.pass \? \[\.\.\.metBox\(backNow\(\) \?\? justCaution\(\), hooks\.lead\)/); assert.match(panel, /\.\.\.\(fitOffered\(fit\) \? \[fitKey\(fit, l\.label\)\] : \[\]\)/); assert.match(panel, /onclick: \(\) => \{ set\(f\.design\); toCard\(\); \}/, 'one press sets the sizes, and Undo brings the motor back');
   assert.match(look, /just: panel\.just,/); assert.match(look, /if \(!!rack\.on && rack\.done && !taken_\) sentD = D;/); assert.match(look, /sentD === D && !panel\.sandbox \? \{ sent: \{ at: sentAt\(/);
   assert.match(advise, /const own = \(f: Found\): Found => \{ const made = hooks\.made\?\.\(\) \?\? \[\], list = made\.length \? f\.list\.filter\(\(a\) => !made\.includes\(a\.kind\)\) : f\.list;/); assert.match(panel, /made: \(\) => \{ const s = startFor\(order\); return CHOICES\.filter\(/);
+});
+
+test('the key of a missed case temperature keeps the lines that were met: the charge and the throat go along, or it says what it would cost', () => {
+  const o2 = MISSIONS[0].order, e = swap(startFor(o2), choiceOf('caseMat'), 'bmi').design, r = review(e, burnBackOf(e), o2), c = r.checks.find((q) => q.key === 'heat')!; assert.ok(!c.pass && r.checks.every((q) => q.pass || q.key === 'heat'), 'the wound case is missed by its temperature alone');
+  const fit = spareFit(e, o2, { key: 'heat', spare: RED_SPARE * c.need }, true)!, after = review(fit.design, burnBackOf(fit.design), o2); assert.ok(fit.done && !fit.breaks.length); assert.ok(after.pass, after.checks.filter((q) => !q.pass).map((q) => `${q.label} ${q.value}`).join(', '));
+  assert.deepEqual(fit.rows.map((q) => q.size), ['insulation', 'endInsulation', 'grainLength', 'throatD']); assert.match(fitSays(fit), /^Insulation [\d.]+ → [\d.]+ mm, at the ends [\d.]+ → [\d.]+ mm, charge length \d+ → \d+ mm, throat [\d.]+ → [\d.]+ mm$/);
+  for (const m of MISSIONS.slice(0, 4)) for (const v of ['carbon', 'glass', 'aluminium']) { // whatever it offers, it says every line that it would cost
+    const d2 = swap(startFor(m.order), choiceOf('caseMat'), v).design, was = review(d2, burnBackOf(d2), m.order), h = was.checks.find((q) => q.key === 'heat'); if (!h || h.pass) continue; const f = spareFit(d2, m.order, { key: 'heat', spare: RED_SPARE * h.need }, true); if (!f) continue;
+    const now = review(f.design, burnBackOf(f.design), m.order), cost = was.checks.filter((q) => q.pass && !now.checks.find((x) => x.key === q.key)!.pass).map((q) => q.label); assert.deepEqual(f.breaks, cost, `${m.order.code} ${v}`);
+  }
+  assert.match(src('game/panel.ts'), /With these sizes it would miss/);
 });

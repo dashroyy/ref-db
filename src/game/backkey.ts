@@ -1,10 +1,10 @@
 // The Back key or gesture of a phone (and the back button of a mouse) closes what is open, and does not leave the game: one entry of the browser's history stands for each window, for
-// Settings, for the find box, for an open list of options, for the call at the range when a phone has unfolded it, and one for Make or Fire, from which Back goes to Design. At the root of a phone a first Back says "Press Back again to leave".
+// Settings, for the find box, for an open list of options, for the box of a word with its picture, for the tour, for the film of the plan, for the call at the range when a phone has unfolded it, and one for Make or Fire, from which Back goes to Design. At the root of a phone a first Back says "Press Back again to leave".
 // The address never changes by this: every entry has the address that the page had, so the links with #c=, #curve= and the duels, which rewrite the address, go on as before.
 // The entries carry their number (`rk`) and where the page rests (`rest`), so a reload finds its place again.
 import { phone } from './size.ts';
 
-export interface BackHooks { /** Is a list of options open? */ picking(): boolean; leavePicker(): void; /** Is the page on Make or Fire? */ away(): boolean; toDesign(): void; tell(text: string): void }
+export interface BackHooks { /** Is a list of options open? */ picking(): boolean; leavePicker(): void; /** Is the page on Make or Fire? */ away(): boolean; toDesign(): void; /** The tour of the bench, and the film of the plan on Make. */ endTour(): void; stopFilm(): void; tell(text: string): void }
 export function makeBack(hooks: BackHooks) {
   interface Mark { rk: number; rest: number }
   const read = (s: unknown): Mark => { const o = (s ?? {}) as Partial<Mark>; return { rk: Number.isInteger(o.rk) && o.rk! >= 0 ? o.rk! : 0, rest: o.rest === 1 ? 1 : 0 }; };
@@ -18,17 +18,23 @@ export function makeBack(hooks: BackHooks) {
   const windows = () => [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')];
   /** The call at the range, unfolded on a phone (range part of the page): its own key folds it again. */
   const callKey = () => { const k = phone() ? document.querySelector<HTMLElement>('#call .call-fold[aria-expanded="true"]') : null; return k?.getClientRects().length ? k : null; };
-  /** How many things are open over the Design page. */
-  const layers = () => windows().length + (settings()?.open ? 1 : 0) + (finding() ? 1 : 0) + (hooks.picking() ? 1 : 0) + (callKey() ? 1 : 0) + (hooks.away() ? 1 : 0);
+  /** The box of a word, with its picture, that a press has opened: it lies over the page and is no window. Back went to Design behind it. */
+  const wordKey = () => document.querySelector<HTMLElement>("#tip[data-pin='yes']:not([hidden]) .tip-x"), touring = () => document.getElementById('guide')?.hidden === false, playing = () => document.body.dataset.playing === 'yes';
+  /** What is open over the Design page, the one on top first: how each is closed. */
+  const open = (): (() => void)[] => {
+    const word = wordKey(), call = callKey(), say = (on: boolean, shut: () => void) => (on ? [shut] : []);
+    return [...say(!!word, () => word!.click()), ...windows().reverse().map((w) => () => w.close()), ...say(touring(), hooks.endTour), ...say(!!settings()?.open, () => settings()!.removeAttribute('open')), ...say(finding(), () => (document.getElementById('find') as HTMLElement | null)?.blur()), ...say(hooks.picking(), hooks.leavePicker), ...say(!!call, () => call!.click()), ...say(playing(), hooks.stopFilm), ...say(hooks.away(), hooks.toDesign)];
+  };
+  const layers = () => open().length;
   /** Close the one on top. */
-  const closeTop = () => { const w = windows(); if (w.length) w[w.length - 1].close(); else if (settings()?.open) settings()!.removeAttribute('open'); else if (finding()) (document.getElementById('find') as HTMLElement | null)?.blur(); else if (hooks.picking()) hooks.leavePicker(); else if (callKey()) callKey()!.click(); else if (hooks.away()) hooks.toDesign(); else return false; return true; };
+  const closeTop = () => { const shut = open()[0]; shut?.(); return !!shut; };
   /** Bring the history into step with what is open: an entry more for each thing opened, and those of things that were closed by hand are taken back. */
   const sync = () => {
     soon = false; if (at < rest || ignore) return; const want = layers(), have = at - rest;
     try { if (want > have) { for (let i = have; i < want; i++) push({ rk: ++at, rest }, '', location.href); url = location.href; } else if (want < have) { ignore++; history.go(want - have); } } catch { /* a browser that refuses: Back leaves, as before */ }
   };
   const later = () => { if (!soon) { soon = true; setTimeout(sync); } };
-  const watch = new MutationObserver(later); watch.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] }); watch.observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'data-make', 'data-pick'] }); new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); { const call = document.getElementById('call'); if (call) new MutationObserver(later).observe(call, { attributes: true, attributeFilter: ['class'] }); } // an observer takes one set of wishes for a node, so the page's own class has a second one
+  const watch = new MutationObserver(later); watch.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open', 'data-pin'] }); watch.observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'data-make', 'data-pick', 'data-playing', 'data-pin'] }); { const tour = document.getElementById('guide'); if (tour) watch.observe(tour, { attributes: true, attributeFilter: ['hidden'] }); } new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); { const call = document.getElementById('call'); if (call) new MutationObserver(later).observe(call, { attributes: true, attributeFilter: ['class'] }); } // an observer takes one set of wishes for a node, so the page's own class has a second one
   addEventListener('popstate', (e) => {
     // a link in the address (#c=, #curve=, a duel) is a new entry on top and no step back: it gets its number, and the page reads it as before. If nothing opens for it, the next look takes the entry away again
     if (!numbered(e.state)) { at += 1; replace({ rk: at, rest }, '', location.href); url = location.href; clearTimeout(leaving); setTimeout(later, 400); return; }

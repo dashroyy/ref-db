@@ -148,5 +148,5 @@ test('when the game opens the window for the name of the company, one line says 
   // after “Begin the campaign” a newcomer got a logo maker without a word. first() opens it for a company without a name, and then the line stands over it; a player who opens it to change the name gets no such line
   const { readFileSync: read } = await import('node:fs'), page = read(new URL('../src/game/company.ts', import.meta.url), 'utf8'), why = /const WHY_NAME = '([^']+)';/.exec(page)![1];
   assert.match(why, /^First a name for your company\./); assert.match(why, /Skip it, and you can name it later under Contracts\.$/); assert.ok(why.length < 170, 'one line');
-  assert.match(page, /win\.body\.replaceChildren\(\.\.\.\(first \? \[h\('p', \{ className: 'hint mk-why' \}, WHY_NAME\)\] : \[\]\), made\.form\);/); assert.match(page, /first\(then\?: \(\) => void\) \{ if \(read\(\)\) then\?\.\(\); else ask\(true, then\); \}, edit\(then\?: \(\) => void\) \{ ask\(false, then\); \}/);
+  assert.match(page, /win\.body\.replaceChildren\(\.\.\.\(first \? \[h\('p', \{ className: 'hint mk-why' \}, whyName\(\)\)\] : \[\]\), made\.form\);/); assert.match(page, /first\(then\?: \(\) => void\) \{ if \(read\(\)\) then\?\.\(\); else ask\(true, then\); \}, edit\(then\?: \(\) => void\) \{ ask\(false, then\); \}/);
 });
