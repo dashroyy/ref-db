@@ -79,7 +79,7 @@ import { makeDepth } from './depth.ts';
 import { PAIRS, hasPair, together, type Pair } from '../lib/game/pairs.ts';
 import { hotAtEnds, usualCheck, type Usual } from '../lib/game/usual.ts';
 import { askWords, draftFor, orderOf, readAsk, type Ask } from '../lib/game/helper.ts';
-import { moversOf, valuesOf, type Place } from '../lib/game/places.ts';
+import { lineOfSize, moversOf, valuesOf, type Place } from '../lib/game/places.ts';
 import { riskSteps, type Risky } from '../lib/game/risk.ts';
 import { mostOf, type Most } from '../lib/game/most.ts';
 import { benchScale } from './scalebar.ts';
@@ -367,7 +367,7 @@ export function makePanel(hooks: PanelHooks) {
   /** The same of the motor that was checked: what its batch would lose and the lines that are met only just, from the plan that the card works out a moment after the check. Null until then. */
   const risks = new WeakMap<Plan, { lost: Lost; just: Just[] }>(), riskNow = () => { if (sandbox || !bb || checked?.d !== design) return null; const t = hooks.batch(), p = knownPlan(design, t); if (!p) return null; let r = risks.get(p); if (!r) risks.set(p, (r = { lost: lostOf(design, p), just: justOf(soundOf(design, bb, t).b, p, checked.r.checks) })); return r; };
   /** Under a size: the line that its row was opened for, with its number moving, and every line that the change would turn. It stands there from the check on, so nothing jumps when the hand begins. */
-  const liveRow = (key: string): Node[] => { if (sandbox || !checked) return []; const own = came?.key === key ? came.line : null; if (!own && hand !== key) return []; const f = foreNow(), turns = f?.turns ?? turnsOf(checked.r.checks, checked.r.checks), heat = turns.find((t) => t.key === 'heat'), at = heat && !heat.is.pass ? (hotAtEnds(heat.is) ? 'endInsulation' : 'insulation') : '', row = at && at !== key && (key === 'insulation' || key === 'endInsulation') ? rowAt('insulation', at, design) : null;
+  const liveRow = (key: string): Node[] => { if (sandbox || !checked) return []; const own = came?.key === key ? came.line : phone() && hand === key ? lineOfSize(key, design) : null; /* on a phone the lines are far above the sizes: a size that is changed without coming from a line shows the one that it moves most */ if (!own && hand !== key) return []; const f = foreNow(), turns = f?.turns ?? turnsOf(checked.r.checks, checked.r.checks), heat = turns.find((t) => t.key === 'heat'), at = heat && !heat.is.pass ? (hotAtEnds(heat.is) ? 'endInsulation' : 'insulation') : '', row = at && at !== key && (key === 'insulation' || key === 'endInsulation') ? rowAt('insulation', at, design) : null;
     const e = foreRow(key, turns, own, !!f?.busy, f ? f.just : (riskNow()?.just ?? []), row ? { says: `The case is hottest ${at === 'endInsulation' ? 'at the ends' : 'behind the charge'} now, where this row does not reach. What holds it: `, row: row.label, go: () => toRow(row, 'heat') } : null); return e ? [e] : []; };
   /** What stands under a line of the last check, after a change: as it was told, and marked as that. */
   const keptAs = (all: Node[], burst = false) => { for (const n of all) if (n instanceof HTMLElement && n.classList.contains('cure') && (!burst || /^cure-\w+-burst$/.test(n.dataset.k ?? ''))) { n.classList.add('kept'); n.title = 'From the last check'; } return all; };

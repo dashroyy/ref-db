@@ -124,6 +124,8 @@ export function makeAsker<Q, A>(send: (n: number, q: Q) => void, tell: (a: A, q:
 
 // ---- marks ----
 /** The short name of a line, for a mark beside a row. Within one order no two are alike. */
+/** A case that holds more than twice what is asked for: no fault, but every millimetre of it is paid for and weighs. The row of the wall says so while it is changed. */
+export const farOver = (key: string, c: Pick<Check, 'pass' | 'value' | 'limit'>): boolean => key === 'burst' && c.pass && parseFloat(c.value) > 2 * parseFloat(c.limit.replace(/[^\d.]/g, ''));
 export const shortOf = (key: string, label = key) => (LINE_NAMES as Record<string, LineName>)[key]?.short ?? label;
 /** What a change does to another line. 'meets': missed, and met with it. 'breaks': met, and missed with it. 'worse': missed, and further off with it. 'leaves': missed, and as it is. */
 export interface Mark { kind: 'meets' | 'breaks' | 'worse' | 'leaves'; key: string; label: string; short: string; /** The mark in a whole sentence, for a pointer that rests on it and for a screen reader. */ says: string }

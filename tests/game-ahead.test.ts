@@ -9,6 +9,8 @@ import { CONTRACT as o, burnBackOf, readDesign, review } from '../src/lib/game/c
 import { planOf, termsOf } from '../src/lib/game/making.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 import { startFor } from '../src/lib/game/orders.ts';
+import { farOver } from '../src/lib/game/forecast.ts';
+import { lineOfSize } from '../src/lib/game/places.ts';
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), t = termsOf(null, o), plan = (d: MotorDesign) => planOf(d, burnBackOf(d), t);
 /** The motor of the first player on a phone, as near as they told it: 300M steel, flow formed, a wall of 4.7 mm, 6 slots, a throat of 53.9 mm. The charge is a little longer, for some spare push. */
@@ -44,4 +46,10 @@ test('the loss stands where the player decides: the foot of the bench, Make, and
 test('a company from before version 8 reads tenfold, and the loss of its first contract with it', () => {
   const old = { pays: 18160, qty: 8, lost: 2, bill: { case: 176171 }, again: 30946, taken: true, total: 20, when: '2027-01-01T05:00:00.000Z', rate: 2 }, m = readMoney(old)!; assert.equal(18160 * 8 - 176171 - 30946, -61837); assert.equal(netOf(m), -618370); assert.ok(lossOf(m, true).mild);
   const c = (v: number) => ({ ...newCareer(), done: [{ code: '0-demo', title: 'Motor', customer: 'halden', level: 0, total: 20, medal: 'bronze' as const, when: old.when, v, money: m }] }); assert.match(tenfoldSays(c(7)).replaceAll('\u2060', ''), /−£61,837 is now −£618,370\. Nothing was lost\.$/); assert.equal(tenfoldSays(c(8)), ''); assert.equal(tenfoldSays(newCareer()), '');
+});
+
+test('a size that is changed on a phone shows the line that it moves most, and a wall far beyond the need says so', () => {
+  const d = startFor(o); assert.deepEqual(['wall', 'throatD', 'grainLength', 'insulation', 'endInsulation', 'exitD', 'coneDeg'].map((k) => lineOfSize(k, d)), ['burst', 'burst', 'impulse', 'heat', 'heat', 'nozzle', null]);
+  const c = (value: string, pass = true) => ({ value, pass, limit: '≥ 1.50' }); assert.equal(farOver('burst', c('8.54')), true); assert.equal(farOver('burst', c('1.72')), false); assert.equal(farOver('burst', c('3.00')), false); assert.equal(farOver('port', c('8.54')), false); assert.equal(farOver('burst', c('8.54', false)), false);
+  const real = review(FIRST, burnBackOf(FIRST), o).checks.find((q) => q.key === 'burst')!; assert.equal(farOver('burst', real), true, 'with the words of a real check');
 });
