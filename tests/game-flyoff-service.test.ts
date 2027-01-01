@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mock, test } from 'node:test';
 import { codeOf, readShared } from '../src/lib/game/community.ts';
 import { idOf, setField } from '../src/lib/game/contract.ts';
-import { A_DAY, MOST_SENT, check, classOf, endOf, ranked, readListing, rivalsOf, sentRows, type Flight } from '../src/lib/game/flyoff.ts';
+import { A_DAY, MOST_SENT, check, classOf, endOf, ranked, readListing, rivalsOf, sentRows, type Flight, type Sent } from '../src/lib/game/flyoff.ts';
 import { LATER, NEVER } from '../src/lib/game/league.ts';
 import { GENERATOR } from '../src/lib/game/orders.ts';
 
@@ -29,7 +29,7 @@ const refused = async (work: Promise<unknown>, status: number, words?: RegExp) =
 
 test('a motor is entered: the service checks it and flies it itself, and says how it flew and never what it is', { skip }, async () => {
   const { pad, enter, sql } = open(), said = await enter(0, 1, { name: '  Quarry   Lane ', mark: { text: 'ql', shape: 'shield', hue: 175, rim: 'laurel', tag: 'a line under the name' }, top: 99999, place: 1, flight: { top: 99999 } }), own = check(C, MOTORS[0]);
-  assert.deepEqual(said, { top: own.flight!.top, fail: !!own.flight!.fail, place: 1, count: 1 }, 'the height is worked out here, whatever was sent');
+  assert.deepEqual(said, { top: own.flight!.top, fail: !!own.flight!.fail, place: 1, count: 1, plan: 'safe' }, 'the height is worked out here, whatever was sent; a page that says no plan plays it safe');
   const l = pad.list('', '', T0); assert.equal(l.week, WEEK); assert.equal(l.final, false); assert.equal(l.ends, END); assert.equal(l.count, 1); assert.equal(l.rows.length, 1); const r = l.rows[0];
   assert.deepEqual({ ...r, tag: '' }, { tag: '', name: 'Quarry Lane', mark: { text: 'QL', shape: 'shield', hue: 175, rim: 'laurel' }, flight: own.flight, at: T0 }, 'the name, the logo with what a winner wears, and the flight'); assert.match(r.tag, /^[0-9a-f]{12}$/);
   const wire = JSON.stringify(l); assert.ok(!wire.includes(code(0)) && !/code|motor|key|token/.test(wire), 'no motor and no key goes out'); assert.deepEqual(readListing(JSON.parse(wire)), l, 'the page reads what the service says');
@@ -77,7 +77,7 @@ test('the turn of the week: on Monday the field is empty again, and that of the 
   const { pad, enter, put, sql } = open(), NEXT = rivalsOf(classOf('2027-01-11')).map((r) => codeOf(r.design)); /* another week, another class: last week's motors do not fit it */ await enter(0, 1, {}, HOME, END - 5000); await enter(1, 2, {}, HOME, END - 4000); const before = pad.list('', '', END - 1000); assert.equal(before.final, false); assert.equal(before.count, 2);
   assert.equal(pad.list(WEEK, '', END - 1000).week, WEEK, 'the running week by its own Monday');
   const now = pad.list('', '', END + 1); assert.equal(now.week, '2027-01-11'); assert.equal(now.count, 0); assert.deepEqual(now.rows, []); assert.equal(now.final, false);
-  const final = pad.list(WEEK, '', END + 1); assert.equal(final.final, true); assert.deepEqual(final.rows, before.rows, 'nothing changes any more'); assert.equal(final.count, 2);
+  const final = pad.list(WEEK, '', END + 1); assert.equal(final.final, true); const byTag = (rows: Sent[]) => rows.map(({ plan: _, ...r }) => r).sort((a, b) => (a.tag < b.tag ? -1 : 1)); assert.deepEqual(byTag(final.rows), byTag(before.rows), 'no name, logo or flight on paper changes any more; the order is now that of the day, and the plans are told (game-raceday-service.test.ts)'); assert.equal(final.count, 2);
   await refused(enter(2, 3, { week: WEEK }, HOME, END + 1), NEVER, /week of this fly-off is over/); await refused(enter(2, 3, { week: '2027-01-11' }, HOME, END + 1), NEVER, /class of this week is \d+ mm/); assert.equal((await enter(2, 3, { week: '2027-01-11', code: NEXT[0] }, HOME, END + 1)).count, 1, 'a motor of Monday is in the new week'); assert.equal(pad.list(WEEK, '', END + 6e4).count, 2); assert.equal((await enter(0, 1, { code: NEXT[1] }, HOME, END + 2)).count, 2, 'and last week’s company flies again');
   await pad.enter({ token: token(1), off: true }, HOME, END + 3); assert.equal(pad.list(WEEK, '', END + 9e4).count, 2, 'what is taken back is this week’s entry: a final stays');
   // four weeks that are over are kept, like the tables; an older one, a week that has not begun and anything else are refused

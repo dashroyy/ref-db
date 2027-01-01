@@ -38,7 +38,7 @@ export const readPlan = (v: unknown): PlanKey | undefined => PLAN_KEYS.find((k) 
 interface Rule { says: string; good: boolean; where?: 'pad' | 'climb'; often?: number }
 const RULES: Record<string, Rule> = {
   clean: { says: 'A clean start off the rail', good: true, where: 'pad', often: 4 }, crew: { says: 'The launch team had a good breakfast', good: true, where: 'pad', often: 1 },
-  sticky: { says: 'The rail is sticky and holds on', good: false, where: 'pad', often: 3 }, seagull: { says: 'A seagull sits on the pad and will not move', good: false, where: 'pad', often: 1 }, hat: { says: 'Somebody left a hat on the launch rail', good: false, where: 'pad', often: 1 },
+  sticky: { says: 'The rail is sticky and holds on', good: false, where: 'pad', often: 3 }, seagull: { says: 'A seagull sits on the pad and stays there', good: false, where: 'pad', often: 1 }, hat: { says: 'Somebody left a hat on the launch rail', good: false, where: 'pad', often: 1 },
   lift: { says: 'A lift of warm air', good: true, where: 'climb', often: 4 }, still: { says: 'A layer of still air', good: true, where: 'climb', often: 3 }, straight: { says: 'It flies as straight as a ruler', good: true, where: 'climb', often: 3 }, goose: { says: 'A goose flies ahead and shows the way', good: true, where: 'climb', often: 1 },
   wobble: { says: 'A slow wobble', good: false, where: 'climb', often: 4 }, cloud: { says: 'Through a wet, heavy cloud', good: false, where: 'climb', often: 3 }, sink: { says: 'A patch of sinking air', good: false, where: 'climb', often: 3 }, wasp: { says: 'A wasp among the instruments', good: false, where: 'climb', often: 1 },
   gust: { says: 'A gust from the side', good: false }, turn: { says: 'The wind turns on the way up', good: false },
@@ -47,14 +47,14 @@ const RULES: Record<string, Rule> = {
 export const HAPPENINGS: Record<string, { says: string; good: boolean }> = Object.fromEntries(Object.entries(RULES).map(([k, { says, good }]) => [k, { says, good }]));
 
 /** GAME: the numbers of race day, all of them shares of the height on paper. They were set by measuring (tests/game-raceday.test.ts holds them to it).
- *  `luck`: a happening of the day, good or bad alike, from and to. `wind`: what the wind takes, and how often it comes in each weather. `early`: what "Go early" brings instead of the wind. `follow`: the share of the gap to the best motor that "Follow the leader" closes, and at most.
+ *  `luck`: a happening of the day, good or bad alike, from and to. `third`: how often there is a third one on a day on which neither the wind nor the plan brings one. `wind`: what the wind takes, and how often it comes in each weather. `early`: what "Go early" brings instead of the wind. `follow`: the share of the gap to the best motor that "Follow the leader" closes, and at most.
  *  `times`: how much of each happening counts with a plan. */
 export const ODDS = {
-  luck: [0.015, 0.05] as [number, number], wind: { gain: [0.02, 0.05] as [number, number], often: { calm: 0.1, breezy: 0.55, gusty: 1 } as Record<Weather, number> },
-  early: { calm: -0.02, breezy: 0.005, gusty: 0.02 } as Record<Weather, number>, follow: { share: 0.35, most: 0.06 }, times: { safe: 0.5, bold: 2, early: 1, follow: 1 } as Record<PlanKey, number>,
+  luck: [0.045, 0.055] as [number, number], third: 0.9, wind: { gain: [0.02, 0.05] as [number, number], often: { calm: 0.1, breezy: 0.55, gusty: 1 } as Record<Weather, number> },
+  early: { calm: -0.02, breezy: 0.01, gusty: 0.03 } as Record<Weather, number>, follow: { share: 0.3, most: 0.08 }, times: { safe: 0.5, bold: 2, early: 1, follow: 1 } as Record<PlanKey, number>,
 };
 /** GAME: the most that one happening and all of them together may change, as a share of the height. */
-export const MOST = { one: 0.1, all: 0.25 };
+export const MOST = { one: 0.11, all: 0.25 };
 
 // ---- the forecast and the weather ----
 
@@ -81,12 +81,11 @@ function happenings(f: Flight, id: string, plan: PlanKey, weather: Weather, seed
   const add = (key: string, gain: number, high: number, k = times) => { had.add(key); const g = thousandth(Math.max(-MOST.one, Math.min(MOST.one, gain * k))); if (g) out.push({ t: high > 0 ? Math.max(0.5, whenAt(f, high)) : 0, key, gain: g }); };
   /** One thing out of its kind, good or bad alike. */
   const draw = (where: 'pad' | 'climb', from: number, to: number) => { const good = r() < 0.5, all = Object.entries(RULES).filter(([k, q]) => q.where === where && q.good === good && !had.has(k)); let u = r() * all.reduce((s, [, q]) => s + q.often!, 0), key = all[all.length - 1][0]; for (const [k, q] of all) if ((u -= q.often!) < 0) { key = k; break; } add(key, (good ? 1 : -1) * within(ODDS.luck, r()), where === 'pad' ? 0 : from + (to - from) * r()); };
-  const windy = r(), push = within(ODDS.wind.gain, r()), high = 0.15 + 0.3 * r(), turns = r() < 0.4, blown = plan !== 'early' && windy < ODDS.wind.often[weather], pad = r() < 0.5; // drawn for everybody, so that another plan changes nothing else of the day
-  draw(pad ? 'pad' : 'climb', 0.06, 0.16); draw('climb', 0.45, 0.7);
-  if (blown) add(turns ? 'turn' : 'gust', -push, high);
-  if (plan === 'early') { const g = ODDS.early[weather]; add(g > 0 ? 'before' : 'cold', g, 0.03, 1); }
-  if (plan === 'follow') { const g = Math.min(ODDS.follow.most, ODDS.follow.share * Math.max(0, 1 - f.top / (lead || 1))); add('track', g, 0.35, 1); }
-  const sum = out.reduce((s, q) => s + q.gain, 0), cut = Math.min(1, MOST.all / Math.abs(sum || 1)); return out.map((q) => (cut < 1 ? { ...q, gain: Math.trunc(q.gain * cut * 1000) / 1000 } : q)).sort((a, b) => a.t - b.t);
+  const windy = r(), push = within(ODDS.wind.gain, r()), high = 0.15 + 0.3 * r(), turns = r() < 0.4, blown = plan !== 'early' && windy < ODDS.wind.often[weather], pad = r() < 0.5, third = r() < ODDS.third; // drawn for everybody in the same order
+  const early = plan === 'early' ? ODDS.early[weather] : 0, track = plan === 'follow' ? thousandth(Math.min(ODDS.follow.most, ODDS.follow.share * Math.max(0, 1 - f.top / (lead || 1)))) : 0;
+  draw('climb', 0.45, 0.7); if (!blown || !track) draw(pad ? 'pad' : 'climb', 0.06, 0.16); if (!blown && !early && !track && third) draw('climb', 0.22, 0.4); // never more than three
+  if (blown) add(turns ? 'turn' : 'gust', -push, high); if (early) add(early > 0 ? 'before' : 'cold', early, 0.03, 1); if (track) add('track', track, 0.35, 1);
+  const sum = Math.abs(out.reduce((s, q) => s + q.gain, 0)), cut = sum > MOST.all ? MOST.all / sum : 1; return out.map((q) => (cut < 1 ? { ...q, gain: Math.trunc(q.gain * cut * 1000) / 1000 } : q)).sort((a, b) => a.t - b.t);
 }
 /**
  * The flight of the day: the flight on paper, bent from the moment of each happening on. From there the rocket climbs faster or slower than on paper, by the same share up to its top, and the change comes on softly over `SOFT` of the flight. So the heights still only
