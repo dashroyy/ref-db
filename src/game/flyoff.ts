@@ -11,12 +11,12 @@ import { codeOf, readShared } from '../lib/game/community.ts';
 import { sayWhy } from '../lib/game/contractwords.ts';
 import { pounds, sayWeek } from '../lib/game/company.ts';
 import { FIELD, FLYOFF_KEY, PRIZES, asksOf, check, checkSteps, classOf, endOf, enterKey, entryNow, fieldOf, firmsOf, metres, nth, owed, planOf, prizesOf, ranked, readFlight, readListing, readStore, rewardOf, rivalRows, rivalSteps, sayClass, sayStanding, seenFinal, sentRows, settle, stageOf, standingIn, starterOf, storeText, taken, unsent, weekAt, weekBefore, withEntry, withPlan, type Checked, type Final, type FlyClass, type Flight, type Placed, type Row, type Store } from '../lib/game/flyoff.ts';
-import { PLANS, hasRace, newSeed, raceField, type PlanKey, type Weather } from '../lib/game/raceday.ts';
 import { sayReport, sayRow } from '../lib/game/raceshow.ts';
 import { paintsOf, readMark, type Mark } from '../lib/game/mark.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { cleanName } from '../lib/game/naming.ts';
 import { GENERATOR } from '../lib/game/orders.ts';
+import { PLANS, hasRace, newSeed, raceField, type PlanKey, type Weather } from '../lib/game/raceday.ts';
 import { motorSection } from '../lib/game/sketch.ts';
 import { pause } from '../lib/game/waiting.ts';
 import { patch } from './awards.ts';
@@ -88,17 +88,21 @@ export function makeFlyoff(hooks: FlyHooks) {
   };
   /** The flight of this browser's own entry, worked out here: for a field without a service, and for an entry that the service does not have. */
   const ownFlights = new Map<string, Flight | null>(), ownFlight = (week: string, code: string) => { const k = `${week} ${code}`; if (!ownFlights.has(k)) { const d = readShared(code); ownFlights.set(k, d ? check(classOf(week), d).flight : null); } return ownFlights.get(k) ?? null; };
-  const ownRow = (week: string, code: string, at: number): Row | null => { const flight = ownFlight(week, code), c = hooks.company(); return flight ? { id: 'here', name: c.name || 'Your company', mark: c.mark, flight, at, own: true, plan: planOf(store().entry) } : null; };
+  const ownRow = (week: string, code: string, at: number): Row | null => { const flight = ownFlight(week, code), c = hooks.company(); return flight ? { id: 'here', name: c.name || 'Your company', mark: c.mark, flight, at, own: true, ...planNow(week) } : null; };
+  /** The plan of this browser for a week, as a part of its row: the service tells nobody a plan before the race, and its own player knows it from here. */
+  const planNow = (week: string): { plan?: PlanKey } => { const e = store().entry; return e?.week === week ? { plan: planOf(e) } : {}; };
 
-  /** The companies of a week as the service has them, with this browser's own row among them; without a service, that row alone. `final`: the week is over, and the service has said its last word, or there is none to ask. */
+  /** The companies of a week as the service has them, with this browser's own row among them; without a service, that row alone. `final`: the week is over, and the service has said its last word, or there is none to ask.
+   *  `seed`: that of its race day. A final without one, of a week that should have it, comes from a service of before race day: a newer one is waited for, a day at most, and then the week goes by the paper. */
   const companies = async (week: string, code: string | null, at: number, fresh = false): Promise<{ rows: Row[]; count: number; final: boolean; reached: boolean; seed?: string }> => {
     const over = endOf(week) <= now(), mine = code ? ownRow(week, code, at) : null, alone = (reached: boolean) => ({ rows: mine ? [mine] : [], count: mine ? 1 : 0, final: over, reached });
-    if (!on || shut) return alone(true); if (listing && listing.week === week && !fresh && now() - listing.at < 30_000) return { ...listing, reached: true };
-    try { const t = await tag(), l = readListing(await ask<unknown>(`flyoff?${over ? `of=${week}&` : ''}${t ? `tag=${t}` : ''}`, undefined, fresh)); if (!l || l.week !== week) return alone(false); const rows = sentRows(l, t); if (mine && !rows.some((r) => r.own)) rows.push(mine); listing = { week, rows, count: Math.max(l.count, rows.length), at: now(), final: l.final, ...(l.seed ? { seed: l.seed } : {}) }; return { ...listing, reached: true }; }
+    if (!on || shut) return alone(true); if (listing && listing.week === week && !fresh && now() - listing.at < 30_000) return { rows: listing.rows, count: listing.count, final: listing.final, reached: true, seed: listing.seed };
+    try { const t = await tag(), l = readListing(await ask<unknown>(`flyoff?${over ? `of=${week}&` : ''}${t ? `tag=${t}` : ''}`, undefined, fresh)); if (!l || l.week !== week) return alone(false); const rows = sentRows(l, t).map((r) => (r.own && !r.plan ? { ...r, ...planNow(week) } : r)), final = l.final && (!hasRace(week) || !!l.seed || now() > endOf(week) + 864e5); if (mine && !rows.some((r) => r.own)) rows.push(mine); listing = { week, rows, count: Math.max(l.count, rows.length), at: now(), final, seed: l.seed }; return { rows, count: listing.count, final, reached: true, seed: l.seed }; }
     catch (e) { if ((e as No).shut) { shut = true; return alone(true); } return alone(false); }
   };
   /** A field in its order: the companies, filled up to eight with the rivals of that week. */
   const fieldNow = (week: string, rows: Row[], then: (all: Placed[]) => void) => rivals(week, (r) => then(ranked(fieldOf(rows, r))));
+
 
   // ---- the cut scene ----
   const toRow = (r: Omit<Placed, 'at'>): ShowRow => ({ id: r.id, name: r.name, mark: r.mark, place: r.place, flight: r.flight, own: !!r.own, rival: !!r.rival, ...(r.happened ? { happened: r.happened } : {}) }), toLine = (r: Omit<Placed, 'at'>): Ranked => ({ place: r.place, name: r.name, mark: r.mark, top: r.flight.top, fail: !!r.flight.fail, own: !!r.own, rival: !!r.rival, line: sayRow(r), ...(r.paperPlace ? { paperPlace: r.paperPlace } : {}) });
@@ -138,8 +142,9 @@ export function makeFlyoff(hooks: FlyHooks) {
   // ---- the turn of the week: a final that is owed is settled once, and a notice offers its cut scene ----
   let settling = false; const settleOwed = async () => {
     const week = owed(store(), now()), e = store().entry; if (!week || !e || settling) return; settling = true;
-    try { const c = await companies(week, e.code, e.at, true); if (!c.reached && e.sent) return; /* the service has the entry, and cannot be asked now: later */ if (!c.final) return; const alone = !on || shut || !c.reached, seed = hasRace(week) ? (c.seed ?? (alone ? newSeed() : undefined)) : undefined; if (hasRace(week) && !seed) return; /* the service has not drawn the luck of the day: later */
-      await new Promise<void>((done) => rivals(week, (r) => { const field = fieldOf(c.rows, r), all = seed ? raceField(week, field, seed).all : ranked(field), next = settle(store(), week, all, now(), seed); if (next !== mem) { keep(next); listing = null; note(next.finals.find((f) => f.week === week)!); paint(); } done(); })); } finally { settling = false; }
+    try { const c = await companies(week, e.code, e.at, true); if (!c.reached && e.sent) return; /* the service has the entry, and cannot be asked now: later */ if (!c.final) return;
+      const seed = !hasRace(week) ? undefined : c.seed ?? (c.reached && on && !shut ? undefined : newSeed()); // the service has drawn the luck for everybody; without one, this browser does, once: what is settled stays
+      await new Promise<void>((done) => fieldNow(week, c.rows, (paper) => { const all = seed ? raceField(week, paper, seed).all : paper, next = settle(store(), week, all, now(), seed); if (next !== mem) { keep(next); listing = null; note(next.finals.find((f) => f.week === week)!); paint(); } done(); })); } finally { settling = false; }
   };
   /** A small notice in the corner of the page: the fly-off of last week is over. It stays until the player has watched the final, or has closed it. */
   let noteBox: HTMLElement | null = null; const dropNote = () => { noteBox?.remove(); noteBox = null; };
@@ -153,11 +158,12 @@ export function makeFlyoff(hooks: FlyHooks) {
   // ---- entering ----
   const say = (t: string, wrong = false) => { said = t; bad = wrong; paint(); };
   /** Sends the entry of this browser, if the service does not have it yet, and again by itself after longer and longer waits if the service could not take it now. True if the field has changed. */
-  let tries = 0, retry: ReturnType<typeof setTimeout> | undefined; const send = async (): Promise<boolean> => {
+  let tries = 0, retry: ReturnType<typeof setTimeout> | undefined, sending: Promise<unknown> = Promise.resolve(); const send = (): Promise<boolean> => { const mine = sending.then(sendNow); sending = mine.catch(() => {}); return mine; }; // one after the other: of two plans that are chosen quickly the last one counts
+  const sendNow = async (): Promise<boolean> => {
     clearTimeout(retry);
     const e = entryNow(store(), now()); if (!on || shut || !e || !unsent(e)) return false; const c = hooks.company();
-    try { const a = await ask<{ plan?: unknown }>('flyoff', { token: key(), v: GENERATOR, week: e.week, name: c.name, mark: c.mark, code: e.code, ...(hasRace(e.week) ? { plan: planOf(e) } : {}), ...(hooks.table() ? { table: hooks.table() } : {}) }); keep(taken(store(), e, a.plan)); listing = null; tries = 0; return true; }
-    catch (err) { const no = err as No; if (no.shut) { shut = true; return false; } if (!no.never && !no.looks) retry = setTimeout(() => void send().then((done) => { if (done) { say(''); paint(); } }), pause(++tries)); say(no.looks ? `${no.message} The button “Name and logo” is at the top of the Contracts window. Until then your motor flies against the rivals alone.` : no.never ? `${no.message} It flies against the rivals alone.` : `${no.message} Your ${e.sent ? 'plan' : 'motor'} is kept here, and the game sends it again by itself.`, true); return false; }
+    try { const a = await ask<{ plan?: unknown }>('flyoff', { token: key(), v: GENERATOR, week: e.week, name: c.name, mark: c.mark, code: e.code, plan: planOf(e), ...(hooks.table() ? { table: hooks.table() } : {}) }); keep(taken(store(), e, a.plan)); listing = null; tries = 0; return true; }
+    catch (err) { const no = err as No; if (no.shut) { shut = true; return false; } if (!no.never && !no.looks) retry = setTimeout(() => void send().then((done) => { if (done) { say(''); paint(); } }), pause(++tries)); say(e.sent ? no.message /* only the plan has not arrived */ : no.looks ? `${no.message} The button “Name and logo” is at the top of the Contracts window. Until then your motor flies against the rivals alone.` : no.never ? `${no.message} It flies against the rivals alone.` : `${no.message} Your motor is kept here, and the game sends it again by itself.`, true); return false; }
   };
   /** The motor on the bench against the class, line by line. It takes a moment, in small steps. */
   const look = (then?: () => void) => {
