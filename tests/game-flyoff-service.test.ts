@@ -57,7 +57,7 @@ test('what is refused: a motor that misses a line of the class, anything that is
   table.hide((await table.company({ token: token(51), name: 'Gone Wrong Ltd', mark: {} }, T0)).tag, true); await refused(enter(2, 3, { name: 'Gone Wrong Ltd' }), 422, /does not take the name/);
 });
 test('limits like the community’s: so many motors a day for a browser, for a line of the network, and for everyone', { skip }, async () => {
-  const { enter, sql } = open(); assert.deepEqual(A_DAY, { browser: 12, line: 40, all: 4000 });
+  const { enter, sql } = open(); assert.deepEqual(A_DAY, { browser: 12, line: 150, all: 3000 });
   sql("INSERT INTO quota VALUES ('2027-01-06', ?, ?)", `fly b ${(await (await import('../service/src/table.ts')).hash(token(1))).slice(0, 16)}`, A_DAY.browser - 1); assert.equal((await enter(0, 1)).count, 1); await refused(enter(1, 1), 429, /12 motors today/); assert.equal((await enter(0, 1)).count, 1, 'the motor that is in stays, and asking for it again is free');
   assert.equal((await enter(1, 1, {}, HOME, T0 + DAY)).count, 1, 'tomorrow there is room again'); sql("INSERT INTO quota VALUES ('2027-01-06', ?, ?) ON CONFLICT DO UPDATE SET n = excluded.n", `fly l line of ${HOME}`, A_DAY.line); await refused(enter(0, 2), 429, /from your network/); assert.equal((await enter(0, 2, {}, '198.51.100.9')).count, 2);
   sql("INSERT INTO quota VALUES ('2027-01-06', 'fly *', ?) ON CONFLICT DO UPDATE SET n = excluded.n", A_DAY.all); await refused(enter(1, 3, {}, '198.51.100.10'), 429, /as many motors as it can today/);

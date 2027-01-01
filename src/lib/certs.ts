@@ -74,7 +74,7 @@ export function reviewCert(i: CertInputs) {
     else add(n, v >= min ? 'ok' : 'bad', `${v} ${u} against a minimum of ${min} ${u}${v >= min ? '' : ': below the minimum'}.`);
   }
   if (Number.isFinite(i.ys) && Number.isFinite(i.uts) && i.ys > i.uts) add('Yield ÷ UTS', 'bad', 'The yield is higher than the UTS: an error in the certificate.');
-  if (i.steel && Number.isFinite(i.hrc) && Number.isFinite(i.uts)) {
+  if (i.steel && Number.isFinite(i.hrc) && i.uts > 0) {
     const implied = utsFromHrc(i.hrc), d = (i.uts - implied) / i.uts;
     const inRange = i.hrc >= HRC_RANGE[0] && i.hrc <= HRC_RANGE[1];
     if (!inRange) add('Hardness ÷ UTS', 'warn', `${i.hrc} HRC is outside the range of the conversion.`);

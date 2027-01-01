@@ -61,7 +61,7 @@ the weekly table and is made when the service starts.
 - `GET /flyoff` is the field of this week: for each company its name, its logo and how its motor flew. No motor is sent, so nobody copies
   one while its week runs. `?of=MONDAY` is the field of a week that is over (four are kept), and `&tag=TAG` adds the row of that browser.
 - The rivals that fill a field up to eight are not here: every page works them out, from the week alone, and gets the same seven.
-- Limits: 12 motors a day for a browser, 40 for a line of the network, 4,000 for everyone. Names go through the filter of the table, and a
+- Limits: 12 motors a day for a browser, 150 for a line of the network, 3,000 for everyone. Names go through the filter of the table, and a
   company of the weekly table keeps its name for its own browser.
 - `POST /hide` with the tag of an entry takes it out of the fly-offs, as it takes a company off the table.
 
@@ -99,8 +99,8 @@ live in the store of the table, in tables of their own (`src/community.ts`), and
   its own books; when the original goes, the line goes.
 - A like counts once for each browser and design and can be taken back. The design of the week is the most liked of those that were shared
   in the last full week, Monday to Sunday UTC.
-- A day (UTC) has limits: 6 designs from one browser, 12 from one address and 500 from everyone; 150 likes, 100 counted copies and 10
-  reports from one address. Above them is a ceiling for everyone together (6,000 likes, 3,000 copies, 500 reports), so that a flood from many
+- A day (UTC) has limits: 6 designs from one browser, 40 from one address and 500 from everyone; 150 likes, 100 counted copies and 10
+  reports from one address. Above them is a ceiling for everyone together (3,000 likes, 2,000 copies, 300 reports), so that a flood from many
   addresses cannot use up the day of the weekly table, which shares the limits of the free plan.
 - 3,000 designs are kept. When one more comes, the oldest one without a like goes, then the least liked.
 - A design that three browsers have reported, each from another address, is hidden until you look at it. The reporter reads “Thank you” and
@@ -133,8 +133,10 @@ taken off is gone from the old weeks too.
   points is kept too, because of two companies with the same points the first one stands first, but nobody can see it.
 - A hash of a random key that stands in the player's browser. No account, no email address, no internet address. Cloudflare's log of every
   visit would keep the address for some days, so it is off (`invocation_logs` in `wrangler.jsonc`), and only errors are written down.
-- To stop a flood, the service counts the calls of each internet address in the last ten minutes. This count is only in the memory of the
-  server and is never written down.
+- To stop a flood, the service holds two lists of internet addresses: the calls of the last ten minutes, and how many calls came today. Both are
+  only in the memory of the server and are never written down. An address goes from the first list ten minutes after its last call, as soon as
+  anybody asks the service for something, and at the latest after twenty minutes. The second list is emptied at midnight UTC. Both are gone
+  sooner when the server sleeps or starts again.
 
 - Of the community: each shared design with its name, the name and the logo of the company, and the hash of a random key of the browser that
   shared it, so that only that browser can withdraw it. For each like, report and counted copy, the id of the design and the hash of the key
@@ -151,7 +153,18 @@ Cloudflare can bring a store back to any moment of the last 30 days, so whatever
 Of a company that you have taken off by hand (see below), two things stay when it leaves or has no results any more: its tag, and its name
 in small letters without gaps, so that it cannot come back. The logo, the key and the points go.
 
+## From a phone
+
+The page `https://ADDRESS/owner` lists what players have put up: companies, entries of the fly-off and shared motors. Each has a button that
+hides it or shows it again. Above them, each of three parts can be paused: the weekly table (it can still be read), the fly-off and the
+community. While a part is paused the game says so in one line, and keeps the motors and the entry that it could not send. Players can
+always leave and take things back.
+
+The page does nothing without the password. To set one: dash.cloudflare.com, **Workers & Pages**, `motor-table`, **Settings**, **Variables and Secrets**,
+**Add**, type **Secret**, name `ADMIN`, and as its value a long password of letters and digits that is used nowhere else. Then **Deploy**.
+
 ## Taking a company off the table
+
 
 Rude and hateful names are refused (`src/names.ts`), but no list finds them all. To take a company off by hand, first add a secret called
 `ADMIN` to the Worker in the dashboard, with a long password of letters and digits as its value. The two commands are for PowerShell on
@@ -168,25 +181,33 @@ command does not list the company any more: with `"hidden":false` after it, as i
 
 ## Limits of the free plan
 
-By Cloudflare's documentation in December 2026: 100,000 requests, 5 million rows read from the store and 100,000 rows written a day, and 30
-seconds of computing for each request to the part that works out the scores (a Durable Object). It names no smaller figure for the free
-plan. One batch takes 0.1 to 0.6 seconds, one of 144 motors up to 1.2, and to draw a contract up to about 4.
+By Cloudflare's documentation on 1 January 2027 (developers.cloudflare.com: /workers/platform/limits/ and /durable-objects/platform/pricing/), each day
+from 00:00 UTC: 100,000 requests, and as many again to the objects; 5 million rows read and 100,000 rows written; 13,000 GB-s. After the
+requests every answer is an error page of Cloudflare; after the rows no object starts any more, so the table, the fly-off, the community
+and the count of people all stop until 00:00 UTC. Nothing is charged. The paid plan (5 dollars a month) has no daily limits: 10 million requests and
+50 million written rows a month are in it.
 
-That object keeps the table in memory for a minute after somebody has looked at it, and then forgets it, so many visits read the results of
-this week and of the last one again, two rows for each, and all the names. Rows read are therefore the first limit: by calculation it comes
-at about 240 active players a day. After it the table is off for everyone until 00:00 UTC. Nothing is charged. The game says that the table
-is not available, keeps the motors, and sends them again until the week is over. Only on a Sunday that is too late, because the week ends
-when the limits start again. The player is told so.
+What it costs, measured in Cloudflare's own runtime on one computer:
 
-The community adds little to this. A page of cards is kept for half a minute and reads about a hundred rows when it is asked for again; a
-share writes about 8 rows, a like 5, a copy or a report 4. A busy day of 300 players who open the community, share 60 designs, give 1,500
-likes and open 400 copies comes to about 3,500 requests, 130,000 rows read and 10,000 rows written. If every ceiling of a day were reached,
-it would write 72,000 rows and leave 28,000 for the table. 3,000 designs with their likes take some tens of megabytes of the store.
+| | requests | rows read | rows written |
+|---|---|---|---|
+| a page that is opened | 1 | 1 | 0 |
+| a page that stands open for an hour | none, and 4 to the object | 0 | 0 |
+| a page in the background | its line closes after a minute | 0 | 0 |
+| an hour of play, with some looks at the table, the fly-off and the community | 20 to 40 | about 300 | 20 to 40 |
+| “Online now” left open for an hour | 30 to 70 | 0 | 0 |
+| a new company / a motor that counts / an entry for the fly-off | 1 | 3 to 10 | 5 / 2 or 3 / 6 or 7 |
 
-Each internet address has 60 calls in ten minutes, so colleagues behind one address share them. To remember them the object stays awake
-for ten minutes when an address calls twice. Even awake all day it uses 11,000 of the 13,000 GB-s that a day has free. This brake stops
-one script on one computer. It does not stop a stranger with many addresses, and 100,000 plain requests use up the day whatever the code
-does.
+So the requests are the first limit, at about 2,500 to 5,000 hours of play a day, or a hundred people at once all day. The lists of the
+week are held in memory and kept up to date there; before January 2027 each motor read the whole week again, and some 500 players in a day would
+have used up the rows. The object stays awake for ten minutes after a call or a look. Even awake all day it uses 11,000 of the 13,000 GB-s.
+When the store cannot be asked, the service gives its last good table, if it has one, and the page keeps what it could not send and tries
+again after about 1, 2, 4, 8, 16 and then 30 minutes, each half as long or half as long again by chance.
+
+Each internet address has 180 calls in ten minutes and 5,000 a day, so that a school or an office behind one address can play. An address brings
+at most 40 new companies a day (2,500 for everyone), and a company has at most 40 names or logos a day. The ceilings of a day together write at
+most 75,000 rows and leave the rest to the table. This stops one script on one computer. It does not stop a stranger with many addresses, and 100,000
+plain requests use up the day of the free plan whatever the code does.
 
 ## Trying it here
 

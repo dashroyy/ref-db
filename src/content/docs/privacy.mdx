@@ -1,0 +1,75 @@
+---
+title: Privacy and contact
+description: What this site and its game keep in your browser, what they send to a server, who sees it, how long it stays, how to take it back, and where to report a problem.
+tableOfContents: false
+---
+
+import { CODE } from '../../data/visits.ts';
+import { plainUrl } from '../../lib/game/problem.ts';
+
+There are no accounts and no cookies here. What you do on this site and in the game stays in your browser, except for what this page names.
+
+## What stays in your browser
+
+The site keeps your settings, the last 12 pages that you opened, the cases that you saved in a calculator, your design note, and your results in the quiz and the problems. The game keeps your company, your motors and your settings. The archive of version 1 keeps your last values. All of it is in the storage of your browser, on this device.
+
+- Many calculators put their values in the address of the page. Whoever gets such a link sees the values, and the address with the values goes to the web server when the page is opened from it.
+- **Save a copy**, in the Settings of the game, makes a file of your company. The secret keys of your company are in the file, so give it to nobody.
+
+## What every visit sends
+
+GitHub Pages delivers the pages, and the server of the game runs at Cloudflare. Like every web server, each of them sees the internet address of your device when your browser asks it for something.
+
+{CODE ? <p>Visits are counted by GoatCounter, without cookies. Each page that you open tells it the address of the page, with the values in it, the title of the page, the page that you came from, the width of your screen, and whether the browser is run by a program. The foot of a page asks it for the number of visits. GoatCounter sees your internet address too.</p> : <p>No visits are counted.</p>}
+
+## While the game is open
+
+- The game holds a connection to its server, and the server counts the connections. So everyone sees how many people have the game open. The connection ends when you close the page, or after the page has been in the background for a minute. While it is open, your internet address stands beside it, so that one network cannot open more than 40.
+- If your company is on the weekly table, the connection also says which company it is. The page “Online now” then shows its name, logo, place and points to everyone for as long as you have the game open. Everyone else is only counted.
+- The game asks the server for the weekly table, the fly-off and the shared motors when it shows them, and for the result of a fly-off that you entered.
+
+## What you send yourself
+
+Nothing of this is sent until you join, enter, share or press a button. With each of these goes a random key that the game made in your browser. It shows that the company or the motor is yours. The server does not store the key, only a code that is worked out from it. The first part of this code is public, to tell one company from another. With a motor it stores the time when it came. Use an invented name for your company, not your own.
+
+### The weekly table
+
+- **Sent:** if you join, the name and the logo of your company, and the motors that you deliver for the contracts of the week.
+- **Everyone sees:** the name, the logo and the points. When the week is over, also the motors.
+- **Kept:** the results for about five weeks. A company without results is deleted a week after it was last here.
+- **To take it back:** press **Leave the table**. The company, its results and its motors on the table are deleted at once.
+
+### The weekly fly-off
+
+- **Sent:** if you enter, one motor, with the name and the logo of your company.
+- **Everyone sees:** the name, the logo and the flight, but not the motor.
+- **Kept:** for about five weeks.
+- **To take it back:** press **Take it back** before the week ends on Sunday at midnight (UTC). After that, the entry stays until it is deleted with its week.
+
+### The community
+
+- **Sent:** if you share a motor, its design, its name, and the name and the logo of your company. If your company is on the weekly table, the key of the table goes too, to prove the name.
+- **Everyone sees:** all of this except the keys, and can open a copy of the motor.
+- **Kept:** until you withdraw it. When there are more than 3,000 motors, the oldest of those with the fewest likes are deleted first.
+- **To take it back:** press **Withdraw** on its card, under **My designs**. A copy that somebody has opened stays with them.
+- A like, a report, and the opening of a copy are sent too, and kept for as long as the motor is there. You can take a like back.
+
+### What can stay longer
+
+- Cloudflare can bring the store of the server back to any moment of the last 30 days. So what is deleted is gone for good after 30 days.
+- If a company had to be taken off the table, its name and a short code stay on the server, so that it cannot come back.
+- If you clear the data of this site in your browser, everything that is kept there is gone, and the keys too. **Leave the table and withdraw your motors first.** Without the keys, the game cannot do it for you any more.
+
+## How the server of the game uses your internet address
+
+To stop a flood of calls, the server counts the calls of each internet address in ten minutes and in a day. These counts are only in its working memory and are never stored. Your address goes from the first count about ten minutes after your last call, and at the latest after twenty minutes. It goes from the second count at midnight (UTC). Both are gone sooner when the server sleeps or starts again.
+
+Some things have a limit for each day: new companies, entries for the fly-off, shared motors, likes, opened copies and reports. For these, the server stores a count under one of 65,536 numbers in place of your address, and for entries and shared motors also a count for the code of your key. A very large number of addresses share each number. The counts are deleted the next day. Only with a report the number stays, for as long as the motor is there.
+
+The server keeps no log of visits, only of its own errors.
+
+## Contact and problems
+
+<p>Use the form <a href={plainUrl()} target="_blank" rel="noopener noreferrer">Report a problem</a>. It opens on GitHub, and you need a free GitHub account. What you write there is public, with the name of your account. There is no email address for this site.</p>
+
+Each page has **Report an error on this page** at its foot, which opens a form of the same kind. To report a shared motor or its name, use **Report** on its card in the game.

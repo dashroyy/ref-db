@@ -59,13 +59,13 @@ export class Pad {
     if (firm && firm.key !== table) throw new No(409, 'A company of the weekly table has this name, and only its own browser flies under it. Please choose another name for yours.');
     if (this.sql('SELECT 1 FROM flyoff INDEXED BY flyoff_tag WHERE tag = ? AND hidden <> 0 LIMIT 1', tag).length) throw new No(422, no);
     const other = this.sql('SELECT 1 FROM flyoff WHERE week = ? AND name = ? AND key <> ? LIMIT 1', week, name, key).length; if (other) throw new No(409, 'Another company in this fly-off has this name. Please choose another one for yours.');
-    const was = this.sql('SELECT motor, name, mark FROM flyoff WHERE week = ? AND key = ?', week, key)[0];
+    const was = this.sql('SELECT motor, name, mark FROM flyoff WHERE week = ? AND key = ?', week, key)[0], n = this.count(week) + (was ? 0 : 1); // it is counted on, not counted anew: each entry would else read the whole field
     if (was?.motor !== motor) { // another motor: it is checked and flown, which takes a moment, so it is counted
       const full = this.spend(now, line, key.slice(0, 16)); if (full) throw new No(429, full === 'browser' ? `That is ${A_DAY.browser} motors today. Tomorrow you can enter another one.` : full === 'line' ? 'Many motors have come from your network today. Tomorrow there is room again.' : 'The fly-off has taken as many motors as it can today. Please try again tomorrow.');
       const c = classOf(week), seen = check(c, raw); if (!seen.fits || !seen.flight) throw new No(NEVER, `This motor cannot be entered. ${seen.why || 'It does not hold on a day at +20 °C.'}`);
       this.sql('INSERT INTO flyoff (week, key, tag, name, mark, code, motor, top, failed, flight, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET name = excluded.name, mark = excluded.mark, code = excluded.code, motor = excluded.motor, top = excluded.top, failed = excluded.failed, flight = excluded.flight, at = excluded.at', week, key, tag, name, mark, codeOf(d), motor, seen.flight.top, seen.flight.fail ? 1 : 0, JSON.stringify(seen.flight), now);
     } else if (was.name !== name || was.mark !== mark) this.sql('UPDATE flyoff SET name = ?, mark = ? WHERE week = ? AND key = ?', name, mark, week, key); // the same motor under a new name: nothing is flown again, and its turn stays
-    this.forget(week); const mine = this.sql('SELECT top, failed, at FROM flyoff WHERE week = ? AND key = ?', week, key)[0], top = Number(mine.top), failed = Number(mine.failed);
+    this.forget(week); this.counts.set(week, n); const mine = this.sql('SELECT top, failed, at FROM flyoff WHERE week = ? AND key = ?', week, key)[0], top = Number(mine.top), failed = Number(mine.failed);
     const ahead = Number(this.sql('SELECT COUNT(*) AS n FROM flyoff INDEXED BY flyoff_order WHERE week = ? AND hidden = 0 AND (failed < ? OR (failed = ? AND top > ?))', week, failed, failed, top)[0].n);
     return { top, fail: failed === 1, place: ahead + 1, count: this.count(week) };
   }
@@ -74,9 +74,9 @@ export class Pad {
   list(week: unknown, tag: unknown, now: number): Listing {
     const running = weekAt(now), w = week === '' || week === undefined || week === running ? running : typeof week === 'string' && pastWeeks(now).includes(week) ? week : null; if (!w) throw new No(404, 'That week is not over, or it is not kept any more.');
     const t = typeof tag === 'string' && /^[0-9a-f]{12}$/.test(tag) ? tag : '', k = `${w} ${t}`, had = this.lists.get(k); if (had && now - had.at < 30_000 && had.l.final === (now >= endOf(w))) return had.l;
-    const rows = this.sql(`SELECT tag, name, mark, flight, at FROM flyoff INDEXED BY flyoff_order WHERE week = ? AND hidden = 0 ORDER BY ${ORDER} LIMIT ?`, w, MOST_SENT).flatMap((r) => sentOf(r) ?? []);
+    const all = t ? this.list(w, '', now).rows : null, rows = all ?? this.sql(`SELECT tag, name, mark, flight, at FROM flyoff INDEXED BY flyoff_order WHERE week = ? AND hidden = 0 ORDER BY ${ORDER} LIMIT ?`, w, MOST_SENT).flatMap((r) => sentOf(r) ?? []);
     const own = t && !rows.some((r) => r.tag === t) ? this.sql('SELECT tag, name, mark, flight, at FROM flyoff INDEXED BY flyoff_tag WHERE tag = ? AND week = ? AND hidden = 0', t, w)[0] : undefined, mine = own ? sentOf(own) : null;
-    const l: Listing = { week: w, ends: endOf(w), count: this.count(w), rows, ...(mine ? { mine } : {}), final: now >= endOf(w) }; if (this.lists.size > 200) this.lists.clear(); this.lists.set(k, { at: now, l }); return l;
+    const l: Listing = { week: w, ends: endOf(w), count: this.count(w), rows, ...(mine ? { mine } : {}), final: now >= endOf(w) }; if (this.lists.size > 200) this.lists.clear(); /* the best are read once for everyone who asks, and the row of each on top */ this.lists.set(k, { at: now, l }); return l;
   }
   /** For the owner of the site: every entry of a browser, by its tag, is taken out of the fly-offs, or put back. */
   hide(tag: string, hidden: boolean) { if (!/^[0-9a-f]{12}$/.test(tag)) return null; this.sql('UPDATE flyoff SET hidden = ? WHERE tag = ?', hidden ? 1 : 0, tag); this.forget(); return this.sql('SELECT tag, name, hidden FROM flyoff INDEXED BY flyoff_tag WHERE tag = ? LIMIT 1', tag)[0] ?? null; }
