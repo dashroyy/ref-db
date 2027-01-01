@@ -20,3 +20,6 @@ test('the keyboard of a phone is not taken for a phone on its side, and an iPhon
   assert.equal(fit(), false); (w.document as { activeElement: unknown }).activeElement = { tagName: 'INPUT' }; w.innerHeight = 380; assert.equal(fit(), false, 'the keyboard is open'); (w.document as { activeElement: unknown }).activeElement = null; assert.equal(fit(), true); w.innerWidth = 844; w.innerHeight = 390; assert.equal(fit(), true); w.innerWidth = 390; w.innerHeight = 844; assert.equal(fit(), false);
   assert.match(page, /iP\(hone\|ad\|od\).*maximum-scale=1/);
 });
+test('no toolbar makes the page wider than the screen: on a tablet that pushed every window over the edge and told the layout a width that was not there', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'src/pages/game/index.astro'), 'utf8'); assert.match(page, /[^.\w-]\.tools \{ overflow-x: auto;/); assert.match(page, /minimum-scale=1/); assert.match(page, /\(touch && root\.clientWidth\) \|\| innerWidth/);
+});
