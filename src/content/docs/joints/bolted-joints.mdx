@@ -167,6 +167,25 @@ rolled threads (rolled after heat treatment where possible, see [Threads](../thr
 reliable preload are important. Assess the stress change on the [Fatigue](../../fundamentals/fatigue/) page. A joint that separates under load loses this
 protection fully.
 
+## Choosing the bolt metal
+
+Most joints use steel bolts: class 8.8, 10.9 or 12.9. They are cheap, and every stockist has them. Take another metal
+only for a reason: heat, rust, a carbon-fibre part, or mass. These are the usual ones. The calculator has each of them
+as a grade.
+
+| Bolt | Choose it when | It costs you | Tensile / shear strength | Strength left when hot | Highest temperature | Density |
+| --- | --- | --- | --- | --- | --- | --- |
+| A286, 160 ksi | The joint is hot or must not rust, and class 10.9 is strong enough | A dearer bolt. It expands by a third more than steel, so check the preload when hot | 1103 / 655 MPa | 92% at 204 °C, 82% at 538 °C | 538 °C | 7.94 g/cm³ |
+| Inconel 718, 220 ksi | There is no room for more or larger bolts, near a hot nozzle | A much dearer bolt, and it galls without a lubricant | 1517 / 862 MPa | 95% at 200 °C, 79% at 482 °C | 482 °C | 8.19 g/cm³ |
+| MP35N, 260 ksi | The bolt is in salt water or next to carbon fibre, and must be as strong as possible | The dearest of the four, and the heaviest | 1793 / 1000 MPa | 88% at 204 °C, 83% at 371 °C | 400 °C | 8.43 g/cm³ |
+| Ti-6Al-4V, 160 ksi | Each gram counts, and the joint stays cool | It galls. It stretches almost twice as much as steel, and it can crack under a steady load: NASA-STD-5019A does not list titanium among its fasteners of low fracture risk | 1103 / 655 MPa | 80% at 204 °C | 260 °C | 4.43 g/cm³ |
+
+The strengths are the class of the bolt, from NASA-STD-5019A and NASA RP-1228. The shear strength
+of titanium was seen only in a search result. That of MP35N is a careful value, 145 ksi: we did not read AS7468, and a
+search result shows 1034 MPa. The values when hot are mostly from bar, not from bolts. For 718 at 482 °C the table
+has the value of the bolt itself, because bar keeps 88%. No second source confirms this 79%, or
+the yield strengths of A286 and 718 in the calculator. Use the values of your own bolt specification for a design.
+
 ## Pressure closures on a motor
 
 The chamber pressure acts over the seal diameter, and the bolts share the result:
@@ -278,6 +297,7 @@ all the margins that depend on it.
 - VDI 2230 Part 1, *Systematic calculation of highly stressed bolted joints — Joints with one cylindrical bolt* (2015).
 - NASA-STD-5020, *Requirements for Threaded Fastening Systems in Spaceflight Hardware*.
 - R. T. Barrett, *Fastener Design Manual*, NASA RP-1228 (1990).
+- NASA-STD-5019A, *Fracture Control Requirements for Spaceflight Hardware* (fasteners of low fracture risk).
 - ECSS-E-HB-32-23A, *Threaded fasteners handbook*: §3.2.12 and §8.1.2 (prying).
 - J. H. Bickford, *An Introduction to the Design and Behavior of Bolted Joints*, CRC Press.
 - R. G. Budynas and J. K. Nisbett, *Shigley's Mechanical Engineering Design*, McGraw-Hill (chapter on screws and

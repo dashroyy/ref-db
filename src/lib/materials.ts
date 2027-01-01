@@ -35,7 +35,7 @@ export const FAMILIES: Record<string, { name: string; kind: Kind; nu?: number; c
   prop: { name: 'Propellant (illustrative)', kind: 'propellant' },
 };
 
-type Raw = (typeof data.materials)[number] & Partial<Record<'nu' | 'cp' | 'kz' | 'eu' | 'tPyro' | 'erosion', number>> & { role?: string };
+type Raw = (typeof data.materials)[number] & Partial<Record<'nu' | 'cp' | 'kz' | 'eu' | 'tPyro' | 'erosion', number>> & { role?: string; /** the name before a correction: links and the game still use it */ formerly?: string };
 
 export interface Material {
   key: string; name: string; family: string; familyName: string; kind: Kind; summary: string; spec: string;
@@ -64,7 +64,8 @@ function normalise(r: Raw): Material {
     return d;
   };
   return {
-    key: slug(r.name), name: r.name, family: r.family, familyName: fam.name, kind: fam.kind, summary: r.summary ?? '', spec: r.spec ?? '',
+    key: slug(r.formerly ?? r.name), name: r.name, // a link that someone saved keeps its address
+    family: r.family, familyName: fam.name, kind: fam.kind, summary: r.summary ?? '', spec: r.spec ?? '',
     rho: conv(num(r.density), 1000), E: conv(num(r.E), 1000),
     nu: fromFam(num(r.nu), fam.nu, 'nu'), Fty: num(r.yield), Ftu: num(r.uts),
     alpha: conv(num(r.cte), 1e-6),
@@ -92,8 +93,8 @@ export function grouped(list: Material[]) {
 
 const byKey = new Map(MATERIALS.map((m) => [m.key, m]));
 const byName = new Map(MATERIALS.map((m) => [m.name, m]));
-/** A material by key or by name. */
-export const material = (id: string) => byKey.get(id) ?? byName.get(id);
+/** A material by key, by name, or by the name that it had before a correction. */
+export const material = (id: string) => byKey.get(id) ?? byName.get(id) ?? byKey.get(slug(id));
 
 /** The materials of the site's worked examples, by role. Tools start with these selected. */
 export const DEFAULTS = {

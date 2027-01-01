@@ -20,8 +20,12 @@ export const FIBRES: Fibre[] = [
     note: 'Intermediate-modulus carbon, used in large motor cases.' },
   { key: 'aramid', name: 'Aramid, Kevlar 49 class', strength: 3600, E: 124, rho: 1.44, basis: 'typical published value',
     note: 'Light and tough, but weak in compression and across the fibre. It absorbs moisture, degrades in UV light and creeps under a sustained load.' },
+  { key: 'c50k', name: 'Carbon, 50K industrial tow', strength: 4137, E: 242, rho: 1.81, basis: 'Zoltek PX35 data sheet, tow test, average',
+    note: 'Made for industry: 84% of the price of T700 in a cost study, and 84% of its strength. A thick tow lays down much fibre at once, so it suits large parts.' },
   { key: 's2', name: 'S-2 glass', strength: 4000, E: 86.9, rho: 2.46, basis: 'AGY data sheets give 3700–4300 for the impregnated strand',
     note: 'Tough and low in cost, but heavy and flexible: the case grows about three times as much as a carbon case.' },
+  { key: 'eglass', name: 'E-glass', strength: 2848, E: 82.8, rho: 2.64, basis: 'strand test of E-CR glass, average (OSTI 1361198)',
+    note: 'The cheapest fibre, a tenth of the price of carbon, and the heaviest case. It breaks under a load that stays on: bottles held at 80% of their burst pressure broke after 3 minutes to 4 hours.' },
 ];
 export const RESIN_RHO = 1.2; // g/cm³, epoxy
 const G = 9.80665;

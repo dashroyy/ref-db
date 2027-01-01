@@ -9,17 +9,19 @@ import { choiceOf } from '../src/lib/game/options.ts';
 import { LEAD } from '../src/lib/game/plan.ts';
 import { CHOICES, FIELDS, SANDBOX, boltRoom, burnBackOf, choose, fieldsOf, getField, randomDesign, rangeOf, readDesign, setBolts, setField, setMetal, setPort, sizeThroat, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { FIBRES } from '../src/lib/composite.ts';
-import { MATERIALS } from '../src/lib/materials.ts';
+import { material } from '../src/lib/materials.ts';
 import orings from '../src/data/orings.json' with { type: 'json' };
 
+/** Values that the website corrected after the game took them. They move scores, so they wait for the next version of the contracts. */
+const WAITS: Record<string, string[]> = { pyro: ['k'] };
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const bb0 = burnBackOf(SANDBOX, 160), free = (d: MotorDesign, bb = burnBackOf(d, 160)) => fire(d, { tempC: 20, holds: true }, bb);
 
 test('the values are those of the material library', () => {
-  const lib = (n: string) => MATERIALS.find((m) => m.name === n) ?? assert.fail(`${n} is not in the library`);
+  const lib = (n: string) => material(n) ?? assert.fail(`${n} is not in the library`);
   for (const [k, m] of Object.entries(CASE_METALS)) { if (!m.lib) continue; const q = lib(m.lib); near(m.rho, q.rho!, 0.005, k); assert.equal(m.uts, m.look === 'wound' ? taped(q.Ftu!) : q.Ftu, k); if (m.look === 'metal' || q.k) near(m.heat.k, q.k!, 0.01, k); if (q.cp && !q.defaults.includes('cp')) near(m.heat.cp, q.cp, 0.01, k); assert.equal(m.maxT, q.maxT, k); }
   for (const [k, m] of Object.entries(INSULATION)) { const q = lib(m.lib!); near(m.heat.rho, q.rho!, 0.005, k); assert.equal(m.heat.k, q.k, k); if (!isGame(m, 'cp')) assert.equal(m.heat.cp, q.cp, k); if (!isGame(m, 'char')) assert.equal(m.char, q.tPyro, k); }
-  for (const [k, m] of [...Object.entries(INSERTS), ...Object.entries(CONES)]) { const q = lib(m.lib!); near(m.heat.rho, q.rho!, 0.005, k); assert.equal(m.heat.k, q.k, k); if (q.cp && !q.defaults.includes('cp')) assert.equal(m.heat.cp, q.cp, k); } // the erosion rates of the library are typical values, and the game works its own out of the wall and the gas (game-erosion)
+  for (const [k, m] of [...Object.entries(INSERTS), ...Object.entries(CONES)]) { const q = lib(m.lib!); near(m.heat.rho, q.rho!, 0.005, k); if (WAITS[k]) { assert.notEqual(m.heat.k, q.k, k); continue; } assert.equal(m.heat.k, q.k, k); if (q.cp && !q.defaults.includes('cp')) assert.equal(m.heat.cp, q.cp, k); } // the erosion rates of the library are typical values, and the game works its own out of the wall and the gas (game-erosion)
   for (const [k, m] of Object.entries(CLOSURES)) { const q = lib(m.lib!); assert.equal(m.uts, q.Ftu, k); near(m.heat.rho, q.rho!, 0.005, k); }
   for (const [k, f] of [['carbon', 't700'], ['t800', 't800'], ['aramid', 'aramid'], ['glass', 's2']]) { const q = FIBRES.find((v) => v.key === f)!, l = LAYERS[k]; assert.equal(CASE_METALS[k].uts, wound(q.strength), k); assert.equal(l.fibre, q.strength, k); near(l.Ef, q.E * 1000, 0.001, k); near(l.E1, 0.6 * l.Ef + 1400, 1e-9, k); assert.ok(l.G12 < l.E2 && l.E2 < l.E1, k); }
   // the stress view: every metal of a case and every closure has its stiffness and its yield strength, and every wound case its layers
@@ -33,9 +35,9 @@ test('a number that is not the one of the material library is marked as a game v
   const like: Record<string, string> = { carbon: 'Carbon/epoxy, filament-wound case (hoop)', t800: 'Carbon/epoxy, filament-wound case (hoop)', aramid: 'Aramid/epoxy (Kevlar)', glass: 'S-glass/epoxy' };
   type Any = Stock & { heat: { k: number; cp: number }; maxT?: number; char?: number; erosion?: number }; let marked = 0;
   for (const [t, list] of Object.entries({ CASE_METALS, INSULATION, INSERTS, CONES, CLOSURES })) for (const [k, m] of Object.entries(list) as [string, Any][]) {
-    const q = MATERIALS.find((v) => v.name === (m.lib ?? like[k])) ?? assert.fail(`${t} ${k}`), has = (p: 'k' | 'cp' | 'maxT' | 'tPyro' | 'erosion') => (q.defaults.includes(p) ? undefined : (q[p] as number | undefined)), through = m.lib ? has('k') : ((q as { kz?: number }).kz ?? has('k')); // a wound wall passes its heat across the layers
+    const q = material(m.lib ?? like[k]) ?? assert.fail(`${t} ${k}`), has = (p: 'k' | 'cp' | 'maxT' | 'tPyro' | 'erosion') => (q.defaults.includes(p) ? undefined : (q[p] as number | undefined)), through = m.lib ? has('k') : ((q as { kz?: number }).kz ?? has('k')); // a wound wall passes its heat across the layers
     const pairs: [string, number | undefined, number | undefined][] = [['k', m.heat.k, through], ['cp', m.heat.cp, has('cp')], ['maxT', m.maxT, has('maxT')], ['char', m.char, has('tPyro')], ['erosion', m.erosion, has('erosion')]];
-    const off = pairs.filter(([, is, want]) => is !== undefined && (want === undefined || Math.abs(is - want) > 0.01 * Math.abs(want))).map((v) => v[0]); assert.deepEqual((m.game ?? '').split(' ').filter(Boolean).sort(), off.sort(), `${t} ${k}`); marked += off.length;
+    const off = pairs.filter(([p, is, want]) => is !== undefined && !WAITS[k]?.includes(p) && (want === undefined || Math.abs(is - want) > 0.01 * Math.abs(want))).map((v) => v[0]); assert.deepEqual((m.game ?? '').split(' ').filter(Boolean).sort(), off.sort(), `${t} ${k}`); marked += off.length;
   }
   assert.ok(marked > 16, `${marked}`); assert.ok(isGame(INSERTS.fine, 'cp') && !isGame(INSERTS.fine, 'rho') && !isGame(INSERTS.graphite, 'cp'));
 });

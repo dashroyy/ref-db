@@ -11,7 +11,7 @@ import { GRADES, metricThread } from '../src/lib/bolts.ts';
 import { shearAllow } from '../src/lib/closures.ts';
 import { FIBRES, RESIN_RHO } from '../src/lib/composite.ts';
 import { cumulativeCost } from '../src/lib/cost.ts';
-import { MATERIALS } from '../src/lib/materials.ts';
+import { material } from '../src/lib/materials.ts';
 import { curveKey, hotShare } from '../src/lib/hotstrength.ts';
 import { METHODS, pod } from '../src/lib/ndt.ts';
 import { performance } from '../src/lib/grain.ts';
@@ -34,7 +34,7 @@ import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 
 const ROOT = join(import.meta.dirname, '..'), read = (f: string) => readFileSync(join(ROOT, f), 'utf8'), DOCS = 'src/content/docs';
 const page = (slug: string) => ['.mdx', '.md'].map((x) => `${DOCS}/${slug}${x}`).find((f) => existsSync(join(ROOT, f)));
-const lib = (n: string) => MATERIALS.find((m) => m.name === n) ?? assert.fail(`${n} is not in the library`);
+const lib = (n: string) => material(n) ?? assert.fail(`${n} is not in the library`);
 type Value = number | string | boolean | undefined;
 
 /** What differs on purpose: the value of the game, the value of the site, and why. A pair that agrees again has to leave this list. Values marked `game` in stock.ts have their own test in game-stock. */
@@ -43,6 +43,7 @@ const APART: Record<string, [game: Value, site: Value, why: string]> = {
   'carbon density against the library': [1560, 1570, 'worked out from fibre and resin at 60% fibre, as the page on composite cases does'],
   'aramid density against the library': [1344, 1380, 'worked out from fibre and resin at 60% fibre, as the page on composite cases does'],
   'glass density against the library': [1956, 2000, 'worked out from fibre and resin at 60% fibre, as the page on composite cases does'],
+  'INSERTS pyro k': [199, 346, 'the site has the value along the layers at 20 °C now, and the game still the one at 538 °C. It moves the throat, so it waits for the next version of the contracts'],
   'history of the throat, share of its growth': [0.15, 0.1, 'a game value: a throat that waits until it is hot opens later than the law of the page'],
 };
 const seen = new Set<string>(); let pairs = 0;

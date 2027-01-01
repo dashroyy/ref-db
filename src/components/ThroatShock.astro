@@ -18,6 +18,8 @@ const r0p = insertZero(qp.sg, m.r);
 const K = (INSERT.E * INSERT.alpha) / (1 - INSERT.nu); // MPa per °C
 const minSa = Math.min(...m.sa);
 const pct = ((100 * m.peak.s) / ft).toFixed(0);
+// the same insert cut the other way: expansion and strength across the grain, with the same stiffness
+const wrong = INSERT.acrossGrain, sWrong = (m.peak.s * wrong.alpha) / INSERT.alpha, pctWrong = ((100 * sWrong) / wrong.ft).toFixed(0);
 const c = (deg: number, r: number) => [ring.cx + r * Math.cos((deg * Math.PI) / 180), ring.cy + r * Math.sin((deg * Math.PI) / 180)];
 const px = (mm: number) => mm * ring.s;
 const steps = [
@@ -27,7 +29,7 @@ const steps = [
   },
   {
     ms: INSERT.ms[1],
-    html: `<b>The cold outside goes into tension.</b> The hot bore expands, and the cold outside holds it back. The hoop stress at a surface is ${K.toFixed(3)} MPa per °C, Eα/(1 − ν), times the mean temperature less the temperature there. At ${m.peak.t.toFixed(2)} s the outside gets to ${m.peak.s.toFixed(1)} MPa, ${pct}% of the tensile strength. Graphite is brittle, and its strength scatters. If the insert cracks, it cracks on the cold side.`,
+    html: `<b>The cold outside goes into tension.</b> The hot bore expands, and the cold outside holds it back. The hoop stress at a surface is ${K.toFixed(3)} MPa per °C, Eα/(1 − ν), times the mean temperature less the temperature there. At ${m.peak.t.toFixed(2)} s the outside gets to ${m.peak.s.toFixed(1)} MPa, ${pct}% of the ${ft} MPa that this graphite has along its grain. So the grain must run around the bore: across the grain this graphite expands more and is weaker, and the same insert gets to ${sWrong.toFixed(0)} MPa, ${pctWrong}% of its ${wrong.ft} MPa. Graphite is brittle, and its strength scatters: samples broke at 23 to 30 MPa along the grain. If the insert cracks, it cracks on the cold side.`,
   },
   {
     ms: INSERT.ms[2],
@@ -35,7 +37,7 @@ const steps = [
   },
   {
     ms: INSERT.ms[3],
-    html: `<b>Hold the insert, so that a crack does not matter.</b> With this small margin, assume that the insert can crack. A cracked insert that is held in place usually survives the burn. One that can move changes the throat, or is ejected through it. Thus the backup structure holds the insert in compression, and its retention is a design requirement. A stronger grade, or carbon-carbon, gives more margin.`,
+    html: `<b>Hold the insert, so that a crack does not matter.</b> The margin is small for a brittle material, and the pressure and the fit are not in it, so assume that the insert can crack. A cracked insert that is held in place usually survives the burn. One that can move changes the throat, or is ejected through it. Thus the backup structure holds the insert in compression, and its retention is a design requirement. A stronger grade, or carbon-carbon, gives more margin.`,
   },
 ];
 const offs = Array.from({ length: stops }, (_, i) => (a + (i * (b - a)) / (stops - 1)) / b);
@@ -56,7 +58,7 @@ const hTicks = [0, 2, 4, 6, 8];
       and the same at the bore and at the outside against time. At ignition the bore heats in a fraction of a second while
       the outside stays cold. The bore goes into compression and the outside into tension. The tension at the outside
       peaks at {m.peak.s.toFixed(1)} megapascals after {m.peak.t.toFixed(2)} seconds, {pct} percent of the tensile
-      strength, and then falls as the wall heats through. The backup holds the insert in compression, so that a cracked
+      strength along the grain, and then falls as the wall heats through. The backup holds the insert in compression, so that a cracked
       insert stays in place.
     </desc>
 
@@ -98,7 +100,7 @@ const hTicks = [0, 2, 4, 6, 8];
     </g>
     <g data-k="crackLab" {...attrs(S.crackLab)}>
       <line x1={ring.cx} x2={ring.cx} y1="64" y2={crackTop - 3} stroke="var(--rd-ink)" stroke-width="0.8"></line>
-      <text x={ring.cx} y="58" font-size="12" text-anchor="middle" fill="var(--rd-accent)">a crack starts here, at the outside</text>
+      <text x={ring.cx} y="58" font-size="12" text-anchor="middle" fill="var(--rd-accent)">a crack would start here, at the outside</text>
     </g>
     <g data-k="hold" {...attrs(S.hold)}>
       {arrows.map(([p0, p1]) => (
@@ -163,7 +165,8 @@ const hTicks = [0, 2, 4, 6, 8];
     The illustrative 50 mm throat of the <a href="#worked-example-the-300-mm-motors-nozzle">worked example</a>, with a
     20 mm wall of graphite, as a long cylinder with an adiabatic outside. The properties are those of bulk graphite in
     the materials library, constant, with ν = 0.2. Only the specific heat is a warm mean value, {INSERT.cp} J/kg·K,
-    because the library value is for room temperature. The gas at {INSERT.Tg} °C with h = {INSERT.h / 1000} kW/m²·K is for
+    because the library value is for room temperature. The expansion is {(1e6 * INSERT.alpha).toFixed(1)} µm/m·K, the mean along the grain from 20 to
+    1090 °C; across it, it is {(1e6 * wrong.alpha).toFixed(1)} (Westinghouse WANL-TME-956). The gas at {INSERT.Tg} °C with h = {INSERT.h / 1000} kW/m²·K is for
     illustration only: get h from the Bartz correlation, and use properties that change with temperature. Thermal
     stresses only (Timoshenko and Goodier). The pressure and the fit of the insert are not included.
   </Fragment>

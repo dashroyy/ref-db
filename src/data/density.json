@@ -562,7 +562,7 @@
   {
    "name": "Zylon PBO/epoxy",
    "cat": "comp",
-   "rho": 1.56,
+   "rho": 1.41,
    "use": "Highest specific strength overwrap"
   },
   {
@@ -1382,7 +1382,7 @@
    "use": "Cutting tools, wear inserts"
   },
   {
-   "name": "Bulk graphite (ATJ / POCO)",
+   "name": "Bulk graphite (ATJ)",
    "cat": "comp",
    "rho": 1.75,
    "use": "Machinable throat & liner"
@@ -1402,7 +1402,7 @@
   {
    "name": "C/SiC composite",
    "cat": "comp",
-   "rho": 2.2,
+   "rho": 2.08,
    "use": "Oxidation-resistant CMC"
   },
   {

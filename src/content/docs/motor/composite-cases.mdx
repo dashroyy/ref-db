@@ -287,12 +287,29 @@ open literature, not design factors. Design values come from tests of your lamin
 | Hot and wet | 0.80 | Moisture and temperature soften the resin, so the matrix-dominated properties fall |
 | BVID with hot and wet | 0.55 | The combined case that most aerospace composite structure is sized to |
 
+### Choosing the fibre
+
+- **T700 carbon** is the usual fibre: strong, light, and easy to get.
+- **T800, IM7 and T1000** make the case lighter still, at a higher price.
+- **50K industrial carbon** comes in thick tows that lay down much fibre at once. In a cost study it cost 84% of T700,
+  and its strand has 84% of the strength. So it pays in a large part, where the time on the winding machine counts, and
+  not in a small case.
+- **S-2 glass and aramid** are tougher under a blow, but heavier (glass) or weak in compression (aramid).
+- **E-glass** is the cheapest: a tenth of the price of carbon fibre. It is good for a test motor or a tool. The wall is
+  the heaviest, the case grows the most, and a load that stays on breaks it (see the next heading).
+
+The calculator has all of them. Their values are in the [material datasheet](../../materials/datasheet/) too.
+
 ### Stress rupture
 
 Under a sustained load, a fibre can break after some time at a stress below its short-term strength. Glass and aramid
 are much more sensitive to this than carbon. A motor case carries pressure only during the burn and the proof test,
 so stress rupture is rarely the design driver for the case. It is a reason to keep the proof hold short. It controls
 the design of composite vessels that hold gas for years (COPVs).
+
+One test shows how large the difference is. Three bottles wound with E-glass were held at 80% of their burst pressure.
+They broke after 3 minutes, about 1 hour and about 4 hours. Bottles of T700 carbon did not break. This is why such gas
+bottles have a burst factor of 3.5 in glass and 2.25 in carbon (PPG, Hexagon Lincoln and PNNL, 2017, OSTI 1361198).
 
 </Adv>
 
@@ -443,11 +460,15 @@ The process defines a wound case as much as the geometry does. The drawing and t
   Graphite/Epoxy Motor Case*, NASA-TM-102678 (1990) (hidden impact damage, the 123 J limit and the full-scale burst).
 - J. S. Tomblin, L. Salah and Y. C. Ng, *Determination of Temperature/Moisture Sensitive Composite Properties*,
   DOT/FAA/AR-01/40, FAA (2001) (dry and wet Tg, conditioning to equilibrium, the 50 °F margin, 85% and 68% RH).
+- PPG, Hexagon Lincoln and PNNL, *Achieving hydrogen storage goals through high-strength fiber glass* (2017), OSTI 1361198
+  (strand, burst and held-pressure tests of glass and carbon).
+- Sandia SAND2019-14173, *Optimized carbon fiber composites in wind turbine blade design* (2019), OSTI 1592956 (50K carbon
+  and E-glass plates, and the price of fibre).
 - F. W. Crossman, R. E. Mauri and W. J. Warren, *Hygrothermal Damage Mechanisms in Graphite-Epoxy Composites*,
   NASA CR-3189 (1979) (the time to saturate, and conditioning above the wet Tg).
 - E. R. Long, Jr., *Moisture Diffusion Parameter Characteristics for Epoxy Composites and Neat Resins*, NASA TP-1474
   (1979).
-- Fibre data sheets: Toray (T700S, T800S, T1000G), Hexcel (IM7), AGY (S-2 glass). Use the values for your own fibre
+- Fibre data sheets: Toray (T700S, T800S, T1000G), Hexcel (IM7), AGY (S-2 glass), Zoltek (PX35). Use the values for your own fibre
   lot and resin.
 
 <Aside type="note">

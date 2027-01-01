@@ -1562,25 +1562,28 @@ test('seat: the worked example of the sealing page, and a joint ring that the se
   assert.equal(seat([1, 1, 1, 1]).rd.text, 'at MEOP: membrane 1095 MPa · joint ring 91 MPa');
 });
 
-test('insert: the graphite of the materials library, 27.4 MPa on the cold outside at 1.44 s, and a bore in compression', () => {
+test('insert: the graphite of the materials library, 18.9 MPa on the cold outside at 1.44 s, and a bore in compression', () => {
   const lib = JSON.parse(readFileSync(new URL('../src/data/materials.json', import.meta.url), 'utf8'));
-  const g = lib.materials.find((x: { name: string }) => x.name === 'Bulk graphite (ATJ / POCO)');
+  const g = lib.materials.find((x: { name: string }) => x.name === 'Bulk graphite (ATJ)');
   assert.equal(INSERT.k, g.k);
   assert.equal(INSERT.rho, 1000 * g.density);
   assert.ok(INSERT.cp > g.cp, 'a warm mean value: the library holds the room-temperature value'); assert.equal(INSERT.cp, 1000);
   // the one value that is not that of the library is named in the caption
   assert.match(readFileSync(new URL('../src/components/ThroatShock.astro', import.meta.url), 'utf8'), /Only the specific heat is a warm mean value, \{INSERT\.cp\} J\/kg·K/);
   assert.equal(INSERT.E, 1000 * g.E);
-  assert.ok(Math.abs(INSERT.alpha - g.cte * 1e-6) < 1e-15);
-  assert.equal(INSERT.ft, g.uts);
+  // expansion and strength in the same direction, along the grain: the note of the library entry has both expansions, its text both strengths
+  const note = JSON.parse(readFileSync(new URL('../src/data/matdetail.json', import.meta.url), 'utf8')).detail[g.name].note as string;
+  assert.ok(note.includes(`${(INSERT.alpha * 1e6).toFixed(1)} µm/m·K along the grain and ${(INSERT.acrossGrain.alpha * 1e6).toFixed(1)} across it`), note);
+  assert.equal(INSERT.ft, g.uts); assert.ok((g.spec as string).includes(`${INSERT.ft} MPa along the grain`) && (g.spec as string).includes(`${INSERT.acrossGrain.ft} MPa across it`));
   const m = insertModel();
   const n = m.r.length;
-  assert.equal(m.peak.s.toFixed(1), '27.4');
+  assert.equal(m.peak.s.toFixed(1), '18.9');
   assert.equal(m.peak.t.toFixed(2), '1.44');
-  assert.equal(((100 * m.peak.s) / INSERT.ft).toFixed(0), '91');
+  assert.equal(((100 * m.peak.s) / INSERT.ft).toFixed(0), '70');
+  assert.equal(((100 * m.peak.s * INSERT.acrossGrain.alpha) / INSERT.alpha / INSERT.acrossGrain.ft).toFixed(0), '131', 'cut the other way it is above its strength');
   assert.equal(Math.max(...m.sb), m.peak.s);
   assert.ok(m.sa.every((s) => s <= 0), 'the bore stays in compression');
-  assert.equal(Math.min(...m.sa).toFixed(0), '-80');
+  assert.equal(Math.min(...m.sa).toFixed(0), '-55');
   // at a surface the hoop stress is Eα/(1 − ν) times the mean temperature less the temperature there
   const K = (INSERT.E * INSERT.alpha) / (1 - INSERT.nu);
   const q = insertAt(m.peak.t);
@@ -1591,9 +1594,9 @@ test('insert: the graphite of the materials library, 27.4 MPa on the cold outsid
   let f = 0;
   for (let i = 1; i < n; i++) f += ((q.sg[i] + q.sg[i - 1]) / 2) * (m.r[i] - m.r[i - 1]);
   assert.ok(Math.abs(f) < 0.5, `net ${f}`);
-  assert.equal(insert([1, 0, 0, 0]).rd.text, '0.30 s · bore 1419 °C, −74 MPa · outside 21 °C, +12.8 MPa');
-  assert.equal(insert([1, 1, 0, 0]).rd.text, '1.44 s · bore 1929 °C, −75 MPa · outside 273 °C, +27.4 MPa');
-  assert.equal(insert([1, 1, 1, 1]).rd.text, 'the outside: 27.4 MPa at 1.44 s, 91% of the strength');
+  assert.equal(insert([1, 0, 0, 0]).rd.text, '0.30 s · bore 1419 °C, −51 MPa · outside 21 °C, +8.8 MPa');
+  assert.equal(insert([1, 1, 0, 0]).rd.text, '1.44 s · bore 1929 °C, −52 MPa · outside 273 °C, +18.9 MPa');
+  assert.equal(insert([1, 1, 1, 1]).rd.text, 'the outside: 18.9 MPa at 1.44 s, 70% of the strength');
 });
 
 test('ptz: the fixed fasteners of the GD&T page, a bolt that touches the hole 7.5 mm above the face, and Ⓟ 24', () => {
