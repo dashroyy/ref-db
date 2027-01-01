@@ -9,7 +9,10 @@ import { makeSolidRun, type Course } from '../src/game/solidrun.ts';
 import { mesher } from '../src/lib/game/fem.ts';
 import { SHOWS, cornersOf, makeDesk, shotOf, type Answer, type Shot } from '../src/game/soliddesk.ts';
 import { alongFiring, solidModel, type Show } from '../src/lib/game/plastic.ts';
-import { fire, LOOK_MOTOR } from '../src/lib/game/motor.ts';
+import { fire, LOOK_MOTOR, strengths, type MotorDesign } from '../src/lib/game/motor.ts';
+import { hotWall } from '../src/lib/game/hotwall.ts';
+import { realShare } from '../src/lib/game/make.ts';
+import { whyLost } from '../src/game/whylost.ts';
 
 /** A tube of 4 × 3 elements, its bore at 50 and its wall as thick as asked. */
 const tube = (wall: number) => { const { mesh, block } = mesher(); block(0, [0, 0.25, 0.5, 0.75, 1], 3, (u, v) => [100 * u, 50 + wall * v], () => [0, 0]); return { mesh, drawn: { el: mesh.el, x: mesh.x, r: mesh.r, unit: 0.001, region: mesh.group } }; };
@@ -58,6 +61,24 @@ test('a stack of washers gets no share of its strength, the highest value in a n
   const about = aboutOf(metal.body).join(' '); for (const w of ['bolts', 'thread', 'insulation', 'charge', 'O-ring']) assert.ok(about.includes(w), w); assert.ok(metal.body.rule.p > 0);
 });
 test('a firing that is no longer looked at is dropped, and begun anew when it is asked for again', async () => { const f = fire(LOOK_MOTOR, { tempC: 10 }), run = makeSolidRun(() => {}), a = run.of(LOOK_MOTOR, f); run.stop(); const n = a.shots.length; await new Promise((go) => setTimeout(go, 60)); assert.equal(a.shots.length, n); assert.notEqual(run.of(LOOK_MOTOR, f), a); run.stop(); });
+
+const lastOf = (d: MotorDesign, f: ReturnType<typeof fire>, built?: { wall: number; strength: number }) => { const m = solidModel(d, built)!, g = alongFiring(m, f, { count: 6 }); let r = g.next(); while (!r.done) r = g.next(); return shotOf(m, r.value.at(-1)!); };
+const NARROW: MotorDesign = { ...LOOK_MOTOR, throatD: 33 }, REAL = { rate: 1, area: 1, throat: 1, wall: 1, strength: realShare('d6ac', 'weld') / NARROW.jointEff };
+test('a motor lost at the limit of its drawing says what the allowance is, and how much more the metal holds', () => {
+  const f = fire(NARROW, { tempC: 20 }), s = lastOf(NARROW, f); assert.ok(f.burst && f.weakest === 'case' && s.tube < 0.5); const said = whyLost({ d: NARROW, f }, s.tube > 0.5); assert.match(said, /design limit, which counts the seam for 90%\. The metal itself would hold about 11% more\.$/); assert.ok(Math.abs(strengths(NARROW, REAL).case / f.burst.p - 1.11) < 0.005); assert.match(whyLost({ d: { ...NARROW, dome: 0.4 }, f: fire({ ...NARROW, dome: 0.4 }, { tempC: 20 }) }, false), /11% more/);
+});
+test('a motor from the shop has no allowance: its flaw is named, and where its tube has yielded the picture says enough', () => {
+  const c = { tempC: 20, built: REAL }, weak = fire(NARROW, { ...c, weldFlaw: 0.35 }), s = lastOf(NARROW, weak, REAL); assert.ok(weak.burst && s.tube < 0.5); assert.equal(whyLost({ d: NARROW, f: weak, built: REAL, flaw: 0.35 }, false), 'The flaw is not in this picture: it broke the case before the tube yielded.');
+  const d = { ...NARROW, throatD: 31 }, sound = fire(d, c), t = lastOf(d, sound, REAL); assert.ok(sound.burst && t.tube > 0.5, `${t.tube}`); assert.equal(whyLost({ d, f: sound, built: REAL }, true), ''); assert.match(whyLost({ d: NARROW, f: fire(NARROW, { tempC: 20, weldFlaw: 0.3 }), flaw: 0.3 }, false), /^The flaw is not in this picture.*also counts the seam for 90%\.$/);
+});
+test('a motor lost at its closure names the part that the model does not have', () => {
+  for (const [more, word] of [[{ joint: 'flange', bolts: { n: 12, size: 8, cls: '10.9' } }, 'bolts'], [{ joint: 'pins', pins: { n: 6, size: 6 } }, 'pins']] as [Partial<MotorDesign>, string][]) { const d = { ...NARROW, ...more } as MotorDesign, f = fire(d, { tempC: 20 }); assert.ok(f.burst && f.weakest === 'closure', word); assert.match(whyLost({ d, f }, false), new RegExp(`^The ${word} of the aft closure gave way, not the case\\. They are not bodies`)); }
+  const d = { ...NARROW, joint: 'thread' } as MotorDesign, f = { ...fire(d, { tempC: 20 }), weakest: 'closure' as const }; assert.match(whyLost({ d, f }, false), /^The thread of .* It is no body/);
+});
+test('a motor lost to heat says where and when, and one that held says nothing', () => {
+  const d = { ...LOOK_MOTOR, throatD: 38, insulation: 0.5 }, f = fire(d, { tempC: 20 }), hot = hotWall(d, f, 0, 200).lost; assert.equal(f.burst, null); assert.equal(hot?.how, 'through'); assert.match(whyLost({ d, f, hot }, false), /^The heat broke this case at \d+\.\d s: (at its ends|behind the charge) it was at \d+ °C, too weak for the pressure there\./); assert.equal(whyLost({ d: LOOK_MOTOR, f: fire(LOOK_MOTOR, { tempC: 20 }) }, false), '');
+});
+test('a motor that bursts at the first moment has its state under that pressure', () => { const f = fire(NARROW, { tempC: 20, weldFlaw: 0.7 }); assert.equal(f.frames.length, 1); const s = lastOf(NARROW, f); assert.ok(s.p > 0.95 * f.burst!.p && s.metal!.value > 100); });
 
 test('both places have the two views in their lists, and nothing that scores reads them', () => {
   const page = readFileSync(new URL('../src/pages/game/index.astro', import.meta.url), 'utf8'), at = (id: string) => { const i = page.indexOf(`id="${id}"`); return page.slice(i, page.indexOf('</select>', i)); }; for (const [id, vs] of [['v-studio', ['stress', 'strain']], ['v-range', ['fea-stress', 'fea-plastic']]] as const) for (const v of vs) assert.ok(at(id).includes(`value="${v}"`), v);
