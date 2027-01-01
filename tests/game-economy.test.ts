@@ -50,7 +50,7 @@ test('a contract pays a fee for its design on top of its motors: more at each le
   // money that was earned stays what it was: a delivery keeps the pay of its day, and its batch is read as the ten times larger one that it would be now
   const old = { pays: 18160, qty: 8, lost: 0, bill: { case: 100000, charge: 40000 }, again: 0, taken: true, total: 50, when: '2026-12-28T10:00:00.000Z', rate: readMoney({ pays: 1, qty: 1, lost: 0, bill: {}, again: 0, taken: true, total: 1, when: '2026-12-28T10:00:00.000Z' })!.rate }, back = readMoney(old)!; assert.equal(back.pays, 18160); assert.equal(incomeOf(back), 80 * 18160);
   // the board says what a contract leaves, beside what it pays
-  assert.match(src('game/board.ts'), /pays \$\{pounds\(batchPays\(o\)\)\}, about \$\{pounds\(leavesOf\(o\)\)\} left for you/); assert.match(src('game/letter.ts'), /h\('dt', \{\}, 'Left for you'\), h\('dd', \{\}, `about \$\{pounds\(leavesOf\(o\)\)\}, if your motors cost what the rival’s do`\)/);
+  assert.match(src('game/board.ts'), /pays \$\{pounds\(batchPays\(o, more\)\)\}, about \$\{pounds\(leavesOf\(o, more\)\)\} left for you/); assert.match(src('game/letter.ts'), /h\('dt', \{\}, 'Left for you'\), h\('dd', \{\}, `about \$\{pounds\(leavesOf\(o, more\)\)\}, if your motors cost what the rival’s do`\)/);
 });
 
 test('on drawn orders a motor as good as the rival\'s leaves more at each level, and level 4 pays best', () => {
@@ -114,7 +114,7 @@ test('every rank and every size of the company gives a pair of colours for the l
   assert.equal(told.length, keys.length, 'each step was told once'); for (const k of keys) assert.ok(told.some((t) => t.endsWith(`It opens the colours “${STEP_PAIRS[k].name}” in the logo maker.`)), k); assert.equal(sayGift(rankGift(1)!), 'It opens the colours “Drawing-office blue” in the logo maker.');
   const three = [0, 1, 2].reduce((q, i) => record(q, done(`1-0000${i}`, 65, i ? 'corrow' : 'halden')), newCareer()); assert.deepEqual(giftsOf(three).map((g) => g.key), ['office-blue', 'works-green']); assert.deepEqual(giftsOf(record(newCareer(), done('1-00001', 40, 'halden'))), []);
   // the logo maker: a row of them, each with a lock until its step; the Company page names the gift of the next step
-  const maker = src('game/maker.ts'); assert.match(maker, /row\('From rank and size', 'mk-pair', \.\.\.stepPairs\)/); assert.match(maker, /if \(!given\.includes\(k\)\) lock\(e, `\$\{STEP_PAIRS\[k\]\.name\}\. Locked\. \$\{earnedBy\(k\)\}`\)/); assert.match(maker, /giftsOf\(withCampaign\(readCareer\(localStorage\.getItem\(CAREER_KEY\)\), readCareer\(localStorage\.getItem\(CAMPAIGN_KEY\)\)\)\)/);
+  const maker = src('game/maker.ts'); assert.match(maker, /row\('From rank and size', 'mk-pair', \.\.\.stepPairs\)/); assert.match(maker, /if \(!given\.includes\(k\)\) lock\(e, `\$\{STEP_PAIRS\[k\]\.name\}\. Locked\. \$\{earnedBy\(k\)\}`\)/); assert.match(maker, /looksOf\(withCampaign\(readCareer\(localStorage\.getItem\(CAREER_KEY\)\), readCareer\(localStorage\.getItem\(CAMPAIGN_KEY\)\)\), readCompany\(localStorage\.getItem\(COMPANY_KEY\)\)\)/);
   assert.match(src('game/board.ts'), /It opens the colours “\$\{rankGift\(r\.index \+ 1\)!\.name\}” for your logo\./); assert.match(src('game/company.ts'), /That opens the colours “\$\{sizeGift\(g\.index \+ 1\)!\.name\}” for your logo\./);
 });
 

@@ -5,11 +5,12 @@ import { readFileSync } from 'node:fs';
 import { ENDED_KEY, GOES, STAYS, foundAgain, handOf } from '../src/lib/game/bankruptcy.ts';
 import { CAMPAIGN_KEY, campaignOf } from '../src/lib/game/campaign.ts';
 import { CAREER_KEY, newCareer, rankOf, readCareer, record, sentOf, type Career, type Done } from '../src/lib/game/career.ts';
-import { CAPITAL, COMPANY_KEY, FEE, MONEY, MORE, STANDINGS, bankSays, batchPays, bestOf, booksOf, entryOf, extraOf, feeOf, fundsOf, incomeOf, leavesOf, moneyOf, netOf, payOf, readCompany, readMoney, sayFounded, sayMore, standingOf, weekOf, type Money } from '../src/lib/game/company.ts';
+import { CAPITAL, COMPANY_KEY, FEE, MONEY, MORE, STANDINGS, bankSays, batchPays, bestOf, booksOf, entryOf, extraOf, feeOf, fundsOf, incomeOf, leavesOf, moneyOf, netOf, payOf, pounds, readCompany, readMoney, sayFounded, sayMore, standingOf, weekOf, type Money } from '../src/lib/game/company.ts';
 import { companyIn, fileOf, ofCompany, readFile, saySummary, summaryOf, withCompany } from '../src/lib/game/companyfile.ts';
 import { CONTRACT, type Order } from '../src/lib/game/contract.ts';
 import { PRICE } from '../src/lib/game/cost.ts';
 import { FLYOFF_KEY, PRIZES, openedBy, prizesOf, readStore } from '../src/lib/game/flyoff.ts';
+import { GAME_WORDS } from '../src/lib/game/glossary.ts';
 import { giftsOf, looksOf } from '../src/lib/game/gifts.ts';
 import { MISSIONS, SPECIALS } from '../src/lib/game/missions.ts';
 import { momentsOf } from '../src/lib/game/next.ts';
@@ -35,7 +36,7 @@ test('every company starts with the same sum, and it is in hand once: for a new 
   for (const s of [store, again]) { const f = readFile(fileOf(s, DAY)); assert.ok('file' in f); assert.equal(handOf(f.file.entries), sum); assert.equal(f.summary.cash, sum); assert.equal(handOf(withCompany({}, f.file.entries)), sum); }
   // it is nobody's entry: no store holds it, so nothing can add it twice
   for (const s of [again, foundAgain(again, DAY)]) assert.ok(!Object.values(s).some((t) => t.includes(String(CAPITAL)))); assert.equal(booksOf(readCareer(store[CAREER_KEY])).result, 40000, 'the result of the contracts is without it');
-  const page = src('game/company.ts'), at = page.indexOf("row('Starting capital', pounds(CAPITAL))"); assert.ok(at > 0 && at < page.indexOf("row('Turnover'"), 'the first line of the accounts');
+  const page = src('game/company.ts'), at = page.indexOf("row('Starting capital', pounds(CAPITAL))"); assert.ok(at > 0 && at < page.indexOf("row('Turnover'"), 'the first line of the accounts'); assert.ok(/const WHY_NAME = '([^']+)';/.exec(page)![1].includes(`It starts with ${pounds(CAPITAL)},`), 'and said where the company gets its name'); assert.ok(GAME_WORDS().find((g) => g.name === 'Money')!.say.includes(`starts with ${pounds(CAPITAL)}`) && GAME_WORDS().find((g) => g.name === 'Money')!.also.includes('bankrupt'));
   // the report says when it is out of the red, by the money in hand
   const bad = record(all(won('1-00009', 'silver')), sentOf({ code: '3-00001', title: 'A', customer: 'corrow', level: 3 }, money({ taken: false, bill: { case: 640000 }, total: 0 }))), good = won('2-00001', 'bronze', { money: money({ pays: 3000, bill: { case: 100000 } }) }), keys = (c: Career, t = { deals: 1, cheapest: 220000 }) => momentsOf(c, record(c, good), good, good.money!, t).map((m) => m.key);
   assert.ok(keys(bad).includes('black')); assert.ok(!keys(all(won('1-00009', 'silver'))).includes('black')); assert.ok(!keys(bad, { deals: 1, cheapest: 220000, other: -600000 } as never).includes('black'));
