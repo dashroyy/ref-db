@@ -113,8 +113,8 @@ export function dropped<T extends Placed>(rows: readonly T[], most = MOST_KEPT, 
 export const builtOn = (c: Credit) => `Built on ${c.name} by ${c.company}`;
 /** On the card of a copy that was shared. */
 export const afterOf = (c: Credit) => `after ${c.name} by ${c.company}`;
-/** One short text for one motor, whatever its name and paint: a sum over idOf (FNV-1a). Two motors with one sum are rare, and harmless here. */
-export const motorKey = (d: MotorDesign): string => { const s = idOf(d); let n = 0x811c9dc5; for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 0x01000193) >>> 0; return n.toString(36).padStart(7, '0'); };
+/** One short text for one motor, whatever its name and paint: a sum over idOf (FNV-1a). Paint cools a case (heat.ts), but a motor that somebody else has painted is no new motor. Two motors with one sum are rare, and harmless here. */
+export const motorKey = (d: MotorDesign): string => { const { paint: _, ...bare } = d, s = idOf(bare); let n = 0x811c9dc5; for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 0x01000193) >>> 0; return n.toString(36).padStart(7, '0'); };
 /** The credits that a browser keeps, each with the key of its motor. `now`: those of the motors on the benches, the one in the sandbox and those of the contracts: such an entry moves on with every change of its motor.
  *  `kept`: those of designs that were saved, which stay until newer ones push them out. The newest last. */
 export interface Credits { now: [key: string, c: Credit][]; kept: [key: string, c: Credit][] }
