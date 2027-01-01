@@ -48,7 +48,17 @@ export const HAPPENINGS: Record<string, { says: string; good: boolean }> = Objec
 
 /** GAME: the numbers of race day, all of them shares of the height on paper. They were set by measuring (tests/game-raceday.test.ts holds them to it).
  *  `luck`: a happening of the day, good or bad alike, from and to. `third`: how often there is a third one on a day on which neither the wind nor the plan brings one. `wind`: what the wind takes, and how often it comes in each weather. `early`: what "Go early" brings instead of the wind. `follow`: the share of the gap to the best motor that "Follow the leader" closes, and at most.
- *  `times`: how much of each happening counts with a plan. */
+ *  `times`: how much of each happening counts with a plan.
+ *
+ *  Measured on 1 January 2027, 20,000 races for each number; the seven rivals are those of 16 real weeks, and whoever has no plan named here draws one by lot:
+ *                                                       wins    first three   mean place
+ *    a motor 5% above seven rivals                      51%         89%          2.0      (2% above: 42%, 84%; 10% above: 66%, 93%)
+ *    the best of seven rivals, with a player behind     47%         84%
+ *    a motor 10% below the best of them                  9%         45%          3.9      (Go for it 14 to 19%, Go early 6 to 12%, Follow the leader 6 to 10%, Play it safe 2%)
+ *    a motor 25% below                                   0.1%        4%          6.3
+ *    the best of twenty players                         36%         70%          3.1      (one 10% below: 5%, 22%)
+ *  Best plan by mean place: for the leader "Play it safe", and "Go early" when the forecast is half gusty or more; for a motor 10% below "Follow the leader", and "Go early" from 30% gusty; for one 25% below "Follow the leader"; to win from behind, "Go for it" in a calm week.
+ *  A good plan is worth 0.3 to 0.5 places over one by lot among the rivals, and up to a whole place among equals or twenty players. The order of the first three changes during the climb in 84 of 100 races (on paper in 13). */
 export const ODDS = {
   luck: [0.045, 0.055] as [number, number], third: 0.9, wind: { gain: [0.02, 0.05] as [number, number], often: { calm: 0.1, breezy: 0.55, gusty: 1 } as Record<Weather, number> },
   early: { calm: -0.02, breezy: 0.01, gusty: 0.03 } as Record<Weather, number>, follow: { share: 0.3, most: 0.08 }, times: { safe: 0.5, bold: 2, early: 1, follow: 1 } as Record<PlanKey, number>,
