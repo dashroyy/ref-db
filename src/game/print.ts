@@ -260,7 +260,7 @@ export function solidsFor(set: PrintSet, together: boolean): Solid[] {
 }
 export const ABOUT = 'A model to look at, scaled down, with a gap between the parts. It has no threads, seals or bolt holes, and its walls are as thick as a printer needs, not as thick as a pressure needs. It is not motor hardware, and must never hold propellant.';
 /** What every file says of itself, a sentence to an entry. */
-export const aboutLines = (set: PrintSet) => [`Scale 1:${(1 / set.scale).toFixed(1)}.`, ...ABOUT.split(/(?<=\.) /)];
+export const aboutLines = (set: PrintSet) => [`Scale 1:${(1 / set.scale).toFixed(1)}.`, ...ABOUT.replace(/\. /g, '.\n').split('\n')];
 export const printFile = (set: PrintSet, o: Printing, name = 'Motor'): Promise<Uint8Array> => threeMf(solidsFor(set, o.together), { Title: name, Application: 'Rocket Engineer Simulator', Description: aboutLines(set).join(' ') });
 /** Is the port of the charge a smooth line that was drawn, on a core with a taper? The STEP file may need narrow flat faces for it then (cad.ts). */
 export const bentPort = (set: PrintSet) => set.parts.some((p) => p.meshes.some(({ form: f }) => f?.kind === 'charge' && f.lengths.some((l) => l.port?.kind === 'drawn' && l.port.curve && l.cut[1] > 1e-6)));

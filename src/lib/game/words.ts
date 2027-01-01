@@ -247,7 +247,7 @@ export const minus = (s: string) => s.replace(/(^|[\s(=×÷→≈~£])-(?=[\d.])
 /** A formula in plain text, cut into pieces: C_F and r_o have a subscript, p^0.35 and x^(1/(1−n)) a power. */
 export interface Piece { t: string; as?: 'sub' | 'sup' }
 export function pieces(s: string): Piece[] {
-  const out: Piece[] = [], re = /(?<=[\p{L}*])_([A-Za-z0-9]+)|\^(?:\(((?:[^()]|\([^()]*\))*)\)|([−-]?\d+(?:\.\d+)?|[A-Za-z]))/gu; let at = 0;
-  for (const m of s.matchAll(re)) { if (m.index > at) out.push({ t: s.slice(at, m.index) }); out.push(m[1] ? { t: m[1], as: 'sub' } : { t: m[2] ?? m[3], as: 'sup' }); at = m.index + m[0].length; }
+  const out: Piece[] = [], re = /_([A-Za-z0-9]+)|\^(?:\(((?:[^()]|\([^()]*\))*)\)|([−-]?\d+(?:\.\d+)?|[A-Za-z]))/gu; let at = 0;
+  for (const m of s.matchAll(re)) { if (m[1] && !/[\p{L}*]$/u.test(s.slice(0, m.index))) continue; /* a subscript stands after a letter. Not asked with a look back inside `re`: Safari before 16.4 cannot read one, and would not start the page */ if (m.index > at) out.push({ t: s.slice(at, m.index) }); out.push(m[1] ? { t: m[1], as: 'sub' } : { t: m[2] ?? m[3], as: 'sup' }); at = m.index + m[0].length; }
   if (at < s.length) out.push({ t: s.slice(at) }); return out;
 }
