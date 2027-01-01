@@ -24,6 +24,7 @@ export interface News { key: string; date: string; text: string; to: NewsTo }
 export const MOST_NEWS = 3, MOST_TEXT = 70;
 export const NEWS: News[] = [
   { key: 'ahead', date: '2027-01-01', text: 'The game says before the batch is made when it would lose money.', to: 'lines' },
+  { key: 'trade', date: '2027-01-01', text: 'Make shows what points cost in money, and warns of risky batches.', to: 'make' },
   { key: 'advice', date: '2027-01-01', text: 'Advice names only what brings your motor points.', to: 'lines' },
   { key: 'nextto', date: '2027-01-01', text: 'The weekly table stands under Contracts, and says who is near you.', to: 'board' },
   { key: 'tenfold', date: '2027-01-01', text: 'Ten times the motors in every contract, and ten times the money.', to: 'board' },
