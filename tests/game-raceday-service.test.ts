@@ -4,7 +4,7 @@ import * as modules from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { mock, test } from 'node:test';
 import { codeOf } from '../src/lib/game/community.ts';
-import { MOST_SENT, PLANS_A_DAY, classOf, endOf, fieldOf, ranked, readListing, rivalRows, rivalsOf, sentRows, type Flight } from '../src/lib/game/flyoff.ts';
+import { MOST_SENT, PLANS_A_DAY, classOf, endOf, fieldOf, ranked, readListing, readStore, rivalRows, rivalsOf, sentRows, settle, storeText, withEntry, type Flight } from '../src/lib/game/flyoff.ts';
 import { LATER, NEVER } from '../src/lib/game/league.ts';
 import { GENERATOR } from '../src/lib/game/orders.ts';
 import { PLAN_KEYS, RACE_FROM, hasRace, isSeed, raceField } from '../src/lib/game/raceday.ts';
@@ -70,7 +70,7 @@ test('weeks without an entry, with one, with 20 and with 200; and a week from be
     const wire = readListing(JSON.parse(JSON.stringify(l)))!; assert.deepEqual(wire, l); if (n <= MOST_SENT) { assert.ok(l.rows.every((r) => !r.stands) && !l.best, 'who has all the rows counts the places'); continue; }
     // more than are sent: the best of the day, each with its two places among all, and the best on paper if it is not among them
     assert.deepEqual(l.rows.map((r) => r.stands![0]).slice(0, 3), [1, 2, 3]); const low = Array.from({ length: n }, (_, i) => pad.list(WEEK, tagAt(i + 1), END)).find((q) => q.mine?.stands && q.mine.stands[0] > 100)!, rows = sentRows(low, low.mine!.tag), { all } = raceField(WEEK, rows, low.seed!), own = all.find((r) => r.own)!;
-    assert.equal(own.place, low.mine!.stands![0]); assert.equal(own.paperPlace, low.mine!.stands![1]); assert.equal(all.filter((r) => r.paperPlace === 1).length, 1, 'the best on paper has its line of honour'); assert.ok(all.every((r, i) => !i || r.place >= all[i - 1].place));
+    assert.equal(own.place, low.mine!.stands![0]); assert.equal(own.paperPlace, low.mine!.stands![1]); const kept = readStore(storeText(settle(withEntry(readStore(null), 'abc', 5000, T0), WEEK, all, END, low.seed!, low.count))).finals[0]; assert.deepEqual([kept.place, kept.of, kept.race!.paperPlace], [own.place, 200, own.paperPlace], 'a final far down a large field is kept and read back'); assert.equal(all.filter((r) => r.paperPlace === 1).length, 1, 'the best on paper has its line of honour'); assert.ok(all.every((r, i) => !i || r.place >= all[i - 1].place));
     const whole = raceField(WEEK, Array.from({ length: n }, (_, i) => { const t = tagAt(i + 1); return sentRows(pad.list(WEEK, t, END), '').find((r) => r.id === t)!; }).map(({ stands: _, ...r }) => r), low.seed!).all; for (const r of all) { const q = whole.find((w) => w.id === r.id)!; assert.deepEqual([r.place, r.paperPlace, r.flight.top], [q.place, q.paperPlace, q.flight.top], 'the same as in the race of all 200'); }
   }
   const { pad, put, sql } = open(); assert.equal(RACE_FROM >= '2026-12-28', true); assert.equal(hasRace('2026-12-21'), false); for (let i = 1; i <= 5; i++) put('2026-12-21', i, 5000 + i, 'bold'); const old = pad.list('2026-12-21', '', T0); assert.equal(old.final, true); assert.equal(old.seed, undefined); assert.ok(!/plan|seed|stands/.test(JSON.stringify(old))); assert.deepEqual(old.rows.map((r) => r.tag), ranked(sentRows(old, '')).map((r) => r.id), 'in its order on paper'); assert.equal(sql('SELECT COUNT(*) AS n FROM race')[0].n, 0);
