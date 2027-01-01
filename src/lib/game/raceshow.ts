@@ -26,7 +26,7 @@ export const CAPTION = { stands: 2.6, least: 1.4, late: 0.9, most: 2, small: 0.0
 export const WORDS: Record<string, [short: string, part: string]> = {
   clean: ['Clean start', 'a clean start'], crew: ['Good breakfast', 'a launch team after a good breakfast'], sticky: ['Sticky rail', 'a sticky rail'], seagull: ['Seagull on the pad', 'a seagull on the pad'], hat: ['Hat on the rail', 'a hat on the launch rail'],
   lift: ['Warm air', 'warm air'], still: ['Still air', 'a layer of still air'], straight: ['Flies straight', 'a climb as straight as a ruler'], goose: ['Goose ahead', 'a goose that showed the way'], wobble: ['Wobble', 'a slow wobble'], cloud: ['Wet cloud', 'a wet, heavy cloud'], sink: ['Sinking air', 'sinking air'], wasp: ['Wasp inside', 'a wasp among the instruments'],
-  gust: ['Gust', 'a gust from the side'], turn: ['Wind turns', 'a turn of the wind'], before: ['Before the wind', 'an early start, before the wind'], cold: ['Cold air', 'cold morning air'], track: ['Learnt from the leader', 'what you learnt from the leader'],
+  gust: ['Gust', 'a gust from the side'], turn: ['Wind turns', 'a turn of the wind'], before: ['Before the wind', 'an early start, before the wind'], cold: ['Cold air', 'cold morning air'], track: ['Leader’s tip', 'what you learnt from the leader'],
 };
 /** A share of the height as it is read: +3%, −4%; halves only under 2%. */
 export const share = (v: number) => { const p = 100 * Math.abs(v), t = p < 1.95 ? String(+p.toFixed(1)) : String(Math.round(p)); return `${v < 0 ? '−' : '+'}${t}%`; };
@@ -89,7 +89,7 @@ export function sayReport(r: Told, weather: Weather): string {
   const all = r.happened ?? [], sum = all.reduce((s, q) => s + q.gain, 0), way = Math.sign(up) || Math.sign(sum) || 1, main = all.filter((q) => Math.sign(q.gain) === way).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))[0], ofPlan = (k: string) => k === 'before' || k === 'cold' || k === 'track';
   const times = main && !ofPlan(main.key) ? (r.plan === 'bold' ? ', and your plan doubled it' : r.plan === 'safe' ? ', and your plan halved it' : '') : '', part = main ? WORDS[main.key]?.[1] ?? 'something on the way' : '';
   // a place can be won or lost without one's own doing: then the sentence says so, and does not make up a reason
-  const why = !up && main ? `The most came from ${part}${main.t > 0 ? ` at ${Math.round(main.t)} s` : ''} (${share(main.gain)})${times}.` : up && main && Math.sign(sum) === way ? `${part}${main.t > 0 ? ` at ${Math.round(main.t)} s` : ''} (${share(main.gain)})${times}.` : up ? `the others had ${up > 0 ? 'less' : 'more'} luck.` : '';
+  const why = !up && main ? `What counted most was ${part}${main.t > 0 ? ` at ${Math.round(main.t)} s` : ''} (${share(main.gain)})${times}.` : up && main && Math.sign(sum) === way ? `${part}${main.t > 0 ? ` at ${Math.round(main.t)} s` : ''} (${share(main.gain)})${times}.` : up ? `the others had ${up > 0 ? 'less' : 'more'} luck.` : '';
   const plan = r.plan === 'early' && main?.key !== 'before' && main?.key !== 'cold' ? (weather === 'calm' ? ' You went early, and there was no wind to avoid.' : ' You went early, so the wind missed you.') : r.plan === 'follow' && main?.key !== 'track' ? (all.some((q) => q.key === 'track') ? ` Following the leader brought ${share(all.find((q) => q.key === 'track')!.gain)}.` : ' Following brought nothing: no motor was ahead of yours on paper.') : '';
-  return `${head}${up ? ': ' : '. '}${why}${plan}`;
+  return `${head}${why && up ? ': ' : '. '}${why}${plan}`.replace('.  ', '. ').trimEnd();
 }
