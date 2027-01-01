@@ -67,6 +67,10 @@ import { thingsOf } from '../lib/game/workshop.ts';
 import { rangeSteps } from './props/yard.ts'; // the range (range.ts), with the things that stand round its stand
 import { startEggs } from './eggs/index.ts'; // small surprises, found by chance
 import type { Steps } from './steps.ts';
+import { twice as doubleTap, type Tap } from '../lib/game/finger.ts';
+import { aimIn, keepIn, type At } from '../lib/game/keepin.ts';
+import { startOverKeys } from './overkeys.ts';
+import { startSlides } from './slides.ts';
 import { following, LENS, LONG_LENS, makeCamera, rangePlace, type Place } from './camera.ts';
 import { makeNames } from './callouts.ts';
 import { makePrintBox } from './printbox.ts';
@@ -332,7 +336,8 @@ function start() {
       'studio.map': [[1.25, 0.62, 1.15], [0, 0, 0]], 'range.stand': [[range.exit.x - 0.46 * Lm - 0.5, range.exit.y + 0.12, 1.28 * wide_ + 1], [range.exit.x - 0.46 * Lm, range.exit.y - 0.1, 0]], 'range.after': [[2.2 + dx - 3.4 * k, hy + 0.85, 9.4 * k], [2.2 + dx, hy + 0.25, 0]],
     } as Record<string, [number[], number[]]>)[name];
   };
-  const eye = makeCamera(cam, ctl, { wake: () => { turning = 2; }, taken: () => { seat = ''; hallView.film.let(); marks(); }, back: () => refit(), jump: reduce || manual });
+  const at3v = (v: THREE.Vector3): At => [v.x, v.y, v.z];
+  const eye = makeCamera(cam, ctl, { wake: () => { turning = 2; }, taken: () => { seat = ''; hallView.film.let(); marks(); }, back: () => refit(), jump: reduce || manual, keep: (at, aim) => { if (mode !== 'range') return false; const r = range.roof, t = aimIn(at3v(aim), r); if (t) { at.set(at.x + t[0] - aim.x, at.y + t[1] - aim.y, at.z + t[2] - aim.z); aim.set(...t); } const p = keepIn(at3v(at), at3v(aim), r); if (p) at.set(...p); return !!(t || p); } });
   // `seat` is the view in use. It is fitted again when the motor, the picture or a card over it changes. '' when the player has turned it
   let seat = '', fitSoon = false, hereDir = [0, 0, 1], hereLens = LENS; const refit = () => { fitSoon = true; wake(); }, marks = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === (wish || seat))); };
   /** What a view has to show, as points in the scene, and the room that it leaves round them, px. Null for a view with a place of its own. */
@@ -484,6 +489,8 @@ function start() {
   $('tree').addEventListener('keydown', (e) => { const all = partKeys(), i = all.indexOf(e.target as HTMLButtonElement), to = all[{ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key] ?? -1]; if (!to) return; e.preventDefault(); e.stopPropagation(); to.focus(); });
   const ray = new THREE.Raycaster(); let down = [0, 0];
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+  // at the range a double tap of a finger brings the usual view back, as the key 0 does
+  let tapped: Tap | null = null; canvas.addEventListener('pointerup', (e) => { if (mode !== 'range' || e.pointerType === 'mouse' || !e.isPrimary || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) { tapped = null; return; } const q = { x: e.clientX, y: e.clientY, when: e.timeStamp }; if (doubleTap(tapped, q)) { tapped = null; borrowed = false; aimAt('range.auto'); } else tapped = q; });
   canvas.addEventListener('pointerup', (e) => {
     if (mode !== 'studio' || making || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
     const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam);
@@ -897,7 +904,10 @@ function start() {
   /** What the gauges read of the first motor of the design on the desk, once it was fired. */
   let reading: { code: string; d: MotorDesign; q: Taken['report'] } | null = null;
   let helped: MotorDesign | null = null; // the design that the help of the call was written for
+  /** The batch would lose money: the amber line of Design and Make stands at the range too, over “Fire the first motor” and “Deliver the batch”, until the batch is made. */
+  const tellLoss = () => { const box = $('range-loss'), says = mode === 'range' && shot === 'own' && !panel.sandbox && !panel.misses && !rack.on && watched === null && !(made?.design === D && rack.holds(made)) ? lossLine(D, panel.order, planOf(D, bb, batchOf()), batchOf(), undefined, firm().more(panel.order)) : []; box.hidden = !says.length; box.replaceChildren(...says); };
   const tellCall = () => {
+    tellLoss();
     if (firing && firing === locking && t >= firing.burnTime) pending = '';
     const own_ = shot === 'own' && !panel.sandbox, o = panel.order, T = tempOf(o, 0), c = own_ ? panel.call : null, first = !!c && pending === o.code, fire_ = $('b-fire'), all = $('b-batch'), box = $('call'), wait = (counted = counting()), ours = !c || (wait && watched === null) || (first && !firing); box.hidden = !own_; all.hidden = ours || rack.on; fire_.classList.toggle('main', ours); fire_.classList.remove('wary'); label(fire_, wait ? 'Fire now' : !own_ ? 'Fire' : c && !(first && !firing) ? 'Fire the first motor again' : 'Fire the first motor'); if (c) label(all, rack.holds(lot()) ? 'See the batch again' : `Deliver the batch of ${o.qty.toLocaleString('en-GB')}`);
     $('temp-free').hidden = own_; $('air-free').hidden = whose() !== 'sandbox'; $('temp-set').hidden = !own_; $('call-help').hidden = true; if (!own_) return; const mean = Math.abs(T - 20);
@@ -1065,7 +1075,7 @@ function start() {
   let drawn = 0, since = 0;
   /** One step of everything, and the picture of it. With `draw` null the picture is left as it is when nothing in it has changed. Returns true if it was drawn. */
   const frame = (dt: number, draw: boolean | null = true): boolean => {
-    tellPerson(); clock += dt; ctl.update(); stepLost(dt); eggs.frame(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
+    tellPerson(); clock += dt; ctl.update(); eye.keep(); stepLost(dt); eggs.frame(dt); if (mode === 'studio') pairUp(); keepSeat(); eye.step(dt); let busy = playing || eye.moving;
     if (mode === 'range' && !firing) range.field.rest(temp());
     if (mode === 'range') { range.people.many = folkMany(); range.people.quiet = reduce && calm; }
     if (making && hallView.raise()) { busy = true; since = 0; }
@@ -1229,12 +1239,12 @@ function start() {
   for (const bar of document.querySelectorAll<HTMLElement>('.tools')) { const more = h('button', { type: 'button', className: 'tools-more', textContent: '›', 'aria-label': 'More tools: scroll on', tabIndex: -1, onclick: () => bar.scrollBy({ left: 0.7 * bar.clientWidth, behavior: calmNow() ? 'auto' : 'smooth' }) }), at = () => bar.classList.toggle('at-end', bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 6); bar.append(more); bar.addEventListener('scroll', at, { passive: true }); addEventListener('resize', at); new MutationObserver(at).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'data-make', 'data-hall', 'data-hall-ready'] }); at(); setTimeout(at, 500); }
   { const box = $<HTMLInputElement>('find'), root = document.documentElement; $('b-find').onclick = () => { root.classList.add('finding'); box.focus(); box.select(); }; box.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== box) root.classList.remove('finding'); }, 150)); }
   const keys = makeKeys({ contracts: () => $('b-board').click(), learn: () => $('b-learn').click(), guide: () => $('b-guide').click(), history: () => { if (mode === 'studio') $('b-history').click(); } }); $('b-keys').onclick = () => { $('settings').removeAttribute('open'); keys.open(); };
-  const back = makeBack({ picking: () => !!panel.picker.key, leavePicker: () => panel.picker.leave(), away: () => mode !== 'studio' || making, toDesign: () => go('studio'), tell: (s) => tell(s) });
+  const back = makeBack({ picking: () => !!panel.picker.key, leavePicker: () => panel.picker.leave(), away: () => mode !== 'studio' || making, toDesign: () => go('studio'), endTour: () => guide.close(), stopFilm: () => hallView.stop(), tell: (s) => tell(s) });
   const companyFile = makeCompanyFile($('cf'), { tell: (s) => tell(s), shut: () => $('settings').removeAttribute('open') });
   document.addEventListener('pointerdown', (e) => { if (!$('settings').contains(e.target as Node)) $('settings').removeAttribute('open'); });
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
-  startWords(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { tellFirm(); setMaker(c?.name ? c : null); signIt(); addressNow(); /* the range is not made only for this */ studio.restyle(worn()); wake(); });
+  startWords(); startSlides(); startOverKeys(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { tellFirm(); setMaker(c?.name ? c : null); signIt(); addressNow(); /* the range is not made only for this */ studio.restyle(worn()); wake(); });
   orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); strain.load(tests()); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
