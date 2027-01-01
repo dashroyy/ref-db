@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { batchPays, countAt, lossOf, payOf, type Money } from '../src/lib/game/company.ts';
 import { burnBackOf, deliver } from '../src/lib/game/contract.ts';
-import { DECIDED_WORDS, decidedOf } from '../src/lib/game/decided.ts';
+import { DECIDED_WORDS, decidedOf, sealedDecided } from '../src/lib/game/decided.ts';
 import { figureOf } from '../src/lib/game/figureof.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { CALL_SHARE, tally } from '../src/lib/game/score.ts';
@@ -52,8 +52,10 @@ test('the one line that decided the medal stands right under it, with the word w
   // any other order: the line of the score that left most points, the call among them
   const dear = decidedOf(score({ ...r, cost: 1.6 * r.cost }, 100)); assert.equal(dear.what, 'the cost'); assert.equal(dear.word, 'Cost of one motor'); assert.match(dear.say, /^Most points were left there: \d+ of the \d+ that it can bring\.$/); assert.ok(!dear.more && !dear.mark);
   const call = decidedOf(score({ mass: 0.5 * r.mass, cost: 0.5 * r.cost, days: 0.5 * r.days, lost: 0 }, 0)); assert.equal(call.what, 'your call'); assert.equal(call.say, `Most points were left there: ${100 * CALL_SHARE} of the ${100 * CALL_SHARE} that it can bring.`);
+  // a motor was lost and its cause is still open: the line stays at the top, and says what it was about without how it went
+  const open = sealedDecided(decidedOf(score(r, 50), { phase: 'motor', what: 'the shape of the charge', answered: true })); assert.equal(open.what, 'the shape of the charge'); assert.equal(open.mark, undefined); assert.doesNotMatch(open.say, /answered|still open/); assert.deepEqual(sealedDecided(dear), dear, 'what the score alone decided gives nothing away'); assert.match(src('game/rack.ts'), /const decided = dec \? \[/);
   const back = decidedOf(score(r, 80, o.qty), { phase: 'feature', what: 'the joint of the closure', answered: true }); assert.equal(back.what, 'the motors that were lost'); assert.equal(back.word, 'Motors lost'); assert.match(back.say, /came back\.$/);
-  const rack = src('game/rack.ts'), i = rack.indexOf("took ? h('div', { className: 'prize' }"), j = rack.indexOf('...decided, firm().line('); assert.ok(i > 0 && j > i && j - i < 900, 'right under the medal, before the money'); assert.match(rack, /h\('b', \{\}, 'What decided it: '\), \.\.\.termAs\(dec\.what, dec\.word\)/); assert.match(rack, /const decided = dec && !\(wait && dec\.more\) \?/, 'while a cause is still open it would give it away');
+  const rack = src('game/rack.ts'), i = rack.indexOf("took ? h('div', { className: 'prize' }"), j = rack.indexOf('...decided, firm().line('); assert.ok(i > 0 && j > i && j - i < 900, 'right under the medal, before the money'); assert.match(rack, /h\('b', \{\}, 'What decided it: '\), \.\.\.termAs\(dec\.what, dec\.word\)/); assert.match(rack, /const dec = out\.decided && wait && took \? sealedDecided\(out\.decided\) : out\.decided/, 'while a cause is still open it says what it was about, and not how it went, which would give the cause away');
   assert.match(src('game/looktest.ts'), /decided: decidedOf\(score, decisionOf\(o\.code, side, all\)\)/); assert.match(src('game/campaign.ts'), /return \{ phase: m\.phase, what: d\.what, answered: d\.answered \}/); assert.match(src('pages/game/index.astro'), /\.decided \{ margin: 1\.2rem 0 0;/);
 });
 

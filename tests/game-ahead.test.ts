@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { aheadOf, dearest, lossAhead, profitOf, saysDear, saysProfit } from '../src/lib/game/ahead.ts';
+import { aheadOf, dearest, lossAhead, paysSays, profitOf, saysDear, saysProfit } from '../src/lib/game/ahead.ts';
 import { lossOf, moneyOf, netOf, payOf, readMoney, tenfoldSays } from '../src/lib/game/company.ts';
 import { newCareer } from '../src/lib/game/career.ts';
 import { CONTRACT as o, burnBackOf, readDesign, review } from '../src/lib/game/contract.ts';
@@ -58,4 +58,9 @@ test('a size that is changed on a phone shows the line that it moves most, and a
   const d = startFor(o); assert.deepEqual(['wall', 'throatD', 'grainLength', 'insulation', 'endInsulation', 'exitD', 'coneDeg'].map((k) => lineOfSize(k, d)), ['burst', 'burst', 'impulse', 'heat', 'heat', 'nozzle', null]);
   const c = (value: string, pass = true) => ({ value, pass, limit: '≥ 1.50' }); assert.equal(farOver('burst', c('8.54')), true); assert.equal(farOver('burst', c('1.72')), false); assert.equal(farOver('burst', c('3.00')), false); assert.equal(farOver('port', c('8.54')), false); assert.equal(farOver('burst', c('8.54', false)), false);
   const real = review(FIRST, burnBackOf(FIRST), o).checks.find((q) => q.key === 'burst')!; assert.equal(farOver('burst', real), true, 'with the words of a real check');
+});
+test('no money is promised for a motor that nobody takes', () => {
+  const a = aheadOf(o, plan(GOOD)), loss = aheadOf(o, plan(FIRST)); assert.match(paysSays(a, 0, null), /^The customer pays £18,580 for each\. The batch would bring about £[\d,]+\.$/);
+  assert.equal(paysSays(a, 1, null), 'The customer pays £18,580 for each, but takes none yet: 1 line of the contract is not met.'); assert.match(paysSays(a, 3, 'will'), /takes none yet: 3 lines of the contract are not met\.$/); assert.equal(paysSays(a, 0, 'will'), 'The customer pays £18,580 for each, but the batch will probably be sent back.');
+  assert.match(paysSays(a, 0, 'may'), / If the batch is taken, it brings about £/); assert.match(paysSays(a, null, null), / Once every line is met, the batch would bring about £/); assert.equal(paysSays(loss, 0, null), 'The customer pays £18,580 for each.', 'the amber line says the loss');
 });
