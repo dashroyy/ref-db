@@ -18,7 +18,7 @@ export function makeCompanyFile(box: HTMLElement, hooks: { tell(text: string): v
   const card = (title: string, s: Summary, more: string) => h('div', { className: 'cf-card' }, logo(s.mark ?? readMark(null), 44), h('div', {}, h('small', {}, title), h('b', {}, h('bdi', {}, s.name)), h('span', {}, saySummary(s)), ...(more ? [h('span', { className: 'hint' }, more)] : [])));
   const noRoom = () => hooks.tell('This browser keeps nothing for this page (a private window?), so a company cannot be replaced here.');
 
-  const save = () => { const now = new Date(), store = storeNow(), s = summaryOf(companyIn(store)); saveFile(fileName(s.name, now), fileOf(store, now), 'application/json'); tally('copysaved'); hooks.tell(`A copy of ${s.name} is saved as a file: ${saySummary(s)}.`); };
+  const save = () => { let store: Record<string, string>; try { store = storeNow(); } catch { return hooks.tell('This browser keeps nothing for this page, so there is nothing to copy. Look whether it blocks cookies or site data.'); } const now = new Date(), s = summaryOf(companyIn(store)); saveFile(fileName(s.name, now), fileOf(store, now), 'application/json'); tally('copysaved'); hooks.tell(`A copy of ${s.name} is saved as a file: ${saySummary(s)}.`); };
   const picker = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabIndex: -1 });
   picker.onchange = async () => { const f = picker.files?.[0]; picker.value = ''; if (!f) return; let text = ''; try { text = await f.text(); } catch { /* read as empty */ } offer(f.name, text); };
   const offer = (name: string, text: string) => {

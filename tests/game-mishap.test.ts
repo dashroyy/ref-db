@@ -29,6 +29,7 @@ test('a code that the browser cannot read, or that fails as it is read, is told 
   const g = open(); g.fire('error', fault()); g.tick(12); assert.equal(g.box.hidden, true); g.tick(2); assert.equal(g.box.hidden, false); assert.match(g.part('t').textContent, /could not start/);
   const h = open(); h.fire('error', fault()); g.tick(3); h.body.dataset.ready = 'yes'; h.tick(20); assert.equal(h.box.hidden, true);
 });
+test('a file that came in part, or that this browser is too old to read, is told at once', () => { const g = open(), e = fault(); e.error = Object.assign(new SyntaxError('Unexpected end of input'), { stack: e.error.stack }); g.fire('error', e); assert.equal(g.box.hidden, false); assert.match(g.part('p').textContent, /too old/); });
 test('a fault while one plays is told once, and only if it is one of the game itself', () => {
   const g = open(COMPANY); g.body.dataset.ready = 'yes'; g.tick(1);
   for (const e of [fault('x', 'chrome-extension://abc/a.js'), fault('x', 'https://a.b/game/'), fault('ResizeObserver loop limit exceeded'), fault('Failed to fetch'), { target: null, filename: '', error: null, message: 'Script error.' }]) g.fire('error', e); g.fire('unhandledrejection', { reason: fault('Load failed').error }); assert.equal(g.box.hidden, true);
@@ -43,5 +44,5 @@ test('a game that will not start twice running offers to begin again, and never 
   const g = open({ ...COMPANY }); g.w.mishap('start'); assert.ok(!g.keys().includes('new')); const h = open({ ...COMPANY }, { fails: 1 }); h.w.mishap('start'); assert.ok(h.keys().includes('new'));
   h.part('new').onclick(); assert.equal(h.files.length, 1); assert.ok(h.store['refdb-motor-company']); assert.equal(h.loads(), 0); h.part('new').onclick(); assert.deepEqual(Object.keys(h.store), ['refdb-motor-size', 'other']); assert.equal(h.loads(), 1);
 });
-test('a browser that refuses its store still gets the message', () => { const g = open({}, { refused: true }); g.w.mishap('card'); assert.equal(g.box.hidden, false); assert.deepEqual(g.keys(), ['go']); });
+test('a browser that refuses its store still gets the message', () => { const g = open({}, { refused: true }); g.w.mishap('card'); assert.equal(g.box.hidden, false); assert.deepEqual(g.keys(), ['go', 'site']); });
 test('the game calls it when it cannot start and when its picture stands still', () => { assert.match(look, /mishap\(card \? 'card' : 'start', e\)/); assert.match(look, /if \(stuck === 20\) mishap\('stuck', e\)/); assert.match(page, /#mishap \{ position: fixed/); });
