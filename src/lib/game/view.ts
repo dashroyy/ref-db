@@ -122,6 +122,9 @@ export function makePace(at: Step, n = 60, first: Step = at) {
     },
   };
 }
+/** The highest quality that Automatic begins with and goes up to. A computer begins with the best, for its graphics card shows within seconds whether it can. What the browser draws without a card, and a phone held either way, begin with the lowest. A tablet is in between:
+ * the best picture would take half a gigabyte of a memory that the browser shares with it, and there is no stepping down from a page that the system has closed. The player can still choose Ultra in Settings on any of them. `wide`, `high`: the window, px. `touch`: a finger is its main pointer. */
+export const topStep = (gpu: string, wide: number, high: number, touch: boolean): Step => (/swiftshader|llvmpipe|basic render/i.test(gpu) || wide < 800 || (touch && Math.min(wide, high) < 500) ? 'low' : !touch ? 'ultra' : /apple/i.test(gpu) ? 'high' : 'medium');
 /** Whether the edges of the finished picture are smoothed (SMAA): always where it is drawn with several samples to a point, and on a touch screen at the lowest quality too, for its small picture showed stairs on every edge. `rough`: this machine could not keep up. */
 export const smoothed = (samples: number, touch: boolean, rough: boolean) => samples > 0 || (touch && !rough);
 /** How far the axis of a second motor lies above that of the first one, mm, when both stand in one picture: between them is a third of the wider one. */

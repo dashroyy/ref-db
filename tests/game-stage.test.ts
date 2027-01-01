@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { burnBack } from '../src/lib/grain.ts';
-import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, spread, SLOW, type Body, type Inset, type V3 } from '../src/lib/game/view.ts';
+import { bandOf, behind, fitView, freeParts, makePace, secs, sizeLines, spread, SLOW, topStep, type Body, type Inset, type V3 } from '../src/lib/game/view.ts';
 import { CONTRACT, SANDBOX, burnBackOf, nameIt, paintIt, randomDesign, setField } from '../src/lib/game/contract.ts';
 import { fire, grainOf, LOOK_MOTOR, type FiringConditions, type MotorDesign } from '../src/lib/game/motor.ts';
 import { marginOf, sayWhy, whyItBurst } from '../src/lib/game/repair.ts';
@@ -93,4 +93,10 @@ test('after a burst, each size that is given holds the same firing with the burs
     for (const q of w.repairs) assert.ok(marginOf(q.design, c).k >= CONTRACT.burstFactor - 1e-9, `${q.text}: ${marginOf(q.design, c).k}`); assert.match(sayWhy(w), /on its way to [\d.]+ MPa/); assert.doesNotMatch(sayWhy(w), /NaN|undefined|Infinity/);
   }
   assert.ok(burst >= 5, `${burst} bursts`); assert.ok(fixed >= burst - 2, `${fixed} of ${burst} have a repair`);
+});
+test('Automatic begins with the best on a computer, and with what the memory of a phone or a tablet can hold on those', () => {
+  for (const gpu of ['ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti)', 'ANGLE (Intel, Intel(R) UHD Graphics 620)', 'Apple M2', 'unknown']) assert.equal(topStep(gpu, 1366, 768, false), 'ultra', gpu);
+  for (const gpu of ['Google SwiftShader', 'llvmpipe (LLVM 15)', 'ANGLE (Microsoft, Microsoft Basic Render Driver)']) assert.equal(topStep(gpu, 1920, 1080, false), 'low', gpu);
+  for (const [w, h] of [[360, 640], [390, 844], [844, 390], [915, 412], [932, 430]]) assert.equal(topStep('Apple GPU', w, h, true), 'low', `${w} × ${h}`); // on its side a phone is wider than 800 px and still a phone
+  assert.equal(topStep('Apple GPU', 1180, 820, true), 'high'); assert.equal(topStep('Mali-G57', 1280, 800, true), 'medium'); assert.equal(topStep('ANGLE (Intel, Iris Xe)', 1440, 900, false), 'ultra');
 });
