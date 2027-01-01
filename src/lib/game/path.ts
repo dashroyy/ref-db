@@ -28,7 +28,7 @@ import { SCORE_NAMES } from './linenames.ts';
 import { RIVAL } from './versus.ts';
 import type { Plan } from './plan.ts';
 import { DEAR } from './risk.ts';
-import { CALL_SHARE, sentBack, tooMany, worstOf, type LineKey } from './score.ts';
+import { CALL_SHARE, mayLose, sentBack, tooMany, worstOf, type LineKey } from './score.ts';
 
 export type Step = 'order' | 'check' | 'change' | 'make' | 'call' | 'fire' | 'deliver';
 /** `tab`: where a press on the step goes. `at`: the place that it shows there, whether the step is due or not. */
@@ -57,7 +57,13 @@ export interface Here {
 export interface Lost { key: NonNullable<ReturnType<typeof worstOf>>; wound: boolean; share: string; any: string; /** What that chance is of: a motor in a lot (inALot of making.ts). */ lot: string; /** The motors that the batch loses on average, beside its size, for the short sentence of the strip: “about 14 of 80 motors”. */ gone: string; /** That chance in the one word of the page: low, moderate, high or very high (chanceWord in making.ts). */ word: string; few: boolean; back: 'may' | 'will' | null; spent: boolean }
 /** Points on paper, without the call. `most`: where most is left to win. */
 export interface Worth { points: number; rival: number; most: LineKey | null }
-export function lostOf(d: MotorDesign, p: Plan): Lost { const k = worstOf(p.risk); return { key: k ?? 'charge', wound: isWound(d), share: percent(!k ? 0 : k === 'short' || k === 'undelivered' ? p.risk[k] : p.risk.by[k]), any: atLeastOne(p), lot: inALot(p.qty), gone: p.qty < 2 ? 'its motor' : `about ${Math.max(1, Math.round(p.lost))} of ${p.qty.toLocaleString('en-GB')} motors`, word: chanceWord(p.any), few: !k || p.any < DEAR, back: !k || !tooMany(p.lost, p.qty) ? null : sentBack(Math.min(1, p.lost / p.qty), p.qty, p.risk.lots?.all) > 0.5 ? 'will' : 'may', spent: (k === 'charge' && makeOf(d).charge === 'both') || (k === 'flaw' && makeOf(d).look === 'both') }; }
+/** From this chance that the customer sends a batch back the page says so. The losses come in whole lots, so a batch that loses 9 of 140 on average, where 10 may be lost, still comes back about one time in three: the average alone kept silent there. A motor alone keeps its own rule (tooMany). */
+export const MAY_COME_BACK = 0.15;
+const chances = new WeakMap<Plan, Lost['back']>(), backFor = (p: Plan): Lost['back'] => {
+  const much = tooMany(p.lost, p.qty); if (!much && (p.qty < 2 || p.lost < MAY_COME_BACK * (mayLose(p.qty) + 1))) return null; // the chance of more than n losses is never above the average ÷ (n + 1): below that there is nothing to work out, and the sum takes some milliseconds
+  const had = chances.get(p); if (had !== undefined) return had; const chance = sentBack(Math.min(1, p.lost / p.qty), p.qty, p.risk.lots?.all), back = !much && chance < MAY_COME_BACK ? null : chance > 0.5 ? 'will' : 'may'; chances.set(p, back); return back;
+};
+export function lostOf(d: MotorDesign, p: Plan): Lost { const k = worstOf(p.risk); return { key: k ?? 'charge', wound: isWound(d), share: percent(!k ? 0 : k === 'short' || k === 'undelivered' ? p.risk[k] : p.risk.by[k]), any: atLeastOne(p), lot: inALot(p.qty), gone: p.qty < 2 ? 'its motor' : `about ${Math.max(1, Math.round(p.lost))} of ${p.qty.toLocaleString('en-GB')} motors`, word: chanceWord(p.any), few: !k || p.any < DEAR, back: k ? backFor(p) : null, spent: (k === 'charge' && makeOf(d).charge === 'both') || (k === 'flaw' && makeOf(d).look === 'both') }; }
 /** `say`: one sentence or two short ones. `at`: where the pointer goes, the first of these that is on the page. `over`: what it passes on its way, to show what the words speak of. `sweep`: it runs down the thing, line by line, and does not press. `next`: a button of the strip itself, for a deed that is only reading. `mark`: what that button remembers for this order. */
 export interface Now { step: Step | null; done: Step[]; say: string; at: string[]; over?: string; sweep?: boolean; next?: string; mark?: string; /** The place is a row of the motor: it is marked for as long as the strip names it. */ row?: boolean; /** What `over` names is marked too, for as long as the sentence stands: the words speak of it, and the key that they lead to is somewhere else. */ shows?: boolean }
 

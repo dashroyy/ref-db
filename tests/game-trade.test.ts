@@ -10,11 +10,11 @@ import { setMake } from '../src/lib/game/make.ts';
 import { choicesOf, planOf, soundOf, termsOf } from '../src/lib/game/making.ts';
 import { massOf } from '../src/lib/game/mass.ts';
 import { adviceFor } from '../src/lib/game/advice.ts';
-import { missionOf } from '../src/lib/game/missions.ts';
+import { MISSIONS, missionOf } from '../src/lib/game/missions.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { startFor } from '../src/lib/game/orders.ts';
-import { LONG_STUCK, lostOf, pathOf, type Here } from '../src/lib/game/path.ts';
-import { scoreOf } from '../src/lib/game/score.ts';
+import { LONG_STUCK, MAY_COME_BACK, lostOf, pathOf, type Here } from '../src/lib/game/path.ts';
+import { mayLose, scoreOf, sentBack, tooMany } from '../src/lib/game/score.ts';
 import { linesFor } from '../src/lib/game/swap.ts';
 import { FELT, batchSays, moneySays, tradeOf } from '../src/lib/game/trade.ts';
 import { bidFrom, worthOf } from '../src/lib/game/worth.ts';
@@ -69,4 +69,10 @@ test('a link to a contract of the campaign starts the game: what the bench makes
   const s = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'), at_ = s.indexOf('linked(); addEventListener(\'hashchange\''), from = s.indexOf('const bring = ('), body = s.slice(from, s.indexOf('const take = (', from)); assert.ok(at_ > from && from > 0);
   const later = new Set<string>(); for (const m of s.slice(at_).matchAll(/^ {2}(?:const|let) (.*)$/gm)) for (const q of m[1].matchAll(/(?:^|, )([a-zA-Z_]\w*)(?:: [^=]+)? = /g)) later.add(q[1]);
   for (const k of ['adviser', 'came', 'joinedUp', 'offered']) assert.ok(later.has(k), k); const free = body.replace(/if \(begun\) \{[^}]*\}/, ''); for (const k of ['adviser', 'came', 'joinedUp', 'offered']) assert.doesNotMatch(free, new RegExp(`\\b${k}\\b`), k); assert.match(body, /if \(begun\) \{ adviser\.shut\(\);/);
+});
+test('the page warns of a batch that may come back by the chance of it, and not only where the average is over the limit', () => {
+  // the draft of c-8 loses 29.9 of 600 on average, where 30 may be lost: it came back in two of six batches, and the page was silent
+  const at_ = (d: MotorDesign, o: Order) => { const p = planOf(d, burnBackOf(d), termsOf(null, o)); return { p, back: lostOf(d, p).back, chance: sentBack(Math.min(1, p.lost / p.qty), p.qty, p.risk.lots?.all) }; };
+  const m = missionOf('c-8')!, q = at_(m.draft, m.order); assert.ok(q.p.lost <= mayLose(q.p.qty) && !tooMany(q.p.lost, q.p.qty), `${q.p.lost}`); assert.ok(q.chance > 0.3 && q.chance < 0.5, `${q.chance}`); assert.equal(q.back, 'may');
+  for (const c of MISSIONS) { const r = at_(c.chief, c.order); assert.ok(r.chance < MAY_COME_BACK / 3, `${c.order.code} ${r.chance}`); assert.equal(r.back, null, `${c.order.code}: a sound motor gets no caution`); }
 });
