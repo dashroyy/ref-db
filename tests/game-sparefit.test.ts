@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { burnBackOf, review, setField } from '../src/lib/game/contract.ts';
 import { forecastOf } from '../src/lib/game/forecast.ts';
-import { CHANCE, termsOf } from '../src/lib/game/making.ts';
+import { CHANCE, planOf, shareLost, termsOf } from '../src/lib/game/making.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { choiceOf } from '../src/lib/game/options.ts';
 import { startFor } from '../src/lib/game/orders.ts';
@@ -24,6 +24,12 @@ test('a line that is met only just gets the sizes that give it its spare: for th
   assert.equal(fitSays(fit), `Insulation ${fit.rows[0].from.toFixed(1)} → ${fit.rows[0].to.toFixed(1)} mm, at the ends ${fit.rows[1].from.toFixed(1)} → ${fit.rows[1].to.toFixed(1)} mm`); assert.equal(fitSays(fit, true), `Insulation: try ${fit.rows[0].to.toFixed(1)} mm, at the ends ${fit.rows[1].to.toFixed(1)} mm`);
   // it is worked out in small jobs, one check at a time
   let n = 0; const s = spareFitSteps(d, o, j); while (!s.next().done) n++; assert.ok(n >= 4, `${n} steps`);
+});
+test('the key is offered only where the batch loses fewer motors with it', () => {
+  const d = motor(1.7, 5.0), j = forecastOf(d, o, undefined, t).just.find((q) => q.key === 'heat')!, fit = spareFit(d, o, j, false, t)!, share = (e: typeof d) => shareLost(planOf(e, burnBackOf(e), t)); assert.deepEqual(fit.lost, { was: share(d), is: share(fit.design) }, 'the whole batch is asked, and not this line alone'); assert.ok(fit.lost!.is < fit.lost!.was && fitOffered(fit));
+  // the ninth contract as a player had it: the key took the losses from one in 47 to one in 41, and 0.7 points with them
+  assert.equal(fitOffered({ ...fit, lost: { was: 1 / 47, is: 1 / 41 } }), false); assert.equal(fitOffered({ ...fit, lost: { was: 1 / 47, is: 1 / 47 } }), false); assert.equal(fitOffered({ ...fit, breaks: ['Length of the motor'] }), false);
+  assert.equal(src('game/panel.ts').match(/fits\.want\(design, order, j, false, hooks\.batch\(\)\)/g)?.length, 2, 'the card and the strip');
 });
 test('where one row is enough the fit moves one row, and it never moves a motor that has its spare, the burst or a line that is missed', () => {
   const d = motor(1.7, 5.0), j = forecastOf(d, o, undefined, t).just.find((q) => q.key === 'heat')!, fit = spareFit(d, o, j)!; assert.ok(fitOffered(fit)); assert.deepEqual(fit.rows.map((r) => r.size), ['insulation']);
