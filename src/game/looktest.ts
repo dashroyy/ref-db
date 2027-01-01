@@ -162,7 +162,7 @@ import { wearIndex } from '../lib/game/erosion.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 /** One calm message with a way on, for what the game cannot get past by itself. It stands in the page (index.astro), where it works also when this file does not come. */
-const mishap = (kind: 'card' | 'start' | 'stuck', e: unknown) => (window as unknown as { mishap(kind: string, detail: unknown): void }).mishap(kind, e);
+const mishap = (kind: 'load' | 'card' | 'start' | 'stuck', e?: unknown) => (window as unknown as { mishap(kind: string, detail?: unknown): void }).mishap(kind, e);
 
 const QUALITY = {
   low: { px: 1, samples: 0, bloom: true, ao: false, mirror: false, mirrorSize: 256, steps: 18, density: 0.6, fireShadow: false, shadow: false, ...EFFECTS.low },
@@ -1097,7 +1097,7 @@ function start() {
     if (draw) { since = 0; if (studio.takeFresh() || stale || busy || asked > 0 || mode === 'range') renderer.shadowMap.needsUpdate = true; stale = false; if (hallView.on) hallView.hall!.draw(renderer, cam); if (shade) { if (mode === 'range') { const L = overall(shotDesign()).length / 1000; shade.round(range.exit.x - 0.45 * L, range.exit.y - 0.3, 0, Math.max(1.6, 0.6 * L + 0.5)); } shade.draw(renderer, cam, view === 'normal'); } compose(); meter.show(view === 'ir' ? hover : null, composer.renderTarget2, stage.clientWidth, stage.clientHeight); drawTags(); tellBar(); if (mode === 'studio' && !hallView.on) { cube.turn(cam); drawDims(); drawNames(); chief_.label(studio.beside, studio.body.x0, D.caseOd / 2000, (x, y) => onScreen(x, y, 0)); drawRoute(); stress.mark(cam, stage.clientWidth, stage.clientHeight); strain.mark(cam, stage.clientWidth, stage.clientHeight); } if (mode === 'range') inMetal.mark(cam, stage.clientWidth, stage.clientHeight); } if (mode === 'range') cam.position.sub(off); // a turn of the camera alone keeps the shadows
     if (asked) asked--; if (turning) turning--; return !!draw;
   };
-  let stuck = 0; const tick = () => { try { pulse(); stuck = 0; } catch (e) { was = performance.now(); if (!stuck++) console.error(e); if (stuck === 20) mishap('stuck', e); } }; // one fault must not end the loop, as it would inside three.js: most pass with the next picture. If they do not, the player is told
+  let stuck = 0, stuckAt = 0; const tick = () => { try { pulse(); stuck = 0; } catch (e) { was = performance.now(); if (!stuck++) { stuckAt = was; console.error(e); } if (stuck > 3 && was - stuckAt > 1500) { stuckAt = Infinity; mishap('stuck', e); } } }; // one fault must not end the loop, as it would inside three.js: most pass with the next picture. If they do not, the player is told
   const pulse = () => {
     if (flyFrame) { const now = performance.now(), dt = Math.min(0.1, (now - was) / 1000); was = now; drew = false; if (!document.hidden) flyFrame(dt); return; }
     if (rack.on || guide.film.on) { tellBar(); was = performance.now(); drew = false; pace?.rest(); return; } // the batch covers the picture
@@ -1240,5 +1240,7 @@ function start() {
 }
 
 // The page shows an outline of the motor first, and then the work starts
-const begin = () => { try { start(); } catch (e) { const card = /WebGL/i.test(String(e)) || !document.createElement('canvas').getContext('webgl2'); document.body.dataset.ready = 'failed'; mishap(card ? 'card' : 'start', e); } };
+const begin = () => {
+  if (!getComputedStyle(document.documentElement).getPropertyValue('--app')) { document.body.dataset.ready = 'failed'; return mishap('load'); } // the sheet has not come. Without it the picture and its box make each other larger without end, until the browser closes the page
+  try { start(); } catch (e) { const card = /WebGL/i.test(String(e)) || !document.createElement('canvas').getContext('webgl2'); document.body.dataset.ready = 'failed'; mishap(card ? 'card' : 'start', e); } };
 if (document.hidden) begin(); else requestAnimationFrame(() => setTimeout(begin, 0));
