@@ -85,7 +85,7 @@ function happenings(f: Flight, id: string, plan: PlanKey, weather: Weather, seed
   const early = plan === 'early' ? ODDS.early[weather] : 0, track = plan === 'follow' ? thousandth(Math.min(ODDS.follow.most, ODDS.follow.share * Math.max(0, 1 - f.top / (lead || 1)))) : 0;
   draw('climb', 0.45, 0.7); if (!blown || !track) draw(pad ? 'pad' : 'climb', 0.06, 0.16); if (!blown && !early && !track && third) draw('climb', 0.22, 0.4); // never more than three
   if (blown) add(turns ? 'turn' : 'gust', -push, high); if (early) add(early > 0 ? 'before' : 'cold', early, 0.03, 1); if (track) add('track', track, 0.35, 1);
-  const sum = out.reduce((s, q) => s + q.gain, 0), cut = Math.min(1, MOST.all / Math.abs(sum || 1)); return out.map((q) => (cut < 1 ? { ...q, gain: Math.trunc(q.gain * cut * 1000) / 1000 } : q)).sort((a, b) => a.t - b.t);
+  const sum = Math.abs(out.reduce((s, q) => s + q.gain, 0)), cut = sum > MOST.all ? MOST.all / sum : 1; return out.map((q) => (cut < 1 ? { ...q, gain: Math.trunc(q.gain * cut * 1000) / 1000 } : q)).sort((a, b) => a.t - b.t);
 }
 /**
  * The flight of the day: the flight on paper, bent from the moment of each happening on. From there the rocket climbs faster or slower than on paper, by the same share up to its top, and the change comes on softly over `SOFT` of the flight. So the heights still only
