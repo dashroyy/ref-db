@@ -104,8 +104,8 @@ behind it is 150 °C, for a firing that starts at 50 °C.
 
 | Insulation | Case at the gap and the ends | Case under the rest of the charge | Propellant | Total impulse at 20 °C |
 | --- | --- | --- | --- | --- |
-| 9.5 mm everywhere | 147 °C | cooler than at the gap | 34.2 kg | 74.3 kN·s |
-| 10.2 mm there, 1.6 mm elsewhere | 148 °C | 76 °C | 39.2 kg | 85.5 kN·s |
+| 9.5 mm everywhere | 146 °C | cooler than at the gap | 34.2 kg | 74.3 kN·s |
+| 10.2 mm there, 1.6 mm elsewhere | 146 °C | 75 °C | 39.2 kg | 85.5 kN·s |
 
 1. **The gap sets the thickness.** The insulation at the gap is in the gas for the full burn. Under the charge, the
    flame arrives 8.7 s after ignition, only 0.1 s before the pressure falls to a tenth of its peak.
@@ -116,7 +116,7 @@ behind it is 150 °C, for a firing that starts at 50 °C.
 
 **The price is less protection against a bad bond.** An unbond can let the flame reach the thin insulation at ignition.
 With 9.5 mm everywhere, the case behind it stays at 150 °C or less, and the motor survives. With 1.6 mm, the steel gets
-hotter than 550 °C. In a calculation with 2500 motors, a motor was lost if its steel got hotter than 400 °C. Bad bonds
+to about 500 °C. In a calculation with 2500 motors, a motor was lost if its steel got hotter than 400 °C. Bad bonds
 and cracks caused the loss of 3.2% of the motors without an X-ray inspection, and of 0.1% with it. The rate of these flaws
 is an invented value of the [design game](../../game/). Do not use the percentages. Use the conclusion: thin insulation
 makes the inspection of the bond necessary
@@ -230,20 +230,21 @@ unbond.
 
 | Insulation | Metal at the end of the burn | Metal at its hottest | Least strength ÷ pressure in the burn |
 | --- | --- | --- | --- |
-| 4.8 mm, covered | 59 °C | 91 °C, after 110 s | 1.80 |
-| 4.8 mm, bare | 59 °C | 289 °C, after 104 s | 1.80 |
-| 2.5 mm, bare | 113 °C | 459 °C, after 39 s | 1.75 |
-| 1.5 mm, bare | 357 °C | 624 °C, after 19 s | 1.53 |
-| 1.0 mm, bare | burns through after 6.6 s, at 533 °C | – | below 1 |
+| 4.8 mm, covered | 59 °C | 90 °C, after 111 s | 1.80 |
+| 4.8 mm, bare | 59 °C | 280 °C, after 110 s | 1.80 |
+| 2.5 mm, bare | 110 °C | 428 °C, after 43 s | 1.75 |
+| 1.5 mm, bare | 324 °C | 551 °C, after 21 s | 1.58 |
+| 1.0 mm, bare | burns through after 7.6 s, at 532 °C | – | below 1 |
 
 1. **The case is cold while it works.** With 4.8 mm of insulation, the metal has not become warmer when the burn ends,
    and it keeps 98% of its strength. The peak comes more than a minute and a half later.
-2. **A hot case is not always a lost motor.** With 1.5 mm, the wall gets to 624 °C, where less than 0.38 of its strength
-   is left. But the pressure is gone by then. During the burn, it always holds 1.53 times the pressure or more.
-3. **Thin insulation changes the failure.** With 1.0 mm, the metal is at 533 °C after 6.6 s, and it keeps 54% of its
+2. **A hot case is not always a lost motor.** With 1.5 mm, the wall gets to 551 °C, where half of its strength
+   is left. But the pressure is gone by then. During the burn, it always holds 1.58 times the pressure or more.
+3. **Thin insulation changes the failure.** With 1.0 mm, the metal is at 532 °C after 7.6 s, and it keeps 54% of its
    strength. That is not sufficient for 9 MPa.
 
-The model is one-dimensional conduction with erosion. It leaves out the heat that charring absorbs, which would make the
+The model is one-dimensional conduction with erosion. The heat capacity of the steel rises with its temperature, from
+461 J/kg·K at 21 °C to 574 at 300 °C and 846 at 650 °C (measured on SA 508, a low-alloy steel). It leaves out the heat that charring absorbs, which would make the
 wall cooler. It also leaves out the jet of gas in a flaw, which erodes the insulation much faster. Thus a real wall
 behind a flaw can burn through earlier.
 

@@ -113,7 +113,7 @@ test('the acceptance firing takes the first motor that left the shop, at the tem
 
 test('the first draft of the demonstration that is written down is the one that would be worked out, and an order and its draft survive the store', () => {
   const out = draftFor(CONTRACT), first = startFor(CONTRACT), { insulation: tube, endInsulation: ends } = first; assert.deepEqual(first, { ...out, insulation: tube, endInsulation: ends }, `write this one down in orders.ts, with its thicker insulation: ${JSON.stringify(out)}`);
-  assert.ok(tube > out.insulation && tube < out.insulation + 0.15 && ends! > out.endInsulation! && ends! < out.endInsulation! + 1.5, 'the insulation is a little thicker than it works out, for the test below');
+  assert.ok(tube >= out.insulation && tube < out.insulation + 0.15 && ends! > out.endInsulation! && ends! < out.endInsulation! + 1.5, 'the insulation at the ends is a little thicker than it works out, for the test below');
   for (const [level, seed] of [[1, 5], [3, 99]] as const) { const o = makeOrder(level, seed); assert.deepEqual(JSON.parse(JSON.stringify(o)), o); const d = startFor(o); assert.equal(startFor(o), d); assert.deepEqual(JSON.parse(JSON.stringify(d)), d); assert.deepEqual(draftFor(JSON.parse(JSON.stringify(o))), d); }
 });
 

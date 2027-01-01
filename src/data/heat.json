@@ -1,0 +1,135 @@
+{
+  "note": "Where the conductivity (k, W/m·K), the heat capacity (cp, J/kg·K) and the density (rho, kg/m³) of the materials of the game come from. The values themselves stand in materials.json and in src/lib/game/stock.ts. Each row: [how it is known, source, what the source says and for which condition]. How: read = the source was opened and read; search = only the text of a search result was seen; none = no source was found, so the value is typical and unproven. A test holds both sides to it.",
+  "sources": {
+    "nasa7075": "NASA Materials Data Handbook: Aluminum Alloy 7075 (NTRS 19720022809), 2nd edition, 1972, chapter 9",
+    "nasa2219": "NASA Materials Data Handbook: Aluminum Alloy 2219 (NTRS 19720022811), 2nd edition, 1972, chapter 9",
+    "nasa718": "NASA Materials Data Handbook: Inconel Alloy 718 (NTRS 19720022810), 2nd edition, 1972, chapter 9",
+    "nasati": "NASA Materials Data Handbook: Titanium 6Al-4V (NTRS 19720022814), 2nd edition, 1972, chapter 9",
+    "snp": "NASA SNP-HDBK-0008, tables of material properties",
+    "sa508": "INAC 2011 conference paper (OSTI ETDEWEB 21518635), table 1: low-alloy steel SA 508",
+    "carpenter": "Data sheet of a steel producer (Carpenter) for this grade",
+    "armco": "Data sheet of a steel producer (ARMCO) for 17-4 PH",
+    "kaiser": "Data sheet of an aluminium producer (Kaiser) for this alloy",
+    "sp8115": "NASA SP-8115, Solid rocket motor nozzles, 1975, tables II and III",
+    "sp8093": "NASA SP-8093, Solid rocket motor internal insulation, 1976, tables I and II",
+    "cr72080": "NASA CR-72080, table I: properties of the phenolics against temperature",
+    "sandia": "Sandia National Laboratories, report on the heating of carbon/epoxy (OSTI 2430002)",
+    "producer": "Data of a producer or a dealer, as a search result gives them",
+    "asm": "Copies of the ASM handbook values, as a search result gives them"
+  },
+  "materials": {
+    "D6AC (AMS 6431)": {
+      "k": ["none", "", "a dealer gives 30 with no unit: 52 if it is Btu/h·ft·°F. 4340 has 37.5 (read). The case behind insulation does not feel it"],
+      "cp": ["none", "sa508", "the value of the class, not of this steel: SA 508 has 461 at 21 °C, 486 at 50 °C, 519 at 150 °C. A dealer gives 486 for D6AC (search)"],
+      "rho": ["read", "carpenter", "7870"]
+    },
+    "Maraging 18Ni-250": {
+      "k": ["search", "producer", "25.3 at 20 °C"], "cp": ["search", "producer", "440 to 460 at 20 °C"], "rho": ["read", "carpenter", "0.290 lb/in³: 8030"]
+    },
+    "300M": {
+      "k": ["read", "carpenter", "37.49, no temperature given"], "cp": ["read", "carpenter", "448, no temperature given; 4340 the same"], "rho": ["read", "carpenter", "7840"]
+    },
+    "HP 9-4-30": {
+      "k": ["none", "", ""], "cp": ["none", "sa508", "the value of low-alloy steel, not of this steel"], "rho": ["read", "carpenter", "0.28 lb/in³, written as 7760: the figure in pounds is rounded. Another producer gives 7670 to 7860 (search)"]
+    },
+    "15CDV6 (1.7734)": {
+      "k": ["search", "producer", "46 at 20 °C"], "cp": ["none", "sa508", "the value of low-alloy steel, not of this steel"], "rho": ["none", "", "typical"]
+    },
+    "4130 (25CrMo4)": {
+      "k": ["search", "asm", "42.7 at 100 °C, 40.7 at 300 °C"], "cp": ["search", "asm", "477 from 50 to 100 °C, 523 from 150 to 200 °C"], "rho": ["none", "", "typical; 4340 has 7840 (read)"]
+    },
+    "17-4PH (H1025)": {
+      "k": ["read", "armco", "17.9 at 149 °C, 19.5 at 260 °C"], "cp": ["read", "armco", "460 from 0 to 100 °C; Carpenter has 419"], "rho": ["read", "armco", "7780 to 7820, by the condition"]
+    },
+    "Ti-6Al-4V (Gr 5)": {
+      "k": ["read", "nasati", "figure 9.21: about 7 at 60 °C, 8.6 at 200 °C; SNP-HDBK-0008 has 7.56 at 77 °C"], "cp": ["read", "snp", "536 at 22 °C, 574 at 127 °C, 622 at 327 °C; producers give 526 at 20 °C (search)"], "rho": ["read", "nasati", "4424"]
+    },
+    "Ti-6Al-4V (STA)": {
+      "k": ["read", "nasati", "of the annealed bar, figure 9.21: about 7 at 60 °C"], "cp": ["read", "snp", "536 at 22 °C; producers give 526 at 20 °C (search)"], "rho": ["read", "nasati", "4424"]
+    },
+    "Al 7075-T6": {
+      "k": ["read", "nasa7075", "0.31 cal/cm·s·°C at 25 °C: 130, T6"], "cp": ["read", "snp", "840 at 20 °C, 904 at 100 °C; the NASA handbook has 960 at 100 °C"], "rho": ["read", "nasa7075", "2800"]
+    },
+    "Al 7068-T6511": {
+      "k": ["none", "", "three tables on the web give 190 (search), far above 7075 and perhaps all copies of one another. The sheet of the producer cannot be opened"], "cp": ["none", "", "the value of the family; a dealer gives 1050 at 100 °C (search)"], "rho": ["search", "producer", "2850"]
+    },
+    "Al 2219-T87": {
+      "k": ["read", "nasa2219", "0.30 cal/cm·s·°C at 25 °C: 126, T87, “only nominal”; the Aluminum Association has 121 (search)"], "cp": ["read", "kaiser", "864"], "rho": ["read", "nasa2219", "2840"]
+    },
+    "Al-Li 2195": {
+      "k": ["none", "", "a table on the web gives 130 (search)"], "cp": ["search", "producer", "900"], "rho": ["none", "", "typical"]
+    },
+    "Al 6061-T6": {
+      "k": ["read", "kaiser", "167 at 20 °C, T6"], "cp": ["read", "kaiser", "896 at 100 °C"], "rho": ["read", "kaiser", "2700"]
+    },
+    "Al 6082-T6": {
+      "k": ["search", "producer", "170 and 180"], "cp": ["search", "producer", "896 to 900"], "rho": ["search", "producer", "2710"]
+    },
+    "Mg ZK60A-T5": {
+      "k": ["search", "producer", "120 to 123 at 20 °C"], "cp": ["search", "producer", "960 to 1026"], "rho": ["search", "producer", "1830"]
+    },
+    "Inconel 718": {
+      "k": ["read", "nasa718", "figure 9.21: 11.2 at 21 °C"], "cp": ["read", "nasa718", "0.104 cal/g·°C: 435; SNP-HDBK-0008 has 420 at 22 °C"], "rho": ["read", "nasa718", "8180 annealed, 8210 aged"]
+    },
+    "Carbon/epoxy, filament-wound case (hoop)": {
+      "k": ["read", "sandia", "through the thickness 0.1 to 0.6 in that model; our 0.8 is above it. The wall does not feel it"], "cp": ["read", "sandia", "about 1200 for a warm wall; ours is for a cold one"], "rho": ["none", "", "worked out from fibre and resin at 60% fibre"]
+    },
+    "AS4/5250-3 carbon/BMI UD tape (0°)": {
+      "k": ["none", "", "GAME: as the carbon/epoxy"], "cp": ["none", "", "GAME: as the carbon/epoxy"], "rho": ["none", "", "typical"]
+    },
+    "Aramid/epoxy (Kevlar)": {
+      "k": ["none", "", "typical"], "cp": ["none", "", "GAME"], "rho": ["none", "", "worked out from fibre and resin at 60% fibre"]
+    },
+    "S-glass/epoxy": {
+      "k": ["none", "", "GAME, through the thickness"], "cp": ["none", "", "GAME"], "rho": ["none", "", "worked out from fibre and resin at 60% fibre"]
+    },
+    "EPDM insulation (aramid filled)": {
+      "k": ["search", "producer", "0.19 at 25 °C in a patent; EPDM filled with asbestos has 0.242 (SP-8093, read)"], "cp": ["none", "", "EPDM filled with asbestos has 1674 (SP-8093, read)"], "rho": ["search", "producer", "1163 in a patent"]
+    },
+    "EPDM insulation (carbon-fibre filled)": {
+      "k": ["none", "", ""], "cp": ["none", "", ""], "rho": ["none", "", ""]
+    },
+    "NBR insulation (silica filled)": {
+      "k": ["read", "sp8093", "0.13 Btu/ft·h·°F: 0.225"], "cp": ["read", "sp8093", "0.40 Btu/lb·°F: 1675"], "rho": ["read", "sp8093", "76.1 lb/ft³: 1219"]
+    },
+    "Silicone insulation (silica filled)": {
+      "k": ["search", "producer", "0.35 for a trowelled grade"], "cp": ["search", "producer", "1260"], "rho": ["search", "producer", "1430 to 1530"]
+    },
+    "Cork phenolic (Norcoat type)": {
+      "k": ["search", "producer", "0.07 for a similar cork"], "cp": ["none", "", "GAME; a similar cork has 2100 (search)"], "rho": ["search", "producer", "448 to 512"]
+    },
+    "Tufnol Carp cotton/phenolic (PF CC 305)": {
+      "k": ["search", "producer", "0.37"], "cp": ["search", "producer", "1500"], "rho": ["search", "producer", "1360"]
+    },
+    "Bulk graphite (ATJ / POCO)": {
+      "k": ["read", "sp8115", "121 along and 69 across the grain, cold; 95 is the mean"], "cp": ["none", "", "the value at 20 °C, not confirmed: SP-8115 has 1046 cold and 2512 at 2,204 °C (read). The wear at the throat is worked out with 1720, the mean of a hot wall"], "rho": ["read", "sp8115", "1750"]
+    },
+    "Graphite SIGRAFINE R4550 (isostatic)": {
+      "k": ["search", "producer", "105"], "cp": ["none", "", "GAME: as the bulk graphite"], "rho": ["search", "producer", "1830"]
+    },
+    "Carbon-carbon (2D / 3D)": {
+      "k": ["search", "producer", "2 to 21 through and 10 to 233 in the plane (NASA TM-4787); SP-8115 has 31 and 14 for a light one (read)"], "cp": ["read", "sp8115", "1298 cold, 2261 hot"], "rho": ["none", "", "typical of a dense one; the one of SP-8115 has 1450"]
+    },
+    "Pyrolytic graphite (plate, a direction)": {
+      "k": ["read", "sp8115", "in the plane of the washers: 346 cold and 69 at 2,204 °C. Ours, 199, is the one at 538 °C"], "cp": ["none", "", "GAME: as the bulk graphite at 20 °C; SP-8115 has 921"], "rho": ["read", "sp8115", "2200"]
+    },
+    "Tungsten (pure, wrought)": {
+      "k": ["read", "snp", "175 at 27 °C"], "cp": ["read", "snp", "133 at 27 °C"], "rho": ["read", "snp", "19250"]
+    },
+    "Tungsten-copper (W-10Cu, infiltrated)": {
+      "k": ["none", "", ""], "cp": ["none", "", "GAME: from the shares of the two metals"], "rho": ["search", "producer", "17000"]
+    },
+    "Molybdenum (pure, stress relieved)": {
+      "k": ["read", "snp", "138 at 27 °C"], "cp": ["read", "snp", "249 at 27 °C"], "rho": ["read", "snp", "10220"]
+    },
+    "Carbon phenolic (ablative)": {
+      "k": ["read", "sp8115", "0.83 across the plies, cold; CR-72080 has 0.87 at 21 °C and more in the char"], "cp": ["read", "cr72080", "879 at 21 °C, 1507 from 171 °C, 2026 at 838 °C: ours is the mean of a warm wall"], "rho": ["read", "sp8115", "1430; CR-72080 has 1432"]
+    },
+    "Silica phenolic (ablative)": {
+      "k": ["read", "sp8115", "0.52 across the plies, 0.61 along them, cold; CR-72080 has 0.47"], "cp": ["read", "sp8115", "1005 cold, 1256 at 399 °C: ours is the mean of a warm wall"], "rho": ["read", "sp8115", "1750; an acceptance range is 1700 to 1760 (SP-8124)"]
+    },
+    "Glass phenolic (ablative)": {
+      "k": ["read", "sp8115", "glass cloth 0.28 along the plies, cold, none given across; SP-8093 has 0.26"], "cp": ["read", "sp8115", "921 cold; SP-8093 has 963"], "rho": ["read", "sp8115", "1940; SP-8093 has 1870"]
+    }
+  }
+}

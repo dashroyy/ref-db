@@ -68,6 +68,8 @@ export const bartz = (p: number, throatD: number, P: Gas = GAME_PROPELLANT) => t
 export interface Layer { m: Solid; t: number; n?: number } // t: mm; n: cells
 /** Whole cells for each layer. Without a number of its own a layer gets its share of `cells`. */
 const cellsOf = (layers: Layer[], cells: number) => { const total = layers.reduce((s, l) => s + l.t, 0); return layers.map((l) => l.n ?? Math.max(3, Math.round((cells * l.t) / total))); };
+/** J/kg·K for every 10 °C from −60 °C, out of the points of a curve. Outside them the end value goes on. */
+const GAPS = 100, tables = new WeakMap<object, Float64Array>(), tableOf = (c: [number, number][]) => { let v = tables.get(c); if (!v) tables.set(c, (v = Float64Array.from({ length: GAPS + 1 }, (_, i) => { const T = 10 * i - 60; let j = 1; while (j < c.length - 1 && T > c[j][0]) j++; const [a, b] = [c[j - 1], c[j]]; return a[1] + Math.min(1, Math.max(0, (T - a[0]) / (b[0] - a[0]))) * (b[1] - a[1]); }))); return v; };
 /**
  * March the temperatures through a wall, from the hot face to the back. Every layer has cells of its own, so a node sits on
  * every boundary. The steps are implicit. `wear` (mm/s) takes the surface of the first layer away: its nodes move with it and
@@ -76,15 +78,26 @@ const cellsOf = (layers: Layer[], cells: number) => { const total = layers.reduc
  * With a radius `r0` (mm) of the hot face the wall is the ring round it: ρc ∂T/∂t = (1/r) ∂/∂r (k r ∂T/∂r). Everything counts for
  * each m² of hot face, so a conductance, a heat capacity and the film outside grow with the area there, r ÷ r0. Without a radius
  * the wall is flat. Only a flat wall may wear.
+ *
+ * A material behind the first may have a heat capacity that goes with its temperature (`warm` in stock.ts). Each node then has the value at the temperature that it will have halfway through the step, if it goes on as in the step before. The
+ * conductivity stays one number: that of a case metal can be a fifth higher or lower and the case moves by 0.14 °C at most, because the insulation in front of it holds back a hundred times as much.
  */
 function march(layers: Layer[], cells: number[], times: number[], hGas: (t: number) => number, t0: number, emissivity: number | ((T: number) => number), flame: number, wear: (t: number) => number, each: (T: Float64Array, worn: number, s: number) => void, r0 = 0) {
   const n = cells.reduce((a, b) => a + b, 1), k0 = cells[0], rc = layers[0].m.rho * layers[0].m.cp, L0 = layers[0].t / 1000, G = new Float64Array(n), C0 = new Float64Array(n), C1 = new Float64Array(n), T = new Float64Array(n).fill(t0), c = new Float64Array(n), d = new Float64Array(n);
   const bend = r0 > 0 ? 1000 / r0 : 0, area = (x: number) => 1 + bend * x; let at = 0, x = 0; // area at a depth x (m), against the hot face. The half of a cell from a to b holds (b² − a²) ÷ 2 r0 = (b − a) × the area at its middle
-  layers.forEach(({ m, t }, j) => { const dx = t / 1000 / cells[j], C = j ? C1 : C0; for (let q = 0; q < cells[j]; q++, at++, x += dx) { G[at] = (m.k / dx) * area(x + dx / 2); C[at] += ((m.rho * m.cp * dx) / 2) * area(x + dx / 4); C[at + 1] += ((m.rho * m.cp * dx) / 2) * area(x + (3 * dx) / 4); } });
+  const warm: { from: number; to: number; w: Float64Array; cp: Float64Array }[] = []; let base = C1, was1 = T, ago = 0; // w: kg/m² that a node of such a layer stands for
+  layers.forEach(({ m, t }, j) => { const dx = t / 1000 / cells[j], hot = j > 0 && m.warm; if (hot) { const w = new Float64Array(cells[j] + 1); for (let q = 0, z = x; q < cells[j]; q++, z += dx) { w[q] += ((m.rho * dx) / 2) * area(z + dx / 4); w[q + 1] += ((m.rho * dx) / 2) * area(z + (3 * dx) / 4); } warm.push({ from: at, to: at + cells[j], w, cp: tableOf(hot) }); }
+    const C = j ? C1 : C0, cp = hot ? 0 : m.cp; for (let q = 0; q < cells[j]; q++, at++, x += dx) { G[at] = (m.k / dx) * area(x + dx / 2); C[at] += ((m.rho * cp * dx) / 2) * area(x + dx / 4); C[at + 1] += ((m.rho * cp * dx) / 2) * area(x + (3 * dx) / 4); } });
+  if (warm.length) { base = C1.slice(); was1 = T.slice(); }
   let gone = 0; each(T, 0, 0);
   for (let s = 1; s < times.length; s++) {
     const dt = times[s] - times[s - 1], mid = (times[s] + times[s - 1]) / 2, h = hGas(mid), hot = h > 0 ? h : H_STILL, Tg = h > 0 ? flame : T_AIR, a = T[n - 1] + 273, b0 = T_AIR + 273, out = area(x) * (H_AIR + (typeof emissivity === 'number' ? emissivity : emissivity(T[n - 1])) * 5.67e-8 * (a * a + b0 * b0) * (a + b0)); // air and radiation outside
     const was = 1 - gone / L0; gone = Math.min(0.97 * L0, gone + (h > 0 ? (wear(mid) / 1000) * dt : 0)); const left = 1 - gone / L0, sweep = (rc * L0 * (was - left)) / dt; // the moving nodes carry heat with them
+    if (warm.length) { // the capacity for this step
+      const on = ago > 0 ? dt / (2 * ago) : 0; ago = dt; C1.set(base);
+      for (const { from, to, w, cp } of warm) for (let i = from; i <= to; i++) { const v = Math.min(GAPS - 1e-6, Math.max(0, (T[i] + on * (T[i] - was1[i]) + 60) / 10)), a = Math.floor(v); C1[i] += w[i - from] * (cp[a] + (v - a) * (cp[a + 1] - cp[a])); }
+      was1.set(T);
+    }
     const per = 1 / dt, thin = 1 / left; let gl = 0, wl = 0;
     // Where the nodes move faster than heat crosses a cell, the heat between two of them comes from the deeper, colder one alone (`max`): with both in equal parts the values would swing below the start.
     for (let i = 0; i < n; i++) { // solved by elimination
@@ -250,6 +263,8 @@ export interface Station { ratio: number; layers: Layer[]; r?: number; throat?: 
  * The metal of the closure behind the throat insert and its sleeve, °C: when the burn ends, and at its hottest, `when` s from ignition. It is read at a
  * node inside the metal, so the steep step through the sleeve beside it never mixes in. `at` gives it at any time, for a sensor. For information only:
  * the model is one-dimensional, and nothing loads this metal when it is hot. Heat that runs along the closure is left out, so it reads on the high side.
+ * An insert has its values at 20 °C here, and not the mean of a hot wall (`hot` in stock.ts) that the wear at the throat is worked out with. With those the metal reads 20 to 50 °C lower in the ready motors, and the graphite 12 mm deep up to 940 °C lower
+ * as the burn ends. The char of a phenolic conducts more than the one number that it has: with the values of NASA CR-72080 the metal reads higher by as much or more. So neither is taken in without the other.
  * `rising`: as for a Spot.
  */
 export interface ThroatMetal { end: number; peak: number; when: number; rising: boolean; at(t: number): number }
