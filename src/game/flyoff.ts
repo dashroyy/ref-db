@@ -10,7 +10,7 @@ import { AWARDS } from '../lib/game/awards.ts';
 import { codeOf, readShared } from '../lib/game/community.ts';
 import { sayWhy } from '../lib/game/contractwords.ts';
 import { pounds, sayWeek } from '../lib/game/company.ts';
-import { FIELD, FLYOFF_KEY, PRIZES, asksOf, check, checkSteps, classOf, endOf, enterKey, entryNow, fieldOf, firmsOf, metres, nth, owed, planOf, prizesOf, ranked, readFlight, readListing, readStore, rewardOf, rivalRows, rivalSteps, sayClass, sayStanding, seenFinal, sentRows, settle, stageOf, standingIn, starterOf, storeText, taken, unsent, weekAt, weekBefore, withEntry, withPlan, type Checked, type Final, type FlyClass, type Flight, type Placed, type Row, type Store } from '../lib/game/flyoff.ts';
+import { FIELD, FLYOFF_KEY, PRIZES, asksOf, check, checkSteps, classOf, endOf, enterKey, entryNow, fieldOf, firmsOf, mayHave, metres, nth, owed, planOf, prizesOf, ranked, readFlight, readListing, readStore, rewardOf, rivalRows, rivalSteps, sayClass, sayStanding, seenFinal, sending, sentRows, settle, stageOf, standingIn, starterOf, storeText, taken, unsent, weekAt, weekBefore, withEntry, withPlan, type Checked, type Final, type FlyClass, type Flight, type Placed, type Row, type Store } from '../lib/game/flyoff.ts';
 import { sayReport, sayRow } from '../lib/game/raceshow.ts';
 import { paintsOf, readMark, type Mark } from '../lib/game/mark.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
@@ -142,7 +142,7 @@ export function makeFlyoff(hooks: FlyHooks) {
   // ---- the turn of the week: a final that is owed is settled once, and a notice offers its cut scene ----
   let settling = false; const settleOwed = async () => {
     const week = owed(store(), now()), e = store().entry; if (!week || !e || settling) return; settling = true;
-    try { const c = await companies(week, e.code, e.at, true); if (!c.reached && e.sent) return; /* the service has the entry, and cannot be asked now: later */ if (!c.final) return;
+    try { const c = await companies(week, e.code, e.at, true); if (!c.reached && mayHave(e)) return; /* the service has the entry, and cannot be asked now: later */ if (!c.final) return;
       const seed = !hasRace(week) ? undefined : c.seed ?? (c.reached && on && !shut ? undefined : newSeed()); // the service has drawn the luck for everybody; without one, this browser does, once: what is settled stays
       await new Promise<void>((done) => fieldNow(week, c.rows, (paper) => { const all = seed ? raceField(week, paper, seed).all : paper, next = settle(store(), week, all, now(), seed, c.count); if (next !== mem) { keep(next); listing = null; note(next.finals.find((f) => f.week === week)!); paint(); } done(); })); } finally { settling = false; }
   };
@@ -158,11 +158,11 @@ export function makeFlyoff(hooks: FlyHooks) {
   // ---- entering ----
   const say = (t: string, wrong = false) => { said = t; bad = wrong; paint(); };
   /** Sends the entry of this browser, if the service does not have it yet, and again by itself after longer and longer waits if the service could not take it now. True if the field has changed. */
-  let tries = 0, retry: ReturnType<typeof setTimeout> | undefined, sending: Promise<unknown> = Promise.resolve(); const send = (): Promise<boolean> => { const mine = sending.then(sendNow); sending = mine.catch(() => {}); return mine; }; // one after the other: of two plans that are chosen quickly the last one counts
+  let tries = 0, retry: ReturnType<typeof setTimeout> | undefined, turn: Promise<unknown> = Promise.resolve(); const send = (): Promise<boolean> => { const mine = turn.then(sendNow); turn = mine.catch(() => {}); return mine; }; // one after the other: of two plans that are chosen quickly the last one counts
   const sendNow = async (): Promise<boolean> => {
     clearTimeout(retry);
     const e = entryNow(store(), now()); if (!on || shut || !e || !unsent(e)) return false; const c = hooks.company();
-    try { const a = await ask<{ plan?: unknown }>('flyoff', { token: key(), v: GENERATOR, week: e.week, name: c.name, mark: c.mark, code: e.code, plan: planOf(e), ...(hooks.table() ? { table: hooks.table() } : {}) }); keep(taken(store(), e, a.plan)); listing = null; tries = 0; return true; }
+    keep(sending(store(), e)); try { const a = await ask<{ plan?: unknown }>('flyoff', { token: key(), v: GENERATOR, week: e.week, name: c.name, mark: c.mark, code: e.code, plan: planOf(e), ...(hooks.table() ? { table: hooks.table() } : {}) }); keep(taken(store(), e, a.plan)); listing = null; tries = 0; return true; }
     catch (err) { const no = err as No; if (no.shut) { shut = true; return false; } if (!no.never && !no.looks) retry = setTimeout(() => void send().then((done) => { if (done) { say(''); paint(); } }), pause(++tries)); say(e.sent ? no.message /* only the plan has not arrived */ : no.looks ? `${no.message} The button “Name and logo” is at the top of the Contracts window. Until then your motor flies against the rivals alone.` : no.never ? `${no.message} It flies against the rivals alone.` : `${no.message} Your motor is kept here, and the game sends it again by itself.`, true); return false; }
   };
   /** The motor on the bench against the class, line by line. It takes a moment, in small steps. */
@@ -175,7 +175,7 @@ export function makeFlyoff(hooks: FlyHooks) {
   };
   /** Another plan: it needs no new check. It is sent a moment later, so that somebody who looks at all four sends one. */
   let soon: ReturnType<typeof setTimeout> | undefined; const choose = (p: PlanKey) => { if (!entryNow(store(), now())) { draft = p; paint(); return; } keep(withPlan(store(), p, now())); tally('flyoff-plan'); if (said && bad) said = ''; paint(); clearTimeout(soon); soon = setTimeout(() => void send().then((done) => { if (done) paint(); }), 1500); };
-  const withdraw = async () => { const e = entryNow(store(), now()); if (!e) return; draft = planOf(e); keep({ ...store(), entry: null }); listing = null; say('Your motor is out of the fly-off. You can enter another one until Sunday night.'); if (on && !shut && e.sent) { tries = 0; await takeBack(); } };
+  const withdraw = async () => { const e = entryNow(store(), now()); if (!e) return; draft = planOf(e); keep({ ...store(), entry: null }); listing = null; say('Your motor is out of the fly-off. You can enter another one until Sunday night.'); if (on && !shut && mayHave(e)) { tries = 0; await takeBack(); } };
   /** The service is told too, again and again if it must be, unless another motor has been entered meanwhile. */
   const takeBack = async (): Promise<void> => { clearTimeout(retry); if (entryNow(store(), now())) return; try { await ask('flyoff', { token: key(), off: true }); tries = 0; } catch { retry = setTimeout(() => void takeBack(), pause(++tries)); } };
   const starter = () => { const c = classOf(weekAt(now())); busy = 'starter'; paint(); setTimeout(() => { const d = starterOf(c); busy = ''; if (d) { hooks.open({ ...d, name: `Fly-off ${c.od}` }, `A plain motor for this week’s fly-off: ${c.od} mm, at most ${c.length.toLocaleString('en-GB')} mm and ${c.mass} kg. Make it fly higher.`); seen = null; } else say('No motor could be drawn up. Set the case diameter in the sandbox yourself.', true); paint(); }, 30); };

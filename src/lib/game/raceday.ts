@@ -71,8 +71,8 @@ export const MOST = { one: 0.11, all: 0.25 };
 const DAY = 864e5;
 /** The forecasts that a week can have, in % for calm, breezy, gusty. */
 const FORECASTS: [number, number, number][] = [[70, 20, 10], [50, 35, 15], [45, 10, 45], [30, 50, 20], [20, 50, 30], [15, 35, 50], [10, 20, 70]];
-/** How likely each weather is in a week: shares that make 1. The same for everybody, from its Monday on. */
-export function forecastOf(week: string): { share: Record<Weather, number> } { const f = FORECASTS[Math.floor(stream(Math.round(Date.parse(week) / DAY), 2027, 41)() * FORECASTS.length)]; return { share: { calm: f[0] / 100, breezy: f[1] / 100, gusty: f[2] / 100 } }; }
+/** How likely each weather is in a week: shares that make 1. The same for everybody, from its Monday on. The last number only picks the series: with this one the first weeks leave the choice of a plan open. */
+export function forecastOf(week: string): { share: Record<Weather, number> } { const f = FORECASTS[Math.floor(stream(Math.round(Date.parse(week) / DAY), 2027, 909)() * FORECASTS.length)]; return { share: { calm: f[0] / 100, breezy: f[1] / 100, gusty: f[2] / 100 } }; }
 const hashOf = (s: string) => { let v = 2166136261; for (let i = 0; i < s.length; i++) v = Math.imul(v ^ s.charCodeAt(i), 16777619) >>> 0; return v; };
 /** An own stream of numbers for each rocket of a race: so its luck depends on nobody else. */
 const luckOf = (seed: string, ...k: string[]) => stream(hashOf(seed), hashOf(`${seed} 2`), ...k.map(hashOf));
