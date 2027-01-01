@@ -18,12 +18,28 @@ import '@fontsource/cinzel/700.css';
 import '@fontsource/yellowtail/400.css';
 import Count from '../../components/Count.astro';
 const site = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+// what a shared link shows, with the address in full, because the apps that draw the card do not know the page it stands on. scripts/share-pictures.cjs makes the picture
+const abs = (path: string) => new URL(`${site}${path}`, Astro.site ?? Astro.url).href, title = 'Rocket Engineer Simulator';
+const about = 'A free 3D game in your browser. Design a solid rocket motor, have it made, and fire it on the test stand. Then see whether the customer takes it.';
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Rocket Engineer Simulator</title>
+    <title>{title}</title>
+    <meta name="description" content={about} />
+    <link rel="icon" type="image/svg+xml" href={`${site}favicon.svg`} />
+    <link rel="canonical" href={abs('game/')} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={about} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={abs('game/')} />
+    <meta property="og:site_name" content="REF·DB" />
+    <meta property="og:image" content={abs('share/game.jpg')} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A solid rocket motor fires on its test stand at night" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="claude:search" content="Rocket Engineer Simulator, a 3D solid rocket motor design game. A person takes short lessons, designs a motor against a contract or in a sandbox, with its size, case, materials and propellant, studies its burn map, flow, throat wear and heat in a dark studio, then fires it on a test range by night, dusk or day, with infrared and ultraviolet cameras. Dark, CAD-style panels." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
