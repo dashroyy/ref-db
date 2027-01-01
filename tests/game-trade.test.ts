@@ -64,3 +64,9 @@ test('who misses lines check after check is led to the design helper, once, and 
   // the second contract of the campaign is such a place: no row comes near the push at its start
   const m = missionOf('c-2')!, f = adviceFor(m.draft, m.order, 'boost'); assert.deepEqual([f.list.length, f.near], [0, null]);
 });
+test('a link to a contract of the campaign starts the game: what the bench makes only later is not touched while the page reads its address', () => {
+  // such a contract is there at once, so bring() runs inside makePanel, at the line that reads the address. Everything that is declared below that line may only be used once the page has begun: the first page of a link like #c=c-2 was an error and no game
+  const s = readFileSync(new URL('../src/game/panel.ts', import.meta.url), 'utf8'), at_ = s.indexOf('linked(); addEventListener(\'hashchange\''), from = s.indexOf('const bring = ('), body = s.slice(from, s.indexOf('const take = (', from)); assert.ok(at_ > from && from > 0);
+  const later = new Set<string>(); for (const m of s.slice(at_).matchAll(/^ {2}(?:const|let) (.*)$/gm)) for (const q of m[1].matchAll(/(?:^|, )([a-zA-Z_]\w*)(?:: [^=]+)? = /g)) later.add(q[1]);
+  for (const k of ['adviser', 'came', 'joinedUp', 'offered']) assert.ok(later.has(k), k); const free = body.replace(/if \(begun\) \{[^}]*\}/, ''); for (const k of ['adviser', 'came', 'joinedUp', 'offered']) assert.doesNotMatch(free, new RegExp(`\\b${k}\\b`), k); assert.match(body, /if \(begun\) \{ adviser\.shut\(\);/);
+});
