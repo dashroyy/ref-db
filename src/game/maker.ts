@@ -7,8 +7,9 @@ import type { Room } from '../lib/game/livery.ts';
 import { troubles } from '../lib/game/lockup.ts';
 import { AWARDS_KEY, openedBy, opensOf, readHeld } from '../lib/game/awards.ts';
 import { PAIRS } from '../lib/game/flyoff.ts';
-import { STEP_PAIRS, earnedBy, giftsOf } from '../lib/game/gifts.ts';
+import { STEP_PAIRS, earnedBy, looksOf } from '../lib/game/gifts.ts';
 import { CAREER_KEY, readCareer } from '../lib/game/career.ts';
+import { COMPANY_KEY, readCompany } from '../lib/game/company.ts';
 import { CAMPAIGN_KEY, withCampaign } from '../lib/game/campaign.ts';
 import { DUOS, FACES, FILLS, INKS, LAYS, NAMES, PANEL, PAPER, RIMS, SHAPES, SIZE, TAG, TRIMS, TURN, WAY, WEARS, nearest, paintOf, paintsOf, readMark, sameMark, wonRim, type Mark, type RimKey } from '../lib/game/mark.ts';
 import { LONGEST, cleanLetters, cleanName, lettersOf } from '../lib/game/naming.ts';
@@ -99,7 +100,7 @@ export function makeMaker(o: MakerHooks): { form: HTMLElement; shown(): void } {
   const pairFace = (one: string, two: string) => { const i = h('i', {}); i.style.background = `linear-gradient(105deg, ${one} 58%, ${two} 58.5%)`; return i; }, pairKeys = Object.keys(PAIRS), wonPairs = cells('colours', 'won', pairKeys.map((k) => ({ name: PAIRS[k].name, v: k, face: pairFace(PAIRS[k].one, PAIRS[k].two) })), (k) => m.hex === PAIRS[k].one && m.hex2 === PAIRS[k].two, (k) => { const q = PAIRS[k]; if (!locked('colours', k)) change({ hex: q.one, hue: nearest(q.one), hex2: q.two, two: nearest(q.two) }); });
   wonPairs.forEach((e, i) => { const k = pairKeys[i]; if (locked('colours', k)) lock(e, `${PAIRS[k].name}. Locked. ${wonHow('colours', k)}`); });
   // what rank and size have opened (gifts.ts): worked out from the career each time, so a rank that is there already has its colours
-  const given = (() => { try { return giftsOf(withCampaign(readCareer(localStorage.getItem(CAREER_KEY)), readCareer(localStorage.getItem(CAMPAIGN_KEY)))).map((g) => g.key); } catch { return [] as string[]; } })(), stepKeys = Object.keys(STEP_PAIRS), nextStep = stepKeys.find((k) => !given.includes(k)) ?? '';
+  const given = (() => { try { return looksOf(withCampaign(readCareer(localStorage.getItem(CAREER_KEY)), readCareer(localStorage.getItem(CAMPAIGN_KEY))), readCompany(localStorage.getItem(COMPANY_KEY))); } catch { return [] as string[]; } })(), stepKeys = Object.keys(STEP_PAIRS), nextStep = stepKeys.find((k) => !given.includes(k)) ?? '';
   const stepPairs = cells('colours', 'step', stepKeys.map((k) => ({ name: STEP_PAIRS[k].name, v: k, face: pairFace(STEP_PAIRS[k].one, STEP_PAIRS[k].two) })), (k) => m.hex === STEP_PAIRS[k].one && m.hex2 === STEP_PAIRS[k].two, (k) => { const q = STEP_PAIRS[k]; if (given.includes(k)) change({ hex: q.one, hue: nearest(q.one), hex2: q.two, two: nearest(q.two) }); });
   stepPairs.forEach((e, i) => { const k = stepKeys[i]; if (!given.includes(k)) lock(e, `${STEP_PAIRS[k].name}. Locked. ${earnedBy(k)}`); });
   const inks = INKS.map((i) => ({ name: i.name, v: i.hue as number | undefined })), warn = h('p', { className: 'mk-warn', role: 'status' }); sync.colours.push(() => { warn.textContent = troubles(m).join(' '); warn.hidden = !warn.textContent; });

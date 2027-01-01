@@ -3,10 +3,11 @@
 //
 //   STEP_PAIRS            the pairs of colours: the first and the second colour of a logo, #rrggbb (as PAIRS of flyoff.ts, which the winners of a fly-off open)
 //   giftsOf(career)       all that the ranks and the sizes reached so far have opened
+//   looksOf(career, company)  the keys of these, and of what was won before a bankruptcy: nothing that was won is lost
 //   rankGift, sizeGift    the gift of one step, or null for the first rank and the first size
 //   sayGift, earnedBy     the sentence for the report of the delivery that reached the step, and the one beside a lock in the logo maker
 import { RANKS, rankOf, type Career } from './career.ts';
-import { SIZES, growthOf } from './company.ts';
+import { SIZES, growthOf, type Company } from './company.ts';
 
 /** `kind`: what it is for the logo maker, as Opens of awards.ts. `key`: of STEP_PAIRS. */
 export interface Gift { kind: 'colours'; key: string; name: string }
@@ -21,6 +22,8 @@ const gift = (key: string): Gift | null => (key && STEP_PAIRS[key] ? { kind: 'co
 export const rankGift = (index: number): Gift | null => gift(BY_RANK[index] ?? ''), sizeGift = (index: number): Gift | null => gift(BY_SIZE[index] ?? '');
 /** All that this career has opened: the gifts of every rank and every size up to the ones it has. */
 export function giftsOf(c: Career): Gift[] { const r = rankOf(c).index, s = growthOf(c).index; return [...BY_RANK.slice(0, r + 1), ...BY_SIZE.slice(0, s + 1)].flatMap((k) => gift(k) ?? []); }
+/** The keys of all that is open for this company: the gifts of its career, and those that it had won before a bankruptcy. */
+export const looksOf = (c: Career, co: Pick<Company, 'looks'> | null): string[] => [...new Set([...giftsOf(c).map((g) => g.key), ...(co?.looks ?? [])])];
 /** One sentence for the report of the delivery that reached a step. */
 export const sayGift = (g: Gift) => `It opens the colours “${g.name}” in the logo maker.`;
 /** How a pair is earned, for the words beside its lock. */

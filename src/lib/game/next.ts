@@ -13,7 +13,7 @@
 
 import { stagesOf } from './campaign.ts';
 import { dayOf, newCareer, rankOf, record, streakOn, type Career, type Done } from './career.ts';
-import { STANDINGS, booksOf, growthOf, netOf, pounds, standingOf, weekOf, type Money } from './company.ts';
+import { CAPITAL, STANDINGS, booksOf, growthOf, netOf, pounds, sayMore, standingOf, weekOf, type Money } from './company.ts';
 import { CONTRACT, type Order } from './contract.ts';
 import { LESSONS, type Lesson } from './lessons.ts';
 import type { Cause } from './make.ts';
@@ -76,18 +76,18 @@ const low = (s: string) => s[0].toLowerCase() + s.slice(1), better = (a: Medal, 
  * Only what is new is told: a second gold medal is no news, and neither is a customer who thinks the same as before.
  */
 export const momentsOf = (before: Career, after: Career, r: Done | null, money: Money, shop?: Till): Moment[] => (r ? allOf(before, after, r, money, shop).slice(0, MOST_MOMENTS) : []);
-/** The workshop, as far as a delivery cares: `deals`: how many machines were ever bought or sold. `cheapest`: the price of the cheapest machine, £. */
-export interface Till { deals: number; cheapest: number }
+/** The workshop, as far as a delivery cares: `deals`: how many machines were ever bought or sold. `cheapest`: the price of the cheapest machine, £. `other`: what is in hand beside the starting capital and the contracts, £: prize money, less what was bought. */
+export interface Till { deals: number; cheapest: number; other?: number }
 function allOf(before: Career, after: Career, r: Done, money: Pick<Money, 'lost' | 'qty'> & Partial<Money>, shop?: Till): Moment[] {
   const out: Moment[] = [], who = { customer: r.customer }, name = nameOf(r.customer), a = standingOf(before, r.customer as CustomerKey), b = standingOf(after, r.customer as CustomerKey), medals = before.done.map((q) => q.medal), say = MEDALS.find((m) => m.key === r.medal)!.name.toLowerCase();
-  const stages = stagesOf(after), all = stages.every((s) => s.done) && !stagesOf(before).every((s) => s.done), size = growthOf(after), rank = rankOf(after), net = money.bill ? netOf(money as Money) : 0, earned = (c: Career) => c.done.some((q) => q.money && netOf(q.money) > 0), sum = booksOf(after).result, were = booksOf(before);
+  const stages = stagesOf(after), all = stages.every((s) => s.done) && !stagesOf(before).every((s) => s.done), size = growthOf(after), rank = rankOf(after), net = money.bill ? netOf(money as Money) : 0, earned = (c: Career) => c.done.some((q) => q.money && netOf(q.money) > 0), other = CAPITAL + (shop?.other ?? 0), sum = booksOf(after).result + other, were = booksOf(before).result + other; // the money in hand, with this delivery and before it
   if (all) out.push({ key: 'campaign', head: 'The campaign is complete.', text: 'All nine contracts are delivered. Each keeps your best score, and can be taken again.', mark: 'company' });
   if (size.index > growthOf(before).index) out.push({ key: 'size', head: `The company is a ${low(size.name)} now.`, text: `${size.contracts} contracts, for ${size.customers} customers. The letterhead now says “${size.trade}”.${sizeGift(size.index) ? ` ${sayGift(sizeGift(size.index)!)}` : ''}`, mark: 'company' });
   if (rank.index > rankOf(before).index) out.push({ key: 'rank', head: `Your rank is ${low(rank.name)} now.`, text: `${rank.count} contracts at silver or better.${rankGift(rank.index) ? ` ${sayGift(rankGift(rank.index)!)}` : ''}`, mark: { medal: r.medal } });
   if (!medals.length) out.push({ key: 'first', head: 'Your first medal.', text: `The first contract of the company, and it is a ${say} one.`, mark: { medal: r.medal } }); else if (!medals.some((m) => m === r.medal || better(m, r.medal))) out.push({ key: 'medal', head: `Your first ${say} medal.`, text: `${r.total} of 100 points, more than on any contract before.`, mark: { medal: r.medal } });
-  if (net > 0 && !earned(before)) out.push({ key: 'profit', head: 'The first contract that earns money.', text: `${pounds(net)} is left when all is paid.`, mark: 'company' }); else if (were.result < 0 && sum >= 0) out.push({ key: 'black', head: 'The books are out of the red.', text: `All contracts together have earned ${pounds(sum)}.`, mark: 'company' });
-  if (shop && !shop.deals && sum >= shop.cheapest && were.result < shop.cheapest) out.push({ key: 'machine', head: 'There is money for a first machine.', text: `${pounds(sum)} in hand. Contracts, Company, Workshop: what a machine of your own would do.`, mark: 'company' }); // the day the till first holds the price: a reason to look in, told once
-  if (b.level > a.level) out.push({ key: 'standing', head: `${name} ${low(STANDINGS[b.level].say)} now.`, text: b.level < 2 ? 'It is the first contract with them.' : b.n < 2 ? 'After a single contract.' : `${b.n} contracts with them so far.`, mark: who }); else if (a.n === 1 && b.n === 2) out.push({ key: 'again', head: `${name} came back.`, text: 'It is your second contract with them.', mark: who });
+  if (net > 0 && !earned(before)) out.push({ key: 'profit', head: 'The first contract that earns money.', text: `${pounds(net)} is left when all is paid.`, mark: 'company' }); else if (were < 0 && sum >= 0) out.push({ key: 'black', head: 'The company is out of the red.', text: shop ? `${pounds(sum)} in hand.` : 'The money in hand is above zero again.', mark: 'company' });
+  if (shop && !shop.deals && sum >= shop.cheapest && were < shop.cheapest) out.push({ key: 'machine', head: 'There is money for a first machine.', text: `${pounds(sum)} in hand. Contracts, Company, Workshop: what a machine of your own would do.`, mark: 'company' }); // the day the till first holds the price: a reason to look in, told once
+  if (b.level > a.level) out.push({ key: 'standing', head: `${name} ${low(STANDINGS[b.level].say)} now.`, text: `${b.level < 2 ? 'It is the first contract with them.' : b.n < 2 ? 'After a single contract.' : `${b.n} contracts with them so far.`} From now on it ${sayMore(b.level)}.`, mark: who }); else if (a.n === 1 && b.n === 2) out.push({ key: 'again', head: `${name} came back.`, text: 'It is your second contract with them.', mark: who });
   const n = after.streak.n; if (r.daily && n > before.streak.n && n > 1) out.push({ key: 'run', head: `${n} days in a row.`, text: `Every contract of the day since ${short(dayOf(Date.parse(r.daily) - (n - 1) * 864e5))}.`, mark: 'company' });
   if (!money.lost && money.qty >= 80 && medals.length && before.done.every((q) => !q.money || q.money.lost || q.money.qty < 80)) out.push({ key: 'clean', head: 'Not one motor was lost.', text: `All ${money.qty.toLocaleString('en-GB')} of this batch held, for the first time.`, mark: 'company' });
   return out;
