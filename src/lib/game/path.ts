@@ -48,6 +48,7 @@ export interface Here {
   /** An order of the campaign turns on one decision (decided.ts): what it is about, and the places of its row on the page, or that it is made on Make. Absent: no order of the campaign. */ decision?: { what: string; choice?: string; at?: string[]; make?: boolean };
   /** A line that the checked motor meets only just: some motors of the batch would miss it (justOf in forecast.ts). `has`: its spare now, '' where that has no number. `rows`: where to go, each with its target (`to`) where the fit is known (sparefit.ts). */
   just?: { key: string; label: string; has: string; rows: { word: string; size?: string; choice?: string; to?: string }[] } | null;
+  /** The three boxes of the call hold the numbers of 20 °C, as they stand on the page, and the firing is at another temperature: this one, “−26 °C”. '': they do not. */ at20?: string;
   /** This very motor was sent back, and has not been changed since. `at`: the rows that the report's advice names, and the note on the card. */ sent?: { at: string[] } | null;
   /** The lesson on the bench was opened from a contract, which waits. */ home?: boolean; /** The motor is still the first draft of the order, as it came. */ draft: boolean; /** “Is one change enough?” has been pressed under the first missed line. */ asked: boolean; /** The strip has come back by itself for this order, after three checks that missed a line. */ back: boolean; /** A finger, which cannot rest on an option. */ touch: boolean;
 }
@@ -196,6 +197,9 @@ function onRange(h: Here, to: (step: Step, say: string, at?: string[], o?: Parti
   if (h.gone === 'lost') return to('deliver', `This one was lost, and the report says why. The customer still takes the batch if few are lost.`, deliverAt);
   if (h.sent && h.gone === 'no') return to('change', 'This motor was sent back as it stands. Change it before the next batch.', ['[data-go=studio]']);
   if (h.call === 'locked') return to('deliver', h.gone === 'held' ? `It held. Now deliver: all ${h.qty.toLocaleString('en-GB')} motors are fired for the customer.` : `Your call stands. Deliver the batch: all ${h.qty.toLocaleString('en-GB')} motors are fired.`, deliverAt);
+  // the call can be what decides: a first motor made as the strip says has 44.7 on paper. With the numbers of 20 °C typed as they stand it ended level with the rival, 50 to 50, and with the rule of thumb ahead, 54 to 50; and no sentence said so
+  const open_ = !!h.bid && h.bid.points < RIVAL && h.bid.points + CALL > RIVAL; if (h.call.length === 3 && open_) return to('call', `${onPaper(h.bid!)}: your call decides who is ahead. The 20 °C numbers stand under the boxes.`, h.call.map((id) => `#${id}`), { over: '#call-note' });
+  if (!h.call.length && h.at20 && !h.seen.includes('at20')) return to('call', `These are the 20 °C numbers; this firing is at ${h.at20}. The rule of thumb moves them.`, ['#call-rule', '#call-help .rule', '#c-peak'], { next: 'Next', mark: 'at20' });
   if (h.call.length) return to('call', h.call.length === 3 ? 'Make your call: what will the gauges read? The numbers for 20 °C stand under the boxes.' : `${h.call.length === 2 ? 'Two boxes are' : 'One box is'} left. An empty box brings no points.`, h.call.map((id) => `#${id}`), h.call.length === 3 ? { over: '#call-note' } : {});
   return to('fire', 'The call is ready. Fire the first motor.', ['#b-fire']);
 }

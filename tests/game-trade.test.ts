@@ -1,0 +1,55 @@
+// Points against money: the head of a group on Make says what its best row does to the money of the batch, and which row brings the most money. And the strip says when the call decides who is ahead, before the one firing that counts.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { LEAST, aheadOf } from '../src/lib/game/ahead.ts';
+import { unmoved } from '../src/lib/game/callsaid.ts';
+import { callRule } from '../src/lib/game/callrule.ts';
+import { CONTRACT, burnBackOf, setField, tempOf, type Order } from '../src/lib/game/contract.ts';
+import { setMake } from '../src/lib/game/make.ts';
+import { choicesOf, planOf, soundOf, termsOf } from '../src/lib/game/making.ts';
+import { massOf } from '../src/lib/game/mass.ts';
+import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
+import { startFor } from '../src/lib/game/orders.ts';
+import { lostOf, pathOf, type Here } from '../src/lib/game/path.ts';
+import { scoreOf } from '../src/lib/game/score.ts';
+import { linesFor } from '../src/lib/game/swap.ts';
+import { FELT, moneySays, tradeOf } from '../src/lib/game/trade.ts';
+import { bidFrom, worthOf } from '../src/lib/game/worth.ts';
+
+const a = (batch: number, qty = 80) => ({ batch, qty }), row = (name: string, by: number, batch: number, back = false) => ({ name, by, a: a(batch), back });
+
+test('the row with the most points says what it does to the money of the batch, and the row with the most money is named beside it where it is another one', () => {
+  const t = tradeOf(a(50000), [row('bar', 4.1, -518000), row('flow', 1, 20000), row('weld', -2, 72000)]);
+  assert.equal(t.best!.name, 'bar'); assert.equal(t.say, '+4.1 points, the batch then loses about £520,000'); assert.ok(t.warn); assert.equal(t.rich!.name, 'weld'); assert.equal(t.richSays, '−2.0 points, about £22,000 more for the batch');
+  const same = tradeOf(a(50000), [row('a', 3, 90000), row('b', 1, 60000)]); assert.equal(same.say, '+3.0 points, about £40,000 more for the batch'); assert.equal(same.rich, null, 'one row has both: nothing to weigh'); assert.ok(!same.warn);
+  assert.equal(tradeOf(a(50000), [row('a', 0.4, 50000 - FELT + 1)]).say, '+0.4 points', 'a small difference is not worth a word'); assert.equal(tradeOf(a(50000), [row('a', 0, 40000), row('b', -3, 40000)]).best, null);
+  assert.equal(moneySays(a(-300000), a(-100000)), 'the batch then still loses about £100,000'); assert.equal(moneySays(a(50000), a(-LEAST * 80 + 1)), 'about £54,000 less for the batch', 'as little as that is no loss on any other line of the page'); assert.match(moneySays(a(0, 1), a(-90000, 1)), /^the motor then loses/);
+});
+
+test('a row whose batch would come back is named for neither: its points and its money would never be paid', () => {
+  const t = tradeOf(a(50000), [row('none', 6, 300000, true), row('pt', 1, 60000)]); assert.equal(t.best!.name, 'pt'); assert.equal(t.rich, null);
+});
+
+/** The rows of a group as the page gives them. */
+const rowsOf = (d: MotorDesign, o: Order, key: string) => { const t = termsOf(null, o), bb = burnBackOf(d), charge = soundOf(d, bb, t).b.charge, worth = (e: MotorDesign) => worthOf(o, bidFrom(massOf(e, charge).total, planOf(e, bb, t))), now = worth(d); return choicesOf(d, true).find((c) => c.key === key)!.options.filter((q) => !q.chosen && linesFor(q.design, o).pass).map((q) => { const p = planOf(q.design, bb, t); return { name: String(q.value), by: worth(q.design) - now, a: aheadOf(o, p), back: !!lostOf(q.design, p).back }; }); };
+test('on the first contract the X-ray of the charge is the row with the most points, and to leave it out the row with the most money: a choice, and both are said', () => {
+  const o = CONTRACT, wall = setField(startFor(o), 'wall', 1), plan = (d: MotorDesign) => aheadOf(o, planOf(d, burnBackOf(d), termsOf(null, o))), bare = tradeOf(plan(wall), rowsOf(wall, o, 'charge')); assert.equal(bare.best!.name, 'xray'); assert.match(bare.say, /^\+3\.\d points, about £\d\d,000 less for the batch$/); assert.ok(!bare.warn); assert.equal(bare.rich, null);
+  const looked = setMake(wall, { charge: 'xray' }), t = tradeOf(plan(looked), rowsOf(looked, o, 'charge')); assert.equal(t.best, null); assert.equal(t.rich!.name, 'none'); assert.match(t.richSays, /^−3\.\d points, about £\d\d,000 more for the batch$/);
+});
+
+const at = (o: Partial<Here> = {}): Here => ({ tab: 'fire', bench: 'contract', who: 'Halden Dynamics', qty: 80, lines: 6, read: true, missed: [], stale: false, row: null, list: false, tries: 0, made: true, call: ['c-peak', 'c-time', 'c-imp'], own: true, gone: 'no', batch: null, nth: 0, won: null, lost: null, bid: { points: 44.7, rival: 45, most: 'days' }, seen: [], draft: false, asked: false, touch: false, back: false, ...o });
+test('the strip says when the call decides who is ahead of the rival, and when it still holds the numbers of 20 °C', () => {
+  const fits = (s: string) => assert.ok(s.length <= 105 && s.split(/\s+/).length <= 20, s), open = pathOf(at()); assert.equal(open.say, '44.7 on paper, the rival 50: your call decides who is ahead. The 20 °C numbers stand under the boxes.'); fits(open.say); assert.equal(open.step, 'call'); assert.equal(open.at[0], '#c-peak');
+  for (const points of [22.7, 40, 50, 65.3]) assert.match(pathOf(at({ bid: { points, rival: 45, most: null } })).say, /^Make your call/, `${points}: the call does not decide it`); assert.match(pathOf(at({ bid: null })).say, /^Make your call/);
+  const kept = pathOf(at({ call: [], at20: '−34 °C' })); assert.equal(kept.say, 'These are the 20 °C numbers; this firing is at −34 °C. The rule of thumb moves them.'); fits(kept.say); assert.equal(kept.step, 'call'); assert.ok(kept.next, 'it stands in nobody’s way');
+  assert.equal(pathOf(at({ call: [], at20: '−34 °C', seen: ['at20'] })).step, 'fire'); assert.equal(pathOf(at({ call: [], at20: '' })).step, 'fire'); assert.equal(pathOf(at({ call: [] })).step, 'fire', 'a page that does not know it says nothing');
+});
+test('on the first contract that is so: with the 20 °C numbers typed as they stand the strip’s motor is level with the rival at best, and with the rule of thumb ahead', () => {
+  const o = CONTRACT, d = setMake(setField(startFor(o), 'wall', 1), { charge: 'xray' }), T = tempOf(o, 0), bb = burnBackOf(d), f = fire(d, { tempC: 20, holds: true }, bb), at20 = [+f.peak.toFixed(1), +f.action.toFixed(2), +(f.impulse / 1e3).toFixed(1)], r = callRule(d, T, bb), by = [r.peak, r.time, r.impulse].map((v) => 1 + (r.times * v) / 100), call = (v: number[]) => scoreOf(o, d, { peak: v[0], time: v[1], impulse: v[2] }).total;
+  assert.ok(call(at20) <= 50, String(call(at20))); assert.ok(call(at20.map((v, i) => v * by[i])) >= 54);
+  assert.match(unmoved(at20.map(String), at20, T), /°C$/); assert.equal(unmoved(at20.map((v, i) => String(v * by[i])), at20, T), ''); assert.equal(unmoved(['', '1', '2'], at20, T), ''); assert.equal(unmoved(at20.map(String), at20, 21), '', 'so near to 20 °C nothing has to move');
+});
+test('the page gives both to these rules', () => {
+  const src = (f: string) => readFileSync(new URL(`../src/game/${f}.ts`, import.meta.url), 'utf8'); assert.match(src('makepage'), /'Most points here: ', textLink\(best\.name, toBest\), `: \$\{trade!\.say\}\.`/); assert.match(src('makepage'), /'Most money here: '/); assert.match(src('looktest'), /at20: mode === 'range' && !panel\.sandbox && !panel\.call \? sameAt20\(\) : ''/);
+});
