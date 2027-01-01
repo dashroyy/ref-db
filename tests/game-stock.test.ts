@@ -13,7 +13,7 @@ import { material } from '../src/lib/materials.ts';
 import orings from '../src/data/orings.json' with { type: 'json' };
 
 /** Values that the website corrected after the game took them. They move scores, so they wait for the next version of the contracts. */
-const WAITS: Record<string, string[]> = { pyro: ['k'] };
+const WAITS: Record<string, string[]> = {};
 const near = (a: number, b: number, rel: number, m = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${m} ${a} vs ${b}`);
 const bb0 = burnBackOf(SANDBOX, 160), free = (d: MotorDesign, bb = burnBackOf(d, 160)) => fire(d, { tempC: 20, holds: true }, bb);
 
@@ -43,7 +43,7 @@ test('a number that is not the one of the material library is marked as a game v
 });
 
 test('the stock gives a choice: each list is as long as it says, no two entries have the same numbers or name, and none beats another in everything', () => {
-  assert.deepEqual([CASE_METALS, INSULATION, INSERTS, CONES, CLOSURES, SEALS].map((t) => Object.keys(t).length), [21, 6, 9, 6, 7, 7]);
+  assert.deepEqual([CASE_METALS, INSULATION, INSERTS, CONES, CLOSURES, SEALS].map((t) => Object.keys(t).length), [21, 6, 9, 7, 7, 7]);
   for (const t of [CASE_METALS, INSULATION, INSERTS, CONES, CLOSURES, SEALS]) { const all = Object.values(t).map((s) => s.name); assert.equal(new Set(all).size, all.length); }
   const beats = (a: number[], b: number[]) => a.every((v, i) => v <= b[i]) && a.some((v, i) => v < b[i]), free = (t: Record<string, number[]>) => { for (const [k, a] of Object.entries(t)) for (const [j, b] of Object.entries(t)) assert.ok(k === j || !beats(a, b), `${k} is better than ${j} in everything`); }; // lower is better in each
   free(Object.fromEntries(Object.entries(INSULATION).map(([k, s]) => [k, [s.heat.k, s.heat.rho, s.erosion, -s.char, INSUL[k][0], INSUL[k][2], LINING[k][0] + LINING[k][1]]])));

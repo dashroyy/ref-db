@@ -9,7 +9,7 @@ import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, isGame, type Solid, 
 type Row = [how: string, source: string, says: string]; const ROWS = heat.materials as unknown as Record<string, Record<'k' | 'cp' | 'rho', Row>>, SOURCES = heat.sources as Record<string, string>;
 const LIKE: Record<string, string> = { carbon: 'Carbon/epoxy, filament-wound case (hoop)', t800: 'Carbon/epoxy, filament-wound case (hoop)', aramid: 'Aramid/epoxy (Kevlar)', glass: 'S-glass/epoxy' };
 /** Differences that wait for the next version of the contracts, or stand in in-step.test.ts with their reason: table, material, what. */
-const WAIT = new Set<string>(['INSERTS pyro k', 'INSERTS pyro cp']);
+const WAIT = new Set<string>();
 const all = Object.entries({ CASE_METALS, INSULATION, INSERTS, CONES, CLOSURES }).flatMap(([t, list]) => Object.entries(list).map(([k, m]) => ({ at: `${t} ${k}`, k, m: m as Stock & { heat: Solid } })));
 
 test('every heat value of the game has a source, or says that it has none', () => {

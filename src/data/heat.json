@@ -15,7 +15,8 @@
     "cr72080": "NASA CR-72080, table I: properties of the phenolics against temperature",
     "sandia": "Sandia National Laboratories, report on the heating of carbon/epoxy (OSTI 2430002)",
     "producer": "Data of a producer or a dealer, as a search result gives them",
-    "asm": "Copies of the ASM handbook values, as a search result gives them"
+    "asm": "Copies of the ASM handbook values, as a search result gives them",
+    "cr72641": "NASA CR-72641, Development of low cost ablative nozzles, vol. I, 1970"
   },
   "materials": {
     "D6AC (AMS 6431)": {
@@ -111,7 +112,7 @@
       "k": ["search", "producer", "2 to 21 through and 10 to 233 in the plane (NASA TM-4787); SP-8115 has 31 and 14 for a light one (read)"], "cp": ["read", "sp8115", "1298 cold, 2261 hot"], "rho": ["none", "", "typical of a dense one; the one of SP-8115 has 1450"]
     },
     "Pyrolytic graphite (plate, a direction)": {
-      "k": ["read", "sp8115", "346 cold in the plane of the washers, 199 at 538 °C and 69 at 2,204 °C. The game has 199 until its next version"], "cp": ["read", "sp8115", "921 cold, 2093 hot. The game has 710 until its next version"], "rho": ["read", "sp8115", "2200"]
+      "k": ["read", "sp8115", "346 cold in the plane of the washers, 199 at 538 °C and 69 at 2,204 °C"], "cp": ["read", "sp8115", "921 cold, 2093 hot"], "rho": ["read", "sp8115", "2200"]
     },
     "Tungsten (pure, wrought)": {
       "k": ["read", "snp", "175 at 27 °C"], "cp": ["read", "snp", "133 at 27 °C"], "rho": ["read", "snp", "19250"]
@@ -130,6 +131,9 @@
     },
     "Glass phenolic (ablative)": {
       "k": ["read", "sp8115", "glass cloth 0.28 along the plies, cold, none given across; SP-8093 has 0.26"], "cp": ["read", "sp8115", "921 cold; SP-8093 has 963"], "rho": ["read", "sp8115", "1940; SP-8093 has 1870"]
+    },
+    "Low-density carbon phenolic (ablative)": {
+      "k": ["none", "", "worked out from carbon phenolic, by the density"], "cp": ["none", "", "that of carbon phenolic when warm"], "rho": ["read", "cr72641", "1200: 1100 to 1300"]
     }
   }
 }

@@ -39,7 +39,7 @@ const BRIEF: Record<string, Record<string, string>> = {
   caseMat: { d6ac: 'D6AC', maraging: 'Maraging 250', s300m: '300M', hp9430: 'HP 9-4-30', cdv: '15CDV6', s4130: '4130', ph174: '17-4PH', titanium: 'Ti 6Al-4V', tista: 'Ti, aged', aluminium: '7075', al7068: '7068', al2219: '2219', alli: '2195', al6061: '6061', mg: 'Magnesium', inconel: 'Inconel', carbon: 'Carbon/epoxy', t800: 'T800/epoxy', bmi: 'Carbon/BMI', aramid: 'Aramid', glass: 'S-2 glass' },
   insul: { epdm: 'EPDM', epdmc: 'EPDM, carbon', nbr: 'NBR', silicone: 'Silicone', cork: 'Cork', cotton: 'Cotton' },
   insert: { graphite: 'Graphite', fine: 'Fine graphite', cc: 'Carbon-carbon', pyro: 'Pyrolytic', tungsten: 'Tungsten', wcu: 'W-Cu', moly: 'Molybdenum', cphen: 'Carbon phenolic', moulded: 'Moulded silica' },
-  coneMat: { cphen: 'Carbon phenolic', sphen: 'Silica phenolic', gphen: 'Glass phenolic', cotton: 'Cotton phenolic', block: 'Graphite', cc: 'Carbon-carbon' },
+  coneMat: { cphen: 'Carbon phenolic', ldphen: 'Light carbon', sphen: 'Silica phenolic', gphen: 'Glass phenolic', cotton: 'Cotton phenolic', block: 'Graphite', cc: 'Carbon-carbon' },
   closureMat: { al: '7075', al7068: '7068', al6082: '6082', mg: 'Magnesium', ti: 'Titanium', steel: '4130', d6ac: 'D6AC' },
   sealMat: { fkm: 'FKM', epdm: 'EPDM', nbr: 'NBR', vmq: 'Silicone', hnbr: 'HNBR', fvmq: 'FVMQ', ffkm: 'FFKM' },
 };

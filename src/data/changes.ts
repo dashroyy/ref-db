@@ -18,6 +18,9 @@ export interface Change {
 const J3 = '2027-01-01', J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: J3, side: 'unsafe', pages: ['motor/nozzle'], title: 'Late stress in the housing of a small nozzle',
+    before: 'The table of three firings said that the aluminium housing of the 100 mm motor reaches 97% of its yield strength five minutes after the burn, with 0.06% of plastic strain.',
+    now: 'It reaches approximately 100%, with 0.13% of plastic strain. The glass phenolic cone of that motor now has the stiffness and the expansion of its source (NASA SP-8115): 31.7 GPa and 8.3 µm/m·K, not 18 and 12.' },
   { date: J3, side: 'unsafe', pages: ['materials/datasheet', 'motor/nozzle'], title: 'Strength of bulk graphite',
     before: 'The entry was named “Bulk graphite (ATJ / POCO)” and had 30 MPa. The animation of the throat insert said that the tension on its cold side reaches 91% of the strength.',
     now: 'ATJ graphite has 27 MPa along the grain and 20 MPa across it (Westinghouse WANL-TME-956). The 30 MPa was the best of three kinds of specimen. POCO graphite is stronger and has its own entry. The tension in the insert reaches 101% of the strength, so expect it to crack.' },
