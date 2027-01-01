@@ -5,7 +5,7 @@ import { erfc, thetaMoving } from '../src/lib/insulation.ts';
 import { MATERIALS } from '../src/lib/materials.ts';
 import { solve } from '../src/lib/thermal.ts';
 import { CONTRACT, SANDBOX, burnBackOf, caseLimit, choose, fieldsOf, getField, randomDesign, readDesign, review, setField, setPort, toContract } from '../src/lib/game/contract.ts';
-import { INSULATION, PROPELLANTS, isGame } from '../src/lib/game/stock.ts';
+import { CASE_METALS, INSULATION, PROPELLANTS, isGame, type Solid } from '../src/lib/game/stock.ts';
 import { nozzlePath, nozzleStations } from '../src/lib/game/outline.ts';
 import { GLOW, areaRatio, heatRatio, wallHeat } from '../src/lib/nozzle.ts';
 import { massOf } from '../src/lib/game/mass.ts';
@@ -247,7 +247,7 @@ test('the metal behind the throat is read inside the metal, and at its hottest, 
 });
 
 test('the case is cold while it works: its temperature when the burn ends, and its hottest moment minutes later', () => {
-  const b = peaks(SANDBOX), g = hold(SANDBOX); near(b.tube.end, 59, 0.02); near(b.ends.end, 59, 0.02); near(b.tube.peak, 143.8, 0.01) /* 142 until version 6, when the throat wore from the first moment and the pressure was lower */; near(b.tube.when, 114, 0.02); near(b.ends.peak, 128, 0.01); near(b.ends.when, 280, 0.02);
+  const b = peaks(SANDBOX), g = hold(SANDBOX); near(b.tube.end, 59, 0.02); near(b.ends.end, 59, 0.02); near(b.tube.peak, 142.5, 0.01) /* 143.8 while the heat capacity of the steel was the one at 20 °C at every temperature */; near(b.tube.when, 117.7, 0.02); near(b.ends.peak, 128, 0.01); near(b.ends.when, 280, 0.02);
   const h = heatOf(SANDBOX, g, []), T = (t: number) => h.outside(t, 0, 0); assert.ok(T(b.tube.when) > T(b.tube.when - 60) && T(b.tube.when) > T(b.tube.when + 60)); // T1 of the page sees the same moment
   for (const at of ['tube', 'ends'] as const) near(peaks(SANDBOX, 60, 4)[at].when, b[at].when, 0.02); const c = peaks(SANDBOX, -40); assert.ok(c.tube.end < -30 && c.tube.when > 100);
   // a warm case behind very thick insulation only cools: it was never hotter than at the start
@@ -276,11 +276,21 @@ test('a wall that wears keeps its energy: the heat that went in is stored, lost 
     const h = (t: number) => film * gas.p(t) ** 0.8, wear = (t: number) => (wears ? r.erosion * (gas.p(t) / 7) ** 0.8 : 0), rows = wall([{ m: r.heat, t: thick, n: k0 }, { m, t: d.wall, n: k1 }], times, h, 20, 48, 0.85, T_FLAME, wear), L0 = thick / 1000, rc = r.heat.rho * r.heat.cp; let into = 0, out = 0, gone = 0, away = 0;
     for (let s = 1; s <= N; s++) { const dt = times[s] - times[s - 1], mid = (times[s] + times[s - 1]) / 2, hh = h(mid), T = rows[s], back = T[T.length - 1], a = back + 273, b = T_AIR + 273; into += (hh > 0 ? hh * (T_FLAME - T[0]) : 5 * (T_AIR - T[0])) * dt; out += (12 + 0.85 * 5.67e-8 * (a * a + b * b) * (a + b)) * (back - T_AIR) * dt;
       const was = gone; gone = Math.min(0.97 * L0, gone + (hh > 0 ? (wear(mid) / 1000) * dt : 0)); away += rc * (gone - was) * (T[0] - 20); } // what wears away leaves as hot as the surface is
-    const T = rows[N], dx0 = (L0 - gone) / k0, dx1 = d.wall / 1000 / k1; let stored = 0; for (let i = 0; i <= k0; i++) stored += rc * dx0 * (i === 0 || i === k0 ? 0.5 : 1) * (T[i] - 20); for (let i = 0; i <= k1; i++) stored += m.rho * m.cp * dx1 * (i === 0 || i === k1 ? 0.5 : 1) * (T[k0 + i] - 20);
+    const T = rows[N], dx0 = (L0 - gone) / k0, dx1 = d.wall / 1000 / k1; let stored = 0; for (let i = 0; i <= k0; i++) stored += rc * dx0 * (i === 0 || i === k0 ? 0.5 : 1) * (T[i] - 20); const curve = m.warm!, cpAt = (v: number) => { let j = 1; while (j < curve.length - 1 && v > curve[j][0]) j++; const [a, b] = [curve[j - 1], curve[j]]; return a[1] + Math.min(1, Math.max(0, (v - a[0]) / (b[0] - a[0]))) * (b[1] - a[1]); }, heatTo = (v: number) => { let q = 0; for (let u = 0; u < 200; u++) q += (cpAt(20 + ((v - 20) * (u + 0.5)) / 200) * (v - 20)) / 200; return q; }; // the case: ∫ cp dT
+    for (let i = 0; i <= k1; i++) stored += m.rho * dx1 * (i === 0 || i === k1 ? 0.5 : 1) * heatTo(T[k0 + i]);
     return { into, stored, out, away, worn: 1000 * gone, miss: (into - stored - out - away) / into };
   };
   const still = balance(false, endInsulOf(d)), worn = balance(true, endInsulOf(d)), thin = balance(true, 3);
   assert.equal(still.worn, 0); assert.equal(still.away, 0); assert.ok(Math.abs(still.miss) < 2e-4, `without wear ${still.miss}`); near(still.into, 4.52e6, 0.02, 'J/m² into the wall');
   assert.ok(worn.worn > 0.3 && worn.worn < 1.5, `${worn.worn} mm worn`); assert.ok(worn.away > 0.25 * worn.into, 'a good part of the heat leaves with the char'); assert.ok(Math.abs(worn.miss) < 2e-4, `with wear ${worn.miss}`); assert.ok(worn.into > still.into && worn.stored < still.stored, 'a surface that is carried away stays cooler, so more heat goes in and less of it stays');
   assert.ok(Math.abs(thin.miss) < 2e-4, `a thin layer ${thin.miss}`); assert.ok(thin.out > 0 && thin.out > 10 * worn.out, 'through 3 mm some of it reaches the outside');
+});
+
+test('a case whose heat capacity goes with the temperature: against another program, which carries the enthalpy', () => {
+  // 1.25 mm of metal behind so many mm of EPDM, 5 s of gas at 2800 °C and 1500 W/m²K, then still air inside and 12 W/m²K and radiation outside. The other program was written apart from heat.ts: explicit, cell by cell, and the temperature comes out of the enthalpy. °C at the hottest, with the curves of stock.ts
+  const REF: [string, number, number][] = [['d6ac', 5, 220.3], ['d6ac', 2.5, 354.2], ['d6ac', 1.5, 456.1], ['d6ac', 1, 535.5], ['titanium', 5, 242.4], ['titanium', 2.5, 416.8], ['titanium', 1.8, 514.8], ['inconel', 5, 225.2], ['inconel', 2.5, 368.1], ['inconel', 1.8, 441.7]];
+  const times = [0, ...Array.from({ length: 160 }, (_, i) => 5 * ((i + 1) / 160) ** 1.6), ...Array.from({ length: 216 }, (_, i) => 5 + 295 * ((i + 1) / 216) ** 2.6)], peak = (m: Solid, t: number) => Math.max(...wall([{ m: { k: 0.25, rho: 1100, cp: 2000 }, t, n: 40 }, { m, t: 1.25, n: 6 }], times, (x) => (x < 5 ? 1500 : 0), 20, 48, 0.85, 2800).map((r) => r[40]));
+  for (const [k, t, ref] of REF) { const m = CASE_METALS[k].heat, is = peak(m, t); assert.ok(Math.abs(is - ref) < 1.6, `${k} behind ${t} mm: ${is} for ${ref}`); assert.ok(is < peak({ k: m.k, rho: m.rho, cp: m.warm![0][1] }, t), `${k}: the value at 20 °C makes it hotter`); }
+  // a flat curve is the same as one number
+  const m = CASE_METALS.d6ac.heat, one = { k: m.k, rho: m.rho, cp: 480 }; assert.ok(Math.abs(peak({ ...one, cp: 1, warm: [[0, 480], [900, 480]] }, 2.5) - peak(one, 2.5)) < 1e-3);
 });

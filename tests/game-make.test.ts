@@ -215,7 +215,7 @@ test('the acceptance firing stays inside the range of the order, also where that
 });
 
 test('the first motor is lost as often on the stand as the plan says, where the heat decides', () => {
-  const o = CONTRACT, d = setField(o.rival.design, 'insulation', 3.2), p = bidOf(d, o).plan, on = (f: (q: K.Lots[number]) => number) => p.risk.lots!.all.reduce((s, q) => s + q.weight * f(q), 0), first = on((q) => q.first), rest = on((q) => q.rest.reduce((s, v) => s + v, 0) / q.rest.length);
+  const o = CONTRACT, d = setField(o.rival.design, 'insulation', 3.1) /* 3.2 until the steel took more heat as it warms */, p = bidOf(d, o).plan, on = (f: (q: K.Lots[number]) => number) => p.risk.lots!.all.reduce((s, q) => s + q.weight * f(q), 0), first = on((q) => q.first), rest = on((q) => q.rest.reduce((s, v) => s + v, 0) / q.rest.length);
   const bb = burnBackOf(d), B = 300; let lost = 0; for (let k = 0; k < B; k++) { const lot = deliver(d, { ...o, qty: 1 }, bb, 77 + 104729 * k); lost += fireOne(lot, 0).ok ? 0 : 1 / B; }
   assert.ok(Math.abs(first - lost) < 0.05 && first > 2 * rest && lost > 1.5 * rest, `${first} on paper, ${lost} on the stand, the others ${rest}`);
 });

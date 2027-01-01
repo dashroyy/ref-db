@@ -18,6 +18,12 @@ export interface Change {
 const J2 = '2026-12-31', J1 = '2026-12-30', D26 = '2026-12-26', D25 = '2026-12-25', D24 = '2026-12-24', D23 = '2026-12-23', D22 = '2026-12-22', D13 = '2026-12-13';
 
 export const CHANGES: Change[] = [
+  { date: J2, side: 'safe', pages: ['motor/insulation', 'motor/hardware'], title: 'Hot steel case behind thin insulation',
+    before: 'The steel of the worked example had one heat capacity, the one at 20 °C. Bare insulation of 4.8, 2.5 and 1.5 mm let it reach 289, 459 and 624 °C, and 1.0 mm burned through after 6.6 s. With two thicknesses, a bad bond let the steel get hotter than 550 °C, and 3.2% of the motors of the hardware page were lost.',
+    now: 'The heat capacity rises with the temperature, by a quarter at 300 °C. The case reaches 280, 428 and 551 °C, and 1.0 mm burns through after 7.6 s. A bad bond leads to about 500 °C, and to a loss of 2.5%. The calculators still take one number, so they read a hot case a little too hot.' },
+  { date: J2, pages: ['materials/datasheet', 'motor/transient-thermal', 'motor/insulation'], title: 'Heat values of glass phenolic, silica phenolic, NBR rubber and 300M',
+    before: 'Glass phenolic had 0.6 W/m·K, 1.80 g/cm³ and 1150 J/kg·K, and silica phenolic 0.6 W/m·K. Silica-filled NBR had 0.25 W/m·K, 1.25 g/cm³ and 1600 J/kg·K. 300M had the 480 J/kg·K of its family. None had a source.',
+    now: 'Glass cloth in phenolic has 0.28 W/m·K, 1.94 g/cm³ and 921 J/kg·K, and silica phenolic 0.52 W/m·K across its plies (NASA SP-8115). NBR has 0.225 W/m·K, 1.22 g/cm³ and 1675 J/kg·K (NASA SP-8093), and 300M 448 J/kg·K (its producer).' },
   { date: J2, pages: ['materials/datasheet', 'motor/transient-thermal', 'motor/insulation', 'motor/external-heating'], title: 'Heat capacity of single alloys',
     before: 'Many metals had only the heat capacity of their family: titanium 6Al-4V 560 J/kg·K, 17-4PH (H1025) 500, maraging 250 480, 4130 480 and 2219-T87 900.',
     now: 'These alloys have their own: 526, 460, 450, 477 and 864 J/kg·K. Pure tungsten has 134, where there was none. A thin wall behind insulation gets hotter by the same share, up to 8%.' },

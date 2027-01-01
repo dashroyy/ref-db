@@ -87,9 +87,11 @@ test('and the flow solved in two dimensions gives the same thrust to 1%, for a s
 test('the pressure that a tail tube takes is friction added up along it', () => { for (const L of [0.3, 1, 2]) for (const A of [1.5, 3, 5]) { const d = { ...SANDBOX, tubeL: L, tubeA: A } as MotorDesign; close(tubeLoss(d), pipeLoss(propOf(d).gamma, A, (4 * 0.004 * L * d.caseOd) / (d.throatD * Math.sqrt(A))), 1e-3, `${L} ${A}`); } });
 
 // ---- the heat ----
+/** The steel with one heat capacity at every temperature: the exact solutions need that, and so does a sum of heat by hand. */
+const PLAIN_STEEL = { k: STEEL.k, rho: STEEL.rho, cp: STEEL.cp };
 test('heat into a deep wall, and into two layers with air behind them, against the exact solutions', () => {
   { const n = 400, L = 40, times = Array.from({ length: 801 }, (_, i) => 12 * (i / 800) ** 1.5), rows = wall([{ m: RUBBER, t: L, n }], times, () => 800, 20, 0, 0, 2800); for (const s of [200, 400, 800]) for (const i of [0, 5, 20, 60]) { const b = halfSpace(RUBBER, 800, (L * i) / n, times[s]); if (b > 0.01) close((rows[s][i] - 20) / 2780, b, 0.015, `deep wall, ${times[s].toFixed(1)} s, ${(L * i) / n} mm`); } }
-  for (const h of [300, 1500]) for (const [t1, t2] of [[4.8, 1.2], [3, 6], [9, 0.8]]) { const last = 120, m = 1600, times = Array.from({ length: m + 1 }, (_, i) => last * (i / m) ** 2), rows = wall([{ m: RUBBER, t: t1, n: 40 }, { m: STEEL, t: t2, n: 6 }], times, () => h, 20, 0, 0, 2800); for (const t of [8, 30, 120]) { const s = times.findIndex((v) => v >= t); for (const [i, x] of [[0, 0], [20, t1 / 2], [40, t1], [46, t1 + t2]]) { const b = twoLayers(RUBBER, t1, STEEL, t2, h, 12, x, times[s]); if (b > 0.01) close((rows[s][i] - 20) / 2780, b, 8e-3, `${t1} + ${t2} mm, ${t} s, ${x} mm`); } } }
+  for (const h of [300, 1500]) for (const [t1, t2] of [[4.8, 1.2], [3, 6], [9, 0.8]]) { const last = 120, m = 1600, times = Array.from({ length: m + 1 }, (_, i) => last * (i / m) ** 2), rows = wall([{ m: RUBBER, t: t1, n: 40 }, { m: PLAIN_STEEL, t: t2, n: 6 }], times, () => h, 20, 0, 0, 2800); for (const t of [8, 30, 120]) { const s = times.findIndex((v) => v >= t); for (const [i, x] of [[0, 0], [20, t1 / 2], [40, t1], [46, t1 + t2]]) { const b = twoLayers(RUBBER, t1, PLAIN_STEEL, t2, h, 12, x, times[s]); if (b > 0.01) close((rows[s][i] - 20) / 2780, b, 8e-3, `${t1} + ${t2} mm, ${t} s, ${x} mm`); } } }
 });
 test('the hottest that the case gets, behind the charge and at the ends, against a wall in thin slices with small steps: to 1% of the rise and half a degree', () => {
   for (const [name, d, tempC] of [['the sandbox motor', SANDBOX, 20], ['on the coldest day', SANDBOX, -60], ['on the hottest day', SANDBOX, 80], ['four nozzles', made('four'), 20], ['short and fast', made('sprint'), 20], ['a wound case', made('light'), 20]] as [string, MotorDesign, number][]) {
@@ -103,8 +105,8 @@ test('the hottest that the case gets, behind the charge and at the ends, against
   }
 });
 test('no heat is lost in the wall of the game either: what the gas gives is stored or goes out at the back', () => {
-  const t1 = 4.8, t2 = 1.2, h = 700, n1 = 48, n2 = 6, times = Array.from({ length: 3001 }, (_, i) => 60 * (i / 3000) ** 2), T = wall([{ m: RUBBER, t: t1, n: n1 }, { m: STEEL, t: t2, n: n2 }], times, () => h, 20, 0, 0, 2800); let into = 0, out = 0; for (let s = 1; s < times.length; s++) { const dt = times[s] - times[s - 1]; into += h * (2800 - T[s][0]) * dt; out += 12 * (T[s][n1 + n2] - 20) * dt; }
-  const last = T[T.length - 1], held = (m: typeof RUBBER, from: number, n: number, t: number) => { let s = 0; for (let i = 0; i < n; i++) s += (last[from + i] + last[from + i + 1]) / 2 - 20; return ((s * t) / n / 1000) * m.rho * m.cp; }; close(held(RUBBER, 0, n1, t1) + held(STEEL, n1, n2, t2) + out, into, 2e-4, 'J/m²');
+  const t1 = 4.8, t2 = 1.2, h = 700, n1 = 48, n2 = 6, times = Array.from({ length: 3001 }, (_, i) => 60 * (i / 3000) ** 2), T = wall([{ m: RUBBER, t: t1, n: n1 }, { m: PLAIN_STEEL, t: t2, n: n2 }], times, () => h, 20, 0, 0, 2800); let into = 0, out = 0; for (let s = 1; s < times.length; s++) { const dt = times[s] - times[s - 1]; into += h * (2800 - T[s][0]) * dt; out += 12 * (T[s][n1 + n2] - 20) * dt; }
+  const last = T[T.length - 1], held = (m: typeof RUBBER, from: number, n: number, t: number) => { let s = 0; for (let i = 0; i < n; i++) s += (last[from + i] + last[from + i + 1]) / 2 - 20; return ((s * t) / n / 1000) * m.rho * m.cp; }; close(held(RUBBER, 0, n1, t1) + held(PLAIN_STEEL, n1, n2, t2) + out, into, 2e-4, 'J/m²');
 });
 
 // ---- the steps ----

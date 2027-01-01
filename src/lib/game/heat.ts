@@ -255,6 +255,8 @@ export interface Station { ratio: number; layers: Layer[]; r?: number; throat?: 
  * The metal of the closure behind the throat insert and its sleeve, °C: when the burn ends, and at its hottest, `when` s from ignition. It is read at a
  * node inside the metal, so the steep step through the sleeve beside it never mixes in. `at` gives it at any time, for a sensor. For information only:
  * the model is one-dimensional, and nothing loads this metal when it is hot. Heat that runs along the closure is left out, so it reads on the high side.
+ * An insert has its values at 20 °C here, and not the mean of a hot wall (`hot` in stock.ts) that the wear at the throat is worked out with. With those the metal reads 20 to 50 °C lower in the ready motors, and the graphite 12 mm deep up to 940 °C lower
+ * as the burn ends. The char of a phenolic conducts more than the one number that it has: with the values of NASA CR-72080 the metal reads higher by as much or more. So neither is taken in without the other.
  * `rising`: as for a Spot.
  */
 export interface ThroatMetal { end: number; peak: number; when: number; rising: boolean; at(t: number): number }

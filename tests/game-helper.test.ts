@@ -19,7 +19,7 @@ const ASKS: Partial<Ask>[] = [{ want: 'light' }, { od: 40, impulse: 0.4, time: 1
 
 test('ten questions from 40 mm to a metre: each gets three drafts or more that do all of it, and that differ', () => {
   for (const more of ASKS) {
-    const q = { ...base, ...more }, all = run(q, 4), fit = all.filter((a) => !a.draft.misses.length), id = JSON.stringify(more); assert.ok(fit.length >= 3 && all.length <= 5, `${id}: ${fit.length} of ${all.length}`);
+    const q = { ...base, ...more }, all = run(q) /* as many tries as on the page */, fit = all.filter((a) => !a.draft.misses.length), id = JSON.stringify(more); assert.ok(fit.length >= 3 && all.length <= 5, `${id}: ${fit.length} of ${all.length}`);
     assert.equal(new Set(all.map((a) => [a.draft.family, a.draft.d.caseMat ?? 'd6ac', a.draft.d.propellant ?? 'a'].join())).size, all.length, `${id}: two are alike`); assert.ok(new Set(all.map((a) => a.draft.d.propellant ?? 'a')).size > 1, `${id}: one propellant`);
     const o = orderOf(q); for (const { draft: x } of fit) {
       const f = factsOf(x.d); assert.ok(review(x.d, f.bb, o).pass, id); assert.ok(x.impulse >= q.impulse && x.impulse < (q.od < 60 ? 1.16 : 1.12) * q.impulse /* lengths go in steps of 5 mm */, `${id}: ${x.impulse} kN·s`); assert.ok(Math.abs(x.time / q.time - 1) <= 0.085, `${id}: ${x.time} s`); assert.equal(x.d.caseOd, q.od); if (q.longest) assert.ok(x.length <= q.longest);
