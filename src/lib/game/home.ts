@@ -11,7 +11,7 @@
 
 import { rankOf, streakOn, type Career } from './career.ts';
 import { stagesOf } from './campaign.ts';
-import { pounds, weekOf } from './company.ts';
+import { CAPITAL, pounds, weekOf } from './company.ts';
 import { MISSIONS } from './missions.ts';
 import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, type CustomerKey } from './orders.ts';
 import { KEYS, type LineKey } from './score.ts';
@@ -89,7 +89,7 @@ export function partsOf(v: Stand): { key: Part; name: string; line: string }[] {
   const shop = !buy ? `All ${MACHINES.length} machines are yours.` : v.cash >= buy.price ? `${v.owned.length ? `${v.owned.length} of ${MACHINES.length} machines. ` : ''}There is money for ${v.owned.length ? 'the next one' : 'a first machine'}: ${buy.name.toLowerCase()}, ${pounds(buy.price)}.` : `${v.owned.length ? `${v.owned.length} of ${MACHINES.length} machines. ` : ''}${pounds(Math.max(0, v.cash))} of ${pounds(buy.price)} for ${v.owned.length ? 'the next one' : 'a first machine'}.`;
   const line: Record<Part, string> = {
     career: n ? `${n} finished ${n === 1 ? 'contract' : 'contracts'}, each to take again.${run > 1 ? ` ${run} days in a row.` : ''}` : 'No contract is finished yet.', awards: `${v.held} of ${v.awards}.`,
-    accounts: n ? `${pounds(v.cash)} in hand.` : 'Nothing in the books yet.', workshop: shop,
+    accounts: n || v.cash !== CAPITAL ? `${pounds(v.cash)} in hand.${v.cash < 0 ? ' You can go on, or start again.' : ''}` : `You start with ${pounds(CAPITAL)}.`, workshop: shop,
     week: `${days} of 7 contracts of the day delivered.${v.flyEnds > v.now ? ` The fly-off ends in ${sayLeft(v.flyEnds - v.now)}${v.flew === null ? '' : `: you are in with ${Math.round(v.flew).toLocaleString('en-GB')} m`}.` : ''}`,
   };
   return PARTS.map((p) => ({ ...p, line: line[p.key] }));

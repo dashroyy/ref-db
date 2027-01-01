@@ -1,7 +1,7 @@
 // The career of a player: the best result of every order, the rank that they add up to, and the run of daily orders. Pure: the
 // page keeps the text under CAREER_KEY and gives it back to readCareer, which takes anything and never throws.
 
-import { better, readMoney, sane, weekOf, type Money } from './company.ts';
+import { better, readMoney, sane, weekOf, type Best, type Money } from './company.ts';
 import { versionOf } from './desk.ts';
 import { GENERATOR } from './orders.ts';
 import { MEDALS, type Medal, type Score } from './score.ts';
@@ -13,8 +13,9 @@ export const CAREER_KEY = 'refdb-motor-career', PAGE = 'https://rocketengdatabas
 export interface Done { code: string; title: string; customer: string; level: number; total: number; medal: Medal; when: string; daily?: string; v?: number; money?: Money; week?: { total: number; medal: Medal; when: string } }
 /** A batch that was sent back, of an order that no customer has taken since the books were opened. */
 export interface Sent { code: string; title: string; customer: string; level: number; money: Money; v?: number }
-/** `streak`: daily orders delivered on their own day, one day after another. `last` is the date of the last one, '' if there was none. `back` is there only while a batch that was sent back stands in the books. */
-export interface Career { done: Done[]; streak: { n: number; best: number; last: string }; back?: Sent[] }
+/** `streak`: daily orders delivered on their own day, one day after another. `last` is the date of the last one, '' if there was none. `back` is there only while a batch that was sent back stands in the books.
+ * `was`: the results of the running week from before a bankruptcy (bankruptcy.ts). They count in the list of that week, and for nothing else. */
+export interface Career { done: Done[]; streak: { n: number; best: number; last: string }; back?: Sent[]; was?: Best[] }
 export const newCareer = (): Career => ({ done: [], streak: { n: 0, best: 0, last: '' } });
 
 /** The UTC date of a moment, as YYYY-MM-DD: the date of the daily order. */
@@ -65,7 +66,8 @@ export function readCareer(text: string | null | undefined): Career {
     c = { ...c, done: [...c.done, { code, title: word(r.title, 80), customer: word(r.customer, 40), level: levelIn(code), total: Math.round(total), medal, when: new Date(sane(when) ? when : 0).toISOString(), ...(isDay(r.daily) ? { daily: r.daily } : {}), ...(versionOf(r) > 1 ? { v: versionOf(r) } : {}), ...(money?.taken ? { money } : {}), ...(late && sane(at) && typeof w.total === 'number' && w.total >= 0 && w.total <= 100 ? { week: { total: Math.round(w.total), medal: late, when: new Date(at).toISOString() } } : {}) }] };
   }
   const back: Sent[] = []; for (const q of Array.isArray(o.back) ? (o.back as unknown[]).slice(0, 5000) : []) { const r = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, code = word(r.code, 12), money = readMoney(r.money); if (CODE.test(code) && money && !money.taken && !back.some((b) => sameOrder(b, { code, v: r.v }) && JSON.stringify(b.money) === JSON.stringify(money))) back.push({ code, title: word(r.title, 80), customer: word(r.customer, 40), level: levelIn(code), money, ...(versionOf(r) > 1 ? { v: versionOf(r) } : {}) }); }
-  const last = isDay(s.last) ? s.last : '', n = last ? Math.max(1, whole(s.n)) : 0; return withBack({ ...c, streak: { n, best: Math.max(n, whole(s.best)), last } }, back);
+  const was: Best[] = (Array.isArray(o.was) ? (o.was as unknown[]).slice(0, 100) : []).flatMap((q) => { const r = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>, code = word(r.code, 12), medal = medalIn(r.medal), when = Date.parse(word(r.when, 40)); return CODE.test(code) && medal && sane(when) && typeof r.total === 'number' && r.total >= 0 && r.total <= 100 ? [{ code, title: word(r.title, 80), customer: word(r.customer, 40), level: levelIn(code), total: Math.round(r.total), medal, when: new Date(when).toISOString() }] : []; });
+  const last = isDay(s.last) ? s.last : '', n = last ? Math.max(1, whole(s.n)) : 0; return withBack({ ...c, ...(was.length ? { was } : {}), streak: { n, best: Math.max(n, whole(s.best)), last } }, back);
 }
 
 const bar = (points: number) => { const n = Math.max(0, Math.min(5, Math.round(points / 20))); return '■'.repeat(n) + '□'.repeat(5 - n); };

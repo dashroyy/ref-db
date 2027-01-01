@@ -1,6 +1,7 @@
 // The home pages of the board: where the older pages lead, what waits under "More", the campaign's total against the chief engineers, the next goal and the lines of the page "Company".
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CAPITAL } from '../src/lib/game/company.ts';
 import { readFileSync } from 'node:fs';
 import { chiefOf, pointsFor } from '../src/lib/game/campaign.ts';
 import { newCareer, readCareer, record, type Career, type Done } from '../src/lib/game/career.ts';
@@ -66,7 +67,7 @@ test('one next goal: the first contract, the campaign, the contract of the day, 
 
 test('each part of the page "Company" says in one line where the player stands', () => {
   const fresh = partsOf(stand(newCareer())); assert.deepEqual(fresh.map((p) => p.key), PARTS.map((p) => p.key)); const say = (all: typeof fresh, k: string) => all.find((p) => p.key === k)!.line; for (const p of fresh) plain(p.line);
-  assert.equal(say(fresh, 'career'), 'No contract is finished yet.'); assert.equal(say(fresh, 'accounts'), 'Nothing in the books yet.'); assert.equal(say(fresh, 'awards'), '0 of 52.'); assert.equal(say(fresh, 'week'), '0 of 7 contracts of the day delivered.');
+  assert.equal(say(fresh, 'career'), 'No contract is finished yet.'); assert.equal(say(partsOf(stand(newCareer(), { cash: CAPITAL })), 'accounts'), 'You start with £500,000.'); assert.equal(say(partsOf(stand(of(demo), { cash: -900 })), 'accounts'), '−£900 in hand. You can go on, or start again.'); assert.equal(say(fresh, 'awards'), '0 of 52.'); assert.equal(say(fresh, 'week'), '0 of 7 contracts of the day delivered.');
   const cheap = [...MACHINES].sort((a, b) => a.price - b.price)[0]; assert.equal(say(fresh, 'workshop'), `£0 of £${cheap.price.toLocaleString('en-GB')} for a first machine.`); assert.equal(say(partsOf(stand(newCareer(), { cash: -900 })), 'workshop'), `£0 of £${cheap.price.toLocaleString('en-GB')} for a first machine.`, 'a loss is not shown as a way to a machine');
   const some = partsOf(stand(of(demo, done('c-1', 70), done(today, 61, { daily: DAY }), done('1-old', 80, { daily: '2026-12-20' })), { cash: 300000, held: 15, flyEnds: NOW + 4 * 864e5 + 8 * 36e5, flew: 6410.4 })); for (const p of some) plain(p.line);
   assert.equal(say(some, 'career'), '4 finished contracts, each to take again.'); assert.equal(say(partsOf(stand({ ...of(demo), streak: { n: 3, best: 5, last: DAY } })), 'career'), '1 finished contract, each to take again. 3 days in a row.'.replace('contract, each', 'contract, each')); assert.equal(say(partsOf(stand({ ...of(demo), streak: { n: 3, best: 5, last: '2026-12-01' } })), 'career'), '1 finished contract, each to take again.', 'a row that has ended is not said'); assert.equal(say(some, 'accounts'), '£300,000 in hand.'); assert.equal(say(some, 'awards'), '15 of 52.'); assert.match(say(some, 'workshop'), /^There is money for a first machine: [a-z -]+, £220,000\.$/);
