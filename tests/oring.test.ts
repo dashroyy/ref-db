@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyseGland, stretchedCs, extrusionLimit, suggestGroove, nearestId, designGland, sectionFor, pointSqueeze, glandAt, type ORingInputs } from '../src/lib/oring.ts';
+import { readFileSync } from 'node:fs';
+import { coldCheck, type LeakTest, analyseGland, stretchedCs, extrusionLimit, suggestGroove, nearestId, designGland, sectionFor, pointSqueeze, glandAt, type ORingInputs } from '../src/lib/oring.ts';
 import { idsFor } from '../src/lib/oringdb.ts';
 
 const close = (a: number, b: number, rel = 1e-3) =>
@@ -143,4 +144,19 @@ test('the design selects a section that has a ring of the correct size, in each 
     assert.equal(error, 0, `${std} ${bore}: ${d.id} x ${d.cs}`); assert.ok(d.stretch > 0.009 && d.stretch < 0.051);
   }
   assert.ok(fitError('piston', { id: 49.7, cs: 3.5, groove: 95.97 }, 100) > 0.8, 'the old choice for a 100 mm bore in JIS');
+});
+
+test('the cold end of a seal: no seal passes unproved at or under a temperature at which one of its kind leaked', () => {
+  const F = JSON.parse(readFileSync(new URL('../src/data/orings.json', import.meta.url), 'utf8')).compounds as { code: string; tMin: number; tMax: number; leak?: LeakTest }[], R = JSON.parse(readFileSync(new URL('../src/data/oringref.json', import.meta.url), 'utf8')).compounds as { code: string; name: string; tMin?: number; tr10?: number; leak?: LeakTest }[];
+  const f = (code: string) => F.find((c) => c.code === code)!, r = (code: string) => R.find((c) => c.code === code)!;
+  for (const c of F) { if (!c.leak) continue; assert.notEqual(coldCheck(c.leak.first, c).s, 'ok', c.code); assert.ok(c.leak.last < c.leak.first, c.code); }
+  // Sandia SAND94-2207, Table 3: warmest and coldest leak, number of tests
+  assert.deepEqual([f('FKM').leak, f('FKM GLT').leak, f('VMQ').leak, r('V0747-75').leak, r('K4079').leak], [{ first: -12, last: -29, tests: 6, compounds: 1 }, { first: -7, last: -41, tests: 32, compounds: 3 }, { first: -18, last: -69, tests: 51, compounds: 4 }, { first: -12, last: -29, tests: 6 }, { first: -7, last: -12, tests: 5 }]);
+  // GLT: no better limit than plain FKM, and 8 °C above the warmest leak of the GLT compound
+  assert.equal(f('FKM GLT').tMin, f('FKM').tMin); assert.ok(f('FKM GLT').tMin >= -28 + 8);
+  // a named GLT compound, rated to −40 °C by its maker: refused at −30 °C, its TR-10, and to be proved at −25 °C
+  const glt = { ...r('V1005'), tMin: r('V1005').tMin!, leak: f('FKM GLT').leak };
+  assert.deepEqual([glt.tMin, glt.tr10, coldCheck(-30, glt).s, coldCheck(-25, glt).s, coldCheck(20, glt).s], [-40, -30, 'bad', 'warn', 'ok']);
+  assert.match(coldCheck(-25, glt).why, /32 helium leak tests, 3 compounds of this kind began to leak between −7 °C and −41 °C .* Prove the seal by a test/);
+  assert.deepEqual([coldCheck(-15, { tMin: -26, tr10: -24 }).s, coldCheck(-13, { tMin: -26, tr10: -24 }).s, coldCheck(-35, { tMin: -34 }).s], ['warn', 'ok', 'bad']);
 });

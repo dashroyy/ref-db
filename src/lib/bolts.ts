@@ -35,10 +35,10 @@ export const GRADES: readonly Grade[] = [
   { key: 'J429-8', name: 'SAE J429 grade 8', Rp: 896, Rm: 1034 },
   { key: 'A574', name: 'ASTM A574 socket head (over ½ in)', Rp: 1055, Rm: 1172 },
   { key: 'B7', name: 'ASTM A193 B7 (to 2½ in)', Rp: 724, Rm: 862 },
-  // aerospace bolts: tensile and shear strength from NASA-STD-5019A and RP-1228. The yield strengths of A286 and 718 and the shear strengths of titanium and MP35N were seen only in search results; the yield strength of titanium is 0.94 of its ultimate, as in aged bar
+  // aerospace bolts: tensile and shear strength from NASA-STD-5019A and RP-1228. The yield strengths of A286 and 718 and so was the shear strength of titanium; that of MP35N is 145 ksi until somebody has read AS7468 (a search result shows 150); the yield strength of titanium is 0.94 of its ultimate, as in aged bar
   { key: 'a286', name: 'A286, 160 ksi (NAS4003)', Rp: 827, Rm: 1103, tau: 655, mat: 'A286 fastener, 160 ksi (NAS4003)' },
   { key: 'in718', name: 'Inconel 718, 220 ksi (NASM85604)', Rp: 1310, Rm: 1517, tau: 862, mat: 'Inconel 718 fastener, 220 ksi (NASM85604)' },
-  { key: 'mp35n', name: 'MP35N, 260 ksi (AS7468)', Rp: 1580, Rm: 1793, tau: 1034, mat: 'MP35N (cold worked and aged)' },
+  { key: 'mp35n', name: 'MP35N, 260 ksi (AS7468)', Rp: 1580, Rm: 1793, tau: 1000, mat: 'MP35N (cold worked and aged)' },
   { key: 'ti64', name: 'Ti-6Al-4V, 160 ksi (to 16 mm)', Rp: 1036, Rm: 1103, tau: 655, mat: 'Ti-6Al-4V fastener, 160 ksi' },
 ];
 
