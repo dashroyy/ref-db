@@ -24,6 +24,7 @@ function followed(o: Order, d: MotorDesign, say: string): Way[] | null {
   const q = paidRows(m.key, ways), text = paidSays(m.key, ways); assert.ok(q.rows.length <= 3, say);
   for (const w of q.rows) {
     const b2 = burnBackOf(w.d); assert.ok(review(w.d, b2, o).pass, `${say}: ${w.word} breaks a line`); const to = bidOf(w.d, o, b2), is = worthOf(o, to); assert.ok(is > now, `${say}: ${w.word} (${w.how}) takes ${now.toFixed(1)} to ${is.toFixed(1)}`); assert.ok(Math.abs(is - now - w.gain) < 0.05, `${say}: ${w.word} says ${w.gain}, and brings ${is - now}`);
+    if (w.and) { assert.ok(w.to.make && w.and.to.make && ways.every((q) => q === w || q.gain < w.gain), `${say}: a pair that a single change beats`); assert.ok(placesIn(text).some((p) => p.t === w.and!.word && JSON.stringify(p.to) === JSON.stringify(w.and!.to)), `${say}: ${text}`); }
     if (!lostOf(d, bid.plan).back) assert.equal(lostOf(w.d, to.plan).back, null, `${say}: with ${w.word} the batch would come back`);
     assert.ok(placesIn(text).some((p) => p.t === w.word && JSON.stringify(p.to) === JSON.stringify(w.to)), `${say}: “${w.word}” leads nowhere in ${text}`); if (w.to.choice) assert.ok(choicesOf(w.to.part!, d).includes(choiceOf(w.to.choice)), say);
   }
@@ -38,6 +39,11 @@ test('the first contract: what is named brings points, for the motors that a fir
 test('the nine contracts of the campaign: the same, for the draft where it meets every line, and for the motor of the rival', () => { let n = 0; for (const { order } of MISSIONS) for (const [say, d] of [['draft', startFor(order)], ['rival', order.rival.design]] as const) if (followed(order, d, `${order.code} ${say}`)) n++; assert.ok(n >= 12, `${n} motors`); });
 test('twenty drawn contracts: the same, for the motor of the rival', () => { let n = 0; for (let i = 0; i < 20; i++) { const o = makeOrder(((i % 4) + 1) as 1, 300 + 17 * i); if (followed(o, o.rival.design, o.code)) n++; } assert.equal(n, 20); });
 
+test('two inspections that pay only together are named together', () => {
+  // the eighth contract's draft: an X-ray of the charge alone takes 3 points, flow forming alone 1, and both together bring over 50
+  const o = MISSIONS[7].order, d = startFor(o), ways = followed(o, d, 'c-8')!, w = ways[0], now = worthOf(o, bidOf(d, o, burnBackOf(d))), alone = (k: 'route' | 'charge') => { const e = setMake(d, { [k]: w.d.make![k] }); return worthOf(o, bidOf(e, o, burnBackOf(e))) - now; };
+  assert.deepEqual([w.to.make, w.and?.to.make], ['route', 'charge']); assert.ok(alone('route') < 0 && alone('charge') < 0 && w.gain > 40); assert.match(paidSays('reliability', ways), /^What brings points: Route of the case \(Flow formed\) together with Inspection of the charge \(X-ray\): \+\d+\.\d/);
+});
 test('where nothing on the line pays, that is said, and where nothing pays at all', () => {
   const w = (gain: number, mass: number, reliability: number): Way => ({ word: 'Wall', how: 'thinner', to: { part: 'case', size: 'wall' }, gain, lines: { mass, cost: 0, days: 0, reliability }, d: CONTRACT.rival.design });
   assert.equal(paidSays('mass', [w(2, 2, 0)]), 'What brings points: Wall (thinner: +2.0).'); assert.equal(paidSays('reliability', [w(2, 2, 0)]), 'No change there is worth its price on this motor. What brings points: Wall (thinner: +2.0).');

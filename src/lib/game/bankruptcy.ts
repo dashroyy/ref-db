@@ -10,6 +10,7 @@ import { CAREER_KEY, newCareer, readCareer } from './career.ts';
 import { COMPANY_KEY, UNNAMED, bestOf, fundsOf, readCompany, readMark, weekOf, type Company } from './company.ts';
 import { DELIVERED_KEY, readDelivered } from './delivered.ts';
 import { FLYOFF_KEY, prizesOf, readStore, storeText } from './flyoff.ts';
+import { readCode } from './orders.ts';
 import { looksOf } from './gifts.ts';
 import { lettersOf } from './naming.ts';
 import { TERMS_KEY } from './terms.ts';
@@ -17,6 +18,8 @@ import { WORKSHOP_KEY, cashOf, readWorkshop } from './workshop.ts';
 
 /** The page that closes the campaign has been seen (board.ts). */
 export const ENDED_KEY = 'refdb-motor-campaign-end';
+/** The desk: the designs, and the calls that were locked at their first firings (desk.ts). */
+const LAB_KEY = 'refdb-motor-lab';
 /** What goes and what stays, one line each. */
 export const GOES = ['The money, and what is owed', 'The machines, and what you bought for the range and the hall', 'The contracts done, with their medals', 'Your rank, the size of the company, and what customers think of it', 'The campaign: it starts again at the first contract'];
 export const STAYS = ['The name and the logo', 'Your saved designs, and the motor on the bench joins them', 'Your achievements, and the colours and frames you have won', 'Your points and results of this week, and your days in a row'];
@@ -32,5 +35,7 @@ export function foundAgain(entries: Record<string, string>, when: Date): Record<
   out[COMPANY_KEY] = JSON.stringify({ ...co, again: { n: (co.again?.n ?? 0) + 1, when: day }, ...(looks.length ? { looks } : {}) });
   if (entries[FLYOFF_KEY] !== undefined) { const s = readStore(entries[FLYOFF_KEY]); out[FLYOFF_KEY] = storeText({ ...s, finals: s.finals.map((f) => ({ ...f, prize: 0 })) }); }
   if (entries[DELIVERED_KEY] !== undefined) out[DELIVERED_KEY] = JSON.stringify(readDelivered(entries[DELIVERED_KEY]).map(({ made: _, ...q }) => q)); // the drawings stay; the batches were the old company's, and the workshop's advice no longer counts them
+  // the first contract and the campaign start again, so they are called again. The call of a drawn contract stays locked: its points are in the weekly table, and nobody may call it a second time with the answer in hand
+  if (entries[LAB_KEY] !== undefined) try { const s = JSON.parse(entries[LAB_KEY]); if (s?.calls && typeof s.calls === 'object') out[LAB_KEY] = JSON.stringify({ ...s, calls: Object.fromEntries(Object.entries(s.calls).filter(([k]) => readCode(k)?.level !== 0)) }); } catch { /* not a desk: it stays as it is */ }
   return out;
 }
