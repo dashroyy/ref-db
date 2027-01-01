@@ -235,6 +235,7 @@ export interface Heat {
   outside(t: number, x: number, th: number): number; // °C, on the outside of the case at x (mm) and an angle
   nozzleAt(t: number, out?: Float32Array): Float32Array; // STATIONS rows of DEPTHS, from the gas wall to 60 mm deep
   behind: ThroatMetal | null; // the metal behind the throat, if one of the stations is at the throat
+  intoMetal(t: number): Float64Array; // for each station the heat that has gone into the last of its layers through the face in front of it up to a time, J for each m² of the hot face: what that layer holds and what it has lost to the air. 0 where the wall is one layer
 }
 /** One place of the nozzle: area ratio A/At there, the wall behind it, and the radius of its gas side in mm (without one the wall is flat). At the `throat` the last layer is the metal of the closure. `before`: in front of the throat, where the wall sees the cloud in the chamber as long as the gas is slower than about Mach 0.8. */
 export interface Station { ratio: number; layers: Layer[]; r?: number; throat?: boolean; before?: boolean }
@@ -250,15 +251,17 @@ const when = (times: number[], t: number) => { const x = Math.max(0, Math.min(ti
 /** Solves places of the nozzle of one motor. The metal behind the throat gets hottest late, so that place is followed for longer than the pictures need. */
 function nozzleSolver(d: MotorDesign, f: Firing) {
   const P = propOf(d), gas = gasIn(d, f), more = cloudIn(d, f).times, film = bartz(1, each(d, d.throatD), P), shown = steps(NOZZLE_GRID, 0, gas, gas.end + COOL), later = Array.from({ length: LATER }, (_, i) => gas.end + COOL + 1500 * (d.caseOd / 200) ** 2 * ((i + 1) / LATER) ** 1.5); // the time that heat takes grows as the square of the size
-  return (q: Station): Run & { behind: ThroatMetal | null } => {
+  return (q: Station): Run & { behind: ThroatMetal | null; into: number[] } => {
     const layers = q.layers, cells = cellsOf(layers, 48), X = [0]; layers.forEach((l, j) => { const a = X[X.length - 1]; for (let i = 1; i <= cells[j]; i++) X.push(a + (l.t * i) / cells[j]); });
     const at = Array.from({ length: DEPTHS }, (_, i) => Math.max(1, X.findIndex((v) => v >= Math.min(X[X.length - 1], (60 * i) / (DEPTHS - 1)) - 1e-9))), share = at.map((j, i) => Math.min(1, ((60 * i) / (DEPTHS - 1) - X[j - 1]) / (X[j] - X[j - 1])));
     const h = film * heatRatio(Math.max(1, q.ratio)), slow = q.before ? Math.min(1, Math.max(0, (GLOW_MACH + 0.1 - machFromArea(Math.max(1, q.ratio), P.gamma, false)) / 0.2)) : 0, times = q.throat ? [...shown, ...later] : shown, rows: Float32Array[] = [], node = X.length - cells[cells.length - 1], metal: Trace = { t: times, T: new Float64Array(times.length) }; let end = f.tempC; // the first node inside the last layer
+    const into: number[] = [], back = layers[layers.length - 1], m0 = node - 1, wide = (x: number) => 1 + (q.r ? x / q.r : 0), dx = X[node] - X[m0], outside = wide(X[X.length - 1]); let lost = 0, last = f.tempC; // as march() counts it
     march(layers, cells, times, (t) => { const now = h * gas.p(t) ** 0.8; return slow ? now * more(now, slow) : now; }, f.tempC, 0.85, P.tFlame - 273, () => 0, (T, _, s) => {
       metal.T[s] = T[node]; if (times[s] <= gas.end + 1e-9) end = T[node]; if (s >= shown.length) return;
+      if (layers.length < 2) into.push(0); else { const c = (back.m.rho * back.m.cp * dx) / 2000; let held = 0; for (let i = m0; i + 1 < X.length; i++) held += c * (wide(X[i] + dx / 4) * (T[i] - f.tempC) + wide(X[i] + (3 * dx) / 4) * (T[i + 1] - f.tempC)); const a = last + 273, b = T_AIR + 273; if (s) lost += (times[s] - times[s - 1]) * outside * (H_AIR + 0.85 * 5.67e-8 * (a * a + b * b) * (a + b)) * (T[T.length - 1] - T_AIR); last = T[T.length - 1]; into.push(held + lost); }
       const out = new Float32Array(DEPTHS); for (let i = 0; i < DEPTHS; i++) { const j = at[i]; out[i] = T[j - 1] + share[i] * (T[j] - T[j - 1]); } rows.push(out);
     }, q.r);
-    return { times: shown, rows, behind: q.throat ? { end, peak: metal.T.reduce((a, b) => Math.max(a, b)), when: topOf(metal), rising: stillUp(metal), at(t) { const [a, k] = when(times, t); return metal.T[a] + k * (metal.T[a + 1] - metal.T[a]); } } : null };
+    return { times: shown, rows, into, behind: q.throat ? { end, peak: metal.T.reduce((a, b) => Math.max(a, b)), when: topOf(metal), rising: stillUp(metal), at(t) { const [a, k] = when(times, t); return metal.T[a] + k * (metal.T[a + 1] - metal.T[a]); } } : null };
   };
 }
 /** The metal behind the throat alone, without the rest of the heat model: one wall of the nozzle. */
@@ -301,7 +304,7 @@ export function heatOf(d: MotorDesign, f: Firing, stations: Station[], metal: So
   const tube = spots[TIMES], hot = early ? spots[0] : undefined, ends = hotterEnd(spots[RUNS], spots[AFT]), top = Math.max(tube.peak, hot?.peak ?? 0), bond: Bond = { tube, ...(hot ? { early: hot } : {}), ends, peak: Math.max(top, ends.peak), at: ends.peak > top ? 'ends' : 'tube' };
   return {
     end: gas.end, tempC: f.tempC, bond, bondPeak: bond.peak, char: Math.max(tube.char, hot?.char ?? 0), angle, along, x0, x1,
-    rowsAt: (t, out = new Float32Array(ROWS * DEPTHS)) => write(runs, t, out), nozzleAt: (t, out = new Float32Array(stations.length * DEPTHS)) => write(noz, t, out), behind: noz.find((q) => q.behind)?.behind ?? null,
+    rowsAt: (t, out = new Float32Array(ROWS * DEPTHS)) => write(runs, t, out), nozzleAt: (t, out = new Float32Array(stations.length * DEPTHS)) => write(noz, t, out), behind: noz.find((q) => q.behind)?.behind ?? null, intoMetal: (t) => Float64Array.from(noz, (q) => { const [a, k] = when(q.times, t); return q.into[a] + k * (q.into[a + 1] - q.into[a]); }),
     outside(t, x, th) { // the same mix as in the shader of views.ts
       const back = (r: number) => { const [a, k] = when(runs[r].times, t), p = runs[r].rows[a][DEPTHS - 1]; return p + k * (runs[r].rows[a + 1][DEPTHS - 1] - p); }, mix = (a: number, b: number, k: number) => a + k * (b - a);
       const q = ((((th / (2 * Math.PI)) % 1) + 1) % 1) * ANGLES, i = Math.floor(q) % ANGLES, j = (i + 1) % ANGLES, e = Math.min(1, Math.max(0, (x - x0) / (x1 - x0))) * (ALONG - 1), n = Math.min(ALONG - 2, Math.floor(e)), a = (c: number) => mix(along[4 * n + c], along[4 * n + 4 + c], e - n), w = (c: number) => mix(angle[2 * i + c], angle[2 * j + c], q - Math.floor(q));
