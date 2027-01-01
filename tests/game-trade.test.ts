@@ -9,9 +9,11 @@ import { CONTRACT, burnBackOf, setField, tempOf, type Order } from '../src/lib/g
 import { setMake } from '../src/lib/game/make.ts';
 import { choicesOf, planOf, soundOf, termsOf } from '../src/lib/game/making.ts';
 import { massOf } from '../src/lib/game/mass.ts';
+import { adviceFor } from '../src/lib/game/advice.ts';
+import { missionOf } from '../src/lib/game/missions.ts';
 import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { startFor } from '../src/lib/game/orders.ts';
-import { lostOf, pathOf, type Here } from '../src/lib/game/path.ts';
+import { LONG_STUCK, lostOf, pathOf, type Here } from '../src/lib/game/path.ts';
 import { scoreOf } from '../src/lib/game/score.ts';
 import { linesFor } from '../src/lib/game/swap.ts';
 import { FELT, moneySays, tradeOf } from '../src/lib/game/trade.ts';
@@ -52,4 +54,12 @@ test('on the first contract that is so: with the 20 °C numbers typed as they st
 });
 test('the page gives both to these rules', () => {
   const src = (f: string) => readFileSync(new URL(`../src/game/${f}.ts`, import.meta.url), 'utf8'); assert.match(src('makepage'), /'Most points here: ', textLink\(best\.name, toBest\), `, \$\{trade!\.say\}\.`/); assert.match(src('makepage'), /'Most money here: '/); assert.match(src('looktest'), /at20: mode === 'range' && !panel\.sandbox && !panel\.call \? sameAt20\(\) : ''/);
+});
+test('who misses lines check after check is led to the design helper, once, and so is who reads that no row comes near', () => {
+  const BOOST = { key: 'boost', label: 'Push at the start' }, stuck = (o: Partial<Here>) => pathOf(at({ tab: 'design', missed: [BOOST], nth: 2, made: false, bid: null, ...o })), led = stuck({ missedFor: LONG_STUCK, tries: 3, asked: true });
+  assert.equal(led.say, 'Still not met after 5 checks. The design helper drafts a motor for this contract: see Start from.'); assert.ok(led.say.length <= 105 && led.say.split(/\s+/).length <= 20); assert.equal(led.at[0], '#b-start'); assert.ok(led.next, 'it can be passed');
+  for (const o of [{ missedFor: LONG_STUCK - 1, tries: 3, asked: true }, { missedFor: LONG_STUCK, tries: 3, asked: false }, { missedFor: 9, tries: 3, asked: true, seen: ['helper'] }, { tries: 3, asked: true }]) assert.doesNotMatch(stuck(o).say, /design helper/); // first the rows, then the question, and only then the helper
+  const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); assert.match(src('pages/game/index.astro'), /id="b-start"/); assert.match(src('game/advise.ts'), /textLink\('design helper', \(\) => hooks\.helper!\(\)\)/); assert.match(src('game/looktest.ts'), /helper: \(\) => start_\.open\('helper'\)/);
+  // the second contract of the campaign is such a place: no row comes near the push at its start
+  const m = missionOf('c-2')!, f = adviceFor(m.draft, m.order, 'boost'); assert.deepEqual([f.list.length, f.near], [0, null]);
 });

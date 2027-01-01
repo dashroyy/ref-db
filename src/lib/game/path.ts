@@ -42,7 +42,7 @@ export const STEPS: { key: Step; tab: 'studio' | 'make' | 'range'; name: string;
  * still empty, or 'locked' after the first firing. `gone`: what has become of the motor on the stand. `batch`: null as long as the rack is not on the screen. `nth`: how many contracts have been delivered. `won`: the points of this one, if this very motor has been
  * delivered for it. `lost`: what the present plan loses its motors to, null while that is worked out. `bid`: what the motor is worth once every line is met. `seen`: what the player has read here and passed with Next (Now.mark). */
 export interface Here {
-  tab: 'design' | 'make' | 'fire'; bench: 'contract' | 'sandbox' | 'lesson'; who: string; qty: number; lines: number; read: boolean; missed: { key: string; label: string }[] | null; stale: boolean; row: { key: string; label: string; told?: boolean } | null; list: boolean; tries: number; made: boolean;
+  tab: 'design' | 'make' | 'fire'; bench: 'contract' | 'sandbox' | 'lesson'; who: string; qty: number; lines: number; read: boolean; missed: { key: string; label: string }[] | null; stale: boolean; row: { key: string; label: string; told?: boolean } | null; list: boolean; tries: number; /** Checks in a row that missed any line (counter). */ missedFor?: number; made: boolean;
   call: string[] | 'locked'; own: boolean; gone: 'no' | 'count' | 'burning' | 'held' | 'lost'; batch: null | 'firing' | 'taken' | 'back'; goals?: boolean; nth: number; won: number | null; lost: Lost | null; bid: Worth | null; seen: string[];
   /** What one motor costs to make as it is planned now, and what the customer pays for it, £. Absent: nothing is said about money. */ price?: { cost: number; pays: number; /** “This batch would lose about £240,000.”, where it would (ahead.ts). */ loss?: string };
   /** An order of the campaign turns on one decision (decided.ts): what it is about, and the places of its row on the page, or that it is made on Make. Absent: no order of the campaign. */ decision?: { what: string; choice?: string; at?: string[]; make?: boolean };
@@ -96,6 +96,7 @@ export function pathOf(h: Here): Now {
     if (h.row) return to('change', `This is ${h.row.label}. ${h.row.told ? 'The line under it says what it does. ' : ''}Change it, then check again.`, [`#f-${CSSkey(h.row.key)}`, `#c-${CSSkey(h.row.key)}`]);
     const ways = [`#card [data-k='cure-${first.key}'] button:not(.ask)`, `#card [data-k='cure-${first.key}-burst'] button`, `#card details[data-k='${first.key}'] summary`, '#card .checks .bad summary'];
     if (h.back && !h.seen.includes('back')) return to('change', 'Three checks still miss a line, so this strip is back. The × sends it away for good.', ways, { next: 'Next', mark: 'back' });
+    if ((h.missedFor ?? 0) >= LONG_STUCK && h.asked && !h.seen.includes('helper')) return to('change', `Still not met after ${h.missedFor} checks. The design helper drafts a motor for this contract: see Start from.`, ['#b-start'], { next: 'Next', mark: 'helper' });
     if (h.tries >= 3 && !h.asked) return to('change', 'Still missed. “Is one change enough?” tries one change after another for you.', [`#card [data-k='ask-${first.key}']`, ...ways]);
     return to('change', `${MEANS[first.key] ?? `It misses ${one(miss.length, 'line')}.`} Press one of the rows under the red line: each changes it.`, ways, { over: `#card details[data-k='${first.key}'] summary` });
   }
@@ -210,5 +211,7 @@ export function counter() {
   const seen = new WeakSet<object>(); let code = '', line = '', tries = 0, missed = 0;
   return { see(order: string, f: { id: object; missed: { key: string }[] } | null): boolean { if (order !== code) { code = order; line = ''; tries = missed = 0; } if (!f || seen.has(f.id)) return false; seen.add(f.id); const k = f.missed[0]?.key ?? ''; tries = k && k === line ? tries + 1 : k ? 1 : 0; line = k; missed = k ? missed + 1 : 0; return true; }, get tries() { return tries; }, get line() { return line; }, get missed() { return missed; } };
 }
+/** GAME: after so many checks in a row that miss a line, and the question “Is one change enough?” asked, the strip names the design helper, once for each order. */
+export const LONG_STUCK = 5;
 /** Is the strip on the page? `delivered`: the contracts that are finished. `kept`: what the player has said about it: 'off' closed it, 'on' asked for it from Guide. `stuck`: on this later order STUCK checks in a row have missed a line, so it comes back by itself, but never to somebody who has closed it. */
 export const STUCK = 3, followed = (delivered: number, kept: 'on' | 'off' | null, stuck = false) => (kept ? kept === 'on' : delivered < 2 || stuck);

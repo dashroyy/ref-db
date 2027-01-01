@@ -1153,7 +1153,7 @@ function start() {
     select(item); summary(settled); probesOf = null; setProbes(D); weldText(); chart(); legend(); if (firing && shot === 'own') { firing = null; taken = plan = burn = null; } if (settled) wantFlow(D, ref, true); pace?.rest(); refit();
   };
   const bare = ({ name: _n, paint: _p, make: _m, ...d }: MotorDesign) => JSON.stringify(d), sends = (d: MotorDesign) => surfaceOf(d, 'case').fresh.camera;
-  let blue: ReturnType<typeof makePath>['blue'] = () => null; const panel = makePanel({ fly: (d, checked, sound) => flyoff.bench(d, checked, sound),
+  let blue: ReturnType<typeof makePath>['blue'] = () => null; const panel = makePanel({ helper: () => start_.open('helper'), fly: (d, checked, sound) => flyoff.bench(d, checked, sound),
     blue: () => blue(), beside: (c) => report.withCheck(c.n), delivered: () => { const s = onBench(board.career(), panel.order.code, dayOf()); return s && { say: s.say, button: s.step.button, go: () => follow(s.step) }; },
     site, timeOf, end: () => ref.burnTime, select: (p) => { if (item !== p) pick(p); }, seen: seenNow, lessons: (to) => learn.open(to ? 'files' : 'lessons'), file: (key) => files.open(key), board: () => board.open(), tab: (v) => { if (v !== making || mode !== 'studio') go(v ? 'make' : 'studio'); }, bench: () => { if (mode !== 'studio') go('studio'); }, called: () => { if (mode === 'range') tellCall(); },
     mode: (v) => { last = base = null; /* another motor on the bench: no changes against the one before */ $('own-sandbox').hidden = !v; if (!v) newOrder(); addressNow(); num('own-name', v ? 'Your sandbox motor' : 'Your contract motor'); if (shot === 'own') setTemp(temps[v ? 'sandbox' : 'contract']); making_.update(true); },
