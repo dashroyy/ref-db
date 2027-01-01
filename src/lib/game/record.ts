@@ -186,7 +186,7 @@ export interface Report {
 /** What a propellant test motor has to meet: NASA SP-8039, 3.3.1.2.1, p. 74. It says what makes a good measurement of a propellant, not what makes a good motor. */
 export const YARDSTICKS = { level: 0.1, time: 0.87, share: 0.05, port: 6, slender: 2 };
 /** The standard conditions of a specific impulse: NASA SP-8039, p. 97. 1000 psia, 14.7 psia, the area ratio that fits both, and a half-angle of 0°. */
-export const STANDARD = { p: 6.895, outside: 0.1013 };
+export const STANDARD = { p: 6.895, outside: P_AMB };
 
 /** Impulse in a vacuum ÷ impulse at an outside pressure, instant by instant of the firing. In a vacuum the chamber would not be held at the outside pressure, so there the gas that flows sets it. */
 function vacuumGain(q: Drive, thrust: Thrust) {

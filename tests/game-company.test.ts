@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { record, readCareer, newCareer, rankOf, resultOf, sentOf, shareText, type Career, type Done } from '../src/lib/game/career.ts';
-import { MARGIN, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, broughtOf, cleanName, entryOf, growthOf, incomeOf, ledgerOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMoney, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money } from '../src/lib/game/company.ts';
+import { MARGIN, SIZES, STANDINGS, bankSays, bestOf, better, booksOf, broughtOf, cleanName, entryOf, growthOf, incomeOf, ledgerOf, madeFor, moneyOf, netOf, payOf, pounds, readCompany, readMoney, readMark, sayWeek, standingOf, standings, titleOf, weekOf, type Money, MONEY, keptOf } from '../src/lib/game/company.ts';
 import { PRICE } from '../src/lib/game/cost.ts';
 import { CONTRACT, deliver, fireOne } from '../src/lib/game/contract.ts';
 import { readLink } from '../src/lib/game/link.ts';
@@ -50,18 +50,18 @@ test('weeks: Monday to Sunday in UTC, also over New Year and a leap day', () => 
 
 // ---- money ----
 const bill = (total: number): Record<string, number> => ({ case: total }), at = (day: string) => `${day}T12:00:00.000Z`;
-const paid = (total: number, made = 90e3, o: Partial<Money> = {}): Money => ({ pays: 10e3, qty: 10, lost: 0, bill: bill(made), again: 0, taken: true, total, when: at('2026-12-24'), rate: PRICE, ...o });
+const paid = (total: number, made = 90e3, o: Partial<Money> = {}): Money => ({ pays: 10e3, qty: 10, lost: 0, bill: bill(made), again: 0, taken: true, total, when: at('2026-12-24'), rate: PRICE, v: MONEY /* the scale of version 8: books without it are read tenfold */, ...o });
 const done = (code: string, total: number, o: Partial<Done> = {}): Done => ({ code, title: 'Sled motor', customer: 'corrow', level: +code[0], total, medal: medalFor(total), when: at('2026-12-24'), v: GENERATOR, ...o });
 const sent = (code: string, made = 100e3) => sentOf({ code, title: 'Sled motor', customer: 'corrow', level: +code[0] as 1 }, paid(0, made, { taken: false, lost: 4 }));
 
 test('what an order pays comes from the order alone, and lies a little above the cost of the rival', () => {
-  assert.equal(payOf(CONTRACT), 18160); const o = { rival: { ...CONTRACT.rival, cost: 10e3 }, weights: { mass: 25, cost: 0, days: 25, reliability: 50 } }; assert.equal(payOf(o), 11e3); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 50 } }), 10300); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 90 } }), 10e3 * (1 + MARGIN.least));
+  assert.equal(payOf(CONTRACT), 18580); /* 18,210 for its motors, and a fee of £30,000 for the design, shared over its eighty (tests/game-economy.test.ts) */ const o = { rival: { ...CONTRACT.rival, cost: 10e3 }, weights: { mass: 25, cost: 0, days: 25, reliability: 50 } }; assert.equal(payOf(o), 11e3); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 50 } }), 10300); assert.equal(payOf({ ...o, weights: { ...o.weights, cost: 90 } }), 10e3 * (1 + MARGIN.least));
 });
 
 test('the statement of a real batch adds up to the bill of the shop', () => {
   const d = CONTRACT.rival.design, lot = deliver(d), shots = lot.made.units.map((_, i) => fireOne(lot, i)), lost = shots.filter((s) => !s.ok).length, s = scoreOf(CONTRACT, d, null), m = moneyOf(CONTRACT, lot.made.bill, lost, s, Date.UTC(2026, 11, 24));
-  assert.ok(m.taken && m.lost === lost && m.qty === 8 && m.total === s.total); assert.ok(Math.abs(madeFor(m) - lot.made.bill.total) < 6); assert.equal(incomeOf(m), 8 * payOf(CONTRACT)); assert.equal(netOf(m), incomeOf(m) - madeFor(m) - m.again);
-  const two = moneyOf(CONTRACT, lot.made.bill, 1, s); assert.equal(two.again, Math.round(lot.made.bill.each)); const back = moneyOf(CONTRACT, lot.made.bill, 4, { state: 'rejected', total: 0 }); assert.ok(!back.taken && back.again === 0 && incomeOf(back) === 0); assert.equal(netOf(back), -madeFor(back)); assert.equal(pounds(-12345.4), '−£12,345'); assert.equal(pounds(-0.3), '£0');
+  assert.ok(m.taken && m.lost === lost && m.qty === 80 && m.total === s.total); assert.ok(Math.abs(madeFor(m) - lot.made.bill.total) < 6); assert.equal(incomeOf(m), 80 * payOf(CONTRACT)); assert.equal(netOf(m), incomeOf(m) - madeFor(m) - m.again);
+  const two = moneyOf(CONTRACT, lot.made.bill, 1, s); assert.equal(two.again, Math.round(lot.made.bill.each)); const back = moneyOf(CONTRACT, lot.made.bill, 4, { state: 'rejected', total: 0 }); assert.ok(!back.taken && back.again === 0 && incomeOf(back) === 0); assert.equal(netOf(back), -madeFor(back) + keptOf(back)); assert.equal(keptOf(back), Math.round(madeFor(back) * (1 - 4 / 80)), 'the 76 good motors are kept for the next batch'); assert.equal(pounds(-12345.4), '−£12,345'); assert.equal(pounds(-0.3), '£0');
 });
 
 test('the report of a delivery says what the contract brought, with every part that made it so', () => {
@@ -80,19 +80,19 @@ test('the report says why the batch did not cost its motors × the cost of one',
   const less = { ...m({}).bill, redone: 1200 }; assert.match(broughtOf(m({ bill: less }), one).why, /The batch cost £760 less than 8\u00a0×\u00a0£17,050, because less work was done again in the shop than on average\.$/); assert.match(broughtOf(m({ bill: less, taken: false }), one).why, /^A batch that is sent back pays nothing, and this one cost £135,640 to make\. The batch cost £760 less than/);
   const even = { ...m({}).bill, redone: 1930 }; assert.ok(!/shop/.test(broughtOf(m({ bill: even }), one).why), 'as planned to £2: nothing to say'); assert.ok(!/shop/.test(broughtOf(m({ bill: { ...even, redone: 1948 } }), one).why), '£20 more, where the rounded numbers of the page are £20 less: that is rounding, and no work');
   assert.match(broughtOf(m({})).why, /the batch cost £138,040, £3,600 of it for work done again in the shop, and a new motor/, 'without the cost of one: how much of it was done again');
-  const page = readFileSync(new URL('../src/game/rack.ts', import.meta.url), 'utf8'); assert.match(page, /firm\(\)\.line\(lot\.order, out\.money, s\.lines\.find\(\(l\) => l\.key === 'cost'\)\?\.yours\)/, 'the report gives the line the cost of one of the bid');
+  const page = readFileSync(new URL('../src/game/rack.ts', import.meta.url), 'utf8'); assert.match(page, /firm\(\)\.line\(lot\.order, out\.money, s\.lines\.find\(\(l\) => l\.key === 'cost'\)\?\.yours, !!out\.loss\)/, 'the report gives the line the cost of one of the bid');
 });
 
 test('an order counts once in the books, with its best result, and cannot be farmed', () => {
   let c = newCareer(); for (let i = 0; i < 20; i++) c = record(c, done('2-aaaaa', 60, { money: paid(60) })); let b = booksOf(c); assert.deepEqual([b.contracts, b.turnover, b.result, b.delivered], [1, 100e3, 10e3, 10]);
   c = record(c, done('2-aaaaa', 50, { money: paid(50, 50e3) })); assert.equal(booksOf(c).result, 10e3, 'a poorer score with more money changes nothing'); c = record(c, done('2-aaaaa', 60, { money: paid(60, 80e3) })); assert.equal(booksOf(c).result, 20e3, 'the same score for less money does'); c = record(c, done('2-aaaaa', 75, { money: paid(75, 95e3) })); assert.equal(booksOf(c).result, 5e3, 'the best score stands, also when it cost more'); assert.equal(c.done.length, 1);
-  c = record(c, sent('2-aaaaa')); assert.equal(c.back, undefined, 'a batch that was sent back after one was taken changes nothing'); assert.deepEqual(readCareer(JSON.stringify(c)), c);
+  const taken = booksOf(c).result; c = record(c, sent('2-aaaaa')); assert.equal(c.back!.length, 1, 'a batch that is sent back after one was taken costs too'); assert.ok(booksOf(c).result < taken, 'every batch that comes back stays in the books, since version 8: before, sending a careless design again until it was taken paid'); assert.equal(record(c, sent('2-aaaaa')).back!.length, 1, 'the same batch, told twice, counts once'); assert.deepEqual(readCareer(JSON.stringify(c)), c);
 });
 
-test('a batch that was sent back pays nothing, stands as a loss, and goes when the order is delivered', () => {
-  let c = record(newCareer(), sent('1-bbbbb', 120e3)); assert.equal(c.done.length, 0); assert.equal(booksOf(c).result, -120e3); c = record(c, sent('1-bbbbb', 150e3)); assert.equal(booksOf(c).result, -120e3); c = record(c, sent('1-bbbbb', 90e3)); assert.equal(booksOf(c).result, -90e3); assert.equal(c.back!.length, 1); assert.equal(booksOf(c).lost, 4); assert.equal(booksOf(c).back, 1);
+test('a batch that was sent back pays nothing, stands as a loss, and stays when the order is delivered', () => {
+  let c = record(newCareer(), sent('1-bbbbb', 120e3)); assert.equal(c.done.length, 0); assert.equal(booksOf(c).result, -120e3); c = record(c, sent('1-bbbbb', 150e3)); assert.equal(booksOf(c).result, -270e3, 'a second batch that comes back costs again'); c = record(c, sent('1-bbbbb', 90e3)); assert.equal(booksOf(c).result, -360e3); assert.equal(c.back!.length, 3); assert.equal(booksOf(c).lost, 12); assert.equal(booksOf(c).back, 3);
   assert.deepEqual(readCareer(JSON.stringify(c)), c); assert.equal(rankOf(c).count, 0); assert.equal(c.streak.n, 0); assert.ok(bankSays(booksOf(c)).length > 10); assert.match(standingOf(c, 'corrow').say, /sent back/);
-  const d = record(c, done('1-bbbbb', 58, { money: paid(58) })); assert.ok(!('back' in d)); assert.equal(booksOf(d).result, 10e3); assert.equal(bankSays(booksOf(d)), ''); assert.equal(ledgerOf(d).length, 1);
+  const d = record(c, done('1-bbbbb', 58, { money: paid(58) })); assert.equal(d.back!.length, 3, 'the delivery does not wipe them'); assert.equal(booksOf(d).result, 10e3 - 360e3); assert.ok(bankSays(booksOf(d)).length > 10); assert.equal(ledgerOf(d).length, 4);
 });
 
 test('the company cannot end: in the red there is a letter from the bank and nothing else', () => { let c = newCareer(); for (let i = 0; i < 30; i++) { c = record(c, sent(codeFor(3, i), 1e6)); assert.ok(bankSays(booksOf(c))); } assert.equal(booksOf(c).result, -30e6); assert.equal(growthOf(c).index, 0); for (const r of [-1, -20e3, -90e3]) assert.ok(bankSays({ ...booksOf(newCareer()), turnover: 100e3, result: r })); assert.equal(bankSays(booksOf(newCareer())), ''); });
@@ -148,5 +148,5 @@ test('when the game opens the window for the name of the company, one line says 
   // after “Begin the campaign” a newcomer got a logo maker without a word. first() opens it for a company without a name, and then the line stands over it; a player who opens it to change the name gets no such line
   const { readFileSync: read } = await import('node:fs'), page = read(new URL('../src/game/company.ts', import.meta.url), 'utf8'), why = /const WHY_NAME = '([^']+)';/.exec(page)![1];
   assert.match(why, /^First a name for your company\./); assert.match(why, /Skip it, and you can name it later under Contracts\.$/); assert.ok(why.length < 170, 'one line');
-  assert.match(page, /win\.body\.replaceChildren\(\.\.\.\(first \? \[h\('p', \{ className: 'hint mk-why' \}, WHY_NAME\)\] : \[\]\), made\.form\);/); assert.match(page, /first\(then\?: \(\) => void\) \{ if \(read\(\)\) then\?\.\(\); else ask\(true, then\); \}, edit\(then\?: \(\) => void\) \{ ask\(false, then\); \}/);
+  assert.match(page, /win\.body\.replaceChildren\(\.\.\.\(first \? \[h\('p', \{ className: 'hint mk-why' \}, whyName\(\)\)\] : \[\]\), made\.form\);/); assert.match(page, /first\(then\?: \(\) => void\) \{ if \(read\(\)\) then\?\.\(\); else ask\(true, then\); \}, edit\(then\?: \(\) => void\) \{ ask\(false, then\); \}/);
 });

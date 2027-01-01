@@ -350,7 +350,7 @@ and after each development firing, and get the rate at the hot and the cold firi
 
 | Zone | Usual materials | Why | Watch for |
 | --- | --- | --- | --- |
-| Throat insert | Bulk graphite; carbon-carbon (2D, 3D or 4D); pyrolytic graphite washers; tungsten in older or small motors | Low erosion at the highest heat flux. Graphite is cheap and easy to machine; carbon-carbon is strong and tough; tungsten does not erode, but it is heavy | Graphite cracks from thermal shock at ignition. Carbon-carbon is costly, with a long lead time. Oxidising species erode all carbon throats |
+| Throat insert | Bulk graphite; carbon-carbon (2D, 3D or 4D); pyrolytic graphite washers; tungsten in older or small motors | Low erosion at the highest heat flux. Graphite is cheap and easy to machine; carbon-carbon is strong and tough; tungsten erodes very little, but it is heavy | Graphite cracks from thermal shock at ignition. Carbon-carbon is costly, with a long lead time. Oxidising species erode all carbon throats |
 | Entrance and throat backup | Carbon phenolic, tape-wrapped or moulded; silica phenolic | They char and erode slowly, and insulate the housing | Ply lift and pocketing: plies that separate or erode unevenly. Voids and delaminations at the bond lines |
 | Exit cone liner | Carbon phenolic near the throat; silica or glass phenolic further aft | The heat transfer falls with the area ratio, so lighter and cheaper liners will do | The wrap angle of the tape to the surface; bond to the shell |
 | Housing | Steel, aluminium, titanium | It carries the pressure and the joint loads, and seals to the case | Its temperature at the end of the soak-back after burnout |
@@ -413,11 +413,11 @@ are the results of a model and not measurements.
 
 | Motor | Insert: highest stress in the burn | Housing: largest share of its yield strength |
 |---|---|---|
-| 200 mm case, graphite insert, 8.7 s burn | 31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 26% five minutes later |
-| 100 mm case, graphite insert, 4.3 s burn | 25 MPa of tension at the outside, 2 s after ignition | 22% in the burn. Approximately 87% two minutes later, at 230 °C |
-| 200 mm case, tungsten insert, 8.7 s burn | It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 33% five minutes later |
+| 200 mm case, graphite insert, 8.7 s burn | 31 MPa of tension at the outside, 1.6 s after ignition | 29% in the burn, at the highest pressure. Approximately 28% six minutes later |
+| 100 mm case, graphite insert, 4.3 s burn | 28 MPa of tension at the outside, 2.4 s after ignition | 21% in the burn. Approximately 39% four minutes later, at 190 °C |
+| 200 mm case, tungsten insert, 8.7 s burn | It yields in the first second. Its plastic strain grows to 0.6% at the end of the burn | 30% in the burn. Approximately 36% eight minutes later |
 
-Thus look at two times. The insert has its highest tension in the first half of the burn, when the difference in
+Thus look at two times. The insert has its highest tension long before the end of the burn, when the difference in
 temperature is large. The housing can have its worst moment minutes after the burn, with no pressure in the motor,
 because the heat arrives then. A thermal and stress model that stops at the end of the burn does not show it.
 
@@ -429,6 +429,16 @@ the end of the case, and to the air. The values for the joint and the air are ty
 through the nozzle does not decrease in the model when the housing becomes hot. In a real motor it decreases, so the late
 values are a little too high. A small hot zone that yields after the burn is not a failure of the housing, because there
 is no pressure then.
+
+**The end of the case becomes hot too.** The joint carries the heat of the housing into the end of the case. In the 200 mm
+motor with the graphite insert, the end of the case is hottest approximately ten minutes after the burn, at 134 °C. A
+larger motor needs more time: the time increases with the square of the size.
+
+**Do not put a bare carbon cone on an aluminium housing.** In the table, the cone is phenolic, which is an insulator.
+Bulk graphite and carbon-carbon conduct heat well. If such a cone touches the housing with no insulator between them, the
+thin end of the housing overheats. In the model of the 200 mm motor, it reaches approximately 1080 °C with a cone of bulk
+graphite and 720 °C with a cone of carbon-carbon. The game assumes that aluminium has no strength above 450 °C, and it
+melts below 660 °C.
 
 In the game, set the menu Show to Stress (FEA) on the test stand, and compare the burn with the moment after it. [How to
 read a plastic result](../../verify/fea-and-test/#how-to-read-a-plastic-result) tells you which values to trust.

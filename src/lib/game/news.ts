@@ -23,6 +23,17 @@ export type NewsTo = keyof typeof NEWS_TO;
 export interface News { key: string; date: string; text: string; to: NewsTo }
 export const MOST_NEWS = 3, MOST_TEXT = 70;
 export const NEWS: News[] = [
+  { key: 'ahead', date: '2027-01-01', text: 'The game says before the batch is made when it would lose money.', to: 'lines' },
+  { key: 'trade', date: '2027-01-01', text: 'Make shows what points cost in money, and warns of risky batches.', to: 'make' },
+  { key: 'advice', date: '2027-01-01', text: 'Advice names only what brings your motor points.', to: 'lines' },
+  { key: 'nextto', date: '2027-01-01', text: 'The weekly table stands under Contracts, and says who is near you.', to: 'board' },
+  { key: 'tenfold', date: '2027-01-01', text: 'Ten times the motors in every contract, and ten times the money.', to: 'board' },
+  { key: 'capital', date: '2027-01-01', text: 'You start with £500,000, and customers who know you pay more.', to: 'board' },
+  { key: 'bare', date: '2027-01-01', text: 'Bare metal cases stay hot longer: paint one, or add more rubber.', to: 'lines' },
+  { key: 'fees', date: '2027-01-01', text: 'Pay follows the level, and named rivals keep a record with you.', to: 'board' },
+  { key: 'shown', date: '2027-01-01', text: 'Buy a flag, a van or warm lights, and see them at the range.', to: 'board' },
+  { key: 'waits', date: '2027-01-01', text: 'If the weekly table is down, your motor is kept and sent later.', to: 'board' },
+  { key: 'sturdy', date: '2027-01-01', text: 'Runs on older iPhones, and says so when something goes wrong.', to: 'people' },
   { key: 'yields', date: '2027-01-01', text: 'See where the metal yields, on the bench and during the firing.', to: 'guide' },
   { key: 'infrared', date: '2026-12-31', text: 'Infrared now follows each part’s material and how it was made.', to: 'guide' },
   { key: 'shall', date: '2026-12-31', text: 'Contracts now say what a motor shall do, and what it should do.', to: 'lines' },
@@ -30,7 +41,7 @@ export const NEWS: News[] = [
   { key: 'amber', date: '2026-12-31', text: 'Amber before a risky batch, and one key that sets the spare.', to: 'lines' },
   { key: 'stepkeys', date: '2026-12-31', text: 'On a phone − and + stay under your finger, and Simple stays Simple.', to: 'people' },
   { key: 'home', date: '2026-12-31', text: 'Contracts as short rows. New page Company: rank, money, next goal.', to: 'board' },
-  { key: 'level4', date: '2026-12-31', text: 'Level 4 for experts: a sharper rival, and a lost motor costs gold.', to: 'board' },
+  { key: 'level4', date: '2026-12-31', text: 'Level 4: a sharper rival, and a loss in the first lot costs gold.', to: 'board' },
   { key: 'keep', date: '2026-12-31', text: 'Keep your company as a file, and go back to an earlier check.', to: 'people' },
   { key: 'versus', date: '2026-12-31', text: 'The rival on one bar, each campaign decision named, Make in Simple.', to: 'lines' },
   { key: 'flybench', date: '2026-12-31', text: 'Fly-off: the bench says how high your motor flies, and its place.', to: 'board' },

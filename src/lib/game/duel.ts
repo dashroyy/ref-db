@@ -8,7 +8,7 @@
 // `a` is the player who asks and `b` the one who answers. One challenge can go to a whole office: each answer has a number of its own (`j`), and is a duel of its own.
 // The points are those of the weekly table: the four lines against the rival, with the standard shop and without the call, which nobody but the player's own browser saw.
 
-import { bidOf, burnBackOf, deliver, fireOne, idOf, readDesign, review, type Order, type Shot } from './contract.ts';
+import { bidOf, burnBackOf, deliver, idOf, readDesign, review, type Order, type Shot, quickOne } from './contract.ts';
 import { tidyCode, versionOf } from './desk.ts';
 import { listed, motorFor, worth } from './league.ts';
 import { oneIn } from './making.ts';
@@ -69,7 +69,7 @@ export function sayTrouble(q: Exclude<Read, { is: 'none' } | { is: 'ok' }>): { h
   return { head: 'This duel was meant for an earlier version of the contracts.', text: `Since then the contracts have been drawn up again, and ${q.letter.code} is another contract now. Two motors for two contracts cannot be compared, so this duel has to rest. A new challenge is sent in a moment.` };
 }
 /** What stands beside a link in a chat. */
-export const message = (l: Letter, title: string, link: string) => `${l.b ? `${l.b.name || 'We'} ${l.b.name ? 'has' : 'have'} answered the duel over ${title} (${l.code}).` : `${l.a.name ? `${l.a.name} asks` : 'I ask'} you to a duel: ${title} (${l.code}). The same contract for both, and the better motor wins.`}\n${link}`;
+export const message = (l: Letter, title: string, link: string) => `${l.b ? `${l.b.name || 'We'} ${l.b.name ? 'has' : 'have'} answered the duel over ${title} (${l.code}).` : `${l.a.name ? `${l.a.name} asks` : 'I ask'} you to a duel: ${title} (${l.code}). The same contract for both, and the better motor wins. It is a free game in the browser: Rocket Engineer Simulator.`}\n${link}`;
 
 // ---- the judging ----
 
@@ -78,7 +78,7 @@ export interface Judged { d: MotorDesign; state: Score['state']; missed: string[
 /** Checks, plans, makes and fires a motor for an order, a few milliseconds at a time. It yields how much of the work is done. The seed of the batch is that of the order, so both players have the same luck. */
 export function* judging(o: Order, d: MotorDesign): Generator<number, Judged> {
   const bb = burnBackOf(d); yield 0.05; const r = review(d, bb, o), firing = fire(d, { tempC: 20, holds: true }, bb); yield 0.1; const bid = bidOf(d, o, bb), ends: Shot['end'][] = []; yield 0.3; let ended: Ended = { lost: 0, qty: o.qty };
-  if (r.pass) { const lot = deliver(d, o, bb), n = lot.made.units.length; yield 0.35; for (let i = 0; i < n; i++) { ends.push(fireOne(lot, i).end); yield 0.35 + (0.65 * (i + 1)) / n; } ended = { lost: ends.filter((e) => e !== 'good').length, qty: n }; }
+  if (r.pass) { const lot = deliver(d, o, bb), n = lot.made.units.length; yield 0.35; for (let i = 0; i < n; i++) { ends.push(quickOne(lot, i).end); yield 0.35 + (0.65 * (i + 1)) / n; } ended = { lost: ends.filter((e) => e !== 'good').length, qty: n }; }
   const s = tally(o, { pass: r.pass, bid, call: 0, ...(r.pass ? { ended } : {}) }, d); return { d, state: s.state, missed: r.checks.filter((c) => !c.pass).map((c) => c.label), lines: s.lines, points: s.state === 'accepted' ? worth(s.lines) : 0, ended, firing, ends };
 }
 export const judged = (o: Order, d: MotorDesign): Judged => { const g = judging(o, d); for (;;) { const s = g.next(); if (s.done) return s.value; } };
@@ -120,10 +120,10 @@ export function sayWhy(v: Versus): string {
 /** What chance had to do with it. `names`: of `a` and `b`, as the subject of a sentence; `you`: which of them is the reader. */
 export function sayLuck(o: Pick<Order, 'qty'>, a: Judged, b: Judged, names: Record<Side, string>, you: Side | ''): string {
   const lost = ([['a', a], ['b', b]] as const).filter(([, q]) => q.ended.lost), cut = (q: Judged) => q.lines.find((l) => l.key === 'reliability')!.note.match(/(\d+)%/)?.[1] ?? '0';
-  return `Both batches were made and fired with the same luck, because the seed of the ${o.qty} motors belongs to the contract. So chance is not the difference, only what each design makes of it. ${lost.length ? `${lost.map(([s, q]) => `${names[s]} lost ${q.ended.lost} of ${q.ended.qty}, and that took ${cut(q)}% of ${s === you ? 'your' : 'its'} points for motors lost`).join('. ')}. A motor that is lost counts as in the contract, also when it was bad luck.` : 'No motor was lost on either side.'}`;
+  return `Both batches were made and fired with the same luck, because the seed of the ${o.qty.toLocaleString('en-GB')} motors belongs to the contract. So chance is not the difference, only what each design makes of it. ${lost.length ? `${lost.map(([s, q]) => `${names[s]} lost ${q.ended.lost} of ${q.ended.qty.toLocaleString('en-GB')}, and that took ${cut(q)}% of ${s === you ? 'your' : 'its'} points for motors lost`).join('. ')}. A motor that is lost counts as in the contract, also when it was bad luck.` : 'No motor was lost on either side.'}`;
 }
 /** Why a motor of the duel has no points, or ''. */
-export const sayOut = (q: Judged) => (q.state === 'accepted' ? '' : q.state === 'misses' ? `misses ${q.missed.length === 1 ? 'a line' : `${q.missed.length} lines`} of the contract as this page works it out (${q.missed.join(', ').toLowerCase()})` : `lost ${q.ended.lost} of ${q.ended.qty} motors, so the customer would send the batch back`);
+export const sayOut = (q: Judged) => (q.state === 'accepted' ? '' : q.state === 'misses' ? `misses ${q.missed.length === 1 ? 'a line' : `${q.missed.length} lines`} of the contract as this page works it out (${q.missed.join(', ').toLowerCase()})` : `lost ${q.ended.lost} of ${q.ended.qty.toLocaleString('en-GB')} motors, so the customer would send the batch back`);
 export const sayPaper = (q: Judged) => oneIn(q.lines.find((l) => l.key === 'reliability')!.yours);
 
 // ---- the duels of this browser ----

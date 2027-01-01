@@ -4,6 +4,7 @@
 //
 //   spareFitSteps(d, o, j)   in small jobs, one check each: the sizes, the design with them, what the line reads then, and the lines that it would break
 //   spareFit(d, o, j)        the same at once, for the tests
+//                            Another line that the motor meets now is kept: the charge or the throat goes along with the insulation where it would be lost
 //   fitSays(f)               "Insulation 1.7 → 1.9 mm, at the ends 5.7 → 6.3 mm", for the key
 import { burnBackOf, FIELDS, getField, reviewSteps, setField, type Check, type Order, type Review } from './contract.ts';
 import type { Just } from './forecast.ts';
@@ -12,7 +13,7 @@ import { hotAtEnds } from './usual.ts';
 
 /** `rows`: the sizes that it changes, with their names on the page. `after`: what the line reads with them. `done`: the line has its spare. `breaks`: lines that the motor meets now and would miss with these sizes. */
 export interface SpareFit { key: 'heat' | 'impulse'; target: number; unit: string; rows: { size: string; word: string; from: number; to: number; unit: string }[]; design: MotorDesign; after: number; done: boolean; breaks: string[] }
-const WORDS: Record<string, string> = { insulation: 'Insulation', endInsulation: 'at the ends', grainLength: 'Charge length' }, MOST = 12; // checks at the most: each is some tens of ms
+const WORDS: Record<string, string> = { insulation: 'Insulation', endInsulation: 'at the ends', grainLength: 'Charge length', throatD: 'Throat' }, MOST = 12, MEND = 8; // checks at the most: each is some tens of ms
 const field = (key: string) => FIELDS.find((f) => f.key === key)!, up = (v: number, step: number) => +(Math.ceil(v / step - 1e-9) * step).toFixed(4);
 /** The burst has no single number of spare (forecast.ts), and the wall has its own fit on Make: null. Null too where the line is not met, or no size of the range is enough. */
 /** GAME: the spare that a missed case temperature is fitted with, as a share of its limit: about what a batch takes (3 to 5 °C at 150 °C). The batch's own number is known only once the line is met. */
@@ -30,17 +31,30 @@ export function* spareFitSteps(d: MotorDesign, o: Order, j: Pick<Just, 'key' | '
   }
   // enough: now as little as will do. Each size that was moved goes back a step at a time while the line keeps its spare, three tries in all
   for (let n = 0, moved = true; n < 3 && moved && of(r) && enough(of(r)!); ) { moved = false; for (const key of ['endInsulation', 'insulation', 'grainLength']) { const f = field(key), v = getField(e, key); if (n >= 3 || !(v - f.step > getField(d, key) + 1e-9)) continue; const back = setField(e, key, +(v - f.step).toFixed(4)), q = yield* look(back); n++; if (of(q) && enough(of(q)!)) { e = back; r = q; moved = true; } } }
-  const c = of(r); if (!c || e === d) return null; const rows = ['insulation', 'endInsulation', 'grainLength'].filter((k) => getField(e, k) !== getField(d, k)).map((k) => ({ size: k, word: WORDS[k], from: getField(d, k), to: getField(e, k), unit: field(k).unit ?? 'mm' }));
+  // thicker insulation leaves less room for the charge, and the thinner charge burns otherwise: a motor that stood close to another limit lost that line by it. So the size that moves that line goes along, a little at
+  // a time: the charge gets longer, and a wider throat lowers the pressure. Where that does not keep every line that was met, the fit stays as it was, and says what it would cost
+  const lostBy = (q: Review) => first.checks.filter((c) => c.pass && !q.checks.find((x) => x.key === c.key)?.pass).map((c) => q.checks.find((x) => x.key === c.key)).filter((c): c is Check => !!c), good = (q: Review) => !!of(q) && enough(of(q)!);
+  if (e !== d && good(r) && lostBy(r).length) {
+    let g = e, q = r; for (let n = 0; n < MEND; n++) {
+      const off = lostBy(q); if ((good(q) && !off.length) || off.some((c) => c.key !== 'impulse' && c.key !== 'burst')) break; const was = g;
+      for (const c of off) { const key = c.key === 'burst' ? 'throatD' : 'grainLength', f = field(key), v = getField(g, key), by = ((c.need / c.is) * 1.001) ** (key === 'throatD' ? 1 / 3 : 1) /* the pressure falls faster than the opening grows */, to = Math.min((f.wide ?? [f.min, f.max])[1], up(v * by, f.step)); if (to > v) g = setField(g, key, to, true); }
+      if (!good(q)) { const key = heat ? (hotAtEnds(of(q)!) ? 'endInsulation' : 'insulation') : 'grainLength', f = field(key); g = setField(g, key, Math.min((f.wide ?? [f.min, f.max])[1], up(getField(g, key) + f.step, f.step)), true); }
+      if (g === was) break; q = yield* look(g); if (!of(q)) break;
+    }
+    if (good(q) && !lostBy(q).length) { e = g; r = q; }
+  }
+  const c = of(r); if (!c || e === d) return null; const rows = ['insulation', 'endInsulation', 'grainLength', 'throatD'].filter((k) => getField(e, k) !== getField(d, k)).map((k) => ({ size: k, word: WORDS[k], from: getField(d, k), to: getField(e, k), unit: field(k).unit ?? 'mm' }));
   return { key: j.key, target, unit: heat ? '°C' : 'kN·s', rows, design: e, after: c.is, done: enough(c), breaks: first.checks.filter((q) => q.pass && !r.checks.find((x) => x.key === q.key)?.pass).map((q) => q.label) };
 }
 export function spareFit(d: MotorDesign, o: Order, j: Pick<Just, 'key' | 'spare'>, missed = false): SpareFit | null { const s = spareFitSteps(d, o, j, missed); for (;;) { const q = s.next(); if (q.done) return q.value; } }
-const mm = (v: number, unit: string) => `${unit === 'mm' && v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString('en-GB')}`;
+const mm = (v: number, unit: string) => `${unit === 'mm' && v < 100 ? (Math.abs(v * 10 - Math.round(v * 10)) > 1e-6 ? v.toFixed(2) : v.toFixed(1)) : Math.round(v).toLocaleString('en-GB')}`;
+const low = (s: string) => `${s[0].toLowerCase()}${s.slice(1)}`;
 /** The sizes of a fit in a few words: for the key, and with `short` for the strip ("Insulation: try 1.9 mm, at the ends 6.3 mm"). */
-export const fitSays = (f: Pick<SpareFit, 'rows'>, short = false): string => f.rows.map((r, i) => (short ? `${i ? r.word : `${r.word[0].toUpperCase()}${r.word.slice(1)}: try`} ${mm(r.to, r.unit)} ${r.unit}` : `${i ? r.word : `${r.word[0].toUpperCase()}${r.word.slice(1)}`} ${mm(r.from, r.unit)} → ${mm(r.to, r.unit)} ${r.unit}`)).join(', ');
+export const fitSays = (f: Pick<SpareFit, 'rows'>, short = false): string => f.rows.map((r, i) => (short ? `${i ? low(r.word) : `${r.word[0].toUpperCase()}${r.word.slice(1)}: try`} ${mm(r.to, r.unit)} ${r.unit}` : `${i ? low(r.word) : `${r.word[0].toUpperCase()}${r.word.slice(1)}`} ${mm(r.from, r.unit)} → ${mm(r.to, r.unit)} ${r.unit}`)).join(', ');
 /** May the fit be offered as one key? It gives the line its spare and breaks no other line. */
 export const fitOffered = (f: SpareFit | null | undefined): f is SpareFit => !!f && f.done && !f.breaks.length && f.rows.length > 0;
 /** What a line has of spare now, in its unit: "2 °C", "0.7 kN·s". Rounded down: it is what the motor has for sure. */
 export const hasSays = (c: Pick<Check, 'key' | 'is' | 'need'>): string => (c.key === 'heat' ? (c.need - c.is < 1 ? 'under 1 °C' : `${Math.floor(c.need - c.is + 1e-9)} °C`) : c.key === 'impulse' ? `${(Math.max(0, Math.floor(10 * (c.is - c.need) + 1e-9)) / 10).toFixed(1)} kN·s` : '');
 /** For the foot of the bench, in the place of the green “Every line is met”: the head, one sentence with the spare that the batch takes and the spare that the line has, and the rows that move it. */
 export const justHead = (labels: string[]) => `Every line is met, but ${labels.map((l) => `“${l}”`).join(' and ')} only just.`;
-export const justSay = (j: Pick<Just, 'key' | 'spare' | 'unit'>, has: string, qty: number): string => (j.spare && has ? `A batch of ${qty} needs about ${j.unit === ' °C' ? Math.max(1, Math.ceil(j.spare)) : (Math.ceil(j.spare * 10) / 10).toFixed(1)}${j.unit} of spare, and this motor has ${has}.` : `In a batch of ${qty} some motors would not hold.`);
+export const justSay = (j: Pick<Just, 'key' | 'spare' | 'unit'>, has: string, qty: number): string => (j.spare && has ? `A batch of ${qty.toLocaleString('en-GB')} needs about ${j.unit === ' °C' ? Math.max(1, Math.ceil(j.spare)) : (Math.ceil(j.spare * 10) / 10).toFixed(1)}${j.unit} of spare, and this motor has ${has}.` : `In a batch of ${qty.toLocaleString('en-GB')} some motors would not hold.`);

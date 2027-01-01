@@ -3,7 +3,7 @@
 //   movedBy(text, at20)           how far a box is from its 20 °C number, in %, or null
 //   mistakeOf(call, at20, was, T) what the call got wrong, by name: the numbers of 20 °C unchanged, the wrong way, too far, not far enough, or a number that hardly moves
 // The sum itself stays with the player: no key takes the numbers to the temperature of the firing.
-import { CALL_SPAN } from './contract.ts';
+import { CALL_SPAN, degrees } from './contract.ts';
 import { readCall } from './desk.ts';
 import { T_REF } from './motor.ts';
 
@@ -22,6 +22,8 @@ export function stepped(text: string, at20: number, by: number, i = 0): string {
 export const movedBy = (text: string, at20: number): number | null => { const v = readCall(text); return v && at20 > 0 ? 100 * (v / at20 - 1) : null; };
 /** A per cent with its sign, to one digit: "+4.8%", "−2.0%", "0.0%". */
 export const signed = (v: number) => `${v < -0.05 ? '−' : v > 0.05 ? '+' : ''}${Math.abs(v).toFixed(1)}%`;
+/** Are all three boxes still at their 20 °C numbers, and the firing at another temperature? Then that temperature, for the strip (path.ts): it says so before the firing, because the call counts once. '' otherwise. */
+export const unmoved = (texts: readonly string[], at20: readonly number[], tempC: number): string => (Math.abs(tempC - T_REF) >= 5 && texts.length > 0 && texts.every((t, i) => { const by = movedBy(t, at20[i]); return by !== null && Math.abs(by) < 100 * SAME; }) ? degrees(tempC) : '');
 /** What a call got wrong. `head`: a few words for the folded call. `says`: one or two sentences. Both '' if it was near, or if a box was empty (offBy of callrule.ts says that). */
 export interface Mistake { kind: 'near' | 'empty' | 'at20' | 'kept' | 'way' | 'still' | 'far' | 'short'; head: string; says: string }
 const NAMES = ['highest pressure', 'time of the push', 'total push'], SHORT = ['Pressure', 'Time', 'Total push'], UP = ['higher', 'longer', 'higher'], DOWN = ['lower', 'shorter', 'lower'];

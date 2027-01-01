@@ -10,13 +10,16 @@ export interface Metal {
   x: ArrayLike<number>; r: ArrayLike<number>;
   parts: { el: ArrayLike<number>[]; k: number; rc: number }[]; // elements of eight nodes, W/mK and J/m³K
   air: ArrayLike<number>; // m² of each node that the air outside sees
-  ref: ArrayLike<number>; // the temperature at which a node loses nothing, °C: that of the air, or 0 where the values are only a rise above those of the heat model
   joints: { a: number; b: number; g: number }[]; // W/K between two nodes that touch
+  sends(i: number, top: number): number; // the emissivity of the outside at a node that has been at `top` °C: bare metal sends out a fifth or less of what a black body does, and more once heat has darkened it (radiate.ts)
+  hot?: { a: ArrayLike<number>; h(t: number): ArrayLike<number>; T(t: number): number }; // m² of each node that the gas sees, what the gas gives it, W/m²K, and how hot the gas is, °C: for a wall that is solved together with the metal behind it
 }
-export interface Spread { times: number[]; u: Float64Array[]; given: number; held: number; lost: number } // the values at each time; and J: the heat that was given, that is held at the end, and that has gone to the air
-const H_AIR = 12, DULL = 0.85; // W/m²K, and the emissivity outside, as in heat.ts
-/** What the air and the radiation take from a surface, W/m²K. */
-export const film = (T: number): number => { const a = T + 273, b = T_AIR + 273; return H_AIR + DULL * 5.67e-8 * (a * a + b * b) * (a + b); };
+/** What a stretch of time brings: `base` is what has to be added to a value to have the temperature, where a value is only a rise above the heat model. The joints and the radiation see the sum, and with `runs` all of the metal does. `ref`: the temperature at which a node loses nothing, °C, that of the air, or 0 for a rise. */
+export interface Stretch { given?(t: number): ArrayLike<number>; /* J that have gone into each node from outside up to a time */ base?(t: number): ArrayLike<number>; runs?: boolean; ref(i: number): number }
+export interface Spread { times: number[]; u: Float64Array[]; T: Float64Array[]; given: number; held: number; lost: number } // the values at each time, and the temperatures; and J: the heat that was given, that is held at the end, and that has gone to the air
+const H_AIR = 12; // W/m²K, as in heat.ts
+/** What the air and the radiation take from a surface of an emissivity `e`, W/m²K. */
+export const film = (T: number, e: number): number => { const a = T + 273, b = T_AIR + 273; return H_AIR + e * 5.67e-8 * (a * a + b * b) * (a + b); };
 const G3 = Math.sqrt(0.6), POINTS = [[-G3, 5 / 9], [0, 8 / 9], [G3, 5 / 9]], CX = [-1, 1, 1, -1], CY = [-1, -1, 1, 1];
 /** The eight functions of an element and their slopes, in the order of fem.ts: the corners, then the middles of the sides after them. */
 function shape(a: number, b: number): [N: number[], A: number[], B: number[]] {
@@ -25,18 +28,16 @@ function shape(a: number, b: number): [N: number[], A: number[], B: number[]] {
 }
 const AT = POINTS.flatMap(([a, u]) => POINTS.map(([b, v]) => ({ s: shape(a, b), w: u * v })));
 
-/**
- * The values of every node at `times`. `given`: J that have gone into each node from outside up to a time. `base`: what has to be added to a value to have the temperature, for the nodes whose values are only a rise; the joints and the radiation see the sum, and with `runs` all of the metal does.
- */
-export function spread(m: Metal, times: number[], start: ArrayLike<number>, given: (t: number) => ArrayLike<number>, base?: (t: number) => ArrayLike<number>, runs = false): Spread {
+/** The values of every node at `times`, and on from there by another call: the matrix is made once. */
+export function conductor(m: Metal): (times: number[], start: ArrayLike<number>, o: Stretch) => Spread {
   const n = m.x.length, C = new Float64Array(n), near: Map<number, number>[] = Array.from({ length: n }, () => new Map()), add = (i: number, j: number, v: number) => near[i].set(j, (near[i].get(j) ?? 0) + v);
-  for (const { el, k, rc } of m.parts) for (const e of el) {
-    const D = new Float64Array(8); let whole = 0; for (const { s: [N, A, B], w } of AT) {
-      let xa = 0, xb = 0, ra = 0, rb = 0, r = 0; for (let i = 0; i < 8; i++) { const v = e[i]; xa += A[i] * m.x[v]; xb += B[i] * m.x[v]; ra += A[i] * m.r[v]; rb += B[i] * m.r[v]; r += N[i] * m.r[v]; }
-      const det = xa * rb - xb * ra, W = Math.abs(det) * w * r, gx = N.map((_, i) => (A[i] * rb - B[i] * ra) / det), gr = N.map((_, i) => (B[i] * xa - A[i] * xb) / det); whole += W;
-      for (let i = 0; i < 8; i++) { D[i] += W * N[i] * N[i]; for (let j = 0; j < 8; j++) add(e[i], e[j], k * W * (gx[i] * gx[j] + gr[i] * gr[j])); }
+  const D = new Float64Array(8), E = new Float64Array(64), gx = new Float64Array(8), gr = new Float64Array(8); for (const { el, k, rc } of m.parts) for (const e of el) { // an element is summed first and then put in its place once
+    D.fill(0); E.fill(0); let whole = 0; for (const { s: [N, A, B], w } of AT) {
+      let xa = 0, xb = 0, ra = 0, rb = 0, r = 0; for (let i = 0; i < 8; i++) { const v = e[i], X = m.x[v], R = m.r[v]; xa += A[i] * X; xb += B[i] * X; ra += A[i] * R; rb += B[i] * R; r += N[i] * R; }
+      const det = xa * rb - xb * ra, W = Math.abs(det) * w * r, c = (k * W) / (det * det); whole += W; for (let i = 0; i < 8; i++) { gx[i] = A[i] * rb - B[i] * ra; gr[i] = B[i] * xa - A[i] * xb; D[i] += W * N[i] * N[i]; }
+      for (let i = 0; i < 8; i++) for (let j = 0; j <= i; j++) E[8 * i + j] += c * (gx[i] * gx[j] + gr[i] * gr[j]);
     }
-    let sum = 0; for (const v of D) sum += v; for (let i = 0; i < 8; i++) C[e[i]] += (rc * whole * D[i]) / sum;
+    let sum = 0; for (let i = 0; i < 8; i++) sum += D[i]; for (let i = 0; i < 8; i++) { C[e[i]] += (rc * whole * D[i]) / sum; add(e[i], e[i], E[9 * i]); for (let j = 0; j < i; j++) { add(e[i], e[j], E[8 * i + j]); add(e[j], e[i], E[8 * i + j]); } }
   }
   for (const { a, b, g } of m.joints) { add(a, a, g); add(b, b, g); add(a, b, -g); add(b, a, -g); }
   // neighbours get numbers close to each other (Cuthill and McKee), so that the rows of the factor are short
@@ -45,17 +46,21 @@ export function spread(m: Metal, times: number[], start: ArrayLike<number>, give
   const from_ = new Int32Array(n + 1), to_ = Int32Array.from(near.flatMap((q) => [...q.keys()])), by = Float64Array.from(near.flatMap((q) => [...q.values()])); near.forEach((q, i) => { from_[i + 1] = from_[i] + q.size; }); // the same in flat rows, for a product
   const first = new Int32Array(n), head = new Int32Array(n + 1); for (let i = 0; i < n; i++) { let f = i; for (const j of near[order[i]].keys()) f = Math.min(f, place[j]); first[i] = f; head[i + 1] = head[i] + i - f + 1; }
   const K = new Float64Array(head[n]), y = new Float64Array(n); for (let i = 0; i < n; i++) for (const [j, v] of near[order[i]]) if (place[j] <= i) K[head[i] + place[j] - first[i]] = v;
-  const usual = film(100), made = new Map<string, Float64Array>(), factor = (dt: number) => {
-    const key = dt.toPrecision(9), have = made.get(key); if (have) return have; const L = K.slice(); made.set(key, L); for (let i = 0; i < n; i++) L[head[i + 1] - 1] += C[order[i]] / dt + usual * m.air[order[i]];
+  // the loss at 100 °C from a new surface stands in the matrix
+  const usual = Float64Array.from(m.air, (a, i) => (a ? a * film(100, m.sends(i, 100)) : 0)), top = new Float64Array(n).fill(-273), made = new Map<string, Float64Array>(), factor = (dt: number, hot?: ArrayLike<number>) => {
+    const key = dt.toPrecision(9), have = hot ? undefined : made.get(key); if (have) return have; const L = K.slice(); if (!hot) made.set(key, L); for (let i = 0; i < n; i++) { const v = order[i]; L[head[i + 1] - 1] += C[v] / dt + usual[v] + (hot ? hot[v] * m.hot!.a[v] : 0); }
     for (let i = 0; i < n; i++) { const fi = first[i], hi = head[i] - fi; for (let j = fi; j <= i; j++) { const fj = first[j], hj = head[j] - fj; let v = L[hi + j]; for (let k = Math.max(fi, fj); k < j; k++) v -= L[hi + k] * L[hj + k]; if (j < i) L[hi + j] = v / L[hj + j]; else { if (!(v > 0)) throw new Error('The heat in the closure has no answer'); L[hi + i] = Math.sqrt(v); } } } return L;
   };
-  let u = Float64Array.from(start), was = given(times[0]), lost = 0; const at0 = u, u_: Float64Array[] = [u], none = new Float64Array(n);
-  for (let s = 1; s < times.length; s++) {
-    const dt = times[s] - times[s - 1], now = given(times[s]), b = base?.(times[s]) ?? none, h = new Float64Array(n), L = factor(dt); for (let i = 0; i < n; i++) if (m.air[i]) h[i] = m.air[i] * (film(u[i] + b[i]) - usual) * (u[i] - m.ref[i]); // what leaves beyond the usual film
-    for (let i = 0; i < n; i++) { const v = order[i]; y[i] = (C[v] * u[v] + now[v] - was[v]) / dt + usual * m.air[v] * m.ref[v] - h[v]; } if (runs) for (let i = 0; i < n; i++) { let v = 0; for (let j = from_[i]; j < from_[i + 1]; j++) v += by[j] * b[to_[j]]; y[place[i]] -= v; } else for (const { a, b: c, g } of m.joints) { const q = g * (b[a] - b[c]); y[place[a]] -= q; y[place[c]] += q; }
-    for (let i = 0; i < n; i++) { const fi = first[i], hi = head[i] - fi; let v = y[i]; for (let k = fi; k < i; k++) v -= L[hi + k] * y[k]; y[i] = v / L[hi + i]; }
-    const next = new Float64Array(n); for (let i = n - 1; i >= 0; i--) { const hi = head[i] - first[i], v = (y[i] /= L[hi + i]); for (let k = first[i]; k < i; k++) y[k] -= L[hi + k] * v; next[order[i]] = v; }
-    for (let i = 0; i < n; i++) lost += dt * (usual * m.air[i] * (next[i] - m.ref[i]) + h[i]); u = next; was = now; u_.push(u);
-  }
-  let held = 0, all = 0; const from = given(times[0]), to = given(times[times.length - 1]); for (let i = 0; i < n; i++) { held += C[i] * (u[i] - at0[i]); all += to[i] - from[i]; } return { times, u: u_, given: all, held, lost };
+  const none = new Float64Array(n); return (times, start, { given, base, runs, ref }) => {
+    let u = Float64Array.from(start), was: ArrayLike<number> = given?.(times[0]) ?? none, lost = 0, all = 0, b: ArrayLike<number> = base?.(times[0]) ?? none; const at0 = u, us: Float64Array[] = [u], temp = () => Float64Array.from(u, (v, i) => v + b[i]), Ts = [temp()], zero = Float64Array.from(none, (_, i) => ref(i));
+    for (let s = 1; s < times.length; s++) {
+      const dt = times[s] - times[s - 1], mid = (times[s] + times[s - 1]) / 2, now = given?.(times[s]) ?? none, h = new Float64Array(n), hot = m.hot?.h(mid), Tg = m.hot?.T(mid) ?? 0, L = factor(dt, hot); b = base?.(times[s]) ?? none;
+      for (let i = 0; i < n; i++) if (m.air[i]) { const T = u[i] + b[i]; if (T > top[i]) top[i] = T; h[i] = (m.air[i] * film(T, m.sends(i, top[i])) - usual[i]) * (u[i] - zero[i]); } // what leaves beyond the usual film
+      for (let i = 0; i < n; i++) { const v = order[i]; y[i] = (C[v] * u[v] + now[v] - was[v]) / dt + usual[v] * zero[v] - h[v] + (hot ? hot[v] * m.hot!.a[v] * Tg : 0); all += now[v] - was[v]; } if (base) if (runs) for (let i = 0; i < n; i++) { let v = 0; for (let j = from_[i]; j < from_[i + 1]; j++) v += by[j] * b[to_[j]]; y[place[i]] -= v; } else for (const { a, b: c, g } of m.joints) { const q = g * (b[a] - b[c]); y[place[a]] -= q; y[place[c]] += q; }
+      for (let i = 0; i < n; i++) { const fi = first[i], hi = head[i] - fi; let v = y[i]; for (let k = fi; k < i; k++) v -= L[hi + k] * y[k]; y[i] = v / L[hi + i]; }
+      const next = new Float64Array(n); for (let i = n - 1; i >= 0; i--) { const hi = head[i] - first[i], v = (y[i] /= L[hi + i]); for (let k = first[i]; k < i; k++) y[k] -= L[hi + k] * v; next[order[i]] = v; }
+      for (let i = 0; i < n; i++) { lost += dt * (usual[i] * (next[i] - zero[i]) + h[i]); if (hot) all += dt * hot[i] * m.hot!.a[i] * (Tg - next[i]); } u = next; was = now; us.push(u); Ts.push(temp());
+    }
+    let held = 0; for (let i = 0; i < n; i++) held += C[i] * (u[i] - at0[i]); return { times, u: us, T: Ts, given: all, held, lost };
+  };
 }

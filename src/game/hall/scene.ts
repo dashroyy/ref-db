@@ -10,6 +10,9 @@ import type { Steps } from '../steps.ts';
 import { makeFloor } from './floor.ts';
 import { detail, type V3 } from './kit.ts';
 import { makeScreen, type Screen } from './screens.ts';
+import { isles } from '../../lib/game/hallcrew.ts';
+import { plant } from './props.ts';
+import { makeBag } from './kit.ts';
 import { buildShell } from './shell.ts';
 import { makeCrane, type Crane } from './crane.ts';
 import { unheard } from '../props/cue.ts';
@@ -34,6 +37,9 @@ export type Hall = ReturnType<typeof hallSteps> extends Steps<infer T> ? T : nev
 /** Where the stage of the film is, m: the middle of the aisle, at x = 0. */
 export const STAGE = { z: 1.2 } as const;
 const plain = (d: MotorDesign): MotorDesign => ({ ...d, paint: undefined, name: '' }); // the case is on the machines before anyone paints it
+/** What the company bought for the hall (THINGS of lib/game/workshop.ts): the page says it once, and every hall that stands or is raised later shows it. */
+let bought: readonly string[] = []; const halls = new Set<() => void>();
+export function hallThings(keys: readonly string[]) { if (keys.join() === bought.join()) return; bought = [...keys]; for (const f of halls) f(); }
 export function* hallSteps(bench: MotorDesign, shared: Materials, renderer: THREE.WebGLRenderer) {
   const first = plain(bench); let of = bench; const S = makeSurface(); yield; const work = makeWork(shared, S, first), scene = new THREE.Scene(); scene.environment = hallLight(renderer); scene.environmentIntensity = 0.70; scene.background = new THREE.Color(0.42, 0.45, 0.48); scene.fog = new THREE.FogExp2(0x98a4ac, 0.011); yield;
   // the sun comes through the glass in the roof; the lamp stands for the row of lamps over the station that is looked at; the small light is whatever burns there
@@ -46,10 +52,12 @@ export function* hallSteps(bench: MotorDesign, shared: Materials, renderer: THRE
   const drop = (o: THREE.Object3D) => { o.removeFromParent(); o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); };
   let middle: ReturnType<typeof makeIsles> | null = null, areas: { x: number; z: number; w: number; d: number; free?: boolean }[] = [];
   const bounce = makeBounce(scene, hallGrid({ x0: -24, x1: 24, z0: -8.8, z1: 10.8 })), rebounce = () => { if (bounce.on && plan) hallPlace(bounce, plan, ROOF, way.toArray(), [sun.color.r * sun.intensity, sun.color.g * sun.intensity, sun.color.b * sun.intensity]); }; // the sun's patches on the floor light what stands near them (bounce.ts), from Medium up
+  // the plant: beside the table in the middle of the hall, where every view of the whole hall has it. It stays when the people leave for a scene of the film
+  let pot: THREE.Group | null = null; const green = () => { if (pot) drop(pot); pot = null; if (!plan || !bought.includes('plant')) { stale = true; return; } const t = isles(plan).find((q) => q.key === 'table')!, b = makeBag(); plant(b); pot = b.done(S.M); pot.name = 'plant'; pot.position.set(t.x + t.w + 0.75, 0, t.z + 0.2); pot.rotation.y = 0.6; stands.add(pot); stale = true; }; halls.add(green);
   /** The hall for this motor. The same bays: nothing to do. */
   const raise = function* (d: MotorDesign): Steps<void> {
     const q = hallOf(d); if (plan && q.bay === plan.bay) return; plan = q; rebounce(); for (const s of made.values()) { s.dispose(); drop(s.group); } made.clear(); if (shell) drop(shell); shell = new THREE.Group(); const p = buildShell(q); yield; crane?.dispose(); crane = makeCrane(q, S.M); crane.dress(work); crane.still(held); const top = p.top.done(S.M, false), ends = p.ends.done(S.M, false), rear = p.rear.done(S.M, false), front = p.front.done(S.M, false), seen = p.seen.done(S.M, false); walls = { rear, front, top }; shell.add(top, rear, front, ends, crane.group, seen); for (const [g, l] of [[top, 2], [seen, 3]] as const) g.traverse((o) => o.layers.set(l)); /* what the floor mirrors of the roof is simpler than the roof */ scene.add(shell); yield;
-    if (middle) for (const g of middle.values()) drop(g); middle = makeIsles(q, S.M); for (const g of middle.values()) stands.add(g); folk.stands = middle;
+    if (middle) for (const g of middle.values()) drop(g); middle = makeIsles(q, S.M); for (const g of middle.values()) stands.add(g); folk.stands = middle; green();
     shop.room = q.bay; areas = [...q.spots.filter((s) => !['store', 'gate', 'hall'].includes(s.key)).map((s) => ({ x: s.x, z: s.z + (s.turn ? 0.35 : -0.35), w: q.bay * (s.turn ? 0.86 : 1) - 0.7, d: 5.4 })), { x: q.x1 - 1.6, z: 1.2, w: 2.6, d: 4.6, free: true }, ...cornersOf(q).map((s) => ({ x: s.x, z: s.z + (s.turn ? 0.35 : -0.35), w: s.turn ? 3.8 : 5.2, d: 5.4 }))]; floor.lay(q, areas); stale = true;
   };
   const stand = (key: StationKey): Driven | null => { let s = made.get(key) ?? null; if (s || !MAKERS[key]) { apart(made, now); return s; } const at = spotOf(plan, key)!; s = driven(MAKERS[key]!(shop), work.size); s.group.position.set(at.x, 0, at.z); s.group.rotation.y = at.turn; stands.add(s.group); s.group.updateMatrixWorld(true); unheard(() => s!.step(s!.best, 0)); if (s.paint) screens.get(key)?.paint(s.paint, s.best, -1); s.hide(); shop.lamp.power = 0; shop.dim = 1; made.set(key, s); apart(made, now); stale = true; return s; };

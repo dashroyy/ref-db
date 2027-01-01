@@ -40,7 +40,7 @@ test('the cause of "4 lines missed" beside "3 of 8 lines not met": the quick bur
   assert.ok(onCard.checks.find((c) => c.key === 'boost')!.pass && !quick.checks.find((c) => c.key === 'boost')!.pass);
   assert.equal(missed(linesOfOption(d, o)), 3, 'the list counts with the check of the card now');
   for (const { option, no } of offered(choiceOf('insul'), d, o)) { if (no) continue; const e = withOption(d, choiceOf('insul'), option.v); assert.equal(missed(linesOfOption(e, o)), missed(card(e, o)), option.v); }
-  const rows = rowsOf(d, o, 'insul'); assert.equal(rows.get('epdm')!.text, '3 lines missed'); assert.deepEqual([rows.get('cork')!.text, rows.get('cork')!.more, rows.get('cork')!.tone], ['2 lines missed', 'Case heat 247 °C → 148 °C', 'good']);
+  const rows = rowsOf(d, o, 'insul'); assert.equal(rows.get('epdm')!.text, '3 lines missed'); assert.deepEqual([rows.get('cork')!.text, rows.get('cork')!.more, rows.get('cork')!.tone], ['2 lines missed', 'Case heat 246 °C → 146 °C', 'good']);
   const picker = read('game/picker.ts'); assert.match(picker, /linesOfOption\(e\.d!, at!\.order\)/); assert.ok(!/linesFor\(/.test(picker), 'the list has no check of its own');
 });
 
@@ -48,17 +48,17 @@ test('honest rows, contract 1: the light cases name the rows that move what they
   const m = MISSIONS[0], rows = rowsOf(m.draft, m.order, 'caseMat'), carbon = rows.get('carbon')!, aged = rows.get('tista')!, maraging = rows.get('maraging')!;
   assert.deepEqual([carbon.text, carbon.more, carbon.tone], ['misses Strength and Case heat', 'moved by Closure joint, Throat and Insulation at the ends', ''], 'not painted as worse than staying');
   assert.match(maraging.text, /^\+\d+\.\d points$/); assert.equal(maraging.tone, '');
-  assert.deepEqual([aged.text, aged.tone], ['batch may be sent back', 'warn']); assert.match(aged.more, /^chance to lose a motor (high|very high): \d+%$/); assert.ok(!/points/.test(aged.text + aged.more), 'no "+8.4 points" on an option whose batch may come back');
+  assert.deepEqual([aged.text, aged.tone], ['batch will probably be sent back', 'warn']); /* 'may' before version 8: of 80 motors more are lost on average than the customer takes, where of 8 it took luck */ assert.match(aged.more, /^about \d+ of 120 motors lost$/); assert.ok(!/points/.test(aged.text + aged.more), 'no "+8.4 points" on an option whose batch may come back');
   assert.match(rows.get('d6ac')!.text, /^\d+\.\d points$/);
   for (const [v, r] of rows) { assert.ok(!/breaks|all of them lost/.test(r.text + r.more), v); if (/^misses/.test(r.text)) assert.ok(r.rows.length && r.more.startsWith('moved by ') && r.tone === '', `${v}: ${r.text} · ${r.more}`); assert.ok((r.text + r.more).length <= 100, `${v}: few words`); }
-  const e = withOption(m.draft, choiceOf('caseMat'), 'tista'), f = factsOf(e, 32), p = planOf(e, f.bb, termsOf(null, m.order)), back = backSays(e, p, 31.1); assert.match(back!, /^The batch may be sent back\. The chance to lose a motor is (high|very high): \d+%\. On paper your offer is worth 31\.1 points, but putting that right costs points, so the row shows no gain\.$/);
+  const e = withOption(m.draft, choiceOf('caseMat'), 'tista'), f = factsOf(e, 32), p = planOf(e, f.bb, termsOf(null, m.order)), back = backSays(e, p, 31.1); assert.match(back!, /^The batch will probably be sent back\. The chance to lose a motor in a lot of \d+ is (high|very high): \d+%\. On paper your offer is worth 31\.1 points, but putting that right costs points, so the row shows no gain\.$/);
   assert.equal(backSays(m.draft, planOf(m.draft, factsOf(m.draft, 32).bb, termsOf(null, m.order)), 22.7), null);
 });
 
 test('honest rows, contract 2: the step of the lesson is not red, and says which row moves the line that it would miss', () => {
   const m = MISSIONS[1], rear = rowsOf(m.draft, m.order, 'rear'), port = rowsOf(m.draft, m.order, 'port');
   assert.deepEqual([rear.get('same')!.text, rear.get('same')!.more, rear.get('same')!.tone], ['2 lines missed', 'Strong start 0.85', '']);
-  assert.deepEqual([rear.get('slots')!.text, rear.get('slots')!.more, rear.get('slots')!.tone], ['3 lines missed', 'Strong start 0.85 → 0.96; new: Case heat, moved by Insulation', '']);
+  assert.deepEqual([rear.get('slots')!.text, rear.get('slots')!.more, rear.get('slots')!.tone], ['3 lines missed', 'Strong start 0.85 → 0.97; new: Case heat, moved by Insulation', '']);
   assert.match(port.get('circular')!.more, /^Strong start 0\.85 → 0\.42; meets Steadiness; new: /); assert.equal(port.get('rod')!.tone, 'good');
   for (const all of [rear, port]) for (const [v, r] of all) assert.ok(!/thicker|thinner|longer|shorter|wider|narrower|larger|smaller|raise|lower|increase|reduce|\d\s?(mm|MPa|°C|kN)/i.test(r.text + r.more), `${v}: no direction and no amount`);
 });
@@ -67,8 +67,8 @@ test('a row says how far the line in hand moves, and its numbers are those of th
   const { forecastOf } = await import('../src/lib/game/forecast.ts'); const m = MISSIONS[1], d = m.draft, o = m.order, now = linesOfOption(d, o), c = choiceOf('rear');
   for (const line of ['boost', 'sustain']) for (const { option } of offered(c, d, o)) { const own = c.now(d) === option.v, e = withOption(d, c, option.v), r = rowSays({ key: 'rear', own, d: e, now, to: linesOfOption(e, o), line }), was = now.checks.find((q) => q.key === line)!, is = forecastOf(e, o).checks.find((q) => q.key === line)!, short = line === 'boost' ? 'Strong start' : 'Steadiness';
     assert.ok(r.more.startsWith(own || is.value === was.value ? `${short} ${was.value}` : `${short} ${was.value} → ${is.value}`), `${option.v} ${line}: ${r.more}`); }
-  assert.equal(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o), line: 'boost' }).more, 'Strong start 0.85 → 0.96; new: Case heat, moved by Insulation');
-  assert.match(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o) }).more, /^Strong start 0\.85 → 0\.96;/, 'without a line in hand: the first that the motor misses');
+  assert.equal(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o), line: 'boost' }).more, 'Strong start 0.85 → 0.97; new: Case heat, moved by Insulation');
+  assert.match(rowSays({ key: 'rear', own: false, d: withOption(d, c, 'slots'), now, to: linesOfOption(withOption(d, c, 'slots'), o) }).more, /^Strong start 0\.85 → 0\.97;/, 'without a line in hand: the first that the motor misses');
   const panel = read('game/panel.ts'), picker = read('game/picker.ts'); assert.match(panel, /missed: !sandbox && !!checked && !\(checked\.d === design && checked\.r\.pass\), line: came\?\.line \}\)/, 'also for a motor that has changed since its check'); assert.match(picker, /to: e\.lines, line: at!\.line \}\)/);
 });
 

@@ -13,7 +13,7 @@ import { followed } from './handnozzle.ts';
 import { SANDBOX, boltRoom, burnBackOf, getField, setBolts, setField, sizeThroat, CONTRACT, weakJet, type Check, type Order } from './contract.ts';
 import { withMixes, type OwnMix } from './ownmix.ts';
 import { orderOf, type Ask as Asked } from './helper.ts';
-import { addedIn, choicesOf as makesOf, oneIn, planOf, pounds, shareLost, type Terms } from './making.ts';
+import { addedIn, choicesOf as makesOf, oneIn, planOf, pounds, QTY, shareLost, type Terms } from './making.ts';
 import { T_REF, fire, propOf, type MotorDesign } from './motor.ts';
 import { G0 } from './results.ts';
 import { factsOf, linesFor, sizeWall, swap } from './swap.ts';
@@ -34,7 +34,7 @@ export function knobsOf(d: MotorDesign, sandbox: boolean, o: { temp: boolean; qt
     if (part === 'bolts' && (d.joint ?? 'flange') === 'flange') { const b = d.bolts ?? SANDBOX.bolts!; out.push({ key: 'bolts.n', group, label: NAMES['bolts.n'], what: 'Bolts', unit: '', min: 4, max: boltRoom(d, b.size), now: b.n, grid: 1, whole: true }); }
   }
   if (o.temp) out.push({ key: 'tempC', group: 'Day and batch', label: 'Temperature of the motor', what: '', unit: '°C', min: -60, max: 80, now: T_REF, grid: 1, whole: false, day: true });
-  if (o.qty) out.push({ key: 'qty', group: 'Day and batch', label: 'Motors in the batch', what: '', unit: '', min: 1, max: 200, now: o.qty, grid: 1, whole: true, day: true });
+  if (o.qty) out.push({ key: 'qty', group: 'Day and batch', label: 'Motors in the batch', what: '', unit: '', min: QTY.min, max: QTY.max, now: o.qty, grid: 1, whole: true, day: true });
   return out;
 }
 /** The value that a motor has. The size of a motor that is scaled as a whole is its diameter. */

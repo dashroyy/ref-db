@@ -15,6 +15,7 @@ import type { MotorDesign } from '../lib/game/motor.ts';
 import { cleanName } from '../lib/game/naming.ts';
 import { GENERATOR } from '../lib/game/orders.ts';
 import { motorSection } from '../lib/game/sketch.ts';
+import { pause } from '../lib/game/waiting.ts';
 import { patch } from './awards.ts';
 import { h, idle, svg } from './dom.ts';
 import { showFlyoff, type Ranked, type RangeStage, type ShowRow, type ShowSound } from './flyoffscene.ts';
@@ -27,7 +28,8 @@ export interface FlyHooks {
 }
 /** Why something was not done, in words that can be shown. `shut`: the service is an older one, without the fly-off. `never`: it will not be taken later either. `looks`: it is the name or the logo. */
 type No = Error & { shut?: boolean; never?: boolean; looks?: boolean };
-const RIVALS_KEY = 'refdb-motor-flyoff-rivals', OFF = 'The fly-off cannot be reached now.';
+/** So many companies stand on the card with their heights. */
+const MOST_IN = 10, RIVALS_KEY = 'refdb-motor-flyoff-rivals', OFF = 'The fly-off cannot be reached now.';
 const left = (ms: number) => { const m = Math.max(0, Math.ceil(ms / 6e4)), d = Math.floor(m / 1440), hrs = Math.floor((m % 1440) / 60); return d ? `${d} ${d === 1 ? 'day' : 'days'} ${hrs} h` : hrs ? `${hrs} h ${m % 60} min` : `${m} min`; };
 /** The prize money of all finals, £. Until the page has made its fly-off, none. */
 export let prizes = (): number => { try { return prizesOf(readStore(localStorage.getItem(FLYOFF_KEY))); } catch { return 0; } };
@@ -69,7 +71,7 @@ export function makeFlyoff(hooks: FlyHooks) {
   const ask = async <T>(what: string, body?: object, fresh = false): Promise<T> => {
     const no = (text: string, how: Partial<No> = {}): No => Object.assign(new Error(text), how); let r: Response; try { r = await fetch(`${hooks.service}/${what}`, { method: body ? 'POST' : 'GET', cache: fresh ? 'reload' : 'default', ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(25_000) }); } catch { throw no(OFF); }
     const a = await r.json().catch(() => null) as (T & { error?: string }) | null; if (r.status === 404 && (!a || a.error === 'Not found.')) throw no(OFF, { shut: true }); // a service from before the fly-off: it goes live a little before the page, or after it
-    if (!r.ok || !a) throw no(a?.error || OFF, { never: r.status === 400, looks: r.status === 409 || r.status === 422 }); return a;
+    if (!r.ok || !a) throw no(a?.error || OFF, { never: r.status === 400, looks: r.status === 409 || r.status === 422 }); if (body && !('off' in body) && !Number.isFinite((a as { top?: unknown }).top)) throw no(OFF); /* an answer, but not one of the fly-off: the entry stays to be sent */ return a;
   };
 
   // ---- the rivals of a week: sized and flown here, a little at a time, and kept for the week ----
@@ -131,11 +133,12 @@ export function makeFlyoff(hooks: FlyHooks) {
 
   // ---- entering ----
   const say = (t: string, wrong = false) => { said = t; bad = wrong; paint(); };
-  /** Sends the entry of this browser, if the service does not have it yet. True if the field has changed. */
-  const send = async (): Promise<boolean> => {
+  /** Sends the entry of this browser, if the service does not have it yet, and again by itself after longer and longer waits if the service could not take it now. True if the field has changed. */
+  let tries = 0, retry: ReturnType<typeof setTimeout> | undefined; const send = async (): Promise<boolean> => {
+    clearTimeout(retry);
     const e = entryNow(store(), now()); if (!on || shut || !e || e.sent) return false; const c = hooks.company();
-    try { await ask('flyoff', { token: key(), v: GENERATOR, week: e.week, name: c.name, mark: c.mark, code: e.code, ...(hooks.table() ? { table: hooks.table() } : {}) }); const s = store(); if (s.entry?.code === e.code && s.entry.week === e.week) keep({ ...s, entry: { ...s.entry, sent: true } }); listing = null; return true; }
-    catch (err) { const no = err as No; if (no.shut) { shut = true; return false; } say(no.looks ? `${no.message} The button “Name and logo” is at the top of the Contracts window. Until then your motor flies against the rivals alone.` : no.never ? `${no.message} It flies against the rivals alone.` : `${no.message} Your motor is kept here, and is sent when the fly-off can be reached again.`, true); return false; }
+    try { await ask('flyoff', { token: key(), v: GENERATOR, week: e.week, name: c.name, mark: c.mark, code: e.code, ...(hooks.table() ? { table: hooks.table() } : {}) }); const s = store(); if (s.entry?.code === e.code && s.entry.week === e.week) keep({ ...s, entry: { ...s.entry, sent: true } }); listing = null; tries = 0; return true; }
+    catch (err) { const no = err as No; if (no.shut) { shut = true; return false; } if (!no.never && !no.looks) retry = setTimeout(() => void send().then((done) => { if (done) { say(''); paint(); } }), pause(++tries)); say(no.looks ? `${no.message} The button “Name and logo” is at the top of the Contracts window. Until then your motor flies against the rivals alone.` : no.never ? `${no.message} It flies against the rivals alone.` : `${no.message} Your motor is kept here, and the game sends it again by itself.`, true); return false; }
   };
   /** The motor on the bench against the class, line by line. It takes a moment, in small steps. */
   const look = (then?: () => void) => {
@@ -145,7 +148,9 @@ export function makeFlyoff(hooks: FlyHooks) {
   const enter = () => {
     const named = () => { if (!hooks.company().name) return hooks.found(() => { if (hooks.company().name) enter(); }); look(() => { if (!seen?.fits || !seen.flight) return; const d = hooks.bench(), t = now(), had = entryNow(store(), t); if (had && seen.flight.top > had.top && !seen.flight.fail) tally('flyoff-bettered'); keep(withEntry(store(), codeOf(d), seen.flight.top, t)); ownFlights.set(`${weekAt(t)} ${codeOf(d)}`, seen.flight); tally('flyoff-entered'); listing = null; say(''); void send().then(() => paint()); }); }; named();
   };
-  const withdraw = async () => { const e = entryNow(store(), now()); if (!e) return; keep({ ...store(), entry: null }); listing = null; say('Your motor is out of the fly-off. You can enter another one until Sunday night.'); if (on && !shut && e.sent) try { await ask('flyoff', { token: key(), off: true }); } catch { /* it is out here; the service drops it with the week */ } };
+  const withdraw = async () => { const e = entryNow(store(), now()); if (!e) return; keep({ ...store(), entry: null }); listing = null; say('Your motor is out of the fly-off. You can enter another one until Sunday night.'); if (on && !shut && e.sent) { tries = 0; await takeBack(); } };
+  /** The service is told too, again and again if it must be, unless another motor has been entered meanwhile. */
+  const takeBack = async (): Promise<void> => { clearTimeout(retry); if (entryNow(store(), now())) return; try { await ask('flyoff', { token: key(), off: true }); tries = 0; } catch { retry = setTimeout(() => void takeBack(), pause(++tries)); } };
   const starter = () => { const c = classOf(weekAt(now())); busy = 'starter'; paint(); setTimeout(() => { const d = starterOf(c); busy = ''; if (d) { hooks.open({ ...d, name: `Fly-off ${c.od}` }, `A plain motor for this week’s fly-off: ${c.od} mm, at most ${c.length.toLocaleString('en-GB')} mm and ${c.mass} kg. Make it fly higher.`); seen = null; } else say('No motor could be drawn up. Set the case diameter in the sandbox yourself.', true); paint(); }, 30); };
 
   // ---- on the bench: while a motor of the week's class stands in the sandbox, the fly-off is there with it ----
@@ -185,10 +190,12 @@ export function makeFlyoff(hooks: FlyHooks) {
     const verdict = checked ? h('p', { className: `fo-verdict ${checked.fits ? 'ok' : 'no'}` }, checked.fits && checked.flight ? (checked.flight.fail ? `It may be entered, but in this week’s flight it would fail after ${checked.flight.fail.toFixed(1)} s: of such motors ${Math.round(100 * checked.lost)} in 100 are lost. Inspect more, or build it stronger.` : `It may be entered. It would carry the test rocket to ${metres(checked.flight.top)}.`) : checked.why) : null;
     const bench = h('div', { className: 'fo-bench' }, h('h4', {}, 'The motor on your bench'), ...(lines ? [lines, verdict!] : [h('p', { className: 'hint' }, fitsNow ? 'Check it against the class. Nothing is sent.' : `Its case is ${d.caseOd} mm, and the class is ${c.od} mm. Start from a plain motor of the class, or set the diameter in the sandbox.`)]),
       h('div', { className: 'row' }, h('button', { type: 'button', textContent: busy === 'starter' ? 'Drawing it up…' : 'Start a motor of this class', onclick: starter }), ...(fitsNow && !checked ? [h('button', { type: 'button', textContent: busy === 'check' ? 'Checking…' : 'Check it', onclick: () => look() })] : []),
-        ...(checked?.fits ? [h('button', { type: 'button', className: 'main', textContent: same ? 'This motor is entered' : e ? 'Enter it in place of yours' : 'Enter this motor', disabled: same, onclick: enter })] : [])));
+        ...(checked?.fits ? [h('button', { type: 'button', className: 'main', textContent: same ? 'This motor is entered' : e ? 'Enter it in place of yours' : 'Enter this motor', disabled: same, onclick: enter })] : [])), ...(on && checked?.fits && !same ? [h('p', { className: 'hint' }, 'If you enter, this motor and the name and the logo of your company are sent to the server of the fly-off. Everyone can see the name, the logo and the flight.')] : []));
     const entered = e ? h('div', { className: 'fo-mine' }, h('h4', {}, 'Your entry'), h('p', {}, 'It reaches ', h('b', { className: 'n' }, metres(e.top)), `. Entered ${new Date(e.at).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}${on && !shut ? (e.sent ? '' : '. Not sent yet') : ''}.`),
       h('div', { className: 'row' }, h('button', { type: 'button', className: 'quiet', textContent: 'Take it back', onclick: () => void withdraw() }), h('button', { type: 'button', className: 'main', textContent: busy === 'field' ? 'Getting the field…' : 'Watch the fly-off so far', onclick: () => void watchNow() }))) : h('div', { className: 'fo-mine' }, h('h4', {}, 'How it goes'), h('p', {}, 'Enter one motor. You may replace it until Sunday night (UTC). Then the final is flown, and you can watch it here.'));
-    const field = h('div', { className: 'fo-field' }, h('small', {}, listing && listing.week === week && listing.count ? `${listing.count} ${listing.count === 1 ? 'company has' : 'companies have'} entered. The rivals fill the field up to ${FIELD}:` : `This week’s rivals:`), h('ul', {}, ...firms.map((f) => h('li', { title: `${f.name}. ${f.say}.` }, hooks.logo(f.mark, 26), h('span', { className: 'sr' }, f.name)))));
+    const inIt = listing && listing.week === week ? listing.count : 0, fill_ = firms.slice(0, Math.max(0, FIELD - inIt)); // only the rivals that fly: a company takes the place of one
+    const held = listing && listing.week === week ? ranked(listing.rows.filter((r) => !r.rival)) : [], others = held.length && !held.every((r) => r.own) ? [h('ol', { className: 'fo-in', 'data-k': 'fly-in' }, ...held.slice(0, MOST_IN).map((r) => h('li', { className: r.own ? 'own' : '' }, hooks.logo(r.mark, 18), h('b', {}, h('bdi', {}, r.name)), h('span', { className: 'n' }, r.flight.fail ? 'motor fails' : metres(r.flight.top)))), ...(held.length > MOST_IN ? [h('li', { className: 'more' }, `and ${held.length - MOST_IN} more`)] : []))] : []; // who is in it, and how high: a friend’s height is the best reason to change one’s own motor
+    const field = h('div', { className: 'fo-field' }, h('small', {}, inIt ? `${inIt} ${inIt === 1 ? 'company has' : 'companies have'} entered.${fill_.length ? ` ${fill_.length === 1 ? 'One rival fills' : 'These rivals fill'} the field up to ${FIELD}:` : ''}` : `This week’s rivals:`), ...others, h('ul', {}, ...fill_.map((f) => h('li', { title: `${f.name}. ${f.say}.` }, hooks.logo(f.mark, 26), h('span', { className: 'sr' }, f.name)))));
     box.replaceChildren(h('div', { className: 'fo-pic' }, h('div', {}, banner([...firms.slice(0, 3).map((f) => f.mark), hooks.company().mark, ...firms.slice(3, 7).map((f) => f.mark)]), h('span', { className: 'fo-flag' }, 'This week’s big event')), h('dl', { className: 'fo-prizes' }, ...([['1st', `${pounds(PRIZES[0])}, the champion’s patch, three pairs of colours and three frames for your logo`], ['2nd, 3rd', `${pounds(PRIZES[1])} and ${pounds(PRIZES[2])}, a patch and a pair of colours`], ['Everyone', 'a patch for having flown']] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))))),
       h('div', { className: 'fo-what' }, h('h3', {}, 'Weekly fly-off', h('small', {}, sayWeek(week))), h('p', { className: 'fo-say' }, what, ' ', wins), facts, asksBox(c), field),
       h('div', { className: 'fo-do' }, entered, bench, ...(said ? [h('p', { className: `hint${bad ? ' bad' : ''}`, role: 'status' }, said)] : []), ...(last ? [h('p', { className: 'fo-last' }, `Last final, ${sayWeek(last.week)}: ${nth(last.place)} of ${last.of}. `, ...(last.rows.length ? [h('button', { type: 'button', className: 'textual', textContent: 'Watch it again', onclick: () => watchFinal(last) })] : []))] : [])));
@@ -204,8 +211,8 @@ export function makeFlyoff(hooks: FlyHooks) {
     card(): HTMLElement { const box = h('article', { className: 'fo-card', 'aria-label': 'Weekly fly-off' }); boxes.add(box); fill(box); void settleOwed(); const e = entryNow(store(), now()); if (on && !shut) void (async () => { const changed = await send(); const c = await companies(weekAt(now()), e?.code ?? null, e?.at ?? 0, changed); if (c.reached && box.isConnected) fill(box); })(); rivals(weekAt(now()), () => {}); return box; },
     /** The finals of past weeks, for the Career page. */
     career(): HTMLElement { const box = h('section', { className: 'fo-career', 'aria-label': 'Weekly fly-offs' }); lists.add(box); fillCareer(box); return box; },
-    /** Once, when the page is there: a final that is owed is settled; one that nobody has watched yet is offered again; and the week before is looked at as soon as the service answers. */
-    start() { const s = store(), open = s.finals.find((f) => !f.seen && f.rows.length && f.week === weekBefore(weekAt(now()))); if (open) note(open); if (owed(s, now())) void settleOwed(); setInterval(() => { if (!document.hidden && owed(store(), now())) void settleOwed(); }, 60_000); },
+    /** Once, when the page is there: an entry that the service does not have yet is sent, some seconds later; a final that is owed is settled; one that nobody has watched yet is offered again; and the week before is looked at as soon as the service answers. */
+    start() { const s = store(), open = s.finals.find((f) => !f.seen && f.rows.length && f.week === weekBefore(weekAt(now()))); if (open) note(open); if (owed(s, now())) void settleOwed(); const e = entryNow(s, now()); if (on && e && !e.sent) retry = setTimeout(() => void send(), 1e4 * (0.5 + Math.random())); setInterval(() => { if (!document.hidden && owed(store(), now())) void settleOwed(); }, 60_000); },
     /** The fly-off on the bench, for the card of the sandbox: null unless the motor has the diameter of the week's class. `checked`: the bench has just checked this very design. `sound`: and it met the usual limits. */ bench,
     /** For the checks. */ watchNow, settleOwed,
   };

@@ -29,6 +29,7 @@ const pc = here ? `var(--ph-${here.phase})` : 'var(--sl-color-accent)';
 
 <script>
   import { textTables } from '../../scripts/tables';
+  import '../../scripts/decimals';
   textTables();
   const bar = document.querySelector<HTMLElement>('#scrollTelemetry i');
   const update = () => {
