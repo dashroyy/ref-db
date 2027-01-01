@@ -100,7 +100,7 @@ test('audited entries: published Poisson ratio, specific heat, density and stren
   assert.equal(m('gamma-tial-ti-48al-2cr-2nb').nu, 0.24);
   for (const k of ['beryllium-s-200f', 'albemet-am162-al-62be', 'kovar-feni29co17', 'a286-fe-ni-cr']) assert.ok(!m(k).defaults.includes('nu'), `${k}: own nu`);
   // one rhenium entry, with the strength of annealed sheet: the first firing anneals a chamber. NASA TM-107043 has 943 and 590 MPa for rolled sheet
-  const re = MATERIALS.filter((x) => /rhenium/i.test(x.name));
+  const re = MATERIALS.filter((x) => /^rhenium/i.test(x.name)); // W-25Re is tungsten with rhenium
   assert.equal(re.length, 1); assert.equal(re[0].Ftu, 1070); assert.equal(re[0].Fty, 290);
   assert.ok(!MATERIALS.some((x) => x.name === 'Iridium-coated rhenium'));
   // the UD ply is named as a ply, and the case defaults point to the hoop laminate and the aramid-filled EPDM

@@ -62,6 +62,26 @@
       "watch": "Check the COLD end. TR-10 is −17 °C for type A, −14 °C for B and −7 °C for F. The low-temperature types are GLT (−30 °C) and GFLT (−24 °C). Makers claim −26 °C for static seals only. Not for ketones, amines or phosphate esters of the Skydrol type. Bisphenol-cured type A is not for steam or hot water. Peroxide-cured GF, GLT and GFLT types are much better there."
     },
     {
+      "code": "FKM GLT",
+      "name": "Low-temperature fluoroelastomer",
+      "tMin": -30,
+      "tMax": 200,
+      "hardness": "75",
+      "media": {
+        "oil": "ok",
+        "fuel": "ok",
+        "water": "lim",
+        "steam": "no",
+        "phos": "no",
+        "acid": "ok",
+        "ozone": "ok",
+        "gox": "lim",
+        "lox": "no"
+      },
+      "note": "FKM for a cold motor. In nine leak tests with helium it began to leak between −28 and −35 °C, and plain FKM at −18 °C. Rated for 1,000 h at 204 °C.",
+      "watch": "Its makers rate it to −40 °C, which the leak tests do not support. It costs several times as much as plain FKM. Specify it by its TR-10."
+    },
+    {
       "code": "FFKM",
       "name": "Perfluoroelastomer (Kalrez)",
       "tMin": -15,

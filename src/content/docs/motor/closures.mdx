@@ -74,6 +74,19 @@ and the closure or the nozzle ([Composite cases](../composite-cases/#the-parts-t
 
 <Adv label="Sizing the shear joints: lock ring, pins and thread">
 
+## Choosing the metal of the closure
+
+| Metal | Strength at 20 °C | What is left at 200 °C | Density | Choose it when | It costs you |
+| --- | --- | --- | --- | --- | --- |
+| 7075-T6 or T73 | 570 MPa (T6) | About half | 2.81 g/cm³ | The closure stays cool: it is the lightest for the money | It loses strength fast when it gets hot, and T6 can crack by stress corrosion |
+| 2219-T851 | 455 MPa | About two thirds | 2.84 g/cm³ | The closure gets warm, or you must weld it | It is a fifth weaker when cold, so it is thicker. It needs protection against corrosion |
+| 17-4PH (H1025) | 1070 MPa | 90% | 7.80 g/cm³ | It gets hot and must not rust, and mass is not critical | Almost three times the density of aluminium. Do not keep it hot for long: it becomes brittle |
+| Custom 465 (H1000) | 1593 MPa | 90% | 7.84 g/cm³ | The ring must be small and stainless | Three to four times the price of 17-4PH, and slow machining |
+| Inconel 718 | 1375 MPa | 96% | 8.19 g/cm³ | It carries the nozzle and stays hot after the burn | The dearest here, the heaviest, and the slowest to machine |
+
+The strengths and densities are those of the [material datasheet](../../materials/datasheet/). The values at 200 °C are
+for screening, from the curves of the [allowables calculator](../../materials/allowables/#calculator).
+
 ## Sizing the shear joints
 
 Each check is a stress, from the load $F$ at proof or burst, against an allowable of the part.

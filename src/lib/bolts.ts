@@ -18,7 +18,9 @@ export const THREADS: Thread[] = THREAD_DB.map((t) => ({ name: t.key, label: t.l
 
 /** Bolt property classes and grades: minimum yield (or 0.2% proof) and tensile strength, MPa. ISO 898-1:1999, ISO 3506-1:1997
  *  and, for the inch grades, SAE J429 and ASTM values from a fastener supplier's table (src/data/threadref.json has more). */
-export const GRADES = [
+/** `tau`: the shear strength where the standard gives one. `mat`: the bolt metal in the material library, for its stiffness and expansion; without it, steel. */
+export interface Grade { key: string; name: string; Rp: number; Rm: number; tau?: number; mat?: string }
+export const GRADES: readonly Grade[] = [
   { key: '4.6', name: 'Class 4.6', Rp: 240, Rm: 400 },
   { key: '5.8', name: 'Class 5.8', Rp: 420, Rm: 520 },
   { key: '8.8', name: 'Class 8.8 (d ≤ 16)', Rp: 640, Rm: 800 },
@@ -26,14 +28,19 @@ export const GRADES = [
   { key: '9.8', name: 'Class 9.8 (d ≤ 16)', Rp: 720, Rm: 900 },
   { key: '10.9', name: 'Class 10.9', Rp: 940, Rm: 1040 },
   { key: '12.9', name: 'Class 12.9', Rp: 1100, Rm: 1220 },
-  { key: 'A2-50', name: 'Stainless A2-50 or A4-50', Rp: 210, Rm: 500 },
-  { key: 'A4-70', name: 'Stainless A2-70 or A4-70 (to M24)', Rp: 450, Rm: 700 },
-  { key: 'A4-80', name: 'Stainless A2-80 or A4-80 (to M24)', Rp: 600, Rm: 800 },
+  { key: 'A2-50', name: 'Stainless A2-50 or A4-50', Rp: 210, Rm: 500, mat: 'A2-70 fastener (ISO 3506-1)' },
+  { key: 'A4-70', name: 'Stainless A2-70 or A4-70 (to M24)', Rp: 450, Rm: 700, mat: 'A2-70 fastener (ISO 3506-1)' },
+  { key: 'A4-80', name: 'Stainless A2-80 or A4-80 (to M24)', Rp: 600, Rm: 800, mat: 'A4-80 fastener (ISO 3506-1)' },
   { key: 'J429-5', name: 'SAE J429 grade 5 (to 1 in)', Rp: 634, Rm: 827 },
   { key: 'J429-8', name: 'SAE J429 grade 8', Rp: 896, Rm: 1034 },
   { key: 'A574', name: 'ASTM A574 socket head (over ½ in)', Rp: 1055, Rm: 1172 },
   { key: 'B7', name: 'ASTM A193 B7 (to 2½ in)', Rp: 724, Rm: 862 },
-] as const;
+  // aerospace bolts: tensile and shear strength from NASA-STD-5019A and RP-1228. The yield strengths of A286 and 718 and the shear strengths of titanium and MP35N were seen only in search results; the yield strength of titanium is 0.94 of its ultimate, as in aged bar
+  { key: 'a286', name: 'A286, 160 ksi (NAS4003)', Rp: 827, Rm: 1103, tau: 655, mat: 'A286 fastener, 160 ksi (NAS4003)' },
+  { key: 'in718', name: 'Inconel 718, 220 ksi (NASM85604)', Rp: 1310, Rm: 1517, tau: 862, mat: 'Inconel 718 fastener, 220 ksi (NASM85604)' },
+  { key: 'mp35n', name: 'MP35N, 260 ksi (AS7468)', Rp: 1580, Rm: 1793, tau: 1034, mat: 'MP35N (cold worked and aged)' },
+  { key: 'ti64', name: 'Ti-6Al-4V, 160 ksi (to 16 mm)', Rp: 1036, Rm: 1103, tau: 655, mat: 'Ti-6Al-4V fastener, 160 ksi' },
+];
 
 /** Typical friction (thread and head) by surface condition, from REF·DB v1: screening values. Measure it for your
  *  lubricant and coating when the preload matters. */

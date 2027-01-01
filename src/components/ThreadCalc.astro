@@ -130,7 +130,7 @@ import { GRADES } from '../lib/bolts';
 
     field('gr').addEventListener('change', () => {
       const g = GRADES.find((x) => x.key === field('gr').value)!;
-      field('rm').value = String(g.Rm); field('tb').value = String(Math.round(0.6 * g.Rm));
+      field('rm').value = String(g.Rm); field('tb').value = String(g.tau ?? Math.round(0.6 * g.Rm));
     });
 
     function run() {
