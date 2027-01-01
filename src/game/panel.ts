@@ -20,12 +20,13 @@ import { ALSO, ONLY, burstFirst, burstIn, burstOf, missedOf, type Burst } from '
 import { metalOf, type MotorDesign } from '../lib/game/motor.ts';
 import { isPainted } from '../lib/game/radiate.ts';
 import { isLoose } from '../lib/game/free.ts';
+import { copyLink, gives } from './copylink.ts';
 import { heatHint } from '../lib/game/freewords.ts';
 import { BOLT_CLASS, PAINTS } from '../lib/game/stock.ts';
 import { LESSONS, type Lesson, type Seen } from '../lib/game/lessons.ts';
 import { FAILURES, failureAt, lessonAt } from '../lib/game/failures.ts';
 import { seen } from '../lib/game/lessons.ts';
-import { linkOf, readLink, sameDesign } from '../lib/game/link.ts';
+import { linkOf, readLink, sameDesign, sameMotor } from '../lib/game/link.ts';
 import { firstHint } from '../lib/game/group.ts';
 import { CREDITS_KEY, creditOf, motorKey, readCredits, withCredit, type Credit } from '../lib/game/community.ts';
 import { idOf } from '../lib/game/contract.ts';
@@ -274,7 +275,7 @@ export function makePanel(hooks: PanelHooks) {
   /** The first “Every line is met” of a contract: the lines stay open for a moment and their ticks come one after the other, then they fold as always. With less movement asked for nothing moves, and the sound says it alone. */
   const metOnce = new Set<string>(); let landing: MotorDesign | null = null, landed = 0; const land = () => { if (calmNow()) return; landing = design; clearTimeout(landed); const box = byId('card'); box.classList.add('landing'); box.style.setProperty('--land', `${LANDING.step}ms`); landed = window.setTimeout(() => { landing = null; box.classList.remove('landing'); card(); }, LANDING.stay); };
   const sandboxCard = (): [Node[], (Node | string)[]] => {
-    const copy = async (e: Event) => { const b = e.currentTarget as HTMLElement, s = `${hooks.site.startsWith('http') ? hooks.site : location.origin + hooks.site}game/${linkOf(design)}`; try { await navigator.clipboard.writeText(s); b.textContent = 'Copied'; cue('copied'); } catch { prompt('Copy this link', s); } setTimeout(() => (b.textContent = 'Copy link'), 2500); };
+    const copy = (e: Event) => void copyLink(e.currentTarget as HTMLElement, `${hooks.site.startsWith('http') ? hooks.site : location.origin + hooks.site}game/${linkOf(design)}`, gives(design, [{ code: desk.code, d: on.contract.d }, ...desk.jobs].filter((q) => sameMotor(q.d, design)).map((q) => q.code)), () => cue('copied'));
     const other = (d: MotorDesign) => { if (!sameDesign(d, design)) usual = null; /* as in lay() */ had.start(d); set(d); };
     const now = usual?.d === design ? usual.u : null, old = !now && usual ? usual.u : null, lines = (now ?? old)?.checks ?? [], miss = now ? lines.filter((l) => !l.pass) : [], met = now ? lines.filter((l) => l.pass) : [], shown = !low() && !miss.length, all = flag('met', shown);
     press(old ? 'Check again' : 'Check the design', 'check', now ? null : () => { usual = { d: design, u: usualCheck(design, bb ?? undefined, askedFor()?.q) }; card(); hooks.facts(); cue(usual.u.pass ? 'pass' : 'fail'); if (phone() && !document.body.dataset.make) toCard('card'); });

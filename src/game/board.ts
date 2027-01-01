@@ -263,7 +263,7 @@ export function makeBoard(hooks: BoardHooks) {
       firm().first(() => { const box = at ? win.body.querySelector<HTMLElement>(`.deal[data-code='${at}']`) : null, go_ = (box ?? win.body).querySelector<HTMLElement>(box ? '.row > button:not(:disabled)' : '.deal > .row > button:not(:disabled)'); if (box && !go_) box.tabIndex = -1; (go_ ?? box ?? win.top.querySelector<HTMLElement>('[aria-pressed=true]'))?.focus({ preventScroll: !box }); }); // with no card in sight, the page that is open has it
     },
     /** The page from which a motor came to the range. */ visit(g: Guest) { this.open('week'); league.visit(g); },
-    close: win.close, career, keep, /** Sends a delivered motor to the weekly table. The words for the debrief, or null. */ league: league.deliver,
+    close: win.close, career, keep, /** Sends a delivered motor to the weekly table. The words for the debrief, or null. */ /** What the weekly table has to say to a player who comes back. */ back: league.back, league: league.deliver,
     /** The date of the daily contract that a code is, if it is that of today or, just after midnight, of yesterday. */
     dailyDate(code: string) { for (const t of [Date.now(), Date.now() - 864e5]) { const d = dayOf(t), q = dailyOf(d); if (codeFor(q.level, q.seed) === tidyCode(code)) return d; } return undefined; },
   };

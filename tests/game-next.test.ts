@@ -6,7 +6,7 @@ import { CAPITAL, STANDINGS, growthOf, netOf, standingOf, type Money } from '../
 import { CONTRACT, linesOf } from '../src/lib/game/contract.ts';
 import { LESSONS } from '../src/lib/game/lessons.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
-import { MOST_MOMENTS, afterBatch, knownTo, lessonOfLine, lessonOfLoss, medalAhead, momentsOf, onBench, onReturn, rankAhead, type Batch, type Loss, type Step } from '../src/lib/game/next.ts';
+import { MOST_MOMENTS, afterBatch, knownTo, lessonOfLine, lessonOfLoss, medalAhead, momentsOf, onBench, onReturn, rankAhead, todayStep, type Batch, type Loss, type Step } from '../src/lib/game/next.ts';
 import { GENERATOR, codeFor, dailyOf } from '../src/lib/game/orders.ts';
 import { readFileSync } from 'node:fs';
 import { MEDALS, medalFor } from '../src/lib/game/score.ts';
@@ -44,9 +44,9 @@ test('each lesson that a line or a loss names is there', () => {
 
 test('coming back: nothing on the same day, and one line on a later one', () => {
   const c = of(demo), back = (last: string, day = DAY, code = '0-demo', career = c) => onReturn({ last, day, career, code }); assert.equal(back(DAY), null); assert.equal(back('2026-12-31'), null, 'a clock that ran back'); assert.equal(back(''), null, 'no visit before');
-  const s = back('2026-12-29')!; assert.match(s.text, /^This contract is delivered: 41 points\. Since yesterday there is a new contract of the day\./); assert.doesNotMatch(s.text, /week/); assert.equal(s.go, 'campaign'); const w = back('2026-12-25')!; assert.match(w.text, /Since 25 December/); assert.match(w.text, /new week/);
-  const open = back('2026-12-29', DAY, 'c-1')!; assert.equal(open.go, 'daily', 'the order on the bench is not finished: only the news'); assert.equal(open.key, today); assert.doesNotMatch(open.text, /delivered/);
-  const run = of(done('2-00001', 70, { daily: '2026-12-28', when: at('2026-12-28') }), done('2-00002', 70, { daily: '2026-12-29', when: at('2026-12-29') })); assert.match(back('2026-12-29', DAY, '3-00001', run)!.text, /3 days in a row/);
+  const s = back('2026-12-29')!; assert.match(s.text, /^There is a new contract of the day since yesterday\.\nNext in the campaign: 1 of 9, “[^”]+”\.$/); assert.doesNotMatch(s.text, /week/); assert.equal(s.go, 'campaign'); assert.match(back('2026-12-28')!.text, /since 28 December\./); const w = back('2026-12-25')!; assert.match(w.text, /^New week, new contract of the day\.\n/);
+  const open = back('2026-12-29', DAY, 'c-1')!; assert.equal(open.go, 'daily', 'the order on the bench is not finished: only the news'); assert.equal(open.key, today); assert.match(open.text, /\nIt is of level \d, for [^.]+\.$/);
+  const run = of(done('2-00001', 70, { daily: '2026-12-28', when: at('2026-12-28') }), done('2-00002', 70, { daily: '2026-12-29', when: at('2026-12-29') })); assert.match(back('2026-12-29', DAY, '3-00001', run)!.text, /3 days in a row/); assert.equal(todayStep(DAY).key, today); assert.equal(todayStep(DAY).go, 'daily');
 });
 
 test('the good moments: only what is new, the best news first, and never more than three', () => {

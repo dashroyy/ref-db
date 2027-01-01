@@ -7,6 +7,7 @@ import type { MotorDesign } from '../lib/game/motor.ts';
 import { toScale, trace } from '../lib/game/sketch.ts';
 import { factsOf } from '../lib/game/swap.ts';
 import { TEMPLATES, buildTemplate } from '../lib/game/templates.ts';
+import { copyLink, gives } from './copylink.ts';
 import { h, idle } from './dom.ts';
 import { makeHelper } from './helper.ts';
 import type { Ask } from '../lib/game/helper.ts';
@@ -31,7 +32,7 @@ export function makeStart(hooks: StartHooks) {
   };
   /** What was just done to the shelf, with the way back, for six seconds. */
   const offer = (text: string, back: () => void) => { undo = { text, run: back }; clearTimeout(undoing); undoing = window.setTimeout(() => { undo = null; if (win.box.open && tab === 'saved') paint(); }, 6000); };
-  const acts = (s: Saved) => { const o = hooks.order(), copy = async (e: Event) => { const b = e.currentTarget as HTMLElement, link = `${hooks.site.startsWith('http') ? hooks.site : location.origin + hooks.site}game/${linkOf({ ...s.d, name: s.d.name ?? s.name })}`; try { await navigator.clipboard.writeText(link); b.textContent = 'Copied'; } catch { prompt('Copy this link:', link); } };
+  const acts = (s: Saved) => { const o = hooks.order(), copy = (e: Event) => void copyLink(e.currentTarget as HTMLElement, `${hooks.site.startsWith('http') ? hooks.site : location.origin + hooks.site}game/${linkOf({ ...s.d, name: s.d.name ?? s.name })}`, gives(s.d, s.from ? [s.from.code] : []));
     return h('span', { className: 'acts' }, ...(hooks.use ? [h('button', { type: 'button', className: 'use', textContent: `Use for contract ${o.code}`, title: `Fit ${s.name} to ${o.title}, lay it on the bench of the contract and check it. Undo brings back the design that is there`, onclick: () => { win.close(); hooks.use!(s.d, `${s.name} is on the bench of your contract.`); } })] : []),
       h('button', { type: 'button', textContent: 'Save over', title: `Put the motor that is on the bench now in the place of ${s.name}`, 'aria-label': `Save the motor on the bench over ${s.name}`, onclick: () => { const d = hooks.now(), now = hooks.shelf.over(s, d, massOf(d, 0).parts); if (now) offer(`The motor on the bench is saved over ${s.name}.`, () => hooks.shelf.restore(now, s)); paint(); } }),
       h('button', { type: 'button', textContent: 'Copy link', title: `A link that opens ${s.name} in the sandbox, for anybody`, 'aria-label': `Copy a link to ${s.name}`, onclick: copy }),

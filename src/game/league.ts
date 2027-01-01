@@ -7,18 +7,18 @@ import type { MotorDesign } from '../lib/game/motor.ts';
 import type { ScoreLine } from '../lib/game/score.ts';
 import { ROOM, drop, pause, put, readWaiting, type Waiting } from '../lib/game/waiting.ts';
 import { h, morph } from './dom.ts';
-import { onClock, sayGap, sayWeekEnd, tableRow } from '../lib/game/group.ts';
+import { onClock, readSeen, sayGap, sayLastWeek, sayPassed, sayWeekEnd, seenOf, tableRow, type Seen } from '../lib/game/group.ts';
 import { sayOthers, sayWho } from './online.ts';
 import { DAYS, NAMES, firstOf, makePast, pts, sayRest, tableOf, type Guest, type PastHooks } from './past.ts';
 
 const KEY = 'refdb-motor-league', DAY = 864e5;
-/** What this browser keeps: the secret that makes the row the player's own, the name and logo that the table has (`as`), the motors that wait to be sent, and what is still to be said of motors that will never be taken. */
-interface Kept { token: string; tag: string; as: string; joined: boolean; wait: Waiting[]; lost: string[] }
+/** What this browser keeps: the secret that makes the row the player's own, the name and logo that the table has (`as`), the motors that wait to be sent, what is still to be said of motors that will never be taken, and who was ahead when the table was last here (`seen`), which is never sent. */
+interface Kept { token: string; tag: string; as: string; joined: boolean; wait: Waiting[]; lost: string[]; seen: Seen | null }
 /** Why something was not done, in words that can be shown. `never`: this motor will not be taken later either. `stop`: there is no use in asking for the next one now. `looks`: the table does not take the name or the logo. */
 type Refusal = Error & { never?: boolean; stop?: boolean; looks?: boolean };
 function read(text: string | null): Kept {
   let q: Partial<Kept> = {}; try { q = JSON.parse(text ?? '{}') ?? {}; } catch { /* as if there were nothing */ }
-  return { token: typeof q.token === 'string' && /^[0-9a-f]{32}$/.test(q.token) ? q.token : '', tag: typeof q.tag === 'string' ? q.tag.slice(0, 12) : '', as: typeof q.as === 'string' ? q.as : '', joined: q.joined === true && !!q.token, wait: readWaiting(q.wait), lost: Array.isArray(q.lost) ? q.lost.filter((t) => typeof t === 'string').slice(-ROOM) : [] };
+  return { token: typeof q.token === 'string' && /^[0-9a-f]{32}$/.test(q.token) ? q.token : '', tag: typeof q.tag === 'string' ? q.tag.slice(0, 12) : '', as: typeof q.as === 'string' ? q.as : '', joined: q.joined === true && !!q.token, wait: readWaiting(q.wait), lost: Array.isArray(q.lost) ? q.lost.filter((t) => typeof t === 'string').slice(-ROOM) : [], seen: readSeen(q.seen) };
 }
 export interface LeagueHooks { service: string; company(): { name: string; mark: unknown }; mark(v: unknown, size: number): Node; take(s: Slot, done: () => void): void; /** Asks for the name of the company, and goes on when it has one. */ found(then: () => void): void; best(code: string): number | null; now?(): number; watch: PastHooks['watch']; bench: PastHooks['bench'] }
 
@@ -47,7 +47,7 @@ export function makeLeague(hooks: LeagueHooks) {
   let early = 0, wake: ReturnType<typeof setTimeout> | undefined; const load = async (fresh = false) => {
     if (on && (fresh || !table || now() - at >= 6e4)) {
       const n = ++nth; let got: Table | null = null, no = ''; try { got = await ask<Table>('week', undefined, fresh); if (!fresh && got.ends <= now()) got = await ask<Table>('week', undefined, true); /* that was a copy from before Monday */ } catch (e) { no = (e as Error).message; }
-      if (n !== nth) return; /* a later question has the newer answer */ wrong = no; if (got) { table = got; at = now(); }
+      if (n !== nth) return; /* a later question has the newer answer */ wrong = no; if (got) { table = got; at = now(); const me = mine(), seen = seenOf(got, me.tag); if (me.joined && got.ends > now() && JSON.stringify(seen) !== JSON.stringify(me.seen)) keep({ seen }); }
       clearTimeout(wake); const good = !!got && got.ends > now(); if (good) early = 0; wake = setTimeout(() => { if (box?.isConnected && !box.hidden) { if (table && table.ends <= now()) table = null; void load(true); } }, good ? Math.min(2 ** 31 - 1, got!.ends - now() + 2000 + 58_000 * Math.random()) : pause(++early));
     } paint();
   };
@@ -90,13 +90,19 @@ export function makeLeague(hooks: LeagueHooks) {
     await load(true); const own = goes === m ? a.points : m.points!, row = table?.rows.find((r) => r.tag === mine().tag), gap = row && Math.abs(row.points - a.total) < 0.05 ? sayGap(table!.rows, row.tag) : ''; /* who is next: the one moment at which the player hears of the others without looking for them */ return `Weekly table, without your call${own_ ? ' and without your workshop' : ''}: ${pts(own)} points for this motor${a.best > own ? `, and ${pts(a.best)} from an earlier one count` : ''}. ${a.place ? `You are in place ${a.place} of ${a.count} with ${pts(a.total)}.` : ''} ${gap}`.trim();
   };
 
+  /** What the table has to say to a player who comes back, in two short lines, or '': the place of last week on the first visit of a new one, else who has passed the company since. Asked once when the page opens, and only for a company that is on the table. It reads the public table, without any key. */
+  const back = async (): Promise<string> => {
+    const { joined, tag, seen: was } = mine(); if (!on || !joined || !was) return ''; await load(); const t = table; if (!t || t.ends <= now()) return ''; if (was.week === t.week) return sayPassed(t.rows, was, tag); if (!t.last || was.week > t.week) return '';
+    const all = await ask<Table>(`week?of=${t.last.week}`).catch(() => null); return sayLastWeek(all && Array.isArray(all.rows) ? all : { rows: t.last.rows, count: 0 }, tag); /* without an answer the first three are known all the same */
+  };
+
   const join = async () => {
     if (busy) return; if (!hooks.company().name) return hooks.found(() => { if (hooks.company().name) void join(); }); busy = true; refused = ''; paint(); if (!mine().token) keep({ token: [...crypto.getRandomValues(new Uint8Array(16))].map((v) => v.toString(16).padStart(2, '0')).join('') });
     try { await inTurn(async () => { const as = looks(), { tag } = await ask<{ tag: string }>('company', who()); keep({ joined: true, tag, as }); sayWho(); }); await flush(true); await load(true); } catch (e) { refused = words(e as Refusal); } busy = false; paint();
   };
   const leave = async () => {
     if (!busy && !mine().joined) { refused = later = ''; told = []; clearTimeout(timer); return void load(true); } /* another tab has left already */ if (busy || !confirm(`Leave the weekly table? Your company and all of its points are deleted there${mine().wait.length ? ', and the motors that wait are not sent' : ''}. Your career here stays.`)) return; busy = true; paint();
-    try { await inTurn(async () => { await ask('leave', { token: mine().token }); keep({ token: '', tag: '', as: '', joined: false, wait: [], lost: [] }); sayWho(); }); refused = later = ''; told = []; clearTimeout(timer); await load(true); } catch (e) { refused = (e as Error).message; } busy = false; paint();
+    try { await inTurn(async () => { await ask('leave', { token: mine().token }); keep({ token: '', tag: '', as: '', joined: false, wait: [], lost: [], seen: null }); sayWho(); }); refused = later = ''; told = []; clearTimeout(timer); await load(true); } catch (e) { refused = (e as Error).message; } busy = false; paint();
   };
 
   /** The weeks that are over. While one of them is on the page, this week is not. */
@@ -117,6 +123,6 @@ export function makeLeague(hooks: LeagueHooks) {
     past.settle(box); if (here && !box.contains(document.activeElement)) box.querySelector<HTMLElement>('#lg-leave, #lg-join')?.focus({ preventScroll: true }); // the other one of the two has come
   };
   const week0 = (w: Slot[]) => Date.parse(w[0].date), weekNow = () => { const t = now(), d = (Math.floor(t / DAY) + 3) % 7; return new Date((Math.floor(t / DAY) - d) * DAY).toISOString().slice(0, 10); };
-  return { on, deliver, renamed: update, /** The page “This week” starts with this week. Who comes back from watching a motor finds the week that it was in. */ now() { if (past.on) void past.go(''); }, /** The row of the table among the contracts of today: its line and its state, at once, and once more when the service has answered. The table is asked for at most once a minute, and without any key. */
+  return { on, deliver, back, renamed: update, /** The page “This week” starts with this week. Who comes back from watching a motor finds the week that it was in. */ now() { if (past.on) void past.go(''); }, /** The row of the table among the contracts of today: its line and its state, at once, and once more when the service has answered. The table is asked for at most once a minute, and without any key. */
     row(then: (r: { about: string; state: string }) => void) { const say = () => then(tableRow(table, mine().tag, mine().joined)); if (table && table.ends <= now()) table = null; say(); if (on) void load().then(say); }, /** The motors of the company that made this one. */ visit(g: Guest) { void past.go(weekOf(g.day), g.tag); }, /** Show it in this section, which stays hidden if there is no service. */ show(into: HTMLElement) { box = into; early = 0; taking.clear(); /* the board forgets them when it is closed */ if (!on) return; const { lost } = mine(); if (lost.length) { told = [...told, ...lost].slice(-ROOM); keep({ lost: [] }); } if (table && table.ends <= now()) table = null; paint(); void load(); void update(); } };
 }
