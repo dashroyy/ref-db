@@ -337,7 +337,7 @@ function start() {
     } as Record<string, [number[], number[]]>)[name];
   };
   const at3v = (v: THREE.Vector3): At => [v.x, v.y, v.z];
-  const eye = makeCamera(cam, ctl, { wake: () => { turning = 2; }, taken: () => { seat = ''; hallView.film.let(); marks(); }, back: () => refit(), jump: reduce || manual, keep: (at, aim) => { if (mode !== 'range') return false; const r = range.roof, t = aimIn(at3v(aim), r); if (t) { at.set(at.x + t[0] - aim.x, at.y + t[1] - aim.y, at.z + t[2] - aim.z); aim.set(...t); } const p = keepIn(at3v(at), at3v(aim), r); if (p) at.set(...p); return !!(t || p); } });
+  const eye = makeCamera(cam, ctl, { wake: () => { turning = 2; }, taken: () => { seat = ''; hallView.film.let(); marks(); }, back: () => refit(), jump: reduce || manual, keep: (at, aim) => { if (mode !== 'range') return false; const r = range.roof, t = aimIn(at3v(aim), r); if (t) { at.set(at.x + t[0] - aim.x, at.y + t[1] - aim.y, at.z + t[2] - aim.z); aim.set(...t); } const p = keepIn(at3v(at), at3v(aim), r, range.middle); if (p) at.set(...p); return !!(t || p); } });
   // `seat` is the view in use. It is fitted again when the motor, the picture or a card over it changes. '' when the player has turned it
   let seat = '', fitSoon = false, hereDir = [0, 0, 1], hereLens = LENS; const refit = () => { fitSoon = true; wake(); }, marks = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === (wish || seat))); };
   /** What a view has to show, as points in the scene, and the room that it leaves round them, px. Null for a view with a place of its own. */

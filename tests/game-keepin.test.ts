@@ -15,6 +15,11 @@ test('at every distance, from every side and at every height the camera stays ov
     assert.ok(!hidden(q, aim, s.roof) && q[1] >= GROUND - 1e-6, `${far} m, ${side.toFixed(2)}, ${up.toFixed(1)}`); assert.ok(Math.abs(Math.hypot(...q.map((v, i) => v - aim[i])) - far) < 1e-6, 'at the same distance'); assert.equal(keepIn(q, aim, s.roof), null, 'and there it rests');
   }
 });
+test('the far views look down the range, and the roof does not hide the motor there either', () => {
+  for (const { s, aim: motor } of places) for (const aim of [[1.6, s.axis + 0.2, 0], [6, 3.4, 0], [s.mid + 1, s.axis, 0]] as At[]) for (const far of [2, 5.6, 9, 18, 40]) for (let side = -Math.PI; side < Math.PI; side += 0.4) for (let up = -0.2; up <= 1.5; up += 0.15) {
+    const p = from(aim, far, side, up), q = keepIn(p, aim, s.roof, motor) ?? p; assert.ok(!hidden(q, motor, s.roof) && !hidden(q, aim, s.roof), `${far} m, ${side.toFixed(1)}, ${up.toFixed(2)}`);
+  }
+});
 test('one long swipe down on the picture ends under the roof, and the way back is free at once', () => {
   const { aim } = places[1]; let p = from(aim, 2.6, 0.1, 0.05), top = 0; for (let i = 0; i < 60; i++) { const up = Math.asin((p[1] - aim[1]) / 2.6) + 0.03; p = from(aim, 2.6, 0.1, Math.min(1.5, up)); p = keepIn(p, aim, ROOF) ?? p; top = Math.max(top, p[1]); }
   assert.ok(top > 2 && top < ROOF.high - UNDER, `${top.toFixed(2)} m`); const less = from(aim, 2.6, 0.1, Math.asin((p[1] - aim[1]) / 2.6) - 0.05); assert.equal(keepIn(less, aim, ROOF), null);
