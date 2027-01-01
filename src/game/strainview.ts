@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { closureMetal, sectionOf } from './geometry.ts';
 import { h } from './dom.ts';
 import { px } from './size.ts';
-import { NAMES, STRAIN, aboutOf, amountOf, makeKey, placeOf, says, scaleOf, spanOf } from './feakey.ts';
+import { NAMES, STRAIN, aboutOf, amountOf, makeKey, placeOf, readOn, says, scaleOf, spanOf } from './feakey.ts';
 import { makeFeaMesh } from './feamesh.ts';
 import { minus, stepOf } from './stress.ts';
 import { makeLine } from './solidrun.ts';
@@ -18,7 +18,7 @@ const GROW = [1, 3, 10, 30, 100], N = 14; // how much the movement can be drawn 
 type Mark = 'hot' | 'first' | 'tube' | 'burst';
 
 /** `fits`: the panel has another height, so the motor is to be framed anew. */
-export function makeStrainView(root: THREE.Group, marks: HTMLElement, fits: () => void) {
+export function makeStrainView(root: THREE.Group, marks: HTMLElement, site: string, fits: () => void) {
   const fea = makeFeaMesh(), group = fea.group; fea.gain(1 / 1.05); group.name = 'strain'; group.visible = false; root.add(group); // the bench is shown at an exposure of 1.05
   const grey = new THREE.Group(), greyM = new THREE.MeshStandardMaterial({ color: 0x5f6467, roughness: 0.8, metalness: 0.2 }); group.add(grey);
   let m: Body | null = null, s: Shot | null = null, tests: Tests | null = null, first: First = null, top: Top | null = null, d: MotorDesign | null = null, full: Shot | null = null /* the highest pressure of the slider, which sets the colours */, ready = false, none = false, busy = 0, asked = 0, next: (() => void) | null = null, off = false, soon = 0, tube = 0 /* MPa: the whole tube is at its yield strength */, q: Show = 'plastic', p = 0, most = 10, grow = 10, own = false, said = '', curve: [number, number][] = [], stop = Infinity;
@@ -28,7 +28,7 @@ export function makeStrainView(root: THREE.Group, marks: HTMLElement, fits: () =
   const sq = h('select', { 'aria-label': 'What the colours show' }), sg = h('select', { 'aria-label': 'Movement' }, ...GROW.map((v) => h('option', { value: String(v) },  `Movement ×${v}`))), lines = h('input', { type: 'checkbox', checked: true });
   const slider = h('input', { type: 'range', id: 'fea-p', min: '0', max: '1000', step: '1', 'aria-label': 'Pressure in the motor' }), out = h('output', { className: 'n' }), jump = h('div', { className: 'jumps' }), why = h('small', { className: 'why-rule', hidden: true }), rest = h('input', { type: 'checkbox' }), wait = h('p', { className: 'wait', role: 'status' }, 'Working out the strain'); rest.onchange = () => { off = rest.checked; solve(); };
   const NS = 'http://www.w3.org/2000/svg', plot = document.createElementNS(NS, 'svg'), box = h('details', { open: innerHeight > px(640) && innerWidth > px(1140) }, h('summary', {}, 'Strain against pressure'), plot); plot.setAttribute('role', 'img');
-  const panel = h('div', { className: 'fea strain' }, h('div', { className: 'scale' }, title, what, key.head, key.root, key.signs, wait, note, facts), h('div', { className: 'picks' }, h('div', { className: 'press' }, h('label', { htmlFor: 'fea-p' }, 'Pressure in the motor'), out, slider, jump, why), h('div', { className: 'two' }, sq, sg), h('div', { className: 'two' }, h('label', { className: 'check', title: 'What is left in the case when the pressure is gone: the permanent strain and the residual stress' }, rest, 'Release the pressure'), h('label', { className: 'check lines' }, lines, 'Mesh lines'))), box);
+  const panel = h('div', { className: 'fea strain' }, h('div', { className: 'scale' }, title, what, key.head, key.root, key.signs, wait, note, facts, h('small', { className: 'read' }, ...readOn(site, true))), h('div', { className: 'picks' }, h('div', { className: 'press' }, h('label', { htmlFor: 'fea-p' }, 'Pressure in the motor'), out, slider, jump, why), h('div', { className: 'two' }, sq, sg), h('div', { className: 'two' }, h('label', { className: 'check', title: 'What is left in the case when the pressure is gone: the permanent strain and the residual stress' }, rest, 'Release the pressure'), h('label', { className: 'check lines' }, lines, 'Mesh lines'))), box);
   sq.onchange = () => { q = sq.value as Show; recolour(); }; sg.onchange = () => { grow = +sg.value; own = true; draw(); }; lines.onchange = () => fea.lines(lines.checked); box.ontoggle = () => plotIt(); new ResizeObserver(() => plotIt()).observe(plot);
   let tall = 0; new ResizeObserver(() => { const t = panel.offsetHeight; if (group.visible && t && Math.abs(t - tall) > px(6)) { tall = t; fits(); } }).observe(panel);
   slider.oninput = () => { p = (most * +slider.value) / 1000; tell(); solve(); };

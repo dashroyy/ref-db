@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FULL, HALF } from './geometry.ts';
 import { h } from './dom.ts';
-import { NAMES, STRAIN, aboutOf, amountOf, makeKey, nameIn, placeOf, says, scaleOf, spanOf } from './feakey.ts';
+import { NAMES, STRAIN, aboutOf, amountOf, makeKey, nameIn, placeOf, readOn, says, scaleOf, spanOf } from './feakey.ts';
 import { makeFeaMesh } from './feamesh.ts';
 import { phone, px } from './size.ts';
 import { makeSolidRun, type Course } from './solidrun.ts';
@@ -18,11 +18,11 @@ export type LiveKind = 'stress' | 'plastic';
 /** Between two moments: the value of the highest, and the place that it had in the nearer one. */
 const blend = (a: Top | null, b: Top | null, k: number): Top | null => (!a || !b ? null : { ...(k < 0.5 ? a : b), value: a.value + k * (b.value - a.value), T: a.T + k * (b.T - a.T) });
 
-export function makeLiveView(stage: HTMLElement, on: { /** The model has other parts, so the stand takes others away. */ parts(hide: string[]): void; /** Something is to be drawn. */ wake(): void; /** The card has another height, so the motor is to be framed anew. */ fits(): void }) {
+export function makeLiveView(stage: HTMLElement, site: string, on: { /** The model has other parts, so the stand takes others away. */ parts(hide: string[]): void; /** Something is to be drawn. */ wake(): void; /** The card has another height, so the motor is to be framed anew. */ fits(): void }) {
   const fea = makeFeaMesh(), run = makeSolidRun(() => { fresh = true; on.wake(); }); let kind: LiveKind | null = null, q: Show = 'use', sub: Subject | null = null, m: Body | null = null, course: Course | null = null, open = false, coarse = false, fresh = true, pair: [Shot | null, Shot | null] = [null, null], told = -1e9, toldAt = NaN, scaled: Shot[] | null = null, top: Top | null = null, cold = false, deep = true, built = '';
 
   // ---- the panel ----
-  const title = h('b'), what = h('p', { className: 'what' }), key = makeKey(), pick = h('select', { 'aria-label': 'What the colours show' }), dl = h('dl'), wait = h('p', { className: 'wait', role: 'status' }), after = h('div', { className: 'seg', role: 'group', 'aria-label': 'Moment after the burn' }), more = h('p', { className: 'hint' }), about = h('details', { className: 'about' }, h('summary', {}, 'About this model'), more);
+  const title = h('b'), what = h('p', { className: 'what' }), key = makeKey(), pick = h('select', { 'aria-label': 'What the colours show' }), dl = h('dl'), wait = h('p', { className: 'wait', role: 'status' }), after = h('div', { className: 'seg', role: 'group', 'aria-label': 'Moment after the burn' }), more = h('p', { className: 'hint' }), about = h('details', { className: 'about' }, h('summary', {}, 'About this model'), more, h('p', { className: 'hint' }, ...readOn(site, false)));
   const seg = ([['Still hot', false], ['Cold again', true]] as const).map(([t, v]) => h('button', { type: 'button', onclick: () => { cold = v; fresh = true; on.wake(); } }, t)); after.append(...seg); const flaw = h('p', { className: 'flaw' }), past = h('p', { className: 'flaw' }), nums = h('details', { className: 'nums', open: !phone() }, h('summary', {}, 'Numbers'), dl), panel = h('div', { className: 'card-fea' }, title, what, key.head, key.root, key.signs, pick, wait, nums, after, past, flaw, about); // on a phone the numbers are folded, so that the picture keeps its room
   let tall = 0; new ResizeObserver(() => { const t = panel.offsetHeight; if (kind && t && Math.abs(t - tall) > px(24)) { tall = t; on.fits(); } }).observe(panel);
   pick.onchange = () => { q = pick.value as Show; scaled = null; fresh = true; on.wake(); }; const tag = h('div', { className: 'tag worst', hidden: true }, h('i'), h('span')), marks = h('div', { className: 'range live-marks', 'aria-hidden': 'true' }, tag); stage.insertBefore(marks, document.getElementById('legend')); // under the cards
