@@ -1,14 +1,14 @@
 // The service behind the weekly table (Cloudflare Workers). GET /week: the table. GET /week?of=MONDAY: that of a week that is over, and GET /motors?week=MONDAY&tag=TAG: the motors of a company in it. GET /online: the companies that have the game open. POST /result, /company, /leave: from the game. POST /hide: for the owner. A WebSocket to /here: how many people have the game open.
 // The community (community.ts): GET /community?sort=new|liked|week|fly&from=N: a page of shared motors. POST /share, /like, /copy, /report, /withdraw, /mine: from the game. POST /shelf: for the owner.
 // The weekly fly-off (flyoff.ts): GET /flyoff: the field of this week; GET /flyoff?of=MONDAY: that of a week that is over; &tag=TAG: with the row of that browser. POST /flyoff: a motor is entered, or taken back.
-// For the owner (owner.ts): GET /owner: a page for the phone. POST /switch: pauses a part, or lets it go on.
+// For the owner (owner.ts): GET /owner: a page for the phone. POST /switch: pauses a part, or lets it go on, and without a part it lists what players have put up.
 // All of the table runs in one Durable Object, because an ordinary request of the free plan has 10 ms of computing time and one batch of motors takes some hundred.
 import { DurableObject } from 'cloudflare:workers';
 import { LATER, NEVER } from '../../src/lib/game/league.ts';
 import { PAGE, PAGES, SORTS, type Sort } from '../../src/lib/game/community.ts';
 import { Shelf } from './community.ts';
 import { Pad } from './flyoff.ts';
-import { PARTS, ownerPage, partsIn, type Part } from './owner.ts';
+import { PARTS, overview, ownerPage, partsIn, type Part } from './owner.ts';
 import { League as Books, No, type Sql } from './table.ts';
 
 interface Env { LEAGUE: DurableObjectNamespace<League>; ADMIN?: string; ORIGINS: string; VERSION?: WorkerVersionMetadata; ROOM: DurableObjectNamespace<Room> }
@@ -55,7 +55,7 @@ export class League extends DurableObject<Env> {
       if (what === 'share') return done(await this.shelf.share(q, from, now)); if (what === 'like') return done(await this.shelf.like(q, from, now)); if (what === 'copy') return done(await this.shelf.copy(q, from, now));
       if (what === 'report') return done(await this.shelf.report(q, from, now)); if (what === 'withdraw') return done(await this.shelf.withdraw(q)); if (what === 'mine') return done(await this.shelf.mine(q));
       if (owner && what === 'shelf') return done(this.shelf.tend(q));
-      if (owner && what === 'switch') { const [part] = partsIn([q.part]); if (part) { this.off = [...this.off.filter((p) => p !== part), ...(q.on === true ? [] : [part])]; this.ctx.storage.sql.exec("INSERT INTO note VALUES ('off', ?) ON CONFLICT DO UPDATE SET v = excluded.v", JSON.stringify(this.off)).toArray(); } return done({ off: this.off }); }
+      if (owner && what === 'switch') { const [part] = partsIn([q.part]); if (part) { this.off = [...this.off.filter((p) => p !== part), ...(q.on === true ? [] : [part])]; this.books.sql("INSERT INTO note VALUES ('off', ?) ON CONFLICT DO UPDATE SET v = excluded.v", JSON.stringify(this.off)); } return done({ off: this.off, ...(part ? {} : overview(this.books.sql, now)) }); }
       if (owner) { const c = this.books.hide(String(q.tag), q.hidden !== false), f = this.pad.hide(String(q.tag), q.hidden !== false); if (!c && !f) throw new No(404, 'No company has this tag.'); return done(c ?? f); } // a tag of the table, or one of the fly-off
       throw new No(404, 'Not found.');
     } catch (e) { if (e instanceof No) return done({ error: e.message }, e.status); console.error(e); return done({ error: 'The table is not available now.' }, 500); }
