@@ -29,9 +29,9 @@ const MESH_F = /* glsl */ `uniform vec3 uC[${BANDS + 1}], uSteel; uniform float 
     vec2 g = max(fwidth(vG), vec2(1e-6)), l = (1.0 - clamp(abs(fract(vG - 0.5) - 0.5) / g - 0.15, 0.0, 1.0)) * clamp((1.0 / g - 4.0) / 9.0, 0.0, 1.0); // the lines fade where they would be closer than a few pixels
     c *= vV.y > 0.5 ? 1.0 : light; gl_FragColor = vec4(c * (1.0 - 0.62 * uMesh * max(l.x, l.y)), 1.0); }`;
 
-const minus = (v: number, d = 0) => { const s = Math.abs(v).toFixed(d); return v < 0 && /[1-9]/.test(s) ? `−${s}` : s; };
+export const minus = (v: number, d = 0) => { const s = Math.abs(v).toFixed(d); return v < 0 && /[1-9]/.test(s) ? `−${s}` : s; };
 /** The smallest round step that needs no more than n parts from lo to hi. */
-const stepOf = (lo: number, hi: number, n = BANDS) => { for (let p = 10 ** Math.floor(Math.log10(Math.max(1e-9, hi - lo) / n)); ; p *= 10) for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (Math.ceil(hi / (m * p) - 1e-6) - Math.floor(lo / (m * p) + 1e-6) <= n) return m * p; };
+export const stepOf = (lo: number, hi: number, n = BANDS) => { for (let p = 10 ** Math.floor(Math.log10(Math.max(1e-9, hi - lo) / n)); ; p *= 10) for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (Math.ceil(hi / (m * p) - 1e-6) - Math.floor(lo / (m * p) + 1e-6) <= n) return m * p; };
 
 type Load = 'peak' | 'time' | 'yield';
 /** What the view needs to know about the firings of a design. */

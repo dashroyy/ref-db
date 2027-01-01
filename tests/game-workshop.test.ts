@@ -138,7 +138,7 @@ test('where players are compared, machines give no advantage: the campaign, the 
   } finally { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete (globalThis as { localStorage?: unknown }).localStorage; }
   // and none of the files that compare knows of a workshop, so that nobody can hand them one
   for (const f of ['src/lib/game/league.ts', 'src/lib/game/duel.ts', 'src/lib/game/flyoff.ts', 'service/src/table.ts', 'service/src/flyoff.ts']) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /from '[^']*(?:workshop|floor)\.ts'|floorFor|floorOf/, f);
-  assert.match(readFileSync(new URL('../service/src/table.ts', import.meta.url), 'utf8'), /points = judge\(o, d\)/); assert.match(readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), /floorFor\(panel\.order\.code\)/);
+  assert.match(readFileSync(new URL('../src/game/shopfloor.ts', import.meta.url), 'utf8'), /In the contract of the day your machines work for your own company\. Where companies are compared they never count/, 'the workshop says it'); assert.match(readFileSync(new URL('../service/src/table.ts', import.meta.url), 'utf8'), /points = judge\(o, d\)/); assert.match(readFileSync(new URL('../src/game/looktest.ts', import.meta.url), 'utf8'), /floorFor\(panel\.order\.code\)/);
 });
 
 test('all machines together over 60 drawn orders: a mean gain of 14.5 points at the most', () => {
