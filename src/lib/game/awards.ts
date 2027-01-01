@@ -223,6 +223,13 @@ export function noteSpot(v: { w: number; h: number; stage: Edges; win?: Edges | 
   if (v.floor) return v.phone ? { left: 8, right: 8, top: null, bottom: 8 } : { left, right, top: null, bottom: Math.max(8, v.h - Math.min(v.floor.bottom, v.h) + gap) };
   return { left, right, top: Math.max(8, v.under + 8, Math.min(v.stage.top + gap, v.h - 160)), bottom: null };
 }
+/**
+ * On a phone a notice covered the choices that one came to read: it is nearly as wide as the page. There it stands only where it lies on nothing that can be pressed: at its usual height, or the nearest one inside
+ * `room` (the 3D picture, or the free strip beside a small window). Null where there is no such place: then it waits. `taken`: every key, row and box on the screen. Lengths in px, `top` the one it would have.
+ */
+export function clearTop(v: { top: number; tall: number; left: number; right: number; room: { top: number; bottom: number }; taken: readonly Edges[] }): number | null {
+  const free = (y: number) => y >= v.room.top && y + v.tall <= v.room.bottom && !v.taken.some((q) => q.left < v.right && q.right > v.left && q.top < y + v.tall && q.bottom > y); for (let d = 0; d < 2000; d += 8) for (const y of d ? [v.top + d, v.top - d] : [v.top]) if (free(y)) return y; return null;
+}
 /** GAME: about the height of one notice, px, before it is on the page. */
 export const NOTE_TALL = 96;
 /**
