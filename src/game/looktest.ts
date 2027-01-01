@@ -1180,7 +1180,7 @@ function start() {
       const was = turned; if (own) { untry(); $('trying').hidden = true; turned = false; } // was: the model still shows the motor that was tried
       // another name, or another colour of paint, leaves the motor, the firing and every number as they are (paint on bare metal does not: the case stays cooler). So does another way to make it, if its joint efficiency (a number of its own in the design) and the surface that it leaves on the case are the same
       if (d !== D && !was && !dragging && !later && !firing && bare(d) === bare(D) && sends(d) === sends(D)) { D = d; known = null; studio.restyle(worn()); summary(true); making_.update(); listParts(); probesOf = null; setProbes(D); wake(); return; }
-      const other = d !== D, same = other && !coarse && !was && !later && bare({ ...d, jointEff: 1 }) === bare({ ...D, jointEff: 1 }), fresh = other || (coarse && !dragging); D = d; if (fresh) { known = hottest.d = null; solve(dragging); panel.burned(bb); chart(); } if (dragging) { if (!later) later = window.setTimeout(() => redraw(false), 160); } else redraw(true, same); making_.update(); wake();
+      const other = d !== D, same = other && !coarse && !was && !later && bare({ ...d, jointEff: 1 }) === bare({ ...D, jointEff: 1 }), fresh = other || (coarse && !dragging); D = d; if (fresh) { known = hottest.d = null; solve(dragging); panel.burned(bb, D); chart(); } if (dragging) { if (!later) later = window.setTimeout(() => redraw(false), 160); } else redraw(true, same); making_.update(); wake();
     },
   });
   // the Make tab. In a lesson the batch is that of the contract
@@ -1254,7 +1254,7 @@ function start() {
   $('settings').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').hasAttribute('open')) { $('settings').removeAttribute('open'); $('settings').querySelector('summary')!.focus(); } });
   $('settings').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('settings').contains(e.relatedTarget as Node)) $('settings').removeAttribute('open'); });
   startWords(); startSlides(); startOverKeys(); whenLettered(() => { studio.touch(); yard?.touch(); wake(4); }); firm().on((c) => { tellFirm(); setMaker(c?.name ? c : null); signIt(); addressNow(); /* the range is not made only for this */ studio.restyle(worn()); wake(); });
-  orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); strain.load(tests()); bench = heatFor(D, ref); panel.burned(bb); panel.start(); world();
+  orders.keep(panel.order); newOrder(); stress.load({ d: D, hot: hotPeak, hotC: terms().tHot }); strain.load(tests()); bench = heatFor(D, ref); panel.burned(bb, D); panel.start(); world();
   addIcons(); for (const e of document.querySelectorAll<HTMLInputElement>('input[type=range]')) fill(e); go('studio'); studio.settle(); select(null); setBurn(0); if (swapped?.what === 'again') { /* the saved design first: it is the one on the bench until the new start */ const old = panel.sandbox || panel.draft ? '' : (shelf.add(panel.design, massOf(panel.design, 0).parts, 'Before the new start') ?? ''); panel.startAgain(old); } const uncover = () => { document.body.dataset.ready = 'yes'; };
   // The graphics card gets time to compile the first picture, and the page can be used meanwhile. Without that wait the first frame stops everything for about a second
   // what is new in the game, for a player who comes back: each line leads to its thing. Settings opens with the switch for the people in sight
