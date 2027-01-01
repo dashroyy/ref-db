@@ -40,7 +40,7 @@ test('the four usual routes plan as they did before there were the two: plans, b
       for (let i = 0; i < 8; i++) out.push(text(K.newCase(d, K.makeOf(d), 77 + od, i, i % 2))); const made = P.manufacture(d, b, m, 4242 + od, 50); out.push(text([made.delivered, made.shop, made.days, made.bill.total, made.reports, made.units.map((u) => [u.truth, u.crack, u.notes, u.built])]));
     }
   }
-  assert.equal(out.length, 1848); assert.equal(createHash('sha256').update(out.join('\n')).digest('hex').slice(0, 20), '38829ef5c770f78c520b'); // version 8 of the contracts moved it from 96442a8c07ed89d36921: every batch here is ten times as large (10 and 120 motors, 50 made), so the motors lost, the totals of the bills and the made batches are other numbers; the cost of one motor and the days are the same to the digit (checked on 480 designs when it was made)
+  assert.equal(out.length, 1848); assert.equal(createHash('sha256').update(out.join('\n')).digest('hex').slice(0, 20), '57ad55794f23b8e631cc'); // version 8 of the contracts moved it from 96442a8c07ed89d36921: every batch here is ten times as large (10 and 120 motors, 50 made), so the motors lost, the totals of the bills and the made batches are other numbers; the cost of one motor and the days are the same to the digit (checked on 480 designs when it was made). The heat of version 8 (a capacity that goes with the temperature, bare metal outside) moved it once more, from 38829ef5c770f78c520b: the temperatures and the losses to heat, and the days and money that follow
   for (const mat of Object.keys(CASE_METALS)) for (const r of K.routesFor(mat)) assert.ok(!K.isAdded(r), `${mat}: routesFor has the usual routes alone, for the rivals and the searches`);
 });
 
