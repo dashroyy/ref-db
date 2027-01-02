@@ -143,11 +143,12 @@ export function* woodSteps(tile: THREE.IUniform) {
     fragmentShader: `uniform sampler2D uTile; varying vec4 vC; varying vec3 vN, vW; varying float vD; ${LIGHT} void main(){ if (sensed(9.0 + 2.0 * vC.a)) return; vec3 N = normalize(vN); vec4 t = texture2D(uTile, vW.xz / 3.1 + vW.y * 0.21); float k = 0.45 + 1.1 * t.g; gl_FragColor = vec4(airy(vC.rgb * k * (uSunC * vC.a * smoothstep(-0.2, 1.0, dot(N, uSun)) + uSkyC * (0.30 + 0.5 * vC.a) + fire(vW, N) * (0.25 + 0.75 * step(0.05, vC.a))), vD), 1.0); }` });
   const body = new THREE.Mesh(bg, plain); body.renderOrder = 0.6; body.matrixAutoUpdate = false; group.add(body);
 
-  let tufts: THREE.Mesh | null = null; const known = new THREE.Vector3(); // the sun for which the shade in the crowns was worked out
+  let tufts: THREE.Mesh | null = null, bushes: THREE.Mesh | null = null, fine = false, cut = false; const known = new THREE.Vector3(); // the sun for which the shade in the crowns was worked out
   return {
     group, u: U, trees: trees.length, cards: all.length, sectors: cards.length,
     /** Tufts of grass at [x, z, height in m, how dry 0–1], and shrubs at [x, z, radius in m]. */
     tufts(list: readonly (readonly number[])[], shrubs: readonly (readonly number[])[]) { for (const [x, z, s] of shrubs) { const me: Blob = [x, 0.5 * s, z, s], base = GREEN[Math.floor(r() * 5)], hood = [me]; for (let i = 0; i < 5; i++) hood.push([x + g() * s * 1.1, (0.5 + 0.5 * r()) * s, z + g() * s * 1.1, s * (0.35 + 0.3 * r())]); for (const b of hood) put(near, b, me, 26, 0.17 + 0.06 * s, () => base.map((c) => c * (0.8 + 0.5 * r())), () => 3 + Math.floor(r() * 2), hood, 0.4); }
+      bushes = mesh(near.splice(0), [4, 6]); // apart from the grass, because they can be taken away
       for (const [x, z, h, dry] of list) { const c = mix([0.050, 0.080, 0.011], [0.112, 0.100, 0.032], dry).map((v) => v * (0.8 + 0.4 * r())); near.push({ x, y: -0.012, z, s: h * 0.5, n: [0, 1, 0], cell: 6 + Math.floor(r() * 2), tint: c, sun: 1, sky: 0.9, up: 1, near: NONE, more: r() < 0.5, key: 0 }); } tufts = mesh(near, [4, 6]); },
     /** The light of an hour: which way the sun stands, its colour and that of the sky, the colour and density of the air, and how far the floodlights are on: the tufts near the slabs stand in their light. */
     light(sun: THREE.Vector3, c: readonly number[], sky: readonly number[], fog: THREE.Color, dens: number, lamp = 0) {
@@ -156,7 +157,9 @@ export function* woodSteps(tile: THREE.IUniform) {
       known.copy(sun); U.uSun.value.copy(sun); U.uSunC.value.set(c[0], c[1], c[2]); U.uSkyC.value.set(sky[0], sky[1], sky[2]); U.uFog.value.copy(fog); U.uDens.value = dens;
     },
     /** 0 low, 1 medium, 2 high, 3 ultra: how many of the cards are drawn, and whether they move. */
-    quality(level: number) { for (const q of meshes) (q.m.geometry as THREE.InstancedBufferGeometry).instanceCount = level > 1 ? q.list.length : q.main; U.uGrow.value = level > 1 ? 1 : 1.22; U.uHard.value = level ? 0 : 1; mat.alphaToCoverage = level > 0; U.uSway.value = level > 0 ? 1 : 0; if (tufts) tufts.visible = level > 0; },
+    quality(level: number) { for (const q of meshes) (q.m.geometry as THREE.InstancedBufferGeometry).instanceCount = level > 1 ? q.list.length : q.main; U.uGrow.value = level > 1 ? 1 : 1.22; U.uHard.value = level ? 0 : 1; mat.alphaToCoverage = level > 0; U.uSway.value = level > 0 ? 1 : 0; fine = level > 0; if (tufts) tufts.visible = fine; if (bushes) bushes.visible = fine && !cut; },
+    /** The shrubs by the apron are gone while the rockets of the fly-off stand behind them: they hid the names on three of eight. */
+    clear(on: boolean) { cut = on; if (bushes) bushes.visible = fine && !cut; },
     /** How strong the wind is that the trees show, 0–1, how hard the jet blows, 0–1 (its blow reaches the trees behind it some seconds later), and what burns: where it is now, its light, cd, and its colour. */
     step(dt: number, sway: number, blow: number, at: THREE.Vector3, light: number, hue: THREE.Color) { U.uT.value = (U.uT.value + dt) % 1000; if (U.uSway.value > 0) U.uSway.value = Math.max(0.02, sway); U.uFire.value.set(at.x, at.y, at.z, light); U.uFireC.value.set(hue.r, hue.g, hue.b); U.uBlow.value += (blow - U.uBlow.value) * (1 - Math.exp(-dt / 1.6)); },
   };
