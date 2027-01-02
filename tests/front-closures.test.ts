@@ -3,8 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DISH_RIM, FLANGE_PRY, RING_RUNOUT, closurePlate, dishFactor, dishedLid, dishedThickness, endLoad, endRing, flangeBolts, flatEnd, flatEndThickness, lockRing, margins, plateThickness, radialPins, threadedClosure, type Check, type EndRing, type RingSide } from '../src/lib/closures.ts';
-import { FRONTS, SAMPLE, SIZES, frontMass, frontOf, frontSpan } from '../src/lib/fronts.ts';
+import { DISH_RIM, FLANGE_PRY_NARROW, RING_RUNOUT, closurePlate, dishFactor, dishedLid, dishedThickness, endLoad, endRing, flangeBolts, flatEnd, flatEndThickness, lidDrawsIn, lockRing, margins, plateThickness, radialPins, ringHeight, ringTipCheck, ringTips, threadedClosure, type Check, type EndRing, type RingSide } from '../src/lib/closures.ts';
+import { FRONTS, LOW_RING, SAMPLE, SIZES, frontMass, frontOf, frontSpan, tipping } from '../src/lib/fronts.ts';
+import { OPENING, tidy } from '../src/lib/game/contract.ts';
+import { frontOf as gameFront, frontOpens } from '../src/lib/game/front.ts';
+import { ELASTIC } from '../src/lib/game/stock.ts';
 import { femOf, isotropic, mesher, press } from '../src/lib/game/fem.ts';
 
 const near = (a: number, b: number, by: number, what = '') => assert.ok(Math.abs(a - b) <= by * Math.abs(b), `${what} ${a}, not ${b}`);
@@ -62,23 +65,36 @@ test('the flat end of the picture, with its run-out, by finite elements: nowhere
 
 test('the fronts of the picture hold their load, and each is what its words say', () => {
   const { D, wall, p, steel, al, pin } = SAMPLE, ds = D - 2 * wall, base = { ds, D: ds, caseMat: { uts: steel, yield: 1310 }, closureMat: AL }, ok = (list: Check[]) => { for (const c of list) assert.ok(c.s * p <= c.allow.u * 1.005, `${c.label}: ${c.s * p} of ${c.allow.u}`); return list.reduce((a, b) => (b.s / b.allow.u > a.s / a.allow.u ? b : a)).key; }, { ring, thread, pins, bolts } = SIZES;
-  assert.equal(al, AL.uts); assert.equal(ok(lockRing({ ...base, t: wall + ring.rise, h: ring.h, g1: ring.g, g2: ring.g, L: 5.4, L2: 5.4, ringMat: { uts: 1070, yield: 1000 } }).checks), 'bk'); ok(threadedClosure({ ...base, t: wall + thread.rise, dT: ds + 1, pitch: thread.pitch, Le: thread.Le / 2 }).checks.filter((c) => c.key !== 'net'));
+  assert.equal(al, AL.uts); assert.equal(ok(lockRing({ ...base, t: wall + ring.rise, h: ring.h, g1: ring.g, g2: ring.g, L: ring.h, L2: 14, ringMat: { uts: 1070, yield: 1000 } }).checks), 'bk'); ok(threadedClosure({ ...base, t: wall + thread.rise, dT: ds + 1, pitch: thread.pitch, Le: thread.Le / 2 }).checks.filter((c) => c.key !== 'net'));
   ok(threadedClosure({ ...base, t: wall + thread.rise, dT: ds, pitch: thread.pitch, Le: thread.Le }).checks); assert.equal(ok(radialPins({ ...base, t: wall + pins.rise, n: pins.n, d: pins.d, e: 2 * pins.d, t2: pins.skirt, e2: 2 * pins.d, pinMat: { uts: pin, yield: 1098 } }).checks), 'pin');
-  const b = (n: number) => flangeBolts({ ds, n, area: bolts.area, boltMat: { uts: SAMPLE.bolt, yield: 940 } }); ok([b(bolts.n)]); assert.ok(b(bolts.n - 2).s * p > SAMPLE.bolt, 'two bolts fewer do not hold');
-  const m = Object.fromEntries(FRONTS.map((f) => [f.key, frontMass(f)])); for (const k of ['ring', 'thread', 'pins', 'bolts', 'flat']) assert.ok(m[k] / m.dome > 3.7 && m[k] / m.dome < 6.4, `${k} ${m[k]}`); near(m.flat / m.dome, 6, 0.05, 'the flat end');
+  const b = (n: number) => flangeBolts({ ds, n, area: bolts.area, boltMat: { uts: SAMPLE.bolt, yield: 940 }, pry: FLANGE_PRY_NARROW }); ok([b(bolts.n)]); assert.ok(b(bolts.n - 2).s * p > SAMPLE.bolt, 'two bolts fewer do not hold'); const m10 = 2 * Math.floor((Math.PI * (D + 24)) / 26 / 2); assert.ok(m10 * 58 < b(1).s * p * bolts.area / SAMPLE.bolt, 'the bolts of M10 do not fit round the flange');
+  const h = ringHeight(p, tipping(ring.h)); assert.ok(h <= ring.h && h > ring.h - 0.2, `the ring is as high as it must be: ${h}`); assert.ok(ringTips(tipping(LOW_RING)).p < 0.75 * p, 'the ring for shear and bearing alone tips');
+  const m = Object.fromEntries(FRONTS.map((f) => [f.key, frontMass(f)])); for (const k of ['ring', 'thread', 'pins', 'bolts', 'flat']) assert.ok(m[k] / m.dome > 3.7 && m[k] / m.dome < 8.4, `${k} ${m[k]}`); assert.ok(m.bolts > m.flat, 'the bolted flange is the heaviest'); near(m.flat / m.dome, 6, 0.05, 'the flat end');
   assert.ok(FRONTS.every((f) => f.key === 'flat' || frontSpan(f).length > frontSpan(frontOf('flat')).length), 'the flat end is the shortest');
 });
 
 test('the page quotes these numbers', () => {
   const page = readFileSync(new URL('../src/content/docs/motor/closures.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ').replaceAll('**', ''), says = (...t: string[]) => { for (const q of t) assert.ok(page.includes(q), `the page says ${q}`); }, { ring, pins, bolts } = SIZES;
-  says(`${SAMPLE.p.toFixed(1)} MPa. These`, `The end load is ${SIZES.load.toFixed(0)} kN.`, `| Flat closure, 7075-T6 | ${SIZES.lid.toFixed(1)} mm |`, `| Dished closure, 7075-T6 | ${SIZES.dish.toFixed(1)} mm |`, `| ${SIZES.flat.toFixed(1)} mm, in the plate and at the corner |`, `| ${ring.h} mm high, ${ring.g} mm deep in each part |`, `| ${pins.n} of ⌀${pins.d} mm |`, `| ${bolts.n} of M${bolts.d}, class 10.9 |`, `$k$ = ${DISH_RIM}`, `use ${FLANGE_PRY} or more`);
+  says(`${SAMPLE.p.toFixed(1)} MPa. These`, `The end load is ${SIZES.load.toFixed(0)} kN.`, `| Flat closure, 7075-T6 | ${SIZES.lid.toFixed(1)} mm |`, `| Dished closure, 7075-T6 | ${SIZES.dish.toFixed(1)} mm |`, `| ${SIZES.flat.toFixed(1)} mm, in the plate and at the corner |`, `| ${ring.h} mm high, ${ring.g} mm deep in each part |`, `here ${ring.h} mm, not the ${LOW_RING} mm that`, `| ${pins.n} of ⌀${pins.d} mm |`, `| ${bolts.n} of M${bolts.d}, class 10.9 |`, `$k$ = ${DISH_RIM}`, `For a first size, use ${FLANGE_PRY_NARROW},`);
   const pull = (1144 * 6894.757e-6 * Math.PI * (54.32 * 25.4) ** 2) / 4000 / 124; says(`${pull.toFixed(0)} kN for each of its 124 bolts`, `needed ${(57.6 * 4.44822).toFixed(0)} kN, ${((57.6 * 4.44822) / pull).toFixed(1)} times`);
   // the table of the rings, solved again
   const row = (name: string, side: RingSide, times: number) => { const [lo, hi] = [[0.8, 7], [1.65, 15]].map(([t, p]) => { const [q, hold] = ringOn(200, t, p, side, times); return { f: solved(q, hold), h: endRing(q) }; }), b = (v: number) => v.toFixed(2); says(`| ${name} | ${times * 3} mm | ${b(lo.f.along)} | ${b(hi.f.along)} | ${hi.f.seal.toFixed(2)} mm |`); return [lo, hi]; };
   const out = row('Outside', 'outside', 3); row('Inside, short run-out', 'inside', 3); const all = [...out, ...row('Inside', 'inside', 5), ...row('On both sides', 'both', 5)]; says(`the bore grows ${out[1].h.free.toFixed(2)} mm at 15 MPa`);
   const q1 = all.map((a) => a.h.along / a.h.hoop / a.f.along), q2 = all.map((a) => a.h.seal / a.f.seal); says(`${Math.min(...q1).toFixed(1)} to ${Math.max(...q1).toFixed(1)} times the stress`, `${Math.min(...q2).toFixed(1)} to ${Math.max(...q2).toFixed(1)} times the growth`);
+  // the gaps that were solved: tests/front-strength.test.ts holds them
+  const solvedGaps = readFileSync(new URL('./front-strength.test.ts', import.meta.url), 'utf8'), bore = [...solvedGaps.matchAll(/\[1\.65, 15, '\w+', '\w+', (\d+)\]/g)].map((m) => +m[1] / 1000), face = [...solvedGaps.matchAll(/\[200, 1\.618, 15, '\w+', (\d+)\]/g)].map((m) => +m[1] / 1000); assert.deepEqual([bore.length, face.length], [6, 2]);
+  says(`the gap opens ${Math.min(...bore).toFixed(2)} to ${Math.max(...bore).toFixed(2)} mm with a ring`, `flat faces opens ${Math.min(...face).toFixed(2)} to ${Math.max(...face).toFixed(2)} mm`); const z = SIZES.lid / 2 - 6.4; says(`next to the pressure ${z.toFixed(1)} mm from the middle plane, this is ${lidDrawsIn({ p: 15, ds: 196.7, t: SIZES.lid, ...ELASTIC.al, z }).toFixed(2)} mm`);
+  // the ring of the 300 mm example
+  const D6AC = { uts: 1520, yield: 1450 }, K = { uts: 505, yield: 435 }, PH = { uts: 1070, yield: 1000 }, f = { proof: 1.1, burst: 1.25, fitting: 1.15 }, tip = (h: number, closureMat: typeof K) => margins([ringTipCheck({ a: 150, T: 16.5, g: 2.5, h, L: 12, caseMat: D6AC, closureMat, ringMat: PH })], 10, f).ms!.toFixed(2);
+  says(`tips in its groove at ${ringTipCheck({ a: 150, T: 16.5, g: 2.5, h: 5, L: 12, caseMat: D6AC, closureMat: K, ringMat: PH }).allow.u.toFixed(1)} MPa`, `fitting factor is ${(10 * 1.25 * 1.15).toFixed(1)} MPa: MS = +${tip(5, K)}. This check governs.`, `7 mm high has MS = +${tip(7, K)}`, `but only +${tip(5, K)} before it tips`, `still tips first, at MS = +${tip(5, PH)}`);
+  const all300 = lockRing({ ds: 300, D: 300, t: 16.5, caseMat: D6AC, closureMat: K, h: 5, g1: 2.5, g2: 2.5, L: 12, L2: 20, ringMat: PH }).checks; assert.ok(+tip(5, K) < margins(all300, 10, f).ms!, 'the tipping governs');
   // the plate on pins, and the two new tabs of the calculator for the 300 mm case
   const ss = plateThickness(16.5, 197.6, 570, 0.33), fixed = plateThickness(16.5, 197.6, 570, 0.33, 'fixed'); says(`must be ${ss.toFixed(1)} mm thick without the holes, ${(100 * (ss / fixed - 1)).toFixed(0)}% more`);
   const e = margins(flatEnd({ ds: 300, tc: 12.5, tp: 12.5, mat: { uts: 1520, yield: 1450 } }).checks, 10, { proof: 1.1, burst: 1.25, fitting: 1 }), at = (k: string) => e.rows.find((c) => c.key === k)!.atMeop; assert.equal(e.governing!.key, 'corner'); says(`corner has ${(10 * Math.round(at('corner') / 10)).toFixed(0)} MPa, and the centre of the plate ${(10 * Math.round(at('centre') / 10)).toFixed(0)} MPa`, `MS = +${e.ms!.toFixed(2)}, at the corner`, `thickness of ${flatEndThickness(12.5, 300, 1520).toFixed(1)} mm is just`);
   const r = endRing({ R: 150, t: 1.4, side: 'outside', rise: 4.5, L: 35, runout: 14, seal: 10, E: 205000, nu: 0.29, p: 10 }); says(`grows ${r.seal.toFixed(2)} mm at the seal`, `alone grows ${r.free.toFixed(2)} mm`);
+});
+
+test('the page and the game draw a flat lid in by the same rule', () => {
+  const d = tidy({ ...OPENING, caseOd: 200, wall: 1.65, front: { kind: 'ring', lid: 'flat' } }), s = gameFront(d)!, E = ELASTIC.d6ac, grows = endRing({ R: 98.35, t: 1.65, side: 'outside', rise: s.rise, L: s.seal + s.joint, runout: s.run, seal: 0.55 * s.seal, E: E.E, nu: E.nu, p: 15 }).seal;
+  near(frontOpens(d, 15)!.mm - grows, lidDrawsIn({ p: 15, ds: 196.7, t: s.t, ...ELASTIC.al, z: s.t / 2 - 0.45 * s.seal }), 1e-9);
 });

@@ -195,6 +195,18 @@ export function ringTips(j: { a: number; T: number; g: number; h: number; L: num
   const ring = 0.85 * su * g * n, wall = (1.25 * su * (tn * tn + (2 * T * L * L) / a)) / (4 * (g + tn / 2)); return { p: (2 / a) / Math.hypot(1 / ring, 1 / wall), first: wall < ring ? 'wall' : 'ring' };
 }
 
+/** `ringTips` as one more check beside those of `lockRing`, in MPa of chamber pressure: the pressure itself against the one at which the ring tips, with the ultimate strengths, and with the yield strengths in their place. `lockRing` leaves it out, because it holds for a ring in one wall only. */
+export function ringTipCheck(j: Parameters<typeof ringTips>[0]): Check {
+  const at = (k: 'uts' | 'yield') => { const m = (q: JointMaterial) => ({ uts: q[k], yield: q[k] }); return ringTips({ ...j, caseMat: m(j.caseMat), closureMat: m(j.closureMat), ringMat: m(j.ringMat) }).p; };
+  return { key: 'tip', label: 'Ring tips in its groove: pressure', part: 'ring', s: 1, allow: { u: at('uts'), y: at('yield') } };
+}
+/** The height at which a ring just does not tip at p, by the same rule; NaN if 8 times the depth of its groove is not enough. */
+export function ringHeight(p: number, j: Omit<Parameters<typeof ringTips>[0], 'h'>): number {
+  const ok = (h: number) => ringTips({ ...j, h }).p >= p; let lo = 0.1 * j.g, hi = 8 * j.g; if (!ok(hi)) return NaN; for (let i = 0; i < 50; i++) { const h = (lo + hi) / 2; if (ok(h)) hi = h; else lo = h; } return hi;
+}
+/** How far the edge of a flat closure draws in at its seal, mm, while the case swells: the plate turns at its edge by 1.5(1 − ν)p·a³ ÷ (E·t³), and the seal lies z from its middle plane, towards the pressure. */
+export const lidDrawsIn = (j: { p: number; ds: number; t: number; E: number; nu: number; z: number }) => ((1.5 * (1 - j.nu) * j.p * (j.ds / 2) ** 3) / (j.E * j.t ** 3)) * j.z;
+
 /** Where the extra metal of an end ring is: outside the case, inside it, or half on each side. */
 export type RingSide = 'outside' | 'inside' | 'both';
 /** The least length of the run-out from the ring to the thin wall ÷ the step that it has to climb on one face (for 'both', ÷ the whole rise). Finite elements of this site, for steel cases of 50 to 500 mm with a rise of 1.5% of the diameter. */

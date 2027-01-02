@@ -132,7 +132,7 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
     Hand checks for early sizing. Shear allowables are 0.6·F<sub>tu</sub> and 0.577·F<sub>ty</sub>; pin bearing uses the
     usual ratios of MMPDS bearing to tensile values for the edge distance; flat bearing of a ring uses F<sub>ty</sub> and
     F<sub>tu</sub>. The net section takes the gas pressure at the joint, which is conservative. The checks do not include
-    stress concentration, fatigue, the uneven load share between pins or threads, pin bending, ring rotation, or
+    stress concentration, fatigue, the uneven load share between pins or threads, pin bending, or
     temperature. The closure plate is checked only as a flat plate, when you enter its thickness. The end ring is
     a beam model with a sharp step: it gives no margin. Use your programme's
     allowables and a detailed analysis for the design.
@@ -154,7 +154,7 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
 </style>
 
 <script>
-  import { lockRing, radialPins, threadedClosure, closurePlate, flatEnd, flatEndThickness, endRing, margins, type Check, type RingSide } from '../lib/closures';
+  import { lockRing, ringTipCheck, ringHeight, radialPins, threadedClosure, closurePlate, flatEnd, flatEndThickness, endRing, margins, type Check, type RingSide } from '../lib/closures';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -202,12 +202,14 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
       let res: { P: number; checks: Check[]; valid: boolean };
       if (mode === 'ring') {
         const x = lockRing({ ...base, h: num('h'), g1: num('g1'), g2: num('g2'), L: num('L'), L2: num('L2'), ringMat: mat('rm') });
-        res = x;
+        const tip = { a: D / 2, T: t, g: Math.min(num('g1'), num('g2')), h: num('h'), L: num('L'), caseMat: base.caseMat, closureMat: base.closureMat, ringMat: mat('rm') };
+        res = { ...x, checks: x.valid ? [...x.checks, ringTipCheck(tip)] : x.checks };
+        if (x.valid && fac.burst !== null && fac.fitting !== null) { const h = ringHeight(p * fac.burst * fac.fitting, tip); notes.push(['', Number.isFinite(h) ? `At design burst, a ring ${f(h, 1)} mm high just does not tip in this groove.` : 'At design burst, no ring height in this groove is sufficient: make the joint ring thicker or the groove deeper.']); }
         r('xLab').textContent = 'Ring';
         r('x').innerHTML = `${f(num('h'), 1)} × ${f(num('g1') + num('g2'), 1)} mm <small>height × radial depth; ${f(num('g1'), 1)} mm in the case, ${f(num('g2'), 1)} mm in the closure</small>`;
         if (num('g1') >= t) notes.push(['bad', 'The groove is as deep as the joint ring wall.']);
         if (ds > D + 2 * num('g1')) notes.push(['warn', 'The seal diameter is larger than the groove: the seal should be on the pressure side of the ring, in the bore.']);
-        notes.push(['', 'The groove in the softer part usually decides the capacity, not the ring. The ring has no preload: the joint moves by its axial clearance when it takes the load, and the seal must follow it. Keep the groove edges sharp and the abutting faces square. An edge break, a corner radius or radial clearance moves the bearing lines further apart. This makes the twisting moment on the ring larger. This calculator does not check ring rotation: analyse it or test it (see <a href="../../joints/locking-and-retention/#retaining-rings">Retaining rings</a>).']);
+        notes.push(['', 'The groove in the softer part usually decides the capacity, not the ring. The ring has no preload: the joint moves by its axial clearance when it takes the load, and the seal must follow it. Keep the groove edges sharp and the abutting faces square. An edge break, a corner radius or radial clearance moves the bearing lines further apart. This makes the twisting moment on the ring larger. The last line of the table is the pressure at which a ring with sharp edges tips. It is a hand formula fitted to finite elements of this site, for bores of 50 to 200 mm: for other sizes and for a joint ring that is much thicker than the thin wall, it is an estimate (see <a href="../../joints/locking-and-retention/#retaining-rings">Retaining rings</a>).']);
       } else if (mode === 'pins') {
         const x = radialPins({ ...base, n: Math.round(num('n')), d: num('d'), e: num('e'), t2: num('t2'), e2: num('e2'), pinMat: mat('pm') });
         res = x;
@@ -254,7 +256,7 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
       }
       const mName = (part: string) => esc(part === 'case' ? mat('cm').name : part === 'closure' ? mat('km').name : part === 'ring' ? mat('rm').name : mat('pm').name);
       $('[data-table]').innerHTML = `<table><thead><tr><th>Check</th><th>At MEOP (MPa)</th><th>Allowable, yield / ult.</th><th>MS proof</th><th>MS burst</th></tr></thead><tbody>${m.rows.map((x) =>
-        `<tr class="${m.governing && x.key === m.governing.key ? 'gov' : ''}"><td>${esc(x.label)}<br><small>${mName(x.part)}</small></td><td>${f(x.atMeop, 0)}</td><td>${f(x.allow.y, 0)} / ${f(x.allow.u, 0)}</td><td class="${msClass(x.msProof)}">${msText(x.msProof)}</td><td class="${msClass(x.msBurst)}">${msText(x.msBurst)}</td></tr>`).join('')}</tbody></table>`;
+        `<tr class="${m.governing && x.key === m.governing.key ? 'gov' : ''}"><td>${esc(x.label)}<br><small>${mName(x.part)}</small></td><td>${f(x.atMeop, x.key === 'tip' ? 1 : 0)}</td><td>${f(x.allow.y, x.key === 'tip' ? 1 : 0)} / ${f(x.allow.u, x.key === 'tip' ? 1 : 0)}</td><td class="${msClass(x.msProof)}">${msText(x.msProof)}</td><td class="${msClass(x.msBurst)}">${msText(x.msBurst)}</td></tr>`).join('')}</tbody></table>`;
       if (!alone) notes.push(['', 'The groove root, the hole or the thread root is the highest stress concentration in the case. Give it a generous radius, check fatigue and fracture there (<a href="../../verify/leak-before-break/">Leak before break</a>), and inspect it. Put the seal in the joint ring, on the pressure side of the joint (<a href="../../seals/sealing-strategy/#keeping-the-gland-closed">Sealing strategy</a>).']);
       $('[data-notes]').innerHTML = notes.map(([k, s]) => `<li class="${k}">${s}</li>`).join('');
     }
@@ -266,7 +268,7 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
       if (!ok) { for (const k of ['gov', 'load', 'x']) r(k).textContent = '—'; $('[data-table]').innerHTML = ''; $('[data-notes]').innerHTML = '<li class="bad">These dimensions do not make a ring. The seal must be on the full ring, and each size must be above zero.</li>'; return; }
       r('gov').innerHTML = `${f(e.along / e.hoop, 2)} <small>× the hoop stress of the thin wall, for a sharp step</small>`;
       r('load').innerHTML = `${f((Math.PI * ds * ds * p) / 4000, 1)} kN <small>${f(p, 2)} MPa in a ${f(ds, 1)} mm bore</small>`;
-      r('x').innerHTML = `+${f(e.seal, 2)} mm <small>on the radius; the thin case alone grows ${f(e.free, 2)} mm</small>`;
+      r('x').innerHTML = `+${f(e.seal, 2)} mm <small>on the radius; the thin case alone grows ${f(e.free, 2)} mm. The closure also draws in: that is not included</small>`;
       const row = (a: string, b: string) => `<tr><td>${a}</td><td>${b}</td></tr>`;
       $('[data-table]').innerHTML = `<table><thead><tr><th>At MEOP</th><th>${esc(m.name)}</th></tr></thead><tbody>${row('Hoop stress of the thin wall', `${f(e.hoop, 0)} MPa`)}${row('Plain stress along the axis', `${f(e.axial, 0)} MPa`)}${row('Bending at the ring', `${f(e.bend, 0)} MPa`)}${row('Largest stress along the wall', `${f(e.along, 0)} MPa`)}${row('Turn of the ring', `${f(Math.abs(e.turn) * 1000, 1)} mrad`)}${row('The bending is gone after', `${f(e.zone, 0)} mm`)}</tbody></table>`;
       const notes: [string, string][] = [['', 'The model is a thin wall that is a beam on an elastic foundation, and a stiff ring, with a sharp step between them. It gives higher values than a smooth run-out of sufficient length does: compare the table of this page. Use FEA for a margin.']];

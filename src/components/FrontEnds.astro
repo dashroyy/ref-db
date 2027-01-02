@@ -15,10 +15,10 @@ interface Card { key: string; name: string; why: string; price: string; labels: 
 const fronts: Card[] = [
   { key: 'dome', name: 'Dome in one piece', why: 'The lowest mass at each size, and no joint that can open.', price: 'All parts go in and come out at the aft end.', labels: [['dome', -62, 103, -26, 85], ['rim of the port', -86, 70, -50, 33], ['plug', -86, 52, -57, 24]] },
   { key: 'flat', name: 'Flat end in one piece', why: 'The shortest front, from one piece of bar. For small motors.', price: 'The plate bends, so it is thick and heavy.', labels: [['thick corner', -86, 108, 0, 104], ['round inside corner', -86, 92, 2, 92.5], ['plug', -86, 42, -16, 26]] },
-  { key: 'ring', name: 'Lock ring', why: 'It opens quickly and leaves the full bore open.', price: 'A groove in the case. The closure moves a little before it is tight.', labels: [['joint ring', -86, 112, -30, 101.6], ['lock ring', -86, 96, -25, 96], ['two O-rings', -86, 80, -14, 96.3], ['flat closure', -86, 60, -14, 60]] },
+  { key: 'ring', name: 'Lock ring', why: 'It opens quickly and leaves the full bore open.', price: 'A groove in the case. The closure moves a little before it is tight.', labels: [['joint ring', -86, 112, -34, 101.6], ['lock ring', -86, 96, -26.5, 96], ['two O-rings', -86, 80, -14, 96.3], ['flat closure', -86, 60, -14, 60]] },
   { key: 'thread', name: 'Thread', why: 'The fewest parts. Cheap on a small diameter.', price: 'A large thread is difficult to cut, and it can seize.', labels: [['joint ring', -86, 112, -18, 102], ['thread', -86, 96, -20, 98.4], ['hole for the spanner', -86, 80, -20, 70]] },
   { key: 'pins', name: 'Radial pins', why: 'Slim on the outside at each size.', price: 'Many holes, drilled through the two parts together.', labels: [['joint ring', -86, 112, -47, 101], ['pin', -86, 78, -37, 94], ['closure skirt', -86, 62, -45, 92]] },
-  { key: 'bolts', name: 'Bolted flange', why: 'It opens many times, and its seal is in a flat face.', price: 'The widest and a heavy joint, with many bolts.', labels: [['bolt', -86, 112, -26, 109], ['flange', -86, 98, -19, 104], ['O-ring', 14, 76, -12, 101], ['dished closure', -86, 82, -42, 82]] },
+  { key: 'bolts', name: 'Bolted flange', why: 'It opens many times, and its seal is in a flat face.', price: 'The widest and the heaviest joint, with many bolts.', labels: [['bolt', -86, 120, -33, 116], ['flange', -86, 104, -25, 104], ['O-ring', 14, 76, -12, 101], ['dished closure', -86, 82, -42, 82]] },
 ];
 const rings: Card[] = [
   { key: 'outside', name: 'Ring on the outside', why: 'The bore stays open, and the pull goes straight to the lock ring.', price: 'The motor is wider at this end.', labels: [] },
@@ -26,7 +26,7 @@ const rings: Card[] = [
   { key: 'both', name: 'Ring on both sides', why: 'A small step on each face, and the lowest stress in the wall.', price: 'Two faces to machine, and a little of the bore is lost.', labels: [] },
   { key: 'skirt', name: 'Ring with a skirt (Y-ring)', why: 'The skirt carries the thrust and the vehicle. The closure carries only the pressure.', price: 'More metal, and one more weld or cut.', labels: [] },
 ];
-const v = show === 'fronts' ? { x0: -89, x1: 36, r0: 0, r1: 121, k: 2.7 } : { x0: -44, x1: 44, r0: 86, r1: 109, k: 3.9 };
+const v = show === 'fronts' ? { x0: -89, x1: 36, r0: 0, r1: 130, k: 2.7 } : { x0: -44, x1: 44, r0: 86, r1: 109, k: 3.9 };
 const X = (x: number) => (x - v.x0) * v.k, Y = (r: number) => (v.r1 - r) * v.k, w = Math.round((v.x1 - v.x0) * v.k), h = Math.round((v.r1 - v.r0) * v.k), at = (o: Pt[], close = true) => path(o.map(([x, r]) => [X(x), Y(r)]), close);
 const cards = (show === 'fronts' ? fronts : rings).map((c) => { const f = show === 'fronts' ? frontOf(c.key) : null, g = f ? null : RINGS.find((q) => q.key === c.key)!; return { ...c, shapes: (f ?? g!).shapes, seals: (f ?? g!).seals, line: g && c.key !== 'skirt' ? g.line : null, data: f ? `${frontMass(f).toFixed(1)} kg · ${frontSpan(f).length.toFixed(0)} mm in front of the tube · ⌀${frontSpan(f).width.toFixed(0)} mm` : '' }; });
 const id = show === 'fronts' ? 'fe' : 'er';

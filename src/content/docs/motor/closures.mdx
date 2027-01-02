@@ -11,6 +11,7 @@ import ClosureTypes from '../../../components/ClosureTypes.astro';
 import SealSeat from '../../../components/SealSeat.astro';
 import ClosureSections from '../../../components/ClosureSections.astro';
 import FrontEnds from '../../../components/FrontEnds.astro';
+import RingTips from '../../../components/RingTips.astro';
 import PinShare from '../../../components/PinShare.astro';
 import ClosureCalc from '../../../components/ClosureCalc.astro';
 import Adv from '../../../components/Adv.astro';
@@ -80,7 +81,7 @@ piece with the case is the usual answer. An end that opens is heavier, but it gi
 
 <FrontEnds show="fronts" />
 
-**Use a dome, unless you need the access.** It carries the pressure almost only as tension, with little bending. Thus it is four to six times lighter than
+**Use a dome, unless you need the access.** It carries the pressure almost only as tension, with little bending. Thus it is four to eight times lighter than
 the other front ends of the picture. NASA SP-8025 gives the same advice: fittings in one piece with the case make the lightest
 case (p. 24 and 26).
 
@@ -103,6 +104,24 @@ preload, so their seal is in the bore.
 Each fastener through the wall needs its own seal, and it makes the wall weaker (SP-8025, p. 26). Make the thick rim of the
 port only as large as the pressure needs. A rim that is too large can be heavier than the dome that holds it.
 
+### A ring can tip
+
+<RingTips />
+
+The closure pushes the lock ring at the bore, on one side. The groove holds the ring deeper in the case, on the other side. The two forces are
+equal, but they are not on one line. Thus they turn the ring. **A ring that is strong in shear can still fail**, because it tips and its
+corners cut into the groove. Make the ring high enough: here 8.1 mm, not the 5.1 mm that shear and bearing ask for.
+
+<Aside type="note" title="What the finite elements showed">
+  This site solved these joints with an elastic-plastic finite-element model with contact. This is our own calculation, not a test. It
+  corrected two hand checks and added one effect:
+
+  - **The lock ring** tips before it shears, as above.
+  - **The bolts** of a narrow flange carry 2.2 to 2.5 times their plain share near their strength, because the flange turns about its outer edge.
+  - **The gap at the seal** opens more than the case grows, because the closure also draws in. On the 200 mm motor at 15 MPa, the gap opens
+    0.09 to 0.38 mm with a ring, pins or a thread. A bolted flange with flat faces opens 0.13 to 0.22 mm.
+</Aside>
+
 <Adv label="Sizing the front end: flat and dished closures, a flat end, flange bolts">
 
 ### Flat or dished closure
@@ -119,6 +138,15 @@ $$
 The second formula is for a dish that curves outward and has half the height of its radius. The stress at its crown and
 around its rim is $pa/t$ (AFFDL *Stress Analysis Manual*, Table 8-1). The factor $k$ covers the bending where the dish meets its
 rim. The value $k$ = 1.25 is an estimate of this site, not a value from a source: check the rim by FEA.
+
+A flat closure also turns at its edge, and a seal at the distance $z$ from its middle plane, toward the pressure, draws in by:
+
+$$
+u = \frac{3(1-\nu)\,p\,a^3}{2\,E\,t^3}\;z
+$$
+
+For the flat closure of the picture, with the O-ring next to the pressure 4.8 mm from the middle plane, this is 0.09 mm at 15 MPa. Add it to the growth of the bore. A
+dish has a thin edge that rolls in, so on a thread it opens the gap most.
 
 A dish with a height below 0.707 of its radius has compression around its rim (SP-8025, p. 61). This dish does too. Thus a thin
 one can buckle there. A dish that curves inward is in compression everywhere, so check it for buckling. It also takes space from the grain.
@@ -152,8 +180,9 @@ $$
 A flange bends under the end load, and it pries on its bolts. Thus each bolt carries more than its share $F/n$. One review of a
 bolted closure of 1380 mm bore at 7.9 MPa shows how much more. The plain share was 95 kN for each of its 124 bolts. The first design needed
 256 kN, 2.7 times as much, and its bolts did not pass. With better hubs and flanges, the factor was between 1.6 and
-2.1 (bolt loads from TID/SNA-2094, factors calculated here). For a first size, use 1.6 or more, then calculate the real joint
-([Bolted joints](../../joints/bolted-joints/)).
+2.1 (bolt loads from TID/SNA-2094, factors calculated here). A narrow flange with flat faces, as on a small motor, is worse: our finite
+elements gave 2.2 to 2.5. **For a first size, use 2.2,** then calculate the real joint ([Bolted joints](../../joints/bolted-joints/)). With 1.6, the
+bolts of such a flange stretch by 2% to 9% at the pressure that they are sized for, and the joint stands open.
 
 ### Example: the closures of the picture
 
@@ -165,9 +194,9 @@ These factors are **for this example only**. The end load is 718 kN.
 | Flat closure, 7075-T6 | 22.4 mm | Bending at the centre, 570 MPa |
 | Dished closure, 7075-T6 | 5.1 mm | Tension, with $k$ = 1.25 |
 | Flat end in one piece, D6AC | 11.0 mm, in the plate and at the corner | The case at the corner, 1520 MPa |
-| Lock ring | 5.1 mm high, 2.05 mm deep in each part | Bearing in the groove of the closure |
+| Lock ring | 8.1 mm high, 2.05 mm deep in each part | The height: the ring must not tip. The depth: bearing in the groove of the closure |
 | Radial pins | 20 of ⌀8 mm | Pin shear |
-| Flange bolts | 32 of M8, class 10.9 | Tension, with the factor 1.6 |
+| Flange bolts | 20 of M12, class 10.9 | Tension, with the factor 2.2. The M10 bolts that are needed do not fit around the flange |
 
 ### Other ways to hold a closure
 
@@ -212,8 +241,28 @@ $$
 \tau_\text{land} = \frac{F}{\pi (D + 2g_1) L}
 $$
 
-and the same bearing and land checks on the closure side. The groove in the softer part usually decides the capacity,
-not the ring. The ring has no preload. Thus the joint moves by its axial clearance when the pressure comes on, and the
+and the same bearing and land checks on the closure side. These checks are not sufficient, because the ring can
+[tip in its groove](#a-ring-can-tip). The ring stays straight by its own hoop stiffness, which increases with $h^2$, and by the bearing on its back.
+With the strengths $\sigma_u$ of the case, $\sigma_k$ of the closure and $\sigma_r$ of the ring, and the bore radius $a$:
+
+$$
+\left(\frac{\sigma_u}{2\sigma_k} + \frac14\right) n^2 + \frac{n}{2} = \frac14 + \frac{\sigma_r\,(g + 0.03a)\,h^2}{a\,\sigma_u\,g^2}
+\qquad
+p_1 = \frac{2}{a}\;0.85\,\sigma_u\,g\,n
+$$
+
+The wall outside the groove, $t_n = t - g$ thick, also bends, at:
+
+$$
+p_2 = \frac{2}{a}\;\frac{1.25\,\sigma_u\left(t_n^2 + 2tL^2/a\right)}{4\,(g + t_n/2)}
+\qquad
+\frac{1}{p^2} = \frac{1}{p_1^2} + \frac{1}{p_2^2}
+$$
+
+The form is a balance of forces. The numbers 0.85, 0.03, 1.25 and 2 are fitted to 382 finite-element solutions of this site, for bores of 50 and 200 mm in a
+steel case. Each solved joint carried more than this formula gives. For other sizes, it is an estimate.
+
+The ring has no preload. Thus the joint moves by its axial clearance when the pressure comes on, and the
 seal must accept the movement.
 
 **Radial pins,** $n$ pins of diameter $d$ in single shear, through a joint ring of wall $t$ with an edge distance $e$:
@@ -288,7 +337,8 @@ or more for a ring on the outside, and five times the added metal or more for th
 | On both sides | 15 mm | 0.67 | 0.66 | 0.06 mm |
 
 The values are from a finite-element model of this site, with a 0.80 mm wall at 7 MPa and a 1.65 mm wall at 15 MPa. They are not test results. Where the ratio is above 1, the
-wall at the ring has more stress than the tube. Without a ring, the bore grows 0.37 mm at 15 MPa. A ring on the inside also makes
+wall at the ring has more stress than the tube. Without a ring, the bore grows 0.37 mm at 15 MPa. The closure draws in
+as well, so the gap opens more than the bore grows. A ring on the inside also makes
 the opening smaller: 3 mm takes 6% of the area.
 
 **A skirt on the ring** carries the thrust, the payload or the test stand. The ring then has the shape of a Y, with a relief cut between
@@ -419,16 +469,19 @@ burst 1.25, fitting 1.15) are **for this example only**. Push **Load worked exam
    $0.6 \times 1070 = 642$ MPa: **MS = +1.98**.
 3. **Groove bearing in the aluminium closure.** The bearing area is $\pi \times 2.5 \times 297.5 = 2337$ mm², so the
    stress is 302 MPa at MEOP. At proof, 383 MPa against the 435 MPa yield: **MS = +0.14**. At burst, 435 MPa against
-   505 MPa: MS = +0.16. **This check governs.**
+   505 MPa: MS = +0.16.
 4. **Groove bearing in the steel case:** 298 MPa at MEOP, MS = +2.55 at burst.
 5. **Lands:** 62 MPa in the case land and 38 MPa in the closure land at MEOP. Both have large margins.
 6. **Net section of the case at the groove:** 94 MPa (von Mises) at MEOP, MS = +10.2 at burst. The joint ring is
    thick because of the seal, so its strength is far from critical.
+7. **The ring tips in its groove** at 14.8 MPa, with the ultimate strengths. The design burst pressure with the fitting factor is 14.4 MPa:
+   **MS = +0.03. This check governs.** It is an estimate here, because the joint ring is larger than the joints that the formula is fitted to. A ring
+   7 mm high has MS = +0.23.
 
 <Aside type="tip" title="What the example shows">
-  The groove in the aluminium closure governs, not the ring and not the case: as on the
-  [Retaining rings](../../joints/locking-and-retention/#retaining-rings) page, the softer part decides. Change the closure
-  to steel and the ring shear governs, at MS = +1.98. Change to the **Radial pins** tab: 24 pins of ⌀10 mm in 4340
+  The ring has a margin of +1.98 in shear, but only +0.03 before it tips. The groove in the aluminium closure is next: as on the
+  [Retaining rings](../../joints/locking-and-retention/#retaining-rings) page, the lever arm and the softer part decide. Change the closure
+  to 17-4PH steel and the ring still tips first, at MS = +0.25. Change to the **Radial pins** tab: 24 pins of ⌀10 mm in 4340
   through the joint ring and a 10 mm aluminium skirt give MS = +0.42 in pin shear, with the skirt bearing at +0.98. The
   bolted flange of the [bolted-joints example](../../joints/bolted-joints/#worked-example-the-aft-closure) seals on a
   260 mm diameter, so it carries 25% less load. But it needs 30 preloaded bolts and two flanges.
@@ -453,7 +506,7 @@ at the seal by this hand model. The thin case alone grows 0.67 mm.
 - **Stress concentration, fatigue and fracture** at the groove root, the holes and the thread root.
 - **Load sharing.** The first pin to touch and the first threads carry more than their share. The hand checks divide the load evenly.
 - **Rotation of the lock ring and pin bending.** The case groove and the closure groove push on the lock ring at different radii,
-  so the ring turns under load. Edge breaks, corner radii and radial clearance make the lever arm longer. A pin with a
+  so the ring turns under load. The check of this page is for sharp edges. Edge breaks, corner radii and radial clearance make the lever arm longer. A pin with a
   gap between the parts bends.
 - **The closure itself.** The plate or plug of the closure bends under the pressure. Its stiffness sets how far the
   seal opens. For a first check, treat the closure as a flat plate of the seal diameter (Roark, Table 11.2). It is simply supported
