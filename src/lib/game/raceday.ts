@@ -39,7 +39,7 @@ export const PLAIN_BODY: Body = { fins: 4, nose: 'pointed', igniter: 'standard' 
 export interface Step { v: Fins | Nose | Igniter; name: string; says: string }
 export const BODY_PARTS: { key: keyof Body; name: string; steps: Step[] }[] = [
   { key: 'fins', name: 'Fins', steps: [{ v: 3, name: '3 fins', says: 'Less drag, but every knock counts more.' }, { v: 4, name: '4 fins', says: 'The usual set: no gain, no loss.' }, { v: 6, name: '6 fins', says: 'Steady through knocks, but more drag.' }] },
-  { key: 'nose', name: 'Nose', steps: [{ v: 'round', name: 'Round', says: 'Side wind matters less, but more drag.' }, { v: 'pointed', name: 'Pointed', says: 'The usual nose: no gain, no loss.' }, { v: 'needle', name: 'Needle', says: 'Less drag, but side wind pushes it more.' }] },
+  { key: 'nose', name: 'Nose', steps: [{ v: 'round', name: 'Round', says: 'Side gusts matter less, but more drag.' }, { v: 'pointed', name: 'Pointed', says: 'The usual nose: no gain, no loss.' }, { v: 'needle', name: 'Needle', says: 'Less drag, but side gusts push it more.' }] },
   { key: 'igniter', name: 'Igniter', steps: [{ v: 'gentle', name: 'Gentle', says: 'The pad counts less, but wind turns it more.' }, { v: 'standard', name: 'Standard', says: 'The usual start: no gain, no loss.' }, { v: 'punchy', name: 'Punchy', says: 'Wind turns it less, but the pad counts more.' }] },
 ];
 const LETTER = { round: 'r', pointed: 'p', needle: 'n', gentle: 'g', standard: 's', punchy: 'p' };
@@ -55,12 +55,13 @@ export const readBody = (x: unknown): Body => asBody(x) ?? PLAIN_BODY;
 export const sameBody = (a: Body, b: Body) => bodyCode(a) === bodyCode(b);
 
 /** What can happen, and its caption. `where`: on the pad, or in the climb; none: it has a part of its own in the rules below. `gain`: the share of the height, from and to, before the body is counted in. `often`: how often, against the others of its kind. */
+// The captions keep to what the parts can do in a real rocket: a hard start makes a jerk worse and frees a sticky rail, and fins help through rough air and not through rain or sinking air.
 interface Rule { says: string; good: boolean; where?: 'pad' | 'climb'; often?: number }
 const RULES: Record<string, Rule> = {
   clean: { says: 'A clean start off the rail', good: true, where: 'pad', often: 4 }, crew: { says: 'The launch team had a good breakfast', good: true, where: 'pad', often: 1 },
-  sticky: { says: 'The rail is sticky and holds on', good: false, where: 'pad', often: 3 }, seagull: { says: 'A seagull sits on the pad and stays there', good: false, where: 'pad', often: 1 }, hat: { says: 'Somebody left a hat on the launch rail', good: false, where: 'pad', often: 1 },
+  sticky: { says: 'A jerk on the launch rail', good: false, where: 'pad', often: 3 }, seagull: { says: 'A seagull sits on the pad and stays there', good: false, where: 'pad', often: 1 }, hat: { says: 'Somebody left a hat on the launch rail', good: false, where: 'pad', often: 1 },
   lift: { says: 'A lift of warm air', good: true, where: 'climb', often: 4 }, still: { says: 'A layer of still air', good: true, where: 'climb', often: 3 }, straight: { says: 'It flies as straight as a ruler', good: true, where: 'climb', often: 3 }, goose: { says: 'A goose flies ahead and shows the way', good: true, where: 'climb', often: 1 },
-  wobble: { says: 'A slow wobble', good: false, where: 'climb', often: 4 }, cloud: { says: 'Through a wet, heavy cloud', good: false, where: 'climb', often: 3 }, sink: { says: 'A patch of sinking air', good: false, where: 'climb', often: 3 }, wasp: { says: 'A wasp among the instruments', good: false, where: 'climb', often: 1 },
+  wobble: { says: 'A slow wobble', good: false, where: 'climb', often: 4 }, cloud: { says: 'Through a rough, bumpy cloud', good: false, where: 'climb', often: 3 }, sink: { says: 'A patch of rough air', good: false, where: 'climb', often: 3 }, wasp: { says: 'A wasp among the instruments', good: false, where: 'climb', often: 1 },
   gust: { says: 'A gust from the side', good: false }, turn: { says: 'The wind turns on the way up', good: false },
 };
 export const HAPPENINGS: Record<string, { says: string; good: boolean }> = Object.fromEntries(Object.entries(RULES).map(([k, { says, good }]) => [k, { says, good }]));
@@ -166,6 +167,7 @@ export function raceField(week: string, rows: readonly Row[], seed: string, prac
   const race = raceOf(week, rows.map((r) => ({ id: r.id, flight: r.flight, at: r.at, body: r.body ?? (r.rival || (practice && !r.own) ? bodyFrom(seed, r.id) : PLAIN_BODY) })), seed, practice), by = new Map(rows.map((r) => [r.id, r]));
   const all = ranked(race.rows.map(({ id, ...day }) => ({ ...by.get(id)!, ...day }))); all.forEach((r, i) => { if (r.stands && !practice) [r.place, r.paperPlace] = r.stands; else if (!practice && i && all[i - 1].stands) r.place = Math.max(r.place, all[i - 1].place); }); return { race, all }; // more companies than were sent: the service has counted them all
 }
-/** A seed: 128 random bits. In a real race it is the service that draws it, once; the page draws its own for practice, and for a final without a service. */
-export const newSeed = () => [...crypto.getRandomValues(new Uint8Array(16))].map((v) => v.toString(16).padStart(2, '0')).join('');
-export const isSeed = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
+/** A seed: 128 random bits after the letter b. In a real race it is the service that draws it, once; the page draws its own for practice, and for a final without a service.
+ *  The letter says that the race goes by the bodies. A page that was opened before them (2 January 2027) and is still open when the week ends flies other rules: it reads only a seed without the letter, so it waits to be loaded again and does not settle another race than everybody else. Whoever changes the rules of a race again takes another letter. */
+export const newSeed = () => 'b' + [...crypto.getRandomValues(new Uint8Array(16))].map((v) => v.toString(16).padStart(2, '0')).join('');
+export const isSeed = (v: unknown): v is string => typeof v === 'string' && /^b?[0-9a-f]{32}$/.test(v);

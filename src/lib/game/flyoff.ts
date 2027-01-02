@@ -405,6 +405,6 @@ export function readListing(v: unknown): Listing | null {
 /** The rows of a listing as rows of a field. `tag`: of this browser, whose row is marked as its own. */
 export const sentRows = (l: Listing, tag: string): Row[] => [l.mine, l.best].reduce<Sent[]>((all, q) => (q && !all.some((r) => r.tag === q.tag) ? [...all, q] : all), l.rows).map((r) => ({ id: r.tag, name: r.name, mark: r.mark, flight: r.flight, at: r.at, ...coatOf(r.paint), ...(r.tag === tag ? { own: true as const } : {}), ...(r.body ? { body: readBody(r.body) } : {}), ...(r.stands ? { stands: r.stands } : {}) }));
 /** GAME: how often a browser, a line of the network and everyone together may enter or replace a motor in one day. A motor is checked and flown by the service each time, which takes it a moment. */
-export const A_DAY = { browser: 12, line: 150, all: 3000 };
-/** GAME: how often in one day another body or paint alone may be sent. It costs no check and no flight, but each is written down. `line`: a class of 20 behind one line, who each try a dozen bodies. */
-export const BODIES_A_DAY = { browser: 20, line: 250, all: 300 };
+export const A_DAY = { browser: 12, line: 150, all: 2400 };
+/** GAME: how often in one day another body or paint alone may be sent. It costs no check and no flight, but each is written down. `line`: a class of 20 behind one line, who all use up their own. */
+export const BODIES_A_DAY = { browser: 25, line: 500, all: 1300 };

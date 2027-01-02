@@ -24,8 +24,8 @@ export const raceTime = (p: Staging, s: number) => along(corners(p), s, 0, 1), r
 export const CAPTION = { stands: 2.6, least: 1.4, late: 0.9, own: 2.7, most: 2, small: 0.004 }, FIRST = 1;
 /** What happened, twice: short, for a caption at a rocket in flight, and as part of a sentence of the report. The full words of each are in HAPPENINGS; a new one without an entry here is told in those. */
 export const WORDS: Record<string, [short: string, part: string]> = {
-  clean: ['Clean start', 'a clean start'], crew: ['Good breakfast', 'a launch team after a good breakfast'], sticky: ['Sticky rail', 'a sticky rail'], seagull: ['Seagull on the pad', 'a seagull on the pad'], hat: ['Hat on the rail', 'a hat on the launch rail'],
-  lift: ['Warm air', 'warm air'], still: ['Still air', 'a layer of still air'], straight: ['Flies straight', 'a climb as straight as a ruler'], goose: ['Goose ahead', 'a goose that showed the way'], wobble: ['Wobble', 'a slow wobble'], cloud: ['Wet cloud', 'a wet, heavy cloud'], sink: ['Sinking air', 'sinking air'], wasp: ['Wasp inside', 'a wasp among the instruments'],
+  clean: ['Clean start', 'a clean start'], crew: ['Good breakfast', 'a launch team after a good breakfast'], sticky: ['Jerk on the rail', 'a jerk on the rail'], seagull: ['Seagull on the pad', 'a seagull on the pad'], hat: ['Hat on the rail', 'a hat on the launch rail'],
+  lift: ['Warm air', 'warm air'], still: ['Still air', 'a layer of still air'], straight: ['Flies straight', 'a climb as straight as a ruler'], goose: ['Goose ahead', 'a goose that showed the way'], wobble: ['Wobble', 'a slow wobble'], cloud: ['Bumpy cloud', 'a bumpy cloud'], sink: ['Rough air', 'a patch of rough air'], wasp: ['Wasp inside', 'a wasp among the instruments'],
   gust: ['Gust', 'a gust from the side'], turn: ['Wind turns', 'a turn of the wind'],
 };
 /** A share of the height as it is read: +3%, −4%; halves only under 2%. */
