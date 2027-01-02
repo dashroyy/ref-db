@@ -15,11 +15,11 @@
 
 import type { BurnBack, Port } from '../grain.ts';
 import { areaRatio, machFromPressure } from '../nozzle.ts';
-import { CONTRACT, RING, SCATTER, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, heldMount, isWide, maxExpected, rangeOf, review, ringLimit, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
+import { CONTRACT, RING, SCATTER, FIELDS, OPENING, SANDBOX, bidOf, boltRoom, boltSizes, burnBackOf, caseLimit, choose, fieldsOf, heldMount, isWide, maxExpected, rangeOf, review, ringLimit, setBolts, setField, setPort, tidy, twoLevels, type Bid, type Extra, type Order, type Weights } from './contract.ts';
 import { bondOf } from './heat.ts';
 import { bothWalls } from './hotwall.ts';
 import { basisOf, makeOf, setMake, stream, looksFor, thinnest, wallFor, type Basis, type ChargeLook, type Look, type Make, type RouteKey } from './make.ts';
-import { fire, grainOd, isPlain, metalOf, pinsOf, portToThroat, propOf, ringOf, P_AMB, type Firing, type MotorDesign } from './motor.ts';
+import { fire, grainOd, isPlain, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, ringOf, P_AMB, type Firing, type MotorDesign } from './motor.ts';
 import { scaledMount, type Mount } from './mount.ts';
 import { pinHolds, pinRoom } from './pins.ts';
 import { USES } from './contractwords.ts';
@@ -117,16 +117,19 @@ export interface Task { od: number; impulse: number; tCold: number; tHot: number
 const SPARE = 0.9;
 const put = (d: MotorDesign, key: string, v: number) => setField(d, key, v, true), FINE = 40; // cells of the picture of a burn-back that nobody looks at
 const quick = (d: MotorDesign) => burnBackOf(d, FINE, 32); // while the sizes are still sought. Only a charge that changes along the way is coarser then
-/** The fewest and smallest bolts that hold a pressure on the closure, MPa. */
+/** The gas pushes inside the ring of bolts, so the flange tilts and pries on them: a finite-element model of the joint (January 2027) has them stretch well before the burst, and sooner where the closure carries several nozzles or one that reaches into the case. The burst pressure hardly falls by it, so closureStrength is without it. But nobody would
+ *  choose bolts that are at their limit: since version 9 they are chosen for so much more than the push alone. */
+const PRY = { plain: 1.3, heavy: 1.8 };
+/** The fewest and smallest bolts that hold a pressure on the closure, MPa, with what the flange adds by prying. */
 export function boltsFor(d: MotorDesign, p: number): MotorDesign {
-  const push = p * Math.PI * (d.caseOd / 2 - d.wall) ** 2, sizes = boltSizes(d).filter((v, i, all) => v >= 0.028 * d.caseOd || i === all.length - 1); for (const cls of ['10.9', '12.9']) for (const size of sizes) { const n = Math.max(8, Math.ceil(push / (BOLT_AREA[size] * boltUts(cls, size)))); if (n <= boltRoom(d, size)) return setBolts(d, { n, size, cls }); }
+  const push = p * Math.PI * (d.caseOd / 2 - d.wall) ** 2 * (d.submerged || nozzlesOf(d) > 1 ? PRY.heavy : PRY.plain), sizes = boltSizes(d).filter((v, i, all) => v >= 0.028 * d.caseOd || i === all.length - 1); for (const cls of ['10.9', '12.9']) for (const size of sizes) { const n = Math.max(8, Math.ceil(push / (BOLT_AREA[size] * boltUts(cls, size)))); if (n <= boltRoom(d, size)) return setBolts(d, { n, size, cls }); }
   const size = sizes[sizes.length - 1]; return setBolts(d, { n: boltRoom(d, size), size, cls: '12.9' });
 }
-/** The fewest pins that hold a pressure on the closure, MPa. */
+/** The fewest pins that hold a pressure on the closure, MPa. None thicker than the row allows: until version 9 a wide case got thicker ones, which were then cut to the limit with none added, and held two thirds of what was asked. Where no row is enough, the strongest. */
 export function pinsFor(d: MotorDesign, p: number): MotorDesign {
-  const lo = Math.ceil(0.025 * d.caseOd), hi = Math.floor(0.1 * d.caseOd); let best: MotorDesign | null = null; const n = (e: MotorDesign) => e.pins!.n;
-  for (let size = lo; size <= hi; size++) for (let k = 8; k <= Math.min(48, pinRoom(d.caseOd / 2 - d.wall, size)); k += 2) { if (best && k >= n(best)) break; const e = { ...d, pins: { n: k, size } }; if (pinHolds(pinsOf(e), ringOf(e)).p >= p) { best = e; break; } }
-  return best ? tidy(best) : d;
+  const lo = Math.ceil(0.025 * d.caseOd), hi = Math.min(Math.floor(0.1 * d.caseOd), rangeOf(fieldsOf(d, true).find((f) => f.key === 'pins.size')!, d)[1]); let best: MotorDesign | null = null, most: { d: MotorDesign; p: number } | null = null; const n = (e: MotorDesign) => e.pins!.n;
+  for (let size = lo; size <= hi; size++) for (let k = 8; k <= Math.min(48, pinRoom(d.caseOd / 2 - d.wall, size)); k += 2) { if (best && k >= n(best)) break; const e = { ...d, pins: { n: k, size } }; const holds = pinHolds(pinsOf(e), ringOf(e)).p; if (!most || holds > most.p) most = { d: e, p: holds }; if (holds >= p) { best = e; break; } }
+  const e = best ?? most?.d; return e ? tidy(e) : d;
 }
 /** The thinnest insulation that keeps the case under a temperature in a firing, mm: behind the charge, at the ends, and where the flame comes early if it is thicker there. */
 function linersFor(d: MotorDesign, f: Firing, held: number, goes = 7): [tube: number, ends: number, early: number] {

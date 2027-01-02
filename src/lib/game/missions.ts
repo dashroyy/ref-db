@@ -55,7 +55,7 @@ const WRITTEN: Written[] = [
     text: ['We test brakes on a sled that runs on rails.', 'Your motor gets the sled moving, and then keeps it moving.'],
     why: { boost: 'because the brakes are on', sustain: 'because we measure at one speed', fits: 'under the sled', heat: 'because the sled’s paint would burn', temps: 'because we test all year round', wins: 'With a lighter motor the sled is easier to get moving.' },
     od: 170, qty: 100, from: [-30, 50], impulse: 42e3, burstFactor: 1.5, tCase: 180, extra: { boost: 2.4, sustain: 2, length: 1100 }, weights: w(30, 25, 20, 25),
-    bid: [33.775, 13478, 86.7, 0.0226], rival: { caseOd: 170, make: { look: 'ut', charge: 'both' }, wall: 0.8, insulation: 8.6, endInsulation: 8.4, grainLength: 805, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 133) }, throatD: 36.2, exitD: 86, joint: 'flange', bolts: { n: 19, size: 5, cls: '10.9' } },
+    bid: [33.809, 13620, 86.7, 0.0226], rival: { caseOd: 170, make: { look: 'ut', charge: 'both' }, wall: 0.8, insulation: 8.6, endInsulation: 8.4, grainLength: 805, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 133) }, throatD: 36.2, exitD: 86, joint: 'flange', bolts: { n: 24, size: 5, cls: '10.9' } },
     bench: 'You start with a round hole through the charge, and slots at the nozzle end that give the strong start. They are not deep enough yet.',
     // until January 2027 this was a star from end to end, and no single change came near the two lines of the curve: the second contract was a wall. Now the slots are there, and making them strong enough is left to the player
     draft: { caseOd: 170, make: { look: 'ut', charge: 'xray' }, wall: 1, insulation: 9, endInsulation: 8.8, grainLength: 790, port: bore(49), rear: { share: 0.3, port: slots(10, 49, 12, 110) }, throatD: 36, exitD: 86, coneMat: 'gphen' /* the line of the boost is enough for a second contract: with carbon the nozzle end came to 237 °C here, and went over its limit on the way */ },
@@ -89,7 +89,7 @@ const WRITTEN: Written[] = [
     text: ['When a ship is in trouble, your motor carries a rescue rope out to it.', 'Nobody can choose the day, so it has to work in any weather.'],
     why: { fits: 'the launch box', thrust: 'because the rescue rope tears above that', burst: 'because the crew stands close by', heat: 'because the launch box touches it', temps: 'in icy huts and on hot decks', wins: 'A crew at sea depends on it.', count: 'One goes to each rescue station.' },
     od: 160, qty: 160, from: [-54, 71], impulse: 38e3, burstFactor: 1.6, tCase: 170, extra: { thrust: 16 }, weights: w(30, 20, 15, 35),
-    bid: [29.853, 12073, 106.9, 0.0067], rival: { caseOd: 160, make: { look: 'both', proof: 1.1, charge: 'xray' }, propellant: 'd', wall: 0.7, insul: 'nbr', insulation: 6.2, endInsulation: 8.9, grainLength: 850, port: star(6, 104, 54), throatD: 31.6, exitD: 104, joint: 'flange', bolts: { n: 17, size: 5, cls: '10.9' } },
+    bid: [29.866, 12130, 106.9, 0.0071], rival: { caseOd: 160, make: { look: 'both', proof: 1.1, charge: 'xray' }, propellant: 'd', wall: 0.7, insul: 'nbr', insulation: 6.2, endInsulation: 8.9, grainLength: 850, port: star(6, 104, 54), throatD: 31.6, exitD: 104, joint: 'flange', bolts: { n: 19, size: 5, cls: '10.9' } },
     bench: 'You start with a first draft that was worked out for a mild day at +20 °C. On such a day it does all that is asked.',
     draft: { caseOd: 160, make: { look: 'both', charge: 'xray' }, propellant: 'b', wall: 0.75, insulation: 4.7, endInsulation: 7.8, grainLength: 750, port: star(6, 104, 54), throatD: 42.3, exitD: 146, coneMat: 'gphen' },
     chief: { caseOd: 160, make: { look: 'both', charge: 'xray' }, wall: 0.85, insulation: 5.8, endInsulation: 8.6, grainLength: 830, port: star(6, 104, 54), throatD: 39.3, exitD: 127.8, coneMat: 'sphen' },
@@ -114,7 +114,7 @@ const WRITTEN: Written[] = [
     bid: [25.221, 10719, 63.1, 0.0232], rival: { caseOd: 150, make: { look: 'none' }, wall: 1.35, insulation: 6.9, endInsulation: 5.4, grainLength: 675, port: bore(54), segments: 2, ends: 2, throatD: 27.1, exitD: 93.8, coneMat: 'sphen', closureMat: 'steel' },
     bench: 'You start with a first draft, made in the way that gives the best case. It meets every line.',
     draft: { caseOd: 150, make: { route: 'flow', look: 'ut', charge: 'xray' }, wall: 0.65, insulation: 4.5, endInsulation: 7.2, grainLength: 720, port: star(6, 98, 51), throatD: 35.8, exitD: 117, coneMat: 'gphen' },
-    chief: { caseOd: 150, caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.5, insulation: 6.9, endInsulation: 5.5, grainLength: 695, port: bore(56), segments: 3, ends: 2, throatD: 28.3, exitD: 99.2, coneMat: 'gphen', joint: 'flange', bolts: { n: 15, size: 5, cls: '10.9' } },
+    chief: { caseOd: 150, caseMat: 's4130', make: { route: 'bar', look: 'none' }, wall: 1.5, insulation: 6.9, endInsulation: 5.5, grainLength: 695, port: bore(56), segments: 3, ends: 2, throatD: 28.3, exitD: 99.2, coneMat: 'gphen', joint: 'flange', bolts: { n: 18, size: 5, cls: '10.9' } /* 15 until version 9: see PRY in orders.ts */ },
     before: [page('make/process-and-am', 'Process & AM', 'What each process can hold'), page('make/cost', 'Cost', 'Where the money goes')],
     after: [page('make/process-and-am', 'Process & AM', 'Cost and quantity'), page('make/cost', 'Cost', 'Quantity and the learning curve')] },
 
