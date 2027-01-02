@@ -102,7 +102,7 @@ export function pathOf(h: Here): Now {
     if (h.row) return to('change', `This is ${h.row.label}. ${h.row.told ? 'The line under it says what it does. ' : ''}Change it, then check again.`, [`#f-${CSSkey(h.row.key)}`, `#c-${CSSkey(h.row.key)}`]);
     const ways = [`#card [data-k='cure-${first.key}'] button:not(.ask)`, `#card [data-k='cure-${first.key}-burst'] button`, `#card details[data-k='${first.key}'] summary`, '#card .checks .bad summary'];
     if (h.back && !h.seen.includes('back')) return to('change', 'Three checks still miss a line, so this strip is back. The × sends it away for good.', ways, { next: 'Next', mark: 'back' });
-    if (h.both) return to('change', 'Each size alone would cost another line here. The key under the red line makes the changes that go together.', [`#card [data-k='both-key']`, ...ways]);
+    if (h.both) return to('change', 'Each change alone has its price here. The key under the red line makes the changes that go together.', [`#card [data-k='both-key']`, ...ways]);
     if ((h.missedFor ?? 0) >= LONG_STUCK && h.asked && !h.seen.includes('helper')) return to('change', `Still not met after ${h.missedFor} checks. The design helper drafts a motor for this contract: see Start from.`, ['#b-start'], { next: 'Next', mark: 'helper' });
     if (h.tries >= 3 && !h.asked) return to('change', 'Still missed. “Is one change enough?” tries one change after another for you.', [`#card [data-k='ask-${first.key}']`, ...ways]);
     return to('change', `${MEANS[first.key] ?? `It misses ${one(miss.length, 'line')}.`} Press one of the links under the red line: each changes it.`, ways, { over: `#card details[data-k='${first.key}'] summary` });

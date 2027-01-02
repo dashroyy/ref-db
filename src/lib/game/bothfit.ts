@@ -15,7 +15,9 @@ import { PAIRS, together } from './pairs.ts';
 import { stepOf } from './span.ts';
 
 /** `rows`: the sizes that it moves, and first the other choice, where it makes one. 'nozzle' is the throat with the exit in step, 'cover' all of the insulation by the same share; for the first `from` and `to` are of the throat, for the second of the insulation behind the charge. `design`: the motor with them. `left`: the red lines that it still misses, by their keys. */
-export interface BothFit { key: string; rows: { size: string; from: number; to: number; /** Another thing and not another size: the option that it takes. */ choice?: string }[]; design: MotorDesign; left: string[] }
+export interface BothFit { key: string; rows: { size: string; from: number; to: number; /** Another thing and not another size: the option that it takes. */ choice?: string }[]; design: MotorDesign; left: string[]; /** £ more for each motor, where that is more than DEAR. */ dear?: number }
+/** GAME: a change that makes the motor dearer by more than this share is said to be dear. */
+export const DEAR = 0.1;
 /** Tries for real: so many pairs (and threes), each with so many corrections. A try is one check, some tens of ms. Of GOOD answers the better one is taken. */
 const PAIRS_TRIED = 7, TURNS = 8, GOOD = 2, SAME = 3 /* pairs with one and the same size */, NEAR = 0.45 /* a size goes no further than by this share of itself at once: beyond it the slopes say nothing */, SPARE = 0.003 /* so far past a limit, as a share of it: sizes come in steps */;
 /** What may change along with the sizes when no sizes alone are enough, and how many of them are followed up. */
@@ -84,6 +86,6 @@ export function* bothFitSteps(d: MotorDesign, o: Order, key: string, late: () =>
   // no sizes help: one thing may have to change with them, such as the number of nozzles for a motor that is too long. Each is put in once, and the sizes are looked for with those that come nearest
   if (!found.length) { const near: { e: MotorDesign; g: Gaps; off: number; key: string; v: string }[] = []; for (const name of THINGS) { const c = choiceOf(name); if (c.shown && !c.shown(d)) continue; for (const { option, no } of offered(c, d, o)) { if (no || late() || option.v === c.now(d) || option.v === 'drawn') continue; const e = swap(d, c, option.v).design; if (idOf(e) === idOf(d)) continue; const { g } = yield* lookAt(e, o); near.push({ e, g, off: sum(g), key: name, v: option.v }); } }
     near.sort((a, b) => a.off - b.off); for (const q of near.filter((v, i) => near.slice(0, i).filter((w) => w.key === v.key).length < 2).slice(0, THINGS_TRIED)) { if (late() || found.length) break; yield* search(q.e, q.g, [{ size: q.key, from: 0, to: 0, choice: q.v }]); } }
-  const best = found.sort((p, q) => p.rank - q.rank)[0]; return best ? { key, rows: best.rows, design: best.e, left: best.left } : null;
+  const best = found.sort((p, q) => p.rank - q.rank)[0]; if (!best) return null; const more = price((yield* lookAt(best.e, o)).r, best.e) - cost; return { key, rows: best.rows, design: best.e, left: best.left, ...(more > DEAR * cost ? { dear: more } : {}) };
 }
 export function bothFit(d: MotorDesign, o: Order, key: string): BothFit | null { const s = bothFitSteps(d, o, key); for (;;) { const q = s.next(); if (q.done) return q.value; } }

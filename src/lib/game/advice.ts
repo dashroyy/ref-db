@@ -8,7 +8,7 @@
 //   measure(d, o, key)      the number of one line without the rest of the review, because the search asks for it some hundred times
 import type { BurnBack } from '../grain.ts';
 import { rowAt, type Cure } from './begin.ts';
-import { bothFitSteps, type BothFit } from './bothfit.ts';
+import { DEAR, bothFitSteps, type BothFit } from './bothfit.ts';
 import { boltRoom, boltSizes, burnBackOf, caseLimit, fieldsOf, getField, maxExpected, rangeOf, review, ringLimit, setBolts, setField, tidy, twoLevels, weakJet, type Check, type Order, type Review } from './contract.ts';
 import { costOf } from './cost.ts';
 import { bondOf } from './heat.ts';
@@ -32,8 +32,6 @@ export type None = { why: 'price'; lines: Lost[] } | { why: 'short' } | { why: '
 /** `burst`: the motor bursts in one of the firings, and that alone cuts this line short. So the line of the burst comes first. `none`: there when no single change is enough and none comes near. */
 export interface Found { key: string; list: Advice[]; near: Near | null; burst: boolean; done: boolean; none?: None; /** Where no single change is enough and none comes near: the two changes that come nearest together, by their kinds, and the motor with both (for the names of the rows and for the tests). The page names the two rows, and nothing else. */ two?: { kinds: [string, string]; d: MotorDesign }; /** Where no single change is enough without a price: the sizes that are, moved together (bothfit.ts). 'wait': they are looked for. Null: none were found. Only look() asks for them. */ both?: BothFit | 'wait' | null }
 export const MOST_ADVICE = 3;
-/** GAME: a change that makes the motor dearer by more than this share is said to be dear. */
-const DEAR = 0.1;
 
 /** The number of a line, as in review(). A test holds the two together. */
 export function measure(d: MotorDesign, o: Order, key: string, bb?: BurnBack): number {
