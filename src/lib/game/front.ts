@@ -118,6 +118,8 @@ function runOutStress(side: RingSide, run: number): number { const q = RUN_STRES
 const bears = (...all: Check[]) => Math.min(...all.map((c) => (c.s > 0 ? c.allow.u / c.s : 0)));
 const SIZES = Object.keys(BOLT_AREA).map(Number).sort((a, b) => a - b);
 
+/** The lid itself gives way first, and not what holds it: it bends outwards until it lets go. */
+export const lidBends = (d: MotorDesign) => { const s = frontOf(d); return !!s && s.kind !== 'flat' && s.first === 'plate'; };
 /** The size to change where this place gives way first. */
 const WEAK_SIZE: Record<FrontCheck['key'], (typeof FRONT_SIZES)[number]> = { plate: 't', corner: 't', ring: 'h', groove: 'g', land: 'h', net: 'rise', thread: 'le', pins: 'n', bolts: 'n', run: 'run' };
 export const weakSize = (d: MotorDesign) => { const s = frontOf(d); return s ? `front.${WEAK_SIZE[s.first]}` : null; };

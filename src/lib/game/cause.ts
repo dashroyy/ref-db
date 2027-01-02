@@ -12,6 +12,7 @@
 import { rss } from '../spread.ts';
 import { SCATTER, degrees, type Lot, type Shot } from './contract.ts';
 import { bondOf, type Trace } from './heat.ts';
+import { lidBends } from './front.ts';
 import { hotWall, type Where } from './hotwall.ts';
 import { CHARGE_LOOKS, LOOKS, flawStress, hotterBy, isWound, kicAt, makeOf, realShare, wallSd, type Cause, type Story } from './make.ts';
 import { aheadOf, caseRi, fire, frameAt, metalOf, propOf, strengths, wallStrengths, type Firing, type MotorDesign, type Weakest } from './motor.ts';
@@ -81,7 +82,7 @@ const mpa = (v: number) => `${v.toFixed(1)} MPa`, deg = (v: number) => `${Math.r
 export function looksLike({ d, broke: b, heated: h }: Evidence): string {
   const wound = isWound(d);
   if (b) {
-    if (b.went === 'front') return `${{ flat: 'The flat end bent outwards and tore off along its corner', ring: 'The lid flew off the front. The groove of its spring ring is sheared open', bolts: 'The lid flew off the front. Its bolts are pulled apart, all of them alike', thread: 'The lid flew off the front. Its thread is sheared off all the way round', pins: 'The lid flew off the front. What the pins held is torn all the way round' }[d.front!.kind]}. The motor was pushed back into its cradle, and the tube is whole.`;
+    if (b.went === 'front') return `${lidBends(d) ? 'The lid is bent outwards like a bowl. It let go all the way round, and flew off the front' : { flat: 'The flat end bent outwards and tore off along its corner', ring: 'The lid flew off the front. The groove of its spring ring is sheared open', bolts: 'The lid flew off the front. Its bolts are pulled apart, all of them alike', thread: 'The lid flew off the front. Its thread is sheared off all the way round', pins: 'The lid flew off the front. What the pins held is torn all the way round' }[d.front!.kind]}. The motor was pushed back into its cradle, and the tube is whole.`;
     if (b.went === 'closure') return `The closure at the nozzle end came off in one piece. ${d.joint === 'thread' ? 'Its thread is sheared off all the way round' : d.joint === 'pins' ? 'What the pins held is torn all the way round' : 'Its bolts are pulled apart, all of them alike'}. The tube and the ${d.front ? 'front' : 'dome'} are whole.`;
     if (b.spot?.share) return `The ${PART[b.went]} burst at one place. There the fibres were broken before, under layers that look whole from outside.`;
     if (b.went === 'dome') return `The front dome tore open from its crown. ${wound ? 'The fibres broke all over it' : 'The edge of the tear is slanted, and the wall is drawn thin all along it'}. No spot stands out, and the tube is whole.`;

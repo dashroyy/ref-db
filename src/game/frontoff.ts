@@ -1,6 +1,6 @@
 // A front end that has given way on the stand: what flies off forwards, knocks the load cell from its plate and comes to lie beside the stand, and what is left at the motor. Lengths are in metres.
 import * as THREE from 'three';
-import { frontShape } from '../lib/game/front.ts';
+import { frontShape, lidBends } from '../lib/game/front.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { sizeOf } from '../lib/game/outline.ts';
 import type { Site } from '../lib/game/site.ts';
@@ -36,6 +36,9 @@ export function flyFront(motor: Motor, d: MotorDesign, M: Materials, q: Site, at
   // the lid, or the plate of a flat end, and the plug: round their own middle, so that they tumble about it
   const lid = new THREE.Group(); if (S.kind === 'flat') { const t = S.t, a = 0.955 * S.a, x = F.x * k; const m = new THREE.Mesh(revolve([[x - t, 0], [x - t, a], [x - 0.45 * t, a + 0.035 * S.a], [x, a], [x, 0]], undefined, 96), M.case); m.castShadow = m.receiveShadow = true; m.userData.mine = true; lid.add(m); }
   for (const key of ['lid', 'plug'] as const) for (const o of (motor.parts[key]?.children ?? []) as THREE.Mesh[]) lid.add(copy(o));
+  if (S.kind === 'flat' || (lidBends(d) && S.flat)) { // it was too thin: before it let go, it bent outwards like a bowl, and the plug went with it
+    const R = S.a / 1000, sag = 0.16 * R; for (const o of lid.children as THREE.Mesh[]) { if ((o as THREE.InstancedMesh).isInstancedMesh) continue; const own = o.userData.mine, was = o.geometry, e = was.clone(), p = e.attributes.position; if (own) was.dispose(); o.userData = { ...o.userData, mine: true }; o.geometry = e; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) - sag * Math.max(0, 1 - (p.getY(i) ** 2 + p.getZ(i) ** 2) / R ** 2)); if (own || e.attributes.normal) e.computeVertexNormals(); }
+  }
   const b = box(lid), cx = (b.min.x + b.max.x) / 2, half = (b.max.x - b.min.x) / 2, wide = Math.max(b.max.y, -b.min.y, b.max.z); for (const o of lid.children) o.position.x -= cx;
   lid.position.set(at.x + cx, at.y, at.z); out.push({ mesh: lid, v: v3(-12 * fast, 1.2, 0.4), w: v3(g(1), 0.8, -5 / fast), r: wide, hot: 0, rest: false, disc: { half, wide }, walls, kick: v3(1.2 * fast, 3.9 * fast, 2.9 * fast) });
   const lock = motor.parts.lock?.children as THREE.Mesh[] | undefined;
