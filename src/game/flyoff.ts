@@ -118,7 +118,7 @@ export function makeFlyoff(hooks: FlyHooks) {
   /** What a place in a final has brought, for the foot of its ranking. */
   const rewardNodes = (f: Final): Node[] => {
     const r = rewardOf(f.place), won = AWARDS.filter((a) => a.key === 'flown' || (f.place <= 3 && a.key === 'podium') || (f.place === 1 && a.key === 'champion'));
-    return [h('div', { className: 'fo-reward' }, h('div', { className: 'fo-patches' }, ...won.map((a) => patch(a, true, 58))), h('div', {}, h('b', {}, `You finished ${nth(f.place)} of ${f.of}, at ${metres(f.top).replace(' ', '\u00a0')}.`), h('span', {}, r.prize ? `Prize money: ${pounds(r.prize)}, in your accounts. ` : '', r.opens.length ? `New in the logo maker: ${r.opens.map((q) => q.name.toLowerCase()).join(', ')}.` : f.place > 3 ? `The first three win ${pounds(PRIZES[2])} or more, and new colours for the logo.` : '')))];
+    return [h('div', { className: 'fo-reward' }, h('div', { className: 'fo-patches' }, ...won.map((a) => patch(a, true, 58))), h('div', {}, h('b', {}, `You finished ${nth(f.place)} of ${f.of}, at ${metres(f.top).replace(' ', '\u00a0')}.`), h('span', {}, r.prize ? `Prize money: ${pounds(r.prize)}, in your accounts. ` : '', r.opens.length ? `New in the logo maker: ${r.opens.map((q) => q.name.toLowerCase()).join(', ')}. New for the paint of your rocket: dazzle.` : f.place > 3 ? `The first three win ${pounds(PRIZES[2])} or more, and new colours for the logo.` : '')))];
   };
   /** The field as it stands, with the player's own motor in it. */
   const watchNow = async () => {
