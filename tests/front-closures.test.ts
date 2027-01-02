@@ -75,7 +75,7 @@ test('the fronts of the picture hold their load, and each is what its words say'
 
 test('the page quotes these numbers', () => {
   const page = readFileSync(new URL('../src/content/docs/motor/closures.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ').replaceAll('**', ''), says = (...t: string[]) => { for (const q of t) assert.ok(page.includes(q), `the page says ${q}`); }, { ring, pins, bolts } = SIZES;
-  says(`${SAMPLE.p.toFixed(1)} MPa. These`, `The end load is ${SIZES.load.toFixed(0)} kN.`, `| Flat closure, 7075-T6 | ${SIZES.lid.toFixed(1)} mm |`, `| Dished closure, 7075-T6 | ${SIZES.dish.toFixed(1)} mm |`, `| ${SIZES.flat.toFixed(1)} mm, in the plate and at the corner |`, `| ${ring.h} mm high, ${ring.g} mm deep in each part |`, `here ${ring.h} mm, not the ${LOW_RING} mm that`, `| ${pins.n} of ⌀${pins.d} mm |`, `| ${bolts.n} of M${bolts.d}, class 10.9 |`, `$k$ = ${DISH_RIM}`, `For a first size, use ${FLANGE_PRY_NARROW},`);
+  says(`${SAMPLE.p.toFixed(1)} MPa. These`, `The end load is ${SIZES.load.toFixed(0)} kN.`, `| Flat closure, 7075-T6 | ${SIZES.lid.toFixed(1)} mm |`, `| Dished closure, 7075-T6 | ${SIZES.dish.toFixed(1)} mm |`, `| ${SIZES.flat.toFixed(1)} mm, in the plate and at the corner |`, `| ${ring.h} mm high, ${ring.g} mm deep in each part |`, `here ${ring.h} mm, not the ${LOW_RING} mm that`, `| ${pins.n} of ⌀${pins.d} mm |`, `| ${bolts.n} of M${bolts.d}, class 10.9 |`, `$k$ = ${DISH_RIM}`, `| Front end | ${FLANGE_PRY_NARROW} |`);
   const pull = (1144 * 6894.757e-6 * Math.PI * (54.32 * 25.4) ** 2) / 4000 / 124; says(`${pull.toFixed(0)} kN for each of its 124 bolts`, `needed ${(57.6 * 4.44822).toFixed(0)} kN, ${((57.6 * 4.44822) / pull).toFixed(1)} times`);
   // the table of the rings, solved again
   const row = (name: string, side: RingSide, times: number) => { const [lo, hi] = [[0.8, 7], [1.65, 15]].map(([t, p]) => { const [q, hold] = ringOn(200, t, p, side, times); return { f: solved(q, hold), h: endRing(q) }; }), b = (v: number) => v.toFixed(2); says(`| ${name} | ${times * 3} mm | ${b(lo.f.along)} | ${b(hi.f.along)} | ${hi.f.seal.toFixed(2)} mm |`); return [lo, hi]; };
@@ -97,4 +97,10 @@ test('the page quotes these numbers', () => {
 test('the page and the game draw a flat lid in by the same rule', () => {
   const d = tidy({ ...OPENING, caseOd: 200, wall: 1.65, front: { kind: 'ring', lid: 'flat' } }), s = gameFront(d)!, E = ELASTIC.d6ac, grows = endRing({ R: 98.35, t: 1.65, side: 'outside', rise: s.rise, L: s.seal + s.joint, runout: s.run, seal: 0.55 * s.seal, E: E.E, nu: E.nu, p: 15 }).seal;
   near(frontOpens(d, 15)!.mm - grows, lidDrawsIn({ p: 15, ds: 196.7, t: s.t, ...ELASTIC.al, z: s.t / 2 - 0.45 * s.seal }), 1e-9);
+});
+
+test('the two pages that give the factors on the bolts of a flange agree', () => {
+  const [a, b] = ['motor/closures', 'joints/bolted-joints'].map((f) => readFileSync(new URL(`../src/content/docs/${f}.mdx`, import.meta.url), 'utf8').replace(/\s+/g, ' ')), of = (k: string) => new RegExp(`\\| ${k} \\| ([\\d.]+) \\|`).exec(a)?.[1];
+  const [front, tail, plate] = [of('Front end'), of('Nozzle end, usual closure'), of('Nozzle end, flat plate')]; assert.deepEqual([front, tail, plate], [`${FLANGE_PRY_NARROW}`, '1.3', '1.8']);
+  assert.ok(b.includes(`by ${tail} at the nozzle end, by ${plate} if the closure there is a flat plate`) && b.includes(`by ${front} at the front end`)); for (const t of [a, b]) assert.ok(t.includes('the bolts stretch less than 1% at the design burst pressure'));
 });

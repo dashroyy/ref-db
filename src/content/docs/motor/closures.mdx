@@ -117,7 +117,8 @@ corners cut into the groove. Make the ring high enough: here 8.1 mm, not the 5.1
   corrected two hand checks and added one effect:
 
   - **The lock ring** tips before it shears, as above.
-  - **The bolts** of a narrow flange carry 2.2 to 2.5 times their plain share near their strength, because the flange turns about its outer edge.
+  - **The bolts** of a narrow flange at the front end carry 2.2 to 2.5 times their plain share near their strength, because the flange turns about its
+    outer edge. At the nozzle end, they carry less ([Bolted flange](#bolted-flange)).
   - **The gap at the seal** opens more than the case grows, because the closure also draws in. On the 200 mm motor at 15 MPa, the gap opens
     0.09 to 0.38 mm with a ring, pins or a thread. A bolted flange with flat faces opens 0.13 to 0.22 mm.
 </Aside>
@@ -180,9 +181,22 @@ $$
 A flange bends under the end load, and it pries on its bolts. Thus each bolt carries more than its share $F/n$. One review of a
 bolted closure of 1380 mm bore at 7.9 MPa shows how much more. The plain share was 95 kN for each of its 124 bolts. The first design needed
 256 kN, 2.7 times as much, and its bolts did not pass. With better hubs and flanges, the factor was between 1.6 and
-2.1 (bolt loads from TID/SNA-2094, factors calculated here). A narrow flange with flat faces, as on a small motor, is worse: our finite
-elements gave 2.2 to 2.5. **For a first size, use 2.2,** then calculate the real joint ([Bolted joints](../../joints/bolted-joints/)). With 1.6, the
-bolts of such a flange stretch by 2% to 9% at the pressure that they are sized for, and the joint stands open.
+2.1 (bolt loads from TID/SNA-2094, factors calculated here).
+
+The factor is different at the two ends of a small motor with a narrow flange and flat faces. These values are from the finite elements of this site, not from tests.
+The rule is the same for each: the bolts stretch less than 1% at the design burst pressure.
+
+| Closure | Factor on $F/n$, for a first size | Why |
+| --- | --- | --- |
+| Front end | 2.2 | The closure bends and turns the flange. Near the strength of the bolts, the factor was 2.2 to 2.5 |
+| Nozzle end, usual closure | 1.3 | The closure is a stiff funnel, and the nozzle takes a part of the load |
+| Nozzle end, flat plate | 1.8 | A submerged nozzle or several nozzles: the plate bends |
+
+With 1.6 at the front end, the bolts stretch by 2% to 9% at the pressure that they are sized for, and the joint stands open.
+
+**The prying decreases when ductile bolts yield.** The flange then turns less on its edge, and each bolt goes back toward its plain share. Thus the burst
+pressure hardly falls. But the bolts stay stretched, and the gap at the seal opens. Use the factor for the seal and for a joint that you use again, then calculate the
+real joint ([Bolted joints](../../joints/bolted-joints/#prying-the-flange-opens-and-levers)).
 
 ### Example: the closures of the picture
 
@@ -196,7 +210,7 @@ These factors are **for this example only**. The end load is 718 kN.
 | Flat end in one piece, D6AC | 11.0 mm, in the plate and at the corner | The case at the corner, 1520 MPa |
 | Lock ring | 8.1 mm high, 2.05 mm deep in each part | The height: the ring must not tip. The depth: bearing in the groove of the closure |
 | Radial pins | 20 of ⌀8 mm | Pin shear |
-| Flange bolts | 20 of M12, class 10.9 | Tension, with the factor 2.2. The M10 bolts that are needed do not fit around the flange |
+| Flange bolts | 20 of M12, class 10.9 | Tension, with the factor 2.2 of a front end. The M10 bolts that are needed do not fit around the flange |
 
 ### Other ways to hold a closure
 
