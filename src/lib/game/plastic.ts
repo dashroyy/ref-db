@@ -13,7 +13,7 @@ import { frameAt, closureOf, coneOf, insertOf, liningOf, lined, metalOf, propOf,
 import { caseModel, caseOf, placeOf, sideOf, type CaseModel } from './shell.ts';
 import { isotropic, laminate, press, vonMises, type Elastic, type Mesh } from './fem.ts';
 import { hardening, flowStress, solidOf, type Act, type Link, type Matter, type Rest, type Solid, type Yield } from './solid.ts';
-import { at200, boltsOf, nozzlePath, nozzleStations, oringOf, wallAt, WOUND } from './outline.ts';
+import { at200, boltsOf, nozzlePath, nozzleStations, oringOf, wallAt } from './outline.ts';
 import { AFT, ALONG, ANGLES, DEPTHS, RUNS, STATIONS, T_AIR, bareWall, heatOf, sendsOf, type Heat, type Station } from './heat.ts';
 import { conductor, film, type Metal, type Stretch } from './spread.ts';
 import { machFromArea, pressureRatio, separatedThrust, throatPressureRatio } from '../nozzle.ts';
@@ -87,8 +87,8 @@ function nozzleStuff(q: NozzleSolid): Stuff {
   } };
 }
 /** The wound wall of shell.ts, with its expansion: what the layers would do by themselves, weighed with their stiffness. */
-function woundStuff(d: MotorDesign, Ro: number, x0: number, left: number): Stuff { // left: of the strength of its fibres, after a knock. Broken fibres in a few places take little of the stiffness
-  const key = d.caseMat ?? 'carbon', ply = LAYERS[key], [a1, a2] = PLY_GROWS[key], turn = (r: number) => Math.asin(Math.min(1, WOUND.pole / r)), all = (1 + Math.tan(turn(Ro)) ** 2) / 3, known = new Map<number, Matter>(), share = 0.8 * ply.fibre * left, hottest = metalOf(d).maxT;
+function woundStuff(d: MotorDesign, Ro: number, x0: number, left: number, pole: number): Stuff { // left: of the strength of its fibres, after a knock. Broken fibres in a few places take little of the stiffness
+  const key = d.caseMat ?? 'carbon', ply = LAYERS[key], [a1, a2] = PLY_GROWS[key], turn = (r: number) => Math.asin(Math.min(1, pole / r)), all = (1 + Math.tan(turn(Ro)) ** 2) / 3, known = new Map<number, Matter>(), share = 0.8 * ply.fibre * left, hottest = metalOf(d).maxT;
   const at = (x: number, r: number): Matter => {
     const key = x >= x0 ? 0 : Math.round(2 * r); let m = known.get(key); if (m) return m; const al = turn(key ? key / 2 : Ro), h = key ? 1 : all, D = laminate(ply, al, h), q = 1 - (ply.nu12 ** 2 * ply.E2) / ply.E1, Q11 = ply.E1 / q, Q22 = ply.E2 / q, Q12 = ply.nu12 * Q22, s1 = Q11 * a1 + Q12 * a2, s2 = Q12 * a1 + Q22 * a2, c = Math.cos(al) ** 2, s = 1 - c;
     const n1 = h * (c * s1 + s * s2) + (1 - h) * s2, n3 = h * (s * s1 + c * s2) + (1 - h) * s1, det = D[0] * D[10] - D[2] * D[2]; m = { D, a: [(D[10] * n1 - D[2] * n3) / det, a2, (D[0] * n3 - D[2] * n1) / det], keep: () => 1 }; known.set(key, m); return m;
@@ -137,13 +137,13 @@ export function makeModel(drawn: MotorDesign, fine = 1, nv = 4, built?: AsBuilt)
   const mesh: Mesh = { x: [...c.mesh.x], r: [...c.mesh.r], el: [...c.mesh.el], mat: [...c.mesh.mat], group: [...c.mesh.group] }, cased = mesh.mat.length, regions: Region[] = [], stuff: Stuff[] = [], region: number[] = [], add = (name: string, part: Region['part'], kind: Kind, made: string, s: Stuff) => { regions.push({ name, part, kind, made }); stuff.push(s); return regions.length - 1; };
 
   // the regions of the case, each with its own metal: that of the case, and in a wound one that of the closure for the boss and the ring
-  const own = d.caseMat ?? 'd6ac', M = metalOf(d), shut = closureOf(d), real = d.uts / M.uts, winding = wound ? woundStuff(q, Ro, x0, part.rest) : null;
+  const own = d.caseMat ?? 'd6ac', M = metalOf(d), shut = closureOf(d), real = d.uts / M.uts, winding = wound ? woundStuff(q, Ro, x0, part.rest, w.head.pole) : null;
   const shutMetal = metalStuff(solidMetal(d.closureMat ?? 'al', true)), caseMetal = (share: number) => metalStuff(solidMetal(own), real * share), body = wound ? null : caseMetal(part.rest), metalWall = body ?? shutMetal, kind: Kind = wound ? 'fibre' : 'metal', from = wound ? shut.name : M.name;
   const base = [add('front boss', 'case', 'metal', from, metalWall), add('front dome', 'case', kind, M.name, winding ?? body!), add('case tube', 'case', kind, M.name, winding ?? caseMetal(part.tube)), add('end ring', 'case', 'metal', from, metalWall), add('aft closure', 'closure', 'metal', shut.name, shutMetal)], under = wound ? add('winding in the end ring', 'case', 'fibre', M.name, winding!) : -1;
   for (let i = 0; i < cased; i++) region.push(wound && mesh.group[i] === 3 && mesh.mat[i] === 0 ? under : base[mesh.group[i]]);
 
   // springs, bolts and contacts of the case and the closure, as in shell.ts
-  const links: Link[] = [], bore = steps(last).map((i) => strip.id(i, 0)), plug = steps(last).map((i) => strip.id(i, top)).filter((v) => mesh.r[v] < 46.5 && mesh.x[v] < x0), seal = oringOf(q).x, unit = new Float64Array(2 * c.fem.n), base1: Mesh = c.mesh; press(unit, base1, bore, 1, (x) => x < seal); for (const v of plug) unit[2 * v] -= WOUND.bore ** 2 / 2 / plug.length;
+  const links: Link[] = [], bore = steps(last).map((i) => strip.id(i, 0)), plug = steps(last).map((i) => strip.id(i, top)).filter((v) => mesh.r[v] < w.head.seat && mesh.x[v] < x0), seal = oringOf(q).x, unit = new Float64Array(2 * c.fem.n), base1: Mesh = c.mesh; press(unit, base1, bore, 1, (x) => x < seal); for (const v of plug) unit[2 * v] -= w.head.bore ** 2 / 2 / plug.length;
   const same = (a: number, b: number, dir: 0 | 1, k: number) => links.push({ dof: [2 * a + dir, 2 * b + dir], c: [1, -1], k }), ground = (a: number, k: number) => links.push({ dof: [2 * a], c: [1], k });
   let bolt = -1, F0 = 0, perBolt = 0, flange: Inside['flange'] = null, stem: number[] = [], mouth: number[] = [], line: number[] = [];
   if (c.left) {
@@ -250,7 +250,7 @@ function nozzleRatios(m: SolidModel) {
 /** All forces of a moment of a firing on the nodes, and the thrust that they add up to, N. The stand holds the motor at its front plug. Where the closure is not in the mesh the thrust is that of the firing. */
 export function firingLoad(m: SolidModel, f: Pick<Frame, 'p' | 'pHead' | 'F'>, outside = P_AMB): { F: Float64Array; thrust: number } {
   const q = insides.get(m)!, { mesh, c } = m, F = new Float64Array(2 * mesh.x.length), gas = gasOn(m, f, outside), L = at200(m.d).grainLength / 2, { seal, bore, plug } = q, head = gas.chamber(-L);
-  pressOn(F, mesh, bore, (x) => (x < seal ? gas.chamber(x) : 0)); for (const v of plug) F[2 * v] -= (head * WOUND.bore ** 2) / 2 / plug.length;
+  pressOn(F, mesh, bore, (x) => (x < seal ? gas.chamber(x) : 0)); for (const v of plug) F[2 * v] -= (head * c.wall.head.bore ** 2) / 2 / plug.length;
   const under = bore.filter((v) => mesh.x[v] >= -L && mesh.x[v] <= L); for (const v of under) F[2 * v] += gas.drag / under.length;
   if (c.left) { for (const v of plug) F[2 * v] += f.F / (2 * Math.PI * m.size ** 2) / plug.length; return { F, thrust: f.F }; } const aft = gas.chamber(L); pressOn(F, mesh, q.mouth, () => aft); pressOn(F, mesh, q.stem.slice().reverse(), (x) => (x < seal ? aft : 0)); pressOn(F, mesh, q.gas, (x) => gas.nozzle(x)); const got = gas.nozzle(q.gap); pressOn(F, mesh, q.behind, () => got);
   let sum = 0; for (let i = 0; i < F.length; i += 2) sum += F[i]; for (const v of plug) F[2 * v] -= sum / plug.length; return { F, thrust: -sum * 2 * Math.PI * m.size ** 2 };

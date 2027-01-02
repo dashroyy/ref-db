@@ -12,6 +12,7 @@ import { setOf, special, volumeOf, wallAt, type Pt } from './nozzlepath.ts';
 import { closurePlateOf, closureShape, jointOf, solidsAft, stationsAft, wearing, type Joint } from './nozzleset.ts';
 import { at200, nozzlesOf, sizeOf } from './size.ts';
 import { holdersOf } from './grid.ts';
+import { headEndOf, type HeadEnd } from './front.ts';
 
 export type { Pt };
 export { closurePlateOf, closureShape, volumeOf, wallAt };
@@ -26,16 +27,13 @@ export const domeOf = (d: MotorDesign) => ({ depth: domeDepth(d) * sizeOf(d) + d
 export const flangeOf = (d: MotorDesign) => jointOf(d).fw;
 
 // ---- the case, of a 200 mm motor ----
-const BOSS = 30, BORE = 24, PLUG = 34; // radius at which the dome meets the boss, of the hole in it, and how far the plug stands out in front
-/** Where the dome meets the boss. */
-const bossX = (d: MotorDesign) => -d.grainLength / 2 - 10 - domeDepth(d) * Math.sin(Math.acos(BOSS / caseRi(d)));
-const FOOT = { out: 47, in: 42 }, BLEND = { out: 18, in: 14 }, SPLIT = 51; // where the faces of the boss end, the width of the fillet after them, and where a wound dome starts
-export const WOUND = { split: SPLIT, pole: BOSS, bore: BORE }; // for the mesh: where the winding starts, the radius at which its fibres turn round, and the hole
+/** Where the dome meets the boss. `d` is a 200 mm motor, and \`h\` its front end (front.ts). */
+const bossX = (d: MotorDesign, h: HeadEnd) => -d.grainLength / 2 - 10 - domeDepth(d) * Math.sin(Math.acos(h.pole / caseRi(d)));
 const fillet = (u: number) => (1 - held(u, 0, 1)) ** 2; // steep at the boss, and level where it meets the dome
-const inBoss = (d: MotorDesign, x: number, r: number) => x + Math.max(0, bossX(d) + 6 - x) * fillet((r - FOOT.in) / BLEND.in); // the inside of the wall, with the boss
+const inBoss = (d: MotorDesign, h: HeadEnd, x: number, r: number) => x + Math.max(0, bossX(d, h) + h.sunk - x) * fillet((r - h.foot.in) / h.blend.in); // the inside of the wall, with the boss
 
 export interface CaseWall {
-  L: number; Ri: number; Ro: number; wall: number; x0: number; fx: number; bx: number; fw: number; thread: boolean; joint: Joint; // half of the charge, radii, wall, start of the tube, end of the case, place of the boss, width of the flange, and the joint in full
+  L: number; Ri: number; Ro: number; wall: number; x0: number; fx: number; bx: number; fw: number; thread: boolean; joint: Joint; head: HeadEnd; // half of the charge, radii, wall, start of the tube, end of the case, place of the boss, width of the flange, the joint in full, and the sizes of the boss and the plug
   s: { boss: number; split: number; dome: number; ring: number; full: number; end: number }; // places along the wall: end of the fillet, start of the winding, start of the tube, start and end of the taper of the ring, end
   at(s: number): [inside: Pt, outside: Pt];
 }
@@ -45,7 +43,7 @@ export interface CaseWall {
  * and the extra wall runs out before the tube over 5 times the step (3 or more is usual).
  */
 export function caseWall(real: MotorDesign): CaseWall {
-  const d = at200(real), joint = jointOf(real), { fx, fw } = joint, thread = joint.kind === 'thread', L = d.grainLength / 2, Ro = 100, Ri = caseRi(d), w = d.wall, a = domeDepth(d), x0 = -L - 10, bx = bossX(d), step = (domeWallOf(d) - 1) * w;
+  const d = at200(real), joint = jointOf(real), head = headEndOf(real), { bore: BORE } = head, { fx, fw } = joint, thread = joint.kind === 'thread', L = d.grainLength / 2, Ro = 100, Ri = caseRi(d), w = d.wall, a = domeDepth(d), x0 = -L - 10, bx = bossX(d, head), step = (domeWallOf(d) - 1) * w;
   // the distance along the outside of the dome is summed once, from the hole to the tube
   const N = 400, q0 = Math.acos(BORE / Ro), sum = [0]; for (let i = 1; i <= N; i++) { const p = (q0 * (i - 1)) / N, q = (q0 * i) / N; sum.push(sum[i - 1] + Math.hypot((a + w) * (Math.sin(q) - Math.sin(p)), Ro * (Math.cos(q) - Math.cos(p)))); }
   const dome = sum[N], of = (r: number) => dome - sum[Math.round((N * Math.acos(r / Ro)) / q0)], end = dome + fx - x0;
@@ -53,12 +51,12 @@ export function caseWall(real: MotorDesign): CaseWall {
   const [ring, full] = joint.pin ? [3.5 * joint.pin.dia + 12, 3.5 * joint.pin.dia] : thread ? [34, 22] : [50, 24]; // how far before the end the ring starts to grow, and has grown: with pins 1.5 diameters in front of them
   const rise = (x: number) => (joint.kind === 'flange' ? fw * held((x - fx + 50) / 26, 0, 1) ** 3 : fw * ease((x - fx + ring) / 12)); // the ring grows out of the tube without a sharp corner
   return {
-    L, Ri, Ro, wall: w, x0, fx, bx, fw, thread, joint, s: { boss: of(FOOT.out + BLEND.out), split: of(SPLIT), dome, ring: end - ring, full: end - full, end },
+    L, Ri, Ro, wall: w, x0, fx, bx, fw, thread, joint, head, s: { boss: of(head.foot.out + head.blend.out), split: of(head.split), dome, ring: end - ring, full: end - full, end },
     at(s) {
       if (s >= dome) { const x = Math.min(fx, x0 + s - dome); return [[x, Ri], [x, Ro + rise(x)]]; }
       const q = angle(dome - s), ro = Ro * Math.cos(q), xo = x0 - (a + w) * Math.sin(q), r = BORE + ((Ri - BORE) * (ro - BORE)) / (Ro - BORE), k = 1 + (step / w) * ease((dome - s) / Math.max(1e-6, 5 * step));
       const ri = ro + k * (r - ro), xi = xo + k * (x0 - a * Math.sin(Math.acos(Math.min(1, r / Ri))) - xo);
-      return [[inBoss(d, xi, ri), ri], [xo - Math.max(0, xo - bx + 20) * fillet((ro - FOOT.out) / BLEND.out), ro]];
+      return [[inBoss(d, head, xi, ri), ri], [xo - Math.max(0, xo - bx + head.proud) * fillet((ro - head.foot.out) / head.blend.out), ro]];
     },
   };
 }
@@ -101,7 +99,7 @@ export function outlineOf(d: MotorDesign, y = 0): Pt[] {
 }
 /** Length and largest diameter of the whole motor, mm. */
 export function overall(d: MotorDesign) {
-  const s = sizeOf(d), q = at200(d), { exitX } = nozzlePath(q), head = bossX(q) - PLUG, j = jointOf(d), end = j.kind === 'pins' ? Math.max(exitX, j.fx) : exitX; // a long pinned ring can reach further than small nozzles
+  const s = sizeOf(d), q = at200(d), { exitX } = nozzlePath(q), h = headEndOf(d), head = bossX(q, h) - h.plug.long, j = jointOf(d), end = j.kind === 'pins' ? Math.max(exitX, j.fx) : exitX; // a long pinned ring can reach further than small nozzles
   return { length: (end - head) * s, dia: Math.max(200 + 2 * j.fw, nozzlesOf(d) > 1 ? 0 : q.exitD + 11) * s, head: head * s, exitX: exitX * s };
 }
 
@@ -116,22 +114,24 @@ function heldBy(d: MotorDesign): { stuff: Stuff; outline: Pt[] }[] {
   const m = d.mount; if (!m) return []; const R = grainOd(d) / 2, L = d.grainLength / 2, all = piecesOf(d), tube = (a: number, b: number, r: number, to: number): Pt[] => [[a, r], [b, r], [b, to], [a, to]]; if (m.kind === 'potted') return all.map(([a, b]) => ({ stuff: 'filler', outline: tube(a, b, R, R + m.fill) }));
   const far = Math.max(farOf(d.port), d.rear ? farOf(d.rear.port) : 0) + (d.draft ?? 0), inner = Math.max(R - 7, Math.min(R - 1, far + 0.5)), outer = R + m.sleeve - 0.6; return [...all.map(([a, b]) => ({ stuff: 'sleeve' as const, outline: tube(a, b, R, R + m.sleeve) })), { stuff: 'grid', outline: tube(-L - 6, -L - 0.5, inner, outer) }, { stuff: 'grid', outline: tube(L + 0.5, L + 5, inner, outer) }];
 }
+/** The plug of the port, from the axis round its rim and back. */
+const plugOf = (bx: number, { bore, proud, plug: p }: HeadEnd): Pt[] => { const face = bx - (proud + p.play), r = bore - p.play; return [[bx - p.long, 0], [bx - p.long, p.rim - p.edge], [bx - (p.long - p.edge), p.rim], [face, p.rim], [face, r], [bx + p.stem, r], [bx + p.stem, 0]]; };
 /** Every solid of the motor that is a body of revolution, of a 200 mm case. The charge, the bolts and the O-ring are made elsewhere. */
 export function solidsOf(real: MotorDesign): Piece[] {
-  const d = at200(real), w = caseWall(real), { L, Ri, Ro, x0, fx, bx } = w, isWound = metalOf(d).look === 'wound', at = drawn(w), out: Piece[] = [], add = (part: PartKey, stuff: Stuff, outline: Pt[]) => { out.push({ part, stuff, outline }); };
+  const d = at200(real), w = caseWall(real), { L, Ri, Ro, x0, fx, bx, head } = w, isWound = metalOf(d).look === 'wound', at = drawn(w), out: Piece[] = [], add = (part: PartKey, stuff: Stuff, outline: Pt[]) => { out.push({ part, stuff, outline }); };
   const strip = (from: number, to: number): Pt[] => { const p = at.filter((s) => s >= from && s <= to).map((s) => w.at(s)); return [...p.map((q) => q[0]), ...p.reverse().map((q) => q[1])]; };
   // the case in one piece, or a wound shell with a metal boss and a metal end ring
   if (!isWound) add('case', 'case', strip(0, w.s.end));
   else { const fibre = strip(w.s.split, w.s.end).map(([x, r]): Pt => [x, Math.min(r, Ro)]); add('case', 'case', fibre); add('case', 'closure', strip(0, w.s.split)); add('case', 'closure', [[fx, Ro], [w.at(w.s.ring)[0][0], Ro], ...at.filter((s) => s > w.s.ring).map((s) => w.at(s)[1])]); }
 
   // Insulation: thicker in the dome and behind the charge, where it is bare from ignition, and along the charge where the flame comes early. The steps beside the charge lie outside it
-  const zones = insulationZones(d), t = zones[0].t, tEnd = endsOf(d), depth = domeDepth(d) - (domeWallOf(d) - 1) * d.wall, { path } = nozzlePath(d), Ra = Ri - zones[zones.length - 1].t, more = (x: number) => (x < 0 ? Ri - t - (tEnd - t) * ease((-x - L - 1) / 22) : Ra - (Ra - path[0][1]) * ease((x - L - 1) / 22)), q0 = Math.acos((BORE + 2) / Ri);
-  const shell = (cut: number, a: number) => even(q0, 0, 30).map((q): Pt => { const x = x0 - a * Math.sin(q), r = (Ri - cut) * Math.cos(q); return [inBoss(d, x - cut, r) + cut, r]; }); // the dome less `cut`, over the inside of the boss too
-  const inside = even(q0, 0, 30).map((q): Pt => { const c = t + (tEnd - t) * ease((9 + (Ri + depth) * 0.5 * q) / 22), x = x0 - (depth - tEnd) * Math.sin(q), r = (Ri - c) * Math.cos(q); return [inBoss(d, x - tEnd, r) + tEnd, r]; });
+  const zones = insulationZones(d), t = zones[0].t, tEnd = endsOf(d), depth = domeDepth(d) - (domeWallOf(d) - 1) * d.wall, { path } = nozzlePath(d), Ra = Ri - zones[zones.length - 1].t, more = (x: number) => (x < 0 ? Ri - t - (tEnd - t) * ease((-x - L - 1) / 22) : Ra - (Ra - path[0][1]) * ease((x - L - 1) / 22)), q0 = Math.acos((head.bore + 2) / Ri);
+  const shell = (cut: number, a: number) => even(q0, 0, 30).map((q): Pt => { const x = x0 - a * Math.sin(q), r = (Ri - cut) * Math.cos(q); return [inBoss(d, head, x - cut, r) + cut, r]; }); // the dome less `cut`, over the inside of the boss too
+  const inside = even(q0, 0, 30).map((q): Pt => { const c = t + (tEnd - t) * ease((9 + (Ri + depth) * 0.5 * q) / 22), x = x0 - (depth - tEnd) * Math.sin(q), r = (Ri - c) * Math.cos(q); return [inBoss(d, head, x - tEnd, r) + tEnd, r]; });
   const steps = zones.slice(1).flatMap((z, i): Pt[] => [[z.from - L, Ri - zones[i].t], [z.from - L, Ri - z.t]]);
   add('insulation', 'insulation', [...inside, ...even(-L - 8, -L - 1, 4).map((x): Pt => [x, more(x)]), ...steps, ...even(L + 1, L + 24, 8).map((x): Pt => [x, more(x)]), [L + 24, Ri - 0.15], ...shell(0.3, depth - 0.3).map(([x, r]): Pt => [x, r + 0.15]).reverse()]);
 
-  add('plug', 'closure', [[bx - PLUG, 0], [bx - PLUG, 44], [bx - 32, 46], [bx - 20.2, 46], [bx - 20.2, BORE - 0.2], [bx + 8, BORE - 0.2], [bx + 8, 0]]);
+  add('plug', 'closure', plugOf(bx, head));
 
   for (const h of holdersOf(d)) for (const r of h.rings) out.push({ part: 'grid', stuff: 'grid', ...r }); // the rings of what holds propellant that stands free. Its bars are no bodies of revolution: grid.ts has them
   for (const q of heldBy(d)) out.push({ part: 'grid', ...q });
@@ -141,7 +141,7 @@ export function solidsOf(real: MotorDesign): Piece[] {
 export const oringOf = (d: MotorDesign) => { const q = at200(d); return { x: q.grainLength / 2 + 37, r: caseRi(q) - 2.05, section: 1.95 }; };
 /** The two rings of bolts, of a 200 mm case: the front plug and the aft closure, which has none with a thread or with pins. `length` is that of the shank. */
 export function boltsOf(real: MotorDesign): { part: 'plug' | 'bolts'; x: number; pcd: number; n: number; dia: number; length: number; dir: 1 | -1 }[] {
-  const w = caseWall(real), t = closurePlateOf(real); return [{ part: 'plug', x: w.bx - PLUG, pcd: 38, n: 8, dia: 8, length: 38, dir: -1 }, ...(w.joint.kind !== 'flange' ? [] : [{ part: 'bolts' as const, x: w.fx + t, pcd: w.Ro + w.fw * 0.528, n: real.bolts?.n ?? 24, dia: (real.bolts?.size ?? 8) / sizeOf(real), length: 24 + t, dir: 1 as const }])];
+  const w = caseWall(real), t = closurePlateOf(real), b = w.head.bolts; return [...(b ? [{ part: 'plug' as const, x: w.bx - w.head.plug.long, ...b, dir: -1 as const }] : []), ...(w.joint.kind !== 'flange' ? [] : [{ part: 'bolts' as const, x: w.fx + t, pcd: w.Ro + w.fw * 0.528, n: real.bolts?.n ?? 24, dia: (real.bolts?.size ?? 8) / sizeOf(real), length: 24 + t, dir: 1 as const }])];
 }
 /** The row of pins of a pinned joint, of a 200 mm case: where it stands, how many, their diameter, and the radii from which and to which they reach, through the ring, the case and the skirt of the closure. */
 export function pinsAt(real: MotorDesign): { x: number; n: number; dia: number; from: number; to: number } | null { const w = caseWall(real), p = w.joint.pin; return p && { x: p.x, n: p.n, dia: p.dia, from: w.Ri - p.skirt, to: w.Ro + w.fw }; }
