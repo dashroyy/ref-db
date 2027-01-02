@@ -34,10 +34,12 @@ export function makeSite(scene: THREE.Scene, M: Materials, cast: THREE.Material)
     beacon, beaconM, tubeM,
     /** Where the wires go into the cabinet, m. */
     cabinet: [0, 0, 0] as V3,
+    /** The rod that the motor pushes on, and the body of the load cell. */
+    arm: [] as THREE.Mesh[],
     raise(q: Site) {
       for (const g of own) g.dispose(); own.length = 0; all.clear(); const { s, axis: y, head: hx, block: b } = q, side = b.wide / 2 + 0.37, cx = q.face - 0.704, up = Math.min(b.high + 0.05, q.roof.low - 0.5);
       const g = box(b.long, b.high, b.wide); metres(g); put(g, cast, [q.face - b.long / 2, b.high / 2, 0]); // a concrete block, with its texture at the same scale on every face
-      const w = plateOf(s); put(box(0.06 * s, 0.9 * w, 0.9 * w), M.black, [hx - 0.39 * s, y, 0]); put(rod(0.075 * s, 0.16 * s), cellM, [hx - 0.27 * s, y, 0]); put(rod(0.034 * s, 0.2 * s), M.steel, [hx - 0.1 * s, y, 0]); for (const a of [-0.36, 0.36]) for (const c of [-0.36, 0.36]) put(rod(0.024 * s, 0.05 * s), M.black, [hx - 0.345 * s, y + a * w, c * w]); // the plate, the load cell and its rod
+      const w = plateOf(s); put(box(0.06 * s, 0.9 * w, 0.9 * w), M.black, [hx - 0.39 * s, y, 0]); const cell = put(rod(0.075 * s, 0.16 * s), cellM, [hx - 0.27 * s, y, 0]); this.arm = [put(rod(0.034 * s, 0.2 * s), M.steel, [hx - 0.1 * s, y, 0]), cell]; for (const a of [-0.36, 0.36]) for (const c of [-0.36, 0.36]) put(rod(0.024 * s, 0.05 * s), M.black, [hx - 0.345 * s, y + a * w, c * w]); // the plate, the load cell and its rod
       put(box(0.55, 0.85, 0.34), boxM, [cx, 0.43, side]); for (let i = 0; i < 4; i++) put(box(0.018, 0.018, 0.01), led, [cx - 0.12 + i * 0.05, 0.74, side + 0.175], false); this.cabinet = [cx + 0.18, 0.24, side + 0.02];
       put(box(1.5, 0.05, 0.09), tubeM, [q.roof.x1 - 2.42, q.roof.low + 0.21, -0.9], false); put(box(0.09, 0.09, 0.09), beaconM, [q.face - 0.53, up, 0.37 * b.wide], false); beacon.position.set(q.face - 0.53, up + 0.15, 0.37 * b.wide);
     },

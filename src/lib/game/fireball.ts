@@ -22,14 +22,15 @@ export function rolled(g: Ring, x: number, y: number, z: number): [number, numbe
 }
 
 export interface Lump { x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; grow: number; m: number; life: number; soot: number; rise: number; brake: number; T?: number; slow?: number } // brake: how quickly the air stops it, 1/s; T: K; slow: how slowly it cools against the others
-/** All that a burst throws into the air. `x`, `y`: the middle of the motor, `L`: its length, `open`: see ballOf. `rand`: numbers from 0 to 1. First the fire, then the soot round it, then the dust that the blow drives over the ground. */
-export function lumpsOf(rand: () => number, x: number, y: number, L: number, caseOd: number, open: boolean): Lump[] {
+/** All that a burst throws into the air. `x`, `y`: the middle of the motor, `L`: its length, `open`: see ballOf, and `front`: it is the other end, which looks at the thrust block. `rand`: numbers from 0 to 1. First the fire, then the soot round it, then the dust that the blow drives over the ground. */
+export function lumpsOf(rand: () => number, x: number, y: number, L: number, caseOd: number, open: boolean, front = false): Lump[] {
   const { R, time } = ballOf(caseOd, open), g = () => rand() + rand() + rand() - 1.5, all: Lump[] = [], BRAKE = 6.5 / Math.sqrt(R / 2.5), at = open ? x + L / 2 : x;
   const way = (): [number, number, number] => { let a = g(), b = g(), c = g(); const l = Math.hypot(a, b, c) || 1; a /= l; b /= l; c /= l; return [a, b, c]; };
   for (let i = 0; i < 64; i++) { const [a, b, c] = way(), v = R * BRAKE * (0.30 + 0.62 * ((i + rand()) / 64) ** 0.6), core = rand(); // near its first place the gas is dense and stays hot longest
     all.push({ x: at + (open ? 0.1 * R * rand() : 0.45 * L * g()), y: y + 0.06 * R * b, z: 0.06 * R * c, vx: v * (open ? 0.75 + 0.9 * Math.abs(a) : 0.85 * a), vy: v * (0.8 * b + 0.22), vz: v * c * (open ? 0.6 : 1), r: R * (0.13 + 0.08 * rand()), grow: R * (0.62 + 0.35 * rand()), m: 0.17 * R ** 3 * (0.35 + rand()), life: (9 + 13 * rand()) * Math.sqrt(time), soot: 0.80 + 0.2 * rand(), rise: 1.1 + 0.5 * R ** 0.5 * core, brake: BRAKE, T: HOT * (0.86 + 0.14 * rand()), slow: 0.55 + 1.5 * core * core }); }
   for (let i = 0; i < 22; i++) { const [a, b, c] = way(), v = R * BRAKE * (0.25 + 0.4 * rand()); all.push({ x: at + 0.4 * L * g(), y, z: 0, vx: v * a * (open ? 1.2 : 0.8) + (open ? 0.5 * v : 0), vy: v * (0.7 * Math.abs(b) + 0.1), vz: v * c, r: R * 0.13, grow: R * (0.5 + 0.3 * rand()), m: 0.064 * R ** 3 * (0.3 + rand()), life: 10 + 12 * rand(), soot: 0.55 + 0.4 * rand(), rise: 0.45, brake: BRAKE }); }
   for (let i = 0; i < 40; i++) { const a = ((i + rand()) / 40) * 2 * Math.PI, v = R * (1.4 + 3.6 * rand()); all.push({ x: x + 0.35 * L * Math.cos(a) + 0.3 * R * Math.cos(a), y: 0.08 * R, z: 0.3 * R * Math.sin(a), vx: v * Math.cos(a), vy: 0.10 * v * rand(), vz: v * Math.sin(a), r: 0.09 * R, grow: R * (0.22 + 0.2 * rand()), m: 0.024 * R ** 3 * (0.3 + rand()), life: 5 + 7 * rand(), soot: 0.5, rise: 0.05, brake: 0.42 * BRAKE }); }
+  if (front) for (const q of all) { q.x = 2 * x - q.x; q.vx *= -0.3; q.vy *= 1.15; q.vz *= 1.2; } // the thrust block stops it, and it spreads to the sides
   return all;
 }
 /** How long the wreck smokes after its fire has gone out, s, and what it sends up, parcels a second: dark smoke from what still burns and chars in the stand, less and less of it. */

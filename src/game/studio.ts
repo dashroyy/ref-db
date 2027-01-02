@@ -15,6 +15,7 @@ import { pressureRatio } from '../lib/nozzle.ts';
 import { clock, dress, faces, ownMaterials, cutTone, type Materials } from './materials.ts';
 import { boresAt, gasAt } from '../lib/game/chamber.ts';
 import { caseWall } from '../lib/game/outline.ts';
+import { frontShape } from '../lib/game/front.ts';
 import { oneOf } from '../lib/game/nozzlepath.ts';
 import { gridFor } from '../lib/game/site.ts';
 import { makeFigure, PERSON } from './figure.ts';
@@ -232,15 +233,15 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
   // For the infrared camera, where a motor that is still cold is as dark as the room: the edges of the parts, a little warmer than what is behind them
   const edgeM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uView: { value: 0 } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z -= 4e-4 * gl_Position.w; }', fragmentShader: 'uniform float uView; void main(){ if (abs(uView - 1.0) > 0.5) discard; gl_FragColor = vec4(60.0, 0.0, 0.0, 1.0); }' }); // the picture of that camera holds °C
   let tracing = false; const traced = new WeakSet<Motor>(), trace = (m: Motor) => {
-    if (traced.has(m)) return; traced.add(m); for (const k of ['case', 'closure', 'throat', 'cone', 'plug', 'grid'] as PartKey[]) for (const q of [...m.parts[k].children] as THREE.Mesh[]) if (q.isMesh && !q.userData.coat && !(q as THREE.InstancedMesh).isInstancedMesh && !(q.material as THREE.Material).transparent) { // a band of colour is no edge of a part
+    if (traced.has(m)) return; traced.add(m); for (const k of ['case', 'closure', 'throat', 'cone', 'plug', 'lid', 'lock', 'grid'] as PartKey[]) for (const q of [...(m.parts[k]?.children ?? [])] as THREE.Mesh[]) if (q.isMesh && !q.userData.coat && !(q as THREE.InstancedMesh).isInstancedMesh && !(q.material as THREE.Material).transparent) { // a band of colour is no edge of a part
       const l = new THREE.LineSegments(new THREE.EdgesGeometry(q.geometry, 38), edgeM); l.position.copy(q.position); l.raycast = () => {}; m.parts[k].add(l); }
   };
   let burning = 0; const dim = () => (wearOn || flow.visible || mapMesh.visible ? 0.06 : 1);
   const mark = () => {
     dropView(root); outline.clear();
     if (!selected || bare) return;
-    const g = active().parts[selected]; if (!g.visible) return;
-    g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return; if (m.userData.coat && (m.material as THREE.Material).transparent) { m.renderOrder = 4; return; } /* a plate and letters are drawn over the mark, or they turn blue with the case */ const c = (m as THREE.InstancedMesh).isInstancedMesh ? m.clone() : new THREE.Mesh(m.geometry); c.position.copy(m.position); (c as THREE.Mesh).material = hi; c.castShadow = false; c.renderOrder = 3; outline.add(c); });
+    const g = active().parts[selected]; if (!g?.visible) return;
+    g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible || (m.userData.part && m.userData.part !== selected)) return; /* the lining of a lid moves with the lid, and is insulation */ if (m.userData.coat && (m.material as THREE.Material).transparent) { m.renderOrder = 4; return; } /* a plate and letters are drawn over the mark, or they turn blue with the case */ const c = (m as THREE.InstancedMesh).isInstancedMesh ? m.clone() : new THREE.Mesh(m.geometry); c.position.copy(m.position); (c as THREE.Mesh).material = hi; c.castShadow = false; c.renderOrder = 3; outline.add(c); });
     outline.position.copy(g.position);
   };
   // the motor of the chief engineer over the one on the bench, while the page asks for it
@@ -280,6 +281,12 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     },
     /** The wall of the nozzle on the upper cut face, from before the insert to the exit, for the view of its wear; and the colours of its two materials there. */
     wallAround(): V3[] { const m = middle(), k = sizeOf(design) / Math.sqrt(nozzlesOf(design)), a = Math.max(path[0][0], throatX - 66 * k) / 1000, b = exitX / 1000, R = Math.max(bell(exitX), bell(throatX) + 40 * k) / 1000, o = off / 1000; return [a, b].flatMap((x) => [Math.max(0, o - R), o + R].map((y): V3 => [-0.0155 + fitTo * (x - m), fitTo * y, 0])); },
+    /** The front joint on the upright cut face: from the head of what holds the lid to a little behind the lid, and as far towards the axis as shows its seals. For a front in one piece with the case its corner, and for a dome its port. */
+    frontAround(): V3[] {
+      const q = frontShape(design), k = sizeOf(design), m = middle(), o = overall(design).head / 1000, w = caseWall(design); let x0 = o, x1 = ((w.bx + 30) * k) / 1000, r0 = 0, r1 = (1.5 * w.head.seat * k) / 1000;
+      if (q) { const lid = !!q.lid, front = Math.min(q.end, q.held?.kind === 'bolts' ? q.held.x - 1.2 * q.held.dia : q.end, q.s.flat ? q.x - q.s.t / k : q.end); x0 = (front * k) / 1000; x1 = (Math.max(...(q.lining ?? q.coat.inner.slice(0, 2)).map((p) => p[0]), q.from) * k) / 1000; r1 = (q.wide * k) / 1000 + (q.held?.kind === 'bolts' ? 0.002 * k : 0); r0 = ((lid ? q.s.a / k - 26 : q.s.a / k - 34) * k) / 1000; }
+      const grow = Math.max(0, 0.06 / fitTo - (r1 - r0)); r0 -= grow; x0 -= 0.2 * grow; x1 += 0.6 * grow; return [x0, x1].flatMap((x) => [r0, r1].map((r): V3 => [-0.0155 + fitTo * (x - m), fitTo * r, 0])); // never nearer than the camera may come
+    },
     get tones() { return { insert: cutTone(M.graphite), cone: cutTone(M.cone) }; },
     /** Draw the edges of the parts in the infrared view. */
     setTrace(v: boolean) { tracing = v; if (v) trace(active()); },

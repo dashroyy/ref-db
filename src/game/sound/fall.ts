@@ -9,7 +9,7 @@ export function makeFall(land: (kind: Kind, speed: number, at: THREE.Vector3, tu
   let all: Flying[] = [];
   return {
     /** The pieces that a burst has just made. The nozzle end is a group, a lump of the charge says so itself, and the rest is steel. */
-    take(objects: THREE.Object3D[]) { all = objects.filter((o) => o.type === 'Group' || o.userData.chunk || o.userData.hot).map((o) => ({ o, y: o.position.y, v: 0, kind: o.type === 'Group' ? 'tail' : o.userData.chunk ? 'piece' : 'plate', left: 5 })); },
+    take(objects: THREE.Object3D[]) { all = objects.filter((o) => o.type === 'Group' || o.userData.chunk || o.userData.hot).map((o) => ({ o, y: o.position.y, v: 0, kind: (o.userData.falls as Kind | undefined) ?? (o.type === 'Group' ? 'tail' : o.userData.chunk ? 'piece' : 'plate'), left: 5 })); },
     clear() { all = []; },
     /** After each step of the motor's time, s. */
     step(dt: number) {

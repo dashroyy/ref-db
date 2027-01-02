@@ -8,9 +8,20 @@ import { AFT, ALONG, ANGLES, DEPTHS, ROWS, RUNS, STATIONS, T_AIR, type Heat } fr
 import { NOZZLE_GLSL, POINTS, nozzleWay, readNozzle } from '../lib/game/nozzleread.ts';
 import { BURNT, RADIATE_GLSL, SCORCH, SCORCH_GLSL, TEMPER, TEMPER_GLSL, glow, openTo, skinsOf, slopeFor, surfaceOf, temperOf, type Has, type Skin, type Surface } from '../lib/game/radiate.ts';
 import { aftInsulOf, caseRi, type MotorDesign } from '../lib/game/motor.ts';
+import { closureOf, metalOf } from '../lib/game/motor.ts';
+import { frontShape } from '../lib/game/front.ts';
+import { sizeOf } from '../lib/game/size.ts';
 import type { Materials } from './materials.ts';
 import { DISC } from './firelight.ts';
 
+/**
+ * The heat of a front that is no dome, for the picture. The heat model has the front as wall metal behind the insulation of the ends. A lid is many times as thick, so the same heat warms it that much less: `share` of the rise of the wall. Its lining is as
+ * the model has it. `x`: the inner face of the lining of a flat front, or the middle of the ellipse of a dish, whose outside has the half axes `deep` and `wide`. `fade`: how far in front of that place the metal is all lid. mm
+ */
+export function frontHeat(d: MotorDesign): { x: number; share: number; fade: number; deep: number; wide: number; t: number } | null {
+  const q = frontShape(d); if (!q) return null; const k = sizeOf(d), S = q.s, c = metalOf(d).heat, l = S.kind === 'flat' ? c : closureOf(d).heat, dish = S.kind !== 'flat' && !S.flat, edge = Math.max(...q.lining?.map((p) => p[0]) ?? [q.x]), rim = S.a - S.rimT;
+  return { x: dish ? q.x * k - (S.kind === 'bolts' ? 0 : S.seal) : S.kind === 'flat' ? q.bare[1][0] * k + (q.bare[2][0] - q.bare[1][0]) * k : edge * k, share: Math.min(1, (d.wall * c.rho * c.cp) / (S.t * l.rho * l.cp)), fade: 0.06 * d.caseOd, deep: dish ? rim / 2 + S.t : 0, wide: dish ? rim + S.t : 1, t: S.t };
+}
 export type View = 'normal' | 'ir' | 'uv' | 'lamp';
 export const VIEW_ID: Record<View, number> = { normal: 0, ir: 1, uv: 2, lamp: 3 };
 
@@ -25,6 +36,7 @@ export function makeField() {
     uSoak: { value: T_AIR }, // °C, of the parts that are not calculated: the temperature of the motor before ignition
     uRad: { value: new THREE.Vector3(0.094, 0.1, 0.089) }, uAft: { value: 0.089 }, // bore and outside of the case tube, and bore at the front end and at the aft end, m
     uAx: { value: new THREE.Vector4(-0.46, 0.474, 0.7, 0.0512) }, // head end of the tube, start and end of the nozzle path, depth of the dome, m
+    uLid: { value: new THREE.Vector4(-1e3, 1, 1, 0) }, uDish: { value: new THREE.Vector4(1, 1, 1, 1) }, // a front without a dome (frontHeat): where its lining starts, m, how much of the rise of the wall its metal has, over what length that sets in, m, and the depth of a dish, m, or 0 for a flat one; then the half width of the dish, the bore of the case, the thickness of the lid and that of the wall, m
     uBurn: { value: 0 }, uFire: { value: new THREE.Vector4(0, 0, 0, 0) }, uJet: { value: new THREE.Vector2(2.8, 0.12) }, // flame position and power, for the UV view; its length and half width, m, for what mirrors it
     uDev: { value: 0 }, uGlow: { value: new THREE.Vector2(0, 1) }, uTinted: { value: 0 }, // uGlow: how bright the light of the hot parts is in this picture, 0 while none is hot enough to be seen, and the slope of its shoulder. uTinted: the hottest that the metal of the case has been, °C
     uBars: { value: T_AIR }, // °C, what the steel of a support grid may have reached by now. Drawn, not calculated: see `warming`
@@ -42,7 +54,7 @@ export function makeField() {
     /** The temperatures of the nozzle now, °C: rows of DEPTHS values, as nozzleAt() gives them. The table of the graphics card holds the hottest so far beside each, so nothing else may read from it. */
     nozzle: now[1] as Readonly<Float32Array>,
     shape(rg: number, ro: number, re: number, head: number, x0: number, x1: number, dome: number, d: MotorDesign) { // mm; rg and re: bore of the insulation, in the tube and at the front end
-      u.uRad.value.set(rg / 1000, ro / 1000, re / 1000); u.uAft.value = (caseRi(d) - aftInsulOf(d)) / 1000; u.uAx.value.set(head / 1000, x0 / 1000, x1 / 1000, dome / 1000);
+      u.uRad.value.set(rg / 1000, ro / 1000, re / 1000); u.uAft.value = (caseRi(d) - aftInsulOf(d)) / 1000; u.uAx.value.set(head / 1000, x0 / 1000, x1 / 1000, dome / 1000); const lid = frontHeat(d); if (lid) u.uLid.value.set(lid.x / 1000, lid.share, lid.fade / 1000, lid.deep / 1000); else u.uLid.value.set(-1e3, 1, 1, 0); if (lid) u.uDish.value.set(lid.wide / 1000, caseRi(d) / 1000, lid.t / 1000, d.wall / 1000);
       nozzleWay(d, data(path) as Float32Array<ArrayBuffer>); path.needsUpdate = true;
     },
     set(h: Heat | null, t: number) {
@@ -62,10 +74,10 @@ export function makeField() {
     /** The computed temperature at a point of a part, in the axes of the motor (m): °C now, and the hottest so far. The same sums as in the shader below. `on`: the part that the piece belongs to: the metal boss and the end ring of a wound case take the heat of the case. */
     at(p: THREE.Vector3, k: Has, on?: string): [now: number, top: number] {
       const x = u.uAx.value, q = u.uRad.value, r = Math.hypot(p.y, p.z); if (k === 'charge' || on === 'plug') return [u.uSoak.value, u.uSoak.value];
-      if (k !== 'case' && k !== 'insulation' && k !== 'coat' && on !== 'case') { if (p.x < 0) return [u.uSoak.value, u.uSoak.value]; const s = (p.x - x.y) / (x.z - x.y); return [now, top].map((a) => readNozzle(a[1], data(path), s, r)) as [number, number]; }
-      let d = (r - q.x) / (q.y - q.x), e = r; if (p.x < x.x) { e = q.y * Math.hypot((p.x - x.x) / x.w, r / q.y); d = (e - q.x) / (q.y - q.x); } const rim = p.x > 0 ? u.uAft.value : q.z, de = (e - rim) / (q.y - rim), an = data(u.uAngle.value), al = data(u.uAlong.value), f = ((((Math.atan2(p.z, p.y) / (2 * Math.PI)) % 1) + 1) % 1) * ANGLES, i = Math.floor(f) % ANGLES, j = (i + 1) % ANGLES, mix = (a: number, b: number, c: number) => a + c * (b - a);
+      if (k !== 'case' && k !== 'insulation' && k !== 'coat' && on !== 'case' && on !== 'lid') { if (p.x < 0) return [u.uSoak.value, u.uSoak.value]; const s = (p.x - x.y) / (x.z - x.y); return [now, top].map((a) => readNozzle(a[1], data(path), s, r)) as [number, number]; }
+      const F = u.uLid.value, D = u.uDish.value, intoLid = (x: number, r: number) => { if (F.w <= 0) return Math.hypot(x, Math.max(0, r - q.z)) - (D.y - q.z); const a = x / F.w, b = r / D.x, l = Math.max(Math.hypot(a, b), 1e-4); return D.z - ((1 - l) * l) / Math.max(1e-3, Math.hypot(a / F.w, b / D.x)); }; let d = (r - q.x) / (q.y - q.x), e = r, part = 1; if (F.x > -100) { if (p.x < F.x) { const s = intoLid(p.x - F.x, r); e = D.y + (s > 0 ? (s * D.w) / D.z : s); d = (e - q.x) / (q.y - q.x); if (s > 0) { const v = Math.min(1, (F.x - p.x) / F.z); part = 1 + (F.y - 1) * v * v * (3 - 2 * v); } } } else if (p.x < x.x) { e = q.y * Math.hypot((p.x - x.x) / x.w, r / q.y); d = (e - q.x) / (q.y - q.x); } const rim = p.x > 0 ? u.uAft.value : q.z, de = (e - rim) / (q.y - rim), an = data(u.uAngle.value), al = data(u.uAlong.value), f = ((((Math.atan2(p.z, p.y) / (2 * Math.PI)) % 1) + 1) % 1) * ANGLES, i = Math.floor(f) % ANGLES, j = (i + 1) % ANGLES, mix = (a: number, b: number, c: number) => a + c * (b - a);
       const l = Math.min(1, Math.max(0, (p.x - u.uReach.value.x) / (u.uReach.value.y - u.uReach.value.x))) * (ALONG - 1), n = Math.min(ALONG - 2, Math.floor(l)), a = (c: number) => mix(al[4 * n + c], al[4 * n + 4 + c], l - n), w = (c: number) => mix(an[2 * i + c], an[2 * j + c], f - Math.floor(f));
-      return [now, top].map((t) => mix(mix(read(t[0], DEPTHS, d, Math.min(mix(w(0), w(1), a(1)), a(0))), read(t[0], DEPTHS, de, p.x > 0 ? AFT : RUNS), a(2)), read(t[0], DEPTHS, d, RUNS + 1), a(3))) as [number, number];
+      return [now, top].map((t) => mix(mix(read(t[0], DEPTHS, d, Math.min(mix(w(0), w(1), a(1)), a(0))), read(t[0], DEPTHS, de, p.x > 0 ? AFT : RUNS), a(2)), read(t[0], DEPTHS, d, RUNS + 1), a(3))).map((T) => (part < 1 ? u.uSoak.value + part * (T - u.uSoak.value) : T)) as [number, number];
     },
   };
 }
@@ -75,13 +87,15 @@ export type Field = ReturnType<typeof makeField>;
 const LERP_GLSL = /* glsl */ `uniform vec4 uAx; uniform float uSoak;
 vec2 lerpF(sampler2D s, vec2 p, ivec2 n){ vec2 q = clamp(p, 0.0, 1.0) * vec2(n - 1); ivec2 i = ivec2(q), j = min(i + 1, n - 1); vec2 f = fract(q);
   return mix(mix(texelFetch(s, i, 0).rg, texelFetch(s, ivec2(j.x, i.y), 0).rg, f.x), mix(texelFetch(s, ivec2(i.x, j.y), 0).rg, texelFetch(s, j, 0).rg, f.x), f.y); }`;
-const CASE_GLSL = /* glsl */ `uniform sampler2D uCase, uAngle, uAlong; uniform vec2 uReach; uniform vec3 uRad; uniform float uAft;
+const CASE_GLSL = /* glsl */ `uniform sampler2D uCase, uAngle, uAlong; uniform vec2 uReach; uniform vec3 uRad; uniform float uAft; uniform vec4 uLid, uDish;
+// how deep a place lies in the metal of a front without a dome, m: less than 0 in its lining. A dish: by the distance from its outside
+float intoLid(float x, float r){ if (uLid.w <= 0.0) return length(vec2(x, max(0.0, r - uRad.z))) - (uDish.y - uRad.z); vec2 e = vec2(x / uLid.w, r / uDish.x); float l = max(length(e), 1e-4); return uDish.z - (1.0 - l) * l / max(1e-3, length(e / vec2(uLid.w, uDish.x))); }
 vec2 rowF(float row, float d){ return lerpF(uCase, vec2(d, row / ${ROWS - 1}.0), ivec2(${DEPTHS}, ${ROWS})); }
 vec2 caseF(vec3 p){ float r = length(p.yz); // the row of the time at which the flame gets here, from the port or from a burning end; then the ends of the motor, and the part inside the closure
-    float d = (r - uRad.x) / (uRad.y - uRad.x), b = p.x > 0.0 ? uAft : uRad.z, q = r; if (p.x < uAx.x) { q = uRad.y * length(vec2((p.x - uAx.x) / uAx.w, r / uRad.y)); d = (q - uRad.x) / (uRad.y - uRad.x); } float de = (q - b) / (uRad.y - b);
+    float d = (r - uRad.x) / (uRad.y - uRad.x), b = p.x > 0.0 ? uAft : uRad.z, q = r, part = 1.0; if (uLid.x > -100.0) { if (p.x < uLid.x) { float s = intoLid(p.x - uLid.x, r); q = uDish.y + (s > 0.0 ? s * uDish.w / uDish.z : s); d = (q - uRad.x) / (uRad.y - uRad.x); if (s > 0.0) part = mix(1.0, uLid.y, smoothstep(0.0, uLid.z, uLid.x - p.x)); } } else if (p.x < uAx.x) { q = uRad.y * length(vec2((p.x - uAx.x) / uAx.w, r / uRad.y)); d = (q - uRad.x) / (uRad.y - uRad.x); } float de = (q - b) / (uRad.y - b);
     float s = fract(atan(p.z, p.y) / 6.2831853) * ${ANGLES}.0; int i = int(s) % ${ANGLES}; vec2 w = mix(texelFetch(uAngle, ivec2(i, 0), 0).rg, texelFetch(uAngle, ivec2((i + 1) % ${ANGLES}, 0), 0).rg, fract(s));
     float l = clamp((p.x - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0) * ${ALONG - 1}.0; int n = min(int(l), ${ALONG - 2}); vec4 a = mix(texelFetch(uAlong, ivec2(n, 0), 0), texelFetch(uAlong, ivec2(n + 1, 0), 0), l - float(n));
-    vec2 T = vec2(0.0); if (a.w < 0.999) T = rowF(min(mix(w.x, w.y, a.y), a.x), d); if (a.z > 0.001) T = mix(T, rowF(p.x > 0.0 ? ${AFT}.0 : ${RUNS}.0, de), a.z); if (a.w > 0.001) T = mix(T, rowF(${RUNS + 1}.0, d), a.w); return T; }`;
+    vec2 T = vec2(0.0); if (a.w < 0.999) T = rowF(min(mix(w.x, w.y, a.y), a.x), d); if (a.z > 0.001) T = mix(T, rowF(p.x > 0.0 ? ${AFT}.0 : ${RUNS}.0, de), a.z); if (a.w > 0.001) T = mix(T, rowF(${RUNS + 1}.0, d), a.w); return part < 1.0 ? uSoak + part * (T - uSoak) : T; }`;
 
 /** GLSL: no surface takes the heat evenly. A slow noise over the case, to be read with `caseF`, so that the edge of a colour is not ruled. Drawn. */
 const UNEVEN_GLSL = /* glsl */ `float bitOf(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } vec2 overCase(vec3 p){ return vec2(p.x / uRad.y, atan(p.z, p.y)); }
@@ -136,7 +150,7 @@ export function applyView(scene: THREE.Object3D, view: View, F: Field, warm: { g
     if ((mat as unknown as THREE.ShaderMaterial).isShaderMaterial || !m.isMesh || (coat ? coat === 'paint' || id !== 1 || !(warm.read! > 0) : mat.transparent)) { if (!U.off) { U.off = true; o.layers.disable(0); } return; }
     if (U.off) { delete U.off; o.layers.enable(0); }
     if (!U.plain) {
-      const part = U.part as string | undefined, kind = part === 'case' || part === 'insulation' ? 1 : part && NOZZLE.includes(part) ? 2 : part === 'grid' ? (F.stuff.get(mat) === 'insulation' ? 1 : 5) : part === 'charge' ? (mat.emissive ? (mat.emissive.r > 0.5 ? 4 : 3) : 4) : 0;
+      const part = U.part as string | undefined, kind = part === 'case' || part === 'insulation' || (part === 'lid' && F.stuff.get(mat) === 'closure') ? 1 : part && NOZZLE.includes(part) ? 2 : part === 'grid' ? (F.stuff.get(mat) === 'insulation' ? 1 : 5) : part === 'charge' ? (mat.emissive ? (mat.emissive.r > 0.5 ? 4 : 3) : 4) : 0;
       const has = part === 'charge' ? 'charge' : F.stuff.get(mat), own = has && F.skins[has]; // what stands on the range is painted, wood, stone or bare metal
       U.plain = all; /* a board has a material for each side, and a sensor sees one thing */ m.material = new THREE.ShaderMaterial({ vertexShader: SOLID_V, fragmentShader: SOLID_F, side: mat.side, polygonOffset: mat.polygonOffset, polygonOffsetFactor: mat.polygonOffsetFactor, polygonOffsetUnits: mat.polygonOffsetUnits, uniforms: { ...F.u, uView: { value: id }, uKind: { value: kind }, uT: { value: 20 }, uSkin: own ? own.camera : { value: new THREE.Vector4(0.92 - 0.72 * (mat.metalness ?? 0), 0.92, 1e4, 2e4) }, uBare: own ? own.metal : { value: mat.metalness > 0.6 ? 1 : 0 } } });
       U.lit = (mat as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial;
