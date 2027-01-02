@@ -176,6 +176,8 @@ export const FLANGE_PRY = 1.6;
  * share in axisymmetric finite elements with contact (50 to 500 mm, 7 and 15 MPa). With 1.6 they stretch by 2 to 9% at the pressure that they are sized for, and the joint stands open.
  */
 export const FLANGE_PRY_NARROW = 2.2;
+/** The same at the nozzle end, where the closure is a stiff funnel and the nozzle takes a part of the load; `plate`: a closure that is a flat plate, for a submerged nozzle or several nozzles, bends more. From finite elements of this site (January 2027): with these the bolts stretch less than 1% at the design burst pressure. */
+export const TAIL_PRY = { usual: 1.3, plate: 1.8 };
 export function flangeBolts(j: { ds: number; n: number; area: number; boltMat: JointMaterial; pry?: number }): Check {
   return { key: 'bolts', label: 'Flange bolts', part: 'bolt', s: ((j.pry ?? FLANGE_PRY) * endLoad(1, j.ds)) / (j.n * j.area), allow: { u: j.boltMat.uts, y: j.boltMat.yield } };
 }

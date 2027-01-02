@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DISH_RIM, FLANGE_PRY_NARROW, RING_RUNOUT, closurePlate, dishFactor, dishedLid, dishedThickness, endLoad, endRing, flangeBolts, flangeRoom, flangeRow, flatEnd, flatEndThickness, lidDrawsIn, lockRing, margins, plateThickness, radialPins, ringHeight, ringTipCheck, ringTips, runOutStress, threadedClosure, type Check, type EndRing, type RingSide } from '../src/lib/closures.ts';
+import { DISH_RIM, FLANGE_PRY_NARROW, RING_RUNOUT, TAIL_PRY, closurePlate, dishFactor, dishedLid, dishedThickness, endLoad, endRing, flangeBolts, flangeRoom, flangeRow, flatEnd, flatEndThickness, lidDrawsIn, lockRing, margins, plateThickness, radialPins, ringHeight, ringTipCheck, ringTips, runOutStress, threadedClosure, type Check, type EndRing, type RingSide } from '../src/lib/closures.ts';
 import { FRONTS, LOW_RING, SAMPLE, SIZES, frontMass, frontOf, frontSpan, tipping } from '../src/lib/fronts.ts';
 import { OPENING, tidy } from '../src/lib/game/contract.ts';
 import { frontOf as gameFront, frontOpens } from '../src/lib/game/front.ts';
@@ -75,7 +75,7 @@ test('the fronts of the picture hold their load, and each is what its words say'
 
 test('the page quotes these numbers', () => {
   const page = readFileSync(new URL('../src/content/docs/motor/closures.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ').replaceAll('**', ''), says = (...t: string[]) => { for (const q of t) assert.ok(page.includes(q), `the page says ${q}`); }, { ring, pins, bolts } = SIZES;
-  says(`${SAMPLE.p.toFixed(1)} MPa. These`, `The end load is ${SIZES.load.toFixed(0)} kN.`, `| Flat closure, 7075-T6 | ${SIZES.lid.toFixed(1)} mm |`, `| Dished closure, 7075-T6 | ${SIZES.dish.toFixed(1)} mm |`, `| ${SIZES.flat.toFixed(1)} mm, in the plate and at the corner |`, `| ${ring.h} mm high, ${ring.g} mm deep in each part |`, `here ${ring.h} mm, not the ${LOW_RING} mm that`, `| ${pins.n} of ⌀${pins.d} mm |`, `| ${bolts.n} of M${bolts.d}, class 10.9 |`, `$k$ = ${DISH_RIM}`, `For a first size, use ${FLANGE_PRY_NARROW},`);
+  says(`${SAMPLE.p.toFixed(1)} MPa. These`, `The end load is ${SIZES.load.toFixed(0)} kN.`, `| Flat closure, 7075-T6 | ${SIZES.lid.toFixed(1)} mm |`, `| Dished closure, 7075-T6 | ${SIZES.dish.toFixed(1)} mm |`, `| ${SIZES.flat.toFixed(1)} mm, in the plate and at the corner |`, `| ${ring.h} mm high, ${ring.g} mm deep in each part |`, `here ${ring.h} mm, not the ${LOW_RING} mm that`, `| ${pins.n} of ⌀${pins.d} mm |`, `| ${bolts.n} of M${bolts.d}, class 10.9 |`, `$k$ = ${DISH_RIM}`, `| Front end | ${FLANGE_PRY_NARROW} |`);
   const pull = (1144 * 6894.757e-6 * Math.PI * (54.32 * 25.4) ** 2) / 4000 / 124; says(`${pull.toFixed(0)} kN for each of its 124 bolts`, `needed ${(57.6 * 4.44822).toFixed(0)} kN, ${((57.6 * 4.44822) / pull).toFixed(1)} times`);
   // the table of the rings, solved again
   const row = (name: string, side: RingSide, times: number) => { const [lo, hi] = [[0.8, 7], [1.65, 15]].map(([t, p]) => { const [q, hold] = ringOn(200, t, p, side, times); return { f: solved(q, hold), h: endRing(q) }; }), b = (v: number) => v.toFixed(2); assert.equal(b(Math.max(lo.f.along, hi.f.along)), b(runOutStress(side, times)), `${name}: the table that the game reads`); says(`| ${name} | ${times * 3} mm | ${b(lo.f.along)} | ${b(hi.f.along)} | ${hi.f.seal.toFixed(2)} mm |`); return [lo, hi]; };
@@ -104,4 +104,10 @@ test('the page and the game take the same bolts for the same flange: a little mo
   // by hand: 2.2 × p·π·ds²/4 ÷ (1040 × 58). At 23.43 MPa (1.618 mm) 25.98, so 26 of M10, which is all that have room. At 23.63 MPa (the sample of the page, 1.65 mm) 26.2, and 28 do not fit: 2.2 × 718 kN ÷ (1040 × 84.3) = 18.0, so 20 of M12
   assert.deepEqual([at(1.618).n, at(1.618).size, at(1.618).w], [26, 10, 22.5]); assert.deepEqual([at(SAMPLE.wall).n, at(SAMPLE.wall).size, at(SAMPLE.wall).w], [SIZES.bolts.n, SIZES.bolts.d, SIZES.bolts.flange]); assert.deepEqual([SIZES.bolts.n, SIZES.bolts.d, SIZES.bolts.flange], [20, 12, 27]);
   for (const wall of [0.8, 1.2, 1.618, 1.65, 2.2]) { const s = at(wall), q = row(s.want, wall); assert.deepEqual([s.n, s.size, s.w], [q.n, q.size, q.wide], `${wall} mm`); assert.ok(s.fits && q.p >= s.want); }
+});
+
+test('the two pages that give the factors on the bolts of a flange agree', () => {
+  const [a, b] = ['motor/closures', 'joints/bolted-joints'].map((f) => readFileSync(new URL(`../src/content/docs/${f}.mdx`, import.meta.url), 'utf8').replace(/\s+/g, ' ')), of = (k: string) => new RegExp(`\\| ${k} \\| ([\\d.]+) \\|`).exec(a)?.[1];
+  const [front, tail, plate] = [of('Front end'), of('Nozzle end, usual closure'), of('Nozzle end, flat plate')]; assert.deepEqual([front, tail, plate], [FLANGE_PRY_NARROW, TAIL_PRY.usual, TAIL_PRY.plate].map(String));
+  assert.ok(b.includes(`by ${tail} at the nozzle end, by ${plate} if the closure there is a flat plate`) && b.includes(`by ${front} at the front end`)); for (const t of [a, b]) assert.ok(t.includes('the bolts stretch less than 1% at the design burst pressure'));
 });
