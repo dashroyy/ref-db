@@ -24,7 +24,7 @@ import { FINS_REST, NOSES, finAngles, noseAt } from './rocketbody.ts';
 import { BODY_LONG, makeCoat } from './rocketcoat.ts';
 
 /** One rocket of the picture. The rows come in the order of their places: the first one is the winner. */
-export interface ShowRow { id: string; name: string; mark: Mark; place: number; flight: Flight; own?: boolean; rival?: boolean; /** Race day: what happened to it on the way up. */ happened?: readonly Happening[]; /** Its fins, its nose and its igniter; without them, the plain ones. */ body?: Body }
+export interface ShowRow { id: string; name: string; mark: Mark; place: number; flight: Flight; own?: boolean; rival?: boolean; /** Race day: what happened to it on the way up. */ happened?: readonly Happening[]; /** The code of its paint (rocketpaint.ts); without one it is painted from its logo. */ paint?: string; /** Its fins, its nose and its igniter; without them, the plain ones. */ body?: Body }
 /** One line of the whole ranking. */
 export interface Ranked { place: number; name: string; mark: Mark; top: number; fail: boolean; own?: boolean; rival?: boolean; /** Race day: its small line (sayRow), and its place on paper. */ line?: string; paperPlace?: number }
 /**
@@ -80,15 +80,15 @@ const GEO = (() => {
   const fin = new THREE.Shape(); fin.moveTo(0, 0.02); fin.lineTo(FIN.out, FIN.low); fin.lineTo(FIN.out, FIN.high); fin.lineTo(0, FIN.root); const finG = new THREE.ExtrudeGeometry(fin, { depth: 0.016, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 1 }); finG.translate(0, 0, -0.008); byHeight(finG, (x, y) => [x / FIN.out, (y - FIN.low) / (FIN.root - FIN.low)]);
   return { aft: tubeG(0), fore: tubeG(1), nose: { round: nose('round'), pointed: nose('pointed'), needle: nose('needle') } as Record<Nose, THREE.BufferGeometry>, tail: lathe([[0.74 * RADIUS, 0], [RADIUS, PARTS.tail]]), bell: lathe([[0.56 * RADIUS, 0], [0.34 * RADIUS, PARTS.bell + 0.03]], 24), ring: new THREE.CylinderGeometry(1.015 * RADIUS, 1.015 * RADIUS, 0.025, 40, 1, true), fin: finG, rail: new THREE.BoxGeometry(0.06, 4.2, 0.06), foot: new THREE.BoxGeometry(0.9, 0.06, 0.9), stay: new THREE.CylinderGeometry(0.02, 0.02, 2.6, 8) };
 })();
-function makeRocket(m: Mark, name: string, shape: Body) {
-  const coat = makeCoat(m, name, { body: shape }), steel = new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.5, metalness: 0.7, side: THREE.DoubleSide }), band = new THREE.MeshStandardMaterial({ color: 0x8f979d, roughness: 0.35, metalness: 0.9 }), long = longOf(shape);
+function makeRocket(m: Mark, name: string, shape: Body, paint: string | undefined, fine: number) {
+  const coat = makeCoat(m, name, { body: shape, paint, fine }), steel = new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.5, metalness: 0.7, side: THREE.DoubleSide }), band = new THREE.MeshStandardMaterial({ color: 0x8f979d, roughness: 0.35, metalness: 0.9 }), long = longOf(shape);
   const group = new THREE.Group(), aft = new THREE.Group(), fore = new THREE.Group(), loose = new THREE.Group(), put = (to: THREE.Object3D, g: THREE.BufferGeometry, mat: THREE.Material, y: number) => { const q = new THREE.Mesh(g, mat); q.position.y = y; q.castShadow = q.receiveShadow = true; to.add(q); return q; }, y0 = PARTS.bell + PARTS.tail, mid = y0 + PARTS.tube;
   // each half turns about its own middle when the rocket breaks up
   aft.position.y = 0.5 * mid; fore.position.y = mid + 0.5 * (long - mid); put(aft, GEO.bell, steel, -0.5 * mid); put(aft, GEO.tail, coat.tail, PARTS.bell - 0.5 * mid).rotation.y = Math.PI; put(aft, GEO.aft, coat.body, y0 + 0.5 * PARTS.tube - 0.5 * mid).rotation.y = Math.PI; put(aft, GEO.ring, band, mid - 0.5 * mid);
   put(fore, GEO.fore, coat.body, 0.5 * PARTS.tube - 0.5 * (long - mid)).rotation.y = Math.PI; put(fore, GEO.nose[shape.nose], coat.nose, PARTS.tube - 0.5 * (long - mid)).rotation.y = Math.PI;
   const all = finAngles(shape.fins); all.forEach((a, i) => { const own = i === all.length - 1, f = new THREE.Mesh(GEO.fin, coat.fins), at = new THREE.Group(); f.castShadow = f.receiveShadow = true; at.rotation.y = -(a + FINS_REST[shape.fins]); f.position.set(0.98 * RADIUS, PARTS.bell + 0.04 - (own ? 0 : 0.5 * mid), 0); at.add(f); (own ? loose : aft).add(at); }); // one fin is on its own: it is the one that flies off
   group.add(aft, fore, loose);
-  return { group, aft, fore, loose, long, start: STARTS[shape.igniter], home: { aft: aft.position.y, fore: fore.position.y }, repaint: coat.repaint, dispose() { coat.dispose(); steel.dispose(); band.dispose(); } };
+  return { group, aft, fore, loose, long, start: STARTS[shape.igniter], home: { aft: aft.position.y, fore: fore.position.y }, repaint: coat.repaint, coat, dispose() { coat.dispose(); steel.dispose(); band.dispose(); } };
 }
 
 /** One small thing to find on the pad, if the day has it: the seagull that will not move, or the hat on the rail. The player's own first, else the first in the row; never two. It is gone with the lift-off. */
@@ -190,7 +190,7 @@ export function showFlyoff(o: ShowHooks) {
     const air_ = day ? WIND[day.weather] : null, blow = () => (air_ ? air_.drift * pushes(day!.weather, tau) : 0), socks = day ? [makeSock(), makeSock()] : []; /* beside the row, one at each end */
     /** A gust takes a rocket: when, which way, how hard. Each rocket leans by its own gust, whether a caption tells of it or not. */ const kicks = day ? rows.flatMap((r, row) => (r.happened ?? []).filter((q) => q.t > 0 && (q.key === 'gust' || q.key === 'turn' || q.key === 'wobble')).map((q) => ({ row, at: SHOW.intro + shownOf(plan, q.t), soft: q.key === 'wobble', by: 0.7 + 6 * Math.abs(q.gain), blown: false }))) : [];
     const guest = day ? makeGuest(rows, order, own) : null; if (guest) scene.add(guest.group);
-    const birds = rows.map((r) => { const q = makeRocket(r.mark, r.name, r.body ?? PLAIN_BODY), flame = G.flame(motor); flame.mesh.rotation.z = -Math.PI / 2; flame.mesh.position.y = 0.03 - q.home.aft; q.aft.add(flame.mesh); scene.add(q.group); return { ...q, flame, emit: 0, dust: 0, lit: false, since: -1, y0: 0, lean: (rnd() < 0.5 ? -1 : 1) * (0.9 + 0.5 * rnd()), drift: g(0.7), x: 0, y: 0 }; });
+    const birds = rows.map((r) => { const q = makeRocket(r.mark, r.name, r.body ?? PLAIN_BODY, r.paint, st.low ? 768 : 1024), flame = G.flame(motor); flame.mesh.rotation.z = -Math.PI / 2; flame.mesh.position.y = 0.03 - q.home.aft; q.aft.add(flame.mesh); scene.add(q.group); return { ...q, flame, emit: 0, dust: 0, lit: false, since: -1, y0: 0, lean: (rnd() < 0.5 ? -1 : 1) * (0.9 + 0.5 * rnd()), drift: g(0.7), x: 0, y: 0 }; });
     void Promise.all(rows.map((r) => ready(fontsFor(r.name, r.mark)))).then(() => { if (!closed) for (const b of birds) b.repaint(); }); // letters are painted again when their font has come
     const xs_ = (side: 1 | -1) => MID_X + side * (((n - 1) / 2) * space + (side < 0 ? 1.15 : 0.75)); // the sleeve of the one on the left blows over the row, that of the other away from it
     const layout = () => {

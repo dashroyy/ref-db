@@ -2,14 +2,16 @@
 // What the parts do on race day is in src/lib/game/raceday.ts: here they are only drawn.
 //
 //   NOSES, noseAt, finAngles   the shapes, as shares of the radius of the body
-//   drawRocket()               the large drawing: node, and set(body, mark, name, calm). Its skin is that of the film (rocketcoat.ts)
+//   drawRocket()               the large drawing: node, and set(body, mark, name, calm, paint). Its skin is that of the film (rocketskin.ts), laid round it by rocketview.ts
 //   partSign(part, step)       the small picture on a key
-import { blend, type Mark } from '../lib/game/mark.ts';
+import type { Mark } from '../lib/game/mark.ts';
 import { PLAIN_BODY, type Body, type Fins, type Igniter, type Nose } from '../lib/game/raceday.ts';
 import { sayBody } from '../lib/game/raceshow.ts';
 import { h, svg } from './dom.ts';
 import { fontsFor, ready } from './logo.ts';
-import { BODY_LONG, skinOf, type Skin } from './rocketcoat.ts';
+import { readPaint, type Paint } from '../lib/game/rocketpaint.ts';
+import { skinOf, type Skin } from './rocketskin.ts';
+import { drawOn } from './rocketview.ts';
 
 /** A nose: its length in radii of the body, and how full it is: at a share u of its length it is (1 − u^a)^b of a radius thick. Round is half an egg, pointed a slim arch, and the needle nearly a cone. */
 export const NOSES: Record<Nose, { long: number; a: number; b: number }> = { round: { long: 1.5, a: 2, b: 0.5 }, pointed: { long: 4.3, a: 1.75, b: 0.8 }, needle: { long: 7.6, a: 1.12, b: 1.02 } };
@@ -32,29 +34,20 @@ export function partSign(v: Fins | Nose | Igniter): SVGElement {
 
 // ---- the large drawing ----
 /** The drawing, in its own units: how wide and high it is, the axis, the radius of the body, its length, the ground, and how far the fins stand out. */
-const W = 230, H = 400, X = 115, R = 21, LONG = BODY_LONG * R, GROUND_Y = 374, SPAN = 27, TAU = 2 * Math.PI, TURNS = 0.34;
+const W = 230, H = 400, X = 115, R = 21, GROUND_Y = 374, TURNS = 0.34;
 /** How the start looks: how high the rocket is over its plate at this moment, how long and wide the flame is, and how much smoke there is. */
 const STARTS: Record<Igniter, { lift: number; flame: number; wide: number; smoke: number }> = { gentle: { lift: 9, flame: 19, wide: 7, smoke: 0.5 }, standard: { lift: 20, flame: 36, wide: 9, smoke: 0.85 }, punchy: { lift: 38, flame: 66, wide: 12, smoke: 1.35 } };
 const share = (v: number) => Math.max(0, Math.min(1, v));
 export function drawRocket() {
   const e = h('canvas', { className: 'fo-big', role: 'img' }), g = e.getContext('2d')!, back = document.createElement('canvas'); let k = 2; // k: dots for one unit
-  let body: Body = PLAIN_BODY, want = '', skin: Skin | null = null, still = true, running = false, seen = true, was = 0, clock = 0; // `want`: whose skin it is
+  let body: Body = PLAIN_BODY, want = '', skin: Skin | null = null, coat: Paint | null = null, still = true, running = false, seen = true, was = 0, clock = 0; // `want`: whose skin it is
   const goal = () => { const n = NOSES[body.nose], s = STARTS[body.igniter]; return { long: n.long, a: n.a, b: n.b, span: 1, ...s, flash: 0 }; }; let now = goal();
-  const fill = (d: string | Path2D, c: string | CanvasGradient) => { g.fillStyle = c; g.fill(typeof d === 'string' ? new Path2D(d) : d); }, across = (stops: [number, string][]) => { const q = g.createLinearGradient(X - R, 0, X + R, 0); for (const [o, c] of stops) q.addColorStop(o, c); return q; };
-  /** The light from the left, on everything that is round. */
-  const ROUND: [number, string][] = [[0, 'rgba(8,12,18,0.5)'], [0.14, 'rgba(8,12,18,0.16)'], [0.27, 'rgba(255,255,255,0.32)'], [0.4, 'rgba(255,255,255,0.06)'], [0.62, 'rgba(8,12,18,0.12)'], [0.86, 'rgba(8,12,18,0.42)'], [1, 'rgba(8,12,18,0.62)']];
+  const fill = (d: string, c: string | CanvasGradient) => { g.fillStyle = c; g.fill(new Path2D(d)); };
   /** What stands still behind the rocket: the evening sky, a line of wood, the apron, the rail on its plate. Painted once for a size. */
   const ground = () => { back.width = e.width; back.height = e.height; const q = back.getContext('2d')!; q.scale(k, k); const sky = q.createLinearGradient(0, 0, 0, GROUND_Y); for (const [o, c] of [[0, '#101823'], [0.55, '#20364f'], [1, '#587a96']] as const) sky.addColorStop(o, c); q.fillStyle = sky; q.fillRect(0, 0, W, H); q.fillStyle = '#1d2b33'; q.beginPath(); q.moveTo(0, GROUND_Y); for (let x = 0; x <= W; x += 2) q.lineTo(x, GROUND_Y - 11 - 3 * Math.sin(0.09 * x) - 2 * Math.sin(0.31 * x + 1) - 1.3 * Math.sin(1.7 * x)); q.lineTo(W, GROUND_Y); q.fill(); const land = q.createLinearGradient(0, GROUND_Y - 5, 0, H); land.addColorStop(0, '#39403f'); land.addColorStop(1, '#1a1e1f'); q.fillStyle = land; q.fillRect(0, GROUND_Y - 5, W, H);
     q.fillStyle = '#7f878d'; q.fillRect(X - 2.5, 10, 5, GROUND_Y - 10); q.fillStyle = 'rgba(255,255,255,0.28)'; q.fillRect(X - 2.5, 10, 1.4, GROUND_Y - 10); q.strokeStyle = 'rgba(15,18,20,0.45)'; q.lineWidth = 0.7; q.beginPath(); for (let y = 22; y < GROUND_Y; y += 14) { q.moveTo(X - 2.5, y); q.lineTo(X + 2.5, y); } q.stroke(); q.fillStyle = '#596167'; q.beginPath(); q.moveTo(X - 46, GROUND_Y); q.lineTo(X + 46, GROUND_Y); q.lineTo(X + 54, GROUND_Y + 7); q.lineTo(X - 54, GROUND_Y + 7); q.fill(); q.fillStyle = '#32383c'; q.fillRect(X - 54, GROUND_Y + 7, 108, 3); };
-  const fins = (turn: number, front: boolean, y: number) => { for (const { c, z } of finAngles(body.fins).map((a) => ({ c: Math.cos(a + turn), z: Math.sin(a + turn) })).filter((q) => q.z > 0 === front).sort((p, q) => p.z - q.z)) { // z: towards the eye
-    const s = SPAN * now.span, x0 = X + R * 0.97 * c, x1 = X + (R + s) * c, w = 1.1 * Math.abs(z) + 0.55, side = c < 0 ? -1 : 1, lit = 0.5 - 0.3 * c + 0.28 * z, tone = lit > 0.6 ? blend(skin!.fins, '#ffffff', 0.45 * (lit - 0.6)) : blend(skin!.fins, '#0b0f14', 0.95 * (0.6 - lit)), P = (x: number, yy: number) => `${x.toFixed(2)} ${(y + yy).toFixed(2)}`;
-    fill(`M${P(x0 - side * w, -58)}L${P(x1 - side * w, -17)}L${P(x1 + side * w, -16)}L${P(x1 + side * w, 10)}L${P(x1 - side * w, 10)}L${P(x0 - side * w, -3)}z`, tone); g.strokeStyle = 'rgba(8,12,18,0.35)'; g.lineWidth = 0.5; g.stroke(new Path2D(`M${P(x0 - side * w, -58)}L${P(x1 - side * w, -17)}L${P(x1 - side * w, 10)}L${P(x0 - side * w, -3)}`)); } };
-  /** The rocket itself: what is behind the body, the body with its skin laid round it, the nose, what is in front. `spin`: how far it has turned, rad. `y`: the foot of its body. */
-  const rocket = (spin: number, y: number) => {
-    const turn = FINS_REST[body.fins] + spin, top = y - LONG, L = R * now.long; fins(turn, false, y); fill(`M${X - 9} ${y + 3}h18l3 9h-24z`, across([[0.2, '#15181b'], [0.42, '#8b949b'], [0.8, '#1b1f22']])); fill(`M${X - R} ${y}h${2 * R}l-6 7h${12 - 2 * R}z`, skin!.tail); fill(`M${X - R} ${y}h${2 * R}l-6 7h${12 - 2 * R}z`, across(ROUND));
-    const dots = Math.max(24, Math.round(2 * R * k)), { width: sw, height: sh } = skin!.body; for (let i = 0; i < dots; i++) { const a0 = Math.asin(-1 + (2 * i) / dots), a1 = Math.asin(-1 + (2 * (i + 1)) / dots), u = (((0.5 + (a0 + spin) / TAU) % 1) + 1) % 1, wide = Math.max(1, ((a1 - a0) / TAU) * sw); g.drawImage(skin!.body, Math.min(u * sw, sw - 1), 0, Math.min(wide, sw - u * sw) || 1, sh, X - R + (2 * R * i) / dots, top, (2 * R) / dots + 0.35 / k, LONG); } // strip by strip: a strip at the edge holds more of the way round than one in the middle
-    fill(`M${X - R} ${top}h${2 * R}v${LONG}h${-2 * R}z`, across(ROUND)); const d = new Path2D(noseD(now, X, top, R, L)); fill(d, skin!.nose); fill(d, across(ROUND)); g.strokeStyle = 'rgba(8,12,18,0.45)'; g.lineWidth = 0.8; g.stroke(new Path2D(`M${X - R} ${top}h${2 * R}`)); fins(turn, true, y);
-  };
+  /** The rocket itself. `spin`: how far it has turned, rad. `y`: the foot of its body. */
+  const rocket = (spin: number, y: number) => drawOn(g, skin!, { x: X, y, R, spin, fins: finAngles(body.fins).map((a) => a + FINS_REST[body.fins]), span: now.span, nose: { long: now.long, at: (u) => noseAt(now, u) }, dots: k, finish: coat!.finish });
   const paint = () => {
     if (!skin || !e.width) return; const t = still ? 0 : clock, spin = TURNS * t, y = GROUND_Y - 9 - now.lift - (still ? 0 : 0.7 * Math.sin(2.1 * t)), flick = still ? 1 : 1 + 0.07 * Math.sin(31 * t) + 0.05 * Math.sin(47 * t + 1); // y: the foot of the body
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(back, 0, 0); g.setTransform(k, 0, 0, k, 0, 0);
@@ -72,8 +65,8 @@ export function drawRocket() {
   const run = () => { if (still || running || !seen || document.hidden || !e.isConnected) return; running = true; was = 0; requestAnimationFrame(beat); };
   const size = () => { const w = e.clientWidth, hh = e.clientHeight; if (!w || !hh) return; const d = Math.min(3, devicePixelRatio || 1), W_ = Math.round(w * d), H_ = Math.round(w * d * H / W); if (e.width !== W_ || e.height !== H_) { e.width = W_; e.height = H_; k = W_ / W; ground(); paint(); } };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { size(); run(); }).observe(e); if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((q) => { seen = q[q.length - 1].isIntersecting; run(); }).observe(e); document.addEventListener('visibilitychange', () => { if (e.isConnected) run(); });
-  return { node: e, /** What it shows from now on. A new part grows in its place; with less movement it is there at once, and nothing turns. */ set(b: Body, m: Mark, name: string, calm: boolean) {
-    const next = `${JSON.stringify(m)}|${name}`, other = b.fins !== body.fins, kick = b.igniter !== body.igniter; body = b; still = calm;
-    if (next !== want) { want = next; skin = skinOf(m, name); void ready(fontsFor(name, m))?.then(() => { if (want === next) { skin = skinOf(m, name); paint(); } }); } // letters are painted again when their font has come
+  return { node: e, /** What it shows from now on. A new part grows in its place; with less movement it is there at once, and nothing turns. */ set(b: Body, m: Mark, name: string, calm: boolean, code?: string) {
+    const next = `${JSON.stringify(m)}|${name}|${code ?? ''}|${b.nose}`, other = b.fins !== body.fins, kick = b.igniter !== body.igniter; body = b; still = calm;
+    if (next !== want) { want = next; coat = readPaint(code, m); const make = () => { skin = skinOf({ mark: m, name, paint: coat!, nose: NOSES[b.nose].long }, 'eye', Math.min(1024, Math.max(512, Math.round(7 * R * k)))); }; size(); make(); void ready(fontsFor(name, m))?.then(() => { if (want === next) { make(); paint(); } }); } // letters are painted again when their font has come
     if (still) now = goal(); else { if (other) now.span = 0.2; if (kick) now.flash = { gentle: 0, standard: 0.35, punchy: 1 }[b.igniter]; } e.setAttribute('aria-label', `Your rocket from the side: ${sayBody(b)}`); size(); paint(); run(); } };
 }
