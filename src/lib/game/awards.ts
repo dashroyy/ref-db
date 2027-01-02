@@ -28,6 +28,7 @@ import { LESSONS } from './lessons.ts';
 import { makeOf, type RouteKey } from './make.ts';
 import type { FillKey, ShapeKey } from './mark.ts';
 import { MISSIONS, SPECIALS } from './missions.ts';
+import { opensFinish, opensPattern } from './rocketpaint.ts';
 import type { Score } from './score.ts';
 import { ARTS, type ArtKey } from './signs.ts';
 import { HALLS, WORKSHOP_KEY, machineOf, newWorkshop, ownedOf, readWorkshop, type Workshop } from './workshop.ts';
@@ -63,12 +64,12 @@ export const GROUPS = { first: 'First steps', engineering: 'Engineering', campai
 export type GroupKey = keyof typeof GROUPS;
 /** How a patch looks: a frame and a symbol of the logo maker (mark.ts, signs.ts), and at most two words on its ribbon. `thread`: another colour than that of its group, #rrggbb. `size`, `dy`: the symbol in per cent, and how far it is moved, in 36ths. */
 export interface Patch { shape: ShapeKey; art: ArtKey; words: string; fill?: FillKey; thread?: string; size?: number; dy?: number; turn?: number }
-/** A thing for the look of a company that an achievement opens: a pair of colours, a symbol, or something that goes round the frame, for the logo maker. Those of the weekly fly-off have some (flyoff.ts). */
-export interface Opens { kind: 'colours' | 'symbol' | 'rim'; key: string; name: string }
+/** A thing for the look of a company that an achievement opens: a pair of colours, a symbol, or something that goes round the frame, for the logo maker (those of the weekly fly-off, flyoff.ts); a pattern or a finish for the paint of its rocket (rocketpaint.ts). */
+export interface Opens { kind: 'colours' | 'symbol' | 'rim' | 'pattern' | 'finish'; key: string; name: string }
 /** `name`: two to four words. `how`: one plain sentence. `hidden`: name, sentence and patch show only once it is earned. */
 export interface Award { key: string; name: string; how: string; group: GroupKey; patch: Patch; has(s: State): boolean; hidden?: true; opens?: Opens | readonly Opens[] }
 
-const done = (s: State, code: string) => s.career.done.some((r) => r.code === code), paid = (s: State, f: (m: Money) => boolean) => s.career.done.some((r) => !!r.money?.taken && f(r.money)), n = (s: State, what: string) => s.tally[what] ?? 0;
+const done = (s: State, code: string) => s.career.done.some((r) => r.code === code), steps = (s: State) => MISSIONS.filter((m) => done(s, m.code)).length, paid = (s: State, f: (m: Money) => boolean) => s.career.done.some((r) => !!r.money?.taken && f(r.money)), n = (s: State, what: string) => s.tally[what] ?? 0;
 /** GAME: the batch that has to come through whole, the points of a call, and how near a drawn charge has to come to the curve of the day. */
 export const WHOLE = 200, CALLED = 90, NEAR = 0.03;
 const a = (group: GroupKey, key: string, name: string, how: string, patch: Patch, has: (s: State) => boolean): Award => ({ key, name, how, group, patch, has });
@@ -80,10 +81,11 @@ const FIXED: Award[] = [
   a('first', 'lesson', 'Bench marks', 'Finish a lesson at the bench.', { shape: 'home', art: 'bench', words: 'Lesson one' }, (s) => s.lessons.length > 0),
   a('first', 'silver', 'Silver lining', 'Score 60 points or more on a contract.', { shape: 'hex', art: 'star', words: '60 points', thread: '#c9d0d4' }, (s) => s.career.done.some((r) => r.medal !== 'bronze')),
 
-  a('engineering', 'gold', 'Gold standard', 'Score 80 points or more on a contract.', { shape: 'shield', art: 'crown', words: '80 points', thread: '#dfb24a' }, (s) => s.career.done.some((r) => r.medal === 'gold' || r.medal === 'platinum')),
+  { ...a('engineering', 'gold', 'Gold standard', 'Score 80 points or more on a contract.', { shape: 'shield', art: 'crown', words: '80 points', thread: '#dfb24a' }, (s) => s.career.done.some((r) => r.medal === 'gold' || r.medal === 'platinum')), opens: opensPattern('sunburst') },
+  { ...a('engineering', 'platinum', 'Platinum standard', 'Win a platinum medal on a contract.', { shape: 'nose', art: 'shock', words: '94 points', thread: '#dfe6ea' }, (s) => s.career.done.some((r) => r.medal === 'platinum')), opens: opensFinish('chrome') },
   a('engineering', 'twice', 'Twice as strong', 'Deliver a motor that can hold 2.0 × its highest pressure and is lighter than the rival’s.', { shape: 'diamond', art: 'feather', words: '2.0 ×' }, (s) => n(s, 'twice-light') > 0),
   a('engineering', 'weathers', 'All weathers', 'Deliver a motor that meets every line at −40 and +60 °C.', { shape: 'disc', art: 'mountains', words: '−40 +60' }, (s) => n(s, 'cold-hot') > 0 || MISSIONS.some((m) => wide(m.order) && done(s, m.code))),
-  a('engineering', 'clean', 'Not one lost', `Deliver a large batch, of ${WHOLE} or more, without losing a motor.`, { shape: 'bolt', art: 'flange', words: `All ${WHOLE}` }, (s) => paid(s, (m) => m.qty >= WHOLE && m.lost === 0)),
+  { ...a('engineering', 'clean', 'Not one lost', `Deliver a large batch, of ${WHOLE} or more, without losing a motor.`, { shape: 'bolt', art: 'flange', words: `All ${WHOLE}` }, (s) => paid(s, (m) => m.qty >= WHOLE && m.lost === 0)), opens: opensFinish('copper') },
   a('engineering', 'sweep', 'Clean sweep', 'Beat the rival on weight, cost, days and failures in one contract.', { shape: 'crest', art: 'diamonds', words: 'All four' }, (s) => n(s, 'all-four') > 0),
   a('engineering', 'called', 'Called it', `Score ${CALLED} points or more with your call of a firing.`, { shape: 'gear', art: 'gauge', words: 'Called it' }, (s) => n(s, 'called') > 0),
   a('engineering', 'cause', 'Case closed', 'Lose a motor, and name the cause before the report does.', { shape: 'round', art: 'beetle', words: 'Bug found' }, (s) => s.right > 0),
@@ -92,11 +94,15 @@ const FIXED: Award[] = [
   a('engineering', 'curve', 'Steady hand', `Draw a charge that follows the curve of the day within ${Math.round(100 * NEAR)}%.`, { shape: 'arch', art: 'curve', words: `Within ${Math.round(100 * NEAR)}%` }, (s) => s.near < NEAR),
   a('engineering', 'study', 'Homework done', 'Run a study of your motor to its end.', { shape: 'home', art: 'atom', words: 'Study' }, (s) => n(s, 'study') > 0),
   // level 4, for experts (orders.ts, score.ts): to be there, and to win gold where one lost motor costs it. Platinum there is one of the hidden ones
-  a('engineering', 'expert', 'Among experts', 'Deliver a contract of level 4.', { shape: 'hex', art: 'compass', words: 'Level 4' }, (s) => s.career.done.some((r) => r.level === 4)),
+  { ...a('engineering', 'expert', 'Among experts', 'Deliver a contract of level 4.', { shape: 'hex', art: 'compass', words: 'Level 4' }, (s) => s.career.done.some((r) => r.level === 4)), opens: opensPattern('flames') },
   a('engineering', 'expert-gold', 'Hard-won gold', 'Win gold on a contract of level 4.', { shape: 'octagon', art: 'keystone', words: 'Expert gold', thread: '#dfb24a' }, (s) => s.career.done.some((r) => r.level === 4 && (r.medal === 'gold' || r.medal === 'platinum'))),
 
   a('campaign', 'c-first', 'Day one', 'Deliver the first contract of the campaign.', { shape: 'flag', art: 'sunrise', words: 'Day one' }, (s) => done(s, MISSIONS[0].code)),
-  a('campaign', 'c-all', 'The full set', 'Deliver every contract of the campaign.', { shape: 'nose', art: 'rocket', words: 'Campaign' }, (s) => MISSIONS.every((m) => done(s, m.code))),
+  // three steps on the way: each opens a pattern for the paint of the rocket
+  { ...a('campaign', 'c-three', 'Three signed off', 'Deliver three contracts of the campaign.', { shape: 'disc', art: 'clover', words: 'Three done' }, (s) => steps(s) >= 3), opens: opensPattern('pins') },
+  { ...a('campaign', 'c-five', 'Past the middle', 'Deliver five contracts of the campaign.', { shape: 'hex', art: 'mullet', words: 'Five done' }, (s) => steps(s) >= 5), opens: opensPattern('chequers') },
+  { ...a('campaign', 'c-seven', 'Two to go', 'Deliver seven contracts of the campaign.', { shape: 'arch', art: 'tower', words: 'Seven done' }, (s) => steps(s) >= 7), opens: opensPattern('spiral') },
+  { ...a('campaign', 'c-all', 'The full set', 'Deliver every contract of the campaign.', { shape: 'nose', art: 'rocket', words: 'Campaign' }, (s) => MISSIONS.every((m) => done(s, m.code))), opens: opensFinish('gold') },
   a('campaign', 'special', 'Just in time', 'Deliver a special contract.', { shape: 'speed', art: 'lightning', words: 'In time' }, (s) => SPECIALS.some((q) => done(s, q.code))),
   a('campaign', 'lessons', 'Top of the class', 'Finish every lesson at the bench.', { shape: 'shield', art: 'column', words: 'All lessons' }, (s) => LESSONS.every((l) => s.lessons.includes(l.key))),
 
@@ -118,8 +124,8 @@ const FIXED: Award[] = [
   a('range', 'back', 'Return to sender', 'Have a batch sent back by the customer.', { shape: 'diamond', art: 'parachute', words: 'Sent back' }, (s) => !!s.career.back?.length),
   a('range', 'guest', 'Looking over the fence', 'Watch the motor of another company at the range.', { shape: 'arch', art: 'swift', words: 'Visitor' }, (s) => n(s, 'guest') > 0),
   // the weekly fly-off (flyoff.ts): they are for the final of a week, never for a run "so far". The first three open something for the logo maker, and the winner the most
-  a('range', 'flown', 'Off the pad', 'Have a motor in the final of a weekly fly-off.', { shape: 'flag', art: 'delta', words: 'Flown' }, (s) => s.flyoff.finals > 0),
-  { ...a('range', 'podium', 'On the podium', 'Finish a weekly fly-off among the first three.', { shape: 'shield', art: 'rings', words: 'Top three', thread: '#c9d0d4' }, (s) => s.flyoff.best >= 1 && s.flyoff.best <= 3), opens: PODIUM_OPENS },
+  { ...a('range', 'flown', 'Off the pad', 'Have a motor in the final of a weekly fly-off.', { shape: 'flag', art: 'delta', words: 'Flown' }, (s) => s.flyoff.finals > 0), opens: opensFinish('metallic') },
+  { ...a('range', 'podium', 'On the podium', 'Finish a weekly fly-off among the first three.', { shape: 'shield', art: 'rings', words: 'Top three', thread: '#c9d0d4' }, (s) => s.flyoff.best >= 1 && s.flyoff.best <= 3), opens: [...PODIUM_OPENS, opensPattern('dazzle')] },
   { ...a('range', 'champion', 'Highest of all', 'Win a weekly fly-off.', { shape: 'crest', art: 'summit', words: 'Champion', thread: '#dfb24a' }, (s) => s.flyoff.best === 1), opens: WINNER_OPENS },
 ];
 /** Three that are hidden although no easter egg stands behind them. Two because the 3D-print files are for those who find their window, and an achievement that named them would give them away; and platinum at level 4. They have the cloth and the thread of the hidden ones. */
@@ -175,6 +181,8 @@ export const sayHeld = (held: number, of: number) => `Achievements, ${held} of $
 export const sayDay = (h: Held) => { const d = new Date(`${h.day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); return h.early ? `Before ${d}` : d; };
 /** What the held ones open for the look of a company. */
 export const opensOf = (held: readonly Held[], all: readonly Award[] = AWARDS): Opens[] => all.flatMap((q) => (q.opens && held.some((h) => h.key === q.key) ? [q.opens].flat() : []));
+/** What an achievement opens, in words: ["for the logo maker: …", "for the paint of your rocket: …"]. `names`: as they are, or in small letters. */
+export const opensSays = (a: Pick<Award, 'opens'>): { where: 'in the logo maker' | 'for the paint of your rocket'; names: string }[] => { const all = a.opens ? [a.opens].flat() : [], paint = (o: Opens) => o.kind === 'pattern' || o.kind === 'finish', of = (q: Opens[]) => q.map((o) => o.name.toLowerCase()).join(', '); return ([['in the logo maker', all.filter((o) => !paint(o))], ['for the paint of your rocket', all.filter(paint)]] as const).flatMap(([where, q]) => (q.length ? [{ where, names: of(q) }] : [])); };
 /** The achievement that opens a thing, for the sentence beside its lock. */
 export const openedBy = (kind: Opens['kind'], key: string, all: readonly Award[] = AWARDS): Award | undefined => all.find((q) => q.opens && [q.opens].flat().some((o) => o.kind === kind && o.key === key));
 
@@ -195,9 +203,9 @@ export const COUNTS = ['fired', 'lost', 'night', 'dusk', 'day', 'rain', 'infrare
 
 /** A notice: the patches that it shows, a name and a sentence. */
 export interface Note { of: Award[]; name: string; say: string }
-/** The notices of a look. Earlier work gets ONE for all of it, however much it is, with a patch of up to three of its groups. After that each new achievement has its own. */
+/** The notices of a look. Earlier work gets ONE for all of it, however much it is, with a patch of up to three of its groups. After that each new achievement has its own, and it says what it opens. */
 export function notesOf(g: { fresh: Award[]; first: boolean }): Note[] {
-  if (!g.first) return g.fresh.map((q) => ({ of: [q], name: q.name, say: q.how })); const groups = new Map(g.fresh.map((q) => [q.group, q]));
+  if (!g.first) return g.fresh.map((q) => ({ of: [q], name: q.name, say: [q.how, ...opensSays(q).map((o) => `Opens ${o.names} ${o.where}.`)].join(' ') })); const groups = new Map(g.fresh.map((q) => [q.group, q]));
   return g.fresh.length ? [{ of: [...groups.values()].slice(0, 3), name: sayEarly(g.fresh.length), say: 'For what you did before. They are under Contracts, on the page Company.' }] : [];
 }
 /** How many notices are on the screen at most, and how long one stays, s. */
