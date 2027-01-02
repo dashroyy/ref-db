@@ -1,0 +1,83 @@
+---
+// The front end of the same motor, closed in six ways, and its end ring in four forms: half sections to scale, one card each, so that they stack on a phone. The outlines and the masses are those of src/lib/fronts.ts,
+// which takes its sizes from src/lib/closures.ts. show: 'fronts' or 'rings'.
+import DrawDefs from './DrawDefs.astro';
+import { path } from '../lib/draw';
+import { FRONTS, RINGS, frontMass, frontOf, frontSpan, type Part, type Pt } from '../lib/fronts';
+
+interface Props { show: 'fronts' | 'rings' }
+const { show } = Astro.props;
+const mix = (c: string, k: number) => `color-mix(in srgb, var(--rd-${c}) ${k}%, var(--rd-panel))`;
+const FILL: Record<Part, string> = { case: mix('steel', 78), closure: 'color-mix(in srgb, var(--rd-steel) 36%, var(--rd-panel2))', hold: mix('warn', 82), plug: mix('ok', 34), insulation: 'var(--rd-insul)', propellant: 'var(--rd-propellant)', gap: 'var(--rd-panel2)' };
+const KEY: [string, string][] = [['case', 'case'], ['closure', 'closure'], ['hold', 'what holds the closure'], ['plug', 'plug of the igniter port'], ['insulation', 'insulation'], ['propellant', 'propellant']];
+type Label = [text: string, x: number, r: number, toX: number, toR: number];
+interface Card { key: string; name: string; why: string; price: string; labels: Label[] }
+const fronts: Card[] = [
+  { key: 'dome', name: 'Dome in one piece', why: 'The lowest mass at each size, and no joint that can open.', price: 'All parts go in and come out at the aft end.', labels: [['dome', -62, 103, -26, 85], ['rim of the port', -86, 70, -50, 33], ['plug', -86, 52, -57, 24]] },
+  { key: 'flat', name: 'Flat end in one piece', why: 'The shortest front, from one piece of bar. For small motors.', price: 'The plate bends, so it is thick and heavy.', labels: [['thick corner', -86, 108, 0, 104], ['round inside corner', -86, 92, 2, 92.5], ['plug', -86, 42, -16, 26]] },
+  { key: 'ring', name: 'Lock ring', why: 'It opens quickly and leaves the full bore open.', price: 'A groove in the case. The closure moves a little before it is tight.', labels: [['joint ring', -86, 112, -30, 101.6], ['lock ring', -86, 96, -25, 96], ['two O-rings', -86, 80, -14, 96.3], ['flat closure', -86, 60, -14, 60]] },
+  { key: 'thread', name: 'Thread', why: 'The fewest parts. Cheap on a small diameter.', price: 'A large thread is difficult to cut, and it can seize.', labels: [['joint ring', -86, 112, -18, 102], ['thread', -86, 96, -20, 98.4], ['hole for the spanner', -86, 80, -20, 70]] },
+  { key: 'pins', name: 'Radial pins', why: 'Slim on the outside at each size.', price: 'Many holes, drilled through the two parts together.', labels: [['joint ring', -86, 112, -47, 101], ['pin', -86, 78, -37, 94], ['closure skirt', -86, 62, -45, 92]] },
+  { key: 'bolts', name: 'Bolted flange', why: 'It opens many times, and its seal is in a flat face.', price: 'The widest and a heavy joint, with many bolts.', labels: [['bolt', -86, 112, -26, 109], ['flange', -86, 98, -19, 104], ['O-ring', 14, 76, -12, 101], ['dished closure', -86, 82, -42, 82]] },
+];
+const rings: Card[] = [
+  { key: 'outside', name: 'Ring on the outside', why: 'The bore stays open, and the pull goes straight to the lock ring.', price: 'The motor is wider at this end.', labels: [] },
+  { key: 'inside', name: 'Ring on the inside', why: 'The outside stays smooth, for a tight airframe.', price: 'The bore is narrower. The pull makes a step, so the run-out is long.', labels: [] },
+  { key: 'both', name: 'Ring on both sides', why: 'A small step on each face, and the lowest stress in the wall.', price: 'Two faces to machine, and a little of the bore is lost.', labels: [] },
+  { key: 'skirt', name: 'Ring with a skirt (Y-ring)', why: 'The skirt carries the thrust and the vehicle. The closure carries only the pressure.', price: 'More metal, and one more weld or cut.', labels: [] },
+];
+const v = show === 'fronts' ? { x0: -89, x1: 36, r0: 0, r1: 121, k: 2.7 } : { x0: -44, x1: 44, r0: 86, r1: 109, k: 3.9 };
+const X = (x: number) => (x - v.x0) * v.k, Y = (r: number) => (v.r1 - r) * v.k, w = Math.round((v.x1 - v.x0) * v.k), h = Math.round((v.r1 - v.r0) * v.k), at = (o: Pt[], close = true) => path(o.map(([x, r]) => [X(x), Y(r)]), close);
+const cards = (show === 'fronts' ? fronts : rings).map((c) => { const f = show === 'fronts' ? frontOf(c.key) : null, g = f ? null : RINGS.find((q) => q.key === c.key)!; return { ...c, shapes: (f ?? g!).shapes, seals: (f ?? g!).seals, line: g && c.key !== 'skirt' ? g.line : null, data: f ? `${frontMass(f).toFixed(1)} kg · ${frontSpan(f).length.toFixed(0)} mm in front of the tube · ⌀${frontSpan(f).width.toFixed(0)} mm` : '' }; });
+const id = show === 'fronts' ? 'fe' : 'er';
+---
+
+<figure class="viz front-ends">
+  <p class="viz-title">{show === 'fronts' ? 'Six ways to close the front of the same motor' : 'The joint ring in four forms'}</p>
+  <p class="fe-key">{KEY.slice(0, show === 'fronts' ? 6 : 3).map(([k, t]) => <span><i style={`background:${FILL[k as Part]}`}></i>{t}</span>)}<span><i class="o"></i>O-ring</span>{show === 'rings' && <span><i class="l"></i>line of the pull</span>}</p>
+  <div class:list={['fe-grid', show]}>
+    {cards.map((c, n) => (
+      <div class="fe-card">
+        <p class="fe-name">{c.name}</p>
+        <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${c.name}, half section. ${c.why} ${c.price}`}>
+          <DrawDefs id={`${id}${n}`} />
+          <rect width={w} height={h} fill="var(--rd-panel2)"></rect>
+          {c.shapes.map((s) => (
+            <Fragment>
+              <path d={at(s.o)} fill={FILL[s.part]} stroke="var(--rd-ink)" stroke-opacity={s.part === 'propellant' || s.part === 'insulation' ? 0.25 : 0.55} stroke-width="0.9" stroke-linejoin="round"></path>
+              {(s.part === 'case' || s.part === 'closure') && <path d={at(s.o)} fill={`url(#${id}${n}-${s.part === 'case' ? 'cut' : 'cut2'})`}></path>}
+            </Fragment>
+          ))}
+          {c.seals.map(([x, r, q]) => <circle cx={X(x)} cy={Y(r)} r={q * v.k} fill="var(--rd-ink)"></circle>)}
+          {c.line && <g><path d={at(c.line, false)} fill="none" stroke="var(--rd-panel)" stroke-width="5" stroke-opacity="0.7"></path><path d={at(c.line, false)} fill="none" stroke="var(--rd-accent)" stroke-width="2.4"></path><circle cx={X(c.line[3][0])} cy={Y(c.line[3][1])} r="4" fill="var(--rd-accent)"></circle></g>}
+          {show === 'fronts' && (
+            <g font-size="13" fill="var(--rd-ink)">
+              {[10, 22].map((r) => <line x1={X(33)} x2={X(10)} y1={Y(r)} y2={Y(r)} stroke="var(--rd-hot)" stroke-width="2" marker-end={`url(#${id}${n}-hot)`}></line>)}
+              <text x={X(22)} y={Y(14.3)} text-anchor="middle">pressure</text>
+              <line x1="0" x2={w} y1={Y(0) - 0.8} y2={Y(0) - 0.8} stroke="var(--rd-muted)" stroke-dasharray="12 4 2 4"></line>
+              {c.labels.map(([t, x, r, tx, tr]) => <g><line x1={X(x) + (tx > x ? t.length * 5.8 + 7 : -4)} y1={Y(r) - 4} x2={X(tx)} y2={Y(tr)} stroke="var(--rd-ink)" stroke-width="0.9"></line><circle cx={X(tx)} cy={Y(tr)} r="2.4" stroke="var(--rd-panel)" stroke-width="0.8"></circle><text class="halo" x={X(x)} y={Y(r)}>{t}</text></g>)}
+            </g>
+          )}
+        </svg>
+        <p><b>Gives:</b> {c.why}</p>
+        <p><b>Costs:</b> {c.price}</p>
+        {c.data && <p class="fe-data">{c.data}</p>}
+      </div>
+    ))}
+  </div>
+  <figcaption>{show === 'fronts'
+    ? 'Half sections to scale: a 200 mm steel case at a MEOP of 15 MPa, with a 7075 aluminium closure. The arrows are the pressure. The mass is that of the metal in front of the plain tube, with the port and its plug.'
+    : 'The wall only, at the bore, to scale: the same 200 mm case, with a ring that adds 3 mm of metal. Each has a closure on a lock ring. Where the red line makes a step, the pull bends the wall.'}</figcaption>
+</figure>
+
+<style>
+  .fe-key { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; margin: 0 0 0.7rem; font-size: 0.85rem; }
+  .fe-key span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .fe-key i { width: 0.85rem; height: 0.85rem; border: 1px solid color-mix(in srgb, var(--rd-ink) 45%, transparent); }
+  .fe-key i.o { background: var(--rd-ink); border-radius: 50%; } .fe-key i.l { height: 0; border: 0; border-top: 2.5px solid var(--rd-accent); }
+  .fe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 1.4rem 1.1rem; }
+  .fe-card { margin: 0; min-width: 0; } .fe-card p { margin: 0.3rem 0 0; font-size: 0.9rem; line-height: 1.4; }
+  .fe-card .fe-name { margin: 0 0 0.35rem; font-weight: 600; font-size: 1rem; }
+  .fe-card svg { font-family: var(--sl-font); display: block; width: 100%; height: auto; margin: 0; border: 1px solid var(--rd-line); }
+  .fe-card .fe-data { color: var(--rd-muted); font-variant-numeric: tabular-nums; }
+</style>

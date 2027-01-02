@@ -1,6 +1,6 @@
 ---
-// Closure joint sizing: lock ring, radial pins or a threaded closure, each check at MEOP and its margins at proof
-// (yield) and design burst (ultimate) with the fitting factor. Calculations live in src/lib/closures.ts (unit-tested);
+// Closure joint sizing: lock ring, radial pins or a threaded closure, or a flat end in one piece with the case, each check at MEOP and its margins at proof
+// (yield) and design burst (ultimate) with the fitting factor. The last tab is the end ring: what it does to the thin wall and to the seal. Calculations live in src/lib/closures.ts (unit-tested);
 // this file is UI only.
 import MaterialSelect from './MaterialSelect.astro';
 import { MATERIALS, DEFAULTS as D, type Material } from '../lib/materials';
@@ -8,14 +8,14 @@ import { MATERIALS, DEFAULTS as D, type Material } from '../lib/materials';
 const FAMILIES = ['steel', 'ss', 'ti', 'al', 'ni'];
 const metals = MATERIALS.filter((m) => FAMILIES.includes(m.family) && m.Ftu! > 0 && m.Fty! > 0)
   .sort((a, b) => b.Ftu! - a.Ftu!)
-  .map((m: Material) => ({ key: m.key, name: m.name, family: m.family, uts: m.Ftu!, yield: m.Fty!, nu: m.nu ?? 0.3 }));
+  .map((m: Material) => ({ key: m.key, name: m.name, family: m.family, uts: m.Ftu!, yield: m.Fty!, nu: m.nu ?? 0.3, E: m.E ?? 200000 }));
 const key = (name: string, fallback: string) => metals.find((m) => m.name === name)?.key ?? fallback;
 const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)', D.caseSteel), pin: D.boltSteel, case: D.caseSteel };
 ---
 
 <div class="calc clcalc" data-clcalc data-keys={JSON.stringify(K)}>
   <div class="calc-head">
-    <span>Closure joint: lock ring, radial pins or thread</span>
+    <span>Closure joint, flat end and end ring</span>
     <span class="head-btns">
       <button type="button" class="chip" data-load-example>Load worked example</button>
       <button type="button" class="chip" data-share>Copy link to these inputs</button>
@@ -25,6 +25,8 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
     <button type="button" role="tab" class="chip" data-tab="ring" aria-selected="true">Lock ring</button>
     <button type="button" role="tab" class="chip" data-tab="pins" aria-selected="false">Radial pins</button>
     <button type="button" role="tab" class="chip" data-tab="thread" aria-selected="false">Threaded</button>
+    <button type="button" role="tab" class="chip" data-tab="flat" aria-selected="false">Flat end</button>
+    <button type="button" role="tab" class="chip" data-tab="endring" aria-selected="false">End ring</button>
   </div>
   <div class="calc-body">
     <form data-form onsubmit="return false">
@@ -32,15 +34,15 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
         <legend>Load and case</legend>
         <div class="row2">
           <label>MEOP (MPa)<input name="p" type="number" min="0.1" step="any" value="10" /></label>
-          <label>Seal diameter (mm)<input name="ds" type="number" min="1" step="any" value="300" /></label>
-          <label data-bore>Case bore at the joint (mm)<input name="D" type="number" min="1" step="any" value="300" /></label>
-          <label>Joint ring wall (mm)<input name="t" type="number" min="0.1" step="any" value="16.5" /></label>
+          <label><span data-r="dsLab">Seal diameter (mm)</span><input name="ds" type="number" min="1" step="any" value="300" /></label>
+          <label data-for="ring pins">Case bore at the joint (mm)<input name="D" type="number" min="1" step="any" value="300" /></label>
+          <label data-for="ring pins thread">Joint ring wall (mm)<input name="t" type="number" min="0.1" step="any" value="16.5" /></label>
         </div>
         <label>Case material<MaterialSelect name="cm" list={metals} selected={K.case} /></label>
-        <label>Closure material<MaterialSelect name="km" list={metals} selected={K.closure} /></label>
-        <p class="hint">The pressure acts inside the seal: the end load is p·πd<sub>s</sub>²/4. The joint ring is the thick part of the case that carries the groove, the holes or the thread.</p>
+        <label data-for="ring pins thread">Closure material<MaterialSelect name="km" list={metals} selected={K.closure} /></label>
+        <p class="hint" data-for="ring pins thread">The pressure acts inside the seal: the end load is p·πd<sub>s</sub>²/4. The joint ring is the thick part of the case that carries the groove, the holes or the thread.</p>
       </fieldset>
-      <fieldset>
+      <fieldset data-for="ring pins thread">
         <legend>Closure plate (optional)</legend>
         <div class="row2">
           <label>Plate thickness (mm)<input name="tp" type="number" min="0.1" step="any" placeholder="blank = not checked" autocomplete="off" /></label>
@@ -50,14 +52,14 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
         </div>
         <p class="hint">A flat plate of the seal diameter under the full pressure, in the closure material. A plug held by a ring or by pins can turn at its edge: use simply supported unless the edge is truly built in.</p>
       </fieldset>
-      <fieldset>
+      <fieldset data-for="ring pins thread flat">
         <legend>Factors</legend>
         <div class="row2">
           <label>Proof factor<input name="pf" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
           <label>Burst factor<input name="bf" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
-          <label>Fitting factor<input name="ff" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
+          <label data-for="ring pins thread">Fitting factor<input name="ff" type="number" min="1" step="0.01" placeholder="your value" autocomplete="off" /></label>
         </div>
-        <p class="hint">Enter your programme's factors: they come from the governing requirement, not from this site. Proof is checked against yield and design burst against ultimate, both with the fitting factor.</p>
+        <p class="hint">Enter your programme's factors: they come from the governing requirement, not from this site. Proof is checked against yield and design burst against ultimate. A joint also gets the fitting factor.</p>
         <p class="hint example-note" data-example-note hidden></p>
       </fieldset>
       <fieldset data-panel="ring">
@@ -92,11 +94,33 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
         </div>
         <p class="hint">A 60° thread at its basic size. The case has the internal thread. For a threaded closure, the joint ring wall is measured from the thread major diameter. Seal diameter: use the seal on the pressure side of the thread.</p>
       </fieldset>
+      <fieldset data-panel="flat" hidden>
+        <legend>Flat end in one piece</legend>
+        <div class="row2">
+          <label>Thickness of the plate (mm)<input name="fp" type="number" min="0.1" step="any" value="12.5" /></label>
+          <label>Case wall at the corner (mm)<input name="fc" type="number" min="0.1" step="any" value="12.5" /></label>
+        </div>
+        <p class="hint">The case and the plate are one piece of the case material. The wall at the corner is the thick part, before the run-out to the thin wall.</p>
+      </fieldset>
+      <fieldset data-panel="endring" hidden>
+        <legend>End ring</legend>
+        <label>Where the ring is
+          <select name="rs"><option value="outside">Outside the case</option><option value="inside">Inside the case</option><option value="both">Half on each side</option></select>
+        </label>
+        <div class="row2">
+          <label>Thin case wall (mm)<input name="rt" type="number" min="0.1" step="any" value="1.4" /></label>
+          <label>Metal that the ring adds (mm)<input name="rr" type="number" min="0.1" step="any" value="4.5" /></label>
+          <label>Length of the full ring (mm)<input name="rl" type="number" min="1" step="any" value="35" /></label>
+          <label>Length of the run-out (mm)<input name="ro" type="number" min="0" step="any" value="14" /></label>
+          <label>Start of the ring to the seal (mm)<input name="rx" type="number" min="0.1" step="any" value="10" /></label>
+        </div>
+        <p class="hint">The run-out is the taper from the full ring to the thin wall. The closure pulls on the bore of the ring, as with a lock ring, a thread or pins.</p>
+      </fieldset>
     </form>
 
     <div class="cl-out">
       <dl class="readouts">
-        <div class="readout primary" data-gov><dt>Governing check</dt><dd data-r="gov">—</dd></div>
+        <div class="readout primary" data-gov><dt data-r="govLab">Governing check</dt><dd data-r="gov">—</dd></div>
         <div class="readout"><dt>End load at MEOP</dt><dd data-r="load">—</dd></div>
         <div class="readout"><dt data-r="xLab">Joint</dt><dd data-r="x">—</dd></div>
       </dl>
@@ -107,9 +131,10 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
   <div class="calc-foot">
     Hand checks for early sizing. Shear allowables are 0.6·F<sub>tu</sub> and 0.577·F<sub>ty</sub>; pin bearing uses the
     usual ratios of MMPDS bearing to tensile values for the edge distance; flat bearing of a ring uses F<sub>ty</sub> and
-    F<sub>tu</sub>. The net section takes the gas pressure at the joint, which is conservative. It does not include
+    F<sub>tu</sub>. The net section takes the gas pressure at the joint, which is conservative. The checks do not include
     stress concentration, fatigue, the uneven load share between pins or threads, pin bending, ring rotation, or
-    temperature. The closure plate is checked only as a flat plate, when you enter its thickness. Use your programme's
+    temperature. The closure plate is checked only as a flat plate, when you enter its thickness. The end ring is
+    a beam model with a sharp step: it gives no margin. Use your programme's
     allowables and a detailed analysis for the design.
   </div>
   <script type="application/json" data-mats set:html={JSON.stringify(Object.fromEntries(metals.map((m) => [m.key, m])))}></script>
@@ -129,7 +154,7 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
 </style>
 
 <script>
-  import { lockRing, radialPins, threadedClosure, closurePlate, margins, type Check } from '../lib/closures';
+  import { lockRing, radialPins, threadedClosure, closurePlate, flatEnd, flatEndThickness, endRing, margins, type Check, type RingSide } from '../lib/closures';
   import { readFactor, awaitingMessage, wireWorkedExample } from '../lib/factors';
 
   const f = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -143,7 +168,8 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
     const num = (n: string) => +field(n).value;
     const r = (k: string) => root.querySelector<HTMLElement>(`[data-r="${k}"]`)!;
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
-    let mode = 'ring';
+    const asked = (() => { try { return new URLSearchParams(location.search).get('tab') ?? ''; } catch { return ''; } })();
+    let mode = root.querySelector(`[data-tab="${CSS.escape(asked)}"]`) ? asked : 'ring';
 
     try { for (const [k, v] of new URLSearchParams(location.search)) { const el = field(k); if (el) el.value = v; } } catch {}
 
@@ -153,17 +179,21 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
 
     function run() {
       const notes: [string, string][] = [];
-      $('[data-bore]').hidden = mode === 'thread';
+      root.querySelectorAll<HTMLElement>('[data-for]').forEach((el) => (el.hidden = !el.dataset.for!.split(' ').includes(mode)));
+      const alone = mode === 'flat' || mode === 'endring';
+      r('govLab').textContent = mode === 'endring' ? 'Stress in the wall at the ring' : 'Governing check';
+      r('dsLab').textContent = alone ? 'Case bore (mm)' : 'Seal diameter (mm)';
       const p = num('p'), ds = num('ds'), D = num('D'), t = num('t');
       const base = { ds, D, t, caseMat: mat('cm'), closureMat: mat('km') };
-      const fac = { proof: readFactor(field('pf').value), burst: readFactor(field('bf').value), fitting: readFactor(field('ff').value) };
+      const fac = { proof: readFactor(field('pf').value), burst: readFactor(field('bf').value), fitting: mode === 'flat' ? 1 : readFactor(field('ff').value) }; // an end in one piece has no fitting
       const blank = () => { $('[data-table]').innerHTML = ''; r('gov').textContent = '—'; r('load').textContent = '—'; $('[data-gov]').className = 'readout primary'; };
-      if (!(p > 0 && ds > 0 && t > 0 && (mode === 'thread' || D > 0))) {
+      if (!(p > 0 && ds > 0 && (alone || (t > 0 && (mode === 'thread' || D > 0))))) {
         blank(); r('x').textContent = '—';
-        $('[data-notes]').innerHTML = '<li class="bad">Enter the MEOP, the seal diameter and the joint ring wall.</li>';
+        $('[data-notes]').innerHTML = `<li class="bad">Enter the MEOP${alone ? ' and the case bore' : ', the seal diameter and the joint ring wall'}.</li>`;
         return;
       }
-      const tpRaw = field('tp').value.trim(), tp = +tpRaw;
+      if (mode === 'endring') return ringTab(p, ds);
+      const tpRaw = alone ? '' : field('tp').value.trim(), tp = +tpRaw;
       if (tpRaw !== '' && !(tp > 0)) {
         blank(); r('x').textContent = '—';
         $('[data-notes]').innerHTML = '<li class="bad">The closure plate thickness must be above zero, or blank.</li>';
@@ -186,6 +216,13 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
         if (x.pitch < 3 * num('d')) notes.push(['warn', `The pins are ${f(x.pitch / num('d'), 1)} diameters apart. Below about 3 d the ligaments between the holes get small and the holes interact.`]);
         if (num('e') / num('d') < 1.5 || num('e2') / num('d') < 1.5) notes.push(['warn', 'An edge distance below 1.5 d: the bearing allowables are not valid there, and shear-out becomes likely. Aim for 2 d.']);
         notes.push(['', 'All the pins share the load only if they all touch at once. The first pin to touch carries more: drill the case and the skirt together, and use close-fitting pins. Pin bending is not included: keep the fit tight and the gap between the parts small.']);
+      } else if (mode === 'flat') {
+        const x = flatEnd({ ds, tc: num('fc'), tp: num('fp'), mat: base.caseMat }), k = fac.burst !== null && fac.fitting !== null ? fac.burst * fac.fitting : null;
+        res = { ...x, P: (Math.PI * ds * ds) / 4 };
+        r('xLab').textContent = 'Flat end';
+        r('x').innerHTML = `${f(num('fp'), 1)} mm <small>plate, and ${f(num('fc'), 1)} mm of case at the corner${k === null ? '' : ` · ${f(flatEndThickness(p * k, ds, base.caseMat.uts), 1)} mm in both is just sufficient at design burst`}</small>`;
+        if (x.valid && num('fp') > 0 && x.a / num('fp') < 5) notes.push(['warn', 'This plate is thicker than a fifth of its radius. The formulas are for thin plates and walls.']);
+        notes.push(['', 'The stress in the inside corner has a local peak that is not in this table. Give the corner a large radius, and check it by FEA for fatigue and for a brittle metal. A hole for a port takes metal from the centre of the plate: the thick rim of the port must replace it.']);
       } else {
         const x = threadedClosure({ ds, t, caseMat: base.caseMat, closureMat: base.closureMat, dT: num('dT'), pitch: num('pt'), Le: num('Le') });
         res = x;
@@ -197,12 +234,12 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
       }
       if (!res.valid) {
         blank();
-        notes.unshift(['bad', mode === 'thread' && !(num('dT') > 0) ? 'Enter the thread major diameter.'
+        notes.unshift(['bad', mode === 'flat' ? 'Enter a plate and a wall that are thinner than the radius of the case.' : mode === 'thread' && !(num('dT') > 0) ? 'Enter the thread major diameter.'
           : 'These dimensions do not make a joint: check that the grooves are shallower than the walls, the edge distances larger than half the pin, the holes apart, and the thread larger than its pitch.']);
         $('[data-notes]').innerHTML = notes.map(([k, s]) => `<li class="${k}">${s}</li>`).join('');
         return;
       }
-      r('load').innerHTML = `${f((res.P * p) / 1000, 1)} kN <small>${f(p, 2)} MPa on a ${f(ds, 1)} mm seal${fac.proof !== null && fac.fitting !== null ? ` · ${f((res.P * p * fac.proof * fac.fitting) / 1000, 0)} kN at proof × fitting` : ''}${fac.burst !== null && fac.fitting !== null ? ` · ${f((res.P * p * fac.burst * fac.fitting) / 1000, 0)} kN at burst × fitting` : ''}</small>`;
+      r('load').innerHTML = `${f((res.P * p) / 1000, 1)} kN <small>${f(p, 2)} MPa on ${mode === 'flat' ? 'the' : 'a'} ${f(ds, 1)} mm ${mode === 'flat' ? 'bore' : 'seal'}${mode !== 'flat' && fac.proof !== null && fac.fitting !== null ? ` · ${f((res.P * p * fac.proof * fac.fitting) / 1000, 0)} kN at proof × fitting` : ''}${mode !== 'flat' && fac.burst !== null && fac.fitting !== null ? ` · ${f((res.P * p * fac.burst * fac.fitting) / 1000, 0)} kN at burst × fitting` : ''}</small>`;
       // The closure plate, when its thickness is entered: one more check in the closure material.
       const checks = tpRaw === '' ? res.checks : [...res.checks, closurePlate(ds, tp, mat('km').nu ?? 0.3, field('edge').value === 'fixed' ? 'fixed' : 'ss', mat('km'))];
       if (tpRaw !== '') notes.push(['', `The plate check is a flat plate of ${f(tp, 1)} mm (Roark, Table 11.2). A domed or ribbed closure, a boss, a port or the nozzle opening needs its own analysis. The fitting factor is also applied to the plate, which is conservative.`]);
@@ -213,27 +250,45 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
       } else {
         r('gov').innerHTML = '<small>needs the factors</small>';
         $('[data-gov]').className = 'readout primary';
-        notes.unshift(['warn', `The stresses at MEOP are shown. ${awaitingMessage(['proof factor', 'burst factor', 'fitting factor'], 'the margins')}`]);
+        notes.unshift(['warn', `The stresses at MEOP are shown. ${awaitingMessage(mode === 'flat' ? ['proof factor', 'burst factor'] : ['proof factor', 'burst factor', 'fitting factor'], 'the margins')}`]);
       }
       const mName = (part: string) => esc(part === 'case' ? mat('cm').name : part === 'closure' ? mat('km').name : part === 'ring' ? mat('rm').name : mat('pm').name);
       $('[data-table]').innerHTML = `<table><thead><tr><th>Check</th><th>At MEOP (MPa)</th><th>Allowable, yield / ult.</th><th>MS proof</th><th>MS burst</th></tr></thead><tbody>${m.rows.map((x) =>
         `<tr class="${m.governing && x.key === m.governing.key ? 'gov' : ''}"><td>${esc(x.label)}<br><small>${mName(x.part)}</small></td><td>${f(x.atMeop, 0)}</td><td>${f(x.allow.y, 0)} / ${f(x.allow.u, 0)}</td><td class="${msClass(x.msProof)}">${msText(x.msProof)}</td><td class="${msClass(x.msBurst)}">${msText(x.msBurst)}</td></tr>`).join('')}</tbody></table>`;
-      notes.push(['', 'The groove root, the hole or the thread root is the highest stress concentration in the case. Give it a generous radius, check fatigue and fracture there (<a href="../../verify/leak-before-break/">Leak before break</a>), and inspect it. Put the seal in the joint ring, on the pressure side of the joint (<a href="../../seals/sealing-strategy/#keeping-the-gland-closed">Sealing strategy</a>).']);
+      if (!alone) notes.push(['', 'The groove root, the hole or the thread root is the highest stress concentration in the case. Give it a generous radius, check fatigue and fracture there (<a href="../../verify/leak-before-break/">Leak before break</a>), and inspect it. Put the seal in the joint ring, on the pressure side of the joint (<a href="../../seals/sealing-strategy/#keeping-the-gland-closed">Sealing strategy</a>).']);
+      $('[data-notes]').innerHTML = notes.map(([k, s]) => `<li class="${k}">${s}</li>`).join('');
+    }
+
+    // the end ring: stresses and movements at MEOP, and no margin, because the hand model has a sharp step
+    function ringTab(p: number, ds: number) {
+      const m = mat('cm'), side = field('rs').value as RingSide, e = endRing({ R: ds / 2, t: num('rt'), side, rise: num('rr'), L: num('rl'), runout: num('ro'), seal: num('rx'), E: m.E, nu: m.nu, p }), ok = e.valid && Number.isFinite(e.along);
+      $('[data-gov]').className = 'readout primary'; r('xLab').textContent = 'Bore at the seal';
+      if (!ok) { for (const k of ['gov', 'load', 'x']) r(k).textContent = '—'; $('[data-table]').innerHTML = ''; $('[data-notes]').innerHTML = '<li class="bad">These dimensions do not make a ring. The seal must be on the full ring, and each size must be above zero.</li>'; return; }
+      r('gov').innerHTML = `${f(e.along / e.hoop, 2)} <small>× the hoop stress of the thin wall, for a sharp step</small>`;
+      r('load').innerHTML = `${f((Math.PI * ds * ds * p) / 4000, 1)} kN <small>${f(p, 2)} MPa in a ${f(ds, 1)} mm bore</small>`;
+      r('x').innerHTML = `+${f(e.seal, 2)} mm <small>on the radius; the thin case alone grows ${f(e.free, 2)} mm</small>`;
+      const row = (a: string, b: string) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+      $('[data-table]').innerHTML = `<table><thead><tr><th>At MEOP</th><th>${esc(m.name)}</th></tr></thead><tbody>${row('Hoop stress of the thin wall', `${f(e.hoop, 0)} MPa`)}${row('Plain stress along the axis', `${f(e.axial, 0)} MPa`)}${row('Bending at the ring', `${f(e.bend, 0)} MPa`)}${row('Largest stress along the wall', `${f(e.along, 0)} MPa`)}${row('Turn of the ring', `${f(Math.abs(e.turn) * 1000, 1)} mrad`)}${row('The bending is gone after', `${f(e.zone, 0)} mm`)}</tbody></table>`;
+      const notes: [string, string][] = [['', 'The model is a thin wall that is a beam on an elastic foundation, and a stiff ring, with a sharp step between them. It gives higher values than a smooth run-out of sufficient length does: compare the table of this page. Use FEA for a margin.']];
+      if (num('ro') < e.least - 1e-9) notes.unshift(['warn', `The run-out is short. Make it ${f(e.least, 1)} mm or more: ${side === 'outside' ? 'three times the step for a ring on the outside' : 'five times the metal that the ring adds'}.`]);
+      if (side !== 'outside') notes.push(['', `The bore at the ring is ${f(ds - (side === 'inside' ? 2 : 1) * num('rr'), 1)} mm. A grain that goes in through this end must be smaller than that.`]);
       $('[data-notes]').innerHTML = notes.map(([k, s]) => `<li class="${k}">${s}</li>`).join('');
     }
 
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
-    tabs.forEach((b) => b.addEventListener('click', () => {
-      mode = b.dataset.tab!;
-      tabs.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    const open = (to: string) => {
+      mode = to;
+      tabs.forEach((x) => x.setAttribute('aria-selected', String(x.dataset.tab === mode)));
       root.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => (el.hidden = el.dataset.panel !== mode));
       run();
-    }));
+    };
+    tabs.forEach((b) => b.addEventListener('click', () => open(b.dataset.tab!)));
     form.addEventListener('input', run);
     form.addEventListener('change', run);
     root.querySelector('[data-share]')!.addEventListener('click', async (ev) => {
       const q = new URLSearchParams();
       for (const el of Array.from(form.elements) as HTMLInputElement[]) if (el.name && el.value) q.set(el.name, el.value);
+      q.set('tab', mode);
       const url = `${location.origin}${location.pathname}?${q}#calculator`;
       try { history.replaceState(null, '', url); } catch {}
       const btn = ev.currentTarget as HTMLButtonElement;
@@ -247,8 +302,9 @@ const K = { closure: key('Al 7075-T73', D.aluminium), ring: key('17-4PH (H1025)'
         p: '10', ds: '300', D: '300', t: '16.5', cm: K.case, km: K.closure, pf: '1.10', bf: '1.25', ff: '1.15',
         rm: K.ring, h: '5', g1: '2.5', g2: '2.5', L: '12', L2: '20',
         pm: K.pin, n: '24', d: '10', e: '20', t2: '10', e2: '20', dT: '300', pt: '2', Le: '20', tp: '', edge: 'ss',
+        fp: '12.5', fc: '12.5', rs: 'outside', rt: '1.4', rr: '4.5', rl: '35', ro: '14', rx: '10',
       },
     });
-    run();
+    open(mode);
   });
 </script>
