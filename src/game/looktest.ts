@@ -338,7 +338,7 @@ function start() {
       'studio.wear': [[0.1, 0.24, 1], [0, 0, 0]], 'studio.case': [[-0.18, 0.66, 1.3], [0, 0, 0]], 'studio.seam': [[-0.1 * nk, 0.2 * nk + 0.557 * tubeR, 0.3 * nk + 0.83 * tubeR], [0, 0.557 * tubeR, 0.83 * tubeR]],
       'studio.front': [studio.section ? [-0.34, 0.2, 1] : [-1, 0.34, 0.85], [0, 0, 0]], 'studio.dome': [[domeAt - 0.13 * nk, 0.2 * nk, 0.38 * nk], [domeAt - 0.012 * nk, 0.066 * nk, 0]], 'studio.joint': [[jointAt + 0.13 * nk, 0.21 * nk, 0.34 * nk], [jointAt + 0.02 * nk, 0.082 * nk, 0]],
       'range.wide': [[1.55 + dx - 2.05 * k, hy + 0.17 + 0.08 * k, 5.6 * k], [1.55 + dx, hy + 0.17, 0]], 'range.motor': [[range.exit.x - 0.46 * Lm, range.exit.y + 0.2 * wide_, 1.28 * wide_], [range.exit.x - 0.46 * Lm, range.exit.y - 0.02 * Lm, 0]], 'range.close': [[0.72 + dx - 1.07 * near, hy + 0.36 * near, 2.3 * near], [0.72 + dx, hy, 0]], 'range.down': [[0.3 + dx + 7.9 * k, hy - 0.3 * tiny, 4 * k], [0.3 + dx, hy + 0.25 * tiny, 0]], 'range.far': [[5.5 + dx - 9 * k, 2.6, 17 * k], [5.5 + dx, 3.4, 0]],
-      'studio.map': [[1.25, 0.62, 1.15], [0, 0, 0]], 'range.stand': [[range.exit.x - 0.46 * Lm - 0.5, range.exit.y + 0.12, 1.28 * wide_ + 1], [range.exit.x - 0.46 * Lm, range.exit.y - 0.1, 0]], 'range.after': [[2.2 + dx - 3.4 * k, hy + 0.85, 9.4 * k], [2.2 + dx, hy + 0.25, 0]],
+      'range.front': [[0.75, 0.62, 1.9], [0, 0, 0]], 'studio.map': [[1.25, 0.62, 1.15], [0, 0, 0]], 'range.stand': [[range.exit.x - 0.46 * Lm - 0.5, range.exit.y + 0.12, 1.28 * wide_ + 1], [range.exit.x - 0.46 * Lm, range.exit.y - 0.1, 0]], 'range.after': [[2.2 + dx - 3.4 * k, hy + 0.85, 9.4 * k], [2.2 + dx, hy + 0.25, 0]],
     } as Record<string, [number[], number[]]>)[name];
   };
   const at3v = (v: THREE.Vector3): At => [v.x, v.y, v.z];
@@ -353,9 +353,10 @@ function start() {
     if (name === 'studio.wear') return { points: studio.wallAround(), room: all(small ? 8 : 18) };
     if (name === 'studio.map' || name === 'studio.case') return { points: studio.around(0, ['case'], null), room: all(small ? 14 : 34) };
     if (/^studio.(iso|side|here)$/.test(name)) return { points: studio.around(out, null, lines ? toward : null), room: out ? all(small ? 30 : 52, small ? 12 : 30) : lines ? { l: px(52), r: px(58), t: px(30), b: px(24) } : all(small ? 16 : 34) };
-    if (!/^range.(motor|close)$/.test(name)) return null;
+    if (!/^range.(motor|close|front)$/.test(name)) return null;
     const R = d.caseOd / 2000, x1 = range.exit.x, x0 = x1 - overall(d).length / 1000, y = range.exit.y, K = range.size, ring = (x: number, r: number): V3[] => Array.from({ length: 8 }, (_, i) => [x, y + r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]);
     if (name === 'range.close') return { points: [...ring(x1 - 0.42 * Math.max(0.5 * Math.min(1, d.caseOd / 100), d.caseOd / 200), R * 1.18), ...ring(x1 + 0.55 * K, 0.16 * K)], room: all(small ? 8 : 20) };
+    if (name === 'range.front') { const s = standScale(d.caseOd); return { points: [x0 - 0.4 * s, x0 + Math.min(0.5 * (x1 - x0), 0.6 * s)].flatMap((x) => [-0.12 * s, 0.95 * s].flatMap((h) => [0, 0.45 * s].map((z): V3 => [x, y + h, z]))), room: all(small ? 4 : 12) }; } // where a front end goes: between the motor and the plate of the load cell, and up
     const sz = standScale(d.caseOd), motor = [...ring(x0 - 0.06 * sz, R * 0.6), ...ring(x0 + 0.1 * sz, R), ...ring(x1, Math.max(R, d.exitD / 2000))]; if (name === 'range.motor') return { points: motor, room: all(small ? 14 : 34) };
     const floor = Math.max(0.05, y - Math.max(0.95 * (x1 - x0), K)); return { points: [...motor, [x0 - Math.min(0.35, 0.3 * (x1 - x0)), floor, 0.3], [x1, floor, 0.3], ...(name === 'range.wide' ? ring(x1 + 3.3 * K, 0.42 * K) : [])], room: all(small ? 8 : 24) };
   };
@@ -380,11 +381,11 @@ function start() {
   /** The camera that follows the firing: the motor on its stand, back for the flame, and further back after a burst. */
   let cooling = 0; // how much the air over the hot nozzle shimmers after the burn, 0 to 0.5
   const lensNow = { hold: 0, strength: 1, radius: 1, threshold: 1 }; // the camera of the seat, as it is now: it follows a new seat within half a second
-  const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < px(560) ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : !staysWide(t, f.burnTime) ? 'range.motor' : following(Math.min(t, f.burnTime), f.burnTime); };
+  const autoOf = () => { const f = firing; return !f || t < -0.6 ? (stage.clientWidth < px(560) ? 'range.motor' : 'range.stand') : f.burst && t > f.burst.t + 0.36 ? 'range.after' : f.burst && f.weakest === 'front' && t >= f.burst.t ? 'range.front' /* not before it goes, or the camera would tell */ : !staysWide(t, f.burnTime) ? 'range.motor' : following(Math.min(t, f.burnTime), f.burnTime); };
   let autoWas = '', lensSeat = '', lensWas = ''; // lensSeat: the seat whose camera is set (seatLook in lib/game/seen.ts). A hand that turns the picture keeps the camera of the seat it came from
   /** Once in each frame: follow the firing, and fit again if something has asked for it. */
   const keepSeat = () => {
-    if (seat === 'range.auto') { const n = autoOf(); if (n !== autoWas) { const first = !autoWas; autoWas = n; eye.go(viewOf(n), first ? 0 : n === 'range.wide' ? 0.9 : calm ? 3 : 2); fitSoon = false; } } else autoWas = '';
+    if (seat === 'range.auto') { const n = autoOf(); if (n !== autoWas) { const first = !autoWas; autoWas = n; eye.go(viewOf(n), first ? 0 : n === 'range.front' ? 0.2 /* behind the flash */ : n === 'range.wide' ? 0.9 : calm ? 3 : 2); fitSoon = false; } } else autoWas = '';
     if (mode === 'range' && seat) lensSeat = seat === 'range.auto' ? autoWas : seat;
     if (fitSoon && !eye.held && !shape?.busy) { fitSoon = false; if (seat) { const p = viewOf(seat); if (eye.off(p) > 0.012) eye.go(p, 0.45); } }
   };
@@ -853,7 +854,7 @@ function start() {
     sound.wake(); range.reset(); fall.clear(); fan = []; skip = false; verdict('', ''); quiet(); $('b-skip').hidden = true; setRush(false);
     heat = heatOfFiring(shotDesign(), firing); setProbes(shotDesign());
     { const q = gone(), p = q && probes[q.where === 'ends' ? 4 : bareCase(D) ? 1 : 0]; range.leak(q && p ? { t: q.t, at: new THREE.Vector3(p.x / 1000, (p.r / 1000) * Math.cos(p.th), (p.r / 1000) * Math.sin(p.th)) } : null); }
-    if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; borrowed ||= seat === 'range.auto'; aimAt('range.close', 0); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -lead; speed = speedTo = again && firing.burnTime <= LONG ? 0.25 : 1; if (borrowed) { borrowed = false; aimAt('range.auto'); } }
+    if (again && firing.burst) { t = firing.burst.t - 0.35; speed = speedTo = 0.12; borrowed ||= seat === 'range.auto'; aimAt(firing.weakest === 'front' ? 'range.front' : 'range.close', 0); range.step(0.3, t - 0.05, firing, Fref(), calm, heat); } else { t = again ? 0 : -lead; speed = speedTo = again && firing.burnTime <= LONG ? 0.25 : 1; if (borrowed) { borrowed = false; aimAt('range.auto'); } }
     { const d = shotDesign(), b = bbOf(); sound.launch({ f: firing, rise: riseTime(d, portAt(b, 0)), litres: (portAt(b, firing.burst?.y ?? 0) * d.grainLength) / 1e6, gamma: propOf(d).gamma, ...loudAhead(d, firing) }, t); }
     chart(); $<HTMLButtonElement>('b-replay').disabled = true; tellStats(); tellCall(); toStage(); if (firing.burst && shot === 'own') setTimeout(reason, 400); // worked out during the countdown, where nothing moves
   };
