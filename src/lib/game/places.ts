@@ -35,6 +35,8 @@ const PHRASES: [RegExp, Place][] = [
   [/a case of 4130 steel/, { part: 'case', choice: 'caseMat', v: 's4130' }],
   [/turned from bar/, { make: 'route' }],
   [/a round hole in the charge/, { part: 'charge', choice: 'port', v: 'circular' }],
+  [/slots at the nozzle end(?=, set deeper slots|\. (?:Still to take|Now mend)|, ✓)/, { part: 'charge', choice: 'rear', v: 'slots' }],
+  [/deeper slots/, { part: 'charge', size: 'rear.slotD' }],
 ];
 /** The rows by their names on the page, as the report writes them with what to do in brackets: “Charge length (shorter: +7.9)” (pays.ts). Made when they are first asked for. */
 let named: [RegExp, Place][] | null = null;

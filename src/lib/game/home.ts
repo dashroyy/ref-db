@@ -3,6 +3,7 @@
 //
 //   placeOf(to)                 the four pages of the board, and where the eight older names lead now: nothing that a player had is gone
 //   weighsMost(weights)         "Above all: delivery, 45%": the one line of a row that says what the contract is about
+//   begunApart(codes, rows, career)  the begun contracts that no other row of the page shows
 //   folded(career)              "More" stays folded until three contracts are delivered
 //   CHIEFS, sumOf(career)       the nine offers of the chief engineers in points, and the player's total against them
 //   closingOf(sum)              the letter at the end of the campaign, by how it ended
@@ -12,7 +13,8 @@
 import { rankOf, streakOn, type Career } from './career.ts';
 import { stagesOf } from './campaign.ts';
 import { CAPITAL, pounds, weekOf } from './company.ts';
-import { MISSIONS } from './missions.ts';
+import { slotNear } from './league.ts';
+import { MISSIONS, missionOf } from './missions.ts';
 import { BRIEFS, CUSTOMERS, briefOf, codeFor, dailyOf, type CustomerKey } from './orders.ts';
 import { KEYS, type LineKey } from './score.ts';
 import { MACHINES } from './workshop.ts';
@@ -39,6 +41,11 @@ export const MORE_AFTER = 3;
 export const folded = (c: Career) => c.done.length < MORE_AFTER;
 /** What is left of a span of time, in words: "4 days 8 h", "3 h 12 min", "7 min". */
 export const sayLeft = (ms: number) => { const m = Math.max(0, Math.ceil(ms / 6e4)), d = Math.floor(m / 1440), hrs = Math.floor((m % 1440) / 60); return d ? `${d} ${d === 1 ? 'day' : 'days'} ${hrs} h` : hrs ? `${hrs} h ${m % 60} min` : `${m} min`; };
+
+/** The contracts that the player has begun (`codes`, the one on the bench first) and that no row of the page shows (`rows`): a contract of the day, or an offer, whose day is over. They go away when they are delivered: from then on they stand under Career. One that was sent back is still open, and the nine have their own page. */
+export const begunApart = (codes: readonly string[], rows: readonly string[], c: Career) => [...new Set(codes)].filter((k) => !rows.includes(k) && !missionOf(k) && !c.done.some((r) => r.code === k));
+/** What a begun contract was on the board, over its title: "Contract of the day, 1 Jan. Counts this week", as long as the weekly table still takes it. '' for an offer. */
+export const wasDaily = (code: string, now: number): string => { const s = slotNear(code, now); return s ? `Contract of the day, ${new Date(s.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}${s.open ? '. Counts this week' : ''}` : ''; };
 
 // ---- the campaign against the chief engineers ----
 

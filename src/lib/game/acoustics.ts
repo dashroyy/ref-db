@@ -216,9 +216,9 @@ export const hush = (burst: boolean) => (burst ? 45 : 26);
  * GAME: how the film of the fly-off sounds. `top`: the loudest that its jets together may be, LUFS: under a firing of a metre (−15) and far under a burst (−12), for it is a film that is watched, not a test that
  * is stood beside. `within`: all rockets light inside so many s, each at its own moment: eight at once would be one click. `ground`: by this height, m, the range below is no longer heard. `aloft`: from
  * the first to the second height, m, the wind of the climb comes up; `held`: what is left of it while the winner flies alone. `stings`: the knock on wood for the podium by place, [voice, gain]: the first
- * place a little more than the second and third, any other place one knock. `fail`: the gain of the thud of a motor that fails, and `drop` of the breath of air with which a rocket falls away.
+ * place a little more than the second and third, any other place one knock. `fail`: the gain of the thud of a motor that fails, and `drop` of the breath of air with which a rocket falls away; on race day `gust` of the puff of a gust, and `pass` of the light knock when one of the first passes another.
  */
-export const FLIGHT = { top: -18, within: 0.32, ground: 160, aloft: [40, 700] as [number, number], held: 0.45, fail: 0.2, drop: 0.04, stings: { first: ['sting1', 0.34], podium: ['sting2', 0.33], placed: ['sting', 0.28] } } as const;
+export const FLIGHT = { top: -18, within: 0.32, ground: 160, aloft: [40, 700] as [number, number], held: 0.45, fail: 0.2, drop: 0.04, gust: 0.026, pass: 0.16, stings: { first: ['sting1', 0.34], podium: ['sting2', 0.33], placed: ['sting', 0.28] } } as const;
 /**
  * The jets of the film: the mix of one motor, of which `burning` burn (a fraction while one lights or dies), in air of `air` times the density at the ground. The power of sound adds up, so n jets are √n
  * as strong as one; thin air carries less, with the root of its density. Never louder than `FLIGHT.top`.

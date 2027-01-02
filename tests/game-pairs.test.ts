@@ -1,6 +1,6 @@
 // The seesaw: rows that go together are moved as one step, and "Is one change enough?" names the two rows that come nearest together where it takes two.
 import test from 'node:test';
-import { ONE_SHAPE, THIN_WALL } from './game-samples.ts';
+import { FINALE_STAR, THIN_WALL } from './game-samples.ts';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { adviceFor, measure, rowsOf, rowId } from '../src/lib/game/advice.ts';
@@ -35,9 +35,9 @@ test('the page: one key in the answer sets the tick under the row, and the hand 
 });
 
 test('where it takes two, the answer names the two rows that come nearest together', () => {
-  const m = MISSIONS[8], f = adviceFor(ONE_SHAPE, m.order, 'boost'); assert.deepEqual([f.list.length, f.near], [0, null], 'no single change is enough, and none comes near');
+  const m = { order: MISSIONS[8].order, draft: FINALE_STAR }, f = adviceFor(m.draft, m.order, 'boost'); assert.deepEqual([f.list.length, f.near], [0, null], 'no single change is enough, and none comes near');
   assert.ok(f.two, 'so it names two'); const rows = f.two!.kinds.flatMap((k) => rowsOf(k, f.two!.d).slice(0, 1)); assert.equal(rows.length, 2); assert.notEqual(rowId(rows[0]), rowId(rows[1])); assert.deepEqual(rows.map((r) => r.label), ['Port at the nozzle end', 'Slot tip diameter, nozzle end']);
-  const need = m.order.extra.find((e) => e.key === 'boost')!.limit, was = need - measure(ONE_SHAPE, m.order, 'boost'), is = need - measure(f.two!.d, m.order, 'boost'); assert.ok(is < 0.8 * was && is > 0, `together they close a good part of the gap, and not all of it: ${was} to ${is}`);
+  const need = m.order.extra.find((e) => e.key === 'boost')!.limit, was = need - measure(m.draft, m.order, 'boost'), is = need - measure(f.two!.d, m.order, 'boost'); assert.ok(is < 0.8 * was && is > 0, `together they close a good part of the gap, and not all of it: ${was} to ${is}`);
   const advise = read('game/advise.ts'); assert.match(advise, /said\('two', 'The two that come nearest together: '/); assert.ok(!/two[^\n]*(thicker|longer|wider|\$\{[^}]*\.toFixed)/.test(advise), 'their names, no direction and no amount');
   const met = adviceFor(MISSIONS[0].draft, MISSIONS[0].order, 'impulse'); assert.equal(met.two, undefined, 'a line that is met has no such answer');
 });

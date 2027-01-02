@@ -52,21 +52,36 @@ builds the service without publishing it. If that works, press **Retry build** i
 
 One competition a week, Monday to Sunday (UTC), the same for everybody: each company enters one motor, every motor carries the same plain
 test rocket straight up, and the highest flight wins. The rules are in `src/lib/game/flyoff.ts`, which the page reads too; the books are in
-`src/flyoff.ts` here. It needs nothing new in the dashboard: no binding, no secret and no migration. Its one table lives in the store of
-the weekly table and is made when the service starts.
+`src/flyoff.ts` here. It needs nothing new in the dashboard: no binding, no secret and no migration. Its tables live in the store of
+the weekly table and are made when the service starts.
 
 - `POST /flyoff` enters a motor, or replaces the one before: the design as a code, under the name and the logo of the company. The service
   checks the motor by every check of a contract and by the class of the week, and flies it itself. It believes no height that is sent.
-  With `off: true` the entry of that browser is taken back.
+  With `off: true` the entry of that browser is taken back. `plan` is the plan for race day (see below).
 - `GET /flyoff` is the field of this week: for each company its name, its logo and how its motor flew. No motor is sent, so nobody copies
   one while its week runs. `?of=MONDAY` is the field of a week that is over (four are kept), and `&tag=TAG` adds the row of that browser.
 - The rivals that fill a field up to eight are not here: every page works them out, from the week alone, and gets the same seven.
-- Limits: 12 motors a day for a browser, 150 for a line of the network, 3,000 for everyone. Names go through the filter of the table, and a
+- Limits: 12 motors a day for a browser, 150 for a line of the network, 3,000 for everyone; and 20, 100 and 300 changes of the plan alone. Names go through the filter of the table, and a
   company of the weekly table keeps its name for its own browser.
 - `POST /hide` with the tag of an entry takes it out of the fly-offs, as it takes a company off the table.
 
 A page from before the fly-off never asks for it. A service from before it answers "not found", and the page then flies the player against
 the rivals alone. So the service can be published before the page, or after it.
+
+### Race day
+
+The motor decides most, the plan of the company decides some, and luck decides the rest. The rules are in `src/lib/game/raceday.ts`, which the
+page reads too. The first week with a race day is `RACE_FROM` there; the weeks before it go by the flight on paper, as they always did.
+
+- `plan` in `POST /flyoff` is one of `safe`, `bold`, `early` and `follow`. Without one a company plays it safe (`safe`), or keeps the plan that
+  it has. The same motor with another plan is not checked or flown again. The answer repeats the plan, so that the page knows that it arrived.
+- While the week runs, `GET /flyoff` has nobody's plan in it, not even that of whoever asks: the tags are public, so anybody can ask with any.
+- The luck of a race is its seed, 128 random bits. It is drawn at the first question after the week is over and kept in the table `race`, so
+  nobody can know it before. Then `?of=MONDAY` has the seed, the plans, and the best of the day first, and every page flies the same race. With
+  more than 50 companies each row also has its two places, `stands`: on the day, and on paper.
+- The plan is a column that the service adds to its table `flyoff` once, when it first starts with a store that does not have it. The rows that
+  are there stay as they are, and a service from before race day goes on working with the store. A page from before it sends no plan and
+  settles its final by the paper. A page that finds an older service waits a day for the seed of a final, and then goes by the paper too.
 
 ## Who is online
 

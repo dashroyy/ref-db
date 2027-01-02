@@ -65,8 +65,8 @@ test('the first draft fails for the reason that its mission is about', () => {
   const v = at(5), warm = { ...v.order, tCold: 20, tHot: 20 }; assert.deepEqual(missed(v), ['impulse', 'burst', 'heat', 'thrust']); assert.ok(review(v.draft, undefined, warm).pass);
   // Detail: taken, just, and nearly all that are lost fell short
   const d = gone(shotsOf(at(6))); { const s = scoreOf(at(6).order, at(6).draft, null); assert.equal(s.state, 'accepted'); assert.ok(s.total <= 30 && d.length >= 15 && points(at(6)).reliability === 0, `${s.total} ${d.length}`); } assert.ok(d.filter((s) => s.end === 'short').length >= 0.7 * d.length, 'most of them fell short'); /* 0.9 while the draft lost 95 of 400: now it loses 18, and the few that burst in any batch count for more among them */
-  // the last one misses lines of several phases at once
-  assert.deepEqual(missed(at(9)), ['heat', 'ring', 'boost', 'sustain']); // since version 9 the motor of the second contract, grown and short of slots, with a ring that gets too hot
+  // the last one misses lines of more than one phase at once: Size, and both of Design. Until January 2027 it missed the heat and the length too, and no choice opened it
+  assert.deepEqual(missed(at(9)), ['burst', 'boost', 'sustain']);
 });
 
 const told = (m: Mission, d: Parameters<typeof sideOf>[0]): Debrief => debriefOf(m, sideOf(d, m.order), shotsOf(m, d)), textOf = (t: Debrief) => [t.what, ...t.said, ...t.chief, ...t.facts.flatMap((f) => [f.name, f.about ?? '', f.yours, f.chief, f.need])].join('\n');

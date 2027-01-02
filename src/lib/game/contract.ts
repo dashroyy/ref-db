@@ -428,6 +428,9 @@ export const burnBackOf = (d: MotorDesign, n = 240, nodes = 96): BurnBack => {
   const plain = isPlain(d), c = chargeOf(d), key = `${plain ? n : `z${n < 100 ? 32 : nodes}`} ${JSON.stringify(c)}`, b = burns.get(key) ?? (plain || nodes >= 96 ? burnBackFor(d, 160, n) : burnBack3(c, 12, nodes)); burns.delete(key); burns.set(key, b); if (burns.size > 8) burns.delete(burns.keys().next().value!); return b;
 };
 
+/** The burn that the page has worked out for the motor on its bench, kept with that motor. Another motor that comes, with another contract, from the history or by a link, is never read with it: until the page has burned that one too, its own burn is worked out here. */
+export const makeBurns = () => { let of: MotorDesign | null = null, kept: BurnBack | null = null; return { keep(d: MotorDesign, b: BurnBack) { of = d; kept = b; }, /** Null until the page has burned its first motor. */ of: (d: MotorDesign): BurnBack | null => (!kept || of === d ? kept : burnBackOf(d)), get any() { return !!kept; } }; };
+
 /** Mass of the case tube, its insulation and the charge, kg, for the lessons. The domes, closures and nozzle are left out: massOf has them all. */
 export function tubeMass(d: MotorDesign, propMass: number) {
   const ro = d.caseOd / 2, ri = caseRi(d), rg = liningOd(d) / 2, L = d.grainLength;
