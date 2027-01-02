@@ -165,7 +165,7 @@ export function makeFlyoff(hooks: FlyHooks) {
   // ---- entering ----
   const say = (t: string, wrong = false) => { said = t; bad = wrong; paint(); };
   /** Sends the entry of this browser, if the service does not have it yet, and again by itself after longer and longer waits if the service could not take it now. True if the field has changed. */
-  let tries = 0, retry: ReturnType<typeof setTimeout> | undefined, turn: Promise<unknown> = Promise.resolve(); const send = (): Promise<boolean> => { const mine = turn.then(sendNow); turn = mine.catch(() => {}); return mine; }; // one after the other: of two plans that are chosen quickly the last one counts
+  let tries = 0, retry: ReturnType<typeof setTimeout> | undefined, turn: Promise<unknown> = Promise.resolve(); const send = (): Promise<boolean> => { const mine = turn.then(sendNow); turn = mine.catch(() => {}); return mine; }; // one after the other: of two shapes that are chosen quickly the last one counts
   const sendNow = async (): Promise<boolean> => {
     clearTimeout(retry);
     const e = entryNow(store(), now()); if (!on || shut || !e || !unsent(e)) return false; const c = hooks.company();

@@ -7,7 +7,7 @@
 //   placeAt(rows, plan, i, t)     the place of a rocket at a moment of the flight, and its place on the day once it has dropped off
 //   sayRow, sayReport             the line of a rocket in the ranking, and the sentence on the player's own race
 import { SHOW, heightAt, nth, type Placed, type Staging } from './flyoff.ts';
-import { BODY_PARTS, HAPPENINGS, bodyOn, readBody, type Body, type Happening, type Weather } from './raceday.ts';
+import { BODY_PARTS, HAPPENINGS, bodyOn, readBody, timesOf, type Body, type Happening, type Weather } from './raceday.ts';
 
 /** A rocket of the picture, in the order of the day. */
 type Seen = Pick<Placed, 'flight' | 'place'> & { name: string; happened?: readonly Happening[] };
@@ -85,13 +85,23 @@ export type Told = Pick<Placed, 'flight' | 'place' | 'body' | 'shape' | 'paper' 
 export const sayBody = (b: Body) => BODY_PARTS.map((p) => p.steps.find((q) => q.v === b[p.key])!.name.toLowerCase()).join(', ');
 /** The small line under a name in the ranking: its place on paper, its body, and what happened to it. '' if there was no race day. */
 export const sayRow = (r: Told) => (r.paperPlace === undefined || !r.body ? '' : [`${nth(r.paperPlace)} on paper`, sayBody(readBody(r.body)), ...(r.happened?.some(tells) ? [r.happened.filter(tells).map((q) => `${WORDS[q.key]?.[0] ?? HAPPENINGS[q.key]?.says ?? 'Something'} ${share(q.gain)}`.replaceAll(' ', '\u00a0')).join(', ')] : [])].join(' · '));
-/** What a part had to do with a happening. */
-const PART = (b: Body): Record<keyof Body, string> => ({ fins: `your ${b.fins} fins`, nose: `your ${b.nose} nose`, igniter: `your ${b.igniter} igniter` });
-/** The sentence on the player's own race: where the motor stood on paper and on the day, what did most of it, and what the body had to do with it. */
+/** What a part had to do with a happening: as a clause of a sentence, with "it" for the happening. `more`: it counted for more than in a plain rocket. */
+function partIn(part: keyof Body, b: Body, q: Happening, more: boolean): string {
+  if (part === 'nose') return more ? `your ${b.nose} nose caught it` : `your ${b.nose} nose gave it little to push on`; if (part === 'fins') return more ? `your ${b.fins} fins let it count for more` : `your ${b.fins} fins took the worst out of it`;
+  return q.t > 0 ? (more ? `your ${b.igniter} start gave it time` : `your ${b.igniter} start left it little time`) : more ? `your ${b.igniter} igniter made ${q.gain > 0 ? 'more' : 'it worse'}${q.gain > 0 ? ' of it' : ''}` : `your ${b.igniter} igniter ${q.gain > 0 ? 'made less of it' : 'softened it'}`;
+}
+/** What the body did to a happening: the part that did most of it that way, and how much height it came to, as a share. Undefined where no part had a hand in it. */
+function bodyIn(q: Happening, b: Body): { part: keyof Body; more: boolean; by: number } | undefined { const times = timesOf(q.key, b), on = bodyOn(q.key, b).filter((p) => p.times > 1 === times > 1).sort((x, y) => Math.abs(y.times - 1) - Math.abs(x.times - 1))[0]; return on && Math.abs(times - 1) > 0.02 ? { part: on.part, more: times > 1, by: q.gain - q.gain / times } : undefined; }
+/** GAME: from this share of the height on the report tells what the shape of the rocket did besides. */
+const TOLD_FROM = 0.018;
+/** The sentence on the player's own race: where the motor stood on paper and on the day, what did most of it, and what the shape of the rocket had to do with it. */
 export function sayReport(r: Told, _weather: Weather): string {
   if (r.paperPlace === undefined) return ''; const head = `${nth(r.paperPlace)} on paper, ${nth(r.place)} on the day`, up = r.paperPlace - r.place; if (r.flight.fail) return `${head}: the motor failed, and no luck helps there.`;
-  const all = r.happened ?? [], body = readBody(r.body), sum = all.reduce((s, q) => s + q.gain, r.shape ?? 0), way = Math.sign(up) || Math.sign(sum) || 1, main = all.filter((q) => Math.sign(q.gain) === way).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))[0], part = main ? WORDS[main.key]?.[1] ?? 'something on the way' : '';
-  const on = main ? bodyOn(main.key, body).sort((a, b) => Math.abs(b.times - 1) - Math.abs(a.times - 1))[0] : undefined, with_ = on ? `, and ${PART(body)[on.part]} made it ${on.times > 1 ? 'more' : 'less'}` : '', told = main ? `${part}${main.t > 0 ? ` at ${Math.round(main.t)} s` : ''} (${share(main.gain)})${with_}.` : '';
+  const all = r.happened ?? [], body = readBody(r.body), shape = r.shape ?? 0, sum = all.reduce((s, q) => s + q.gain, shape), way = Math.sign(up) || Math.sign(sum) || 1, main = all.filter((q) => Math.sign(q.gain) === way).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))[0], part = main ? WORDS[main.key]?.[1] ?? 'something on the way' : '', when = (q: Happening) => (q.t > 0 ? ` at ${Math.round(q.t)} s` : '');
+  const did = main && bodyIn(main, body), told = main ? `${part}${when(main)} (${share(main.gain)})${did ? `, and ${partIn(did.part, body, main, did.more)}` : ''}.` : '';
   // a place can be won or lost without one's own doing: then the sentence says so, and does not make up a reason
-  const why = !up && main ? `What counted most was ${told}` : up && main && Math.sign(sum) === way ? told : up ? `the others had ${up > 0 ? 'less' : 'more'} luck.` : ''; return `${head}${why && up ? ': ' : '. '}${why}`.trimEnd();
+  const named = (!up && main) || (up && main && Math.sign(sum) === way), why = !up && main ? `What counted most was ${told}` : named ? told : up ? `the others had ${up > 0 ? 'less' : 'more'} luck.` : '';
+  // and what the shape of the rocket did besides, if the sentence has not told of it yet: its drag, or its hand in another thing that happened
+  const other = all.filter((q) => !named || q !== main).flatMap((q) => { const d = bodyIn(q, body); return d ? [{ q, d }] : []; }).sort((a, b) => Math.abs(b.d.by) - Math.abs(a.d.by))[0], more = named && did ? '' : other && Math.abs(other.d.by) >= Math.max(TOLD_FROM, Math.abs(shape)) ? ` ${WORDS[other.q.key]?.[0] ?? 'On the way'} ${share(other.q.gain)}: ${partIn(other.d.part, body, other.q, other.d.more)}.` : Math.abs(shape) >= TOLD_FROM ? ` The shape of your rocket ${shape > 0 ? 'slipped through the air' : 'had more drag'} (${share(shape)}).` : '';
+  return `${head}${why && up ? ': ' : '. '}${why}${more}`.replace('.  ', '. ').trimEnd();
 }
