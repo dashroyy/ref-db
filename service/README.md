@@ -57,11 +57,11 @@ the weekly table and are made when the service starts.
 
 - `POST /flyoff` enters a motor, or replaces the one before: the design as a code, under the name and the logo of the company. The service
   checks the motor by every check of a contract and by the class of the week, and flies it itself. It believes no height that is sent.
-  With `off: true` the entry of that browser is taken back. `plan` is the plan for race day (see below).
+  With `off: true` the entry of that browser is taken back. `body` is the shape of the rocket for race day and `paint` its paint (see below).
 - `GET /flyoff` is the field of this week: for each company its name, its logo and how its motor flew. No motor is sent, so nobody copies
   one while its week runs. `?of=MONDAY` is the field of a week that is over (four are kept), and `&tag=TAG` adds the row of that browser.
 - The rivals that fill a field up to eight are not here: every page works them out, from the week alone, and gets the same seven.
-- Limits: 12 motors a day for a browser, 150 for a line of the network, 3,000 for everyone; and 20, 100 and 300 changes of the plan alone. Names go through the filter of the table, and a
+- Limits: 12 motors a day for a browser, 150 for a line of the network, 3,000 for everyone; and 20, 250 and 300 changes of the body or the paint alone. Names go through the filter of the table, and a
   company of the weekly table keeps its name for its own browser.
 - `POST /hide` with the tag of an entry takes it out of the fly-offs, as it takes a company off the table.
 
@@ -70,18 +70,22 @@ the rivals alone. So the service can be published before the page, or after it.
 
 ### Race day
 
-The motor decides most, the plan of the company decides some, and luck decides the rest. The rules are in `src/lib/game/raceday.ts`, which the
+The motor decides most, the body of the rocket that carries it decides some, and luck decides the rest. The rules are in `src/lib/game/raceday.ts`, which the
 page reads too. The first week with a race day is `RACE_FROM` there; the weeks before it go by the flight on paper, as they always did.
 
-- `plan` in `POST /flyoff` is one of `safe`, `bold`, `early` and `follow`. Without one a company plays it safe (`safe`), or keeps the plan that
-  it has. The same motor with another plan is not checked or flown again. The answer repeats the plan, so that the page knows that it arrived.
-- While the week runs, `GET /flyoff` has nobody's plan in it, not even that of whoever asks: the tags are public, so anybody can ask with any.
+- `body` in `POST /flyoff` is a code of three characters: the fins (`3`, `4`, `6`), the nose (`r` round, `p` pointed, `n` needle) and the igniter
+  (`g` gentle, `s` standard, `p` punchy). Without one a company flies the plain body (`4ps`), or keeps the one that it has. The same motor in
+  another body is not checked or flown again. The answer repeats the body, so that the page knows that it arrived. A body that the service does
+  not know is refused with "please try again", because the page was published first.
+- While the week runs, `GET /flyoff` has nobody's body in it, not even that of whoever asks: the tags are public, so anybody can ask with any.
+- `paint` is the code of the paint of the rocket, at most 48 characters of `0-9a-z.-`. The service looks at its form alone and no race reads it.
+  Everybody may see it at any time. Without one the paint stays as it is, `""` takes it off, and one of another form counts as not said.
 - The luck of a race is its seed, 128 random bits. It is drawn at the first question after the week is over and kept in the table `race`, so
-  nobody can know it before. Then `?of=MONDAY` has the seed, the plans, and the best of the day first, and every page flies the same race. With
+  nobody can know it before. Then `?of=MONDAY` has the seed, the bodies, and the best of the day first, and every page flies the same race. With
   more than 50 companies each row also has its two places, `stands`: on the day, and on paper.
-- The plan is a column that the service adds to its table `flyoff` once, when it first starts with a store that does not have it. The rows that
-  are there stay as they are, and a service from before race day goes on working with the store. A page from before it sends no plan and
-  settles its final by the paper. A page that finds an older service waits a day for the seed of a final, and then goes by the paper too.
+- The body and the paint are columns that the service adds to its table `flyoff` once, when it first starts with a store that does not have them.
+  The rows that are there stay as they are, and an older service goes on working with the store. The live store also has a column `plan`, from
+  2 January 2027: nothing reads it any more. A page from before race day sends no body and settles its final by the paper. A page that finds an older service waits a day for the seed of a final, and then goes by the paper too.
 
 ## Who is online
 

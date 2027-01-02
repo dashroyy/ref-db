@@ -70,6 +70,20 @@ export const HAPPENINGS: Record<string, { says: string; good: boolean }> = Objec
 export const ODDS = {
   luck: [0.045, 0.06] as [number, number], pad: 0.65, third: 0.9, fair: { pad: 0.3, calm: 0.78, breezy: 0.5, gusty: 0.2 } as Record<Weather | 'pad', number>, wind: { gain: [0.045, 0.075] as [number, number], often: { calm: 0.05, breezy: 0.5, gusty: 1 } as Record<Weather, number> },
 };
+/* Measured on 2 January 2027: 30,000 races for each weather, among the rivals of real weeks, with the bodies of the others by lot. "Place" is the mean place, "wins" how often it is first. The best of the 27 by its mean place, what that is worth
+ * against a body by lot in places, and the one that wins most often (a code is fins, nose, igniter: 3ng = 3 fins, needle, gentle):
+ *
+ *   calm/breezy/gusty   5% ahead of the rivals      10% behind the best         eight equal motors
+ *   70/20/10            4ng +0.23   3ng wins 62%    3ng +0.39   3np wins 16%    3ng +0.60   3np wins 24%
+ *   50/35/15            6ng +0.20   3ng      58%    3ng +0.24   3np      15%    3ng +0.37   3np      22%
+ *   45/10/45            6ng +0.18   4pp      55%    4pp +0.16   3pp      15%    4pp +0.25   3pp      21%
+ *   30/50/20            6ng +0.17   4ng      54%    4ng +0.14   3np      15%    4ng +0.18   3np      20%
+ *   20/50/30            6ng +0.16   6pp      54%    4pp +0.17   3pp      15%    4pp +0.26   3pp      20%
+ *   15/35/50            6rs +0.18   6pp      57%    6pp +0.28   3pp      15%    6rp +0.44   3pp      20%
+ *   10/20/70            6rs +0.24   6rp      61%    6rp +0.42   3rp      16%    6rp +0.70   3rp      21%
+ *   a body by lot       wins 50 to 53%              wins 8 to 9%                wins 12.5%
+ *
+ * 25% behind the best wins under 1% in every body. The best of twenty wins 33 to 36% by lot, and up to 48% with a body for the day. Larger numbers than these run into MOST.one, and then one body (needle, gentle) is the best nearly always. */
 /** GAME: what the body does. `shape`: what its drag brings or takes on every day, a share of the height. `knocks`: how much of each bad thing in the climb counts. `wind`: how much of a push from the side counts; the nose and the igniter together, see timesOf(). `pad`: how much of what happens on the pad counts, good and bad.
  *  True in kind: fins steady a rocket that was knocked, and have drag. They do not help against steady wind, because a very steady rocket turns into it: what helps there is to be fast when it leaves the rail, which is the work of the igniter. */
 export const SHAPE = {
