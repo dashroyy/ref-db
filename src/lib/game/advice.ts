@@ -8,6 +8,7 @@
 //   measure(d, o, key)      the number of one line without the rest of the review, because the search asks for it some hundred times
 import type { BurnBack } from '../grain.ts';
 import { rowAt, type Cure } from './begin.ts';
+import { bothFitSteps, type BothFit } from './bothfit.ts';
 import { boltRoom, boltSizes, burnBackOf, caseLimit, fieldsOf, getField, maxExpected, rangeOf, review, ringLimit, setBolts, setField, tidy, twoLevels, weakJet, type Check, type Order, type Review } from './contract.ts';
 import { costOf } from './cost.ts';
 import { bondOf } from './heat.ts';
@@ -22,15 +23,17 @@ import { swap } from './swap.ts';
 
 /** Another line of the order. */
 export interface Lost { key: string; label: string }
-/** One change. `kind`: what was moved. `d`: the motor with it, for the tests; the page never shows it. `breaks`: lines that were met and would not be. `worse`: lines that were missed and would be further off. `meets`: lines that were missed and would be met too. */
-export interface Advice { d: MotorDesign; kind: string; breaks: Lost[]; worse: Lost[]; meets: string[] }
+/** One change. `kind`: what was moved. `d`: the motor with it, for the tests; the page never shows it. `breaks`: lines that were met and would not be. `worse`: lines that were missed and would be further off. `meets`: lines that were missed and would be met too. `dear`: so many £ more for each motor, where that is more than a tenth of its cost: a throat of pyrolytic graphite met the line on the wear alone, and cost a batch of 1,200 motors £5 million. */
+export interface Advice { d: MotorDesign; kind: string; breaks: Lost[]; worse: Lost[]; meets: string[]; dear?: number }
 /** The change that comes nearest, if no single one meets the line. `stop`: the line that one step more would lose; null: the size ends there, or there is no step more. `left`: the share of the gap that is still open with it, 0 if it meets the line (at the price of another). */
 export interface Near extends Advice { stop: Lost | null; left: number }
 /** Why nothing comes near, from what the search tried. `price`: what would bring the line close costs these other lines. `short`: the best row alone closes only a small part of the gap. `still`: no row alone brings it closer. */
 export type None = { why: 'price'; lines: Lost[] } | { why: 'short' } | { why: 'still' };
 /** `burst`: the motor bursts in one of the firings, and that alone cuts this line short. So the line of the burst comes first. `none`: there when no single change is enough and none comes near. */
-export interface Found { key: string; list: Advice[]; near: Near | null; burst: boolean; done: boolean; none?: None; /** Where no single change is enough and none comes near: the two changes that come nearest together, by their kinds, and the motor with both (for the names of the rows and for the tests). The page names the two rows, and nothing else. */ two?: { kinds: [string, string]; d: MotorDesign } }
+export interface Found { key: string; list: Advice[]; near: Near | null; burst: boolean; done: boolean; none?: None; /** Where no single change is enough and none comes near: the two changes that come nearest together, by their kinds, and the motor with both (for the names of the rows and for the tests). The page names the two rows, and nothing else. */ two?: { kinds: [string, string]; d: MotorDesign }; /** Where no single change is enough without a price: the sizes that are, moved together (bothfit.ts). 'wait': they are looked for. Null: none were found. Only look() asks for them. */ both?: BothFit | 'wait' | null }
 export const MOST_ADVICE = 3;
+/** GAME: a change that makes the motor dearer by more than this share is said to be dear. */
+const DEAR = 0.1;
 
 /** The number of a line, as in review(). A test holds the two together. */
 export function measure(d: MotorDesign, o: Order, key: string, bb?: BurnBack): number {
@@ -102,7 +105,7 @@ export function* adviceSteps(d: MotorDesign, o: Order, key: string, late: () => 
     off.sort((a, b) => Number(b.key === 'burst') - Number(a.key === 'burst')); // a motor that bursts gives no impulse either: the burst is the news
     return { c, r, breaks: off.map(lost), worse: further.map(lost), meets: meets.map((q) => q.label), rank: off.reduce((s, q) => s + 1 + 5 * offBy(q), 0) + further.reduce((s, q) => s + 3 * (offBy(q) - offBy(old.get(q.key)!)), 0) + (W.mass * up(was.mass.total, r.mass.total)) / 12 + ((W.cost + W.days) * up(cost, price(r, c.d))) / 20 + 0.2 * moved(c.d, c.kind) - 0.12 * meets.length };
   };
-  const advise = (v: Sure): Advice => ({ d: v.c.d, kind: v.c.kind, breaks: v.breaks, worse: v.worse, meets: v.meets });
+  const advise = (v: Sure): Advice => { const more = price(v.r, v.c.d) - cost; return { d: v.c.d, kind: v.c.kind, breaks: v.breaks, worse: v.worse, meets: v.meets, ...(more > DEAR * cost ? { dear: more } : {}) }; };
   const sure: Sure[] = [], reach: { c: Candidate; gap: number }[] = [], confirm = (c: Candidate) => { const v = judge(c); if (v.r.checks.find((q) => q.key === key)?.pass) sure.push(v); };
   const best = () => { const v = sure.sort((a, b) => a.rank - b.rank)[0]; if (!shown && v && !v.breaks.length && v.rank < 0.35) shown = advise(v); }; // only one that will still be good when all is known
 
@@ -165,10 +168,17 @@ export function adviceFor(d: MotorDesign, o: Order, key: string, late?: () => bo
 
 /** The longest that a search may take, ms. On a slow machine it then ends with what it has found. */
 export const LONGEST = 7500;
+/** And the search for sizes that go together, ms. It runs beside an answer that stands already. */
+const LONGEST_BOTH = 20_000;
+/** Is there a row that is enough, costs no other line and is not dear? Then nobody needs two. A motor that bursts has another line to put right first. */
+export const needsBoth = (f: Found) => f.done && !f.burst && !f.list.some((a) => !a.breaks.length && !a.worse.length && !a.dear);
 /** The search with pauses, for a worker and for the page: `slice` ms of work, and then a rest of `rest` ms. `tell` gets the first answer and the last one. `wanted` is asked after each rest. */
 export async function look(d: MotorDesign, o: Order, key: string, q: { slice: number; rest: number; tell(f: Found): void; wanted(): boolean }) {
-  const from = performance.now(), steps = adviceSteps(d, o, key, () => performance.now() - from > LONGEST); let told = 0, was = from;
-  for (;;) { const { value: f, done } = steps.next(); if (done || f.list.length > told) { told = f.list.length; q.tell(f); } if (done) return; if (performance.now() - was < q.slice) continue; await new Promise((r) => setTimeout(r, q.rest)); if (!q.wanted()) return; was = performance.now(); }
+  const from = performance.now(), steps = adviceSteps(d, o, key, () => performance.now() - from > LONGEST); let told = 0, was = from; const rest = async () => { await new Promise((r) => setTimeout(r, q.rest)); was = performance.now(); return q.wanted(); };
+  let all: Found; for (;;) { const { value: f, done } = steps.next(); all = f; if (done ? !needsBoth(f) : f.list.length > told) { told = f.list.length; q.tell(f); } if (done) break; if (performance.now() - was >= q.slice && !(await rest())) return; }
+  if (!needsBoth(all)) return; if (!review(d, burnBackOf(d), o).checks.some((c) => c.key === key && !c.pass)) return q.tell(all); // it is met
+  // the answer stands while the sizes that go together are looked for, with a time of their own
+  q.tell({ ...all, both: 'wait' }); const again = performance.now(), fit = bothFitSteps(d, o, key, () => performance.now() - again > LONGEST_BOTH); for (;;) { const { value, done } = fit.next(); if (done) return q.tell({ ...all, both: value ?? null }); if (performance.now() - was >= q.slice && !(await rest())) return; }
 }
 
 // ---- in words ----
@@ -190,6 +200,10 @@ export function withOf(d: MotorDesign, a: Pick<Advice, 'kind' | 'd'>): string { 
 export function wayOf(d: MotorDesign, a: Advice): Way {
   const goes = withOf(d, a), w = [...(goes ? [goes] : []), ...(a.breaks.length ? [`but then ${named(a.breaks)} ${a.breaks.length > 1 ? 'are' : 'is'} missed`] : []), ...(a.worse.length ? [`${named(a.worse)} ${a.worse.length > 1 ? 'get' : 'gets'} further off`] : []), ...(a.meets.length ? [`meets ${all(a.meets.map((q) => `“${q}”`))} too`] : [])];
   return { rows: rowsOf(a.kind, d), note: w.join(', ') };
+}
+/** The sizes of a fit in a few words, for its key, each as its row writes it: “Charge length 945 → 960 mm, throat 52.0 → 54.3 mm with the exit in step”. */
+export function bothSays(d: MotorDesign, f: Pick<BothFit, 'rows' | 'design'>): string {
+  return f.rows.map(({ size, from, to, choice }, i) => { const a = rowsOf(size, d)[0] ?? rowsOf(size, f.design)[0], b = rowsOf(size, f.design)[0]; if (choice) return `${i ? `${a.label[0].toLowerCase()}${a.label.slice(1)}` : a.label}: ${b.now}`; const w = size === 'rear.share' ? 'Length of the port at the nozzle end' : (a?.label ?? size), same = a?.now === b?.now /* a step that the row does not show */, is = !a || same ? `${+from.toFixed(2)}` : a.now, unit = is.replace(/^[\d.,−\s]+/, ''); return `${i ? `${w[0].toLowerCase()}${w.slice(1)}` : w} ${(unit ? is.slice(0, -unit.length) : is).trim()} → ${!b || same ? +to.toFixed(2) : b.now}${size === 'nozzle' ? ' with the exit in step' : size === 'cover' ? ' and the rest of it in step' : ''}`; }).join(', ');
 }
 /** How much of the gap to the line a change closes, in words: no number, because the page never says how far to go. */
 const closes = (left: number) => (left < 0.35 ? 'most of the gap' : left < 0.6 ? 'about half of the gap' : 'a part of the gap');
