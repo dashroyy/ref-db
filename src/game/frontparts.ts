@@ -51,9 +51,9 @@ export function frontParts(real: MotorDesign, { put, M, arc, seg, U }: FrontKit)
   }
   if (q.held?.kind === 'bolts') {
     const h = q.held, d = h.dia, x = h.x, end = x + h.length - 1.2 * d, w = Math.min(1.2, 0.18 * d), screw: Pt[] = [[x - w - 0.55 * d, 0], [x - w - 0.55 * d, 0.42 * d], [x - w - d, 0.42 * d], [x - w - d, 0.69 * d], [x - w - 0.91 * d, 0.77 * d], [x - w, 0.77 * d], [x - w, 0.95 * d], [x, 0.95 * d], [x, 0.5 * d], [end + 1.1 * d, 0.5 * d], [end + 1.2 * d, 0.4 * d], [end + 1.2 * d, 0]], nut = (half?: number) => hexagon(end + 0.02, end + 0.85 * d, 0.92 * d, U, half);
-    const whole: number[] = [], add = (g: THREE.BufferGeometry, th: number, isNut: boolean) => { const m = new THREE.Mesh(g, M.lock); m.position.set(0, h.pcd * U * Math.cos(th), h.pcd * U * Math.sin(th)); put('lock', m); if (isNut) nuts.push(m); };
+    const whole: number[] = [], add = (g: THREE.BufferGeometry, th: number, isNut: boolean) => { const m = new THREE.Mesh(g, M.lock); m.position.set(0, h.pcd * U * Math.cos(th), h.pcd * U * Math.sin(th)); put('lock', m); if (isNut) { m.userData.nut = true; nuts.push(m); } };
     for (let i = 0; i < h.n; i++) { const th = (i * TAU) / h.n, own = arcAt(th, arc); if (!own) continue; if (own === FULL) { if (!open || clearOf(th, arc, d / h.pcd)) whole.push(th); } else { add(revolve(screw, own, 28, U), th, false); add(nut(own.from), th, true); } }
-    for (const [g, isNut] of [[revolve(screw, FULL, 28, U), false], [nut(), true]] as const) { const im = new THREE.InstancedMesh(g, M.lock, whole.length); whole.forEach((th, i) => im.setMatrixAt(i, new THREE.Matrix4().makeRotationX(th).setPosition(0, h.pcd * U * Math.cos(th), h.pcd * U * Math.sin(th)))); put('lock', im); if (isNut) nuts.push(im); }
+    for (const [g, isNut] of [[revolve(screw, FULL, 28, U), false], [nut(), true]] as const) { const im = new THREE.InstancedMesh(g, M.lock, whole.length); whole.forEach((th, i) => im.setMatrixAt(i, new THREE.Matrix4().makeRotationX(th).setPosition(0, h.pcd * U * Math.cos(th), h.pcd * U * Math.sin(th)))); put('lock', im); if (isNut) { im.userData.nut = true; nuts.push(im); } }
   }
   return { nuts };
 }

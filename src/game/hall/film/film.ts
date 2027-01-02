@@ -21,7 +21,7 @@ export interface FilmHooks {
   hall(): Hall | null; materials: Materials; calm: boolean; /** The motor on the bench, with its paint. */ design(): MotorDesign; /** Where the camera of the hall stands for a view of what is shown. */ place(look: Look): Place; /** Put it there. */ put(p: Place): void; /** The player turns the picture by hand right now. */ held(): boolean; /** Fewer parts and smaller pictures. */ low(): boolean; /** Make the shaders of something ready. */ ready(o: THREE.Object3D): void;
   /** Another scene is on. */ on(s: Shot, i: number): void; /** The film stands or goes on, or is over. */ state(): void;
 }
-const HIDDEN = ['closure', 'throat', 'cone', 'plug', 'bolts', 'seal'], FILLED = ['charge', 'insulation'];
+const HIDDEN = ['closure', 'throat', 'cone', 'plug', 'lid', 'lock', 'bolts', 'seal'], FILLED = ['charge', 'insulation'];
 const SLOW = 0.045; // rad, how far the camera turns in a scene that has only one look
 
 export function makeFilm(hooks: FilmHooks) {

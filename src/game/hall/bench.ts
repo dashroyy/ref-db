@@ -8,7 +8,7 @@ import { crateMap, crateMark } from '../stencil.ts';
 import { TONE } from './shell.ts';
 import type { Shop, Station } from './station.ts';
 
-const PARTS = ['closure', 'cone', 'throat', 'plug'] as const;
+const PARTS = ['closure', 'cone', 'throat', 'plug', 'lid'] as const;
 export function benchStation(q: Shop): Station {
   const { R, L, s, Y } = q.work.size, group = new THREE.Group(), b = makeBag(), closed = q.closed, motor = q.work.motor(); motor.group.updateMatrixWorld(true);
   if (closed) { // a finished, closed motor on rolls, and a thin camera that goes in through the nozzle

@@ -6,7 +6,7 @@ import { turbo } from './studio.ts';
 import { untone as lightOf } from '../lib/game/tone.ts';
 
 /** A mesh of 8-node elements, corners first: `el` has 8 nodes for each element, x and r are in units of `unit` metres, `region` is a number for each element. */
-export interface Meshed { el: ArrayLike<number>; x: ArrayLike<number>; r: ArrayLike<number>; unit: number; region: ArrayLike<number> }
+export interface Meshed { el: ArrayLike<number>; x: ArrayLike<number>; r: ArrayLike<number>; unit: number; region: ArrayLike<number>; /** Elements that are not drawn, 1 for each. */ skip?: ArrayLike<number> | null }
 /** How the numbers become colours: the edges of the bands, from low to high. `rest`: what is below the first edge (nothing yielded) is plain grey, and the bands have the colours of the strain. `past`: more than the last edge has a colour of its own. */
 export interface Scale { edges: number[]; rest: boolean; past: boolean }
 
@@ -38,7 +38,7 @@ export function makeFeaMesh() {
   /** What does not change with the load: the skin, the cut faces and which values each place has. `step`: degrees between two sections of the skin. */
   const build = (mesh: Meshed, a: Arc, step = 2.5) => {
     m = mesh; arc = a; U = null; grow = 0; turn = Math.round(((a.to - a.from) * 180) / Math.PI / step); const th = Array.from({ length: turn + 1 }, (_, j) => a.from + ((a.to - a.from) * j) / turn); COS = th.map(Math.cos); SIN = th.map(Math.sin);
-    const { el, x, r, region } = mesh; ne = el.length / 8; const mid = new Map<number, number[]>(); for (let e = 0; e < ne; e++) for (let s = 0; s < 4; s++) { const k = el[8 * e + EDGES[s][1]], q = mid.get(k); if (q) q.push(4 * e + s); else mid.set(k, [4 * e + s]); }
+    const { el, x, r, region, skip } = mesh; ne = el.length / 8; const mid = new Map<number, number[]>(); for (let e = 0; e < ne; e++) if (!skip?.[e]) for (let s = 0; s < 4; s++) { const k = el[8 * e + EDGES[s][1]], q = mid.get(k); if (q) q.push(4 * e + s); else mid.set(k, [4 * e + s]); }
     // the free edges are the skin. Each runs with the solid on its left, whichever way its element is numbered
     edges = []; const sides: number[] = []; for (const q of mid.values()) if (q.length === 1) { const e = q[0] >> 2, s = q[0] & 3, c = [0, 1, 2, 3].map((k) => el[8 * e + k]); let area = 0; for (let k = 0; k < 4; k++) { const i = c[k], j = c[(k + 1) % 4]; area += x[i] * r[j] - x[j] * r[i]; } const n = EDGES[s].map((k) => el[8 * e + k]); edges.push({ e, n: area < 0 ? n.reverse() : n, prev: -1, next: -1 }); sides.push(s); }
     const start = new Map(edges.map((q, i) => [q.n[0], i])); edges.forEach((q, i) => { const k = start.get(q.n[2]); if (k !== undefined) { q.next = k; edges[k].prev = i; } });
@@ -58,7 +58,7 @@ export function makeFeaMesh() {
     const row = turn + 1, whole = a.to - a.from > 2 * Math.PI - 1e-6; skin = edges.length * 3 * row; cuts = whole ? 0 : 2; const total = skin + cuts * 8 * ne, g = new Float32Array(2 * total), kind = new Float32Array(total), ix = new Uint32Array(edges.length * turn * 12 + cuts * ne * FAN.length); let q = 0;
     pos = new Float32Array(3 * total); nor = new Float32Array(3 * total); val = new Float32Array(3 * total); of = new Int32Array(total); // of: −1 − a list, or a node of an element
     edges.forEach((c, i) => { for (let k = 0; k < 3; k++) { const l = -1 - id(c.n[k], c.e); for (let j = 0; j < row; j++) { const o = (3 * i + k) * row + j; of[o] = l; g[2 * o] = k / 2; g[2 * o + 1] = ((th[j] * 180) / Math.PI) / LINES; if (k < 2 && j < turn) for (const v of [o, o + row, o + 1, o + 1, o + row, o + row + 1]) ix[q++] = v; } } });
-    for (let f = 0; f < cuts; f++) for (let e = 0; e < ne; e++) { const o = skin + 8 * (f * ne + e); let area = 0; for (let k = 0; k < 4; k++) { const i = el[8 * e + k], j = el[8 * e + ((k + 1) % 4)]; area += x[i] * r[j] - x[j] * r[i]; } const t = (f === 1) === area > 0; for (let k = 0; k < 8; k++) { of[o + k] = 8 * e + k; g[2 * (o + k)] = XI[k]; g[2 * (o + k) + 1] = ET[k]; kind[o + k] = 1; } for (let k = 0; k < FAN.length; k += 3) { ix[q++] = o + FAN[k]; ix[q++] = o + FAN[k + (t ? 1 : 2)]; ix[q++] = o + FAN[k + (t ? 2 : 1)]; } }
+    for (let f = 0; f < cuts; f++) for (let e = 0; e < ne; e++) { const o = skin + 8 * (f * ne + e); let area = 0; for (let k = 0; k < 4; k++) { const i = el[8 * e + k], j = el[8 * e + ((k + 1) % 4)]; area += x[i] * r[j] - x[j] * r[i]; } const t = (f === 1) === area > 0; for (let k = 0; k < 8; k++) { of[o + k] = 8 * e + k; g[2 * (o + k)] = XI[k]; g[2 * (o + k) + 1] = ET[k]; kind[o + k] = 1; } if (!skip?.[e]) for (let k = 0; k < FAN.length; k += 3) { ix[q++] = o + FAN[k]; ix[q++] = o + FAN[k + (t ? 1 : 2)]; ix[q++] = o + FAN[k + (t ? 2 : 1)]; } }
     geo.dispose(); geo.setIndex(new THREE.BufferAttribute(ix, 1)); for (const [k, v, n] of [['position', pos, 3], ['normal', nor, 3], ['aV', val, 3], ['aG', g, 2], ['aK', kind, 1]] as const) geo.setAttribute(k, new THREE.BufferAttribute(v, n)); move(null, 0);
   };
   const place = (v: number): [number, number] => [(m!.x[v] + (U ? grow * U[2 * v] : 0)) * m!.unit, Math.max(0, m!.r[v] + (U ? grow * U[2 * v + 1] : 0)) * m!.unit];

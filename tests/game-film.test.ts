@@ -12,6 +12,7 @@ import type { Shop } from '../src/game/hall/station.ts';
 import type { Motor } from '../src/game/geometry.ts';
 import { SANDBOX, burnBackOf, choose, randomDesign, setField, type ChoiceKey } from '../src/lib/game/contract.ts';
 import { FILM, between, filmAt, filmLasts, filmOf, lookAt, onceAt, portSays, rowOf, type ActKey } from '../src/lib/game/film.ts';
+import type { Front } from '../src/lib/game/front.ts';
 import { FILM_CUES, filmCue, hearFilm } from '../src/lib/game/filmcues.ts';
 import { ROUTES, looksFor, makeOf, setMake, waysOf, type Make } from '../src/lib/game/make.ts';
 import { planOf, termsOf } from '../src/lib/game/making.ts';
@@ -23,6 +24,7 @@ const mat = (m: string, d = SANDBOX) => choose(d, 'caseMat' as ChoiceKey, m), bo
 const wide = (d: MotorDesign, od: number) => setField(d, 'caseOd', od, true), dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 /** Every route with every inspection, with and without the tests, and the three joints. */
 const routes = ['d6ac', 'aluminium', 'carbon', 'maraging', 'titanium'].flatMap((m) => waysOf(wide(mat(m), m === 'maraging' ? 150 : 320)).flatMap((route) => looksFor(route).map((look, i): MotorDesign => ({ ...setMake(wide(mat(m), m === 'maraging' ? 150 : 320), { route, look, proof: i % 2 ? 1.25 : 0, charge: (['none', 'bore', 'xray', 'both'] as const)[i % 4], hip: route === 'lpbf' && i % 2 === 0 } as Partial<Make>), joint: (['flange', 'thread', 'pins'] as const)[i % 3] }))));
+const fronts: [string, MotorDesign][] = ([{ kind: 'flat' }, { kind: 'ring' }, { kind: 'bolts', lid: 'dished' }, { kind: 'thread' }, { kind: 'pins', ring: 'in' }] as Front[]).map((front) => [`front: ${Object.values(front).join(' ')}`, { ...mat('d6ac'), front }]);
 const strange = Array.from({ length: 24 }, (_, i) => randomDesign(dice(11 + 37 * i)));
 
 test('every plan has its film: whole days, a minute at most, plain words, and a scene for each choice', () => {
@@ -54,7 +56,7 @@ test('the finished motors of a batch stand side by side, no two in one place, an
 // ---- the scenes on the stage, with the real shapes ----
 const materials = makeMaterials(), surface = makeSurface();
 const setOf = (real: MotorDesign, qty = 3, low = false): Set3 => { const d: MotorDesign = { ...real, paint: undefined, name: '' }, work = makeWork(materials, surface, d), q = { surface, work, world: new THREE.Group(), room: 9, dim: 1, closed: false, lamp: { at: new THREE.Vector3(), color: new THREE.Color(), power: 0 }, screen() { /* nothing is drawn */ } } as unknown as Shop; let cut: Motor | null = null; return { q, d, real, qty, low, materials, cut: () => (cut ??= buildMotor(d, work.M, sectionOf(d), 72)), all: () => work.motor() }; };
-const SIZES: [string, MotorDesign][] = [['the first motor', mat('d6ac')], ['40 mm', { ...wide(mat('aluminium'), 40), joint: 'thread' }], ['1,000 mm', setMake(wide(mat('d6ac'), 1000), { route: 'weld' })], ['printed, pins', { ...setMake(wide(mat('maraging'), 150), { route: 'lpbf', hip: true }), joint: 'pins', name: 'Plover' }], ['deposited', setMake(wide(mat('titanium'), 400), { route: 'waam' })], ['wound, three pieces', { ...mat('carbon'), segments: 3, ends: 2 }], ['four nozzles', { ...SANDBOX, nozzles: 4 }], ['bell, blast tube', { ...SANDBOX, contour: 0.8, tubeL: 1, tubeA: 2 }], ['two ports', { ...SANDBOX, rear: { port: { kind: 'circular', d: 60 }, share: 0.4 } }], ['no port', { ...SANDBOX, port: { kind: 'end' } }], ['sticks', randomSticks()], ['long', { ...SANDBOX, grainLength: 4000 }]];
+const SIZES: [string, MotorDesign][] = [['the first motor', mat('d6ac')], ['40 mm', { ...wide(mat('aluminium'), 40), joint: 'thread' }], ['1,000 mm', setMake(wide(mat('d6ac'), 1000), { route: 'weld' })], ['printed, pins', { ...setMake(wide(mat('maraging'), 150), { route: 'lpbf', hip: true }), joint: 'pins', name: 'Plover' }], ['deposited', setMake(wide(mat('titanium'), 400), { route: 'waam' })], ['wound, three pieces', { ...mat('carbon'), segments: 3, ends: 2 }], ['four nozzles', { ...SANDBOX, nozzles: 4 }], ['bell, blast tube', { ...SANDBOX, contour: 0.8, tubeL: 1, tubeA: 2 }], ['two ports', { ...SANDBOX, rear: { port: { kind: 'circular', d: 60 }, share: 0.4 } }], ['no port', { ...SANDBOX, port: { kind: 'end' } }], ['sticks', randomSticks()], ['long', { ...SANDBOX, grainLength: 4000 }], ...fronts];
 function randomSticks(): MotorDesign { for (let i = 0; i < 400; i++) { const d = randomDesign(dice(5 + 13 * i)); if (d.port.kind === 'sticks' || d.port.kind === 'rod') return d; } return SANDBOX; }
 const numbers = (o: THREE.Object3D) => { o.updateMatrixWorld(true); const out: number[] = []; o.traverse((m) => { out.push(...m.matrixWorld.elements); const i = m as THREE.InstancedMesh; if (i.isInstancedMesh) out.push(...i.instanceMatrix.array); }); return out; };
 const boxOf = (o: THREE.Object3D) => { const b = new THREE.Box3(), one = new THREE.Box3(); o.updateMatrixWorld(true); o.traverseVisible((x) => { const m = x as THREE.Mesh; if (!m.isMesh || (m.material as THREE.ShaderMaterial).isShaderMaterial) return; const i = m as THREE.InstancedMesh; if (i.isInstancedMesh) i.computeBoundingBox(); else m.geometry.computeBoundingBox(); one.copy(i.isInstancedMesh ? i.boundingBox! : m.geometry.boundingBox!).applyMatrix4(m.matrixWorld); b.union(one); }); return b; };
@@ -81,7 +83,7 @@ test('while a scene is built, the one before it keeps the motor as it shows it',
 });
 
 test('the parts float apart in the order in which they go in, and come home', () => {
-  for (const [name, d] of SIZES) { const s = setOf(d), m = s.cut(), q = m.spans(0), { off, x0, x1 } = apart(q, d.caseOd / 2000), order = (['throat', 'closure', 'cone'] as const).filter((k) => q[k]).map((k) => q[k]!.x0 + off[k]!); assert.ok(order.every((v, i) => !i || v > order[i - 1]), `${name}: ${order}`); assert.ok(x1 - x0 < 5.5 * (q.case!.x1 - q.case!.x0) + 8 * (d.caseOd / 1000), name); if (q.plug) assert.ok(q.plug.x1 + off.plug! < q.case!.x0, name); }
+  for (const [name, d] of SIZES) { const s = setOf(d), m = s.cut(), q = m.spans(0), { off, x0, x1 } = apart(q, d.caseOd / 2000), order = (['throat', 'closure', 'cone'] as const).filter((k) => q[k]).map((k) => q[k]!.x0 + off[k]!); assert.ok(order.every((v, i) => !i || v > order[i - 1]), `${name}: ${order}`); assert.ok(x1 - x0 < 5.5 * (q.case!.x1 - q.case!.x0) + 8 * (d.caseOd / 1000), name); let before = q.case!.x0; for (const k of ['lid', 'lock', 'plug'] as const) if (q[k]) { assert.ok(q[k].x1 + off[k]! < before, `${name}: ${k}`); before = q[k].x0 + off[k]!; } assert.equal(before, x0, name); }
 });
 
 test('the same film twice is the same film, and on a phone it has fewer parts', () => {
@@ -98,7 +100,7 @@ test('the cues of the film do nothing until somebody listens', () => {
 
 test('a newcomer understands every line: one short sentence, no trade words, no sizes, and the days stand beside the name', () => {
   const trade = /\b(insert|housing|closure|flange|bore|penetrant|borescope|ultrasonic|mandrel|yoke|torch bead|lathe|spindle|pores?|anneal\w*|HIP|isostatic|powder bed|deposit\w*|insulation|port|phenolic|graphite|alloy|D6AC|\d+ ?mm|MPa|peak|chamber|vessel|tool steel|MEOP)\b/i, all = new Map<string, string>();
-  for (const d of [...routes, ...strange]) for (const n of [1, 8]) { const f = filmOf(planned(d, n), d); for (const s of f) { all.set(s.name, s.say); assert.ok(/^[A-Z][^.!?;:]*(: [^.!?;:]*)?\.$/.test(s.say) && s.say.length <= 60 /* one row on a phone */, `“${s.say}” ${s.say.length}`); assert.ok(!trade.test(`${s.name} ${s.say}`), `${s.name}: ${s.say}`); }
+  for (const d of [...routes, ...strange, ...fronts.map((v) => v[1])]) for (const n of [1, 8]) { const f = filmOf(planned(d, n), d); for (const s of f) { all.set(s.name, s.say); assert.ok(/^[A-Z][^.!?;:]*(: [^.!?;:]*)?\.$/.test(s.say) && s.say.length <= 60 /* one row on a phone */, `“${s.say}” ${s.say.length}`); assert.ok(!trade.test(`${s.name} ${s.say}`), `${s.name}: ${s.say}`); }
     for (const [i, s] of f.entries()) { const later = f.some((q, j) => j > i && q.step === s.step), shared = f.some((q, j) => j !== i && q.step === s.step); if (later) assert.equal(s.takes, '', s.name); else assert.match(s.takes, shared ? /^(\d+ days? in all|meanwhile)$/ : /^(\d+ days?|meanwhile)$/, s.name); if (s.takes === 'meanwhile') assert.ok(['closure', 'nozzle'].includes(s.step), `${s.name} is made beside the rest`); } }
   assert.ok(all.size >= 22, `${all.size} scenes with a line`);
 });

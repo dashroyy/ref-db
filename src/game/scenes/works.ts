@@ -33,7 +33,7 @@ const surface = (f: Firing, y: number) => { const s = f.bb.steps; let i = 0; whi
 const thrusts = (f: Firing): Pt[] => f.frames.map((q) => [q.t, q.F / 1000]);
 
 // ---- 1. the parts ----
-const MOVE: Partial<Record<PartKey, number>> = { plug: -105, closure: 70, throat: 119, cone: 175, seal: 42 }; // units, as the pen draws them apart
+const MOVE: Partial<Record<PartKey, number>> = { plug: -105, lock: -77, lid: -49, closure: 70, throat: 119, cone: 175, seal: 42 }; // units, as the pen draws them apart
 const hold1 = (u: number): Stand => ({ x: mix(300, 296, u), y: mix(182, 150, u), k: mix(0.455, 0.52, u), apart: 0.62 * (1 - u) });
 /** Where a name points: x and r in mm, and where the word stands while the parts lie apart. */
 const NAMES: Record<string, (d: MotorDesign) => [x: number, r: number, tx: number, ty: number]> = {

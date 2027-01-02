@@ -137,6 +137,13 @@ function standing(s: Piece, arc: Arc, seg: number, small: number, U: number) {
 /** The metal of the aft closure alone, for the stress view, which draws it in grey where its model leaves it out. */
 export const closureMetal = (real: MotorDesign, arc: Arc) => solidsOf(real).filter((s) => s.stuff === 'closure' && s.part === 'closure').flatMap((s) => standing(s, arc, 160, 72, MM * sizeOf(real)));
 
+/** The metal of a front that is no dome, for the same view: what the picture of the model ends before, x in the lengths of a 200 mm case. `all`: with the lid, what holds it and the plug, and not only the case. */
+export const frontMetal = (real: MotorDesign, arc: Arc, x: number, all = true) => solidsOf(real).flatMap((s) => {
+  if (all && (s.part === 'lid' || s.part === 'lock' || s.part === 'plug') && s.stuff !== 'insulation') return standing(s, arc, 160, 72, MM * sizeOf(real)).map((q) => ({ ...q, part: s.part }));
+  if (s.part !== 'case' || (s.stuff !== 'case' && s.stuff !== 'closure')) return []; const o = s.outline.flatMap((p, i): Pt[] => { const w = s.outline[(i + s.outline.length - 1) % s.outline.length], cross = (w[0] - x) * (p[0] - x) < 0 ? [[x, w[1] + ((p[1] - w[1]) * (x - w[0])) / (p[0] - w[0])] as Pt] : []; return p[0] <= x ? [...cross, p] : cross; });
+  return o.length < 3 ? [] : standing({ ...s, outline: o }, arc, 160, 72, MM * sizeOf(real)).map((q) => ({ ...q, part: s.part }));
+});
+
 /** How far the wall of the nozzle stands further out than it is drawn, mm, at a place along the axis, mm; less than 0 under a deposit. `xs`: places at which its line needs a point. */
 export interface Worn { at(x: number): number; xs: number[] }
 export interface Motor {
