@@ -401,5 +401,5 @@ export function readListing(v: unknown): Listing | null {
 export const sentRows = (l: Listing, tag: string): Row[] => [l.mine, l.best].reduce<Sent[]>((all, q) => (q && !all.some((r) => r.tag === q.tag) ? [...all, q] : all), l.rows).map((r) => ({ id: r.tag, name: r.name, mark: r.mark, flight: r.flight, at: r.at, ...(r.tag === tag ? { own: true as const } : {}), ...(r.plan ? { plan: r.plan } : {}), ...(r.stands ? { stands: r.stands } : {}) }));
 /** GAME: how often a browser, a line of the network and everyone together may enter or replace a motor in one day. A motor is checked and flown by the service each time, which takes it a moment. */
 export const A_DAY = { browser: 12, line: 150, all: 3000 };
-/** GAME: how often in one day another plan alone may be sent. It costs no check and no flight, but each is written down. */
-export const PLANS_A_DAY = { browser: 20, line: 100, all: 300 };
+/** GAME: how often in one day another plan alone may be sent. It costs no check and no flight, but each is written down. `line`: a class of 20 behind one line, who each look at the plans two or three times over. */
+export const PLANS_A_DAY = { browser: 20, line: 250, all: 300 };
