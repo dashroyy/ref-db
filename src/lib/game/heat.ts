@@ -47,7 +47,7 @@ export function cloudIn(d: MotorDesign, f: Firing) {
 }
 /** The heat that the gas gives to the insulation behind the charge, for each degree between them, ÷ what it would get from the cloud of the sample motor, at the mean pressure. */
 export function glowOn(d: MotorDesign, f: Firing) { const { p, e, times } = cloudIn(d, f); return { e, times: times(bartz(p, d.throatD, propOf(d)) * heatRatio(Math.max(1, liningOd(d) / d.throatD) ** 2)) }; }
-export const H_AIR = 12; const H_STILL = 5; // W/m²K, outside in air, and inside after the burn
+export const H_AIR = 12, H_STILL = 5; // W/m²K, outside in air, and inside after the burn
 
 /**
  * How much of the heat that a black body would send out leaves the outside of a wall, by its surface (radiate.ts): bare metal sends out a fifth or less of it, paint and resin nearly all. What heat has made of the surface stays, so it goes by the hottest so far.
@@ -286,7 +286,7 @@ export function metalFrom({ t, T }: { t: number[]; T: number[] }, burnEnd: numbe
 /** Where a time lies between the steps of a solution: the step before it, and the share of the way to the next. */
 const when = (times: number[], t: number) => { const x = Math.max(0, Math.min(times[times.length - 1] - 1e-9, t)); let a = 0, b = times.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (times[m] <= x) a = m; else b = m; } return [a, (x - times[a]) / (times[b] - times[a])] as const; };
 /** What the gas gives the wall at a place of the nozzle at any time, W/m²K: the flow, and the glow of the chamber as far as the place sees it. */
-function filmIn(d: MotorDesign, f: Firing) {
+export function filmIn(d: MotorDesign, f: Firing) {
   const P = propOf(d), gas = gasIn(d, f), more = cloudIn(d, f).times, film = bartz(1, each(d, d.throatD), P);
   return (q: Station) => { const h = film * heatRatio(Math.max(1, q.ratio)), slow = q.before ? Math.min(1, Math.max(0, (GLOW_MACH + 0.1 - machFromArea(Math.max(1, q.ratio), P.gamma, false)) / 0.2)) : 0; return (t: number) => { const now = h * gas.p(t) ** 0.8; return slow ? now * more(now, slow) : now; }; };
 }

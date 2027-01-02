@@ -202,17 +202,18 @@ case. This ring is often the hottest metal of a small motor, some minutes after 
   solid graphite sends most of its heat into the ring.
 - **The end closure.** A steel closure takes more heat for each degree than the same closure of aluminium, and is heavier.
 
-The game calculates this ring as one part that takes heat from its neighbours. Against a finite-element model of 133
-motors whose ring stayed below 260 °C, its error was 12 °C (root mean square), and the largest error was 42 °C. Above
-260 °C the game usually shows a ring that is too hot. Thus use a model of the full joint, or measure there, before you
-make a real motor.
+The game calculates this ring as one part that takes heat from its neighbours. Two models of the full joint, made
+independently, checked it on approximately 240 motors. For a ring below 260 °C the error was 12 to 19 °C (root mean
+square), at most 25 °C too cold and 60 °C too hot. For a nozzle of solid graphite or carbon-carbon the error was 44 °C. Thus
+use a model of the full joint, or measure there, before you make a real motor.
 
 **Which limit has the ring?** Most contracts of the game permit **250 °C** in the ring, but only 150 to 180 °C in the
 tube around the propellant. This number is a choice of the game. These are the reasons:
 
 - **The seal.** The O-ring of the closure is in this ring. An FKM compound that has a limit of 200 °C for long use was
   still tight after two hours at 260 °C, and then also at −40 °C (Sandia SAND94-2207). The ring is that hot only for
-  minutes.
+  minutes. This is true for FKM only. In the same report EPDM seals were tight after two hours at 210 °C, and there is no
+  test of them above that temperature. The game does not compare the ring with the seal material that you select.
 - **The metal.** When the ring is hottest, there is no pressure and no load on it. Steel does not change below the
   temperature of its last heat treatment, which is 302 °C or more for the steels of the game. Aluminium does lose strength
   for ever at 250 °C. That is acceptable only because these motors burn one time. For a case that you use again, the limit
@@ -223,9 +224,9 @@ tube around the propellant. This number is a choice of the game. These are the r
   also: 120 to 150 °C for most of them.
 - **No limit.** The first motors of a new design have no limit for the ring. Each one burns in a
   first test, and nobody uses it afterwards. The endurance contracts have none either, and
-  that is a choice of the game. Their charge burns from one end and heats the nozzle for so long that the game works out
-  about 315 °C for a usual ring. So far above 260 °C its simple sum can read more than 100 °C too hot, so it would fail
-  good motors. In a real project you would work out this ring in full, or measure it.
+  that is a choice of the game. Their charge burns from one end and heats the nozzle for a long time, so this ring gets
+  to approximately 290 °C in a usual motor of this type, and to more than 400 °C in some. A seal and an aluminium closure do not stand that in
+  a motor that you use again. In a real project you would work out this ring in full, or measure it.
 - **Something on the ring.** Some late contracts permit only 200 °C, because the customer glues a fin or a bracket to the
   ring. Then the insert, the cone and the closure decide the design.
 
@@ -401,7 +402,7 @@ Select in this sequence:
 - NASA SP-8093, *Solid Rocket Motor Internal Insulation* (1976) (free on NTRS, 19770023227) (the margin of a new motor: p. 39; the wear of
   rubbers and phenolics: Fig. 6).
 - Sandia SAND94-2207, *Performance testing of elastomeric seal materials under low and high temperature conditions*
-  (2000), OSTI 756442 (the FKM seal at 260 °C: section 4.13 and table 14).
+  (2000), OSTI 756442 (the FKM seal at 260 °C: section 4.13, tables 14 and 15).
 - NASA SP-8115, *Solid Rocket Motor Nozzles* (1975) (properties of the ablatives: Tables II and III).
 - NASA CR-72973, *Low-cost ablative nozzles* (1971) (free on NTRS, 19710026641), and NASA CR-72641 (1970) (19700010530)
   (low-density carbon phenolic in an exit cone).
