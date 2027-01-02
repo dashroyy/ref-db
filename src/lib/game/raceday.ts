@@ -68,14 +68,14 @@ export const HAPPENINGS: Record<string, { says: string; good: boolean }> = Objec
 /** GAME: the numbers of race day, all of them shares of the height on paper. They were set by measuring (tests/game-raceday.test.ts holds them to it).
  *  `luck`: a happening of the day, from and to. `pad`: how often there is one on the pad. `third`: how often there is a third one on a day on which the wind does not come. `fair`: how often one is a good one: on the pad, and in the climb in each weather. `wind`: what the wind takes, and how often it comes in each weather. */
 export const ODDS = {
-  luck: [0.045, 0.06] as [number, number], pad: 0.65, third: 0.9, fair: { pad: 0.4, calm: 0.7, breezy: 0.5, gusty: 0.3 } as Record<Weather | 'pad', number>, wind: { gain: [0.03, 0.06] as [number, number], often: { calm: 0.1, breezy: 0.55, gusty: 1 } as Record<Weather, number> },
+  luck: [0.045, 0.06] as [number, number], pad: 0.65, third: 0.9, fair: { pad: 0.35, calm: 0.75, breezy: 0.5, gusty: 0.2 } as Record<Weather | 'pad', number>, wind: { gain: [0.045, 0.075] as [number, number], often: { calm: 0.05, breezy: 0.5, gusty: 1 } as Record<Weather, number> },
 };
 /** GAME: what the body does. `shape`: what its drag brings or takes on every day, a share of the height. `knocks`: how much of each bad thing in the climb counts. `wind`: how much of a push from the side counts; that of the nose times that of the igniter. `pad`: how much of what happens on the pad counts, good and bad.
  *  True in kind: fins steady a rocket that was knocked, and have drag. They do not help against steady wind, because a very steady rocket turns into it: what helps there is to be fast when it leaves the rail, which is the work of the igniter. */
 export const SHAPE = {
-  fins: { 3: { shape: 0.022, knocks: 1.7 }, 4: { shape: 0, knocks: 1 }, 6: { shape: -0.026, knocks: 0.4 } } as Record<Fins, { shape: number; knocks: number }>,
-  nose: { round: { shape: -0.012, wind: 0.5 }, pointed: { shape: 0, wind: 1 }, needle: { shape: 0.012, wind: 1.7 } } as Record<Nose, { shape: number; wind: number }>,
-  igniter: { gentle: { wind: 1.4, pad: 0.5 }, standard: { wind: 1, pad: 1 }, punchy: { wind: 0.6, pad: 1.8 } } as Record<Igniter, { wind: number; pad: number }>,
+  fins: { 3: { shape: 0.031, knocks: 1.8 }, 4: { shape: 0, knocks: 1 }, 6: { shape: -0.033, knocks: 0.3 } } as Record<Fins, { shape: number; knocks: number }>,
+  nose: { round: { shape: -0.017, wind: 0.45 }, pointed: { shape: 0, wind: 1 }, needle: { shape: 0.016, wind: 1.75 } } as Record<Nose, { shape: number; wind: number }>,
+  igniter: { gentle: { wind: 1.35, pad: 0.5 }, standard: { wind: 1, pad: 1 }, punchy: { wind: 0.6, pad: 1.7 } } as Record<Igniter, { wind: number; pad: number }>,
 };
 /** What the drag of a body brings or takes on every day. */
 export const shapeOf = (b: Body) => thousandth(SHAPE.fins[b.fins].shape + SHAPE.nose[b.nose].shape);
