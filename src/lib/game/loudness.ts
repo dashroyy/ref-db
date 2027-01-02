@@ -29,6 +29,8 @@ export const PLAN = {
   thud: [-36, -27],
   /** A rocket that falls away in it: a breath, under a tab of the tools. */
   breath: [-48, -37],
+  /** Race day in it: one rocket passes another. A light knock, about as much as a tool, far under the podium's. */
+  nudge: [-42, -33],
 } as const satisfies Record<string, readonly [number, number]>;
 /** Nothing that is played as a single sound may be louder than this, LUFS: the burst is the top of the mix, and the limiter of the desk holds it at −1.9 dBFS. */
 export const TOP = -10;

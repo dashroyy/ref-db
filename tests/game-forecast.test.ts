@@ -77,9 +77,9 @@ test('nothing of a forecast is stored or sent, and nothing that counts works fro
   for (const f of ['lib/game/forecast.ts', 'game/live.ts', 'game/forecast.worker.ts']) { const s = read(f).replace(/^\s*\/\/.*$/gm, ''); assert.ok(!/localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|WebSocket|sendBeacon|document\.cookie|caches\./.test(s), `${f} keeps and sends nothing`); }
   const panel = read('game/panel.ts'), api = panel.slice(panel.indexOf('  return {\n    canShape'));
   // the check is written in three places only, each with review() or with the check that was there, and never with a forecast
-  const writes = [...panel.matchAll(/[^.\w]checked = ([^;]{0,80})/g)].map((q) => q[1]); assert.ok(writes.length >= 6); for (const w of writes) assert.ok(/^(null|\{ d: design, r: review\(design, bb \?\? undefined, order\) \}|\{ \.\.\.checked, d(: design)? \})/.test(w), `checked = ${w}`);
+  const writes = [...panel.matchAll(/[^.\w]checked = ([^;]{0,80})/g)].map((q) => q[1]); assert.ok(writes.length >= 6); for (const w of writes) assert.ok(/^(null|\{ d: design, r: review\(design, burn\(\) \?\? undefined, order\) \}|\{ \.\.\.checked, d(: design)? \})/.test(w), `checked = ${w}`);
   assert.ok(api.length > 2000 && !/foreNow|foreRow|liveRow|\blive\.|tryD|turnsOf/.test(api.replace(/get liveBeside[^\n]*\n/g, '')), 'what the page asks of the panel (misses, review, found, worth, bid) never reads the forecast');
-  assert.match(panel, /get misses\(\) \{ return checked\?\.d === design \? checked\.r\.checks\.filter/); assert.match(panel, /review\(\) \{ if \(checked\?\.d !== design\) \{ checked = \{ d: design, r: review\(design, bb \?\? undefined, order\) \}/);
+  assert.match(panel, /get misses\(\) \{ return checked\?\.d === design \? checked\.r\.checks\.filter/); assert.match(panel, /review\(\) \{ if \(checked\?\.d !== design\) \{ checked = \{ d: design, r: review\(design, burn\(\) \?\? undefined, order\) \}/);
   const worker = read('game/forecast.worker.ts'); assert.match(worker, /forecastOf\(d, o, undefined, t\)/, 'the worker runs the check with its own full burn-back, and the plan of the batch with it');
 });
 
@@ -97,7 +97,7 @@ test('the page: an answer is marks and not a sentence, what was told stays, and 
 test('joined with the caution and the lessons: a forecast speaks of the lines alone, and what the last check said of the batch stays', () => {
   const panel = read('game/panel.ts'), live = read('game/live.ts'), picker = read('game/picker.ts');
   // the caution waits for the check: under a forecast that of the last check stays, marked, and no green stands beside it
-  assert.match(panel, /const backOf = \(d: MotorDesign\) => \{ const p = bb && !sandbox \? knownPlan\(d, hooks\.batch\(\)\) : undefined; return p \? cautionOf\(lostOf\(d, p\), d\) : null; \}, backNow = \(\) => backOf\(design\);/);
+  assert.match(panel, /const backOf = \(d: MotorDesign\) => \{ const p = burns\.any && !sandbox \? knownPlan\(d, hooks\.batch\(\)\) : undefined; return p \? cautionOf\(lostOf\(d, p\), d\) : null; \}, backNow = \(\) => backOf\(design\);/);
   assert.match(panel, /\.\.\.\(fore\.lost \? \[\] : keptCaution\(old!\.pass \? backOf\(checked!\.d\) : null\)\)/, 'only while the forecast has no risk of its own'); assert.match(panel, /n\.prepend\(h\('span', \{ className: 'from' \}, 'Last check'\)\)/); assert.match(panel, /fore\.lost \|\| !\(old!\.pass && backOf\(checked!\.d\)\) \? 'ok' : ''/);
   assert.equal(sayFore([]).rest, ' The check makes it count, and says whether the batch would be taken.');
   // the recipe of a lesson that is done: under the row of a check, under what the last check was told, and under the plain rows of a forecast
