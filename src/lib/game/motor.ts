@@ -18,6 +18,7 @@ import { lambdaOf } from './nozzleflow.ts';
 import type { Profile } from './profile.ts';
 import { at200, caseRi, grainOd, liningOd, sizeOf } from './size.ts';
 import { gapVolume, type Mount } from './mount.ts';
+import { frontHolds, headSpace, type Front } from './front.ts';
 import { pinHolds, pinRing, type PinJoint } from './pins.ts';
 
 export const GAME_PROPELLANT = PROPELLANTS.a;
@@ -46,6 +47,8 @@ export interface MotorDesign {
   profile?: Profile; // a nozzle that the player has drawn: its way in and the points on its wall (profile.ts). It takes the place of `contour` and `coneDeg`
   submerged?: number; // how far the nozzle reaches into the case, as a share of the outside diameter, 0.1 to 0.3
   tubeL?: number; tubeA?: number; // a blast tube between the charge and the nozzle: its length in outside diameters, 0.5 to 2, and its area against that of the throat, 1.5 to 4
+  front?: Front; // how the front is closed, where it is not by a dome in one piece with the case (front.ts)
+  plug?: { hole?: number }; // the igniter port sized for its pressure, with a plug that is screwed in: light. `hole`: its diameter, mm, 0.24 of that of the case without it. A motor without this has the heavy port of the first games, unless it has a `front`
   pins?: { n: number; size: number }; // of a pinned joint: how many, and their diameter, mm
   hotInsulation?: number; // mm, thicker insulation where the flame comes to the case early: under the port with the smaller web, and beside gaps, burning ends and grooves
   segments?: number; ends?: 0 | 1 | 2; // pieces that the charge is cast in, and how many ends of each one burn
@@ -151,7 +154,7 @@ export interface Firing {
   frames: Frame[]; // ends at the burst if there is one
   tempC: number; // °C, of the motor before ignition
   burst: { t: number; p: number; y: number } | null;
-  weakest: Weak; // the part that would go first
+  weakest: Weakest; // the part that would go first
   burstPressure: number; // MPa, of the case as built
   peak: number; // MPa, reached, at the front of the charge
   burnTime: number; impulse: number; // s, N·s, up to the end of the frames
@@ -203,19 +206,27 @@ export function areasWith(d: MotorDesign, bb: BurnBack, c?: Cracks, k = 1): { al
 }
 
 export type Weak = 'case' | 'dome' | 'closure';
+/** The part that goes first. `front`: a lid or a flat end, of a motor that has no dome. */
+export type Weakest = Weak | 'front';
 /**
  * The pressure at which each part would fail, MPa. Case: Lamé. Dome: at its crown an ellipse of depth ratio r carries
  * 1/(2r) of the hoop stress of the tube in membrane theory, so a dome flatter than 2:1 fails first, unless its wall is
  * thicker. The bending at the edge of the dome yields early but does not burst a tough case (shell.ts). Closure: the bolts in
  * tension, or for a thread the lower of two: half of its length in shear at 0.6 of the strength of the weaker part, as on the page about closures, and the ring
  * round it at its strength (threadHolds). The closure counts only when the design says how it is held; bending of the flange,
- * prying and preload are left out.
+ * prying and preload are left out. Front: only where it is no dome, by the hand formulas of front.ts.
  */
-export const strengths = (d: MotorDesign, as?: Pick<Built, 'wall' | 'strength'>, flaw = 0): Record<Weak, number> => ({ ...wallStrengths(d, as, flaw), closure: closureStrength(d) });
+export const strengths = (d: MotorDesign, as?: Pick<Built, 'wall' | 'strength'>, flaw = 0): Strengths => ({ ...wallStrengths(d, as, flaw), closure: closureStrength(d), ...(d.front ? { front: frontHolds(d) } : {}) });
+/** `front` is there only where the front is not a dome: then there is no dome that could fail, and `dome` is Infinity. */
+export type Strengths = Record<Weak, number> & { front?: number };
+/** What both ends hold, MPa: the closure at the back, and the front where it is a part of its own. Neither depends on how a case came out. */
+export const endsHold = (d: MotorDesign) => Math.min(closureStrength(d), d.front ? frontHolds(d) : Infinity);
+/** The parts that can go first, in the order in which a tie is settled. */
+export const weakestOf = (s: Strengths): Weakest => { const least = Math.min(s.case, s.dome, s.closure, s.front ?? Infinity); return (['case', 'dome', 'closure', 'front'] as const).find((k) => s[k] === least)!; };
 /** The case and its domes alone, for the big samples: the closure does not depend on how a case came out. */
 export function wallStrengths(d: MotorDesign, as: Pick<Built, 'wall' | 'strength'> = { wall: 1, strength: 1 }, flaw = 0): Record<'case' | 'dome', number> {
   const ri = caseRi(d), ro = ri + d.wall * as.wall, s = d.uts * d.jointEff * as.strength;
-  return { case: pLame(s, ri, Math.max(ri, ro - flaw)), dome: pLame(s, ri - d.wall * as.wall * (domeWallOf(d) - 1), ro) * Math.min(1, 2 * (d.dome ?? 0.5)) };
+  return { case: pLame(s, ri, Math.max(ri, ro - flaw)), dome: d.front ? Infinity : pLame(s, ri - d.wall * as.wall * (domeWallOf(d) - 1), ro) * Math.min(1, 2 * (d.dome ?? 0.5)) };
 }
 export function closureStrength(d: MotorDesign): number {
   const ri = caseRi(d), push = Math.PI * ri * ri; if (d.joint === 'pins') return pinHolds(pinsOf(d), ringOf(d)).p; if (d.joint !== 'thread') return d.bolts ? (d.bolts.n * BOLT_AREA[d.bolts.size] * boltUts(d.bolts.cls, d.bolts.size)) / push : Infinity;
@@ -317,14 +328,14 @@ export function entranceOf(d: MotorDesign): [x: number, r: number][] {
   return [[24 * k, start], [34 * k, Math.min(start - 3 * k, Ri - 12 * k)], [50 * k, r2], [70 * k, r3], [88 * k, rt + 4.4 * k], [98 * k, rt + 0.7 * k], [106 * k, rt]];
 }
 const domeRoom = (d: MotorDesign) => d.caseOd * 0.5 * (d.dome ?? 0.5) - (domeWallOf(d) - 1) * d.wall; // depth of the dome inside its metal
-const drawnAs = (d: MotorDesign, t: number) => Math.min(t, d.insulation + 0.1 * liningOd(d), domeRoom(d) - 0.02 * d.caseOd), endsOf = (d: MotorDesign) => drawnAs(d, endInsulOf(d)), aftOf = (d: MotorDesign) => drawnAs(d, aftInsulOf(d)); // insulation of the front end and of the aft end as drawn
+const drawnAs = (d: MotorDesign, t: number) => Math.min(t, d.insulation + 0.1 * liningOd(d), d.front ? Infinity : domeRoom(d) - 0.02 * d.caseOd), endsOf = (d: MotorDesign) => drawnAs(d, endInsulOf(d)), aftOf = (d: MotorDesign) => drawnAs(d, aftInsulOf(d)); // insulation of the front end and of the aft end as drawn
 export { endsOf };
 /** The radius at which the insulation behind the charge ends and the wall turns in to the nozzle, mm. The gas is at its fastest there, of all that this insulation sees. */
 export const turnOf = (d: MotorDesign) => entranceOf(d)[1][1];
 /** The free volumes in front of the charge (a round dome) and behind it, up to the throat, mm³. The model of the chamber (`spaces` in chamber.ts) has the same two, and a test compares them; this file cannot take them from there, because that one starts from here. */
 export function endSpaces(d: MotorDesign): [front: number, aft: number] {
   const bore = liningOd(d) / 2, dome = 0.05 * d.caseOd + domeRoom(d) - endsOf(d); let aft = 0, x = 0, r = bore; for (const [X, R] of entranceOf(d)) { aft += (Math.PI / 3) * (X - x) * (r * r + r * R + R * R); x = X; r = R; }
-  return [(2 / 3) * dome * Math.PI * bore * bore, aft];
+  return [(d.front ? headSpace(d)!.room : (2 / 3) * dome) * Math.PI * bore * bore, aft];
 }
 /** What the thicker insulation of two takes from the bore, mm³: beside gaps, burning ends, grooves and slots it stands where the gas would. Nothing for one thickness. */
 const thickRoom = (d: MotorDesign) => { const R = grainOd(d) / 2; return d.hotInsulation ? insulationZones(d).reduce((s, z) => s + Math.PI * (R ** 2 - (R + d.insulation - z.t) ** 2) * (z.to - z.from), 0) : 0; };
@@ -370,7 +381,7 @@ export function startPressure(d: MotorDesign, c: FiringConditions, bb: BurnBack)
  */
 export function fire(d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBackFor(d)): Firing {
   const as = c.built ?? AS_DRAWN, pr = propOf(d), ri = caseRi(d), ro = ri + d.wall * as.wall;
-  const strong = strengths(d, as, c.weldFlaw ?? 0), burstPressure = Math.min(strong.case, strong.dome, strong.closure), weakest = (['case', 'dome', 'closure'] as const).find((k) => strong[k] === burstPressure)!;
+  const strong = strengths(d, as, c.weldFlaw ?? 0), weakest = weakestOf(strong), burstPressure = strong[weakest]!;
   const off = (t: Term) => c.off?.includes(t), outside = c.outside ?? P_AMB, lost = nozzleLoss(d), full = (p: number, D: number) => (p > P_THRUST ? Math.max(0, (1 - lost.particles - lost.wall) * thrustCoefficient(pr.gamma, (d.exitD / D) ** 2, p, outside, exitLoss(d, (d.exitD / D) ** 2)).cf * p * ((Math.PI * D * D) / 4)) : 0); // `full`: the cone that never lets go
   const thrust = (p: number, D: number) => (off('separation') ? full(p, D) : thrustOf(d, p, D, outside));
 

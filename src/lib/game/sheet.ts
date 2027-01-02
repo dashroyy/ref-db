@@ -8,6 +8,7 @@ import { degrees, linesOf, maxExpected, type Line, type Order, type Review, type
 import { lotReport, type Fit } from './lot.ts';
 import { CHARGE_LOOKS, HIP, LOOKS, ROUTES, makeOf } from './make.ts';
 import { massOf, type Mass } from './mass.ts';
+import { frontOf, holeOf, sizedPort } from './front.ts';
 import { T_REF, closureOf, coneOf, domeWallOf, endInsulOf, fire, insertOf, insulOf, metalOf, nozzlesOf, pinsOf, portToThroat, propOf, sealOf, type Firing, type MotorDesign } from './motor.ts';
 import { mountName, mountShort, mountStuff } from './mountwords.ts';
 import { oringOf, overall, type PartKey } from './outline.ts';
@@ -59,15 +60,16 @@ export const kg = (v: number) => (v > 0 && v < 0.0005 ? '< 0.001' : v >= 999.95 
 
 /** The parts with their numbers on the drawing. */
 function itemsOf(d: MotorDesign, m: Mass): Item[] {
-  const k = sizeOf(d), n = nozzlesOf(d), clean = (s: string) => s.replace(/, no weld| \(T700\)/g, '').replace('Training propellant', 'Propellant'), dome = domeWallOf(d) * d.wall, cone = coneOf(d), pins = d.joint === 'pins' ? pinsOf(d) : null, share = (part: PartKey) => (m.parts[part] ?? 0) / m.total;
+  const k = sizeOf(d), n = nozzlesOf(d), clean = (s: string) => s.replace(/, no weld| \(T700\)/g, '').replace('Training propellant', 'Propellant'), dome = domeWallOf(d) * d.wall, cone = coneOf(d), pins = d.joint === 'pins' ? pinsOf(d) : null, front = frontOf(d), share = (part: PartKey) => (m.parts[part] ?? 0) / m.total;
   const item = (key: PartKey, name: string, stuff: string, how: string): Item => ({ key, no: ITEMS[key], name, stuff, how, kg: m.parts[key] ?? 0, share: share(key) });
   return [
-    item('case', 'Case', clean(metalOf(d).name), `${ROUTES[makeOf(d).route].name}, wall ${+d.wall.toFixed(2)} mm${dome > d.wall + 0.005 ? `, domes ${+dome.toFixed(2)} mm` : ''}`),
+    item('case', 'Case', clean(metalOf(d).name), `${ROUTES[makeOf(d).route].name}, wall ${+d.wall.toFixed(2)} mm${!d.front && dome > d.wall + 0.005 ? `, dome ${+dome.toFixed(2)} mm` : ''}`),
     item('insulation', 'Insulation', insulOf(d).name, `${mm(d.insulation)} mm${d.hotInsulation && d.port.kind !== 'end' ? `, ${mm(d.hotInsulation)} mm where the flame is early` : ''}, ${mm(endInsulOf(d))} mm at the ${d.aftInsulation === undefined ? 'ends' : `front end, ${mm(d.aftInsulation)} mm at the nozzle end`}`),
     item('charge', 'Charge', clean(propOf(d).name), chargeWords(d)),
     ...(d.mount ? [item('grid', mountName(d), mountStuff(d), d.mount.kind === 'loose' ? `Sleeve of ${mm(d.mount.sleeve)} mm, with a gap of ${mm(d.mount.gap)} mm round it` : `${mm(d.mount.fill)} mm between the charge and the insulation`)] : []),
     ...(isLoose(d) ? [item('grid', 'Support grid', 'Steel', 'Behind the charge, with a ring in front of it')] : []),
-    item('plug', 'Front plug', clean(closureOf(d).name), 'With 8 bolts'),
+    item('plug', 'Front plug', clean(closureOf(d).name), sizedPort(d) ? `Screwed in, for a hole of ${mm(holeOf(d))} mm, with its O-ring` : 'With 8 bolts'),
+    ...(front && front.kind !== 'flat' ? [item('lid', 'Front lid', clean(closureOf(d).name), `${front.flat ? 'Flat' : 'Dished'}, ${mm(front.t)} mm thick${front.kind === 'thread' ? `, with a thread of ${mm(front.le)} mm` : ''}`), ...(front.kind === 'thread' ? [] : [item('lock', { ring: 'Spring ring', bolts: 'Bolts of the lid', pins: 'Pins of the lid' }[front.kind], 'Steel', front.kind === 'ring' ? `${mm(front.h)} mm high, ${mm(front.g)} mm deep in its groove` : front.kind === 'pins' ? `${front.n} pins of ${mm(front.size)} mm` : `${front.n} × M${front.size}, class 10.9`)])] : []),
     item('closure', 'Aft closure', clean(closureOf(d).name), d.joint === 'thread' ? 'Threaded ring' : d.joint === 'pins' ? 'Held by a row of pins' : 'Bolted flange'),
     item('throat', n > 1 ? 'Throat inserts' : 'Throat insert', clean(insertOf(d).name), `${d.insert === 'tungsten' ? 'Sleeve in graphite, seated' : 'Seated'} in ${cone.name.toLowerCase()}`),
     item('cone', n > 1 ? 'Exit cones' : 'Exit cone', cone.name, d.profile ? `Drawn, ${d.profile.pts.length} points and the lip, ${fix(100 * d.profile.len, 0)}% of a 15° cone` : d.contour ? `Contoured, ${fix(100 * d.contour, 0)}% of a 15° cone` : `Straight, half-angle ${mm(d.coneDeg)}°`),
@@ -93,7 +95,7 @@ function runOf(d: MotorDesign, tempC: number, f: Firing, bb: BurnBack): Run { co
 /** The digits after the point for a row: three figures or more for a small motor, and no idle ones for a large one. */
 const digits = (v: number[], k: number) => { const top = Math.max(...v.filter(Number.isFinite), 0); return top < 1 ? 3 : top < 10 ? Math.max(2, k) : top < 100 ? k : top < 1000 ? 1 : 0; };
 
-const WEAK: Record<string, string> = { case: 'Tube of the case', dome: 'Domes', closure: 'Closure joint' };
+const WEAK: Record<string, string> = { case: 'Tube of the case', dome: 'Dome', closure: 'Closure joint', front: 'Front end' };
 /** For the sandbox, which has no order: how strong the motor is, and how hot it gets, in the hottest firing. */
 function strengthOf(d: MotorDesign, r: Review): Fact[] {
   const of = (key: string) => r.checks.find((c) => c.key === key)!, bare = (s: string) => s.replace(/ (MPa|°C|kN·s)$/, ''), most = maxExpected(d, r.hot.burst ? fire(d, { tempC: r.hot.tempC, holds: true }, r.hot.bb) : r.hot);

@@ -2,13 +2,14 @@
 // all read it, so a new option is one entry here. How a design is read, held and sized is in contract.ts.
 // Rules of the data: a choice of the first games is stored as it was. Each later one is an optional field: absent means the motor without it, and
 // the option that means the same deletes the field. So every old design, link and order still reads, compares and fires the same.
-import { CHOICES as STOCK, FIELDS, LATER, choose, fieldsOf, getField, heldMount, idOf, isWide, randomDesign, rangeOf, rearPort, setField, setPort, tidy, type ChoiceKey, type Order } from './contract.ts';
+import { CHOICES as STOCK, FIELDS, FRONTS_IN_ORDERS, LATER, choose, fieldsOf, getField, heldMount, idOf, isWide, randomDesign, rangeOf, rearPort, setField, setPort, tidy, type ChoiceKey, type Order } from './contract.ts';
 import { isFree } from '../grain.ts';
 import { movedWords, randomHand } from './handport.ts';
 import { bentWords, drawnOn, randomWall } from './handnozzle.ts';
 import { rodRoom } from './free.ts';
+import { hasLid, lidOf, sideOf, sizedPort, type Front, type FrontKind } from './front.ts';
 import { CHARGE_LOOKS, HIP, LOOKS, ROUTES, makeOf } from './make.ts';
-import { caseRi, fire, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
+import { caseRi, fire, metalOf, nozzlesOf, segmentsOf, type MotorDesign } from './motor.ts';
 import { MOUNTS, scaledMount } from './mount.ts';
 import { exitMax, throatMax, wideOf } from './nozzlepath.ts';
 import { pinRoom } from './pins.ts';
@@ -25,6 +26,7 @@ export interface Option {
   sizes?: string[]; // the keys of the sizes that come with it (FIELDS and LATER of contract.ts)
   can?(d: MotorDesign): string | null; // null: it can be had. Else why not, and what would make room for it
   only?(d: MotorDesign, o?: Order): boolean; // absent: always in the list
+  deep?: true; // Simple leaves it out of the list, unless the motor has it
   group?: string; // the heading that it stands under, in a long list
   made?: Propellant; base?: string; // the numbers of a propellant of the player's own, which is in no list of stock.ts, and the listed one that it was made from
 }
@@ -65,7 +67,33 @@ const ringRoom = (n: number) => (d: MotorDesign) => { const wide = tooWide(d); i
 const nozzles = (n: number, why: string, price: string): Option => ({ v: String(n), name: n === 1 ? 'One nozzle' : `${['', '', 'Two', 'Three', 'Four', '', 'Six'][n]} nozzles`, short: n === 1 ? '' : `${n} nozzles`, why, price, ...(n > 1 ? { can: ringRoom(n) } : {}) });
 
 const GROUPS: Record<Family, string> = { steel: 'Steels', ss: 'Steels', ti: 'Titanium', al: 'Aluminium and magnesium', mg: 'Aluminium and magnesium', ni: 'Nickel', wound: 'Wound fibre' };
+/** Another front on the motor. The sizes go, because they belong to the kind; the shape of a lid and the side of its ring stay where the new kind has them. */
+const fronted = (d: MotorDesign, kind: FrontKind): MotorDesign => tidy({ ...d, front: { kind, ...(d.front?.lid ? { lid: d.front.lid } : {}), ...(d.front?.ring ? { ring: d.front.ring } : {}) } }), onFront = (d: MotorDesign, key: 'lid' | 'ring', v: string | undefined): MotorDesign => { const { [key]: _, ...f } = d.front!; return tidy({ ...d, front: { ...f, ...(v ? { [key]: v } : {}) } as Front }); };
 const TABLE: Choice[] = [
+  {
+    key: 'front', part: 'plug', label: 'Front end', ask: 'What closes the front of the case?', page: 'motor/closures', look: 'stock', fit: 'strength', now: (d) => d.front?.kind ?? 'dome', set: (d, v) => (v === 'dome' ? tidy(without(d, 'front')) : fronted(d, v as FrontKind)),
+    options: [{ v: 'dome', name: 'Closed dome', short: '', why: 'No joint, so nothing to come loose. The lightest at every size.', price: 'Shut for good: everything goes in at the back. Long.' },
+      { v: 'flat', name: 'Flat end', short: 'flat end', why: 'One piece and the shortest. The cheapest front of a small motor.', price: 'A flat plate bends, so it is thick and heavy.', sizes: ['front.t', 'front.corner'], can: (d) => (metalOf(d).look === 'wound' ? 'Fibres cannot be wound into a flat end. Take a lid.' : null) },
+      { v: 'ring', name: 'Lid with a spring ring', short: 'spring ring', why: 'Opens in a minute, and weighs the least of all lids.', price: 'A groove in the case. Dear above 250 mm.', sizes: ['front.t', 'front.h', 'front.g'] },
+      { v: 'bolts', name: 'Bolted lid', short: 'bolted lid', why: 'The best seat for a seal, and the cheapest lid of a wide motor.', price: 'A wide, heavy flange and many bolts.', sizes: ['front.t', 'front.size', 'front.n'] },
+      { v: 'thread', name: 'Screwed lid', short: 'screwed lid', why: 'One part, turned home. The cheapest lid up to about 100 mm.', price: 'A wide thread is dear to cut, and can seize half-way in.', sizes: ['front.t', 'front.le'], deep: true },
+      { v: 'pins', name: 'Pinned lid', short: 'pinned lid', why: 'The slimmest lid, and easy to check, at any size.', price: 'Every hole is bored through both parts together.', sizes: ['front.t', 'front.size', 'front.n'], deep: true }],
+  },
+  {
+    key: 'lid', part: 'plug', label: 'Shape of the lid', ask: 'A flat lid, or a dished one?', page: 'motor/closures', look: 'stock', shown: hasLid, now: lidOf, set: (d, v) => onFront(d, 'lid', v),
+    options: [{ v: 'flat', name: 'Flat lid', short: '', why: 'Short, and easy to turn.', price: 'It bends under the gas, so it has to be thick.' }, { v: 'dished', name: 'Dished lid', short: 'dished', why: 'Carries the gas by pull alone, so it is thin and light.', price: 'Longer, and more work.' }],
+  },
+  {
+    key: 'endring', part: 'plug', label: 'End ring of the case', ask: 'Where does the extra wall at the lid stand?', page: 'motor/closures', look: 'stock', shown: (d) => hasLid(d) && d.front!.kind !== 'bolts' && metalOf(d).look !== 'wound', now: sideOf, set: (d, v) => onFront(d, 'ring', v === 'inside' ? 'in' : v === 'both' ? 'both' : undefined),
+    options: [{ v: 'outside', name: 'Outside', short: '', why: 'The bore stays open, and the pull runs straight.', price: 'The motor is wider at its front.', sizes: ['front.rise', 'front.run'] },
+      { v: 'inside', name: 'Inside', short: 'ring inside', why: 'Smooth outside, and a little less push on the lid.', price: 'A narrower bore, and a longer run-out: the pull is bent.', sizes: ['front.rise', 'front.run'] },
+      { v: 'both', name: 'Both sides', short: 'ring on both sides', why: 'Half the step on each face: the calmest wall.', price: 'Two faces to turn, and a little of the bore is lost.', sizes: ['front.rise', 'front.run'] }],
+  },
+  {
+    key: 'plug', part: 'plug', label: 'Igniter port', ask: 'How is the hole for the igniter made?', page: 'motor/closures', look: 'stock', shown: (d) => !d.front, now: (d) => (sizedPort(d) ? 'sized' : 'heavy'), set: (d, v) => (v === 'sized' ? tidy({ ...d, plug: {} }) : without(d, 'plug')),
+    options: [{ v: 'heavy', name: 'One size for all', short: '', why: 'The port of the first motors here: one boss for every pressure.', price: 'Most of the weight of the front, and of no use there.' },
+      { v: 'sized', name: 'Sized for the pressure', short: 'light igniter port', why: 'Only as thick as the pressure asks, with a seal of its own.', price: 'Nothing, where you may have it.', sizes: ['plug.hole'] }],
+  },
   { key: 'caseMat', part: 'case', label: 'Material', ask: 'Which material for the case?', page: 'motor/case-sizing', look: 'stock', fit: 'strength', now: (d) => (d.caseMat && Object.hasOwn(CASE_METALS, d.caseMat) ? d.caseMat : 'd6ac'), set: (d, v) => choose(d, 'caseMat', v), options: fromStock('caseMat', CASE_METALS).map((o) => ({ ...o, group: GROUPS[familyOf(o.v)] })) },
   stock('insul', 'insulation', 'Material', 'Which material for the insulation?', 'motor/insulation'),
   {
@@ -151,12 +179,14 @@ export const choicesOf = (part: Part, d: MotorDesign) => CHOICES.filter((c) => c
 /** The choice whose list opens for a key. Some choices belong to certain ports: a bundle of sticks is never cast in, loose or potted. For another port the list of the ports opens in their place, because that is what has to change first. */
 export const listOf = (key: string, d: MotorDesign): Choice => { const c = choiceOf(key); return c.shown && !c.shown(d) ? choiceOf('port') : c; };
 /** The options to show for a choice, each with the reason if it cannot be had now. `o`: the order that the motor is for; the sandbox has none. */
-export const offered = (c: Choice, d: MotorDesign, o?: Order): { option: Option; no: string | null }[] => c.options.filter((q) => !q.only || q.only(d, o)).map((option) => ({ option, no: c.now(d) === option.v ? null : (option.can?.(d) ?? null) }));
+export const offered = (c: Choice, d: MotorDesign, o?: Order): { option: Option; no: string | null }[] => c.options.filter((q) => !q.only || q.only(d, o)).map((option) => ({ option, no: c.now(d) === option.v ? null : o && !inContracts(c.key) ? 'Contracts take it from their next version, for you and your rival alike.' : (option.can?.(d) ?? null) }));
+/** Can this be chosen in a contract? The fronts and the lighter port cannot yet: see FRONTS_IN_ORDERS. */
+export const inContracts = (key: string) => FRONTS_IN_ORDERS || !['front', 'lid', 'endring', 'plug'].includes(key);
 /** Options without words, as 'choice.option'. */
 export const wordless = () => CHOICES.flatMap((c) => c.options.filter((o) => !o.why || !o.price).map((o) => `${c.key}.${o.v}`));
 
 export interface SizeRow { key: string; label: string; unit: string; min: number; max: number; step: number; grid?: number; rare: boolean; shut?: string } // grid: a typed number is kept to this, where the slider goes in larger steps. rare: folded away at first. shut: why it cannot be changed here
-const RARE = ['dome', 'domeWall', 'endInsulation', 'aftInsulation', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma', 'fillet', 'rear.fillet', 'tubeA', 'insertT'], AFTER: Record<string, string> = { open: 'valleyD', fillet: 'open' };
+const RARE = ['dome', 'domeWall', 'endInsulation', 'aftInsulation', 'segments', 'ends', 'rhoP', 'cStar', 'tFlame', 'gamma', 'fillet', 'rear.fillet', 'tubeA', 'insertT', 'front.corner', 'front.rise', 'front.run'], AFTER: Record<string, string> = { open: 'valleyD', fillet: 'open' };
 /** The sizes of a part, in the order of the grid. Read one with readSize, and set it with writeSize. */
 export function sizesOf(part: Part, d: MotorDesign, sandbox: boolean): SizeRow[] {
   const all = fieldsOf(d, true).filter((f) => f.part === part); for (const [key, after] of Object.entries(AFTER)) { const i = all.findIndex((f) => f.key === key); if (i < 0) continue; const [f] = all.splice(i, 1); all.splice(all.findIndex((q) => q.key === after) + 1, 0, f); }

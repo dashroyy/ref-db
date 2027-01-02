@@ -22,7 +22,7 @@ import { runs } from './sketch.ts';
 /** The scales that a drawing may have, 1:s. */
 export const SCALES = [1, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50];
 /** The numbers of the parts, on the section and in the list of parts. */
-export const ITEMS: Record<PartKey, number> = { case: 1, insulation: 2, charge: 3, plug: 4, closure: 5, throat: 6, cone: 7, seal: 8, bolts: 9, grid: 10 };
+export const ITEMS: Record<PartKey, number> = { case: 1, insulation: 2, charge: 3, plug: 4, closure: 5, throat: 6, cone: 7, seal: 8, bolts: 9, grid: 10, lid: 11, lock: 12 };
 
 const f2 = (v: number) => String(+v.toFixed(2)), dim = (v: number) => String(+v.toFixed(v < 999.95 ? 1 : 0)), esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const move = (p: Pt[], close = false) => (p.length ? `M${p.map(([x, y]) => `${f2(x)} ${f2(y)}`).join('L')}${close ? 'Z' : ''}` : '');
@@ -46,7 +46,7 @@ function dotted(rings: Pt[][], gap: number): string { let s = ''; for (const [[x
 
 type Look = { lines?: number[]; gap?: number; grey?: string; dots?: number };
 /** How each stuff is hatched. Two that touch never have the same lines. */
-const LOOKS: Record<string, Look> = { case: { lines: [45], gap: 1 }, closure: { lines: [-45], gap: 1.3 }, insulation: { grey: '#8a8a8a' }, wrap: { lines: [0], gap: 0.75 }, insert: { lines: [45, -45], gap: 0.95 }, backing: { lines: [-45], gap: 0.6 }, cone: { lines: [75], gap: 0.8 }, sleeve: { lines: [0], gap: 0.5 }, filler: { dots: 1.1 }, 'k-prop': { dots: 2.4 }, 'k-prop2': { dots: 1.7 }, bolt: {}, seal: { grey: '#000' },
+const LOOKS: Record<string, Look> = { case: { lines: [45], gap: 1 }, closure: { lines: [-45], gap: 1.3 }, lock: { grey: '#000' }, insulation: { grey: '#8a8a8a' }, wrap: { lines: [0], gap: 0.75 }, insert: { lines: [45, -45], gap: 0.95 }, backing: { lines: [-45], gap: 0.6 }, cone: { lines: [75], gap: 0.8 }, sleeve: { lines: [0], gap: 0.5 }, filler: { dots: 1.1 }, 'k-prop': { dots: 2.4 }, 'k-prop2': { dots: 1.7 }, bolt: {}, seal: { grey: '#000' },
   grid: { grey: '#000' } }; // thin sections are black, as on a drawing by hand
 
 /** The largest scale at which the motor fits into the paper, and how much of its charge has to be left out for that, mm. A motor is broken only if it would be a thin strip without the break. */

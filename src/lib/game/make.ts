@@ -29,7 +29,7 @@ import { gauss, rng } from '../stack.ts';
 import { bondPeakOf } from './heat.ts';
 import { HOLD, badOf, easedOf, isLooseIn, isPotted } from './mount.ts';
 import { LOST_AFTER, NO_JET, bothWalls, burnsOut, counts, getsWarm, hotWall, sayLost, type HotWall, type Kept, type Where } from './hotwall.ts';
-import { aftInsulOf, aheadOf, areasWith, caseRi, closureStrength, endInsulOf, fire, grainOd, metalOf, strengths, wallStrengths, T_REF, type Built, type Cracks, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
+import { aftInsulOf, aheadOf, areasWith, caseRi, endInsulOf, endsHold, fire, grainOd, metalOf, strengths, wallStrengths, T_REF, type Built, type Cracks, type Firing, type FiringConditions, type MotorDesign } from './motor.ts';
 import { CASE_METALS, FIBRE_E, TOUGH, familyOf } from './stock.ts';
 import { crackNote, stickCrack } from './freemake.ts';
 import { SMALL } from './span.ts';
@@ -423,7 +423,7 @@ type Even = (made: [wall: number, strength: number], burn: number[]) => [wall: n
  */
 export function sampler(d: MotorDesign, b: Basis, seed = SAMPLE, chance = crackChance(d, b)): (i: number) => { unit: Unit; own: number } {
   const r = stream(seed, SUBJECT.even), from = [r(), r(), r()], step = [0.5698402909980532, 0.7548776662466927, 0.3247179572447461], even = (k: number, i: number) => clip3(probit((from[k] + (i + 0.5) * step[k]) % 1 || 0.5)); // insulation, lot, burst
-  const { route } = makeOf(d), sd = caseSd(d, route, b.floor), s = wallStrengths(d, { wall: 1, strength: realShare(matOf(d), route) / d.jointEff }), byCase = Math.min(s.case, s.dome) < closureStrength(d) ? 1 : 0; // where the closure is the weakest, the case has no part in it
+  const { route } = makeOf(d), sd = caseSd(d, route, b.floor), s = wallStrengths(d, { wall: 1, strength: realShare(matOf(d), route) / d.jointEff }), byCase = Math.min(s.case, s.dome) < endsHold(d) ? 1 : 0; // where the closure or the front is the weakest, the case has no part in it
   const pull = [-sd[0] * byCase, -sd[1] * byCase, b.pRate * BURN_SCATTER.rate * LOT.own, b.pArea * BURN_SCATTER.area, -b.pRate * BURN_SCATTER.throat], size = Math.hypot(...pull) || 1, part = pull.map((v) => v / size);
   return (i) => {
     const unit = makeUnit(d, b, seed, i, chance, i, ([w, x], burn) => { const by = even(2, i) - (w * part[0] + x * part[1] + burn[0] * part[2] + burn[1] * part[3] + burn[2] * part[4]); for (let k = 0; k < 3; k++) burn[k] = clip3(burn[k] + by * part[k + 2]); return [clip3(w + by * part[0]), clip3(x + by * part[1])]; }), own = unit.built.rate - lotOff(seed, i);
@@ -483,7 +483,7 @@ export type Fate = 'flaw' | 'charge' | 'design' | 'heat' | 'short' | '';
  * and since version 8 the motors of a delivered batch are too (contract.ts): a batch of 1,440 would take seconds to fire one by one. `impulse`: the least impulse of the order, N·s, or none.
  */
 export function fateFor(d: MotorDesign, b: Basis, impulse?: number): (u: Unit, T: number) => (rate: number, how?: { burst?: boolean }) => Fate { // how.burst: it gave way to the pressure, and did not burn through
-  const m = makeOf(d), lnP = b.peak.map((p) => Math.log(Math.max(1e-6, p))), shut = closureStrength(d), warm = warms(b), near = nears(b, b.limit), hottest = b.walls.map((w) => w.sound.peak), quick = b.fast ? (b.fast.peak - hottest[1]) / 0.02 : 0;
+  const m = makeOf(d), lnP = b.peak.map((p) => Math.log(Math.max(1e-6, p))), shut = endsHold(d), warm = warms(b), near = nears(b, b.limit), hottest = b.walls.map((w) => w.sound.peak), quick = b.fast ? (b.fast.peak - hottest[1]) / 0.02 : 0;
   const at = (k: 'sound' | 'bare', w: Where, q: keyof Kept) => { const v = b.walls.map((h) => h[k][w][q]), slope = k === 'sound' && b.fast ? (b.fast[w][q] - v[1]) / 0.02 : 0, held = heldAs(b.thin[k][w][q], v[2], b.thick[k][w][q]); return (T: number, s: Heats) => curved(b, v, T) + slope * (s.rate - 1) + held(s.insul); };
   const place = (k: 'sound' | 'bare', w: Where) => { const left = at(k, w, 'left'), most = at(k, w, 'most'); return (T: number, s: Heats): Kept => ({ left: left(T, s), most: most(T, s) }); }, kept = (k: 'sound' | 'bare') => { const tube = place(k, 'tube'), ends = place(k, 'ends'); return (T: number, s: Heats) => ({ tube: tube(T, s), ends: ends(T, s) }); }, sound = kept('sound'), bare = kept('bare'), hotter = hotterBy(b), laid = heldAs(b.thin.bare.peak, b.bare[2], b.thick.bare.peak), past = (T: number, s: Heats) => { if (LOST_AFTER) return between(b, b.bare, T) + laid(s.insul) > b.limit; const q = bare(T, s); return Math.max(q.tube.most, q.ends.most) > b.limit; }; // the case of a motor with bare insulation: over its limit at any time, or while the pressure is on
   const over = (T: number, s: Heats) => near && curved(b, hottest, T) + quick * (s.rate - 1) + hotter(s.insul) > b.limit; // too hot after the burn, without any flaw
@@ -520,7 +520,7 @@ export function robustness(d: MotorDesign, b: Basis, o: { n?: number; seed?: num
 
 // ---- after the firing ----
 
-export type Cause = 'flaw' | 'damage' | 'crack' | 'unbond' | 'thin' | 'dome' | 'closure' | 'heat' | 'none'; // `heat`: the insulation of the design is too thin
+export type Cause = 'flaw' | 'damage' | 'crack' | 'unbond' | 'thin' | 'dome' | 'closure' | 'front' | 'heat' | 'none'; // `heat`: the insulation of the design is too thin
 export interface Finder { key: string; name: string; chance: number; found: boolean; used: boolean } // would this inspection have found it: its chance, and with the luck of this motor
 export interface Story { lost: Result['lost']; cause: Cause; title: string; what: string[]; decision: string; finders: Finder[]; page: string }
 const pc = (p: number) => (p > 0.995 ? 'more than 99%' : p < 0.005 ? 'less than 1%' : `${Math.round(100 * p)}%`);
@@ -555,6 +555,6 @@ export function explain(d: MotorDesign, u: Unit, r: Result, b: Basis): Story {
   }
   if (cause === 'none') return story('A sound motor', ['No flaw in the case or in the charge.'], '', [], 'make/process-and-am');
   if (cause === 'heat') { const ends = r.heat!.wall.lost!.where === 'ends', nozzleEnd = ends && !!r.heat!.wall.ends.aft, where = !ends ? 'behind the charge' : aftInsulOf(d) === endInsulOf(d) ? 'at the ends' : nozzleEnd ? 'at the nozzle end' : 'at the front end', less = Math.round(100 * (1 - (u.built.insul ?? 1))), luck = less > 0 && !counts(hotWall(d, { ...calm, insul: undefined }, 0, b.limit, sound).lost); return story(gone!.title, [burst, `${worst || c || u.truth.loss > 0 ? 'It took no flaw for that' : 'There was no flaw'}. The insulation ${where} is ${mm(!ends ? d.insulation : nozzleEnd ? aftInsulOf(d) : endInsulOf(d), 1)} thick as drawn${!ends && d.hotInsulation ? `, or ${mm(d.hotInsulation, 1)} where the flame comes early` : ''}, and the heat came through ${r.heat!.wall.lost!.p > 0 ? 'while the pressure was on' : 'after the burn'}.`], luck ? `The insulation of this motor held back the heat like one ${less}% thinner. Motors differ that much, and the design leaves too little room for it. No inspection and no proof test can show that.` : 'The insulation of this design is too thin for its burn. No inspection and no proof test can show that.', [], 'motor/insulation'); }
-  const part = { thin: ['The wall was too thin', 'case', 'motor/case-sizing'], dome: ['The domes were too weak', 'domes', 'motor/case-sizing'], closure: ['The closure was too weak', 'closure', 'motor/closures'] }[cause as 'thin' | 'dome' | 'closure'];
-  return story(part[0], [burst, `There was no flaw. The ${part[1]} of this design hold${part[1] === 'domes' ? '' : 's'} ${f.burst!.p.toFixed(1)} MPa as built, and the firing went higher.`], 'The design had too little margin for the hottest day and the usual scatter.', cause === 'closure' ? [] : proofs, part[2]);
+  const part = { thin: ['The wall was too thin', 'case', 'motor/case-sizing'], dome: ['The dome was too weak', 'dome', 'motor/case-sizing'], closure: ['The closure was too weak', 'closure', 'motor/closures'], front: ['The front was too weak', 'front', 'motor/closures'] }[cause as 'thin' | 'dome' | 'closure' | 'front'];
+  return story(part[0], [burst, `There was no flaw. The ${part[1]} of this design holds ${f.burst!.p.toFixed(1)} MPa as built, and the firing went higher.`], 'The design had too little margin for the hottest day and the usual scatter.', cause === 'closure' || cause === 'front' ? [] : proofs, part[2]);
 }

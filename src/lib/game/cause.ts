@@ -14,7 +14,7 @@ import { SCATTER, degrees, type Lot, type Shot } from './contract.ts';
 import { bondOf, type Trace } from './heat.ts';
 import { hotWall, type Where } from './hotwall.ts';
 import { CHARGE_LOOKS, LOOKS, flawStress, hotterBy, isWound, kicAt, makeOf, realShare, wallSd, type Cause, type Story } from './make.ts';
-import { aheadOf, caseRi, fire, frameAt, metalOf, propOf, strengths, wallStrengths, type Firing, type MotorDesign, type Weak } from './motor.ts';
+import { aheadOf, caseRi, fire, frameAt, metalOf, propOf, strengths, wallStrengths, type Firing, type MotorDesign, type Weakest } from './motor.ts';
 import { RIG } from './record.ts';
 
 export type Blame = 'case' | 'charge' | 'strength' | 'insulation';
@@ -25,7 +25,7 @@ export const BLAMES: { key: Blame; name: string; about: string }[] = [
   { key: 'strength', name: 'Too little strength in the design', about: 'Made as drawn, and the wall, a dome or the closure still gave way.' },
   { key: 'insulation', name: 'Too little insulation in the design', about: 'Made as drawn, and the heat still came through to the case.' },
 ];
-const OF: Record<Exclude<Cause, 'none'>, Blame> = { flaw: 'case', damage: 'case', crack: 'charge', unbond: 'charge', thin: 'strength', dome: 'strength', closure: 'strength', heat: 'insulation' };
+const OF: Record<Exclude<Cause, 'none'>, Blame> = { flaw: 'case', damage: 'case', crack: 'charge', unbond: 'charge', thin: 'strength', dome: 'strength', closure: 'strength', front: 'strength', heat: 'insulation' };
 export const blameOf = (c: Cause): Blame | null => (c === 'none' ? null : OF[c]);
 
 /** The spot at which a tear began, mm. `open`: it reaches a surface. For a wound case the fibres that were broken before; `share` of the strength that they took. */
@@ -33,7 +33,7 @@ export interface Spot { deep: number; long: number; wall: number; open: boolean;
 /** The place on a case that got hot by itself: of the length of the charge, of the turn round the case, and how many of them there are. */
 export interface Patch { share: number; turn: number; count: number }
 /** The numbers of a burst, MPa. `was`: the pressure at which it broke, and `plan` what was predicted for that moment. `went`: the part that gave way, and `holds` what a sound one of this drawing holds. `room`: three standard deviations of that, as a share. */
-export interface Broke { t: number; was: number; plan: number; holds: number; room: number; went: Weak; spot: Spot | null }
+export interface Broke { t: number; was: number; plan: number; holds: number; room: number; went: Weakest; spot: Spot | null }
 /** The numbers of a hot case, °C. `was`: the hottest place, `rest`: the case beside it, `other`: the other of the two places, `plan`: the same place in the prediction for this day. `through`: the hot wall gave way in the firing. `near`: how far the place may lie from its prediction by scatter. */
 export interface Heated { where: Where; was: number; rest: number; other: number; plan: number; limit: number; through: boolean; patch: Patch | null; near: number }
 /** `band`: how far a peak may lie from its prediction by scatter and the error of the gauge, as a share: three standard deviations. `planned`: the motor as drawn, on the same day. */
@@ -47,9 +47,9 @@ const CLEAR = 0.01;
 export function evidenceOf(lot: Lot, s: Shot): Evidence | null {
   const r = s.result, { design: d, basis: b } = lot; if (!r?.lost) return null; const f = r.firing, m = makeOf(d), u = s.unit, c = r.conditions, planned = fire(d, { tempC: s.tempC, holds: true }, b.bb), band = 3 * rss(rss(SCATTER.rate, SCATTER.area, SCATTER.throat) / (1 - propOf(d).n), RIG.uP);
   const drawn = { wall: 1, strength: realShare(d.caseMat ?? 'd6ac', m.route) / d.jointEff }, t = d.wall * u.truth.wall, kic = kicAt(d, m, s.tempC);
-  const worst = [...u.truth.flaws].sort((x, y) => flawStress(x.a, x.ac, t, caseRi(d), d.uts, kic) - flawStress(y.a, y.ac, t, caseRi(d), d.uts, kic))[0], weak = f.weakest === 'case' && !!c.weldFlaw, knock = f.weakest !== 'closure' && u.truth.loss > 0;
+  const worst = [...u.truth.flaws].sort((x, y) => flawStress(x.a, x.ac, t, caseRi(d), d.uts, kic) - flawStress(y.a, y.ac, t, caseRi(d), d.uts, kic))[0], weak = f.weakest === 'case' && !!c.weldFlaw, joint = f.weakest === 'closure' || f.weakest === 'front' /* the model gives neither of them any scatter */, knock = !joint && u.truth.loss > 0;
   const spot: Spot | null = weak && worst ? { deep: worst.a, long: (2 * worst.a) / worst.ac, wall: t, open: worst.open, share: 0 } : knock ? { deep: 0, long: 0, wall: t, open: false, share: u.truth.loss } : null;
-  const broke: Broke | null = f.burst && { t: f.burst.t, was: f.burst.p, plan: frameAt(planned, f.burst.t).pHead, holds: strengths(d, drawn)[f.weakest], room: f.weakest === 'closure' ? CLEAR /* the model gives a closure no scatter */ : 3 * Math.hypot(wallSd(d, m.route), isWound(d) ? 0.03 : SCATTER.strength), went: f.weakest, spot };
+  const broke: Broke | null = f.burst && { t: f.burst.t, was: f.burst.p, plan: frameAt(planned, f.burst.t).pHead, holds: strengths(d, drawn)[f.weakest]!, room: joint ? CLEAR : 3 * Math.hypot(wallSd(d, m.route), isWound(d) ? 0.03 : SCATTER.strength), went: f.weakest, spot };
   let heated: Heated | null = null; if (!f.burst && r.heat?.lost) {
     const own = r.heat.wall, where = own.lost!.where, bare = !!c.cracks && c.cracks.depth >= 0.999 * b.bb.web && where === 'tube', sound = hotWall(d, planned, 0, b.limit, wallStrengths(d, drawn)), rest = bare ? hotWall(d, f, 0, b.limit, wallStrengths(d, c.built, c.weldFlaw ?? 0))[where].peak : own[where].peak, k = u.crack;
     heated = { where, was: own[where].peak, rest, other: own[where === 'tube' ? 'ends' : 'tube'].peak, plan: sound[where].peak, limit: b.limit, through: own.lost!.how === 'through', patch: bare && k ? { share: k.share, turn: k.kind === 'unbond' ? k.arc / 360 : 0, count: k.count } : null, near: NEAR + hotterBy(b)(1 - 3 * SCATTER.insul) };
@@ -76,12 +76,13 @@ export function heatLines(e: Evidence): { was: Trace; plan: Trace } {
 }
 
 // ---- in words ----
-const mpa = (v: number) => `${v.toFixed(1)} MPa`, deg = (v: number) => `${Math.round(v)} °C`.replace('-', '−'), pc = (v: number) => `${(100 * Math.abs(v)).toFixed(0)}%`, PART: Record<Weak, string> = { case: 'tube', dome: 'dome', closure: 'closure' }, place: Record<Where, string> = { tube: 'behind the charge', ends: 'at the ends' };
+const mpa = (v: number) => `${v.toFixed(1)} MPa`, deg = (v: number) => `${Math.round(v)} °C`.replace('-', '−'), pc = (v: number) => `${(100 * Math.abs(v)).toFixed(0)}%`, PART: Record<Weakest, string> = { case: 'tube', dome: 'dome', closure: 'closure', front: 'front' }, place: Record<Where, string> = { tube: 'behind the charge', ends: 'at the ends' };
 /** What the pieces on the floor look like, or the case under the infrared camera. It describes, and draws no conclusion. */
 export function looksLike({ d, broke: b, heated: h }: Evidence): string {
   const wound = isWound(d);
   if (b) {
-    if (b.went === 'closure') return `The closure at the nozzle end came off in one piece. ${d.joint === 'thread' ? 'Its thread is sheared off all the way round' : d.joint === 'pins' ? 'What the pins held is torn all the way round' : 'Its bolts are pulled apart, all of them alike'}. The tube and the domes are whole.`;
+    if (b.went === 'front') return `${{ flat: 'The flat end bent outwards and tore off along its corner', ring: 'The lid flew off the front. The groove of its spring ring is sheared open', bolts: 'The lid flew off the front. Its bolts are pulled apart, all of them alike', thread: 'The lid flew off the front. Its thread is sheared off all the way round', pins: 'The lid flew off the front. What the pins held is torn all the way round' }[d.front!.kind]}. The motor was pushed back into its cradle, and the tube is whole.`;
+    if (b.went === 'closure') return `The closure at the nozzle end came off in one piece. ${d.joint === 'thread' ? 'Its thread is sheared off all the way round' : d.joint === 'pins' ? 'What the pins held is torn all the way round' : 'Its bolts are pulled apart, all of them alike'}. The tube and the ${d.front ? 'front' : 'dome'} are whole.`;
     if (b.spot?.share) return `The ${PART[b.went]} burst at one place. There the fibres were broken before, under layers that look whole from outside.`;
     if (b.went === 'dome') return `The front dome tore open from its crown. ${wound ? 'The fibres broke all over it' : 'The edge of the tear is slanted, and the wall is drawn thin all along it'}. No spot stands out, and the tube is whole.`;
     if (b.spot) return `The tube tore open along its length. The tear starts at one spot, flat and dull, ${b.spot.deep.toFixed(2)} mm deep and ${b.spot.long.toFixed(0)} mm long in a wall of ${b.spot.wall.toFixed(2)} mm${b.spot.open ? '' : ', with metal on both sides of it'}. From there it ran both ways.`;
@@ -94,7 +95,7 @@ export const rising = (b: Broke) => b.t < 0.005;
 /** The numbers of the evidence, for a table: what it is, its value, and what is beside it. */
 export function numbersOf(e: Evidence): [name: string, value: string, note: string][] {
   const { broke: b, heated: h } = e;
-  if (b) return [['Pressure when it broke', mpa(b.was), rising(b) ? 'at ignition, while the chamber filled' : `${b.t.toFixed(2)} s after ignition`], [rising(b) ? 'Predicted for a full chamber' : 'Predicted for that moment', mpa(b.plan), `scatter and gauge explain ±${pc(e.band)}`], [`A sound ${PART[b.went]} holds`, mpa(b.holds), b.went === 'closure' ? 'as it was drawn' : `±${pc(b.room)}, as such parts scatter`]];
+  if (b) return [['Pressure when it broke', mpa(b.was), rising(b) ? 'at ignition, while the chamber filled' : `${b.t.toFixed(2)} s after ignition`], [rising(b) ? 'Predicted for a full chamber' : 'Predicted for that moment', mpa(b.plan), `scatter and gauge explain ±${pc(e.band)}`], [`A sound ${PART[b.went]} holds`, mpa(b.holds), b.went === 'closure' || b.went === 'front' ? 'as it was drawn' : `±${pc(b.room)}, as such parts scatter`]];
   return [['Case at its hottest', deg(h!.was), h!.patch ? 'at one place' : `all round, ${place[h!.where]}`], ['Predicted there', deg(h!.plan), `for a motor at ${degrees(e.tempC)}; scatter explains ± ${Math.round(h!.near)} °C`], ['Limit of the case', deg(h!.limit), '']];
 }
 const sideOf = (b: Broke) => { const v = overOf(b); return rising(b) && v < 0 ? `still on its way up to the ${mpa(b.plan)} of the prediction` : Math.abs(v) < 0.005 ? 'just as predicted' : `${pc(v)} ${v < 0 ? 'below' : 'above'} the prediction`; };

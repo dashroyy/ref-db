@@ -27,7 +27,9 @@ import { ringOf } from './ringheat.ts';
 import { pinRoom } from './pins.ts';
 import { mainWeb, webTimes } from './record.ts';
 import { manufacture, plan, type Batch, type Plan } from './plan.ts';
-import { COUNTS, scaled, scaledPort } from './size.ts';
+import { COUNTS, scaled, scaledFront, scaledPort } from './size.ts';
+import { FRONT_SIZES, frontBoltRoom, frontOf, hasSize, holeOf, nearBolt, sizedPort, soundFront, usualHole, type Front } from './front.ts';
+import { RING_RUNOUT } from '../closures.ts';
 import { DIAMETERS, LARGER, finely, fineRange, gridOf, isFine, large, pinSpan, pinsMost, threadsFor } from './span.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
 import { inWordsOf, throatOf } from './liner.ts';
@@ -65,7 +67,7 @@ export const setMetal = (d: MotorDesign, key: string): MotorDesign => { if (!Obj
  * diameter, and the propellants are used as they are. `within` names the group of the design that holds the value. `has`: a size that
  * only some motors have. `grid`: a size is kept to this, where `step` is coarser.
  */
-export type FieldPart = 'motor' | 'case' | 'insulation' | 'charge' | 'propellant' | 'throat' | 'cone' | 'closure';
+export type FieldPart = 'motor' | 'plug' | 'case' | 'insulation' | 'charge' | 'propellant' | 'throat' | 'cone' | 'closure';
 export interface Field { key: string; part: FieldPart; label: string; unit: string; min: number; max: number; step: number; wide?: [number, number]; scales?: boolean; port?: Port['kind']; sandbox?: boolean; within?: 'burn' | 'mix'; has?(d: MotorDesign): boolean; grid?: number }
 export const FIELDS: Field[] = [
   { key: 'caseOd', part: 'motor', label: 'Case diameter', unit: 'mm', min: 80, max: 400, step: 1, wide: DIAMETERS, sandbox: true },
@@ -134,6 +136,16 @@ export const LATER: Field[] = [
   { key: 'submerged', part: 'closure', label: 'Nozzle inside the case ÷ diameter', unit: '', min: 0.1, max: 0.3, step: 0.05, has: (d) => !!d.submerged },
   { key: 'tubeL', part: 'closure', label: 'Tube length ÷ diameter', unit: '', min: 0.5, max: 2, step: 0.05, has: (d) => !!d.tubeL },
   { key: 'tubeA', part: 'closure', label: 'Tube area ÷ throat area', unit: '', min: 1.5, max: 4, step: 0.1, has: (d) => !!d.tubeL },
+  { key: 'plug.hole', part: 'plug', label: 'Hole for the igniter', unit: 'mm', min: 24, max: 90, step: 1, grid: 0.5, scales: true, has: sizedPort },
+  { key: 'front.t', part: 'plug', label: 'Thickness', unit: 'mm', min: 1, max: 60, step: 0.5, grid: 0.1, scales: true, has: (d) => hasSize(d, 't') },
+  { key: 'front.corner', part: 'plug', label: 'Radius inside the corner', unit: 'mm', min: 1, max: 30, step: 0.5, scales: true, has: (d) => hasSize(d, 'corner') },
+  { key: 'front.h', part: 'plug', label: 'Height of the spring ring', unit: 'mm', min: 1, max: 20, step: 0.5, grid: 0.1, scales: true, has: (d) => hasSize(d, 'h') },
+  { key: 'front.g', part: 'plug', label: 'Depth of its groove', unit: 'mm', min: 0.4, max: 8, step: 0.1, scales: true, has: (d) => hasSize(d, 'g') },
+  { key: 'front.le', part: 'plug', label: 'Length of the thread', unit: 'mm', min: 4, max: 40, step: 0.5, scales: true, has: (d) => hasSize(d, 'le') },
+  { key: 'front.size', part: 'plug', label: 'Diameter of each', unit: 'mm', min: 2, max: 56, step: 1, has: (d) => hasSize(d, 'size') }, // before the number, which has to find room
+  { key: 'front.n', part: 'plug', label: 'How many', unit: '', min: 8, max: 200, step: 2, has: (d) => hasSize(d, 'n') },
+  { key: 'front.rise', part: 'plug', label: 'Extra wall in the end ring', unit: 'mm', min: 0.5, max: 18, step: 0.5, grid: 0.1, scales: true, has: (d) => hasSize(d, 'rise') },
+  { key: 'front.run', part: 'plug', label: 'Run-out ÷ extra wall', unit: '', min: 1, max: 8, step: 0.5, has: (d) => hasSize(d, 'run') },
   { key: 'pins.size', part: 'closure', label: 'Pin diameter', unit: 'mm', min: 5, max: 20, step: 1, has: (d) => d.joint === 'pins' }, // before the number, which has to find room
   { key: 'pins.n', part: 'closure', label: 'Pins', unit: '', min: 8, max: 48, step: 2, has: (d) => d.joint === 'pins' },
 ];
@@ -173,6 +185,10 @@ export function rearPort(d: MotorDesign, kind: 'star' | 'circular' | 'slots'): P
 export const SANDBOX: MotorDesign = { ...LOOK_MOTOR, dome: 0.5, joint: 'flange', bolts: { n: 24, size: 8, cls: '10.9' } };
 /** What a new player finds on the bench of the sandbox: a slotted charge, and a closure that is screwed in. SANDBOX stays the motor that recipes, lessons, links and orders are made from, so none of those change with it. */
 export const OPENING: MotorDesign = { ...SANDBOX, joint: 'thread', port: { kind: 'slots', slots: 6, coreD: 60, slotW: 10, slotD: 130 }, throatD: 46.6, exitD: 131.8 };
+/** A motor that a player starts from scratch has the lighter igniter port. One that was stored, shared or kept for a contract stays as it was, with the heavy one. */
+export const newMotor = (d: MotorDesign): MotorDesign => (d.front || d.plug ? d : { ...d, plug: {} });
+/** The motor that the sandbox starts with. */
+export const NEW_BENCH: MotorDesign = newMotor(OPENING);
 
 const num = (o: object) => o as unknown as Record<string, number>, r1 = (v: number, step: number) => +(Math.round(v / step) * step).toFixed(4);
 /** A port of another size, in whole steps. What scales is said in size.ts. */
@@ -190,6 +206,7 @@ export function rangeOf(f: Field, d?: MotorDesign): [number, number] {
   if ((f.key === 'points' || f.key === 'slots') && countOf(d.port) && countOf(d.rear?.port)) return [3, 10]; // a number that both ports can have
   if (f.key === 'hotInsulation') return [d.insulation, Math.max(hi, d.insulation)]; if (f.key === 'draft') return [0.5, Math.max(0.5, hi)];
   if (f.key === 'grooves.d') { const top = Math.min(hi, topOf(d)); return [Math.min(top, Math.ceil((d.port.kind === 'circular' ? d.port.d : lo) + 20 * (d.caseOd / 200) - 1e-9)), top]; }
+  if (f.key === 'front.size') return d.front?.kind === 'bolts' ? [3, Math.max(4, Math.min(56, Math.round(0.09 * d.caseOd)))] : [2, Math.max(3, Math.round(0.07 * d.caseOd))]; if (f.key === 'front.n') { const z = frontOf({ ...d, front: { ...d.front!, n: undefined } })!.size; return [8, Math.max(8, d.front?.kind === 'bolts' ? frontBoltRoom(d.caseOd, z) : 2 * Math.floor(pinRoom(caseRi(d), z) / 2))]; }
   if (f.key === 'pins.size' && (d.caseOd < 80 || d.caseOd > 400)) return pinSpan(d.caseOd, caseRi(d));
   if (f.key === 'pins.n' && d.caseOd > 400) return [lo, Math.max(lo, Math.min(pinsMost(d.caseOd), 2 * Math.floor(pinRoom(caseRi(d), pinsOf(d).size) / 2)))];
   if (f.key === 'pins.size') return [lo, Math.max(lo, Math.min(hi, Math.floor((2 * Math.PI * caseRi(d)) / 20)))]; // so that 8 pins find room (pinRoom)
@@ -203,6 +220,7 @@ export function getField(d: MotorDesign, key: string): number {
   if (key === 'r7') { const b = burnLaw(d); return +(b.a * 7 ** b.n).toFixed(2); }
   if (key === 'dome') return d.dome ?? 0.5; if (key === 'domeWall') return domeWallOf(d); if (key === 'segments') return d.segments ?? 1; if (key === 'ends') return d.ends ?? 0; if (key === 'endInsulation') return +endInsulOf(d).toFixed(2); if (key === 'aftInsulation') return +aftInsulOf(d).toFixed(2);
   if (FIELDS.some((f) => f.key === key && f.within === 'mix')) return num(propOf(d))[key];
+  if (key.startsWith('front.')) { const s = frontOf(d); return s ? +({ t: s.t, corner: s.corner, h: s.h, g: s.g, le: s.le, size: s.size, n: s.n, rise: s.rise, run: d.front!.run ?? RING_RUNOUT[s.side] } as Record<string, number>)[key.slice(6)].toFixed(2) : NaN; } if (key === 'plug.hole') return +holeOf(d).toFixed(2);
   if (key.startsWith('pins.')) return num(pinsOf(d))[key.slice(5)]; if (key === 'tubeA') return d.tubeA ?? 3; if (key === 'insertT') return d.insertT ?? 1; if (key === 'open' || key === 'fillet') return star(d.port)?.[key] ?? 0; if (key === 'round') return d.port.kind === 'drawn' ? (d.port.round ?? 0) : NaN; if (key === 'rear.share') return d.rear?.share ?? NaN;
   if (key.startsWith('rear.')) return d.rear ? (num(d.rear.port)[key.slice(5)] ?? (d.rear.port.kind === 'star' ? 0 : NaN)) : NaN; if (key.startsWith('grooves.')) return d.grooves ? num(d.grooves)[key.slice(8)] : NaN; if (key.startsWith('mount.')) return d.mount ? (num(d.mount)[key.slice(6)] ?? NaN) : NaN;
   if (key.startsWith('profile.')) return d.profile ? num(d.profile)[key.slice(8)] : NaN;
@@ -226,7 +244,8 @@ const NEW = ['rear', 'grooves', 'draft', 'hotInsulation', 'nozzles', 'contour', 
  * Keep a design drawable: the ports stay inside the charge, and the cone opens after the throat. Of two choices that exclude each other the first one stays: an end burner over all shapes of a port,
  * a second port over grooves, both over segments, several nozzles over a submerged one, and that over a blast tube. A charge that is put in whole needs a smooth bore, so it goes over two thicknesses of insulation. What goes with a choice goes when the choice does.
  */
-export function tidy(d: MotorDesign): MotorDesign {
+export function tidy(real: MotorDesign): MotorDesign {
+  if (real.front || real.plug) { const { front, plug, ...rest } = real, e = tidy(rest); return foreheld({ ...e, ...(front ? { front } : {}), ...(plug ? { plug } : {}) }); } const d = real;
   if (isFine(d)) return fitPins(finely(d, tidy), pinsOf(d));
   const k = d.caseOd / 200, exit = (v: number) => Math.max(v, +(d.throatD + 18.4 * k).toFixed(1)); if (d.port.kind !== 'end' && !(isFree(d.port) && d.segments) && d.joint !== 'pins' && !NEW.some((q) => d[q] !== undefined)) return { ...d, port: inside(d.port, topOf(d), k), ...(d.port.kind === 'sticks' ? { throatD: Math.min(d.throatD, rangeOf(fieldOf('throatD'), d)[1]) } : {}), exitD: exit(d.exitD) };
   const e: MotorDesign = { ...d }, drop = (...keys: (keyof MotorDesign)[]) => { for (const q of keys) delete e[q]; }, on = (v?: number) => v !== undefined && v > 0;
@@ -239,6 +258,11 @@ export function tidy(d: MotorDesign): MotorDesign {
   e.port = inside(same(e.port), top, k); if (e.rear) e.rear = { ...e.rear, port: inside(same(e.rear.port), top, k) };
   if (e.joint === 'pins') { const p = pinsOf(e), size = hold({ ...e, pins: { n: 8, size: 5 } }, 'pins.size', p.size); e.pins = { size, n: 8 }; e.pins = { n: hold(e, 'pins.n', p.n), size }; }
   if (e.port.kind === 'sticks') e.throatD = Math.min(e.throatD, rangeOf(fieldOf('throatD'), e)[1]); e.exitD = exit(e.exitD); if (nozzlesOf(e) > 1) e.exitD = Math.min(e.exitD, rangeOf(fieldOf('exitD'), e)[1]); return e;
+}
+/** The front end with sizes that this motor can have (front.ts). It is held at its own size, also in a small motor, whose other rules work ten times as large. A size that comes out as the one that is worked out anyway stays, because the player has set it. */
+function foreheld(d: MotorDesign): MotorDesign {
+  const { front: f, plug: p, ...rest } = d, e: MotorDesign = rest; if (p) e.plug = {}; const s = f && soundFront(rest, f); if (s) { e.front = { kind: s.kind, ...(s.lid ? { lid: s.lid } : {}), ...(s.ring ? { ring: s.ring } : {}) }; for (const k of FRONT_SIZES) if (s[k] !== undefined) e.front[k] = k === 'size' && s.kind === 'bolts' ? nearBolt(hold(e, 'front.size', s[k]!)) : hold(e, `front.${k}`, s[k]!); }
+  if (p?.hole !== undefined) { const v = hold(e, 'plug.hole', p.hole); if (Math.abs(v - usualHole(e.caseOd)) >= 0.51 * gridOf(fieldOf('plug.hole'), e)) e.plug = { hole: v }; } return e;
 }
 /**
  * Set one dimension, held to its range and step. A star tip or slot tip stays at least 6 mm (in diameter) outside the core.
@@ -264,6 +288,7 @@ function sized(d: MotorDesign, key: string, v: number, sandbox: boolean, steady:
     if (k !== 1) { // the sizes of the choices: what scales is said in size.ts
       const s = scaled(d, k); if (s.rear) e.rear = { ...s.rear, port: scalePort(d.rear!.port, k) }; if (s.grooves) e.grooves = { n: s.grooves.n, width: hold(e, 'grooves.width', s.grooves.width), d: r1(s.grooves.d, 1) };
       e.port = cornered(e, e.port); if (e.rear) e.rear = { ...e.rear, port: cornered(e, e.rear.port) };
+      if (d.front) e.front = { ...scaledFront(d.front, k), ...(d.front.size ? { size: d.front.size * k } : {}) }; if (d.plug) e.plug = s.plug;
       if (s.draft) e.draft = hold(e, 'draft', s.draft); if (s.hotInsulation) e.hotInsulation = held('hotInsulation', s.hotInsulation, e); if (s.aftInsulation) e.aftInsulation = held('aftInsulation', s.aftInsulation, e); if (s.mount) e.mount = heldMount(e, s.mount); if (d.pins) e.pins = { ...d.pins, size: Math.round(d.pins.size * k) };
     }
     if (k !== 1 && d.bolts) { const sizes = boltSizes(e); e = setBolts(e, { size: sizes.find((q) => q >= d.bolts!.size * k - 0.6) ?? sizes[sizes.length - 1] }); }
@@ -274,6 +299,8 @@ function sized(d: MotorDesign, key: string, v: number, sandbox: boolean, steady:
   if (key.startsWith('rear.')) return tidy({ ...d, rear: { ...d.rear!, port: pushed({ ...d.rear!.port, [key.slice(5)]: x } as Port, key.slice(5), x, d) } }); if (key.startsWith('grooves.')) return tidy({ ...d, grooves: { ...d.grooves!, [key.slice(8)]: x } }); if (key.startsWith('mount.')) return tidy({ ...d, mount: { ...d.mount!, [key.slice(6)]: x } as Mount });
   if (key.startsWith('profile.')) return tidy({ ...d, profile: { ...d.profile!, [key.slice(8)]: x } });
   if (key.startsWith('pins.')) { const { n, size } = pinsOf(d); return tidy({ ...d, pins: { n, size, [key.slice(5)]: x } }); }
+  if (key.startsWith('front.')) { const k = key.slice(6) as (typeof FRONT_SIZES)[number], f = { ...d.front! }; delete f[k]; const auto = getField({ ...d, front: f }, key); return tidy({ ...d, front: Math.abs(x - auto) < 0.51 * gridOf(fieldOf(key), d) ? f : { ...f, [k]: x } }); } // the size that is worked out anyway: the same, and it goes with the motor from then on
+  if (key === 'plug.hole') return tidy({ ...d, plug: { hole: x } });
   if (key === 'insertT') { const { insertT: _, ...rest } = d; return x < 1 ? { ...rest, insertT: x } : rest; } // the usual one is a motor without the choice
   if (key === 'aftInsulation') { const { aftInsulation: _, ...rest } = d; return Math.abs(x - endInsulOf(d)) < 0.51 * gridOf(f, d) ? rest : { ...rest, aftInsulation: x }; } // as thick as at the ends: the same, and it goes with them from then on
   if (!f.port) return tidy({ ...d, [key]: x });
@@ -326,6 +353,7 @@ export function toContract(d: MotorDesign, o: Order = CONTRACT): { design: Motor
     kept.push(`Diameter: ${D} mm, not ${d.caseOd} mm, because the customer needs that. The motor was scaled, and its charge ${c.grainLength === d.grainLength ? `stays ${c.grainLength} mm long` : `is now ${c.grainLength} mm long instead of ${d.grainLength} mm`}, ${held}.`);
   }
   if (d.burn || d.mix) { c = { ...c }; delete c.burn; delete c.mix; delete c.mixName; kept.push(`Propellant: ${propOf(c).name} with its stock values. A contract allows only the listed ones, so ${d.mixName ? `“${d.mixName}” stays` : 'your changed values stay'} in the sandbox.`); }
+  if (!FRONTS_IN_ORDERS && (c.front || c.plug)) { const { front, plug: _, ...rest } = c; c = rest; kept.push(front ? 'Front end: a closed dome with the usual port. Contracts take the other fronts from their next version, so that you and your rival choose from the same ones.' : 'Igniter port: the usual one. Contracts take the lighter port from their next version, so that you and your rival have the same one.'); }
   const was = d.make?.route; if (was && isAdded(was)) { // a printed or deposited case: not every order takes one, and not every diameter fits the bed
     if (c.make && isAdded(c.make.route) && !addedOpen(o)) c = setMake(c, { ...usualMake(c.caseMat ?? 'd6ac'), proof: c.make.proof, charge: c.make.charge });
     if (makeOf(c).route !== was) kept.push(`Route of the case: ${ROUTES[makeOf(c).route].name.toLowerCase()}, not ${ROUTES[was].name.toLowerCase()}. ${addedOpen(o) ? `A case of ${D} mm does not fit the powder bed.` : printOf(o) || 'This contract is made by the four usual routes.'}`);
@@ -333,6 +361,11 @@ export function toContract(d: MotorDesign, o: Order = CONTRACT): { design: Motor
   return { design: c.make ? setMake(c, {}) : c, kept };
 }
 
+/**
+ * Do contracts take a front that is no dome, and the lighter port? Not yet: the rivals of this version have only the dome with the heavy port, and at 200 mm that is 1.7 kg of steel. So toContract() puts the usual front back, the lists leave these choices out
+ * (offered in options.ts), and the weekly table refuses a motor that has one (motorFor in league.ts). It goes true with a new GENERATOR (orders.ts) whose rivals choose from the same fronts, and with no other change.
+ */
+export const FRONTS_IN_ORDERS: boolean = false;
 /** The lists to choose from, and the design key of each. */
 export const CHOICES = { insul: INSULATION, insert: INSERTS, coneMat: CONES, closureMat: CLOSURES, sealMat: SEALS, propellant: PROPELLANTS } as const;
 export type ChoiceKey = keyof typeof CHOICES;
@@ -378,6 +411,7 @@ export function readDesign(v: unknown): MotorDesign | null {
   if (is(o.insertT)) d = setField(d, 'insertT', o.insertT, true); { const p = soundProfile(o.profile); if (p) d = { ...d, profile: p }; }
   d = tidy(d);
   const own = (d.burn || d.mix) && cleanName(o.mixName); if (own) d = { ...d, mixName: own }; if (typeof o.name === 'string') d = nameIt(d, o.name); if (typeof o.paint === 'string') d = paintIt(d, o.paint);
+  { const q = group('front'), p = o.plug && typeof o.plug === 'object' ? (o.plug as Record<string, unknown>) : null; if (typeof q.kind === 'string') d = tidy({ ...d, front: q as unknown as Front }); if (p) d = tidy({ ...d, plug: is(p.hole) && p.hole > 0 ? { hole: p.hole } : {} }); }
   const b = group('bolts'), pins = group('pins'); if (d.joint === 'pins') { d = tidy({ ...d, pins: { n: 8, size: of('pins.size', pins.size, 0.05 * d.caseOd) } }); d = tidy({ ...d, pins: { ...d.pins!, n: of('pins.n', pins.n, 12) } }); }
   return setBolts(d, { ...(typeof b.n === 'number' ? { n: b.n } : {}), ...(typeof b.size === 'number' ? { size: b.size } : {}), ...(typeof b.cls === 'string' ? { cls: b.cls } : {}) });
 }
@@ -501,7 +535,7 @@ export function* reviewSteps(d: MotorDesign, bb: BurnBack = burnBackOf(d), o: Or
   const found: Record<string, () => [is: number, decimals: number, unit: string, working: string[]]> = {
     impulse: () => [low / 1e3, 1, ' kN·s', ['Impulse is the area under the thrust curve: I = ∫ F dt, with F = C_F · p · A_t. The wear of the throat is included.', `At ${COLD}: ${f(cold.impulse / 1e3)} kN·s. At ${HOT}: ${f(hot.impulse / 1e3)} kN·s. The lower one counts.`, `The charge holds ${f(nominal.propMass)} kg.`]],
     area: () => [nominal.areaRatio, 2, '', ['The surface moves back along its own normal, and its area is followed until the flame first reaches the case.', d.port.kind === 'end' ? 'It has no port. The flame moves from the nozzle end to the front, so the area stays that of the whole section.' : bb.cells ? `The port changes along this charge, so the area is followed until the flame is at the case all along, or nine tenths of the charge have burned. Web ${f(Math.min(...bb.cells.map((q) => q.web)))} to ${f(Math.max(...bb.cells.map((q) => q.web)))} mm.` : `Web ${f(bb.web)} mm. A long, thin star starts with more area and stays flatter.`]],
-    burst: () => [factor, 2, '', ['Lamé, at the bore: p_burst = σ (r_o² − r_i²) / (r_o² + r_i²).', `σ = ${d.uts} × ${d.jointEff} = ${f(d.uts * d.jointEff, 0)} MPa, r_i = ${f(ri, 2)} mm, r_o = ${f(ro, 1)} mm, so p_burst = ${f(holds.case)} MPa.`, ...(weak === 'case' ? [] : [`The ${weak === 'dome' ? 'domes fail' : 'closure fails'} first, at ${f(hot.burstPressure)} MPa, and that is what counts.`]), `At ${HOT} the pressure at the front of the charge peaks at ${f(most.hot)} MPa. Motors differ, and three standard deviations of their pressure are ${f(300 * most.sigma)}%, so the maximum expected pressure is ${f(most.p)} MPa. The factor is ${f(hot.burstPressure)} ÷ ${f(most.p)}.`]],
+    burst: () => [factor, 2, '', ['Lamé, at the bore: p_burst = σ (r_o² − r_i²) / (r_o² + r_i²).', `σ = ${d.uts} × ${d.jointEff} = ${f(d.uts * d.jointEff, 0)} MPa, r_i = ${f(ri, 2)} mm, r_o = ${f(ro, 1)} mm, so p_burst = ${f(holds.case)} MPa.`, ...(weak === 'case' ? [] : [`The ${weak === 'dome' ? 'dome fails' : weak === 'front' ? 'front end fails' : 'closure fails'} first, at ${f(hot.burstPressure)} MPa, and that is what counts.`]), `At ${HOT} the pressure at the front of the charge peaks at ${f(most.hot)} MPa. Motors differ, and three standard deviations of their pressure are ${f(300 * most.sigma)}%, so the maximum expected pressure is ${f(most.p)} MPa. The factor is ${f(hot.burstPressure)} ÷ ${f(most.p)}.`]],
     heat: () => [bond.peak, 0, ' °C', [`Judged on the hottest day: the motor starts at ${HOT}, and the air outside is at 20 °C. The hotter of two places counts, and here that is ${bond.hot === 'ends' ? 'at the ends' : 'behind the charge'}.`, `While the pressure is on, the case gets to ${f(loaded, 0)} °C at the most${later > 0.5 ? `. It is at its hottest, ${f(spot.peak, 0)} °C, only ${later < 90 ? `${f(later, 0)} s` : `${f(later / 60)} minutes`} after the burn, when heat has soaked through and nothing loads it any more` : ', and it does not get hotter after the burn'}. The limit is for both, so this line covers the burn as well.${bond.least >= 1 && Number.isFinite(bond.least) ? ` In the burn the hot case holds at least ${f(bond.least, 2)} times the pressure on it, with ${f(100 * strengthLeft(d, bond.at.temp), 0)}% of its strength left at that moment.` : ''}`, `Behind the charge: ${f(bond.tube.peak, 0)} °C under ${f(d.insulation)} mm${d.hotInsulation ? `, or under ${f(d.hotInsulation)} mm where the flame comes early. The hotter of these two places is shown` : ''}, ${d.port.kind === 'end' ? 'which is bare at the nozzle end from ignition, and further forward from the moment the flame has passed' : bareCase(d) ? 'which is bare from ignition at the gaps or the burning ends' : `from the moment the flame gets there, in the last ${100 * LATE}% of the burn at the latest (a game value)`}.`, `At the ends: ${f(bond.ends.peak, 0)} °C under ${f(bond.ends.aft ? aftInsulOf(d) : endInsulOf(d))} mm, bare from ignition. That is the ${bond.ends.aft ? 'nozzle' : 'front'} end, the hotter of the two. The gas wears ${f(bond.ends.worn)} mm away, with the heat that is in it, and the char goes ${f(bond.ends.char)} mm deep. At the nozzle end the gas is faster, so it gives more heat and wears more away.`, `A large part of the heat is glow, above all that of the hot particles in the gas. It grows with the share of particles, the pressure and the width of the chamber. So a clean propellant in a small chamber needs less insulation than a smoky one in a big chamber. Here the gas glows ${f(100 * glow.e, 0)}% as brightly as it could (its emissivity). In the sample motor that is 80%${gain ? `. So for each degree between the gas and the surface of the insulation behind the charge, ${Math.abs(gain)}% ${gain > 0 ? 'more' : 'less'} heat gets across here. The case feels less of that difference, because the insulation holds back most of the heat` : ''}. The model takes it that the gas from the char keeps out the same share of the glow as of the heat of the flow. That is an assumption: it is known for the flow alone (NASA SP-8115, p. 82).`, 'Heat flow through the insulation and the wall, in one dimension, with the gas side from the Bartz correlation.', 'Left out: heat along the wall, and the heat that charring takes up.', o.tRing === undefined ? `The nozzle and the end closure store heat, and give it to the ring at the nozzle end after the burn. That ring gets to ${f(ring.peak, 0)} °C. This contract sets no limit there.` : `The ring at the nozzle end gets more heat after the burn, out of the nozzle and the end closure. It has a limit of its own: see “${LINE_NAMES.ring.name}”.`, ...(tMax < o.tCase ? [`The customer allows ${o.tCase} °C, but this case material only ${tMax} °C.`] : [])]],
     nozzle: () => [jet.ratio, 2, '', ['Below about 0.4 of the outside pressure the jet is likely to separate from the cone (Summerfield).', `Area ratio ${f(eps)} gives Mach ${f(jet.Me, 2)} at the exit. The lowest pressure before the flame reaches the case, in a firing at ${COLD}, is ${f(jet.p)} MPa, and the jet then leaves at ${f(jet.pe, 3)} MPa.`]],
     ring: () => [ring.peak, 0, ' °C', [`Judged on the hottest day: the motor starts at ${HOT}, and the air outside is at 20 °C. The ring is at ${f(ring.end, 0)} °C when the burn ends. It is hottest ${ring.when - end < 90 ? `${f(Math.max(0, ring.when - end), 0)} s` : `${f((ring.when - end) / 60, 0)} minutes`} after it, when the heat of the nozzle and the end closure has come through.`, 'Nothing loads the ring by then: the gas has gone, and the motor is used once. So its limit is higher than that of the case round the charge. While the motor burns, its strength counts, in the line on bursting.', `The closure and the thick end of the case warm up as one piece. ${d.tubeL ? 'The nozzle stands at the end of a tube, so only the heat of the funnel in front of the tube gets here.' : 'The heat comes in through the walls of the nozzle.'} It leaves to the air and along the case.`, 'An independent model in two dimensions checked this on 147 motors. Below 260 °C the two are 12 °C apart on average (root mean square), and this one reads at most 24 °C too low and 42 °C too high.', ...(nozzlesOf(d) > 1 ? ['That model has one nozzle. For several nozzles this number is not checked.'] : []), ...(ringLimit(d, o) < (o.tRing ?? 0) ? [`The customer allows ${o.tRing} °C, but the end of a wound case is held in resin, and this one stands only ${ringLimit(d, o)} °C.`] : [])]],

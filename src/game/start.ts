@@ -2,7 +2,7 @@
 // thrust and its numbers. It opens in the sandbox, where Undo brings back the motor that was there. A saved design says which contract it came from, and can go straight to the contract on the bench,
 // take the motor of the bench in its place (Save over), be copied as a link, renamed and deleted. Save over and Delete act at once and offer Undo for six seconds.
 import { planOf, type Terms } from '../lib/game/making.ts';
-import type { Order } from '../lib/game/contract.ts';
+import { newMotor, type Order } from '../lib/game/contract.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { toScale, trace } from '../lib/game/sketch.ts';
 import { factsOf } from '../lib/game/swap.ts';
@@ -43,7 +43,7 @@ export function makeStart(hooks: StartHooks) {
     const at = document.activeElement as HTMLElement | null, li = at?.closest('.motors > li'), nth = li ? [...li.parentElement!.children].indexOf(li) : -1, part = at?.matches('input') ? 'input' : at?.matches('.acts button') ? '.acts button' : '.mot', typed = at instanceof HTMLInputElement && at.value !== at.defaultValue ? [at.defaultValue, at.value] : null;
     const mine = ++run, all = sortSaved(hooks.shelf.all, by), ready = tab === 'ready'; win.top.replaceChildren(h('div', { className: 'seg', role: 'group', 'aria-label': 'Where to start' }, ...([['ready', 'Ready-made motors'], ['helper', 'Design helper'], ['saved', `Your designs (${all.length})`]] as const).map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(k === tab), onclick: () => { tab = k; paint(true); } }))));
     if (tab === 'helper') { win.body.replaceChildren(helper.box); helper.open(); if (focus) win.top.querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); return; } helper.close();
-    const rows = ready ? TEMPLATES.map((t) => row(t.name, t.say, t.learn, () => buildTemplate(t), (d) => { win.close(); hooks.load(d, `${t.name} is on the bench.`); }))
+    const rows = ready ? TEMPLATES.map((t) => row(t.name, t.say, t.learn, () => newMotor(buildTemplate(t)), (d) => { win.close(); hooks.load(d, `${t.name} is on the bench.`); }))
       : all.map((s) => row(s.name, sayFrom(s), '', () => s.d, (d) => { win.close(); hooks.load(d, `${s.name} is on the bench.`); }, [acts(s)]));
     win.body.replaceChildren(h('p', {}, ready ? 'Take one of these motors and make it yours: every part of it can be changed. It opens in the sandbox. The motor of your contract stays as it is.' : all.length ? `Your designs stay in this browser, ${MOST_SAVED} at the most. A press on a row opens it in the sandbox. Compare in the results puts up to four of them side by side.` : 'Nothing is saved yet. Save, beside Start from, keeps the motor on the bench (Ctrl + S).'),
       ...(!ready && undo ? [h('p', { className: 'undo-bar', role: 'status' }, undo.text, ' ', h('button', { type: 'button', textContent: 'Undo', onclick: () => { const u = undo; undo = null; clearTimeout(undoing); u?.run(); paint(); win.body.querySelector<HTMLElement>('.mot')?.focus({ preventScroll: true }); } }))] : []),
