@@ -87,6 +87,6 @@ test('the find box takes an option, and a check says when one was only tried', (
   assert.match(picker, /const take = \(key: string, v: string\) => \{ open\(key, v, true\);[^\n]*use\(e\); return true; \};/); assert.match(panel, /if \(byName\) \{ note = \{ d, head: `Taken: \$\{words\}\.`, text: \[said, made, limit, 'Undo brings back the motor that you had\.'\]/);
   // a press beside the list ends a trial; the check that follows finds it, says so on the card, and offers the option
   assert.match(picker, /rest\(k === 'pointerdown'\)/); assert.match(picker, /if \(outside && c\) lost = \{ name: tried\.o\.name, key: c\.key, v: tried\.o\.v, at: performance\.now\(\) \}/);
-  assert.match(panel, /const t = picker\.dropped\(\); checked = \{ d: design, r: review\(design, bb \?\? undefined, order\) \}/); assert.match(panel, /head: `“\$\{t\.name\}” was only tried\.`, text: 'It is not in the motor, so this check is without it\.', go: \{ text: `Use \$\{t\.name\}`/);
+  assert.match(panel, /const t = picker\.dropped\(\); checked = \{ d: design, r: review\(design, burn\(\) \?\? undefined, order\) \}/); assert.match(panel, /head: `“\$\{t\.name\}” was only tried\.`, text: 'It is not in the motor, so this check is without it\.', go: \{ text: `Use \$\{t\.name\}`/);
   assert.match(picker, /\|\| v\) foot\.replaceChildren\(/, 'a list that opens at an option has its key to take it in sight');
 });

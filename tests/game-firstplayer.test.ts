@@ -45,3 +45,6 @@ test('the window for the name says what a company that has played has, and keeps
   const firm = src('game/company.ts'), maker = src('game/maker.ts'); assert.match(firm, /cash === CAPITAL \? WHY_NAME : WHY_NAME\.replace\(`It starts with \$\{pounds\(CAPITAL\)\},`, cash < 0 \? `It is \$\{pounds\(-cash\)\} below zero,` : `It has \$\{pounds\(cash\)\} in hand,`\)/); assert.match(firm, /const WHY_NAME = '[^']*It starts with £500,000,/, 'the words that are replaced');
   assert.match(firm, /start: was\?\.name \? was : left,/); assert.match(firm, /if \(saved\) leave\(null\); else if \(!was\?\.name\) leave\(form\?\.left\(\) \?\? left\);/); assert.match(maker, /left: \(\) => \{ const n = called\(\); return past\.length && n \?/);
 });
+test('what “More” opened on Design does not lie over the rows of Make on a small window, and is open again on the way back', () => {
+  assert.match(look, /making = v; document\.body\.dataset\.make = v \? 'yes' : ''; panel\.atMake\(v\);/); assert.match(panel, /atMake\(v: boolean\) \{[^\n]*if \(v && flag\('foot'\) && \['short', 'phone', 'low'\][^\n]*folds\.delete\('foot'\); card\(\); \} else if \(!v && footWas\) \{ footWas = false; folds\.add\('foot'\); card\(\); \}/);
+});
