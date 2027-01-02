@@ -32,9 +32,9 @@ test('the times and the numbers are those of the service', () => {
   assert.match(src('service/wrangler.jsonc'), /"invocation_logs": false/); says('keeps no log of visits');
 });
 
-test('the plan for race day: the page says that it is sent, and that nobody sees it before the race', () => {
-  says('one motor and your plan for race day, with the name and the logo of your company'); says('Your plan is shown only after the race.'); says('changes of the plan'); assert.match(src('src/game/flyoff.ts'), /ask<[^(]*>\('flyoff', \{ token: key\(\), v: GENERATOR, week: e\.week, name: c\.name, mark: c\.mark, code: e\.code, plan: planOf\(e\), \.\.\.\(hooks\.table\(\) \? \{ table: hooks\.table\(\) \} : \{\}\) \}\)/, 'this is all that is sent');
-  const pad = src('service/src/flyoff.ts'); assert.match(pad, /if \(now >= endOf\(w\) && hasRace\(w\)\) return this\.final\(/); assert.match(pad, /`\$\{what\} b \$\{browser\}`, line: `\$\{what\} l \$\{line\}`/); // that no list of a running week has a plan in it is held in game-raceday-service.test.ts
+test('the rocket for race day: the page says that its shape and its paint are sent, that the paint is public, and that nobody sees the shape before the race', () => {
+  says('one motor and the rocket that you shape and paint for it, with the name and the logo of your company'); says('the name, the logo, the paint of the rocket and the flight, but not the motor.'); says('The shape of your rocket (fins, nose and igniter) is shown only after the race.'); says('changes of the rocket'); assert.doesNotMatch(page, /\bplans?\b/i); assert.match(src('src/game/flyoff.ts'), /ask<[^(]*>\('flyoff', \{ token: key\(\), v: GENERATOR, week: e\.week, name: c\.name, mark: c\.mark, code: e\.code, body: bodyCode\(bodyOf\(e\)\), paint: e\.paint \?\? '', \.\.\.\(hooks\.table\(\) \? \{ table: hooks\.table\(\) \} : \{\}\) \}\)/, 'this is all that is sent');
+  const pad = src('service/src/flyoff.ts'); assert.match(pad, /if \(now >= endOf\(w\) && hasRace\(w\)\) return this\.final\(/); assert.match(pad, /`\$\{what\} b \$\{browser\}`, line: `\$\{what\} l \$\{line\}`/); // that no list of a running week has a body in it is held in game-raceday-service.test.ts
 });
 
 test('the page names the buttons with which things are taken back, as the game writes them', () => {
