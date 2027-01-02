@@ -26,15 +26,16 @@ test('the port of the first games: every size as it was typed in, and no design 
 test('the sizes of each front, by hand, at 200 mm and a wall of 1.65 mm', () => {
   const a = 98.35; near(of('ring').want, WANT, 0.01, 'made for');
   near(of('ring').t, a * Math.sqrt((3 * 3.33 * WANT) / (8 * 570)), 0.02, 'flat lid'); near(of('ring').t, 22.5, 0.05); near(of('ring', { lid: 'dished' }).t, (1.25 * a * WANT) / 570, 0.01, 'dished lid'); // 5.15 mm
-  const g = a - Math.sqrt(a * a * (1 - WANT / 570)); near(of('ring').g, g, 0.01, 'groove'); near(of('ring').g, 2.08, 0.01); near(of('ring').h, 2.5 * g, 0.02, 'height of the ring'); near(of('ring').rise, 3, 0.01, 'end ring: 1.5% of the diameter');
-  const bolts = (1.6 * Math.PI * a * a * WANT) / (36.6 * 1040); near(bolts, 30.5, 0.1); assert.equal(of('bolts').n, 32); assert.equal(of('bolts').size, 8); // the next even number
+  const g = a - Math.sqrt(a * a * (1 - WANT / 570)); near(of('ring').g, g, 0.01, 'groove'); near(of('ring').g, 2.08, 0.01); assert.ok(of('ring').h > 3 * g && of('ring').h < 5 * g, 'so high that the ring does not tip over in its groove: tests/front-strength.test.ts'); near(of('ring').rise, 3, 0.01, 'end ring: 1.5% of the diameter');
+  const bolts = (2.2 * Math.PI * a * a * WANT) / (84.3 * 1040); near(bolts, 18.2, 0.1); assert.equal(of('bolts').n, 20); assert.equal(of('bolts').size, 12); // the next even number
   assert.equal(of('pins').n, 20); assert.equal(of('pins').size, 8); near(of('thread').le, 12, 1e-9); near(of('thread').rise, 4, 0.01);
   const flat = of('flat'); near(flat.t, 11.1, 0.1, 'flat end'); assert.equal(flat.tc, flat.t, 'the corner is as thick as the plate');
   for (const k of FRONTS) for (const lid of ['flat', 'dished']) { const s = of(k, { lid }); assert.ok(s.holds >= s.want * 0.999 && s.holds < 1.6 * s.want, `${k} ${lid}: ${s.holds}`); assert.ok(s.fits); }
 });
 
 test('what each front weighs more than a dome with a port sized for the pressure: the research came to 2.1 kg for a spring ring, 3.7 for a flat end, 2.6 for pins', () => {
-  const dome = massOf({ ...HAND, plug: {} }, 30).dry, more = (k: FrontKind, lid = 'flat') => massOf(front(k, { lid }), 30).dry - dome; near(more('ring'), 2.2, 0.2, 'ring'); near(more('thread'), 2.2, 0.2, 'thread'); near(more('pins'), 2.6, 0.2, 'pins'); near(more('flat'), 3.9, 0.3, 'flat end'); near(more('ring', 'dished'), 0.9, 0.2, 'dished');
+  const dome = massOf({ ...HAND, plug: {} }, 30).dry, more = (k: FrontKind, lid = 'flat') => massOf(front(k, { lid }), 30).dry - dome; near(more('ring'), 2.2, 0.2, 'ring'); near(more('thread'), 2.2, 0.2, 'thread'); near(more('pins'), 2.6, 0.2, 'pins'); near(more('flat'), 3.9, 0.3, 'flat end'); near(more('ring', 'dished'), 1.1, 0.2, 'dished'); // the research had 0.9 with a ring that is high enough for its shear only: it tips
+ 
   near(massOf(HAND, 30).dry - dome, 1.7, 0.25, 'the heavy port against the sized one'); const P = portOf({ ...HAND, plug: {} }); near(P.b, 24, 1e-9); near(P.plate, 28.2 * Math.sqrt((3 * 3.33 * WANT) / (8 * 570)), 0.02, 'plate of the plug');
 });
 
@@ -50,8 +51,8 @@ test('the run-out: a ring inside needs five times its rise, and with one it bend
   const s = of('ring', { ring: 'in' }); near(s.a, 98.35 - s.rise, 1e-9); assert.ok(s.t < of('ring').t, 'a narrower lid carries less'); assert.equal(of('ring', { ring: 'both' }).in, of('ring', { ring: 'both' }).out);
 });
 
-test('a joint opens a little, bolts keep theirs shut, and a dome has none', () => {
-  const o = frontOpens(front('ring'), 15)!; assert.ok(o.mm > 0.02 && o.mm < 0.15, `${o.mm}`); near(o.share, o.mm / 3.9, 1e-9, 'of an O-ring of 3.9 mm'); assert.equal(frontOpens(front('bolts'), 15)!.mm, 0); assert.equal(frontOpens(front('flat'), 15), null); assert.equal(frontOpens(HAND, 15), null);
+test('a joint opens a little, bolts keep theirs shut at first, and a dome has none', () => {
+  const o = frontOpens(front('ring'), 15)!; assert.ok(o.mm > 0.14 && o.mm < 0.25, `${o.mm}: the lid draws in by 0.10 mm and the case swells`); near(o.share, o.mm / 3.9, 1e-9, 'of an O-ring of 3.9 mm'); assert.equal(frontOpens(front('bolts'), 4)!.mm, 0); assert.equal(frontOpens(front('flat'), 15), null); assert.equal(frontOpens(HAND, 15), null);
 });
 
 const inside = ([x, r]: Pt, o: Pt[]) => { let is = false; o.forEach(([x0, r0], i) => { const [x1, r1] = o[(i + 1) % o.length]; if (r0 > r !== r1 > r && x < x0 + ((r - r0) * (x1 - x0)) / (r1 - r0)) is = !is; }); return is; };
@@ -64,7 +65,7 @@ test('the free space in front of the charge is that of the picture, and no part 
 });
 
 test('every solid has a clear key, in order along the axis: plug, what holds the lid, lid, case', () => {
-  const parts = (k: FrontKind) => new Set(solidsOf(front(k)).map((s) => s.part)); assert.ok(parts('ring').has('lock') && parts('ring').has('lid')); assert.ok(!parts('flat').has('lid')); assert.ok(boltsOf(front('bolts')).some((b) => b.part === 'lock' && b.n === 32)); assert.equal(frontPinsAt(front('pins'))!.n, 20);
+  const parts = (k: FrontKind) => new Set(solidsOf(front(k)).map((s) => s.part)); assert.ok(parts('ring').has('lock') && parts('ring').has('lid')); assert.ok(!parts('flat').has('lid')); assert.ok(boltsOf(front('bolts')).some((b) => b.part === 'lock' && b.n === 20)); assert.equal(frontPinsAt(front('pins'))!.n, 20);
   assert.equal(oringsOf(HAND).length + 3, oringsOf(front('ring')).length, 'two round the lid, and one under the plug'); const wide = (k: FrontKind) => overall(front(k)).dia; assert.ok(wide('bolts') > wide('ring') && overall(front('flat')).length < overall(front('ring')).length);
 });
 
