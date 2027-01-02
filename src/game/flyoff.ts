@@ -160,7 +160,7 @@ export function makeFlyoff(hooks: FlyHooks) {
   let noteBox: HTMLElement | null = null; const dropNote = () => { noteBox?.remove(); noteBox = null; };
   const note = (f: Final) => {
     if (noted === f.week || f.seen) return; noted = f.week; dropNote(); const r = rewardOf(f.place);
-    noteBox = h('div', { className: 'fo-note', role: 'status' }, h('div', {}, h('small', {}, `Weekly fly-off, ${sayWeek(f.week)}`), h('b', {}, `The final is over. You finished ${nth(f.place)} of ${f.of}.`), h('span', {}, r.prize ? `${pounds(r.prize)} prize money is in your accounts.` : 'Watch how it went.')),
+    noteBox = h('div', { className: 'fo-note', role: 'status' }, h('div', {}, h('small', {}, `Weekly fly-off, ${sayWeek(f.week)}`), h('b', {}, f.rows.length ? `The race is over. Your rocket flew against ${f.of - 1} others.` : `The race is over. You finished ${nth(f.place)} of ${f.of}.`), h('span', {}, f.rows.length ? 'Watch it, and see where you finished.' : r.prize ? `${pounds(r.prize)} prize money is in your accounts.` : 'Your place stands under Company.')),
       h('div', { className: 'row' }, h('button', { type: 'button', className: 'quiet', textContent: 'Later', onclick: () => { keep(seenFinal(store(), f.week)); dropNote(); paint(); } }), h('button', { type: 'button', className: 'main', textContent: 'Watch the final', onclick: () => void watchFinal(f) })));
     noteBox.setAttribute('popover', 'manual'); document.body.append(noteBox); try { (noteBox as HTMLElement & { showPopover(): void }).showPopover(); } catch { /* an older browser: it lies on the page */ }
   };
