@@ -27,7 +27,7 @@ export const NEWS: News[] = [
   { key: 'begun', date: '2027-01-02', text: 'Contracts that you have begun wait at the top of Contracts.', to: 'board' },
   { key: 'aim', date: '2027-01-01', text: 'Advice on points says which way to turn a size, and how far.', to: 'guide' },
   { key: 'kept', date: '2027-01-01', text: 'A contract that you have begun stays as you took it.', to: 'board' },
-  { key: 'starts', date: '2027-01-01', text: 'Campaign contracts 2, 3 and 6 begin with a better first motor.', to: 'board' },
+  { key: 'starts', date: '2027-01-01', text: 'Campaign contracts 2, 3, 6 and 9 begin with a better first motor.', to: 'board' },
   { key: 'spread', date: '2027-01-01', text: 'The strain view now follows the heat through the metal after the burn.', to: 'guide' },
   { key: 'ahead', date: '2027-01-01', text: 'The game says before the batch is made when it would lose money.', to: 'lines' },
   { key: 'trade', date: '2027-01-01', text: 'Make shows what points cost in money, and warns of risky batches.', to: 'make' },
