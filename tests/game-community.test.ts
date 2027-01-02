@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { A_DAY as ENTRIES, PLANS_A_DAY } from '../src/lib/game/flyoff.ts';
+import { A_DAY as ENTRIES, BODIES_A_DAY } from '../src/lib/game/flyoff.ts';
 import { A_DAY, HELD_SAYS, MOST_BENCHES, MOST_CODE, MOST_CREDITS, MOST_KEPT, MOST_MINE, REPORTS, afterOf, bareOf, bestOf, builtOn, byLikes, byNewest, codeOf, creditOf, dropped, heldUntil, hiddenBy, motorKey, over, ranked, rawOf, readCard, readCredit, readCredits, readListing, readMine, readShared, sayAge, shareBody, weekStart, withCredit, withId, type Card, type Credit } from '../src/lib/game/community.ts';
 import { cutsOf, numbersFor, numbersOf, sayNumbers } from '../src/lib/game/communitycard.ts';
 import { idOf, readDesign, setField } from '../src/lib/game/contract.ts';
@@ -49,7 +49,7 @@ test('how often a day: six shares for a browser, forty for an address, and a cei
   assert.deepEqual(A_DAY, { share: { browser: 6, line: 40, all: 500 }, like: { line: 150, all: 3000 }, copy: { line: 100, all: 2000 }, report: { line: 10, all: 300 }, join: { line: 40, all: 2500 } });
   assert.equal(over('share', { browser: 5, line: 39, all: 499 }), ''); assert.equal(over('share', { browser: 6, line: 0, all: 0 }), 'browser'); assert.equal(over('share', { browser: 0, line: 40, all: 0 }), 'line'); assert.equal(over('share', { browser: 0, line: 0, all: 500 }), 'all'); assert.equal(over('share', { browser: 9, line: 99, all: 999 }), 'browser');
   assert.equal(over('like', { browser: 1e6, line: 149, all: 2999 }), '', 'a like is counted by the address, because a browser can call itself a new one'); assert.equal(over('like', { line: 150, all: 0 }), 'line'); assert.equal(over('like', { line: 0, all: 3000 }), 'all'); assert.equal(over('copy', { line: 100, all: 0 }), 'line'); assert.equal(over('report', { line: 10, all: 0 }), 'line'); assert.equal(over('report', { line: 9, all: 299 }), '');
-  const rowsADay = 8 * A_DAY.share.all + 5 * A_DAY.like.all + 4 * A_DAY.like.all + 4 * A_DAY.copy.all + 4 * A_DAY.report.all + 5 * A_DAY.join.all + 7 * ENTRIES.all + 4 * PLANS_A_DAY.all; assert.ok(rowsADay < 75_000, `even when every ceiling is reached, the community, the fly-off and the new companies write ${rowsADay} rows, and the free plan has 100,000 a day, which the weekly table shares`);
+  const rowsADay = 8 * A_DAY.share.all + 5 * A_DAY.like.all + 4 * A_DAY.like.all + 4 * A_DAY.copy.all + 4 * A_DAY.report.all + 5 * A_DAY.join.all + 7 * ENTRIES.all + 4 * BODIES_A_DAY.all; assert.ok(rowsADay < 75_000, `even when every ceiling is reached, the community, the fly-off and the new companies write ${rowsADay} rows, and the free plan has 100,000 a day, which the weekly table shares`);
 });
 test('three browsers on three addresses hide a design; three browsers of one household do not', () => {
   const r = (key: string, line: string) => ({ key, line }); assert.equal(REPORTS, 3);
