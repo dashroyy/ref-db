@@ -12,6 +12,7 @@ import type { Port } from '../lib/grain.ts';
 import { farOf } from '../lib/grain.ts';
 import { FULL, arcAt, sectionOf, type Arc } from './geometry.ts';
 import { SHRINK, chargeMesh } from './chargemesh.ts';
+import { frontOf, frontShape } from '../lib/game/front.ts';
 import { loosePieces } from './freeprint.ts';
 import { isLoose } from '../lib/game/free.ts';
 import { CHARGE } from './materials.ts';
@@ -153,7 +154,7 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 export function printSet(real: MotorDesign, o: Printing = PRINT): PrintSet {
   if (real.mount) { const { mount: m, ...bare } = real, set = printSet(bare, o); set.notes.push(`The ${m.kind === 'loose' ? 'sleeve round the loose charge' : 'filler round the potted charge'} is too thin to print, so the charge is drawn up to the insulation.`); return set; }
   // the longest part as long as asked: thicker walls make the ends a little longer, so go round until it fits
-  const longest = (d: MotorDesign) => { const w = caseWall(d), k = sizeOf(d); return k * Math.max(w.fx - w.bx, ...solidsOf(d).map((p) => { const x = p.outline.map((q) => q[0]); return Math.max(...x) - Math.min(...x); })); }, fit = (k: number) => thicker(real, k, o.gap, nozzlesOf(real) > 1 ? 1e-6 : 0); let scale = Math.min(MOST, o.longest / longest(real)), got = fit(scale); for (let i = 0; i < 4 && longest(got.d) * scale > o.longest * 1.001; i++) { scale *= (o.longest / (longest(got.d) * scale)) * 0.9995; got = fit(scale); }
+  const longest = (d: MotorDesign) => { const w = caseWall(d), k = sizeOf(d); return k * Math.max(d.front ? 0 : w.fx - w.bx, ...solidsOf(d, true).map((p) => { const x = p.outline.map((q) => q[0]); return Math.max(...x) - Math.min(...x); })); }, fit = (k: number) => thicker(real, k, o.gap, nozzlesOf(real) > 1 ? 1e-6 : 0); let scale = Math.min(MOST, o.longest / longest(real)), got = fit(scale); for (let i = 0; i < 4 && longest(got.d) * scale > o.longest * 1.001; i++) { scale *= (o.longest / (longest(got.d) * scale)) * 0.9995; got = fit(scale); }
   const { d, notes } = got, u = scale * sizeOf(d), by = o.gap / 2, arc = o.cut ? sectionOf(d) : FULL, q = at200(d), w = caseWall(d), L = q.grainLength / 2, Ri = w.Ri;
   const parts: Part[] = [], mm = (p: Pt[]) => p.map(([x, r]): Pt => [x * u, r * u]), colors = { case: d.paint && PAINTS[d.paint] && d.paint !== 'bare' ? PAINTS[d.paint].color : metalOf(d).color, closure: closureOf(d).color, insulation: 0x2f3b45, wrap: 0x9a6236, insert: insertOf(d).color, backing: 0x3a3d42, cone: coneOf(d).color, charge: CHARGE[d.propellant ?? 'a'] ?? CHARGE.a };
   const small = (p: Pt[]) => { for (const k of [by, by / 2]) { const e = inset(mm(p), k); if (simple(e)) return e; } return clean(mm(p)); };
@@ -167,10 +168,13 @@ export function printSet(real: MotorDesign, o: Printing = PRINT): PrintSet {
 
   // the case: a wound one too in one piece, with its boss and its end ring
   const { s } = w, even = (a: number, b: number, k: number) => Array.from({ length: k + 1 }, (_, i) => a + ((b - a) * i) / k), at = [...even(0, s.boss, 16), ...even(s.boss, s.dome, 30), ...even(s.ring, s.full, 12), s.end].sort((a, b) => a - b).filter((v, i, r) => !i || v - r[i - 1] > 0.05).map((v) => w.at(v));
-  const body = add('case', 'Case', colors.case, small([...at.map((p) => p[0]), ...at.map((p) => p[1]).reverse()])), pins = pinsAt(d);
+  const body = add('case', 'Case', colors.case, small(d.front ? solidsOf(d, true).find((p) => p.part === 'case')!.outline : [...at.map((p) => p[0]), ...at.map((p) => p[1]).reverse()])), pins = pinsAt(d);
   if (pins && pins.dia * u > 1) for (let i = 0; i < pins.n; i++) { const th = (i * TAU) / pins.n, side = pins.dia / pins.to; if (o.cut && (th < arc.from + side || th > arc.to - side)) continue; const m = turned(clean([[(pins.to - 1.2) * u - by, 0], [(pins.to + 1.6) * u, 0], [(pins.to + 1.6) * u, (pins.dia * u) / 2], [(pins.to - 1.2) * u - by, (pins.dia * u) / 2]])), c = Math.cos(th), z = Math.sin(th); for (let j = 0; j < m.v.length; j += 3) { const [r, a, b] = [m.v[j], m.v[j + 1], m.v[j + 2]]; m.v[j] = pins.x * u + a; m.v[j + 1] = r * c - b * z; m.v[j + 2] = r * z + b * c; } body.meshes.push(outward({ ...m, form: { kind: 'pin', x: pins.x * u, th, r: (pins.dia * u) / 2, from: (pins.to - 1.2) * u - by, to: (pins.to + 1.6) * u } })); }
 
-  const all = solidsOf(d), [front, aft] = boltsOf(d), plug = add('plug', 'Front plug', colors.closure, small(all.find((p) => p.part === 'plug')!.outline)); studs(plug, front.pcd * u, front.n, front.dia * 0.78 * u, (front.dia - 1) * u, -1);
+  const all = solidsOf(d), held = boltsOf(d), front = held.find((b) => b.part === 'plug'), aft = held.find((b) => b.part === 'bolts');
+  // the lid goes in from the front, then what holds it, then the plug. A spring ring that stands in its groove cannot be slid in, so here it ends at the bore
+  const fine = frontShape(d)?.fine, coarse = (o: Pt[]) => (fine ? o.filter((p) => !fine.has(p)) : o), bore = d.front ? frontOf(d)!.a / sizeOf(d) - 0.1 : 0; for (const key of ['lid', 'lock'] as const) for (const p of all) if (p.part === key) { const q = add(key, key === 'lid' ? 'Front lid' : 'Spring ring', colors.closure, small(key === 'lid' ? coarse(p.outline) : p.outline.map(([x, r]): Pt => [x, Math.min(r, bore)]))), lock = held.find((b) => b.part === 'lock'); if (key === 'lid' && lock) studs(q, lock.pcd * u, lock.n, lock.dia * 0.78 * u, lock.dia * u, -1); }
+  const plug = add('plug', 'Front plug', colors.closure, small(coarse(all.find((p) => p.part === 'plug')!.outline))); if (front) studs(plug, front.pcd * u, front.n, front.dia * 0.78 * u, (front.dia - 1) * u, -1);
 
   // the insulation comes in lengths, so that the charge can go in between them
   const rubber = all.find((p) => p.part === 'insulation')!.outline, zones = insulationZones(q), lens = zones.map((z, i): [number, number, string] => [i ? z.from - L : -Infinity, z.to - L, i ? `Insulation ${i + 1}` : 'Insulation, front']); lens.push([L, Infinity, 'Insulation, rear']); const sleeves = lens.map(([a, b, name]) => ({ name, x: Math.max(a, -L - 1), o: small(between(rubber, a, b)) }));
@@ -227,7 +231,7 @@ const WAYS = ['rear', 'front'] as const;
 /** The parts in an order in which each can slide to its place, and the end from which it does. Those of the closure go into it first, and then it goes into the case as one. Where a lip stands in the way, the lip goes. */
 function sorted(parts: Part[], gap: number): Part[] {
   const body = parts[0], close = parts.find((p) => p.key === 'closure')!, loose = parts.filter((p) => p.inside === 'case' && p !== close), left = parts.filter((p) => p.inside === 'closure'), out: Part[] = [body], put = (p: Part, there: Part[]) => { p.from = WAYS.find((f) => there.every((q) => blocked(p.o, inWay(p, q), f) === 0)) ?? ''; };
-  for (const p of loose) { put(p, out); if (p.key === 'insulation' && (p.from ? room(body.o, p.o) < gap / 2 : blocked(p.o, [body.o], 'rear') < 0.06 * area(p.o))) { const c = cleared(mirrored(body.o), mirrored(p.o), gap); if (c) body.o = mirrored(c); put(p, out); } if (p.key === 'plug') p.from = p.from && 'front'; out.push(p); }
+  for (const p of loose) { put(p, out); if (p.key === 'insulation' && (p.from ? room(body.o, p.o) < gap / 2 : blocked(p.o, [body.o], 'rear') < 0.06 * area(p.o))) { const c = cleared(mirrored(body.o), mirrored(p.o), gap); if (c) body.o = mirrored(c); put(p, out); } if (p.key === 'plug') p.from = p.from && 'front'; if ((p.key === 'lid' || p.key === 'lock') && out.every((q) => blocked(p.o, inWay(p, q), 'front') === 0)) p.from = 'front'; out.push(p); }
   // The order of the parts in the closure in which the least is in the way. Then what still is goes, and with the lips cut there may be a better order. `never`: what cannot be cut, and is not tried again
   const all = [close, ...left], held = (p: Part, q: Part, f: 'front' | 'rear') => { // clear the way of p past q: a lip of q goes, or else one of p, which q passes from the other side
     const cut = (o: Pt[], by: Pt[], from: 'front' | 'rear') => { if (from === 'front') return cleared(o, by, gap); const c = cleared(mirrored(o), mirrored(by), gap); return c && mirrored(c); };

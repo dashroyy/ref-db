@@ -8,6 +8,7 @@ import { termOf } from './linenames.ts';
 import { massOf } from './mass.ts';
 import type { Place } from './places.ts';
 import { orderOf, type Ask } from './helper.ts';
+import { frontWarns } from './front.ts';
 import { endInsulOf, T_REF, fire, insertOf, liningOd, nozzlesOf, propOf, sealOf, strengths, type MotorDesign } from './motor.ts';
 import { action, puffing, rangeNote } from './results.ts';
 import { BANDS, SPANS } from './usualbands.ts';
@@ -52,6 +53,7 @@ export function usualCheck(d: MotorDesign, bb: BurnBack = burnBackOf(d), asked: 
   const most = maxExpected(d, held), S = strengths(d), wall = hotWall(d, held, 0, caseLimit(d, o)), [lo, hi] = propOf(d).range, puff = puffing(d, still), of = (key: string) => r.checks.find((c) => c.key === key)!;
   const line = (key: string, label: string, is: number, need: number, better: Check['better'], value: string, limit: string, when: string, page: string, say: string, working: string[], pass = better === 'more' ? is >= need : is <= need): Check => ({ key, label, term: termOf(label), is, need, better, value, limit, when, page, say, working, pass });
   const closure = S.closure / most.p, checks: Check[] = [...(asked ? r.checks.filter((c) => !SAME.has(c.key)) : []), of('burst'),
+    ...(S.front !== undefined ? [line('front', 'Strength of the front end', S.front / most.p, o.burstFactor, 'more', n(S.front / most.p, 2), `≥ ${o.burstFactor.toFixed(2)}`, `× the highest pressure, fired at ${degrees(o.tHot)}`, 'motor/closures', 'How much more pressure the front end holds than the highest to expect. It is a part of the line above, which takes the weakest place of the motor.', [`The front holds ${n(S.front)} MPa, by hand formulas, and the maximum expected pressure is ${n(most.p)} MPa.`, ...frontWarns(d)])] : []),
     ...(Number.isFinite(S.closure) ? [line('closure', `Strength of the ${(JOINT[d.joint ?? 'flange'] ?? 'Closure').toLowerCase()}`, closure, o.burstFactor, 'more', n(closure, 2), `≥ ${o.burstFactor.toFixed(2)}`, `× the highest pressure, fired at ${degrees(o.tHot)}`, 'motor/closures', 'How much more pressure the joint at the back holds than the highest to expect. It is a part of the line above, which takes the weakest place of the motor.', [`The joint holds ${n(S.closure)} MPa, and the maximum expected pressure is ${n(most.p)} MPa.`])] : []),
     { ...of('heat'), say: `The hottest that the case gets under its insulation, behind the charge or at the ends, in the burn or after it. The limit is that of ${asked?.rest ? `contract ${asked.rest.code}` : 'the first contract'}, or that of the case material if it is lower.` }, ...(asked ? [] : r.checks.filter((c) => c.key === 'ring')), line('hotwall', 'Hot case: strength ÷ pressure', wall.least, 1, 'more', n(wall.least, 2), '≥ 1.00', `its lowest, fired at ${degrees(o.tHot)}`, 'motor/insulation', 'What the case holds at its temperature of the moment, against the pressure on it. Below 1 it gives way while the pressure is on.', [`The lowest value comes ${n(wall.at.t)} s after ignition, with the case at ${n(wall.at.temp, 0)} °C.`]),
     of('port'), of('nozzle'),

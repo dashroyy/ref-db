@@ -7,7 +7,7 @@ import { crc32, modelXml } from '../src/lib/game/threemf.ts';
 import type { Pt } from '../src/lib/game/outline.ts';
 import { SANDBOX, setField } from '../src/lib/game/contract.ts';
 import { STARTS, startFrom } from '../src/lib/game/handport.ts';
-import { randomMotor } from '../src/lib/game/options.ts';
+import { choiceOf, randomMotor } from '../src/lib/game/options.ts';
 import { TEMPLATES, buildTemplate } from '../src/lib/game/templates.ts';
 import type { MotorDesign } from '../src/lib/game/motor.ts';
 
@@ -29,6 +29,9 @@ function sound(s: PrintSet, say: string) {
 
 test('every ready-made motor comes apart into closed parts that go back together', () => { for (const t of TEMPLATES) { const b = buildTemplate(t) as MotorDesign | { design: MotorDesign }, d = 'design' in b ? b.design : b; for (const cut of [true, false]) sound(printSet(d, { ...PRINT, cut }), `${t.name} ${cut}`); } });
 test('so does a charge whose port was drawn by hand, in a small motor and in a large one', () => { for (const s of STARTS) for (const od of [80, 200, 380]) { const d = startFrom(setField(SANDBOX, 'caseOd', od, true, true), s.key); sound(printSet(d, { ...PRINT, cut: od !== 200 }), `${s.key} ${od}`); } });
+test('so does a motor with each front end: the lid goes in from the front, then what holds it, then the plug', () => {
+  for (const mat of ['d6ac', 'carbon']) for (const kind of ['flat', 'ring', 'bolts', 'thread', 'pins']) for (const lid of ['flat', 'dished']) { const d = choiceOf('lid').set(choiceOf('front').set(choiceOf('caseMat').set(SANDBOX, mat), kind), lid); if (!d.front) { assert.equal(`${mat} ${kind}`, 'carbon flat'); continue; } const s = printSet(d), keys = s.parts.map((p) => p.key); sound(s, `${mat} ${kind} ${lid}`); if (kind !== 'flat') { assert.ok(keys.indexOf('lid') < keys.indexOf('plug')); assert.equal(s.parts.find((p) => p.key === 'lid')!.from, 'front'); } }
+});
 test('so do forty motors drawn at random, with any of the choices', () => { const r = random(2024); for (let i = 0; i < 40; i++) { const s = printSet(randomMotor(r), { ...PRINT, cut: i % 3 > 0, longest: i % 2 ? 200 : 300 }); sound(s, `#${i}`); for (const p of s.parts) if (p.key === 'insulation') assert.ok(room(s.parts[0].o, p.o) > 0.4 * PRINT.gap, `#${i}: ${p.name} has ${room(s.parts[0].o, p.o)} mm in the case`); } });
 test('the model keeps the shape: its length, and the gap between the parts', () => {
   const s = printSet(SANDBOX), x = s.parts[0].o.map((p) => p[0]), long = Math.max(...x) - Math.min(...x); assert.ok(long <= PRINT.longest && long > PRINT.longest - 3, `${long}`); for (const t of TEMPLATES) { const b = buildTemplate(t) as MotorDesign | { design: MotorDesign }, q = printSet('design' in b ? b.design : b, { ...PRINT, longest: 150 }); for (const p of q.parts) { const v = p.o.map((w) => w[0]); assert.ok(Math.max(...v) - Math.min(...v) < 151.5, `${t.name} ${p.name}`); } }

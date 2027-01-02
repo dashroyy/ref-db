@@ -6,7 +6,7 @@ import { LINE_NAMES, LINE_WORDS, type LineName } from './linenames.ts';
 /** What each part is for. */
 export const PARTS: Record<string, string> = {
   motor: 'The loaded motor. Its charge burns from the inside, the case holds the pressure, and the nozzle turns the pressure into thrust.',
-  case: 'The pressure vessel: a tube with a dome at each end. It has to hold the peak pressure of the hottest firing with a margin.',
+  case: 'The pressure vessel: a tube with a dome or a lid in front, and the closure with the nozzle behind. It has to hold the peak pressure of the hottest firing with a margin.',
   insulation: 'Rubber between the charge and the case. It chars slowly and keeps the heat of the gas away from the wall.',
   charge: 'The block of propellant. It burns on the surface of the port, the hole through its middle, and the surface moves back towards the case.',
   propellant: 'What the charge is made of, as a set of performance numbers. All of them are invented for this game.',
@@ -16,7 +16,9 @@ export const PARTS: Record<string, string> = {
   bolts: 'What holds the aft closure on the case. If it fails, the closure and the nozzle leave the motor.',
   seal: 'A rubber ring in a groove, squeezed between the closure and the case. It keeps the hot gas in.',
   grid: 'Steel that holds propellant which stands free in the gas: a grid behind it, against which the gas presses it, and a lighter one in front. It burns nothing and only costs a little mass, money and room for the gas.',
-  plug: 'It closes the front end. On the stand, the motor pushes through it on the load cell.',
+  lid: 'It closes the front of the case, and comes off: the charge and the lining can be seen from both ends.',
+  lock: 'What holds the front lid: a spring ring in a groove, a row of pins, or bolts through a flange.',
+  plug: 'It closes the hole for the igniter. On the stand, the motor pushes through it on the load cell.',
 };
 
 /** Two choices of the design pane whose names mean something else in a table: there the propellant is a mass. */
@@ -33,7 +35,7 @@ const JOINT = 'What holds the aft closure on the case: bolts through a flange, a
 const OWN: Record<string, string> = {
   // the summary
   'Total mass': MASS, 'Mass, as drawn': MASS,
-  'Tube, liner, charge': 'The tube, its insulation (the liner) and the charge. The domes, the closures and the nozzle are in the total mass, but not in this number.',
+  'Tube, liner, charge': 'The tube, its insulation (the liner) and the charge. The front end, the closure and the nozzle are in the total mass, but not in this number.',
   'Cost of one': 'One motor of the batch, with its share of the tools and of the work that has to be done again. The metal and rubber prices are from this site; the propellant prices and the cost of the work are game values.',
   // how it is made
   'Proof test': 'Each case is filled with water and pumped up beyond the highest pressure that it will meet, before it gets its charge. A case with a flaw that would burst it later bursts here, in the shop, where it costs a case and no motor.',
@@ -64,20 +66,20 @@ const OWN: Record<string, string> = {
   'Overall length': 'From the front plug to the exit of the nozzle.',
   'Propellant share': 'Propellant ÷ total mass, also called the mass fraction. The rest is dead weight. Large motors reach more than small ones.',
   'Weakest part': 'The part that fails first when the pressure rises, and the pressure that it takes.',
-  'Case material': 'What the tube and its domes are made of. A material that is strong for its weight needs less wall, so the case is lighter. Some stand less heat, and some cannot be welded.',
+  'Case material': 'What the tube and its dome are made of. A material that is strong for its weight needs less wall, so the case is lighter. Some stand less heat, and some cannot be welded.',
   'Case diameter': 'Outside diameter of the tube. A new diameter scales the wall, the insulation, the port and the bolts with it.',
   // the case
   Wall: 'Thickness of the tube. The burst pressure grows in step with it, and so does the weight.',
   'Dome depth ÷ radius': '1 is a half sphere, and 0.5 is the usual 2:1 ellipse. A dome flatter than that is weaker than the tube.',
-  'Dome wall ÷ tube wall': 'At 1 the domes are as thick as the tube. Thicker domes are stronger where they meet the tube and the closure, and heavier.',
+  'Dome wall ÷ tube wall': 'At 1 the dome is as thick as the tube. A thicker one is stronger where it meets the tube, and heavier.',
   'Strength round the case': 'What the wound wall carries round the tube, with the resin and the winding directions counted. The fibre alone is far stronger.',
   'Ultimate strength': 'The stress at which the metal breaks in a tensile test.',
   'Joint efficiency': 'How much of the strength of the case counts on paper. A weld seam counts for less than the metal beside it, and a wound case that nobody has inspected for 0.85. 1 is a case with neither.',
   'Hoop stress at peak': 'Stress round the case at the peak pressure, about pressure × radius ÷ wall. It is twice the stress along the tube.',
   'Hoop stress, MPa': 'Stress round the case at this moment, about pressure × radius ÷ wall. It is twice the stress along the tube.',
   'Tube bursts at': 'The pressure that would tear the tube open, from the Lamé equation and the ultimate strength.',
-  'Domes burst at': 'The pressure that would tear a dome at its crown. The domes are as strong as the tube unless they are flatter than half their radius.',
-  'Case tube': 'The straight tube only, without the domes and the closures.',
+  'Dome bursts at': 'The pressure that would tear the dome at its crown. It is as strong as the tube unless it is flatter than half its radius.',
+  'Case tube': 'The straight tube only, without the dome and the closure.',
   // the insulation
   Thickness: 'Insulation on the tube, under the charge. Heat needs about four times as long to cross twice the thickness. A clean propellant in a small motor needs less of it than a smoky one in a wide motor.',
   'Thickness at the ends': 'Insulation at the front dome and at the nozzle end, beyond the charge. The gas reaches it from ignition. The tube needs less only where the charge covers it for most of the burn, and not beside gaps or burning ends.',
@@ -197,6 +199,20 @@ const OWN: Record<string, string> = {
   Pins: 'Number of pins round the case. More of them share the load, but each one needs a hole, and the metal between two holes must not tear.',
   'Pin diameter': 'A thick pin holds more in shear, but its hole takes more out of the ring and the closure.',
   'Pinned joint': 'The pressure at which the first part of the joint goes: the pins in shear, a hole that is crushed, or the ring between two holes.',
+  'Front end': 'What closes the case in front. A dome is part of the case and the lightest. A flat end is the shortest. A lid comes off, so both ends are open for the work inside.',
+  'Shape of the lid': 'A flat lid bends under the gas, so it is thick. A dished one (domed outwards) carries the gas by pull, and is thin and longer.',
+  'End ring of the case': 'The wall of the case is thicker where the lid sits. The extra metal can stand outside, inside, or half on each face.',
+  'Igniter port': 'The hole in front for the igniter, with a thicker rim (boss) round it and a plug in it. One that is sized for its pressure is far lighter than one that fits every pressure.',
+  'Hole for the igniter': 'A larger hole takes more metal round it, and a thicker plug.',
+  'Thickness of the front': 'Of the lid, or of the flat end. Until you set it, it is as thick as it takes to be 5% stronger than the case.',
+  'Radius in the corner': 'Of a flat end, on the inside. A sharp corner gathers stress.',
+  'Height of the spring ring': 'Along the motor. A higher ring is harder to shear.',
+  'Depth of its groove': 'How far the spring ring sits in the case. Deeper carries more, and leaves less wall.',
+  'Length of the front thread': 'Half of it is counted to carry the load.',
+  'Pins or bolts, diameter': 'Of those that hold the front lid. Thicker ones hold more, and take more room.',
+  'Pins or bolts, number': 'Of those that hold the front lid. An even number, as many as there is room for.',
+  'Extra wall in the end ring': 'How much thicker the case is where the lid sits.',
+  'Run-out ÷ extra wall': 'How long the slope from the thick ring to the thin wall is. 3 is enough for a ring outside. One inside or on both sides needs 5, because it bends the wall.',
   'Closure blows off at': 'The pressure that breaks the bolts, or shears the thread, or opens the ring round the thread. Bending of the flange, prying and preload are left out.',
   Section: 'Thickness of the ring.',
   'Usual range': 'Typical temperatures for this rubber in a seal that does not move. A seal that is too cold gets stiff and can leak.',

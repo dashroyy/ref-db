@@ -13,7 +13,9 @@ export { stayTime };
 
 type Pt = [number, number];
 /** The free space from the front dome to the exit plane, mm. x is measured from the middle of the charge. */
-export interface Space { dome: number; length: number; bore: number; path: Pt[] } // depth of the dome, length of the charge, radius inside the insulation, wall of the nozzle
+export interface Space { dome: number; length: number; bore: number; path: Pt[]; room?: number } // depth of the dome, length of the charge, radius inside the insulation, wall of the nozzle. `room`: for a front that is no dome, the length of a piece of the whole bore that holds as much gas
+/** The space in front of the charge as a length of the whole bore, mm: a round dome holds two thirds of a cylinder. */
+export const roomOf = (s: Space) => s.room ?? (2 / 3) * s.dome;
 
 const circle = (r: number) => Math.PI * r * r, wall = (path: Pt[], x: number) => { for (let i = 1; i < path.length; i++) if (x <= path[i][0]) { const [a, b] = [path[i - 1], path[i]], k = Math.max(0, (x - a[0]) / (b[0] - a[0])); return a[1] + k * (b[1] - a[1]); } return path[path.length - 1][1]; };
 export const headOf = (s: Space) => -s.length / 2 - s.dome;
@@ -71,7 +73,7 @@ export function gasAt(d: MotorDesign, s: Space, portArea: number | Bore[], throa
 /** Lengths and areas of the parts of the chamber that ring: the dome, the port, or each part of it, and the space before the throat. The round ends keep their volume. In front of a face that burns across the whole bore there is no gas, so the dome has no length then. */
 export function spaces(s: Space, portArea: number | Bore[]): Pt[] {
   let vol = 0, x = s.length / 2, r = s.bore, low = 0; s.path.forEach((q, i) => { if (q[1] < s.path[low][1]) low = i; }); for (const [X, R] of s.path.slice(0, low + 1)) { vol += (Math.PI / 3) * (X - x) * (r * r + r * R + R * R); x = X; r = R; }
-  const A = circle(s.bore); return typeof portArea === 'number' ? [[(2 / 3) * s.dome, A], [s.length, portArea], [vol / A, A]] : [[isFace(portArea[0]) ? 0 : (2 / 3) * s.dome, A], ...portArea.map((b): Pt => [b.to - b.from, b.area]), [vol / A, A]];
+  const A = circle(s.bore); return typeof portArea === 'number' ? [[roomOf(s), A], [s.length, portArea], [vol / A, A]] : [[isFace(portArea[0]) ? 0 : roomOf(s), A], ...portArea.map((b): Pt => [b.to - b.from, b.area]), [vol / A, A]];
 }
 
 /** The n-th wave along closed tubes joined end to end. The pressure and the volume flow carry on from one tube to the next. */

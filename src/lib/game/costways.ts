@@ -28,7 +28,7 @@ export interface Lever { word: string; to: Place }
 /** The groups of Make by the names of their headings. */
 export const MAKE_WORDS = { route: 'Route of the case', look: 'Inspection of the case', hip: 'Treatment of the printed case', proof: 'Proof test', charge: 'Inspection of the charge' } as const;
 /** A choice by the name that the lists give it: its label alone would be "Material" three times. */
-export const choiceWord = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'One thickness or two': 'Insulation: one thickness or two', Insert: 'Throat insert', Shape: 'Cone shape', Joint: 'Closure joint', 'How it is held': 'How the charge is held' })[c.label] ?? c.label;
+export const choiceWord = (c: Choice) => ({ Material: `${PART_NAMES[c.part]} material`, 'One thickness or two': 'Insulation: one thickness or two', Insert: 'Throat insert', Shape: 'Cone shape', 'Front end': 'Front end', Joint: 'Closure joint', 'How it is held': 'How the charge is held' })[c.label] ?? c.label;
 const made = (k: keyof typeof MAKE_WORDS) => (): Lever[] => [{ word: MAKE_WORDS[k], to: { make: k } }];
 const pick = (key: string) => (d: MotorDesign): Lever[] => { const c = choiceOf(key); return choicesOf(c.part, d).includes(c) ? [{ word: choiceWord(c), to: { part: c.part, choice: key } }] : []; };
 /** A size by a name that says its part too: inside its pane the insulation is only "Thickness". */
@@ -37,7 +37,7 @@ const size = (part: Part, key: string) => (d: MotorDesign): Lever[] => (fieldsOf
 /** What sets each row, the heaviest lever first. `again`: what has to be done again comes from how the case is made and what the inspections find. */
 const ROWS: Record<string, ((d: MotorDesign) => Lever[])[]> = {
   case: [made('route'), pick('caseMat'), size('case', 'wall')], heat: [made('route'), (d) => (makeOf(d).route === 'lpbf' ? made('hip')() : [])], look: [made('look')], proof: [made('proof')], insulation: [pick('insul'), size('insulation', 'insulation'), pick('zones')], charge: [pick('propellant'), pick('port'), pick('mount')], chargeLook: [made('charge')], grid: [pick('port')],
-  nozzle: [pick('insert'), pick('coneMat'), pick('nozzles')], closures: [pick('joint'), pick('closureMat'), pick('sealMat')], assembly: [size('charge', 'grainLength')], again: [made('route'), made('look'), made('charge')],
+  nozzle: [pick('insert'), pick('coneMat'), pick('nozzles')], front: [pick('front'), pick('lid'), pick('endring')], closures: [pick('joint'), pick('closureMat'), pick('sealMat')], assembly: [size('charge', 'grainLength')], again: [made('route'), made('look'), made('charge')],
 };
 export const leversOf = (row: string, d: MotorDesign): Lever[] => (ROWS[row] ?? []).flatMap((of) => of(d));
 
@@ -49,7 +49,7 @@ export function ranked(b: Bill, qty: number): CostRow[] {
 /** `saves`: £ for one motor, as the page rounds it. `points`: what the bid gains on paper with it, in tenths. `kind`: the choice, for the list that opens. */
 export interface Saving { word: string; option: string; to: Place; saves: number; points: number }
 /** The choices of the motor that a row of the bill hangs on. The shapes of the port and of the nozzle are left out: they are chosen for the thrust, not for the price. */
-export const TRIED = ['caseMat', 'insul', 'zones', 'mount', 'propellant', 'insert', 'coneMat', 'joint', 'closureMat', 'sealMat'];
+export const TRIED = ['caseMat', 'insul', 'zones', 'mount', 'propellant', 'insert', 'coneMat', 'joint', 'closureMat', 'sealMat', 'front', 'lid'];
 export function* savingSteps(d: MotorDesign, bb: BurnBack, t: Terms, charge: number, most = 12): Generator<void, Saving | null> {
   const o = t.order; if (!o) return null; const p = planOf(d, bb, t), bare = (e: MotorDesign) => billOf(e, massOf(e, charge).parts, charge, t.qty, undefined, t.floor).one, base = bare(d), now = worthOf(o, bidFrom(massOf(d, charge).total, p));
   const all: { word: string; option: string; to: Place; of: () => MotorDesign; by: number }[] = [];

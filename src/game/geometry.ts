@@ -156,7 +156,7 @@ export interface Span { x0: number; x1: number; r: number } // m
 const rows = new Map<string, number[][]>(), rowsFor = (key: string) => { const t = rows.get(key) ?? []; rows.delete(key); rows.set(key, t); if (rows.size > 6) rows.delete(rows.keys().next().value!); return t; };
 
 export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160, stand = false): Motor { // stand: on the stand of the range
-  const size = sizeOf(real), U = MM * size, d = at200(real), { L, bx, thread } = caseWall(real), Rg = grainOd(d) / 2;
+  const size = sizeOf(real), U = MM * size, d = at200(real), { L, bx, thread, head } = caseWall(real), Rg = grainOd(d) / 2;
   const { exitX } = nozzlePath(d), group = new THREE.Group();
   const parts = {} as Motor['parts'];
   const put = (key: PartKey, mesh: THREE.Object3D) => {
@@ -165,7 +165,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
     parts[key].add(mesh);
   };
   // Every solid that is a body of revolution. A wound case has a metal end ring and a metal boss
-  const made: Record<Stuff, THREE.Material> = { grid: M.grid, case: M.case, closure: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone, sleeve: M.sleeve, filler: M.filler }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
+  const made: Record<Stuff, THREE.Material> = { grid: M.grid, case: M.case, closure: M.closure, lock: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone, sleeve: M.sleeve, filler: M.filler }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
   for (const s of solidsOf(real)) for (const { g, own, y, z, faces } of standing(s, arc, seg, small, U)) { const m = new THREE.Mesh(g, made[s.stuff]); m.position.set(0, y, z); if (faces) m.userData.faces = faces; if (s.stuff === 'insert' || s.stuff === 'cone') wearing.push({ stuff: s.stuff, own, m }); put(s.part, m); }
 
   for (const h of holdersOf(d)) { const { g, faces } = barred(h, arc, U), m = new THREE.Mesh(g, M.grid); m.userData.faces = faces; put('grid', m); } parts.grid ??= Object.assign(new THREE.Group(), { name: 'grid' }); // empty round a charge that is bonded to its case
@@ -313,7 +313,7 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
     const s = (pins && p === 'bolts' ? 0 : (shift[p] ?? 0)) * k * far; return b.isEmpty() ? [] : [[p, { x0: b.min.x + s, x1: b.max.x + s, r: Math.max(b.max.y, -b.min.y, b.max.z, -b.min.z) }]]; // a threaded closure has no bolts
   })) as Partial<Record<PartKey, Span>>;
   return {
-    letter: signs.letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - 34) * U, setWeb, setWear, bore,
+    letter: signs.letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - head.plug.long) * U, setWeb, setWear, bore,
     explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = (pins && p === 'bolts' ? 0 : v!) * k * far; pull(k); draw(k); },
     dispose: () => { clearTimeout(early); signs.stop(); solid_.dispose(); group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); flame.m.dispose(); solid_.m.dispose(); for (const f of own) f.m.dispose(); },
   };

@@ -2,12 +2,13 @@
 // firing with the burst factor of the contract. For the card on the range.
 import type { BurnBack } from '../grain.ts';
 import { CONTRACT, boltRoom, boltSizes, burnBackOf, getField, rangeOf, setBolts, setField, FIELDS } from './contract.ts';
-import { caseRi, closureStrength, each, fire, metalOf, nozzlesOf, pinsOf, type FiringConditions, type MotorDesign, type Weak } from './motor.ts';
+import { caseRi, closureStrength, each, fire, metalOf, nozzlesOf, pinsOf, type FiringConditions, type MotorDesign, type Weakest } from './motor.ts';
+import { frontOf, usualFront } from './front.ts';
 import { pinRoom } from './pins.ts';
 
 /** `part`: what the page points at. 'bolts' is all that holds the aft closure: bolts, a thread or pins. */
-export interface Repair { part: 'case' | 'throat' | 'bolts'; text: string; design: MotorDesign }
-export interface Why { peak: number; holds: number; weak: Weak; part: 'case' | 'bolts'; page: string; cause: string; repairs: Repair[] } // MPa
+export interface Repair { part: 'case' | 'throat' | 'bolts' | 'front'; text: string; design: MotorDesign }
+export interface Why { peak: number; holds: number; weak: Weakest; part: 'case' | 'bolts' | 'front'; page: string; cause: string; repairs: Repair[] } // MPa
 
 /** Burst pressure ÷ peak of a firing in the same conditions, if nothing could burst. */
 export const marginOf = (d: MotorDesign, c: FiringConditions, bb: BurnBack = burnBackOf(d)) => { const f = fire(d, { ...c, holds: true }, bb); return { f, k: f.burstPressure / f.peak }; };
@@ -21,7 +22,11 @@ export function whyItBurst(d: MotorDesign, c: FiringConditions, bb: BurnBack = b
   const { f } = marginOf(d, c, bb), weak = f.weakest, repairs: Repair[] = [], good = (e: MotorDesign, same?: BurnBack) => marginOf(e, c, same ?? burnBackOf(e)).k >= factor;
   /** One field, step by step from its present value to the end of its range. */
   const field = (key: string) => { const q = FIELDS.find((v) => v.key === key)!, now = getField(d, key); return { n: Math.floor((rangeOf(q, d)[1] - now) / q.step + 1e-6), at: (i: number) => setField(d, key, now + i * q.step, true) }; };
-  if (weak !== 'closure') {
+  if (weak === 'front') {
+    // a front that is weaker than its case has a size that the player has set. In its usual sizes it is stronger than the case, and if that is too weak as well, the wall grows with it
+    const plain = usualFront(d), s = frontOf(plain)!, what = s.kind === 'flat' ? `a flat end ${s.t.toFixed(1)} mm thick` : `a lid of ${s.t.toFixed(1)} mm in its usual sizes`, q = FIELDS.find((v) => v.key === 'wall')!, e = first(Math.floor((rangeOf(q, d)[1] - d.wall) / q.step + 1e-6), (i) => setField(plain, 'wall', d.wall + i * q.step, true), (v) => good(v)), better = good(plain) ? plain : e;
+    if (better) repairs.push({ part: 'front', text: better === plain ? what : `the front in its usual sizes with a wall of ${better.wall.toFixed(2)} mm`, design: better });
+  } else if (weak !== 'closure') {
     // A thicker wall makes the charge a little smaller. The strength is found first, for this peak, and then the whole firing is checked
     const w = field('wall'); for (let need = factor * f.peak, i = 0; i < 4; i++) {
       const e = first(w.n, w.at, (q) => fire(q, { ...c, holds: true }, bb).burstPressure >= need); if (!e) break;
@@ -37,11 +42,11 @@ export function whyItBurst(d: MotorDesign, c: FiringConditions, bb: BurnBack = b
     if (e) repairs.push({ part: 'bolts', text: `${e.bolts!.n} bolts of M${e.bolts!.size}`, design: e });
   }
   const t = field('throatD'), e = first(t.n, t.at, (q) => good(q, bb)); if (e) repairs.push({ part: 'throat', text: nozzlesOf(e) > 1 ? `${nozzlesOf(e)} throats of ${each(e, e.throatD).toFixed(1)} mm (${e.throatD.toFixed(1)} mm as one)` : `a throat of ${e.throatD.toFixed(1)} mm`, design: e });
-  const page = c.cracks ? 'make/grain-flaws' : c.weldFlaw && weak === 'case' ? 'make/ndt' : weak === 'closure' ? 'motor/closures' : metalOf(d).look === 'wound' ? 'motor/composite-cases' : 'motor/case-sizing';
+  const page = c.cracks ? 'make/grain-flaws' : c.weldFlaw && weak === 'case' ? 'make/ndt' : weak === 'closure' || weak === 'front' ? 'motor/closures' : metalOf(d).look === 'wound' ? 'motor/composite-cases' : 'motor/case-sizing';
   const cause = c.cracks ? 'The cracks added burning surface, so there was more gas.' : c.weldFlaw && weak === 'case' ? `The flaw left ${Math.max(0, d.wall - c.weldFlaw).toFixed(2)} mm of the wall of ${d.wall.toFixed(2)} mm.` : '';
-  return { peak: f.peak, holds: f.burstPressure, weak, part: weak === 'closure' ? 'bolts' : 'case', page, cause, repairs };
+  return { peak: f.peak, holds: f.burstPressure, weak, part: weak === 'closure' ? 'bolts' : weak === 'front' ? 'front' : 'case', page, cause, repairs };
 }
-const NAME: Record<Weak, string> = { case: 'case', dome: 'front dome', closure: 'aft closure' };
+const NAME: Record<Weakest, string> = { case: 'case', dome: 'front dome', closure: 'aft closure', front: 'front end' };
 const sayFactor = (v: number) => (Math.abs(10 * v - Math.round(10 * v)) < 1e-9 ? v.toFixed(1) : v.toFixed(2));
 /** The same in words, with the repairs or without them. */
 export function sayWhy(w: Why, fixes = true, factor = CONTRACT.burstFactor) {

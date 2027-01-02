@@ -12,7 +12,7 @@ import { CONTRACT, FIELDS, addedOpen, burnBackOf, caseLimit, degrees, maxExpecte
 import { caseSends } from './heat.ts';
 import { ADDED_NOTE, CHARGE_LOOKS, HIP, KNOCK_MOST, LOOKS, PRINT, PROOFS, ROUTES, UNSEEN, a90, addedFor, basisOf, countsFor, isAdded, isWound, jointEffOf, kicAt, looksFor, madeIn, makeOf, realShare, setMake, usualShape, wallFor, waysOf, whyNot, type Basis, type ChargeLook, type Look, type Make, type RouteKey, linesOf, perLine } from './make.ts';
 import { massOf } from './mass.ts';
-import { caseRi, fire, metalOf, strengths, type Firing, type MotorDesign } from './motor.ts';
+import { caseRi, endsHold, fire, metalOf, strengths, type Firing, type MotorDesign } from './motor.ts';
 import { plan, type Choice, type Plan, type Slot } from './plan.ts';
 import { lookSay } from './freemake.ts';
 import { CASE_METALS, TOUGH } from './stock.ts';
@@ -90,11 +90,11 @@ export function* work(d: MotorDesign, bb: BurnBack, t: Terms): Generator<'plan' 
  * `factor`: burst ÷ maximum expected pressure now, and `after` with the wall of `design`. `weak` is what holds least now: another wall does not help a closure. `end`: the range of the wall is too small.
  * `stop`: the wall that the tube alone would take, and what that wall would spoil: lines that this motor meets now. The fit stays on this side of it.
  */
-export interface Fit { from: number; to: number; factor: number; after: number; closure: number; weak: 'tube' | 'dome' | 'closure'; end: boolean; stop: { at: number; lines: string[] } | null; design: MotorDesign }
+export interface Fit { from: number; to: number; factor: number; after: number; closure: number; weak: 'tube' | 'dome' | 'closure' | 'front'; end: boolean; stop: { at: number; lines: string[] } | null; design: MotorDesign }
 const shell = (d: MotorDesign) => { const s = strengths(d); return Math.min(s.case, s.dome); };
 export const knownFit = (d: MotorDesign, t: Terms) => fits.get(fitKey(d, t));
 /** What a design meets: the lines of the order, or in the sandbox the burst factor alone. `p`: its maximum expected pressure. */
-const meets = (d: MotorDesign, p: number, t: Terms): string[] => (t.order ? review(d, burnBackOf(d), t.order).checks.filter((c) => c.pass).map((c) => c.label) : Math.min(shell(d), strengths(d).closure) >= t.factor * p ? ['Strength against bursting'] : []);
+const meets = (d: MotorDesign, p: number, t: Terms): string[] => (t.order ? review(d, burnBackOf(d), t.order).checks.filter((c) => c.pass).map((c) => c.label) : Math.min(shell(d), endsHold(d)) >= t.factor * p ? ['Strength against bursting'] : []);
 /**
  * The thinnest wall, in steps of 0.05 mm, with which the tube and the domes have the burst factor. Another wall changes the charge a little, and with it the pressure, so it is worked out again until it fits.
  * It also moves everything else: a thinner wall gives the closure a larger area to hold and the heat less metal, and a thicker one leaves less room for the charge. So the fit goes only as far as every line that is met stays met.
@@ -104,20 +104,21 @@ export function* fitSteps(d: MotorDesign, bb: BurnBack, t: Terms): Generator<voi
   let e = d, p = p0, w = need(p0);
   for (let i = 0; i < 6 && w !== e.wall; i++) { e = setField(d, 'wall', w, true); yield; p = maxExpected(e, fire(e, { tempC: t.hot, holds: true }, burnBackOf(e))).p; const n = need(p); if (n < w && i) break; w = n; } // it may swing between two steps: then the thicker one stays
   const end = shell(e) < t.factor * p, most = (q: MotorDesign) => maxExpected(q, fire(q, { tempC: t.hot, holds: true }, burnBackOf(q))).p; let stop: Fit['stop'] = null;
-  if (e.wall < d.wall && s0.closure < t.factor * p0) { e = d; p = p0; } // a closure that is too weak already holds still less behind a thinner wall, so its bolts come first
+  if (e.wall < d.wall && endsHold(d) < t.factor * p0) { e = d; p = p0; } // a closure that is too weak already holds still less behind a thinner wall, so its bolts come first
   if (e.wall !== d.wall) {
     yield; const now = meets(d, p0, t), spoils = (q: MotorDesign, at: number) => { const m = meets(q, at, t); return now.filter((k) => !m.includes(k)); }; yield; const lines = spoils(e, p);
     if (lines.length) { // the present wall spoils nothing. Halve the way back to it; a thicker wall that cannot go all the way would give nothing, so that one stays as it is
       stop = { at: e.wall, lines }; e = d; p = p0; let bad = stop.at; const steps = () => Math.round((e.wall - bad) / f.step); while (steps() > 1) { yield; const q = setField(d, 'wall', bad + Math.floor(steps() / 2) * f.step, true), at = most(q); if (spoils(q, at).length) bad = q.wall; else { e = q; p = at; } }
     }
   }
-  const s = strengths(e), least = Math.min(s0.case, s0.dome, s0.closure); return fits.put(fitKey(d, t), { from: d.wall, to: e.wall, factor: least / p0, after: Math.min(s.case, s.dome, s.closure) / p, closure: s.closure / p, weak: least === s0.closure ? 'closure' : least === s0.dome && s0.dome < s0.case ? 'dome' : 'tube', end, stop, design: e });
+  const s = strengths(e), left = (q: typeof s) => Math.min(q.case, q.dome, q.closure, q.front ?? Infinity), least = left(s0); return fits.put(fitKey(d, t), { from: d.wall, to: e.wall, factor: least / p0, after: left(s) / p, closure: s.closure / p, weak: least === s0.closure ? 'closure' : least === s0.front ? 'front' : least === s0.dome && s0.dome < s0.case ? 'dome' : 'tube', end, stop, design: e });
 }
 const f2 = (v: number) => v.toFixed(2);
 /** What the wall has to do with the choice, in one or two sentences. */
 export function sayFit(d: MotorDesign, f: Fit, t: Terms): string {
   const m = makeOf(d), share = jointEffOf(d.caseMat ?? 'd6ac', m), counts = m.route === 'waam' ? `A deposited wall is weld metal all through, and counts for ${f2(d.jointEff)} of the strength in the list${m.look === 'none' || m.look === 'pt' ? ', because nobody has looked inside it' : ''} (game value).` : m.route === 'lpbf' ? `A printed wall counts for ${f2(d.jointEff)} of the metal${countsFor(m) < PRINT.counts.both ? ' until more is done to it' : ', with its CT scan and its pressing'} (game value).` : m.route === 'weld' ? `The seam counts for ${f2(d.jointEff)} of the metal${m.look === 'none' || m.look === 'pt' ? ', because nobody has looked inside it' : ''}.` : m.route === 'wound' ? (share < 1 ? `Nobody looks inside this wound case, so its strength counts for ${f2(share)}.` : 'A wound case has no seam.') : `Without a seam the wall counts in full${share < 1 ? `, less what the thick bar loses in the heat treatment: ${f2(share)}` : ''}.`;
   const has = f2(f.factor < t.factor ? Math.floor(100 * f.factor + 1e-9) / 100 : f.factor), now = `The case holds ${has} × the maximum expected pressure`, asks = `${f2(t.factor)} is asked for`; // a factor that falls short is never rounded up to the one that is asked for
+  if (f.weak === 'front' && f.factor < t.factor) return `${counts} The front end is the weakest part, at ${has} × the maximum expected pressure. ${asks}, and no wall helps with that: make it thicker in Design, or set its sizes back.`;
   if (f.weak === 'closure' && f.factor < t.factor) return `${counts} The closure is the weakest part, at ${has} × the maximum expected pressure. ${asks}, and no wall helps with that: ${d.joint === 'thread' ? 'lower the pressure' : d.joint === 'pins' ? 'use more or thicker pins' : 'change its bolts'} in Design.`;
   if (f.end) return `${counts} ${now}, and ${asks}. No wall in the range gives that: use a stronger material or lower the pressure.`;
   const spoils = f.stop ? `“${f.stop.lines.join('” and “')}”, which this motor meets now` : '';

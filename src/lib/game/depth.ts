@@ -5,7 +5,7 @@
 import { RING, type Order } from './contract.ts';
 import type { Lesson } from './lessons.ts';
 import type { MotorDesign } from './motor.ts';
-import { CHOICES, choicesOf, nameOf, optionOf, readSize, sizesOf, type Choice, type Part, type SizeRow } from './options.ts';
+import { CHOICES, choicesOf, inContracts, nameOf, optionOf, readSize, sizesOf, type Choice, type Part, type SizeRow } from './options.ts';
 
 /** The keys of the choices and sizes that Simple shows, and the line under each: 70 signs at most. */
 export const FIRST: Record<string, string> = {
@@ -28,18 +28,22 @@ export const FIRST: Record<string, string> = {
   insulation: 'Thicker keeps the case cooler, but takes up room.',
   throatD: 'Smaller raises pressure and thrust, wider lowers them.',
   exitD: 'Wider gets more push from the gas, up to a point.',
+  front: 'A dome is the lightest end. A lid opens, for the work inside.',
   nozzles: 'Several small ones make a shorter tail, and cost more.',
 };
 export const isFirst = (key: string) => Object.hasOwn(FIRST, key);
 
 /** The motor as Simple takes it for granted: every choice that it does not show, as the first motor on the bench has it. */
-const PLAIN: Record<string, string> = { insul: 'epdm', zones: 'one', tips: 'sharp', rear: 'same', grooves: 'none', draft: 'straight', mount: 'bonded', joint: 'thread', seat: 'behind', closureMat: 'al', sealMat: 'fkm', insert: 'graphite', contour: 'cone', coneMat: 'cphen' };
+const PLAIN: Record<string, string> = { insul: 'epdm', zones: 'one', tips: 'sharp', rear: 'same', grooves: 'none', draft: 'straight', mount: 'bonded', joint: 'thread', seat: 'behind', closureMat: 'al', sealMat: 'fkm', insert: 'graphite', contour: 'cone', coneMat: 'cphen', lid: 'flat', endring: 'outside', plug: 'heavy' };
+/** Is this option what Simple takes for granted? Both igniter ports are: the one of a new motor, and the one of an old motor. */
+const plain = (c: Choice, d: MotorDesign) => c.now(d) === PLAIN[c.key] || c.key === 'plug' || (c.key === 'lid' && !d.front?.lid);
 /** The same for the sizes that stand for a choice of their own. `endInsulation` goes with the insulation: see odd(). */
 const USUAL: Record<string, number> = { segments: 1, ends: 0, dome: 0.5, domeWall: 1, coneDeg: 15, insertT: 1 };
+const BY_ITSELF = /^(front\.|plug\.)/; // sizes that are worked out from the pressure until the player sets them
 const PARTS: Part[] = ['propellant', 'charge', 'case', 'insulation', 'throat', 'cone', 'closure', 'bolts', 'seal', 'plug', 'grid'];
 /** The parts whose rows a pane shows: the whole motor has those of all. */
 export const partsOf = (p: Part): Part[] => (p === 'motor' ? PARTS : [p]);
-const odd = (d: MotorDesign, key: string) => (key === 'endInsulation' ? Math.abs(readSize(d, key) - 2 * d.insulation) > 0.11 && d.port.kind !== 'end' : key === 'aftInsulation' ? d.aftInsulation !== undefined : key in USUAL ? Math.abs(readSize(d, key) - USUAL[key]) > 1e-6 : ['r7', 'n'].includes(key) ? !!d.burn : ['rhoP', 'cStar', 'tFlame', 'gamma'].includes(key) ? !!d.mix : false);
+const odd = (d: MotorDesign, key: string) => (BY_ITSELF.test(key) ? (key === 'plug.hole' ? d.plug?.hole : d.front?.[key.slice(6) as 't']) !== undefined : key === 'endInsulation' ? Math.abs(readSize(d, key) - 2 * d.insulation) > 0.11 && d.port.kind !== 'end' : key === 'aftInsulation' ? d.aftInsulation !== undefined : key in USUAL ? Math.abs(readSize(d, key) - USUAL[key]) > 1e-6 : ['r7', 'n'].includes(key) ? !!d.burn : ['rhoP', 'cStar', 'tFlame', 'gamma'].includes(key) ? !!d.mix : false);
 
 /** Expert shows some choices on a second part too: the metal of the plug is that of the closure, the bolts belong to the joint, the grid or sleeve to the way the charge is held. */
 const ALSO_ON: Partial<Record<Part, string>> = { plug: 'closureMat', bolts: 'joint', grid: 'mount' };
@@ -51,9 +55,9 @@ export interface Beyond { choices: Choice[]; sizes: SizeRow[]; set: { choices: C
  */
 export function beyond(p: Part, d: MotorDesign, sandbox: boolean, shown: ReadonlySet<string> = new Set(), kept: ReadonlySet<string> = new Set()): Beyond {
   const choices: Choice[] = [], sizes: SizeRow[] = [], out: Beyond = { choices, sizes, set: { choices: [], sizes: [] } }, seen = new Set<string>();
-  const guest = CHOICES.find((c) => c.key === ALSO_ON[p]); if (guest && !shown.has(guest.key) && (!guest.shown || guest.shown(d))) { choices.push(guest); if (guest.now(d) !== PLAIN[guest.key] || kept.has(guest.key)) out.set.choices.push(guest); }
+  const guest = CHOICES.find((c) => c.key === ALSO_ON[p]); if (guest && !shown.has(guest.key) && (!guest.shown || guest.shown(d))) { choices.push(guest); if (!plain(guest, d) || kept.has(guest.key)) out.set.choices.push(guest); }
   for (const part of partsOf(p)) {
-    const rows = sizesOf(part, d, sandbox).filter((f) => !isFirst(f.key) && !shown.has(f.key)); for (const c of choicesOf(part, d)) if (!isFirst(c.key) && !shown.has(c.key)) { choices.push(c); if (c.now(d) !== PLAIN[c.key] || kept.has(c.key)) { out.set.choices.push(c); for (const f of rows) if (optionOf(c, d).sizes?.includes(f.key) && !seen.has(f.key)) { seen.add(f.key); out.set.sizes.push(f); } } }
+    const rows = sizesOf(part, d, sandbox).filter((f) => !isFirst(f.key) && !shown.has(f.key)); for (const c of choicesOf(part, d)) if (!isFirst(c.key) && !shown.has(c.key) && (sandbox || inContracts(c.key))) { choices.push(c); if (!plain(c, d) || kept.has(c.key)) { out.set.choices.push(c); for (const f of rows) if (optionOf(c, d).sizes?.includes(f.key) && !seen.has(f.key)) { seen.add(f.key); out.set.sizes.push(f); } } }
     for (const f of rows) { sizes.push(f); if (!seen.has(f.key) && (odd(d, f.key) || kept.has(f.key))) { seen.add(f.key); out.set.sizes.push(f); } }
   } return out;
 }
