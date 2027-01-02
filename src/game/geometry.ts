@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { grainOd, isPlain, nozzlesOf, portRadii, segmentsOf, type MotorDesign } from '../lib/game/motor.ts';
 import { massOf, type Mass } from '../lib/game/mass.ts';
-import { at200, boltsOf, caseWall, hotParts, nozzlePath, oringOf, pinsAt, sizeOf, solidsOf, type PartKey, type Piece, type Pt, type Stuff } from '../lib/game/outline.ts';
+import { at200, boltsOf, caseWall, frontPinsAt, hotParts, nozzlePath, oringOf, overall, pinsAt, sizeOf, solidsOf, type PartKey, type Piece, type Pt, type Stuff } from '../lib/game/outline.ts';
 import { oneOf, wallAt } from '../lib/game/nozzlepath.ts';
 import { roomOn } from '../lib/game/livery.ts';
 import { bodiesOf } from '../lib/game/free.ts';
@@ -13,6 +13,8 @@ import { burnable, type Materials } from './materials.ts';
 import { chargeMesh, webGrid } from './chargemesh.ts';
 import { freeMesh } from './freemesh.ts';
 import { joints, type Face } from './joints.ts';
+import { frontParts, springRing } from './frontparts.ts';
+import { frontShape } from '../lib/game/front.ts';
 
 // the outlines themselves are pure: they live in outline.ts, and are handed on here
 export { clampsOn, loneClamp } from '../lib/game/livery.ts';
@@ -135,6 +137,13 @@ function standing(s: Piece, arc: Arc, seg: number, small: number, U: number) {
 /** The metal of the aft closure alone, for the stress view, which draws it in grey where its model leaves it out. */
 export const closureMetal = (real: MotorDesign, arc: Arc) => solidsOf(real).filter((s) => s.stuff === 'closure' && s.part === 'closure').flatMap((s) => standing(s, arc, 160, 72, MM * sizeOf(real)));
 
+/** The metal of a front that is no dome, for the same view: what the picture of the model ends before, x in the lengths of a 200 mm case. `all`: with the lid, what holds it and the plug, and not only the case. */
+export const frontMetal = (real: MotorDesign, arc: Arc, x: number, all = true) => solidsOf(real).flatMap((s) => {
+  if (all && (s.part === 'lid' || s.part === 'lock' || s.part === 'plug') && s.stuff !== 'insulation') return standing(s, arc, 160, 72, MM * sizeOf(real)).map((q) => ({ ...q, part: s.part }));
+  if (s.part !== 'case' || (s.stuff !== 'case' && s.stuff !== 'closure')) return []; const o = s.outline.flatMap((p, i): Pt[] => { const w = s.outline[(i + s.outline.length - 1) % s.outline.length], cross = (w[0] - x) * (p[0] - x) < 0 ? [[x, w[1] + ((p[1] - w[1]) * (x - w[0])) / (p[0] - w[0])] as Pt] : []; return p[0] <= x ? [...cross, p] : cross; });
+  return o.length < 3 ? [] : standing({ ...s, outline: o }, arc, 160, 72, MM * sizeOf(real)).map((q) => ({ ...q, part: s.part }));
+});
+
 /** How far the wall of the nozzle stands further out than it is drawn, mm, at a place along the axis, mm; less than 0 under a deposit. `xs`: places at which its line needs a point. */
 export interface Worn { at(x: number): number; xs: number[] }
 export interface Motor {
@@ -165,8 +174,11 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
     parts[key].add(mesh);
   };
   // Every solid that is a body of revolution. A wound case has a metal end ring and a metal boss
-  const made: Record<Stuff, THREE.Material> = { grid: M.grid, case: M.case, closure: M.closure, lock: M.closure, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone, sleeve: M.sleeve, filler: M.filler }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
-  for (const s of solidsOf(real)) for (const { g, own, y, z, faces } of standing(s, arc, seg, small, U)) { const m = new THREE.Mesh(g, made[s.stuff]); m.position.set(0, y, z); if (faces) m.userData.faces = faces; if (s.stuff === 'insert' || s.stuff === 'cone') wearing.push({ stuff: s.stuff, own, m }); put(s.part, m); }
+  const made: Record<Stuff, THREE.Material> = { grid: M.grid, case: M.case, closure: M.closure, lock: M.lock, insulation: M.rubber, wrap: M.wrap, insert: M.graphite, backing: M.backing, cone: M.cone, sleeve: M.sleeve, filler: M.filler }, wearing: { stuff: 'insert' | 'cone'; own: Arc; m: THREE.Mesh }[] = [], small = nozzlesOf(d) > 1 ? Math.max(64, Math.round((seg * 1.2) / Math.sqrt(nozzlesOf(d)))) : seg;
+  const shape = frontShape(real);
+  for (const s of solidsOf(real)) if (s.part === 'lock') for (const { g, hole } of springRing(s, arc, seg, U)) { const m = new THREE.Mesh(g, hole ? M.black : M.lock); put('lock', m); if (hole) m.userData.hot = 20; }
+  else if (shape && s.stuff === 'insulation' && s.outline === shape.lining) { const m = new THREE.Mesh(revolve(s.outline, arc, seg, U), M.rubber); put('lid', m); m.userData.part = 'insulation'; } // the lining of a lid is glued to it, and comes off with it
+  else for (const { g, own, y, z, faces } of standing(s, arc, seg, small, U)) { const m = new THREE.Mesh(g, made[s.stuff]); m.position.set(0, y, z); if (faces) m.userData.faces = faces; if (s.stuff === 'insert' || s.stuff === 'cone') wearing.push({ stuff: s.stuff, own, m }); put(s.part, m); }
 
   for (const h of holdersOf(d)) { const { g, faces } = barred(h, arc, U), m = new THREE.Mesh(g, M.grid); m.userData.faces = faces; put('grid', m); } parts.grid ??= Object.assign(new THREE.Group(), { name: 'grid' }); // empty round a charge that is bonded to its case
 
@@ -191,15 +203,16 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
       put(key, im);
     }
   };
-  for (const b of boltsOf(real)) bolt(b.part, b.x, b.pcd, b.n, b.dia, b.dir); if (thread) put('bolts', new THREE.Group());
+  const { nuts } = frontParts(real, { put, M, arc, seg, U }); // what holds a lid, and the seals of the front
+  for (const b of boltsOf(real)) if (b.part !== 'lock') bolt(b.part, b.x, b.pcd, b.n, b.dia, b.dir); if (thread) put('bolts', new THREE.Group());
   // Round pins, from outside through the ring into the closure. One that a cut goes through shows its flat half there. Exploded, each comes out the way it went in
-  const pins = pinsAt(real), rows_: { m: THREE.Object3D; at: number[] }[] = []; if (pins) {
-    const whole: number[] = [], ends: [number, 1 | -1][] = arc.to - arc.from < TAU - 1e-6 ? [[arc.from, -1], [arc.to, 1]] : [], wide = pins.dia / 2 / pins.to; put('bolts', new THREE.Group());
-    for (let i = 0; i < pins.n; i++) { const th = (i * TAU) / pins.n, hit = ends.find(([a]) => Math.abs(Math.sin((th - a) / 2)) < Math.sin(wide / 2)); if (hit) { const m = new THREE.Mesh(cutPin(pins, th, hit[0], hit[1], U), M.pin); put('bolts', m); rows_.push({ m, at: [th] }); } else { const t = arc.from + ((((th - arc.from) % TAU) + TAU) % TAU); if (t < arc.to) whole.push(th); } }
-    if (whole.length) { const a = pins.dia / 2, m = new THREE.InstancedMesh(revolve([[pins.from, 0], [pins.from, a], [pins.to, a], [pins.to + PROUD, a - PROUD], [pins.to + PROUD, 0]], FULL, 28, U), M.pin, whole.length); put('bolts', m); rows_.push({ m, at: whole });
-      const rim = new THREE.InstancedMesh(revolve([[pins.to - 0.3, a], [pins.to - 0.3, a + 0.7], [pins.to + 0.15, a + 0.7], [pins.to + 0.15, a]], FULL, 28, U), M.black, whole.length); put('bolts', rim); rows_.push({ m: rim, at: whole }); } // the edge of each hole, dark
-  }
-  const pull = (k: number) => { const out = 0.62 * k * 200 * U * 0.45; for (const q of rows_) { const im = q.m as THREE.InstancedMesh; if (!im.isInstancedMesh) { im.position.set(0, out * Math.cos(q.at[0]), out * Math.sin(q.at[0])); continue; } q.at.forEach((th, i) => { const c = Math.cos(th), z = Math.sin(th); im.setMatrixAt(i, new THREE.Matrix4().makeBasis(new THREE.Vector3(0, c, z), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, z, -c)).setPosition(pins!.x * U, out * c, out * z)); }); im.instanceMatrix.needsUpdate = true; im.boundingBox = im.boundingSphere = null; } }; pull(0);
+  const pins = pinsAt(real), rows_: { m: THREE.Object3D; at: number[]; x: number }[] = [], pinned = (pins: NonNullable<ReturnType<typeof pinsAt>>, key: PartKey, metal: THREE.Material) => {
+    const whole: number[] = [], ends: [number, 1 | -1][] = arc.to - arc.from < TAU - 1e-6 ? [[arc.from, -1], [arc.to, 1]] : [], wide = pins.dia / 2 / pins.to, x = pins.x; put(key, new THREE.Group());
+    for (let i = 0; i < pins.n; i++) { const th = (i * TAU) / pins.n, hit = ends.find(([a]) => Math.abs(Math.sin((th - a) / 2)) < Math.sin(wide / 2)); if (hit) { const m = new THREE.Mesh(cutPin(pins, th, hit[0], hit[1], U), metal); put(key, m); rows_.push({ m, at: [th], x }); } else { const t = arc.from + ((((th - arc.from) % TAU) + TAU) % TAU); if (t < arc.to) whole.push(th); } }
+    if (whole.length) { const a = pins.dia / 2, m = new THREE.InstancedMesh(revolve([[pins.from, 0], [pins.from, a], [pins.to, a], [pins.to + PROUD, a - PROUD], [pins.to + PROUD, 0]], FULL, 28, U), metal, whole.length); put(key, m); rows_.push({ m, at: whole, x });
+      const rim = new THREE.InstancedMesh(revolve([[pins.to - 0.3, a], [pins.to - 0.3, a + 0.7], [pins.to + 0.15, a + 0.7], [pins.to + 0.15, a]], FULL, 28, U), M.black, whole.length); put(key, rim); rows_.push({ m: rim, at: whole, x }); } // the edge of each hole, dark
+  }, frontPins = frontPinsAt(real); if (pins) pinned(pins, 'bolts', M.pin); if (frontPins) pinned({ ...frontPins, from: frontPins.from - 0.4 - frontPins.dia ** 2 / (8 * frontPins.from) }, 'lock', M.lock); // they end a little inside the hollow rim of the lid, which is round: flush ends would lie half in its metal
+  const pull = (k: number) => { const out = 0.62 * k * 200 * U * 0.45; for (const q of rows_) { const im = q.m as THREE.InstancedMesh; if (!im.isInstancedMesh) { im.position.set(0, out * Math.cos(q.at[0]), out * Math.sin(q.at[0])); continue; } q.at.forEach((th, i) => { const c = Math.cos(th), z = Math.sin(th); im.setMatrixAt(i, new THREE.Matrix4().makeBasis(new THREE.Vector3(0, c, z), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, z, -c)).setPosition(q.x * U, out * c, out * z)); }); im.instanceMatrix.needsUpdate = true; im.boundingBox = im.boundingSphere = null; } }; pull(0);
   let worn: Worn | null = null;
   const setWear = (w: Worn | null) => { if (w === worn) return; worn = w; const hot = hotParts(real, w?.at, w?.xs), made_ = new Map<string, THREE.BufferGeometry>(); for (const { stuff, own, m } of wearing) { const id = `${stuff} ${own.from}`; let g = made_.get(id); if (!g) { made_.set(id, (g = revolve(hot[stuff], own, small, U))); m.geometry.dispose(); } m.geometry = g; } };
 
@@ -307,14 +320,17 @@ export function buildMotor(real: MotorDesign, M: Materials, arc: Arc, seg = 160,
   // The grid behind the charge comes out at the rear, between the end of the case and the seal. The spider in front has come in from the rear too, and stays where it is behind the dome.
   // Of a loose charge only the ring behind it comes out: the sleeve stays round the charge, and the filler of a potted one stays where it is
   const behind = (parts.grid.children as THREE.Mesh[]).filter((m) => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!; return d.mount ? b.min.x > (L - 1) * U : b.max.x > 0; }), clear = (caseWall(real).fx - L + 5) * U, draw = (k: number) => { for (const m of behind) m.position.x = k * clear; };
+  // A front that comes apart does so along the axis: the plug first, then what holds the lid, then the lid with its lining, and the tube last. Pins come out sideways, and the nuts of the bolts stay near the tube
+  const off: Partial<Record<PartKey, number>> = {}; if (shape) { const at = (p: PartKey, tube = false) => { const b = new THREE.Box3(), one = new THREE.Box3(); for (const o of parts[p]?.children ?? []) { const m = o as THREE.InstancedMesh; if (!m.geometry || nuts.includes(m) || (tube && m.userData.coat)) continue; if (m.isInstancedMesh) { if (!m.count) continue; m.computeBoundingBox(); one.copy(m.boundingBox!); } else { m.geometry.computeBoundingBox(); one.copy(m.geometry.boundingBox!); } b.union(one.translate(m.position)); } return b; }; let x = at('case', true).min.x; const room = 0.055 * far; for (const p of ['lid', 'lock', 'plug'] as const) { const b = at(p); if (b.isEmpty() || (p === 'lock' && frontPins)) continue; off[p] = Math.min(0, x - room * (p === 'lid' ? 1.5 : 1) - b.max.x); x = b.min.x + off[p]!; } }
+  const away = (p: PartKey, k: number) => k * (off[p] ?? (pins && p === 'bolts' ? 0 : (shift[p] ?? 0)) * far);
   /** Two rings round each part, for the camera and the names: ends along the axis and the largest radius, m, when the motor is exploded by k. */
   const spans = (k: number) => Object.fromEntries((Object.keys(parts) as PartKey[]).flatMap((p) => {
-    const b = new THREE.Box3(), one = new THREE.Box3(); for (const o of parts[p].children as THREE.Mesh[]) { if (!o.geometry || (p === 'grid' && !behind.includes(o))) continue; const im = o as THREE.InstancedMesh; if (im.isInstancedMesh) { if (!im.count) continue; im.computeBoundingBox(); one.copy(im.boundingBox!); } else { if (!o.visible) continue; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox!); } b.union(one.translate(o.position)); }
-    const s = (pins && p === 'bolts' ? 0 : (shift[p] ?? 0)) * k * far; return b.isEmpty() ? [] : [[p, { x0: b.min.x + s, x1: b.max.x + s, r: Math.max(b.max.y, -b.min.y, b.max.z, -b.min.z) }]]; // a threaded closure has no bolts
+    const b = new THREE.Box3(), one = new THREE.Box3(); for (const o of parts[p].children as THREE.Mesh[]) { if (!o.geometry || (p === 'grid' && !behind.includes(o)) || nuts.includes(o)) continue; const im = o as THREE.InstancedMesh; if (im.isInstancedMesh) { if (!im.count) continue; im.computeBoundingBox(); one.copy(im.boundingBox!); } else { if (!o.visible) continue; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox!); } b.union(one.translate(o.position)); }
+    const s = away(p, k); return b.isEmpty() ? [] : [[p, { x0: b.min.x + s, x1: b.max.x + s, r: Math.max(b.max.y, -b.min.y, b.max.z, -b.min.z) }]]; // a threaded closure has no bolts
   })) as Partial<Record<PartKey, Span>>;
   return {
-    letter: signs.letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: (bx - head.plug.long) * U, setWeb, setWear, bore,
-    explode: (k) => { for (const [p, v] of Object.entries(shift)) parts[p as PartKey].position.x = (pins && p === 'bolts' ? 0 : v!) * k * far; pull(k); draw(k); },
+    letter: signs.letter, spans, group, parts, mass: massOf(real, 0).parts, exitX: exitX * U, headX: shape ? overall(real).head * MM : (bx - head.plug.long) * U, setWeb, setWear, bore,
+    explode: (k) => { for (const p of [...Object.keys(shift), ...(shape ? ['lid', 'lock'] : [])] as PartKey[]) if (parts[p]) parts[p].position.x = away(p, k); for (const n of nuts) n.position.x = k * (0.05 * far - (off.lock ?? 0)); pull(k); draw(k); },
     dispose: () => { clearTimeout(early); signs.stop(); solid_.dispose(); group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); flame.m.dispose(); solid_.m.dispose(); for (const f of own) f.m.dispose(); },
   };
 }

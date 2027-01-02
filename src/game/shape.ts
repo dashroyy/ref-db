@@ -5,6 +5,8 @@ import { chargeOf, grainOd, nozzlesOf, type MotorDesign } from '../lib/game/moto
 import { bodiesOf } from '../lib/game/free.ts';
 import { oneOf } from '../lib/game/nozzlepath.ts';
 import { domeOf, nozzlePath, sizeOf } from './geometry.ts';
+import { frontShape, hasSize, headEndOf, holeOf, sizedPort } from '../lib/game/front.ts';
+import { caseWall } from '../lib/game/outline.ts';
 import { h } from './panel.ts';
 import { stepOf } from '../lib/game/span.ts';
 import { frontRadii, isFree } from '../lib/grain.ts';
@@ -24,10 +26,17 @@ export function gripsOf(d: MotorDesign): Grip[] {
   const p = d.port; if (p.kind === 'rod') more.push({ key: 'boreD', at: [0.14 * L, p.boreD / 2], along: false, inner: true, value: (f, m) => getField(f, 'boreD') + 2 * m }, { key: 'rodD', at: [-0.14 * L, p.rodD / 2], along: false, inner: true, value: (f, m) => getField(f, 'rodD') + 2 * m });
   // on the uppermost stick. The ring of sticks moves inward when they grow, so its outer side moves less than its radius
   if (p.kind === 'sticks') { const y = Math.max(...bodiesOf(d).map((q) => q.y)), n = p.sticks === 7 ? 6 : p.sticks, s = n > 1 ? Math.max(1 / Math.sin(Math.PI / n), p.sticks === 7 ? 2 : 0) : 1; more.push({ key: 'stickD', at: [0.14 * L, y + p.stickD / 2], along: false, inner: true, value: (f, m) => getField(f, 'stickD') + (4 * m) / (s + 1) }, { key: 'stickBore', at: [-0.14 * L, y + p.stickBore / 2], along: false, inner: true, value: (f, m) => getField(f, 'stickBore') + 2 * m }); }
+  // the front end: how thick its plate is, how far the end ring stands out, what the lid is held by, and the hole for the igniter
+  const q = frontShape(d); if (q) {
+    const S = q.s, x = q.x * k, W = d.caseOd / 2 + S.out, r = 0.62 * S.a, face = S.flat ? x - S.t : Math.min(...q.lid!.filter((p) => Math.abs(p[1] * k - r) < 0.06 * S.a).map((p) => p[0])) * k, tall = S.side === 'inside' ? -1 : S.side === 'both' ? 2 : 1;
+    more.push({ key: 'front.t', at: [face, r], along: true, value: (f, m) => getField(f, 'front.t') - m }); if (hasSize(d, 'rise')) more.push({ key: 'front.rise', at: [x + 1, S.side === 'inside' ? S.a : W], along: false, inner: S.side === 'inside', value: (f, m) => getField(f, 'front.rise') + tall * m });
+    if (S.kind === 'ring') more.push({ key: 'front.h', at: [x - S.depth - S.h, S.a - 0.5 * Math.max(S.g, 0.03 * d.caseOd / 2)], along: true, inner: true, value: (f, m) => getField(f, 'front.h') - m }); if (S.kind === 'thread') more.push({ key: 'front.le', at: [x - S.seal - S.le, W], along: true, value: (f, m) => getField(f, 'front.le') - m });
+  }
+  if (sizedPort(d)) { const w = q ? null : caseWall(d), b = holeOf(d) / 2, H = w && headEndOf(d); more.push({ key: 'plug.hole', at: [q ? q.head * k : (w!.bx - H!.plug.long) * k, -b], along: false, value: (f, m) => holeOf(f) - 2 * m }); }
   return [
     { key: 'caseOd', at: [-0.3 * L, d.caseOd / 2], along: false, value: twice('caseOd') },
     { key: 'grainLength', at: [L, d.caseOd / 2], along: true, value: twice('grainLength') },
-    { key: 'dome', at: [dome.x - dome.depth * sine, (d.caseOd / 2) * sine], along: true, value: (f, m) => (f.dome ?? 0.5) - m / sine / (100 * sizeOf(f)) },
+    ...(q ? [] : [{ key: 'dome', at: [dome.x - dome.depth * sine, (d.caseOd / 2) * sine], along: true, value: (f, m) => (f.dome ?? 0.5) - m / sine / (100 * sizeOf(f)) } as Grip]),
     { key: 'throatD', at: [throatX, off + rt], along: false, inner: true, value: (f, m) => f.throatD + (2 * m) / w },
     { key: 'exitD', at: [exitX, off + re + 4 * k], along: false, value: (f, m) => f.exitD + (2 * m) / w },
     // the cone runs from a fixed place to the exit: a longer one is a narrower one. This handle is on the lower rim, clear of the one above
@@ -38,7 +47,7 @@ export function gripsOf(d: MotorDesign): Grip[] {
 /** The edge of the port above the axis, mm: there the pencil is. 0 for a charge without a port that a pencil could change. */
 export const penAt = (d: MotorDesign) => (d.port.kind === 'end' || isFree(d.port) ? 0 : frontRadii(d.port, 0, [0])[0]);
 const NAME: Record<string, string> = { caseOd: 'Case diameter', grainLength: 'Charge length', dome: 'Dome depth ÷ radius', throatD: 'Throat', exitD: 'Exit', coneDeg: 'Cone half-angle', 'rear.share': 'Share of the second port', 'grooves.d': 'Groove', contour: 'Length ÷ 15° cone', 'profile.len': 'Length ÷ 15° cone', tubeL: 'Blast tube ÷ case',
-  boreD: 'Bore around the rod', rodD: 'Rod', stickD: 'Stick', stickBore: 'Bore of a stick' };
+  'front.t': 'Thickness of the front', 'front.rise': 'End ring', 'front.h': 'Spring ring', 'front.le': 'Thread', 'plug.hole': 'Igniter hole', boreD: 'Bore around the rod', rodD: 'Rod', stickD: 'Stick', stickBore: 'Bore of a stick' };
 const fieldOf = (d: MotorDesign, key: string) => fieldsOf(d, true).find((q) => q.key === key);
 
 export function makeShape(box: HTMLElement, on: {

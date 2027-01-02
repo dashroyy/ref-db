@@ -418,12 +418,12 @@ export function afterPressure(m: SolidModel, p: number, tempC = 20): SolidState 
 
 /**
  * The lowest pressure at which something on the bench reaches the proportional limit of its metal, where it has a permanent strain of 0.01%, and on which side of the wall. It looks at the faces of the wall, where the stress is highest; the solver keeps the strain at points a little under them, so field(…, 'plastic') starts some 4% later. null if nothing does before the
- * model stops, or up to twice the burst pressure. What the tightening of the bolts has brought near to it does not count. It lies below the pressure of firstLimit() in shell.ts, where a place reaches its yield strength: that one stands for a permanent strain of 0.2%.
+ * model stops, or up to twice the burst pressure. What the tightening of the bolts has brought near to it does not count, nor do the elements of `skip`, 1 for each. It lies below the pressure of firstLimit() in shell.ts, where a place reaches its yield strength: that one stands for a permanent strain of 0.2%.
  */
-export function firstYield(m: SolidModel, tempC = 20): { p: number; place: string; side: string } | null {
+export function firstYield(m: SolidModel, tempC = 20, skip?: ArrayLike<number>): { p: number; place: string; side: string } | null {
   const w = pathOf(m, tempC), i = insides.get(m)!, s = i.bench(), n = 8 * m.cased, stuff = m.region.slice(0, m.cased), limit = Array.from(stuff, (g) => { const u = i.stuff[g]; return u.flow ? u.flow.y0 * (u.matter as Matter).keep(tempC) : Infinity; });
   const used = (q: Rest) => { const S = s.atPoints(q).S, v = new Float64Array(n); for (let k = 0; k < n; k++) { const o = 4 * i.point[k]; v[k] = vonMises(S[o], S[o + 1], S[o + 2], S[o + 3]) / limit[k >> 3]; } return v; }, rest = used(w.rests[0]);
-  const worst = (p: number) => { const r = climb(m, w, p), v = used(r.q); let at = 0; for (let k = 0; k < n; k++) if (rest[k] < 0.5 && !(rest[at] < 0.5 && v[at] >= v[k])) at = k; return { p: r.p, at, v: v[at] }; }; let lo = 0, hi = 0; for (let k = 1; k <= 48 && !hi; k++) { const q = worst(k * w.dp); if (q.v >= 1) hi = q.p; else if (q.p < k * w.dp - 1e-6) return null; else lo = q.p; } if (!hi) return null;
+  const worst = (p: number) => { const r = climb(m, w, p), v = used(r.q); let at = 0; for (let k = 0; k < n; k++) if (!skip?.[k >> 3] && rest[k] < 0.5 && !(rest[at] < 0.5 && !skip?.[at >> 3] && v[at] >= v[k])) at = k; return { p: r.p, at, v: v[at] }; }; let lo = 0, hi = 0; for (let k = 1; k <= 48 && !hi; k++) { const q = worst(k * w.dp); if (q.v >= 1) hi = q.p; else if (q.p < k * w.dp - 1e-6) return null; else lo = q.p; } if (!hi) return null;
   for (let k = 0; k < 9; k++) { const p = (lo + hi) / 2; if (worst(p).v >= 1) hi = p; else lo = p; } const { at } = worst(hi); return { p: hi, place: placeAt(m, at), side: sideAt(m, at) };
 }
 

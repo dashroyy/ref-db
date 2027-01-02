@@ -1,7 +1,7 @@
 // "Plastic strain (FEA)" on the bench: the solid model (src/lib/game/plastic.ts) in a cold pressure test. The player presses the pressure up and sees where the case stretches for good first, and how that place grows.
 // The picture is feamesh.ts, the colours and their words are feakey.ts. It only shows: what the motor holds is still the burst rule's.
 import * as THREE from 'three';
-import { closureMetal, sectionOf } from './geometry.ts';
+import { closureMetal, frontMetal, sectionOf } from './geometry.ts';
 import { h } from './dom.ts';
 import { px } from './size.ts';
 import { NAMES, STRAIN, aboutOf, amountOf, makeKey, placeOf, readOn, says, scaleOf, spanOf } from './feakey.ts';
@@ -37,7 +37,7 @@ export function makeStrainView(root: THREE.Group, marks: HTMLElement, site: stri
   const tell = () => { out.textContent = `${p.toFixed(1)} MPa`; slider.style.setProperty('--at', `${(100 * p) / most}%`); slider.setAttribute('aria-valuetext', `${p.toFixed(1)} MPa`); };
   /** The answers of the desk. Only the newest pressure is asked for: what the slider passes while an answer is under way is left out. */
   const line = makeLine((a) => {
-    if (a.say === 'body') { m = a.body; fea.build({ el: m.el, x: m.x, r: m.r, unit: 0.001 * m.size, region: m.region }, sectionOf(d!), 2.5); stand(); own = false; const list: Show[] = wound() ? ['plastic', 'use', 'hoop', 'along', 'move'] : ['plastic', 'vm', 'use', 'move']; if (!list.includes(q)) q = 'plastic'; sq.replaceChildren(...list.map((k) => h('option', { value: k, selected: k === q }, k === 'use' && !wound() ? 'Share of yield strength' : NAMES[k]))); why.hidden = !m.rule.why; why.textContent = m.rule.why ?? ''; signs(); fea.paint(new Float32Array(m.el.length).fill(NaN)); }
+    if (a.say === 'body') { m = a.body; fea.build({ el: m.el, x: m.x, r: m.r, unit: 0.001 * m.size, region: m.region, skip: m.cut?.skip }, sectionOf(d!), 2.5); stand(); own = false; const list: Show[] = wound() ? ['plastic', 'use', 'hoop', 'along', 'move'] : ['plastic', 'vm', 'use', 'move']; if (!list.includes(q)) q = 'plastic'; sq.replaceChildren(...list.map((k) => h('option', { value: k, selected: k === q }, k === 'use' && !wound() ? 'Share of yield strength' : NAMES[k]))); why.hidden = !m.rule.why; why.textContent = m.rule.why ?? ''; signs(); fea.paint(new Float32Array(m.el.length).fill(NaN)); }
     else if (a.say === 'first') { first = a.first; ready = true; settle(); }
     else if (a.say === 'none') { none = true; busy = 0; words(); }
     else if (a.say === 'point') { curve.push([a.p, a.v]); if (a.stopped) stop = Math.min(stop, a.p); plotIt(); }
@@ -63,11 +63,11 @@ export function makeStrainView(root: THREE.Group, marks: HTMLElement, site: stri
     if (tube) { el('line', { x1: X(tube), x2: X(tube), y1: 24, y2: Y1, class: 'limit tube' }); el('text', { x: (b < tube && X(tube) - X(b) < 70 ? X(b) : X(tube)) - 5, y: 33, 'text-anchor': 'end', class: 'limit-t' }, 'tube yields'); } if (b < most) { el('line', { x1: X(b), x2: X(b), y1: 5, y2: Y1, class: 'limit' }); el('text', { x: X(b) - 5, y: 15, 'text-anchor': 'end', class: 'limit-t' }, 'burst rule'); } if (curve.length) el('path', { d: curve.map(([a, v], i) => `${i ? 'L' : 'M'}${X(a).toFixed(1)} ${Y(v).toFixed(1)}`).join(''), class: 'out' }); el('line', { x1: X(p), x2: X(p), y1: Y0, y2: Y1, class: 'cursor' }); el('circle', { cx: X(off ? 0 : Math.min(p, s.p)), cy: Y(here), r: 4, class: 'spot' });
     plot.setAttribute('aria-label', first ? `The highest plastic strain against the pressure. It starts at ${first.p.toFixed(1)} MPa.` : 'Nothing yields at any pressure of this plot.');
   };
-  const stand = () => { for (const g of [...grey.children] as THREE.Mesh[]) { g.geometry.dispose(); grey.remove(g); } if (!m?.left) return; for (const { g, y, z } of closureMetal(d!, sectionOf(d!))) { const e = new THREE.Mesh(g, greyM); e.position.set(0, y, z); e.castShadow = true; grey.add(e); } };
+  const stand = () => { for (const g of [...grey.children] as THREE.Mesh[]) { g.geometry.dispose(); grey.remove(g); } if (!m) return; for (const { g, y, z, part } of [...(m.left ? closureMetal(d!, sectionOf(d!)).map((v) => ({ ...v, part: 'closure' as const })) : []), ...(m.cut ? frontMetal(d!, sectionOf(d!), m.cut.x) : [])]) { const e = new THREE.Mesh(g, greyM); e.position.set(0, y, z); e.castShadow = true; e.userData.part = part; grey.add(e); } };
 
   /** What is under a ray: the part, and the values there in words. */
   const under = (ray: THREE.Raycaster) => {
-    if (!m || !s) return null; const g = ray.intersectObjects(grey.children, false)[0], hit = fea.under(ray); if (g && (!hit || g.distance < hit.distance)) return { part: 'closure' as const, text: 'Closure, not in the model.' }; if (!hit) return null; const r = m.regions[m.region[hit.i >> 3]], v = (k: Show) => s!.v[k][hit.i], bits = r.kind === 'metal' ? [`${amountOf('vm', v('vm'))}, ${amountOf('use', v('use'))} of its yield`, `plastic strain ${amountOf('plastic', v('plastic'))}`] : [`${amountOf('use', v('use'))} of its strength`, 'it cannot stretch for good'];
+    if (!m || !s) return null; const g = ray.intersectObjects(grey.children, false)[0], hit = fea.under(ray); if (g && (!hit || g.distance < hit.distance)) return g.object.userData.part === 'closure' ? { part: 'closure' as const, text: 'Closure, not in the model.' } : { part: g.object.userData.part as 'case' | 'lid' | 'lock' | 'plug', text: 'Front end: worked out by hand formulas, not in this model.' }; if (!hit) return null; const r = m.regions[m.region[hit.i >> 3]], v = (k: Show) => s!.v[k][hit.i], bits = r.kind === 'metal' ? [`${amountOf('vm', v('vm'))}, ${amountOf('use', v('use'))} of its yield`, `plastic strain ${amountOf('plastic', v('plastic'))}`] : [`${amountOf('use', v('use'))} of its strength`, 'it cannot stretch for good'];
     return { part: r.part === 'case' ? ('case' as const) : r.part === 'closure' ? ('closure' as const) : ('throat' as const), text: `${r.name[0].toUpperCase()}${r.name.slice(1)} (${r.made}): ${Number.isFinite(v('vm')) || Number.isFinite(v('use')) ? bits.join(', ') : 'not loaded in a pressure test'}.` };
   };
   /** The pressures that mean something. The first yield is in a narrow ring that bends; the tube at its yield strength is the serious one. */
@@ -75,7 +75,7 @@ export function makeStrainView(root: THREE.Group, marks: HTMLElement, site: stri
   /** The mesh and the first yield are there: the slider, its marks and the curve. */
   const settle = () => {
     const l = tests!, hot = l.hot(); most = Math.ceil(1.12 * Math.max(l.burst(), first?.p ?? 0, hot)); marksOf();
-    facts.textContent = `${(m!.el.length / 8).toLocaleString('en-GB')} elements with 8 nodes. A cold pressure test: no heat, and the nozzle parts carry nothing.${m!.assumed[0]?.startsWith('This model has a dome in front') ? ` ${m!.assumed[0]}` : ''}${m!.left ? ` ${m!.left}` : ''}`; facts.title = aboutOf(m!).join(' '); p = p ? Math.min(most, p) : hot; slider.value = String((1000 * p) / most); tell(); solve();
+    facts.textContent = `${(m!.el.length / 8).toLocaleString('en-GB')} elements with 8 nodes. A cold pressure test: no heat, and the nozzle parts carry nothing.${m!.cut ? ' Grey in front: the front end, which is worked out by hand formulas (Full results, Strength). The model has a dome in its place, which is left out of the picture.' : ''}${m!.left ? ` ${m!.left}` : ''}`; facts.title = aboutOf(m!).join(' '); p = p ? Math.min(most, p) : hot; slider.value = String((1000 * p) / most); tell(); solve();
     if (first) { const a = first.p; curve = [[0, 0], [a, 0]]; line.ask({ do: 'curve', ps: Array.from({ length: N }, (_, i) => a + ((most - a) * (i + 1)) / N) }); }
   };
   const v3 = new THREE.Vector3(), NOWHERE = new THREE.Vector3(0, 1, 0);

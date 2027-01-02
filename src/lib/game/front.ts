@@ -118,6 +118,8 @@ function runOutStress(side: RingSide, run: number): number { const q = RUN_STRES
 const bears = (...all: Check[]) => Math.min(...all.map((c) => (c.s > 0 ? c.allow.u / c.s : 0)));
 const SIZES = Object.keys(BOLT_AREA).map(Number).sort((a, b) => a - b);
 
+/** The lid itself gives way first, and not what holds it: it bends outwards until it lets go. */
+export const lidBends = (d: MotorDesign) => { const s = frontOf(d); return !!s && s.kind !== 'flat' && s.first === 'plate'; };
 /** The size to change where this place gives way first. */
 const WEAK_SIZE: Record<FrontCheck['key'], (typeof FRONT_SIZES)[number]> = { plate: 't', corner: 't', ring: 'h', groove: 'g', land: 'h', net: 'rise', thread: 'le', pins: 'n', bolts: 'n', run: 'run' };
 export const weakSize = (d: MotorDesign) => { const s = frontOf(d); return s ? `front.${WEAK_SIZE[s.first]}` : null; };
@@ -189,6 +191,8 @@ const SECTION = 1.95, GROOVE = { wide: 4.6, deep: 3.2, lip: 0.9 }, CLEAR = 10, G
 const grooveIn = (x: number, r: number): Pt[] => [[x, r], [x, r - GROOVE.deep], [x - GROOVE.wide, r - GROOVE.deep], [x - GROOVE.wide, r]];
 /** A half ellipse that bulges forwards from x, of the half axes A and B, from the radius \`to\` at its edge in to the radius \`from\`, with n steps. */
 const dish = (x: number, A: number, B: number, from: number, to: number, n = 24): Pt[] => { const q0 = Math.acos(Math.min(1, from / A)), q1 = Math.acos(Math.min(1, to / A)); return even(q0, q1, n).map((q): Pt => [x - B * Math.sin(q), A * Math.cos(q)]); }; // from the hole outwards
+/** An outline without a point that stands on the one before it. */
+const once = (p: Pt[]) => p.filter((q, i) => { const w = p[(i + p.length - 1) % p.length]; return Math.hypot(q[0] - w[0], q[1] - w[1]) > 1e-6; });
 const shapes = new Map<string, FrontShape>();
 export function frontShape(real: MotorDesign): FrontShape | null {
   const s = frontOf(real); if (!s) return null; const key = `${frontKey(real)}${real.grainLength} ${real.insulation} ${real.endInsulation} ${JSON.stringify(real.mount ?? '')} ${real.hotInsulation ? JSON.stringify(insulationZones(real)[0]) : ''}`, had = shapes.get(key); if (had) return had;
@@ -231,14 +235,14 @@ function shapeOf(real: MotorDesign, S: FrontSizes): FrontShape {
   const more = (u: number) => Ri - thin - (tE - thin) * ease((-u - L - 1) / 22), line = (u: number) => tube(u)[0] - (Ri - more(u)), r1 = b + 2; let lining: Pt[] | null, bare: Pt[], coat: FrontShape['coat']; const under = (u0: number): Pt[] => [...new Set([u0, ...xs.filter((u) => u > u0 && u < -L - 1)])].sort((p, q) => p - q).map((u): Pt => [u, tube(u)[0] - 0.15]), beside = (u0: number): Pt[] => even(u0, -L - 1, 8).map((u): Pt => [u, line(u)]);
   if (dished) {
     const A = a - z(S.rimT), B = A / 2, xc = kind === 'bolts' ? x : x - z(S.seal), edge = Math.max(z(S.rimT) + 2, tE), A2 = a - edge, B2 = Math.max(0.2 * A2, B - tE), skin = inside.filter(([, r]) => r >= r1).map(([u, r]): Pt => [u + 0.15, r - 0.1]), inner = dish(xc, A2, B2, r1, A2, 30).map(([u, r]): Pt => [u + Math.max(0, back + tE - u) * fillet((r - b - seat + 2) / 9), r]);
-    lining = [[Math.max(back + 0.15, skin[0][0]), r1], ...skin, ...(xc < x ? [] : [[x, A - 0.1] as Pt]), [x, A2], ...inner.slice().reverse()]; bare = [[back, 0], [back, r1], ...inner, [x, A2], [x, line(x)], ...even(x, -L, 8).slice(1).map((u): Pt => [u, line(u)])]; coat = { inner: beside(x + GAP), outer: under(x + GAP) };
+    lining = [[Math.max(back + 0.15, skin[0][0]), r1], ...skin, [x, A2], ...inner.slice().reverse()]; bare = [[back, 0], [back, r1], ...inner, [x, A2], [x, line(x)], ...even(x, -L, 8).slice(1).map((u): Pt => [u, line(u)])]; coat = { inner: beside(x + GAP), outer: under(x + GAP) };
   } else {
     const xi = x + tE, R1 = line(xi), cr = Math.min(0.4 * R1, Math.max(3, c - tE)), arc = even(0, Math.PI / 2, 6).map((q): Pt => [xi + cr - cr * Math.cos(q), R1 - cr + cr * Math.sin(q)]);
     lining = kind === 'flat' ? null : [[x + 0.15, r1], [x + 0.15, tube(x)[0] - 0.3], [xi, tube(x)[0] - 0.3], [xi, r1]]; // that of a flat end is one piece with that of the tube
     bare = [[back, 0], [back, r1], [xi, r1], ...(kind === 'flat' ? arc : [[xi, line(xi)] as Pt]), ...even(xi, -L, 8).filter((u) => u > xi + (kind === 'flat' ? cr : 0) + 1e-6).map((u): Pt => [u, line(u)])];
     coat = kind === 'flat' ? { inner: [[xi, r1], ...arc, ...beside(xi + cr).slice(1)], outer: [[x + 0.15, r1], [x + 0.15, Ri - c], ...even(0, Math.PI / 2, 8).slice(1).map((q): Pt => [x + c - c * Math.cos(q) + 0.15 * Math.cos(q), Ri - c + c * Math.sin(q) - 0.15 * Math.sin(q)])] } : { inner: beside(xi + GAP), outer: under(xi + GAP) };
   }
-  return { s: S, x, end, head, from, tube, xs, face, lid, lock, plug, rings, lining, coat, bare, held, wide: Ro + out, fine };
+  return { s: S, x, end, head, from, tube, xs, face, lid: lid && once(lid), lock, plug, rings, lining: lining && once(lining), coat, bare, held, wide: Ro + out, fine };
 }
 /** The free space in front of the charge, mm in the real size: how far it goes along the axis, and how long a piece of the whole bore holds as much gas. The one place that says it: the chamber, the burn and the picture read this. */
 export function headSpace(d: MotorDesign): { deep: number; room: number } | null {

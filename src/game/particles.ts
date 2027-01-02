@@ -82,18 +82,22 @@ export function makeTrails(max: number, light: Record<'uC1' | 'uSky', { value: T
 }
 
 /** Rigid pieces: they fly, spin, hit the ground, lose energy and come to rest. */
-export interface Piece { mesh: THREE.Object3D; v: THREE.Vector3; w: THREE.Vector3; r: number; hot: number; rest: boolean }
+export interface Piece { mesh: THREE.Object3D; v: THREE.Vector3; w: THREE.Vector3; r: number; hot: number; rest: boolean; /** A round plate, whose axis is its own x: half as thick and half as wide as this, m. It falls over and lies flat. */ disc?: { half: number; wide: number }; /** What stops it on its way forwards, and how that throws it aside the first time, m/s. */ walls?: readonly Wall[]; kick?: THREE.Vector3 }
+/** An upright face that looks along x, from y0 to y1, and as far as z to both sides. */
+export interface Wall { x: number; y0: number; y1: number; z: number }
 export function stepPieces(all: Piece[], dt: number) {
-  const q = new THREE.Quaternion(), ax = new THREE.Vector3();
+  const q = new THREE.Quaternion(), ax = new THREE.Vector3(), up = new THREE.Vector3();
   for (const p of all) {
-    if (p.rest) continue;
+    if (p.rest) continue; const from = p.mesh.position.x; let r = p.r;
     p.v.y -= 9.81 * dt; p.v.multiplyScalar(Math.exp(-0.12 * dt)); p.mesh.position.addScaledVector(p.v, dt);
     const s = p.w.length();
     if (s > 1e-3) p.mesh.quaternion.premultiply(q.setFromAxisAngle(ax.copy(p.w).divideScalar(s), s * dt));
-    if (p.mesh.position.y < p.r) {
-      p.mesh.position.y = p.r;
+    if (p.disc) { ax.set(1, 0, 0).applyQuaternion(p.mesh.quaternion); const c = Math.min(1, Math.abs(ax.y)); r = p.disc.half * c + p.disc.wide * Math.sqrt(1 - c * c); }
+    if (p.walls) { const thick = p.disc ? p.disc.half * Math.abs(ax.x) + p.disc.wide * Math.sqrt(Math.max(0, 1 - ax.x * ax.x)) * 0.5 : p.r; for (const w of p.walls) if (p.v.x < 0 && from - thick >= w.x - 0.02 && p.mesh.position.x - thick < w.x && p.mesh.position.y > w.y0 && p.mesh.position.y < w.y1 && Math.abs(p.mesh.position.z) < w.z) { p.mesh.position.x = Math.max(p.mesh.position.x, Math.min(from, w.x + thick)); p.v.x *= -0.18; if (p.kick) { p.v.add(p.kick); p.kick = undefined; } break; } }
+    if (p.mesh.position.y < r) {
+      p.mesh.position.y = r; if (p.disc) { const c = Math.abs(ax.y); if (c < 0.99999) { up.set(0, ax.y < 0 ? -1 : 1, 0); const turn = Math.acos(Math.min(1, c)); up.crossVectors(ax, up).normalize(); p.mesh.quaternion.premultiply(q.setFromAxisAngle(up, Math.min(turn, dt * (1.2 + 5 * Math.sqrt(c))))); p.w.multiplyScalar(Math.exp(-6 * dt)); } p.v.x *= Math.exp(-2 * dt); p.v.z *= Math.exp(-2 * dt); if (Math.abs(p.v.y) < 0.6) { p.v.y = 0; if (c < 0.99999) continue; } } // it rocks onto its face
       if (p.v.y < 0) { p.v.y *= -0.32; p.v.x *= 0.66; p.v.z *= 0.66; p.w.multiplyScalar(0.6); }
-      if (p.v.length() < 0.35) { p.rest = true; }
+      if (p.v.length() < 0.35 && !(p.disc && Math.abs(ax.y) < 0.99999)) { p.rest = true; } // a plate is not at rest on its edge
     }
   }
 }

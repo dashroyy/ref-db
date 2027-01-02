@@ -143,6 +143,7 @@ export function makeSound(volumes: Volumes, choices: Choices = { ...CHOICES }) {
   function burst(m: Moment, at: number) {
     const d = desk!, b = blast(c!.f.burst!.p, c!.litres, m.dist, c!.gamma), { k: loud, long } = bang(b, m.dist), k = (calm ? 0.2 : 1) * loud, slow = Math.max(0.7, slowed(m.speed)), pan = 0.35 * m.pan; jet.stop(at, 0.006); dark = true;
     d.play('front', { at, gain: 1.5 * k, rate: Math.min(1.6, Math.max(0.45, FRONT / b.plus)) * slow, pan, echo: 0.75 }); d.play('rolling', { at: at + 0.008, gain: 2.1 * k, rate: slow / long, pan, echo: 0.42 }); d.play('ripped', { at: at + 0.012, gain: 0.55 * k, rate: slow / Math.sqrt(long), pan, echo: 0.35, low: 9000 });
+    if (c!.f.weakest === 'front') d.play('tail', { at: at + 0.045 / slow, gain: 0.5 * k, rate: 0.82 * slow, pan, echo: 0.3, low: 9000 }); // the lid strikes the plate of the load cell
     d.airTo(0.0001, at, 0.08); d.airTo(1, at + 4.5, 2.6); place.hush(d.ctx.currentTime + hush(true));
     if (!calm) { const o = d.ctx.createOscillator(), g = d.gain(0, d.near); o.frequency.value = 4150; o.connect(g); d.free(o, g); d.once(o, g); g.gain.setTargetAtTime(0.0045, at + 0.9, 0.35); g.gain.setTargetAtTime(0, at + 2.2, 0.8); o.start(at + 0.5); o.stop(at + 7); }
   }

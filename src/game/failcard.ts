@@ -19,7 +19,7 @@ export function fileList(open: (key: string) => void): Node[] {
 }
 
 /** The parts on the drawing by their numbers. */
-const NAMES: Record<number, string> = Object.fromEntries((Object.entries({ case: 'case', insulation: 'insulation', charge: 'charge', plug: 'front plug', closure: 'aft closure', throat: 'throat', cone: 'exit cone', seal: 'O-ring', bolts: 'bolts', grid: 'grid' }) as [keyof typeof ITEMS, string][]).map(([k, v]) => [ITEMS[k], v]));
+const NAMES: Record<number, string> = Object.fromEntries((Object.entries({ case: 'case', insulation: 'insulation', charge: 'charge', plug: 'front plug', lid: 'front lid', lock: 'what holds the lid', closure: 'aft closure', throat: 'throat', cone: 'exit cone', seal: 'O-ring', bolts: 'bolts', grid: 'grid' }) as [keyof typeof ITEMS, string][]).map(([k, v]) => [ITEMS[k], v]));
 
 /** `bench`: the motor goes to the bench, with the goals of the file. */
 export function makeFiles(hooks: { bench(key: string): void }) {
