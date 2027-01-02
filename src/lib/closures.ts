@@ -171,8 +171,28 @@ export function flatEndThickness(p: number, ds: number, stress: number) {
  * (TID/SNA-2094) needed 1.6 to 2.1 times the plain share after the flange was improved, and 2.7 times before. FLANGE_PRY is the lower end of that: for a first size only.
  */
 export const FLANGE_PRY = 1.6;
+/**
+ * The same for the narrow flange with flat faces of a small motor, where the bolts stand near the outside of the flange and the faces pivot on its outer edge: near the strength of the bolts each carried 2.2 to 2.5 times the plain
+ * share in axisymmetric finite elements with contact (50 to 500 mm, 7 and 15 MPa). With 1.6 they stretch by 2 to 9% at the pressure that they are sized for, and the joint stands open.
+ */
+export const FLANGE_PRY_NARROW = 2.2;
 export function flangeBolts(j: { ds: number; n: number; area: number; boltMat: JointMaterial; pry?: number }): Check {
   return { key: 'bolts', label: 'Flange bolts', part: 'bolt', s: ((j.pry ?? FLANGE_PRY) * endLoad(1, j.ds)) / (j.n * j.area), allow: { u: j.boltMat.uts, y: j.boltMat.yield } };
+}
+
+/**
+ * The pressure, MPa, at which a spring ring tips in its groove, and the case with it. The end load N, per mm round the bore, comes in on the lid side of the bore and goes out on the groove side. So the ring tips until its back also bears on the
+ * groove, and the wall outside the groove bends, because its middle lies further out than the load. Neither is in the shear, the bearing and the net section of `lockRing`. Two limits, both plastic:
+ *   the ring: with n = N ÷ (σu·g) and every contact at its strength, (σu ÷ 2σlid + ¼)·n² + n ÷ 2 = ¼ + M ÷ (σu·g²), with M = σring·w·h² ÷ a, the hoop stress in the ring that holds it straight, and w = g + 0.03a its width;
+ *   the wall: N = 1.25·σu·(tn² + 2·T·L² ÷ a) ÷ (4(g + tn ÷ 2)), with tn = T − g, and the land L beyond the groove that helps as a hoop.
+ * They act together as 1/N² = 1/N1² + 1/N2². The form is a hand balance; 0.85 on the ring, the 1 in M, 1.25 and 2 are fitted to 382 axisymmetric elastic-plastic solutions with contact (lids of 570 and 1100 MPa in a steel case, 50 and 200 mm):
+ * every one carried more than this before it gave way, 1.3 times as much in the middle.
+ * a: bore radius. T: the wall with its end ring. g: depth of the groove. h: height of the ring. L: land of the case. All mm.
+ */
+export function ringTips(j: { a: number; T: number; g: number; h: number; L: number; caseMat: JointMaterial; closureMat: JointMaterial; ringMat: JointMaterial }): { p: number; first: 'ring' | 'wall' } {
+  const { a, T, g, h, L } = j, su = j.caseMat.uts, tn = T - g; if (!(tn > 0 && g > 0)) return { p: 0, first: 'wall' };
+  const M = (j.ringMat.uts * (g + 0.03 * a) * h * h) / a, A = su / (2 * j.closureMat.uts) + 0.25, n = (Math.sqrt(0.25 + 4 * A * (0.25 + M / (su * g * g))) - 0.5) / (2 * A);
+  const ring = 0.85 * su * g * n, wall = (1.25 * su * (tn * tn + (2 * T * L * L) / a)) / (4 * (g + tn / 2)); return { p: (2 / a) / Math.hypot(1 / ring, 1 / wall), first: wall < ring ? 'wall' : 'ring' };
 }
 
 /** Where the extra metal of an end ring is: outside the case, inside it, or half on each side. */
