@@ -86,3 +86,7 @@ test('a company whose books claim a look that it has not earned does not wear it
   const mark = readMark(null), gold = readPaint('1.b4251c.e6e5df.b4251c.23272a.gf.lhu', mark), none = openPaint([]); assert.ok(!samePaint(wearable(gold, none, ownPaint(mark)), gold)); assert.equal(wearable(gold, none, ownPaint(mark)).nose, gold.nose); assert.equal(wearable(gold, none, ownPaint(mark)).finish, 'gloss');
   assert.ok(samePaint(wearable(gold, openPaint([{ kind: 'pattern', key: 'chequers' }, { kind: 'finish', key: 'gold' }]), ownPaint(mark)), gold)); assert.match(src('src/game/looktest.ts'), /makeFlyoff\(\{[^\n]*paint = earnedPaint\(c\?\.paint, mark\)/); assert.match(src('src/game/paintshop.ts'), /wearable\(p, open0, ownPaint\(mark\)\)/);
 });
+
+test('a name on the band can be read to its last letter from the front', () => {
+  const wide = Number(/const NAME_WIDE = ([\d.]+);/.exec(src('src/game/rocketskin.ts'))![1]); assert.match(src('src/game/rocketskin.ts'), /w = band \? NAME_WIDE :/); assert.ok(Math.cos(wide / 2) > 0.5, 'a letter at the end is drawn at less than half its width'); assert.ok(wide > 1.8);
+});

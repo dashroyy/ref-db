@@ -88,12 +88,14 @@ function finPattern(q: Pen, p: Paint) {
 }
 
 // ---- the logo and the name ----
+/** The name on a band goes this far round the body, in radii: a little over a third of the way, 58 degrees to each side. Wider, and its first and last letters lie on the edge of what one sees and are gone. */
+const NAME_WIDE = 2.02;
 function lettering(q: Pen, l: Look, at: Places, k: number) {
   const { mark, name, paint: p } = l, logo = letteringOn(p, mark, 'logo'), words = letteringOn(p, mark, 'name'), enamel = (hex: string): Ink => ({ hex, metal: false }), g = q.g, fine = Math.max(k, 90); // the letters are painted finer than a small skin and then made small, so that they stay clean
   const plate = (x: number, y: number, w: number, h: number, s: typeof logo) => { q.fill(enamel(s.ground), box(x - w / 2, y, w, h, 0.17)); q.line(enamel(s.line), box(x - w / 2 + 0.075, y + 0.075, w - 0.15, h - 0.15, 0.11), 0.035); };
   const { side, y } = at.logo, N = at.name, long = N.to - N.from, band = p.name === 'band', shown = { ...mark, lay: 'word' as const };
   if (band && name) { q.fill(words.plate ? enamel(words.ground) : colourOf(p, 'second'), ring(N.from, N.to)); q.fill(enamel(words.ink), ring(N.from + 0.07, N.from + 0.115)); q.fill(enamel(words.ink), ring(N.to - 0.115, N.to - 0.07)); }
-  const i = words.plate ? 0.17 : 0.06, w = band ? 2.55 : long - 2 * i, h = band ? long - 0.46 : N.tall - 2 * i, sign = q.print(side, side, fine, (c, d) => paintLogo(c, mark, 0, 0, side * d, logo.ground)), word = name ? q.print(w, h, fine, (c, d) => paintName(c, { name, mark: shown }, w * d, h * d, words.ground, words.ink)) : null;
+  const i = words.plate ? 0.17 : 0.06, w = band ? NAME_WIDE : long - 2 * i, h = band ? long - 0.46 : N.tall - 2 * i, sign = q.print(side, side, fine, (c, d) => paintLogo(c, mark, 0, 0, side * d, logo.ground)), word = name ? q.print(w, h, fine, (c, d) => paintName(c, { name, mark: shown }, w * d, h * d, words.ground, words.ink)) : null;
   for (const x of [0, FRONT, TAU]) { // the back is half at the one edge and half at the other
     if (logo.plate) plate(x, y - 0.1, side + 0.2, side + 0.2, logo); g.drawImage(sign, x - side / 2, y, side, side); if (!word) continue;
     if (band) g.drawImage(word, x - w / 2, N.from + 0.23, w, h);
