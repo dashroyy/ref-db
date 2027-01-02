@@ -26,7 +26,7 @@ import { MACHINES, THINGS, newWorkshop, readWorkshop } from '../src/lib/game/wor
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
 
 test('every contract asks for ten times as many motors, and the works have ten lines', () => {
-  assert.equal(GENERATOR, 8); assert.equal(LINES, 10); assert.equal(CONTRACT.qty, 80); assert.deepEqual(BRIEFS.demonstration.qty, [40, 80, 10]); assert.deepEqual(BRIEFS.production.qty, [600, 1440, 120]); assert.deepEqual(BRIEFS.first.qty, [10, 30, 10]);
+  assert.equal(GENERATOR, 9); assert.equal(LINES, 10); assert.equal(CONTRACT.qty, 80); assert.deepEqual(BRIEFS.demonstration.qty, [40, 80, 10]); assert.deepEqual(BRIEFS.production.qty, [600, 1440, 120]); assert.deepEqual(BRIEFS.first.qty, [10, 30, 10]);
   for (const b of Object.values(BRIEFS)) for (const v of b.qty) assert.equal(v % 10, 0); for (const m of MISSIONS) assert.ok(m.order.qty >= 40 && m.order.qty % 10 === 0, m.code); assert.deepEqual(SPECIALS.map((s) => s.order.qty), [20, 10, 240]);
   for (let seed = 1; seed <= 12; seed++) for (const level of [1, 2, 3, 4] as const) { const o = makeOrder(level, seed); assert.ok(o.qty >= 10 && o.qty <= 1440 && o.qty % 10 === 0, o.code); }
   assert.equal(linesOf(80), 10); assert.equal(perLine(80), 8); assert.equal(linesOf(1440), 10); assert.equal(perLine(1440), 144); assert.equal(linesOf(4), 4); assert.equal(perLine(4), 1); assert.equal(linesOf(1), 1);

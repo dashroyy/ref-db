@@ -43,9 +43,10 @@ test('designs from before the choices read as they did, byte for byte', () => {
 // Version 7 (the throat waits until its surface is hot) moves all 24: 7 only in the bid or the sizes of the rival, 15 in a line too (the wear line of 8 of them to 1 to 2.5%, the others by a step of rounding), and 1-000p3 and 2-000pd come from another draw
 // The spare for heat of every kind of rival and the steadier sample of the plan (still version 7, before it was live) moved it from 6a14cc63401afbad: 7 orders have other lines, 3 only another rival, 11 only the loss of the bid and what follows from it, and 3 stayed
 // Version 8 (ten times the motors, the site's hot strengths and prices, the heat of bare and painted cases, and a rival that loses fewer than one motor in a hundred to heat) moves all 24 from f2e46bc423b6aa08. Compared one by one before this was pinned: 9 come from another draw, 5 have a line that rounding moved, 10 only another rival or bid
+// Version 9 (the limit for the ring at the nozzle end, and more routes for some cases) moves it from a8b997383858156e. Compared one by one: 4 come from another draw or have another rival from top to bottom, 6 have a rival that is made by another route, 9 only have the new limit, and 5 (the first motors and the slow burners, which have no such limit) are the same to the last digit
 test('the orders and their rivals stay as they are while the generator does', () => {
   // one digest for each version. It was skipped for every version but the one it was taken for, and so it went quiet when the version went up: now an unknown version fails
-  const PINNED: Record<number, string> = { 8: 'a8b997383858156e' }, want = PINNED[GENERATOR]; assert.ok(want, `pin the digest of this version: GENERATOR is ${GENERATOR}, and only ${Object.keys(PINNED).join(', ')} has one`);
+  const PINNED: Record<number, string> = { 9: '66398cdf82668a06' }, want = PINNED[GENERATOR]; assert.ok(want, `pin the digest of this version: GENERATOR is ${GENERATOR}, and only ${Object.keys(PINNED).join(', ')} has one`);
   const text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? +q.toPrecision(8) : q)); assert.equal(digest(Array.from({ length: 24 }, (_, i) => { const { title, text: said, why, ...numbers } = makeOrder((1 + (i % 3)) as 1, 900 + i); assert.ok(title && said.length && why); return text(numbers); })), want);
 });
 
