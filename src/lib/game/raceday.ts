@@ -68,14 +68,14 @@ export const HAPPENINGS: Record<string, { says: string; good: boolean }> = Objec
 /** GAME: the numbers of race day, all of them shares of the height on paper. They were set by measuring (tests/game-raceday.test.ts holds them to it).
  *  `luck`: a happening of the day, from and to. `pad`: how often there is one on the pad. `third`: how often there is a third one on a day on which the wind does not come. `fair`: how often one is a good one: on the pad, and in the climb in each weather. `wind`: what the wind takes, and how often it comes in each weather. */
 export const ODDS = {
-  luck: [0.045, 0.06] as [number, number], pad: 0.65, third: 0.9, fair: { pad: 0.35, calm: 0.75, breezy: 0.5, gusty: 0.2 } as Record<Weather | 'pad', number>, wind: { gain: [0.045, 0.075] as [number, number], often: { calm: 0.05, breezy: 0.5, gusty: 1 } as Record<Weather, number> },
+  luck: [0.045, 0.06] as [number, number], pad: 0.65, third: 0.9, fair: { pad: 0.3, calm: 0.78, breezy: 0.5, gusty: 0.2 } as Record<Weather | 'pad', number>, wind: { gain: [0.045, 0.075] as [number, number], often: { calm: 0.05, breezy: 0.5, gusty: 1 } as Record<Weather, number> },
 };
-/** GAME: what the body does. `shape`: what its drag brings or takes on every day, a share of the height. `knocks`: how much of each bad thing in the climb counts. `wind`: how much of a push from the side counts; that of the nose times that of the igniter. `pad`: how much of what happens on the pad counts, good and bad.
+/** GAME: what the body does. `shape`: what its drag brings or takes on every day, a share of the height. `knocks`: how much of each bad thing in the climb counts. `wind`: how much of a push from the side counts; the nose and the igniter together, see timesOf(). `pad`: how much of what happens on the pad counts, good and bad.
  *  True in kind: fins steady a rocket that was knocked, and have drag. They do not help against steady wind, because a very steady rocket turns into it: what helps there is to be fast when it leaves the rail, which is the work of the igniter. */
 export const SHAPE = {
-  fins: { 3: { shape: 0.031, knocks: 1.8 }, 4: { shape: 0, knocks: 1 }, 6: { shape: -0.033, knocks: 0.3 } } as Record<Fins, { shape: number; knocks: number }>,
-  nose: { round: { shape: -0.017, wind: 0.45 }, pointed: { shape: 0, wind: 1 }, needle: { shape: 0.016, wind: 1.75 } } as Record<Nose, { shape: number; wind: number }>,
-  igniter: { gentle: { wind: 1.35, pad: 0.5 }, standard: { wind: 1, pad: 1 }, punchy: { wind: 0.6, pad: 1.7 } } as Record<Igniter, { wind: number; pad: number }>,
+  fins: { 3: { shape: 0.038, knocks: 1.9 }, 4: { shape: 0, knocks: 1 }, 6: { shape: -0.039, knocks: 0.2 } } as Record<Fins, { shape: number; knocks: number }>,
+  nose: { round: { shape: -0.02, wind: 0.45 }, pointed: { shape: 0, wind: 1 }, needle: { shape: 0.022, wind: 1.9 } } as Record<Nose, { shape: number; wind: number }>,
+  igniter: { gentle: { wind: 1.5, pad: 0.45 }, standard: { wind: 1, pad: 1 }, punchy: { wind: 0.55, pad: 1.55 } } as Record<Igniter, { wind: number; pad: number }>,
 };
 /** What the drag of a body brings or takes on every day. */
 export const shapeOf = (b: Body) => thousandth(SHAPE.fins[b.fins].shape + SHAPE.nose[b.nose].shape);
@@ -83,6 +83,8 @@ export const shapeOf = (b: Body) => thousandth(SHAPE.fins[b.fins].shape + SHAPE.
 export function bodyOn(key: string, b: Body): { part: keyof Body; times: number }[] {
   const q = RULES[key], all: { part: keyof Body; times: number }[] = !q ? [] : q.where === 'pad' ? [{ part: 'igniter', times: SHAPE.igniter[b.igniter].pad }] : q.where === 'climb' ? (q.good ? [] : [{ part: 'fins', times: SHAPE.fins[b.fins].knocks }]) : [{ part: 'nose', times: SHAPE.nose[b.nose].wind }, { part: 'igniter', times: SHAPE.igniter[b.igniter].wind }]; return all.filter((p) => p.times !== 1);
 }
+/** How much of a happening counts with this body, all its parts together. Two parts that act on the same thing add up, so that each is worth the same whatever the other is: a round nose saves as much beside a punchy igniter as beside a gentle one. A tenth is always left. */
+export const timesOf = (key: string, b: Body) => Math.max(0.1, bodyOn(key, b).reduce((v, p) => v + p.times - 1, 1));
 const among = (v: number, all: number[]) => (v - Math.min(...all)) / (Math.max(...all) - Math.min(...all));
 /** The three meters of the card, 0 to 1. `slip`: how well it slips through the air. `steady`: how little knocks and side wind do to it, by its fins and its nose. `start`: how fast it is when it leaves the rail. */
 export const traitsOf = (b: Body): { slip: number; steady: number; start: number } => ({
@@ -112,7 +114,7 @@ function whenAt(f: Flight, share: number): number { const want = share * f.top, 
 /** What happens to a rocket on the day: two or three things, in the order of their moments. The body changes how much each of them counts, and never what happens. */
 function happenings(f: Flight, id: string, body: Body, weather: Weather, seed: string): Happening[] {
   const r = luckOf(seed, 'day', id), out: Happening[] = [], had = new Set<string>(), within = ([a, b]: [number, number], u: number) => a + (b - a) * u;
-  const add = (key: string, gain: number, high: number) => { had.add(key); const g = thousandth(Math.max(-MOST.one, Math.min(MOST.one, bodyOn(key, body).reduce((v, p) => v * p.times, gain)))); if (g) out.push({ t: high > 0 ? Math.max(0.5, whenAt(f, high)) : 0, key, gain: g }); };
+  const add = (key: string, gain: number, high: number) => { had.add(key); const g = thousandth(Math.max(-MOST.one, Math.min(MOST.one, gain * timesOf(key, body)))); if (g) out.push({ t: high > 0 ? Math.max(0.5, whenAt(f, high)) : 0, key, gain: g }); };
   /** One thing out of its kind, good or bad. */
   const draw = (where: 'pad' | 'climb', from: number, to: number) => { const good = r() < ODDS.fair[where === 'pad' ? 'pad' : weather], all = Object.entries(RULES).filter(([k, q]) => q.where === where && q.good === good && !had.has(k)); let u = r() * all.reduce((s, [, q]) => s + q.often!, 0), key = all[all.length - 1][0]; for (const [k, q] of all) if ((u -= q.often!) < 0) { key = k; break; } add(key, (good ? 1 : -1) * within(ODDS.luck, r()), where === 'pad' ? 0 : from + (to - from) * r()); };
   const blown = r() < ODDS.wind.often[weather], push = within(ODDS.wind.gain, r()), high = 0.15 + 0.3 * r(), turns = r() < 0.4, pad = r() < ODDS.pad, third = r() < ODDS.third;
