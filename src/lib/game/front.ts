@@ -181,6 +181,7 @@ export interface FrontShape {
   lining: Pt[] | null; coat: { inner: Pt[]; outer: Pt[] }; bare: Pt[]; // the insulation on the lid; the two lines of that of the tube in front of the charge, from the front backwards; and the line of the free space, from the axis to the front end of the charge
   held: { kind: 'bolts'; x: number; pcd: number; n: number; dia: number; length: number } | { kind: 'pins'; x: number; n: number; dia: number; from: number; to: number } | null;
   wide: number; // the largest radius
+  fine: Set<Pt>; // the points of the O-ring grooves and of the thread: a model in plastic leaves them out
 }
 const ease = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); }, even = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n), fillet = (u: number) => (1 - Math.min(1, Math.max(0, u))) ** 2;
 const SECTION = 1.95, GROOVE = { wide: 4.6, deep: 3.2, lip: 0.9 }, CLEAR = 10, GAP = 0.3; // the O-rings of the lid, as the one at the back, and their grooves; room between the charge and the insulation in front of it; and the gap between the insulation of the lid and that of the tube
@@ -195,7 +196,7 @@ export function frontShape(real: MotorDesign): FrontShape | null {
 }
 function shapeOf(real: MotorDesign, S: FrontSizes): FrontShape {
   const k = sizeOf(real), d = at200(real), z = (v: number) => v / k, L = d.grainLength / 2, Ri = caseRi(d), Ro = 100, P = portOf(real), b = z(P.b), seat = z(P.seat), plate = z(P.plate), a = z(S.a), t = z(S.t), run = z(S.run), tE = endsOf(d), thin = insulationZones(d)[0].t, dished = S.kind !== 'flat' && !S.flat, out = z(S.out), inn = z(S.in), depth = z(S.depth), joint = z(S.joint);
-  const x = -L - Math.max(CLEAR + (dished ? 0 : tE), inn ? run + 1 : 0), c = z(S.corner), kind = S.kind, xs: number[] = [], rings: FrontShape['rings'] = []; let end = x, face: Pt[] = [], lid: Pt[] | null = null, lock: Pt[] | null = null, held: FrontShape['held'] = null, front = x - t, tube: FrontShape['tube'], from: number, back = x; // back: the inside of the plate round the port
+  const fine = new Set<Pt>(), finely = (p: Pt[]) => { for (const q of p) fine.add(q); return p; }, x = -L - Math.max(CLEAR + (dished ? 0 : tE), inn ? run + 1 : 0), c = z(S.corner), kind = S.kind, xs: number[] = [], rings: FrontShape['rings'] = []; let end = x, face: Pt[] = [], lid: Pt[] | null = null, lock: Pt[] | null = null, held: FrontShape['held'] = null, front = x - t, tube: FrontShape['tube'], from: number, back = x; // back: the inside of the plate round the port
   // the plate of the lid round its hole: two lines from the hole outwards, the inside and the outside. A dish has a thicker rim there, with a flat face for the plug
   let inside: Pt[], outside: Pt[]; const rim = z(P.rim);
   if (!dished) { inside = [[x, b]]; outside = [[x - t, b]]; } else {
@@ -209,7 +210,7 @@ function shapeOf(real: MotorDesign, S: FrontSizes): FrontShape {
     face = [[x, b], [end, b], ...even(0, Math.PI / 2, 8).map((q): Pt => [end + e - e * Math.cos(q), wide - e + e * Math.sin(q)])]; xs.push(...even(0, Math.PI / 2, 10).map((q) => x + c - c * Math.cos(q)).filter((u) => u > x + 1e-6), ...even(x + full, x + full + run, 12));
   } else if (kind === 'bolts') {
     const w = z(S.w), cf = z(S.cf), tf = z(S.tf), dia = z(S.size), o = Ri + 1 + GROOVE.wide / 2; from = x + cf + run; tube = (u) => [Ri, u <= x + cf ? Ro + w : Ro + w * Math.max(0, 1 - (u - x - cf) / run) ** 3]; face = [[x, Ri], [x, Ro + w]]; xs.push(x + cf, x + cf + 1e-3, ...even(x + cf, x + cf + run, 12));
-    const seal: Pt[] = [[x, o - GROOVE.wide / 2], [x - GROOVE.deep, o - GROOVE.wide / 2], [x - GROOVE.deep, o + GROOVE.wide / 2], [x, o + GROOVE.wide / 2]]; rings.push({ at: 'lid', x: x - GROOVE.deep + SECTION * 0.85, r: o, section: SECTION });
+    const seal: Pt[] = finely([[x, o - GROOVE.wide / 2], [x - GROOVE.deep, o - GROOVE.wide / 2], [x - GROOVE.deep, o + GROOVE.wide / 2], [x, o + GROOVE.wide / 2]]); rings.push({ at: 'lid', x: x - GROOVE.deep + SECTION * 0.85, r: o, section: SECTION });
     const step: Pt[] = dished ? [] : t > tf + 0.2 ? [[x - tf, Ri - 1], [x - t, Ri - 1 - 0.6 * (t - tf)]] : []; lid = [...inside, ...seal, [x, Ro + w], [x - tf, Ro + w], ...step, ...outside.slice().reverse()]; if (!dished && !step.length) lid = [[x, b], ...seal, [x, Ro + w], [x - Math.max(tf, t), Ro + w], [x - Math.max(tf, t), b]]; if (!dished) front = x - (step.length ? t : Math.max(tf, t));
     held = { kind: 'bolts', x: x - (dished || step.length ? tf : Math.max(tf, t)), pcd: Ro + w - Math.max(1.05 * dia, 0.472 * w), n: S.n, dia, length: tf + cf + 1.2 * dia };
   } else {
@@ -217,15 +218,15 @@ function shapeOf(real: MotorDesign, S: FrontSizes): FrontShape {
     end = kind === 'ring' ? xr - z(S.h) - z(S.land) : kind === 'thread' ? x - z(S.seal) - joint - 1 : x - z(S.seal) - joint; from = x + run + 1; const A = a, W = Ro + out, zone = x + 1; // the ring is full as far as the lid goes
     tube = (u) => { const v = 1 - ease((u - zone) / run); return [Ri - inn * v, Ro + out * v]; }; face = [[end, A], [end, W]]; xs.push(...even(zone, zone + run, 12));
     const g1 = x - 1, g2 = g1 - GROOVE.wide - GROOVE.lip; for (const g of [g1, g2]) rings.push({ at: 'lid', x: g - GROOVE.wide / 2, r: a - SECTION * 0.95, section: SECTION });
-    const teeth: Pt[] = kind === 'thread' ? even(0, 1, 6).slice(0, 6).flatMap((u): Pt[] => { const p = joint / 6, v = x - z(S.seal) - u * joint; return [[v - 0.15 * p, rest], [v - 0.65 * p, rest - Math.min(1.5, 0.9 * p)]]; }) : [], skirt = rest - z(S.rimT), over = !dished && depth > t + 0.3;
+    const teeth: Pt[] = finely(kind === 'thread' ? even(0, 1, 6).slice(0, 6).flatMap((u): Pt[] => { const p = joint / 6, v = x - z(S.seal) - u * joint; return [[v - 0.15 * p, rest], [v - 0.65 * p, rest - Math.min(1.5, 0.9 * p)]]; }) : []), skirt = rest - z(S.rimT), over = !dished && depth > t + 0.3;
     const rimTop: Pt[] = dished ? [[xr, rest], ...outside.slice().reverse()] : over ? [[xr, rest], [xr, skirt], [x - t, skirt], [x - t, b]] : [[xr, rest], [x - t, b]];
-    lid = [...inside, [x, rest], ...grooveIn(g1, rest), ...grooveIn(g2, rest), ...teeth, ...rimTop]; if (!dished) front = Math.min(xr, x - t) === x - t ? x - t : x - t;
+    lid = [...inside, [x, rest], ...finely(grooveIn(g1, rest)), ...finely(grooveIn(g2, rest)), ...teeth, ...rimTop]; if (!dished) front = Math.min(xr, x - t) === x - t ? x - t : x - t;
     if (kind === 'ring') { const h = z(S.h), g = z(S.g); lock = [[xr - h, a - Math.max(g, 0.03 * Ro)], [xr - 0.05, a - Math.max(g, 0.03 * Ro)], [xr - 0.05, a + g], [xr - h, a + g]]; face = [[xr, A], [xr, A + g], [xr - h, A + g], [xr - h, A], [end, A], [end, W]]; }
     if (kind === 'pins') held = { kind: 'pins', x: end + EDGE * z(S.size), n: S.n, dia: z(S.size), from: a - z(S.rimT), to: W };
   }
   // the plug: a plate on the face of the lid, and a stem that fills the hole
   const top = front, shoulder = b + seat - 0.5, o = z(P.o.r), sec = z(P.o.section), gw = 1.25 * sec, stem = b - 0.1; rings.push({ at: 'plug', x: top - 0.75 * sec, r: o, section: sec });
-  const plug: Pt[] = [[top - plate, 0], [top - plate, shoulder - 1.2], [top - plate + 1.2, shoulder], [top, shoulder], [top, o + gw], [top - 1.6 * sec, o + gw], [top - 1.6 * sec, o - gw], [top, o - gw], [top, stem], [back, stem], [back, 0]], head = Math.min(top - plate, end);
+  const plug: Pt[] = [[top - plate, 0], [top - plate, shoulder - 1.2], [top - plate + 1.2, shoulder], [top, shoulder], ...finely([[top, o + gw], [top - 1.6 * sec, o + gw], [top - 1.6 * sec, o - gw], [top, o - gw]]), [top, stem], [back, stem], [back, 0]], head = Math.min(top - plate, end);
   // the insulation on the lid as far as the tube, and the free space in front of the charge, which everything reads that asks how much gas there is
   const more = (u: number) => Ri - thin - (tE - thin) * ease((-u - L - 1) / 22), line = (u: number) => tube(u)[0] - (Ri - more(u)), r1 = b + 2; let lining: Pt[] | null, bare: Pt[], coat: FrontShape['coat']; const under = (u0: number): Pt[] => [...new Set([u0, ...xs.filter((u) => u > u0 && u < -L - 1)])].sort((p, q) => p - q).map((u): Pt => [u, tube(u)[0] - 0.15]), beside = (u0: number): Pt[] => even(u0, -L - 1, 8).map((u): Pt => [u, line(u)]);
   if (dished) {
@@ -237,7 +238,7 @@ function shapeOf(real: MotorDesign, S: FrontSizes): FrontShape {
     bare = [[back, 0], [back, r1], [xi, r1], ...(kind === 'flat' ? arc : [[xi, line(xi)] as Pt]), ...even(xi, -L, 8).filter((u) => u > xi + (kind === 'flat' ? cr : 0) + 1e-6).map((u): Pt => [u, line(u)])];
     coat = kind === 'flat' ? { inner: [[xi, r1], ...arc, ...beside(xi + cr).slice(1)], outer: [[x + 0.15, r1], [x + 0.15, Ri - c], ...even(0, Math.PI / 2, 8).slice(1).map((q): Pt => [x + c - c * Math.cos(q) + 0.15 * Math.cos(q), Ri - c + c * Math.sin(q) - 0.15 * Math.sin(q)])] } : { inner: beside(xi + GAP), outer: under(xi + GAP) };
   }
-  return { s: S, x, end, head, from, tube, xs, face, lid, lock, plug, rings, lining, coat, bare, held, wide: Ro + out };
+  return { s: S, x, end, head, from, tube, xs, face, lid, lock, plug, rings, lining, coat, bare, held, wide: Ro + out, fine };
 }
 /** The free space in front of the charge, mm in the real size: how far it goes along the axis, and how long a piece of the whole bore holds as much gas. The one place that says it: the chamber, the burn and the picture read this. */
 export function headSpace(d: MotorDesign): { deep: number; room: number } | null {
