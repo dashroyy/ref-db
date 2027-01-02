@@ -16,7 +16,7 @@ import { makeWearView } from './wearview.ts';
 import { makeStress } from './stress.ts';
 import { makeStrainView } from './strainview.ts';
 import { makeLiveView, type LiveKind } from './liveview.ts';
-import { SENSOR, VIEW_ID, applyView, coolSpan, frontHeat, iron, onScale, scaleAt, type View } from './views.ts';
+import { SENSOR, VIEW_ID, applyView, coolSpan, iron, onScale, scaleAt, type View } from './views.ts';
 import { emissivity, reads, seenAs, surfaceOf } from '../lib/game/radiate.ts';
 import { makePanel, h, type Item } from './panel.ts';
 import { addIcons, icon, label } from './icons.ts';
@@ -734,10 +734,10 @@ function start() {
     const s = segmentsOf(d), half = d.grainLength / 2, dome = domeOf(d), nearest = (a: number[], x: number) => a.reduce((p, q) => (Math.abs(q - x) < Math.abs(p - x) ? q : p)), piece = (i: number) => -half + i * (s.each + s.gap), on = (key: string, name: string, x: number, r: number, th: number): Probe => ({ key, name, x, r, th, read: (h, t) => h.outside(t, x, th) });
     const x1 = nearest(Array.from({ length: s.n }, (_, i) => piece(i) + s.each / 2), 0.2 * half), x2 = s.n > 1 ? nearest(Array.from({ length: s.n - 1 }, (_, i) => piece(i + 1) - s.gap / 2), -0.29 * half) : s.ends ? half - 4 * (d.caseOd / 200) : -0.29 * half; // T2 is where the insulation is bare, if there is such a place
     const deep = Math.max(1, Math.min(8, Math.floor(0.6 * noz[row(throatX)].layers[0].t))), xc = exitX - 14 * (d.caseOd / 200), skin = noz[row(xc)].layers.reduce((a, l) => a + l.t, 0); // small motors have thin inserts, and large ones thick cones
-    const q = frontShape(d), lidAt = q && { share: frontHeat(d)!.share, r: 0.58 * q.s.a, x: q.s.flat ? q.x * sizeOf(d) - q.s.t : Math.min(...q.lid!.filter(([, r]) => Math.abs(r * sizeOf(d) - 0.58 * q.s.a) < 0.05 * q.s.a).map(([x]) => x)) * sizeOf(d) }; // on the front face of a lid or of a flat end, halfway out
+    const q = frontShape(d), lidAt = q && { r: 0.58 * q.s.a, x: q.s.flat ? q.x * sizeOf(d) - q.s.t : Math.min(...q.lid!.filter(([, r]) => Math.abs(r * sizeOf(d) - 0.58 * q.s.a) < 0.05 * q.s.a).map(([x]) => x)) * sizeOf(d) }; // on the front face of a lid or of a flat end, halfway out
     probes = [
       on('t1', `T1 case${star ? `, ${points[0]}` : s.n > 1 ? ', over the charge' : ''}`, s.n > 1 ? x1 : (s.ends ? -0.2 : 0.2) * half, d.caseOd / 2, rad(tip)), on('t2', `T2 case${s.n > 1 ? ', over a gap' : s.ends && d.port.kind !== 'sticks' ? ', at the burning end' : star ? `, ${points[1]}` : ''}`, x2, d.caseOd / 2, rad(gap)),
-      { key: 't3', name: `T3 throat insert, ${deep} mm deep`, x: throatX, r: d.throatD / 2 + deep, th: rad(100), read: inNozzle(throatX, deep) }, { key: 't4', name: 'T4 exit cone, outside', x: xc, r: wallAt(path, xc) + skin, th: rad(125), read: inNozzle(xc, skin) }, lidAt ? { key: 't5', name: d.front!.kind === 'flat' ? 'T5 flat end' : 'T5 front lid', ...lidAt, th: rad(98), read: (h, t) => h.tempC + lidAt.share * (h.outside(t, dome.x - dome.depth * Math.sin(0.5), rad(98)) - h.tempC) } : on('t5', 'T5 front dome', dome.x - dome.depth * Math.sin(0.5), (d.caseOd / 2) * Math.cos(0.5), rad(98)),
+      { key: 't3', name: `T3 throat insert, ${deep} mm deep`, x: throatX, r: d.throatD / 2 + deep, th: rad(100), read: inNozzle(throatX, deep) }, { key: 't4', name: 'T4 exit cone, outside', x: xc, r: wallAt(path, xc) + skin, th: rad(125), read: inNozzle(xc, skin) }, lidAt ? { key: 't5', name: d.front!.kind === 'flat' ? 'T5 flat end' : 'T5 front lid', ...lidAt, th: rad(98), read: (h, t) => h.lid(t) } : on('t5', 'T5 front dome', dome.x - dome.depth * Math.sin(0.5), (d.caseOd / 2) * Math.cos(0.5), rad(98)),
       // nothing loads this metal while it is hottest, so it is only told
       { key: 't6', name: 'T6 closure, behind the throat', x: throatX, r: noz[row(throatX)].r! + noz[row(throatX)].layers.slice(0, -1).reduce((a, l) => a + l.t, 0), th: rad(112), read: (h, t) => (t6() ?? h.behind)?.at(t) ?? h.tempC },
     ];

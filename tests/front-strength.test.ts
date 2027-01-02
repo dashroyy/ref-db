@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { flangeBolts, ringTips } from '../src/lib/closures.ts';
 import { OPENING, tidy } from '../src/lib/game/contract.ts';
 import { frontOf, frontOpens, usualFront, type Front } from '../src/lib/game/front.ts';
-import { lidOf } from '../src/lib/game/heat.ts';
-import { closureOf, fire, type MotorDesign } from '../src/lib/game/motor.ts';
+import { lidHeat } from '../src/lib/game/heat.ts';
+import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { hotWall } from '../src/lib/game/hotwall.ts';
 
 const on = (D: number, wall: number, front: Front): MotorDesign => tidy({ ...OPENING, caseOd: D, wall, jointEff: 0.9, grainLength: (OPENING.grainLength * D) / 200, throatD: (OPENING.throatD * D) / 200, exitD: (OPENING.exitD * D) / 200, insulation: (OPENING.insulation * D) / 200, front });
@@ -23,7 +23,7 @@ test('the game sizes a ring so that it does not tip, and a player who makes it l
   for (const [D, wall] of [[50, 0.5], [200, 0.762], [200, 1.618], [500, 4.045]]) for (const lid of ['flat', 'dished'] as const) for (const ring of [undefined, 'in', 'both'] as const) {
     const d = on(D, wall, { kind: 'ring', lid, ...(ring ? { ring } : {}) }), s = frontOf(d)!; assert.ok(s.holds >= s.want * 0.999, `${D} ${wall} ${lid} ${ring}: ${s.holds}`); assert.ok(s.rise < 0.02 * D, 'a higher ring, and not a thick case, keeps it straight');
   }
-  const low = on(200, 1.618, { kind: 'ring', h: 5.11, rise: 3 }), s = frontOf(low)!; assert.equal(s.first, 'ring'); assert.ok(s.holds < 0.8 * s.want); assert.ok(frontOf(on(200, 1.618, { kind: 'ring', h: 5.11 }))!.rise > 3.5, 'with a low ring alone the end ring gets thicker'); assert.ok(frontOf(usualFront(low))!.holds >= s.want * 0.999);
+  const low = on(200, 1.618, { kind: 'ring', h: 5.11, rise: 3 }), s = frontOf(low)!; assert.equal(s.first, 'ring'); assert.ok(s.holds < 0.8 * s.want); const alone = frontOf(on(200, 1.618, { kind: 'ring', h: 5.11 }))!; assert.ok(alone.rise < 3.1 && alone.first === 'ring' && alone.holds < s.want, 'with a low ring alone the end ring does not grow behind the back of the player: the front is weaker, and says so'); assert.ok(frontOf(usualFront(low))!.holds >= s.want * 0.999);
   const thin = frontOf(on(200, 0.762, { kind: 'ring' }))!; assert.ok(Math.abs(thin.h - 2.5 * thin.g) < 1e-9, 'at 7 MPa the usual ring is high enough');
 });
 
@@ -42,7 +42,7 @@ test('a lid draws in at its seal while the case swells: the gap of both', () => 
 
 test('the lid is cooler than the case, but not as cool as its mass alone says, and never cooler than the motor was fired', () => {
   for (const lid of ['flat', 'dished'] as const) {
-    const d = on(200, 1.65, { kind: 'ring', lid }), f = fire(d, { tempC: 60 }), s = frontOf(d)!, wall = hotWall(d, f, 0, 1e4).ends.peak, q = lidOf(d, f, s.t, closureOf(d).heat), share = (q.peak - 60) / (wall - 60); assert.ok(q.peak > 60 && q.peak < wall, `${q.peak}, case ${wall}`);
+    const d = on(200, 1.65, { kind: 'ring', lid }), f = fire(d, { tempC: 60 }), wall = hotWall(d, f, 0, 1e4).ends.peak, q = lidHeat(d, f)!, share = (q.peak - 60) / (wall - 60); assert.ok(q.peak > 60 && q.peak < wall, `${q.peak}, case ${wall}`);
     assert.ok(share > (lid === 'flat' ? 0.15 : 0.5) && share < 0.95, `${lid}: ${share} of the rise of the case. By mass alone it would be 0.10 and 0.43`); assert.ok(q.end < 65, 'it gets warm after the burn, when nothing pushes on it');
   }
 });

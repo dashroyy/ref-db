@@ -14,7 +14,8 @@ import { freeAt, portOutline, webTo, type Port } from '../grain.ts';
 import { GLOW, GLOW_MACH, gasConstant, heatRatio, machFromArea, throatFilm } from '../nozzle.ts';
 import { CLOSURES, CASE_METALS, INSERTS, INSULATION, CONES, type Propellant, type Solid } from './stock.ts';
 import { sectorOf, webAt } from '../grain3d.ts';
-import { aftInsulOf, chargeOf, closureOf, isPlain, each, nozzlesOf, caseRi, endInsulOf, grainOd, insulOf, liningOd, propOf, segmentsOf, GAME_PROPELLANT, P_AMB, THROAT_WEAR, turnOf, type Firing, type MotorDesign } from './motor.ts';
+import { aftInsulOf, chargeOf, closureOf, isPlain, each, nozzlesOf, caseRi, endInsulOf, grainOd, insulOf, liningOd, metalOf, propOf, segmentsOf, GAME_PROPELLANT, P_AMB, THROAT_WEAR, turnOf, type Firing, type MotorDesign } from './motor.ts';
+import { frontOf as lidSizes } from './front.ts';
 import { coverOf, stillOf } from './mount.ts';
 import { emissivity as shareOf, surfaceOf, type Surface } from './radiate.ts';
 
@@ -182,7 +183,7 @@ const stillUp = ({ T }: Trace) => { const top = T[T.length - 1]; for (let i = 0;
  * `rising`: that is only the end of the calculation, and the case is still getting warmer. After a cold firing it mostly drifts to the 20 °C of the air then.
  */
 export interface Spot { peak: number; char: number; worn: number; skin: number; end: number; when: number; rising: boolean; aft?: boolean; other?: Spot } // of the ends of the motor: whether this is the aft end, and the other end where that was solved too. This is the hotter of the two
-interface Place { t: number; from: number; flow: number; ratio?: number; open?: (t: number) => number; out?: number; still?: number } // thickness, mm; when the flame arrives, s; how hard the gas wears it; area of the gas ÷ that of the throat, where it is not the whole bore; how far it stands out from the rest of the insulation, mm; and the share of the heat that gas standing beside it gives it before the flame is there
+interface Place { t: number; from: number; flow: number; ratio?: number; open?: (t: number) => number; out?: number; still?: number; lid?: { m: Solid; t: number; sends: (T: number) => number } } // thickness, mm; when the flame arrives, s; how hard the gas wears it; area of the gas ÷ that of the throat, where it is not the whole bore; how far it stands out from the rest of the insulation, mm; the share of the heat that gas standing beside it gives it before the flame is there; and the metal behind it, where that is a lid and not the wall of the case
 /** The temperatures of one place at its own times: rows of DEPTHS values at equal depths, from the bore of the usual insulation, also where a thicker one stands out from it. */
 interface Run { times: number[]; rows: Float32Array[] }
 /** Insulation that the filler of a potted charge stands for along the charge, mm. The gaps between segments have none, and the hottest place is there. */
@@ -198,17 +199,17 @@ const heldBy = (q: ReturnType<typeof insulOf>, k = 1) => (k === 1 ? q : { ...q, 
 function solver(d: MotorDesign, f: Firing, metal: Solid, fine = 1, heat = 1) {
   const P = propOf(d), rubber = heldBy(insulOf(d), f.insul), gas = gasIn(d, f), film = bartz(1, d.throatD, P), k1 = GRID.metal * fine, more = cloudIn(d, f).times, skin = surfaceOf(d, 'case');
   return (q: Place, run?: Run, trace?: Trace): Spot => {
-    const from = Math.min(q.from, gas.end), last = gas.end + Math.max(COOL, (0.6 * (q.t / 1000) ** 2 * rubber.heat.rho * rubber.heat.cp) / rubber.heat.k), Rg = caseRi(d) - q.t, hc = film * heatRatio(q.ratio ?? Math.max(1, (2 * Rg) / d.throatD) ** 2);
+    const back = q.lid?.m ?? metal, deep = q.lid?.t ?? d.wall, from = Math.min(q.from, gas.end), last = gas.end + Math.max(COOL, (0.6 * (q.t / 1000) ** 2 * rubber.heat.rho * rubber.heat.cp) / rubber.heat.k), Rg = caseRi(d) - q.t, hc = film * heatRatio(q.ratio ?? Math.max(1, (2 * Rg) / d.throatD) ** 2);
     const { open } = q, rush = open && ((t: number) => film * heatRatio(Math.max(1, open(t)))), flow = (t: number) => (rush && t >= q.from ? rush(t) : hc) * gas.p(t) ** 0.8; // what the flow alone would give, W/m²K
     const wears = (t: number) => (q.still && t < q.from ? 0 : 1) * q.flow * rubber.erosion * (gas.p(t) / THROAT_WEAR.pRef) ** THROAT_WEAR.m * more(flow(t)); // mm/s
     // Insulation that wears fast and conducts little (cork) is hot only in a skin that is thinner than a cell of the usual grid, and a whole hot cell chars too much below it after the burn. So its cells are as thin as the skin asks for.
     let fast = 0; for (let i = 0; i <= 8; i++) fast = Math.max(fast, wears(from + ((gas.end - from) * i) / 8)); const k0 = GRID.rubber * fine * Math.min(FINEST, Math.max(1, Math.ceil(((fast / 1000) * (q.t / 1000 / GRID.rubber / fine) * rubber.heat.rho * rubber.heat.cp) / rubber.heat.k / SKIN)));
     const times = steps(q.still ? { ...GRID, before: 6 * GRID.before } : GRID, from, gas, last, fine), spot: Spot = { peak: f.tempC, char: 0, worn: 0, skin: f.tempC, end: f.tempC, when: 0, rising: false }, metalT: Trace = { t: times, T: new Float64Array(times.length) };
-    march([{ m: rubber.heat, t: q.t }, { m: metal, t: d.wall }], [k0, k1], times, (t) => { const h = t >= q.from || q.still ? flow(t) : 0; return h * heat * more(h) * (t >= q.from ? 1 : q.still ?? 0); }, f.tempC, sends(skin), P.tFlame - 273, wears, (T, worn, s) => {
+    march([{ m: rubber.heat, t: q.t }, { m: back, t: deep }], [k0, k1], times, (t) => { const h = t >= q.from || q.still ? flow(t) : 0; return h * heat * more(h) * (t >= q.from ? 1 : q.still ?? 0); }, f.tempC, q.lid?.sends ?? sends(skin), P.tFlame - 273, wears, (T, worn, s) => {
       metalT.T[s] = T[k0]; if (times[s] <= gas.end + 1e-9) spot.end = T[k0]; spot.peak = Math.max(spot.peak, T[k0]); spot.skin = Math.max(spot.skin, T[k0 + k1]); spot.worn = worn;
       let i = k0; while (i >= 0 && T[i] < rubber.char) i--; if (i >= 0) spot.char = Math.max(spot.char, worn + ((q.t - worn) * (i === k0 ? k0 : i + (T[i] - rubber.char) / (T[i] - T[i + 1]))) / k0);
-      if (!run || (s % 2 && s < times.length - 1)) return; const out = new Float32Array(DEPTHS), skip = q.out ?? 0, step = (q.t - skip + d.wall) / (DEPTHS - 1); run.times.push(times[s]); run.rows.push(out);
-      for (let j = 0; j < DEPTHS; j++) { const x = skip + j * step, u = x <= worn ? 0 : x < q.t ? ((x - worn) / (q.t - worn)) * k0 : k0 + Math.min(1, (x - q.t) / d.wall) * k1, n = Math.min(k0 + k1 - 1, Math.floor(u)); out[j] = T[n] + (u - n) * (T[n + 1] - T[n]); }
+      if (!run || (s % 2 && s < times.length - 1)) return; const out = new Float32Array(DEPTHS), skip = q.out ?? 0, step = (q.t - skip + deep) / (DEPTHS - 1); run.times.push(times[s]); run.rows.push(out);
+      for (let j = 0; j < DEPTHS; j++) { const x = skip + j * step, u = x <= worn ? 0 : x < q.t ? ((x - worn) / (q.t - worn)) * k0 : k0 + Math.min(1, (x - q.t) / deep) * k1, n = Math.min(k0 + k1 - 1, Math.floor(u)); out[j] = T[n] + (u - n) * (T[n + 1] - T[n]); }
     });
     spot.char = Math.max(spot.char, spot.worn); spot.when = topOf(metalT); spot.rising = stillUp(metalT); if (trace) Object.assign(trace, metalT); return spot;
   };
@@ -233,8 +234,9 @@ export function contacts(d: MotorDesign, f: Firing): { usual: number; early?: nu
 
 /** The two ends of the motor, bare from ignition: the front dome, where the gas has the whole bore, and the aft end up to where the wall turns in to the nozzle. The gas is faster there. By the law of the film it gives more heat, and it wears the insulation faster in the same measure (NASA SP-8093, pp. 40 and 41: the wear goes with the heat, and with the local speed). What is worn away takes its heat along, so with much wear the front can be the hotter end by a degree or two. */
 const frontOf = (d: MotorDesign): Place => ({ t: endInsulOf(d), from: 0, flow: FLOW.ends }), aftOf = (d: MotorDesign): Place => { const ratio = Math.max(1, (2 * turnOf(d)) / d.throatD) ** 2; return { t: aftInsulOf(d), from: 0, flow: FLOW.ends * Math.max(1, heatRatio(ratio) / heatRatio(Math.max(1, (2 * (caseRi(d) - aftInsulOf(d))) / d.throatD) ** 2)), ratio }; };
-/** The metal of a lid in front, `t` mm thick, under the insulation of the front end: the same march as for the case there. Its heat cannot be shared out by mass from that of the case: thick metal stays cooler, so it draws on the hot insulation for longer. */
-export const lidOf = (d: MotorDesign, f: Firing, t: number, metal: Solid): Spot => solver({ ...d, wall: t }, f, metal)({ ...frontOf(d), ratio: Math.max(1, (2 * (caseRi(d) - endInsulOf(d))) / d.throatD) ** 2 });
+/** The metal of a lid or a flat end in front, under the insulation of the front end: the same march as for the case there. Its heat cannot be shared out by mass from that of the case: thick metal stays cooler, so it draws on the hot insulation for longer. */
+const lidPlace = (d: MotorDesign): Place | null => { const s = lidSizes(d); return s && { ...frontOf(d), lid: { m: s.kind === 'flat' ? metalOf(d).heat : closureOf(d).heat, t: s.t, sends: sendsOf(d, s.kind === 'flat' ? 'case' : 'closure') } }; };
+export const lidHeat = (d: MotorDesign, f: Firing): Spot | null => { const q = lidPlace(d); return q && solver(d, f, metalOf(d).heat)(q); };
 /** Both ends as one spot: the hotter, with the other in `other`. */
 const hotterEnd = (front: Spot, aft: Spot): Spot => (aft.peak >= front.peak ? { ...aft, aft: true, other: front } : { ...front, aft: false, other: aft });
 /** Where the case gets hottest: behind the charge, or at the ends of the motor, where the insulation is bare from ignition. `early`: under the thicker insulation where the flame comes early, if there is any; `at` counts it as behind the charge. */
@@ -251,8 +253,8 @@ export const bondPeakOf = (d: MotorDesign, f: Firing, metal: Solid = STEEL) => b
 /** The temperatures through the wall at the nozzle end of the motor, where the insulation is bare from ignition: rows of DEPTHS values at equal depths from the gas to the air, at `times`. For a picture of them (works.ts). */
 export const endsRun = (d: MotorDesign, f: Firing, metal: Solid = STEEL): Run & { spot: Spot } => { const run: Run = { times: [], rows: [] }, spot = solver(d, f, metal)(aftOf(d), run); return { ...run, spot }; };
 const TIMES = 10; // of contact with the flame that are solved for each thickness of the insulation
-/** Rows of the case. Behind the charge: `RUNS`, the later the flame comes the higher, the first half under the thicker insulation and the second half under the usual one. Then the front end of the motor, the part inside the closure, where no gas comes, and the aft end. */
-export const RUNS = 2 * TIMES, ROWS = RUNS + 3, AFT = RUNS + 2;
+/** Rows of the case. Behind the charge: `RUNS`, the later the flame comes the higher, the first half under the thicker insulation and the second half under the usual one. Then the front end of the motor, the part inside the closure, where no gas comes, the aft end, and what closes a front without a dome (with a dome: the front end again). */
+export const RUNS = 2 * TIMES, ROWS = RUNS + 4, AFT = RUNS + 2, LID = RUNS + 3;
 
 export interface Heat {
   end: number; tempC: number; // s, when the firing ends; °C, of the motor before ignition
@@ -261,6 +263,7 @@ export interface Heat {
   angle: Float32Array; // ANGLES pairs: the row of each angle at the front and at the aft end of the charge. For a charge that changes along the way: in two of its rings, see ringsOf()
   along: Float32Array; // ALONG places from x0 to x1: the row that a burning end or a gap brings (none there is higher), the share of the aft end or of the second ring, the share of the ends of the motor, the share inside the closure
   x0: number; x1: number; // mm, from the middle of the charge
+  lid(t: number): number; // °C, on the outside of what closes a front without a dome
   outside(t: number, x: number, th: number): number; // °C, on the outside of the case at x (mm) and an angle
   nozzleAt(t: number, out?: Float32Array): Float32Array; // STATIONS rows of DEPTHS, from the gas wall to 60 mm deep
   behind: ThroatMetal | null; // the metal behind the throat, if one of the stations is at the throat
@@ -348,7 +351,7 @@ export function heatOf(d: MotorDesign, f: Firing, stations: Station[], metal: So
   const span = (from: number, to: number) => { const lo = Math.min(from, gas.end); return { from, lo, hi: Math.max(lo + 1e-3, Math.min(gas.end, to)) }; }, usual = span(at.usual, plain ? reach(f, Math.max(...webs)) : last(false)), early = at.early === undefined ? null : span(at.early, last(true));
   const row = (t: number, thick = false) => { const { lo, hi } = thick && early ? early : usual; return ((Math.min(hi, Math.max(lo, t)) - lo) / (hi - lo)) * (TIMES - 1) + (thick && early ? 0 : TIMES); };
   const spots: Spot[] = [], runs: Run[] = [], cover = coverIn(d), add = (q: Place) => { const run: Run = { times: [], rows: [] }; spots.push(less(solve(q, run), q.out ? cover : 0)); runs.push(run); }, gone = alongTube(d, f), some = ({ from, lo, hi }: typeof usual, t: number) => { for (let i = 0; i < TIMES; i++) add({ t: t + cover, from: from === Infinity ? from : lo + ((hi - lo) * i) / (TIMES - 1), ...gone, out: t + cover - d.insulation, still: stillOf(d) }); };
-  if (early) some(early, d.hotInsulation!); some(usual, d.insulation); if (!early) { spots.unshift(...spots); runs.unshift(...runs); } add(frontOf(d)); add({ t: d.insulation, from: Infinity, flow: FLOW.ends }); add(aftOf(d)); // one thickness: nothing reads the first half
+  if (early) some(early, d.hotInsulation!); some(usual, d.insulation); if (!early) { spots.unshift(...spots); runs.unshift(...runs); } add(frontOf(d)); add({ t: d.insulation, from: Infinity, flow: FLOW.ends }); add(aftOf(d)); const lid = lidPlace(d); if (lid) add(lid); else runs.push(runs[RUNS]); // one thickness: nothing reads the first half
   const zoned = plain ? null : ringsOf(d, f, row), angle = Float32Array.from(zoned ? zoned.angle : webs.flatMap((y) => [row(reach(f, y)), row(reach(f, y, true))])), along = new Float32Array(4 * ALONG), x0 = -L / 2 - 10 * size, x1 = L / 2 + 40 * size, ramp = (x: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   for (let i = 0; i < ALONG; i++) {
     const x = x0 + ((x1 - x0) * i) / (ALONG - 1), u = Math.min(L, Math.max(0, x + L / 2)), v = u - Math.min(s.n - 1, Math.floor(u / (s.each + s.gap))) * (s.each + s.gap), aft = u / L;
@@ -362,6 +365,7 @@ export function heatOf(d: MotorDesign, f: Firing, stations: Station[], metal: So
     end: gas.end, tempC: f.tempC, bond, bondPeak: bond.peak, char: Math.max(tube.char, hot?.char ?? 0), angle, along, x0, x1,
     rowsAt: (t, out = new Float32Array(ROWS * DEPTHS)) => write(runs, t, out), nozzleAt: (t, out = new Float32Array(stations.length * DEPTHS)) => write(noz, t, out), behind: noz.find((q) => q.behind)?.behind ?? null, intoMetal: (t) => Float64Array.from(noz, intoOf(t)), films: (t) => Float64Array.from(noz, (q) => q.film(t)), flame: propOf(d).tFlame - 273, rowsEnd: Math.max(...runs.map((q) => q.times[q.times.length - 1])),
     later(to) { const from = noz[0].times[noz[0].times.length - 1]; if (!far || far.to < to) { const ts: number[] = []; for (let t = from, dt = 8; t < to; dt *= 1.18) ts.push((t = Math.min(to, t + dt))); far = { to, runs: ts.length ? noz.map((q) => q.on(ts)) : noz }; } const all = far.runs; return { nozzleAt: (t, out = new Float32Array(stations.length * DEPTHS)) => write(t <= from ? noz : all, t, out), intoMetal: (t) => Float64Array.from(t <= from ? noz : all, intoOf(t)) }; },
+    lid: (t) => { const { times, rows } = runs[LID], [a, k] = when(times, t), p = rows[a][DEPTHS - 1]; return p + k * (rows[a + 1][DEPTHS - 1] - p); },
     outside(t, x, th) { // the same mix as in the shader of views.ts
       const back = (r: number) => { const [a, k] = when(runs[r].times, t), p = runs[r].rows[a][DEPTHS - 1]; return p + k * (runs[r].rows[a + 1][DEPTHS - 1] - p); }, mix = (a: number, b: number, k: number) => a + k * (b - a);
       const q = ((((th / (2 * Math.PI)) % 1) + 1) % 1) * ANGLES, i = Math.floor(q) % ANGLES, j = (i + 1) % ANGLES, e = Math.min(1, Math.max(0, (x - x0) / (x1 - x0))) * (ALONG - 1), n = Math.min(ALONG - 2, Math.floor(e)), a = (c: number) => mix(along[4 * n + c], along[4 * n + 4 + c], e - n), w = (c: number) => mix(angle[2 * i + c], angle[2 * j + c], q - Math.floor(q));
