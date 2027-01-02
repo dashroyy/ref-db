@@ -105,7 +105,7 @@ export function makeFlyoff(hooks: FlyHooks) {
 
 
   // ---- the cut scene ----
-  const toRow = (r: Omit<Placed, 'at'>): ShowRow => ({ id: r.id, name: r.name, mark: r.mark, place: r.place, flight: r.flight, own: !!r.own, rival: !!r.rival, ...(r.happened ? { happened: r.happened } : {}) }), toLine = (r: Omit<Placed, 'at'>): Ranked => ({ place: r.place, name: r.name, mark: r.mark, top: r.flight.top, fail: !!r.flight.fail, own: !!r.own, rival: !!r.rival, line: sayRow(r), ...(r.paperPlace ? { paperPlace: r.paperPlace } : {}) });
+  const toRow = (r: Omit<Placed, 'at'>): ShowRow => ({ id: r.id, name: r.name, mark: r.mark, place: r.place, flight: r.flight, own: !!r.own, rival: !!r.rival, ...(r.happened ? { happened: r.happened } : {}), ...(r.body ? { body: r.body } : {}) }), toLine = (r: Omit<Placed, 'at'>): Ranked => ({ place: r.place, name: r.name, mark: r.mark, top: r.flight.top, fail: !!r.flight.fail, own: !!r.own, rival: !!r.rival, line: sayRow(r), ...(r.paperPlace ? { paperPlace: r.paperPlace } : {}) });
   const rowsFor = (all: Placed[]): { rows: ShowRow[]; ranking: Ranked[] } => ({ rows: stageOf(all).map(toRow), ranking: all.map(toLine) });
   /** What the film and the ranking say of a race day. */
   const dayFor = (all: readonly Omit<Placed, 'at'>[], weather: Weather, practice: boolean, count: number, best: ShowDay['best'], fresh?: () => void): ShowDay => { const own = all.find((r) => r.own), shown = new Set(stageOf(all as Placed[]).map((r) => r.id)); return { weather, practice, report: own ? sayReport(own, weather) : '', best, rest: all.filter((r) => !shown.has(r.id)).map((r) => r.flight), count, ...(fresh ? { fresh } : {}) }; };
