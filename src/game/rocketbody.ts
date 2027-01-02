@@ -34,7 +34,7 @@ export function partSign(v: Fins | Nose | Igniter): SVGElement {
 /** The drawing, in its own units: how wide it is, and how high at least (a higher one has more sky), the axis, the radius of the body, its length, the ground, and how far the fins stand out. */
 const W = 230, H = 380, X = 115, R = 20, LONG = BODY_LONG * R, GROUND_Y = 356, SPAN = 27, TAU = 2 * Math.PI, TURNS = 0.34;
 /** How far it has turned after so many s, rad: slowly while a side with the logo faces the eye, faster in between. */
-const turned = (t: number) => { const a = TURNS * t; return a - 0.42 * Math.sin(2 * a); };
+const turned = (t: number) => { const a = TURNS * t; return a - 0.47 * Math.sin(2 * a); };
 /** How the start looks: how high the rocket is over its plate at this moment, how long and wide the flame is, and how much smoke there is. */
 const STARTS: Record<Igniter, { lift: number; flame: number; wide: number; smoke: number }> = { gentle: { lift: 9, flame: 19, wide: 7, smoke: 0.5 }, standard: { lift: 20, flame: 36, wide: 9, smoke: 0.85 }, punchy: { lift: 38, flame: 66, wide: 12, smoke: 1.35 } };
 const share = (v: number) => Math.max(0, Math.min(1, v));
@@ -54,7 +54,7 @@ export function drawRocket() {
   /** The rocket itself: what is behind the body, the body with its skin laid round it, the nose, what is in front. `spin`: how far it has turned, rad. `y`: the foot of its body. */
   const rocket = (spin: number, y: number) => {
     const turn = FINS_REST[body.fins] + spin, top = y - LONG, L = R * now.long; fins(turn, false, y); fill(`M${X - 9} ${y + 3}h18l3 9h-24z`, across([[0.2, '#15181b'], [0.42, '#8b949b'], [0.8, '#1b1f22']])); fill(`M${X - R} ${y}h${2 * R}l-6 7h${12 - 2 * R}z`, skin!.tail); fill(`M${X - R} ${y}h${2 * R}l-6 7h${12 - 2 * R}z`, across(ROUND));
-    const dots = Math.max(24, Math.round(2 * R * k)), { width: sw, height: sh } = skin!.body; for (let i = 0; i < dots; i++) { const a0 = Math.asin(-1 + (2 * i) / dots), a1 = Math.asin(-1 + (2 * (i + 1)) / dots), u = (((0.5 + (a0 + spin) / TAU) % 1) + 1) % 1, wide = Math.max(1, ((a1 - a0) / TAU) * sw); g.drawImage(skin!.body, Math.min(u * sw, sw - 1), 0, Math.min(wide, sw - u * sw) || 1, sh, X - R + (2 * R * i) / dots, top, (2 * R) / dots + 0.35 / k, LONG); } // strip by strip: a strip at the edge holds more of the way round than one in the middle
+    const dots = Math.max(24, Math.round(2 * R * k)), { width: sw, height: sh } = skin!.body; for (let i = 0; i < dots; i++) { const a0 = Math.asin(-1 + (2 * i) / dots), a1 = Math.asin(-1 + (2 * (i + 1)) / dots), u = (((0.5 + (a0 + spin) / TAU) % 1) + 1) % 1, wide = Math.max(1, ((a1 - a0) / TAU) * sw); g.drawImage(skin!.body, Math.min(u * sw, sw - 1), 0, Math.min(wide, sw - u * sw) || 1, sh, X - R + (2 * R * i) / dots, top, (2 * R) / dots + (i < dots - 1 ? 0.35 / k : 0), LONG); } // strip by strip: a strip at the edge holds more of the way round than one in the middle
     fill(`M${X - R} ${top}h${2 * R}v${LONG}h${-2 * R}z`, across(ROUND)); const d = new Path2D(noseD(now, X, top, R, L)); fill(d, skin!.nose); fill(d, across(ROUND)); g.strokeStyle = 'rgba(8,12,18,0.45)'; g.lineWidth = 0.8; g.stroke(new Path2D(`M${X - R} ${top}h${2 * R}`)); fins(turn, true, y);
   };
   const paint = () => {
@@ -72,7 +72,7 @@ export function drawRocket() {
   const beat = (ms: number) => { if (!running) return; if (still || !e.isConnected || !seen || document.hidden) { running = false; return; } requestAnimationFrame(beat); if (ms - was < 30) return; const dt = Math.min(0.1, was ? (ms - was) / 1000 : 0.03); was = ms; clock += dt; // some thirty pictures a second are enough for a slow turn
     const to = goal(), q = 1 - Math.exp(-9 * dt), n = now as Record<string, number>; for (const [i, v] of Object.entries(to)) n[i] += (v - n[i]) * (i === 'flash' ? 1 - Math.exp(-4 * dt) : q); paint(); };
   const run = () => { if (still || running || !seen || document.hidden || !e.isConnected) return; running = true; was = 0; requestAnimationFrame(beat); };
-  const size = () => { const w = e.clientWidth, hh = e.clientHeight; if (!w || !hh) return; const d = Math.min(3, devicePixelRatio || 1), W_ = Math.round(w * d), H_ = Math.round(hh * d); if (e.width !== W_ || e.height !== H_) { e.width = W_; e.height = H_; k = Math.min(W_ / W, H_ / H); sky_ = H_ / k - H; ground(); paint(); } };
+  const size = () => { const w = e.clientWidth, hh = e.clientHeight; if (!w || !hh) return; const d = Math.min(3, devicePixelRatio || 1, 1400 / w, 2400 / hh), W_ = Math.round(w * d), H_ = Math.round(hh * d); if (e.width !== W_ || e.height !== H_) { e.width = W_; e.height = H_; k = Math.min(W_ / W, H_ / H); sky_ = H_ / k - H; ground(); paint(); } };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { size(); run(); }).observe(e); if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((q) => { seen = q[q.length - 1].isIntersecting; run(); }).observe(e); document.addEventListener('visibilitychange', () => { if (e.isConnected) run(); });
   return { node: e, /** What it shows from now on. A new part grows in its place; with less movement it is there at once, and nothing turns. */ set(b: Body, m: Mark, name: string, calm: boolean) {
     const next = `${JSON.stringify(m)}|${name}`, other = b.fins !== body.fins, kick = b.igniter !== body.igniter; body = b; still = calm;
