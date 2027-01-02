@@ -80,3 +80,8 @@ test('an hour at the paint shop stays far under what the service takes in a day,
   assert.equal(restFor(0), 5000); assert.equal(restFor(99), 120_000); for (let n = 0; n < 20; n++) assert.ok(restFor(n + 1) >= restFor(n)); let seed = 5; const u = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (const mean of [1, 2, 4.5, 6, 10, 20]) { let t = 0, sent = 0; while (t < 3600) { const gap = -Math.log(1 - u()) * mean * 1000; t += gap / 1000; if (gap > restFor(sent)) sent++; } assert.ok(sent + 1 <= 0.5 * BODIES_A_DAY.browser, `a change every ${mean} s: ${sent} sendings`); }
 });
+
+test('a company whose books claim a look that it has not earned does not wear it, on the card, in a practice race or in an entry', () => {
+  const mark = readMark(null), gold = readPaint('1.b4251c.e6e5df.b4251c.23272a.gf.lhu', mark), none = openPaint([]); assert.ok(!samePaint(wearable(gold, none, ownPaint(mark)), gold)); assert.equal(wearable(gold, none, ownPaint(mark)).nose, gold.nose); assert.equal(wearable(gold, none, ownPaint(mark)).finish, 'gloss');
+  assert.ok(samePaint(wearable(gold, openPaint([{ kind: 'pattern', key: 'chequers' }, { kind: 'finish', key: 'gold' }]), ownPaint(mark)), gold)); assert.match(src('src/game/looktest.ts'), /makeFlyoff\(\{[^\n]*paint = earnedPaint\(c\?\.paint, mark\)/); assert.match(src('src/game/paintshop.ts'), /wearable\(p, open0, ownPaint\(mark\)\)/);
+});
