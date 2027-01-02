@@ -71,3 +71,7 @@ test('the paint shop wears what is open and only shows what is locked; the card 
   assert.match(card, /wear: \(code\) => \{ hooks\.wear!\(code\); tally\('flyoff-paint'\); repaint\(\); \}/); assert.match(src('src/game/looktest.ts'), /wear: \(code\) => firm\(\)\.paint\(code\)/);
   assert.doesNotMatch(shop, /pounds|£/, 'no look is for sale');
 });
+test('a change of body or paint is sent when the hand has rested, and at once when the window or the page closes', () => {
+  const s = src('src/game/flyoff.ts'); assert.match(s, /const REST = 5000;/); assert.match(s, /setTimeout\(sendRocket, REST\)/); assert.match(s, /sendWaiting = \(\) => \{ if \(soon\) sendRocket\(\); \}/);
+  for (const when of [/document\.addEventListener\('close', sendWaiting, true\)/, /visibilityState === 'hidden'\) sendWaiting\(\)/, /addEventListener\('pagehide', sendWaiting\)/]) assert.match(s, when); assert.match(s, /keepalive: sent\.length < 20_000/);
+});
