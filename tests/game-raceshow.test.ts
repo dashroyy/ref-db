@@ -71,3 +71,7 @@ test('the rocket on the card: a picture for every step, the noses get narrower, 
   for (const f of ['game/racecard.ts', 'game/flyoff.ts', 'game/flyoffscene.ts', 'game/rocketbody.ts', 'lib/game/raceshow.ts', 'lib/game/raceday.ts', 'lib/game/glossary.ts', 'pages/game/index.astro']) assert.doesNotMatch(src(f), /Play it safe|Go for it|Follow the leader|PLAN_KEYS|planOf\(|fo-plan|flyoff-plan|plan for (the|race) day/i, f);
   assert.match(src('game/flyoff.ts'), /tally\('flyoff-body'\)/); assert.match(src('game/flyoffscene.ts'), /makeRocket\(r\.mark, r\.name, r\.body \?\? PLAIN_BODY, r\.paint,/, 'in the film every rocket has its own body and its own paint');
 });
+
+test('no label of a rocket lies under the corner with the weather and the place', () => {
+  const s = src('game/flyoffscene.ts'); assert.match(s, /py - th < lid \+ 3/); assert.match(s, /px = Math\.max\(px, corner\.offsetLeft \+ corner\.offsetWidth \+ 4 \+ 0\.5 \* tw\)/);
+});
