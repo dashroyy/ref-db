@@ -278,7 +278,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
     /** The light of the sun or the moon, so many times what the hour gives: a camera that follows something far up at night is opened for it. `clear`: 0 to 1, how far what it lights has come out above the rain cloud, where the sun or the moon shines as in dry weather. 1 and 0 put it back. */
     sunlight(k: number, clear = 0) { sun.userData.full ??= sun.intensity; const q = hourly(), c = rains ? Math.min(1, Math.max(0, clear)) : 0; if (k === 1 && c <= 0) { sun.intensity = sun.userData.full; sun.color.set(q.c); delete sun.userData.full; } else { sun.intensity = sun.userData.full * k * (1 + c * (HOURS[hour].sun / q.sun - 1)); if (rains) sun.color.set(q.c).lerp(dryC.set(HOURS[hour].c), c); } },
     /** The floodlights open wide, so that they light the whole apron under them, or close to the stand again. */
-    flood(on: boolean) { for (const l of lamps) { if (on === (l.angle > 0.5)) continue; l.angle = on ? 1.02 : 0.36; l.penumbra = on ? 0.9 : 0.75; l.intensity *= on ? 2.2 : 1 / 2.2; } stir = 4; },
+    flood(on: boolean) { wood.clear(on); for (const l of lamps) { if (on === (l.angle > 0.5)) continue; l.angle = on ? 1.02 : 0.36; l.penumbra = on ? 0.9 : 0.75; l.intensity *= on ? 2.2 : 1 / 2.2; } stir = 4; },
     /** The light of this hour: where the sun or the moon stands, the colours of sunlit and shaded cloud, and 0 for night, 1 for dusk, 2 for day. */ get look() { return look; }, get hour() { return hour; }, /** The light of the sky at this hour, as the smoke takes it. */ sky: smoke.u.uSky.value as THREE.Vector3, /** The wind, m/s. */ wind, /** The paint and the steel of the range. */ materials: M,
   };
   return {

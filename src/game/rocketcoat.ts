@@ -1,6 +1,7 @@
 // The coat of a test rocket in the film of the weekly fly-off: its skin (rocketskin.ts) as materials, with the finish that its company has chosen: gloss, matt, metallic paint, or bare copper, chrome or gold.
 //
 //   makeCoat(mark, name, { body, paint, fine })   body, nose, tail and fins; repaint() when a font has come late; lit(...) what metal mirrors; dispose(). `paint`: the code of the paint; without one it is made from the logo. `fine`: dots round the body
+//   makeShine()   what metal mirrors on the pad at night
 import * as THREE from 'three';
 import type { Mark } from '../lib/game/mark.ts';
 import { PLAIN_BODY, type Body } from '../lib/game/raceday.ts';
@@ -11,6 +12,17 @@ import { COATS, METALS, plainFin, plainNose, shines, skinOf, type Look } from '.
 export { BODY_LONG } from './rocketskin.ts';
 
 const texture = (c: HTMLCanvasElement, data = false) => { const t = new THREE.CanvasTexture(c); if (!data) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+/** GAME: what bare metal mirrors on the pad at night: a dark wood and a dark sky, the apron in the light of the lamps, and the lamps themselves as tall soft boxes at both sides, because what stands upright mirrors only what is beside it. A picture all round, which the renderer makes soft for what is rough.
+ *  Without it gold is black at night: the surroundings of the range have only a sky in them. */
+export function makeShine(): THREE.Texture {
+  const W = 256, H = 128, d = new Uint16Array(4 * W * H), LAMPS: [side: number, wide: number, low: number, high: number, r: number, g: number, b: number][] = [[-50, 8, -35, 62, 5.2, 5.5, 6], [-104, 5, -20, 40, 1.5, 1.7, 2.1], [34, 4, -30, 30, 0.7, 0.72, 0.78], [72, 7, -30, 48, 3.9, 3.3, 2.5], [138, 6, -20, 40, 2.4, 2.6, 3], [-150, 6, -20, 40, 2, 2.2, 2.6]], soft = (v: number, a: number, b: number, e: number) => Math.max(0, Math.min(1, (v - a) / e)) * Math.max(0, Math.min(1, (b - v) / e));
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const turn = ((i + 0.5) / W - 0.5) * 2 * Math.PI, up = ((j + 0.5) / H - 0.5) * 180, side = (Math.atan2(Math.cos(turn), Math.sin(turn)) * 180) / Math.PI, line = Math.exp(-Math.abs(up) / 7), low = up < 0 ? 0.2 * Math.min(1, -up / 9) * (1 - 0.4 * Math.min(1, -up / 90)) : 0, c = [0.014 + 0.05 * line + low, 0.018 + 0.056 * line + 1.02 * low, 0.03 + 0.07 * line + 1.06 * low]; // side: 0 is where the camera stands, + to its right as it looks back
+    for (const [s, w, lo, hi, ...l] of LAMPS) { let off = Math.abs(side - s); off = Math.min(off, 360 - off); const k = Math.exp(-((off / w) ** 4)) * soft(up, lo, hi, 12); for (let n = 0; n < 3; n++) c[n] += k * l[n]; }
+    d.set([c[0], c[1], c[2], 1].map((v) => THREE.DataUtils.toHalfFloat(v)), 4 * (j * W + i)); // half floats: not every phone can smooth whole ones
+  }
+  const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; return t;
+}
 export function makeCoat(m: Mark, name: string, more: { body?: Body; paint?: string; fine?: number } = {}) {
   const paint = readPaint(more.paint, m), look: Look = { mark: m, name, paint, nose: NOSES[(more.body ?? PLAIN_BODY).nose].long }, wide = more.fine ?? 1024, finish = COATS[paint.finish], metal = METALS[paint.finish], shiny = shines(paint);
   const make = () => new THREE.MeshPhysicalMaterial({ roughness: finish.rough, metalness: finish.metal, clearcoat: finish.clear, clearcoatRoughness: finish.clearRough }), body = make(), nose = make(), tail = make(), fins = make(), all = [body, nose, tail, fins]; let held: THREE.Texture[] = [];
