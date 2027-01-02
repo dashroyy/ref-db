@@ -166,6 +166,7 @@ export function raceField(week: string, rows: readonly Row[], seed: string, prac
   const race = raceOf(week, rows.map((r) => ({ id: r.id, flight: r.flight, at: r.at, body: r.body ?? (r.rival || (practice && !r.own) ? bodyFrom(seed, r.id) : PLAIN_BODY) })), seed, practice), by = new Map(rows.map((r) => [r.id, r]));
   const all = ranked(race.rows.map(({ id, ...day }) => ({ ...by.get(id)!, ...day }))); all.forEach((r, i) => { if (r.stands && !practice) [r.place, r.paperPlace] = r.stands; else if (!practice && i && all[i - 1].stands) r.place = Math.max(r.place, all[i - 1].place); }); return { race, all }; // more companies than were sent: the service has counted them all
 }
-/** A seed: 128 random bits. In a real race it is the service that draws it, once; the page draws its own for practice, and for a final without a service. */
-export const newSeed = () => [...crypto.getRandomValues(new Uint8Array(16))].map((v) => v.toString(16).padStart(2, '0')).join('');
-export const isSeed = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
+/** A seed: 128 random bits after the letter b. In a real race it is the service that draws it, once; the page draws its own for practice, and for a final without a service.
+ *  The letter says that the race goes by the bodies. A page that was opened before them (2 January 2027) and is still open when the week ends flies other rules: it reads only a seed without the letter, so it waits to be loaded again and does not settle another race than everybody else. Whoever changes the rules of a race again takes another letter. */
+export const newSeed = () => 'b' + [...crypto.getRandomValues(new Uint8Array(16))].map((v) => v.toString(16).padStart(2, '0')).join('');
+export const isSeed = (v: unknown): v is string => typeof v === 'string' && /^b?[0-9a-f]{32}$/.test(v);
