@@ -16,6 +16,7 @@ import { barsUp, holdersOf } from './grid.ts';
 import { oneOf, setOf } from './nozzlepath.ts';
 import { pointsOf, sizesNow } from './handnozzle.ts';
 import { sizeOf } from './size.ts';
+import { frontShape } from './front.ts';
 import { boltsOf, frontPinsAt, overall, solidsOf, type Piece } from './outline.ts';
 import { wearIndex } from './erosion.ts';
 import { CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PROPELLANTS, SEALS, isGame, type Stock } from './stock.ts';
@@ -84,7 +85,7 @@ export function motorSection(d: MotorDesign, on = ''): { svg: string; box: [numb
     add(s.part, ` fill="${hex(colour[s.stuff] ?? 0x888888)}"`, mid.map((m) => poly(p.map(([x, v]): Pt => [x, m + v])) + poly(p.map(([x, v]): Pt => [x, m - v]))).join('') + holes); y = Math.max(y, ...mid.map((m) => Math.abs(m) + Math.max(...p.map((q) => q[1]))));
   }
   for (const h of holdersOf(d)) for (const [x0, x1, r0, r1] of barsUp(h)) add('grid', ` fill="${hex(colour.grid)}"`, [1, -1].map((s) => box(x0 * k, s * r0 * k, x1 * k, s * r1 * k)).join(''));
-  for (const b of boltsOf(d)) if (b.part === 'lock') add('lock', ` fill="${hex(colour.lock)}"`, [1, -1].map((g) => box(b.x * k, (g * b.pcd - b.dia / 2) * k, (b.x + b.length) * k, (g * b.pcd + b.dia / 2) * k)).join('')); const held = frontPinsAt(d); if (held) add('lock', ` fill="${hex(colour.lock)}"`, [1, -1].map((g) => box((held.x - held.dia / 2) * k, g * held.from * k, (held.x + held.dia / 2) * k, g * held.to * k)).join('')); // what holds a lid is no body of revolution
+  for (const b of boltsOf(d)) if (b.part === 'lock') add('lock', ` fill="${hex(colour.lock)}"`, [1, -1].map((g) => box(b.x * k, (g * b.pcd - b.dia / 2) * k, (b.x + b.length) * k, (g * b.pcd + b.dia / 2) * k)).join('')); const held = frontPinsAt(d); if (held) add('lock', ` fill="${hex(colour.lock)}"`, [1, -1].map((g) => box((held.x - held.dia / 2) * k, g * held.from * k, (held.x + held.dia / 2) * k, g * held.to * k)).join('')); const f = frontShape(d); if (f?.s.kind === 'thread') { const a = f.s.a, x1 = f.x * k - f.s.seal; add('lock', ` fill="${hex(colour.lock)}"`, [1, -1].map((g) => box(x1 - f.s.le, g * (a - 1.6 * k), x1, g * (a + 0.8 * k))).join('')); } // what holds a lid is no body of revolution
   y += 4 * k; return { svg: out.join(''), box: [o.head - 6 * k, -y, o.length + 12 * k, 2 * y] };
 }
 export const motorSvg = (d: MotorDesign, cls = 'side') => { const m = motorSection(d); return svg(m.box, m.svg, cls); };
@@ -95,8 +96,8 @@ export function sideBySide(all: MotorDesign[], one = true, wide = 4): { svg: str
   const cuts = all.map((d) => motorSection(d)), W = Math.max(...cuts.map((c) => c.box[2])), H = Math.max(...cuts.map((c) => c.box[3]));
   return cuts.map(({ svg: s, box: [x, y, w, t] }) => { const fill = Math.max(w, wide * t), common = Math.max(W, wide * H), v = one ? common : fill, tall = v / wide; return { svg: `<svg class="side" viewBox="${x + w - v} ${y - (tall - t) / 2} ${v} ${tall}" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">${s}</svg>`, times: common / v }; });
 }
-/** The front end of that cut, above the axis, as far as the charge; `close`: only the edge, where the end ring is. */
-function frontEnd(d: MotorDesign, close = false): string { const m = motorSection(d), k = sizeOf(d), x = -d.grainLength / 2; return close ? svg([x - 52 * k, -116 * k, 64 * k, 64 * k], m.svg) : svg([x - 100 * k, -124 * k, 128 * k, 128 * k], m.svg); }
+/** The front end of that cut, above the axis, as far as the charge; `close`: only the edge, where the end ring is, and with `joint` a little more, as far as shows what holds a lid: in the list the picture is as small as a thumb nail. */
+function frontEnd(d: MotorDesign, close = false, joint = false): string { const m = motorSection(d), k = sizeOf(d), x = -d.grainLength / 2; return joint ? svg([x - 62 * k, -119 * k, 82 * k, 82 * k], m.svg) : close ? svg([x - 52 * k, -116 * k, 64 * k, 64 * k], m.svg) : svg([x - 100 * k, -124 * k, 128 * k, 128 * k], m.svg); }
 /** The nozzle end of that cut, from the end of the charge on. `upper`: only above the axis, close by. */
 function tailEnd(d: MotorDesign, upper = false): string { const m = motorSection(d), k = sizeOf(d), x = d.grainLength / 2 - 20 * k, [x0, y0, w, h] = m.box, w1 = x0 + w - x, side = Math.max(w1, h); return upper ? svg([x + 36 * k, -128 * k, 62 * k, 62 * k], m.svg) : svg([x, y0 - (side - h) / 2, side, side], m.svg); }
 /** The end of the motor from behind: the case, and every throat and exit at its size and place. */
@@ -115,7 +116,7 @@ export function sketch(c: Choice, v: string, d: MotorDesign, was: MotorDesign): 
   const end = 0.98 * d.grainLength;
   if (c.key === 'port') return across(d); if (c.key === 'tips') return across(d, d.port.kind === 'star' ? undefined : end); if (c.key === 'zones') return along(d, true); if (c.key === 'grooves' || c.key === 'draft') return along(d); if (c.key === 'mount') return wedge(d);
   if (c.key === 'rear') { const r = d.caseOd / 2 + 2, w = d.caseOd * 1.08; return svg([-r, -r, 2 * r + w, 2 * r], section(d, 0.02 * d.grainLength) + section(d, end, w)); }
-  if (c.key === 'front' || c.key === 'lid' || c.key === 'plug') return frontEnd(d); if (c.key === 'endring') return frontEnd(d, true);
+  if (c.key === 'front') return frontEnd(d, false, true); if (c.key === 'lid' || c.key === 'plug') return frontEnd(d); if (c.key === 'endring') return frontEnd(d, true);
   if (c.key === 'nozzles') return behind(d); if (c.key === 'joint') return tailEnd(d, true); if (c.key === 'seat') return tailEnd(d); if (c.key === 'contour') { const { contour: _, profile: _p, ...plain } = d; return cones(d, v === 'cone' ? (was.contour || was.profile ? was : { ...d, contour: 0.8 }) : { ...plain, coneDeg: 15 }); }
   if (c.key === 'caseMat') { const s = CASE_METALS[v], w = (d.wall / sizeOf(d)) * 5; return svg([0, 0, 56, 56], `<path class="k-ins" d="M0 0h56v56H0z"/><path fill="${hex(s.color)}" d="M0 ${f1(28 - w / 2)}h56v${f1(w)}H0z"/>${s.look === 'wound' ? `<path class="k-weave" d="${Array.from({ length: 12 }, (_, i) => `M${-6 + i * 6} ${f1(28 + w / 2)}l${f1(w)} ${f1(-w)}`).join('')}"/>` : ''}`); }
   if (c.key === 'propellant') { const P = lawOf(c, v), X = (p: number) => 4 + (50 * Math.log(p)) / Math.log(20), Y = (r: number) => 52 - (46 * Math.log(r / 1.5)) / Math.log(30); /* both axes in logarithms, 1 to 20 MPa and 1.5 to 45 mm/s: a burn law is a straight line there, and its slope is the exponent */ return svg([0, 0, 56, 56], `<path class="k-axis" d="M4 2V52H56"/><path class="k-rate" d="M${Array.from({ length: 20 }, (_, i) => { const p = P.range[0] + ((P.range[1] - P.range[0]) * i) / 19; return `${f1(X(p))} ${f1(Y(P.a * p ** P.n))}`; }).join('L')}"/>`); }
