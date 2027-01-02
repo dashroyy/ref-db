@@ -36,7 +36,7 @@ export function partSign(v: Fins | Nose | Igniter): SVGElement {
 /** The drawing, in its own units: how wide it is, and how high at least (a higher one has more sky), the axis, the radius of the body, and the ground. */
 const W = 230, H = 380, X = 115, R = 20, GROUND_Y = 356, TURNS = 0.34;
 /** How far it has turned after so many s, rad: slowly while a side with the logo faces the eye, faster in between. */
-const turned = (t: number) => { const a = TURNS * t; return a - 0.42 * Math.sin(2 * a); };
+const turned = (t: number) => { const a = TURNS * t; return a - 0.47 * Math.sin(2 * a); };
 /** How the start looks: how high the rocket is over its plate at this moment, how long and wide the flame is, and how much smoke there is. */
 const STARTS: Record<Igniter, { lift: number; flame: number; wide: number; smoke: number }> = { gentle: { lift: 9, flame: 19, wide: 7, smoke: 0.5 }, standard: { lift: 20, flame: 36, wide: 9, smoke: 0.85 }, punchy: { lift: 38, flame: 66, wide: 12, smoke: 1.35 } };
 const share = (v: number) => Math.max(0, Math.min(1, v));
@@ -65,7 +65,7 @@ export function drawRocket() {
   const beat = (ms: number) => { if (!running) return; if (still || !e.isConnected || !seen || document.hidden) { running = false; return; } requestAnimationFrame(beat); if (ms - was < 30) return; const dt = Math.min(0.1, was ? (ms - was) / 1000 : 0.03); was = ms; clock += dt; // some thirty pictures a second are enough for a slow turn
     const to = goal(), q = 1 - Math.exp(-9 * dt), n = now as Record<string, number>; for (const [i, v] of Object.entries(to)) n[i] += (v - n[i]) * (i === 'flash' ? 1 - Math.exp(-4 * dt) : q); paint(); };
   const run = () => { if (still || running || !seen || document.hidden || !e.isConnected) return; running = true; was = 0; requestAnimationFrame(beat); };
-  const size = () => { const w = e.clientWidth, hh = e.clientHeight; if (!w || !hh) return; const d = Math.min(3, devicePixelRatio || 1), W_ = Math.round(w * d), H_ = Math.round(hh * d); if (e.width !== W_ || e.height !== H_) { e.width = W_; e.height = H_; k = Math.min(W_ / W, H_ / H); sky_ = H_ / k - H; ground(); paint(); } };
+  const size = () => { const w = e.clientWidth, hh = e.clientHeight; if (!w || !hh) return; const d = Math.min(3, devicePixelRatio || 1, 1400 / w, 2400 / hh), W_ = Math.round(w * d), H_ = Math.round(hh * d); if (e.width !== W_ || e.height !== H_) { e.width = W_; e.height = H_; k = Math.min(W_ / W, H_ / H); sky_ = H_ / k - H; ground(); paint(); } };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { size(); run(); }).observe(e); if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((q) => { seen = q[q.length - 1].isIntersecting; run(); }).observe(e); document.addEventListener('visibilitychange', () => { if (e.isConnected) run(); });
   return { node: e, /** What it shows from now on. A new part grows in its place; with less movement it is there at once, and nothing turns. */ set(b: Body, m: Mark, name: string, calm: boolean, code?: string) {
     const next = `${JSON.stringify(m)}|${name}|${code ?? ''}|${b.nose}`, other = b.fins !== body.fins, kick = b.igniter !== body.igniter; body = b; still = calm;
