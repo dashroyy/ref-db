@@ -125,3 +125,81 @@ export function closurePlate(ds: number, tp: number, nu: number, edge: 'ss' | 'f
   const s = edge === 'fixed' ? (3 * a * a) / (4 * tp * tp) : (3 * (3 + nu) * a * a) / (8 * tp * tp);
   return { key: 'plate', label: `Closure plate bending, ${edge === 'fixed' ? 'clamped edge' : 'simply supported'}`, part: 'closure', s, allow: { u: m.uts, y: m.yield } };
 }
+
+// ---- The front end: lids, the flat end in one piece, the bolts of a flange and the end ring. The design game uses the same functions.
+
+/** The thickness of a flat closure plate that just holds p (MPa) at a stress of `stress` (MPa): closurePlate() the other way round. A lid on a ring, a thread or pins can turn at its edge: 'ss'. */
+export const plateThickness = (p: number, ds: number, stress: number, nu: number, edge: 'ss' | 'fixed' = 'ss') => (ds / 2) * Math.sqrt(((edge === 'fixed' ? 6 : 3 * (3 + nu)) * p) / (8 * stress));
+
+/**
+ * A dished lid, half an ellipsoid that curves outwards: the membrane stress of its crown, or of its rim round the axis if that is larger (AFFDL Stress Analysis Manual, table 8-1), times DISH_RIM.
+ * depth: the height of the dish ÷ its radius; 0.5 is the usual 2:1 dish. DISH_RIM is an estimate of this site for the bending where the dish meets its rim: no source gives it.
+ */
+export const DISH_RIM = 1.25;
+export function dishedLid(ds: number, t: number, m: JointMaterial, depth = 0.5): Check {
+  return { key: 'dish', label: 'Dished lid', part: 'closure', s: (DISH_RIM * dishFactor(depth) * ds) / 2 / t, allow: { u: m.uts, y: m.yield } };
+}
+/** Stress of a dish ÷ (p·radius ÷ thickness): at the crown 1 ÷ (2·depth), round the rim 1 − 1 ÷ (2·depth²). */
+export const dishFactor = (depth: number) => Math.max(1 / (2 * depth), Math.abs(1 - 1 / (2 * depth * depth)));
+/** The thickness of a dished lid that just holds p at a stress of `stress`. */
+export const dishedThickness = (p: number, ds: number, stress: number, depth = 0.5) => (p * DISH_RIM * dishFactor(depth) * ds) / 2 / stress;
+
+/**
+ * A flat end in one piece with the case (KAPL-M-LD-5, equations 9 to 14, for a Poisson's ratio of 0.3): tc is the wall of the case at the corner, tp the plate. M is the bending moment that the two give each other at
+ * the corner, N·mm for each mm round, for 1 MPa. Three places: the case at the corner (bending and the pull along it), the centre of the plate, and its edge.
+ * Limits: a thin elastic wall, longer than 4·√(a·tc) at that thickness. The stress peak in the inside corner is not in it.
+ */
+export function flatEnd(j: { ds: number; tc: number; tp: number; mat: JointMaterial }) {
+  const { tc, tp } = j, a = j.ds / 2 + tc / 2, slim = a / tc, q = (tc / tp) ** 3, allow = { u: j.mat.uts, y: j.mat.yield };
+  const M = (a * tc * (0.257 + 0.247 * slim ** 1.5 * q)) / (1 + 1.98 * Math.sqrt(slim) * q), edge = (6 * M) / tp ** 2;
+  const checks: Check[] = [
+    { key: 'corner', label: 'Case at the corner, bending and pull', part: 'case', s: (6 * M) / tc ** 2 + a / (2 * tc), allow },
+    { key: 'centre', label: 'Flat end, centre', part: 'case', s: Math.abs(1.24 * (a / tp) ** 2 - edge), allow },
+    { key: 'edge', label: 'Flat end, edge', part: 'case', s: edge, allow },
+  ];
+  return { M, a, checks, runout: 4 * Math.sqrt(a * tc), valid: j.ds > 0 && tc > 0 && tp > 0 && slim > 1 };
+}
+/** The thickness of a flat end and of the case at its corner, both the same, that just holds p at a stress of `stress`. The lightest pair is within a few per cent of equal. */
+export function flatEndThickness(p: number, ds: number, stress: number) {
+  const most = (t: number) => p * Math.max(...flatEnd({ ds, tc: t, tp: t, mat: { uts: 1, yield: 1 } }).checks.map((c) => c.s));
+  let lo = 1e-4 * ds, hi = 0.45 * ds; for (let i = 0; i < 60; i++) { const t = (lo + hi) / 2; if (most(t) > stress) lo = t; else hi = t; }
+  return hi;
+}
+
+/**
+ * The bolts of a flange, n of stress area `area`, mm². The flange bends and prises the bolts, so each carries more than its share of the end load: `pry` times as much. A design review of one large bolted closure
+ * (TID/SNA-2094) needed 1.6 to 2.1 times the plain share after the flange was improved, and 2.7 times before. FLANGE_PRY is the lower end of that: for a first size only.
+ */
+export const FLANGE_PRY = 1.6;
+export function flangeBolts(j: { ds: number; n: number; area: number; boltMat: JointMaterial; pry?: number }): Check {
+  return { key: 'bolts', label: 'Flange bolts', part: 'bolt', s: ((j.pry ?? FLANGE_PRY) * endLoad(1, j.ds)) / (j.n * j.area), allow: { u: j.boltMat.uts, y: j.boltMat.yield } };
+}
+
+/** Where the extra metal of an end ring is: outside the case, inside it, or half on each side. */
+export type RingSide = 'outside' | 'inside' | 'both';
+/** The least length of the run-out from the ring to the thin wall ÷ the step that it has to climb on one face (for 'both', ÷ the whole rise). Finite elements of this site, for steel cases of 50 to 500 mm with a rise of 1.5% of the diameter. */
+export const RING_RUNOUT: Record<RingSide, number> = { outside: 3, inside: 5, both: 5 };
+export interface EndRing {
+  R: number; t: number; // bore radius and wall of the thin case, mm
+  side: RingSide; rise: number; L: number; runout: number; // the metal that the ring adds to the wall, its full length, and its run-out, mm
+  seal: number; // from the start of the full ring to the seal, mm: the pressure acts that far
+  E: number; nu: number; p: number; // MPa, –, MPa
+}
+/**
+ * An end ring and the thin case, each by hand: the case as a beam on an elastic foundation, the ring as a stiff body that can grow and turn. The lid pulls at the bore of the ring. A lid held there makes a turning couple if the
+ * middle of the thin wall is on another radius. The run-out counts as half of it ring and half of it wall, with a sharp step between: the real stress with a long run-out is lower.
+ * bend: the largest bending stress in the thin wall, along the axis; hoop, axial: its plain stresses; seal: how far the bore grows at the seal, mm; turn: how far the ring turns, rad; free: how far the thin case grows alone.
+ */
+export function endRing(q: EndRing) {
+  const { R, t, E, nu, p } = q, inner = q.side === 'outside' ? 0 : q.side === 'inside' ? 1 : 0.5, r0 = R - inner * q.rise, r1 = R + t + (1 - inner) * q.rise, rw = R + t / 2, rc = (r0 + r1) / 2;
+  const L = q.L + q.runout / 2, mid = L / 2, xs = q.seal + q.runout / 2, D = (E * t ** 3) / (12 * (1 - nu * nu)), b = ((3 * (1 - nu * nu)) / (rw * t) ** 2) ** 0.25, free = (p * R * rw * (1 - nu / 2)) / (E * t);
+  // the couple of the pulls along the axis about the middle of the ring: in the wall, at the lid, and of the gas on the step
+  const N = (p * R * R) / 2 / rc, lid = (p * r0 * r0) / 2 / rc, couple = N * (rw - rc) - lid * (r0 - rc) - (N - lid) * ((r0 + R) / 2 - rc), P = (p * xs * r0) / rc;
+  // the edge of the thin wall: w = free + a, slope = b(B − a); its force 2b³D(a + B) and moment 2b²DB act on the ring, which grows by u and turns by phi = b(a − B)
+  const k = E / (rc * rc), A = (r1 - r0) * L, I = ((r1 - r0) * L ** 3) / 12, f = 2 * b ** 3 * D;
+  const a11 = k * A * (1 + b * mid) + f, a12 = f - k * A * b * mid, c1 = P - k * A * free, a21 = k * I * b - f * mid, a22 = -k * I * b - f * mid - 2 * b * b * D, c2 = P * (xs / 2 - mid) + couple;
+  const det = a11 * a22 - a12 * a21, a = (c1 * a22 - a12 * c2) / det, B = (a11 * c2 - a21 * c1) / det, turn = b * (a - B);
+  let bend = 0; for (let s = 0; s < 6; s += 0.02) bend = Math.max(bend, ((12 * b * b * D * Math.exp(-s)) / t ** 2) * Math.abs(B * Math.cos(s) - a * Math.sin(s)));
+  const hoop = (p * R) / t, axial = hoop / 2;
+  return { bend, hoop, axial, along: bend + axial, turn, seal: free + a + turn * xs, free, zone: 2.4 * Math.sqrt(rw * t), least: RING_RUNOUT[q.side] * q.rise, valid: q.rise > 0 && q.L > 0 && q.runout >= 0 && q.seal > 0 && q.seal <= q.L && R > inner * q.rise && t > 0 };
+}
