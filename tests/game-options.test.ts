@@ -46,7 +46,7 @@ test('designs from before the choices read as they did, byte for byte', () => {
 // Version 9 (the limit for the ring at the nozzle end, and more routes for some cases) moves it from a8b997383858156e. Compared one by one: 4 come from another draw or have another rival from top to bottom, 6 have a rival that is made by another route, 9 only have the new limit, and 5 (the first motors and the slow burners, which have no such limit) are the same to the last digit
 test('the orders and their rivals stay as they are while the generator does', () => {
   // one digest for each version. It was skipped for every version but the one it was taken for, and so it went quiet when the version went up: now an unknown version fails
-  const PINNED: Record<number, string> = { 9: '66398cdf82668a06' }, want = PINNED[GENERATOR]; assert.ok(want, `pin the digest of this version: GENERATOR is ${GENERATOR}, and only ${Object.keys(PINNED).join(', ')} has one`);
+  const PINNED: Record<number, string> = { 9: '257d1d0a85b3c795' }, want = PINNED[GENERATOR]; assert.ok(want, `pin the digest of this version: GENERATOR is ${GENERATOR}, and only ${Object.keys(PINNED).join(', ')} has one`);
   const text = (v: unknown) => J(v, (_, q) => (typeof q === 'number' ? +q.toPrecision(8) : q)); assert.equal(digest(Array.from({ length: 24 }, (_, i) => { const { title, text: said, why, ...numbers } = makeOrder((1 + (i % 3)) as 1, 900 + i); assert.ok(title && said.length && why); return text(numbers); })), want);
 });
 

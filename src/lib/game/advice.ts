@@ -167,7 +167,7 @@ export function adviceFor(d: MotorDesign, o: Order, key: string, late?: () => bo
 /** The longest that a search may take, ms. On a slow machine it then ends with what it has found. */
 export const LONGEST = 7500;
 /** And the search for sizes that go together, ms. It runs beside an answer that stands already. */
-const LONGEST_BOTH = 20_000;
+const LONGEST_BOTH = 40_000;
 /** Is there a row that is enough, costs no other line and is not dear? Then nobody needs two. A motor that bursts has another line to put right first. */
 export const needsBoth = (f: Found) => f.done && !f.burst && !f.list.some((a) => !a.breaks.length && !a.worse.length && !a.dear);
 /** The search with pauses, for a worker and for the page: `slice` ms of work, and then a rest of `rest` ms. `tell` gets the first answer and the last one. `wanted` is asked after each rest. */
@@ -201,7 +201,7 @@ export function wayOf(d: MotorDesign, a: Advice): Way {
 }
 /** The sizes of a fit in a few words, for its key, each as its row writes it: “Charge length 945 → 960 mm, throat 52.0 → 54.3 mm with the exit in step”. */
 export function bothSays(d: MotorDesign, f: Pick<BothFit, 'rows' | 'design'>): string {
-  return f.rows.map(({ size, from, to, choice }, i) => { const a = rowsOf(size, d)[0] ?? rowsOf(size, f.design)[0], b = rowsOf(size, f.design)[0]; if (choice) return `${i ? `${a.label[0].toLowerCase()}${a.label.slice(1)}` : a.label}: ${b.now}`; const w = size === 'rear.share' ? 'Length of the port at the nozzle end' : (a?.label ?? size), same = a?.now === b?.now /* a step that the row does not show */, is = !a || same ? `${+from.toFixed(2)}` : a.now, unit = is.replace(/^[\d.,−\s]+/, ''); return `${i ? `${w[0].toLowerCase()}${w.slice(1)}` : w} ${(unit ? is.slice(0, -unit.length) : is).trim()} → ${!b || same ? +to.toFixed(2) : b.now}${size === 'nozzle' ? ' with the exit in step' : size === 'cover' ? ' and the rest of it in step' : ''}`; }).join(', ');
+  return f.rows.map(({ size, from, to, choice }, i) => { const a = rowsOf(size, d)[0] ?? rowsOf(size, f.design)[0], b = rowsOf(size, f.design)[0]; if (choice) return b.now.startsWith(a.label) ? b.now : `${i ? `${a.label[0].toLowerCase()}${a.label.slice(1)}` : a.label}: ${b.now}`; const w = size === 'rear.share' ? 'Length of the port at the nozzle end' : (a?.label ?? size), same = a?.now === b?.now /* a step that the row does not show */, is = !a || same ? `${+from.toFixed(2)}` : a.now, unit = is.replace(/^[\d.,−\s]+/, ''); return `${i ? `${w[0].toLowerCase()}${w.slice(1)}` : w} ${(unit ? is.slice(0, -unit.length) : is).trim()} → ${!b || same ? +to.toFixed(2) : b.now}${size === 'nozzle' ? ' with the exit in step' : size === 'cover' ? ' and the rest of it in step' : ''}`; }).join(', ');
 }
 /** How much of the gap to the line a change closes, in words: no number, because the page never says how far to go. */
 const closes = (left: number) => (left < 0.35 ? 'most of the gap' : left < 0.6 ? 'about half of the gap' : 'a part of the gap');
