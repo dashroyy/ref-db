@@ -213,7 +213,7 @@ test('old logos are unchanged: every logo without one of the new things draws ex
 });
 
 test('whoever sends a motor reads first what is sent and who sees it: the table, the fly-off and the community', () => {
-  assert.match(src('game/flyoff.ts'), /on && checked\?\.fits && !same \? \[h\('p', \{ className: 'hint' \}, 'If you enter, this motor and the name and the logo of your company are sent to the server of the fly-off, with your plan for race day\. .* and your plan only after the race\./);
+  assert.match(src('game/flyoff.ts'), /on && checked\?\.fits && !same \? \[h\('p', \{ className: 'hint' \}, 'If you enter, this motor and the name and the logo of your company are sent to the server of the fly-off, with the body and the paint of your rocket\. .* and the body only after the race\./);
   assert.match(src('game/league.ts'), /If you join, the name and the logo of your company and the motors that you deliver for these contracts are sent/);
   const said = src('game/community.ts'); assert.match(said, /'What is sent: '/); assert.match(said, /A random key of this browser goes with them/); // shareBody() sends the key
 });
