@@ -15,11 +15,11 @@ const ROCKET = (x: number, y: number) => `M${x} ${y}q-3 4-3 8v10h6v-10q0-4-3-8zM
 /** How race day works, in three pictures with a line each. */
 const HOW: [() => SVGElement, string][] = [
   [() => pic('M6 32h36', 'M9 32V18h8v14zM20 32V8h8v24zM31 32V14h8v18z'), 'Your motor decides the most. Its height on paper is where you start from.'],
-  [() => pic(`${ROCKET(18, 8)}M28 12h11q4 0 4-3.500t-3.500-3.500M28 18h14M28 24h9q3 0 3 3t-3 3`), 'On the way up things happen: a gust, warm air, a sticky rail. Rockets pass each other.'],
+  [() => pic(`${ROCKET(18, 8)}M28 12h11q4 0 4-3.500t-3.500-3.500M28 18h14M28 24h9q3 0 3 3t-3 3`), 'On the way up things happen: a gust, warm air, a jerk on the rail. Rockets pass each other.'],
   [() => pic('M9 30v-5M22 30V19M36 30V12', 'M9 20l3.500 6h-7zM22 12l5 8H17zM36 2l7 11H29z'), 'The shape of your rocket says how much of that counts for you.'],
 ];
 /** The three meters beside the drawing: what each one is, and in a few words what it says. */
-const METERS: [key: 'slip' | 'steady' | 'start', name: string, says: string][] = [['slip', 'Height', 'slips through the air'], ['steady', 'Steadiness', 'in knocks and side wind'], ['start', 'Start', 'quick off the rail']];
+const METERS: [key: 'slip' | 'steady' | 'start', name: string, says: string][] = [['slip', 'Height', 'on a calm day'], ['steady', 'Steadiness', 'in knocks and side gusts'], ['start', 'Start', 'off the rail before the wind']];
 /** What the section shows. `entered`: a motor is entered. `calm`: less movement is set. */
 export interface RaceNow { body: Body; entered: boolean; name: string; mark: Mark; calm: boolean }
 /** `pick`: another body was chosen. `paint`: fills the panel of the key "Paint" once, when it is opened first; without it there are no keys for it, and only the shape is there. */
