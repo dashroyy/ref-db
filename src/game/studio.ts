@@ -285,6 +285,7 @@ export function makeStudio(first: MotorDesign, shared: Materials, env: THREE.Tex
     frontAround(): V3[] {
       const q = frontShape(design), k = sizeOf(design), m = middle(), o = overall(design).head / 1000, w = caseWall(design); let x0 = o, x1 = ((w.bx + 30) * k) / 1000, r0 = 0, r1 = (1.5 * w.head.seat * k) / 1000;
       if (q) { const lid = !!q.lid, front = Math.min(q.end, q.held?.kind === 'bolts' ? q.held.x - 1.2 * q.held.dia : q.end, q.s.flat ? q.x - q.s.t / k : q.end); x0 = (front * k) / 1000; x1 = (Math.max(...(q.lining ?? q.coat.inner.slice(0, 2)).map((p) => p[0]), q.from) * k) / 1000; r1 = (q.wide * k) / 1000 + (q.held?.kind === 'bolts' ? 0.002 * k : 0); r0 = ((lid ? q.s.a / k - 26 : q.s.a / k - 34) * k) / 1000; }
+      if (!section) return [x0, x1].flatMap((x) => ([[1, 0], [0, 1], [-1, 0], [0, -1]] as const).map(([y, z]): V3 => [-0.0155 + fitTo * (x - m), fitTo * y * r1, fitTo * z * r1])); // not cut open: the whole face
       const grow = Math.max(0, 0.06 / fitTo - (r1 - r0)); r0 -= grow; x0 -= 0.2 * grow; x1 += 0.6 * grow; return [x0, x1].flatMap((x) => [r0, r1].map((r): V3 => [-0.0155 + fitTo * (x - m), fitTo * r, 0])); // never nearer than the camera may come
     },
     get tones() { return { insert: cutTone(M.graphite), cone: cutTone(M.cone) }; },
