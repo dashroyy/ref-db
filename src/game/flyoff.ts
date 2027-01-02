@@ -28,7 +28,7 @@ import { raceBox } from './racecard.ts';
 export interface FlyHooks {
   service: string; /** The company of this browser: its name, '' while it has none, and its logo. */ company(): { name: string; mark: Mark }; /** The window for the name and the logo. `then`: when it has closed. */ found(then: () => void): void; logo(m: Mark, size: number): Node;
   /** The motor on the bench. */ bench(): MotorDesign; /** Puts a motor on the bench of the sandbox, with a line that says what it is. */ open(d: MotorDesign, say: string): void; /** The key of the company on the weekly table, if it has joined: there its name is its own. */ table(): string;
-  /** Fewer puffs and clouds: the picture is on Low, or this is a phone. */ low(): boolean; /** Less movement is set. */ calm(): boolean; /** The sound of the game for the film, with the jet of a motor (the player's own; without one, the motor on the bench). `calm`: less movement is set, and only the podium is heard. */ sound?(d: MotorDesign | null, calm: boolean): ShowSound | undefined; /** Opens the board at the contracts. */ board(): void; now?(): number; /** The card of the bench is drawn again: what the fly-off says there has changed. */ again?(): void; /** The motor in the sandbox, if the sandbox is what the bench shows now. */ inSandbox?(): MotorDesign | null; /** Shows the bench: every window closed, on the Design page. */ show?(): void; /** The range of the game, for the cut scene to be filmed at. */ stage?(): RangeStage | null;
+  /** Fewer puffs and clouds: the picture is on Low, or this is a phone. */ low(): boolean; /** Less movement is set. */ calm(): boolean; /** The sound of the game for the film, with the jet of a motor (the player's own; without one, the motor on the bench). `calm`: less movement is set, and only the podium is heard. */ sound?(d: MotorDesign | null, calm: boolean): ShowSound | undefined; /** Opens the board at the contracts. */ board(): void; now?(): number; /** The card of the bench is drawn again: what the fly-off says there has changed. */ again?(): void; /** A final has brought its prize: the money in hand is written anew. */ paid?(): void; /** The motor in the sandbox, if the sandbox is what the bench shows now. */ inSandbox?(): MotorDesign | null; /** Shows the bench: every window closed, on the Design page. */ show?(): void; /** The range of the game, for the cut scene to be filmed at. */ stage?(): RangeStage | null;
 }
 /** Why something was not done, in words that can be shown. `shut`: the service is an older one, without the fly-off. `never`: it will not be taken later either. `looks`: it is the name or the logo. */
 type No = Error & { shut?: boolean; never?: boolean; looks?: boolean };
@@ -113,7 +113,7 @@ export function makeFlyoff(hooks: FlyHooks) {
   /** What a place in a final has brought, for the foot of its ranking. */
   const rewardNodes = (f: Final): Node[] => {
     const r = rewardOf(f.place), won = AWARDS.filter((a) => a.key === 'flown' || (f.place <= 3 && a.key === 'podium') || (f.place === 1 && a.key === 'champion'));
-    return [h('div', { className: 'fo-reward' }, h('div', { className: 'fo-patches' }, ...won.map((a) => patch(a, true, 58))), h('div', {}, h('b', {}, `You finished ${nth(f.place)} of ${f.of}, at ${metres(f.top)}.`), h('span', {}, r.prize ? `Prize money: ${pounds(r.prize)}, in your accounts. ` : '', r.opens.length ? `New in the logo maker: ${r.opens.map((q) => q.name.toLowerCase()).join(', ')}.` : f.place > 3 ? `The first three win ${pounds(PRIZES[2])} or more, and new colours for the logo.` : '')))];
+    return [h('div', { className: 'fo-reward' }, h('div', { className: 'fo-patches' }, ...won.map((a) => patch(a, true, 58))), h('div', {}, h('b', {}, `You finished ${nth(f.place)} of ${f.of}, at ${metres(f.top).replace(' ', '\u00a0')}.`), h('span', {}, r.prize ? `Prize money: ${pounds(r.prize)}, in your accounts. ` : '', r.opens.length ? `New in the logo maker: ${r.opens.map((q) => q.name.toLowerCase()).join(', ')}.` : f.place > 3 ? `The first three win ${pounds(PRIZES[2])} or more, and new colours for the logo.` : '')))];
   };
   /** The field as it stands, with the player's own motor in it. */
   const watchNow = async () => {
@@ -144,7 +144,7 @@ export function makeFlyoff(hooks: FlyHooks) {
     const week = owed(store(), now()), e = store().entry; if (!week || !e || settling) return; settling = true;
     try { const c = await companies(week, e.code, e.at, true); if (!c.reached && mayHave(e)) return; /* the service has the entry, and cannot be asked now: later */ if (!c.final) return;
       const seed = !hasRace(week) ? undefined : c.seed ?? (c.reached && on && !shut ? undefined : newSeed()); // the service has drawn the luck for everybody; without one, this browser does, once: what is settled stays
-      await new Promise<void>((done) => fieldNow(week, c.rows, (paper) => { const all = seed ? raceField(week, paper, seed).all : paper, next = settle(store(), week, all, now(), seed, c.count); if (next !== mem) { keep(next); listing = null; note(next.finals.find((f) => f.week === week)!); paint(); } done(); })); } finally { settling = false; }
+      await new Promise<void>((done) => fieldNow(week, c.rows, (paper) => { const all = seed ? raceField(week, paper, seed).all : paper, next = settle(store(), week, all, now(), seed, c.count); if (next !== mem) { keep(next); listing = null; note(next.finals.find((f) => f.week === week)!); paint(); hooks.paid?.(); } done(); })); } finally { settling = false; }
   };
   /** A small notice in the corner of the page: the fly-off of last week is over. It stays until the player has watched the final, or has closed it. */
   let noteBox: HTMLElement | null = null; const dropNote = () => { noteBox?.remove(); noteBox = null; };
@@ -238,7 +238,7 @@ export function makeFlyoff(hooks: FlyHooks) {
   const fillCareer = (box: HTMLElement) => {
     const all = store().finals; box.replaceChildren(h('h3', {}, 'Weekly fly-offs'), all.length ? h('ul', { className: 'fo-past' }, ...all.map((f) => h('li', {}, h('b', { className: 'n' }, nth(f.place)), h('div', {}, h('b', {}, `${classOf(f.week).od} mm class, ${sayWeek(f.week)}`), h('small', {}, `Of ${f.of} rockets, at ${metres(f.top)}${f.prize ? `. Prize money ${pounds(f.prize)}` : ''}`)), ...(f.rows.length ? [h('button', { type: 'button', textContent: 'Watch', 'aria-label': `Watch the final of ${sayWeek(f.week)}`, onclick: () => watchFinal(f) })] : [h('span', {})])))) : h('p', { className: 'hint' }, 'None yet. Enter a motor in the weekly fly-off on the Contracts page, and its final stands here on Monday.'));
   };
-  if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === FLYOFF_KEY) paint(); });
+  if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === FLYOFF_KEY) { paint(); hooks.paid?.(); } });
 
   return {
     /** The card for the Contracts board. It brings itself up to date while it is on the page. */

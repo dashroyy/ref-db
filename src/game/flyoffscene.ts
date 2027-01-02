@@ -16,6 +16,7 @@ import { BLACK, WHITE, contrast, paintsOf, type Mark } from '../lib/game/mark.ts
 import type { MotorDesign } from '../lib/game/motor.ts';
 import { h, svg } from './dom.ts';
 import { SKY } from './racecard.ts';
+import { phone } from './size.ts';
 import { windsock } from './windsock.ts';
 import { paintName } from './livery.ts';
 import { fontsFor, paintLogo, ready } from './logo.ts';
@@ -146,7 +147,7 @@ export function showFlyoff(o: ShowHooks) {
   const clock = h('span', { className: 'n' }), lead = h('span', { className: 'n' }), pause = h('button', { type: 'button', textContent: 'Pause', onclick: () => setPlaying(!playing) }), skip = h('button', { type: 'button', textContent: 'Skip', onclick: () => seek(TOTAL) }), shut = h('button', { type: 'button', className: 'quiet', textContent: 'Close', onclick: () => close() });
   const head = h('div', { className: 'fo-head' }, h('div', {}, h('b', {}, o.title), h('small', {}, o.sub)), h('div', { className: 'fo-read' }, clock, lead), h('div', { className: 'fo-keys' }, pause, skip, shut)), winner = h('div', { className: 'fo-winner', hidden: true }), said = h('p', { className: 'sr', role: 'status' });
   const cells = rows.map((r) => h('li', { className: r.own ? 'own' : '' }, o.logo(r.mark, 24), h('b', {}, h('bdi', {}, short(r.name, 20))), h('span', { className: 'n' }, '0 m'))), strip = h('ol', { className: 'fo-strip', 'aria-label': 'Who is still flying' }, ...order.map((i) => cells[i]));
-  const labels = rows.map((r) => h('div', { className: `fo-tag${r.own ? ' own' : ''}` }, h('b', {}, h('bdi', {}, r.own ? `${short(r.name, 16)} · you` : short(r.name, 16))), h('span', { className: 'n' }, ''))); tags.append(...labels);
+  const labels = rows.map((r) => h('div', { className: `fo-tag${r.own ? ' own' : ''}` }, h('b', {}, h('bdi', {}, r.own ? (phone() ? 'You' : `${short(r.name, 16)} · you`) : short(r.name, 16))), h('span', { className: 'n' }, ''))); tags.append(...labels);
   // race day: what happened, as captions at the names; who passes whom; the weather and the player's place in a corner
   const day = o.day ?? null, own = rows.findIndex((r) => r.own), caps: Caption[] = day ? captionsOf(rows, plan, own) : [], passes = day ? passesOf(rows, plan, own) : [], capOf = (i: number) => caps.find((c) => c.row === i && tau >= c.at && tau < c.to), signs = labels.map(() => h('em', { className: 'fo-cap', hidden: true })); if (day) labels.forEach((q, i) => q.prepend(signs[i]));
   const mine = { what: h('small', {}, ''), place: h('b', { className: 'n' }, ''), of: h('span', {}, '') }, corner = h('div', { className: 'fo-day', hidden: !day }, ...(day ? [...(day.practice ? [h('span', { className: 'fo-prac' }, 'Practice')] : []), h('span', { className: 'fo-air' }, windsock(day.weather), SKY[day.weather]), ...(own >= 0 ? [h('div', { className: 'mine' }, mine.what, mine.place, mine.of)] : [])] : [])), passing = h('div', { className: 'fo-pass', hidden: true, 'aria-hidden': 'true' });
