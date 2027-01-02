@@ -13,3 +13,5 @@ export const WOUND: MotorDesign = {
   ...SANDBOX, ...setMetal(LOOK_MOTOR, 'carbon'), propellant: 'b', insert: 'tungsten', wall: 2.45, insulation: 0.9, grainLength: 630,
   port: { kind: 'slots', slots: 9, coreD: 70, slotW: 10.5, slotD: 106 }, throatD: 29.8, exitD: 125.7, coneDeg: 10, bolts: { n: 24, size: 10, cls: '10.9' },
 };
+/** One charge shape from end to end where the ninth contract asks for a strong start: its draft until version 9. No single change is enough, and two together come near. */
+export const ONE_SHAPE: MotorDesign = {"caseOd":260,"wall":1.25,"uts":1520,"jointEff":0.9,"caseRho":7850,"insulation":4.5,"grainLength":1205,"port":{"kind":"star","points":6,"tipD":169,"valleyD":88},"throatD":58.8,"exitD":205.5,"coneDeg":15,"dome":0.5,"joint":"flange","bolts":{"n":24,"size":8,"cls":"10.9"},"insul":"epdm","insert":"graphite","coneMat":"cphen","closureMat":"al","propellant":"a","caseMat":"d6ac","make":{"route":"weld","look":"rt","proof":0,"charge":"none"},"endInsulation":7.8,"segments":1,"ends":0};

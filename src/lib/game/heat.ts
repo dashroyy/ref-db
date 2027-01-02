@@ -59,6 +59,8 @@ export const caseSends = (d: MotorDesign) => surfaceOf(d, 'case').fresh.camera;
 /** The same share for the outside of any part, once it has been at `top` °C: for the heat after the burn in the strain view (plastic.ts), which must not read the surfaces itself. */
 export const sendsOf = (d: MotorDesign, part: Parameters<typeof surfaceOf>[1]) => { const s = surfaceOf(d, part); return (top: number): number => shareOf(s, 'camera', top); };
 export const sends = (s: Surface) => { let top = -273; return (T: number) => shareOf(s, 'camera', (top = Math.max(top, T))); };
+/** The same of a part of a motor, for a model that follows it through a burn. */
+export const emitsOf = (d: MotorDesign, part: Parameters<typeof surfaceOf>[1]) => sends(surfaceOf(d, part));
 
 type Gas = Pick<Propellant, 'gamma' | 'cStar' | 'tFlame'>;
 export { gasConstant };

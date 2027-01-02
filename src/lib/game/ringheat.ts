@@ -1,13 +1,12 @@
 // The heat that the nozzle and the aft closure store in the burn and send into the end of the case afterwards. bondOf (heat.ts) has the end of the case behind its own insulation alone; this is the part that comes the other way.
-// Checked against an independent program for the whole joint in two dimensions (ringheat.test): it gives the hottest place of the case beyond the charge within about 15 °C. Pure: no DOM.
+// Checked against an independent program for the whole joint in two dimensions (ringheat.test): over 133 motors below 260 °C the hottest place of the case beyond the charge is 12 °C off (rms), from 24 °C too cold to 42 °C too hot. Above 260 °C it reads hotter than that program, by up to 118 °C. Pure: no DOM.
 //
 //   ringOf(d, f, line)   the hottest that the ring at the end of the case gets, and when. `line`: the end of the case behind its insulation, out of bondOf. `keep`: gets the ring moment by moment, for a picture
-import { COOL, H_AIR, STATIONS, gasIn, intoMetal, sends, steps, type Spot } from './heat.ts';
+import { COOL, H_AIR, STATIONS, emitsOf, gasIn, intoMetal, steps, type Spot } from './heat.ts';
 import { caseRi, closureOf, metalOf, type Firing, type MotorDesign } from './motor.ts';
 import type { Pt } from './nozzlepath.ts';
 import { jointOf } from './nozzleset.ts';
 import { nozzlePath, nozzleStations, solidsOf, volumeOfPiece } from './outline.ts';
-import { surfaceOf } from './radiate.ts';
 import { sizeOf } from './size.ts';
 
 /**
@@ -22,7 +21,7 @@ export interface Ring { peak: number; when: number; end: number } // °C, s from
 function before(o: Pt[], x: number): Pt[] { const out: Pt[] = []; o.forEach((a, i) => { const b = o[(i + 1) % o.length]; if (a[0] <= x) out.push(a); if (a[0] <= x !== b[0] <= x) out.push([x, a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1])]); }); return out; }
 
 export function ringOf(d: MotorDesign, f: Firing, line: Pick<Spot, 'peak' | 'when'>, keep?: [s: number, T: number][]): Ring {
-  const k = sizeOf(d), walls = nozzleStations(d), { path, exitX } = nozzlePath(d), step = (exitX - path[0][0]) / (STATIONS - 1), gas = gasIn(d, f), metal = metalOf(d), stuff = closureOf(d).heat, top = (d.caseOd / 2 + jointOf(d).fw * k) / 1000, emits = sends(surfaceOf(d, 'closure'));
+  const k = sizeOf(d), walls = nozzleStations(d), { path, exitX } = nozzlePath(d), step = (exitX - path[0][0]) / (STATIONS - 1), gas = gasIn(d, f), metal = metalOf(d), stuff = closureOf(d).heat, top = (d.caseOd / 2 + jointOf(d).fw * k) / 1000, emits = emitsOf(d, 'closure');
   // the walls with metal behind them: in front of the insert, the insert, and the cone. A blast tube is one of the first kind, with thin metal
   const held = walls.map((_, i) => i).filter((i) => walls[i].layers.length > 1), insert = held.filter((i) => walls[i].layers.length > 2), thin = d.tubeL ? walls.findIndex((q, i) => i < insert[0] && q.layers[1].t < 0.6 * walls[0].layers[1].t) : -1, tube = thin > 0;
   const groups = tube ? [held.filter((i) => i < thin)] : [held.filter((i) => i < insert[0]), insert, held.filter((i) => i > insert[insert.length - 1])], cut = tube ? (path[0][0] + (thin - 0.5) * step) / k : Infinity;
