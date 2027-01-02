@@ -47,6 +47,10 @@ test('the way of a first contract, one deed after the other', () => {
   assert.equal(step({ ...met, tab: 'fire', call: 'locked', gone: 'held' }), 'deliver #verdict .main'); assert.equal(step({ ...met, tab: 'fire', batch: 'taken' }), 'null #b-next'); assert.equal(pathOf(at({ ...met, batch: 'taken' })).done.length, STEPS.length);
 });
 
+test('the range was left while the first motor burned: the strip asks for the key that is there, and not for the batch, whose key is hidden until the firing was seen', () => {
+  const on = (o: Partial<Here>) => pathOf(at({ read: true, missed: [], made: true, call: 'locked', nth: 2, left: true, ...o })), fire = on({ tab: 'fire' }); assert.equal(fire.step, 'fire'); assert.deepEqual(fire.at, ['#b-fire']); assert.doesNotMatch(fire.say, /[Dd]eliver/);
+  const bench = on({}); assert.equal(bench.step, 'fire'); assert.deepEqual(bench.at, pathOf(at({ read: true, missed: [], made: true, call: 'locked', nth: 2 })).at); assert.equal(on({ tab: 'fire', gone: 'burning' }).say, pathOf(at({ tab: 'fire', read: true, missed: [], call: 'locked', gone: 'burning' })).say);
+});
 test('with the call locked the strip sends a motor to the batch, and says so when the rival is ahead on paper', () => {
   const on = (o: Partial<Here>) => pathOf(at({ read: true, missed: [], made: true, call: 'locked', nth: 2, ...o }));
   const behind = on({ bid: { points: 23.2, rival: 45, most: 'mass' } }), ahead = on({ bid: { points: 61, rival: 45, most: 'mass' } });
