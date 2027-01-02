@@ -300,7 +300,7 @@ function sized(d: MotorDesign, key: string, v: number, sandbox: boolean, steady:
   if (key.startsWith('profile.')) return tidy({ ...d, profile: { ...d.profile!, [key.slice(8)]: x } });
   if (key.startsWith('pins.')) { const { n, size } = pinsOf(d); return tidy({ ...d, pins: { n, size, [key.slice(5)]: x } }); }
   if (key.startsWith('front.')) { const k = key.slice(6) as (typeof FRONT_SIZES)[number], f = { ...d.front! }; delete f[k]; const auto = getField({ ...d, front: f }, key); return tidy({ ...d, front: Math.abs(x - auto) < 0.51 * gridOf(fieldOf(key), d) ? f : { ...f, [k]: x } }); } // the size that is worked out anyway: the same, and it goes with the motor from then on
-  if (key === 'plug.hole') return tidy({ ...d, plug: { hole: x } });
+  if (key === 'plug.hole') { const e = tidy({ ...d, plug: { hole: x } }); if (!d.plug && e.plug?.hole === undefined) delete e.plug; return e; } // the usual hole again, in a motor whose port has no size of its own
   if (key === 'insertT') { const { insertT: _, ...rest } = d; return x < 1 ? { ...rest, insertT: x } : rest; } // the usual one is a motor without the choice
   if (key === 'aftInsulation') { const { aftInsulation: _, ...rest } = d; return Math.abs(x - endInsulOf(d)) < 0.51 * gridOf(f, d) ? rest : { ...rest, aftInsulation: x }; } // as thick as at the ends: the same, and it goes with them from then on
   if (!f.port) return tidy({ ...d, [key]: x });
