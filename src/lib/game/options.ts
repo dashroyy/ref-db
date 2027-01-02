@@ -68,10 +68,10 @@ const nozzles = (n: number, why: string, price: string): Option => ({ v: String(
 
 const GROUPS: Record<Family, string> = { steel: 'Steels', ss: 'Steels', ti: 'Titanium', al: 'Aluminium and magnesium', mg: 'Aluminium and magnesium', ni: 'Nickel', wound: 'Wound fibre' };
 /** Another front on the motor. The sizes go, because they belong to the kind; the shape of a lid and the side of its ring stay where the new kind has them. */
-const fronted = (d: MotorDesign, kind: FrontKind): MotorDesign => tidy({ ...d, front: { kind, ...(d.front?.lid ? { lid: d.front.lid } : {}), ...(d.front?.ring ? { ring: d.front.ring } : {}) } }), onFront = (d: MotorDesign, key: 'lid' | 'ring', v: string | undefined): MotorDesign => { const { [key]: _, ...f } = d.front!; return tidy({ ...d, front: { ...f, ...(v ? { [key]: v } : {}) } as Front }); };
+const fronted = (d: MotorDesign, kind: FrontKind): MotorDesign => tidy({ ...d, front: { kind, ...(d.front?.lid ? { lid: d.front.lid } : {}), ...(d.front?.ring ? { ring: d.front.ring } : {}) } }), onFront = (d: MotorDesign, key: 'lid' | 'ring', v: string | undefined): MotorDesign => { if (!d.front) return d; const { [key]: _, ...f } = d.front; return tidy({ ...d, front: { ...f, ...(v ? { [key]: v } : {}) } as Front }); };
 const TABLE: Choice[] = [
   {
-    key: 'front', part: 'plug', label: 'Front end', ask: 'What closes the front of the case?', page: 'motor/closures', look: 'stock', fit: 'strength', now: (d) => d.front?.kind ?? 'dome', set: (d, v) => (v === 'dome' ? tidy(without(d, 'front')) : fronted(d, v as FrontKind)),
+    key: 'front', part: 'plug', label: 'Front end', ask: 'What closes the front of the case?', page: 'motor/closures', look: 'contour', fit: 'strength', now: (d) => d.front?.kind ?? 'dome', set: (d, v) => (v === 'dome' ? tidy(without(d, 'front')) : fronted(d, v as FrontKind)),
     options: [{ v: 'dome', name: 'Closed dome', short: '', why: 'No joint, so nothing to come loose. The lightest at every size.', price: 'Shut for good: everything goes in at the back. Long.' },
       { v: 'flat', name: 'Flat end', short: 'flat end', why: 'One piece and the shortest. The cheapest front of a small motor.', price: 'A flat plate bends, so it is thick and heavy.', sizes: ['front.t', 'front.corner'], can: (d) => (metalOf(d).look === 'wound' ? 'Fibres cannot be wound into a flat end. Take a lid.' : null) },
       { v: 'ring', name: 'Lid with a spring ring', short: 'spring ring', why: 'Opens in a minute, and weighs the least of all lids.', price: 'A groove in the case. Dear above 250 mm.', sizes: ['front.t', 'front.h', 'front.g'] },
@@ -80,17 +80,17 @@ const TABLE: Choice[] = [
       { v: 'pins', name: 'Pinned lid', short: 'pinned lid', why: 'The slimmest lid, and easy to check, at any size.', price: 'Every hole is bored through both parts together.', sizes: ['front.t', 'front.size', 'front.n'], deep: true }],
   },
   {
-    key: 'lid', part: 'plug', label: 'Shape of the lid', ask: 'A flat lid, or a dished one?', page: 'motor/closures', look: 'stock', shown: hasLid, now: lidOf, set: (d, v) => onFront(d, 'lid', v),
+    key: 'lid', part: 'plug', label: 'Shape of the lid', ask: 'A flat lid, or a dished one?', page: 'motor/closures', look: 'contour', shown: hasLid, now: lidOf, set: (d, v) => onFront(d, 'lid', v),
     options: [{ v: 'flat', name: 'Flat lid', short: '', why: 'Short, and easy to turn.', price: 'It bends under the gas, so it has to be thick.' }, { v: 'dished', name: 'Dished lid', short: 'dished', why: 'Carries the gas by pull alone, so it is thin and light.', price: 'Longer, and more work.' }],
   },
   {
-    key: 'endring', part: 'plug', label: 'End ring of the case', ask: 'Where does the extra wall at the lid stand?', page: 'motor/closures', look: 'stock', shown: (d) => hasLid(d) && d.front!.kind !== 'bolts' && metalOf(d).look !== 'wound', now: sideOf, set: (d, v) => onFront(d, 'ring', v === 'inside' ? 'in' : v === 'both' ? 'both' : undefined),
+    key: 'endring', part: 'plug', label: 'End ring of the case', ask: 'Where does the extra wall at the lid stand?', page: 'motor/closures', look: 'contour', shown: (d) => hasLid(d) && d.front!.kind !== 'bolts' && metalOf(d).look !== 'wound', now: sideOf, set: (d, v) => onFront(d, 'ring', v === 'inside' ? 'in' : v === 'both' ? 'both' : undefined),
     options: [{ v: 'outside', name: 'Outside', short: '', why: 'The bore stays open, and the pull runs straight.', price: 'The motor is wider at its front.', sizes: ['front.rise', 'front.run'] },
       { v: 'inside', name: 'Inside', short: 'ring inside', why: 'Smooth outside, and a little less push on the lid.', price: 'A narrower bore, and a longer run-out: the pull is bent.', sizes: ['front.rise', 'front.run'] },
       { v: 'both', name: 'Both sides', short: 'ring on both sides', why: 'Half the step on each face: the calmest wall.', price: 'Two faces to turn, and a little of the bore is lost.', sizes: ['front.rise', 'front.run'] }],
   },
   {
-    key: 'plug', part: 'plug', label: 'Igniter port', ask: 'How is the hole for the igniter made?', page: 'motor/closures', look: 'stock', shown: (d) => !d.front, now: (d) => (sizedPort(d) ? 'sized' : 'heavy'), set: (d, v) => (v === 'sized' ? tidy({ ...d, plug: {} }) : without(d, 'plug')),
+    key: 'plug', part: 'plug', label: 'Igniter port', ask: 'How is the hole for the igniter made?', page: 'motor/closures', look: 'contour', shown: (d) => !d.front, now: (d) => (sizedPort(d) ? 'sized' : 'heavy'), set: (d, v) => (v === 'sized' ? tidy({ ...d, plug: {} }) : without(d, 'plug')),
     options: [{ v: 'heavy', name: 'One size for all', short: '', why: 'The port of the first motors here: one boss for every pressure.', price: 'Most of the weight of the front, and of no use there.' },
       { v: 'sized', name: 'Sized for the pressure', short: 'light igniter port', why: 'Only as thick as the pressure asks, with a seal of its own.', price: 'Nothing, where you may have it.', sizes: ['plug.hole'] }],
   },

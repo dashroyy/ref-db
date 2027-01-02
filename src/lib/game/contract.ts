@@ -137,13 +137,13 @@ export const LATER: Field[] = [
   { key: 'tubeL', part: 'closure', label: 'Tube length ÷ diameter', unit: '', min: 0.5, max: 2, step: 0.05, has: (d) => !!d.tubeL },
   { key: 'tubeA', part: 'closure', label: 'Tube area ÷ throat area', unit: '', min: 1.5, max: 4, step: 0.1, has: (d) => !!d.tubeL },
   { key: 'plug.hole', part: 'plug', label: 'Hole for the igniter', unit: 'mm', min: 24, max: 90, step: 1, grid: 0.5, scales: true, has: sizedPort },
-  { key: 'front.t', part: 'plug', label: 'Thickness', unit: 'mm', min: 1, max: 60, step: 0.5, grid: 0.1, scales: true, has: (d) => hasSize(d, 't') },
-  { key: 'front.corner', part: 'plug', label: 'Radius inside the corner', unit: 'mm', min: 1, max: 30, step: 0.5, scales: true, has: (d) => hasSize(d, 'corner') },
+  { key: 'front.t', part: 'plug', label: 'Thickness of the front', unit: 'mm', min: 1, max: 60, step: 0.5, grid: 0.1, scales: true, has: (d) => hasSize(d, 't') },
+  { key: 'front.corner', part: 'plug', label: 'Radius in the corner', unit: 'mm', min: 1, max: 30, step: 0.5, scales: true, has: (d) => hasSize(d, 'corner') },
   { key: 'front.h', part: 'plug', label: 'Height of the spring ring', unit: 'mm', min: 1, max: 20, step: 0.5, grid: 0.1, scales: true, has: (d) => hasSize(d, 'h') },
   { key: 'front.g', part: 'plug', label: 'Depth of its groove', unit: 'mm', min: 0.4, max: 8, step: 0.1, scales: true, has: (d) => hasSize(d, 'g') },
-  { key: 'front.le', part: 'plug', label: 'Length of the thread', unit: 'mm', min: 4, max: 40, step: 0.5, scales: true, has: (d) => hasSize(d, 'le') },
-  { key: 'front.size', part: 'plug', label: 'Diameter of each', unit: 'mm', min: 2, max: 56, step: 1, has: (d) => hasSize(d, 'size') }, // before the number, which has to find room
-  { key: 'front.n', part: 'plug', label: 'How many', unit: '', min: 8, max: 200, step: 2, has: (d) => hasSize(d, 'n') },
+  { key: 'front.le', part: 'plug', label: 'Length of the front thread', unit: 'mm', min: 4, max: 40, step: 0.5, scales: true, has: (d) => hasSize(d, 'le') },
+  { key: 'front.size', part: 'plug', label: 'Pins or bolts, diameter', unit: 'mm', min: 2, max: 56, step: 1, has: (d) => hasSize(d, 'size') }, // before the number, which has to find room
+  { key: 'front.n', part: 'plug', label: 'Pins or bolts, number', unit: '', min: 8, max: 200, step: 2, has: (d) => hasSize(d, 'n') },
   { key: 'front.rise', part: 'plug', label: 'Extra wall in the end ring', unit: 'mm', min: 0.5, max: 18, step: 0.5, grid: 0.1, scales: true, has: (d) => hasSize(d, 'rise') },
   { key: 'front.run', part: 'plug', label: 'Run-out ÷ extra wall', unit: '', min: 1, max: 8, step: 0.5, has: (d) => hasSize(d, 'run') },
   { key: 'pins.size', part: 'closure', label: 'Pin diameter', unit: 'mm', min: 5, max: 20, step: 1, has: (d) => d.joint === 'pins' }, // before the number, which has to find room
