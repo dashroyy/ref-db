@@ -45,7 +45,7 @@ let one: ReturnType<typeof makeFirm> | null = null; export const firm = () => (o
 function makeFirm() {
   // read again before each change, because another tab may have changed it too
   let co: Company | null = null, hooks: FirmHooks | null = null, seenAt = -1e9, seenIn: Career | null = null; const told: ((c: Company | null) => void)[] = [], read = () => { try { const s = localStorage.getItem(COMPANY_KEY); if (s !== null) co = readCompany(s) ?? co; } catch { /* private window: the company lives as long as the page */ } return co; }, tell = () => { for (const f of told) f(co); };
-  const put = (c: Company) => { co = c; try { localStorage.setItem(COMPANY_KEY, JSON.stringify(c)); } catch { /* private window */ } tell(); }; read(); addEventListener('storage', (e) => { if (e.key === COMPANY_KEY) { read(); tell(); } });
+  const keep = (c: Company) => { co = c; try { localStorage.setItem(COMPANY_KEY, JSON.stringify(c)); } catch { /* private window */ } }, put = (c: Company) => { keep(c); tell(); }; read(); addEventListener('storage', (e) => { if (e.key === COMPANY_KEY) { read(); tell(); } });
   const career = (): Career => hooks?.career() ?? { done: [], streak: { n: 0, best: 0, last: '' } }, window_ = (id: string, title: string) => { document.body.append(h('dialog', { id, className: 'win' })); return makeWindow(id, title); };
 
   /** What was agreed with the customers, read again each time: another tab may have taken a contract. */
@@ -124,6 +124,8 @@ function makeFirm() {
     get name() { return read()?.name ?? ''; }, get company() { return read(); }, wire: (k: FirmHooks) => { hooks = k; }, on(f: (c: Company | null) => void) { told.push(f); f(co); },
     /** Before the first contract, once: the player founds the company, or leaves it without a name. */
     first(then?: () => void) { if (read()) then?.(); else ask(true, then); }, edit(then?: () => void) { ask(false, then); },
+    /** The rocket of the weekly fly-off is painted: the code of its paint (rocketpaint.ts), or nothing for the one made from the logo. Nobody is told: only the card of the fly-off shows it, and it knows already; the whole page need not be lettered anew for a colour. */
+    paint(code: string | undefined) { const { paint: _, ...c } = read() ?? blank(since()); keep({ ...c, ...(code ? { paint: code } : {}) }); },
     /** The title bar of a window becomes that of the company. */
     head(box: HTMLElement, title: string) { const c = read(), h2 = box.querySelector('.win-t h2')!; h2.classList.add('co-head'); h2.replaceChildren(...(c?.name ? [logo(c.mark, 24, PANEL), bdi(c.name), h('small', {}, growthOf(career()).trade), h('span', { className: 'sr' }, `: ${title}`)] : [title])); let b = box.querySelector<HTMLElement>('.co-edit'); if (!b) { b = h('button', { type: 'button', className: 'co-edit', onclick: () => ask(false) }); h2.after(b); } b.textContent = c?.name ? 'Name and logo' : 'Name your company'; },
     /** The player's side in a narrow table: the mark, or "Yours". With `wide` the name stands beside it. */

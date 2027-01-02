@@ -7,7 +7,7 @@
 //   placeAt(rows, plan, i, t)     the place of a rocket at a moment of the flight, and its place on the day once it has dropped off
 //   sayRow, sayReport             the line of a rocket in the ranking, and the sentence on the player's own race
 import { SHOW, heightAt, nth, type Placed, type Staging } from './flyoff.ts';
-import { HAPPENINGS, PLANS, type Happening, type Weather } from './raceday.ts';
+import { BODY_PARTS, HAPPENINGS, bodyOn, readBody, timesOf, type Body, type Happening, type Weather } from './raceday.ts';
 
 /** A rocket of the picture, in the order of the day. */
 type Seen = Pick<Placed, 'flight' | 'place'> & { name: string; happened?: readonly Happening[] };
@@ -24,9 +24,9 @@ export const raceTime = (p: Staging, s: number) => along(corners(p), s, 0, 1), r
 export const CAPTION = { stands: 2.6, least: 1.4, late: 0.9, own: 2.7, most: 2, small: 0.004 }, FIRST = 1;
 /** What happened, twice: short, for a caption at a rocket in flight, and as part of a sentence of the report. The full words of each are in HAPPENINGS; a new one without an entry here is told in those. */
 export const WORDS: Record<string, [short: string, part: string]> = {
-  clean: ['Clean start', 'a clean start'], crew: ['Good breakfast', 'a launch team after a good breakfast'], sticky: ['Sticky rail', 'a sticky rail'], seagull: ['Seagull on the pad', 'a seagull on the pad'], hat: ['Hat on the rail', 'a hat on the launch rail'],
-  lift: ['Warm air', 'warm air'], still: ['Still air', 'a layer of still air'], straight: ['Flies straight', 'a climb as straight as a ruler'], goose: ['Goose ahead', 'a goose that showed the way'], wobble: ['Wobble', 'a slow wobble'], cloud: ['Wet cloud', 'a wet, heavy cloud'], sink: ['Sinking air', 'sinking air'], wasp: ['Wasp inside', 'a wasp among the instruments'],
-  gust: ['Gust', 'a gust from the side'], turn: ['Wind turns', 'a turn of the wind'], before: ['Before the wind', 'an early start, before the wind'], cold: ['Cold air', 'cold morning air'], track: ['Leader’s tip', 'what you learnt from the leader'],
+  clean: ['Clean start', 'a clean start'], crew: ['Good breakfast', 'a launch team after a good breakfast'], sticky: ['Jerk on the rail', 'a jerk on the rail'], seagull: ['Seagull on the pad', 'a seagull on the pad'], hat: ['Hat on the rail', 'a hat on the launch rail'],
+  lift: ['Warm air', 'warm air'], still: ['Still air', 'a layer of still air'], straight: ['Flies straight', 'a climb as straight as a ruler'], goose: ['Goose ahead', 'a goose that showed the way'], wobble: ['Wobble', 'a slow wobble'], cloud: ['Bumpy cloud', 'a bumpy cloud'], sink: ['Rough air', 'a patch of rough air'], wasp: ['Wasp inside', 'a wasp among the instruments'],
+  gust: ['Gust', 'a gust from the side'], turn: ['Wind turns', 'a turn of the wind'],
 };
 /** A share of the height as it is read: +3%, −4%; halves only under 2%. */
 export const share = (v: number) => { const p = 100 * Math.abs(v), t = p < 1.95 ? String(+p.toFixed(1)) : String(Math.round(p)); return `${v < 0 ? '−' : '+'}${t}%`; };
@@ -80,16 +80,28 @@ export const placeShown = (rows: readonly Seen[], plan: Staging, i: number, tau:
 
 const tells = (q: Happening) => Math.abs(q.gain) >= CAPTION.small;
 /** A rocket of a race as the ranking has it. */
-export type Told = Pick<Placed, 'flight' | 'place' | 'plan' | 'paper' | 'paperPlace' | 'happened'>;
-/** The small line under a name in the ranking: its place on paper, its plan, and what happened to it. '' if there was no race day. */
-export const sayRow = (r: Told) => (r.paperPlace === undefined || !r.plan ? '' : [`${nth(r.paperPlace)} on paper`, PLANS[r.plan].name, ...(r.happened?.some(tells) ? [r.happened.filter(tells).map((q) => `${WORDS[q.key]?.[0] ?? HAPPENINGS[q.key]?.says ?? 'Something'} ${share(q.gain)}`.replaceAll(' ', '\u00a0')).join(', ')] : [])].join(' · '));
-/** The sentence on the player's own race: where the motor stood on paper and on the day, what did most of it, and what the plan had to do with it. */
-export function sayReport(r: Told, weather: Weather): string {
+export type Told = Pick<Placed, 'flight' | 'place' | 'body' | 'shape' | 'paper' | 'paperPlace' | 'happened'>;
+/** A body in a few words: "6 fins, needle, punchy". */
+export const sayBody = (b: Body) => BODY_PARTS.map((p) => p.steps.find((q) => q.v === b[p.key])!.name.toLowerCase()).join(', ');
+/** The small line under a name in the ranking: its place on paper, its body, and what happened to it. '' if there was no race day. */
+export const sayRow = (r: Told) => (r.paperPlace === undefined || !r.body ? '' : [`${nth(r.paperPlace)} on paper`, sayBody(readBody(r.body)), ...(r.happened?.some(tells) ? [r.happened.filter(tells).map((q) => `${WORDS[q.key]?.[0] ?? HAPPENINGS[q.key]?.says ?? 'Something'} ${share(q.gain)}`.replaceAll(' ', '\u00a0')).join(', ')] : [])].join(' · '));
+/** What a part had to do with a happening: as a clause of a sentence, with "it" for the happening. `more`: it counted for more than in a plain rocket. */
+function partIn(part: keyof Body, b: Body, q: Happening, more: boolean): string {
+  if (part === 'nose') return more ? `your ${b.nose} nose caught it` : `your ${b.nose} nose gave it little to push on`; if (part === 'fins') return more ? `your ${b.fins} fins let it count for more` : `your ${b.fins} fins took the worst out of it`;
+  return q.t > 0 ? (more ? `your ${b.igniter} start gave it time` : `your ${b.igniter} start left it little time`) : more ? `your ${b.igniter} igniter made ${q.gain > 0 ? 'more' : 'it worse'}${q.gain > 0 ? ' of it' : ''}` : `your ${b.igniter} igniter ${q.gain > 0 ? 'made less of it' : 'softened it'}`;
+}
+/** What the body did to a happening: the part that did most of it that way, and how much height it came to, as a share. Undefined where no part had a hand in it. */
+function bodyIn(q: Happening, b: Body): { part: keyof Body; more: boolean; by: number } | undefined { const times = timesOf(q.key, b), on = bodyOn(q.key, b).filter((p) => p.times > 1 === times > 1).sort((x, y) => Math.abs(y.times - 1) - Math.abs(x.times - 1))[0]; return on && Math.abs(times - 1) > 0.02 ? { part: on.part, more: times > 1, by: q.gain - q.gain / times } : undefined; }
+/** GAME: from this share of the height on the report tells what the shape of the rocket did besides. */
+const TOLD_FROM = 0.018;
+/** The sentence on the player's own race: where the motor stood on paper and on the day, what did most of it, and what the shape of the rocket had to do with it. */
+export function sayReport(r: Told, _weather: Weather): string {
   if (r.paperPlace === undefined) return ''; const head = `${nth(r.paperPlace)} on paper, ${nth(r.place)} on the day`, up = r.paperPlace - r.place; if (r.flight.fail) return `${head}: the motor failed, and no luck helps there.`;
-  const all = r.happened ?? [], sum = all.reduce((s, q) => s + q.gain, 0), way = Math.sign(up) || Math.sign(sum) || 1, main = all.filter((q) => Math.sign(q.gain) === way).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))[0], ofPlan = (k: string) => k === 'before' || k === 'cold' || k === 'track';
-  const times = main && !ofPlan(main.key) ? (r.plan === 'bold' ? ', and your plan doubled it' : r.plan === 'safe' ? ', and your plan halved it' : '') : '', part = main ? WORDS[main.key]?.[1] ?? 'something on the way' : '';
+  const all = r.happened ?? [], body = readBody(r.body), shape = r.shape ?? 0, sum = all.reduce((s, q) => s + q.gain, shape), way = Math.sign(up) || Math.sign(sum) || 1, main = all.filter((q) => Math.sign(q.gain) === way).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))[0], part = main ? WORDS[main.key]?.[1] ?? 'something on the way' : '', when = (q: Happening) => (q.t > 0 ? ` at ${Math.round(q.t)} s` : '');
+  const did = main && bodyIn(main, body), told = main ? `${part}${when(main)} (${share(main.gain)})${did ? `, and ${partIn(did.part, body, main, did.more)}` : ''}.` : '';
   // a place can be won or lost without one's own doing: then the sentence says so, and does not make up a reason
-  const why = !up && main ? `What counted most was ${part}${main.t > 0 ? ` at ${Math.round(main.t)} s` : ''} (${share(main.gain)})${times}.` : up && main && Math.sign(sum) === way ? `${part}${main.t > 0 ? ` at ${Math.round(main.t)} s` : ''} (${share(main.gain)})${times}.` : up ? `the others had ${up > 0 ? 'less' : 'more'} luck.` : '';
-  const plan = r.plan === 'early' && main?.key !== 'before' && main?.key !== 'cold' ? (weather === 'calm' ? ' You went early, and there was no wind to avoid.' : ' You went early, so the wind missed you.') : r.plan === 'follow' && main?.key !== 'track' ? (all.some((q) => q.key === 'track') ? ` Following the leader brought ${share(all.find((q) => q.key === 'track')!.gain)}.` : ' Following brought nothing: no motor was ahead of yours on paper.') : '';
-  return `${head}${why && up ? ': ' : '. '}${why}${plan}`.replace('.  ', '. ').trimEnd();
+  const named = (!up && main) || (up && main && Math.sign(sum) === way), why = !up && main ? `What counted most was ${told}` : named ? told : up ? `the others had ${up > 0 ? 'less' : 'more'} luck.` : '';
+  // and what the shape of the rocket did besides, if the sentence has not told of it yet: its drag, or its hand in another thing that happened
+  const other = all.filter((q) => !named || q !== main).flatMap((q) => { const d = bodyIn(q, body); return d ? [{ q, d }] : []; }).sort((a, b) => Math.abs(b.d.by) - Math.abs(a.d.by))[0], more = named && did ? '' : other && Math.abs(other.d.by) >= Math.max(TOLD_FROM, Math.abs(shape)) ? ` ${WORDS[other.q.key]?.[0] ?? 'On the way'} ${share(other.q.gain)}: ${partIn(other.d.part, body, other.q, other.d.more)}.` : Math.abs(shape) >= TOLD_FROM ? ` The shape of your rocket ${shape > 0 ? 'slipped through the air' : 'had more drag'} (${share(shape)}).` : '';
+  return `${head}${why && up ? ': ' : '. '}${why}${more}`.replace('.  ', '. ').trimEnd();
 }

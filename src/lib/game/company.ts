@@ -19,6 +19,7 @@ import { readMark, type Mark } from './mark.ts';
 import type { MotorDesign } from './motor.ts';
 import { cleanLetters, cleanName, lettersOf } from './naming.ts';
 import { CUSTOMERS, type CustomerKey } from './orders.ts';
+import { isPaint } from './rocketpaint.ts';
 import type { Medal, Score } from './score.ts';
 import { tens } from './shown.ts';
 
@@ -30,12 +31,12 @@ export const COMPANY_KEY = 'refdb-motor-company', UNNAMED = 'Your company';
 
 /** `name`: '' for a company that the player did not want to name. `founded`: the date in UTC, YYYY-MM-DD. After a bankruptcy (bankruptcy.ts) `again` says how many there were and the day of the last new start,
  * and `looks` the colours that rank and size had opened before it: they stay won. Both are absent in every other company. */
-export interface Company { name: string; mark: Mark; founded: string; again?: { n: number; when: string }; looks?: string[] }
+export interface Company { name: string; mark: Mark; founded: string; /** The code of the paint of its test rocket (rocketpaint.ts). Absent: the one made from the logo, which then follows the logo. */ paint?: string; again?: { n: number; when: string }; looks?: string[] }
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(Date.parse(v)).toISOString().slice(0, 10) === v;
 /** The company out of what was stored. Null if there is none yet, and then the page asks. */
 export function readCompany(text: string | null | undefined): Company | null {
   let v: unknown; try { v = JSON.parse(text ?? ''); } catch { return null; } if (!v || typeof v !== 'object' || Array.isArray(v)) return null; const o = v as Record<string, unknown>; if (typeof o.name !== 'string') return null;
-  const name = cleanName(o.name), m = (o.mark && typeof o.mark === 'object' ? o.mark : {}) as Record<string, unknown>; return { name, mark: readMark({ ...m, text: cleanLetters(m.text) || lettersOf(name || UNNAMED) }), founded: isDay(o.founded) ? o.founded : '', ...againIn(o) };
+  const name = cleanName(o.name), m = (o.mark && typeof o.mark === 'object' ? o.mark : {}) as Record<string, unknown>; return { name, mark: readMark({ ...m, text: cleanLetters(m.text) || lettersOf(name || UNNAMED) }), founded: isDay(o.founded) ? o.founded : '', ...(isPaint(o.paint) ? { paint: o.paint } : {}), ...againIn(o) };
 }
 const againIn = (o: Record<string, unknown>): Pick<Company, 'again' | 'looks'> => {
   const a = (o.again && typeof o.again === 'object' ? o.again : {}) as Record<string, unknown>, n = typeof a.n === 'number' && Number.isInteger(a.n) && a.n > 0 ? Math.min(999, a.n) : 0, looks = Array.isArray(o.looks) ? [...new Set(o.looks.filter((k): k is string => typeof k === 'string' && /^[a-z-]{1,24}$/.test(k)))].slice(0, 50) : [];

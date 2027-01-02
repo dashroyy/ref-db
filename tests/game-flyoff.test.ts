@@ -188,7 +188,7 @@ const fnv = (s: string) => { let v = 2166136261; for (let i = 0; i < s.length; i
 test('what a fly-off opens: locked until it is won, drawn by a page that knows it, and left out by one that does not', () => {
   const WON = ['laurel', 'stars', 'ribbon'] as const; assert.deepEqual((Object.keys(RIMS) as (keyof typeof RIMS)[]).filter(wonRim), [...WON]); assert.deepEqual(Object.keys(RIMS).slice(0, 4), ['line', 'heavy', 'stitch', 'studs'], 'the four that everybody has'); assert.equal(wonRim(undefined), false); assert.equal(wonRim('stitch'), false);
   // locked: nobody holds them at first; the first three of a final hold one pair, and the winner all six
-  const day = '2027-01-11', has = (keys: string[]) => opensOf(keys.map((key) => ({ key, day }))).map((o) => o.key); assert.deepEqual(has([]), []); assert.deepEqual(has(['flown', 'fired', 'gold']), []); assert.deepEqual(has(['podium']), ['white-gold']); assert.deepEqual(has(['champion', 'podium']).sort(), ['black-gold', 'champion-red', 'laurel', 'ribbon', 'stars', 'white-gold']);
+  const day = '2027-01-11', has = (keys: string[]) => opensOf(keys.map((key) => ({ key, day }))).filter((o) => o.kind === 'colours' || o.kind === 'rim').map((o) => o.key); /* for the logo maker; the paint of the rocket is in game-rocketpaint.test.ts */ assert.deepEqual(has([]), []); assert.deepEqual(has(['flown', 'fired', 'gold']), []); assert.deepEqual(has(['podium']), ['white-gold']); assert.deepEqual(has(['champion', 'podium']).sort(), ['black-gold', 'champion-red', 'laurel', 'ribbon', 'stars', 'white-gold']);
   for (const o of [...PODIUM_OPENS, ...WINNER_OPENS]) { assert.ok(o.kind === 'colours' ? Object.hasOwn(PAIRS, o.key) : wonRim(o.key as keyof typeof RIMS), o.key); assert.equal(AWARDS.filter((a) => a.opens && [a.opens].flat().some((q) => q.key === o.key)).length, 1, `${o.key} is opened by one achievement`); }
   // the maker shows them with a lock and a sentence on how to earn them, and takes none that is locked
   const maker = src('game/maker.ts'); assert.match(maker, /opensOf\(/); assert.match(maker, /mk-locked/); assert.match(maker, /openedBy\(/);
@@ -213,7 +213,7 @@ test('old logos are unchanged: every logo without one of the new things draws ex
 });
 
 test('whoever sends a motor reads first what is sent and who sees it: the table, the fly-off and the community', () => {
-  assert.match(src('game/flyoff.ts'), /on && checked\?\.fits && !same \? \[h\('p', \{ className: 'hint' \}, 'If you enter, this motor and the name and the logo of your company are sent to the server of the fly-off, with your plan for race day\. .* and your plan only after the race\./);
+  assert.match(src('game/flyoff.ts'), /on && checked\?\.fits && !same \? \[h\('p', \{ className: 'hint' \}, 'If you enter, this motor and the name and the logo of your company are sent to the server of the fly-off, with the body and the paint of your rocket\. .* the paint and the flight, and the body only after the race\./);
   assert.match(src('game/league.ts'), /If you join, the name and the logo of your company and the motors that you deliver for these contracts are sent/);
   const said = src('game/community.ts'); assert.match(said, /'What is sent: '/); assert.match(said, /A random key of this browser goes with them/); // shareBody() sends the key
 });

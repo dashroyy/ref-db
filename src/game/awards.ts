@@ -8,7 +8,7 @@
 // The first look of all counts what was done before there were achievements: quietly, with one notice for all of it. After that each new one gets a notice of its own, in a corner, for a few seconds.
 // A notice never lies on a count or a firing: it waits until that is over, and one that is up goes at once and comes again afterwards. No more than two are up, and the strip that says what to do next is never covered.
 
-import { AWARDS, AWARDS_KEY, GROUPS, NOTE_S, STATE_KEYS, grant, heldText, hotNow, mayShow, mostNotes, NOTE_TALL, noPlace, clearTop, noteSpot, roomTall, waitsForReport, notesOf, readHeld, sayDay, sayHeld, stateOf, type Award, type Held, type Note } from '../lib/game/awards.ts';
+import { AWARDS, AWARDS_KEY, GROUPS, NOTE_S, STATE_KEYS, grant, heldText, hotNow, mayShow, mostNotes, NOTE_TALL, noPlace, clearTop, noteSpot, roomTall, waitsForReport, notesOf, opensSays, readHeld, sayDay, sayHeld, stateOf, type Award, type Held, type Note } from '../lib/game/awards.ts';
 import { BOX, blankOf, patchOf } from '../lib/game/awardpatch.ts';
 import { dayOf } from '../lib/game/career.ts';
 import { EGG_KEY, TALLY_KEY } from '../lib/game/eggs.ts';
@@ -51,7 +51,7 @@ export function startAwards() {
 
 const card = (a: Award, at: Held | undefined) => {
   const open = !!at || !a.hidden; // a hidden one gives nothing away until it is held
-  return h('li', { className: `aw-card${at ? ' has' : ''}` }, patch(a, !!at, phone() ? 92 : 96), h('b', {}, open ? a.name : 'Hidden'), ...(open ? [h('small', {}, a.how)] : []), ...(a.opens && open ? [h('small', { className: 'aw-opens' }, `${at ? 'Opens' : 'Would open'} in the logo maker: ${[a.opens].flat().map((o) => o.name.toLowerCase()).join(', ')}`)] : []), at ? h('small', { className: 'aw-day n' }, sayDay(at)) : h('span', { className: 'sr' }, 'Not earned yet'));
+  return h('li', { className: `aw-card${at ? ' has' : ''}` }, patch(a, !!at, phone() ? 92 : 96), h('b', {}, open ? a.name : 'Hidden'), ...(open ? [h('small', {}, a.how)] : []), ...(open ? opensSays(a).map((o) => h('small', { className: 'aw-opens' }, `${at ? 'Opens' : 'Would open'} ${o.where}: ${o.names}`)) : []), at ? h('small', { className: 'aw-day n' }, sayDay(at)) : h('span', { className: 'sr' }, 'Not earned yet'));
 };
 function paint(box: HTMLElement) {
   const had = held ?? [], of = (a: Award) => had.find((q) => q.key === a.key), count = (all: Award[]) => all.filter(of).length;
