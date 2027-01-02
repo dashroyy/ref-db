@@ -408,3 +408,5 @@ export const sentRows = (l: Listing, tag: string): Row[] => [l.mine, l.best].red
 export const A_DAY = { browser: 12, line: 150, all: 2400 };
 /** GAME: how often in one day another body or paint alone may be sent. It costs no check and no flight, but each is written down. `line`: a class of 20 behind one line, who all use up their own. */
 export const BODIES_A_DAY = { browser: 25, line: 500, all: 1300 };
+/** How long the hand has to rest before a change of body or paint is sent, ms, after `n` sendings of this visit: 5 s, and from the third on twice as long each time, up to two minutes. Somebody who looks at each colour for some seconds would else use up the day in a few minutes; when a window or the page closes, what waits is sent at once. */
+export const restFor = (n: number) => Math.min(120_000, 5000 * 2 ** Math.max(0, n - 2));
