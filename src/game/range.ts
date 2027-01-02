@@ -167,7 +167,7 @@ export function* rangeSteps(first: MotorDesign, shared: Materials, renderer: THR
       const m = new THREE.Mesh(geo, fragMat); m.castShadow = true; m.userData.hot = 65; m.position.set(mid + cx / 1000, AXIS + c.y, c.z); scene.add(m);
       const v = 5 + 38 * rand() ** 1.7; pieces.push({ mesh: m, v: new THREE.Vector3(g(9), Math.cos(am) * v + 5, Math.sin(am) * v), w: new THREE.Vector3(g(40), g(60), g(60)), r: 0.02, hot: 0, rest: false });
     }
-    if (front) { pieces.push(...flyFront(motor, design, M, site, motor.group.position, around.arm, rand)); for (const p of pieces) scene.add(p.mesh); bareFront(); }
+    if (front) { pieces.push(...flyFront(motor, design, M, site, motor.group.position, around.arm, rand)); for (const p of pieces) scene.add(p.mesh); if (!model) bareFront(); } // the stress view shows the last moment, with the front still there
     else { const tail = new THREE.Group(); for (const k of ['closure', 'throat', 'cone'] as const) for (const c of motor.parts[k].children) { const m = (c as THREE.Mesh).clone(); m.position.x = -motor.exitX + 0.12; tail.add(m); }
     tail.position.set(exit.x - 0.12, AXIS, 0); scene.add(tail); pieces.push({ mesh: tail, v: new THREE.Vector3(33, 7, 2.2), w: new THREE.Vector3(3, 5, -13), r: 0.1, hot: 0, rest: false }); }
     for (let i = 0; i < (loose ? 9 : 26); i++) { // burning pieces of the charge

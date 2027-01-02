@@ -3,12 +3,12 @@
 // outside skin has the highest value through the wall, and the two cut faces show every element with its own values.
 import * as THREE from 'three';
 import { closureMetal, frontMetal, sectionOf, type Arc } from './geometry.ts';
-import { cutOf, withoutDome } from '../lib/game/frontcut.ts';
+import { cutOf, placeOf, withoutDome } from '../lib/game/frontcut.ts';
 import { h } from './panel.ts';
 import { px } from './size.ts';
 import { turbo, untone } from './studio.ts';
 import { degrees } from '../lib/game/contract.ts';
-import { REGIONS, caseOf, firstLimit, highest, placeOf, sideOf, wallLine, type CaseModel, type CaseState, type First, type Line, type Quantity } from '../lib/game/shell.ts';
+import { REGIONS, caseOf, firstLimit, highest, sideOf, wallLine, type CaseModel, type CaseState, type First, type Line, type Quantity } from '../lib/game/shell.ts';
 import { BOLT_AREA, boltUts, ELASTIC } from '../lib/game/stock.ts';
 import type { MotorDesign } from '../lib/game/motor.ts';
 

@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FULL, HALF, buildMotor, sectionOf, type Arc } from '../src/game/geometry.ts';
 import type { Materials } from '../src/game/materials.ts';
-import { OPENING, choose, setField, tidy } from '../src/lib/game/contract.ts';
+import { OPENING, burnBackOf, choose, setField, tidy } from '../src/lib/game/contract.ts';
 import { FRONTS, frontOf, type Front } from '../src/lib/game/front.ts';
-import type { MotorDesign } from '../src/lib/game/motor.ts';
+import { fire, type MotorDesign } from '../src/lib/game/motor.ts';
 import { oringsOf, overall, solidsOf, volumeOfPiece, type PartKey } from '../src/lib/game/outline.ts';
+import { resultsOf } from '../src/lib/game/results.ts';
 import { sizeOf } from '../src/lib/game/size.ts';
 import { siteFor } from '../src/lib/game/site.ts';
 import { flyFront, pushedBack, stripFront } from '../src/game/frontoff.ts';
@@ -66,4 +67,9 @@ test('a front that gives way flies off forwards, is stopped by the stand, and li
     const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(lid.mesh.quaternion), p = lid.mesh.position; assert.ok(lid.rest, `${name}: it lies still`); assert.ok(Math.abs(axis.y) > 0.999 && Math.abs(p.y - lid.disc!.half) < 0.02 * lid.disc!.wide + 1e-3, `${name}: flat on the ground, ${p.y}`); assert.ok(p.z > d.caseOd / 2000 + 0.3, `${name}: beside the stand, ${p.z}`);
     off.undo(); (m.parts.case.children as THREE.Mesh[]).forEach((o, i) => assert.equal(o.geometry, before[i])); for (const g of Object.values(m.parts)) assert.ok(g.visible); assert.ok(pushedBack(q.s, 0) === 0 && pushedBack(q.s, 1) > 0.05 * q.s);
   }
+});
+
+test('the full results name no place on a dome that the motor does not have, in steel and wound', () => {
+  const said = (d: MotorDesign) => { const bb = burnBackOf(d), r = resultsOf({ d, f: fire(d, { tempC: 20 }, bb), bb, tempC: 20, dry: 20 }).find((q) => q.key === 'yield'); assert.ok(r); return r; }, dome = said({ ...OPENING, name: undefined }); assert.match(JSON.stringify(dome), /first place to yield: [^.]*dome/i);
+  for (const base of [OPENING, choose(OPENING, 'caseMat', 'carbon')]) for (const kind of FRONTS) { const d = tidy({ ...base, name: undefined, front: { kind } }); if (!d.front) continue; const r = said(d), text = JSON.stringify(r); assert.doesNotMatch(text, /(yield|place): [^.]*dome|knuckle|dome deeper/i, text); assert.match(text, /worked out by hand formulas/); }
 });

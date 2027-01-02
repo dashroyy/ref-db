@@ -1,7 +1,7 @@
 // The finite-element models have a dome in front (shell.ts). A motor with another front end is shown without it: the front is worked out by hand formulas, so nothing that the model says about its dome, or about the
 // tube as far as the dome bends it, is said of that motor. The picture draws the real front there in plain grey (frontMetal in geometry.ts).
 import { frontShape } from './front.ts';
-import type { CaseModel } from './shell.ts';
+import { placeOf as placeIn, type CaseModel } from './shell.ts';
 
 /** What is left out of a model: 1 for each such element of the case, and where the rest begins, x in the lengths of a 200 mm case. */
 export interface Cut { skip: Uint8Array; x: number }
@@ -20,3 +20,6 @@ export function withoutDome(c: CaseModel): CaseModel {
   const cut = cutOf(c); if (!cut) return c; const was = shown.get(c); if (was) return was;
   const own: CaseModel = { ...c, values(s, q) { const v = c.values(s, q); for (let i = 0; i < v.length; i++) if (cut.skip[i >> 3]) v[i] = -Infinity; return v; } }; made.set(own, cut); shown.set(c, own); return own;
 }
+/** The words of shell.ts for a place, where a dome is that the motor does not have: the front of the tube that is left is plain tube. */
+export const plainPlace = (place: string) => (place === 'tube, beside the dome' ? 'case tube' : place);
+export const placeOf = (c: CaseModel, i: number) => (cutOf(c) ? plainPlace(placeIn(c, i)) : placeIn(c, i));
