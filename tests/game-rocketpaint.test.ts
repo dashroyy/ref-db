@@ -4,10 +4,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { AWARDS, grant, heldText, noState, notesOf, openedBy, opensOf, opensSays, readHeld, type Opens, type State } from '../src/lib/game/awards.ts';
 import { readCompany } from '../src/lib/game/company.ts';
-import { readCoat } from '../src/lib/game/flyoff.ts';
+import { FIRMS, readCoat } from '../src/lib/game/flyoff.ts';
 import { MISSIONS } from '../src/lib/game/missions.ts';
 import { INKS, contrast, readMark } from '../src/lib/game/mark.ts';
-import { FINISHES, INK, PATTERNS, ROCKET_WHITE, SHADES, colourOf, isPaint, letteringOn, lostPattern, meritFinish, meritPattern, openPaint, ownPaint, paintCode, readPaint, samePaint, wearable, type FinishKey, type Paint, type PatternKey } from '../src/lib/game/rocketpaint.ts';
+import { FINISHES, INK, PAINT_SAYS, PATTERNS, ROCKET_WHITE, SHADES, colourOf, isPaint, letteringOn, lostPattern, meritFinish, meritPattern, openPaint, ownPaint, paintCode, readPaint, rivalPaint, samePaint, wearable, type FinishKey, type Paint, type PatternKey } from '../src/lib/game/rocketpaint.ts';
 
 const PK = Object.keys(PATTERNS) as PatternKey[], FK = Object.keys(FINISHES) as FinishKey[], mark = readMark({ text: 'ST', hue: 175, two: 30 }), own = ownPaint(mark), WIRE = /^[0-9a-z.-]{1,48}$/, src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const every = function* (): Generator<Paint> { for (const pattern of PK) for (const finish of FK) for (const logo of ['normal', 'large'] as const) for (const at of ['high', 'middle'] as const) for (const name of ['up', 'band'] as const) yield { nose: 'body', body: '#123abc', fins: '#00ff00', second: pattern === 'plain' ? 'body' : '#ecc22c', pattern, finish, logo, at, name }; };
@@ -61,4 +61,13 @@ test('the colours of the shelf, the colour of the body, and bare metal', () => {
 test('nothing that plays reads the paint', () => {
   const may = ['rocketpaint.ts', 'company.ts', 'awards.ts']; for (const f of readdirSync(new URL('../src/lib/game/', import.meta.url)).filter((q) => q.endsWith('.ts') && !may.includes(q))) assert.doesNotMatch(src(`src/lib/game/${f}`), /rocketpaint\.ts'/, f);
   for (const f of ['raceday.ts', 'score.ts', 'cost.ts']) assert.doesNotMatch(src(`src/lib/game/${f}`), /\bpaint\b.*\.paint/, f);
+});
+test('every invented firm has a paint of its own, on which its logo is read; none wears bare gold', () => {
+  const codes = FIRMS.map((f) => rivalPaint(`rival:${f.key}`)); assert.ok(codes.every(isPaint)); assert.equal(new Set(codes).size, FIRMS.length); assert.equal(rivalPaint('kestrel'), undefined); assert.equal(rivalPaint('0123456789ab'), undefined);
+  FIRMS.forEach((f, i) => { const p = readPaint(codes[i], f.mark); assert.ok(!['gold', 'chrome', 'copper'].includes(p.finish)); assert.ok(!lostPattern(p), f.key); for (const what of ['logo', 'name'] as const) { const q = letteringOn(p, f.mark, what); assert.ok(contrast(q.ink, q.ground) >= 4.5, `${f.key}: ${what}`); } });
+});
+test('the paint shop wears what is open and only shows what is locked; the card says that the paint is for looks, and a change of paint alone is sent', () => {
+  const shop = src('src/game/paintshop.ts'), card = src('src/game/flyoff.ts'); assert.match(shop, /wearable\(p, open, worn\)/); assert.match(shop, /hooks\.show\(locked\(\) \? paintCode\(shown\) : null\)/); assert.match(shop, /PAINT_SAYS/); assert.match(PAINT_SAYS, /changes no flight, no score and no price/);
+  assert.match(card, /wear: \(code\) => \{ hooks\.wear!\(code\); tally\('flyoff-paint'\); repaint\(\); \}/); assert.match(src('src/game/looktest.ts'), /wear: \(code\) => firm\(\)\.paint\(code\)/);
+  assert.doesNotMatch(shop, /pounds|£/, 'no look is for sale');
 });

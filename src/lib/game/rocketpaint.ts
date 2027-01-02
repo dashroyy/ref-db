@@ -86,3 +86,10 @@ export function letteringOn(p: Paint, m: Mark, what: 'logo' | 'name'): Stand {
   if (!name && contrast(one, hex) < 1.5) return stand(contrast(one, '#f1efe8') >= contrast(one, '#1b1e20') ? '#f1efe8' : '#1b1e20', true);
   return stand(hex, BEHIND.includes(p.pattern) && !(name && p.name === 'band'));
 }
+/** How the ten invented firms paint their rockets, by the key of the firm (FIRMS in flyoff.ts). A few wear a look that a player has still to open: it is seen on the pad before it is one's own. Nobody wears bare gold. */
+const RIVALS: Record<string, [nose: Shade, body: string, fins: Shade, second: Shade, pattern: PatternKey, finish: FinishKey, name: Paint['name']]> = {
+  kestrel: ['#1c2d63', '#e6e5df', '#e2711b', '#1c2d63', 'stripes', 'gloss', 'up'], ironbark: ['#2c7a43', '#cdb98f', '#2c7a43', '#2c7a43', 'halves', 'matt', 'up'], pellow: ['body', '#5a1e2c', 'body', '#cdb98f', 'pins', 'gloss', 'up'], halcyon: ['#1f64a6', '#aab1b8', '#1f64a6', '#1c2d63', 'bands', 'metallic', 'up'], orrery: ['#aab1b8', '#5d3b9e', '#aab1b8', '#aab1b8', 'sunburst', 'gloss', 'up'],
+  tarn: ['#2c7a43', '#e6e5df', '#e2711b', '#2c7a43', 'roll', 'matt', 'up'], quickmatch: ['#1f2326', '#ecc22c', '#1f2326', '#1f2326', 'flames', 'gloss', 'up'], saltmarsh: ['#147a78', '#e6e5df', '#147a78', '#147a78', 'bands', 'gloss', 'band'], bellweather: ['#b4251c', '#e6e5df', '#e6e5df', '#b4251c', 'chequers', 'gloss', 'up'], umber: ['#e2711b', '#1f2326', '#e2711b', '#e2711b', 'spiral', 'matt', 'up'],
+};
+/** The code of the paint of an invented firm, by the id of its row in a field; nothing for anybody else. */
+export const rivalPaint = (id: string): string | undefined => { const q = id.startsWith('rival:') ? RIVALS[id.slice(6)] : undefined; return q && paintCode({ nose: q[0], body: q[1], fins: q[2], second: q[3], pattern: q[4], finish: q[5], logo: 'large', at: 'high', name: q[6] }); };

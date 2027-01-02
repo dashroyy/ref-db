@@ -17,6 +17,7 @@ import type { MotorDesign } from '../lib/game/motor.ts';
 import { cleanName } from '../lib/game/naming.ts';
 import { GENERATOR } from '../lib/game/orders.ts';
 import { PLAIN_BODY, bodyCode, hasRace, newSeed, raceField, type Body, type Weather } from '../lib/game/raceday.ts';
+import { rivalPaint } from '../lib/game/rocketpaint.ts';
 import { motorSection } from '../lib/game/sketch.ts';
 import { pause } from '../lib/game/waiting.ts';
 import { patch } from './awards.ts';
@@ -108,7 +109,8 @@ export function makeFlyoff(hooks: FlyHooks) {
 
 
   // ---- the cut scene ----
-  const toRow = (r: Omit<Placed, 'at'>): ShowRow => ({ id: r.id, name: r.name, mark: r.mark, place: r.place, flight: r.flight, own: !!r.own, rival: !!r.rival, ...(r.happened ? { happened: r.happened } : {}), ...(r.body ? { body: r.body } : {}), ...(r.paint ? { paint: r.paint } : {}) }), toLine = (r: Omit<Placed, 'at'>): Ranked => ({ place: r.place, name: r.name, mark: r.mark, top: r.flight.top, fail: !!r.flight.fail, own: !!r.own, rival: !!r.rival, line: sayRow(r), ...(r.paperPlace ? { paperPlace: r.paperPlace } : {}) });
+  const coat = (r: { id: string; paint?: string; rival?: true }) => { const code = r.paint ?? (r.rival ? rivalPaint(r.id) : undefined); return code ? { paint: code } : {}; };
+  const toRow = (r: Omit<Placed, 'at'>): ShowRow => ({ id: r.id, name: r.name, mark: r.mark, place: r.place, flight: r.flight, own: !!r.own, rival: !!r.rival, ...(r.happened ? { happened: r.happened } : {}), ...(r.body ? { body: r.body } : {}), ...coat(r) }), toLine = (r: Omit<Placed, 'at'>): Ranked => ({ place: r.place, name: r.name, mark: r.mark, top: r.flight.top, fail: !!r.flight.fail, own: !!r.own, rival: !!r.rival, line: sayRow(r), ...(r.paperPlace ? { paperPlace: r.paperPlace } : {}) });
   const rowsFor = (all: Placed[]): { rows: ShowRow[]; ranking: Ranked[] } => ({ rows: stageOf(all).map(toRow), ranking: all.map(toLine) });
   /** What the film and the ranking say of a race day. */
   const dayFor = (all: readonly Omit<Placed, 'at'>[], weather: Weather, practice: boolean, count: number, best: ShowDay['best'], fresh?: () => void): ShowDay => { const own = all.find((r) => r.own), shown = new Set(stageOf(all as Placed[]).map((r) => r.id)); return { weather, practice, report: own ? sayReport(own, weather) : '', best, rest: all.filter((r) => !shown.has(r.id)).map((r) => r.flight), count, ...(fresh ? { fresh } : {}) }; };
