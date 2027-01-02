@@ -4,7 +4,7 @@
 //   paintShop(box, tools, hooks)   fills the panel, and `tools` beside the drawing: the steps back and the ways to begin again; sync(): the logo, the name, the nose or an achievement may have changed
 import { STATE_KEYS, AWARDS_KEY, grant, openedBy, opensOf, readHeld, stateOf } from '../lib/game/awards.ts';
 import type { Mark } from '../lib/game/mark.ts';
-import { FINISHES, PAINT_SAYS, PATTERNS, SHADES, colourOf, lostPattern, metalOf, openPaint, ownPaint, paintCode, readPaint, samePaint, wearable, type FinishKey, type Open, type Paint, type PatternKey, type Shade } from '../lib/game/rocketpaint.ts';
+import { FINISHES, PAINT_SAYS, PATTERNS, SHADES, colourOf, lostPattern, meritFinish, meritPattern, metalOf, openPaint, ownPaint, paintCode, readPaint, samePaint, wearable, type FinishKey, type Open, type Paint, type PatternKey, type Shade } from '../lib/game/rocketpaint.ts';
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { NOSES, noseAt } from './rocketbody.ts';
@@ -18,6 +18,9 @@ const PARTS: [Part, string][] = [['nose', 'Nose'], ['body', 'Body'], ['fins', 'F
 /** What is open to this browser now. An achievement counts from the moment in which its deed is in the books, also when its notice is still on the way. */
 const openNow = (): Open => { const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }; try { return openPaint(opensOf(grant(readHeld(get(AWARDS_KEY)) ?? [], stateOf(get), '2000-01-01').held)); } catch { return openPaint([]); } };
 const sameBooks = () => { try { return [AWARDS_KEY, ...STATE_KEYS].map((k) => localStorage.getItem(k)?.length ?? 0).join(); } catch { return ''; } };
+let books0 = '', open0: Open | null = null;
+/** The paint that a company may wear: what its books claim, without a look that it has not earned. The editor never writes such a one, but the books can come out of a file that somebody has changed by hand, and the other players should be able to trust a golden rocket. */
+export const earnedPaint = (code: string | undefined, mark: Mark): string | undefined => { if (!code) return code; const p = readPaint(code, mark); if (!meritPattern(p.pattern) && !meritFinish(p.finish)) return code; const b = sameBooks(); if (!open0 || b !== books0) { open0 = openNow(); books0 = b; } const may = wearable(p, open0, ownPaint(mark)); return samePaint(may, p) ? code : paintCode(may); };
 /** Sets of colours that go together, for "Surprise me": nose, body, fins, pattern. */
 const SETS: [Shade, Shade, Shade, Shade][] = [['#b4251c', '#e6e5df', '#b4251c', '#1f2326'], ['#1c2d63', '#e6e5df', '#e2711b', '#1c2d63'], ['#ecc22c', '#1c2d63', '#ecc22c', '#ecc22c'], ['#1f2326', '#e2711b', '#1f2326', '#1f2326'], ['body', '#147a78', 'body', '#e6e5df'], ['#e6e5df', '#b4251c', '#e6e5df', '#e6e5df'], ['#5a1e2c', '#cdb98f', '#5a1e2c', '#5a1e2c'], ['body', '#1f2326', '#ecc22c', '#ecc22c'], ['#e6e5df', '#6fb4d6', '#1c2d63', '#1c2d63'], ['#d0587f', '#e6e5df', '#5d3b9e', '#5d3b9e'], ['body', '#2c7a43', 'body', '#ecc22c'], ['#e2711b', '#4a5157', '#e2711b', '#e6e5df']];
 
