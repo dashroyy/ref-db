@@ -72,12 +72,13 @@ test('the paint shop wears what is open and only shows what is locked; the card 
   assert.doesNotMatch(shop, /pounds|£/, 'no look is for sale');
 });
 test('a change of body or paint is sent when the hand has rested, and at once when the window or the page closes', () => {
-  const s = src('src/game/flyoff.ts'); assert.match(s, /setTimeout\(sendRocket, restFor\(outs\)\)/); assert.match(s, /soon = undefined; outs\+\+;/); assert.match(s, /sendWaiting = \(\) => \{ if \(soon\) sendRocket\(\); \}/);
+  const s = src('src/game/flyoff.ts'); assert.match(s, /setTimeout\(sendRocket, restFor\(outs, endOf\(weekAt\(now\(\)\)\) - now\(\)\)\)/); assert.match(s, /soon = undefined; outs\+\+;/); assert.match(s, /sendWaiting = \(\) => \{ if \(soon\) sendRocket\(\); \}/);
   for (const when of [/document\.addEventListener\('close', sendWaiting, true\)/, /visibilityState === 'hidden'\) sendWaiting\(\)/, /addEventListener\('pagehide', sendWaiting\)/]) assert.match(s, when); assert.match(s, /keepalive: sent\.length < 20_000/);
 });
 
 test('an hour at the paint shop stays far under what the service takes in a day, whatever the rhythm of the hand', () => {
-  assert.equal(restFor(0), 5000); assert.equal(restFor(99), 120_000); for (let n = 0; n < 20; n++) assert.ok(restFor(n + 1) >= restFor(n)); let seed = 5; const u = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  assert.equal(restFor(0), 5000); assert.equal(restFor(99), 120_000); assert.equal(restFor(99, 60_000), 40_000); assert.equal(restFor(99, 10_000), 5000); // on Sunday night it does not wait past midnight
+  for (let n = 0; n < 20; n++) assert.ok(restFor(n + 1) >= restFor(n)); let seed = 5; const u = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (const mean of [1, 2, 4.5, 6, 10, 20]) { let t = 0, sent = 0; while (t < 3600) { const gap = -Math.log(1 - u()) * mean * 1000; t += gap / 1000; if (gap > restFor(sent)) sent++; } assert.ok(sent + 1 <= 0.5 * BODIES_A_DAY.browser, `a change every ${mean} s: ${sent} sendings`); }
 });
 
