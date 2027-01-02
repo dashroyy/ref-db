@@ -155,7 +155,7 @@ export const dropView = (root: THREE.Object3D) => root.traverse((o) => { const m
  */
 export function radiating(M: Materials, F: Field) {
   warming(M.grid, F);
-  cases.set(M, F); for (const [m, k] of [[M.case, 'case'], [M.closure, 'closure'], [M.rubber, 'insulation'], [M.wrap, 'wrap'], [M.graphite, 'insert'], [M.backing, 'backing'], [M.cone, 'cone'], [M.seal, 'seal'], [M.black, 'bolts'], [M.pin, 'steel'], [M.steel, 'steel'], [M.sleeve, 'insulation'], [M.filler, 'insulation']] as [THREE.MeshStandardMaterial, Has][]) { // a sleeve or a filler takes the heat of the insulation behind it: its own is not calculated
+  cases.set(M, F); for (const [m, k] of [[M.case, 'case'], [M.closure, 'closure'], [M.rubber, 'insulation'], [M.wrap, 'wrap'], [M.graphite, 'insert'], [M.backing, 'backing'], [M.cone, 'cone'], [M.seal, 'seal'], [M.black, 'bolts'], [M.pin, 'steel'], [M.lock, 'steel'], [M.steel, 'steel'], [M.sleeve, 'insulation'], [M.filler, 'insulation']] as [THREE.MeshStandardMaterial, Has][]) { // a sleeve or a filler takes the heat of the insulation behind it: its own is not calculated
     F.stuff.set(m, k); if (k === 'seal' || k === 'bolts' || k === 'steel') continue; const s_ = F.skins[k], tube = k === 'case' || k === 'insulation', at = tube ? 'caseF' : 'nozF', tints = k === 'case';
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, F.u, { uSkin: s_.eye, uBare: s_.metal, uTemper: s_.temper });
