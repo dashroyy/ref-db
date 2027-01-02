@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { flangeBolts, ringTips } from '../src/lib/closures.ts';
 import { OPENING, tidy } from '../src/lib/game/contract.ts';
 import { frontOf, frontOpens, usualFront, type Front } from '../src/lib/game/front.ts';
-import { type MotorDesign } from '../src/lib/game/motor.ts';
+import { lidOf } from '../src/lib/game/heat.ts';
+import { closureOf, fire, type MotorDesign } from '../src/lib/game/motor.ts';
+import { hotWall } from '../src/lib/game/hotwall.ts';
 
 const on = (D: number, wall: number, front: Front): MotorDesign => tidy({ ...OPENING, caseOd: D, wall, jointEff: 0.9, grainLength: (OPENING.grainLength * D) / 200, throatD: (OPENING.throatD * D) / 200, exitD: (OPENING.exitD * D) / 200, insulation: (OPENING.insulation * D) / 200, front });
 
@@ -35,5 +37,12 @@ test('a lid draws in at its seal while the case swells: the gap of both', () => 
   // solved: the gap at the middle of the O-rings, µm, of a 200 mm motor
   for (const [wall, p, kind, lid, um] of [[1.65, 15, 'ring', 'flat', 148], [1.65, 15, 'thread', 'flat', 189], [1.65, 15, 'pins', 'flat', 133], [1.65, 15, 'ring', 'dished', 187], [1.65, 15, 'thread', 'dished', 376], [1.65, 15, 'pins', 'dished', 87], [0.8, 7, 'thread', 'flat', 107], [0.8, 7, 'thread', 'dished', 205], [0.8, 7, 'ring', 'dished', 157]] as const) {
     const o = frontOpens(on(200, wall, { kind, lid }), p)!.mm * 1e3; assert.ok(o / um > 0.75 && o / um < 2, `${kind}, ${lid}, ${p} MPa: ${o} µm, solved ${um}`);
+  }
+});
+
+test('the lid is cooler than the case, but not as cool as its mass alone says, and never cooler than the motor was fired', () => {
+  for (const lid of ['flat', 'dished'] as const) {
+    const d = on(200, 1.65, { kind: 'ring', lid }), f = fire(d, { tempC: 60 }), s = frontOf(d)!, wall = hotWall(d, f, 0, 1e4).ends.peak, q = lidOf(d, f, s.t, closureOf(d).heat), share = (q.peak - 60) / (wall - 60); assert.ok(q.peak > 60 && q.peak < wall, `${q.peak}, case ${wall}`);
+    assert.ok(share > (lid === 'flat' ? 0.15 : 0.5) && share < 0.95, `${lid}: ${share} of the rise of the case. By mass alone it would be 0.10 and 0.43`); assert.ok(q.end < 65, 'it gets warm after the burn, when nothing pushes on it');
   }
 });
