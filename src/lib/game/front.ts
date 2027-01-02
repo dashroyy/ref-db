@@ -1,7 +1,7 @@
 // The front end of the motor, in this one place: what closes it, its igniter port, how strong it is, and the room that it leaves for the gas.
 // `headEndOf` has the sizes of the boss and the plug of a dome. Everything that draws, weighs, loads or meshes the front asks here, so no size of it is typed in twice.
 // Units: where it says "of a 200 mm case" the lengths are those of a case of 200 mm, as in outline.ts: multiply them by sizeOf(d). Everything else is mm in the real size, MPa and N.
-import { FLANGE_PRY_NARROW, RING_RUNOUT, closurePlate, dishedLid, dishedThickness, endRing, flangeBolts, flatEnd, flatEndThickness, lockRing, plateThickness, ringTips, threadedClosure, type Check, type JointMaterial, type RingSide } from '../closures.ts';
+import { RING_RUNOUT, closurePlate, dishedLid, dishedThickness, endRing, flangeRow, flatEnd, flatEndThickness, lockRing, plateThickness, ringTips, runOutStress, threadedClosure, type Check, type JointMaterial, type RingSide } from '../closures.ts';
 import { closureOf, domeWallOf, endsOf, insulationZones, metalOf, wallStrengths, type MotorDesign } from './motor.ts';
 import { EDGE, pinHolds, pinRing, pinRoom, type PinJoint } from './pins.ts';
 import { at200, caseRi, liningOd, sizeOf } from './size.ts';
@@ -91,8 +91,6 @@ export function frontOf(d: MotorDesign): FrontSizes | null {
 }
 /** What the front holds, MPa, or Infinity with a dome, which has its own. */
 export const frontHolds = (d: MotorDesign) => frontOf(d)?.holds ?? Infinity;
-/** Bolts of a size that fit round the flange, 2.6 diameters apart, so that a spanner gets to them. */
-export const frontBoltRoom = (D: number, size: number) => 2 * Math.floor((Math.PI * (D + 2.4 * size)) / (2.6 * size) / 2);
 const LAP = 0.12; // GAME: how far the metal ring goes over a wound tube, in diameters. It is glued and pinned there, and that is not worked out
 /** What a front of each kind keeps of the sizes in a design. Everything else goes with the kind that it belongs to. */
 const KEEPS: Record<FrontKind, (keyof Front)[]> = { flat: ['t', 'corner'], ring: ['lid', 't', 'h', 'g', 'ring', 'rise', 'run'], bolts: ['lid', 't', 'n', 'size'], thread: ['lid', 't', 'le', 'ring', 'rise', 'run'], pins: ['lid', 't', 'n', 'size', 'ring', 'rise', 'run'] };
@@ -108,12 +106,6 @@ export function soundFront(d: MotorDesign, f: Front): Front | null {
 }
 /** The nearest thread that there is, mm. */
 export const nearBolt = (v: number) => SIZES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
-/**
- * Stress along the tube ÷ round it, beside an end ring whose run-out is so many times as long as its rise: the higher of two solved cases, a 200 mm steel tube of 0.8 mm at 7 MPa and of 1.65 mm at 15 MPa with a
- * rise of 3 mm (axisymmetric finite elements). Below 1 the plain tube is the weaker place. A ring outside never decides: the lid sits at the bore, so the pull runs straight on into it.
- */
-const RUN_STRESS: Record<RingSide, [run: number, ratio: number][]> = { outside: [[0.5, 0.93], [1, 0.88], [2, 0.79], [3, 0.76], [5, 0.84], [8, 0.84]], inside: [[0.5, 2.34], [1, 2.03], [2, 1.52], [3, 1.28], [5, 0.97], [8, 0.7]], both: [[0.5, 1.77], [1, 1.41], [2, 1.07], [3, 0.9], [5, 0.67], [8, 0.65]] };
-function runOutStress(side: RingSide, run: number): number { const q = RUN_STRESS[side], i = q.findIndex(([x]) => x >= run); if (i < 0) return q[q.length - 1][1]; if (!i) return q[0][1]; const [a, u] = q[i - 1], [b, v] = q[i]; return u + ((v - u) * (run - a)) / (b - a); }
 /** The pressure at which the first of these checks reaches the strength of its metal, MPa. */
 const bears = (...all: Check[]) => Math.min(...all.map((c) => (c.s > 0 ? c.allow.u / c.s : 0)));
 const SIZES = Object.keys(BOLT_AREA).map(Number).sort((a, b) => a - b);
@@ -145,9 +137,7 @@ function sized(d: MotorDesign, f: Front): FrontSizes {
   /** What the lid itself needs and holds, for a bore of `a`. */
   const plate = (a: number) => { s.a = a; s.t = f.t ?? Math.max(flatLid ? 0.015 * D : Math.max(0.8, 0.004 * D), flatLid ? plateThickness(want, 2 * a, lid.uts, nu) : dishedThickness(want, 2 * a, lid.uts)); s.checks.unshift({ key: 'plate', p: bears(flatLid ? closurePlate(2 * a, s.t, nu, 'ss', lid) : dishedLid(2 * a, s.t, lid)) }); };
   if (f.kind === 'bolts') {
-    plate(Ri); const grip = (n: number, z: number) => bears(flangeBolts({ ds: 2 * Ri, n, area: BOLT_AREA[z], pry: FLANGE_PRY_NARROW, boltMat: { uts: boltUts(CLASS, z), yield: 0.9 * boltUts(CLASS, z) } })), need = (z: number) => Math.max(8, 2 * Math.ceil(want / grip(1, z) / 2)), wide = (z: number) => Math.max(2.25 * z, 6.5 * k + 1.4 * z), weighs = (z: number) => ((D / 2 + wide(z)) ** 2 - Ri * Ri) * 1.3 * z, list = SIZES.filter((z) => z <= 0.09 * D + 1);
-    let z = f.size ?? 0; if (!z) { const ok = list.filter((v) => need(v) <= frontBoltRoom(D, v)); z = ok.length ? ok.reduce((a, b) => (weighs(b) < weighs(a) ? b : a)) : list[list.length - 1]; } else z = nearBolt(z);
-    const room = frontBoltRoom(D, z), n = Math.min(room, f.n ?? need(z)); s.fits = (f.n ?? need(z)) <= room; Object.assign(s, { n, size: z, w: wide(z), cf: 1.3 * z, tf: Math.max(1.2 * z, flatLid ? 0.6 * s.t : 1.5 * z), rimT: 0, out: wide(z), rise: wide(z), run: Math.max(wide(z), wound ? LAP * D : 0) }); s.depth = s.tf; s.joint = s.tf; s.checks.push({ key: 'bolts', p: grip(n, z) }); return done();
+    plate(Ri); const row = (z?: number, n?: number) => flangeRow({ D, ds: 2 * Ri, p: want, bolts: (z ? [z] : SIZES.filter((v) => v <= 0.09 * D + 1)).map((size) => ({ size, area: BOLT_AREA[size], uts: boltUts(CLASS, size) })), least: 6.5 * k, n }), q = row(f.size && nearBolt(f.size), f.n), z = q.size, n = q.n; s.fits = q.fits; Object.assign(s, { n, size: z, w: q.wide, cf: 1.3 * z, tf: Math.max(1.2 * z, flatLid ? 0.6 * s.t : 1.5 * z), rimT: 0, out: q.wide, rise: q.wide, run: Math.max(q.wide, wound ? LAP * D : 0) }); s.depth = s.tf; s.joint = s.tf; s.checks.push({ key: 'bolts', p: q.p }); return done();
   }
   /** The least rise of the end ring for which the checks of the case hold. The bore gets smaller with a ring that stands inside, so it is asked again. */
   const risen = (lo: number, ok: (a: number, rise: number) => boolean) => f.rise ?? grow((r) => ok(Ri - share * r, r), lo, 0.12 * D), set = (r: number) => { s.rise = r; s.in = share * r; s.out = r - s.in; s.run = Math.max(run * r, wound ? LAP * D : 0); s.a = Ri - s.in; };

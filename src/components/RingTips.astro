@@ -1,0 +1,38 @@
+---
+// Why a low lock ring tips in its groove: the joint of the sample in src/lib/fronts.ts, close by and to scale, with the low ring that shear and bearing ask for, and with the ring that is high enough.
+// The pressures are those of ringTips() in src/lib/closures.ts; the turn of the low ring is drawn larger than it is.
+import DrawDefs from './DrawDefs.astro';
+import { path } from '../lib/draw';
+import { ringTips } from '../lib/closures';
+import { LOW_RING, SAMPLE, SIZES, ringJoint, tipping, type Pt } from '../lib/fronts';
+
+const K = 11.5, x0 = -38, r1 = 105, w = 336, h = 190, X = (x: number) => (x - x0) * K, Y = (r: number) => (r1 - r) * K, at = (o: Pt[]) => path(o.map(([x, r]) => [X(x), Y(r)]));
+const STEEL = 'color-mix(in srgb, var(--rd-steel) 78%, var(--rd-panel))', CLOS = 'color-mix(in srgb, var(--rd-steel) 36%, var(--rd-panel2))', CARRY = 'color-mix(in srgb, var(--rd-warn) 82%, var(--rd-panel))';
+const views = [LOW_RING, SIZES.ring.h].map((v, n) => ({ v, n, q: ringJoint(v), holds: ringTips(tipping(v)).p, turn: n ? 0 : 9 }));
+---
+
+<figure class="viz ring-tips">
+  <p class="viz-title">A low lock ring tips before it shears</p>
+  <div class="rt-grid">
+    {views.map(({ v, n, q, holds, turn }) => (
+      <div class="rt-card">
+        <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={n ? `A ring ${v} millimetres high stays straight in its groove.` : `A ring ${v} millimetres high. The closure pushes it low on one side, the groove holds it high on the other side, and it turns.`}>
+          <DrawDefs id={`rt${n}`} />
+          <rect width={w} height={h} fill="var(--rd-panel2)"></rect>
+          {q.shapes.map((s) => <g><path d={at(s.o)} fill={s.part === 'case' ? STEEL : CLOS} stroke="var(--rd-ink)" stroke-opacity="0.55" stroke-width="0.9"></path><path d={at(s.o)} fill={`url(#rt${n}-${s.part === 'case' ? 'cut' : 'cut2'})`}></path></g>)}
+          {turn > 0 && <path d={at(q.ring)} fill="none" stroke="var(--rd-ink)" stroke-dasharray="4 3" stroke-width="1"></path>}
+          <path d={at(q.ring)} transform={`rotate(${turn} ${X(q.mid[0])} ${Y(q.mid[1])})`} fill={CARRY} stroke="var(--rd-ink)" stroke-width="1"></path>
+          <g stroke="var(--rd-accent)" stroke-width="3"><line x1={X(q.load[0]) + 44} x2={X(q.load[0]) + 2} y1={Y(q.load[1])} y2={Y(q.load[1])} marker-end={`url(#rt${n}-accent)`}></line><line x1={X(q.holds[0]) - 44} x2={X(q.holds[0]) - 2} y1={Y(q.holds[1])} y2={Y(q.holds[1])} marker-end={`url(#rt${n}-accent)`}></line></g>
+          <g font-size="13" fill="var(--rd-ink)"><text class="halo" x={w - 8} y="44" text-anchor="end">case</text><text class="halo" x={w - 8} y={h - 10} text-anchor="end">closure</text><text class="halo" x={X(q.load[0]) + 50} y={Y(q.load[1]) + 5}>closure pushes</text><text class="halo" x={Math.max(44, X(q.holds[0]) - 46)} y={Y(q.holds[1]) - 9} text-anchor="middle">groove holds</text><text class="halo" x={X(q.mid[0])} y={Y(q.ring[0][1]) + 24} text-anchor="middle">{v} mm</text></g>
+        </svg>
+        <p><b>{n ? 'High enough' : 'Too low'}:</b> {n ? `the ring stays straight. It holds ${holds.toFixed(0)} MPa.` : `the two forces do not meet, so the ring turns and its corners dig in. It holds ${holds.toFixed(0)} MPa.`}</p>
+      </div>
+    ))}
+  </div>
+  <figcaption>The lock ring of the 200 mm motor above, which must hold {SAMPLE.p.toFixed(1)} MPa. The turn is drawn larger than it is. The pressures are from the hand formula of this page, which is fitted to finite elements of this site.</figcaption>
+</figure>
+
+<style>
+  .rt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.2rem 1.1rem; }
+  .rt-card { margin: 0; min-width: 0; } .rt-card svg { font-family: var(--sl-font); display: block; width: 100%; height: auto; margin: 0; border: 1px solid var(--rd-line); } .rt-card p { margin: 0.4rem 0 0; font-size: 0.9rem; line-height: 1.4; }
+</style>

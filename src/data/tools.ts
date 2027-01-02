@@ -69,7 +69,7 @@ export const TOOLS: Tool[] = [
   // the structure
   { page: 'motor/case-sizing', id: 'pvcalc', title: 'Motor case sizing: metallic, membrane only', does: 'The wall of a metal case for proof and burst, with its stresses, its margins and its mass.', words: 'pressure vessel hoop stress wall thickness lame barlow meop burst factor proof factor dome' },
   { page: 'motor/composite-cases', id: 'cccalc', title: 'Filament-wound case: netting sizing', does: 'The calculator of the Composite cases page.' },
-  { page: 'motor/closures', id: 'clcalc', title: 'Closure joint: lock ring, radial pins or thread', does: 'The calculator of the Case closures page.' },
+  { page: 'motor/closures', id: 'clcalc', title: 'Closure joint, flat end and end ring', does: 'A lock ring, radial pins, a thread, a flat end in one piece, or the ring at the end of the case.', words: 'forward closure front end lock ring pins threaded flat head joint ring discontinuity' },
   { page: 'joints/load-paths', id: 'lpcalc', title: 'Motor load path', does: 'The loads from pressure, thrust and acceleration at each joint of the motor.', words: 'skirt end load running load attach ring' },
   { page: 'joints/load-paths', id: 'lscalc', title: 'Two load paths', does: 'How two parallel members share a load, and what a gap or a mismatch does to them.', words: 'redundant stiffness sharing fail-safe' },
   { page: 'joints/envelope-and-access', id: 'accalc', title: 'Fastener access and assembly envelope', does: 'Room for the socket and the wrench, the bolts that fit on a circle, and a gap over the temperature range.', words: 'socket clearance wrench swing bolt circle pitch' },

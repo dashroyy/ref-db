@@ -180,6 +180,19 @@ export function flangeBolts(j: { ds: number; n: number; area: number; boltMat: J
   return { key: 'bolts', label: 'Flange bolts', part: 'bolt', s: ((j.pry ?? FLANGE_PRY) * endLoad(1, j.ds)) / (j.n * j.area), allow: { u: j.boltMat.uts, y: j.boltMat.yield } };
 }
 
+/** Bolts of a size that fit round a flange on a case of diameter D, mm: 2.6 bolt diameters apart, so that a spanner gets to them, on a circle 1.2 bolt diameters outside the case. An even number. */
+export const flangeRoom = (D: number, size: number) => 2 * Math.floor((Math.PI * (D + 2.4 * size)) / (2.6 * size) / 2);
+/** How far a flange stands out from the case for bolts of that size, mm. `least`: what a small bolt still needs for the O-ring. */
+export const flangeWide = (size: number, least = 0) => Math.max(2.25 * size, least + 1.4 * size);
+/**
+ * The row of bolts for a narrow flange that has to hold p, MPa: of the sizes of which enough fit, the one with the lightest flange. Two sizes lie close together, so a little more pressure can take the row from 26 of M10 to 20 of M12. A player may set the
+ * size (one in the list) or the number `n`. `fits`: whether as many as it takes, or as were asked for, have room. `p`: what the row holds.
+ */
+export function flangeRow(j: { D: number; ds: number; p: number; bolts: { size: number; area: number; uts: number }[]; least?: number; n?: number }): { n: number; size: number; wide: number; fits: boolean; p: number } {
+  const all = j.bolts.map((b) => { const s = flangeBolts({ ds: j.ds, n: 1, area: b.area, boltMat: { uts: b.uts, yield: 0.9 * b.uts }, pry: FLANGE_PRY_NARROW }).s, need = Math.max(8, 2 * Math.ceil((j.p * s) / b.uts / 2)), room = flangeRoom(j.D, b.size), wide = flangeWide(b.size, j.least); return { ...b, s, need, room, wide, heavy: ((j.D / 2 + wide) ** 2 - (j.ds / 2) ** 2) * b.size }; });
+  const ok = all.filter((b) => b.need <= b.room), b = ok.length ? ok.reduce((u, v) => (v.heavy < u.heavy ? v : u)) : all[all.length - 1], ask = j.n ?? b.need, n = Math.min(b.room, ask); return { n, size: b.size, wide: b.wide, fits: ask <= b.room, p: (n * b.uts) / b.s };
+}
+
 /**
  * The pressure, MPa, at which a spring ring tips in its groove, and the case with it. The end load N, per mm round the bore, comes in on the lid side of the bore and goes out on the groove side. So the ring tips until its back also bears on the
  * groove, and the wall outside the groove bends, because its middle lies further out than the load. Neither is in the shear, the bearing and the net section of `lockRing`. Two limits, both plastic:
@@ -195,8 +208,26 @@ export function ringTips(j: { a: number; T: number; g: number; h: number; L: num
   const ring = 0.85 * su * g * n, wall = (1.25 * su * (tn * tn + (2 * T * L * L) / a)) / (4 * (g + tn / 2)); return { p: (2 / a) / Math.hypot(1 / ring, 1 / wall), first: wall < ring ? 'wall' : 'ring' };
 }
 
+/** `ringTips` as one more check beside those of `lockRing`, in MPa of chamber pressure: the pressure itself against the one at which the ring tips, with the ultimate strengths, and with the yield strengths in their place. `lockRing` leaves it out, because it holds for a ring in one wall only. */
+export function ringTipCheck(j: Parameters<typeof ringTips>[0]): Check {
+  const at = (k: 'uts' | 'yield') => { const m = (q: JointMaterial) => ({ uts: q[k], yield: q[k] }); return ringTips({ ...j, caseMat: m(j.caseMat), closureMat: m(j.closureMat), ringMat: m(j.ringMat) }).p; };
+  return { key: 'tip', label: 'Ring tips in its groove: pressure', part: 'ring', s: 1, allow: { u: at('uts'), y: at('yield') } };
+}
+/** The height at which a ring just does not tip at p, by the same rule; NaN if 8 times the depth of its groove is not enough. */
+export function ringHeight(p: number, j: Omit<Parameters<typeof ringTips>[0], 'h'>): number {
+  const ok = (h: number) => ringTips({ ...j, h }).p >= p; let lo = 0.1 * j.g, hi = 8 * j.g; if (!ok(hi)) return NaN; for (let i = 0; i < 50; i++) { const h = (lo + hi) / 2; if (ok(h)) hi = h; else lo = h; } return hi;
+}
+/** How far the edge of a flat closure draws in at its seal, mm, while the case swells: the plate turns at its edge by 1.5(1 − ν)p·a³ ÷ (E·t³), and the seal lies z from its middle plane, towards the pressure. */
+export const lidDrawsIn = (j: { p: number; ds: number; t: number; E: number; nu: number; z: number }) => ((1.5 * (1 - j.nu) * j.p * (j.ds / 2) ** 3) / (j.E * j.t ** 3)) * j.z;
+
 /** Where the extra metal of an end ring is: outside the case, inside it, or half on each side. */
 export type RingSide = 'outside' | 'inside' | 'both';
+/**
+ * Stress along the tube ÷ round it, beside an end ring whose run-out is so many times as long as its rise: the higher of two solved cases, a 200 mm steel tube of 0.8 mm at 7 MPa and of 1.65 mm at 15 MPa with a
+ * rise of 3 mm (axisymmetric finite elements). Below 1 the plain tube is the weaker place. A ring outside never decides: the lid sits at the bore, so the pull runs straight on into it.
+ */
+export const RUN_STRESS: Record<RingSide, [run: number, ratio: number][]> = { outside: [[0.5, 0.93], [1, 0.88], [2, 0.79], [3, 0.76], [5, 0.84], [8, 0.84]], inside: [[0.5, 2.34], [1, 2.03], [2, 1.52], [3, 1.29], [5, 0.97], [8, 0.7]], both: [[0.5, 1.77], [1, 1.41], [2, 1.07], [3, 0.9], [5, 0.67], [8, 0.65]] };
+export function runOutStress(side: RingSide, run: number): number { const q = RUN_STRESS[side], i = q.findIndex(([x]) => x >= run); if (i < 0) return q[q.length - 1][1]; if (!i) return q[0][1]; const [a, u] = q[i - 1], [b, v] = q[i]; return u + ((v - u) * (run - a)) / (b - a); }
 /** The least length of the run-out from the ring to the thin wall ÷ the step that it has to climb on one face (for 'both', ÷ the whole rise). Finite elements of this site, for steel cases of 50 to 500 mm with a rise of 1.5% of the diameter. */
 export const RING_RUNOUT: Record<RingSide, number> = { outside: 3, inside: 5, both: 5 };
 export interface EndRing {

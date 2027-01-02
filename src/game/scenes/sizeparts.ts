@@ -64,6 +64,16 @@ export const nozzles = (): Scene => ({
   },
 });
 
+/** The front of one motor closed in four ways that all hold the same pressure. Each bar against the most of the four. */
+const closed = kept(() => { const all = [{ ...M, plug: {} }, ...(['flat', 'ring', 'bolts'] as const).map((kind): MotorDesign => ({ ...M, front: { kind, ...(kind === 'flat' ? {} : { lid: 'flat' }) } }))], q = all.map((d) => factsOf(d)), rows = [LENGTH, MASS, COST].map((r) => { const v = q.map((f, i) => r.of(f, all[i])), top = Math.max(...v); return { name: r.name, v: v.map((n) => (0.97 * n) / top) }; }); return { all, rows }; });
+export const front = (): Scene => ({
+  key: 'front', seconds: 4 * STEP, still: 2.6 * STEP, alt: 'The front of a motor cut open, closed in four ways, one after the other: by a dome, by a flat end, by a lid with a spring ring and by a bolted lid. The dome is the longest and the lightest.',
+  draw(p) {
+    const { g, t } = p, { all, rows } = closed(), q = turn(t, 4), d = all[q.i], k = 0.86, y = 100, base = -M.grainLength / 2; p.sheet(false); g.save(); g.beginPath(); g.rect(0, 0, 640, 200); g.clip(); p.motor(d, { x: 300 + (mid(d) - base) * k, y, k, lit: ['case', 'plug', 'lid', 'lock'], hush: 0.45 }); g.restore();
+    p.at(q.show, () => word(p, ['dome', 'flat end', 'spring ring', 'bolts'][q.i], 24, 30, 'left')); follows(p, rows.map((r) => ({ name: r.name, v: mix(r.v[q.i ? q.was : 0], r.v[q.i], q.in), was: r.v[0] })), 1, 232);
+  },
+});
+
 const short = (s: string) => s.replace(/ (6Al-4V|7075-T6).*$|\/epoxy.*$/, '');
 /** The wall that each material takes to hold the same pressure, with the mass and the price of that metal. */
 const metals = kept(() => { const hold = factsOf(M).hold, keys = ['d6ac', 'titanium', 'aluminium', 'carbon'], all = keys.map((k) => sizeWall(setMetal(M, k), hold)), q = all.map((d) => factsOf(d)), tube = all.map((d) => d.wall * d.caseRho), money = keys.map((k) => CASE[k][0]), rows = ([['Wall', all.map((d) => d.wall)], ['Its weight', tube], ['Price per kg', money]] as [string, number[]][]).map(([name, v]) => { const top = Math.max(...v); return { name, v: v.map((n) => (0.97 * n) / top) }; }); void q; return { keys, all, rows }; });

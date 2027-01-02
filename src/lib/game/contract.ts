@@ -28,7 +28,8 @@ import { pinRoom } from './pins.ts';
 import { mainWeb, webTimes } from './record.ts';
 import { manufacture, plan, type Batch, type Plan } from './plan.ts';
 import { COUNTS, scaled, scaledFront, scaledPort } from './size.ts';
-import { FRONT_SIZES, frontBoltRoom, frontOf, hasSize, holeOf, nearBolt, sizedPort, soundFront, usualHole, type Front } from './front.ts';
+import { flangeRoom } from '../closures.ts';
+import { FRONT_SIZES, frontOf, hasSize, holeOf, nearBolt, sizedPort, soundFront, usualHole, type Front } from './front.ts';
 import { RING_RUNOUT } from '../closures.ts';
 import { DIAMETERS, LARGER, finely, fineRange, gridOf, isFine, large, pinSpan, pinsMost, threadsFor } from './span.ts';
 import { BOLT_AREA, BOLT_CLASS, CASE_METALS, CLOSURES, CONES, INSERTS, INSULATION, PAINTS, PROPELLANTS, SEALS } from './stock.ts';
@@ -206,7 +207,7 @@ export function rangeOf(f: Field, d?: MotorDesign): [number, number] {
   if ((f.key === 'points' || f.key === 'slots') && countOf(d.port) && countOf(d.rear?.port)) return [3, 10]; // a number that both ports can have
   if (f.key === 'hotInsulation') return [d.insulation, Math.max(hi, d.insulation)]; if (f.key === 'draft') return [0.5, Math.max(0.5, hi)];
   if (f.key === 'grooves.d') { const top = Math.min(hi, topOf(d)); return [Math.min(top, Math.ceil((d.port.kind === 'circular' ? d.port.d : lo) + 20 * (d.caseOd / 200) - 1e-9)), top]; }
-  if (f.key === 'front.size') return d.front?.kind === 'bolts' ? [3, Math.max(4, Math.min(56, Math.round(0.09 * d.caseOd)))] : [2, Math.max(3, Math.round(0.07 * d.caseOd))]; if (f.key === 'front.n') { const z = frontOf({ ...d, front: { ...d.front!, n: undefined } })!.size; return [8, Math.max(8, d.front?.kind === 'bolts' ? frontBoltRoom(d.caseOd, z) : 2 * Math.floor(pinRoom(caseRi(d), z) / 2))]; }
+  if (f.key === 'front.size') return d.front?.kind === 'bolts' ? [3, Math.max(4, Math.min(56, Math.round(0.09 * d.caseOd)))] : [2, Math.max(3, Math.round(0.07 * d.caseOd))]; if (f.key === 'front.n') { const z = frontOf({ ...d, front: { ...d.front!, n: undefined } })!.size; return [8, Math.max(8, d.front?.kind === 'bolts' ? flangeRoom(d.caseOd, z) : 2 * Math.floor(pinRoom(caseRi(d), z) / 2))]; }
   if (f.key === 'pins.size' && (d.caseOd < 80 || d.caseOd > 400)) return pinSpan(d.caseOd, caseRi(d));
   if (f.key === 'pins.n' && d.caseOd > 400) return [lo, Math.max(lo, Math.min(pinsMost(d.caseOd), 2 * Math.floor(pinRoom(caseRi(d), pinsOf(d).size) / 2)))];
   if (f.key === 'pins.size') return [lo, Math.max(lo, Math.min(hi, Math.floor((2 * Math.PI * caseRi(d)) / 20)))]; // so that 8 pins find room (pinRoom)
