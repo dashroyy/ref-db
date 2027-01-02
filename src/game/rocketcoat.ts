@@ -34,6 +34,6 @@ export function makeCoat(m: Mark, name: string, more: { body?: Body; paint?: str
     put(body, s.body, mask?.body); flat(tail, s.tail); if (plainNose(paint)) flat(nose, colourOfPart(paint, 'nose')); else put(nose, s.nose, mask?.nose); if (plainFin(paint)) flat(fins, colourOfPart(paint, 'fins')); else put(fins, s.fin, mask?.fin); if (shiny) fins.roughness *= 1.7; // a fin is flat: as bright as the body it would mirror one lamp as a whole, and turn white
   }; dress();
   return { body, nose, tail, fins, /** It mirrors: bare metal, or metallic paint. */ shiny, bare: !!metalOf(paint.finish), repaint: dress,
-    /** What its metal mirrors, and how brightly. */ lit(env: THREE.Texture | null, k: number) { if (!shiny) return; for (const q of all) { if (q.envMap !== env) { q.envMap = env; q.needsUpdate = true; } q.envMapIntensity = q === fins ? 0.45 * k : k; /* a flat fin that mirrors a lamp does so all over, and would be white */ } },
+    /** What its metal mirrors, and how brightly. */ lit(env: THREE.Texture | null, k: number) { for (const q of all) { if (q.envMap !== env) { q.envMap = env; q.needsUpdate = true; } q.envMapIntensity = q === fins ? 0.45 * k : k; /* a flat fin that mirrors a lamp does so all over, and would be white */ } },
     dispose() { for (const t of held) t.dispose(); held = []; for (const q of all) q.dispose(); } };
 }
