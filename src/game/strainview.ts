@@ -75,7 +75,7 @@ export function makeStrainView(root: THREE.Group, marks: HTMLElement, site: stri
   /** The mesh and the first yield are there: the slider, its marks and the curve. */
   const settle = () => {
     const l = tests!, hot = l.hot(); most = Math.ceil(1.12 * Math.max(l.burst(), first?.p ?? 0, hot)); marksOf();
-    facts.textContent = `${(m!.el.length / 8).toLocaleString('en-GB')} elements with 8 nodes. A cold pressure test: no heat, and the nozzle parts carry nothing.${m!.left ? ` ${m!.left}` : ''}`; facts.title = aboutOf(m!).join(' '); p = p ? Math.min(most, p) : hot; slider.value = String((1000 * p) / most); tell(); solve();
+    facts.textContent = `${(m!.el.length / 8).toLocaleString('en-GB')} elements with 8 nodes. A cold pressure test: no heat, and the nozzle parts carry nothing.${m!.assumed[0]?.startsWith('This model has a dome in front') ? ` ${m!.assumed[0]}` : ''}${m!.left ? ` ${m!.left}` : ''}`; facts.title = aboutOf(m!).join(' '); p = p ? Math.min(most, p) : hot; slider.value = String((1000 * p) / most); tell(); solve();
     if (first) { const a = first.p; curve = [[0, 0], [a, 0]]; line.ask({ do: 'curve', ps: Array.from({ length: N }, (_, i) => a + ((most - a) * (i + 1)) / N) }); }
   };
   const v3 = new THREE.Vector3(), NOWHERE = new THREE.Vector3(0, 1, 0);

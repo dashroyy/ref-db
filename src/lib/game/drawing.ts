@@ -15,7 +15,7 @@ import { caseRi, chargeOf, grainOd, liningOd, nozzlesOf, type MotorDesign } from
 import { bodiesOf, circlesOf, isLoose, lastWebOf } from './free.ts';
 import { barsUp, holdersOf } from './grid.ts';
 import { oneOf } from './nozzlepath.ts';
-import { boltsOf, caseWall, oringOf, overall, pinsAt, solidsOf, type PartKey, type Pt } from './outline.ts';
+import { boltsOf, caseWall, frontPinsAt, oringOf, oringsOf, overall, pinsAt, solidsOf, type PartKey, type Pt } from './outline.ts';
 import { sizeOf } from './size.ts';
 import { runs } from './sketch.ts';
 
@@ -97,10 +97,10 @@ export function drawingOf(d: MotorDesign, W = 180, H = 80): Drawing {
   }
   // the bars of the grid lie in the plane of the cut, so they are not hatched
   for (const h of holders) for (const [x0, x1, r0, r1] of barsUp(h)) { for (const g of [1, -1]) body([[[x0 * k, g * r0 * k], [x1 * k, g * r0 * k], [x1 * k, g * r1 * k], [x0 * k, g * r1 * k]]], {}); if (h.end === 'aft') point('grid', ((x0 + x1) / 2) * k, ((r0 + r1) / 2) * k); }
-  const ring = oringOf(d); for (const g of [1, -1]) out.push(`<circle cx="${f2(X(ring.x * k))}" cy="${f2(Y(g * ring.r * k))}" r="${f2(Math.max(0.3, (ring.section * k) / S))}" fill="#000"/>`); point('seal', ring.x * k, ring.r * k);
+  const ring = oringOf(d); for (const q of oringsOf(d)) for (const g of [1, -1]) out.push(`<circle cx="${f2(X(q.x * k))}" cy="${f2(Y(g * q.r * k))}" r="${f2(Math.max(0.3, (q.section * k) / S))}" fill="#000"/>`); point('seal', ring.x * k, ring.r * k);
   const screw = (x: number, y: number, dia: number, long: number, dir: number) => { const w = dia / 2; body([[[x, y - w], [x, y + w], [x - dir * long, y + w], [x - dir * long, y - w]]], {}); body([[[x, y - 1.56 * w], [x, y + 1.56 * w], [x + dir * dia, y + 1.56 * w], [x + dir * dia, y - 1.56 * w]]], {}); };
-  for (const b of boltsOf(d)) { for (const g of [1, -1]) screw(b.x * k, g * b.pcd * k, b.dia * k, b.length * k, b.dir); if (b.part === 'bolts') point('bolts', (b.x + 0.5 * b.dir * b.dia) * k, b.pcd * k); }
-  const pins = pinsAt(d); if (pins) { for (const g of [1, -1]) body([[[(pins.x - pins.dia / 2) * k, g * pins.from * k], [(pins.x - pins.dia / 2) * k, g * pins.to * k], [(pins.x + pins.dia / 2) * k, g * pins.to * k], [(pins.x + pins.dia / 2) * k, g * pins.from * k]]], {}); point('bolts', pins.x * k, ((pins.from + 2 * pins.to) / 3) * k); }
+  for (const b of boltsOf(d)) { for (const g of [1, -1]) screw(b.x * k, g * b.pcd * k, b.dia * k, b.length * k, b.dir); if (b.part !== 'plug') point(b.part, (b.x + 0.5 * b.dir * b.dia) * k, b.pcd * k); }
+  for (const [part, pins] of [['bolts', pinsAt(d)], ['lock', frontPinsAt(d)]] as const) if (pins) { for (const g of [1, -1]) body([[[(pins.x - pins.dia / 2) * k, g * pins.from * k], [(pins.x - pins.dia / 2) * k, g * pins.to * k], [(pins.x + pins.dia / 2) * k, g * pins.to * k], [(pins.x + pins.dia / 2) * k, g * pins.from * k]]], {}); point(part, pins.x * k, ((pins.from + 2 * pins.to) / 3) * k); }
   const pitch = o.pitch * k, re = (d.exitD / 2) * o.q, rt = (d.throatD / 2) * o.q, exitX = o.exitX * k, throatX = o.throatX * k; for (const v of n > 1 ? [pitch, -pitch] : [0]) edge(exitX, v + re, v - re);
   // ---- the lines of the drawing: axes, break, cuts across ----
   const chain = ' stroke-dasharray="5 .9 .7 .9"', x1 = X(all.head), x2 = X(all.head + all.length); out.push(stroke(move([[x1 - 3, y0], [x2 + 2.6, y0]]), dims, chain)); if (n > 1) for (const v of [pitch, -pitch]) out.push(stroke(move([[X(L / 2) - 2, Y(v)], [X(exitX) + 2.5, Y(v)]]), dims, chain));

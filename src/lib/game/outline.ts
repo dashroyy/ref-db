@@ -118,13 +118,13 @@ function heldBy(d: MotorDesign): { stuff: Stuff; outline: Pt[] }[] {
 /** The plug of the port, from the axis round its rim and back. */
 const plugOf = (bx: number, { bore, proud, plug: p }: HeadEnd): Pt[] => { const face = bx - (proud + p.play), r = bore - p.play; return [[bx - p.long, 0], [bx - p.long, p.rim - p.edge], [bx - (p.long - p.edge), p.rim], [face, p.rim], [face, r], [bx + p.stem, r], [bx + p.stem, 0]]; };
 /** Every solid of the motor that is a body of revolution, of a 200 mm case. The charge, the bolts and the O-ring are made elsewhere. */
-export function solidsOf(real: MotorDesign): Piece[] {
+export function solidsOf(real: MotorDesign, whole = false): Piece[] {
   const d = at200(real), w = caseWall(real), { L, Ri, Ro, x0, fx, bx, head } = w, isWound = metalOf(d).look === 'wound', at = drawn(w), shape = frontShape(real), out: Piece[] = [], add = (part: PartKey, stuff: Stuff, outline: Pt[]) => { out.push({ part, stuff, outline }); };
   const strip = (from: number, to: number): Pt[] => { const p = at.filter((s) => s >= from && s <= to).map((s) => w.at(s)); return [...p.map((q) => q[0]), ...p.reverse().map((q) => q[1])]; };
   /** The case with another front than a dome: the tube of the strip, with the end ring, the flange or the flat end of front.ts at its head. A wound one starts behind the lid, and a metal ring goes over it. */
   const fronted = (q: FrontShape) => {
     const tube = at.filter((s) => s >= w.s.dome).map((s) => w.at(s)).filter(([[x]]) => x > q.x + 1e-3), cuts = [...new Set([...q.xs, ...tube.map(([[x]]) => x)])].sort((a, b) => a - b), aft = (x: number) => tube.find(([[u]]) => u === x), line = (i: 0 | 1, from: number, to = Infinity): Pt[] => cuts.filter((x) => x >= from && x <= to).map((x) => { const r = q.tube(x)[i], p = aft(x); return [x, p ? (i ? Math.max(p[1][1], r) : Math.min(p[0][1], r)) : r]; });
-    const inner = q.face[0][0], outer = q.face[q.face.length - 1][0]; if (!isWound) { add('case', 'case', [...q.face.slice(0, 1), ...line(0, inner), ...line(1, outer).reverse(), ...q.face.slice(1).reverse()]); return; }
+    const inner = q.face[0][0], outer = q.face[q.face.length - 1][0]; if (!isWound || whole) { add('case', 'case', [...q.face.slice(0, 1), ...line(0, inner), ...line(1, outer).reverse(), ...q.face.slice(1).reverse()]); return; }
     const joint = q.x + 1; add('case', 'case', [[joint, Ri], ...line(0, joint).slice(1).map(([x]): Pt => [x, Ri]), ...line(1, joint).slice(1).map(([x]): Pt => [x, Ro]).reverse(), [joint, Ro]]); add('case', 'closure', [q.face[0], [joint, q.tube(joint)[0]], [joint, Ro], [q.from, Ro], ...line(1, outer, q.from - 1e-6).reverse(), ...q.face.slice(1).reverse()]); add('case', 'closure', [[fx, Ro], [w.at(w.s.ring)[0][0], Ro], ...at.filter((s) => s > w.s.ring).map((s) => w.at(s)[1])]);
   };
   // the case in one piece, or a wound shell with a metal boss and a metal end ring
